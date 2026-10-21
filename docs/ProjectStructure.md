@@ -1,0 +1,658 @@
+# The TickTale · 工程目录结构设计
+
+> 配套文档：[`Architecture.md`](./Architecture.md)（游戏核心架构）、[`CharacterSkills.md`](./CharacterSkills.md)（角色能力与行动顺序）
+
+本文把 `Architecture.md` 中的分层设计落地为可执行的 monorepo 目录结构，覆盖游戏核心引擎、前端、房间管理、通信、账号管理、对局历史管理等模块。
+
+## 1. 设计原则
+
+- **先模块化单体，后按需拆分服务**：只有一个可部署的服务端，但包与包之间边界清晰；只有在扩容或团队协作需要时才拆成独立服务。
+- **`core` 是纯领域层且确定性可复现**：不依赖 socket、数据库、文件系统、LLM 或真实时钟。所有副作用通过端口（port）注入。
+- **服务端是唯一可信边界**：客户端永远拿不到隐藏真相，服务端只下发按查看者裁剪后的投影。
+- **每个房间只有一个写入者**：房间与对局的所有变更都经过串行命令队列，避免并发写状态。
+- **对局历史采用事件溯源**：命令产生不可变领域事件，投影和复盘都从事件重建。
+- **前端只认识 `protocol`**：Web 端不得导入 `core` 或任何真相模型。
+- **人类说书人、AI 说书人、脚本说书人共享同一接口**：接口定义在 `core`，实现放在 `storyteller`。
+
+技术栈假设：TypeScript、Node 22、pnpm、React + Vite、Fastify 或 Hono、`ws`、Zod、PostgreSQL + Drizzle、Redis、Vitest。这些都可以替换，不影响目录边界。
+
+## 2. 顶层结构
+
+```text
+The-TickTale/
+├─ apps/
+│  ├─ server/                  # HTTP + WebSocket 组合根（Composition Root）
+│  └─ web/                     # React 客户端：玩家 / 说书人 / 旁观者
+│
+├─ packages/
+│  ├─ core/                    # 纯游戏引擎（Architecture.md 的落地）
+│  ├─ characters/              # 官方角色插件
+│  ├─ game-scripts/            # 剧本定义：暗流涌动 / 歌与月 / 紫罗兰等
+│  ├─ protocol/                # 服务端与前端共享的通信契约
+│  ├─ room/                    # 房间生命周期、座位、对局会话
+│  ├─ accounts/                # 身份、认证、资料、会话
+│  ├─ history/                 # 对局记录、时间线、复盘、统计
+│  ├─ communication/           # WebSocket 网关、频道、在线状态、可靠性
+│  ├─ storyteller/             # 人类 / AI / 脚本说书人适配器
+│  ├─ persistence/             # PostgreSQL、Redis 适配器与迁移
+│  ├─ ui/                      # 共享设计系统与基础组件
+│  ├─ config/                  # 共享 tsconfig / eslint / vitest 预设
+│  └─ testing/                 # 跨包测试工具与夹具
+│
+├─ e2e/                        # Playwright 端到端测试
+├─ .github/workflows/          # CI 流水线（见第 16 节）
+├─ docs/
+├─ resources/                  # 原始素材（psd / xcf / 原图）
+├─ scripts/                    # 仓库工具与代码生成脚本
+├─ patches/
+├─ public/                     # 后续迁入 apps/web/public
+├─ dist/                       # 构建产物，不应提交到版本库
+├─ package.json
+├─ pnpm-workspace.yaml
+└─ tsconfig.base.json
+```
+
+## 3. `packages/core`：游戏核心引擎
+
+```text
+packages/core/
+├─ package.json
+├─ tsconfig.json
+├─ src/
+│  ├─ index.ts                     # 主出口；测试工具经 ./testing 子路径导出，其余禁止跨包深层导入
+│  │
+│  ├─ engine/
+│  │  ├─ game-engine.ts            # 门面：start() / dispatch() / view()；dispatch 同步执行，引擎内部不排队
+│  │  ├─ game-loop.ts              # 夜晚 → 白天 → 死亡结算 → 胜负检查
+│  │  ├─ phase-machine.ts          # 阶段迁移与不变量
+│  │  ├─ command.ts                # 玩家 / 说书人 / 系统命令的类型与校验
+│  │  └─ game-options.ts
+│  │
+│  ├─ domain/
+│  │  ├─ ids.ts                    # 品牌类型 PlayerId / RoomId / GameId
+│  │  ├─ game-state.ts             # 权威状态（仅服务端持有）
+│  │  ├─ player.ts
+│  │  ├─ role.ts
+│  │  ├─ alignment.ts
+│  │  ├─ status.ts                 # 醉酒 / 中毒 / 保护
+│  │  ├─ phase.ts
+│  │  ├─ death.ts
+│  │  └─ errors.ts
+│  │
+│  ├─ plugin/                      # 角色插件机制
+│  │  ├─ character-plugin.ts       # CharacterPlugin 接口
+│  │  ├─ hooks.ts                  # NightAction、DeathTrigger、DayListener 等
+│  │  ├─ plugin-context.ts         # ctx：learn / choose / kill / execute / state
+│  │  ├─ plugin-registry.ts        # 注册表，按 id / 阵营 / 行动值查找
+│  │  ├─ plugin-state.ts           # usesRemaining 与角色私有状态
+│  │  └─ contract.ts               # 插件声明的运行时校验
+│  │
+│  ├─ night/                       # 对应 Architecture.md 第 4 节
+│  │  ├─ night-controller.ts
+│  │  ├─ night-pipeline.ts         # 中间件链
+│  │  ├─ night-scheduler.ts        # 计算今晚谁行动、按什么顺序行动
+│  │  ├─ night-context.ts
+│  │  └─ action-order.ts           # order / firstNightOrder 解析
+│  │
+│  ├─ day/                         # 对应 Architecture.md 第 5 节
+│  │  ├─ day-controller.ts
+│  │  ├─ day-bus.ts                # 类型安全的发布订阅总线
+│  │  ├─ nomination.ts
+│  │  ├─ voting.ts
+│  │  ├─ execution.ts
+│  │  └─ public-claim.ts
+│  │
+│  ├─ death/                       # 对应 Architecture.md 第 6 节
+│  │  ├─ death-resolver.ts
+│  │  ├─ death-intent.ts
+│  │  ├─ death-outcome.ts
+│  │  └─ stages/
+│  │     ├─ collect-prevention.ts  # 阶段 1：收集阻止修饰
+│  │     ├─ arbitrate.ts           # 阶段 2：仲裁与穿透
+│  │     ├─ apply-death.ts         # 阶段 3：执行死亡
+│  │     ├─ death-triggers.ts      # 阶段 4：触发死亡时能力
+│  │     └─ chain-deaths.ts        # 阶段 5：连锁死亡
+│  │
+│  ├─ status/                      # 对应 Architecture.md 第 7 节
+│  │  ├─ apply-status-modifiers.ts # 透明 Proxy 装饰器
+│  │  ├─ poisoned.ts
+│  │  ├─ drunk.ts
+│  │  ├─ protection.ts
+│  │  └─ durations.ts
+│  │
+│  ├─ storyteller/                 # 对应 Architecture.md 第 8 节：只有决策点类型与 schema，不含任何实现
+│  │  ├─ decision-point.ts         # 需要说书人裁定的决策点结构
+│  │  ├─ questions.ts              # 问题与答案的 Zod schema
+│  │  └─ fake-info.ts              # 假信息生成的约束与校验规则
+│  │
+│  ├─ rules/
+│  │  ├─ setup.ts                  # 阵营配比、[+1 外来者] 等设置调整
+│  │  ├─ win-condition.ts
+│  │  ├─ role-change.ts            # 麻脸巫婆、方古、红唇女郎等角色转换
+│  │  ├─ traveler.ts
+│  │  └─ game-end.ts
+│  │
+│  ├─ view/                        # 信息隔离边界
+│  │  ├─ public-view.ts
+│  │  ├─ player-view.ts
+│  │  ├─ storyteller-view.ts
+│  │  └─ projector.ts              # 真相 → 按查看者裁剪的投影
+│  │
+│  ├─ events/
+│  │  ├─ domain-event.ts
+│  │  ├─ event-log.ts
+│  │  └─ event-factory.ts
+│  │
+│  ├─ ports/                       # 注入式依赖
+│  │  ├─ clock.ts
+│  │  ├─ random-source.ts          # 可播种 RNG，用于复现和测试
+│  │  ├─ decision-gateway.ts       # 等待玩家 / 说书人输入
+│  │  ├─ id-generator.ts
+│  │  └─ storyteller.ts            # Storyteller 接口的唯一定义处：decide() / generatePlausibleLie()
+│  │
+│  └─ testing/                     # 经 @ticktale/core/testing 子路径导出，供其他包的测试使用
+│     ├─ mock-context.ts
+│     ├─ scenario-builder.ts
+│     └─ rule-cases/               # 刺客 vs 士兵、镇长代死等经典判例
+│
+└─ test/
+   ├─ night-pipeline.test.ts
+   ├─ day-bus.test.ts
+   ├─ death-resolver.test.ts
+   ├─ status-modifier.test.ts
+   └─ win-condition.test.ts
+```
+
+关键约束：`core` 可以依赖 Zod 来描述说书人问题的 schema，但不能依赖任何其他 workspace 包。
+
+## 4. `packages/characters` 与 `packages/game-scripts`
+
+```text
+packages/characters/
+├─ src/
+│  ├─ index.ts
+│  ├─ registry.ts                  # 官方角色静态注册表
+│  ├─ townsfolk/                   # 洗衣妇、士兵等
+│  ├─ outsiders/
+│  ├─ minions/
+│  ├─ demons/
+│  ├─ travelers/
+│  ├─ fabled/
+│  └─ order/
+│     └─ action-order.generated.ts # 从 CharacterSkills.md 生成
+└─ test/
+   └─ character-contract.test.ts   # id 唯一、钩子合法、行动值合法
+```
+
+```text
+packages/game-scripts/
+├─ src/
+│  ├─ index.ts
+│  ├─ script.ts                    # ScriptDefinition 类型
+│  ├─ registry.ts
+│  ├─ trouble-brewing.ts
+│  ├─ bad-moon-rising.ts
+│  └─ sects-and-violets.ts
+└─ test/
+   └─ script-validation.test.ts
+```
+
+这样引擎保持通用：新增角色只需新增插件，不需要改执行器。
+
+`game-scripts` 只存**官方剧本**的静态定义。用户自定义剧本是运行时数据，不进这个包：结构由 `protocol` 定义（`dto/script.ts`，即角色 ID 列表 + 设置调整），经 `apps/server` 的 `scripts` 路由创建与校验（角色 ID 必须存在于 `characters` 注册表），由 `persistence` 落库。
+
+## 5. `packages/protocol`：共享通信契约
+
+```text
+packages/protocol/
+├─ src/
+│  ├─ index.ts
+│  ├─ version.ts
+│  ├─ envelope.ts                  # request / response / event / ack 信封
+│  ├─ client-messages.ts
+│  ├─ server-messages.ts
+│  ├─ dto/
+│  │  ├─ account.ts
+│  │  ├─ room.ts
+│  │  ├─ game.ts
+│  │  ├─ script.ts                 # 用户自定义剧本定义（角色 ID 列表 + 设置调整）
+│  │  ├─ view.ts                   # PublicView / PlayerView / StorytellerView
+│  │  └─ history.ts
+│  ├─ rest/
+│  │  ├─ auth.ts
+│  │  ├─ rooms.ts
+│  │  ├─ scripts.ts                # 自定义剧本 CRUD 契约
+│  │  └─ history.ts
+│  ├─ schemas/                     # Zod schema，按消息族拆分
+│  └─ errors.ts                    # 稳定的错误码
+└─ test/
+   └─ schema.test.ts
+```
+
+`protocol` 不依赖 `core`。领域对象到网络 DTO 的映射放在服务端。
+
+## 6. `packages/room`：房间管理器
+
+```text
+packages/room/
+├─ src/
+│  ├─ index.ts
+│  ├─ room.ts                      # Room 聚合根
+│  ├─ room-manager.ts              # 创建 / 加入 / 离开 / 列表 / 开始 / 结束
+│  ├─ room-state.ts                # lobby / starting / in-game / finished
+│  ├─ lobby.ts
+│  ├─ seat.ts                      # 座位、房主、准备、旁观者
+│  ├─ game-session.ts              # 持有单个 GameEngine 与 DecisionGateway
+│  ├─ command-queue.ts             # 全系统唯一的串行命令队列（单写者），排队后调用 engine.dispatch()
+│  ├─ policies/
+│  │  ├─ host-transfer.ts          # 房主转移
+│  │  ├─ reconnect-grace.ts        # 断线重连宽限
+│  │  ├─ idle-timeout.ts           # 空闲房间回收
+│  │  └─ join-policy.ts            # 加入条件与人数上限
+│  ├─ ports.ts                     # RoomRepository、EventPublisher、Clock 等
+│  ├─ memory/
+│  │  └─ in-memory-room-repository.ts
+│  └─ errors.ts
+└─ test/
+   ├─ room-manager.test.ts
+   ├─ seat-policy.test.ts
+   └─ reconnect.test.ts
+```
+
+`RoomManager` 只负责大厅与房间事务；`GameSession` 持有进行中的 `GameEngine`，并把 `DecisionGateway` 绑定到通信层。房间模块不包含游戏规则。
+
+## 7. `packages/accounts`：账号管理器
+
+```text
+packages/accounts/
+├─ src/
+│  ├─ index.ts
+│  ├─ account.ts
+│  ├─ profile.ts
+│  ├─ account-service.ts
+│  ├─ auth/
+│  │  ├─ password.ts               # Argon2id
+│  │  ├─ oauth.ts
+│  │  └─ token.ts                  # Access / Refresh Token
+│  ├─ session/
+│  │  └─ session-service.ts
+│  ├─ policies/
+│  │  ├─ registration.ts
+│  │  ├─ display-name.ts
+│  │  └─ account-status.ts
+│  ├─ ports.ts                     # AccountRepository、SessionStore 等
+│  └─ errors.ts
+└─ test/
+   ├─ auth.test.ts
+   └─ session.test.ts
+```
+
+账号模块不依赖房间和对局，认证是前置能力，不是游戏逻辑。
+
+## 8. `packages/history`：对局历史管理器
+
+```text
+packages/history/
+├─ src/
+│  ├─ index.ts
+│  ├─ history-manager.ts           # 记录、列表、加载、封存
+│  ├─ game-record.ts               # 参与者、设置、结果、时间戳
+│  ├─ recorder.ts                  # 订阅领域事件并落盘
+│  ├─ timeline/
+│  │  ├─ event-store.ts            # 追加式有序事件流
+│  │  ├─ snapshot.ts               # 周期性状态快照
+│  │  └─ timeline-query.ts
+│  ├─ replay/
+│  │  ├─ replay-session.ts
+│  │  ├─ event-replay.ts           # 顺序重放事件流并折叠出各时刻真相状态，不重跑 GameEngine
+│  │  └─ fog-of-war.ts             # 用 core 的 projector 按玩家 / 说书人视角重建投影
+│  ├─ stats/
+│  │  └─ aggregator.ts
+│  ├─ retention.ts
+│  ├─ ports.ts                     # HistoryRepository、BlobStore、Clock
+│  └─ errors.ts
+└─ test/
+   ├─ recorder.test.ts
+   ├─ replay-determinism.test.ts
+   └─ fog-of-war.test.ts
+```
+
+保存**真相时间线**和**知识快照**。复盘采用**事件流回放**：顺序重放已存储的领域事件重建真相状态，再经 `core` 的 `projector` 投影出各视角画面，而不是重新模拟对局。说书人决策与 RNG 结果在对局进行时已固化为事件，因此回放天然确定，既不需要重新询问说书人 AI，也不需要重跑 `GameEngine`。
+
+## 9. `packages/communication`：通信层
+
+```text
+packages/communication/
+├─ src/
+│  ├─ index.ts
+│  ├─ gateway/
+│  │  ├─ connection.ts
+│  │  ├─ connection-hub.ts         # 本地与 Redis 支持的在线连接表
+│  │  ├─ ws-adapter.ts             # `ws` 升级与连接生命周期
+│  │  └─ heartbeat.ts
+│  ├─ router/
+│  │  ├─ message-router.ts         # 校验信封并按类型分发
+│  │  ├─ command-dispatcher.ts     # 转发到注入的应用服务端口
+│  │  └─ subscription-router.ts    # 房间 / 对局主题订阅
+│  ├─ channels/
+│  │  ├─ room-channel.ts
+│  │  ├─ game-channel.ts
+│  │  └─ storyteller-channel.ts
+│  ├─ presence/
+│  │  └─ presence-service.ts
+│  ├─ reliability/
+│  │  ├─ ack.ts
+│  │  ├─ resume.ts                 # 从最后序号恢复
+│  │  ├─ idempotency.ts
+│  │  └─ rate-limit.ts
+│  ├─ ports.ts                     # Auth、Room、Game、History 接口
+│  └─ errors.ts
+└─ test/
+   ├─ message-router.test.ts
+   ├─ resume.test.ts
+   └─ channel-isolation.test.ts
+```
+
+通信层负责传输与扇出，不承担规则。WS 升级、消息路由、命令分发全部在本包内完成；`apps/server` 不再设 WS handler，只在组合根把应用服务（commands / queries）绑定到 `ports.ts` 的接口上。隐藏信息绝不进入公共频道，服务端按查看者分别发送消息。
+
+## 10. `packages/storyteller`、`persistence`、`ui`、`config`、`testing`
+
+```text
+packages/storyteller/
+├─ src/
+│  ├─ human/
+│  │  ├─ human-storyteller.ts
+│  │  └─ decision-queue.ts         # 待决策队列、超时、断线恢复
+│  ├─ ai/
+│  │  ├─ llm-storyteller.ts
+│  │  ├─ prompts/decide.ts
+│  │  ├─ prompts/plausible-lie.ts
+│  │  └─ validators.ts             # 模型输出必须满足 schema
+│  ├─ scripted/
+│  │  └─ scripted-storyteller.ts
+│  └─ lie/
+│     └─ plausible-lie.ts
+└─ test/
+```
+
+人类 / AI / 脚本三种实现都只放在这个包里，各自实现 `core/ports/storyteller.ts` 的 `Storyteller` 接口；`core/storyteller` 只包含决策点类型与 schema，不含任何实现。
+
+```text
+packages/persistence/
+├─ src/
+│  ├─ config.ts
+│  ├─ postgres/
+│  │  ├─ client.ts
+│  │  ├─ schema/                   # accounts、rooms、games、scripts、events、snapshots
+│  │  ├─ repositories/
+│  │  │  ├─ account-repository.ts
+│  │  │  ├─ room-repository.ts
+│  │  │  └─ history-repository.ts
+│  │  └─ unit-of-work.ts
+│  ├─ redis/
+│  │  ├─ client.ts
+│  │  ├─ presence-store.ts
+│  │  ├─ room-lease.ts             # 每个活跃房间的单写者租约
+│  │  ├─ pubsub.ts                 # 跨节点事件扇出
+│  │  └─ session-store.ts
+│  └─ testing/
+│     ├─ pglite.ts
+│     └─ memory-redis.ts
+└─ migrations/                     # Drizzle 生成的迁移 SQL，迁移文件的唯一位置
+```
+
+```text
+packages/ui/src/{tokens,primitives,layout,feedback,icons}
+packages/config/{tsconfig,eslint,vitest}
+packages/testing/src/{harness,fixtures,test-containers}
+```
+
+## 11. `apps/server`：组合根
+
+```text
+apps/server/
+├─ src/
+│  ├─ main.ts
+│  ├─ app.ts
+│  ├─ config/
+│  │  ├─ env.ts
+│  │  └─ constants.ts
+│  │
+│  ├─ composition/
+│  │  ├─ container.ts              # 把所有端口绑定到具体适配器
+│  │  ├─ game-factory.ts           # 引擎 + 角色 + 剧本 + RNG
+│  │  └─ storyteller-factory.ts    # 人类 / AI / 教程模式选择
+│  │
+│  ├─ http/
+│  │  ├─ server.ts
+│  │  ├─ middleware/
+│  │  │  ├─ auth.ts
+│  │  │  ├─ error-handler.ts
+│  │  │  ├─ request-id.ts
+│  │  │  └─ rate-limit.ts
+│  │  └─ routes/
+│  │     ├─ auth.ts
+│  │     ├─ accounts.ts
+│  │     ├─ rooms.ts
+│  │     ├─ scripts.ts              # 用户自定义剧本 CRUD 与校验
+│  │     ├─ game.ts
+│  │     ├─ history.ts
+│  │     └─ health.ts
+│  │
+│  ├─ ws/
+│  │  └─ mount.ts                  # 把 communication 的 ws-adapter 挂到 HTTP server；自身不含任何消息处理逻辑
+│  │
+│  ├─ application/
+│  │  ├─ commands/
+│  │  │  ├─ create-room.ts
+│  │  │  ├─ join-room.ts
+│  │  │  ├─ start-game.ts
+│  │  │  ├─ submit-night-action.ts
+│  │  │  ├─ nominate.ts
+│  │  │  ├─ vote.ts
+│  │  │  └─ resolve-storyteller-decision.ts
+│  │  ├─ queries/
+│  │  │  ├─ get-room.ts
+│  │  │  ├─ get-game-view.ts
+│  │  │  ├─ list-history.ts
+│  │  │  └─ get-replay.ts
+│  │  └─ services/
+│  │     ├─ game-coordinator.ts    # 把命令路由到房间的持有节点
+│  │     ├─ storyteller-bridge.ts  # 人类说书人的 WS 决策桥
+│  │     └─ session-registry.ts
+│  │
+│  ├─ bridge/
+│  │  ├─ event-to-message.ts       # 领域事件 → 协议消息
+│  │  ├─ view-mapper.ts            # core 视图 → 协议 DTO
+│  │  └─ projection-broadcaster.ts # 按查看者扇出
+│  │
+│  ├─ jobs/
+│  │  ├─ room-sweeper.ts
+│  │  ├─ history-flusher.ts
+│  │  └─ token-cleaner.ts
+│  │
+│  └─ observability/
+│     ├─ logger.ts
+│     ├─ metrics.ts
+│     └─ tracing.ts
+└─ test/
+   ├─ integration/                 # 引擎 + 房间 + 持久化
+   └─ contract/                    # 协议 schema 兼容性
+```
+
+## 12. `apps/web`：前端
+
+```text
+apps/web/
+├─ public/                         # 从根目录 public/ 迁入
+├─ src/
+│  ├─ main.tsx
+│  ├─ app/
+│  │  ├─ app.tsx
+│  │  ├─ router.tsx
+│  │  ├─ providers.tsx             # Query Client、WS Client、主题、i18n
+│  │  └─ guards.tsx                # 登录 / 房间 / 说书人权限守卫
+│  │
+│  ├─ pages/
+│  │  ├─ login/
+│  │  ├─ lobby/
+│  │  ├─ room/
+│  │  ├─ game/
+│  │  ├─ storyteller/
+│  │  ├─ history/
+│  │  ├─ replay/
+│  │  └─ settings/
+│  │
+│  ├─ features/
+│  │  ├─ auth/                     # api/ hooks/ components/
+│  │  ├─ room/                     # 创建、加入、座位、准备
+│  │  ├─ game/
+│  │  │  ├─ model/                 # 仅客户端视图模型
+│  │  │  ├─ api/
+│  │  │  ├─ hooks/
+│  │  │  └─ components/
+│  │  │     ├─ board/
+│  │  │     ├─ players/
+│  │  │     ├─ night/
+│  │  │     ├─ day/
+│  │  │     ├─ vote/
+│  │  │     └─ event-log/
+│  │  ├─ storyteller/              # 决策队列与裁定工具
+│  │  ├─ history/
+│  │  └─ replay/
+│  │
+│  ├─ entities/
+│  │  ├─ account/
+│  │  ├─ room/
+│  │  ├─ player/
+│  │  ├─ role/
+│  │  └─ game/
+│  │
+│  ├─ shared/
+│  │  ├─ api/
+│  │  │  ├─ http.ts
+│  │  │  ├─ ws-client.ts           # 重连 + ack + 断点恢复
+│  │  │  └─ query-client.ts
+│  │  ├─ ui/                       # 重新导出 @ticktale/ui
+│  │  ├─ lib/
+│  │  ├─ i18n/
+│  │  │  ├─ zh-CN/
+│  │  │  └─ en-US/
+│  │  └─ assets/
+│  │
+│  └─ styles/
+└─ test/
+```
+
+重要约束：前端只导入 `@ticktale/protocol` 与 `@ticktale/ui`，不得导入 `core`、`characters`、`room` 或 `history` 的内部实现。
+
+## 13. 依赖方向
+
+```text
+web ───────────────→ protocol, ui
+
+server ────────────→ 所有包（仅组合根可以依赖全部）
+
+communication ─────→ protocol
+room ──────────────→ core
+history ───────────→ core
+storyteller ───────→ core
+characters ────────→ core
+game-scripts ──────→ characters, core
+
+persistence ───────→ accounts, room, history, core
+                         ↑
+                    实现各领域端口
+
+core ──────────────→ （不依赖任何 workspace 包）
+```
+
+箭头指向被依赖方。领域包定义 `ports.ts`，`persistence` 实现这些端口，只有 `apps/server` 负责组装。
+
+## 14. 运行时数据流
+
+```text
+HTTP：登录 / 房间 CRUD / 历史查询
+
+WS：命令信封
+  → protocol 校验
+  → 认证与房间成员校验
+  → 路由到房间持有节点 / 命令队列
+  → core GameEngine
+  → 领域事件
+  → 历史记录器
+  → 按查看者裁剪投影
+  → 只发送该查看者可见的数据
+
+说书人决策：
+core 等待 DecisionGateway
+  → 人类说书人 WS 客户端，或 AI 适配器
+  → 校验后的答案
+  → 引擎继续推进
+
+断线重连：
+  → 认证
+  → 从最后序号恢复
+  → snapshot(viewer) + 缺失事件
+```
+
+## 15. 工程约束
+
+1. `packages/core` 禁止引入任何 I/O 依赖；用 ESLint `no-restricted-imports` 固化。
+2. 每个包只暴露一个 `src/index.ts`；通过 package `exports` 禁止外部深层导入。唯一例外：跨包复用的测试工具通过显式子路径导出（如 `@ticktale/core/testing`、`@ticktale/persistence/testing`），必须在 package.json 的 `exports` 中逐条声明，不得开放通配深层导入。
+3. 一个房间 = 一个串行命令队列 = 一个引擎写入者；队列只实现在 `packages/room`，`core` 的 `dispatch()` 是同步调用、内部不排队。多节点部署时使用 Redis 租约确定房间归属。
+4. 真相状态与假信息都要记录，但只有投影可以离开服务端。
+5. `dist/` 应从版本库移除并加入 `.gitignore`。
+6. 测试与源码同包放置；规则判例放在 `core/src/testing/rule-cases`。
+7. 角色文件是独立插件；行动顺序表由 `CharacterSkills.md` 生成配置，而不是写死在执行器里。
+
+## 16. CI 与质量门禁
+
+以 GitHub Actions 为例。工程约束（第 15 节）中凡是能机器验证的，都由 CI 兜底，而不是靠 review 记忆。
+
+```text
+PR（合并前必须全绿）：
+  lint → typecheck → test → contract → generated
+
+main 推送（合并后）：
+  build → e2e（冒烟集）
+
+定时（每晚）：
+  e2e（全量）
+```
+
+| 作业 | 内容 | 固化的约束 |
+|---|---|---|
+| lint | ESLint + Prettier；含 `no-restricted-imports`（禁止 `core` 引入 I/O 依赖）与包 `exports` 边界检查（禁止深层导入，子路径导出白名单除外） | 约束 1、2 |
+| typecheck | `pnpm typecheck`，全 workspace 并行 `tsc` | — |
+| test | Vitest 单元 + 集成测试；存储用 `pglite` / `memory-redis` 替身，不依赖外部服务 | 约束 6 |
+| contract | 协议 schema 兼容性测试（`apps/server/test/contract`）；DTO / 信封的破坏性变更必须伴随 `protocol` 版本号提升，否则失败 | — |
+| generated | 重跑 `scripts/` 下的行动顺序生成器，diff 仓库中的 `action-order.generated.ts`，不一致即失败——保证 `CharacterSkills.md` 是行动顺序表的唯一事实来源 | 约束 7 |
+| build | 各包构建产物 + `apps/web` bundle；`dist/` 只出现在 CI 工件中，不进版本库 | 约束 5 |
+| e2e | Playwright 驱动真实 server + web：登录 → 建房 → 完整昼夜循环 | — |
+
+规则：
+
+1. PR 阶段五个作业任一失败即禁止合并；e2e 在合并后的 main 上跑，失败则阻断后续合并直到修复。
+2. contract 作业是协议演进的守门人：消息结构不兼容变更必须带版本号提升与迁移说明。
+3. generated 作业让"改了 `CharacterSkills.md` 忘了重新生成"这类错误在 CI 就暴露，而不是等到运行时行动顺序错乱。
+
+## 17. 与 `Architecture.md` 的对应关系
+
+| `Architecture.md` 概念 | 落地位置 |
+|---|---|
+| 角色插件层 | `core/plugin` + `characters` |
+| 夜晚中间件管线 | `core/night` |
+| 白天事件总线 | `core/day` |
+| 死亡结算管道 | `core/death` |
+| 状态修饰层（醉酒/中毒） | `core/status` |
+| 说书人决策点 | `core/storyteller` + `packages/storyteller` |
+| 行动顺序表 | `characters/order/action-order.generated.ts` |
+| 角色设置调整 | 插件 `setup` 元数据 + `core/rules/setup.ts` |
+| 复盘与真相时间线 | `packages/history` |
+| 网络同步与信息隔离 | `core/view` + `communication` |
+| 账号与身份 | `packages/accounts` |
+| 房间与座位 | `packages/room` |
+| 持久化 | `packages/persistence` |
+| 前端 | `apps/web` |
+| 服务端组合根 | `apps/server` |
