@@ -1,0 +1,14 @@
+{
+  "name": "the-ticktale",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.8.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r --parallel --if-present typecheck",
+    "test": "pnpm -r --parallel --if-present test"
+  }
+}

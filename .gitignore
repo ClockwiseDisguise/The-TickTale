@@ -51,3 +51,6 @@ Desktop.ini
 *.swp
 *.swo
 .history/
+
+public/live2d/
+resources/

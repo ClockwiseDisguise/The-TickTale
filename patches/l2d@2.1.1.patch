@@ -1,0 +1,54 @@
+diff --git a/dist/index.js b/dist/index.js
+index 3d813a9fd7d6965a94ed1cc813d13bb92314aaca..256f13e3274fcbe77a00a0db2eefc0d46e3371f2 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -7681,7 +7681,9 @@ var Q = /* @__PURE__ */ function(e) {
+ 		return this.isExistMotionGroupName(e) ? this._jsonValue[Q.FrequestNode_Motions].getValueByString(e).getSize() : 0;
+ 	}
+ 	getMotionFileName(e, t) {
+-		return this.isExistMotionGroupName(e) ? this._jsonValue[Q.FrequestNode_Motions].getValueByString(e).getValueByIndex(t).getValueByString(this.filePath).getRawString() : "";
++		if (!this.isExistMotionGroupName(e)) return "";
++		let n = this._jsonValue[Q.FrequestNode_Motions].getValueByString(e).getValueByIndex(t).getValueByString(this.filePath);
++		return n.isNull() || n.isError() ? "" : n.getRawString();
+ 	}
+ 	getMotionSoundFileName(e, t) {
+ 		return this.isExistMotionSoundFile(e, t) ? this._jsonValue[Q.FrequestNode_Motions].getValueByString(e).getValueByIndex(t).getValueByString(this.soundPath).getRawString() : "";
+@@ -10751,9 +10753,11 @@ var fo = class extends La {
+ 		this._model.update();
+ 	}
+ 	startMotion(e, t, n, r, i) {
++		let a = this._modelSetting.getMotionFileName(e, t);
++		if (a == "") { this._debugMode && Mt.printMessage("[APP]motion file is empty, skip."); return -1; }
+ 		if (n == 3) this._motionManager.setReservePriority(n);
+ 		else if (!this._motionManager.reserveMotion(n)) return this._debugMode && Mt.printMessage("[APP]can't start motion."), -1;
+-		let a = this._modelSetting.getMotionFileName(e, t), o = i ?? (this.onMotionStart ? (n) => {
++		let aa = this._modelSetting.getMotionFileName(e, t), o = i ?? (this.onMotionStart ? (n) => {
+ 			this.onMotionStart({
+ 				group: e,
+ 				index: t,
+@@ -10767,14 +10771,14 @@ var fo = class extends La {
+ 				file: a
+ 			});
+ 		} : void 0), c = `${e}_${t}`, l = this._motions.get(c), u = !1;
+-		if (l == null) if (fetch(`${this._modelHomeDir}${a}`).then((e) => {
++		if (l == null) if (fetch(`${this._modelHomeDir}${aa}`).then((e) => {
+ 			if (e.ok) return e.arrayBuffer();
+-			if (e.status >= 400) return J(`Failed to load file ${this._modelHomeDir}${a}`), /* @__PURE__ */ new ArrayBuffer(0);
++			if (e.status >= 400) return J(`Failed to load file ${this._modelHomeDir}${aa}`), /* @__PURE__ */ new ArrayBuffer(0);
+ 		}).then((n) => {
+ 			let r = lo(n);
+ 			l = this.loadMotion(r, r.byteLength, null, s, o, this._modelSetting, e, t, this._motionConsistency);
+ 		}), l) l.setEffectIds(this._eyeBlinkIds, this._lipSyncIds), u = !0;
+-		else return J("Can't start motion {0} .", a), this._motionManager.setReservePriority(0), -1;
++		else return J("Can't start motion {0} .", aa), this._motionManager.setReservePriority(0), -1;
+ 		else l.setBeganMotionHandler(o), l.setFinishedMotionHandler(s);
+ 		let d = this._modelSetting.getMotionSoundFileName(e, t);
+ 		if (d.localeCompare("") != 0) {
+@@ -10820,6 +10824,7 @@ var fo = class extends La {
+ 	preLoadMotionGroup(e) {
+ 		for (let t = 0; t < this._modelSetting.getMotionCount(e); t++) {
+ 			let n = this._modelSetting.getMotionFileName(e, t), r = `${e}_${t}`;
++			if (n == "") { this._allMotionCount--; continue; }
+ 			this._debugMode && Mt.printMessage(`[APP]load motion: ${n} => [${r}]`), fetch(`${this._modelHomeDir}${n}`).then((e) => {
+ 				if (e.ok) return e.arrayBuffer();
+ 				if (e.status >= 400) return J(`Failed to load file ${this._modelHomeDir}${n}`), /* @__PURE__ */ new ArrayBuffer(0);
