@@ -11,9 +11,10 @@
 5. [白天事件总线](#5-白天事件总线)
 6. [死亡结算管道](#6-死亡结算管道)
 7. [状态修饰层（醉酒/中毒）](#7-状态修饰层醉酒中毒)
-8. [说书人决策点](#8-说书人决策点)
-9. [一次完整回合的走查](#9-一次完整回合的走查)
-10. [开放问题](#10-开放问题)
+8. [感知与登记层（真相/登记/假信息）](#8-感知与登记层真相登记假信息)
+9. [说书人决策点](#9-说书人决策点)
+10. [一次完整回合的走查](#10-一次完整回合的走查)
+11. [开放问题](#11-开放问题)
 
 ---
 
@@ -64,7 +65,7 @@
 └───────────────────────────────────────────────────────────┘
 ```
 
-三个执行器共享同一个插件注册表，但各自只调用插件声明的相关钩子。横切层对所有执行器透明。
+三个执行器共享同一个插件注册表，但各自只调用插件声明的相关钩子。横切层对所有执行器透明。其中感知与登记层负责把真相转换成能力可见的信息（见第 8 节），真相本身只留在宿主内部。
 
 ---
 
@@ -88,7 +89,7 @@ interface CharacterPlugin {
     onNomination?: DayListener;        // 白天提名事件
     onExecution?: DayListener;         // 白天处决事件
     onPublicClaim?: DayListener;       // 白天公开声明（灵言师关键词、猎手等）
-    passive?: PassiveModifier;         // 常驻修饰（士兵、茶艺师、陌客）
+    passive?: PassiveModifier;         // 常驻修饰（士兵、茶艺师）
   };
 
   // 元数据：调整设置
@@ -103,6 +104,7 @@ interface CharacterPlugin {
 ### 关键约束
 
 - **插件不知道其他插件的存在**。所有交互通过宿主提供的 `ctx` 完成。这保证插件可以独立测试、独立加载。
+- **插件不接触真相**。`ctx.players` 暴露的是 `PlayerRef`（只有 id、座位、生死等字段），不含 `role` / `alignment`；关于其他玩家的角色与阵营，只能通过 `ctx.query` 获取登记后的结果（见第 8 节）。否则陌客、间谍、占卜师干扰项这些"可能被当作"的规则会全部失效。
 - **能力分两类**：
   - **询问式**（占卜师得知信息、洗衣妇得知玩家）→ 挂在 `onNight` / `onFirstNight`
   - **修饰式**（士兵使恶魔能力无效、茶艺师保护邻居）→ 挂在 `passive`，由死亡结算管道或状态修饰层读取
@@ -119,21 +121,24 @@ const washerwoman: CharacterPlugin = {
   firstNightOrder: 126,
   hooks: {
     onFirstNight: async (ctx) => {
-      const townsfolk = ctx.players.filter(
-        p => p.role.team === 'townsfolk' && p !== ctx.self
-      );
+      // 候选来自登记结果：间谍可能被当作镇民，因此可能出现在这里
+      const townsfolk = await ctx.query.candidates({
+        team: 'townsfolk',
+        exclude: [ctx.self.id],
+      });
       if (townsfolk.length === 0) {
         await ctx.learn({ type: 'noTownsfolk' });
         return;
       }
       const target = ctx.random.pick(townsfolk);
       const decoy = ctx.random.pick(
-        ctx.players.filter(p => p !== target && p !== ctx.self)
+        await ctx.query.candidates({ exclude: [ctx.self.id, target.id] })
       );
+      const registered = await ctx.query.perceive(target);
       await ctx.learn({
         type: 'twoPlayersOneRole',
         players: [target, decoy],
-        role: target.role,
+        role: registered.role,
       });
     },
   },
@@ -145,7 +150,9 @@ const soldier: CharacterPlugin = {
   team: 'townsfolk',
   hooks: {
     passive: {
-      deathImmunity: (ctx, cause) => cause.source.team === 'demon',
+      // cause 由死亡结算管道解析成"能力来源 + 标签"，不是玩家对象，
+      // 因此插件无法借机读取来源的角色真相。
+      deathImmunity: (_ctx, cause) => cause.tags.includes('demon-ability'),
     },
   },
 };
@@ -156,10 +163,12 @@ const chaste: CharacterPlugin = {
   team: 'townsfolk',
   hooks: {
     onNomination: async (ctx, event) => {
-      if (event.nominee !== ctx.self) return;
+      if (event.nominee.id !== ctx.self.id) return;
       if (ctx.state.usedChasteAbility) return;
       ctx.state.usedChasteAbility = true;
-      if (event.nominator.role.team === 'townsfolk') {
+      // 按登记结果判断：间谍可能被当作镇民而触发
+      const nominator = await ctx.query.perceive(event.nominator);
+      if (nominator.team === 'townsfolk') {
         await ctx.execute(event.nominator);   // 走死亡结算管道
       }
     },
@@ -186,6 +195,7 @@ async function runNight(state: GameState) {
   const actors = state.alivePlayers
     .map(p => ({
       player: p,
+      // 宿主内部按真实角色调度；插件拿到的 ctx 里没有 role
       plugin: p.role.plugin,
       order: state.isFirstNight ? p.role.plugin.firstNightOrder : p.role.plugin.order,
     }))
@@ -228,10 +238,10 @@ async function runNight(state: GameState) {
 
 ```ts
 type DayEvent =
-  | { type: 'nomination'; nominator: Player; nominee: Player }
-  | { type: 'vote'; voter: Player; nominee: Player; inFavor: boolean }
-  | { type: 'execution'; player: Player }
-  | { type: 'publicClaim'; player: Player; claim: string }
+  | { type: 'nomination'; nominator: PlayerRef; nominee: PlayerRef }
+  | { type: 'vote'; voter: PlayerRef; nominee: PlayerRef; inFavor: boolean }
+  | { type: 'execution'; player: PlayerRef }
+  | { type: 'publicClaim'; player: PlayerRef; claim: string }
   | { type: 'dayEnd' };
 
 interface DayBus {
@@ -254,7 +264,9 @@ const fearmonger: CharacterPlugin = {
   team: 'minion',
   hooks: {
     onPublicClaim: async (ctx, event) => {
-      if (event.player.alignment === 'good' && event.claim.includes(ctx.state.keyword)) {
+      // 阵营按登记结果判断：间谍可能被当作善良，陌客可能被当作邪恶
+      const speaker = await ctx.query.perceive(event.player);
+      if (speaker.alignment === 'good' && event.claim.includes(ctx.state.keyword)) {
         ctx.state.markedForConversion.push(event.player);
       }
     },
@@ -267,11 +279,13 @@ const slayer: CharacterPlugin = {
   team: 'townsfolk',
   hooks: {
     onPublicClaim: async (ctx, event) => {
-      if (event.player !== ctx.self) return;
+      if (event.player.id !== ctx.self.id) return;
       if (event.claim.type !== 'slayerShot') return;
       if (ctx.state.usedSlayerShot) return;
       ctx.state.usedSlayerShot = true;
-      if (event.claim.target.role.team === 'demon') {
+      // 陌客可能被登记为恶魔，从而被猎手射杀
+      const target = await ctx.query.perceive(event.claim.target);
+      if (target.team === 'demon') {
         await ctx.kill(event.claim.target, { source: ctx.self, cause: 'slayer' });
       }
     },
@@ -292,7 +306,7 @@ const slayer: CharacterPlugin = {
 ```
 ┌──────────────────────────────────────────────────────────┐
 │  死亡意图 (DeathIntent)                                   │
-│  { target: Player, source: Plugin, cause: 'demon'|... }  │
+│  { target: PlayerRef, source: AbilityRef, tags: [...] }  │
 └────────────────────────┬─────────────────────────────────┘
                          ↓
        ┌─────────────────────────────────────┐
@@ -343,14 +357,16 @@ const slayer: CharacterPlugin = {
        └─────────────────────────────────────┘
 ```
 
+`DeathIntent` 由宿主构造，携带能力引用与标签（如 `demon-ability`、`assassin`），而不是可读取角色真相的玩家对象。士兵、茶艺师等被动免疫只依据标签判定，避免插件绕道读取来源角色的 `role`。
+
 ```ts
 interface DeathResolver {
   submit(intent: DeathIntent): Promise<DeathOutcome>;
 }
 
 interface DeathOutcome {
-  actuallyDied: Player[];
-  preventedBy: Array<{ player: Player; plugin: string }>;
+  actuallyDied: PlayerRef[];
+  preventedBy: Array<{ player: PlayerRef; plugin: string }>;
   chainTriggered: DeathIntent[];
 }
 ```
@@ -429,7 +445,102 @@ function applyStatusModifiers(ctx: NightContext, player: Player): NightContext {
 
 ---
 
-## 8. 说书人决策点
+## 8. 感知与登记层（真相/登记/假信息）
+
+官方规则里有一类效果不是"能力"，而是**对"能力看到什么"的改写**：
+
+- 陌客"可能会被当作邪恶阵营、爪牙角色或恶魔角色"；
+- 间谍"可能会被当作善良阵营、镇民角色或外来者角色"；
+- 占卜师始终有一个被当作恶魔的干扰项；
+- 中毒/醉酒玩家的能力会返回假信息。
+
+如果在插件里直接写 `player.role.team` 或 `player.alignment`，陌客、间谍、干扰项会全部失灵；如果把这些判断硬编码进每个插件，规则又会散落到各处。所以把"关于其他玩家的信息"分成三层：
+
+| 层 | 内容 | 谁可见 |
+|---|---|---|
+| 真相层 | `GameState` 中的真实角色、阵营、生死 | 仅宿主内部（调度、胜负、实际死亡结算） |
+| 登记层 | 能力查询时，说书人裁定的"该玩家被当作谁" | 通过 `ctx.query`，按查询者分别裁定 |
+| 假信息层 | 醉酒/中毒时，替换后返回给玩家的答案 | 通过 `ctx.learn` 装饰器 |
+
+### 插件侧契约
+
+`ctx.players` 与白天事件里的玩家都是 `PlayerRef`，不携带 `role` / `alignment` 字段，从类型上杜绝直接读真相。插件只能通过 `ctx.query` 获取登记结果：
+
+```ts
+interface PlayerRef {
+  id: PlayerId;
+  seat: number;
+  alive: boolean;
+}
+
+interface QueryContext {
+  /** 登记结果：可能被当作其他角色/阵营；每次查询由说书人裁定并记录 */
+  perceive(player: PlayerRef): Promise<PerceivedPlayer>;
+  /** 按登记结果筛选候选，用于"得知一名镇民"这类信息生成 */
+  candidates(filter: CandidateFilter): Promise<PlayerRef[]>;
+}
+
+interface PerceivedPlayer {
+  id: PlayerId;
+  role: RoleId;          // 登记后的角色，未必是真实角色
+  team: Team;
+  alignment: Alignment;
+}
+
+interface CandidateFilter {
+  team?: Team;
+  alignment?: Alignment;
+  role?: RoleId;
+  exclude?: PlayerId[];
+  includeDead?: boolean;
+}
+
+type RegistrationOption = { role?: RoleId; team?: Team; alignment?: Alignment };
+```
+
+约束：
+
+- `ctx.self` 是唯一例外：玩家知道自己的角色，因此 `ctx.self` 额外携带真实 `role`；认知覆盖（酒鬼/疯子/提线木偶）由状态修饰层替换，不经过登记层。
+- 登记规则与**查询者**绑定，不是全局的：占卜师的干扰项只对占卜师的查询生效，不会让该玩家在所有能力里都被当作恶魔。
+- 一次能力结算内，同一玩家的登记结果缓存复用，避免同一次查询前后矛盾；不同能力之间不要求一致。
+- 每次登记裁定都是一个说书人决策点，写入事件日志。回放时直接重放裁定结果，不再重新询问说书人。
+
+```ts
+// 陌客：可能被当作邪恶、爪牙或恶魔（说书人逐次裁定）
+const recluseRegistration: RegistrationRule = {
+  subject: 'recluse',
+  observer: 'any',
+  mode: 'may',
+  canRegisterAs: [{ alignment: 'evil' }, { team: 'minion' }, { team: 'demon' }],
+};
+
+// 占卜师干扰项：只对占卜师的查询生效，且始终被当作恶魔
+const redHerring: RegistrationRule = {
+  subject: 'red-herring',
+  observer: 'fortuneteller',
+  mode: 'always',
+  canRegisterAs: [{ team: 'demon' }],
+};
+```
+
+### 哪些地方仍然读真相
+
+- **夜晚唤醒顺序与插件分发**：按真实角色调度，不按登记结果。
+- **胜负判定**：看恶魔是否真的死亡。陌客即使被当作恶魔而死，也不会让善良阵营获胜。
+- **实际效果**：击杀来源、保护、免疫使用真相。刺客的穿透依据"这是刺客的能力"，而不是目标被登记成了什么。
+- **说书人魔典**：间谍查看魔典时直接看到真相，但这属于玩家视图，不经过插件查询。
+
+### 与醉酒/中毒的关系
+
+登记发生在 `ctx.query`，假信息发生在 `ctx.learn` 输出端：
+
+1. **未中毒**：查询返回登记结果，`learn` 原样下发。
+2. **中毒/醉酒**：插件逻辑照常执行，`learn` 被装饰器替换成说书人生成的假信息；假信息同样必须满足登记约束（例如"两名玩家之一是镇民"）。
+3. **带副作用的失败**（猎手、贞洁者、刺客）：查询仍返回登记结果，但 `kill` / `execute` 被静默吞掉，玩家收到的反馈与成功一致。
+
+---
+
+## 9. 说书人决策点
 
 很多规则明确写着"由说书人决定"：
 
@@ -443,6 +554,8 @@ function applyStatusModifiers(ctx: NightContext, player: Player): NightContext {
 | 炸弹人 | 一分钟之后被最多玩家指着的玩家死亡 |
 | 主谋 | 额外一天一夜的结算 |
 | 所有醉酒/中毒玩家 | 说书人生成假信息 |
+| 间谍 / 陌客 | 每次被能力查询时，是否登记成其他角色或阵营 |
+| 占卜师干扰项 | 固定登记为恶魔，且只对占卜师的能力生效 |
 
 这些不能硬编码在插件里。插件通过 `ctx.storyteller.decide(question)` 显式让出控制权：
 
@@ -453,9 +566,10 @@ interface Storyteller {
 }
 
 type StorytellerQuestion<T> =
-  | { type: 'choosePlayer'; prompt: string; candidates: Player[] }
+  | { type: 'choosePlayer'; prompt: string; candidates: PlayerRef[] }
   | { type: 'chooseAlignment'; prompt: string }
   | { type: 'chooseRole'; prompt: string; candidates: Role[] }
+  | { type: 'registerPlayer'; prompt: string; player: PlayerRef; allowed: RegistrationOption[] }
   | { type: 'freeform'; prompt: string; schema: Schema<T> };
 ```
 
@@ -466,6 +580,12 @@ type StorytellerQuestion<T> =
 - **规则脚本**（教程模式）：预设答案，用于新手引导
 
 插件不关心是哪种，只调用 `ctx.storyteller.decide(...)`。这个抽象让同一套插件代码可以在不同模式下运行。
+
+### 决策等待与恢复
+
+`decide()` 可能等待人类说书人数分钟，因此 `GameEngine.dispatch()` 返回 Promise：它在决策点挂起，房间的串行命令队列等待它完成。答案由 `DecisionGateway` 按 `decisionId` 旁路注入并 resolve 对应的决策，不能重新进入同一条命令队列，否则队列与决策会互相等待。旁路只负责唤醒挂起的 `dispatch()`，不直接修改游戏状态；等待期间该房间拒绝其他写命令。
+
+待决策由房间层在挂起时持久化，答案作为裁定结果写入事件日志。引擎只在命令完成时提交领域事件；如果进程在等待期间退出，未完成的命令不会留下半成品状态，重启后按事件日志确定性重放，再次到达同一决策点。
 
 ### 举例
 
@@ -490,7 +610,7 @@ const general: CharacterPlugin = {
 
 ---
 
-## 9. 一次完整回合的走查
+## 10. 一次完整回合的走查
 
 假设场景：8 人局，首夜。
 
@@ -517,7 +637,7 @@ const general: CharacterPlugin = {
    - 状态修饰层：`P3.status.poisoned = true`（直到明天黄昏）
 
 4. **洗衣妇 (126)**：`onFirstNight` 触发。
-   - 宿主从注册表挑一个镇民角色（排除自己）。
+   - 宿主通过登记层挑一名被当作镇民的玩家（排除自己）。
    - 假设挑了 P3（士兵），返回两名玩家 `[P3, P7]` 和角色"士兵"。
    - **P1 没中毒**，所以信息是真的。
 
@@ -540,7 +660,7 @@ const general: CharacterPlugin = {
    - 选择两名玩家（比如 P4 和 P5），询问"其中是否有恶魔"。
    - 真答案：是（P4 是小恶魔）。
    - 但占卜师有"干扰项"机制：一名善良玩家始终被当作恶魔。
-   - 宿主在装饰器层处理这个：如果占卜师选中了干扰项，返回"是"。
+   - 宿主在查询层把这个干扰项作为占卜师专属的登记规则处理：如果占卜师选中了干扰项，返回"是"。
 
 8. **夜晚结束**，进入白天。
 
@@ -560,7 +680,7 @@ const general: CharacterPlugin = {
 
 ---
 
-## 10. 开放问题
+## 11. 开放问题
 
 1. **说书人 AI 的实现**：生成"合理的谎言"需要多强的模型？是否可以预生成一个谎言库？醉酒玩家收到的假信息是否需要"看起来合理但事后可以复盘"？
 
@@ -584,6 +704,8 @@ const general: CharacterPlugin = {
    - 集成测试：夜晚管线 + 死亡结算管道的组合场景
    - 回归测试：官方规则书里的经典判例（刺客 vs 士兵、镇长代死、祖母跟随…）
 
+9. **登记的一致性**：一次能力结算内缓存、跨能力独立裁定是否足够？是否需要支持"当晚始终登记为 X"或"本局始终登记为 X"这类持续性约束？说书人 AI 做登记裁定时，如何在"对玩家有利"和"保持可复盘"之间取平衡？
+
 ---
 
 ## 附录：与 `CharacterSkills.md` 的映射
@@ -597,6 +719,7 @@ const general: CharacterPlugin = {
 | 被动触发 | 插件 `hooks.passive` |
 | 公开触发能力 | 插件 `hooks.onPublicClaim` + 白天事件总线 |
 | 死亡触发能力 | 插件 `hooks.onDeath` + 死亡结算管道阶段 4 |
+| 登记/被当作（间谍、陌客、占卜师干扰项） | `ctx.query` 登记层 + 说书人决策 |
 | 认知覆盖（酒鬼/疯子/提线木偶） | 状态修饰层 + 说书人决策 |
 | 设置调整（[+1外来者] 等） | 插件 `setup` 元数据 |
 | 行动顺序表 | 插件 `order` / `firstNightOrder` 字段 |

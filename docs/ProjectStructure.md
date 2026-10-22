@@ -62,7 +62,7 @@ packages/core/
 │  ├─ index.ts                     # 主出口；测试工具经 ./testing 子路径导出，其余禁止跨包深层导入
 │  │
 │  ├─ engine/
-│  │  ├─ game-engine.ts            # 门面：start() / dispatch() / view()；dispatch 同步执行，引擎内部不排队
+│  │  ├─ game-engine.ts            # 门面：start() / dispatch() / view()；dispatch 返回 Promise、内部不排队，串行性由房间队列保证
 │  │  ├─ game-loop.ts              # 夜晚 → 白天 → 死亡结算 → 胜负检查
 │  │  ├─ phase-machine.ts          # 阶段迁移与不变量
 │  │  ├─ command.ts                # 玩家 / 说书人 / 系统命令的类型与校验
@@ -120,7 +120,13 @@ packages/core/
 │  │  ├─ protection.ts
 │  │  └─ durations.ts
 │  │
-│  ├─ storyteller/                 # 对应 Architecture.md 第 8 节：只有决策点类型与 schema，不含任何实现
+│  ├─ perception/                  # 对应 Architecture.md 第 8 节
+│  │  ├─ player-ref.ts             # 不含 role/alignment 的玩家引用
+│  │  ├─ query-context.ts          # perceive / candidates
+│  │  ├─ registration.ts           # 陌客/间谍/干扰项的登记规则
+│  │  └─ registration-log.ts       # 裁定结果写入事件日志
+│  │
+│  ├─ storyteller/                 # 对应 Architecture.md 第 9 节：只有决策点类型与 schema，不含任何实现
 │  │  ├─ decision-point.ts         # 需要说书人裁定的决策点结构
 │  │  ├─ questions.ts              # 问题与答案的 Zod schema
 │  │  └─ fake-info.ts              # 假信息生成的约束与校验规则
@@ -146,7 +152,7 @@ packages/core/
 │  ├─ ports/                       # 注入式依赖
 │  │  ├─ clock.ts
 │  │  ├─ random-source.ts          # 可播种 RNG，用于复现和测试
-│  │  ├─ decision-gateway.ts       # 等待玩家 / 说书人输入
+│  │  ├─ decision-gateway.ts       # 挂起/恢复玩家与说书人决策；答案按 decisionId 旁路注入，不经命令队列
 │  │  ├─ id-generator.ts
 │  │  └─ storyteller.ts            # Storyteller 接口的唯一定义处：decide() / generatePlausibleLie()
 │  │
@@ -243,7 +249,7 @@ packages/room/
 │  ├─ lobby.ts
 │  ├─ seat.ts                      # 座位、房主、准备、旁观者
 │  ├─ game-session.ts              # 持有单个 GameEngine 与 DecisionGateway
-│  ├─ command-queue.ts             # 全系统唯一的串行命令队列（单写者），排队后调用 engine.dispatch()
+│  ├─ command-queue.ts             # 全系统唯一的串行命令队列（单写者），await engine.dispatch() 完成后再取下一条
 │  ├─ policies/
 │  │  ├─ host-transfer.ts          # 房主转移
 │  │  ├─ reconnect-grace.ts        # 断线重连宽限
@@ -585,10 +591,10 @@ WS：命令信封
   → 只发送该查看者可见的数据
 
 说书人决策：
-core 等待 DecisionGateway
+core 在 dispatch() 内挂起，等待 DecisionGateway
   → 人类说书人 WS 客户端，或 AI 适配器
-  → 校验后的答案
-  → 引擎继续推进
+  → 校验后的答案按 decisionId 旁路注入（不重入命令队列）
+  → 唤醒 dispatch()，引擎继续推进
 
 断线重连：
   → 认证
@@ -600,11 +606,12 @@ core 等待 DecisionGateway
 
 1. `packages/core` 禁止引入任何 I/O 依赖；用 ESLint `no-restricted-imports` 固化。
 2. 每个包只暴露一个 `src/index.ts`；通过 package `exports` 禁止外部深层导入。唯一例外：跨包复用的测试工具通过显式子路径导出（如 `@ticktale/core/testing`、`@ticktale/persistence/testing`），必须在 package.json 的 `exports` 中逐条声明，不得开放通配深层导入。
-3. 一个房间 = 一个串行命令队列 = 一个引擎写入者；队列只实现在 `packages/room`，`core` 的 `dispatch()` 是同步调用、内部不排队。多节点部署时使用 Redis 租约确定房间归属。
+3. 一个房间 = 一个串行命令队列 = 一个引擎写入者；队列只实现在 `packages/room`，`core` 的 `dispatch()` 返回 Promise、内部不排队，串行性与单写者由房间队列保证。多节点部署时使用 Redis 租约确定房间归属。
 4. 真相状态与假信息都要记录，但只有投影可以离开服务端。
 5. `dist/` 应从版本库移除并加入 `.gitignore`。
 6. 测试与源码同包放置；规则判例放在 `core/src/testing/rule-cases`。
 7. 角色文件是独立插件；行动顺序表由 `CharacterSkills.md` 生成配置，而不是写死在执行器里。
+8. 人类说书人的决策可能跨越数分钟甚至进程重启：待决策由房间层在挂起时持久化，答案按 `decisionId` 旁路注入并只唤醒原 `dispatch()`，不直接写状态；未完成的命令不提交领域事件，重启后按事件日志确定性重放。
 
 ## 16. CI 与质量门禁
 
@@ -646,6 +653,7 @@ main 推送（合并后）：
 | 白天事件总线 | `core/day` |
 | 死亡结算管道 | `core/death` |
 | 状态修饰层（醉酒/中毒） | `core/status` |
+| 感知与登记层 | `core/perception` + 说书人决策 |
 | 说书人决策点 | `core/storyteller` + `packages/storyteller` |
 | 行动顺序表 | `characters/order/action-order.generated.ts` |
 | 角色设置调整 | 插件 `setup` 元数据 + `core/rules/setup.ts` |
