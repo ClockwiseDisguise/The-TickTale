@@ -1,5 +1,6 @@
 import type { Alignment } from './alignment.js';
 import type { RoleId } from './role.js';
+import type { StatusState } from './status.js';
 
 /**
  * Authoritative record of one seat. Only the server holds the true role and
@@ -34,4 +35,13 @@ export interface Player {
 
   /** Cleared when the death pipeline applies the death; dead players stay in the roster. */
   alive: boolean;
+
+  /**
+   * Malady layers currently held (drunk / poisoned, Architecture.md §7).
+   * Only layers are stored — the drunk/poisoned verdict derives through
+   * `hasMalady` / `statusOf`, and status queries from abilities go through
+   * the asked player's plugin (hooks.onStatusQuery), never through this
+   * record directly.
+   */
+  status: StatusState;
 }

@@ -74,7 +74,7 @@ packages/core/
 │  │  ├─ player.ts
 │  │  ├─ role.ts
 │  │  ├─ alignment.ts
-│  │  ├─ status.ts                 # 醉酒 / 中毒 / 保护
+│  │  ├─ status.ts                 # 醉酒/中毒统一层数模型（标签=施加者阵营快照）+ 状态查询视图与纯函数助手；死亡真值在 Player.alive
 │  │  ├─ phase.ts
 │  │  ├─ death.ts
 │  │  └─ errors.ts
@@ -116,15 +116,14 @@ packages/core/
 │  │     └─ chain-deaths.ts        # 阶段 5：连锁死亡
 │  │
 │  ├─ status/                      # 对应 Architecture.md 第 7 节
+│  │  ├─ status-resolver.ts        # query.status 解析（onStatusQuery 应答，缺省透传）+ query.trueStatus 真值直通；给自己看不设通道
 │  │  ├─ apply-status-modifiers.ts # 透明 Proxy 装饰器
-│  │  ├─ poisoned.ts
-│  │  ├─ drunk.ts
 │  │  ├─ protection.ts
 │  │  └─ durations.ts
 │  │
 │  ├─ perception/                  # 对应 Architecture.md 第 8 节
 │  │  ├─ player-ref.ts             # 不含 role/alignment 的玩家引用
-│  │  ├─ query-context.ts          # perceive / candidates
+│  │  ├─ query-context.ts          # perceive / truePerceive / status / trueStatus / candidates
 │  │  ├─ registration.ts           # 陌客/间谍/干扰项的登记规则
 │  │  └─ registration-log.ts       # 裁定结果写入事件日志
 │  │
@@ -173,6 +172,8 @@ packages/core/
 ```
 
 关键约束：`core` 可以依赖 Zod 来描述说书人问题的 schema，但不能依赖任何其他 workspace 包。
+
+醉酒/中毒不再拆 `poisoned.ts` / `drunk.ts` 两份：两者是同一层数模型，唯一区别（施加者阵营）由 `domain/status.ts` 的派生规则承载（Architecture.md §7"状态的定义与查询"）。
 
 ## 4. `packages/characters` 与 `packages/game-scripts`
 

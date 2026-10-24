@@ -433,7 +433,7 @@ Middleware 链难以表达"每条意图独立走完全程"，管道 + 每阶段�
 
 ```ts
 function applyStatusModifiers(ctx: NightContext, player: Player): NightContext {
-  if (!player.status.drunken && !player.status.poisoned) {
+  if (!hasMalady(player, 'drunk') && !hasMalady(player, 'poisoned')) {
     return ctx;
   }
 
@@ -464,7 +464,15 @@ function applyStatusModifiers(ctx: NightContext, player: Player): NightContext {
 - **玩家不知道自己是酒鬼**（酒鬼角色本身）。所以装饰器必须完全透明：玩家看到的界面、得到的反馈都像是能力生效了，但实际结果被替换。
 - **说书人生成假信息**是核心机制。这需要说书人层（可以是 AI、可以是人）能理解"什么样的答案是合理的谎言"。
 - **保护状态**（僧侣/旅店老板/茶艺师）不是装饰器，而是**死亡结算管道的输入**（见第 6 节）。装饰器只处理"能力输出被污染"的情况。
-- **醉酒和中毒的区别**：醉酒是"能力失效 + 收到假信息"，中毒是"能力失效 + 收到假信息 + 可能死亡"（普卡的毒）。在装饰器层可以统一处理，差异在状态标记的元数据里。
+- **醉酒和中毒的区别**：没有机制差别——同一套"能力失效 + 收到假信息"，唯一区别是**施加者阵营**：善良施加记为醉酒，邪恶施加记为中毒。数据层因此只有一套层数模型（见下），标签纯派生。
+
+### 状态的定义与查询（已拍板）
+
+**数据模型**（`domain/status.ts`，挂在 `Player.status`）：醉酒/中毒的每次施加是一个**层**（`MaladyLayer`：施加者座位，null 为说书人代施；施加时刻的施加者阵营快照；到期时刻 `dawn` / `dusk` / `never`）。标签不落盘——`maladyFor` 从阵营派生（善良→醉酒、邪恶→中毒），存阵营快照使舞蛇人换阵营后，先前施加的恶意保留原施加者的记法。多个角色可以叠加施加同一名玩家，**任一层存在即视为醉酒/中毒，仅当层数清零才解除**；移除有三条通道：按施加者（各角色只撤自己的层）、按时刻（宿主阶段机每次黎明/黄昏调 `expireMaladies`）与**直接清除**（`clearMaladies`，净化类能力整栈清空——带标签只清醉酒或中毒一栈，不带则全清）。**层数下限为 0**：任何移除对空栈或不存在的层都是无操作，不存在负层。死亡真值仍是 `Player.alive`，不做层。
+
+**状态查询**（`query.status`，运行时在 `status/status-resolver.ts`）：能力问"他醉了吗 / 死了吗"拿到的**不是存储真值**。宿主先算权威真值 `statusOf`（`{ alive, drunk, poisoned }`），再交给**被问玩家**的角色插件应答——`hooks.onStatusQuery(ctx, { askerSeat, truth })` 返回的值整体替换为答案，未声明该钩子的角色透传真值；应答运行在被问玩家自己的上下文上（`ctx.self` 即被问者）。"可能被当作还活着"一类的登记（尸妖）就落在这一层。询问方自身醉酒/中毒时的进一步失真仍由本节装饰器负责（包裹整个 context）。
+
+**三类受众**：状态查询按"谁在看"分三类，通道各不相同——**给其他玩家看**走 `query.status`（上面的登记视图）；**给说书人看**不走查询面，view 层的 storyteller-view 直接消费 `statusOf` / `Player.status` 投影；**给自己看不设查询通道**——`ctx.self` 刻意不携带 malady 真值，`query.status(ctx.self)` 查到的是"经自己插件应答的登记值"而非特权真值，玩家对自身恶疾的认知只来自能力叙事（自己选了谁）与 §7 修饰层的认知覆盖。确需真值的第一方能力用 `query.trueStatus`（对称 `truePerceive`，登记应答不生效；醉酒/中毒询问方的包裹层同样可拦截）。
 
 ### 为什么不是中间件
 
@@ -510,6 +518,10 @@ interface QueryContext {
   perceive(player: PlayerRef): Promise<PerceivedPlayer>;
   /** 权威真相：state 与注册表中的原值，登记规则不生效；第一方插件判断角色文本条件用 */
   truePerceive(player: PlayerRef): Promise<TruePlayer>;
+  /** 状态的登记视图：alive / drunk / poisoned。宿主算真值后由被问玩家的角色插件应答（hooks.onStatusQuery），未必是真值；查自己也走这条路（经自己插件应答，非特权真值） */
+  status(player: PlayerRef): Promise<PlayerStatus>;
+  /** 状态的权威真值：登记应答不生效，与说书人视图同源（宿主侧 statusOf）；给自己看不设通道（见 §7 三类受众） */
+  trueStatus(player: PlayerRef): Promise<PlayerStatus>;
   /** 按登记结果筛选候选，用于"得知一名镇民"这类信息生成 */
   candidates(filter?: CandidateFilter): Promise<PlayerRef[]>;
 }
@@ -578,6 +590,7 @@ const redHerring: RegistrationRule = {
 1. **未中毒**：查询返回登记结果，`learn` 原样下发。
 2. **中毒/醉酒**：插件逻辑照常执行，`learn` 被装饰器替换成说书人生成的假信息；假信息同样必须满足登记约束（例如"两名玩家之一是镇民"）。
 3. **带副作用的失败**（猎手、贞洁者、刺客）：查询仍返回登记结果，但 `kill` 被静默吞掉，玩家收到的反馈与成功一致。
+4. **状态查询**（"他醉了吗/死了吗"一类）：`query.status` 走被问玩家插件的 `onStatusQuery` 应答——真值由宿主算好交给它，它返回的才是答案；未声明该钩子的角色透传真值（见 §7"状态的定义与查询"）。确需真值的第一方能力走 `trueStatus`（对称 `truePerceive`，登记应答不生效）。
 
 ---
 

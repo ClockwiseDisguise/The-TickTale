@@ -9,7 +9,13 @@ import type { RandomSource } from '../ports/random-source.js';
 import type { StorytellerDecider } from '../storyteller/decision-point.js';
 import type { PluginState } from './plugin-state.js';
 
-/** The only reference that carries the plugin's own true role. */
+/**
+ * The only reference that carries the plugin's own true role. Deliberately
+ * carries no malady status: self knowledge of drunk/poisoned comes from the
+ * ability narrative and the §7 status wrapper's cognition overrides, never
+ * from a privileged query channel — `query.status(ctx.self)` is the
+ * registered view through the owner's own responder.
+ */
 export interface SelfPlayerRef extends PlayerRef {
   readonly role: RoleId;
   readonly team: Team;

@@ -5,6 +5,24 @@ export type { Role, RoleId } from './domain/role.js';
 export type { Player } from './domain/player.js';
 export type { GameState } from './domain/game-state.js';
 export { alivePlayers, findPlayer, isFirstNight } from './domain/game-state.js';
+export type {
+  Malady,
+  MaladyLayer,
+  MaladyApplication,
+  PlayerStatus,
+  StatusExpiry,
+  StatusState,
+} from './domain/status.js';
+export {
+  applyMalady,
+  clearMaladies,
+  expireMaladies,
+  hasMalady,
+  maladyAlignment,
+  maladyFor,
+  removeMaladiesByApplier,
+  statusOf,
+} from './domain/status.js';
 
 export type { PlayerRef, PerceivedPlayer, TruePlayer } from './perception/player-ref.js';
 export type {
@@ -48,6 +66,17 @@ export type {
   NightPipelineDeps,
 } from './night/night-pipeline.js';
 
+export {
+  createStatusResolver,
+  createTrueStatusResolver,
+  StatusQueryError,
+} from './status/status-resolver.js';
+export type {
+  StatusResolver,
+  TrueStatusResolver,
+  StatusResolverDeps,
+} from './status/status-resolver.js';
+
 export type { IdGenerator } from './ports/id-generator.js';
 export type { RandomSource } from './ports/random-source.js';
 
@@ -75,6 +104,8 @@ export type {
   PassiveModifier,
   PublicClaim,
   PublicClaimEvent,
+  StatusQueryEvent,
+  StatusQueryResponder,
 } from './plugin/hooks.js';
 export type {
   CharacterPlugin,

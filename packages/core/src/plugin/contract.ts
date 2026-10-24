@@ -19,6 +19,7 @@ const FUNCTION_HOOKS: readonly string[] = [
   'onNomination',
   'onExecution',
   'onPublicClaim',
+  'onStatusQuery',
 ];
 
 const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];

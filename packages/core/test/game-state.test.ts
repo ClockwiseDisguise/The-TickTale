@@ -12,6 +12,7 @@ function player(seat: number, overrides: Partial<Player> = {}): Player {
     role: 'washerwoman',
     alignment: 'good',
     alive: true,
+    status: { layers: [] },
     ...overrides,
   };
 }

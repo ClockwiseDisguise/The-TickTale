@@ -114,6 +114,58 @@
 
 ---
 
+## 2026-10-24 · 状态定义：醉酒/中毒统一层数模型与状态查询应答
+
+**状态**：已完成（typecheck 通过，58 测试通过）
+
+- `src/domain/status.ts`（新）：醉酒/中毒的权威数据模型与纯函数助手。
+  - **统一 malady**：醉酒与中毒是同一机制，唯一区别是施加者阵营——善良施加记醉酒、邪恶施加记中毒（`maladyFor` / `maladyAlignment` 互逆）。层里**只存施加者座位（null=说书人代施）、施加时刻的阵营快照与到期时刻**（dawn / dusk / never），不存标签：标签纯派生，"本质上一样"在数据模型层面成立；阵营快照使舞蛇人换阵营后，先前施加的恶意保留原施加者的记法。
+  - **层数叠加**：多个角色可以给同一名玩家施加（`applyMalady` 追加一层）；只要任一层在，`hasMalady` 即为真，**仅当层数清零才视为解除**。移除通道两条：按施加者（`removeMaladiesByApplier`，各角色只撤自己的层）与按时刻（`expireMaladies`，由宿主阶段机在每次黎明/黄昏各调一次，never 层跨昼夜存活）。
+  - `PlayerStatus`（alive / drunk / poisoned）是查询答案的视图形状，`statusOf` 算权威真值；死亡真值仍是 `Player.alive`，不做层。
+- `src/domain/player.ts`：`Player` 新增必填 `status: StatusState`（层数组，引擎在串行命令队列内原地变更）；注释声明能力查询状态必须走插件应答、不直读记录；两处测试夹具同步。
+- `src/plugin/hooks.ts`：新增 `onStatusQuery` 应答钩子——`StatusQueryEvent`（`askerSeat`：询问者座位，null=宿主自询；`truth`：权威真值）进、完整 `PlayerStatus` 出（整体替换，不是部分补丁）。运行在**被问玩家自己的上下文**上（`ctx.self` 即被问者），由引擎像夜晚上下文一样组装。
+- `src/perception/query-context.ts`：`query.status(player)`——插件查询他人状态的唯一通道，返回**登记视图而非真值**；询问方自身醉酒/中毒导致的进一步失真归 §7 装饰器（包裹整个 context，`truePerceive` 同理可拦截）。
+- `src/plugin/contract.ts`：FUNCTION_HOOKS 白名单加 `onStatusQuery`（非夜钩，不要求行动值）。
+- `src/status/status-resolver.ts`（新）：`createStatusResolver(state, { registry, buildContext })`——算真值 → 按被问者真实角色查插件 → 声明了 `onStatusQuery` 才构建上下文并调用，否则真值透传；查无此座抛 `StatusQueryError`。这是 `query.status` 的运行时骨架，`buildContext` 是引擎接缝（与 `NightContextBuilder` 同型，完整上下文由引擎组装）。
+- `index.ts`：导出上述类型与函数；`StatusQueryEvent` / `StatusQueryResponder` 随 hooks 导出。
+- **测试**：`test/status.test.ts`（10）+ `test/status-resolver.test.ts`（5）。覆盖标签⇔阵营互逆、层不存标签与"标签跟施加者不跟现任"的断言、多重施加叠加与清零解除、drunk/poison 独立成栈、按施加者（含 null=说书人）与按时刻移除、过期边界；透传与应答替换（尸妖式"死了被当作活着"）、askerSeat 传递与缺省、上下文构建惰性且指向被问者、查询时读最新真值、未知座位抛错。
+- **文档同步**：Architecture.md §7（失真滤镜草图守卫改 `hasMalady`、"醉酒和中毒的区别"条目改写为施加者阵营口径、新增"状态的定义与查询（已拍板）"小节）、§8（QueryContext 草图加 `status`、"与醉酒/中毒的关系"补第 4 条）；ProjectStructure.md（domain/status.ts 注释、status/ 树去掉 poisoned.ts / drunk.ts、补合并说明）。
+
+**刻意未包含**：§7 装饰器本体（`learn` 假信息替换，依赖说书人假信息生成）；保护状态（死亡结算管道的输入，不是层，将来落 status/ 树）；宿主阶段机对 `expireMaladies` 的接线；`query.trueStatus`（暂无角色需要读他人状态真值，需要时随用随加）。
+
+---
+
+## 2026-10-24 · 直接清除状态接口与层数下限 0
+
+**状态**：已完成（typecheck 通过，61 测试通过）
+
+- `src/domain/status.ts`：新增 `clearMaladies(player, malady?)`——绕开按施加者簿记的**直接清除**通道：带标签只清该标签整栈（所有施加者、任意到期时刻，含 never 层），不带标签则整记录清空；返回移除层数。净化类能力（"解除其中毒状态"）的落点。
+- **层数下限 0** 写入契约：`StatusState` 与清除函数的注释注明层数只会追加或过滤移除，任何移除对空栈/不存在的层都是无操作，层数不可能为负；测试钉死行为——空栈清除返回 0、清错标签移除 0、清空后重复清除返回 0。
+- `index.ts` 导出 `clearMaladies`。
+- 文档同步：Architecture.md §7 数据模型段（移除通道两条改三条，补下限 0）。
+
+**刻意未包含**：`PluginContext` 层的施加/清除动词（ctx.afflict / ctx.cure 一类）——与 `kill` / `protect` 同属引擎接缝，等能力面设计时一并拍板"谁可对谁施加/解除"；按数量的部分移除（撤某施加者的 N 层）——同标签层可互换、先撤哪层语义未拍板，需要时再加。
+
+---
+
+## 2026-10-24 · 状态查询的三类受众（自己 / 其他玩家 / 说书人）
+
+**状态**：已完成（typecheck 通过，64 测试通过）
+
+拍板：状态查询按"谁在看"分三类，通道各不相同；**"给自己看"不设特权查询通道**（Architecture.md §7 新增"三类受众"段）。
+
+- **给其他玩家看**（已有）：`query.status` 登记视图，被问玩家 `onStatusQuery` 应答；`query.status(ctx.self)` 查自己走同一条路——查到的是"经自己插件应答的登记值"，不是特权真值，语义写进 `query-context.ts` 与 hooks 注释。
+- **给说书人看**（数据层已有）：不走查询面，view 层 storyteller-view 直接消费 `statusOf` / `Player.status` 投影。
+- **真值通道补齐**：`src/perception/query-context.ts` 新增 `query.trueStatus(player)`——对称 `truePerceive`，登记应答不生效，与说书人视图同源（宿主侧 `statusOf`）；醉酒/中毒询问方的 §7 包裹层同样可拦截。
+- `src/status/status-resolver.ts`：新增 `createTrueStatusResolver(state)`——真值直通（未知座位同样抛 `StatusQueryError`），不涉及注册表与上下文构建；座位校验抽为内部 `findOccupied` 共用。`index.ts` 导出 `createTrueStatusResolver` / `TrueStatusResolver`。
+- `src/plugin/plugin-context.ts`：`SelfPlayerRef` 注释写明**刻意不携带 malady 状态**——对自身恶疾的认知只来自能力叙事（自己选了谁）与 §7 修饰层的认知覆盖，防"能力代码顺手把真值发给前端"。
+- **测试**（status-resolver.test.ts +3）：注册说谎者插件后，登记路径返回谎言而 `trueStatus` 仍读最新真值（不构建上下文）；对"尸妖式应答"返回真值 `alive: false`；未知座位抛错。
+- 文档同步：Architecture.md §7（三类受众段）、§8（QueryContext 草图加 `trueStatus`、关系清单第 4 条补真值通道）；ProjectStructure.md（status-resolver.ts 与 query-context.ts 注释）。
+
+**拍板依据**：染钟规则玩家不可自知醉酒/中毒，自身恶疾真值不进查询面与 §8 既有先例（"认知覆盖由状态修饰层替换、不经过登记层"）一致；防御纵深靠将来的 §7 装饰器在 `learn` 出口拦截。
+
+---
+
 ## 遗留事项（来自代码审查，尚未处理）
 
 - `choose.players` 支持数量范围（min/max），覆盖"最多 N 名"模式。
