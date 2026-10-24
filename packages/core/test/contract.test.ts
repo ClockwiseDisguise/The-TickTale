@@ -1,0 +1,221 @@
+import { describe, expect, it } from 'vitest';
+import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
+import {
+  CharacterContractError,
+  assertCharacterContract,
+  assertCharacterContracts,
+  assertPluginState,
+  validateCharacterContract,
+  validateCharacterContracts,
+  validatePluginState,
+  validateUsesRemaining,
+} from '../src/plugin/contract.js';
+
+const soldier: CharacterPlugin = {
+  id: 'soldier',
+  team: 'townsfolk',
+  hooks: {
+    passive: {
+      deathImmunity: () => true,
+    },
+  },
+};
+
+const washerwoman: CharacterPlugin = {
+  id: 'washerwoman',
+  team: 'townsfolk',
+  firstNightOrder: 126,
+  hooks: {
+    onFirstNight: async () => {},
+  },
+};
+
+function codes(result: ReturnType<typeof validateCharacterContract>): string[] {
+  return result.issues.map((issue) => issue.code);
+}
+
+describe('validateCharacterContract', () => {
+  it('accepts valid declarations, including order-only roles', () => {
+    expect(validateCharacterContract(soldier).ok).toBe(true);
+    expect(validateCharacterContract(washerwoman).ok).toBe(true);
+
+    const recluse: CharacterPlugin = {
+      id: 'recluse',
+      team: 'outsider',
+      firstNightOrder: 1,
+      order: 1,
+      hooks: {},
+    };
+    expect(validateCharacterContract(recluse).ok).toBe(true);
+
+    // The Drunk's slot is a placeholder; the host re-inserts it at the
+    // impersonated role's action value.
+    const drunk: CharacterPlugin = {
+      id: 'drunk',
+      team: 'outsider',
+      firstNightOrder: 0,
+      hooks: {},
+    };
+    expect(validateCharacterContract(drunk).ok).toBe(true);
+
+    const zeroOrderActor: CharacterPlugin = {
+      id: 'custom-zero',
+      team: 'townsfolk',
+      order: 0,
+      hooks: { onNight: async () => {} },
+    };
+    expect(validateCharacterContract(zeroOrderActor).ok).toBe(true);
+  });
+
+  it('rejects non-objects, empty ids and invalid teams', () => {
+    expect(codes(validateCharacterContract(null))).toEqual(['invalid-value']);
+
+    const result = validateCharacterContract({
+      id: '  ',
+      team: 'villager',
+      hooks: {},
+    });
+
+    expect(result.ok).toBe(false);
+    expect(codes(result)).toEqual(['invalid-id', 'invalid-team']);
+  });
+
+  it('rejects orders that are not non-negative safe integers', () => {
+    for (const firstNightOrder of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const result = validateCharacterContract({
+        ...washerwoman,
+        firstNightOrder,
+      });
+      expect(codes(result)).toContain('invalid-order');
+    }
+  });
+
+  it('rejects night hooks without a matching night slot', () => {
+    const noFirstNightOrder = validateCharacterContract({
+      id: 'washerwoman',
+      team: 'townsfolk',
+      hooks: { onFirstNight: async () => {} },
+    });
+    expect(codes(noFirstNightOrder)).toEqual(['unscheduled-hook']);
+
+    const noNightOrder = validateCharacterContract({
+      id: 'empath',
+      team: 'townsfolk',
+      hooks: { onNight: async () => {} },
+    });
+    expect(codes(noNightOrder)).toEqual(['unscheduled-hook']);
+  });
+
+  it('rejects misspelled hooks and non-function hook values', () => {
+    const typo = validateCharacterContract({
+      ...washerwoman,
+      hooks: { onNihgt: async () => {} },
+    });
+    expect(codes(typo)).toContain('unexpected-hook');
+
+    const notAFunction = validateCharacterContract({
+      ...washerwoman,
+      hooks: { onFirstNight: 'yes' },
+    });
+    expect(codes(notAFunction)).toContain('invalid-hook');
+
+    const badPassive = validateCharacterContract({
+      id: 'soldier',
+      team: 'townsfolk',
+      hooks: { passive: { deathImmunty: () => true } },
+    });
+    expect(codes(badPassive)).toContain('unexpected-passive-hook');
+  });
+
+  it('validates setup deltas and extra roles', () => {
+    const valid = validateCharacterContract({
+      ...washerwoman,
+      setup: {
+        outsiderDelta: 1,
+        minionDelta: -1,
+        extraRoles: ['damsel', 'king'],
+      },
+    });
+    expect(valid.ok).toBe(true);
+
+    const badDelta = validateCharacterContract({
+      ...washerwoman,
+      setup: { outsiderDelta: 1.5, minionDelta: 99 },
+    });
+    expect(codes(badDelta)).toEqual([
+      'invalid-setup-delta',
+      'invalid-setup-delta',
+    ]);
+
+    const badExtraRoles = validateCharacterContract({
+      ...washerwoman,
+      setup: { extraRoles: ['', 'washerwoman', 'damsel', 'damsel'] },
+    });
+    expect(codes(badExtraRoles)).toEqual([
+      'invalid-extra-roles',
+      'self-extra-role',
+      'duplicate-extra-role',
+    ]);
+
+    const typo = validateCharacterContract({
+      ...washerwoman,
+      setup: { outsidersDelta: 1 },
+    });
+    expect(codes(typo)).toContain('unexpected-setup-field');
+  });
+
+  it('validates usesRemaining in plugin state', () => {
+    expect(validateUsesRemaining({ slayer: 1, professor: 0 }).ok).toBe(true);
+    expect(validatePluginState({ usesRemaining: { slayer: 1 } }).ok).toBe(true);
+    expect(validatePluginState({}).ok).toBe(true);
+
+    expect(codes(validateUsesRemaining({ slayer: -1 }))).toEqual([
+      'invalid-uses-remaining',
+    ]);
+    expect(codes(validateUsesRemaining({ slayer: 0.5 }))).toEqual([
+      'invalid-uses-remaining',
+    ]);
+    expect(codes(validateUsesRemaining({ ' ': 1 }))).toEqual([
+      'invalid-uses-remaining',
+    ]);
+    expect(codes(validateUsesRemaining([]))).toEqual(['invalid-uses-remaining']);
+  });
+
+  it('detects duplicate ids and night-slot conflicts across declarations', () => {
+    const result = validateCharacterContracts([
+      washerwoman,
+      { ...washerwoman, hooks: {} },
+      { ...soldier, firstNightOrder: 126 },
+    ]);
+
+    expect(codes(result)).toContain('duplicate-id');
+    expect(codes(result)).toContain('order-conflict');
+  });
+});
+
+describe('assert helpers', () => {
+  it('narrow types when valid and throw contract errors when invalid', () => {
+    const plugin: unknown = soldier;
+    assertCharacterContract(plugin);
+    expect(plugin.id).toBe('soldier');
+
+    const plugins: readonly unknown[] = [soldier, washerwoman];
+    assertCharacterContracts(plugins);
+    expect(plugins).toHaveLength(2);
+
+    const state: unknown = { usesRemaining: { slayer: 1 } };
+    assertPluginState(state);
+    expect(state.usesRemaining).toEqual({ slayer: 1 });
+
+    expect(() => assertCharacterContract({ ...soldier, hooks: {} })).not.toThrow();
+    expect(() => assertCharacterContract({ id: '', team: 'townsfolk', hooks: {} })).toThrow(
+      CharacterContractError,
+    );
+    expect(() => assertCharacterContracts([soldier, soldier])).toThrow(
+      CharacterContractError,
+    );
+    expect(() => assertPluginState({ usesRemaining: { slayer: -1 } })).toThrow(
+      CharacterContractError,
+    );
+  });
+});
