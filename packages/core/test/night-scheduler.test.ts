@@ -203,11 +203,10 @@ describe('suppress', () => {
       b: { firstNightOrder: 40 },
       imp: { firstNightOrder: 66 },
     });
-    scheduler.takeNext(); // seat 1 acts; seat 2's 'b' entry still pending
+    scheduler.takeNext(); // 座位 1 先动；座位 2 的 'b' 那条还排着
 
-    // Seat 2 becomes the imp before anyone suppresses: the entry now pending
-    // is for a role nobody named when the night started — and the suppressor
-    // still does not have to.
+    // 还没人动手之前，座位 2 先变成了小恶魔：现在待跑的这条，属于一个
+    // 今晚开局时谁也没提过的角色 —— 而压动作的人照样不用管它是谁。
     setRole(game, 2, 'imp');
     scheduler.rescheduleAfterRoleChange(2);
     scheduler.controlFor(1, 'a').suppress({ seat: 2, alive: true });

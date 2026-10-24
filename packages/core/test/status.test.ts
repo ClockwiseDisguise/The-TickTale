@@ -43,8 +43,8 @@ describe('malady labels follow the applier alignment', () => {
   });
 
   it('layers store the applier alignment, never a stored label', () => {
-    // Drunk/poisoned is one mechanic whose label derives from the applier's
-    // alignment (the only difference), so MaladyLayer carries no kind field.
+    // 醉酒/中毒是同一套机制，病名是从下手人的阵营推出来的（也就这点区别），
+    // 所以 MaladyLayer 里没有"种类"这个字段。
     type LayerExposesLabel = 'kind' extends keyof MaladyLayer ? true : false;
     const exposes: LayerExposesLabel = false;
     expect(exposes).toBe(false);
@@ -55,7 +55,7 @@ describe('malady labels follow the applier alignment', () => {
     const drunked = player(3);
     apply(drunked, sailor.seat, sailor.alignment);
 
-    sailor.alignment = 'evil'; // e.g. the Snake Charmer swap afterwards
+    sailor.alignment = 'evil'; // 比如之后被蛇妖把阵营换掉了
 
     expect(hasMalady(drunked, 'drunk')).toBe(true);
     expect(hasMalady(drunked, 'poisoned')).toBe(false);
@@ -65,15 +65,15 @@ describe('malady labels follow the applier alignment', () => {
 describe('malady stacking', () => {
   it('several appliers stack; the malady ends only when the count reaches zero', () => {
     const target = player(3);
-    apply(target, 1, 'good', 'dusk'); // e.g. the Sailor
-    apply(target, 5, 'good'); // e.g. the Sweetheart's death, no expiry
+    apply(target, 1, 'good', 'dusk'); // 比如水手
+    apply(target, 5, 'good'); // 比如心上人被杀，不会自己失效
     expect(hasMalady(target, 'drunk')).toBe(true);
 
     expect(removeMaladiesByApplier(target, 1)).toBe(1);
-    expect(hasMalady(target, 'drunk')).toBe(true); // one layer left
+    expect(hasMalady(target, 'drunk')).toBe(true); // 还剩一层
 
     expect(removeMaladiesByApplier(target, 5)).toBe(1);
-    expect(hasMalady(target, 'drunk')).toBe(false); // count reached zero
+    expect(hasMalady(target, 'drunk')).toBe(false); // 归零了
   });
 
   it('removing an applier that never afflicted the seat is a no-op', () => {
@@ -87,7 +87,7 @@ describe('malady stacking', () => {
 
   it('null matches only the storyteller-applied layers', () => {
     const target = player(3);
-    apply(target, null, 'good'); // e.g. the Drunk's setup
+    apply(target, null, 'good'); // 比如醉汉的开局配置
     apply(target, 2, 'good');
 
     expect(removeMaladiesByApplier(target, null)).toBe(1);
@@ -115,7 +115,7 @@ describe('malady expiry', () => {
     apply(target, 3, 'good', 'never');
 
     expect(expireMaladies(target, 'dusk')).toBe(1);
-    expect(hasMalady(target, 'poisoned')).toBe(true); // the dawn layer holds
+    expect(hasMalady(target, 'poisoned')).toBe(true); // 黎明那层还在
 
     expect(expireMaladies(target, 'dawn')).toBe(1);
     expect(statusOf(target)).toEqual({ alive: true, drunk: true, poisoned: false });
@@ -128,9 +128,9 @@ describe('malady expiry', () => {
 describe('direct clear', () => {
   it('clears every layer of one malady label, leaving the other stack', () => {
     const target = player(3);
-    apply(target, 1, 'good', 'dusk'); // Sailor-style drunk
-    apply(target, 2, 'evil', 'never'); // Poisoner-style poison
-    apply(target, 3, 'evil', 'dawn'); // a second poisoner
+    apply(target, 1, 'good', 'dusk'); // 水手式的醉酒
+    apply(target, 2, 'evil', 'never'); // 投毒者式的中毒
+    apply(target, 3, 'evil', 'dawn'); // 第二个投毒者
 
     expect(clearMaladies(target, 'poisoned')).toBe(2);
     expect(statusOf(target)).toEqual({ alive: true, drunk: true, poisoned: false });
@@ -138,7 +138,7 @@ describe('direct clear', () => {
 
   it('without a label clears the whole record, never layers included', () => {
     const target = player(3);
-    apply(target, null, 'good'); // storyteller-applied (the Drunk's setup)
+    apply(target, null, 'good'); // 说书人下的（醉汉的开局配置）
     apply(target, 2, 'evil', 'never');
 
     expect(clearMaladies(target)).toBe(2);
@@ -153,9 +153,9 @@ describe('direct clear', () => {
     expect(clearMaladies(target, 'drunk')).toBe(0);
 
     apply(target, 1, 'evil', 'dusk');
-    expect(clearMaladies(target, 'drunk')).toBe(0); // wrong label, nothing to remove
+    expect(clearMaladies(target, 'drunk')).toBe(0); // 病名不对，没东西可清
     expect(clearMaladies(target, 'poisoned')).toBe(1);
-    expect(clearMaladies(target, 'poisoned')).toBe(0); // already floored
+    expect(clearMaladies(target, 'poisoned')).toBe(0); // 已经到底了，不会再减
     expect(target.status.layers).toHaveLength(0);
   });
 });

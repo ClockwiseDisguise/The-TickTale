@@ -40,11 +40,11 @@ export interface Player {
   alive: boolean;
 
   /**
-   * Malady layers currently held (drunk / poisoned, Architecture.md §7).
-   * Only layers are stored — the drunk/poisoned verdict derives through
-   * `hasMalady` / `statusOf`, and status queries from abilities go through
-   * the asked player's plugin (hooks.onStatusQuery), never through this
-   * record directly.
+   * 身上现在挂着几层"病"（醉酒 / 中毒，Architecture.md §7）。
+   *
+   * 这里只存"层"，到底算醉酒还是中毒，用 `hasMalady` / `statusOf` 推出来。
+   * 能力要查状态，走的是被查玩家自己的插件（hooks.onStatusQuery），
+   * 绝不会直接翻这条记录。
    */
   status: StatusState;
 }

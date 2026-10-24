@@ -35,32 +35,36 @@ export interface DeathEvent {
 }
 
 /**
- * A status query routed to the asked player's character plugin. The host
- * computes the authoritative condition itself and hands it to the responder:
- * first-party plugin code is trusted with the truth (Architecture.md §8), and
- * its return value — not the truth — is what the asking ability sees.
+ * 转到"被查玩家自己的角色插件"手上的状态查询。
+ *
+ * 真实状态是宿主自己算好再交给应答者的：第一方插件代码是可信的，可以看真相
+ * （Architecture.md §8）。而发起查询的那个能力看到的，是这个应答者返回的
+ * 结果 —— 不是真相。
  */
 export interface StatusQueryEvent {
   /**
-   * Seat that asked, or null when the host queries on its own behalf (setup,
-   * projections). Kept opaque on purpose: the responder may treat askers
-   * differently, but it cannot read the asker's role through it.
+   * 是谁问的。宿主自己问（开局配置、投影之类）时是 null。
+   *
+   * 故意只给座位号：应答者可以区别对待不同的询问者，但没法顺着它读出
+   * 询问者的角色。
    */
   readonly askerSeat: number | null;
 
-  /** The authoritative condition of the asked player, straight from the state. */
+  /** 被查玩家的真实状态，直接从游戏状态里取。 */
   readonly truth: PlayerStatus;
 }
 
 /**
- * Answers status queries about the owner — from other abilities and from the
- * owner's own (`query.status(ctx.self)` takes this same path; the truth
- * channel `query.trueStatus` does not). Runs with the asked player's own
- * context (`ctx.self` is the owner, state scoped to the owner and role),
- * built by the engine like a night context. Declaring it is optional: without
- * it the truth passes through unchanged. The return value replaces the answer
- * wholesale — a Zombuul-like registration answers `{ ...truth, alive: true }`
- * while dead, not a partial patch.
+ * 回答"关于我自己的状态查询" —— 别人来问，自己来问（`query.status(ctx.self)`
+ * 也走这条路；真相通道 `query.trueStatus` 不走）。
+ *
+ * 跑的时候用的是被查玩家自己的上下文（`ctx.self` 就是本人，状态按本人和角色
+ * 分），由引擎像建夜晚上下文那样建出来。
+ *
+ * 这个钩子可以不写：不写就原样返回真相。
+ *
+ * 返回值是整体替换，不是打补丁 —— 像僵王那种登记，死了也要回答
+ * `{ ...truth, alive: true }`，而不是只改 alive 一个字段。
  */
 export type StatusQueryResponder<TState extends PluginState = PluginState> = (
   ctx: PluginContext<TState>,
@@ -105,10 +109,10 @@ export interface CharacterHooks<TState extends PluginState = PluginState> {
   readonly onExecution?: DayListener<ExecutionEvent, TState>;
   readonly onPublicClaim?: DayListener<PublicClaimEvent, TState>;
   /**
-   * Responds to other abilities' status queries about the owner; absent means
-   * the truth passes through. This is the status counterpart of the
-   * registration layer (Architecture.md §8): what others read is what this
-   * plugin answers, not the stored truth.
+   * 回答别人对我方状态发起的查询；不写就是"真相直通"。
+   *
+   * 这是登记层在状态上的对应物（Architecture.md §8）：别人读到的是这个插件
+   * 给出的答案，而不是记录里存的真相。
    */
   readonly onStatusQuery?: StatusQueryResponder<TState>;
   readonly passive?: PassiveModifier<TState>;
