@@ -66,7 +66,7 @@ packages/core/
 │  │  ├─ game-loop.ts              # 夜晚 → 白天 → 死亡结算 → 胜负检查
 │  │  ├─ phase-machine.ts          # 阶段迁移与不变量
 │  │  ├─ command.ts                # 玩家 / 说书人 / 系统命令的类型与校验
-│  │  └─ game-options.ts
+│  │  └─ game-options.ts           # 开局设置：含说书人开局前选定的旁观者可见性
 │  │
 │  ├─ domain/
 │  │  ├─ ids.ts                    # 品牌类型 PlayerId / RoomId / GameId
@@ -144,7 +144,7 @@ packages/core/
 │  │  ├─ public-view.ts
 │  │  ├─ player-view.ts
 │  │  ├─ storyteller-view.ts
-│  │  └─ projector.ts              # 真相 → 按查看者裁剪的投影
+│  │  └─ projector.ts              # 真相 → 按查看者裁剪的投影；旁观者按开局设置取公开视图或说书人视图
 │  │
 │  ├─ events/
 │  │  ├─ domain-event.ts
@@ -249,11 +249,12 @@ packages/room/
 │  ├─ room-manager.ts              # 创建 / 加入 / 离开 / 列表 / 开始 / 结束
 │  ├─ room-state.ts                # lobby / starting / in-game / finished
 │  ├─ lobby.ts
-│  ├─ seat.ts                      # 座位、房主、准备、旁观者
+│  ├─ seat.ts                      # 座位、房主、说书人、准备、旁观者
 │  ├─ game-session.ts              # 持有单个 GameEngine 与 DecisionGateway
 │  ├─ command-queue.ts             # 全系统唯一的串行命令队列（单写者），await engine.dispatch() 完成后再取下一条
 │  ├─ policies/
-│  │  ├─ host-transfer.ts          # 房主转移
+│  │  ├─ host-transfer.ts          # 房主/说书人身份转让
+│  │  ├─ moderation.ts             # 踢出与拉黑
 │  │  ├─ reconnect-grace.ts        # 断线重连宽限
 │  │  ├─ idle-timeout.ts           # 空闲房间回收
 │  │  └─ join-policy.ts            # 加入条件与人数上限
@@ -267,7 +268,11 @@ packages/room/
    └─ reconnect.test.ts
 ```
 
-`RoomManager` 只负责大厅与房间事务；`GameSession` 持有进行中的 `GameEngine`，并把 `DecisionGateway` 绑定到通信层。房间模块不包含游戏规则。
+房间成员分四类：**房主**（创建者）、**说书人**（初始默认为房主，可转让给其他成员；说书人与玩家座位互斥，受让者须先离座；房主转出说书人身份后可作为玩家入座）、**玩家**（占座位）与**旁观者**（不占座位、不进对局）。
+
+开局前的大厅阶段：玩家可自主离座、在空座位坐下；说书人可给未坐下的成员分配座位、强制玩家离座；房主可将玩家踢出房间并拉黑（拉黑在该房间内生效，阻止其再次加入）。旁观者可见性由说书人在开局前设置：仅公开信息（公聊；白天公开声明、说书人宣布的夜晚死亡、白天的死亡；提名与投票同为白天公共信息）或全部真相（即说书人视图）。该设置随开局进入 `game-options`，由 `core/view` 投影层执行。
+
+对局开始瞬间，大厅座位表快照进 `GameState`，此后座位冻结（见 §15 约束 9）。`RoomManager` 只负责大厅与房间事务；`GameSession` 持有进行中的 `GameEngine`，并把 `DecisionGateway` 绑定到通信层。房间模块不包含游戏规则。
 
 ## 7. `packages/accounts`：账号管理器
 
@@ -614,6 +619,7 @@ core 在 dispatch() 内挂起，等待 DecisionGateway
 6. 测试与源码同包放置；规则判例放在 `core/src/testing/rule-cases`。
 7. 角色文件是独立插件；行动顺序表由 `CharacterSkills.md` 生成配置，而不是写死在执行器里。
 8. 人类说书人的决策可能跨越数分钟甚至进程重启：待决策由房间层在挂起时持久化，答案按 `decisionId` 旁路注入并只唤醒原 `dispatch()`，不直接写状态；未完成的命令不提交领域事件，重启后按事件日志确定性重放。
+9. 座位序是能力语义的一部分（共情者数邻居、`choose` 候选按座位序）：对局开始后座位冻结，调整座位只发生在大厅；房主 / 说书人 / 旁观者是房间角色，不进入 `core`——引擎只接收座位表与开局设置（含旁观者可见性）。
 
 ## 16. CI 与质量门禁
 
