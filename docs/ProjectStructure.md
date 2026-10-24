@@ -182,16 +182,16 @@ packages/characters/
 ├─ src/
 │  ├─ index.ts
 │  ├─ registry.ts                  # 官方角色静态注册表
+│  ├─ define-character.ts          # 角色声明入口：行动值由插件声明、定义时过契约校验、登记 id↔中文名目录
 │  ├─ townsfolk/                   # 洗衣妇、士兵等
 │  ├─ outsiders/
 │  ├─ minions/
 │  ├─ demons/
 │  ├─ travelers/
-│  ├─ fabled/
-│  └─ order/
-│     └─ action-order.generated.ts # 从 CharacterSkills.md 生成
+│  └─ fabled/
 └─ test/
-   └─ character-contract.test.ts   # id 唯一、钩子合法、行动值合法
+   ├─ character-contract.test.ts   # id 唯一、钩子合法、行动值合法
+   └─ character-doc.test.ts        # 行动顺序表：文档表自身合法性 + 与已实现插件声明镜像比对
 ```
 
 ```text
@@ -619,7 +619,7 @@ core 在 dispatch() 内挂起，等待 DecisionGateway
 4. 真相状态与假信息都要记录，但只有投影可以离开服务端。
 5. `dist/` 应从版本库移除并加入 `.gitignore`。
 6. 测试与源码同包放置；规则判例放在 `core/src/testing/rule-cases`。
-7. 角色文件是独立插件；行动顺序表由 `CharacterSkills.md` 生成配置，而不是写死在执行器里。
+7. 角色文件是独立插件，行动值（order / firstNightOrder）由插件自己声明；`CharacterSkills.md`「行动顺序」表是跨角色的全局参照，与插件声明的一致性由 `characters` 包的镜像测试强制（名称、槽位数值逐项比对），而不是写死在执行器里。
 8. 人类说书人的决策可能跨越数分钟甚至进程重启：待决策由房间层在挂起时持久化，答案按 `decisionId` 旁路注入并只唤醒原 `dispatch()`，不直接写状态；未完成的命令不提交领域事件，重启后按事件日志确定性重放。
 9. 座位序是能力语义的一部分（共情者数邻居、`choose` 候选按座位序）：对局开始后座位冻结，调整座位只发生在大厅；房主 / 说书人 / 旁观者是房间角色，不进入 `core`——引擎只接收座位表与开局设置（含旁观者可见性）。座位号即局内身份：开局后**永不重排**，事件 / 决策 / 跨层引用一律以座位号为键；中途的人事变化（顶替、离开）只体现为房间层 account↔seat 绑定的变更，core 不感知；将来若旅行者需在圈中入座，以新增座位号 + 圈序结构表达邻接，绝不重排既有座位号。
 
@@ -629,7 +629,7 @@ core 在 dispatch() 内挂起，等待 DecisionGateway
 
 ```text
 PR（合并前必须全绿）：
-  lint → typecheck → test → contract → generated
+  lint → typecheck → test → contract
 
 main 推送（合并后）：
   build → e2e（冒烟集）
@@ -644,15 +644,14 @@ main 推送（合并后）：
 | typecheck | `pnpm typecheck`，全 workspace 并行 `tsc` | — |
 | test | Vitest 单元 + 集成测试；存储用 `pglite` / `memory-redis` 替身，不依赖外部服务 | 约束 6 |
 | contract | 协议 schema 兼容性测试（`apps/server/test/contract`）；DTO / 信封的破坏性变更必须伴随 `protocol` 版本号提升，否则失败 | — |
-| generated | 重跑 `scripts/` 下的行动顺序生成器，diff 仓库中的 `action-order.generated.ts`，不一致即失败——保证 `CharacterSkills.md` 是行动顺序表的唯一事实来源 | 约束 7 |
 | build | 各包构建产物 + `apps/web` bundle；`dist/` 只出现在 CI 工件中，不进版本库 | 约束 5 |
 | e2e | Playwright 驱动真实 server + web：登录 → 建房 → 完整昼夜循环 | — |
 
 规则：
 
-1. PR 阶段五个作业任一失败即禁止合并；e2e 在合并后的 main 上跑，失败则阻断后续合并直到修复。
+1. PR 阶段四个作业任一失败即禁止合并；e2e 在合并后的 main 上跑，失败则阻断后续合并直到修复。
 2. contract 作业是协议演进的守门人：消息结构不兼容变更必须带版本号提升与迁移说明。
-3. generated 作业让"改了 `CharacterSkills.md` 忘了重新生成"这类错误在 CI 就暴露，而不是等到运行时行动顺序错乱。
+3. `characters` 包的行动顺序镜像测试让"改了 `CharacterSkills.md` 或插件行动值只动了其中一边"这类错误在 test 作业就暴露，而不是等到运行时行动顺序错乱。
 
 ## 17. 与 `Architecture.md` 的对应关系
 
@@ -665,7 +664,7 @@ main 推送（合并后）：
 | 状态修饰层（醉酒/中毒） | `core/status` |
 | 感知与登记层 | `core/perception` + 说书人决策 |
 | 说书人决策点 | `core/storyteller` + `packages/storyteller` |
-| 行动顺序表 | `characters/order/action-order.generated.ts` |
+| 行动顺序表 | `docs/CharacterSkills.md`「行动顺序」表 ↔ 插件声明（`characters` 镜像测试） |
 | 角色设置调整 | 插件 `setup` 元数据 + `core/rules/setup.ts` |
 | 复盘与真相时间线 | `packages/history` |
 | 网络同步与信息隔离 | `core/view` + `communication` |

@@ -185,6 +185,35 @@
 
 ---
 
+## 2026-10-24 · 建立 packages/characters 包：插件自声明行动值，文档表镜像校验
+
+**状态**：已完成（typecheck 通过，characters 20 + core 64 测试通过）
+
+按 ProjectStructure.md §4 落地角色插件包的骨架与数据层。行动值（order / firstNightOrder）由角色插件自己声明，`docs/CharacterSkills.md`「行动顺序」表作为跨角色全局参照、由镜像测试强制与插件声明一致；具体角色能力留待后续增量。
+
+- **包骨架**：`@ticktale/characters`（依赖 workspace 的 `@ticktale/core`），单一 `src/index.ts` 出口；tsconfig 与 core 同构。`townsfolk/` 等阵营目录随各阵营首个角色创建，不留空目录。
+- `src/registry.ts`：
+  - `createCharacterRegistry(plugins)`——`CharacterRegistry` 的正式实现（core 只定义接口，此前只有 night-test-kit 里的测试存根）；`byActionValue` 排序语义与调度器一致：首夜只认 `firstNightOrder` 列、其余夜认 `order` 列，无槽位角色不进表。
+  - `officialCharacters`——官方角色静态清单，`Object.freeze`；当前为空，随角色逐批聚合。**显式聚合而非 import 副作用自动登记**：聚合点一处可见、类型受检，避免模块副作用式注册（漏导入即静默缺席、双导入一类隐患）。新增角色 = 角色文件 + 聚合清单各加一行。
+  - `createOfficialRegistry()`——构造时对整份官方清单跑 `assertCharacterContracts`：id 重复、夜槽位冲突（`order` / `firstNightOrder`）这类跨角色问题在组合根拿到注册表前就暴露，而不是等到第一次夜晚调度。通用 `createCharacterRegistry` 不做校验（剧本子集的整表校验是开局的职责）。
+- `src/define-character.ts`：`defineCharacter(id, name, definition)` 声明入口。
+  - **行动值由声明直接给出**，无夜槽角色（士兵、镇长等）不声明行动值即可；带夜钩缺行动值由契约 `unscheduled-hook` 在定义时立即失败，声明错误模块加载即暴露。跨角色的夜槽位冲突由 `createOfficialRegistry` 对整份官方清单校验。
+  - **id↔中文名目录随注册建立**：`characterName(id)` / `characterId(name)`，目录由插件自己登记、不独立维护。`name` 是独立参数（插件契约 `unexpected-field` 拒绝 `name` 字段），服务展示与镜像查表（以表中原文为键）；名称必须修剪非空，同 id / 同名重复注册报错。
+- **文档表镜像校验**（`test/character-doc-table.ts` + `test/character-doc.test.ts`）：行动顺序数值的事实来源是插件声明，文档表（143 条，含未实现角色）是全局参照，`pnpm test` 即验收，无需 CI 特设作业。
+  - 解析器只做镜像：不改写名称（"诺 - 达鲺"的空格保持源表原样）、不排序、不补默认值；`（…）`备注剥离。防呆：同名跨列合并为同一条目、首夜与其余夜槽位分别记录（巡山人、堤丰之首等）；同列重名或行动值冲突、单元格疑似多名称（含列表分隔符）直接抛错。
+  - 表自身合法性全量校验（覆盖未实现角色，不受插件落地进度影响）：条目行动值非负安全整数、键卫生、酒鬼首夜槽位 0 金丝雀、洗衣妇 / 巡山人 / 国王抽查。
+  - 与已实现插件镜像：遍历 `officialCharacters`，经 id↔中文名目录换算后逐项比对名称与两个行动值——数值抄错、漏抄槽位（表中有而插件无）、槽位凭空（插件有而表无）、目录缺名都产出 issue；无夜槽角色表中本无行、无从比对，视为一致（名称笔误对带槽位角色仍会在镜像处暴露）。官方清单尚空，比对逻辑另以合成角色覆盖四类不一致用例。
+  - characters 包新增 `@types/node` 开发依赖（镜像测试以 `node:fs` 读文档）。
+- `index.ts` 导出 `defineCharacter` / `CharacterDefinition` / `characterName` / `characterId` / `createCharacterRegistry` / `createOfficialRegistry` / `officialCharacters`。
+- **测试**（characters 20）：`character-contract.test.ts` 10——注册表行为（按 id 注册与查找、注册覆盖、按阵营过滤、按当夜对应列升序且跳过无槽位角色）、官方集合整表契约校验（随角色落地自动收紧）、defineCharacter 块 4（行动值直声明与目录登记、无夜槽直声明、重复注册、无槽位夜钩定义时失败）；`character-doc.test.ts` 10——表自身合法性 4、官方清单镜像 1、镜像比对逻辑 2、解析器防呆 3。
+
+**刻意未包含**：
+- 具体角色能力实现：多数能力依赖尚未落地的引擎接缝（ctx 施加/解除恶疾的动词、白天阶段、感知登记层 `registration.ts`、setup 流程、说书人假信息生成）；首批角色落地时一并拍板 `learn` 载荷形状与说书人问询流。
+
+**文档同步**：ProjectStructure.md 约束 7 改述为"行动值由插件自声明 + 文档表镜像测试强制一致"；§16 移除 generated 作业（PR 管线五改四）；§4 树与 §17 对应表更新。
+
+---
+
 ## 遗留事项（来自代码审查，尚未处理）
 
 - `choose.players` 支持数量范围（min/max），覆盖"最多 N 名"模式。
