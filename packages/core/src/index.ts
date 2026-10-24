@@ -1,6 +1,10 @@
 export type { AccountId, Brand, GameId, RoomId } from './domain/ids.js';
 export type { Alignment, Team } from './domain/alignment.js';
+export type { Phase } from './domain/phase.js';
 export type { Role, RoleId } from './domain/role.js';
+export type { Player } from './domain/player.js';
+export type { GameState } from './domain/game-state.js';
+export { alivePlayers, findPlayer, isFirstNight } from './domain/game-state.js';
 
 export type { PlayerRef, PerceivedPlayer } from './perception/player-ref.js';
 export type {
