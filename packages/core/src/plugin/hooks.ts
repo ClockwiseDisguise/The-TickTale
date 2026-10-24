@@ -16,15 +16,12 @@ export interface ExecutionEvent {
 }
 
 export type PublicClaim =
-  | { readonly type: 'statement'; readonly text: string }
-  | {
+  | { readonly type: 'statement'; readonly text: string } // 仅文字陈述，然后将该陈述公开给所有人
+  | { // 猜测场上玩家对应的角色，比如猎手开枪、爪牙猜落难少女、杂耍艺人
       readonly type: 'roleGuess';
-      readonly target: PlayerRef;
-      readonly role: RoleId;
+      readonly guesses: readonly { readonly target: PlayerRef; readonly role: RoleId }[];
     }
-  | { readonly type: 'slayerShot'; readonly target: PlayerRef } // 宣称自己是猎手，然后开枪
-  | { readonly type: 'goblinReveal' } // 宣称自己是哥布林
-  | { readonly type: 'custom'; readonly tag: string; readonly text?: string };
+  | { readonly type: 'custom'; readonly tag: string; readonly text?: string }; // 自定义 tag，比如哥布林在自己的 onPublicClaim 中设定当天被处决时直接胜利
 
 export interface PublicClaimEvent {
   readonly player: PlayerRef;

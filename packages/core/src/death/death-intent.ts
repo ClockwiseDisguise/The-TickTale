@@ -7,9 +7,8 @@ export type AbilityRef = Brand<string, 'AbilityRef'>;
 export type DeathTag = // 死亡原因
   | 'demon-ability'    // 被恶魔杀
   | 'execution'        // 处决
-  | 'assassin'         // 被刺客强制杀
+  | 'pierce';          // 强制穿透杀，比如刺客和说书人的大手
   // | 'ability'       // 后续添加其他角色技能
-  | 'storyteller';     // 被说书人强制杀
 
 export interface DeathIntent {
   readonly target: PlayerRef;

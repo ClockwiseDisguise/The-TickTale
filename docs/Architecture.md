@@ -313,7 +313,7 @@ const slayer: CharacterPlugin = {
   hooks: {
     onPublicClaim: async (ctx, event) => {
       if (event.player.id !== ctx.self.id) return;
-      if (event.claim.type !== 'slayerShot') return;
+      if (event.claim.type !== 'roleGuess') return;
       if (ctx.state.usedSlayerShot) return;
       ctx.state.usedSlayerShot = true;
       // 陌客可能被登记为恶魔，从而被猎手射杀
