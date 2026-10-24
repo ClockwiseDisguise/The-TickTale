@@ -1,6 +1,7 @@
 /**
- * The two alternating halves of the round; a game opens at night. Finer
- * transitions (dusk, dawn) and the invariants between phases belong to the
- * engine's phase machine, not here.
+ * 一回合里交替的两半：夜晚和白天。游戏从夜晚开始。
+ *
+ * 更细的黄昏、黎明，还有两个阶段之间要守的规则，都归引擎的阶段状态机管，
+ * 不放在这里。
  */
 export type Phase = 'night' | 'day';

@@ -87,7 +87,7 @@ describe('runNight', () => {
     await runNight(game, harness);
 
     expect(seen).toEqual([[2, 'imp', 1]]);
-    // The builder saw the authoritative record and the entry's role.
+    // 构建器看到的是真实记录，以及条目自己的角色。
     expect(harness.requests[0]?.owner.role).toBe('imp');
     expect(harness.requests[0]?.role).toBe('imp');
   });
@@ -102,8 +102,8 @@ describe('runNight', () => {
       pluginWith('snake-charmer', { firstNightOrder: 32 }, {
         onFirstNight: async (ctx: NightContext) => {
           calls.push('snake-charmer:onFirstNight');
-          // Borrowed-ability pattern (Architecture.md §4): the ping must run
-          // at slot 57 but never leak another player's identity.
+          // 借能力来用（Architecture.md §4）：这个 ping 必须排在时段 57 跑，
+          // 但又绝不能把别人的身份带出来。
           await ctx.night.insert(async (nightCtx) => {
             calls.push(`borrowed:${nightCtx.self.role}:${nightCtx.self.seat}`);
           }, { order: 57 });
@@ -162,7 +162,7 @@ describe('runNight', () => {
       pluginWith('suppressor', { firstNightOrder: 20 }, {
         onFirstNight: async (ctx: NightContext) => {
           calls.push('suppressor:onFirstNight');
-          // Seat 1's own entry already ran; the call drops nothing.
+          // 座位 1 自己的条目早就跑完了，这一下什么也删不掉。
           ctx.night.suppress({ seat: 1, alive: true });
         },
       }),

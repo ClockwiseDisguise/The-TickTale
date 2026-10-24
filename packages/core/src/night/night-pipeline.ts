@@ -9,31 +9,34 @@ import type { NightScheduler } from './night-scheduler.js';
 import { createNightScheduler } from './night-scheduler.js';
 
 /**
- * What the host passes to the context builder for one scheduled entry. The
- * builder turns it into the `NightContext` the action runs with; the full
- * PluginContext surface (choose / query / storyteller / ...) is assembled by
- * the engine, so the scheduler and pipeline stay context-agnostic.
+ * 宿主交给"上下文构建器"的东西：一条调度项对应一份。
+ *
+ * 构建器拿它做出动作跑起来时用的 `NightContext`。至于完整的 PluginContext
+ * （choose / query / storyteller ……），那是引擎自己拼的，所以调度器和管线
+ * 都不需要认识具体上下文长什么样。
  */
 export interface NightContextRequest {
-  /** Authoritative record of the acting seat, read fresh from the state. */
+  /** 要行动的那个座位，从状态里现读出来的记录。 */
   readonly owner: Player;
   /**
-   * Role the context is built for: the entry's own role, which scopes plugin
-   * state and `ctx.self`. An inserted action keeps the inserting plugin's
-   * role even if that player's role changed after the insert.
+   * 这个上下文是给哪个角色建的：也就是条目自己的角色。
+   * 插件状态和 `ctx.self` 都按它来分。
+   *
+   * 插入的动作会一直保留插入者的角色，哪怕那个人之后换了角色。
    */
   readonly role: RoleId;
-  /** 1-based night ordinal, derived from the authoritative clock. */
+  /** 第几夜（从 1 开始），照着真实时钟算。 */
   readonly nightNumber: number;
-  /** Host-side handle to expose as `ctx.night`. */
+  /** 宿主侧的遥控器，会作为 `ctx.night` 交出去。 */
   readonly night: NightControl;
 }
 
 /**
- * Builds the context one scheduled entry runs with. This is also where the
- * status layer hooks in (Architecture.md §7): for a drunk or poisoned owner
- * the engine wraps the returned context so `learn` lies and `kill` /
- * `protect` silently fail, while the action code stays oblivious.
+ * 建出"一条调度项跑起来时用的上下文"。
+ *
+ * 状态层（Architecture.md §7）也是从这里插进来的：拥有者醉了或中了毒，
+ * 引擎就给返回的上下文套一层，让 `learn` 说假话、`kill` / `protect`
+ * 悄悄失败，而动作代码毫无察觉。
  */
 export type NightContextBuilder = (
   request: NightContextRequest,
@@ -45,16 +48,18 @@ export interface NightPipelineDeps {
 }
 
 /**
- * Runs one night: rebuilds the schedule from the players' current roles, then
- * executes its entries in slot order, rebuilding the table live as plugins
- * insert and suppress through `ctx.night`. Resolves when the table is drained
- * and the schedule is closed; plugin errors propagate to the caller, which
- * also closes the schedule so stashed controls cannot outlive the night.
+ * 跑一个夜晚。
  *
- * Whether a player who died earlier in the night still acts tonight is a
- * host policy that lives with the night controller; the pipeline runs every
- * scheduled entry as-is (Architecture.md §4 leaves drunk/poisoned owners in,
- * and deaths resolving mid-night are a death-pipeline concern, §6).
+ * 先照玩家当前角色把调度表重建一遍，再按时段顺序一条条执行。执行过程中
+ * 插件还能通过 `ctx.night` 插队或删条目，表会实时跟着变。
+ * 表跑空、调度也关了，这个函数就结束。
+ *
+ * 插件抛错会直接抛给调用方；调用方也会顺手把表封上，免得有人攥着遥控器
+ * 留到明天。
+ *
+ * "今晚早些时候死掉的人还要不要继续动"是宿主策略，归夜晚控制器管；
+ * 管线不管这些，来一条跑一条（Architecture.md §4 连醉酒/中毒的拥有者都
+ * 照跑不误，而半夜结算死亡是死亡管道的事，见 §6）。
  */
 export async function runNight(
   state: GameState,
@@ -66,15 +71,13 @@ export async function runNight(
   try {
     let entry = scheduler.takeNext();
     while (entry) {
-      // The authoritative record is read fresh: alive and role may have
-      // changed since the entry was scheduled. The entry's role still scopes
-      // the context — pending role entries are kept in sync with the player's
-      // current role by the scheduler, and inserted entries intentionally
-      // keep the inserting plugin's role.
+      // 记录每次现读：从排好这条到现在，他可能已经死了，也可能换了角色。
+      // 但上下文仍按条目自己的角色来建 —— 待跑的角色条目由调度器跟着玩家的
+      // 当前角色同步，而插入的条目是有意保留插入者角色的。
       const player = findPlayer(state, entry.owner.seat);
       if (player) {
-        // Seats are fixed for the game, so the record is always found; the
-        // branch only keeps the defensive path from skipping the cursor.
+        // 座位定了就不会变，所以一定能找到人；这个分支只是让"万一找不到"
+        // 的兜底路径别把指针跳过。
         const control = scheduler.controlFor(player.seat, entry.role);
         const context = await deps.buildContext({
           owner: player,

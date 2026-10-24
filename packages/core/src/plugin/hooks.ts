@@ -28,7 +28,7 @@ export interface PublicClaimEvent {
   readonly claim: PublicClaim;
 }
 
-/** Plugin-visible death notification; the ability source stays opaque. */
+/** 插件能看到的死亡通知；到底是谁下的手，不告诉你。 */
 export interface DeathEvent {
   readonly player: PlayerRef;
   readonly tags: readonly DeathTag[];
@@ -76,20 +76,20 @@ export type DayListener<
   TState extends PluginState = PluginState,
 > = (ctx: PluginContext<TState>, event: TEvent) => Promise<void>;
 
-/** Runs when the plugin owner dies. */
+/** 插件拥有者自己死的时候跑。 */
 export type DeathTrigger<TState extends PluginState = PluginState> = (
   ctx: PluginContext<TState>,
   event: DeathEvent,
 ) => Promise<void>;
 
-/** Runs when another player dies. */
+/** 别人死的时候跑。 */
 export type DeathListener<TState extends PluginState = PluginState> = (
   ctx: PluginContext<TState>,
   event: DeathEvent,
 ) => Promise<void>;
 
 export interface PassiveModifier<TState extends PluginState = PluginState> {
-  /** Returning true prevents this intent from killing the target. */
+  /** 返回 true，就是"这次杀不掉他"。 */
   deathImmunity?(
     ctx: PluginContext<TState>,
     intent: DeathIntent,

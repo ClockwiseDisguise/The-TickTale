@@ -1,14 +1,14 @@
-# Dependencies
+# 依赖
 node_modules/
 .pnpm-store/
 
-# Build output
+# 构建输出
 dist/
 build/
 *.tsbuildinfo
 storybook-static/
 
-# Test artifacts
+# 测试产物
 coverage/
 .nyc_output/
 test-results/
@@ -16,33 +16,33 @@ playwright-report/
 blob-report/
 .playwright/
 
-# Environment
+# 环境变量
 .env
 .env.*
 !.env.example
 *.local
 
-# Logs
+# 日志
 *.log
 logs/
 pnpm-debug.log*
 npm-debug.log*
 yarn-error.log*
 
-# Caches
+# 缓存
 .cache/
 .turbo/
 .vite/
 .eslintcache
 .stylelintcache
 
-# Local databases
+# 本地数据库
 *.sqlite
 *.sqlite3
 *.db
 *.db-journal
 
-# OS / editors
+# 操作系统 / 编辑器
 .DS_Store
 Thumbs.db
 Desktop.ini

@@ -2,40 +2,39 @@ import type { PlayerRef } from '../perception/player-ref.js';
 import type { NightAction } from '../plugin/hooks.js';
 
 export interface NightInsertOptions {
-  /** Night slot to run the inserted action at. */
+  /** 插进来的动作排在今晚哪个时段跑。 */
   readonly order: number;
 }
 
 /**
- * Plugin-facing handle on tonight's schedule. Both operations affect only the
- * current night; nothing carries over to the next one.
+ * 给插件用的"今晚调度表遥控器"。
+ * 两个操作都只管今晚，不会留到明晚。
  */
 export interface NightControl {
   /**
-   * Schedules an extra action to run later tonight. The action runs with the
-   * context of the plugin that inserted it — running it with another player's
-   * context would leak that player's true role through `ctx.self`.
+   * 额外安排一个动作，让它在今晚稍后跑。
    *
-   * The host rejects an `order` whose slot has already passed tonight.
+   * 它用的是插入者自己的上下文 —— 要是换成别人的上下文，`ctx.self`
+   * 就把那个人的真实角色漏出去了。
+   *
+   * 想插到一个已经过去的时段？宿主会直接拒绝。
    */
   insert(action: NightAction, options: NightInsertOptions): void;
 
   /**
-   * Removes the target's pending role action from tonight's schedule — a
-   * one-shot splice; nothing binds the player afterwards, so a mid-night
-   * role change re-inserts their new role's action normally (the chosen
-   * player can be woken again by other abilities). Actions added via
-   * `insert` are exempt. The request is validated against the remaining
-   * table at call time: with no pending role entry (the target has already
-   * acted or the entry is gone) the call is a no-op.
+   * 把目标玩家今晚还没跑的那条"角色动作"从表里删掉。
    *
-   * No role is named because none is needed: a seat never holds more than
-   * one pending role entry tonight — the table is rebuilt from current
-   * roles, and a mid-night role change splices the stale entry out before
-   * re-inserting. Character-text conditions ("if demon") are judged by the
-   * calling plugin itself, against the truth it reads via
-   * `query.truePerceive`; once the judgment passes, suppress whatever entry
-   * is pending.
+   * 只删这一次，删完就两清：之后他要是换了角色，新角色的动作照常能排进去
+   * （被选中的玩家也可能被别的能力再次叫醒）。通过 `insert` 加进来的动作
+   * 不算在内。
+   *
+   * 调用时会现场查一遍表：要是压根找不到还没跑的条目（他已经动过了，
+   * 或者条目已经没了），这次调用就什么都不做。
+   *
+   * 为什么不用传角色？因为没必要：一个座位今晚最多只有一条待跑的角色条目
+   * —— 表是照当前角色重建的，半夜换角色时会先把旧条目摘掉再插新的。
+   * 至于"如果是恶魔"这类角色文案条件，由调用方插件自己判断，依据是它用
+   * `query.truePerceive` 看到的真相；判断过了，就把当前待跑的那条压掉。
    */
   suppress(target: PlayerRef): void;
 }

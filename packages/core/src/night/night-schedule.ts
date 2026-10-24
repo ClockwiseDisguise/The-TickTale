@@ -3,21 +3,21 @@ import type { PlayerRef } from '../perception/player-ref.js';
 import type { NightAction } from '../plugin/hooks.js';
 
 /**
- * One entry in a single night's schedule. The host rebuilds the schedule from
- * the players' current roles every night, merges in entries added via
- * `NightControl.insert`, and drops entries removed via
- * `NightControl.suppress`. Entries run in ascending `order`; ties run in
- * insertion order.
+ * 今晚调度表里的一条。
+ *
+ * 每晚宿主都会照着玩家当前的角色把表重铺一遍，再把 `NightControl.insert`
+ * 加进来的条目并进去、把 `NightControl.suppress` 删掉的条目去掉。
+ * 执行时按 `order` 从小到大跑；`order` 一样的，谁先插进来谁先跑。
  */
 export interface ScheduledAction {
-  /** `role` for an entry derived from a character's own hook, `inserted` for one added via `NightControl.insert`. */
+  /** 角色自己钩子派生的条目是 `role`；`NightControl.insert` 加进来的是 `inserted`。 */
   readonly kind: 'role' | 'inserted';
-  /** Night slot this entry runs at (action value, ascending). */
+  /** 这条动作排在今晚哪个时段跑（行动值，小的先跑）。 */
   readonly order: number;
-  /** Player whose context the action runs with. */
+  /** 跑这个动作时，用的是谁的上下文。 */
   readonly owner: PlayerRef;
-  /** Role the action belongs to; the host scopes plugin state by (owner, role). */
+  /** 这个动作属于哪个角色。宿主按 (拥有者, 角色) 来区分插件状态。 */
   readonly role: RoleId;
-  /** The hook invocation for this entry. */
+  /** 这条条目要调用的钩子。 */
   readonly run: NightAction;
 }

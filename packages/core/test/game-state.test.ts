@@ -40,7 +40,7 @@ describe('GameState helpers', () => {
   });
 
   it('the clock runs night 0 → day 1 → night 1 → day 2', () => {
-    // (phase, dayNumber) pairs of the first rounds; labels per the docs.
+    // 前几轮的 (阶段, 天数) 组合；标签跟文档一致。
     const clock: readonly (readonly [Phase, number, string])[] = [
       ['night', 0, '第0天夜晚（首夜）'],
       ['day', 1, '第1天白天'],
@@ -69,7 +69,7 @@ describe('GameState helpers', () => {
     const refs: readonly PlayerRef[] = game.players;
     expect(refs.map((p) => p.seat)).toEqual([1]);
 
-    // PlayerRef carries no role field; the truth stays on the domain record.
+    // PlayerRef 里没有角色字段；真相留在领域记录上。
     type RefExposesRole = 'role' extends keyof PlayerRef ? true : false;
     const refExposesRole: RefExposesRole = false;
     expect(refExposesRole).toBe(false);

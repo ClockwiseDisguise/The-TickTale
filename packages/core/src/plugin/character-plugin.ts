@@ -12,7 +12,7 @@ export interface SetupModifier {
 export interface CharacterPlugin<TState extends PluginState = PluginState> {
   readonly id: RoleId;
   readonly team: Team;
-  /** Regular-night action value; omitted for characters without one. */
+  /** 常规夜晚的行动值；没有夜晚行动的角色不写这个字段。 */
   readonly order?: number;
   readonly firstNightOrder?: number;
   readonly hooks: CharacterHooks<TState>;

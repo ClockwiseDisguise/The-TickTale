@@ -30,9 +30,8 @@ describe('NightContext contract', () => {
   });
 
   it('keeps hooks written against the plain PluginContext compatible', () => {
-    // Night hooks receive a NightContext; parameter contravariance lets a
-    // hook declared against the wider PluginContext stay assignable, so
-    // existing characters keep compiling untouched.
+    // 夜晚钩子收到的是 NightContext；参数逆变让"按更宽的 PluginContext
+    // 声明"的钩子依然能赋值过去，所以现有角色不用改就能继续编译。
     const plainHook = async (_ctx: PluginContext): Promise<void> => {};
     const nightHook: NightAction = plainHook;
     expect(nightHook).toBeTypeOf('function');

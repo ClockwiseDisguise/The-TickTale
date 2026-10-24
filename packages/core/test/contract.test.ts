@@ -48,8 +48,7 @@ describe('validateCharacterContract', () => {
     };
     expect(validateCharacterContract(recluse).ok).toBe(true);
 
-    // The Drunk's slot is a placeholder; the host re-inserts it at the
-    // impersonated role's action value.
+    // 醉汉的时段只是个占位符；宿主会照他冒充的那个角色的行动值重新插一遍。
     const drunk: CharacterPlugin = {
       id: 'drunk',
       team: 'outsider',

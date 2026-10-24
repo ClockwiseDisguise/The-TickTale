@@ -5,17 +5,15 @@ export type Brand<TValue, TName extends string> = TValue & {
 };
 
 /**
- * The two identity layers of the project:
+ * 项目里的两层身份：
  *
- * - **In-game**: the seat number (`Player.seat`). Unique, frozen at game
- *   start, never renumbered (ProjectStructure.md §15 constraint 9) — plain
- *   and immutable by rule, so events, decisions and cross-layer references
- *   can key on it directly. Mid-game personnel changes are account↔seat
- *   rebindings in the room layer; core never learns about them.
- * - **Cross-game**: `AccountId`, owned by `packages/accounts`. Held here as
- *   shared vocabulary like `RoomId`; the account↔seat mapping is a lobby
- *   concern that freezes into the seat table handed to the engine at game
- *   start.
+ * - **局内**：座位号（`Player.seat`）。独一无二，开局定死，永不重排
+ *   （ProjectStructure.md §15 约束 9）—— 规则上它就是简单、不会变的，
+ *   所以事件、决策、跨层引用都能直接拿它当键。局中换人 = 房间层把账号和
+ *   座位重新绑一下，核心层完全不知情。
+ * - **跨局**：`AccountId`，由 `packages/accounts` 管。放这里只是当作和
+ *   `RoomId` 一样的公共词汇；账号怎么对应到座位是大厅的事，开局时冻结成
+ *   一张座位表交给引擎。
  */
 export type AccountId = Brand<string, 'AccountId'>;
 

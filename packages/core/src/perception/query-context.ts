@@ -11,7 +11,7 @@ export interface CandidateFilter {
   readonly includeDead?: boolean;
 }
 
-/** One registration the storyteller may choose for a player. */
+/** 说书人能给某个玩家挑的一种登记结果。 */
 export interface RegistrationOption {
   readonly role?: RoleId;
   readonly team?: Team;
@@ -21,10 +21,10 @@ export interface RegistrationOption {
 export interface QueryContext {
   perceive(player: PlayerRef): Promise<PerceivedPlayer>;
   /**
-   * The authoritative record behind a seat, no registration rules applied —
-   * the truth-bearing counterpart of `perceive`. Character-text conditions
-   * ("if demon") are judged by the calling plugin against this; the drunk/
-   * poisoned status wrapper (Architecture.md §7) may still intercept it.
+   * 座位背后的真实记录，什么登记规则都不套 —— 也就是 `perceive` 的"真相版"。
+   *
+   * 角色文案里的条件（比如"如果是恶魔"）由调用方插件拿它来判断；
+   * 不过醉酒/中毒那层包装（Architecture.md §7）照样可能把它拦住。
    */
   truePerceive(player: PlayerRef): Promise<TruePlayer>;
   /**
