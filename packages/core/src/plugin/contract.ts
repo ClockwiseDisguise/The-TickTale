@@ -311,9 +311,10 @@ function validateScheduling(
     }
   }
 
-  // The reverse is allowed: slot-only roles exist. The Recluse occupies slot 1
-  // for nightly registration decisions, and the Drunk's slot is a placeholder
-  // that the host re-inserts at the impersonated role's action value.
+  // The reverse is allowed: slot-only roles exist. The Drunk's slot is a
+  // placeholder that the host re-inserts at the impersonated role's action
+  // value; the Recluse registers through the perception layer at query time
+  // and holds no slot of its own.
 }
 
 function validateHooks(
