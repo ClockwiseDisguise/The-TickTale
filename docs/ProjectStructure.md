@@ -82,7 +82,7 @@ packages/core/
 │  ├─ plugin/                      # 角色插件机制
 │  │  ├─ character-plugin.ts       # CharacterPlugin 接口
 │  │  ├─ hooks.ts                  # NightAction、DeathTrigger、DayListener 等
-│  │  ├─ plugin-context.ts         # ctx：learn / choose / kill / execute / state
+│  │  ├─ plugin-context.ts         # ctx：learn / choose / kill / protect / night / state
 │  │  ├─ plugin-registry.ts        # 注册表，按 id / 阵营 / 行动值查找
 │  │  ├─ plugin-state.ts           # usesRemaining 与角色私有状态
 │  │  └─ contract.ts               # 插件声明的运行时校验
@@ -91,6 +91,8 @@ packages/core/
 │  │  ├─ night-controller.ts
 │  │  ├─ night-pipeline.ts         # 中间件链
 │  │  ├─ night-scheduler.ts        # 计算今晚谁行动、按什么顺序行动
+│  │  ├─ night-schedule.ts        # ScheduledAction：今晚行动表条目（kind / order / owner / role / run）
+│  │  ├─ night-control.ts         # 插件侧夜控接口：insert 插入行动 / suppress 禁止行动
 │  │  ├─ night-context.ts
 │  │  └─ action-order.ts           # order / firstNightOrder 解析
 │  │

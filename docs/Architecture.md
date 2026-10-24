@@ -24,7 +24,7 @@
 
 | 阶段 | 时间形状 | 自然模型 |
 |---|---|---|
-| **夜晚** | 严格顺序（行动值 0 → 118），每个角色在自己的槽位醒来一次，做完就睡 | 线性管线（中间件） |
+| **夜晚** | 严格顺序（行动值 0 → 118），每个角色在自己的槽位醒来一次，做完就睡；夜晚中途角色转变且新槽位更晚时补醒一次 | 线性管线（中间件） |
 | **白天** | 任何人可以在任何时候响应公开事件（提名、投票、处决、公开发言） | 事件驱动（pub/sub） |
 | **死亡** | 一次死亡可能触发多个能力，也可能被多个能力阻止，需要按优先级仲裁 | 多阶段结算管道 |
 
@@ -169,7 +169,7 @@ const chaste: CharacterPlugin = {
       // 按登记结果判断：间谍可能被当作镇民而触发
       const nominator = await ctx.query.perceive(event.nominator);
       if (nominator.team === 'townsfolk') {
-        await ctx.execute(event.nominator);   // 走死亡结算管道
+        await ctx.kill(event.nominator, { tags: ['execution'] });   // 走死亡结算管道
       }
     },
   },
@@ -191,7 +191,7 @@ type NightMiddleware = (
 async function runNight(state: GameState) {
   const chain: NightMiddleware[] = [];
 
-  // 从注册表中挑出今晚要行动的角色，按行动值排序
+  // 从注册表中挑出今晚要行动的角色，按行动值排序；随后合并 ctx.night.insert 的插入项、剔除被 ctx.night.suppress 的玩家
   const actors = state.alivePlayers
     .map(p => ({
       player: p,
@@ -229,6 +229,37 @@ async function runNight(state: GameState) {
 ### 行动顺序表就是配置
 
 `CharacterSkills.md` 末尾的行动顺序表可以**直接编译成插件的 `order` 字段**。表格里的"奇数行动值是自定义角色"注释也提示了：自定义角色可以插入到任意偶数行动值之间，不需要重排官方角色。
+
+### 夜晚中途的角色转变与动态调度
+
+夜序不是固定脚本，而是**每晚重算的行动表**（`ScheduledAction`：`order` / `owner` / `role` / `run`）。宿主先按所有玩家当前的真实角色生成基础表，再叠加两类修正：角色转变触发的自动补行动，以及插件经 `ctx.night` 发起的插入与禁止。
+
+**角色转变补行动（自动规则）**——夜晚中途某玩家的角色发生转变（舞蛇人换角、巡山人变身等）时：
+
+- 新角色的行动槽位今晚**尚未到达**（首夜查 `firstNightOrder`，其余夜查 `order`）：宿主自动插入新角色的行动，该玩家当晚**再次行动**，行动上下文按新角色构建（含新角色的插件状态）。
+- 新槽位**已经过去**：当晚不补，从下个夜晚起按新角色行动。
+- 玩家已被 `suppress`：即使转变角色也不补插。
+
+**`ctx.night`（`NightControl`）**——只作用于当前夜晚，不跨夜：
+
+```ts
+// 驱魔人：选中一名玩家后请求禁止行动；"如果目标是恶魔"的条件由宿主按真相裁决
+onNight: async (ctx) => {
+  const target = await ctx.choose.player({
+    prompt: '选择一名玩家',
+    candidates: ctx.players.filter((p) => p.alive),
+  });
+  ctx.night.suppress(target);
+},
+
+// 触发/借用型能力：今晚在指定槽位追加一段行动
+ctx.night.insert(async (nightCtx) => {
+  await nightCtx.learn({ type: 'borrowedAbilityPing' });
+}, { order: 57 });
+```
+
+- **`suppress(target)`**：目标**自身角色**的行动今晚不再执行（含角色转变的补行动）；显式 `insert` 的行动不受影响。请求绑定**玩家**而非角色，中途换角不解除。目标已经行动过则为无害空操作。与 `kill` 同一模式：角色文本中的"如果…"条件由宿主按真相裁决，失败时静默失效（见第 7 节"带副作用的失败"）。
+- **`insert(action, { order })`**：今晚在 `order` 槽位追加一段行动，行动以**发起插件自己的上下文**运行——不允许借其他玩家的上下文运行，否则 `ctx.self` 会泄漏其真实角色。槽位已经过去的 `order` 会被宿主拒绝（抛错）；同一槽位的多个行动按插入顺序执行。
 
 ---
 
@@ -413,7 +444,7 @@ function applyStatusModifiers(ctx: NightContext, player: Player): NightContext {
           return target.learn(fake);
         };
       }
-      if (prop === 'kill' || prop === 'execute' || prop === 'protect') {
+      if (prop === 'kill' || prop === 'protect') {
         // 副作用静默失效，但玩家"以为"自己做了
         return async (...args: unknown[]) => {
           await target.learn({ type: 'actionAccepted', args });  // 假装成功
@@ -536,7 +567,7 @@ const redHerring: RegistrationRule = {
 
 1. **未中毒**：查询返回登记结果，`learn` 原样下发。
 2. **中毒/醉酒**：插件逻辑照常执行，`learn` 被装饰器替换成说书人生成的假信息；假信息同样必须满足登记约束（例如"两名玩家之一是镇民"）。
-3. **带副作用的失败**（猎手、贞洁者、刺客）：查询仍返回登记结果，但 `kill` / `execute` 被静默吞掉，玩家收到的反馈与成功一致。
+3. **带副作用的失败**（猎手、贞洁者、刺客）：查询仍返回登记结果，但 `kill` 被静默吞掉，玩家收到的反馈与成功一致。
 
 ---
 
@@ -686,7 +717,7 @@ const general: CharacterPlugin = {
 
 2. **状态持久化**：限次能力（食人族、哲学家、教授等）的 `usesRemaining` 存在哪里？插件实例还是全局状态？如果是插件实例，角色转换（麻脸巫婆、方古）时如何处理？
 
-3. **角色转换**：麻脸巫婆、方古、红唇女郎、工程师、巡山人等会改变玩家的角色。插件实例是替换还是叠加？转换后的行动值如何计算（今晚已经行动过的角色，转换后是否再次行动）？
+3. **角色转换**：麻脸巫婆、方古、红唇女郎、工程师、巡山人等会改变玩家的角色。插件实例是替换还是叠加？转换后的行动值如何计算——**槽位部分已拍板**（见第 4 节"夜晚中途的角色转变与动态调度"）：新槽位今晚未到则自动补行动，已过则当晚不再行动；仍待定的是插件实例替换/叠加与 `usesRemaining` 归属。
 
 4. **旅行者**：旅行者不在行动顺序表里，但有自己的能力（乞丐、枪手、盗贼等）。如何融入夜晚管线？建议：旅行者有独立的行动值区间，或者在管线末尾统一处理。
 
