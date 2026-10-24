@@ -32,6 +32,35 @@
 
 ---
 
+## 2026-10-24 · 权威状态最小模（GameState / Player / Phase）
+
+**状态**:已完成（typecheck 通过，16 测试通过）
+
+- `src/domain/player.ts`（新）:服务端权威的单座记录——`seat`（不可变标识）与 `role` / `alignment` / `alive`（可变真相）。刻意不声明 `extends PlayerRef`（本记录是可变状态），但结构上可整体赋值给 `PlayerRef`，宿主构建插件上下文时无需转换。`alignment` 显式存储而不从角色推导:旅行者阵营按角色各不相同，且舞蛇人换角会与恶魔互换阵营。
+- `src/domain/phase.ts`（新）:`Phase = 'night' | 'day'`。更细的黄昏/黎明转换与阶段不变量归将来的 `engine/phase-machine.ts`，不在这里。
+- `src/domain/game-state.ts`（新）:权威状态最小模——`gameId`、按座位序排列的全体玩家（死者保留在册）、`phase` + `dayNumber`。时钟语义:第 0 天没有白天，游戏以首夜（第 0 天的夜）开局，此后白天 d 接第 d 天夜晚;`dayNumber` 在白天表示进行中的这一天、在夜晚表示随后是第几天的夜。纯数据接口配三个纯函数助手:`alivePlayers`（即 §4 的 `state.alivePlayers`）、`isFirstNight`（`phase === 'night' && dayNumber === 0`，调度器据此选择 `firstNightOrder` / `order` 列）、`findPlayer`（把 `ctx.choose` 返回的 PlayerRef 解回真身记录）。均从 `index.ts` 导出，`Phase` 类型同。
+- `test/game-state.test.ts`（新）:助手行为、时钟语义用例（前四个昼夜组合的 `isFirstNight` 断言），以及 `Player → PlayerRef` 可赋值性与"`PlayerRef` 不含 `role` 字段"的编译期断言。
+
+**刻意未包含**（各有归属，避免抢占未拍板的设计）:醉酒/中毒/保护 → 将来的 `domain/status.ts`;阶段迁移 → 将来的 `engine/phase-machine.ts`;插件状态存储位置与 `usesRemaining` 归属 → 开放问题 #2;酒鬼"自以为是"的角色 → §7 状态修饰层设计（调度器届时经宿主查找获取，不进 `Player`）。
+
+---
+
+## 2026-10-24 · 身份模型:座位号即局内身份，AccountId 跨局
+
+**状态**:已完成（typecheck 通过，16 测试通过）
+
+拍板身份模型与 id 的生成通道:
+
+- **局内身份 = 座位号，不设 `PlayerId`**。成立的前提是座位号永不重排，该承诺连同逃生通道写入 §15 约束 9:开局后座位号不可变更;人事变化（顶替、离开）只体现为房间层 account↔seat 绑定变更，core 不感知;将来旅行者圈中入座以"新增座位号 + 圈序结构"表达邻接，绝不重排既有号码。
+- **跨局身份 = `AccountId`**:落在 `domain/ids.ts` 共享品牌词汇表（与 `RoomId` 同一先例:core 定义、下游包使用），实体归将来的 `packages/accounts`;账号↔座位的映射是大厅事务，开局时冻结成座位表交予引擎，core 永远不从账号推导游戏真相。
+- **代码落地**:`Player` / `PlayerRef` / `PerceivedPlayer` 以 `seat` 为键，不设 `id` 字段;`CandidateFilter.exclude` 为座位号数组;`findPlayer` 按座位号解析;`ids.ts` 只保留 `AccountId` / `RoomId` / `GameId`。
+- `src/ports/id-generator.ts`（新）:`IdGenerator` 端口——`gameId()`（对局创建时调用）/ `roomId()`（房间层调用）。生成必须经注入端口，禁止环境随机数与时钟（§1 确定性原则）;生成值记入实体的创建事件，事件溯源重放复用现值、永不重新生成（§15-8）。端口**刻意没有 `playerId()`**——座位号即局内身份，无需生成（见端口注释）;也**没有 `accountId()`**——账号 id 在 `packages/accounts` 里诞生，core 不经手。
+- `src/testing/stub-id-generator.ts`（新）:确定性替身（g1…、room1… 递增），经 `@ticktale/core/testing` 子路径导出;测试可硬编码 id 期望。真实实现（如 crypto.randomUUID 包装）由组合根在装配时绑定。
+- `test/id-generator.test.ts`（新）:stub 的确定性递增与不重复行为。
+- `docs/ProjectStructure.md`:ids / id-generator / testing 树注释、§15 约束 9 同步;`docs/Architecture.md` §4 契约草图改以座位号为键。
+
+---
+
 ## 遗留事项（来自代码审查，尚未处理）
 
 - `choose.players` 支持数量范围（min/max），覆盖"最多 N 名"模式。
