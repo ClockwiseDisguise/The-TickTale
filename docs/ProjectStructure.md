@@ -69,7 +69,7 @@ packages/core/
 │  │  └─ game-options.ts           # 开局设置：含说书人开局前选定的旁观者可见性
 │  │
 │  ├─ domain/
-│  │  ├─ ids.ts                    # 品牌类型 PlayerId / RoomId / GameId
+│  │  ├─ ids.ts                    # 品牌类型 AccountId / RoomId / GameId；局内身份即座位号（不设 PlayerId），AccountId 为跨包共享词汇，映射在大厅
 │  │  ├─ game-state.ts             # 权威状态（仅服务端持有）
 │  │  ├─ player.ts
 │  │  ├─ role.ts
@@ -155,11 +155,12 @@ packages/core/
 │  │  ├─ clock.ts
 │  │  ├─ random-source.ts          # 可播种 RNG，用于复现和测试
 │  │  ├─ decision-gateway.ts       # 挂起/恢复玩家与说书人决策；答案按 decisionId 旁路注入，不经命令队列
-│  │  ├─ id-generator.ts
+│  │  ├─ id-generator.ts           # 生成 GameId / RoomId；局内身份是座位号无需生成，账号 id 归 accounts
 │  │  └─ storyteller.ts            # Storyteller 接口的唯一定义处：decide() / generatePlausibleLie()
 │  │
 │  └─ testing/                     # 经 @ticktale/core/testing 子路径导出，供其他包的测试使用
 │     ├─ mock-context.ts
+│     ├─ stub-id-generator.ts      # 确定性 IdGenerator 替身（g1/room1 递增）
 │     ├─ scenario-builder.ts
 │     └─ rule-cases/               # 刺客 vs 士兵、镇长代死等经典判例
 │
@@ -619,7 +620,7 @@ core 在 dispatch() 内挂起，等待 DecisionGateway
 6. 测试与源码同包放置；规则判例放在 `core/src/testing/rule-cases`。
 7. 角色文件是独立插件；行动顺序表由 `CharacterSkills.md` 生成配置，而不是写死在执行器里。
 8. 人类说书人的决策可能跨越数分钟甚至进程重启：待决策由房间层在挂起时持久化，答案按 `decisionId` 旁路注入并只唤醒原 `dispatch()`，不直接写状态；未完成的命令不提交领域事件，重启后按事件日志确定性重放。
-9. 座位序是能力语义的一部分（共情者数邻居、`choose` 候选按座位序）：对局开始后座位冻结，调整座位只发生在大厅；房主 / 说书人 / 旁观者是房间角色，不进入 `core`——引擎只接收座位表与开局设置（含旁观者可见性）。
+9. 座位序是能力语义的一部分（共情者数邻居、`choose` 候选按座位序）：对局开始后座位冻结，调整座位只发生在大厅；房主 / 说书人 / 旁观者是房间角色，不进入 `core`——引擎只接收座位表与开局设置（含旁观者可见性）。座位号即局内身份：开局后**永不重排**，事件 / 决策 / 跨层引用一律以座位号为键；中途的人事变化（顶替、离开）只体现为房间层 account↔seat 绑定的变更，core 不感知；将来若旅行者需在圈中入座，以新增座位号 + 圈序结构表达邻接，绝不重排既有座位号。
 
 ## 16. CI 与质量门禁
 

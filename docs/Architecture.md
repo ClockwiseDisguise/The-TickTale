@@ -495,11 +495,10 @@ function applyStatusModifiers(ctx: NightContext, player: Player): NightContext {
 
 ### 插件侧契约
 
-`ctx.players` 与白天事件里的玩家都是 `PlayerRef`，不携带 `role` / `alignment` 字段，从类型上杜绝直接读真相。插件只能通过 `ctx.query` 获取登记结果：
+`ctx.players` 与白天事件里的玩家都是 `PlayerRef`——**座位号即局内身份**（开局后冻结、永不重排，见 ProjectStructure.md §15-9），不携带 `role` / `alignment` 字段，从类型上杜绝直接读真相。插件只能通过 `ctx.query` 获取登记结果：
 
 ```ts
 interface PlayerRef {
-  id: PlayerId;
   seat: number;
   alive: boolean;
 }
@@ -512,7 +511,7 @@ interface QueryContext {
 }
 
 interface PerceivedPlayer {
-  id: PlayerId;
+  seat: number;
   role: RoleId;          // 登记后的角色，未必是真实角色
   team: Team;
   alignment: Alignment;
@@ -522,7 +521,7 @@ interface CandidateFilter {
   team?: Team;
   alignment?: Alignment;
   role?: RoleId;
-  exclude?: PlayerId[];
+  exclude?: number[];    // 座位号
   includeDead?: boolean;
 }
 

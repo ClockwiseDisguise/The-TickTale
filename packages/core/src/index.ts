@@ -1,4 +1,4 @@
-export type { Brand, GameId, PlayerId, RoomId } from './domain/ids.js';
+export type { AccountId, Brand, GameId, RoomId } from './domain/ids.js';
 export type { Alignment, Team } from './domain/alignment.js';
 export type { Role, RoleId } from './domain/role.js';
 
@@ -35,6 +35,7 @@ export type {
 } from './night/night-control.js';
 export type { ScheduledAction } from './night/night-schedule.js';
 
+export type { IdGenerator } from './ports/id-generator.js';
 export type { RandomSource } from './ports/random-source.js';
 
 export type { PluginState } from './plugin/plugin-state.js';
