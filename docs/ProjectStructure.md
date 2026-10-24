@@ -1,6 +1,6 @@
 # The TickTale · 工程目录结构设计
 
-> 配套文档：[`Architecture.md`](./Architecture.md)（游戏核心架构）、[`CharacterSkills.md`](./CharacterSkills.md)（角色能力与行动顺序）
+> 配套文档：[`Architecture.md`](./Architecture.md)（游戏核心架构）、[`CharacterSkills.md`](./CharacterSkills.md)（角色能力与行动顺序）、[`TaskLog.md`](./TaskLog.md)（任务记录）
 
 本文把 `Architecture.md` 中的分层设计落地为可执行的 monorepo 目录结构，覆盖游戏核心引擎、前端、房间管理、通信、账号管理、对局历史管理等模块。
 
