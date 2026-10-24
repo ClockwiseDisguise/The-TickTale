@@ -6,7 +6,7 @@ export type { Player } from './domain/player.js';
 export type { GameState } from './domain/game-state.js';
 export { alivePlayers, findPlayer, isFirstNight } from './domain/game-state.js';
 
-export type { PlayerRef, PerceivedPlayer } from './perception/player-ref.js';
+export type { PlayerRef, PerceivedPlayer, TruePlayer } from './perception/player-ref.js';
 export type {
   CandidateFilter,
   QueryContext,
@@ -39,6 +39,14 @@ export type {
 } from './night/night-control.js';
 export type { ScheduledAction } from './night/night-schedule.js';
 export type { NightContext } from './night/night-context.js';
+export { createNightScheduler, NightScheduleError } from './night/night-scheduler.js';
+export type { NightScheduler } from './night/night-scheduler.js';
+export { runNight } from './night/night-pipeline.js';
+export type {
+  NightContextBuilder,
+  NightContextRequest,
+  NightPipelineDeps,
+} from './night/night-pipeline.js';
 
 export type { IdGenerator } from './ports/id-generator.js';
 export type { RandomSource } from './ports/random-source.js';

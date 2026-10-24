@@ -65,7 +65,7 @@
 └───────────────────────────────────────────────────────────┘
 ```
 
-三个执行器共享同一个插件注册表，但各自只调用插件声明的相关钩子。横切层对所有执行器透明。其中感知与登记层负责把真相转换成能力可见的信息（见第 8 节），真相本身只留在宿主内部。
+三个执行器共享同一个插件注册表，但各自只调用插件声明的相关钩子。横切层对所有执行器透明。其中感知与登记层负责把真相转换成能力可见的信息（见第 8 节），真相本身留在宿主内部，第一方插件可经 `ctx.query.truePerceive` 只读访问。
 
 ---
 
@@ -191,11 +191,11 @@ type NightMiddleware = (
 async function runNight(state: GameState) {
   const chain: NightMiddleware[] = [];
 
-  // 从注册表中挑出今晚要行动的角色，按行动值排序；随后合并 ctx.night.insert 的插入项、剔除被 ctx.night.suppress 的玩家
+  // 从注册表中挑出今晚要行动的角色，按行动值排序；随后合并 ctx.night.insert 的插入项、剔除被 ctx.night.suppress 移除的条目
   const actors = state.alivePlayers
     .map(p => ({
       player: p,
-      // 宿主内部按真实角色调度；插件拿到的 ctx 里没有 role
+      // 宿主内部按真实角色调度；插件可经 ctx.query.truePerceive 读权威真值，判断在插件内完成
       plugin: p.role.plugin,
       order: state.isFirstNight ? p.role.plugin.firstNightOrder : p.role.plugin.order,
     }))
@@ -240,18 +240,18 @@ async function runNight(state: GameState) {
 
 - 新角色的行动槽位今晚**尚未到达**（首夜查 `firstNightOrder`，其余夜查 `order`）：宿主自动插入新角色的行动，该玩家当晚**再次行动**，行动上下文按新角色构建（含新角色的插件状态）。
 - 新槽位**已经过去**：当晚不补，从下个夜晚起按新角色行动。
-- 玩家已被 `suppress`：即使转变角色也不补插。
 
 **`ctx.night`（`NightControl`）**——只作用于当前夜晚，不跨夜：
 
 ```ts
-// 驱魔人：选中一名玩家后请求禁止行动；"如果目标是恶魔"的条件由宿主按真相裁决
+// 驱魔人：选中一名玩家后读取其权威身份，自行判断"如果目标是恶魔"，成立则请求移除其今晚的行动
 onNight: async (ctx) => {
   const target = await ctx.choose.player({
     prompt: '选择一名玩家',
     candidates: ctx.players.filter((p) => p.alive),
   });
-  ctx.night.suppress(target);
+  const truth = await ctx.query.truePerceive(target);
+  if (truth.team === 'demon') ctx.night.suppress(target);
 },
 
 // 触发/借用型能力：今晚在指定槽位追加一段行动
@@ -260,7 +260,7 @@ ctx.night.insert(async (nightCtx) => {
 }, { order: 57 });
 ```
 
-- **`suppress(target)`**：目标**自身角色**的行动今晚不再执行（含角色转变的补行动）；显式 `insert` 的行动不受影响。请求绑定**玩家**而非角色，中途换角不解除。目标已经行动过则为无害空操作。与 `kill` 同一模式：角色文本中的"如果…"条件由宿主按真相裁决，失败时静默失效（见第 7 节"带副作用的失败"）。
+- **`suppress(target)`**：从今晚剩余行动表中一次性移除目标待执行的**自身角色**行动，之后不再绑定玩家——夜晚中途换角照常按新槽位补行动（被选中者可因其他角色的能力被再次唤醒）。显式 `insert` 的行动不受影响。校验在调用时进行：目标已无待执行的角色条目（已行动过或条目已不在），本次请求即空操作。不指明角色即可唯一定位：一名玩家今晚至多只有一条待执行的角色条目——行动表按当前真实角色重算，换角时旧条目先行摘除，`insert` 插入的条目又不受 suppress 影响。角色文本中的"如果…"条件由调用插件自行判断——经 `query.truePerceive` 读取权威真值，恶魔判定用 `team === 'demon'`（恶魔角色不止一类，判阵营即免逐类列举），条件成立才发起请求；第一方插件可信持有真相，防泄漏不作为接口形状的约束（§8）。
 - **`insert(action, { order })`**：今晚在 `order` 槽位追加一段行动，行动以**发起插件自己的上下文**运行——不允许借其他玩家的上下文运行，否则 `ctx.self` 会泄漏其真实角色。槽位已经过去的 `order` 会被宿主拒绝（抛错）；同一槽位的多个行动按插入顺序执行。
 
 ---
@@ -491,13 +491,13 @@ function applyStatusModifiers(ctx: NightContext, player: Player): NightContext {
 
 | 层 | 内容 | 谁可见 |
 |---|---|---|
-| 真相层 | `GameState` 中的真实角色、阵营、生死 | 仅宿主内部（调度、胜负、实际死亡结算） |
+| 真相层 | `GameState` 中的真实角色、阵营、生死 | 宿主内部（调度、胜负、实际死亡结算）；第一方插件经 `ctx.query.truePerceive` 只读访问 |
 | 登记层 | 能力查询时，说书人裁定的"该玩家被当作谁" | 通过 `ctx.query`，按查询者分别裁定 |
 | 假信息层 | 醉酒/中毒时，替换后返回给玩家的答案 | 通过 `ctx.learn` 装饰器 |
 
 ### 插件侧契约
 
-`ctx.players` 与白天事件里的玩家都是 `PlayerRef`——**座位号即局内身份**（开局后冻结、永不重排，见 ProjectStructure.md §15-9），不携带 `role` / `alignment` 字段，从类型上杜绝直接读真相。插件只能通过 `ctx.query` 获取登记结果：
+`ctx.players` 与白天事件里的玩家都是 `PlayerRef`——**座位号即局内身份**（开局后冻结、永不重排，见 ProjectStructure.md §15-9），不携带 `role` / `alignment` 字段。插件经 `ctx.query` 获取两类信息：`perceive` 返回登记结果（谎言本身是规则机制，不是保密手段），`truePerceive` 返回权威真相——第一方角色插件可信持有真相，角色文本里的条件判断（"如果目标是恶魔"）在插件内完成，对外边界由"核心只经 `learn` 向前端发送信息"守住：
 
 ```ts
 interface PlayerRef {
@@ -506,15 +506,24 @@ interface PlayerRef {
 }
 
 interface QueryContext {
-  /** 登记结果：可能被当作其他角色/阵营；每次查询由说书人裁定并记录 */
+  /** 登记结果：可能被当作其他角色/阵营；每次查询由被查询的角色或监听此查询的角色技能返回值，又或者说书人裁定并记录 */
   perceive(player: PlayerRef): Promise<PerceivedPlayer>;
+  /** 权威真相：state 与注册表中的原值，登记规则不生效；第一方插件判断角色文本条件用 */
+  truePerceive(player: PlayerRef): Promise<TruePlayer>;
   /** 按登记结果筛选候选，用于"得知一名镇民"这类信息生成 */
-  candidates(filter: CandidateFilter): Promise<PlayerRef[]>;
+  candidates(filter?: CandidateFilter): Promise<PlayerRef[]>;
 }
 
 interface PerceivedPlayer {
   seat: number;
   role: RoleId;          // 登记后的角色，未必是真实角色
+  team: Team;
+  alignment: Alignment;
+}
+
+interface TruePlayer {
+  seat: number;
+  role: RoleId;          // 权威角色，登记规则不生效
   team: Team;
   alignment: Alignment;
 }
@@ -532,7 +541,7 @@ type RegistrationOption = { role?: RoleId; team?: Team; alignment?: Alignment };
 
 约束：
 
-- `ctx.self` 是唯一例外：玩家知道自己的角色，因此 `ctx.self` 额外携带真实 `role`；认知覆盖（酒鬼/疯子/提线木偶）由状态修饰层替换，不经过登记层。
+- `ctx.self` 额外携带真实 `role`（玩家知道自己的角色）；认知覆盖（酒鬼/疯子/提线木偶）由状态修饰层替换，不经过登记层。其余玩家的真相经 `truePerceive` 开放给第一方插件：醉酒/中毒的状态修饰层包裹整个 context（§7），仍可拦截其查询，能力"失灵"机制不受影响。
 - 登记规则与**查询者**绑定，不是全局的：占卜师的干扰项只对占卜师的查询生效，不会让该玩家在所有能力里都被当作恶魔。
 - 一次能力结算内，同一玩家的登记结果缓存复用，避免同一次查询前后矛盾；不同能力之间不要求一致。
 - 每次登记裁定都是一个说书人决策点，写入事件日志。回放时直接重放裁定结果，不再重新询问说书人。

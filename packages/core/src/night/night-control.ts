@@ -21,15 +21,21 @@ export interface NightControl {
   insert(action: NightAction, options: NightInsertOptions): void;
 
   /**
-   * Prevents the target's own role action from running for the rest of
-   * tonight, including a role-change re-insertion; explicitly inserted
-   * actions still run. The request binds to the player, not the role, so a
-   * mid-night transformation does not lift it. Suppressing a player who has
-   * already acted is a no-op.
+   * Removes the target's pending role action from tonight's schedule — a
+   * one-shot splice; nothing binds the player afterwards, so a mid-night
+   * role change re-inserts their new role's action normally (the chosen
+   * player can be woken again by other abilities). Actions added via
+   * `insert` are exempt. The request is validated against the remaining
+   * table at call time: with no pending role entry (the target has already
+   * acted or the entry is gone) the call is a no-op.
    *
-   * As with `kill`, "if ..." conditions from the character text (e.g. the
-   * Exorcist's "if demon") are resolved by the host against the truth; a
-   * failed condition silently voids the request.
+   * No role is named because none is needed: a seat never holds more than
+   * one pending role entry tonight — the table is rebuilt from current
+   * roles, and a mid-night role change splices the stale entry out before
+   * re-inserting. Character-text conditions ("if demon") are judged by the
+   * calling plugin itself, against the truth it reads via
+   * `query.truePerceive`; once the judgment passes, suppress whatever entry
+   * is pending.
    */
   suppress(target: PlayerRef): void;
 }

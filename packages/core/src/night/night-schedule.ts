@@ -5,7 +5,7 @@ import type { NightAction } from '../plugin/hooks.js';
 /**
  * One entry in a single night's schedule. The host rebuilds the schedule from
  * the players' current roles every night, merges in entries added via
- * `NightControl.insert`, and skips players suppressed via
+ * `NightControl.insert`, and drops entries removed via
  * `NightControl.suppress`. Entries run in ascending `order`; ties run in
  * insertion order.
  */

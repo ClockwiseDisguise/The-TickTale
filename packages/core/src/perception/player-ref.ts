@@ -23,3 +23,17 @@ export interface PerceivedPlayer {
   readonly team: Team;
   readonly alignment: Alignment;
 }
+
+/**
+ * The authoritative record behind a seat — role, team and alignment exactly
+ * as the state and registry hold them, with no registration rules applied.
+ * The truth-bearing counterpart of `PerceivedPlayer`: first-party plugin
+ * code reads it to judge character-text conditions ("if demon") itself,
+ * while `perceive` stays the channel whose lies are part of the rules.
+ */
+export interface TruePlayer {
+  readonly seat: number;
+  readonly role: RoleId;
+  readonly team: Team;
+  readonly alignment: Alignment;
+}
