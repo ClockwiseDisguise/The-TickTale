@@ -61,6 +61,19 @@
 
 ---
 
+## 2026-10-24 · 夜晚行动上下文（NightContext）
+
+**状态**:已完成（typecheck 通过，19 测试通过）
+
+- `src/night/night-context.ts`（新）:`NightContext<TState>` 扩展 `PluginContext`，作为夜晚行动运行时的上下文类型。宿主按行动表条目为 owner 构建（插件状态按 (owner, role) 作用域;角色转变补行动按新角色构建），能力看到它之前由状态修饰层（§7）包裹;`ctx.night.insert` 的插入项同样以 `NightContext` 运行，且必须是发起插件自己的那份（`ctx.self` 防泄漏语义不变）。
+- 夜晚环境收敛为单一字段 `nightNumber`:当前夜序，1 起计数（首夜记 1、第二夜记 2……），宿主从权威时钟推导（夜晚期间 `dayNumber` 从 0 计，`nightNumber = dayNumber + 1`）。首夜判断即 `nightNumber === 1`，与宿主分派 `onFirstNight` / `onNight`、选择 `firstNightOrder` / `order` 列同源；插入行动没有这种分派，从这里读。"每个第三个夜晚"一类按夜序结算的角色文本直接读此值。拍板依据:`CharacterSkills.md` 现有文本只有"每个夜晚 / 除首夜"口径，未约束计数基点，按角色文本自然读法取 1 起。
+- `src/plugin/hooks.ts`:`NightAction` 参数从 `PluginContext` 收紧为 `NightContext<TState>`——角色钩子与插入行动的形参自此统一。参数逆变保证按 `PluginContext` 声明的钩子仍可赋值，存量角色零改动;`night-control.ts`（insert）与 `night-schedule.ts`（run）经 `NightAction` 自动跟进。
+- `index.ts` 导出 `NightContext`。
+- `test/night-context.test.ts`（新）:编译期契约断言——`NightContext` 可赋值 `PluginContext`、夜晚环境含 `nightNumber` 且为 number、`PluginContext` 对两者皆盲、按 `PluginContext` 声明的钩子仍满足 `NightAction`、状态泛型经类型参数收窄。
+- 文档同步:`ProjectStructure.md` night 树补注释;`Architecture.md` §4 草图后补 `NightContext` 定义段落，§7 `applyStatusModifiers` 的签名自此指向真实类型。
+
+---
+
 ## 遗留事项（来自代码审查，尚未处理）
 
 - `choose.players` 支持数量范围（min/max），覆盖"最多 N 名"模式。

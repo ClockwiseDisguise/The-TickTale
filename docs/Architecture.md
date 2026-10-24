@@ -216,6 +216,8 @@ async function runNight(state: GameState) {
 }
 ```
 
+草图里的 `NightContext`（core `night/night-context.ts`）是夜晚行动的上下文类型：`PluginContext` 加上一项今晚环境 `nightNumber`——当前夜序，1 起计数，首夜记 1，首夜判断即 `nightNumber === 1`（宿主分派 `onFirstNight` / `onNight`、选择 `firstNightOrder` / `order` 列依据同一位；`insert` 插入项没有这种分派，从这里读；"每第三个夜晚"一类按夜序结算的角色文本也直接读它）。宿主按行动表条目为 owner 构建——插件状态按 (owner, role) 作用域，角色转变补行动时按新角色构建——并在能力看到它之前交给状态修饰层（第 7 节）包裹；插入项必须以发起插件自己的 `NightContext` 运行（`ctx.self` 防泄漏）。
+
 ### 谁"应该行动"
 
 - **首夜**：查 `firstNightOrder`，没有就跳过。

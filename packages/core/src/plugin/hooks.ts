@@ -1,5 +1,6 @@
 import type { DeathIntent, DeathTag } from '../death/death-intent.js';
 import type { RoleId } from '../domain/role.js';
+import type { NightContext } from '../night/night-context.js';
 import type { PlayerRef } from '../perception/player-ref.js';
 import type { PluginContext } from './plugin-context.js';
 import type { PluginState } from './plugin-state.js';
@@ -20,8 +21,8 @@ export type PublicClaim =
       readonly target: PlayerRef;
       readonly role: RoleId;
     }
-  | { readonly type: 'slayerShot'; readonly target: PlayerRef }
-  | { readonly type: 'goblinReveal' }
+  | { readonly type: 'slayerShot'; readonly target: PlayerRef } // 宣称自己是猎手，然后开枪
+  | { readonly type: 'goblinReveal' } // 宣称自己是哥布林
   | { readonly type: 'custom'; readonly tag: string; readonly text?: string };
 
 export interface PublicClaimEvent {
@@ -36,7 +37,7 @@ export interface DeathEvent {
 }
 
 export type NightAction<TState extends PluginState = PluginState> = (
-  ctx: PluginContext<TState>,
+  ctx: NightContext<TState>,
 ) => Promise<void>;
 
 export type DayListener<

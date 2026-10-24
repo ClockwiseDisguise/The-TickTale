@@ -93,7 +93,7 @@ packages/core/
 │  │  ├─ night-scheduler.ts        # 计算今晚谁行动、按什么顺序行动
 │  │  ├─ night-schedule.ts        # ScheduledAction：今晚行动表条目（kind / order / owner / role / run）
 │  │  ├─ night-control.ts         # 插件侧夜控接口：insert 插入行动 / suppress 禁止行动
-│  │  ├─ night-context.ts
+│  │  ├─ night-context.ts         # NightContext：夜晚行动上下文 = PluginContext + 今晚环境（nightNumber，1 起计数）
 │  │  └─ action-order.ts           # order / firstNightOrder 解析
 │  │
 │  ├─ day/                         # 对应 Architecture.md 第 5 节

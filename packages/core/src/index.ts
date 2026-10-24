@@ -38,6 +38,7 @@ export type {
   NightInsertOptions,
 } from './night/night-control.js';
 export type { ScheduledAction } from './night/night-schedule.js';
+export type { NightContext } from './night/night-context.js';
 
 export type { IdGenerator } from './ports/id-generator.js';
 export type { RandomSource } from './ports/random-source.js';
