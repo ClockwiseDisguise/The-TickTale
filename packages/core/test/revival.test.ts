@@ -11,11 +11,13 @@ const ref = (seat: number, alive = true): PlayerRef => ({ seat, alive });
 
 describe('revival', () => {
   it('flips the authoritative record and logs a storyteller entry', async () => {
-    const state = testState('night', 2, [testPlayer(1, { alive: false })]);
+    // 死人票已经投掉（votes: 0）；复活把可用票数翻回活人一侧。
+    const state = testState('night', 2, [testPlayer(1, { alive: false, votes: 0 })]);
 
     await createRevivalActions(state).revive(ref(1, false));
 
     expect(state.players[0]!.alive).toBe(true);
+    expect(state.players[0]!.votes).toBe(Infinity);
     expect(state.log.entries).toEqual([
       {
         seq: 1,
@@ -75,13 +77,15 @@ describe('revival', () => {
     expect(state.log.entries).toHaveLength(1);
   });
 
-  it('lets a revived player die again', () => {
-    const player = testPlayer(1, { alive: false });
+  it('lets a revived player die again, re-granting the dead-man vote', () => {
+    const player = testPlayer(1, { alive: false, votes: 0 });
 
     expect(applyRevival(player)).toBe(true);
+    expect(player.votes).toBe(Infinity);
     expect(applyRevival(player)).toBe(false);
     expect(applyDeath(player)).toBe(true);
     expect(player.alive).toBe(false);
+    expect(player.votes).toBe(1);
   });
 
   it('puts a player revived during the night back on the schedule when their slot is still ahead', async () => {

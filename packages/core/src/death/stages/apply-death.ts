@@ -15,5 +15,8 @@ export function applyDeath(target: Player): boolean {
     return false;
   }
   target.alive = false;
+  // One death grants one one-shot dead-man vote (Architecture.md §5). The
+  // already-dead guard above keeps a second death from re-granting it.
+  target.votes = 1;
   return true;
 }

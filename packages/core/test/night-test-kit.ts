@@ -23,6 +23,7 @@ export function testPlayer(seat: number, overrides: Partial<Player> = {}): Playe
     role: 'washerwoman',
     alignment: 'good',
     alive: true,
+    votes: Infinity,
     status: { layers: [] },
     ...overrides,
   };

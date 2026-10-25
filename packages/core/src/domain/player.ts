@@ -40,6 +40,17 @@ export interface Player {
   alive: boolean;
 
   /**
+   * 还剩多少可用票（Architecture.md §5"死人票"）。
+   *
+   * 开局是 `Infinity`：活人想投就投，不设上限。死亡管道落实死亡时置为
+   * 1 —— 一次死亡获得一张一次性死人票，票被计数（指针经过定格、票在账）
+   * 时才消耗，撤销不消耗，消耗逻辑归 `day/voting.ts`。复活时翻回
+   * `Infinity`，跟 `alive` 对称翻转；死人票的授予只发生在死亡管道这一处，
+   * 所以"复活后再死重新获得"自动成立。
+   */
+  votes: number;
+
+  /**
    * 身上现在挂着几层"病"（醉酒 / 中毒，Architecture.md §7）。
    *
    * 这里只存"层"，到底算醉酒还是中毒，用 `hasMalady` / `statusOf` 推出来。

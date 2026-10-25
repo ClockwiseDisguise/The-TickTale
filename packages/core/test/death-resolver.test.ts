@@ -98,6 +98,8 @@ describe('death resolver', () => {
       chainTriggered: [],
     });
     expect(state.players[0]!.alive).toBe(false);
+    // 一次死亡获得一张一次性死人票（Architecture.md §5）。
+    expect(state.players[0]!.votes).toBe(1);
     // Logging.md §2.3：落实死亡即追加一条说书人条目（带机制 tags）。
     expect(state.log.entries).toEqual([
       {
@@ -374,12 +376,14 @@ describe('death resolver', () => {
   });
 
   it('treats a kill on a dead player as a no-op, as root and as chain', async () => {
-    const state = testState('night', 0, [testPlayer(1), testPlayer(3, { alive: false })]);
+    // 死者的一张死人票已经投掉：空操作不得把它重新发出来。
+    const state = testState('night', 0, [testPlayer(1), testPlayer(3, { alive: false, votes: 0 })]);
     const { resolver, built } = deathHarness(state, []);
 
     const direct = await resolver.submit(intent(3));
     expect(direct).toEqual({ actuallyDied: [], preventedBy: [], chainTriggered: [] });
     expect(built).toEqual([]);
+    expect(state.players[1]!.votes).toBe(0);
 
     // A stale reference claiming the seat is alive changes nothing: the seat
     // is the identity, the record is read fresh.
