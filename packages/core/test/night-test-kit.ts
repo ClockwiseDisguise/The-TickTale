@@ -12,8 +12,8 @@ import type { RandomSource } from '../src/ports/random-source.js';
 import type { StorytellerDecider } from '../src/storyteller/decision-point.js';
 
 /**
- * Shared fixtures for the night scheduler / pipeline tests. Not a test file —
- * vitest only collects `*.test.ts`.
+ * Shared fixtures for the core runtime tests (night scheduler / pipeline,
+ * death resolver). Not a test file — vitest only collects `*.test.ts`.
  */
 
 export function testPlayer(seat: number, overrides: Partial<Player> = {}): Player {

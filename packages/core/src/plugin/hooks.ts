@@ -89,7 +89,15 @@ export type DeathListener<TState extends PluginState = PluginState> = (
 ) => Promise<void>;
 
 export interface PassiveModifier<TState extends PluginState = PluginState> {
-  /** Returning true prevents this intent from killing the target. */
+  /**
+   * Returning true prevents this intent from killing the target. Consulted
+   * for piercing intents too — the pipeline voids the verdict instead of
+   * skipping the call, so the consultation is indistinguishable from an
+   * honored immunity (Architecture.md §6). A prevention whose acceptance
+   * triggers a replacement death (Mayor-style redirect) judges `intent.tags`
+   * itself: under `pierce` the original target dies anyway, so submitting a
+   * replacement would only add a death.
+   */
   deathImmunity?(
     ctx: PluginContext<TState>,
     intent: DeathIntent,

@@ -390,7 +390,7 @@ const slayer: CharacterPlugin = {
        └─────────────────────────────────────┘
 ```
 
-`DeathIntent` 由宿主构造，携带能力引用与标签（如 `demon-ability`、`assassin`），而不是可读取角色真相的玩家对象。士兵、茶艺师等被动免疫只依据标签判定，避免插件绕道读取来源角色的 `role`。
+`DeathIntent` 由宿主构造，携带能力引用与标签（如 `demon-ability`、`pierce`），而不是可读取角色真相的玩家对象。士兵、茶艺师等被动免疫只依据标签判定，避免插件绕道读取来源角色的 `role`。
 
 ```ts
 interface DeathResolver {
@@ -403,6 +403,18 @@ interface DeathOutcome {
   chainTriggered: DeathIntent[];
 }
 ```
+
+### 运行时语义（已实现）
+
+管道按目录规划落在 `core/death`（`death-resolver.ts` + `stages/`），五阶段的实现语义如下：
+
+- **阶段 1（收集阻止）**：向每一名**存活**玩家的 `passive.deathImmunity` 逐个询问，ctx 为该玩家自己的上下文，钩子按 `(ctx.self, intent.target, intent.tags)` 自行判断——士兵判目标是自己加标签含 `demon-ability`，茶艺师判目标是受保护的邻居。询问集合在收集开始时快照：连锁死亡中途带走的玩家仍会被问到（记录是活对象，上下文照实读出 `alive: false`）。镇长式**代死**不设专门机制：passive 返回 `true` 阻止本次意图，同时在钩子里经 `ctx.kill` 提交替死意图——替死作为连锁走完整管道（先决定再应答，async 钩子可表达"可能"）。穿透意图也照常询问（见阶段 2）。
+- **阶段 2（仲裁）**：`pierce` 标签（刺客式"即使因为任何原因让他不会死亡"）**使阻止无效但不跳过询问**——免疫照常被逐个询问，钩子与其副作用和正常免疫不可分辨，玩家无法从询问流程分辨穿透与被尊重的免疫（与 §4"醉酒玩家仍被唤醒"同一防泄露原则）；仲裁无视阻止结果，目标死亡，`preventedBy` 为空。代死类阻止由插件自查 pierce 标签决定是否提交替死：穿透下替死不会取代原目标死亡，再提交只会多死一人。
+- **阶段 3（执行死亡）**：死亡真值就是 `Player.alive = false`；死亡时点与原因不落状态（意图 tags 与引擎事件日志承载）。对已死玩家提交 kill 是彻底的空操作——不询问、不触发、不构建上下文，返回空 outcome；意图按座位号解析权威记录，`PlayerRef` 快照的 `alive` 字段不参与判断。
+- **阶段 4（死亡触发）**：先死者的 `onDeath`，再其余玩家的 `onOtherDeath`（座位序）。受众为"死亡发生时存活"的玩家快照：连锁死亡在轮到之前带走某玩家，他仍会收到通知（他响应的死亡发生时他还活着）。`DeathEvent` 携带死亡后快照 `{ seat, alive: false }` 与意图 tags。
+- **阶段 5（连锁死亡）**：没有独立的连锁 pass。阶段 1/4 期间经 `ctx.kill` 提交的意图**当场递归**走完整管道（`kill` 返回该意图的 `DeathOutcome`，插件可读），父结算用 frame 记录直接子意图，并把子 outcome 的全部死亡拼进自己的时间线。聚合规则：`actuallyDied` 是按时间序的全量死亡（含传递连锁）；`preventedBy` 只描述本次意图自身的阻止（连锁的阻止在其各自 outcome 里）；`chainTriggered` 只列直接子意图，更深的链沿子 outcome 逐层可见。对已死玩家的连锁提交仍计入 `chainTriggered`，只是不产生死亡。
+
+**引擎接缝**：`DeathContextBuilder`（与夜晚的 `NightContextBuilder` 同型）由引擎组装完整 `PluginContext`；其中 `ctx.kill(target, opts)` 映射为 `submit({ target, source, tags: [...宿主能力标签, ...opts.tags] })`——宿主把发起能力自身的标签（如恶魔的 `demon-ability`）加在意图上，插件只补额外标签。`source`（`AbilityRef`）对管道不透明，管道不读它。
 
 ### 为什么不能是简单的 middleware
 

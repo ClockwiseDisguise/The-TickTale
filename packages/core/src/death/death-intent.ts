@@ -8,7 +8,6 @@ export type DeathTag = // 死亡原因
   | 'demon-ability'    // 被恶魔杀
   | 'execution'        // 处决
   | 'pierce';          // 强制穿透杀，比如刺客和说书人的大手
-  // | 'ability'       // 后续添加其他角色技能
 
 export interface DeathIntent {
   readonly target: PlayerRef;

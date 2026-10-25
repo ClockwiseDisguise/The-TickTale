@@ -1,0 +1,106 @@
+import { findPlayer } from '../domain/game-state.js';
+import type { GameState } from '../domain/game-state.js';
+import type { Player } from '../domain/player.js';
+import type { PluginContext } from '../plugin/plugin-context.js';
+import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+import type { DeathIntent } from './death-intent.js';
+import type { DeathOutcome, PreventedDeath } from './death-outcome.js';
+import { arbitrateDeath } from './stages/arbitrate.js';
+import { absorbChain, foldChainOutcome, openChainFrame } from './stages/chain-deaths.js';
+import type { ChainFrame } from './stages/chain-deaths.js';
+import { collectPreventions } from './stages/collect-prevention.js';
+import { applyDeath } from './stages/apply-death.js';
+import { runDeathTriggers } from './stages/death-triggers.js';
+
+/** Raised for a death intent against a seat no player occupies. */
+export class DeathPipelineError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DeathPipelineError';
+  }
+}
+
+export interface DeathResolverDeps {
+  readonly registry: CharacterRegistry;
+  /**
+   * Builds the full `PluginContext` for one seat — the engine seam, same shape
+   * as the night pipeline's context builder (Architecture.md §6). The built
+   * context's `kill` maps back onto `submit`: the host tags the acting ability
+   * onto the intent (`source` + its own tags) and merges the plugin's
+   * `KillOptions.tags`. Invoked per hook, only when the plugin declares one.
+   */
+  readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
+}
+
+/**
+ * The death settlement pipeline's entry (Architecture.md §6). Each submitted
+ * intent resolves independently through the five stages; intents submitted
+ * while one is resolving — a hook's or a prevention passive's `ctx.kill` —
+ * become its chain and resolve recursively before the parent outcome folds
+ * them in. Errors from plugin code propagate to the caller; the room layer
+ * reports them like any other command error.
+ */
+export interface DeathResolver {
+  submit(intent: DeathIntent): Promise<DeathOutcome>;
+}
+
+/**
+ * Creates the resolver for one game. The state is authoritative and mutated in
+ * place behind the room's serial command queue; every submit re-reads the
+ * target's record by seat, so a stale `PlayerRef` (its `alive` snapshot already
+ * outdated) still resolves against the truth.
+ */
+export function createDeathResolver(
+  state: GameState,
+  deps: DeathResolverDeps,
+): DeathResolver {
+  // The innermost in-flight resolution. A submit that arrives while it is set
+  // is a chain of that intent; only the room's serial queue may start a
+  // top-level submission, so this stack never interleaves across commands.
+  let active: ChainFrame | undefined;
+
+  const submit = async (intent: DeathIntent): Promise<DeathOutcome> => {
+    const parent = active;
+    const frame = openChainFrame();
+    active = frame;
+    try {
+      const target = findPlayer(state, intent.target.seat);
+      if (!target) {
+        throw new DeathPipelineError(`no player occupies seat ${intent.target.seat}`);
+      }
+
+      let preventedBy: readonly PreventedDeath[] = [];
+      if (target.alive) {
+        // Stage 1 runs unchanged for piercing intents — the consultation must
+        // be indistinguishable from an honored immunity, or players could
+        // tell a pierce apart. Stage 2 voids the verdict instead.
+        const preventions = await collectPreventions(state, deps, intent);
+        const verdict = arbitrateDeath(intent, preventions);
+        if (verdict.kind === 'proceed') {
+          if (applyDeath(target)) {
+            // Stage 3. The snapshot reads alive: false — hooks observe the
+            // death, not the dying.
+            frame.deaths.push({ seat: target.seat, alive: false });
+            // Stage 4; chains submitted here re-enter `submit` and land on
+            // this frame via `absorbChain` as they complete.
+            await runDeathTriggers(state, deps, intent, target);
+          }
+        } else {
+          preventedBy = verdict.preventions;
+        }
+      }
+
+      // Stage 5: fold everything the frame recorded — chains resolved
+      // recursively above, deaths in chronological order.
+      const outcome = foldChainOutcome(frame, preventedBy);
+      if (parent) {
+        absorbChain(parent, { intent, outcome });
+      }
+      return outcome;
+    } finally {
+      active = parent;
+    }
+  };
+
+  return { submit };
+}

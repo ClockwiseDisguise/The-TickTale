@@ -50,6 +50,8 @@ export type {
   DeathTag,
 } from './death/death-intent.js';
 export type { DeathOutcome, PreventedDeath } from './death/death-outcome.js';
+export { createDeathResolver, DeathPipelineError } from './death/death-resolver.js';
+export type { DeathResolver, DeathResolverDeps } from './death/death-resolver.js';
 
 export type {
   NightControl,

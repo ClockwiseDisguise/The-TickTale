@@ -105,15 +105,15 @@ packages/core/
 │  │  └─ public-claim.ts
 │  │
 │  ├─ death/                       # 对应 Architecture.md 第 6 节
-│  │  ├─ death-resolver.ts
+│  │  ├─ death-resolver.ts         # submit 入口：五阶段调度、连锁递归（frame 栈识别嵌套）
 │  │  ├─ death-intent.ts
 │  │  ├─ death-outcome.ts
 │  │  └─ stages/
-│  │     ├─ collect-prevention.ts  # 阶段 1：收集阻止修饰
-│  │     ├─ arbitrate.ts           # 阶段 2：仲裁与穿透
-│  │     ├─ apply-death.ts         # 阶段 3：执行死亡
-│  │     ├─ death-triggers.ts      # 阶段 4：触发死亡时能力
-│  │     └─ chain-deaths.ts        # 阶段 5：连锁死亡
+│  │     ├─ collect-prevention.ts  # 阶段 1：收集阻止修饰（存活玩家的 deathImmunity，快照询问）
+│  │     ├─ arbitrate.ts           # 阶段 2：仲裁与穿透（pierce 使阻止无效，询问照常）
+│  │     ├─ apply-death.ts         # 阶段 3：执行死亡（Player.alive 翻转，死者不可再死）
+│  │     ├─ death-triggers.ts      # 阶段 4：触发死亡时能力（onDeath 先、onOtherDeath 座位序，受众快照）
+│  │     └─ chain-deaths.ts        # 阶段 5：连锁簿记（ChainFrame——无独立 pass，ctx.kill 当场递归）
 │  │
 │  ├─ status/                      # 对应 Architecture.md 第 7 节
 │  │  ├─ status-resolver.ts        # query.status 解析（onStatusQuery 应答，缺省透传）+ query.trueStatus 真值直通；给自己看不设通道

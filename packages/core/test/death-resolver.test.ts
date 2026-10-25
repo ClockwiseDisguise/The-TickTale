@@ -1,0 +1,429 @@
+import { describe, expect, it } from 'vitest';
+import { createDeathResolver, DeathPipelineError } from '../src/death/death-resolver.js';
+import type { DeathResolver } from '../src/death/death-resolver.js';
+import type { AbilityRef, DeathIntent, DeathTag } from '../src/death/death-intent.js';
+import type { DeathOutcome } from '../src/death/death-outcome.js';
+import type { GameState } from '../src/domain/game-state.js';
+import type { Player } from '../src/domain/player.js';
+import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
+import type { CharacterHooks, DeathEvent } from '../src/plugin/hooks.js';
+import type { ChooseContext, PluginContext } from '../src/plugin/plugin-context.js';
+import type { QueryContext } from '../src/perception/query-context.js';
+import type { PlayerRef } from '../src/perception/player-ref.js';
+import type { RandomSource } from '../src/ports/random-source.js';
+import type { StorytellerDecider } from '../src/storyteller/decision-point.js';
+import type { NightControl } from '../src/night/night-control.js';
+import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
+
+/**
+ * Fixtures for the death resolver tests. The context builder produces a
+ * minimal `PluginContext` whose `kill` maps onto the resolver — the same
+ * wiring the engine will assemble (host-side ability tags belong to the
+ * context layer and are not exercised here).
+ */
+
+function plugin(id: string, hooks: Partial<CharacterHooks> = {}): CharacterPlugin {
+  return { id, team: 'townsfolk', hooks: hooks as CharacterHooks };
+}
+
+const ref = (seat: number, alive = true): PlayerRef => ({ seat, alive });
+
+function intent(target: number, tags: readonly DeathTag[] = []): DeathIntent {
+  return { target: ref(target), source: 'test' as AbilityRef, tags };
+}
+
+interface DeathHarness {
+  readonly state: GameState;
+  readonly resolver: DeathResolver;
+  /** Seats whose context the builder produced, in build order. */
+  readonly built: number[];
+}
+
+function deathHarness(state: GameState, plugins: readonly CharacterPlugin[]): DeathHarness {
+  const registry = makeRegistry(plugins);
+  const built: number[] = [];
+  let resolver!: DeathResolver;
+
+  const buildContext = (player: Player): PluginContext => {
+    built.push(player.seat);
+    const context: PluginContext = {
+      self: {
+        seat: player.seat,
+        alive: player.alive,
+        role: player.role,
+        team: 'townsfolk',
+        alignment: player.alignment,
+      },
+      players: state.players.map((p) => ({ seat: p.seat, alive: p.alive })),
+      query: {} as QueryContext,
+      storyteller: {} as StorytellerDecider,
+      random: {} as RandomSource,
+      choose: {} as ChooseContext,
+      night: {} as NightControl,
+      state: {},
+      learn: async () => {},
+      kill: async (target, options) =>
+        resolver.submit({
+          target,
+          source: 'test' as AbilityRef,
+          tags: options?.tags ?? [],
+        }),
+      protect: async () => {},
+    };
+    return context;
+  };
+
+  resolver = createDeathResolver(state, { registry, buildContext });
+  return { state, resolver, built };
+}
+
+describe('death resolver', () => {
+  it('applies an unopposed death to the authoritative record', async () => {
+    const state = testState('night', 0, [testPlayer(1, { role: 'imp', alignment: 'evil' })]);
+    const { resolver } = deathHarness(state, []);
+
+    const outcome: DeathOutcome = await resolver.submit(intent(1, ['demon-ability']));
+
+    expect(outcome).toEqual({
+      actuallyDied: [{ seat: 1, alive: false }],
+      preventedBy: [],
+      chainTriggered: [],
+    });
+    expect(state.players[0]!.alive).toBe(false);
+  });
+
+  it('lets the target’s own passive block the death', async () => {
+    const soldier = plugin('soldier', {
+      passive: {
+        deathImmunity: (_ctx, subject) =>
+          subject.target.seat === _ctx.self.seat && subject.tags.includes('demon-ability'),
+      },
+    });
+    const state = testState('night', 0, [testPlayer(1, { role: 'soldier' })]);
+    const { resolver } = deathHarness(state, [soldier]);
+
+    const blocked = await resolver.submit(intent(1, ['demon-ability']));
+    expect(blocked).toEqual({
+      actuallyDied: [],
+      preventedBy: [{ player: { seat: 1, alive: true }, plugin: 'soldier' }],
+      chainTriggered: [],
+    });
+    expect(state.players[0]!.alive).toBe(true);
+
+    const unopposed = await resolver.submit(intent(1));
+    expect(unopposed.actuallyDied).toEqual([{ seat: 1, alive: false }]);
+    expect(state.players[0]!.alive).toBe(false);
+  });
+
+  it('lets a third party prevent a death aimed at someone else', async () => {
+    const teaLady = plugin('tea-lady', {
+      passive: {
+        deathImmunity: (ctx, subject) => {
+          if (subject.target.seat !== 2) return false;
+          // The hook runs on its owner's context, not the target's.
+          expect(ctx.self.seat).toBe(3);
+          expect(ctx.self.role).toBe('tea-lady');
+          return true;
+        },
+      },
+    });
+    const state = testState('night', 0, [
+      testPlayer(2),
+      testPlayer(3, { role: 'tea-lady' }),
+      testPlayer(4),
+    ]);
+    const { resolver } = deathHarness(state, [teaLady]);
+
+    const blocked = await resolver.submit(intent(2));
+    expect(blocked.actuallyDied).toEqual([]);
+    expect(blocked.preventedBy).toEqual([{ player: { seat: 3, alive: true }, plugin: 'tea-lady' }]);
+    expect(state.players[0]!.alive).toBe(true);
+
+    // Someone outside the protection dies normally.
+    const elsewhere = await resolver.submit(intent(4));
+    expect(elsewhere.actuallyDied).toEqual([{ seat: 4, alive: false }]);
+    expect(elsewhere.preventedBy).toEqual([]);
+  });
+
+  it('consults immunities on piercing intents but voids their verdict', async () => {
+    let consulted = 0;
+    const soldier = plugin('soldier', {
+      passive: {
+        deathImmunity: (_ctx, subject) => {
+          consulted += 1;
+          return subject.tags.includes('demon-ability');
+        },
+      },
+    });
+    const state = testState('night', 0, [testPlayer(1, { role: 'soldier' })]);
+    const { resolver, built } = deathHarness(state, [soldier]);
+
+    const outcome = await resolver.submit(intent(1, ['demon-ability', 'pierce']));
+
+    // The consultation is indistinguishable from an honored immunity — only
+    // the verdict differs, so players cannot tell a pierce apart.
+    expect(consulted).toBe(1);
+    expect(built).toEqual([1]);
+    expect(outcome).toEqual({
+      actuallyDied: [{ seat: 1, alive: false }],
+      preventedBy: [],
+      chainTriggered: [],
+    });
+    expect(state.players[0]!.alive).toBe(false);
+  });
+
+  it('runs the deceased’s onDeath first, then others’ onOtherDeath in seat order', async () => {
+    const calls: string[] = [];
+    const events: DeathEvent[] = [];
+    const ravenkeeper = plugin('ravenkeeper', {
+      onDeath: async (_ctx, event) => {
+        calls.push('ravenkeeper:onDeath');
+        events.push(event);
+      },
+    });
+    const b = plugin('b', {
+      onOtherDeath: async (_ctx, event) => {
+        calls.push(`b:other:${event.player.seat}`);
+        events.push(event);
+      },
+    });
+    const c = plugin('c', {
+      onOtherDeath: async (_ctx, event) => {
+        calls.push(`c:other:${event.player.seat}`);
+        events.push(event);
+      },
+    });
+
+    const state = testState('night', 0, [
+      testPlayer(1, { role: 'ravenkeeper' }),
+      testPlayer(2, { role: 'b' }),
+      testPlayer(3, { role: 'c' }),
+    ]);
+    const { resolver } = deathHarness(state, [ravenkeeper, b, c]);
+
+    await resolver.submit(intent(1, ['demon-ability']));
+
+    expect(calls).toEqual(['ravenkeeper:onDeath', 'b:other:1', 'c:other:1']);
+    expect(events).toEqual([
+      { player: { seat: 1, alive: false }, tags: ['demon-ability'] },
+      { player: { seat: 1, alive: false }, tags: ['demon-ability'] },
+      { player: { seat: 1, alive: false }, tags: ['demon-ability'] },
+    ]);
+  });
+
+  it('does not notify players who were already dead', async () => {
+    const calls: string[] = [];
+    const ghost = plugin('ghost', {
+      onOtherDeath: async (_ctx, event) => {
+        calls.push(`ghost:other:${event.player.seat}`);
+      },
+    });
+    const state = testState('night', 0, [
+      testPlayer(1, { role: 'ghost', alive: false }),
+      testPlayer(2),
+    ]);
+    const { resolver } = deathHarness(state, [ghost]);
+
+    await resolver.submit(intent(2));
+
+    expect(calls).toEqual([]);
+  });
+
+  it('resolves a chain death submitted by an onOtherDeath hook (grandmother follows)', async () => {
+    const calls: string[] = [];
+    let killOutcome: DeathOutcome | undefined;
+    const grandmother = plugin('grandmother', {
+      // The listener reacts to the grandchild's death, and the same plugin's
+      // onDeath fires for the following death it submits.
+      onOtherDeath: async (ctx, event) => {
+        if (event.player.seat !== 1) return;
+        calls.push('grandmother:other:1');
+        killOutcome = await ctx.kill(ref(ctx.self.seat));
+        calls.push('grandmother:after-kill');
+      },
+      onDeath: async (_ctx, event) => {
+        calls.push(`own:${event.player.seat}:${event.player.alive}`);
+      },
+    });
+
+    const state = testState('night', 0, [
+      testPlayer(1, { role: 'grandchild' }),
+      testPlayer(2, { role: 'grandmother' }),
+    ]);
+    const { resolver } = deathHarness(state, [grandmother]);
+
+    const outcome = await resolver.submit(intent(1, ['demon-ability']));
+
+    // The nested resolution completes before `kill` returns: the grandmother
+    // has already learned of her own death by then.
+    expect(calls).toEqual(['grandmother:other:1', 'own:2:false', 'grandmother:after-kill']);
+    expect(killOutcome).toEqual({
+      actuallyDied: [{ seat: 2, alive: false }],
+      preventedBy: [],
+      chainTriggered: [],
+    });
+    expect(outcome).toEqual({
+      actuallyDied: [{ seat: 1, alive: false }, { seat: 2, alive: false }],
+      preventedBy: [],
+      chainTriggered: [{ target: { seat: 2, alive: true }, source: 'test', tags: [] }],
+    });
+    expect(state.players[0]!.alive).toBe(false);
+    expect(state.players[1]!.alive).toBe(false);
+  });
+
+  it('aggregates transitive chains chronologically, listing only direct children', async () => {
+    const calls: string[] = [];
+    let innerOutcome: DeathOutcome | undefined;
+    const a = plugin('a', {
+      onOtherDeath: async (ctx, event) => {
+        if (event.player.seat !== 1) return;
+        calls.push('a:other:1');
+        innerOutcome = await ctx.kill(ref(3), { tags: ['demon-ability'] });
+      },
+    });
+    const c = plugin('c', {
+      onDeath: async (ctx, event) => {
+        calls.push(`c:onDeath:${event.player.seat}`);
+        if (event.player.seat === 3) {
+          await ctx.kill(ref(4));
+        }
+      },
+    });
+
+    const state = testState('night', 0, [
+      testPlayer(1),
+      testPlayer(2, { role: 'a' }),
+      testPlayer(3, { role: 'c' }),
+      testPlayer(4),
+    ]);
+    const { resolver } = deathHarness(state, [a, c]);
+
+    const outcome = await resolver.submit(intent(1));
+
+    expect(calls).toEqual(['a:other:1', 'c:onDeath:3']);
+    // The grandchild's outcome lists its own chain; the root lists only the
+    // child it directly triggered.
+    expect(innerOutcome).toEqual({
+      actuallyDied: [{ seat: 3, alive: false }, { seat: 4, alive: false }],
+      preventedBy: [],
+      chainTriggered: [{ target: { seat: 4, alive: true }, source: 'test', tags: [] }],
+    });
+    expect(outcome.actuallyDied).toEqual([
+      { seat: 1, alive: false },
+      { seat: 3, alive: false },
+      { seat: 4, alive: false },
+    ]);
+    expect(outcome.chainTriggered).toEqual([
+      { target: { seat: 3, alive: true }, source: 'test', tags: ['demon-ability'] },
+    ]);
+  });
+
+  it('supports the mayor redirect: prevent plus a replacement death', async () => {
+    const calls: string[] = [];
+    const mayor = plugin('mayor', {
+      passive: {
+        deathImmunity: async (ctx, subject) => {
+          if (subject.target.seat !== ctx.self.seat) return false;
+          calls.push('mayor:redirect');
+          await ctx.kill(ref(2), { tags: ['execution'] });
+          return true;
+        },
+      },
+    });
+    const victim = plugin('victim', {
+      onDeath: async (_ctx, event) => {
+        calls.push(`victim:onDeath:${event.player.seat}`);
+      },
+    });
+    const state = testState('night', 0, [
+      testPlayer(1, { role: 'mayor' }),
+      testPlayer(2, { role: 'victim' }),
+    ]);
+    const { resolver } = deathHarness(state, [mayor, victim]);
+
+    const outcome = await resolver.submit(intent(1, ['demon-ability']));
+
+    expect(calls).toEqual(['mayor:redirect', 'victim:onDeath:2']);
+    expect(outcome).toEqual({
+      actuallyDied: [{ seat: 2, alive: false }],
+      preventedBy: [{ player: { seat: 1, alive: true }, plugin: 'mayor' }],
+      chainTriggered: [{ target: { seat: 2, alive: true }, source: 'test', tags: ['execution'] }],
+    });
+    expect(state.players[0]!.alive).toBe(true);
+    expect(state.players[1]!.alive).toBe(false);
+  });
+
+  it('treats a kill on a dead player as a no-op, as root and as chain', async () => {
+    const state = testState('night', 0, [testPlayer(1), testPlayer(3, { alive: false })]);
+    const { resolver, built } = deathHarness(state, []);
+
+    const direct = await resolver.submit(intent(3));
+    expect(direct).toEqual({ actuallyDied: [], preventedBy: [], chainTriggered: [] });
+    expect(built).toEqual([]);
+
+    // A stale reference claiming the seat is alive changes nothing: the seat
+    // is the identity, the record is read fresh.
+    const stale = await resolver.submit({ target: ref(3, true), source: 'test' as AbilityRef, tags: [] });
+    expect(stale).toEqual({ actuallyDied: [], preventedBy: [], chainTriggered: [] });
+
+    // As a chain the submission is still recorded, it just kills nobody.
+    const b = plugin('b', {
+      onOtherDeath: async (ctx, event) => {
+        if (event.player.seat !== 1) return;
+        await ctx.kill(ref(3, false));
+      },
+    });
+    const second = testState('night', 0, [
+      testPlayer(1),
+      testPlayer(2, { role: 'b' }),
+      testPlayer(3, { alive: false }),
+    ]);
+    const h2 = deathHarness(second, [b]);
+    const outcome = await h2.resolver.submit(intent(1));
+    expect(outcome.actuallyDied).toEqual([{ seat: 1, alive: false }]);
+    expect(outcome.chainTriggered).toEqual([
+      { target: { seat: 3, alive: false }, source: 'test', tags: [] },
+    ]);
+  });
+
+  it('still notifies an audience member whom a chain death took before their turn', async () => {
+    const calls: string[] = [];
+    const b = plugin('b', {
+      onOtherDeath: async (ctx, event) => {
+        calls.push(`b:other:${event.player.seat}`);
+        if (event.player.seat === 1) {
+          await ctx.kill(ref(3), { tags: ['demon-ability'] });
+        }
+      },
+    });
+    const c = plugin('c', {
+      onDeath: async (_ctx, event) => {
+        calls.push(`c:onDeath:${event.player.seat}`);
+      },
+      onOtherDeath: async (_ctx, event) => {
+        calls.push(`c:other:${event.player.seat}`);
+      },
+    });
+
+    const state = testState('night', 0, [
+      testPlayer(1),
+      testPlayer(2, { role: 'b' }),
+      testPlayer(3, { role: 'c' }),
+    ]);
+    const { resolver } = deathHarness(state, [b, c]);
+
+    const outcome = await resolver.submit(intent(1));
+
+    // Seat 3 was alive when seat 1 died, so it is notified even though seat 2's
+    // reaction killed it first; its own death notifies seat 2 in turn.
+    expect(calls).toEqual(['b:other:1', 'c:onDeath:3', 'b:other:3', 'c:other:1']);
+    expect(outcome.actuallyDied).toEqual([{ seat: 1, alive: false }, { seat: 3, alive: false }]);
+  });
+
+  it('throws DeathPipelineError for a seat no player occupies', async () => {
+    const state = testState('night', 0, [testPlayer(1)]);
+    const { resolver } = deathHarness(state, []);
+
+    await expect(resolver.submit(intent(9))).rejects.toBeInstanceOf(DeathPipelineError);
+  });
+});
