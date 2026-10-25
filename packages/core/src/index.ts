@@ -1,4 +1,4 @@
-export type { AccountId, Brand, GameId, RoomId } from './domain/ids.js';
+export type { AccountId, Brand, DecisionId, GameId, RoomId } from './domain/ids.js';
 export type { Alignment, Team } from './domain/alignment.js';
 export type { Phase } from './domain/phase.js';
 export type { Role, RoleId } from './domain/role.js';
@@ -97,6 +97,13 @@ export type { MaladyActions } from './status/malady-actions.js';
 
 export type { IdGenerator } from './ports/id-generator.js';
 export type { RandomSource } from './ports/random-source.js';
+export type {
+  DecisionGateway,
+  DecisionGatewayDeps,
+  DecisionRequest,
+  PendingDecision,
+} from './ports/decision-gateway.js';
+export { createDecisionGateway, DecisionGatewayError } from './ports/decision-gateway.js';
 
 export type { PluginState } from './plugin/plugin-state.js';
 export type {

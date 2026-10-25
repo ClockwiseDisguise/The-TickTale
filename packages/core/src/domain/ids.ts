@@ -19,3 +19,10 @@ export type AccountId = Brand<string, 'AccountId'>;
 
 export type RoomId = Brand<string, 'RoomId'>;
 export type GameId = Brand<string, 'GameId'>;
+
+/**
+ * 决策点的身份，由 `DecisionGateway` 在开立时确定（缺省按开立顺序发
+ * `dec<n>`，调用方也可自带稳定 id）：答案旁路注入、待决策持久化、重启后
+ * 重放对账，全靠它当键（Architecture.md §9、ProjectStructure.md §15-8）。
+ */
+export type DecisionId = Brand<string, 'DecisionId'>;

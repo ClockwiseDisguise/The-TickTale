@@ -178,6 +178,7 @@ packages/core/
    ├─ day-bus.test.ts
    ├─ death-resolver.test.ts
    ├─ revival.test.ts             # 翻面 / 日志 / 空操作 / 二次死亡 / 夜晚复活补排
+   ├─ decision-gateway.test.ts    # 挂起 / 门槛打回 / 旁路注入 / 放弃 / 封网关 / 自带 decisionId
    ├─ game-log.test.ts            # 追加单测：seq 单调、day/phase 快照、封卷
    ├─ log-view.test.ts            # 过滤矩阵：说书人 / 玩家 / 旁观者两态 / 封卷 / afterSeq
    ├─ status-modifier.test.ts
