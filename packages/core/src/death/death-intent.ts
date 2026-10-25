@@ -1,13 +1,14 @@
 import type { Brand } from '../domain/ids.js';
 import type { PlayerRef } from '../perception/player-ref.js';
 
-/** Opaque host-side reference to the ability that submitted the intent. */
+/** 宿主侧的不透明引用，指的是"这个意图是哪个能力提的"。 */
 export type AbilityRef = Brand<string, 'AbilityRef'>;
 
-export type DeathTag = // 死亡原因
-  | 'demon-ability'    // 被恶魔杀
-  | 'execution'        // 处决
-  | 'pierce';          // 强制穿透杀，比如刺客和说书人的大手
+export type DeathTag = // 这个人是怎么死的
+  | 'demon-ability'    // 被恶魔的能力杀掉
+  | 'execution'        // 白天被处决
+  | 'pierce';          // 挡不住的强杀，比如刺客开枪、说书人的大手
+  // | 'ability'       // 以后加别的角色技能时再用
 
 export interface DeathIntent {
   readonly target: PlayerRef;

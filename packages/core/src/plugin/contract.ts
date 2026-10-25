@@ -48,7 +48,7 @@ const SETUP_FIELDS: readonly string[] = [
 
 const SETUP_DELTA_FIELDS: readonly string[] = ['outsiderDelta', 'minionDelta'];
 
-/** Guards against typo-sized shifts that no 5–15 player setup can absorb. */
+/** 挡一下笔误写出来的大偏移 —— 5～15 人的局根本吃不下这么多。 */
 const MAX_ABS_SETUP_DELTA = 5;
 
 export type CharacterContractIssueCode =
@@ -74,7 +74,7 @@ export type CharacterContractIssueCode =
   | 'invalid-uses-remaining';
 
 export interface CharacterContractIssue {
-  /** Dotted path to the offending value, e.g. `characters[2].hooks.onNight`. */
+  /** 出问题的值在哪，用点分路径表示，比如 `characters[2].hooks.onNight`。 */
   readonly path: string;
   readonly code: CharacterContractIssueCode;
   readonly message: string;
@@ -98,7 +98,7 @@ export class CharacterContractError extends Error {
   }
 }
 
-/** Validates one character declaration without throwing. */
+/** 校验单个角色声明：只返回结果，不抛异常。 */
 export function validateCharacterContract(
   plugin: unknown,
 ): CharacterContractResult {
@@ -107,7 +107,7 @@ export function validateCharacterContract(
   return toResult(issues);
 }
 
-/** Validates a set of declarations, including id and night-slot uniqueness. */
+/** 校验一整组声明，顺便查 id 和夜晚时段有没有重复。 */
 export function validateCharacterContracts(
   plugins: readonly unknown[],
 ): CharacterContractResult {
@@ -160,7 +160,7 @@ export function validateCharacterContracts(
   return toResult(issues);
 }
 
-/** Validates a plugin state object; only `usesRemaining` is constrained. */
+/** 校验插件状态对象；只有 `usesRemaining` 是有约束的。 */
 export function validatePluginState(state: unknown): CharacterContractResult {
   const issues: CharacterContractIssue[] = [];
 
@@ -173,7 +173,7 @@ export function validatePluginState(state: unknown): CharacterContractResult {
   return toResult(issues);
 }
 
-/** Validates a `usesRemaining` record: non-empty ability names, non-negative integers. */
+/** 校验 `usesRemaining`：能力名不能是空白，次数必须是非负整数。 */
 export function validateUsesRemaining(
   usesRemaining: unknown,
 ): CharacterContractResult {
@@ -311,10 +311,9 @@ function validateScheduling(
     }
   }
 
-  // The reverse is allowed: slot-only roles exist. The Drunk's slot is a
-  // placeholder that the host re-inserts at the impersonated role's action
-  // value; the Recluse registers through the perception layer at query time
-  // and holds no slot of its own.
+  // 反过来是允许的：只有时段、没有钩子的角色是存在的。醉汉的时段只是个
+  // 占位符，宿主会照他冒充的那个角色的行动值重新插一遍；隐士则是查询时走
+  // 感知层完成登记，自己并不占时段。
 }
 
 function validateHooks(

@@ -7,7 +7,7 @@ import type { PlayerRef } from '../perception/player-ref.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 
-/** Raised for status queries against a seat no player occupies. */
+/** 查一个根本没人坐的座位时抛出。 */
 export class StatusQueryError extends Error {
   constructor(message: string) {
     super(message);
@@ -18,24 +18,23 @@ export class StatusQueryError extends Error {
 export interface StatusResolverDeps {
   readonly registry: CharacterRegistry;
   /**
-   * Builds the asked player's own context for its `onStatusQuery` responder —
-   * the full PluginContext surface is assembled by the engine, so the resolver
-   * stays context-agnostic. Only invoked when the plugin declares a responder.
+   * 为被查玩家建出他自己的上下文，交给 `onStatusQuery` 应答者用。
+   * 完整的 PluginContext 由引擎拼，所以这里不依赖具体上下文长什么样。
+   * 只在插件确实写了应答者时才调用。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
 }
 
 /**
- * Resolves one status query: the runtime behind `ctx.query.status`
- * (Architecture.md §7/§8). The host computes the authoritative condition from
- * the state, then hands it to the asked player's character plugin — its
- * `onStatusQuery` return value, not the truth, is the answer, so characters
- * like a "might register as alive" demon can lie. Without a responder the
- * truth passes through unchanged.
+ * 处理一次状态查询，也就是 `ctx.query.status` 背后的运行时
+ * （Architecture.md §7/§8）。
  *
- * This is the target-side registration only; whether a drunk or poisoned
- * *asker* sees a distorted answer on top is the status wrapper's job, which
- * wraps the asker's whole context before the action runs.
+ * 宿主先从状态里算出真实情况，再交给被查玩家自己的角色插件。给出去的答案是
+ * 插件 `onStatusQuery` 的返回值，不是真相 —— 所以像"死了也可能登记成活人"
+ * 的恶魔，可以在这里说谎。没写应答者，就把真相原样透传。
+ *
+ * 这一层只管"被查的一方"。至于询问者自己醉了/中了毒，答案还要不要再糊一层，
+ * 那是状态包装层的活 —— 它在动作跑起来之前，会把询问者的整个上下文包一遍。
  */
 export type StatusResolver = (
   target: PlayerRef,
@@ -68,16 +67,16 @@ function findOccupied(state: GameState, target: PlayerRef): Player {
 }
 
 /**
- * The truth channel behind `ctx.query.trueStatus`: the authoritative
- * condition with no registration rules applied — the status counterpart of
- * `truePerceive`, read from the same place the storyteller view projects
- * (`statusOf`). No responder runs on this path, so a plugin that answers
- * `status` with lies cannot move it. Whether a drunk or poisoned asker sees
- * a distorted answer on top is the status wrapper's job (Architecture.md §7).
+ * `ctx.query.trueStatus` 背后的真相通道：真实情况，什么登记规则都不套 ——
+ * 也就是 `truePerceive` 在状态上的对应物，跟说书人视图投影用的是同一个来源
+ * （`statusOf`）。
  *
- * Self truth is deliberately not offered as a channel: `ctx.self` carries no
- * malady status, and `query.status(ctx.self)` is the registered view through
- * the owner's own responder, never a privileged truth.
+ * 这条路上不跑任何应答者，所以插件想用 `status` 说谎，也改不动它。
+ * 至于询问者自己醉了/中了毒，会不会再被糊一层，那是状态包装层的事
+ * （Architecture.md §7）。
+ *
+ * "自己的真相"故意不单开通道：`ctx.self` 不带病状态，而
+ * `query.status(ctx.self)` 得到的是经由自己应答者的登记视图，不是特权真相。
  */
 export type TrueStatusResolver = (target: PlayerRef) => Promise<PlayerStatus>;
 

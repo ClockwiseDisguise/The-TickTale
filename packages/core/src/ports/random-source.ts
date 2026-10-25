@@ -1,4 +1,4 @@
-/** Seeded RNG port; core never reads a global random source. */
+/** 带种子的随机数端口；核心层从不直接读全局随机源。 */
 export interface RandomSource {
   next(): number;
   int(minInclusive: number, maxExclusive: number): number;

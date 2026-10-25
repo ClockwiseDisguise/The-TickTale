@@ -12,8 +12,8 @@ import type { RandomSource } from '../src/ports/random-source.js';
 import type { StorytellerDecider } from '../src/storyteller/decision-point.js';
 
 /**
- * Shared fixtures for the core runtime tests (night scheduler / pipeline,
- * death resolver). Not a test file — vitest only collects `*.test.ts`.
+ * 夜晚调度器和管线测试共用的夹具。
+ * 这不算测试文件，因为 vitest 只管 `*.test.ts`。
  */
 
 export function testPlayer(seat: number, overrides: Partial<Player> = {}): Player {
@@ -35,7 +35,7 @@ export function testState(
   return { gameId: 'game-1' as GameId, players, phase, dayNumber };
 }
 
-/** Registry stub; the night runtime only reads `get`. */
+/** 注册表桩；夜晚运行时其实只用到 `get`。 */
 export function makeRegistry(plugins: readonly CharacterPlugin[]): CharacterRegistry {
   const byId = new Map<string, CharacterPlugin>(plugins.map((p) => [p.id, p]));
 
@@ -60,9 +60,9 @@ export function makeRegistry(plugins: readonly CharacterPlugin[]): CharacterRegi
 export interface NightTestHarness {
   readonly state: GameState;
   readonly registry: CharacterRegistry;
-  /** Every `NightContextRequest` the builder received, in execution order. */
+  /** 构建器收到的每一个 `NightContextRequest`，按执行顺序记着。 */
   readonly requests: NightContextRequest[];
-  /** Builds the minimal `NightContext` the night runtime hands to actions. */
+  /** 做出夜晚运行时交给动作的那个最小 `NightContext`。 */
   readonly buildContext: NightContextBuilder;
 }
 

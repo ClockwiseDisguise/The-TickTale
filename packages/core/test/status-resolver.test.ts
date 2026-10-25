@@ -64,11 +64,11 @@ describe('status resolver', () => {
       drunk: false,
       poisoned: true,
     });
-    expect(built).toHaveLength(0); // no responder, no context assembly
+    expect(built).toHaveLength(0); // 没有应答者，就不去拼上下文
   });
 
   it('answers with the responder return value, not the truth', async () => {
-    // Zombuul-style registration: even while dead, might register as alive.
+    // 僵王式登记：就算死了，也可能登记成活人。
     const state = testState('night', 0, [
       testPlayer(1, { role: 'zombuul', alignment: 'evil', alive: false }),
     ]);
@@ -89,7 +89,7 @@ describe('status resolver', () => {
       askerSeat: 3,
       truth: { alive: false, drunk: false, poisoned: false },
     });
-    // The responder runs with the asked player's own record, not the asker's.
+    // 应答者跑的时候用的是被查玩家自己的记录，不是询问者的。
     expect(built).toHaveLength(1);
     expect(built[0]?.player).toBe(state.players[0]);
     expect(built[0]?.context.self).toEqual({
@@ -149,7 +149,7 @@ describe('status resolver', () => {
 
 describe('trueStatus resolver', () => {
   it('returns the authoritative truth even when the responder would lie', async () => {
-    // Zombuul-style: the registered answer says alive, the truth stays dead.
+    // 僵王式：登记答案是"活着"，真相仍然是死的。
     const state = testState('night', 0, [
       testPlayer(1, { role: 'zombuul', alignment: 'evil', alive: false }),
     ]);
@@ -171,7 +171,7 @@ describe('trueStatus resolver', () => {
       drunk: false,
       poisoned: false,
     });
-    expect(built).toHaveLength(1); // only the registered path builds a context
+    expect(built).toHaveLength(1); // 只有登记那条路会拼上下文
   });
 
   it('ignores the responder entirely and reads the state fresh', async () => {
@@ -184,14 +184,14 @@ describe('trueStatus resolver', () => {
     const registered = createStatusResolver(state, makeDeps([liar], built));
     const trueStatus = createTrueStatusResolver(state);
 
-    // The registered path answers with the lie...
+    // 登记那条路给出的是谎话……
     await expect(registered(ref(1))).resolves.toEqual({
       alive: false,
       drunk: false,
       poisoned: false,
     });
     expect(built).toHaveLength(1);
-    // ...while the truth channel reads the state and builds no context.
+    // ……而真相通道直接读状态，根本不拼上下文。
     await expect(trueStatus(ref(1))).resolves.toEqual({
       alive: true,
       drunk: false,

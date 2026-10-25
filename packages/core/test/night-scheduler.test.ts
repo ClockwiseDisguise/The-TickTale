@@ -9,9 +9,9 @@ import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
 
 interface RoleSpec {
-  /** Regular-night slot. */
+  /** 常规夜晚的时段。 */
   order?: number;
-  /** First-night slot. */
+  /** 首夜的时段。 */
   firstNightOrder?: number;
 }
 
@@ -54,7 +54,7 @@ function setRole(game: GameState, seat: number, role: string): void {
 
 const noOp = async (): Promise<void> => {};
 
-/** Drains the schedule into `[seat, role, kind, order]` tuples. */
+/** 把调度表跑空，收成 `[座位, 角色, kind, order]` 这样的元组。 */
 function drain(scheduler: NightScheduler): Array<[number, string, ScheduledAction['kind'], number]> {
   const drained: Array<[number, string, ScheduledAction['kind'], number]> = [];
   for (let entry = scheduler.takeNext(); entry; entry = scheduler.takeNext()) {
@@ -118,7 +118,7 @@ describe('insert', () => {
     const { scheduler } = schedulerFor('night', 0, [p(1, 'a')], {
       a: { firstNightOrder: 20 },
     });
-    scheduler.takeNext(); // cursor now at 20
+    scheduler.takeNext(); // 指针现在停在 20
 
     scheduler.controlFor(1, 'a').insert(noOp, { order: 35 });
 
@@ -148,7 +148,7 @@ describe('insert', () => {
       b: { firstNightOrder: 20 },
     });
     const control = scheduler.controlFor(1, 'a');
-    scheduler.takeNext(); // cursor at 20
+    scheduler.takeNext(); // 指针停在 20
 
     expect(() => control.insert(noOp, { order: 19 })).toThrow(NightScheduleError);
     expect(() => control.insert(noOp, { order: 20 })).not.toThrow();
@@ -203,11 +203,10 @@ describe('suppress', () => {
       b: { firstNightOrder: 40 },
       imp: { firstNightOrder: 66 },
     });
-    scheduler.takeNext(); // seat 1 acts; seat 2's 'b' entry still pending
+    scheduler.takeNext(); // 座位 1 先动；座位 2 的 'b' 那条还排着
 
-    // Seat 2 becomes the imp before anyone suppresses: the entry now pending
-    // is for a role nobody named when the night started — and the suppressor
-    // still does not have to.
+    // 还没人动手之前，座位 2 先变成了小恶魔：现在待跑的这条，属于一个
+    // 今晚开局时谁也没提过的角色 —— 而压动作的人照样不用管它是谁。
     setRole(game, 2, 'imp');
     scheduler.rescheduleAfterRoleChange(2);
     scheduler.controlFor(1, 'a').suppress({ seat: 2, alive: true });
@@ -238,11 +237,11 @@ describe('suppress', () => {
       b: { firstNightOrder: 40 },
       imp: { firstNightOrder: 66 },
     });
-    expect(scheduler.takeNext()?.owner.seat).toBe(1); // seat 1 has acted
+    expect(scheduler.takeNext()?.owner.seat).toBe(1); // 座位 1 已经动过了
 
     scheduler.controlFor(2, 'b').suppress({ seat: 1, alive: true });
-    // Nothing left to drop for seat 1 tonight — and nothing binds them: a
-    // later role change re-inserts normally.
+    // 座位 1 今晚已经没东西可删了 —— 也没留下什么绑定：之后换角色，
+    // 照样能正常排进去。
     setRole(game, 1, 'imp');
     scheduler.rescheduleAfterRoleChange(1);
 
@@ -268,7 +267,7 @@ describe('rescheduleAfterRoleChange', () => {
     );
 
     scheduler.takeNext(); // 10
-    scheduler.takeNext(); // 20, cursor at 20 — the victim's slot is still ahead
+    scheduler.takeNext(); // 20，指针停在 20 —— 受害者的时段还在后面
     setRole(game, 3, 'imp');
     scheduler.rescheduleAfterRoleChange(3);
 
@@ -282,29 +281,28 @@ describe('rescheduleAfterRoleChange', () => {
     });
 
     scheduler.takeNext(); // 10
-    setRole(game, 2, 'early'); // new slot 10 has already passed
+    setRole(game, 2, 'early'); // 新时段 10 已经过了
     scheduler.rescheduleAfterRoleChange(2);
 
     expect(drain(scheduler)).toEqual([]);
   });
 
   it('treats the slot currently running as arrived: no re-insertion into it', () => {
-    // Snake Charmer swap: the charmed demon acts again as demon (66), but the
-    // demon-turned-Snake-Charmer does not act again in the slot (32) that is
-    // currently running.
+    // 蛇妖互换：被魅惑的恶魔会以恶魔身份（66）再动一次；
+    // 但变成蛇妖的原恶魔，不会在当前正在跑的时段（32）再动。
     const { game, scheduler } = schedulerFor('night', 0, [p(1, 'imp'), p(2, 'snake-charmer')], {
       imp: { firstNightOrder: 66 },
       'snake-charmer': { firstNightOrder: 32 },
     });
 
-    expect(scheduler.takeNext()?.order).toBe(32); // the snake charmer acts
+    expect(scheduler.takeNext()?.order).toBe(32); // 蛇妖动手
     setRole(game, 1, 'snake-charmer');
     setRole(game, 2, 'imp');
     scheduler.rescheduleAfterRoleChange(1);
     scheduler.rescheduleAfterRoleChange(2);
 
-    // Seat 2 — the charmed player, now the demon — acts again at 66; the
-    // ex-demon (seat 1, now snake charmer) does not re-act in slot 32.
+    // 座位 2 —— 被魅惑的人，现在是恶魔 —— 在 66 再动一次；
+    // 原恶魔（座位 1，现在是蛇妖）不会在时段 32 再动。
     expect(drain(scheduler)).toEqual([[2, 'imp', 'role', 66]]);
   });
 
@@ -312,7 +310,7 @@ describe('rescheduleAfterRoleChange', () => {
     const { game, scheduler } = schedulerFor('night', 0, [p(1, 'slotless')], {
       slotless: { firstNightOrder: 20 },
     });
-    scheduler.takeNext(); // cursor at 20
+    scheduler.takeNext(); // 指针停在 20
 
     setRole(game, 1, 'no-slot-tonight');
     expect(() => scheduler.rescheduleAfterRoleChange(1)).not.toThrow();

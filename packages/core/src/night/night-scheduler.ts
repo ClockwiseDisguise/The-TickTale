@@ -8,10 +8,11 @@ import type { NightControl, NightInsertOptions } from './night-control.js';
 import type { ScheduledAction } from './night-schedule.js';
 
 /**
- * The host refused a night request that the running night cannot honor:
- * inserting into a slot that has already passed, mutating a schedule that has
- * been closed, or an ill-formed action. Plugin code may catch this; the room
- * layer reports it like any other command error.
+ * 夜晚调度出错：这次请求今晚做不到。
+ *
+ * 常见原因有三种：想插到一个已经过去的时段、夜晚已经结束还在改调度表、
+ * 传进来的"行动"根本不是函数。插件可以捕获这个错误；房间层会像处理
+ * 其他命令错误一样把它报出去。
  */
 export class NightScheduleError extends Error {
   constructor(message: string) {
@@ -21,70 +22,82 @@ export class NightScheduleError extends Error {
 }
 
 /**
- * The live schedule for one night, rebuilt from the players' current true
- * roles (Architecture.md §4). Owns everything the host-side `NightControl`
- * needs: the pending action table and the night cursor that decides whether
- * an `order` slot has passed.
+ * 一晚一份的"行动顺序表"。
  *
- * The executor pops entries with `takeNext` and runs them; entries inserted
- * or removed while one is running take effect against the remaining table.
- * Nothing here survives into the next night, which the host rebuilds from
- * scratch.
+ * 每晚开局，宿主都会照玩家现在的真实角色把这张表重新铺一遍
+ * （Architecture.md §4）。表里有两样东西：
+ * - 今晚还没执行的动作；
+ * - 一个"指针"，记住现在已经走到哪个时段 —— 插件想插入时，
+ *   就用它判断那个时段是不是已经过去了。
+ *
+ * 执行时用 `takeNext` 一条条取出来跑。如果某个动作正在跑的时候又往表里
+ * 插了动作、或删了动作，改动会立刻作用在剩下的表上。
+ * 今晚一过这张表就作废，不会带到明天晚上。
  */
 export interface NightScheduler {
-  /** True once the night is over and no further mutations are accepted. */
+  /** 夜晚结束后变成 true，之后表就不能再改了。 */
   readonly closed: boolean;
 
   /**
-   * Removes and returns the next entry to run: ascending `order`, ties in
-   * insertion order. The night cursor advances to the returned entry's slot,
-   * which is what later `insert` calls are validated against. `undefined`
-   * when the table is drained.
+   * 取出下一条要执行的动作并把它从表里删掉。
+   *
+   * 排序规则：`order` 小的先跑；`order` 一样，先插进来的先跑。
+   * 取完之后，"指针"会挪到这条动作的时段 —— 之后 `insert` 判断"时段是不是
+   * 已经过去了"，看的就是这个指针。表空了就返回 `undefined`。
    */
   takeNext(): ScheduledAction | undefined;
 
-  /** Snapshot of the entries still to run tonight, in execution order. */
+  /** 看一眼今晚还剩哪些动作没跑（按执行顺序排好的快照）。 */
   pending(): readonly ScheduledAction[];
 
   /**
-   * Builds the plugin-facing `NightControl` bound to one identity: the player
-   * whose context the actions will run with and the role that context is
-   * built for. `insert` records that identity on the new entry, so a borrowed
-   * action can never run with another player's `ctx.self`; `suppress` splices
-   * the target's pending role entry out of the table — one-shot, nothing
-   * binds the player afterwards.
+   * 给插件用的 `NightControl`，并且绑死在某个身份上：这批动作算哪个座位、
+   * 算哪个角色的上下文。
+   *
+   * 为什么要绑身份？因为有些能力是"借"别人的动作来跑的。`insert` 会把
+   * 这个身份写进新动作里，这样借来的动作拿到的是插入者的 `ctx.self`，
+   * 不会看到别人的真实角色。
+   *
+   * `suppress` 则是把目标玩家还没执行的"本角色动作"从表里删掉。只删这一次，
+   * 不留后遗症 —— 之后他换了角色，照样能正常排进去。
    */
   controlFor(seat: number, role: RoleId): NightControl;
 
   /**
-   * Host hook for a mid-night role change (Architecture.md §4): drops the
-   * player's stale pending role entry — the table must reflect their current
-   * role — and re-inserts the new role's action if its slot has not arrived
-   * yet tonight. Passes silently when the new slot is already gone: the
-   * player simply starts acting as the new role from the next night.
+   * 玩家在局中换了角色时，由宿主调用（Architecture.md §4）。
    *
-   * The caller mutates `Player.role` first; this reads the fresh truth. The
-   * future role-change host API (rules/role-change.ts) wraps exactly this.
+   * 做两件事：
+   * 1. 把旧角色那条还没跑的动作删掉 —— 表要对得上他现在的角色；
+   * 2. 看新角色的时段今晚还没到的话，补一条进去。如果今晚已经过了，
+   *    就什么也不做，他从下一晚开始按新角色行动。
+   *
+   * 调用前请先改好 `Player.role`，这里读的是改完后的值。
+   * 以后正式的"换角色"宿主 API（rules/role-change.ts）就是包这一层。
    */
   rescheduleAfterRoleChange(seat: number): void;
 
-  /** Seals the schedule; after this `insert` throws and `suppress` no-ops. */
+  /** 封表（今晚结束）。之后再 `insert` 会报错，`suppress` 直接忽略。 */
   close(): void;
 }
 
 interface PendingEntry {
   readonly action: ScheduledAction;
-  /** Insertion sequence; tie-breaker for entries sharing a slot. */
+  /** 插入的先后序号：时段相同时，用它在两条动作之间分出先后。 */
   readonly seq: number;
 }
 
 /**
- * Builds the night scheduler from the authoritative state and registers its
- * base table: every alive player's current role, ordered by the night's
- * action-value column (`firstNightOrder` on the first night, `order` after).
- * Roles without a slot tonight, players without a hook for tonight and roles
- * missing from the registry are skipped — dead players act through `onDeath`
- * hooks, not the pipeline (Architecture.md §4).
+ * 造一个夜晚调度器，并把今晚的初始表铺好。
+ *
+ * 铺法：每个还活着的玩家，按他现在的角色占一个时段。
+ * 首夜读角色的 `firstNightOrder`，其他夜晚读 `order`。
+ *
+ * 有三种情况会被跳过：
+ * - 这个角色今晚没有时段；
+ * - 这个角色今晚没有对应的钩子；
+ * - 注册表里根本没有这个角色。
+ *
+ * 死人不走这张表，他们靠自己角色的 `onDeath` 钩子行动（Architecture.md §4）。
  */
 export function createNightScheduler(
   state: GameState,
@@ -158,12 +171,11 @@ export function createNightScheduler(
 
     suppress(target: PlayerRef): void {
       if (closed) return;
-      // One-shot splice, no lasting binding: drop whatever role entry the
-      // target still has pending — a seat holds at most one (the table is
-      // rebuilt from current roles and role changes splice the stale entry
-      // out), so there is nothing to disambiguate. Anything else — already
-      // acted, no entry — is a no-op, so a later role change re-inserts
-      // normally (the chosen player can be woken again by other abilities).
+      // 只删这一次，不留后遗症：目标玩家还剩哪条角色动作，就删哪条 ——
+      // 一个座位今晚最多只有一条（表照当前角色重建，换角色时旧条目会先被
+      // 摘掉），所以不用再区分是哪个角色。其他情况（他已经动过了、表里
+      // 压根没有）都当作没调用 —— 这样他以后换角色还能正常排进来，
+      // 被选中的玩家也还能被别的能力再次唤醒。
       const i = queue.findIndex(
         (entry) => entry.action.kind === 'role' && entry.action.owner.seat === target.seat,
       );
@@ -173,17 +185,15 @@ export function createNightScheduler(
 
   const rescheduleAfterRoleChange = (seat: number): void => {
     if (closed) return;
-    // The old role's pending entry no longer reflects the truth, whether or
-    // not the new one can act tonight.
+    // 不管新角色今晚还能不能动，旧角色那条待跑的动作都已经过时了。
     removeRoleEntries(seat);
     const player = findPlayer(state, seat);
     if (!player) return;
     const plugin = registry.get(player.role);
     if (!plugin) return;
     const order = firstNight ? plugin.firstNightOrder : plugin.order;
-    // Strictly future slots only: the new action value must not have arrived
-    // yet, so a player swapped out of the slot currently running does not act
-    // again in the swapped-in role.
+    // 只补"还没到的时段"。新时段必须严格晚于当前指针，否则正在跑的这个
+    // 时段也算已经到点 —— 这样被换出这个时段的玩家，不会又用新角色动一次。
     if (order === undefined || order <= cursor) return;
     const run = firstNight ? plugin.hooks.onFirstNight : plugin.hooks.onNight;
     if (!run) return;

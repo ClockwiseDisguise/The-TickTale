@@ -10,11 +10,11 @@ import type { StorytellerDecider } from '../storyteller/decision-point.js';
 import type { PluginState } from './plugin-state.js';
 
 /**
- * The only reference that carries the plugin's own true role. Deliberately
- * carries no malady status: self knowledge of drunk/poisoned comes from the
- * ability narrative and the §7 status wrapper's cognition overrides, never
- * from a privileged query channel — `query.status(ctx.self)` is the
- * registered view through the owner's own responder.
+ * 唯一一个带着插件自己真实角色的引用。
+ *
+ * 这里故意不带"醉酒/中毒"状态：自己醉没醉、中没中毒，只能从能力叙述和
+ * §7 状态层对认知的改写里体会，绝不会走什么特权查询通道 ——
+ * `query.status(ctx.self)` 走的才是"经由拥有者自己的应答者"的那份登记视图。
  */
 export interface SelfPlayerRef extends PlayerRef {
   readonly role: RoleId;
@@ -23,9 +23,10 @@ export interface SelfPlayerRef extends PlayerRef {
 }
 
 /**
- * Information a plugin reveals to its player. Concrete payload shapes belong
- * to the declaring character; the core keeps the payload open so new roles do
- * not require engine changes.
+ * 插件要告诉玩家的那条信息。
+ *
+ * 里面装什么由声明它的角色决定；核心层故意不管内容，
+ * 这样加新角色就不用改引擎。
  */
 export interface LearnQuery {
   readonly type: string;
@@ -63,8 +64,8 @@ export interface ChooseContext {
 
 export interface KillOptions {
   /**
-   * Extra death-pipeline tags; the host tags the acting ability itself.
-   * For example, execution deaths are requested as `kill(target, { tags: ['execution'] })`.
+   * 额外的死亡标签。是谁动的手，宿主自己会标。
+   * 比如处决致死，就这样请求：`kill(target, { tags: ['execution'] })`。
    */
   readonly tags?: readonly DeathTag[];
 }
@@ -75,14 +76,14 @@ export interface ProtectOptions {
 
 export interface PluginContext<TState extends PluginState = PluginState> {
   readonly self: SelfPlayerRef;
-  /** Every player in seat order, dead players included. */
+  /** 所有玩家，按座位排，死人也算在内。 */
   readonly players: readonly PlayerRef[];
   readonly query: QueryContext;
   readonly storyteller: StorytellerDecider;
   readonly random: RandomSource;
   readonly state: TState;
   readonly choose: ChooseContext;
-  /** Live control over tonight's schedule: insert extra actions, suppress pending ones. */
+  /** 今晚调度表的实时遥控器：能插动作，也能压掉还没跑的动作。 */
   readonly night: NightControl;
 
   learn(info: LearnQuery): Promise<void>;
