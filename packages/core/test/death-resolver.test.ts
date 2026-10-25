@@ -62,6 +62,7 @@ function deathHarness(state: GameState, plugins: readonly CharacterPlugin[]): De
       night: {} as NightControl,
       state: {},
       learn: async () => {},
+      log: async () => {},
       kill: async (target, options) =>
         resolver.submit({
           target,
@@ -95,6 +96,18 @@ describe('death resolver', () => {
       chainTriggered: [],
     });
     expect(state.players[0]!.alive).toBe(false);
+    // Logging.md §2.3：落实死亡即追加一条说书人条目（带机制 tags）。
+    expect(state.log.entries).toEqual([
+      {
+        seq: 1,
+        day: 0,
+        phase: 'night',
+        visibility: { scope: 'storyteller' },
+        source: { actor: 'engine' },
+        type: 'death',
+        data: { seat: 1, tags: ['demon-ability'] },
+      },
+    ]);
   });
 
   it('lets the target’s own passive block the death', async () => {
@@ -423,6 +436,48 @@ describe('death resolver', () => {
     // reaction killed it first; its own death notifies seat 2 in turn.
     expect(calls).toEqual(['b:other:1', 'c:onDeath:3', 'b:other:3', 'c:other:1']);
     expect(outcome.actuallyDied).toEqual([{ seat: 1, alive: false }, { seat: 3, alive: false }]);
+  });
+
+  it('logs a storyteller entry per applied death and none for prevented ones', async () => {
+    const soldier = plugin('soldier', {
+      passive: {
+        deathImmunity: (_ctx, subject) => subject.tags.includes('demon-ability'),
+      },
+    });
+    const b = plugin('b', {
+      onOtherDeath: async (ctx, event) => {
+        if (event.player.seat !== 1) return;
+        await ctx.kill(ref(4), { tags: ['pierce'] });
+      },
+    });
+    const state = testState('night', 0, [
+      testPlayer(1),
+      testPlayer(2, { role: 'soldier' }),
+      testPlayer(3, { role: 'b' }),
+      testPlayer(4),
+    ]);
+    const { resolver } = deathHarness(state, [soldier, b]);
+
+    // 被阻止的意图不落实死亡，也不落条目。
+    await resolver.submit(intent(2, ['demon-ability']));
+    expect(state.log.entries).toEqual([]);
+
+    // 连锁逐条：主意图与连锁死亡按时间序各一条，tags 取各自意图的。
+    await resolver.submit(intent(1));
+
+    expect(state.log.entries.map((entry) => [entry.seq, entry.type, entry.data])).toEqual([
+      [1, 'death', { seat: 1, tags: [] }],
+      [2, 'death', { seat: 4, tags: ['pierce'] }],
+    ]);
+    expect(
+      state.log.entries.every(
+        (entry) =>
+          entry.visibility.scope === 'storyteller' &&
+          entry.source.actor === 'engine' &&
+          entry.day === 0 &&
+          entry.phase === 'night',
+      ),
+    ).toBe(true);
   });
 
   it('throws DeathPipelineError for a seat no player occupies', async () => {

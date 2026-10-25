@@ -1,6 +1,7 @@
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
+import { appendLogEntry } from '../log/game-log.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { DeathIntent } from './death-intent.js';
@@ -81,6 +82,17 @@ export function createDeathResolver(
             // Stage 3. The snapshot reads alive: false — hooks observe the
             // death, not the dying.
             frame.deaths.push({ seat: target.seat, alive: false });
+            // The game log's storyteller entry, tags and all (Logging.md
+            // §2.3). Chains re-enter `submit`, so every link gets its own
+            // entry in chronological order; the players' public death record
+            // is a separate entry written by the announcement action at dawn,
+            // not here — a night death must not leak to log readers early.
+            appendLogEntry(state, {
+              source: { actor: 'engine' },
+              visibility: { scope: 'storyteller' },
+              type: 'death',
+              data: { seat: target.seat, tags: [...intent.tags] },
+            });
             // Stage 4; chains submitted here re-enter `submit` and land on
             // this frame via `absorbChain` as they complete.
             await runDeathTriggers(state, deps, intent, target);

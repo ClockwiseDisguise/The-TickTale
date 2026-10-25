@@ -75,6 +75,13 @@ export interface ProtectOptions {
   readonly until?: 'dawn' | 'dusk';
 }
 
+/**
+ * 插件往对局行动日志写入时的可见范围（Logging.md §2.4）。默认 'self'——
+ * 宿主映射为 `{ scope: 'player', seat: ctx.self.seat }`；要公开必须显式
+ * 声明，公开载荷不得携带超出桌面公共信息的内容。
+ */
+export type PluginLogScope = 'self' | 'public' | 'storyteller';
+
 export interface PluginContext<TState extends PluginState = PluginState> {
   readonly self: SelfPlayerRef;
   /** 所有玩家，按座位排，死人也算在内。 */
@@ -88,6 +95,21 @@ export interface PluginContext<TState extends PluginState = PluginState> {
   readonly night: NightControl;
 
   learn(info: LearnQuery): Promise<void>;
+  /**
+   * 往对局行动日志写一条（Logging.md §2.4）。默认只有本人（和说书人）
+   * 看得到；要公开必须显式声明，公开载荷不得携带超出桌面公共信息的内容。
+   *
+   * 插件不能指定别人的座位：API 形状上就不给越权入口，记录一律以行动者
+   * 本人身份落账。信任模型与 `kill` 一致（第一方插件可信），但约束写进
+   * 形状而不是口头约定。`Promise<void>` 与上下文其他动词一致；追加是内存
+   * 操作，返回即刻已落账。醉酒/中毒的状态修饰层不拦截 `log`——`log` 不是
+   * 能力输出，是行动记录：玩家"以为自己做了"，日志记下的恰是行动者视角
+   * 的事实；没发生的副作用（静默失败的 `kill`）自然不会有结果条目。
+   */
+  log(
+    payload: { readonly type: string; readonly [key: string]: unknown },
+    scope?: PluginLogScope,
+  ): Promise<void>;
   kill(target: PlayerRef, options?: KillOptions): Promise<DeathOutcome>;
   protect(target: PlayerRef, options?: ProtectOptions): Promise<void>;
   /**

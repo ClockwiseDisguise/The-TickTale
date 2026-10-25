@@ -82,7 +82,7 @@ packages/core/
 │  ├─ plugin/                      # 角色插件机制
 │  │  ├─ character-plugin.ts       # CharacterPlugin 接口
 │  │  ├─ hooks.ts                  # NightAction、DeathTrigger、DayListener 等
-│  │  ├─ plugin-context.ts         # ctx：learn / choose / kill / protect / night / state
+│  │  ├─ plugin-context.ts         # ctx：learn / log / choose / kill / protect / night / state
 │  │  ├─ plugin-registry.ts        # 注册表，按 id / 阵营 / 行动值查找
 │  │  ├─ plugin-state.ts           # usesRemaining 与角色私有状态
 │  │  └─ contract.ts               # 插件声明的运行时校验
@@ -140,6 +140,11 @@ packages/core/
 │  │  ├─ traveler.ts
 │  │  └─ game-end.ts
 │  │
+│  ├─ log/                         # 对局行动日志（Logging.md §2）：GameState.log 的模型与查看面
+│  │  ├─ log-entry.ts              # GameLogEntry / LogVisibility（公开条目写侧纪律）/ LogSource（刻意不带角色）
+│  │  ├─ game-log.ts              # GameLog 聚合：appendLogEntry 盖 seq / day / phase 戳（唯一写入口）、sealLog 封卷
+│  │  └─ log-view.ts              # LogViewer + visibleLogEntries：按查看者过滤 / afterSeq 增量 / 封卷全员放行
+│  │
 │  ├─ view/                        # 信息隔离边界
 │  │  ├─ public-view.ts
 │  │  ├─ player-view.ts
@@ -168,6 +173,8 @@ packages/core/
    ├─ night-pipeline.test.ts
    ├─ day-bus.test.ts
    ├─ death-resolver.test.ts
+   ├─ game-log.test.ts            # 追加单测：seq 单调、day/phase 快照、封卷
+   ├─ log-view.test.ts            # 过滤矩阵：说书人 / 玩家 / 旁观者两态 / 封卷 / afterSeq
    ├─ status-modifier.test.ts
    └─ win-condition.test.ts
 ```

@@ -32,7 +32,13 @@ export function testState(
   dayNumber: number,
   players: Player[] = [],
 ): GameState {
-  return { gameId: 'game-1' as GameId, players, phase, dayNumber };
+  return {
+    gameId: 'game-1' as GameId,
+    players,
+    phase,
+    dayNumber,
+    log: { entries: [], sealed: false },
+  };
 }
 
 /** 注册表桩；夜晚运行时其实只用到 `get`。 */
@@ -86,6 +92,7 @@ export function nightHarness(
       state: {},
       night,
       learn: async () => {},
+      log: async () => {},
       kill: async () => {
         throw new Error('kill is not wired in the night test kit');
       },

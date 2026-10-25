@@ -5,6 +5,11 @@ export type { Role, RoleId } from './domain/role.js';
 export type { Player } from './domain/player.js';
 export type { GameState } from './domain/game-state.js';
 export { alivePlayers, findPlayer, isFirstNight } from './domain/game-state.js';
+export type { GameLogEntry, LogSource, LogVisibility } from './log/log-entry.js';
+export type { GameLog, LogEntryInput } from './log/game-log.js';
+export { appendLogEntry, sealLog } from './log/game-log.js';
+export type { LogViewer, VisibleLogOptions } from './log/log-view.js';
+export { visibleLogEntries } from './log/log-view.js';
 export type {
   Malady,
   MaladyLayer,

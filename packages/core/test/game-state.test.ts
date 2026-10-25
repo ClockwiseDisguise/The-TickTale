@@ -18,7 +18,13 @@ function player(seat: number, overrides: Partial<Player> = {}): Player {
 }
 
 function state(phase: Phase, dayNumber: number, players: Player[] = []): GameState {
-  return { gameId: 'game-1' as GameId, players, phase, dayNumber };
+  return {
+    gameId: 'game-1' as GameId,
+    players,
+    phase,
+    dayNumber,
+    log: { entries: [], sealed: false },
+  };
 }
 
 describe('GameState helpers', () => {
