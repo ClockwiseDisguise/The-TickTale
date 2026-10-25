@@ -1,5 +1,4 @@
 import type { PluginContext } from '../plugin/plugin-context.js';
-import type { PluginState } from '../plugin/plugin-state.js';
 
 /**
  * 夜晚动作跑起来时拿到的上下文：插件自己的 `PluginContext`，再补上"今晚"这件事。
@@ -17,8 +16,7 @@ import type { PluginState } from '../plugin/plugin-state.js';
  * 拥有者，`learn` 拿到的是听起来很合理的假话，`kill` / `protect` 会悄悄失败。
  * 这样动作代码一个字都不用改，也完全不知道自己被糊弄了。
  */
-export interface NightContext<TState extends PluginState = PluginState>
-  extends PluginContext<TState> {
+export interface NightContext extends PluginContext {
   /**
    * 这是第几夜，从 1 开始数：首夜是 1，下一夜是 2，以此类推。
    * 宿主照着真实时钟算出来（夜晚时 `dayNumber` 从 0 开始数）。

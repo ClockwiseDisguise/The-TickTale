@@ -4,7 +4,6 @@ import type { PlayerStatus } from '../domain/status.js';
 import type { NightContext } from '../night/night-context.js';
 import type { PlayerRef } from '../perception/player-ref.js';
 import type { PluginContext } from './plugin-context.js';
-import type { PluginState } from './plugin-state.js';
 
 export interface NominationEvent {
   readonly nominator: PlayerRef;
@@ -75,65 +74,67 @@ export interface StatusQueryEvent {
  * 返回值是整体替换，不是打补丁 —— 像僵王那种登记，死了也要回答
  * `{ ...truth, alive: true }`，而不是只改 alive 一个字段。
  */
-export type StatusQueryResponder<TState extends PluginState = PluginState> = (
-  ctx: PluginContext<TState>,
+export type StatusQueryResponder = (
+  ctx: PluginContext,
   event: StatusQueryEvent,
 ) => PlayerStatus | Promise<PlayerStatus>;
 
-export type NightAction<TState extends PluginState = PluginState> = (
-  ctx: NightContext<TState>,
+export type NightAction = (ctx: NightContext) => Promise<void>;
+
+export type DayListener<TEvent> = (
+  ctx: PluginContext,
+  event: TEvent,
 ) => Promise<void>;
 
-export type DayListener<
-  TEvent,
-  TState extends PluginState = PluginState,
-> = (ctx: PluginContext<TState>, event: TEvent) => Promise<void>;
-
 /** 插件拥有者自己死的时候跑。 */
-export type DeathTrigger<TState extends PluginState = PluginState> = (
-  ctx: PluginContext<TState>,
+export type DeathTrigger = (
+  ctx: PluginContext,
   event: DeathEvent,
 ) => Promise<void>;
 
 /** 别人死的时候跑。 */
-export type DeathListener<TState extends PluginState = PluginState> = (
-  ctx: PluginContext<TState>,
+export type DeathListener = (
+  ctx: PluginContext,
   event: DeathEvent,
 ) => Promise<void>;
 
-export interface PassiveModifier<TState extends PluginState = PluginState> {
+export interface PassiveModifier {
   /** 返回 true，就是"这次杀不掉他"。 */
   deathImmunity?(
-    ctx: PluginContext<TState>,
+    ctx: PluginContext,
     intent: DeathIntent,
   ): boolean | Promise<boolean>;
 }
 
-export interface CharacterHooks<TState extends PluginState = PluginState> {
-  readonly onFirstNight?: NightAction<TState>;
-  readonly onNight?: NightAction<TState>;
-  readonly onDeath?: DeathTrigger<TState>;
-  readonly onOtherDeath?: DeathListener<TState>;
-  readonly onNomination?: DayListener<NominationEvent, TState>;
-  readonly onExecution?: DayListener<ExecutionEvent, TState>;
-  readonly onPublicClaim?: DayListener<PublicClaimEvent, TState>;
+export interface CharacterHooks {
+  readonly onFirstNight?: NightAction;
+  readonly onNight?: NightAction;
+  readonly onDeath?: DeathTrigger;
+  readonly onOtherDeath?: DeathListener;
+  readonly onNomination?: DayListener<NominationEvent>;
+  readonly onExecution?: DayListener<ExecutionEvent>;
+  readonly onPublicClaim?: DayListener<PublicClaimEvent>;
+
   /**
    * 进入白天的时候跑。宿主分发，只对还活着的角色调 —— 死人没有要摘的层
    * （他死时已经在 `onDeath` 里清理过了）。"我的病活到黎明"这类时限就在
    * 这里摘层。
    */
-  readonly onDawn?: DayListener<DawnEvent, TState>;
+  readonly onDawn?: DayListener<DawnEvent>;
+
   /**
    * 进入夜晚的时候跑。白天的顺序是处决结算完才入夜，所以它在处决之后、
    * 夜晚调度之前。分发规则同 `onDawn`：只对活着的角色。
    */
-  readonly onDusk?: DayListener<DuskEvent, TState>;
+  readonly onDusk?: DayListener<DuskEvent>;
+
   /**
    * 回答别人对我方状态发起的查询；不写就是"真相直通"。
    *
    * 这是登记层在状态上的对应物（Architecture.md §8）：别人读到的是这个插件
    * 给出的答案，而不是记录里存的真相。
    */
-  readonly onStatusQuery?: StatusQueryResponder<TState>;
-  readonly passive?: PassiveModifier<TState>;
+  readonly onStatusQuery?: StatusQueryResponder;
+
+  readonly passive?: PassiveModifier;
 }

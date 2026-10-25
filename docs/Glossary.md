@@ -218,7 +218,7 @@ CharacterPlugin ──注册进──> CharacterRegistry
 | `CharacterPlugin` | 一个角色插件的全部内容：id、队伍、两个行动值、钩子、开局调整。 | 写角色时。 |
 | `CharacterHooks` | 这个角色会在哪些时机被叫醒。 | 写角色时。 |
 | `SetupModifier` | 这个角色对开局配置的影响：外乡人 ±N、爪牙 ±N、额外角色。 | 会影响人数的角色（男爵、醉汉之类）。 |
-| `PluginState` | 宿主帮你存的状态。默认只约束 `usesRemaining`（剩余次数），其他字段随你加。 | 有次数限制的角色。 |
+| `PluginState` | 宿主帮你存的状态。全项目只有这一种，不再按角色扩展；只有 `usesRemaining`（剩余次数）有约束，其他字段随你加（读出来是 `unknown`）。 | 有次数限制的角色。 |
 | `Role` / `RoleId` | 角色对象（id + 名称 + 队伍）/ 角色标识（就是个字符串）。 | 到处都用。 |
 | `order` | **常规夜晚**的行动值。 | 非首夜排表用。 |
 | `firstNightOrder` | **首夜**的行动值。 | 首夜排表用。 |
@@ -340,7 +340,7 @@ CharacterPlugin ──注册进──> CharacterRegistry
 | 名字 | 一句话 | 什么时候用 |
 |---|---|---|
 | `CharacterRegistry` | 角色插件的查询表：按 id、按队伍、按行动值排序都能查。 | `runNight` 的 `deps.registry`。 |
-| `RegisteredCharacterPlugin` | 擦掉私有状态类型之后的插件（宿主是混着用的，所以类型被擦掉了）。 | 注册表内部用。 |
+| `RegisteredCharacterPlugin` | ~~擦掉私有状态类型之后的插件~~ —— 已删除：状态统一为 `PluginState` 后没有类型参数要擦，注册表直接用 `CharacterPlugin`。 | ~~注册表内部用~~。 |
 | `IdGenerator` | 生成 `GameId` / `RoomId`。id 全靠外面注入，不从时钟或随机数里取。 | 建游戏、建房间时。 |
 
 ### 3.12 契约校验
@@ -531,7 +531,7 @@ target + handle），死了在自己的 `onDeath` 里逐个摘干净。
 | `QueryContext` | 上下文工具箱 | [`perception/query-context.ts`](../packages/core/src/perception/query-context.ts) |
 | `QuestionSchema` | 说书人 | [`storyteller/decision-point.ts`](../packages/core/src/storyteller/decision-point.ts) |
 | `RandomSource` | 上下文工具箱 | [`ports/random-source.ts`](../packages/core/src/ports/random-source.ts) |
-| `RegisteredCharacterPlugin` | 注册表与宿主端口 | [`plugin/plugin-registry.ts`](../packages/core/src/plugin/plugin-registry.ts) |
+| `RegisteredCharacterPlugin` | ~~注册表与宿主端口~~（已删除，改为直接用 `CharacterPlugin`） | [`plugin/plugin-registry.ts`](../packages/core/src/plugin/plugin-registry.ts) |
 | `RegisterPlayerQuestion` | 说书人 | [`storyteller/decision-point.ts`](../packages/core/src/storyteller/decision-point.ts) |
 | `RegistrationOption` | 上下文工具箱 | [`perception/query-context.ts`](../packages/core/src/perception/query-context.ts) |
 | `removeMalady` | 醉酒中毒 | [`domain/status.ts`](../packages/core/src/domain/status.ts) |

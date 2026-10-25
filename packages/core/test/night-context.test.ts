@@ -37,13 +37,16 @@ describe('NightContext contract', () => {
     expect(nightHook).toBeTypeOf('function');
   });
 
-  it('narrows plugin state through the type parameter', () => {
-    interface BorrowedState extends PluginState {
-      borrowedFrom: number;
-    }
+  it('exposes the shared PluginState, not a per-character subtype', () => {
+    type ContextState = NightContext['state'];
+    type StateIsPluginState = ContextState extends PluginState ? true : false;
+    const stateIsPluginState: StateIsPluginState = true;
+    expect(stateIsPluginState).toBe(true);
 
-    type ContextState = NightContext<BorrowedState>['state'];
-    const narrowed: ContextState = { borrowedFrom: 4 };
-    expect(narrowed.borrowedFrom).toBe(4);
+    // 自定义字段能写（索引签名），但读出来是 unknown，用前要收窄。
+    const state: ContextState = {};
+    state.borrowedFrom = 4;
+    const raw: unknown = state.borrowedFrom;
+    expect(typeof raw).toBe('number');
   });
 });

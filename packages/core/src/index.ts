@@ -136,7 +136,4 @@ export type {
   CharacterContractIssueCode,
   CharacterContractResult,
 } from './plugin/contract.js';
-export type {
-  CharacterRegistry,
-  RegisteredCharacterPlugin,
-} from './plugin/plugin-registry.js';
+export type { CharacterRegistry } from './plugin/plugin-registry.js';

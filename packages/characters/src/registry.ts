@@ -2,25 +2,22 @@ import {
   assertCharacterContracts,
   type CharacterPlugin,
   type CharacterRegistry,
-  type RegisteredCharacterPlugin,
   type RoleId,
   type Team,
 } from '@ticktale/core';
 
 /**
- * 通用注册表实现：宿主夜间运行时只按接口消费（plugin-registry.ts），
- * 这里给出正式实现；角色声明处的私有状态在进入 Map 时抹除为
- * `RegisteredCharacterPlugin`（plugin-state.ts 的异构约定）。
+ * 通用注册表实现：宿主夜间运行时只按接口消费（plugin-registry.ts）。
  */
 export function createCharacterRegistry(
   plugins: readonly CharacterPlugin[] = [],
 ): CharacterRegistry {
-  const byId = new Map<RoleId, RegisteredCharacterPlugin>(
-    plugins.map((plugin) => [plugin.id, plugin as RegisteredCharacterPlugin]),
+  const byId = new Map<RoleId, CharacterPlugin>(
+    plugins.map((plugin) => [plugin.id, plugin]),
   );
 
   const actionValue = (
-    plugin: RegisteredCharacterPlugin,
+    plugin: CharacterPlugin,
     firstNight: boolean,
   ): number | undefined => (firstNight ? plugin.firstNightOrder : plugin.order);
 
