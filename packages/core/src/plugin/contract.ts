@@ -19,6 +19,8 @@ const FUNCTION_HOOKS: readonly string[] = [
   'onNomination',
   'onExecution',
   'onPublicClaim',
+  'onDawn',
+  'onDusk',
   'onStatusQuery',
 ];
 

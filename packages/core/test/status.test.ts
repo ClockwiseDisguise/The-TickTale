@@ -2,16 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   applyMalady,
   clearMaladies,
-  expireMaladies,
   hasMalady,
   maladyAlignment,
   maladyFor,
   removeMaladiesByApplier,
+  removeMalady,
   statusOf,
 } from '../src/domain/status.js';
 import type { MaladyApplication } from '../src/domain/status.js';
 import type { MaladyLayer } from '../src/domain/status.js';
-import type { StatusExpiry } from '../src/domain/status.js';
 import type { Player } from '../src/domain/player.js';
 
 function player(seat: number, overrides: Partial<Player> = {}): Player {
@@ -29,9 +28,8 @@ function apply(
   target: Player,
   applierSeat: number | null,
   applierAlignment: Player['alignment'],
-  expires: StatusExpiry = 'never',
 ): MaladyLayer {
-  return applyMalady(target, { applierSeat, applierAlignment, expires });
+  return applyMalady(target, { applierSeat, applierAlignment });
 }
 
 describe('malady labels follow the applier alignment', () => {
@@ -65,8 +63,8 @@ describe('malady labels follow the applier alignment', () => {
 describe('malady stacking', () => {
   it('several appliers stack; the malady ends only when the count reaches zero', () => {
     const target = player(3);
-    apply(target, 1, 'good', 'dusk'); // 比如水手
-    apply(target, 5, 'good'); // 比如心上人被杀，不会自己失效
+    apply(target, 1, 'good'); // 比如水手
+    apply(target, 5, 'good'); // 比如心上人被杀
     expect(hasMalady(target, 'drunk')).toBe(true);
 
     expect(removeMaladiesByApplier(target, 1)).toBe(1);
@@ -78,7 +76,7 @@ describe('malady stacking', () => {
 
   it('removing an applier that never afflicted the seat is a no-op', () => {
     const target = player(3);
-    apply(target, 1, 'evil', 'dusk');
+    apply(target, 1, 'evil');
 
     expect(removeMaladiesByApplier(target, 2)).toBe(0);
     expect(target.status.layers).toHaveLength(1);
@@ -107,39 +105,45 @@ describe('malady stacking', () => {
   });
 });
 
-describe('malady expiry', () => {
-  it('removes only the layers that stop holding at the transition', () => {
+describe('targeted removal by handle', () => {
+  it('removes exactly the layer the handle points at, neighbours untouched', () => {
+    // 同一个角色两个能力各下一层、活法不一样，按施加者全摘就分不开了。
     const target = player(3);
-    apply(target, 1, 'evil', 'dusk');
-    apply(target, 2, 'evil', 'dawn');
-    apply(target, 3, 'good', 'never');
+    const first = apply(target, 1, 'good');
+    apply(target, 1, 'evil');
 
-    expect(expireMaladies(target, 'dusk')).toBe(1);
-    expect(hasMalady(target, 'poisoned')).toBe(true); // 黎明那层还在
+    expect(removeMalady(target, first)).toBe(1);
+    expect(target.status.layers).toHaveLength(1);
+    expect(hasMalady(target, 'poisoned')).toBe(true);
+    expect(hasMalady(target, 'drunk')).toBe(false);
+  });
 
-    expect(expireMaladies(target, 'dawn')).toBe(1);
-    expect(statusOf(target)).toEqual({ alive: true, drunk: true, poisoned: false });
+  it('a handle that was never stored (or already removed) is a no-op', () => {
+    const target = player(3);
+    const other = player(4);
+    const foreign = apply(other, 1, 'good'); // 挂在别人身上的层
 
-    expect(expireMaladies(target, 'dusk')).toBe(0);
-    expect(hasMalady(target, 'drunk')).toBe(true);
+    expect(removeMalady(target, foreign)).toBe(0);
+    expect(removeMalady(target, { applierSeat: 1, applierAlignment: 'good' })).toBe(0);
+    expect(target.status.layers).toHaveLength(0);
   });
 });
 
 describe('direct clear', () => {
   it('clears every layer of one malady label, leaving the other stack', () => {
     const target = player(3);
-    apply(target, 1, 'good', 'dusk'); // 水手式的醉酒
-    apply(target, 2, 'evil', 'never'); // 投毒者式的中毒
-    apply(target, 3, 'evil', 'dawn'); // 第二个投毒者
+    apply(target, 1, 'good'); // 水手式的醉酒
+    apply(target, 2, 'evil'); // 投毒者式的中毒
+    apply(target, 3, 'evil'); // 第二个投毒者
 
     expect(clearMaladies(target, 'poisoned')).toBe(2);
     expect(statusOf(target)).toEqual({ alive: true, drunk: true, poisoned: false });
   });
 
-  it('without a label clears the whole record, never layers included', () => {
+  it('without a label clears the whole record', () => {
     const target = player(3);
     apply(target, null, 'good'); // 说书人下的（醉汉的开局配置）
-    apply(target, 2, 'evil', 'never');
+    apply(target, 2, 'evil');
 
     expect(clearMaladies(target)).toBe(2);
     expect(target.status.layers).toHaveLength(0);
@@ -152,7 +156,7 @@ describe('direct clear', () => {
     expect(clearMaladies(target)).toBe(0);
     expect(clearMaladies(target, 'drunk')).toBe(0);
 
-    apply(target, 1, 'evil', 'dusk');
+    apply(target, 1, 'evil');
     expect(clearMaladies(target, 'drunk')).toBe(0); // 病名不对，没东西可清
     expect(clearMaladies(target, 'poisoned')).toBe(1);
     expect(clearMaladies(target, 'poisoned')).toBe(0); // 已经到底了，不会再减
@@ -174,7 +178,6 @@ describe('statusOf', () => {
     const application: MaladyApplication = {
       applierSeat: 7,
       applierAlignment: 'evil',
-      expires: 'dusk',
     };
     applyMalady(target, application);
 

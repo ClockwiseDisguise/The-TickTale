@@ -90,6 +90,11 @@ export function nightHarness(
         throw new Error('kill is not wired in the night test kit');
       },
       protect: async () => {},
+      applyMalady: async () => {
+        throw new Error('applyMalady is not wired in the night test kit');
+      },
+      releaseMalady: async () => {},
+      purify: async () => {},
       nightNumber,
     };
     return context;

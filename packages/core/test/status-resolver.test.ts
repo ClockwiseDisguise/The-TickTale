@@ -53,7 +53,6 @@ describe('status resolver', () => {
     applyMalady(state.players[0]!, {
       applierSeat: null,
       applierAlignment: 'evil',
-      expires: 'dusk',
     });
 
     const built: BuiltContext[] = [];
@@ -131,7 +130,7 @@ describe('status resolver', () => {
       poisoned: false,
     });
 
-    applyMalady(state.players[0]!, { applierSeat: 2, applierAlignment: 'evil', expires: 'dusk' });
+    applyMalady(state.players[0]!, { applierSeat: 2, applierAlignment: 'evil' });
     await expect(resolver(ref(1))).resolves.toEqual({
       alive: true,
       drunk: false,
@@ -199,7 +198,7 @@ describe('trueStatus resolver', () => {
     });
     expect(built).toHaveLength(1);
 
-    applyMalady(state.players[0]!, { applierSeat: 2, applierAlignment: 'good', expires: 'dusk' });
+    applyMalady(state.players[0]!, { applierSeat: 2, applierAlignment: 'good' });
     await expect(trueStatus(ref(1))).resolves.toEqual({
       alive: true,
       drunk: true,

@@ -12,24 +12,20 @@ import type { Player } from './player.js';
 export type Malady = 'drunk' | 'poisoned';
 
 /**
- * 一层"病"什么时候失效：下一个黎明、下一个黄昏，或者一直不失效（撑到宿主
- * 把它摘掉，或者游戏结束）。
- *
- * "下一个"黎明/黄昏具体是哪一刻，归宿主的阶段状态机管；层里不存时间戳，
- * 所以那种每晚都要重新下一次的病，由能力自己负责续上。
- */
-export type StatusExpiry = 'dawn' | 'dusk' | 'never';
-
-/**
  * 对某个玩家下的一次"醉/毒"。
  *
  * 可能有好几个角色同时坑同一个座位，所以层是叠起来的：只要还有一种阵营的层
  * 还在，这个玩家就算有那种病；层数归零了，病才算好。
+ *
+ * 层不存失效时机 —— 这层病活多久，由下手的一方自己管：时间型的在宿主分发
+ * 的 `onDawn` / `onDusk` 钩子里自己摘，事件型的在自己收到钩子事件时摘，
+ * 死了就在自己的 `onDeath` 里摘干净（说书人代施的层归宿主管）。那种每晚
+ * 都要重新下一次的病，由能力自己负责续上。
  */
 export interface MaladyLayer {
   /**
-   * 下手的是哪个座位；说书人代表某个角色下的时候是 null
-   * （比如醉汉的开局配置、心上人被杀）。
+   * 下手的是哪个座位；说书人代表某个角色下的时候是 null。
+   * null 是宿主专用路径，插件下的层一律记自己的座位，保住"谁下谁摘"。
    */
   readonly applierSeat: number | null;
 
@@ -40,9 +36,6 @@ export interface MaladyLayer {
    * 不是"他现在是什么阵营"。
    */
   readonly applierAlignment: Alignment;
-
-  /** 这层什么时候失效。 */
-  readonly expires: StatusExpiry;
 }
 
 /**
@@ -101,15 +94,13 @@ export function statusOf(player: Player): PlayerStatus {
 
 /** 交给 `applyMalady` 的一次"下病"请求。 */
 export interface MaladyApplication {
-  /** 下手的是哪个座位；说书人代表角色下的时候是 null。 */
+  /** 下手的是哪个座位；说书人代下为 null（宿主专用路径）。 */
   readonly applierSeat: number | null;
   /**
    * 下手那一刻的阵营。病名是从它推出来的，不用另外传，所以好人下手不可能
    * 留下"中毒"层，反过来也一样。
    */
   readonly applierAlignment: Alignment;
-  /** 新这一层什么时候失效。 */
-  readonly expires: StatusExpiry;
 }
 
 /**
@@ -125,7 +116,6 @@ export function applyMalady(
   const layer: MaladyLayer = {
     applierSeat: application.applierSeat,
     applierAlignment: application.applierAlignment,
-    expires: application.expires,
   };
   player.status.layers.push(layer);
   return layer;
@@ -148,15 +138,16 @@ export function removeMaladiesByApplier(
 }
 
 /**
- * 摘掉在这一刻（'dawn' 或 'dusk'）失效的层，并返回摘了几层；
- * 'never' 的层哪个转换都活得下来。
+ * 按层本身摘掉这一层 —— `applyMalady` 返回的层对象就是 handle。
  *
- * 宿主会在阶段状态机里调它 —— 每个黎明、每个黄昏各一次。
+ * 用来只摘自己下的某一层：同一角色两个能力各下一层、活法不一样，按施加者
+ * 全摘就分不开了。认的是引用相等 —— handle 不是从 `applyMalady` 拿来的
+ * （自己拼一个长得像的），或者早就摘过了，都等于没动，返回 0。
  */
-export function expireMaladies(player: Player, at: 'dawn' | 'dusk'): number {
+export function removeMalady(player: Player, layer: MaladyLayer): number {
   const before = player.status.layers.length;
   player.status.layers = player.status.layers.filter(
-    (layer) => layer.expires !== at,
+    (present) => present !== layer,
   );
   return before - player.status.layers.length;
 }

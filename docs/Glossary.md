@@ -292,21 +292,23 @@ CharacterPlugin ──注册进──> CharacterRegistry
 | 名字 | 一句话 | 什么时候用 |
 |---|---|---|
 | `Malady` | `'drunk'` / `'poisoned'`。**同一个机制的两个名字**，区别只是下手人是好人还是坏人。 | 提"醉酒/中毒"时。 |
-| `StatusExpiry` | 这层病什么时候失效：`'dawn'` / `'dusk'` / `'never'`。 | 下病时。 |
-| `MaladyLayer` | 一层病：谁下的、下手时什么阵营、什么时候失效。 | 看 `player.status.layers` 时。 |
-| `MaladyApplication` | 要加一层病时提交的内容（跟层几乎一样，少了个"已存在"的意思）。 | 调 `applyMalady()` 时。 |
+| `MaladyLayer` | 一层病：谁下的、下手时什么阵营。不存失效时机——活多久由下手的一方自己管。 | 看 `player.status.layers` 时。 |
+| `MaladyApplication` | 要加一层病时提交的内容（谁下的、下手时什么阵营）。 | 调 `applyMalady()` 时。 |
 | `StatusState` | 挂在 `Player.status` 上的东西，目前就是一个层数组 `layers`。 | 直接操作状态时。 |
 | `maladyFor(alignment)` | 阵营 → 病名：好人下的是醉酒，坏人下的是中毒。 | 从阵营推病名。 |
 | `maladyAlignment(malady)` | 病名 → 阵营：`drunk` 对应 `good`。 | 从病名反推阵营。 |
 | `hasMalady(player, malady)` | 这个玩家现在有没有这种病（只要还有一种对应阵营的层就算有）。 | 判断是否失真。 |
 | `statusOf(player)` | 这个座位的真实状态（活着 / 醉 / 中毒）。 | 宿主算真相时。 |
 | `applyMalady(player, app)` | 加一层病。 | 下毒、灌酒时。 |
-| `removeMaladiesByApplier(player, seat)` | 把某个人下的层全摘掉（`null` = 说书人下的）。 | 下病的人死了 / 换角色时。 |
-| `expireMaladies(player, at)` | 摘掉在这一刻（黎明 / 黄昏）失效的层。 | 阶段状态机切换时。 |
+| `removeMalady(player, layer)` | 按 handle（`applyMalady` 返回的层对象）定向摘掉这一层；认引用相等，摘不到就当没动。 | 只摘自己下的某一层时。 |
+| `removeMaladiesByApplier(player, seat)` | 把某个人下的层全摘掉（`null` = 说书人下的）。 | 宿主代清 / 换角色时。 |
 | `clearMaladies(player, malady?)` | 直接清空（带病名就只清那种）。 | "净化"类效果。 |
+| `createMaladyActions(state, self)` | 拼出插件面的病操作：`applyMalady` / `releaseMalady`（摘别人的抛 `MaladyReleaseError`）/ `purify`。 | 宿主拼 `PluginContext` 时。 |
+| `MaladyReleaseError` | 解除了一层不属于自己下的病。 | 捕获或排查。 |
 
 **关键理解**：一层病只是"挂在那儿"，到底是醉酒还是中毒，是**看谁下的**现推出来的，
-不是存下来的。
+不是存下来的；这层病**活多久也没存**——解除由施加方插件全权负责，时间型的在
+`onDawn` / `onDusk` 里摘，死了在自己的 `onDeath` 里清理。
 
 ### 3.9 死亡
 
@@ -424,6 +426,10 @@ NightContextRequest（材料）──NightContextBuilder（工厂）──> Nigh
 
 所以 `MaladyLayer` 里没有"种类"字段，只有一个 `applierAlignment`（下手时的阵营）。
 
+也没有"什么时候失效"字段——这层病活多久，由下手的一方自己管：时间型的在
+`onDawn` / `onDusk` 钩子里自己摘；下给了谁也是插件自己记（`ctx.state` 里存
+target + handle），死了在自己的 `onDeath` 里逐个摘干净。
+
 ### 4.8 `DeathTrigger` / `DeathListener`
 
 - `DeathTrigger` → **自己**死了才跑（`onDeath`）。
@@ -472,6 +478,8 @@ NightContextRequest（材料）──NightContextBuilder（工厂）──> Nigh
 | `createNightScheduler` | 夜晚调度 | [`night/night-scheduler.ts`](../packages/core/src/night/night-scheduler.ts) |
 | `createStatusResolver` | 真 vs 假 | [`status/status-resolver.ts`](../packages/core/src/status/status-resolver.ts) |
 | `createTrueStatusResolver` | 真 vs 假 | [`status/status-resolver.ts`](../packages/core/src/status/status-resolver.ts) |
+| `createMaladyActions` | 醉酒中毒 | [`status/malady-actions.ts`](../packages/core/src/status/malady-actions.ts) |
+| `DawnEvent` | 钩子与事件 | [`plugin/hooks.ts`](../packages/core/src/plugin/hooks.ts) |
 | `DayListener` | 钩子与事件 | [`plugin/hooks.ts`](../packages/core/src/plugin/hooks.ts) |
 | `DeathEvent` | 钩子与事件 | [`plugin/hooks.ts`](../packages/core/src/plugin/hooks.ts) |
 | `DeathIntent` | 死亡 | [`death/death-intent.ts`](../packages/core/src/death/death-intent.ts) |
@@ -479,8 +487,8 @@ NightContextRequest（材料）──NightContextBuilder（工厂）──> Nigh
 | `DeathOutcome` | 死亡 | [`death/death-outcome.ts`](../packages/core/src/death/death-outcome.ts) |
 | `DeathTag` | 死亡 | [`death/death-intent.ts`](../packages/core/src/death/death-intent.ts) |
 | `DeathTrigger` | 钩子与事件 | [`plugin/hooks.ts`](../packages/core/src/plugin/hooks.ts) |
+| `DuskEvent` | 钩子与事件 | [`plugin/hooks.ts`](../packages/core/src/plugin/hooks.ts) |
 | `ExecutionEvent` | 钩子与事件 | [`plugin/hooks.ts`](../packages/core/src/plugin/hooks.ts) |
-| `expireMaladies` | 醉酒中毒 | [`domain/status.ts`](../packages/core/src/domain/status.ts) |
 | `findPlayer` | 游戏状态与时钟 | [`domain/game-state.ts`](../packages/core/src/domain/game-state.ts) |
 | `FreeformQuestion` | 说书人 | [`storyteller/decision-point.ts`](../packages/core/src/storyteller/decision-point.ts) |
 | `GameId` | 标识类型 | [`domain/ids.ts`](../packages/core/src/domain/ids.ts) |
@@ -491,10 +499,12 @@ NightContextRequest（材料）──NightContextBuilder（工厂）──> Nigh
 | `KillOptions` | 上下文工具箱 | [`plugin/plugin-context.ts`](../packages/core/src/plugin/plugin-context.ts) |
 | `LearnQuery` | 上下文工具箱 | [`plugin/plugin-context.ts`](../packages/core/src/plugin/plugin-context.ts) |
 | `Malady` | 醉酒中毒 | [`domain/status.ts`](../packages/core/src/domain/status.ts) |
+| `MaladyActions` | 醉酒中毒 | [`status/malady-actions.ts`](../packages/core/src/status/malady-actions.ts) |
 | `maladyAlignment` | 醉酒中毒 | [`domain/status.ts`](../packages/core/src/domain/status.ts) |
 | `MaladyApplication` | 醉酒中毒 | [`domain/status.ts`](../packages/core/src/domain/status.ts) |
 | `maladyFor` | 醉酒中毒 | [`domain/status.ts`](../packages/core/src/domain/status.ts) |
 | `MaladyLayer` | 醉酒中毒 | [`domain/status.ts`](../packages/core/src/domain/status.ts) |
+| `MaladyReleaseError` | 醉酒中毒 | [`status/malady-actions.ts`](../packages/core/src/status/malady-actions.ts) |
 | `NightAction` | 钩子与事件 | [`plugin/hooks.ts`](../packages/core/src/plugin/hooks.ts) |
 | `NightContext` | 夜晚调度 | [`night/night-context.ts`](../packages/core/src/night/night-context.ts) |
 | `NightContextBuilder` | 夜晚调度 | [`night/night-pipeline.ts`](../packages/core/src/night/night-pipeline.ts) |
@@ -524,6 +534,7 @@ NightContextRequest（材料）──NightContextBuilder（工厂）──> Nigh
 | `RegisteredCharacterPlugin` | 注册表与宿主端口 | [`plugin/plugin-registry.ts`](../packages/core/src/plugin/plugin-registry.ts) |
 | `RegisterPlayerQuestion` | 说书人 | [`storyteller/decision-point.ts`](../packages/core/src/storyteller/decision-point.ts) |
 | `RegistrationOption` | 上下文工具箱 | [`perception/query-context.ts`](../packages/core/src/perception/query-context.ts) |
+| `removeMalady` | 醉酒中毒 | [`domain/status.ts`](../packages/core/src/domain/status.ts) |
 | `removeMaladiesByApplier` | 醉酒中毒 | [`domain/status.ts`](../packages/core/src/domain/status.ts) |
 | `Role` | 角色声明 | [`domain/role.ts`](../packages/core/src/domain/role.ts) |
 | `RoleId` | 角色声明 | [`domain/role.ts`](../packages/core/src/domain/role.ts) |
@@ -532,7 +543,6 @@ NightContextRequest（材料）──NightContextBuilder（工厂）──> Nigh
 | `ScheduledAction` | 夜晚调度 | [`night/night-schedule.ts`](../packages/core/src/night/night-schedule.ts) |
 | `SelfPlayerRef` | 身份与座位 | [`plugin/plugin-context.ts`](../packages/core/src/plugin/plugin-context.ts) |
 | `SetupModifier` | 角色声明 | [`plugin/character-plugin.ts`](../packages/core/src/plugin/character-plugin.ts) |
-| `StatusExpiry` | 醉酒中毒 | [`domain/status.ts`](../packages/core/src/domain/status.ts) |
 | `StatusQueryError` | 真 vs 假 | [`status/status-resolver.ts`](../packages/core/src/status/status-resolver.ts) |
 | `StatusQueryEvent` | 钩子与事件 | [`plugin/hooks.ts`](../packages/core/src/plugin/hooks.ts) |
 | `StatusQueryResponder` | 钩子与事件 | [`plugin/hooks.ts`](../packages/core/src/plugin/hooks.ts) |

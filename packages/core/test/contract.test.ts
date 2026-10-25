@@ -105,6 +105,20 @@ describe('validateCharacterContract', () => {
     expect(codes(noNightOrder)).toEqual(['unscheduled-hook']);
   });
 
+  it('accepts dawn and dusk hooks without any night slot', () => {
+    // 黎明/黄昏钩子不是夜晚动作，不需要 order/firstNightOrder。
+    const sailor: CharacterPlugin = {
+      id: 'sailor',
+      team: 'townsfolk',
+      hooks: {
+        onDawn: async () => {},
+        onDusk: async () => {},
+      },
+    };
+    expect(validateCharacterContract(sailor).ok).toBe(true);
+    expect(codes(validateCharacterContract(sailor))).toEqual([]);
+  });
+
   it('rejects misspelled hooks and non-function hook values', () => {
     const typo = validateCharacterContract({
       ...washerwoman,

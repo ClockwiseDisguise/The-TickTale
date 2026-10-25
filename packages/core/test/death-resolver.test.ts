@@ -69,6 +69,11 @@ function deathHarness(state: GameState, plugins: readonly CharacterPlugin[]): De
           tags: options?.tags ?? [],
         }),
       protect: async () => {},
+      applyMalady: async () => {
+        throw new Error('applyMalady is not wired in the death test kit');
+      },
+      releaseMalady: async () => {},
+      purify: async () => {},
     };
     return context;
   };

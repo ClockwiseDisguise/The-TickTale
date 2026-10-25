@@ -1,6 +1,7 @@
 import type { DeathOutcome } from '../death/death-outcome.js';
 import type { DeathTag } from '../death/death-intent.js';
 import type { Alignment, Team } from '../domain/alignment.js';
+import type { Malady, MaladyLayer } from '../domain/status.js';
 import type { Role, RoleId } from '../domain/role.js';
 import type { NightControl } from '../night/night-control.js';
 import type { PlayerRef } from '../perception/player-ref.js';
@@ -89,4 +90,23 @@ export interface PluginContext<TState extends PluginState = PluginState> {
   learn(info: LearnQuery): Promise<void>;
   kill(target: PlayerRef, options?: KillOptions): Promise<DeathOutcome>;
   protect(target: PlayerRef, options?: ProtectOptions): Promise<void>;
+  /**
+   * 给目标下一层病（醉酒/中毒）。病名从下手那一刻自己的阵营推出来
+   * （好人下的是醉酒，坏人下的是中毒），层上记的也是自己的座位 ——
+   * "谁下谁摘"。返回的层就是解除时的 handle：连同 target 一起记进
+   * 自己的 `state`，之后解除全靠这份记录。
+   */
+  applyMalady(target: PlayerRef): Promise<MaladyLayer>;
+  /**
+   * 摘掉自己下的某一层。摘到别人下的层抛 `MaladyReleaseError`；
+   * 自己的层已经不在了（重复解除、目标对不上）就当没动。
+   * 死亡时的清理契约：谁下了病，谁就在自己的 `onDeath` 里把记下的
+   * (target, handle) 逐个摘干净 —— 层不会自己消失，core 也不替你扫场。
+   */
+  releaseMalady(target: PlayerRef, handle: MaladyLayer): Promise<void>;
+  /**
+   * 净化：清掉目标身上这种病的所有层，谁下的都算；不带病名就整个清空。
+   * 净化类保护技能用 —— 清的是别人的手笔，不设归属门槛。
+   */
+  purify(target: PlayerRef, malady?: Malady): Promise<void>;
 }

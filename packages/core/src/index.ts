@@ -10,17 +10,16 @@ export type {
   MaladyLayer,
   MaladyApplication,
   PlayerStatus,
-  StatusExpiry,
   StatusState,
 } from './domain/status.js';
 export {
   applyMalady,
   clearMaladies,
-  expireMaladies,
   hasMalady,
   maladyAlignment,
   maladyFor,
   removeMaladiesByApplier,
+  removeMalady,
   statusOf,
 } from './domain/status.js';
 
@@ -78,6 +77,8 @@ export type {
   TrueStatusResolver,
   StatusResolverDeps,
 } from './status/status-resolver.js';
+export { createMaladyActions, MaladyReleaseError } from './status/malady-actions.js';
+export type { MaladyActions } from './status/malady-actions.js';
 
 export type { IdGenerator } from './ports/id-generator.js';
 export type { RandomSource } from './ports/random-source.js';
@@ -96,10 +97,12 @@ export type {
 } from './plugin/plugin-context.js';
 export type {
   CharacterHooks,
+  DawnEvent,
   DayListener,
   DeathEvent,
   DeathListener,
   DeathTrigger,
+  DuskEvent,
   ExecutionEvent,
   NightAction,
   NominationEvent,

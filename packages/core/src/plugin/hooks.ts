@@ -28,6 +28,15 @@ export interface PublicClaimEvent {
   readonly claim: PublicClaim;
 }
 
+/**
+ * 宿主分发 `onDawn` / `onDusk` 时带的事件。现在什么都不装 —— 第几天、
+ * 夜里死了谁这类字段等真有角色要用再加，别提前占坑。
+ */
+export interface DawnEvent {}
+
+/** `onDusk` 的事件载荷，同 `DawnEvent`。 */
+export interface DuskEvent {}
+
 /** 插件能看到的死亡通知；到底是谁下的手，不告诉你。 */
 export interface DeathEvent {
   readonly player: PlayerRef;
@@ -108,6 +117,17 @@ export interface CharacterHooks<TState extends PluginState = PluginState> {
   readonly onNomination?: DayListener<NominationEvent, TState>;
   readonly onExecution?: DayListener<ExecutionEvent, TState>;
   readonly onPublicClaim?: DayListener<PublicClaimEvent, TState>;
+  /**
+   * 进入白天的时候跑。宿主分发，只对还活着的角色调 —— 死人没有要摘的层
+   * （他死时已经在 `onDeath` 里清理过了）。"我的病活到黎明"这类时限就在
+   * 这里摘层。
+   */
+  readonly onDawn?: DayListener<DawnEvent, TState>;
+  /**
+   * 进入夜晚的时候跑。白天的顺序是处决结算完才入夜，所以它在处决之后、
+   * 夜晚调度之前。分发规则同 `onDawn`：只对活着的角色。
+   */
+  readonly onDusk?: DayListener<DuskEvent, TState>;
   /**
    * 回答别人对我方状态发起的查询；不写就是"真相直通"。
    *

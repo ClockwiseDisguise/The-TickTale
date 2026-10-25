@@ -74,7 +74,7 @@ packages/core/
 │  │  ├─ player.ts
 │  │  ├─ role.ts
 │  │  ├─ alignment.ts
-│  │  ├─ status.ts                 # 醉酒/中毒统一层数模型（标签=施加者阵营快照）+ 状态查询视图与纯函数助手；死亡真值在 Player.alive
+│  │  ├─ status.ts                 # 醉酒/中毒统一层数模型（标签=施加者阵营快照；失效由施加方插件自管，不存时机）+ 状态查询视图与纯函数助手；死亡真值在 Player.alive
 │  │  ├─ phase.ts
 │  │  ├─ death.ts
 │  │  └─ errors.ts
@@ -117,6 +117,7 @@ packages/core/
 │  │
 │  ├─ status/                      # 对应 Architecture.md 第 7 节
 │  │  ├─ status-resolver.ts        # query.status 解析（onStatusQuery 应答，缺省透传）+ query.trueStatus 真值直通；给自己看不设通道
+│  │  ├─ malady-actions.ts         # 插件面病操作：createMaladyActions 拼 applyMalady / releaseMalady（越权抛 MaladyReleaseError）/ purify
 │  │  ├─ apply-status-modifiers.ts # 透明 Proxy 装饰器
 │  │  ├─ protection.ts
 │  │  └─ durations.ts

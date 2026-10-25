@@ -89,6 +89,9 @@ interface CharacterPlugin {
     onNomination?: DayListener;        // 白天提名事件
     onExecution?: DayListener;         // 白天处决事件
     onPublicClaim?: DayListener;       // 白天公开声明（灵言师关键词、猎手等）
+    onDawn?: DayListener;              // 进入白天（只对活人分发）
+    onDusk?: DayListener;              // 入夜前（处决结算之后，只对活人分发）
+    onStatusQuery?: StatusQueryResponder; // 回答别人对自己的状态查询（僵王式登记）
     passive?: PassiveModifier;         // 常驻修饰（士兵、茶艺师）
   };
 
@@ -288,6 +291,8 @@ interface DayBus {
 
 插件在 `hooks.onNomination` 等地方声明的处理器，在注册时会被自动挂到总线上。
 
+白天到夜晚的切换顺序已拍板：**处决结算 → `onDusk`（只对还活着的角色分发）→ 进入夜晚**；`onDawn` 在夜晚结算完、进入白天时分发，同样只对活着的角色 —— 死人身上自己下的层已在 `onDeath` 里清理过（见第 7 节），没有必要再被唤醒。这两个钩子和白天事件一样由宿主分发，core 不内置分发器。
+
 ### 举例
 
 ```ts
@@ -480,7 +485,7 @@ function applyStatusModifiers(ctx: NightContext, player: Player): NightContext {
 
 ### 状态的定义与查询（已拍板）
 
-**数据模型**（`domain/status.ts`，挂在 `Player.status`）：醉酒/中毒的每次施加是一个**层**（`MaladyLayer`：施加者座位，null 为说书人代施；施加时刻的施加者阵营快照；到期时刻 `dawn` / `dusk` / `never`）。标签不落盘——`maladyFor` 从阵营派生（善良→醉酒、邪恶→中毒），存阵营快照使舞蛇人换阵营后，先前施加的恶意保留原施加者的记法。多个角色可以叠加施加同一名玩家，**任一层存在即视为醉酒/中毒，仅当层数清零才解除**；移除有三条通道：按施加者（各角色只撤自己的层）、按时刻（宿主阶段机每次黎明/黄昏调 `expireMaladies`）与**直接清除**（`clearMaladies`，净化类能力整栈清空——带标签只清醉酒或中毒一栈，不带则全清）。**层数下限为 0**：任何移除对空栈或不存在的层都是无操作，不存在负层。死亡真值仍是 `Player.alive`，不做层。
+**数据模型**（`domain/status.ts`，挂在 `Player.status`）：醉酒/中毒的每次施加是一个**层**（`MaladyLayer`：施加者座位，null 为说书人代施——那是宿主专用路径，插件下的层一律记自己的座位，保住"谁下谁摘"；施加时刻的施加者阵营快照）。标签不落盘——`maladyFor` 从阵营派生（善良→醉酒、邪恶→中毒），存阵营快照使舞蛇人换阵营后，先前施加的恶意保留原施加者的记法。多个角色可以叠加施加同一名玩家，**任一层存在即视为醉酒/中毒，仅当层数清零才解除**。**层不存失效时机——解除由施加方插件全权负责**：时间型的在宿主分发的 `onDawn` / `onDusk` 钩子里自己摘（只对活人分发），事件型的在自己收到钩子事件时摘；死了的施加者没有钩子可跑，所以清理契约落在死亡时点——下给了谁由插件自己记（`ctx.state` 存下 target + handle），谁下了病，谁在自己的 `onDeath` 里逐个 `releaseMalady` 摘干净，core 不替插件全场扫描；说书人代施的层归宿主管——"施加者死了还得接着生效"的病（心上人被杀一类）由宿主代下并管时长。插件面的病操作由宿主经 `createMaladyActions`（`status/malady-actions.ts`）拼进上下文：`applyMalady`（以自己座位 + 当下阵营快照施加，返回的层对象即 handle）、`releaseMalady`（按 target + handle 定向摘自己下的某一层——同一角色两个能力各下一层、活法不同时用；摘到别人的层抛 `MaladyReleaseError`，重复解除或目标对不上则幂等）与 **`purify` 直接清除**（映射 `clearMaladies`，净化类保护技能整栈清空——带标签只清醉酒或中毒一栈，不带则全清；清的是别人的手笔，不设归属门槛）。**层数下限为 0**：任何移除对空栈或不存在的层都是无操作，不存在负层。死亡真值仍是 `Player.alive`，不做层。
 
 **状态查询**（`query.status`，运行时在 `status/status-resolver.ts`）：能力问"他醉了吗 / 死了吗"拿到的**不是存储真值**。宿主先算权威真值 `statusOf`（`{ alive, drunk, poisoned }`），再交给**被问玩家**的角色插件应答——`hooks.onStatusQuery(ctx, { askerSeat, truth })` 返回的值整体替换为答案，未声明该钩子的角色透传真值；应答运行在被问玩家自己的上下文上（`ctx.self` 即被问者）。"可能被当作还活着"一类的登记（尸妖）就落在这一层。询问方自身醉酒/中毒时的进一步失真仍由本节装饰器负责（包裹整个 context）。
 
@@ -698,7 +703,7 @@ const general: CharacterPlugin = {
 1. **罂粟种植者 (16)**：`onFirstNight` 触发，标记"爪牙和恶魔互不认识"状态。
 
 2. **投毒者 (58)**：`onFirstNight` 触发，选择 P3（士兵）中毒。
-   - 状态修饰层：`P3.status.poisoned = true`（直到明天黄昏）
+   - 状态修饰层：`P3.status.poisoned = true`（活多久由投毒者插件自己管——时限到就在自己的 `onDusk` 里摘层）
 
 3. **洗衣妇 (126)**：`onFirstNight` 触发。
    - 宿主通过登记层挑一名被当作镇民的玩家（排除自己）。
@@ -715,7 +720,7 @@ const general: CharacterPlugin = {
    - 结果：P3 存活。
 
 5. **酒鬼/共情者 (248)**：`onFirstNight` 触发。
-   - 状态修饰层：`P6.status.drunken = true`（永久）。
+   - 状态修饰层：`P6.status.drunk = true`（说书人代施，`applierSeat: null`）。
    - 装饰器包裹 `ctx.learn`，调用 `storyteller.generatePlausibleLie({ type: 'empathCount' }, state)`。
    - 说书人返回一个假数字（比如 1，实际是 0）。
    - P6 看到"1"，以为自己真的是共情者。
