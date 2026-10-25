@@ -8,7 +8,7 @@ import type { CharacterHooks, PublicClaim } from '../src/plugin/hooks.js';
 import type { ChooseContext, PluginContext } from '../src/plugin/plugin-context.js';
 import type { QueryContext } from '../src/perception/query-context.js';
 import type { RandomSource } from '../src/ports/random-source.js';
-import type { StorytellerDecider } from '../src/storyteller/decision-point.js';
+import type { Storyteller } from '../src/ports/storyteller.js';
 import type { NightControl } from '../src/night/night-control.js';
 import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
 
@@ -45,7 +45,7 @@ function dayHarness(state: GameState, plugins: readonly CharacterPlugin[]): DayH
       },
       players: state.players.map((p) => ({ seat: p.seat, alive: p.alive })),
       query: {} as QueryContext,
-      storyteller: {} as StorytellerDecider,
+      storyteller: {} as Storyteller,
       random: {} as RandomSource,
       choose: {} as ChooseContext,
       night: {} as NightControl,

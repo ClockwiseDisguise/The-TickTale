@@ -7,7 +7,7 @@ import type { NightControl } from '../night/night-control.js';
 import type { PlayerRef } from '../perception/player-ref.js';
 import type { QueryContext } from '../perception/query-context.js';
 import type { RandomSource } from '../ports/random-source.js';
-import type { StorytellerDecider } from '../storyteller/decision-point.js';
+import type { Storyteller } from '../ports/storyteller.js';
 import type { PluginState } from './plugin-state.js';
 
 /**
@@ -87,7 +87,8 @@ export interface PluginContext {
   /** 所有玩家，按座位排，死人也算在内。 */
   readonly players: readonly PlayerRef[];
   readonly query: QueryContext;
-  readonly storyteller: StorytellerDecider;
+  /** 说书人服务（ports/storyteller.ts）：插件经 decide() 显式让出裁定权。 */
+  readonly storyteller: Storyteller;
   readonly random: RandomSource;
   readonly state: PluginState;
   readonly choose: ChooseContext;

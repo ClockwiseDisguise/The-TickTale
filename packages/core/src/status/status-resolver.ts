@@ -33,8 +33,9 @@ export interface StatusResolverDeps {
  * 插件 `onStatusQuery` 的返回值，不是真相 —— 所以像"死了也可能登记成活人"
  * 的恶魔，可以在这里说谎。没写应答者，就把真相原样透传。
  *
- * 这一层只管"被查的一方"。至于询问者自己醉了/中了毒，答案还要不要再糊一层，
- * 那是状态包装层的活 —— 它在动作跑起来之前，会把询问者的整个上下文包一遍。
+ * 这一层只管"被查的一方"。询问者自己醉了/中了毒时，最终答案由状态包装层
+ * 整个换成说书人生成的假值（Architecture.md §8 第 5 条，已拍板）——应答链
+ * 照常运转，其结果只作说书人的参照。
  */
 export type StatusResolver = (
   target: PlayerRef,
@@ -72,8 +73,8 @@ function findOccupied(state: GameState, target: PlayerRef): Player {
  * （`statusOf`）。
  *
  * 这条路上不跑任何应答者，所以插件想用 `status` 说谎，也改不动它。
- * 至于询问者自己醉了/中了毒，会不会再被糊一层，那是状态包装层的事
- * （Architecture.md §7）。
+ * 普通醉/毒不拦这条真值通道——糊弄只发生在对玩家的出口（Architecture.md
+ * §8 已拍板）；拦截能力留给认知覆盖（酒鬼的妄想由修饰层维持）。
  *
  * "自己的真相"故意不单开通道：`ctx.self` 不带病状态，而
  * `query.status(ctx.self)` 得到的是经由自己应答者的登记视图，不是特权真相。

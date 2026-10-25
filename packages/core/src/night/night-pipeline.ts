@@ -35,8 +35,8 @@ export interface NightContextRequest {
  * 建出"一条调度项跑起来时用的上下文"。
  *
  * 状态层（Architecture.md §7）也是从这里插进来的：拥有者醉了或中了毒，
- * 引擎就给返回的上下文套一层，让 `learn` 说假话、`kill` / `protect`
- * 悄悄失败，而动作代码毫无察觉。
+ * 引擎就给返回的上下文套一层，让 `learn` 说假话、`query.status` 拿假答案、
+ * `kill` / `protect` 悄悄失败，而动作代码毫无察觉。
  */
 export type NightContextBuilder = (
   request: NightContextRequest,

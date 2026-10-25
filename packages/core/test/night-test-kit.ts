@@ -9,7 +9,7 @@ import type { ChooseContext } from '../src/plugin/plugin-context.js';
 import type { CharacterRegistry } from '../src/plugin/plugin-registry.js';
 import type { QueryContext } from '../src/perception/query-context.js';
 import type { RandomSource } from '../src/ports/random-source.js';
-import type { StorytellerDecider } from '../src/storyteller/decision-point.js';
+import type { Storyteller } from '../src/ports/storyteller.js';
 import { createRevivalActions } from '../src/revival/revival-actions.js';
 
 /**
@@ -91,7 +91,7 @@ export function nightHarness(
       self: { seat: owner.seat, alive: owner.alive, role, team: 'townsfolk', alignment: 'good' },
       players: state.players.map((player) => ({ seat: player.seat, alive: player.alive })),
       query: {} as QueryContext,
-      storyteller: {} as StorytellerDecider,
+      storyteller: {} as Storyteller,
       random: {} as RandomSource,
       choose: {} as ChooseContext,
       state: {},

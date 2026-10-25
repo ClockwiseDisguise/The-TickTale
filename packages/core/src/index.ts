@@ -47,6 +47,7 @@ export type {
   StorytellerDecider,
   StorytellerQuestion,
 } from './storyteller/decision-point.js';
+export { FakeInfoError, fakeStatusSchema, validateFakeInfo } from './storyteller/fake-info.js';
 
 export type {
   AbilityRef,
@@ -94,9 +95,11 @@ export type {
 } from './status/status-resolver.js';
 export { createMaladyActions, MaladyReleaseError } from './status/malady-actions.js';
 export type { MaladyActions } from './status/malady-actions.js';
+export { applyStatusModifiers } from './status/apply-status-modifiers.js';
 
 export type { IdGenerator } from './ports/id-generator.js';
 export type { RandomSource } from './ports/random-source.js';
+export type { PlausibleLieRequest, Storyteller } from './ports/storyteller.js';
 export type {
   DecisionGateway,
   DecisionGatewayDeps,

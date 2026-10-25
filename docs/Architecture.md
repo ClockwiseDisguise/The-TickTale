@@ -482,30 +482,42 @@ Middleware 链难以表达"每条意图独立走完全程"，管道 + 每阶段�
 **醉酒和中毒不是事件，是能力的"失真滤镜"**。
 
 ```ts
-function applyStatusModifiers(ctx: NightContext, player: Player): NightContext {
-  if (!hasMalady(player, 'drunk') && !hasMalady(player, 'poisoned')) {
-    return ctx;
+function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C {
+  if (!hasMalady(owner, 'drunk') && !hasMalady(owner, 'poisoned')) {
+    return ctx; // 没病就是原上下文，连包装都不包
   }
 
-  return new Proxy(ctx, {
-    get(target, prop) {
-      if (prop === 'learn') {
-        // 返回假信息：说书人生成一个"看起来合理"的答案
-        return async (query: LearnQuery) => {
-          const fake = await ctx.storyteller.generatePlausibleLie(query, ctx.state);
-          return target.learn(fake);
-        };
-      }
-      if (prop === 'kill' || prop === 'revive' || prop === 'protect') {
-        // 副作用静默失效，但玩家"以为"自己做了
-        return async (...args: unknown[]) => {
-          await target.learn({ type: 'actionAccepted', args });  // 假装成功
-          return { silentlyFailed: true };
-        };
-      }
-      return Reflect.get(target, prop);
+  return {
+    ...ctx,
+    learn: async (info) => {
+      // 真信息只作参照发给说书人；编回来的假话过门槛才送达。
+      const fake = validateFakeInfo(
+        await ctx.storyteller.generatePlausibleLie({ seat: owner.seat, truth: info }),
+      );
+      return ctx.learn(fake);
     },
-  });
+    kill: async (target) => ({
+      // 静默失效：反馈与成功一致（§8 已拍板），不触碰死亡管道、不开决策点。
+      actuallyDied: [{ seat: target.seat, alive: false }],
+      preventedBy: [],
+      chainTriggered: [],
+    }),
+    protect: async () => {}, // 正常 resolve，什么都不做
+    revive: async () => {},
+    query: {
+      ...ctx.query,
+      status: async (target) => {
+        // 应答链照常运转（包括查自己），其结果只作说书人的参照；
+        // 问题开成说书人决策点，答案过 schema 门槛回来（§8 第 5 条，已拍板）。
+        const reference = await ctx.query.status(target);
+        return ctx.storyteller.decide({
+          type: 'freeform',
+          prompt: fakeStatusPrompt(owner.seat, target, reference),
+          schema: fakeStatusSchema,
+        });
+      },
+    },
+  };
 }
 ```
 
@@ -513,6 +525,7 @@ function applyStatusModifiers(ctx: NightContext, player: Player): NightContext {
 
 - **玩家不知道自己是酒鬼**（酒鬼角色本身）。所以装饰器必须完全透明：玩家看到的界面、得到的反馈都像是能力生效了，但实际结果被替换。
 - **说书人生成假信息**是核心机制。这需要说书人层（可以是 AI、可以是人）能理解"什么样的答案是合理的谎言"。
+- **装饰范围 = 对玩家的出口**：`learn` 的内容、`query.status` 的答案被替换，`kill` / `protect` / `revive` 静默失效；`perceive` / `truePerceive` / `trueStatus` 是插件内部计算的输入，普通醉/毒不在这些通道上造假，拦截能力留给认知覆盖（酒鬼的妄想由修饰层维持）。问不问说书人的取舍原则见 §8"与醉酒/中毒的关系"。
 - **保护状态**（僧侣/旅店老板/茶艺师）不是装饰器，而是**死亡结算管道的输入**（见第 6 节）。装饰器只处理"能力输出被污染"的情况。
 - **醉酒和中毒的区别**：没有机制差别——同一套"能力失效 + 收到假信息"，唯一区别是**施加者阵营**：善良施加记为醉酒，邪恶施加记为中毒。数据层因此只有一套层数模型（见下），标签纯派生。
 
@@ -520,9 +533,20 @@ function applyStatusModifiers(ctx: NightContext, player: Player): NightContext {
 
 **数据模型**（`domain/status.ts`，挂在 `Player.status`）：醉酒/中毒的每次施加是一个**层**（`MaladyLayer`：施加者座位，null 为说书人代施——那是宿主专用路径，插件下的层一律记自己的座位，保住"谁下谁摘"；施加时刻的施加者阵营快照）。标签不落盘——`maladyFor` 从阵营派生（善良→醉酒、邪恶→中毒），存阵营快照使舞蛇人换阵营后，先前施加的恶意保留原施加者的记法。多个角色可以叠加施加同一名玩家，**任一层存在即视为醉酒/中毒，仅当层数清零才解除**。**层不存失效时机——解除由施加方插件全权负责**：时间型的在宿主分发的 `onDawn` / `onDusk` 钩子里自己摘（只对活人分发），事件型的在自己收到钩子事件时摘；死了的施加者没有钩子可跑，所以清理契约落在死亡时点——下给了谁由插件自己记（`ctx.state` 存下 target + handle），谁下了病，谁在自己的 `onDeath` 里逐个 `releaseMalady` 摘干净，core 不替插件全场扫描；说书人代施的层归宿主管——"施加者死了还得接着生效"的病（心上人被杀一类）由宿主代下并管时长。插件面的病操作由宿主经 `createMaladyActions`（`status/malady-actions.ts`）拼进上下文：`applyMalady`（以自己座位 + 当下阵营快照施加，返回的层对象即 handle）、`releaseMalady`（按 target + handle 定向摘自己下的某一层——同一角色两个能力各下一层、活法不同时用；摘到别人的层抛 `MaladyReleaseError`，重复解除或目标对不上则幂等）与 **`purify` 直接清除**（映射 `clearMaladies`，净化类保护技能整栈清空——带标签只清醉酒或中毒一栈，不带则全清；清的是别人的手笔，不设归属门槛）。**层数下限为 0**：任何移除对空栈或不存在的层都是无操作，不存在负层。死亡真值仍是 `Player.alive`，不做层。
 
-**状态查询**（`query.status`，运行时在 `status/status-resolver.ts`）：能力问"他醉了吗 / 死了吗"拿到的**不是存储真值**。宿主先算权威真值 `statusOf`（`{ alive, drunk, poisoned }`），再交给**被问玩家**的角色插件应答——`hooks.onStatusQuery(ctx, { askerSeat, truth })` 返回的值整体替换为答案，未声明该钩子的角色透传真值；应答运行在被问玩家自己的上下文上（`ctx.self` 即被问者）。"可能被当作还活着"一类的登记（尸妖）就落在这一层。询问方自身醉酒/中毒时的进一步失真仍由本节装饰器负责（包裹整个 context）。
+**状态查询**（`query.status`，运行时在 `status/status-resolver.ts`）：能力问"他醉了吗 / 死了吗"拿到的**不是存储真值**。宿主先算权威真值 `statusOf`（`{ alive, drunk, poisoned }`），再交给**被问玩家**的角色插件应答——`hooks.onStatusQuery(ctx, { askerSeat, truth })` 返回的值整体替换为答案，未声明该钩子的角色透传真值；应答运行在被问玩家自己的上下文上（`ctx.self` 即被问者）。"可能被当作还活着"一类的登记（尸妖）就落在这一层。询问方自身醉酒/中毒时，最终答案被本节装饰器整个替换成说书人生成的假值（§8 第 5 条，已拍板）——应答链照常运转，其结果只作说书人生成假值的参照。
 
-**三类受众**：状态查询按"谁在看"分三类，通道各不相同——**给其他玩家看**走 `query.status`（上面的登记视图）；**给说书人看**不走查询面，view 层的 storyteller-view 直接消费 `statusOf` / `Player.status` 投影；**给自己看不设查询通道**——`ctx.self` 刻意不携带 malady 真值，`query.status(ctx.self)` 查到的是"经自己插件应答的登记值"而非特权真值，玩家对自身恶疾的认知只来自能力叙事（自己选了谁）与 §7 修饰层的认知覆盖。确需真值的第一方能力用 `query.trueStatus`（对称 `truePerceive`，登记应答不生效；醉酒/中毒询问方的包裹层同样可拦截）。
+**三类受众**：状态查询按"谁在看"分三类，通道各不相同——**给其他玩家看**走 `query.status`（上面的登记视图）；**给说书人看**不走查询面，view 层的 storyteller-view 直接消费 `statusOf` / `Player.status` 投影；**给自己看不设查询通道**——`ctx.self` 刻意不携带 malady 真值，`query.status(ctx.self)` 查到的是"经自己插件应答的登记值"而非特权真值，玩家对自身恶疾的认知只来自能力叙事（自己选了谁）与 §7 修饰层的认知覆盖。确需真值的第一方能力用 `query.trueStatus`（对称 `truePerceive`，登记应答不生效）。普通醉/毒不在真值通道上造假——糊弄只发生在对玩家的出口（§8 第 5 条）；包裹层拦截真值通道的能力留给认知覆盖（酒鬼的妄想由修饰层维持）。
+
+### 运行时语义（已实现）
+
+落在 `core/status/apply-status-modifiers.ts`：`applyStatusModifiers(ctx, owner)` 对带着醉/毒的拥有者返回包装后的上下文，没有病就原样返回同一个对象——病层读权威 `Player` 记录（`hasMalady`），醉与毒没有机制差别，同时醉且中毒也只包一层。包装是普通对象展开，不是草图期的 Proxy：上下文都是纯数据对象，展开语义一致，将来 `PluginContext` 新增的动词默认透传。各动词的行为如下：
+
+- **`learn` 被替换**：真信息装进 `PlausibleLieRequest { seat, truth }` 发给 `ctx.storyteller.generatePlausibleLie`，编回来的假话过 `validateFakeInfo` 门槛后才经真 `learn` 送达。引擎接线（随 game-engine 落地）把 `generatePlausibleLie` 翻译成 DecisionGateway 的自由格式决策点（kind `'storyteller'`，`parse` 挂 `validateFakeInfo`），与 `decide` 同一条等待管道；门槛在修饰层送达前再验一道兜底——说书人实现绕开网关直接回答时，坏答案抛 `FakeInfoError` 变成响亮的错误，而不是送达玩家的"假话"。说书人要不要被问，由插件自己的控制流决定（条件不满足就不调 `learn`，自然不问）。
+- **`query.status` 的答案被替换**：应答链照常运转（登记层照旧应答，包括查自己），其结果只作说书人的参照；问题原样开成自由格式决策点（`schema` 挂 `fakeStatusSchema`），说书人参照真实状态编一条形状一致的假值，答案过门槛回来整体替换（§8 第 5 条已拍板）。机械失败（查无此座的 `StatusQueryError`）原样上抛，不在糊弄之列。
+- **`kill` / `protect` / `revive` 静默失效**：不碰死亡管道、不开决策点（成功反馈机械可造，§8 已拍板）。`kill` 返回与成功一致的假 `DeathOutcome`（目标在死亡时间线上、无阻止者、无连锁）；`protect` / `revive` 正常 resolve、不做任何事。
+- **透传的动词**：`perceive` / `truePerceive` / `trueStatus`（登记与真值是插件内部计算的输入，醉了的占卜师照样要有人登记成干扰项）；`ctx.storyteller.decide`（插件的裁定请求不是被替换的输出）；`log`（行动记录，不是能力输出）；`choose` / `night` / 三个病操作（`applyMalady` / `releaseMalady` / `purify`）原样透传——病操作要不要随静默失效一并拦截（醉玩家下病算不算数）是一个待拍板的开放问题，当前按 §8 已拍板清单只动上述四个动词。
+
+宿主接缝：与死亡的 `DeathContextBuilder`、白天总线的 `buildContext`、夜晚的 `NightContextBuilder` 同型——上下文构建器在把上下文交给动作之前插入这一层，插入点随 game-engine 落地。
 
 ### 为什么不是中间件
 
@@ -551,7 +575,7 @@ function applyStatusModifiers(ctx: NightContext, player: Player): NightContext {
 |---|---|---|
 | 真相层 | `GameState` 中的真实角色、阵营、生死 | 宿主内部（调度、胜负、实际死亡结算）；第一方插件经 `ctx.query.truePerceive` 只读访问 |
 | 登记层 | 能力查询时，说书人裁定的"该玩家被当作谁" | 通过 `ctx.query`，按查询者分别裁定 |
-| 假信息层 | 醉酒/中毒时，替换后返回给玩家的答案 | 通过 `ctx.learn` 装饰器 |
+| 假信息层 | 醉酒/中毒时，替换后返回给玩家的答案 | 通过 `ctx.learn` / `ctx.query.status` 装饰器 |
 
 ### 插件侧契约
 
@@ -639,8 +663,11 @@ const redHerring: RegistrationRule = {
 
 1. **未中毒**：查询返回登记结果，`learn` 原样下发。
 2. **中毒/醉酒**：插件逻辑照常执行，`learn` 被装饰器替换成说书人生成的假信息；假信息同样必须满足登记约束（例如"两名玩家之一是镇民"）。
-3. **带副作用的失败**（猎手、贞洁者、刺客）：查询仍返回登记结果，但 `kill` 被静默吞掉，玩家收到的反馈与成功一致。
+3. **带副作用的失败**（猎手、贞洁者、刺客）：查询仍返回登记结果，但 `kill` 被静默吞掉（`protect` / `revive` 同理），玩家收到的反馈与成功一致。
 4. **状态查询**（"他醉了吗/死了吗"一类）：`query.status` 走被问玩家插件的 `onStatusQuery` 应答——真值由宿主算好交给它，它返回的才是答案；未声明该钩子的角色透传真值（见 §7"状态的定义与查询"）。确需真值的第一方能力走 `trueStatus`（对称 `truePerceive`，登记应答不生效）。
+5. **提问者醉/毒的状态查询**（已拍板）：`query.status` 的最终答案也被装饰器替换——问题原样开成说书人决策点，说书人参照真实状态生成一条形状一致的假值，应答链照常运转、其结果只作参照。`query.status` 本就是面向提问者的信息出口，醉/毒玩家的能力"查到了"就必须查到假象——包括查自己：醉玩家查自己也该查出"没醉"，认知自洽由此而来。`perceive` / `truePerceive` / `trueStatus` 不在此列：登记与真值是插件内部计算的输入（醉了的占卜师照样要有人登记成干扰项），糊弄只发生在对玩家的出口。
+
+装饰的取舍原则：**问不问说书人，取决于糊弄需不需要发明内容**——要发明内容的出口（`learn` 的假信息、`query.status` 的假答案）开成说书人决策点，走 §9 的等待管道；机械的失败（`kill` / `protect` / `revive` 静默吞掉、反馈与成功一致）装饰器自己造，不开决策点。醉/毒不改插件的执行路径，只改这几个动词的内容与效果——说书人要不要被问，由插件自己的控制流决定（条件不满足就不调 `learn`，说书人自然不被问）。
 
 ---
 
@@ -657,16 +684,23 @@ const redHerring: RegistrationRule = {
 | 无神论者 | 说书人可以打破游戏规则 |
 | 炸弹人 | 一分钟之后被最多玩家指着的玩家死亡 |
 | 主谋 | 额外一天一夜的结算 |
-| 所有醉酒/中毒玩家 | 说书人生成假信息 |
+| 所有醉酒/中毒玩家 | 生成假信息（`learn`）；醉/毒提问者的状态查询同样由说书人给假答案 |
 | 间谍 / 陌客 | 每次被能力查询时，是否登记成其他角色或阵营 |
 | 占卜师干扰项 | 固定登记为恶魔，且只对占卜师的能力生效 |
 
 这些不能硬编码在插件里。插件通过 `ctx.storyteller.decide(question)` 显式让出控制权：
 
 ```ts
-interface Storyteller {
-  decide<T>(question: StorytellerQuestion<T>): Promise<T>;
-  generatePlausibleLie(query: LearnQuery, state: GameState): Promise<LearnResult>;
+// 唯一定义处：core/ports/storyteller.ts（实现在 packages/storyteller，core 不含实现）
+interface Storyteller extends StorytellerDecider {
+  // StorytellerDecider：decide(question)，问题形状见 storyteller/decision-point.ts
+  // 为醉/毒玩家把一条真信息编成一条"听起来合理"的假信息（状态修饰层专用，§7）
+  generatePlausibleLie(request: PlausibleLieRequest): Promise<LearnQuery>;
+}
+
+interface PlausibleLieRequest {
+  seat: number;      // 被糊弄的玩家（身上带着醉/毒的那位）
+  truth: LearnQuery; // 能力本来说出的真信息：假信息要与它同形状、接得上话
 }
 
 type StorytellerQuestion<T> =
@@ -703,6 +737,8 @@ type StorytellerQuestion<T> =
 - **待决策清单**：`pending()` 返回开立顺序的快照；通信层照它路由、重绘决策界面与断线重连恢复，并按 `ownerSeat` 与决策族做查看者鉴权裁剪 —— `question` 可能携带只有说书人该看的内容（登记裁定暴露真角色一类），core 不做投影过滤，与"只有投影可以离开服务端"同一纪律。
 
 刻意未包含：`ctx.storyteller.decide` / `ctx.choose` 到 `DecisionRequest` 的翻译（引擎拼 `PluginContext` 时接线，随 game-engine 落地）；投票决策点的批量开立（随 `voting.ts`）；待决策的持久化与重启对账（房间层职责，随 room 包落地）。
+
+**说书人端口**：`Storyteller` 接口（`decide` + `generatePlausibleLie`）的唯一定义处在 `core/ports/storyteller.ts`，core 不含实现——人类 / AI / 脚本三种适配器落在 `packages/storyteller`（§15 约束 2 的单出口纪律同样约束它）。`generatePlausibleLie(request { seat, truth })` 是状态修饰层替换 `ctx.learn` 时请说书人编假信息的口子（§7）：引擎接线把它翻译成同一条等待管道上的自由格式决策点，答案门槛挂 `storyteller/fake-info.ts` 的 `validateFakeInfo`——与 `decide` 的翻译同批随 game-engine 落地。
 
 ### 举例
 

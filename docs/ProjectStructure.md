@@ -122,7 +122,7 @@ packages/core/
 │  ├─ status/                      # 对应 Architecture.md 第 7 节
 │  │  ├─ status-resolver.ts        # query.status 解析（onStatusQuery 应答，缺省透传）+ query.trueStatus 真值直通；给自己看不设通道
 │  │  ├─ malady-actions.ts         # 插件面病操作：createMaladyActions 拼 applyMalady / releaseMalady（越权抛 MaladyReleaseError）/ purify
-│  │  ├─ apply-status-modifiers.ts # 透明 Proxy 装饰器
+│  │  ├─ apply-status-modifiers.ts # 状态修饰层：learn 换假信息（generatePlausibleLie + 门槛）、query.status 换假答案、kill/protect/revive 静默失效（反馈与成功一致）
 │  │  ├─ protection.ts
 │  │  └─ durations.ts
 │  │
@@ -135,7 +135,7 @@ packages/core/
 │  ├─ storyteller/                 # 对应 Architecture.md 第 9 节：只有决策点类型与 schema，不含任何实现
 │  │  ├─ decision-point.ts         # 需要说书人裁定的决策点结构
 │  │  ├─ questions.ts              # 问题与答案的 Zod schema
-│  │  └─ fake-info.ts              # 假信息生成的约束与校验规则
+│  │  └─ fake-info.ts              # 假信息门槛 validateFakeInfo（learn）与假状态值门槛 fakeStatusSchema（status 查询）
 │  │
 │  ├─ rules/
 │  │  ├─ setup.ts                  # 阵营配比、[+1 外来者] 等设置调整
@@ -165,11 +165,13 @@ packages/core/
 │  │  ├─ random-source.ts          # 可播种 RNG，用于复现和测试
 │  │  ├─ decision-gateway.ts       # 挂起/恢复玩家与说书人决策；答案按 decisionId 旁路注入，不经命令队列
 │  │  ├─ id-generator.ts           # 生成 GameId / RoomId；局内身份是座位号无需生成，账号 id 归 accounts
-│  │  └─ storyteller.ts            # Storyteller 接口的唯一定义处：decide() / generatePlausibleLie()
+│  │  └─ storyteller.ts            # Storyteller 接口的唯一定义处：decide() / generatePlausibleLie(PlausibleLieRequest)
 │  │
 │  └─ testing/                     # 经 @ticktale/core/testing 子路径导出，供其他包的测试使用
 │     ├─ mock-context.ts
 │     ├─ stub-id-generator.ts      # 确定性 IdGenerator 替身（g1/room1 递增）
+│     ├─ stub-storyteller.ts       # 脚本化说书人替身：decide / generatePlausibleLie 按脚本应答、记录问题
+│     ├─ stub-decision-gateway.ts  # 脚本化网关替身：open() 不挂起、按脚本过门槛即 resolve
 │     ├─ scenario-builder.ts
 │     └─ rule-cases/               # 刺客 vs 士兵、镇长代死等经典判例
 │
@@ -181,7 +183,9 @@ packages/core/
    ├─ decision-gateway.test.ts    # 挂起 / 门槛打回 / 旁路注入 / 放弃 / 封网关 / 自带 decisionId
    ├─ game-log.test.ts            # 追加单测：seq 单调、day/phase 快照、封卷
    ├─ log-view.test.ts            # 过滤矩阵：说书人 / 玩家 / 旁观者两态 / 封卷 / afterSeq
-   ├─ status-modifier.test.ts
+   ├─ status-modifier.test.ts       # 包装条件、learn 假信息门槛、静默失效形状、假状态答案、透传边界
+   ├─ fake-info.test.ts             # 假信息 / 假状态值门槛的接受与拒绝矩阵
+   ├─ testing-stubs.test.ts         # 说书人与网关测试替身的脚本消费行为
    └─ win-condition.test.ts
 ```
 
