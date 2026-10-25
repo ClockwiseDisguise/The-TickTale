@@ -1,7 +1,6 @@
 import {
   assertCharacterContract,
   type CharacterPlugin,
-  type PluginState,
   type RoleId,
 } from '@ticktale/core';
 
@@ -12,10 +11,7 @@ import {
  * （test/character-doc.test.ts）强制；带夜钩却缺行动值的情况由契约
  * `unscheduled-hook` 在声明处立即失败。
  */
-export type CharacterDefinition<TState extends PluginState = PluginState> = Omit<
-  CharacterPlugin<TState>,
-  'id'
->;
+export type CharacterDefinition = Omit<CharacterPlugin, 'id'>;
 
 /**
  * id ↔ 中文名目录，随 `defineCharacter` 调用建立。插件契约不允许携带
@@ -29,11 +25,11 @@ const idByName = new Map<string, RoleId>();
  * 登记 id↔中文名目录。跨角色的 id 重复与夜槽位冲突由
  * `createOfficialRegistry` 对整份官方清单校验。
  */
-export function defineCharacter<TState extends PluginState = PluginState>(
+export function defineCharacter(
   id: RoleId,
   name: string,
-  definition: CharacterDefinition<TState>,
-): CharacterPlugin<TState> {
+  definition: CharacterDefinition,
+): CharacterPlugin {
   if (name.trim().length === 0 || name !== name.trim()) {
     throw new Error(`角色 ${id} 的中文名必须是修剪过的非空字符串，收到 ${JSON.stringify(name)}`);
   }
@@ -47,7 +43,7 @@ export function defineCharacter<TState extends PluginState = PluginState>(
     throw new Error(`角色名「${name}」已被 ${JSON.stringify(idOwner)} 注册`);
   }
 
-  const plugin: CharacterPlugin<TState> = { id, ...definition };
+  const plugin: CharacterPlugin = { id, ...definition };
   assertCharacterContract(plugin);
 
   nameById.set(id, name);

@@ -75,14 +75,14 @@ export interface ProtectOptions {
   readonly until?: 'dawn' | 'dusk';
 }
 
-export interface PluginContext<TState extends PluginState = PluginState> {
+export interface PluginContext {
   readonly self: SelfPlayerRef;
   /** 所有玩家，按座位排，死人也算在内。 */
   readonly players: readonly PlayerRef[];
   readonly query: QueryContext;
   readonly storyteller: StorytellerDecider;
   readonly random: RandomSource;
-  readonly state: TState;
+  readonly state: PluginState;
   readonly choose: ChooseContext;
   /** 今晚调度表的实时遥控器：能插动作，也能压掉还没跑的动作。 */
   readonly night: NightControl;
@@ -90,6 +90,7 @@ export interface PluginContext<TState extends PluginState = PluginState> {
   learn(info: LearnQuery): Promise<void>;
   kill(target: PlayerRef, options?: KillOptions): Promise<DeathOutcome>;
   protect(target: PlayerRef, options?: ProtectOptions): Promise<void>;
+
   /**
    * 给目标下一层病（醉酒/中毒）。病名从下手那一刻自己的阵营推出来
    * （好人下的是醉酒，坏人下的是中毒），层上记的也是自己的座位 ——
@@ -97,6 +98,7 @@ export interface PluginContext<TState extends PluginState = PluginState> {
    * 自己的 `state`，之后解除全靠这份记录。
    */
   applyMalady(target: PlayerRef): Promise<MaladyLayer>;
+
   /**
    * 摘掉自己下的某一层。摘到别人下的层抛 `MaladyReleaseError`；
    * 自己的层已经不在了（重复解除、目标对不上）就当没动。
@@ -104,6 +106,7 @@ export interface PluginContext<TState extends PluginState = PluginState> {
    * (target, handle) 逐个摘干净 —— 层不会自己消失，core 也不替你扫场。
    */
   releaseMalady(target: PlayerRef, handle: MaladyLayer): Promise<void>;
+
   /**
    * 净化：清掉目标身上这种病的所有层，谁下的都算；不带病名就整个清空。
    * 净化类保护技能用 —— 清的是别人的手笔，不设归属门槛。
