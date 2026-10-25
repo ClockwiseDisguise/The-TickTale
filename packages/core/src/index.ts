@@ -78,6 +78,10 @@ export type {
   NightPipelineDeps,
 } from './night/night-pipeline.js';
 
+export type { DayEvent } from './day/day-bus.js';
+export { createDayBus } from './day/day-bus.js';
+export type { DayBus, DayBusDeps } from './day/day-bus.js';
+
 export {
   createStatusResolver,
   createTrueStatusResolver,

@@ -1,0 +1,158 @@
+import { alivePlayers } from '../domain/game-state.js';
+import type { GameState } from '../domain/game-state.js';
+import type { Player } from '../domain/player.js';
+import { appendLogEntry } from '../log/game-log.js';
+import type { LogEntryInput } from '../log/game-log.js';
+import type {
+  DawnEvent,
+  DuskEvent,
+  ExecutionEvent,
+  NominationEvent,
+  PublicClaimEvent,
+} from '../plugin/hooks.js';
+import type { PluginContext } from '../plugin/plugin-context.js';
+import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+
+/**
+ * 白天事件总线上跑的事件（Architecture.md §5）。
+ *
+ * 前三种是白天里发生的公开事件，由宿主命令层（提名 / 处决 / 公开声明模块）
+ * 在事实落定后 emit；`dawn` / `dusk` 是昼夜切换 —— 宿主在夜晚结算完、进入
+ * 白天时 emit `dawn`，在处决结算完、入夜前 emit `dusk`，与白天事件走同一条
+ * 分发机制。载荷沿用插件钩子（hooks.ts）里的事件形状 —— 钩子是"插件能响应
+ * 什么"的唯一清单，这里不另造一套；`DawnEvent` / `DuskEvent` 现在是空壳，
+ * 真有角色要用再加字段。
+ */
+export type DayEvent =
+  | ({ readonly type: 'nomination' } & NominationEvent)
+  | ({ readonly type: 'execution' } & ExecutionEvent)
+  | ({ readonly type: 'publicClaim' } & PublicClaimEvent)
+  | ({ readonly type: 'dawn' } & DawnEvent)
+  | ({ readonly type: 'dusk' } & DuskEvent);
+
+export interface DayBusDeps {
+  readonly registry: CharacterRegistry;
+  /**
+   * 为一名玩家建出完整的 `PluginContext` —— 引擎接缝，与夜晚的
+   * `NightContextBuilder`、死亡结算的 `DeathResolverDeps.buildContext` 同型。
+   * 上下文按拥有者当下的角色分（插件状态按 (座位, 角色) 作用域）；状态修饰层
+   * （Architecture.md §7）也从这里插进来。总线只管分发，不碰上下文的组装。
+   */
+  readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
+}
+
+export interface DayBus {
+  /**
+   * 分发一个白天事件。
+   *
+   * 受众是分发开始那一刻还活着的玩家，按座位序逐个询问：角色查得到、且
+   * 声明了与事件匹配的钩子，才为它建上下文并调用。受众取快照、记录活读
+   * —— 被前面的钩子带走的成员照常收到事件（他响应的事发生时他还在场，
+   * 与死亡管道阶段 4 同一条受众规则），上下文照实读出 `alive: false`。
+   * 这条规则对 `dawn` / `dusk` 一视同仁："只对活着的角色分发"按分发开始
+   * 那一刻计。
+   *
+   * 三类公开事件在分发前先落一条公开日志条目（见 `logEntryFor`）；
+   * `dawn` / `dusk` 不落。钩子按座位序串行 `await`，抛错原样上抛、后面的
+   * 成员不再被询问 —— 与夜晚管线同一约定，房间层当命令错误报出去。
+   *
+   * 总线只分发、不裁断：提名是否合法、处决要不要走死亡结算，都归宿主
+   * 命令层 —— 它把事实落定、把事件 emit 过来，总线忠实转发。
+   */
+  emit(event: DayEvent): Promise<void>;
+}
+
+/**
+ * 造一个白天事件总线，一局一个。
+ *
+ * 订阅表就是角色注册表：没有独立的订阅 API —— 分发时按成员当前角色现场
+ * 查表，插件在 `hooks.onNomination` 等钩子里声明即视为订阅。这也是
+ * Architecture.md §5"注册时会被自动挂到总线上"的落地形状。总线内部不存
+ * 任何一晚独有的状态，受众每次分发现读，跨整个白天复用同一个实例。
+ */
+export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
+  const emit = async (event: DayEvent): Promise<void> => {
+    const entry = logEntryFor(event);
+    if (entry) {
+      appendLogEntry(state, entry);
+    }
+
+    // 受众在循环开始时一次取齐（alivePlayers 返回新数组）：分发中途的
+    // 生死变化不再改变这次的受众。
+    for (const player of alivePlayers(state)) {
+      const hooks = deps.registry.get(player.role)?.hooks;
+      if (!hooks) {
+        continue;
+      }
+      // 每种事件各一个分支：先确认钩子存在再建上下文（构建是引擎接缝，
+      // 不为用不上的成员白跑），事件在分支里已按判别符收窄。
+      switch (event.type) {
+        case 'nomination': {
+          if (!hooks.onNomination) break;
+          await hooks.onNomination(await deps.buildContext(player), event);
+          break;
+        }
+        case 'execution': {
+          if (!hooks.onExecution) break;
+          await hooks.onExecution(await deps.buildContext(player), event);
+          break;
+        }
+        case 'publicClaim': {
+          if (!hooks.onPublicClaim) break;
+          await hooks.onPublicClaim(await deps.buildContext(player), event);
+          break;
+        }
+        case 'dawn': {
+          if (!hooks.onDawn) break;
+          await hooks.onDawn(await deps.buildContext(player), event);
+          break;
+        }
+        case 'dusk': {
+          if (!hooks.onDusk) break;
+          await hooks.onDusk(await deps.buildContext(player), event);
+          break;
+        }
+      }
+    }
+  };
+
+  return { emit };
+}
+
+/**
+ * 三类公开事件各自落一条 public 条目（Logging.md §2.3 的记录点随白天总线
+ * 落地）：载荷只装座位号与声明原文 —— 公开条目的写侧纪律，角色 / 阵营与
+ * 登记裁定不进条目。条目在分发**前**追加：事件本身先发生，各钩子在响应里
+ * 写的条目按时间序排在它后面。
+ *
+ * `dawn` / `dusk` 不落条目：昼夜切换的公开条目是阶段状态机（game-loop）的
+ * 记录点 —— 它才知道确切的切换时刻，入夜 / 天亮的 day / phase 戳才盖得对。
+ */
+function logEntryFor(event: DayEvent): LogEntryInput | undefined {
+  switch (event.type) {
+    case 'nomination':
+      return {
+        source: { actor: 'engine' },
+        visibility: { scope: 'public' },
+        type: 'nomination',
+        data: { nominator: event.nominator.seat, nominee: event.nominee.seat },
+      };
+    case 'execution':
+      return {
+        source: { actor: 'engine' },
+        visibility: { scope: 'public' },
+        type: 'execution',
+        data: { seat: event.player.seat },
+      };
+    case 'publicClaim':
+      return {
+        source: { actor: 'engine' },
+        visibility: { scope: 'public' },
+        type: 'publicClaim',
+        data: { seat: event.player.seat, claim: event.claim },
+      };
+    case 'dawn':
+    case 'dusk':
+      return undefined;
+  }
+}

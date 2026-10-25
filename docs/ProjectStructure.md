@@ -98,9 +98,9 @@ packages/core/
 │  │
 │  ├─ day/                         # 对应 Architecture.md 第 5 节
 │  │  ├─ day-controller.ts
-│  │  ├─ day-bus.ts                # 类型安全的发布订阅总线
+│  │  ├─ day-bus.ts                # 白天事件总线（已落地）：emit 按座位序分发到存活玩家的日间钩子，dawn/dusk 同机制；提名/声明/处决的公开条目随分发落账
 │  │  ├─ nomination.ts
-│  │  ├─ voting.ts
+│  │  ├─ voting.ts               # 指针计票（语义已拍板，见 Architecture.md §5「投票流程」）：从被提名者起顺时针扫满一圈、一次性死人票、投了可撤（无弃票态）
 │  │  ├─ execution.ts
 │  │  └─ public-claim.ts
 │  │
