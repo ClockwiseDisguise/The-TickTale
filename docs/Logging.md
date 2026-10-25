@@ -124,6 +124,7 @@ export function sealLog(log: GameLog): void;
 | 记录点 | 条目 | 可见性 | 接缝状态 |
 |---|---|---|---|
 | 死亡结算管道阶段 3（`applyDeath` 落实后，含连锁逐条） | `death { seat, tags }` | storyteller | **已具备**：`createDeathResolver` 持有 `state`，直接追加 |
+| 复活落实（`ctx.revive` 背后，`createRevivalActions`） | `revival { seat }` | storyteller | **已具备**：翻面成功才追加；对活人复活是空操作，不落条目 |
 | `learn` 送达点（引擎拼上下文时的包装，见下） | `learn { info }` | player(self) | **已具备**：上下文构建是唯一咽喉点 |
 | 公开声明分发 | `publicClaim { seat, claim }` | public | 随 `day/` 白天总线落地 |
 | 死亡宣布（黎明宣布夜死、处决即刻） | `deathAnnounced { seat }` | public | 随 `game-loop` / `day/` 落地 |

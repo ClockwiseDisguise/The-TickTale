@@ -57,6 +57,12 @@ export type { DeathOutcome, PreventedDeath } from './death/death-outcome.js';
 export { createDeathResolver, DeathPipelineError } from './death/death-resolver.js';
 export type { DeathResolver, DeathResolverDeps } from './death/death-resolver.js';
 
+export { createRevivalActions, RevivalError } from './revival/revival-actions.js';
+export type {
+  RevivalActionOptions,
+  RevivalActions,
+} from './revival/revival-actions.js';
+
 export type {
   NightControl,
   NightInsertOptions,

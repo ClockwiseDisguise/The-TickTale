@@ -320,3 +320,69 @@ describe('rescheduleAfterRoleChange', () => {
     expect(drain(scheduler)).toEqual([]);
   });
 });
+
+describe('awaken', () => {
+  it('adds a revived player’s role action at a slot that is still ahead', () => {
+    const { game, scheduler } = schedulerFor('night', 1, [p(1, 'a'), p(2, 'b', false)], {
+      a: { order: 10 },
+      b: { order: 40 },
+    });
+
+    expect(scheduler.takeNext()?.owner.seat).toBe(1); // 指针停在 10
+    game.players[1]!.alive = true;
+    scheduler.controlFor(1, 'a').awaken({ seat: 2, alive: true });
+
+    expect(drain(scheduler)).toEqual([[2, 'b', 'role', 40]]);
+  });
+
+  it('skips a revived player whose slot has already passed', () => {
+    const { game, scheduler } = schedulerFor('night', 1, [p(1, 'late'), p(2, 'early', false)], {
+      late: { order: 50 },
+      early: { order: 40 },
+    });
+
+    expect(scheduler.takeNext()?.owner.seat).toBe(1); // 指针停在 50
+    game.players[1]!.alive = true;
+    scheduler.controlFor(1, 'late').awaken({ seat: 2, alive: true });
+
+    expect(drain(scheduler)).toEqual([]);
+  });
+
+  it('does nothing while the target is still dead', () => {
+    const { scheduler } = schedulerFor('night', 1, [p(1, 'a'), p(2, 'b', false)], {
+      a: { order: 10 },
+      b: { order: 40 },
+    });
+
+    scheduler.takeNext();
+    scheduler.controlFor(1, 'a').awaken({ seat: 2, alive: true });
+
+    expect(drain(scheduler)).toEqual([]);
+  });
+
+  it('does not duplicate a role entry that is already pending', () => {
+    const { scheduler } = schedulerFor('night', 1, [p(1, 'a'), p(2, 'b')], {
+      a: { order: 10 },
+      b: { order: 40 },
+    });
+
+    scheduler.controlFor(1, 'a').awaken({ seat: 2, alive: true });
+
+    expect(drain(scheduler)).toEqual([
+      [1, 'a', 'role', 10],
+      [2, 'b', 'role', 40],
+    ]);
+  });
+
+  it('does nothing after the night is closed', () => {
+    const { game, scheduler } = schedulerFor('night', 1, [p(2, 'b', false)], {
+      b: { order: 40 },
+    });
+
+    scheduler.close();
+    game.players[0]!.alive = true;
+    scheduler.controlFor(2, 'b').awaken({ seat: 2, alive: true });
+
+    expect(drain(scheduler)).toEqual([]);
+  });
+});

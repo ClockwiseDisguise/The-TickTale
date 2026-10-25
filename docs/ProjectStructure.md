@@ -82,7 +82,7 @@ packages/core/
 │  ├─ plugin/                      # 角色插件机制
 │  │  ├─ character-plugin.ts       # CharacterPlugin 接口
 │  │  ├─ hooks.ts                  # NightAction、DeathTrigger、DayListener 等
-│  │  ├─ plugin-context.ts         # ctx：learn / log / choose / kill / protect / night / state
+│  │  ├─ plugin-context.ts         # ctx：learn / log / choose / kill / revive / protect / night / state
 │  │  ├─ plugin-registry.ts        # 注册表，按 id / 阵营 / 行动值查找
 │  │  ├─ plugin-state.ts           # usesRemaining 与角色私有状态
 │  │  └─ contract.ts               # 插件声明的运行时校验
@@ -92,7 +92,7 @@ packages/core/
 │  │  ├─ night-pipeline.ts         # 中间件链
 │  │  ├─ night-scheduler.ts        # 计算今晚谁行动、按什么顺序行动
 │  │  ├─ night-schedule.ts        # ScheduledAction：今晚行动表条目（kind / order / owner / role / run）
-│  │  ├─ night-control.ts         # 插件侧夜控接口：insert 插入行动 / suppress 禁止行动
+│  │  ├─ night-control.ts          # 插件侧夜控接口：insert 插入行动 / suppress 禁止行动 / awaken 复活后补回未到时段
 │  │  ├─ night-context.ts         # NightContext：夜晚行动上下文 = PluginContext + 今晚环境（nightNumber，1 起计数）
 │  │  └─ action-order.ts           # order / firstNightOrder 解析
 │  │
@@ -114,6 +114,10 @@ packages/core/
 │  │     ├─ apply-death.ts         # 阶段 3：执行死亡（Player.alive 翻转，死者不可再死）
 │  │     ├─ death-triggers.ts      # 阶段 4：触发死亡时能力（onDeath 先、onOtherDeath 座位序，受众快照）
 │  │     └─ chain-deaths.ts        # 阶段 5：连锁簿记（ChainFrame——无独立 pass，ctx.kill 当场递归）
+│  │
+│  ├─ revival/                     # 对应 Architecture.md 第 6 节"复活"：死亡真值的反向操作
+│  │  ├─ apply-revival.ts          # 翻转 Player.alive（活人不可再复活，其余身份字段不动）
+│  │  └─ revival-actions.ts        # 插件面 revive：按座位读权威记录、落实翻面、记 revival 日志、onRevived 回调（夜晚接 awaken）
 │  │
 │  ├─ status/                      # 对应 Architecture.md 第 7 节
 │  │  ├─ status-resolver.ts        # query.status 解析（onStatusQuery 应答，缺省透传）+ query.trueStatus 真值直通；给自己看不设通道
@@ -173,6 +177,7 @@ packages/core/
    ├─ night-pipeline.test.ts
    ├─ day-bus.test.ts
    ├─ death-resolver.test.ts
+   ├─ revival.test.ts             # 翻面 / 日志 / 空操作 / 二次死亡 / 夜晚复活补排
    ├─ game-log.test.ts            # 追加单测：seq 单调、day/phase 快照、封卷
    ├─ log-view.test.ts            # 过滤矩阵：说书人 / 玩家 / 旁观者两态 / 封卷 / afterSeq
    ├─ status-modifier.test.ts

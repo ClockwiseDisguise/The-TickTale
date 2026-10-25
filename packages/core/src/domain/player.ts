@@ -36,7 +36,7 @@ export interface Player {
    */
   alignment: Alignment;
 
-  /** 死亡管道真正执行死亡时才清掉；死了的人也还留在名单里。 */
+  /** 死亡管道真正执行死亡时才清掉，复活时翻回 true；死了的人也还留在名单里。 */
   alive: boolean;
 
   /**

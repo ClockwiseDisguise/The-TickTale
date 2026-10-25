@@ -8,7 +8,7 @@ export interface NightInsertOptions {
 
 /**
  * 给插件用的"今晚调度表遥控器"。
- * 两个操作都只管今晚，不会留到明晚。
+ * 这些操作都只管今晚，不会留到明晚。
  */
 export interface NightControl {
   /**
@@ -37,4 +37,14 @@ export interface NightControl {
    * `query.truePerceive` 看到的真相；判断过了，就把当前待跑的那条压掉。
    */
   suppress(target: PlayerRef): void;
+
+  /**
+   * 目标重新变成存活状态后（复活），按他现在的角色把今晚还没到的
+   * 角色动作补回表里。
+   *
+   * 和 `suppress` 相反：一个是删，一个是补。时段已经过去、表已封、
+   * 目标其实还死着、角色今晚没有动作，或者表里已经有一条该座位的
+   * 待跑角色动作，都当没调用。
+   */
+  awaken(target: PlayerRef): void;
 }

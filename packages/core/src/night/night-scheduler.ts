@@ -1,5 +1,6 @@
 import type { GameState } from '../domain/game-state.js';
 import { alivePlayers, findPlayer, isFirstNight } from '../domain/game-state.js';
+import type { Player } from '../domain/player.js';
 import type { RoleId } from '../domain/role.js';
 import type { PlayerRef } from '../perception/player-ref.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
@@ -62,6 +63,17 @@ export interface NightScheduler {
    * 不留后遗症 —— 之后他换了角色，照样能正常排进去。
    */
   controlFor(seat: number, role: RoleId): NightControl;
+
+  /**
+   * 玩家的死亡真值翻回存活后（复活），由宿主调用：按他现在的角色把
+   * 今晚还没到的角色动作补回表里。
+   *
+   * 和 `suppress` 正好相反 —— 一个是删掉，一个是补回来。只补"还没到的
+   * 时段"，和换角色补行动同一把尺子；已经过去就今晚不补，从下一晚起
+   * 正常排。表里已经有一条该座位的待跑角色动作、目标其实还死着、角色
+   * 今晚没有时段或钩子、表已封，这几种情况都当没调用。
+   */
+  awaken(target: PlayerRef): void;
 
   /**
    * 玩家在局中换了角色时，由宿主调用（Architecture.md §4）。
@@ -138,6 +150,39 @@ export function createNightScheduler(
     });
   }
 
+  /**
+   * 按玩家当前角色补一条角色动作。只补"还没到的时段"：新时段必须严格
+   * 晚于当前指针，否则正在跑的这个时段也算已经到点 —— 这样被换出这个
+   * 时段的玩家，不会又用新角色动一次。
+   */
+  const enqueueRoleFor = (player: Player): void => {
+    const plugin = registry.get(player.role);
+    if (!plugin) return;
+    const order = firstNight ? plugin.firstNightOrder : plugin.order;
+    if (order === undefined || order <= cursor) return;
+    const run = firstNight ? plugin.hooks.onFirstNight : plugin.hooks.onNight;
+    if (!run) return;
+    enqueue({
+      kind: 'role',
+      order,
+      owner: { seat: player.seat, alive: player.alive },
+      role: player.role,
+      run,
+    });
+  };
+
+  const awaken = (target: PlayerRef): void => {
+    if (closed) return;
+    const player = findPlayer(state, target.seat);
+    if (!player || !player.alive) return;
+    // 一个座位今晚最多只该有一条待跑的角色条目；已经排着就别再补。
+    const pending = queue.some(
+      (entry) => entry.action.kind === 'role' && entry.action.owner.seat === player.seat,
+    );
+    if (pending) return;
+    enqueueRoleFor(player);
+  };
+
   const controlFor = (seat: number, role: RoleId): NightControl => ({
     insert(action: NightAction, options: NightInsertOptions): void {
       if (closed) {
@@ -181,6 +226,8 @@ export function createNightScheduler(
       );
       if (i !== -1) queue.splice(i, 1);
     },
+
+    awaken,
   });
 
   const rescheduleAfterRoleChange = (seat: number): void => {
@@ -189,21 +236,7 @@ export function createNightScheduler(
     removeRoleEntries(seat);
     const player = findPlayer(state, seat);
     if (!player) return;
-    const plugin = registry.get(player.role);
-    if (!plugin) return;
-    const order = firstNight ? plugin.firstNightOrder : plugin.order;
-    // 只补"还没到的时段"。新时段必须严格晚于当前指针，否则正在跑的这个
-    // 时段也算已经到点 —— 这样被换出这个时段的玩家，不会又用新角色动一次。
-    if (order === undefined || order <= cursor) return;
-    const run = firstNight ? plugin.hooks.onFirstNight : plugin.hooks.onNight;
-    if (!run) return;
-    enqueue({
-      kind: 'role',
-      order,
-      owner: { seat: player.seat, alive: player.alive },
-      role: player.role,
-      run,
-    });
+    enqueueRoleFor(player);
   };
 
   return {
@@ -225,6 +258,8 @@ export function createNightScheduler(
     },
 
     controlFor,
+
+    awaken,
 
     rescheduleAfterRoleChange,
 

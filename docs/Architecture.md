@@ -265,6 +265,7 @@ ctx.night.insert(async (nightCtx) => {
 
 - **`suppress(target)`**：从今晚剩余行动表中一次性移除目标待执行的**自身角色**行动，之后不再绑定玩家——夜晚中途换角照常按新槽位补行动（被选中者可因其他角色的能力被再次唤醒）。显式 `insert` 的行动不受影响。校验在调用时进行：目标已无待执行的角色条目（已行动过或条目已不在），本次请求即空操作。不指明角色即可唯一定位：一名玩家今晚至多只有一条待执行的角色条目——行动表按当前真实角色重算，换角时旧条目先行摘除，`insert` 插入的条目又不受 suppress 影响。角色文本中的"如果…"条件由调用插件自行判断——经 `query.truePerceive` 读取权威真值，恶魔判定用 `team === 'demon'`（恶魔角色不止一类，判阵营即免逐类列举），条件成立才发起请求；第一方插件可信持有真相，防泄漏不作为接口形状的约束（§8）。
 - **`insert(action, { order })`**：今晚在 `order` 槽位追加一段行动，行动以**发起插件自己的上下文**运行——不允许借其他玩家的上下文运行，否则 `ctx.self` 会泄漏其真实角色。槽位已经过去的 `order` 会被宿主拒绝（抛错）；同一槽位的多个行动按插入顺序执行。
+- **`awaken(target)`**：目标被复活后，按他现在的角色把今晚**尚未到达**的角色动作补回表里——和换角色补行动同一把尺子（时段已过就不补，从下一晚起正常排）。表里已经有一条该座位的待跑角色动作、目标其实还死着、表已封时都当没调用。`ctx.revive` 落实复活后由宿主接到这里（见第 6 节"复活"）。
 
 ---
 
@@ -421,6 +422,14 @@ interface DeathOutcome {
 
 **引擎接缝**：`DeathContextBuilder`（与夜晚的 `NightContextBuilder` 同型）由引擎组装完整 `PluginContext`；其中 `ctx.kill(target, opts)` 映射为 `submit({ target, source, tags: [...宿主能力标签, ...opts.tags] })`——宿主把发起能力自身的标签（如恶魔的 `demon-ability`）加在意图上，插件只补额外标签。`source`（`AbilityRef`）对管道不透明，管道不读它。
 
+### 复活（已实现）
+
+复活**不走五阶段管道**：没有可阻止、可仲裁的阶段，也没有连锁，所以 core 只提供一次权威翻面（`core/revival/`）。`ctx.revive(target)` 按座位号现读权威记录——目标已死就把 `Player.alive` 翻回 `true`，并追加一条 storyteller 日志 `revival { seat }`；目标本来就活着则是彻底空操作（不记日志、不回调），与 `kill` 对已死者的空操作对称。`PlayerRef` 的 `alive` 快照不参与判断。
+
+复活只改生死：角色、阵营与病层原样保留（死亡时该清的层已由施加方在 `onDeath` 里清过），复活者之后可以再次死亡。谁有资格复活、目标是不是镇民这类条件由调用方插件自己判断（信任模型与 `kill` 一致）。
+
+夜晚里宿主经 `createRevivalActions` 的 `onRevived` 回调把复活接到 `NightControl.awaken`：按复活者当前角色，把今晚尚未到达的角色动作补回行动表；时段已经过去就当晚不补，从下一晚起正常行动（第 4 节）。`onDawn` / `onDusk` 与白天事件由宿主按"分发时存活"过滤，复活者自动重新进入这些通道，core 不需要额外分发器。不新增"复活时"钩子：当前官方角色里没有依赖该触发的能力，日志与宿主宣告足以承载复活事实。
+
 ### 为什么不能是简单的 middleware
 
 考虑这个场景：小恶魔杀了 A，A 是士兵（免疫恶魔），但 B 是刺客（今晚选了 A，"即使因为任何原因让他不会死亡"）。这时候：
@@ -463,7 +472,7 @@ function applyStatusModifiers(ctx: NightContext, player: Player): NightContext {
           return target.learn(fake);
         };
       }
-      if (prop === 'kill' || prop === 'protect') {
+      if (prop === 'kill' || prop === 'revive' || prop === 'protect') {
         // 副作用静默失效，但玩家"以为"自己做了
         return async (...args: unknown[]) => {
           await target.learn({ type: 'actionAccepted', args });  // 假装成功

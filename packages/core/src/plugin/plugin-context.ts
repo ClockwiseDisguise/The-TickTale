@@ -111,6 +111,13 @@ export interface PluginContext {
     scope?: PluginLogScope,
   ): Promise<void>;
   kill(target: PlayerRef, options?: KillOptions): Promise<DeathOutcome>;
+  /**
+   * 把一名已死亡的玩家复活。目标本来就活着时当无事发生。
+   *
+   * 夜晚里复活后，宿主会经 `ctx.night.awaken` 把目标今晚还没到的角色
+   * 动作补回行动表；时段已经过去就当晚不补，从下一晚起正常行动。
+   */
+  revive(target: PlayerRef): Promise<void>;
   protect(target: PlayerRef, options?: ProtectOptions): Promise<void>;
 
   /**

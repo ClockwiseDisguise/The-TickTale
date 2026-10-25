@@ -10,6 +10,7 @@ import type { CharacterRegistry } from '../src/plugin/plugin-registry.js';
 import type { QueryContext } from '../src/perception/query-context.js';
 import type { RandomSource } from '../src/ports/random-source.js';
 import type { StorytellerDecider } from '../src/storyteller/decision-point.js';
+import { createRevivalActions } from '../src/revival/revival-actions.js';
 
 /**
  * 夜晚调度器和管线测试共用的夹具。
@@ -82,6 +83,9 @@ export function nightHarness(
   const buildContext: NightContextBuilder = (request) => {
     requests.push(request);
     const { owner, role, nightNumber, night } = request;
+    const revival = createRevivalActions(state, {
+      onRevived: (seat) => night.awaken({ seat, alive: true }),
+    });
     const context: NightContext = {
       self: { seat: owner.seat, alive: owner.alive, role, team: 'townsfolk', alignment: 'good' },
       players: state.players.map((player) => ({ seat: player.seat, alive: player.alive })),
@@ -96,6 +100,7 @@ export function nightHarness(
       kill: async () => {
         throw new Error('kill is not wired in the night test kit');
       },
+      revive: revival.revive,
       protect: async () => {},
       applyMalady: async () => {
         throw new Error('applyMalady is not wired in the night test kit');

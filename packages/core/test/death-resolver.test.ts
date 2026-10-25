@@ -13,6 +13,7 @@ import type { PlayerRef } from '../src/perception/player-ref.js';
 import type { RandomSource } from '../src/ports/random-source.js';
 import type { StorytellerDecider } from '../src/storyteller/decision-point.js';
 import type { NightControl } from '../src/night/night-control.js';
+import { createRevivalActions } from '../src/revival/revival-actions.js';
 import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
 
 /**
@@ -69,6 +70,7 @@ function deathHarness(state: GameState, plugins: readonly CharacterPlugin[]): De
           source: 'test' as AbilityRef,
           tags: options?.tags ?? [],
         }),
+      revive: createRevivalActions(state).revive,
       protect: async () => {},
       applyMalady: async () => {
         throw new Error('applyMalady is not wired in the death test kit');
