@@ -259,6 +259,12 @@ packages/protocol/
 
 `protocol` 不依赖 `core`。领域对象到网络 DTO 的映射放在服务端。
 
+**账号与大厅首轮（已实现）**：`@ticktale/protocol` 仅依赖 Zod，schema 与推导出的请求/DTO 类型统一从主出口提供。所有网络对象使用严格字段白名单：请求不接受客户端提供的 actor/account 身份；响应拒绝密码摘要、原始令牌、内部状态、房间黑名单与角色真相。账号输入只做类型、长度与字段检查，规范化/密码强度仍由 accounts 负责；登录 JSON 只返回 profile 与 expiresAt，令牌由未来 HTTP 宿主写 Cookie。
+
+大厅契约覆盖创建、列表、读取、加入/离开、入座/离座、分配/移出座位、房主/说书人转让、踢出/拉黑/解封、旁观可见性与关闭。座位容量 1–20、总成员上限 2–64；首轮状态只有 `lobby | closed`，游戏状态后续扩展。公开快照校验成员与座位唯一、座位范围、容量、时间顺序，以及大厅中的房主/说书人必须在场且说书人未入座；关闭快照允许已清空成员。
+
+消息信封版本为 `PROTOCOL_VERSION = 1`：request 带 requestId/type/payload，response 按 requestId 关联成功结果或稳定错误，event 带 roomId/sequence 与公开快照，ack 确认房间消息序号。事件序号由通信层分配，不等同于房间存储版本。信封定义不代表已经具备可靠投递、鉴权或 WS 处理器；这些仍归宿主与 communication。对局、复盘与真实角色数据尚未定义网络契约。
+
 ## 6. `packages/room`：房间管理器
 
 ```text
@@ -473,7 +479,7 @@ packages/persistence/
 └─ migrations/                     # Drizzle 生成的迁移 SQL，迁移文件的唯一位置
 ```
 
-**账号持久化首轮（已实现）**：`@ticktale/persistence` 实现 accounts 的两个端口。`createPostgresAccountRepository` 使用 Drizzle/node-postgres；只在规范化用户名唯一冲突时返回 false，主键冲突与连接错误上抛。昵称更新在一条 `UPDATE ... WHERE status = 'active' RETURNING ...` 中完成，不覆盖其他字段。首个 SQL 迁移与 Drizzle 元数据位于 `migrations/`，`migratePostgresDatabase` 是显式部署步骤，不在请求期间偷偷迁移。
+**账号持久化首轮（已实现）**：`@ticktale/persistence` 实现 accounts 的两个端口。`createPostgresAccountRepository` 使用 Drizzle/node-postgres；只在规范化用户名唯一冲突且 id 未占用时返回 false，主键冲突与连接错误上抛。昵称更新在一条 `UPDATE ... WHERE status = 'active' RETURNING ...` 中完成，不覆盖其他字段。首个 SQL 迁移与 Drizzle 元数据位于 `migrations/`，`migratePostgresDatabase` 是显式部署步骤，不在请求期间偷偷迁移。
 
 `createRedisSessionStore` 使用 Redis >= 6.2 的 `SET ... NX PXAT` 一次完成会话唯一写入与绝对到期设置；GET 不续期，DEL 幂等。存储内容只有令牌摘要与会话元数据；损坏 JSON、摘要不匹配、非法时间或意外响应会抛错，不能伪装成查无会话。默认键前缀为 `ticktale:session:`，宿主可按环境隔离。
 
