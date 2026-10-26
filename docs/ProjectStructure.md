@@ -473,6 +473,14 @@ packages/persistence/
 └─ migrations/                     # Drizzle 生成的迁移 SQL，迁移文件的唯一位置
 ```
 
+**账号持久化首轮（已实现）**：`@ticktale/persistence` 实现 accounts 的两个端口。`createPostgresAccountRepository` 使用 Drizzle/node-postgres；只在规范化用户名唯一冲突时返回 false，主键冲突与连接错误上抛。昵称更新在一条 `UPDATE ... WHERE status = 'active' RETURNING ...` 中完成，不覆盖其他字段。首个 SQL 迁移与 Drizzle 元数据位于 `migrations/`，`migratePostgresDatabase` 是显式部署步骤，不在请求期间偷偷迁移。
+
+`createRedisSessionStore` 使用 Redis >= 6.2 的 `SET ... NX PXAT` 一次完成会话唯一写入与绝对到期设置；GET 不续期，DEL 幂等。存储内容只有令牌摘要与会话元数据；损坏 JSON、摘要不匹配、非法时间或意外响应会抛错，不能伪装成查无会话。默认键前缀为 `ticktale:session:`，宿主可按环境隔离。
+
+客户端入口为 `PostgresPool` / `createRedisClient`；连接配置、Redis error 监听、connect/close 与连接池关闭由宿主负责。`createPostgresDatabase(pool)` 只包装现有池，不读取环境变量。`db:generate` 生成迁移无需连接数据库；迁移 SQL 和元数据须与包一起交付。
+
+`@ticktale/persistence/testing` 提供独立 PGlite 实例，执行与生产相同的迁移和查询；默认测试不要求外部服务。Redis 命令边界测试验证参数、错误传播与存储格式；真实 Redis 集成测试仅在设置 `TICKTALE_TEST_REDIS_URL` 时运行，使用随机测试键前缀，不清空数据库。PostgreSQL 网络/TLS 与 Redis 实例连接仍需部署环境验收。
+
 ```text
 packages/ui/src/{tokens,primitives,layout,feedback,icons}
 packages/config/{tsconfig,eslint,vitest}
