@@ -1,0 +1,52 @@
+import type { AccountId, RoomId } from '@ticktale/core';
+import { describe, expect, it } from 'vitest';
+import { createInMemoryRoomRepository, createRoomManager } from '../src/index.js';
+
+async function fixture() {
+  const source = createInMemoryRoomRepository();
+  const manager = createRoomManager({ repository: source, now: () => 1000, roomId: () => 'room' as RoomId });
+  const view = await manager.create({ accountId: 'host' as AccountId, displayName: '房主' }, { title: '房间' });
+  return (await source.find(view.id))!;
+}
+
+describe('in-memory room repository', () => {
+  it('copies insert, save and list snapshots at the storage boundary', async () => {
+    const repository = createInMemoryRoomRepository();
+    const room = await fixture();
+    expect(await repository.insert(room)).toBe(true);
+    room.bannedAccountIds.push('bob' as AccountId);
+    expect((await repository.find(room.id))?.bannedAccountIds).toEqual([]);
+
+    room.version = 1;
+    expect(await repository.save(room, 0)).toBe(true);
+    room.bannedAccountIds.push('charlie' as AccountId);
+    const listed = await repository.list();
+    expect(listed[0]?.bannedAccountIds).toEqual(['bob']);
+    listed[0]!.members[0]!.seat = 1;
+    expect((await repository.find(room.id))?.members[0]?.seat).toBeNull();
+  });
+
+  it('rejects duplicates, missing records and stale versions without replacing state', async () => {
+    const repository = createInMemoryRoomRepository();
+    const room = await fixture();
+    const next = { ...room, version: 1 };
+    expect(await repository.save(next, 0)).toBe(false);
+    expect(await repository.insert(room)).toBe(true);
+    expect(await repository.insert({ ...room, title: '覆盖' })).toBe(false);
+    expect(await repository.save(next, 0)).toBe(true);
+    expect(await repository.save({ ...next, title: '过期' }, 0)).toBe(false);
+    expect(await repository.find(room.id)).toEqual(next);
+  });
+
+  it('rejects invalid version transitions before changing storage', async () => {
+    const repository = createInMemoryRoomRepository();
+    const room = await fixture();
+    await expect(repository.insert({ ...room, version: 1 })).rejects.toMatchObject({ code: 'invalid-configuration' });
+    expect(await repository.list()).toEqual([]);
+    await repository.insert(room);
+    for (const version of [0, 2, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+      await expect(repository.save({ ...room, version }, 0)).rejects.toMatchObject({ code: 'invalid-configuration' });
+    }
+    expect(await repository.find(room.id)).toEqual(room);
+  });
+});

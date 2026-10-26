@@ -1,0 +1,75 @@
+import type { AccountId } from '@ticktale/core';
+import { RoomError } from './errors.js';
+import type { Room, RoomActor, RoomMember } from './room.js';
+
+export function requireMember(room: Room, id: AccountId): RoomMember {
+  const member = room.members.find((candidate) => candidate.accountId === id);
+  if (!member) throw new RoomError('not-member', 'account is not a room member');
+  return member;
+}
+
+export function requireHost(room: Room, actorId: AccountId): void {
+  requireMember(room, actorId);
+  if (room.hostId !== actorId) throw new RoomError('forbidden', 'only the host may perform this action');
+}
+
+export function requireStoryteller(room: Room, actorId: AccountId): void {
+  requireMember(room, actorId);
+  if (room.storytellerId !== actorId) throw new RoomError('forbidden', 'only the storyteller may perform this action');
+}
+
+/** 入座/移动共用规则：空座位才能去，说书人永远不占玩家位。 */
+export function takeSeat(room: Room, id: AccountId, seat: number): boolean {
+  const member = requireMember(room, id);
+  if (!Number.isInteger(seat) || seat < 1 || seat > room.seatCount) throw new RoomError('invalid-seat', 'seat is outside this room');
+  if (room.storytellerId === id) throw new RoomError('role-conflict', 'storyteller cannot take a player seat');
+  if (member.seat === seat) return false;
+  if (room.members.some((candidate) => candidate.seat === seat)) throw new RoomError('seat-occupied', 'seat is already occupied');
+  member.seat = seat;
+  return true;
+}
+
+export function leaveSeat(room: Room, id: AccountId): boolean {
+  const member = requireMember(room, id);
+  if (member.seat === null) return false;
+  member.seat = null;
+  return true;
+}
+
+/** 踢出/拉黑不能绕过职务转让；房主本人离开走 leave 的明确规则。 */
+export function requireRemovable(room: Room, targetId: AccountId): void {
+  if (targetId === room.hostId || targetId === room.storytellerId) {
+    throw new RoomError('role-conflict', 'transfer host or storyteller authority before removal');
+  }
+}
+
+export function assertIdentifier(value: string): void {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(value)) {
+    throw new RoomError('invalid-room', 'invalid room or account identifier');
+  }
+}
+
+export function normalizeTitle(value: string): string {
+  const title = typeof value === 'string' ? value.trim().normalize('NFC') : '';
+  if (!title || [...title].length > 64 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value)) {
+    throw new RoomError('invalid-room', 'room title must contain 1-64 visible Unicode code points');
+  }
+  return title;
+}
+
+/** 昵称已由账号服务规范化；这里只核对宿主给的快照，不另造身份来源。 */
+export function actorSnapshot(actor: RoomActor): RoomActor {
+  assertIdentifier(actor.accountId);
+  const name = actor.displayName;
+  if (typeof name !== 'string' || !name || name !== name.trim() || name !== name.normalize('NFC')
+    || [...name].length > 24 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(name)) {
+    throw new RoomError('invalid-room', 'actor must contain a valid account display name');
+  }
+  return { accountId: actor.accountId, displayName: name };
+}
+
+export function readRoomTime(now: () => number): number {
+  const value = now();
+  if (!Number.isSafeInteger(value) || value < 0) throw new RoomError('invalid-configuration', 'invalid room clock');
+  return value;
+}
