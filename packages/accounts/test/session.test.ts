@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import { createSessionService } from '../src/session/session-service.js';
+import { accountId, createAccountTestKit } from './account-test-kit.js';
+
+describe('session service', () => {
+  it('stores only a token digest and returns a fresh profile projection on resolve', async () => {
+    const kit = createAccountTestKit();
+    const record = kit.seedAccount();
+    const grant = await kit.sessions.create(accountId);
+    expect([...kit.sessionRows.values()]).toEqual([{
+      tokenHash: kit.tokens.digest(grant.token), accountId, createdAt: 1000, expiresAt: 6000,
+    }]);
+    expect(grant.profile).toEqual({ id: accountId, username: 'alice', displayName: '爱丽丝', createdAt: 1000 });
+    kit.accountRows.set(accountId, { ...record, displayName: '新昵称' });
+    expect(await kit.sessions.resolve(grant.token)).toEqual({ ...grant.profile, displayName: '新昵称' });
+  });
+
+  it('expires at the exact deadline without extending the session on reads', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+    const grant = await kit.sessions.create(accountId);
+    kit.clock.time = 5999;
+    expect(await kit.sessions.resolve(grant.token)).toEqual(grant.profile);
+    expect(kit.sessionRows.get(kit.tokens.digest(grant.token))?.expiresAt).toBe(6000);
+    kit.clock.time = 6000;
+    expect(await kit.sessions.resolve(grant.token)).toBeUndefined();
+    expect(kit.sessionRows.size).toBe(0);
+  });
+
+  it('checks the deadline after repository I/O as well', async () => {
+    const kit = createAccountTestKit();
+    const record = kit.seedAccount();
+    const grant = await kit.sessions.create(accountId);
+    kit.repository.findById = async () => {
+      kit.clock.time = 6000;
+      return record;
+    };
+    expect(await kit.sessions.resolve(grant.token)).toBeUndefined();
+  });
+
+  it('revokes only the presented session, with repeated logout remaining harmless', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+    const first = await kit.sessions.create(accountId);
+    const second = await kit.sessions.create(accountId);
+    await kit.sessions.revoke(first.token);
+    await kit.sessions.revoke(first.token);
+    expect(await kit.sessions.resolve(first.token)).toBeUndefined();
+    expect(await kit.sessions.resolve(second.token)).toEqual(second.profile);
+  });
+
+  it.each(['disabled', 'deleted'] as const)('invalidates an existing session when its account is %s', async (state) => {
+    const kit = createAccountTestKit();
+    const record = kit.seedAccount();
+    const grant = await kit.sessions.create(accountId);
+    if (state === 'deleted') kit.accountRows.delete(accountId);
+    else kit.accountRows.set(accountId, { ...record, status: state });
+    expect(await kit.sessions.resolve(grant.token)).toBeUndefined();
+    expect(kit.sessionRows.size).toBe(0);
+  });
+
+  it('cannot issue a session for an unknown or disabled account', async () => {
+    const kit = createAccountTestKit();
+    await expect(kit.sessions.create(accountId)).rejects.toMatchObject({ code: 'account-unavailable' });
+    kit.seedAccount({ status: 'disabled' });
+    await expect(kit.sessions.create(accountId)).rejects.toMatchObject({ code: 'account-unavailable' });
+    expect(kit.sessionRows.size).toBe(0);
+  });
+
+  it('rejects malformed and unknown tokens without touching another session', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+    const grant = await kit.sessions.create(accountId);
+    for (const token of ['', 'short', `${grant.token}=`, 'a'.repeat(44), '!'.repeat(43), 'b'.repeat(43)]) {
+      expect(await kit.sessions.resolve(token)).toBeUndefined();
+      await kit.sessions.revoke(token);
+    }
+    expect(await kit.sessions.resolve(grant.token)).toEqual(grant.profile);
+  });
+
+  it('does not overwrite an existing session when the generator repeats a token', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+    const sessions = createSessionService({ ...kit.sessionDeps, tokens: { ...kit.tokens, create: () => 'a'.repeat(43) } });
+    const first = await sessions.create(accountId);
+    kit.clock.time = 2000;
+    await expect(sessions.create(accountId)).rejects.toMatchObject({ code: 'session-conflict' });
+    expect(kit.sessionRows.get(kit.tokens.digest(first.token))?.expiresAt).toBe(6000);
+    expect(await sessions.resolve(first.token)).toEqual(first.profile);
+  });
+
+  it('uses seven days when no lifetime is provided', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+    const sessions = createSessionService({ ...kit.sessionDeps, lifetimeMs: undefined });
+    const grant = await sessions.create(accountId);
+    expect(grant.expiresAt).toBe(604801000);
+    kit.clock.time = 604801000;
+    expect(await sessions.resolve(grant.token)).toBeUndefined();
+  });
+
+  it.each([0, -1, 1.5, NaN, Infinity])('rejects an invalid lifetime: %j', (lifetimeMs) => {
+    const kit = createAccountTestKit();
+    expect(() => createSessionService({ ...kit.sessionDeps, lifetimeMs })).toThrow();
+  });
+
+  it('rejects invalid clocks and overflowing expiry values before writing a session', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+    for (const time of [NaN, Infinity, -1, Number.MAX_SAFE_INTEGER]) {
+      kit.clock.time = time;
+      await expect(kit.sessions.create(accountId)).rejects.toMatchObject({ code: 'invalid-configuration' });
+    }
+    expect(kit.sessionRows.size).toBe(0);
+  });
+
+  it('does not return a grant when persistence fails and surfaces logout failures', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+    const failure = new Error('session store unavailable');
+    kit.store.insert = async () => { throw failure; };
+    await expect(kit.sessions.create(accountId)).rejects.toBe(failure);
+    kit.store.find = async () => { throw failure; };
+    await expect(kit.sessions.resolve('a'.repeat(43))).rejects.toBe(failure);
+    kit.store.delete = async () => { throw failure; };
+    await expect(kit.sessions.revoke('a'.repeat(43))).rejects.toBe(failure);
+  });
+
+  it('fails closed when stored session timestamps are corrupt', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+    for (const expiresAt of [NaN, Infinity, -1, 1000]) {
+      const grant = await kit.sessions.create(accountId);
+      const tokenHash = kit.tokens.digest(grant.token);
+      kit.sessionRows.set(tokenHash, { tokenHash, accountId, createdAt: 1000, expiresAt });
+      expect(await kit.sessions.resolve(grant.token)).toBeUndefined();
+      expect(kit.sessionRows.has(tokenHash)).toBe(false);
+    }
+  });
+
+  it.each(['short', `${'a'.repeat(43)}\n`])('rejects a broken token generator before writing: %j', async (token) => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+    const sessions = createSessionService({ ...kit.sessionDeps, tokens: { ...kit.tokens, create: () => token } });
+    await expect(sessions.create(accountId)).rejects.toMatchObject({ code: 'invalid-configuration' });
+    expect(kit.sessionRows.size).toBe(0);
+  });
+});

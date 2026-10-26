@@ -305,22 +305,61 @@ packages/accounts/
 │  ├─ account-service.ts
 │  ├─ auth/
 │  │  ├─ password.ts               # Argon2id
-│  │  ├─ oauth.ts
-│  │  └─ token.ts                  # Access / Refresh Token
+│  │  ├─ oauth.ts                  # 规划：第三方身份接入
+│  │  └─ token.ts                  # 已实现：不透明会话令牌及 SHA-256 摘要
 │  ├─ session/
+│  │  ├─ session.ts               # SessionRecord / SessionGrant
 │  │  └─ session-service.ts
 │  ├─ policies/
 │  │  ├─ registration.ts
 │  │  ├─ display-name.ts
-│  │  └─ account-status.ts
+│  │  └─ account-status.ts         # 规划：更细的状态策略；当前 active / disabled
 │  ├─ ports.ts                     # AccountRepository、SessionStore 等
+│  ├─ time.ts                      # 注入时钟的毫秒值校验
 │  └─ errors.ts
 └─ test/
    ├─ auth.test.ts
-   └─ session.test.ts
+   ├─ session.test.ts
+   ├─ policies.test.ts
+   └─ crypto.test.ts
 ```
 
 账号模块不依赖房间和对局，认证是前置能力，不是游戏逻辑。
+
+### 首轮运行时（已实现）
+
+`@ticktale/accounts` 仅从 `src/index.ts` 暴露公共接口，复用 `@ticktale/core` 的 `AccountId` **类型**，不引入游戏运行时。`Account` 是服务端记录，`AccountProfile` 只投影 id、用户名、昵称与创建时间；密码摘要、状态和会话存储记录不能当作协议响应直接发出。
+
+- **注册与登录**：`createAccountService` 提供 `register` / `login` / `getProfile` / `updateDisplayName`。注册后返回资料，不自动登录；登录才创建新会话。用户名修剪、转小写，限 3–32 位 ASCII 字母/数字/下划线且首位为字母；先校验字符集再转小写，拒绝 Unicode 近形字。昵称支持中文，NFC 规范化后限 1–24 个码点，拒绝控制字符。密码原文保留（包括空格），注册限 15–128 个码点；已有账号登录不重新套用注册的最小长度。
+- **密码**：`createPasswordHasher` 使用 Argon2id（v19、19 MiB、2 次迭代、并行度 1），随机盐交给库生成。查无用户名仍做一次密码散列；未知用户名、错误密码、账号停用统一为 `invalid-credentials`。损坏摘要、数据库不可用等基础设施错误原样上抛，不当作用户输错密码。
+- **会话**：`createSessionService` 提供 `create` / `resolve` / `revoke`。令牌用 32 字节密码学随机数生成，存储只持有 SHA-256 摘要；默认七天绝对过期，宿主可配置，读取不续期。到达过期时间即失效；读取存储结束后再检查时钟，I/O 跨过到期边界也不放行。退出只撤销当前令牌且幂等。每次解析都重读账号，账号停用/删除则当前会话失效并清理。
+- **原子写入契约**：`AccountRepository.insert` 必须原子保证规范化用户名唯一，重名返回 false、撞 id 或存储失败抛错；不能用先查再写代替唯一约束。`updateDisplayName` 只更新 active 账号的昵称字段，不能覆盖并发的账号状态/密码变更。`SessionStore.insert` 原子判重摘要，重复不得覆盖旧会话。读写值均是快照，具体数据库/Redis 实现在 `persistence`。
+
+宿主组装示例（`repository` / `store` 由未来 persistence 适配器提供）：
+
+```ts
+import { randomUUID } from 'node:crypto';
+import type { AccountId } from '@ticktale/core';
+import {
+  createAccountService, createPasswordHasher, createSessionService, createSessionTokens,
+} from '@ticktale/accounts';
+import type { AccountRepository, SessionStore } from '@ticktale/accounts';
+
+function createAccounts(repository: AccountRepository, store: SessionStore) {
+  const sessions = createSessionService({
+    accounts: repository, store, tokens: createSessionTokens(), now: Date.now,
+  });
+  const accounts = createAccountService({
+    repository, sessions, passwords: createPasswordHasher(), now: Date.now,
+    accountId: () => randomUUID() as AccountId,
+  });
+  return { accounts, sessions };
+}
+```
+
+`sessions.create(accountId)` 与按 id 修改资料的接口只供**可信服务端**调用，不可直接映射成允许客户端指定任意账号的路由。HTTP 组合根接线时负责请求体上限、登录/注册限流、HTTPS、安全 Cookie（HttpOnly / Secure / SameSite）、CSRF 与访问授权。后台清理过期会话由存储适配器执行；当前解析路径也会惰性删除失效记录。
+
+后续再接 HTTP、PostgreSQL/Redis、前端、OAuth、密码重置和会话续期；本轮不先造 Access/Refresh Token 双令牌流程。实现与测试记录见 [`2026-10-26.md`](./TaskLog/2026-10-26.md)。
 
 ## 8. `packages/history`：对局历史管理器
 
