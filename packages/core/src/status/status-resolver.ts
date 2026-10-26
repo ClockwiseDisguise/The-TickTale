@@ -1,7 +1,7 @@
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
-import { statusOf } from '../domain/status.js';
+import { hasAnyMalady, statusOf } from '../domain/status.js';
 import type { PlayerStatus } from '../domain/status.js';
 import type { PlayerRef } from '../perception/player-ref.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
@@ -20,7 +20,7 @@ export interface StatusResolverDeps {
   /**
    * 为被查玩家建出他自己的上下文，交给 `onStatusQuery` 应答者用。
    * 完整的 PluginContext 由引擎拼，所以这里不依赖具体上下文长什么样。
-   * 只在插件确实写了应答者时才调用。
+   * 只在插件确实写了应答者、且被查玩家自己清醒时才调用。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
 }
@@ -36,6 +36,11 @@ export interface StatusResolverDeps {
  * 这一层只管"被查的一方"。询问者自己醉了/中了毒时，最终答案由状态包装层
  * 整个换成说书人生成的假值（Architecture.md §8 第 5 条，已拍板）——应答链
  * 照常运转，其结果只作说书人的参照。
+ *
+ * 被查的一方自己醉/毒时，应答是"不需要玩家选择的静默能力"，按 §7 的唯一
+ * 标准直接不生效：不调用 `onStatusQuery`，把真值原样交出去（醉僵王不再登记
+ * 成活人）。不询问也不建上下文——应答者里若调 `ctx.query.status`，会在
+ * 说书人面前开出一个属于失效能力的决策点。
  */
 export type StatusResolver = (
   target: PlayerRef,
@@ -49,6 +54,9 @@ export function createStatusResolver(
   return async (target, askerSeat = null) => {
     const player = findOccupied(state, target);
     const truth = statusOf(player);
+    if (hasAnyMalady(player)) {
+      return truth;
+    }
     const respond = deps.registry.get(player.role)?.hooks.onStatusQuery;
     if (!respond) {
       return truth;

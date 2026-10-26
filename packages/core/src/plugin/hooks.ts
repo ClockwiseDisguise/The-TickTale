@@ -71,6 +71,10 @@ export interface StatusQueryEvent {
  *
  * 这个钩子可以不写：不写就原样返回真相。
  *
+ * 被问玩家自己醉/毒时宿主不会调用它，而是直接把真相当答案 —— 登记能力
+ * 不生效（醉僵王不再登记成活人）。连上下文都不建，免得失效的应答者去开
+ * 决策点（Architecture.md §7）。
+ *
  * 返回值是整体替换，不是打补丁 —— 像僵王那种登记，死了也要回答
  * `{ ...truth, alive: true }`，而不是只改 alive 一个字段。
  */
@@ -99,7 +103,13 @@ export type DeathListener = (
 ) => Promise<void>;
 
 export interface PassiveModifier {
-  /** 返回 true，就是"这次杀不掉他"。 */
+  /**
+   * 返回 true，就是"这次杀不掉他"。
+   *
+   * 拥有者醉/毒时宿主不会询问，视为没有这条被动 —— 这是不需要玩家选择的
+   * 静默能力，按规则直接不生效（茶艺师不保护、镇长不代死，Architecture.md
+   * §7）。不询问也不建上下文。
+   */
   deathImmunity?(
     ctx: PluginContext,
     intent: DeathIntent,

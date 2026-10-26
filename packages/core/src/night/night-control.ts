@@ -9,6 +9,9 @@ export interface NightInsertOptions {
 /**
  * 给插件用的"今晚调度表遥控器"。
  * 这些操作都只管今晚，不会留到明晚。
+ *
+ * 拥有者醉/毒时拿到的是空操作版本：三个方法都静默成功、什么都不做 ——
+ * 调度的增删补是能力效果，能力不生效就不能改表（Architecture.md §7）。
  */
 export interface NightControl {
   /**

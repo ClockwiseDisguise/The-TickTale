@@ -2,6 +2,7 @@ import { alivePlayers } from '../../domain/game-state.js';
 import type { GameState } from '../../domain/game-state.js';
 import type { Player } from '../../domain/player.js';
 import type { DeathEvent } from '../../plugin/hooks.js';
+import { applyStatusModifiers } from '../../status/apply-status-modifiers.js';
 import type { DeathIntent } from '../death-intent.js';
 import type { DeathResolverDeps } from '../death-resolver.js';
 
@@ -16,6 +17,10 @@ import type { DeathResolverDeps } from '../death-resolver.js';
  * themselves stay live, so a context built for a since-dead member still reads
  * `alive: false`. Hooks submit chain deaths through `ctx.kill`, which re-enters
  * the pipeline; the snapshot's membership does not change mid-loop.
+ *
+ * 钩子拿到的上下文先过状态修饰层（Architecture.md §7）：醉/毒的拥有者照常
+ * 收到死亡通知，但 `learn` 说假话、`kill` / `protect` / `revive` 等效果静默
+ * 失效 —— 能力没生效，玩家仍以为它生效了。
  */
 export async function runDeathTriggers(
   state: GameState,
@@ -30,7 +35,7 @@ export async function runDeathTriggers(
 
   const own = deps.registry.get(target.role)?.hooks.onDeath;
   if (own) {
-    await own(await deps.buildContext(target), event);
+    await own(applyStatusModifiers(await deps.buildContext(target), target), event);
   }
 
   const audience = alivePlayers(state).filter((player) => player.seat !== target.seat);
@@ -39,6 +44,6 @@ export async function runDeathTriggers(
     if (!listener) {
       continue;
     }
-    await listener(await deps.buildContext(other), event);
+    await listener(applyStatusModifiers(await deps.buildContext(other), other), event);
   }
 }

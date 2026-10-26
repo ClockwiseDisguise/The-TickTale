@@ -48,6 +48,13 @@ export interface ChooseRoleOptions {
   readonly candidates: readonly Role[];
 }
 
+/**
+ * 玩家做能力选择的操作面。
+ *
+ * 醉/毒不拦这一层：拥有者仍会做完看似正常的选择（侍女照样选两名玩家），
+ * 只是能力随后不生效（Architecture.md §7）。玩家不会从"没被要求选择"
+ * 察觉自己病了。
+ */
 export interface ChooseContext {
   player(
     options: ChoosePlayerOptions & { readonly optional: true },
@@ -84,7 +91,11 @@ export type PluginLogScope = 'self' | 'public' | 'storyteller';
 
 export interface PluginContext {
   readonly self: SelfPlayerRef;
-  /** 所有玩家，按座位排，死人也算在内。 */
+  /**
+   * 所有玩家，按座位排，死人也算在内。`alive` 是权威生死，不套登记谎
+   * （僵王式"登记成死"只走 `query.status`）；状态修饰层的假动词靠它判断
+   * 座位是否存在、目标是否已死。
+   */
   readonly players: readonly PlayerRef[];
   readonly query: QueryContext;
   /** 说书人服务（ports/storyteller.ts）：插件经 decide() 显式让出裁定权。 */
@@ -92,7 +103,12 @@ export interface PluginContext {
   readonly random: RandomSource;
   readonly state: PluginState;
   readonly choose: ChooseContext;
-  /** 今晚调度表的实时遥控器：能插动作，也能压掉还没跑的动作。 */
+  /**
+   * 今晚调度表的实时遥控器：能插动作，也能压掉还没跑的动作。
+   *
+   * 醉/毒时三个操作都是空操作：调度的增删补同样是能力效果，能力不生效
+   * 就不能让别人的行动被压掉或补回来（Architecture.md §7）。
+   */
   readonly night: NightControl;
 
   learn(info: LearnQuery): Promise<void>;
@@ -126,6 +142,9 @@ export interface PluginContext {
    * （好人下的是醉酒，坏人下的是中毒），层上记的也是自己的座位 ——
    * "谁下谁摘"。返回的层就是解除时的 handle：连同 target 一起记进
    * 自己的 `state`，之后解除全靠这份记录。
+   *
+   * 醉/毒时由状态修饰层静默吞掉：返回的假层形状合法但不在任何人的
+   * 层栈里，插件不需要自己判断（Architecture.md §7）。
    */
   applyMalady(target: PlayerRef): Promise<MaladyLayer>;
 
@@ -134,12 +153,17 @@ export interface PluginContext {
    * 自己的层已经不在了（重复解除、目标对不上）就当没动。
    * 死亡时的清理契约：谁下了病，谁就在自己的 `onDeath` 里把记下的
    * (target, handle) 逐个摘干净 —— 层不会自己消失，core 也不替你扫场。
+   *
+   * 这条不受醉/毒影响：它是层的时长与清理记账，不是能力效果 —— 拦掉它，
+   * 醉着死掉的施加者就永远摘不掉自己的层（Architecture.md §7）。
    */
   releaseMalady(target: PlayerRef, handle: MaladyLayer): Promise<void>;
 
   /**
    * 净化：清掉目标身上这种病的所有层，谁下的都算；不带病名就整个清空。
    * 净化类保护技能用 —— 清的是别人的手笔，不设归属门槛。
+   *
+   * 醉/毒时由状态修饰层静默吞掉：净化的能力没生效，层原样留着。
    */
   purify(target: PlayerRef, malady?: Malady): Promise<void>;
 }

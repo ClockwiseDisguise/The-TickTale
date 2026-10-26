@@ -12,6 +12,7 @@ import type {
 } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+import { applyStatusModifiers } from '../status/apply-status-modifiers.js';
 
 /**
  * 白天事件总线上跑的事件（Architecture.md §5）。
@@ -35,8 +36,9 @@ export interface DayBusDeps {
   /**
    * 为一名玩家建出完整的 `PluginContext` —— 引擎接缝，与夜晚的
    * `NightContextBuilder`、死亡结算的 `DeathResolverDeps.buildContext` 同型。
-   * 上下文按拥有者当下的角色分（插件状态按 (座位, 角色) 作用域）；状态修饰层
-   * （Architecture.md §7）也从这里插进来。总线只管分发，不碰上下文的组装。
+   * 上下文按拥有者当下的角色分（插件状态按 (座位, 角色) 作用域）。只负责
+   * 拼装；状态修饰层（Architecture.md §7）由总线在把上下文交给钩子之前统一
+   * 套上，构建器不必也不应自己包装，免得套两层。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
 }
@@ -89,27 +91,42 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
       switch (event.type) {
         case 'nomination': {
           if (!hooks.onNomination) break;
-          await hooks.onNomination(await deps.buildContext(player), event);
+          await hooks.onNomination(
+            applyStatusModifiers(await deps.buildContext(player), player),
+            event,
+          );
           break;
         }
         case 'execution': {
           if (!hooks.onExecution) break;
-          await hooks.onExecution(await deps.buildContext(player), event);
+          await hooks.onExecution(
+            applyStatusModifiers(await deps.buildContext(player), player),
+            event,
+          );
           break;
         }
         case 'publicClaim': {
           if (!hooks.onPublicClaim) break;
-          await hooks.onPublicClaim(await deps.buildContext(player), event);
+          await hooks.onPublicClaim(
+            applyStatusModifiers(await deps.buildContext(player), player),
+            event,
+          );
           break;
         }
         case 'dawn': {
           if (!hooks.onDawn) break;
-          await hooks.onDawn(await deps.buildContext(player), event);
+          await hooks.onDawn(
+            applyStatusModifiers(await deps.buildContext(player), player),
+            event,
+          );
           break;
         }
         case 'dusk': {
           if (!hooks.onDusk) break;
-          await hooks.onDusk(await deps.buildContext(player), event);
+          await hooks.onDusk(
+            applyStatusModifiers(await deps.buildContext(player), player),
+            event,
+          );
           break;
         }
       }

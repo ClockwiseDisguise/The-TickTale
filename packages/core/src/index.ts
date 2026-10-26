@@ -20,6 +20,7 @@ export type {
 export {
   applyMalady,
   clearMaladies,
+  hasAnyMalady,
   hasMalady,
   maladyAlignment,
   maladyFor,

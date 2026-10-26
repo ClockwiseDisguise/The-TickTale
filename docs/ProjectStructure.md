@@ -108,6 +108,7 @@ packages/core/
 │  │  ├─ death-resolver.ts         # submit 入口：五阶段调度、连锁递归（frame 栈识别嵌套）
 │  │  ├─ death-intent.ts
 │  │  ├─ death-outcome.ts
+│  │  ├─ death-errors.ts           # DeathPipelineError（叶子模块，状态修饰层复用而不成环）
 │  │  └─ stages/
 │  │     ├─ collect-prevention.ts  # 阶段 1：收集阻止修饰（存活玩家的 deathImmunity，快照询问）
 │  │     ├─ arbitrate.ts           # 阶段 2：仲裁与穿透（pierce 使阻止无效，询问照常）

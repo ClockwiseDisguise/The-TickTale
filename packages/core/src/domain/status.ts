@@ -83,6 +83,11 @@ export function hasMalady(player: Player, malady: Malady): boolean {
   return player.status.layers.some((layer) => layer.applierAlignment === alignment);
 }
 
+/** 这个玩家身上有没有任意一种病（醉或毒）。 */
+export function hasAnyMalady(player: Player): boolean {
+  return hasMalady(player, 'drunk') || hasMalady(player, 'poisoned');
+}
+
 /** 一个座位的真实状态，还没套任何登记规则。 */
 export function statusOf(player: Player): PlayerStatus {
   return {

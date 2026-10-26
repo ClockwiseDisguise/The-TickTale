@@ -3,6 +3,7 @@ import { findPlayer } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import type { RoleId } from '../domain/role.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+import { applyStatusModifiers } from '../status/apply-status-modifiers.js';
 import type { NightContext } from './night-context.js';
 import type { NightControl } from './night-control.js';
 import type { NightScheduler } from './night-scheduler.js';
@@ -34,9 +35,8 @@ export interface NightContextRequest {
 /**
  * 建出"一条调度项跑起来时用的上下文"。
  *
- * 状态层（Architecture.md §7）也是从这里插进来的：拥有者醉了或中了毒，
- * 引擎就给返回的上下文套一层，让 `learn` 说假话、`query.status` 拿假答案、
- * `kill` / `protect` 悄悄失败，而动作代码毫无察觉。
+ * 只负责拼装；状态修饰层（Architecture.md §7）由 `runNight` 在把上下文
+ * 交给动作之前统一套上 —— 构建器不必也不应自己包装，免得套两层。
  */
 export type NightContextBuilder = (
   request: NightContextRequest,
@@ -58,8 +58,9 @@ export interface NightPipelineDeps {
  * 留到明天。
  *
  * "今晚早些时候死掉的人还要不要继续动"是宿主策略，归夜晚控制器管；
- * 管线不管这些，来一条跑一条（Architecture.md §4 连醉酒/中毒的拥有者都
- * 照跑不误，而半夜结算死亡是死亡管道的事，见 §6）。
+ * 管线不管这些，来一条跑一条（Architecture.md §4 连醉酒/中毒的拥有者都照跑
+ * 不误——他们照常做选择，只是拿到被状态修饰层替换过的上下文；半夜结算死亡
+ * 是死亡管道的事，见 §6）。
  */
 export async function runNight(
   state: GameState,
@@ -85,7 +86,7 @@ export async function runNight(
           nightNumber,
           night: control,
         });
-        await entry.run(context);
+        await entry.run(applyStatusModifiers(context, player));
       }
       entry = scheduler.takeNext();
     }

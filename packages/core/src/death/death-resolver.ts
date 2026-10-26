@@ -12,14 +12,11 @@ import type { ChainFrame } from './stages/chain-deaths.js';
 import { collectPreventions } from './stages/collect-prevention.js';
 import { applyDeath } from './stages/apply-death.js';
 import { runDeathTriggers } from './stages/death-triggers.js';
+import { DeathPipelineError } from './death-errors.js';
 
-/** Raised for a death intent against a seat no player occupies. */
-export class DeathPipelineError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'DeathPipelineError';
-  }
-}
+// 错误类住在叶子模块，状态修饰层要复用而不引入运行时环；这里继续转出，
+// 保持既有导入路径可用。
+export { DeathPipelineError } from './death-errors.js';
 
 export interface DeathResolverDeps {
   readonly registry: CharacterRegistry;
@@ -29,6 +26,10 @@ export interface DeathResolverDeps {
    * context's `kill` maps back onto `submit`: the host tags the acting ability
    * onto the intent (`source` + its own tags) and merges the plugin's
    * `KillOptions.tags`. Invoked per hook, only when the plugin declares one.
+   *
+   * 只负责拼装；状态修饰层（Architecture.md §7）由死亡管道在把上下文交给
+   * 钩子之前统一套上，判词类 passive 则直接跳过醉/毒的拥有者。构建器
+   * 不必也不应自己包装，免得套两层。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
 }
