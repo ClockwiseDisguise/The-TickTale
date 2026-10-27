@@ -29,8 +29,12 @@ function plugin(id: string, hooks: Partial<CharacterHooks> = {}): CharacterPlugi
 
 const ref = (seat: number, alive = true): PlayerRef => ({ seat, alive });
 
-function intent(target: number, tags: readonly DeathTag[] = []): DeathIntent {
-  return { target: ref(target), source: 'test' as AbilityRef, tags };
+function intent(
+  target: number,
+  tags: readonly DeathTag[] = [],
+  sourceSeat: number | null = null,
+): DeathIntent {
+  return { target: ref(target), source: 'test' as AbilityRef, sourceSeat, tags };
 }
 
 interface DeathHarness {
@@ -68,6 +72,7 @@ function deathHarness(state: GameState, plugins: readonly CharacterPlugin[]): De
         resolver.submit({
           target,
           source: 'test' as AbilityRef,
+          sourceSeat: options?.sourceSeat ?? player.seat,
           tags: options?.tags ?? [],
         }),
       revive: createRevivalActions(state).revive,
@@ -109,7 +114,7 @@ describe('death resolver', () => {
         visibility: { scope: 'storyteller' },
         source: { actor: 'engine' },
         type: 'death',
-        data: { seat: 1, tags: ['demon-ability'] },
+        data: { seat: 1, tags: ['demon-ability'], sourceSeat: null },
       },
     ]);
   });
@@ -223,13 +228,15 @@ describe('death resolver', () => {
     ]);
     const { resolver } = deathHarness(state, [ravenkeeper, b, c]);
 
-    await resolver.submit(intent(1, ['demon-ability']));
+    await resolver.submit(intent(1, ['demon-ability'], 2));
 
     expect(calls).toEqual(['ravenkeeper:onDeath', 'b:other:1', 'c:other:1']);
+    // The source seat reaches the deceased's onDeath and every living
+    // onOtherDeath listener alike.
     expect(events).toEqual([
-      { player: { seat: 1, alive: false }, tags: ['demon-ability'] },
-      { player: { seat: 1, alive: false }, tags: ['demon-ability'] },
-      { player: { seat: 1, alive: false }, tags: ['demon-ability'] },
+      { player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2 },
+      { player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2 },
+      { player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2 },
     ]);
   });
 
@@ -287,7 +294,9 @@ describe('death resolver', () => {
     expect(outcome).toEqual({
       actuallyDied: [{ seat: 1, alive: false }, { seat: 2, alive: false }],
       preventedBy: [],
-      chainTriggered: [{ target: { seat: 2, alive: true }, source: 'test', tags: [] }],
+      chainTriggered: [
+        { target: { seat: 2, alive: true }, source: 'test', sourceSeat: 2, tags: [] },
+      ],
     });
     expect(state.players[0]!.alive).toBe(false);
     expect(state.players[1]!.alive).toBe(false);
@@ -328,7 +337,9 @@ describe('death resolver', () => {
     expect(innerOutcome).toEqual({
       actuallyDied: [{ seat: 3, alive: false }, { seat: 4, alive: false }],
       preventedBy: [],
-      chainTriggered: [{ target: { seat: 4, alive: true }, source: 'test', tags: [] }],
+      chainTriggered: [
+        { target: { seat: 4, alive: true }, source: 'test', sourceSeat: 3, tags: [] },
+      ],
     });
     expect(outcome.actuallyDied).toEqual([
       { seat: 1, alive: false },
@@ -336,18 +347,23 @@ describe('death resolver', () => {
       { seat: 4, alive: false },
     ]);
     expect(outcome.chainTriggered).toEqual([
-      { target: { seat: 3, alive: true }, source: 'test', tags: ['demon-ability'] },
+      { target: { seat: 3, alive: true }, source: 'test', sourceSeat: 2, tags: ['demon-ability'] },
     ]);
   });
 
-  it('supports the mayor redirect: prevent plus a replacement death', async () => {
+  it('supports the mayor redirect: prevent plus a replacement death that keeps the original source', async () => {
     const calls: string[] = [];
+    const events: DeathEvent[] = [];
     const mayor = plugin('mayor', {
       passive: {
-        deathImmunity: async (ctx, subject) => {
-          if (subject.target.seat !== ctx.self.seat) return false;
+        deathImmunity: async (ctx, cause) => {
+          if (cause.target.seat !== ctx.self.seat) return false;
           calls.push('mayor:redirect');
-          await ctx.kill(ref(2), { tags: ['execution'] });
+          // 代死仍归因于原来的恶魔：来源与 demon-ability 一起显式带过去。
+          await ctx.kill(ref(2), {
+            tags: cause.tags,
+            sourceSeat: cause.sourceSeat ?? undefined,
+          });
           return true;
         },
       },
@@ -355,21 +371,33 @@ describe('death resolver', () => {
     const victim = plugin('victim', {
       onDeath: async (_ctx, event) => {
         calls.push(`victim:onDeath:${event.player.seat}`);
+        events.push(event);
       },
     });
     const state = testState('night', 0, [
       testPlayer(1, { role: 'mayor' }),
       testPlayer(2, { role: 'victim' }),
+      testPlayer(3, { role: 'imp', alignment: 'evil' }),
     ]);
     const { resolver } = deathHarness(state, [mayor, victim]);
 
-    const outcome = await resolver.submit(intent(1, ['demon-ability']));
+    const outcome = await resolver.submit(intent(1, ['demon-ability'], 3));
 
     expect(calls).toEqual(['mayor:redirect', 'victim:onDeath:2']);
+    expect(events).toEqual([
+      { player: { seat: 2, alive: false }, tags: ['demon-ability'], sourceSeat: 3 },
+    ]);
     expect(outcome).toEqual({
       actuallyDied: [{ seat: 2, alive: false }],
       preventedBy: [{ player: { seat: 1, alive: true }, plugin: 'mayor' }],
-      chainTriggered: [{ target: { seat: 2, alive: true }, source: 'test', tags: ['execution'] }],
+      chainTriggered: [
+        {
+          target: { seat: 2, alive: true },
+          source: 'test',
+          sourceSeat: 3,
+          tags: ['demon-ability'],
+        },
+      ],
     });
     expect(state.players[0]!.alive).toBe(true);
     expect(state.players[1]!.alive).toBe(false);
@@ -387,7 +415,12 @@ describe('death resolver', () => {
 
     // A stale reference claiming the seat is alive changes nothing: the seat
     // is the identity, the record is read fresh.
-    const stale = await resolver.submit({ target: ref(3, true), source: 'test' as AbilityRef, tags: [] });
+    const stale = await resolver.submit({
+      target: ref(3, true),
+      source: 'test' as AbilityRef,
+      sourceSeat: null,
+      tags: [],
+    });
     expect(stale).toEqual({ actuallyDied: [], preventedBy: [], chainTriggered: [] });
 
     // As a chain the submission is still recorded, it just kills nobody.
@@ -406,7 +439,7 @@ describe('death resolver', () => {
     const outcome = await h2.resolver.submit(intent(1));
     expect(outcome.actuallyDied).toEqual([{ seat: 1, alive: false }]);
     expect(outcome.chainTriggered).toEqual([
-      { target: { seat: 3, alive: false }, source: 'test', tags: [] },
+      { target: { seat: 3, alive: false }, source: 'test', sourceSeat: 2, tags: [] },
     ]);
   });
 
@@ -472,8 +505,8 @@ describe('death resolver', () => {
     await resolver.submit(intent(1));
 
     expect(state.log.entries.map((entry) => [entry.seq, entry.type, entry.data])).toEqual([
-      [1, 'death', { seat: 1, tags: [] }],
-      [2, 'death', { seat: 4, tags: ['pierce'] }],
+      [1, 'death', { seat: 1, tags: [], sourceSeat: null }],
+      [2, 'death', { seat: 4, tags: ['pierce'], sourceSeat: 3 }],
     ]);
     expect(
       state.log.entries.every(

@@ -24,8 +24,9 @@ export interface DeathResolverDeps {
    * Builds the full `PluginContext` for one seat — the engine seam, same shape
    * as the night pipeline's context builder (Architecture.md §6). The built
    * context's `kill` maps back onto `submit`: the host tags the acting ability
-   * onto the intent (`source` + its own tags) and merges the plugin's
-   * `KillOptions.tags`. Invoked per hook, only when the plugin declares one.
+   * onto the intent (`source`, the submitter's seat, and its own tags), then
+   * merges the plugin's `KillOptions` (`tags`, optional `sourceSeat` override).
+   * Invoked per hook, only when the plugin declares one.
    *
    * 只负责拼装；状态修饰层（Architecture.md §7）由死亡管道在把上下文交给
    * 钩子之前统一套上，判词类 passive 则直接跳过醉/毒的拥有者。构建器
@@ -92,7 +93,11 @@ export function createDeathResolver(
               source: { actor: 'engine' },
               visibility: { scope: 'storyteller' },
               type: 'death',
-              data: { seat: target.seat, tags: [...intent.tags] },
+              data: {
+                seat: target.seat,
+                tags: [...intent.tags],
+                sourceSeat: intent.sourceSeat,
+              },
             });
             // Stage 4; chains submitted here re-enter `submit` and land on
             // this frame via `absorbChain` as they complete.

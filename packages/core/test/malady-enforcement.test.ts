@@ -253,6 +253,7 @@ describe('malady enforcement: silent abilities are not consulted', () => {
     const outcome = await resolver.submit({
       target: { seat: 1, alive: true },
       source: 'test' as AbilityRef,
+      sourceSeat: null,
       tags: ['demon-ability'],
     });
 
@@ -275,6 +276,7 @@ describe('malady enforcement: silent abilities are not consulted', () => {
     const outcome = await resolver.submit({
       target: { seat: 1, alive: true },
       source: 'test' as AbilityRef,
+      sourceSeat: null,
       tags: ['demon-ability'],
     });
 
@@ -394,6 +396,7 @@ describe('malady enforcement: day and death hooks are wrapped', () => {
     await resolver.submit({
       target: { seat: 1, alive: true },
       source: 'test' as AbilityRef,
+      sourceSeat: null,
       tags: ['demon-ability'],
     });
 

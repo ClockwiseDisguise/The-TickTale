@@ -36,10 +36,16 @@ export interface DawnEvent {}
 /** `onDusk` 的事件载荷，同 `DawnEvent`。 */
 export interface DuskEvent {}
 
-/** 插件能看到的死亡通知；到底是谁下的手，不告诉你。 */
+/**
+ * 插件能看到的死亡通知。
+ *
+ * `sourceSeat` 是发起这次死亡的能力主人；引擎/说书人直接下刀（含处决）
+ * 为 null。只给座位，不给角色/阵营 —— 那些走 `query.truePerceive`。
+ */
 export interface DeathEvent {
   readonly player: PlayerRef;
   readonly tags: readonly DeathTag[];
+  readonly sourceSeat: number | null;
 }
 
 /**

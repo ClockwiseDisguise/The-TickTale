@@ -72,10 +72,18 @@ export interface ChooseContext {
 
 export interface KillOptions {
   /**
-   * 额外的死亡标签。是谁动的手，宿主自己会标。
+   * 额外的死亡标签。是谁动的手，宿主默认标成提交者自己。
    * 比如处决致死，就这样请求：`kill(target, { tags: ['execution'] })`。
    */
   readonly tags?: readonly DeathTag[];
+
+  /**
+   * 覆盖这次死亡的来源座位。默认由宿主填 `ctx.self.seat`；
+   * 代死/转嫁类能力（镇长）要把死亡仍归因于原来源时，显式传原意图的
+   * `sourceSeat`。不给 null 的入口——「没有玩家来源」只属于引擎/说书人
+   * 直接下刀那条路。
+   */
+  readonly sourceSeat?: number;
 }
 
 export interface ProtectOptions {

@@ -13,5 +13,15 @@ export type DeathTag = // 这个人是怎么死的
 export interface DeathIntent {
   readonly target: PlayerRef;
   readonly source: AbilityRef;
+  /**
+   * 这次死亡由谁的能力发起：提交意图的玩家座位。
+   * 引擎/说书人直接下刀（含处决）时为 null。
+   *
+   * 只给座位，不给角色/阵营 —— 角色真相照旧走 `query.truePerceive`。
+   * 代死类能力要让死亡仍归因于原来源时，提交替死时显式覆盖
+   * （`KillOptions.sourceSeat`）；来源不做隐式继承，免得月之子式的
+   * 新起因被算到当初杀他的恶魔头上。
+   */
+  readonly sourceSeat: number | null;
   readonly tags: readonly DeathTag[];
 }
