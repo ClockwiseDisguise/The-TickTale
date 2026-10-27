@@ -8,7 +8,7 @@ import { nightHarness, testPlayer, testState } from './night-test-kit.js';
 
 function pluginWith(
   id: string,
-  spec: { firstNightOrder?: number; order?: number },
+  spec: { firstNightOrder?: number; order?: number; actsWhileDead?: boolean },
   hooks: { onFirstNight?: NightAction; onNight?: NightAction } = {},
 ): CharacterPlugin {
   return {
@@ -16,6 +16,7 @@ function pluginWith(
     team: 'townsfolk',
     ...(spec.firstNightOrder !== undefined ? { firstNightOrder: spec.firstNightOrder } : {}),
     ...(spec.order !== undefined ? { order: spec.order } : {}),
+    ...(spec.actsWhileDead !== undefined ? { actsWhileDead: spec.actsWhileDead } : {}),
     hooks,
   };
 }
@@ -220,5 +221,149 @@ describe('runNight', () => {
 
     await expect(runNight(game, harness)).rejects.toBeInstanceOf(NightScheduleError);
     expect(calls).toEqual(['early:onFirstNight']);
+  });
+
+  it('skips a player killed before their slot', async () => {
+    const calls: string[] = [];
+    const game = testState('night', 0, [
+      testPlayer(1, { role: 'killer' }),
+      testPlayer(2, { role: 'victim' }),
+    ]);
+    const harness = nightHarness(game, [
+      pluginWith('killer', { firstNightOrder: 10 }, {
+        onFirstNight: async () => {
+          calls.push('killer:onFirstNight');
+          game.players[1]!.alive = false;
+        },
+      }),
+      pluginWith('victim', { firstNightOrder: 20 }, {
+        onFirstNight: recorder('victim', 'onFirstNight', calls),
+      }),
+    ]);
+
+    await runNight(game, harness);
+
+    expect(calls).toEqual(['killer:onFirstNight']);
+    expect(harness.requests.map((request) => request.owner.seat)).toEqual([1]);
+  });
+
+  it('keeps running a killed player whose role declares actsWhileDead', async () => {
+    const calls: string[] = [];
+    const game = testState('night', 0, [
+      testPlayer(1, { role: 'killer' }),
+      testPlayer(2, { role: 'revenant' }),
+    ]);
+    const harness = nightHarness(game, [
+      pluginWith('killer', { firstNightOrder: 10 }, {
+        onFirstNight: async () => {
+          calls.push('killer:onFirstNight');
+          game.players[1]!.alive = false;
+        },
+      }),
+      pluginWith('revenant', { firstNightOrder: 20, actsWhileDead: true }, {
+        onFirstNight: recorder('revenant', 'onFirstNight', calls),
+      }),
+    ]);
+
+    await runNight(game, harness);
+
+    expect(calls).toEqual(['killer:onFirstNight', 'revenant:onFirstNight']);
+    expect(harness.requests.map((request) => request.owner.alive)).toEqual([true, false]);
+  });
+
+  it('does not run a player who is already dead without actsWhileDead', async () => {
+    const calls: string[] = [];
+    const game = testState('night', 0, [
+      testPlayer(1, { role: 'deceased', alive: false }),
+    ]);
+    const harness = nightHarness(game, [
+      pluginWith('deceased', { firstNightOrder: 10 }, {
+        onFirstNight: recorder('deceased', 'onFirstNight', calls),
+      }),
+    ]);
+
+    await runNight(game, harness);
+
+    expect(calls).toEqual([]);
+    expect(harness.requests).toEqual([]);
+  });
+
+  it('runs a player who is already dead when the role declares actsWhileDead', async () => {
+    const calls: string[] = [];
+    const game = testState('night', 0, [
+      testPlayer(1, { role: 'revenant', alive: false }),
+    ]);
+    const harness = nightHarness(game, [
+      pluginWith('revenant', { firstNightOrder: 10, actsWhileDead: true }, {
+        onFirstNight: recorder('revenant', 'onFirstNight', calls),
+      }),
+    ]);
+
+    await runNight(game, harness);
+
+    expect(calls).toEqual(['revenant:onFirstNight']);
+    expect(harness.requests[0]?.owner.alive).toBe(false);
+  });
+
+  it('drops an inserted action when its owner dies before the slot', async () => {
+    const calls: string[] = [];
+    const game = testState('night', 0, [
+      testPlayer(1, { role: 'inserter' }),
+      testPlayer(2, { role: 'killer' }),
+    ]);
+    const harness = nightHarness(game, [
+      pluginWith('inserter', { firstNightOrder: 10 }, {
+        onFirstNight: async (ctx: NightContext) => {
+          calls.push('inserter:onFirstNight');
+          await ctx.night.insert(
+            recorder('inserter:inserted', 'onFirstNight', calls),
+            { order: 50 },
+          );
+        },
+      }),
+      pluginWith('killer', { firstNightOrder: 20 }, {
+        onFirstNight: async () => {
+          calls.push('killer:onFirstNight');
+          game.players[0]!.alive = false;
+        },
+      }),
+    ]);
+
+    await runNight(game, harness);
+
+    expect(calls).toEqual(['inserter:onFirstNight', 'killer:onFirstNight']);
+  });
+
+  it('keeps an inserted action when its owner’s role declares actsWhileDead', async () => {
+    const calls: string[] = [];
+    const game = testState('night', 0, [
+      testPlayer(1, { role: 'inserter' }),
+      testPlayer(2, { role: 'killer' }),
+    ]);
+    const harness = nightHarness(game, [
+      pluginWith('inserter', { firstNightOrder: 10, actsWhileDead: true }, {
+        onFirstNight: async (ctx: NightContext) => {
+          calls.push('inserter:onFirstNight');
+          await ctx.night.insert(
+            recorder('inserter:inserted', 'onFirstNight', calls),
+            { order: 50 },
+          );
+        },
+      }),
+      pluginWith('killer', { firstNightOrder: 20 }, {
+        onFirstNight: async () => {
+          calls.push('killer:onFirstNight');
+          game.players[0]!.alive = false;
+        },
+      }),
+    ]);
+
+    await runNight(game, harness);
+
+    expect(calls).toEqual([
+      'inserter:onFirstNight',
+      'killer:onFirstNight',
+      'inserter:inserted:onFirstNight',
+    ]);
   });
 });

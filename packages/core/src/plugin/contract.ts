@@ -33,6 +33,7 @@ const CHARACTER_FIELDS: readonly string[] = [
   'team',
   'order',
   'firstNightOrder',
+  'actsWhileDead',
   'hooks',
   'setup',
 ];
@@ -61,6 +62,7 @@ export type CharacterContractIssueCode =
   | 'duplicate-id'
   | 'invalid-team'
   | 'invalid-order'
+  | 'invalid-acts-while-dead'
   | 'unscheduled-hook'
   | 'invalid-hook'
   | 'unexpected-hook'
@@ -256,6 +258,15 @@ function validateCharacterAt(
 
   validateOrderField(value, 'order', path, issues);
   validateOrderField(value, 'firstNightOrder', path, issues);
+
+  if (value.actsWhileDead !== undefined && typeof value.actsWhileDead !== 'boolean') {
+    add(
+      issues,
+      `${path}.actsWhileDead`,
+      'invalid-acts-while-dead',
+      'actsWhileDead must be a boolean',
+    );
+  }
 
   if (value.hooks === undefined) {
     add(issues, `${path}.hooks`, 'missing-field', 'hooks is required');

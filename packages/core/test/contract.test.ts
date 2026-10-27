@@ -64,6 +64,22 @@ describe('validateCharacterContract', () => {
       hooks: { onNight: async () => {} },
     };
     expect(validateCharacterContract(zeroOrderActor).ok).toBe(true);
+
+    const revenant: CharacterPlugin = {
+      id: 'revenant',
+      team: 'townsfolk',
+      order: 40,
+      actsWhileDead: true,
+      hooks: { onNight: async () => {} },
+    };
+    expect(validateCharacterContract(revenant).ok).toBe(true);
+  });
+
+  it('rejects a non-boolean actsWhileDead', () => {
+    for (const actsWhileDead of [0, 'true', null, {}]) {
+      const result = validateCharacterContract({ ...washerwoman, actsWhileDead });
+      expect(codes(result)).toEqual(['invalid-acts-while-dead']);
+    }
   });
 
   it('rejects non-objects, empty ids and invalid teams', () => {

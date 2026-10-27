@@ -21,6 +21,9 @@ export interface NightControl {
    * 就把那个人的真实角色漏出去了。
    *
    * 想插到一个已经过去的时段？宿主会直接拒绝。
+   *
+   * 发起者在时段到达前死亡、且角色没声明 `actsWhileDead` 时，这段行动
+   * 不会执行（Architecture.md §4）。
    */
   insert(action: NightAction, options: NightInsertOptions): void;
 

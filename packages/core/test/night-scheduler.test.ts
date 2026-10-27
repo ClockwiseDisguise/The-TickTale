@@ -13,6 +13,8 @@ interface RoleSpec {
   order?: number;
   /** 首夜的时段。 */
   firstNightOrder?: number;
+  /** "即使你已死亡"的夜晚行动资格。 */
+  actsWhileDead?: boolean;
 }
 
 function plug(id: string, spec: RoleSpec): CharacterPlugin {
@@ -21,6 +23,7 @@ function plug(id: string, spec: RoleSpec): CharacterPlugin {
     team: 'townsfolk',
     ...(spec.firstNightOrder !== undefined ? { firstNightOrder: spec.firstNightOrder } : {}),
     ...(spec.order !== undefined ? { order: spec.order } : {}),
+    ...(spec.actsWhileDead !== undefined ? { actsWhileDead: spec.actsWhileDead } : {}),
     hooks: {
       ...(spec.firstNightOrder !== undefined ? { onFirstNight: async () => {} } : {}),
       ...(spec.order !== undefined ? { onNight: async () => {} } : {}),
@@ -84,6 +87,24 @@ describe('base table', () => {
     ]);
   });
 
+  it('keeps a dead player whose role declares actsWhileDead', () => {
+    const { scheduler } = schedulerFor(
+      'night',
+      0,
+      [p(1, 'undying', false), p(2, 'deceased', false), p(3, 'living')],
+      {
+        undying: { firstNightOrder: 10, actsWhileDead: true },
+        deceased: { firstNightOrder: 20 },
+        living: { firstNightOrder: 30 },
+      },
+    );
+
+    expect(drain(scheduler)).toEqual([
+      [1, 'undying', 'role', 10],
+      [3, 'living', 'role', 30],
+    ]);
+  });
+
   it('other nights: reads the regular order column instead', () => {
     const { scheduler } = schedulerFor('night', 1, [
       p(1, 'late'),
@@ -110,6 +131,47 @@ describe('base table', () => {
     );
 
     expect(drain(scheduler).map(([seat]) => seat)).toEqual([1, 3]);
+  });
+});
+
+describe('death before the slot', () => {
+  it('skips a dead owner’s entry and advances the cursor', () => {
+    const { game, scheduler } = schedulerFor('night', 0, [p(1, 'early'), p(2, 'late')], {
+      early: { firstNightOrder: 10 },
+      late: { firstNightOrder: 40 },
+    });
+
+    expect(scheduler.takeNext()?.owner.seat).toBe(1);
+    game.players[1]!.alive = false;
+
+    expect(scheduler.takeNext()).toBeUndefined();
+    // 被跳过的时段也算过去了：不能再往那里插东西。
+    expect(() => scheduler.controlFor(1, 'early').insert(noOp, { order: 30 })).toThrow(
+      NightScheduleError,
+    );
+  });
+
+  it('keeps the entry when the role declares actsWhileDead', () => {
+    const { game, scheduler } = schedulerFor('night', 0, [p(1, 'early'), p(2, 'undying')], {
+      early: { firstNightOrder: 10 },
+      undying: { firstNightOrder: 40, actsWhileDead: true },
+    });
+
+    expect(scheduler.takeNext()?.owner.seat).toBe(1);
+    game.players[1]!.alive = false;
+
+    expect(scheduler.takeNext()?.owner.seat).toBe(2);
+  });
+
+  it('skips an inserted action whose owner died before its slot', () => {
+    const { game, scheduler } = schedulerFor('night', 0, [p(1, 'a'), p(2, 'b')], {
+      a: { firstNightOrder: 20 },
+      b: { firstNightOrder: 40 },
+    });
+    scheduler.controlFor(1, 'a').insert(noOp, { order: 50 });
+    game.players[0]!.alive = false;
+
+    expect(drain(scheduler)).toEqual([[2, 'b', 'role', 40]]);
   });
 });
 
@@ -318,6 +380,34 @@ describe('rescheduleAfterRoleChange', () => {
     expect(() => scheduler.rescheduleAfterRoleChange(1)).not.toThrow();
 
     expect(drain(scheduler)).toEqual([]);
+  });
+
+  it('does not schedule a dead player into a new role', () => {
+    const { game, scheduler } = schedulerFor('night', 0, [p(1, 'early'), p(2, 'victim', false)], {
+      early: { firstNightOrder: 10 },
+      victim: { firstNightOrder: 50 },
+      imp: { firstNightOrder: 66 },
+    });
+
+    scheduler.takeNext(); // 指针停在 10
+    setRole(game, 2, 'imp');
+    scheduler.rescheduleAfterRoleChange(2);
+
+    expect(drain(scheduler)).toEqual([]);
+  });
+
+  it('schedules a dead player into a new role that declares actsWhileDead', () => {
+    const { game, scheduler } = schedulerFor('night', 0, [p(1, 'early'), p(2, 'victim', false)], {
+      early: { firstNightOrder: 10 },
+      victim: { firstNightOrder: 50 },
+      revenant: { firstNightOrder: 70, actsWhileDead: true },
+    });
+
+    scheduler.takeNext(); // 指针停在 10
+    setRole(game, 2, 'revenant');
+    scheduler.rescheduleAfterRoleChange(2);
+
+    expect(drain(scheduler)).toEqual([[2, 'revenant', 'role', 70]]);
   });
 });
 

@@ -1,8 +1,9 @@
 import type { GameState } from '../domain/game-state.js';
-import { alivePlayers, findPlayer, isFirstNight } from '../domain/game-state.js';
+import { findPlayer, isFirstNight } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import type { RoleId } from '../domain/role.js';
 import type { PlayerRef } from '../perception/player-ref.js';
+import type { CharacterPlugin } from '../plugin/character-plugin.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { NightAction } from '../plugin/hooks.js';
 import type { NightControl, NightInsertOptions } from './night-control.js';
@@ -45,6 +46,10 @@ export interface NightScheduler {
    * 排序规则：`order` 小的先跑；`order` 一样，先插进来的先跑。
    * 取完之后，"指针"会挪到这条动作的时段 —— 之后 `insert` 判断"时段是不是
    * 已经过去了"，看的就是这个指针。表空了就返回 `undefined`。
+   *
+   * 从排表到轮到他之间，拥有者可能已经死了：死者的条目在这里被跳过
+   * （角色声明了 `actsWhileDead` 的除外）。跳过的条目照样推进指针 ——
+   * 那个时段已经过去了。显式 `insert` 的条目同样受这条门控。
    */
   takeNext(): ScheduledAction | undefined;
 
@@ -101,15 +106,18 @@ interface PendingEntry {
 /**
  * 造一个夜晚调度器，并把今晚的初始表铺好。
  *
- * 铺法：每个还活着的玩家，按他现在的角色占一个时段。
- * 首夜读角色的 `firstNightOrder`，其他夜晚读 `order`。
+ * 铺法：每个还活着的玩家，按他现在的角色占一个时段；声明了
+ * `actsWhileDead` 的角色即使已经死了也照样占 —— "即使你已死亡"的能力
+ * 仍在管线里（Architecture.md §4）。首夜读角色的 `firstNightOrder`，
+ * 其他夜晚读 `order`。
  *
  * 有三种情况会被跳过：
  * - 这个角色今晚没有时段；
  * - 这个角色今晚没有对应的钩子；
  * - 注册表里根本没有这个角色。
  *
- * 死人不走这张表，他们靠自己角色的 `onDeath` 钩子行动（Architecture.md §4）。
+ * 没声明 `actsWhileDead` 的死者不走这张表，他们靠自己角色的 `onDeath`
+ * 钩子行动（Architecture.md §4）。
  */
 export function createNightScheduler(
   state: GameState,
@@ -135,9 +143,13 @@ export function createNightScheduler(
     }
   };
 
-  for (const player of alivePlayers(state)) {
+  /** 玩家此刻该不该在夜晚管线里：活着，或者角色声明了"即使已死亡"仍行动。 */
+  const mayAct = (player: Player, plugin: CharacterPlugin | undefined): boolean =>
+    player.alive || plugin?.actsWhileDead === true;
+
+  for (const player of state.players) {
     const plugin = registry.get(player.role);
-    if (!plugin) continue;
+    if (!plugin || !mayAct(player, plugin)) continue;
     const order = firstNight ? plugin.firstNightOrder : plugin.order;
     const run = firstNight ? plugin.hooks.onFirstNight : plugin.hooks.onNight;
     if (order === undefined || !run) continue;
@@ -157,7 +169,7 @@ export function createNightScheduler(
    */
   const enqueueRoleFor = (player: Player): void => {
     const plugin = registry.get(player.role);
-    if (!plugin) return;
+    if (!plugin || !mayAct(player, plugin)) return;
     const order = firstNight ? plugin.firstNightOrder : plugin.order;
     if (order === undefined || order <= cursor) return;
     const run = firstNight ? plugin.hooks.onFirstNight : plugin.hooks.onNight;
@@ -245,10 +257,12 @@ export function createNightScheduler(
     },
 
     takeNext(): ScheduledAction | undefined {
-      const next = queue.shift();
-      if (next) {
+      for (let next = queue.shift(); next; next = queue.shift()) {
         cursor = next.action.order;
-        return next.action;
+        const player = findPlayer(state, next.action.owner.seat);
+        if (player && mayAct(player, registry.get(next.action.role))) {
+          return next.action;
+        }
       }
       return undefined;
     },
