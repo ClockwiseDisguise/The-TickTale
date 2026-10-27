@@ -1,0 +1,461 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-27T14:03:38.215Z",
+  "title": "Design System: The TickTale",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "墨蓝底",
+        "tonalRamp": [
+          "oklch(15.00% 0.0318 264.66)",
+          "oklch(26.43% 0.0318 264.66)",
+          "oklch(37.86% 0.0318 264.66)",
+          "oklch(49.29% 0.0318 264.66)",
+          "oklch(60.71% 0.0318 264.66)",
+          "oklch(72.14% 0.0318 264.66)",
+          "oklch(83.57% 0.0318 264.66)",
+          "oklch(95.00% 0.0318 264.66)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "墨蓝面板",
+        "tonalRamp": [
+          "oklch(15.00% 0.0367 261.80)",
+          "oklch(26.43% 0.0367 261.80)",
+          "oklch(37.86% 0.0367 261.80)",
+          "oklch(49.29% 0.0367 261.80)",
+          "oklch(60.71% 0.0367 261.80)",
+          "oklch(72.14% 0.0367 261.80)",
+          "oklch(83.57% 0.0367 261.80)",
+          "oklch(95.00% 0.0367 261.80)"
+        ]
+      },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "抬升墨蓝",
+        "tonalRamp": [
+          "oklch(15.00% 0.0447 262.88)",
+          "oklch(26.43% 0.0447 262.88)",
+          "oklch(37.86% 0.0447 262.88)",
+          "oklch(49.29% 0.0447 262.88)",
+          "oklch(60.71% 0.0447 262.88)",
+          "oklch(72.14% 0.0447 262.88)",
+          "oklch(83.57% 0.0447 262.88)",
+          "oklch(95.00% 0.0447 262.88)"
+        ]
+      },
+      "surface-soft": {
+        "role": "neutral",
+        "displayName": "柔和墨蓝",
+        "tonalRamp": [
+          "oklch(15.00% 0.0356 260.71)",
+          "oklch(26.43% 0.0356 260.71)",
+          "oklch(37.86% 0.0356 260.71)",
+          "oklch(49.29% 0.0356 260.71)",
+          "oklch(60.71% 0.0356 260.71)",
+          "oklch(72.14% 0.0356 260.71)",
+          "oklch(83.57% 0.0356 260.71)",
+          "oklch(95.00% 0.0356 260.71)"
+        ]
+      },
+      "gold": {
+        "role": "secondary",
+        "displayName": "旧金",
+        "tonalRamp": [
+          "oklch(15.00% 0.0866 80.56)",
+          "oklch(26.43% 0.0866 80.56)",
+          "oklch(37.86% 0.0866 80.56)",
+          "oklch(49.29% 0.0866 80.56)",
+          "oklch(60.71% 0.0866 80.56)",
+          "oklch(72.14% 0.0866 80.56)",
+          "oklch(83.57% 0.0866 80.56)",
+          "oklch(95.00% 0.0866 80.56)"
+        ]
+      },
+      "gold-bright": {
+        "role": "secondary",
+        "displayName": "明亮旧金",
+        "tonalRamp": [
+          "oklch(15.00% 0.0804 80.04)",
+          "oklch(26.43% 0.0804 80.04)",
+          "oklch(37.86% 0.0804 80.04)",
+          "oklch(49.29% 0.0804 80.04)",
+          "oklch(60.71% 0.0804 80.04)",
+          "oklch(72.14% 0.0804 80.04)",
+          "oklch(83.57% 0.0804 80.04)",
+          "oklch(95.00% 0.0804 80.04)"
+        ]
+      },
+      "gold-soft": {
+        "role": "secondary",
+        "displayName": "柔和旧金",
+        "tonalRamp": [
+          "oklch(15.00% 0.0406 79.30)",
+          "oklch(26.43% 0.0406 79.30)",
+          "oklch(37.86% 0.0406 79.30)",
+          "oklch(49.29% 0.0406 79.30)",
+          "oklch(60.71% 0.0406 79.30)",
+          "oklch(72.14% 0.0406 79.30)",
+          "oklch(83.57% 0.0406 79.30)",
+          "oklch(95.00% 0.0406 79.30)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "暗红动作色",
+        "tonalRamp": [
+          "oklch(15.00% 0.1258 11.78)",
+          "oklch(26.43% 0.1258 11.78)",
+          "oklch(37.86% 0.1258 11.78)",
+          "oklch(49.29% 0.1258 11.78)",
+          "oklch(60.71% 0.1258 11.78)",
+          "oklch(72.14% 0.1258 11.78)",
+          "oklch(83.57% 0.1258 11.78)",
+          "oklch(95.00% 0.1258 11.78)"
+        ]
+      },
+      "accent-hover": {
+        "role": "primary",
+        "displayName": "暗红悬停色",
+        "tonalRamp": [
+          "oklch(15.00% 0.1368 11.46)",
+          "oklch(26.43% 0.1368 11.46)",
+          "oklch(37.86% 0.1368 11.46)",
+          "oklch(49.29% 0.1368 11.46)",
+          "oklch(60.71% 0.1368 11.46)",
+          "oklch(72.14% 0.1368 11.46)",
+          "oklch(83.57% 0.1368 11.46)",
+          "oklch(95.00% 0.1368 11.46)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "暖白正文",
+        "tonalRamp": [
+          "oklch(15.00% 0.0144 84.58)",
+          "oklch(26.43% 0.0144 84.58)",
+          "oklch(37.86% 0.0144 84.58)",
+          "oklch(49.29% 0.0144 84.58)",
+          "oklch(60.71% 0.0144 84.58)",
+          "oklch(72.14% 0.0144 84.58)",
+          "oklch(83.57% 0.0144 84.58)",
+          "oklch(95.00% 0.0144 84.58)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "灰蓝说明",
+        "tonalRamp": [
+          "oklch(15.00% 0.0252 267.88)",
+          "oklch(26.43% 0.0252 267.88)",
+          "oklch(37.86% 0.0252 267.88)",
+          "oklch(49.29% 0.0252 267.88)",
+          "oklch(60.71% 0.0252 267.88)",
+          "oklch(72.14% 0.0252 267.88)",
+          "oklch(83.57% 0.0252 267.88)",
+          "oklch(95.00% 0.0252 267.88)"
+        ]
+      },
+      "subtle": {
+        "role": "neutral",
+        "displayName": "灰蓝辅助",
+        "tonalRamp": [
+          "oklch(15.00% 0.0334 263.44)",
+          "oklch(26.43% 0.0334 263.44)",
+          "oklch(37.86% 0.0334 263.44)",
+          "oklch(49.29% 0.0334 263.44)",
+          "oklch(60.71% 0.0334 263.44)",
+          "oklch(72.14% 0.0334 263.44)",
+          "oklch(83.57% 0.0334 263.44)",
+          "oklch(95.00% 0.0334 263.44)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "墨蓝分隔线",
+        "tonalRamp": [
+          "oklch(15.00% 0.0392 263.08)",
+          "oklch(26.43% 0.0392 263.08)",
+          "oklch(37.86% 0.0392 263.08)",
+          "oklch(49.29% 0.0392 263.08)",
+          "oklch(60.71% 0.0392 263.08)",
+          "oklch(72.14% 0.0392 263.08)",
+          "oklch(83.57% 0.0392 263.08)",
+          "oklch(95.00% 0.0392 263.08)"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "错误粉红",
+        "tonalRamp": [
+          "oklch(15.00% 0.1199 13.05)",
+          "oklch(26.43% 0.1199 13.05)",
+          "oklch(37.86% 0.1199 13.05)",
+          "oklch(49.29% 0.1199 13.05)",
+          "oklch(60.71% 0.1199 13.05)",
+          "oklch(72.14% 0.1199 13.05)",
+          "oklch(83.57% 0.1199 13.05)",
+          "oklch(95.00% 0.1199 13.05)"
+        ]
+      },
+      "success": {
+        "role": "tertiary",
+        "displayName": "成功青绿",
+        "tonalRamp": [
+          "oklch(15.00% 0.0689 172.06)",
+          "oklch(26.43% 0.0689 172.06)",
+          "oklch(37.86% 0.0689 172.06)",
+          "oklch(49.29% 0.0689 172.06)",
+          "oklch(60.71% 0.0689 172.06)",
+          "oklch(72.14% 0.0689 172.06)",
+          "oklch(83.57% 0.0689 172.06)",
+          "oklch(95.00% 0.0689 172.06)"
+        ]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "警示金",
+        "tonalRamp": [
+          "oklch(15.00% 0.0949 81.64)",
+          "oklch(26.43% 0.0949 81.64)",
+          "oklch(37.86% 0.0949 81.64)",
+          "oklch(49.29% 0.0949 81.64)",
+          "oklch(60.71% 0.0949 81.64)",
+          "oklch(72.14% 0.0949 81.64)",
+          "oklch(83.57% 0.0949 81.64)",
+          "oklch(95.00% 0.0949 81.64)"
+        ]
+      },
+      "blue": {
+        "role": "tertiary",
+        "displayName": "角色灰蓝",
+        "tonalRamp": [
+          "oklch(15.00% 0.0683 254.80)",
+          "oklch(26.43% 0.0683 254.80)",
+          "oklch(37.86% 0.0683 254.80)",
+          "oklch(49.29% 0.0683 254.80)",
+          "oklch(60.71% 0.0683 254.80)",
+          "oklch(72.14% 0.0683 254.80)",
+          "oklch(83.57% 0.0683 254.80)",
+          "oklch(95.00% 0.0683 254.80)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "brand": {
+        "displayName": "品牌",
+        "purpose": "英文品牌标识；仅 Dumbledor 随应用打包。"
+      },
+      "body": {
+        "displayName": "正文",
+        "purpose": "中文操作和阅读。"
+      },
+      "label": {
+        "displayName": "字段标签",
+        "purpose": "表单标签。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "menu",
+        "value": "0 14px 36px #050c20a6",
+        "purpose": "桌面个人菜单。"
+      },
+      {
+        "name": "menu-mobile",
+        "value": "0 -10px 60px #050c20d9",
+        "purpose": "手机底部个人菜单。"
+      },
+      {
+        "name": "toast",
+        "value": "0 8px 30px #060d1e85",
+        "purpose": "浮动反馈。"
+      },
+      {
+        "name": "entry-rest",
+        "value": "0 4px 12px #070e191c",
+        "purpose": "账号入口卡片。"
+      },
+      {
+        "name": "entry-hover",
+        "value": "0 12px 28px #070e1966",
+        "purpose": "入口悬停。"
+      },
+      {
+        "name": "seat",
+        "value": "0 4px 15px #0003",
+        "purpose": "圆桌座位。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "button",
+        "value": "160ms ease",
+        "purpose": "背景、描边与颜色。"
+      },
+      {
+        "name": "field",
+        "value": "150ms ease",
+        "purpose": "字段描边。"
+      },
+      {
+        "name": "card",
+        "value": "180ms ease",
+        "purpose": "入口卡片变换、边框和阴影。"
+      },
+      {
+        "name": "seat-position",
+        "value": "left .25s, top .25s",
+        "purpose": "容器尺寸变更后座位重新定位。"
+      },
+      {
+        "name": "voting",
+        "value": "1.2s ease-in-out infinite",
+        "purpose": "投票座位脉冲；减少动态效果时改为静态轮廓。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "game-phone-max",
+        "value": "540px"
+      },
+      {
+        "name": "header-phone-max",
+        "value": "600px"
+      },
+      {
+        "name": "account-stack-max",
+        "value": "767px"
+      },
+      {
+        "name": "game-stack-max",
+        "value": "900px"
+      },
+      {
+        "name": "account-compact-max",
+        "value": "1050px"
+      },
+      {
+        "name": "game-compact-max",
+        "value": "1150px"
+      },
+      {
+        "name": "wide-min",
+        "value": "1500px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "主要按钮",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "从基础按钮样式提取；游戏区域另有更紧凑尺寸。",
+      "html": "<button type=\"button\" class=\"ds-button ds-button-primary\">再来一局</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:42px;padding:.65rem 1.15rem;border:1px solid transparent;border-radius:7px;font-family:'Segoe UI','Microsoft YaHei','PingFang SC',sans-serif;font-size:.94rem;font-weight:600;text-decoration:none;cursor:pointer;transition:background 160ms ease,border-color 160ms ease,color 160ms ease}.ds-button:focus-visible{outline:2px solid var(--gold-bright,#e7c68f);outline-offset:4px}.ds-button:disabled{cursor:not-allowed;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-button{transition-duration:.01ms}}.ds-button-primary{background:var(--accent,#9d3f50);color:#fff7f5}.ds-button-primary:hover:not(:disabled){background:var(--accent-hover,#b64d60)}"
+    },
+    {
+      "name": "次按钮",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "从基础按钮样式提取；游戏区域另有更紧凑尺寸。",
+      "html": "<button type=\"button\" class=\"ds-button ds-button-secondary\">解散房间</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:42px;padding:.65rem 1.15rem;border:1px solid transparent;border-radius:7px;font-family:'Segoe UI','Microsoft YaHei','PingFang SC',sans-serif;font-size:.94rem;font-weight:600;text-decoration:none;cursor:pointer;transition:background 160ms ease,border-color 160ms ease,color 160ms ease}.ds-button:focus-visible{outline:2px solid var(--gold-bright,#e7c68f);outline-offset:4px}.ds-button:disabled{cursor:not-allowed;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-button{transition-duration:.01ms}}.ds-button-secondary{background:var(--surface-raised,#253148);color:var(--text,#eee9df);border-color:#53617a}.ds-button-secondary:hover:not(:disabled){background:#303d54;border-color:var(--gold-soft,#74654d)}"
+    },
+    {
+      "name": "透明按钮",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "从基础按钮样式提取；游戏区域另有更紧凑尺寸。",
+      "html": "<button type=\"button\" class=\"ds-button ds-button-ghost\">取消</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:42px;padding:.65rem 1.15rem;border:1px solid transparent;border-radius:7px;font-family:'Segoe UI','Microsoft YaHei','PingFang SC',sans-serif;font-size:.94rem;font-weight:600;text-decoration:none;cursor:pointer;transition:background 160ms ease,border-color 160ms ease,color 160ms ease}.ds-button:focus-visible{outline:2px solid var(--gold-bright,#e7c68f);outline-offset:4px}.ds-button:disabled{cursor:not-allowed;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-button{transition-duration:.01ms}}.ds-button-ghost{background:transparent;border-color:var(--line,#354055);color:var(--muted,#b8bfd0)}.ds-button-ghost:hover:not(:disabled){color:var(--text,#eee9df);background:var(--surface-raised,#253148)}"
+    },
+    {
+      "name": "危险按钮",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "从基础按钮样式提取；游戏区域另有更紧凑尺寸。",
+      "html": "<button type=\"button\" class=\"ds-button ds-button-danger\">确认离开</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:42px;padding:.65rem 1.15rem;border:1px solid transparent;border-radius:7px;font-family:'Segoe UI','Microsoft YaHei','PingFang SC',sans-serif;font-size:.94rem;font-weight:600;text-decoration:none;cursor:pointer;transition:background 160ms ease,border-color 160ms ease,color 160ms ease}.ds-button:focus-visible{outline:2px solid var(--gold-bright,#e7c68f);outline-offset:4px}.ds-button:disabled{cursor:not-allowed;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-button{transition-duration:.01ms}}.ds-button-danger{background:#623140;color:#ffd6db;border-color:#995060}.ds-button-danger:hover:not(:disabled){background:#78404c}"
+    },
+    {
+      "name": "输入字段",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "标签、输入和辅助说明保持关联。",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">房间名称</span><input class=\"ds-input\" placeholder=\"输入房间名称\" aria-describedby=\"ds-field-hint\"><span class=\"ds-field-hint\" id=\"ds-field-hint\">为这次故事取个名字</span></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:.45rem;font-family:var(--font-body, sans-serif);color:var(--text,#eee9df)}.ds-field-label{font-size:.9rem;font-weight:500}.ds-input{width:100%;min-width:0;min-height:44px;padding:.65rem .8rem;color:var(--text,#eee9df);background:#121c2d;border:1px solid #45516a;border-radius:6px;font:inherit;caret-color:var(--gold-bright,#e7c68f);transition:border-color 150ms ease}.ds-input::placeholder{color:#97a2b9;opacity:1}.ds-input:focus-visible{outline:2px solid var(--gold-bright,#e7c68f);outline-offset:1px}.ds-input:disabled{opacity:.55;cursor:not-allowed}.ds-field-hint{font-size:.8rem;line-height:1.5;color:var(--muted,#b8bfd0)}@media(prefers-reduced-motion:reduce){.ds-input{transition-duration:.01ms}}"
+    },
+    {
+      "name": "游戏页签",
+      "kind": "nav",
+      "refersTo": "game-tab-active",
+      "description": "活动页签使用内容面板底色，并遮住下方接缝。",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\" aria-label=\"房间信息\"><button type=\"button\" class=\"ds-tab ds-active\" role=\"tab\" aria-selected=\"true\">对局状态</button><button type=\"button\" class=\"ds-tab\" role=\"tab\" aria-selected=\"false\">剧本信息</button></div><div class=\"ds-tab-panel\">对局状态</div>",
+      "css": ".ds-tabs{display:flex;align-items:end;gap:4px;min-height:45px;padding:0 8px}.ds-tab{display:flex;align-items:center;justify-content:center;gap:8px;position:relative;padding:14px 22px 13px;background:transparent;color:#9da7b8;border:1px solid transparent;border-bottom:0;border-radius:7px 7px 0 0;font:13px var(--font-body,sans-serif);white-space:nowrap;cursor:pointer}.ds-tab.ds-active{color:#d6bb88;background:#1c2638;border-color:#394253;z-index:1}.ds-tab.ds-active:after{position:absolute;content:\"\";height:1px;background:#1c2638;bottom:-1px;left:0;right:0}.ds-tab:focus-visible{outline:2px solid #d8b776;outline-offset:4px}.ds-tab-panel{background:#1c2638;border:1px solid #394253;border-radius:7px;padding:28px;color:#eee9df;font:15px var(--font-body,sans-serif)}"
+    },
+    {
+      "name": "身份标记",
+      "kind": "chip",
+      "refersTo": "identity-badge",
+      "description": "说书人使用旧金标记；玩家有灰蓝变体。",
+      "html": "<span class=\"ds-badge\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11\"/></svg>说书人</span>",
+      "css": ".ds-badge{display:inline-flex;align-items:center;gap:7px;border:1px solid #4b4336;color:#ceb784;background:#c7a56a0b;border-radius:4px;padding:6px 10px;font:11px var(--font-body,sans-serif)}.ds-badge svg{flex-shrink:0}"
+    },
+    {
+      "name": "通用面板",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "资料和表单使用的墨蓝容器；此示例采用资料详情的内边距。",
+      "html": "<section class=\"ds-panel\"><h2 class=\"ds-panel-title\">个人资料</h2><p class=\"ds-panel-copy\">管理你的钟楼身份。</p></section>",
+      "css": ".ds-panel{background:var(--surface,#1c2638);border:1px solid var(--line,#354055);border-radius:var(--radius,12px);padding:28px 32px;color:var(--text,#eee9df);font-family:var(--font-body,sans-serif)}.ds-panel-title{font-size:1.2rem;line-height:1.4;margin:0}.ds-panel-copy{font-size:.78rem;line-height:1.6;color:var(--muted,#b8bfd0);margin:.4rem 0 0}"
+    },
+    {
+      "name": "密集圆桌座位",
+      "kind": "custom",
+      "description": "等弧长圆桌中的单个座位，展示名字和角色；此预览使用已有的首字回退，不引用图片。",
+      "html": "<div class=\"ds-seat-position\"><button type=\"button\" class=\"ds-seat\" aria-label=\"1号座，雾灯，共情者\"><span class=\"ds-seat-monogram\" aria-hidden=\"true\">共</span></button><span class=\"ds-seat-name\"><span class=\"ds-seat-number\">01</span> 雾灯</span><span class=\"ds-seat-role\">共情者</span></div>",
+      "css": ".ds-seat-position{display:flex;align-items:center;flex-direction:column;width:94px;font-family:var(--font-body,sans-serif)}.ds-seat{display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#2b374c,#182337);border:1px solid #596175;border-radius:50%;width:46px;height:46px;padding:0;box-shadow:0 4px 15px #0003;color:#ddd5c5;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s}.ds-seat:hover:not(:disabled){transform:scale(1.06);border-color:#c7a56a}.ds-seat:focus-visible{outline:2px solid #d8b776;outline-offset:4px}.ds-seat:disabled{opacity:.3;cursor:not-allowed}.ds-seat-monogram{font-family:SimSun,serif;font-size:23px;color:#b9c5d8}.ds-seat-name{display:flex;gap:3px;margin-top:5px;max-width:90px;font-size:12px;line-height:1.35;color:#e3dfd5}.ds-seat-number{font-family:Georgia,serif;font-size:10px;color:#8994a7}.ds-seat-role{font-size:11px;line-height:1.35;margin-top:2px;color:#9cbce5}@media(prefers-reduced-motion:reduce){.ds-seat{transition:none}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "深色钟楼圆桌",
+    "overview": "墨蓝工作台承托玩家座位、角色图标和阶段操作；旧金突出身份、选择与重点，暗红用于主要动作及危险语境。用户确认的钟楼主题以现有角色图、钟楼版画和 Dumbledor 品牌字体呈现。\n\n这是已实现界面的记录，依据 `apps/web/src/styles/{base,account,game}.css`、共享组件及最终桌面/手机截图；具体页面方向见 `docs/ui/frontend.md`。文档记录可复用事实，不把当前样式中的每个特例变成新规范。图像来源清单见 `.impeccable/asset-provenance.json`。",
+    "keyCharacteristics": [
+      "深色分层表面与细描边。",
+      "中文操作文本配合有限的钟楼品牌表现。",
+      "连续的页签与面板、可联动的圆桌座位。",
+      "旧金选择状态与暗红主要操作。"
+    ],
+    "rules": [
+      {
+        "name": "The Action and Selection Rule",
+        "body": "暗红标示主要动作，旧金描边和环形反馈标示当前选择；操作文案始终保留。",
+        "section": "colors"
+      },
+      {
+        "name": "The Brand Boundary Rule",
+        "body": "Dumbledor 保持在品牌位置，操作、说明和玩家身份保持中文可读字体。",
+        "section": "typography"
+      },
+      {
+        "name": "The Connected Panel Rule",
+        "body": "活动页签延续内容面板的底色与边框，保持同一容器的视觉关系。",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** 复用墨蓝表面、旧金选择状态与暗红主动作之间的角色分工。",
+      "**Do** 在窄屏保留静态与动态两个逻辑面板，并维持目标选择联动。",
+      "**Do** 为密集圆桌保留名字与角色文字空间，并保留键盘焦点和减少动态效果处理。",
+      "**Do** 沿用仓库现有角色与钟楼图像，记录真实来源；缺失专用角色图时使用明确的文字回退。"
+    ],
+    "donts": [
+      "**Don't** 用颜色或动画作为状态的唯一说明。",
+      "**Don't** 把品牌字体扩展为中文操作正文。",
+      "**Don't** 将当前极小的装饰性说明、英文眉题/卡片引题或系统回退显示字体复制为新页面规范。"
+    ]
+  }
+}

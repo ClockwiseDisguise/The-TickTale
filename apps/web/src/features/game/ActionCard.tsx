@@ -1,0 +1,32 @@
+import { useEffect, useState } from 'react';
+import { Check, Eye, Moon, Shield, Sparkles, Target } from 'lucide-react';
+import { MODE_NAMES, roleById } from './catalog';
+import type { Command, NightAction, RoomSnapshot } from './model';
+import type { BeginSelection } from './StaticPanels';
+import { Clock, RoleIcon } from './StaticPanels';
+
+export type SendCommand = (command: Command, message?: string) => boolean;
+export function ActionCard({ action, snapshot, begin, send, host, now }: { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: number }) {
+  const [players, setPlayers] = useState(action.targets); const [roles, setRoles] = useState(action.roleTargets); const [information, setInformation] = useState(action.result ?? '');
+  useEffect(() => { setPlayers(action.targets); setRoles(action.roleTargets); setInformation(action.result ?? ''); }, [action.id, action.stage, action.result, action.targets, action.roleTargets]);
+  const role = roleById(action.roleId); const roleName = action.roleId === '__minions' ? '爪牙信息' : action.roleId === '__demon' ? '恶魔伪装角色' : role?.name;
+  const actor = snapshot.seats.find(seat => seat.id === action.actorId);
+  const selectPlayers = () => begin({ kind: 'players', count: action.targetCount, eligible: action.eligiblePlayers, title: `选择 ${action.targetCount} 名玩家`, complete: setPlayers });
+  const selectRoles = () => begin({ kind: 'roles', count: action.roleCount, eligible: action.eligibleRoles, title: `选择 ${action.roleCount} 个角色`, complete: setRoles });
+  return <section className={`action-card ${action.status === 'delegated' ? 'action-card--delegated' : ''}`}>
+    <div className="section-heading"><div><span className="eyebrow">{action.status === 'delegated' ? '说书人托管' : action.trigger ?? MODE_NAMES[action.mode]}</span><h3>{host ? `${roleName} · ${actor?.name}` : '你的行动'}</h3></div><RoleIcon role={role} size={52} /></div>
+    {role && <p className="ability-description">{role.text}</p>}
+    {action.deadline && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} label="本次行动剩余" />}
+    {action.stage === 'offer' && <div className="game-stack"><p>剩余次数：<strong>{action.remainingUses ?? role?.limit ?? 1}</strong>（每局限 {role?.limit ?? 1} 次）。现在使用，还是留待之后？</p><div className="button-row"><button className="button button--primary" onClick={() => send({ type: 'offer', yes: true })}>使用能力</button><button className="button button--secondary" onClick={() => send({ type: 'offer', yes: false })}>放弃（保留次数）</button></div></div>}
+    {action.stage === 'choose' && <div className="game-stack">
+      {action.targetCount > 0 && <button className="selection-slot" onClick={selectPlayers}><Target size={22} /><span><strong>{players.length ? players.map(id => `${snapshot.seats.find(seat => seat.id === id)?.number}号 ${snapshot.seats.find(seat => seat.id === id)?.name}`).join('、') : `选择 ${action.targetCount} 名玩家`}</strong><small>在左侧座位圆环中选择 · {players.length}/{action.targetCount}</small></span></button>}
+      {action.roleCount > 0 && <button className="selection-slot" onClick={selectRoles}><Sparkles size={22} /><span><strong>{roles.length ? roles.map(id => roleById(id)?.name).join('、') : `选择 ${action.roleCount} 个角色`}</strong><small>在剧本信息中选择 · {roles.length}/{action.roleCount}</small></span></button>}
+      <button className="button button--primary button--wide" disabled={players.length !== action.targetCount || roles.length !== action.roleCount} onClick={() => send({ type: 'submitAction', ids: players, roleIds: roles })}><Check size={16} />{action.mode === 'M3' ? '确认行动' : '确认选择'}</button>
+    </div>}
+    {action.stage === 'decision' && (host ? <div className="game-stack">
+      {(action.targets.length > 0 || action.roleTargets.length > 0) && <p className="choice-summary">玩家选择：{action.targets.map(id => snapshot.seats.find(seat => seat.id === id)?.name).join('、')} {action.roleTargets.map(id => roleById(id)?.name).join('、')}</p>}
+      {['M1', 'M2', 'M5'].includes(action.mode) ? <><div className={`game-callout ${action.canAdjust ? 'game-callout--warning' : ''}`}><Shield size={17} /><span>{action.canAdjust ? '此玩家醉酒或中毒，可以调整收到的信息。' : '此玩家健康，信息只读。核对后发送。'}</span></div><label className="field"><span>将发送给玩家的信息</span><textarea value={information} readOnly={!action.canAdjust} onChange={event => setInformation(event.target.value)} rows={3} /></label>{action.canAdjust && <details><summary>原始正确信息</summary><p>{action.result}</p></details>}<button className="button button--primary" onClick={() => send({ type: 'resolve', text: information })}>发送{action.canAdjust && information !== action.result ? '调整后的' : ''}信息</button></> : action.mode === 'M6' ? <><p>生成本地演示状态的只读魔典快照。仅发送给当前角色持有者。</p><button className="button button--primary" onClick={() => send({ type: 'resolve' })}><Eye size={17} />发送魔典快照</button></> : <><p className="muted">审核目标、保护及特殊情况后裁定。醉酒/中毒能力不生效，限次仍会消耗。</p><div className="button-row"><button className="button button--primary" onClick={() => send({ type: 'resolve', yes: true })}>确认生效</button><button className="button button--secondary" onClick={() => send({ type: 'resolve', yes: false })}>否决效果</button></div></>}
+    </div> : <div className="game-waiting"><Moon size={24} /><p>选择已提交，等待说书人决策…</p><button className="button button--ghost demo-control" onClick={() => send({ type: 'demoResolve' })}>演示：模拟说书人回复</button></div>)}
+    {action.stage === 'information' && <div className="received-information"><span className="eyebrow">{action.mode === 'M6' ? '魔典情报' : '你获得了信息'}</span>{action.grimoire ? <div className="grimoire-grid">{action.grimoire.map(item => <article key={item.seat}><strong>{item.seat}号 · {item.name}</strong><span>{item.role}</span><small>{item.faction === 'good' ? '善良' : '邪恶'} · {item.states.join(' / ')}</small></article>)}</div> : <p className="information-result">{action.result}</p>}<button className="button button--primary" onClick={() => send({ type: 'ack' })}>知道了</button></div>}
+  </section>;
+}
