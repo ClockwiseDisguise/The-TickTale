@@ -81,7 +81,7 @@ packages/core/
 │  │
 │  ├─ plugin/                      # 角色插件机制
 │  │  ├─ character-plugin.ts       # CharacterPlugin 接口
-│  │  ├─ hooks.ts                  # NightAction、DeathTrigger、DayListener 等
+│  │  ├─ hooks.ts                  # NightAction、DeathTrigger、AbilityLostTrigger、DayListener 等
 │  │  ├─ plugin-context.ts         # ctx：learn / log / choose / kill / revive / protect / night / state
 │  │  ├─ plugin-registry.ts        # 注册表，按 id / 阵营 / 行动值查找
 │  │  ├─ plugin-state.ts           # usesRemaining 与角色私有状态
@@ -141,7 +141,7 @@ packages/core/
 │  ├─ rules/
 │  │  ├─ setup.ts                  # 阵营配比、[+1 外来者] 等设置调整
 │  │  ├─ win-condition.ts
-│  │  ├─ role-change.ts            # 麻脸巫婆、方古、红唇女郎等角色转换
+│  │  ├─ role-change.ts            # 换角色宿主入口（已落地）：旧角色 onAbilityLost → 改写 Player.role → 回调夜晚重排
 │  │  ├─ traveler.ts
 │  │  └─ game-end.ts
 │  │

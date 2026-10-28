@@ -51,8 +51,8 @@ import { StatusQueryError } from './status-resolver.js';
  * 直白。`PluginContext` / `QueryContext` 的每个键都必须在文件底部归类，
  * 新增动词却没归类时编译期断言直接失败，"默认透传"的静默回归被堵住。
  *
- * 接线位置：core 在夜晚管线、白天总线、死亡触发把上下文交给动作/钩子之前
- * 统一套这一层；上下文构建器只管拼装，不再负责包装。
+ * 接线位置：core 在夜晚管线、白天总线、死亡触发与换角色入口把上下文交给
+ * 动作/钩子之前统一套这一层；上下文构建器只管拼装，不再负责包装。
  */
 export function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C {
   if (!hasAnyMalady(owner)) {

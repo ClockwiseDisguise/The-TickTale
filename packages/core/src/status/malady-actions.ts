@@ -45,8 +45,9 @@ export interface MaladyActions {
  *
  * 归属规则是"谁下谁摘"：插件下的层一律记自己的座位和施加那一刻的阵营
  * 快照；下给了谁也由插件自己记（`ctx.state` 里存下 target + handle），
- * 时间型时限在自己钩子里摘、死了在自己的 `onDeath` 里逐个摘干净 ——
- * core 不替插件全场扫描。`applierSeat: null` 是说书人代施的宿主专用
+ * 时间型时限在自己钩子里摘、能力失效时在自己的 `onAbilityLost` 里逐个摘
+ * 干净 —— 死亡由死亡管道自动调用，换角色由 `changePlayerRole` 在让位前
+ * 调用，core 不替插件全场扫描。`applierSeat: null` 是说书人代施的宿主专用
  * 路径 —— 插件想下"施加者死了还得接着生效"的病（心上人被杀那一类），
  * 让宿主去下，时长也归宿主管，不然死了的插件再没机会摘它。
  *

@@ -85,6 +85,7 @@ interface CharacterPlugin {
     onFirstNight?: NightAction;        // 首夜
     onNight?: NightAction;             // 除首夜外的每个夜晚
     onDeath?: DeathTrigger;            // 自己死亡时
+    onAbilityLost?: AbilityLostTrigger; // 能力失效（死亡或换角色），收掉自己留下的持续效果
     onOtherDeath?: DeathListener;      // 别人死亡时（祖母、送葬者）
     onNomination?: DayListener;        // 白天提名事件
     onExecution?: DayListener;         // 白天处决事件
@@ -244,6 +245,14 @@ async function runNight(state: GameState) {
 - 新角色的行动槽位今晚**尚未到达**（首夜查 `firstNightOrder`，其余夜查 `order`）：宿主自动插入新角色的行动，该玩家当晚**再次行动**，行动上下文按新角色构建（含新角色的插件状态）。玩家已经死亡时，只有新角色声明了 `actsWhileDead` 才补。
 - 新槽位**已经过去**：当晚不补，从下个夜晚起按新角色行动。
 
+**换角色的宿主入口与旧角色收尾**——所有按当前角色查表的分发（夜晚调度、白天总线、死亡触发、`onStatusQuery`、`passive`）在 `Player.role` 改写后立刻落到新角色；旧角色的钩子不再被调用。因此宿主必须经 `changePlayerRole`（`rules/role-change.ts`）换角，不能直接给 `Player.role` 赋值：
+
+1. 先用**旧角色**的上下文调用旧插件的 `onAbilityLost`（`reason: 'roleChange'`）—— 病层、保护、登记这些持续效果由能力自己在这里收掉；换角不跑 `onDeath`（人没死），清理不能只写在死亡钩子里。
+2. 再写 `Player.role`，新角色从下一次分发起接管。
+3. 最后回调宿主；夜晚里接到 `NightScheduler.rescheduleAfterRoleChange`，按新角色补行动（规则见上）。
+
+能力失效钩子照常套状态修饰层：旧角色醉/毒时钩子仍会跑，`releaseMalady` / `log` 这类记账动词照常生效。
+
 **`ctx.night`（`NightControl`）**——只作用于当前夜晚，不跨夜：
 
 ```ts
@@ -292,7 +301,7 @@ interface DayBus {
 
 插件在 `hooks.onNomination` 等地方声明的处理器，在注册时会被自动挂到总线上。
 
-白天到夜晚的切换顺序已拍板：**处决结算 → `onDusk`（只对还活着的角色分发）→ 进入夜晚**；`onDawn` 在夜晚结算完、进入白天时分发，同样只对活着的角色 —— 死人身上自己下的层已在 `onDeath` 里清理过（见第 7 节），没有必要再被唤醒。这两个钩子和白天事件一样由宿主分发，core 不内置分发器。
+白天到夜晚的切换顺序已拍板：**处决结算 → `onDusk`（只对还活着的角色分发）→ 进入夜晚**；`onDawn` 在夜晚结算完、进入白天时分发，同样只对活着的角色 —— 死人身上自己下的层已在 `onAbilityLost` 里清理过（见第 7 节），没有必要再被唤醒。这两个钩子和白天事件一样由宿主分发，core 不内置分发器。
 
 ### 举例
 
@@ -350,11 +359,11 @@ const slayer: CharacterPlugin = {
 
 线上投票采用**指针计票**，规则拍板如下，作为 `day/voting.ts` 的验收标准（与官方规则的差异均已注明）：
 
-- **提名**：存活玩家随时发起（命令面），每人每天限提名一次、不得提名自己（沿用官方默认）。提名事实落定即 emit `nomination`。
+- **提名**：存活玩家随时发起（命令面）。已拍板的限制：每名玩家每天只能**发起**一次提名、只能**被提名**一次，且不得提名自己。提名事实落定即 emit `nomination`。
 - **指针计票**：指针从**被提名者**座位起，按座位序顺时针扫**完整一圈**、不早停——即使赞成票已过门槛也走完全场，再统一判定。线上实现为**投票开始时一次性为全部有资格座位开立玩家决策点**（提前决定要求决定入口先于指针存在，不能逐座开点）：`DecisionGateway` 挂起、答案按 `decisionId` 旁路注入，与夜晚 `ctx.choose` 同一条等待管道。**没有弃票这个动作，也没有弃票这个状态**——座位只有"投了"与"没投"两态：投票是主动动作，"没投"只是尚无投票记录；投了之后、指针转到该座位之前可**撤销**，撤销后仍可再投，指针到达前两态自由翻转、到达时定格当下状态。core 只见指针经过时定格的投票状态，不见时钟；超时未操作无需任何注入，保持"没投"即可。
 - **可见性：投了即时可见，指针经过定格**：玩家投出赞成票的瞬间，其他人就看到"他投了"，撤销同样即时可见；没投票的座位对外只有一个状态——"没投"，不存在也不需要区分"还没决定"与"决定弃票"。指针经过前可投、可撤、可再投，指针经过即**定格**——此后不可再改，定格时在账的票逐条公开落账（Logging.md 开放问题 4 的逐票公开），被撤销的票未被定格、不落条目。定格前的实时投票状态是进行中投票的会话状态，经投影实时广播，投票结束即消散；日志与复盘事件流只留定格后的逐票条目（顺序即指针顺序）。翻转过程与操作顺序对 core 不可见，确定性不受影响。
 - **死人票**：死者保留投票权。每个座位**一次死亡获得一张一次性死人票**：**票被计数时消耗**——指针经过定格、票在账上才算计数，撤销发生在定格之前、未被计数不消耗（若定为"投出即消耗"，投了再撤会把死人票白烧掉，撤销对死者就没有意义）。票数落权威 `Player.votes` 记录（已落地）：开局 `Infinity`（活人想投就投），死亡管道落实死亡时置 1，票被计数时消耗（`Infinity - 1` 仍是 `Infinity`，活人投票天然不消耗，消耗逻辑随 `voting.ts` 落地）。复活把 `votes` 翻回 `Infinity`，与 `alive` 对称翻转（§6"复活只改生死"指角色、阵营与病层），死人票的授予只发生在死亡管道一处——复活后再死重新置 1，"复活可重置"由此自动成立。指针扫过每个座位，但只为有资格者建决策点：存活玩家一律询问；死者仅当死人票未消耗（`votes > 0`）时询问，已消耗者没有投票入口，定格即"没投"。官方"终局三人群死人可投票"的特例由一次性死人票规则取代。
-- **计票与门槛**：转完整一圈后统一判定——赞成票**严格超过存活玩家数的一半**即通过；分母沿用官方只数存活玩家，死人票不改变门槛（如需调整请在实现前改这条）。每票在指针经过时**逐条公开落账**（Logging.md 开放问题 4 由此拍板为逐票公开）。
+- **计票与门槛**：转完整一圈后统一判定——赞成票**大于或等于存活玩家数的一半，且不得与其他人同为最多**即通过；分母沿用官方只数存活玩家，死人票不改变门槛。每票在指针经过时**逐条公开落账**（Logging.md 开放问题 4 由此拍板为逐票公开）。
 - **处决**：通过后由命令层向死亡结算管道提交 `kill(target, { tags: ['execution'] })`，阻止与仲裁（和平主义者、魔鬼代言人）照走五阶段，结果当场公开宣布。每天最多处决一人（官方默认）。
 
 ### 为什么不用中间件
@@ -411,6 +420,7 @@ const slayer: CharacterPlugin = {
        │ ─ 祖母 (如果目标是孙子，祖母也死)     │
        │ ─ 月之子 (公开选择一名玩家)           │
        │ ─ 呆瓜 (公开选择一名玩家)             │
+       │ ─ 死者的 onAbilityLost (收尾)          │
        └─────────────────┬───────────────────┘
                          ↓
        ┌─────────────────────────────────────┐
@@ -443,7 +453,7 @@ interface DeathOutcome {
 - **阶段 1（收集阻止）**：向每一名**存活**玩家的 `passive.deathImmunity` 逐个询问，ctx 为该玩家自己的上下文，钩子按 `(ctx.self, intent.target, intent.tags, intent.sourceSeat)` 自行判断——士兵判目标是自己加标签含 `demon-ability`，茶艺师判目标是受保护的邻居。**醉/毒的玩家不被询问**：这是不需要玩家选择的静默能力，按 §7 的唯一标准直接不生效（茶艺师不保护、镇长不代死）；不询问也不建上下文。询问集合在收集开始时快照：连锁死亡中途带走的玩家仍会被问到（记录是活对象，上下文照实读出 `alive: false`）。镇长式**代死**不设专门机制：passive 返回 `true` 阻止本次意图，同时在钩子里经 `ctx.kill` 提交替死意图——替死作为连锁走完整管道（先决定再应答，async 钩子可表达"可能"）。钩子从原 intent 读到 `sourceSeat` 与 tags；要按规则把死亡仍归因于原来源（贤者/唱诗男孩看的是"杀死你的那个恶魔"），提交替死时显式带上 `sourceSeat: cause.sourceSeat` 与 `tags: cause.tags`——来源不做隐式继承，月之子式的新起因才不会被算到当初杀他的恶魔头上。穿透意图也照常询问（见阶段 2）。
 - **阶段 2（仲裁）**：`pierce` 标签（刺客式"即使因为任何原因让他不会死亡"）**使阻止无效但不跳过询问**——免疫照常被逐个询问，钩子与其副作用和正常免疫不可分辨，玩家无法从询问流程分辨穿透与被尊重的免疫（与 §4"醉酒玩家仍被唤醒"同一防泄露原则）；仲裁无视阻止结果，目标死亡，`preventedBy` 为空。代死类阻止由插件自查 pierce 标签决定是否提交替死：穿透下替死不会取代原目标死亡，再提交只会多死一人。
 - **阶段 3（执行死亡）**：死亡真值就是 `Player.alive = false`；死亡时点与原因不落状态（意图 tags 与引擎事件日志承载）。对已死玩家提交 kill 是彻底的空操作——不询问、不触发、不构建上下文，返回空 outcome；意图按座位号解析权威记录，`PlayerRef` 快照的 `alive` 字段不参与判断。
-- **阶段 4（死亡触发）**：先死者的 `onDeath`，再其余玩家的 `onOtherDeath`（座位序）。受众为"死亡发生时存活"的玩家快照：连锁死亡在轮到之前带走某玩家，他仍会收到通知（他响应的死亡发生时他还活着）。`DeathEvent` 携带死亡后快照 `{ seat, alive: false }`、意图 tags 与 `sourceSeat`（引擎/说书人直接下刀为 `null`）。
+- **阶段 4（死亡触发）**：先死者的 `onDeath`，随后死者的 `onAbilityLost`（`reason: 'death'`，收掉能力留下的持续效果），再其余玩家的 `onOtherDeath`（座位序）。受众为"死亡发生时存活"的玩家快照：连锁死亡在轮到之前带走某玩家，他仍会收到通知（他响应的死亡发生时他还活着）。`DeathEvent` 携带死亡后快照 `{ seat, alive: false }`、意图 tags 与 `sourceSeat`（引擎/说书人直接下刀为 `null`）。
 - **阶段 5（连锁死亡）**：没有独立的连锁 pass。阶段 1/4 期间经 `ctx.kill` 提交的意图**当场递归**走完整管道（`kill` 返回该意图的 `DeathOutcome`，插件可读），父结算用 frame 记录直接子意图，并把子 outcome 的全部死亡拼进自己的时间线。聚合规则：`actuallyDied` 是按时间序的全量死亡（含传递连锁）；`preventedBy` 只描述本次意图自身的阻止（连锁的阻止在其各自 outcome 里）；`chainTriggered` 只列直接子意图，更深的链沿子 outcome 逐层可见。对已死玩家的连锁提交仍计入 `chainTriggered`，只是不产生死亡。
 
 **引擎接缝**：`DeathContextBuilder`（与夜晚的 `NightContextBuilder` 同型）由引擎组装完整 `PluginContext`；其中 `ctx.kill(target, opts)` 映射为 `submit({ target, source, sourceSeat: opts.sourceSeat ?? ctx.self.seat, tags: [...宿主能力标签, ...opts.tags] })`——宿主把发起能力自身的标签（如恶魔的 `demon-ability`）和提交者座位加在意图上，插件只补额外标签；代死类能力用 `opts.sourceSeat` 显式覆盖来源。`source`（`AbilityRef`）对管道不透明，管道不读它。
@@ -452,7 +462,7 @@ interface DeathOutcome {
 
 复活**不走五阶段管道**：没有可阻止、可仲裁的阶段，也没有连锁，所以 core 只提供一次权威翻面（`core/revival/`）。`ctx.revive(target)` 按座位号现读权威记录——目标已死就把 `Player.alive` 翻回 `true`，并追加一条 storyteller 日志 `revival { seat }`；目标本来就活着则是彻底空操作（不记日志、不回调），与 `kill` 对已死者的空操作对称。`PlayerRef` 的 `alive` 快照不参与判断。
 
-复活只改生死：角色、阵营与病层原样保留（死亡时该清的层已由施加方在 `onDeath` 里清过），复活者之后可以再次死亡。唯一跟着 `alive` 一起翻转的是可用票数（§5"死人票"）：复活把 `Player.votes` 翻回 `Infinity` —— 活人票数无限，再死时由死亡管道重新置 1。谁有资格复活、目标是不是镇民这类条件由调用方插件自己判断（信任模型与 `kill` 一致）。
+复活只改生死：角色、阵营与病层原样保留（死亡时该清的层已由施加方在 `onAbilityLost` 里清过），复活者之后可以再次死亡。唯一跟着 `alive` 一起翻转的是可用票数（§5"死人票"）：复活把 `Player.votes` 翻回 `Infinity` —— 活人票数无限，再死时由死亡管道重新置 1。谁有资格复活、目标是不是镇民这类条件由调用方插件自己判断（信任模型与 `kill` 一致）。
 
 夜晚里宿主经 `createRevivalActions` 的 `onRevived` 回调把复活接到 `NightControl.awaken`：按复活者当前角色，把今晚尚未到达的角色动作补回行动表；时段已经过去就当晚不补，从下一晚起正常行动（第 4 节）。`onDawn` / `onDusk` 与白天事件由宿主按"分发时存活"过滤，复活者自动重新进入这些通道，core 不需要额外分发器。不新增"复活时"钩子：当前官方角色里没有依赖该触发的能力，日志与宿主宣告足以承载复活事实。
 
@@ -472,10 +482,11 @@ Middleware 链难以表达"每条意图独立走完全程"，管道 + 每阶段�
 "死亡时"能力的触发顺序也需要定义。建议：
 
 1. 先触发**死者自己的**能力（守鸦人、贤者、月之子、呆瓜）
-2. 再触发**其他人的**响应能力（祖母、农夫、罂粟种植者、心上人、理发师、瘟疫医生）
-3. 最后处理**连锁死亡**（递归回到阶段 1）
+2. 再调用死者的 `onAbilityLost`，收掉能力留下的持续效果（病层、保护、登记……）
+3. 再触发**其他人的**响应能力（祖母、农夫、罂粟种植者、心上人、理发师、瘟疫医生）
+4. 最后处理**连锁死亡**（递归回到阶段 1）
 
-这个顺序保证了"死者先知道自己死了，再触发别人的响应"，符合规则书的叙述顺序。
+这个顺序保证了"死者先知道自己死了、做完死亡时能力，再结束能力、触发别人的响应"，符合规则书的叙述顺序。
 
 ---
 
@@ -545,7 +556,7 @@ function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C
 
 ### 状态的定义与查询（已拍板）
 
-**数据模型**（`domain/status.ts`，挂在 `Player.status`）：醉酒/中毒的每次施加是一个**层**（`MaladyLayer`：施加者座位，null 为说书人代施——那是宿主专用路径，插件下的层一律记自己的座位，保住"谁下谁摘"；施加时刻的施加者阵营快照）。标签不落盘——`maladyFor` 从阵营派生（善良→醉酒、邪恶→中毒），存阵营快照使舞蛇人换阵营后，先前施加的恶意保留原施加者的记法。多个角色可以叠加施加同一名玩家，**任一层存在即视为醉酒/中毒，仅当层数清零才解除**。**层不存失效时机——解除由施加方插件全权负责**：时间型的在宿主分发的 `onDawn` / `onDusk` 钩子里自己摘（只对活人分发），事件型的在自己收到钩子事件时摘；死了的施加者没有钩子可跑，所以清理契约落在死亡时点——下给了谁由插件自己记（`ctx.state` 存下 target + handle），谁下了病，谁在自己的 `onDeath` 里逐个 `releaseMalady` 摘干净，core 不替插件全场扫描；说书人代施的层归宿主管——"施加者死了还得接着生效"的病（心上人被杀一类）由宿主代下并管时长。插件面的病操作由宿主经 `createMaladyActions`（`status/malady-actions.ts`）拼进上下文：`applyMalady`（以自己座位 + 当下阵营快照施加，返回的层对象即 handle）、`releaseMalady`（按 target + handle 定向摘自己下的某一层——同一角色两个能力各下一层、活法不同时用；摘到别人的层抛 `MaladyReleaseError`，重复解除或目标对不上则幂等）与 **`purify` 直接清除**（映射 `clearMaladies`，净化类保护技能整栈清空——带标签只清醉酒或中毒一栈，不带则全清；清的是别人的手笔，不设归属门槛）。**层数下限为 0**：任何移除对空栈或不存在的层都是无操作，不存在负层。死亡真值仍是 `Player.alive`，不做层。
+**数据模型**（`domain/status.ts`，挂在 `Player.status`）：醉酒/中毒的每次施加是一个**层**（`MaladyLayer`：施加者座位，null 为说书人代施——那是宿主专用路径，插件下的层一律记自己的座位，保住"谁下谁摘"；施加时刻的施加者阵营快照）。标签不落盘——`maladyFor` 从阵营派生（善良→醉酒、邪恶→中毒），存阵营快照使舞蛇人换阵营后，先前施加的恶意保留原施加者的记法。多个角色可以叠加施加同一名玩家，**任一层存在即视为醉酒/中毒，仅当层数清零才解除**。**层不存失效时机——解除由施加方插件全权负责**：时间型的在宿主分发的 `onDawn` / `onDusk` 钩子里自己摘（只对活人分发），事件型的在自己收到钩子事件时摘；能力失效（死亡或换角色）时，谁下了病，谁在自己的 `onAbilityLost` 里逐个 `releaseMalady` 摘干净——下给了谁由插件自己记（`ctx.state` 存下 target + handle），core 不替插件全场扫描。死亡由死亡管道在 `onDeath` 之后自动调用，换角色由 `changePlayerRole` 在改写角色之前调用；直接给 `Player.role` 赋值会跳过清理。说书人代施的层归宿主管——"施加者死了还得接着生效"的病（心上人被杀一类）由宿主代下并管时长。插件面的病操作由宿主经 `createMaladyActions`（`status/malady-actions.ts`）拼进上下文：`applyMalady`（以自己座位 + 当下阵营快照施加，返回的层对象即 handle）、`releaseMalady`（按 target + handle 定向摘自己下的某一层——同一角色两个能力各下一层、活法不同时用；摘到别人的层抛 `MaladyReleaseError`，重复解除或目标对不上则幂等）与 **`purify` 直接清除**（映射 `clearMaladies`，净化类保护技能整栈清空——带标签只清醉酒或中毒一栈，不带则全清；清的是别人的手笔，不设归属门槛）。**层数下限为 0**：任何移除对空栈或不存在的层都是无操作，不存在负层。死亡真值仍是 `Player.alive`，不做层。
 
 **状态查询**（`query.status`，运行时在 `status/status-resolver.ts`）：能力问"他醉了吗 / 死了吗"拿到的**不是存储真值**。宿主先算权威真值 `statusOf`（`{ alive, drunk, poisoned }`），再交给**被问玩家**的角色插件应答——`hooks.onStatusQuery(ctx, { askerSeat, truth })` 返回的值整体替换为答案，未声明该钩子的角色透传真值；应答运行在被问玩家自己的上下文上（`ctx.self` 即被问者）。"可能被当作还活着"一类的登记（尸妖）就落在这一层。询问方自身醉酒/中毒时，最终答案被本节装饰器整个替换成说书人生成的假值（§8 第 5 条，已拍板）——应答链照常运转，其结果只作说书人生成假值的参照。**被问玩家自己醉/毒时，应答能力不生效**：宿主不调用 `onStatusQuery`，直接回 `statusOf` 真值（醉僵王不再登记成活人）；连上下文都不建——失效的应答者不该再去开决策点。
 
@@ -559,10 +570,10 @@ function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C
 - **`query.status` 的答案被替换**：应答链照常运转（登记层照旧应答，包括查自己），其结果只作说书人的参照；问题原样开成自由格式决策点（`schema` 挂 `fakeStatusSchema`），说书人参照真实状态编一条形状一致的假值，答案过门槛回来整体替换（§8 第 5 条已拍板）。机械失败（查无此座的 `StatusQueryError`）原样上抛，不在糊弄之列。被问者自己醉/毒时走另一条路：应答能力不生效，`status-resolver` 直接给真值，不进入本装饰器的假答案分支。
 - **`kill` / `protect` / `revive` / `night.insert` / `night.suppress` / `night.awaken` 静默失效**：不碰死亡管道与夜晚调度表、不开决策点（成功反馈机械可造，§8 已拍板）。`kill` 返回与成功一致的假 `DeathOutcome`：目标存活时在死亡时间线上、无阻止者、无连锁；目标已死时为空 outcome —— 所有角色都可能对死者开刀（制造"无人死亡"的假象、避免玩家看起来假死），真管道对已死者是早退空操作（§6 阶段 3），假反馈不能凭空报一次死亡。查无此座照旧抛 `DeathPipelineError` / `RevivalError`，与 `applyMalady` 的 `StatusQueryError` 同属机械失败。`protect` / `revive` 正常 resolve、不做任何事；夜间遥控的三个方法都变成空操作，连"时段已过 / 表已封"的机械失败也不抛——插件不该从遥控失败推断出自己病了。
 - **透传的动词**：`perceive` / `truePerceive` / `trueStatus` / `candidates`（登记与真值是插件内部计算的输入，醉了的占卜师照样要有人登记成干扰项）；`ctx.storyteller.decide`（插件的裁定请求不是被替换的输出）；`log`（行动记录，不是能力输出）；`choose`（玩家的选择本身，照常发生）；`ctx.state`（插件记账，清理契约靠它）。
-- **病操作按"效果 / 记账"拆开（已拍板）**：`applyMalady` / `purify` 算能力效果，随静默失效一并吞掉——醉玩家下病不算数；`releaseMalady` 是层的时长与清理记账，不是能力效果，照常生效。清理契约跑在 `onDawn` / `onDusk` / `onDeath` 上，而这些钩子拿到的是同一个被包装的上下文——拦掉 `releaseMalady` 会让醉着死掉的施加者永远摘不掉自己的层。被吞的 `applyMalady` 返回形状合法的假层（`applierSeat` 记自己、阵营快照记当下），但不进任何人的层栈；插件之后在 `onDeath` 里拿它解除时，`removeMalady` 按引用相等自然幂等。查无此座的机械失败照旧抛（`applyMalady` 抛 `StatusQueryError`，`kill` / `revive` 分别抛 `DeathPipelineError` / `RevivalError`；修饰层用 `ctx.players` 的座位表校验——它带权威生死，假 `kill` 靠它把已死目标折成空 outcome），不在糊弄之列。
+- **病操作按"效果 / 记账"拆开（已拍板）**：`applyMalady` / `purify` 算能力效果，随静默失效一并吞掉——醉玩家下病不算数；`releaseMalady` 是层的时长与清理记账，不是能力效果，照常生效。清理契约跑在 `onDawn` / `onDusk` / `onAbilityLost` 上，而这些钩子拿到的是同一个被包装的上下文——拦掉 `releaseMalady` 会让醉着死掉或换角的施加者永远摘不掉自己的层。被吞的 `applyMalady` 返回形状合法的假层（`applierSeat` 记自己、阵营快照记当下），但不进任何人的层栈；插件之后在 `onAbilityLost` 里拿它解除时，`removeMalady` 按引用相等自然幂等。查无此座的机械失败照旧抛（`applyMalady` 抛 `StatusQueryError`，`kill` / `revive` 分别抛 `DeathPipelineError` / `RevivalError`；修饰层用 `ctx.players` 的座位表校验——它带权威生死，假 `kill` 靠它把已死目标折成空 outcome），不在糊弄之列。
 - **判词类效果由 core 在消费点跳过**：`collectPreventions` 不询问醉/毒的 `passive.deathImmunity`（茶艺师不保护、镇长不代死），`createStatusResolver` 对醉/毒的应答者直接回真相（醉僵王不登记成活人）。不询问也不建上下文——判词钩子内部可能经 `ctx.query.status` 开决策点、经 `ctx.log` 留痕。
 
-**接线位置**：core 在把上下文交给插件之前统一套层——夜晚管线（`runNight`）、白天总线（`createDayBus`）、死亡触发（`runDeathTriggers`）各一处；判词类效果在消费点直接判病（`collectPreventions` / `createStatusResolver`）。上下文构建器（`NightContextBuilder` / `DayBusDeps.buildContext` / `DeathResolverDeps.buildContext`）只负责拼装，不再负责包装，避免套两层。`generatePlausibleLie` 的网关翻译仍随 game-engine 落地（见上）。
+**接线位置**：core 在把上下文交给插件之前统一套层——夜晚管线（`runNight`）、白天总线（`createDayBus`）、死亡触发（`runDeathTriggers`）与换角色入口（`changePlayerRole`）各一处；判词类效果在消费点直接判病（`collectPreventions` / `createStatusResolver`）。上下文构建器（`NightContextBuilder` / `DayBusDeps.buildContext` / `DeathResolverDeps.buildContext` / `RoleChangeDeps.buildContext`）只负责拼装，不再负责包装，避免套两层。`generatePlausibleLie` 的网关翻译仍随 game-engine 落地（见上）。
 
 ### 为什么不是中间件
 
@@ -886,6 +897,7 @@ const general: CharacterPlugin = {
 | 被动触发 | 插件 `hooks.passive` |
 | 公开触发能力 | 插件 `hooks.onPublicClaim` + 白天事件总线 |
 | 死亡触发能力 | 插件 `hooks.onDeath` + 死亡结算管道阶段 4 |
+| 能力失效收尾（死亡 / 换角色） | 插件 `hooks.onAbilityLost` + 死亡管道阶段 4 / `rules/role-change.ts` |
 | 登记/被当作（间谍、陌客、占卜师干扰项） | `ctx.query` 登记层 + 说书人决策 |
 | 认知覆盖（酒鬼/疯子/提线木偶） | 状态修饰层 + 说书人决策 |
 | 设置调整（[+1外来者] 等） | 插件 `setup` 元数据 |

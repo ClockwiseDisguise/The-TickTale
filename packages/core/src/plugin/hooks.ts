@@ -108,6 +108,30 @@ export type DeathListener = (
   event: DeathEvent,
 ) => Promise<void>;
 
+/**
+ * 能力失效的原因。
+ *
+ * - `death`：本人死亡，死亡管道在 `onDeath` 之后自动调用；
+ * - `roleChange`：旧角色让位给新角色，宿主在改写 `Player.role` 之前调用。
+ */
+export type AbilityLostReason = 'death' | 'roleChange';
+
+/**
+ * `onAbilityLost` 的事件载荷。
+ *
+ * 故意不带新角色：这个钩子只负责收尾，新角色是谁由宿主改完角色后经
+ * `ctx.self.role` 自然接管。
+ */
+export interface AbilityLostEvent {
+  readonly reason: AbilityLostReason;
+}
+
+/** 角色能力失效时跑（本人死亡或换角色）。 */
+export type AbilityLostTrigger = (
+  ctx: PluginContext,
+  event: AbilityLostEvent,
+) => Promise<void>;
+
 export interface PassiveModifier {
   /**
    * 返回 true，就是"这次杀不掉他"。
@@ -126,6 +150,16 @@ export interface CharacterHooks {
   readonly onFirstNight?: NightAction;
   readonly onNight?: NightAction;
   readonly onDeath?: DeathTrigger;
+  /**
+   * 角色能力失效时跑：本人死亡，或换角色后旧角色让位。
+   *
+   * 能力留下的、需要由能力自己结束的东西（病层、保护、登记……）在这里清理。
+   * 换角色不跑 `onDeath`（人没死），所以清理不能只写在 `onDeath` 里。
+   *
+   * 死亡时的顺序是 `onDeath` → `onAbilityLost` → 其他玩家的 `onOtherDeath`。
+   * 两种入口都可能重复到达同一个角色（换角后又死亡），清理应当幂等。
+   */
+  readonly onAbilityLost?: AbilityLostTrigger;
   readonly onOtherDeath?: DeathListener;
   readonly onNomination?: DayListener<NominationEvent>;
   readonly onExecution?: DayListener<ExecutionEvent>;
@@ -133,8 +167,8 @@ export interface CharacterHooks {
 
   /**
    * 进入白天的时候跑。宿主分发，只对还活着的角色调 —— 死人没有要摘的层
-   * （他死时已经在 `onDeath` 里清理过了）。"我的病活到黎明"这类时限就在
-   * 这里摘层。
+   * （他死时已经在 `onAbilityLost` 里清理过了）。"我的病活到黎明"这类时限
+   * 就在这里摘层。
    */
   readonly onDawn?: DayListener<DawnEvent>;
 

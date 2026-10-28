@@ -15,6 +15,7 @@ const FUNCTION_HOOKS: readonly string[] = [
   'onFirstNight',
   'onNight',
   'onDeath',
+  'onAbilityLost',
   'onOtherDeath',
   'onNomination',
   'onExecution',

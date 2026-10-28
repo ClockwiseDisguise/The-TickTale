@@ -135,6 +135,21 @@ describe('validateCharacterContract', () => {
     expect(codes(validateCharacterContract(sailor))).toEqual([]);
   });
 
+  it('accepts onAbilityLost without a night slot and rejects non-functions', () => {
+    const cleaner: CharacterPlugin = {
+      id: 'cleaner',
+      team: 'townsfolk',
+      hooks: { onAbilityLost: async () => {} },
+    };
+    expect(validateCharacterContract(cleaner).ok).toBe(true);
+
+    const bad = validateCharacterContract({
+      ...cleaner,
+      hooks: { onAbilityLost: 'yes' },
+    });
+    expect(codes(bad)).toEqual(['invalid-hook']);
+  });
+
   it('rejects misspelled hooks and non-function hook values', () => {
     const typo = validateCharacterContract({
       ...washerwoman,

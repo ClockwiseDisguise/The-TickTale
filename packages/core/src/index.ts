@@ -84,6 +84,12 @@ export type { DayEvent } from './day/day-bus.js';
 export { createDayBus } from './day/day-bus.js';
 export type { DayBus, DayBusDeps } from './day/day-bus.js';
 
+export { changePlayerRole, RoleChangeError } from './rules/role-change.js';
+export type {
+  RoleChangeDeps,
+  RoleChangeOptions,
+} from './rules/role-change.js';
+
 export {
   createStatusResolver,
   createTrueStatusResolver,
@@ -122,6 +128,9 @@ export type {
   SelfPlayerRef,
 } from './plugin/plugin-context.js';
 export type {
+  AbilityLostEvent,
+  AbilityLostReason,
+  AbilityLostTrigger,
   CharacterHooks,
   DawnEvent,
   DayListener,

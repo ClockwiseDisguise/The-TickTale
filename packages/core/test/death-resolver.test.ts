@@ -240,6 +240,56 @@ describe('death resolver', () => {
     ]);
   });
 
+  it('runs the deceased’s onAbilityLost after onDeath, then other listeners', async () => {
+    const calls: string[] = [];
+    let seenAlive: boolean | undefined;
+    const dying = plugin('dying', {
+      onDeath: async () => {
+        calls.push('dying:onDeath');
+      },
+      onAbilityLost: async (ctx, event) => {
+        calls.push(`dying:lost:${event.reason}`);
+        seenAlive = ctx.self.alive;
+      },
+    });
+    const other = plugin('other', {
+      onAbilityLost: async () => {
+        calls.push('other:lost');
+      },
+      onOtherDeath: async (_ctx, event) => {
+        calls.push(`other:death:${event.player.seat}`);
+      },
+    });
+
+    const state = testState('night', 0, [
+      testPlayer(1, { role: 'dying' }),
+      testPlayer(2, { role: 'other' }),
+    ]);
+    const { resolver } = deathHarness(state, [dying, other]);
+
+    await resolver.submit(intent(1));
+
+    // 能力失效通知属于死者自己：排在死亡时能力之后、别人的响应之前。
+    expect(calls).toEqual(['dying:onDeath', 'dying:lost:death', 'other:death:1']);
+    // 上下文读的是落实死亡后的记录。
+    expect(seenAlive).toBe(false);
+  });
+
+  it('calls onAbilityLost on death even when the role has no onDeath hook', async () => {
+    const calls: string[] = [];
+    const cleaner = plugin('cleaner', {
+      onAbilityLost: async (_ctx, event) => {
+        calls.push(event.reason);
+      },
+    });
+    const state = testState('night', 0, [testPlayer(1, { role: 'cleaner' })]);
+    const { resolver } = deathHarness(state, [cleaner]);
+
+    await resolver.submit(intent(1));
+
+    expect(calls).toEqual(['death']);
+  });
+
   it('does not notify players who were already dead', async () => {
     const calls: string[] = [];
     const ghost = plugin('ghost', {
