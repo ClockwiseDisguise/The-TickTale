@@ -1,0 +1,87 @@
+import type { AccountId } from '@ticktale/core';
+import type { Account } from '../src/account.js';
+import { createAccountService } from '../src/account-service.js';
+import { createPasswordHasher } from '../src/auth/password.js';
+import { createSessionTokens } from '../src/auth/token.js';
+import type { AccountRepository, SessionStore } from '../src/ports.js';
+import { createSessionService } from '../src/session/session-service.js';
+import type { SessionRecord } from '../src/session/session.js';
+
+export const password = 'a long passphrase 🔔';
+export const accountId = 'account-1' as AccountId;
+
+/** 仓库替身只放测试侧；复制读写值并执行原子判重，遵守真实适配器的端口契约。 */
+export function createAccountTestKit() {
+  const accountRows = new Map<AccountId, Account>();
+  const sessionRows = new Map<string, SessionRecord>();
+  const clock = { time: 1000 };
+  let sequence = 0;
+  const repository: AccountRepository = {
+    async findById(id) {
+      const record = accountRows.get(id);
+      return record && { ...record };
+    },
+    async findByUsername(username) {
+      const record = [...accountRows.values()].find((account) => account.username === username);
+      return record && { ...record };
+    },
+    async insert(account) {
+      if ([...accountRows.values()].some((record) => record.username === account.username)) return false;
+      if (accountRows.has(account.id)) throw new Error('account id collision');
+      accountRows.set(account.id, { ...account });
+      return true;
+    },
+    async updateDisplayName(id, displayName) {
+      const record = accountRows.get(id);
+      if (!record || record.status !== 'active') return undefined;
+      const updated = { ...record, displayName };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
+  };
+  const store: SessionStore = {
+    async find(tokenHash) {
+      const record = sessionRows.get(tokenHash);
+      return record && { ...record };
+    },
+    async insert(session) {
+      if (sessionRows.has(session.tokenHash)) return false;
+      sessionRows.set(session.tokenHash, { ...session });
+      return true;
+    },
+    async delete(tokenHash) {
+      sessionRows.delete(tokenHash);
+    },
+  };
+  const passwords = createPasswordHasher();
+  const tokens = createSessionTokens();
+  const sessionDeps = { accounts: repository, store, tokens, now: () => clock.time, lifetimeMs: 5000 };
+  const sessions = createSessionService(sessionDeps);
+  const accountDeps = {
+    repository,
+    passwords,
+    sessions,
+    now: () => clock.time,
+    accountId: () => `account-${++sequence}` as AccountId,
+  };
+  const accounts = createAccountService(accountDeps);
+
+  return {
+    accounts, sessions, repository, store, passwords, tokens, clock,
+    accountRows, sessionRows, accountDeps, sessionDeps,
+    /** 会话测试不验证密码；认证测试经真实 register 建号，不用此桩摘要。 */
+    seedAccount(overrides: Partial<Account> = {}) {
+      const record: Account = {
+        id: accountId,
+        username: 'alice',
+        displayName: '爱丽丝',
+        passwordHash: 'unused-by-session-tests',
+        status: 'active',
+        createdAt: 1000,
+        ...overrides,
+      };
+      accountRows.set(record.id, record);
+      return record;
+    },
+  };
+}

@@ -1,0 +1,47 @@
+import type { AccountId } from '@ticktale/core';
+import type { Account } from './account.js';
+import type { SessionRecord } from './session/session.js';
+
+/**
+ * 账号仓库由 persistence 实现。读方法返回快照，不泄漏可写存储引用；
+ * 存储故障原样抛出，不用 undefined / false 伪装成查无记录或重复用户名。
+ */
+export interface AccountRepository {
+  findById(id: AccountId): Promise<Account | undefined>;
+  findByUsername(username: string): Promise<Account | undefined>;
+  /**
+   * 按规范化 username 原子判重并写入：重名返回 false，绝不覆盖旧记录。
+   * id 也须唯一，撞 id 属于生成器/存储故障，应抛错；不能当重名吞掉。
+   * 数据库实现必须用唯一约束，不能把先查再写当作并发保护。
+   */
+  insert(account: Account): Promise<boolean>;
+  /**
+   * 原子地只更新 active 账号的昵称，返回更新后的快照；不存在/停用返回
+   * undefined。不能整条覆盖，否则会抹掉并发的停用或密码变更。
+   */
+  updateDisplayName(id: AccountId, displayName: string): Promise<Account | undefined>;
+}
+
+export interface SessionStore {
+  find(tokenHash: string): Promise<SessionRecord | undefined>;
+  /** 摘要须唯一；重复返回 false，旧会话原样保留。 */
+  insert(session: SessionRecord): Promise<boolean>;
+  /** 删除不存在的会话是空操作；存储故障仍须抛出。 */
+  delete(tokenHash: string): Promise<void>;
+}
+
+export interface PasswordHasher {
+  hash(password: string): Promise<string>;
+  /**
+   * encoded 缺省表示查无账号：仍做一次密码散列工作，再返回 false，避免
+   * 为未知用户名走零成本捷径。这是成本对齐，不承诺网络响应严格等时。
+   */
+  verify(password: string, encoded: string | undefined): Promise<boolean>;
+}
+
+export interface SessionTokens {
+  /** 32 字节密码学随机数的无填充 base64url 编码；每次创建全新令牌。 */
+  create(): string;
+  /** 单向摘要；存储键只能用它，原文不能进入仓库。 */
+  digest(token: string): string;
+}

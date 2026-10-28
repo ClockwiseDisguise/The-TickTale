@@ -1,0 +1,107 @@
+import type { AccountId } from '@ticktale/core';
+import type { Account } from './account.js';
+import { AccountError } from './errors.js';
+import type { AccountRepository, PasswordHasher } from './ports.js';
+import { normalizeDisplayName } from './policies/display-name.js';
+import { isLoginPassword, normalizeUsername, validatePassword } from './policies/registration.js';
+import { accountProfile } from './profile.js';
+import type { AccountProfile } from './profile.js';
+import type { SessionService } from './session/session-service.js';
+import type { SessionGrant } from './session/session.js';
+import { readTime } from './time.js';
+
+export interface RegistrationInput {
+  readonly username: string;
+  readonly displayName: string;
+  readonly password: string;
+}
+
+export interface LoginInput {
+  readonly username: string;
+  readonly password: string;
+}
+
+export interface AccountServiceDeps {
+  readonly repository: AccountRepository;
+  readonly passwords: PasswordHasher;
+  readonly sessions: SessionService;
+  readonly now: () => number;
+  /** 账号 id 在 accounts 边界诞生；宿主可接 randomUUID，不走 core 的游戏 id 端口。 */
+  readonly accountId: () => AccountId;
+}
+
+export interface AccountService {
+  /** 注册不自动登录；成功仅返回资料，重名按 username-taken 报错。 */
+  register(input: RegistrationInput): Promise<AccountProfile>;
+  /** 用户名不存在、密码错误和停用统一为 invalid-credentials。 */
+  login(input: LoginInput): Promise<SessionGrant>;
+  /** 按 id 的方法只供可信服务端使用；HTTP 宿主须先确认访问者权限。 */
+  getProfile(id: AccountId): Promise<AccountProfile | undefined>;
+  updateDisplayName(id: AccountId, displayName: string): Promise<AccountProfile>;
+}
+
+/**
+ * 账号用例层：校验与凭据验证在这里，数据库的原子性在仓库端口上约定。
+ * 不依赖房间/对局，不接收 HTTP 对象；宿主负责入站限流、身份与授权边界。
+ */
+export function createAccountService(deps: AccountServiceDeps): AccountService {
+  return {
+    async register(input) {
+      const username = normalizeUsername(input.username);
+      const displayName = normalizeDisplayName(input.displayName);
+      validatePassword(input.password);
+      const passwordHash = await deps.passwords.hash(input.password);
+      const account: Account = {
+        id: deps.accountId(),
+        username,
+        displayName,
+        passwordHash,
+        status: 'active',
+        createdAt: readTime(deps.now),
+      };
+      // 不先查重再写：两个注册同时到达时，唯一约束必须守在原子 insert 上。
+      if (!await deps.repository.insert(account)) {
+        throw new AccountError('username-taken', 'username is already taken');
+      }
+      return accountProfile(account);
+    },
+
+    async login(input) {
+      let username: string;
+      try {
+        username = normalizeUsername(input.username);
+      } catch (error) {
+        if (error instanceof AccountError && error.code === 'invalid-username') throw invalidCredentials();
+        throw error;
+      }
+      if (!isLoginPassword(input.password)) throw invalidCredentials();
+      const account = await deps.repository.findByUsername(username);
+      // 查无账号也交给密码端口做同级工作；停用判断在验证之后，避免状态捷径。
+      const valid = await deps.passwords.verify(input.password, account?.passwordHash);
+      if (!valid || !account || account.status !== 'active') throw invalidCredentials();
+      try {
+        return await deps.sessions.create(account.id);
+      } catch (error) {
+        // 验证期间账号被停用/删除，仍按凭据失败响应；存储故障不能被掩盖。
+        if (error instanceof AccountError && error.code === 'account-unavailable') throw invalidCredentials();
+        throw error;
+      }
+    },
+
+    async getProfile(id) {
+      const account = await deps.repository.findById(id);
+      return account?.status === 'active' ? accountProfile(account) : undefined;
+    },
+
+    async updateDisplayName(id, displayName) {
+      const normalized = normalizeDisplayName(displayName);
+      const account = await deps.repository.updateDisplayName(id, normalized);
+      if (!account) throw new AccountError('account-unavailable', 'account is unavailable');
+      return accountProfile(account);
+    },
+  };
+}
+
+function invalidCredentials(): AccountError {
+  return new AccountError('invalid-credentials', 'invalid credentials');
+}
