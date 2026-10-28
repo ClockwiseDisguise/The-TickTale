@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "recordedAt": "2026-10-27T14:03:38.221Z",
-  "scope": "Existing repository public rasters copied by apps/web Vite publicDir; no raster files created, replaced, or modified by this documentation pass.",
+  "scope": "Repository public rasters used by apps/web. Original architectural poster added on 2026-10-28; existing asset origins retained.",
   "origin": "Existing repository public/ files. Upstream creators, acquisition sources, and licenses are not established by this record.",
   "licenseStatus": "Unknown from the inspected repository evidence; no new license claim.",
-  "metadataPolicy": "Repository-side manifest only; binary files unchanged.",
+  "metadataPolicy": "Original poster has an adjacent prompt sidecar. Existing assets retain their prior source records.",
   "shippingConfig": "apps/web/vite.config.ts: publicDir ../../public",
   "assets": [
     {
@@ -432,6 +432,14 @@
       "source": "public/script-icon/Tb.webp",
       "originKind": "existing-repository-asset",
       "sha256": "a072c08b46541c2ae2de6a66fdbbcf0636c43b6112850d576512fe0470631c69"
+    },
+    {
+      "path": "public/art/clocktower-poster.webp",
+      "originKind": "generated-image",
+      "source": "OpenAI built-in image_gen tool, 2026-10-28",
+      "promptFile": "public/art/clocktower-poster.webp.json",
+      "modification": "Optimized to WebP quality 88 at original 1536 x 1024 resolution",
+      "sha256": "0882eb50f5d1e363e6baaadf988334dbbd8f4ef5887ae461f0bfa87eb1179e4b"
     }
   ],
   "nonRasterAssets": [
@@ -439,6 +447,1254 @@
       "path": "public/Dumbledor-BeNieQjr.woff2",
       "originKind": "existing-repository-asset",
       "licenseStatus": "Unknown from inspected evidence"
+    },
+    {
+      "path": "public/fonts/ticktale-display-0000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "5925b5abadcb48ca32ed8b93b6abc90324d890188682196882a55feaef3cf8a5"
+    },
+    {
+      "path": "public/fonts/ticktale-display-0200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "2b8e345557081dc1bbadf8c50196c5e7a4ae502de46101f919f5875a4b9997b6"
+    },
+    {
+      "path": "public/fonts/ticktale-display-0400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "630390653e766c48c4f665c953462ef0db456ef8215ee45445b564d476fc806f"
+    },
+    {
+      "path": "public/fonts/ticktale-display-2000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "c7ea767608c54eb103dfa1f0892c078913040fe023f7e57115efea603af5fe81"
+    },
+    {
+      "path": "public/fonts/ticktale-display-2200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "5f898b15d2e455fa3d3237a30a7c1812c34883e65023fc63f322b5b52d1ed861"
+    },
+    {
+      "path": "public/fonts/ticktale-display-2400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "cd192bc191624dbf24205157b481e31898a567230b03518743ce809aee050f97"
+    },
+    {
+      "path": "public/fonts/ticktale-display-2600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "840ec7764ec404f8cab15e27848fe5162a8e6f767c9bc32f92fac7c93c0b5748"
+    },
+    {
+      "path": "public/fonts/ticktale-display-3000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "fcae57b416a6313c74fd4b1ceea359c78ae4769e86578feea3e027900bb10e2c"
+    },
+    {
+      "path": "public/fonts/ticktale-display-3200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "e17f67ecb7ac4863b25b1dc0c45f6f6f99ec92dd1aee206644a2194a6f0fed09"
+    },
+    {
+      "path": "public/fonts/ticktale-display-4e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "62cf25a3740f31163c9f11d09d239795c851c0c0b33a2c38a307ffdfceb22dfd"
+    },
+    {
+      "path": "public/fonts/ticktale-display-5000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "591e0ab73a785fe9260a907065713c0c7dcec08818ed19a4777399afaa45e3d8"
+    },
+    {
+      "path": "public/fonts/ticktale-display-5200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "4af9e056f4e980efcb942214791fa1c0f2241f75aa613b34bf77b21e872fa70a"
+    },
+    {
+      "path": "public/fonts/ticktale-display-5400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "e1ed27c0bbd8b7462ef15cfa95e460f87ae1144b948a257339664ab1b401ad56"
+    },
+    {
+      "path": "public/fonts/ticktale-display-5600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "9f48c084505667216aa05120a2a59cdbbdfd20b81e2b20320321a12df325d99d"
+    },
+    {
+      "path": "public/fonts/ticktale-display-5800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "0cec9bc3821c01c6e427ef57b7368e98f1b0284f2ab948f4eb6c9987a4cbbf61"
+    },
+    {
+      "path": "public/fonts/ticktale-display-5a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "91192cffdc316ab6ed7799a63f090f73092f8b82490ac327b1449b819ef492cf"
+    },
+    {
+      "path": "public/fonts/ticktale-display-5c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "92f4e189ec534a13ec4ffba5b237a32a704a1f624ca78b938ff1b1a293071dff"
+    },
+    {
+      "path": "public/fonts/ticktale-display-5e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "741bead3e2cdd3707ab518a218d06030df84019a96652dbcfc7ebaf4ac3546da"
+    },
+    {
+      "path": "public/fonts/ticktale-display-6000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "6018ec33a318e8fdd9d0b97352eb86c8ac9c3d491ae3eac9125f2e3eaecfe7dc"
+    },
+    {
+      "path": "public/fonts/ticktale-display-6200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "00db4597bf7a16572b3fdba06bf6e80fd64d4c961c52c2c0c433081b0e8bc2d9"
+    },
+    {
+      "path": "public/fonts/ticktale-display-6400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "121f3c6f047d27406b95805d55ce689bab06ddcabe40480bb45fa9370e16ffc9"
+    },
+    {
+      "path": "public/fonts/ticktale-display-6600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "f40a02358ede11c3a7327e699425f4be039a6362960772e0596df8c98fac23b4"
+    },
+    {
+      "path": "public/fonts/ticktale-display-6800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "3b922057823689f4431e39844e90ab27a4c82f5a89bc117874988828955e9281"
+    },
+    {
+      "path": "public/fonts/ticktale-display-6a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "d88cb1c9b556961a40794120c5454aabaa85ecfafb4e212cbb8f9d728342f834"
+    },
+    {
+      "path": "public/fonts/ticktale-display-6c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "46a5c87782ecf37135e1fcca9a466510108d914a6e8595e1ebbb0b37dd343f7c"
+    },
+    {
+      "path": "public/fonts/ticktale-display-6e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "0cc55b87734d94af43346c90c4dd3c83edde2433a93b2b23ca48c36efffc963f"
+    },
+    {
+      "path": "public/fonts/ticktale-display-7000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "731393ca323aae059539887420994e6582bbd6e2b4c13196541b21b243964444"
+    },
+    {
+      "path": "public/fonts/ticktale-display-7200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "c4cc5c8543db6db5459bb20a60b5004e02b8c9a34be03928c4ee9eb225267e58"
+    },
+    {
+      "path": "public/fonts/ticktale-display-7400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "ec19e5d80d72598c35d6c9db1cae17c35af01122c5fa487bdb1d695340e22c54"
+    },
+    {
+      "path": "public/fonts/ticktale-display-7600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "35690d42b8a1f35f9ed87d612143551a6f779b08e99620c8dba5c4e421bdddc7"
+    },
+    {
+      "path": "public/fonts/ticktale-display-7800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "655c62d99ba34febc4b464cb6e3d2e9e6e7fed4196e9eb47c9bc2dfa1f7ef830"
+    },
+    {
+      "path": "public/fonts/ticktale-display-7a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "e2e4d8310b60fba437da2e6613f507f7f6cea825efc74b7989c839b5f5f634ec"
+    },
+    {
+      "path": "public/fonts/ticktale-display-7c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "c1dcf495118f2faed4b63eeb9b3b4daa1ba1aa4f89c12f22cd473a5e0eb9ce3f"
+    },
+    {
+      "path": "public/fonts/ticktale-display-7e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "e9580f0b1794b33c90e51646341c00e72e23135446c446a516adb2e18a01d23f"
+    },
+    {
+      "path": "public/fonts/ticktale-display-8000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "81ec58dd4fd9376cf7ff3e88605568fe13d6ebee88905778032b364ef067c70a"
+    },
+    {
+      "path": "public/fonts/ticktale-display-8200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "dbd3086f6f7194fc0c401cc8b7c097491f4b29b2ca231622925907edd9408d98"
+    },
+    {
+      "path": "public/fonts/ticktale-display-8400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "991530d6519995ff297b9a7449e277f9ab490419efc204e6375afb463c2fa077"
+    },
+    {
+      "path": "public/fonts/ticktale-display-8600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "856cff61f60a58394ef3b2621babbdc86ecd5687d6db21dcacc438639254fa34"
+    },
+    {
+      "path": "public/fonts/ticktale-display-8800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "d502c350a9aae44c95458af4b61d11c89518246124b0db1a3ba3cfbb0321df5c"
+    },
+    {
+      "path": "public/fonts/ticktale-display-8a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "848e5636132610d38f693eec8c58ac017d53dd553417fab0aedf8cdc77273252"
+    },
+    {
+      "path": "public/fonts/ticktale-display-8c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "f172c2a316e266d421b7440f9c413a2e165248b681daf02ed95643d751f0e47f"
+    },
+    {
+      "path": "public/fonts/ticktale-display-8e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "37de33c2c9f62d1ec55192bfbb6c6189068d0ab2ab823bc414197bb83856d086"
+    },
+    {
+      "path": "public/fonts/ticktale-display-9000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "fea7b52188b701c5b151953d1fd3bd88cc595614599657dc20066baea4456a8b"
+    },
+    {
+      "path": "public/fonts/ticktale-display-9200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "b767e1ac137aede37bf47e285e8a7a81ee072d9dc09e4f5ce15bface03281c3c"
+    },
+    {
+      "path": "public/fonts/ticktale-display-9400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "c65bd3e1e3abb747682f8941fca045d680fc839b83c07eb6077dae24766b3a8c"
+    },
+    {
+      "path": "public/fonts/ticktale-display-9600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "2464ed47ebf9ee008bf4e75952302f883a8e4b2775f382170a69333ce111aa87"
+    },
+    {
+      "path": "public/fonts/ticktale-display-9800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "f8025dd8ffe9641cd1a839f2a0e81d71be96211abe7eecdf04454763f38241f7"
+    },
+    {
+      "path": "public/fonts/ticktale-display-9a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "6c407b8ff1cdac35bb238491f4e5fdde2ec3d83de93453a0098116f03eafe16f"
+    },
+    {
+      "path": "public/fonts/ticktale-display-9c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "371f93b340c5da09c0ce72035f1b50e7f5d50f85a88cbadfc200c66acd86e5a6"
+    },
+    {
+      "path": "public/fonts/ticktale-display-9e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "4801cd3362ab259e39a3738d696c9d4518ca8c48b5d735ccc09c0c6935c894dd"
+    },
+    {
+      "path": "public/fonts/ticktale-display-fe00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "6a638fd2d9535de099f148966dd7d80d034ab8f76abe8a0870a9315f820d0381"
+    },
+    {
+      "path": "public/fonts/ticktale-display-titles.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
+      "sha256": "d671fa31fcbb71742d5a5f7429222b5fe1cb16a97c61f21bc4ef220926800412"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-0000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "5b332be16ada10cc253e1bc782681044c3797a7aab848751010a223981352879"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-0200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "841be72309ea852805b5ce5fc96d41f6c24cde0bfb44597f38b6aafd6286e6d1"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-0400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "ad8892cbcd5022ece489f6d535f2c09a674e1de7e0582b90bda287c352da1917"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-2000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "0eeadbd3cb3006a2a0a4d8f4e1e3abf3a83e1f03db0f86905e2dd0871171e545"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-2200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "f42452ba8b4f8723ad776275f80df29b38f9125bb061d8e854b406aac56d5d28"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-2400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "69787a1627f780fb0c4fe306af679b6a2ba9864e21bd91a0571ed5c37309c801"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-2600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "b9dc8d8b45f801d28a7f036376b4d1e58cce61d0ad2204abe99842f6a327a98c"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-3000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "79762729cc4c2af729103972a29f54f58aac1b79dd95ce2536a38b8f3080b5ba"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-3200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "fccb07fc5833f87c6a432bcc811a7e9dd1adf34df50c609a90bd5c2d5e542d87"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-4e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "a9485cf836e0732762cf7bc12e4af5be16d63057e7e7aabe95266501177baee8"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-5000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "c3ca9e532ba3928fc85dd6dd7a04da5c62ffef48f87e25044cdad5ca5d3a9a9a"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-5200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "ff5d97fb739f77fee9bef802533ac5ca4a4780067216593265b3630e5b2a3210"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-5400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "51b8dea85cf103b59dc2209d42ae2f82d232324c90dcd19ac7b7427ad3eded2f"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-5600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "e79bc1462b160c6427abda4fd57d9aa80eec26b863faeb0ccf072bcb29cc43ab"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-5800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "3da1a0a094b603ac5a27e1460d5909519d9719a04e09a9e38023c917bf91796b"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-5a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "623b3525ee56d56a6dded9b5fb998b1b1e956c692f109ef00d765907987a5200"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-5c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "d9c1e05e8101086a9382e8da42f14baa30d73d0b443da038458d1bc4557082af"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-5e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "83026f3fe083cc913a133e115539e73f17b43be636f74a353e196c2dd4b7cf54"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-6000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "2393bf74895769aa0ef0f77b1399412fbd22aa5ce41aa6b280d5061dfb140c57"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-6200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "d60fe41db380c419d3aeae8a368073fda02e7544daa8de0df9b4e6705eaf6da3"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-6400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "52bb5e3a8972c8b971b602d230095238961173529fb1a13830f731a100fceef3"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-6600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "5900551036d5f4cb1393c404d04a695d5fa8e6e79a1f1afaaa3125e96413db21"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-6800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "3767ed885d4c8311424131ea9265ce58f67dcb46a5044d255c293ee188aba082"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-6a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "dcb2f7bb9b2b6cf135c8c2757ef6a3dd69a66493dbee7cc9ea1a1cece6704e95"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-6c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "0e7e0b94dc8148596a54121eea8d541a26355ffb40f25091934a9fc1a94aed08"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-6e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "9a0a76e90133bff8dff8bc6e43e7384db2086ee3700f99cf9db9d3ff83831931"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-7000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "dfd801047316cf204e748e5f4deb2f7147968dbaec226465398afca3ee8d1003"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-7200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "36373393b48372728bdd873783acece37322cf41f230148dd177738982c3de49"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-7400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "7ae71152308cd15ce0128c13d60836d1cec1e1a91a78e2160d35dc0ea759fcf5"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-7600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "2ab2adb88886de169121e19bd177fe676aefab596142dfd2bfff284e6ad9cece"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-7800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "ba8ee70acc396d0d3ea401e1fd16fb747552adae71678679f9f49ad0f7bc395f"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-7a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "da20df2041d570a45dc00c0671d92f68026e9b21f682a29783f2f9df2d764f02"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-7c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "81121b1c5d704625a82544236407af76c3c70cd43b7458afce00c17d5040dbea"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-7e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "85c1fe3510a6c895fca5423445419c005d2460a9d1871a9c4c599746fd38f068"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-8000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "f4341b62b74e0bfd3579bc8457796c6b921fcc6eb5ca765add9f0bd29463eefb"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-8200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "32aa9014b49e74393d83fa7d0602a398ddbe3f6f91135b4a4e1a05e1edd5a889"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-8400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "b5cdd1f65939ba6bf072cad9463ba65979fd7439015e161163c8cd16a77776dc"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-8600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "24ac846874f01dd37ab11f1374357b3df5340719f6f252ed2c2ee69615fb0733"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-8800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "ad5af4e9b4f7dcc628b37e4e1ee8eeb7c73d569c45977ab4116d10736ef4ffd4"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-8a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "d19c75e4ccaf040cbea25589088e31ff07d098f1b4a82d104201975291c33d31"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-8c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "3c88dfa430bd4f8a32fd18529371a6747090caaedf9fa6fae1183fd47af212cd"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-8e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "e77d46b95e25c7f67d2edeb3b08f05744e816a6bf94340e37836509b7a45c140"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-9000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "cfe9526a1488abea3c59d6951371772d9371e121153e5224ac01e3cfdc563f4a"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-9200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "95c56e5219cfee9d03049a0c353b96d7769a7cc35c24ca4314bb9de686d23f90"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-9400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "5479ad312d5f1296366c99884f3013d6c5efe231da2ae5458d49df8a50ef9334"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-9600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "c89f59aff03b00e66e185eff71b8056f3c2811da3380a65ed4ec354780ca22fc"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-9800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "8a01ecaef52e587190b5933623a6bda0921aac600fcff94f4b02cd55c1602211"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-9a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "6ac80cbda2842ff2ac3c95221c34d2c721c161797d78cb0ebc578e686663a6e9"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-9c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "755e0a6ab0c8ad75feb1dace293fda387ec1b3fbabbcb3206d5fa594ca6b4cfe"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-9e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "8461f14826d602af5d163ff73e587cda8ca92d3029f0e19bbb70c53e3f2ca76c"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-fe00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "4c189a78f0303232b67cd02a80fb85922b6803b7635c77d2ce9739e0c1f2d1fa"
+    },
+    {
+      "path": "public/fonts/ticktale-text-400-titles.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
+      "sha256": "2aab86587571e031d8fc12799cfa3fb9234e36d013c385a715381e9632c886c4"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-0000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "b52604d4dbf1edc41c15f72708c942e2b82669cb18ed322fb38a784485c122fe"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-0200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "d9633e2d635e4544058d17ef4135e6d9ea1a02ffc2b0f94b00df82d5e00c95f1"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-0400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "4ed1a87fc721d52253b40c90f4fbceb668b3c36a510f32805f643efb83c7a94a"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-2000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "0fd20543d7a7609a0bf8131352158c9c5536f56aea46eb034668a6fcf4b842d4"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-2200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "a923e8bc47d925a5558e753494e9da89dca9bcc635bea54361bf705960ac2d7d"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-2400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "5d16cd5982f17db6ff07c895ff0341d92566573f61f0c384f7d3939c77329948"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-2600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "5fcd11584c5a98ed3b3af96cf08b46da49cef5c9f0873cf4ff55a152b5f5c1f4"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-3000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "44606c88642a415a1dd1b754553ec813ad00511f638e8df2dd85d3d6c530d2a6"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-3200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "fee28ba495e925bcc98c389ec9c095fba3f29ebada346039f11d6d3c5fc5e2de"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-4e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "a47f2c99d41ea8ed2c1db330334e4b2118c9051f5a6eedc7e68cf4e2718e37c7"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-5000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "b648eda008e52c67963145b82d99f4d8074415c5841487fb8340a21b4328cee7"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-5200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "fb56ca5ee2ede6f0138c0254fd39eb5dcb713ec3ecf5c6d8bf818c4de5d3e42e"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-5400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "ff490b64e3ca1ce850a39cfc928e518bb7c2a3467415f2824fa13e5cbe8f4e13"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-5600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "07b5e28f0f3797cc6719a4623f272fcea1ffd969d417591bcd23be8de8d0030e"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-5800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "9081d1d4376ab80452fae483df3d517abebb32b554cd3d46fa1825572e2ed934"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-5a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "4fa39d0de6e859869a3a6f3b9ce5e0de311a983659fe01ee085ff752700e0959"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-5c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "c5cb6168361ed0d1f0b0fa100de49323e0252b9b4848eccd6feb5785e6aedd38"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-5e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "c63e19be0eed0c6a3306b1fe0f8ea4c74d4be1c81291975109337c0bd42a5698"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-6000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "be70a2362ebf8670291b5a13e1a75ca3d2535f20e176baa34d61a5b5ae3e5128"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-6200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "3880da509d51a9ff73eb1755bfcfabb05fefc5119fd7d29f3d72c04549f9a30c"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-6400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "96813b6832e9d565fcc0e3a22d88f896ff3014079be88913d9c53b8d0c26416b"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-6600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "9be0d6d8a3a407542c78189ece1c37c7764ec3ca259010b72bb6065cac9978a3"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-6800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "21a5569df95c154b7c65c56e4df891ce71a9e947191f40a3b7f10e2b8db4045a"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-6a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "94d1821f6881f2ca337a48f524c28ee55acf3aa62c8ed687b553a08cc49f95dd"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-6c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "636a72ce451e526f5d175306e6c7ef98a35ada5afe654bbe0f23b98148880f27"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-6e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "cf47144d60bd56bcd318bba4abe921d7f92c466898c159d343ad20eeb29890a7"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-7000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "5f47ef6a7caf459da87bcaf1eaf9fd86e0e1cedd0ec5296725650714207823a7"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-7200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "d6e7e869771bde49ed700e6cf0de798a184c5a427ec61571a6abcbd565f48896"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-7400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "f475a248bdbeeeb6c96da8d99a10ea8b85b3d5d52e4acd1a346c2669c2961648"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-7600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "2dab109c1d067670812242f5103a4a50cd5c4c81cd8ec20dc79631dd7d0eeef7"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-7800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "0bdc1938e370cdc81457075c6a6c4aa1df5cf6410320acd9b4f5ee2e725b55a7"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-7a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "b33caf185456772f9a55c3b0d308b37a0c7fec337d911d69fb776a9a891206bd"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-7c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "24f443c0d1a5ecfabbcabd208b667086c5812f3db6025a723b95740464758f17"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-7e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "3e9bea9011c94f91b3b0b829111d8de86888d7945cf408407b36118241f94374"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-8000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "b5609be7b6d582f86727612c22e416d92236f61005d8e098a641cb9c385d3e06"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-8200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "45a93773cc75f16a27632afdcb3d54aaa539c788fe9e7f16862aa429cf53e147"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-8400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "499834ec3ec48aa3673f132418138091a6eacd4008cf590a789d30f96ba0b3ff"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-8600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "e80c3311d7ee3e7487cd5fe8e954d8846b6918fdf1f94d739aff727cd22401d7"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-8800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "25b859b73eb1bf3b18a9626dd9c2511c959f8a6d93ebfce44711cc445f143026"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-8a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "ac0f6795308b583d2a3a1181cd8cf91a9418be5e0041a5375b1a117e4715b77f"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-8c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "763867900c823c91c49e83b532ddc247e7c58b4305881605c4a18d44784e6451"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-8e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "24842dc14f1d23117d9fee73c24e150328882f9cb60295a4831fa843eccd94c1"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-9000.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "f3f1a8f579f01dd243496ee0de287e78345949d81ee950db2451729c2bc53b1f"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-9200.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "a313df7fa246186ac900614bdf0df8ba339f0ec8a2f08588ea8943ee3bdfc8ce"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-9400.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "90c50841be711cf179222f5cd2778851350f1019948e166079b6f95388b06bc3"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-9600.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "556578aa77149f795b8a7a5cff1dc530a5526806817ea17c30fdd862b5b16c3c"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-9800.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "3295cb2dae17957674fd4ed0b530a5e00eb40fc4633309881b0e044462e209a9"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-9a00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "44f9f4fbbad88911acf754c3fc5f49692460d82c80789cf823206cb10c82e3b4"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-9c00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "cc2d7761abe0d01960ed22a5164d1eab4f335ff279d44d9bbbb42d7e1dd521ae"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-9e00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "cd448c12cc0297f751e2f66d292c4fe614b8eca84df23d1723741de596030e53"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-fe00.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "9dfb4f5862396dca851d30a2574b42ca4b0f50e20cf2c18436992b39381ee4a7"
+    },
+    {
+      "path": "public/fonts/ticktale-text-500-titles.woff2",
+      "originKind": "derived-open-font",
+      "source": "https://github.com/Warren2060/ChillJinshuSong",
+      "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
+      "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
+      "sha256": "10d5b3645ec481bfe246809f7076b5707c1744e8a931ebc72288b1faf3d5004c"
     }
   ],
   "excluded": "Review screenshots are development evidence; user-uploaded avatars are runtime user content, not bundled public assets."

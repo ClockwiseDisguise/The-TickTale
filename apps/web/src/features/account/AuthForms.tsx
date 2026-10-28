@@ -24,9 +24,8 @@ function AuthFrame({ children, registration = false }: { children: ReactNode; re
   return <main className={`auth-scene${registration ? ' auth-scene--register' : ''}`}>
     <aside className="auth-illustration" aria-label="血染钟楼的故事">
       <a className="auth-brand" href="#login"><img src="/icon.webp" width="44" height="44" alt="" /><span>The TickTale</span></a>
-      <img className="auth-tower" src="/login-background-tower.webp" alt="夜色中的哥特式钟楼" />
-      <img className="auth-birds" src="/login-background-birds.webp" alt="" />
-      <div className="auth-story"><span className="eyebrow">BLOOD ON THE CLOCKTOWER</span><h1>钟声响起，<br />故事从你开始。</h1><p>善意藏于谎言，真相隐于夜色。<br />在这座小镇，每一个声音都至关重要。</p><div className="auth-story__rule"><span />一场关于信任的游戏<span /></div></div>
+      <img className="auth-tower" src="/art/clocktower-poster.webp" alt="暮色中洒满暖光的钟楼与拱廊" />
+      <div className="auth-story"><h1>钟声响起，<br />故事从你开始。</h1><p>善意藏于谎言，真相隐于夜色。<br />在这座小镇，每一个声音都至关重要。</p><div className="auth-story__rule"><span />一场关于信任的游戏<span /></div></div>
       <span className="auth-edition">THE TICKTALE · 血染钟楼在线演绎</span>
     </aside>
     <section className="auth-content">{children}</section>
@@ -105,7 +104,6 @@ export function AuthForm({ registration, service, onLogin, onPending, onNavigate
   return <AuthFrame registration={registration}>
     <div className="auth-form-wrap">
       {registration && <button className="back-link" type="button" onClick={() => onNavigate('login')}><ArrowLeft size={16} />返回登录</button>}
-      <span className="eyebrow">{registration ? 'BEGIN YOUR STORY' : 'WELCOME BACK'}</span>
       <h2 className="auth-title">{registration ? '写下你的名字' : '欢迎回到钟楼'}</h2>
       <p className="auth-subtitle">{registration ? '每一段传说，都需要一个新的名字。' : '入座之前，先让小镇记住你。'}</p>
       <div className="auth-mode"><ShieldCheck size={15} /><span>{remote ? '联网模式 · 服务尚未接入' : '本地演示 · 不会发送真实邮件'}</span><button type="button" onClick={() => { setRemote(!remote); setGlobalError(''); }}>{remote ? '切换演示' : '联网模式'}</button></div>
@@ -137,7 +135,7 @@ export function VerificationPage({ pending, service, onPending, onNavigate, noti
     catch (failure) { const message = failure instanceof Error ? failure.message : '验证失败，请稍后重试'; setError(message); notify(message, 'error'); }
     finally { setBusy(false); }
   }
-  return <AuthFrame><div className="auth-form-wrap verification-page"><div className="verification-seal"><MailCheck size={42} strokeWidth={1.2} /></div><span className="eyebrow">ONE LAST STEP</span><h2 className="auth-title">{error || '让故事有一个回音'}</h2>
+  return <AuthFrame><div className="auth-form-wrap verification-page"><div className="verification-seal"><MailCheck size={42} strokeWidth={1.2} /></div><h2 className="auth-title">{error || '让故事有一个回音'}</h2>
     {pending ? <><p>已为 <strong>{maskEmail(pending.email)}</strong> 生成演示验证链接。请在 <strong>30 分钟</strong> 内完成验证。</p><div className="demo-notice"><ShieldCheck size={20} /><p>这是本地邮箱验证演示，<strong>没有发送真实邮件</strong>。点击下方按钮模拟打开邮件中的验证链接。</p></div><button type="button" className="button button--primary button--wide" onClick={() => void verify()} disabled={busy}>{busy && <LoaderCircle size={17} className="spin" />}模拟打开验证链接</button><button type="button" className="button button--ghost button--wide" disabled={busy || remaining > 0} onClick={async () => { setBusy(true); try { onPending(await service.resendVerification(pending.email)); setError(''); notify('已重新生成本地演示验证链接', 'success'); } catch (failure) { notify(failure instanceof Error ? failure.message : '重发失败', 'error'); } finally { setBusy(false); } }}>{remaining ? `${remaining} 秒后可重新发送` : '未收到邮件？重新生成验证链接'}</button></> : <p className="inline-error">验证链接无效，请返回注册页重新开始。</p>}
     <button type="button" className="back-link" onClick={() => onNavigate('login')}><ArrowLeft size={16} />返回登录</button>
   </div></AuthFrame>;

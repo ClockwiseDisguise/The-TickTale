@@ -49,3 +49,25 @@ it('keeps a partial multi-selection open, then restores the original tab and act
   expect(originalContent.scrollTop).toBe(230);
   expect(actionContent.scrollTop).toBe(140);
 });
+
+it.each(['players', 'roles'] as const)('animates the top banner out and discards an unfinished %s selection', async kind => {
+  render(<GameRoom room={kind === 'players' ? { ...room, viewer: 'player', mode: 'preview', scenario: 'night' } : room} onLeave={() => {}} onProfile={() => {}} />);
+  if (kind === 'players') {
+    fireEvent.click(screen.getByRole('button', { name: /选择 2 名玩家在左侧座位圆环中选择/ }));
+    fireEvent.click(screen.getByRole('button', { name: '2号，晚钟' }));
+    expect(screen.getByText('已选择 1 / 2 · 点击高亮项')).toBeTruthy();
+  } else {
+    fireEvent.click(screen.getByRole('button', { name: '暗流涌动5—15 人' }));
+    fireEvent.click(screen.getByRole('button', { name: '1号，空座位' }));
+  }
+  fireEvent.click(screen.getByRole('button', { name: '取消' }));
+  expect(screen.queryByText(kind === 'players' ? '已取消玩家选择' : '已取消角色选择')).toBeNull();
+  expect(screen.queryByRole('button', { name: '取消' })).toBeNull();
+  const closingBanner = document.querySelector('.selection-banner--exiting');
+  expect(closingBanner).toBeTruthy();
+  if (kind === 'players') {
+    expect(screen.getByRole('button', { name: /选择 2 名玩家在左侧座位圆环中选择 · 0\/2/ })).toBeTruthy();
+    expect(document.querySelector('.game-seat--selected')).toBeNull();
+  } else expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
+  await waitFor(() => expect(document.querySelector('.selection-banner')).toBeNull());
+});
