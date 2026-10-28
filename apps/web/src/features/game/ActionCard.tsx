@@ -1,8 +1,10 @@
 import { PairInformationAction } from './night/PairInformationAction';
 import { AnswerAction } from './night/AnswerAction';
-import { CharacterToken, PlayerToken } from './night/InformationTokens';
+import { CharacterToken } from './night/InformationTokens';
 import { DirectTargetAction } from './night/DirectTargetAction';
 import { RecognitionAction } from './night/RecognitionAction';
+import { FortuneTellerAction } from './night/FortuneTellerAction';
+import { SpyAction } from './night/SpyAction';
 import { DIRECT_TARGET_ROLES, nightActionName } from './night/actionNames';
 import { useEffect, useState } from 'react';
 import { Check, Eye, Moon, Shield, Sparkles, Target } from 'lucide-react';
@@ -28,7 +30,6 @@ function GenericActionCard({ action, snapshot, begin, send, host, now }: { actio
     {action.stage === 'offer' && <div className="game-stack"><p>剩余次数：<strong>{action.remainingUses ?? role?.limit ?? 1}</strong>（每局限 {role?.limit ?? 1} 次）。现在使用，还是留待之后？</p><div className="button-row"><button className="button button--primary" onClick={() => send({ type: 'offer', yes: true })}>使用能力</button><button className="button button--secondary" onClick={() => send({ type: 'offer', yes: false })}>放弃（保留次数）</button></div></div>}
     {action.stage === 'choose' && <div className="game-stack">
       {action.targetCount > 0 && <button className="selection-slot" onClick={selectPlayers}><Target size={22} /><span><strong>{players.length ? players.map(id => `${snapshot.seats.find(seat => seat.id === id)?.number}号 ${snapshot.seats.find(seat => seat.id === id)?.name}`).join('、') : `选择 ${action.targetCount} 名玩家`}</strong><small>在左侧座位圆环中选择 · {players.length}/{action.targetCount}</small></span></button>}
-      {action.roleId === 'Fortuneteller' && players.length > 0 && <div className="information-tokens" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>{players.map(id => { const seat = snapshot.seats.find(item => item.id === id); return <div className="information-slot" key={id}><PlayerToken seat={seat} /><span>{seat?.number}号 · {seat?.name}</span></div>; })}</div>}
       {action.roleId === '__bluffs' && roles.length > 0 && <div className="information-tokens">{roles.map(id => <div className="information-slot" key={id}><CharacterToken roleId={id} /><span>{roleById(id)?.name}</span></div>)}</div>}
       {action.roleCount > 0 && <button className="selection-slot" onClick={selectRoles}><Sparkles size={22} /><span><strong>{roles.length ? roles.map(id => roleById(id)?.name).join('、') : `选择 ${action.roleCount} 个角色`}</strong><small>在剧本信息中选择 · {roles.length}/{action.roleCount}</small></span></button>}
       <button className="button button--primary button--wide" disabled={players.length !== action.targetCount || roles.length !== action.roleCount} onClick={() => send({ type: 'submitAction', ids: players, roleIds: roles })}><Check size={16} />{action.mode === 'M3' ? '确认行动' : '确认选择'}</button>
@@ -42,9 +43,11 @@ function GenericActionCard({ action, snapshot, begin, send, host, now }: { actio
 }
 
 export function ActionCard(props: Parameters<typeof GenericActionCard>[0] & { demo?: boolean }) {
+  if (props.action.roleId === 'Spy') return <SpyAction {...props} />;
+  if (props.action.roleId === 'Fortuneteller') return <FortuneTellerAction {...props} />;
   if (DIRECT_TARGET_ROLES.includes(props.action.roleId)) return <DirectTargetAction {...props} />;
   if (['__minions', '__demon'].includes(props.action.roleId)) return <RecognitionAction {...props} />;
   if (['Washerwoman', 'Librarian', 'Investigator'].includes(props.action.roleId)) return <PairInformationAction {...props} />;
-  if (['Empath', 'Fortuneteller', 'Undertaker'].includes(props.action.roleId) && props.action.stage !== 'choose') return <AnswerAction {...props} />;
+  if (['Empath', 'Undertaker'].includes(props.action.roleId) && props.action.stage !== 'choose') return <AnswerAction {...props} />;
   return <GenericActionCard {...props} />;
 }

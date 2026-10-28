@@ -348,48 +348,6 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
   padding: 10px 4px;
 }
 
-.game-app .app-header {
-  height: 60px;
-  padding: 0 32px;
-}
-
-.game-app .brand {
-  gap: .55rem;
-}
-
-.game-app .brand img {
-  width: 32px;
-  height: 32px;
-}
-
-.game-app .brand__wordmark {
-  font-size: 1.5rem;
-}
-
-.game-app .brand__subtitle {
-  font-size: .8125rem;
-}
-
-.game-app .brand__divider {
-  height: 18px;
-}
-
-.game-app .header-note {
-  font-size: .8125rem;
-  display: none;
-}
-
-.game-app .account-menu__trigger {
-  gap: .5rem;
-  min-height: 44px;
-}
-
-.game-app .account-menu__trigger .avatar {
-  max-width: 34px;
-  max-height: 34px;
-  font-size: 1rem;
-}
-
 .game-app .section-heading {
   margin-bottom: 12px;
   gap: 12px;
@@ -663,11 +621,6 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
   .local-demo-banner { font-size: 0.75rem; }
   .room-heading h1 { font-size: 1.5rem; }
 }
-@media (max-width: 380px) {
-  .app-header { gap: .5rem; padding-inline: .75rem; }
-  .brand { gap: .35rem; }
-  .brand__wordmark { font-size: 1.2375rem; }
-}
 @media (prefers-reduced-motion: reduce) {
   .modal[open], .modal::backdrop, .toast, .account-menu__panel { animation: none; }
   .button:active:not(:disabled), .game-seat:active:not(:disabled), .entry-card:hover, .entry-card:active,
@@ -688,17 +641,6 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
   }
   .game-tabs--dynamic > button {
     padding: 10px 3px;
-  }
-  .game-app .app-header {
-    height: 56px;
-    padding: 0 14px;
-  }
-  .game-app .brand__wordmark {
-    font-size: 1.375rem;
-  }
-  .game-app .brand img {
-    width: 28px;
-    height: 28px;
   }
   .game-app .button {
     min-height: 44px;
@@ -721,14 +663,6 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
   }
   .script-info {
     padding: 20px 18px;
-  }
-}
-@media (max-width:380px) {
-  .game-app .brand__wordmark {
-    font-size: 1.25rem;
-  }
-  .game-app .app-header {
-    padding-inline: 12px;
   }
 }
 /* Artwork recrops with the surface; controls keep their existing mobile order. */

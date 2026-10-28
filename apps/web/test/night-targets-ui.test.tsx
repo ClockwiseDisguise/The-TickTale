@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ActionCard } from '../src/features/game/ActionCard';
 import { GameRoom } from '../src/features/game/GameRoom';
 import { createDemoAdapter } from '../src/features/game/demoAdapter';
@@ -50,7 +50,10 @@ it('configures drunk perception through the small seat control without a setup c
   expect(screen.getByText('为 1 号选择酒鬼认知角色')).toBeTruthy();
   expect((screen.getByRole('button', { name: /^小恶魔：/ }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: /^洗衣妇：/ }));
-  expect(screen.getByRole('button', { name: '设置1号酒鬼认知角色' }).getAttribute('title')).toContain('洗衣妇');
+  const perceivedRole = screen.getByRole('button', { name: '设置1号酒鬼认知角色' });
+  expect(perceivedRole.getAttribute('title')).toContain('洗衣妇');
+  expect(within(perceivedRole).getByText('洗衣妇')).toBeTruthy();
+  expect(perceivedRole.querySelector('img')?.getAttribute('src')).toBe('/char-avatar/Washerwoman.webp');
 });
 
 it('shows separate recognition previews with send controls in queue order', () => {

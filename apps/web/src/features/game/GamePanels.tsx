@@ -1,6 +1,8 @@
 import { ReceivedNightInformation } from './night/NightInformation';
+import { SpyControls } from './night/SpyAction';
+import type { SpyViewControl } from './night/SpyAction';
 import { useState } from 'react';
-import { BookOpen, Check, ChevronRight, Dices, Hand, LockKeyhole, MessageCircle, Moon, Plus, Send, Shield, Sparkles, Sun, Target, Trophy, Users } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Dices, Hand, LockKeyhole, MessageCircle, Moon, Plus, Send, Sparkles, Sun, Target, Trophy, Users } from 'lucide-react';
 import type { RoomEntry } from '../../shared/types';
 import { EmptyState, Field } from '../../shared/ui';
 import { CATEGORY_NAMES, MODE_NAMES, ROLES, SCRIPTS, TIME_FIELDS, roleById, scriptById } from './catalog';
@@ -43,7 +45,7 @@ export function SettingsPanel({ snapshot, send, confirm, distribute }: PanelProp
   </div>;
 }
 
-export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
+export function MyRolePanel({ room, snapshot, send, begin, now, spyView }: PanelProps & { spyView?: SpyViewControl }) {
   const [question, setQuestion] = useState(''); const [visiting, setVisiting] = useState(false);
   const role = roleById(snapshot.myRole?.roleId);
   if (room.viewer === 'spectator') return <EmptyState title="观众席" description="你可以查看公开对局状态、剧本与公开事件。角色和技能内容对观众保密。" icon={<BookOpen />} />;
@@ -54,6 +56,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     <section className="game-section"><h3>技能操作</h3>{snapshot.phase === 'night' ? action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host={false} demo={room.demo} now={now} /> : <div className="game-waiting"><Moon size={29} /><p>夜深了，请等待…</p><small>轮到你时，技能操作会在这里开启。</small><div className="button-row demo-controls"><button className="button button--ghost" onClick={() => send({ type: 'demoNext' })}>演示：推进其他玩家行动</button><button className="button button--ghost" onClick={() => send({ type: 'demoDawn' })}>演示：结束夜晚</button></div></div> : <p className="muted">{snapshot.phase === 'finished' ? '本局已结束，技能操作已冻结。' : '夜晚技能将在轮到你的行动时开启。'}</p>}
       {role.visit && snapshot.phase === 'day' && <div className="visit-panel"><button className="button button--secondary" disabled={snapshot.visitPending || snapshot.myRole?.remaining === 0} onClick={() => setVisiting(!visiting)}><MessageCircle size={17} />{snapshot.visitPending ? '等待说书人回复…' : '拜访说书人'}</button>{visiting && !snapshot.visitPending && <div className="game-stack">{role.id === 'Artist' && <Field label="你的问题"><textarea rows={3} value={question} onChange={e => setQuestion(e.target.value)} placeholder="提出一个是非问题…" /></Field>}<button className="button button--primary" onClick={() => { if (send({ type: 'visit', text: question }, '拜访请求已发送')) setVisiting(false); }}>发送请求</button></div>}</div>}
     </section>
+    {(role.id === 'Spy' || snapshot.myRole?.abilityRoleId === 'Spy' || snapshot.myAction?.roleId === 'Spy' || snapshot.spyLogRound !== undefined) && <SpyControls snapshot={snapshot} now={now} control={spyView} />}
     <ReceivedNightInformation information={snapshot.nightInformation ?? []} seats={snapshot.seats} />
     {!!snapshot.myRole?.evilInfo?.length && <details className="evil-knowledge"><summary>邪恶阵营信息</summary>{snapshot.myRole.evilInfo.map(info => <p key={info}>{info}</p>)}</details>}
     <section className="game-section"><h3>能力日志</h3><LogList logs={snapshot.ownLogs} /></section>
@@ -67,7 +70,7 @@ export function LogList({ logs }: { logs: GameLog[] }) {
 }
 export function LogsPanel({ snapshot }: { snapshot: RoomSnapshot }) {
   const [filter, setFilter] = useState('all'); const types = [...new Set(snapshot.logs.map(item => item.type))];
-  return <div className="game-panel-body"><div className="section-heading"><div><h2>全局日志</h2></div><BookOpen size={22} /></div><p className="muted">{isStoryteller(snapshot) ? '包含公开事件、所有能力细节及状态变化。' : '仅显示公开事件与你自己的能力信息。'}</p><div className="log-filters"><button className={filter === 'all' ? 'is-active' : ''} onClick={() => setFilter('all')}>全部</button>{types.map(type => <button key={type} className={filter === type ? 'is-active' : ''} onClick={() => setFilter(type)}>{type}</button>)}</div><LogList logs={snapshot.logs.filter(log => filter === 'all' || log.type === filter)} /></div>;
+  return <div className="game-panel-body"><p className="muted">{isStoryteller(snapshot) ? '包含公开事件、所有能力细节及状态变化。' : snapshot.spyLogRound !== undefined ? `已同步第 ${snapshot.spyLogRound} 轮批准查看时的全局日志；之后的私密记录将在下次批准时更新。` : '仅显示公开事件与你自己的能力信息。'}</p><div className="log-filters"><button className={filter === 'all' ? 'is-active' : ''} onClick={() => setFilter('all')}>全部</button>{types.map(type => <button key={type} className={filter === type ? 'is-active' : ''} onClick={() => setFilter(type)}>{type}</button>)}</div><LogList logs={snapshot.logs.filter(log => filter === 'all' || log.type === filter)} /></div>;
 }
 
 export function ChatPanel({ room, snapshot, send }: PanelProps) {
@@ -119,7 +122,7 @@ export function DecisionsPanel(props: PanelProps & { confirm: AskConfirm }) {
   if (!isStoryteller(snapshot)) return null;
   const action = snapshot.queue.find(item => ['active', 'delegated'].includes(item.status));
   const candidate = snapshot.seats.find(item => item.id === snapshot.candidateId);
-  return <div className="game-panel-body game-stack"><div className="section-heading"><div><h2>能力决策</h2></div><Shield size={23} /></div>
+  return <div className="game-panel-body game-stack">
     {snapshot.phase === 'setup' && <EmptyState title="暂无待决策行动" description="角色分发完成后，行动队列和决策卡片会出现在这里。" icon={<Moon size={30} />} />}
     {snapshot.phase === 'night' && <><NightQueue snapshot={snapshot} />{action ? <><ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host demo={props.room.demo} now={now} /><button className="button button--ghost" disabled={!!action.setup} title={action.setup ? '请先完成干扰项设置' : undefined} onClick={() => confirm('跳过当前行动', '跳过后该能力视为未使用，不消耗限次。', () => send({ type: 'skip' }))}>跳过此行动</button></> : <section className="dawn-review"><Sun size={30} /><h3>黎明结算</h3><p>夜晚队列已完成。审核死亡、复活与状态变化后，迎接白天。</p><LogList logs={snapshot.logs.filter(log => log.phase === `第 ${snapshot.round} 夜` && ['死亡', '复活', '裁定', '状态'].includes(log.type))} /><button className="button button--primary button--wide" onClick={() => confirm('确认黎明结算', '公开本夜死亡与复活结果，并进入白天。', () => send({ type: 'dawn' }))}>确认结算，进入白天</button></section>}</>}
     {snapshot.phase === 'day' && <><VotingPanel {...props} />{snapshot.dayStage === 'execution' && <section className="special-decision"><h3>处决裁定</h3><p>{candidate ? `${candidate.name}是今日唯一达标的最高票候选。` : '今日没有处决候选。'}</p><p className="muted">处决与死亡分别记录。保护、特殊角色和胜负条件需要说书人核对。</p><div className="button-row">{candidate && <button className="button button--danger" onClick={() => confirm('确认处决并死亡', `确认处决 ${candidate.name}，并裁定死亡？`, () => send({ type: 'execute', yes: true }))}>处决，死亡</button>}<button className="button button--secondary" onClick={() => send({ type: 'execute', yes: false })}>{candidate ? '处决，但未死亡' : '确认今日无人处决'}</button></div></section>}{snapshot.decisions.map(decision => <DecisionCard key={decision.id} decision={decision} snapshot={snapshot} send={send} />)}</>}

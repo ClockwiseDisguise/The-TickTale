@@ -30,6 +30,14 @@ function playerView(adapter: GameAdapter, actorId: string) {
   sessionStorage.setItem(`ticktale.game.v3:${room.id}:player:${playerId}`, sessionStorage.getItem(`ticktale.game.v3:${room.id}:storyteller:host`)!);
   return createDemoAdapter({ ...room, viewer: 'player', profile: { ...room.profile, id: playerId } });
 }
+function submitAsPlayer(adapter: GameAdapter, ids: string[]) {
+  const action = active(adapter)!;
+  const player = playerView(adapter, action.actorId);
+  player.dispatch({ type: 'submitAction', actionId: action.id, ids });
+  const playerId = hostState(adapter).seats.find(seat => seat.id === action.actorId)!.playerId!;
+  sessionStorage.setItem(`ticktale.game.v3:${room.id}:storyteller:host`, sessionStorage.getItem(`ticktale.game.v3:${room.id}:player:${playerId}`)!);
+  return createDemoAdapter(room);
+}
 function enabled(action: NightAction) { return action.answerChoice?.options.filter(option => option.enabled).map(option => option.id); }
 function finishNight(adapter: GameAdapter) {
   for (let index = 0; active(adapter) && index < 30; index++) adapter.dispatch({ type: active(adapter)!.stage === 'information' ? 'ack' : 'skip' });
@@ -100,16 +108,16 @@ it('sends a zero empath result as real information', () => {
 });
 
 it('sends a false fortune-teller result and keeps the unchosen setup player private', () => {
-  const adapter = setup(['Fortuneteller', 'Empath', 'Monk', 'Poisoner', 'Imp']); const seats = hostState(adapter).seats;
+  let adapter = setup(['Fortuneteller', 'Empath', 'Monk', 'Poisoner', 'Imp']); const seats = hostState(adapter).seats;
   advance(adapter, 'Fortuneteller'); adapter.dispatch({ type: 'selectAnswer', id: seats[1]!.id }); adapter.dispatch({ type: 'resolve' });
-  adapter.dispatch({ type: 'submitAction', ids: [seats[0]!.id, seats[2]!.id] });
+  adapter = submitAsPlayer(adapter, [seats[0]!.id, seats[2]!.id]);
   expect(enabled(active(adapter)!)).toEqual(['no']);
   adapter.dispatch({ type: 'selectAnswer', id: 'no' }); adapter.dispatch({ type: 'resolve' });
   expect(playerView(adapter, seats[0]!.id).getSnapshot().nightInformation?.[0]).toMatchObject({ value: false, playerIds: [seats[0]!.id, seats[2]!.id] });
 });
 
 it('places a private red-herring setup immediately before first-night fortune telling and retains it next night', () => {
-  const adapter = setup(['Fortuneteller', 'Empath', 'Monk', 'Poisoner', 'Imp']); const state = hostState(adapter); const seats = state.seats;
+  let adapter = setup(['Fortuneteller', 'Empath', 'Monk', 'Poisoner', 'Imp']); const state = hostState(adapter); const seats = state.seats;
   const at = state.queue.findIndex(action => action.roleId === 'Fortuneteller' && !action.setup);
   expect(state.queue[at - 1]).toMatchObject({ roleId: 'Fortuneteller', setup: 'redHerring' });
   const setupAction = advance(adapter, 'Fortuneteller');
@@ -120,7 +128,7 @@ it('places a private red-herring setup immediately before first-night fortune te
   expect(active(adapter)).toMatchObject({ roleId: 'Fortuneteller', stage: 'choose' });
   expect(playerView(adapter, setupAction.actorId).getSnapshot().nightInformation).toEqual([]);
   expect(() => adapter.dispatch({ type: 'selectAnswer', id: 'yes', actionId: setupAction.id })).toThrow('过期');
-  adapter.dispatch({ type: 'submitAction', ids: [seats[1]!.id, seats[2]!.id] });
+  adapter = submitAsPlayer(adapter, [seats[1]!.id, seats[2]!.id]);
   expect(enabled(active(adapter)!)).toEqual(['yes']);
   expect(() => adapter.dispatch({ type: 'selectAnswer', id: 'no' })).toThrow();
   adapter.dispatch({ type: 'selectAnswer', id: 'yes' }); adapter.dispatch({ type: 'resolve' });
@@ -130,7 +138,7 @@ it('places a private red-herring setup immediately before first-night fortune te
   finishNight(adapter); execute(adapter);
   expect(hostState(adapter).queue.some(action => action.setup)).toBe(false);
   advance(adapter, 'Fortuneteller');
-  adapter.dispatch({ type: 'submitAction', ids: [seats[1]!.id, seats[2]!.id] });
+  adapter = submitAsPlayer(adapter, [seats[1]!.id, seats[2]!.id]);
   expect(enabled(active(adapter)!)).toEqual(['yes']);
 });
 
@@ -155,19 +163,19 @@ it('rejects stale and paused answer commands', () => {
 });
 
 it.each(['choose', 'decision'])('restores an older fortune-teller %s action by inserting the missing private setup once', stage => {
-  const adapter = setup(['Fortuneteller', 'Empath', 'Monk', 'Poisoner', 'Imp']); const seats = hostState(adapter).seats;
+  let adapter = setup(['Fortuneteller', 'Empath', 'Monk', 'Poisoner', 'Imp']); const seats = hostState(adapter).seats;
   advance(adapter, 'Fortuneteller'); adapter.dispatch({ type: 'selectAnswer', id: seats[1]!.id }); adapter.dispatch({ type: 'resolve' });
-  if (stage === 'decision') adapter.dispatch({ type: 'submitAction', ids: [seats[1]!.id, seats[2]!.id] });
+  if (stage === 'decision') adapter = submitAsPlayer(adapter, [seats[1]!.id, seats[2]!.id]);
   const storageKey = `ticktale.game.v3:${room.id}:storyteller:host`;
   const old = JSON.parse(sessionStorage.getItem(storageKey)!);
   delete old.redHerrings; old.queue = old.queue.filter((action: NightAction) => !action.setup);
   sessionStorage.setItem(storageKey, JSON.stringify(old));
-  const restored = createDemoAdapter(room);
+  let restored = createDemoAdapter(room);
   expect(active(restored)).toMatchObject({ setup: 'redHerring', stage: 'decision' });
   expect(hostState(createDemoAdapter(room)).queue.filter(action => action.setup)).toHaveLength(1);
   restored.dispatch({ type: 'selectAnswer', id: seats[1]!.id }); restored.dispatch({ type: 'resolve' });
   expect(active(restored)?.stage).toBe(stage);
-  if (stage === 'choose') restored.dispatch({ type: 'submitAction', ids: [seats[1]!.id, seats[2]!.id] });
+  if (stage === 'choose') restored = submitAsPlayer(restored, [seats[1]!.id, seats[2]!.id]);
   expect(enabled(active(restored)!)).toEqual(['yes']);
 });
 
@@ -177,14 +185,14 @@ it('preserves a pending legacy information result as a receipt without duplicate
   const storageKey = `ticktale.game.v3:${room.id}:storyteller:host`;
   const old = JSON.parse(sessionStorage.getItem(storageKey)!); delete old.nightInformation;
   sessionStorage.setItem(storageKey, JSON.stringify(old));
-  const restored = createDemoAdapter(room);
+  let restored = createDemoAdapter(room);
   expect(playerView(restored, action.actorId).getSnapshot().nightInformation).toHaveLength(1);
   expect(playerView(restored, action.actorId).getSnapshot().nightInformation?.[0]?.text).toBe(old.queue.find((item: NightAction) => item.id === action.id).result);
   expect(playerView(createDemoAdapter(room), action.actorId).getSnapshot().nightInformation).toHaveLength(1);
 });
 
 it('does not block the queue on setup for a fortune teller who died earlier that night', () => {
-  const adapter = setup(['Fortuneteller', 'Empath', 'Monk', 'Poisoner', 'Imp']);
+  let adapter = setup(['Fortuneteller', 'Empath', 'Monk', 'Poisoner', 'Imp']);
   adapter.dispatch({ type: 'changeState', id: hostState(adapter).seats[0]!.id, key: 'alive' });
   finishNight(adapter);
   expect(hostState(adapter).queue.filter(action => action.roleId === 'Fortuneteller').every(action => action.status === 'skipped')).toBe(true);

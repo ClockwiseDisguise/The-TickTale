@@ -721,6 +721,32 @@
   font-family:var(--font-body);
   color:var(--muted)
 }
+.role-group__title>svg{
+  flex-shrink:0;
+  transition:transform 240ms cubic-bezier(.16,1,.3,1)
+}
+.role-group__title[aria-expanded="false"]>svg{
+  transform:rotate(-90deg)
+}
+.role-group__content{
+  display:grid;
+  grid-template-rows:1fr;
+  opacity:1;
+  overflow-anchor:none;
+  transition:grid-template-rows 280ms cubic-bezier(.16,1,.3,1),opacity 180ms ease-out
+}
+.role-group__content--collapsed{
+  grid-template-rows:0fr;
+  opacity:0;
+  transition-duration:200ms,120ms
+}
+.role-group__clip{
+  min-height:0;
+  overflow:hidden
+}
+.game-app .role-group__clip .script-role:focus-visible{
+  outline-offset:-2px
+}
 .script-role{
   display:flex;
   align-items:center;
@@ -2340,7 +2366,7 @@
     outline:2px solid #c7a56a;
     outline-offset:4px
   }
-  .seat-position,.game-seat,.script-role{
+  .seat-position,.game-seat,.script-role,.role-group__content,.role-group__title>svg{
     transition:none
   }
 }

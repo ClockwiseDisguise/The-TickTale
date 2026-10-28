@@ -1,6 +1,8 @@
+import { GameSky, useSkyPhase } from './GameSky';
 import { NightInformationNotice } from './night/NightInformation';
+import { canViewGrimoire } from './night/SpyAction';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, BookOpen, Check, Copy, Eye, LogOut, Moon, Shield, Trophy, Users, WifiOff } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, Copy, Eye, LogOut, Moon, Shield, Sun, Trophy, Users, WifiOff } from 'lucide-react';
 import type { RoomEntry } from '../../shared/types';
 import { AppHeader, EmptyState, Modal, useToast } from '../../shared/ui';
 import { MotionTabs, usePanelMotion } from '../../shared/motion';
@@ -9,6 +11,7 @@ import { createDemoAdapter } from './demoAdapter';
 import { roleById, scriptById } from './catalog';
 import type { Command, Seat } from './model';
 import { isStoryteller } from './model';
+import { PanelBanner } from './PanelBanner';
 import { RoleIcon, ScriptInfo, SeatRing, SelectionBanner, StaticSummary } from './StaticPanels';
 import type { Selection } from './StaticPanels';
 import { ChatPanel, DeclarationPanel, DecisionsPanel, LogsPanel, MyRolePanel, SettingsPanel, SettlementPanel, VotingPanel } from './GamePanels';
@@ -22,8 +25,27 @@ export function GameRoom(props: Props) {
 function DemoGameRoom({ room, onLeave, onProfile, onLogout }: Props) {
   const adapter = useMemo(() => createDemoAdapter(room), [room.id, room.viewer, room.profile.id]);
   const snapshot = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot);
+  const phaseSky = useSkyPhase(snapshot.phase);
+  const [skyPreview, setSkyPreview] = useState<'day' | 'night' | null>(null);
+  const sky = skyPreview ?? phaseSky;
+  useEffect(() => { setSkyPreview(null); }, [snapshot.phase]);
   const [now, setNow] = useState(Date.now());
   const [staticTab, setStaticTab] = useState<'status' | 'script'>('status');
+  const [spyView, setSpyView] = useState<{ actionId: string; previousTab: 'status' | 'script' } | null>(null);
+  const grimoireAvailable = canViewGrimoire(snapshot, now);
+  const viewingGrimoire = grimoireAvailable && spyView?.actionId === snapshot.grimoire?.actionId;
+  const grimoire = viewingGrimoire ? snapshot.grimoire : undefined;
+  function toggleGrimoire() {
+    if (viewingGrimoire && spyView) { setStaticTab(spyView.previousTab); setSpyView(null); }
+    else if (grimoireAvailable && snapshot.grimoire) {
+      setSpyView({ actionId: snapshot.grimoire.actionId, previousTab: staticTab }); setStaticTab('status');
+      cancelAnimationFrame(navigationFrame.current ?? 0);
+      navigationFrame.current = requestAnimationFrame(() => { staticPanel.current?.scrollIntoView({ behavior: 'instant', block: 'nearest' }); staticPanel.current?.focus({ preventScroll: true }); });
+    }
+  }
+  useEffect(() => {
+    if (spyView && !viewingGrimoire) { setStaticTab(spyView.previousTab); setSpyView(null); }
+  }, [spyView, viewingGrimoire]);
   const [dynamicTab, setDynamicTab] = useState(room.viewer === 'storyteller' ? 'settings' : 'role');
   const [selection, setSelection] = useState<Selection | null>(null);
   const [closingSelection, setClosingSelection] = useState<Selection | null>(null);
@@ -32,6 +54,7 @@ function DemoGameRoom({ room, onLeave, onProfile, onLogout }: Props) {
   const [managedSeat, setManagedSeat] = useState<Seat | null>(null);
   const [resultSeen, setResultSeen] = useState<number>();
   const [noticeSeen, setNoticeSeen] = useState<string>();
+  const [closingNoticeId, setClosingNoticeId] = useState<string>();
   const staticPanel = useRef<HTMLElement>(null); const dynamicPanel = useRef<HTMLElement>(null); const previousPhase = useRef(snapshot.phase); const previousDay = useRef(snapshot.dayStage);
   const staticContent = useRef<HTMLDivElement>(null); const dynamicContent = useRef<HTMLDivElement>(null);
   usePanelMotion(staticContent, staticTab);
@@ -89,11 +112,6 @@ function DemoGameRoom({ room, onLeave, onProfile, onLogout }: Props) {
     setSelection(null); selectionOrigin.current = null;
     cancelAnimationFrame(navigationFrame.current ?? 0);
   }
-  useEffect(() => {
-    if (!closingSelection) return;
-    const timer = setTimeout(() => setClosingSelection(null), window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
-    return () => clearTimeout(timer);
-  }, [closingSelection]);
   function preset(seat: Seat) {
     if (!host || snapshot.phase !== 'setup') return;
     if (!snapshot.scriptId) { notify('请先选择剧本', 'info'); setDynamicTab('settings'); return; }
@@ -105,7 +123,7 @@ function DemoGameRoom({ room, onLeave, onProfile, onLogout }: Props) {
       return current < snapshot.distribution.target[category];
     });
     setManagedSeat(null); setDynamicTab('settings');
-    begin({ kind: 'roles', count: 1, eligible, title: `为 ${seat.number} 号${seat.name ? ` · ${seat.name}` : ''}预设角色`, complete: ids => { const role = roleById(ids[0]); const apply = () => send({ type: 'preset', id: seat.id, text: ids[0] }, '角色预设已保存'); if (role?.setup && role.id !== 'Drunk') confirm(`${role.name}的设置能力`, role.setup, apply); else apply(); } }, 'static');
+    begin({ kind: 'roles', count: 1, eligible, title: `为 ${seat.number} 号${seat.name ? ` · ${seat.name}` : ''}预设角色`, complete: ids => { const role = roleById(ids[0]); const apply = () => send({ type: 'preset', id: seat.id, text: ids[0] }); if (role?.setup && role.id !== 'Drunk') confirm(`${role.name}的设置能力`, role.setup, apply); else apply(); } }, 'static');
   }
   function chooseDrunkRole(seat: Seat) {
     if (!host || snapshot.phase !== 'setup') return;
@@ -127,16 +145,16 @@ function DemoGameRoom({ room, onLeave, onProfile, onLogout }: Props) {
     recordDemoMatch(room.profile.id, { id: `demo-${room.id}-${snapshot.startedAt}`, time: snapshot.resultAt ?? Date.now(), script: scriptById(snapshot.scriptId)?.name ?? '', playerCount: snapshot.seats.length, duration: Math.max(1, Math.round(((snapshot.resultAt ?? Date.now()) - snapshot.startedAt) / 60000)), role: roleById(me.revealedRole)?.name ?? me.revealedRole, faction: me.revealedFaction, result: snapshot.winnerReason?.includes('手动结束') ? 'aborted' : me.revealedFaction === snapshot.winner ? 'win' : 'loss', seats: snapshot.seats.map(item => ({ seat: item.number, name: item.name ?? '', role: roleById(item.revealedRole)?.name ?? '', faction: item.revealedFaction ?? 'good', alive: item.alive })), events: snapshot.logs.filter(item => item.public).map(item => ({ phase: item.phase, text: item.text })) });
   }, [snapshot, room.id, room.profile.id, room.viewer]);
   const bannerSelection = selection ?? closingSelection;
+  const noticeId = `${snapshot.startedAt}:${snapshot.round}:${snapshot.eventNotice ?? ''}`;
+  const showDawnNotice = snapshot.phase === 'day' && !!snapshot.eventNotice && noticeSeen !== noticeId;
   const tabs = host ? [{ id: 'settings', name: '对局设置' }, { id: 'decisions', name: '能力决策' }, { id: 'logs', name: '全局日志' }, { id: 'chat', name: '聊天室' }] : [{ id: 'role', name: '我的角色' }, { id: 'logs', name: '全局日志' }, { id: 'chat', name: '聊天室' }, { id: 'declaration', name: '公开声明' }, { id: 'vote', name: '提名投票' }];
   if (snapshot.phase === 'finished') tabs.unshift({ id: 'settlement', name: '本局结算' });
   const common = { room, snapshot, send, begin, now };
-  const content = dynamicTab === 'settlement' && snapshot.phase === 'finished' ? <SettlementPanel snapshot={snapshot} send={send} confirm={confirm} leave={leave} /> : dynamicTab === 'settings' ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)} /> : dynamicTab === 'decisions' ? snapshot.phase === 'finished' ? <EmptyState title="本局已结束" description="能力决策已归档，请前往全局日志复盘。" /> : <DecisionsPanel {...common} confirm={confirm} /> : dynamicTab === 'logs' ? <LogsPanel snapshot={snapshot} /> : dynamicTab === 'chat' ? <ChatPanel {...common} /> : dynamicTab === 'declaration' ? <DeclarationPanel {...common} /> : dynamicTab === 'vote' ? <VotingPanel {...common} /> : <MyRolePanel {...common} />;
-  return <div className="game-app" data-phase={snapshot.phase}><AppHeader profile={room.profile} onHome={leave} onProfile={() => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onProfile(); else confirm('前往个人主页', '对局快照会保留。本地演示可从主页继续恢复。', onProfile); }} onLogout={logout} />
-    <main className="game-workspace"><div className="room-heading"><div className="room-heading__identity"><button className="icon-button" aria-label="返回大厅" onClick={leave}><ArrowLeft size={18} /></button><div className="room-heading__title"><h1>{room.title}</h1><span className={`room-status${snapshot.paused ? ' room-status--offline' : ''}`} role="status" title={snapshot.paused ? '对局已暂停，操作和倒计时将在恢复连接后继续。' : '本地演示房间运行中'}><i aria-hidden="true" />{snapshot.paused ? '说书人断线' : '在线'}</span></div></div><div className="room-heading__meta"><button className="room-code" title="复制房间号" onClick={() => { void navigator.clipboard.writeText(room.id).then(() => notify('房间号已复制', 'success')).catch(() => notify(`房间号：${room.id}`, 'info')); }}>#{room.id}<Copy size={13} /></button><span className={`identity-badge identity-badge--${room.viewer}`}>{host ? <Shield size={14} /> : room.viewer === 'spectator' ? <Eye size={14} /> : <Moon size={14} />}{host ? '说书人' : room.viewer === 'spectator' ? '观众' : '玩家'}</span></div></div>
-      <div className="local-demo-banner"><span title="演示数据仅保存在当前浏览器标签页"><i />本地演示 · 非联机房间</span></div>
-      {snapshot.eventNotice && noticeSeen !== snapshot.eventNotice && snapshot.phase === 'day' && <div className="dawn-banner" role="status"><span>{snapshot.eventNotice}</span><button className="button button--ghost" onClick={() => setNoticeSeen(snapshot.eventNotice)}>知道了</button></div>}
+  const content = dynamicTab === 'settlement' && snapshot.phase === 'finished' ? <SettlementPanel snapshot={snapshot} send={send} confirm={confirm} leave={leave} /> : dynamicTab === 'settings' ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)} /> : dynamicTab === 'decisions' ? snapshot.phase === 'finished' ? <EmptyState title="本局已结束" description="能力决策已归档，请前往全局日志复盘。" /> : <DecisionsPanel {...common} confirm={confirm} /> : dynamicTab === 'logs' ? <LogsPanel snapshot={snapshot} /> : dynamicTab === 'chat' ? <ChatPanel {...common} /> : dynamicTab === 'declaration' ? <DeclarationPanel {...common} /> : dynamicTab === 'vote' ? <VotingPanel {...common} /> : <MyRolePanel {...common} spyView={{ open: viewingGrimoire, toggle: toggleGrimoire }} />;
+  return <div className="game-app" data-phase={snapshot.phase} data-sky={sky}><GameSky /><AppHeader profile={room.profile} onHome={leave} onProfile={() => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onProfile(); else confirm('前往个人主页', '对局快照会保留。本地演示可从主页继续恢复。', onProfile); }} onLogout={logout} />
+    <main className="game-workspace"><div className="room-heading"><div className="room-heading__identity"><button className="icon-button" aria-label="返回大厅" onClick={leave}><ArrowLeft size={18} /></button><div className="room-heading__title"><h1>{room.title}</h1><button type="button" className="sky-demo-toggle" aria-label="切换昼夜背景（演示）" aria-pressed={sky === 'night'} title={`演示${sky === 'night' ? '白天' : '夜晚'}背景`} onClick={() => setSkyPreview(sky === 'night' ? 'day' : 'night')}>{sky === 'night' ? <Sun size={16} /> : <Moon size={16} />}<span>昼夜演示</span></button><span className={`room-status${snapshot.paused ? ' room-status--offline' : ''}`} role="status" title={snapshot.paused ? '对局已暂停，操作和倒计时将在恢复连接后继续。' : '房间运行中'}><i aria-hidden="true" />{snapshot.paused ? '说书人断线' : '在线'}</span></div></div><div className="room-heading__meta"><button className="room-code" title="复制房间号" onClick={() => { void navigator.clipboard.writeText(room.id).then(() => notify('房间号已复制', 'success')).catch(() => notify(`房间号：${room.id}`, 'info')); }}>#{room.id}<Copy size={13} /></button><span className={`identity-badge identity-badge--${room.viewer}`}>{host ? <Shield size={14} /> : room.viewer === 'spectator' ? <Eye size={14} /> : <Moon size={14} />}{host ? '说书人' : room.viewer === 'spectator' ? '观众' : '玩家'}</span></div></div>
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
-        <section ref={staticPanel} className={`game-box game-box--static ${selection ? 'game-box--selecting' : ''}`} tabIndex={-1} aria-label="对局静态展示"><div className="game-box__heading"><MotionTabs activeKey={staticTab} className="game-tabs" label="对局展示"><button role="tab" aria-selected={staticTab === 'status'} aria-controls="static-panel" id="tab-status" onClick={() => setStaticTab('status')} className={staticTab === 'status' ? 'is-active' : ''}><Users size={16} />对局状态</button><button role="tab" aria-selected={staticTab === 'script'} aria-controls="static-panel" id="tab-script" onClick={() => setStaticTab('script')} className={staticTab === 'script' ? 'is-active' : ''}><BookOpen size={16} />剧本信息</button></MotionTabs><StaticSummary snapshot={snapshot} tab={staticTab} />{bannerSelection && <SelectionBanner key={staticTab} contentRef={staticContent} selection={bannerSelection} cancel={cancelSelection} exiting={!selection} onExited={() => setClosingSelection(null)} />}</div><div ref={staticContent} id="static-panel" role="tabpanel" aria-labelledby={`tab-${staticTab}`} className="game-box__content">{staticTab === 'status' ? <SeatRing snapshot={snapshot} selection={selection} onChoose={choose} onSeat={seatClick} onDrunkRole={chooseDrunkRole} onManage={seat => snapshot.phase === 'setup' || snapshot.phase === 'finished' ? setManagedSeat(seat) : undefined} now={now} /> : <ScriptInfo snapshot={snapshot} selection={selection} choose={choose} />}</div></section>
+        <section ref={staticPanel} className={`game-box game-box--static ${selection ? 'game-box--selecting' : ''}`} tabIndex={-1} aria-label="对局静态展示"><div className="game-box__heading"><MotionTabs activeKey={staticTab} className="game-tabs" label="对局展示"><button role="tab" aria-selected={staticTab === 'status'} aria-controls="static-panel" id="tab-status" onClick={() => setStaticTab('status')} className={staticTab === 'status' ? 'is-active' : ''}><Users size={16} />对局状态</button><button role="tab" aria-selected={staticTab === 'script'} aria-controls="static-panel" id="tab-script" onClick={() => setStaticTab('script')} className={staticTab === 'script' ? 'is-active' : ''}><BookOpen size={16} />剧本信息</button></MotionTabs><StaticSummary snapshot={grimoire ? { ...snapshot, seats: grimoire.seats } : snapshot} tab={staticTab} />{bannerSelection ? <SelectionBanner key={staticTab} contentRef={staticContent} selection={bannerSelection} cancel={cancelSelection} exiting={!selection} onExited={() => setClosingSelection(null)} /> : showDawnNotice && <PanelBanner key={staticTab + noticeId} label="黎明公告" title={snapshot.eventNotice!} actionLabel="知道了" contentRef={staticContent} onAction={() => setClosingNoticeId(noticeId)} exiting={closingNoticeId === noticeId} onExited={() => { setNoticeSeen(noticeId); setClosingNoticeId(undefined); }} />}</div><div ref={staticContent} id="static-panel" role="tabpanel" aria-labelledby={`tab-${staticTab}`} className="game-box__content">{staticTab === 'status' ? <SeatRing snapshot={snapshot} grimoire={grimoire} selection={selection} onChoose={choose} onSeat={seatClick} onDrunkRole={chooseDrunkRole} onManage={seat => snapshot.phase === 'setup' || snapshot.phase === 'finished' ? setManagedSeat(seat) : undefined} now={now} /> : <ScriptInfo snapshot={snapshot} selection={selection} choose={choose} />}</div></section>
         <section ref={dynamicPanel} className="game-box game-box--dynamic" tabIndex={-1} aria-label="角色与对局操作"><MotionTabs activeKey={dynamicTab} className="game-tabs game-tabs--dynamic" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} label="对局操作">{tabs.map(tab => <button key={tab.id} role="tab" id={`tab-${tab.id}`} aria-selected={dynamicTab === tab.id} aria-controls="dynamic-panel" className={dynamicTab === tab.id ? 'is-active' : ''} onClick={() => setDynamicTab(tab.id)}>{tab.name}{tab.id === 'decisions' && host && snapshot.decisions.length > 0 && <span className="tab-count">{snapshot.decisions.length}</span>}</button>)}</MotionTabs><div ref={dynamicContent} className="game-box__content" id="dynamic-panel" role="tabpanel" aria-labelledby={`tab-${dynamicTab}`}>{content}</div></section>
       </div><footer className="game-footer"><span>THE TICKTALE</span><button onClick={leave}><LogOut size={13} />离开房间</button></footer>
     </main>

@@ -1,13 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, RefObject } from 'react';
 import { Armchair, Check, ChevronDown, CircleHelp, Settings2, Skull, WifiOff, X } from 'lucide-react';
 import { CATEGORY_NAMES, ROLES, roleById, scriptById } from './catalog';
 import type { Role } from './catalog';
 import { baseDistribution } from './rules';
 import type { Category } from './rules';
-import type { RoomSnapshot, Seat } from './model';
+import type { Grimoire, RoomSnapshot, Seat } from './model';
 import { isStoryteller } from './model';
 import { circularSeatLayout } from './seatLayout';
+import { PanelBanner } from './PanelBanner';
 
 export interface Selection {
   kind: 'players' | 'roles'; eligible: string[]; count: number; selected: string[]; title: string;
@@ -48,21 +49,10 @@ export function StaticSummary({ snapshot, tab }: { snapshot: RoomSnapshot; tab: 
   return <dl className="game-panel-summary" aria-label={tab === 'script' ? '剧本人数配置' : '对局人数概况'}>{metrics.map(metric => <div key={metric.label}><dt title={metric.title}>{metric.label}</dt><dd>{metric.value}</dd></div>)}</dl>;
 }
 export function SelectionBanner({ selection, cancel, contentRef, exiting = false, onExited }: { selection: Selection; cancel(): void; contentRef: RefObject<HTMLDivElement | null>; exiting?: boolean; onExited?(): void }) {
-  const [height, setHeight] = useState(76);
-  useLayoutEffect(() => {
-    const content = contentRef.current;
-    const heading = content?.querySelector<HTMLElement>('.table-status, .script-info__heading');
-    if (!content || !heading) return;
-    const measure = () => setHeight(Math.max(76, Math.ceil(heading.getBoundingClientRect().bottom - content.getBoundingClientRect().top + content.scrollTop + 2)));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(content); observer.observe(heading);
-    return () => observer.disconnect();
-  }, [contentRef, selection.kind]);
-  return <div className={`selection-banner${exiting ? ' selection-banner--exiting' : ''}`} role="status" aria-hidden={exiting || undefined} style={{ minHeight: height }} onAnimationEnd={event => { if (exiting && event.target === event.currentTarget) onExited?.(); }}><span><strong>{selection.title}</strong><small>已选择 {selection.selected.length} / {selection.count} · 点击高亮项</small></span><button className="button button--ghost" disabled={exiting} tabIndex={exiting ? -1 : undefined} onClick={cancel}><X size={16} />取消</button></div>;
+  return <PanelBanner title={selection.title} detail={`已选择 ${selection.selected.length} / ${selection.count} · 点击高亮项`} actionLabel="取消" actionIcon={<X size={16} />} onAction={cancel} contentRef={contentRef} measurementKey={selection.kind} exiting={exiting} onExited={onExited} />;
 }
-export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now }: {
-  snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onDrunkRole?(seat: Seat): void; now: number;
+export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now, grimoire }: {
+  snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onDrunkRole?(seat: Seat): void; now: number; grimoire?: Grimoire;
 }) {
   const [settings, setSettings] = useState(false); const [avatars, setAvatars] = useState(true);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -86,13 +76,16 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
   const action = snapshot.myAction; const queue = host ? snapshot.queue : [];
   const votingId = snapshot.nomination?.order[snapshot.nomination.cursor];
   return <div className={`table-view table-view--${snapshot.phase}`}>
-    <div className="table-status"><div><h2>{phaseLabel(snapshot)}</h2><p>{scriptById(snapshot.scriptId)?.name ?? '等待选择剧本'}</p></div><div className="table-status__tools"><Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} /><div className="table-config"><button className="icon-button" aria-label="座位显示设置" aria-expanded={settings} onClick={() => setSettings(!settings)}><Settings2 size={18} /></button>{settings && <label className="table-config__popover"><input type="checkbox" checked={avatars} onChange={event => setAvatars(event.target.checked)} />显示玩家头像</label>}</div></div></div>
+    <div className="table-status"><div><h2>{phaseLabel(snapshot)}{grimoire && <span className="pill">魔典</span>}</h2><p>{scriptById(snapshot.scriptId)?.name ?? '等待选择剧本'}</p></div><div className="table-status__tools"><Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} /><div className="table-config"><button className="icon-button" aria-label="座位显示设置" aria-expanded={settings} onClick={() => setSettings(!settings)}><Settings2 size={18} /></button>{settings && <label className="table-config__popover"><input type="checkbox" checked={avatars} onChange={event => setAvatars(event.target.checked)} />显示玩家头像</label>}</div></div></div>
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位圆环">
     <div className="seat-ring" style={ringStyle}>
-      {snapshot.seats.map((seat, index) => {
+      {(grimoire?.seats ?? snapshot.seats).map((seat, index) => {
         const choosing = selection?.kind === 'players'; const eligible = !choosing || selection.eligible.includes(seat.id); const selected = selection?.selected.includes(seat.id);
-        const secret = host ? snapshot.secretSeats.find(item => item.id === seat.id) : undefined;
-        const role = visibleSeatRole(snapshot, seat);
+        const secret = (grimoire?.secretSeats ?? (host ? snapshot.secretSeats : [])).find(item => item.id === seat.id);
+        const role = grimoire ? roleById(secret?.trueRole) : visibleSeatRole(snapshot, seat);
+        const perceivedRole = roleById(snapshot.phase === 'setup' ? secret?.presetPerceivedRole : secret?.perceivedRole ?? seat.perceivedReveal ?? secret?.presetPerceivedRole);
+        const canEditDrunk = host && snapshot.phase === 'setup' && !!onDrunkRole;
+        const DrunkMarker = canEditDrunk ? 'button' : 'span';
         const me = seat.id === snapshot.selfSeatId;
         const disabled = choosing && !eligible;
         return <div key={seat.id} className="seat-position" style={{ left: layout.positions[index]!.x, top: layout.positions[index]!.y }}>
@@ -103,7 +96,10 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
             {selected && <span className="seat-selected"><Check size={14} /></span>}
             {choosing && eligible && <span className="seat-choice-hint" aria-hidden="true">{selected ? '再次点击取消' : '点击选择'}</span>}
           </button>
-          {snapshot.phase === 'setup' && secret?.presetRole === 'Drunk' && onDrunkRole && <button className={`seat-drunk-role${secret.presetPerceivedRole ? ' seat-drunk-role--ready' : ''}`} aria-label={`设置${seat.number}号酒鬼认知角色`} title={`酒鬼认知角色：${roleById(secret.presetPerceivedRole)?.name ?? '待设置'}`} disabled={!!selection || snapshot.paused} onClick={() => onDrunkRole(seat)}><Armchair size={15} /></button>}
+          {role?.id === 'Drunk' && <DrunkMarker className={`seat-drunk-role${perceivedRole ? ' seat-drunk-role--ready' : ''}${layout.seatSize < 56 ? ' seat-drunk-role--compact' : ''}`} role={canEditDrunk ? undefined : 'img'} aria-label={canEditDrunk ? `设置${seat.number}号酒鬼认知角色` : `${seat.number}号酒鬼认知角色：${perceivedRole?.name ?? '未设置'}`} aria-describedby={`drunk-role-${seat.id}`} title={`酒鬼认知角色：${perceivedRole?.name ?? '待设置'}`} disabled={canEditDrunk ? !!selection || snapshot.paused : undefined} onClick={canEditDrunk ? () => onDrunkRole?.(seat) : undefined}>
+            <span className="game-seat seat-drunk-role__portrait" aria-hidden="true">{perceivedRole ? <RoleIcon role={perceivedRole} size={36} /> : <Armchair size={21} />}</span>
+            <span className="seat-drunk-role__name" id={`drunk-role-${seat.id}`}>{perceivedRole?.name ?? '待设置'}</span>
+          </DrunkMarker>}
           <div className="seat-labels" style={{ left: layout.positions[index]!.labelX - layout.positions[index]!.x + layout.seatSize / 2, top: layout.positions[index]!.labelY - layout.positions[index]!.y + layout.seatSize / 2 }}>
             <button className="seat-name" title={`${seat.number}号 · ${seat.name ?? '空座位'}${me ? '（我）' : ''}`} onClick={() => choosing ? eligible && onChoose(seat.id) : onManage(seat)} disabled={disabled}><span className="seat-name__number">{seat.number.toString().padStart(2, '0')}</span><span className="seat-name__text">{seat.name ?? '空座位'}</span>{me && <em>(我)</em>}</button>
             {role && <span className={`seat-role seat-role--${role.category}`} title={role.name}>{role.name}</span>}
@@ -119,6 +115,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
 
 export function ScriptInfo({ snapshot, selection, choose }: { snapshot: RoomSnapshot; selection: Selection | null; choose(id: string): void }) {
   const script = scriptById(snapshot.scriptId); const [collapsed, setCollapsed] = useState<string[]>([]);
+  const groupId = useId();
   if (!script) return <div className="game-empty"><CircleHelp size={36} /><h3>剧本尚未选定</h3><p>说书人选定剧本后，角色、能力与夜晚顺序将在这里展开。</p></div>;
   const roles = ROLES.filter(role => script.roles.includes(role.id));
   const card = (role: Role) => {
@@ -128,7 +125,16 @@ export function ScriptInfo({ snapshot, selection, choose }: { snapshot: RoomSnap
     </button>;
   };
   return <div className="script-info"><div className="script-info__heading"><img src={script.icon} alt="" /><div><h2>{script.name}</h2><p>{script.subtitle}</p></div></div>
-    {(Object.keys(CATEGORY_NAMES) as Category[]).map(category => <section className="role-group" key={category}><button className="role-group__title" onClick={() => setCollapsed(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category])} aria-expanded={!collapsed.includes(category)}><span>{CATEGORY_NAMES[category]}<small>{roles.filter(role => role.category === category).length}</small></span><ChevronDown size={16} /></button>{!collapsed.includes(category) && <div className="role-group__roles">{roles.filter(role => role.category === category).map(card)}</div>}</section>)}
+    {(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {
+      const closed = collapsed.includes(category);
+      const contentId = `${groupId}-${category}`;
+      return <section className="role-group" key={category}>
+        <button className="role-group__title" id={`${contentId}-title`} aria-controls={contentId} aria-expanded={!closed} onClick={() => setCollapsed(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category])}><span>{CATEGORY_NAMES[category]}<small>{roles.filter(role => role.category === category).length}</small></span><ChevronDown size={16} aria-hidden="true" /></button>
+        <div id={contentId} className={`role-group__content${closed ? ' role-group__content--collapsed' : ''}`} role="region" aria-labelledby={`${contentId}-title`} aria-hidden={closed} inert={closed}>
+          <div className="role-group__clip"><div className="role-group__roles">{roles.filter(role => role.category === category).map(card)}</div></div>
+        </div>
+      </section>;
+    })}
     <section className="night-order"><h3>夜晚行动顺序</h3>{(['first', 'other'] as const).map(type => <div key={type}><span>{type === 'first' ? '首个夜晚' : '其他夜晚'}</span><p>{roles.filter(role => role[type]).sort((a, b) => (a[type] ?? 0) - (b[type] ?? 0)).map(role => <span key={role.id}><RoleIcon role={role} size={27} />{role.name}</span>)}</p></div>)}</section>
     <section className="role-group" id="declaration-roles"><h3>白天公开声明角色</h3>{roles.some(role => role.declaration) ? <div className="role-group__roles">{roles.filter(role => role.declaration).map(card)}</div> : <p className="muted">本剧本没有公开声明角色。</p>}</section>
   </div>;

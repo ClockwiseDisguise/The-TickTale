@@ -4,7 +4,7 @@ import { ANSWER_INFORMATION_ROLES, demoAnswerChoice } from './night/informationD
 import type { NightInformation } from './night/types';
 import { DIRECT_TARGET_ROLES, nightActionName } from './night/actionNames';
 import { demoRecognition } from './night/evilInformationDemo';
-import type { ChatMessage, Command, DayStage, Faction, GameAdapter, GameLog, GameSnapshot, NightAction, Nomination, Phase, RoomSnapshot, Seat, SecretSeat, SpecialDecision, VoteResult } from './model';
+import type { ChatMessage, Command, DayStage, Faction, GameAdapter, GameLog, GameSnapshot, Grimoire, NightAction, Nomination, Phase, RoomSnapshot, Seat, SecretSeat, SpecialDecision, VoteResult } from './model';
 import { ROLES, roleById, scriptById, TIME_FIELDS } from './catalog';
 import { acceptVote, baseDistribution, clockwiseOrder, detectWinner, executionCandidate, validateSelection } from './rules';
 import type { Category, Distribution } from './rules';
@@ -13,6 +13,8 @@ import type { Category, Distribution } from './rules';
 interface PrivateSeat extends Seat, SecretSeat { abilityRole?: string; uses: number; protected: boolean; deathAt?: string; publicAlive?: boolean; evilInfo?: string[] }
 interface PrivateLog extends GameLog { visibility: 'public' | 'storyteller' | string }
 interface State {
+  spyGrimoire?: { recipientId: string; view: Grimoire };
+  spyReports?: Record<string, { round: number; logs: GameLog[] }>;
   nightInformation?: (NightInformation & { recipientId: string })[];
   redHerrings?: Record<string, string>;
   execution?: { round: number; roleId: string };
@@ -120,6 +122,7 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
     return { id: uid(), actorId, roleId, mode: bluffs ? 'M3' : 'M1', stage: bluffs ? 'choose' : 'decision', status: 'waiting', targets: [], roleTargets: [], targetCount: 0, roleCount: bluffs ? 3 : 0, eligiblePlayers: [], eligibleRoles: bluffs ? scriptRoles().filter(role => ['townsfolk', 'outsider'].includes(role.category) && !state.seats.some(item => item.trueRole === role.id || item.perceivedRole === role.id)).map(role => role.id) : [] };
   }
   function buildNight() {
+    state.spyGrimoire = undefined;
     state.deadline = undefined; state.queue = []; state.seats.forEach(item => { item.protected = false; });
     if (state.round === 1) {
       const minion = state.seats.find(item => roleById(item.trueRole)?.category === 'minion');
@@ -141,7 +144,7 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
     next.status = 'active'; next.deadline = ['offer', 'choose'].includes(next.stage) ? Date.now() + state.times.night * 1000 : undefined;
     next.result = information(next); next.canAdjust = !!(seat(next.actorId)?.drunk || seat(next.actorId)?.poisoned);
   }
-  function complete(action: NightAction, skipped = false) { action.stage = 'complete'; action.status = skipped ? 'skipped' : 'done'; action.deadline = undefined; activateNext(); }
+  function complete(action: NightAction, skipped = false) { if (state.spyGrimoire?.view.actionId === action.id) state.spyGrimoire = undefined; action.stage = 'complete'; action.status = skipped ? 'skipped' : 'done'; action.deadline = undefined; activateNext(); }
   function information(action: NightAction): string {
     const actor = seat(action.actorId);
     const recognition = demoRecognition(action.roleId, state.seats); if (recognition) return recognition.text;
@@ -227,8 +230,18 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
     }
     const role = roleById(action.roleId); requireThat(role);
     if (role.limit) actor.uses++;
-    if (action.mode === 'M6') {
-      action.grimoire = state.seats.map(item => ({ seat: item.number, name: item.name ?? '', role: roleById(item.trueRole)?.name ?? '', faction: item.trueFaction, states: [item.alive ? '存活' : '死亡', ...(item.drunk ? ['醉酒'] : []), ...(item.poisoned ? ['中毒'] : [])] })); action.stage = 'information'; log(`你查看了魔典：${action.grimoire.map(item => `${item.seat}号 ${item.name} · ${item.role} · ${item.faction === 'good' ? '善良' : '邪恶'} · ${item.states.join('/')}`).join('；')}`, '信息', actor.id); return;
+    if (action.roleId === 'Spy') {
+      action.stage = 'information'; action.deadline = Date.now() + state.times.night * 1000;
+      state.spyGrimoire = { recipientId: actor.id, view: {
+        actionId: action.id, expiresAt: action.deadline,
+        seats: state.seats.map(item => ({ id: item.id, number: item.number, playerId: item.playerId, name: item.name, avatar: item.avatar, online: item.online, alive: item.alive, deadVoteUsed: item.deadVoteUsed })),
+        secretSeats: state.seats.map(secretSeat),
+      } };
+      log('说书人已批准你限时查看魔典，全局日志已同步本轮记录。', '信息', actor.id);
+      const prior = state.spyReports?.[actor.id]?.logs ?? [];
+      const granted = state.logs.filter(item => [`第 ${state.round} 夜`, `第 ${state.round} 天`].includes(item.phase)).map(cleanLog);
+      (state.spyReports ??= {})[actor.id] = { round: state.round, logs: [...new Map([...prior, ...granted].map(item => [item.id, item])).values()] };
+      return;
     }
     if (action.mode === 'M1' || action.mode === 'M2' || action.mode === 'M5' || action.roleId === 'Seamstress') {
       action.result = action.canAdjust && command.text?.trim() ? command.text.trim() : information(action);
@@ -306,26 +319,32 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
     state.results = []; state.nominated = []; state.nominators = []; state.nomination = undefined;
     const dead = state.seats.filter(item => item.deathAt === `第 ${state.round} 夜`); state.eventNotice = dead.length ? `昨夜，${dead.map(item => item.name).join('、')}死亡了。` : '昨夜，无人死亡。'; log(state.eventNotice, '黎明'); log('天亮了，进入公聊阶段。');
   }
+  function secretSeat(item: PrivateSeat): SecretSeat { return { id: item.id, trueRole: item.trueRole, perceivedRole: item.perceivedRole, trueFaction: item.trueFaction, drunk: item.drunk, poisoned: item.poisoned, madness: item.madness, presetRole: item.presetRole, presetPerceivedRole: item.presetPerceivedRole }; }
+  function cleanLog({ visibility, ...item }: PrivateLog): GameLog { return { ...item, public: visibility === 'public' }; }
   function project(): RoomSnapshot {
     const me = self(); const isHost = room.viewer === 'storyteller';
     const publicSeat = (item: PrivateSeat): Seat => ({ id: item.id, number: item.number, playerId: item.playerId, name: item.name, avatar: item.avatar, online: item.online, alive: state.phase === 'night' && !isHost && item.id !== me?.id ? item.publicAlive ?? true : item.alive, deadVoteUsed: item.deadVoteUsed, ...(state.phase === 'finished' ? { revealedRole: item.trueRole, revealedFaction: item.trueFaction, perceivedReveal: item.perceivedRole !== item.trueRole ? item.perceivedRole : undefined } : {}) });
     const visibleLog = (item: PrivateLog) => item.visibility === 'public' || isHost || item.visibility === me?.id || (state.phase === 'finished' && state.publishLogs);
-    const cleanLog = ({ visibility, ...item }: PrivateLog): GameLog => ({ ...item, public: visibility === 'public' });
     const action = current();
+    const report = room.viewer === 'player' && me ? state.spyReports?.[me.id] : undefined;
+    const grant = state.spyGrimoire;
+    const canViewGrimoire = room.viewer === 'player' && grant?.recipientId === me?.id && state.phase === 'night' && action?.id === grant?.view.actionId && action?.stage === 'information' && !!action.deadline && action.deadline > (state.paused ? state.pauseAt ?? Date.now() : Date.now());
     let myAction: NightAction | undefined;
     if (action && action.actorId === me?.id && !action.roleId.startsWith('__') && !action.setup) {
       const { result, canAdjust: _canAdjust, grimoire, recognition: _recognition, informationChoice: _informationChoice, answerChoice: _answerChoice, answerId: _answerId, informationNone: _none, ...visibleAction } = action;
-      myAction = { ...visibleAction, ...(action.stage === 'information' ? { result, grimoire } : {}) };
+      myAction = { ...visibleAction, ...(action.stage === 'information' ? { result, ...(action.roleId !== 'Spy' ? { grimoire } : {}) } : {}) };
       if (PAIR_INFORMATION_ROLES.includes(action.roleId)) { myAction.eligiblePlayers = []; myAction.eligibleRoles = []; if (action.stage !== 'information') { myAction.targets = []; myAction.roleTargets = []; } }
     }
     // Reconstruct the object explicitly: no spreading private seats or the private State.
     const snapshot: GameSnapshot = {
+      ...(canViewGrimoire && grant ? { grimoire: { ...structuredClone(grant.view), expiresAt: action!.deadline! } } : {}),
+      ...(report ? { spyLogRound: report.round } : {}),
       nightInformation: (state.nightInformation ?? []).filter(info => info.recipientId === me?.id).map(({ recipientId: _recipient, ...info }) => structuredClone(info)),
       viewer: room.viewer, phase: state.phase, dayStage: state.dayStage, round: state.round, scriptId: state.scriptId,
       seats: state.seats.map(publicSeat), selfSeatId: me?.id, times: { ...state.times }, deadline: state.deadline, paused: state.paused, startedAt: state.startedAt,
       checklist: isHost ? checklist() : [], distribution: isHost ? counts() : undefined, godfather: state.godfather,
       myRole: me?.perceivedRole ? { roleId: me.perceivedRole, abilityRoleId: me.abilityRole, faction: factionFor(me.perceivedRole), remaining: roleById(me.perceivedRole)?.limit ? Math.max(0, (roleById(me.perceivedRole)?.limit ?? 0) - me.uses) : undefined, evilInfo: me.evilInfo } : undefined,
-      myAction, ownLogs: state.logs.filter(item => item.visibility === me?.id).map(cleanLog).reverse(), logs: state.logs.filter(visibleLog).map(cleanLog),
+      myAction, ownLogs: state.logs.filter(item => item.visibility === me?.id).map(cleanLog).reverse(), logs: [...new Map([...state.logs.filter(visibleLog).map(cleanLog), ...(report?.logs ?? [])].map(item => [item.id, item])).values()].sort((a, b) => a.time - b.time),
       messages: state.messages.filter(message => message.channel === 'public' || isHost || message.channel.split('|').includes(room.profile.id)),
       nomination: state.nomination ? structuredClone(state.nomination) : undefined, voteResults: [...state.results], nominated: [...state.nominated], nominators: [...state.nominators], candidateId: executionCandidate(state.results, alive()),
       winner: state.winner, winnerReason: state.winnerReason, resultAt: state.resultAt, visitPending: state.decisions.some(item => item.kind === 'visit' && item.actorId === me?.id), usedDeclarations: state.declarationUses[me?.id ?? ''] ?? [], eventNotice: state.eventNotice,
@@ -348,6 +367,10 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
   }
   // v3 snapshots predating the structured information flow remain recoverable.
   if (restored) {
+    for (const action of state.queue.filter(item => item.roleId === 'Spy')) {
+      delete action.grimoire;
+      if (action.stage === 'information' && !state.spyGrimoire) { action.stage = 'decision'; action.deadline = undefined; }
+    }
     if (state.phase === 'night' && state.round === 1 && !state.queue.some(action => action.roleId.startsWith('__'))) {
       const minion = state.seats.find(item => roleById(item.trueRole)?.category === 'minion');
       const demon = state.seats.find(item => roleById(item.trueRole)?.category === 'demon');
@@ -416,7 +439,14 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
       case 'distribute': host(); setup(); assign(); break;
       case 'demoStart': setup(); requireThat(me || room.viewer !== 'player', '请先落座'); fill(); if (!state.scriptId) state.scriptId = 'tb'; randomize(); assign(); break;
       case 'offer': { const action = current(); requireThat(action && action.stage === 'offer'); requireThat(room.viewer === 'storyteller' || action.actorId === me?.id); if (command.yes) action.stage = 'choose'; else complete(action, true); break; }
-      case 'submitAction': { const action = current(); requireThat(action && action.stage === 'choose'); requireThat(room.viewer === 'storyteller' || action.actorId === me?.id); requireThat(validateSelection(command.ids ?? [], action.eligiblePlayers, action.targetCount, action.targetCount) && validateSelection(command.roleIds ?? [], action.eligibleRoles, action.roleCount, action.roleCount), '请完成全部选择'); action.targets = command.ids ?? []; action.roleTargets = command.roleIds ?? []; action.stage = 'decision'; action.deadline = undefined; action.result = information(action); if (DIRECT_TARGET_ROLES.includes(action.roleId)) resolve(action, { type: 'resolve', yes: true }); break; }
+      case 'submitAction': {
+        const action = current(); requireThat(action && action.stage === 'choose');
+        requireThat(room.viewer === 'storyteller' || action.actorId === me?.id);
+        if (action.roleId === 'Fortuneteller') requireThat(room.viewer === 'storyteller' ? action.status === 'delegated' : room.viewer === 'player' && action.actorId === me?.id && action.status !== 'delegated', '请由占卜师玩家选择两名玩家；超时后由说书人托管');
+        requireThat(validateSelection(command.ids ?? [], action.eligiblePlayers, action.targetCount, action.targetCount) && validateSelection(command.roleIds ?? [], action.eligibleRoles, action.roleCount, action.roleCount), '请完成全部选择');
+        action.targets = command.ids ?? []; action.roleTargets = command.roleIds ?? []; action.stage = 'decision'; action.deadline = undefined; action.result = information(action);
+        if (DIRECT_TARGET_ROLES.includes(action.roleId)) resolve(action, { type: 'resolve', yes: true }); break;
+      }
       case 'selectInformation': {
         host(); const action = current(); requireThat(action && PAIR_INFORMATION_ROLES.includes(action.roleId) && action.stage === 'decision');
         const choice = pairChoice(action);
@@ -432,7 +462,7 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
       }
       case 'selectAnswer': { host(); const action = current(); requireThat(action && ANSWER_INFORMATION_ROLES.includes(action.roleId) && action.stage === 'decision'); const choice = answerChoice(action); requireThat(command.id !== undefined && (!command.id || choice.options.some(option => option.enabled && option.id === command.id)), '此答案不可选择'); action.answerId = command.id || undefined; break; }
       case 'resolve': host(); { const action = current(); requireThat(action?.stage === 'decision'); resolve(action, command); break; }
-      case 'demoResolve': { const action = current(); requireThat(action?.stage === 'decision'); prepareDemoInformation(action); resolve(action, { ...command, yes: true }); break; }
+      case 'demoResolve': { const action = current(); requireThat(action?.stage === 'decision'); if (action.roleId === 'Spy') host(); prepareDemoInformation(action); resolve(action, { ...command, yes: true }); break; }
       case 'ack': { const action = current(); requireThat(action?.stage === 'information'); requireThat(room.viewer === 'storyteller' || action.actorId === me?.id); complete(action); break; }
       case 'skip': host(); { const action = current(); requireThat(action); requireThat(!action.setup, '请先完成占卜师干扰项设置'); complete(action, true); break; }
       case 'demoNext': { requireThat(state.phase === 'night'); const action = current(); requireThat(action); if (action.setup) { prepareDemoInformation(action); resolve(action, { type: 'resolve' }); } else if (action.roleId.startsWith('__')) { action.roleTargets = action.eligibleRoles.slice(0, action.roleCount); resolve(action, { type: 'resolve' }); } else { if (action.actorId === me?.id) throw new Error('请先完成你当前的行动'); complete(action, true); } break; }

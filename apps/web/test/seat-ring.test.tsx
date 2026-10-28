@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createDemoAdapter } from '../src/features/game/demoAdapter';
 import { SeatRing } from '../src/features/game/StaticPanels';
 import { circularSeatLayout } from '../src/features/game/seatLayout';
+import { isStoryteller } from '../src/features/game/model';
+import type { RoomEntry } from '../src/shared/types';
 
 let viewport = { width: 500, height: 780 };
 beforeEach(() => {
@@ -28,6 +30,43 @@ function renderRing(count = 7) {
   }));
   return render(<SeatRing snapshot={snapshot} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} now={0} />);
 }
+
+const drunkRoom: RoomEntry = { id: 'drunk-lifetime', title: '酒鬼标记', viewer: 'storyteller', demo: true, mode: 'created', profile: { id: 'drunk-host', username: 'host', displayName: '说书人', email: '', createdAt: 1 } };
+function drunkGame() {
+  const adapter = createDemoAdapter(drunkRoom);
+  adapter.dispatch({ type: 'script', id: 'tb' }); adapter.dispatch({ type: 'addSeat' }); adapter.dispatch({ type: 'fill' });
+  ['Drunk', 'Monk', 'Empath', 'Chef', 'Poisoner', 'Imp'].forEach((text, index) => adapter.dispatch({ type: 'preset', id: adapter.getSnapshot().seats[index]!.id, text }));
+  adapter.dispatch({ type: 'presetDrunkRole', id: 's1', text: 'Washerwoman' }); adapter.dispatch({ type: 'distribute' });
+  return adapter;
+}
+
+it.each(['night', 'day', 'finished'] as const)('keeps the actual drunk perception visible and read-only during %s', phase => {
+  const adapter = drunkGame();
+  if (phase === 'day') adapter.dispatch({ type: 'demoDawn' });
+  if (phase === 'finished') adapter.dispatch({ type: 'forceFinish', faction: 'good' });
+  const snapshot = adapter.getSnapshot(); if (!isStoryteller(snapshot)) throw new Error('Expected storyteller');
+  // Running-game DTOs need not retain the setup draft.
+  delete snapshot.secretSeats[0]!.presetPerceivedRole;
+  const change = vi.fn();
+  render(<SeatRing snapshot={snapshot} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} onDrunkRole={change} now={0} />);
+  const marker = screen.getByRole('img', { name: '1号酒鬼认知角色：洗衣妇' });
+  expect(marker.querySelector('img')?.getAttribute('src')).toBe('/char-avatar/Washerwoman.webp');
+  expect(screen.queryByRole('button', { name: '设置1号酒鬼认知角色' })).toBeNull();
+  fireEvent.click(marker);
+  expect(change).not.toHaveBeenCalled();
+});
+
+it.each(['night', 'finished'] as const)('uses only public drunk information for the player view during %s', phase => {
+  const adapter = drunkGame();
+  if (phase === 'finished') adapter.dispatch({ type: 'forceFinish', faction: 'good' });
+  const playerRoom: RoomEntry = { ...drunkRoom, viewer: 'player', profile: { ...drunkRoom.profile, id: 'demo-1' } };
+  sessionStorage.setItem(`ticktale.game.v3:${drunkRoom.id}:player:demo-1`, sessionStorage.getItem(`ticktale.game.v3:${drunkRoom.id}:storyteller:drunk-host`)!);
+  const snapshot = createDemoAdapter(playerRoom).getSnapshot();
+  render(<SeatRing snapshot={snapshot} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} now={0} />);
+  const marker = screen.queryByRole('img', { name: '1号酒鬼认知角色：洗衣妇' });
+  if (phase === 'finished') expect(marker).toBeTruthy();
+  else { expect(marker).toBeNull(); expect(snapshot.myRole?.roleId).toBe('Washerwoman'); }
+});
 
 it.each([[500, 780, 7], [740, 320, 7], [320, 500, 15], [800, 500, 15]])(
   'keeps %i × %i containers circular with %i evenly spaced seats', (width, height, count) => {
