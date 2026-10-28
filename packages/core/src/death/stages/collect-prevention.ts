@@ -11,7 +11,11 @@ import type { DeathResolverDeps } from '../death-resolver.js';
  * hook runs on its owner's own context — the owner judges `(ctx.self,
  * intent.target, intent.tags)` itself, so a Soldier checks that the target is
  * itself and the tags carry `demon-ability`, while a Tea Lady checks that the
- * target is her protected neighbor. Dead players are never consulted.
+ * target is her protected neighbor. A Monk or Innkeeper checks whether the
+ * target is in the set it recorded in `ctx.state` during tonight's action:
+ * protection has no central table and no stored expiry — the plugin that set
+ * it owns its lifetime and clears it in `onDawn` / `onDusk` /
+ * `onAbilityLost`. Dead players are never consulted.
  *
  * The audience is snapshotted: players alive when collection begins are asked
  * even if a chain death takes them before their turn (records stay live, so a
@@ -25,8 +29,9 @@ import type { DeathResolverDeps } from '../death-resolver.js';
  * from an honored immunity (Architecture.md §6).
  *
  * 醉/毒的拥有者不被询问：这是不需要玩家选择的静默能力，按规则直接不生效
- * （茶艺师不保护、镇长不代死，Architecture.md §7 唯一标准）。不询问也不建
- * 上下文——判词钩子里若调 `ctx.query.status`，会在说书人面前留下痕迹。
+ * （茶艺师不保护、僧侣/旅店老板的保护也不生效、镇长不代死，
+ * Architecture.md §7 唯一标准）。不询问也不建上下文——判词钩子里若调
+ * `ctx.query.status`，会在说书人面前留下痕迹。
  */
 export async function collectPreventions(
   state: GameState,

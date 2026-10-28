@@ -65,7 +65,6 @@ function plainContext(player: Player, overrides: Partial<PluginContext> = {}): P
       throw new Error('kill is not wired in this fixture');
     },
     revive: async () => {},
-    protect: async () => {},
     applyMalady: async () => {
       throw new Error('applyMalady is not wired in this fixture');
     },

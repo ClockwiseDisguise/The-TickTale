@@ -82,7 +82,7 @@ packages/core/
 │  ├─ plugin/                      # 角色插件机制
 │  │  ├─ character-plugin.ts       # CharacterPlugin 接口
 │  │  ├─ hooks.ts                  # NightAction、DeathTrigger、AbilityLostTrigger、DayListener 等
-│  │  ├─ plugin-context.ts         # ctx：learn / log / choose / kill / revive / protect / night / state
+│  │  ├─ plugin-context.ts         # ctx：learn / log / choose / kill / revive / night / state
 │  │  ├─ plugin-registry.ts        # 注册表，按 id / 阵营 / 行动值查找
 │  │  ├─ plugin-state.ts           # usesRemaining 与角色私有状态
 │  │  └─ contract.ts               # 插件声明的运行时校验
@@ -123,9 +123,7 @@ packages/core/
 │  ├─ status/                      # 对应 Architecture.md 第 7 节
 │  │  ├─ status-resolver.ts        # query.status 解析（onStatusQuery 应答，缺省透传）+ query.trueStatus 真值直通；给自己看不设通道
 │  │  ├─ malady-actions.ts         # 插件面病操作：createMaladyActions 拼 applyMalady / releaseMalady（越权抛 MaladyReleaseError）/ purify
-│  │  ├─ apply-status-modifiers.ts # 状态修饰层：learn 换假信息（generatePlausibleLie + 门槛）、query.status 换假答案、kill/protect/revive 静默失效（反馈与成功一致）
-│  │  ├─ protection.ts
-│  │  └─ durations.ts
+│  │  └─ apply-status-modifiers.ts # 状态修饰层：learn 换假信息（generatePlausibleLie + 门槛）、query.status 换假答案、kill/revive 静默失效（反馈与成功一致）
 │  │
 │  ├─ perception/                  # 对应 Architecture.md 第 8 节
 │  │  ├─ player-ref.ts             # 不含 role/alignment 的玩家引用

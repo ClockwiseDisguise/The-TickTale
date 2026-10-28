@@ -14,7 +14,7 @@ import type { PluginContext } from '../plugin/plugin-context.js';
  *
  * 状态层（Architecture.md §7）会在动作看到上下文之前先包一层：醉酒或中毒的
  * 拥有者，`learn` 拿到的是听起来很合理的假话，`query.status` 拿到说书人给的
- * 假答案，`kill` / `protect` 会悄悄失败（取舍原则见 Architecture.md §8）。
+ * 假答案，`kill` / `revive` 与病操作会悄悄失败（取舍原则见 Architecture.md §8）。
  * 这样动作代码一个字都不用改，也完全不知道自己被糊弄了。
  */
 export interface NightContext extends PluginContext {

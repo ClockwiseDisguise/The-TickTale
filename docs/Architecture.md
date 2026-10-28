@@ -58,7 +58,7 @@
 │                      ↓                                   │
 │  ┌────────────────────────────────────────────────────┐  │
 │  │  横切能力                                           │  │
-│  │  ─ 状态修饰（醉酒/中毒/保护）                       │  │
+│  │  ─ 状态修饰（醉酒/中毒）                            │  │
 │  │  ─ 说书人决策点                                     │  │
 │  │  ─ 玩家/阵营/角色状态                               │  │
 │  └────────────────────────────────────────────────────┘  │
@@ -450,7 +450,7 @@ interface DeathOutcome {
 
 管道按目录规划落在 `core/death`（`death-resolver.ts` + `stages/`），五阶段的实现语义如下：
 
-- **阶段 1（收集阻止）**：向每一名**存活**玩家的 `passive.deathImmunity` 逐个询问，ctx 为该玩家自己的上下文，钩子按 `(ctx.self, intent.target, intent.tags, intent.sourceSeat)` 自行判断——士兵判目标是自己加标签含 `demon-ability`，茶艺师判目标是受保护的邻居。**醉/毒的玩家不被询问**：这是不需要玩家选择的静默能力，按 §7 的唯一标准直接不生效（茶艺师不保护、镇长不代死）；不询问也不建上下文。询问集合在收集开始时快照：连锁死亡中途带走的玩家仍会被问到（记录是活对象，上下文照实读出 `alive: false`）。镇长式**代死**不设专门机制：passive 返回 `true` 阻止本次意图，同时在钩子里经 `ctx.kill` 提交替死意图——替死作为连锁走完整管道（先决定再应答，async 钩子可表达"可能"）。钩子从原 intent 读到 `sourceSeat` 与 tags；要按规则把死亡仍归因于原来源（贤者/唱诗男孩看的是"杀死你的那个恶魔"），提交替死时显式带上 `sourceSeat: cause.sourceSeat` 与 `tags: cause.tags`——来源不做隐式继承，月之子式的新起因才不会被算到当初杀他的恶魔头上。穿透意图也照常询问（见阶段 2）。
+- **阶段 1（收集阻止）**：向每一名**存活**玩家的 `passive.deathImmunity` 逐个询问，ctx 为该玩家自己的上下文，钩子按 `(ctx.self, intent.target, intent.tags, intent.sourceSeat)` 自行判断——士兵判目标是自己加标签含 `demon-ability`，茶艺师判目标是受保护的邻居，僧侣/旅店老板判目标是否在自己今晚写进 `ctx.state` 的名单里。**保护没有中央登记表**：谁护了谁、什么时候撤销都由角色插件自己的 `ctx.state` 记录，插件在 `onDawn` / `onDusk` / `onAbilityLost` 里清自己的名单；核心不存 `until`，也不在阶段切换时扫场。说书人通过插件写入的行动日志了解谁受保护。**醉/毒的玩家不被询问**：这是不需要玩家选择的静默能力，按 §7 的唯一标准直接不生效（茶艺师不保护、僧侣/旅店老板的保护也不生效、镇长不代死）；不询问也不建上下文。询问集合在收集开始时快照：连锁死亡中途带走的玩家仍会被问到（记录是活对象，上下文照实读出 `alive: false`）。镇长式**代死**不设专门机制：passive 返回 `true` 阻止本次意图，同时在钩子里经 `ctx.kill` 提交替死意图——替死作为连锁走完整管道（先决定再应答，async 钩子可表达"可能"）。钩子从原 intent 读到 `sourceSeat` 与 tags；要按规则把死亡仍归因于原来源（贤者/唱诗男孩看的是"杀死你的那个恶魔"），提交替死时显式带上 `sourceSeat: cause.sourceSeat` 与 `tags: cause.tags`——来源不做隐式继承，月之子式的新起因才不会被算到当初杀他的恶魔头上。穿透意图也照常询问（见阶段 2）。
 - **阶段 2（仲裁）**：`pierce` 标签（刺客式"即使因为任何原因让他不会死亡"）**使阻止无效但不跳过询问**——免疫照常被逐个询问，钩子与其副作用和正常免疫不可分辨，玩家无法从询问流程分辨穿透与被尊重的免疫（与 §4"醉酒玩家仍被唤醒"同一防泄露原则）；仲裁无视阻止结果，目标死亡，`preventedBy` 为空。代死类阻止由插件自查 pierce 标签决定是否提交替死：穿透下替死不会取代原目标死亡，再提交只会多死一人。
 - **阶段 3（执行死亡）**：死亡真值就是 `Player.alive = false`；死亡时点与原因不落状态（意图 tags 与引擎事件日志承载）。对已死玩家提交 kill 是彻底的空操作——不询问、不触发、不构建上下文，返回空 outcome；意图按座位号解析权威记录，`PlayerRef` 快照的 `alive` 字段不参与判断。
 - **阶段 4（死亡触发）**：先死者的 `onDeath`，随后死者的 `onAbilityLost`（`reason: 'death'`，收掉能力留下的持续效果），再其余玩家的 `onOtherDeath`（座位序）。受众为"死亡发生时存活"的玩家快照：连锁死亡在轮到之前带走某玩家，他仍会收到通知（他响应的死亡发生时他还活着）。`DeathEvent` 携带死亡后快照 `{ seat, alive: false }`、意图 tags 与 `sourceSeat`（引擎/说书人直接下刀为 `null`）。
@@ -520,7 +520,6 @@ function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C
       preventedBy: [],
       chainTriggered: [],
     }),
-    protect: async () => {}, // 正常 resolve，什么都不做
     revive: async () => {},
     applyMalady: async () => ({
       // 假层：形状合法，但不进任何人的层栈。
@@ -549,9 +548,9 @@ function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C
 
 - **玩家不知道自己是酒鬼**（酒鬼角色本身）。所以装饰器必须完全透明：玩家看到的界面、得到的反馈都像是能力生效了，但实际结果被替换。`choose` 原样透传——选择本身照常发生，插件不会从"没被要求选择"察觉异常。
 - **说书人生成假信息**是核心机制。这需要说书人层（可以是 AI、可以是人）能理解"什么样的答案是合理的谎言"。
-- **管辖面 = 能力的效果面**，分三类：① **信息出口**——`learn` 的内容、`query.status` 的答案换成说书人的假信息；② **改状态的效果**——`kill` / `protect` / `revive` / `applyMalady` / `purify` 静默失效，`night.insert` / `suppress` / `awaken` 也一并吞掉（调度增删补同样是能力效果）；③ **不需要询问玩家的判词**——`passive.deathImmunity` 不被询问、`hooks.onStatusQuery` 不运行。`perceive` / `truePerceive` / `trueStatus` / `candidates` 是插件内部计算的输入，普通醉/毒不在输入通道上造假（拦截能力留给认知覆盖，酒鬼的妄想由修饰层维持）；`releaseMalady` 与 `log` 是记账而非能力效果，照常生效。问不问说书人的取舍原则见 §8"与醉酒/中毒的关系"。
+- **管辖面 = 能力的效果面**，分三类：① **信息出口**——`learn` 的内容、`query.status` 的答案换成说书人的假信息；② **改状态的效果**——`kill` / `revive` / `applyMalady` / `purify` 静默失效，`night.insert` / `suppress` / `awaken` 也一并吞掉（调度增删补同样是能力效果）；③ **不需要询问玩家的判词**——`passive.deathImmunity` 不被询问、`hooks.onStatusQuery` 不运行。`perceive` / `truePerceive` / `trueStatus` / `candidates` 是插件内部计算的输入，普通醉/毒不在输入通道上造假（拦截能力留给认知覆盖，酒鬼的妄想由修饰层维持）；`releaseMalady` 与 `log` 是记账而非能力效果，照常生效。问不问说书人的取舍原则见 §8"与醉酒/中毒的关系"。
 - **判词类能力为什么是"不询问"而不是"调用后丢掉结果"**：passive / onStatusQuery 的返回值直接被 core 消费，修饰层够不到；而且它们内部可能经 `ctx.query.status` 开决策点、经 `ctx.log` 留痕，调用本身就会给一条已经失效的能力留下痕迹。所以由 core 在消费点直接判病、不询问。
-- **保护状态**（僧侣 / 旅店老板 / 茶艺师）是**死亡结算管道的输入**（见第 6 节）。僧侣 / 旅店老板经 `ctx.protect` 提交，醉/毒时随效果动词一起静默失效；茶艺师走 `passive.deathImmunity`，属于判词类能力，醉/毒时不被询问（第 6 节阶段 1）。
+- **保护状态**（僧侣 / 旅店老板 / 茶艺师）是**死亡结算管道的输入**（见第 6 节），但**不是上下文动词，也没有中央登记表**。三者都走 `passive.deathImmunity`：僧侣 / 旅店老板在夜间行动里把“今晚护了谁”记进自己的 `ctx.state`，阶段 1 自查 `intent.target` 是否在名单里；茶艺师直接按邻居关系判断。保护的生命周期由设置的插件自己管——`onDawn` / `onDusk` / `onAbilityLost` 里清自己的名单，核心不存 `until`、不需要 game-loop 到期清理。醉/毒时 `passive` 不被询问，保护自然不生效；说书人通过插件写入的行动日志了解谁受保护。
 - **醉酒和中毒的区别**：没有机制差别——同一套"能力失效 + 收到假信息"，唯一区别是**施加者阵营**：善良施加记为醉酒，邪恶施加记为中毒。数据层因此只有一套层数模型（见下），标签纯派生。
 
 ### 状态的定义与查询（已拍板）
@@ -568,10 +567,10 @@ function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C
 
 - **`learn` 被替换**：真信息装进 `PlausibleLieRequest { seat, truth }` 发给 `ctx.storyteller.generatePlausibleLie`，编回来的假话过 `validateFakeInfo` 门槛后才经真 `learn` 送达。引擎接线（随 game-engine 落地）把 `generatePlausibleLie` 翻译成 DecisionGateway 的自由格式决策点（kind `'storyteller'`，`parse` 挂 `validateFakeInfo`），与 `decide` 同一条等待管道；门槛在修饰层送达前再验一道兜底——说书人实现绕开网关直接回答时，坏答案抛 `FakeInfoError` 变成响亮的错误，而不是送达玩家的"假话"。说书人要不要被问，由插件自己的控制流决定（条件不满足就不调 `learn`，自然不问）。
 - **`query.status` 的答案被替换**：应答链照常运转（登记层照旧应答，包括查自己），其结果只作说书人的参照；问题原样开成自由格式决策点（`schema` 挂 `fakeStatusSchema`），说书人参照真实状态编一条形状一致的假值，答案过门槛回来整体替换（§8 第 5 条已拍板）。机械失败（查无此座的 `StatusQueryError`）原样上抛，不在糊弄之列。被问者自己醉/毒时走另一条路：应答能力不生效，`status-resolver` 直接给真值，不进入本装饰器的假答案分支。
-- **`kill` / `protect` / `revive` / `night.insert` / `night.suppress` / `night.awaken` 静默失效**：不碰死亡管道与夜晚调度表、不开决策点（成功反馈机械可造，§8 已拍板）。`kill` 返回与成功一致的假 `DeathOutcome`：目标存活时在死亡时间线上、无阻止者、无连锁；目标已死时为空 outcome —— 所有角色都可能对死者开刀（制造"无人死亡"的假象、避免玩家看起来假死），真管道对已死者是早退空操作（§6 阶段 3），假反馈不能凭空报一次死亡。查无此座照旧抛 `DeathPipelineError` / `RevivalError`，与 `applyMalady` 的 `StatusQueryError` 同属机械失败。`protect` / `revive` 正常 resolve、不做任何事；夜间遥控的三个方法都变成空操作，连"时段已过 / 表已封"的机械失败也不抛——插件不该从遥控失败推断出自己病了。
+- **`kill` / `revive` / `night.insert` / `night.suppress` / `night.awaken` 静默失效**：不碰死亡管道与夜晚调度表、不开决策点（成功反馈机械可造，§8 已拍板）。`kill` 返回与成功一致的假 `DeathOutcome`：目标存活时在死亡时间线上、无阻止者、无连锁；目标已死时为空 outcome —— 所有角色都可能对死者开刀（制造"无人死亡"的假象、避免玩家看起来假死），真管道对已死者是早退空操作（§6 阶段 3），假反馈不能凭空报一次死亡。查无此座照旧抛 `DeathPipelineError` / `RevivalError`，与 `applyMalady` 的 `StatusQueryError` 同属机械失败。`revive` 正常 resolve、不做任何事；夜间遥控的三个方法都变成空操作，连"时段已过 / 表已封"的机械失败也不抛——插件不该从遥控失败推断出自己病了。
 - **透传的动词**：`perceive` / `truePerceive` / `trueStatus` / `candidates`（登记与真值是插件内部计算的输入，醉了的占卜师照样要有人登记成干扰项）；`ctx.storyteller.decide`（插件的裁定请求不是被替换的输出）；`log`（行动记录，不是能力输出）；`choose`（玩家的选择本身，照常发生）；`ctx.state`（插件记账，清理契约靠它）。
 - **病操作按"效果 / 记账"拆开（已拍板）**：`applyMalady` / `purify` 算能力效果，随静默失效一并吞掉——醉玩家下病不算数；`releaseMalady` 是层的时长与清理记账，不是能力效果，照常生效。清理契约跑在 `onDawn` / `onDusk` / `onAbilityLost` 上，而这些钩子拿到的是同一个被包装的上下文——拦掉 `releaseMalady` 会让醉着死掉或换角的施加者永远摘不掉自己的层。被吞的 `applyMalady` 返回形状合法的假层（`applierSeat` 记自己、阵营快照记当下），但不进任何人的层栈；插件之后在 `onAbilityLost` 里拿它解除时，`removeMalady` 按引用相等自然幂等。查无此座的机械失败照旧抛（`applyMalady` 抛 `StatusQueryError`，`kill` / `revive` 分别抛 `DeathPipelineError` / `RevivalError`；修饰层用 `ctx.players` 的座位表校验——它带权威生死，假 `kill` 靠它把已死目标折成空 outcome），不在糊弄之列。
-- **判词类效果由 core 在消费点跳过**：`collectPreventions` 不询问醉/毒的 `passive.deathImmunity`（茶艺师不保护、镇长不代死），`createStatusResolver` 对醉/毒的应答者直接回真相（醉僵王不登记成活人）。不询问也不建上下文——判词钩子内部可能经 `ctx.query.status` 开决策点、经 `ctx.log` 留痕。
+- **判词类效果由 core 在消费点跳过**：`collectPreventions` 不询问醉/毒的 `passive.deathImmunity`（茶艺师不保护、僧侣/旅店老板的保护也不生效、镇长不代死），`createStatusResolver` 对醉/毒的应答者直接回真相（醉僵王不登记成活人）。不询问也不建上下文——判词钩子内部可能经 `ctx.query.status` 开决策点、经 `ctx.log` 留痕。
 
 **接线位置**：core 在把上下文交给插件之前统一套层——夜晚管线（`runNight`）、白天总线（`createDayBus`）、死亡触发（`runDeathTriggers`）与换角色入口（`changePlayerRole`）各一处；判词类效果在消费点直接判病（`collectPreventions` / `createStatusResolver`）。上下文构建器（`NightContextBuilder` / `DayBusDeps.buildContext` / `DeathResolverDeps.buildContext` / `RoleChangeDeps.buildContext`）只负责拼装，不再负责包装，避免套两层。`generatePlausibleLie` 的网关翻译仍随 game-engine 落地（见上）。
 
@@ -690,11 +689,11 @@ const redHerring: RegistrationRule = {
 
 1. **未中毒**：查询返回登记结果，`learn` 原样下发。
 2. **中毒/醉酒**：插件逻辑照常执行，`learn` 被装饰器替换成说书人生成的假信息；假信息同样必须满足登记约束（例如"两名玩家之一是镇民"）。
-3. **带副作用的失败**（猎手、贞洁者、刺客）：查询仍返回登记结果，但 `kill` 被静默吞掉（`protect` / `revive` 同理），玩家收到的反馈与成功一致。
+3. **带副作用的失败**（猎手、贞洁者、刺客）：查询仍返回登记结果，但 `kill` 被静默吞掉（`revive` 同理），玩家收到的反馈与成功一致。
 4. **状态查询**（"他醉了吗/死了吗"一类）：`query.status` 走被问玩家插件的 `onStatusQuery` 应答——真值由宿主算好交给它，它返回的才是答案；未声明该钩子的角色透传真值（见 §7"状态的定义与查询"）。**被问玩家自己醉/毒时，`onStatusQuery` 不运行、直接回真值**——登记能力不生效（醉僵王不再登记成活人）。确需真值的第一方能力走 `trueStatus`（对称 `truePerceive`，登记应答不生效）。
 5. **提问者醉/毒的状态查询**（已拍板）：`query.status` 的最终答案也被装饰器替换——问题原样开成说书人决策点，说书人参照真实状态生成一条形状一致的假值，应答链照常运转、其结果只作参照。`query.status` 本就是面向提问者的信息出口，醉/毒玩家的能力"查到了"就必须查到假象——包括查自己：醉玩家查自己也该查出"没醉"，认知自洽由此而来。`perceive` / `truePerceive` / `trueStatus` 不在此列：登记与真值是插件内部计算的输入（醉了的占卜师照样要有人登记成干扰项），糊弄只发生在对玩家的出口。
 
-装饰的取舍原则：**问不问说书人，取决于糊弄需不需要发明内容**——要发明内容的出口（`learn` 的假信息、`query.status` 的假答案）开成说书人决策点，走 §9 的等待管道；机械的失败（`kill` / `protect` / `revive` / `applyMalady` / `purify` 静默吞掉、反馈与成功一致）装饰器自己造，不开决策点。醉/毒不改插件的执行路径，只改这几个动词的内容与效果——说书人要不要被问，由插件自己的控制流决定（条件不满足就不调 `learn`，说书人自然不被问）。
+装饰的取舍原则：**问不问说书人，取决于糊弄需不需要发明内容**——要发明内容的出口（`learn` 的假信息、`query.status` 的假答案）开成说书人决策点，走 §9 的等待管道；机械的失败（`kill` / `revive` / `applyMalady` / `purify` 静默吞掉、反馈与成功一致）装饰器自己造，不开决策点。醉/毒不改插件的执行路径，只改这几个动词的内容与效果——说书人要不要被问，由插件自己的控制流决定（条件不满足就不调 `learn`，说书人自然不被问）。
 
 ---
 
@@ -711,7 +710,7 @@ const redHerring: RegistrationRule = {
 | 无神论者 | 说书人可以打破游戏规则 |
 | 炸弹人 | 一分钟之后被最多玩家指着的玩家死亡 |
 | 主谋 | 额外一天一夜的结算 |
-| 所有醉酒/中毒玩家 | 生成假信息（`learn`）；醉/毒提问者的状态查询同样由说书人给假答案；静默效果（`kill` / `protect` / `revive` / 病操作 / 夜间遥控 / passive / 状态应答）直接不生效 |
+| 所有醉酒/中毒玩家 | 生成假信息（`learn`）；醉/毒提问者的状态查询同样由说书人给假答案；静默效果（`kill` / `revive` / 病操作 / 夜间遥控 / passive / 状态应答）直接不生效 |
 | 间谍 / 陌客 | 每次被能力查询时，是否登记成其他角色或阵营 |
 | 占卜师干扰项 | 固定登记为恶魔，且只对占卜师的能力生效 |
 

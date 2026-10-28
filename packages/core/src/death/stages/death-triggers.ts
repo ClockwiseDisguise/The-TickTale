@@ -24,8 +24,8 @@ import type { DeathResolverDeps } from '../death-resolver.js';
  * the pipeline; the snapshot's membership does not change mid-loop.
  *
  * 钩子拿到的上下文先过状态修饰层（Architecture.md §7）：醉/毒的拥有者照常
- * 收到死亡通知与能力失效通知，但 `learn` 说假话、`kill` / `protect` / `revive`
- * 等效果静默失效 —— 能力没生效，玩家仍以为它生效了。清理用的
+ * 收到死亡通知与能力失效通知，但 `learn` 说假话、`kill` / `revive` 等效果
+ * 静默失效 —— 能力没生效，玩家仍以为它生效了。清理用的
  * `releaseMalady` / `log` 是记账，照常生效。
  */
 export async function runDeathTriggers(

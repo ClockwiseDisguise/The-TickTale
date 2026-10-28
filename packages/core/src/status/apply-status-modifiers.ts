@@ -6,7 +6,7 @@ import type { Malady, MaladyLayer } from '../domain/status.js';
 import type { NightControl } from '../night/night-control.js';
 import type { PlayerRef } from '../perception/player-ref.js';
 import type { QueryContext } from '../perception/query-context.js';
-import type { KillOptions, LearnQuery, PluginContext, ProtectOptions } from '../plugin/plugin-context.js';
+import type { KillOptions, LearnQuery, PluginContext } from '../plugin/plugin-context.js';
 import { RevivalError } from '../revival/revival-actions.js';
 import { fakeStatusSchema, validateFakeInfo } from '../storyteller/fake-info.js';
 import { StatusQueryError } from './status-resolver.js';
@@ -22,12 +22,12 @@ import { StatusQueryError } from './status-resolver.js';
  *   `generatePlausibleLie` 编回来的假话过 `validateFakeInfo` 门槛后才经真
  *   `learn` 送达；`query.status` 的应答链照常运转（登记层该说谎照旧说谎，
  *   包括查自己），其结果只作参照，最终答案换成说书人的假值（§8 第 5 条）。
- * - 改状态的效果静默失效：`kill` / `protect` / `revive` / `applyMalady` /
- *   `purify` 不碰状态、不开决策点（成功反馈机械可造，§8 已拍板），插件拿到
+ * - 改状态的效果静默失效：`kill` / `revive` / `applyMalady` / `purify`
+ *   不碰状态、不开决策点（成功反馈机械可造，§8 已拍板），插件拿到
  *   与成功一致的反馈 —— `kill` 返回"目标已死亡"的 `DeathOutcome`，但目标在
  *   权威记录里已死时返回空 outcome（与死亡管道对已死者的空操作一致：所有
- *   角色都可能对死者开刀，不能凭空报一次死亡）；`protect` / `revive` /
- *   `purify` 正常 resolve；`applyMalady` 返回一个形状合法的假层
+ *   角色都可能对死者开刀，不能凭空报一次死亡）；`revive` / `purify`
+ *   正常 resolve；`applyMalady` 返回一个形状合法的假层
  *   （`applierSeat` 记自己、阵营快照记当下），但它不进任何人的层栈，之后
  *   拿它去 `releaseMalady` 时按引用相等自然幂等。查无此座的机械失败照旧
  *   上抛（`DeathPipelineError` / `RevivalError` / `StatusQueryError`），不在
@@ -36,8 +36,9 @@ import { StatusQueryError } from './status-resolver.js';
  *   操作 —— 给调度表增删补都是能力效果，不能因为能力醉着就让别人的行动
  *   被压掉或补回来。
  * - 不需要询问玩家的判词类能力不在上下文里，由宿主消费点直接判病：
- *   `passive.deathImmunity` 不被询问（茶艺师不保护、镇长不代死），
- *   `hooks.onStatusQuery` 不运行、直接回真相（醉僵王不登记成活人）。
+ *   `passive.deathImmunity` 不被询问（茶艺师不保护、僧侣/旅店老板的保护
+ *   也不生效、镇长不代死），`hooks.onStatusQuery` 不运行、直接回真相
+ *   （醉僵王不登记成活人）。
  *
  * 记账原样透传：`releaseMalady` 是层的时长与清理（拦掉它，醉着死掉的施加者
  * 就永远摘不掉自己的层），`log` 是行动记录 —— 玩家"以为自己做了"，日志记
@@ -79,8 +80,6 @@ export function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Pla
       );
       return seated.alive ? fakeSuccessfulKill(seated) : emptyDeathOutcome();
     },
-
-    protect: async (_target: PlayerRef, _options?: ProtectOptions): Promise<void> => {},
 
     revive: async (target: PlayerRef): Promise<void> => {
       requireSeat(
@@ -200,7 +199,6 @@ type ClassifiedContextKey =
   | 'log'
   | 'kill'
   | 'revive'
-  | 'protect'
   | 'applyMalady'
   | 'releaseMalady'
   | 'purify';

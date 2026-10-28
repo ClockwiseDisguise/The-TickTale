@@ -30,7 +30,6 @@ import { testPlayer, testState } from './night-test-kit.js';
 interface Interactions {
   readonly learned: LearnQuery[];
   readonly kills: Array<{ target: PlayerRef; options?: KillOptions }>;
-  readonly protects: PlayerRef[];
   readonly revives: PlayerRef[];
   /** 内层 `query.status`（登记应答链）被问过的目标，按顺序。 */
   readonly statusQueries: PlayerRef[];
@@ -49,7 +48,6 @@ function makeContext(
   const interactions: Interactions = {
     learned: [],
     kills: [],
-    protects: [],
     revives: [],
     statusQueries: [],
   };
@@ -93,9 +91,6 @@ function makeContext(
     },
     revive: async (target) => {
       interactions.revives.push(target);
-    },
-    protect: async (target) => {
-      interactions.protects.push(target);
     },
     applyMalady: async () => {
       throw new Error('applyMalady is not wired in this fixture');
@@ -247,16 +242,14 @@ describe('status modifiers: skills fail silently', () => {
     expect(interactions.kills).toEqual([]);
   });
 
-  it('protect and revive resolve normally and do nothing', async () => {
+  it('revive resolves normally and does nothing', async () => {
     const owner = playerWithMalady(3, 'good');
     const { ctx, interactions } = makeContext(owner, createStubStoryteller(), undefined, [
       { seat: 5, alive: false },
     ]);
     const wrapped = applyStatusModifiers(ctx, owner);
 
-    await expect(wrapped.protect({ seat: 5, alive: true })).resolves.toBeUndefined();
     await expect(wrapped.revive({ seat: 5, alive: false })).resolves.toBeUndefined();
-    expect(interactions.protects).toEqual([]);
     expect(interactions.revives).toEqual([]);
   });
 

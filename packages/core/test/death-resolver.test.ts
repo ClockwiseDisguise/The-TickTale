@@ -76,7 +76,6 @@ function deathHarness(state: GameState, plugins: readonly CharacterPlugin[]): De
           tags: options?.tags ?? [],
         }),
       revive: createRevivalActions(state).revive,
-      protect: async () => {},
       applyMalady: async () => {
         throw new Error('applyMalady is not wired in the death test kit');
       },

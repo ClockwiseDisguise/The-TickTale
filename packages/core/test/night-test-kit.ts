@@ -102,7 +102,6 @@ export function nightHarness(
         throw new Error('kill is not wired in the night test kit');
       },
       revive: revival.revive,
-      protect: async () => {},
       applyMalady: async () => {
         throw new Error('applyMalady is not wired in the night test kit');
       },

@@ -124,7 +124,6 @@ export type {
   KillOptions,
   LearnQuery,
   PluginContext,
-  ProtectOptions,
   SelfPlayerRef,
 } from './plugin/plugin-context.js';
 export type {

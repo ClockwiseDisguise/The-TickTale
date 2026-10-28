@@ -86,10 +86,6 @@ export interface KillOptions {
   readonly sourceSeat?: number;
 }
 
-export interface ProtectOptions {
-  readonly until?: 'dawn' | 'dusk';
-}
-
 /**
  * 插件往对局行动日志写入时的可见范围（Logging.md §2.4）。默认 'self'——
  * 宿主映射为 `{ scope: 'player', seat: ctx.self.seat }`；要公开必须显式
@@ -143,7 +139,6 @@ export interface PluginContext {
    * 动作补回行动表；时段已经过去就当晚不补，从下一晚起正常行动。
    */
   revive(target: PlayerRef): Promise<void>;
-  protect(target: PlayerRef, options?: ProtectOptions): Promise<void>;
 
   /**
    * 给目标下一层病（醉酒/中毒）。病名从下手那一刻自己的阵营推出来
