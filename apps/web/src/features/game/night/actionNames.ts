@@ -1,0 +1,11 @@
+import { roleById } from '../catalog';
+import type { NightAction } from '../model';
+
+export const DIRECT_TARGET_ROLES = ['Monk', 'Butler', 'Poisoner'];
+export function nightActionName(action: Pick<NightAction, 'roleId' | 'setup'>) {
+  if (action.setup === 'redHerring') return '占卜师 · 设置干扰项';
+  if (action.roleId === '__minions') return '爪牙认识恶魔';
+  if (action.roleId === '__demon') return '恶魔认识爪牙';
+  if (action.roleId === '__bluffs') return '恶魔伪装角色';
+  return roleById(action.roleId)?.name ?? '夜晚行动';
+}

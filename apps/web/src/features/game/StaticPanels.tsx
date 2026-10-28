@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
-import { Check, ChevronDown, CircleHelp, Settings2, Skull, WifiOff, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, RefObject } from 'react';
+import { Armchair, Check, ChevronDown, CircleHelp, Settings2, Skull, WifiOff, X } from 'lucide-react';
 import { CATEGORY_NAMES, ROLES, roleById, scriptById } from './catalog';
 import type { Role } from './catalog';
 import { baseDistribution } from './rules';
@@ -23,6 +23,13 @@ export function RoleIcon({ role, size = 48 }: { role?: Role; size?: number }) {
       : <span aria-hidden="true">{role?.name.slice(0, 1) ?? <CircleHelp size={size / 2} />}</span>}
   </span>;
 }
+export function visibleSeatRole(snapshot: RoomSnapshot, seat: Seat) {
+  const secret = isStoryteller(snapshot) ? snapshot.secretSeats.find(item => item.id === seat.id) : undefined;
+  return roleById(seat.revealedRole ?? secret?.trueRole ?? secret?.presetRole);
+}
+export function SeatPortrait({ seat, role, avatars = true }: { seat: Seat; role?: Role; avatars?: boolean }) {
+  return role ? <RoleIcon role={role} size={60} /> : seat.playerId ? avatars && seat.avatar ? <img src={seat.avatar} alt="" /> : <span className="seat-monogram">{seat.name?.slice(0, 1)}</span> : <span className="seat-empty-number">{seat.number.toString().padStart(2, '0')}</span>;
+}
 export function Clock({ deadline, now, paused, label }: { deadline?: number; now: number; paused?: boolean; label?: string }) {
   const seconds = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
   return <div className={`game-clock ${seconds !== null && seconds <= 10 ? 'game-clock--urgent' : ''}`}><span>{label ?? '剩余时间'}</span><strong>{paused ? '已暂停' : seconds === null ? '— : —' : `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`}</strong></div>;
@@ -40,11 +47,22 @@ export function StaticSummary({ snapshot, tab }: { snapshot: RoomSnapshot; tab: 
     ];
   return <dl className="game-panel-summary" aria-label={tab === 'script' ? '剧本人数配置' : '对局人数概况'}>{metrics.map(metric => <div key={metric.label}><dt title={metric.title}>{metric.label}</dt><dd>{metric.value}</dd></div>)}</dl>;
 }
-export function SelectionBanner({ selection, cancel }: { selection: Selection; cancel(): void }) {
-  return <div className="selection-banner" role="status"><span><strong>{selection.title}</strong><small>已选择 {selection.selected.length} / {selection.count} · 点击高亮项</small></span><button className="button button--ghost" onClick={cancel}><X size={16} />取消</button></div>;
+export function SelectionBanner({ selection, cancel, contentRef, exiting = false, onExited }: { selection: Selection; cancel(): void; contentRef: RefObject<HTMLDivElement | null>; exiting?: boolean; onExited?(): void }) {
+  const [height, setHeight] = useState(76);
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    const heading = content?.querySelector<HTMLElement>('.table-status, .script-info__heading');
+    if (!content || !heading) return;
+    const measure = () => setHeight(Math.max(76, Math.ceil(heading.getBoundingClientRect().bottom - content.getBoundingClientRect().top + content.scrollTop + 2)));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(content); observer.observe(heading);
+    return () => observer.disconnect();
+  }, [contentRef, selection.kind]);
+  return <div className={`selection-banner${exiting ? ' selection-banner--exiting' : ''}`} role="status" aria-hidden={exiting || undefined} style={{ minHeight: height }} onAnimationEnd={event => { if (exiting && event.target === event.currentTarget) onExited?.(); }}><span><strong>{selection.title}</strong><small>已选择 {selection.selected.length} / {selection.count} · 点击高亮项</small></span><button className="button button--ghost" disabled={exiting} tabIndex={exiting ? -1 : undefined} onClick={cancel}><X size={16} />取消</button></div>;
 }
-export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, now }: {
-  snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; now: number;
+export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now }: {
+  snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onDrunkRole?(seat: Seat): void; now: number;
 }) {
   const [settings, setSettings] = useState(false); const [avatars, setAvatars] = useState(true);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -74,16 +92,18 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, now 
       {snapshot.seats.map((seat, index) => {
         const choosing = selection?.kind === 'players'; const eligible = !choosing || selection.eligible.includes(seat.id); const selected = selection?.selected.includes(seat.id);
         const secret = host ? snapshot.secretSeats.find(item => item.id === seat.id) : undefined;
-        const role = roleById(seat.revealedRole ?? secret?.trueRole ?? secret?.presetRole);
+        const role = visibleSeatRole(snapshot, seat);
         const me = seat.id === snapshot.selfSeatId;
         const disabled = choosing && !eligible;
         return <div key={seat.id} className="seat-position" style={{ left: layout.positions[index]!.x, top: layout.positions[index]!.y }}>
           <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected ? 'game-seat--selected' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''}`} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${role ? `，${role.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}>
-            {role ? <RoleIcon role={role} size={60} /> : seat.playerId ? avatars && seat.avatar ? <img src={seat.avatar} alt="" /> : <span className="seat-monogram">{seat.name?.slice(0, 1)}</span> : <span className="seat-empty-number">{seat.number.toString().padStart(2, '0')}</span>}
+            <SeatPortrait seat={seat} role={role} avatars={avatars} />
             {!seat.alive && <Skull className="seat-death" size={22} />}{!seat.online && <WifiOff className="seat-disconnected" size={15} />}
             {snapshot.nomination?.votes[seat.id] && <span className="seat-vote" aria-label="已举手">✋</span>}
             {selected && <span className="seat-selected"><Check size={14} /></span>}
+            {choosing && eligible && <span className="seat-choice-hint" aria-hidden="true">{selected ? '再次点击取消' : '点击选择'}</span>}
           </button>
+          {snapshot.phase === 'setup' && secret?.presetRole === 'Drunk' && onDrunkRole && <button className={`seat-drunk-role${secret.presetPerceivedRole ? ' seat-drunk-role--ready' : ''}`} aria-label={`设置${seat.number}号酒鬼认知角色`} title={`酒鬼认知角色：${roleById(secret.presetPerceivedRole)?.name ?? '待设置'}`} disabled={!!selection || snapshot.paused} onClick={() => onDrunkRole(seat)}><Armchair size={15} /></button>}
           <div className="seat-labels" style={{ left: layout.positions[index]!.labelX - layout.positions[index]!.x + layout.seatSize / 2, top: layout.positions[index]!.labelY - layout.positions[index]!.y + layout.seatSize / 2 }}>
             <button className="seat-name" title={`${seat.number}号 · ${seat.name ?? '空座位'}${me ? '（我）' : ''}`} onClick={() => choosing ? eligible && onChoose(seat.id) : onManage(seat)} disabled={disabled}><span className="seat-name__number">{seat.number.toString().padStart(2, '0')}</span><span className="seat-name__text">{seat.name ?? '空座位'}</span>{me && <em>(我)</em>}</button>
             {role && <span className={`seat-role seat-role--${role.category}`} title={role.name}>{role.name}</span>}

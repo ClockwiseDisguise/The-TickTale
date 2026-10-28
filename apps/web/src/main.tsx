@@ -8,6 +8,7 @@ import './styles/fonts.css';
 import './styles/fonts-text-400.css';
 import './styles/fonts-text-500.css';
 import './styles/atmosphere.css';
+import './styles/night-actions.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Application root is missing');
