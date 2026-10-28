@@ -1,0 +1,30 @@
+{
+  "name": "@ticktale/persistence",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --fileParallelism=false",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@ticktale/accounts": "workspace:*",
+    "@ticktale/core": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
+    "redis": "^6.3.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.12",
+    "@types/node": "^24.7.2",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  }
+}

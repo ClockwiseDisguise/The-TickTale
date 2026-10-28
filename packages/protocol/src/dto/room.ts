@@ -1,0 +1,55 @@
+import { z } from 'zod';
+import { identifierSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
+
+export const spectatorVisibilitySchema = z.enum(['public', 'storyteller']);
+export const seatSchema = z.number().int().min(1).max(20);
+export const memberLimitSchema = z.number().int().min(2).max(64);
+export const roomMemberSchema = z.strictObject({
+  accountId: identifierSchema,
+  displayName: visibleTextSchema(24),
+  seat: seatSchema.nullable(),
+  joinedAt: timestampSchema,
+});
+
+/** 首轮只传大厅状态；真实角色、游戏真相和房间黑名单均不在网络投影内。 */
+export const roomViewSchema = z.strictObject({
+  id: identifierSchema,
+  title: visibleTextSchema(64),
+  status: z.enum(['lobby', 'closed']),
+  hostId: identifierSchema,
+  storytellerId: identifierSchema,
+  seatCount: seatSchema,
+  memberLimit: memberLimitSchema,
+  spectatorVisibility: spectatorVisibilitySchema,
+  members: z.array(roomMemberSchema).max(64),
+  version: sequenceSchema,
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+}).superRefine((room, ctx) => {
+  const ids = new Set(room.members.map((member) => member.accountId));
+  const seats = room.members.flatMap((member) => member.seat === null ? [] : [member.seat]);
+  const storyteller = room.members.find((member) => member.accountId === room.storytellerId);
+  if (ids.size !== room.members.length || new Set(seats).size !== seats.length
+    || seats.some((seat) => seat > room.seatCount) || room.members.length > room.memberLimit
+    || room.updatedAt < room.createdAt
+    || room.members.some((member) => member.joinedAt < room.createdAt || member.joinedAt > room.updatedAt)
+    || (room.status === 'lobby' && (!ids.has(room.hostId) || !storyteller || storyteller.seat !== null))) {
+    ctx.addIssue({ code: 'custom', message: 'inconsistent room snapshot' });
+  }
+});
+
+export const roomSummarySchema = z.strictObject({
+  id: identifierSchema,
+  title: visibleTextSchema(64),
+  memberCount: z.number().int().min(1).max(64),
+  memberLimit: memberLimitSchema,
+  occupiedSeats: z.number().int().nonnegative().max(20),
+  seatCount: seatSchema,
+  createdAt: timestampSchema,
+}).refine((room) => room.memberCount <= room.memberLimit
+  && room.occupiedSeats <= room.seatCount && room.occupiedSeats < room.memberCount, 'inconsistent room summary');
+
+export type RoomMemberDto = z.infer<typeof roomMemberSchema>;
+export type RoomViewDto = z.infer<typeof roomViewSchema>;
+export type RoomSummaryDto = z.infer<typeof roomSummarySchema>;
+export type SpectatorVisibilityDto = z.infer<typeof spectatorVisibilitySchema>;

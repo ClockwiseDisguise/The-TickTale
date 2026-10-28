@@ -1,0 +1,42 @@
+# The TickTale
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+中文线上血染钟楼玩家与说书人。玩家查看自己的认知信息、交流、行动和投票；说书人配置角色、裁定能力并推进对局。
+
+## Product Purpose
+
+以 docs/DemandDesign 的十份需求文档为依据实现完整前端工作流，发生冲突时以 07-UI设计核心规范.md 为准。
+
+## Operating Context
+
+桌面双面板工作台；窄屏保持可切换、可滚动的两个逻辑面板。选玩家联动环形座位，选角色联动剧本卡片。
+
+## Capabilities and Constraints
+
+- React、TypeScript、Vite、pnpm workspace，正式前端位于 apps/web。
+- 浏览器不得导入 core、characters、room 等服务端实现。
+- 当前仓库没有 HTTP/WS 宿主和完整对局协议；演示明确标识，网络适配不能假装请求成功。
+- 玩家只得到公开信息和本人认知信息；说书人投影单独授权。
+- 需求文档保持原样。实现过程中的冲突裁决记录于前端说明。
+
+## Brand Commitments
+
+用户已确认深色钟楼主题：墨蓝背景、旧金细节、暗红重点，沿用 public 中的角色图标。
+
+## Evidence on Hand
+
+docs/DemandDesign；docs/ProjectStructure.md；packages/protocol；public/char-avatar、public/script-icon、现有钟楼背景与字体。
+
+## Product Principles
+
+- 信息权限先于视觉隐藏。
+- 操作结果、禁用原因和连接状态必须清楚。
+- 所有目标选择遵循双面板联动。
+- 规则结果由服务端裁定；本地演示是独立适配器。

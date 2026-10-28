@@ -260,6 +260,12 @@ packages/protocol/
 
 `protocol` 不依赖 `core`。领域对象到网络 DTO 的映射放在服务端。
 
+**账号与大厅首轮（已实现）**：`@ticktale/protocol` 仅依赖 Zod，schema 与推导出的请求/DTO 类型统一从主出口提供。所有网络对象使用严格字段白名单：请求不接受客户端提供的 actor/account 身份；响应拒绝密码摘要、原始令牌、内部状态、房间黑名单与角色真相。账号输入只做类型、长度与字段检查，规范化/密码强度仍由 accounts 负责；登录 JSON 只返回 profile 与 expiresAt，令牌由未来 HTTP 宿主写 Cookie。
+
+大厅契约覆盖创建、列表、读取、加入/离开、入座/离座、分配/移出座位、房主/说书人转让、踢出/拉黑/解封、旁观可见性与关闭。座位容量 1–20、总成员上限 2–64；首轮状态只有 `lobby | closed`，游戏状态后续扩展。公开快照校验成员与座位唯一、座位范围、容量、时间顺序，以及大厅中的房主/说书人必须在场且说书人未入座；关闭快照允许已清空成员。
+
+消息信封版本为 `PROTOCOL_VERSION = 1`：request 带 requestId/type/payload，response 按 requestId 关联成功结果或稳定错误，event 带 roomId/sequence 与公开快照，ack 确认房间消息序号。事件序号由通信层分配，不等同于房间存储版本。信封定义不代表已经具备可靠投递、鉴权或 WS 处理器；这些仍归宿主与 communication。对局、复盘与真实角色数据尚未定义网络契约。
+
 ## 6. `packages/room`：房间管理器
 
 ```text
@@ -294,6 +300,17 @@ packages/room/
 开局前的大厅阶段：玩家可自主离座、在空座位坐下；说书人可给未坐下的成员分配座位、强制玩家离座；房主可将玩家踢出房间并拉黑（拉黑在该房间内生效，阻止其再次加入）。旁观者可见性由说书人在开局前设置：仅公开信息（公聊；白天公开声明、说书人宣布的夜晚死亡、白天的死亡；提名与投票同为白天公共信息）或全部真相（即说书人视图）。该设置随开局进入 `game-options`，由 `core/view` 投影层执行。
 
 对局开始瞬间，大厅座位表快照进 `GameState`，此后座位冻结（见 §15 约束 9）。`RoomManager` 只负责大厅与房间事务；`GameSession` 持有进行中的 `GameEngine`，并把 `DecisionGateway` 绑定到通信层。房间模块不包含游戏规则。
+
+### 开局前大厅（已实现）
+
+`@ticktale/room` 只复用 core 的身份类型；运行时不依赖 protocol，测试通过 protocol schema 核对公开投影。当前状态为 `lobby | closed`，`GameSession`、开局、准备、断线宽限与自动回收仍属于后续阶段。
+
+- **成员与职务**：创建者初始兼任房主和说书人，所有成员加入时未入座。房主负责关闭、踢出、房间内拉黑/解封和房主转让；说书人负责分配/移出座位、说书人转让与旁观可见性。两种职务独立，房主转出说书人身份后可以入座。
+- **座位与离开**：成员可以自行入座、移座或离座，但不能抢占已占座位；说书人不能入座，受让说书人职务前必须离座。房间还有其他成员时，房主/说书人离开前必须先转让职务；最后一人离开会关闭并清空房间。踢出/拉黑也不能绕过职务转让，可拉黑当前不在房内的账号。
+- **容量与查询**：默认 15 个座位、32 名成员，范围分别为 1–20 与 2–64，成员总数含说书人和旁观者。列表只提供未关闭且未封禁查看者的公开摘要，默认每页 20、最多 100；完整房间快照要求成员身份，且不包含黑名单或角色真相。
+- **写入边界**：同一房间命令串行，不同房间独立，失败不阻塞后续命令；在独立草稿上完成校验后，以预期版本 CAS 提交。重复加入、原座位入座等无变化操作不推进版本；跨 manager 冲突明确返回 `version-conflict`，宿主仅在成功提交后广播结果。
+
+首轮 `createInMemoryRoomRepository` 只服务单进程大厅，读写都复制快照，不提供重启恢复。它与队列不替代数据库房间持久化或多节点租约。宿主必须先认证再提供 `RoomActor`，不能从客户端 payload 信任操作者身份；HTTP/WS 接线和对局生命周期尚未实现。
 
 ## 7. `packages/accounts`：账号管理器
 
@@ -336,7 +353,7 @@ packages/accounts/
 - **会话**：`createSessionService` 提供 `create` / `resolve` / `revoke`。令牌用 32 字节密码学随机数生成，存储只持有 SHA-256 摘要；默认七天绝对过期，宿主可配置，读取不续期。到达过期时间即失效；读取存储结束后再检查时钟，I/O 跨过到期边界也不放行。退出只撤销当前令牌且幂等。每次解析都重读账号，账号停用/删除则当前会话失效并清理。
 - **原子写入契约**：`AccountRepository.insert` 必须原子保证规范化用户名唯一，重名返回 false、撞 id 或存储失败抛错；不能用先查再写代替唯一约束。`updateDisplayName` 只更新 active 账号的昵称字段，不能覆盖并发的账号状态/密码变更。`SessionStore.insert` 原子判重摘要，重复不得覆盖旧会话。读写值均是快照，具体数据库/Redis 实现在 `persistence`。
 
-宿主组装示例（`repository` / `store` 由未来 persistence 适配器提供）：
+宿主组装示例（`repository` / `store` 由 persistence 适配器提供）：
 
 ```ts
 import { randomUUID } from 'node:crypto';
@@ -473,6 +490,14 @@ packages/persistence/
 │     └─ memory-redis.ts
 └─ migrations/                     # Drizzle 生成的迁移 SQL，迁移文件的唯一位置
 ```
+
+**账号持久化首轮（已实现）**：`@ticktale/persistence` 实现 accounts 的两个端口。`createPostgresAccountRepository` 使用 Drizzle/node-postgres；只在规范化用户名唯一冲突且 id 未占用时返回 false，主键冲突与连接错误上抛。昵称更新在一条 `UPDATE ... WHERE status = 'active' RETURNING ...` 中完成，不覆盖其他字段。首个 SQL 迁移与 Drizzle 元数据位于 `migrations/`，`migratePostgresDatabase` 是显式部署步骤，不在请求期间偷偷迁移。
+
+`createRedisSessionStore` 使用 Redis >= 6.2 的 `SET ... NX PXAT` 一次完成会话唯一写入与绝对到期设置；GET 不续期，DEL 幂等。存储内容只有令牌摘要与会话元数据；损坏 JSON、摘要不匹配、非法时间或意外响应会抛错，不能伪装成查无会话。默认键前缀为 `ticktale:session:`，宿主可按环境隔离。
+
+客户端入口为 `PostgresPool` / `createRedisClient`；连接配置、Redis error 监听、connect/close 与连接池关闭由宿主负责。`createPostgresDatabase(pool)` 只包装现有池，不读取环境变量。`db:generate` 生成迁移无需连接数据库；迁移 SQL 和元数据须与包一起交付。
+
+`@ticktale/persistence/testing` 提供独立 PGlite 实例，执行与生产相同的迁移和查询；默认测试不要求外部服务。Redis 命令边界测试验证参数、错误传播与存储格式；真实 Redis 集成测试仅在设置 `TICKTALE_TEST_REDIS_URL` 时运行，使用随机测试键前缀，不清空数据库。PostgreSQL 网络/TLS 与 Redis 实例连接仍需部署环境验收。
 
 ```text
 packages/ui/src/{tokens,primitives,layout,feedback,icons}

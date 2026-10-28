@@ -1,0 +1,445 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-10-27T14:03:38.221Z",
+  "scope": "Existing repository public rasters copied by apps/web Vite publicDir; no raster files created, replaced, or modified by this documentation pass.",
+  "origin": "Existing repository public/ files. Upstream creators, acquisition sources, and licenses are not established by this record.",
+  "licenseStatus": "Unknown from the inspected repository evidence; no new license claim.",
+  "metadataPolicy": "Repository-side manifest only; binary files unchanged.",
+  "shippingConfig": "apps/web/vite.config.ts: publicDir ../../public",
+  "assets": [
+    {
+      "path": "public/card-back/1.webp",
+      "source": "public/card-back/1.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "21e7f451e76847936e978c9ca92283b546ce2f17173f453eedaad9ef859f4bd5"
+    },
+    {
+      "path": "public/char-avatar/Acrobat.webp",
+      "source": "public/char-avatar/Acrobat.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "a7377e6b7ebe24fa45cf34ab2253a640ea26e52d7444047c735405a1c62c1478"
+    },
+    {
+      "path": "public/char-avatar/AlHadikhia.webp",
+      "source": "public/char-avatar/AlHadikhia.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "97cd813d307a313f55c92a6caffbb1978812eee94a03da70c2136652159a7e11"
+    },
+    {
+      "path": "public/char-avatar/Assassin.webp",
+      "source": "public/char-avatar/Assassin.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "c31be12529381a79cd88e6b3d42cb18af5d4a65505e5ec14d10d079a7f97670d"
+    },
+    {
+      "path": "public/char-avatar/Balloonist.webp",
+      "source": "public/char-avatar/Balloonist.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "69de31fddc928ac030d809268ebc0bc2f76110a9d70acc3c24b11b22d43a5ca3"
+    },
+    {
+      "path": "public/char-avatar/Baron.webp",
+      "source": "public/char-avatar/Baron.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "6da0dc1faeb7a1d31102333f76ca4134dddfb01a04117d4210a6ec778bc618ef"
+    },
+    {
+      "path": "public/char-avatar/Bountyhunter.webp",
+      "source": "public/char-avatar/Bountyhunter.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "b5c62db110373901838780d4a680747b3496f3f6f9423a06cd14f9f3a4fd1e72"
+    },
+    {
+      "path": "public/char-avatar/Butler.webp",
+      "source": "public/char-avatar/Butler.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "3fe200a3ea99de54c740fca584e018fd7e9cf94d50e5ee6fe540b1dbe030012e"
+    },
+    {
+      "path": "public/char-avatar/Cannibal.webp",
+      "source": "public/char-avatar/Cannibal.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "87150fbf2acfeef801722bf4c5080d274bf95233cb328b5fdff82514df2345c1"
+    },
+    {
+      "path": "public/char-avatar/Chambermaid.webp",
+      "source": "public/char-avatar/Chambermaid.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "2eda7784ddafc817cbf9545ad286d48a7ba14baed24d8fdef57ea4a1084266a3"
+    },
+    {
+      "path": "public/char-avatar/Chef.webp",
+      "source": "public/char-avatar/Chef.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "bf8c674cb77af3dc6fe990e4ce68512da602bf2c72fdc227c827230912c6e9b3"
+    },
+    {
+      "path": "public/char-avatar/Clockmaker.webp",
+      "source": "public/char-avatar/Clockmaker.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "6854e2b70d871e9ab0063fa50a0d0196dc260074a6330d8c8529d4dd9ce17114"
+    },
+    {
+      "path": "public/char-avatar/Courtier.webp",
+      "source": "public/char-avatar/Courtier.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "6aeaed121bf2fda4ce330ed5a33be751a69389cebd95f8838c49ed93eaf30c41"
+    },
+    {
+      "path": "public/char-avatar/Damsel.webp",
+      "source": "public/char-avatar/Damsel.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "2e18f76a5124583a5f2e7ca18d8ebb6f49d6a060318cc0a9c89f6f7a66f922de"
+    },
+    {
+      "path": "public/char-avatar/Devilsadvocate.webp",
+      "source": "public/char-avatar/Devilsadvocate.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "7edc3f4c273222502b8ff59a25bf30c77f24973c920546e207f8d6f40c9f5671"
+    },
+    {
+      "path": "public/char-avatar/Dreamer.webp",
+      "source": "public/char-avatar/Dreamer.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "59d57e6cb5cffa8c23ec6d1c445892ae4e70f22aa0d160614cb8b5f6e4bffe9f"
+    },
+    {
+      "path": "public/char-avatar/Drunk.webp",
+      "source": "public/char-avatar/Drunk.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "e3fbe39eb891f1d60833daf7b52749cfe48a424b87d94d7988133ef15361cc6f"
+    },
+    {
+      "path": "public/char-avatar/Empath.webp",
+      "source": "public/char-avatar/Empath.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "f9c2ffae8737c35b464f8faa234a57900dd5b3fa4dc56a8aed8c05c3cc93d50b"
+    },
+    {
+      "path": "public/char-avatar/Exorcist.webp",
+      "source": "public/char-avatar/Exorcist.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "62401b321cd1d84b36f1675e20349ac00776f0962fc3d66e7c1a0ffd9575ff64"
+    },
+    {
+      "path": "public/char-avatar/Flowergirl.webp",
+      "source": "public/char-avatar/Flowergirl.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "fad98db6e177f93a03adb0331979dc6e760b5ac4d2336c1a261c4ceca55d35f2"
+    },
+    {
+      "path": "public/char-avatar/Fool.webp",
+      "source": "public/char-avatar/Fool.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "d26dc5349278f63cd9d85a84ec833dc8dcd015ce94e3771ae0706b10013d638b"
+    },
+    {
+      "path": "public/char-avatar/Fortuneteller.webp",
+      "source": "public/char-avatar/Fortuneteller.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "da8d55d964129a5aafb203be2a4ea18f3a37b0e97b0ed20ad2478cec80e2e6b6"
+    },
+    {
+      "path": "public/char-avatar/Gambler.webp",
+      "source": "public/char-avatar/Gambler.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "1ba67a22a6ff7b40c304a57f3d096755673f4dbb6387e98e8005f88e90ba862a"
+    },
+    {
+      "path": "public/char-avatar/Godfather.webp",
+      "source": "public/char-avatar/Godfather.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "1077be426a0e771c8781d8d55fadc11fadb0bcb28f1a5e4ee459314d40c64959"
+    },
+    {
+      "path": "public/char-avatar/Goon.webp",
+      "source": "public/char-avatar/Goon.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "1a1a6965926fda6d2d4d11005df04a6c33173949d225db937f09cc3bb2b3b922"
+    },
+    {
+      "path": "public/char-avatar/Gossip.webp",
+      "source": "public/char-avatar/Gossip.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "3e745f9143cfd438f6a78c5aebf6e5e410ea910dd44b3f466125f6ad83bf6cf4"
+    },
+    {
+      "path": "public/char-avatar/Grandmother.webp",
+      "source": "public/char-avatar/Grandmother.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "1bfd01cfc2b981f2987536ac904eb702b54f91fe84161dfce5a8f07e496efc89"
+    },
+    {
+      "path": "public/char-avatar/Huntsman.webp",
+      "source": "public/char-avatar/Huntsman.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "d266cca110ecf506866bff322a90f1480db98d12fd59eff0753863ea62aad74a"
+    },
+    {
+      "path": "public/char-avatar/Imp.webp",
+      "source": "public/char-avatar/Imp.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "8e337d48c1a214640464a37e11815ec366e6a0c1f088db2f32fce13baa89d0ee"
+    },
+    {
+      "path": "public/char-avatar/Innkeeper.webp",
+      "source": "public/char-avatar/Innkeeper.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "0fca76687301cb7d8ffe726f0804bdd7b8027081385e8cb2f82cb9b5d0ddc948"
+    },
+    {
+      "path": "public/char-avatar/Investigator.webp",
+      "source": "public/char-avatar/Investigator.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "2ca09314786978facb29624f24c5f813c3b7309fd0ffe3e99a1f28b15cf77229"
+    },
+    {
+      "path": "public/char-avatar/Knight.webp",
+      "source": "public/char-avatar/Knight.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "52c66857bc9c2c19f67609e693f8a8c3e95f1525cc82efdd16a79d022c314e46"
+    },
+    {
+      "path": "public/char-avatar/Librarian.webp",
+      "source": "public/char-avatar/Librarian.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "edd694a2856808564ef4602b17a6ce8c24d6b2ccffebf467154fbb66edb59cb6"
+    },
+    {
+      "path": "public/char-avatar/Lunatic.webp",
+      "source": "public/char-avatar/Lunatic.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "02600fcf017f078127041d59342fd346b5f8e13415ad07f8efe10db9bf01cd18"
+    },
+    {
+      "path": "public/char-avatar/Mastermind.webp",
+      "source": "public/char-avatar/Mastermind.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "c8ef6a45a9e2e016c046276774639e098644caf35c7f9ef697e88918778176d8"
+    },
+    {
+      "path": "public/char-avatar/Mayor.webp",
+      "source": "public/char-avatar/Mayor.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "3ecf873ba30f95ee8d08a8a42aa5aa7be16fb6facec4140c0fca48beecef559c"
+    },
+    {
+      "path": "public/char-avatar/Minstrel.webp",
+      "source": "public/char-avatar/Minstrel.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "09e2e53075aa626ec890c33ec3ffb8ae85418438d6c93b7e6a1287d9548ce31d"
+    },
+    {
+      "path": "public/char-avatar/Monk.webp",
+      "source": "public/char-avatar/Monk.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "a0ce19aeddd8f1fec40243ff5148b75806f68ed8796f47d997c50b5fe08db82b"
+    },
+    {
+      "path": "public/char-avatar/Moonchild.webp",
+      "source": "public/char-avatar/Moonchild.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "b811391ff98afbf564c6b269a207fdaeb9774d0ecc94bf2d453eeb9b0aa4ae60"
+    },
+    {
+      "path": "public/char-avatar/Noble.webp",
+      "source": "public/char-avatar/Noble.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "839a9beea23dc79c1129e07c685e3508304cc61a149d97c9820f8ca8f349bc6d"
+    },
+    {
+      "path": "public/char-avatar/Pacifist.webp",
+      "source": "public/char-avatar/Pacifist.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "52719fffbb108562c15e9eca80888f918aa0ed0cd5b955dbb538cbae0fd81f09"
+    },
+    {
+      "path": "public/char-avatar/Philosopher.webp",
+      "source": "public/char-avatar/Philosopher.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "008c2dad862f39c7c776ae99b9b0452059183c498495cb2e03b9db5e786a61cf"
+    },
+    {
+      "path": "public/char-avatar/Po.webp",
+      "source": "public/char-avatar/Po.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "205fd28fc4b065c61ed27a2c52dd41a0c8ea2eb18b9e0c26802d6780978a50dc"
+    },
+    {
+      "path": "public/char-avatar/Poisoner.webp",
+      "source": "public/char-avatar/Poisoner.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "e0267d417b1c06fb6a545999644b88309a8a0d3ce37750880ff4cd690c990348"
+    },
+    {
+      "path": "public/char-avatar/Professor.webp",
+      "source": "public/char-avatar/Professor.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "66e32abe39b72c63f5c5e19602730c2f0abb8d503b0fbf3e39f60c55f3dc89cf"
+    },
+    {
+      "path": "public/char-avatar/Pukka.webp",
+      "source": "public/char-avatar/Pukka.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "98a0ddfe2c3736340d2e4e82043e71d2bcc8a32119c251d5745517c48235e3d6"
+    },
+    {
+      "path": "public/char-avatar/Ravenkeeper.webp",
+      "source": "public/char-avatar/Ravenkeeper.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "9e8d2e392cc9a8444c655a2e81c650e6ca1a3cbfb0f4b14818e6bdf863eb0975"
+    },
+    {
+      "path": "public/char-avatar/Recluse.webp",
+      "source": "public/char-avatar/Recluse.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "36297c2f30acfc93225cea46e31f2e79ec6b644f397de056747e9aa22f88528a"
+    },
+    {
+      "path": "public/char-avatar/Sailor.webp",
+      "source": "public/char-avatar/Sailor.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "48bf4a25df7e6a8936b50b5415520acfbd1f2710adf9420cc55eb21c5ded0324"
+    },
+    {
+      "path": "public/char-avatar/Saint.webp",
+      "source": "public/char-avatar/Saint.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "40b392ed43a21b4359367df7af2f51496b2a828502ca33510ffc015c266983f4"
+    },
+    {
+      "path": "public/char-avatar/Scarletwoman.webp",
+      "source": "public/char-avatar/Scarletwoman.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "45c31ac373d5a272009916f9b762e4d4edbd8a461dd1ca6fe0a1c92f848378ae"
+    },
+    {
+      "path": "public/char-avatar/Shabaloth.webp",
+      "source": "public/char-avatar/Shabaloth.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "5f2f62fc142abb376b6dbc22d7db7a0919470474b9fbee651a579817470da324"
+    },
+    {
+      "path": "public/char-avatar/Slayer.webp",
+      "source": "public/char-avatar/Slayer.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "bb6e281f3b4faa229425af5bbd1c4190f2b3d932fa6437addc01323ac74b8757"
+    },
+    {
+      "path": "public/char-avatar/SnakeCharmer.webp",
+      "source": "public/char-avatar/SnakeCharmer.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "b98fbbba6d95282d4ea186e355dd170bea9fdcb3ce8f757adc9e48563c15c737"
+    },
+    {
+      "path": "public/char-avatar/Soldier.webp",
+      "source": "public/char-avatar/Soldier.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "8875cf3010dcb7b1a2e3c03c74dc025d84aff75334933daad0df81aa9e8d1ec0"
+    },
+    {
+      "path": "public/char-avatar/Spy.webp",
+      "source": "public/char-avatar/Spy.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "549c3c55fb5cecb8d6718b288e5698855834f0bf852c662701d77d2a820cf008"
+    },
+    {
+      "path": "public/char-avatar/Tealady.webp",
+      "source": "public/char-avatar/Tealady.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "ef89723002afa5d3f4a662007220bd398ef18197a990a168bf040c58627d2474"
+    },
+    {
+      "path": "public/char-avatar/Tinker.webp",
+      "source": "public/char-avatar/Tinker.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "47b823b43021bfcbf3fc1e0a61366f692d55125d71c23ce6a3d1c03d781c7d88"
+    },
+    {
+      "path": "public/char-avatar/Undertaker.webp",
+      "source": "public/char-avatar/Undertaker.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "12f0c8eb933bb3e88698d502b192d2c5221ebc9d59fa5d656054a427f46445ef"
+    },
+    {
+      "path": "public/char-avatar/Virgin.webp",
+      "source": "public/char-avatar/Virgin.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "5d41c81fa97e0298bddd54b051afeddcb1edd6261dc4373c4be08a5ceda95ee3"
+    },
+    {
+      "path": "public/char-avatar/Washerwoman.webp",
+      "source": "public/char-avatar/Washerwoman.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "b030bb9315f2311e5d69b0af725bb48fdcafc401f1ffd2905233f352d971f993"
+    },
+    {
+      "path": "public/char-avatar/Xaan.webp",
+      "source": "public/char-avatar/Xaan.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "bbba1b0db01a7bf49ec2bd294c84046ec802e81ddddddae6c1aca3b85fb493bf"
+    },
+    {
+      "path": "public/char-avatar/Zombuul.webp",
+      "source": "public/char-avatar/Zombuul.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "2eef08da25699714a947b064b2f82e91da51ac66a068f3ecc53d9df9825c5a1c"
+    },
+    {
+      "path": "public/char-avatar/gallery.webp",
+      "source": "public/char-avatar/gallery.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "7120d975d0169aae75e369e611ed399c207f68f5c3d4336e208afae2ba0f602b"
+    },
+    {
+      "path": "public/icon.webp",
+      "source": "public/icon.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "00f33e043f6b1d69c62d959dd77a3123942d4d7113afa47fed028ebebb240c42"
+    },
+    {
+      "path": "public/login-background-birds.webp",
+      "source": "public/login-background-birds.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "cf74277ca2aa22a7c72d28e265da11433add85fd7c621a94f47119c33bccfc16"
+    },
+    {
+      "path": "public/login-background-tower.webp",
+      "source": "public/login-background-tower.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "89f433827659f8d525f8200237ae84b0fb063da75266fb5dba231a2fbcc8d27a"
+    },
+    {
+      "path": "public/refresh.webp",
+      "source": "public/refresh.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "eca386a64930ab429fcb8e3fe94f4d567d605d843fc68f9ecc985d207c3632f2"
+    },
+    {
+      "path": "public/script-icon/Bmr.webp",
+      "source": "public/script-icon/Bmr.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "d876721933bf558c61bc171638cc5685a38d71855aa8d55697b36848dfdde94b"
+    },
+    {
+      "path": "public/script-icon/Snv.webp",
+      "source": "public/script-icon/Snv.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "fd28a36447211d3773cd7a8299ad43748e1bc85b81edc0c1bad4451aec2aa742"
+    },
+    {
+      "path": "public/script-icon/Tb.webp",
+      "source": "public/script-icon/Tb.webp",
+      "originKind": "existing-repository-asset",
+      "sha256": "a072c08b46541c2ae2de6a66fdbbcf0636c43b6112850d576512fe0470631c69"
+    }
+  ],
+  "nonRasterAssets": [
+    {
+      "path": "public/Dumbledor-BeNieQjr.woff2",
+      "originKind": "existing-repository-asset",
+      "licenseStatus": "Unknown from inspected evidence"
+    }
+  ],
+  "excluded": "Review screenshots are development evidence; user-uploaded avatars are runtime user content, not bundled public assets."
+}

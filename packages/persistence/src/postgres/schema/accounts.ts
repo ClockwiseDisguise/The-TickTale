@@ -1,0 +1,20 @@
+import type { AccountId } from '@ticktale/core';
+import { sql } from 'drizzle-orm';
+import { bigint, check, pgTable, text, varchar } from 'drizzle-orm/pg-core';
+
+/** 账号 id 是跨包词汇，不强绑 UUID 格式；唯一性仍由主键守住。 */
+export const accounts = pgTable('accounts', {
+  id: text('id').$type<AccountId>().primaryKey(),
+  username: varchar('username', { length: 32 }).notNull().unique(),
+  displayName: text('display_name').notNull(),
+  passwordHash: text('password_hash').notNull(),
+  status: text('status', { enum: ['active', 'disabled'] }).notNull(),
+  createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+}, (table) => [
+  check('accounts_id_nonempty', sql`length(${table.id}) > 0`),
+  check('accounts_username_canonical', sql`${table.username} ~ '^[a-z][a-z0-9_]{2,31}$'`),
+  check('accounts_display_name_length', sql`char_length(${table.displayName}) between 1 and 24`),
+  check('accounts_password_hash_nonempty', sql`length(${table.passwordHash}) > 0`),
+  check('accounts_status_valid', sql`${table.status} in ('active', 'disabled')`),
+  check('accounts_created_at_safe', sql`${table.createdAt} between 0 and 9007199254740991`),
+]);
