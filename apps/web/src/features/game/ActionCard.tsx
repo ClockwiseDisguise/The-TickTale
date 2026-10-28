@@ -11,11 +11,13 @@ export function ActionCard({ action, snapshot, begin, send, host, now }: { actio
   useEffect(() => { setPlayers(action.targets); setRoles(action.roleTargets); setInformation(action.result ?? ''); }, [action.id, action.stage, action.result, action.targets, action.roleTargets]);
   const role = roleById(action.roleId); const roleName = action.roleId === '__minions' ? '爪牙信息' : action.roleId === '__demon' ? '恶魔伪装角色' : role?.name;
   const actor = snapshot.seats.find(seat => seat.id === action.actorId);
+  // A demo action may exercise a different ability from the player's current role.
+  const needsRoleContext = host || ![snapshot.myRole?.roleId, snapshot.myRole?.abilityRoleId].includes(action.roleId);
   const selectPlayers = () => begin({ kind: 'players', count: action.targetCount, eligible: action.eligiblePlayers, title: `选择 ${action.targetCount} 名玩家`, complete: setPlayers });
   const selectRoles = () => begin({ kind: 'roles', count: action.roleCount, eligible: action.eligibleRoles, title: `选择 ${action.roleCount} 个角色`, complete: setRoles });
   return <section className={`action-card ${action.status === 'delegated' ? 'action-card--delegated' : ''}`}>
-    <div className="section-heading"><div><span className="eyebrow">{action.status === 'delegated' ? '说书人托管' : action.trigger ?? MODE_NAMES[action.mode]}</span><h3>{host ? `${roleName} · ${actor?.name}` : '你的行动'}</h3></div><RoleIcon role={role} size={52} /></div>
-    {role && <p className="ability-description">{role.text}</p>}
+    <div className="section-heading"><div><span className="eyebrow">{action.status === 'delegated' ? '说书人托管' : action.trigger ?? MODE_NAMES[action.mode]}</span>{needsRoleContext && <h3>{roleName}{host && ` · ${actor?.name}`}</h3>}</div>{needsRoleContext && <RoleIcon role={role} size={44} />}</div>
+    {needsRoleContext && role && <p className="ability-description">{role.text}</p>}
     {action.deadline && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} label="本次行动剩余" />}
     {action.stage === 'offer' && <div className="game-stack"><p>剩余次数：<strong>{action.remainingUses ?? role?.limit ?? 1}</strong>（每局限 {role?.limit ?? 1} 次）。现在使用，还是留待之后？</p><div className="button-row"><button className="button button--primary" onClick={() => send({ type: 'offer', yes: true })}>使用能力</button><button className="button button--secondary" onClick={() => send({ type: 'offer', yes: false })}>放弃（保留次数）</button></div></div>}
     {action.stage === 'choose' && <div className="game-stack">

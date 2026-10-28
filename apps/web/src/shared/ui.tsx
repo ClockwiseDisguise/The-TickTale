@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Check, ChevronDown, CircleAlert, Info, LogOut, UserRound, X } from 'lucide-react';
 import type { UserProfile } from './types';
+import { haptic } from './feedback';
 
 export function Field({ label, error, hint, children }: {
   label: string; error?: string; hint?: string; children: ReactNode;
@@ -109,6 +110,7 @@ export function useToast() {
   const counter = useRef(0);
   useEffect(() => () => clearTimeout(timeout.current), []);
   function notify(message: string, tone: 'success' | 'error' | 'info' = 'info') {
+    if (tone !== 'info') haptic(tone);
     clearTimeout(timeout.current);
     setCurrent({ message, tone, id: ++counter.current });
     timeout.current = setTimeout(() => setCurrent(null), tone === 'error' ? 5000 : 3000);

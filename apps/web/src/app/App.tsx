@@ -3,6 +3,7 @@ import type { ErrorInfo, ReactNode } from 'react';
 import { ACTIVE_ROOM_KEY } from '../shared/types';
 import { readAuthorizedRoom, readSessionProfile } from '../shared/session';
 import type { RoomEntry } from '../shared/types';
+import { installInteractionFeedback } from '../shared/feedback';
 
 const AccountLobby = lazy(() => import('../features/account/AccountLobby').then(module => ({ default: module.AccountLobby })));
 const GameRoom = lazy(() => import('../features/game/GameRoom').then(module => ({ default: module.GameRoom })));
@@ -57,6 +58,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
 }
 
 export function App() {
+  useEffect(installInteractionFeedback, []);
   const [room, setRoom] = useState<RoomEntry | null>(() => location.hash.startsWith('#room/') ? readAuthorizedRoom() : null);
   const [page, setPage] = useState<'lobby' | 'profile'>(() => location.hash === '#profile' ? 'profile' : 'lobby');
   useEffect(() => {
