@@ -189,3 +189,10 @@ export type {
   CharacterContractResult,
 } from './plugin/contract.js';
 export type { CharacterRegistry } from './plugin/plugin-registry.js';
+
+export { createContextFactory, EngineContextError } from './engine/context.js';
+export type {
+  ContextFactory,
+  ContextFactoryDeps,
+  ContextOptions,
+} from './engine/context.js';

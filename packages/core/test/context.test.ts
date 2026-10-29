@@ -1,0 +1,683 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { DeathIntent } from '../src/death/death-intent.js';
+import type { DeathResolver } from '../src/death/death-resolver.js';
+import type { AbilityRef } from '../src/death/death-intent.js';
+import type { Team } from '../src/domain/alignment.js';
+import type { GameState } from '../src/domain/game-state.js';
+import type { DecisionId } from '../src/domain/ids.js';
+import type { Player } from '../src/domain/player.js';
+import type { Role } from '../src/domain/role.js';
+import { createContextFactory, EngineContextError } from '../src/engine/context.js';
+import type { ContextFactory } from '../src/engine/context.js';
+import type { NightControl } from '../src/night/night-control.js';
+import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
+import type { CharacterHooks, PerceiveQueryEvent, StatusQueryEvent } from '../src/plugin/hooks.js';
+import type { PluginState } from '../src/plugin/plugin-state.js';
+import { createDecisionGateway, DecisionGatewayError } from '../src/ports/decision-gateway.js';
+import type { DecisionGateway } from '../src/ports/decision-gateway.js';
+import type { RandomSource } from '../src/ports/random-source.js';
+import { createStubDecisionGateway } from '../src/testing/stub-decision-gateway.js';
+import { MaladyReleaseError } from '../src/status/malady-actions.js';
+import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
+
+const random: RandomSource = {
+  next: () => 0,
+  int: () => 0,
+  pick: (items) => items[0]!,
+  shuffle: (items) => items,
+};
+
+const ref = (seat: number, alive = true) => ({ seat, alive });
+
+function plugin(
+  id: string,
+  team: Team,
+  hooks: Partial<CharacterHooks> = {},
+): CharacterPlugin {
+  return { id, team, hooks: hooks as CharacterHooks };
+}
+
+function recordingDeath(): { resolver: DeathResolver; intents: DeathIntent[] } {
+  const intents: DeathIntent[] = [];
+  return {
+    intents,
+    resolver: {
+      async submit(intent) {
+        intents.push(intent);
+        return { actuallyDied: [], preventedBy: [], chainTriggered: [] };
+      },
+    },
+  };
+}
+
+interface Harness {
+  readonly state: GameState;
+  readonly factory: ContextFactory;
+  readonly gateway: DecisionGateway;
+  readonly intents: DeathIntent[];
+  readonly pluginStates: Map<number, PluginState>;
+}
+
+function setup(
+  players: readonly Player[],
+  plugins: readonly CharacterPlugin[],
+  gateway: DecisionGateway = createDecisionGateway(),
+): Harness {
+  const state = testState('night', 0, [...players]);
+  const death = recordingDeath();
+  const pluginStates = new Map<number, PluginState>(
+    state.players.map((player) => [player.seat, {}]),
+  );
+  const factory = createContextFactory({
+    state,
+    registry: makeRegistry(plugins),
+    gateway,
+    random,
+    deathResolver: death.resolver,
+    pluginStates,
+  });
+  return { state, factory, gateway, intents: death.intents, pluginStates };
+}
+
+const washerwoman = plugin('washerwoman', 'townsfolk');
+const imp = plugin('imp', 'demon');
+const spy = plugin('spy', 'minion');
+
+describe('context factory identity', () => {
+  it('builds self from the authoritative record and keeps seat order', () => {
+    const { state, factory } = setup(
+      [
+        testPlayer(1, { role: 'washerwoman' }),
+        testPlayer(2, { role: 'imp', alignment: 'evil' }),
+      ],
+      [washerwoman, imp],
+    );
+
+    const context = factory.buildContext(state.players[0]!);
+
+    expect(context.self).toEqual({
+      seat: 1,
+      alive: true,
+      role: 'washerwoman',
+      team: 'townsfolk',
+      alignment: 'good',
+    });
+    expect(context.players).toEqual([ref(1), ref(2)]);
+  });
+
+  it('re-reads authority by seat and snapshots players per context', () => {
+    const { state, factory } = setup(
+      [
+        testPlayer(1, { role: 'washerwoman' }),
+        testPlayer(2, { role: 'imp', alignment: 'evil' }),
+      ],
+      [washerwoman, imp],
+    );
+
+    const stale = { ...state.players[0]!, alive: false };
+    const context = factory.buildContext(stale);
+    expect(context.self.alive).toBe(true);
+
+    state.players[1]!.alive = false;
+    expect(context.players[1]).toEqual(ref(2, true));
+
+    const fresh = factory.buildContext(state.players[0]!);
+    expect(fresh.players[1]).toEqual(ref(2, false));
+  });
+
+  it('shares one PluginState container per seat across contexts', () => {
+    const { state, factory, pluginStates } = setup(
+      [testPlayer(1, { role: 'washerwoman' })],
+      [washerwoman, imp],
+    );
+
+    const first = factory.buildContext(state.players[0]!);
+    const second = factory.buildContext(state.players[0]!);
+    const night = factory.buildNightContext({
+      owner: state.players[0]!,
+      role: 'imp',
+      nightNumber: 2,
+      night: { insert: () => {}, suppress: () => {}, awaken: () => {} },
+    });
+
+    expect(first.state).toBe(pluginStates.get(1));
+    expect(second.state).toBe(first.state);
+    expect(night.state).toBe(first.state);
+  });
+
+  it('rejects unknown seats, unregistered roles and missing plugin state', () => {
+    const { state, factory, pluginStates } = setup(
+      [testPlayer(1, { role: 'washerwoman' })],
+      [washerwoman],
+    );
+
+    expect(() => factory.buildContext(testPlayer(9))).toThrow(EngineContextError);
+    expect(() =>
+      factory.buildContext(testPlayer(1, { role: 'not-registered' })),
+    ).toThrow(EngineContextError);
+
+    pluginStates.delete(1);
+    expect(() => factory.buildContext(state.players[0]!)).toThrow(EngineContextError);
+  });
+});
+
+describe('context factory log wiring', () => {
+  it('records learn as a player(self) entry with the delivered payload', async () => {
+    const { state, factory } = setup(
+      [testPlayer(1, { role: 'washerwoman' })],
+      [washerwoman],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    await context.learn({ type: 'character', seat: 2, role: 'imp' });
+
+    expect(state.log.entries).toEqual([
+      {
+        seq: 1,
+        day: 0,
+        phase: 'night',
+        source: { actor: 'plugin', seat: 1 },
+        visibility: { scope: 'player', seat: 1 },
+        type: 'learn',
+        data: { type: 'character', seat: 2, role: 'imp' },
+      },
+    ]);
+  });
+
+  it('maps plugin log scopes onto log visibility', async () => {
+    const { state, factory } = setup(
+      [testPlayer(1, { role: 'washerwoman' })],
+      [washerwoman],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    await context.log({ type: 'note', value: 1 });
+    await context.log({ type: 'shot', target: 2 }, 'public');
+    await context.log({ type: 'hint' }, 'storyteller');
+
+    expect(state.log.entries.map((entry) => entry.visibility)).toEqual([
+      { scope: 'player', seat: 1 },
+      { scope: 'public' },
+      { scope: 'storyteller' },
+    ]);
+    expect(state.log.entries.map((entry) => entry.type)).toEqual([
+      'note',
+      'shot',
+      'hint',
+    ]);
+    expect(state.log.entries[0]?.source).toEqual({ actor: 'plugin', seat: 1 });
+  });
+});
+
+describe('context factory kill / revive', () => {
+  it('defaults sourceSeat to self and merges host tags with plugin tags', async () => {
+    const { state, factory, intents } = setup(
+      [testPlayer(1, { role: 'washerwoman' }), testPlayer(2, { role: 'imp', alignment: 'evil' })],
+      [washerwoman, imp],
+    );
+
+    const plain = factory.buildContext(state.players[0]!);
+    await plain.kill(ref(2));
+    expect(intents[0]).toMatchObject({
+      target: ref(2),
+      sourceSeat: 1,
+      tags: [],
+    });
+
+    await plain.kill(ref(2), { tags: ['execution'] });
+    expect(intents[1]).toMatchObject({ sourceSeat: 1, tags: ['execution'] });
+
+    await plain.kill(ref(2), { tags: ['pierce'], sourceSeat: 3 });
+    expect(intents[2]).toMatchObject({ sourceSeat: 3, tags: ['pierce'] });
+
+    const hostTagged = factory.buildContext(state.players[0]!, {
+      tags: ['demon-ability'],
+      ability: 'imp:1' as AbilityRef,
+    });
+    await hostTagged.kill(ref(2), { tags: ['demon-ability', 'pierce'] });
+    expect(intents[3]).toMatchObject({
+      source: 'imp:1',
+      sourceSeat: 1,
+      tags: ['demon-ability', 'pierce'],
+    });
+  });
+
+  it('revives through the real action and calls night.awaken', async () => {
+    const { state, factory } = setup(
+      [
+        testPlayer(1, { role: 'washerwoman' }),
+        testPlayer(2, { role: 'imp', alignment: 'evil', alive: false }),
+      ],
+      [washerwoman, imp],
+    );
+    const control: NightControl = {
+      insert: vi.fn(),
+      suppress: vi.fn(),
+      awaken: vi.fn(),
+    };
+    const context = factory.buildNightContext({
+      owner: state.players[0]!,
+      role: 'washerwoman',
+      nightNumber: 2,
+      night: control,
+    });
+
+    await context.revive(ref(2, false));
+
+    expect(state.players[1]!.alive).toBe(true);
+    expect(control.awaken).toHaveBeenCalledWith(ref(2));
+    expect(state.log.entries.some((entry) => entry.type === 'revival')).toBe(true);
+  });
+});
+
+describe('context factory malady actions', () => {
+  it('applies layers as self and releases only its own layers', async () => {
+    const { state, factory } = setup(
+      [testPlayer(1, { role: 'washerwoman' }), testPlayer(2, { role: 'imp', alignment: 'evil' })],
+      [washerwoman, imp],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    const layer = await context.applyMalady(ref(2));
+    expect(layer).toEqual({ applierSeat: 1, applierAlignment: 'good' });
+    expect(state.players[1]!.status.layers).toContain(layer);
+
+    await expect(
+      context.releaseMalady(ref(2), { applierSeat: 3, applierAlignment: 'evil' }),
+    ).rejects.toBeInstanceOf(MaladyReleaseError);
+
+    await context.releaseMalady(ref(2), layer);
+    expect(state.players[1]!.status.layers).toEqual([]);
+
+    await context.applyMalady(ref(2));
+    await context.purify(ref(2));
+    expect(state.players[1]!.status.layers).toEqual([]);
+  });
+});
+
+describe('context factory query wiring', () => {
+  it('routes status through the target plugin with self as asker', async () => {
+    let seen: StatusQueryEvent | undefined;
+    const observed = plugin('zombuul', 'demon', {
+      onStatusQuery: (_ctx, event) => {
+        seen = event;
+        return { ...event.truth, alive: true };
+      },
+    });
+    const { state, factory } = setup(
+      [
+        testPlayer(1, { role: 'washerwoman' }),
+        testPlayer(2, { role: 'zombuul', alignment: 'evil', alive: false }),
+      ],
+      [washerwoman, observed],
+    );
+
+    const context = factory.buildContext(state.players[0]!);
+
+    await expect(context.query.status(ref(2, false))).resolves.toEqual({
+      alive: true,
+      drunk: false,
+      poisoned: false,
+    });
+    expect(seen).toEqual({
+      askerSeat: 1,
+      truth: { alive: false, drunk: false, poisoned: false },
+    });
+    await expect(context.query.trueStatus(ref(2, false))).resolves.toEqual({
+      alive: false,
+      drunk: false,
+      poisoned: false,
+    });
+  });
+
+  it('routes perceive through the target plugin and caches per context', async () => {
+    let calls = 0;
+    let seen: PerceiveQueryEvent | undefined;
+    const lyingSpy = plugin('spy', 'minion', {
+      onPerceiveQuery: (_ctx, event) => {
+        calls += 1;
+        seen = event;
+        return { seat: event.truth.seat, role: 'imp', team: 'demon', alignment: 'evil' };
+      },
+    });
+    const { state, factory } = setup(
+      [testPlayer(1, { role: 'washerwoman' }), testPlayer(2, { role: 'spy', alignment: 'evil' })],
+      [washerwoman, imp, lyingSpy],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    await expect(context.query.perceive(ref(2))).resolves.toEqual({
+      seat: 2,
+      role: 'imp',
+      team: 'demon',
+      alignment: 'evil',
+    });
+    await context.query.perceive(ref(2));
+    expect(calls).toBe(1);
+    expect(seen).toEqual({
+      askerSeat: 1,
+      truth: { seat: 2, role: 'spy', team: 'minion', alignment: 'evil' },
+    });
+
+    await expect(context.query.truePerceive(ref(2))).resolves.toEqual({
+      seat: 2,
+      role: 'spy',
+      team: 'minion',
+      alignment: 'evil',
+    });
+
+    const next = factory.buildContext(state.players[0]!);
+    await next.query.perceive(ref(2));
+    expect(calls).toBe(2);
+  });
+
+  it('filters candidates by registered role/team/alignment, death and exclusions', async () => {
+    const maskedSpy = plugin('spy', 'minion', {
+      onPerceiveQuery: (_ctx, event) => ({
+        ...event.truth,
+        alignment: 'good',
+      }),
+    });
+    const { state, factory } = setup(
+      [
+        testPlayer(1, { role: 'washerwoman' }),
+        testPlayer(2, { role: 'imp', alignment: 'evil' }),
+        testPlayer(3, { role: 'imp', alignment: 'evil', alive: false }),
+        testPlayer(4, { role: 'spy', alignment: 'evil' }),
+      ],
+      [washerwoman, imp, maskedSpy],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    await expect(context.query.candidates()).resolves.toEqual([ref(1), ref(2), ref(4)]);
+    await expect(context.query.candidates({ includeDead: true })).resolves.toEqual([
+      ref(1),
+      ref(2),
+      ref(3, false),
+      ref(4),
+    ]);
+    await expect(context.query.candidates({ alignment: 'evil' })).resolves.toEqual([ref(2)]);
+    await expect(
+      context.query.candidates({ alignment: 'evil', includeDead: true }),
+    ).resolves.toEqual([ref(2), ref(3, false)]);
+    await expect(context.query.candidates({ team: 'townsfolk' })).resolves.toEqual([ref(1)]);
+    await expect(context.query.candidates({ role: 'imp' })).resolves.toEqual([ref(2)]);
+    await expect(context.query.candidates({ exclude: [2] })).resolves.toEqual([ref(1), ref(4)]);
+  });
+});
+
+describe('context factory choose wiring', () => {
+  it('opens a choose decision owned by self and validates the picked seats', async () => {
+    const { state, factory, gateway } = setup(
+      [testPlayer(1, { role: 'washerwoman' }), testPlayer(2, { role: 'imp', alignment: 'evil' })],
+      [washerwoman, imp],
+    );
+    const context = factory.buildContext(state.players[0]!);
+    const candidates = [ref(1), ref(2)];
+
+    const pending = context.choose.player({ prompt: 'pick one', candidates });
+    const [decision] = gateway.pending();
+    expect(decision).toMatchObject({ kind: 'choose', ownerSeat: 1 });
+    expect(decision?.question).toMatchObject({
+      type: 'choosePlayer',
+      prompt: 'pick one',
+      candidates,
+      count: { min: 1, max: 1 },
+    });
+
+    expect(() => gateway.answer(decision!.id, [9])).toThrow(DecisionGatewayError);
+    expect(gateway.pending()).toHaveLength(1);
+
+    gateway.answer(decision!.id, [{ seat: 2 }]);
+    await expect(pending).resolves.toEqual(ref(2));
+  });
+
+  it('supports counted and optional player choices', async () => {
+    const { state, factory, gateway } = setup(
+      [
+        testPlayer(1, { role: 'washerwoman' }),
+        testPlayer(2, { role: 'imp', alignment: 'evil' }),
+        testPlayer(3, { role: 'spy', alignment: 'evil' }),
+      ],
+      [washerwoman, imp, spy],
+    );
+    const context = factory.buildContext(state.players[0]!);
+    const candidates = [ref(1), ref(2), ref(3)];
+
+    const two = context.choose.players({ prompt: 'pick two', candidates, count: 2 });
+    const counted = gateway.pending()[0]!;
+    expect(counted.question).toMatchObject({ count: { min: 2, max: 2 } });
+    expect(() => gateway.answer(counted.id, [1])).toThrow(DecisionGatewayError);
+    gateway.answer(counted.id, [1, 2]);
+    await expect(two).resolves.toEqual([ref(1), ref(2)]);
+
+    const maybe = context.choose.player({
+      prompt: 'maybe one',
+      candidates,
+      optional: true,
+    });
+    const optional = gateway.pending()[0]!;
+    expect(optional.question).toMatchObject({ count: { min: 0, max: 1 } });
+    gateway.answer(optional.id, []);
+    await expect(maybe).resolves.toBeUndefined();
+  });
+
+  it('canonicalizes role candidates and allows null only when optional', async () => {
+    const { state, factory, gateway } = setup(
+      [testPlayer(1, { role: 'washerwoman' })],
+      [washerwoman, imp, spy],
+    );
+    const context = factory.buildContext(state.players[0]!);
+    const candidates: Role[] = [
+      { id: 'imp', name: '小恶魔', team: 'demon' },
+      { id: 'spy', name: '间谍', team: 'minion' },
+    ];
+
+    const chosen = context.choose.role({ prompt: 'pick role', candidates });
+    const decision = gateway.pending()[0]!;
+    expect(decision.question).toMatchObject({ type: 'chooseRole', candidates });
+    expect(() => gateway.answer(decision.id, 'washerwoman')).toThrow(DecisionGatewayError);
+    gateway.answer(decision.id, 'spy');
+    await expect(chosen).resolves.toEqual(candidates[1]);
+
+    const maybe = context.choose.role({ prompt: 'maybe role', candidates, optional: true });
+    gateway.answer(gateway.pending()[0]!.id, null);
+    await expect(maybe).resolves.toBeUndefined();
+  });
+});
+
+describe('context factory storyteller wiring', () => {
+  it('opens storyteller decisions without an owner seat and validates answers', async () => {
+    const { state, factory, gateway } = setup(
+      [testPlayer(1, { role: 'washerwoman' })],
+      [washerwoman],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    const pending = context.storyteller.decide({
+      type: 'chooseAlignment',
+      prompt: 'which side is ahead?',
+    });
+    const decision = gateway.pending()[0]!;
+    expect(decision.kind).toBe('storyteller');
+    expect(decision.ownerSeat).toBeUndefined();
+    expect(decision.question).toEqual({
+      type: 'chooseAlignment',
+      prompt: 'which side is ahead?',
+    });
+
+    expect(() => gateway.answer(decision.id, 'neutral')).toThrow(DecisionGatewayError);
+    gateway.answer(decision.id, 'evil');
+    await expect(pending).resolves.toBe('evil');
+  });
+
+  it('parses freeform answers through the question schema', async () => {
+    const { state, factory, gateway } = setup(
+      [testPlayer(1, { role: 'washerwoman' })],
+      [washerwoman],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    const pending = context.storyteller.decide({
+      type: 'freeform',
+      prompt: 'give me ok',
+      schema: {
+        parse(value) {
+          if (value !== 'ok') {
+            throw new Error('expected ok');
+          }
+          return value;
+        },
+      },
+    });
+    gateway.answer(gateway.pending()[0]!.id, 'ok');
+    await expect(pending).resolves.toBe('ok');
+  });
+
+  it('validates registration answers against the allowed shapes and registry', async () => {
+    const { state, factory, gateway } = setup(
+      [
+        testPlayer(1, { role: 'washerwoman' }),
+        testPlayer(2, { role: 'spy', alignment: 'evil' }),
+      ],
+      [washerwoman, imp, spy],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    const pending = context.storyteller.decide({
+      type: 'registerPlayer',
+      prompt: 'register seat 2',
+      player: ref(2),
+      allowed: [{ role: 'spy' }, { role: 'imp' }],
+    });
+    const decision = gateway.pending()[0]!;
+
+    expect(() => gateway.answer(decision.id, { role: 'not-a-role' })).toThrow(
+      DecisionGatewayError,
+    );
+    expect(() => gateway.answer(decision.id, { role: 'washerwoman' })).toThrow(
+      DecisionGatewayError,
+    );
+    gateway.answer(decision.id, { role: 'imp', alignment: 'evil' });
+    await expect(pending).resolves.toEqual({ role: 'imp', alignment: 'evil' });
+  });
+
+  it('opens plausible lies as freeform decisions gated by validateFakeInfo', async () => {
+    const { state, factory, gateway } = setup(
+      [testPlayer(1, { role: 'washerwoman' })],
+      [washerwoman],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    const pending = context.storyteller.generatePlausibleLie({
+      seat: 1,
+      truth: { type: 'character', role: 'washerwoman' },
+    });
+    const decision = gateway.pending()[0]!;
+    expect(decision.kind).toBe('storyteller');
+    expect(decision.question).toMatchObject({ type: 'freeform' });
+
+    expect(() => gateway.answer(decision.id, null)).toThrow(DecisionGatewayError);
+    gateway.answer(decision.id, { type: 'character', role: 'imp' });
+    await expect(pending).resolves.toEqual({ type: 'character', role: 'imp' });
+  });
+});
+
+describe('context factory decision ids', () => {
+  it('issues stable per-game ids instead of relying on the gateway counter', async () => {
+    const players = [testPlayer(1, { role: 'washerwoman' })];
+    const first = setup(players, [washerwoman]);
+    const context = first.factory.buildContext(first.state.players[0]!);
+
+    const a = context.storyteller.decide({ type: 'chooseAlignment', prompt: 'a' });
+    const b = context.storyteller.decide({ type: 'chooseAlignment', prompt: 'b' });
+    expect(first.gateway.pending().map((decision) => decision.id)).toEqual([
+      'game-1:d1',
+      'game-1:d2',
+    ]);
+
+    first.gateway.answer('game-1:d1' as DecisionId, 'good');
+    first.gateway.answer('game-1:d2' as DecisionId, 'evil');
+    await Promise.all([a, b]);
+
+    // 重放从同一状态重新开始时，第一条决策点又拿到同一个 id。
+    const replay = setup(players, [washerwoman]);
+    const replayContext = replay.factory.buildContext(replay.state.players[0]!);
+    const reopened = replayContext.storyteller.decide({
+      type: 'chooseAlignment',
+      prompt: 'a',
+    });
+    expect(replay.gateway.pending()[0]?.id).toBe('game-1:d1');
+    replay.gateway.answer(replay.gateway.pending()[0]!.id, 'good');
+    await reopened;
+  });
+});
+
+describe('context factory night context', () => {
+  it('adds nightNumber and the real NightControl, keeping the entry role', () => {
+    const { state, factory, pluginStates } = setup(
+      [
+        testPlayer(1, { role: 'washerwoman' }),
+        testPlayer(2, { role: 'imp', alignment: 'evil' }),
+      ],
+      [washerwoman, imp],
+    );
+    const control: NightControl = {
+      insert: vi.fn(),
+      suppress: vi.fn(),
+      awaken: vi.fn(),
+    };
+
+    const night = factory.buildNightContext({
+      owner: state.players[0]!,
+      role: 'imp',
+      nightNumber: 3,
+      night: control,
+    });
+
+    expect(night.self).toEqual({
+      seat: 1,
+      alive: true,
+      role: 'imp',
+      team: 'demon',
+      alignment: 'good',
+    });
+    expect(night.nightNumber).toBe(3);
+    expect(night.night).toBe(control);
+    expect(night.state).toBe(pluginStates.get(1));
+  });
+
+  it('gives non-night contexts a no-op NightControl', () => {
+    const { state, factory } = setup(
+      [testPlayer(1, { role: 'washerwoman' }), testPlayer(2, { role: 'imp', alignment: 'evil' })],
+      [washerwoman, imp],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    expect(() => {
+      context.night.insert(async () => {}, { order: 1 });
+      context.night.suppress(ref(2));
+      context.night.awaken(ref(1));
+    }).not.toThrow();
+  });
+});
+
+describe('context factory gateway errors', () => {
+  it('propagates a closed gateway from choice and storyteller verbs', async () => {
+    const gateway = createStubDecisionGateway();
+    gateway.close();
+    const { state, factory } = setup(
+      [testPlayer(1, { role: 'washerwoman' })],
+      [washerwoman],
+      gateway,
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    await expect(
+      context.choose.player({ prompt: 'pick', candidates: [ref(1)] }),
+    ).rejects.toBeInstanceOf(DecisionGatewayError);
+    await expect(
+      context.storyteller.decide({ type: 'chooseAlignment', prompt: 'a' }),
+    ).rejects.toBeInstanceOf(DecisionGatewayError);
+  });
+});

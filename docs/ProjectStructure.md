@@ -67,7 +67,7 @@ packages/core/
 │  │  ├─ phase-machine.ts          # 阶段迁移与不变量
 │  │  ├─ command.ts                # 玩家 / 说书人 / 系统命令的类型与校验
 │  │  ├─ game-options.ts           # 开局设置：含说书人开局前选定的旁观者可见性
-│  │  └─ context.ts                # 生产版 PluginContext 工厂：choose / storyteller / learn / kill / revive / query / log / 病操作接线
+│  │  └─ context.ts                # 生产版 PluginContext 工厂（Architecture.md §9「引擎接线」）：choose / storyteller / learn / kill / revive / query / log / 病操作 / 稳定决策 id / 按座位 PluginState
 │  │
 │  ├─ domain/
 │  │  ├─ ids.ts                    # 品牌类型 AccountId / RoomId / GameId；局内身份即座位号（不设 PlayerId），AccountId 为跨包共享词汇，映射在大厅

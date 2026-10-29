@@ -778,9 +778,25 @@ type StorytellerQuestion<T> =
 - **决策 id**：缺省由网关按开立顺序发 `dec<n>`（一局内确定）；调用方可自带稳定 id —— 进程重启后重放再次开立同一决策点，持久化的待决策靠它重新对上（§15 约束 8）；已了结的 id 即死，重放重新开立同一 id 合法。
 - **待决策清单**：`pending()` 返回开立顺序的快照；通信层照它路由、重绘决策界面与断线重连恢复，并按 `ownerSeat` 与决策族做查看者鉴权裁剪 —— `question` 可能携带只有说书人该看的内容（登记裁定暴露真角色一类），core 不做投影过滤，与"只有投影可以离开服务端"同一纪律。
 
-刻意未包含：`ctx.storyteller.decide` / `ctx.choose` 到 `DecisionRequest` 的翻译（引擎拼 `PluginContext` 时接线，随 game-engine 落地）；投票决策点的批量开立（随 `voting.ts`）；待决策的持久化与重启对账（房间层职责，随 room 包落地）。
+刻意未包含：`ctx.storyteller.decide` / `ctx.choose` 到 `DecisionRequest` 的翻译（引擎拼 `PluginContext` 时接线，形状见下「引擎接线」）；投票决策点的批量开立（随 `voting.ts`）；待决策的持久化与重启对账（房间层职责，随 room 包落地）。
 
 **说书人端口**：`Storyteller` 接口（`decide` + `generatePlausibleLie`）的唯一定义处在 `core/ports/storyteller.ts`，core 不含实现——人类 / AI / 脚本三种适配器落在 `packages/storyteller`（§15 约束 2 的单出口纪律同样约束它）。`generatePlausibleLie(request { seat, truth })` 是状态修饰层替换 `ctx.learn` 时请说书人编假信息的口子（§7）：引擎接线把它翻译成同一条等待管道上的自由格式决策点，答案门槛挂 `storyteller/fake-info.ts` 的 `validateFakeInfo`——与 `decide` 的翻译同批随 game-engine 落地。
+
+### 引擎接线：唯一的上下文工厂（随 game-engine 落地）
+
+一局一份的 `core/engine/context.ts` 是 `PluginContext` 的唯一生产实现。夜晚（`NightContextBuilder`）、白天（`DayBusDeps.buildContext`）、死亡（`DeathResolverDeps.buildContext`）、换角（`RoleChangeDeps.buildContext`）以及状态 / 登记 resolver 全部共用同一个 `buildContext(player)`；夜晚额外补 `nightNumber` 与当晚的 `NightControl`。工厂只拼装、不套病层——`applyStatusModifiers` 仍由各执行器在外层统一包一次（§7「接线位置」）。
+
+- **`self` / `players`**：从 `GameState` 现读；`players` 用权威生死、不带登记；`self` 带本人的真实 role / team / alignment。座位序即数组序。
+- **`query`**：`perceive` / `status` 接 `createPerceiveResolver` / `createStatusResolver`，插件查询以 `self.seat` 作为 `askerSeat`（宿主自查传 `null`）；`perceive` 的应答缓存随上下文（一次能力结算）新建，`candidates` 之后再 `perceive` 不重复问说书人。`truePerceive` / `trueStatus` 走真相通道。`candidates` 按**登记后**的 role / team / alignment 过滤，`exclude` 按座位、`includeDead` 决定是否把死者纳入（缺省只给活人），输出保持座位序。
+- **`choose`**：`gateway.open({ kind: 'choose', ownerSeat: self.seat, question, parse })`；问题形状复用 `storyteller/decision-point.ts` 的 `ChoosePlayerQuestion` / `ChooseRoleQuestion`，`parse` 校验座位在候选内、数量在范围内。
+- **`storyteller`**：`decide` 开 `kind: 'storyteller'`（不带 `ownerSeat`）；`generatePlausibleLie` 开自由格式决策点，门槛挂 `validateFakeInfo`。两者与 `choose` 同一条等待管道。
+- **`learn`**：只负责把**实际送达**的 `LearnQuery` 追加为 player(self) 条目并交给事件 / 投影层（Logging.md §2）。它位于状态修饰层内层——醉/毒时被替换后的假话才是落账与送达的那条。
+- **`log`**：`appendLogEntry`；`self` 映成 `{ scope: 'player', seat: self.seat }`，`public` / `storyteller` 原样。
+- **`kill`**：`deathResolver.submit`，默认 `sourceSeat = self.seat`，标签为宿主注入的行动者标签与插件 `KillOptions.tags` 的并集；插件显式给 `sourceSeat` 时覆盖（代死）。`revive` 接 `createRevivalActions`，夜晚把 `onRevived` 接到 `NightControl.awaken`。
+- **病操作**：`applyMalady` / `releaseMalady` / `purify` 接 `createMaladyActions`。
+- **`state`**：按座位一份的 `PluginState`，换角色沿用同一个对象（§11-2）；工厂只负责取，不负责开新容器。
+- **决策 id**：工厂为每条决策生成局内稳定 id（不以网关自增计数为准），重启重放才能与持久化的待决策重新对上（§15 约束 8）。
+- **`night`**：只有夜晚由调度器注入真正的 `NightControl`；白天 / 死亡 / 换角入口不持有当晚的表，工厂给空操作实现，插件在那些钩子里调它是无事发生。
 
 ### 举例
 
