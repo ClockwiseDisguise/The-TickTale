@@ -257,3 +257,9 @@ export type {
   ContextFactoryDeps,
   ContextOptions,
 } from './engine/context.js';
+export { initialAlignment } from './engine/game-options.js';
+export type {
+  GameOptions,
+  StartGameRequest,
+  StartGameSeat,
+} from './engine/game-options.js';

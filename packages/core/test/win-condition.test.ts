@@ -287,6 +287,6 @@ describe('evaluateWinCondition', () => {
         },
       }),
     ]);
-    await expect(run('manual', null)).rejects.toThrow('boom');
+    await expect(run('ability', null)).rejects.toThrow('boom');
   });
 });

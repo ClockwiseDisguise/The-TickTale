@@ -1,0 +1,66 @@
+import type { Alignment, Team } from '../domain/alignment.js';
+import type { GameId } from '../domain/ids.js';
+import type { SetupScript, SetupSeat } from '../rules/setup.js';
+
+/**
+ * 开局设置：房间层在大厅里定好，随 `StartGameRequest` 一起交给引擎。
+ *
+ * `start()` 把它冻结成 `GameState.setup`（ProjectStructure.md §15-9），此后
+ * 整局不变。目前只有投影层需要的旁观者可见性。
+ */
+export interface GameOptions {
+  /** 旁观者可见性：`public` 仅公开信息，`storyteller` 全部真相。 */
+  readonly spectatorVisibility: 'public' | 'storyteller';
+}
+
+/**
+ * 开局座位：在 `SetupSeat` 之上补一个可选的初始阵营。
+ *
+ * `alignment` 省略时按角色所属团队填默认值（`initialAlignment`）；显式给出
+ * 时原样采用，**不校验**它与角色团队是否一致 —— 赏金猎人一类设置能力会在
+ * 开局把镇民转为邪恶（`rules/setup.ts`、`domain/player.ts`）。
+ */
+export interface StartGameSeat extends SetupSeat {
+  readonly alignment?: Alignment;
+}
+
+/**
+ * 引擎门面 `start()` 的入参（Architecture.md §9「引擎命令面与阶段推进」）。
+ *
+ * `script` / `seats` 同时满足 `SetupRequest`，房间层送来的这份请求可以直接
+ * 交给 `validateSetup`；角色预设与随机分发仍归房间层，core 只做一次性校验
+ * 与初始状态构造。
+ */
+export interface StartGameRequest {
+  readonly gameId: GameId;
+  readonly script: SetupScript;
+  readonly seats: readonly StartGameSeat[];
+  readonly options: GameOptions;
+}
+
+/**
+ * 开局阵营：显式给出的原样保留，否则按角色所属团队推导。
+ *
+ * 镇民 / 外来者 / 旅行者 / 传奇 → 善良，爪牙 / 恶魔 → 邪恶。这里只填默认值，
+ * 不与角色团队做一致性校验；开局后阵营是独立真相，由换角与能力另行改写
+ * （`domain/player.ts`）。
+ */
+export function initialAlignment(team: Team, explicit?: Alignment): Alignment {
+  if (explicit !== undefined) {
+    return explicit;
+  }
+  return defaultAlignment(team);
+}
+
+function defaultAlignment(team: Team): Alignment {
+  switch (team) {
+    case 'townsfolk':
+    case 'outsider':
+    case 'traveler':
+    case 'fabled':
+      return 'good';
+    case 'minion':
+    case 'demon':
+      return 'evil';
+  }
+}

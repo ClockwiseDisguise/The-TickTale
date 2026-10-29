@@ -833,14 +833,23 @@ const general: CharacterPlugin = {
 
 ### 引擎命令面与阶段推进（已拍板 2026-10-29，随 game-engine 落地）
 
-`packages/core/engine/` 目前只有上下文工厂；`game-engine.ts` / `game-loop.ts` / `phase-machine.ts` / `command.ts` / `game-options.ts` 开工前先把下面六条定死，作为它们的验收前提。
+`packages/core/engine/` 目前只有上下文工厂与开局设置（`game-options.ts`）；`game-engine.ts` / `game-loop.ts` / `phase-machine.ts` / `command.ts` 开工前先把下面六条定死，作为它们的验收前提。
 
 1. **首批命令面**：`enterDay`、`enterNight`、`nominate`、`endNominations`、`publicClaim`、`storytellerKill`、`forceEnd`，加门面入口 `start()`。命令在 `command.ts` 收窄成 `Command` 联合（操作者 + 载荷），`dispatch()` 返回 `Promise<CommandResult>`；纯查询与聊天不进命令面。投票不单设命令：指针计票由 `voting.ts` 在提名后为整圈座位一次性开立决策点完成（§5）。
 2. **阶段只由说书人命令推进**：`start()` 初始化并跑完首夜；之后 `enterDay`（夜晚结算 → `dawn` 检查点 → `onDawn` 分发 → 白天）与 `enterNight`（`dusk` 检查点 → `onDusk` 分发 → 下一夜）是唯一的昼夜切换入口。阶段机只校验迁移合法与不变量（`nightNumber = dayNumber + 1`、首夜 = `phase === 'night'` 且 `dayNumber === 0`），不替说书人决定时机。
 3. **白天运行状态进 `GameState.dayState`**：当天已发起 / 已被提名的座位、提名记录与计票、待处决项都是权威状态，不放在引擎实例内存里 —— 重启重放后白天进度不丢。`GameState` 同时补齐 `status` / `verdict`（第 4 条）与开局设置快照（`game-options.ts`）。
-4. **终局行为**：`GameState.status: 'running' | 'ended'` 与 `verdict`；任一检查点拿到结论即写入、`sealLog`、`gateway.close()`，此后 `dispatch()` 拒绝一切后续写命令（宿主仍可读状态快照）。`forceEnd` 走 `manual` 检查点，等价于说书人宣布结束。
+4. **终局行为**：`GameState.status: 'running' | 'ended'` 与 `verdict`；任一检查点拿到结论即写入、`sealLog`、`gateway.close()`，此后 `dispatch()` 拒绝一切后续写命令（宿主仍可读状态快照）。`forceEnd` 不是判定检查点：说书人是最终裁定者，载荷必填 `{ winner, reason }`，引擎不跑插件链，直接写入结论后走同一条终局流程。
 5. **本阶段不做领域事件流与引擎 `view()` 门面**：`dispatch()` 只返回 `CommandResult`（本次写入的日志 `seq`、检查点结论等），`events/` 仍留到下一阶段。独立的 `core/view/projector.ts` 已提前落地，宿主可对已提交的 `GameState` 调用 `projectGameView`，不用等引擎门面；原始真相快照仍不得直接发给客户端。日志与决策 id 已按稳定戳记，事件流落地后从同一批写点派生，重放路径不变。
 6. **首夜爪牙 / 恶魔互认由恶魔的首夜行动实现**：引擎不内置"首夜通报爪牙名单"的调度步骤；恶魔插件在 `hooks.onFirstNight` 里自行询问说书人并用 `ctx.learn` 送达，引擎只负责把首夜与其他夜晚一样跑起来。原提案的引擎内置调度在拍板时被这一条取代。
+
+### 开局设置（已落地）
+
+`engine/game-options.ts` 定义开局请求的形状，引擎门面落地后由 `start()` 消费：
+
+- **`GameOptions`**：目前只有旁观者可见性 `spectatorVisibility: 'public' | 'storyteller'`，`start()` 把它冻结成 `GameState.setup`。
+- **`StartGameSeat`**：`SetupSeat`（座位 + 角色）加一个可选的 `alignment`。省略时按角色所属团队填默认值；显式值时原样采用，**不校验**它与角色团队是否一致（见 §3「开局校验」的既定边界）。
+- **`StartGameRequest { gameId, script, seats, options }`**：`script` / `seats` 结构上满足 `SetupRequest`，房间层送来的请求可直接交给 `validateSetup`；角色预设与随机分发仍归房间层。
+- **`initialAlignment(team, explicit?)`**：镇民 / 外来者 / 旅行者 / 传奇 → 善良，爪牙 / 恶魔 → 邪恶；显式值优先。这里只填默认值，不新增 `GameState` 字段。
 
 ### 独立视图投影（首轮已实现）
 
@@ -933,7 +942,7 @@ const general: CharacterPlugin = {
 | 公开声明命令完成 | `publicClaim` | 声明分发完、猎手开枪一类死亡落实之后 |
 | 白天结束命令 | `dusk` | 分发 `onDusk` 之后、进入夜晚之前（利维坦“第五天结束”这类条件） |
 | 其他改写真值的命令 | `ability` / `death` | 换角、复活、说书人直接下刀等命令的末尾；直接下刀用 `death` |
-| 说书人强制结束 | `manual` | 命令本身 |
+| 说书人强制结束 | —（不判定） | `forceEnd` 命令本身：直接采用说书人载荷的结论，不询问插件 |
 
 判定顺序与边界：
 
@@ -942,6 +951,7 @@ const general: CharacterPlugin = {
 3. 返回 `'defer'` → 本次不结束，命令剩余流程照走，到下一个检查点再问一次。
 4. 纯查询、聊天、只写日志的命令不询问；新开局也不询问（人数下限归开局校验）。
 5. **夜晚中途不询问**：整夜动作跑完后在 `dawn` 判一次，与官方“黎明结算”节奏一致，也避免恶魔中途死亡让剩余夜间行动被掐断。
+6. **`forceEnd` 不在链上**：说书人手动结束不调用 `evaluateWinCondition`，载荷里的 `{ winner, reason }` 即终局结论 —— 插件的改写（异端对调）与推迟（主谋）都不参与。这是“说书人宣布结束”，不是局面判定，不能有被插件改写或推迟的空间；`WinCheckTrigger` 因此不含 `'manual'`。
 
 两个走查：
 

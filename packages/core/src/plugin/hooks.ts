@@ -172,6 +172,7 @@ export type AbilityLostTrigger = (
  * 处决，由插件在对应事件钩子里记进 `ctx.state`，判定时自己读。
  *
  * 取值与 Architecture.md §10「胜负判定的询问时机」的检查点表一一对应。
+ * 说书人强制结束（`forceEnd`）不跑判定链，不在其中。
  */
 export type WinCheckTrigger =
   | 'death'
@@ -179,8 +180,7 @@ export type WinCheckTrigger =
   | 'publicClaim'
   | 'dawn'
   | 'dusk'
-  | 'ability'
-  | 'manual';
+  | 'ability';
 
 /**
  * 一条胜负结论。`reason` 是稳定原因码（不是 UI 文案），由投影层翻译；
