@@ -279,7 +279,8 @@ describe('validateSetup', () => {
   });
 
   it('rejects setup modifiers that produce a negative count', () => {
-    const glutton = character('glutton', 'townsfolk', { outsiderDelta: -5 });
+    // 外来者有零下限；这里增加五名外来者，让镇民名额真正变为负数。
+    const glutton = character('glutton', 'townsfolk', { outsiderDelta: 5 });
     const plugins = [
       glutton,
       character('washerwoman'),

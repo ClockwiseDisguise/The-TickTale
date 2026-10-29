@@ -100,9 +100,10 @@ interface CharacterPlugin {
 
   // 元数据：调整设置
   setup?: {
-    outsiderDelta?: number;   // [+1外来者] [-1外来者]
+    outsiderDelta?: number | readonly number[] | 'any'; // 固定增减 / 宿主显式选择 / 任意数量
     minionDelta?: number;
     extraRoles?: string[];    // [+落难少女] [+国王]
+    rules?: readonly SetupRule[]; // 特殊配比 / 阵营 / 真实座位约束
   };
 }
 ```
@@ -188,10 +189,10 @@ const chaste: CharacterPlugin = {
 开局配置只在说书人点击开始时**一次性提交**：座位表（座位 + 角色指派）与所选剧本（角色 id 列表 + 人数范围）。房间层负责预设与随机分发，core 的 `rules/setup.ts` 只做开局前的一次性校验，不对大厅里的每次配置变更做增量校验。
 
 - **入口**：`validateSetup({ script, seats }, { registry })` 返回 `{ ok, issues, expected, actual }`，每个问题带稳定 `code`（`unknown-role` / `role-not-in-script` / `duplicate-role` / `missing-extra-role` / `player-count-out-of-range` / `team-count-mismatch` …）；`assertValidSetup` 在失败时抛 `SetupError` 并携带全部 issues，供 `start()` 直接使用。
-- **目标配比**：基础表（5–15 人，DemandDesign/03 §4.2）叠加**在场角色**的 `setup` 元数据 —— `outsiderDelta` / `minionDelta` 从镇民中增减，`extraRoles` 按被点名角色的阵营 +1、镇民 −1（额外角色仍占座位）。`expectedSetupComposition` 单独导出，房间层的实时计数器与开局校验共用同一套算法。
-- **角色来源**：每个座位必须指派已注册角色，同一角色不得重复出场；角色必须属于剧本，或由在场角色的 `setup.extraRoles` 点名（额外角色必须在场）。剧本里列出的未注册角色只要没被指派就不报错 —— 官方角色尚未全部落地时剧本仍可先定义。
-- **不校验阵营**：`Player.alignment` 与角色阵营不必一致（赏金猎人会在开局把一名镇民转为邪恶），强行对齐会把合法开局判成非法。旅行者 / 传奇角色不能占开局座位（当前版本不启用旅行者）。
-- **边界**：人数没有基础配比行时报 `unsupported-player-count`；设置调整叠出负数配比时报 `invalid-composition`，此时不再逐阵营比较 `team-count-mismatch`。
+- **目标配比**：基础表（5–15 人，DemandDesign/03 §4.2）与所有入口共享唯一规则内核；`outsiderDelta` / `minionDelta` 从镇民中增减，外来者合计下限为零，`extraRoles` 保证真实角色在场并复用既有类别名额、不足才从镇民补位。`expectedSetupComposition` 保留查询 API，仅在配比能唯一决定时返回对象；未选教父参数、任意外来者或缺乏完整指派的军团等返回 null。`validateSetup.expectedOptions` 给出完整候选，`expected` 保留唯一对象或 null 的形状；存在 issues 时不得开局。
+- **角色来源**：每个座位必须指派已注册且契约有效的角色，通常不得重复，暴乱/军团按自身规则例外；角色来自剧本，或从剧本实际在场角色沿 `extraRoles` 引入（必须在场）。场外角色不能循环授权。结构入口允许未被指派的未注册剧本候选，使官方角色未全部落地时仍可先定义剧本。
+- **两种边界**：`validateSetup` 保留不读取 alignment、当前拒绝旅行者/传奇开局的结构边界，`StartGameRequest` 可直接使用；可选 `outsiderChoices` 随请求提交。`validateGameSetup` 是明确选择的严格最终指派入口，检查真实初始阵营和完整注册角色表，允许旅行者不计基础人数但参与真实邻接。严格阵营检查含赏金猎人例外，不把所有角色一律按默认阵营强行对齐。
+- **边界**：人数没有基础配比行时报 `unsupported-player-count`；设置调整无法产生非负、人数守恒的配比时报 `invalid-composition`，此时不再逐类型比较 `team-count-mismatch`。基础表查询返回独立副本。
 
 ---
 
@@ -830,6 +831,14 @@ const general: CharacterPlugin = {
   },
 };
 ```
+
+### 开局配置校验（已实现）
+
+`rules/setup.ts` 汇聚公开入口，保留上文结构 API，并公开 `validateGameSetup({ players, scriptRoles, outsiderChoices? }, registry)` 与抛错包装 `assertGameSetup`。两种校验复用 `game-setup.ts` 的结构/依赖内核和 `setup-character-rules.ts` 的配比计算，基础表只存在于 `setup-composition.ts`。严格入口接收房间层已选定的真实座位/角色/阵营，输出 `{ ok, issues, actual, expected }`（expected 为候选列表）；不负责随机抽取、分发、说书人选择或首夜效果。core 不读取官方角色 ID。
+
+只有在场角色激活插件 `setup` 声明，教父等候选调整必须提供显式选择；缺少选择时可展示合法配比预览但禁止开局。增减合并后再处理外来者下限，镇民补足总人数；必带角色必须真实在场，不增加座位；旅行者不计基础配比但保留真实邻接。`one-evil-townsfolk`、`demon-neighbor`、`no-evil-characters`、`replace-minions-with-self`、`majority-self` 支持已写明的阵营、邻座与整体配比例外。相互冲突或缺乏叠加基数的整体配比明确拒绝，不静默忽略规则。
+
+`characters/setup-modifiers.ts` 提供技能正文全部 14 条方括号配置声明，供未来完整角色插件导入；不因此把角色当作已实现并注册。认知覆盖、初始目标/醉毒和首夜通报仍归插件/身份送达方。完整的角色逐项审计、口径与 52 个无技能正文的缺项见 [SetupRules.md](./SetupRules.md)。酒鬼按真实外来者计数、唱诗男孩按镇民计数；军团与小怪宝仅采用现有正文明确写出的设置，不猜测缺失的非座位或外部规则。
 
 ### 引擎命令面与阶段推进（已拍板 2026-10-29，随 game-engine 落地）
 

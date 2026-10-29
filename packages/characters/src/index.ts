@@ -4,6 +4,7 @@ export {
   defineCharacter,
 } from './define-character.js';
 export type { CharacterDefinition } from './define-character.js';
+export { characterSetupModifiers } from './setup-modifiers.js';
 export {
   createCharacterRegistry,
   createOfficialRegistry,

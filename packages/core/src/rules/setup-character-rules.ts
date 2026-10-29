@@ -1,0 +1,149 @@
+import type { CharacterPlugin, SetupRule } from '../plugin/character-plugin.js';
+import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+import type { RoleId } from '../domain/role.js';
+import type { SetupDistribution, SetupIssueReporter, SetupPlayer } from './game-setup.js';
+
+export interface SetupParticipant {
+  readonly player: SetupPlayer;
+  readonly character: CharacterPlugin;
+}
+
+interface SetupRuleContext {
+  readonly participants: readonly SetupParticipant[];
+  readonly active: readonly SetupParticipant[];
+  readonly required: ReadonlySet<RoleId>;
+  readonly actual: SetupDistribution;
+  readonly base: SetupDistribution | undefined;
+  readonly choices: ReadonlyMap<number, number> | undefined;
+  readonly registry: CharacterRegistry;
+  readonly report: SetupIssueReporter;
+  readonly checkAlignments?: boolean;
+}
+
+interface SetupCompositionContext extends Omit<SetupRuleContext, 'participants' | 'actual' | 'checkAlignments'> {
+  readonly participants?: readonly SetupParticipant[];
+  readonly actual?: SetupDistribution;
+  readonly count: number;
+}
+
+const compositionProfiles = (active: readonly SetupParticipant[]) => active.flatMap((owner) =>
+  (['no-evil-characters', 'replace-minions-with-self', 'majority-self'] as const)
+    .filter((rule) => hasRule(owner, rule)).map((rule) => ({ owner, rule })),
+);
+
+const hasRule = (owner: SetupParticipant, rule: SetupRule): boolean => owner.character.setup?.rules?.includes(rule) ?? false;
+const isBasePlayer = ({ character }: SetupParticipant): boolean => character.team !== 'traveler' && character.team !== 'fabled';
+
+/** 只解释插件声明，不依赖官方角色 id，也不执行任何运行时技能。 */
+export function evaluateSetupRules(ctx: SetupRuleContext): SetupDistribution[] {
+  const profiles = compositionProfiles(ctx.active);
+  const profile = profiles[0];
+  const noEvil = profile?.rule === 'no-evil-characters';
+  const evilTownsfolk = ctx.active.some((owner) => hasRule(owner, 'one-evil-townsfolk'));
+  const repeatedRoles = new Set(ctx.active.filter((owner) =>
+    hasRule(owner, 'replace-minions-with-self') || hasRule(owner, 'majority-self'),
+  ).map(({ player }) => player.role));
+  const seen = new Set<RoleId>();
+  for (const { player, character } of ctx.participants) {
+    const path = `players[seat=${player.seat}]`;
+    if (seen.has(player.role) && !repeatedRoles.has(player.role)) ctx.report('duplicate-role', `${path}.role`, 'role cannot appear more than once');
+    seen.add(player.role);
+    const expectedAlignment = noEvil ? 'good' : character.team === 'demon' || character.team === 'minion' ? 'evil' : 'good';
+    const exempt = !noEvil && (character.team === 'traveler' || (character.team === 'townsfolk' && evilTownsfolk));
+    if (ctx.checkAlignments !== false && ((!exempt && player.alignment !== expectedAlignment) || !['good', 'evil'].includes(player.alignment))) {
+      ctx.report('invalid-starting-alignment', `${path}.alignment`, 'alignment does not match the starting role and active setup rules');
+    }
+  }
+  if (ctx.checkAlignments !== false && evilTownsfolk && ctx.participants.filter(({ player, character }) => character.team === 'townsfolk' && player.alignment === 'evil').length !== 1) {
+    ctx.report('evil-townsfolk-count', 'players', 'setup requires exactly one evil townsfolk');
+  }
+  checkNeighbors(ctx);
+
+  return setupDistributions({ ...ctx, count: Object.values(ctx.actual).reduce((sum, value) => sum + value, 0) });
+}
+
+/** 配比查询与两种校验入口共享的唯一数学内核；缺少完整指派时不猜军团配比。 */
+export function setupDistributions(ctx: SetupCompositionContext): SetupDistribution[] {
+  const profiles = compositionProfiles(ctx.active);
+  if (profiles.length > 1) ctx.report('conflicting-setup-rules', 'setup.rules', 'multiple whole-composition rules are active');
+  const profile = profiles[0];
+  const noEvil = profile?.rule === 'no-evil-characters';
+
+  let outsiderDeltas = [0];
+  let minionDelta = 0;
+  let anyOutsiders = false;
+  let hasCountAdjustment = false;
+  const choiceSeats = new Set<number>();
+  for (const owner of ctx.active) {
+    const setup = owner.character.setup;
+    hasCountAdjustment ||= setup?.outsiderDelta !== undefined || setup?.minionDelta !== undefined;
+    const delta = setup?.outsiderDelta;
+    minionDelta += setup?.minionDelta ?? 0;
+    if (typeof delta === 'number') outsiderDeltas = outsiderDeltas.map((total) => total + delta);
+    else if (delta === 'any') anyOutsiders = true;
+    else if (delta !== undefined) {
+      choiceSeats.add(owner.player.seat);
+      const chosen = ctx.choices?.get(owner.player.seat);
+      if (chosen === undefined) ctx.report('setup-choice-required', `outsiderChoices[${owner.player.seat}]`, 'an explicit outsider adjustment choice is required');
+      else if (!delta.includes(chosen)) ctx.report('invalid-setup-choice', `outsiderChoices[${owner.player.seat}]`, 'choice is outside the declared alternatives');
+      const alternatives = chosen !== undefined && delta.includes(chosen) ? [chosen] : delta;
+      outsiderDeltas = [...new Set(outsiderDeltas.flatMap((total) => alternatives.map((value) => total + value)))];
+    }
+  }
+  for (const seat of ctx.choices?.keys() ?? []) {
+    if (!choiceSeats.has(seat)) ctx.report('invalid-setup-choice', `outsiderChoices[${seat}]`, 'seat has no active variable outsider modifier');
+  }
+  if (!ctx.base || profiles.length > 1) return [];
+
+  const count = ctx.count;
+  if (profile?.rule === 'majority-self') {
+    if (!ctx.actual || !ctx.participants) return [];
+    const copies = ctx.participants.filter((participant) => isBasePlayer(participant) && participant.player.role === profile.owner.player.role).length;
+    if (copies < Math.ceil(count / 2)) ctx.report('majority-role-required', 'players', 'declaring role must occupy at least half the non-traveler seats');
+    if (hasCountAdjustment) {
+      ctx.report('conflicting-setup-rules', 'setup.rules', 'majority composition has no documented base for numeric adjustments');
+      return [];
+    }
+    // 正文仅规定“半数以上”；不猜测其余角色类型的配比。
+    return [{ ...ctx.actual }];
+  }
+
+  const minimum = { townsfolk: 0, outsider: 0, minion: 0, demon: 0 };
+  for (const role of ctx.required) {
+    const team = ctx.registry.get(role)?.team;
+    if (team && team !== 'traveler' && team !== 'fabled') minimum[team]++;
+  }
+  let minion = ctx.base.minion + minionDelta;
+  let demon = ctx.base.demon;
+  if (minion < 0) return [];
+  if (noEvil) { minion = 0; demon = 0; }
+  else if (profile?.rule === 'replace-minions-with-self') {
+    demon += minion;
+    minion = 0;
+    if (ctx.participants?.some(({ player, character }) => character.team === 'demon' && player.role !== profile.owner.player.role)) {
+      ctx.report('replacement-role-required', 'players', 'all demon slots must use the declaring replacement role');
+    }
+  } else {
+    minion = Math.max(minion, minimum.minion);
+    demon = Math.max(demon, minimum.demon);
+  }
+  const outsiders = anyOutsiders
+    ? Array.from({ length: count + 1 }, (_, index) => index)
+    : [...new Set(outsiderDeltas.map((delta) => Math.max(0, ctx.base!.outsider + delta, minimum.outsider)))];
+  return outsiders.map((outsider) => ({ townsfolk: count - outsider - minion - demon, outsider, minion, demon }))
+    .filter((target) => Object.entries(target).every(([team, value]) =>
+      Number.isSafeInteger(value) && value >= minimum[team as keyof SetupDistribution],
+    ));
+}
+
+function checkNeighbors(ctx: SetupRuleContext): void {
+  for (const owner of ctx.participants) {
+    if (!ctx.active.some(({ player }) => player.role === owner.player.role) || !hasRule(owner, 'demon-neighbor')) continue;
+    const index = ctx.participants.indexOf(owner);
+    const length = ctx.participants.length;
+    const neighbors = [ctx.participants[(index + length - 1) % length], ctx.participants[(index + 1) % length]];
+    if (!neighbors.some((neighbor) => neighbor !== owner && neighbor?.character.team === 'demon' && isBasePlayer(neighbor))) {
+      ctx.report('demon-neighbor-required', `players[seat=${owner.player.seat}]`, 'role must sit immediately next to a true demon');
+    }
+  }
+}

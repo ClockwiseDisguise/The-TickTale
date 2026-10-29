@@ -1,5 +1,6 @@
 import type { Team } from '../domain/alignment.js';
 import type { CharacterPlugin } from './character-plugin.js';
+import { SETUP_RULES } from './character-plugin.js';
 import type { PluginState } from './plugin-state.js';
 
 const TEAMS: readonly Team[] = [
@@ -50,6 +51,7 @@ const SETUP_FIELDS: readonly string[] = [
   'outsiderDelta',
   'minionDelta',
   'extraRoles',
+  'rules',
 ];
 
 const SETUP_DELTA_FIELDS: readonly string[] = ['outsiderDelta', 'minionDelta'];
@@ -74,6 +76,7 @@ export type CharacterContractIssueCode =
   | 'invalid-setup'
   | 'unexpected-setup-field'
   | 'invalid-setup-delta'
+  | 'invalid-setup-rule'
   | 'invalid-extra-roles'
   | 'duplicate-extra-role'
   | 'self-extra-role'
@@ -426,18 +429,30 @@ function validateSetup(
     if (delta === undefined) {
       continue;
     }
-    if (
-      typeof delta !== 'number' ||
-      !Number.isSafeInteger(delta) ||
-      Math.abs(delta) > MAX_ABS_SETUP_DELTA
-    ) {
+    const validInteger = (item: unknown): boolean =>
+      typeof item === 'number' && Number.isSafeInteger(item) && Math.abs(item) <= MAX_ABS_SETUP_DELTA;
+    const valid = field === 'outsiderDelta'
+      ? delta === 'any' || validInteger(delta) || (
+        Array.isArray(delta) && delta.length > 0 && Array.from(delta).every(validInteger) &&
+        new Set(delta).size === delta.length
+      )
+      : validInteger(delta);
+    if (!valid) {
       add(
         issues,
         `${path}.${field}`,
         'invalid-setup-delta',
-        `${field} must be an integer between -${MAX_ABS_SETUP_DELTA} and ${MAX_ABS_SETUP_DELTA}`,
+        `${field} must be a bounded integer; outsiderDelta also accepts distinct integer choices or 'any'`,
       );
     }
+  }
+
+  if (value.rules !== undefined && (
+    !Array.isArray(value.rules) ||
+    Array.from(value.rules).some((rule) => !(SETUP_RULES as readonly unknown[]).includes(rule)) ||
+    new Set(value.rules).size !== value.rules.length
+  )) {
+    add(issues, `${path}.rules`, 'invalid-setup-rule', 'rules must be a list of distinct supported setup rules');
   }
 
   if (value.extraRoles === undefined) {

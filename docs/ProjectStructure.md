@@ -138,7 +138,10 @@ packages/core/
 │  │  └─ fake-info.ts              # 假信息门槛 validateFakeInfo（learn）与假状态值门槛 fakeStatusSchema（status 查询）
 │  │
 │  ├─ rules/
-│  │  ├─ setup.ts                  # 开局校验（已落地）：一次性校验座位指派 + 剧本角色来源 + 基础配比与设置调整；导出 expectedSetupComposition 供房间计数器复用；角色分发归房间层
+│  │  ├─ setup.ts                  # 保留 validateSetup / assertValidSetup 与配比查询 API；公开严格入口；结构入口校验剧本范围
+│  │  ├─ game-setup.ts             # 两种校验共享的结构/剧本依赖内核；严格最终指派额外检查真实阵营
+│  │  ├─ setup-composition.ts      # 所有入口共享的 5–15 人基础表，查询返回独立副本
+│  │  ├─ setup-character-rules.ts   # 独立的设置规则解释器：增减/选择/任意外来者、特殊配比、阵营和真实邻座，不硬编码角色 id
 │  │  ├─ win-condition.ts          # 基础胜负兜底（恶魔全灭 / 仅剩两人）+ 插件 winCondition 钩子的链式汇聚
 │  │  ├─ role-change.ts            # 换角色宿主入口（已落地）：旧角色 onAbilityLost → 改写 Player.role → 回调夜晚重排
 │  │  ├─ traveler.ts
@@ -177,6 +180,9 @@ packages/core/
 │
 └─ test/
    ├─ night-pipeline.test.ts
+   ├─ game-setup.test.ts          # 严格配比 / 剧本依赖 / 配置叠加 / 特殊模式 / 阵营与邻座 / 输入不变
+   ├─ setup-contract.test.ts      # 设置声明形状、候选增减与规则枚举
+   ├─ setup-integration.test.ts   # 远端 API 与本地内核整合：已有名额/循环授权/零下限/预览/错误字段
    ├─ day-bus.test.ts
    ├─ nomination.test.ts          # 提名校验 / 事件先于投票 / 记录与待处决项 / 平票作废
    ├─ voting.test.ts              # 指针顺序、逐票定格、死人票消耗、门槛与平票、稳定决策 id
@@ -207,6 +213,7 @@ packages/characters/
 │  ├─ index.ts
 │  ├─ registry.ts                  # 官方角色静态注册表
 │  ├─ define-character.ts          # 角色声明入口：行动值由插件声明、定义时过契约校验、登记 id↔中文名目录
+│  ├─ setup-modifiers.ts           # 已写明的 14 个角色设置声明，独立于尚未实现的完整角色技能
 │  ├─ townsfolk/                   # 洗衣妇、士兵等
 │  ├─ outsiders/
 │  ├─ minions/
@@ -215,6 +222,7 @@ packages/characters/
 │  └─ fabled/
 └─ test/
    ├─ character-contract.test.ts   # id 唯一、钩子合法、行动值合法
+   ├─ setup-modifiers.test.ts      # 用真实角色设置声明接入 core，逐角色验证配置语义
    └─ character-doc.test.ts        # 行动顺序表：文档表自身合法性 + 与已实现插件声明镜像比对
 ```
 

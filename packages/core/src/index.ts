@@ -233,7 +233,18 @@ export type {
 export type {
   CharacterPlugin,
   SetupModifier,
+  SetupRule,
 } from './plugin/character-plugin.js';
+export { SETUP_RULES } from './plugin/character-plugin.js';
+export { assertGameSetup, GameSetupError, validateGameSetup } from './rules/setup.js';
+export type {
+  GameSetupInput,
+  GameSetupIssue,
+  GameSetupIssueCode,
+  GameSetupValidation,
+  SetupDistribution,
+  SetupPlayer,
+} from './rules/setup.js';
 export {
   CharacterContractError,
   assertCharacterContract,

@@ -35,6 +35,8 @@ export interface StartGameRequest {
   readonly gameId: GameId;
   readonly script: SetupScript;
   readonly seats: readonly StartGameSeat[];
+  /** 教父等可选配置由宿主明确决定后随开局请求提交。 */
+  readonly outsiderChoices?: ReadonlyMap<number, number>;
   readonly options: GameOptions;
 }
 
