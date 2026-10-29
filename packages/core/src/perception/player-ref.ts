@@ -16,7 +16,8 @@ export interface PlayerRef {
 /**
  * 某个能力"看到"的登记结果。
  * 角色、队伍、阵营都可能跟真相不一样（隐士、间谍、红鲱鱼……这些本来就是
- * 规则的一部分）。
+ * 规则的一部分）。三个维度相互独立：消费方直接读对应字段，不要从 `role`
+ * 反推队伍。
  */
 export interface PerceivedPlayer {
   readonly seat: number;

@@ -150,6 +150,25 @@ describe('validateCharacterContract', () => {
     expect(codes(bad)).toEqual(['invalid-hook']);
   });
 
+  it('accepts onPerceiveQuery without a night slot and rejects non-functions', () => {
+    const recluse: CharacterPlugin = {
+      id: 'recluse',
+      team: 'outsider',
+      hooks: {
+        onPerceiveQuery: async () => {
+          throw new Error('not used in the contract test');
+        },
+      },
+    };
+    expect(validateCharacterContract(recluse).ok).toBe(true);
+
+    const bad = validateCharacterContract({
+      ...recluse,
+      hooks: { onPerceiveQuery: 'yes' },
+    });
+    expect(codes(bad)).toEqual(['invalid-hook']);
+  });
+
   it('rejects misspelled hooks and non-function hook values', () => {
     const typo = validateCharacterContract({
       ...washerwoman,

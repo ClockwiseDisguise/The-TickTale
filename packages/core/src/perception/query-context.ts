@@ -11,7 +11,7 @@ export interface CandidateFilter {
   readonly includeDead?: boolean;
 }
 
-/** 说书人能给某个玩家挑的一种登记结果。 */
+/** 说书人能给某个玩家挑的一种登记结果；字段都可选且相互独立。 */
 export interface RegistrationOption {
   readonly role?: RoleId;
   readonly team?: Team;
@@ -19,6 +19,11 @@ export interface RegistrationOption {
 }
 
 export interface QueryContext {
+  /**
+   * 登记结果：可能被当作其他角色/阵营。宿主把真相交给被查玩家自己的
+   * 角色插件（`hooks.onPerceiveQuery`），由它返回这次查询看到的快照；
+   * 需要裁定就由插件问说书人。不写应答者则透传真相。
+   */
   perceive(player: PlayerRef): Promise<PerceivedPlayer>;
   /**
    * 座位背后的真实记录，什么登记规则都不套 —— 也就是 `perceive` 的"真相版"。

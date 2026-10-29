@@ -129,7 +129,7 @@ export function sealLog(log: GameLog): void;
 | 公开声明分发 | `publicClaim { seat, claim }` | public | 随 `day/` 白天总线落地 |
 | 死亡宣布（黎明宣布夜死、处决即刻） | `deathAnnounced { seat }` | public | 随 `game-loop` / `day/` 落地 |
 | 提名、投票、处决公告、入夜 / 天亮 | 各自条目 | public | 随 `day/` / `game-loop` 落地 |
-| 登记裁定（可选） | `registration { ... }` | storyteller | 随 `perception/registration.ts` 落地 |
+| 登记裁定（可选） | `registration { ... }` | storyteller | 随 `perception/perceive-resolver.ts` 落地 |
 
 两点设计说明：
 

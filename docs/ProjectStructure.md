@@ -128,8 +128,8 @@ packages/core/
 │  ├─ perception/                  # 对应 Architecture.md 第 8 节
 │  │  ├─ player-ref.ts             # 不含 role/alignment 的玩家引用
 │  │  ├─ query-context.ts          # perceive / truePerceive / status / trueStatus / candidates
-│  │  ├─ registration.ts           # 陌客/间谍/干扰项的登记规则
-│  │  └─ registration-log.ts       # 裁定结果写入事件日志
+│  │  ├─ perceive-resolver.ts      # query.perceive / truePerceive 解析（onPerceiveQuery 应答、结算内缓存、真相直通）
+│  │  └─ registration-log.ts       # 裁定结果写入事件日志（规划中）
 │  │
 │  ├─ storyteller/                 # 对应 Architecture.md 第 9 节：只有决策点类型与 schema，不含任何实现
 │  │  ├─ decision-point.ts         # 需要说书人裁定的决策点结构

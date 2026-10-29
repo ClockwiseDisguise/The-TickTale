@@ -2,7 +2,7 @@ import type { DeathIntent, DeathTag } from '../death/death-intent.js';
 import type { RoleId } from '../domain/role.js';
 import type { PlayerStatus } from '../domain/status.js';
 import type { NightContext } from '../night/night-context.js';
-import type { PlayerRef } from '../perception/player-ref.js';
+import type { PerceivedPlayer, PlayerRef, TruePlayer } from '../perception/player-ref.js';
 import type { PluginContext } from './plugin-context.js';
 
 export interface NominationEvent {
@@ -88,6 +88,40 @@ export type StatusQueryResponder = (
   ctx: PluginContext,
   event: StatusQueryEvent,
 ) => PlayerStatus | Promise<PlayerStatus>;
+
+/**
+ * 转到"被查玩家自己的角色插件"手上的角色/阵营查询。
+ *
+ * 与 `StatusQueryEvent` 对称：宿主先把真相算好交进来，插件决定这次查询
+ * 看到什么。需要说书人裁定时，插件自己经 `ctx.storyteller.decide` 开
+ * `RegisterPlayerQuestion`，再把答案补成完整快照返回。
+ */
+export interface PerceiveQueryEvent {
+  /**
+   * 是谁问的；宿主自己问（投影、初始化之类）时是 null。
+   * 只给座位：要按询问者的角色分支，插件可以自己经 `truePerceive` 查。
+   */
+  readonly askerSeat: number | null;
+
+  /** 被查玩家的权威真相，直接从游戏状态与注册表里取。 */
+  readonly truth: TruePlayer;
+}
+
+/**
+ * 回答"别人查我方看起来是什么角色/阵营"。
+ *
+ * 返回值是整体替换，不是打补丁：`role` / `team` / `alignment` 三个维度
+ * 可以独立与真相不同（登记本来就是逐维度的），消费方应直接读对应字段，
+ * 不要从 `role` 反推队伍。
+ *
+ * 这个钩子可以不写：不写就原样透传真相。被查玩家自己醉/毒时宿主不会
+ * 调用它，直接返回真相（登记能力不生效，Architecture.md §7）；死了照常
+ * 调用——间谍/陌客死后仍可能被当作别的角色。
+ */
+export type PerceiveQueryResponder = (
+  ctx: PluginContext,
+  event: PerceiveQueryEvent,
+) => PerceivedPlayer | Promise<PerceivedPlayer>;
 
 export type NightAction = (ctx: NightContext) => Promise<void>;
 
@@ -185,6 +219,14 @@ export interface CharacterHooks {
    * 给出的答案，而不是记录里存的真相。
    */
   readonly onStatusQuery?: StatusQueryResponder;
+
+  /**
+   * 回答别人对我方角色/阵营发起的查询；不写就是"真相直通"。
+   *
+   * 这是登记层在角色/阵营上的出口（Architecture.md §8）：间谍/陌客
+   * 一类的"可能被当作"由被查者自己的插件决定，需要裁定就问说书人。
+   */
+  readonly onPerceiveQuery?: PerceiveQueryResponder;
 
   readonly passive?: PassiveModifier;
 }

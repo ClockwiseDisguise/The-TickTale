@@ -35,6 +35,16 @@ export type {
   QueryContext,
   RegistrationOption,
 } from './perception/query-context.js';
+export {
+  createPerceiveResolver,
+  createTruePerceiveResolver,
+  PerceiveQueryError,
+} from './perception/perceive-resolver.js';
+export type {
+  PerceiveResolver,
+  PerceiveResolverDeps,
+  TruePerceiveResolver,
+} from './perception/perceive-resolver.js';
 
 export type {
   ChooseAlignmentQuestion,
@@ -141,6 +151,8 @@ export type {
   NightAction,
   NominationEvent,
   PassiveModifier,
+  PerceiveQueryEvent,
+  PerceiveQueryResponder,
   PublicClaim,
   PublicClaimEvent,
   StatusQueryEvent,

@@ -23,6 +23,7 @@ const FUNCTION_HOOKS: readonly string[] = [
   'onDawn',
   'onDusk',
   'onStatusQuery',
+  'onPerceiveQuery',
 ];
 
 const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];
