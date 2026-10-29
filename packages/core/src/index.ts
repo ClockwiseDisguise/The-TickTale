@@ -141,6 +141,26 @@ export type {
   RoleChangeOptions,
 } from './rules/role-change.js';
 
+export {
+  assertValidSetup,
+  baseSetupComposition,
+  expectedSetupComposition,
+  SETUP_TEAMS,
+  SetupError,
+  validateSetup,
+} from './rules/setup.js';
+export type {
+  SetupComposition,
+  SetupDeps,
+  SetupIssue,
+  SetupIssueCode,
+  SetupRequest,
+  SetupScript,
+  SetupSeat,
+  SetupTeam,
+  SetupValidation,
+} from './rules/setup.js';
+
 export { baseWinVerdict, evaluateWinCondition } from './rules/win-condition.js';
 export type {
   WinConditionDeps,

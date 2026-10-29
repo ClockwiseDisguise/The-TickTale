@@ -183,6 +183,16 @@ const chaste: CharacterPlugin = {
 };
 ```
 
+### 开局校验（已实现）
+
+开局配置只在说书人点击开始时**一次性提交**：座位表（座位 + 角色指派）与所选剧本（角色 id 列表 + 人数范围）。房间层负责预设与随机分发，core 的 `rules/setup.ts` 只做开局前的一次性校验，不对大厅里的每次配置变更做增量校验。
+
+- **入口**：`validateSetup({ script, seats }, { registry })` 返回 `{ ok, issues, expected, actual }`，每个问题带稳定 `code`（`unknown-role` / `role-not-in-script` / `duplicate-role` / `missing-extra-role` / `player-count-out-of-range` / `team-count-mismatch` …）；`assertValidSetup` 在失败时抛 `SetupError` 并携带全部 issues，供 `start()` 直接使用。
+- **目标配比**：基础表（5–15 人，DemandDesign/03 §4.2）叠加**在场角色**的 `setup` 元数据 —— `outsiderDelta` / `minionDelta` 从镇民中增减，`extraRoles` 按被点名角色的阵营 +1、镇民 −1（额外角色仍占座位）。`expectedSetupComposition` 单独导出，房间层的实时计数器与开局校验共用同一套算法。
+- **角色来源**：每个座位必须指派已注册角色，同一角色不得重复出场；角色必须属于剧本，或由在场角色的 `setup.extraRoles` 点名（额外角色必须在场）。剧本里列出的未注册角色只要没被指派就不报错 —— 官方角色尚未全部落地时剧本仍可先定义。
+- **不校验阵营**：`Player.alignment` 与角色阵营不必一致（赏金猎人会在开局把一名镇民转为邪恶），强行对齐会把合法开局判成非法。旅行者 / 传奇角色不能占开局座位（当前版本不启用旅行者）。
+- **边界**：人数没有基础配比行时报 `unsupported-player-count`；设置调整叠出负数配比时报 `invalid-composition`，此时不再逐阵营比较 `team-count-mismatch`。
+
 ---
 
 ## 4. 夜晚中间件管线

@@ -138,7 +138,7 @@ packages/core/
 │  │  └─ fake-info.ts              # 假信息门槛 validateFakeInfo（learn）与假状态值门槛 fakeStatusSchema（status 查询）
 │  │
 │  ├─ rules/
-│  │  ├─ setup.ts                  # 阵营配比与设置调整校验；角色分发归房间层，core 只接收座位表与角色指派
+│  │  ├─ setup.ts                  # 开局校验（已落地）：一次性校验座位指派 + 剧本角色来源 + 基础配比与设置调整；导出 expectedSetupComposition 供房间计数器复用；角色分发归房间层
 │  │  ├─ win-condition.ts          # 基础胜负兜底（恶魔全灭 / 仅剩两人）+ 插件 winCondition 钩子的链式汇聚
 │  │  ├─ role-change.ts            # 换角色宿主入口（已落地）：旧角色 onAbilityLost → 改写 Player.role → 回调夜晚重排
 │  │  ├─ traveler.ts
@@ -190,6 +190,7 @@ packages/core/
    ├─ status-modifier.test.ts       # 包装条件、learn 假信息门槛、静默失效形状、假状态答案、透传边界
    ├─ fake-info.test.ts             # 假信息 / 假状态值门槛的接受与拒绝矩阵
    ├─ testing-stubs.test.ts         # 说书人与网关测试替身的脚本消费行为
+   ├─ setup.test.ts                 # 开局校验：基础表 / 设置调整 / 额外角色 / 座位与角色来源 / 配比不符
    └─ win-condition.test.ts
 ```
 
