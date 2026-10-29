@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import { settleExecution, ExecutionError } from '../src/day/execution.js';
+import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
+import type { ExecutionEvent } from '../src/plugin/hooks.js';
+import { makeDayKit } from './day-test-kit.js';
+import { testPlayer, testState } from './night-test-kit.js';
+
+function observer(received: ExecutionEvent[]): CharacterPlugin {
+  return {
+    id: 'observer',
+    team: 'townsfolk',
+    hooks: {
+      onExecution: async (ctx, event) => {
+        // 事件在死亡管道之后分发：钩子读到的上下文已是死亡后的快照。
+        received.push({ ...event, player: { ...event.player } });
+        if (event.player.seat === 2) {
+          expect(ctx.self.alive).toBe(true);
+        }
+      },
+    },
+  };
+}
+
+describe('execution settlement', () => {
+  it('does nothing when no nomination passed', async () => {
+    const state = testState('day', 1, [testPlayer(1), testPlayer(2)]);
+    const kit = makeDayKit(state, []);
+
+    await expect(
+      settleExecution(state, { bus: kit.bus, deathResolver: kit.deathResolver }),
+    ).resolves.toBeNull();
+    expect(state.log.entries).toEqual([]);
+  });
+
+  it('kills the pending nominee through the death pipeline, emits execution, then announces the death', async () => {
+    const received: ExecutionEvent[] = [];
+    const state = testState('day', 2, [
+      testPlayer(1, { role: 'observer' }),
+      testPlayer(2, { role: 'imp' }),
+      testPlayer(3),
+    ]);
+    state.dayState.pendingExecution = 2;
+    const kit = makeDayKit(state, [observer(received)]);
+
+    const settlement = await settleExecution(state, {
+      bus: kit.bus,
+      deathResolver: kit.deathResolver,
+    });
+
+    expect(settlement).toMatchObject({ seat: 2, died: true });
+    expect(state.players[1]!.alive).toBe(false);
+    expect(state.players[1]!.votes).toBe(1);
+    expect(state.dayState.pendingExecution).toBeNull();
+    expect(received).toEqual([
+      { type: 'execution', player: { seat: 2, alive: false } },
+    ]);
+
+    // 死亡管道先记说书人条目，随后是公开的处决与死亡宣布。
+    expect(state.log.entries.map((entry) => [entry.type, entry.visibility.scope, entry.data])).toEqual([
+      ['death', 'storyteller', { seat: 2, tags: ['execution'], sourceSeat: null }],
+      ['execution', 'public', { seat: 2 }],
+      ['deathAnnounced', 'public', { seat: 2 }],
+    ]);
+  });
+
+  it('lets a prevention stop the death but still announces the execution', async () => {
+    const received: ExecutionEvent[] = [];
+    const peacekeeper: CharacterPlugin = {
+      id: 'peacekeeper',
+      team: 'townsfolk',
+      hooks: {
+        passive: {
+          deathImmunity: (_ctx, intent) => intent.target.seat === 2,
+        },
+      },
+    };
+    const state = testState('day', 3, [
+      testPlayer(1, { role: 'observer' }),
+      testPlayer(2, { role: 'imp' }),
+      testPlayer(3, { role: 'peacekeeper' }),
+    ]);
+    state.dayState.pendingExecution = 2;
+    const kit = makeDayKit(state, [observer(received), peacekeeper]);
+
+    const settlement = await settleExecution(state, {
+      bus: kit.bus,
+      deathResolver: kit.deathResolver,
+    });
+
+    expect(settlement).toMatchObject({ seat: 2, died: false });
+    expect(state.players[1]!.alive).toBe(true);
+    expect(state.dayState.pendingExecution).toBeNull();
+    expect(received).toEqual([
+      { type: 'execution', player: { seat: 2, alive: true } },
+    ]);
+    expect(state.log.entries.map((entry) => entry.type)).toEqual(['execution']);
+  });
+
+  it('announces chain deaths caused by the executed role', async () => {
+    const bomb: CharacterPlugin = {
+      id: 'bomb',
+      team: 'townsfolk',
+      hooks: {
+        onDeath: async (ctx) => {
+          await ctx.kill({ seat: 4, alive: true });
+        },
+      },
+    };
+    const state = testState('day', 4, [
+      testPlayer(1),
+      testPlayer(2, { role: 'bomb' }),
+      testPlayer(3),
+      testPlayer(4),
+    ]);
+    state.dayState.pendingExecution = 2;
+    const kit = makeDayKit(state, [bomb]);
+
+    const settlement = await settleExecution(state, {
+      bus: kit.bus,
+      deathResolver: kit.deathResolver,
+    });
+
+    expect(settlement).toMatchObject({ seat: 2, died: true });
+    expect(state.players[3]!.alive).toBe(false);
+    expect(settlement!.outcome.actuallyDied.map((death) => death.seat)).toEqual([2, 4]);
+    expect(
+      state.log.entries
+        .filter((entry) => entry.type === 'deathAnnounced')
+        .map((entry) => entry.data),
+    ).toEqual([{ seat: 2 }, { seat: 4 }]);
+  });
+
+  it('throws when the pending seat has no player', async () => {
+    const state = testState('day', 1, [testPlayer(1)]);
+    state.dayState.pendingExecution = 9;
+    const kit = makeDayKit(state, []);
+
+    await expect(
+      settleExecution(state, { bus: kit.bus, deathResolver: kit.deathResolver }),
+    ).rejects.toThrow(ExecutionError);
+  });
+});

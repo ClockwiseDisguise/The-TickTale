@@ -100,6 +100,24 @@ export type { DayEvent } from './day/day-bus.js';
 export { createDayBus } from './day/day-bus.js';
 export type { DayBus, DayBusDeps } from './day/day-bus.js';
 
+export { assertCanNominate, nominate, NominationError } from './day/nomination.js';
+export type {
+  NominationDeps,
+  NominationOutcome,
+  NominationRequest,
+} from './day/nomination.js';
+export { runVoting, VotingError } from './day/voting.js';
+export type {
+  VoteAnswer,
+  VoteDecisionQuestion,
+  VoteOutcome,
+  VotingDeps,
+} from './day/voting.js';
+export { ExecutionError, settleExecution } from './day/execution.js';
+export type { ExecutionDeps, ExecutionSettlement } from './day/execution.js';
+export { PublicClaimError, submitPublicClaim } from './day/public-claim.js';
+export type { PublicClaimDeps, PublicClaimRequest } from './day/public-claim.js';
+
 export { changePlayerRole, RoleChangeError } from './rules/role-change.js';
 export type {
   RoleChangeDeps,

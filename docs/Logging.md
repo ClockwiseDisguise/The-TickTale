@@ -126,9 +126,10 @@ export function sealLog(log: GameLog): void;
 | 死亡结算管道阶段 3（`applyDeath` 落实后，含连锁逐条） | `death { seat, tags }` | storyteller | **已具备**：`createDeathResolver` 持有 `state`，直接追加 |
 | 复活落实（`ctx.revive` 背后，`createRevivalActions`） | `revival { seat }` | storyteller | **已具备**：翻面成功才追加；对活人复活是空操作，不落条目 |
 | `learn` 送达点（引擎拼上下文时的包装，见下） | `learn { info }` | player(self) | **已具备**：上下文构建是唯一咽喉点 |
-| 公开声明分发 | `publicClaim { seat, claim }` | public | 随 `day/` 白天总线落地 |
-| 死亡宣布（黎明宣布夜死、处决即刻） | `deathAnnounced { seat }` | public | 随 `game-loop` / `day/` 落地 |
-| 提名、投票、处决公告、入夜 / 天亮 | 各自条目 | public | 随 `day/` / `game-loop` 落地 |
+| 公开声明分发 | `publicClaim { seat, claim }` | public | **已具备**：白天总线在分发前落账 |
+| 提名 / 逐票 / 计票结果 | `nomination { nominator, nominee }`、`vote { voter, nominee, inFavor }`、`voteResult { nominee, votes, result, tied }` | public | **已具备**：`day/nomination.ts` 经总线落提名条目，`day/voting.ts` 在指针定格时逐票落账 |
+| 死亡宣布（黎明宣布夜死、处决即刻） | `deathAnnounced { seat }` | public | 处决即刻**已具备**（`day/execution.ts` 为处决与连锁死亡逐条落账）；黎明宣布随 game-loop |
+| 处决公告、入夜 / 天亮 | `execution { seat }` 及其余阶段条目 | public | 处决公告**已具备**（白天总线）；入夜 / 天亮随 game-loop |
 | 登记裁定（可选） | `registration { ... }` | storyteller | 随 `perception/perceive-resolver.ts` 落地 |
 
 两点设计说明：
