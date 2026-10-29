@@ -35,6 +35,11 @@ export interface RegisterPlayerQuestion { // 让说书人裁定"这个玩家该�
   readonly type: 'registerPlayer';
   readonly prompt: string;
   readonly player: PlayerRef;
+  /**
+   * 说书人可选的登记结果。答案必须是其中某一条的逐维子集（答案出现的每个
+   * 维度都要在那条选项里出现且相等）；`allowed` 非空时不能给空答案，
+   * 为空表示插件不设限。
+   */
   readonly allowed: readonly RegistrationOption[];
 }
 

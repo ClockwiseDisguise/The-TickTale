@@ -6,7 +6,8 @@ import type { PluginContext } from '../plugin/plugin-context.js';
  *
  * 宿主会给每个调度项（`ScheduledAction.run`）单独建一个 `NightContext`，
  * 绑在这个项的拥有者和角色上。所以玩家半夜换了角色，会用新角色再建一个
- * 上下文动一次，插件状态也是新角色的。
+ * 上下文动一次；插件状态仍是同一份按座位的容器，只是 `ctx.self` 换成新角色
+ * （Architecture.md §11-2）。
  *
  * 通过 `NightControl.insert` 加进来的动作，用的是插入者自己的
  * `NightContext`，绝不会借用别人的 —— 一借，`ctx.self` 就把别人的真实

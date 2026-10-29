@@ -16,6 +16,7 @@ import type { PluginState } from '../src/plugin/plugin-state.js';
 import { createDecisionGateway, DecisionGatewayError } from '../src/ports/decision-gateway.js';
 import type { DecisionGateway } from '../src/ports/decision-gateway.js';
 import type { RandomSource } from '../src/ports/random-source.js';
+import type { RegistrationOption } from '../src/perception/query-context.js';
 import { createStubDecisionGateway } from '../src/testing/stub-decision-gateway.js';
 import { MaladyReleaseError } from '../src/status/malady-actions.js';
 import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
@@ -558,8 +559,48 @@ describe('context factory storyteller wiring', () => {
     expect(() => gateway.answer(decision.id, { role: 'washerwoman' })).toThrow(
       DecisionGatewayError,
     );
-    gateway.answer(decision.id, { role: 'imp', alignment: 'evil' });
-    await expect(pending).resolves.toEqual({ role: 'imp', alignment: 'evil' });
+    expect(() => gateway.answer(decision.id, { role: 'imp', alignment: 'evil' })).toThrow(
+      DecisionGatewayError,
+    );
+    expect(() => gateway.answer(decision.id, { team: 'demon' })).toThrow(DecisionGatewayError);
+    expect(() => gateway.answer(decision.id, {})).toThrow(DecisionGatewayError);
+    gateway.answer(decision.id, { role: 'imp' });
+    await expect(pending).resolves.toEqual({ role: 'imp' });
+  });
+
+  it('accepts a subset of one allowed option, never a superset', async () => {
+    const { state, factory, gateway } = setup(
+      [
+        testPlayer(1, { role: 'washerwoman' }),
+        testPlayer(2, { role: 'spy', alignment: 'evil' }),
+      ],
+      [washerwoman, imp, spy],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    const subset = context.storyteller.decide({
+      type: 'registerPlayer',
+      prompt: 'subset',
+      player: ref(2),
+      allowed: [
+        { role: 'imp', team: 'demon', alignment: 'evil' },
+        { alignment: 'evil' },
+      ] satisfies RegistrationOption[],
+    });
+    gateway.answer(gateway.pending()[0]!.id, { team: 'demon' });
+    await expect(subset).resolves.toEqual({ team: 'demon' });
+
+    const superset = context.storyteller.decide({
+      type: 'registerPlayer',
+      prompt: 'superset',
+      player: ref(2),
+      allowed: [{ alignment: 'evil' }],
+    });
+    expect(() =>
+      gateway.answer(gateway.pending()[0]!.id, { role: 'imp', alignment: 'evil' }),
+    ).toThrow(DecisionGatewayError);
+    gateway.answer(gateway.pending()[0]!.id, { alignment: 'evil' });
+    await expect(superset).resolves.toEqual({ alignment: 'evil' });
   });
 
   it('opens plausible lies as freeform decisions gated by validateFakeInfo', async () => {

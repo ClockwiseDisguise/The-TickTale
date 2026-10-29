@@ -36,9 +36,9 @@ export interface DayBusDeps {
   /**
    * 为一名玩家建出完整的 `PluginContext` —— 引擎接缝，与夜晚的
    * `NightContextBuilder`、死亡结算的 `DeathResolverDeps.buildContext` 同型。
-   * 上下文按拥有者当下的角色分（插件状态按 (座位, 角色) 作用域）。只负责
-   * 拼装；状态修饰层（Architecture.md §7）由总线在把上下文交给钩子之前统一
-   * 套上，构建器不必也不应自己包装，免得套两层。
+   * 上下文按拥有者当下的角色分（插件状态按座位一份、换角沿用，Architecture.md
+   * §11-2）。只负责拼装；状态修饰层（Architecture.md §7）由总线在把上下文交给
+   * 钩子之前统一套上，构建器不必也不应自己包装，免得套两层。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
 }

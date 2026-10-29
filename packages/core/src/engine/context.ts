@@ -548,32 +548,32 @@ function parseRegistration(
     option.alignment = raw.alignment;
   }
 
-  if (allowed.length > 0 && !allowed.some((candidate) => matchesOption(option, candidate))) {
-    throw new EngineContextError('registration answer is not among the allowed options');
+  if (allowed.length > 0) {
+    if (Object.keys(option).length === 0) {
+      throw new EngineContextError(
+        'registration answer must pick at least one of role/team/alignment',
+      );
+    }
+    if (!allowed.some((candidate) => matchesOption(option, candidate))) {
+      throw new EngineContextError('registration answer is not among the allowed options');
+    }
   }
   return option;
 }
 
+/**
+ * 答案必须是某条允许选项的逐维子集：答案里出现的每个维度都要在那条选项里
+ * 出现且相等，选项没写的维度答案不得自行补上 —— 说书人只能在插件给出的
+ * 登记菜单里挑，不能替插件发明它没允许的登记结果。
+ */
 function matchesOption(answer: RegistrationOption, allowed: RegistrationOption): boolean {
-  if (
-    answer.role !== undefined &&
-    allowed.role !== undefined &&
-    answer.role !== allowed.role
-  ) {
+  if (answer.role !== undefined && answer.role !== allowed.role) {
     return false;
   }
-  if (
-    answer.team !== undefined &&
-    allowed.team !== undefined &&
-    answer.team !== allowed.team
-  ) {
+  if (answer.team !== undefined && answer.team !== allowed.team) {
     return false;
   }
-  if (
-    answer.alignment !== undefined &&
-    allowed.alignment !== undefined &&
-    answer.alignment !== allowed.alignment
-  ) {
+  if (answer.alignment !== undefined && answer.alignment !== allowed.alignment) {
     return false;
   }
   return true;

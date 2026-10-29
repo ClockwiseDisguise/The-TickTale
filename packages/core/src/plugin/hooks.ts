@@ -73,8 +73,8 @@ export interface StatusQueryEvent {
  * 回答"关于我自己的状态查询" —— 别人来问，自己来问（`query.status(ctx.self)`
  * 也走这条路；真相通道 `query.trueStatus` 不走）。
  *
- * 跑的时候用的是被查玩家自己的上下文（`ctx.self` 就是本人，状态按本人和角色
- * 分），由引擎像建夜晚上下文那样建出来。
+ * 跑的时候用的是被查玩家自己的上下文（`ctx.self` 就是本人，插件状态按座位
+ * 一份，Architecture.md §11-2），由引擎像建夜晚上下文那样建出来。
  *
  * 这个钩子可以不写：不写就原样返回真相。
  *

@@ -223,7 +223,7 @@ async function runNight(state: GameState) {
 }
 ```
 
-草图里的 `NightContext`（core `night/night-context.ts`）是夜晚行动的上下文类型：`PluginContext` 加上一项今晚环境 `nightNumber`——当前夜序，1 起计数，首夜记 1，首夜判断即 `nightNumber === 1`（宿主分派 `onFirstNight` / `onNight`、选择 `firstNightOrder` / `order` 列依据同一位；`insert` 插入项没有这种分派，从这里读；"每第三个夜晚"一类按夜序结算的角色文本也直接读它）。宿主按行动表条目为 owner 构建——插件状态按 (owner, role) 作用域，角色转变补行动时按新角色构建——并在能力看到它之前交给状态修饰层（第 7 节）包裹；插入项必须以发起插件自己的 `NightContext` 运行（`ctx.self` 防泄漏）。
+草图里的 `NightContext`（core `night/night-context.ts`）是夜晚行动的上下文类型：`PluginContext` 加上一项今晚环境 `nightNumber`——当前夜序，1 起计数，首夜记 1，首夜判断即 `nightNumber === 1`（宿主分派 `onFirstNight` / `onNight`、选择 `firstNightOrder` / `order` 列依据同一位；`insert` 插入项没有这种分派，从这里读；"每第三个夜晚"一类按夜序结算的角色文本也直接读它）。宿主按行动表条目为 owner 构建——插件状态按座位一份、换角沿用（§11-2），角色转变补行动时按新角色重编上下文——并在能力看到它之前交给状态修饰层（第 7 节）包裹；插入项必须以发起插件自己的 `NightContext` 运行（`ctx.self` 防泄漏）。
 
 ### 谁"应该行动"
 
@@ -661,6 +661,7 @@ type RegistrationOption = { role?: RoleId; team?: Team; alignment?: Alignment };
 - 没写应答者就透传真相。**被查者自己醉/毒时宿主不调用应答者**，直接回真相，也不建上下文（登记能力不生效，§7）；**死者照常应答**——间谍/陌客死后仍可能被当作别的角色。
 - 登记与**查询者**绑定，不是全局的：应答者拿到 `askerSeat`（要按询问者角色分支就自己经 `truePerceive` 查），占卜师干扰项一类的查询者专属效果由查询者插件自己覆盖结果即可，不会让该玩家在所有能力里都被当作恶魔。
 - 宿主校验应答的 `seat` 与 `role`：座位对不上、角色没注册都抛 `PerceiveQueryError`。队伍/阵营不做一致性校验——它们与角色是独立登记的维度。
+- **登记裁定答案的门槛**：`registerPlayer` 的答案必须是某条 `allowed` 的**逐维子集**——答案里出现的 `role` / `team` / `alignment` 都要在那条选项里出现且相等，`allowed` 没写的维度不能自行补上；`allowed` 非空时答案不能为空（至少选一个维度），`allowed` 为空表示插件不设限。说书人只能从插件给出的登记菜单里挑，不能替插件发明它没允许的登记结果。
 - 一次能力结算内，同一（询问者, 座位, 当时角色）的应答结果缓存复用；真相直通与醉/毒直通不缓存，按查询时点读取。不同能力之间独立裁定。
 - 每次问说书人的登记裁定都是一个决策点，写入事件日志。回放时直接重放裁定结果，不再重新询问说书人。应答者固定返回（`always`）时没有决策点，但结果仍应在能力日志里留痕（引擎接线时落实）。
 - `truePerceive` 是真相通道：不跑应答者，不受登记影响。
@@ -786,7 +787,7 @@ type StorytellerQuestion<T> =
 
 一局一份的 `core/engine/context.ts` 是 `PluginContext` 的唯一生产实现。夜晚（`NightContextBuilder`）、白天（`DayBusDeps.buildContext`）、死亡（`DeathResolverDeps.buildContext`）、换角（`RoleChangeDeps.buildContext`）以及状态 / 登记 resolver 全部共用同一个 `buildContext(player)`；夜晚额外补 `nightNumber` 与当晚的 `NightControl`。工厂只拼装、不套病层——`applyStatusModifiers` 仍由各执行器在外层统一包一次（§7「接线位置」）。
 
-- **`self` / `players`**：从 `GameState` 现读；`players` 用权威生死、不带登记；`self` 带本人的真实 role / team / alignment。座位序即数组序。
+- **`self` / `players`**：座位、生死、阵营从 `GameState` 现读；角色以调用方传入的 `player` 为准（夜晚上下文按条目角色建，见 `buildNightContext`），`team` 取该角色在注册表里的队伍。`players` 用权威生死、不带登记。座位序即数组序。
 - **`query`**：`perceive` / `status` 接 `createPerceiveResolver` / `createStatusResolver`，插件查询以 `self.seat` 作为 `askerSeat`（宿主自查传 `null`）；`perceive` 的应答缓存随上下文（一次能力结算）新建，`candidates` 之后再 `perceive` 不重复问说书人。`truePerceive` / `trueStatus` 走真相通道。`candidates` 按**登记后**的 role / team / alignment 过滤，`exclude` 按座位、`includeDead` 决定是否把死者纳入（缺省只给活人），输出保持座位序。
 - **`choose`**：`gateway.open({ kind: 'choose', ownerSeat: self.seat, question, parse })`；问题形状复用 `storyteller/decision-point.ts` 的 `ChoosePlayerQuestion` / `ChooseRoleQuestion`，`parse` 校验座位在候选内、数量在范围内。
 - **`storyteller`**：`decide` 开 `kind: 'storyteller'`（不带 `ownerSeat`）；`generatePlausibleLie` 开自由格式决策点，门槛挂 `validateFakeInfo`。两者与 `choose` 同一条等待管道。
