@@ -5,7 +5,7 @@ import type { Seat } from '../model';
 import { RoleIcon, SeatPortrait } from '../StaticPanels';
 
 export function PlayerToken({ seat, role = roleById(seat?.revealedRole) }: { seat?: Seat; role?: Role }) {
-  return <span className={`information-token${seat ? ` game-seat${!seat.alive ? ' game-seat--dead' : ''}` : ''}`} aria-hidden="true">{seat ? <SeatPortrait seat={seat} role={role} /> : <UserRound size={26} />}</span>;
+  return <span className={`information-token${seat ? ` game-seat${!seat.alive ? ' game-seat--dead' : ''}` : ''}`} aria-hidden="true">{seat ? <SeatPortrait seat={seat} role={role} avatars={!role} /> : <UserRound size={26} />}</span>;
 }
 export function CharacterToken({ roleId }: { roleId?: string | null }) {
   return <span className={`information-token${roleId ? ' game-seat' : ''}`} aria-hidden="true">{roleId ? <RoleIcon role={roleById(roleId)} size={56} /> : <Sparkles size={26} />}</span>;

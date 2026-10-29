@@ -570,9 +570,6 @@
   align-items:center;
   gap:5px
 }
-.table-legend>span:last-child{
-  margin-left:auto
-}
 .legend-dot{
   height:6px;
   width:6px;
@@ -2150,11 +2147,6 @@
   .table-legend{
     font-size:0.75rem;
     gap:10px
-  }
-  .table-legend>span:last-child{
-    width:100%;
-    justify-content:center;
-    margin:4px 0 0
   }
   .game-tabs{
     padding:0 5px;

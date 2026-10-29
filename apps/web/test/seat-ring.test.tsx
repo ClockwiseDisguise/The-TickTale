@@ -152,3 +152,27 @@ it('does not offer a horizontal scrolling view for a full narrow table', () => {
   expect(queryByText('左右滑动查看全部座位')).toBeNull();
   expect(container.querySelector('.seat-ring-viewport')?.hasAttribute('tabindex')).toBe(false);
 });
+
+it('switches role portraits to player avatars, falls back to a default person, and restores roles', () => {
+  const snapshot = drunkGame().getSnapshot();
+  snapshot.seats[0]!.avatar = '/player-photo.webp';
+  render(<SeatRing snapshot={snapshot} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} now={0} />);
+  const seat = screen.getByRole('button', { name: /^1号，/ });
+  const roleImage = seat.querySelector('img')?.getAttribute('src');
+  expect(roleImage).toContain('/char-avatar/');
+  fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
+  const toggle = screen.getByRole('switch', { name: '显示玩家头像' });
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  const avatar = seat.querySelector('img')!;
+  expect(avatar.getAttribute('src')).toBe('/player-photo.webp');
+  expect(document.querySelectorAll('.seat-position > .game-seat .seat-avatar-default')).toHaveLength(snapshot.seats.length - 1);
+  fireEvent.error(avatar);
+  expect(seat.querySelector('img')).toBeNull();
+  expect(seat.querySelector('.seat-avatar-default')).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  expect(seat.querySelector('img')?.getAttribute('src')).toBe(roleImage);
+  expect(document.querySelectorAll('.seat-avatar-default')).toHaveLength(0);
+});

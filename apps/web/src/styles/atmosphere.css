@@ -13,11 +13,16 @@ h1, h2, h3, .game-app h2, .game-app h3, .game-app h4, .room-heading h1,
 }
 button, input, textarea, select, small { font-family: var(--font-body); }
 button, strong, b, .field__label, .script-role__identity strong { font-weight: 500; }
-.entry-card p, .identity-card > p, .script-role__text, .script-choice small, .selection-slot small, .seat-role { font-weight: 500; }
-.script-role__text, .ability-description, .modal__body, .chat-message p { font-size: 1rem; }
+.entry-card p, .identity-card > p, .script-choice small, .selection-slot small, .seat-role { font-weight: 500; }
+.ability-description, .modal__body, .chat-message p { font-size: 1rem; }
+.script-role__text { font-size: .875rem; font-weight: 400; }
+.game-app h3, .game-app h4 { font-family: var(--font-body); font-weight: 500; letter-spacing: .01em; }
+.game-app small, .game-app .muted, .game-app .field__label, .game-panel-summary { font-weight: 400; }
+.game-app .field :is(input, textarea, select) { font-weight: 400; }
 .game-app p, .modal__body p, .script-role__text { line-height: 1.8; }
 .game-app .muted { font-size: .875rem; color: var(--muted); }
-.field__hint, .field__error, .game-app .field > small { font-size: .8125rem; line-height: 1.6; }
+.field__hint, .field__error, .game-app .field > small,
+.game-app .field :is(.field__hint, .field__error) { font-size: .8125rem; font-weight: 400; line-height: 1.6; }
 .game-app .field :is(input, textarea, select), .chat-compose textarea { font-size: .9375rem; }
 .room-code, .game-panel-summary, .game-clock, .match-table, .stat-card strong { font-variant-numeric: tabular-nums; }
 ::selection { background: var(--terracotta); color: #fff6e5; }
@@ -171,7 +176,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .game-tabs > button { min-height: 44px; font-weight: 500; color: var(--muted); border: 0; border-radius: 0; transition: color 180ms, background-color 180ms; padding: 9px 18px; line-height: 1.6; }
 .game-tabs > button.is-active { color: var(--gold-bright); background: transparent; }
 .game-tabs > button.is-active::after { display: none; }
-.game-tabs > button:hover:not(.is-active) { background: var(--surface-raised); color: var(--text); }
+.game-tabs > button:hover:not(.is-active) { background: transparent; color: var(--text); }
 .game-tabs > button:focus-visible { outline-color: var(--gold-bright); outline-offset: -5px; border-radius: 4px; }
 .game-box__content { border-color: var(--line); border-radius: 0 0 6px 6px; background: var(--surface); }
 .game-box--static .game-box__content { border-top-left-radius: 0; }
@@ -187,9 +192,19 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .table-view--day { background: #104354; }
 .table-status h2 { color: var(--phase-light); }
 .table-status p { color: var(--muted); }
-.table-status__tools { display: flex; align-items: center; gap: 12px; }
-.table-status__tools .table-config { position: relative; inset: auto; }
-.table-status__tools .table-config__popover { top: calc(100% + 8px); }
+.table-status { align-items: flex-start; }
+.table-status__details { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 2px; }
+.table-status__details p { margin: 0; }
+.table-status > .game-clock { flex-shrink: 0; align-items: flex-end; margin-left: auto; text-align: right; }
+.table-status .table-config { position: relative; inset: auto; }
+.table-status .table-config__popover { left: 0; right: auto; top: calc(100% + 4px); gap: 12px; padding: 6px 12px; }
+.table-avatar-switch { display: flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; background: transparent; border: 0; border-radius: 6px; }
+.table-avatar-switch__track { display: block; width: 40px; height: 22px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); }
+.table-avatar-switch__thumb { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform 160ms var(--ease-out), background-color 160ms; }
+.table-avatar-switch[aria-checked='true'] .table-avatar-switch__track { background: color-mix(in srgb, var(--surface) 78%, var(--gold)); border-color: var(--gold); }
+.table-avatar-switch[aria-checked='true'] .table-avatar-switch__thumb { transform: translateX(18px); background: var(--gold-bright); }
+.table-avatar-switch:hover .table-avatar-switch__track { border-color: var(--gold-bright); }
+.seat-avatar-default { width: 50%; height: 50%; color: var(--ink); stroke-width: 1.5; }
 .seat-ring-viewport { width: 100%; max-width: 100%; height: clamp(340px, calc(100vw - 20px), 560px); min-width: 0; min-height: 0; margin: 12px 0; overflow: visible; }
 .seat-ring { position: relative; max-width: none; min-height: 0; margin: 0 auto; aspect-ratio: auto; flex: none; }
 .seat-ring::before { content: none; }
@@ -251,6 +266,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 }
 .seat-position:is(:hover, :has(:focus-visible)) .seat-choice-hint { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) {
+  .table-avatar-switch__thumb { transition: none; }
   .seat-ring .seat-position:is(:hover, :has(:focus-visible)) > .game-seat:not(:disabled) { transform: none; }
   .seat-choice-hint { transition: none; }
 }
@@ -287,9 +303,28 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .log-meta b { color: var(--gold); }
 .tab-count { background: var(--accent); }
 .script-info { background: transparent; padding: 22px 24px; }
-.script-role { border-bottom-color: #59778355; }
-.script-role:hover:not(:disabled) { background: var(--surface-raised); }
-.script-role--selected, .script-role--eligible:hover { background: #18526b; outline-color: var(--gold); }
+.script-role {
+  background: var(--surface-soft);
+  border-color: color-mix(in srgb, var(--line) 45%, transparent);
+  border-radius: 8px;
+  transition: background-color 180ms, border-color 180ms, box-shadow 180ms;
+}
+.script-role--eligible:not(:disabled) {
+  background: color-mix(in srgb, var(--surface-soft) 97%, #a0ffe7);
+  border-color: #a0ffe766;
+  box-shadow: 0 0 5px #8cffe61f, inset 0 0 8px #8cffe608;
+}
+.script-role:not(:disabled):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--surface-soft) 95%, #fff0c8);
+  border-color: #ffe3a69c;
+  box-shadow: 0 0 6px #ffd26338, inset 0 0 10px #ffd2630a;
+}
+.script-role.script-role--selected:not(:disabled) {
+  background: color-mix(in srgb, var(--surface-soft) 93%, #fff0c8);
+  border-color: #ffe3a6b8;
+  box-shadow: 0 0 7px #ffc56e42, inset 0 0 10px #ffc56e0f;
+}
+.script-role--selected > svg { color: var(--gold-bright); }
 .script-role__text { color: var(--text); }
 .script-role__identity small { color: var(--subtle); }
 .role-group__title { color: var(--gold-bright); }
@@ -328,19 +363,58 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .game-app .game-tabs > button:focus-visible { outline-color: var(--gold-bright); }
 .game-app .app-header button:focus-visible { outline-color: var(--accent); }
 
-/* Modals retain native focus behaviour and all existing action labels. */
-.modal { background: var(--surface); color: var(--text); border: 0; border-radius: 8px; box-shadow: 0 24px 85px #0b202c90; }
-.modal__heading { background: var(--surface); color: var(--text); border-top: 3px solid var(--gold); }
-.modal__heading h2 { color: var(--text); font-size: 1.25rem; }
+/* One dialog palette keeps confirmations readable over every page and sky. */
+.modal {
+  --surface: #1d2c3e;
+  --surface-soft: #152334;
+  --surface-raised: #2b4157;
+  --surface-hover: #3b5670;
+  --line: #52677d;
+  --text: #fffaf0;
+  --muted: #d5e7f7;
+  --subtle: #b8d7ee;
+  --gold: #ffd071;
+  --gold-bright: #ffe6a6;
+  --gold-soft: #c29349;
+  --accent: #ffd071;
+  --accent-hover: #ffe6a6;
+  --danger: #ffb7b4;
+  color-scheme: dark;
+  background: var(--surface);
+  color: var(--text);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 22px 70px #050b1480;
+  scrollbar-color: var(--line) var(--surface-soft);
+}
+.modal__heading { background: transparent; color: var(--text); border: 0; }
+.modal__heading h2 { color: var(--text); font-size: 1.0625rem; line-height: 1.5; }
 .modal__heading .icon-button { color: var(--muted); }
-.modal__heading .icon-button:hover { background: var(--surface-raised); color: var(--text); }
-.modal__heading { border-bottom-color: var(--line); }
-.modal__footer { background: var(--surface); border-color: var(--line); }
-.modal[open], .account-menu__panel, .toast { animation: surface-arrive 220ms var(--ease-out); }
-.modal::backdrop { background: #020f1ac2; }
-.toast { background: #10415c; color: #fffaf0; border: 1px solid #6bb0ca; border-radius: 5px; }
-.toast--success { background: #10553d; }
-.toast--error { background: #8b3022; }
+.modal__heading .icon-button:is(:hover, :focus-visible) { background: var(--surface-hover); color: #fff; }
+.modal__footer { background: transparent; border: 0; }
+.modal .button {
+  min-height: 42px;
+  border-radius: 6px;
+  padding-inline: 18px;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out), box-shadow 140ms ease;
+}
+.modal .button.button--primary { background: var(--accent); border-color: transparent; color: #1b2938; box-shadow: none; }
+.modal .button.button--secondary { background: var(--surface-raised); border-color: var(--line); color: var(--text); }
+.modal .button.button--ghost { background: transparent; border-color: var(--line); color: var(--muted); }
+.modal .button.button--danger { background: #873b41; border-color: #b56268; color: #fff6f2; }
+.modal .button:not(:disabled):is(:hover, :focus-visible) { transform: translateY(-1px); box-shadow: 0 5px 12px #070d1647; }
+.modal .button--primary:not(:disabled):is(:hover, :focus-visible) { background: var(--accent-hover); color: #152332; }
+.modal .button--secondary:not(:disabled):is(:hover, :focus-visible) { background: var(--surface-hover); border-color: var(--gold); color: #fff; }
+.modal .button--ghost:not(:disabled):is(:hover, :focus-visible) { background: var(--surface-raised); border-color: var(--gold); color: var(--gold-bright); }
+.modal .button--danger:not(:disabled):is(:hover, :focus-visible) { background: #a0464c; border-color: #da9094; color: #fff6f2; }
+.modal :is(.button, .icon-button):focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
+.modal .button:not(:disabled):active { transform: translateY(1px); box-shadow: none; }
+.modal :is(.button, .icon-button):disabled { opacity: .45; transform: none; box-shadow: none; }
+.modal[open] { animation: modal-arrive 280ms cubic-bezier(.16, 1, .3, 1) both; }
+.modal::backdrop { background: #070f1ab8; animation: modal-backdrop-arrive 240ms ease-out both; }
+.account-menu__panel { animation: surface-arrive 220ms var(--ease-out); }
+@keyframes modal-arrive { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes modal-backdrop-arrive { from { opacity: 0; } to { opacity: 1; } }
 @keyframes surface-arrive { from { opacity: .6; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
 
@@ -525,7 +599,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .role-group__roles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 16px;
+  gap: 12px 14px;
 }
 .role-group__roles .script-role {
   position: relative;
@@ -533,16 +607,16 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
   grid-template-columns: 48px minmax(0, 1fr);
   align-content: start;
   align-items: center;
-  gap: 8px 10px;
-  padding: 12px 8px;
+  gap: 12px;
+  padding: 14px;
 }
 .role-group__roles .script-role__identity {
   min-width: 0;
   padding-right: 16px;
-  gap: 3px;
+  gap: 5px;
 }
 .role-group__roles .script-role__text { grid-column: 1 / -1; }
-.role-group__roles .script-role > svg { position: absolute; top: 12px; right: 8px; }
+.role-group__roles .script-role > svg { position: absolute; top: 14px; right: 14px; }
 
 /* Desktop is a complete workbench; only a drawer's long content scrolls. */
 @media (min-width: 901px) {
@@ -622,9 +696,15 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
   .room-heading h1 { font-size: 1.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .modal[open], .modal::backdrop, .toast, .account-menu__panel { animation: none; }
+  .script-role { transition: none; }
+  .modal[open], .modal::backdrop, .account-menu__panel { animation: none; }
+  .modal .button:not(:disabled):is(:hover, :focus-visible, :active) { transform: none; }
   .button:active:not(:disabled), .game-seat:active:not(:disabled), .entry-card:hover, .entry-card:active,
   .identity-card:hover, .identity-card:active { transform: none; }
+}
+@media (max-width: 600px) {
+  .modal .button { min-height: 44px; padding-inline: 14px; }
+  .modal__heading .icon-button { min-width: 44px; min-height: 44px; }
 }
 @media (max-width:540px) {
   .script-role {

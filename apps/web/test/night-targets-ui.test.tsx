@@ -48,6 +48,7 @@ it('configures drunk perception through the small seat control without a setup c
   expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '设置1号酒鬼认知角色' }));
   expect(screen.getByText('为 1 号选择酒鬼认知角色')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^恶魔/ }));
   expect((screen.getByRole('button', { name: /^小恶魔：/ }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: /^洗衣妇：/ }));
   const perceivedRole = screen.getByRole('button', { name: '设置1号酒鬼认知角色' });

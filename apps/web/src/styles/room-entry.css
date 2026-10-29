@@ -1,0 +1,35 @@
+/* Keep the masthead continuous while the lobby gives way to the room. */
+.app-header { view-transition-name: ticktale-masthead; }
+::view-transition-old(root) { animation: room-page-out 180ms ease-out both; }
+::view-transition-new(root) { animation: room-page-in 320ms cubic-bezier(.16, 1, .3, 1) both; }
+::view-transition-group(ticktale-masthead) { animation-duration: 320ms; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+@keyframes room-page-out { to { opacity: 0; } }
+@keyframes room-page-in { from { opacity: 0; } }
+
+.game-app .game-sky { animation: room-sky-in 480ms ease-out backwards; }
+.game-app .game-columns { animation: room-drawers-in 420ms cubic-bezier(.16, 1, .3, 1) backwards; }
+@keyframes room-sky-in { from { opacity: .35; } to { opacity: 1; } }
+@keyframes room-drawers-in {
+  from { opacity: .7; clip-path: inset(0 0 5% 0 round 6px); }
+  to { opacity: 1; clip-path: inset(0 round 6px); }
+}
+.room-entry-progress {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 60;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: .875rem;
+  pointer-events: none;
+  animation: room-page-in 160ms 140ms backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root), ::view-transition-group(ticktale-masthead),
+  .game-app .game-sky, .game-app .game-columns { animation: none; }
+  .room-entry-progress { animation-delay: 0ms; }
+}

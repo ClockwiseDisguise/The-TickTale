@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, RefObject } from 'react';
-import { Armchair, Check, ChevronDown, CircleHelp, Settings2, Skull, WifiOff, X } from 'lucide-react';
+import { Armchair, Check, ChevronDown, CircleHelp, Settings2, Skull, UserRound, WifiOff, X } from 'lucide-react';
 import { CATEGORY_NAMES, ROLES, roleById, scriptById } from './catalog';
 import type { Role } from './catalog';
 import { baseDistribution } from './rules';
@@ -29,7 +29,11 @@ export function visibleSeatRole(snapshot: RoomSnapshot, seat: Seat) {
   return roleById(seat.revealedRole ?? secret?.trueRole ?? secret?.presetRole);
 }
 export function SeatPortrait({ seat, role, avatars = true }: { seat: Seat; role?: Role; avatars?: boolean }) {
-  return role ? <RoleIcon role={role} size={60} /> : seat.playerId ? avatars && seat.avatar ? <img src={seat.avatar} alt="" /> : <span className="seat-monogram">{seat.name?.slice(0, 1)}</span> : <span className="seat-empty-number">{seat.number.toString().padStart(2, '0')}</span>;
+  const [failedAvatar, setFailedAvatar] = useState<string>();
+  if (avatars && seat.playerId) return seat.avatar && failedAvatar !== seat.avatar
+    ? <img src={seat.avatar} alt="" onError={() => setFailedAvatar(seat.avatar)} />
+    : <UserRound className="seat-avatar-default" aria-hidden="true" />;
+  return role ? <RoleIcon role={role} size={60} /> : seat.playerId ? <span className="seat-monogram">{seat.name?.slice(0, 1)}</span> : <span className="seat-empty-number">{seat.number.toString().padStart(2, '0')}</span>;
 }
 export function Clock({ deadline, now, paused, label }: { deadline?: number; now: number; paused?: boolean; label?: string }) {
   const seconds = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
@@ -54,7 +58,8 @@ export function SelectionBanner({ selection, cancel, contentRef, exiting = false
 export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now, grimoire }: {
   snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onDrunkRole?(seat: Seat): void; now: number; grimoire?: Grimoire;
 }) {
-  const [settings, setSettings] = useState(false); const [avatars, setAvatars] = useState(true);
+  const [settings, setSettings] = useState(false); const [avatars, setAvatars] = useState(false);
+  const settingsId = useId();
   const viewportRef = useRef<HTMLDivElement>(null);
   const [availableSize, setAvailableSize] = useState({ width: 600, height: 600 });
   useEffect(() => {
@@ -76,7 +81,13 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
   const action = snapshot.myAction; const queue = host ? snapshot.queue : [];
   const votingId = snapshot.nomination?.order[snapshot.nomination.cursor];
   return <div className={`table-view table-view--${snapshot.phase}`}>
-    <div className="table-status"><div><h2>{phaseLabel(snapshot)}{grimoire && <span className="pill">魔典</span>}</h2><p>{scriptById(snapshot.scriptId)?.name ?? '等待选择剧本'}</p></div><div className="table-status__tools"><Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} /><div className="table-config"><button className="icon-button" aria-label="座位显示设置" aria-expanded={settings} onClick={() => setSettings(!settings)}><Settings2 size={18} /></button>{settings && <label className="table-config__popover"><input type="checkbox" checked={avatars} onChange={event => setAvatars(event.target.checked)} />显示玩家头像</label>}</div></div></div>
+    <div className="table-status">
+      <div><h2>{phaseLabel(snapshot)}{grimoire && <span className="pill">魔典</span>}</h2><div className="table-status__details">
+        <p>{scriptById(snapshot.scriptId)?.name ?? '等待选择剧本'}</p>
+        <div className="table-config"><button className="icon-button" aria-label="座位显示设置" aria-controls={settingsId} aria-expanded={settings} onClick={() => setSettings(!settings)}><Settings2 size={18} /></button>{settings && <div id={settingsId} className="table-config__popover"><span id={`${settingsId}-label`}>显示玩家头像</span><button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => setAvatars(value => !value)}><span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span></button></div>}</div>
+      </div></div>
+      <Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} />
+    </div>
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位圆环">
     <div className="seat-ring" style={ringStyle}>
       {(grimoire?.seats ?? snapshot.seats).map((seat, index) => {
@@ -109,12 +120,16 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
       })}
     </div>
     </div>
-    <div className="table-legend"><span><i className="legend-dot" />存活</span><span><i className="legend-dot legend-dot--dead" />死亡</span><span><WifiOff size={12} />断线</span><span>1 号为起点，顺时针就座</span></div>
   </div>;
 }
 
-export function ScriptInfo({ snapshot, selection, choose }: { snapshot: RoomSnapshot; selection: Selection | null; choose(id: string): void }) {
-  const script = scriptById(snapshot.scriptId); const [collapsed, setCollapsed] = useState<string[]>([]);
+export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, onToggleCategory }: { snapshot: RoomSnapshot; selection: Selection | null; choose(id: string): void; collapsedCategories?: Category[]; onToggleCategory?(category: Category): void }) {
+  const script = scriptById(snapshot.scriptId); const [localCollapsed, setLocalCollapsed] = useState<Category[]>([]);
+  const collapsed = collapsedCategories ?? localCollapsed;
+  const toggleCategory = (category: Category) => {
+    if (onToggleCategory) onToggleCategory(category);
+    else setLocalCollapsed(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category]);
+  };
   const groupId = useId();
   if (!script) return <div className="game-empty"><CircleHelp size={36} /><h3>剧本尚未选定</h3><p>说书人选定剧本后，角色、能力与夜晚顺序将在这里展开。</p></div>;
   const roles = ROLES.filter(role => script.roles.includes(role.id));
@@ -129,7 +144,7 @@ export function ScriptInfo({ snapshot, selection, choose }: { snapshot: RoomSnap
       const closed = collapsed.includes(category);
       const contentId = `${groupId}-${category}`;
       return <section className="role-group" key={category}>
-        <button className="role-group__title" id={`${contentId}-title`} aria-controls={contentId} aria-expanded={!closed} onClick={() => setCollapsed(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category])}><span>{CATEGORY_NAMES[category]}<small>{roles.filter(role => role.category === category).length}</small></span><ChevronDown size={16} aria-hidden="true" /></button>
+        <button className="role-group__title" id={`${contentId}-title`} aria-controls={contentId} aria-expanded={!closed} onClick={() => toggleCategory(category)}><span>{CATEGORY_NAMES[category]}<small>{roles.filter(role => role.category === category).length}</small></span><ChevronDown size={16} aria-hidden="true" /></button>
         <div id={contentId} className={`role-group__content${closed ? ' role-group__content--collapsed' : ''}`} role="region" aria-labelledby={`${contentId}-title`} aria-hidden={closed} inert={closed}>
           <div className="role-group__clip"><div className="role-group__roles">{roles.filter(role => role.category === category).map(card)}</div></div>
         </div>

@@ -425,7 +425,7 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
     const me = self();
     switch (command.type) {
       case 'script': host(); setup(); requireThat(scriptById(command.id ?? ''), '请选择有效剧本'); state.scriptId = command.id!; state.seats.forEach(item => { delete item.presetRole; delete item.presetPerceivedRole; }); break;
-      case 'addSeat': host(); setup(); requireThat(state.seats.length < 15, '已达最大人数上限（15 人）'); state.seats.push({ ...blankSeat(state.seats.length), id: uid() }); state.seats.forEach(item => { delete item.presetRole; delete item.presetPerceivedRole; }); break;
+      case 'addSeat': host(); setup(); requireThat(state.seats.length < 15, '已达最大人数上限（15 人）'); state.seats.push({ ...blankSeat(state.seats.length), id: uid() }); break;
       case 'removeSeat': host(); setup(); requireThat(state.seats.length > 5, '已达最小人数下限（5 人）'); state.seats = state.seats.filter(item => item.id !== command.id).map((item, i) => ({ ...item, number: i + 1, presetRole: undefined, presetPerceivedRole: undefined })); break;
       case 'removePlayer': { host(); setup(); const target = seat(command.id); requireThat(target); target.playerId = undefined; target.name = undefined; break; }
       case 'sit': { setup(); requireThat(room.viewer === 'player', '观众不能落座'); requireThat(!me, '你已落座，请先离开当前座位'); const target = seat(command.id); requireThat(target && !target.playerId, '该座位已有人落座'); target.playerId = room.profile.id; target.name = room.profile.displayName; target.avatar = room.profile.avatar; log(`${target.name}坐在了${target.number}号座位。`, '入座'); break; }

@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Check, ChevronDown, CircleAlert, Info, LogOut, UserRound, X } from 'lucide-react';
+import { ChevronDown, LogOut, UserRound, X } from 'lucide-react';
 import type { UserProfile } from './types';
-import { haptic } from './feedback';
 
 export function Field({ label, error, hint, children }: {
   label: string; error?: string; hint?: string; children: ReactNode;
@@ -104,23 +103,9 @@ export function AppHeader({ profile, onHome, onProfile, onLogout }: {
   </header>;
 }
 
-export function useToast() {
-  const [current, setCurrent] = useState<{ message: string; tone: 'success' | 'error' | 'info'; id: number } | null>(null);
-  const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const counter = useRef(0);
-  useEffect(() => () => clearTimeout(timeout.current), []);
-  function notify(message: string, tone: 'success' | 'error' | 'info' = 'info') {
-    if (tone !== 'info') haptic(tone);
-    clearTimeout(timeout.current);
-    setCurrent({ message, tone, id: ++counter.current });
-    timeout.current = setTimeout(() => setCurrent(null), tone === 'error' ? 5000 : 3000);
-  }
-  const toast = <div className="toast-region" aria-live="polite" aria-atomic="true">
-    {current && <div className={`toast toast--${current.tone}`} key={current.id} role={current.tone === 'error' ? 'alert' : 'status'}>
-      {current.tone === 'success' ? <Check size={19} /> : current.tone === 'error' ? <CircleAlert size={19} /> : <Info size={19} />}
-      <span>{current.message}</span>
-      <button type="button" className="icon-button" aria-label="关闭提示" onClick={() => setCurrent(null)}><X size={17} /></button>
-    </div>}
-  </div>;
-  return { notify, toast };
-}
+// Toasts are disabled globally. Keep the callback contract used by existing actions.
+const disabledToast = {
+  notify(_message: string, _tone: 'success' | 'error' | 'info' = 'info') {},
+  toast: null,
+};
+export function useToast() { return disabledToast; }

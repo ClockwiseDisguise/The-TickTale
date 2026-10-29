@@ -8,13 +8,14 @@
   --surface-raised: #2c4057;
   --surface-hover: #354f67;
   --line: #43576d;
-  --text: #edf0f5;
-  --muted: #becbda;
-  --subtle: #a9bbce;
-  --gold: #d6b678;
-  --gold-bright: #f4d999;
-  --phase-light: #bcd8ef;
-  --blue: #aacded;
+  --text: #fffaf0;
+  --muted: #d5e7f7;
+  --subtle: #b8d7ee;
+  --gold: #ffd071;
+  --gold-bright: #ffe6a6;
+  --gold-soft: #c29349;
+  --phase-light: #d4ecff;
+  --blue: #b0dfff;
   --danger: #f4b2a4;
   --success: #a5d9c3;
   --teal: #49797d;
@@ -81,7 +82,7 @@
 .game-app[data-sky] .seat-name em { color: var(--muted); }
 .game-app[data-sky] .seat-role--outsider { color: var(--success); }
 .game-app[data-sky] .queue-item .queue-target { color: var(--success); }
-.game-app[data-sky] :is(.queue-item--active, .script-choice.is-selected, .script-role--selected, .script-role--eligible:hover) { background: var(--surface-raised); color: var(--gold-bright); border-color: var(--gold); }
+.game-app[data-sky] :is(.queue-item--active, .script-choice.is-selected) { background: var(--surface-raised); color: var(--gold-bright); border-color: var(--gold); }
 .game-app[data-sky] .queue-number { background: var(--surface-soft); color: var(--gold-bright); }
 .game-app[data-sky] .chat-message--mine p { background: color-mix(in srgb, var(--surface) 78%, var(--teal)); }
 .game-app[data-sky] :is(.modal, .account-menu__panel, .table-config__popover) { background: var(--surface); color: var(--text); border-color: var(--line); }

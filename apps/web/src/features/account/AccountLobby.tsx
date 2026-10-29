@@ -18,8 +18,9 @@ function saveSession(profile: UserProfile) { try { browserStorage()?.setItem(SES
 function pendingVerification(): PendingVerification | null { try { return JSON.parse(browserStorage()?.getItem(PENDING_KEY) ?? 'null') as PendingVerification | null; } catch { return null; } }
 function hashPage(): AccountPage | undefined { const candidate = location.hash.slice(1).split('?')[0] as AccountPage; return pages.includes(candidate) ? candidate : undefined; }
 
-export function AccountLobby({ onEnterRoom, initialPage }: { onEnterRoom: (room: RoomEntry) => void; initialPage?: 'lobby' | 'profile' }) {
+export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initialPage }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; initialPage?: 'lobby' | 'profile' }) {
   const [profile, setProfile] = useState<UserProfile | null>(readSessionProfile);
+  useEffect(() => { if (profile) onPrepareRoom?.(); }, [profile?.id, onPrepareRoom]);
   const [page, setPage] = useState<AccountPage>(() => { const desired = initialPage === 'profile' ? 'profile' : hashPage() ?? initialPage ?? 'lobby'; return protectedPages.includes(desired) && !readSessionProfile() ? 'login' : readSessionProfile() && ['login', 'register'].includes(desired) ? 'lobby' : desired; });
   const [service] = useState(() => createDemoTransport({ storage: browserStorage() }));
   const [pending, setPending] = useState<PendingVerification | null>(pendingVerification);
@@ -34,6 +35,7 @@ export function AccountLobby({ onEnterRoom, initialPage }: { onEnterRoom: (room:
   const firstRender = useRef(true);
 
   function navigate(next: AccountPage, replace = false) {
+    onNavigateAway?.();
     const target = protectedPages.includes(next) && !profile ? 'login' : next;
     if (target === 'login' && next !== 'login') intendedPage.current = next;
     if (target === 'identity' && activeRoom) { setResumePrompt(true); return; }
@@ -56,7 +58,7 @@ export function AccountLobby({ onEnterRoom, initialPage }: { onEnterRoom: (room:
     catch { notify('退出原房间失败，请稍后重试', 'error'); }
     finally { setLeaving(false); }
   }
-  function logout(broadcast = true) { browserStorage()?.removeItem(SESSION_KEY); setProfile(null); setActiveRoom(null); setLogoutStep(0); setPage('login'); history.replaceState({ accountPage: 'login' }, '', '#login'); if (broadcast) channelRef.current?.postMessage('logout'); }
+  function logout(broadcast = true) { onNavigateAway?.(); browserStorage()?.removeItem(SESSION_KEY); setProfile(null); setActiveRoom(null); setLogoutStep(0); setPage('login'); history.replaceState({ accountPage: 'login' }, '', '#login'); if (broadcast) channelRef.current?.postMessage('logout'); }
   useEffect(() => {
     if (firstRender.current) { firstRender.current = false; history.replaceState({ accountPage: page }, '', `#${page}`); }
     const onPop = () => { if (location.hash.startsWith('#room/')) return; const next = hashPage() ?? 'lobby'; const authenticated = !!readSessionProfile(); if (protectedPages.includes(next) && !authenticated) { intendedPage.current = next; setPage('login'); history.replaceState({ accountPage: 'login' }, '', '#login'); } else if (authenticated && ['login', 'register'].includes(next)) { setPage('lobby'); history.replaceState({ accountPage: 'lobby' }, '', '#lobby'); } else setPage(next); };

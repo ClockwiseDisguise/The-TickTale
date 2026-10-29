@@ -64,6 +64,26 @@ it('requires the storyteller to configure an eligible drunk perception before di
   expect(() => adapter.dispatch({ type: 'presetDrunkRole', id, text: 'Slayer' })).toThrow();
 });
 
+it('preserves existing presets and drunk perception when adding a blank seat, including after reload', () => {
+  const adapter = setup(['Drunk', 'Monk', 'Empath', 'Chef', 'Poisoner', 'Imp'], false);
+  adapter.dispatch({ type: 'presetDrunkRole', id: 's1', text: 'Washerwoman' });
+  const before = host(adapter);
+  adapter.dispatch({ type: 'addSeat' });
+  const after = host(adapter);
+  expect(after.seats).toHaveLength(7);
+  expect(after.seats.slice(0, 6)).toEqual(before.seats);
+  expect(after.secretSeats.slice(0, 6)).toEqual(before.secretSeats);
+  expect(after.seats[6]).toMatchObject({ number: 7, playerId: undefined });
+  expect(after.secretSeats[6]?.presetRole).toBeUndefined();
+  expect(after.secretSeats[6]?.presetPerceivedRole).toBeUndefined();
+  expect(after.distribution?.current).toEqual({ townsfolk: 3, outsider: 1, minion: 1, demon: 1 });
+  expect(after.distribution?.target).toEqual({ townsfolk: 5, outsider: 0, minion: 1, demon: 1 });
+  expect(() => adapter.dispatch({ type: 'distribute' })).toThrow();
+  const restored = createDemoAdapter(room);
+  expect(host(restored).secretSeats.slice(0, 6)).toEqual(before.secretSeats);
+  expect(() => restored.dispatch({ type: 'preset', id: after.seats[6]!.id, text: 'Monk' })).toThrow('已经分配');
+});
+
 it('invalidates a drunk perception when it becomes an in-play role', () => {
   const adapter = setup(['Drunk', 'Monk', 'Empath', 'Chef', 'Poisoner', 'Imp'], false); const seats = host(adapter).seats;
   adapter.dispatch({ type: 'presetDrunkRole', id: seats[0]!.id, text: 'Washerwoman' });

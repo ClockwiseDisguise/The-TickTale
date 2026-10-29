@@ -81,3 +81,23 @@ it('does not let an unsupported or blocked vibration API interrupt an action', (
   Object.defineProperty(navigator, 'vibrate', { configurable: true, value: () => { throw new Error('blocked'); } });
   expect(() => haptic('error')).not.toThrow();
 });
+
+it('keeps the panel surface opaque and animates only its contents when switching tabs', () => {
+  const targets: HTMLElement[] = [];
+  const animate = vi.fn(function (this: HTMLElement) {
+    targets.push(this);
+    return { cancel: vi.fn() };
+  });
+  Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate });
+  try {
+    render(<Harness />);
+    const input = screen.getByLabelText('草稿');
+    const panel = input.parentElement!;
+    fireEvent.click(screen.getByRole('tab', { name: 'two' }));
+    expect(targets).not.toContain(panel);
+    expect(targets).toEqual([input]);
+  } finally {
+    cleanup();
+    delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+  }
+});

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 
 /** The indicator moves independently; panels and their in-progress state stay mounted. */
@@ -42,17 +42,17 @@ export function MotionTabs({ activeKey, label, className = '', style, children }
   </div>;
 }
 
-/** No exit delay, DOM snapshots or key changes: selections/focus/scroll remain authoritative. */
+/** Keep the panel's surface opaque; only its live contents fade in before paint. */
 export function usePanelMotion(ref: RefObject<HTMLElement | null>, activeKey: string) {
   const previous = useRef(activeKey);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previous.current === activeKey) return;
     previous.current = activeKey;
     const element = ref.current;
     if (!element?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const animation = element.animate([{ opacity: .65 }, { opacity: 1 }], {
+    const animations = Array.from(element.children, child => child.animate([{ opacity: .65 }, { opacity: 1 }], {
       duration: 210, easing: 'cubic-bezier(.16, 1, .3, 1)',
-    });
-    return () => animation.cancel();
+    }));
+    return () => animations.forEach(animation => animation.cancel());
   }, [activeKey, ref]);
 }

@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App } from '../src/app/App';
+import { DEMO_PROFILE, SESSION_KEY } from '../src/features/account/demoTransport';
+
+const roomModule = vi.hoisted(() => {
+  let release!: () => void;
+  const ready = new Promise<void>(resolve => { release = resolve; });
+  return { ready, release };
+});
+vi.mock('../src/features/game/GameRoom', async importOriginal => {
+  await roomModule.ready;
+  return importOriginal();
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Reflect.deleteProperty(document, 'startViewTransition'); sessionStorage.clear(); history.replaceState({}, '', '/'); });
+
+it('keeps the lobby visible until the actual room module is ready, then enters without a loading-screen flash', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: DEMO_PROFILE, expiresAt: Date.now() + 60000 }));
+  history.replaceState({}, '', '#lobby');
+  render(<App />);
+  const enter = await screen.findByRole('button', { name: '体验说书人 · 首夜' });
+  fireEvent.click(enter);
+  expect(screen.getByRole('button', { name: '体验说书人 · 首夜' })).toBe(enter);
+  expect(location.hash).toBe('#lobby');
+  expect(screen.queryByText('正在打开钟楼…')).toBeNull();
+  await act(async () => { roomModule.release(); });
+  await waitFor(() => expect(screen.getByRole('heading', { name: '鸦影镇 · 今夜无眠' })).toBeTruthy());
+  expect(location.hash).toBe('#room/731204');
+  expect(screen.queryByText('正在进入房间…')).toBeNull();
+});
+
+it.each(['browser', 'lobby'] as const)('does not pull the user into a room after %s navigation during a pending visual transition', async navigation => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  let commit!: () => void;
+  let signalReady!: () => void;
+  const ready = new Promise<void>(resolve => { signalReady = resolve; });
+  Object.defineProperty(document, 'startViewTransition', { configurable: true, value: (update: () => void) => {
+    commit = update; signalReady(); return { finished: Promise.resolve() };
+  } });
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: DEMO_PROFILE, expiresAt: Date.now() + 60000 }));
+  history.replaceState({}, '', '#lobby');
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: '体验说书人 · 首夜' }));
+  await act(async () => { await ready; });
+  if (navigation === 'browser') act(() => { history.pushState({}, '', '#profile'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  else {
+    fireEvent.click(screen.getByRole('button', { name: '钟楼旅人，个人菜单' }));
+    fireEvent.click(screen.getByRole('button', { name: '个人主页' }));
+    fireEvent.click(screen.getByRole('button', { name: 'The TickTale，返回大厅' }));
+  }
+  act(() => { commit(); });
+  expect(location.hash).toBe(navigation === 'browser' ? '#profile' : '#lobby');
+  expect(screen.queryByRole('heading', { name: '鸦影镇 · 今夜无眠' })).toBeNull();
+});
