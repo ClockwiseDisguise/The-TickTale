@@ -2,6 +2,55 @@ import type { GameId } from './ids.js';
 import type { Phase } from './phase.js';
 import type { Player } from './player.js';
 import type { GameLog } from '../log/game-log.js';
+import type { GameVerdict } from '../plugin/hooks.js';
+
+/** 对局是否还在进行（Architecture.md §9「引擎命令面与阶段推进」第 4 条）。 */
+export type GameStatus = 'running' | 'ended';
+
+/**
+ * 开局设置在对局开始那一刻的快照。
+ *
+ * 房间层在大厅里定好，`start()` 随座位表交给引擎；此后不再改变，与座位表
+ * 一样冻结（ProjectStructure.md §15-9）。投影层按它决定旁观者能看到多少。
+ */
+export interface GameSetup {
+  /** 旁观者可见性：`public` 仅公开信息，`storyteller` 全部真相。 */
+  readonly spectatorVisibility: 'public' | 'storyteller';
+}
+
+/**
+ * 一条已走完计票的提名。
+ *
+ * 发起与被提名的座位都记在这里：每人每天只能发起一次、只能被提名一次，
+ * 查重靠它，不另存名单。逐票明细按 Architecture.md §5 在指针经过时逐条
+ * 落公开日志，这里只留结论，不重复存票。
+ */
+export interface NominationRecord {
+  /** 发起提名的座位。 */
+  readonly nominator: number;
+  /** 被提名的座位。 */
+  readonly nominee: number;
+  /**
+   * 计票结论。通过条件是赞成票不少于存活玩家数的一半、且不与其他人并列
+   * 最多（Architecture.md §5）。记录只在投票走完、命令提交时落定，所以
+   * 不会出现"投票中"的空结论。
+   */
+  readonly result: 'passed' | 'rejected';
+}
+
+/**
+ * 白天进行中的权威进度（Architecture.md §9「引擎命令面与阶段推进」第 3 条）。
+ *
+ * 只装当天还没沉淀进日志的进度：已走完的提名与待处决项。放在 `GameState`
+ * 里而不是引擎实例内存，重启重放后白天走到哪一步都还在。进入下一天时清空。
+ * 投票进行中的实时票态是会话状态，不在这里（Architecture.md §5）。
+ */
+export interface DayState {
+  /** 今天的提名记录，按发起顺序。 */
+  nominations: NominationRecord[];
+  /** 已通过计票、等待处决的座位；没有等待项时为 null。 */
+  pendingExecution: number | null;
+}
 
 /**
  * 一局游戏的"真账本"，只有服务端拿着。
@@ -18,6 +67,9 @@ export interface GameState {
   /** 所有入座的玩家，按座位排好，死人也留在里面。 */
   readonly players: Player[];
 
+  /** 开局设置快照，开局时定下、整局不变。 */
+  readonly setup: GameSetup;
+
   /** 现在是夜晚还是白天。 */
   phase: Phase;
 
@@ -29,6 +81,21 @@ export interface GameState {
    * 所以：白天时它就是正在过的这一天；夜晚时它是"这一夜算第几天"。
    */
   dayNumber: number;
+
+  /**
+   * 对局是否还在进行。检查点拿到胜负结论时由 `running` 翻到 `ended`，
+   * 此后写命令一律拒绝（Architecture.md §9 第 4 条）。
+   */
+  status: GameStatus;
+
+  /**
+   * 终局结论；对局进行中为 null。与 `status === 'ended'` 同步写入 ——
+   * 不会出现已结束却还没有结论的状态。
+   */
+  verdict: GameVerdict | null;
+
+  /** 白天进行中的进度；夜晚时是空的，进入白天时清空重来。 */
+  dayState: DayState;
 
   /**
    * 对局行动日志（Logging.md §2）：游戏里"谁做了什么、谁得知了什么"的

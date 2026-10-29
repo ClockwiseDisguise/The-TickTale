@@ -22,8 +22,12 @@ function state(phase: Phase, dayNumber: number, players: Player[] = []): GameSta
   return {
     gameId: 'game-1' as GameId,
     players,
+    setup: { spectatorVisibility: 'public' },
     phase,
     dayNumber,
+    status: 'running',
+    verdict: null,
+    dayState: { nominations: [], pendingExecution: null },
     log: { entries: [], sealed: false },
   };
 }

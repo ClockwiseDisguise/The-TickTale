@@ -3,7 +3,13 @@ export type { Alignment, Team } from './domain/alignment.js';
 export type { Phase } from './domain/phase.js';
 export type { Role, RoleId } from './domain/role.js';
 export type { Player } from './domain/player.js';
-export type { GameState } from './domain/game-state.js';
+export type {
+  DayState,
+  GameSetup,
+  GameState,
+  GameStatus,
+  NominationRecord,
+} from './domain/game-state.js';
 export { alivePlayers, findPlayer, isFirstNight } from './domain/game-state.js';
 export type { GameLogEntry, LogSource, LogVisibility } from './log/log-entry.js';
 export type { GameLog, LogEntryInput } from './log/game-log.js';

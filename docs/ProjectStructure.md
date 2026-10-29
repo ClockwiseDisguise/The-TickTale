@@ -62,7 +62,7 @@ packages/core/
 │  ├─ index.ts                     # 主出口；测试工具经 ./testing 子路径导出，其余禁止跨包深层导入
 │  │
 │  ├─ engine/
-│  │  ├─ game-engine.ts            # 门面：start() / dispatch() / view()；dispatch 返回 Promise、内部不排队，串行性由房间队列保证
+│  │  ├─ game-engine.ts            # 门面：start() / dispatch() / view()；dispatch 返回 Promise、内部不排队，串行性由房间队列保证（本阶段无 view()，dispatch 返回 CommandResult，见 Architecture.md §9「引擎命令面与阶段推进」）
 │  │  ├─ game-loop.ts              # 夜晚 → 白天 → 死亡结算 → 胜负检查
 │  │  ├─ phase-machine.ts          # 阶段迁移与不变量
 │  │  ├─ command.ts                # 玩家 / 说书人 / 系统命令的类型与校验
@@ -149,13 +149,13 @@ packages/core/
 │  │  ├─ game-log.ts              # GameLog 聚合：appendLogEntry 盖 seq / day / phase 戳（唯一写入口）、sealLog 封卷
 │  │  └─ log-view.ts              # LogViewer + visibleLogEntries：按查看者过滤 / afterSeq 增量 / 封卷全员放行
 │  │
-│  ├─ view/                        # 信息隔离边界
+│  ├─ view/                        # 信息隔离边界（下一阶段；本阶段宿主按 GameState 快照渲染，见 Architecture.md §9）
 │  │  ├─ public-view.ts
 │  │  ├─ player-view.ts
 │  │  ├─ storyteller-view.ts
 │  │  └─ projector.ts              # 真相 → 按查看者裁剪的投影；旁观者按开局设置取公开视图或说书人视图
 │  │
-│  ├─ events/
+│  ├─ events/                      # 领域事件流（下一阶段；本阶段 dispatch 只返回 CommandResult）
 │  │  ├─ domain-event.ts
 │  │  ├─ event-log.ts
 │  │  └─ event-factory.ts
@@ -702,7 +702,7 @@ core 在 dispatch() 内挂起，等待 DecisionGateway
 5. `dist/` 应从版本库移除并加入 `.gitignore`。
 6. 测试与源码同包放置；规则判例放在 `core/src/testing/rule-cases`。
 7. 角色文件是独立插件，行动值（order / firstNightOrder）由插件自己声明；`CharacterSkills.md`「行动顺序」表是跨角色的全局参照，与插件声明的一致性由 `characters` 包的镜像测试强制（名称、槽位数值逐项比对），而不是写死在执行器里。
-8. 人类说书人的决策可能跨越数分钟甚至进程重启：待决策由房间层在挂起时持久化，答案按 `decisionId` 旁路注入并只唤醒原 `dispatch()`，不直接写状态；未完成的命令不提交领域事件，重启后按事件日志确定性重放。
+8. 人类说书人的决策可能跨越数分钟甚至进程重启：待决策由房间层在挂起时持久化，答案按 `decisionId` 旁路注入并只唤醒原 `dispatch()`，不直接写状态；未完成的命令不提交领域事件，重启后按事件日志确定性重放。本阶段先以 `dispatch()` 返回的 `CommandResult` 与权威状态快照替代领域事件（`events/` 未落地，见 Architecture.md §9「引擎命令面与阶段推进」第 5 条）；日志与决策 id 已按稳定戳记，事件流补齐后沿用同一批写点。
 9. 座位序是能力语义的一部分（共情者数邻居、`choose` 候选按座位序）：对局开始后座位冻结，调整座位只发生在大厅；房主 / 说书人 / 旁观者是房间角色，不进入 `core`——引擎只接收座位表与开局设置（含旁观者可见性）。座位号即局内身份：开局后**永不重排**，事件 / 决策 / 跨层引用一律以座位号为键；中途的人事变化（顶替、离开）只体现为房间层 account↔seat 绑定的变更，core 不感知；将来若旅行者需在圈中入座，以新增座位号 + 圈序结构表达邻接，绝不重排既有座位号。
 
 ## 16. CI 与质量门禁

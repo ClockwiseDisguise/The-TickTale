@@ -820,6 +820,17 @@ const general: CharacterPlugin = {
 };
 ```
 
+### 引擎命令面与阶段推进（已拍板 2026-10-29，随 game-engine 落地）
+
+`packages/core/engine/` 目前只有上下文工厂；`game-engine.ts` / `game-loop.ts` / `phase-machine.ts` / `command.ts` / `game-options.ts` 开工前先把下面六条定死，作为它们的验收前提。
+
+1. **首批命令面**：`enterDay`、`enterNight`、`nominate`、`endNominations`、`publicClaim`、`storytellerKill`、`forceEnd`，加门面入口 `start()`。命令在 `command.ts` 收窄成 `Command` 联合（操作者 + 载荷），`dispatch()` 返回 `Promise<CommandResult>`；纯查询与聊天不进命令面。投票不单设命令：指针计票由 `voting.ts` 在提名后为整圈座位一次性开立决策点完成（§5）。
+2. **阶段只由说书人命令推进**：`start()` 初始化并跑完首夜；之后 `enterDay`（夜晚结算 → `dawn` 检查点 → `onDawn` 分发 → 白天）与 `enterNight`（`dusk` 检查点 → `onDusk` 分发 → 下一夜）是唯一的昼夜切换入口。阶段机只校验迁移合法与不变量（`nightNumber = dayNumber + 1`、首夜 = `phase === 'night'` 且 `dayNumber === 0`），不替说书人决定时机。
+3. **白天运行状态进 `GameState.dayState`**：当天已发起 / 已被提名的座位、提名记录与计票、待处决项都是权威状态，不放在引擎实例内存里 —— 重启重放后白天进度不丢。`GameState` 同时补齐 `status` / `verdict`（第 4 条）与开局设置快照（`game-options.ts`）。
+4. **终局行为**：`GameState.status: 'running' | 'ended'` 与 `verdict`；任一检查点拿到结论即写入、`sealLog`、`gateway.close()`，此后 `dispatch()` 拒绝一切后续写命令（宿主仍可读状态快照）。`forceEnd` 走 `manual` 检查点，等价于说书人宣布结束。
+5. **本阶段不做领域事件流与 `view()`**：`dispatch()` 只返回 `CommandResult`（本次写入的日志 `seq`、检查点结论等），宿主按 `GameState` 快照与 `log` 自行渲染；`events/` 与 `view/` 投影留到下一阶段。这是对 `ProjectStructure.md` §15-8 目标形态的**刻意延后**，不是取消：日志与决策 id 已按稳定戳记，事件流落地后从同一批写点派生，重放路径不变。
+6. **首夜爪牙 / 恶魔互认由恶魔的首夜行动实现**：引擎不内置"首夜通报爪牙名单"的调度步骤；恶魔插件在 `hooks.onFirstNight` 里自行询问说书人并用 `ctx.learn` 送达，引擎只负责把首夜与其他夜晚一样跑起来。原提案的引擎内置调度在拍板时被这一条取代。
+
 ---
 
 ## 10. 一次完整回合的走查
