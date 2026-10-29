@@ -829,8 +829,20 @@ const general: CharacterPlugin = {
 2. **阶段只由说书人命令推进**：`start()` 初始化并跑完首夜；之后 `enterDay`（夜晚结算 → `dawn` 检查点 → `onDawn` 分发 → 白天）与 `enterNight`（`dusk` 检查点 → `onDusk` 分发 → 下一夜）是唯一的昼夜切换入口。阶段机只校验迁移合法与不变量（`nightNumber = dayNumber + 1`、首夜 = `phase === 'night'` 且 `dayNumber === 0`），不替说书人决定时机。
 3. **白天运行状态进 `GameState.dayState`**：当天已发起 / 已被提名的座位、提名记录与计票、待处决项都是权威状态，不放在引擎实例内存里 —— 重启重放后白天进度不丢。`GameState` 同时补齐 `status` / `verdict`（第 4 条）与开局设置快照（`game-options.ts`）。
 4. **终局行为**：`GameState.status: 'running' | 'ended'` 与 `verdict`；任一检查点拿到结论即写入、`sealLog`、`gateway.close()`，此后 `dispatch()` 拒绝一切后续写命令（宿主仍可读状态快照）。`forceEnd` 走 `manual` 检查点，等价于说书人宣布结束。
-5. **本阶段不做领域事件流与 `view()`**：`dispatch()` 只返回 `CommandResult`（本次写入的日志 `seq`、检查点结论等），宿主按 `GameState` 快照与 `log` 自行渲染；`events/` 与 `view/` 投影留到下一阶段。这是对 `ProjectStructure.md` §15-8 目标形态的**刻意延后**，不是取消：日志与决策 id 已按稳定戳记，事件流落地后从同一批写点派生，重放路径不变。
+5. **本阶段不做领域事件流与引擎 `view()` 门面**：`dispatch()` 只返回 `CommandResult`（本次写入的日志 `seq`、检查点结论等），`events/` 仍留到下一阶段。独立的 `core/view/projector.ts` 已提前落地，宿主可对已提交的 `GameState` 调用 `projectGameView`，不用等引擎门面；原始真相快照仍不得直接发给客户端。日志与决策 id 已按稳定戳记，事件流落地后从同一批写点派生，重放路径不变。
 6. **首夜爪牙 / 恶魔互认由恶魔的首夜行动实现**：引擎不内置"首夜通报爪牙名单"的调度步骤；恶魔插件在 `hooks.onFirstNight` 里自行询问说书人并用 `ctx.learn` 送达，引擎只负责把首夜与其他夜晚一样跑起来。原提案的引擎内置调度在拍板时被这一条取代。
+
+### 独立视图投影（首轮已实现）
+
+`projectGameView(state, viewer, options?)` 是同步纯函数，不执行登记钩子、不创建决策，也不改真相。查看者由已认证宿主构造：`{ kind: 'storyteller' }`、`{ kind: 'player', seat }`、`{ kind: 'spectator' }`；不存在的玩家座位或无效查看者抛 `GameProjectionError`。旁观者只按开局 `setup.spectatorVisibility` 选择公开或说书人数据，不能自报 `fullTruth`。全真相旁观者拿到 `kind: 'storyteller'` 的数据形状，该字段不授予房间操作权限。
+
+- **公共部分**：局号、昼夜/天数、终局状态/结论、座位、已完成的 `dayState`（含提名定格后的赞成票数）与日志。公共座位不带真实身份、病状态或真实剩余票数。开局座位按存活初始化，公开生死只消费完整日志里的 `public/deathAnnounced`、`public/revivalAnnounced`（载荷均为 `{ seat }`）；未公告的真实死亡、复活不会提前改变桌面标记。日志不能截断到某个 seq 后再交给投影器，否则会丢失公开生死的历史。
+- **玩家部分**：公共部分加 `self`。身份取 `options.playerKnowledge: ReadonlyMap<number, PlayerKnownIdentity>` 中本人座位，未提供为 `null`；既不回退到真实角色/阵营，也不用登记层的答案冒充认知身份。宿主须在发牌、告知换角等送达点维护并持久化这份知识快照；酒鬼/疯子等的认知规则由送达方决定。普通醉毒不改变已送达身份。
+- **说书人部分**：每座的真实生死、角色、阵营、剩余票与 `statusOf` 推导的醉毒标记；无限票在视图中编码为 `'unlimited'`，避免 JSON 将 `Infinity` 变为 `null`。不套登记规则。
+
+所有固定字段按白名单构造，返回容器与日志载荷深复制，快照与权威状态互不影响；日志载荷须可被 `structuredClone` 复制，可见性仍由写侧纪律保证。`afterSeq` 只裁剪本次输出的日志，不影响公开生死重建。封卷沿用日志全员放行规则，不自动改变座位视图的字段或 `kind`；封卷和权限变化后，宿主应不带 `afterSeq` 拉完整快照以补齐此前不可见的历史日志。
+
+这轮没有接引擎门面、protocol 游戏 DTO、WS 广播、待决策或实时投票会话。宿主只对已提交快照投影；命令进行中的临时状态与 `DecisionGateway.pending()` 的权限裁剪仍归宿主。
 
 ---
 

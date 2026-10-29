@@ -129,12 +129,14 @@ export function sealLog(log: GameLog): void;
 | 公开声明分发 | `publicClaim { seat, claim }` | public | **已具备**：白天总线在分发前落账 |
 | 提名 / 逐票 / 计票结果 | `nomination { nominator, nominee }`、`vote { voter, nominee, inFavor }`、`voteResult { nominee, votes, result, tied }` | public | **已具备**：`day/nomination.ts` 经总线落提名条目，`day/voting.ts` 在指针定格时逐票落账 |
 | 死亡宣布（黎明宣布夜死、处决即刻） | `deathAnnounced { seat }` | public | 处决即刻**已具备**（`day/execution.ts` 为处决与连锁死亡逐条落账）；黎明宣布随 game-loop |
+| 复活公开宣布 | `revivalAnnounced { seat }` | public | 随宿主公开复活动作落地；与死亡公告对称 |
 | 处决公告、入夜 / 天亮 | `execution { seat }` 及其余阶段条目 | public | 处决公告**已具备**（白天总线）；入夜 / 天亮随 game-loop |
 | 登记裁定（可选） | `registration { ... }` | storyteller | 随 `perception/perceive-resolver.ts` 落地 |
 
 两点设计说明：
 
 - **死亡双轨**。死亡落实时管道只写一条 storyteller 条目（带机制 tags，说书人实时可见）；玩家的公开"死亡记录"由**宣布动作**另写一条 public 条目——夜里死了人，天亮宣布才对玩家可见。这样"日志显示新死亡"不会把夜里的死讯提前漏给查日志的玩家，与《染·钟楼谜团》"黎明宣布死亡"的信息结构一致。
+- **公开生死投影**。`projectGameView` 按完整日志顺序折叠 `public/deathAnnounced`、`public/revivalAnnounced`，开局座位默认存活；私密 `death` / `revival` 不改变公开标记。公告载荷的座位必须存在，否则抛 `GameProjectionError`。宣布死亡/复活的宿主必须写对应公告，仅改变 `Player.alive` 不会更新公开视图。
 - **`learn` 自动记录**。引擎在拼 `PluginContext` 时包一层 `learn`：每次送达都追加一条 player(self) 条目，载荷就是 `LearnQuery` 原样。理由："玩家查看自己的行动"最完整的形态包含"收到过什么"，而逐个角色的插件手动 `log` 一定会漏；上下文构建是唯一咽喉点，一处包装全场生效。与状态修饰层（Architecture.md §7）的交互天然正确：醉酒/中毒玩家的 `learn` 被装饰器替换后，**实际送达的假信息**才是被记录的那条——对局日志记录"玩家视角发生了什么"，真假对照的真值时间线归 history。
 
 ### 2.4 写入面（二）：插件的 `ctx.log`
@@ -196,7 +198,9 @@ export function visibleLogEntries(
 4. 旁观者 → `fullTruth: true` 等同说书人视图；否则仅 `public`。`fullTruth` 来自开局设置里的旁观者可见性（ProjectStructure.md §6），由宿主映射进 `LogViewer`——core 只认查看者形状，不认房间角色。
 5. `afterSeq` → 只返回 `seq > afterSeq` 的条目，用于断线恢复与增量拉取（对齐 `communication/reliability/resume.ts` 的"从最后序号恢复"）。
 
-投影集成：`core/view/projector.ts` 组装各视角视图时，把 `visibleLogEntries` 的结果作为视图的 `log` 段一并下发；WS 侧新条目按查看者扇出（`bridge/projection-broadcaster.ts`）。条目按可见性写就，DTO 就是条目本身，字段无需二次裁剪——公开条目里本来就只有公共信息。
+投影集成（首轮已实现）：`core/view/projector.ts` 用 `visibleLogEntries` 过滤后组装视图的 `log` 段，元数据按字段白名单复制、载荷用 `structuredClone` 深复制（载荷须可复制），返回对象不共享权威状态引用。条目的载荷语义不再裁剪，公开信息安全仍取决于写侧纪律。`GameViewer` 的旁观者不接受 `fullTruth` 参数，投影器从 `state.setup` 映射到 `LogViewer`。WS 扇出（`bridge/projection-broadcaster.ts`）仍待接线。
+
+`afterSeq` 只过滤输出日志；投影器仍读完整日志重建公开生死。封卷后可见性扩大，若沿用封卷前的游标，会遗漏此前被过滤的旧私密条目；封卷或权限变化后宿主应请求完整快照（不带 `afterSeq`）。
 
 ### 2.6 持久化与复盘
 

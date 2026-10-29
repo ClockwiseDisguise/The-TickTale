@@ -17,6 +17,23 @@ export { appendLogEntry, sealLog } from './log/game-log.js';
 export type { LogViewer, VisibleLogOptions } from './log/log-view.js';
 export { visibleLogEntries } from './log/log-view.js';
 export type {
+  GameViewFields,
+  PublicDayView,
+  PublicGameView,
+  PublicPlayerView,
+} from './view/public-view.js';
+export type {
+  PlayerGameView,
+  PlayerKnownIdentity,
+  PlayerSelfView,
+} from './view/player-view.js';
+export type {
+  StorytellerGameView,
+  StorytellerPlayerView,
+} from './view/storyteller-view.js';
+export type { GameProjectionOptions, GameView, GameViewer } from './view/projector.js';
+export { GameProjectionError, projectGameView } from './view/projector.js';
+export type {
   Malady,
   MaladyLayer,
   MaladyApplication,

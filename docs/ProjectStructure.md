@@ -149,11 +149,11 @@ packages/core/
 │  │  ├─ game-log.ts              # GameLog 聚合：appendLogEntry 盖 seq / day / phase 戳（唯一写入口）、sealLog 封卷
 │  │  └─ log-view.ts              # LogViewer + visibleLogEntries：按查看者过滤 / afterSeq 增量 / 封卷全员放行
 │  │
-│  ├─ view/                        # 信息隔离边界（下一阶段；本阶段宿主按 GameState 快照渲染，见 Architecture.md §9）
-│  │  ├─ public-view.ts
-│  │  ├─ player-view.ts
-│  │  ├─ storyteller-view.ts
-│  │  └─ projector.ts              # 真相 → 按查看者裁剪的投影；旁观者按开局设置取公开视图或说书人视图
+│  ├─ view/                        # 信息隔离边界（首轮已落地，独立于引擎门面；见 Architecture.md §9「独立视图投影」）
+│  │  ├─ public-view.ts            # 公共座位/白天进度/局面；生死只来自公开公告
+│  │  ├─ player-view.ts            # 本人已获知身份（宿主知识快照）；缺失时未知，不回退真相
+│  │  ├─ storyteller-view.ts       # 真实角色/阵营/生死/票数/醉毒；无限票编码为 unlimited
+│  │  └─ projector.ts              # projectGameView：同步纯函数、按查看者隔离、旁观权限取开局设置、独立快照
 │  │
 │  ├─ events/                      # 领域事件流（下一阶段；本阶段 dispatch 只返回 CommandResult）
 │  │  ├─ domain-event.ts
