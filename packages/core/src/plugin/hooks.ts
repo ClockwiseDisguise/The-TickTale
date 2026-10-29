@@ -1,4 +1,5 @@
 import type { DeathIntent, DeathTag } from '../death/death-intent.js';
+import type { Alignment } from '../domain/alignment.js';
 import type { RoleId } from '../domain/role.js';
 import type { PlayerStatus } from '../domain/status.js';
 import type { NightContext } from '../night/night-context.js';
@@ -166,8 +167,55 @@ export type AbilityLostTrigger = (
   event: AbilityLostEvent,
 ) => Promise<void>;
 
-export interface PassiveModifier {
-  /**
+/**
+ * 胜负判定的触发时机。只描述"这次判定由哪类事实触发"；具体是谁死了、谁被
+ * 处决，由插件在对应事件钩子里记进 `ctx.state`，判定时自己读。
+ *
+ * 取值与 Architecture.md §10「胜负判定的询问时机」的检查点表一一对应。
+ */
+export type WinCheckTrigger =
+  | 'death'
+  | 'execution'
+  | 'publicClaim'
+  | 'dawn'
+  | 'dusk'
+  | 'ability'
+  | 'manual';
+
+/**
+ * 一条胜负结论。`reason` 是稳定原因码（不是 UI 文案），由投影层翻译；
+ * 插件可以自定。
+ */
+export interface GameVerdict {
+  readonly winner: Alignment;
+  readonly reason: string;
+}
+
+export interface WinCheckEvent {
+  readonly trigger: WinCheckTrigger;
+  /** 链上此刻的结论：基础规则先给初值，前面的插件可以改写。 */
+  readonly current: GameVerdict | null;
+}
+
+/**
+ * 对当前局面给出胜负结论（Architecture.md §10 游戏结束检查）。
+ *
+ * 返回值：
+ * - `null`：没有意见，保持当前结论；
+ * - `GameVerdict`：改写当前结论（异端对调、圣徒被处决一类）；
+ * - `'defer'`：本次不结束游戏（主谋），立即终止本次判定、后续座位不再询问；
+ *   声明方负责在下次判定时给出结论。
+ *
+ * 宿主按座位序询问**所有**已注册角色，含死者 —— 胜负条件常常正是"我死了"
+ * 触发的，死者的插件要靠自己的 `ctx.state` 判断是否成立。拥有者醉/毒时不
+ * 询问（判词类静默能力不生效，Architecture.md §7）。
+ */
+export type WinConditionEvaluator = (
+  ctx: PluginContext,
+  event: WinCheckEvent,
+) => GameVerdict | 'defer' | null | Promise<GameVerdict | 'defer' | null>;
+
+export interface PassiveModifier {  /**
    * 返回 true，就是"这次杀不掉他"。
    *
    * 拥有者醉/毒时宿主不会询问，视为没有这条被动 —— 这是不需要玩家选择的
@@ -227,6 +275,9 @@ export interface CharacterHooks {
    * 一类的"可能被当作"由被查者自己的插件决定，需要裁定就问说书人。
    */
   readonly onPerceiveQuery?: PerceiveQueryResponder;
+
+  /** 胜负判定：基础规则先给结论，这里可以确认、改写或推迟（见上方类型注释）。 */
+  readonly winCondition?: WinConditionEvaluator;
 
   readonly passive?: PassiveModifier;
 }

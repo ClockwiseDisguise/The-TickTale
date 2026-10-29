@@ -169,6 +169,23 @@ describe('validateCharacterContract', () => {
     expect(codes(bad)).toEqual(['invalid-hook']);
   });
 
+  it('accepts winCondition without a night slot and rejects non-functions', () => {
+    const saint: CharacterPlugin = {
+      id: 'saint',
+      team: 'outsider',
+      hooks: {
+        winCondition: () => ({ winner: 'evil', reason: 'saint-executed' }),
+      },
+    };
+    expect(validateCharacterContract(saint).ok).toBe(true);
+
+    const bad = validateCharacterContract({
+      ...saint,
+      hooks: { winCondition: 'yes' },
+    });
+    expect(codes(bad)).toEqual(['invalid-hook']);
+  });
+
   it('rejects misspelled hooks and non-function hook values', () => {
     const typo = validateCharacterContract({
       ...washerwoman,

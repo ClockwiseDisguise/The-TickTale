@@ -100,6 +100,13 @@ export type {
   RoleChangeOptions,
 } from './rules/role-change.js';
 
+export { baseWinVerdict, evaluateWinCondition } from './rules/win-condition.js';
+export type {
+  WinConditionDeps,
+  WinConditionOutcome,
+  WinConditionRequest,
+} from './rules/win-condition.js';
+
 export {
   createStatusResolver,
   createTrueStatusResolver,
@@ -157,6 +164,10 @@ export type {
   PublicClaimEvent,
   StatusQueryEvent,
   StatusQueryResponder,
+  GameVerdict,
+  WinCheckEvent,
+  WinCheckTrigger,
+  WinConditionEvaluator,
 } from './plugin/hooks.js';
 export type {
   CharacterPlugin,

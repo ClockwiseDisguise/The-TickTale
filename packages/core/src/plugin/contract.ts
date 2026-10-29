@@ -24,6 +24,7 @@ const FUNCTION_HOOKS: readonly string[] = [
   'onDusk',
   'onStatusQuery',
   'onPerceiveQuery',
+  'winCondition',
 ];
 
 const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];

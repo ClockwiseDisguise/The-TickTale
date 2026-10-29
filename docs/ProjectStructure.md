@@ -66,7 +66,8 @@ packages/core/
 │  │  ├─ game-loop.ts              # 夜晚 → 白天 → 死亡结算 → 胜负检查
 │  │  ├─ phase-machine.ts          # 阶段迁移与不变量
 │  │  ├─ command.ts                # 玩家 / 说书人 / 系统命令的类型与校验
-│  │  └─ game-options.ts           # 开局设置：含说书人开局前选定的旁观者可见性
+│  │  ├─ game-options.ts           # 开局设置：含说书人开局前选定的旁观者可见性
+│  │  └─ context.ts                # 生产版 PluginContext 工厂：choose / storyteller / learn / kill / revive / query / log / 病操作接线
 │  │
 │  ├─ domain/
 │  │  ├─ ids.ts                    # 品牌类型 AccountId / RoomId / GameId；局内身份即座位号（不设 PlayerId），AccountId 为跨包共享词汇，映射在大厅
@@ -84,7 +85,7 @@ packages/core/
 │  │  ├─ hooks.ts                  # NightAction、DeathTrigger、AbilityLostTrigger、DayListener 等
 │  │  ├─ plugin-context.ts         # ctx：learn / log / choose / kill / revive / night / state
 │  │  ├─ plugin-registry.ts        # 注册表，按 id / 阵营 / 行动值查找
-│  │  ├─ plugin-state.ts           # usesRemaining 与角色私有状态
+│  │  ├─ plugin-state.ts           # 按座位持久的角色私有状态（换角色沿用，见 Architecture.md §11-2）
 │  │  └─ contract.ts               # 插件声明的运行时校验
 │  │
 │  ├─ night/                       # 对应 Architecture.md 第 4 节
@@ -137,8 +138,8 @@ packages/core/
 │  │  └─ fake-info.ts              # 假信息门槛 validateFakeInfo（learn）与假状态值门槛 fakeStatusSchema（status 查询）
 │  │
 │  ├─ rules/
-│  │  ├─ setup.ts                  # 阵营配比、[+1 外来者] 等设置调整
-│  │  ├─ win-condition.ts
+│  │  ├─ setup.ts                  # 阵营配比与设置调整校验；角色分发归房间层，core 只接收座位表与角色指派
+│  │  ├─ win-condition.ts          # 基础胜负兜底（恶魔全灭 / 仅剩两人）+ 插件 winCondition 钩子的链式汇聚
 │  │  ├─ role-change.ts            # 换角色宿主入口（已落地）：旧角色 onAbilityLost → 改写 Player.role → 回调夜晚重排
 │  │  ├─ traveler.ts
 │  │  └─ game-end.ts
