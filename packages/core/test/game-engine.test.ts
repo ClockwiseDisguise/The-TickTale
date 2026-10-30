@@ -151,7 +151,7 @@ describe('game engine', () => {
     expect(state.dayNumber).toBe(0);
     expect(state.status).toBe('running');
     expect(state.verdict).toBeNull();
-    expect(state.dayState).toEqual({ nominations: [], pendingExecution: null });
+    expect(state.dayState).toEqual({ nominations: [], pendingExecution: null, dayEnded: false });
     expect(nightRuns).toEqual([5]);
     expect(state.log.entries).toHaveLength(1);
     expect(state.log.entries[0]!.visibility).toEqual({ scope: 'player', seat: 5 });
@@ -261,7 +261,7 @@ describe('game engine', () => {
     ).rejects.toThrow('game has not started');
   });
 
-  it('runs enterDay and enterNight with checkpoints and log ranges', async () => {
+  it('runs enterDay, endDay and enterNight with checkpoints and log ranges', async () => {
     const { engine } = makeEngine();
     await engine.start(startRequest());
 
@@ -278,10 +278,20 @@ describe('game engine', () => {
     expect(day.logSeq!.from).toBe(1);
     expect(day.logSeq!.to).toBe(engine.state.log.entries.length);
 
+    const ended = await engine.dispatch({ type: 'endDay', actor: storyteller });
+    expect(engine.state.phase).toBe('day');
+    expect(ended).toMatchObject({
+      type: 'endDay',
+      ended: false,
+      verdict: null,
+      checkpoints: [{ trigger: 'dusk', deferred: false, verdict: null }],
+    });
+    expect(ended.logSeq).toBeNull();
+
     const night = await engine.dispatch({ type: 'enterNight', actor: storyteller });
     expect(engine.state.phase).toBe('night');
     expect(engine.state.dayNumber).toBe(1);
-    expect(night.checkpoints).toEqual([{ trigger: 'dusk', deferred: false, verdict: null }]);
+    expect(night.checkpoints).toEqual([]);
     expect(engine.state.log.entries.map((entry) => entry.type)).toEqual(['dawn', 'dusk']);
   });
 

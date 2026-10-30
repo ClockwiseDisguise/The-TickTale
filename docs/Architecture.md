@@ -337,6 +337,8 @@ interface DayBus {
 
 白天到夜晚的切换顺序已拍板：**处决结算 → `onDusk`（只对还活着的角色分发）→ 进入夜晚**；`onDawn` 在夜晚结算完、进入白天时分发，同样只对活着的角色 —— 死人身上自己下的层已在 `onAbilityLost` 里清理过（见第 7 节），没有必要再被唤醒。这两个钩子和白天事件一样由宿主分发，core 不内置分发器。
 
+这条顺序在命令面上拆成两步（2026-10-30 拍板）：`endDay` 负责处决结算、`onDusk` 与 `dusk` 检查点，完成后把 `dayState.dayEnded` 置位并停在白天；`enterNight` 才迁移阶段、公开 `dusk` 条目并跑夜。两者之间是说书人准备入夜的窗口，期间白天命令全部关闭。
+
 ### 举例
 
 ```ts
@@ -396,12 +398,12 @@ const slayer: CharacterPlugin = {
 
 线上投票采用**指针计票**，规则拍板如下，也是 `day/voting.ts` 的验收标准（与官方规则的差异均已注明）：
 
-- **提名**：`day/nomination.ts` 的 `nominate(state, { nominator, nominee }, { bus, gateway })` 是一个命令：先校验（发起者存活；每人每天只能**发起**一次 / 只能**被提名**一次；被提名者可以是任何人——包括发起者自己与死者），再 emit `nomination`，然后当场开票，最后才把记录写进 `dayState.nominations`。投票挂起期间房间队列拒绝其他写命令，"同一时间只有一项提名" 由此结构性成立。提名的总次数上限不在这里卡 —— 何时结束提名阶段归宿主命令 / UI。`endNominations` 也不在 core 留"提名已结束"状态：上限未到之前 `nominate` 一直合法，`endNominations` 只是说书人推进白天流程的信号（2026-10-30 拍板）。
+- **提名**：`day/nomination.ts` 的 `nominate(state, { nominator, nominee }, { bus, gateway })` 是一个命令：先校验（发起者存活；每人每天只能**发起**一次 / 只能**被提名**一次；被提名者可以是任何人——包括发起者自己与死者），再 emit `nomination`，然后当场开票，最后才把记录写进 `dayState.nominations`。投票挂起期间房间队列拒绝其他写命令，"同一时间只有一项提名" 由此结构性成立。提名的总次数上限不在这里卡 —— 何时结束提名阶段归宿主命令 / UI。`endNominations` 也不在 core 留"提名已结束"状态：上限未到之前 `nominate` 一直合法，`endNominations` 只是说书人推进白天流程的信号（2026-10-30 拍板）。白天真正收尾是 `endDay`：结算处决、分发 `onDusk`、跑 `dusk` 检查点后置 `dayEnded`，此后白天命令关闭，等说书人用 `enterNight` 开夜。
 - **指针计票**：指针从**被提名者的下一位**座位起（被提名者最后投票），按座位序顺时针扫**完整一圈**、不早停——即使赞成票已过门槛也走完全场，再统一判定。实现为**投票开始时一次性为全部有资格座位开立玩家决策点**（`kind: 'vote'`、`ownerSeat`、稳定 id `${gameId}:day${n}:n${seq}:vote:${seat}`），`DecisionGateway` 挂起、答案按 `decisionId` 旁路注入，与夜晚 `ctx.choose` 同一条等待管道。**没有弃票这个动作，也没有弃票这个状态**——座位只有"投了"与"没投"两态：正面答案只接受 `'inFavor'`，"没投"由房间层在指针到达时 `abandon` 决策点表达、core 逐座捕获为没投；超时无需任何注入。投了之后、指针转到该座位之前可**撤销**，撤销后仍可再投，指针到达前两态自由翻转、到达时定格当下状态。core 只见指针经过时定格的投票状态，不见时钟。
 - **可见性：投了即时可见，指针经过定格**：玩家投出赞成票的瞬间，其他人就看到"他投了"，撤销同样即时可见；没投票的座位对外只有一个状态——"没投"，不存在也不需要区分"还没决定"与"决定弃票"。指针经过前可投、可撤、可再投，指针经过即**定格**——此后不可再改，定格时在账的票逐条公开落账（Logging.md 开放问题 4 的逐票公开，条目 `vote { voter, nominee, inFavor: true }`，顺序即指针顺序），被撤销的票未被定格、不落条目。一圈走完后追加一条 `voteResult { nominee, votes, result, tied }` 公开条目。定格前的实时投票状态是进行中投票的会话状态，经投影实时广播，投票结束即消散；日志与复盘事件流只留定格后的逐票条目。翻转过程与操作顺序对 core 不可见，确定性不受影响。
 - **死人票**：死者保留投票权。每个座位**一次死亡获得一张一次性死人票**：**票被计数时消耗**——指针经过定格、票在账上才算计数，撤销发生在定格之前、未被计数不消耗（若定为"投出即消耗"，投了再撤会把死人票白烧掉，撤销对死者就没有意义）。票数落权威 `Player.votes` 记录：开局 `UNLIMITED_VOTES`（99999，活人想投就投），死亡管道落实死亡时置 1，`voting.ts` 在票被计数时扣减（哨兵不参与扣减，活人投票天然不消耗）。复活把 `votes` 翻回 `UNLIMITED_VOTES`，与 `alive` 对称翻转（§6"复活只改生死"指角色、阵营与病层），死人票的授予只发生在死亡管道一处——复活后再死重新置 1，"复活可重置"由此自动成立。指针扫过每个座位，但只为有资格者建决策点：存活玩家一律询问；死者仅当死人票未消耗（`votes > 0`）时询问，已消耗者没有投票入口，定格即"没投"。官方"终局三人群死人可投票"的特例由一次性死人票规则取代。
 - **计票与门槛**：转完整一圈后统一判定——赞成票**大于或等于存活玩家数的一半（向上取整）**，且**严格多于今日此前的最高票**即通过；分母只数投票开始时还活着的玩家，死人票不改变门槛。此前最高票从 `DayState.nominations` 的 `votes` 字段取（`NominationRecord` 因此保留票数，而不只是结论）。**平票**（达到门槛但等于此前最高票）时本次记 `rejected`、并清空 `pendingExecution`——双方都不处决，后面的提名要**超过**这个平票数才能重新挂上待处决项。平票作废此前通过项时只清待处决项，不回写历史记录里的结论。
-- **处决**：`day/execution.ts` 的 `settleExecution(state, { bus, deathResolver })` 读 `dayState.pendingExecution`，向死亡结算管道提交 `kill(target, { tags: ['execution'], sourceSeat: null })`，阻止与仲裁（和平主义者、魔鬼代言人）照走五阶段，所以**处决 ≠ 必然死亡**。死亡管道跑完、待处决项清空后 emit `execution`（圣徒等已在 `onDeath` / `onExecution` 记账），再为每一个真正死掉的人（含连锁）补一条公开 `deathAnnounced { seat }`。没有待处决项时返回 null、不 emit；"今日无人被处决"的公告归宿主命令层。每天最多处决一人（官方默认）。
+- **处决**：`day/execution.ts` 的 `settleExecution(state, { bus, deathResolver })` 读 `dayState.pendingExecution`，向死亡结算管道提交 `kill(target, { tags: ['execution'], sourceSeat: null })`，阻止与仲裁（和平主义者、魔鬼代言人）照走五阶段，所以**处决 ≠ 必然死亡**。死亡管道跑完、待处决项清空后 emit `execution`（圣徒等已在 `onDeath` / `onExecution` 记账），再为每一个真正死掉的人（含连锁）补一条公开 `deathAnnounced { seat }`。没有待处决项时返回 null、不 emit；"今日无人被处决"的公告归宿主命令层，`endDay` 是这条公告对应的命令时机（core 不代写公告）。每天最多处决一人（官方默认）。
 
 ### 为什么不用中间件
 
@@ -887,8 +889,8 @@ const general: CharacterPlugin = {
 
 `packages/core/engine/` 的上下文工厂、开局设置（`game-options.ts`）、阶段机（`phase-machine.ts`）、命令面（`command.ts`）、主循环（`game-loop.ts`）与门面（`game-engine.ts`）均已落地；下面六条是门面的验收前提。
 
-1. **首批命令面**：`enterDay`、`enterNight`、`nominate`、`endNominations`、`publicClaim`、`storytellerKill`、`forceEnd`，加门面入口 `start()`。命令在 `command.ts` 收窄成 `Command` 联合（操作者 + 载荷），`dispatch()` 返回 `Promise<CommandResult>`；纯查询与聊天不进命令面。投票不单设命令：指针计票由 `voting.ts` 在提名后为整圈座位一次性开立决策点完成（§5）。
-2. **阶段只由说书人命令推进**：`start()` 初始化并跑完首夜；之后 `enterDay`（夜晚结算 → `dawn` 检查点 → `onDawn` 分发 → 白天）与 `enterNight`（`dusk` 检查点 → `onDusk` 分发 → 下一夜）是唯一的昼夜切换入口。阶段机只校验迁移合法与不变量（`nightNumber = dayNumber + 1`、首夜 = `phase === 'night'` 且 `dayNumber === 0`），不替说书人决定时机。
+1. **首批命令面**：`enterDay`、`endDay`、`enterNight`、`nominate`、`endNominations`、`publicClaim`、`storytellerKill`、`forceEnd`，加门面入口 `start()`。命令在 `command.ts` 收窄成 `Command` 联合（操作者 + 载荷），`dispatch()` 返回 `Promise<CommandResult>`；纯查询与聊天不进命令面。投票不单设命令：指针计票由 `voting.ts` 在提名后为整圈座位一次性开立决策点完成（§5）。
+2. **阶段只由说书人命令推进**：`start()` 初始化并跑完首夜；之后 `enterDay`（夜晚结算 → `dawn` 检查点 → `onDawn` 分发 → 白天）、`endDay`（处决结算 → `execution` 检查点 → `onDusk` → `dusk` 检查点 → 置 `dayEnded`）与 `enterNight`（迁移 → 公开 `dusk` 条目 → 跑夜）是唯一的昼夜切换入口。`endDay` 与 `enterNight` 之间的窗口留给说书人准备入夜，期间白天命令关闭、阶段仍是白天。阶段机只校验迁移合法与不变量（`nightNumber = dayNumber + 1`、首夜 = `phase === 'night'` 且 `dayNumber === 0`），不替说书人决定时机。
 3. **白天运行状态进 `GameState.dayState`**：当天已发起 / 已被提名的座位、提名记录与计票、待处决项都是权威状态，不放在引擎实例内存里 —— 重启重放后白天进度不丢。`GameState` 同时补齐 `status` / `verdict`（第 4 条）与开局设置快照（`game-options.ts`）。
 4. **终局行为**：`GameState.status: 'running' | 'ended'` 与 `verdict`；任一检查点拿到结论即写入、`sealLog`、`gateway.close()`，此后 `dispatch()` 拒绝一切后续写命令（宿主仍可读状态快照）。`forceEnd` 不是判定检查点：说书人是最终裁定者，载荷必填 `{ winner, reason }`，引擎不跑插件链，直接写入结论后走同一条终局流程。
 5. **本阶段不做领域事件流与引擎 `view()` 门面**：`dispatch()` 只返回 `CommandResult`（本次写入的日志 `seq`、检查点结论等），`events/` 仍留到下一阶段。独立的 `core/view/projector.ts` 已提前落地，宿主可对已提交的 `GameState` 调用 `projectGameView`，不用等引擎门面；原始真相快照仍不得直接发给客户端。日志与决策 id 已按稳定戳记，事件流落地后从同一批写点派生，重放路径不变。
@@ -900,18 +902,18 @@ const general: CharacterPlugin = {
 
 - `assertPhaseInvariants(state)`：夜晚下限为 0，白天下限为 1（第 0 天没有白天）。
 - `assertCanEnterDay`：`status === 'running'` 且当前是夜晚；同向重复迁移拒绝。
-- `assertCanEnterNight`：`status === 'running'`、当前是白天，且 `dayState.pendingExecution === null` —— 待处决项非空说明"处决结算 → `onDusk` → 进入夜晚"的顺序被跳过。
+- `assertCanEnterNight`：`status === 'running'`、当前是白天、`dayState.pendingExecution === null`，且 `dayState.dayEnded === true` —— 前者非空说明处决结算被跳过，后者为假说明白天还没收尾（`endDay` 未跑）。（Architecture.md §5 / §9-2）
 - `enterDayPhase`：夜晚 → 白天，`dayNumber += 1`，`dayState` 重置为空；`enterNightPhase`：白天 → 夜晚，`dayNumber` 不变，同样清空 `dayState`。两者返回迁移后的 `{ phase, dayNumber }`，`transitionPhase` 按名字分派；不合法时抛 `PhaseTransitionError`。
 - `nightNumber = dayNumber + 1` 不落字段，也不设 helper，仍由夜晚管线开跑时现算。
 - 迁移只改写 `phase` / `dayNumber` / `dayState`；夜晚结算、`dawn` / `dusk` 检查点、`onDawn` / `onDusk` 分发与"入夜 / 天亮"公开条目仍归 game-loop。
 
 ### 命令面（已落地）
 
-`engine/command.ts` 收窄首批七条写命令，`dispatch()` 与 `CommandResult` 由 `game-engine.ts` 落地：
+`engine/command.ts` 收窄首批八条写命令，`dispatch()` 与 `CommandResult` 由 `game-engine.ts` 落地：
 
-- **联合形状**：`Command` 是 `enterDay` / `enterNight` / `nominate` / `endNominations` / `publicClaim` / `storytellerKill` / `forceEnd` 的判别联合，每条都带操作者 `actor`。操作者只有 `storyteller` 与 `player(seat)` 两种 —— 房间层先完成认证与账号→座位映射再构造命令，core 不信任客户端自报身份。开局入口 `start()` 是门面方法，不属于命令面；首批没有系统写命令。
+- **联合形状**：`Command` 是 `enterDay` / `endDay` / `enterNight` / `nominate` / `endNominations` / `publicClaim` / `storytellerKill` / `forceEnd` 的判别联合，每条都带操作者 `actor`。操作者只有 `storyteller` 与 `player(seat)` 两种 —— 房间层先完成认证与账号→座位映射再构造命令，core 不信任客户端自报身份。开局入口 `start()` 是门面方法，不属于命令面；首批没有系统写命令。
 - **玩家命令的操作者即当事人**：`nominate` 的 `actor.seat` 就是提名者，载荷只有 `nominee`；`publicClaim` 的 `actor.seat` 就是声明者，载荷是 `PublicClaim`。不使用独立的 `nominator` / `player` 字段，避免操作者与载荷不一致。
-- **统一校验**：`assertCommand(state, command)` 是 `dispatch()` 的第一道门，只查命令层自己知道的事 —— `type` 在联合内（反序列化来的未知命令直接拒绝）、对局仍在 `running`（终局后拒绝一切写命令）、操作者有权发这条命令、`nominate` / `endNominations` / `publicClaim` 只在白天、`nominate` 的被提名座位与 `storytellerKill` 的目标座位存在。操作者与白天约束由一张按 `CommandType` 穷举的表驱动，新增命令时编译期必须补齐。`storytellerKill` 允许目标是死者（重复下刀走管道空操作）；`forceEnd` 要求 `winner` 为 good / evil 且 `reason` 非空。
+- **统一校验**：`assertCommand(state, command)` 是 `dispatch()` 的第一道门，只查命令层自己知道的事 —— `type` 在联合内（反序列化来的未知命令直接拒绝）、对局仍在 `running`（终局后拒绝一切写命令）、操作者有权发这条命令、`endDay` / `nominate` / `endNominations` / `publicClaim` 只在白天且白天尚未收尾（`dayState.dayEnded` 为假）、`nominate` 的被提名座位与 `storytellerKill` 的目标座位存在。操作者与白天约束由一张按 `CommandType` 穷举的表驱动，新增命令时编译期必须补齐。`storytellerKill` 允许目标是死者（重复下刀走管道空操作）；`forceEnd` 要求 `winner` 为 good / evil 且 `reason` 非空。
 - **刻意不查**：`enterDay` / `enterNight` 的方向与不变量归 `phase-machine.ts`；提名额度、存活条件、投票门槛、处决是否致死归 `day/nomination.ts` / `voting.ts` / `execution.ts`；声明者存活与 `roleGuess` 目标座位归 `day/public-claim.ts`。命令层不替这些模块裁断，避免两套规则漂移。`endNominations` 不产生"提名已结束"状态：上限未到前 `nominate` 仍合法（§5）。
 - **`CommandResult` 与 `dispatch()`**：已由 `game-engine.ts` 落地，见下「引擎门面（已落地）」；各命令的实际写入、检查点与终局收场在 `game-loop.ts`。
 
@@ -919,10 +921,11 @@ const general: CharacterPlugin = {
 
 `engine/game-loop.ts` 的 `createGameLoop({ state, registry, gateway, deathResolver, contexts })` 把命令要跑的结算按检查点顺序串起来。阶段机只管迁移，循环负责迁移前后的事；`GameState` 始终是唯一写入对象，循环不存跨命令状态。
 
-- **入口**：`start()` 只在第 0 天夜晚跑首夜；`enterDay()` / `enterNight()` 是昼夜切换入口；`nominate()` / `endNominations()` / `publicClaim()` / `storytellerKill()` / `forceEnd()` 与命令一一对应。夜晚构建器在角色属于 `demon` 团队时自动给上下文补 `tags: ['demon-ability']`，插件不必重复声明。
+- **入口**：`start()` 只在第 0 天夜晚跑首夜；`enterDay()` / `endDay()` / `enterNight()` 是昼夜切换入口；`nominate()` / `endNominations()` / `publicClaim()` / `storytellerKill()` / `forceEnd()` 与命令一一对应。夜晚构建器在角色属于 `demon` 团队时自动给上下文补 `tags: ['demon-ability']`，插件不必重复声明。
 - **进白天**：`dawn` 检查点 → 迁移（`dayNumber + 1`）→ 公开 `dawn` 条目 → 把公开生死对齐到真相（夜里未公告的死亡补 `deathAnnounced`，复活补 `revivalAnnounced`）→ 分发 `onDawn`。黎明检查点直接终局时不迁移、不分发，但收场仍会补齐公开生死。
-- **进夜晚**：有待处决项时先 `settleExecution`（死亡管道 → `execution` 事件 → 处决与连锁的公开死亡公告），再跑 `execution` 检查点；然后分发 `onDusk`、跑 `dusk` 检查点；通过后迁移、公开 `dusk` 条目并跑夜。任一检查点终局，后面的阶段、事件与夜晚全部不再执行。
-- **`endNominations` 只是信号**：不落状态、不结算待处决项；处决统一在 `enterNight` 结算，晚点提名仍然合法（§5）。
+- **结束白天**：有待处决项时先 `settleExecution`（死亡管道 → `execution` 事件 → 处决与连锁的公开死亡公告），再跑 `execution` 检查点；然后分发 `onDusk`、跑 `dusk` 检查点；通过后置 `dayState.dayEnded` 并停在白天，等说书人准备入夜。任一检查点终局，后面的阶段、事件与夜晚全部不再执行。
+- **开夜**：`dayEnded` 必须为真（`assertCanEnterNight` 兜底），然后迁移、公开 `dusk` 条目并跑夜。同一天重复 `endDay` 被循环拒绝；未收尾就 `enterNight` 被阶段机拒绝。
+- **`endNominations` 只是信号**：不落状态、不结算待处决项；处决统一在 `endDay` 结算，晚点提名仍然合法（§5）。
 - **检查点**：`baseWinVerdict` 起头、`evaluateWinCondition` 按座位链式询问；结论写入 `status` / `verdict`、补齐公开生死、`sealLog`、`gateway.close()`。`forceEnd` 不跑插件链，载荷即结论。
 - **公开生死对齐**：从完整日志重放 `public/deathAnnounced` 与 `public/revivalAnnounced`（开局全活），只补真相与桌面标记的差；幂等，重复调用安全。终局收场必须在对齐之后再封卷 —— 封卷只放宽日志可见性，不会替未公告的死亡补座位标记。
 - **错误契约**：循环自身的守卫（终局、玩家命令不在白天、座位不存在）抛 `GameLoopError`；昼夜迁移的方向与不变量仍由 `phase-machine.ts` 抛 `PhaseTransitionError`；`day/`、`death/` 模块与插件的错误原样上抛，由房间层统一按命令错误处理。循环不为了"统一类型"包下游错误，以免丢掉错误身份。
@@ -1029,9 +1032,9 @@ const general: CharacterPlugin = {
 | 检查点 | `trigger` | 具体时机 |
 |---|---|---|
 | 夜晚结算完成 | `dawn` | `runNight` 返回、夜晚死亡全部落实后；**在**分发 `onDawn` / 进入白天之前 |
-| 处决命令完成 | `execution` | 死亡管道跑完 **且** `execution` 事件分发完（圣徒等已在 `onDeath` / `onExecution` 记账） |
+| `endDay` 的处决结算完成 | `execution` | 死亡管道跑完 **且** `execution` 事件分发完（圣徒等已在 `onDeath` / `onExecution` 记账） |
 | 公开声明命令完成 | `publicClaim` | 声明分发完、猎手开枪一类死亡落实之后 |
-| 白天结束命令 | `dusk` | 分发 `onDusk` 之后、进入夜晚之前（利维坦“第五天结束”这类条件） |
+| `endDay` 的黄昏阶段 | `dusk` | 分发 `onDusk` 之后、置 `dayEnded` / 进入夜晚之前（利维坦“第五天结束”这类条件） |
 | 其他改写真值的命令 | `ability` / `death` | 换角、复活、说书人直接下刀等命令的末尾；直接下刀用 `death` |
 | 说书人强制结束 | —（不判定） | `forceEnd` 命令本身：直接采用说书人载荷的结论，不询问插件 |
 
@@ -1047,7 +1050,7 @@ const general: CharacterPlugin = {
 两个走查：
 
 - 猎手白天开枪打死恶魔 → `publicClaim` 命令结束 → 判 `publicClaim` → 善良获胜。
-- 主谋在场、恶魔被处决 → `execution` 检查返回 `'defer'` → 白天继续 → 当天结束 `dusk` 再判一次，由主谋插件按自己的 `ctx.state` 给出延迟结算后的结论。
+- 主谋在场、恶魔被处决 → `execution` 检查返回 `'defer'` → 白天继续 → `endDay` 的 `dusk` 检查点再判一次，由主谋插件按自己的 `ctx.state` 给出延迟结算后的结论。
 
 ---
 

@@ -147,6 +147,9 @@ function renderView(view: GameView): string {
   const lines: string[] = [
     `[${view.kind}] 第 ${view.dayNumber} 天 · ${view.phase === 'night' ? '夜晚' : '白天'} · ${view.status}`,
   ];
+  if (view.phase === 'day' && view.dayState.dayEnded) {
+    lines.push('  （白天已收尾：等待说书人开夜）');
+  }
   if (view.kind === 'storyteller') {
     for (const player of view.players) {
       const status = [
@@ -385,6 +388,7 @@ function createRepl(seed: number) {
         '  answer <id> <答案>      注入决策答案（选人可直接写座位号）',
         '  abandon <id>            放弃决策（投票即弃权）',
         '  day | night             进入白天 / 夜晚',
+        '  endday                  说书人结束白天（结算处决与 onDusk）',
         '  nominate <提名者> <被提名者>',
         '  end                     说书人结束提名',
         '  claim <座位> <文本>     公开声明',
@@ -460,6 +464,9 @@ function createRepl(seed: number) {
           }
           case 'day':
             dispatch({ type: 'enterDay', actor: { kind: 'storyteller' } });
+            break;
+          case 'endday':
+            dispatch({ type: 'endDay', actor: { kind: 'storyteller' } });
             break;
           case 'night':
             dispatch({ type: 'enterNight', actor: { kind: 'storyteller' } });

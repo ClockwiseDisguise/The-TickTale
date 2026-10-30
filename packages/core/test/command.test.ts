@@ -21,6 +21,7 @@ function nightState() {
 describe('command surface', () => {
   it('accepts every storyteller command while the game is running', () => {
     const day = dayState();
+    expect(() => assertCommand(day, { type: 'endDay', actor: storyteller })).not.toThrow();
     expect(() => assertCommand(day, { type: 'enterNight', actor: storyteller })).not.toThrow();
     expect(() => assertCommand(day, { type: 'endNominations', actor: storyteller })).not.toThrow();
 
@@ -59,6 +60,7 @@ describe('command surface', () => {
 
     const commands: Command[] = [
       { type: 'enterDay', actor: storyteller },
+      { type: 'endDay', actor: storyteller },
       { type: 'enterNight', actor: storyteller },
       { type: 'endNominations', actor: storyteller },
       { type: 'storytellerKill', actor: storyteller, target: 2 },
@@ -98,6 +100,13 @@ describe('command surface', () => {
 
     expect(() =>
       assertCommand(state, {
+        type: 'endDay',
+        actor: player(1),
+      } as unknown as Command),
+    ).toThrow('can only be dispatched by the storyteller');
+
+    expect(() =>
+      assertCommand(state, {
         type: 'nominate',
         actor: storyteller,
         nominee: 2,
@@ -116,6 +125,9 @@ describe('command surface', () => {
   it('rejects day-only commands at night', () => {
     const state = nightState();
 
+    expect(() => assertCommand(state, { type: 'endDay', actor: storyteller })).toThrow(
+      'can only be dispatched during daytime',
+    );
     expect(() => assertCommand(state, { type: 'nominate', actor: player(1), nominee: 2 })).toThrow(
       'can only be dispatched during daytime',
     );
@@ -129,6 +141,27 @@ describe('command surface', () => {
         claim: { type: 'statement', text: 'hello' },
       }),
     ).toThrow('can only be dispatched during daytime');
+  });
+
+  it('rejects day-only commands once the day has ended', () => {
+    const state = dayState();
+    state.dayState.dayEnded = true;
+
+    const commands: Command[] = [
+      { type: 'endDay', actor: storyteller },
+      { type: 'endNominations', actor: storyteller },
+      { type: 'nominate', actor: player(1), nominee: 2 },
+      {
+        type: 'publicClaim',
+        actor: player(2),
+        claim: { type: 'statement', text: 'too late' },
+      },
+    ];
+    for (const command of commands) {
+      expect(() => assertCommand(state, command), command.type).toThrow(
+        'cannot be dispatched after the day has ended',
+      );
+    }
   });
 
   it('rejects payloads that point at missing seats', () => {

@@ -273,6 +273,7 @@ export type {
   Command,
   CommandActor,
   CommandType,
+  EndDayCommand,
   EndNominationsCommand,
   EnterDayCommand,
   EnterNightCommand,

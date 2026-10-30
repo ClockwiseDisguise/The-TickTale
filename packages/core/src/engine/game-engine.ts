@@ -203,6 +203,9 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       case 'enterDay':
         result = await started.loop.enterDay();
         break;
+      case 'endDay':
+        result = await started.loop.endDay();
+        break;
       case 'enterNight':
         result = await started.loop.enterNight();
         break;
@@ -299,7 +302,7 @@ function createInitialState(
     dayNumber: 0,
     status: 'running',
     verdict: null,
-    dayState: { nominations: [], pendingExecution: null },
+    dayState: { nominations: [], pendingExecution: null, dayEnded: false },
     log: { entries: [], sealed: false },
   };
 }

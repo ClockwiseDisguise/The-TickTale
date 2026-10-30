@@ -45,15 +45,24 @@ export interface NominationRecord {
 /**
  * 白天进行中的权威进度（Architecture.md §9「引擎命令面与阶段推进」第 3 条）。
  *
- * 只装当天还没沉淀进日志的进度：已走完的提名与待处决项。放在 `GameState`
- * 里而不是引擎实例内存，重启重放后白天走到哪一步都还在。进入下一天时清空。
- * 投票进行中的实时票态是会话状态，不在这里（Architecture.md §5）。
+ * 只装当天还没沉淀进日志的进度：已走完的提名、待处决项与收尾标记。放在
+ * `GameState` 里而不是引擎实例内存，重启重放后白天走到哪一步都还在。进入
+ * 下一天时清空。投票进行中的实时票态是会话状态，不在这里（Architecture.md §5）。
  */
 export interface DayState {
   /** 今天的提名记录，按发起顺序。 */
   nominations: NominationRecord[];
   /** 已通过计票、等待处决的座位；没有等待项时为 null。 */
   pendingExecution: number | null;
+  /**
+   * 白天是否已收尾：处决结算与 `onDusk` 都已跑完，等说书人开夜。
+   *
+   * 由 `endDay` 在 `dusk` 检查点之后置位；置位后 `nominate` /
+   * `endNominations` / `publicClaim` / `endDay` 一律拒绝，`enterNight`
+   * 才能把阶段迁移到夜晚。它是说书人准备入夜的那个窗口在状态里的落点
+   * （Architecture.md §9-2）。
+   */
+  dayEnded: boolean;
 }
 
 /**

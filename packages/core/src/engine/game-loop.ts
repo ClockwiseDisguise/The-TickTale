@@ -57,7 +57,7 @@ export interface WinCheckpoint {
  *
  * `ended` / `verdict` 是权威状态的镜像，方便 `dispatch()` 直接组装
  * `CommandResult`；`checkpoints` 按执行顺序记下本次跑过的检查点 ——
- * `enterNight` 最多跑 `execution` 与 `dusk` 两个。
+ * `endDay` 最多跑 `execution` 与 `dusk` 两个，`enterNight` 不再跑检查点。
  */
 export interface GameLoopResult {
   readonly ended: boolean;
@@ -86,12 +86,12 @@ export interface GameLoopDeps {
  * 一局的主循环（Architecture.md §5 / §9-2 / §10）：把命令要跑的结算按
  * 检查点顺序串起来，阶段机只负责迁移、这里负责迁移前后的事。
  *
- * - `start()` 跑首夜；之后的夜晚由 `enterNight` 在处决结算、`onDusk` 之后
- *   自动跑。
+ * - `start()` 跑首夜；之后的夜晚由 `enterNight` 在白天收尾之后自动跑。
  * - 进白天：`dawn` 检查点 → 迁移 → 公开 "dawn" 条目 → 宣布夜里的生死
  *   变化 → 分发 `onDawn`。
- * - 进夜晚：结算待处决项 → `execution` 检查点 → 分发 `onDusk` →
- *   `dusk` 检查点 → 迁移 → 公开 "dusk" 条目 → 跑夜。
+ * - 结束白天：结算待处决项 → `execution` 检查点 → 分发 `onDusk` →
+ *   `dusk` 检查点 → 置 `dayEnded`，停在白天等说书人准备入夜。
+ * - 进夜晚：要求 `dayEnded` → 迁移 → 公开 "dusk" 条目 → 跑夜。
  * - 任一检查点拿到结论就终局：写结论、公开真相、封卷、封网关，本次操作
  *   后面的阶段与事件全部不再执行。
  *
@@ -102,6 +102,9 @@ export interface GameLoop {
   /** 开局入口：初始化完成后跑首夜（只在第 0 天夜晚调用）。 */
   start(): Promise<GameLoopResult>;
   enterDay(): Promise<GameLoopResult>;
+  /** 说书人结束白天：处决结算、`onDusk` 与两个检查点；不迁移阶段。 */
+  endDay(): Promise<GameLoopResult>;
+  /** 白天收尾之后进入夜晚并跑夜。 */
   enterNight(): Promise<GameLoopResult>;
   nominate(request: NominationRequest): Promise<NominationOutcome>;
   endNominations(): Promise<GameLoopResult>;
@@ -213,12 +216,18 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     return result(checkpoints);
   };
 
-  const enterNight = async (): Promise<GameLoopResult> => {
-    assertRunningDay('enterNight');
+  /**
+   * 说书人结束白天：结算待处决项、分发 `onDusk`、跑两个检查点，然后停在
+   * 白天等说书人准备入夜。阶段迁移留给随后的 `enterNight`。
+   */
+  const endDay = async (): Promise<GameLoopResult> => {
+    assertRunningDay('endDay');
+    if (state.dayState.dayEnded) {
+      throw new GameLoopError('endDay has already run today');
+    }
 
     const checkpoints: WinCheckpoint[] = [];
     if (state.dayState.pendingExecution !== null) {
-      // 处决结算会清空待处决项，随后的 `assertCanEnterNight` 才能通过。
       await settleExecution(state, { bus, deathResolver });
       checkpoints.push(await checkpoint('execution'));
       if (state.status === 'ended') {
@@ -226,19 +235,25 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       }
     }
 
-    // 处决结算完才允许入夜；先校验，失败时 `onDusk` 不必白跑一趟。
-    assertCanEnterNight(state);
-
     await bus.emit({ type: 'dusk' });
     checkpoints.push(await checkpoint('dusk'));
     if (state.status === 'ended') {
       return result(checkpoints);
     }
 
+    state.dayState.dayEnded = true;
+    return result(checkpoints);
+  };
+
+  const enterNight = async (): Promise<GameLoopResult> => {
+    assertRunningDay('enterNight');
+    // 白天必须已收尾；校验失败时不迁移、不公开条目、不跑夜。
+    assertCanEnterNight(state);
+
     transitionPhase(state, 'enterNight');
     appendPublicEntry(state, 'dusk');
     await runNightInternal();
-    return result(checkpoints);
+    return result();
   };
 
   const nominate = async (request: NominationRequest): Promise<NominationOutcome> => {
@@ -248,7 +263,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
 
   /**
    * 提名阶段结束只是推进信号，不落状态、不结算待处决项 —— 处决统一在
-   * `enterNight` 里结算，晚点提名也仍然合法（Architecture.md §5 / §9-2）。
+   * `endDay` 里结算，晚点提名也仍然合法（Architecture.md §5 / §9-2）。
    */
   const endNominations = async (): Promise<GameLoopResult> => {
     assertRunningDay('endNominations');
@@ -327,6 +342,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
   return {
     start,
     enterDay,
+    endDay,
     enterNight,
     nominate,
     endNominations,

@@ -115,7 +115,8 @@ describe('最小可跑测试局', () => {
     expect(state.phase).toBe('day');
     expect(seatOf(state.players, 1).status.layers).toHaveLength(1);
 
-    // 第一天不处决，直接入夜：毒在 dusk 解除，随后第二夜开跑。
+    // 第一天不处决，由说书人收尾白天后开夜：毒在 dusk 解除，随后第二夜开跑。
+    await engine.dispatch({ type: 'endDay', actor: broadcaster });
     await engine.dispatch({ type: 'enterNight', actor: broadcaster });
     expect(state.phase).toBe('night');
     expect(seatOf(state.players, 1).status.layers).toEqual([]);
@@ -166,7 +167,7 @@ describe('最小可跑测试局', () => {
       tied: false,
     });
 
-    const end = await engine.dispatch({ type: 'enterNight', actor: broadcaster });
+    const end = await engine.dispatch({ type: 'endDay', actor: broadcaster });
     expect(end.ended).toBe(true);
     expect(end.checkpoints.map((checkpoint) => checkpoint.trigger)).toEqual([
       'execution',
@@ -191,6 +192,7 @@ describe('最小可跑测试局', () => {
     await engine.start(startRequest());
     const state = engine.state;
     await engine.dispatch({ type: 'enterDay', actor: broadcaster });
+    await engine.dispatch({ type: 'endDay', actor: broadcaster });
     await engine.dispatch({ type: 'enterNight', actor: broadcaster });
 
     expect(seatOf(state.players, 5).status.layers).toEqual([
@@ -217,6 +219,7 @@ describe('最小可跑测试局', () => {
     await engine.start(startRequest());
     const state = engine.state;
     await engine.dispatch({ type: 'enterDay', actor: broadcaster });
+    await engine.dispatch({ type: 'endDay', actor: broadcaster });
     const night = await engine.dispatch({ type: 'enterNight', actor: broadcaster });
 
     expect(night.ended).toBe(false);

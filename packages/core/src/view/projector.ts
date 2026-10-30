@@ -108,6 +108,7 @@ function projectFields(
         result: nomination.result,
       })),
       pendingExecution: state.dayState.pendingExecution,
+      dayEnded: state.dayState.dayEnded,
     },
     log: visibleLogEntries(state.log, viewer, options).map(copyLogEntry),
   };

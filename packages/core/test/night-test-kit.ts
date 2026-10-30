@@ -43,7 +43,7 @@ export function testState(
     dayNumber,
     status: 'running',
     verdict: null,
-    dayState: { nominations: [], pendingExecution: null },
+    dayState: { nominations: [], pendingExecution: null, dayEnded: false },
     log: { entries: [], sealed: false },
   };
 }

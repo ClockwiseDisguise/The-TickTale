@@ -63,9 +63,9 @@ packages/core/
 │  │
 │  ├─ engine/
 │  │  ├─ game-engine.ts            # 门面（已落地）：start() 做开局校验、座位/插件状态初始化与首夜，生命周期 idle→starting→running，首夜失败落 failed 并封网关；dispatch() 仅在 running 放行，返回 CommandResult（日志区间 / 检查点 / 提名结果）；state 暴露权威快照（首夜期间与失败后仅作投影 / 诊断）
-│  │  ├─ game-loop.ts              # 主循环（已落地）：首夜 / 进白天（dawn 检查点 → 迁移 → 公开条目 → 生死公告 → onDawn）/ 进夜晚（处决结算 → execution 检查点 → onDusk → dusk 检查点 → 迁移 → 跑夜）/ 白天命令 / 终局封卷封网关
-│  │  ├─ phase-machine.ts          # 阶段迁移与不变量（已落地）：enterDayPhase / enterNightPhase 校验合法位置并推进 phase + dayNumber、清空 dayState；入夜前要求处决已结算；不跑结算 / 钩子 / 日志
-│  │  ├─ command.ts                # 命令面（已落地）：七条写命令的操作者 + 载荷联合、终局 / 权限 / 阶段 / 座位引用校验；dispatch 在 game-engine
+│  │  ├─ game-loop.ts              # 主循环（已落地）：首夜 / 进白天（dawn 检查点 → 迁移 → 公开条目 → 生死公告 → onDawn）/ 收尾白天（处决结算 → execution 检查点 → onDusk → dusk 检查点 → 置 dayEnded）/ 开夜（迁移 → 公开 dusk 条目 → 跑夜）/ 白天命令 / 终局封卷封网关
+│  │  ├─ phase-machine.ts          # 阶段迁移与不变量（已落地）：enterDayPhase / enterNightPhase 校验合法位置并推进 phase + dayNumber、清空 dayState；入夜前要求处决已结算且 dayEnded；不跑结算 / 钩子 / 日志
+│  │  ├─ command.ts                # 命令面（已落地）：八条写命令的操作者 + 载荷联合、终局 / 权限 / 阶段与白天收尾 / 座位引用校验；dispatch 在 game-engine
 │  │  ├─ game-options.ts           # 开局设置（已落地）：GameOptions / StartGameRequest / 初始阵营默认值；座位可显式覆盖阵营
 │  │  └─ context.ts                # 生产版 PluginContext 工厂（Architecture.md §9「引擎接线」）：choose / storyteller / learn / kill / revive / changeRole / query / log / 病操作 / 稳定决策 id / 按座位 PluginState
 │  │
@@ -198,10 +198,10 @@ packages/core/
    ├─ testing-stubs.test.ts         # 说书人与网关测试替身的脚本消费行为
    ├─ setup.test.ts                 # 开局校验：基础表 / 设置调整 / 额外角色 / 座位与角色来源 / 配比不符
    ├─ game-options.test.ts          # 初始阵营默认值 / 显式覆盖不校验一致性 / 请求可直接过开局校验
-   ├─ phase-machine.test.ts         # 昼夜时钟 / 不变量 / 非法位置与同向迁移 / 待处决项挡住入夜 / 终局拒绝 / dayState 清空
-   ├─ command.test.ts               # 命令联合 / 未知类型 / 终局拒绝 / 说书人与玩家权限 / 白天专属 / 座位引用 / storytellerKill 死者目标 / forceEnd 载荷
-   ├─ game-loop.test.ts             # 首夜与恶魔标签 / dawn 公告与 onDawn / 黎明终局仍公告 / 处决→dusk→跑夜 / 处决终局跳过后半 / 无待处决与 dusk 终局 / 公开声明即公告 / 说书人下刀穿透 / endNominations 只发信号 / 提名接线 / forceEnd 绕过插件链 / 阶段与终局守卫 / 错误类型契约
-   ├─ game-engine.test.ts           # 开局校验与首夜 / 座位排序与阵营默认值 / 插件状态按座位供给（经首夜钩子） / 重复 start 与未 start / 七条命令接线 / 日志区间与检查点 / forceEnd 封网关 / 命令层先于循环校验
+   ├─ phase-machine.test.ts         # 昼夜时钟 / 不变量 / 非法位置与同向迁移 / 待处决项与未收尾挡住入夜 / 终局拒绝 / dayState 清空
+   ├─ command.test.ts               # 命令联合 / 未知类型 / 终局拒绝 / 说书人与玩家权限 / 白天专属与收尾后拒绝 / 座位引用 / storytellerKill 死者目标 / forceEnd 载荷
+   ├─ game-loop.test.ts             # 首夜与恶魔标签 / dawn 公告与 onDawn / 黎明终局仍公告 / 收尾白天→dusk→开夜跑夜 / 处决终局跳过收尾后半 / 无待处决与 dusk 终局 / 未收尾不得开夜 / 重复收尾拒绝 / 公开声明即公告 / 说书人下刀穿透 / endNominations 只发信号 / 提名接线 / forceEnd 绕过插件链 / 阶段与终局守卫 / 错误类型契约
+   ├─ game-engine.test.ts           # 开局校验与首夜 / 座位排序与阵营默认值 / 插件状态按座位供给（经首夜钩子） / 重复 start 与未 start / 八条命令接线 / 日志区间与检查点 / forceEnd 封网关 / 命令层先于循环校验
    └─ win-condition.test.ts
 ```
 
@@ -401,7 +401,7 @@ function createAccounts(repository: AccountRepository, store: SessionStore) {
 
 `sessions.create(accountId)` 与按 id 修改资料的接口只供**可信服务端**调用，不可直接映射成允许客户端指定任意账号的路由。HTTP 组合根接线时负责请求体上限、登录/注册限流、HTTPS、安全 Cookie（HttpOnly / Secure / SameSite）、CSRF 与访问授权。后台清理过期会话由存储适配器执行；当前解析路径也会惰性删除失效记录。
 
-后续再接 HTTP、PostgreSQL/Redis、前端、OAuth、密码重置和会话续期；本轮不先造 Access/Refresh Token 双令牌流程。实现与测试记录见 [`2026-10-26.md`](./TaskLog/2026-10-26.md)。
+HTTP 宿主已落在 `apps/server`（见 §11）：通过 `TICKTALE_STORAGE=memory|database` 选择内存或数据库适配器，提供注册、登录、登出、当前账号、修改昵称与健康检查。前端接入、OAuth、密码重置和会话续期仍属后续；本轮不先造 Access/Refresh Token 双令牌流程。实现与测试记录见 [`2026-10-26.md`](./TaskLog/2026-10-26.md) 与 [`2026-10-30.md`](./TaskLog/2026-10-30.md)。
 
 ## 8. `packages/history`：对局历史管理器
 
@@ -517,6 +517,8 @@ packages/persistence/
 
 **账号持久化首轮（已实现）**：`@ticktale/persistence` 实现 accounts 的两个端口。`createPostgresAccountRepository` 使用 Drizzle/node-postgres；只在规范化用户名唯一冲突且 id 未占用时返回 false，主键冲突与连接错误上抛。昵称更新在一条 `UPDATE ... WHERE status = 'active' RETURNING ...` 中完成，不覆盖其他字段。首个 SQL 迁移与 Drizzle 元数据位于 `migrations/`，`migratePostgresDatabase` 是显式部署步骤，不在请求期间偷偷迁移。
 
+内存适配器 `createInMemoryAccountRepository` / `createInMemorySessionStore` 与数据库适配器遵守同一端口契约：读写复制快照、用户名与令牌摘要原子判重、撞 id 抛错。它们只服务单进程开发与测试，重启即丢数据，不提供多节点一致性。
+
 `createRedisSessionStore` 使用 Redis >= 6.2 的 `SET ... NX PXAT` 一次完成会话唯一写入与绝对到期设置；GET 不续期，DEL 幂等。存储内容只有令牌摘要与会话元数据；损坏 JSON、摘要不匹配、非法时间或意外响应会抛错，不能伪装成查无会话。默认键前缀为 `ticktale:session:`，宿主可按环境隔离。
 
 客户端入口为 `PostgresPool` / `createRedisClient`；连接配置、Redis error 监听、connect/close 与连接池关闭由宿主负责。`createPostgresDatabase(pool)` 只包装现有池，不读取环境变量。`db:generate` 生成迁移无需连接数据库；迁移 SQL 和元数据须与包一起交付。
@@ -601,6 +603,13 @@ apps/server/
    ├─ integration/                 # 引擎 + 房间 + 持久化
    └─ contract/                    # 协议 schema 兼容性
 ```
+
+**账号 HTTP 首轮（已实现）**：`apps/server` 只装配已有领域能力，不重新实现账号规则。`src/config/env.ts` 解析并校验环境变量：`TICKTALE_STORAGE=memory`（默认）使用 `@ticktale/persistence` 的内存适配器；`database` 模式要求 `DATABASE_URL` 与 `REDIS_URL`，分别装配 PostgreSQL 账号仓库和 Redis 会话存储，只有 `TICKTALE_MIGRATE_ON_START=true` 时才在启动阶段执行迁移。内存模式重启丢数据，只用于本地开发。
+
+- **路由**：`POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`GET /api/health`。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。
+- **会话**：登录令牌只写 HttpOnly / SameSite=Lax Cookie（`TICKTALE_SECURE_COOKIES=true` 时加 Secure），JSON 只返回 profile 与 expiresAt；登出按当前令牌撤销并清 Cookie，重复登出幂等。账号 id 只来自会话解析，不接受客户端传入。
+- **宿主边界**：JSON 请求体上限、登录/注册的每 IP 固定窗口限流（单进程内存计数，多实例需网关或 Redis 全局限流）、精确 Origin 白名单 CORS（允许携带 Cookie），以及 `nosniff` / `no-referrer` / `no-store` 响应头。领域错误按 `AccountError.code` 映射为协议稳定错误码；未知异常只回 `internal-error`，不泄漏 SQL、堆栈或凭据。
+- **运行**：`pnpm --filter @ticktale/server dev`（根目录 `pnpm dev:server`）。本轮实际文件为 `src/{main,app,logger}.ts`、`src/config/env.ts`、`src/composition/{container,services}.ts`、`src/http/{body,cookies,errors,rate-limit}.ts`；测试在 `test/{env,auth}.test.ts`。
 
 ## 12. `apps/web`：前端
 

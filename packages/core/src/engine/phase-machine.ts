@@ -55,12 +55,13 @@ export function assertCanEnterDay(state: GameState): void {
 }
 
 /**
- * 校验"下一次进入夜晚"合法：当前在白天、对局尚未结束，且今天的处决
- * 已经结算完。
+ * 校验"下一次进入夜晚"合法：当前在白天、对局尚未结束，且今天的白天
+ * 已经收尾（处决结算与 `onDusk` 都跑完）。
  *
  * `pendingExecution` 只在提名通过时挂上，并且只有 `settleExecution` 会
- * 清空；因此它非空就说明"处决结算 → `onDusk` → 进入夜晚"这条顺序被
- * 跳过了（Architecture.md §5）。
+ * 清空；`dayEnded` 只由 `endDay` 在 `dusk` 检查点之后置位。因此它俩任一
+ * 不满足，都说明"处决结算 → `onDusk` → 进入夜晚"这条顺序被跳过了
+ * （Architecture.md §5 / §9-2）。
  */
 export function assertCanEnterNight(state: GameState): void {
   assertPhaseInvariants(state);
@@ -73,6 +74,11 @@ export function assertCanEnterNight(state: GameState): void {
   if (state.dayState.pendingExecution !== null) {
     throw new PhaseTransitionError(
       `cannot enter night: seat ${state.dayState.pendingExecution} is still pending execution`,
+    );
+  }
+  if (!state.dayState.dayEnded) {
+    throw new PhaseTransitionError(
+      'cannot enter night: the day has not ended (dispatch endDay first)',
     );
   }
 }
@@ -96,8 +102,8 @@ export function enterDayPhase(state: GameState): PhaseSnapshot {
  * 白天 → 夜晚：夜晚沿用当天的天数（第 1 天的夜晚仍是第 1 天）。
  *
  * 同样只做位置迁移：处决结算、`onDusk`、胜负检查与公开条目都归 game-loop。
- * 调用前 `assertCanEnterNight` 已保证没有待处决项；白天进度在这里清空，
- * 与 `GameState.dayState`"夜晚时是空的"保持一致。
+ * 调用前 `assertCanEnterNight` 已保证白天已收尾（无待处决项、`dayEnded`）；
+ * 白天进度在这里清空，与 `GameState.dayState`"夜晚时是空的"保持一致。
  */
 export function enterNightPhase(state: GameState): PhaseSnapshot {
   assertCanEnterNight(state);
@@ -126,7 +132,7 @@ function assertRunning(state: GameState): void {
 }
 
 function emptyDayState(): DayState {
-  return { nominations: [], pendingExecution: null };
+  return { nominations: [], pendingExecution: null, dayEnded: false };
 }
 
 function snapshot(state: GameState): PhaseSnapshot {

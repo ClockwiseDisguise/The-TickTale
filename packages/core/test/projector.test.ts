@@ -166,6 +166,7 @@ describe('projectGameView', () => {
     expect(before.dayState).toEqual({
       nominations: [{ nominator: 1, nominee: 2, votes: 3, result: 'passed' }],
       pendingExecution: 2,
+      dayEnded: false,
     });
     await settleExecution(state, { bus: kit.bus, deathResolver: kit.deathResolver });
     const after = projectGameView(state, { kind: 'spectator' });
@@ -229,7 +230,7 @@ describe('projectGameView', () => {
       source: { actor: 'engine' }, visibility: { scope: 'public' }, type: 'new', data: {},
     });
 
-    expect(view.dayState).toEqual({ nominations: [{ nominator: 1, nominee: 2, votes: 1, result: 'rejected' }], pendingExecution: null });
+    expect(view.dayState).toEqual({ nominations: [{ nominator: 1, nominee: 2, votes: 1, result: 'rejected' }], pendingExecution: null, dayEnded: false });
     expect(view.verdict).toEqual({ winner: 'good', reason: 'manual' });
     expect(view.log.map((entry) => entry.type)).toEqual(['deathAnnounced', 'learn', 'publicClaim']);
     expect(view.log[1]!.data).toEqual({ info: { type: 'count', value: 2 } });
@@ -258,7 +259,7 @@ describe('projectGameView', () => {
     editable.log.splice(0, 1);
 
     expect(state.verdict).toEqual({ winner: 'good', reason: 'manual' });
-    expect(state.dayState).toEqual({ nominations: [{ nominator: 1, nominee: 2, votes: 1, result: 'rejected' }], pendingExecution: null });
+    expect(state.dayState).toEqual({ nominations: [{ nominator: 1, nominee: 2, votes: 1, result: 'rejected' }], pendingExecution: null, dayEnded: false });
     expect(state.players[1]!.role).toBe('drunk');
     expect(state.players[1]!.status.layers).toHaveLength(1);
     expect(state.log.entries).toHaveLength(5);
