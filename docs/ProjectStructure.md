@@ -101,7 +101,7 @@ packages/core/
 │  │  ├─ day-controller.ts        # 刻意不落地：昼夜切换时机归 game-loop
 │  │  ├─ day-bus.ts                # 白天事件总线（已落地）：emit 按座位序分发到存活玩家的日间钩子，dawn/dusk 同机制；提名/声明/处决的公开条目随分发落账
 │  │  ├─ nomination.ts             # 提名宿主入口（已落地）：校验（存活 / 不自提 / 每日发起与受提各一次）→ emit nomination → 跑投票 → 落 NominationRecord 与 pendingExecution；平票清空待处决项
-│  │  ├─ voting.ts                 # 指针计票（已落地）：从被提名者起顺时针扫满一圈、一次性死人票、投了可撤（无弃票态）；决策点 kind='vote'、稳定 id，逐票与结果公开落账
+│  │  ├─ voting.ts                 # 指针计票（已落地）：从被提名者下一位起顺时针扫满一圈（被提名者最后）、一次性死人票、投了可撤（无弃票态）；决策点 kind='vote'、稳定 id，逐票与结果公开落账
 │  │  ├─ execution.ts              # 处决结算（已落地）：pendingExecution 交死亡管道（tags: ['execution']）→ emit execution → 公开 deathAnnounced
 │  │  └─ public-claim.ts           # 公开声明入口（已落地）：结构校验后 emit publicClaim，不核对真实角色
 │  │

@@ -27,14 +27,14 @@ function players(...seats: number[]) {
 }
 
 describe('pointer voting', () => {
-  it('opens every eligible seat at once, in clockwise pointer order from the nominee', async () => {
+  it('opens every eligible seat at once, in clockwise pointer order from the seat after the nominee', async () => {
     const state = testState('day', 1, players(1, 2, 3, 4));
     const kit = makeDayKit(state, []);
 
     const result = runVoting(state, 2, { gateway: kit.gateway });
     const pending = await waitForDecisions(kit.gateway, 4);
 
-    expect(pending.map((decision) => decision.ownerSeat)).toEqual([2, 3, 4, 1]);
+    expect(pending.map((decision) => decision.ownerSeat)).toEqual([3, 4, 1, 2]);
     expect(pending.map((decision) => decision.kind)).toEqual(['vote', 'vote', 'vote', 'vote']);
     expect(pending[0]!.question).toEqual({
       type: 'vote',
@@ -67,8 +67,8 @@ describe('pointer voting', () => {
 
     await expect(result).resolves.toMatchObject({ votes: 2, result: 'passed' });
     expect(state.log.entries.map((entry) => [entry.type, entry.data])).toEqual([
-      ['vote', { voter: 4, nominee: 2, inFavor: true }],
       ['vote', { voter: 1, nominee: 2, inFavor: true }],
+      ['vote', { voter: 2, nominee: 2, inFavor: true }],
       ['voteResult', { nominee: 2, votes: 2, result: 'passed', tied: false }],
     ]);
   });
@@ -86,7 +86,7 @@ describe('pointer voting', () => {
     const pending = await waitForDecisions(kit.gateway, 3);
 
     // 座位 3 的死人票已用掉，没有投票入口。
-    expect(pending.map((decision) => decision.ownerSeat)).toEqual([2, 4, 1]);
+    expect(pending.map((decision) => decision.ownerSeat)).toEqual([4, 1, 2]);
 
     castVotes(kit.gateway, pending, [1, 2, 4]);
     await expect(result).resolves.toMatchObject({ votes: 3, threshold: 1, result: 'passed' });
@@ -182,9 +182,9 @@ describe('pointer voting', () => {
     const pending = await waitForDecisions(kit.gateway, 3);
 
     expect(pending.map((decision) => decision.id)).toEqual([
-      'game-1:day3:n1:vote:2',
       'game-1:day3:n1:vote:3',
       'game-1:day3:n1:vote:1',
+      'game-1:day3:n1:vote:2',
     ]);
 
     castVotes(kit.gateway, pending, []);
