@@ -268,6 +268,21 @@ export type {
   ContextFactoryDeps,
   ContextOptions,
 } from './engine/context.js';
+export { assertCommand, CommandError } from './engine/command.js';
+export type {
+  Command,
+  CommandActor,
+  CommandType,
+  EndNominationsCommand,
+  EnterDayCommand,
+  EnterNightCommand,
+  ForceEndCommand,
+  NominateCommand,
+  PlayerActor,
+  PublicClaimCommand,
+  StorytellerActor,
+  StorytellerKillCommand,
+} from './engine/command.js';
 export { initialAlignment } from './engine/game-options.js';
 export type {
   GameOptions,
