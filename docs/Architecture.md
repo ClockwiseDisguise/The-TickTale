@@ -580,14 +580,14 @@ function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C
 
 落在 `core/status/apply-status-modifiers.ts`：`applyStatusModifiers(ctx, owner)` 对带着醉/毒的拥有者返回包装后的上下文，没有病就原样返回同一个对象——病层读权威 `Player` 记录（`hasAnyMalady`），醉与毒没有机制差别，同时醉且中毒也只包一层。包装是普通对象展开，不是草图期的 Proxy：上下文都是纯数据对象，展开语义一致。`PluginContext` / `QueryContext` 的每个键都在修饰层里显式归类，新增动词而没归类时文件底部的编译期断言直接失败，堵住"默认透传"的静默回归。各效果面的行为如下：
 
-- **`learn` 被替换**：真信息装进 `PlausibleLieRequest { seat, truth }` 发给 `ctx.storyteller.generatePlausibleLie`，编回来的假话过 `validateFakeInfo` 门槛后才经真 `learn` 送达。引擎接线（随 game-engine 落地）把 `generatePlausibleLie` 翻译成 DecisionGateway 的自由格式决策点（kind `'storyteller'`，`parse` 挂 `validateFakeInfo`），与 `decide` 同一条等待管道；门槛在修饰层送达前再验一道兜底——说书人实现绕开网关直接回答时，坏答案抛 `FakeInfoError` 变成响亮的错误，而不是送达玩家的"假话"。说书人要不要被问，由插件自己的控制流决定（条件不满足就不调 `learn`，自然不问）。
+- **`learn` 被替换**：真信息装进 `PlausibleLieRequest { seat, truth }` 发给 `ctx.storyteller.generatePlausibleLie`，编回来的假话过 `validateFakeInfo` 门槛后才经真 `learn` 送达。引擎接线（已落地）把 `generatePlausibleLie` 翻译成 DecisionGateway 的自由格式决策点（kind `'storyteller'`，`parse` 挂 `validateFakeInfo`），与 `decide` 同一条等待管道；门槛在修饰层送达前再验一道兜底——说书人实现绕开网关直接回答时，坏答案抛 `FakeInfoError` 变成响亮的错误，而不是送达玩家的"假话"。说书人要不要被问，由插件自己的控制流决定（条件不满足就不调 `learn`，自然不问）。
 - **`query.status` 的答案被替换**：应答链照常运转（登记层照旧应答，包括查自己），其结果只作说书人的参照；问题原样开成自由格式决策点（`schema` 挂 `fakeStatusSchema`），说书人参照真实状态编一条形状一致的假值，答案过门槛回来整体替换（§8 第 5 条已拍板）。机械失败（查无此座的 `StatusQueryError`）原样上抛，不在糊弄之列。被问者自己醉/毒时走另一条路：应答能力不生效，`status-resolver` 直接给真值，不进入本装饰器的假答案分支。
 - **`kill` / `revive` / `night.insert` / `night.suppress` / `night.awaken` 静默失效**：不碰死亡管道与夜晚调度表、不开决策点（成功反馈机械可造，§8 已拍板）。`kill` 返回与成功一致的假 `DeathOutcome`：目标存活时在死亡时间线上、无阻止者、无连锁；目标已死时为空 outcome —— 所有角色都可能对死者开刀（制造"无人死亡"的假象、避免玩家看起来假死），真管道对已死者是早退空操作（§6 阶段 3），假反馈不能凭空报一次死亡。查无此座照旧抛 `DeathPipelineError` / `RevivalError`，与 `applyMalady` 的 `StatusQueryError` 同属机械失败。`revive` 正常 resolve、不做任何事；夜间遥控的三个方法都变成空操作，连"时段已过 / 表已封"的机械失败也不抛——插件不该从遥控失败推断出自己病了。
 - **透传的动词**：`perceive` / `truePerceive` / `trueStatus` / `candidates`（登记与真值是插件内部计算的输入，醉了的占卜师照样要有人登记成干扰项）；`ctx.storyteller.decide`（插件的裁定请求不是被替换的输出）；`log`（行动记录，不是能力输出）；`choose`（玩家的选择本身，照常发生）；`ctx.state`（插件记账，清理契约靠它）。
 - **病操作按"效果 / 记账"拆开（已拍板）**：`applyMalady` / `purify` 算能力效果，随静默失效一并吞掉——醉玩家下病不算数；`releaseMalady` 是层的时长与清理记账，不是能力效果，照常生效。清理契约跑在 `onDawn` / `onDusk` / `onAbilityLost` 上，而这些钩子拿到的是同一个被包装的上下文——拦掉 `releaseMalady` 会让醉着死掉或换角的施加者永远摘不掉自己的层。被吞的 `applyMalady` 返回形状合法的假层（`applierSeat` 记自己、阵营快照记当下），但不进任何人的层栈；插件之后在 `onAbilityLost` 里拿它解除时，`removeMalady` 按引用相等自然幂等。查无此座的机械失败照旧抛（`applyMalady` 抛 `StatusQueryError`，`kill` / `revive` 分别抛 `DeathPipelineError` / `RevivalError`；修饰层用 `ctx.players` 的座位表校验——它带权威生死，假 `kill` 靠它把已死目标折成空 outcome），不在糊弄之列。
 - **判词类效果由 core 在消费点跳过**：`collectPreventions` 不询问醉/毒的 `passive.deathImmunity`（茶艺师不保护、僧侣/旅店老板的保护也不生效、镇长不代死），`createStatusResolver` 对醉/毒的应答者直接回真相（醉僵王不登记成活人），`createPerceiveResolver` 对醉/毒的被查者直接回真相（醉陌客不再被当作邪恶）。不询问也不建上下文——判词钩子内部可能经 `ctx.query.status` 开决策点、经 `ctx.log` 留痕。
 
-**接线位置**：core 在把上下文交给插件之前统一套层——夜晚管线（`runNight`）、白天总线（`createDayBus`）、死亡触发（`runDeathTriggers`）与换角色入口（`changePlayerRole`）各一处；判词类效果在消费点直接判病（`collectPreventions` / `createStatusResolver` / `createPerceiveResolver`）。上下文构建器（`NightContextBuilder` / `DayBusDeps.buildContext` / `DeathResolverDeps.buildContext` / `RoleChangeDeps.buildContext`）只负责拼装，不再负责包装，避免套两层。`generatePlausibleLie` 的网关翻译仍随 game-engine 落地（见上）。
+**接线位置**：core 在把上下文交给插件之前统一套层——夜晚管线（`runNight`）、白天总线（`createDayBus`）、死亡触发（`runDeathTriggers`）与换角色入口（`changePlayerRole`）各一处；判词类效果在消费点直接判病（`collectPreventions` / `createStatusResolver` / `createPerceiveResolver`）。上下文构建器（`NightContextBuilder` / `DayBusDeps.buildContext` / `DeathResolverDeps.buildContext` / `RoleChangeDeps.buildContext`）只负责拼装，不再负责包装，避免套两层。`generatePlausibleLie` 的网关翻译已由 `engine/context.ts` 落地（见上）。
 
 ### 为什么不是中间件
 
@@ -793,9 +793,9 @@ type StorytellerQuestion<T> =
 
 刻意未包含：`ctx.storyteller.decide` / `ctx.choose` 到 `DecisionRequest` 的翻译（引擎拼 `PluginContext` 时接线，形状见下「引擎接线」）；投票决策点的批量开立（随 `voting.ts`）；待决策的持久化与重启对账（房间层职责，随 room 包落地）。
 
-**说书人端口**：`Storyteller` 接口（`decide` + `generatePlausibleLie`）的唯一定义处在 `core/ports/storyteller.ts`，core 不含实现——人类 / AI / 脚本三种适配器落在 `packages/storyteller`（§15 约束 2 的单出口纪律同样约束它）。`generatePlausibleLie(request { seat, truth })` 是状态修饰层替换 `ctx.learn` 时请说书人编假信息的口子（§7）：引擎接线把它翻译成同一条等待管道上的自由格式决策点，答案门槛挂 `storyteller/fake-info.ts` 的 `validateFakeInfo`——与 `decide` 的翻译同批随 game-engine 落地。
+**说书人端口**：`Storyteller` 接口（`decide` + `generatePlausibleLie`）的唯一定义处在 `core/ports/storyteller.ts`，core 不含实现——人类 / AI / 脚本三种适配器落在 `packages/storyteller`（§15 约束 2 的单出口纪律同样约束它）。`generatePlausibleLie(request { seat, truth })` 是状态修饰层替换 `ctx.learn` 时请说书人编假信息的口子（§7）：引擎接线把它翻译成同一条等待管道上的自由格式决策点，答案门槛挂 `storyteller/fake-info.ts` 的 `validateFakeInfo`——与 `decide` 的翻译同批接线，现已由 `engine/context.ts` 落地。
 
-### 引擎接线：唯一的上下文工厂（随 game-engine 落地）
+### 引擎接线：唯一的上下文工厂（已落地）
 
 一局一份的 `core/engine/context.ts` 是 `PluginContext` 的唯一生产实现。夜晚（`NightContextBuilder`）、白天（`DayBusDeps.buildContext`）、死亡（`DeathResolverDeps.buildContext`）、换角（`RoleChangeDeps.buildContext`）以及状态 / 登记 resolver 全部共用同一个 `buildContext(player)`；夜晚额外补 `nightNumber` 与当晚的 `NightControl`。工厂只拼装、不套病层——`applyStatusModifiers` 仍由各执行器在外层统一包一次（§7「接线位置」）。
 
@@ -840,9 +840,9 @@ const general: CharacterPlugin = {
 
 `characters/setup-modifiers.ts` 提供技能正文全部 14 条方括号配置声明，供未来完整角色插件导入；不因此把角色当作已实现并注册。认知覆盖、初始目标/醉毒和首夜通报仍归插件/身份送达方。完整的角色逐项审计、口径与 52 个无技能正文的缺项见 [SetupRules.md](./SetupRules.md)。酒鬼按真实外来者计数、唱诗男孩按镇民计数；军团与小怪宝仅采用现有正文明确写出的设置，不猜测缺失的非座位或外部规则。
 
-### 引擎命令面与阶段推进（已拍板 2026-10-29，随 game-engine 落地）
+### 引擎命令面与阶段推进（已拍板 2026-10-29，已落地）
 
-`packages/core/engine/` 目前已有上下文工厂、开局设置（`game-options.ts`）、阶段机（`phase-machine.ts`）、命令面（`command.ts`）与主循环（`game-loop.ts`）；`game-engine.ts` 开工前先把下面六条定死，作为它的验收前提。
+`packages/core/engine/` 的上下文工厂、开局设置（`game-options.ts`）、阶段机（`phase-machine.ts`）、命令面（`command.ts`）、主循环（`game-loop.ts`）与门面（`game-engine.ts`）均已落地；下面六条是门面的验收前提。
 
 1. **首批命令面**：`enterDay`、`enterNight`、`nominate`、`endNominations`、`publicClaim`、`storytellerKill`、`forceEnd`，加门面入口 `start()`。命令在 `command.ts` 收窄成 `Command` 联合（操作者 + 载荷），`dispatch()` 返回 `Promise<CommandResult>`；纯查询与聊天不进命令面。投票不单设命令：指针计票由 `voting.ts` 在提名后为整圈座位一次性开立决策点完成（§5）。
 2. **阶段只由说书人命令推进**：`start()` 初始化并跑完首夜；之后 `enterDay`（夜晚结算 → `dawn` 检查点 → `onDawn` 分发 → 白天）与 `enterNight`（`dusk` 检查点 → `onDusk` 分发 → 下一夜）是唯一的昼夜切换入口。阶段机只校验迁移合法与不变量（`nightNumber = dayNumber + 1`、首夜 = `phase === 'night'` 且 `dayNumber === 0`），不替说书人决定时机。
@@ -864,13 +864,13 @@ const general: CharacterPlugin = {
 
 ### 命令面（已落地）
 
-`engine/command.ts` 收窄首批七条写命令，`dispatch()` 与 `CommandResult` 仍归 `game-engine.ts`：
+`engine/command.ts` 收窄首批七条写命令，`dispatch()` 与 `CommandResult` 由 `game-engine.ts` 落地：
 
 - **联合形状**：`Command` 是 `enterDay` / `enterNight` / `nominate` / `endNominations` / `publicClaim` / `storytellerKill` / `forceEnd` 的判别联合，每条都带操作者 `actor`。操作者只有 `storyteller` 与 `player(seat)` 两种 —— 房间层先完成认证与账号→座位映射再构造命令，core 不信任客户端自报身份。开局入口 `start()` 是门面方法，不属于命令面；首批没有系统写命令。
 - **玩家命令的操作者即当事人**：`nominate` 的 `actor.seat` 就是提名者，载荷只有 `nominee`；`publicClaim` 的 `actor.seat` 就是声明者，载荷是 `PublicClaim`。不使用独立的 `nominator` / `player` 字段，避免操作者与载荷不一致。
 - **统一校验**：`assertCommand(state, command)` 是 `dispatch()` 的第一道门，只查命令层自己知道的事 —— `type` 在联合内（反序列化来的未知命令直接拒绝）、对局仍在 `running`（终局后拒绝一切写命令）、操作者有权发这条命令、`nominate` / `endNominations` / `publicClaim` 只在白天、`nominate` 的被提名座位与 `storytellerKill` 的目标座位存在。操作者与白天约束由一张按 `CommandType` 穷举的表驱动，新增命令时编译期必须补齐。`storytellerKill` 允许目标是死者（重复下刀走管道空操作）；`forceEnd` 要求 `winner` 为 good / evil 且 `reason` 非空。
 - **刻意不查**：`enterDay` / `enterNight` 的方向与不变量归 `phase-machine.ts`；提名额度、存活条件、投票门槛、处决是否致死归 `day/nomination.ts` / `voting.ts` / `execution.ts`；声明者存活与 `roleGuess` 目标座位归 `day/public-claim.ts`。命令层不替这些模块裁断，避免两套规则漂移。`endNominations` 不产生"提名已结束"状态：上限未到前 `nominate` 仍合法（§5）。
-- **未包含**：`CommandResult` 形状与 `dispatch()` 接线仍随 `game-engine.ts`；各命令的实际写入、检查点与终局收场已由 `game-loop.ts` 落地。
+- **`CommandResult` 与 `dispatch()`**：已由 `game-engine.ts` 落地，见下「引擎门面（已落地）」；各命令的实际写入、检查点与终局收场在 `game-loop.ts`。
 
 ### 主循环（已落地）
 
@@ -884,11 +884,21 @@ const general: CharacterPlugin = {
 - **公开生死对齐**：从完整日志重放 `public/deathAnnounced` 与 `public/revivalAnnounced`（开局全活），只补真相与桌面标记的差；幂等，重复调用安全。终局收场必须在对齐之后再封卷 —— 封卷只放宽日志可见性，不会替未公告的死亡补座位标记。
 - **错误契约**：循环自身的守卫（终局、玩家命令不在白天、座位不存在）抛 `GameLoopError`；昼夜迁移的方向与不变量仍由 `phase-machine.ts` 抛 `PhaseTransitionError`；`day/`、`death/` 模块与插件的错误原样上抛，由房间层统一按命令错误处理。循环不为了"统一类型"包下游错误，以免丢掉错误身份。
 - **返回**：`GameLoopResult { ended, verdict, checkpoints }` 镜像终局状态并按顺序记下本次检查点；`nominate` 直接返回 `NominationOutcome`（提名没有胜负检查点）。
-- **未包含**：`CommandResult` 形状、`dispatch()` 的命令校验与调用顺序仍归 `game-engine.ts`。
+- **`CommandResult` 与 `dispatch()`**：命令校验与调用顺序由 `game-engine.ts` 落地，见下「引擎门面（已落地）」。
+
+### 引擎门面（已落地）
+
+`engine/game-engine.ts` 的 `createGameEngine({ registry, gateway, random })` 返回一局一份的 `GameEngine`：`state` / `start(request)` / `dispatch(command)`。`gateway` 与 `random` 由房间层注入（设计上 `GameSession` 将同时持有引擎与等待管道，房间包尚未落地），core 不自己造随机源，也不接管待决策的持久化。
+
+- **初始化**：`start(request)` 把 `StartGameRequest` 交给 `assertValidSetup`。请求结构上就是 `SetupRequest`，开局校验沿用既定边界——不读取 `alignment`；座位按座位号排序后落进 `GameState.players`，阵营走 `initialAlignment`（显式值原样采用、不校验与团队一致）；`setup` 冻结旁观者可见性，位置固定为 `phase = 'night'` / `dayNumber = 0`，`status = 'running'` / `verdict = null` / `dayState` 清空 / 日志为空白卷，按座位建一份空的 `PluginState`。随后用同一份状态接出死亡管道、上下文工厂与主循环，再跑完首夜。重复 `start()` 抛 `GameEngineError`；校验失败时引擎仍未开局，可修正请求后重试。
+- **死亡管道与上下文的互引**：死亡管道需要 `buildContext`，上下文的 `ctx.kill` 又要回到 `submit`。初始化时先给管道一个指向后建工厂的闭包，再建工厂与主循环；构建期不触发任何钩子，因此没有循环依赖。
+- **`dispatch()`**：先 `assertCommand`（终局、操作者权限、白天专属、座位引用），再按 `type` 调主循环的对应方法；`nominate` 的操作者座位就是提名者，`publicClaim` 的操作者座位就是声明者。门面不排队、不重试，串行性与单写者由房间命令队列保证（ProjectStructure.md §15-3）。`start()` 之前调用抛 `GameEngineError`；命令层、阶段机、主循环、`day/` / `death/` 模块与插件的错误原样上抛，不在这里包装。
+- **`CommandResult`**：`{ type, ended, verdict, checkpoints, logSeq, nomination? }`。`logSeq` 是本次命令写入日志的闭区间 `{ from, to }`（没有写日志时是 null），宿主可据此取增量日志；`checkpoints` 是本次跑过的胜负检查点；`nomination` 只在 `nominate` 上出现，携带完整的 `NominationOutcome`。本阶段没有 `view()`：宿主拿 `engine.state` 快照调用 `projectGameView` 投影，真相快照仍不得直接发给客户端。
+- **未包含**：领域事件流（`events/`）、`view()` 门面、待决策的持久化与重启对账（房间层职责）。
 
 ### 开局设置（已落地）
 
-`engine/game-options.ts` 定义开局请求的形状，引擎门面落地后由 `start()` 消费：
+`engine/game-options.ts` 定义开局请求的形状，由门面 `start()` 消费：
 
 - **`GameOptions`**：目前只有旁观者可见性 `spectatorVisibility: 'public' | 'storyteller'`，`start()` 把它冻结成 `GameState.setup`。
 - **`StartGameSeat`**：`SetupSeat`（座位 + 角色）加一个可选的 `alignment`。省略时按角色所属团队填默认值；显式值时原样采用，**不校验**它与角色团队是否一致（见 §3「开局校验」的既定边界）。

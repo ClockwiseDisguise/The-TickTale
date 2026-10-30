@@ -62,10 +62,10 @@ packages/core/
 │  ├─ index.ts                     # 主出口；测试工具经 ./testing 子路径导出，其余禁止跨包深层导入
 │  │
 │  ├─ engine/
-│  │  ├─ game-engine.ts            # 门面：start() / dispatch() / view()；dispatch 返回 Promise、内部不排队，串行性由房间队列保证（本阶段无 view()，dispatch 返回 CommandResult，见 Architecture.md §9「引擎命令面与阶段推进」）
+│  │  ├─ game-engine.ts            # 门面（已落地）：start() 做开局校验、座位/插件状态初始化与首夜；dispatch() 先 assertCommand 再调主循环，返回 CommandResult（日志区间 / 检查点 / 提名结果）；state 暴露权威快照，无 view()（Architecture.md §9「引擎门面」）
 │  │  ├─ game-loop.ts              # 主循环（已落地）：首夜 / 进白天（dawn 检查点 → 迁移 → 公开条目 → 生死公告 → onDawn）/ 进夜晚（处决结算 → execution 检查点 → onDusk → dusk 检查点 → 迁移 → 跑夜）/ 白天命令 / 终局封卷封网关
 │  │  ├─ phase-machine.ts          # 阶段迁移与不变量（已落地）：enterDayPhase / enterNightPhase 校验合法位置并推进 phase + dayNumber、清空 dayState；入夜前要求处决已结算；不跑结算 / 钩子 / 日志
-│  │  ├─ command.ts                # 命令面（已落地）：七条写命令的操作者 + 载荷联合、终局 / 权限 / 阶段 / 座位引用校验；dispatch 仍归 game-engine
+│  │  ├─ command.ts                # 命令面（已落地）：七条写命令的操作者 + 载荷联合、终局 / 权限 / 阶段 / 座位引用校验；dispatch 在 game-engine
 │  │  ├─ game-options.ts           # 开局设置（已落地）：GameOptions / StartGameRequest / 初始阵营默认值；座位可显式覆盖阵营
 │  │  └─ context.ts                # 生产版 PluginContext 工厂（Architecture.md §9「引擎接线」）：choose / storyteller / learn / kill / revive / query / log / 病操作 / 稳定决策 id / 按座位 PluginState
 │  │
@@ -201,6 +201,7 @@ packages/core/
    ├─ phase-machine.test.ts         # 昼夜时钟 / 不变量 / 非法位置与同向迁移 / 待处决项挡住入夜 / 终局拒绝 / dayState 清空
    ├─ command.test.ts               # 命令联合 / 未知类型 / 终局拒绝 / 说书人与玩家权限 / 白天专属 / 座位引用 / storytellerKill 死者目标 / forceEnd 载荷
    ├─ game-loop.test.ts             # 首夜与恶魔标签 / dawn 公告与 onDawn / 黎明终局仍公告 / 处决→dusk→跑夜 / 处决终局跳过后半 / 无待处决与 dusk 终局 / 公开声明即公告 / 说书人下刀穿透 / endNominations 只发信号 / 提名接线 / forceEnd 绕过插件链 / 阶段与终局守卫 / 错误类型契约
+   ├─ game-engine.test.ts           # 开局校验与首夜 / 座位排序与阵营默认值 / 插件状态按座位供给（经首夜钩子） / 重复 start 与未 start / 七条命令接线 / 日志区间与检查点 / forceEnd 封网关 / 命令层先于循环校验
    └─ win-condition.test.ts
 ```
 

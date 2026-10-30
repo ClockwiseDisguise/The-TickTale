@@ -309,3 +309,10 @@ export type {
   GameLoopResult,
   WinCheckpoint,
 } from './engine/game-loop.js';
+export { createGameEngine, GameEngineError } from './engine/game-engine.js';
+export type {
+  CommandLogRange,
+  CommandResult,
+  GameEngine,
+  GameEngineDeps,
+} from './engine/game-engine.js';

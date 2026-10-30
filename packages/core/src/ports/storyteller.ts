@@ -24,7 +24,7 @@ export interface PlausibleLieRequest {
  * 脚本（预设答案）三种适配器各自实现它，core 不含任何实现。引擎拼
  * `PluginContext` 时把它接上，`ctx.storyteller` 即此接口。
  *
- * 引擎接线（随 game-engine 落地）：`decide` 翻译成 `DecisionGateway` 的
+ * 引擎接线（已由 `engine/context.ts` 落地）：`decide` 翻译成 `DecisionGateway` 的
  * 决策点（kind `'storyteller'`，答案门槛按问题形状挂）；
  * `generatePlausibleLie` 同样走网关的自由格式决策点，答案门槛挂
  * `storyteller/fake-info.ts` 的 `validateFakeInfo` —— 与

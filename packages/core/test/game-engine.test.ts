@@ -1,0 +1,326 @@
+import { describe, expect, it } from 'vitest';
+import { CommandError } from '../src/engine/command.js';
+import type { Command, PlayerActor, StorytellerActor } from '../src/engine/command.js';
+import { createGameEngine, GameEngineError } from '../src/engine/game-engine.js';
+import type { GameEngine } from '../src/engine/game-engine.js';
+import type { StartGameRequest } from '../src/engine/game-options.js';
+import type { GameId } from '../src/domain/ids.js';
+import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
+import type { CharacterHooks } from '../src/plugin/hooks.js';
+import type { CharacterRegistry } from '../src/plugin/plugin-registry.js';
+import { createDecisionGateway } from '../src/ports/decision-gateway.js';
+import type { PendingDecision } from '../src/ports/decision-gateway.js';
+import type { RandomSource } from '../src/ports/random-source.js';
+import { SetupError } from '../src/rules/setup.js';
+import { makeRegistry } from './night-test-kit.js';
+
+const storyteller: StorytellerActor = { kind: 'storyteller' };
+const player = (seat: number): PlayerActor => ({ kind: 'player', seat });
+
+function plugin(
+  id: string,
+  team: CharacterPlugin['team'],
+  hooks: Partial<CharacterHooks> = {},
+  values: { readonly order?: number; readonly firstNightOrder?: number } = {},
+): CharacterPlugin {
+  return { id, team, hooks: hooks as CharacterHooks, ...values };
+}
+
+const basePlugins = (): CharacterPlugin[] => [
+  plugin('washerwoman', 'townsfolk'),
+  plugin('librarian', 'townsfolk'),
+  plugin('investigator', 'townsfolk'),
+  plugin('poisoner', 'minion'),
+  plugin('imp', 'demon'),
+];
+
+const random: RandomSource = {
+  next: () => 0,
+  int: (minInclusive) => minInclusive,
+  pick: (items) => items[0]!,
+  shuffle: (items) => items,
+};
+
+interface Harness {
+  readonly engine: GameEngine;
+  readonly registry: CharacterRegistry;
+  readonly gateway: ReturnType<typeof createDecisionGateway>;
+  readonly opened: PendingDecision[];
+}
+
+function makeEngine(plugins: readonly CharacterPlugin[] = basePlugins()): Harness {
+  const registry = makeRegistry(plugins);
+  const opened: PendingDecision[] = [];
+  const gateway = createDecisionGateway({
+    onOpened: (decision) => opened.push(decision),
+  });
+  return {
+    engine: createGameEngine({ registry, gateway, random }),
+    registry,
+    gateway,
+    opened,
+  };
+}
+
+function startRequest(overrides: Partial<StartGameRequest> = {}): StartGameRequest {
+  return {
+    gameId: 'game-1' as GameId,
+    script: {
+      roles: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'],
+      minPlayers: 5,
+      maxPlayers: 5,
+    },
+    seats: [
+      { seat: 1, role: 'washerwoman' },
+      { seat: 2, role: 'librarian' },
+      { seat: 3, role: 'investigator' },
+      { seat: 4, role: 'poisoner' },
+      { seat: 5, role: 'imp' },
+    ],
+    options: { spectatorVisibility: 'public' },
+    ...overrides,
+  };
+}
+
+async function waitFor(
+  gateway: Harness['gateway'],
+  atLeast: number,
+): Promise<readonly PendingDecision[]> {
+  for (let i = 0; i < 100; i += 1) {
+    const pending = gateway.pending();
+    if (pending.length >= atLeast) {
+      return pending;
+    }
+    await Promise.resolve();
+  }
+  throw new Error(`expected ${atLeast} open decisions, got ${gateway.pending().length}`);
+}
+
+describe('game engine', () => {
+  it('initializes authoritative state and runs the first night', async () => {
+    const nightRuns: number[] = [];
+    const plugins = basePlugins();
+    plugins[4] = plugin(
+      'imp',
+      'demon',
+      {
+        onFirstNight: async (ctx) => {
+          nightRuns.push(ctx.self.seat);
+          await ctx.learn({ type: 'first-night-info' });
+        },
+      },
+      { firstNightOrder: 1 },
+    );
+    const { engine } = makeEngine(plugins);
+
+    const result = await engine.start(
+      startRequest({
+        seats: [
+          { seat: 4, role: 'poisoner' },
+          { seat: 1, role: 'washerwoman', alignment: 'evil' },
+          { seat: 5, role: 'imp' },
+          { seat: 2, role: 'librarian' },
+          { seat: 3, role: 'investigator' },
+        ],
+        options: { spectatorVisibility: 'storyteller' },
+      }),
+    );
+
+    const state = engine.state;
+    expect(state.players.map((entry) => entry.seat)).toEqual([1, 2, 3, 4, 5]);
+    expect(state.players.map((entry) => entry.role)).toEqual([
+      'washerwoman',
+      'librarian',
+      'investigator',
+      'poisoner',
+      'imp',
+    ]);
+    expect(state.players.map((entry) => entry.alignment)).toEqual([
+      'evil',
+      'good',
+      'good',
+      'evil',
+      'evil',
+    ]);
+    expect(state.players.every((entry) => entry.alive && entry.votes === Infinity)).toBe(true);
+    expect(state.players.every((entry) => entry.status.layers.length === 0)).toBe(true);
+    expect(state.setup).toEqual({ spectatorVisibility: 'storyteller' });
+    expect(state.phase).toBe('night');
+    expect(state.dayNumber).toBe(0);
+    expect(state.status).toBe('running');
+    expect(state.verdict).toBeNull();
+    expect(state.dayState).toEqual({ nominations: [], pendingExecution: null });
+    expect(nightRuns).toEqual([5]);
+    expect(state.log.entries).toHaveLength(1);
+    expect(state.log.entries[0]!.visibility).toEqual({ scope: 'player', seat: 5 });
+    expect(result).toEqual({ ended: false, verdict: null, checkpoints: [] });
+  });
+
+  it('rejects an invalid setup and leaves the engine unstarted', async () => {
+    const plugins = [...basePlugins(), plugin('chef', 'townsfolk')];
+    const { engine } = makeEngine(plugins);
+
+    const request = startRequest({
+      script: {
+        roles: ['washerwoman', 'librarian', 'investigator', 'chef', 'imp'],
+        minPlayers: 5,
+        maxPlayers: 5,
+      },
+      seats: [
+        { seat: 1, role: 'washerwoman' },
+        { seat: 2, role: 'librarian' },
+        { seat: 3, role: 'investigator' },
+        { seat: 4, role: 'chef' },
+        { seat: 5, role: 'imp' },
+      ],
+    });
+
+    await expect(engine.start(request)).rejects.toBeInstanceOf(SetupError);
+    expect(() => engine.state).toThrow(GameEngineError);
+    await expect(engine.dispatch({ type: 'enterDay', actor: storyteller })).rejects.toThrow(
+      'game has not started',
+    );
+  });
+
+  it('rejects a second start', async () => {
+    const { engine } = makeEngine();
+    await engine.start(startRequest());
+    await expect(engine.start(startRequest())).rejects.toThrow('game has already started');
+  });
+
+  it('refuses to dispatch before start', async () => {
+    const { engine } = makeEngine();
+    expect(() => engine.state).toThrow('game has not started');
+    await expect(
+      engine.dispatch({ type: 'enterDay', actor: storyteller }),
+    ).rejects.toThrow('game has not started');
+  });
+
+  it('runs enterDay and enterNight with checkpoints and log ranges', async () => {
+    const { engine } = makeEngine();
+    await engine.start(startRequest());
+
+    const day = await engine.dispatch({ type: 'enterDay', actor: storyteller });
+    expect(engine.state.phase).toBe('day');
+    expect(engine.state.dayNumber).toBe(1);
+    expect(day).toMatchObject({
+      type: 'enterDay',
+      ended: false,
+      verdict: null,
+      checkpoints: [{ trigger: 'dawn', deferred: false, verdict: null }],
+    });
+    expect(day.logSeq).not.toBeNull();
+    expect(day.logSeq!.from).toBe(1);
+    expect(day.logSeq!.to).toBe(engine.state.log.entries.length);
+
+    const night = await engine.dispatch({ type: 'enterNight', actor: storyteller });
+    expect(engine.state.phase).toBe('night');
+    expect(engine.state.dayNumber).toBe(1);
+    expect(night.checkpoints).toEqual([{ trigger: 'dusk', deferred: false, verdict: null }]);
+    expect(engine.state.log.entries.map((entry) => entry.type)).toEqual(['dawn', 'dusk']);
+  });
+
+  it('maps nominate to the day module and returns the tally', async () => {
+    const { engine, gateway } = makeEngine();
+    await engine.start(startRequest());
+    await engine.dispatch({ type: 'enterDay', actor: storyteller });
+
+    const dispatched = engine.dispatch({
+      type: 'nominate',
+      actor: player(1),
+      nominee: 2,
+    });
+    const pending = await waitFor(gateway, 5);
+    expect(pending.every((decision) => decision.kind === 'vote')).toBe(true);
+    for (const decision of pending) {
+      gateway.answer(decision.id, 'inFavor');
+    }
+
+    const result = await dispatched;
+    expect(result.type).toBe('nominate');
+    expect(result.nomination).toMatchObject({
+      nominator: 1,
+      nominee: 2,
+      votes: 5,
+      threshold: 3,
+      result: 'passed',
+      tied: false,
+    });
+    expect(result.checkpoints).toEqual([]);
+    expect(result.logSeq).not.toBeNull();
+    expect(engine.state.dayState.pendingExecution).toBe(2);
+  });
+
+  it('routes endNominations and publicClaim through the loop', async () => {
+    const { engine } = makeEngine();
+    await engine.start(startRequest());
+    await engine.dispatch({ type: 'enterDay', actor: storyteller });
+
+    const ended = await engine.dispatch({ type: 'endNominations', actor: storyteller });
+    expect(ended).toMatchObject({ type: 'endNominations', ended: false, checkpoints: [] });
+    expect(ended.logSeq).toBeNull();
+
+    const claim = await engine.dispatch({
+      type: 'publicClaim',
+      actor: player(1),
+      claim: { type: 'statement', text: 'I am the washerwoman' },
+    });
+    expect(claim.checkpoints).toEqual([
+      { trigger: 'publicClaim', deferred: false, verdict: null },
+    ]);
+    expect(claim.logSeq).not.toBeNull();
+    expect(engine.state.log.entries.some((entry) => entry.type === 'publicClaim')).toBe(true);
+  });
+
+  it('maps storytellerKill to the death pipeline', async () => {
+    const { engine } = makeEngine();
+    await engine.start(startRequest());
+
+    const result = await engine.dispatch({
+      type: 'storytellerKill',
+      actor: storyteller,
+      target: 1,
+    });
+    expect(engine.state.players[0]!.alive).toBe(false);
+    expect(result.checkpoints).toEqual([{ trigger: 'death', deferred: false, verdict: null }]);
+    expect(result.logSeq).not.toBeNull();
+  });
+
+  it('forceEnd writes the verdict, closes the gateway and rejects later commands', async () => {
+    const { engine, gateway } = makeEngine();
+    await engine.start(startRequest());
+
+    const result = await engine.dispatch({
+      type: 'forceEnd',
+      actor: storyteller,
+      winner: 'evil',
+      reason: 'storyteller calls it',
+    });
+    expect(result).toMatchObject({
+      type: 'forceEnd',
+      ended: true,
+      verdict: { winner: 'evil', reason: 'storyteller calls it' },
+      checkpoints: [],
+      logSeq: null,
+    });
+    expect(engine.state.status).toBe('ended');
+    expect(engine.state.verdict).toEqual({ winner: 'evil', reason: 'storyteller calls it' });
+    expect(gateway.closed).toBe(true);
+
+    await expect(
+      engine.dispatch({ type: 'enterDay', actor: storyteller }),
+    ).rejects.toBeInstanceOf(CommandError);
+  });
+
+  it('applies command-layer validation before touching the loop', async () => {
+    const { engine } = makeEngine();
+    await engine.start(startRequest());
+
+    await expect(
+      engine.dispatch({ type: 'enterDay', actor: player(1) } as unknown as Command),
+    ).rejects.toThrow('can only be dispatched by the storyteller');
+    await expect(
+      engine.dispatch({ type: 'nominate', actor: player(1), nominee: 2 }),
+    ).rejects.toThrow('can only be dispatched during daytime');
+  });
+});
