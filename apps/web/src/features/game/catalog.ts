@@ -96,5 +96,5 @@ export const TIME_FIELDS = [
   { key: 'chat', label: '白天公聊', min: 60, max: 600, initial: 300 },
   { key: 'nomination', label: '提名决定', min: 10, max: 120, initial: 30 },
   { key: 'debate', label: '提名对话', min: 15, max: 180, initial: 60 },
-  { key: 'vote', label: '投票选择间隔', min: 5, max: 30, initial: 10 },
+  { key: 'vote', label: '每人投票结算', min: 1, max: 30, initial: 3 },
 ] as const;

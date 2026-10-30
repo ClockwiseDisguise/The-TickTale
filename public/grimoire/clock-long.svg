@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-36 -206 72 236" fill="none">
+  <title>暖白交缠长针</title>
+  <desc>Three continuous ribbon turns and an open, tapered spear. Shared pivot (0, 0); tip (0, -200). The compact hub covers both hands at their junction.</desc>
+  <defs>
+    <mask id="long-front" maskUnits="userSpaceOnUse" x="-16" y="-158" width="32" height="148">
+      <path fill="white" d="M-16-158H16V-10H-16Z"/>
+      <circle cx="0" cy="-101" r="3.4" fill="black"/>
+    </mask>
+    <mask id="long-back" maskUnits="userSpaceOnUse" x="-16" y="-158" width="32" height="148">
+      <path fill="white" d="M-16-158H16V-10H-16Z"/>
+      <circle cx="0" cy="-57" r="3.4" fill="black"/>
+    </mask>
+  </defs>
+  <g stroke="#d6cbb3" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <path mask="url(#long-front)" d="M0-12C-2-20-7-26-7-35S-3-50 0-57S7-70 7-79S3-94 0-101S-7-114-7-123S-3-138 0-145L0-157"/>
+    <path mask="url(#long-back)" d="M0-12C2-20 7-26 7-35S3-50 0-57S-7-70-7-79S-3-94 0-101S7-114 7-123S3-138 0-145"/>
+  </g>
+  <path fill="#d6cbb3" fill-rule="evenodd" d="M0-200C-3-188-8-172-14-159C-9-160-5-162-3-164L0-151L3-164C5-162 9-160 14-159C8-172 3-188 0-200ZM0-189C-2-181-5-173-8-167C-5-168-2-170 0-173C2-170 5-168 8-167C5-173 2-181 0-189Z"/>
+  <circle r="12.5" fill="#1c2c40" stroke="#aa9672" stroke-width="1.6"/>
+  <circle r="8.2" stroke="#d6cbb3" stroke-width="2"/>
+  <circle r="2.7" fill="#c9b187"/>
+</svg>

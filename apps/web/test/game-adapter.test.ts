@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoAdapter } from '../src/features/game/demoAdapter';
+import { settleDemoVote } from './vote-helpers';
 import type { RoomEntry } from '../src/shared/types';
 const entry = (viewer: RoomEntry['viewer'], scenario: RoomEntry['scenario'] = 'day'): RoomEntry => ({
   id: '123456', title: '测试房间', viewer, scenario, demo: true, mode: 'preview',
@@ -35,7 +36,7 @@ describe('本地演示边界', () => {
     adapter.dispatch({ type: 'nominations' });
     adapter.dispatch({ type: 'demoNominate', id: 's2', actorId: 's1' });
     adapter.dispatch({ type: 'startVote' });
-    for (let i = 0; i < 7; i++) adapter.dispatch({ type: 'demoVote', yes: true, useDeadVote: true });
+    for (let i = 0; i < 7; i++) settleDemoVote(adapter, true, true);
     expect(adapter.getSnapshot().candidateId).toBe('s2');
     expect(adapter.getSnapshot().seats.find(s => s.id === 's2')?.alive).toBe(true);
     adapter.dispatch({ type: 'endNominations' });
@@ -74,7 +75,7 @@ describe('本地演示边界', () => {
     adapter.dispatch({ type: 'nominations' });
     adapter.dispatch({ type: 'demoNominate', id: 's2', actorId: 's1' });
     adapter.dispatch({ type: 'startVote' });
-    adapter.dispatch({ type: 'demoVote', yes: true, useDeadVote: true });
+    settleDemoVote(adapter, true, true);
     adapter.dispatch({ type: 'changeState', id: 's3', key: 'alive' });
     adapter.dispatch({ type: 'changeState', id: 's3', key: 'alive' });
     expect(adapter.getSnapshot().seats.find(seat => seat.id === 's3')?.deadVoteUsed).toBe(true);
@@ -99,6 +100,7 @@ describe('本地演示边界', () => {
     const adapter = createDemoAdapter(entry('storyteller'));
     adapter.dispatch({ type: 'nominations' }); adapter.dispatch({ type: 'demoNominate', actorId: 's1', id: 's2' }); adapter.dispatch({ type: 'startVote' });
     adapter.dispatch({ type: 'demoVote', yes: true, voterId: 's3', voteTargetId: 's2' });
+    adapter.dispatch({ type: 'tick', now: adapter.getSnapshot().deadline! });
     expect(() => adapter.dispatch({ type: 'demoVote', yes: true, voterId: 's3', voteTargetId: 's2' })).toThrow();
     expect(adapter.getSnapshot().nomination?.cursor).toBe(1);
   });

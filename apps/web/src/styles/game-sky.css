@@ -119,5 +119,4 @@
 .sky-demo-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface-raised); color: var(--text); font-size: .75rem; white-space: nowrap; }
 .sky-demo-toggle:hover { background: var(--surface-hover); border-color: var(--gold); }
 .sky-demo-toggle:focus-visible { outline-color: var(--gold-bright); }
-.game-app[data-sky] .game-footer { padding-inline: 12px; border-radius: 6px; background: var(--surface-soft); }
 @media (max-width: 540px) { .sky-demo-toggle { min-height: 44px; padding-inline: 7px; } }

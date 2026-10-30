@@ -16,12 +16,13 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function open() { return render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />); }
 function notice() { return within(screen.getByRole('region', { name: '对局静态展示' })).getByRole('status', { name: '黎明公告' }); }
 
-it('measures the title on the initial room render so the overlay covers its full height', async () => {
+it.each([46, 120])('fits the dawn mask to a %i px title without the old minimum height', async height => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function(this: HTMLElement) {
-    return { top: 0, bottom: this.classList.contains('table-status') ? 120 : 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON() {} };
+    return { top: 0, bottom: this.classList.contains('table-status') ? height : 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON() {} };
   });
   open();
-  await waitFor(() => expect(notice().style.minHeight).toBe('122px'));
+  await waitFor(() => expect(notice().style.height).toBe(`${height + 2}px`));
+  expect(notice().classList.contains('selection-banner--compact')).toBe(true);
 });
 
 it('shows dawn results inside the table overlay with a right-side acknowledgement', async () => {

@@ -131,7 +131,9 @@ export interface PluginContext {
     payload: { readonly type: string; readonly [key: string]: unknown },
     scope?: PluginLogScope,
   ): Promise<void>;
+
   kill(target: PlayerRef, options?: KillOptions): Promise<DeathOutcome>;
+
   /**
    * 把一名已死亡的玩家复活。目标本来就活着时当无事发生。
    *

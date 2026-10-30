@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it } from 'vitest';
 import { createDemoAdapter } from '../src/features/game/demoAdapter';
+import { settleDemoVote } from './vote-helpers';
 import { isStoryteller } from '../src/features/game/model';
 import type { GameAdapter, NightAction } from '../src/features/game/model';
 import type { RoomEntry } from '../src/shared/types';
@@ -48,7 +49,7 @@ function execute(adapter: GameAdapter, targetId?: string, dies = true) {
   if (targetId) {
     adapter.dispatch({ type: 'demoNominate', actorId: hostState(adapter).seats[0]!.id, id: targetId });
     adapter.dispatch({ type: 'startVote' });
-    for (const _ of hostState(adapter).seats) adapter.dispatch({ type: 'demoVote', yes: true });
+    for (const _ of hostState(adapter).seats) settleDemoVote(adapter, true);
   }
   adapter.dispatch({ type: 'endNominations' }); adapter.dispatch({ type: 'execute', yes: dies });
   adapter.dispatch({ type: 'night' });

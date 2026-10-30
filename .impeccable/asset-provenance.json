@@ -8,6 +8,30 @@
   "shippingConfig": "apps/web/vite.config.ts: publicDir ../../public",
   "assets": [
     {
+      "path": "public/grimoire/death-shroud.svg",
+      "originKind": "reference-inspired-vector",
+      "source": "https://clocktower.gstonegames.com/grimoire/",
+      "licenseStatus": "New project geometry; no upstream image copied",
+      "modification": "Single solid blue-gray cloth silhouette; softly finished corners and V-cut hem; no rod, outline or folds; trimmed whitespace",
+      "sha256": "a9e3ad307f74fa3d101bbe5f60088b61ad0762bd4c6dfe96b7e94eca956a380e"
+    },
+    {
+      "path": "public/grimoire/clock-long.svg",
+      "originKind": "reference-inspired-vector",
+      "source": "User-approved artifacts/clock-hands/clock-hand-white.svg; supplied clock reference codex-clipboard-d3725984-70d8-4a07-a86b-c309119217e9.png, 2026-10-30",
+      "licenseStatus": "Reference authorship and license not supplied; no new license claim",
+      "modification": "Refined for the voting UI at user request: smooth continuous interlacing, slimmer open spear and softened lozenge, compact surface-colored hub, warm ivory and aged gold palette; long tip -200 and short tip -152 (76%), shared pivot and uniform scale",
+      "sha256": "f43000afdccde93848f4939192c930e93d7b9d0c343182a0ddc58f7ec2393c22"
+    },
+    {
+      "path": "public/grimoire/clock-short.svg",
+      "originKind": "reference-inspired-vector",
+      "source": "User-approved artifacts/clock-hands/clock-hand-brass.svg; supplied clock reference codex-clipboard-d3725984-70d8-4a07-a86b-c309119217e9.png, 2026-10-30",
+      "licenseStatus": "Reference authorship and license not supplied; no new license claim",
+      "modification": "Refined for the voting UI at user request: smooth continuous interlacing, slimmer open spear and softened lozenge, compact surface-colored hub, warm ivory and aged gold palette; long tip -200 and short tip -152 (76%), shared pivot and uniform scale",
+      "sha256": "f62c133ea1d5c632e31b81b3aed1db0c6fe9f645ce94bac853f53956bddd1c73"
+    },
+    {
       "path": "public/card-back/1.webp",
       "source": "public/card-back/1.webp",
       "originKind": "existing-repository-asset",
@@ -440,6 +464,36 @@
       "promptFile": "public/art/clocktower-poster.webp.json",
       "modification": "Optimized to WebP quality 88 at original 1536 x 1024 resolution",
       "sha256": "0882eb50f5d1e363e6baaadf988334dbbd8f4ef5887ae461f0bfa87eb1179e4b"
+    },
+    {
+      "path": "public/grimoire/clock-small.png",
+      "source": "https://oss.gstonegames.com/data_file/clocktower/web/clock-small.png",
+      "originKind": "official-grimoire-asset",
+      "modification": "Source PNG unchanged; NominationDisplay applies an RGB-only color matrix for softer blue highlights and lifted shadows, preserving alpha and silhouette; visible reach is 76% of the long hand",
+      "licenseStatus": "No license declaration supplied with original asset",
+      "sha256": "d264951cfae7181a781b5ee4b5d5129f08ca0ccd210c5d702cc8d28ec23418db"
+    },
+    {
+      "path": "public/grimoire/clock-big.png",
+      "source": "https://oss.gstonegames.com/data_file/clocktower/web/clock-big.png",
+      "originKind": "official-grimoire-asset",
+      "modification": "Source PNG unchanged; NominationDisplay applies an RGB-only color matrix for softer red highlights and lifted shadows, preserving alpha and silhouette; tip stops just inside the near edge of the seat",
+      "licenseStatus": "No license declaration supplied with original asset",
+      "sha256": "761c822cd75f696cc60eb8f9a9f821b41bbe7bd10f78d2dcf3c194e3bb83db54"
+    },
+    {
+      "path": "public/grimoire/vote-yes.svg",
+      "source": "https://clocktower.gstonegames.com/grimoire/js/chunk-vendors.8459c4e3.js",
+      "originKind": "official-grimoire-fontawesome-icon",
+      "licenseStatus": "Font Awesome Free 5.15.3, CC BY 4.0; attribution in public/grimoire/README.md",
+      "sha256": "d8a58a4080d842aeee0df1516dc0eb6cbd5b6d7d0024749fd23a481040590060"
+    },
+    {
+      "path": "public/grimoire/vote-no.svg",
+      "source": "https://clocktower.gstonegames.com/grimoire/js/chunk-vendors.8459c4e3.js",
+      "originKind": "official-grimoire-fontawesome-icon",
+      "licenseStatus": "Font Awesome Free 5.15.3, CC BY 4.0; attribution in public/grimoire/README.md",
+      "sha256": "1e350dc0031e1d253cd90ebe007dc28f8c251a9ac854f112c3a7e9fd6c34912d"
     }
   ],
   "nonRasterAssets": [
