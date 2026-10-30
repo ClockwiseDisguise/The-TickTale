@@ -74,6 +74,10 @@ export type {
   ChoosePlayerQuestion,
   ChooseRoleQuestion,
   FreeformQuestion,
+  JsonValue,
+  PairInformationForm,
+  BluffsForm,
+  QuestionForm,
   PlayerCountRange,
   QuestionSchema,
   RegisterPlayerQuestion,
@@ -82,6 +86,7 @@ export type {
   StorytellerQuestion,
 } from './storyteller/decision-point.js';
 export { FakeInfoError, fakeStatusSchema, validateFakeInfo } from './storyteller/fake-info.js';
+export { pairInformationSchema } from './storyteller/pair-information.js';
 
 export type {
   AbilityRef,
@@ -201,6 +206,7 @@ export type {
   ChooseRoleOptions,
   KillOptions,
   LearnQuery,
+  LearnOptions,
   PluginContext,
   SelfPlayerRef,
 } from './plugin/plugin-context.js';
@@ -276,6 +282,7 @@ export type {
   EndNominationsCommand,
   EnterDayCommand,
   EnterNightCommand,
+  ExecuteCommand,
   ForceEndCommand,
   NominateCommand,
   PlayerActor,

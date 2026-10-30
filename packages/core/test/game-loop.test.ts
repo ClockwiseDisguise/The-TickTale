@@ -72,6 +72,7 @@ function makeLoop(state: GameState, plugins: readonly CharacterPlugin[]): LoopHa
       choose: {} as ChooseContext,
       state: {},
       night: {} as NightControl,
+      tell: async () => {},
       learn: async () => {},
       log: async () => {},
       kill: async (target, options) =>
@@ -258,13 +259,19 @@ describe('game loop', () => {
     state.dayState.pendingExecution = 2;
     const h = makeLoop(state, [imp, watcher]);
 
+    await expect(h.loop.enterNight()).rejects.toThrow('pending execution');
+    expect(state.players[1]!.alive).toBe(true);
+    const execution = await h.loop.execute();
+    expect(execution.checkpoints).toEqual([
+      { trigger: 'execution', deferred: false, verdict: null },
+    ]);
+    expect(state.phase).toBe('day');
     const result = await h.loop.enterNight();
 
     expect(result).toEqual({
       ended: false,
       verdict: null,
       checkpoints: [
-        { trigger: 'execution', deferred: false, verdict: null },
         { trigger: 'dusk', deferred: false, verdict: null },
       ],
     });
@@ -298,7 +305,7 @@ describe('game loop', () => {
     state.dayState.pendingExecution = 1;
     const h = makeLoop(state, [imp, watcher]);
 
-    const result = await h.loop.enterNight();
+    const result = await h.loop.execute();
 
     expect(result).toEqual({
       ended: true,

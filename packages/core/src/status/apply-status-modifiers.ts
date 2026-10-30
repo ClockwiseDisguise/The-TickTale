@@ -7,7 +7,7 @@ import type { Malady, MaladyLayer } from '../domain/status.js';
 import type { NightControl } from '../night/night-control.js';
 import type { PlayerRef } from '../perception/player-ref.js';
 import type { QueryContext } from '../perception/query-context.js';
-import type { KillOptions, LearnQuery, PluginContext } from '../plugin/plugin-context.js';
+import type { KillOptions, LearnOptions, LearnQuery, PluginContext } from '../plugin/plugin-context.js';
 import { RevivalError } from '../revival/revival-actions.js';
 import { RoleChangeError } from '../rules/role-change.js';
 import { fakeStatusSchema, validateFakeInfo } from '../storyteller/fake-info.js';
@@ -67,9 +67,9 @@ export function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Pla
 
     night: silentNightControl(),
 
-    learn: async (info: LearnQuery) => {
+    learn: async (info: LearnQuery, options?: LearnOptions) => {
       const fake = validateFakeInfo(
-        await ctx.storyteller.generatePlausibleLie({ seat: owner.seat, truth: info }),
+        await ctx.storyteller.generatePlausibleLie({ seat: owner.seat, truth: info, ...(options?.deception ? {deception:options.deception} : {}) }),
       );
       return ctx.learn(fake);
     },
@@ -206,6 +206,7 @@ type ClassifiedContextKey =
   | 'choose'
   | 'night'
   | 'learn'
+  | 'tell'
   | 'log'
   | 'kill'
   | 'revive'

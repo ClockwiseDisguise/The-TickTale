@@ -1,0 +1,58 @@
+import { liveDecisionSchema, liveGameSchema, type LiveDecisionDto, type LiveGameDto } from '@ticktale/protocol';
+import type { GameSession, GameSessionSnapshot } from '@ticktale/room';
+
+/** Deliberately map the already projected domain view, never the engine state. */
+export function mapGameSnapshot(snapshot: GameSessionSnapshot | ReturnType<GameSession['snapshot']>): LiveGameDto | null {
+  const view = snapshot.view;
+  if (!view) return null;
+  return liveGameSchema.parse({
+    id: view.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy,
+    ...(snapshot.operation ? { operation: snapshot.operation } : {}),
+    phase: view.phase, dayNumber: view.dayNumber,
+    players: view.players.map(player => {
+      const revealed = snapshot.revealedIdentities?.find(identity => identity.seat === player.seat);
+      if (view.kind === 'storyteller' && 'role' in player && 'status' in player && 'votes' in player) {
+        return { seat: player.seat, alive: player.alive, role: player.role, alignment: player.alignment,
+          drunk: player.status.drunk, poisoned: player.status.poisoned, deadVoteAvailable: player.votes === 'unlimited' || player.votes > 0 };
+      }
+      return { seat: player.seat, alive: player.alive,
+        ...(revealed ? { role: revealed.role, alignment: revealed.alignment } : {}),
+        ...(view.kind === 'player' && view.self.seat === player.seat && !player.alive && snapshot.deadVoteAvailable !== undefined
+          ? { deadVoteAvailable: snapshot.deadVoteAvailable } : {}),
+      };
+    }),
+    ...(view.kind === 'player' ? { self: { seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
+    log: view.log.map(entry => ({ seq: entry.seq, day: entry.day, phase: entry.phase, type: entry.type, data: entry.data })),
+    decisions: snapshot.decisions.map(({ decision, canAnswer }) => mapDecision(decision, canAnswer)),
+    voting: snapshot.voting, nominations: view.dayState.nominations, pendingExecution: view.dayState.pendingExecution,
+    executionResolved: snapshot.executionResolved, verdict: view.verdict,
+    ...(snapshot.error ? { error: '操作无法完成，请检查当前阶段或刷新后重试' } : {}),
+  });
+}
+
+function record(value: unknown): Record<string, unknown> { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
+function array(value: unknown): unknown[] { return Array.isArray(value) ? value : []; }
+function seats(value: unknown): number[] { return array(value).map(item => record(item).seat).filter((seat): seat is number => typeof seat === 'number'); }
+function roles(value: unknown): string[] { return array(value).map(item => typeof item === 'string' ? item : record(item).id).filter((id): id is string => typeof id === 'string'); }
+
+function mapDecision(decision: { readonly id: string; readonly kind: string; readonly ownerSeat?: number; readonly question: unknown }, canAnswer: boolean): LiveDecisionDto {
+  const question = record(decision.question);
+  const form = record(question.form);
+  const count = record(question.count);
+  const type = form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
+    : question.type === 'choosePlayer' || question.type === 'chooseRole' || question.type === 'chooseAlignment' ? question.type : 'freeform';
+  const min = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.min ?? 1) : 1;
+  const max = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.max ?? 1) : 1;
+  const pairs = type === 'pairInformation' ? array(form.pairs).map(value => {
+    const pair = record(value); return { first: pair.first, second: pair.second, roles: roles(pair.roles) };
+  }) : [];
+  return liveDecisionSchema.parse({
+    id: decision.id, kind: decision.kind, type, prompt: typeof question.prompt === 'string' ? question.prompt : '请作出选择', canAnswer,
+    ...(decision.ownerSeat !== undefined ? { ownerSeat: decision.ownerSeat } : {}),
+    candidates: type === 'choosePlayer' ? seats(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => [pair.first, pair.second]))] : [], min, max,
+    roles: type === 'bluffs' ? roles(form.roles) : type === 'chooseRole' ? roles(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => pair.roles))] : [],
+    pairs,
+    allowNone: form.allowNone === true, ...(typeof form.noneType === 'string' ? { noneType: form.noneType } : {}),
+    ...(question.reference !== undefined ? { reference: question.reference } : {}),
+  });
+}

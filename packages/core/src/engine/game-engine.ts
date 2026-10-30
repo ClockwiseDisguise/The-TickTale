@@ -157,6 +157,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       random,
       deathResolver,
       pluginStates,
+      scriptRoles: request.script.roles,
       onRoleChanged: (seat) => activeNightScheduler?.rescheduleAfterRoleChange(seat),
     });
 
@@ -205,6 +206,9 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
         break;
       case 'enterNight':
         result = await started.loop.enterNight();
+        break;
+      case 'execute':
+        result = await started.loop.execute();
         break;
       case 'nominate':
         nomination = await started.loop.nominate({

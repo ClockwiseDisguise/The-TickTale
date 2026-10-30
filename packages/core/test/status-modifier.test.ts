@@ -84,6 +84,7 @@ function makeContext(
     state: {},
     choose: {} as ChooseContext,
     night: {} as NightControl,
+    tell: async () => {},
     learn: async (info) => {
       interactions.learned.push(info);
     },

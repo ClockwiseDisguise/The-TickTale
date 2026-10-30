@@ -43,10 +43,31 @@ export interface RegisterPlayerQuestion { // 让说书人裁定"这个玩家该�
   readonly allowed: readonly RegistrationOption[];
 }
 
+export type JsonValue = null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
+
+/** 只描述可选择的组合；不标记两人中谁是实际命中者。 */
+export interface PairInformationForm {
+  readonly type: 'pairInformation';
+  readonly pairs: readonly { readonly first: number; readonly second: number; readonly roles: readonly string[] }[];
+  readonly allowNone: boolean;
+  readonly noneType?: string;
+}
+
+export interface BluffsForm {
+  readonly type: 'bluffs';
+  readonly roles: readonly { readonly id: string; readonly name: string; readonly team: string }[];
+  readonly count: number;
+}
+
+export type QuestionForm = PairInformationForm | BluffsForm;
+
 export interface FreeformQuestion<TResult> { // 自己出题，答案类型由 schema 推出来
   readonly type: 'freeform';
   readonly prompt: string;
   readonly schema: QuestionSchema<TResult>;
+  readonly form?: QuestionForm;
+  /** 说书人参考信息；只能随说书人投影下发。 */
+  readonly reference?: JsonValue;
 }
 
 export type StorytellerQuestion = // 上面五种问题的联合类型，靠 type 字段区分是哪种

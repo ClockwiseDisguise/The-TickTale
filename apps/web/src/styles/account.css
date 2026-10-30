@@ -271,3 +271,4 @@
   .verification-page { padding: 18px 0; }
 }
 @media (prefers-reduced-motion: reduce) { .spin, .account-skeleton > span { animation: none; } }
+.live-demo-entry{position:relative;z-index:3;display:flex;justify-content:center;padding:10px 16px;background:var(--surface-soft)}

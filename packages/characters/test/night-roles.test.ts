@@ -244,10 +244,10 @@ describe('小恶魔', () => {
     sourceSeat: 5,
   };
 
-  it('只排在其他夜晚，首夜不行动', () => {
+  it('首夜只互认和选伪装，其他夜晚才下刀', () => {
     expect(imp.order).toBe(154);
-    expect(imp.firstNightOrder).toBeUndefined();
-    expect(imp.hooks.onFirstNight).toBeUndefined();
+    expect(imp.firstNightOrder).toBe(14);
+    expect(imp.hooks.onFirstNight).toBeTypeOf('function');
   });
 
   it('选中一名玩家，经 ctx.kill 提交死亡', async () => {

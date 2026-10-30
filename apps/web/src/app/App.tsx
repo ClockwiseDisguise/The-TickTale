@@ -8,6 +8,7 @@ import { installInteractionFeedback } from '../shared/feedback';
 import { useToast } from '../shared/ui';
 
 const AccountLobby = lazy(() => import('../features/account/AccountLobby').then(module => ({ default: module.AccountLobby })));
+const LiveDemoApp = lazy(() => import('../features/live/LiveDemoApp').then(module => ({ default: module.LiveDemoApp })));
 const loadGameRoom = () => import('../features/game/GameRoom');
 const GameRoom = lazy(() => loadGameRoom().then(module => ({ default: module.GameRoom })));
 const preloadGameRoom = () => { void loadGameRoom().catch(() => { /* Entering the room offers retry if loading fails. */ }); };
@@ -76,6 +77,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
 
 export function App() {
   useEffect(installInteractionFeedback, []);
+  const [online, setOnline] = useState(() => location.hash === '#demo' || location.hash.startsWith('#demo/'));
   const [room, setRoom] = useState<RoomEntry | null>(() => location.hash.startsWith('#room/') ? readAuthorizedRoom() : null);
   const [preparedRoom, setPreparedRoom] = useState<PreparedRoom | null>(null);
   const [entering, setEntering] = useState(false);
@@ -85,6 +87,7 @@ export function App() {
   const [page, setPage] = useState<'lobby' | 'profile'>(() => location.hash === '#profile' ? 'profile' : 'lobby');
   useEffect(() => {
     const navigate = () => {
+      setOnline(location.hash === '#demo' || location.hash.startsWith('#demo/'));
       entrySequence.current++; setEntering(false);
       setPreparedRoom(null);
       const nextRoom = location.hash.startsWith('#room/') ? readAuthorizedRoom() : null;
@@ -93,7 +96,8 @@ export function App() {
       document.title = nextRoom ? `${nextRoom.title} · The TickTale` : 'The TickTale · 血染钟楼';
     };
     window.addEventListener('popstate', navigate);
-    return () => window.removeEventListener('popstate', navigate);
+    window.addEventListener('hashchange', navigate);
+    return () => { window.removeEventListener('popstate', navigate); window.removeEventListener('hashchange', navigate); };
   }, []);
   useEffect(() => {
     if (!room) return;
@@ -158,7 +162,7 @@ export function App() {
   }
   const RoomView = preparedRoom?.View ?? GameRoom;
   return <ErrorBoundary><Suspense fallback={<LoadingScreen />}>
-    {room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}><RoomView room={room} onLeave={() => void leaveRoom()} onLogout={() => void logout()} onProfile={() => {
+    {online ? <LiveDemoApp /> : room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}><RoomView room={room} onLeave={() => void leaveRoom()} onLogout={() => void logout()} onProfile={() => {
       history.pushState({ accountPage: 'profile' }, '', '#profile');
       setRoom(null); setPreparedRoom(null); setPage('profile'); window.scrollTo(0, 0);
     }} /></RoomGate> : <AccountLobby key={page} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}

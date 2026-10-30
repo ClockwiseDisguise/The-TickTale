@@ -1,7 +1,7 @@
 import type { AccountId, RoomId } from '@ticktale/core';
 
 export type SpectatorVisibility = 'public' | 'storyteller';
-export type RoomState = 'lobby' | 'closed';
+export type RoomState = 'lobby' | 'starting' | 'in-game' | 'finished' | 'closed';
 
 /** 已认证宿主提供的身份快照；不得从客户端请求体原样构造。 */
 export interface RoomActor {

@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { createDecisionGateway, createGameEngine, projectGameView, type GameId, type StartGameRequest } from '@ticktale/core';
+import { createOfficialRegistry } from '../src/index.js';
+
+const request: StartGameRequest = {
+  gameId: 'demo-decisions' as GameId,
+  script: { roles: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'], minPlayers: 5, maxPlayers: 5 },
+  seats: [
+    {seat:1,role:'washerwoman'}, {seat:2,role:'librarian'}, {seat:3,role:'investigator'},
+    {seat:4,role:'poisoner'}, {seat:5,role:'imp'},
+  ],
+  options: { spectatorVisibility: 'public' },
+};
+
+describe('demo declarative decisions', () => {
+  it('validates bluff choice, delivers recognition privately, and uses one poisoned pair form', async () => {
+    const gateway = createDecisionGateway();
+    const engine = createGameEngine({
+      registry: createOfficialRegistry(), gateway,
+      random: { next:()=>0, int:(min)=>min, pick:(items)=>items[0]!, shuffle:(items)=>items },
+    });
+    const starting = engine.start(request);
+    const wait = async () => {
+      for (let i=0; i<100; i++) {
+        if (gateway.pending().length) return gateway.pending()[0]!;
+        await Promise.resolve();
+      }
+      throw new Error('no decision opened');
+    };
+    const bluffs = await wait();
+    expect(bluffs.question).toMatchObject({ type:'freeform', form:{type:'bluffs',count:3} });
+    expect(() => gateway.answer(bluffs.id, ['washerwoman','chef','empath'])).toThrow();
+    expect(() => gateway.answer(bluffs.id, ['chef','chef','empath'])).toThrow();
+    gateway.answer(bluffs.id, ['chef','empath','fortune-teller']);
+    const poison = await wait();
+    gateway.answer(poison.id, [1]);
+    const fake = await wait();
+    expect(fake.question).toMatchObject({ type:'freeform', form:{type:'pairInformation',allowNone:true}, reference:{reason:'malady'} });
+    const pairQuestion = fake.question as { form:{pairs:readonly {first:number;second:number;roles:readonly string[]}[]} };
+    expect(pairQuestion.form.pairs.find(pair=>pair.first===4 && pair.second===5)?.roles).toEqual(['washerwoman','librarian','investigator']);
+    expect(() => gateway.answer(fake.id, {type:'twoPlayersOneRole',players:[{seat:1,alive:true},{seat:2,alive:true}],role:'librarian'})).toThrow();
+    gateway.answer(fake.id, {type:'twoPlayersOneRole',players:[{seat:4,alive:true},{seat:5,alive:true}],role:'librarian'});
+    const absence = await wait();
+    gateway.answer(absence.id, {type:'noOutsiders'});
+    const minion = await wait();
+    gateway.answer(minion.id, {type:'twoPlayersOneRole',players:[{seat:1,alive:true},{seat:4,alive:true}],role:'poisoner'});
+    await starting;
+    const view = (seat:number) => projectGameView(engine.state, {kind:'player',seat}).log.filter(entry=>entry.type==='learn');
+    expect(view(1)).toHaveLength(1);
+    expect(view(1)[0]!.data).toMatchObject({ role:'librarian' });
+    expect(view(4)).toHaveLength(1);
+    expect(view(4)[0]!.data).toEqual({type:'evilRecognition',demon:{seat:5,alive:true},minions:[{seat:4,alive:true}]});
+    expect(view(5)[0]!.data).toMatchObject({bluffs:['chef','empath','fortune-teller']});
+    expect(JSON.stringify(view(1))).not.toContain('malady');
+    expect(JSON.stringify(view(4))).not.toContain('fortune-teller');
+  });
+});

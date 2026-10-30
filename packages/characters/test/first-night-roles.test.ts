@@ -87,7 +87,7 @@ describe('三件套首夜经引擎跑通', () => {
       fixtureMinion,
       fixtureDemon,
     ]);
-    const gateway = createStubDecisionGateway([[2], [4], [4], [1]]);
+    const gateway = createStubDecisionGateway([{"type":"twoPlayersOneRole","players":[{"seat":2,"alive":true},{"seat":4,"alive":true}],"role":"librarian"},{"type":"noOutsiders"},{"type":"twoPlayersOneRole","players":[{"seat":4,"alive":true},{"seat":1,"alive":true}],"role":"fixture-minion"}]);
     const engine = createGameEngine({ registry, gateway, random });
 
     await engine.start(startRequest());
@@ -131,7 +131,7 @@ describe('三件套首夜经引擎跑通', () => {
     ]);
     const engine = createGameEngine({
       registry,
-      gateway: createStubDecisionGateway([[2], [4], [4], [1]]),
+      gateway: createStubDecisionGateway([{"type":"twoPlayersOneRole","players":[{"seat":2,"alive":true},{"seat":4,"alive":true}],"role":"librarian"},{"type":"noOutsiders"},{"type":"twoPlayersOneRole","players":[{"seat":4,"alive":true},{"seat":1,"alive":true}],"role":"fixture-minion"}]),
       random,
     });
     await engine.start(startRequest());

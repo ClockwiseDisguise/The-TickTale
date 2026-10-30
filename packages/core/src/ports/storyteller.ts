@@ -1,4 +1,4 @@
-import type { LearnQuery } from '../plugin/plugin-context.js';
+import type { LearnOptions, LearnQuery } from '../plugin/plugin-context.js';
 import type { StorytellerDecider } from '../storyteller/decision-point.js';
 
 /**
@@ -15,6 +15,7 @@ export interface PlausibleLieRequest {
    * core 只约束形状。
    */
   readonly truth: LearnQuery;
+  readonly deception?: LearnOptions['deception'];
 }
 
 /**

@@ -1,0 +1,23 @@
+import { apiErrorCodeSchema, type ApiError, type ApiErrorCode } from '@ticktale/protocol';
+
+const messages: Partial<Record<ApiErrorCode, string>> = {
+  'invalid-request': '请求格式无效', unauthenticated: '请重新登录', forbidden: '没有权限执行此操作',
+  'rate-limited': '操作过于频繁，请稍后再试', 'invalid-credentials': '用户名或密码错误',
+  'invalid-username': '用户名须为 3 至 32 位小写字母、数字或下划线，以字母开头',
+  'invalid-display-name': '昵称格式无效', 'invalid-password': '密码须为 15 至 128 位',
+  'username-taken': '用户名已被使用', 'account-unavailable': '账号不可用',
+  'room-not-found': '房间不存在', 'room-closed': '房间当前不允许此操作', 'not-member': '请先加入房间',
+  'room-full': '房间已满', banned: '无法加入此房间', 'invalid-seat': '座位无效', 'seat-occupied': '座位已有人',
+  'role-conflict': '说书人不能占玩家座位', 'must-transfer-host': '请先转让房主',
+  'must-transfer-storyteller': '请先转让说书人', 'version-conflict': '状态已更新，请重试',
+  'invalid-room': '房间设置无效', 'game-busy': '当前操作尚未完成', 'game-not-started': '对局尚未开始',
+  'invalid-game': '当前局面不允许此操作', 'invalid-decision': '决策已失效或答案无效', 'stale-vote': '本轮投票已结束',
+};
+
+/** Never forward domain messages, database failures, stack traces or submitted input. */
+export function publicError(error: unknown): ApiError {
+  const candidate = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  const parsed = apiErrorCodeSchema.safeParse(candidate);
+  const code = parsed.success ? parsed.data : 'internal-error';
+  return { code, message: messages[code] ?? '服务器暂时无法完成请求' };
+}

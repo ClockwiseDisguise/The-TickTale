@@ -384,7 +384,7 @@ function createRepl(seed: number) {
         '  pending                 列出挂起中的决策',
         '  answer <id> <答案>      注入决策答案（选人可直接写座位号）',
         '  abandon <id>            放弃决策（投票即弃权）',
-        '  day | night             进入白天 / 夜晚',
+        '  day | execute | night   进入白天 / 独立处决 / 入夜',
         '  nominate <提名者> <被提名者>',
         '  end                     说书人结束提名',
         '  claim <座位> <文本>     公开声明',
@@ -460,6 +460,9 @@ function createRepl(seed: number) {
           }
           case 'day':
             dispatch({ type: 'enterDay', actor: { kind: 'storyteller' } });
+            break;
+          case 'execute':
+            dispatch({ type: 'execute', actor: { kind: 'storyteller' } });
             break;
           case 'night':
             dispatch({ type: 'enterNight', actor: { kind: 'storyteller' } });

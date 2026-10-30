@@ -6,3 +6,5 @@ export { migratePostgresDatabase } from './postgres/migrate.js';
 export { createPostgresAccountRepository } from './postgres/repositories/account-repository.js';
 export { createRedisSessionStore } from './redis/session-store.js';
 export type { RedisCommands, RedisSessionStoreOptions } from './redis/session-store.js';
+export { createInMemoryAccountRepository } from './memory/account-repository.js';
+export { createInMemorySessionStore } from './memory/session-store.js';

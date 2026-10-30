@@ -5,6 +5,7 @@ export {
 } from './define-character.js';
 export type { CharacterDefinition } from './define-character.js';
 export { characterSetupModifiers } from './setup-modifiers.js';
+export { troubleBrewingCatalogue } from './trouble-brewing-catalogue.js';
 export {
   createCharacterRegistry,
   createOfficialRegistry,

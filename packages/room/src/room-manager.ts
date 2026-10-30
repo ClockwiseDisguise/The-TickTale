@@ -58,11 +58,15 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
     assertIdentifier(id);
     const room = await deps.repository.find(id);
     if (!room) throw new RoomError('room-not-found', 'room does not exist');
-    if (room.status !== 'lobby') throw new RoomError('room-closed', 'room is closed');
+    if (room.status === 'closed') throw new RoomError('room-closed', 'room is closed');
     return room;
   };
-  const change = (id: RoomId, mutate: (draft: Room, now: number) => boolean): Promise<RoomView> => queue.run(id, async () => {
+  const change = (id: RoomId, mutate: (draft: Room, now: number) => boolean, readLocked?: (room: Room) => boolean): Promise<RoomView> => queue.run(id, async () => {
     const current = await load(id);
+    if (current.status !== 'lobby') {
+      if (readLocked?.(current)) return roomView(current);
+      throw new RoomError('room-closed', 'room seats and membership are locked during this game');
+    }
     const draft = cloneRoom(current);
     const now = Math.max(readRoomTime(deps.now), current.updatedAt);
     if (!mutate(draft, now)) return roomView(current);
@@ -122,7 +126,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
         if (room.members.length >= room.memberLimit) throw new RoomError('room-full', 'room is full');
         room.members.push({ ...member, seat: null, joinedAt: now });
         return true;
-      });
+      }, room => room.members.some(current => current.accountId === member.accountId));
     },
     leave: (id, actorId) => change(id, (room) => {
       requireMember(room, actorId);

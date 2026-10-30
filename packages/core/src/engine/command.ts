@@ -6,7 +6,7 @@ import type { PublicClaim } from '../plugin/hooks.js';
 /**
  * 命令面（Architecture.md §9「引擎命令面与阶段推进」）。
  *
- * 写操作只有这七条：`enterDay` / `enterNight` / `nominate` /
+ * 写操作只有这八条：`enterDay` / `enterNight` / `execute` / `nominate` /
  * `endNominations` / `publicClaim` / `storytellerKill` / `forceEnd`。
  * 纯查询与聊天不进命令面；投票也不是独立命令 —— 它由 `nominate` 当场
  * 开立整圈投票决策点完成。开局入口 `start()` 是引擎门面方法，不是命令。
@@ -39,9 +39,15 @@ export interface EnterDayCommand {
   readonly actor: StorytellerActor;
 }
 
-/** 白天结束、进入下一夜。处决结算与 `dusk` 检查点由 game-loop 负责。 */
+/** 白天结束、进入下一夜。待处决项必须先由 execute 结算；此命令只跑 dusk。 */
 export interface EnterNightCommand {
   readonly type: 'enterNight';
+  readonly actor: StorytellerActor;
+}
+
+/** 说书人独立结算当日待处决项，并立即检查胜负；不推进昼夜。 */
+export interface ExecuteCommand {
+  readonly type: 'execute';
   readonly actor: StorytellerActor;
 }
 
@@ -114,6 +120,7 @@ export interface ForceEndCommand {
 export type Command =
   | EnterDayCommand
   | EnterNightCommand
+  | ExecuteCommand
   | NominateCommand
   | EndNominationsCommand
   | PublicClaimCommand
@@ -145,6 +152,7 @@ interface CommandRule {
 const COMMAND_RULES: Readonly<Record<CommandType, CommandRule>> = {
   enterDay: { actor: 'storyteller', dayOnly: false },
   enterNight: { actor: 'storyteller', dayOnly: false },
+  execute: { actor: 'storyteller', dayOnly: true },
   nominate: { actor: 'player', dayOnly: true },
   endNominations: { actor: 'storyteller', dayOnly: true },
   publicClaim: { actor: 'player', dayOnly: true },
@@ -200,6 +208,7 @@ export function assertCommand(state: GameState, command: Command): void {
       return;
     case 'enterDay':
     case 'enterNight':
+    case 'execute':
     case 'endNominations':
     case 'publicClaim':
       return;

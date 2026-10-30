@@ -1,0 +1,126 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { AccountService, SessionService } from '@ticktale/accounts';
+import { publicError, sameOrigin, type LiveApplication } from '@ticktale/communication';
+import {
+  accountProfileSchema, createRoomRequestSchema, listRoomsResponseSchema, loginRequestSchema, loginResponseSchema,
+  logoutResponseSchema, registerRequestSchema, registerResponseSchema, roomRequestSchema, roomViewSchema, PROTOCOL_VERSION,
+  type AccountProfileDto,
+} from '@ticktale/protocol';
+import { randomUUID } from 'node:crypto';
+import { expiredSessionCookie, readSessionCookie, sessionCookie } from './cookies.js';
+
+interface Schema<T> { parse(value: unknown): T }
+export interface HttpOptions { readonly secureCookies?: boolean; readonly allowedOrigins?: readonly string[] }
+
+export function createHttpHandler(app: LiveApplication, accounts: AccountService, sessions: SessionService, options: HttpOptions = {}) {
+  const attempts = new Map<string, { start: number; count: number }>();
+  const authLimit = (request: IncomingMessage) => {
+    const now = Date.now();
+    for (const [key, value] of attempts) if (now - value.start >= 5 * 60_000) attempts.delete(key);
+    const key = request.socket.remoteAddress ?? 'unknown';
+    const attempt = attempts.get(key) ?? { start: now, count: 0 };
+    attempts.set(key, attempt);
+    if (++attempt.count > 60) throw { code: 'rate-limited' };
+  };
+  const actor = async (request: IncomingMessage): Promise<AccountProfileDto> => {
+    const profile = await app.resolveSession(request.headers.cookie);
+    if (!profile) throw { code: 'unauthenticated' };
+    return profile;
+  };
+  return async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      const url = new URL(request.url ?? '/', 'http://localhost');
+      const method = request.method ?? 'GET';
+      if (method !== 'GET' && !sameOrigin(request, options.allowedOrigins)) throw { code: 'forbidden' };
+      if (method === 'GET' && url.pathname === '/api/health') { json(response, 200, { ok: true }); return; }
+      if (method === 'POST' && url.pathname === '/api/auth/register') {
+        authLimit(request);
+        const input = await parseBody(request, registerRequestSchema);
+        json(response, 201, registerResponseSchema.parse(await accounts.register(input))); return;
+      }
+      if (method === 'POST' && url.pathname === '/api/auth/login') {
+        authLimit(request);
+        const input = await parseBody(request, loginRequestSchema);
+        const grant = await accounts.login(input);
+        response.setHeader('Set-Cookie', sessionCookie(grant.token, grant.expiresAt, options.secureCookies ?? false));
+        json(response, 200, loginResponseSchema.parse({ profile: grant.profile, expiresAt: grant.expiresAt })); return;
+      }
+      if (method === 'GET' && url.pathname === '/api/auth/me') {
+        json(response, 200, accountProfileSchema.parse(await actor(request))); return;
+      }
+      if (method === 'POST' && url.pathname === '/api/auth/logout') {
+        await emptyBody(request);
+        const token = readSessionCookie(request.headers.cookie);
+        if (token) await sessions.revoke(token);
+        response.setHeader('Set-Cookie', expiredSessionCookie(options.secureCookies ?? false));
+        json(response, 200, logoutResponseSchema.parse({ ok: true })); return;
+      }
+      if (method === 'POST' && url.pathname === '/api/rooms') {
+        const profile = await actor(request);
+        const payload = await parseBody(request, createRoomRequestSchema);
+        const result = await app.request(profile, { version: PROTOCOL_VERSION, kind: 'request', requestId: randomUUID(), type: 'room.create', payload });
+        json(response, 201, roomViewSchema.parse(result)); return;
+      }
+      if (method === 'GET' && url.pathname === '/api/rooms') {
+        if (url.search) throw { code: 'invalid-request' };
+        const result = await app.request(await actor(request), { version: PROTOCOL_VERSION, kind: 'request', requestId: randomUUID(), type: 'room.list', payload: {} });
+        json(response, 200, listRoomsResponseSchema.parse(result)); return;
+      }
+      const match = /^\/api\/rooms\/([^/]+)(\/join)?$/.exec(url.pathname);
+      if (match && ((method === 'GET' && !match[2]) || (method === 'POST' && match[2]))) {
+        const payload = parseInput(roomRequestSchema, { roomId: decodeURIComponent(match[1]!) });
+        const profile = await actor(request);
+        if (method === 'POST') await emptyBody(request);
+        const result = await app.request(profile, { version: PROTOCOL_VERSION, kind: 'request', requestId: randomUUID(), type: method === 'POST' ? 'room.join' : 'room.get', payload });
+        json(response, 200, roomViewSchema.parse(result)); return;
+      }
+      json(response, 404, { error: { code: 'invalid-request', message: '接口不存在' } });
+    } catch (error) {
+      const safe = publicError(error);
+      const status = safe.code === 'unauthenticated' || safe.code === 'invalid-credentials' ? 401
+        : safe.code === 'forbidden' || safe.code === 'not-member' || safe.code === 'banned' ? 403
+        : safe.code === 'room-not-found' ? 404 : safe.code === 'rate-limited' ? 429
+        : safe.code === 'internal-error' ? 500 : safe.code === 'username-taken' ? 409
+        : error && typeof error === 'object' && 'status' in error && error.status === 413 ? 413 : 400;
+      json(response, status, { error: safe });
+    }
+  };
+}
+
+function json(response: ServerResponse, status: number, value: unknown): void {
+  if (response.headersSent) return;
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(JSON.stringify(value));
+}
+function parseInput<T>(schema: Schema<T>, input: unknown): T {
+  try { return schema.parse(input); } catch { throw { code: 'invalid-request' }; }
+}
+async function parseBody<T>(request: IncomingMessage, schema: Schema<T>): Promise<T> {
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) throw { code: 'invalid-request' };
+  return parseInput(schema, await readBody(request));
+}
+async function emptyBody(request: IncomingMessage): Promise<void> {
+  const input = await readBody(request);
+  if (input !== undefined && (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length)) throw { code: 'invalid-request' };
+}
+function readBody(request: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let length = 0;
+    const chunks: Buffer[] = [];
+    let rejected = false;
+    request.on('data', (chunk: Buffer) => {
+      length += chunk.length;
+      if (length > 16 * 1024) {
+        if (!rejected) { rejected = true; chunks.length = 0; reject({ code: 'invalid-request', status: 413 }); }
+      } else if (!rejected) chunks.push(chunk);
+    });
+    request.on('end', () => {
+      if (rejected) return;
+      if (!length) { resolve(undefined); return; }
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { reject({ code: 'invalid-request' }); }
+    });
+    request.on('error', () => reject({ code: 'invalid-request' }));
+  });
+}

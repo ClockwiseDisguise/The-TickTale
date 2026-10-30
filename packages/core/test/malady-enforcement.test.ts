@@ -59,6 +59,7 @@ function plainContext(player: Player, overrides: Partial<PluginContext> = {}): P
     state: {},
     choose: {} as ChooseContext,
     night: silentNightControl(),
+    tell: async () => {},
     learn: async () => {},
     log: async () => {},
     kill: async () => {
@@ -108,6 +109,7 @@ function nightBuilder(
           return candidates[0]!;
         },
       } as unknown as ChooseContext,
+      tell: async () => {},
       learn: async (info) => {
         records.learns.push(info);
       },
@@ -387,6 +389,7 @@ describe('malady enforcement: day and death hooks are wrapped', () => {
       buildContext: (player) =>
         plainContext(player, {
           storyteller,
+          tell: async () => {},
           learn: async (info) => {
             learns.push(info);
           },

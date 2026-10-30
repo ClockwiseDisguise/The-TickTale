@@ -7,3 +7,5 @@ export type { RoomCommandQueue } from './command-queue.js';
 export { createRoomManager } from './room-manager.js';
 export type { CreateRoomInput, ListRoomsInput, RoomManager, RoomManagerDeps } from './room-manager.js';
 export { createInMemoryRoomRepository } from './memory/in-memory-room-repository.js';
+export { createGameSession } from './game-session.js';
+export type { GameSession, GameSessionDeps, GameSessionSnapshot, SessionCommand, SessionLifecycle, SessionVotingView } from './game-session.js';

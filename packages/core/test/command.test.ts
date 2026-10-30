@@ -22,6 +22,7 @@ describe('command surface', () => {
   it('accepts every storyteller command while the game is running', () => {
     const day = dayState();
     expect(() => assertCommand(day, { type: 'enterNight', actor: storyteller })).not.toThrow();
+    expect(() => assertCommand(day, { type: 'execute', actor: storyteller })).not.toThrow();
     expect(() => assertCommand(day, { type: 'endNominations', actor: storyteller })).not.toThrow();
 
     const night = nightState();
@@ -60,6 +61,7 @@ describe('command surface', () => {
     const commands: Command[] = [
       { type: 'enterDay', actor: storyteller },
       { type: 'enterNight', actor: storyteller },
+      { type: 'execute', actor: storyteller },
       { type: 'endNominations', actor: storyteller },
       { type: 'storytellerKill', actor: storyteller, target: 2 },
       { type: 'forceEnd', actor: storyteller, winner: 'good', reason: 'x' },
@@ -115,6 +117,13 @@ describe('command surface', () => {
 
   it('rejects day-only commands at night', () => {
     const state = nightState();
+
+    expect(() => assertCommand(state, { type: 'execute', actor: storyteller })).toThrow(
+      'can only be dispatched during daytime',
+    );
+    expect(() => assertCommand(dayState(), {
+      type: 'execute', actor: player(1),
+    } as unknown as Command)).toThrow('can only be dispatched by the storyteller');
 
     expect(() => assertCommand(state, { type: 'nominate', actor: player(1), nominee: 2 })).toThrow(
       'can only be dispatched during daytime',

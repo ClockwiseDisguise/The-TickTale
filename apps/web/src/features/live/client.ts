@@ -1,0 +1,96 @@
+import { PROTOCOL_VERSION, serverMessageSchema } from '@ticktale/protocol';
+import type { ClientRequest, LiveSnapshotDto } from '@ticktale/protocol';
+
+export class HttpFailure extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+export async function http<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method, credentials: 'include', headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = data && typeof data === 'object' && 'error' in data ? data.error : null;
+    throw new HttpFailure(error && typeof error === 'object' && 'message' in error ? String(error.message) : `请求失败（${response.status}），请重试。`, response.status);
+  }
+  return data as T;
+}
+
+type Pending = { resolve(value: unknown): void; reject(error: Error): void; timeout: ReturnType<typeof setTimeout> };
+export type LiveRequest = ClientRequest extends infer R ? R extends ClientRequest ? Pick<R, 'type' | 'payload'> : never : never;
+
+/** A connection has one owner. Closed/replaced sockets cannot deliver stale snapshots. */
+export class LiveConnection {
+  private socket: WebSocket | null = null;
+  private pending = new Map<string, Pending>();
+  private retry: ReturnType<typeof setTimeout> | undefined;
+  private disposed = false;
+  private sequence = -1;
+  private attempt = 0;
+  constructor(private readonly roomId: string, private readonly onSnapshot: (snapshot: LiveSnapshotDto) => void,
+    private readonly onStatus: (status: 'connecting' | 'connected' | 'disconnected') => void,
+    private readonly onError: (message: string) => void) { this.connect(); }
+
+  private connect() {
+    if (this.disposed) return;
+    this.onStatus('connecting');
+    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`);
+    this.socket = socket;
+    this.sequence = -1;
+    socket.onopen = () => {
+      if (this.socket !== socket || this.disposed) return;
+      this.attempt = 0;
+      void this.request({ type: 'session.get', payload: { roomId: this.roomId } }).then(result => {
+        if (this.socket !== socket || this.disposed) return;
+        // The full snapshot can also arrive as an event before this response.
+        if (this.sequence < 0 && result && typeof result === 'object' && 'game' in result && 'room' in result) this.onSnapshot(result as LiveSnapshotDto);
+        this.onStatus('connected');
+      }).catch(error => { if (!this.disposed && this.socket === socket) this.onError(error instanceof Error ? error.message : '恢复房间失败'); });
+    };
+    socket.onmessage = event => {
+      if (this.socket !== socket || this.disposed) return;
+      let raw: unknown;
+      try { raw = JSON.parse(String(event.data)); } catch { this.onError('收到无法读取的服务器消息'); return; }
+      const parsed = serverMessageSchema.safeParse(raw);
+      if (!parsed.success) { this.onError('服务器消息格式不兼容，请刷新后重试。'); return; }
+      const message = parsed.data;
+      if (message.kind === 'response') {
+        const pending = this.pending.get(message.requestId);
+        if (!pending) return;
+        clearTimeout(pending.timeout); this.pending.delete(message.requestId);
+        if (message.ok) pending.resolve(message.result); else pending.reject(new Error(message.error.message));
+      } else if (message.roomId === this.roomId) {
+        socket.send(JSON.stringify({ version: PROTOCOL_VERSION, kind: 'ack', roomId: this.roomId, sequence: message.sequence }));
+        if (message.type === 'session.updated' && message.sequence > this.sequence) {
+          this.sequence = message.sequence; this.onSnapshot(message.payload);
+        }
+      }
+    };
+    socket.onclose = () => {
+      if (this.socket !== socket || this.disposed) return;
+      this.socket = null; this.rejectPending('连接已断开；请等待重连后确认最新状态，再重试操作。'); this.onStatus('disconnected');
+      this.retry = setTimeout(() => this.connect(), Math.min(1000 * 2 ** this.attempt++, 10_000));
+    };
+    socket.onerror = () => { if (this.socket === socket) socket.close(); };
+  }
+  request(request: LiveRequest): Promise<unknown> {
+    const socket = this.socket;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error('尚未连接服务器，请等待重连。'));
+    const requestId = crypto.randomUUID();
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => { this.pending.delete(requestId); reject(new Error('服务器响应超时，请先核对最新状态再重试。')); }, 20_000);
+      this.pending.set(requestId, { resolve, reject, timeout });
+      try { socket.send(JSON.stringify({ ...request, version: PROTOCOL_VERSION, kind: 'request', requestId })); }
+      catch { clearTimeout(timeout); this.pending.delete(requestId); reject(new Error('发送失败，请等待连接恢复。')); }
+    });
+  }
+  private rejectPending(message: string) {
+    for (const pending of this.pending.values()) { clearTimeout(pending.timeout); pending.reject(new Error(message)); }
+    this.pending.clear();
+  }
+  dispose() {
+    this.disposed = true; clearTimeout(this.retry); this.rejectPending('已离开房间');
+    const socket = this.socket; this.socket = null; socket?.close();
+  }
+}

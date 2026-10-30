@@ -1,0 +1,159 @@
+import type { IncomingMessage, Server } from 'node:http';
+import { WebSocket, WebSocketServer } from 'ws';
+import { clientMessageSchema, PROTOCOL_VERSION, serverMessageSchema, type AccountProfileDto, type ClientRequest } from '@ticktale/protocol';
+import { publicError } from './errors.js';
+import type { LiveApplication } from './ports.js';
+
+export interface LiveWebSocketOptions {
+  readonly path?: string;
+  readonly allowedOrigins?: readonly string[];
+  readonly requestTtlMs?: number;
+  readonly now?: () => number;
+}
+
+export function sameOrigin(request: IncomingMessage, allowedOrigins: readonly string[] = []): boolean {
+  const origin = request.headers.origin;
+  if (origin === undefined) return true; // non-browser clients carry no ambient browser authority
+  try {
+    const parsed = new URL(origin);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+      && parsed.origin === origin && (parsed.host === request.headers.host || allowedOrigins.includes(origin));
+  } catch { return false; }
+}
+
+/** Shared across sockets: refresh/reconnect cannot replay an already accepted write. */
+export function mountLiveWebSocket(server: Server, app: LiveApplication, options: LiveWebSocketOptions = {}): () => void {
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024, perMessageDeflate: false });
+  const now = options.now ?? Date.now;
+  const ttl = options.requestTtlMs ?? 10 * 60_000;
+  const cache = new Map<string, { fingerprint: string; expires: number; response: Promise<unknown> }>();
+  const connections = new Set<{ socket: WebSocket; request: IncomingMessage; rooms: Set<string>; dirty: Set<string>; refreshing: boolean }>();
+  const sequences = new Map<string, number>();
+  let disposed = false;
+
+  function send(socket: WebSocket, value: unknown): void {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    if (socket.bufferedAmount > 1024 * 1024) { socket.close(1013, 'Slow connection'); return; }
+    const checked = serverMessageSchema.safeParse(value);
+    if (!checked.success) { socket.close(1011, 'Invalid server projection'); return; }
+    socket.send(JSON.stringify(checked.data));
+  }
+  function failure(requestId: string, error: unknown) {
+    return { version: PROTOCOL_VERSION, kind: 'response', requestId, ok: false, error: publicError(error) };
+  }
+  async function perform(actor: AccountProfileDto, request: ClientRequest): Promise<unknown> {
+    const key = `${actor.id}:${request.requestId}`;
+    const fingerprint = canonical({ type: request.type, payload: request.payload });
+    for (const [id, entry] of cache) if (entry.expires <= now()) cache.delete(id);
+    const previous = cache.get(key);
+    if (previous) {
+      if (previous.fingerprint !== fingerprint) return failure(request.requestId, { code: 'invalid-request' });
+      if (request.type === 'session.get' || request.type === 'room.get' || request.type === 'room.list') {
+        // Reads must project the current authority, even when an id is reused after reconnect.
+        return Promise.resolve().then(() => app.request(actor, request)).then(
+          result => ({ version: PROTOCOL_VERSION, kind: 'response', requestId: request.requestId, ok: true, result }),
+          error => failure(request.requestId, error),
+        );
+      }
+      return previous.response;
+    }
+    if (cache.size >= 10_000) return failure(request.requestId, { code: 'rate-limited' });
+    const response = Promise.resolve().then(() => app.request(actor, request)).then(
+      result => ({ version: PROTOCOL_VERSION, kind: 'response', requestId: request.requestId, ok: true, result }),
+      error => failure(request.requestId, error),
+    );
+    const entry = { fingerprint, expires: Number.POSITIVE_INFINITY, response };
+    cache.set(key, entry);
+    void response.then(() => { entry.expires = now() + ttl; });
+    return response;
+  }
+  async function refresh(connection: typeof connections extends Set<infer T> ? T : never): Promise<void> {
+    if (connection.refreshing) return;
+    connection.refreshing = true;
+    try {
+      while (connection.dirty.size && connection.socket.readyState === WebSocket.OPEN) {
+        const roomId = connection.dirty.values().next().value as string;
+        connection.dirty.delete(roomId);
+        const actor = await app.resolveSession(connection.request.headers.cookie);
+        if (!actor) { connection.socket.close(1008, 'Authentication expired'); return; }
+        try {
+          const snapshot = await app.snapshot(actor, roomId);
+          const sequence = (sequences.get(roomId) ?? 0) + 1;
+          sequences.set(roomId, sequence);
+          send(connection.socket, { version: PROTOCOL_VERSION, kind: 'event', type: 'session.updated', roomId, sequence, payload: snapshot });
+        } catch { connection.rooms.delete(roomId); }
+      }
+    } catch { connection.socket.close(1011, 'Session unavailable'); }
+    finally { connection.refreshing = false; }
+  }
+  const unsubscribe = app.subscribe(roomId => {
+    for (const connection of connections) if (connection.rooms.has(roomId)) {
+      connection.dirty.add(roomId);
+      void refresh(connection);
+    }
+  });
+  const upgrade = (request: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer): void => {
+    if (disposed) { socket.destroy(); return; }
+    if (request.url?.split('?')[0] !== (options.path ?? '/ws') || !sameOrigin(request, options.allowedOrigins)) {
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return;
+    }
+    void app.resolveSession(request.headers.cookie).then(actor => {
+      if (!actor) { socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); return; }
+      if (!socket.destroyed) wss.handleUpgrade(request, socket, head, ws => wss.emit('connection', ws, request));
+    }).catch(() => { socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n'); });
+  };
+  server.on('upgrade', upgrade);
+  wss.on('connection', (socket, request) => {
+    const connection = { socket, request, rooms: new Set<string>(), dirty: new Set<string>(), refreshing: false };
+    connections.add(connection);
+    let windowStart = now();
+    let messages = 0;
+    socket.on('error', () => {});
+    socket.on('close', () => connections.delete(connection));
+    socket.on('message', (data, binary) => {
+      if (binary) { socket.close(1003, 'JSON messages required'); return; }
+      void (async () => {
+        if (now() - windowStart > 60_000) { windowStart = now(); messages = 0; }
+        if (++messages > 180) { socket.close(1008, 'Too many requests'); return; }
+        let raw: unknown;
+        try { raw = JSON.parse(data.toString()); } catch { send(socket, failure('invalid-request', { code: 'invalid-request' })); return; }
+        const parsed = clientMessageSchema.safeParse(raw);
+        if (!parsed.success) {
+          const candidate = raw && typeof raw === 'object' && 'requestId' in raw ? raw.requestId : undefined;
+          const requestId = typeof candidate === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(candidate) ? candidate : 'invalid-request';
+          send(socket, failure(requestId, { code: 'invalid-request' })); return;
+        }
+        if (parsed.data.kind === 'ack') return;
+        const actor = await app.resolveSession(request.headers.cookie);
+        if (!actor) { socket.close(1008, 'Authentication expired'); return; }
+        const response = await perform(actor, parsed.data);
+        send(socket, response);
+        if ((parsed.data.type === 'session.get' || parsed.data.type === 'room.get')
+          && typeof response === 'object' && response !== null && 'ok' in response && response.ok === true) {
+          // Re-authorize even on a cached request: an old membership must never resubscribe.
+          await app.snapshot(actor, parsed.data.payload.roomId);
+          connection.rooms.add(parsed.data.payload.roomId);
+          connection.dirty.add(parsed.data.payload.roomId);
+          void refresh(connection);
+        }
+      })().catch(() => socket.close(1011, 'Request unavailable'));
+    });
+  });
+  const heartbeat = setInterval(() => {
+    for (const { socket } of connections) {
+      if (socket.readyState === WebSocket.OPEN) socket.ping();
+    }
+  }, 30_000);
+  heartbeat.unref();
+  return () => {
+    disposed = true; clearInterval(heartbeat); unsubscribe(); server.off('upgrade', upgrade);
+    for (const { socket } of connections) socket.terminate();
+    wss.close(); cache.clear(); connections.clear();
+  };
+}
+
+function canonical(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  return `{${Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`;
+}

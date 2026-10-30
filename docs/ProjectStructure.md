@@ -762,6 +762,14 @@ main 推送（合并后）：
 
 ## 17. 与 `Architecture.md` 的对应关系
 
+### 2026-10-30 五人联机 demo 落地补充
+
+`apps/server` 现已成为组合根：HTTP 账号与房间接口、内存 persistence 适配器、角色目录、会话注册和 DTO 映射；`packages/communication` 承担 WS 升级、认证、信封校验、requestId 去重、逐查看者推送和全量快照恢复。`packages/room/src/game-session.ts` 是引擎和决策网关的拥有者，复用唯一房间队列；房间状态扩展为 `lobby | starting | in-game | finished | closed`。新网络 DTO 位于 `protocol/src/dto/live.ts`，Web 在线入口位于 `features/live`，不导入领域实现。
+
+已送达的 `learn/tell` 私密信息可在同一夜后续决策挂起时送达收件人；会话只把这些明确的私密出口叠加到最近提交的投影中，临时死亡、醉毒和其他真相不会随之发布。投票手势、指针与期限属于会话旁路；引擎只接收指针经过时的赞成或放弃。处决由新 `execute` 命令单独结算，入夜另行下达。
+
+当前适配器明确为单进程内存 demo，包含浏览器重连，不提供服务进程重启恢复、领域事件持久化或多节点租约。完整范围与验证记录见 [demo-minimal-connect.md](./demo-minimal-connect.md)；上文尚未落地的长期目录规划不表示全部已经实现。
+
 | `Architecture.md` 概念 | 落地位置 |
 |---|---|
 | 角色插件层 | `core/plugin` + `characters` |

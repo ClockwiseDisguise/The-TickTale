@@ -21,6 +21,11 @@ export { apiErrorCodeSchema, apiErrorSchema, errorResponseSchema } from './error
 export type { ApiErrorCode, ApiError } from './errors.js';
 export {
   clientRequestSchema, clientMessageSchema, serverResponseSchema, serverMessageSchema,
-  roomEventSchema, ackSchema,
+  roomEventSchema, sessionEventSchema, ackSchema,
 } from './envelope.js';
-export type { ClientRequest, ClientMessage, ServerResponse, ServerMessage, RoomEvent, Ack } from './envelope.js';
+export type { ClientRequest, ClientMessage, ServerResponse, ServerMessage, RoomEvent, SessionEvent, Ack } from './envelope.js';
+export {
+  liveRoleSchema, liveDecisionSchema, livePlayerSchema, liveLogSchema, liveVotingSchema,
+  liveGameSchema, liveSnapshotSchema, gameActionSchema, liveRequestPayloadSchemas, acceptedSchema, authStateSchema,
+} from './dto/live.js';
+export type { LiveRoleDto, LiveDecisionDto, LivePlayerDto, LiveLogDto, LiveVotingDto, LiveGameDto, LiveSnapshotDto, GameActionDto } from './dto/live.js';

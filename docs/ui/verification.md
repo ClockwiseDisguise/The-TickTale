@@ -33,3 +33,7 @@
 ## 接入边界
 
 此验收不代表真实邮箱、多人联机或完整规则引擎验收通过。仓库尚无 HTTP/WebSocket 宿主；复杂角色自动裁定仍需服务端实现。接入说明见 `apps/web/README.md` 与 `apps/web/src/features/game/IMPLEMENTATION.md`。
+
+## 2026-10-30 五人联机补充验收
+
+独立在线入口 `#demo` 已接真实 HTTP/Cookie/WebSocket。集中测试 861 项通过，外部 Redis 1 项按原配置跳过，九包类型检查及生产构建通过。新增真实六身份整局测试与前端组合卡片、隐私投影、断线恢复测试；浏览器实测注册、登录、建房和刷新恢复，并复核标题、连接状态和页眉对比度。375px 窄屏未单独进行浏览器尺寸模拟。最小范围、运行方式及内存存储限制见 [demo-minimal-connect.md](../demo-minimal-connect.md)；原文验收仅对应旧本地演示。

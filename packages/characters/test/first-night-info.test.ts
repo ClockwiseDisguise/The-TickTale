@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type {
   LearnQuery,
+  LearnOptions,
   NightContext,
   PlayerRef,
   RandomSource,
@@ -94,21 +95,23 @@ function makeHarness(options: {
     },
     storyteller,
     random,
-    learn: async (info: LearnQuery) => {
-      learned.push(info);
+    learn: async (info: LearnQuery, selection?: LearnOptions) => {
+      learned.push(selection?.question ? await storyteller.decide(selection.question) : info);
     },
   } as unknown as NightContext;
 
   return { ctx, learned, storyteller };
 }
 
-function choosePlayerQuestions(storyteller: StubStoryteller) {
-  return storyteller.decided.map((question) => {
-    expect(question.type).toBe('choosePlayer');
-    if (question.type !== 'choosePlayer') throw new Error('not a choosePlayer question');
-    return question;
-  });
+function informationQuestion(storyteller: StubStoryteller) {
+  expect(storyteller.decided).toHaveLength(1);
+  const question = storyteller.decided[0]!;
+  if (question.type !== 'freeform' || question.form?.type !== 'pairInformation') throw new Error('expected pair information');
+  return question;
 }
+const pair = (first: number, second: number, role: string): LearnQuery => ({
+  type: 'twoPlayersOneRole', players: [{ seat: first, alive: true }, { seat: second, alive: true }], role,
+});
 
 const basePlayers: readonly PlayerSpec[] = [
   { seat: 1, role: 'washerwoman', team: 'townsfolk' },
@@ -119,157 +122,45 @@ const basePlayers: readonly PlayerSpec[] = [
 ];
 
 describe('首夜两名玩家一个角色', () => {
-  it('洗衣妇从登记为镇民的人里选命中与陪衬，角色取登记结果', async () => {
-    const { ctx, learned, storyteller } = makeHarness({
-      selfSeat: 1,
-      players: basePlayers,
-      answers: [
-        [{ seat: 2, alive: true }],
-        [{ seat: 4, alive: true }],
-      ],
-    });
-
+  it('一次决策提供全部允许的玩家和登记角色组合，并拒绝非法组合', async () => {
+    const { ctx, learned, storyteller } = makeHarness({ selfSeat: 1, players: basePlayers, answers: [pair(2, 4, 'librarian')] });
     await washerwoman.hooks.onFirstNight!(ctx);
-
-    expect(learned).toEqual([
-      {
-        type: 'twoPlayersOneRole',
-        players: [
-          { seat: 2, alive: true },
-          { seat: 4, alive: true },
-        ],
-        role: 'librarian',
-      },
-    ]);
-    const [targetQuestion, decoyQuestion] = choosePlayerQuestions(storyteller);
-    if (!targetQuestion || !decoyQuestion) throw new Error('expected two questions');
-    expect(targetQuestion.candidates.map((player) => player.seat)).toEqual([2, 3]);
-    expect(decoyQuestion.candidates.map((player) => player.seat)).toEqual([3, 4, 5]);
-    expect(targetQuestion.count).toEqual({ min: 1, max: 1 });
+    expect(learned).toEqual([pair(2, 4, 'librarian')]);
+    const question = informationQuestion(storyteller);
+    expect(question.form).toEqual({ type: 'pairInformation', allowNone: false, noneType: 'noTownsfolk', pairs: [
+      {first:2,second:3,roles:['librarian','investigator']}, {first:2,second:4,roles:['librarian']},
+      {first:2,second:5,roles:['librarian']}, {first:3,second:4,roles:['investigator']}, {first:3,second:5,roles:['investigator']},
+    ]});
+    expect(() => question.schema.parse(pair(4, 5, 'librarian'))).toThrow();
+    expect(() => question.schema.parse(pair(2, 4, 'investigator'))).toThrow();
+    expect(() => question.schema.parse(pair(2, 2, 'librarian'))).toThrow();
+    expect(() => question.schema.parse({type:'noTownsfolk'})).toThrow();
+    expect(question.schema.parse(pair(4, 2, 'librarian'))).toEqual(pair(4, 2, 'librarian'));
+    expect(question.schema.parse({...pair(2,4,'librarian'),players:[{seat:2,alive:false},{seat:4,alive:false}]})).toEqual(pair(2,4,'librarian'));
   });
-
-  it('两名玩家的位置随机化，角色持有者不会总在第一位', async () => {
-    const { ctx, learned } = makeHarness({
-      selfSeat: 1,
-      players: basePlayers,
-      answers: [
-        [{ seat: 2, alive: true }],
-        [{ seat: 4, alive: true }],
-      ],
-      targetFirst: false,
-    });
-
+  it('没有登记为镇民的其他玩家时，同卡只允许无人信息', async () => {
+    const {ctx, learned, storyteller} = makeHarness({selfSeat:1, players:[basePlayers[0]!,basePlayers[3]!,basePlayers[4]!], answers:[{type:'noTownsfolk'}]});
     await washerwoman.hooks.onFirstNight!(ctx);
-
-    expect(learned).toEqual([
-      {
-        type: 'twoPlayersOneRole',
-        players: [
-          { seat: 4, alive: true },
-          { seat: 2, alive: true },
-        ],
-        role: 'librarian',
-      },
-    ]);
+    expect(learned).toEqual([{type:'noTownsfolk'}]);
+    expect(informationQuestion(storyteller).form).toEqual({type:'pairInformation',pairs:[],allowNone:true,noneType:'noTownsfolk'});
   });
-
-  it('没有登记为镇民的其他玩家时直接得知没有镇民，不询问说书人', async () => {
-    const { ctx, learned, storyteller } = makeHarness({
-      selfSeat: 1,
-      players: [
-        { seat: 1, role: 'washerwoman', team: 'townsfolk' },
-        { seat: 2, role: 'poisoner', team: 'minion' },
-        { seat: 3, role: 'imp', team: 'demon' },
-      ],
-      answers: [],
-    });
-
-    await washerwoman.hooks.onFirstNight!(ctx);
-
-    expect(learned).toEqual([{ type: 'noTownsfolk' }]);
-    expect(storyteller.decided).toHaveLength(0);
-  });
-
   it('学习的角色来自登记层，不是真实角色', async () => {
-    const { ctx, learned } = makeHarness({
-      selfSeat: 1,
-      players: [
-        { seat: 1, role: 'washerwoman', team: 'townsfolk' },
-        {
-          seat: 2,
-          role: 'spy',
-          team: 'minion',
-          perceivedRole: 'librarian',
-          perceivedTeam: 'townsfolk',
-        },
-        { seat: 3, role: 'imp', team: 'demon' },
-      ],
-      answers: [
-        [{ seat: 2, alive: true }],
-        [{ seat: 3, alive: true }],
-      ],
-    });
-
+    const {ctx, learned} = makeHarness({selfSeat:1, players:[basePlayers[0]!,{seat:2,role:'spy',team:'minion',perceivedRole:'librarian',perceivedTeam:'townsfolk'},basePlayers[4]!], answers:[pair(2,5,'librarian')]});
     await washerwoman.hooks.onFirstNight!(ctx);
-
-    expect(learned).toEqual([
-      expect.objectContaining({ type: 'twoPlayersOneRole', role: 'librarian' }),
-    ]);
+    expect(learned).toEqual([pair(2,5,'librarian')]);
   });
 });
-
 describe('图书管理员与调查员', () => {
-  const outsiderPlayers: readonly PlayerSpec[] = [
-    { seat: 1, role: 'washerwoman', team: 'townsfolk' },
-    { seat: 2, role: 'librarian', team: 'townsfolk' },
-    { seat: 3, role: 'drunk', team: 'outsider' },
-    { seat: 4, role: 'poisoner', team: 'minion' },
-    { seat: 5, role: 'imp', team: 'demon' },
-  ];
-
-  it('图书管理员指出外来者，没有外来者时报告 absence', async () => {
-    const withOutsider = makeHarness({
-      selfSeat: 2,
-      players: outsiderPlayers,
-      answers: [
-        [{ seat: 3, alive: true }],
-        [{ seat: 5, alive: true }],
-      ],
-    });
-    await librarian.hooks.onFirstNight!(withOutsider.ctx);
-    expect(withOutsider.learned).toEqual([
-      expect.objectContaining({ type: 'twoPlayersOneRole', role: 'drunk' }),
-    ]);
-
-    const withoutOutsider = makeHarness({
-      selfSeat: 2,
-      players: basePlayers,
-      answers: [],
-    });
-    await librarian.hooks.onFirstNight!(withoutOutsider.ctx);
-    expect(withoutOutsider.learned).toEqual([{ type: 'noOutsiders' }]);
-  });
-
-  it('调查员指出爪牙，没有爪牙时报告 absence', async () => {
-    const withMinion = makeHarness({
-      selfSeat: 3,
-      players: basePlayers,
-      answers: [
-        [{ seat: 4, alive: true }],
-        [{ seat: 1, alive: true }],
-      ],
-    });
-    await investigator.hooks.onFirstNight!(withMinion.ctx);
-    expect(withMinion.learned).toEqual([
-      expect.objectContaining({ type: 'twoPlayersOneRole', role: 'poisoner' }),
-    ]);
-
-    const withoutMinion = makeHarness({
-      selfSeat: 3,
-      players: outsiderPlayers.filter((player) => player.team !== 'minion'),
-      answers: [],
-    });
-    await investigator.hooks.onFirstNight!(withoutMinion.ctx);
-    expect(withoutMinion.learned).toEqual([{ type: 'noMinions' }]);
+  it('图书管理员可报告外来者或无人，调查员报告爪牙', async () => {
+    const outsiders: readonly PlayerSpec[] = [...basePlayers.slice(0,2),{seat:3,role:'drunk',team:'outsider'},...basePlayers.slice(3)];
+    const present = makeHarness({selfSeat:2,players:outsiders,answers:[pair(3,5,'drunk')]});
+    await librarian.hooks.onFirstNight!(present.ctx);
+    expect(present.learned).toEqual([pair(3,5,'drunk')]);
+    const absent = makeHarness({selfSeat:2,players:basePlayers,answers:[{type:'noOutsiders'}]});
+    await librarian.hooks.onFirstNight!(absent.ctx);
+    expect(absent.learned).toEqual([{type:'noOutsiders'}]);
+    const minions = makeHarness({selfSeat:3,players:basePlayers,answers:[pair(4,1,'poisoner')]});
+    await investigator.hooks.onFirstNight!(minions.ctx);
+    expect(minions.learned).toEqual([pair(4,1,'poisoner')]);
   });
 });

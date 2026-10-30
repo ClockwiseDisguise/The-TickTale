@@ -59,6 +59,7 @@ function contextBuilder(state: GameState): {
         suppress: () => {},
         awaken: () => {},
       },
+      tell: async () => {},
       learn: async () => {},
       log: async () => {},
       kill: async () => {

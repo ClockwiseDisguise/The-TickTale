@@ -61,7 +61,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
   function logout(broadcast = true) { onNavigateAway?.(); browserStorage()?.removeItem(SESSION_KEY); setProfile(null); setActiveRoom(null); setLogoutStep(0); setPage('login'); history.replaceState({ accountPage: 'login' }, '', '#login'); if (broadcast) channelRef.current?.postMessage('logout'); }
   useEffect(() => {
     if (firstRender.current) { firstRender.current = false; history.replaceState({ accountPage: page }, '', `#${page}`); }
-    const onPop = () => { if (location.hash.startsWith('#room/')) return; const next = hashPage() ?? 'lobby'; const authenticated = !!readSessionProfile(); if (protectedPages.includes(next) && !authenticated) { intendedPage.current = next; setPage('login'); history.replaceState({ accountPage: 'login' }, '', '#login'); } else if (authenticated && ['login', 'register'].includes(next)) { setPage('lobby'); history.replaceState({ accountPage: 'lobby' }, '', '#lobby'); } else setPage(next); };
+    const onPop = () => { if (location.hash.startsWith('#room/') || location.hash === '#demo' || location.hash.startsWith('#demo/')) return; const next = hashPage() ?? 'lobby'; const authenticated = !!readSessionProfile(); if (protectedPages.includes(next) && !authenticated) { intendedPage.current = next; setPage('login'); history.replaceState({ accountPage: 'login' }, '', '#login'); } else if (authenticated && ['login', 'register'].includes(next)) { setPage('lobby'); history.replaceState({ accountPage: 'lobby' }, '', '#lobby'); } else setPage(next); };
     window.addEventListener('popstate', onPop); window.addEventListener('hashchange', onPop);
     return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', onPop); };
   }, []);
@@ -89,7 +89,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
   }, []);
   useEffect(() => { if (!profile) return; const timer = setInterval(() => { if (!readSessionProfile()) { logout(); notify('登录已过期，请重新登录', 'error'); } }, 60_000); return () => clearInterval(timer); }, [profile?.id]);
 
-  return <div className="account-shell">
+  return <div className="account-shell"><div className="live-demo-entry"><a className="button button--secondary" href="#demo">进入五人联机 demo</a></div>
     {profile && <><AppHeader profile={profile} onHome={() => navigate('lobby')} onProfile={() => navigate('profile')} onLogout={() => setLogoutStep(1)} /><div className="demo-ribbon"><ShieldCheck size={13} /><strong>本地演示</strong><span>邮箱、房间与对局均为本地流程，未连接在线服务器。</span></div></>}
     {page === 'login' || page === 'register' ? <AuthForm key={page} registration={page === 'register'} service={service} onLogin={next => login(next)} onPending={showPending} onNavigate={navigate} onExperience={() => login({ ...DEMO_PROFILE }, true)} notify={notify} /> : page === 'verify' ? <VerificationPage pending={pending} service={service} onPending={showPending} onNavigate={navigate} notify={notify} /> : profile ? <>
       {page === 'lobby' && <LobbyHome profile={profile} onNavigate={navigate} onPreview={preview} activeRoom={activeRoom} onResume={resume} notify={notify} />}

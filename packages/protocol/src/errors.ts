@@ -8,6 +8,7 @@ export const apiErrorCodeSchema = z.enum([
   'invalid-room', 'room-not-found', 'room-closed', 'not-member', 'room-full', 'banned',
   'invalid-seat', 'seat-occupied', 'role-conflict', 'must-transfer-host',
   'must-transfer-storyteller', 'version-conflict',
+  'game-busy', 'game-not-started', 'invalid-game', 'invalid-decision', 'stale-vote',
 ]);
 export const apiErrorSchema = z.strictObject({ code: apiErrorCodeSchema, message: z.string().min(1).max(256) });
 export const errorResponseSchema = z.strictObject({ error: apiErrorSchema });

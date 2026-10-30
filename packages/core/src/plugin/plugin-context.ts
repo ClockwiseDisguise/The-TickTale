@@ -8,6 +8,7 @@ import type { PlayerRef } from '../perception/player-ref.js';
 import type { QueryContext } from '../perception/query-context.js';
 import type { RandomSource } from '../ports/random-source.js';
 import type { Storyteller } from '../ports/storyteller.js';
+import type { FreeformQuestion } from '../storyteller/decision-point.js';
 import type { PluginState } from './plugin-state.js';
 
 /**
@@ -32,6 +33,17 @@ export interface SelfPlayerRef extends PlayerRef {
 export interface LearnQuery {
   readonly type: string;
   readonly [key: string]: unknown;
+}
+
+/** 信息出口的可选裁定；状态层在同一出口换成假信息问题。 */
+export interface LearnOptions {
+  readonly question?: FreeformQuestion<LearnQuery>;
+  readonly deception?: {
+    readonly type: 'pairInformation';
+    readonly team: Team;
+    readonly noneType: string;
+    readonly exclude: readonly number[];
+  };
 }
 
 export interface ChoosePlayerOptions {
@@ -115,7 +127,9 @@ export interface PluginContext {
    */
   readonly night: NightControl;
 
-  learn(info: LearnQuery): Promise<void>;
+  learn(info: LearnQuery, options?: LearnOptions): Promise<void>;
+  /** 开局认知/互认通知，按目标私密送达；不属于会被醉毒篡改的能力输出。 */
+  tell(target: PlayerRef, info: LearnQuery): Promise<void>;
   /**
    * 往对局行动日志写一条（Logging.md §2.4）。默认只有本人（和说书人）
    * 看得到；要公开必须显式声明，公开载荷不得携带超出桌面公共信息的内容。

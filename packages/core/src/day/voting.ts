@@ -60,7 +60,7 @@ export interface VotingDeps {
  *
  * 投票开始时一次性为所有有资格的座位开立决策点：存活玩家一律询问，死者
  * 只在一次性死人票还没用掉（`Player.votes > 0`）时询问。指针从被提名者
- * 座位起、按座位序顺时针扫完整一圈、不早停，逐座等房间层把该座位的答案
+ * 下一座位起、按座位序顺时针扫完整一圈、本人最后、不早停，逐座等房间层把该座位的答案
  * 定格（注入 `'inFavor'`，或放弃 / 超时 = 没投）。
  *
  * core 不见时钟、也不见投了又撤的翻转过程：房间层只在指针到达时注入
@@ -170,7 +170,7 @@ export async function runVoting(
 }
 
 /**
- * 指针顺序：从被提名者座位起，按座位号顺时针排完整一圈，含被提名者自己
+ * 指针顺序：从被提名者下一座位起，按座位号顺时针排完整一圈，含被提名者自己
  * （官方规则里最后一位就是被提名者，也可以投给自己）。
  */
 function clockwiseFrom(players: readonly Player[], seat: number): readonly Player[] {
@@ -179,7 +179,7 @@ function clockwiseFrom(players: readonly Player[], seat: number): readonly Playe
   if (start === -1) {
     throw new VotingError(`no player occupies seat ${seat}`);
   }
-  return [...ordered.slice(start), ...ordered.slice(0, start)];
+  return [...ordered.slice(start + 1), ...ordered.slice(0, start + 1)];
 }
 
 /**

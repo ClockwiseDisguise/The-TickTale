@@ -1,5 +1,6 @@
 import type { PlayerRef } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
+import { troubleBrewingCatalogue } from '../trouble-brewing-catalogue.js';
 
 /**
  * 小恶魔：每个夜晚（除首夜）选一名玩家，他死亡。
@@ -10,8 +11,37 @@ import { defineCharacter } from '../define-character.js';
  */
 export const imp = defineCharacter('imp', '小恶魔', {
   team: 'demon',
+  firstNightOrder: 14,
   order: 154,
   hooks: {
+    onFirstNight: async (ctx) => {
+      const minions: PlayerRef[] = [];
+      const inPlay = new Set<string>();
+      for (const player of ctx.players) {
+        const truth = await ctx.query.truePerceive(player);
+        inPlay.add(truth.role);
+        if (truth.team === 'minion') minions.push(player);
+      }
+      const roles = troubleBrewingCatalogue.filter(role =>
+        (role.team === 'townsfolk' || role.team === 'outsider') && !inPlay.has(role.id));
+      const bluffs = await ctx.storyteller.decide({
+        type: 'freeform', prompt: '小恶魔首夜：选择三个不在场的善良角色作为伪装',
+        form: { type: 'bluffs', roles, count: 3 },
+        schema: {
+          parse(answer: unknown): readonly string[] {
+            if (!Array.isArray(answer) || answer.length !== 3 || new Set(answer).size !== 3 ||
+                !answer.every(id => typeof id === 'string' && roles.some(role => role.id === id))) {
+              throw new Error('choose three distinct non-in-play good bluff roles');
+            }
+            return [...answer];
+          },
+        },
+      });
+      const demon = { seat: ctx.self.seat, alive: ctx.self.alive };
+      for (const minion of minions) await ctx.tell(minion, { type: 'evilRecognition', demon, minions });
+      await ctx.tell(demon, { type: 'evilRecognition', demon, minions, bluffs });
+    },
+
     onNight: async (ctx) => {
       const target = await ctx.choose.player({
         prompt: '小恶魔：选择一名玩家，他死亡',

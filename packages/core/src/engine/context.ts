@@ -29,6 +29,7 @@ import type {
   ChoosePlayersOptions,
   ChooseRoleOptions,
   KillOptions,
+  LearnOptions,
   LearnQuery,
   PluginContext,
   PluginLogScope,
@@ -46,11 +47,13 @@ import {
   createTrueStatusResolver,
 } from '../status/status-resolver.js';
 import { validateFakeInfo } from '../storyteller/fake-info.js';
+import { pairInformationSchema } from '../storyteller/pair-information.js';
 import type {
   ChoosePlayerQuestion,
   ChooseRoleQuestion,
   FreeformQuestion,
   PlayerCountRange,
+  PairInformationForm,
   StorytellerAnswer,
   StorytellerQuestion,
 } from '../storyteller/decision-point.js';
@@ -90,6 +93,8 @@ export interface ContextFactoryDeps {
    * 建好，换角色沿用同一个对象；工厂只负责取，不负责开新容器。
    */
   readonly pluginStates: ReadonlyMap<number, PluginState>;
+  /** 假信息候选限制在当前剧本；独立上下文测试可省略。 */
+  readonly scriptRoles?: readonly RoleId[];
   /**
    * `ctx.changeRole` 真正改写角色之后回调宿主；夜晚里宿主把它接到
    * `NightScheduler.rescheduleAfterRoleChange`，按新角色补排今晚还没到的
@@ -162,19 +167,38 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
   }
 
   async function generatePlausibleLie(request: PlausibleLieRequest): Promise<LearnQuery> {
+    let form: PairInformationForm | undefined;
+    let schema = { parse: validateFakeInfo };
+    if (request.deception?.type === 'pairInformation') {
+      const policy = request.deception;
+      const candidates = state.players.filter(player => player.alive && !policy.exclude.includes(player.seat));
+      const roles = registry.byTeam(policy.team)
+        .filter(role => !deps.scriptRoles || deps.scriptRoles.includes(role.id))
+        .map(role => role.id);
+      const pairs: PairInformationForm['pairs'][number][] = [];
+      for (let first = 0; first < candidates.length; first++) {
+        for (let second = first + 1; second < candidates.length; second++) {
+          if (roles.length) pairs.push({ first: candidates[first]!.seat, second: candidates[second]!.seat, roles });
+        }
+      }
+      form = { type: 'pairInformation', pairs, allowNone: true, noneType: policy.noneType };
+      schema = pairInformationSchema(form, candidates);
+    }
     const question: FreeformQuestion<LearnQuery> = {
       type: 'freeform',
       prompt:
         `座位 ${request.seat} 的玩家醉了或中了毒，能力本应告诉他：` +
         `${JSON.stringify(request.truth)}。` +
         `请编一条同形状、听起来合理且满足登记约束的假信息。`,
-      schema: { parse: validateFakeInfo },
+      schema,
+      ...(form ? { form } : {}),
+      reference: { reason: 'malady', truth: JSON.parse(JSON.stringify(request.truth)) },
     };
     return gateway.open<FreeformQuestion<LearnQuery>, LearnQuery>({
       kind: 'storyteller',
       question,
       id: nextDecisionId(),
-      parse: (answer) => validateFakeInfo(answer),
+      parse: (answer) => schema.parse(answer),
     });
   }
 
@@ -283,14 +307,23 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       state: pluginState,
       choose,
       night,
-      learn: async (info: LearnQuery) => {
+      learn: async (info: LearnQuery, selection?: LearnOptions) => {
+        const delivered = selection?.question ? await storyteller.decide(selection.question) : info;
         // 这里记的是“实际送达”的那条：状态修饰层替换 learn 后，假话会作为
         // info 重新走进来，落账与送达天然一致（Logging.md §2.3）。
         appendLogEntry(state, {
           source: { actor: 'plugin', seat: self.seat },
           visibility: { scope: 'player', seat: self.seat },
           type: 'learn',
-          data: info,
+          data: delivered,
+        });
+      },
+      tell: async (target: PlayerRef, info: LearnQuery) => {
+        if (!findPlayer(state, target.seat)) throw new EngineContextError(`no player occupies seat ${target.seat}`);
+        appendLogEntry(state, {
+          source: { actor: 'plugin', seat: self.seat },
+          visibility: { scope: 'player', seat: target.seat },
+          type: 'learn', data: info,
         });
       },
       log: async (

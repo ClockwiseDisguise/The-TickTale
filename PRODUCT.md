@@ -22,7 +22,7 @@ web
 
 - React、TypeScript、Vite、pnpm workspace，正式前端位于 apps/web。
 - 浏览器不得导入 core、characters、room 等服务端实现。
-- 当前仓库没有 HTTP/WS 宿主和完整对局协议；演示明确标识，网络适配不能假装请求成功。
+- `#demo` 提供真实 HTTP/WS 五角色最小联机，宿主位于 apps/server；其余完整对局能力尚未接入，演示范围明确标识。
 - 玩家只得到公开信息和本人认知信息；说书人投影单独授权。
 - 需求文档保持原样。实现过程中的冲突裁决记录于前端说明。
 

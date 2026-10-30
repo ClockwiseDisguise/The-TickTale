@@ -59,7 +59,7 @@ const fakeInfo: LearnQuery = {
  * 首夜决策：投毒者选 1；说书人给洗衣妇选命中 2、陪衬 4（洗衣妇中毒，
  * 真信息被替换成 `fakeInfo`）；调查员选命中 4、陪衬 1。
  */
-const firstNightAnswers: readonly unknown[] = [[1], [2], [4], fakeInfo, [4], [1]];
+const firstNightAnswers: readonly unknown[] = [['chef','empath','fortune-teller'], [1], fakeInfo, {type:'noOutsiders'}, {"type":"twoPlayersOneRole","players":[{"seat":4,"alive":true},{"seat":1,"alive":true}],"role":"poisoner"}];
 
 function seatOf(players: readonly Player[], seat: number): Player {
   const player = players.find((candidate) => candidate.seat === seat);
@@ -95,7 +95,7 @@ describe('最小可跑测试局', () => {
           return [entry.visibility.seat, entry.data as LearnQuery] as const;
         }),
     );
-    expect(learned.size).toBe(3);
+    expect(learned.size).toBe(5);
     expect(learned.get(1)).toEqual(fakeInfo);
     expect(learned.get(2)).toEqual({ type: 'noOutsiders' });
     expect(learned.get(3)).toEqual({
@@ -166,7 +166,7 @@ describe('最小可跑测试局', () => {
       tied: false,
     });
 
-    const end = await engine.dispatch({ type: 'enterNight', actor: broadcaster });
+    const end = await engine.dispatch({ type: 'execute', actor: broadcaster });
     expect(end.ended).toBe(true);
     expect(end.checkpoints.map((checkpoint) => checkpoint.trigger)).toEqual([
       'execution',

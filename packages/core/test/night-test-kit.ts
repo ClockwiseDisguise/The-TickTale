@@ -101,6 +101,7 @@ export function nightHarness(
       choose: {} as ChooseContext,
       state: {},
       night,
+      tell: async () => {},
       learn: async () => {},
       log: async () => {},
       kill: async () => {

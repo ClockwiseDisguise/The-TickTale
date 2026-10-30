@@ -128,30 +128,10 @@ export const washerwoman = defineCharacter('washerwoman', '洗衣妇', {
   firstNightOrder: 126,
   hooks: {
     onFirstNight: async (ctx) => {
-      // 候选来自登记结果：间谍可能被当作镇民，因此会出现在这里
-      const candidates = await ctx.query.candidates({
-        team: 'townsfolk',
-        exclude: [ctx.self.seat],
-      });
-      if (candidates.length === 0) {
-        await ctx.learn({ type: 'noTownsfolk' });
-        return;
-      }
-      // 命中者与陪衬都由说书人挑（choosePlayer 决策点），不是随机抽签
-      const target = await pickOne(ctx, candidates, '选择一名被视为镇民的玩家');
-      const { role } = await ctx.query.perceive(target); // 登记结果，不是真相
-      const decoy = await pickOne(
-        ctx,
-        await ctx.query.candidates({ exclude: [ctx.self.seat, target.seat] }),
-        '选择另一名玩家作为陪衬',
-      );
-      // 顺序随机，避免"第一位总是持有者"成为免费情报
-      const [first, second] =
-        ctx.random.next() < 0.5 ? [target, decoy] : [decoy, target];
-      await ctx.learn({
-        type: 'twoPlayersOneRole',
-        players: [first, second],
-        role,
+      // 共用流程从登记层计算全部两人/角色组合，单卡交给说书人裁定。
+      // 裁定随 learn 信息出口执行，醉毒时在同一出口替换成假信息组合。
+      await learnTwoPlayersOneRole(ctx, {
+        team: 'townsfolk', absentType: 'noTownsfolk', roleName: '洗衣妇',
       });
     },
   },
@@ -306,7 +286,7 @@ ctx.night.insert(async (nightCtx) => {
 `packages/characters/src/minions/poisoner.ts` 与 `demons/imp.ts` 是第一批真正改状态的夜间动作：
 
 - **投毒者（58/58）**：`ctx.choose.player` 从 `ctx.players` 选目标（含死者，角色文本不限制存活），`ctx.applyMalady` 下一层；目标与层 handle 一起写进按座位的 `ctx.state.poison`。层的时效由插件自管：`onDusk` 摘上一夜那层（在下一次入夜前），`onAbilityLost`（死亡 / 换角）兜底清理；两处都要求幂等。中毒者当晚与随后白天的能力由状态修饰层接管（信息换假、改状态动词静默失效）。
-- **小恶魔（154）**：只有 `onNight`，首夜不行动；`ctx.choose.player` 选人后 `ctx.kill`，宿主自动给意图补 `demon-ability` 标签与座位来源。目标同样是全部玩家（含自己与死者）。**自杀接任已接线（2026-10-30）**：`onDeath` 只在事件来源是自己且带 `demon-ability` 标签时接管（处决、说书人下刀不触发），经 `query.truePerceive` 筛出存活且**真身为爪牙**的玩家作候选——登记结果不参与，登记成爪牙的陌客不算、登记成镇民的间谍仍算——由说书人经 `ctx.storyteller.decide` 挑一名，再 `ctx.changeRole` 改成小恶魔；没有存活爪牙时不开决策点、无人接任，该局按恶魔全灭正常结算。
+- **小恶魔（14/154）**：首夜 `onFirstNight` 只负责邪恶互认与三个伪装（下文），其他夜晚 `onNight` 才击杀；`ctx.choose.player` 选人后 `ctx.kill`，宿主自动给意图补 `demon-ability` 标签与座位来源。目标同样是全部玩家（含自己与死者）。**自杀接任已接线（2026-10-30）**：`onDeath` 只在事件来源是自己且带 `demon-ability` 标签时接管（处决、说书人下刀不触发），经 `query.truePerceive` 筛出存活且**真身为爪牙**的玩家作候选——登记结果不参与，登记成爪牙的陌客不算、登记成镇民的间谍仍算——由说书人经 `ctx.storyteller.decide` 挑一名，再 `ctx.changeRole` 改成小恶魔；没有存活爪牙时不开决策点、无人接任，该局按恶魔全灭正常结算。
 
 两者都不在插件里判醉/毒：中毒的小恶魔照常选人，`kill` 由状态修饰层吞掉并回一个成功形状；被毒的投毒者拿到的是假层，`releaseMalady` 对不存在的层自然幂等。
 
@@ -760,11 +740,11 @@ const recluse: CharacterPlugin = {
 洗衣妇这一行是**当前实现**，不是拍板结论：她的角色文本没有"没有镇民在场"分支，官方裁定是改为展示本人（见 §11-11）。
 
 1. **候选来自登记层**：`query.candidates({ team, exclude: [ctx.self.seat] })`，间谍/陌客"被当作"的结果自然进入候选，插件不读真相。
-2. **说书人裁定两名玩家**：命中者与陪衬各开一个 `choosePlayer` 决策点（`count: { min: 1, max: 1 }`），信息不是随机抽签；陪衬的候选只排除自己与命中者，不带阵营过滤。
+2. **一次组合裁定**：插件枚举所有两人组合以及每组允许的登记角色，通过 `learn(info, { question, deception })` 在信息出口开一个自由格式决策点。同一张卡选择两人和角色，或仅在允许时选择无人；不是顺序选命中者和陪衬。
 3. **角色取登记结果**：`role = query.perceive(target).role`，不调用 `truePerceive`；信息"这两名玩家之一是某角色"按玩家看到的世界成立。
-4. **顺序随机**：`players` 的先后由 `ctx.random.next()` 决定，避免"第一位总是持有者"成为免费情报；消费方不得按位置解读。
+4. **两人无主次**：表单按座位枚举无序组合，不标记命中者；两人都满足时列出两个可选角色。答案接受两种顺序并按权威座位规范化 `alive`，消费方不得按位置解读。
 5. **载荷**：`{ type: 'twoPlayersOneRole', players: [PlayerRef, PlayerRef], role: RoleId }`；没有可指阵营时是一条 `{ type: 'noTownsfolk' | 'noOutsiders' | 'noMinions' }`。
-6. **醉/毒**：流程照常跑完（候选与决策点照开），`learn` 由状态修饰层替换成说书人生成的假信息，形状仍必须满足登记约束（§7、上文"与醉酒/中毒的关系"第 2 条）。
+6. **醉/毒**：插件照常计算登记候选；状态层在 `learn` 出口跳过真信息问题，转交 `generatePlausibleLie({ seat, truth, deception })`。上下文工厂按声明的 team、排除座位和剧本角色生成全部假组合及允许的无人信息，仍只开一个组合问题。真信息置于说书人专属 `reference`；仅最终答案写入玩家私密日志。
 
 ---
 
@@ -887,7 +867,7 @@ const general: CharacterPlugin = {
 
 `packages/core/engine/` 的上下文工厂、开局设置（`game-options.ts`）、阶段机（`phase-machine.ts`）、命令面（`command.ts`）、主循环（`game-loop.ts`）与门面（`game-engine.ts`）均已落地；下面六条是门面的验收前提。
 
-1. **首批命令面**：`enterDay`、`enterNight`、`nominate`、`endNominations`、`publicClaim`、`storytellerKill`、`forceEnd`，加门面入口 `start()`。命令在 `command.ts` 收窄成 `Command` 联合（操作者 + 载荷），`dispatch()` 返回 `Promise<CommandResult>`；纯查询与聊天不进命令面。投票不单设命令：指针计票由 `voting.ts` 在提名后为整圈座位一次性开立决策点完成（§5）。
+1. **首批命令面**：`enterDay`、`enterNight`、`execute`、`nominate`、`endNominations`、`publicClaim`、`storytellerKill`、`forceEnd`，加门面入口 `start()`。命令在 `command.ts` 收窄成 `Command` 联合（操作者 + 载荷），`dispatch()` 返回 `Promise<CommandResult>`；纯查询与聊天不进命令面。投票不单设命令：指针计票由 `voting.ts` 在提名后为整圈座位一次性开立决策点完成（§5）。
 2. **阶段只由说书人命令推进**：`start()` 初始化并跑完首夜；之后 `enterDay`（夜晚结算 → `dawn` 检查点 → `onDawn` 分发 → 白天）与 `enterNight`（`dusk` 检查点 → `onDusk` 分发 → 下一夜）是唯一的昼夜切换入口。阶段机只校验迁移合法与不变量（`nightNumber = dayNumber + 1`、首夜 = `phase === 'night'` 且 `dayNumber === 0`），不替说书人决定时机。
 3. **白天运行状态进 `GameState.dayState`**：当天已发起 / 已被提名的座位、提名记录与计票、待处决项都是权威状态，不放在引擎实例内存里 —— 重启重放后白天进度不丢。`GameState` 同时补齐 `status` / `verdict`（第 4 条）与开局设置快照（`game-options.ts`）。
 4. **终局行为**：`GameState.status: 'running' | 'ended'` 与 `verdict`；任一检查点拿到结论即写入、`sealLog`、`gateway.close()`，此后 `dispatch()` 拒绝一切后续写命令（宿主仍可读状态快照）。`forceEnd` 不是判定检查点：说书人是最终裁定者，载荷必填 `{ winner, reason }`，引擎不跑插件链，直接写入结论后走同一条终局流程。
@@ -907,9 +887,9 @@ const general: CharacterPlugin = {
 
 ### 命令面（已落地）
 
-`engine/command.ts` 收窄首批七条写命令，`dispatch()` 与 `CommandResult` 由 `game-engine.ts` 落地：
+`engine/command.ts` 收窄首批八条写命令，`dispatch()` 与 `CommandResult` 由 `game-engine.ts` 落地：
 
-- **联合形状**：`Command` 是 `enterDay` / `enterNight` / `nominate` / `endNominations` / `publicClaim` / `storytellerKill` / `forceEnd` 的判别联合，每条都带操作者 `actor`。操作者只有 `storyteller` 与 `player(seat)` 两种 —— 房间层先完成认证与账号→座位映射再构造命令，core 不信任客户端自报身份。开局入口 `start()` 是门面方法，不属于命令面；首批没有系统写命令。
+- **联合形状**：`Command` 是 `enterDay` / `enterNight` / `execute` / `nominate` / `endNominations` / `publicClaim` / `storytellerKill` / `forceEnd` 的判别联合，每条都带操作者 `actor`。操作者只有 `storyteller` 与 `player(seat)` 两种 —— 房间层先完成认证与账号→座位映射再构造命令，core 不信任客户端自报身份。开局入口 `start()` 是门面方法，不属于命令面；首批没有系统写命令。
 - **玩家命令的操作者即当事人**：`nominate` 的 `actor.seat` 就是提名者，载荷只有 `nominee`；`publicClaim` 的 `actor.seat` 就是声明者，载荷是 `PublicClaim`。不使用独立的 `nominator` / `player` 字段，避免操作者与载荷不一致。
 - **统一校验**：`assertCommand(state, command)` 是 `dispatch()` 的第一道门，只查命令层自己知道的事 —— `type` 在联合内（反序列化来的未知命令直接拒绝）、对局仍在 `running`（终局后拒绝一切写命令）、操作者有权发这条命令、`nominate` / `endNominations` / `publicClaim` 只在白天、`nominate` 的被提名座位与 `storytellerKill` 的目标座位存在。操作者与白天约束由一张按 `CommandType` 穷举的表驱动，新增命令时编译期必须补齐。`storytellerKill` 允许目标是死者（重复下刀走管道空操作）；`forceEnd` 要求 `winner` 为 good / evil 且 `reason` 非空。
 - **刻意不查**：`enterDay` / `enterNight` 的方向与不变量归 `phase-machine.ts`；提名额度、存活条件、投票门槛、处决是否致死归 `day/nomination.ts` / `voting.ts` / `execution.ts`；声明者存活与 `roleGuess` 目标座位归 `day/public-claim.ts`。命令层不替这些模块裁断，避免两套规则漂移。`endNominations` 不产生"提名已结束"状态：上限未到前 `nominate` 仍合法（§5）。
@@ -919,10 +899,11 @@ const general: CharacterPlugin = {
 
 `engine/game-loop.ts` 的 `createGameLoop({ state, registry, gateway, deathResolver, contexts })` 把命令要跑的结算按检查点顺序串起来。阶段机只管迁移，循环负责迁移前后的事；`GameState` 始终是唯一写入对象，循环不存跨命令状态。
 
-- **入口**：`start()` 只在第 0 天夜晚跑首夜；`enterDay()` / `enterNight()` 是昼夜切换入口；`nominate()` / `endNominations()` / `publicClaim()` / `storytellerKill()` / `forceEnd()` 与命令一一对应。夜晚构建器在角色属于 `demon` 团队时自动给上下文补 `tags: ['demon-ability']`，插件不必重复声明。
+- **入口**：`start()` 只在第 0 天夜晚跑首夜；`enterDay()` / `enterNight()` 是昼夜切换入口；`execute()` / `nominate()` / `endNominations()` / `publicClaim()` / `storytellerKill()` / `forceEnd()` 与命令一一对应。夜晚构建器在角色属于 `demon` 团队时自动给上下文补 `tags: ['demon-ability']`，插件不必重复声明。
 - **进白天**：`dawn` 检查点 → 迁移（`dayNumber + 1`）→ 公开 `dawn` 条目 → 把公开生死对齐到真相（夜里未公告的死亡补 `deathAnnounced`，复活补 `revivalAnnounced`）→ 分发 `onDawn`。黎明检查点直接终局时不迁移、不分发，但收场仍会补齐公开生死。
-- **进夜晚**：有待处决项时先 `settleExecution`（死亡管道 → `execution` 事件 → 处决与连锁的公开死亡公告），再跑 `execution` 检查点；然后分发 `onDusk`、跑 `dusk` 检查点；通过后迁移、公开 `dusk` 条目并跑夜。任一检查点终局，后面的阶段、事件与夜晚全部不再执行。
-- **`endNominations` 只是信号**：不落状态、不结算待处决项；处决统一在 `enterNight` 结算，晚点提名仍然合法（§5）。
+- **独立处决**：说书人 `execute` 命令调用 `settleExecution`（死亡管道 → `execution` 事件 → 公开死亡公告），再跑 `execution` 胜负检查点；命令完成后仍在白天。没有待处决项时为空操作。
+- **进夜晚**：先校验没有待处决项，有则拒绝且不触发钩子；随后分发 `onDusk`、跑 `dusk` 检查点，迁移、公开 `dusk` 条目并跑夜。处决和入夜是独立命令；任一检查点终局即停止后续流程。
+- **`endNominations` 只是信号**：不落状态、不结算待处决项；处决由独立 `execute` 命令结算，晚点提名仍然合法（§5）。
 - **检查点**：`baseWinVerdict` 起头、`evaluateWinCondition` 按座位链式询问；结论写入 `status` / `verdict`、补齐公开生死、`sealLog`、`gateway.close()`。`forceEnd` 不跑插件链，载荷即结论。
 - **公开生死对齐**：从完整日志重放 `public/deathAnnounced` 与 `public/revivalAnnounced`（开局全活），只补真相与桌面标记的差；幂等，重复调用安全。终局收场必须在对齐之后再封卷 —— 封卷只放宽日志可见性，不会替未公告的死亡补座位标记。
 - **错误契约**：循环自身的守卫（终局、玩家命令不在白天、座位不存在）抛 `GameLoopError`；昼夜迁移的方向与不变量仍由 `phase-machine.ts` 抛 `PhaseTransitionError`；`day/`、`death/` 模块与插件的错误原样上抛，由房间层统一按命令错误处理。循环不为了"统一类型"包下游错误，以免丢掉错误身份。
@@ -1006,7 +987,7 @@ const general: CharacterPlugin = {
 
 6. **夜晚结束**，进入白天。
 
-小恶魔只在其他夜晚行动（`order` 154）；它的击杀如何被士兵免疫、刺客又如何穿透，见第 6 节"为什么不能是简单的 middleware"的走查。
+小恶魔首夜在 14 槽提供互认与伪装信息，其他夜晚在 `order` 154 击杀；它的击杀如何被士兵免疫、刺客又如何穿透，见第 6 节"为什么不能是简单的 middleware"的走查。
 
 **白天事件**：
 
@@ -1101,3 +1082,11 @@ const general: CharacterPlugin = {
 | 认知覆盖（酒鬼/疯子/提线木偶） | 状态修饰层 + 说书人决策 |
 | 设置调整（[+1外来者] 等） | 插件 `setup` 元数据 |
 | 行动顺序表 | 插件 `order` / `firstNightOrder` 字段 |
+
+### 在线 demo 的声明式表单与开局互认（2026-10-30）
+
+`FreeformQuestion` 可声明 JSON 数据 `form` 和说书人专属 `reference`；`schema.parse` 只留服务端。`pairInformation` 表单为 `{ pairs: [{ first, second, roles }], allowNone, noneType? }`，答案为 `twoPlayersOneRole` 或允许的无人信息；后端同时验证玩家、不同座位、角色及组合。`bluffs` 表单为 `{ roles: [{ id, name, team }], count: 3 }`，答案是三个不重复的候选角色 id。客户端按表单展示，无需输入 JSON 或推断角色规则。
+
+小恶魔在首夜 14 槽运行插件自己的互认流程：经 `query.truePerceive` 收集真实爪牙与在场角色，说书人从不在场的暗流涌动善良角色中选三个伪装。完整 22 角色展示目录属于 characters，仅提供元数据，不注册未实现能力。小恶魔使用 `ctx.tell(target, info)` 给每名爪牙私密发送 `{ type: 'evilRecognition', demon, minions }`，给自己发送同一信息及 `bluffs`。`tell` 是开局认知通知，与会失真的能力 `learn` 分开；醉毒层透传，目标座位验证后按接收者写私密 learn 日志。公开投影和其他玩家看不到互认、伪装、裁定参考或候选真相。
+
+`GameSession` 将明确送达的私密 `learn/tell` 信息与命令真相提交分开：夜晚等待后续决策时，可把这些本人信息叠加到最近提交快照后投影，以保证投毒者先收到首夜互认再选择目标。其余临时状态、死亡和未经发送的裁定不提前发布。命令失败也不能撤回已经送达的通知；最小 demo 冻结最近安全真相并报错，不冒充具备事件回滚或进程重放能力。
