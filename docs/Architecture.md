@@ -123,35 +123,44 @@ interface CharacterPlugin {
 
 ```ts
 // 洗衣妇：首夜得知两名玩家和一个镇民角色
-const washerwoman: CharacterPlugin = {
-  id: 'washerwoman',
+export const washerwoman = defineCharacter('washerwoman', '洗衣妇', {
   team: 'townsfolk',
   firstNightOrder: 126,
   hooks: {
     onFirstNight: async (ctx) => {
-      // 候选来自登记结果：间谍可能被当作镇民，因此可能出现在这里
-      const townsfolk = await ctx.query.candidates({
+      // 候选来自登记结果：间谍可能被当作镇民，因此会出现在这里
+      const candidates = await ctx.query.candidates({
         team: 'townsfolk',
-        exclude: [ctx.self.id],
+        exclude: [ctx.self.seat],
       });
-      if (townsfolk.length === 0) {
+      if (candidates.length === 0) {
         await ctx.learn({ type: 'noTownsfolk' });
         return;
       }
-      const target = ctx.random.pick(townsfolk);
-      const decoy = ctx.random.pick(
-        await ctx.query.candidates({ exclude: [ctx.self.id, target.id] })
+      // 命中者与陪衬都由说书人挑（choosePlayer 决策点），不是随机抽签
+      const target = await pickOne(ctx, candidates, '选择一名被视为镇民的玩家');
+      const { role } = await ctx.query.perceive(target); // 登记结果，不是真相
+      const decoy = await pickOne(
+        ctx,
+        await ctx.query.candidates({ exclude: [ctx.self.seat, target.seat] }),
+        '选择另一名玩家作为陪衬',
       );
-      const registered = await ctx.query.perceive(target);
+      // 顺序随机，避免"第一位总是持有者"成为免费情报
+      const [first, second] =
+        ctx.random.next() < 0.5 ? [target, decoy] : [decoy, target];
       await ctx.learn({
         type: 'twoPlayersOneRole',
-        players: [target, decoy],
-        role: registered.role,
+        players: [first, second],
+        role,
       });
     },
   },
-};
+});
+```
 
+真实实现把这段流程抽成 `learnTwoPlayersOneRole`（`packages/characters/src/first-night-info.ts`），洗衣妇 / 图书管理员 / 调查员共用，差异只在候选阵营与"没有该阵营"时的信息形状（§8「首批信息角色」）。`defineCharacter` 在声明处过契约校验，并登记 id ↔ 中文名目录，供 `CharacterSkills.md` 行动顺序表的镜像测试使用。
+
+```ts
 // 士兵：恶魔的负面能力对我无效
 const soldier: CharacterPlugin = {
   id: 'soldier',
@@ -171,7 +180,7 @@ const chaste: CharacterPlugin = {
   team: 'townsfolk',
   hooks: {
     onNomination: async (ctx, event) => {
-      if (event.nominee.id !== ctx.self.id) return;
+      if (event.nominee.seat !== ctx.self.seat) return;
       if (ctx.state.usedChasteAbility) return;
       ctx.state.usedChasteAbility = true;
       // 按登记结果判断：间谍可能被当作镇民而触发
@@ -290,6 +299,15 @@ ctx.night.insert(async (nightCtx) => {
 - **`insert(action, { order })`**：今晚在 `order` 槽位追加一段行动，行动以**发起插件自己的上下文**运行——不允许借其他玩家的上下文运行，否则 `ctx.self` 会泄漏其真实角色。槽位已经过去的 `order` 会被宿主拒绝（抛错）；同一槽位的多个行动按插入顺序执行。发起者在时段到达前死亡、且角色未声明 `actsWhileDead` 时，这段行动不执行。
 - **`awaken(target)`**：目标被复活后，按他现在的角色把今晚**尚未到达**的角色动作补回表里——和换角色补行动同一把尺子（时段已过就不补，从下一晚起正常排）。表里已经有一条该座位的待跑角色动作、目标其实还死着、表已封时都当没调用。`ctx.revive` 落实复活后由宿主接到这里（见第 6 节"复活"）。
 
+### 首批夜行角色（已落地）
+
+`packages/characters/src/minions/poisoner.ts` 与 `demons/imp.ts` 是第一批真正改状态的夜间动作：
+
+- **投毒者（58/58）**：`ctx.choose.player` 从 `ctx.players` 选目标（含死者，角色文本不限制存活），`ctx.applyMalady` 下一层；目标与层 handle 一起写进按座位的 `ctx.state.poison`。层的时效由插件自管：`onDusk` 摘上一夜那层（在下一次入夜前），`onAbilityLost`（死亡 / 换角）兜底清理；两处都要求幂等。中毒者当晚与随后白天的能力由状态修饰层接管（信息换假、改状态动词静默失效）。
+- **小恶魔（154）**：只有 `onNight`，首夜不行动；`ctx.choose.player` 选人后 `ctx.kill`，宿主自动给意图补 `demon-ability` 标签与座位来源。目标同样是全部玩家（含自己与死者）。**自杀接任尚未接线**：`changePlayerRole` 没有插件面入口，小恶魔自杀当前只按普通恶魔死亡结算，见 §11-12。
+
+两者都不在插件里判醉/毒：中毒的小恶魔照常选人，`kill` 由状态修饰层吞掉并回一个成功形状；被毒的投毒者拿到的是假层，`releaseMalady` 对不存在的层自然幂等。
+
 ---
 
 ## 5. 白天事件总线
@@ -341,15 +359,17 @@ const slayer: CharacterPlugin = {
   team: 'townsfolk',
   hooks: {
     onPublicClaim: async (ctx, event) => {
-      if (event.player.id !== ctx.self.id) return;
+      if (event.player.seat !== ctx.self.seat) return;
       if (event.claim.type !== 'roleGuess') return;
+      const [guess] = event.claim.guesses;
+      if (!guess) return;
       if (ctx.state.usedSlayerShot) return;
       ctx.state.usedSlayerShot = true;
       // 陌客可能被登记为恶魔，从而被猎手射杀
-      const target = await ctx.query.perceive(event.claim.target);
+      const target = await ctx.query.perceive(guess.target);
       if (target.team === 'demon') {
         // 来源由宿主标成 ctx.self.seat；猎手不额外加标签
-        await ctx.kill(event.claim.target);
+        await ctx.kill(guess.target);
       }
     },
   },
@@ -724,6 +744,25 @@ const recluse: CharacterPlugin = {
 
 装饰的取舍原则：**问不问说书人，取决于糊弄需不需要发明内容**——要发明内容的出口（`learn` 的假信息、`query.status` 的假答案）开成说书人决策点，走 §9 的等待管道；机械的失败（`kill` / `revive` / `applyMalady` / `purify` 静默吞掉、反馈与成功一致）装饰器自己造，不开决策点。醉/毒不改插件的执行路径，只改这几个动词的内容与效果——说书人要不要被问，由插件自己的控制流决定（条件不满足就不调 `learn`，说书人自然不被问）。
 
+### 首批信息角色（已落地）
+
+`packages/characters/src/first-night-info.ts` 的 `learnTwoPlayersOneRole` 是洗衣妇（126）、图书管理员（128）、调查员（130）共用的首夜流程；行动值镜像 `CharacterSkills.md` 的行动顺序表。三者只有候选阵营与"没有该阵营"时的信息形状不同：
+
+| 角色 | 候选阵营 | 无候选时的载荷 |
+|---|---|---|
+| 洗衣妇 | `townsfolk` | `noTownsfolk` |
+| 图书管理员 | `outsider` | `noOutsiders` |
+| 调查员 | `minion` | `noMinions` |
+
+洗衣妇这一行是**当前实现**，不是拍板结论：她的角色文本没有"没有镇民在场"分支，官方裁定是改为展示本人（见 §11-11）。
+
+1. **候选来自登记层**：`query.candidates({ team, exclude: [ctx.self.seat] })`，间谍/陌客"被当作"的结果自然进入候选，插件不读真相。
+2. **说书人裁定两名玩家**：命中者与陪衬各开一个 `choosePlayer` 决策点（`count: { min: 1, max: 1 }`），信息不是随机抽签；陪衬的候选只排除自己与命中者，不带阵营过滤。
+3. **角色取登记结果**：`role = query.perceive(target).role`，不调用 `truePerceive`；信息"这两名玩家之一是某角色"按玩家看到的世界成立。
+4. **顺序随机**：`players` 的先后由 `ctx.random.next()` 决定，避免"第一位总是持有者"成为免费情报；消费方不得按位置解读。
+5. **载荷**：`{ type: 'twoPlayersOneRole', players: [PlayerRef, PlayerRef], role: RoleId }`；没有可指阵营时是一条 `{ type: 'noTownsfolk' | 'noOutsiders' | 'noMinions' }`。
+6. **醉/毒**：流程照常跑完（候选与决策点照开），`learn` 由状态修饰层替换成说书人生成的假信息，形状仍必须满足登记约束（§7、上文"与醉酒/中毒的关系"第 2 条）。
+
 ---
 
 ## 9. 说书人决策点
@@ -931,7 +970,7 @@ const general: CharacterPlugin = {
 | P1 | 洗衣妇 | 126 |
 | P2 | 占卜师 | 250 |
 | P3 | 士兵 | （被动） |
-| P4 | 小恶魔 | 154 |
+| P4 | 小恶魔 | —（除首夜） |
 | P5 | 投毒者 | 58 |
 | P6 | 酒鬼（以为自己是共情者） | 248 |
 | P7 | 陌客 | （被动） |
@@ -949,28 +988,21 @@ const general: CharacterPlugin = {
    - 假设挑了 P3（士兵），返回两名玩家 `[P3, P7]` 和角色"士兵"。
    - **P1 没中毒**，所以信息是真的。
 
-4. **小恶魔 (154)**：`onFirstNight` 触发。
-   - 选择 P3（士兵）杀死。
-   - **死亡结算管道启动**：
-     - 阶段 1：士兵的 `passive.deathImmunity` 触发（免疫恶魔能力）。
-     - 阶段 2：仲裁 → 阻止。
-     - 阶段 3：不执行死亡。
-     - 阶段 4：无死亡触发。
-   - 结果：P3 存活。
-
-5. **酒鬼/共情者 (248)**：`onFirstNight` 触发。
+4. **酒鬼/共情者 (248)**：`onFirstNight` 触发。
    - 状态修饰层：`P6.status.drunk = true`（说书人代施，`applierSeat: null`）。
    - 装饰器包裹 `ctx.learn`，调用 `storyteller.generatePlausibleLie({ type: 'empathCount' }, state)`。
    - 说书人返回一个假数字（比如 1，实际是 0）。
    - P6 看到"1"，以为自己真的是共情者。
 
-6. **占卜师 (250)**：`onFirstNight` 触发。
+5. **占卜师 (250)**：`onFirstNight` 触发。
    - 选择两名玩家（比如 P4 和 P5），询问"其中是否有恶魔"。
    - 真答案：是（P4 是小恶魔）。
    - 但占卜师有"干扰项"机制：一名善良玩家始终被当作恶魔。
    - 宿主在查询层把这个干扰项作为占卜师专属的登记规则处理：如果占卜师选中了干扰项，返回"是"。
 
-7. **夜晚结束**，进入白天。
+6. **夜晚结束**，进入白天。
+
+小恶魔只在其他夜晚行动（`order` 154）；它的击杀如何被士兵免疫、刺客又如何穿透，见第 6 节"为什么不能是简单的 middleware"的走查。
 
 **白天事件**：
 
@@ -1042,6 +1074,10 @@ const general: CharacterPlugin = {
 9. **登记的一致性**：一次能力结算内缓存、跨能力独立裁定是否足够？是否需要支持"当晚始终登记为 X"或"本局始终登记为 X"这类持续性约束？说书人 AI 做登记裁定时，如何在"对玩家有利"和"保持可复盘"之间取平衡？
 
 10. **胜负判定的插件钩子（已拍板 2026-10-29）**：`hooks.winCondition(ctx, { trigger, current })` 链式改写 —— 基础规则先出结论，插件按座位序返回 `null`（保留当前结论）、新结论（改写；异端对调、圣徒被处决）或 `'defer'`（推迟本次结算，立即终止判定，后续座位不再询问；主谋）。死者照常询问（胜负条件常由"我死了"触发，插件自己读 `ctx.state`），醉/毒拥有者不询问。基础规则内部的善良优先已算好，插件的明确结论即最终裁定，引擎不再覆盖。
+
+11. **洗衣妇在无其他镇民时的信息（待拍板）**：图书管理员 / 调查员的角色文本写了"或者得知没有外来者 / 爪牙在场"，洗衣妇没有对应分支。当前共用流程统一给出 `noTownsfolk`；官方规则的做法是改为展示洗衣妇本人与另一名玩家。只有洗衣妇一名镇民、且无其他玩家被登记为镇民时（如需削减镇民的设置调整）才会触发，需决定沿用 `noTownsfolk` 还是按官方展示本人。
+
+12. **小恶魔自杀接任（待拍板 / 待接线）**：角色文本是"如果你以这种方式自杀，一名爪牙会变成小恶魔"。`rules/role-change.ts` 的 `changePlayerRole` 与 `NightScheduler.rescheduleAfterRoleChange` 已在 core 内部就绪，但插件面没有换角动词，小恶魔插件拿不到"把某名爪牙改成小恶魔"的入口，当前实现下自杀会直接按恶魔死亡结算（善良获胜）。接线前需决定：暴露 `ctx.changeRole`（由插件挑爪牙，说书人裁定落入该插件的决策点）还是由引擎在恶魔死亡意图带 `demon-ability` 且来源为自身时统一做接任；本局唯一爪牙 / 多个爪牙 / 爪牙已死等边界也一并拍板。
 
 ---
 

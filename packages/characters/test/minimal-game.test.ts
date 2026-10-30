@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createGameEngine,
+  type GameId,
+  type LearnQuery,
+  type Player,
+  type RandomSource,
+  type StartGameRequest,
+} from '@ticktale/core';
+import { createStubDecisionGateway } from '@ticktale/core/testing';
+import {
+  createCharacterRegistry,
+  officialCharacters,
+} from '../src/index.js';
+
+const broadcaster = { kind: 'storyteller' } as const;
+
+const random: RandomSource = {
+  next: () => 0,
+  int: (minInclusive) => minInclusive,
+  pick: (items) => items[0]!,
+  shuffle: (items) => items,
+};
+
+/**
+ * 5 人最小局：洗衣妇 / 图书管理员 / 调查员 / 投毒者 / 小恶魔。
+ * 首夜投毒者先动（58），三件套随后（126/128/130），小恶魔只在其他夜晚行动。
+ */
+function startRequest(): StartGameRequest {
+  return {
+    gameId: 'minimal-game' as GameId,
+    script: {
+      roles: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'],
+      minPlayers: 5,
+      maxPlayers: 5,
+    },
+    seats: [
+      { seat: 1, role: 'washerwoman' },
+      { seat: 2, role: 'librarian' },
+      { seat: 3, role: 'investigator' },
+      { seat: 4, role: 'poisoner' },
+      { seat: 5, role: 'imp' },
+    ],
+    options: { spectatorVisibility: 'public' },
+  };
+}
+
+/** 首夜被投毒者下毒的洗衣妇应该看到这条假信息，而不是她本来该拿到的两人一角色。 */
+const fakeInfo: LearnQuery = {
+  type: 'twoPlayersOneRole',
+  players: [
+    { seat: 2, alive: true },
+    { seat: 3, alive: true },
+  ],
+  role: 'investigator',
+};
+
+/**
+ * 首夜决策：投毒者选 1；说书人给洗衣妇选命中 2、陪衬 4（洗衣妇中毒，
+ * 真信息被替换成 `fakeInfo`）；调查员选命中 4、陪衬 1。
+ */
+const firstNightAnswers: readonly unknown[] = [[1], [2], [4], fakeInfo, [4], [1]];
+
+function seatOf(players: readonly Player[], seat: number): Player {
+  const player = players.find((candidate) => candidate.seat === seat);
+  if (!player) throw new Error(`no player at seat ${seat}`);
+  return player;
+}
+
+describe('最小可跑测试局', () => {
+  it('中毒→假信息→入夜解毒→夜杀→处决恶魔的完整一轮', async () => {
+    const registry = createCharacterRegistry([...officialCharacters]);
+    const gateway = createStubDecisionGateway([
+      ...firstNightAnswers,
+      [3], // 第二夜投毒者改毒调查员
+      [1], // 第二夜小恶魔杀洗衣妇
+      'inFavor',
+      'inFavor',
+      'inFavor',
+      'inFavor',
+      'inFavor', // 死者的票在引擎里仍会计入（UNLIMITED_VOTES 哨兵）
+    ]);
+    const engine = createGameEngine({ registry, gateway, random });
+
+    await engine.start(startRequest());
+    const state = engine.state;
+
+    const learned = new Map(
+      state.log.entries
+        .filter(
+          (entry) => entry.type === 'learn' && entry.visibility.scope === 'player',
+        )
+        .map((entry) => {
+          if (entry.visibility.scope !== 'player') throw new Error('unreachable');
+          return [entry.visibility.seat, entry.data as LearnQuery] as const;
+        }),
+    );
+    expect(learned.size).toBe(3);
+    expect(learned.get(1)).toEqual(fakeInfo);
+    expect(learned.get(2)).toEqual({ type: 'noOutsiders' });
+    expect(learned.get(3)).toEqual({
+      type: 'twoPlayersOneRole',
+      players: [
+        { seat: 4, alive: true },
+        { seat: 1, alive: true },
+      ],
+      role: 'poisoner',
+    });
+
+    expect(seatOf(state.players, 1).status.layers).toEqual([
+      { applierSeat: 4, applierAlignment: 'evil' },
+    ]);
+
+    await engine.dispatch({ type: 'enterDay', actor: broadcaster });
+    expect(state.phase).toBe('day');
+    expect(seatOf(state.players, 1).status.layers).toHaveLength(1);
+
+    // 第一天不处决，直接入夜：毒在 dusk 解除，随后第二夜开跑。
+    await engine.dispatch({ type: 'enterNight', actor: broadcaster });
+    expect(state.phase).toBe('night');
+    expect(seatOf(state.players, 1).status.layers).toEqual([]);
+    expect(seatOf(state.players, 3).status.layers).toEqual([
+      { applierSeat: 4, applierAlignment: 'evil' },
+    ]);
+
+    expect(seatOf(state.players, 1).alive).toBe(false);
+    const nightDeath = state.log.entries.find(
+      (entry) => entry.type === 'death' && entry.data.seat === 1,
+    );
+    expect(nightDeath?.data).toMatchObject({
+      seat: 1,
+      tags: ['demon-ability'],
+      sourceSeat: 5,
+    });
+    expect(
+      state.log.entries.some(
+        (entry) =>
+          entry.type === 'deathAnnounced' &&
+          entry.visibility.scope === 'public' &&
+          entry.data.seat === 1,
+      ),
+    ).toBe(false);
+
+    const dawn = await engine.dispatch({ type: 'enterDay', actor: broadcaster });
+    expect(dawn.ended).toBe(false);
+    expect(
+      state.log.entries.some(
+        (entry) =>
+          entry.type === 'deathAnnounced' &&
+          entry.visibility.scope === 'public' &&
+          entry.data.seat === 1,
+      ),
+    ).toBe(true);
+
+    const tally = await engine.dispatch({
+      type: 'nominate',
+      actor: { kind: 'player', seat: 2 },
+      nominee: 5,
+    });
+    expect(tally.nomination).toMatchObject({
+      nominator: 2,
+      nominee: 5,
+      votes: 5,
+      threshold: 2,
+      result: 'passed',
+      tied: false,
+    });
+
+    const end = await engine.dispatch({ type: 'enterNight', actor: broadcaster });
+    expect(end.ended).toBe(true);
+    expect(end.checkpoints.map((checkpoint) => checkpoint.trigger)).toEqual([
+      'execution',
+    ]);
+    expect(state.status).toBe('ended');
+    expect(state.verdict).toEqual({ winner: 'good', reason: 'all-demons-dead' });
+    expect(seatOf(state.players, 5).alive).toBe(false);
+  });
+
+  it('恶魔中毒时照常选人，但击杀静默失效', async () => {
+    const registry = createCharacterRegistry([...officialCharacters]);
+    const engine = createGameEngine({
+      registry,
+      gateway: createStubDecisionGateway([
+        ...firstNightAnswers,
+        [5], // 第二夜投毒者毒小恶魔
+        [2], // 小恶魔照常选择图书管理员
+      ]),
+      random,
+    });
+
+    await engine.start(startRequest());
+    const state = engine.state;
+    await engine.dispatch({ type: 'enterDay', actor: broadcaster });
+    await engine.dispatch({ type: 'enterNight', actor: broadcaster });
+
+    expect(seatOf(state.players, 5).status.layers).toEqual([
+      { applierSeat: 4, applierAlignment: 'evil' },
+    ]);
+    expect(seatOf(state.players, 2).alive).toBe(true);
+    expect(state.log.entries.filter((entry) => entry.type === 'death')).toEqual([]);
+    expect(engine.state.phase).toBe('night');
+  });
+});

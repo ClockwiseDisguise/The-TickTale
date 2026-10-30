@@ -215,17 +215,24 @@ packages/core/
 packages/characters/
 ├─ src/
 │  ├─ index.ts
-│  ├─ registry.ts                  # 官方角色静态注册表
+│  ├─ registry.ts                  # 官方角色静态注册表（当前：三件套 + 投毒者 / 小恶魔）
 │  ├─ define-character.ts          # 角色声明入口：行动值由插件声明、定义时过契约校验、登记 id↔中文名目录
+│  ├─ first-night-info.ts          # 首夜"两名玩家与一个角色"共用流程（洗衣妇 / 图书管理员 / 调查员）
 │  ├─ setup-modifiers.ts           # 已写明的 14 个角色设置声明，独立于尚未实现的完整角色技能
-│  ├─ townsfolk/                   # 洗衣妇、士兵等
+│  ├─ townsfolk/                   # 已落地：washerwoman.ts / librarian.ts / investigator.ts
 │  ├─ outsiders/
-│  ├─ minions/
-│  ├─ demons/
+│  ├─ minions/                     # 已落地：poisoner.ts（每夜选人中毒，onDusk / onAbilityLost 摘层）
+│  ├─ demons/                      # 已落地：imp.ts（其他夜晚选人击杀；自杀接任待接线）
 │  ├─ travelers/
 │  └─ fabled/
+├─ scripts/
+│  └─ play.ts                      # 本地 CLI/REPL：三件套 + 投毒者 / 小恶魔的 5 人局，说书人以命令作答、check 校验信息
 └─ test/
    ├─ character-contract.test.ts   # id 唯一、钩子合法、行动值合法
+   ├─ first-night-info.test.ts     # 共用流程的单元测试（候选 / 裁定 / 登记角色 / 顺序随机 / 缺席载荷）
+   ├─ first-night-roles.test.ts    # 三个角色接真实夜晚管线与决策网关的集成测试
+   ├─ night-roles.test.ts          # 投毒者的下毒 / 摘层 / 失效清理与按座位状态；小恶魔的击杀动作
+   ├─ minimal-game.test.ts         # 5 人局整轮：中毒假信息 → 入夜解毒 → 夜杀 → 处决恶魔获胜；恶魔中毒击杀失效
    ├─ setup-modifiers.test.ts      # 用真实角色设置声明接入 core，逐角色验证配置语义
    └─ character-doc.test.ts        # 行动顺序表：文档表自身合法性 + 与已实现插件声明镜像比对
 ```

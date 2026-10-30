@@ -5,6 +5,11 @@ import {
   type RoleId,
   type Team,
 } from '@ticktale/core';
+import { imp } from './demons/imp.js';
+import { poisoner } from './minions/poisoner.js';
+import { investigator } from './townsfolk/investigator.js';
+import { librarian } from './townsfolk/librarian.js';
+import { washerwoman } from './townsfolk/washerwoman.js';
 
 /**
  * 通用注册表实现：宿主夜间运行时只按接口消费（plugin-registry.ts）。
@@ -44,7 +49,13 @@ export function createCharacterRegistry(
  * townsfolk / outsiders / minions / demons / travelers / fabled 目录后，
  * 在此聚合。空的清单是合法起点——注册表与契约测试先于首个角色就位。
  */
-export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([]);
+export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
+  washerwoman,
+  librarian,
+  investigator,
+  poisoner,
+  imp,
+]);
 
 /**
  * 官方角色注册表。官方集合是封闭清单，构造时整表过契约校验：
