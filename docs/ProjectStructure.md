@@ -62,12 +62,12 @@ packages/core/
 │  ├─ index.ts                     # 主出口；测试工具经 ./testing 子路径导出，其余禁止跨包深层导入
 │  │
 │  ├─ engine/
-│  │  ├─ game-engine.ts            # 门面（已落地）：start() 做开局校验、座位/插件状态初始化与首夜；dispatch() 先 assertCommand 再调主循环，返回 CommandResult（日志区间 / 检查点 / 提名结果）；state 暴露权威快照，无 view()（Architecture.md §9「引擎门面」）
+│  │  ├─ game-engine.ts            # 门面（已落地）：start() 做开局校验、座位/插件状态初始化与首夜，生命周期 idle→starting→running，首夜失败落 failed 并封网关；dispatch() 仅在 running 放行，返回 CommandResult（日志区间 / 检查点 / 提名结果）；state 暴露权威快照（首夜期间与失败后仅作投影 / 诊断）
 │  │  ├─ game-loop.ts              # 主循环（已落地）：首夜 / 进白天（dawn 检查点 → 迁移 → 公开条目 → 生死公告 → onDawn）/ 进夜晚（处决结算 → execution 检查点 → onDusk → dusk 检查点 → 迁移 → 跑夜）/ 白天命令 / 终局封卷封网关
 │  │  ├─ phase-machine.ts          # 阶段迁移与不变量（已落地）：enterDayPhase / enterNightPhase 校验合法位置并推进 phase + dayNumber、清空 dayState；入夜前要求处决已结算；不跑结算 / 钩子 / 日志
 │  │  ├─ command.ts                # 命令面（已落地）：七条写命令的操作者 + 载荷联合、终局 / 权限 / 阶段 / 座位引用校验；dispatch 在 game-engine
 │  │  ├─ game-options.ts           # 开局设置（已落地）：GameOptions / StartGameRequest / 初始阵营默认值；座位可显式覆盖阵营
-│  │  └─ context.ts                # 生产版 PluginContext 工厂（Architecture.md §9「引擎接线」）：choose / storyteller / learn / kill / revive / query / log / 病操作 / 稳定决策 id / 按座位 PluginState
+│  │  └─ context.ts                # 生产版 PluginContext 工厂（Architecture.md §9「引擎接线」）：choose / storyteller / learn / kill / revive / changeRole / query / log / 病操作 / 稳定决策 id / 按座位 PluginState
 │  │
 │  ├─ domain/
 │  │  ├─ ids.ts                    # 品牌类型 AccountId / RoomId / GameId；局内身份即座位号（不设 PlayerId），AccountId 为跨包共享词汇，映射在大厅
@@ -143,7 +143,7 @@ packages/core/
 │  │  ├─ setup-composition.ts      # 所有入口共享的 5–15 人基础表，查询返回独立副本
 │  │  ├─ setup-character-rules.ts   # 独立的设置规则解释器：增减/选择/任意外来者、特殊配比、阵营和真实邻座，不硬编码角色 id
 │  │  ├─ win-condition.ts          # 基础胜负兜底（恶魔全灭 / 仅剩两人）+ 插件 winCondition 钩子的链式汇聚
-│  │  ├─ role-change.ts            # 换角色宿主入口（已落地）：旧角色 onAbilityLost → 改写 Player.role → 回调夜晚重排
+│  │  ├─ role-change.ts            # 换角色宿主入口（已落地）：旧角色 onAbilityLost → 改写 Player.role → 回调夜晚重排；插件面经 ctx.changeRole 调用
 │  │  ├─ traveler.ts
 │  │  └─ game-end.ts
 │  │
@@ -215,17 +215,24 @@ packages/core/
 packages/characters/
 ├─ src/
 │  ├─ index.ts
-│  ├─ registry.ts                  # 官方角色静态注册表
+│  ├─ registry.ts                  # 官方角色静态注册表（当前：三件套 + 投毒者 / 小恶魔）
 │  ├─ define-character.ts          # 角色声明入口：行动值由插件声明、定义时过契约校验、登记 id↔中文名目录
+│  ├─ first-night-info.ts          # 首夜"两名玩家与一个角色"共用流程（洗衣妇 / 图书管理员 / 调查员）
 │  ├─ setup-modifiers.ts           # 已写明的 14 个角色设置声明，独立于尚未实现的完整角色技能
-│  ├─ townsfolk/                   # 洗衣妇、士兵等
+│  ├─ townsfolk/                   # 已落地：washerwoman.ts / librarian.ts / investigator.ts
 │  ├─ outsiders/
-│  ├─ minions/
-│  ├─ demons/
+│  ├─ minions/                     # 已落地：poisoner.ts（每夜选人中毒，onDusk / onAbilityLost 摘层）
+│  ├─ demons/                      # 已落地：imp.ts（其他夜晚选人击杀；自杀时由说书人挑存活爪牙 ctx.changeRole 接任）
 │  ├─ travelers/
 │  └─ fabled/
+├─ scripts/
+│  └─ play.ts                      # 本地 CLI/REPL：三件套 + 投毒者 / 小恶魔的 5 人局，说书人以命令作答、check 校验信息
 └─ test/
    ├─ character-contract.test.ts   # id 唯一、钩子合法、行动值合法
+   ├─ first-night-info.test.ts     # 共用流程的单元测试（候选 / 裁定 / 登记角色 / 顺序随机 / 缺席载荷）
+   ├─ first-night-roles.test.ts    # 三个角色接真实夜晚管线与决策网关的集成测试
+   ├─ night-roles.test.ts          # 投毒者的下毒 / 摘层 / 失效清理与按座位状态；小恶魔的击杀动作与自杀接任
+   ├─ minimal-game.test.ts         # 5 人局整轮：中毒假信息 → 入夜解毒 → 夜杀 → 处决恶魔获胜；恶魔中毒击杀失效；自杀接任后善良不因恶魔全灭获胜
    ├─ setup-modifiers.test.ts      # 用真实角色设置声明接入 core，逐角色验证配置语义
    └─ character-doc.test.ts        # 行动顺序表：文档表自身合法性 + 与已实现插件声明镜像比对
 ```
@@ -715,7 +722,7 @@ core 在 dispatch() 内挂起，等待 DecisionGateway
 
 1. `packages/core` 禁止引入任何 I/O 依赖；用 ESLint `no-restricted-imports` 固化。
 2. 每个包只暴露一个 `src/index.ts`；通过 package `exports` 禁止外部深层导入。唯一例外：跨包复用的测试工具通过显式子路径导出（如 `@ticktale/core/testing`、`@ticktale/persistence/testing`），必须在 package.json 的 `exports` 中逐条声明，不得开放通配深层导入。
-3. 一个房间 = 一个串行命令队列 = 一个引擎写入者；队列只实现在 `packages/room`，`core` 的 `dispatch()` 返回 Promise、内部不排队，串行性与单写者由房间队列保证。多节点部署时使用 Redis 租约确定房间归属。
+3. 一个房间 = 一个串行命令队列 = 一个引擎写入者；队列只实现在 `packages/room`，`core` 的 `dispatch()` 返回 Promise、内部不排队，串行性与单写者由房间队列保证。`start()` 不在命令面，但同样由房间队列作为首个操作串行执行，不能与后续命令并发。多节点部署时使用 Redis 租约确定房间归属。
 4. 真相状态与假信息都要记录，但只有投影可以离开服务端。
 5. `dist/` 应从版本库移除并加入 `.gitignore`。
 6. 测试与源码同包放置；规则判例放在 `core/src/testing/rule-cases`。

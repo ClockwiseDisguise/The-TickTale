@@ -39,6 +39,7 @@ import type { DecisionGateway } from '../ports/decision-gateway.js';
 import type { RandomSource } from '../ports/random-source.js';
 import type { PlausibleLieRequest, Storyteller } from '../ports/storyteller.js';
 import { createRevivalActions } from '../revival/revival-actions.js';
+import { changePlayerRole, RoleChangeError } from '../rules/role-change.js';
 import { createMaladyActions } from '../status/malady-actions.js';
 import {
   createStatusResolver,
@@ -89,6 +90,12 @@ export interface ContextFactoryDeps {
    * 建好，换角色沿用同一个对象；工厂只负责取，不负责开新容器。
    */
   readonly pluginStates: ReadonlyMap<number, PluginState>;
+  /**
+   * `ctx.changeRole` 真正改写角色之后回调宿主；夜晚里宿主把它接到
+   * `NightScheduler.rescheduleAfterRoleChange`，按新角色补排今晚还没到的
+   * 行动（Architecture.md §4）。白天 / 没有当晚调度表时不必提供。
+   */
+  readonly onRoleChanged?: (seat: number) => void;
 }
 
 export interface ContextFactory {
@@ -129,7 +136,7 @@ const TEAMS: readonly Team[] = [
  * 走到同一决策点，持久化的待决策才能靠稳定 id 重新对上（§15 约束 8）。
  */
 export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
-  const { state, registry, gateway, random, deathResolver, pluginStates } = deps;
+  const { state, registry, gateway, random, deathResolver, pluginStates, onRoleChanged } = deps;
 
   let decisionSeq = 0;
   const nextDecisionId = (): DecisionId => `${state.gameId}:d${++decisionSeq}` as DecisionId;
@@ -175,6 +182,24 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
 
   function buildContext(player: Player, options: ContextOptions = {}): PluginContext {
     return buildContextFor(player, player.role, NO_NIGHT, options);
+  }
+
+  /**
+   * `ctx.changeRole` 的生产实现：未注册的角色在进入宿主入口之前就报错，
+   * 免得换出一个后续建不了上下文的角色；其余机械失败（空座位）由
+   * `changePlayerRole` 自己抛。
+   */
+  async function changeRole(target: PlayerRef, nextRole: RoleId): Promise<void> {
+    if (!registry.has(nextRole)) {
+      throw new RoleChangeError(`role ${nextRole} is not registered`);
+    }
+    await changePlayerRole(
+      state,
+      { registry, buildContext: (player) => buildContext(player) },
+      target.seat,
+      nextRole,
+      { onRoleChanged },
+    );
   }
 
   function buildNightContext(
@@ -291,6 +316,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         });
       },
       revive: (target) => revival.revive(target),
+      changeRole,
       applyMalady: (target) => maladies.applyMalady(target),
       releaseMalady: (target, handle) => maladies.releaseMalady(target, handle),
       purify: (target, malady) => maladies.purify(target, malady),

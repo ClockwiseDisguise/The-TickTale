@@ -190,6 +190,69 @@ describe('game engine', () => {
     await expect(engine.start(startRequest())).rejects.toThrow('game has already started');
   });
 
+  it('refuses commands while the first night is still running', async () => {
+    const plugins = basePlugins();
+    let firstNightEntered!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      firstNightEntered = resolve;
+    });
+    plugins[4] = plugin(
+      'imp',
+      'demon',
+      {
+        onFirstNight: async (ctx) => {
+          firstNightEntered();
+          await ctx.choose.player({ prompt: 'choose a seat', candidates: ctx.players });
+        },
+      },
+      { firstNightOrder: 1 },
+    );
+    const { engine, gateway } = makeEngine(plugins);
+
+    const starting = engine.start(startRequest());
+    await entered;
+
+    expect(engine.state.phase).toBe('night');
+    await expect(
+      engine.dispatch({ type: 'enterDay', actor: storyteller }),
+    ).rejects.toThrow('game is still starting');
+
+    const [decision] = gateway.pending();
+    gateway.answer(decision!.id, [1]);
+    await starting;
+
+    await expect(
+      engine.dispatch({ type: 'enterDay', actor: storyteller }),
+    ).resolves.toMatchObject({ type: 'enterDay' });
+  });
+
+  it('fails the engine when the first night throws', async () => {
+    const plugins = basePlugins();
+    plugins[4] = plugin(
+      'imp',
+      'demon',
+      {
+        onFirstNight: async () => {
+          throw new Error('first night exploded');
+        },
+      },
+      { firstNightOrder: 1 },
+    );
+    const { engine, gateway } = makeEngine(plugins);
+
+    await expect(engine.start(startRequest())).rejects.toThrow('first night exploded');
+
+    // 半截首夜只作诊断快照：状态可读，但命令与重开都被拒绝。
+    expect(engine.state.phase).toBe('night');
+    expect(engine.state.dayNumber).toBe(0);
+    expect(engine.state.status).toBe('running');
+    expect(gateway.closed).toBe(true);
+    await expect(
+      engine.dispatch({ type: 'enterDay', actor: storyteller }),
+    ).rejects.toThrow('game start failed');
+    await expect(engine.start(startRequest())).rejects.toThrow('cannot be reused');
+  });
+
   it('refuses to dispatch before start', async () => {
     const { engine } = makeEngine();
     expect(() => engine.state).toThrow('game has not started');

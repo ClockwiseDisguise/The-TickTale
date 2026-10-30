@@ -1,0 +1,54 @@
+import type { PlayerRef } from '@ticktale/core';
+import { defineCharacter } from '../define-character.js';
+
+/**
+ * 小恶魔：每个夜晚（除首夜）选一名玩家，他死亡。
+ *
+ * 如果以这种方式（自己的恶魔能力）自杀，说书人从还活着的爪牙里挑一名，
+ * 他变成小恶魔。接任经 `ctx.changeRole` 走宿主的换角色入口：旧爪牙的能力
+ * 先失效，新小恶魔按自己的角色从下一晚起行动（Architecture.md §4）。
+ */
+export const imp = defineCharacter('imp', '小恶魔', {
+  team: 'demon',
+  order: 154,
+  hooks: {
+    onNight: async (ctx) => {
+      const target = await ctx.choose.player({
+        prompt: '小恶魔：选择一名玩家，他死亡',
+        candidates: ctx.players,
+      });
+      await ctx.kill(target);
+    },
+
+    onDeath: async (ctx, event) => {
+      // 处决 / 说书人下刀 / 别的来源都不触发接任；只认自己用恶魔能力杀的自己。
+      if (event.sourceSeat !== ctx.self.seat || !event.tags.includes('demon-ability')) {
+        return;
+      }
+
+      // 候选按真实阵营取，不套登记：被当作爪牙的陌客不能接任，伪装成镇民的
+      // 间谍可以。第一方插件可以读真相（Architecture.md §8）。
+      const candidates: PlayerRef[] = [];
+      for (const player of ctx.players) {
+        if (!player.alive) continue;
+        const truth = await ctx.query.truePerceive(player);
+        if (truth.team === 'minion') {
+          candidates.push(player);
+        }
+      }
+      if (candidates.length === 0) {
+        return;
+      }
+
+      const [successor] = await ctx.storyteller.decide({
+        type: 'choosePlayer',
+        prompt: '小恶魔自杀了：选择一名爪牙，他变成小恶魔',
+        candidates,
+        count: { min: 1, max: 1 },
+      });
+      if (successor) {
+        await ctx.changeRole(successor, 'imp');
+      }
+    },
+  },
+});

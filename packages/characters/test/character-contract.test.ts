@@ -94,7 +94,7 @@ describe('official registry', () => {
 
 describe('defineCharacter', () => {
   it('行动值由声明直接给出，并登记 id↔中文名目录', () => {
-    const washerwoman = defineCharacter('define-test-washerwoman', '洗衣妇', {
+    const washerwoman = defineCharacter('define-test-washerwoman', '测试洗衣妇', {
       team: 'townsfolk',
       firstNightOrder: 126,
       hooks: { onFirstNight: async () => {} },
@@ -102,8 +102,8 @@ describe('defineCharacter', () => {
 
     expect(washerwoman.firstNightOrder).toBe(126);
     expect(washerwoman.order).toBeUndefined();
-    expect(characterId('洗衣妇')).toBe('define-test-washerwoman');
-    expect(characterName('define-test-washerwoman')).toBe('洗衣妇');
+    expect(characterId('测试洗衣妇')).toBe('define-test-washerwoman');
+    expect(characterName('define-test-washerwoman')).toBe('测试洗衣妇');
   });
 
   it('无夜槽角色不声明行动值即可（声明值与文档表的一致性由镜像测试把关）', () => {
@@ -123,7 +123,7 @@ describe('defineCharacter', () => {
       }),
     ).toThrow(/已被/);
     expect(() =>
-      defineCharacter('define-test-other', '洗衣妇', {
+      defineCharacter('define-test-other', '测试洗衣妇', {
         team: 'townsfolk',
         hooks: {},
       }),
@@ -133,7 +133,7 @@ describe('defineCharacter', () => {
   it('声明在定义时过契约校验：带夜钩却缺行动值立即失败', () => {
     // 图书管理员只有首夜槽位，onNight 钩子没有 order 支撑 → unscheduled-hook
     expect(() =>
-      defineCharacter('define-test-unscheduled', '图书管理员', {
+      defineCharacter('define-test-unscheduled', '测试图书管理员', {
         team: 'townsfolk',
         hooks: { onNight: async () => {} },
       }),

@@ -45,6 +45,11 @@ export type NightContextBuilder = (
 export interface NightPipelineDeps {
   readonly registry: CharacterRegistry;
   readonly buildContext: NightContextBuilder;
+  /**
+   * 宿主已经建好的当晚调度器。宿主需要在夜晚期间拿到它（换角补排、说书人
+   * 面板之类）时自己建好传进来；不传就由管线照当前角色现铺一张。
+   */
+  readonly scheduler?: NightScheduler;
 }
 
 /**
@@ -68,7 +73,8 @@ export async function runNight(
   state: GameState,
   deps: NightPipelineDeps,
 ): Promise<void> {
-  const scheduler: NightScheduler = createNightScheduler(state, deps.registry);
+  const scheduler: NightScheduler =
+    deps.scheduler ?? createNightScheduler(state, deps.registry);
   const nightNumber = state.dayNumber + 1;
 
   try {

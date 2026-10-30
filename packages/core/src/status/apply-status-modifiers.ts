@@ -1,6 +1,7 @@
 import type { DeathOutcome } from '../death/death-outcome.js';
 import { DeathPipelineError } from '../death/death-errors.js';
 import type { Player } from '../domain/player.js';
+import type { RoleId } from '../domain/role.js';
 import { hasAnyMalady } from '../domain/status.js';
 import type { Malady, MaladyLayer } from '../domain/status.js';
 import type { NightControl } from '../night/night-control.js';
@@ -8,6 +9,7 @@ import type { PlayerRef } from '../perception/player-ref.js';
 import type { QueryContext } from '../perception/query-context.js';
 import type { KillOptions, LearnQuery, PluginContext } from '../plugin/plugin-context.js';
 import { RevivalError } from '../revival/revival-actions.js';
+import { RoleChangeError } from '../rules/role-change.js';
 import { fakeStatusSchema, validateFakeInfo } from '../storyteller/fake-info.js';
 import { StatusQueryError } from './status-resolver.js';
 
@@ -22,16 +24,16 @@ import { StatusQueryError } from './status-resolver.js';
  *   `generatePlausibleLie` 编回来的假话过 `validateFakeInfo` 门槛后才经真
  *   `learn` 送达；`query.status` 的应答链照常运转（登记层该说谎照旧说谎，
  *   包括查自己），其结果只作参照，最终答案换成说书人的假值（§8 第 5 条）。
- * - 改状态的效果静默失效：`kill` / `revive` / `applyMalady` / `purify`
- *   不碰状态、不开决策点（成功反馈机械可造，§8 已拍板），插件拿到
+ * - 改状态的效果静默失效：`kill` / `revive` / `changeRole` / `applyMalady` /
+ *   `purify` 不碰状态、不开决策点（成功反馈机械可造，§8 已拍板），插件拿到
  *   与成功一致的反馈 —— `kill` 返回"目标已死亡"的 `DeathOutcome`，但目标在
  *   权威记录里已死时返回空 outcome（与死亡管道对已死者的空操作一致：所有
- *   角色都可能对死者开刀，不能凭空报一次死亡）；`revive` / `purify`
- *   正常 resolve；`applyMalady` 返回一个形状合法的假层
+ *   角色都可能对死者开刀，不能凭空报一次死亡）；`revive` / `changeRole` /
+ *   `purify` 正常 resolve；`applyMalady` 返回一个形状合法的假层
  *   （`applierSeat` 记自己、阵营快照记当下），但它不进任何人的层栈，之后
  *   拿它去 `releaseMalady` 时按引用相等自然幂等。查无此座的机械失败照旧
- *   上抛（`DeathPipelineError` / `RevivalError` / `StatusQueryError`），不在
- *   糊弄之列。
+ *   上抛（`DeathPipelineError` / `RevivalError` / `RoleChangeError` /
+ *   `StatusQueryError`），不在糊弄之列。
  * - 夜间遥控静默失效：`night.insert` / `suppress` / `awaken` 全部变成空
  *   操作 —— 给调度表增删补都是能力效果，不能因为能力醉着就让别人的行动
  *   被压掉或补回来。
@@ -86,6 +88,14 @@ export function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Pla
         ctx,
         target.seat,
         (seat) => new RevivalError(`no player occupies seat ${seat}`),
+      );
+    },
+
+    changeRole: async (target: PlayerRef, _role: RoleId): Promise<void> => {
+      requireSeat(
+        ctx,
+        target.seat,
+        (seat) => new RoleChangeError(`no player occupies seat ${seat}`),
       );
     },
 
@@ -199,6 +209,7 @@ type ClassifiedContextKey =
   | 'log'
   | 'kill'
   | 'revive'
+  | 'changeRole'
   | 'applyMalady'
   | 'releaseMalady'
   | 'purify';

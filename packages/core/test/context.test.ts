@@ -17,6 +17,7 @@ import { createDecisionGateway, DecisionGatewayError } from '../src/ports/decisi
 import type { DecisionGateway } from '../src/ports/decision-gateway.js';
 import type { RandomSource } from '../src/ports/random-source.js';
 import type { RegistrationOption } from '../src/perception/query-context.js';
+import { RoleChangeError } from '../src/rules/role-change.js';
 import { createStubDecisionGateway } from '../src/testing/stub-decision-gateway.js';
 import { MaladyReleaseError } from '../src/status/malady-actions.js';
 import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
@@ -57,6 +58,8 @@ interface Harness {
   readonly gateway: DecisionGateway;
   readonly intents: DeathIntent[];
   readonly pluginStates: Map<number, PluginState>;
+  /** 宿主收到的换角回调，按座位序。 */
+  readonly roleChanges: number[];
 }
 
 function setup(
@@ -69,6 +72,7 @@ function setup(
   const pluginStates = new Map<number, PluginState>(
     state.players.map((player) => [player.seat, {}]),
   );
+  const roleChanges: number[] = [];
   const factory = createContextFactory({
     state,
     registry: makeRegistry(plugins),
@@ -76,8 +80,9 @@ function setup(
     random,
     deathResolver: death.resolver,
     pluginStates,
+    onRoleChanged: (seat) => roleChanges.push(seat),
   });
-  return { state, factory, gateway, intents: death.intents, pluginStates };
+  return { state, factory, gateway, intents: death.intents, pluginStates, roleChanges };
 }
 
 const washerwoman = plugin('washerwoman', 'townsfolk');
@@ -268,6 +273,58 @@ describe('context factory kill / revive', () => {
     expect(state.players[1]!.alive).toBe(true);
     expect(control.awaken).toHaveBeenCalledWith(ref(2));
     expect(state.log.entries.some((entry) => entry.type === 'revival')).toBe(true);
+  });
+});
+
+describe('context factory changeRole', () => {
+  it('runs the old role cleanup, rewrites the role and notifies the host', async () => {
+    const calls: string[] = [];
+    const spy = plugin('spy', 'minion', {
+      onAbilityLost: async (ctx, event) => {
+        calls.push(`${event.reason}:${ctx.self.role}`);
+      },
+    });
+    const { state, factory, roleChanges } = setup(
+      [
+        testPlayer(1, { role: 'washerwoman' }),
+        testPlayer(2, { role: 'spy', alignment: 'evil' }),
+      ],
+      [washerwoman, spy, imp],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    await context.changeRole(ref(2), 'imp');
+
+    expect(calls).toEqual(['roleChange:spy']);
+    expect(state.players[1]!.role).toBe('imp');
+    expect(roleChanges).toEqual([2]);
+  });
+
+  it('rejects an unregistered role or an empty seat without notifying the host', async () => {
+    const { state, factory, roleChanges } = setup(
+      [testPlayer(1, { role: 'washerwoman' }), testPlayer(2, { role: 'imp', alignment: 'evil' })],
+      [washerwoman, imp],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    await expect(context.changeRole(ref(2), 'not-registered')).rejects.toBeInstanceOf(
+      RoleChangeError,
+    );
+    await expect(context.changeRole(ref(9), 'imp')).rejects.toBeInstanceOf(RoleChangeError);
+    expect(state.players[1]!.role).toBe('imp');
+    expect(roleChanges).toEqual([]);
+  });
+
+  it('does not notify the host when the role is unchanged', async () => {
+    const { state, factory, roleChanges } = setup(
+      [testPlayer(1, { role: 'washerwoman' })],
+      [washerwoman],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    await context.changeRole(ref(1), 'washerwoman');
+
+    expect(roleChanges).toEqual([]);
   });
 });
 

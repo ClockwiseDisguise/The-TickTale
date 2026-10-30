@@ -4,6 +4,7 @@ import type { DeathResolver } from '../death/death-resolver.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import { UNLIMITED_VOTES } from '../domain/player.js';
+import type { NightScheduler } from '../night/night-scheduler.js';
 import type { GameVerdict } from '../plugin/hooks.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { PluginState } from '../plugin/plugin-state.js';
@@ -70,18 +71,23 @@ export interface GameEngineDeps {
  * 一局游戏的唯一门面（Architecture.md §9「引擎门面」）。
  *
  * - `start(request)` 校验开局配置、构造权威状态与按座位的插件状态容器，
- *   接上死亡管道、上下文工厂与主循环，然后跑完首夜。
+ *   接上死亡管道、上下文工厂与主循环，然后跑完首夜。首夜跑完才算开局；
+ *   首夜抛错时引擎标记失败、封网关，不可重开。
  * - `dispatch(command)` 是命令的唯一入口：先过 `assertCommand`，再交给
- *   主循环执行。返回值为本次写入的日志区间与检查点结论。
- * - `state` 是已提交的权威状态快照，`start()` 之前读取是编程错误；宿主可
- *   拿它调用 `projectGameView`，但不能直接把它发给客户端。
+ *   主循环执行。首夜未跑完或开局已失败时拒绝。
+ * - `state` 在 `start()` 之后都可读：首夜等待决策期间是进行中的快照，
+ *   首夜失败后仅作诊断。`start()` 之前读取是编程错误；宿主可拿它调用
+ *   `projectGameView`，但不能直接把它发给客户端。
  *
  * 门面不排队：`dispatch()` 返回 Promise，串行性与单写者由房间命令队列保证
- * （ProjectStructure.md §15-3）。
+ * （ProjectStructure.md §15-3）；`start()` 也应作为房间队列的首个操作。
  */
 export interface GameEngine {
   readonly state: GameState;
-  /** 开局入口：只在第一次调用时有效，负责初始化并跑完首夜。 */
+  /**
+   * 开局入口：只在第一次调用时有效，负责初始化并跑完首夜。首夜失败后
+   * 引擎作废，重开须由房间层新建引擎与网关。
+   */
   start(request: StartGameRequest): Promise<GameLoopResult>;
   dispatch(command: Command): Promise<CommandResult>;
 }
@@ -89,19 +95,43 @@ export interface GameEngine {
 export function createGameEngine(deps: GameEngineDeps): GameEngine {
   const { registry, gateway, random } = deps;
 
-  let state: GameState | null = null;
-  let loop: GameLoop | null = null;
+  /**
+   * 开局生命周期：`state` 是否存在不等于对局已可用。首夜可能在决策点挂起，
+   * 期间状态可读但命令必须拒绝；首夜失败后引擎作废，只留状态供诊断。
+   */
+  type Lifecycle = 'idle' | 'starting' | 'running' | 'failed';
+
+  let lifecycle: Lifecycle = 'idle';
+  let current: { readonly state: GameState; readonly loop: GameLoop } | null = null;
 
   const requireStarted = (): { state: GameState; loop: GameLoop } => {
-    if (!state || !loop) {
+    if (!current) {
       throw new GameEngineError('game has not started; call start() first');
     }
-    return { state, loop };
+    return current;
+  };
+
+  const requireRunning = (): { state: GameState; loop: GameLoop } => {
+    const started = requireStarted();
+    if (lifecycle === 'starting') {
+      throw new GameEngineError('game is still starting; the first night has not finished');
+    }
+    if (lifecycle === 'failed') {
+      throw new GameEngineError('game start failed; this engine can no longer be used');
+    }
+    return started;
   };
 
   const start = async (request: StartGameRequest): Promise<GameLoopResult> => {
-    if (state !== null) {
-      throw new GameEngineError('game has already started');
+    switch (lifecycle) {
+      case 'starting':
+        throw new GameEngineError('game is already starting');
+      case 'running':
+        throw new GameEngineError('game has already started');
+      case 'failed':
+        throw new GameEngineError('game start failed; this engine cannot be reused');
+      case 'idle':
+        break;
     }
 
     const created = createInitialState(request, registry);
@@ -113,6 +143,9 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     // `ctx.kill` 又要回到管道。构建期不触发任何钩子，所以先挂一个闭包，
     // 等工厂建好后再由它读到真正的实例。
     let contexts!: ContextFactory;
+    // 夜晚期间由主循环挂上当天的调度器；`ctx.changeRole` 在夜里换角后
+    // 据此补排新角色的行动（Architecture.md §4）。
+    let activeNightScheduler: NightScheduler | null = null;
     const deathResolver: DeathResolver = createDeathResolver(created, {
       registry,
       buildContext: (player) => contexts.buildContext(player),
@@ -124,6 +157,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       random,
       deathResolver,
       pluginStates,
+      onRoleChanged: (seat) => activeNightScheduler?.rescheduleAfterRoleChange(seat),
     });
 
     const gameLoop = createGameLoop({
@@ -132,17 +166,33 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       gateway,
       deathResolver,
       contexts,
+      onNightScheduler: (scheduler) => {
+        activeNightScheduler = scheduler;
+      },
     });
 
-    // 首夜可能在决策点挂起；状态与循环先就位，宿主在等待期间仍能读到
-    // 已初始化的权威状态。
-    state = created;
-    loop = gameLoop;
-    return gameLoop.start();
+    // 首夜可能在决策点挂起：状态先就位，宿主等待期间仍能读到已初始化的
+    // 权威状态；但 `dispatch()` 在 lifecycle 进入 running 前一律拒绝，首夜
+    // 失败则整局作废 —— 不能把半截首夜当成跑完。
+    current = { state: created, loop: gameLoop };
+    lifecycle = 'starting';
+    try {
+      const result = await gameLoop.start();
+      lifecycle = 'running';
+      return result;
+    } catch (cause) {
+      lifecycle = 'failed';
+      try {
+        gateway.close();
+      } catch {
+        // 封网关的持久化回调抛错不能盖掉首夜失败本身。
+      }
+      throw cause;
+    }
   };
 
   const dispatch = async (command: Command): Promise<CommandResult> => {
-    const started = requireStarted();
+    const started = requireRunning();
     assertCommand(started.state, command);
 
     const before = started.state.log.entries.length;

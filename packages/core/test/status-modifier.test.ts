@@ -17,6 +17,7 @@ import { createMaladyActions } from '../src/status/malady-actions.js';
 import { StatusQueryError } from '../src/status/status-resolver.js';
 import { DeathPipelineError } from '../src/death/death-errors.js';
 import { RevivalError } from '../src/revival/revival-actions.js';
+import { RoleChangeError } from '../src/rules/role-change.js';
 import { FakeInfoError, fakeStatusSchema } from '../src/storyteller/fake-info.js';
 import { createStubStoryteller } from '../src/testing/stub-storyteller.js';
 import type { StubStoryteller } from '../src/testing/stub-storyteller.js';
@@ -31,6 +32,7 @@ interface Interactions {
   readonly learned: LearnQuery[];
   readonly kills: Array<{ target: PlayerRef; options?: KillOptions }>;
   readonly revives: PlayerRef[];
+  readonly roleChanges: Array<{ target: PlayerRef; role: string }>;
   /** 内层 `query.status`（登记应答链）被问过的目标，按顺序。 */
   readonly statusQueries: PlayerRef[];
 }
@@ -49,6 +51,7 @@ function makeContext(
     learned: [],
     kills: [],
     revives: [],
+    roleChanges: [],
     statusQueries: [],
   };
   const ctx: PluginContext = {
@@ -91,6 +94,9 @@ function makeContext(
     },
     revive: async (target) => {
       interactions.revives.push(target);
+    },
+    changeRole: async (target, role) => {
+      interactions.roleChanges.push({ target, role });
     },
     applyMalady: async () => {
       throw new Error('applyMalady is not wired in this fixture');
@@ -261,6 +267,28 @@ describe('status modifiers: skills fail silently', () => {
       applyStatusModifiers(ctx, owner).revive({ seat: 99, alive: false }),
     ).rejects.toBeInstanceOf(RevivalError);
     expect(interactions.revives).toEqual([]);
+  });
+
+  it('turns changeRole into a silent no-op', async () => {
+    const owner = playerWithMalady(3, 'evil');
+    const { ctx, interactions } = makeContext(owner, createStubStoryteller(), undefined, [
+      { seat: 3, alive: true },
+      { seat: 5, alive: true },
+    ]);
+    const wrapped = applyStatusModifiers(ctx, owner);
+
+    await expect(wrapped.changeRole({ seat: 5, alive: true }, 'imp')).resolves.toBeUndefined();
+    expect(interactions.roleChanges).toEqual([]);
+  });
+
+  it('keeps the role-change mechanical failure for an unoccupied seat', async () => {
+    const owner = playerWithMalady(3, 'evil');
+    const { ctx, interactions } = makeContext(owner, createStubStoryteller());
+
+    await expect(
+      applyStatusModifiers(ctx, owner).changeRole({ seat: 99, alive: true }, 'imp'),
+    ).rejects.toBeInstanceOf(RoleChangeError);
+    expect(interactions.roleChanges).toEqual([]);
   });
 });
 
