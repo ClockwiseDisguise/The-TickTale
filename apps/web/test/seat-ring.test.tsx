@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { createDemoAdapter } from '../src/features/game/demoAdapter';
-import { SeatRing } from '../src/features/game/StaticPanels';
+import { SeatDisplaySettings, SeatRing } from '../src/features/game/StaticPanels';
 import { circularSeatLayout } from '../src/features/game/seatLayout';
 import { isStoryteller } from '../src/features/game/model';
 import type { RoomEntry } from '../src/shared/types';
@@ -107,7 +108,7 @@ it('leaves the middle empty and removes the decorative circular tracks', () => {
   expect(container.querySelector('.seat-ring__center')).toBeNull();
 });
 
-it.each([[732, 571], [600, 480], [717, 533], [297, 355], [340, 420], [500, 320]])(
+it.each([[732, 571], [600, 480], [717, 533], [297, 355], [340, 420], [500, 320], [308, 306]])(
   'fits every supported player count inside %i × %i without a scroll canvas', (width, height) => {
   for (let count = 5; count <= 15; count++) {
     const layout = circularSeatLayout(count, width, height);
@@ -146,6 +147,29 @@ it('uses larger seats for a sparse desktop table and compacts a full table', () 
   expect(circularSeatLayout(15, 732, 571).seatSize).toBeLessThan(circularSeatLayout(7, 732, 571).seatSize);
 });
 
+it.each(Array.from({ length: 11 }, (_, index) => index + 5))('keeps names and roles centered below all %i seats while filling the remaining space', count => {
+  for (const [width, height] of [[762, 640], [762, 470], [762, 800], [1000, 660], [308, 306]] as const) {
+    const layout = circularSeatLayout(count, width, height);
+    for (const point of layout.positions) {
+      expect(point.labelY - (point.y + layout.seatSize / 2)).toBeCloseTo(4);
+      expect(point.labelX + layout.labelWidth / 2).toBeCloseTo(point.x);
+    }
+    const xs = layout.positions.map(point => point.x);
+    const ys = layout.positions.map(point => point.y);
+    const rangeX = Math.max(...xs) - Math.min(...xs);
+    const rangeY = Math.max(...ys) - Math.min(...ys);
+    const possibleScale = Math.min((width - Math.max(layout.seatSize, layout.labelWidth) - 16) / rangeX, (height - layout.seatSize - layout.labelHeight - 4 - 16) / rangeY);
+    expect(rangeY, `${count} seats in ${width} × ${height}`).toBeGreaterThanOrEqual(rangeY * possibleScale - 1);
+  }
+});
+
+it('preserves readable name and role text when fixed bottom labels require smaller mobile seats', () => {
+  const layout = circularSeatLayout(15, 308, 306);
+  expect(layout.seatSize).toBeGreaterThanOrEqual(12);
+  expect(layout.nameFont).toBeGreaterThanOrEqual(12);
+  expect(layout.roleFont).toBeGreaterThanOrEqual(12);
+});
+
 it('does not offer a horizontal scrolling view for a full narrow table', () => {
   viewport = { width: 297, height: 355 };
   const { container, queryByText } = renderRing(15);
@@ -156,7 +180,11 @@ it('does not offer a horizontal scrolling view for a full narrow table', () => {
 it('switches role portraits to player avatars, falls back to a default person, and restores roles', () => {
   const snapshot = drunkGame().getSnapshot();
   snapshot.seats[0]!.avatar = '/player-photo.webp';
-  render(<SeatRing snapshot={snapshot} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} now={0} />);
+  function Table() {
+    const [avatars, setAvatars] = useState(false);
+    return <><SeatDisplaySettings avatars={avatars} onAvatarsChange={setAvatars} /><SeatRing snapshot={snapshot} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} now={0} avatars={avatars} /></>;
+  }
+  render(<Table />);
   const seat = screen.getByRole('button', { name: /^1号，/ });
   const roleImage = seat.querySelector('img')?.getAttribute('src');
   expect(roleImage).toContain('/char-avatar/');

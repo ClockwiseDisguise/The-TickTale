@@ -12,7 +12,7 @@ function touchesSeat(label: Rect, seat: Point, radius: number) {
   const dy = seat.y - Math.max(label.y, Math.min(seat.y, label.y + label.height));
   return dx * dx + dy * dy < (radius + 3) ** 2;
 }
-/** Fit a complete circle; spend spare space on larger seats before tightening labels. */
+/** Fit a complete circle with each name and role fixed directly below its portrait. */
 export function circularSeatLayout(count: number, availableWidth: number, availableHeight = 640): SeatLayout {
   const width = Math.max(1, Math.floor(availableWidth));
   const height = Math.max(1, Math.floor(availableHeight));
@@ -21,70 +21,34 @@ export function circularSeatLayout(count: number, availableWidth: number, availa
     const angle = index * Math.PI * 2 / count;
     return { x: Math.sin(angle), y: -Math.cos(angle) };
   });
-  function attempt(seatSize: number, tiny = false, belowOnly = false): SeatLayout | undefined {
+  const minX = Math.min(...units.map(unit => unit.x));
+  const maxX = Math.max(...units.map(unit => unit.x));
+  const minY = Math.min(...units.map(unit => unit.y));
+  const maxY = Math.max(...units.map(unit => unit.y));
+  function attempt(seatSize: number): SeatLayout | undefined {
     const dense = count >= 10 || seatSize < 64;
-    const nameFont = tiny ? 10 : compact ? dense ? 12 : 14 : dense ? 13 : 15;
-    const roleFont = tiny ? 10 : dense ? 12 : 13;
-    const labelHeight = tiny ? 26 : dense ? compact ? 32 : 36 : 44;
-    const labelWidth = Math.min(compact ? 100 : 124, Math.max(tiny ? 30 : dense ? compact ? 40 : 44 : 64, seatSize + 8));
-    const largestRadius = (Math.min(width, height) - seatSize - 16) / 2;
-    // Smaller radii can free a strip above or below the circle for labels.
-    for (let radius = largestRadius; radius > largestRadius * .64; radius -= 8) {
-      if (radius <= 0 || count > 1 && 2 * radius * Math.sin(Math.PI / count) < seatSize + 4) break;
-      const seats = units.map(unit => ({ x: width / 2 + radius * unit.x, y: height / 2 + radius * unit.y }));
-      const options = seats.map((seat, index) => {
-        const unit = units[index]!;
-        const distance = seatSize / 2 + 4 + (Math.abs(unit.x) * labelWidth + Math.abs(unit.y) * labelHeight) / 2;
-        const side = (seatSize + labelWidth) / 2 + 4;
-        const vertical = (seatSize + labelHeight) / 2 + 4;
-        const centers = belowOnly ? [{ x: seat.x, y: seat.y + vertical }] : [
-          { x: seat.x + unit.x * distance, y: seat.y + unit.y * distance },
-          { x: seat.x - unit.x * distance, y: seat.y - unit.y * distance },
-          { x: seat.x, y: seat.y + vertical }, { x: seat.x, y: seat.y - vertical },
-          { x: seat.x + side, y: seat.y }, { x: seat.x - side, y: seat.y },
-          { x: seat.x + side, y: seat.y + vertical }, { x: seat.x - side, y: seat.y + vertical },
-          { x: seat.x + side, y: seat.y - vertical }, { x: seat.x - side, y: seat.y - vertical },
-        ];
-        return centers.map(center => ({ x: center.x - labelWidth / 2, y: center.y - labelHeight / 2, width: labelWidth, height: labelHeight }))
-          .filter(label => label.x >= 4 && label.y >= 4 && label.x + labelWidth <= width - 4 && label.y + labelHeight <= height - 4
-            && !seats.some(other => touchesSeat(label, other, seatSize / 2)));
-      });
-      if (options.some(choices => !choices.length)) continue;
-      const order = options.map((_, index) => index).sort((a, b) => options[a]!.length - options[b]!.length);
-      const labels: (Rect | undefined)[] = Array(count);
-      let steps = 0;
-      function place(index: number): boolean {
-        if (index === count) return true;
-        if (++steps > 5000) return false;
-        const seat = order[index]!;
-        for (const label of options[seat]!) {
-          if (labels.some(other => other && intersects(label, other))) continue;
-          labels[seat] = label;
-          if (place(index + 1)) return true;
-          labels[seat] = undefined;
-        }
-        return false;
-      }
-      if (place(0)) return {
-        width, height, seatSize, labelWidth, labelHeight, nameFont, roleFont, dense,
-        positions: seats.map((seat, index) => ({ ...seat, labelX: labels[index]!.x, labelY: labels[index]!.y })),
-      };
-    }
-    return undefined;
-  }
-  if (!compact && count <= 9) {
-    for (let size = 116; size >= 80; size -= 2) {
-      const layout = attempt(size, false, true);
-      if (layout) return layout;
-    }
+    const tight = seatSize < 40;
+    const nameFont = compact ? dense ? 12 : 14 : tight ? 12 : dense ? 13 : 15;
+    const roleFont = dense ? 12 : 13;
+    const labelHeight = tight || compact && dense ? 28 : dense ? 32 : 44;
+    const labelWidth = Math.min(compact ? 100 : 124, Math.max(tight ? 36 : dense ? compact ? 40 : 44 : 64, seatSize + 8));
+    const labelTail = 4 + labelHeight;
+    // Reserve the bottom label before sizing the circle, including odd-count extents.
+    const radius = Math.min((width - Math.max(seatSize, labelWidth) - 16) / (maxX - minX), (height - seatSize - labelTail - 16) / (maxY - minY));
+    if (radius <= 0 || count > 1 && 2 * radius * Math.sin(Math.PI / count) < seatSize + 4) return undefined;
+    const seats = units.map(unit => ({ x: width / 2 + radius * (unit.x - (minX + maxX) / 2), y: (height - labelTail) / 2 + radius * (unit.y - (minY + maxY) / 2) }));
+    const labels = seats.map(seat => ({ x: seat.x - labelWidth / 2, y: seat.y + seatSize / 2 + 4, width: labelWidth, height: labelHeight }));
+    if (labels.some((label, index) => label.x < 4 || label.y < 4 || label.x + labelWidth > width - 4 || label.y + labelHeight > height - 4
+      || labels.slice(index + 1).some(other => intersects(label, other))
+      || seats.some(seat => touchesSeat(label, seat, seatSize / 2)))) return undefined;
+    return {
+      width, height, seatSize, labelWidth, labelHeight, nameFont, roleFont, dense,
+      positions: seats.map((seat, index) => ({ ...seat, labelX: labels[index]!.x, labelY: labels[index]!.y })),
+    };
   }
   const maximumSeat = compact ? 88 : count <= 7 ? 116 : count <= 9 ? 104 : count <= 12 ? 88 : 80;
-  for (let size = maximumSeat; size >= 24; size -= 2) {
+  for (let size = maximumSeat; size >= 12; size -= 2) {
     const layout = attempt(size);
-    if (layout) return layout;
-  }
-  for (let size = 24; size >= 12; size -= 2) {
-    const layout = attempt(size, true);
     if (layout) return layout;
   }
   // Extremely small embedded views still receive a complete, uniformly scaled circle.

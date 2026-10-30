@@ -16,6 +16,21 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('places display settings after the room status and retains the avatar choice across tabs', () => {
+  render(<GameRoom room={{ ...room, mode: 'preview', scenario: 'night' }} onLeave={() => {}} onProfile={() => {}} />);
+  const trigger = screen.getByRole('button', { name: '座位显示设置' });
+  expect(trigger.closest('.room-heading__title')).not.toBeNull();
+  expect(trigger.closest('.room-heading__status')?.firstElementChild?.textContent).toBe('在线');
+  expect(screen.getByRole('region', { name: '对局静态展示' }).querySelector('[aria-label="座位显示设置"]')).toBeNull();
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole('switch', { name: '显示玩家头像' }));
+  expect(screen.getByRole('button', { name: /^1号，/ }).querySelector('.seat-avatar-default')).not.toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: '剧本信息' }));
+  fireEvent.click(screen.getByRole('tab', { name: '对局状态' }));
+  expect(screen.getByRole('switch', { name: '显示玩家头像' }).getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByRole('button', { name: /^1号，/ }).querySelector('.seat-avatar-default')).not.toBeNull();
+});
+
 it('returns to the seat table immediately after a storyteller presets a role', async () => {
   render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
   fireEvent.click(screen.getByRole('button', { name: '暗流涌动5—15 人' }));
@@ -50,7 +65,7 @@ it('keeps a partial multi-selection open, then restores the original tab and act
   expect(actionContent.scrollTop).toBe(140);
 });
 
-it.each(['players', 'roles'] as const)('animates the top banner out and discards an unfinished %s selection', async kind => {
+it.each(['players', 'roles'] as const)('fits the title mask and animates it out for an unfinished %s selection', async kind => {
   render(<GameRoom room={kind === 'players' ? { ...room, viewer: 'player', mode: 'preview', scenario: 'night' } : room} onLeave={() => {}} onProfile={() => {}} />);
   if (kind === 'players') {
     fireEvent.click(screen.getByRole('button', { name: /选择 2 名玩家在左侧座位圆环中选择/ }));
@@ -60,6 +75,9 @@ it.each(['players', 'roles'] as const)('animates the top banner out and discards
     fireEvent.click(screen.getByRole('button', { name: '暗流涌动5—15 人' }));
     fireEvent.click(screen.getByRole('button', { name: '1号，空座位' }));
   }
+  const prompt = screen.getByRole('button', { name: '取消' }).closest<HTMLElement>('.selection-banner')!;
+  expect(prompt.classList.contains('selection-banner--inline')).toBe(false);
+  await waitFor(() => expect(prompt.style.height).toBe('44px'));
   fireEvent.click(screen.getByRole('button', { name: '取消' }));
   expect(screen.queryByText(kind === 'players' ? '已取消玩家选择' : '已取消角色选择')).toBeNull();
   expect(screen.queryByRole('button', { name: '取消' })).toBeNull();

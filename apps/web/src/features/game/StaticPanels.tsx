@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, RefObject } from 'react';
-import { Armchair, Check, ChevronDown, CircleHelp, Settings2, Skull, UserRound, WifiOff, X } from 'lucide-react';
+import { Armchair, Check, ChevronDown, CircleHelp, Settings2, UserRound, WifiOff, X } from 'lucide-react';
 import { CATEGORY_NAMES, ROLES, roleById, scriptById } from './catalog';
 import type { Role } from './catalog';
 import { baseDistribution } from './rules';
@@ -9,6 +9,8 @@ import type { Grimoire, RoomSnapshot, Seat } from './model';
 import { isStoryteller } from './model';
 import { circularSeatLayout } from './seatLayout';
 import { PanelBanner } from './PanelBanner';
+import { NominationDisplay } from './NominationDisplay';
+import { DeathShroud } from './DeathShroud';
 
 export interface Selection {
   kind: 'players' | 'roles'; eligible: string[]; count: number; selected: string[]; title: string;
@@ -53,13 +55,19 @@ export function StaticSummary({ snapshot, tab }: { snapshot: RoomSnapshot; tab: 
   return <dl className="game-panel-summary" aria-label={tab === 'script' ? '剧本人数配置' : '对局人数概况'}>{metrics.map(metric => <div key={metric.label}><dt title={metric.title}>{metric.label}</dt><dd>{metric.value}</dd></div>)}</dl>;
 }
 export function SelectionBanner({ selection, cancel, contentRef, exiting = false, onExited }: { selection: Selection; cancel(): void; contentRef: RefObject<HTMLDivElement | null>; exiting?: boolean; onExited?(): void }) {
-  return <PanelBanner title={selection.title} detail={`已选择 ${selection.selected.length} / ${selection.count} · 点击高亮项`} actionLabel="取消" actionIcon={<X size={16} />} onAction={cancel} contentRef={contentRef} measurementKey={selection.kind} exiting={exiting} onExited={onExited} />;
+  return <PanelBanner title={selection.title} detail={`已选择 ${selection.selected.length} / ${selection.count} · 点击高亮项`} actionLabel="取消" actionIcon={<X size={16} />} onAction={cancel} contentRef={contentRef} compact measurementKey={selection.kind} exiting={exiting} onExited={onExited} />;
 }
-export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now, grimoire }: {
-  snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onDrunkRole?(seat: Seat): void; now: number; grimoire?: Grimoire;
-}) {
-  const [settings, setSettings] = useState(false); const [avatars, setAvatars] = useState(false);
+export function SeatDisplaySettings({ avatars, onAvatarsChange }: { avatars: boolean; onAvatarsChange(value: boolean): void }) {
+  const [settings, setSettings] = useState(false);
   const settingsId = useId();
+  return <div className="table-config">
+    <button className="icon-button" aria-label="座位显示设置" aria-controls={settingsId} aria-expanded={settings} onClick={() => setSettings(value => !value)}><Settings2 size={18} /></button>
+    {settings && <div id={settingsId} className="table-config__popover"><span id={`${settingsId}-label`}>显示玩家头像</span><button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}><span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span></button></div>}
+  </div>;
+}
+export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now, grimoire, avatars = false }: {
+  snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onDrunkRole?(seat: Seat): void; now: number; grimoire?: Grimoire; avatars?: boolean;
+}) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [availableSize, setAvailableSize] = useState({ width: 600, height: 600 });
   useEffect(() => {
@@ -79,17 +87,18 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
   const ringStyle = { width: layout.width, height: layout.height, '--seat-size': `${layout.seatSize}px`, '--seat-label-width': `${layout.labelWidth}px`, '--seat-label-height': `${layout.labelHeight}px`, '--seat-name-font': `${layout.nameFont}px`, '--seat-role-font': `${layout.roleFont}px`, '--seat-name-line': `${layout.dense ? layout.labelHeight / 2 : 22}px`, '--seat-role-line': `${layout.dense ? layout.labelHeight / 2 : 20}px` } as CSSProperties;
   const host = isStoryteller(snapshot);
   const action = snapshot.myAction; const queue = host ? snapshot.queue : [];
-  const votingId = snapshot.nomination?.order[snapshot.nomination.cursor];
+  const nomination = snapshot.phase === 'day' && ['debate', 'vote'].includes(snapshot.dayStage) ? snapshot.nomination : undefined;
+  const ballots = nomination?.votes ?? (snapshot.phase === 'day' && snapshot.dayStage !== 'chat' ? snapshot.voteResults.at(-1)?.ballots : undefined);
+  const votingId = snapshot.dayStage === 'vote' ? nomination?.order[nomination.cursor] : undefined;
   return <div className={`table-view table-view--${snapshot.phase}`}>
     <div className="table-status">
-      <div><h2>{phaseLabel(snapshot)}{grimoire && <span className="pill">魔典</span>}</h2><div className="table-status__details">
-        <p>{scriptById(snapshot.scriptId)?.name ?? '等待选择剧本'}</p>
-        <div className="table-config"><button className="icon-button" aria-label="座位显示设置" aria-controls={settingsId} aria-expanded={settings} onClick={() => setSettings(!settings)}><Settings2 size={18} /></button>{settings && <div id={settingsId} className="table-config__popover"><span id={`${settingsId}-label`}>显示玩家头像</span><button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => setAvatars(value => !value)}><span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span></button></div>}</div>
-      </div></div>
+      <div className="table-status__identity"><h2><span className="table-status__phase">{phaseLabel(snapshot)}</span><span className="table-status__separator" aria-hidden="true">·</span><span className="table-status__script" title={scriptById(snapshot.scriptId)?.name ?? '等待剧本选择'}>{scriptById(snapshot.scriptId)?.name ?? '等待剧本选择'}</span>{grimoire && <span className="pill">魔典</span>}</h2>
+      </div>
       <Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} />
     </div>
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位圆环">
     <div className="seat-ring" style={ringStyle}>
+      {!grimoire && <NominationDisplay snapshot={snapshot} layout={layout} />}
       {(grimoire?.seats ?? snapshot.seats).map((seat, index) => {
         const choosing = selection?.kind === 'players'; const eligible = !choosing || selection.eligible.includes(seat.id); const selected = selection?.selected.includes(seat.id);
         const secret = (grimoire?.secretSeats ?? (host ? snapshot.secretSeats : [])).find(item => item.id === seat.id);
@@ -99,11 +108,13 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
         const DrunkMarker = canEditDrunk ? 'button' : 'span';
         const me = seat.id === snapshot.selfSeatId;
         const disabled = choosing && !eligible;
+        const confirmed = !!ballots && Object.hasOwn(ballots, seat.id);
+        const raised = confirmed ? ballots![seat.id] : nomination?.hands?.[seat.id]?.raised;
         return <div key={seat.id} className="seat-position" style={{ left: layout.positions[index]!.x, top: layout.positions[index]!.y }}>
-          <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected ? 'game-seat--selected' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''}`} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${role ? `，${role.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}>
+          <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected ? 'game-seat--selected' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''} ${nomination?.actorId === seat.id ? 'game-seat--nominator' : ''} ${nomination?.targetId === seat.id ? 'game-seat--nominee' : ''}`} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${role ? `，${role.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}>
             <SeatPortrait seat={seat} role={role} avatars={avatars} />
-            {!seat.alive && <Skull className="seat-death" size={22} />}{!seat.online && <WifiOff className="seat-disconnected" size={15} />}
-            {snapshot.nomination?.votes[seat.id] && <span className="seat-vote" aria-label="已举手">✋</span>}
+            <DeathShroud alive={seat.alive} />{!seat.online && <WifiOff className="seat-disconnected" size={15} />}
+            {(confirmed || raised) && <span className={`seat-vote${raised ? '' : ' seat-vote--no'}`} role="img" aria-label={confirmed ? raised ? '已确认：举手' : '已确认：未举手' : '已举手，尚未确认'}><img src={`/grimoire/vote-${raised ? 'yes' : 'no'}.svg`} alt="" draggable={false} /></span>}
             {selected && <span className="seat-selected"><Check size={14} /></span>}
             {choosing && eligible && <span className="seat-choice-hint" aria-hidden="true">{selected ? '再次点击取消' : '点击选择'}</span>}
           </button>

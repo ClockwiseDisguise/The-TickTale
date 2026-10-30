@@ -30,7 +30,7 @@ const uid = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.ran
 const factionFor = (id?: string): Faction => ['minion', 'demon'].includes(roleById(id)?.category ?? '') ? 'evil' : 'good';
 const blankSeat = (index: number): PrivateSeat => ({ id: `s${index + 1}`, number: index + 1, online: true, alive: true, deadVoteUsed: false, trueFaction: 'good', drunk: false, poisoned: false, protected: false, uses: 0 });
 const emptyCounts = (): Distribution => ({ townsfolk: 0, outsider: 0, minion: 0, demon: 0 });
-const initial = (): State => ({ version: 3, phase: 'setup', dayStage: 'chat', round: 1, scriptId: '', seats: Array.from({ length: 5 }, (_, i) => blankSeat(i)), times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 10 }, paused: false, startedAt: Date.now(), queue: [], logs: [], messages: [], decisions: [], results: [], nominated: [], nominators: [], godfather: 1, publishLogs: false, declarationUses: {}, visits: {} });
+const initial = (): State => ({ version: 3, phase: 'setup', dayStage: 'chat', round: 1, scriptId: '', seats: Array.from({ length: 5 }, (_, i) => blankSeat(i)), times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 3 }, paused: false, startedAt: Date.now(), queue: [], logs: [], messages: [], decisions: [], results: [], nominated: [], nominators: [], godfather: 1, publishLogs: false, declarationUses: {}, visits: {} });
 
 export function createDemoAdapter(room: RoomEntry): GameAdapter {
   if (!room.demo) throw new Error('正式房间服务尚未连接，请先连接服务或选择本地演示。');
@@ -276,7 +276,7 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
     log(`${actor.name}使用${role.name}，目标：${action.targets.map(id => seat(id)?.name).join('、')}。${effective ? '已记录。' : '效果未生效。'}`, '技能', 'storyteller');
     complete(action); checkWinner();
   }
-  function startVote() { requireThat(state.nomination && state.dayStage === 'debate'); state.dayStage = 'vote'; state.nomination.order = clockwiseOrder(state.seats.filter(item => item.playerId).map(item => item.id), state.nomination.targetId); state.nomination.cursor = 0; state.deadline = Date.now() + state.times.vote * 1000; }
+  function startVote(now: number) { requireThat(state.nomination && state.dayStage === 'debate'); state.dayStage = 'vote'; state.nomination.order = clockwiseOrder(state.seats.filter(item => item.playerId).map(item => item.id), state.nomination.targetId); state.nomination.cursor = 0; state.nomination.hands = {}; state.deadline = now + state.times.vote * 1000; }
   function finishSubmittedTargets() {
     if (state.phase !== 'night' || state.paused) return;
     for (let index = 0; index < state.queue.length; index++) {
@@ -287,28 +287,37 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
       if (state.phase !== 'night') break;
     }
   }
-  function vote(command: Command, demo = false) {
+  function vote(command: Command, now: number, demo = false) {
+    const nomination = state.nomination; requireThat(nomination && state.dayStage === 'vote');
+    const voter = demo ? seat(command.voterId ?? nomination.order[nomination.cursor]) : self();
+    requireThat(voter?.playerId && nomination.order.includes(voter.id), '请先入座后投票');
+    requireThat(demo || room.viewer === 'player' && (!command.voterId || command.voterId === voter.id), '只能调整自己的举手状态');
+    requireThat(!command.voteTargetId || command.voteTargetId === nomination.targetId, '提名已变化，请重新投票');
+    requireThat(!Object.hasOwn(nomination.votes, voter.id), '你的投票已确认，不能再修改');
+    requireThat(voter.id !== nomination.order[nomination.cursor] || !state.deadline || state.deadline > now, '本次投票窗口已结束');
+    requireThat(!command.yes || acceptVote(voter.alive, voter.deadVoteUsed, true, !!command.useDeadVote).counted, '请确认使用尚未消耗的死亡票后再举手');
+    (nomination.hands ??= {})[voter.id] = { raised: !!command.yes, useDeadVote: !!command.yes && !!command.useDeadVote };
+  }
+  function settleVote(now: number) {
     const nomination = state.nomination; requireThat(nomination && state.dayStage === 'vote');
     const voter = seat(nomination.order[nomination.cursor]); requireThat(voter);
-    requireThat(!command.voterId || command.voterId === voter.id, '该投票请求已过期，请查看当前投票人');
-    requireThat(!command.voteTargetId || command.voteTargetId === nomination.targetId, '提名已变化，请重新投票');
-    requireThat(demo || voter.playerId === room.profile.id, '尚未轮到你投票');
-    const result = acceptVote(voter.alive, voter.deadVoteUsed, !!command.yes, !!command.useDeadVote);
+    const hand = nomination.hands?.[voter.id];
+    const result = acceptVote(voter.alive, voter.deadVoteUsed, !!hand?.raised, !!hand?.useDeadVote);
     nomination.votes[voter.id] = result.counted; if (result.consumed) voter.deadVoteUsed = true;
     nomination.cursor++;
     if (nomination.cursor >= nomination.order.length) {
-      const total = Object.values(nomination.votes).filter(Boolean).length; state.results.push({ targetId: nomination.targetId, votes: total });
+      const total = Object.values(nomination.votes).filter(Boolean).length; state.results.push({ actorId: nomination.actorId, targetId: nomination.targetId, votes: total, ballots: { ...nomination.votes } });
       const candidate = executionCandidate(state.results, alive());
       log(`${seat(nomination.targetId)?.name}获得${total}票。${candidate === nomination.targetId ? '暂列处决候选，等待提名结束。' : total < Math.ceil(alive() / 2) ? '票数不足。' : '未成为唯一最高票候选。'}`, '投票');
-      state.nomination = undefined; state.dayStage = state.results.length >= Math.ceil(alive() / 2) ? 'execution' : 'nominations'; state.deadline = state.dayStage === 'nominations' ? Date.now() + state.times.nomination * 1000 : undefined;
-    } else state.deadline = Date.now() + (seat(nomination.order[nomination.cursor])?.online ? state.times.vote : 10) * 1000;
+      state.nomination = undefined; state.dayStage = state.results.length >= Math.ceil(alive() / 2) ? 'execution' : 'nominations'; state.deadline = state.dayStage === 'nominations' ? now + state.times.nomination * 1000 : undefined;
+    } else state.deadline = now + state.times.vote * 1000;
   }
   function nominate(actorId: string | undefined, targetId: string | undefined) {
     requireThat(state.phase === 'day' && state.dayStage === 'nominations' && !state.nomination, '请在等待提名时操作');
     const actor = seat(actorId); const target = seat(targetId); requireThat(actor?.alive && target?.playerId, '只有存活玩家可发起提名');
     requireThat(!state.nominators.includes(actor.id), '你今天已发起过提名'); requireThat(!state.nominated.includes(target.id), '该玩家今天已被提名');
     requireThat(state.results.length < Math.ceil(alive() / 2), '今日提名次数已用尽');
-    state.nominators.push(actor.id); state.nominated.push(target.id); state.nomination = { actorId: actor.id, targetId: target.id, order: [], cursor: 0, votes: {} }; state.dayStage = 'debate'; state.deadline = Date.now() + state.times.debate * 1000;
+    state.nominators.push(actor.id); state.nominated.push(target.id); state.nomination = { actorId: actor.id, targetId: target.id, order: [], cursor: 0, votes: {}, hands: {} }; state.dayStage = 'debate'; state.deadline = Date.now() + state.times.debate * 1000;
     log(`${actor.name}提名了${target.name}。`, '提名');
   }
   function nextDay() {
@@ -346,7 +355,7 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
       myRole: me?.perceivedRole ? { roleId: me.perceivedRole, abilityRoleId: me.abilityRole, faction: factionFor(me.perceivedRole), remaining: roleById(me.perceivedRole)?.limit ? Math.max(0, (roleById(me.perceivedRole)?.limit ?? 0) - me.uses) : undefined, evilInfo: me.evilInfo } : undefined,
       myAction, ownLogs: state.logs.filter(item => item.visibility === me?.id).map(cleanLog).reverse(), logs: [...new Map([...state.logs.filter(visibleLog).map(cleanLog), ...(report?.logs ?? [])].map(item => [item.id, item])).values()].sort((a, b) => a.time - b.time),
       messages: state.messages.filter(message => message.channel === 'public' || isHost || message.channel.split('|').includes(room.profile.id)),
-      nomination: state.nomination ? structuredClone(state.nomination) : undefined, voteResults: [...state.results], nominated: [...state.nominated], nominators: [...state.nominators], candidateId: executionCandidate(state.results, alive()),
+      nomination: state.nomination ? structuredClone(state.nomination) : undefined, voteResults: structuredClone(state.results), nominated: [...state.nominated], nominators: [...state.nominators], candidateId: executionCandidate(state.results, alive()),
       winner: state.winner, winnerReason: state.winnerReason, resultAt: state.resultAt, visitPending: state.decisions.some(item => item.kind === 'visit' && item.actorId === me?.id), usedDeclarations: state.declarationUses[me?.id ?? ''] ?? [], eventNotice: state.eventNotice,
     };
     if (!isHost) return snapshot;
@@ -420,7 +429,6 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
     if (command.actionId) requireThat(command.actionId === current()?.id, '该行动已过期，请查看当前行动');
     if (['vote', 'demoVote', 'startVote', 'demoStartVote', 'nominate', 'demoNominate', 'endNominations', 'lastCall'].includes(command.type)) requireThat(state.phase === 'day', '此操作仅在白天可用');
     if (['offer', 'submitAction'].includes(command.type)) requireThat(!current()?.deadline || current()!.deadline! > now, '行动时间已结束，请等待说书人托管');
-    if (['vote', 'demoVote'].includes(command.type)) requireThat(!state.deadline || state.deadline > now, '本次投票窗口已结束');
     if (command.type !== 'toggleConnection' && command.type !== 'chat' && command.type !== 'tick') requireThat(!state.paused, '说书人已断线，对局暂停中');
     const me = self();
     switch (command.type) {
@@ -483,10 +491,10 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
       case 'extend': host(); requireThat(state.dayStage === 'chat' && state.phase === 'day'); state.deadline = Math.max(now, state.deadline ?? now) + 60000; break;
       case 'nominate': nominate(me?.id, command.id); break;
       case 'demoNominate': nominate(command.actorId ?? state.seats.find(item => item.alive && !state.nominators.includes(item.id))?.id, command.id); break;
-      case 'startVote': host(); startVote(); break;
-      case 'demoStartVote': startVote(); break;
-      case 'vote': vote(command); break;
-      case 'demoVote': vote(command, true); break;
+      case 'startVote': host(); startVote(now); break;
+      case 'demoStartVote': startVote(now); break;
+      case 'vote': vote(command, now); break;
+      case 'demoVote': vote(command, now, true); break;
       case 'endNominations': host(); requireThat(state.dayStage === 'nominations'); state.dayStage = 'execution'; state.deadline = undefined; break;
       case 'lastCall': host(); requireThat(state.dayStage === 'nominations'); state.deadline = now + 3000; log('最后一次提名，剩余 3 秒。'); break;
       case 'execute': { host(); requireThat(state.phase === 'day' && state.dayStage === 'execution'); const target = seat(executionCandidate(state.results, alive()) ?? undefined); if (target) { log(`${target.name}被处决。`, '处决'); if (command.yes && target.alive) { state.execution = { round: state.round, roleId: target.trueRole! }; kill(target, '死于处决', true); } else log(`${target.name}被处决但未死亡。`, '处决'); } else log('今日无人被处决。', '处决'); state.dayStage = 'complete'; checkWinner(!!target && command.yes === true && target.trueRole === 'Saint'); break; }
@@ -505,7 +513,7 @@ export function createDemoAdapter(room: RoomEntry): GameAdapter {
         if (state.paused || state.phase === 'finished' || state.phase === 'setup') return;
         const action = current();
         if (state.phase === 'night' && action?.deadline && action.deadline <= now) { action.deadline = undefined; if (action.stage === 'offer') complete(action, true); else if (action.stage === 'information') complete(action); else { action.status = 'delegated'; log(`${seat(action.actorId)?.name}行动超时，已转入托管。`, '托管', 'storyteller'); } }
-        else if (state.phase === 'day' && state.deadline && state.deadline <= now) { state.deadline = undefined; if (state.dayStage === 'chat') { state.dayStage = 'nominations'; state.deadline = now + state.times.nomination * 1000; log('进入提名阶段。'); } else if (state.dayStage === 'debate') startVote(); else if (state.dayStage === 'vote') vote({ type: 'vote', yes: false }, true); else if (state.dayStage === 'nominations') state.dayStage = 'execution'; }
+        else if (state.phase === 'day' && state.deadline && state.deadline <= now) { state.deadline = undefined; if (state.dayStage === 'chat') { state.dayStage = 'nominations'; state.deadline = now + state.times.nomination * 1000; log('进入提名阶段。'); } else if (state.dayStage === 'debate') startVote(now); else if (state.dayStage === 'vote') settleVote(now); else if (state.dayStage === 'nominations') state.dayStage = 'execution'; }
         else return; break;
       }
       default: throw new Error('未知操作');

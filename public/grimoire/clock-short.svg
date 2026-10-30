@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-36 -206 72 236" fill="none">
+  <title>旧金回纹短针</title>
+  <desc>Continuous leaf-shaped shaft and softened open lozenge. Shared pivot (0, 0); tip (0, -152), 76% of the long hand's reach.</desc>
+  <path stroke="#b9a078" stroke-width="3" stroke-linecap="round" d="M0-7V-34C0-46-7-51-7-62C-7-73 0-80 0-91V-113"/>
+  <path stroke="#b9a078" stroke-width="2.8" stroke-linecap="round" d="M0-40C4-47 7-54 7-62C7-70 4-77 0-84"/>
+  <path fill="#b9a078" d="M0-152C4-146 9-138 13-131C9-124 4-116 0-110L-10-126L-7-128L0-117L9-131L0-145L-9-131L-12-133C-8-140-4-146 0-152Z"/>
+  <path stroke="#b9a078" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M-1-137L4-131L0-127"/>
+</svg>
