@@ -302,3 +302,10 @@ export type {
   PhaseSnapshot,
   PhaseTransition,
 } from './engine/phase-machine.js';
+export { createGameLoop, GameLoopError } from './engine/game-loop.js';
+export type {
+  GameLoop,
+  GameLoopDeps,
+  GameLoopResult,
+  WinCheckpoint,
+} from './engine/game-loop.js';

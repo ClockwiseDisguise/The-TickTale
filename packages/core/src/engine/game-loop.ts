@@ -1,0 +1,334 @@
+import type { AbilityRef } from '../death/death-intent.js';
+import type { DeathResolver } from '../death/death-resolver.js';
+import { createDayBus } from '../day/day-bus.js';
+import { settleExecution } from '../day/execution.js';
+import type { NominationOutcome, NominationRequest } from '../day/nomination.js';
+import { nominate as nominateDay } from '../day/nomination.js';
+import type { PublicClaimRequest } from '../day/public-claim.js';
+import { submitPublicClaim } from '../day/public-claim.js';
+import { findPlayer } from '../domain/game-state.js';
+import type { GameState } from '../domain/game-state.js';
+import { appendLogEntry, sealLog } from '../log/game-log.js';
+import type { NightContextRequest } from '../night/night-pipeline.js';
+import { runNight } from '../night/night-pipeline.js';
+import type { GameVerdict, WinCheckTrigger } from '../plugin/hooks.js';
+import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+import type { DecisionGateway } from '../ports/decision-gateway.js';
+import { baseWinVerdict, evaluateWinCondition } from '../rules/win-condition.js';
+import type { ContextFactory } from './context.js';
+import {
+  assertCanEnterDay,
+  assertCanEnterNight,
+  assertPhaseInvariants,
+  transitionPhase,
+} from './phase-machine.js';
+
+/** 说书人直接下刀的能力来源；不归因到任何玩家，命中按 `pierce` 处理。 */
+const STORYTELLER_KILL_SOURCE = 'engine:storyteller-kill' as AbilityRef;
+
+/**
+ * 主循环自身的守卫错误，例如对已结束的对局下命令、玩家命令不在白天、
+ * 座位不存在或首夜入口的位置不对。
+ *
+ * 循环不包下游的错误：昼夜迁移的方向与不变量仍由 `phase-machine.ts` 抛
+ * `PhaseTransitionError`，`day/` / `death/` 模块与插件的错误原样上抛 ——
+ * 与白天总线、夜晚管线同一约定（房间层统一按命令错误处理），也避免丢掉
+ * 错误身份。命令层的同类校验仍由 `engine/command.ts` 在前面做，这里守的是
+ * 循环被直接调用（重放、测试、宿主接线）时的边界。
+ */
+export class GameLoopError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GameLoopError';
+  }
+}
+
+/** 一次胜负检查的结果。`deferred` 为真时 `verdict` 必为 null（主谋推迟）。 */
+export interface WinCheckpoint {
+  readonly trigger: WinCheckTrigger;
+  readonly deferred: boolean;
+  readonly verdict: GameVerdict | null;
+}
+
+/**
+ * 一次主循环操作跑完后的结果。
+ *
+ * `ended` / `verdict` 是权威状态的镜像，方便 `dispatch()` 直接组装
+ * `CommandResult`；`checkpoints` 按执行顺序记下本次跑过的检查点 ——
+ * `enterNight` 最多跑 `execution` 与 `dusk` 两个。
+ */
+export interface GameLoopResult {
+  readonly ended: boolean;
+  readonly verdict: GameVerdict | null;
+  readonly checkpoints: readonly WinCheckpoint[];
+}
+
+export interface GameLoopDeps {
+  readonly state: GameState;
+  readonly registry: CharacterRegistry;
+  /** 一局一个的决策等待管道；终局时在这里封口。 */
+  readonly gateway: DecisionGateway;
+  /** 一局一个的死亡结算入口；处决与说书人下刀都走它。 */
+  readonly deathResolver: DeathResolver;
+  /** 夜晚、白天与胜负判定共用的上下文工厂。 */
+  readonly contexts: ContextFactory;
+}
+
+/**
+ * 一局的主循环（Architecture.md §5 / §9-2 / §10）：把命令要跑的结算按
+ * 检查点顺序串起来，阶段机只负责迁移、这里负责迁移前后的事。
+ *
+ * - `start()` 跑首夜；之后的夜晚由 `enterNight` 在处决结算、`onDusk` 之后
+ *   自动跑。
+ * - 进白天：`dawn` 检查点 → 迁移 → 公开 "dawn" 条目 → 宣布夜里的生死
+ *   变化 → 分发 `onDawn`。
+ * - 进夜晚：结算待处决项 → `execution` 检查点 → 分发 `onDusk` →
+ *   `dusk` 检查点 → 迁移 → 公开 "dusk" 条目 → 跑夜。
+ * - 任一检查点拿到结论就终局：写结论、公开真相、封卷、封网关，本次操作
+ *   后面的阶段与事件全部不再执行。
+ *
+ * 白天命令与循环方法一一对应，`game-engine.dispatch()` 校验完命令后直接
+ * 调这里；`GameState` 始终是唯一写入对象，循环自己不存跨命令状态。
+ */
+export interface GameLoop {
+  /** 开局入口：初始化完成后跑首夜（只在第 0 天夜晚调用）。 */
+  start(): Promise<GameLoopResult>;
+  enterDay(): Promise<GameLoopResult>;
+  enterNight(): Promise<GameLoopResult>;
+  nominate(request: NominationRequest): Promise<NominationOutcome>;
+  endNominations(): Promise<GameLoopResult>;
+  publicClaim(request: PublicClaimRequest): Promise<GameLoopResult>;
+  storytellerKill(target: number): Promise<GameLoopResult>;
+  forceEnd(verdict: GameVerdict): GameLoopResult;
+}
+
+export function createGameLoop(deps: GameLoopDeps): GameLoop {
+  const { state, registry, gateway, deathResolver, contexts } = deps;
+  const bus = createDayBus(state, { registry, buildContext: contexts.buildContext });
+
+  const isDemon = (request: NightContextRequest): boolean =>
+    registry.get(request.role)?.team === 'demon';
+
+  const runNightInternal = async (): Promise<void> => {
+    await runNight(state, {
+      registry,
+      buildContext: (request) =>
+        isDemon(request)
+          ? contexts.buildNightContext(request, { tags: ['demon-ability'] })
+          : contexts.buildNightContext(request),
+    });
+  };
+
+  const checkpoint = async (trigger: WinCheckTrigger): Promise<WinCheckpoint> => {
+    const outcome = await evaluateWinCondition(
+      state,
+      { registry, buildContext: contexts.buildContext },
+      { trigger, base: baseWinVerdict(state, registry) },
+    );
+    if (outcome.verdict) {
+      finish(outcome.verdict);
+    }
+    return { trigger, deferred: outcome.deferred, verdict: outcome.verdict };
+  };
+
+  /**
+   * 终局收场：写结论、把公开生死补齐、封卷、封网关。
+   *
+   * 公开生死要在封卷前对齐 —— 投影层的座位视图只认 `deathAnnounced` /
+   * `revivalAnnounced`，封卷只放宽日志可见性，不会替未公告的死亡补标记。
+   * 黎明检查点直接终局时，夜里的死讯正是靠这里补上的。
+   */
+  const finish = (verdict: GameVerdict): void => {
+    state.status = 'ended';
+    state.verdict = verdict;
+    announcePublicLifecycle();
+    sealLog(state.log);
+    gateway.close();
+  };
+
+  const result = (checkpoints: readonly WinCheckpoint[] = []): GameLoopResult => ({
+    ended: state.status === 'ended',
+    verdict: state.verdict,
+    checkpoints: [...checkpoints],
+  });
+
+  const assertRunning = (operation: string): void => {
+    if (state.status === 'ended') {
+      throw new GameLoopError(`cannot ${operation} after the game has ended`);
+    }
+  };
+
+  const assertRunningDay = (operation: string): void => {
+    assertRunning(operation);
+    assertPhaseInvariants(state);
+    if (state.phase !== 'day') {
+      throw new GameLoopError(
+        `${operation} can only run during daytime, got ${state.phase} ${state.dayNumber}`,
+      );
+    }
+  };
+
+  const start = async (): Promise<GameLoopResult> => {
+    assertRunning('start');
+    assertPhaseInvariants(state);
+    if (state.phase !== 'night' || state.dayNumber !== 0) {
+      throw new GameLoopError(
+        'start() runs the first night only; later nights run inside enterNight()',
+      );
+    }
+    await runNightInternal();
+    return result();
+  };
+
+  const enterDay = async (): Promise<GameLoopResult> => {
+    // 终局先由循环自己拒绝；迁移方向与不变量仍归阶段机（PhaseTransitionError）。
+    assertRunning('enterDay');
+    assertCanEnterDay(state);
+
+    const checkpoints: WinCheckpoint[] = [await checkpoint('dawn')];
+    if (state.status === 'ended') {
+      return result(checkpoints);
+    }
+
+    transitionPhase(state, 'enterDay');
+    appendPublicEntry(state, 'dawn');
+    announcePublicLifecycle();
+    await bus.emit({ type: 'dawn' });
+    return result(checkpoints);
+  };
+
+  const enterNight = async (): Promise<GameLoopResult> => {
+    assertRunningDay('enterNight');
+
+    const checkpoints: WinCheckpoint[] = [];
+    if (state.dayState.pendingExecution !== null) {
+      // 处决结算会清空待处决项，随后的 `assertCanEnterNight` 才能通过。
+      await settleExecution(state, { bus, deathResolver });
+      checkpoints.push(await checkpoint('execution'));
+      if (state.status === 'ended') {
+        return result(checkpoints);
+      }
+    }
+
+    // 处决结算完才允许入夜；先校验，失败时 `onDusk` 不必白跑一趟。
+    assertCanEnterNight(state);
+
+    await bus.emit({ type: 'dusk' });
+    checkpoints.push(await checkpoint('dusk'));
+    if (state.status === 'ended') {
+      return result(checkpoints);
+    }
+
+    transitionPhase(state, 'enterNight');
+    appendPublicEntry(state, 'dusk');
+    await runNightInternal();
+    return result(checkpoints);
+  };
+
+  const nominate = async (request: NominationRequest): Promise<NominationOutcome> => {
+    assertRunningDay('nominate');
+    return nominateDay(state, request, { bus, gateway });
+  };
+
+  /**
+   * 提名阶段结束只是推进信号，不落状态、不结算待处决项 —— 处决统一在
+   * `enterNight` 里结算，晚点提名也仍然合法（Architecture.md §5 / §9-2）。
+   */
+  const endNominations = async (): Promise<GameLoopResult> => {
+    assertRunningDay('endNominations');
+    return result();
+  };
+
+  const publicClaim = async (request: PublicClaimRequest): Promise<GameLoopResult> => {
+    assertRunningDay('publicClaim');
+    await submitPublicClaim(state, request, { bus });
+    const checkpoints = [await checkpoint('publicClaim')];
+    announcePublicLifecycle();
+    return result(checkpoints);
+  };
+
+  const storytellerKill = async (target: number): Promise<GameLoopResult> => {
+    assertRunning('storytellerKill');
+    const player = findPlayer(state, target);
+    if (!player) {
+      throw new GameLoopError(`no player occupies seat ${target}`);
+    }
+
+    await deathResolver.submit({
+      target: { seat: player.seat, alive: player.alive },
+      source: STORYTELLER_KILL_SOURCE,
+      sourceSeat: null,
+      tags: ['pierce'],
+    });
+
+    const checkpoints = [await checkpoint('death')];
+    if (state.phase === 'day') {
+      announcePublicLifecycle();
+    }
+    return result(checkpoints);
+  };
+
+  const forceEnd = (verdict: GameVerdict): GameLoopResult => {
+    assertRunning('forceEnd');
+    finish(verdict);
+    return result();
+  };
+
+  /**
+   * 把公开生死对齐到真相：按日志里已有的 `deathAnnounced` / `revivalAnnounced`
+   * 重放桌面标记（开局全活），再按座位序补上差的那些。幂等 —— 没有差的
+   * 就不写条目，所以重复调用安全。
+   */
+  function announcePublicLifecycle(): void {
+    const publiclyAlive = new Set(state.players.map((player) => player.seat));
+    for (const entry of state.log.entries) {
+      if (entry.visibility.scope !== 'public') {
+        continue;
+      }
+      if (entry.type !== 'deathAnnounced' && entry.type !== 'revivalAnnounced') {
+        continue;
+      }
+      const seat = entry.data.seat;
+      if (typeof seat !== 'number') {
+        continue;
+      }
+      if (entry.type === 'deathAnnounced') {
+        publiclyAlive.delete(seat);
+      } else {
+        publiclyAlive.add(seat);
+      }
+    }
+
+    for (const player of state.players) {
+      if (!player.alive && publiclyAlive.has(player.seat)) {
+        appendPublicEntry(state, 'deathAnnounced', { seat: player.seat });
+      } else if (player.alive && !publiclyAlive.has(player.seat)) {
+        appendPublicEntry(state, 'revivalAnnounced', { seat: player.seat });
+      }
+    }
+  }
+
+  return {
+    start,
+    enterDay,
+    enterNight,
+    nominate,
+    endNominations,
+    publicClaim,
+    storytellerKill,
+    forceEnd,
+  };
+}
+
+function appendPublicEntry(
+  state: GameState,
+  type: string,
+  data: Readonly<Record<string, unknown>> = {},
+): void {
+  appendLogEntry(state, {
+    source: { actor: 'engine' },
+    visibility: { scope: 'public' },
+    type,
+    data,
+  });
+}

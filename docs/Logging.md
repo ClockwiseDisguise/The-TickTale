@@ -128,15 +128,16 @@ export function sealLog(log: GameLog): void;
 | `learn` 送达点（引擎拼上下文时的包装，见下） | `learn { info }` | player(self) | **已具备**：上下文构建是唯一咽喉点 |
 | 公开声明分发 | `publicClaim { seat, claim }` | public | **已具备**：白天总线在分发前落账 |
 | 提名 / 逐票 / 计票结果 | `nomination { nominator, nominee }`、`vote { voter, nominee, inFavor }`、`voteResult { nominee, votes, result, tied }` | public | **已具备**：`day/nomination.ts` 经总线落提名条目，`day/voting.ts` 在指针定格时逐票落账 |
-| 死亡宣布（黎明宣布夜死、处决即刻） | `deathAnnounced { seat }` | public | 处决即刻**已具备**（`day/execution.ts` 为处决与连锁死亡逐条落账）；黎明宣布随 game-loop |
-| 复活公开宣布 | `revivalAnnounced { seat }` | public | 随宿主公开复活动作落地；与死亡公告对称 |
-| 处决公告、入夜 / 天亮 | `execution { seat }` 及其余阶段条目 | public | 处决公告**已具备**（白天总线）；入夜 / 天亮随 game-loop |
+| 死亡宣布（黎明宣布夜死、处决即刻） | `deathAnnounced { seat }` | public | **已具备**：处决与连锁由 `day/execution.ts` 逐条落账；黎明、白天命令与终局收场由 `engine/game-loop.ts` 对齐公开生死时补齐 |
+| 复活公开宣布 | `revivalAnnounced { seat }` | public | **已具备**：`engine/game-loop.ts` 在黎明、白天命令与终局收场对齐公开生死时补发 |
+| 处决公告、入夜 / 天亮 | `execution { seat }` 及其余阶段条目 | public | **已具备**：处决公告走白天总线；入夜 / 天亮由 `engine/game-loop.ts` 在迁移完成后落 `dawn` / `dusk` 条目 |
 | 登记裁定（可选） | `registration { ... }` | storyteller | 随 `perception/perceive-resolver.ts` 落地 |
 
 两点设计说明：
 
 - **死亡双轨**。死亡落实时管道只写一条 storyteller 条目（带机制 tags，说书人实时可见）；玩家的公开"死亡记录"由**宣布动作**另写一条 public 条目——夜里死了人，天亮宣布才对玩家可见。这样"日志显示新死亡"不会把夜里的死讯提前漏给查日志的玩家，与《染·钟楼谜团》"黎明宣布死亡"的信息结构一致。
 - **公开生死投影**。`projectGameView` 按完整日志顺序折叠 `public/deathAnnounced`、`public/revivalAnnounced`，开局座位默认存活；私密 `death` / `revival` 不改变公开标记。公告载荷的座位必须存在，否则抛 `GameProjectionError`。宣布死亡/复活的宿主必须写对应公告，仅改变 `Player.alive` 不会更新公开视图。
+- **公开生死对齐**。`engine/game-loop.ts` 在黎明、白天改生死的命令（公开声明 / 说书人下刀）之后以及终局收场时，从完整日志重放两类公开公告（开局全活）并与真相比较，只补差；因此宣布责任集中在宿主循环，插件不自己宣布。终局必须先对齐再封卷 —— 封卷只放宽日志可见性，不会替投影补座位标记。
 - **`learn` 自动记录**。引擎在拼 `PluginContext` 时包一层 `learn`：每次送达都追加一条 player(self) 条目，载荷就是 `LearnQuery` 原样。理由："玩家查看自己的行动"最完整的形态包含"收到过什么"，而逐个角色的插件手动 `log` 一定会漏；上下文构建是唯一咽喉点，一处包装全场生效。与状态修饰层（Architecture.md §7）的交互天然正确：醉酒/中毒玩家的 `learn` 被装饰器替换后，**实际送达的假信息**才是被记录的那条——对局日志记录"玩家视角发生了什么"，真假对照的真值时间线归 history。
 
 ### 2.4 写入面（二）：插件的 `ctx.log`
