@@ -890,9 +890,10 @@ const general: CharacterPlugin = {
 
 `engine/game-engine.ts` 的 `createGameEngine({ registry, gateway, random })` 返回一局一份的 `GameEngine`：`state` / `start(request)` / `dispatch(command)`。`gateway` 与 `random` 由房间层注入（设计上 `GameSession` 将同时持有引擎与等待管道，房间包尚未落地），core 不自己造随机源，也不接管待决策的持久化。
 
-- **初始化**：`start(request)` 把 `StartGameRequest` 交给 `assertValidSetup`。请求结构上就是 `SetupRequest`，开局校验沿用既定边界——不读取 `alignment`；座位按座位号排序后落进 `GameState.players`，阵营走 `initialAlignment`（显式值原样采用、不校验与团队一致）；`setup` 冻结旁观者可见性，位置固定为 `phase = 'night'` / `dayNumber = 0`，`status = 'running'` / `verdict = null` / `dayState` 清空 / 日志为空白卷，按座位建一份空的 `PluginState`。随后用同一份状态接出死亡管道、上下文工厂与主循环，再跑完首夜。重复 `start()` 抛 `GameEngineError`；校验失败时引擎仍未开局，可修正请求后重试。
+- **初始化**：`start(request)` 把 `StartGameRequest` 交给 `assertValidSetup`。请求结构上就是 `SetupRequest`，开局校验沿用既定边界——不读取 `alignment`；座位按座位号排序后落进 `GameState.players`，阵营走 `initialAlignment`（显式值原样采用、不校验与团队一致）；`setup` 冻结旁观者可见性，位置固定为 `phase = 'night'` / `dayNumber = 0`，`status = 'running'` / `verdict = null` / `dayState` 清空 / 日志为空白卷，按座位建一份空的 `PluginState`。随后用同一份状态接出死亡管道、上下文工厂与主循环，再跑完首夜。校验失败时状态尚未落地，引擎仍可修正请求后重试；重复 `start()` 抛 `GameEngineError`。
+- **开局生命周期**：门面持有 `idle → starting → running`，首夜失败落到 `failed`；`state` 是否存在不等于对局已可用。首夜可能在决策点挂起，期间 `state` 可读（宿主照常投影），但 `dispatch()` 一律拒绝 —— 半截首夜不能被当成跑完。首夜抛错时引擎标记 `failed`、补一次 `gateway.close()`（释放挂起的决策等待）并原样上抛；`GameState` 不伪造终局，保留下来只作诊断，该引擎不再接受命令或重开。重开须由房间层新建引擎与网关：网关一局一个，首夜已发出的决策点无法回滚。
 - **死亡管道与上下文的互引**：死亡管道需要 `buildContext`，上下文的 `ctx.kill` 又要回到 `submit`。初始化时先给管道一个指向后建工厂的闭包，再建工厂与主循环；构建期不触发任何钩子，因此没有循环依赖。
-- **`dispatch()`**：先 `assertCommand`（终局、操作者权限、白天专属、座位引用），再按 `type` 调主循环的对应方法；`nominate` 的操作者座位就是提名者，`publicClaim` 的操作者座位就是声明者。门面不排队、不重试，串行性与单写者由房间命令队列保证（ProjectStructure.md §15-3）。`start()` 之前调用抛 `GameEngineError`；命令层、阶段机、主循环、`day/` / `death/` 模块与插件的错误原样上抛，不在这里包装。
+- **`dispatch()`**：先 `assertCommand`（终局、操作者权限、白天专属、座位引用），再按 `type` 调主循环的对应方法；`nominate` 的操作者座位就是提名者，`publicClaim` 的操作者座位就是声明者。门面不排队、不重试，串行性与单写者由房间命令队列保证（ProjectStructure.md §15-3），`start()` 也应作为队列的首个操作。`start()` 之前、首夜未跑完（`starting`）与开局失败（`failed`）时调用都抛 `GameEngineError`；命令层、阶段机、主循环、`day/` / `death/` 模块与插件的错误原样上抛，不在这里包装。
 - **`CommandResult`**：`{ type, ended, verdict, checkpoints, logSeq, nomination? }`。`logSeq` 是本次命令写入日志的闭区间 `{ from, to }`（没有写日志时是 null），宿主可据此取增量日志；`checkpoints` 是本次跑过的胜负检查点；`nomination` 只在 `nominate` 上出现，携带完整的 `NominationOutcome`。本阶段没有 `view()`：宿主拿 `engine.state` 快照调用 `projectGameView` 投影，真相快照仍不得直接发给客户端。
 - **未包含**：领域事件流（`events/`）、`view()` 门面、待决策的持久化与重启对账（房间层职责）。
 
