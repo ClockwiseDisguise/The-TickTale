@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { readServerConfig } from '../src/config/env.js';
+
+describe('server configuration', () => {
+  it('defaults to in-memory storage for local development', () => {
+    expect(readServerConfig({})).toEqual({
+      storage: 'memory',
+      host: '127.0.0.1',
+      port: 3000,
+      sessionTtlMs: 7 * 24 * 60 * 60 * 1000,
+      sessionKeyPrefix: 'ticktale:session:',
+      cookieName: 'ticktale_session',
+      secureCookies: false,
+      corsOrigins: [],
+      authRateLimit: { max: 20, windowMs: 60_000 },
+      bodyLimitBytes: 16 * 1024,
+    });
+  });
+
+  it('selects database storage only with both connection URLs', () => {
+    const config = readServerConfig({
+      TICKTALE_STORAGE: 'database',
+      DATABASE_URL: 'postgres://ticktale:secret@127.0.0.1:5432/ticktale',
+      REDIS_URL: 'redis://127.0.0.1:6379',
+      TICKTALE_MIGRATE_ON_START: 'true',
+    });
+    expect(config.storage).toBe('database');
+    if (config.storage !== 'database') throw new Error('expected database storage');
+    expect(config.databaseUrl).toBe('postgres://ticktale:secret@127.0.0.1:5432/ticktale');
+    expect(config.redisUrl).toBe('redis://127.0.0.1:6379');
+    expect(config.migrateOnStart).toBe(true);
+
+    expect(() => readServerConfig({ TICKTALE_STORAGE: 'database' })).toThrow(/DATABASE_URL/);
+    expect(() => readServerConfig({
+      TICKTALE_STORAGE: 'database', DATABASE_URL: 'postgres://127.0.0.1/db',
+    })).toThrow(/REDIS_URL/);
+    expect(() => readServerConfig({
+      TICKTALE_STORAGE: 'database', DATABASE_URL: 'mysql://127.0.0.1/db', REDIS_URL: 'redis://127.0.0.1:6379',
+    })).toThrow(/DATABASE_URL/);
+    expect(() => readServerConfig({
+      TICKTALE_STORAGE: 'database', DATABASE_URL: 'postgres://127.0.0.1/db', REDIS_URL: 'http://127.0.0.1:6379',
+    })).toThrow(/REDIS_URL/);
+  });
+
+  it('selects the in-process pglite storage without connection URLs', () => {
+    const config = readServerConfig({ TICKTALE_STORAGE: 'pglite' });
+    if (config.storage !== 'pglite') throw new Error('expected pglite storage');
+    expect(config.dataDir).toBeUndefined();
+
+    const persisted = readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_PGLITE_DATA_DIR: ' ./.ticktale/pglite ' });
+    if (persisted.storage !== 'pglite') throw new Error('expected pglite storage');
+    expect(persisted.dataDir).toBe('./.ticktale/pglite');
+  });
+
+  it('parses an exact CORS origin allow list', () => {
+    expect(readServerConfig({
+      TICKTALE_CORS_ORIGIN: 'http://127.0.0.1:5173, https://ticktale.example',
+    }).corsOrigins).toEqual(['http://127.0.0.1:5173', 'https://ticktale.example']);
+    expect(() => readServerConfig({ TICKTALE_CORS_ORIGIN: 'http://127.0.0.1:5173/path' })).toThrow(/CORS_ORIGIN/);
+    expect(() => readServerConfig({ TICKTALE_CORS_ORIGIN: '127.0.0.1:5173' })).toThrow(/CORS_ORIGIN/);
+  });
+
+  it.each([
+    { TICKTALE_STORAGE: 'sqlite' }, { PORT: '0' }, { PORT: 'abc' },
+    { TICKTALE_SECURE_COOKIES: 'yes' }, { TICKTALE_COOKIE_NAME: 'bad name' },
+    { TICKTALE_SESSION_TTL_MS: '0' }, { TICKTALE_BODY_LIMIT_BYTES: '999' },
+    { TICKTALE_AUTH_RATE_LIMIT: '0' }, { TICKTALE_AUTH_RATE_WINDOW_MS: '10' },
+  ])('rejects invalid configuration: %j', (env) => {
+    expect(() => readServerConfig(env)).toThrow();
+  });
+});

@@ -401,7 +401,7 @@ function createAccounts(repository: AccountRepository, store: SessionStore) {
 
 `sessions.create(accountId)` 与按 id 修改资料的接口只供**可信服务端**调用，不可直接映射成允许客户端指定任意账号的路由。HTTP 组合根接线时负责请求体上限、登录/注册限流、HTTPS、安全 Cookie（HttpOnly / Secure / SameSite）、CSRF 与访问授权。后台清理过期会话由存储适配器执行；当前解析路径也会惰性删除失效记录。
 
-HTTP 宿主已落在 `apps/server`（见 §11）：通过 `TICKTALE_STORAGE=memory|database` 选择内存或数据库适配器，提供注册、登录、登出、当前账号、修改昵称与健康检查。前端接入、OAuth、密码重置和会话续期仍属后续；本轮不先造 Access/Refresh Token 双令牌流程。实现与测试记录见 [`2026-10-26.md`](./TaskLog/2026-10-26.md) 与 [`2026-10-30.md`](./TaskLog/2026-10-30.md)。
+HTTP 宿主已落在 `apps/server`（见 §11）：通过 `TICKTALE_STORAGE=memory|pglite|database` 选择内存、进程内 PGlite 或外部数据库适配器，提供注册、登录、登出、当前账号、修改昵称与健康检查。前端接入、OAuth、密码重置和会话续期仍属后续；本轮不先造 Access/Refresh Token 双令牌流程。实现与测试记录见 [`2026-10-26.md`](./TaskLog/2026-10-26.md) 与 [`2026-10-30.md`](./TaskLog/2026-10-30.md)。
 
 ## 8. `packages/history`：对局历史管理器
 
@@ -519,11 +519,13 @@ packages/persistence/
 
 内存适配器 `createInMemoryAccountRepository` / `createInMemorySessionStore` 与数据库适配器遵守同一端口契约：读写复制快照、用户名与令牌摘要原子判重、撞 id 抛错。它们只服务单进程开发与测试，重启即丢数据，不提供多节点一致性。
 
+`@ticktale/persistence/pglite` 提供进程内 WASM PostgreSQL 工厂：`createPgliteDatabase({ dataDir })` 不设置目录时用内存实例，设置后写入本地目录并在重启后保留；`migratePgliteDatabase` 复用生产同一份迁移。它不需要外部服务，SQL 方言与生产 PostgreSQL 一致，用于本机测试与单机演示；宿主仍按单进程使用。
+
 `createRedisSessionStore` 使用 Redis >= 6.2 的 `SET ... NX PXAT` 一次完成会话唯一写入与绝对到期设置；GET 不续期，DEL 幂等。存储内容只有令牌摘要与会话元数据；损坏 JSON、摘要不匹配、非法时间或意外响应会抛错，不能伪装成查无会话。默认键前缀为 `ticktale:session:`，宿主可按环境隔离。
 
 客户端入口为 `PostgresPool` / `createRedisClient`；连接配置、Redis error 监听、connect/close 与连接池关闭由宿主负责。`createPostgresDatabase(pool)` 只包装现有池，不读取环境变量。`db:generate` 生成迁移无需连接数据库；迁移 SQL 和元数据须与包一起交付。
 
-`@ticktale/persistence/testing` 提供独立 PGlite 实例，执行与生产相同的迁移和查询；默认测试不要求外部服务。Redis 命令边界测试验证参数、错误传播与存储格式；真实 Redis 集成测试仅在设置 `TICKTALE_TEST_REDIS_URL` 时运行，使用随机测试键前缀，不清空数据库。PostgreSQL 网络/TLS 与 Redis 实例连接仍需部署环境验收。
+`@ticktale/persistence/testing` 提供独立内存 PGlite 实例，执行与生产相同的迁移和查询；默认测试不要求外部服务。Redis 命令边界测试验证参数、错误传播与存储格式；真实 Redis 集成测试仅在设置 `TICKTALE_TEST_REDIS_URL` 时运行，使用随机测试键前缀，不清空数据库。PostgreSQL 网络/TLS 与 Redis 实例连接仍需部署环境验收。
 
 ```text
 packages/ui/src/{tokens,primitives,layout,feedback,icons}
@@ -604,12 +606,12 @@ apps/server/
    └─ contract/                    # 协议 schema 兼容性
 ```
 
-**账号 HTTP 首轮（已实现）**：`apps/server` 只装配已有领域能力，不重新实现账号规则。`src/config/env.ts` 解析并校验环境变量：`TICKTALE_STORAGE=memory`（默认）使用 `@ticktale/persistence` 的内存适配器；`database` 模式要求 `DATABASE_URL` 与 `REDIS_URL`，分别装配 PostgreSQL 账号仓库和 Redis 会话存储，只有 `TICKTALE_MIGRATE_ON_START=true` 时才在启动阶段执行迁移。内存模式重启丢数据，只用于本地开发。
+**账号 HTTP 首轮（已实现）**：`apps/server` 只装配已有领域能力，不重新实现账号规则。`src/config/env.ts` 解析并校验环境变量：`TICKTALE_STORAGE=memory`（默认）使用 `@ticktale/persistence` 的内存适配器；`pglite` 使用进程内 WASM PostgreSQL（`TICKTALE_PGLITE_DATA_DIR` 可写入本地目录并跨重启保留，不设置则为内存实例），会话仍用内存存储，启动时自动迁移；`database` 模式要求 `DATABASE_URL` 与 `REDIS_URL`，分别装配 PostgreSQL 账号仓库和 Redis 会话存储，只有 `TICKTALE_MIGRATE_ON_START=true` 时才在启动阶段执行迁移。memory 与 pglite 的重启行为不同：前者账号即丢，后者默认也丢（除非设置了数据目录）；两者都只用于本地开发与测试。
 
 - **路由**：`POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`GET /api/health`。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。
 - **会话**：登录令牌只写 HttpOnly / SameSite=Lax Cookie（`TICKTALE_SECURE_COOKIES=true` 时加 Secure），JSON 只返回 profile 与 expiresAt；登出按当前令牌撤销并清 Cookie，重复登出幂等。账号 id 只来自会话解析，不接受客户端传入。
 - **宿主边界**：JSON 请求体上限、登录/注册的每 IP 固定窗口限流（单进程内存计数，多实例需网关或 Redis 全局限流）、精确 Origin 白名单 CORS（允许携带 Cookie），以及 `nosniff` / `no-referrer` / `no-store` 响应头。领域错误按 `AccountError.code` 映射为协议稳定错误码；未知异常只回 `internal-error`，不泄漏 SQL、堆栈或凭据。
-- **运行**：`pnpm --filter @ticktale/server dev`（根目录 `pnpm dev:server`）。本轮实际文件为 `src/{main,app,logger}.ts`、`src/config/env.ts`、`src/composition/{container,services}.ts`、`src/http/{body,cookies,errors,rate-limit}.ts`；测试在 `test/{env,auth}.test.ts`。
+- **运行**：`pnpm --filter @ticktale/server dev`（根目录 `pnpm dev:server`）。本轮实际文件为 `src/{main,app,logger}.ts`、`src/config/env.ts`、`src/composition/{container,services}.ts`、`src/http/{body,cookies,errors,rate-limit}.ts`；测试在 `test/{env,auth,pglite}.test.ts`。本机无外部服务时用 `TICKTALE_STORAGE=pglite` 跑通真实 SQL 路径。
 
 ## 12. `apps/web`：前端
 

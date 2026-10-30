@@ -1,0 +1,243 @@
+import { createServer } from 'node:http';
+import { createInMemoryAccountRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import type { AppConfig } from '../src/app.js';
+import { createAccountServices } from '../src/composition/services.js';
+import type { Logger } from '../src/logger.js';
+
+const PASSWORD = 'CorrectHorseBatteryStaple1';
+const silentLogger: Logger = { info() {}, warn() {}, error() {} };
+
+interface TestServer {
+  readonly base: string;
+  close(): Promise<void>;
+}
+
+const running: TestServer[] = [];
+afterEach(async () => {
+  await Promise.all(running.splice(0).map((server) => server.close()));
+});
+
+async function startServer(overrides: Partial<AppConfig> = {}): Promise<TestServer> {
+  const services = createAccountServices(
+    createInMemoryAccountRepository(),
+    createInMemorySessionStore(),
+    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000 },
+  );
+  const server = createServer(createApp({
+    storage: 'memory',
+    cookieName: 'ticktale_session',
+    secureCookies: false,
+    corsOrigins: [],
+    bodyLimitBytes: 16 * 1024,
+    authRateLimit: { max: 1_000, windowMs: 60_000 },
+    ...overrides,
+    ...services,
+    logger: silentLogger,
+  }));
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('test server did not expose a TCP port');
+  const instance: TestServer = {
+    base: `http://127.0.0.1:${address.port}`,
+    async close() {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    },
+  };
+  running.push(instance);
+  return instance;
+}
+
+function post(base: string, path: string, body: unknown, headers: Record<string, string> = {}): Promise<Response> {
+  return fetch(`${base}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+function sessionCookie(response: Response): string {
+  const setCookie = response.headers.getSetCookie()[0];
+  if (!setCookie) throw new Error('response did not set a session cookie');
+  return setCookie.split(';')[0]!;
+}
+
+interface AccountBody { id: string; username: string; displayName: string }
+interface ErrorBody { error: { code: string } }
+interface LoginBody { profile: AccountBody; expiresAt: number }
+
+async function read<T>(response: Response): Promise<T> {
+  return await response.json() as T;
+}
+
+async function register(base: string, username = 'alice'): Promise<Response> {
+  return post(base, '/api/auth/register', { username, displayName: '爱丽丝', password: PASSWORD });
+}
+
+describe('account HTTP API', () => {
+  it('registers, logs in, reads and updates the profile, then logs out', async () => {
+    const server = await startServer();
+    const registered = await register(server.base);
+    expect(registered.status).toBe(201);
+    const profile = await read<AccountBody>(registered);
+    expect(profile).toMatchObject({ username: 'alice', displayName: '爱丽丝' });
+    expect(profile).not.toHaveProperty('passwordHash');
+
+    const duplicate = await register(server.base);
+    expect(duplicate.status).toBe(409);
+    expect((await read<ErrorBody>(duplicate)).error.code).toBe('username-taken');
+
+    const login = await post(server.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    expect(login.status).toBe(200);
+    const setCookie = login.headers.getSetCookie()[0]!;
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('SameSite=Lax');
+    expect(setCookie).not.toContain('Secure');
+    const cookie = sessionCookie(login);
+    const grant = await read<LoginBody>(login);
+    expect(grant.profile.id).toBe(profile.id);
+    expect(grant.expiresAt).toBeGreaterThan(Date.now());
+
+    const current = await fetch(`${server.base}/api/auth/me`, { headers: { cookie } });
+    expect(current.status).toBe(200);
+    expect((await read<AccountBody>(current)).id).toBe(profile.id);
+
+    const updated = await fetch(`${server.base}/api/accounts/me`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ displayName: '钟楼旅人' }),
+    });
+    expect(updated.status).toBe(200);
+    expect((await read<AccountBody>(updated)).displayName).toBe('钟楼旅人');
+
+    const logout = await fetch(`${server.base}/api/auth/logout`, { method: 'POST', headers: { cookie } });
+    expect(logout.status).toBe(200);
+    expect(await read<{ ok: boolean }>(logout)).toEqual({ ok: true });
+    expect(logout.headers.getSetCookie()[0]).toContain('Max-Age=0');
+
+    const revoked = await fetch(`${server.base}/api/auth/me`, { headers: { cookie } });
+    expect(revoked.status).toBe(401);
+    expect((await read<ErrorBody>(revoked)).error.code).toBe('unauthenticated');
+  });
+
+  it('returns the same error for an unknown account and a wrong password', async () => {
+    const server = await startServer();
+    await register(server.base);
+
+    const unknown = await post(server.base, '/api/auth/login', { username: 'nobody', password: PASSWORD });
+    expect(unknown.status).toBe(401);
+    expect((await read<ErrorBody>(unknown)).error.code).toBe('invalid-credentials');
+
+    const wrong = await post(server.base, '/api/auth/login', { username: 'alice', password: 'not-the-password' });
+    expect(wrong.status).toBe(401);
+    expect((await read<ErrorBody>(wrong)).error.code).toBe('invalid-credentials');
+  });
+
+  it('rejects malformed bodies, extra fields, wrong media types and oversized requests', async () => {
+    const server = await startServer({ bodyLimitBytes: 1_024 });
+
+    const malformed = await fetch(`${server.base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{',
+    });
+    expect(malformed.status).toBe(400);
+
+    const extra = await post(server.base, '/api/auth/register', {
+      username: 'alice', displayName: '爱丽丝', password: PASSWORD, role: 'admin',
+    });
+    expect(extra.status).toBe(400);
+
+    const media = await fetch(`${server.base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' },
+      body: 'hello',
+    });
+    expect(media.status).toBe(415);
+
+    const oversized = await post(server.base, '/api/auth/register', {
+      username: 'alice', displayName: '爱丽丝', password: 'x'.repeat(2_000),
+    });
+    expect(oversized.status).toBe(413);
+  });
+
+  it('enforces domain validation from accounts', async () => {
+    const server = await startServer();
+    const weak = await post(server.base, '/api/auth/register', {
+      username: 'alice', displayName: '爱丽丝', password: 'short',
+    });
+    expect(weak.status).toBe(400);
+    expect((await read<ErrorBody>(weak)).error.code).toBe('invalid-password');
+
+    const badName = await post(server.base, '/api/auth/register', {
+      username: '1alice', displayName: '爱丽丝', password: PASSWORD,
+    });
+    expect(badName.status).toBe(400);
+    expect((await read<ErrorBody>(badName)).error.code).toBe('invalid-username');
+  });
+
+  it('marks the cookie Secure when configured', async () => {
+    const server = await startServer({ secureCookies: true });
+    await register(server.base);
+    const login = await post(server.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    expect(login.headers.getSetCookie()[0]).toContain('Secure');
+  });
+
+  it('rate limits repeated authentication attempts', async () => {
+    const server = await startServer({ authRateLimit: { max: 1, windowMs: 60_000 } });
+    const first = await post(server.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    expect(first.status).toBe(401);
+    const limited = await post(server.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBeTruthy();
+    expect((await read<ErrorBody>(limited)).error.code).toBe('rate-limited');
+  });
+});
+
+describe('account HTTP API cross-origin access', () => {
+  it('answers preflight only for allowed origins', async () => {
+    const server = await startServer({ corsOrigins: ['http://127.0.0.1:5173'] });
+    const allowed = await fetch(`${server.base}/api/auth/login`, {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'http://127.0.0.1:5173',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type',
+      },
+    });
+    expect(allowed.status).toBe(204);
+    expect(allowed.headers.get('access-control-allow-origin')).toBe('http://127.0.0.1:5173');
+    expect(allowed.headers.get('access-control-allow-credentials')).toBe('true');
+
+    const denied = await fetch(`${server.base}/api/auth/login`, {
+      method: 'OPTIONS',
+      headers: { origin: 'http://evil.example', 'access-control-request-method': 'POST' },
+    });
+    expect(denied.status).toBe(204);
+    expect(denied.headers.get('access-control-allow-origin')).toBeNull();
+
+    const health = await fetch(`${server.base}/api/health`, { headers: { origin: 'http://127.0.0.1:5173' } });
+    expect(await read<{ ok: boolean; storage: string }>(health)).toEqual({ ok: true, storage: 'memory' });
+    expect(health.headers.get('access-control-allow-origin')).toBe('http://127.0.0.1:5173');
+  });
+
+  it('requires authentication for profile reads and writes', async () => {
+    const server = await startServer();
+    const me = await fetch(`${server.base}/api/auth/me`);
+    expect(me.status).toBe(401);
+    const patch = await fetch(`${server.base}/api/accounts/me`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ displayName: '无名氏' }),
+    });
+    expect(patch.status).toBe(401);
+  });
+});
