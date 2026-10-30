@@ -1,4 +1,5 @@
 import type { GameState } from '../domain/game-state.js';
+import { UNLIMITED_VOTES } from '../domain/player.js';
 import { statusOf } from '../domain/status.js';
 import type { GameLogEntry } from '../log/log-entry.js';
 import { visibleLogEntries } from '../log/log-view.js';
@@ -65,7 +66,7 @@ export function projectGameView(
           alive: player.alive,
           role: player.role,
           alignment: player.alignment,
-          votes: player.votes === Infinity ? 'unlimited' : player.votes,
+          votes: player.votes === UNLIMITED_VOTES ? 'unlimited' : player.votes,
           status: { drunk: status.drunk, poisoned: status.poisoned },
         };
       }),

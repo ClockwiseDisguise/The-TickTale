@@ -6,7 +6,7 @@ export interface StorytellerPlayerView extends PublicPlayerView {
   /** 说书人直接读取真相，不套登记。 */
   readonly role: RoleId;
   readonly alignment: Alignment;
-  /** JSON 中不发送 Infinity；unlimited 表示无限票。 */
+  /** 无限票统一编码为 'unlimited'，不把内部哨兵数值暴露给视图。 */
   readonly votes: number | 'unlimited';
   readonly status: {
     readonly drunk: boolean;

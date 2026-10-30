@@ -3,6 +3,7 @@ import { alivePlayers, findPlayer, isFirstNight } from '../src/domain/game-state
 import type { GameId } from '../src/domain/ids.js';
 import type { Phase } from '../src/domain/phase.js';
 import type { GameState } from '../src/domain/game-state.js';
+import { UNLIMITED_VOTES } from '../src/domain/player.js';
 import type { Player } from '../src/domain/player.js';
 import type { PlayerRef } from '../src/perception/player-ref.js';
 
@@ -12,7 +13,7 @@ function player(seat: number, overrides: Partial<Player> = {}): Player {
     role: 'washerwoman',
     alignment: 'good',
     alive: true,
-    votes: Infinity,
+    votes: UNLIMITED_VOTES,
     status: { layers: [] },
     ...overrides,
   };

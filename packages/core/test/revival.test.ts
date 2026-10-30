@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyDeath } from '../src/death/stages/apply-death.js';
+import { UNLIMITED_VOTES } from '../src/domain/player.js';
 import { runNight } from '../src/night/night-pipeline.js';
 import type { PlayerRef } from '../src/perception/player-ref.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
@@ -17,7 +18,7 @@ describe('revival', () => {
     await createRevivalActions(state).revive(ref(1, false));
 
     expect(state.players[0]!.alive).toBe(true);
-    expect(state.players[0]!.votes).toBe(Infinity);
+    expect(state.players[0]!.votes).toBe(UNLIMITED_VOTES);
     expect(state.log.entries).toEqual([
       {
         seq: 1,
@@ -81,7 +82,7 @@ describe('revival', () => {
     const player = testPlayer(1, { alive: false, votes: 0 });
 
     expect(applyRevival(player)).toBe(true);
-    expect(player.votes).toBe(Infinity);
+    expect(player.votes).toBe(UNLIMITED_VOTES);
     expect(applyRevival(player)).toBe(false);
     expect(applyDeath(player)).toBe(true);
     expect(player.alive).toBe(false);

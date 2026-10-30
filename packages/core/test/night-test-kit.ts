@@ -1,5 +1,6 @@
 import type { GameState } from '../src/domain/game-state.js';
 import type { GameId } from '../src/domain/ids.js';
+import { UNLIMITED_VOTES } from '../src/domain/player.js';
 import type { Player } from '../src/domain/player.js';
 import type { Phase } from '../src/domain/phase.js';
 import type { NightContext } from '../src/night/night-context.js';
@@ -23,7 +24,7 @@ export function testPlayer(seat: number, overrides: Partial<Player> = {}): Playe
     role: 'washerwoman',
     alignment: 'good',
     alive: true,
-    votes: Infinity,
+    votes: UNLIMITED_VOTES,
     status: { layers: [] },
     ...overrides,
   };

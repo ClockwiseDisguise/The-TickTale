@@ -3,6 +3,15 @@ import type { RoleId } from './role.js';
 import type { StatusState } from './status.js';
 
 /**
+ * 活人一侧的可用票数哨兵。
+ *
+ * 不用 `Infinity`：`GameState` 要能原样过 `JSON.stringify`，而 `Infinity`
+ * 会被序列化成 `null`，读回来票数语义就丢了。99999 远大于一局里可能出现的
+ * 计票数，语义上等同无限；死亡管道授予的一次性死人票仍然是 1。
+ */
+export const UNLIMITED_VOTES = 99999;
+
+/**
  * 一个座位的完整记录，里面写的是真的，只有服务端能看到。
  *
  * 真实角色和真实阵营只存在这里：插件拿到的只是不带真相的 `PlayerRef`，
@@ -42,10 +51,10 @@ export interface Player {
   /**
    * 还剩多少可用票（Architecture.md §5"死人票"）。
    *
-   * 开局是 `Infinity`：活人想投就投，不设上限。死亡管道落实死亡时置为
+   * 活人一侧是 `UNLIMITED_VOTES`：想投就投，不设上限。死亡管道落实死亡时置为
    * 1 —— 一次死亡获得一张一次性死人票，票被计数（指针经过定格、票在账）
    * 时才消耗，撤销不消耗，消耗逻辑归 `day/voting.ts`。复活时翻回
-   * `Infinity`，跟 `alive` 对称翻转；死人票的授予只发生在死亡管道这一处，
+   * `UNLIMITED_VOTES`，跟 `alive` 对称翻转；死人票的授予只发生在死亡管道这一处，
    * 所以"复活后再死重新获得"自动成立。
    */
   votes: number;

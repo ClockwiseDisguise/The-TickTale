@@ -3,6 +3,7 @@ import { createDeathResolver } from '../death/death-resolver.js';
 import type { DeathResolver } from '../death/death-resolver.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
+import { UNLIMITED_VOTES } from '../domain/player.js';
 import type { GameVerdict } from '../plugin/hooks.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { PluginState } from '../plugin/plugin-state.js';
@@ -235,7 +236,7 @@ function createInitialState(
         role: seat.role,
         alignment: initialAlignment(plugin!.team, seat.alignment),
         alive: true,
-        votes: Infinity,
+        votes: UNLIMITED_VOTES,
         status: { layers: [] },
       };
     });

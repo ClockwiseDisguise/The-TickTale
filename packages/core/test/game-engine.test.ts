@@ -5,6 +5,7 @@ import { createGameEngine, GameEngineError } from '../src/engine/game-engine.js'
 import type { GameEngine } from '../src/engine/game-engine.js';
 import type { StartGameRequest } from '../src/engine/game-options.js';
 import type { GameId } from '../src/domain/ids.js';
+import { UNLIMITED_VOTES } from '../src/domain/player.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import type { CharacterHooks } from '../src/plugin/hooks.js';
 import type { CharacterRegistry } from '../src/plugin/plugin-registry.js';
@@ -142,7 +143,8 @@ describe('game engine', () => {
       'evil',
       'evil',
     ]);
-    expect(state.players.every((entry) => entry.alive && entry.votes === Infinity)).toBe(true);
+    expect(state.players.every((entry) => entry.alive && entry.votes === UNLIMITED_VOTES)).toBe(true);
+    expect(JSON.parse(JSON.stringify(state)).players[0].votes).toBe(UNLIMITED_VOTES);
     expect(state.players.every((entry) => entry.status.layers.length === 0)).toBe(true);
     expect(state.setup).toEqual({ spectatorVisibility: 'storyteller' });
     expect(state.phase).toBe('night');

@@ -11,6 +11,7 @@ import {
 } from '../src/domain/status.js';
 import type { MaladyApplication } from '../src/domain/status.js';
 import type { MaladyLayer } from '../src/domain/status.js';
+import { UNLIMITED_VOTES } from '../src/domain/player.js';
 import type { Player } from '../src/domain/player.js';
 
 function player(seat: number, overrides: Partial<Player> = {}): Player {
@@ -19,7 +20,7 @@ function player(seat: number, overrides: Partial<Player> = {}): Player {
     role: 'washerwoman',
     alignment: 'good',
     alive: true,
-    votes: Infinity,
+    votes: UNLIMITED_VOTES,
     status: { layers: [] },
     ...overrides,
   };

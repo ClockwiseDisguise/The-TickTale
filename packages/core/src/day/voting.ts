@@ -1,6 +1,7 @@
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { DecisionId } from '../domain/ids.js';
+import { UNLIMITED_VOTES } from '../domain/player.js';
 import type { Player } from '../domain/player.js';
 import { appendLogEntry } from '../log/game-log.js';
 import type { PlayerRef } from '../perception/player-ref.js';
@@ -64,7 +65,7 @@ export interface VotingDeps {
  *
  * core 不见时钟、也不见投了又撤的翻转过程：房间层只在指针到达时注入
  * 定格结果，撤销与重投都发生在注入之前。定格在账的赞成票逐条公开落账，
- * 并按拍板在此刻消耗死者那张一次性票（`Infinity - 1` 仍是 `Infinity`，
+ * 并按拍板在此刻消耗死者那张一次性票（`UNLIMITED_VOTES` 哨兵不参与扣减，
  * 活人天然不消耗）。门槛的分母只数投票开始时还活着的人，死人票不改变
  * 门槛。
  *
@@ -140,7 +141,7 @@ export async function runVoting(
     if (!voter) {
       throw new VotingError(`no player occupies seat ${entry.seat}`);
     }
-    if (Number.isFinite(voter.votes)) {
+    if (voter.votes !== UNLIMITED_VOTES) {
       // 拍板：票被计数时才消耗，撤销发生在定格之前、不烧票。
       voter.votes -= 1;
     }
