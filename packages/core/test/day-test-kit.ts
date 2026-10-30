@@ -89,6 +89,7 @@ export function makeDayKit(
           tags: options?.tags ?? [],
         }),
       revive: async () => {},
+      changeRole: async () => {},
       applyMalady: async () => {
         throw new Error('applyMalady is not wired in the day test kit');
       },

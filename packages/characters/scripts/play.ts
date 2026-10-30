@@ -26,7 +26,8 @@ import {
  * 本地手玩入口：洗衣妇 / 图书管理员 / 调查员 / 投毒者 / 小恶魔凑成 5 人局。
  *
  * 说书人裁定由 `choosePlayer` 决策点开给终端，输入座位号完成选择；投毒者与
- * 小恶魔的选择在夜晚由对应座位的玩家回答。
+ * 小恶魔的选择在夜晚由对应座位的玩家回答。小恶魔自杀时，说书人会收到一条
+ * 挑接任爪牙的决策。
  */
 
 const TEAM_LABEL: Readonly<Record<Team, string>> = {
@@ -401,10 +402,7 @@ function createRepl(seed: number) {
         .map(([seat, label]) => `${seat}=${label}`)
         .join('  ')}`,
     );
-    console.log('首夜开始；输入 help 查看命令。');
-    console.log(
-      '注意：小恶魔自杀接任尚未接线，自杀会直接按恶魔死亡结算（见 Architecture.md §11）。\n',
-    );
+    console.log('首夜开始；输入 help 查看命令。\n');
     launch(
       'start',
       () => engine.start(startRequest(seed)),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type {
   Alignment,
+  DeathEvent,
   MaladyLayer,
   NightContext,
   PlayerRef,
@@ -12,15 +13,19 @@ import { imp, poisoner } from '../src/index.js';
 interface PlayerSpec {
   readonly seat: number;
   readonly alive: boolean;
+  readonly role?: RoleId;
+  readonly team?: Team;
 }
 
 interface Harness {
   readonly ctx: NightContext;
   readonly state: Record<string, unknown>;
   readonly chosen: readonly { prompt: string; candidates: readonly PlayerRef[] }[];
+  readonly decided: readonly { prompt: string; candidates: readonly PlayerRef[] }[];
   readonly applied: readonly { target: PlayerRef; layer: MaladyLayer }[];
   readonly released: readonly { target: PlayerRef; layer: MaladyLayer }[];
   readonly kills: readonly PlayerRef[];
+  readonly roleChanges: readonly { target: PlayerRef; role: RoleId }[];
   readonly layers: readonly MaladyLayer[];
 }
 
@@ -30,14 +35,18 @@ function makeHarness(options: {
   readonly team: Team;
   readonly alignment: Alignment;
   readonly answers: readonly number[];
+  readonly storytellerAnswers?: readonly number[];
   readonly players?: readonly PlayerSpec[];
 }): Harness {
   const answers = [...options.answers];
+  const storytellerAnswers = [...(options.storytellerAnswers ?? [])];
   const state: Record<string, unknown> = {};
   const chosen: { prompt: string; candidates: readonly PlayerRef[] }[] = [];
+  const decided: { prompt: string; candidates: readonly PlayerRef[] }[] = [];
   const applied: { target: PlayerRef; layer: MaladyLayer }[] = [];
   const released: { target: PlayerRef; layer: MaladyLayer }[] = [];
   const kills: PlayerRef[] = [];
+  const roleChanges: { target: PlayerRef; role: RoleId }[] = [];
   const layers: MaladyLayer[] = [];
   const players: readonly PlayerSpec[] = options.players ?? [
     { seat: 1, alive: true },
@@ -46,6 +55,16 @@ function makeHarness(options: {
     { seat: 4, alive: true },
     { seat: 5, alive: true },
   ];
+  const truthBySeat = new Map(
+    players.map((player) => [
+      player.seat,
+      {
+        role: player.role ?? 'washerwoman',
+        team: player.team ?? 'townsfolk',
+        alignment: (player.team ?? 'townsfolk') === 'townsfolk' ? 'good' : 'evil',
+      } as const,
+    ]),
+  );
 
   const ctx = {
     self: {
@@ -57,6 +76,30 @@ function makeHarness(options: {
     },
     players: players.map((player) => ({ seat: player.seat, alive: player.alive })),
     state,
+    query: {
+      truePerceive: async (target: PlayerRef) => {
+        const truth = truthBySeat.get(target.seat);
+        if (!truth) throw new Error(`no player at seat ${target.seat}`);
+        return { seat: target.seat, ...truth };
+      },
+    },
+    storyteller: {
+      decide: async (question: {
+        readonly type: string;
+        readonly prompt: string;
+        readonly candidates?: readonly PlayerRef[];
+        readonly count?: { readonly min: number; readonly max: number };
+      }) => {
+        if (question.type !== 'choosePlayer' || !question.candidates) {
+          throw new Error(`unexpected storyteller question ${question.type}`);
+        }
+        decided.push({ prompt: question.prompt, candidates: question.candidates });
+        const seat = storytellerAnswers.shift();
+        const target = question.candidates.find((player) => player.seat === seat);
+        if (!target) throw new Error(`seat ${String(seat)} is not a candidate`);
+        return [target];
+      },
+    },
     choose: {
       player: async (request: {
         readonly prompt: string;
@@ -91,9 +134,12 @@ function makeHarness(options: {
         chainTriggered: [],
       };
     },
+    changeRole: async (target: PlayerRef, role: RoleId) => {
+      roleChanges.push({ target, role });
+    },
   } as unknown as NightContext;
 
-  return { ctx, state, chosen, applied, released, kills, layers };
+  return { ctx, state, chosen, decided, applied, released, kills, roleChanges, layers };
 }
 
 function poisonerHarness(answers: readonly number[], players?: readonly PlayerSpec[]): Harness {
@@ -175,15 +221,28 @@ describe('投毒者', () => {
 });
 
 describe('小恶魔', () => {
-  function impHarness(answers: readonly number[]): Harness {
+  function impHarness(
+    answers: readonly number[],
+    overrides: {
+      readonly players?: readonly PlayerSpec[];
+      readonly storytellerAnswers?: readonly number[];
+    } = {},
+  ): Harness {
     return makeHarness({
       seat: 5,
       role: 'imp',
       team: 'demon',
       alignment: 'evil',
       answers,
+      ...overrides,
     });
   }
+
+  const selfKill: DeathEvent = {
+    player: { seat: 5, alive: false },
+    tags: ['demon-ability'],
+    sourceSeat: 5,
+  };
 
   it('只排在其他夜晚，首夜不行动', () => {
     expect(imp.order).toBe(154);
@@ -200,7 +259,7 @@ describe('小恶魔', () => {
     expect(harness.kills).toEqual([{ seat: 2, alive: true }]);
   });
 
-  it('候选是全部玩家，包含自己（自杀接任由后续核心能力决定）', async () => {
+  it('候选是全部玩家，包含自己（自杀接任走 onDeath）', async () => {
     const harness = impHarness([5]);
 
     await imp.hooks.onNight!(harness.ctx);
@@ -209,5 +268,67 @@ describe('小恶魔', () => {
       1, 2, 3, 4, 5,
     ]);
     expect(harness.kills).toEqual([{ seat: 5, alive: true }]);
+  });
+
+  it('自杀时由说书人从存活爪牙中挑一名接任，经 ctx.changeRole 换成小恶魔', async () => {
+    const harness = impHarness([], {
+      players: [
+        { seat: 1, alive: true, role: 'washerwoman', team: 'townsfolk' },
+        { seat: 2, alive: true, role: 'poisoner', team: 'minion' },
+        { seat: 3, alive: false, role: 'poisoner', team: 'minion' },
+        { seat: 4, alive: true, role: 'investigator', team: 'townsfolk' },
+        { seat: 5, alive: true, role: 'imp', team: 'demon' },
+      ],
+      storytellerAnswers: [2],
+    });
+
+    await imp.hooks.onDeath!(harness.ctx, selfKill);
+
+    // 候选只含真实阵营为爪牙的活人：死爪牙与镇民都不在其中。
+    expect(harness.decided).toHaveLength(1);
+    expect(harness.decided[0]?.prompt).toContain('小恶魔');
+    expect(harness.decided[0]?.candidates).toEqual([{ seat: 2, alive: true }]);
+    expect(harness.roleChanges).toEqual([
+      { target: { seat: 2, alive: true }, role: 'imp' },
+    ]);
+  });
+
+  it('没有存活的爪牙时直接结束，不开说书人决策点', async () => {
+    const harness = impHarness([], {
+      players: [
+        { seat: 1, alive: true, role: 'washerwoman', team: 'townsfolk' },
+        { seat: 2, alive: false, role: 'poisoner', team: 'minion' },
+        { seat: 5, alive: true, role: 'imp', team: 'demon' },
+      ],
+    });
+
+    await imp.hooks.onDeath!(harness.ctx, selfKill);
+
+    expect(harness.decided).toEqual([]);
+    expect(harness.roleChanges).toEqual([]);
+  });
+
+  it('处决与别的来源不触发接任', async () => {
+    const harness = impHarness([], {
+      players: [
+        { seat: 2, alive: true, role: 'poisoner', team: 'minion' },
+        { seat: 5, alive: true, role: 'imp', team: 'demon' },
+      ],
+      storytellerAnswers: [2],
+    });
+
+    await imp.hooks.onDeath!(harness.ctx, {
+      player: { seat: 5, alive: false },
+      tags: ['execution'],
+      sourceSeat: null,
+    });
+    await imp.hooks.onDeath!(harness.ctx, {
+      player: { seat: 5, alive: false },
+      tags: ['demon-ability'],
+      sourceSeat: 3,
+    });
+
+    expect(harness.decided).toEqual([]);
+    expect(harness.roleChanges).toEqual([]);
   });
 });

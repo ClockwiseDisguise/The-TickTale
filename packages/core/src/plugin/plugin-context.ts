@@ -141,6 +141,20 @@ export interface PluginContext {
   revive(target: PlayerRef): Promise<void>;
 
   /**
+   * 把一名玩家换成另一个角色（Architecture.md §4「换角色的宿主入口」）。
+   *
+   * 宿主经 `changePlayerRole` 落实：先用旧角色的上下文跑旧插件的
+   * `onAbilityLost`（`reason: 'roleChange'`），再改写 `Player.role`，
+   * 最后在夜晚里按新角色补排今晚还没到的行动。按座位一份的插件状态
+   * 沿用，不随角色重开（Architecture.md §11-2）。
+   *
+   * 谁有资格换、换成什么由调用方插件自己判断（信任模型与 `kill` 一致）。
+   * 空座位与未注册的角色照常抛 `RoleChangeError`；醉/毒拥有者的这次换角
+   * 由状态修饰层静默吞掉，机械失败仍上抛。
+   */
+  changeRole(target: PlayerRef, role: RoleId): Promise<void>;
+
+  /**
    * 给目标下一层病（醉酒/中毒）。病名从下手那一刻自己的阵营推出来
    * （好人下的是醉酒，坏人下的是中毒），层上记的也是自己的座位 ——
    * "谁下谁摘"。返回的层就是解除时的 handle：连同 target 一起记进

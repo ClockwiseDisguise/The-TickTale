@@ -82,6 +82,7 @@ function makeLoop(state: GameState, plugins: readonly CharacterPlugin[]): LoopHa
           tags: options?.tags ?? [],
         }),
       revive: async () => {},
+      changeRole: async () => {},
       applyMalady: async () => {
         throw new Error('applyMalady is not wired in the game loop test kit');
       },

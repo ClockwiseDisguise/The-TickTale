@@ -200,4 +200,39 @@ describe('最小可跑测试局', () => {
     expect(state.log.entries.filter((entry) => entry.type === 'death')).toEqual([]);
     expect(engine.state.phase).toBe('night');
   });
+
+  it('小恶魔自杀后由说书人挑一名爪牙接任，善良不会因恶魔全灭获胜', async () => {
+    const registry = createCharacterRegistry([...officialCharacters]);
+    const engine = createGameEngine({
+      registry,
+      gateway: createStubDecisionGateway([
+        ...firstNightAnswers,
+        [2], // 第二夜投毒者毒图书管理员
+        [5], // 第二夜小恶魔自杀
+        [4], // 说书人选择投毒者接任
+      ]),
+      random,
+    });
+
+    await engine.start(startRequest());
+    const state = engine.state;
+    await engine.dispatch({ type: 'enterDay', actor: broadcaster });
+    const night = await engine.dispatch({ type: 'enterNight', actor: broadcaster });
+
+    expect(night.ended).toBe(false);
+    expect(seatOf(state.players, 5).alive).toBe(false);
+    expect(seatOf(state.players, 4).role).toBe('imp');
+    expect(seatOf(state.players, 4).alive).toBe(true);
+    // 投毒者换角色走 onAbilityLost，当晚下的毒在下毒者失能时一并解除。
+    expect(seatOf(state.players, 2).status.layers).toEqual([]);
+
+    // 接任发生在同一夜的死亡结算里，新小恶魔不再重复行动。
+    expect(
+      state.log.entries.filter((entry) => entry.type === 'death'),
+    ).toHaveLength(1);
+
+    const dawn = await engine.dispatch({ type: 'enterDay', actor: broadcaster });
+    expect(dawn.ended).toBe(false);
+    expect(state.verdict).toBeNull();
+  });
 });

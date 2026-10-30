@@ -67,7 +67,7 @@ packages/core/
 │  │  ├─ phase-machine.ts          # 阶段迁移与不变量（已落地）：enterDayPhase / enterNightPhase 校验合法位置并推进 phase + dayNumber、清空 dayState；入夜前要求处决已结算；不跑结算 / 钩子 / 日志
 │  │  ├─ command.ts                # 命令面（已落地）：七条写命令的操作者 + 载荷联合、终局 / 权限 / 阶段 / 座位引用校验；dispatch 在 game-engine
 │  │  ├─ game-options.ts           # 开局设置（已落地）：GameOptions / StartGameRequest / 初始阵营默认值；座位可显式覆盖阵营
-│  │  └─ context.ts                # 生产版 PluginContext 工厂（Architecture.md §9「引擎接线」）：choose / storyteller / learn / kill / revive / query / log / 病操作 / 稳定决策 id / 按座位 PluginState
+│  │  └─ context.ts                # 生产版 PluginContext 工厂（Architecture.md §9「引擎接线」）：choose / storyteller / learn / kill / revive / changeRole / query / log / 病操作 / 稳定决策 id / 按座位 PluginState
 │  │
 │  ├─ domain/
 │  │  ├─ ids.ts                    # 品牌类型 AccountId / RoomId / GameId；局内身份即座位号（不设 PlayerId），AccountId 为跨包共享词汇，映射在大厅
@@ -143,7 +143,7 @@ packages/core/
 │  │  ├─ setup-composition.ts      # 所有入口共享的 5–15 人基础表，查询返回独立副本
 │  │  ├─ setup-character-rules.ts   # 独立的设置规则解释器：增减/选择/任意外来者、特殊配比、阵营和真实邻座，不硬编码角色 id
 │  │  ├─ win-condition.ts          # 基础胜负兜底（恶魔全灭 / 仅剩两人）+ 插件 winCondition 钩子的链式汇聚
-│  │  ├─ role-change.ts            # 换角色宿主入口（已落地）：旧角色 onAbilityLost → 改写 Player.role → 回调夜晚重排
+│  │  ├─ role-change.ts            # 换角色宿主入口（已落地）：旧角色 onAbilityLost → 改写 Player.role → 回调夜晚重排；插件面经 ctx.changeRole 调用
 │  │  ├─ traveler.ts
 │  │  └─ game-end.ts
 │  │
@@ -222,7 +222,7 @@ packages/characters/
 │  ├─ townsfolk/                   # 已落地：washerwoman.ts / librarian.ts / investigator.ts
 │  ├─ outsiders/
 │  ├─ minions/                     # 已落地：poisoner.ts（每夜选人中毒，onDusk / onAbilityLost 摘层）
-│  ├─ demons/                      # 已落地：imp.ts（其他夜晚选人击杀；自杀接任待接线）
+│  ├─ demons/                      # 已落地：imp.ts（其他夜晚选人击杀；自杀时由说书人挑存活爪牙 ctx.changeRole 接任）
 │  ├─ travelers/
 │  └─ fabled/
 ├─ scripts/
@@ -231,8 +231,8 @@ packages/characters/
    ├─ character-contract.test.ts   # id 唯一、钩子合法、行动值合法
    ├─ first-night-info.test.ts     # 共用流程的单元测试（候选 / 裁定 / 登记角色 / 顺序随机 / 缺席载荷）
    ├─ first-night-roles.test.ts    # 三个角色接真实夜晚管线与决策网关的集成测试
-   ├─ night-roles.test.ts          # 投毒者的下毒 / 摘层 / 失效清理与按座位状态；小恶魔的击杀动作
-   ├─ minimal-game.test.ts         # 5 人局整轮：中毒假信息 → 入夜解毒 → 夜杀 → 处决恶魔获胜；恶魔中毒击杀失效
+   ├─ night-roles.test.ts          # 投毒者的下毒 / 摘层 / 失效清理与按座位状态；小恶魔的击杀动作与自杀接任
+   ├─ minimal-game.test.ts         # 5 人局整轮：中毒假信息 → 入夜解毒 → 夜杀 → 处决恶魔获胜；恶魔中毒击杀失效；自杀接任后善良不因恶魔全灭获胜
    ├─ setup-modifiers.test.ts      # 用真实角色设置声明接入 core，逐角色验证配置语义
    └─ character-doc.test.ts        # 行动顺序表：文档表自身合法性 + 与已实现插件声明镜像比对
 ```

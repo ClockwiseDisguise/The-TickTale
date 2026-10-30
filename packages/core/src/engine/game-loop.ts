@@ -11,6 +11,8 @@ import type { GameState } from '../domain/game-state.js';
 import { appendLogEntry, sealLog } from '../log/game-log.js';
 import type { NightContextRequest } from '../night/night-pipeline.js';
 import { runNight } from '../night/night-pipeline.js';
+import { createNightScheduler } from '../night/night-scheduler.js';
+import type { NightScheduler } from '../night/night-scheduler.js';
 import type { GameVerdict, WinCheckTrigger } from '../plugin/hooks.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
@@ -72,6 +74,12 @@ export interface GameLoopDeps {
   readonly deathResolver: DeathResolver;
   /** 夜晚、白天与胜负判定共用的上下文工厂。 */
   readonly contexts: ContextFactory;
+  /**
+   * 一晚开跑时报告当晚的调度器，夜晚结束后报告 `null`。宿主靠它把
+   * `ctx.changeRole` 的换角补排接到 `NightScheduler.rescheduleAfterRoleChange`
+   * （Architecture.md §4）；不需要就别传。
+   */
+  readonly onNightScheduler?: (scheduler: NightScheduler | null) => void;
 }
 
 /**
@@ -103,20 +111,28 @@ export interface GameLoop {
 }
 
 export function createGameLoop(deps: GameLoopDeps): GameLoop {
-  const { state, registry, gateway, deathResolver, contexts } = deps;
+  const { state, registry, gateway, deathResolver, contexts, onNightScheduler } = deps;
   const bus = createDayBus(state, { registry, buildContext: contexts.buildContext });
 
   const isDemon = (request: NightContextRequest): boolean =>
     registry.get(request.role)?.team === 'demon';
 
   const runNightInternal = async (): Promise<void> => {
-    await runNight(state, {
-      registry,
-      buildContext: (request) =>
-        isDemon(request)
-          ? contexts.buildNightContext(request, { tags: ['demon-ability'] })
-          : contexts.buildNightContext(request),
-    });
+    // 自己建调度器再交给管线：宿主要在夜晚期间拿它做换角补排。
+    const scheduler = createNightScheduler(state, registry);
+    onNightScheduler?.(scheduler);
+    try {
+      await runNight(state, {
+        registry,
+        scheduler,
+        buildContext: (request) =>
+          isDemon(request)
+            ? contexts.buildNightContext(request, { tags: ['demon-ability'] })
+            : contexts.buildNightContext(request),
+      });
+    } finally {
+      onNightScheduler?.(null);
+    }
   };
 
   const checkpoint = async (trigger: WinCheckTrigger): Promise<WinCheckpoint> => {

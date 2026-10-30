@@ -276,6 +276,8 @@ async function runNight(state: GameState) {
 
 能力失效钩子照常套状态修饰层：旧角色醉/毒时钩子仍会跑，`releaseMalady` / `log` 这类记账动词照常生效。
 
+插件面的换角动词是 `ctx.changeRole(target, role)`（§9）：先校验角色已注册，再走上面三步。换角补行动需要**当晚**的调度器，而死亡触发等钩子里没有夜晚表——引擎在主循环跑夜时把当前 `NightScheduler` 交给上下文工厂，由工厂回调 `rescheduleAfterRoleChange`；夜晚之外换角，回调空转（新角色从下一夜起正常排）。小恶魔自杀接任即走这条路（§11-12）。
+
 **`ctx.night`（`NightControl`）**——只作用于当前夜晚，不跨夜：
 
 ```ts
@@ -304,7 +306,7 @@ ctx.night.insert(async (nightCtx) => {
 `packages/characters/src/minions/poisoner.ts` 与 `demons/imp.ts` 是第一批真正改状态的夜间动作：
 
 - **投毒者（58/58）**：`ctx.choose.player` 从 `ctx.players` 选目标（含死者，角色文本不限制存活），`ctx.applyMalady` 下一层；目标与层 handle 一起写进按座位的 `ctx.state.poison`。层的时效由插件自管：`onDusk` 摘上一夜那层（在下一次入夜前），`onAbilityLost`（死亡 / 换角）兜底清理；两处都要求幂等。中毒者当晚与随后白天的能力由状态修饰层接管（信息换假、改状态动词静默失效）。
-- **小恶魔（154）**：只有 `onNight`，首夜不行动；`ctx.choose.player` 选人后 `ctx.kill`，宿主自动给意图补 `demon-ability` 标签与座位来源。目标同样是全部玩家（含自己与死者）。**自杀接任尚未接线**：`changePlayerRole` 没有插件面入口，小恶魔自杀当前只按普通恶魔死亡结算，见 §11-12。
+- **小恶魔（154）**：只有 `onNight`，首夜不行动；`ctx.choose.player` 选人后 `ctx.kill`，宿主自动给意图补 `demon-ability` 标签与座位来源。目标同样是全部玩家（含自己与死者）。**自杀接任已接线（2026-10-30）**：`onDeath` 只在事件来源是自己且带 `demon-ability` 标签时接管（处决、说书人下刀不触发），经 `query.truePerceive` 筛出存活且**真身为爪牙**的玩家作候选——登记结果不参与，登记成爪牙的陌客不算、登记成镇民的间谍仍算——由说书人经 `ctx.storyteller.decide` 挑一名，再 `ctx.changeRole` 改成小恶魔；没有存活爪牙时不开决策点、无人接任，该局按恶魔全灭正常结算。
 
 两者都不在插件里判醉/毒：中毒的小恶魔照常选人，`kill` 由状态修饰层吞掉并回一个成功形状；被毒的投毒者拿到的是假层，`releaseMalady` 对不存在的层自然幂等。
 
@@ -556,6 +558,7 @@ function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C
       chainTriggered: [],
     }),
     revive: async () => {},
+    changeRole: async () => {}, // 静默 no-op；查无此座仍抛 RoleChangeError
     applyMalady: async () => ({
       // 假层：形状合法，但不进任何人的层栈。
       applierSeat: owner.seat,
@@ -583,7 +586,7 @@ function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C
 
 - **玩家不知道自己是酒鬼**（酒鬼角色本身）。所以装饰器必须完全透明：玩家看到的界面、得到的反馈都像是能力生效了，但实际结果被替换。`choose` 原样透传——选择本身照常发生，插件不会从"没被要求选择"察觉异常。
 - **说书人生成假信息**是核心机制。这需要说书人层（可以是 AI、可以是人）能理解"什么样的答案是合理的谎言"。
-- **管辖面 = 能力的效果面**，分三类：① **信息出口**——`learn` 的内容、`query.status` 的答案换成说书人的假信息；② **改状态的效果**——`kill` / `revive` / `applyMalady` / `purify` 静默失效，`night.insert` / `suppress` / `awaken` 也一并吞掉（调度增删补同样是能力效果）；③ **不需要询问玩家的判词**——`passive.deathImmunity` 不被询问、`hooks.onStatusQuery` / `onPerceiveQuery` 不运行。`perceive` / `truePerceive` / `trueStatus` / `candidates` 是插件内部计算的输入，普通醉/毒不在输入通道上造假（拦截能力留给认知覆盖，酒鬼的妄想由修饰层维持）；`releaseMalady` 与 `log` 是记账而非能力效果，照常生效。问不问说书人的取舍原则见 §8"与醉酒/中毒的关系"。
+- **管辖面 = 能力的效果面**，分三类：① **信息出口**——`learn` 的内容、`query.status` 的答案换成说书人的假信息；② **改状态的效果**——`kill` / `revive` / `changeRole` / `applyMalady` / `purify` 静默失效，`night.insert` / `suppress` / `awaken` 也一并吞掉（调度增删补同样是能力效果）；③ **不需要询问玩家的判词**——`passive.deathImmunity` 不被询问、`hooks.onStatusQuery` / `onPerceiveQuery` 不运行。`perceive` / `truePerceive` / `trueStatus` / `candidates` 是插件内部计算的输入，普通醉/毒不在输入通道上造假（拦截能力留给认知覆盖，酒鬼的妄想由修饰层维持）；`releaseMalady` 与 `log` 是记账而非能力效果，照常生效。问不问说书人的取舍原则见 §8"与醉酒/中毒的关系"。
 - **判词类能力为什么是"不询问"而不是"调用后丢掉结果"**：passive / onStatusQuery 的返回值直接被 core 消费，修饰层够不到；而且它们内部可能经 `ctx.query.status` 开决策点、经 `ctx.log` 留痕，调用本身就会给一条已经失效的能力留下痕迹。所以由 core 在消费点直接判病、不询问。
 - **保护状态**（僧侣 / 旅店老板 / 茶艺师）是**死亡结算管道的输入**（见第 6 节），但**不是上下文动词，也没有中央登记表**。三者都走 `passive.deathImmunity`：僧侣 / 旅店老板在夜间行动里把“今晚护了谁”记进自己的 `ctx.state`，阶段 1 自查 `intent.target` 是否在名单里；茶艺师直接按邻居关系判断。保护的生命周期由设置的插件自己管——`onDawn` / `onDusk` / `onAbilityLost` 里清自己的名单，核心不存 `until`、不需要 game-loop 到期清理。醉/毒时 `passive` 不被询问，保护自然不生效；说书人通过插件写入的行动日志了解谁受保护。
 - **醉酒和中毒的区别**：没有机制差别——同一套"能力失效 + 收到假信息"，唯一区别是**施加者阵营**：善良施加记为醉酒，邪恶施加记为中毒。数据层因此只有一套层数模型（见下），标签纯派生。
@@ -602,7 +605,7 @@ function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C
 
 - **`learn` 被替换**：真信息装进 `PlausibleLieRequest { seat, truth }` 发给 `ctx.storyteller.generatePlausibleLie`，编回来的假话过 `validateFakeInfo` 门槛后才经真 `learn` 送达。引擎接线（已落地）把 `generatePlausibleLie` 翻译成 DecisionGateway 的自由格式决策点（kind `'storyteller'`，`parse` 挂 `validateFakeInfo`），与 `decide` 同一条等待管道；门槛在修饰层送达前再验一道兜底——说书人实现绕开网关直接回答时，坏答案抛 `FakeInfoError` 变成响亮的错误，而不是送达玩家的"假话"。说书人要不要被问，由插件自己的控制流决定（条件不满足就不调 `learn`，自然不问）。
 - **`query.status` 的答案被替换**：应答链照常运转（登记层照旧应答，包括查自己），其结果只作说书人的参照；问题原样开成自由格式决策点（`schema` 挂 `fakeStatusSchema`），说书人参照真实状态编一条形状一致的假值，答案过门槛回来整体替换（§8 第 5 条已拍板）。机械失败（查无此座的 `StatusQueryError`）原样上抛，不在糊弄之列。被问者自己醉/毒时走另一条路：应答能力不生效，`status-resolver` 直接给真值，不进入本装饰器的假答案分支。
-- **`kill` / `revive` / `night.insert` / `night.suppress` / `night.awaken` 静默失效**：不碰死亡管道与夜晚调度表、不开决策点（成功反馈机械可造，§8 已拍板）。`kill` 返回与成功一致的假 `DeathOutcome`：目标存活时在死亡时间线上、无阻止者、无连锁；目标已死时为空 outcome —— 所有角色都可能对死者开刀（制造"无人死亡"的假象、避免玩家看起来假死），真管道对已死者是早退空操作（§6 阶段 3），假反馈不能凭空报一次死亡。查无此座照旧抛 `DeathPipelineError` / `RevivalError`，与 `applyMalady` 的 `StatusQueryError` 同属机械失败。`revive` 正常 resolve、不做任何事；夜间遥控的三个方法都变成空操作，连"时段已过 / 表已封"的机械失败也不抛——插件不该从遥控失败推断出自己病了。
+- **`kill` / `revive` / `changeRole` / `night.insert` / `night.suppress` / `night.awaken` 静默失效**：不碰死亡管道与夜晚调度表、不开决策点（成功反馈机械可造，§8 已拍板）。`kill` 返回与成功一致的假 `DeathOutcome`：目标存活时在死亡时间线上、无阻止者、无连锁；目标已死时为空 outcome —— 所有角色都可能对死者开刀（制造"无人死亡"的假象、避免玩家看起来假死），真管道对已死者是早退空操作（§6 阶段 3），假反馈不能凭空报一次死亡。查无此座照旧抛 `DeathPipelineError` / `RevivalError` / `RoleChangeError`，与 `applyMalady` 的 `StatusQueryError` 同属机械失败。`revive` 正常 resolve、不做任何事；`changeRole` 不改角色、不调旧角色 `onAbilityLost`、不通知宿主重排（未注册角色在病中无法校验，一并吞掉——插件不能从"没报错"推断出自己没病）；夜间遥控的三个方法都变成空操作，连"时段已过 / 表已封"的机械失败也不抛——插件不该从遥控失败推断出自己病了。
 - **透传的动词**：`perceive` / `truePerceive` / `trueStatus` / `candidates`（登记与真值是插件内部计算的输入，醉了的占卜师照样要有人登记成干扰项）；`ctx.storyteller.decide`（插件的裁定请求不是被替换的输出）；`log`（行动记录，不是能力输出）；`choose`（玩家的选择本身，照常发生）；`ctx.state`（插件记账，清理契约靠它）。
 - **病操作按"效果 / 记账"拆开（已拍板）**：`applyMalady` / `purify` 算能力效果，随静默失效一并吞掉——醉玩家下病不算数；`releaseMalady` 是层的时长与清理记账，不是能力效果，照常生效。清理契约跑在 `onDawn` / `onDusk` / `onAbilityLost` 上，而这些钩子拿到的是同一个被包装的上下文——拦掉 `releaseMalady` 会让醉着死掉或换角的施加者永远摘不掉自己的层。被吞的 `applyMalady` 返回形状合法的假层（`applierSeat` 记自己、阵营快照记当下），但不进任何人的层栈；插件之后在 `onAbilityLost` 里拿它解除时，`removeMalady` 按引用相等自然幂等。查无此座的机械失败照旧抛（`applyMalady` 抛 `StatusQueryError`，`kill` / `revive` 分别抛 `DeathPipelineError` / `RevivalError`；修饰层用 `ctx.players` 的座位表校验——它带权威生死，假 `kill` 靠它把已死目标折成空 outcome），不在糊弄之列。
 - **判词类效果由 core 在消费点跳过**：`collectPreventions` 不询问醉/毒的 `passive.deathImmunity`（茶艺师不保护、僧侣/旅店老板的保护也不生效、镇长不代死），`createStatusResolver` 对醉/毒的应答者直接回真相（醉僵王不登记成活人），`createPerceiveResolver` 对醉/毒的被查者直接回真相（醉陌客不再被当作邪恶）。不询问也不建上下文——判词钩子内部可能经 `ctx.query.status` 开决策点、经 `ctx.log` 留痕。
@@ -742,7 +745,7 @@ const recluse: CharacterPlugin = {
 4. **状态查询**（"他醉了吗/死了吗"一类）：`query.status` 走被问玩家插件的 `onStatusQuery` 应答——真值由宿主算好交给它，它返回的才是答案；未声明该钩子的角色透传真值（见 §7"状态的定义与查询"）。**被问玩家自己醉/毒时，`onStatusQuery` 不运行、直接回真值**——登记能力不生效（醉僵王不再登记成活人）。确需真值的第一方能力走 `trueStatus`（对称 `truePerceive`，登记应答不生效）。角色/阵营查询对称：被查者自己醉/毒时 `onPerceiveQuery` 不运行，`perceive` 直接回真相（醉陌客不再被当作邪恶）。
 5. **提问者醉/毒的状态查询**（已拍板）：`query.status` 的最终答案也被装饰器替换——问题原样开成说书人决策点，说书人参照真实状态生成一条形状一致的假值，应答链照常运转、其结果只作参照。`query.status` 本就是面向提问者的信息出口，醉/毒玩家的能力"查到了"就必须查到假象——包括查自己：醉玩家查自己也该查出"没醉"，认知自洽由此而来。`perceive` / `truePerceive` / `trueStatus` 不在此列：登记与真值是插件内部计算的输入（醉了的占卜师照样要有人登记成干扰项），糊弄只发生在对玩家的出口。
 
-装饰的取舍原则：**问不问说书人，取决于糊弄需不需要发明内容**——要发明内容的出口（`learn` 的假信息、`query.status` 的假答案）开成说书人决策点，走 §9 的等待管道；机械的失败（`kill` / `revive` / `applyMalady` / `purify` 静默吞掉、反馈与成功一致）装饰器自己造，不开决策点。醉/毒不改插件的执行路径，只改这几个动词的内容与效果——说书人要不要被问，由插件自己的控制流决定（条件不满足就不调 `learn`，说书人自然不被问）。
+装饰的取舍原则：**问不问说书人，取决于糊弄需不需要发明内容**——要发明内容的出口（`learn` 的假信息、`query.status` 的假答案）开成说书人决策点，走 §9 的等待管道；机械的失败（`kill` / `revive` / `changeRole` / `applyMalady` / `purify` 静默吞掉、反馈与成功一致）装饰器自己造，不开决策点。醉/毒不改插件的执行路径，只改这几个动词的内容与效果——说书人要不要被问，由插件自己的控制流决定（条件不满足就不调 `learn`，说书人自然不被问）。
 
 ### 首批信息角色（已落地）
 
@@ -778,7 +781,7 @@ const recluse: CharacterPlugin = {
 | 无神论者 | 说书人可以打破游戏规则 |
 | 炸弹人 | 一分钟之后被最多玩家指着的玩家死亡 |
 | 主谋 | 额外一天一夜的结算 |
-| 所有醉酒/中毒玩家 | 生成假信息（`learn`）；醉/毒提问者的状态查询同样由说书人给假答案；静默效果（`kill` / `revive` / 病操作 / 夜间遥控 / passive / 状态应答）直接不生效 |
+| 所有醉酒/中毒玩家 | 生成假信息（`learn`）；醉/毒提问者的状态查询同样由说书人给假答案；静默效果（`kill` / `revive` / 换角 / 病操作 / 夜间遥控 / passive / 状态应答）直接不生效 |
 | 间谍 / 陌客 | 每次被能力查询时，是否登记成其他角色或阵营（被查者 `onPerceiveQuery` 决定；需要裁定就问说书人） |
 | 占卜师干扰项 | 固定登记为恶魔，且只对占卜师的能力生效（查询者插件自己覆盖，不问说书人） |
 
@@ -846,6 +849,7 @@ type StorytellerQuestion<T> =
 - **`log`**：`appendLogEntry`；`self` 映成 `{ scope: 'player', seat: self.seat }`，`public` / `storyteller` 原样。
 - **`kill`**：`deathResolver.submit`，默认 `sourceSeat = self.seat`，标签为宿主注入的行动者标签与插件 `KillOptions.tags` 的并集；插件显式给 `sourceSeat` 时覆盖（代死）。`revive` 接 `createRevivalActions`，夜晚把 `onRevived` 接到 `NightControl.awaken`。
 - **病操作**：`applyMalady` / `releaseMalady` / `purify` 接 `createMaladyActions`。
+- **`changeRole`**：先按注册表校验新角色（未注册抛 `RoleChangeError`，不改任何状态），再走 `changePlayerRole`——旧角色 `onAbilityLost({ reason: 'roleChange' })` → 改写 `Player.role` → 回调 `onRoleChanged`。引擎把回调接到**当前夜**的 `NightScheduler.rescheduleAfterRoleChange`（主循环跑夜时登记，夜外为空操作）。
 - **`state`**：按座位一份的 `PluginState`，换角色沿用同一个对象（§11-2）；工厂只负责取，不负责开新容器。
 - **决策 id**：工厂为每条决策生成局内稳定 id（不以网关自增计数为准），重启重放才能与持久化的待决策重新对上（§15 约束 8）。
 - **`night`**：只有夜晚由调度器注入真正的 `NightControl`；白天 / 死亡 / 换角入口不持有当晚的表，工厂给空操作实现，插件在那些钩子里调它是无事发生。
@@ -1014,7 +1018,7 @@ const general: CharacterPlugin = {
   - 阶段 1：无阻止修饰（小恶魔没有免疫）
   - 阶段 2：仲裁 → 执行
   - 阶段 3：P4 标记为死亡
-  - 阶段 4：无"死亡时"能力（小恶魔没有）
+  - 阶段 4：调用小恶魔的 `onDeath`，但本次来源是处决、不带 `demon-ability` 标签，不触发自杀接任（§11-12）
   - 阶段 5：无连锁
 - 游戏结束检查：先由插件胜负钩子判定（链式改写）；无结论时按基础规则兜底 —— 恶魔全部死亡 → 善良阵营获胜。
 
@@ -1077,7 +1081,7 @@ const general: CharacterPlugin = {
 
 11. **洗衣妇在无其他镇民时的信息（待拍板）**：图书管理员 / 调查员的角色文本写了"或者得知没有外来者 / 爪牙在场"，洗衣妇没有对应分支。当前共用流程统一给出 `noTownsfolk`；官方规则的做法是改为展示洗衣妇本人与另一名玩家。只有洗衣妇一名镇民、且无其他玩家被登记为镇民时（如需削减镇民的设置调整）才会触发，需决定沿用 `noTownsfolk` 还是按官方展示本人。
 
-12. **小恶魔自杀接任（待拍板 / 待接线）**：角色文本是"如果你以这种方式自杀，一名爪牙会变成小恶魔"。`rules/role-change.ts` 的 `changePlayerRole` 与 `NightScheduler.rescheduleAfterRoleChange` 已在 core 内部就绪，但插件面没有换角动词，小恶魔插件拿不到"把某名爪牙改成小恶魔"的入口，当前实现下自杀会直接按恶魔死亡结算（善良获胜）。接线前需决定：暴露 `ctx.changeRole`（由插件挑爪牙，说书人裁定落入该插件的决策点）还是由引擎在恶魔死亡意图带 `demon-ability` 且来源为自身时统一做接任；本局唯一爪牙 / 多个爪牙 / 爪牙已死等边界也一并拍板。
+12. **小恶魔自杀接任（已拍板 / 已接线 2026-10-30）**：采用**插件面 `ctx.changeRole(target, role)`** 方案——规则语义留在小恶魔插件里，引擎不为"某类恶魔"内置接任逻辑。角色文本是"如果你以这种方式自杀，一名爪牙会变成小恶魔"：小恶魔 `onDeath` 在事件来源为自己、且带 `demon-ability` 标签时接管（处决 / 说书人下刀不触发）；候选经 `query.truePerceive` 筛出**存活且真身为爪牙**的玩家（登记结果不参与：登记成爪牙的陌客不算，登记成镇民的间谍仍算），由说书人在该插件开出的 `choosePlayer` 决策点里挑一名；`ctx.changeRole` 完成旧角色收尾与改写后，`NightScheduler` 按新角色重排——接任发生在同一夜的死亡结算里，154 槽已过，新小恶魔当晚不再行动。本局没有存活爪牙时不开决策点、无人接任，该局按恶魔全灭正常结算（善良获胜），不为接任留例外。`changeRole` 在状态修饰层里属静默效果，醉/毒的拥有者换角不生效（机械失败照抛，见 §7）。
 
 ---
 

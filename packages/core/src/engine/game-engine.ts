@@ -4,6 +4,7 @@ import type { DeathResolver } from '../death/death-resolver.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import { UNLIMITED_VOTES } from '../domain/player.js';
+import type { NightScheduler } from '../night/night-scheduler.js';
 import type { GameVerdict } from '../plugin/hooks.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { PluginState } from '../plugin/plugin-state.js';
@@ -142,6 +143,9 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     // `ctx.kill` 又要回到管道。构建期不触发任何钩子，所以先挂一个闭包，
     // 等工厂建好后再由它读到真正的实例。
     let contexts!: ContextFactory;
+    // 夜晚期间由主循环挂上当天的调度器；`ctx.changeRole` 在夜里换角后
+    // 据此补排新角色的行动（Architecture.md §4）。
+    let activeNightScheduler: NightScheduler | null = null;
     const deathResolver: DeathResolver = createDeathResolver(created, {
       registry,
       buildContext: (player) => contexts.buildContext(player),
@@ -153,6 +157,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       random,
       deathResolver,
       pluginStates,
+      onRoleChanged: (seat) => activeNightScheduler?.rescheduleAfterRoleChange(seat),
     });
 
     const gameLoop = createGameLoop({
@@ -161,6 +166,9 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       gateway,
       deathResolver,
       contexts,
+      onNightScheduler: (scheduler) => {
+        activeNightScheduler = scheduler;
+      },
     });
 
     // 首夜可能在决策点挂起：状态先就位，宿主等待期间仍能读到已初始化的

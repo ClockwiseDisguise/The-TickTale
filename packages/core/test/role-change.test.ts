@@ -65,6 +65,7 @@ function contextBuilder(state: GameState): {
         throw new Error('kill is not wired in this fixture');
       },
       revive: async () => {},
+      changeRole: async () => {},
       ...createMaladyActions(state, self),
     };
   };

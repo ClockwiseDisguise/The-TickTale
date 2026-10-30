@@ -56,6 +56,7 @@ function dayHarness(state: GameState, plugins: readonly CharacterPlugin[]): DayH
         throw new Error('kill is not wired in the day test kit');
       },
       revive: async () => {},
+      changeRole: async () => {},
       applyMalady: async () => {
         throw new Error('applyMalady is not wired in the day test kit');
       },
