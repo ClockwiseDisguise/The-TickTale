@@ -1,0 +1,128 @@
+{
+  "id": "9f6b1a67-1b61-419b-9cae-c4d2f666bf2f",
+  "prevId": "a77a7fee-698f-4d89-aa47-40246f2b262c",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.accounts": {
+      "name": "accounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "username": {
+          "name": "username",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "varchar(254)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "avatar": {
+          "name": "avatar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "accounts_username_unique": {
+          "name": "accounts_username_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "username"
+          ]
+        },
+        "accounts_email_unique": {
+          "name": "accounts_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "accounts_id_nonempty": {
+          "name": "accounts_id_nonempty",
+          "value": "length(\"accounts\".\"id\") > 0"
+        },
+        "accounts_username_canonical": {
+          "name": "accounts_username_canonical",
+          "value": "\"accounts\".\"username\" ~ '^[a-z][a-z0-9_]{2,31}$'"
+        },
+        "accounts_email_canonical": {
+          "name": "accounts_email_canonical",
+          "value": "\"accounts\".\"email\" = lower(\"accounts\".\"email\") and char_length(\"accounts\".\"email\") between 3 and 254"
+        },
+        "accounts_display_name_length": {
+          "name": "accounts_display_name_length",
+          "value": "char_length(\"accounts\".\"display_name\") between 1 and 24"
+        },
+        "accounts_avatar_format": {
+          "name": "accounts_avatar_format",
+          "value": "\"accounts\".\"avatar\" is null or (\"accounts\".\"avatar\" ~ ('^data:image/(png|jpeg|gif|webp)' || chr(59) || 'base64,[A-Za-z0-9+/]+={0,2}$') and char_length(\"accounts\".\"avatar\") <= 2800000)"
+        },
+        "accounts_password_hash_nonempty": {
+          "name": "accounts_password_hash_nonempty",
+          "value": "length(\"accounts\".\"password_hash\") > 0"
+        },
+        "accounts_status_valid": {
+          "name": "accounts_status_valid",
+          "value": "\"accounts\".\"status\" in ('active', 'disabled')"
+        },
+        "accounts_created_at_safe": {
+          "name": "accounts_created_at_safe",
+          "value": "\"accounts\".\"created_at\" between 0 and 9007199254740991"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

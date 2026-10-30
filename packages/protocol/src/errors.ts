@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** 对外稳定码；底层异常、SQL、堆栈和存储载荷不作为 details 穿透。 */
 export const apiErrorCodeSchema = z.enum([
   'invalid-request', 'unauthenticated', 'forbidden', 'rate-limited', 'internal-error',
-  'invalid-username', 'invalid-email', 'invalid-display-name', 'invalid-password', 'username-taken', 'email-taken',
+  'invalid-username', 'invalid-email', 'invalid-display-name', 'invalid-password', 'invalid-avatar', 'username-taken', 'email-taken',
   'invalid-credentials', 'account-unavailable',
   'invalid-room', 'room-not-found', 'room-closed', 'not-member', 'room-full', 'banned',
   'invalid-seat', 'seat-occupied', 'role-conflict', 'must-transfer-host',

@@ -14,6 +14,7 @@ export type {
 } from './ports.js';
 export { createPasswordHasher } from './auth/password.js';
 export { createSessionTokens } from './auth/token.js';
+export { MAX_AVATAR_BYTES } from './policies/avatar.js';
 export { createSessionService } from './session/session-service.js';
 export type { SessionService, SessionServiceDeps } from './session/session-service.js';
 export type { SessionGrant, SessionRecord } from './session/session.js';

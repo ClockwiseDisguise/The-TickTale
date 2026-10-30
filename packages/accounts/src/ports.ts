@@ -23,6 +23,10 @@ export interface AccountRepository {
    * undefined。不能整条覆盖，否则会抹掉并发的停用或密码变更。
    */
   updateDisplayName(id: AccountId, displayName: string): Promise<Account | undefined>;
+  /**
+   * 原子地只更新 active 账号的头像；语义与 updateDisplayName 相同，不能整条覆盖。
+   */
+  updateAvatar(id: AccountId, avatar: string): Promise<Account | undefined>;
 }
 
 export interface SessionStore {

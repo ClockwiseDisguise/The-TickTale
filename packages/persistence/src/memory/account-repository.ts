@@ -37,5 +37,12 @@ export function createInMemoryAccountRepository(): AccountRepository {
       byId.set(id, updated);
       return { ...updated };
     },
+    async updateAvatar(id, avatar) {
+      const account = byId.get(id);
+      if (!account || account.status !== 'active') return undefined;
+      const updated: Account = { ...account, avatar };
+      byId.set(id, updated);
+      return { ...updated };
+    },
   };
 }

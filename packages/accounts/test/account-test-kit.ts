@@ -39,6 +39,13 @@ export function createAccountTestKit() {
       accountRows.set(id, updated);
       return { ...updated };
     },
+    async updateAvatar(id, avatar) {
+      const record = accountRows.get(id);
+      if (!record || record.status !== 'active') return undefined;
+      const updated = { ...record, avatar };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
   };
   const store: SessionStore = {
     async find(tokenHash) {
@@ -77,6 +84,7 @@ export function createAccountTestKit() {
         username: 'alice',
         email: 'alice@gmail.com',
         displayName: '爱丽丝',
+        avatar: null,
         passwordHash: 'unused-by-session-tests',
         status: 'active',
         createdAt: 1000,

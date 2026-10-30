@@ -10,6 +10,8 @@ interface BaseServerConfig {
   readonly corsOrigins: readonly string[];
   readonly authRateLimit: { readonly max: number; readonly windowMs: number };
   readonly bodyLimitBytes: number;
+  /** 头像 Data URL 比普通 JSON 大，单独放开；解码后的图片上限由 accounts 裁定。 */
+  readonly avatarBodyLimitBytes: number;
 }
 
 export interface MemoryServerConfig extends BaseServerConfig {
@@ -56,6 +58,9 @@ export function readServerConfig(env: Env = process.env): ServerConfig {
       windowMs: readInteger(env, 'TICKTALE_AUTH_RATE_WINDOW_MS', 60_000, 1_000, 3_600_000),
     },
     bodyLimitBytes: readInteger(env, 'TICKTALE_BODY_LIMIT_BYTES', 16 * 1024, 1_024, 1024 * 1024),
+    avatarBodyLimitBytes: readInteger(
+      env, 'TICKTALE_AVATAR_BODY_LIMIT_BYTES', 3 * 1024 * 1024, 64 * 1024, 8 * 1024 * 1024,
+    ),
   };
 
   if (storage === 'memory') return { ...base, storage };

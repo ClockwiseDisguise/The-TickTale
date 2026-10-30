@@ -25,6 +25,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       secureCookies: config.secureCookies,
       corsOrigins: config.corsOrigins,
       bodyLimitBytes: config.bodyLimitBytes,
+      avatarBodyLimitBytes: config.avatarBodyLimitBytes,
       authRateLimit: config.authRateLimit,
       accounts: container.accounts,
       sessions: container.sessions,

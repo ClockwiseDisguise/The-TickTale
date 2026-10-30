@@ -13,6 +13,7 @@ async function main(): Promise<void> {
     secureCookies: config.secureCookies,
     corsOrigins: config.corsOrigins,
     bodyLimitBytes: config.bodyLimitBytes,
+    avatarBodyLimitBytes: config.avatarBodyLimitBytes,
     authRateLimit: config.authRateLimit,
     accounts: container.accounts,
     sessions: container.sessions,

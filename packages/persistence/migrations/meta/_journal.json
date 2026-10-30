@@ -15,6 +15,13 @@
       "when": 1793368432353,
       "tag": "0001_account_email",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793372971532,
+      "tag": "0002_account_avatar",
+      "breakpoints": true
     }
   ]
 }

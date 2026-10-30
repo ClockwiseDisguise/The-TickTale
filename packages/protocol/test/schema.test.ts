@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as protocol from '../src/index.js';
 
-const profile = { id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', createdAt: 1000 };
+const profile = {
+  id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
+  avatar: null, createdAt: 1000,
+};
 const room = {
   id: 'room-1', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storytellerId: 'account-1',
   seatCount: 2, memberLimit: 4, spectatorVisibility: 'public', version: 0, createdAt: 1000, updatedAt: 1000,
@@ -19,6 +22,9 @@ describe('account contracts', () => {
     expect(protocol.registerRequestSchema.parse(input)).toEqual(input);
     expect(protocol.loginRequestSchema.parse({ username: 'alice', password: 'legacy' })).toEqual({ username: 'alice', password: 'legacy' });
     expect(protocol.updateDisplayNameRequestSchema.parse({ displayName: '新昵称' })).toEqual({ displayName: '新昵称' });
+    const avatar = 'data:image/webp;base64,UklGRiQAAABXRUJQ';
+    expect(protocol.updateAvatarRequestSchema.parse({ avatar })).toEqual({ avatar });
+    expect(protocol.accountProfileSchema.parse({ ...profile, avatar })).toEqual({ ...profile, avatar });
   });
 
   it('rejects forged identity fields and unbounded credentials', () => {
@@ -28,6 +34,11 @@ describe('account contracts', () => {
     expect(protocol.registerRequestSchema.safeParse({ username: 'alice', displayName: '爱丽丝', password: 'password' }).success).toBe(false);
     expect(protocol.loginRequestSchema.safeParse({ username: 'alice', password: 'a'.repeat(257) }).success).toBe(false);
     expect(protocol.updateDisplayNameRequestSchema.safeParse({ id: 'victim', displayName: '改名' }).success).toBe(false);
+    expect(protocol.updateAvatarRequestSchema.safeParse({ avatar: 'data:image/svg+xml;base64,AAAA' }).success).toBe(false);
+    expect(protocol.updateAvatarRequestSchema.safeParse({ avatar: 'data:image/png;base64,AAAA', id: 'victim' }).success).toBe(false);
+    expect(protocol.updateAvatarRequestSchema.safeParse({
+      avatar: `data:image/png;base64,${'A'.repeat(protocol.AVATAR_DATA_URL_MAX_LENGTH)}`,
+    }).success).toBe(false);
   });
 
   it('only accepts public profile fields and excludes bearer tokens from JSON login responses', () => {
@@ -37,6 +48,7 @@ describe('account contracts', () => {
     for (const extra of [{ passwordHash: 'secret' }, { password: 'secret' }, { status: 'disabled' }]) {
       expect(protocol.accountProfileSchema.safeParse({ ...profile, ...extra }).success).toBe(false);
     }
+    expect(protocol.accountProfileSchema.safeParse({ ...profile, avatar: 'data:image/svg+xml;base64,AAAA' }).success).toBe(false);
     expect(protocol.loginResponseSchema.safeParse({ ...login, token: 'secret' }).success).toBe(false);
   });
 });

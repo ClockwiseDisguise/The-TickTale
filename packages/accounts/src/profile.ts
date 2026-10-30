@@ -7,6 +7,7 @@ export interface AccountProfile {
   readonly username: string;
   readonly email: string;
   readonly displayName: string;
+  readonly avatar: string | null;
   readonly createdAt: number;
 }
 
@@ -17,6 +18,7 @@ export function accountProfile(account: Account): AccountProfile {
     username: account.username,
     email: account.email,
     displayName: account.displayName,
+    avatar: account.avatar,
     createdAt: account.createdAt,
   };
 }

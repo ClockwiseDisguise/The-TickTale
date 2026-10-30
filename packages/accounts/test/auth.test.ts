@@ -9,7 +9,7 @@ describe('account service', () => {
     const kit = createAccountTestKit();
     const profile = await kit.accounts.register(registration);
     expect(profile).toEqual({
-      id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', createdAt: 1000,
+      id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', avatar: null, createdAt: 1000,
     });
     const stored = kit.accountRows.get(profile.id)!;
     expect(stored.status).toBe('active');

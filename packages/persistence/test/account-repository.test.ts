@@ -6,8 +6,9 @@ import { createPgliteTestDatabase, migratePgliteTestDatabase } from '../src/test
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  passwordHash: '$argon2id$fixture', status: 'active', createdAt: 1000,
+  avatar: null, passwordHash: '$argon2id$fixture', status: 'active', createdAt: 1000,
 };
+const avatar = 'data:image/png;base64,iVBORw0KGgo=';
 
 describe('PostgreSQL account repository', () => {
   let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
@@ -71,6 +72,16 @@ describe('PostgreSQL account repository', () => {
     expect(await repository.updateDisplayName('missing' as AccountId, '昵称')).toBeUndefined();
   });
 
+  it('updates only the avatar of an active account', async () => {
+    const repository = createPostgresAccountRepository(database.db);
+    await repository.insert(alice);
+    expect(await repository.updateAvatar(alice.id, avatar)).toEqual({ ...alice, avatar });
+    await database.client.query('UPDATE accounts SET status = $1 WHERE id = $2', ['disabled', alice.id]);
+    expect(await repository.updateAvatar(alice.id, avatar)).toBeUndefined();
+    expect(await repository.findById(alice.id)).toEqual({ ...alice, avatar, status: 'disabled' });
+    expect(await repository.updateAvatar('missing' as AccountId, avatar)).toBeUndefined();
+  });
+
   it('does not run an already applied migration again or lose existing data', async () => {
     const repository = createPostgresAccountRepository(database.db);
     await repository.insert(alice);
@@ -81,6 +92,7 @@ describe('PostgreSQL account repository', () => {
   it.each([
     { username: 'ALICE' }, { email: 'ALICE@GMAIL.COM' }, { email: '' },
     { createdAt: -1 }, { status: 'unknown' }, { displayName: '' },
+    { avatar: 'not-a-data-url' }, { avatar: 'data:image/svg+xml;base64,AAAA' },
   ])('enforces storage constraints: %j', async (change) => {
     const repository = createPostgresAccountRepository(database.db);
     await expect(repository.insert({ ...alice, ...change } as Account)).rejects.toThrow();

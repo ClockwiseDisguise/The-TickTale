@@ -7,6 +7,9 @@ import { createAccountServices } from '../src/composition/services.js';
 import type { Logger } from '../src/logger.js';
 
 const PASSWORD = 'CorrectHorseBatteryStaple1';
+const PNG_AVATAR = `data:image/png;base64,${Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x00,
+]).toString('base64')}`;
 const silentLogger: Logger = { info() {}, warn() {}, error() {} };
 
 interface TestServer {
@@ -31,6 +34,7 @@ async function startServer(overrides: Partial<AppConfig> = {}): Promise<TestServ
     secureCookies: false,
     corsOrigins: [],
     bodyLimitBytes: 16 * 1024,
+    avatarBodyLimitBytes: 3 * 1024 * 1024,
     authRateLimit: { max: 1_000, windowMs: 60_000 },
     ...overrides,
     ...services,
@@ -70,7 +74,7 @@ function sessionCookie(response: Response): string {
   return setCookie.split(';')[0]!;
 }
 
-interface AccountBody { id: string; username: string; email: string; displayName: string }
+interface AccountBody { id: string; username: string; email: string; displayName: string; avatar: string | null }
 interface ErrorBody { error: { code: string } }
 interface LoginBody { profile: AccountBody; expiresAt: number }
 
@@ -213,6 +217,54 @@ describe('account HTTP API', () => {
     expect(limited.status).toBe(429);
     expect(limited.headers.get('retry-after')).toBeTruthy();
     expect((await read<ErrorBody>(limited)).error.code).toBe('rate-limited');
+  });
+
+  it('uploads an avatar and returns it on every subsequent profile read', async () => {
+    const server = await startServer();
+    const registered = await read<AccountBody>(await register(server.base));
+    expect(registered.avatar).toBeNull();
+    const login = await post(server.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    const cookie = sessionCookie(login);
+
+    const uploaded = await fetch(`${server.base}/api/accounts/me/avatar`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ avatar: PNG_AVATAR }),
+    });
+    expect(uploaded.status).toBe(200);
+    expect((await read<AccountBody>(uploaded)).avatar).toBe(PNG_AVATAR);
+
+    const current = await fetch(`${server.base}/api/auth/me`, { headers: { cookie } });
+    expect((await read<AccountBody>(current)).avatar).toBe(PNG_AVATAR);
+  });
+
+  it('rejects unauthenticated, malformed and oversized avatar uploads', async () => {
+    const server = await startServer();
+    const anonymous = await post(server.base, '/api/accounts/me/avatar', { avatar: PNG_AVATAR });
+    expect(anonymous.status).toBe(401);
+
+    await register(server.base);
+    const login = await post(server.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    const cookie = sessionCookie(login);
+
+    const invalid = await post(server.base, '/api/accounts/me/avatar', {
+      avatar: `data:image/png;base64,${Buffer.from('GIF89a------', 'latin1').toString('base64')}`,
+    }, { cookie });
+    expect(invalid.status).toBe(400);
+    expect((await read<ErrorBody>(invalid)).error.code).toBe('invalid-avatar');
+
+    const extra = await post(server.base, '/api/accounts/me/avatar', {
+      avatar: PNG_AVATAR, targetId: 'victim',
+    }, { cookie });
+    expect(extra.status).toBe(400);
+
+    const limited = await startServer({ avatarBodyLimitBytes: 1_024 });
+    await register(limited.base);
+    const limitedLogin = await post(limited.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    const oversized = await post(limited.base, '/api/accounts/me/avatar', {
+      avatar: `data:image/png;base64,${'A'.repeat(2_000)}`,
+    }, { cookie: sessionCookie(limitedLogin) });
+    expect(oversized.status).toBe(413);
   });
 });
 

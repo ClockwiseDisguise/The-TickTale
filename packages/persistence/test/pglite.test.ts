@@ -9,7 +9,7 @@ import { createPgliteDatabase, migratePgliteDatabase } from '../src/pglite.js';
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  passwordHash: '$argon2id$fixture', status: 'active', createdAt: 1000,
+  avatar: null, passwordHash: '$argon2id$fixture', status: 'active', createdAt: 1000,
 };
 
 describe('PGlite database', () => {

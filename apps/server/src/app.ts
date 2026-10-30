@@ -3,9 +3,12 @@ import { AccountError } from '@ticktale/accounts';
 import type { AccountProfile, AccountService, SessionService } from '@ticktale/accounts';
 import {
   accountProfileSchema, currentAccountResponseSchema, loginRequestSchema, loginResponseSchema,
-  logoutResponseSchema, registerRequestSchema, registerResponseSchema, updateDisplayNameRequestSchema,
+  logoutResponseSchema, registerRequestSchema, registerResponseSchema, updateAvatarRequestSchema,
+  updateDisplayNameRequestSchema,
 } from '@ticktale/protocol';
-import type { ApiErrorCode, LoginRequest, RegisterRequest, UpdateDisplayNameRequest } from '@ticktale/protocol';
+import type {
+  ApiErrorCode, LoginRequest, RegisterRequest, UpdateAvatarRequest, UpdateDisplayNameRequest,
+} from '@ticktale/protocol';
 import type { StorageKind } from './config/env.js';
 import { consoleLogger } from './logger.js';
 import type { Logger } from './logger.js';
@@ -21,6 +24,7 @@ export interface AppConfig {
   readonly secureCookies: boolean;
   readonly corsOrigins: readonly string[];
   readonly bodyLimitBytes: number;
+  readonly avatarBodyLimitBytes: number;
   readonly authRateLimit: { readonly max: number; readonly windowMs: number };
 }
 
@@ -106,6 +110,18 @@ async function handle(
       return;
     }
 
+    if (method === 'POST' && path === '/api/accounts/me/avatar') {
+      const profile = await authenticate(req, deps);
+      guardRateLimit(limiter, req, path);
+      const input = parseBody<UpdateAvatarRequest>(
+        updateAvatarRequestSchema,
+        await readJsonBody(req, deps.avatarBodyLimitBytes),
+      );
+      const updated = await deps.accounts.updateAvatar(profile.id, input.avatar);
+      sendJson(res, 200, accountProfileSchema.parse(updated));
+      return;
+    }
+
     sendError(res, 404, 'invalid-request', 'not found');
   } catch (error) {
     fail(res, error, logger);
@@ -168,6 +184,8 @@ function mapAccountError(error: AccountError): HttpError {
       return new HttpError(400, 'invalid-email', 'invalid email');
     case 'invalid-display-name':
       return new HttpError(400, 'invalid-display-name', 'invalid display name');
+    case 'invalid-avatar':
+      return new HttpError(400, 'invalid-avatar', 'invalid avatar image');
     case 'invalid-password':
       return new HttpError(400, 'invalid-password', 'invalid password');
     case 'username-taken':

@@ -2,6 +2,7 @@ export type AccountErrorCode =
   | 'invalid-username'
   | 'invalid-email'
   | 'invalid-display-name'
+  | 'invalid-avatar'
   | 'invalid-password'
   | 'username-taken'
   | 'email-taken'

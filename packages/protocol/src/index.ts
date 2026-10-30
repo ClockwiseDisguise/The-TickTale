@@ -1,13 +1,15 @@
 export { PROTOCOL_VERSION } from './version.js';
-export { accountProfileSchema } from './dto/account.js';
+export { accountProfileSchema, avatarDataUrlSchema, AVATAR_DATA_URL_MAX_LENGTH } from './dto/account.js';
 export type { AccountProfileDto } from './dto/account.js';
 export { roomMemberSchema, roomViewSchema, roomSummarySchema, spectatorVisibilitySchema } from './dto/room.js';
 export type { RoomMemberDto, RoomViewDto, RoomSummaryDto, SpectatorVisibilityDto } from './dto/room.js';
 export {
-  registerRequestSchema, loginRequestSchema, updateDisplayNameRequestSchema,
+  registerRequestSchema, loginRequestSchema, updateDisplayNameRequestSchema, updateAvatarRequestSchema,
   registerResponseSchema, currentAccountResponseSchema, loginResponseSchema, logoutResponseSchema,
 } from './rest/auth.js';
-export type { RegisterRequest, LoginRequest, LoginResponse, UpdateDisplayNameRequest } from './rest/auth.js';
+export type {
+  RegisterRequest, LoginRequest, LoginResponse, UpdateDisplayNameRequest, UpdateAvatarRequest,
+} from './rest/auth.js';
 export {
   createRoomRequestSchema, roomRequestSchema, sitRequestSchema, memberRequestSchema,
   assignSeatRequestSchema, setVisibilityRequestSchema, listRoomsRequestSchema,
