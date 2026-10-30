@@ -10,6 +10,7 @@ export function readSessionProfile(): UserProfile | null {
       || typeof profile?.id !== 'string' || typeof profile.username !== 'string'
       || typeof profile.displayName !== 'string' || typeof profile.email !== 'string'
       || typeof profile.createdAt !== 'number' || !Number.isFinite(profile.createdAt)
+      || (profile.source !== undefined && profile.source !== 'remote')
       || (profile.avatar !== undefined && typeof profile.avatar !== 'string')) return null;
     return profile as UserProfile;
   } catch { return null; }

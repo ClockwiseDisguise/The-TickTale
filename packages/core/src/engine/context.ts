@@ -54,6 +54,7 @@ import type {
   FreeformQuestion,
   PlayerCountRange,
   PairInformationForm,
+  QuestionSource,
   StorytellerAnswer,
   StorytellerQuestion,
 } from '../storyteller/decision-point.js';
@@ -166,7 +167,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     });
   }
 
-  async function generatePlausibleLie(request: PlausibleLieRequest): Promise<LearnQuery> {
+  async function generatePlausibleLie(request: PlausibleLieRequest, source: QuestionSource): Promise<LearnQuery> {
     let form: PairInformationForm | undefined;
     let schema = { parse: validateFakeInfo };
     if (request.deception?.type === 'pairInformation') {
@@ -185,6 +186,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       schema = pairInformationSchema(form, candidates);
     }
     const question: FreeformQuestion<LearnQuery> = {
+      ...source,
       type: 'freeform',
       prompt:
         `座位 ${request.seat} 的玩家醉了或中了毒，能力本应告诉他：` +
@@ -201,8 +203,6 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       parse: (answer) => schema.parse(answer),
     });
   }
-
-  const storyteller: Storyteller = { decide, generatePlausibleLie };
 
   function buildContext(player: Player, options: ContextOptions = {}): PluginContext {
     return buildContextFor(player, player.role, NO_NIGHT, options);
@@ -264,6 +264,16 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       role,
       team: plugin.team,
       alignment: current.alignment,
+    };
+
+    function decideFor<TResult>(question: FreeformQuestion<TResult>): Promise<TResult>;
+    function decideFor<TQuestion extends StorytellerQuestion>(question: TQuestion): Promise<StorytellerAnswer<TQuestion>>;
+    function decideFor(question: StorytellerQuestion): Promise<unknown> {
+      return decide({ ...question, actorSeat: self.seat, roleId: self.role });
+    }
+    const storyteller: Storyteller = {
+      decide: decideFor,
+      generatePlausibleLie: request => generatePlausibleLie(request, { actorSeat: self.seat, roleId: self.role }),
     };
 
     // 座位序即数组序；死人也留在里面，alive 是权威生死、不套登记谎。
@@ -417,6 +427,7 @@ function createChooseContext(
     count: PlayerCountRange,
   ): Promise<readonly PlayerRef[]> {
     const question: ChoosePlayerQuestion = {
+      actorSeat: self.seat, roleId: self.role,
       type: 'choosePlayer',
       prompt,
       candidates,
@@ -468,6 +479,7 @@ function createChooseContext(
     options: ChooseRoleOptions & { readonly optional?: boolean },
   ): Promise<Role | undefined> {
     const question: ChooseRoleQuestion = {
+      actorSeat: self.seat, roleId: self.role,
       type: 'chooseRole',
       prompt: options.prompt,
       candidates: options.candidates,

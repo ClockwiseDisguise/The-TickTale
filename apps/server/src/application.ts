@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { createAccountService, createPasswordHasher, createSessionService, createSessionTokens } from '@ticktale/accounts';
 import { createOfficialRegistry } from '@ticktale/characters';
 import type { LiveApplication } from '@ticktale/communication';
@@ -12,6 +12,7 @@ import { readSessionCookie } from './cookies.js';
 import { mapGameSnapshot } from './view-mapper.js';
 import { ENABLED_ROLES, LIVE_ROLES } from './roles.js';
 import { createRandomSource } from './random.js';
+import { seedDemoAccounts } from './demo-accounts.js';
 
 export interface ApplicationOptions { readonly now?: () => number; readonly random?: RandomSource }
 
@@ -20,10 +21,18 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
   const random = options.random ?? createRandomSource();
   const repository = createInMemoryRoomRepository();
   const queue = createRoomCommandQueue();
-  const manager = createRoomManager({ repository, queue, roomId: () => randomUUID() as RoomId, now });
+  const generatedCodes = new Set<string>();
+  const createRoomCode = () => {
+    let code: string;
+    do { code = String(randomInt(100000, 1_000_000)); } while (generatedCodes.has(code));
+    generatedCodes.add(code); return code as RoomId;
+  };
+  const manager = createRoomManager({ repository, queue, roomId: createRoomCode, now });
   const accountsRepository = createInMemoryAccountRepository();
   const sessions = createSessionService({ accounts: accountsRepository, store: createInMemorySessionStore(now), tokens: createSessionTokens(), now });
-  const accounts = createAccountService({ repository: accountsRepository, passwords: createPasswordHasher(), sessions, now, accountId: () => randomUUID() as AccountId });
+  const passwords = createPasswordHasher();
+  const ready = seedDemoAccounts(accountsRepository, passwords, now);
+  const accounts = createAccountService({ repository: accountsRepository, passwords, sessions, now, accountId: () => randomUUID() as AccountId });
   const registry = createOfficialRegistry();
   const games = new Map<string, GameSession>();
   const listeners = new Set<(roomId: string) => void>();
@@ -72,6 +81,7 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
     async request(actor, request: ClientRequest) {
       const id = 'roomId' in request.payload ? roomId(request.payload.roomId) : undefined;
       const aid = actorId(actor);
+      if (id && games.has(id) && request.type === 'game.start') throw { code: 'room-closed' };
       if (id && games.has(id) && request.type.startsWith('room.') && request.type !== 'room.get' && request.type !== 'room.list') {
         if (request.type === 'room.join') return projectedRoom(await manager.get(id, aid));
         throw { code: 'room-closed' };
@@ -133,7 +143,7 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
   const timer = setInterval(() => { for (const game of games.values()) game.tick(); }, 250);
   timer.unref();
   return {
-    application, accounts, sessions,
+    application, accounts, sessions, ready,
     dispose() { disposed = true; clearInterval(timer); for (const game of games.values()) game.dispose(); games.clear(); listeners.clear(); },
   };
 }

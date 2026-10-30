@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { LiveDecisionDto, LiveSnapshotDto } from '@ticktale/protocol';
+import type { RoomEntry } from '../src/shared/types';
+import { isStoryteller } from '../src/features/game/model';
+
+const transport = vi.hoisted(() => ({ request: vi.fn(), dispose: vi.fn(), receive: (_: LiveSnapshotDto) => {}, status: (_: 'connecting'|'connected'|'disconnected') => {} }));
+vi.mock('../src/features/live/client', () => ({ LiveConnection: class {
+  constructor(_room: string, receive: typeof transport.receive, status: typeof transport.status) { transport.receive = receive; transport.status = status; }
+  request = transport.request;
+  dispose = transport.dispose;
+} }));
+import { createRemoteAdapter } from '../src/features/game/remoteAdapter';
+
+const room: RoomEntry = { id:'remote-room',title:'真实房间',viewer:'storyteller',demo:false,mode:'created',profile:{id:'host',username:'host',displayName:'说书人',email:'',createdAt:1} };
+const roles = ['washerwoman','librarian','investigator','poisoner','imp'].map(id=>({id,name:id,icon:id[0]!.toUpperCase()+id.slice(1),team:id==='imp'?'demon':id==='poisoner'?'minion':'townsfolk',enabled:true}));
+function live(decisions: Partial<LiveDecisionDto>[] = [], player = false): LiveSnapshotDto {
+  return {
+    room:{id:room.id,title:room.title,status:'in-game',hostId:'host',storytellerId:'host',seatCount:5,memberLimit:12,version:1,createdAt:1,updatedAt:1,spectatorVisibility:'public',members:[{accountId:'host',displayName:'说书人',seat:null,joinedAt:1},...roles.map((_role,i)=>({accountId:`p${i+1}`,displayName:`玩家${i+1}`,seat:i+1,joinedAt:1}))]},
+    roles,serverTime:1000,
+    game:{id:'game',lifecycle:'running',busy:true,phase:'night',dayNumber:0,players:roles.map((role,i)=>({seat:i+1,alive:true,...(!player?{role:role.id,alignment:i<3?'good':'evil'}:{})})),...(player?{self:{seat:1,role:'washerwoman',alignment:'good'}}:{}),log:[],decisions:decisions.map(decision=>({id:'d1',kind:'storyteller',type:'pairInformation',prompt:'组合信息',canAnswer:true,candidates:[2,3,4],roles:['librarian','investigator'],min:1,max:1,pairs:[{first:2,second:4,roles:['librarian']},{first:3,second:4,roles:['investigator']}],allowNone:false,actorSeat:1,roleId:'washerwoman',...decision})),voting:null,nominations:[],pendingExecution:null,executionResolved:false,verdict:null},
+  } as LiveSnapshotDto;
+}
+beforeEach(()=>{sessionStorage.clear();transport.request.mockReset().mockResolvedValue({accepted:true});transport.dispose.mockReset();});
+function start(player=false) {
+  const adapter=createRemoteAdapter(player?{...room,viewer:'player',profile:{...room.profile,id:'p1'}}:room);
+  adapter.subscribe(()=>{});
+  transport.status('connected');
+  return adapter;
+}
+function action(adapter: ReturnType<typeof start>) { const snapshot=adapter.getSnapshot(); return isStoryteller(snapshot)?snapshot.queue.find(item=>item.status==='active')!:snapshot.myAction!; }
+
+it('uses backend combination candidates in the original information card and submits one answer', async()=>{
+  const adapter=start();transport.receive(live([{}]));
+  expect(adapter.getSnapshot().remote?.busy).toBe(false);
+  expect(action(adapter)).toMatchObject({actorId:'1',roleId:'Washerwoman',stage:'decision'});
+  adapter.dispatch({type:'selectInformation',actionId:'d1',key:'player1',id:'4'});
+  expect(action(adapter).informationChoice?.eligiblePlayers[1]).toEqual(['2','3']);
+  adapter.dispatch({type:'selectInformation',key:'player2',id:'2'});
+  expect(action(adapter).informationChoice?.eligibleRoles).toEqual(['Librarian']);
+  expect(()=>adapter.dispatch({type:'selectInformation',key:'role',id:'Investigator'})).toThrow();
+  adapter.dispatch({type:'selectInformation',key:'role',id:'Librarian'});
+  await adapter.dispatch({type:'resolve',actionId:'d1'});
+  expect(transport.request).toHaveBeenLastCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:{type:'twoPlayersOneRole',players:[{seat:4,alive:true},{seat:2,alive:true}],role:'librarian'}}});
+  expect(()=>adapter.dispatch({type:'resolve',actionId:'stale'})).toThrow();
+});
+
+it('keeps player choices owned, preserves private information receipts, and never sends ticks', async()=>{
+  const host=start();transport.receive(live([{type:'choosePlayer',kind:'choose',ownerSeat:4,actorSeat:4,roleId:'poisoner',canAnswer:false,candidates:[1,2,3,4,5],pairs:[],roles:[]}])) ;
+  expect(action(host)).toMatchObject({roleId:'Poisoner',stage:'choose',status:'active',canAnswer:false});
+  expect(()=>host.dispatch({type:'submitAction',ids:['1']})).toThrow();
+  const player=start(true);const snapshot=live([{type:'choosePlayer',kind:'choose',ownerSeat:1,canAnswer:true,candidates:[2],min:1,max:1,pairs:[],roles:[]}],true);transport.receive(snapshot);
+  await player.dispatch({type:'submitAction',ids:['2'],roleIds:[]});
+  expect(transport.request).toHaveBeenLastCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:[2]}});
+  snapshot.game!.decisions=[];snapshot.game!.log=[{seq:1,day:0,phase:'night',type:'learn',sourceSeat:1,data:{type:'twoPlayersOneRole',players:[{seat:2,alive:true},{seat:4,alive:true}],role:'librarian'}}];
+  transport.receive(snapshot);
+  expect(player.getSnapshot().nightInformation?.[0]).toMatchObject({sourceRoleId:'Washerwoman',roleId:'Librarian',playerIds:['2','4']});
+  expect(player.getSnapshot()).not.toHaveProperty('secretSeats');
+  snapshot.game!.phase='day';snapshot.game!.dayStage='vote';snapshot.game!.voting={id:'vote-current',nominator:2,nominee:5,order:[2,1],cursor:1,deadline:Date.now()+5000,ballots:[{seat:2,raised:false,counted:false},{seat:1,raised:false}]};
+  transport.receive(snapshot);
+  expect(player.getSnapshot().nomination?.votes).toEqual({'2':false});
+  expect(()=>player.dispatch({type:'vote',voterId:'2',yes:true})).toThrow();
+  expect(()=>player.dispatch({type:'vote',actionId:'stale',yes:true})).toThrow();
+  await player.dispatch({type:'vote',actionId:'vote-current',voterId:'1',voteTargetId:'5',yes:true,useDeadVote:false});
+  expect(transport.request).toHaveBeenLastCalledWith({type:'vote.set',payload:{roomId:room.id,voteId:'vote-current',raised:true,useDeadVote:false}});
+  const calls=transport.request.mock.calls.length;player.dispatch({type:'tick',now:999999});expect(transport.request).toHaveBeenCalledTimes(calls);
+  player.clear();expect(transport.dispose).toHaveBeenCalled();
+});
+
+it('lets the storyteller answer a storyteller-owned successor choice without impersonating a player', async()=>{
+  const adapter=start();transport.receive(live([{type:'choosePlayer',kind:'storyteller',actorSeat:5,roleId:'imp',ownerSeat:undefined,canAnswer:true,candidates:[4],pairs:[],roles:[]}]));
+  expect(action(adapter)).toMatchObject({roleId:'Imp',stage:'choose',canAnswer:true});
+  await adapter.dispatch({type:'submitAction',actionId:'d1',ids:['4']});
+  expect(transport.request).toHaveBeenCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:[4]}});
+});
+
+it('previews three bluffs locally, then sends role ids only when resolved', async()=>{
+  const adapter=start();transport.receive(live([{type:'bluffs',roles:['chef','empath','fortune-teller'],pairs:[],candidates:[],actorSeat:5,roleId:'imp',min:3,max:3}]));
+  expect(action(adapter)).toMatchObject({roleId:'__bluffs',stage:'choose',roleCount:3});
+  adapter.dispatch({type:'submitAction',roleIds:['Chef','Empath','Fortuneteller'],ids:[]});
+  expect(action(adapter).stage).toBe('decision');expect(transport.request).not.toHaveBeenCalled();
+  await adapter.dispatch({type:'resolve'});expect(transport.request).toHaveBeenCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:['chef','empath','fortune-teller']}});
+  transport.status('disconnected');expect(()=>adapter.dispatch({type:'resolve'})).toThrow();
+});
+
+it('keeps presets as local setup drafts and distributes the five enabled roles through game.start', async()=>{
+  const adapter=start();const snapshot=live();snapshot.game=null;snapshot.room.status='lobby';transport.receive(snapshot);
+  adapter.dispatch({type:'script',id:'tb'});adapter.dispatch({type:'randomize'});
+  expect(transport.request).not.toHaveBeenCalled();expect(adapter.getSnapshot().checklist.every(item=>item.done)).toBe(true);
+  await adapter.dispatch({type:'distribute'});
+  expect(transport.request).toHaveBeenCalledWith({type:'game.start',payload:{roomId:room.id,seats:expect.arrayContaining(roles.map(role=>expect.objectContaining({role:role.id})))}});
+  expect(()=>adapter.dispatch({type:'demoStart'})).toThrow();
+});

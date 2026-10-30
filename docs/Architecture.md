@@ -1090,3 +1090,5 @@ const general: CharacterPlugin = {
 小恶魔在首夜 14 槽运行插件自己的互认流程：经 `query.truePerceive` 收集真实爪牙与在场角色，说书人从不在场的暗流涌动善良角色中选三个伪装。完整 22 角色展示目录属于 characters，仅提供元数据，不注册未实现能力。小恶魔使用 `ctx.tell(target, info)` 给每名爪牙私密发送 `{ type: 'evilRecognition', demon, minions }`，给自己发送同一信息及 `bluffs`。`tell` 是开局认知通知，与会失真的能力 `learn` 分开；醉毒层透传，目标座位验证后按接收者写私密 learn 日志。公开投影和其他玩家看不到互认、伪装、裁定参考或候选真相。
 
 `GameSession` 将明确送达的私密 `learn/tell` 信息与命令真相提交分开：夜晚等待后续决策时，可把这些本人信息叠加到最近提交快照后投影，以保证投毒者先收到首夜互认再选择目标。其余临时状态、死亡和未经发送的裁定不提前发布。命令失败也不能撤回已经送达的通知；最小 demo 冻结最近安全真相并报错，不冒充具备事件回滚或进程重放能力。
+
+原前端接入后，白天 UI 的公聊、提名等待、提名对话、投票、处决、完成六个子阶段由 `room/GameSession` 持有，期限来自服务端；不把计时写入 core。提名先调用 `assertCanNominate`，以公开会话中的 `pendingNomination` 展示对话；说书人开始投票或对话到期后，才向唯一房间队列提交 core 的完整 `nominate` 命令。该核心命令仍保持提名事件与整圈投票一体的约定。处决单独提交 `execute`，完成后由另一次操作入夜。`QuestionSource.actorSeat/roleId` 是明确来源的展示元数据，不授予回答权限，通信仍按 ownerSeat 与已认证身份裁剪。

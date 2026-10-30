@@ -9,7 +9,12 @@ export interface LiveServerOptions extends ApplicationOptions, HttpOptions {}
 export function createLiveServer(options: LiveServerOptions = {}): Server {
   const container = createLiveApplication(options);
   const handler = createHttpHandler(container.application, container.accounts, container.sessions, options);
-  const server = createServer((request, response) => { void handler(request, response); });
+  const server = createServer((request, response) => {
+    void container.ready.then(() => handler(request, response)).catch(() => {
+      if (!response.headersSent) response.writeHead(503, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ error: { code: 'internal-error', message: '演示服务尚未准备完成' } }));
+    });
+  });
   server.requestTimeout = 15_000;
   server.headersTimeout = 10_000;
   const unmount = mountLiveWebSocket(server, container.application, { allowedOrigins: options.allowedOrigins, now: options.now });

@@ -42,3 +42,5 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 ## 2026-10-30 在线 demo 接线
 
 新增 `features/live` 和 `#demo` 在线入口，保留现有主题、SeatRing 与信息图标。该入口接 `apps/server` 的真实账号、房间与 WS 投影，范围是五个已实现角色；上文“协议边界”描述的是原始本地演示阶段。用户本次确认：计票从被提名者下一位开始；后端独立结算处决，入夜另行操作；组合信息卡交互保留，所有候选由后端返回；互认与三张伪装在游戏内发送。详细约定见 [demo-minimal-connect.md](../demo-minimal-connect.md)。
+
+用户随后明确要求接回原前端，现已使用 `account/remoteTransport`、`game/remoteAdapter` 接入原 AccountLobby 和 GameRoom，独立在线页面不再挂载；`#demo` 兼容进入原登录页。演示账号直接完成真实 Cookie 登录，保留原大厅、身份选择、房间表单、双面板、夜间卡片、选满返回、回执弹窗、投票和独立处决动线。邮箱/验证码/房间密钥跳过；在线聊天、扩座、其他角色和未接入设置明确禁用。白天六子阶段及期限由服务端会话维护。

@@ -562,6 +562,8 @@ describe('context factory storyteller wiring', () => {
     expect(decision.question).toEqual({
       type: 'chooseAlignment',
       prompt: 'which side is ahead?',
+      actorSeat: 1,
+      roleId: 'washerwoman',
     });
 
     expect(() => gateway.answer(decision.id, 'neutral')).toThrow(DecisionGatewayError);

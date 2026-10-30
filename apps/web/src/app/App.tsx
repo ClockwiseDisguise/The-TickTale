@@ -6,22 +6,47 @@ import { readAuthorizedRoom, readSessionProfile } from '../shared/session';
 import type { RoomEntry } from '../shared/types';
 import { installInteractionFeedback } from '../shared/feedback';
 import { useToast } from '../shared/ui';
+import { checkRemoteRoom, remoteLogout } from '../features/account/remoteTransport';
+import { HttpFailure } from '../features/live/client';
 
 const AccountLobby = lazy(() => import('../features/account/AccountLobby').then(module => ({ default: module.AccountLobby })));
-const LiveDemoApp = lazy(() => import('../features/live/LiveDemoApp').then(module => ({ default: module.LiveDemoApp })));
 const loadGameRoom = () => import('../features/game/GameRoom');
 const GameRoom = lazy(() => loadGameRoom().then(module => ({ default: module.GameRoom })));
 const preloadGameRoom = () => { void loadGameRoom().catch(() => { /* Entering the room offers retry if loading fails. */ }); };
 type RoomStatus = 'checking' | 'ready' | 'closed' | 'error';
+type RoomCheck = { status: RoomStatus; room?: RoomEntry };
 type PreparedRoom = { key: string; status: RoomStatus; View: typeof import('../features/game/GameRoom').GameRoom };
 const roomKey = (room: RoomEntry) => `${room.id}:${room.viewer}:${room.profile.id}`;
-async function checkRoom(room: RoomEntry): Promise<RoomStatus> {
-  if (room.mode === 'preview') return 'ready';
+async function checkRoom(room: RoomEntry): Promise<RoomCheck> {
+  if (room.mode === 'preview') return { status: 'ready', room };
+  if (!room.demo) {
+    try { return { status: 'ready', room: await checkRemoteRoom(room) }; }
+    catch (error) {
+      const closed = (error instanceof HttpFailure && [401, 403, 404].includes(error.status))
+        || (error instanceof Error && 'code' in error && error.code === 'room-closed');
+      return { status: closed ? 'closed' : 'error' };
+    }
+  }
   try {
     const { createDemoTransport, browserStorage } = await import('../features/account/demoTransport');
     const membership = await createDemoTransport({ storage: browserStorage() }).activeRoom(room.profile.id);
-    return membership?.id === room.id ? 'ready' : 'closed';
-  } catch { return 'error'; }
+    return { status: membership?.id === room.id ? 'ready' : 'closed', room };
+  } catch { return { status: 'error' }; }
+}
+function routedRoom(): RoomEntry | null {
+  if (location.hash === '#demo' || location.hash.startsWith('#demo/')) {
+    const cached = readAuthorizedRoom();
+    const legacyId = /^#demo\/(?:room\/)?(.+)$/.exec(location.hash)?.[1];
+    let decodedId: string | undefined;
+    try { decodedId = legacyId ? decodeURIComponent(legacyId) : undefined; } catch { /* Invalid legacy URLs return to login. */ }
+    if (decodedId && cached && !cached.demo && decodedId === cached.id) {
+      history.replaceState({}, '', `#room/${encodeURIComponent(cached.id)}`);
+      return cached;
+    }
+    history.replaceState({ accountPage: 'login' }, '', '#login');
+    return null;
+  }
+  return location.hash.startsWith('#room/') ? readAuthorizedRoom() : null;
 }
 function revealRoom(update: () => void) {
   if (!document.startViewTransition || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { update(); return; }
@@ -35,21 +60,22 @@ function LoadingScreen() {
   </div>;
 }
 
-function RoomGate({ room, preparedStatus, onLeave, children }: { room: RoomEntry; preparedStatus?: RoomStatus; onLeave: () => void; children: ReactNode }) {
+function RoomGate({ room, preparedStatus, onLeave, children }: { room: RoomEntry; preparedStatus?: RoomStatus; onLeave: () => void; children: (room: RoomEntry) => ReactNode }) {
   const [status, setStatus] = useState<RoomStatus>(preparedStatus ?? (room.mode === 'preview' ? 'ready' : 'checking'));
+  const [authorizedRoom, setAuthorizedRoom] = useState(room);
   useEffect(() => {
     if (preparedStatus || room.mode === 'preview') return;
     let active = true;
-    void checkRoom(room).then(result => { if (active) setStatus(result); });
+    void checkRoom(room).then(result => { if (active) { if (result.room) setAuthorizedRoom(result.room); setStatus(result.status); } });
     return () => { active = false; };
   }, [room.id, room.mode, room.profile.id, preparedStatus]);
   if (status === 'checking') return <LoadingScreen />;
   if (status !== 'ready') return <main className="fatal-error panel">
     <h1>{status === 'closed' ? '这场故事已经结束' : '暂时无法恢复房间'}</h1>
-    <p>{status === 'closed' ? '房间已解散，或你已离开。返回大厅即可重新创建或加入。' : '读取本地房间状态时遇到了问题，请返回大厅重试。'}</p>
+    <p>{status === 'closed' ? '房间已解散、登录已失效，或你已离开。返回大厅即可重新创建或加入。' : '读取房间状态时遇到了问题，请返回大厅重试。'}</p>
     <button className="button button--primary" onClick={onLeave}>返回大厅</button>
   </main>;
-  return children;
+  return children(authorizedRoom);
 }
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -77,8 +103,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
 
 export function App() {
   useEffect(installInteractionFeedback, []);
-  const [online, setOnline] = useState(() => location.hash === '#demo' || location.hash.startsWith('#demo/'));
-  const [room, setRoom] = useState<RoomEntry | null>(() => location.hash.startsWith('#room/') ? readAuthorizedRoom() : null);
+  const [room, setRoom] = useState<RoomEntry | null>(routedRoom);
   const [preparedRoom, setPreparedRoom] = useState<PreparedRoom | null>(null);
   const [entering, setEntering] = useState(false);
   const entrySequence = useRef(0);
@@ -87,10 +112,9 @@ export function App() {
   const [page, setPage] = useState<'lobby' | 'profile'>(() => location.hash === '#profile' ? 'profile' : 'lobby');
   useEffect(() => {
     const navigate = () => {
-      setOnline(location.hash === '#demo' || location.hash.startsWith('#demo/'));
       entrySequence.current++; setEntering(false);
       setPreparedRoom(null);
-      const nextRoom = location.hash.startsWith('#room/') ? readAuthorizedRoom() : null;
+      const nextRoom = routedRoom();
       setRoom(nextRoom);
       setPage(location.hash === '#profile' ? 'profile' : 'lobby');
       document.title = nextRoom ? `${nextRoom.title} · The TickTale` : 'The TickTale · 血染钟楼';
@@ -119,16 +143,17 @@ export function App() {
     const origin = location.hash;
     setEntering(true);
     try {
-      const [module, status] = await Promise.all([loadGameRoom(), checkRoom(nextRoom)]);
+      const [module, checked] = await Promise.all([loadGameRoom(), checkRoom(nextRoom)]);
       const isCurrent = () => sequence === entrySequence.current && location.hash === origin && readSessionProfile()?.id === nextRoom.profile.id;
       if (!isCurrent()) return;
       revealRoom(() => {
         if (!isCurrent()) return;
-        try { sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify(nextRoom)); } catch { /* Current view still works without persistence. */ }
-        setPreparedRoom({ key: roomKey(nextRoom), status, View: module.GameRoom });
-        setRoom(nextRoom); setEntering(false);
-        history.pushState({ surface: 'game' }, '', `#room/${encodeURIComponent(nextRoom.id)}`);
-        document.title = `${nextRoom.title} · The TickTale`;
+        const authorized = checked.room ?? nextRoom;
+        try { sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify(authorized)); } catch { /* Current view still works without persistence. */ }
+        setPreparedRoom({ key: roomKey(authorized), status: checked.status, View: module.GameRoom });
+        setRoom(authorized); setEntering(false);
+        history.pushState({ surface: 'game' }, '', `#room/${encodeURIComponent(authorized.id)}`);
+        document.title = `${authorized.title} · The TickTale`;
         window.scrollTo(0, 0);
       });
     } catch {
@@ -140,7 +165,7 @@ export function App() {
       const { browserStorage, createDemoTransport } = await import('../features/account/demoTransport');
       await createDemoTransport({ storage: browserStorage() }).abandonRoom(room.profile.id);
     }
-    try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* No persisted state to clear. */ }
+    if (room?.demo) { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* No persisted state to clear. */ } }
     setRoom(null);
     setPreparedRoom(null);
     setPage('lobby');
@@ -149,6 +174,9 @@ export function App() {
     window.scrollTo(0, 0);
   }
   async function logout() {
+    if (room?.profile.source === 'remote') {
+      try { await remoteLogout(); } catch (error) { notify(error instanceof Error ? error.message : '退出失败，请重试', 'error'); return; }
+    }
     const { SESSION_KEY } = await import('../features/account/demoTransport');
     try { sessionStorage.removeItem(SESSION_KEY); } catch { /* Storage may be disabled. */ }
     if (typeof BroadcastChannel !== 'undefined') {
@@ -162,9 +190,9 @@ export function App() {
   }
   const RoomView = preparedRoom?.View ?? GameRoom;
   return <ErrorBoundary><Suspense fallback={<LoadingScreen />}>
-    {online ? <LiveDemoApp /> : room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}><RoomView room={room} onLeave={() => void leaveRoom()} onLogout={() => void logout()} onProfile={() => {
+    {room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} onLeave={() => void leaveRoom()} onLogout={() => void logout()} onProfile={() => {
       history.pushState({ accountPage: 'profile' }, '', '#profile');
       setRoom(null); setPreparedRoom(null); setPage('profile'); window.scrollTo(0, 0);
-    }} /></RoomGate> : <AccountLobby key={page} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
+    }} />}</RoomGate> : <AccountLobby key={page} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
   </Suspense>{entering && <div className="room-entry-progress" role="status">正在进入房间…</div>}{toast}</ErrorBoundary>;
 }

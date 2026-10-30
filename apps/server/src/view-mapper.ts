@@ -9,6 +9,9 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot | ReturnType<GameS
     id: view.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy,
     ...(snapshot.operation ? { operation: snapshot.operation } : {}),
     phase: view.phase, dayNumber: view.dayNumber,
+    dayStage: snapshot.dayStage,
+    ...(snapshot.pendingNomination ? { pendingNomination: snapshot.pendingNomination } : {}),
+    ...(snapshot.phaseDeadline ? { phaseDeadline: snapshot.phaseDeadline } : {}),
     players: view.players.map(player => {
       const revealed = snapshot.revealedIdentities?.find(identity => identity.seat === player.seat);
       if (view.kind === 'storyteller' && 'role' in player && 'status' in player && 'votes' in player) {
@@ -22,7 +25,9 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot | ReturnType<GameS
       };
     }),
     ...(view.kind === 'player' ? { self: { seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
-    log: view.log.map(entry => ({ seq: entry.seq, day: entry.day, phase: entry.phase, type: entry.type, data: entry.data })),
+    log: view.log.map(entry => ({ seq: entry.seq, day: entry.day, phase: entry.phase, type: entry.type, data: entry.data,
+      ...(entry.source.actor === 'plugin' ? { sourceSeat: entry.source.seat } : {}),
+    })),
     decisions: snapshot.decisions.map(({ decision, canAnswer }) => mapDecision(decision, canAnswer)),
     voting: snapshot.voting, nominations: view.dayState.nominations, pendingExecution: view.dayState.pendingExecution,
     executionResolved: snapshot.executionResolved, verdict: view.verdict,
@@ -49,6 +54,8 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
   return liveDecisionSchema.parse({
     id: decision.id, kind: decision.kind, type, prompt: typeof question.prompt === 'string' ? question.prompt : '请作出选择', canAnswer,
     ...(decision.ownerSeat !== undefined ? { ownerSeat: decision.ownerSeat } : {}),
+    ...(typeof question.actorSeat === 'number' ? { actorSeat: question.actorSeat } : {}),
+    ...(typeof question.roleId === 'string' ? { roleId: question.roleId } : {}),
     candidates: type === 'choosePlayer' ? seats(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => [pair.first, pair.second]))] : [], min, max,
     roles: type === 'bluffs' ? roles(form.roles) : type === 'chooseRole' ? roles(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => pair.roles))] : [],
     pairs,

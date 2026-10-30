@@ -1,5 +1,5 @@
 import {
-  assertCommand, assertValidSetup, createDecisionGateway, createGameEngine, projectGameView,
+  assertCanNominate, assertCommand, assertValidSetup, createDecisionGateway, createGameEngine, projectGameView,
   type AccountId, type CharacterRegistry, type Command, type DecisionId, type GameEngine,
   type GameId, type GameLogEntry, type GameState, type GameView, type PendingDecision, type PlayerKnownIdentity,
   type RandomSource, type StartGameSeat,
@@ -8,7 +8,9 @@ import type { RoomCommandQueue } from './command-queue.js';
 import { RoomError } from './errors.js';
 import type { Room, RoomView } from './room.js';
 
-export type SessionCommand = Command extends infer C ? C extends Command ? Omit<C, 'actor'> : never : never;
+type EngineSessionCommand = Command extends infer C ? C extends Command ? Omit<C, 'actor'> : never : never;
+export type SessionCommand = EngineSessionCommand | { readonly type: 'nominations' | 'startVote' | 'lastCall' | 'extend' };
+export type SessionDayStage = 'chat' | 'nominations' | 'debate' | 'vote' | 'execution' | 'complete';
 export type SessionLifecycle = 'starting' | 'running' | 'ended' | 'failed';
 export interface SessionVotingView {
   readonly id: string;
@@ -27,6 +29,9 @@ export interface GameSessionSnapshot {
   readonly decisions: readonly { readonly decision: PendingDecision; readonly canAnswer: boolean }[];
   readonly voting: SessionVotingView | null;
   readonly executionResolved: boolean;
+  readonly dayStage: SessionDayStage;
+  readonly pendingNomination?: { readonly nominator: number; readonly nominee: number };
+  readonly phaseDeadline?: number;
   readonly deadVoteAvailable?: boolean;
   readonly revealedIdentities?: readonly { readonly seat: number; readonly role: string; readonly alignment: 'good' | 'evil' }[];
   readonly error?: string;
@@ -67,6 +72,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   let operation: string | undefined;
   let baseline: GameState | null = null;
   let executionResolved = false;
+  let dayStage: SessionDayStage = 'chat';
+  let phaseDeadline: number | undefined;
   let engine: GameEngine;
   let noticeQueued = false;
   let nomination: { nominator: number; nominee: number } | null = null;
@@ -157,8 +164,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         await action();
         if (disposed) return;
         checkpoint();
-        if (name === 'execute') executionResolved = true;
-        if (name === 'enterDay') executionResolved = false;
+        if (name === 'execute') { executionResolved = true; dayStage = 'complete'; phaseDeadline = undefined; }
+        if (name === 'enterDay') { executionResolved = false; dayStage = 'chat'; phaseDeadline = deps.now() + 300_000; }
+        if (name === 'nominate') { dayStage = 'nominations'; phaseDeadline = deps.now() + 30_000; }
+        if (name === 'enterNight' || lifecycle === 'ended') phaseDeadline = undefined;
       } catch {
         errors.set(actorId, name === 'start' ? '开局失败，请检查配置后新建房间。' : '操作未完成，请检查当前阶段、目标和提名次数后重试。');
         // There is no event replay/rollback in this demo. Never publish a
@@ -206,6 +215,23 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     changed();
   }
 
+  function beginVoting() {
+    if (!nomination || dayStage !== 'debate') throw new RoomError('invalid-game', '当前没有等待开始的投票');
+    const pending = nomination;
+    assertCanNominate(engine.state, pending);
+    const nominator = members.find(candidate => candidate.seat === pending.nominator)!;
+    dayStage = 'vote'; phaseDeadline = undefined;
+    launch(nominator.accountId, 'nominate', () => engine.dispatch({ type: 'nominate', actor: { kind: 'player', seat: pending.nominator }, nominee: pending.nominee }));
+  }
+
+  function advanceDayClock() {
+    if (disposed || busy || !hasStarted || lifecycle !== 'running' || engine.state.phase !== 'day' || !phaseDeadline || deps.now() < phaseDeadline) return;
+    if (dayStage === 'chat') { dayStage = 'nominations'; phaseDeadline = deps.now() + 30_000; }
+    else if (dayStage === 'debate') { beginVoting(); return; }
+    else if (dayStage === 'nominations') { dayStage = 'execution'; phaseDeadline = undefined; }
+    changed();
+  }
+
   return {
     get lifecycle() { return lifecycle; },
     get busy() { return busy; },
@@ -232,18 +258,38 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const actor = member(actorId);
       requireAvailable();
       if (lifecycle !== 'running') throw new RoomError('invalid-game', '对局当前不能接受新命令');
+      advanceDayClock();
+      if (busy) throw new RoomError('game-busy', '请先完成当前行动或投票');
       if (command.type !== 'nominate') requireStoryteller(actorId);
       else if (actor.seat === null) throw new RoomError('forbidden', '旁观者不能发起提名');
-      if (command.type === 'nominate' && executionResolved) throw new RoomError('invalid-game', '处决已经结算，请进入下一夜');
+      if (['nominations', 'startVote', 'lastCall', 'extend', 'endNominations'].includes(command.type)) {
+        if (engine.state.phase !== 'day') throw new RoomError('invalid-game', '此操作只在白天可用');
+        if (command.type === 'nominations' && dayStage === 'chat') { dayStage = 'nominations'; phaseDeadline = deps.now() + 30_000; }
+        else if (command.type === 'startVote' && dayStage === 'debate') { beginVoting(); return; }
+        else if (command.type === 'lastCall' && dayStage === 'nominations') phaseDeadline = deps.now() + 3000;
+        else if (command.type === 'extend' && dayStage === 'chat') phaseDeadline = (phaseDeadline ?? deps.now()) + 60_000;
+        else if (command.type === 'endNominations' && dayStage === 'nominations') { dayStage = 'execution'; phaseDeadline = undefined; }
+        else throw new RoomError('invalid-game', '请按当前白天阶段操作');
+        changed(); return;
+      }
+      if (command.type === 'nominate') {
+        if (dayStage !== 'nominations' || executionResolved) throw new RoomError('invalid-game', '当前不在提名等待阶段');
+        const pending = { nominator: actor.seat!, nominee: command.nominee };
+        assertCommand(engine.state, { type: 'nominate', actor: { kind: 'player', seat: actor.seat! }, nominee: command.nominee });
+        assertCanNominate(engine.state, pending);
+        nomination = pending; dayStage = 'debate'; phaseDeadline = deps.now() + 60_000;
+        changed(); return;
+      }
+      if (dayStage === 'debate' && command.type !== 'forceEnd') throw new RoomError('game-busy', '请先结束当前提名对话并完成投票');
       if (command.type === 'enterNight' && !executionResolved) throw new RoomError('invalid-game', '请先独立结算今天的处决');
       if (command.type === 'execute' && executionResolved) throw new RoomError('invalid-game', '今天的处决已经结算');
+      if (command.type === 'execute' && dayStage !== 'execution') throw new RoomError('invalid-game', '请先结束提名，再结算今天的处决');
       const authenticated = {
         ...command,
         actor: actorId === storytellerId ? { kind: 'storyteller' as const } : { kind: 'player' as const, seat: actor.seat! },
       } as Command;
       assertCommand(engine.state, authenticated);
       if (busy) throw new RoomError('game-busy', '请先完成当前行动或投票');
-      if (command.type === 'nominate') nomination = { nominator: actor.seat!, nominee: command.nominee };
       launch(actorId, command.type, () => engine.dispatch(authenticated));
     },
     answer(actorId, id, answer) {
@@ -276,8 +322,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     },
     advanceVote(actorId, voteId) { requireStoryteller(actorId); settleCurrent(voteId); },
     tick() {
-      if (disposed || !voting || lifecycle !== 'running' || voting.cursor >= voting.order.length) return;
-      if (deps.now() >= voting.deadline) settleCurrent(voting.id);
+      if (voting && lifecycle === 'running' && voting.cursor < voting.order.length && deps.now() >= voting.deadline) settleCurrent(voting.id);
+      else advanceDayClock();
     },
     snapshot(actorId) {
       const actor = member(actorId);
@@ -300,7 +346,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       return {
         lifecycle, busy, ...(operation ? { operation } : {}), view, decisions,
         voting: voting ? { ...voting, order: [...voting.order], ballots: voting.order.map(seat => ({ seat, raised: hands.get(seat)?.raised ?? false, ...(hands.get(seat)?.counted === undefined ? {} : { counted: hands.get(seat)!.counted }) })) } : null,
-        executionResolved,
+        executionResolved, dayStage,
+        ...(nomination ? { pendingNomination: { ...nomination } } : {}),
+        ...(phaseDeadline ? { phaseDeadline } : {}),
         ...(own ? { deadVoteAvailable: !own.alive && own.votes > 0 } : {}),
         ...(lifecycle === 'ended' && baseline ? { revealedIdentities: baseline.players.map(player => ({ seat: player.seat, role: player.role, alignment: player.alignment })) } : {}),
         ...(errors.has(actorId) ? { error: errors.get(actorId)! } : {}),

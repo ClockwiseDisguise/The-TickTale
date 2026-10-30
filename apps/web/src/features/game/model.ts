@@ -10,12 +10,13 @@ export interface SecretSeat { id: string; trueRole?: string; perceivedRole?: str
 export interface GameLog { id: string; phase: string; text: string; type: string; time: number; public: boolean }
 export interface Grimoire { actionId: string; expiresAt: number; seats: Seat[]; secretSeats: SecretSeat[] }
 export interface ChatMessage { id: string; senderId: string; senderName: string; channel: string; text: string; time: number }
-export interface NightAction { recognition?: { recipientIds: string[]; playerIds: string[]; text: string }; setup?: 'redHerring'; answerChoice?: AnswerChoice; answerId?: string; informationNone?: boolean; informationChoice?: InformationChoice; id: string; actorId: string; roleId: string; mode: Mode; stage: 'offer' | 'choose' | 'decision' | 'information' | 'complete'; status: 'waiting' | 'active' | 'done' | 'skipped' | 'delegated'; targets: string[]; roleTargets: string[]; targetCount: number; roleCount: number; eligiblePlayers: string[]; eligibleRoles: string[]; remainingUses?: number; deadline?: number; result?: string; canAdjust?: boolean; trigger?: string; grimoire?: { seat: number; name: string; role: string; faction: Faction; states: string[] }[] }
+export interface NightAction { canAnswer?: boolean; recognition?: { recipientIds: string[]; playerIds: string[]; text: string }; setup?: 'redHerring'; answerChoice?: AnswerChoice; answerId?: string; informationNone?: boolean; informationChoice?: InformationChoice; id: string; actorId: string; roleId: string; mode: Mode; stage: 'offer' | 'choose' | 'decision' | 'information' | 'complete'; status: 'waiting' | 'active' | 'done' | 'skipped' | 'delegated'; targets: string[]; roleTargets: string[]; targetCount: number; roleCount: number; eligiblePlayers: string[]; eligibleRoles: string[]; remainingUses?: number; deadline?: number; result?: string; canAdjust?: boolean; trigger?: string; grimoire?: { seat: number; name: string; role: string; faction: Faction; states: string[] }[] }
 export interface Nomination { actorId: string; targetId: string; order: string[]; cursor: number; votes: Record<string, boolean>; hands?: Record<string, { raised: boolean; useDeadVote: boolean }> }
 export interface VoteResult { actorId?: string; targetId: string; votes: number; ballots?: Record<string, boolean> }
 export interface SpecialDecision { id: string; kind: 'declaration' | 'visit' | 'special'; actorId: string; roleId: string; text: string; targetIds: string[]; matches?: boolean; reply?: string }
 export interface SelfRole { roleId: string; abilityRoleId?: string; faction: Faction; remaining?: number; evilInfo?: string[] }
 export interface GameSnapshot {
+  remote?: { connection: 'connecting' | 'connected' | 'disconnected'; busy: boolean; error?: string; enabledRoleIds: string[] };
   grimoire?: Grimoire;
   spyLogRound?: number;
   nightInformation?: NightInformation[];
@@ -30,4 +31,5 @@ export interface StorytellerSnapshot extends GameSnapshot { viewer: 'storyteller
 export type RoomSnapshot = GameSnapshot | StorytellerSnapshot;
 export const isStoryteller = (snapshot: RoomSnapshot): snapshot is StorytellerSnapshot => snapshot.viewer === 'storyteller' && 'secretSeats' in snapshot;
 export interface Command { type: string; id?: string; actorId?: string; actionId?: string; voterId?: string; voteTargetId?: string; ids?: string[]; roleIds?: string[]; text?: string; text2?: string; yes?: boolean; useDeadVote?: boolean; value?: number; key?: string; now?: number; faction?: Faction }
-export interface GameAdapter { getSnapshot(): RoomSnapshot; dispatch(command: Command): void; subscribe(listener: () => void): () => void; clear(): void }
+export interface GameAdapter { getSnapshot(): RoomSnapshot; dispatch(command: Command): void | Promise<void>; subscribe(listener: () => void): () => void; clear(): void; dispose?(): void }
+export const remoteWriteBlocked = (snapshot: RoomSnapshot) => !!snapshot.remote && (snapshot.remote.connection !== 'connected' || snapshot.remote.busy);

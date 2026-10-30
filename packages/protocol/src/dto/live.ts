@@ -12,6 +12,7 @@ export const liveDecisionSchema = z.strictObject({
   id: z.string().min(1).max(200), kind: z.string().max(40),
   type: z.enum(['choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'freeform']),
   prompt: z.string().max(8000), ownerSeat: seatSchema.optional(), canAnswer: z.boolean(),
+  actorSeat: seatSchema.optional(), roleId: identifierSchema.optional(),
   candidates: z.array(seatSchema).max(20), min: z.number().int().min(0).max(20), max: z.number().int().min(0).max(20),
   roles: z.array(identifierSchema).max(40), pairs: z.array(pairChoiceSchema).max(400),
   allowNone: z.boolean(), noneType: z.string().max(40).optional(), reference: z.json().optional(),
@@ -24,6 +25,7 @@ export const livePlayerSchema = z.strictObject({
 export const liveLogSchema = z.strictObject({
   seq: sequenceSchema, day: z.number().int().nonnegative(), phase: z.enum(['day', 'night']),
   type: z.string().max(80), data: z.record(z.string(), z.json()),
+  sourceSeat: seatSchema.optional(), sourceRoleId: identifierSchema.optional(),
 });
 export const liveVotingSchema = z.strictObject({
   id: z.string().max(200), nominator: seatSchema, nominee: seatSchema,
@@ -34,6 +36,9 @@ export const liveGameSchema = z.strictObject({
   id: identifierSchema, lifecycle: z.enum(['starting', 'running', 'ended', 'failed']),
   busy: z.boolean(), operation: z.string().max(40).optional(),
   phase: z.enum(['day', 'night']), dayNumber: z.number().int().nonnegative(),
+  dayStage: z.enum(['chat', 'nominations', 'debate', 'vote', 'execution', 'complete']).optional(),
+  pendingNomination: z.strictObject({ nominator: seatSchema, nominee: seatSchema }).optional(),
+  phaseDeadline: timestampSchema.optional(),
   players: z.array(livePlayerSchema).max(20),
   self: z.strictObject({ seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
   log: z.array(liveLogSchema), decisions: z.array(liveDecisionSchema).max(30), voting: liveVotingSchema.nullable(),
@@ -49,6 +54,11 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('enterDay') }),
   z.strictObject({ type: z.literal('enterNight') }),
   z.strictObject({ type: z.literal('execute') }),
+  z.strictObject({ type: z.literal('nominations') }),
+  z.strictObject({ type: z.literal('startVote') }),
+  z.strictObject({ type: z.literal('endNominations') }),
+  z.strictObject({ type: z.literal('lastCall') }),
+  z.strictObject({ type: z.literal('extend') }),
   z.strictObject({ type: z.literal('nominate'), nominee: seatSchema }),
   z.strictObject({ type: z.literal('forceEnd'), winner: z.enum(['good', 'evil']), reason: z.string().min(1).max(200) }),
 ]);

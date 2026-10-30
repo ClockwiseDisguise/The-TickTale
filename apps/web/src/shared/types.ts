@@ -5,6 +5,7 @@ export interface UserProfile {
   email: string;
   avatar?: string;
   createdAt: number;
+  source?: 'remote';
 }
 
 export interface RoomEntry {
@@ -33,7 +34,8 @@ export function readActiveRoom(): RoomEntry | null {
       && typeof value.profile.email === 'string' && typeof value.profile.createdAt === 'number'
       && Number.isFinite(value.profile.createdAt)
       && (value.profile.avatar === undefined || typeof value.profile.avatar === 'string')
-      && value.demo === true
+      && (value.profile.source === undefined || value.profile.source === 'remote')
+      && (value.demo === true || (value.demo === false && value.profile.source === 'remote' && value.mode !== 'preview'))
       ? value as RoomEntry : null;
   } catch { return null; }
 }

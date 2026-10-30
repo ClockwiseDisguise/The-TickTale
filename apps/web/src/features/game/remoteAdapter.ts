@@ -1,0 +1,338 @@
+import type { GameActionDto, LiveDecisionDto, LiveGameDto, LiveLogDto, LiveSnapshotDto } from '@ticktale/protocol';
+import type { RoomEntry } from '../../shared/types';
+import { LiveConnection, type LiveRequest } from '../live/client';
+import { roleById } from './catalog';
+import type { Command, GameAdapter, GameLog, GameSnapshot, NightAction, RoomSnapshot, SecretSeat } from './model';
+import type { InformationChoice, NightInformation } from './night/types';
+
+interface InformationDraft { players: [string | null, string | null]; roleId: string | null; none: boolean }
+interface Drafts {
+  scriptId: string;
+  presets: Record<string, string>;
+  information: Record<string, InformationDraft>;
+  bluffs: Record<string, string[]>;
+}
+type DecisionAnswer = Extract<LiveRequest, { type: 'decision.answer' }>['payload']['answer'];
+const emptyInformation = (): InformationDraft => ({ players: [null, null], roleId: null, none: false });
+const unique = <T,>(items: readonly T[]): T[] => [...new Set(items)];
+const asRecord = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const refSeats = (value: unknown): string[] => Array.isArray(value) ? value.flatMap(item => typeof asRecord(item).seat === 'number' ? [String(asRecord(item).seat)] : []) : [];
+const numberSeat = (id: string | undefined): number => {
+  const seat = Number(id);
+  if (!id || !Number.isSafeInteger(seat) || seat < 1 || String(seat) !== id) throw new Error('请选择当前房间中的座位');
+  return seat;
+};
+
+/** Adapts only viewer-projected network data to the existing game UI. */
+export function createRemoteAdapter(room: RoomEntry): GameAdapter {
+  let latest: LiveSnapshotDto | undefined;
+  let connectionState: 'connecting' | 'connected' | 'disconnected' = 'connecting';
+  let error: string | undefined;
+  let inFlight = 0;
+  let disposed = false;
+  let connection: LiveConnection | undefined;
+  let observedNight = '';
+  const observed = new Map<string, NightAction>();
+  const submitted = new Set<string>();
+  const acknowledged = new Set<string>();
+  const listeners = new Set<() => void>();
+  const storageKey = `ticktale.remote-drafts.v1:${room.id}:${room.profile.id}`;
+  let drafts: Drafts = { scriptId: 'tb', presets: {}, information: {}, bluffs: {} };
+  try {
+    const stored = typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(storageKey);
+    if (stored) {
+      const raw = asRecord(JSON.parse(stored));
+      drafts = { scriptId: raw.scriptId === 'tb' ? 'tb' : '', presets: stringRecord(raw.presets), information: {}, bluffs: {} };
+      for (const [id, value] of Object.entries(asRecord(raw.information))) {
+        const item = asRecord(value);
+        if (Array.isArray(item.players) && item.players.length === 2 && item.players.every(player => player === null || typeof player === 'string') && (item.roleId === null || typeof item.roleId === 'string')) {
+          drafts.information[id] = { players: item.players as InformationDraft['players'], roleId: item.roleId as string | null, none: item.none === true };
+        }
+      }
+      for (const [id, value] of Object.entries(asRecord(raw.bluffs))) if (Array.isArray(value) && value.every(role => typeof role === 'string')) drafts.bluffs[id] = value;
+    }
+  } catch { /* Invalid browser drafts never replace server state. */ }
+
+  const host = () => latest ? latest.room.storytellerId === room.profile.id : room.viewer === 'storyteller';
+  const selfSeat = () => latest?.game?.self?.seat ?? latest?.room.members.find(member => member.accountId === room.profile.id)?.seat ?? undefined;
+  const uiRole = (id: string | undefined): string => {
+    if (!id) return '';
+    return latest?.roles.find(role => role.id === id)?.icon
+      ?? ({ 'fortune-teller': 'Fortuneteller', 'scarlet-woman': 'Scarletwoman' } as Record<string, string>)[id]
+      ?? id.charAt(0).toUpperCase() + id.slice(1);
+  };
+  const backendRole = (id: string): string => {
+    const candidates = unique([...(latest?.roles.map(role => role.id) ?? []), ...(latest?.game?.decisions.flatMap(decision => decision.roles) ?? [])]);
+    return candidates.find(role => role === id || uiRole(role) === id || role.replaceAll('-', '').toLowerCase() === id.toLowerCase()) ?? id;
+  };
+  const name = (id: string | number | undefined): string => {
+    const seat = Number(id);
+    const member = latest?.room.members.find(candidate => candidate.seat === seat);
+    return Number.isSafeInteger(seat) && seat > 0 ? `${seat}号${member ? ` ${member.displayName}` : ''}` : '玩家';
+  };
+
+  function informationChoice(decision: LiveDecisionDto): InformationChoice {
+    const draft = drafts.information[decision.id] ?? emptyInformation();
+    const pairs = decision.pairs.map(pair => ({ first: String(pair.first), second: String(pair.second), roles: pair.roles.map(uiRole) }));
+    const matchesPlayers = (pair: typeof pairs[number], selected: readonly (string | null)[]) => selected.every(id => id === null || pair.first === id || pair.second === id);
+    const eligible = (slot: 0 | 1): string[] => {
+      const other = draft.players[slot === 0 ? 1 : 0];
+      return unique(pairs.filter(pair => matchesPlayers(pair, [other]) && (!draft.roleId || pair.roles.includes(draft.roleId)))
+        .flatMap(pair => [pair.first, pair.second]).filter(id => id !== other));
+    };
+    const eligibleRoles = unique(pairs.filter(pair => matchesPlayers(pair, draft.players)).flatMap(pair => pair.roles));
+    const ready = draft.none ? decision.allowNone : !!draft.players[0] && !!draft.players[1] && draft.players[0] !== draft.players[1] && !!draft.roleId
+      && pairs.some(pair => matchesPlayers(pair, draft.players) && pair.roles.includes(draft.roleId!));
+    return { players: [...draft.players], roleId: draft.roleId, eligiblePlayers: [eligible(0), eligible(1)], eligibleRoles, ready, allowNone: decision.allowNone, noneSelected: draft.none };
+  }
+
+  function actionFor(decision: LiveDecisionDto, game: LiveGameDto): NightAction {
+    const actorSeat = decision.actorSeat ?? decision.ownerSeat ?? game.self?.seat;
+    const role = uiRole(decision.roleId ?? game.players.find(player => player.seat === actorSeat)?.role ?? game.self?.role ?? undefined);
+    const bluffs = decision.type === 'bluffs';
+    const preview = drafts.bluffs[decision.id];
+    return {
+      id: decision.id, actorId: actorSeat === undefined ? '' : String(actorSeat), roleId: bluffs ? '__bluffs' : role,
+      mode: bluffs ? 'M7' : decision.type === 'pairInformation' ? 'M1' : 'M3',
+      stage: bluffs ? preview ? 'decision' : 'choose' : decision.type === 'pairInformation' ? 'decision' : 'choose',
+      status: 'active', canAnswer: decision.canAnswer && !submitted.has(decision.id),
+      targets: [], roleTargets: preview?.map(uiRole) ?? [],
+      targetCount: decision.type === 'choosePlayer' ? decision.max : 0,
+      roleCount: bluffs ? decision.max : decision.type === 'chooseRole' ? 1 : 0,
+      eligiblePlayers: decision.candidates.map(String), eligibleRoles: decision.roles.map(uiRole),
+      ...(decision.type === 'pairInformation' && decision.canAnswer ? { informationChoice: informationChoice(decision), canAdjust: asRecord(decision.reference).reason === 'malady' } : {}),
+    };
+  }
+
+  function receipt(entry: LiveLogDto, game: LiveGameDto): NightInformation {
+    const info = entry.data;
+    const sourceRoleId = uiRole(entry.sourceRoleId ?? game.players.find(player => player.seat === entry.sourceSeat)?.role ?? game.self?.role ?? undefined);
+    const base = { id: `${game.id}:learn:${entry.seq}`, sourceRoleId, round: entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day), playerIds: [] as string[], text: '' };
+    if (info.type === 'twoPlayersOneRole') {
+      const players = refSeats(info.players);
+      const roleId = typeof info.role === 'string' ? uiRole(info.role) : undefined;
+      return { ...base, playerIds: players, roleId, text: `${players.map(name).join('与')}中有一人是${roleById(roleId)?.name ?? roleId ?? '该角色'}。` };
+    }
+    if (info.type === 'evilRecognition') {
+      const demon = asRecord(info.demon).seat;
+      const minions = refSeats(info.minions);
+      const bluffs = Array.isArray(info.bluffs) ? info.bluffs.filter((id): id is string => typeof id === 'string').map(uiRole) : [];
+      return { ...base, sourceLabel: '邪恶互认', playerIds: unique([...(typeof demon === 'number' ? [String(demon)] : []), ...minions]), roleIds: bluffs,
+        text: `恶魔：${typeof demon === 'number' ? name(demon) : '未知'}；爪牙：${minions.map(name).join('、') || '无'}${bluffs.length ? `。伪装：${bluffs.map(id => roleById(id)?.name ?? id).join('、')}` : ''}。` };
+    }
+    const absent: Record<string, string> = { noOutsiders: '没有外来者在场。', noTownsfolk: '没有可告知的镇民。', noMinions: '没有可告知的爪牙。' };
+    return { ...base, ...(absent[String(info.type)] ? { empty: true } : {}), text: absent[String(info.type)] ?? (typeof info.text === 'string' ? info.text : '你获得了一条信息，请查看能力日志。') };
+  }
+
+  function logFor(entry: LiveLogDto, game: LiveGameDto): GameLog {
+    const data = entry.data;
+    const text: Record<string, string> = {
+      dawn: '天亮了，进入白天。', dusk: '夜幕降临。',
+      deathAnnounced: `${name(Number(data.seat))}死亡。`, revivalAnnounced: `${name(Number(data.seat))}复活。`,
+      death: `${name(Number(data.seat))}死亡（夜晚裁定）。`,
+      nomination: `${name(Number(data.nominator))}提名${name(Number(data.nominee))}。`,
+      vote: `${name(Number(data.voter))}举手赞成处决${name(Number(data.nominee))}。`,
+      voteResult: `${name(Number(data.nominee))}获得${Number(data.votes)}票。`,
+      execution: `${name(Number(data.seat))}被处决。`,
+    };
+    const labels: Record<string, string> = { dawn: '黎明', dusk: '阶段', death: '死亡', deathAnnounced: '死亡', revivalAnnounced: '复活', nomination: '提名', vote: '投票', voteResult: '投票', execution: '处决', learn: '信息' };
+    const round = entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day);
+    return { id: `${game.id}:${entry.seq}`, phase: `第 ${round} ${entry.phase === 'night' ? '夜' : '天'}`,
+      text: entry.type === 'learn' ? receipt(entry, game).text : text[entry.type] ?? (typeof data.text === 'string' ? data.text : '对局状态已更新。'),
+      type: labels[entry.type] ?? '裁定', time: (latest?.room.createdAt ?? 0) + entry.seq,
+      public: ['dawn', 'dusk', 'deathAnnounced', 'revivalAnnounced', 'nomination', 'vote', 'voteResult', 'execution', 'publicClaim'].includes(entry.type),
+    };
+  }
+
+  function project(): RoomSnapshot {
+    const game = latest?.game;
+    const isHost = host();
+    const viewer = isHost ? 'storyteller' : selfSeat() !== undefined || !game ? 'player' : 'spectator';
+    const gamePlayers = game?.players ?? [];
+    const seats = Array.from({ length: latest?.room.seatCount ?? 5 }, (_, index) => {
+      const number = index + 1;
+      const member = latest?.room.members.find(candidate => candidate.seat === number);
+      const player = gamePlayers.find(candidate => candidate.seat === number);
+      return { id: String(number), number, playerId: member?.accountId, name: member?.displayName, online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
+        deadVoteUsed: player?.alive === false && player.deadVoteAvailable === false,
+        ...(game?.lifecycle === 'ended' && player?.role ? { revealedRole: uiRole(player.role), revealedFaction: player.alignment } : {}),
+      };
+    });
+    const phase = !game ? 'setup' : game.lifecycle === 'ended' ? 'finished' : game.lifecycle === 'starting' || game.operation === 'enterNight' ? 'night' : game.phase;
+    const round = game ? game.phase === 'night' || game.operation === 'enterNight' ? game.dayNumber + 1 : Math.max(1, game.dayNumber) : 1;
+    const secretSeats: SecretSeat[] = seats.map(seat => {
+      const player = gamePlayers.find(candidate => candidate.seat === seat.number);
+      return { id: seat.id, trueRole: player?.role ? uiRole(player.role) : undefined, perceivedRole: player?.role ? uiRole(player.role) : undefined,
+        trueFaction: player?.alignment ?? 'good', drunk: player?.drunk ?? false, poisoned: player?.poisoned ?? false,
+        ...(!game && drafts.presets[seat.id] ? { presetRole: drafts.presets[seat.id] } : {}),
+      };
+    });
+    const allocation = { townsfolk: 0, outsider: 0, minion: 0, demon: 0 };
+    for (const role of Object.values(drafts.presets)) { const category = roleById(role)?.category; if (category) allocation[category]++; }
+    const validPreset = (id: string) => latest?.roles.some(role => role.enabled && uiRole(role.id) === drafts.presets[id]);
+    const logs = game?.log.map(entry => logFor(entry, game)) ?? [];
+    const information = viewer === 'player' && game ? game.log.filter(entry => entry.type === 'learn').map(entry => receipt(entry, game)) : [];
+    const pendingActions = game?.decisions.map(decision => actionFor(decision, game)) ?? [];
+    const activeIds = new Set(pendingActions.map(action => action.id));
+    const queue = [...observed.values()].map(action => activeIds.has(action.id) ? pendingActions.find(pending => pending.id === action.id)! : { ...action, status: 'done' as const, stage: 'complete' as const });
+    for (const action of pendingActions) if (!observed.has(action.id)) queue.push(action);
+    const voting = game?.voting;
+    const pendingNomination = game?.pendingNomination;
+    const nomination = voting ? {
+      actorId: String(voting.nominator), targetId: String(voting.nominee), order: voting.order.map(String), cursor: voting.cursor,
+      votes: Object.fromEntries(voting.ballots.filter(ballot => ballot.counted !== undefined).map(ballot => [String(ballot.seat), !!ballot.counted])),
+      hands: Object.fromEntries(voting.ballots.map(ballot => [String(ballot.seat), { raised: ballot.raised, useDeadVote: gamePlayers.find(player => player.seat === ballot.seat)?.alive === false && ballot.raised }])),
+    } : pendingNomination ? { actorId: String(pendingNomination.nominator), targetId: String(pendingNomination.nominee), order: [], cursor: 0, votes: {} } : undefined;
+    const snapshot: GameSnapshot = {
+      viewer, phase, dayStage: game?.dayStage ?? (voting ? 'vote' : game?.executionResolved ? 'complete' : 'chat'), round, scriptId: drafts.scriptId,
+      seats, selfSeatId: selfSeat() === undefined ? undefined : String(selfSeat()), times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
+      deadline: voting?.deadline ?? game?.phaseDeadline, paused: connectionState !== 'connected', startedAt: latest?.room.createdAt ?? Date.now(),
+      checklist: [
+        { text: '已选择暗流涌动剧本', done: drafts.scriptId === 'tb' },
+        { text: '五名真实玩家已入座', done: seats.length === 5 && seats.every(seat => !!seat.playerId) },
+        { text: '五个已实现角色已分别预设', done: seats.every(seat => validPreset(seat.id)) && new Set(Object.values(drafts.presets)).size === 5 },
+      ],
+      ...(isHost ? { distribution: { current: allocation, target: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 } } } : {}), godfather: 1,
+      ...(viewer === 'player' && game?.self?.role ? { myRole: { roleId: uiRole(game.self.role), faction: game.self.alignment ?? 'good', evilInfo: information.filter(info => info.sourceLabel === '邪恶互认').map(info => info.text) } } : {}),
+      myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === String(selfSeat())) : undefined,
+      nightInformation: information, ownLogs: viewer === 'player' ? logs.filter(log => !log.public) : [], logs, messages: [], nomination,
+      voteResults: game?.nominations.map(item => ({ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes })) ?? [],
+      nominated: game?.nominations.map(item => String(item.nominee)) ?? [], nominators: game?.nominations.map(item => String(item.nominator)) ?? [],
+      candidateId: game?.pendingExecution === null || game?.pendingExecution === undefined ? null : String(game.pendingExecution),
+      winner: game?.verdict?.winner, winnerReason: game?.verdict?.reason,
+      ...(game?.lifecycle === 'ended' ? { resultAt: latest?.serverTime } : {}), visitPending: false, usedDeclarations: [],
+      remote: { connection: connectionState, busy: inFlight > 0, ...(error || game?.error ? { error: error ?? game?.error } : {}), enabledRoleIds: latest?.roles.filter(role => role.enabled).map(role => uiRole(role.id)) ?? [] },
+    };
+    return isHost ? { ...snapshot, viewer: 'storyteller', secretSeats, queue, decisions: [], publishLogs: game?.lifecycle === 'ended' } : snapshot;
+  }
+
+  let snapshot = project();
+  function publish(saveDrafts = false) {
+    if (disposed) return;
+    if (saveDrafts) try { sessionStorage.setItem(storageKey, JSON.stringify(drafts)); } catch { /* Drafts remain usable in memory. */ }
+    snapshot = project();
+    listeners.forEach(listener => listener());
+  }
+  function requireConnected() {
+    if (disposed || connectionState !== 'connected' || !latest) throw new Error('尚未连接房间，请等待恢复最新状态');
+  }
+  function requireHost() { if (!host()) throw new Error('此操作仅说书人可用'); }
+  function requireSetup() { requireHost(); if (latest?.game) throw new Error('角色已经分发，配置已锁定'); }
+  function current(command: Command): LiveDecisionDto {
+    const decisions = latest?.game?.decisions ?? [];
+    const found = command.actionId ? decisions.find(decision => decision.id === command.actionId) : decisions[0];
+    if (!found) throw new Error('该行动已过期，请查看当前行动');
+    if (!found.canAnswer || submitted.has(found.id)) throw new Error('请等待该玩家完成选择，或等待服务器确认');
+    return found;
+  }
+  function send(request: LiveRequest, decisionId?: string): Promise<void> {
+    requireConnected();
+    inFlight++; error = undefined;
+    if (decisionId) submitted.add(decisionId);
+    publish();
+    return connection!.request(request).then(() => {}).catch(cause => {
+      if (decisionId) submitted.delete(decisionId);
+      error = cause instanceof Error ? cause.message : '操作失败，请核对最新状态后重试';
+      throw cause;
+    }).finally(() => { inFlight--; publish(); });
+  }
+  const gameCommand = (command: GameActionDto) => send({ type: 'game.command', payload: { roomId: room.id, command } });
+
+  function dispatch(command: Command): void | Promise<void> {
+    if (command.type === 'tick') return;
+    requireConnected();
+    if (command.type.startsWith('demo') || command.type === 'fill') throw new Error('在线房间需要真实玩家，演示操作仅用于本地预览');
+    switch (command.type) {
+      case 'script': requireSetup(); if (command.id !== 'tb') throw new Error('当前在线局支持暗流涌动的五个已实现角色'); drafts.scriptId = command.id; drafts.presets = {}; publish(true); return;
+      case 'preset': {
+        requireSetup(); const seat = String(numberSeat(command.id)); const role = command.text ?? '';
+        if (!snapshot.seats.some(item => item.id === seat)) throw new Error('座位已失效');
+        if (role && !latest!.roles.some(item => item.enabled && uiRole(item.id) === role)) throw new Error('该角色的后端能力尚未接入');
+        if (role && Object.entries(drafts.presets).some(([id, preset]) => id !== seat && preset === role)) throw new Error('角色已经分配');
+        if (role) drafts.presets[seat] = role; else delete drafts.presets[seat]; publish(true); return;
+      }
+      case 'randomize': {
+        requireSetup(); const roles = latest!.roles.filter(role => role.enabled).map(role => uiRole(role.id));
+        if (roles.length !== 5 || snapshot.seats.length !== 5) throw new Error('当前在线局需要五个已实现角色和五个座位');
+        for (let index = roles.length - 1; index > 0; index--) { const other = Math.floor(Math.random() * (index + 1)); [roles[index], roles[other]] = [roles[other]!, roles[index]!]; }
+        drafts.presets = Object.fromEntries(snapshot.seats.map((seat, index) => [seat.id, roles[index]!])); publish(true); return;
+      }
+      case 'distribute': requireSetup(); if (!snapshot.checklist.every(item => item.done)) throw new Error('请先完成五名玩家与角色配置'); return send({ type: 'game.start', payload: { roomId: room.id, seats: snapshot.seats.map(seat => ({ seat: seat.number, role: backendRole(drafts.presets[seat.id]!) })) } });
+      case 'sit': return send({ type: 'room.sit', payload: { roomId: room.id, seat: numberSeat(command.id) } });
+      case 'stand': return send({ type: 'room.stand', payload: { roomId: room.id } });
+      case 'removePlayer': {
+        requireSetup(); const target = snapshot.seats.find(seat => seat.id === command.id)?.playerId;
+        if (!target) throw new Error('该座位尚无玩家'); return send({ type: 'room.removeFromSeat', payload: { roomId: room.id, targetId: target } });
+      }
+      case 'selectInformation': {
+        requireHost(); const decision = current(command); if (decision.type !== 'pairInformation') throw new Error('此行动不是组合信息');
+        const draft = drafts.information[decision.id] ??= emptyInformation(); const choices = informationChoice(decision);
+        if (command.key === 'none') { if (command.yes && !decision.allowNone) throw new Error('后端不允许无人信息'); draft.none = !!command.yes; if (draft.none) { draft.players = [null, null]; draft.roleId = null; } }
+        else if (command.key === 'role') { if (command.id && !choices.eligibleRoles.includes(command.id)) throw new Error('角色不在后端提供的组合内'); draft.roleId = command.id || null; draft.none = false; }
+        else if (command.key === 'player1' || command.key === 'player2') { const slot = command.key === 'player1' ? 0 : 1; if (command.id && !choices.eligiblePlayers[slot].includes(command.id)) throw new Error('玩家不在后端提供的组合内'); draft.players[slot] = command.id || null; draft.none = false; }
+        else throw new Error('无效的信息选择'); publish(true); return;
+      }
+      case 'submitAction': {
+        const decision = current(command);
+        if (decision.type === 'bluffs') {
+          requireHost(); const roles = (command.roleIds ?? []).map(backendRole);
+          if (roles.length !== decision.max || unique(roles).length !== roles.length || !roles.every(role => decision.roles.includes(role))) throw new Error('请选择后端提供的三个不同伪装角色');
+          drafts.bluffs[decision.id] = roles; publish(true); return;
+        }
+        if (decision.type === 'choosePlayer') {
+          const ids = (command.ids ?? []).map(numberSeat);
+          if (ids.length < decision.min || ids.length > decision.max || unique(ids).length !== ids.length || !ids.every(id => decision.candidates.includes(id))) throw new Error('请选择后端提供的目标玩家');
+          return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: ids } }, decision.id);
+        }
+        if (decision.type === 'chooseRole') {
+          const roles = (command.roleIds ?? []).map(backendRole); if (roles.length !== 1 || !decision.roles.includes(roles[0]!)) throw new Error('请选择后端提供的角色');
+          return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles[0]! } }, decision.id);
+        }
+        throw new Error('请使用当前行动的组合选择');
+      }
+      case 'resolve': {
+        requireHost(); const decision = current(command);
+        if (decision.type === 'bluffs') { const roles = drafts.bluffs[decision.id]; if (!roles || roles.length !== decision.max || !roles.every(role => decision.roles.includes(role))) throw new Error('请先确认三个有效伪装'); return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles } }, decision.id); }
+        if (decision.type !== 'pairInformation') throw new Error('当前行动需要其拥有者直接提交选择');
+        const choice = informationChoice(decision); if (!choice.ready) throw new Error('请完成后端允许的两名玩家与角色组合');
+        if (choice.noneSelected && !decision.noneType) throw new Error('后端尚未提供无人信息的答案类型');
+        const answer: DecisionAnswer = choice.noneSelected ? { type: decision.noneType! } : { type: 'twoPlayersOneRole', players: choice.players.map(id => ({ seat: numberSeat(id!), alive: latest!.game!.players.find(player => player.seat === numberSeat(id!))?.alive ?? true })), role: backendRole(choice.roleId!) };
+        return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer } }, decision.id);
+      }
+      case 'ack': if (command.actionId) acknowledged.add(command.actionId); publish(); return;
+      case 'nominate': if (command.actorId && command.actorId !== String(selfSeat())) throw new Error('只能以自己的座位提名'); return gameCommand({ type: 'nominate', nominee: numberSeat(command.id) });
+      case 'vote': {
+        const vote = latest!.game?.voting; const seat = selfSeat();
+        if (!vote || seat === undefined || host() || (command.actionId && command.actionId !== vote.id) || (command.voterId && command.voterId !== String(seat)) || (command.voteTargetId && command.voteTargetId !== String(vote.nominee))) throw new Error('本轮投票或投票身份已失效');
+        const index = vote.order.indexOf(seat); if (index < vote.cursor || index < 0 || (index === vote.cursor && Date.now() >= vote.deadline)) throw new Error('指针已经过你的座位或计票已截止');
+        return send({ type: 'vote.set', payload: { roomId: room.id, voteId: vote.id, raised: command.yes === true, useDeadVote: command.useDeadVote === true } });
+      }
+      case 'advanceVote': { requireHost(); const vote = latest!.game?.voting; if (!vote || command.actionId && command.actionId !== vote.id) throw new Error('本轮投票已失效'); return send({ type: 'vote.advance', payload: { roomId: room.id, voteId: vote.id } }); }
+      case 'dawn': requireHost(); return gameCommand({ type: 'enterDay' });
+      case 'night': requireHost(); return gameCommand({ type: 'enterNight' });
+      case 'execute': requireHost(); if (command.yes === false && latest!.game?.pendingExecution !== null) throw new Error('在线处决的死亡结果由后端规则结算'); return gameCommand({ type: 'execute' });
+      case 'nominations': case 'startVote': case 'endNominations': case 'lastCall': case 'extend': requireHost(); return gameCommand({ type: command.type });
+      case 'forceFinish': requireHost(); return gameCommand({ type: 'forceEnd', winner: command.faction ?? 'good', reason: command.text?.trim() || '说书人手动结束对局' });
+      default: throw new Error('此操作尚未连接在线后端，请使用当前可用的对局操作');
+    }
+  }
+
+  function connect() {
+    connection = new LiveConnection(room.id, next => {
+    if (disposed) return;
+    latest = next;
+    const effectivePhase = next.game?.operation === 'enterNight' ? 'night' : next.game?.phase;
+    const night = next.game ? `${next.game.id}:${next.game.dayNumber}:${effectivePhase}` : '';
+    if (night !== observedNight) { observed.clear(); observedNight = night; }
+    for (const decision of next.game?.decisions ?? []) observed.set(decision.id, actionFor(decision, next.game!));
+    for (const id of submitted) if (!next.game?.decisions.some(decision => decision.id === id)) submitted.delete(id);
+    publish();
+    }, status => { if (!disposed) { connectionState = status; publish(); } }, message => { error = message; publish(); });
+  }
+  const dispose = () => { if (disposed) return; disposed = true; connection?.dispose(); listeners.clear(); };
+  return { getSnapshot: () => snapshot, dispatch, subscribe(listener) { listeners.add(listener); if (!connection && !disposed) connect(); return () => listeners.delete(listener); }, clear: dispose, dispose };
+}
+
+function stringRecord(value: unknown): Record<string, string> {
+  return Object.fromEntries(Object.entries(asRecord(value)).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+}

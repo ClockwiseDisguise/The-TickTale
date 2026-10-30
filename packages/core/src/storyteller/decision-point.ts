@@ -1,5 +1,5 @@
 import type { Alignment } from '../domain/alignment.js';
-import type { Role } from '../domain/role.js';
+import type { Role, RoleId } from '../domain/role.js';
 import type { RegistrationOption } from '../perception/query-context.js';
 import type { PlayerRef } from '../perception/player-ref.js';
 
@@ -13,25 +13,31 @@ export interface PlayerCountRange {
   readonly max: number;
 }
 
-export interface ChoosePlayerQuestion { // 让说书人从候选中挑 min～max 个玩家，返回 PlayerRef 数组
+/** 展示来源，不参与决策授权；宿主从上下文身份填入。 */
+export interface QuestionSource {
+  readonly actorSeat?: number;
+  readonly roleId?: RoleId;
+}
+
+export interface ChoosePlayerQuestion extends QuestionSource { // 让说书人从候选中挑 min～max 个玩家，返回 PlayerRef 数组
   readonly type: 'choosePlayer';
   readonly prompt: string;
   readonly candidates: readonly PlayerRef[];
   readonly count: PlayerCountRange;
 }
 
-export interface ChooseAlignmentQuestion { // 让说书人定个阵营，返回 Alignment
+export interface ChooseAlignmentQuestion extends QuestionSource { // 让说书人定个阵营，返回 Alignment
   readonly type: 'chooseAlignment';
   readonly prompt: string;
 }
 
-export interface ChooseRoleQuestion { // 让说书人从候选角色里挑一个，返回 Role
+export interface ChooseRoleQuestion extends QuestionSource { // 让说书人从候选角色里挑一个，返回 Role
   readonly type: 'chooseRole';
   readonly prompt: string;
   readonly candidates: readonly Role[];
 }
 
-export interface RegisterPlayerQuestion { // 让说书人裁定"这个玩家该登记成什么角色/阵营"，返回 RegistrationOption
+export interface RegisterPlayerQuestion extends QuestionSource { // 让说书人裁定"这个玩家该登记成什么角色/阵营"，返回 RegistrationOption
   readonly type: 'registerPlayer';
   readonly prompt: string;
   readonly player: PlayerRef;
@@ -61,7 +67,7 @@ export interface BluffsForm {
 
 export type QuestionForm = PairInformationForm | BluffsForm;
 
-export interface FreeformQuestion<TResult> { // 自己出题，答案类型由 schema 推出来
+export interface FreeformQuestion<TResult> extends QuestionSource { // 自己出题，答案类型由 schema 推出来
   readonly type: 'freeform';
   readonly prompt: string;
   readonly schema: QuestionSchema<TResult>;

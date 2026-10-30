@@ -15,6 +15,10 @@ const room = {
 describe('active room restoration', () => {
   it('restores a complete labelled demo entry', () => { stored(room); expect(readActiveRoom()).toEqual(room); });
   it('does not treat a stored entry as a real server session', () => { stored({ ...room, demo: false }); expect(readActiveRoom()).toBeNull(); });
+  it('retains a labelled remote entry as a cache hint for the server authorization gate', () => {
+    const remote = { ...room, demo: false, mode: 'joined', profile: { ...room.profile, source: 'remote', email: '' } };
+    stored(remote); expect(readActiveRoom()).toEqual(remote);
+  });
   it('rejects a malformed profile instead of crashing the profile screen', () => {
     stored({ ...room, profile: { displayName: '缺少身份' } }); expect(readActiveRoom()).toBeNull();
   });

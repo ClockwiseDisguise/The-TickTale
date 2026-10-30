@@ -49,6 +49,23 @@ const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const dispose of cleanup.splice(0).reverse()) await dispose(); });
 
 describe('minimal real HTTP + WebSocket game', () => {
+  it('offers six distinct seeded demo accounts through the ordinary Cookie login', async () => {
+    const server = createLiveServer();
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    cleanup.push(() => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const ids = new Set<string>();
+    for (const username of ['traveler', 'player1', 'player2', 'player3', 'player4', 'player5']) {
+      const response = await fetch(origin + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: 'Ticktale2026' }) });
+      expect(response.status).toBe(200);
+      const login = await response.json() as { profile: { id: string; username: string } };
+      expect(login.profile.username).toBe(username);
+      ids.add(login.profile.id);
+      expect(response.headers.get('set-cookie')).toContain('HttpOnly');
+    }
+    expect(ids.size).toBe(6);
+  });
   it('authenticates six identities, resumes decisions, isolates truth and completes voting/execution', async () => {
     const server = createLiveServer();
     server.listen(0, '127.0.0.1');
@@ -104,6 +121,7 @@ describe('minimal real HTTP + WebSocket game', () => {
     expect((await host.request('game.start', { roomId: room.id, seats }, startId)).ok).toBe(true);
     const starting = await host.snapshot(snapshot => !!snapshot.game?.decisions.length, 'first-night decision');
     expect(starting.room.status).toBe('starting');
+    expect((await host.request('game.start', { roomId: room.id, seats })).ok).toBe(false); // a fresh id must reject before the blocked room queue
     expect((await host.request('room.stand', { roomId: room.id })).ok).toBe(false); // rejects immediately while engine writer waits
     const pendingId = starting.game!.decisions[0]!.id;
     host.close();
@@ -158,6 +176,8 @@ describe('minimal real HTTP + WebSocket game', () => {
     expect((await host.request('game.command', { roomId: room.id, command: { type: 'enterDay' } })).ok).toBe(true);
     await host.snapshot(snapshot => snapshot.game?.phase === 'day' && !snapshot.game.busy);
     expect((await host.request('game.command', { roomId: room.id, command: { type: 'enterNight' } })).ok).toBe(false);
+    expect((await host.request('game.command', { roomId: room.id, command: { type: 'nominations' } })).ok).toBe(true);
+    expect((await host.request('game.command', { roomId: room.id, command: { type: 'endNominations' } })).ok).toBe(true);
     expect((await host.request('game.command', { roomId: room.id, command: { type: 'execute' } })).ok).toBe(true);
     await host.snapshot(snapshot => snapshot.game?.executionResolved === true && !snapshot.game.busy);
     expect((await host.request('game.command', { roomId: room.id, command: { type: 'enterNight' } })).ok).toBe(true);
@@ -174,7 +194,13 @@ describe('minimal real HTTP + WebSocket game', () => {
     players[0]!.close(); players[0] = await connect(1);
     expect(players[0]!.latest!.game!.players[0]!.deadVoteAvailable).toBe(true);
     expect(players[0]!.latest!.game!.self!.role).toBe('washerwoman');
+    expect((await host.request('game.command', { roomId: room.id, command: { type: 'nominations' } })).ok).toBe(true);
     expect((await players[2]!.request('game.command', { roomId: room.id, command: { type: 'nominate', nominee: 5 } })).ok).toBe(true);
+    const debate = await host.snapshot(snapshot => snapshot.game?.dayStage === 'debate', 'nomination discussion');
+    expect(debate.game!.pendingNomination).toEqual({ nominator: 3, nominee: 5 });
+    expect(debate.game!.voting).toBeNull();
+    expect((await players[2]!.request('game.command', { roomId: room.id, command: { type: 'startVote' } })).ok).toBe(false);
+    expect((await host.request('game.command', { roomId: room.id, command: { type: 'startVote' } })).ok).toBe(true);
     const vote = await host.snapshot(snapshot => snapshot.game?.voting?.order.length === 5, 'voting');
     expect(vote.game!.voting!.order).toEqual([1, 2, 3, 4, 5]);
     const voteId = vote.game!.voting!.id;
@@ -187,6 +213,7 @@ describe('minimal real HTTP + WebSocket game', () => {
     const consumed = await players[0]!.request('session.get', { roomId: room.id });
     expect(consumed.ok && 'game' in consumed.result && consumed.result.game?.players[0]!.deadVoteAvailable).toBe(false);
     expect((await players[0]!.request('vote.set', { roomId: room.id, voteId, raised: true, useDeadVote: true })).ok).toBe(false);
+    expect((await host.request('game.command', { roomId: room.id, command: { type: 'endNominations' } })).ok).toBe(true);
     expect((await host.request('game.command', { roomId: room.id, command: { type: 'execute' } })).ok).toBe(true);
     const ended = await players[0]!.snapshot(snapshot => snapshot.game?.lifecycle === 'ended', 'good victory');
     expect(ended.room.status).toBe('finished'); expect(ended.game!.verdict!.winner).toBe('good');
