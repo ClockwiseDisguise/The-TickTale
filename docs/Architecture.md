@@ -842,7 +842,7 @@ const general: CharacterPlugin = {
 
 ### 引擎命令面与阶段推进（已拍板 2026-10-29，随 game-engine 落地）
 
-`packages/core/engine/` 目前只有上下文工厂与开局设置（`game-options.ts`）；`game-engine.ts` / `game-loop.ts` / `phase-machine.ts` / `command.ts` 开工前先把下面六条定死，作为它们的验收前提。
+`packages/core/engine/` 目前有上下文工厂、开局设置（`game-options.ts`）与阶段机（`phase-machine.ts`）；`game-engine.ts` / `game-loop.ts` / `command.ts` 开工前先把下面六条定死，作为它们的验收前提。
 
 1. **首批命令面**：`enterDay`、`enterNight`、`nominate`、`endNominations`、`publicClaim`、`storytellerKill`、`forceEnd`，加门面入口 `start()`。命令在 `command.ts` 收窄成 `Command` 联合（操作者 + 载荷），`dispatch()` 返回 `Promise<CommandResult>`；纯查询与聊天不进命令面。投票不单设命令：指针计票由 `voting.ts` 在提名后为整圈座位一次性开立决策点完成（§5）。
 2. **阶段只由说书人命令推进**：`start()` 初始化并跑完首夜；之后 `enterDay`（夜晚结算 → `dawn` 检查点 → `onDawn` 分发 → 白天）与 `enterNight`（`dusk` 检查点 → `onDusk` 分发 → 下一夜）是唯一的昼夜切换入口。阶段机只校验迁移合法与不变量（`nightNumber = dayNumber + 1`、首夜 = `phase === 'night'` 且 `dayNumber === 0`），不替说书人决定时机。
@@ -850,6 +850,17 @@ const general: CharacterPlugin = {
 4. **终局行为**：`GameState.status: 'running' | 'ended'` 与 `verdict`；任一检查点拿到结论即写入、`sealLog`、`gateway.close()`，此后 `dispatch()` 拒绝一切后续写命令（宿主仍可读状态快照）。`forceEnd` 不是判定检查点：说书人是最终裁定者，载荷必填 `{ winner, reason }`，引擎不跑插件链，直接写入结论后走同一条终局流程。
 5. **本阶段不做领域事件流与引擎 `view()` 门面**：`dispatch()` 只返回 `CommandResult`（本次写入的日志 `seq`、检查点结论等），`events/` 仍留到下一阶段。独立的 `core/view/projector.ts` 已提前落地，宿主可对已提交的 `GameState` 调用 `projectGameView`，不用等引擎门面；原始真相快照仍不得直接发给客户端。日志与决策 id 已按稳定戳记，事件流落地后从同一批写点派生，重放路径不变。
 6. **首夜爪牙 / 恶魔互认由恶魔的首夜行动实现**：引擎不内置"首夜通报爪牙名单"的调度步骤；恶魔插件在 `hooks.onFirstNight` 里自行询问说书人并用 `ctx.learn` 送达，引擎只负责把首夜与其他夜晚一样跑起来。原提案的引擎内置调度在拍板时被这一条取代。
+
+### 阶段机（已落地）
+
+`engine/phase-machine.ts` 只负责"位置"这一件事，不替说书人决定时机，也不跑任何结算：
+
+- `assertPhaseInvariants(state)`：夜晚下限为 0，白天下限为 1（第 0 天没有白天）。
+- `assertCanEnterDay`：`status === 'running'` 且当前是夜晚；同向重复迁移拒绝。
+- `assertCanEnterNight`：`status === 'running'`、当前是白天，且 `dayState.pendingExecution === null` —— 待处决项非空说明"处决结算 → `onDusk` → 进入夜晚"的顺序被跳过。
+- `enterDayPhase`：夜晚 → 白天，`dayNumber += 1`，`dayState` 重置为空；`enterNightPhase`：白天 → 夜晚，`dayNumber` 不变，同样清空 `dayState`。两者返回迁移后的 `{ phase, dayNumber }`，`transitionPhase` 按名字分派；不合法时抛 `PhaseTransitionError`。
+- `nightNumber = dayNumber + 1` 不落字段，也不设 helper，仍由夜晚管线开跑时现算。
+- 迁移只改写 `phase` / `dayNumber` / `dayState`；夜晚结算、`dawn` / `dusk` 检查点、`onDawn` / `onDusk` 分发与"入夜 / 天亮"公开条目仍归 game-loop。
 
 ### 开局设置（已落地）
 

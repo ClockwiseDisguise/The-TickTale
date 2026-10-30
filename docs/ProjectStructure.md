@@ -64,7 +64,7 @@ packages/core/
 │  ├─ engine/
 │  │  ├─ game-engine.ts            # 门面：start() / dispatch() / view()；dispatch 返回 Promise、内部不排队，串行性由房间队列保证（本阶段无 view()，dispatch 返回 CommandResult，见 Architecture.md §9「引擎命令面与阶段推进」）
 │  │  ├─ game-loop.ts              # 夜晚 → 白天 → 死亡结算 → 胜负检查
-│  │  ├─ phase-machine.ts          # 阶段迁移与不变量
+│  │  ├─ phase-machine.ts          # 阶段迁移与不变量（已落地）：enterDayPhase / enterNightPhase 校验合法位置并推进 phase + dayNumber、清空 dayState；入夜前要求处决已结算；不跑结算 / 钩子 / 日志
 │  │  ├─ command.ts                # 玩家 / 说书人 / 系统命令的类型与校验
 │  │  ├─ game-options.ts           # 开局设置（已落地）：GameOptions / StartGameRequest / 初始阵营默认值；座位可显式覆盖阵营
 │  │  └─ context.ts                # 生产版 PluginContext 工厂（Architecture.md §9「引擎接线」）：choose / storyteller / learn / kill / revive / query / log / 病操作 / 稳定决策 id / 按座位 PluginState
@@ -198,6 +198,7 @@ packages/core/
    ├─ testing-stubs.test.ts         # 说书人与网关测试替身的脚本消费行为
    ├─ setup.test.ts                 # 开局校验：基础表 / 设置调整 / 额外角色 / 座位与角色来源 / 配比不符
    ├─ game-options.test.ts          # 初始阵营默认值 / 显式覆盖不校验一致性 / 请求可直接过开局校验
+   ├─ phase-machine.test.ts         # 昼夜时钟 / 不变量 / 非法位置与同向迁移 / 待处决项挡住入夜 / 终局拒绝 / dayState 清空
    └─ win-condition.test.ts
 ```
 

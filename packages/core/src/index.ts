@@ -274,3 +274,16 @@ export type {
   StartGameRequest,
   StartGameSeat,
 } from './engine/game-options.js';
+export {
+  assertCanEnterDay,
+  assertCanEnterNight,
+  assertPhaseInvariants,
+  enterDayPhase,
+  enterNightPhase,
+  PhaseTransitionError,
+  transitionPhase,
+} from './engine/phase-machine.js';
+export type {
+  PhaseSnapshot,
+  PhaseTransition,
+} from './engine/phase-machine.js';
