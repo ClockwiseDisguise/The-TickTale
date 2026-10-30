@@ -8,6 +8,7 @@ import type { AccountId } from '@ticktale/core';
 export function createInMemoryAccountRepository(): AccountRepository {
   const byId = new Map<AccountId, Account>();
   const idByUsername = new Map<string, AccountId>();
+  const idByEmail = new Map<string, AccountId>();
 
   return {
     async findById(id) {
@@ -20,12 +21,14 @@ export function createInMemoryAccountRepository(): AccountRepository {
       return account && { ...account };
     },
     async insert(account) {
-      // 撞 id 是生成器/存储故障，不能当重名吞掉；先判 id 再判用户名。
+      // 撞 id 是生成器/存储故障，不能当重名吞掉；先判 id 再判用户名与邮箱。
       if (byId.has(account.id)) throw new Error('account id collision');
-      if (idByUsername.has(account.username)) return false;
+      if (idByUsername.has(account.username)) return 'username-taken';
+      if (idByEmail.has(account.email)) return 'email-taken';
       byId.set(account.id, { ...account });
       idByUsername.set(account.username, account.id);
-      return true;
+      idByEmail.set(account.email, account.id);
+      return 'inserted';
     },
     async updateDisplayName(id, displayName) {
       const account = byId.get(id);

@@ -70,7 +70,7 @@ function sessionCookie(response: Response): string {
   return setCookie.split(';')[0]!;
 }
 
-interface AccountBody { id: string; username: string; displayName: string }
+interface AccountBody { id: string; username: string; email: string; displayName: string }
 interface ErrorBody { error: { code: string } }
 interface LoginBody { profile: AccountBody; expiresAt: number }
 
@@ -78,8 +78,8 @@ async function read<T>(response: Response): Promise<T> {
   return await response.json() as T;
 }
 
-async function register(base: string, username = 'alice'): Promise<Response> {
-  return post(base, '/api/auth/register', { username, displayName: '爱丽丝', password: PASSWORD });
+async function register(base: string, username = 'alice', email = `${username}@gmail.com`): Promise<Response> {
+  return post(base, '/api/auth/register', { username, email, displayName: '爱丽丝', password: PASSWORD });
 }
 
 describe('account HTTP API', () => {
@@ -88,7 +88,7 @@ describe('account HTTP API', () => {
     const registered = await register(server.base);
     expect(registered.status).toBe(201);
     const profile = await read<AccountBody>(registered);
-    expect(profile).toMatchObject({ username: 'alice', displayName: '爱丽丝' });
+    expect(profile).toMatchObject({ username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝' });
     expect(profile).not.toHaveProperty('passwordHash');
 
     const duplicate = await register(server.base);
@@ -152,7 +152,7 @@ describe('account HTTP API', () => {
     expect(malformed.status).toBe(400);
 
     const extra = await post(server.base, '/api/auth/register', {
-      username: 'alice', displayName: '爱丽丝', password: PASSWORD, role: 'admin',
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD, role: 'admin',
     });
     expect(extra.status).toBe(400);
 
@@ -164,7 +164,7 @@ describe('account HTTP API', () => {
     expect(media.status).toBe(415);
 
     const oversized = await post(server.base, '/api/auth/register', {
-      username: 'alice', displayName: '爱丽丝', password: 'x'.repeat(2_000),
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'x'.repeat(2_000),
     });
     expect(oversized.status).toBe(413);
   });
@@ -172,16 +172,30 @@ describe('account HTTP API', () => {
   it('enforces domain validation from accounts', async () => {
     const server = await startServer();
     const weak = await post(server.base, '/api/auth/register', {
-      username: 'alice', displayName: '爱丽丝', password: 'short',
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'short',
     });
     expect(weak.status).toBe(400);
     expect((await read<ErrorBody>(weak)).error.code).toBe('invalid-password');
 
     const badName = await post(server.base, '/api/auth/register', {
-      username: '1alice', displayName: '爱丽丝', password: PASSWORD,
+      username: '1alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
     });
     expect(badName.status).toBe(400);
     expect((await read<ErrorBody>(badName)).error.code).toBe('invalid-username');
+
+    const badEmail = await post(server.base, '/api/auth/register', {
+      username: 'alice', email: 'alice@example.com', displayName: '爱丽丝', password: PASSWORD,
+    });
+    expect(badEmail.status).toBe(400);
+    expect((await read<ErrorBody>(badEmail)).error.code).toBe('invalid-email');
+  });
+
+  it('rejects a duplicate email even when the username is available', async () => {
+    const server = await startServer();
+    await register(server.base, 'alice', 'alice@gmail.com');
+    const duplicate = await register(server.base, 'bob', 'ALICE@gmail.com');
+    expect(duplicate.status).toBe(409);
+    expect((await read<ErrorBody>(duplicate)).error.code).toBe('email-taken');
   });
 
   it('marks the cookie Secure when configured', async () => {

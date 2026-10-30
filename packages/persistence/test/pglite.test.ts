@@ -8,7 +8,7 @@ import { createPostgresAccountRepository } from '../src/index.js';
 import { createPgliteDatabase, migratePgliteDatabase } from '../src/pglite.js';
 
 const alice: Account = {
-  id: 'account-1' as AccountId, username: 'alice', displayName: '爱丽丝',
+  id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
   passwordHash: '$argon2id$fixture', status: 'active', createdAt: 1000,
 };
 
@@ -25,7 +25,7 @@ describe('PGlite database', () => {
     const first = createPgliteDatabase({ dataDir });
     try {
       await migratePgliteDatabase(first.db);
-      expect(await createPostgresAccountRepository(first.db).insert(alice)).toBe(true);
+      expect(await createPostgresAccountRepository(first.db).insert(alice)).toBe('inserted');
     } finally {
       await first.client.close();
     }

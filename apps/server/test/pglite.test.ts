@@ -53,7 +53,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
     const registered = await fetch(`${base}/api/auth/register`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ username: 'alice', displayName: '爱丽丝', password: PASSWORD }),
+      body: JSON.stringify({ username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD }),
     });
     expect(registered.status).toBe(201);
     const profile = await registered.json() as AccountBody;
@@ -68,6 +68,8 @@ describe('account HTTP API with the in-process PGlite database', () => {
 
     const current = await fetch(`${base}/api/auth/me`, { headers: { cookie } });
     expect(current.status).toBe(200);
-    expect(await current.json() as AccountBody).toMatchObject({ id: profile.id, username: 'alice' });
+    expect(await current.json() as AccountBody).toMatchObject({
+      id: profile.id, username: 'alice', email: 'alice@gmail.com',
+    });
   }, 30_000);
 });

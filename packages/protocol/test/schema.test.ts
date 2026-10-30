@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as protocol from '../src/index.js';
 
-const profile = { id: 'account-1', username: 'alice', displayName: '爱丽丝', createdAt: 1000 };
+const profile = { id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', createdAt: 1000 };
 const room = {
   id: 'room-1', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storytellerId: 'account-1',
   seatCount: 2, memberLimit: 4, spectatorVisibility: 'public', version: 0, createdAt: 1000, updatedAt: 1000,
@@ -13,14 +13,19 @@ const room = {
 
 describe('account contracts', () => {
   it('accepts bounded raw input while leaving business normalization to accounts', () => {
-    const input = { username: ' Alice ', displayName: ' 爱丽丝 ', password: '  a long passphrase  ' };
+    const input = {
+      username: ' Alice ', email: ' Alice@Gmail.com ', displayName: ' 爱丽丝 ', password: '  a long passphrase  ',
+    };
     expect(protocol.registerRequestSchema.parse(input)).toEqual(input);
     expect(protocol.loginRequestSchema.parse({ username: 'alice', password: 'legacy' })).toEqual({ username: 'alice', password: 'legacy' });
     expect(protocol.updateDisplayNameRequestSchema.parse({ displayName: '新昵称' })).toEqual({ displayName: '新昵称' });
   });
 
   it('rejects forged identity fields and unbounded credentials', () => {
-    expect(protocol.registerRequestSchema.safeParse({ username: 'alice', displayName: '爱丽丝', password: 'password', id: 'admin' }).success).toBe(false);
+    expect(protocol.registerRequestSchema.safeParse({
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'password', id: 'admin',
+    }).success).toBe(false);
+    expect(protocol.registerRequestSchema.safeParse({ username: 'alice', displayName: '爱丽丝', password: 'password' }).success).toBe(false);
     expect(protocol.loginRequestSchema.safeParse({ username: 'alice', password: 'a'.repeat(257) }).success).toBe(false);
     expect(protocol.updateDisplayNameRequestSchema.safeParse({ id: 'victim', displayName: '改名' }).success).toBe(false);
   });

@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { createInMemoryAccountRepository, createInMemorySessionStore } from '../src/index.js';
 
 const alice: Account = {
-  id: 'account-1' as AccountId, username: 'alice', displayName: '爱丽丝',
+  id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
   passwordHash: '$argon2id$fixture', status: 'active', createdAt: 1000,
 };
 
 describe('in-memory account repository', () => {
   it('round-trips an account and returns detached snapshots', async () => {
     const repository = createInMemoryAccountRepository();
-    expect(await repository.insert(alice)).toBe(true);
+    expect(await repository.insert(alice)).toBe('inserted');
     expect(await repository.findByUsername('alice')).toEqual(alice);
     const snapshot = await repository.findById(alice.id);
     Object.assign(snapshot!, { displayName: 'tampered' });
@@ -21,15 +21,27 @@ describe('in-memory account repository', () => {
 
   it('keeps one winner when two inserts share a username', async () => {
     const repository = createInMemoryAccountRepository();
-    expect(await repository.insert(alice)).toBe(true);
-    expect(await repository.insert({ ...alice, id: 'account-2' as AccountId })).toBe(false);
+    expect(await repository.insert(alice)).toBe('inserted');
+    expect(await repository.insert({
+      ...alice, id: 'account-2' as AccountId, email: 'other@gmail.com',
+    })).toBe('username-taken');
     expect(await repository.findByUsername('alice')).toMatchObject({ id: alice.id });
+  });
+
+  it('keeps one winner when two inserts share an email', async () => {
+    const repository = createInMemoryAccountRepository();
+    expect(await repository.insert(alice)).toBe('inserted');
+    expect(await repository.insert({
+      ...alice, id: 'account-2' as AccountId, username: 'bob',
+    })).toBe('email-taken');
+    expect(await repository.findByUsername('bob')).toBeUndefined();
   });
 
   it('reports an id collision instead of an occupied username', async () => {
     const repository = createInMemoryAccountRepository();
     await repository.insert(alice);
-    await expect(repository.insert({ ...alice, username: 'bob' })).rejects.toThrow('account id collision');
+    await expect(repository.insert({ ...alice, username: 'bob', email: 'bob@gmail.com' }))
+      .rejects.toThrow('account id collision');
     expect(await repository.findByUsername('bob')).toBeUndefined();
   });
 

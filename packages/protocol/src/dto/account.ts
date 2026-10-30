@@ -5,6 +5,7 @@ import { identifierSchema, timestampSchema, visibleTextSchema } from '../schemas
 export const accountProfileSchema = z.strictObject({
   id: identifierSchema,
   username: z.string().regex(/^[a-z][a-z0-9_]{2,31}$/),
+  email: z.string().min(3).max(254),
   displayName: visibleTextSchema(24),
   createdAt: timestampSchema,
 });

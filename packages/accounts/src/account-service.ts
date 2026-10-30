@@ -3,6 +3,7 @@ import type { Account } from './account.js';
 import { AccountError } from './errors.js';
 import type { AccountRepository, PasswordHasher } from './ports.js';
 import { normalizeDisplayName } from './policies/display-name.js';
+import { normalizeEmail } from './policies/email.js';
 import { isLoginPassword, normalizeUsername, validatePassword } from './policies/registration.js';
 import { accountProfile } from './profile.js';
 import type { AccountProfile } from './profile.js';
@@ -12,6 +13,7 @@ import { readTime } from './time.js';
 
 export interface RegistrationInput {
   readonly username: string;
+  readonly email: string;
   readonly displayName: string;
   readonly password: string;
 }
@@ -48,20 +50,26 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
   return {
     async register(input) {
       const username = normalizeUsername(input.username);
+      const email = normalizeEmail(input.email);
       const displayName = normalizeDisplayName(input.displayName);
       validatePassword(input.password);
       const passwordHash = await deps.passwords.hash(input.password);
       const account: Account = {
         id: deps.accountId(),
         username,
+        email,
         displayName,
         passwordHash,
         status: 'active',
         createdAt: readTime(deps.now),
       };
       // 不先查重再写：两个注册同时到达时，唯一约束必须守在原子 insert 上。
-      if (!await deps.repository.insert(account)) {
+      const inserted = await deps.repository.insert(account);
+      if (inserted === 'username-taken') {
         throw new AccountError('username-taken', 'username is already taken');
+      }
+      if (inserted === 'email-taken') {
+        throw new AccountError('email-taken', 'email is already registered');
       }
       return accountProfile(account);
     },

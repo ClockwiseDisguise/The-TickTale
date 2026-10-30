@@ -5,7 +5,7 @@ import { createPostgresAccountRepository } from '../src/index.js';
 import { createPgliteTestDatabase, migratePgliteTestDatabase } from '../src/testing/index.js';
 
 const alice: Account = {
-  id: 'account-1' as AccountId, username: 'alice', displayName: '爱丽丝',
+  id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
   passwordHash: '$argon2id$fixture', status: 'active', createdAt: 1000,
 };
 
@@ -17,7 +17,7 @@ describe('PostgreSQL account repository', () => {
 
   it('round-trips a persisted account and returns detached snapshots', async () => {
     const repository = createPostgresAccountRepository(database.db);
-    expect(await repository.insert(alice)).toBe(true);
+    expect(await repository.insert(alice)).toBe('inserted');
     expect(await repository.findByUsername('alice')).toEqual(alice);
     const snapshot = await repository.findById(alice.id);
     Object.assign(snapshot!, { displayName: 'tampered' });
@@ -29,16 +29,26 @@ describe('PostgreSQL account repository', () => {
     const repository = createPostgresAccountRepository(database.db);
     const results = await Promise.all([
       repository.insert(alice),
-      repository.insert({ ...alice, id: 'account-2' as AccountId }),
+      repository.insert({ ...alice, id: 'account-2' as AccountId, email: 'other@gmail.com' }),
     ]);
-    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(results.filter((result) => result === 'inserted')).toHaveLength(1);
+    expect(results.filter((result) => result === 'username-taken')).toHaveLength(1);
     expect(await repository.findByUsername('alice')).toMatchObject({ username: 'alice' });
+  });
+
+  it('returns email-taken when only the email conflicts', async () => {
+    const repository = createPostgresAccountRepository(database.db);
+    await repository.insert(alice);
+    expect(await repository.insert({
+      ...alice, id: 'account-2' as AccountId, username: 'bob',
+    })).toBe('email-taken');
+    expect(await repository.findByUsername('bob')).toBeUndefined();
   });
 
   it('does not mistake an id collision for an occupied username', async () => {
     const repository = createPostgresAccountRepository(database.db);
     await repository.insert(alice);
-    await expect(repository.insert({ ...alice, username: 'bob' })).rejects.toThrow();
+    await expect(repository.insert({ ...alice, username: 'bob', email: 'bob@gmail.com' })).rejects.toThrow();
     expect(await repository.findById(alice.id)).toEqual(alice);
   });
 
@@ -46,8 +56,8 @@ describe('PostgreSQL account repository', () => {
     const repository = createPostgresAccountRepository(database.db);
     await repository.insert(alice);
     await expect(repository.insert(alice)).rejects.toThrow();
-    await repository.insert({ ...alice, id: 'account-2' as AccountId, username: 'bob' });
-    await expect(repository.insert({ ...alice, username: 'bob' })).rejects.toThrow();
+    await repository.insert({ ...alice, id: 'account-2' as AccountId, username: 'bob', email: 'bob@gmail.com' });
+    await expect(repository.insert({ ...alice, username: 'bob', email: 'bob@gmail.com' })).rejects.toThrow();
     expect(await repository.findById(alice.id)).toEqual(alice);
   });
 
@@ -69,7 +79,8 @@ describe('PostgreSQL account repository', () => {
   });
 
   it.each([
-    { username: 'ALICE' }, { createdAt: -1 }, { status: 'unknown' }, { displayName: '' },
+    { username: 'ALICE' }, { email: 'ALICE@GMAIL.COM' }, { email: '' },
+    { createdAt: -1 }, { status: 'unknown' }, { displayName: '' },
   ])('enforces storage constraints: %j', async (change) => {
     const repository = createPostgresAccountRepository(database.db);
     await expect(repository.insert({ ...alice, ...change } as Account)).rejects.toThrow();

@@ -4,10 +4,13 @@ import { timestampSchema } from '../schemas/common.js';
 
 // 网络层负责类型、体积和字段白名单；用户名/昵称规范化与密码强度由 accounts 裁定。
 const usernameInput = z.string().min(1).max(128);
+const emailInput = z.string().min(1).max(254);
 const passwordInput = z.string().min(1).max(256);
 const displayNameInput = z.string().min(1).max(256);
 
-export const registerRequestSchema = z.strictObject({ username: usernameInput, displayName: displayNameInput, password: passwordInput });
+export const registerRequestSchema = z.strictObject({
+  username: usernameInput, email: emailInput, displayName: displayNameInput, password: passwordInput,
+});
 export const loginRequestSchema = z.strictObject({ username: usernameInput, password: passwordInput });
 export const updateDisplayNameRequestSchema = z.strictObject({ displayName: displayNameInput });
 export const registerResponseSchema = accountProfileSchema;

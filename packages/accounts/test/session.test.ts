@@ -10,7 +10,9 @@ describe('session service', () => {
     expect([...kit.sessionRows.values()]).toEqual([{
       tokenHash: kit.tokens.digest(grant.token), accountId, createdAt: 1000, expiresAt: 6000,
     }]);
-    expect(grant.profile).toEqual({ id: accountId, username: 'alice', displayName: '爱丽丝', createdAt: 1000 });
+    expect(grant.profile).toEqual({
+      id: accountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', createdAt: 1000,
+    });
     kit.accountRows.set(accountId, { ...record, displayName: '新昵称' });
     expect(await kit.sessions.resolve(grant.token)).toEqual({ ...grant.profile, displayName: '新昵称' });
   });

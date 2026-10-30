@@ -164,12 +164,16 @@ function mapAccountError(error: AccountError): HttpError {
   switch (error.code) {
     case 'invalid-username':
       return new HttpError(400, 'invalid-username', 'invalid username');
+    case 'invalid-email':
+      return new HttpError(400, 'invalid-email', 'invalid email');
     case 'invalid-display-name':
       return new HttpError(400, 'invalid-display-name', 'invalid display name');
     case 'invalid-password':
       return new HttpError(400, 'invalid-password', 'invalid password');
     case 'username-taken':
       return new HttpError(409, 'username-taken', 'username is already taken');
+    case 'email-taken':
+      return new HttpError(409, 'email-taken', 'email is already registered');
     case 'invalid-credentials':
       return new HttpError(401, 'invalid-credentials', 'invalid credentials');
     case 'account-unavailable':

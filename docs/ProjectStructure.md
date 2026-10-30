@@ -354,6 +354,7 @@ packages/accounts/
 │  │  └─ session-service.ts
 │  ├─ policies/
 │  │  ├─ registration.ts
+│  │  ├─ email.ts                  # 邮箱格式、转小写与主流域名白名单
 │  │  ├─ display-name.ts
 │  │  └─ account-status.ts         # 规划：更细的状态策略；当前 active / disabled
 │  ├─ ports.ts                     # AccountRepository、SessionStore 等
@@ -370,12 +371,12 @@ packages/accounts/
 
 ### 首轮运行时（已实现）
 
-`@ticktale/accounts` 仅从 `src/index.ts` 暴露公共接口，复用 `@ticktale/core` 的 `AccountId` **类型**，不引入游戏运行时。`Account` 是服务端记录，`AccountProfile` 只投影 id、用户名、昵称与创建时间；密码摘要、状态和会话存储记录不能当作协议响应直接发出。
+`@ticktale/accounts` 仅从 `src/index.ts` 暴露公共接口，复用 `@ticktale/core` 的 `AccountId` **类型**，不引入游戏运行时。`Account` 是服务端记录，`AccountProfile` 只投影 id、用户名、邮箱、昵称与创建时间；密码摘要、状态和会话存储记录不能当作协议响应直接发出。
 
-- **注册与登录**：`createAccountService` 提供 `register` / `login` / `getProfile` / `updateDisplayName`。注册后返回资料，不自动登录；登录才创建新会话。用户名修剪、转小写，限 3–32 位 ASCII 字母/数字/下划线且首位为字母；先校验字符集再转小写，拒绝 Unicode 近形字。昵称支持中文，NFC 规范化后限 1–24 个码点，拒绝控制字符。密码原文保留（包括空格），注册限 15–128 个码点；已有账号登录不重新套用注册的最小长度。
+- **注册与登录**：`createAccountService` 提供 `register` / `login` / `getProfile` / `updateDisplayName`。注册后返回资料，不自动登录；登录才创建新会话。用户名修剪、转小写，限 3–32 位 ASCII 字母/数字/下划线且首位为字母；先校验字符集再转小写，拒绝 Unicode 近形字。邮箱修剪、转小写，限 254 字符且本地部分不超过 64 字符；先按原文匹配 ASCII 地址格式再转小写，域名白名单只放行国内外主流服务商（gmail、outlook/hotmail/live、icloud/me、yahoo、proton.me、qq/foxmail、163/126/yeah.net、sina、sohu、139、189.cn、aliyun）。邮箱唯一但暂不参与登录。昵称支持中文，NFC 规范化后限 1–24 个码点，拒绝控制字符。密码原文保留（包括空格），注册限 15–128 个码点；已有账号登录不重新套用注册的最小长度。
 - **密码**：`createPasswordHasher` 使用 Argon2id（v19、19 MiB、2 次迭代、并行度 1），随机盐交给库生成。查无用户名仍做一次密码散列；未知用户名、错误密码、账号停用统一为 `invalid-credentials`。损坏摘要、数据库不可用等基础设施错误原样上抛，不当作用户输错密码。
 - **会话**：`createSessionService` 提供 `create` / `resolve` / `revoke`。令牌用 32 字节密码学随机数生成，存储只持有 SHA-256 摘要；默认七天绝对过期，宿主可配置，读取不续期。到达过期时间即失效；读取存储结束后再检查时钟，I/O 跨过到期边界也不放行。退出只撤销当前令牌且幂等。每次解析都重读账号，账号停用/删除则当前会话失效并清理。
-- **原子写入契约**：`AccountRepository.insert` 必须原子保证规范化用户名唯一，重名返回 false、撞 id 或存储失败抛错；不能用先查再写代替唯一约束。`updateDisplayName` 只更新 active 账号的昵称字段，不能覆盖并发的账号状态/密码变更。`SessionStore.insert` 原子判重摘要，重复不得覆盖旧会话。读写值均是快照，具体数据库/Redis 实现在 `persistence`。
+- **原子写入契约**：`AccountRepository.insert` 必须原子保证规范化用户名与邮箱唯一，冲突返回 `'username-taken'` / `'email-taken'`（两者同时冲突优先报用户名）、撞 id 或存储失败抛错；不能用先查再写代替唯一约束。`updateDisplayName` 只更新 active 账号的昵称字段，不能覆盖并发的账号状态/密码变更。`SessionStore.insert` 原子判重摘要，重复不得覆盖旧会话。读写值均是快照，具体数据库/Redis 实现在 `persistence`。
 
 宿主组装示例（`repository` / `store` 由 persistence 适配器提供）：
 
@@ -515,9 +516,9 @@ packages/persistence/
 └─ migrations/                     # Drizzle 生成的迁移 SQL，迁移文件的唯一位置
 ```
 
-**账号持久化首轮（已实现）**：`@ticktale/persistence` 实现 accounts 的两个端口。`createPostgresAccountRepository` 使用 Drizzle/node-postgres；只在规范化用户名唯一冲突且 id 未占用时返回 false，主键冲突与连接错误上抛。昵称更新在一条 `UPDATE ... WHERE status = 'active' RETURNING ...` 中完成，不覆盖其他字段。首个 SQL 迁移与 Drizzle 元数据位于 `migrations/`，`migratePostgresDatabase` 是显式部署步骤，不在请求期间偷偷迁移。
+**账号持久化首轮（已实现）**：`@ticktale/persistence` 实现 accounts 的两个端口。`createPostgresAccountRepository` 使用 Drizzle/node-postgres；用户名或邮箱唯一冲突且 id 未占用时返回 `'username-taken'` / `'email-taken'`，主键冲突与连接错误上抛。昵称更新在一条 `UPDATE ... WHERE status = 'active' RETURNING ...` 中完成，不覆盖其他字段。SQL 迁移与 Drizzle 元数据位于 `migrations/`，`migratePostgresDatabase` 是显式部署步骤，不在请求期间偷偷迁移；邮箱列由 `0001_account_email` 引入，当前项目尚无既有数据库，因此不做数据回填。
 
-内存适配器 `createInMemoryAccountRepository` / `createInMemorySessionStore` 与数据库适配器遵守同一端口契约：读写复制快照、用户名与令牌摘要原子判重、撞 id 抛错。它们只服务单进程开发与测试，重启即丢数据，不提供多节点一致性。
+内存适配器 `createInMemoryAccountRepository` / `createInMemorySessionStore` 与数据库适配器遵守同一端口契约：读写复制快照、用户名、邮箱与令牌摘要原子判重、撞 id 抛错。它们只服务单进程开发与测试，重启即丢数据，不提供多节点一致性。
 
 `@ticktale/persistence/pglite` 提供进程内 WASM PostgreSQL 工厂：`createPgliteDatabase({ dataDir })` 不设置目录时用内存实例，设置后写入本地目录并在重启后保留；`migratePgliteDatabase` 复用生产同一份迁移。它不需要外部服务，SQL 方言与生产 PostgreSQL 一致，用于本机测试与单机演示；宿主仍按单进程使用。
 
@@ -608,7 +609,7 @@ apps/server/
 
 **账号 HTTP 首轮（已实现）**：`apps/server` 只装配已有领域能力，不重新实现账号规则。`src/config/env.ts` 解析并校验环境变量：`TICKTALE_STORAGE=memory`（默认）使用 `@ticktale/persistence` 的内存适配器；`pglite` 使用进程内 WASM PostgreSQL（`TICKTALE_PGLITE_DATA_DIR` 可写入本地目录并跨重启保留，不设置则为内存实例），会话仍用内存存储，启动时自动迁移；`database` 模式要求 `DATABASE_URL` 与 `REDIS_URL`，分别装配 PostgreSQL 账号仓库和 Redis 会话存储，只有 `TICKTALE_MIGRATE_ON_START=true` 时才在启动阶段执行迁移。memory 与 pglite 的重启行为不同：前者账号即丢，后者默认也丢（除非设置了数据目录）；两者都只用于本地开发与测试。
 
-- **路由**：`POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`GET /api/health`。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。
+- **路由**：`POST /api/auth/register`（字段为 username / email / displayName / password）、`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`GET /api/health`。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。
 - **会话**：登录令牌只写 HttpOnly / SameSite=Lax Cookie（`TICKTALE_SECURE_COOKIES=true` 时加 Secure），JSON 只返回 profile 与 expiresAt；登出按当前令牌撤销并清 Cookie，重复登出幂等。账号 id 只来自会话解析，不接受客户端传入。
 - **宿主边界**：JSON 请求体上限、登录/注册的每 IP 固定窗口限流（单进程内存计数，多实例需网关或 Redis 全局限流）、精确 Origin 白名单 CORS（允许携带 Cookie），以及 `nosniff` / `no-referrer` / `no-store` 响应头。领域错误按 `AccountError.code` 映射为协议稳定错误码；未知异常只回 `internal-error`，不泄漏 SQL、堆栈或凭据。
 - **运行**：`pnpm --filter @ticktale/server dev`（根目录 `pnpm dev:server`）。本轮实际文件为 `src/{main,app,logger}.ts`、`src/config/env.ts`、`src/composition/{container,services}.ts`、`src/http/{body,cookies,errors,rate-limit}.ts`；测试在 `test/{env,auth,pglite}.test.ts`。本机无外部服务时用 `TICKTALE_STORAGE=pglite` 跑通真实 SQL 路径。

@@ -7,6 +7,8 @@ export interface Account {
   readonly id: AccountId;
   /** 修剪并转小写后的登录名；唯一性由仓库原子写入保证。 */
   readonly username: string;
+  /** 修剪并转小写后的邮箱；唯一性由仓库原子写入保证，暂不作登录标识。 */
+  readonly email: string;
   readonly displayName: string;
   /** Argon2id 编码串（含算法、参数与盐）；只能留在服务端。 */
   readonly passwordHash: string;

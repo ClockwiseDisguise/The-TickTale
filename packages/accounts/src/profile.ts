@@ -5,6 +5,7 @@ import type { Account } from './account.js';
 export interface AccountProfile {
   readonly id: AccountId;
   readonly username: string;
+  readonly email: string;
   readonly displayName: string;
   readonly createdAt: number;
 }
@@ -14,6 +15,7 @@ export function accountProfile(account: Account): AccountProfile {
   return {
     id: account.id,
     username: account.username,
+    email: account.email,
     displayName: account.displayName,
     createdAt: account.createdAt,
   };

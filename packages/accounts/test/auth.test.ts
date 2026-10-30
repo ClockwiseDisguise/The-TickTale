@@ -2,13 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAccountService } from '@ticktale/accounts';
 import { createAccountTestKit, password } from './account-test-kit.js';
 
-const registration = { username: ' Alice ', displayName: ' 爱丽丝 ', password };
+const registration = { username: ' Alice ', email: ' Alice@Gmail.com ', displayName: ' 爱丽丝 ', password };
 
 describe('account service', () => {
   it('registers a normalized identity while keeping credentials out of the profile', async () => {
     const kit = createAccountTestKit();
     const profile = await kit.accounts.register(registration);
-    expect(profile).toEqual({ id: 'account-1', username: 'alice', displayName: '爱丽丝', createdAt: 1000 });
+    expect(profile).toEqual({
+      id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', createdAt: 1000,
+    });
     const stored = kit.accountRows.get(profile.id)!;
     expect(stored.status).toBe('active');
     expect(stored.passwordHash).not.toContain(password);
@@ -18,6 +20,8 @@ describe('account service', () => {
 
   it.each([
     [{ username: 'ab' }, 'invalid-username'],
+    [{ email: 'alice@example.com' }, 'invalid-email'],
+    [{ email: 'not-an-email' }, 'invalid-email'],
     [{ displayName: '  ' }, 'invalid-display-name'],
     [{ password: 'short' }, 'invalid-password'],
   ] as const)('rejects invalid registration before hashing or storing: %j', async (input, code) => {
@@ -37,6 +41,14 @@ describe('account service', () => {
     expect([...kit.accountRows.values()]).toEqual([before]);
   });
 
+  it('rejects a duplicate normalized email even under a different username', async () => {
+    const kit = createAccountTestKit();
+    await kit.accounts.register(registration);
+    await expect(kit.accounts.register({ ...registration, username: 'bob', email: 'ALICE@gmail.com' }))
+      .rejects.toMatchObject({ code: 'email-taken' });
+    expect(kit.accountRows.size).toBe(1);
+  });
+
   it('lets exactly one concurrent registration claim a username', async () => {
     const kit = createAccountTestKit();
     const results = await Promise.allSettled([
@@ -46,6 +58,19 @@ describe('account service', () => {
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.find((result) => result.status === 'rejected')).toMatchObject({
       status: 'rejected', reason: { code: 'username-taken' },
+    });
+    expect(kit.accountRows.size).toBe(1);
+  });
+
+  it('lets exactly one concurrent registration claim an email', async () => {
+    const kit = createAccountTestKit();
+    const results = await Promise.allSettled([
+      kit.accounts.register(registration),
+      kit.accounts.register({ ...registration, username: 'bob', email: 'ALICE@GMAIL.COM' }),
+    ]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((result) => result.status === 'rejected')).toMatchObject({
+      status: 'rejected', reason: { code: 'email-taken' },
     });
     expect(kit.accountRows.size).toBe(1);
   });

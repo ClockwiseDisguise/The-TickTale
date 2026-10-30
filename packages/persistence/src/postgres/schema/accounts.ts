@@ -6,6 +6,7 @@ import { bigint, check, pgTable, text, varchar } from 'drizzle-orm/pg-core';
 export const accounts = pgTable('accounts', {
   id: text('id').$type<AccountId>().primaryKey(),
   username: varchar('username', { length: 32 }).notNull().unique(),
+  email: varchar('email', { length: 254 }).notNull().unique(),
   displayName: text('display_name').notNull(),
   passwordHash: text('password_hash').notNull(),
   status: text('status', { enum: ['active', 'disabled'] }).notNull(),
@@ -13,6 +14,7 @@ export const accounts = pgTable('accounts', {
 }, (table) => [
   check('accounts_id_nonempty', sql`length(${table.id}) > 0`),
   check('accounts_username_canonical', sql`${table.username} ~ '^[a-z][a-z0-9_]{2,31}$'`),
+  check('accounts_email_canonical', sql`${table.email} = lower(${table.email}) and char_length(${table.email}) between 3 and 254`),
   check('accounts_display_name_length', sql`char_length(${table.displayName}) between 1 and 24`),
   check('accounts_password_hash_nonempty', sql`length(${table.passwordHash}) > 0`),
   check('accounts_status_valid', sql`${table.status} in ('active', 'disabled')`),
