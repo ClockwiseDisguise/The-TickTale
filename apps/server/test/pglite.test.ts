@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
+import { createCaptchaService } from '../src/captcha/captcha-service.js';
 import { createAccountContainer } from '../src/composition/container.js';
 import { readServerConfig } from '../src/config/env.js';
 import type { Logger } from '../src/logger.js';
@@ -19,6 +20,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
   it('registers and logs in through real SQL without external services', async () => {
     const config = readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_AUTH_RATE_LIMIT: '1000' });
     const container = await createAccountContainer(config, silentLogger);
+    const captcha = createCaptchaService();
     const server = createServer(createApp({
       storage: container.storage,
       cookieName: config.cookieName,
@@ -29,6 +31,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       authRateLimit: config.authRateLimit,
       accounts: container.accounts,
       sessions: container.sessions,
+      captcha,
       logger: silentLogger,
     }));
     await new Promise<void>((resolve, reject) => {
@@ -51,18 +54,25 @@ describe('account HTTP API with the in-process PGlite database', () => {
     const health = await fetch(`${base}/api/health`);
     expect(await health.json()).toEqual({ ok: true, storage: 'pglite' });
 
+    const registrationCaptcha = captcha.issue();
     const registered = await fetch(`${base}/api/auth/register`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD }),
+      body: JSON.stringify({
+        username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
+        captchaId: registrationCaptcha.id, captcha: registrationCaptcha.code,
+      }),
     });
     expect(registered.status).toBe(201);
     const profile = await registered.json() as AccountBody;
 
+    const loginCaptcha = captcha.issue();
     const login = await fetch(`${base}/api/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ username: 'alice', password: PASSWORD }),
+      body: JSON.stringify({
+        username: 'alice', password: PASSWORD, captchaId: loginCaptcha.id, captcha: loginCaptcha.code,
+      }),
     });
     expect(login.status).toBe(200);
     const cookie = login.headers.getSetCookie()[0]!.split(';')[0]!;

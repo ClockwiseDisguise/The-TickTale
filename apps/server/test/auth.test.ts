@@ -3,6 +3,8 @@ import { createInMemoryAccountRepository, createInMemorySessionStore } from '@ti
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import type { AppConfig } from '../src/app.js';
+import { CAPTCHA_TTL_MS, createCaptchaService } from '../src/captcha/captcha-service.js';
+import type { CaptchaService, CaptchaServiceOptions } from '../src/captcha/captcha-service.js';
 import { createAccountServices } from '../src/composition/services.js';
 import type { Logger } from '../src/logger.js';
 
@@ -14,6 +16,7 @@ const silentLogger: Logger = { info() {}, warn() {}, error() {} };
 
 interface TestServer {
   readonly base: string;
+  readonly captcha: CaptchaService;
   close(): Promise<void>;
 }
 
@@ -22,12 +25,16 @@ afterEach(async () => {
   await Promise.all(running.splice(0).map((server) => server.close()));
 });
 
-async function startServer(overrides: Partial<AppConfig> = {}): Promise<TestServer> {
+async function startServer(
+  overrides: Partial<AppConfig> = {},
+  captchaOptions: CaptchaServiceOptions = {},
+): Promise<TestServer> {
   const services = createAccountServices(
     createInMemoryAccountRepository(),
     createInMemorySessionStore(),
     { sessionTtlMs: 7 * 24 * 60 * 60 * 1000 },
   );
+  const captcha = createCaptchaService(captchaOptions);
   const server = createServer(createApp({
     storage: 'memory',
     cookieName: 'ticktale_session',
@@ -38,6 +45,7 @@ async function startServer(overrides: Partial<AppConfig> = {}): Promise<TestServ
     authRateLimit: { max: 1_000, windowMs: 60_000 },
     ...overrides,
     ...services,
+    captcha,
     logger: silentLogger,
   }));
   await new Promise<void>((resolve, reject) => {
@@ -51,6 +59,7 @@ async function startServer(overrides: Partial<AppConfig> = {}): Promise<TestServ
   if (!address || typeof address === 'string') throw new Error('test server did not expose a TCP port');
   const instance: TestServer = {
     base: `http://127.0.0.1:${address.port}`,
+    captcha,
     async close() {
       server.closeAllConnections();
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
@@ -82,24 +91,35 @@ async function read<T>(response: Response): Promise<T> {
   return await response.json() as T;
 }
 
-async function register(base: string, username = 'alice', email = `${username}@gmail.com`): Promise<Response> {
-  return post(base, '/api/auth/register', { username, email, displayName: '爱丽丝', password: PASSWORD });
+function solvedCaptcha(server: TestServer): { captchaId: string; captcha: string } {
+  const challenge = server.captcha.issue();
+  return { captchaId: challenge.id, captcha: challenge.code };
+}
+
+function submitLogin(server: TestServer, username: string, password: string): Promise<Response> {
+  return post(server.base, '/api/auth/login', { username, password, ...solvedCaptcha(server) });
+}
+
+function register(server: TestServer, username = 'alice', email = `${username}@gmail.com`): Promise<Response> {
+  return post(server.base, '/api/auth/register', {
+    username, email, displayName: '爱丽丝', password: PASSWORD, ...solvedCaptcha(server),
+  });
 }
 
 describe('account HTTP API', () => {
   it('registers, logs in, reads and updates the profile, then logs out', async () => {
     const server = await startServer();
-    const registered = await register(server.base);
+    const registered = await register(server);
     expect(registered.status).toBe(201);
     const profile = await read<AccountBody>(registered);
     expect(profile).toMatchObject({ username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝' });
     expect(profile).not.toHaveProperty('passwordHash');
 
-    const duplicate = await register(server.base);
+    const duplicate = await register(server);
     expect(duplicate.status).toBe(409);
     expect((await read<ErrorBody>(duplicate)).error.code).toBe('username-taken');
 
-    const login = await post(server.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    const login = await submitLogin(server, 'alice', PASSWORD);
     expect(login.status).toBe(200);
     const setCookie = login.headers.getSetCookie()[0]!;
     expect(setCookie).toContain('HttpOnly');
@@ -134,15 +154,52 @@ describe('account HTTP API', () => {
 
   it('returns the same error for an unknown account and a wrong password', async () => {
     const server = await startServer();
-    await register(server.base);
+    await register(server);
 
-    const unknown = await post(server.base, '/api/auth/login', { username: 'nobody', password: PASSWORD });
+    const unknown = await submitLogin(server, 'nobody', PASSWORD);
     expect(unknown.status).toBe(401);
     expect((await read<ErrorBody>(unknown)).error.code).toBe('invalid-credentials');
 
-    const wrong = await post(server.base, '/api/auth/login', { username: 'alice', password: 'not-the-password' });
+    const wrong = await submitLogin(server, 'alice', 'not-the-password');
     expect(wrong.status).toBe(401);
     expect((await read<ErrorBody>(wrong)).error.code).toBe('invalid-credentials');
+  });
+
+  it('issues an image captcha and consumes each challenge once', async () => {
+    const server = await startServer();
+    const issued = await fetch(`${server.base}/api/auth/captcha`);
+    expect(issued.status).toBe(200);
+    expect(issued.headers.get('cache-control')).toBe('no-store');
+    const challenge = await read<{ id: string; image: string; expiresAt: number }>(issued);
+    expect(challenge.image.startsWith('data:image/svg+xml;base64,')).toBe(true);
+    expect(challenge).not.toHaveProperty('code');
+    expect(challenge.expiresAt).toBeGreaterThan(Date.now());
+
+    const wrong = await post(server.base, '/api/auth/login', {
+      username: 'alice', password: PASSWORD, captchaId: challenge.id, captcha: 'ZZZZZZ',
+    });
+    expect(wrong.status).toBe(400);
+    expect((await read<ErrorBody>(wrong)).error.code).toBe('captcha-invalid');
+
+    const reused = await post(server.base, '/api/auth/login', {
+      username: 'alice', password: PASSWORD, captchaId: challenge.id, captcha: 'ZZZZZZ',
+    });
+    expect(reused.status).toBe(400);
+    expect((await read<ErrorBody>(reused)).error.code).toBe('captcha-expired');
+  });
+
+  it('rejects captcha challenges after their five-minute window', async () => {
+    let now = 1_000;
+    const server = await startServer({}, { now: () => now });
+    const challenge = server.captcha.issue();
+    now += CAPTCHA_TTL_MS;
+
+    const expired = await post(server.base, '/api/auth/register', {
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
+      captchaId: challenge.id, captcha: challenge.code,
+    });
+    expect(expired.status).toBe(400);
+    expect((await read<ErrorBody>(expired)).error.code).toBe('captcha-expired');
   });
 
   it('rejects malformed bodies, extra fields, wrong media types and oversized requests', async () => {
@@ -156,9 +213,16 @@ describe('account HTTP API', () => {
     expect(malformed.status).toBe(400);
 
     const extra = await post(server.base, '/api/auth/register', {
-      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD, role: 'admin',
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
+      ...solvedCaptcha(server), role: 'admin',
     });
     expect(extra.status).toBe(400);
+
+    const missingCaptcha = await post(server.base, '/api/auth/register', {
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
+    });
+    expect(missingCaptcha.status).toBe(400);
+    expect((await read<ErrorBody>(missingCaptcha)).error.code).toBe('invalid-request');
 
     const media = await fetch(`${server.base}/api/auth/login`, {
       method: 'POST',
@@ -177,18 +241,21 @@ describe('account HTTP API', () => {
     const server = await startServer();
     const weak = await post(server.base, '/api/auth/register', {
       username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'short',
+      ...solvedCaptcha(server),
     });
     expect(weak.status).toBe(400);
     expect((await read<ErrorBody>(weak)).error.code).toBe('invalid-password');
 
     const badName = await post(server.base, '/api/auth/register', {
       username: '1alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
+      ...solvedCaptcha(server),
     });
     expect(badName.status).toBe(400);
     expect((await read<ErrorBody>(badName)).error.code).toBe('invalid-username');
 
     const badEmail = await post(server.base, '/api/auth/register', {
       username: 'alice', email: 'alice@example.com', displayName: '爱丽丝', password: PASSWORD,
+      ...solvedCaptcha(server),
     });
     expect(badEmail.status).toBe(400);
     expect((await read<ErrorBody>(badEmail)).error.code).toBe('invalid-email');
@@ -196,24 +263,24 @@ describe('account HTTP API', () => {
 
   it('rejects a duplicate email even when the username is available', async () => {
     const server = await startServer();
-    await register(server.base, 'alice', 'alice@gmail.com');
-    const duplicate = await register(server.base, 'bob', 'ALICE@gmail.com');
+    await register(server, 'alice', 'alice@gmail.com');
+    const duplicate = await register(server, 'bob', 'ALICE@gmail.com');
     expect(duplicate.status).toBe(409);
     expect((await read<ErrorBody>(duplicate)).error.code).toBe('email-taken');
   });
 
   it('marks the cookie Secure when configured', async () => {
     const server = await startServer({ secureCookies: true });
-    await register(server.base);
-    const login = await post(server.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    await register(server);
+    const login = await submitLogin(server, 'alice', PASSWORD);
     expect(login.headers.getSetCookie()[0]).toContain('Secure');
   });
 
   it('rate limits repeated authentication attempts', async () => {
     const server = await startServer({ authRateLimit: { max: 1, windowMs: 60_000 } });
-    const first = await post(server.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    const first = await submitLogin(server, 'alice', PASSWORD);
     expect(first.status).toBe(401);
-    const limited = await post(server.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    const limited = await submitLogin(server, 'alice', PASSWORD);
     expect(limited.status).toBe(429);
     expect(limited.headers.get('retry-after')).toBeTruthy();
     expect((await read<ErrorBody>(limited)).error.code).toBe('rate-limited');
@@ -221,9 +288,9 @@ describe('account HTTP API', () => {
 
   it('uploads an avatar and returns it on every subsequent profile read', async () => {
     const server = await startServer();
-    const registered = await read<AccountBody>(await register(server.base));
+    const registered = await read<AccountBody>(await register(server));
     expect(registered.avatar).toBeNull();
-    const login = await post(server.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    const login = await submitLogin(server, 'alice', PASSWORD);
     const cookie = sessionCookie(login);
 
     const uploaded = await fetch(`${server.base}/api/accounts/me/avatar`, {
@@ -243,8 +310,8 @@ describe('account HTTP API', () => {
     const anonymous = await post(server.base, '/api/accounts/me/avatar', { avatar: PNG_AVATAR });
     expect(anonymous.status).toBe(401);
 
-    await register(server.base);
-    const login = await post(server.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    await register(server);
+    const login = await submitLogin(server, 'alice', PASSWORD);
     const cookie = sessionCookie(login);
 
     const invalid = await post(server.base, '/api/accounts/me/avatar', {
@@ -259,8 +326,8 @@ describe('account HTTP API', () => {
     expect(extra.status).toBe(400);
 
     const limited = await startServer({ avatarBodyLimitBytes: 1_024 });
-    await register(limited.base);
-    const limitedLogin = await post(limited.base, '/api/auth/login', { username: 'alice', password: PASSWORD });
+    await register(limited);
+    const limitedLogin = await submitLogin(limited, 'alice', PASSWORD);
     const oversized = await post(limited.base, '/api/accounts/me/avatar', {
       avatar: `data:image/png;base64,${'A'.repeat(2_000)}`,
     }, { cookie: sessionCookie(limitedLogin) });

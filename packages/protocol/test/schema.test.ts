@@ -16,23 +16,38 @@ const room = {
 
 describe('account contracts', () => {
   it('accepts bounded raw input while leaving business normalization to accounts', () => {
+    const captcha = { captchaId: 'captcha-1', captcha: 'aB23c' };
     const input = {
-      username: ' Alice ', email: ' Alice@Gmail.com ', displayName: ' 爱丽丝 ', password: '  a long passphrase  ',
+      username: ' Alice ', email: ' Alice@Gmail.com ', displayName: ' 爱丽丝 ', password: '  a long passphrase  ', ...captcha,
     };
     expect(protocol.registerRequestSchema.parse(input)).toEqual(input);
-    expect(protocol.loginRequestSchema.parse({ username: 'alice', password: 'legacy' })).toEqual({ username: 'alice', password: 'legacy' });
+    expect(protocol.loginRequestSchema.parse({ username: 'alice', password: 'legacy', ...captcha }))
+      .toEqual({ username: 'alice', password: 'legacy', ...captcha });
     expect(protocol.updateDisplayNameRequestSchema.parse({ displayName: '新昵称' })).toEqual({ displayName: '新昵称' });
     const avatar = 'data:image/webp;base64,UklGRiQAAABXRUJQ';
     expect(protocol.updateAvatarRequestSchema.parse({ avatar })).toEqual({ avatar });
     expect(protocol.accountProfileSchema.parse({ ...profile, avatar })).toEqual({ ...profile, avatar });
+    const challenge = { id: 'captcha-1', image: 'data:image/svg+xml;base64,PHN2Zy8+', expiresAt: 6000 };
+    expect(protocol.captchaChallengeSchema.parse(challenge)).toEqual(challenge);
   });
 
   it('rejects forged identity fields and unbounded credentials', () => {
+    const captcha = { captchaId: 'captcha-1', captcha: 'aB23c' };
     expect(protocol.registerRequestSchema.safeParse({
-      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'password', id: 'admin',
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'password', ...captcha, id: 'admin',
     }).success).toBe(false);
-    expect(protocol.registerRequestSchema.safeParse({ username: 'alice', displayName: '爱丽丝', password: 'password' }).success).toBe(false);
-    expect(protocol.loginRequestSchema.safeParse({ username: 'alice', password: 'a'.repeat(257) }).success).toBe(false);
+    expect(protocol.registerRequestSchema.safeParse({ username: 'alice', displayName: '爱丽丝', password: 'password', ...captcha }).success).toBe(false);
+    expect(protocol.registerRequestSchema.safeParse({
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'password',
+    }).success).toBe(false);
+    expect(protocol.loginRequestSchema.safeParse({ username: 'alice', password: 'a'.repeat(257), ...captcha }).success).toBe(false);
+    expect(protocol.loginRequestSchema.safeParse({ username: 'alice', password: 'legacy' }).success).toBe(false);
+    expect(protocol.loginRequestSchema.safeParse({
+      username: 'alice', password: 'legacy', captchaId: 'captcha-1', captcha: 'a'.repeat(17),
+    }).success).toBe(false);
+    expect(protocol.captchaChallengeSchema.safeParse({
+      id: 'captcha-1', image: 'data:image/png;base64,AAAA', expiresAt: 6000,
+    }).success).toBe(false);
     expect(protocol.updateDisplayNameRequestSchema.safeParse({ id: 'victim', displayName: '改名' }).success).toBe(false);
     expect(protocol.updateAvatarRequestSchema.safeParse({ avatar: 'data:image/svg+xml;base64,AAAA' }).success).toBe(false);
     expect(protocol.updateAvatarRequestSchema.safeParse({ avatar: 'data:image/png;base64,AAAA', id: 'victim' }).success).toBe(false);

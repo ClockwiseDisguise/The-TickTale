@@ -6,9 +6,10 @@ export type { RoomMemberDto, RoomViewDto, RoomSummaryDto, SpectatorVisibilityDto
 export {
   registerRequestSchema, loginRequestSchema, updateDisplayNameRequestSchema, updateAvatarRequestSchema,
   registerResponseSchema, currentAccountResponseSchema, loginResponseSchema, logoutResponseSchema,
+  captchaChallengeSchema,
 } from './rest/auth.js';
 export type {
-  RegisterRequest, LoginRequest, LoginResponse, UpdateDisplayNameRequest, UpdateAvatarRequest,
+  RegisterRequest, LoginRequest, LoginResponse, UpdateDisplayNameRequest, UpdateAvatarRequest, CaptchaChallenge,
 } from './rest/auth.js';
 export {
   createRoomRequestSchema, roomRequestSchema, sitRequestSchema, memberRequestSchema,

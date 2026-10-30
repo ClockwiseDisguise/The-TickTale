@@ -2,13 +2,16 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AccountError } from '@ticktale/accounts';
 import type { AccountProfile, AccountService, SessionService } from '@ticktale/accounts';
 import {
-  accountProfileSchema, currentAccountResponseSchema, loginRequestSchema, loginResponseSchema,
-  logoutResponseSchema, registerRequestSchema, registerResponseSchema, updateAvatarRequestSchema,
-  updateDisplayNameRequestSchema,
+  accountProfileSchema, captchaChallengeSchema, currentAccountResponseSchema, loginRequestSchema,
+  loginResponseSchema, logoutResponseSchema, registerRequestSchema, registerResponseSchema,
+  updateAvatarRequestSchema, updateDisplayNameRequestSchema,
 } from '@ticktale/protocol';
 import type {
   ApiErrorCode, LoginRequest, RegisterRequest, UpdateAvatarRequest, UpdateDisplayNameRequest,
 } from '@ticktale/protocol';
+import { CaptchaError } from './captcha/captcha-service.js';
+import type { CaptchaService } from './captcha/captcha-service.js';
+import { renderCaptchaImage } from './captcha/captcha-image.js';
 import type { StorageKind } from './config/env.js';
 import { consoleLogger } from './logger.js';
 import type { Logger } from './logger.js';
@@ -31,6 +34,7 @@ export interface AppConfig {
 export interface AppDependencies extends AppConfig {
   readonly accounts: AccountService;
   readonly sessions: SessionService;
+  readonly captcha: CaptchaService;
   readonly logger?: Logger;
 }
 
@@ -68,9 +72,21 @@ async function handle(
       return;
     }
 
+    if (method === 'GET' && path === '/api/auth/captcha') {
+      guardRateLimit(limiter, req, path);
+      const challenge = deps.captcha.issue();
+      sendJson(res, 200, captchaChallengeSchema.parse({
+        id: challenge.id,
+        image: renderCaptchaImage(challenge.code),
+        expiresAt: challenge.expiresAt,
+      }));
+      return;
+    }
+
     if (method === 'POST' && path === '/api/auth/register') {
       guardRateLimit(limiter, req, path);
       const input = parseBody<RegisterRequest>(registerRequestSchema, await readJsonBody(req, deps.bodyLimitBytes));
+      deps.captcha.consume(input.captchaId, input.captcha);
       const profile = await deps.accounts.register(input);
       sendJson(res, 201, registerResponseSchema.parse(profile));
       return;
@@ -79,6 +95,7 @@ async function handle(
     if (method === 'POST' && path === '/api/auth/login') {
       guardRateLimit(limiter, req, path);
       const input = parseBody<LoginRequest>(loginRequestSchema, await readJsonBody(req, deps.bodyLimitBytes));
+      deps.captcha.consume(input.captchaId, input.captcha);
       const grant = await deps.accounts.login(input);
       res.setHeader('Set-Cookie', sessionCookie(deps.cookieName, grant.token, grant.expiresAt, deps.secureCookies));
       sendJson(res, 200, loginResponseSchema.parse({ profile: grant.profile, expiresAt: grant.expiresAt }));
@@ -164,6 +181,10 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
       res.setHeader('Retry-After', String(Math.max(1, Math.ceil(error.retryAfterMs / 1000))));
     }
     sendError(res, error.status, error.code, error.message);
+    return;
+  }
+  if (error instanceof CaptchaError) {
+    sendError(res, 400, error.code, error.message);
     return;
   }
   if (error instanceof AccountError) {

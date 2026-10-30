@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { createApp } from './app.js';
+import { createCaptchaService } from './captcha/captcha-service.js';
 import { createAccountContainer } from './composition/container.js';
 import { readServerConfig } from './config/env.js';
 import { consoleLogger } from './logger.js';
@@ -17,6 +18,7 @@ async function main(): Promise<void> {
     authRateLimit: config.authRateLimit,
     accounts: container.accounts,
     sessions: container.sessions,
+    captcha: createCaptchaService(),
     logger: consoleLogger,
   }));
 
