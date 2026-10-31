@@ -8,6 +8,7 @@ import type { PublicClaimRequest } from '../day/public-claim.js';
 import { submitPublicClaim } from '../day/public-claim.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
+import type { LogData } from '../domain/json.js';
 import { appendLogEntry, sealLog } from '../log/game-log.js';
 import type { NightContextRequest } from '../night/night-pipeline.js';
 import { runNight } from '../night/night-pipeline.js';
@@ -355,7 +356,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
 function appendPublicEntry(
   state: GameState,
   type: string,
-  data: Readonly<Record<string, unknown>> = {},
+  data: LogData = {},
 ): void {
   appendLogEntry(state, {
     source: { actor: 'engine' },

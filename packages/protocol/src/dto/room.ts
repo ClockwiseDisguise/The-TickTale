@@ -11,11 +11,11 @@ export const roomMemberSchema = z.strictObject({
   joinedAt: timestampSchema,
 });
 
-/** 首轮只传大厅状态；真实角色、游戏真相和房间黑名单均不在网络投影内。 */
+/** 大厅与对局状态的公开投影；真实角色、游戏真相和房间黑名单均不在网络投影内。 */
 export const roomViewSchema = z.strictObject({
   id: identifierSchema,
   title: visibleTextSchema(64),
-  status: z.enum(['lobby', 'closed']),
+  status: z.enum(['lobby', 'playing', 'finished', 'closed']),
   hostId: identifierSchema,
   storytellerId: identifierSchema,
   seatCount: seatSchema,
@@ -33,7 +33,7 @@ export const roomViewSchema = z.strictObject({
     || seats.some((seat) => seat > room.seatCount) || room.members.length > room.memberLimit
     || room.updatedAt < room.createdAt
     || room.members.some((member) => member.joinedAt < room.createdAt || member.joinedAt > room.updatedAt)
-    || (room.status === 'lobby' && (!ids.has(room.hostId) || !storyteller || storyteller.seat !== null))) {
+    || (room.status !== 'closed' && (!ids.has(room.hostId) || !storyteller || storyteller.seat !== null))) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent room snapshot' });
   }
 });

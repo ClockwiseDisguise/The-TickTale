@@ -1,6 +1,7 @@
 import type { DeathOutcome } from '../death/death-outcome.js';
 import type { DeathTag } from '../death/death-intent.js';
 import type { Alignment, Team } from '../domain/alignment.js';
+import type { JsonValue } from '../domain/json.js';
 import type { Malady, MaladyLayer } from '../domain/status.js';
 import type { Role, RoleId } from '../domain/role.js';
 import type { NightControl } from '../night/night-control.js';
@@ -17,21 +18,22 @@ import type { PluginState } from './plugin-state.js';
  * §7 状态层对认知的改写里体会，绝不会走什么特权查询通道 ——
  * `query.status(ctx.self)` 走的才是"经由拥有者自己的应答者"的那份登记视图。
  */
-export interface SelfPlayerRef extends PlayerRef {
+export type SelfPlayerRef = PlayerRef & {
   readonly role: RoleId;
   readonly team: Team;
   readonly alignment: Alignment;
-}
+};
 
 /**
  * 插件要告诉玩家的那条信息。
  *
  * 里面装什么由声明它的角色决定；核心层故意不管内容，
- * 这样加新角色就不用改引擎。
+ * 这样加新角色就不用改引擎。但内容必须是 JSON 值：`learn` 会原样落进
+ * 对局日志，而日志载荷要过协议的 `z.json()`（见 `domain/json.ts`）。
  */
 export interface LearnQuery {
   readonly type: string;
-  readonly [key: string]: unknown;
+  readonly [key: string]: JsonValue;
 }
 
 export interface ChoosePlayerOptions {
@@ -93,6 +95,13 @@ export interface KillOptions {
  */
 export type PluginLogScope = 'self' | 'public' | 'storyteller';
 
+/**
+ * `ctx.log` 的载荷：判别符 + JSON 值字段表，整条原样落进日志的 `data`。
+ * `type` 须匹配 `LOG_TYPE_PATTERN`（与 protocol 的 `gameLogTypeSchema` 同一
+ * 字符集），否则 `appendLogEntry` 在写入处抛 `LogEntryError`。
+ */
+export type PluginLogPayload = { readonly type: string; readonly [key: string]: JsonValue };
+
 export interface PluginContext {
   readonly self: SelfPlayerRef;
   /**
@@ -126,11 +135,11 @@ export interface PluginContext {
    * 操作，返回即刻已落账。醉酒/中毒的状态修饰层不拦截 `log`——`log` 不是
    * 能力输出，是行动记录：玩家"以为自己做了"，日志记下的恰是行动者视角
    * 的事实；没发生的副作用（静默失败的 `kill`）自然不会有结果条目。
+   *
+   * 载荷字段必须是 JSON 值（`PluginLogPayload`）：条目会随投影离开服务端，
+   * protocol 按 `z.json()` 校验。
    */
-  log(
-    payload: { readonly type: string; readonly [key: string]: unknown },
-    scope?: PluginLogScope,
-  ): Promise<void>;
+  log(payload: PluginLogPayload, scope?: PluginLogScope): Promise<void>;
 
   kill(target: PlayerRef, options?: KillOptions): Promise<DeathOutcome>;
 

@@ -31,6 +31,7 @@ import type {
   KillOptions,
   LearnQuery,
   PluginContext,
+  PluginLogPayload,
   PluginLogScope,
   SelfPlayerRef,
 } from '../plugin/plugin-context.js';
@@ -293,10 +294,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
           data: info,
         });
       },
-      log: async (
-        payload: { readonly type: string; readonly [key: string]: unknown },
-        scope: PluginLogScope = 'self',
-      ) => {
+      log: async (payload: PluginLogPayload, scope: PluginLogScope = 'self') => {
         appendLogEntry(state, {
           source: { actor: 'plugin', seat: self.seat },
           visibility: visibilityFor(scope, self.seat),

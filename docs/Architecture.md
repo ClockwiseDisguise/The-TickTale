@@ -321,7 +321,7 @@ type DayEvent =
   | { type: 'nomination'; nominator: PlayerRef; nominee: PlayerRef }
   | { type: 'vote'; voter: PlayerRef; nominee: PlayerRef; inFavor: boolean }
   | { type: 'execution'; player: PlayerRef }
-  | { type: 'publicClaim'; player: PlayerRef; claim: string }
+  | { type: 'publicClaim'; player: PlayerRef; claim: PublicClaim }
   | { type: 'dayEnd' };
 
 interface DayBus {
@@ -387,7 +387,7 @@ const slayer: CharacterPlugin = {
 - **受众与顺序**：分发开始那一刻还活着的玩家快照，按座位序逐个询问；记录活读，被前面钩子带走的成员照常收到事件（上下文照实读出 `alive: false`）—— 与死亡管道阶段 4 同一条受众规则（他响应的事发生时他还在场，就该听到）。"只对活着的角色分发"（含 `onDawn` / `onDusk`）一律按分发开始那一刻计。角色未注册或未声明匹配钩子的成员直接跳过，不为它建上下文。
 - **订阅表就是注册表**：没有独立的订阅 API —— 分发时按成员当前角色现场查表，插件在 `hooks.onNomination` 等处声明即视为订阅；草图中 `on()` 的"注册时自动挂接"由此落地为查表。总线内部不存一晚独有的状态，一局一个实例复用到终局。
 - **上下文接缝**：`buildContext(player)` 与夜晚的 `NightContextBuilder`、死亡的 `DeathResolverDeps.buildContext` 同型；状态修饰层（§7）由它插入，总线只管分发。
-- **公开条目随分发落账**（Logging.md §2.3）：`nomination { nominator, nominee }`、`publicClaim { seat, claim }`、`execution { seat }` 三类公开事件在分发**前**追加 public 条目 —— 事件先发生，钩子响应里写的条目按时间序排在它后面；载荷只装座位号与声明原文（写侧纪律），角色 / 阵营不进条目。`dawn` / `dusk` 不落条目：昼夜切换的公开条目是阶段状态机（game-loop）的记录点，它才知道确切的切换时刻，入夜 / 天亮的 day / phase 戳才盖得对。
+- **公开条目随分发落账**（Logging.md §2.3）：`nomination { nominator, nominee }`、`publicClaim { seat, claim }`、`execution { seat }` 三类公开事件在分发**前**追加 public 条目 —— 事件先发生，钩子响应里写的条目按时间序排在它后面；载荷只装座位号与声明原文（写侧纪律），角色 / 阵营不进条目。`publicClaim` 的 `claim` 原样落账，`roleGuess` 的 `target` 因此是 `PlayerRef`（带 `alive`），与网络命令 DTO 只收座位号不同；协议侧用 `publicClaimLogDataSchema` 单独建模日志载荷。`dawn` / `dusk` 不落条目：昼夜切换的公开条目是阶段状态机（game-loop）的记录点，它才知道确切的切换时刻，入夜 / 天亮的 day / phase 戳才盖得对。
 - **错误上抛**：钩子按座位序串行 `await`，抛错原样上抛、后面的成员不再被询问 —— 与夜晚管线同一约定，房间层当命令错误报出去。
 - **公开声明入口**：`day/public-claim.ts` 的 `submitPublicClaim(state, { player, claim }, { bus })` 只做宿主侧结构校验（座位存在、声明者存活、`roleGuess` 的目标座位存在），然后 emit。core **不核对**声明角色与玩家真实角色 —— 真假声明在公开条目与事件上完全一致，只有说书人能从真实角色看出声明无效（DemandDesign/05 §3.3.2）。
 - **总线只分发、不裁断**：提名是否合法、处决要不要走死亡结算、投票流程都归宿主命令层。这块已落在 `day/` 树的四个模块里：`nomination.ts`（校验 → emit 提名 → 跑投票 → 落记录）、`voting.ts`（指针计票）、`execution.ts`（处决结算）、`public-claim.ts`（公开声明入口）；它们把事实落定、emit 事件，总线忠实转发。白天控制器（`day-controller.ts`）仍归 game-loop，core 不做。
@@ -833,7 +833,7 @@ type StorytellerQuestion<T> =
 - **注入（通信层）**：`answer(decisionId, answer)` 是旁路唯一入口：查无此决策（含已了结的二次注入）抛错让它刷新，合格答案 resolve 挂起的 Promise、唤醒 `dispatch()`。注入不经命令队列、不写任何状态 —— 状态由被唤醒的命令继续跑完后自己提交。
 - **放弃与收场**：`abandon(id)` 让挂起方以"已放弃"拒绝——说书人路径任其上抛（命令失败、不提交事件），投票路径逐座捕获 = 定格"没投"、超时无需注入（§5 投票拍板）；对不存在的决策幂等。`close()` 放弃全部未决并封网关（此后 `open()` 一律抛错），对局中止时收场。
 - **决策 id**：缺省由网关按开立顺序发 `dec<n>`（一局内确定）；调用方可自带稳定 id —— 进程重启后重放再次开立同一决策点，持久化的待决策靠它重新对上（§15 约束 8）；已了结的 id 即死，重放重新开立同一 id 合法。
-- **待决策清单**：`pending()` 返回开立顺序的快照；通信层照它路由、重绘决策界面与断线重连恢复，并按 `ownerSeat` 与决策族做查看者鉴权裁剪 —— `question` 可能携带只有说书人该看的内容（登记裁定暴露真角色一类），core 不做投影过滤，与"只有投影可以离开服务端"同一纪律。
+- **待决策清单**：`pending()` 返回开立顺序的快照；通信层照它路由、重绘决策界面与断线重连恢复，并按 `ownerSeat` 与决策族做查看者鉴权裁剪 —— `question` 可能携带只有说书人该看的内容（登记裁定暴露真角色一类），core 不做投影过滤，与"只有投影可以离开服务端"同一纪律。协议信封据此联动校验 `kind` 与 `ownerSeat`：`storyteller` 不带座位，`choose` / `vote` 必须带归属座位。
 
 刻意未包含：`ctx.storyteller.decide` / `ctx.choose` 到 `DecisionRequest` 的翻译（引擎拼 `PluginContext` 时接线，形状见下「引擎接线」）；投票决策点的批量开立（随 `voting.ts`）；待决策的持久化与重启对账（房间层职责，随 room 包落地）。
 
@@ -960,9 +960,9 @@ const general: CharacterPlugin = {
 - **玩家部分**：公共部分加 `self`。身份取 `options.playerKnowledge: ReadonlyMap<number, PlayerKnownIdentity>` 中本人座位，未提供为 `null`；既不回退到真实角色/阵营，也不用登记层的答案冒充认知身份。宿主须在发牌、告知换角等送达点维护并持久化这份知识快照；酒鬼/疯子等的认知规则由送达方决定。普通醉毒不改变已送达身份。
 - **说书人部分**：每座的真实生死、角色、阵营、剩余票与 `statusOf` 推导的醉毒标记；无限票在视图中编码为 `'unlimited'`（权威状态用 99999 哨兵代替 `Infinity`，整份 `GameState` 因此可原样 JSON 序列化）。不套登记规则。
 
-所有固定字段按白名单构造，返回容器与日志载荷深复制，快照与权威状态互不影响；日志载荷须可被 `structuredClone` 复制，可见性仍由写侧纪律保证。`afterSeq` 只裁剪本次输出的日志，不影响公开生死重建。封卷沿用日志全员放行规则，不自动改变座位视图的字段或 `kind`；封卷和权限变化后，宿主应不带 `afterSeq` 拉完整快照以补齐此前不可见的历史日志。
+所有固定字段按白名单构造，返回容器与日志载荷深复制，快照与权威状态互不影响；日志载荷在类型层被限定为 JSON 值（core 的 `LogData`，与 protocol 的 `z.json()` 对齐），因此既能安全深复制，也能原样交给协议校验；可见性仍由写侧纪律保证。`afterSeq` 只裁剪本次输出的日志，不影响公开生死重建。封卷沿用日志全员放行规则，不自动改变座位视图的字段或 `kind`；`visibility` 是写侧来源标签，封卷后客户端不得再据此过滤日志。封卷和权限变化后，宿主应不带 `afterSeq` 拉完整快照以补齐此前不可见的历史日志。
 
-这轮没有接引擎门面、protocol 游戏 DTO、WS 广播、待决策或实时投票会话。宿主只对已提交快照投影；命令进行中的临时状态与 `DecisionGateway.pending()` 的权限裁剪仍归宿主。
+protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/2026-10-31.md`](TaskLog/2026-10-31.md)）；引擎门面接线、WS 广播、待决策与实时投票会话仍未实现。宿主只对已提交快照投影；命令进行中的临时状态与 `DecisionGateway.pending()` 的权限裁剪仍归宿主。
 
 ---
 
@@ -1066,10 +1066,7 @@ const general: CharacterPlugin = {
 
 5. **自定义角色**：行动顺序表里注明"奇数行动值是自定义角色"。插件注册表是否支持热加载？自定义角色的 `order` 如何与官方角色协调？
 
-6. **网络同步**：如果是多人在线：
-   - 夜晚管线是服务器权威还是客户端预测？
-   - 醉酒玩家的假信息如何在客户端渲染而不泄露真相？（建议：服务器只发送"你看到的"，不发送"真相"）
-   - 说书人决策的延迟如何处理？（人类说书人可能需要几分钟）
+6. **网络同步（已拍板 2026-10-31）**：服务器权威，客户端不做预测；每次命令后由宿主按查看者裁剪投影，只有投影离开服务端，`GameState` 与说书人真值不下发。醉酒/中毒的假信息随 `learn` 与决策答案进入该查看者的投影，协议层不区分真假。人类说书人的延迟由 `DecisionGateway` 挂起 `dispatch()` 承接：挂起状态由房间层持久化，答案按 `decisionId` 旁路注入并只唤醒原调用；未完成的命令不提交结果，重启按 `ProjectStructure.md` §15 第 8 条恢复。传输上大厅走 REST、房间事件与对局走 WS，均沿用 cookie 会话。房间加入采用「6 位房号 + 房间密钥」（2026-10-31 拍板），登录标识与 MVP 对局范围等产品取舍见 [`TaskLog/2026-10-31.md`](TaskLog/2026-10-31.md)。
 
 7. **复盘与日志**：游戏结束后是否需要展示"真相时间线"？如果需要，所有装饰器层的"假信息"和"真信息"都要被记录。
 

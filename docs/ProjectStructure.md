@@ -286,9 +286,9 @@ packages/protocol/
 
 **账号与大厅首轮（已实现）**：`@ticktale/protocol` 仅依赖 Zod，schema 与推导出的请求/DTO 类型统一从主出口提供。所有网络对象使用严格字段白名单：请求不接受客户端提供的 actor/account 身份；响应拒绝密码摘要、原始令牌、内部状态、房间黑名单与角色真相。账号输入只做类型、长度与字段检查，规范化/密码强度仍由 accounts 负责；登录 JSON 只返回 profile 与 expiresAt，令牌由 HTTP 宿主写 Cookie。图形验证码契约在 `rest/auth.ts`：登录与注册都带 `captchaId` / `captcha`，挑战响应为 `{ id, image, expiresAt }`，明文只留在服务端。
 
-大厅契约覆盖创建、列表、读取、加入/离开、入座/离座、分配/移出座位、房主/说书人转让、踢出/拉黑/解封、旁观可见性与关闭。座位容量 1–20、总成员上限 2–64；首轮状态只有 `lobby | closed`，游戏状态后续扩展。公开快照校验成员与座位唯一、座位范围、容量、时间顺序，以及大厅中的房主/说书人必须在场且说书人未入座；关闭快照允许已清空成员。
+大厅契约覆盖创建、列表、读取、加入/离开、入座/离座、分配/移出座位、房主/说书人转让、踢出/拉黑/解封、旁观可见性与关闭。座位容量 1–20、总成员上限 2–64；房间状态为 `lobby | playing | finished | closed`，公开快照校验成员与座位唯一、座位范围、容量、时间顺序，以及未关闭房间的房主/说书人必须在场且说书人未入座；关闭快照允许已清空成员。`packages/room` 领域目前仍只实现 `lobby | closed`，`playing / finished` 随 `GameSession` 接线。
 
-消息信封版本为 `PROTOCOL_VERSION = 1`：request 带 requestId/type/payload，response 按 requestId 关联成功结果或稳定错误，event 带 roomId/sequence 与公开快照，ack 确认房间消息序号。事件序号由通信层分配，不等同于房间存储版本。信封定义不代表已经具备可靠投递、鉴权或 WS 处理器；这些仍归宿主与 communication。对局、复盘与真实角色数据尚未定义网络契约。
+消息信封版本为 `PROTOCOL_VERSION = 2`（2026-10-31 由 1 提升）：request 带 requestId/type/payload，response 按 requestId 关联成功结果或稳定错误，event 带 roomId/sequence 与载荷（`room.updated` 为公开快照，`game.updated` 为查看者投影，`game.decision.pending` 为决策问题），ack 确认房间消息序号；事件序号由通信层分配，不等同于房间存储版本。对局只发投影：`game.command` 承载引擎的八条写命令，`game.decision.answer` / `game.decision.abandon` 按 decisionId 旁路注入，`game.updated` 下发按查看者裁剪的 `public / player / storyteller` 整份视图（封卷后日志对全员放行，`visibility` 仅作写侧来源标签，客户端不得二次过滤），`game.decision.pending` 只发给有权查看者；`room.start` 同时返回房间状态与首份对局投影。`gameVerdict.reason` 与 `forceEnd.reason` 共用 128 码点上限，插件自定的原因码由宿主在映射时归一到该上限。v1 客户端不兼容 v2 信封，需同版本发布；当前没有线上 WS 客户端，无需数据迁移。复盘的网络契约仍未定义。
 
 ## 6. `packages/room`：房间管理器
 
@@ -298,7 +298,7 @@ packages/room/
 │  ├─ index.ts
 │  ├─ room.ts                      # Room 聚合根
 │  ├─ room-manager.ts              # 创建 / 加入 / 离开 / 列表 / 开始 / 结束
-│  ├─ room-state.ts                # lobby / starting / in-game / finished
+│  ├─ room-state.ts                # lobby / playing / finished / closed
 │  ├─ lobby.ts
 │  ├─ seat.ts                      # 座位、房主、说书人、准备、旁观者
 │  ├─ game-session.ts              # 持有单个 GameEngine 与 DecisionGateway
@@ -327,7 +327,7 @@ packages/room/
 
 ### 开局前大厅（已实现）
 
-`@ticktale/room` 只复用 core 的身份类型；运行时不依赖 protocol，测试通过 protocol schema 核对公开投影。当前状态为 `lobby | closed`，`GameSession`、开局、准备、断线宽限与自动回收仍属于后续阶段。
+`@ticktale/room` 只复用 core 的身份类型；运行时不依赖 protocol，测试通过 protocol schema 核对公开投影。领域当前仍只有 `lobby | closed`；协议已预留 `playing / finished`，`GameSession`、开局、准备、断线宽限与自动回收仍属于后续阶段。
 
 - **成员与职务**：创建者初始兼任房主和说书人，所有成员加入时未入座。房主负责关闭、踢出、房间内拉黑/解封和房主转让；说书人负责分配/移出座位、说书人转让与旁观可见性。两种职务独立，房主转出说书人身份后可以入座。
 - **座位与离开**：成员可以自行入座、移座或离座，但不能抢占已占座位；说书人不能入座，受让说书人职务前必须离座。房间还有其他成员时，房主/说书人离开前必须先转让职务；最后一人离开会关闭并清空房间。踢出/拉黑也不能绕过职务转让，可拉黑当前不在房内的账号。

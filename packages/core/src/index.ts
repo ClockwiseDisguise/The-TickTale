@@ -11,9 +11,11 @@ export type {
   NominationRecord,
 } from './domain/game-state.js';
 export { alivePlayers, findPlayer, isFirstNight } from './domain/game-state.js';
+export type { JsonObject, JsonValue, LogData } from './domain/json.js';
+export { LOG_TYPE_PATTERN } from './log/log-entry.js';
 export type { GameLogEntry, LogSource, LogVisibility } from './log/log-entry.js';
 export type { GameLog, LogEntryInput } from './log/game-log.js';
-export { appendLogEntry, sealLog } from './log/game-log.js';
+export { appendLogEntry, LogEntryError, sealLog } from './log/game-log.js';
 export type { LogViewer, VisibleLogOptions } from './log/log-view.js';
 export { visibleLogEntries } from './log/log-view.js';
 export type {
@@ -202,6 +204,8 @@ export type {
   KillOptions,
   LearnQuery,
   PluginContext,
+  PluginLogPayload,
+  PluginLogScope,
   SelfPlayerRef,
 } from './plugin/plugin-context.js';
 export type {

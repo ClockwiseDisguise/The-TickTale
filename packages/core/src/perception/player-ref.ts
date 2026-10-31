@@ -8,10 +8,10 @@ import type { RoleId } from '../domain/role.js';
  * （ProjectStructure.md §15 约束 9），所以整局游戏里这些引用一直好使。
  * 座位背后坐的是谁，归房间层的账号↔座位绑定管，永远不进核心层。
  */
-export interface PlayerRef {
+export type PlayerRef = {
   readonly seat: number;
   readonly alive: boolean;
-}
+};
 
 /**
  * 某个能力"看到"的登记结果。

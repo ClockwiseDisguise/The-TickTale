@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { appendLogEntry, nominate, projectGameView, sealLog, settleExecution } from '../src/index.js';
-import type { GameViewer } from '../src/index.js';
+import type { GameViewer, LogData } from '../src/index.js';
 import { makeDayKit, waitForDecisions } from './day-test-kit.js';
 import { testPlayer, testState } from './night-test-kit.js';
 
@@ -205,7 +205,7 @@ describe('projectGameView', () => {
     expect(() => projectGameView(projectionState(), viewer as GameViewer)).toThrow(/invalid game viewer/);
   });
 
-  it.each([{}, { seat: '2' }, { seat: 4 }, { seat: 1.5 }])('rejects malformed public life announcements %s', (data) => {
+  it.each<LogData>([{}, { seat: '2' }, { seat: 4 }, { seat: 1.5 }])('rejects malformed public life announcements %s', (data) => {
     const state = projectionState();
     appendLogEntry(state, {
       source: { actor: 'engine' }, visibility: { scope: 'public' },
