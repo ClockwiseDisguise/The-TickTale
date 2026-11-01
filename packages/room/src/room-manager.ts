@@ -26,6 +26,8 @@ import type {
   Room, RoomActor, RoomConfigurationView, RoomScript, RoomSetupView, RoomSummary, RoomView,
   SpectatorVisibility,
 } from './room.js';
+import { assertRoomAction, transitionRoom } from './room-state.js';
+import type { RoomTransition } from './room-state.js';
 
 const ROOM_ID_ATTEMPTS = 8;
 
@@ -83,7 +85,10 @@ export interface RoomManager {
   ban(roomId: RoomId, actorId: AccountId, targetId: AccountId): Promise<RoomView>;
   unban(roomId: RoomId, actorId: AccountId, targetId: AccountId): Promise<RoomView>;
   setVisibility(roomId: RoomId, actorId: AccountId, visibility: SpectatorVisibility): Promise<RoomView>;
-  /** 房主关闭房间：`lobby` 与 `finished` 可关，进行中的对局须先结束。 */
+  /**
+   * 房主关闭房间：`lobby` 与 `finished` 可关，进行中的对局须先结束；
+   * 唯一例外是对局无法继续的 `playing` 房间（本地会话缺失或网关已封），允许房主回收。
+   */
   close(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
 
   /** 所有成员可读的准备快照：剧本与进度，不含角色预设。 */
@@ -127,35 +132,32 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
     if (!room) throw new RoomError('room-not-found', 'room does not exist');
     return room;
   };
-  const rejectNonLobby = (room: Room): void => {
-    switch (room.status) {
-      case 'lobby':
-        return;
-      case 'closed':
-        throw new RoomError('room-closed', 'room is closed');
-      case 'playing':
-        throw new RoomError('room-started', 'game has already started');
-      case 'finished':
-        throw new RoomError('game-ended', 'game has ended');
-    }
-  };
   const loadLobby = async (id: RoomId): Promise<Room> => {
     const room = await find(id);
-    rejectNonLobby(room);
+    assertRoomAction(room, 'lobby');
     return room;
   };
-  /** 终局清理：`finished` 房间仍允许房主关闭，进行中的对局不行。 */
+  /**
+   * 关闭入口的门禁与迁移同源：非进行中房间沿用 `close` 的状态校验；
+   * `playing` 只有在对局无法继续时才走 `reclaim`——会话已缺失（首夜回滚
+   * 保存失败），或网关已封（终局落库失败后引擎已结束）。两种情况都必须
+   * 留回收出口，否则房间永远关不掉。
+   */
+  const closableTransition = (room: Room, id: RoomId): RoomTransition => {
+    if (room.status !== 'playing') {
+      assertRoomAction(room, 'close');
+      return 'close';
+    }
+    const session = sessions.get(id);
+    if (session && !session.closed) {
+      throw new RoomError('room-started', 'finish the game before closing the room');
+    }
+    return 'reclaim';
+  };
   const loadClosable = async (id: RoomId): Promise<Room> => {
     const room = await find(id);
-    switch (room.status) {
-      case 'lobby':
-      case 'finished':
-        return room;
-      case 'closed':
-        throw new RoomError('room-closed', 'room is closed');
-      case 'playing':
-        throw new RoomError('room-started', 'game has started; finish it before closing the room');
-    }
+    closableTransition(room, id);
+    return room;
   };
   const stamp = (draft: Room, current: Room, now: number): void => {
     if (!Number.isSafeInteger(current.version + 1)) throw new RoomError('invalid-configuration', 'room version exhausted');
@@ -182,7 +184,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
     actorId: AccountId,
   ): Promise<{ readonly room: Room; readonly member: ReturnType<typeof requireMember>; readonly session: GameSession }> => {
     const room = await find(id);
-    if (room.status === 'closed') throw new RoomError('room-closed', 'room is closed');
+    assertRoomAction(room, 'read');
     const member = requireMember(room, actorId);
     const session = sessions.get(id);
     if (!session) throw new RoomError('game-not-started', 'no game session is attached to this room');
@@ -214,9 +216,8 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
   };
   const finishRoom = async (id: RoomId): Promise<RoomView> => {
     const latest = await find(id);
-    if (latest.status !== 'playing') return roomView(latest);
     const draft = cloneRoom(latest);
-    draft.status = 'finished';
+    transitionRoom(draft, 'finish');
     stamp(draft, latest, Math.max(readRoomTime(deps.now), latest.updatedAt));
     if (!await deps.repository.save(draft, latest.version)) throw new RoomError('version-conflict', 'room changed; reload before retrying');
     return roomView(draft);
@@ -226,7 +227,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
       const stored = await deps.repository.find(id);
       if (!stored || stored.version !== playing.version || stored.status !== 'playing') return;
       const draft = cloneRoom(stored);
-      draft.status = 'lobby';
+      transitionRoom(draft, 'rollback');
       stamp(draft, stored, Math.max(readRoomTime(deps.now), stored.updatedAt));
       await deps.repository.save(draft, stored.version);
     } catch {
@@ -291,7 +292,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
     },
     async get(id, actorId) {
       const room = await find(id);
-      if (room.status === 'closed') throw new RoomError('room-closed', 'room is closed');
+      assertRoomAction(room, 'read');
       requireMember(room, actorId);
       return roomView(room);
     },
@@ -309,7 +310,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
         });
         if (reconnected) return reconnected;
       }
-      rejectNonLobby(current);
+      assertRoomAction(current, 'lobby');
       const now = readRoomTime(deps.now);
       const reserved = await deps.joinThrottle.reserve(id, member.accountId, now);
       if (reserved > 0) throw new RoomError('join-cooldown', 'too many room key attempts', reserved);
@@ -338,7 +339,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
     leave: (id, actorId) => change(id, (room) => {
       requireMember(room, actorId);
       if (room.members.length === 1) {
-        room.status = 'closed';
+        transitionRoom(room, 'close');
         room.members = [];
       } else {
         if (room.hostId === actorId) throw new RoomError('must-transfer-host', 'transfer host authority before leaving');
@@ -405,7 +406,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
     async close(id, actorId) {
       const view = await changeIn(loadClosable, id, (room) => {
         requireHost(room, actorId);
-        room.status = 'closed';
+        transitionRoom(room, closableTransition(room, id));
         room.members = [];
         return true;
       });
@@ -415,13 +416,13 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
 
     async getSetup(id, actorId) {
       const room = await find(id);
-      if (room.status === 'closed') throw new RoomError('room-closed', 'room is closed');
+      assertRoomAction(room, 'read');
       requireMember(room, actorId);
       return roomSetupView(room, deps.registry);
     },
     async getConfiguration(id, actorId) {
       const room = await find(id);
-      if (room.status === 'closed') throw new RoomError('room-closed', 'room is closed');
+      assertRoomAction(room, 'read');
       requireStoryteller(room, actorId);
       return roomConfigurationView(room, deps.registry);
     },
@@ -525,7 +526,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
         }
 
         const playing = cloneRoom(current);
-        playing.status = 'playing';
+        transitionRoom(playing, 'start');
         stamp(playing, current, Math.max(readRoomTime(deps.now), current.updatedAt));
         if (!await deps.repository.save(playing, current.version)) {
           session.close();
@@ -560,9 +561,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
       }
       return queue.run(id, async () => {
         const room = await find(id);
-        if (room.status === 'closed') throw new RoomError('room-closed', 'room is closed');
-        if (room.status === 'lobby') throw new RoomError('game-not-started', 'the game has not started');
-        if (room.status !== 'playing') throw new RoomError('game-ended', 'the game has ended');
+        assertRoomAction(room, 'game');
         const session = sessions.get(id);
         if (!session) throw new RoomError('game-not-started', 'no game session is attached to this room');
         const actor = gameActor(room, actorId, command.type);

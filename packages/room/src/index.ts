@@ -3,6 +3,8 @@ export type {
   RoomState, RoomView, RoomSummary, SpectatorVisibility,
 } from './room.js';
 export type { JoinThrottle, RoomKeyHasher, RoomRepository } from './ports.js';
+export { assertRoomAction, roomTransition, transitionRoom } from './room-state.js';
+export type { RoomAction, RoomTransition } from './room-state.js';
 export { RoomError } from './errors.js';
 export type { RoomErrorCode } from './errors.js';
 export { createRoomCommandQueue } from './command-queue.js';

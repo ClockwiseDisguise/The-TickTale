@@ -7,7 +7,7 @@ import {
   createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager,
 } from '../src/index.js';
 import type {
-  RoomActor, RoomGameCommand, RoomManager, RoomManagerDeps, RoomScript,
+  RoomActor, RoomGameCommand, RoomManager, RoomManagerDeps, RoomRepository, RoomScript,
 } from '../src/index.js';
 import {
   createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher, TEST_SCRIPT,
@@ -502,6 +502,72 @@ describe('room preparation and game start', () => {
     const retried = await manager.startGame(roomId, host.accountId);
     expect(retried.room.status).toBe('playing');
     expect(retried.gameId).toBe('game-2');
+  });
+
+  it('lets the host reclaim a playing room whose session was discarded', async () => {
+    const repository = createInMemoryRoomRepository();
+    let savesUntilFailure = 0;
+    const failing: RoomRepository = {
+      insert: (room) => repository.insert(room),
+      find: (id) => repository.find(id),
+      list: () => repository.list(),
+      save: async (room, expectedVersion) => {
+        if (savesUntilFailure > 0 && --savesUntilFailure === 0) throw new Error('rollback save failed');
+        return repository.save(room, expectedVersion);
+      },
+    };
+    const registry = createTestRegistry();
+    registry.register({
+      id: 'imp',
+      team: 'demon',
+      firstNightOrder: 1,
+      hooks: { onFirstNight: async () => { throw new Error('first night exploded'); } },
+    });
+    const { manager, roomId } = await prepare({
+      presets: START_ROLES,
+      deps: { registry, repository: failing },
+    });
+
+    savesUntilFailure = 2; // 开局提交成功，首夜失败后的回滚提交失败
+    await expect(manager.startGame(roomId, host.accountId)).rejects.toThrow('first night exploded');
+
+    expect((await manager.get(roomId, host.accountId)).status).toBe('playing');
+    await expect(manager.dispatch(roomId, host.accountId, { type: 'enterDay' }))
+      .rejects.toMatchObject({ code: 'game-not-started' });
+
+    await expect(manager.close(roomId, bob.accountId)).rejects.toMatchObject({ code: 'forbidden' });
+    const closed = await manager.close(roomId, host.accountId);
+    expect(closed).toMatchObject({ status: 'closed', members: [] });
+    await expect(manager.get(roomId, host.accountId)).rejects.toMatchObject({ code: 'room-closed' });
+  });
+
+  it('lets the host reclaim a playing room whose game ended but was never marked finished', async () => {
+    const repository = createInMemoryRoomRepository();
+    let savesUntilFailure = 0;
+    const failing: RoomRepository = {
+      insert: (room) => repository.insert(room),
+      find: (id) => repository.find(id),
+      list: () => repository.list(),
+      save: async (room, expectedVersion) => {
+        if (savesUntilFailure > 0 && --savesUntilFailure === 0) throw new Error('finish save failed');
+        return repository.save(room, expectedVersion);
+      },
+    };
+    const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { repository: failing } });
+    await manager.startGame(roomId, host.accountId);
+
+    savesUntilFailure = 1; // 终局提交失败：引擎已结束，房间停在 playing，会话仍在进程内
+    await expect(manager.dispatch(roomId, host.accountId, {
+      type: 'forceEnd', winner: 'good', reason: '测试终局',
+    })).rejects.toThrow('finish save failed');
+
+    expect((await manager.get(roomId, host.accountId)).status).toBe('playing');
+    // 关闭门禁先于权限检查：非房主得到 forbidden，而不是 room-started。
+    await expect(manager.close(roomId, bob.accountId)).rejects.toMatchObject({ code: 'forbidden' });
+
+    const closed = await manager.close(roomId, host.accountId);
+    expect(closed).toMatchObject({ status: 'closed', members: [] });
+    await expect(manager.getGameView(roomId, host.accountId)).rejects.toMatchObject({ code: 'room-closed' });
   });
 
   it('maps core command failures onto protocol room codes', async () => {

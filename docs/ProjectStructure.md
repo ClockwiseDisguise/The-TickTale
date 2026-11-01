@@ -297,6 +297,7 @@ packages/room/
 ├─ src/
 │  ├─ index.ts
 │  ├─ room.ts                      # Room 聚合根、状态与准备快照
+│  ├─ room-state.ts                # 房间状态机（已落地）：start / finish / close / rollback / reclaim 迁移与 lobby / game / read / close 操作门禁
 │  ├─ room-manager.ts              # 大厅事务、配置、开局与对局命令转发
 │  ├─ lobby.ts                     # 座位、职务、凭证与 id 校验
 │  ├─ preparation.ts               # 剧本、预设、准备进度、随机分发、开局检查
@@ -311,6 +312,8 @@ packages/room/
 │  └─ errors.ts
 └─ test/
    ├─ room-manager.test.ts
+   ├─ room-state.test.ts            # 迁移矩阵、操作门禁、草稿改写
+   ├─ game-session.test.ts          # 未开局拒绝命令、认知身份投影、close 封网关
    ├─ game-start.test.ts
    ├─ command-queue.test.ts
    ├─ repository.test.ts
@@ -328,13 +331,14 @@ packages/room/
 
 `@ticktale/room` 只复用 core 的身份类型；运行时不依赖 protocol，测试通过 protocol schema 核对公开投影。房间状态已覆盖 `lobby | playing | finished | closed`；`GameSession`、剧本/座位/角色预设、随机分发与开局校验已落地，宿主 HTTP/WS 接线、待决策持久化与断线宽限/自动回收仍属于后续阶段。
 
+- **状态机**：`room-state.ts` 固化 `lobby → playing → finished → closed`，外加首夜失败时的 `playing → lobby` 回滚与会话丢失时的 `playing → closed` 回收；`start` / `finish` / `close` / `rollback` / `reclaim` 的每次迁移写入都经 `transitionRoom`，并在存储边界校验 `status`。读、大厅写与对局命令先过 `assertRoomAction`；关闭入口由 `closableTransition` 同源给出 `close` / `reclaim`，非进行中房间复用 `assertRoomAction('close')`。非法状态沿用房号域已有错误码（`room-started` / `game-ended` / `room-closed` / `game-not-started`，脏状态为 `invalid-configuration`）。`closed` 是终态；`playing` 不能直接关闭，唯一例外是对局无法继续的房间（本地会话缺失，或会话网关已封——首夜回滚或终局落库失败），由房主 `reclaim` 关闭，避免房间卡死无法回收。`finish` 只能从 `playing` 发起，重复 `finish` 由状态机以 `game-ended` 拒绝。
 - **准备视图**：`getSetup` 向所有成员返回剧本、座位数与 `RoomStartReadiness`（剧本已选、人数在范围内、座位全满、预设齐全、配比合法、可开局），不含逐座预设；`getConfiguration` 仅说书人可读，额外返回 `rolePresets`。公开 `RoomView` 保持原字段，不泄漏剧本、预设或密钥摘要。
 - **剧本与预设**：`setScript` 只接受 1–64 可见字符的 id/名称、非空且唯一的角色、`1 ≤ minPlayers ≤ maxPlayers ≤ 20`；角色允许尚未注册，实际入座时才要求已注册。预设仅说书人可写，座位须在范围内、角色须属于所选剧本且已注册、跨座位不得重复；同座同角色幂等，不推进版本。换剧本或增减座位会清空全部预设。
 - **座位增减**：`addSeat` / `removeSeat` 仅说书人可调用；上限取剧本 `maxPlayers`（未选剧本为 15），下限取剧本 `minPlayers`（未选剧本为 5）。移除中间座位会把其后成员前移一位，被移除座位的成员退回旁观，座位号在开局前可重排。
 - **随机分发**：`randomizeRoles` 按 core `baseSetupComposition` 的镇民/外来者/爪牙/恶魔名额，从剧本已注册角色中抽取并洗牌落座；旅行者与传奇不进开局座位。角色不足或设置能力导致最终配比失衡时返回 `invalid-game-setup`，不产出不可开局的预设。
 - **开局**：`startGame` 在房间队列内完成最终检查（未选剧本/人数越界/空座位/缺预设/配比不合法分别返回可区分错误码），先生成并校验对局 id，创建 `GameSession` 并按预设写入初始认知身份，再把房间 CAS 提交为 `playing` 后跑首夜。首夜可能挂起等待决策；期间 `answerDecision` / `abandonDecision` 旁路注入，不占用房间队列。首夜失败时关闭会话并把房间回滚到 `lobby`，配置保留，可修正后重开；成功则座位、剧本与预设冻结。返回值只含房间投影与 `gameId`，可写会话句柄留在房间层。
 - **对局命令与投影**：`dispatch` 只接受不含操作者的 `RoomGameCommand`，由房间层按已认证账号与职务绑定 `storyteller` / `player(seat)` 后转成 core 命令；未入座成员不能发玩家命令。`getGameView` 按说书人/入座玩家/旁观者构造查看者；`pendingDecisions` 让说书人看全部、玩家只看 `ownerSeat` 匹配的决策；应答归属上玩家只能操作自己的决策，说书人是例外——玩家掉线且暂时无法重连时代为回答或放弃，事后告知由通信层负责（2026-11-01 拍板），其他成员越界返回 `decision-not-owner`。决策挂起期间 `dispatch` 在入队前预检待决策，其他写命令以 `decision-pending` 拒绝（首夜挂起同样适用），应答与放弃仍走旁路。引擎终局或 `forceEnd` 后房间提交为 `finished`。core 抛出的 `CommandError` / `NominationError` / `PublicClaimError` / `PhaseTransitionError` 由 `game-errors.ts` 统一映射为 protocol 已预留的错误码（如 `wrong-phase`、`day-ended`、`invalid-nomination`、`already-nominated`、`nominator-dead`、`command-not-allowed`）；无法归类的命令失败落 `invalid-game-command`，未知异常原样上抛给宿主当内部错误。决策答案未过 `parse` 门槛返回 `invalid-decision-answer` 且决策保持挂起，网关已封后作答返回 `decision-closed`；`abandonDecision` 对已了结或不存在的决策幂等成功。
-- **生命周期边界**：`playing / finished` 房间拒绝一切大厅写操作（`room-started` / `game-ended`），读取、成员重连与投影仍可用；进行中的对局不能关闭，`finished` 房间只允许房主 `close` —— 清空成员、置为 `closed` 并丢弃进程内会话。`closed` 房间拒绝成员读取与对局命令（`room-closed`）。同一房间不能重复开局。会话当前只存在进程内 `Map<RoomId, GameSession>`，房间/会话持久化、决策持久化与跨节点路由由宿主补齐。
+- **生命周期边界**：`playing / finished` 房间拒绝一切大厅写操作（`room-started` / `game-ended`），读取、成员重连与投影仍可用；进行中的对局默认不能关闭（`room-started`），唯一例外是对局无法继续的 `playing` 房间（本地会话缺失，或会话网关已封），由房主 `reclaim` 关闭；`finished` 房间只允许房主 `close` —— 清空成员、置为 `closed` 并丢弃进程内会话。`closed` 房间拒绝成员读取与对局命令（`room-closed`）。同一房间不能重复开局。会话当前只存在进程内 `Map<RoomId, GameSession>`，房间/会话持久化、决策持久化与跨节点路由由宿主补齐。
 
 大厅事务仍按以下边界执行：
 
