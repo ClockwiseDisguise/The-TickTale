@@ -7,6 +7,7 @@ import {
   type MaladyLayer,
   type NightAction,
   type NightContext,
+  type NightScheduleView,
   type PlayerRef,
   type PlayerKnownIdentity,
   type PluginLogPayload,
@@ -132,12 +133,23 @@ function makeHarness(options: {
   return { ctx, state, decided, applied, released, inserted, logs, layers };
 }
 
+/** 排期钩子只需要视图，不需要完整上下文。 */
+function scheduleView(harness: Harness, nightNumber: number): NightScheduleView {
+  return {
+    self: harness.ctx.self,
+    players: harness.ctx.players,
+    state: harness.state,
+    nightNumber,
+  };
+}
+
 describe('酒鬼', () => {
-  it('只占首夜槽位 0，没有常规夜晚行动', () => {
+  it('只占首夜槽位 0，没有常规夜晚行动，靠排期钩子每夜补插', () => {
     expect(drunk.team).toBe('outsider');
     expect(drunk.firstNightOrder).toBe(0);
     expect(drunk.order).toBeUndefined();
     expect(drunk.hooks.onNight).toBeUndefined();
+    expect(drunk.hooks.onNightSchedule).toBeTypeOf('function');
   });
 
   it('发牌时优先挑不在场的镇民并送达伪装身份', async () => {
@@ -240,7 +252,7 @@ describe('酒鬼', () => {
     ]);
   });
 
-  it('首夜给自己施加醉酒，并按伪装角色的行动值补插行动', async () => {
+  it('首夜给自己施加醉酒，并按伪装角色的首夜行动值补插行动', async () => {
     const harness = makeHarness({
       selfSeat: 1,
       roles: [
@@ -259,15 +271,43 @@ describe('酒鬼', () => {
     expect(harness.applied.map((target) => target.seat)).toEqual([1]);
     const layer = harness.layers[0]!;
     expect(layer).toEqual({ applierSeat: 1, applierAlignment: 'good' });
+
+    // 补插由排期钩子完成，动作以酒鬼自己的身份运行（运行时 `ctx.night` 不动）。
+    expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toEqual([
+      { action: investigator.hooks.onFirstNight, order: investigator.firstNightOrder },
+    ]);
+    expect(harness.inserted).toEqual([]);
     expect(harness.state.drunk).toEqual({
       disguise: 'investigator',
       layer,
-      scheduled: true,
+      scheduledNight: 1,
+    });
+  });
+
+  it('第二夜起按伪装角色的常规行动值补插行动', async () => {
+    const harness = makeHarness({
+      selfSeat: 1,
+      roles: [
+        [1, 'drunk'],
+        [2, 'washerwoman'],
+        [3, 'librarian'],
+        [4, 'poisoner'],
+        [5, 'imp'],
+      ],
+      disguise: 'empath',
     });
 
-    expect(harness.inserted).toEqual([
-      { action: investigator.hooks.onFirstNight, order: investigator.firstNightOrder },
+    await drunk.hooks.onSetup!(harness.ctx);
+    await drunk.hooks.onFirstNight!(harness.ctx);
+
+    expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toEqual([
+      { action: empath.hooks.onFirstNight, order: empath.firstNightOrder },
     ]);
+    expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 2))).toEqual([
+      { action: empath.hooks.onNight, order: empath.order },
+    ]);
+    // 两夜各插一次，醉层不会因为排期再叠一层。
+    expect(harness.layers).toHaveLength(1);
   });
 
   it('已实现的镇民全部在场时退回在场镇民，保证伪装仍可运行', async () => {
@@ -298,7 +338,7 @@ describe('酒鬼', () => {
       'fortuneteller',
     ]);
     expect(harness.state.drunk).toMatchObject({ disguise: 'librarian' });
-    expect(harness.inserted).toEqual([
+    expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toEqual([
       { action: librarian.hooks.onFirstNight, order: librarian.firstNightOrder },
     ]);
   });
@@ -320,13 +360,13 @@ describe('酒鬼', () => {
     await drunk.hooks.onSetup!(harness.ctx);
     await drunk.hooks.onFirstNight!(harness.ctx);
 
-    expect(harness.inserted).toEqual([
+    expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toEqual([
       { action: empath.hooks.onFirstNight, order: empath.firstNightOrder },
     ]);
     expect(empath.firstNightOrder).toBe(248);
   });
 
-  it('重复触发不叠加第二层醉酒，能力失效时幂等摘层', async () => {
+  it('重复触发不叠加第二层醉酒，死亡不摘层、换角色才摘', async () => {
     const harness = makeHarness({
       selfSeat: 1,
       roles: [
@@ -346,17 +386,25 @@ describe('酒鬼', () => {
 
     expect(harness.decided).toHaveLength(1);
     expect(harness.layers).toHaveLength(1);
-    expect(harness.inserted).toHaveLength(1);
+    // 同一夜的排期重复触发，不补第二条。
+    expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toHaveLength(1);
+    expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toEqual([]);
 
     await drunk.hooks.onAbilityLost!(harness.ctx, { reason: 'death' });
+
+    // 酒鬼永远醉：死亡不解除，复活后伪装行动才继续吃假信息。
+    expect(harness.released).toEqual([]);
+    expect(harness.layers).toHaveLength(1);
+
     await drunk.hooks.onAbilityLost!(harness.ctx, { reason: 'roleChange' });
 
     expect(harness.released).toHaveLength(1);
     expect(harness.layers).toEqual([]);
-    expect(harness.state.drunk).toBeUndefined();
+    // 伪装是玩家已知的身份，不随能力失效清掉。
+    expect(harness.state.drunk).toMatchObject({ disguise: 'investigator' });
   });
 
-  it('没有发牌记录时首夜拒绝运行', async () => {
+  it('没有发牌记录时首夜与排期都拒绝运行', async () => {
     const harness = makeHarness({
       selfSeat: 1,
       roles: [[1, 'drunk']],
@@ -364,6 +412,9 @@ describe('酒鬼', () => {
     });
 
     await expect(drunk.hooks.onFirstNight!(harness.ctx)).rejects.toThrow(
+      '酒鬼在发牌阶段没有选定伪装',
+    );
+    expect(() => drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toThrow(
       '酒鬼在发牌阶段没有选定伪装',
     );
     expect(harness.applied).toEqual([]);
@@ -377,7 +428,7 @@ describe('酒鬼', () => {
       disguise: 'investigator',
     });
 
-    await drunk.hooks.onAbilityLost!(harness.ctx, { reason: 'death' });
+    await drunk.hooks.onAbilityLost!(harness.ctx, { reason: 'roleChange' });
 
     expect(harness.released).toEqual([]);
   });
@@ -395,6 +446,18 @@ const soldier: CharacterPlugin = {
   id: 'test-soldier',
   team: 'townsfolk',
   hooks: {},
+};
+
+/** 复活探针：第二夜在共情者槽位（248）之前把酒鬼救回来。 */
+const reviver: CharacterPlugin = {
+  id: 'test-reviver',
+  team: 'townsfolk',
+  order: 200,
+  hooks: {
+    onNight: async (ctx) => {
+      await ctx.revive({ seat: 4, alive: false });
+    },
+  },
 };
 
 function drunkGameRequest(): StartGameRequest {
@@ -530,6 +593,105 @@ describe('酒鬼接入夜晚管线', () => {
     expect(
       engine.state.log.entries.find((entry) => entry.type === DRUNK_DISGUISE_LOG_TYPE),
     ).toMatchObject({ data: { type: DRUNK_DISGUISE_LOG_TYPE, role: 'investigator' } });
+  });
+
+  it('第二夜仍以伪装角色被唤醒，拿到的依旧是假信息', async () => {
+    const fakeNightOne: LearnQuery = { type: 'evilNeighborCount', count: 1 };
+    const fakeNightTwo: LearnQuery = { type: 'evilNeighborCount', count: 2 };
+    const engine = createGameEngine({
+      registry: createCharacterRegistry([...officialCharacters, soldier]),
+      gateway: createStubDecisionGateway([
+        'empath', // 发牌：酒鬼伪装成不在场的共情者
+        [3], // 首夜投毒者毒座位 3
+        [2], // 洗衣妇命中 2
+        [3], // 洗衣妇陪衬 3
+        [4], // 图书管理员命中 4
+        [1], // 图书管理员陪衬 1
+        fakeNightOne, // 酒鬼的假共情者（首夜）
+        [3], // 第二夜投毒者毒座位 3
+        [1], // 第二夜小恶魔杀座位 1
+        fakeNightTwo, // 酒鬼的假共情者（第二夜）
+      ]),
+      random,
+    });
+
+    await engine.start(drunkGameRequest());
+    const state = engine.state;
+    await engine.dispatch({ type: 'enterDay', actor: { kind: 'storyteller' } });
+    await engine.dispatch({ type: 'endDay', actor: { kind: 'storyteller' } });
+    await engine.dispatch({ type: 'enterNight', actor: { kind: 'storyteller' } });
+
+    const drunkLearns = state.log.entries
+      .filter(
+        (entry) =>
+          entry.type === 'learn' &&
+          entry.visibility.scope === 'player' &&
+          entry.visibility.seat === 4,
+      )
+      .map((entry) => entry.data);
+    expect(drunkLearns).toEqual([fakeNightOne, fakeNightTwo]);
+
+    const drunkSeat = state.players.find((player) => player.seat === 4)!;
+    expect(drunkSeat.role).toBe('drunk');
+    expect(drunkSeat.status.layers).toEqual([
+      { applierSeat: 4, applierAlignment: 'good' },
+    ]);
+  });
+
+  it('夜晚死亡后复活，酒鬼仍按伪装身份被唤醒并吃假信息', async () => {
+    const fakeNightOne: LearnQuery = { type: 'evilNeighborCount', count: 1 };
+    const fakeNightTwo: LearnQuery = { type: 'evilNeighborCount', count: 2 };
+    const engine = createGameEngine({
+      registry: createCharacterRegistry([...officialCharacters, reviver]),
+      gateway: createStubDecisionGateway([
+        'empath', // 发牌：酒鬼伪装成不在场的共情者
+        [3], // 首夜投毒者毒座位 3
+        [2], // 洗衣妇命中 2
+        [3], // 洗衣妇陪衬 3
+        [4], // 图书管理员命中 4
+        [1], // 图书管理员陪衬 1
+        fakeNightOne, // 酒鬼的假共情者（首夜）
+        [2], // 第二夜投毒者毒座位 2，避开复活者
+        [4], // 第二夜小恶魔杀酒鬼
+        fakeNightTwo, // 复活后酒鬼的假共情者（第二夜）
+      ]),
+      random,
+    });
+
+    const request = drunkGameRequest();
+    await engine.start({
+      ...request,
+      script: {
+        ...request.script,
+        roles: [...officialCharacters.map((plugin) => plugin.id), reviver.id],
+      },
+      seats: request.seats.map((seat) =>
+        seat.seat === 3 ? { seat: 3, role: reviver.id } : seat,
+      ),
+    });
+    const state = engine.state;
+    await engine.dispatch({ type: 'enterDay', actor: { kind: 'storyteller' } });
+    await engine.dispatch({ type: 'endDay', actor: { kind: 'storyteller' } });
+    await engine.dispatch({ type: 'enterNight', actor: { kind: 'storyteller' } });
+
+    expect(
+      state.log.entries
+        .filter(
+          (entry) =>
+            entry.type === 'learn' &&
+            entry.visibility.scope === 'player' &&
+            entry.visibility.seat === 4,
+        )
+        .map((entry) => entry.data),
+    ).toEqual([fakeNightOne, fakeNightTwo]);
+
+    const drunkSeat = state.players.find((player) => player.seat === 4)!;
+    expect(drunkSeat.alive).toBe(true);
+    expect(drunkSeat.role).toBe('drunk');
+    // 死亡没有解除醉酒，复活后的伪装行动才继续被状态修饰层换成假话。
+    expect(drunkSeat.status.layers).toEqual([
+      { applierSeat: 4, applierAlignment: 'good' },
+    ]);
   });
 
   it('非法 setupChoices 在发牌前被开局校验拒绝', async () => {

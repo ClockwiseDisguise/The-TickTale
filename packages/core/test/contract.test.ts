@@ -186,6 +186,24 @@ describe('validateCharacterContract', () => {
     expect(codes(bad)).toEqual(['invalid-hook']);
   });
 
+  it('accepts onNightSchedule without a night slot and rejects non-functions', () => {
+    // 排期钩子只回答"本夜补插什么"，自己的时段不是必需的。
+    const drunk: CharacterPlugin = {
+      id: 'drunk',
+      team: 'outsider',
+      firstNightOrder: 0,
+      hooks: { onNightSchedule: () => [] },
+    };
+    expect(validateCharacterContract(drunk).ok).toBe(true);
+    expect(codes(validateCharacterContract(drunk))).toEqual([]);
+
+    const bad = validateCharacterContract({
+      ...drunk,
+      hooks: { onNightSchedule: 'yes' },
+    });
+    expect(codes(bad)).toEqual(['invalid-hook']);
+  });
+
   it('accepts onSetup without a night slot and rejects non-function values', () => {
     const customized = validateCharacterContract({
       ...washerwoman,

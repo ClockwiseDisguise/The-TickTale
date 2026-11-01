@@ -38,6 +38,7 @@ export async function runDeathTriggers(
     player: { seat: target.seat, alive: false },
     tags: intent.tags,
     sourceSeat: intent.sourceSeat,
+    phase: state.phase,
   };
 
   const own = deps.registry.get(target.role)?.hooks;

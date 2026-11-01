@@ -236,10 +236,27 @@ describe('death resolver', () => {
     // The source seat reaches the deceased's onDeath and every living
     // onOtherDeath listener alike.
     expect(events).toEqual([
-      { player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2 },
-      { player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2 },
-      { player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2 },
+      { player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2, phase: 'night' },
+      { player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2, phase: 'night' },
+      { player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2, phase: 'night' },
     ]);
+  });
+
+  it('reports whether the death happened at night or during the day', async () => {
+    const phases: string[] = [];
+    const listener = plugin('listener', {
+      onDeath: async (_ctx, event) => {
+        phases.push(event.phase);
+      },
+    });
+
+    const dayState = testState('day', 1, [testPlayer(1, { role: 'listener' })]);
+    await deathHarness(dayState, [listener]).resolver.submit(intent(1, ['execution']));
+
+    const nightState = testState('night', 1, [testPlayer(1, { role: 'listener' })]);
+    await deathHarness(nightState, [listener]).resolver.submit(intent(1, ['demon-ability'], 2));
+
+    expect(phases).toEqual(['day', 'night']);
   });
 
   it('runs the deceased’s onAbilityLost after onDeath, then other listeners', async () => {
@@ -437,7 +454,7 @@ describe('death resolver', () => {
 
     expect(calls).toEqual(['mayor:redirect', 'victim:onDeath:2']);
     expect(events).toEqual([
-      { player: { seat: 2, alive: false }, tags: ['demon-ability'], sourceSeat: 3 },
+      { player: { seat: 2, alive: false }, tags: ['demon-ability'], sourceSeat: 3, phase: 'night' },
     ]);
     expect(outcome).toEqual({
       actuallyDied: [{ seat: 2, alive: false }],

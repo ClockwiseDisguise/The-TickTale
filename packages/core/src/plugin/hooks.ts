@@ -1,11 +1,13 @@
 import type { DeathIntent, DeathTag } from '../death/death-intent.js';
 import type { Alignment } from '../domain/alignment.js';
+import type { Phase } from '../domain/phase.js';
 import type { RoleId } from '../domain/role.js';
 import type { PlayerStatus } from '../domain/status.js';
 import type { NightContext } from '../night/night-context.js';
 import type { PerceivedPlayer, PlayerRef, TruePlayer } from '../perception/player-ref.js';
 import type { PlayerKnownIdentity } from '../view/player-view.js';
-import type { PluginContext } from './plugin-context.js';
+import type { PluginContext, SelfPlayerRef } from './plugin-context.js';
+import type { PluginState } from './plugin-state.js';
 
 export interface NominationEvent {
   readonly nominator: PlayerRef;
@@ -43,11 +45,15 @@ export interface DuskEvent {}
  *
  * `sourceSeat` 是发起这次死亡的能力主人；引擎/说书人直接下刀（含处决）
  * 为 null。只给座位，不给角色/阵营 —— 那些走 `query.truePerceive`。
+ *
+ * `phase` 是死亡发生时的阶段，供"如果你在夜晚死亡"一类能力区分场景
+ * （守鸦人、贤者）；处决与白天说书人下刀都不会记成夜晚。
  */
 export interface DeathEvent {
   readonly player: PlayerRef;
   readonly tags: readonly DeathTag[];
   readonly sourceSeat: number | null;
+  readonly phase: Phase;
 }
 
 /**
@@ -127,6 +133,31 @@ export type PerceiveQueryResponder = (
 
 export type NightAction = (ctx: NightContext) => Promise<void>;
 
+/**
+ * 夜晚排期视图：宿主在当晚动作开跑前交给"排期钩子"的那份快照。
+ *
+ * 排期不是能力效果，**不经过状态修饰层**——酒鬼即使永久醉酒，也要每夜按
+ * 伪装角色被排进夜晚表。视图只够决定"补插什么行动、排在哪个时段"，不提供
+ * `learn` / `kill` 一类能力动词；补出来的行动仍以排期者自己的身份运行，
+ * 照常套状态层（吐给玩家的信息仍是假话）。
+ */
+export interface NightScheduleView {
+  readonly self: SelfPlayerRef;
+  readonly players: readonly PlayerRef[];
+  readonly state: PluginState;
+  readonly nightNumber: number;
+}
+
+/** 排期钩子要求宿主补插的一条行动；运行上下文是排期者自己的身份。 */
+export interface NightSchedulePlan {
+  readonly action: NightAction;
+  readonly order: number;
+}
+
+export type NightSchedulePlanner = (
+  view: NightScheduleView,
+) => readonly NightSchedulePlan[] | void;
+
 export type DayListener<TEvent> = (
   ctx: PluginContext,
   event: TEvent,
@@ -175,8 +206,8 @@ export type AbilityLostTrigger = (
  * 角色（酒鬼等）在这里定下伪装，送达方拿到的就是玩家自己的认知身份，
  * 而不是真相。这里也可以开说书人决策 —— 伪装人选本来就不由玩家决定。
  *
- * 发牌时还没有当晚调度表，`ctx.night` 是空操作；需要安排夜间行动的，
- * 仍写在自己的 `onFirstNight` / `onNight` 里。
+ * 发牌时还没有当晚调度表，`ctx.night` 是空操作；需要按身份安排夜间行动的，
+ * 写在 `onNightSchedule` 里，由宿主在每夜开跑前询问。
  */
 export type SetupTrigger = (
   ctx: PluginContext,
@@ -248,6 +279,14 @@ export interface CharacterHooks {
   readonly onSetup?: SetupTrigger;
   readonly onFirstNight?: NightAction;
   readonly onNight?: NightAction;
+  /**
+   * 每夜开跑前由宿主询问一次：返回本夜要额外补插的行动（可以没有）。
+   *
+   * 运行在状态修饰层之外，因为它回答的是"谁本夜该被唤醒"而不是能力效果；
+   * 补插的行动本身仍以排期者身份、照常套状态层运行。酒鬼靠它每夜按伪装
+   * 角色的行动值补插 `onFirstNight` / `onNight`。
+   */
+  readonly onNightSchedule?: NightSchedulePlanner;
   readonly onDeath?: DeathTrigger;
   /**
    * 角色能力失效时跑：本人死亡，或换角色后旧角色让位。
@@ -266,7 +305,7 @@ export interface CharacterHooks {
 
   /**
    * 进入白天的时候跑。宿主分发，只对还活着的角色调 —— 死人没有要摘的层
-   * （他死时已经在 `onAbilityLost` 里清理过了）。"我的病活到黎明"这类时限
+   * （他死时已经在 `onAbilityLost` 里清理过了；永久性病层例外，死亡时保留）。"我的病活到黎明"这类时限
    * 就在这里摘层。
    */
   readonly onDawn?: DayListener<DawnEvent>;

@@ -190,7 +190,7 @@ packages/core/
    ├─ voting.test.ts              # 指针顺序、逐票定格、死人票消耗、门槛与平票、稳定决策 id
    ├─ execution.test.ts           # 处决走死亡管道、阻止、连锁死亡宣布、无待处决项
    ├─ public-claim.test.ts        # 真假声明一视同仁、死者 / 坏座位拒绝
-   ├─ death-resolver.test.ts
+   ├─ death-resolver.test.ts       # 五阶段 / 阶段 4 事件顺序 / DeathEvent 的夜晚与白天 phase / 连锁死亡与来源继承
    ├─ revival.test.ts             # 翻面 / 日志 / 空操作 / 二次死亡 / 夜晚复活补排
    ├─ decision-gateway.test.ts    # 挂起 / 门槛打回 / 旁路注入 / 放弃 / 封网关 / 自带 decisionId
    ├─ game-log.test.ts            # 追加单测：seq 单调、day/phase 快照、封卷
@@ -222,7 +222,7 @@ packages/characters/
 │  ├─ first-night-info.ts          # 首夜"两名玩家与一个角色"共用流程（洗衣妇 / 图书管理员 / 调查员）
 │  ├─ setup-modifiers.ts           # 已写明的 14 个角色设置声明，独立于尚未实现的完整角色技能
 │  ├─ townsfolk/                   # 已落地：washerwoman.ts / librarian.ts / investigator.ts
-│  ├─ outsiders/                   # 已落地：drunk.ts（发牌时挑伪装镇民并送达身份；首夜施加永久醉酒，按伪装角色的行动值补插行动）
+│  ├─ outsiders/                   # 已落地：drunk.ts（发牌时挑伪装镇民并送达身份；首夜施加永久醉酒；onNightSchedule 每夜按伪装角色的行动值补插行动）
 │  ├─ minions/                     # 已落地：poisoner.ts（每夜选人中毒，onDusk / onAbilityLost 摘层）
 │  ├─ demons/                      # 已落地：imp.ts（其他夜晚选人击杀；自杀时由说书人挑存活爪牙 ctx.changeRole 接任）
 │  ├─ travelers/
@@ -234,7 +234,8 @@ packages/characters/
    ├─ first-night-info.test.ts     # 共用流程的单元测试（候选 / 裁定 / 登记角色 / 顺序随机 / 缺席载荷）
    ├─ first-night-roles.test.ts    # 三个角色接真实夜晚管线与决策网关的集成测试
    ├─ night-roles.test.ts          # 投毒者的下毒 / 摘层 / 失效清理与按座位状态；小恶魔的击杀动作与自杀接任
-   ├─ drunk.test.ts                # 发牌身份送达 / 永久醉酒 / 补插行动 / 幂等摘层 + 接真实管线后的假信息
+   ├─ drunk.test.ts                # 发牌身份送达 / 永久醉酒（死亡不摘、换角色才摘）/ 每夜补插伪装行动 + 接真实管线的两夜与复活后假信息
+   ├─ drunk-death.test.ts          # 酒鬼把 onDeath / onOtherDeath 转给伪装角色：死亡唤醒可见、信息仍是假话
    ├─ minimal-game.test.ts         # 5 人局整轮：中毒假信息 → 入夜解毒 → 夜杀 → 处决恶魔获胜；恶魔中毒击杀失效；自杀接任后善良不因恶魔全灭获胜
    ├─ setup-modifiers.test.ts      # 用真实角色设置声明接入 core，逐角色验证配置语义
    └─ character-doc.test.ts        # 行动顺序表：文档表自身合法性 + 与已实现插件声明镜像比对

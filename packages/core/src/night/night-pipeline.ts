@@ -55,9 +55,14 @@ export interface NightPipelineDeps {
 /**
  * 跑一个夜晚。
  *
- * 先照玩家当前角色把调度表重建一遍，再按时段顺序一条条执行。执行过程中
- * 插件还能通过 `ctx.night` 插队或删条目，表会实时跟着变。
+ * 先照玩家当前角色把调度表重建一遍，再问每个角色要不要为本夜补插行动
+ * （`hooks.onNightSchedule`），最后按时段顺序一条条执行。执行过程中插件
+ * 还能通过 `ctx.night` 插队或删条目，表会实时跟着变。
  * 表跑空、调度也关了，这个函数就结束。
+ *
+ * 排期钩子刻意不套状态修饰层：它回答"谁本夜该被唤醒"而不是能力效果。
+ * 酒鬼即使永久醉酒，也要每夜按伪装角色被排进表；补插出来的行动本身仍以
+ * 排期者身份、照常套状态层运行（Architecture.md §4 / §7）。
  *
  * 插件抛错会直接抛给调用方；调用方也会顺手把表封上，免得有人攥着遥控器
  * 留到明天。
@@ -77,7 +82,39 @@ export async function runNight(
     deps.scheduler ?? createNightScheduler(state, deps.registry);
   const nightNumber = state.dayNumber + 1;
 
+  /**
+   * 排期钩子在动作开跑前把本夜的补插动作放进表里。视图只给身份、玩家表、
+   * 插件状态与夜序，不提供能力动词；这也是它不需要状态修饰层的原因。
+   */
+  const schedulePlannedActions = async (): Promise<void> => {
+    for (const player of state.players) {
+      const plugin = deps.registry.get(player.role);
+      if (!plugin) continue;
+      if (!player.alive && plugin.actsWhileDead !== true) continue;
+      const planner = plugin.hooks.onNightSchedule;
+      if (!planner) continue;
+
+      const control = scheduler.controlFor(player.seat, player.role);
+      const context = await deps.buildContext({
+        owner: player,
+        role: player.role,
+        nightNumber,
+        night: control,
+      });
+      const plans = planner({
+        self: context.self,
+        players: context.players,
+        state: context.state,
+        nightNumber,
+      });
+      for (const plan of plans ?? []) {
+        control.insert(plan.action, { order: plan.order });
+      }
+    }
+  };
+
   try {
+    await schedulePlannedActions();
     let entry = scheduler.takeNext();
     while (entry) {
       // 记录每次现读：从排好这条到现在，他可能已经死了，也可能换了角色。

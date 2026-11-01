@@ -242,6 +242,7 @@ describe('小恶魔', () => {
     player: { seat: 5, alive: false },
     tags: ['demon-ability'],
     sourceSeat: 5,
+    phase: 'night',
   };
 
   it('首夜只互认和选伪装，其他夜晚才下刀', () => {
@@ -321,11 +322,13 @@ describe('小恶魔', () => {
       player: { seat: 5, alive: false },
       tags: ['execution'],
       sourceSeat: null,
+      phase: 'day',
     });
     await imp.hooks.onDeath!(harness.ctx, {
       player: { seat: 5, alive: false },
       tags: ['demon-ability'],
       sourceSeat: 3,
+      phase: 'night',
     });
 
     expect(harness.decided).toEqual([]);

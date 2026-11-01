@@ -85,6 +85,7 @@ interface CharacterPlugin {
     onSetup?: SetupTrigger;            // 发牌时（首夜调度之前）跑一次，返回该座位送达的认知身份
     onFirstNight?: NightAction;        // 首夜
     onNight?: NightAction;             // 除首夜外的每个夜晚
+    onNightSchedule?: NightSchedulePlanner; // 每夜开跑前询问：本夜要额外补插哪些行动（不套状态修饰层）
     onDeath?: DeathTrigger;            // 自己死亡时
     onAbilityLost?: AbilityLostTrigger; // 能力失效（死亡或换角色），收掉自己留下的持续效果
     onOtherDeath?: DeathListener;      // 别人死亡时（祖母、送葬者）
@@ -116,7 +117,7 @@ interface CharacterPlugin {
 - **能力分两类**：
   - **询问式**（占卜师得知信息、洗衣妇得知玩家）→ 挂在 `onNight` / `onFirstNight`
   - **修饰式**（士兵使恶魔能力无效、茶艺师保护邻居）→ 挂在 `passive`，由死亡结算管道或状态修饰层读取
-- **发牌时定身份**（2026-11-01 拍板）：`onSetup` 在状态初始化后、首夜调度前按座位序跑一次，返回值就是该座位送达的**认知身份**（`PlayerKnownIdentity`）；不返回则用真实角色与阵营。角色分发因此不拖到首夜：认知覆盖角色（酒鬼）在这里定下伪装，宿主经 `onDealt` 拿到全部座位的身份后再进首夜。发牌时没有当晚调度表，`ctx.night` 是空操作；要安排夜间行动仍写在自己的 `onFirstNight` / `onNight` 里。
+- **发牌时定身份**（2026-11-01 拍板）：`onSetup` 在状态初始化后、首夜调度前按座位序跑一次，返回值就是该座位送达的**认知身份**（`PlayerKnownIdentity`）；不返回则用真实角色与阵营。角色分发因此不拖到首夜：认知覆盖角色（酒鬼）在这里定下伪装，宿主经 `onDealt` 拿到全部座位的身份后再进首夜。发牌时没有当晚调度表，`ctx.night` 是空操作；要按身份在每夜补插行动（酒鬼的伪装角色）写 `onNightSchedule`，由夜晚管线在动作开跑前统一询问。
 - **限次能力**（食人族、哲学家、教授、刺客、灵言师…）由插件自己维护 `usesRemaining`，宿主按座位持久化。
 - **插件状态按座位归属、换角色沿用**（2026-10-29 拍板）：一局内每个座位持有一份 `PluginState`，换角色不重开、不换容器；旧角色应在 `onAbilityLost` 里清掉自己的键（清理要求幂等）。插件本身是无状态的声明对象，注册表里共享，不存在"每名玩家的插件实例"。
 - **行动顺序表是配置，不是代码**。`CharacterSkills.md` 末尾的表格可以直接编译成插件的 `order` 字段，新增角色不需要改执行器。
@@ -246,6 +247,8 @@ async function runNight(state: GameState) {
 ```
 
 草图里的 `NightContext`（core `night/night-context.ts`）是夜晚行动的上下文类型：`PluginContext` 加上一项今晚环境 `nightNumber`——当前夜序，1 起计数，首夜记 1，首夜判断即 `nightNumber === 1`（宿主分派 `onFirstNight` / `onNight`、选择 `firstNightOrder` / `order` 列依据同一位；`insert` 插入项没有这种分派，从这里读；"每第三个夜晚"一类按夜序结算的角色文本也直接读它）。宿主按行动表条目为 owner 构建——插件状态按座位一份、换角沿用（§11-2），角色转变补行动时按新角色重编上下文——并在能力看到它之前交给状态修饰层（第 7 节）包裹；插入项必须以发起插件自己的 `NightContext` 运行（`ctx.self` 防泄漏）。
+
+**排期钩子**（`hooks.onNightSchedule`）：管线铺好当晚调度表后、动作开跑前，按座位序询问存活角色（声明 `actsWhileDead` 的角色即使已死也照常询问）本夜要额外补插什么，返回的 `{ action, order }` 经 `night.insert` 进表并照常排序。视图只给 `self`、玩家表、插件状态与 `nightNumber`，不提供能力动词。**询问本身不套状态修饰层**——它回答"谁本夜该被唤醒"而不是能力效果，酒鬼即使永久醉酒也要每夜按伪装角色排进表；补插出来的行动仍以排期者身份、照常套层运行（信息出口照旧被换成假话）。这是"由宿主补插伪装行动"的落地位置。
 
 ### 谁"应该行动"
 
@@ -496,7 +499,7 @@ interface DeathOutcome {
 - **阶段 1（收集阻止）**：向每一名**存活**玩家的 `passive.deathImmunity` 逐个询问，ctx 为该玩家自己的上下文，钩子按 `(ctx.self, intent.target, intent.tags, intent.sourceSeat)` 自行判断——士兵判目标是自己加标签含 `demon-ability`，茶艺师判目标是受保护的邻居，僧侣/旅店老板判目标是否在自己今晚写进 `ctx.state` 的名单里。**保护没有中央登记表**：谁护了谁、什么时候撤销都由角色插件自己的 `ctx.state` 记录，插件在 `onDawn` / `onDusk` / `onAbilityLost` 里清自己的名单；核心不存 `until`，也不在阶段切换时扫场。说书人通过插件写入的行动日志了解谁受保护。**醉/毒的玩家不被询问**：这是不需要玩家选择的静默能力，按 §7 的唯一标准直接不生效（茶艺师不保护、僧侣/旅店老板的保护也不生效、镇长不代死）；不询问也不建上下文。询问集合在收集开始时快照：连锁死亡中途带走的玩家仍会被问到（记录是活对象，上下文照实读出 `alive: false`）。镇长式**代死**不设专门机制：passive 返回 `true` 阻止本次意图，同时在钩子里经 `ctx.kill` 提交替死意图——替死作为连锁走完整管道（先决定再应答，async 钩子可表达"可能"）。钩子从原 intent 读到 `sourceSeat` 与 tags；要按规则把死亡仍归因于原来源（贤者/唱诗男孩看的是"杀死你的那个恶魔"），提交替死时显式带上 `sourceSeat: cause.sourceSeat` 与 `tags: cause.tags`——来源不做隐式继承，月之子式的新起因才不会被算到当初杀他的恶魔头上。穿透意图也照常询问（见阶段 2）。
 - **阶段 2（仲裁）**：`pierce` 标签（刺客式"即使因为任何原因让他不会死亡"）**使阻止无效但不跳过询问**——免疫照常被逐个询问，钩子与其副作用和正常免疫不可分辨，玩家无法从询问流程分辨穿透与被尊重的免疫（与 §4"醉酒玩家仍被唤醒"同一防泄露原则）；仲裁无视阻止结果，目标死亡，`preventedBy` 为空。代死类阻止由插件自查 pierce 标签决定是否提交替死：穿透下替死不会取代原目标死亡，再提交只会多死一人。
 - **阶段 3（执行死亡）**：死亡真值就是 `Player.alive = false`；死亡时点与原因不落状态（意图 tags 与引擎事件日志承载）。对已死玩家提交 kill 是彻底的空操作——不询问、不触发、不构建上下文，返回空 outcome；意图按座位号解析权威记录，`PlayerRef` 快照的 `alive` 字段不参与判断。
-- **阶段 4（死亡触发）**：先死者的 `onDeath`，随后死者的 `onAbilityLost`（`reason: 'death'`，收掉能力留下的持续效果），再其余玩家的 `onOtherDeath`（座位序）。受众为"死亡发生时存活"的玩家快照：连锁死亡在轮到之前带走某玩家，他仍会收到通知（他响应的死亡发生时他还活着）。`DeathEvent` 携带死亡后快照 `{ seat, alive: false }`、意图 tags 与 `sourceSeat`（引擎/说书人直接下刀为 `null`）。
+- **阶段 4（死亡触发）**：先死者的 `onDeath`，随后死者的 `onAbilityLost`（`reason: 'death'`，收掉能力留下的持续效果；永久性病层是例外——酒鬼的醉属于身份，只在换角色时解除，见 §10），再其余玩家的 `onOtherDeath`（座位序）。受众为"死亡发生时存活"的玩家快照：连锁死亡在轮到之前带走某玩家，他仍会收到通知（他响应的死亡发生时他还活着）。`DeathEvent` 携带死亡后快照 `{ seat, alive: false }`、意图 tags、`sourceSeat`（引擎/说书人直接下刀为 `null`）与死亡发生时所在的 `phase`（`'night' | 'day'`；处决与说书人白天直接下刀都是 `day`）。认知覆盖角色（酒鬼）在这一阶段把 `onDeath` / `onOtherDeath` 转给伪装插件；转发发生在 `onAbilityLost` 之前，而死亡这一路不摘酒鬼的醉层（只在换角色时解除，见 §10），所以唤醒照常发生，转发出去的 `learn` 仍被换成假话（§7）。
 - **阶段 5（连锁死亡）**：没有独立的连锁 pass。阶段 1/4 期间经 `ctx.kill` 提交的意图**当场递归**走完整管道（`kill` 返回该意图的 `DeathOutcome`，插件可读），父结算用 frame 记录直接子意图，并把子 outcome 的全部死亡拼进自己的时间线。聚合规则：`actuallyDied` 是按时间序的全量死亡（含传递连锁）；`preventedBy` 只描述本次意图自身的阻止（连锁的阻止在其各自 outcome 里）；`chainTriggered` 只列直接子意图，更深的链沿子 outcome 逐层可见。对已死玩家的连锁提交仍计入 `chainTriggered`，只是不产生死亡。
 
 **引擎接缝**：`DeathContextBuilder`（与夜晚的 `NightContextBuilder` 同型）由引擎组装完整 `PluginContext`；其中 `ctx.kill(target, opts)` 映射为 `submit({ target, source, sourceSeat: opts.sourceSeat ?? ctx.self.seat, tags: [...宿主能力标签, ...opts.tags] })`——宿主把发起能力自身的标签（如恶魔的 `demon-ability`）和提交者座位加在意图上，插件只补额外标签；代死类能力用 `opts.sourceSeat` 显式覆盖来源。`source`（`AbilityRef`）对管道不透明，管道不读它。
@@ -592,8 +595,9 @@ function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C
 
 - **玩家不知道自己是酒鬼**（酒鬼角色本身）。所以装饰器必须完全透明：玩家看到的界面、得到的反馈都像是能力生效了，但实际结果被替换。`choose` 原样透传——选择本身照常发生，插件不会从"没被要求选择"察觉异常。
 - **说书人生成假信息**是核心机制。这需要说书人层（可以是 AI、可以是人）能理解"什么样的答案是合理的谎言"。
-- **管辖面 = 能力的效果面**，分三类：① **信息出口**——`learn` 的内容、`query.status` 的答案换成说书人的假信息；② **改状态的效果**——`kill` / `revive` / `changeRole` / `applyMalady` / `purify` 静默失效，`night.insert` / `suppress` / `awaken` 也一并吞掉（调度增删补同样是能力效果）；③ **不需要询问玩家的判词**——`passive.deathImmunity` 不被询问、`hooks.onStatusQuery` / `onPerceiveQuery` 不运行。`perceive` / `truePerceive` / `trueStatus` / `candidates` 是插件内部计算的输入，普通醉/毒不在输入通道上造假（拦截能力留给认知覆盖，酒鬼的妄想由修饰层维持）；`releaseMalady` 与 `log` 是记账而非能力效果，照常生效。问不问说书人的取舍原则见 §8"与醉酒/中毒的关系"。
+- **管辖面 = 能力的效果面**，分三类：① **信息出口**——`learn` 的内容、`query.status` 的答案换成说书人的假信息；② **改状态的效果**——`kill` / `revive` / `changeRole` / `applyMalady` / `purify` 静默失效，`night.insert` / `suppress` / `awaken` 也一并吞掉（调度增删补同样是能力效果；`hooks.onNightSchedule` 是例外——排期回答"谁本夜该被唤醒"，在管线里不套修饰层，见 §4）；③ **不需要询问玩家的判词**——`passive.deathImmunity` 不被询问、`hooks.onStatusQuery` / `onPerceiveQuery` 不运行。`perceive` / `truePerceive` / `trueStatus` / `candidates` 是插件内部计算的输入，普通醉/毒不在输入通道上造假（拦截能力留给认知覆盖，酒鬼的妄想由修饰层维持）；`releaseMalady` 与 `log` 是记账而非能力效果，照常生效。问不问说书人的取舍原则见 §8"与醉酒/中毒的关系"。
 - **判词类能力为什么是"不询问"而不是"调用后丢掉结果"**：passive / onStatusQuery 的返回值直接被 core 消费，修饰层够不到；而且它们内部可能经 `ctx.query.status` 开决策点、经 `ctx.log` 留痕，调用本身就会给一条已经失效的能力留下痕迹。所以由 core 在消费点直接判病、不询问。
+- **可见的唤醒转发，被动与判词不转发**：酒鬼这类认知覆盖角色的伪装能力，在效果面上全部由醉/毒修饰层接管（信息换假、效果静默）；但"被唤醒"是玩家可感知的事实，不能因为醉酒而消失——夜晚行动由 `onNightSchedule` 每夜补插（§4），死亡触发则由酒鬼在自己的 `onDeath` / `onOtherDeath` 里转调伪装插件的同名钩子（`onDeath` 先于 `onAbilityLost`，而酒鬼的醉层不随死亡解除，转发出去的 `learn` 因此仍是假话）。`passive`、`onStatusQuery`、`onPerceiveQuery`、`winCondition` 不是玩家目睹的触发或判词，不转发：它们由真实角色消费，醉着自然静默。这条边界同时挡住"让玩家从没被唤醒推断出自己醉了"的信息泄露。
 - **保护状态**（僧侣 / 旅店老板 / 茶艺师）是**死亡结算管道的输入**（见第 6 节），但**不是上下文动词，也没有中央登记表**。三者都走 `passive.deathImmunity`：僧侣 / 旅店老板在夜间行动里把“今晚护了谁”记进自己的 `ctx.state`，阶段 1 自查 `intent.target` 是否在名单里；茶艺师直接按邻居关系判断。保护的生命周期由设置的插件自己管——`onDawn` / `onDusk` / `onAbilityLost` 里清自己的名单，核心不存 `until`、不需要 game-loop 到期清理。醉/毒时 `passive` 不被询问，保护自然不生效；说书人通过插件写入的行动日志了解谁受保护。
 - **醉酒和中毒的区别**：没有机制差别——同一套"能力失效 + 收到假信息"，唯一区别是**施加者阵营**：善良施加记为醉酒，邪恶施加记为中毒。数据层因此只有一套层数模型（见下），标签纯派生。
 
@@ -1008,7 +1012,7 @@ protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/20
 | P3 | 士兵 | （被动） |
 | P4 | 小恶魔 | —（除首夜） |
 | P5 | 投毒者 | 58 |
-| P6 | 酒鬼（以为自己是共情者） | 0（伪装共情者的 248 由插件补插） |
+| P6 | 酒鬼（以为自己是共情者） | 0（伪装共情者的 248 由 `onNightSchedule` 每夜补插） |
 | P7 | 陌客 | （被动） |
 | P8 | 罂粟种植者 | 16 |
 
@@ -1029,11 +1033,12 @@ protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/20
    - 假设挑了 P3（士兵），返回两名玩家 `[P3, P7]` 和角色"士兵"。
    - **P1 没中毒**，所以信息是真的。
 
-4. **酒鬼 (0)**：`onFirstNight` 触发，只做两件事——给自己施加醉酒层，并按伪装共情者的行动值 248 补插一条行动。
+4. **酒鬼 (0)**：`onFirstNight` 触发，只给自己施加醉酒层。伪装共情者的行动由 `onNightSchedule` 在动作开跑前补插到 248（首夜读 `firstNightOrder` / `onFirstNight`，之后读 `order` / `onNight`）。
    - 插入的共情者行动仍以酒鬼身份建上下文；此时 P6 已醉，`ctx.learn` 被状态修饰层替换成 `storyteller.generatePlausibleLie`。
    - 说书人返回一个假数字（比如 1，实际是 0）。
    - P6 看到"1"，以为自己真的是共情者。
-   - 醉酒层由插件自己在 `onAbilityLost` 里摘掉；为什么不在发牌时就施加——发牌时没有夜晚调度表，而首夜上下文按"施病前"构建，`ctx.night.insert` 才不会被修饰层吞掉。
+   - 醉酒层只随换角色解除，死亡不摘——酒鬼永远醉，复活后滤镜仍在；发牌阶段只定身份、不施加效果，滤镜在首夜槽位 0 才戴上。之后每夜的补插由不套修饰层的排期钩子负责，所以不会因为永久醉酒而中断。
+   - 夜晚死亡时，酒鬼在自己的 `onDeath`（自己死）或 `onOtherDeath`（别人死）里把事件转给伪装角色；管道先跑 `onDeath` 再摘醉层，所以"被唤醒"照常发生，共情者式死亡信息仍被说书人换成假话。
 
 5. **占卜师 (250)**：`onFirstNight` 触发。
    - 选择两名玩家（比如 P4 和 P5），询问"其中是否有恶魔"。
@@ -1132,6 +1137,6 @@ protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/20
 | 死亡触发能力 | 插件 `hooks.onDeath` + 死亡结算管道阶段 4 |
 | 能力失效收尾（死亡 / 换角色） | 插件 `hooks.onAbilityLost` + 死亡管道阶段 4 / `rules/role-change.ts` |
 | 登记/被当作（间谍、陌客、占卜师干扰项） | `ctx.query` 登记层 + `hooks.onPerceiveQuery` + 说书人决策 |
-| 认知覆盖（酒鬼/疯子/提线木偶） | `hooks.onSetup` 定伪装 + 状态修饰层 + 说书人决策 |
+| 认知覆盖（酒鬼/疯子/提线木偶） | `hooks.onSetup` 定伪装 + `hooks.onNightSchedule` 每夜补插伪装行动 + `onDeath` / `onOtherDeath` 转发死亡唤醒 + 状态修饰层 + 说书人决策 |
 | 设置调整（[+1外来者] 等） | 插件 `setup` 元数据 |
 | 行动顺序表 | 插件 `order` / `firstNightOrder` 字段 |

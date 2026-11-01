@@ -3,13 +3,17 @@ import { runNight } from '../src/night/night-pipeline.js';
 import { NightScheduleError } from '../src/night/night-scheduler.js';
 import type { NightContext } from '../src/night/night-context.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
-import type { NightAction } from '../src/plugin/hooks.js';
+import type { NightAction, NightSchedulePlanner } from '../src/plugin/hooks.js';
 import { nightHarness, testPlayer, testState } from './night-test-kit.js';
 
 function pluginWith(
   id: string,
   spec: { firstNightOrder?: number; order?: number; actsWhileDead?: boolean },
-  hooks: { onFirstNight?: NightAction; onNight?: NightAction } = {},
+  hooks: {
+    onFirstNight?: NightAction;
+    onNight?: NightAction;
+    onNightSchedule?: NightSchedulePlanner;
+  } = {},
 ): CharacterPlugin {
   return {
     id,
@@ -365,5 +369,87 @@ describe('runNight', () => {
       'killer:onFirstNight',
       'inserter:inserted:onFirstNight',
     ]);
+  });
+
+  it('inserts planned actions before the loop, under the planner’s identity', async () => {
+    const calls: string[] = [];
+    const views: string[] = [];
+    const game = testState('night', 0, [
+      testPlayer(1, { role: 'drunk' }),
+      testPlayer(2, { role: 'imp', alignment: 'evil' }),
+    ]);
+    const harness = nightHarness(game, [
+      // 排期者自己没有时段：唯一的行动来自排期钩子。
+      pluginWith('drunk', {}, {
+        onNightSchedule: (view) => {
+          views.push(`${view.self.role}:${view.self.seat}:${view.nightNumber}:${view.players.length}`);
+          return [{
+            order: 10,
+            action: async (ctx: NightContext) => {
+              calls.push(`planned:${ctx.self.role}:${ctx.self.seat}`);
+            },
+          }];
+        },
+      }),
+      pluginWith('imp', { firstNightOrder: 66 }, {
+        onFirstNight: recorder('imp', 'onFirstNight', calls),
+      }),
+    ]);
+
+    await runNight(game, harness);
+
+    expect(views).toEqual(['drunk:1:1:2']);
+    expect(calls).toEqual(['planned:drunk:1', 'imp:onFirstNight']);
+  });
+
+  it('asks a planner that carries a malady layer and still wraps its action', async () => {
+    const calls: string[] = [];
+    const game = testState('night', 0, [
+      testPlayer(1, { role: 'drunk' }),
+      testPlayer(2, { role: 'imp', alignment: 'evil' }),
+    ]);
+    game.players[0]!.status.layers.push({ applierSeat: null, applierAlignment: 'good' });
+    const harness = nightHarness(game, [
+      pluginWith('drunk', {}, {
+        onNightSchedule: () => [{
+          order: 10,
+          action: async (ctx: NightContext) => {
+            calls.push('planned:ran');
+            // 排期本身没被状态层吞掉，但动作的上下文仍是失真滤镜：
+            // 补插的条目不能再往表里加东西（silentNightControl）。
+            await ctx.night.insert(async () => {
+              calls.push('planned:child');
+            }, { order: 50 });
+          },
+        }],
+      }),
+      pluginWith('imp', { firstNightOrder: 66 }, {
+        onFirstNight: recorder('imp', 'onFirstNight', calls),
+      }),
+    ]);
+
+    await runNight(game, harness);
+
+    expect(calls).toEqual(['planned:ran', 'imp:onFirstNight']);
+  });
+
+  it('does not ask a dead planner without actsWhileDead', async () => {
+    const scheduled: number[] = [];
+    const game = testState('night', 0, [
+      testPlayer(1, { role: 'dead-drunk', alive: false }),
+    ]);
+    const harness = nightHarness(game, [
+      pluginWith('dead-drunk', {}, {
+        onNightSchedule: (view) => {
+          scheduled.push(view.self.seat);
+          return [];
+        },
+      }),
+    ]);
+
+    await runNight(game, harness);
+
+    expect(scheduled).toEqual([]);
+    expect(harness.requests).toEqual([]);
   });
 });

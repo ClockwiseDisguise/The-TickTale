@@ -16,6 +16,7 @@ const FUNCTION_HOOKS: readonly string[] = [
   'onSetup',
   'onFirstNight',
   'onNight',
+  'onNightSchedule',
   'onDeath',
   'onAbilityLost',
   'onOtherDeath',
@@ -335,9 +336,9 @@ function validateScheduling(
     }
   }
 
-  // 反过来是允许的：只有时段、没有钩子的角色是存在的。醉汉的时段只是个
-  // 占位符，宿主会照他冒充的那个角色的行动值重新插一遍；隐士则是查询时走
-  // 感知层完成登记，自己并不占时段。
+  // 反过来是允许的：只有时段、没有钩子的角色是存在的。酒鬼的首夜时段只是
+  // 施加醉酒层的占位符，伪装角色的行动由 `onNightSchedule` 每夜补插；隐士
+  // 则是查询时走感知层完成登记，自己并不占时段。
 }
 
 function validateHooks(
