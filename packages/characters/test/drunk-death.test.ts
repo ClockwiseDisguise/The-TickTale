@@ -81,8 +81,16 @@ function request(): StartGameRequest {
   };
 }
 
-/** 首夜：投毒者毒 3；洗衣妇选 2 + 陪衬 3；图书管理员选 4 + 陪衬 1。 */
-const firstNightAnswers: readonly unknown[] = [[3], [2], [3], [4], [1]];
+/**
+ * 首夜：小恶魔选三个伪装；投毒者毒 3；洗衣妇与图书管理员各提交一次
+ * 二人一角色表单（2 + 3 为图书管理员，4 + 1 为酒鬼）。
+ */
+const firstNightAnswers: readonly unknown[] = [
+  ['chef', 'empath', 'fortune-teller'],
+  [3],
+  { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' },
+  { type: 'twoPlayersOneRole', players: [{ seat: 4, alive: true }, { seat: 1, alive: true }], role: 'drunk' },
+];
 
 function learnsAt(engine: ReturnType<typeof createGameEngine>, seat: number): unknown[] {
   return engine.state.log.entries

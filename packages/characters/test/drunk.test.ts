@@ -602,11 +602,10 @@ describe('酒鬼接入夜晚管线', () => {
       registry: createCharacterRegistry([...officialCharacters, soldier]),
       gateway: createStubDecisionGateway([
         'empath', // 发牌：酒鬼伪装成不在场的共情者
+        ['chef', 'empath', 'fortune-teller'], // 首夜小恶魔选三个伪装
         [3], // 首夜投毒者毒座位 3
-        [2], // 洗衣妇命中 2
-        [3], // 洗衣妇陪衬 3
-        [4], // 图书管理员命中 4
-        [1], // 图书管理员陪衬 1
+        { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' }, // 洗衣妇
+        { type: 'twoPlayersOneRole', players: [{ seat: 4, alive: true }, { seat: 1, alive: true }], role: 'drunk' }, // 图书管理员
         fakeNightOne, // 酒鬼的假共情者（首夜）
         [3], // 第二夜投毒者毒座位 3
         [1], // 第二夜小恶魔杀座位 1
@@ -645,11 +644,10 @@ describe('酒鬼接入夜晚管线', () => {
       registry: createCharacterRegistry([...officialCharacters, reviver]),
       gateway: createStubDecisionGateway([
         'empath', // 发牌：酒鬼伪装成不在场的共情者
+        ['chef', 'empath', 'fortune-teller'], // 首夜小恶魔选三个伪装
         [3], // 首夜投毒者毒座位 3
-        [2], // 洗衣妇命中 2
-        [3], // 洗衣妇陪衬 3
-        [4], // 图书管理员命中 4
-        [1], // 图书管理员陪衬 1
+        { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' }, // 洗衣妇
+        { type: 'twoPlayersOneRole', players: [{ seat: 4, alive: true }, { seat: 1, alive: true }], role: 'drunk' }, // 图书管理员
         fakeNightOne, // 酒鬼的假共情者（首夜）
         [2], // 第二夜投毒者毒座位 2，避开复活者
         [4], // 第二夜小恶魔杀酒鬼
