@@ -1,22 +1,48 @@
-import type { Account, AccountRepository } from '@ticktale/accounts';
+import type { AccountRepository, Account } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 
-/** Process-local demo storage; the production password/session services are unchanged. */
+/**
+ * 单进程内存仓库，只用于开发和测试。读写都返回副本，判重与写入在同一
+ * 同步段落内完成，满足端口的原子写入语义；进程重启即丢失全部账号。
+ */
 export function createInMemoryAccountRepository(): AccountRepository {
-  const accounts = new Map<AccountId, Account>();
-  const usernames = new Map<string, AccountId>();
+  const byId = new Map<AccountId, Account>();
+  const idByUsername = new Map<string, AccountId>();
+  const idByEmail = new Map<string, AccountId>();
+
   return {
-    async findById(id) { const value = accounts.get(id); return value ? { ...value } : undefined; },
-    async findByUsername(username) { const id = usernames.get(username); const value = id ? accounts.get(id) : undefined; return value ? { ...value } : undefined; },
+    async findById(id) {
+      const account = byId.get(id);
+      return account && { ...account };
+    },
+    async findByUsername(username) {
+      const id = idByUsername.get(username);
+      const account = id === undefined ? undefined : byId.get(id);
+      return account && { ...account };
+    },
     async insert(account) {
-      if (accounts.has(account.id)) throw new Error('Account id conflict');
-      if (usernames.has(account.username)) return false;
-      accounts.set(account.id, { ...account }); usernames.set(account.username, account.id); return true;
+      // 撞 id 是生成器/存储故障，不能当重名吞掉；先判 id 再判用户名与邮箱。
+      if (byId.has(account.id)) throw new Error('account id collision');
+      if (idByUsername.has(account.username)) return 'username-taken';
+      if (idByEmail.has(account.email)) return 'email-taken';
+      byId.set(account.id, { ...account });
+      idByUsername.set(account.username, account.id);
+      idByEmail.set(account.email, account.id);
+      return 'inserted';
     },
     async updateDisplayName(id, displayName) {
-      const account = accounts.get(id);
+      const account = byId.get(id);
       if (!account || account.status !== 'active') return undefined;
-      const changed = { ...account, displayName }; accounts.set(id, changed); return { ...changed };
+      const updated: Account = { ...account, displayName };
+      byId.set(id, updated);
+      return { ...updated };
+    },
+    async updateAvatar(id, avatar) {
+      const account = byId.get(id);
+      if (!account || account.status !== 'active') return undefined;
+      const updated: Account = { ...account, avatar };
+      byId.set(id, updated);
+      return { ...updated };
     },
   };
 }

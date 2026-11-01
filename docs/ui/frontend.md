@@ -26,7 +26,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## 协议边界
 
-现有 `@ticktale/protocol` 仅覆盖账号基础资料与准备大厅。HTTP/WS 宿主、验证码、邮箱验证、房间密钥、游戏投影与事件均尚未实现；需求里的用户名、密码等规则与当前 accounts 的领域策略也不一致。
+现有 `@ticktale/protocol` 覆盖账号基础资料、图形验证码、准备大厅与房间加入凭证，账号 HTTP 宿主已实现；房间加入凭证的房间域也已实现，但房间 HTTP/WS 宿主、邮箱验证、游戏投影与事件尚未接线，需求里的用户名、密码等规则与当前 accounts 的领域策略也不一致。
 
 因此本次前端将可体验流程封装为显式本地演示，不宣称邮件已实际发送、多用户联机或服务端裁决已接通。生产接入需要完善协议后替换适配器，浏览器端不得导入 `core` 真相模型。
 

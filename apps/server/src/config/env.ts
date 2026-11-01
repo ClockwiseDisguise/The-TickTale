@@ -1,0 +1,158 @@
+export type StorageKind = 'memory' | 'pglite' | 'database';
+
+interface BaseServerConfig {
+  readonly host: string;
+  readonly port: number;
+  readonly sessionTtlMs: number;
+  readonly sessionKeyPrefix: string;
+  readonly cookieName: string;
+  readonly secureCookies: boolean;
+  readonly corsOrigins: readonly string[];
+  readonly authRateLimit: { readonly max: number; readonly windowMs: number };
+  readonly bodyLimitBytes: number;
+  /** 头像 Data URL 比普通 JSON 大，单独放开；解码后的图片上限由 accounts 裁定。 */
+  readonly avatarBodyLimitBytes: number;
+}
+
+export interface MemoryServerConfig extends BaseServerConfig {
+  readonly storage: 'memory';
+}
+
+export interface PgliteServerConfig extends BaseServerConfig {
+  readonly storage: 'pglite';
+  /** 未设置时使用进程内存数据库。 */
+  readonly dataDir?: string;
+}
+
+export interface DatabaseServerConfig extends BaseServerConfig {
+  readonly storage: 'database';
+  readonly databaseUrl: string;
+  readonly redisUrl: string;
+  readonly migrateOnStart: boolean;
+}
+
+export type ServerConfig = MemoryServerConfig | PgliteServerConfig | DatabaseServerConfig;
+
+export class ConfigurationError extends Error {
+  override readonly name = 'ConfigurationError';
+}
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+const DEFAULT_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+
+/** 启动配置只读一次；错误信息不包含连接串或任何凭据。 */
+export function readServerConfig(env: Env = process.env): ServerConfig {
+  const storage = readStorage(env);
+  const base: BaseServerConfig = {
+    host: readText(env, 'HOST') ?? '127.0.0.1',
+    port: readInteger(env, 'PORT', 3000, 1, 65535),
+    sessionTtlMs: readInteger(env, 'TICKTALE_SESSION_TTL_MS', DEFAULT_SESSION_TTL_MS, 1, MAX_SESSION_TTL_MS),
+    sessionKeyPrefix: readText(env, 'TICKTALE_SESSION_KEY_PREFIX') ?? 'ticktale:session:',
+    cookieName: readCookieName(env),
+    secureCookies: readBoolean(env, 'TICKTALE_SECURE_COOKIES', false),
+    corsOrigins: readOrigins(env),
+    authRateLimit: {
+      max: readInteger(env, 'TICKTALE_AUTH_RATE_LIMIT', 20, 1, 10_000),
+      windowMs: readInteger(env, 'TICKTALE_AUTH_RATE_WINDOW_MS', 60_000, 1_000, 3_600_000),
+    },
+    bodyLimitBytes: readInteger(env, 'TICKTALE_BODY_LIMIT_BYTES', 16 * 1024, 1_024, 1024 * 1024),
+    avatarBodyLimitBytes: readInteger(
+      env, 'TICKTALE_AVATAR_BODY_LIMIT_BYTES', 3 * 1024 * 1024, 64 * 1024, 8 * 1024 * 1024,
+    ),
+  };
+
+  if (storage === 'memory') return { ...base, storage };
+
+  if (storage === 'pglite') {
+    return { ...base, storage, dataDir: readText(env, 'TICKTALE_PGLITE_DATA_DIR') };
+  }
+
+  return {
+    ...base,
+    storage,
+    databaseUrl: readUrl(env, 'DATABASE_URL', ['postgres:', 'postgresql:']),
+    redisUrl: readUrl(env, 'REDIS_URL', ['redis:', 'rediss:']),
+    migrateOnStart: readBoolean(env, 'TICKTALE_MIGRATE_ON_START', false),
+  };
+}
+
+function readStorage(env: Env): StorageKind {
+  const value = readText(env, 'TICKTALE_STORAGE') ?? 'memory';
+  if (value !== 'memory' && value !== 'pglite' && value !== 'database') {
+    throw new ConfigurationError('TICKTALE_STORAGE must be "memory", "pglite" or "database"');
+  }
+  return value;
+}
+
+function readText(env: Env, name: string): string | undefined {
+  const value = env[name]?.trim();
+  return value ? value : undefined;
+}
+
+function readRequired(env: Env, name: string): string {
+  const value = readText(env, name);
+  if (!value) throw new ConfigurationError(`${name} is required when TICKTALE_STORAGE=database`);
+  return value;
+}
+
+function readUrl(env: Env, name: string, protocols: readonly string[]): string {
+  const value = readRequired(env, name);
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new ConfigurationError(`${name} must be an absolute URL`);
+  }
+  if (!protocols.includes(url.protocol)) {
+    throw new ConfigurationError(`${name} must use ${protocols.join(' or ')}`);
+  }
+  return value;
+}
+
+function readInteger(env: Env, name: string, fallback: number, min: number, max: number): number {
+  const raw = readText(env, name);
+  if (raw === undefined) return fallback;
+  if (!/^\d+$/.test(raw)) throw new ConfigurationError(`${name} must be an integer`);
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    throw new ConfigurationError(`${name} must be between ${min} and ${max}`);
+  }
+  return value;
+}
+
+function readBoolean(env: Env, name: string, fallback: boolean): boolean {
+  const raw = readText(env, name);
+  if (raw === undefined) return fallback;
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  throw new ConfigurationError(`${name} must be "true" or "false"`);
+}
+
+function readCookieName(env: Env): string {
+  const value = readText(env, 'TICKTALE_COOKIE_NAME') ?? 'ticktale_session';
+  if (!/^[A-Za-z0-9_-]+$/.test(value)) {
+    throw new ConfigurationError('TICKTALE_COOKIE_NAME must contain only letters, digits, underscores or hyphens');
+  }
+  return value;
+}
+
+function readOrigins(env: Env): readonly string[] {
+  const raw = readText(env, 'TICKTALE_CORS_ORIGIN');
+  if (raw === undefined) return [];
+  return raw.split(',').map((entry) => entry.trim()).filter(Boolean).map((entry) => {
+    let url: URL;
+    try {
+      url = new URL(entry);
+    } catch {
+      throw new ConfigurationError('TICKTALE_CORS_ORIGIN entries must be absolute http(s) origins');
+    }
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:')
+      || url.origin !== entry || url.pathname !== '/' || url.search || url.hash
+      || url.username || url.password) {
+      throw new ConfigurationError('TICKTALE_CORS_ORIGIN entries must be origins without paths, credentials or trailing slashes');
+    }
+    return url.origin;
+  });
+}

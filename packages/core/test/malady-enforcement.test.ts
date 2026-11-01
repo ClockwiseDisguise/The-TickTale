@@ -57,6 +57,7 @@ function plainContext(player: Player, overrides: Partial<PluginContext> = {}): P
     storyteller: {} as Storyteller,
     random: {} as RandomSource,
     state: {},
+    setup: { choices: {} },
     choose: {} as ChooseContext,
     night: silentNightControl(),
     tell: async () => {},

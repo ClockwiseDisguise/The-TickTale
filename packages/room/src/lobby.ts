@@ -1,4 +1,4 @@
-import type { AccountId } from '@ticktale/core';
+import type { AccountId, GameId } from '@ticktale/core';
 import { RoomError } from './errors.js';
 import type { Room, RoomActor, RoomMember } from './room.js';
 
@@ -47,6 +47,38 @@ export function assertIdentifier(value: string): void {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(value)) {
     throw new RoomError('invalid-room', 'invalid room or account identifier');
   }
+}
+
+export function assertRoomCode(value: string): void {
+  if (typeof value !== 'string' || !/^\d{6}$/.test(value)) {
+    throw new RoomError('invalid-room', 'room code must be six digits');
+  }
+}
+
+/** 房号生成器只能落在 100000–999999；越界视为宿主配置故障。 */
+export function assertGeneratedRoomCode(value: string): void {
+  if (typeof value !== 'string' || !/^[1-9]\d{5}$/.test(value)) {
+    throw new RoomError('invalid-configuration', 'generated room code must be between 100000 and 999999');
+  }
+}
+
+/** 对局 id 由宿主生成；房间域只收窄成可安全落库/进事件的标识符。 */
+export function assertGeneratedGameId(value: GameId): void {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(value)) {
+    throw new RoomError('invalid-configuration', 'generated game id must be a 1-128 character identifier');
+  }
+}
+
+/** 密钥原文不修剪：前导/尾随空格不是合法可见字符，避免悄悄改变凭证。 */
+export function normalizeRoomKey(value: string): string {
+  if (!isRoomKey(value)) {
+    throw new RoomError('invalid-room', 'room key must contain 4-16 visible ASCII characters');
+  }
+  return value;
+}
+
+export function isRoomKey(value: unknown): value is string {
+  return typeof value === 'string' && /^[\x21-\x7e]{4,16}$/.test(value);
 }
 
 export function normalizeTitle(value: string): string {

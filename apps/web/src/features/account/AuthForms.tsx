@@ -35,16 +35,16 @@ export function AuthForm({ registration, onLogin, onNavigate, onExperience, noti
   registration: boolean; service: DemoTransport; onLogin: (profile: UserProfile) => void; onPending: (pending: PendingVerification) => void;
   onNavigate: (page: AccountPage) => void; onExperience: () => void; notify: Notify;
 }) {
-  const [values, setValues] = useState({ username: '', displayName: '', password: '', confirmation: '' });
+  const [values, setValues] = useState({ username: '', email: '', displayName: '', password: '', confirmation: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const valid = !!values.username.trim() && !!values.password && (!registration || (!!values.displayName.trim() && [...values.password].length >= 15 && values.password === values.confirmation));
+  const valid = !!values.username.trim() && !!values.password && (!registration || (!!values.email.trim() && !!values.displayName.trim() && [...values.password].length >= 15 && values.password === values.confirmation));
   const change = (field: keyof typeof values, value: string) => { setValues(current => ({ ...current, [field]: value })); setError(''); };
   async function authenticate(username: string, password: string, registering = false) {
     if (busy) return;
     setBusy(true); setError('');
     try {
-      const profile = registering ? await remoteRegister({ username: username.trim(), displayName: values.displayName.trim(), password }) : await remoteLogin(username, password);
+      const profile = registering ? await remoteRegister({ username: username.trim(), email: values.email.trim(), displayName: values.displayName.trim(), password }) : await remoteLogin(username, password);
       onLogin(profile);
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : '无法连接服务器，请稍后重试';
@@ -60,6 +60,7 @@ export function AuthForm({ registration, onLogin, onNavigate, onExperience, noti
     <form onSubmit={submit} className="form-grid auth-form" noValidate>
       <Field label="用户名"><input name="username" autoComplete="username" value={values.username} placeholder="输入用户名" maxLength={32} onChange={event => change('username', event.target.value)} /></Field>
       {registration && <Field label="昵称"><input name="displayName" autoComplete="nickname" value={values.displayName} placeholder="希望大家如何称呼你" maxLength={24} onChange={event => change('displayName', event.target.value)} /></Field>}
+      {registration && <Field label="邮箱" hint="支持 QQ、163、Gmail、Outlook 等常用邮箱"><input name="email" type="email" autoComplete="email" value={values.email} placeholder="输入常用邮箱" maxLength={254} onChange={event => change('email', event.target.value)} /></Field>}
       <Field label="密码" hint={registration ? '15–128 位字符' : undefined}><PasswordInput name="password" autoComplete={registration ? 'new-password' : 'current-password'} value={values.password} placeholder={registration ? '设置登录密码' : '输入密码'} onChange={event => change('password', event.target.value)} /></Field>
       {registration && <Field label="确认密码" error={values.confirmation && values.password !== values.confirmation ? '两次输入的密码不一致' : undefined}><PasswordInput name="confirmation" autoComplete="new-password" value={values.confirmation} placeholder="再次输入密码" onChange={event => change('confirmation', event.target.value)} /></Field>}
       {error && <p className="inline-error" role="alert">{error}</p>}

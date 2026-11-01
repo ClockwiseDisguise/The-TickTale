@@ -13,6 +13,8 @@ export interface PublicPlayerView {
 export interface PublicDayView {
   readonly nominations: readonly NominationRecord[];
   readonly pendingExecution: number | null;
+  /** 白天是否已收尾、等待说书人开夜；公开信息，宿主据此渲染准备窗口。 */
+  readonly dayEnded: boolean;
 }
 
 /** 各视角共享的字段；日志内容由查看者权限决定。 */

@@ -1,20 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { createOfficialRegistry } from '@ticktale/characters';
-import { createGameSession, createRoomCommandQueue, createRoomManager, createInMemoryRoomRepository } from '@ticktale/room';
+import { createLiveGameSession, createRoomCommandQueue, createRoomManager, createInMemoryRoomRepository, createInMemoryJoinThrottle } from '@ticktale/room';
 import type { AccountId, GameId, PendingDecision, RoomId } from '@ticktale/core';
+import { createTestRoomKeyHasher } from '../../../packages/room/test/test-kit.js';
 
 async function setup(decide?: (decision: PendingDecision) => Promise<unknown>) {
   const queue = createRoomCommandQueue();
-  const manager = createRoomManager({ repository: createInMemoryRoomRepository(), queue, roomId: () => 'room' as RoomId, now: () => 1000 });
+  const registry = createOfficialRegistry();
+  const random = { next: () => 0, int: (min: number) => min, shuffle: <T>(items: readonly T[]) => [...items], pick: <T>(items: readonly T[]) => items[0]! };
+  const manager = createRoomManager({ repository: createInMemoryRoomRepository(), queue,
+    roomId: () => '100001' as RoomId, now: () => 1000, keys: createTestRoomKeyHasher(),
+    joinThrottle: createInMemoryJoinThrottle(), registry, random, gameId: () => 'game' as GameId });
   const host = 'host' as AccountId;
-  let room = await manager.create({ accountId: host, displayName: '主持' }, { title: '裁决测试', seatCount: 5 });
+  let room = await manager.create({ accountId: host, displayName: '主持' }, { title: '裁决测试', roomKey: 'Night-26', seatCount: 5 });
   for (let seat = 1; seat <= 5; seat++) {
     const id = `p${seat}` as AccountId;
-    await manager.join(room.id, { accountId: id, displayName: id });
+    await manager.join(room.id, { accountId: id, displayName: id }, 'Night-26');
     room = await manager.sit(room.id, id, seat);
   }
-  const session = createGameSession({ room, queue, registry: createOfficialRegistry(), gameId: 'game' as GameId,
-    random: { next: () => 0, int: min => min, shuffle: items => [...items], pick: items => items[0]! }, now: () => 1000, onChange() {}, decideStoryteller: decide });
+  const session = createLiveGameSession({ room, queue, registry, gameId: 'game' as GameId,
+    random, now: () => 1000, onChange() {}, decideStoryteller: decide });
   session.start(host, ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, i) => ({ seat: i + 1, role })));
   await expect.poll(() => session.snapshot(host).decisions.length).toBe(1);
   return { session, host };

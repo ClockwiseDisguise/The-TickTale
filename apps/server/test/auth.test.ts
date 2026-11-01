@@ -1,0 +1,376 @@
+import { createServer } from 'node:http';
+import { createInMemoryAccountRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import type { AppConfig } from '../src/app.js';
+import { CAPTCHA_TTL_MS, createCaptchaService } from '../src/captcha/captcha-service.js';
+import type { CaptchaService, CaptchaServiceOptions } from '../src/captcha/captcha-service.js';
+import { createAccountServices } from '../src/composition/services.js';
+import type { Logger } from '../src/logger.js';
+
+const PASSWORD = 'CorrectHorseBatteryStaple1';
+const PNG_AVATAR = `data:image/png;base64,${Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x00,
+]).toString('base64')}`;
+const silentLogger: Logger = { info() {}, warn() {}, error() {} };
+
+interface TestServer {
+  readonly base: string;
+  readonly captcha: CaptchaService;
+  close(): Promise<void>;
+}
+
+const running: TestServer[] = [];
+afterEach(async () => {
+  await Promise.all(running.splice(0).map((server) => server.close()));
+});
+
+async function startServer(
+  overrides: Partial<AppConfig> = {},
+  captchaOptions: CaptchaServiceOptions = {},
+): Promise<TestServer> {
+  const services = createAccountServices(
+    createInMemoryAccountRepository(),
+    createInMemorySessionStore(),
+    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000 },
+  );
+  const captcha = createCaptchaService(captchaOptions);
+  const server = createServer(createApp({
+    storage: 'memory',
+    cookieName: 'ticktale_session',
+    secureCookies: false,
+    corsOrigins: [],
+    bodyLimitBytes: 16 * 1024,
+    avatarBodyLimitBytes: 3 * 1024 * 1024,
+    authRateLimit: { max: 1_000, windowMs: 60_000 },
+    ...overrides,
+    ...services,
+    captcha,
+    logger: silentLogger,
+  }));
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('test server did not expose a TCP port');
+  const instance: TestServer = {
+    base: `http://127.0.0.1:${address.port}`,
+    captcha,
+    async close() {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    },
+  };
+  running.push(instance);
+  return instance;
+}
+
+function post(base: string, path: string, body: unknown, headers: Record<string, string> = {}): Promise<Response> {
+  return fetch(`${base}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+function sessionCookie(response: Response): string {
+  const setCookie = response.headers.getSetCookie()[0];
+  if (!setCookie) throw new Error('response did not set a session cookie');
+  return setCookie.split(';')[0]!;
+}
+
+interface AccountBody { id: string; username: string; email: string; displayName: string; avatar: string | null }
+interface ErrorBody { error: { code: string } }
+interface LoginBody { profile: AccountBody; expiresAt: number }
+
+async function read<T>(response: Response): Promise<T> {
+  return await response.json() as T;
+}
+
+function solvedCaptcha(server: TestServer): { captchaId: string; captcha: string } {
+  const challenge = server.captcha.issue();
+  return { captchaId: challenge.id, captcha: challenge.code };
+}
+
+function submitLogin(server: TestServer, username: string, password: string): Promise<Response> {
+  return post(server.base, '/api/auth/login', { username, password, ...solvedCaptcha(server) });
+}
+
+function register(server: TestServer, username = 'alice', email = `${username}@gmail.com`): Promise<Response> {
+  return post(server.base, '/api/auth/register', {
+    username, email, displayName: '爱丽丝', password: PASSWORD, ...solvedCaptcha(server),
+  });
+}
+
+describe('account HTTP API', () => {
+  it('registers, logs in, reads and updates the profile, then logs out', async () => {
+    const server = await startServer();
+    const registered = await register(server);
+    expect(registered.status).toBe(201);
+    const profile = await read<AccountBody>(registered);
+    expect(profile).toMatchObject({ username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝' });
+    expect(profile).not.toHaveProperty('passwordHash');
+
+    const duplicate = await register(server);
+    expect(duplicate.status).toBe(409);
+    expect((await read<ErrorBody>(duplicate)).error.code).toBe('username-taken');
+
+    const login = await submitLogin(server, 'alice', PASSWORD);
+    expect(login.status).toBe(200);
+    const setCookie = login.headers.getSetCookie()[0]!;
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('SameSite=Lax');
+    expect(setCookie).not.toContain('Secure');
+    const cookie = sessionCookie(login);
+    const grant = await read<LoginBody>(login);
+    expect(grant.profile.id).toBe(profile.id);
+    expect(grant.expiresAt).toBeGreaterThan(Date.now());
+
+    const current = await fetch(`${server.base}/api/auth/me`, { headers: { cookie } });
+    expect(current.status).toBe(200);
+    expect((await read<AccountBody>(current)).id).toBe(profile.id);
+
+    const updated = await fetch(`${server.base}/api/accounts/me`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ displayName: '钟楼旅人' }),
+    });
+    expect(updated.status).toBe(200);
+    expect((await read<AccountBody>(updated)).displayName).toBe('钟楼旅人');
+
+    const logout = await fetch(`${server.base}/api/auth/logout`, { method: 'POST', headers: { cookie } });
+    expect(logout.status).toBe(200);
+    expect(await read<{ ok: boolean }>(logout)).toEqual({ ok: true });
+    expect(logout.headers.getSetCookie()[0]).toContain('Max-Age=0');
+
+    const revoked = await fetch(`${server.base}/api/auth/me`, { headers: { cookie } });
+    expect(revoked.status).toBe(401);
+    expect((await read<ErrorBody>(revoked)).error.code).toBe('unauthenticated');
+  });
+
+  it('returns the same error for an unknown account and a wrong password', async () => {
+    const server = await startServer();
+    await register(server);
+
+    const unknown = await submitLogin(server, 'nobody', PASSWORD);
+    expect(unknown.status).toBe(401);
+    expect((await read<ErrorBody>(unknown)).error.code).toBe('invalid-credentials');
+
+    const wrong = await submitLogin(server, 'alice', 'not-the-password');
+    expect(wrong.status).toBe(401);
+    expect((await read<ErrorBody>(wrong)).error.code).toBe('invalid-credentials');
+  });
+
+  it('issues an image captcha and consumes each challenge once', async () => {
+    const server = await startServer();
+    const issued = await fetch(`${server.base}/api/auth/captcha`);
+    expect(issued.status).toBe(200);
+    expect(issued.headers.get('cache-control')).toBe('no-store');
+    const challenge = await read<{ id: string; image: string; expiresAt: number }>(issued);
+    expect(challenge.image.startsWith('data:image/svg+xml;base64,')).toBe(true);
+    expect(challenge).not.toHaveProperty('code');
+    expect(challenge.expiresAt).toBeGreaterThan(Date.now());
+
+    const wrong = await post(server.base, '/api/auth/login', {
+      username: 'alice', password: PASSWORD, captchaId: challenge.id, captcha: 'ZZZZZZ',
+    });
+    expect(wrong.status).toBe(400);
+    expect((await read<ErrorBody>(wrong)).error.code).toBe('captcha-invalid');
+
+    const reused = await post(server.base, '/api/auth/login', {
+      username: 'alice', password: PASSWORD, captchaId: challenge.id, captcha: 'ZZZZZZ',
+    });
+    expect(reused.status).toBe(400);
+    expect((await read<ErrorBody>(reused)).error.code).toBe('captcha-expired');
+  });
+
+  it('rejects captcha challenges after their five-minute window', async () => {
+    let now = 1_000;
+    const server = await startServer({}, { now: () => now });
+    const challenge = server.captcha.issue();
+    now += CAPTCHA_TTL_MS;
+
+    const expired = await post(server.base, '/api/auth/register', {
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
+      captchaId: challenge.id, captcha: challenge.code,
+    });
+    expect(expired.status).toBe(400);
+    expect((await read<ErrorBody>(expired)).error.code).toBe('captcha-expired');
+  });
+
+  it('rejects malformed bodies, extra fields, wrong media types and oversized requests', async () => {
+    const server = await startServer({ bodyLimitBytes: 1_024 });
+
+    const malformed = await fetch(`${server.base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{',
+    });
+    expect(malformed.status).toBe(400);
+
+    const extra = await post(server.base, '/api/auth/register', {
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
+      ...solvedCaptcha(server), role: 'admin',
+    });
+    expect(extra.status).toBe(400);
+
+    const missingCaptcha = await post(server.base, '/api/auth/register', {
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
+    });
+    expect(missingCaptcha.status).toBe(400);
+    expect((await read<ErrorBody>(missingCaptcha)).error.code).toBe('invalid-request');
+
+    const media = await fetch(`${server.base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' },
+      body: 'hello',
+    });
+    expect(media.status).toBe(415);
+
+    const oversized = await post(server.base, '/api/auth/register', {
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'x'.repeat(2_000),
+    });
+    expect(oversized.status).toBe(413);
+  });
+
+  it('enforces domain validation from accounts', async () => {
+    const server = await startServer();
+    const weak = await post(server.base, '/api/auth/register', {
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'short',
+      ...solvedCaptcha(server),
+    });
+    expect(weak.status).toBe(400);
+    expect((await read<ErrorBody>(weak)).error.code).toBe('invalid-password');
+
+    const badName = await post(server.base, '/api/auth/register', {
+      username: '1alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
+      ...solvedCaptcha(server),
+    });
+    expect(badName.status).toBe(400);
+    expect((await read<ErrorBody>(badName)).error.code).toBe('invalid-username');
+
+    const badEmail = await post(server.base, '/api/auth/register', {
+      username: 'alice', email: 'alice@example.com', displayName: '爱丽丝', password: PASSWORD,
+      ...solvedCaptcha(server),
+    });
+    expect(badEmail.status).toBe(400);
+    expect((await read<ErrorBody>(badEmail)).error.code).toBe('invalid-email');
+  });
+
+  it('rejects a duplicate email even when the username is available', async () => {
+    const server = await startServer();
+    await register(server, 'alice', 'alice@gmail.com');
+    const duplicate = await register(server, 'bob', 'ALICE@gmail.com');
+    expect(duplicate.status).toBe(409);
+    expect((await read<ErrorBody>(duplicate)).error.code).toBe('email-taken');
+  });
+
+  it('marks the cookie Secure when configured', async () => {
+    const server = await startServer({ secureCookies: true });
+    await register(server);
+    const login = await submitLogin(server, 'alice', PASSWORD);
+    expect(login.headers.getSetCookie()[0]).toContain('Secure');
+  });
+
+  it('rate limits repeated authentication attempts', async () => {
+    const server = await startServer({ authRateLimit: { max: 1, windowMs: 60_000 } });
+    const first = await submitLogin(server, 'alice', PASSWORD);
+    expect(first.status).toBe(401);
+    const limited = await submitLogin(server, 'alice', PASSWORD);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBeTruthy();
+    expect((await read<ErrorBody>(limited)).error.code).toBe('rate-limited');
+  });
+
+  it('uploads an avatar and returns it on every subsequent profile read', async () => {
+    const server = await startServer();
+    const registered = await read<AccountBody>(await register(server));
+    expect(registered.avatar).toBeNull();
+    const login = await submitLogin(server, 'alice', PASSWORD);
+    const cookie = sessionCookie(login);
+
+    const uploaded = await fetch(`${server.base}/api/accounts/me/avatar`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ avatar: PNG_AVATAR }),
+    });
+    expect(uploaded.status).toBe(200);
+    expect((await read<AccountBody>(uploaded)).avatar).toBe(PNG_AVATAR);
+
+    const current = await fetch(`${server.base}/api/auth/me`, { headers: { cookie } });
+    expect((await read<AccountBody>(current)).avatar).toBe(PNG_AVATAR);
+  });
+
+  it('rejects unauthenticated, malformed and oversized avatar uploads', async () => {
+    const server = await startServer();
+    const anonymous = await post(server.base, '/api/accounts/me/avatar', { avatar: PNG_AVATAR });
+    expect(anonymous.status).toBe(401);
+
+    await register(server);
+    const login = await submitLogin(server, 'alice', PASSWORD);
+    const cookie = sessionCookie(login);
+
+    const invalid = await post(server.base, '/api/accounts/me/avatar', {
+      avatar: `data:image/png;base64,${Buffer.from('GIF89a------', 'latin1').toString('base64')}`,
+    }, { cookie });
+    expect(invalid.status).toBe(400);
+    expect((await read<ErrorBody>(invalid)).error.code).toBe('invalid-avatar');
+
+    const extra = await post(server.base, '/api/accounts/me/avatar', {
+      avatar: PNG_AVATAR, targetId: 'victim',
+    }, { cookie });
+    expect(extra.status).toBe(400);
+
+    const limited = await startServer({ avatarBodyLimitBytes: 1_024 });
+    await register(limited);
+    const limitedLogin = await submitLogin(limited, 'alice', PASSWORD);
+    const oversized = await post(limited.base, '/api/accounts/me/avatar', {
+      avatar: `data:image/png;base64,${'A'.repeat(2_000)}`,
+    }, { cookie: sessionCookie(limitedLogin) });
+    expect(oversized.status).toBe(413);
+  });
+});
+
+describe('account HTTP API cross-origin access', () => {
+  it('answers preflight only for allowed origins', async () => {
+    const server = await startServer({ corsOrigins: ['http://127.0.0.1:5173'] });
+    const allowed = await fetch(`${server.base}/api/auth/login`, {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'http://127.0.0.1:5173',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type',
+      },
+    });
+    expect(allowed.status).toBe(204);
+    expect(allowed.headers.get('access-control-allow-origin')).toBe('http://127.0.0.1:5173');
+    expect(allowed.headers.get('access-control-allow-credentials')).toBe('true');
+
+    const denied = await fetch(`${server.base}/api/auth/login`, {
+      method: 'OPTIONS',
+      headers: { origin: 'http://evil.example', 'access-control-request-method': 'POST' },
+    });
+    expect(denied.status).toBe(204);
+    expect(denied.headers.get('access-control-allow-origin')).toBeNull();
+
+    const health = await fetch(`${server.base}/api/health`, { headers: { origin: 'http://127.0.0.1:5173' } });
+    expect(await read<{ ok: boolean; storage: string }>(health)).toEqual({ ok: true, storage: 'memory' });
+    expect(health.headers.get('access-control-allow-origin')).toBe('http://127.0.0.1:5173');
+  });
+
+  it('requires authentication for profile reads and writes', async () => {
+    const server = await startServer();
+    const me = await fetch(`${server.base}/api/auth/me`);
+    expect(me.status).toBe(401);
+    const patch = await fetch(`${server.base}/api/accounts/me`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ displayName: '无名氏' }),
+    });
+    expect(patch.status).toBe(401);
+  });
+});

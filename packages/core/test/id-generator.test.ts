@@ -7,7 +7,8 @@ describe('createStubIdGenerator', () => {
 
     expect(ids.gameId()).toBe('g1');
     expect(ids.gameId()).toBe('g2');
-    expect(ids.roomId()).toBe('room1');
+    expect(ids.roomId()).toBe('100001');
+    expect(ids.roomId()).toBe('100002');
     expect(ids.gameId()).toBe('g3');
   });
 

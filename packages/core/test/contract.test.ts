@@ -186,6 +186,21 @@ describe('validateCharacterContract', () => {
     expect(codes(bad)).toEqual(['invalid-hook']);
   });
 
+  it('accepts onSetup without a night slot and rejects non-function values', () => {
+    const customized = validateCharacterContract({
+      ...washerwoman,
+      firstNightOrder: undefined,
+      hooks: { onSetup: async () => ({ role: 'monk', alignment: 'good' }) },
+    });
+    expect(customized.ok).toBe(true);
+
+    const notAFunction = validateCharacterContract({
+      ...washerwoman,
+      hooks: { onSetup: 'yes' },
+    });
+    expect(codes(notAFunction)).toContain('invalid-hook');
+  });
+
   it('rejects misspelled hooks and non-function hook values', () => {
     const typo = validateCharacterContract({
       ...washerwoman,
@@ -242,6 +257,69 @@ describe('validateCharacterContract', () => {
       setup: { outsidersDelta: 1 },
     });
     expect(codes(typo)).toContain('unexpected-setup-field');
+  });
+
+  it('validates setup requirements', () => {
+    const valid = validateCharacterContract({
+      ...washerwoman,
+      setup: {
+        requirements: [
+          { id: 'disguise', kind: 'role', prompt: '选择伪装', candidates: () => ['monk'] },
+        ],
+      },
+    });
+    expect(valid.ok).toBe(true);
+
+    const repeated = validateCharacterContract({
+      ...washerwoman,
+      setup: {
+        requirements: [
+          { id: 'disguise', kind: 'role', prompt: '选择伪装', candidates: () => ['monk'] },
+          { id: 'disguise', kind: 'role', prompt: '重复', candidates: () => ['monk'] },
+        ],
+      },
+    });
+    expect(codes(repeated)).toEqual(['invalid-setup-requirement']);
+
+    const invalid = validateCharacterContract({
+      ...washerwoman,
+      setup: {
+        requirements: [
+          { id: ' ', kind: 'team', prompt: '', candidates: 'monk' },
+        ],
+      },
+    });
+    expect(codes(invalid)).toEqual([
+      'invalid-setup-requirement',
+      'invalid-setup-requirement',
+      'invalid-setup-requirement',
+      'invalid-setup-requirement',
+    ]);
+
+    const notArray = validateCharacterContract({
+      ...washerwoman,
+      setup: { requirements: 'disguise' },
+    });
+    expect(codes(notArray)).toEqual(['invalid-setup-requirement']);
+
+    const notAnObject = validateCharacterContract({
+      ...washerwoman,
+      setup: { requirements: ['disguise'] },
+    });
+    expect(codes(notAnObject)).toEqual(['invalid-setup-requirement']);
+
+    const unknownField = validateCharacterContract({
+      ...washerwoman,
+      setup: {
+        requirements: [
+          {
+            id: 'disguise', kind: 'role', prompt: '选择伪装',
+            candidates: () => ['monk'], candiate: () => ['monk'],
+          },
+        ],
+      },
+    });
+    expect(codes(unknownField)).toEqual(['invalid-setup-requirement']);
   });
 
   it('validates usesRemaining in plugin state', () => {

@@ -9,9 +9,12 @@ export type {
 } from './account-service.js';
 export { AccountError } from './errors.js';
 export type { AccountErrorCode } from './errors.js';
-export type { AccountRepository, PasswordHasher, SessionStore, SessionTokens } from './ports.js';
+export type {
+  AccountInsertResult, AccountRepository, PasswordHasher, SessionStore, SessionTokens,
+} from './ports.js';
 export { createPasswordHasher } from './auth/password.js';
 export { createSessionTokens } from './auth/token.js';
+export { MAX_AVATAR_BYTES } from './policies/avatar.js';
 export { createSessionService } from './session/session-service.js';
 export type { SessionService, SessionServiceDeps } from './session/session-service.js';
 export type { SessionGrant, SessionRecord } from './session/session.js';

@@ -203,6 +203,7 @@ type ClassifiedContextKey =
   | 'storyteller'
   | 'random'
   | 'state'
+  | 'setup'
   | 'choose'
   | 'night'
   | 'learn'

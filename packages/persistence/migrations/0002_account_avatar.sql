@@ -1,0 +1,2 @@
+ALTER TABLE "accounts" ADD COLUMN "avatar" text;--> statement-breakpoint
+ALTER TABLE "accounts" ADD CONSTRAINT "accounts_avatar_format" CHECK ("accounts"."avatar" is null or ("accounts"."avatar" ~ ('^data:image/(png|jpeg|gif|webp)' || chr(59) || 'base64,[A-Za-z0-9+/]+={0,2}$') and char_length("accounts"."avatar") <= 2800000));

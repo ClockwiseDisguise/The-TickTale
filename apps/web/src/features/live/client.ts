@@ -1,5 +1,5 @@
-import { PROTOCOL_VERSION, serverMessageSchema } from '@ticktale/protocol';
-import type { ClientRequest, LiveSnapshotDto } from '@ticktale/protocol';
+import { PROTOCOL_VERSION, liveServerMessageSchema } from '@ticktale/protocol';
+import type { LiveClientRequest, LiveSnapshotDto } from '@ticktale/protocol';
 
 export class HttpFailure extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -18,7 +18,7 @@ export async function http<T>(path: string, body?: unknown, method = body === un
 }
 
 type Pending = { resolve(value: unknown): void; reject(error: Error): void; timeout: ReturnType<typeof setTimeout> };
-export type LiveRequest = ClientRequest extends infer R ? R extends ClientRequest ? Pick<R, 'type' | 'payload'> : never : never;
+export type LiveRequest = LiveClientRequest extends infer R ? R extends LiveClientRequest ? Pick<R, 'type' | 'payload'> : never : never;
 
 /** A connection has one owner. Closed/replaced sockets cannot deliver stale snapshots. */
 export class LiveConnection {
@@ -52,7 +52,7 @@ export class LiveConnection {
       if (this.socket !== socket || this.disposed) return;
       let raw: unknown;
       try { raw = JSON.parse(String(event.data)); } catch { this.onError('收到无法读取的服务器消息'); return; }
-      const parsed = serverMessageSchema.safeParse(raw);
+      const parsed = liveServerMessageSchema.safeParse(raw);
       if (!parsed.success) { this.onError('服务器消息格式不兼容，请刷新后重试。'); return; }
       const message = parsed.data;
       if (message.kind === 'response') {

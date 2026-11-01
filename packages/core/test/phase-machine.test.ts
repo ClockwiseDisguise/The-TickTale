@@ -18,6 +18,7 @@ describe('phase machine', () => {
     expect(isFirstNight(state)).toBe(true);
     expect(enterDayPhase(state)).toEqual({ phase: 'day', dayNumber: 1 });
     expect(isFirstNight(state)).toBe(false);
+    state.dayState.dayEnded = true;
     expect(enterNightPhase(state)).toEqual({ phase: 'night', dayNumber: 1 });
     expect(enterDayPhase(state)).toEqual({ phase: 'day', dayNumber: 2 });
     expect(state.dayNumber).toBe(2);
@@ -41,11 +42,12 @@ describe('phase machine', () => {
     state.dayState = {
       nominations: [{ nominator: 1, nominee: 2, votes: 2, result: 'passed' }],
       pendingExecution: 2,
+      dayEnded: false,
     };
 
     enterDayPhase(state);
 
-    expect(state.dayState).toEqual({ nominations: [], pendingExecution: null });
+    expect(state.dayState).toEqual({ nominations: [], pendingExecution: null, dayEnded: false });
   });
 
   it('clears the finished day state when entering nighttime', () => {
@@ -53,13 +55,23 @@ describe('phase machine', () => {
     state.dayState = {
       nominations: [{ nominator: 1, nominee: 2, votes: 2, result: 'rejected' }],
       pendingExecution: null,
+      dayEnded: true,
     };
 
     enterNightPhase(state);
 
     expect(state.phase).toBe('night');
     expect(state.dayNumber).toBe(1);
-    expect(state.dayState).toEqual({ nominations: [], pendingExecution: null });
+    expect(state.dayState).toEqual({ nominations: [], pendingExecution: null, dayEnded: false });
+  });
+
+  it('refuses to enter night before the day has ended', () => {
+    const state = testState('day', 2);
+
+    expect(() => assertCanEnterNight(state)).toThrow('the day has not ended');
+    expect(() => enterNightPhase(state)).toThrow(PhaseTransitionError);
+    expect(state.phase).toBe('day');
+    expect(state.dayNumber).toBe(2);
   });
 
   it('refuses to enter night while an execution is still pending', () => {
@@ -80,6 +92,7 @@ describe('phase machine', () => {
     state.dayState = {
       nominations: [{ nominator: 1, nominee: 2, votes: 1, result: 'rejected' }],
       pendingExecution: null,
+      dayEnded: false,
     };
 
     expect(() => enterDayPhase(state)).toThrow('already in daytime');
@@ -113,6 +126,8 @@ describe('phase machine', () => {
 
     const day = testState('day', 1);
     expect(() => assertCanEnterDay(day)).toThrow('already in daytime');
+    expect(() => assertCanEnterNight(day)).toThrow('the day has not ended');
+    day.dayState.dayEnded = true;
     expect(() => assertCanEnterNight(day)).not.toThrow();
     expect(day).toMatchObject({ phase: 'day', dayNumber: 1 });
   });
@@ -124,6 +139,7 @@ describe('phase machine', () => {
       phase: 'day',
       dayNumber: 1,
     });
+    state.dayState.dayEnded = true;
     expect(transitionPhase(state, 'enterNight')).toEqual({
       phase: 'night',
       dayNumber: 1,

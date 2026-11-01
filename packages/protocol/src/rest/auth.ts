@@ -1,22 +1,40 @@
 import { z } from 'zod';
-import { accountProfileSchema } from '../dto/account.js';
+import { accountProfileSchema, avatarDataUrlSchema } from '../dto/account.js';
 import { timestampSchema } from '../schemas/common.js';
 
 // 网络层负责类型、体积和字段白名单；用户名/昵称规范化与密码强度由 accounts 裁定。
 const usernameInput = z.string().min(1).max(128);
+const emailInput = z.string().min(1).max(254);
 const passwordInput = z.string().min(1).max(256);
 const displayNameInput = z.string().min(1).max(256);
+// 图形验证码答案只做网络层限长；4–6 位字母数字与大小写规则由签发端裁定。
+const captchaIdInput = z.string().min(1).max(64);
+const captchaAnswerInput = z.string().min(1).max(16);
 
-export const registerRequestSchema = z.strictObject({ username: usernameInput, displayName: displayNameInput, password: passwordInput });
-export const loginRequestSchema = z.strictObject({ username: usernameInput, password: passwordInput });
+export const registerRequestSchema = z.strictObject({
+  username: usernameInput, email: emailInput, displayName: displayNameInput, password: passwordInput,
+  captchaId: captchaIdInput, captcha: captchaAnswerInput,
+});
+export const loginRequestSchema = z.strictObject({
+  username: usernameInput, password: passwordInput, captchaId: captchaIdInput, captcha: captchaAnswerInput,
+});
 export const updateDisplayNameRequestSchema = z.strictObject({ displayName: displayNameInput });
+export const updateAvatarRequestSchema = z.strictObject({ avatar: avatarDataUrlSchema });
 export const registerResponseSchema = accountProfileSchema;
 export const currentAccountResponseSchema = accountProfileSchema;
 /** 原始令牌由 HTTP 宿主写入安全 Cookie，JSON 响应只带资料与过期时间。 */
 export const loginResponseSchema = z.strictObject({ profile: accountProfileSchema, expiresAt: timestampSchema });
 export const logoutResponseSchema = z.strictObject({ ok: z.literal(true) });
+/** 验证码明文只留在服务端；客户端只拿 SVG Data URL、挑战 id 与过期时间。 */
+export const captchaChallengeSchema = z.strictObject({
+  id: captchaIdInput,
+  image: z.string().startsWith('data:image/svg+xml;base64,').max(8192),
+  expiresAt: timestampSchema,
+});
 
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type LoginResponse = z.infer<typeof loginResponseSchema>;
+export type CaptchaChallenge = z.infer<typeof captchaChallengeSchema>;
 export type UpdateDisplayNameRequest = z.infer<typeof updateDisplayNameRequestSchema>;
+export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>;

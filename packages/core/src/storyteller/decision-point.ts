@@ -1,5 +1,7 @@
 import type { Alignment } from '../domain/alignment.js';
 import type { Role, RoleId } from '../domain/role.js';
+import type { JsonValue } from '../domain/json.js';
+export type { JsonValue } from '../domain/json.js';
 import type { RegistrationOption } from '../perception/query-context.js';
 import type { PlayerRef } from '../perception/player-ref.js';
 
@@ -48,8 +50,6 @@ export interface RegisterPlayerQuestion extends QuestionSource { // 让说书人
    */
   readonly allowed: readonly RegistrationOption[];
 }
-
-export type JsonValue = null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
 
 /** 只描述可选择的组合；不标记两人中谁是实际命中者。 */
 export interface PairInformationForm {

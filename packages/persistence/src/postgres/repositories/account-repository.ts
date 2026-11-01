@@ -22,16 +22,27 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
     },
     async insert(account) {
       const rows = await database.insert(table).values(account)
-        .onConflictDoNothing({ target: table.username }).returning({ id: table.id });
-      if (rows.length === 1) return true;
-      // PostgreSQL 会优先处理指定的 username 冲突，哪怕 id 同时也撞了。
-      // 冲突后再核对主键，保留端口“撞 id 是生成器故障”的语义；不是先查再写。
+        .onConflictDoNothing().returning({ id: table.id });
+      if (rows.length === 1) return 'inserted';
+      // 冲突后再核对主键/用户名/邮箱，保留端口“撞 id 是生成器故障”的语义；
+      // 不是先查再写。username 与 email 同时冲突时按端口约定优先报用户名。
       const ids = await database.select({ id: table.id }).from(table).where(eq(table.id, account.id)).limit(1);
       if (ids.length) throw new Error('account id collision');
-      return false;
+      const usernames = await database.select({ id: table.id }).from(table)
+        .where(eq(table.username, account.username)).limit(1);
+      if (usernames.length) return 'username-taken';
+      const emails = await database.select({ id: table.id }).from(table)
+        .where(eq(table.email, account.email)).limit(1);
+      if (emails.length) return 'email-taken';
+      throw new Error('account insert failed without a conflicting row');
     },
     async updateDisplayName(id, displayName) {
       const rows = await database.update(table).set({ displayName })
+        .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
+      return rows[0];
+    },
+    async updateAvatar(id, avatar) {
+      const rows = await database.update(table).set({ avatar })
         .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
       return rows[0];
     },

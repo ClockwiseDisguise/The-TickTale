@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeDisplayName } from '../src/policies/display-name.js';
+import { normalizeEmail } from '../src/policies/email.js';
 import { normalizeUsername, validatePassword } from '../src/policies/registration.js';
 
 describe('registration policies', () => {
@@ -24,6 +25,28 @@ describe('registration policies', () => {
     'rejects a password outside the registration policy: %j',
     (value) => expect(() => validatePassword(value)).toThrow(),
   );
+});
+
+describe('email policy', () => {
+  it('trims and lowercases addresses from supported providers', () => {
+    expect(normalizeEmail(' Alice@Gmail.COM ')).toBe('alice@gmail.com');
+    expect(normalizeEmail('first.last+tag@qq.com')).toBe('first.last+tag@qq.com');
+    expect(normalizeEmail('user@163.com')).toBe('user@163.com');
+    expect(normalizeEmail('user@outlook.com')).toBe('user@outlook.com');
+  });
+
+  it.each([
+    '', 'alice', 'alice@', '@gmail.com', 'alice@gmail', 'alice@example.com',
+    'alice@gmail.com.evil.test', 'alice@sub.gmail.com', 'alice @gmail.com',
+    'ali..ce@gmail.com', '.alice@gmail.com', 'alice.@gmail.com',
+    'Alice＠gmail.com', 'Kevin@gmail.com', `${'a'.repeat(65)}@gmail.com`,
+  ])('rejects an unsupported or malformed address: %j', (value) => {
+    expect(() => normalizeEmail(value)).toThrow();
+  });
+
+  it('rejects addresses longer than the RFC limit', () => {
+    expect(() => normalizeEmail(`${'a'.repeat(64)}@${'b'.repeat(190)}.com`)).toThrow();
+  });
 });
 
 describe('display name policy', () => {

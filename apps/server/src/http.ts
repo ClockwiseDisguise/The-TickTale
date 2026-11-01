@@ -2,12 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AccountService, SessionService } from '@ticktale/accounts';
 import { publicError, sameOrigin, type LiveApplication } from '@ticktale/communication';
 import {
-  accountProfileSchema, createRoomRequestSchema, listRoomsResponseSchema, loginRequestSchema, loginResponseSchema,
-  logoutResponseSchema, registerRequestSchema, registerResponseSchema, roomRequestSchema, roomViewSchema, PROTOCOL_VERSION,
-  type AccountProfileDto,
+  liveAccountProfileSchema as accountProfileSchema, liveCreateRoomRequestSchema as createRoomRequestSchema, liveListRoomsResponseSchema as listRoomsResponseSchema, liveLoginRequestSchema as loginRequestSchema, liveLoginResponseSchema as loginResponseSchema,
+  logoutResponseSchema, liveRegisterRequestSchema as registerRequestSchema, liveRegisterResponseSchema as registerResponseSchema, liveRoomRequestSchema as roomRequestSchema, liveRoomViewSchema as roomViewSchema, PROTOCOL_VERSION,
+  type LiveAccountProfileDto as AccountProfileDto,
 } from '@ticktale/protocol';
 import { randomUUID } from 'node:crypto';
 import { expiredSessionCookie, readSessionCookie, sessionCookie } from './cookies.js';
+import { liveProfile } from './live-profile.js';
 
 interface Schema<T> { parse(value: unknown): T }
 export interface HttpOptions { readonly secureCookies?: boolean; readonly allowedOrigins?: readonly string[] }
@@ -38,14 +39,14 @@ export function createHttpHandler(app: LiveApplication, accounts: AccountService
       if (method === 'POST' && url.pathname === '/api/auth/register') {
         authLimit(request);
         const input = await parseBody(request, registerRequestSchema);
-        json(response, 201, registerResponseSchema.parse(await accounts.register(input))); return;
+        json(response, 201, registerResponseSchema.parse(liveProfile(await accounts.register(input)))); return;
       }
       if (method === 'POST' && url.pathname === '/api/auth/login') {
         authLimit(request);
         const input = await parseBody(request, loginRequestSchema);
         const grant = await accounts.login(input);
         response.setHeader('Set-Cookie', sessionCookie(grant.token, grant.expiresAt, options.secureCookies ?? false));
-        json(response, 200, loginResponseSchema.parse({ profile: grant.profile, expiresAt: grant.expiresAt })); return;
+        json(response, 200, loginResponseSchema.parse({ profile: liveProfile(grant.profile), expiresAt: grant.expiresAt })); return;
       }
       if (method === 'GET' && url.pathname === '/api/auth/me') {
         json(response, 200, accountProfileSchema.parse(await actor(request))); return;

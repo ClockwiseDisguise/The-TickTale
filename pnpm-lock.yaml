@@ -42,7 +42,7 @@ importers:
         specifier: ^8.18.1
         version: 8.18.2
       tsx:
-        specifier: ^4.20.5
+        specifier: ^4.23.15
         version: 4.23.15
       typescript:
         specifier: ^5.9.2
@@ -159,6 +159,9 @@ importers:
 
   packages/persistence:
     dependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.5.12
+        version: 0.5.12
       '@ticktale/accounts':
         specifier: workspace:*
         version: link:../accounts
@@ -175,9 +178,6 @@ importers:
         specifier: ^6.3.0
         version: 6.3.0
     devDependencies:
-      '@electric-sql/pglite':
-        specifier: ^0.5.12
-        version: 0.5.12
       '@types/node':
         specifier: ^24.7.2
         version: 24.19.2

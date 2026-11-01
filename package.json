@@ -9,12 +9,13 @@
   },
   "scripts": {
     "dev": "pnpm --filter @ticktale/web dev",
-    "dev:demo": "node scripts/dev-demo.mjs",
     "dev:server": "pnpm --filter @ticktale/server dev",
     "build": "pnpm --filter @ticktale/web build",
     "test:web": "pnpm --filter @ticktale/web test",
+    "test:server": "pnpm --filter @ticktale/server test",
     "typecheck": "pnpm -r --parallel --if-present typecheck",
     "test": "pnpm -r --parallel --if-present test",
-    "test:cli": "pnpm --filter @ticktale/characters play"
+    "test:cli": "pnpm --filter @ticktale/characters play",
+    "dev:demo": "node scripts/dev-demo.mjs"
   }
 }

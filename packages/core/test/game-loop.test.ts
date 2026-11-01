@@ -71,8 +71,9 @@ function makeLoop(state: GameState, plugins: readonly CharacterPlugin[]): LoopHa
       random: {} as RandomSource,
       choose: {} as ChooseContext,
       state: {},
-      night: {} as NightControl,
+      setup: { choices: {} },
       tell: async () => {},
+      night: {} as NightControl,
       learn: async () => {},
       log: async () => {},
       kill: async (target, options) =>
@@ -134,6 +135,53 @@ async function waitFor(
 }
 
 describe('game loop', () => {
+  it('executes independently, then ends the day without repeating execution', async () => {
+    const dusk: number[] = [];
+    const state = testState('day', 1, [
+      testPlayer(1, { role: 'imp', alignment: 'evil' }),
+      testPlayer(2, { role: 'watcher' }),
+      testPlayer(3, { role: 'watcher' }),
+      testPlayer(4, { role: 'watcher' }),
+      testPlayer(5, { role: 'watcher' }),
+    ]);
+    state.dayState.pendingExecution = 2;
+    const h = makeLoop(state, [
+      makePlugin('imp', {}, 'demon'),
+      makePlugin('watcher', { onDusk: async (ctx) => { dusk.push(ctx.self.seat); } }),
+    ]);
+
+    const executed = await h.loop.execute();
+
+    expect(executed.checkpoints).toEqual([
+      { trigger: 'execution', deferred: false, verdict: null },
+    ]);
+    expect(state.phase).toBe('day');
+    expect(state.dayState.dayEnded).toBe(false);
+    expect(state.dayState.pendingExecution).toBeNull();
+    expect(state.players[1]!.alive).toBe(false);
+    expect(dusk).toEqual([]);
+
+    const ended = await h.loop.endDay();
+    expect(ended.checkpoints).toEqual([{ trigger: 'dusk', deferred: false, verdict: null }]);
+    expect(state.dayState.dayEnded).toBe(true);
+    expect(dusk).toEqual([3, 4, 5]);
+    expect(state.log.entries.filter((entry) => entry.type === 'execution')).toHaveLength(1);
+  });
+
+  it('rejects independent execution after the day has ended', async () => {
+    const state = testState('day', 1, [testPlayer(1), testPlayer(2), testPlayer(3)]);
+    const h = makeLoop(state, []);
+    await h.loop.endDay();
+    await expect(h.loop.execute()).rejects.toThrow('after the day has ended');
+  });
+
+  it('does not run an execution checkpoint when nothing is pending', async () => {
+    const state = testState('day', 1, [testPlayer(1), testPlayer(2), testPlayer(3)]);
+    const h = makeLoop(state, []);
+    expect(await h.loop.execute()).toEqual({ ended: false, verdict: null, checkpoints: [] });
+    expect(state.dayState.dayEnded).toBe(false);
+  });
+
   it('runs the first night and tags demon actions with demon-ability', async () => {
     const seen: { seat: number; role: string; night: number }[] = [];
     const imp = makePlugin(
@@ -233,7 +281,7 @@ describe('game loop', () => {
     expect(state.log.entries[0]!.data).toEqual({ seat: 1 });
   });
 
-  it('settles the execution, dispatches dusk, then enters night and runs it', async () => {
+  it('ends the day with execution and dusk, then opens the night on a later command', async () => {
     const dusk: number[] = [];
     const nightActors: number[] = [];
     const imp = makePlugin('imp', {}, 'demon');
@@ -259,26 +307,32 @@ describe('game loop', () => {
     state.dayState.pendingExecution = 2;
     const h = makeLoop(state, [imp, watcher]);
 
-    await expect(h.loop.enterNight()).rejects.toThrow('pending execution');
-    expect(state.players[1]!.alive).toBe(true);
-    const execution = await h.loop.execute();
-    expect(execution.checkpoints).toEqual([
-      { trigger: 'execution', deferred: false, verdict: null },
-    ]);
-    expect(state.phase).toBe('day');
-    const result = await h.loop.enterNight();
+    const ended = await h.loop.endDay();
 
-    expect(result).toEqual({
+    expect(ended).toEqual({
       ended: false,
       verdict: null,
       checkpoints: [
+        { trigger: 'execution', deferred: false, verdict: null },
         { trigger: 'dusk', deferred: false, verdict: null },
       ],
     });
-    expect(state).toMatchObject({ phase: 'night', dayNumber: 2 });
+    expect(state).toMatchObject({ phase: 'day', dayNumber: 2 });
+    expect(state.dayState.dayEnded).toBe(true);
     expect(state.players[1]!.alive).toBe(false);
     expect(state.dayState.pendingExecution).toBeNull();
     expect(dusk).toEqual([3, 4]);
+    expect(nightActors).toEqual([]);
+    expect(state.log.entries.map((entry) => [entry.type, entry.visibility.scope])).toEqual([
+      ['death', 'storyteller'],
+      ['execution', 'public'],
+      ['deathAnnounced', 'public'],
+    ]);
+
+    const result = await h.loop.enterNight();
+
+    expect(result).toEqual({ ended: false, verdict: null, checkpoints: [] });
+    expect(state).toMatchObject({ phase: 'night', dayNumber: 2 });
     expect(nightActors).toEqual([3, 4]);
     expect(state.log.entries.map((entry) => [entry.type, entry.visibility.scope])).toEqual([
       ['death', 'storyteller'],
@@ -305,7 +359,7 @@ describe('game loop', () => {
     state.dayState.pendingExecution = 1;
     const h = makeLoop(state, [imp, watcher]);
 
-    const result = await h.loop.execute();
+    const result = await h.loop.endDay();
 
     expect(result).toEqual({
       ended: true,
@@ -319,6 +373,7 @@ describe('game loop', () => {
       ],
     });
     expect(state).toMatchObject({ phase: 'day', dayNumber: 1, status: 'ended' });
+    expect(state.dayState.dayEnded).toBe(false);
     expect(dusk).toEqual([]);
     expect(state.log.entries.map((entry) => entry.type)).toEqual([
       'death',
@@ -348,9 +403,15 @@ describe('game loop', () => {
     ]);
     const h = makeLoop(state, [imp, watcher]);
 
+    const ended = await h.loop.endDay();
+
+    expect(ended.checkpoints).toEqual([{ trigger: 'dusk', deferred: false, verdict: null }]);
+    expect(state.phase).toBe('day');
+    expect(nightActors).toEqual([]);
+
     const result = await h.loop.enterNight();
 
-    expect(result.checkpoints).toEqual([{ trigger: 'dusk', deferred: false, verdict: null }]);
+    expect(result).toEqual({ ended: false, verdict: null, checkpoints: [] });
     expect(state).toMatchObject({ phase: 'night', dayNumber: 3 });
     expect(nightActors).toEqual([2, 3, 4]);
     expect(state.log.entries.map((entry) => entry.type)).toEqual(['dusk']);
@@ -373,7 +434,7 @@ describe('game loop', () => {
     ]);
     const h = makeLoop(state, [doomsayer]);
 
-    const result = await h.loop.enterNight();
+    const result = await h.loop.endDay();
 
     expect(result).toEqual({
       ended: true,
@@ -390,6 +451,24 @@ describe('game loop', () => {
     expect(dusk).toEqual([1, 2, 3, 4]);
     expect(state.log.entries).toEqual([]);
     expect(h.gateway.closed).toBe(true);
+  });
+
+  it('refuses to enter night before the day has ended', async () => {
+    const state = testState('day', 1, [testPlayer(1), testPlayer(2), testPlayer(3)]);
+    const h = makeLoop(state, []);
+
+    await expect(h.loop.enterNight()).rejects.toThrow(PhaseTransitionError);
+    expect(state.phase).toBe('day');
+    expect(state.log.entries).toEqual([]);
+  });
+
+  it('refuses to end the day twice', async () => {
+    const state = testState('day', 1, [testPlayer(1), testPlayer(2), testPlayer(3)]);
+    const h = makeLoop(state, []);
+
+    await h.loop.endDay();
+
+    await expect(h.loop.endDay()).rejects.toThrow('endDay has already run today');
   });
 
   it('runs the public-claim checkpoint and announces daytime deaths immediately', async () => {

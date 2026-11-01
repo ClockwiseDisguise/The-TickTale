@@ -1,0 +1,90 @@
+import type { Account, SessionRecord } from '@ticktale/accounts';
+import type { AccountId } from '@ticktale/core';
+import { describe, expect, it } from 'vitest';
+import { createInMemoryAccountRepository, createInMemorySessionStore } from '../src/index.js';
+
+const alice: Account = {
+  id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
+  avatar: null, passwordHash: '$argon2id$fixture', status: 'active', createdAt: 1000,
+};
+
+describe('in-memory account repository', () => {
+  it('round-trips an account and returns detached snapshots', async () => {
+    const repository = createInMemoryAccountRepository();
+    expect(await repository.insert(alice)).toBe('inserted');
+    expect(await repository.findByUsername('alice')).toEqual(alice);
+    const snapshot = await repository.findById(alice.id);
+    Object.assign(snapshot!, { displayName: 'tampered' });
+    expect(await repository.findById(alice.id)).toEqual(alice);
+    expect(await repository.findByUsername('nobody')).toBeUndefined();
+  });
+
+  it('keeps one winner when two inserts share a username', async () => {
+    const repository = createInMemoryAccountRepository();
+    expect(await repository.insert(alice)).toBe('inserted');
+    expect(await repository.insert({
+      ...alice, id: 'account-2' as AccountId, email: 'other@gmail.com',
+    })).toBe('username-taken');
+    expect(await repository.findByUsername('alice')).toMatchObject({ id: alice.id });
+  });
+
+  it('keeps one winner when two inserts share an email', async () => {
+    const repository = createInMemoryAccountRepository();
+    expect(await repository.insert(alice)).toBe('inserted');
+    expect(await repository.insert({
+      ...alice, id: 'account-2' as AccountId, username: 'bob',
+    })).toBe('email-taken');
+    expect(await repository.findByUsername('bob')).toBeUndefined();
+  });
+
+  it('reports an id collision instead of an occupied username', async () => {
+    const repository = createInMemoryAccountRepository();
+    await repository.insert(alice);
+    await expect(repository.insert({ ...alice, username: 'bob', email: 'bob@gmail.com' }))
+      .rejects.toThrow('account id collision');
+    expect(await repository.findByUsername('bob')).toBeUndefined();
+  });
+
+  it('updates only the nickname of an active account', async () => {
+    const repository = createInMemoryAccountRepository();
+    await repository.insert(alice);
+    expect(await repository.updateDisplayName(alice.id, '新昵称')).toEqual({ ...alice, displayName: '新昵称' });
+    await repository.insert({ ...alice, id: 'account-2' as AccountId, username: 'bob', status: 'disabled' });
+    expect(await repository.updateDisplayName('account-2' as AccountId, '越权修改')).toBeUndefined();
+    expect(await repository.updateDisplayName('missing' as AccountId, '昵称')).toBeUndefined();
+  });
+
+  it('updates only the avatar of an active account', async () => {
+    const repository = createInMemoryAccountRepository();
+    const avatar = 'data:image/png;base64,iVBORw0KGgo=';
+    await repository.insert(alice);
+    expect(await repository.updateAvatar(alice.id, avatar)).toEqual({ ...alice, avatar });
+    await repository.insert({ ...alice, id: 'account-2' as AccountId, username: 'bob', status: 'disabled' });
+    expect(await repository.updateAvatar('account-2' as AccountId, avatar)).toBeUndefined();
+    expect(await repository.updateAvatar('missing' as AccountId, avatar)).toBeUndefined();
+  });
+});
+
+describe('in-memory session store', () => {
+  const record: SessionRecord = {
+    tokenHash: 'a'.repeat(64), accountId: 'account-1' as AccountId, createdAt: 1000, expiresAt: 6000,
+  };
+
+  it('rejects a duplicate digest without replacing the original session', async () => {
+    const store = createInMemorySessionStore();
+    expect(await store.insert(record)).toBe(true);
+    expect(await store.insert({ ...record, expiresAt: 9000 })).toBe(false);
+    expect(await store.find(record.tokenHash)).toEqual(record);
+  });
+
+  it('returns snapshots and treats deleting an absent session as a no-op', async () => {
+    const store = createInMemorySessionStore();
+    await store.insert(record);
+    const snapshot = await store.find(record.tokenHash);
+    Object.assign(snapshot!, { expiresAt: 0 });
+    expect(await store.find(record.tokenHash)).toEqual(record);
+    await store.delete(record.tokenHash);
+    await store.delete(record.tokenHash);
+    expect(await store.find(record.tokenHash)).toBeUndefined();
+  });
+});

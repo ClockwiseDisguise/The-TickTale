@@ -43,7 +43,7 @@ export function testState(
     dayNumber,
     status: 'running',
     verdict: null,
-    dayState: { nominations: [], pendingExecution: null },
+    dayState: { nominations: [], pendingExecution: null, dayEnded: false },
     log: { entries: [], sealed: false },
   };
 }
@@ -100,6 +100,7 @@ export function nightHarness(
       random: {} as RandomSource,
       choose: {} as ChooseContext,
       state: {},
+      setup: { choices: {} },
       night,
       tell: async () => {},
       learn: async () => {},

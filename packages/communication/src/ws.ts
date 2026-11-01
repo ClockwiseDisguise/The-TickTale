@@ -1,6 +1,6 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
-import { clientMessageSchema, PROTOCOL_VERSION, serverMessageSchema, type AccountProfileDto, type ClientRequest } from '@ticktale/protocol';
+import { liveClientMessageSchema as clientMessageSchema, PROTOCOL_VERSION, liveServerMessageSchema as serverMessageSchema, type LiveAccountProfileDto as AccountProfileDto, type LiveClientRequest as ClientRequest } from '@ticktale/protocol';
 import { publicError } from './errors.js';
 import type { LiveApplication } from './ports.js';
 

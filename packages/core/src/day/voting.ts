@@ -59,9 +59,9 @@ export interface VotingDeps {
  * 指针计票（Architecture.md §5「投票流程」，DemandDesign/05 §5.5）。
  *
  * 投票开始时一次性为所有有资格的座位开立决策点：存活玩家一律询问，死者
- * 只在一次性死人票还没用掉（`Player.votes > 0`）时询问。指针从被提名者
- * 下一座位起、按座位序顺时针扫完整一圈、本人最后、不早停，逐座等房间层把该座位的答案
- * 定格（注入 `'inFavor'`，或放弃 / 超时 = 没投）。
+ * 只在一次性死人票还没用掉（`Player.votes > 0`）时询问。指针从被提名者的
+ * 下一位（座位序顺时针）起、扫完整一圈、不早停，被提名者最后投票，逐座等
+ * 房间层把该座位的答案定格（注入 `'inFavor'`，或放弃 / 超时 = 没投）。
  *
  * core 不见时钟、也不见投了又撤的翻转过程：房间层只在指针到达时注入
  * 定格结果，撤销与重投都发生在注入之前。定格在账的赞成票逐条公开落账，
@@ -87,7 +87,7 @@ export async function runVoting(
   const livingCount = state.players.filter((player) => player.alive).length;
   const threshold = Math.ceil(livingCount / 2);
 
-  const ordered = clockwiseFrom(state.players, nominee.seat);
+  const ordered = clockwiseFromNext(state.players, nominee.seat);
   const voters = ordered.filter((player) => player.alive || player.votes > 0);
 
   const nominationSeq = state.dayState.nominations.length + 1;
@@ -170,16 +170,17 @@ export async function runVoting(
 }
 
 /**
- * 指针顺序：从被提名者下一座位起，按座位号顺时针排完整一圈，含被提名者自己
- * （官方规则里最后一位就是被提名者，也可以投给自己）。
+ * 指针顺序：从被提名者的下一位起，按座位号顺时针排完整一圈，被提名者最后
+ * （官方规则里被提名者可以投给自己，但排在最后）。
  */
-function clockwiseFrom(players: readonly Player[], seat: number): readonly Player[] {
+function clockwiseFromNext(players: readonly Player[], seat: number): readonly Player[] {
   const ordered = [...players].sort((a, b) => a.seat - b.seat);
-  const start = ordered.findIndex((player) => player.seat === seat);
-  if (start === -1) {
+  const nomineeIndex = ordered.findIndex((player) => player.seat === seat);
+  if (nomineeIndex === -1) {
     throw new VotingError(`no player occupies seat ${seat}`);
   }
-  return [...ordered.slice(start + 1), ...ordered.slice(0, start + 1)];
+  const start = nomineeIndex + 1;
+  return [...ordered.slice(start), ...ordered.slice(0, start)];
 }
 
 /**

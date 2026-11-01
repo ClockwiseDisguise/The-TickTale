@@ -1,0 +1,86 @@
+import { createServer } from 'node:http';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { createCaptchaService } from '../src/captcha/captcha-service.js';
+import { createAccountContainer } from '../src/composition/container.js';
+import { readServerConfig } from '../src/config/env.js';
+import type { Logger } from '../src/logger.js';
+
+const PASSWORD = 'CorrectHorseBatteryStaple1';
+const silentLogger: Logger = { info() {}, warn() {}, error() {} };
+
+const running: Array<() => Promise<void>> = [];
+afterEach(async () => {
+  await Promise.all(running.splice(0).map((close) => close()));
+});
+
+interface AccountBody { id: string; username: string; displayName: string }
+
+describe('account HTTP API with the in-process PGlite database', () => {
+  it('registers and logs in through real SQL without external services', async () => {
+    const config = readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_AUTH_RATE_LIMIT: '1000' });
+    const container = await createAccountContainer(config, silentLogger);
+    const captcha = createCaptchaService();
+    const server = createServer(createApp({
+      storage: container.storage,
+      cookieName: config.cookieName,
+      secureCookies: config.secureCookies,
+      corsOrigins: config.corsOrigins,
+      bodyLimitBytes: config.bodyLimitBytes,
+      avatarBodyLimitBytes: config.avatarBodyLimitBytes,
+      authRateLimit: config.authRateLimit,
+      accounts: container.accounts,
+      sessions: container.sessions,
+      captcha,
+      logger: silentLogger,
+    }));
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', () => {
+        server.off('error', reject);
+        resolve();
+      });
+    });
+    running.push(async () => {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+      await container.close();
+    });
+
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('test server did not expose a TCP port');
+    const base = `http://127.0.0.1:${address.port}`;
+
+    const health = await fetch(`${base}/api/health`);
+    expect(await health.json()).toEqual({ ok: true, storage: 'pglite' });
+
+    const registrationCaptcha = captcha.issue();
+    const registered = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
+        captchaId: registrationCaptcha.id, captcha: registrationCaptcha.code,
+      }),
+    });
+    expect(registered.status).toBe(201);
+    const profile = await registered.json() as AccountBody;
+
+    const loginCaptcha = captcha.issue();
+    const login = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        username: 'alice', password: PASSWORD, captchaId: loginCaptcha.id, captcha: loginCaptcha.code,
+      }),
+    });
+    expect(login.status).toBe(200);
+    const cookie = login.headers.getSetCookie()[0]!.split(';')[0]!;
+
+    const current = await fetch(`${base}/api/auth/me`, { headers: { cookie } });
+    expect(current.status).toBe(200);
+    expect(await current.json() as AccountBody).toMatchObject({
+      id: profile.id, username: 'alice', email: 'alice@gmail.com',
+    });
+  }, 30_000);
+});

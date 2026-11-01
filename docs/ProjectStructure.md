@@ -64,10 +64,10 @@ packages/core/
 │  ├─ index.ts                     # 主出口；测试工具经 ./testing 子路径导出，其余禁止跨包深层导入
 │  │
 │  ├─ engine/
-│  │  ├─ game-engine.ts            # 门面（已落地）：start() 做开局校验、座位/插件状态初始化与首夜，生命周期 idle→starting→running，首夜失败落 failed 并封网关；dispatch() 仅在 running 放行，返回 CommandResult（日志区间 / 检查点 / 提名结果）；state 暴露权威快照（首夜期间与失败后仅作投影 / 诊断）
-│  │  ├─ game-loop.ts              # 主循环（已落地）：首夜 / 进白天（dawn 检查点 → 迁移 → 公开条目 → 生死公告 → onDawn）/ 进夜晚（处决结算 → execution 检查点 → onDusk → dusk 检查点 → 迁移 → 跑夜）/ 白天命令 / 终局封卷封网关
-│  │  ├─ phase-machine.ts          # 阶段迁移与不变量（已落地）：enterDayPhase / enterNightPhase 校验合法位置并推进 phase + dayNumber、清空 dayState；入夜前要求处决已结算；不跑结算 / 钩子 / 日志
-│  │  ├─ command.ts                # 命令面（已落地）：七条写命令的操作者 + 载荷联合、终局 / 权限 / 阶段 / 座位引用校验；dispatch 在 game-engine
+│  │  ├─ game-engine.ts            # 门面（已落地）：start() 做开局校验、座位/插件状态初始化、发牌（onSetup → onDealt 交付认知身份）与首夜，生命周期 idle→starting→running，发牌或首夜失败都落 failed 并封网关；dispatch() 仅在 running 放行，返回 CommandResult（日志区间 / 检查点 / 提名结果）；state 暴露权威快照（首夜期间与失败后仅作投影 / 诊断）
+│  │  ├─ game-loop.ts              # 主循环（已落地）：首夜 / 进白天（dawn 检查点 → 迁移 → 公开条目 → 生死公告 → onDawn）/ 收尾白天（处决结算 → execution 检查点 → onDusk → dusk 检查点 → 置 dayEnded）/ 开夜（迁移 → 公开 dusk 条目 → 跑夜）/ 白天命令 / 终局封卷封网关
+│  │  ├─ phase-machine.ts          # 阶段迁移与不变量（已落地）：enterDayPhase / enterNightPhase 校验合法位置并推进 phase + dayNumber、清空 dayState；入夜前要求处决已结算且 dayEnded；不跑结算 / 钩子 / 日志
+│  │  ├─ command.ts                # 命令面（已落地）：八条写命令的操作者 + 载荷联合、终局 / 权限 / 阶段与白天收尾 / 座位引用校验；dispatch 在 game-engine
 │  │  ├─ game-options.ts           # 开局设置（已落地）：GameOptions / StartGameRequest / 初始阵营默认值；座位可显式覆盖阵营
 │  │  └─ context.ts                # 生产版 PluginContext 工厂（Architecture.md §9「引擎接线」）：choose / storyteller / learn / kill / revive / changeRole / query / log / 病操作 / 稳定决策 id / 按座位 PluginState
 │  │
@@ -84,7 +84,7 @@ packages/core/
 │  │
 │  ├─ plugin/                      # 角色插件机制
 │  │  ├─ character-plugin.ts       # CharacterPlugin 接口
-│  │  ├─ hooks.ts                  # NightAction、DeathTrigger、AbilityLostTrigger、DayListener 等
+│  │  ├─ hooks.ts                  # SetupTrigger（发牌）、NightAction、DeathTrigger、AbilityLostTrigger、DayListener 等
 │  │  ├─ plugin-context.ts         # ctx：learn / log / choose / kill / revive / night / state
 │  │  ├─ plugin-registry.ts        # 注册表，按 id / 阵营 / 行动值查找
 │  │  ├─ plugin-state.ts           # 按座位持久的角色私有状态（换角色沿用，见 Architecture.md §11-2）
@@ -103,7 +103,7 @@ packages/core/
 │  │  ├─ day-controller.ts        # 刻意不落地：昼夜切换时机归 game-loop
 │  │  ├─ day-bus.ts                # 白天事件总线（已落地）：emit 按座位序分发到存活玩家的日间钩子，dawn/dusk 同机制；提名/声明/处决的公开条目随分发落账
 │  │  ├─ nomination.ts             # 提名宿主入口（已落地）：校验（存活 / 不自提 / 每日发起与受提各一次）→ emit nomination → 跑投票 → 落 NominationRecord 与 pendingExecution；平票清空待处决项
-│  │  ├─ voting.ts                 # 指针计票（已落地）：从被提名者起顺时针扫满一圈、一次性死人票、投了可撤（无弃票态）；决策点 kind='vote'、稳定 id，逐票与结果公开落账
+│  │  ├─ voting.ts                 # 指针计票（已落地）：从被提名者下一位起顺时针扫满一圈（被提名者最后）、一次性死人票、投了可撤（无弃票态）；决策点 kind='vote'、稳定 id，逐票与结果公开落账
 │  │  ├─ execution.ts              # 处决结算（已落地）：pendingExecution 交死亡管道（tags: ['execution']）→ emit execution → 公开 deathAnnounced
 │  │  └─ public-claim.ts           # 公开声明入口（已落地）：结构校验后 emit publicClaim，不核对真实角色
 │  │
@@ -200,10 +200,10 @@ packages/core/
    ├─ testing-stubs.test.ts         # 说书人与网关测试替身的脚本消费行为
    ├─ setup.test.ts                 # 开局校验：基础表 / 设置调整 / 额外角色 / 座位与角色来源 / 配比不符
    ├─ game-options.test.ts          # 初始阵营默认值 / 显式覆盖不校验一致性 / 请求可直接过开局校验
-   ├─ phase-machine.test.ts         # 昼夜时钟 / 不变量 / 非法位置与同向迁移 / 待处决项挡住入夜 / 终局拒绝 / dayState 清空
-   ├─ command.test.ts               # 命令联合 / 未知类型 / 终局拒绝 / 说书人与玩家权限 / 白天专属 / 座位引用 / storytellerKill 死者目标 / forceEnd 载荷
-   ├─ game-loop.test.ts             # 首夜与恶魔标签 / dawn 公告与 onDawn / 黎明终局仍公告 / 处决→dusk→跑夜 / 处决终局跳过后半 / 无待处决与 dusk 终局 / 公开声明即公告 / 说书人下刀穿透 / endNominations 只发信号 / 提名接线 / forceEnd 绕过插件链 / 阶段与终局守卫 / 错误类型契约
-   ├─ game-engine.test.ts           # 开局校验与首夜 / 座位排序与阵营默认值 / 插件状态按座位供给（经首夜钩子） / 重复 start 与未 start / 七条命令接线 / 日志区间与检查点 / forceEnd 封网关 / 命令层先于循环校验
+   ├─ phase-machine.test.ts         # 昼夜时钟 / 不变量 / 非法位置与同向迁移 / 待处决项与未收尾挡住入夜 / 终局拒绝 / dayState 清空
+   ├─ command.test.ts               # 命令联合 / 未知类型 / 终局拒绝 / 说书人与玩家权限 / 白天专属与收尾后拒绝 / 座位引用 / storytellerKill 死者目标 / forceEnd 载荷
+   ├─ game-loop.test.ts             # 首夜与恶魔标签 / dawn 公告与 onDawn / 黎明终局仍公告 / 收尾白天→dusk→开夜跑夜 / 处决终局跳过收尾后半 / 无待处决与 dusk 终局 / 未收尾不得开夜 / 重复收尾拒绝 / 公开声明即公告 / 说书人下刀穿透 / endNominations 只发信号 / 提名接线 / forceEnd 绕过插件链 / 阶段与终局守卫 / 错误类型契约
+   ├─ game-engine.test.ts           # 开局校验与首夜 / 座位排序与阵营默认值 / 发牌顺序与 onDealt 身份 / 发牌失败作废引擎 / 插件状态按座位供给（经首夜钩子） / 重复 start 与未 start / 八条命令接线 / 日志区间与检查点 / forceEnd 封网关 / 命令层先于循环校验
    └─ win-condition.test.ts
 ```
 
@@ -217,23 +217,24 @@ packages/core/
 packages/characters/
 ├─ src/
 │  ├─ index.ts
-│  ├─ registry.ts                  # 官方角色静态注册表（当前：三件套 + 投毒者 / 小恶魔）
+│  ├─ registry.ts                  # 官方角色静态注册表（当前：三件套 + 酒鬼 / 投毒者 / 小恶魔）
 │  ├─ define-character.ts          # 角色声明入口：行动值由插件声明、定义时过契约校验、登记 id↔中文名目录
 │  ├─ first-night-info.ts          # 首夜"两名玩家与一个角色"共用流程（洗衣妇 / 图书管理员 / 调查员）
 │  ├─ setup-modifiers.ts           # 已写明的 14 个角色设置声明，独立于尚未实现的完整角色技能
 │  ├─ townsfolk/                   # 已落地：washerwoman.ts / librarian.ts / investigator.ts
-│  ├─ outsiders/
+│  ├─ outsiders/                   # 已落地：drunk.ts（发牌时挑伪装镇民并送达身份；首夜施加永久醉酒，按伪装角色的行动值补插行动）
 │  ├─ minions/                     # 已落地：poisoner.ts（每夜选人中毒，onDusk / onAbilityLost 摘层）
 │  ├─ demons/                      # 已落地：imp.ts（其他夜晚选人击杀；自杀时由说书人挑存活爪牙 ctx.changeRole 接任）
 │  ├─ travelers/
 │  └─ fabled/
 ├─ scripts/
-│  └─ play.ts                      # 本地 CLI/REPL：三件套 + 投毒者 / 小恶魔的 5 人局，说书人以命令作答、check 校验信息
+│  └─ play.ts                      # 本地 CLI/REPL：交互式选人数与逐座角色（经 validateSetup 校验），说书人以命令作答、check 校验信息
 └─ test/
    ├─ character-contract.test.ts   # id 唯一、钩子合法、行动值合法
    ├─ first-night-info.test.ts     # 共用流程的单元测试（候选 / 裁定 / 登记角色 / 顺序随机 / 缺席载荷）
    ├─ first-night-roles.test.ts    # 三个角色接真实夜晚管线与决策网关的集成测试
    ├─ night-roles.test.ts          # 投毒者的下毒 / 摘层 / 失效清理与按座位状态；小恶魔的击杀动作与自杀接任
+   ├─ drunk.test.ts                # 发牌身份送达 / 永久醉酒 / 补插行动 / 幂等摘层 + 接真实管线后的假信息
    ├─ minimal-game.test.ts         # 5 人局整轮：中毒假信息 → 入夜解毒 → 夜杀 → 处决恶魔获胜；恶魔中毒击杀失效；自杀接任后善良不因恶魔全灭获胜
    ├─ setup-modifiers.test.ts      # 用真实角色设置声明接入 core，逐角色验证配置语义
    └─ character-doc.test.ts        # 行动顺序表：文档表自身合法性 + 与已实现插件声明镜像比对
@@ -286,11 +287,11 @@ packages/protocol/
 
 `protocol` 不依赖 `core`。领域对象到网络 DTO 的映射放在服务端。
 
-**账号与大厅首轮（已实现）**：`@ticktale/protocol` 仅依赖 Zod，schema 与推导出的请求/DTO 类型统一从主出口提供。所有网络对象使用严格字段白名单：请求不接受客户端提供的 actor/account 身份；响应拒绝密码摘要、原始令牌、内部状态、房间黑名单与角色真相。账号输入只做类型、长度与字段检查，规范化/密码强度仍由 accounts 负责；登录 JSON 只返回 profile 与 expiresAt，令牌由未来 HTTP 宿主写 Cookie。
+**账号与大厅首轮（已实现）**：`@ticktale/protocol` 仅依赖 Zod，schema 与推导出的请求/DTO 类型统一从主出口提供。所有网络对象使用严格字段白名单：请求不接受客户端提供的 actor/account 身份；响应拒绝密码摘要、原始令牌、内部状态、房间黑名单与角色真相。账号输入只做类型、长度与字段检查，规范化/密码强度仍由 accounts 负责；登录 JSON 只返回 profile 与 expiresAt，令牌由 HTTP 宿主写 Cookie。图形验证码契约在 `rest/auth.ts`：登录与注册都带 `captchaId` / `captcha`，挑战响应为 `{ id, image, expiresAt }`，明文只留在服务端。
 
-大厅契约覆盖创建、列表、读取、加入/离开、入座/离座、分配/移出座位、房主/说书人转让、踢出/拉黑/解封、旁观可见性与关闭。座位容量 1–20、总成员上限 2–64；首轮状态只有 `lobby | closed`，游戏状态后续扩展。公开快照校验成员与座位唯一、座位范围、容量、时间顺序，以及大厅中的房主/说书人必须在场且说书人未入座；关闭快照允许已清空成员。
+大厅契约覆盖创建、列表、读取、加入/离开、入座/离座、分配/移出座位、房主/说书人转让、踢出/拉黑/解封、旁观可见性与关闭。创建请求必须携带 4–16 位可见 ASCII `roomKey`；加入请求携带六位 `roomId`，`roomKey` 可选——非成员缺钥由房间域拒绝，已是成员的重连只凭房号恢复。密钥只存在于请求体，响应、事件和房间快照都不含摘要。房号在协议层统一为 `^\d{6}$`，服务端生成值限定 100000–999999。座位容量 1–20、总成员上限 2–64；房间状态为 `lobby | playing | finished | closed`，公开快照校验成员与座位唯一、座位范围、容量、时间顺序，以及未关闭房间的房主/说书人必须在场且说书人未入座；关闭快照允许已清空成员。`packages/room` 领域已覆盖 `lobby | playing | finished | closed`，配置、开局与对局会话已落地（见 §6）。
 
-消息信封版本为 `PROTOCOL_VERSION = 1`：request 带 requestId/type/payload，response 按 requestId 关联成功结果或稳定错误，event 带 roomId/sequence 与公开快照，ack 确认房间消息序号。事件序号由通信层分配，不等同于房间存储版本。信封定义不代表已经具备可靠投递、鉴权或 WS 处理器；这些仍归宿主与 communication。对局、复盘与真实角色数据尚未定义网络契约。
+消息信封版本为 `PROTOCOL_VERSION = 2`（2026-10-31 由 1 提升）：request 带 requestId/type/payload，response 按 requestId 关联成功结果或稳定错误，event 带 roomId/sequence 与载荷（`room.updated` 为公开快照，`game.updated` 为查看者投影，`game.decision.pending` 为决策问题），ack 确认房间消息序号；事件序号由通信层分配，不等同于房间存储版本。对局只发投影：`game.command` 承载引擎的八条写命令，`game.decision.answer` / `game.decision.abandon` 按 decisionId 旁路注入，`game.updated` 下发按查看者裁剪的 `public / player / storyteller` 整份视图（封卷后日志对全员放行，`visibility` 仅作写侧来源标签，客户端不得二次过滤），`game.decision.pending` 只发给有权查看者；`room.start` 同时返回房间状态与首份对局投影。`gameVerdict.reason` 与 `forceEnd.reason` 共用 128 码点上限，插件自定的原因码由宿主在映射时归一到该上限。v1 客户端不兼容 v2 信封，需同版本发布；当前没有线上 WS 客户端，无需数据迁移。复盘的网络契约仍未定义。
 
 ## 6. `packages/room`：房间管理器
 
@@ -298,45 +299,59 @@ packages/protocol/
 packages/room/
 ├─ src/
 │  ├─ index.ts
-│  ├─ room.ts                      # Room 聚合根
-│  ├─ room-manager.ts              # 创建 / 加入 / 离开 / 列表 / 开始 / 结束
-│  ├─ room-state.ts                # lobby / starting / in-game / finished
-│  ├─ lobby.ts
-│  ├─ seat.ts                      # 座位、房主、说书人、准备、旁观者
-│  ├─ game-session.ts              # 持有单个 GameEngine 与 DecisionGateway
+│  ├─ room.ts                      # Room 聚合根、状态与准备快照
+│  ├─ room-state.ts                # 房间状态机（已落地）：start / finish / close / rollback / reclaim 迁移与 lobby / game / read / close 操作门禁
+│  ├─ room-manager.ts              # 大厅事务、配置、开局与对局命令转发
+│  ├─ lobby.ts                     # 座位、职务、凭证与 id 校验
+│  ├─ preparation.ts               # 剧本、预设、准备进度、随机分发、开局检查
+│  ├─ game-session.ts              # 持有单个 GameEngine、DecisionGateway 与身份快照
+│  ├─ game-command.ts              # 房间命令 → core Command（操作者由房间层绑定）
+│  ├─ game-errors.ts               # core 命令/决策错误 → protocol 房间错误码
 │  ├─ command-queue.ts             # 全系统唯一的串行命令队列（单写者），await engine.dispatch() 完成后再取下一条
-│  ├─ policies/
-│  │  ├─ host-transfer.ts          # 房主/说书人身份转让
-│  │  ├─ moderation.ts             # 踢出与拉黑
-│  │  ├─ reconnect-grace.ts        # 断线重连宽限
-│  │  ├─ idle-timeout.ts           # 空闲房间回收
-│  │  └─ join-policy.ts            # 加入条件与人数上限
-│  ├─ ports.ts                     # RoomRepository、EventPublisher、Clock 等
+│  ├─ ports.ts                     # RoomRepository、RoomKeyHasher、JoinThrottle
 │  ├─ memory/
-│  │  └─ in-memory-room-repository.ts
+│  │  ├─ in-memory-room-repository.ts
+│  │  └─ in-memory-join-throttle.ts
 │  └─ errors.ts
 └─ test/
    ├─ room-manager.test.ts
-   ├─ seat-policy.test.ts
-   └─ reconnect.test.ts
+   ├─ room-state.test.ts            # 迁移矩阵、操作门禁、草稿改写
+   ├─ game-session.test.ts          # 未开局拒绝命令、发牌身份快照与 onSetup 覆盖、认知身份投影、close 封网关
+   ├─ game-start.test.ts
+   ├─ command-queue.test.ts
+   ├─ repository.test.ts
+   ├─ join-throttle.test.ts
+   └─ test-kit.ts
 ```
 
 房间成员分四类：**房主**（创建者）、**说书人**（初始默认为房主，可转让给其他成员；说书人与玩家座位互斥，受让者须先离座；房主转出说书人身份后可作为玩家入座）、**玩家**（占座位）与**旁观者**（不占座位、不进对局）。
 
 开局前的大厅阶段：玩家可自主离座、在空座位坐下；说书人可给未坐下的成员分配座位、强制玩家离座；房主可将玩家踢出房间并拉黑（拉黑在该房间内生效，阻止其再次加入）。旁观者可见性由说书人在开局前设置：仅公开信息（公聊；白天公开声明、说书人宣布的夜晚死亡、白天的死亡；提名与投票同为白天公共信息）或全部真相（即说书人视图）。该设置随开局进入 `game-options`，由 `core/view` 投影层执行。
 
-对局开始瞬间，大厅座位表快照进 `GameState`，此后座位冻结（见 §15 约束 9）。`RoomManager` 只负责大厅与房间事务；`GameSession` 持有进行中的 `GameEngine`，并把 `DecisionGateway` 绑定到通信层。房间模块不包含游戏规则。
+对局开始瞬间，大厅座位表快照进 `GameState`，此后座位、剧本与角色预设一起冻结（见 §15 约束 9）。`RoomManager` 负责大厅与房间事务、准备配置与开局编排；`GameSession` 持有进行中的 `GameEngine`、`DecisionGateway` 与 `seat → PlayerKnownIdentity` 快照，并在投影时统一注入。房间模块不包含游戏规则。
 
-### 开局前大厅（已实现）
+### 准备、开局与对局（已实现）
 
-`@ticktale/room` 只复用 core 的身份类型；运行时不依赖 protocol，测试通过 protocol schema 核对公开投影。当前状态为 `lobby | closed`，`GameSession`、开局、准备、断线宽限与自动回收仍属于后续阶段。
+`@ticktale/room` 只复用 core 的身份类型；运行时不依赖 protocol，测试通过 protocol schema 核对公开投影。房间状态已覆盖 `lobby | playing | finished | closed`；`GameSession`、剧本/座位/角色预设、随机分发与开局校验已落地，宿主 HTTP/WS 接线、待决策持久化与断线宽限/自动回收仍属于后续阶段。
+
+- **状态机**：`room-state.ts` 固化 `lobby → playing → finished → closed`，外加首夜失败时的 `playing → lobby` 回滚与会话丢失时的 `playing → closed` 回收；`start` / `finish` / `close` / `rollback` / `reclaim` 的每次迁移写入都经 `transitionRoom`，并在存储边界校验 `status`。读、大厅写与对局命令先过 `assertRoomAction`；关闭入口由 `closableTransition` 同源给出 `close` / `reclaim`，非进行中房间复用 `assertRoomAction('close')`。非法状态沿用房号域已有错误码（`room-started` / `game-ended` / `room-closed` / `game-not-started`，脏状态为 `invalid-configuration`）。`closed` 是终态；`playing` 不能直接关闭，唯一例外是对局无法继续的房间（本地会话缺失，或会话网关已封——首夜回滚或终局落库失败），由房主 `reclaim` 关闭，避免房间卡死无法回收。`finish` 只能从 `playing` 发起，重复 `finish` 由状态机以 `game-ended` 拒绝。
+- **准备视图**：`getSetup` 向所有成员返回剧本、座位数与 `RoomStartReadiness`（剧本已选、人数在范围内、座位全满、预设齐全、配比合法、可开局），不含逐座预设；`getConfiguration` 仅说书人可读，额外返回 `rolePresets`。公开 `RoomView` 保持原字段，不泄漏剧本、预设或密钥摘要。
+- **剧本与预设**：`setScript` 只接受 1–64 可见字符的 id/名称、非空且唯一的角色、`1 ≤ minPlayers ≤ maxPlayers ≤ 20`；角色允许尚未注册，实际入座时才要求已注册。预设仅说书人可写，座位须在范围内、角色须属于所选剧本且已注册、跨座位不得重复；同座同角色幂等，不推进版本。换剧本或增减座位会清空全部预设。
+- **座位增减**：`addSeat` / `removeSeat` 仅说书人可调用；上限取剧本 `maxPlayers`（未选剧本为 15），下限取剧本 `minPlayers`（未选剧本为 5）。移除中间座位会把其后成员前移一位，被移除座位的成员退回旁观，座位号在开局前可重排。
+- **随机分发**：`randomizeRoles` 按 core `baseSetupComposition` 的镇民/外来者/爪牙/恶魔名额，从剧本已注册角色中抽取并洗牌落座；旅行者与传奇不进开局座位。角色不足或设置能力导致最终配比失衡时返回 `invalid-game-setup`，不产出不可开局的预设。
+- **开局**：`startGame` 在房间队列内完成最终检查（未选剧本/人数越界/空座位/缺预设/配比不合法分别返回可区分错误码），先生成并校验对局 id，创建 `GameSession`，再把房间 CAS 提交为 `playing` 后跑首夜。发牌阶段由 core 按座位跑 `onSetup` 并经 `onDealt` 把认知身份交给 `GameSession` 的快照——酒鬼从发牌起就是伪装身份，房间层不再自行预写真实角色。首夜可能挂起等待决策；期间 `answerDecision` / `abandonDecision` 旁路注入，不占用房间队列。首夜失败时关闭会话并把房间回滚到 `lobby`，配置保留，可修正后重开；成功则座位、剧本与预设冻结。返回值只含房间投影与 `gameId`，可写会话句柄留在房间层。
+- **对局命令与投影**：`dispatch` 只接受不含操作者的 `RoomGameCommand`，由房间层按已认证账号与职务绑定 `storyteller` / `player(seat)` 后转成 core 命令；未入座成员不能发玩家命令。`getGameView` 按说书人/入座玩家/旁观者构造查看者；`pendingDecisions` 让说书人看全部、玩家只看 `ownerSeat` 匹配的决策；应答归属上玩家只能操作自己的决策，说书人是例外——玩家掉线且暂时无法重连时代为回答或放弃，事后告知由通信层负责（2026-11-01 拍板），其他成员越界返回 `decision-not-owner`。决策挂起期间 `dispatch` 在入队前预检待决策，其他写命令以 `decision-pending` 拒绝（首夜挂起同样适用），应答与放弃仍走旁路。引擎终局或 `forceEnd` 后房间提交为 `finished`。core 抛出的 `CommandError` / `NominationError` / `PublicClaimError` / `PhaseTransitionError` 由 `game-errors.ts` 统一映射为 protocol 已预留的错误码（如 `wrong-phase`、`day-ended`、`invalid-nomination`、`already-nominated`、`nominator-dead`、`command-not-allowed`）；无法归类的命令失败落 `invalid-game-command`，未知异常原样上抛给宿主当内部错误。决策答案未过 `parse` 门槛返回 `invalid-decision-answer` 且决策保持挂起，网关已封后作答返回 `decision-closed`；`abandonDecision` 对已了结或不存在的决策幂等成功。
+- **生命周期边界**：`playing / finished` 房间拒绝一切大厅写操作（`room-started` / `game-ended`），读取、成员重连与投影仍可用；进行中的对局默认不能关闭（`room-started`），唯一例外是对局无法继续的 `playing` 房间（本地会话缺失，或会话网关已封），由房主 `reclaim` 关闭；`finished` 房间只允许房主 `close` —— 清空成员、置为 `closed` 并丢弃进程内会话。`closed` 房间拒绝成员读取与对局命令（`room-closed`）。同一房间不能重复开局。会话当前只存在进程内 `Map<RoomId, GameSession>`，房间/会话持久化、决策持久化与跨节点路由由宿主补齐。
+
+大厅事务仍按以下边界执行：
 
 - **成员与职务**：创建者初始兼任房主和说书人，所有成员加入时未入座。房主负责关闭、踢出、房间内拉黑/解封和房主转让；说书人负责分配/移出座位、说书人转让与旁观可见性。两种职务独立，房主转出说书人身份后可以入座。
 - **座位与离开**：成员可以自行入座、移座或离座，但不能抢占已占座位；说书人不能入座，受让说书人职务前必须离座。房间还有其他成员时，房主/说书人离开前必须先转让职务；最后一人离开会关闭并清空房间。踢出/拉黑也不能绕过职务转让，可拉黑当前不在房内的账号。
-- **容量与查询**：默认 15 个座位、32 名成员，范围分别为 1–20 与 2–64，成员总数含说书人和旁观者。列表只提供未关闭且未封禁查看者的公开摘要，默认每页 20、最多 100；完整房间快照要求成员身份，且不包含黑名单或角色真相。
+- **容量与查询**：默认 15 个座位、32 名成员，范围分别为 1–20 与 2–64，成员总数含说书人和旁观者。列表只提供未关闭且未封禁查看者的公开摘要，默认每页 20、最多 100；完整房间快照要求成员身份，且不包含黑名单、密钥摘要或角色真相。
+- **加入凭证**：创建时必须提供 4–16 位可见 ASCII 密钥（`\x21–\x7e`，不修剪），服务端只保存宿主注入的 Argon2id 摘要；创建者随建房入房，不需要再次输入。非成员加入必须同时提供六位房号与密钥；已是成员的重连式加入只需房号，保持幂等、不校验密钥、不占冷却额度，成员身份以房间队列内的读取为准，期间被 `leave` 撤销则退回密钥路径。房号由宿主生成 100000–999999，插入冲突最多重试 8 次。`join` 先做与密钥无关的存在性检查：非法房号返回 `invalid-room`，房号不存在返回 `room-not-found`，房间已关闭返回 `room-closed`；房号存在与否属于大厅公开信息，不做混淆或耗时对齐。随后才进入密钥路径：缺少或错误密钥统一返回 `wrong-room-key` 并计一次失败；自己是否被拉黑、房间是否满员只在密钥匹配后披露（`banned` / `room-full`），避免靠暴力枚举免费获得黑名单关系。同一账号 + 同一房间连续 5 次密钥失败即锁定 60 秒；并发请求先预留额度（预留带 30 秒租约，超时未结算视为调用方中断并回收），额度占满时直接 `join-cooldown` 且不执行散列，建议等待不短于 1 秒。连续失败在 60 秒无新尝试后重置，内存表按 60 秒间隔惰性清扫过期条目。`RoomError.retryAfterMs` 交给宿主写 `Retry-After`；验证成功或散列故障中止都会释放额度。当前只提供内存冷却表，pglite / Redis 适配随房间持久化一起接入。
 - **写入边界**：同一房间命令串行，不同房间独立，失败不阻塞后续命令；在独立草稿上完成校验后，以预期版本 CAS 提交。重复加入、原座位入座等无变化操作不推进版本；跨 manager 冲突明确返回 `version-conflict`，宿主仅在成功提交后广播结果。
 
-首轮 `createInMemoryRoomRepository` 只服务单进程大厅，读写都复制快照，不提供重启恢复。它与队列不替代数据库房间持久化或多节点租约。宿主必须先认证再提供 `RoomActor`，不能从客户端 payload 信任操作者身份；HTTP/WS 接线和对局生命周期尚未实现。
+首轮 `createInMemoryRoomRepository` 与 `createInMemoryJoinThrottle` 只服务单进程大厅，读写都复制快照，不提供重启恢复；`GameSession` 同样只保存在进程内。它们不替代数据库房间持久化、共享失败计数或多节点租约；宿主必须注入 Argon2id 密钥摘要实现（可直接复用 accounts 的 `createPasswordHasher`）。宿主必须先认证再提供 `RoomActor`，不能从客户端 payload 信任操作者身份；HTTP/WS 接线、房间/会话与待决策持久化、断线宽限与自动回收尚未实现。
 
 ## 7. `packages/accounts`：账号管理器
 
@@ -356,7 +371,9 @@ packages/accounts/
 │  │  └─ session-service.ts
 │  ├─ policies/
 │  │  ├─ registration.ts
+│  │  ├─ email.ts                  # 邮箱格式、转小写与主流域名白名单
 │  │  ├─ display-name.ts
+│  │  ├─ avatar.ts                 # 头像 Data URL 类型、2MB 上限与文件头校验
 │  │  └─ account-status.ts         # 规划：更细的状态策略；当前 active / disabled
 │  ├─ ports.ts                     # AccountRepository、SessionStore 等
 │  ├─ time.ts                      # 注入时钟的毫秒值校验
@@ -365,6 +382,7 @@ packages/accounts/
    ├─ auth.test.ts
    ├─ session.test.ts
    ├─ policies.test.ts
+   ├─ avatar.test.ts
    └─ crypto.test.ts
 ```
 
@@ -372,12 +390,12 @@ packages/accounts/
 
 ### 首轮运行时（已实现）
 
-`@ticktale/accounts` 仅从 `src/index.ts` 暴露公共接口，复用 `@ticktale/core` 的 `AccountId` **类型**，不引入游戏运行时。`Account` 是服务端记录，`AccountProfile` 只投影 id、用户名、昵称与创建时间；密码摘要、状态和会话存储记录不能当作协议响应直接发出。
+`@ticktale/accounts` 仅从 `src/index.ts` 暴露公共接口，复用 `@ticktale/core` 的 `AccountId` **类型**，不引入游戏运行时。`Account` 是服务端记录，`AccountProfile` 只投影 id、用户名、邮箱、昵称、头像与创建时间；密码摘要、状态和会话存储记录不能当作协议响应直接发出。
 
-- **注册与登录**：`createAccountService` 提供 `register` / `login` / `getProfile` / `updateDisplayName`。注册后返回资料，不自动登录；登录才创建新会话。用户名修剪、转小写，限 3–32 位 ASCII 字母/数字/下划线且首位为字母；先校验字符集再转小写，拒绝 Unicode 近形字。昵称支持中文，NFC 规范化后限 1–24 个码点，拒绝控制字符。密码原文保留（包括空格），注册限 15–128 个码点；已有账号登录不重新套用注册的最小长度。
+- **注册与登录**：`createAccountService` 提供 `register` / `login` / `getProfile` / `updateDisplayName` / `updateAvatar`。注册后返回资料，不自动登录；登录才创建新会话。用户名修剪、转小写，限 3–32 位 ASCII 字母/数字/下划线且首位为字母；先校验字符集再转小写，拒绝 Unicode 近形字。邮箱修剪、转小写，限 254 字符且本地部分不超过 64 字符；先按原文匹配 ASCII 地址格式再转小写，域名白名单只放行国内外主流服务商（gmail、outlook/hotmail/live、icloud/me、yahoo、proton.me、qq/foxmail、163/126/yeah.net、sina、sohu、139、189.cn、aliyun）。邮箱唯一但暂不参与登录。昵称支持中文，NFC 规范化后限 1–24 个码点，拒绝控制字符。头像只接受 JPG / PNG / GIF / WebP 的标准 base64 Data URL，解码后不超过 2MB，声明类型必须与文件头一致，存储规范化后的字符串。密码原文保留（包括空格），注册限 15–128 个码点；已有账号登录不重新套用注册的最小长度。
 - **密码**：`createPasswordHasher` 使用 Argon2id（v19、19 MiB、2 次迭代、并行度 1），随机盐交给库生成。查无用户名仍做一次密码散列；未知用户名、错误密码、账号停用统一为 `invalid-credentials`。损坏摘要、数据库不可用等基础设施错误原样上抛，不当作用户输错密码。
 - **会话**：`createSessionService` 提供 `create` / `resolve` / `revoke`。令牌用 32 字节密码学随机数生成，存储只持有 SHA-256 摘要；默认七天绝对过期，宿主可配置，读取不续期。到达过期时间即失效；读取存储结束后再检查时钟，I/O 跨过到期边界也不放行。退出只撤销当前令牌且幂等。每次解析都重读账号，账号停用/删除则当前会话失效并清理。
-- **原子写入契约**：`AccountRepository.insert` 必须原子保证规范化用户名唯一，重名返回 false、撞 id 或存储失败抛错；不能用先查再写代替唯一约束。`updateDisplayName` 只更新 active 账号的昵称字段，不能覆盖并发的账号状态/密码变更。`SessionStore.insert` 原子判重摘要，重复不得覆盖旧会话。读写值均是快照，具体数据库/Redis 实现在 `persistence`。
+- **原子写入契约**：`AccountRepository.insert` 必须原子保证规范化用户名与邮箱唯一，冲突返回 `'username-taken'` / `'email-taken'`（两者同时冲突优先报用户名）、撞 id 或存储失败抛错；不能用先查再写代替唯一约束。`updateDisplayName` / `updateAvatar` 只更新 active 账号的对应字段，不能覆盖并发的账号状态/密码变更。`SessionStore.insert` 原子判重摘要，重复不得覆盖旧会话。读写值均是快照，具体数据库/Redis 实现在 `persistence`。
 
 宿主组装示例（`repository` / `store` 由 persistence 适配器提供）：
 
@@ -403,7 +421,7 @@ function createAccounts(repository: AccountRepository, store: SessionStore) {
 
 `sessions.create(accountId)` 与按 id 修改资料的接口只供**可信服务端**调用，不可直接映射成允许客户端指定任意账号的路由。HTTP 组合根接线时负责请求体上限、登录/注册限流、HTTPS、安全 Cookie（HttpOnly / Secure / SameSite）、CSRF 与访问授权。后台清理过期会话由存储适配器执行；当前解析路径也会惰性删除失效记录。
 
-后续再接 HTTP、PostgreSQL/Redis、前端、OAuth、密码重置和会话续期；本轮不先造 Access/Refresh Token 双令牌流程。实现与测试记录见 [`2026-10-26.md`](./TaskLog/2026-10-26.md)。
+HTTP 宿主已落在 `apps/server`（见 §11）：通过 `TICKTALE_STORAGE=memory|pglite|database` 选择内存、进程内 PGlite 或外部数据库适配器，提供注册、登录、登出、当前账号、修改昵称、上传头像与健康检查。前端接入、OAuth、密码重置和会话续期仍属后续；本轮不先造 Access/Refresh Token 双令牌流程。实现与测试记录见 [`2026-10-26.md`](./TaskLog/2026-10-26.md) 与 [`2026-10-30.md`](./TaskLog/2026-10-30.md)。
 
 ## 8. `packages/history`：对局历史管理器
 
@@ -519,13 +537,17 @@ packages/persistence/
 └─ migrations/                     # Drizzle 生成的迁移 SQL，迁移文件的唯一位置
 ```
 
-**账号持久化首轮（已实现）**：`@ticktale/persistence` 实现 accounts 的两个端口。`createPostgresAccountRepository` 使用 Drizzle/node-postgres；只在规范化用户名唯一冲突且 id 未占用时返回 false，主键冲突与连接错误上抛。昵称更新在一条 `UPDATE ... WHERE status = 'active' RETURNING ...` 中完成，不覆盖其他字段。首个 SQL 迁移与 Drizzle 元数据位于 `migrations/`，`migratePostgresDatabase` 是显式部署步骤，不在请求期间偷偷迁移。
+**账号持久化首轮（已实现）**：`@ticktale/persistence` 实现 accounts 的两个端口。`createPostgresAccountRepository` 使用 Drizzle/node-postgres；用户名或邮箱唯一冲突且 id 未占用时返回 `'username-taken'` / `'email-taken'`，主键冲突与连接错误上抛。昵称与头像更新各在一条 `UPDATE ... WHERE status = 'active' RETURNING ...` 中完成，不覆盖其他字段。SQL 迁移与 Drizzle 元数据位于 `migrations/`，`migratePostgresDatabase` 是显式部署步骤，不在请求期间偷偷迁移；邮箱列由 `0001_account_email` 引入，头像列由 `0002_account_avatar` 引入并由检查约束兜底 Data URL 形状与长度。
+
+内存适配器 `createInMemoryAccountRepository` / `createInMemorySessionStore` 与数据库适配器遵守同一端口契约：读写复制快照、用户名、邮箱与令牌摘要原子判重、撞 id 抛错。它们只服务单进程开发与测试，重启即丢数据，不提供多节点一致性。
+
+`@ticktale/persistence/pglite` 提供进程内 WASM PostgreSQL 工厂：`createPgliteDatabase({ dataDir })` 不设置目录时用内存实例，设置后写入本地目录并在重启后保留；`migratePgliteDatabase` 复用生产同一份迁移。它不需要外部服务，SQL 方言与生产 PostgreSQL 一致，用于本机测试与单机演示；宿主仍按单进程使用。
 
 `createRedisSessionStore` 使用 Redis >= 6.2 的 `SET ... NX PXAT` 一次完成会话唯一写入与绝对到期设置；GET 不续期，DEL 幂等。存储内容只有令牌摘要与会话元数据；损坏 JSON、摘要不匹配、非法时间或意外响应会抛错，不能伪装成查无会话。默认键前缀为 `ticktale:session:`，宿主可按环境隔离。
 
 客户端入口为 `PostgresPool` / `createRedisClient`；连接配置、Redis error 监听、connect/close 与连接池关闭由宿主负责。`createPostgresDatabase(pool)` 只包装现有池，不读取环境变量。`db:generate` 生成迁移无需连接数据库；迁移 SQL 和元数据须与包一起交付。
 
-`@ticktale/persistence/testing` 提供独立 PGlite 实例，执行与生产相同的迁移和查询；默认测试不要求外部服务。Redis 命令边界测试验证参数、错误传播与存储格式；真实 Redis 集成测试仅在设置 `TICKTALE_TEST_REDIS_URL` 时运行，使用随机测试键前缀，不清空数据库。PostgreSQL 网络/TLS 与 Redis 实例连接仍需部署环境验收。
+`@ticktale/persistence/testing` 提供独立内存 PGlite 实例，执行与生产相同的迁移和查询；默认测试不要求外部服务。Redis 命令边界测试验证参数、错误传播与存储格式；真实 Redis 集成测试仅在设置 `TICKTALE_TEST_REDIS_URL` 时运行，使用随机测试键前缀，不清空数据库。PostgreSQL 网络/TLS 与 Redis 实例连接仍需部署环境验收。
 
 ```text
 packages/ui/src/{tokens,primitives,layout,feedback,icons}
@@ -605,6 +627,14 @@ apps/server/
    ├─ integration/                 # 引擎 + 房间 + 持久化
    └─ contract/                    # 协议 schema 兼容性
 ```
+
+**账号 HTTP 首轮（已实现）**：`apps/server` 只装配已有领域能力，不重新实现账号规则。`src/config/env.ts` 解析并校验环境变量：`TICKTALE_STORAGE=memory`（默认）使用 `@ticktale/persistence` 的内存适配器；`pglite` 使用进程内 WASM PostgreSQL（`TICKTALE_PGLITE_DATA_DIR` 可写入本地目录并跨重启保留，不设置则为内存实例），会话仍用内存存储，启动时自动迁移；`database` 模式要求 `DATABASE_URL` 与 `REDIS_URL`，分别装配 PostgreSQL 账号仓库和 Redis 会话存储，只有 `TICKTALE_MIGRATE_ON_START=true` 时才在启动阶段执行迁移。memory 与 pglite 的重启行为不同：前者账号即丢，后者默认也丢（除非设置了数据目录）；两者都只用于本地开发与测试。
+
+- **路由**：`GET /api/auth/captcha`（返回 `{ id, image, expiresAt }`，`image` 为服务端生成的 SVG Data URL）、`POST /api/auth/register`（字段为 username / email / displayName / password / captchaId / captcha）、`POST /api/auth/login`（username / password / captchaId / captcha）、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`POST /api/accounts/me/avatar`、`GET /api/health`。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。头像接口接收 `{ avatar: Data URL }`，使用独立的 `TICKTALE_AVATAR_BODY_LIMIT_BYTES`（默认 3MB）并在认证后限流；解码后的 2MB 上限由 accounts 裁定。
+- **会话**：登录令牌只写 HttpOnly / SameSite=Lax Cookie（`TICKTALE_SECURE_COOKIES=true` 时加 Secure），JSON 只返回 profile 与 expiresAt；登出按当前令牌撤销并清 Cookie，重复登出幂等。账号 id 只来自会话解析，不接受客户端传入。
+- **验证码**：`src/captcha/captcha-service.ts` 在进程内存签发 5 位、不区分大小写、5 分钟有效的一次性挑战，错误答案同样消耗挑战；`captcha-image.ts` 把明文渲染成 SVG Data URL，响应只返回挑战 id、图片与过期时间。登录/注册在校验账号之前消费挑战，失败返回 `captcha-invalid` / `captcha-expired`。挑战不落库，多实例部署需改为共享存储。
+- **宿主边界**：JSON 请求体上限、验证码签发与登录/注册的每 IP 固定窗口限流（单进程内存计数，多实例需网关或 Redis 全局限流）、精确 Origin 白名单 CORS（允许携带 Cookie），以及 `nosniff` / `no-referrer` / `no-store` 响应头。领域错误按 `AccountError.code` 映射为协议稳定错误码；未知异常只回 `internal-error`，不泄漏 SQL、堆栈或凭据。
+- **运行**：`pnpm --filter @ticktale/server dev`（根目录 `pnpm dev:server`）。本轮实际文件为 `src/{main,app,logger}.ts`、`src/captcha/{captcha-service,captcha-image}.ts`、`src/config/env.ts`、`src/composition/{container,services}.ts`、`src/http/{body,cookies,errors,rate-limit}.ts`；测试在 `test/{env,auth,captcha,pglite}.test.ts`。本机无外部服务时用 `TICKTALE_STORAGE=pglite` 跑通真实 SQL 路径。
 
 ## 12. `apps/web`：前端
 
@@ -767,6 +797,8 @@ main 推送（合并后）：
 ## 17. 与 `Architecture.md` 的对应关系
 
 ### 2026-10-30 五人联机 demo 落地补充
+
+**2026-11-01 主线迁移修订**：下述为 demo 初次落地记录。当前正式 `apps/server/src/app.ts` / `main.ts` 和 `room/src/game-session.ts` 保留主线账号服务及房间编排 API；demo 宿主已移至 `apps/server/src/live-server.ts` / `live-main.ts`、`room/src/live-game-session.ts`。协议中的 `live*` 导出仅供该适配入口使用，不改变正式 `game.*`、验证码和房间准备契约。`pnpm dev:demo` 启动联机体验，正式账号服务由 `pnpm dev:server` 启动。后续把网络能力接入正式用例时，应继续复用主线 RoomManager 的准备和权限入口。
 
 `apps/server` 现已成为组合根：HTTP 账号与房间接口、内存 persistence 适配器、角色目录、会话注册和 DTO 映射；`packages/communication` 承担 WS 升级、认证、信封校验、requestId 去重、逐查看者推送和全量快照恢复。`packages/room/src/game-session.ts` 是引擎和决策网关的拥有者，复用唯一房间队列；房间状态扩展为 `lobby | starting | in-game | finished | closed`。新网络 DTO 位于 `protocol/src/dto/live.ts`，Web 在线入口位于 `features/live`，不导入领域实现。
 

@@ -1,0 +1,41 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Account } from '@ticktale/accounts';
+import type { AccountId } from '@ticktale/core';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createPostgresAccountRepository } from '../src/index.js';
+import { createPgliteDatabase, migratePgliteDatabase } from '../src/pglite.js';
+
+const alice: Account = {
+  id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
+  avatar: null, passwordHash: '$argon2id$fixture', status: 'active', createdAt: 1000,
+};
+
+describe('PGlite database', () => {
+  const dirs: string[] = [];
+  afterEach(async () => {
+    await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  });
+
+  it('keeps accounts across restarts when a data directory is set', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'ticktale-pglite-'));
+    dirs.push(dataDir);
+
+    const first = createPgliteDatabase({ dataDir });
+    try {
+      await migratePgliteDatabase(first.db);
+      expect(await createPostgresAccountRepository(first.db).insert(alice)).toBe('inserted');
+    } finally {
+      await first.client.close();
+    }
+
+    const second = createPgliteDatabase({ dataDir });
+    try {
+      await migratePgliteDatabase(second.db);
+      expect(await createPostgresAccountRepository(second.db).findByUsername('alice')).toEqual(alice);
+    } finally {
+      await second.client.close();
+    }
+  }, 30_000);
+});

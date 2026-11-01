@@ -108,6 +108,7 @@ function projectFields(
         result: nomination.result,
       })),
       pendingExecution: state.dayState.pendingExecution,
+      dayEnded: state.dayState.dayEnded,
     },
     log: visibleLogEntries(state.log, viewer, options).map(copyLogEntry),
   };
@@ -127,7 +128,7 @@ function projectPublicPlayers(state: GameState): PublicPlayerView[] {
   return [...life].sort(([a], [b]) => a - b).map(([seat, alive]) => ({ seat, alive }));
 }
 
-/** 元数据按白名单复制；载荷对日志层不透明，按写侧可见性纪律保留并深复制。 */
+/** 元数据按白名单复制；载荷是 JSON 值（`LogData`），按写侧可见性纪律保留并深复制。 */
 function copyLogEntry(entry: GameLogEntry): GameLogEntry {
   return {
     seq: entry.seq,

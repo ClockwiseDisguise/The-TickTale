@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendLogEntry, sealLog } from '../src/log/game-log.js';
+import { appendLogEntry, LogEntryError, sealLog } from '../src/log/game-log.js';
 import type { LogEntryInput } from '../src/log/game-log.js';
 import type { LogSource, LogVisibility } from '../src/log/log-entry.js';
 import { testState } from './night-test-kit.js';
@@ -63,6 +63,36 @@ describe('appendLogEntry', () => {
       type: 'publicClaim',
       data,
     });
+  });
+
+  it('only accepts JSON payloads at the type level', () => {
+    // Date 能过 structuredClone，却过不了 protocol 的 z.json()；
+    // 收窄到 LogData 后，这类载荷在写入处就被类型层挡住。
+    // @ts-expect-error 日志载荷必须是 JSON 值
+    const withDate: LogEntryInput = { ...input(), data: { at: new Date() } };
+    // @ts-expect-error undefined 不是 JSON 值
+    const withUndefined: LogEntryInput = { ...input(), data: { info: undefined } };
+    void withDate;
+    void withUndefined;
+  });
+
+  it('rejects types outside the shared protocol charset, before mutating the log', () => {
+    const state = testState('day', 1);
+
+    for (const type of ['', 'Learn', '1note', 'slayer.shot', 'learn ', 'a'.repeat(65)]) {
+      expect(() => appendLogEntry(state, { ...input(), type }), JSON.stringify(type))
+        .toThrow(LogEntryError);
+    }
+    expect(state.log.entries).toHaveLength(0);
+  });
+
+  it('accepts engine and plugin-defined types inside the charset', () => {
+    const state = testState('day', 1);
+
+    for (const type of ['learn', 'deathAnnounced', 'a', 'slayerShot', 'goblin-claim', 'note_1', 'a'.repeat(64)]) {
+      expect(appendLogEntry(state, { ...input(), type }).type, type).toBe(type);
+    }
+    expect(state.log.entries).toHaveLength(7);
   });
 
   it('appends into state.log, so callers holding the log see the growth', () => {

@@ -1,5 +1,15 @@
 import type { GameState } from '../domain/game-state.js';
+import type { LogData } from '../domain/json.js';
+import { LOG_TYPE_PATTERN } from './log-entry.js';
 import type { GameLogEntry, LogSource, LogVisibility } from './log-entry.js';
+
+/** 日志写入不合法：`type` 不在协议共用的字符集里。 */
+export class LogEntryError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'LogEntryError';
+  }
+}
 
 /**
  * 对局行动日志的领域状态（Logging.md §2.2），挂在 `GameState.log` 上随命令
@@ -17,12 +27,16 @@ export interface GameLog {
 export interface LogEntryInput {
   readonly source: LogSource;
   readonly visibility: LogVisibility;
+  /** 须匹配 `LOG_TYPE_PATTERN`（与 protocol 的 `gameLogTypeSchema` 同一字符集）。 */
   readonly type: string;
-  readonly data: Readonly<Record<string, unknown>>;
+  /** 载荷须为 JSON 值：投影会把它原样交给 protocol 校验。 */
+  readonly data: LogData;
 }
 
 /**
  * 盖 seq / day / phase 戳后追加进 `state.log`，返回落好的条目。
+ * `type` 不在 `LOG_TYPE_PATTERN` 里时抛 `LogEntryError`：这类条目会让
+ * 整份投影过不了 protocol 校验，宁可在写入处失败。
  *
  * core 是确定性领域层，不存真实时间戳：排序权威是 `seq` + day/phase 快照，
  * 界面要展示时间由服务端在投影/持久化时补。条目一经追加即视为对可见范围
@@ -30,6 +44,11 @@ export interface LogEntryInput {
  * （见 `LogVisibility` 的写侧纪律）。
  */
 export function appendLogEntry(state: GameState, input: LogEntryInput): GameLogEntry {
+  if (!LOG_TYPE_PATTERN.test(input.type)) {
+    throw new LogEntryError(
+      `invalid log entry type: ${JSON.stringify(input.type)}; expected ${LOG_TYPE_PATTERN.source}`,
+    );
+  }
   const entries = state.log.entries;
   const entry: GameLogEntry = {
     seq: entries.length > 0 ? entries[entries.length - 1]!.seq + 1 : 1,

@@ -2,6 +2,9 @@ import type { AccountId } from '@ticktale/core';
 import type { Account } from './account.js';
 import type { SessionRecord } from './session/session.js';
 
+/** 用户名冲突优先于邮箱冲突；撞 id 不在此列，属于生成器/存储故障。 */
+export type AccountInsertResult = 'inserted' | 'username-taken' | 'email-taken';
+
 /**
  * 账号仓库由 persistence 实现。读方法返回快照，不泄漏可写存储引用；
  * 存储故障原样抛出，不用 undefined / false 伪装成查无记录或重复用户名。
@@ -10,16 +13,20 @@ export interface AccountRepository {
   findById(id: AccountId): Promise<Account | undefined>;
   findByUsername(username: string): Promise<Account | undefined>;
   /**
-   * 按规范化 username 原子判重并写入：重名返回 false，绝不覆盖旧记录。
-   * id 也须唯一，撞 id 属于生成器/存储故障，应抛错；不能当重名吞掉。
-   * 数据库实现必须用唯一约束，不能把先查再写当作并发保护。
+   * 按规范化 username 与 email 原子判重并写入：冲突返回对应结果，绝不覆盖旧记录。
+   * 两者同时冲突时优先报 username-taken。id 也须唯一，撞 id 属于生成器/存储故障，
+   * 应抛错；不能当重名吞掉。数据库实现必须用唯一约束，不能把先查再写当作并发保护。
    */
-  insert(account: Account): Promise<boolean>;
+  insert(account: Account): Promise<AccountInsertResult>;
   /**
    * 原子地只更新 active 账号的昵称，返回更新后的快照；不存在/停用返回
    * undefined。不能整条覆盖，否则会抹掉并发的停用或密码变更。
    */
   updateDisplayName(id: AccountId, displayName: string): Promise<Account | undefined>;
+  /**
+   * 原子地只更新 active 账号的头像；语义与 updateDisplayName 相同，不能整条覆盖。
+   */
+  updateAvatar(id: AccountId, avatar: string): Promise<Account | undefined>;
 }
 
 export interface SessionStore {

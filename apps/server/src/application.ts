@@ -5,15 +5,16 @@ import type { LiveApplication } from '@ticktale/communication';
 import type { AccountId, GameId, RandomSource, RoomId, Storyteller } from '@ticktale/core';
 import { createInMemoryAccountRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import {
-  accountProfileSchema, liveSnapshotSchema, roomViewSchema, type AccountProfileDto, type ClientRequest, type LiveSnapshotDto,
+  liveAccountProfileSchema as accountProfileSchema, liveSnapshotSchema, liveRoomViewSchema as roomViewSchema, type LiveAccountProfileDto as AccountProfileDto, type LiveClientRequest as ClientRequest, type LiveSnapshotDto,
 } from '@ticktale/protocol';
-import { createGameSession, createInMemoryRoomRepository, createRoomCommandQueue, createRoomManager, type GameSession, type Room, type RoomView } from '@ticktale/room';
+import { createLiveGameSession, createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomCommandQueue, createRoomManager, type LiveGameSession, type Room, type RoomView } from '@ticktale/room';
 import { readSessionCookie } from './cookies.js';
 import { mapGameSnapshot } from './view-mapper.js';
 import { ENABLED_ROLES, LIVE_ROLES } from './roles.js';
 import { createRandomSource } from './random.js';
 import { seedDemoAccounts } from './demo-accounts.js';
 import { createStorytellerBridge } from './application/services/storyteller-bridge.js';
+import { liveProfile } from './live-profile.js';
 
 export interface ApplicationOptions {
   readonly now?: () => number;
@@ -33,14 +34,18 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
     do { code = String(randomInt(100000, 1_000_000)); } while (generatedCodes.has(code));
     generatedCodes.add(code); return code as RoomId;
   };
-  const manager = createRoomManager({ repository, queue, roomId: createRoomCode, now });
-  const accountsRepository = createInMemoryAccountRepository();
-  const sessions = createSessionService({ accounts: accountsRepository, store: createInMemorySessionStore(now), tokens: createSessionTokens(), now });
+  const registry = createOfficialRegistry();
   const passwords = createPasswordHasher();
+  // This explicit demo entry retains keyless browser entry; formal RoomManager
+  // callers still supply and verify their own room keys.
+  const demoRoomKey = 'TicktaleDemoRoom';
+  const manager = createRoomManager({ repository, queue, roomId: createRoomCode, now,
+    keys: passwords, joinThrottle: createInMemoryJoinThrottle(), registry, random, gameId: () => randomUUID() as GameId });
+  const accountsRepository = createInMemoryAccountRepository();
+  const sessions = createSessionService({ accounts: accountsRepository, store: createInMemorySessionStore(), tokens: createSessionTokens(), now });
   const ready = seedDemoAccounts(accountsRepository, passwords, now);
   const accounts = createAccountService({ repository: accountsRepository, passwords, sessions, now, accountId: () => randomUUID() as AccountId });
-  const registry = createOfficialRegistry();
-  const games = new Map<string, GameSession>();
+  const games = new Map<string, LiveGameSession>();
   const listeners = new Set<(roomId: string) => void>();
   const actorId = (actor: AccountProfileDto) => actor.id as AccountId;
   const roomId = (id: string) => id as RoomId;
@@ -63,7 +68,7 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
         const current = await repository.find(id);
         if (!current) return;
         if (game.busy) return;
-        const status = game.lifecycle === 'starting' ? 'starting' : game.lifecycle === 'running' ? 'in-game' : 'finished';
+        const status = game.lifecycle === 'starting' || game.lifecycle === 'running' ? 'playing' : 'finished';
         if (current.status === status) return;
         if (await repository.save({ ...current, status, version: current.version + 1, updatedAt: Math.max(now(), current.updatedAt) }, current.version)) notify(id);
       }).catch(() => {});
@@ -74,7 +79,7 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
       const token = readSessionCookie(cookieHeader);
       if (!token) return undefined;
       const profile = await sessions.resolve(token);
-      return profile ? accountProfileSchema.parse(profile) : undefined;
+      return profile ? accountProfileSchema.parse(liveProfile(profile)) : undefined;
     },
     async snapshot(actor, id): Promise<LiveSnapshotDto> {
       const room = await manager.get(roomId(id), actorId(actor));
@@ -90,7 +95,7 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
         if (request.type === 'room.join') return projectedRoom(await manager.get(id, aid));
         throw { code: 'room-closed' };
       }
-      const session = (): GameSession => {
+      const session = (): LiveGameSession => {
         if (!id || !games.has(id)) throw { code: 'game-not-started' };
         return games.get(id)!;
       };
@@ -99,8 +104,8 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
         case 'session.get': return application.snapshot(actor, request.payload.roomId);
         case 'room.list': return manager.list(aid, request.payload);
         case 'room.get': return projectedRoom(await manager.get(id!, aid));
-        case 'room.create': result = await manager.create(roomActor(actor), { seatCount: 5, memberLimit: 12, ...request.payload }); break;
-        case 'room.join': result = await manager.join(id!, roomActor(actor)); break;
+        case 'room.create': result = await manager.create(roomActor(actor), { seatCount: 5, memberLimit: 12, ...request.payload, roomKey: demoRoomKey }); break;
+        case 'room.join': result = await manager.join(id!, roomActor(actor), demoRoomKey); break;
         case 'room.leave': result = await manager.leave(id!, aid); break;
         case 'room.sit': result = await manager.sit(id!, aid, request.payload.seat); break;
         case 'room.stand': result = await manager.stand(id!, aid); break;
@@ -125,9 +130,9 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
             const seats = request.payload.seats ?? occupied.map((seat, index) => ({ seat, role: roles[index]! }));
             if (seats.length !== 5 || new Set(seats.map(seat => seat.seat)).size !== 5 || new Set(seats.map(seat => seat.role)).size !== 5
               || seats.some(seat => !occupied.includes(seat.seat) || !(ENABLED_ROLES as readonly string[]).includes(seat.role))) throw { code: 'invalid-game' };
-            const starting: Room = { ...room, status: 'starting', version: room.version + 1, updatedAt: Math.max(now(), room.updatedAt) };
+            const starting: Room = { ...room, status: 'playing', version: room.version + 1, updatedAt: Math.max(now(), room.updatedAt) };
             const provider = options.storyteller?.(id!);
-            const game = createGameSession({ room: starting, registry, random, queue, gameId: randomUUID() as GameId, now,
+            const game = createLiveGameSession({ room: starting, registry, random, queue, gameId: randomUUID() as GameId, now,
               ...(provider ? { decideStoryteller: createStorytellerBridge(provider) } : {}),
               onChange: () => { notify(id!); syncStatus(id!); } });
             game.start(aid, seats);

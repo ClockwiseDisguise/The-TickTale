@@ -6,14 +6,18 @@ import { bigint, check, pgTable, text, varchar } from 'drizzle-orm/pg-core';
 export const accounts = pgTable('accounts', {
   id: text('id').$type<AccountId>().primaryKey(),
   username: varchar('username', { length: 32 }).notNull().unique(),
+  email: varchar('email', { length: 254 }).notNull().unique(),
   displayName: text('display_name').notNull(),
+  avatar: text('avatar'),
   passwordHash: text('password_hash').notNull(),
   status: text('status', { enum: ['active', 'disabled'] }).notNull(),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
 }, (table) => [
   check('accounts_id_nonempty', sql`length(${table.id}) > 0`),
   check('accounts_username_canonical', sql`${table.username} ~ '^[a-z][a-z0-9_]{2,31}$'`),
+  check('accounts_email_canonical', sql`${table.email} = lower(${table.email}) and char_length(${table.email}) between 3 and 254`),
   check('accounts_display_name_length', sql`char_length(${table.displayName}) between 1 and 24`),
+  check('accounts_avatar_format', sql`${table.avatar} is null or (${table.avatar} ~ ('^data:image/(png|jpeg|gif|webp)' || chr(59) || 'base64,[A-Za-z0-9+/]+={0,2}$') and char_length(${table.avatar}) <= 2800000)`),
   check('accounts_password_hash_nonempty', sql`length(${table.passwordHash}) > 0`),
   check('accounts_status_valid', sql`${table.status} in ('active', 'disabled')`),
   check('accounts_created_at_safe', sql`${table.createdAt} between 0 and 9007199254740991`),

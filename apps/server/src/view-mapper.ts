@@ -1,5 +1,5 @@
 import { liveDecisionSchema, liveGameSchema, type LiveDecisionDto, type LiveGameDto } from '@ticktale/protocol';
-import type { GameSession, GameSessionSnapshot } from '@ticktale/room';
+import type { LiveGameSession as GameSession, LiveGameSessionSnapshot as GameSessionSnapshot } from '@ticktale/room';
 
 /** Deliberately map the already projected domain view, never the engine state. */
 export function mapGameSnapshot(snapshot: GameSessionSnapshot | ReturnType<GameSession['snapshot']>): LiveGameDto | null {

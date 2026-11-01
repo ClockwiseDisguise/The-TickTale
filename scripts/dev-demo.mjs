@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const serverRequire = createRequire(path.join(root, 'apps/server/package.json'));
 const webRequire = createRequire(path.join(root, 'apps/web/package.json'));
 const children = [
-  spawn(process.execPath, [serverRequire.resolve('tsx/cli'), 'watch', 'src/main.ts'], { cwd: path.join(root, 'apps/server'), stdio: 'inherit', windowsHide: true }),
+  spawn(process.execPath, [serverRequire.resolve('tsx/cli'), 'watch', 'src/live-main.ts'], { cwd: path.join(root, 'apps/server'), stdio: 'inherit', windowsHide: true }),
   spawn(process.execPath, [path.join(path.dirname(webRequire.resolve('vite/package.json')), 'bin/vite.js'), '--host', '127.0.0.1'], { cwd: path.join(root, 'apps/web'), stdio: 'inherit', windowsHide: true }),
 ];
 let stopping = false;

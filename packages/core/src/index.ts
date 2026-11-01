@@ -11,9 +11,11 @@ export type {
   NominationRecord,
 } from './domain/game-state.js';
 export { alivePlayers, findPlayer, isFirstNight } from './domain/game-state.js';
+export type { JsonObject, JsonValue, LogData } from './domain/json.js';
+export { LOG_TYPE_PATTERN } from './log/log-entry.js';
 export type { GameLogEntry, LogSource, LogVisibility } from './log/log-entry.js';
 export type { GameLog, LogEntryInput } from './log/game-log.js';
-export { appendLogEntry, sealLog } from './log/game-log.js';
+export { appendLogEntry, LogEntryError, sealLog } from './log/game-log.js';
 export type { LogViewer, VisibleLogOptions } from './log/log-view.js';
 export { visibleLogEntries } from './log/log-view.js';
 export type {
@@ -74,7 +76,6 @@ export type {
   ChoosePlayerQuestion,
   ChooseRoleQuestion,
   FreeformQuestion,
-  JsonValue,
   PairInformationForm,
   BluffsForm,
   QuestionForm,
@@ -156,6 +157,7 @@ export {
   validateSetup,
 } from './rules/setup.js';
 export type {
+  SetupChoices,
   SetupComposition,
   SetupDeps,
   SetupIssue,
@@ -209,6 +211,8 @@ export type {
   LearnQuery,
   LearnOptions,
   PluginContext,
+  PluginLogPayload,
+  PluginLogScope,
   SelfPlayerRef,
 } from './plugin/plugin-context.js';
 export type {
@@ -232,6 +236,7 @@ export type {
   PublicClaimEvent,
   StatusQueryEvent,
   StatusQueryResponder,
+  SetupTrigger,
   GameVerdict,
   WinCheckEvent,
   WinCheckTrigger,
@@ -239,7 +244,9 @@ export type {
 } from './plugin/hooks.js';
 export type {
   CharacterPlugin,
+  SetupCandidateView,
   SetupModifier,
+  SetupRequirement,
   SetupRule,
 } from './plugin/character-plugin.js';
 export { SETUP_RULES } from './plugin/character-plugin.js';
@@ -280,6 +287,7 @@ export type {
   Command,
   CommandActor,
   CommandType,
+  EndDayCommand,
   EndNominationsCommand,
   EnterDayCommand,
   EnterNightCommand,

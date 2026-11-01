@@ -1,6 +1,6 @@
 import type { Alignment, Team } from '../domain/alignment.js';
 import type { GameId } from '../domain/ids.js';
-import type { SetupScript, SetupSeat } from '../rules/setup.js';
+import type { SetupChoices, SetupScript, SetupSeat } from '../rules/setup.js';
 
 /**
  * 开局设置：房间层在大厅里定好，随 `StartGameRequest` 一起交给引擎。
@@ -37,6 +37,8 @@ export interface StartGameRequest {
   readonly seats: readonly StartGameSeat[];
   /** 教父等可选配置由宿主明确决定后随开局请求提交。 */
   readonly outsiderChoices?: ReadonlyMap<number, number>;
+  /** 角色准备期值选择（酒鬼伪装等）；缺省时由 `onSetup` 现场提问。 */
+  readonly setupChoices?: SetupChoices;
   readonly options: GameOptions;
 }
 

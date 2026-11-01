@@ -71,11 +71,18 @@ export interface GameLogEntry {
   readonly phase: Phase;
   readonly visibility: LogVisibility;
   readonly source: LogSource;
-  /** 条目类型判别符：'learn' / 'death' / 'publicClaim' / 插件自定义…… */
+  /** 条目类型判别符：'learn' / 'death' / 'publicClaim' / 插件自定义……须匹配 `LOG_TYPE_PATTERN`。 */
   readonly type: string;
-  /** 类型自己的载荷。core 不解释内容 —— 与 `LearnQuery` 同一哲学。 */
-  readonly data: Readonly<Record<string, unknown>>;
+  /** 类型自己的载荷。core 不解释内容 —— 与 `LearnQuery` 同一哲学；须为 JSON 值。 */
+  readonly data: LogData;
 }
+
+/** 载荷的取值词汇（core/domain/json.ts）：可 JSON 表示的值。 */
+export type LogData = { readonly [key: string]: JsonValue };
+export type JsonValue =
+  | string | number | boolean | null
+  | readonly JsonValue[]
+  | { readonly [key: string]: JsonValue };
 
 export type LogVisibility =
   | { readonly scope: 'public' }                          // 所有人可见
@@ -92,6 +99,8 @@ export type LogSource =
 - **不存真实时间戳**。core 是确定性领域层（不依赖真实时钟），排序权威是 `seq` + day/phase 快照；界面要展示时间，由服务端在投影/持久化时补。
 - **`source` 不带角色**。公开条目的来源一旦携带 `role`，插件公开行动时就把自己（或被顶替者）的真实角色泄给了所有人。说书人渲染条目时从真相状态补角色即可——说书人本来就看得见真相。
 - **不存夜序 `nightNumber`**。`phase` + `dayNumber` 快照足够 UI 解释"哪一夜"，不提前占坑。
+- **载荷必须是 JSON 值，而不只是可深拷贝**。Date、Map、Set、undefined、BigInt、循环引用都能过 `structuredClone`，却过不了投影交给 protocol 时的 `gameLogEntrySchema`（`z.record(z.string(), z.json())`）；函数、Symbol 连 `structuredClone` 也拒绝。core 用 `LogData`（`domain/json.ts`）把约束前移到写入处的类型层，`LearnQuery` 与 `ctx.log` 的载荷同步收窄；投影仍用 `structuredClone` 深复制这些 JSON 值。
+- **`type` 有共用字符集**。日志 `type` 与 protocol 的 `gameLogTypeSchema` 共用 `^[a-z][A-Za-z0-9_-]{0,63}$`（core 的 `LOG_TYPE_PATTERN`），`appendLogEntry` 在写入处断言、不合规抛 `LogEntryError`。协议对未知 type 放行，但整份视图里只要有一条条目的 type 不合规，投影就过不了校验；插件自定义 type 因此也必须落在这个字符集里。
 - **条目一经追加，即视为对可见范围公开**。过滤层不洗数据（载荷对 core 不透明），所以有一条**写侧纪律**：公开条目的载荷只能装桌上人人都看得到的内容（座位号、声明原文这类），绝不能装真实角色 / 阵营 / 登记裁定。`scope: 'player'` 的条目可以装该玩家的私密信息，`scope: 'storyteller'` 的条目可以装机制细节（如死亡 tags）。这是写入者的责任，先靠 code review 守，将来可在契约层补公开条目的载荷键白名单。
 
 ```ts
@@ -106,8 +115,9 @@ export interface GameLog {
 export interface LogEntryInput {
   readonly source: LogSource;
   readonly visibility: LogVisibility;
+  /** 须匹配 `LOG_TYPE_PATTERN`（与 protocol 的 `gameLogTypeSchema` 同一字符集）。 */
   readonly type: string;
-  readonly data: Readonly<Record<string, unknown>>;
+  readonly data: LogData;
 }
 
 /** 盖 seq / day / phase 戳后追加，返回落好的条目。 */
@@ -126,14 +136,16 @@ export function sealLog(log: GameLog): void;
 | 死亡结算管道阶段 3（`applyDeath` 落实后，含连锁逐条） | `death { seat, tags }` | storyteller | **已具备**：`createDeathResolver` 持有 `state`，直接追加 |
 | 复活落实（`ctx.revive` 背后，`createRevivalActions`） | `revival { seat }` | storyteller | **已具备**：翻面成功才追加；对活人复活是空操作，不落条目 |
 | `learn` 送达点（引擎拼上下文时的包装，见下） | `learn { info }` | player(self) | **已具备**：上下文构建是唯一咽喉点 |
-| 公开声明分发 | `publicClaim { seat, claim }` | public | **已具备**：白天总线在分发前落账 |
+| 公开声明分发 | `publicClaim { seat, claim: PublicClaim }` | public | **已具备**：白天总线在分发前落账 |
 | 提名 / 逐票 / 计票结果 | `nomination { nominator, nominee }`、`vote { voter, nominee, inFavor }`、`voteResult { nominee, votes, result, tied }` | public | **已具备**：`day/nomination.ts` 经总线落提名条目，`day/voting.ts` 在指针定格时逐票落账 |
 | 死亡宣布（黎明宣布夜死、处决即刻） | `deathAnnounced { seat }` | public | **已具备**：处决与连锁由 `day/execution.ts` 逐条落账；黎明、白天命令与终局收场由 `engine/game-loop.ts` 对齐公开生死时补齐 |
 | 复活公开宣布 | `revivalAnnounced { seat }` | public | **已具备**：`engine/game-loop.ts` 在黎明、白天命令与终局收场对齐公开生死时补发 |
 | 处决公告、入夜 / 天亮 | `execution { seat }` 及其余阶段条目 | public | **已具备**：处决公告走白天总线；入夜 / 天亮由 `engine/game-loop.ts` 在迁移完成后落 `dawn` / `dusk` 条目 |
 | 登记裁定（可选） | `registration { ... }` | storyteller | 随 `perception/perceive-resolver.ts` 落地 |
 
-两点设计说明：
+补充说明：
+
+- **日志 `data` 按 `type` 分型，不复用命令 DTO**。`publicClaim` 条目存 `{ seat, claim }`，其中 `roleGuess.guesses[].target` 是 core 的 `PlayerRef { seat, alive }`；网络命令 DTO 只收座位号。协议为此单独提供 `publicClaimLogDataSchema` / `publicClaimLogClaimSchema`，前端不得拿 `publicClaimCommandSchema` 解析日志载荷。插件自定义 type 的载荷仍对协议不透明。
 
 - **死亡双轨**。死亡落实时管道只写一条 storyteller 条目（带机制 tags，说书人实时可见）；玩家的公开"死亡记录"由**宣布动作**另写一条 public 条目——夜里死了人，天亮宣布才对玩家可见。这样"日志显示新死亡"不会把夜里的死讯提前漏给查日志的玩家，与《染·钟楼谜团》"黎明宣布死亡"的信息结构一致。
 - **公开生死投影**。`projectGameView` 按完整日志顺序折叠 `public/deathAnnounced`、`public/revivalAnnounced`，开局座位默认存活；私密 `death` / `revival` 不改变公开标记。公告载荷的座位必须存在，否则抛 `GameProjectionError`。宣布死亡/复活的宿主必须写对应公告，仅改变 `Player.alive` 不会更新公开视图。
@@ -147,6 +159,9 @@ export function sealLog(log: GameLog): void;
 ```ts
 export type PluginLogScope = 'self' | 'public' | 'storyteller';
 
+/** 判别符 + JSON 值字段表，整条原样落进日志的 `data`。`type` 须匹配 `LOG_TYPE_PATTERN`。 */
+export type PluginLogPayload = { readonly type: string; readonly [key: string]: JsonValue };
+
 interface PluginContext<TState extends PluginState = PluginState> {
   // …… 既有成员不变 ……
 
@@ -154,14 +169,12 @@ interface PluginContext<TState extends PluginState = PluginState> {
    * 往对局行动日志写一条。默认只有本人（和说书人）看得到；
    * 要公开必须显式声明，公开载荷不得携带超出桌面公共信息的内容。
    */
-  log(
-    payload: { readonly type: string; readonly [key: string]: unknown },
-    scope?: PluginLogScope,
-  ): Promise<void>;
+  log(payload: PluginLogPayload, scope?: PluginLogScope): Promise<void>;
 }
 ```
 
 - 默认 `'self'`——宿主映射为 `{ scope: 'player', seat: ctx.self.seat }`。契约默认安全：插件随手记一条，不会把只有自己该看的内容漏给全场；要公开（猎手开枪、月之子公开选择）必须显式 `'public'`。
+- `payload.type` 与引擎条目共用字符集 `^[a-z][A-Za-z0-9_-]{0,63}$`；不合规的 type 在 `appendLogEntry` 处抛 `LogEntryError`，不会悄悄产出整份投影都校验不过的日志。
 - 插件不能指定别人的座位：API 形状上就不给越权入口，记录一律以行动者本人身份落账。信任模型与 `kill` 一致（第一方插件可信），但约束写进形状而不是口头约定。
 - `Promise<void>` 与上下文其他动词一致；追加是内存操作，返回即刻已落账。
 - 醉酒/中毒的状态修饰层**不拦截** `log`——`log` 不是能力输出，是行动记录。玩家"以为自己做了"，日志记下的恰是行动者视角的事实（选了谁、发起了什么）；没发生的副作用（静默失败的 `kill`）自然不会有结果条目。
@@ -199,7 +212,7 @@ export function visibleLogEntries(
 4. 旁观者 → `fullTruth: true` 等同说书人视图；否则仅 `public`。`fullTruth` 来自开局设置里的旁观者可见性（ProjectStructure.md §6），由宿主映射进 `LogViewer`——core 只认查看者形状，不认房间角色。
 5. `afterSeq` → 只返回 `seq > afterSeq` 的条目，用于断线恢复与增量拉取（对齐 `communication/reliability/resume.ts` 的"从最后序号恢复"）。
 
-投影集成（首轮已实现）：`core/view/projector.ts` 用 `visibleLogEntries` 过滤后组装视图的 `log` 段，元数据按字段白名单复制、载荷用 `structuredClone` 深复制（载荷须可复制），返回对象不共享权威状态引用。条目的载荷语义不再裁剪，公开信息安全仍取决于写侧纪律。`GameViewer` 的旁观者不接受 `fullTruth` 参数，投影器从 `state.setup` 映射到 `LogViewer`。WS 扇出（`bridge/projection-broadcaster.ts`）仍待接线。
+投影集成（首轮已实现）：`core/view/projector.ts` 用 `visibleLogEntries` 过滤后组装视图的 `log` 段，元数据按字段白名单复制、载荷用 `structuredClone` 深复制（载荷是 `LogData` 限定的 JSON 值），返回对象不共享权威状态引用。条目的载荷语义不再裁剪，公开信息安全仍取决于写侧纪律。`GameViewer` 的旁观者不接受 `fullTruth` 参数，投影器从 `state.setup` 映射到 `LogViewer`。WS 扇出（`bridge/projection-broadcaster.ts`）仍待接线。
 
 `afterSeq` 只过滤输出日志；投影器仍读完整日志重建公开生死。封卷后可见性扩大，若沿用封卷前的游标，会遗漏此前被过滤的旧私密条目；封卷或权限变化后宿主应请求完整快照（不带 `afterSeq`）。
 
@@ -218,6 +231,7 @@ packages/core/
 │  │  ├─ log-entry.ts               # GameLogEntry / LogVisibility / LogSource
 │  │  ├─ game-log.ts                # GameLog 聚合 + appendLogEntry / sealLog
 │  │  └─ log-view.ts                # LogViewer + visibleLogEntries
+│  ├─ domain/json.ts                # JsonValue / LogData：日志载荷的 JSON 词汇
 │  ├─ domain/game-state.ts          # GameState 增 readonly log: GameLog
 │  ├─ plugin/plugin-context.ts      # PluginContext 增 log(payload, scope?)
 │  ├─ death/death-resolver.ts       # 阶段 3 落实死亡后追加 storyteller 条目

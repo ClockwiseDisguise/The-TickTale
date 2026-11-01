@@ -6,7 +6,7 @@ import type { PublicClaim } from '../plugin/hooks.js';
 /**
  * 命令面（Architecture.md §9「引擎命令面与阶段推进」）。
  *
- * 写操作只有这八条：`enterDay` / `enterNight` / `execute` / `nominate` /
+ * 写操作只有这九条：`enterDay` / `endDay` / `enterNight` / `execute` / `nominate` /
  * `endNominations` / `publicClaim` / `storytellerKill` / `forceEnd`。
  * 纯查询与聊天不进命令面；投票也不是独立命令 —— 它由 `nominate` 当场
  * 开立整圈投票决策点完成。开局入口 `start()` 是引擎门面方法，不是命令。
@@ -39,13 +39,26 @@ export interface EnterDayCommand {
   readonly actor: StorytellerActor;
 }
 
-/** 白天结束、进入下一夜。待处决项必须先由 execute 结算；此命令只跑 dusk。 */
+/**
+ * 说书人结束白天。
+ *
+ * 结算当天挂着的待处决项、跑 `execution` 与 `dusk` 检查点、分发 `onDusk`，
+ * 然后把白天标记为已收尾并停在白天 —— 说书人可在此准备入夜，玩家不能
+ * 再提名或公开声明。随后由 `enterNight` 迁移到夜晚并跑夜
+ * （Architecture.md §9-2）。
+ */
+export interface EndDayCommand {
+  readonly type: 'endDay';
+  readonly actor: StorytellerActor;
+}
+
+/** 白天收尾之后进入下一夜。夜晚结算由 game-loop 在迁移后跑。 */
 export interface EnterNightCommand {
   readonly type: 'enterNight';
   readonly actor: StorytellerActor;
 }
 
-/** 说书人独立结算当日待处决项，并立即检查胜负；不推进昼夜。 */
+/** 说书人独立结算待处决项并立即检查胜负，不推进昼夜。 */
 export interface ExecuteCommand {
   readonly type: 'execute';
   readonly actor: StorytellerActor;
@@ -119,6 +132,7 @@ export interface ForceEndCommand {
 /** 首批命令面的完整联合；`type` 是判别符。 */
 export type Command =
   | EnterDayCommand
+  | EndDayCommand
   | EnterNightCommand
   | ExecuteCommand
   | NominateCommand
@@ -151,6 +165,7 @@ interface CommandRule {
  */
 const COMMAND_RULES: Readonly<Record<CommandType, CommandRule>> = {
   enterDay: { actor: 'storyteller', dayOnly: false },
+  endDay: { actor: 'storyteller', dayOnly: true },
   enterNight: { actor: 'storyteller', dayOnly: false },
   execute: { actor: 'storyteller', dayOnly: true },
   nominate: { actor: 'player', dayOnly: true },
@@ -169,9 +184,9 @@ function commandRule(type: CommandType): CommandRule | undefined {
  *
  * 这里只查命令层自己知道的事：`type` 是否在联合内（反序列化来的未知命令
  * 直接拒绝）、对局是否还在进行、操作者有没有资格发这条命令、白天专属命令
- * 是否落在白天，以及 `nominate` 的被提名座位与 `storytellerKill` 的目标
- * 座位是否存在。提名额度、投票门槛、处决是否致死、声明结构等规则由 `day/`
- * 各模块继续校验 —— 命令层不替它们裁断。
+ * 是否落在白天且白天尚未收尾，以及 `nominate` 的被提名座位与
+ * `storytellerKill` 的目标座位是否存在。提名额度、投票门槛、处决是否致死、
+ * 声明结构等规则由 `day/` 各模块继续校验 —— 命令层不替它们裁断。
  *
  * `enterDay` / `enterNight` 的方向与不变量交给 `engine/phase-machine.ts`，
  * 也不在这里重复。
@@ -190,10 +205,17 @@ export function assertCommand(state: GameState, command: Command): void {
     assertPlayer(command.actor, state, command.type);
   }
 
-  if (rule.dayOnly && state.phase !== 'day') {
-    throw new CommandError(
-      `${command.type} can only be dispatched during daytime, got ${state.phase} ${state.dayNumber}`,
-    );
+  if (rule.dayOnly) {
+    if (state.phase !== 'day') {
+      throw new CommandError(
+        `${command.type} can only be dispatched during daytime, got ${state.phase} ${state.dayNumber}`,
+      );
+    }
+    if (state.dayState.dayEnded) {
+      throw new CommandError(
+        `${command.type} cannot be dispatched after the day has ended`,
+      );
+    }
   }
 
   switch (command.type) {
@@ -207,6 +229,7 @@ export function assertCommand(state: GameState, command: Command): void {
       assertForceEndPayload(command);
       return;
     case 'enterDay':
+    case 'endDay':
     case 'enterNight':
     case 'execute':
     case 'endNominations':

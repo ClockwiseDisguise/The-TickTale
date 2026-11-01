@@ -296,6 +296,80 @@ describe('validateGameSetup', () => {
     expect(codes(kit)).toContain('invalid-character-contract');
   });
 
+  it('validates setup requirement choices only when a choices map is supplied', () => {
+    const kit = fixture();
+    kit.modify('townsfolk-1', {
+      requirements: [
+        { id: 'disguise', kind: 'role', prompt: '选择伪装', candidates: () => ['outsider-1'] },
+      ],
+    });
+    const seat = kit.input.players.find((player) => player.role === 'townsfolk-1')!.seat;
+
+    // 不提供 Map：CLI 手玩在发牌阶段回退提问。
+    expect(validateGameSetup(kit.input, kit.registry).ok).toBe(true);
+
+    const missing = validateGameSetup(
+      { ...kit.input, setupChoices: new Map() },
+      kit.registry,
+    );
+    expect(missing.issues.map((issue) => issue.code)).toContain('setup-choice-required');
+
+    const outOfRange = validateGameSetup(
+      { ...kit.input, setupChoices: new Map([[seat, { disguise: 'townsfolk-2' }]]) },
+      kit.registry,
+    );
+    expect(outOfRange.issues.map((issue) => issue.code)).toContain('invalid-setup-choice');
+
+    const undeclared = validateGameSetup(
+      { ...kit.input, setupChoices: new Map([[seat, { other: 'outsider-1' }]]) },
+      kit.registry,
+    );
+    expect(undeclared.issues.map((issue) => issue.code)).toContain('invalid-setup-choice');
+
+    const emptyCandidates = fixture();
+    emptyCandidates.modify('townsfolk-1', {
+      requirements: [
+        { id: 'disguise', kind: 'role', prompt: '选择伪装', candidates: () => [] },
+      ],
+    });
+    expect(validateGameSetup(
+      { ...emptyCandidates.input, setupChoices: new Map() },
+      emptyCandidates.registry,
+    ).issues.map((issue) => issue.code)).toContain('unsatisfiable-setup-requirement');
+
+    const valid = validateGameSetup(
+      { ...kit.input, setupChoices: new Map([[seat, { disguise: 'outsider-1' }]]) },
+      kit.registry,
+    );
+    expect(valid.ok).toBe(true);
+  });
+
+  it('reports a throwing requirement candidate as an invalid character contract', () => {
+    const kit = fixture();
+    kit.modify('townsfolk-1', {
+      requirements: [
+        {
+          id: 'disguise', kind: 'role', prompt: '选择伪装',
+          candidates: () => { throw new Error('boom'); },
+        },
+      ],
+    });
+    const result = validateGameSetup({ ...kit.input, setupChoices: new Map() }, kit.registry);
+    expect(result.issues.map((issue) => issue.code)).toContain('invalid-character-contract');
+    expect(result.issues.find((issue) => issue.code === 'invalid-character-contract')?.message)
+      .toContain('threw');
+  });
+
+  it('rejects choices for a seat that has no assigned role', () => {
+    const kit = fixture();
+    const result = validateGameSetup(
+      { ...kit.input, setupChoices: new Map([[99, { disguise: 'outsider-1' }]]) },
+      kit.registry,
+    );
+    expect(result.issues.map((issue) => issue.code)).toContain('invalid-setup-choice');
+    expect(result.issues.map((issue) => issue.path)).toContain('setup[99].choices');
+  });
+
   it('leaves assignments, ordering and setup metadata unchanged', () => {
     const kit = fixture();
     kit.input.players.reverse();

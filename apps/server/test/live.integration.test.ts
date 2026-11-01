@@ -3,8 +3,8 @@ import { EventEmitter, once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { PROTOCOL_VERSION, clientRequestSchema, serverMessageSchema, type ClientRequest, type LiveDecisionDto, type LiveSnapshotDto, type ServerResponse } from '@ticktale/protocol';
-import { createLiveServer } from '../src/app.js';
+import { PROTOCOL_VERSION, liveClientRequestSchema as clientRequestSchema, liveServerMessageSchema as serverMessageSchema, type LiveClientRequest as ClientRequest, type LiveDecisionDto, type LiveSnapshotDto, type LiveServerResponse as ServerResponse } from '@ticktale/protocol';
+import { createLiveServer } from '../src/live-server.js';
 import { createScriptedStoryteller } from '@ticktale/storyteller';
 
 class BrowserPeer {
@@ -131,7 +131,7 @@ describe('minimal real HTTP + WebSocket game', () => {
     });
     for (let index = 0; index < 6; index++) {
       const credentials = { username: `demo_${index}`, password: 'DemoPassword123!' };
-      const registered = await http('/api/auth/register', undefined, { ...credentials, displayName: index ? `玩家${index}` : '说书人' });
+      const registered = await http('/api/auth/register', undefined, { ...credentials, email: `demo_${index}@qq.com`, displayName: index ? `玩家${index}` : '说书人' });
       expect(registered.status).toBe(201);
       expect(await registered.json()).not.toHaveProperty('passwordHash');
       const loggedIn = await http('/api/auth/login', undefined, credentials);

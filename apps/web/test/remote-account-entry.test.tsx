@@ -57,6 +57,30 @@ it('uses the illustrated login and original lobby/room flow for a real demo acco
   expect(await screen.findByRole('button', { name: '返回房间' })).toBeTruthy();
 });
 
+it('collects a real email for account registration and forwards it without captcha', async () => {
+  const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/auth/register') {
+      expect(JSON.parse(String(init?.body))).toEqual({ username: 'alice', email: 'alice@qq.com', displayName: '爱丽丝', password: 'A long passphrase 2026' });
+      return new Response(JSON.stringify(profile));
+    }
+    if (path === '/api/auth/login') return new Response(JSON.stringify({ profile, expiresAt: Date.now() + 60000 }));
+    if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
+    throw new Error(`Unexpected endpoint ${path}`);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: '立即注册' }));
+  fireEvent.change(screen.getByPlaceholderText('输入用户名'), { target: { value: 'alice' } });
+  fireEvent.change(screen.getByPlaceholderText('希望大家如何称呼你'), { target: { value: '爱丽丝' } });
+  fireEvent.change(screen.getByPlaceholderText('设置登录密码'), { target: { value: 'A long passphrase 2026' } });
+  fireEvent.change(screen.getByPlaceholderText('再次输入密码'), { target: { value: 'A long passphrase 2026' } });
+  expect((screen.getByRole('button', { name: '创建账号' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(screen.getByPlaceholderText('输入常用邮箱'), { target: { value: ' alice@qq.com ' } });
+  fireEvent.click(screen.getByRole('button', { name: '创建账号' }));
+  await screen.findByText('欢迎回来，玩家2');
+  expect(fetcher.mock.calls.slice(0, 2).map(call => call[0])).toEqual(['/api/auth/register', '/api/auth/login']);
+});
+
 it('validates the Cookie before restoring a remote room and never trusts a cached storyteller claim', async () => {
   const cachedProfile = { ...profile, email: '', source: 'remote' };
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: cachedProfile, expiresAt: Date.now() + 60000 }));

@@ -3,6 +3,7 @@ import type { Phase } from './phase.js';
 import type { Player } from './player.js';
 import type { GameLog } from '../log/game-log.js';
 import type { GameVerdict } from '../plugin/hooks.js';
+import type { SetupChoices } from '../rules/game-setup.js';
 
 /** 对局是否还在进行（Architecture.md §9「引擎命令面与阶段推进」第 4 条）。 */
 export type GameStatus = 'running' | 'ended';
@@ -16,6 +17,11 @@ export type GameStatus = 'running' | 'ended';
 export interface GameSetup {
   /** 旁观者可见性：`public` 仅公开信息，`storyteller` 全部真相。 */
   readonly spectatorVisibility: 'public' | 'storyteller';
+  /**
+   * 房间层随开局提交的准备期值选择（按座位）。只供插件读取本座的值；
+   * 投影层不得把它带进 `GameView`。
+   */
+  readonly setupChoices?: SetupChoices;
 }
 
 /**
@@ -45,15 +51,24 @@ export interface NominationRecord {
 /**
  * 白天进行中的权威进度（Architecture.md §9「引擎命令面与阶段推进」第 3 条）。
  *
- * 只装当天还没沉淀进日志的进度：已走完的提名与待处决项。放在 `GameState`
- * 里而不是引擎实例内存，重启重放后白天走到哪一步都还在。进入下一天时清空。
- * 投票进行中的实时票态是会话状态，不在这里（Architecture.md §5）。
+ * 只装当天还没沉淀进日志的进度：已走完的提名、待处决项与收尾标记。放在
+ * `GameState` 里而不是引擎实例内存，重启重放后白天走到哪一步都还在。进入
+ * 下一天时清空。投票进行中的实时票态是会话状态，不在这里（Architecture.md §5）。
  */
 export interface DayState {
   /** 今天的提名记录，按发起顺序。 */
   nominations: NominationRecord[];
   /** 已通过计票、等待处决的座位；没有等待项时为 null。 */
   pendingExecution: number | null;
+  /**
+   * 白天是否已收尾：处决结算与 `onDusk` 都已跑完，等说书人开夜。
+   *
+   * 由 `endDay` 在 `dusk` 检查点之后置位；置位后 `nominate` /
+   * `endNominations` / `publicClaim` / `endDay` 一律拒绝，`enterNight`
+   * 才能把阶段迁移到夜晚。它是说书人准备入夜的那个窗口在状态里的落点
+   * （Architecture.md §9-2）。
+   */
+  dayEnded: boolean;
 }
 
 /**

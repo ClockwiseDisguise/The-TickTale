@@ -54,6 +54,7 @@ function contextBuilder(state: GameState): {
       random: {} as RandomSource,
       choose: {} as ChooseContext,
       state: pluginState,
+      setup: { choices: {} },
       night: {
         insert: () => {},
         suppress: () => {},

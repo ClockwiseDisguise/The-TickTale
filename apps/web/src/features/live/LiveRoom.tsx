@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AccountProfileDto, GameActionDto, LiveSnapshotDto } from '@ticktale/protocol';
+import type { LiveAccountProfileDto, GameActionDto, LiveSnapshotDto } from '@ticktale/protocol';
 import { BookOpen, Users } from 'lucide-react';
 import { SeatRing, RoleIcon } from '../game/StaticPanels';
 import type { Selection } from '../game/StaticPanels';
@@ -10,7 +10,7 @@ import type { LiveRequest } from './client';
 import { assetRole, logText, ringSnapshot, roleName } from './liveView';
 import { LiveDecisionCard } from './LiveDecisionCard';
 
-export function LiveRoom({ roomId, profile, onLobby }: { roomId: string; profile: AccountProfileDto; onLobby(): void }) {
+export function LiveRoom({ roomId, profile, onLobby }: { roomId: string; profile: LiveAccountProfileDto; onLobby(): void }) {
   const [snapshot, setSnapshot] = useState<LiveSnapshotDto | null>(null);
   const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
   const [error, setError] = useState('');

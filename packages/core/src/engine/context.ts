@@ -32,6 +32,7 @@ import type {
   LearnOptions,
   LearnQuery,
   PluginContext,
+  PluginLogPayload,
   PluginLogScope,
   SelfPlayerRef,
 } from '../plugin/plugin-context.js';
@@ -315,6 +316,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       storyteller,
       random,
       state: pluginState,
+      setup: { choices: state.setup.setupChoices?.get(self.seat) ?? {} },
       choose,
       night,
       learn: async (info: LearnQuery, selection?: LearnOptions) => {
@@ -336,10 +338,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
           type: 'learn', data: info,
         });
       },
-      log: async (
-        payload: { readonly type: string; readonly [key: string]: unknown },
-        scope: PluginLogScope = 'self',
-      ) => {
+      log: async (payload: PluginLogPayload, scope: PluginLogScope = 'self') => {
         appendLogEntry(state, {
           source: { actor: 'plugin', seat: self.seat },
           visibility: visibilityFor(scope, self.seat),

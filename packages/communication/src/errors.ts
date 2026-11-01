@@ -1,4 +1,4 @@
-import { apiErrorCodeSchema, type ApiError, type ApiErrorCode } from '@ticktale/protocol';
+import { liveApiErrorCodeSchema as apiErrorCodeSchema, type LiveApiError as ApiError, type LiveApiErrorCode as ApiErrorCode } from '@ticktale/protocol';
 
 const messages: Partial<Record<ApiErrorCode, string>> = {
   'invalid-request': '请求格式无效', unauthenticated: '请重新登录', forbidden: '没有权限执行此操作',
@@ -6,6 +6,7 @@ const messages: Partial<Record<ApiErrorCode, string>> = {
   'invalid-username': '用户名须为 3 至 32 位小写字母、数字或下划线，以字母开头',
   'invalid-display-name': '昵称格式无效', 'invalid-password': '密码须为 15 至 128 位',
   'username-taken': '用户名已被使用', 'account-unavailable': '账号不可用',
+  'invalid-email': '邮箱格式或服务商无效', 'email-taken': '邮箱已被使用',
   'room-not-found': '房间不存在', 'room-closed': '房间当前不允许此操作', 'not-member': '请先加入房间',
   'room-full': '房间已满', banned: '无法加入此房间', 'invalid-seat': '座位无效', 'seat-occupied': '座位已有人',
   'role-conflict': '说书人不能占玩家座位', 'must-transfer-host': '请先转让房主',

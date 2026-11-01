@@ -27,7 +27,7 @@ function players(...seats: number[]) {
 }
 
 describe('pointer voting', () => {
-  it('opens every eligible seat at once, clockwise after the nominee with the nominee last', async () => {
+  it('opens every eligible seat at once, in clockwise pointer order from the seat after the nominee', async () => {
     const state = testState('day', 1, players(1, 2, 3, 4));
     const kit = makeDayKit(state, []);
 

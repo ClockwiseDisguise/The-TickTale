@@ -9,7 +9,7 @@ export function pairInformationSchema(
   players: readonly PlayerRef[],
 ): QuestionSchema<LearnQuery> {
   return {
-    parse(value) {
+    parse(value): LearnQuery {
       const info = validateFakeInfo(value);
       if (form.allowNone && form.noneType && info.type === form.noneType) {
         return { type: form.noneType };

@@ -8,6 +8,10 @@
 
 ## 0. 首轮开发进度（2026-11-01）
 
+**合入最新 main 后的入口约定**：正式账号服务保留 `apps/server/src/app.ts` 与 `main.ts`，继续提供验证码、邮箱、头像与持久化能力。联机 prototype 使用 `live-server.ts` 与 `live-main.ts`，通过 `pnpm dev:demo` 启动；它使用独立的 `live*` 网络契约和 `room/live-game-session.ts`，不替换正式 `GameSession`、房间准备和生命周期接口。`pnpm dev:server` 启动的是正式账号服务，不是 prototype 的房间/WS 服务。prototype 注册现已要求真实邮箱并沿用 accounts 校验，六个内置演示账号继续可直接登录。
+
+主线的 `endDay` / `enterNight` 拆分保留；联机适配器在独立处决后先完成 `endDay`，再推进 `enterNight`，若黄昏已终局则停止。身份认知由引擎 `onDealt` 接收，避免把酒鬼等角色的真实身份当作发牌身份。
+
 以下第 1 节保留制定路线时的代码基线。首轮已新增 `packages/storyteller` 脚本适配器、服务端决策桥和 `room` 控制面；以真实 HTTP/WS 验证脚本完成三伪装、正常信息与醉毒假信息的首夜裁决，玩家仍自行回答目标选择。
 
 `createLiveServer({ storyteller: roomId => provider })` 可注入每局独立的 `Storyteller` 实现。默认仍由人类裁决；配置 provider 后，监督者通过 WS `storyteller.control` 请求 `{roomId, mode: 'automated'}` 启用，或以 `mode: 'human'` 接回原待决策。未配置适配器时拒绝自动模式。当前监督者沿用开局时的人类说书人，不支持游戏中转交给另一位人类成员。

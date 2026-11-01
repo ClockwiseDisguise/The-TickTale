@@ -7,6 +7,9 @@ import {
 } from '@ticktale/core';
 import { imp } from './demons/imp.js';
 import { poisoner } from './minions/poisoner.js';
+import { drunk } from './outsiders/drunk.js';
+import { empath } from './townsfolk/empath.js';
+import { fortuneTeller } from './townsfolk/fortune-teller.js';
 import { investigator } from './townsfolk/investigator.js';
 import { librarian } from './townsfolk/librarian.js';
 import { washerwoman } from './townsfolk/washerwoman.js';
@@ -53,6 +56,9 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   washerwoman,
   librarian,
   investigator,
+  empath,
+  fortuneTeller,
+  drunk,
   poisoner,
   imp,
 ]);

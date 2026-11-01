@@ -26,15 +26,23 @@ export function createAccountTestKit() {
       return record && { ...record };
     },
     async insert(account) {
-      if ([...accountRows.values()].some((record) => record.username === account.username)) return false;
+      if ([...accountRows.values()].some((record) => record.username === account.username)) return 'username-taken';
+      if ([...accountRows.values()].some((record) => record.email === account.email)) return 'email-taken';
       if (accountRows.has(account.id)) throw new Error('account id collision');
       accountRows.set(account.id, { ...account });
-      return true;
+      return 'inserted';
     },
     async updateDisplayName(id, displayName) {
       const record = accountRows.get(id);
       if (!record || record.status !== 'active') return undefined;
       const updated = { ...record, displayName };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
+    async updateAvatar(id, avatar) {
+      const record = accountRows.get(id);
+      if (!record || record.status !== 'active') return undefined;
+      const updated = { ...record, avatar };
       accountRows.set(id, updated);
       return { ...updated };
     },
@@ -74,7 +82,9 @@ export function createAccountTestKit() {
       const record: Account = {
         id: accountId,
         username: 'alice',
+        email: 'alice@gmail.com',
         displayName: '爱丽丝',
+        avatar: null,
         passwordHash: 'unused-by-session-tests',
         status: 'active',
         createdAt: 1000,

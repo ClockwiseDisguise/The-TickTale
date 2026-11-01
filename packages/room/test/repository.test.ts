@@ -1,11 +1,26 @@
-import type { AccountId, RoomId } from '@ticktale/core';
+import type { AccountId, RoleId, RoomId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
-import { createInMemoryRoomRepository, createRoomManager } from '../src/index.js';
+import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager } from '../src/index.js';
+import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher } from './test-kit.js';
+
+const ROOM_KEY = 'Night-26';
 
 async function fixture() {
   const source = createInMemoryRoomRepository();
-  const manager = createRoomManager({ repository: source, now: () => 1000, roomId: () => 'room' as RoomId });
-  const view = await manager.create({ accountId: 'host' as AccountId, displayName: '房主' }, { title: '房间' });
+  const manager = createRoomManager({
+    repository: source,
+    now: () => 1000,
+    roomId: () => '100001' as RoomId,
+    keys: createTestRoomKeyHasher(),
+    joinThrottle: createInMemoryJoinThrottle(),
+    registry: createTestRegistry(),
+    random: createTestRandom(),
+    gameId: createTestGameIds(),
+  });
+  const view = await manager.create(
+    { accountId: 'host' as AccountId, displayName: '房主' },
+    { title: '房间', roomKey: ROOM_KEY },
+  );
   return (await source.find(view.id))!;
 }
 
@@ -48,5 +63,15 @@ describe('in-memory room repository', () => {
       await expect(repository.save({ ...room, version }, 0)).rejects.toMatchObject({ code: 'invalid-configuration' });
     }
     expect(await repository.find(room.id)).toEqual(room);
+  });
+
+  it('deep-copies role preset choices at the storage boundary', async () => {
+    const repository = createInMemoryRoomRepository();
+    const room = await fixture();
+    room.rolePresets = [{ seat: 1, role: 'drunk' as RoleId, choices: { disguise: 'monk' as RoleId } }];
+    await repository.insert(room);
+
+    (room.rolePresets[0]!.choices as Record<string, RoleId>).disguise = 'investigator' as RoleId;
+    expect((await repository.find(room.id))?.rolePresets[0]?.choices).toEqual({ disguise: 'monk' });
   });
 });

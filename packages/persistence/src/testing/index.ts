@@ -1,16 +1,11 @@
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import type { PgliteDatabase } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
-import { migrationsFolder } from '../postgres/migrate.js';
-import * as schema from '../postgres/schema/index.js';
+import { createPgliteDatabase, migratePgliteDatabase } from '../pglite.js';
+import type { PgliteSchemaDatabase } from '../pglite.js';
 
 /** 每次创建独立的内存 PostgreSQL 实例；调用方负责在测试结束时关闭 client。 */
 export async function createPgliteTestDatabase() {
-  const client = new PGlite();
-  const db = drizzle(client, { schema });
+  const { client, db } = createPgliteDatabase();
   try {
-    await migratePgliteTestDatabase(db);
+    await migratePgliteDatabase(db);
     return { client, db };
   } catch (error) {
     await client.close();
@@ -18,6 +13,6 @@ export async function createPgliteTestDatabase() {
   }
 }
 
-export async function migratePgliteTestDatabase(db: PgliteDatabase<typeof schema>): Promise<void> {
-  await migrate(db, { migrationsFolder });
+export async function migratePgliteTestDatabase(db: PgliteSchemaDatabase): Promise<void> {
+  await migratePgliteDatabase(db);
 }

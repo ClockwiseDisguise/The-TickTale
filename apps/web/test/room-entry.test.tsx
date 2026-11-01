@@ -26,7 +26,7 @@ it('keeps the lobby visible until the actual room module is ready, then enters w
   expect(screen.getByRole('button', { name: '体验说书人 · 首夜' })).toBe(enter);
   expect(location.hash).toBe('#lobby');
   expect(screen.queryByText('正在打开钟楼…')).toBeNull();
-  await act(async () => { roomModule.release(); });
+  await act(async () => { roomModule.release(); await vi.dynamicImportSettled(); });
   await waitFor(() => expect(screen.getByRole('heading', { name: '鸦影镇 · 今夜无眠' })).toBeTruthy());
   expect(location.hash).toBe('#room/731204');
   expect(screen.queryByText('正在进入房间…')).toBeNull();

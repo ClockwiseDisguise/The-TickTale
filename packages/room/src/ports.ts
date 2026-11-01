@@ -1,4 +1,4 @@
-import type { RoomId } from '@ticktale/core';
+import type { AccountId, RoomId } from '@ticktale/core';
 import type { Room } from './room.js';
 
 /**
@@ -16,4 +16,34 @@ export interface RoomRepository {
    * 新记录 version 必须恰好 +1；不存在/版本不符返回 false，不能先查再无条件写。
    */
   save(room: Room, expectedVersion: number): Promise<boolean>;
+}
+
+/**
+ * 房间密钥只存不可逆摘要；宿主注入 Argon2id（复用 accounts 的
+ * `PasswordHasher`），本包不自己决定散列参数。
+ */
+export interface RoomKeyHasher {
+  hash(key: string): Promise<string>;
+  verify(key: string, encoded: string): Promise<boolean>;
+}
+
+/**
+ * 同一账号对同一房间的密钥尝试额度。多节点部署时必须换成共享存储，
+ * 进程内实现只服务单节点；计数与冷却时间都以传入的 now 为准。
+ *
+ * 调用方必须在验证密钥之前 `reserve`，让并发进行中的尝试也占用上限；
+ * 否则同时到达的请求会先一起通过检查、再一起执行散列，单窗口次数不受控。
+ * 预留必须有租约：实现要在预留超过一段有限时间仍未 `recordFailure` / `reset`
+ * 时回收额度，否则调用方中断会永久占用额度并泄漏计数条目。
+ */
+export interface JoinThrottle {
+  /**
+   * 预留一次密钥尝试。0 表示已占用额度、可以继续验证；非 0 表示当前不允许，
+   * 值为建议的重试毫秒数（仍在冷却，或并发额度已被占满）。
+   */
+  reserve(roomId: RoomId, accountId: AccountId, now: number): Promise<number>;
+  /** 结束一次预留并记一次密钥错误；返回触发冷却后的剩余毫秒数（0 表示未锁定）。 */
+  recordFailure(roomId: RoomId, accountId: AccountId, now: number): Promise<number>;
+  /** 结束一次预留并清除连续失败计数：密钥正确，或验证因基础设施故障中止。 */
+  reset(roomId: RoomId, accountId: AccountId): Promise<void>;
 }

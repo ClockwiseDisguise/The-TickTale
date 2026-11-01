@@ -1,7 +1,55 @@
-import { createLiveServer } from './app.js';
+import { createServer } from 'node:http';
+import { createApp } from './app.js';
+import { createCaptchaService } from './captcha/captcha-service.js';
+import { createAccountContainer } from './composition/container.js';
+import { readServerConfig } from './config/env.js';
+import { consoleLogger } from './logger.js';
 
-const port = Number(process.env.PORT ?? 8787);
-if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535');
-const server = createLiveServer({ secureCookies: process.env.SECURE_COOKIES === 'true' });
-server.listen(port, process.env.HOST ?? '127.0.0.1', () => { console.log(`TickTale demo listening on http://${process.env.HOST ?? '127.0.0.1'}:${port}`); });
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { server.closeAllConnections(); server.close(); });
+async function main(): Promise<void> {
+  const config = readServerConfig();
+  const container = await createAccountContainer(config, consoleLogger);
+  const server = createServer(createApp({
+    storage: container.storage,
+    cookieName: config.cookieName,
+    secureCookies: config.secureCookies,
+    corsOrigins: config.corsOrigins,
+    bodyLimitBytes: config.bodyLimitBytes,
+    avatarBodyLimitBytes: config.avatarBodyLimitBytes,
+    authRateLimit: config.authRateLimit,
+    accounts: container.accounts,
+    sessions: container.sessions,
+    captcha: createCaptchaService(),
+    logger: consoleLogger,
+  }));
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(config.port, config.host, () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+  consoleLogger.info(`ticktale server listening on http://${config.host}:${config.port} (${container.storage})`);
+
+  let stopping = false;
+  const shutdown = (signal: string): void => {
+    if (stopping) return;
+    stopping = true;
+    consoleLogger.info(`received ${signal}, shutting down`);
+    const deadline = setTimeout(() => process.exit(1), 10_000);
+    deadline.unref();
+    server.close(() => {
+      void container.close().then(
+        () => { clearTimeout(deadline); process.exit(0); },
+        (error: unknown) => { consoleLogger.error('failed to close storage', error); process.exit(1); },
+      );
+    });
+  };
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}
+
+void main().catch((error: unknown) => {
+  consoleLogger.error('ticktale server failed to start', error);
+  process.exitCode = 1;
+});

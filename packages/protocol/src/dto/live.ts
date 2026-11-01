@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { accountProfileSchema } from './account.js';
-import { roomViewSchema, seatSchema } from './room.js';
+import { accountProfileSchema } from './live-account.js';
+import { roomViewSchema, seatSchema } from './live-room.js';
 import { identifierSchema, sequenceSchema, timestampSchema } from '../schemas/common.js';
 
 export const liveRoleSchema = z.strictObject({

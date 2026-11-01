@@ -1,4 +1,4 @@
-import type { AccountProfileDto, LiveLogDto, LiveRoleDto, LiveSnapshotDto } from '@ticktale/protocol';
+import type { LiveAccountProfileDto, LiveLogDto, LiveRoleDto, LiveSnapshotDto } from '@ticktale/protocol';
 import type { RoomSnapshot, Seat } from '../game/model';
 import { roleById } from '../game/catalog';
 
@@ -16,7 +16,7 @@ export function projectedSeats(snapshot: LiveSnapshotDto): Seat[] {
 }
 
 /** Display adapter only. Every role, life state, ballot and choice originates in the server projection. */
-export function ringSnapshot(snapshot: LiveSnapshotDto, profile: AccountProfileDto): RoomSnapshot {
+export function ringSnapshot(snapshot: LiveSnapshotDto, profile: LiveAccountProfileDto): RoomSnapshot {
   const game = snapshot.game;
   const host = snapshot.room.storytellerId === profile.id;
   const voting = game?.voting;

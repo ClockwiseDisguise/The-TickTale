@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { identifierSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
+import { identifierSchema, roomCodeSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 
 export const spectatorVisibilitySchema = z.enum(['public', 'storyteller']);
 export const seatSchema = z.number().int().min(1).max(20);
@@ -11,11 +11,11 @@ export const roomMemberSchema = z.strictObject({
   joinedAt: timestampSchema,
 });
 
-/** 首轮只传大厅状态；真实角色、游戏真相和房间黑名单均不在网络投影内。 */
+/** 大厅与对局状态的公开投影；真实角色、游戏真相和房间黑名单均不在网络投影内。 */
 export const roomViewSchema = z.strictObject({
-  id: identifierSchema,
+  id: roomCodeSchema,
   title: visibleTextSchema(64),
-  status: z.enum(['lobby', 'starting', 'in-game', 'finished', 'closed']),
+  status: z.enum(['lobby', 'playing', 'finished', 'closed']),
   hostId: identifierSchema,
   storytellerId: identifierSchema,
   seatCount: seatSchema,
@@ -39,7 +39,7 @@ export const roomViewSchema = z.strictObject({
 });
 
 export const roomSummarySchema = z.strictObject({
-  id: identifierSchema,
+  id: roomCodeSchema,
   title: visibleTextSchema(64),
   memberCount: z.number().int().min(1).max(64),
   memberLimit: memberLimitSchema,

@@ -4,6 +4,7 @@ import type { DeathResolver } from '../death/death-resolver.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import { UNLIMITED_VOTES } from '../domain/player.js';
+import type { PlayerKnownIdentity } from '../view/player-view.js';
 import type { NightScheduler } from '../night/night-scheduler.js';
 import type { GameVerdict } from '../plugin/hooks.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
@@ -65,13 +66,22 @@ export interface GameEngineDeps {
   /** 一局一个的决策等待管道；由房间层持有并绑定通信层。 */
   readonly gateway: DecisionGateway;
   readonly random: RandomSource;
+  /**
+   * 发牌完成、首夜开始前回调一次：座位 → 该玩家应当看到的身份。
+   *
+   * 普通角色是真实角色与阵营；`hooks.onSetup` 返回覆盖值的角色（酒鬼等）
+   * 用覆盖值。宿主据此在首夜任何投影之前更新已送达身份 —— 角色分发在
+   * 发牌阶段就已完成，不拖到首夜行动里。
+   */
+  readonly onDealt?: (identities: ReadonlyMap<number, PlayerKnownIdentity>) => void;
 }
 
 /**
  * 一局游戏的唯一门面（Architecture.md §9「引擎门面」）。
  *
  * - `start(request)` 校验开局配置、构造权威状态与按座位的插件状态容器，
- *   接上死亡管道、上下文工厂与主循环，然后跑完首夜。首夜跑完才算开局；
+ *   接上死亡管道、上下文工厂与主循环，然后发牌（跑各角色的 `onSetup` 并
+ *   经 `onDealt` 交付认知身份），最后跑完首夜。首夜跑完才算开局；
  *   首夜抛错时引擎标记失败、封网关，不可重开。
  * - `dispatch(command)` 是命令的唯一入口：先过 `assertCommand`，再交给
  *   主循环执行。首夜未跑完或开局已失败时拒绝。
@@ -85,8 +95,9 @@ export interface GameEngineDeps {
 export interface GameEngine {
   readonly state: GameState;
   /**
-   * 开局入口：只在第一次调用时有效，负责初始化并跑完首夜。首夜失败后
-   * 引擎作废，重开须由房间层新建引擎与网关。
+   * 开局入口：只在第一次调用时有效，负责初始化、发牌并跑完首夜。
+   * 发牌期间（含说书人挑选认知伪装）`onDealt` 已交付身份，随后才进入
+   * 首夜行动。首夜失败后引擎作废，重开须由房间层新建引擎与网关。
    */
   start(request: StartGameRequest): Promise<GameLoopResult>;
   dispatch(command: Command): Promise<CommandResult>;
@@ -178,6 +189,8 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     current = { state: created, loop: gameLoop };
     lifecycle = 'starting';
     try {
+      const identities = await dealIdentities(created, registry, contexts.buildContext);
+      deps.onDealt?.(identities);
       const result = await gameLoop.start();
       lifecycle = 'running';
       return result;
@@ -203,6 +216,9 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     switch (command.type) {
       case 'enterDay':
         result = await started.loop.enterDay();
+        break;
+      case 'endDay':
+        result = await started.loop.endDay();
         break;
       case 'enterNight':
         result = await started.loop.enterNight();
@@ -261,6 +277,34 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
 }
 
 /**
+ * 发牌：按座位序跑各角色的 `onSetup`，把返回的认知身份与默认真相收成
+ * 一张表。说书人决策在这里同步等待 —— 发牌没完成不会进入首夜行动。
+ */
+async function dealIdentities(
+  state: GameState,
+  registry: CharacterRegistry,
+  buildContext: ContextFactory['buildContext'],
+): Promise<ReadonlyMap<number, PlayerKnownIdentity>> {
+  const identities = new Map<number, PlayerKnownIdentity>();
+  for (const player of state.players) {
+    const plugin = registry.get(player.role);
+    if (!plugin) {
+      throw new GameEngineError(
+        `role ${player.role} of seat ${player.seat} is not registered`,
+      );
+    }
+    const known = plugin.hooks.onSetup
+      ? await plugin.hooks.onSetup(buildContext(player))
+      : undefined;
+    identities.set(
+      player.seat,
+      known ?? { role: player.role, alignment: player.alignment },
+    );
+  }
+  return identities;
+}
+
+/**
  * 校验开局配置并构造权威状态（Architecture.md §9-2 / game-options.ts）。
  *
  * 房间层负责角色预设与分发，这里只做一次性校验：`StartGameRequest` 的
@@ -277,6 +321,7 @@ function createInitialState(
       script: request.script,
       seats: request.seats,
       outsiderChoices: request.outsiderChoices,
+      setupChoices: request.setupChoices,
     },
     { registry },
   );
@@ -298,12 +343,15 @@ function createInitialState(
   return {
     gameId: request.gameId,
     players,
-    setup: { spectatorVisibility: request.options.spectatorVisibility },
+    setup: {
+      spectatorVisibility: request.options.spectatorVisibility,
+      ...(request.setupChoices ? { setupChoices: request.setupChoices } : {}),
+    },
     phase: 'night',
     dayNumber: 0,
     status: 'running',
     verdict: null,
-    dayState: { nominations: [], pendingExecution: null },
+    dayState: { nominations: [], pendingExecution: null, dayEnded: false },
     log: { entries: [], sealed: false },
   };
 }

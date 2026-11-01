@@ -1,7 +1,76 @@
-import type { AccountId, RoomId } from '@ticktale/core';
+import type { AccountId, RoleId, RoomId } from '@ticktale/core';
 
 export type SpectatorVisibility = 'public' | 'storyteller';
-export type RoomState = 'lobby' | 'starting' | 'in-game' | 'finished' | 'closed';
+export type RoomState = 'lobby' | 'playing' | 'finished' | 'closed';
+
+/**
+ * 房间选定的剧本。`id` / `name` 供展示，`roles` 与人数范围原样交给 core
+ * 的开局校验；剧本里的角色允许尚未实现（core 只要求实际入座的角色已注册）。
+ */
+export interface RoomScript {
+  readonly id: string;
+  readonly name: string;
+  readonly roles: readonly RoleId[];
+  readonly minPlayers: number;
+  readonly maxPlayers: number;
+}
+
+/** 说书人给某个座位预设的角色；只在配置面板里可见，不进公开投影。 */
+export interface RoomRolePreset {
+  readonly seat: number;
+  readonly role: RoleId;
+  /** 角色 `setup.requirements` 的值，按 requirement id 保存。 */
+  readonly choices?: Readonly<Record<string, RoleId>>;
+}
+
+/** 说书人配置面板里的单个准备期选择器。 */
+export interface RoomSetupRequirementView {
+  readonly id: string;
+  readonly prompt: string;
+  readonly candidates: readonly RoleId[];
+  readonly value?: RoleId;
+}
+
+/** 预设角色加角色声明的选择器；候选与当前值只说书人可见。 */
+export interface RoomRolePresetView {
+  readonly seat: number;
+  readonly role: RoleId;
+  readonly choices?: Readonly<Record<string, RoleId>>;
+  readonly requirements: readonly RoomSetupRequirementView[];
+}
+
+/** 尚未完成的准备期选择；只说书人可见，不携带候选。 */
+export interface RoomPendingChoice {
+  readonly seat: number;
+  readonly requirementId: string;
+  readonly prompt: string;
+}
+
+/**
+ * 准备进度聚合。所有成员可见，只含布尔值与总开关；逐座角色与待办选择
+ * 在 `RoomConfigurationView`（说书人专用）。
+ */
+export interface RoomStartReadiness {
+  readonly scriptSelected: boolean;
+  readonly seatCountInRange: boolean;
+  readonly allSeatsOccupied: boolean;
+  readonly allSeatsPreset: boolean;
+  readonly assignmentValid: boolean;
+  readonly canStart: boolean;
+}
+
+/** 所有成员可见的准备快照：剧本是公开信息，角色预设与待办选择不在其中。 */
+export interface RoomSetupView {
+  readonly script: RoomScript | null;
+  readonly seatCount: number;
+  readonly readiness: RoomStartReadiness;
+}
+
+/** 说书人专用快照：逐座角色预设、选择器与待办选择。 */
+export interface RoomConfigurationView extends RoomSetupView {
+  readonly rolePresets: readonly RoomRolePresetView[];
+  readonly pendingChoices: readonly RoomPendingChoice[];
+}
 
 /** 已认证宿主提供的身份快照；不得从客户端请求体原样构造。 */
 export interface RoomActor {
@@ -17,7 +86,8 @@ export interface RoomMember extends RoomActor {
 
 /**
  * 服务端房间记录。房主和说书人是独立身份标记，不与“玩家/旁观者”拼成单一枚举。
- * 首轮只管开局前大厅；不把尚未实现的 GameSession 塞进记录冒充运行中的对局。
+ * `script` 与 `rolePresets` 是准备阶段配置：剧本公开，预设角色只说书人可见。
+ * 开局后座位、剧本与预设一起冻结，房间只再迁移到 `finished`。
  */
 export interface Room {
   readonly id: RoomId;
@@ -25,9 +95,13 @@ export interface Room {
   status: RoomState;
   hostId: AccountId;
   storytellerId: AccountId;
-  readonly seatCount: number;
+  seatCount: number;
   readonly memberLimit: number;
   spectatorVisibility: SpectatorVisibility;
+  /** 加入密钥的不可逆摘要；明文不落库，也绝不出现在 RoomView。 */
+  readonly keyHash: string;
+  script: RoomScript | null;
+  rolePresets: RoomRolePreset[];
   members: RoomMember[];
   bannedAccountIds: AccountId[];
   version: number;
@@ -62,7 +136,16 @@ export interface RoomSummary {
 
 /** 存储边界复制可变容器；修改草稿不能提前污染已提交状态。 */
 export function cloneRoom(room: Room): Room {
-  return { ...room, members: room.members.map((member) => ({ ...member })), bannedAccountIds: [...room.bannedAccountIds] };
+  return {
+    ...room,
+    script: room.script ? { ...room.script, roles: [...room.script.roles] } : null,
+    rolePresets: room.rolePresets.map((preset) => ({
+      ...preset,
+      ...(preset.choices ? { choices: { ...preset.choices } } : {}),
+    })),
+    members: room.members.map((member) => ({ ...member })),
+    bannedAccountIds: [...room.bannedAccountIds],
+  };
 }
 
 /** 逐字段投影；将来 Room/RoomMember 加私有属性时，也不会沿对象展开流入网络。 */

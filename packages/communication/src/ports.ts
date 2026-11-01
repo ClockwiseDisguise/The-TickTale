@@ -1,4 +1,4 @@
-import type { AccountProfileDto, ClientRequest, LiveSnapshotDto } from '@ticktale/protocol';
+import type { LiveAccountProfileDto as AccountProfileDto, LiveClientRequest as ClientRequest, LiveSnapshotDto } from '@ticktale/protocol';
 
 /** Authentication and projection belong to the application, never to the socket. */
 export interface LiveApplication {
