@@ -21,6 +21,13 @@ export type {
 export { imp } from './demons/imp.js';
 export { poisoner } from './minions/poisoner.js';
 export { drunk, DRUNK_DISGUISE_LOG_TYPE } from './outsiders/drunk.js';
+export { empath, livingNeighbors } from './townsfolk/empath.js';
+export type { EvilNeighborCountInfo } from './townsfolk/empath.js';
+export {
+  fortuneTeller,
+  FORTUNE_TELLER_RED_HERRING_LOG_TYPE,
+} from './townsfolk/fortune-teller.js';
+export type { DemonAmongTwoInfo } from './townsfolk/fortune-teller.js';
 export { investigator } from './townsfolk/investigator.js';
 export { librarian } from './townsfolk/librarian.js';
 export { washerwoman } from './townsfolk/washerwoman.js';

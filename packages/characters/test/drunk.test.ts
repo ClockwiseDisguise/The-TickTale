@@ -22,6 +22,7 @@ import {
   createCharacterRegistry,
   DRUNK_DISGUISE_LOG_TYPE,
   drunk,
+  empath,
   investigator,
   librarian,
   officialCharacters,
@@ -156,6 +157,8 @@ describe('酒鬼', () => {
     expect(harness.decided[0]?.type).toBe('chooseRole');
     expect(harness.decided[0]?.candidates?.map((role) => role.id)).toEqual([
       'investigator',
+      'empath',
+      'fortuneteller',
     ]);
     expect(harness.state.drunk).toEqual({ disguise: 'investigator' });
     expect(harness.logs).toEqual([
@@ -207,8 +210,10 @@ describe('酒鬼', () => {
         [2, 'washerwoman'],
         [3, 'librarian'],
         [4, 'investigator'],
-        [5, 'poisoner'],
-        [6, 'imp'],
+        [5, 'empath'],
+        [6, 'fortuneteller'],
+        [7, 'poisoner'],
+        [8, 'imp'],
       ],
       disguise: 'librarian',
     });
@@ -221,11 +226,36 @@ describe('酒鬼', () => {
       'washerwoman',
       'librarian',
       'investigator',
+      'empath',
+      'fortuneteller',
     ]);
     expect(harness.state.drunk).toMatchObject({ disguise: 'librarian' });
     expect(harness.inserted).toEqual([
       { action: librarian.hooks.onFirstNight, order: librarian.firstNightOrder },
     ]);
+  });
+
+  it('伪装共情者时按 248 补插共情者的首夜行动', async () => {
+    const harness = makeHarness({
+      selfSeat: 1,
+      roles: [
+        [1, 'drunk'],
+        [2, 'washerwoman'],
+        [3, 'librarian'],
+        [4, 'investigator'],
+        [5, 'poisoner'],
+        [6, 'imp'],
+      ],
+      disguise: 'empath',
+    });
+
+    await drunk.hooks.onSetup!(harness.ctx);
+    await drunk.hooks.onFirstNight!(harness.ctx);
+
+    expect(harness.inserted).toEqual([
+      { action: empath.hooks.onFirstNight, order: empath.firstNightOrder },
+    ]);
+    expect(empath.firstNightOrder).toBe(248);
   });
 
   it('重复触发不叠加第二层醉酒，能力失效时幂等摘层', async () => {

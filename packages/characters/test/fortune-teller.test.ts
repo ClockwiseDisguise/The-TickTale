@@ -1,0 +1,280 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createGameEngine,
+  type Alignment,
+  type GameId,
+  type LearnQuery,
+  type NightContext,
+  type PlayerRef,
+  type PluginLogPayload,
+  type PluginLogScope,
+  type RandomSource,
+  type RoleId,
+  type StartGameRequest,
+  type Team,
+} from '@ticktale/core';
+import { createStubDecisionGateway } from '@ticktale/core/testing';
+import {
+  createCharacterRegistry,
+  fortuneTeller,
+  FORTUNE_TELLER_RED_HERRING_LOG_TYPE,
+  officialCharacters,
+} from '../src/index.js';
+
+interface PlayerSpec {
+  readonly seat: number;
+  readonly role: RoleId;
+  readonly team: Team;
+  readonly alive?: boolean;
+  /** 覆盖登记结果，用来验证占卜师读 perceive 的队伍。 */
+  readonly perceivedTeam?: Team;
+  readonly perceivedAlignment?: Alignment;
+}
+
+interface Harness {
+  readonly ctx: NightContext;
+  readonly state: Record<string, unknown>;
+  readonly decided: readonly { readonly type: string; readonly candidates?: readonly PlayerRef[] }[];
+  readonly chosen: readonly PlayerRef[][];
+  readonly learned: readonly LearnQuery[];
+  readonly logs: readonly { readonly payload: PluginLogPayload; readonly scope?: PluginLogScope }[];
+}
+
+function makeHarness(options: {
+  readonly selfRole?: RoleId;
+  readonly players: readonly PlayerSpec[];
+  readonly decideAnswers?: readonly (readonly number[])[];
+  readonly chooseAnswers?: readonly (readonly number[])[];
+}): Harness {
+  const selfRole = options.selfRole ?? 'fortuneteller';
+  const decideAnswers = [...(options.decideAnswers ?? [])];
+  const chooseAnswers = [...(options.chooseAnswers ?? [])];
+  const state: Record<string, unknown> = {};
+  const decided: { type: string; candidates?: readonly PlayerRef[] }[] = [];
+  const chosen: PlayerRef[][] = [];
+  const learned: LearnQuery[] = [];
+  const logs: { payload: PluginLogPayload; scope?: PluginLogScope }[] = [];
+  const bySeat = new Map(options.players.map((player) => [player.seat, player]));
+
+  const ref = (seat: number): PlayerRef => {
+    const spec = bySeat.get(seat);
+    if (!spec) throw new Error(`no player at seat ${seat}`);
+    return { seat, alive: spec.alive ?? true };
+  };
+
+  const ctx = {
+    self: {
+      seat: 2,
+      alive: true,
+      role: selfRole,
+      team: 'townsfolk',
+      alignment: 'good',
+    },
+    players: options.players.map((player) => ref(player.seat)),
+    state,
+    query: {
+      truePerceive: async (target: PlayerRef) => {
+        const spec = bySeat.get(target.seat);
+        if (!spec) throw new Error(`no player at seat ${target.seat}`);
+        return {
+          seat: spec.seat,
+          role: spec.role,
+          team: spec.team,
+          alignment: spec.team === 'minion' || spec.team === 'demon' ? 'evil' : 'good',
+        };
+      },
+      perceive: async (target: PlayerRef) => {
+        const spec = bySeat.get(target.seat);
+        if (!spec) throw new Error(`no player at seat ${target.seat}`);
+        const team = spec.perceivedTeam ?? spec.team;
+        return {
+          seat: spec.seat,
+          role: spec.role,
+          team,
+          alignment:
+            spec.perceivedAlignment ?? (team === 'minion' || team === 'demon' ? 'evil' : 'good'),
+        };
+      },
+    },
+    storyteller: {
+      decide: async (question: {
+        readonly type: string;
+        readonly candidates?: readonly PlayerRef[];
+      }) => {
+        decided.push(question);
+        const seats = decideAnswers.shift();
+        if (!seats) throw new Error('no scripted storyteller answer left');
+        return seats.map(ref);
+      },
+    },
+    choose: {
+      players: async () => {
+        const seats = chooseAnswers.shift();
+        if (!seats) throw new Error('no scripted player answer left');
+        chosen.push(seats.map(ref));
+        return seats.map(ref);
+      },
+    },
+    learn: async (info: LearnQuery) => {
+      learned.push(info);
+    },
+    log: async (payload: PluginLogPayload, scope?: PluginLogScope) => {
+      logs.push({ payload, scope });
+    },
+  } as unknown as NightContext;
+
+  return { ctx, state, decided, chosen, learned, logs };
+}
+
+const players: readonly PlayerSpec[] = [
+  { seat: 1, role: 'empath', team: 'townsfolk' },
+  { seat: 2, role: 'fortuneteller', team: 'townsfolk' },
+  { seat: 3, role: 'librarian', team: 'townsfolk' },
+  { seat: 4, role: 'spy', team: 'minion', perceivedTeam: 'demon' },
+  { seat: 5, role: 'imp', team: 'demon' },
+];
+
+describe('占卜师', () => {
+  it('首夜与其他夜晚都占 250，发牌阶段负责选干扰项', () => {
+    expect(fortuneTeller.team).toBe('townsfolk');
+    expect(fortuneTeller.firstNightOrder).toBe(250);
+    expect(fortuneTeller.order).toBe(250);
+    expect(fortuneTeller.hooks.onSetup).toBeDefined();
+    expect(fortuneTeller.hooks.onFirstNight).toBe(fortuneTeller.hooks.onNight);
+  });
+
+  it('发牌时只从真实善良玩家中选干扰项，并把座位记进插件状态', async () => {
+    const harness = makeHarness({ players, decideAnswers: [[1]] });
+
+    await fortuneTeller.hooks.onSetup!(harness.ctx);
+    await fortuneTeller.hooks.onSetup!(harness.ctx);
+
+    expect(harness.decided).toHaveLength(1);
+    expect(harness.decided[0]?.type).toBe('choosePlayer');
+    expect(harness.decided[0]?.candidates?.map((player) => player.seat)).toEqual([
+      1, 2, 3,
+    ]);
+    expect(harness.state.fortuneTeller).toEqual({ redHerringSeat: 1 });
+    expect(harness.logs).toEqual([
+      {
+        payload: { type: FORTUNE_TELLER_RED_HERRING_LOG_TYPE, seat: 1 },
+        scope: 'storyteller',
+      },
+    ]);
+  });
+
+  it('每夜选两名玩家，按干扰项与登记后的恶魔作答', async () => {
+    const harness = makeHarness({
+      players,
+      decideAnswers: [[1]],
+      chooseAnswers: [
+        [2, 3],
+        [3, 5],
+        [1, 3],
+        [4, 3],
+      ],
+    });
+    await fortuneTeller.hooks.onSetup!(harness.ctx);
+
+    await fortuneTeller.hooks.onFirstNight!(harness.ctx);
+    await fortuneTeller.hooks.onNight!(harness.ctx);
+    await fortuneTeller.hooks.onNight!(harness.ctx);
+    await fortuneTeller.hooks.onNight!(harness.ctx);
+
+    expect(harness.chosen).toHaveLength(4);
+    expect(harness.learned).toEqual([
+      { type: 'demonAmongTwo', players: [ref(2), ref(3)], yes: false },
+      { type: 'demonAmongTwo', players: [ref(3), ref(5)], yes: true },
+      // 座位 1 是干扰项：即使没有真恶魔，占卜师也会看到“是”。
+      { type: 'demonAmongTwo', players: [ref(1), ref(3)], yes: true },
+      // 间谍被登记成恶魔，占卜师看到的是“是”。
+      { type: 'demonAmongTwo', players: [ref(4), ref(3)], yes: true },
+    ]);
+  });
+
+  it('酒鬼补插的假占卜师行动不会创建干扰项', async () => {
+    const harness = makeHarness({
+      selfRole: 'drunk',
+      players,
+      chooseAnswers: [[3, 5]],
+    });
+
+    await fortuneTeller.hooks.onFirstNight!(harness.ctx);
+
+    expect(harness.decided).toEqual([]);
+    expect(harness.state.fortuneTeller).toBeUndefined();
+    expect(harness.learned).toEqual([
+      { type: 'demonAmongTwo', players: [ref(3), ref(5)], yes: true },
+    ]);
+  });
+});
+
+function ref(seat: number): PlayerRef {
+  return { seat, alive: true };
+}
+
+const random: RandomSource = {
+  next: () => 0,
+  int: (minInclusive) => minInclusive,
+  pick: (items) => items[0]!,
+  shuffle: (items) => items,
+};
+
+function startRequest(): StartGameRequest {
+  return {
+    gameId: 'empath-fortune-teller' as GameId,
+    script: {
+      roles: officialCharacters.map((plugin) => plugin.id),
+      minPlayers: 5,
+      maxPlayers: 5,
+    },
+    seats: [
+      { seat: 1, role: 'empath' },
+      { seat: 2, role: 'fortuneteller' },
+      { seat: 3, role: 'washerwoman' },
+      { seat: 4, role: 'poisoner' },
+      { seat: 5, role: 'imp' },
+    ],
+    options: { spectatorVisibility: 'public' },
+  };
+}
+
+describe('共情者与占卜师经引擎跑通首夜', () => {
+  it('发牌选干扰项，首夜按 58 / 126 / 248 / 250 依次行动', async () => {
+    const engine = createGameEngine({
+      registry: createCharacterRegistry([...officialCharacters]),
+      gateway: createStubDecisionGateway([
+        [1], // 发牌：占据卜师的干扰项为座位 1
+        [5], // 投毒者毒小恶魔
+        [1], // 洗衣妇命中座位 1
+        [5], // 洗衣妇陪衬座位 5
+        [1, 5], // 占卜师选座位 1 与 5
+      ]),
+      random,
+    });
+
+    await engine.start(startRequest());
+    const learns = new Map(
+      engine.state.log.entries
+        .filter(
+          (entry) => entry.type === 'learn' && entry.visibility.scope === 'player',
+        )
+        .map((entry) => {
+          if (entry.visibility.scope !== 'player') throw new Error('unreachable');
+          return [entry.visibility.seat, entry.data as LearnQuery] as const;
+        }),
+    );
+
+    expect(learns.get(1)).toEqual({ type: 'evilNeighborCount', count: 1 });
+    expect(learns.get(2)).toEqual({
+      type: 'demonAmongTwo',
+      players: [ref(1), ref(5)],
+      yes: true,
+    });
+    expect(learns.get(3)).toEqual({
+      type: 'twoPlayersOneRole',
+      players: [ref(1), ref(5)],
+      role: 'empath',
+    });
+  });
+});

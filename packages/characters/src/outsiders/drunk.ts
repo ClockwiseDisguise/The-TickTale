@@ -1,5 +1,7 @@
 import type { MaladyLayer, PluginContext, RoleId } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
+import { empath } from '../townsfolk/empath.js';
+import { fortuneTeller } from '../townsfolk/fortune-teller.js';
 import { investigator } from '../townsfolk/investigator.js';
 import { librarian } from '../townsfolk/librarian.js';
 import { washerwoman } from '../townsfolk/washerwoman.js';
@@ -19,10 +21,10 @@ interface DrunkRecord {
 }
 
 /**
- * 酒鬼能冒充的镇民。当前已落地的镇民只有这三名；新增镇民时要在这里补上，
+ * 酒鬼能冒充的镇民。当前已落地的镇民都在这里；新增镇民时要同步补上，
  * 否则说书人无法把他当作「不在场镇民」的伪装。
  */
-const TOWNSFOLK = [washerwoman, librarian, investigator] as const;
+const TOWNSFOLK = [washerwoman, librarian, investigator, empath, fortuneTeller] as const;
 
 function drunkRecord(ctx: PluginContext): DrunkRecord | undefined {
   return ctx.state.drunk as DrunkRecord | undefined;
