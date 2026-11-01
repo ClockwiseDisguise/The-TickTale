@@ -4,7 +4,7 @@
   "scripts": { "dev": "tsx watch src/main.ts", "start": "tsx src/main.ts", "typecheck": "tsc -p tsconfig.json", "test": "vitest run --fileParallelism=false" },
   "dependencies": {
     "@ticktale/accounts": "workspace:*", "@ticktale/characters": "workspace:*", "@ticktale/communication": "workspace:*",
-    "@ticktale/core": "workspace:*", "@ticktale/persistence": "workspace:*", "@ticktale/protocol": "workspace:*", "@ticktale/room": "workspace:*"
+    "@ticktale/core": "workspace:*", "@ticktale/persistence": "workspace:*", "@ticktale/protocol": "workspace:*", "@ticktale/room": "workspace:*", "@ticktale/storyteller": "workspace:*"
   },
   "devDependencies": { "@types/node": "^24.7.2", "@types/ws": "^8.18.1", "tsx": "^4.20.5", "typescript": "^5.9.2", "vitest": "^3.2.4", "ws": "^8.18.3" }
 }

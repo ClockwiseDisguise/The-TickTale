@@ -8,4 +8,5 @@ export { createRoomManager } from './room-manager.js';
 export type { CreateRoomInput, ListRoomsInput, RoomManager, RoomManagerDeps } from './room-manager.js';
 export { createInMemoryRoomRepository } from './memory/in-memory-room-repository.js';
 export { createGameSession } from './game-session.js';
+export type { StorytellerMode, StorytellerControlView } from './storyteller-control.js';
 export type { GameSession, GameSessionDeps, GameSessionSnapshot, SessionCommand, SessionLifecycle, SessionDayStage, SessionVotingView } from './game-session.js';

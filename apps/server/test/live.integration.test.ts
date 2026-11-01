@@ -3,8 +3,9 @@ import { EventEmitter, once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { clientRequestSchema, serverMessageSchema, type ClientRequest, type LiveDecisionDto, type LiveSnapshotDto, type ServerResponse } from '@ticktale/protocol';
+import { PROTOCOL_VERSION, clientRequestSchema, serverMessageSchema, type ClientRequest, type LiveDecisionDto, type LiveSnapshotDto, type ServerResponse } from '@ticktale/protocol';
 import { createLiveServer } from '../src/app.js';
+import { createScriptedStoryteller } from '@ticktale/storyteller';
 
 class BrowserPeer {
   readonly events = new EventEmitter();
@@ -22,7 +23,7 @@ class BrowserPeer {
     });
   }
   async request(type: ClientRequest['type'], payload: unknown, requestId: string = randomUUID()): Promise<ServerResponse> {
-    const request = clientRequestSchema.parse({ version: 1, kind: 'request', type, payload, requestId });
+    const request = clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', type, payload, requestId });
     const response = new Promise<ServerResponse>((resolve, reject) => {
       const timeout = setTimeout(() => { this.pending.delete(requestId); reject(new Error(`No response to ${type}`)); }, 5000);
       this.pending.set(requestId, value => { clearTimeout(timeout); resolve(value); });
@@ -49,6 +50,54 @@ const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const dispose of cleanup.splice(0).reverse()) await dispose(); });
 
 describe('minimal real HTTP + WebSocket game', () => {
+  it('switches a suspended game to a server script through authenticated WS and restores human control', async () => {
+    const server = createLiveServer({ storyteller: () => createScriptedStoryteller({ steps: Array.from({ length: 4 }, () => ({
+      type: 'freeform' as const, answer: (question: import('@ticktale/core').StorytellerQuestion) => {
+        if (question.type !== 'freeform') throw new Error('Expected information question');
+        if (question.form?.type === 'bluffs') return question.form.roles.slice(0, 3).map(role => role.id);
+        if (question.form?.type === 'pairInformation') {
+          const pair = question.form.pairs[0];
+          return pair ? { type: 'twoPlayersOneRole', players: [{ seat: pair.first }, { seat: pair.second }], role: pair.roles[0] }
+            : { type: question.form.noneType };
+        }
+        throw new Error('Unsupported information form');
+      },
+    })) }) });
+    server.listen(0, '127.0.0.1'); await once(server, 'listening');
+    cleanup.push(() => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const peers: BrowserPeer[] = [];
+    cleanup.push(async () => { for (const peer of peers) peer.close(); });
+    let roomId = '';
+    for (const username of ['traveler', 'player1', 'player2', 'player3', 'player4', 'player5']) {
+      const login = await fetch(origin + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: 'Ticktale2026' }) });
+      const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
+      if (!roomId) {
+        const room = await fetch(origin + '/api/rooms', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ title: '脚本裁决', seatCount: 5 }) });
+        roomId = ((await room.json()) as { id: string }).id;
+      } else await fetch(`${origin}/api/rooms/${roomId}/join`, { method: 'POST', headers: { Cookie: cookie }, body: '{}' });
+      const socket = new WebSocket(origin.replace('http:', 'ws:') + '/ws', { headers: { Cookie: cookie, Origin: origin } });
+      await once(socket, 'open');
+      const peer = new BrowserPeer(socket); peers.push(peer);
+      expect((await peer.request('session.get', { roomId })).ok).toBe(true);
+      if (peers.length > 1) expect((await peer.request('room.sit', { roomId, seat: peers.length - 1 })).ok).toBe(true);
+    }
+    const host = peers[0]!;
+    expect((await host.request('game.start', { roomId, seats: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, i) => ({ seat: i + 1, role })) })).ok).toBe(true);
+    await host.snapshot(snapshot => snapshot.game?.decisions[0]?.type === 'bluffs');
+    expect((await peers[1]!.request('storyteller.control', { roomId, mode: 'automated' })).ok).toBe(false);
+    expect((await host.request('storyteller.control', { roomId, mode: 'automated' })).ok).toBe(true);
+    await host.snapshot(snapshot => snapshot.game?.decisions[0]?.ownerSeat === 4);
+    const player = await peers[4]!.snapshot(snapshot => snapshot.game?.decisions[0]?.ownerSeat === 4);
+    expect(player.game).not.toHaveProperty('storytellerControl');
+    expect(player.game!.decisions[0]!.canAnswer).toBe(true);
+    expect((await peers[4]!.request('decision.answer', { roomId, decisionId: player.game!.decisions[0]!.id, answer: [{ seat: 1 }] })).ok).toBe(true);
+    const completed = await host.snapshot(snapshot => snapshot.game?.lifecycle === 'running' && !snapshot.game.busy, 'scripted first night');
+    expect(completed.game!.decisions).toHaveLength(0);
+    expect(completed.game!.storytellerControl?.status).toBe('idle');
+    expect((await host.request('storyteller.control', { roomId, mode: 'human' })).ok).toBe(true);
+    await host.snapshot(snapshot => snapshot.game?.storytellerControl?.mode === 'human');
+  });
   it('offers six distinct seeded demo accounts through the ordinary Cookie login', async () => {
     const server = createLiveServer();
     server.listen(0, '127.0.0.1');
@@ -222,7 +271,7 @@ describe('minimal real HTTP + WebSocket game', () => {
     expect(logout.status).toBe(200);
     expect((await http('/api/auth/me', cookies[1])).status).toBe(401);
     const closed = once(players[0]!.socket, 'close');
-    players[0]!.socket.send(JSON.stringify({ version: 1, kind: 'request', requestId: randomUUID(), type: 'session.get', payload: { roomId: room.id } }));
+    players[0]!.socket.send(JSON.stringify({ version: PROTOCOL_VERSION, kind: 'request', requestId: randomUUID(), type: 'session.get', payload: { roomId: room.id } }));
     await closed;
   }, 30_000);
 });

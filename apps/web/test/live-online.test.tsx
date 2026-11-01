@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import type { LiveDecisionDto, LiveSnapshotDto } from '@ticktale/protocol';
 import type { Selection } from '../src/features/game/StaticPanels';
 import { LiveDecisionCard } from '../src/features/live/LiveDecisionCard';
@@ -75,16 +76,16 @@ it('rejects pending requests on disconnect, re-subscribes with a full snapshot, 
   const connection = new LiveConnection('live-room', received, status, errors);
   const first = FakeSocket.instances[0]!; first.open();
   const subscribe = JSON.parse(first.sent[0]!);
-  first.message({ version: 1, kind: 'response', requestId: subscribe.requestId, ok: true, result: snapshot });
+  first.message({ version: PROTOCOL_VERSION, kind: 'response', requestId: subscribe.requestId, ok: true, result: snapshot });
   await Promise.resolve();
   const pending = connection.request({ type: 'room.stand', payload: { roomId: 'live-room' } }).catch(error => error as Error);
   first.close(); expect((await pending as Error).message).toContain('连接已断开');
   vi.advanceTimersByTime(1000);
   const second = FakeSocket.instances[1]!; second.open();
   expect(JSON.parse(second.sent[0]!).type).toBe('session.get');
-  first.message({ version: 1, kind: 'event', type: 'session.updated', roomId: 'live-room', sequence: 20, payload: snapshot });
+  first.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'session.updated', roomId: 'live-room', sequence: 20, payload: snapshot });
   expect(received).toHaveBeenCalledTimes(1);
-  second.message({ version: 1, kind: 'event', type: 'session.updated', roomId: 'live-room', sequence: 2, payload: snapshot });
+  second.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'session.updated', roomId: 'live-room', sequence: 2, payload: snapshot });
   expect(received).toHaveBeenCalledTimes(2);
   expect(JSON.parse(second.sent.at(-1)!)).toMatchObject({ kind: 'ack', roomId: 'live-room', sequence: 2 });
   connection.dispose();

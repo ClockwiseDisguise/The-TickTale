@@ -4,6 +4,8 @@
 
 本文把 `Architecture.md` 中的分层设计落地为可执行的 monorepo 目录结构，覆盖游戏核心引擎、前端、房间管理、通信、账号管理、对局历史管理等模块。
 
+HTTP / WS 联机链路、人类与 AI 说书人接入的分阶段开发说明见 [前后端通信与说书人接入开发指南](./CommunicationAndStorytellerDevelopment.md)。该指南区分当前实现与后续方案，沿用本文的分层和依赖约束。
+
 ## 1. 设计原则
 
 - **先模块化单体，后按需拆分服务**：只有一个可部署的服务端，但包与包之间边界清晰；只有在扩容或团队协作需要时才拆成独立服务。
@@ -470,6 +472,8 @@ packages/communication/
 通信层负责传输与扇出，不承担规则。WS 升级、消息路由、命令分发全部在本包内完成；`apps/server` 不再设 WS handler，只在组合根把应用服务（commands / queries）绑定到 `ports.ts` 的接口上。隐藏信息绝不进入公共频道，服务端按查看者分别发送消息。
 
 ## 10. `packages/storyteller`、`persistence`、`ui`、`config`、`testing`
+
+**2026-11-01 首轮落地**：`packages/storyteller/src/scripted/scripted-storyteller.ts` 已实现可匹配问题类型与来源角色的脚本裁决器，覆盖 `Storyteller` 接口；AI 与独立人类适配器仍属下述目录规划。`server/application/services/storyteller-bridge.ts` 将已有 pending 问题交给适配器，`room/storyteller-control.ts` 管理执行模式与版本，结果仍由原 `DecisionGateway` 校验和恢复。监督者可通过协议 v2 的 `storyteller.control` 请求切换 human / automated；不重新进入房间写队列，不对外提供内部 AI 身份。
 
 ```text
 packages/storyteller/

@@ -7,6 +7,7 @@ import {
 import type { RoomCommandQueue } from './command-queue.js';
 import { RoomError } from './errors.js';
 import type { Room, RoomView } from './room.js';
+import { createStorytellerControl, type StorytellerControlView, type StorytellerMode } from './storyteller-control.js';
 
 type EngineSessionCommand = Command extends infer C ? C extends Command ? Omit<C, 'actor'> : never : never;
 export type SessionCommand = EngineSessionCommand | { readonly type: 'nominations' | 'startVote' | 'lastCall' | 'extend' };
@@ -22,6 +23,7 @@ export interface SessionVotingView {
   readonly ballots: readonly { readonly seat: number; readonly raised: boolean; readonly counted?: boolean }[];
 }
 export interface GameSessionSnapshot {
+  readonly storytellerControl?: StorytellerControlView;
   readonly lifecycle: SessionLifecycle;
   readonly busy: boolean;
   readonly operation?: string;
@@ -37,6 +39,7 @@ export interface GameSessionSnapshot {
   readonly error?: string;
 }
 export interface GameSessionDeps {
+  readonly decideStoryteller?: (decision: PendingDecision) => Promise<unknown>;
   readonly room: Room | RoomView;
   readonly registry: CharacterRegistry;
   readonly random: RandomSource;
@@ -47,6 +50,7 @@ export interface GameSessionDeps {
   readonly voteDurationMs?: number;
 }
 export interface GameSession {
+  setStorytellerMode(actorId: AccountId, mode: StorytellerMode): void;
   readonly lifecycle: SessionLifecycle;
   readonly busy: boolean;
   start(actorId: AccountId, seats: readonly StartGameSeat[]): void;
@@ -102,7 +106,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     noticeQueued = true;
     queueMicrotask(() => {
       noticeQueued = false;
-      if (!disposed) { captureDeliveredInformation(); deps.onChange(); }
+      if (!disposed) { control.pump(); captureDeliveredInformation(); deps.onChange(); }
     });
   };
   const member = (id: AccountId) => {
@@ -150,6 +154,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     onSettled: () => changed(),
   });
   engine = createGameEngine({ registry: deps.registry, gateway, random: deps.random });
+  const control = createStorytellerControl(gateway, deps.decideStoryteller, changed);
 
   function launch(actorId: AccountId, name: string, action: () => Promise<unknown>) {
     if (busy) throw new RoomError('game-busy', '请先完成当前行动或投票');
@@ -233,6 +238,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   }
 
   return {
+    setStorytellerMode(actorId, mode) {
+      requireStoryteller(actorId); requireAvailable();
+      try { control.setMode(mode); }
+      catch { throw new RoomError('invalid-configuration', '说书人执行模式不可用'); }
+    },
     get lifecycle() { return lifecycle; },
     get busy() { return busy; },
     start(actorId, seats) {
@@ -297,7 +307,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const pending = gateway.pending().find(decision => decision.id === id);
       if (!pending) throw new RoomError('invalid-decision', '这项决策已处理，请使用最新状态');
       const actor = member(actorId);
-      const owns = pending.ownerSeat === undefined ? actorId === storytellerId : actor.seat === pending.ownerSeat;
+      const owns = pending.ownerSeat === undefined ? actorId === storytellerId && control.view.mode === 'human' : actor.seat === pending.ownerSeat;
       if (!owns) throw new RoomError('forbidden', '只能回答属于你的决策');
       if (pending.kind === 'vote') throw new RoomError('forbidden', '投票请通过举手操作，指针经过时统一定票');
       try { gateway.answer(pending.id, answer); }
@@ -340,10 +350,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         isStoryteller || (actor.seat !== null && decision.ownerSeat === actor.seat)
       )).map(decision => ({
         decision,
-        canAnswer: decision.ownerSeat === undefined ? isStoryteller : actor.seat === decision.ownerSeat,
+        canAnswer: decision.ownerSeat === undefined ? isStoryteller && control.view.mode === 'human' : actor.seat === decision.ownerSeat,
       }));
       const own = actor.seat === null ? undefined : baseline?.players.find(player => player.seat === actor.seat);
       return {
+        ...(isStoryteller ? { storytellerControl: control.view } : {}),
         lifecycle, busy, ...(operation ? { operation } : {}), view, decisions,
         voting: voting ? { ...voting, order: [...voting.order], ballots: voting.order.map(seat => ({ seat, raised: hands.get(seat)?.raised ?? false, ...(hands.get(seat)?.counted === undefined ? {} : { counted: hands.get(seat)!.counted }) })) } : null,
         executionResolved, dayStage,
@@ -354,6 +365,6 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         ...(errors.has(actorId) ? { error: errors.get(actorId)! } : {}),
       };
     },
-    dispose() { disposed = true; gateway.close(); hands.clear(); voteDecisions.clear(); },
+    dispose() { disposed = true; control.dispose(); gateway.close(); hands.clear(); voteDecisions.clear(); },
   };
 }

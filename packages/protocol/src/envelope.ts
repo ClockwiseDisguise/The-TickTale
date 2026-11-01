@@ -34,6 +34,7 @@ export const clientRequestSchema = z.discriminatedUnion('type', [
   roomCommand('room.setVisibility', setVisibilityRequestSchema),
   roomCommand('room.close', roomRequestSchema),
   roomCommand('session.get', liveRequestPayloadSchemas['session.get']),
+  roomCommand('storyteller.control', liveRequestPayloadSchemas['storyteller.control']),
   roomCommand('game.start', liveRequestPayloadSchemas['game.start']),
   roomCommand('game.command', liveRequestPayloadSchemas['game.command']),
   roomCommand('decision.answer', liveRequestPayloadSchemas['decision.answer']),

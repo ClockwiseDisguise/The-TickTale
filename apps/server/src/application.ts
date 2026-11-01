@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { createAccountService, createPasswordHasher, createSessionService, createSessionTokens } from '@ticktale/accounts';
 import { createOfficialRegistry } from '@ticktale/characters';
 import type { LiveApplication } from '@ticktale/communication';
-import type { AccountId, GameId, RandomSource, RoomId } from '@ticktale/core';
+import type { AccountId, GameId, RandomSource, RoomId, Storyteller } from '@ticktale/core';
 import { createInMemoryAccountRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import {
   accountProfileSchema, liveSnapshotSchema, roomViewSchema, type AccountProfileDto, type ClientRequest, type LiveSnapshotDto,
@@ -13,8 +13,14 @@ import { mapGameSnapshot } from './view-mapper.js';
 import { ENABLED_ROLES, LIVE_ROLES } from './roles.js';
 import { createRandomSource } from './random.js';
 import { seedDemoAccounts } from './demo-accounts.js';
+import { createStorytellerBridge } from './application/services/storyteller-bridge.js';
 
-export interface ApplicationOptions { readonly now?: () => number; readonly random?: RandomSource }
+export interface ApplicationOptions {
+  readonly now?: () => number;
+  readonly random?: RandomSource;
+  /** A fresh provider per game; configuration stays on the server. Human mode is the default. */
+  readonly storyteller?: (roomId: string) => Storyteller;
+}
 
 export function createLiveApplication(options: ApplicationOptions = {}) {
   const now = options.now ?? Date.now;
@@ -44,7 +50,7 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
   const projectedRoom = (room: RoomView): ReturnType<typeof roomViewSchema.parse> => {
     const game = games.get(room.id);
     if (!game) return roomViewSchema.parse(room);
-    const lifecycle = game.snapshot(room.storytellerId).lifecycle;
+    const lifecycle = game.lifecycle;
     return roomViewSchema.parse({ ...room, status: lifecycle === 'starting' ? 'starting' : lifecycle === 'running' ? 'in-game' : 'finished' });
   };
   const syncStatus = (id: RoomId): void => {
@@ -52,14 +58,12 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
     if (!game) return;
     void repository.find(id).then(room => {
       if (!room) return;
-      const snapshot = game.snapshot(room.storytellerId);
-      if (snapshot.busy) return;
+      if (game.busy) return;
       void queue.run(id, async () => {
         const current = await repository.find(id);
         if (!current) return;
-        const latest = game.snapshot(current.storytellerId);
-        if (latest.busy) return;
-        const status = latest.lifecycle === 'starting' ? 'starting' : latest.lifecycle === 'running' ? 'in-game' : 'finished';
+        if (game.busy) return;
+        const status = game.lifecycle === 'starting' ? 'starting' : game.lifecycle === 'running' ? 'in-game' : 'finished';
         if (current.status === status) return;
         if (await repository.save({ ...current, status, version: current.version + 1, updatedAt: Math.max(now(), current.updatedAt) }, current.version)) notify(id);
       }).catch(() => {});
@@ -122,7 +126,9 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
             if (seats.length !== 5 || new Set(seats.map(seat => seat.seat)).size !== 5 || new Set(seats.map(seat => seat.role)).size !== 5
               || seats.some(seat => !occupied.includes(seat.seat) || !(ENABLED_ROLES as readonly string[]).includes(seat.role))) throw { code: 'invalid-game' };
             const starting: Room = { ...room, status: 'starting', version: room.version + 1, updatedAt: Math.max(now(), room.updatedAt) };
+            const provider = options.storyteller?.(id!);
             const game = createGameSession({ room: starting, registry, random, queue, gameId: randomUUID() as GameId, now,
+              ...(provider ? { decideStoryteller: createStorytellerBridge(provider) } : {}),
               onChange: () => { notify(id!); syncStatus(id!); } });
             game.start(aid, seats);
             if (!await repository.save(starting, room.version)) { game.dispose(); throw { code: 'version-conflict' }; }
@@ -133,6 +139,7 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
         }
         case 'game.command': session().command(aid, request.payload.command); return { accepted: true };
         case 'decision.answer': session().answer(aid, request.payload.decisionId, request.payload.answer); return { accepted: true };
+        case 'storyteller.control': session().setStorytellerMode(aid, request.payload.mode); return { accepted: true };
         case 'vote.set': session().setVote(aid, request.payload.voteId, request.payload.raised, request.payload.useDeadVote); return { accepted: true };
         case 'vote.advance': session().advanceVote(aid, request.payload.voteId); return { accepted: true };
       }

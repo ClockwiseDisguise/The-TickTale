@@ -6,6 +6,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot | ReturnType<GameS
   const view = snapshot.view;
   if (!view) return null;
   return liveGameSchema.parse({
+    ...(snapshot.storytellerControl ? { storytellerControl: snapshot.storytellerControl } : {}),
     id: view.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy,
     ...(snapshot.operation ? { operation: snapshot.operation } : {}),
     phase: view.phase, dayNumber: view.dayNumber,

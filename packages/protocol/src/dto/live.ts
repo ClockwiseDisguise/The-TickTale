@@ -33,6 +33,10 @@ export const liveVotingSchema = z.strictObject({
   ballots: z.array(z.strictObject({ seat: seatSchema, raised: z.boolean(), counted: z.boolean().optional() })).max(20),
 });
 export const liveGameSchema = z.strictObject({
+  storytellerControl: z.strictObject({
+    mode: z.enum(['human', 'automated']), version: z.number().int().nonnegative(),
+    available: z.boolean(), status: z.enum(['idle', 'waiting', 'failed']),
+  }).optional(),
   id: identifierSchema, lifecycle: z.enum(['starting', 'running', 'ended', 'failed']),
   busy: z.boolean(), operation: z.string().max(40).optional(),
   phase: z.enum(['day', 'night']), dayNumber: z.number().int().nonnegative(),
@@ -63,6 +67,7 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('forceEnd'), winner: z.enum(['good', 'evil']), reason: z.string().min(1).max(200) }),
 ]);
 export const liveRequestPayloadSchemas = {
+  'storyteller.control': z.strictObject({ roomId: identifierSchema, mode: z.enum(['human', 'automated']) }),
   'session.get': z.strictObject({ roomId: identifierSchema }),
   'game.start': z.strictObject({ roomId: identifierSchema, seats: z.array(z.strictObject({ seat: seatSchema, role: identifierSchema })).length(5).optional() }),
   'game.command': z.strictObject({ roomId: identifierSchema, command: gameActionSchema }),

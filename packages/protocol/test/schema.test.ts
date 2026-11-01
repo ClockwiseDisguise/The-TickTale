@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as protocol from '../src/index.js';
 
+it('rejects version 1 envelopes before sending the new strict storyteller control snapshot', () => {
+  expect(protocol.clientMessageSchema.safeParse({ version: 1, kind: 'request', requestId: 'old-client', type: 'session.get', payload: { roomId: 'room' } }).success).toBe(false);
+});
+
 const profile = { id: 'account-1', username: 'alice', displayName: '爱丽丝', createdAt: 1000 };
 const room = {
   id: 'room-1', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storytellerId: 'account-1',
@@ -68,7 +72,7 @@ describe('lobby contracts', () => {
       ['room.setVisibility', { roomId: 'room-1', visibility: 'storyteller' }],
     ];
     for (const [type, payload] of requests) {
-      const request = { kind: 'request', version: 1, requestId: 'req-1', type, payload };
+      const request = { kind: 'request', version: protocol.PROTOCOL_VERSION, requestId: 'req-1', type, payload };
       expect(protocol.clientMessageSchema.safeParse(request).success, String(type)).toBe(true);
       expect(protocol.clientMessageSchema.safeParse({ ...request, actorId: 'admin' }).success).toBe(false);
     }
@@ -81,21 +85,21 @@ describe('lobby contracts', () => {
     ['room.list', { offset: -1, limit: 1000 }],
     ['room.join', { roomId: 'room-1', accountId: 'victim' }],
   ])('rejects invalid request payloads: %s', (type, payload) => {
-    expect(protocol.clientMessageSchema.safeParse({ kind: 'request', version: 1, requestId: 'req-1', type, payload }).success).toBe(false);
+    expect(protocol.clientMessageSchema.safeParse({ kind: 'request', version: protocol.PROTOCOL_VERSION, requestId: 'req-1', type, payload }).success).toBe(false);
   });
 });
 
 describe('message envelopes', () => {
   it('accepts correlated responses, room events and acknowledgements', () => {
-    expect(protocol.serverMessageSchema.parse({ kind: 'response', version: 1, requestId: 'req-1', ok: true, result: room })).toMatchObject({ ok: true });
-    expect(protocol.serverMessageSchema.parse({ kind: 'response', version: 1, requestId: 'req-1', ok: false, error: { code: 'forbidden', message: 'not allowed' } })).toMatchObject({ ok: false });
-    expect(protocol.serverMessageSchema.parse({ kind: 'event', version: 1, roomId: room.id, sequence: 1, type: 'room.updated', payload: room })).toMatchObject({ sequence: 1 });
-    expect(protocol.clientMessageSchema.parse({ kind: 'ack', version: 1, roomId: room.id, sequence: 1 })).toMatchObject({ kind: 'ack' });
+    expect(protocol.serverMessageSchema.parse({ kind: 'response', version: protocol.PROTOCOL_VERSION, requestId: 'req-1', ok: true, result: room })).toMatchObject({ ok: true });
+    expect(protocol.serverMessageSchema.parse({ kind: 'response', version: protocol.PROTOCOL_VERSION, requestId: 'req-1', ok: false, error: { code: 'forbidden', message: 'not allowed' } })).toMatchObject({ ok: false });
+    expect(protocol.serverMessageSchema.parse({ kind: 'event', version: protocol.PROTOCOL_VERSION, roomId: room.id, sequence: 1, type: 'room.updated', payload: room })).toMatchObject({ sequence: 1 });
+    expect(protocol.clientMessageSchema.parse({ kind: 'ack', version: protocol.PROTOCOL_VERSION, roomId: room.id, sequence: 1 })).toMatchObject({ kind: 'ack' });
   });
 
   it('rejects unsupported versions, mismatched event rooms and exception details', () => {
-    expect(protocol.clientMessageSchema.safeParse({ kind: 'ack', version: 2, roomId: room.id, sequence: 1 }).success).toBe(false);
-    expect(protocol.serverMessageSchema.safeParse({ kind: 'event', version: 1, roomId: 'other', sequence: 1, type: 'room.updated', payload: room }).success).toBe(false);
+    expect(protocol.clientMessageSchema.safeParse({ kind: 'ack', version: 999, roomId: room.id, sequence: 1 }).success).toBe(false);
+    expect(protocol.serverMessageSchema.safeParse({ kind: 'event', version: protocol.PROTOCOL_VERSION, roomId: 'other', sequence: 1, type: 'room.updated', payload: room }).success).toBe(false);
     expect(protocol.apiErrorSchema.safeParse({ code: 'internal-error', message: 'failed', stack: 'secret' }).success).toBe(false);
     expect(protocol.apiErrorSchema.safeParse({ code: 'random-error', message: 'failed' }).success).toBe(false);
   });
