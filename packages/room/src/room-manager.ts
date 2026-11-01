@@ -1,9 +1,8 @@
 import type {
   AccountId, CharacterRegistry, CommandActor, CommandResult, DecisionGateway, DecisionId,
-  GameId, GameProjectionOptions, GameView, PendingDecision, PlayerKnownIdentity, RandomSource,
+  GameId, GameProjectionOptions, GameView, PendingDecision, RandomSource,
   RoleId, RoomId,
 } from '@ticktale/core';
-import { initialAlignment } from '@ticktale/core';
 import { createRoomCommandQueue } from './command-queue.js';
 import type { RoomCommandQueue } from './command-queue.js';
 import { RoomError } from './errors.js';
@@ -518,12 +517,6 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
           random: deps.random,
           gateway: deps.createGateway?.(),
         });
-        for (const seat of seats) {
-          const plugin = deps.registry.get(seat.role);
-          if (!plugin) throw new RoomError('invalid-game-setup', `role ${String(seat.role)} is not registered`);
-          const identity: PlayerKnownIdentity = { role: seat.role, alignment: initialAlignment(plugin.team) };
-          session.rememberIdentity(seat.seat, identity);
-        }
 
         const playing = cloneRoom(current);
         transitionRoom(playing, 'start');

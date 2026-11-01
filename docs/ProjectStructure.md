@@ -62,7 +62,7 @@ packages/core/
 │  ├─ index.ts                     # 主出口；测试工具经 ./testing 子路径导出，其余禁止跨包深层导入
 │  │
 │  ├─ engine/
-│  │  ├─ game-engine.ts            # 门面（已落地）：start() 做开局校验、座位/插件状态初始化与首夜，生命周期 idle→starting→running，首夜失败落 failed 并封网关；dispatch() 仅在 running 放行，返回 CommandResult（日志区间 / 检查点 / 提名结果）；state 暴露权威快照（首夜期间与失败后仅作投影 / 诊断）
+│  │  ├─ game-engine.ts            # 门面（已落地）：start() 做开局校验、座位/插件状态初始化、发牌（onSetup → onDealt 交付认知身份）与首夜，生命周期 idle→starting→running，发牌或首夜失败都落 failed 并封网关；dispatch() 仅在 running 放行，返回 CommandResult（日志区间 / 检查点 / 提名结果）；state 暴露权威快照（首夜期间与失败后仅作投影 / 诊断）
 │  │  ├─ game-loop.ts              # 主循环（已落地）：首夜 / 进白天（dawn 检查点 → 迁移 → 公开条目 → 生死公告 → onDawn）/ 收尾白天（处决结算 → execution 检查点 → onDusk → dusk 检查点 → 置 dayEnded）/ 开夜（迁移 → 公开 dusk 条目 → 跑夜）/ 白天命令 / 终局封卷封网关
 │  │  ├─ phase-machine.ts          # 阶段迁移与不变量（已落地）：enterDayPhase / enterNightPhase 校验合法位置并推进 phase + dayNumber、清空 dayState；入夜前要求处决已结算且 dayEnded；不跑结算 / 钩子 / 日志
 │  │  ├─ command.ts                # 命令面（已落地）：八条写命令的操作者 + 载荷联合、终局 / 权限 / 阶段与白天收尾 / 座位引用校验；dispatch 在 game-engine
@@ -82,7 +82,7 @@ packages/core/
 │  │
 │  ├─ plugin/                      # 角色插件机制
 │  │  ├─ character-plugin.ts       # CharacterPlugin 接口
-│  │  ├─ hooks.ts                  # NightAction、DeathTrigger、AbilityLostTrigger、DayListener 等
+│  │  ├─ hooks.ts                  # SetupTrigger（发牌）、NightAction、DeathTrigger、AbilityLostTrigger、DayListener 等
 │  │  ├─ plugin-context.ts         # ctx：learn / log / choose / kill / revive / night / state
 │  │  ├─ plugin-registry.ts        # 注册表，按 id / 阵营 / 行动值查找
 │  │  ├─ plugin-state.ts           # 按座位持久的角色私有状态（换角色沿用，见 Architecture.md §11-2）
@@ -201,7 +201,7 @@ packages/core/
    ├─ phase-machine.test.ts         # 昼夜时钟 / 不变量 / 非法位置与同向迁移 / 待处决项与未收尾挡住入夜 / 终局拒绝 / dayState 清空
    ├─ command.test.ts               # 命令联合 / 未知类型 / 终局拒绝 / 说书人与玩家权限 / 白天专属与收尾后拒绝 / 座位引用 / storytellerKill 死者目标 / forceEnd 载荷
    ├─ game-loop.test.ts             # 首夜与恶魔标签 / dawn 公告与 onDawn / 黎明终局仍公告 / 收尾白天→dusk→开夜跑夜 / 处决终局跳过收尾后半 / 无待处决与 dusk 终局 / 未收尾不得开夜 / 重复收尾拒绝 / 公开声明即公告 / 说书人下刀穿透 / endNominations 只发信号 / 提名接线 / forceEnd 绕过插件链 / 阶段与终局守卫 / 错误类型契约
-   ├─ game-engine.test.ts           # 开局校验与首夜 / 座位排序与阵营默认值 / 插件状态按座位供给（经首夜钩子） / 重复 start 与未 start / 八条命令接线 / 日志区间与检查点 / forceEnd 封网关 / 命令层先于循环校验
+   ├─ game-engine.test.ts           # 开局校验与首夜 / 座位排序与阵营默认值 / 发牌顺序与 onDealt 身份 / 发牌失败作废引擎 / 插件状态按座位供给（经首夜钩子） / 重复 start 与未 start / 八条命令接线 / 日志区间与检查点 / forceEnd 封网关 / 命令层先于循环校验
    └─ win-condition.test.ts
 ```
 
@@ -215,23 +215,24 @@ packages/core/
 packages/characters/
 ├─ src/
 │  ├─ index.ts
-│  ├─ registry.ts                  # 官方角色静态注册表（当前：三件套 + 投毒者 / 小恶魔）
+│  ├─ registry.ts                  # 官方角色静态注册表（当前：三件套 + 酒鬼 / 投毒者 / 小恶魔）
 │  ├─ define-character.ts          # 角色声明入口：行动值由插件声明、定义时过契约校验、登记 id↔中文名目录
 │  ├─ first-night-info.ts          # 首夜"两名玩家与一个角色"共用流程（洗衣妇 / 图书管理员 / 调查员）
 │  ├─ setup-modifiers.ts           # 已写明的 14 个角色设置声明，独立于尚未实现的完整角色技能
 │  ├─ townsfolk/                   # 已落地：washerwoman.ts / librarian.ts / investigator.ts
-│  ├─ outsiders/
+│  ├─ outsiders/                   # 已落地：drunk.ts（发牌时挑伪装镇民并送达身份；首夜施加永久醉酒，按伪装角色的行动值补插行动）
 │  ├─ minions/                     # 已落地：poisoner.ts（每夜选人中毒，onDusk / onAbilityLost 摘层）
 │  ├─ demons/                      # 已落地：imp.ts（其他夜晚选人击杀；自杀时由说书人挑存活爪牙 ctx.changeRole 接任）
 │  ├─ travelers/
 │  └─ fabled/
 ├─ scripts/
-│  └─ play.ts                      # 本地 CLI/REPL：三件套 + 投毒者 / 小恶魔的 5 人局，说书人以命令作答、check 校验信息
+│  └─ play.ts                      # 本地 CLI/REPL：交互式选人数与逐座角色（经 validateSetup 校验），说书人以命令作答、check 校验信息
 └─ test/
    ├─ character-contract.test.ts   # id 唯一、钩子合法、行动值合法
    ├─ first-night-info.test.ts     # 共用流程的单元测试（候选 / 裁定 / 登记角色 / 顺序随机 / 缺席载荷）
    ├─ first-night-roles.test.ts    # 三个角色接真实夜晚管线与决策网关的集成测试
    ├─ night-roles.test.ts          # 投毒者的下毒 / 摘层 / 失效清理与按座位状态；小恶魔的击杀动作与自杀接任
+   ├─ drunk.test.ts                # 发牌身份送达 / 永久醉酒 / 补插行动 / 幂等摘层 + 接真实管线后的假信息
    ├─ minimal-game.test.ts         # 5 人局整轮：中毒假信息 → 入夜解毒 → 夜杀 → 处决恶魔获胜；恶魔中毒击杀失效；自杀接任后善良不因恶魔全灭获胜
    ├─ setup-modifiers.test.ts      # 用真实角色设置声明接入 core，逐角色验证配置语义
    └─ character-doc.test.ts        # 行动顺序表：文档表自身合法性 + 与已实现插件声明镜像比对
@@ -313,7 +314,7 @@ packages/room/
 └─ test/
    ├─ room-manager.test.ts
    ├─ room-state.test.ts            # 迁移矩阵、操作门禁、草稿改写
-   ├─ game-session.test.ts          # 未开局拒绝命令、认知身份投影、close 封网关
+   ├─ game-session.test.ts          # 未开局拒绝命令、发牌身份快照与 onSetup 覆盖、认知身份投影、close 封网关
    ├─ game-start.test.ts
    ├─ command-queue.test.ts
    ├─ repository.test.ts
@@ -336,7 +337,7 @@ packages/room/
 - **剧本与预设**：`setScript` 只接受 1–64 可见字符的 id/名称、非空且唯一的角色、`1 ≤ minPlayers ≤ maxPlayers ≤ 20`；角色允许尚未注册，实际入座时才要求已注册。预设仅说书人可写，座位须在范围内、角色须属于所选剧本且已注册、跨座位不得重复；同座同角色幂等，不推进版本。换剧本或增减座位会清空全部预设。
 - **座位增减**：`addSeat` / `removeSeat` 仅说书人可调用；上限取剧本 `maxPlayers`（未选剧本为 15），下限取剧本 `minPlayers`（未选剧本为 5）。移除中间座位会把其后成员前移一位，被移除座位的成员退回旁观，座位号在开局前可重排。
 - **随机分发**：`randomizeRoles` 按 core `baseSetupComposition` 的镇民/外来者/爪牙/恶魔名额，从剧本已注册角色中抽取并洗牌落座；旅行者与传奇不进开局座位。角色不足或设置能力导致最终配比失衡时返回 `invalid-game-setup`，不产出不可开局的预设。
-- **开局**：`startGame` 在房间队列内完成最终检查（未选剧本/人数越界/空座位/缺预设/配比不合法分别返回可区分错误码），先生成并校验对局 id，创建 `GameSession` 并按预设写入初始认知身份，再把房间 CAS 提交为 `playing` 后跑首夜。首夜可能挂起等待决策；期间 `answerDecision` / `abandonDecision` 旁路注入，不占用房间队列。首夜失败时关闭会话并把房间回滚到 `lobby`，配置保留，可修正后重开；成功则座位、剧本与预设冻结。返回值只含房间投影与 `gameId`，可写会话句柄留在房间层。
+- **开局**：`startGame` 在房间队列内完成最终检查（未选剧本/人数越界/空座位/缺预设/配比不合法分别返回可区分错误码），先生成并校验对局 id，创建 `GameSession`，再把房间 CAS 提交为 `playing` 后跑首夜。发牌阶段由 core 按座位跑 `onSetup` 并经 `onDealt` 把认知身份交给 `GameSession` 的快照——酒鬼从发牌起就是伪装身份，房间层不再自行预写真实角色。首夜可能挂起等待决策；期间 `answerDecision` / `abandonDecision` 旁路注入，不占用房间队列。首夜失败时关闭会话并把房间回滚到 `lobby`，配置保留，可修正后重开；成功则座位、剧本与预设冻结。返回值只含房间投影与 `gameId`，可写会话句柄留在房间层。
 - **对局命令与投影**：`dispatch` 只接受不含操作者的 `RoomGameCommand`，由房间层按已认证账号与职务绑定 `storyteller` / `player(seat)` 后转成 core 命令；未入座成员不能发玩家命令。`getGameView` 按说书人/入座玩家/旁观者构造查看者；`pendingDecisions` 让说书人看全部、玩家只看 `ownerSeat` 匹配的决策；应答归属上玩家只能操作自己的决策，说书人是例外——玩家掉线且暂时无法重连时代为回答或放弃，事后告知由通信层负责（2026-11-01 拍板），其他成员越界返回 `decision-not-owner`。决策挂起期间 `dispatch` 在入队前预检待决策，其他写命令以 `decision-pending` 拒绝（首夜挂起同样适用），应答与放弃仍走旁路。引擎终局或 `forceEnd` 后房间提交为 `finished`。core 抛出的 `CommandError` / `NominationError` / `PublicClaimError` / `PhaseTransitionError` 由 `game-errors.ts` 统一映射为 protocol 已预留的错误码（如 `wrong-phase`、`day-ended`、`invalid-nomination`、`already-nominated`、`nominator-dead`、`command-not-allowed`）；无法归类的命令失败落 `invalid-game-command`，未知异常原样上抛给宿主当内部错误。决策答案未过 `parse` 门槛返回 `invalid-decision-answer` 且决策保持挂起，网关已封后作答返回 `decision-closed`；`abandonDecision` 对已了结或不存在的决策幂等成功。
 - **生命周期边界**：`playing / finished` 房间拒绝一切大厅写操作（`room-started` / `game-ended`），读取、成员重连与投影仍可用；进行中的对局默认不能关闭（`room-started`），唯一例外是对局无法继续的 `playing` 房间（本地会话缺失，或会话网关已封），由房主 `reclaim` 关闭；`finished` 房间只允许房主 `close` —— 清空成员、置为 `closed` 并丢弃进程内会话。`closed` 房间拒绝成员读取与对局命令（`room-closed`）。同一房间不能重复开局。会话当前只存在进程内 `Map<RoomId, GameSession>`，房间/会话持久化、决策持久化与跨节点路由由宿主补齐。
 

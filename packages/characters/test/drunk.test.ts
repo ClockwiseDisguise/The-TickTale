@@ -1,0 +1,416 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createGameEngine,
+  type CharacterPlugin,
+  type GameId,
+  type LearnQuery,
+  type MaladyLayer,
+  type NightAction,
+  type NightContext,
+  type PlayerRef,
+  type PlayerKnownIdentity,
+  type PluginLogPayload,
+  type PluginLogScope,
+  type RandomSource,
+  type Role,
+  type RoleId,
+  type StartGameRequest,
+  type Team,
+} from '@ticktale/core';
+import { createStubDecisionGateway } from '@ticktale/core/testing';
+import {
+  createCharacterRegistry,
+  DRUNK_DISGUISE_LOG_TYPE,
+  drunk,
+  investigator,
+  librarian,
+  officialCharacters,
+} from '../src/index.js';
+
+const teamOf = (role: RoleId): Team =>
+  officialCharacters.find((plugin) => plugin.id === role)?.team ?? 'townsfolk';
+
+interface Harness {
+  readonly ctx: NightContext;
+  readonly state: Record<string, unknown>;
+  readonly decided: readonly { readonly type: string; readonly candidates?: readonly Role[] }[];
+  readonly applied: readonly PlayerRef[];
+  readonly released: readonly { readonly target: PlayerRef; readonly layer: MaladyLayer }[];
+  readonly inserted: readonly { readonly action: NightAction; readonly order: number }[];
+  readonly logs: readonly { readonly payload: PluginLogPayload; readonly scope?: PluginLogScope }[];
+  readonly layers: readonly MaladyLayer[];
+}
+
+/** 说书人只会被问 chooseRole；答案固定为 `disguise`。 */
+function makeHarness(options: {
+  readonly roles: readonly (readonly [number, RoleId])[];
+  readonly selfSeat: number;
+  readonly disguise: RoleId;
+}): Harness {
+  const roles = new Map(options.roles);
+  const state: Record<string, unknown> = {};
+  const decided: { type: string; candidates?: readonly Role[] }[] = [];
+  const applied: PlayerRef[] = [];
+  const released: { target: PlayerRef; layer: MaladyLayer }[] = [];
+  const inserted: { action: NightAction; order: number }[] = [];
+  const logs: { payload: PluginLogPayload; scope?: PluginLogScope }[] = [];
+  const layers: MaladyLayer[] = [];
+  const seats = options.roles.map(([seat]) => seat);
+  const selfRole = roles.get(options.selfSeat) ?? 'drunk';
+
+  const ctx = {
+    self: {
+      seat: options.selfSeat,
+      alive: true,
+      role: selfRole,
+      team: 'outsider',
+      alignment: 'good',
+    },
+    players: seats.map((seat) => ({ seat, alive: true })),
+    state,
+    query: {
+      truePerceive: async (target: PlayerRef) => {
+        const role = roles.get(target.seat);
+        if (!role) throw new Error(`no player at seat ${target.seat}`);
+        const team = teamOf(role);
+        return {
+          seat: target.seat,
+          role,
+          team,
+          alignment: team === 'townsfolk' || team === 'outsider' ? 'good' : 'evil',
+        };
+      },
+    },
+    storyteller: {
+      decide: async (question: {
+        readonly type: string;
+        readonly candidates?: readonly Role[];
+      }) => {
+        decided.push(question);
+        if (question.type !== 'chooseRole' || !question.candidates) {
+          throw new Error(`unexpected storyteller question ${question.type}`);
+        }
+        const picked = question.candidates.find((role) => role.id === options.disguise);
+        if (!picked) {
+          throw new Error(
+            `disguise ${options.disguise} is not among ${question.candidates
+              .map((role) => role.id)
+              .join('/')}`,
+          );
+        }
+        return picked;
+      },
+    },
+    night: {
+      insert: (action: NightAction, settings: { readonly order: number }) => {
+        inserted.push({ action, order: settings.order });
+      },
+    },
+    applyMalady: async (target: PlayerRef) => {
+      const layer: MaladyLayer = {
+        applierSeat: options.selfSeat,
+        applierAlignment: 'good',
+      };
+      layers.push(layer);
+      applied.push(target);
+      return layer;
+    },
+    releaseMalady: async (target: PlayerRef, layer: MaladyLayer) => {
+      released.push({ target, layer });
+      const index = layers.indexOf(layer);
+      if (index >= 0) layers.splice(index, 1);
+    },
+    log: async (payload: PluginLogPayload, scope?: PluginLogScope) => {
+      logs.push({ payload, scope });
+    },
+  } as unknown as NightContext;
+
+  return { ctx, state, decided, applied, released, inserted, logs, layers };
+}
+
+describe('酒鬼', () => {
+  it('只占首夜槽位 0，没有常规夜晚行动', () => {
+    expect(drunk.team).toBe('outsider');
+    expect(drunk.firstNightOrder).toBe(0);
+    expect(drunk.order).toBeUndefined();
+    expect(drunk.hooks.onNight).toBeUndefined();
+  });
+
+  it('发牌时优先挑不在场的镇民并送达伪装身份', async () => {
+    const harness = makeHarness({
+      selfSeat: 1,
+      roles: [
+        [1, 'drunk'],
+        [2, 'washerwoman'],
+        [3, 'librarian'],
+        [4, 'poisoner'],
+        [5, 'imp'],
+      ],
+      disguise: 'investigator',
+    });
+
+    const known = await drunk.hooks.onSetup!(harness.ctx);
+
+    expect(known).toEqual({ role: 'investigator', alignment: 'good' });
+    expect(harness.decided).toHaveLength(1);
+    expect(harness.decided[0]?.type).toBe('chooseRole');
+    expect(harness.decided[0]?.candidates?.map((role) => role.id)).toEqual([
+      'investigator',
+    ]);
+    expect(harness.state.drunk).toEqual({ disguise: 'investigator' });
+    expect(harness.logs).toEqual([
+      {
+        payload: { type: DRUNK_DISGUISE_LOG_TYPE, role: 'investigator' },
+        scope: 'storyteller',
+      },
+    ]);
+    // 发牌阶段不施加醉酒、不补插行动：玩家还没开始行动。
+    expect(harness.applied).toEqual([]);
+    expect(harness.inserted).toEqual([]);
+  });
+
+  it('首夜给自己施加醉酒，并按伪装角色的行动值补插行动', async () => {
+    const harness = makeHarness({
+      selfSeat: 1,
+      roles: [
+        [1, 'drunk'],
+        [2, 'washerwoman'],
+        [3, 'librarian'],
+        [4, 'poisoner'],
+        [5, 'imp'],
+      ],
+      disguise: 'investigator',
+    });
+
+    await drunk.hooks.onSetup!(harness.ctx);
+    await drunk.hooks.onFirstNight!(harness.ctx);
+
+    expect(harness.applied.map((target) => target.seat)).toEqual([1]);
+    const layer = harness.layers[0]!;
+    expect(layer).toEqual({ applierSeat: 1, applierAlignment: 'good' });
+    expect(harness.state.drunk).toEqual({
+      disguise: 'investigator',
+      layer,
+      scheduled: true,
+    });
+
+    expect(harness.inserted).toEqual([
+      { action: investigator.hooks.onFirstNight, order: investigator.firstNightOrder },
+    ]);
+  });
+
+  it('已实现的镇民全部在场时退回在场镇民，保证伪装仍可运行', async () => {
+    const harness = makeHarness({
+      selfSeat: 1,
+      roles: [
+        [1, 'drunk'],
+        [2, 'washerwoman'],
+        [3, 'librarian'],
+        [4, 'investigator'],
+        [5, 'poisoner'],
+        [6, 'imp'],
+      ],
+      disguise: 'librarian',
+    });
+
+    await drunk.hooks.onSetup!(harness.ctx);
+    await drunk.hooks.onFirstNight!(harness.ctx);
+
+    expect(harness.decided).toHaveLength(1);
+    expect(harness.decided[0]?.candidates?.map((role) => role.id)).toEqual([
+      'washerwoman',
+      'librarian',
+      'investigator',
+    ]);
+    expect(harness.state.drunk).toMatchObject({ disguise: 'librarian' });
+    expect(harness.inserted).toEqual([
+      { action: librarian.hooks.onFirstNight, order: librarian.firstNightOrder },
+    ]);
+  });
+
+  it('重复触发不叠加第二层醉酒，能力失效时幂等摘层', async () => {
+    const harness = makeHarness({
+      selfSeat: 1,
+      roles: [
+        [1, 'drunk'],
+        [2, 'washerwoman'],
+        [3, 'librarian'],
+        [4, 'poisoner'],
+        [5, 'imp'],
+      ],
+      disguise: 'investigator',
+    });
+
+    await drunk.hooks.onSetup!(harness.ctx);
+    await drunk.hooks.onSetup!(harness.ctx);
+    await drunk.hooks.onFirstNight!(harness.ctx);
+    await drunk.hooks.onFirstNight!(harness.ctx);
+
+    expect(harness.decided).toHaveLength(1);
+    expect(harness.layers).toHaveLength(1);
+    expect(harness.inserted).toHaveLength(1);
+
+    await drunk.hooks.onAbilityLost!(harness.ctx, { reason: 'death' });
+    await drunk.hooks.onAbilityLost!(harness.ctx, { reason: 'roleChange' });
+
+    expect(harness.released).toHaveLength(1);
+    expect(harness.layers).toEqual([]);
+    expect(harness.state.drunk).toBeUndefined();
+  });
+
+  it('没有发牌记录时首夜拒绝运行', async () => {
+    const harness = makeHarness({
+      selfSeat: 1,
+      roles: [[1, 'drunk']],
+      disguise: 'investigator',
+    });
+
+    await expect(drunk.hooks.onFirstNight!(harness.ctx)).rejects.toThrow(
+      '酒鬼在发牌阶段没有选定伪装',
+    );
+    expect(harness.applied).toEqual([]);
+    expect(harness.inserted).toEqual([]);
+  });
+
+  it('没有伪装记录时清理是空操作', async () => {
+    const harness = makeHarness({
+      selfSeat: 1,
+      roles: [[1, 'drunk']],
+      disguise: 'investigator',
+    });
+
+    await drunk.hooks.onAbilityLost!(harness.ctx, { reason: 'death' });
+
+    expect(harness.released).toEqual([]);
+  });
+});
+
+const random: RandomSource = {
+  next: () => 0,
+  int: (minInclusive) => minInclusive,
+  pick: (items) => items[0]!,
+  shuffle: (items) => items,
+};
+
+/** 额外放一名无技能镇民进剧本，让调查员成为「不在场」的伪装候选。 */
+const soldier: CharacterPlugin = {
+  id: 'test-soldier',
+  team: 'townsfolk',
+  hooks: {},
+};
+
+function drunkGameRequest(): StartGameRequest {
+  return {
+    gameId: 'drunk-game' as GameId,
+    script: {
+      roles: [...officialCharacters.map((plugin) => plugin.id), soldier.id],
+      minPlayers: 6,
+      maxPlayers: 6,
+    },
+    seats: [
+      { seat: 1, role: 'washerwoman' },
+      { seat: 2, role: 'librarian' },
+      { seat: 3, role: soldier.id },
+      { seat: 4, role: 'drunk' },
+      { seat: 5, role: 'poisoner' },
+      { seat: 6, role: 'imp' },
+    ],
+    options: { spectatorVisibility: 'public' },
+  };
+}
+
+/** 酒鬼（座位 4）伪装成不在场的调查员后，其应看到的假信息。 */
+const fakeInfo: LearnQuery = {
+  type: 'twoPlayersOneRole',
+  players: [
+    { seat: 1, alive: true },
+    { seat: 2, alive: true },
+  ],
+  role: 'imp',
+};
+
+/**
+ * 决策顺序：发牌时酒鬼选伪装调查员；首夜投毒者毒座位 3；洗衣妇选 2 + 陪衬 3；
+ * 图书管理员选 4 + 陪衬 1；酒鬼的假调查员选 5 + 陪衬 1，真信息被换成 fakeInfo。
+ */
+const firstNightAnswers: readonly unknown[] = [
+  'investigator',
+  [3],
+  [2],
+  [3],
+  [4],
+  [1],
+  [5],
+  [1],
+  fakeInfo,
+];
+
+describe('酒鬼接入夜晚管线', () => {
+  it('发牌时送达伪装身份，首夜按伪装角色行动且真实角色不变', async () => {
+    let dealt: ReadonlyMap<number, PlayerKnownIdentity> | undefined;
+    const registry = createCharacterRegistry([...officialCharacters, soldier]);
+    const engine = createGameEngine({
+      registry,
+      gateway: createStubDecisionGateway([...firstNightAnswers]),
+      random,
+      onDealt: (identities) => {
+        dealt = identities;
+      },
+    });
+
+    await engine.start(drunkGameRequest());
+    const state = engine.state;
+
+    // 发牌交付认知身份：酒鬼看到调查员，其他座位看到真实角色。
+    expect(dealt?.get(4)).toEqual({ role: 'investigator', alignment: 'good' });
+    expect(dealt?.get(1)).toEqual({ role: 'washerwoman', alignment: 'good' });
+    expect(dealt?.get(5)).toEqual({ role: 'poisoner', alignment: 'evil' });
+    // 权威记录里酒鬼仍然是酒鬼。
+    expect(state.players.find((player) => player.seat === 4)!.role).toBe('drunk');
+
+    const learns = new Map(
+      state.log.entries
+        .filter(
+          (entry) => entry.type === 'learn' && entry.visibility.scope === 'player',
+        )
+        .map((entry) => {
+          if (entry.visibility.scope !== 'player') throw new Error('unreachable');
+          return [entry.visibility.seat, entry.data as LearnQuery] as const;
+        }),
+    );
+
+    // 真实洗衣妇与图书管理员拿到真信息。
+    expect(learns.get(1)).toEqual({
+      type: 'twoPlayersOneRole',
+      players: [
+        { seat: 2, alive: true },
+        { seat: 3, alive: true },
+      ],
+      role: 'librarian',
+    });
+    expect(learns.get(2)).toEqual({
+      type: 'twoPlayersOneRole',
+      players: [
+        { seat: 4, alive: true },
+        { seat: 1, alive: true },
+      ],
+      role: 'drunk',
+    });
+    // 酒鬼的假调查员拿到了说书人编的假信息，而不是「座位 5 是投毒者」。
+    expect(learns.get(4)).toEqual(fakeInfo);
+
+    const drunkSeat = state.players.find((player) => player.seat === 4)!;
+    expect(drunkSeat.status.layers).toEqual([
+      { applierSeat: 4, applierAlignment: 'good' },
+    ]);
+
+    const disguise = state.log.entries.find(
+      (entry) => entry.type === DRUNK_DISGUISE_LOG_TYPE,
+    );
+    expect(disguise).toMatchObject({
+      visibility: { scope: 'storyteller' },
+      source: { actor: 'plugin', seat: 4 },
+      data: { type: DRUNK_DISGUISE_LOG_TYPE, role: 'investigator' },
+    });
+  });
+});

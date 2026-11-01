@@ -13,6 +13,7 @@ const TEAMS: readonly Team[] = [
 ];
 
 const FUNCTION_HOOKS: readonly string[] = [
+  'onSetup',
   'onFirstNight',
   'onNight',
   'onDeath',

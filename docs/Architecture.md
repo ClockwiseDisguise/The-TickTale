@@ -82,6 +82,7 @@ interface CharacterPlugin {
 
   // 声明触发时机（插件订阅哪些钩子）
   hooks: {
+    onSetup?: SetupTrigger;            // 发牌时（首夜调度之前）跑一次，返回该座位送达的认知身份
     onFirstNight?: NightAction;        // 首夜
     onNight?: NightAction;             // 除首夜外的每个夜晚
     onDeath?: DeathTrigger;            // 自己死亡时
@@ -115,6 +116,7 @@ interface CharacterPlugin {
 - **能力分两类**：
   - **询问式**（占卜师得知信息、洗衣妇得知玩家）→ 挂在 `onNight` / `onFirstNight`
   - **修饰式**（士兵使恶魔能力无效、茶艺师保护邻居）→ 挂在 `passive`，由死亡结算管道或状态修饰层读取
+- **发牌时定身份**（2026-11-01 拍板）：`onSetup` 在状态初始化后、首夜调度前按座位序跑一次，返回值就是该座位送达的**认知身份**（`PlayerKnownIdentity`）；不返回则用真实角色与阵营。角色分发因此不拖到首夜：认知覆盖角色（酒鬼）在这里定下伪装，宿主经 `onDealt` 拿到全部座位的身份后再进首夜。发牌时没有当晚调度表，`ctx.night` 是空操作；要安排夜间行动仍写在自己的 `onFirstNight` / `onNight` 里。
 - **限次能力**（食人族、哲学家、教授、刺客、灵言师…）由插件自己维护 `usesRemaining`，宿主按座位持久化。
 - **插件状态按座位归属、换角色沿用**（2026-10-29 拍板）：一局内每个座位持有一份 `PluginState`，换角色不重开、不换容器；旧角色应在 `onAbilityLost` 里清掉自己的键（清理要求幂等）。插件本身是无状态的声明对象，注册表里共享，不存在"每名玩家的插件实例"。
 - **行动顺序表是配置，不是代码**。`CharacterSkills.md` 末尾的表格可以直接编译成插件的 `order` 字段，新增角色不需要改执行器。
@@ -891,7 +893,7 @@ const general: CharacterPlugin = {
 `packages/core/engine/` 的上下文工厂、开局设置（`game-options.ts`）、阶段机（`phase-machine.ts`）、命令面（`command.ts`）、主循环（`game-loop.ts`）与门面（`game-engine.ts`）均已落地；下面六条是门面的验收前提。
 
 1. **首批命令面**：`enterDay`、`endDay`、`enterNight`、`nominate`、`endNominations`、`publicClaim`、`storytellerKill`、`forceEnd`，加门面入口 `start()`。命令在 `command.ts` 收窄成 `Command` 联合（操作者 + 载荷），`dispatch()` 返回 `Promise<CommandResult>`；纯查询与聊天不进命令面。投票不单设命令：指针计票由 `voting.ts` 在提名后为整圈座位一次性开立决策点完成（§5）。
-2. **阶段只由说书人命令推进**：`start()` 初始化并跑完首夜；之后 `enterDay`（夜晚结算 → `dawn` 检查点 → `onDawn` 分发 → 白天）、`endDay`（处决结算 → `execution` 检查点 → `onDusk` → `dusk` 检查点 → 置 `dayEnded`）与 `enterNight`（迁移 → 公开 `dusk` 条目 → 跑夜）是唯一的昼夜切换入口。`endDay` 与 `enterNight` 之间的窗口留给说书人准备入夜，期间白天命令关闭、阶段仍是白天。阶段机只校验迁移合法与不变量（`nightNumber = dayNumber + 1`、首夜 = `phase === 'night'` 且 `dayNumber === 0`），不替说书人决定时机。
+2. **阶段只由说书人命令推进**：`start()` 初始化 → 发牌 → 跑完首夜；发牌环节按座位序跑各角色的 `onSetup`，收集认知身份后经 `onDealt` 回调交给宿主，再进入首夜行动 —— 角色分发与伪装裁定都不拖到夜晚。之后 `enterDay`（夜晚结算 → `dawn` 检查点 → `onDawn` 分发 → 白天）、`endDay`（处决结算 → `execution` 检查点 → `onDusk` → `dusk` 检查点 → 置 `dayEnded`）与 `enterNight`（迁移 → 公开 `dusk` 条目 → 跑夜）是唯一的昼夜切换入口。`endDay` 与 `enterNight` 之间的窗口留给说书人准备入夜，期间白天命令关闭、阶段仍是白天。阶段机只校验迁移合法与不变量（`nightNumber = dayNumber + 1`、首夜 = `phase === 'night'` 且 `dayNumber === 0`），不替说书人决定时机。
 3. **白天运行状态进 `GameState.dayState`**：当天已发起 / 已被提名的座位、提名记录与计票、待处决项都是权威状态，不放在引擎实例内存里 —— 重启重放后白天进度不丢。`GameState` 同时补齐 `status` / `verdict`（第 4 条）与开局设置快照（`game-options.ts`）。
 4. **终局行为**：`GameState.status: 'running' | 'ended'` 与 `verdict`；任一检查点拿到结论即写入、`sealLog`、`gateway.close()`，此后 `dispatch()` 拒绝一切后续写命令（宿主仍可读状态快照）。`forceEnd` 不是判定检查点：说书人是最终裁定者，载荷必填 `{ winner, reason }`，引擎不跑插件链，直接写入结论后走同一条终局流程。
 5. **本阶段不做领域事件流与引擎 `view()` 门面**：`dispatch()` 只返回 `CommandResult`（本次写入的日志 `seq`、检查点结论等），`events/` 仍留到下一阶段。独立的 `core/view/projector.ts` 已提前落地，宿主可对已提交的 `GameState` 调用 `projectGameView`，不用等引擎门面；原始真相快照仍不得直接发给客户端。日志与决策 id 已按稳定戳记，事件流落地后从同一批写点派生，重放路径不变。
@@ -958,7 +960,7 @@ const general: CharacterPlugin = {
 `projectGameView(state, viewer, options?)` 是同步纯函数，不执行登记钩子、不创建决策，也不改真相。查看者由已认证宿主构造：`{ kind: 'storyteller' }`、`{ kind: 'player', seat }`、`{ kind: 'spectator' }`；不存在的玩家座位或无效查看者抛 `GameProjectionError`。旁观者只按开局 `setup.spectatorVisibility` 选择公开或说书人数据，不能自报 `fullTruth`。全真相旁观者拿到 `kind: 'storyteller'` 的数据形状，该字段不授予房间操作权限。
 
 - **公共部分**：局号、昼夜/天数、终局状态/结论、座位、已完成的 `dayState`（含提名定格后的赞成票数）与日志。公共座位不带真实身份、病状态或真实剩余票数。开局座位按存活初始化，公开生死只消费完整日志里的 `public/deathAnnounced`、`public/revivalAnnounced`（载荷均为 `{ seat }`）；未公告的真实死亡、复活不会提前改变桌面标记。日志不能截断到某个 seq 后再交给投影器，否则会丢失公开生死的历史。
-- **玩家部分**：公共部分加 `self`。身份取 `options.playerKnowledge: ReadonlyMap<number, PlayerKnownIdentity>` 中本人座位，未提供为 `null`；既不回退到真实角色/阵营，也不用登记层的答案冒充认知身份。宿主须在发牌、告知换角等送达点维护并持久化这份知识快照；酒鬼/疯子等的认知规则由送达方决定。普通醉毒不改变已送达身份。
+- **玩家部分**：公共部分加 `self`。身份取 `options.playerKnowledge: ReadonlyMap<number, PlayerKnownIdentity>` 中本人座位，未提供为 `null`；既不回退到真实角色/阵营，也不用登记层的答案冒充认知身份。宿主须在发牌、告知换角等送达点维护并持久化这份知识快照；酒鬼/疯子等的认知规则由送达方决定。引擎在发牌结束、首夜开始前经 `GameEngineDeps.onDealt` 交付全部座位的身份（普通角色 = 真实角色与阵营，认知覆盖角色 = `onSetup` 的返回值），房间层与 CLI 都只从这里更新快照；发牌尚未完成时快照为空，投影为 `null`，同样不回退真相。普通醉毒不改变已送达身份。
 - **说书人部分**：每座的真实生死、角色、阵营、剩余票与 `statusOf` 推导的醉毒标记；无限票在视图中编码为 `'unlimited'`（权威状态用 99999 哨兵代替 `Infinity`，整份 `GameState` 因此可原样 JSON 序列化）。不套登记规则。
 
 所有固定字段按白名单构造，返回容器与日志载荷深复制，快照与权威状态互不影响；日志载荷在类型层被限定为 JSON 值（core 的 `LogData`，与 protocol 的 `z.json()` 对齐），因此既能安全深复制，也能原样交给协议校验；可见性仍由写侧纪律保证。`afterSeq` 只裁剪本次输出的日志，不影响公开生死重建。封卷沿用日志全员放行规则，不自动改变座位视图的字段或 `kind`；`visibility` 是写侧来源标签，封卷后客户端不得再据此过滤日志。封卷和权限变化后，宿主应不带 `afterSeq` 拉完整快照以补齐此前不可见的历史日志。
@@ -980,9 +982,14 @@ protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/20
 | P3 | 士兵 | （被动） |
 | P4 | 小恶魔 | —（除首夜） |
 | P5 | 投毒者 | 58 |
-| P6 | 酒鬼（以为自己是共情者） | 248 |
+| P6 | 酒鬼（以为自己是共情者） | 0（伪装共情者的 248 由插件补插） |
 | P7 | 陌客 | （被动） |
 | P8 | 罂粟种植者 | 16 |
+
+**发牌阶段**（首夜调度之前，按座位序）：
+
+- P6 是酒鬼：`onSetup` 由说书人从不在场的镇民里挑"共情者"，写入插件状态并返回 `{ role: 'empath', alignment: 'good' }`。引擎把全部座位的认知身份经 `onDealt` 交给宿主，P6 从这一刻起看到的身份就是共情者，不必等到夜里。
+- 其他角色没有 `onSetup`，送达的就是真实角色与阵营。伪装只影响送达的身份，不改权威记录里的真实角色。
 
 **首夜执行**（按行动值升序）：
 
@@ -996,11 +1003,11 @@ protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/20
    - 假设挑了 P3（士兵），返回两名玩家 `[P3, P7]` 和角色"士兵"。
    - **P1 没中毒**，所以信息是真的。
 
-4. **酒鬼/共情者 (248)**：`onFirstNight` 触发。
-   - 状态修饰层：`P6.status.drunk = true`（说书人代施，`applierSeat: null`）。
-   - 装饰器包裹 `ctx.learn`，调用 `storyteller.generatePlausibleLie({ type: 'empathCount' }, state)`。
+4. **酒鬼 (0)**：`onFirstNight` 触发，只做两件事——给自己施加醉酒层，并按伪装共情者的行动值 248 补插一条行动。
+   - 插入的共情者行动仍以酒鬼身份建上下文；此时 P6 已醉，`ctx.learn` 被状态修饰层替换成 `storyteller.generatePlausibleLie`。
    - 说书人返回一个假数字（比如 1，实际是 0）。
    - P6 看到"1"，以为自己真的是共情者。
+   - 醉酒层由插件自己在 `onAbilityLost` 里摘掉；为什么不在发牌时就施加——发牌时没有夜晚调度表，而首夜上下文按"施病前"构建，`ctx.night.insert` 才不会被修饰层吞掉。
 
 5. **占卜师 (250)**：`onFirstNight` 触发。
    - 选择两名玩家（比如 P4 和 P5），询问"其中是否有恶魔"。
@@ -1099,6 +1106,6 @@ protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/20
 | 死亡触发能力 | 插件 `hooks.onDeath` + 死亡结算管道阶段 4 |
 | 能力失效收尾（死亡 / 换角色） | 插件 `hooks.onAbilityLost` + 死亡管道阶段 4 / `rules/role-change.ts` |
 | 登记/被当作（间谍、陌客、占卜师干扰项） | `ctx.query` 登记层 + `hooks.onPerceiveQuery` + 说书人决策 |
-| 认知覆盖（酒鬼/疯子/提线木偶） | 状态修饰层 + 说书人决策 |
+| 认知覆盖（酒鬼/疯子/提线木偶） | `hooks.onSetup` 定伪装 + 状态修饰层 + 说书人决策 |
 | 设置调整（[+1外来者] 等） | 插件 `setup` 元数据 |
 | 行动顺序表 | 插件 `order` / `firstNightOrder` 字段 |

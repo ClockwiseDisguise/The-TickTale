@@ -229,6 +229,7 @@ export type {
   PublicClaimEvent,
   StatusQueryEvent,
   StatusQueryResponder,
+  SetupTrigger,
   GameVerdict,
   WinCheckEvent,
   WinCheckTrigger,

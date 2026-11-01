@@ -4,6 +4,7 @@ import type { RoleId } from '../domain/role.js';
 import type { PlayerStatus } from '../domain/status.js';
 import type { NightContext } from '../night/night-context.js';
 import type { PerceivedPlayer, PlayerRef, TruePlayer } from '../perception/player-ref.js';
+import type { PlayerKnownIdentity } from '../view/player-view.js';
 import type { PluginContext } from './plugin-context.js';
 
 export interface NominationEvent {
@@ -168,6 +169,20 @@ export type AbilityLostTrigger = (
 ) => Promise<void>;
 
 /**
+ * 发牌时跑一次：开局建好状态之后、首夜调度之前，宿主按座位序调用。
+ *
+ * 返回该玩家自己应当看到的身份；不返回则使用真实角色与阵营。认知覆盖
+ * 角色（酒鬼等）在这里定下伪装，送达方拿到的就是玩家自己的认知身份，
+ * 而不是真相。这里也可以开说书人决策 —— 伪装人选本来就不由玩家决定。
+ *
+ * 发牌时还没有当晚调度表，`ctx.night` 是空操作；需要安排夜间行动的，
+ * 仍写在自己的 `onFirstNight` / `onNight` 里。
+ */
+export type SetupTrigger = (
+  ctx: PluginContext,
+) => PlayerKnownIdentity | void | Promise<PlayerKnownIdentity | void>;
+
+/**
  * 胜负判定的触发时机。只描述"这次判定由哪类事实触发"；具体是谁死了、谁被
  * 处决，由插件在对应事件钩子里记进 `ctx.state`，判定时自己读。
  *
@@ -229,6 +244,8 @@ export interface PassiveModifier {  /**
 }
 
 export interface CharacterHooks {
+  /** 发牌时跑一次，在首夜调度之前；返回值就是该座位送达的认知身份。 */
+  readonly onSetup?: SetupTrigger;
   readonly onFirstNight?: NightAction;
   readonly onNight?: NightAction;
   readonly onDeath?: DeathTrigger;

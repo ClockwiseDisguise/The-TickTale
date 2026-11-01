@@ -186,6 +186,21 @@ describe('validateCharacterContract', () => {
     expect(codes(bad)).toEqual(['invalid-hook']);
   });
 
+  it('accepts onSetup without a night slot and rejects non-function values', () => {
+    const customized = validateCharacterContract({
+      ...washerwoman,
+      firstNightOrder: undefined,
+      hooks: { onSetup: async () => ({ role: 'monk', alignment: 'good' }) },
+    });
+    expect(customized.ok).toBe(true);
+
+    const notAFunction = validateCharacterContract({
+      ...washerwoman,
+      hooks: { onSetup: 'yes' },
+    });
+    expect(codes(notAFunction)).toContain('invalid-hook');
+  });
+
   it('rejects misspelled hooks and non-function hook values', () => {
     const typo = validateCharacterContract({
       ...washerwoman,

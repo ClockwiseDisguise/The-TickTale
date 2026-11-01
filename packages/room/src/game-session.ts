@@ -39,6 +39,8 @@ export interface GameSessionDeps {
  *
  * 房间层负责认证、账号→座位映射与串行队列；`dispatch()` 只接受已经由房间层
  * 构造好的命令。`project()` 永远读同一份身份快照，绝不回退到真实角色。
+ * 引擎在发牌完成、首夜行动开始前经 `onDealt` 交付每个座位的认知身份，
+ * 认知覆盖角色（酒鬼等）因此从发牌起就是伪装身份。
  */
 export interface GameSession {
   readonly roomId: RoomId;
@@ -62,12 +64,17 @@ export interface GameSession {
 
 export function createGameSession(deps: GameSessionDeps): GameSession {
   const gateway = deps.gateway ?? createDecisionGateway();
+  const knowledge = new Map<number, PlayerKnownIdentity>(deps.knowledge ?? []);
   const engine: GameEngine = createGameEngine({
     registry: deps.registry,
     gateway,
     random: deps.random,
+    onDealt: (identities) => {
+      for (const [seat, identity] of identities) {
+        knowledge.set(seat, { role: identity.role, alignment: identity.alignment });
+      }
+    },
   });
-  const knowledge = new Map<number, PlayerKnownIdentity>(deps.knowledge ?? []);
 
   return {
     roomId: deps.roomId,

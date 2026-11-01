@@ -1,10 +1,15 @@
 #!/usr/bin/env node
 import { createInterface } from 'node:readline/promises';
+import type { Interface as ReadlineInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import {
+  baseSetupComposition,
   createDecisionGateway,
   createGameEngine,
   projectGameView,
+  SETUP_TEAMS,
+  validateSetup,
+  type CharacterRegistry,
   type Command,
   type DecisionId,
   type GameEngine,
@@ -12,22 +17,28 @@ import {
   type GameState,
   type GameView,
   type PendingDecision,
+  type PlayerKnownIdentity,
   type PlayerRef,
   type RandomSource,
+  type RoleId,
   type StartGameRequest,
+  type StartGameSeat,
   type Team,
 } from '@ticktale/core';
 import {
+  characterId,
+  characterName,
   createCharacterRegistry,
   officialCharacters,
 } from '../src/index.js';
 
 /**
- * 本地手玩入口：洗衣妇 / 图书管理员 / 调查员 / 投毒者 / 小恶魔凑成 5 人局。
+ * 本地手玩入口：开局前自选人数与每个座位的角色（默认按配比填一份合法阵容）。
  *
- * 说书人裁定由 `choosePlayer` 决策点开给终端，输入座位号完成选择；投毒者与
- * 小恶魔的选择在夜晚由对应座位的玩家回答。小恶魔自杀时，说书人会收到一条
- * 挑接任爪牙的决策。
+ * 说书人裁定由 `choosePlayer` / `chooseRole` 决策点开给终端，输入座位号或
+ * 角色 id 完成选择；投毒者与小恶魔的选择在夜晚由对应座位的玩家回答。
+ * 小恶魔自杀时，说书人会收到一条挑接任爪牙的决策。阵容里有酒鬼时，发牌
+ * 阶段会先开一条「挑选伪装镇民」的说书人决策，再进首夜。
  */
 
 const TEAM_LABEL: Readonly<Record<Team, string>> = {
@@ -39,13 +50,138 @@ const TEAM_LABEL: Readonly<Record<Team, string>> = {
   fabled: '传奇',
 };
 
-const SEAT_LABEL: Readonly<Record<number, string>> = {
-  1: '洗衣妇',
-  2: '图书管理员',
-  3: '调查员',
-  4: '投毒者',
-  5: '小恶魔',
+/** 各阵营的默认座位角色，按顺序取用；不够时退回该阵营已注册的角色。 */
+const PREFERRED_LINEUP: Readonly<Record<(typeof SETUP_TEAMS)[number], readonly RoleId[]>> = {
+  townsfolk: ['washerwoman', 'librarian', 'investigator'],
+  outsider: ['drunk'],
+  minion: ['poisoner'],
+  demon: ['imp'],
 };
+
+const registry: CharacterRegistry = createCharacterRegistry([...officialCharacters]);
+
+function roleLabel(role: RoleId): string {
+  return characterName(role) ?? role;
+}
+
+function roleCatalog(): string {
+  return officialCharacters
+    .map((plugin) => `${plugin.id}=${roleLabel(plugin.id)}（${TEAM_LABEL[plugin.team]}）`)
+    .join('\n');
+}
+
+/** 当前角色清单能配出来的基础人数（5～15）。 */
+function supportedPlayerCounts(): readonly number[] {
+  const counts: number[] = [];
+  for (let count = 5; count <= 15; count += 1) {
+    const composition = baseSetupComposition(count);
+    if (!composition) continue;
+    const enough = SETUP_TEAMS.every(
+      (team) =>
+        officialCharacters.filter((plugin) => plugin.team === team).length >=
+        composition[team],
+    );
+    if (enough) counts.push(count);
+  }
+  return counts;
+}
+
+function defaultLineup(count: number): readonly RoleId[] | undefined {
+  const composition = baseSetupComposition(count);
+  if (!composition) return undefined;
+  const lineup: RoleId[] = [];
+  for (const team of SETUP_TEAMS) {
+    const registered = officialCharacters
+      .filter((plugin) => plugin.team === team)
+      .map((plugin) => plugin.id);
+    for (let index = 0; index < composition[team]; index += 1) {
+      const role = PREFERRED_LINEUP[team][index] ?? registered[index];
+      if (role === undefined) return undefined;
+      lineup.push(role);
+    }
+  }
+  return lineup;
+}
+
+function resolveRole(input: string): RoleId | undefined {
+  if (officialCharacters.some((plugin) => plugin.id === input)) return input;
+  return characterId(input);
+}
+
+/**
+ * 交互式开局配置：先选人数，再逐座位选角色。回车采用默认阵容，`?` 列出
+ * 角色。整份座位表交给 core 的 `validateSetup` 校验，不合法就整份重选。
+ */
+async function selectSeats(
+  rl: ReadlineInterface,
+  supported: readonly number[],
+): Promise<readonly StartGameSeat[] | null> {
+  const fallbackCount = supported.includes(6) ? 6 : supported.at(-1);
+  if (fallbackCount === undefined) {
+    console.log('当前角色清单不足以配出任何基础人数。');
+    return null;
+  }
+
+  for (;;) {
+    const countAnswer = (
+      await rl.question(`人数（${supported.join('/')}，回车=${fallbackCount}）：`)
+    ).trim();
+    const count = countAnswer === '' ? fallbackCount : Number(countAnswer);
+    const lineup = Number.isSafeInteger(count) ? defaultLineup(count) : undefined;
+    if (!lineup || !supported.includes(count)) {
+      console.log(`可用人数：${supported.join('/')}`);
+      continue;
+    }
+
+    const roles: RoleId[] = [];
+    for (let seat = 1; seat <= count; seat += 1) {
+      const fallback = lineup[seat - 1]!;
+      for (;;) {
+        const answer = (
+          await rl.question(
+            `座位 ${seat} [${roleLabel(fallback)}]（回车=默认，? 列出角色）：`,
+          )
+        ).trim();
+        if (answer === '?') {
+          console.log(roleCatalog());
+          continue;
+        }
+        const role = answer === '' ? fallback : resolveRole(answer);
+        if (!role) {
+          console.log(`没有角色 ${answer}`);
+          continue;
+        }
+        roles.push(role);
+        break;
+      }
+    }
+
+    const seats: readonly StartGameSeat[] = roles.map((role, index) => ({
+      seat: index + 1,
+      role,
+    }));
+    const validation = validateSetup(
+      {
+        script: {
+          roles: officialCharacters.map((plugin) => plugin.id),
+          minPlayers: count,
+          maxPlayers: count,
+        },
+        seats,
+      },
+      { registry },
+    );
+    if (validation.ok) return seats;
+
+    console.log('开局配置不合法：');
+    for (const issue of validation.issues) {
+      const seat = issue.seat === undefined ? '' : `座位 ${issue.seat}：`;
+      console.log(`  [${issue.code}] ${seat}${issue.message}`);
+    }
+    const retry = (await rl.question('重新选择？[Y/n]：')).trim().toLowerCase();
+    if (retry === 'n' || retry === 'no') return null;
+  }
+}
 
 function seededRandom(seed: number): RandomSource {
   let state = seed >>> 0;
@@ -78,27 +214,18 @@ function messageOf(error: unknown): string {
   return String(error);
 }
 
-function startRequest(seed: number): StartGameRequest {
+function startRequest(
+  seed: number,
+  seats: readonly StartGameSeat[],
+): StartGameRequest {
   return {
     gameId: `play-${seed}` as GameId,
     script: {
-      roles: [
-        'washerwoman',
-        'librarian',
-        'investigator',
-        'poisoner',
-        'imp',
-      ],
-      minPlayers: 5,
-      maxPlayers: 5,
+      roles: officialCharacters.map((plugin) => plugin.id),
+      minPlayers: seats.length,
+      maxPlayers: seats.length,
     },
-    seats: [
-      { seat: 1, role: 'washerwoman' },
-      { seat: 2, role: 'librarian' },
-      { seat: 3, role: 'investigator' },
-      { seat: 4, role: 'poisoner' },
-      { seat: 5, role: 'imp' },
-    ],
+    seats: [...seats],
     options: { spectatorVisibility: 'public' },
   };
 }
@@ -131,7 +258,7 @@ function describeDecision(decision: PendingDecision): string {
       ].join('\n');
     case 'chooseRole': {
       const roles = (question.candidates as readonly { id: string }[] | undefined)
-        ?.map((role) => role.id)
+        ?.map((role) => `${role.id}=${roleLabel(role.id)}`)
         .join(', ');
       return `${question.prompt ?? '选择角色'}\n  候选：${roles ?? '无'}\n  → answer ${decision.id} 角色id`;
     }
@@ -187,16 +314,23 @@ function renderView(view: GameView): string {
 }
 
 function createRepl(seed: number) {
-  const registry = createCharacterRegistry([...officialCharacters]);
   const gateway = createDecisionGateway({
     onOpened: (decision) => {
       console.log(`\n[决策 ${decision.id}] ${describeDecision(decision)}`);
     },
   });
+  /**
+   * 发牌阶段引擎交付的认知身份快照。本 CLI 充当送达方：玩家视图只从这里
+   * 取身份，酒鬼拿到的自然是伪装镇民，真实角色不会出现在玩家投影里。
+   */
+  let dealt: ReadonlyMap<number, PlayerKnownIdentity> = new Map();
   const engine: GameEngine = createGameEngine({
     registry,
     gateway,
     random: seededRandom(seed),
+    onDealt: (identities) => {
+      dealt = identities;
+    },
   });
 
   let inFlight: Promise<unknown> | null = null;
@@ -205,14 +339,6 @@ function createRepl(seed: number) {
     state.players.find((player) => player.seat === seat)?.role;
 
   const teamOf = (role: string): Team | undefined => registry.get(role)?.team;
-
-  const playerKnowledge = (state: GameState) =>
-    new Map(
-      state.players.map((player) => [
-        player.seat,
-        { role: player.role, alignment: player.alignment },
-      ]),
-    );
 
   const check = (state: GameState): void => {
     const learns = state.log.entries.filter(
@@ -369,9 +495,7 @@ function createRepl(seed: number) {
             ? ({ kind: 'spectator' } as const)
             : ({ kind: 'player', seat: Number(target) } as const);
       console.log(
-        renderView(
-          projectGameView(state, viewer, { playerKnowledge: playerKnowledge(state) }),
-        ),
+        renderView(projectGameView(state, viewer, { playerKnowledge: dealt })),
       );
     } catch (error) {
       console.log(`投影失败：${messageOf(error)}`);
@@ -401,24 +525,32 @@ function createRepl(seed: number) {
 
   const run = async (): Promise<void> => {
     console.log(`TickTale 手玩局（seed=${seed}）`);
-    console.log(
-      `座位：${Object.entries(SEAT_LABEL)
-        .map(([seat, label]) => `${seat}=${label}`)
-        .join('  ')}`,
-    );
-    console.log('首夜开始；输入 help 查看命令。\n');
-    launch(
-      'start',
-      () => engine.start(startRequest(seed)),
-      () => {
-        console.log('首夜结束，对局进行中。');
-        show('st');
-        check(engine.state);
-      },
-    );
-
     const rl = createInterface({ input: stdin, output: stdout });
     try {
+      const seats = await selectSeats(rl, supportedPlayerCounts());
+      if (!seats) {
+        console.log('已取消开局。');
+        return;
+      }
+      console.log(
+        `座位：${seats
+          .map((seat) => `${seat.seat}=${roleLabel(seat.role)}`)
+          .join('  ')}`,
+      );
+      if (seats.some((seat) => seat.role === 'drunk')) {
+        console.log('酒鬼：发牌时由说书人选择伪装镇民，之后一直醉酒，能力不会生效。');
+      }
+      console.log('开始发牌；输入 help 查看命令。\n');
+      launch(
+        'start',
+        () => engine.start(startRequest(seed, seats)),
+        () => {
+          console.log('首夜结束，对局进行中。');
+          show('st');
+          check(engine.state);
+        },
+      );
+
       for (;;) {
         const line = await rl.question(inFlight ? '⏳ ' : '> ');
         const [name, ...args] = line.trim().split(/\s+/);
