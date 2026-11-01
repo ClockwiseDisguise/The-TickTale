@@ -5,7 +5,7 @@ import {
   createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, JOIN_FAILURE_LIMIT,
 } from '../src/index.js';
 import type { RoomKeyHasher } from '../src/index.js';
-import { createTestRoomKeyHasher } from './test-kit.js';
+import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher } from './test-kit.js';
 
 const host = { accountId: 'host' as AccountId, displayName: '房主' };
 const bob = { accountId: 'bob' as AccountId, displayName: '鲍勃' };
@@ -19,6 +19,7 @@ function kit() {
   const deps = {
     repository, now: () => clock.time, roomId: () => String(++nextId) as RoomId,
     keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle(),
+    registry: createTestRegistry(), random: createTestRandom(), gameId: createTestGameIds(),
   };
   return { repository, clock, deps, manager: createRoomManager(deps) };
 }
@@ -237,6 +238,7 @@ describe('join credential', () => {
     const manager = createRoomManager({
       repository, now: () => clock.time, roomId: () => '100001' as RoomId,
       keys, joinThrottle: createInMemoryJoinThrottle(),
+      registry: createTestRegistry(), random: createTestRandom(), gameId: createTestGameIds(),
     });
     const room = await manager.create(host, { title: '房间', roomKey: KEY });
     const results = await Promise.allSettled(
@@ -286,6 +288,7 @@ describe('join credential', () => {
     const manager = createRoomManager({
       repository, now: () => clock.time, roomId: () => '100001' as RoomId,
       keys, joinThrottle: createInMemoryJoinThrottle(),
+      registry: createTestRegistry(), random: createTestRandom(), gameId: createTestGameIds(),
     });
     const room = await manager.create(host, { title: '房间', roomKey: KEY });
     for (let attempt = 0; attempt < JOIN_FAILURE_LIMIT + 1; attempt += 1) {

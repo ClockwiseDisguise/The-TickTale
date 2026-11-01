@@ -1,4 +1,4 @@
-import type { AccountId } from '@ticktale/core';
+import type { AccountId, GameId } from '@ticktale/core';
 import { RoomError } from './errors.js';
 import type { Room, RoomActor, RoomMember } from './room.js';
 
@@ -59,6 +59,13 @@ export function assertRoomCode(value: string): void {
 export function assertGeneratedRoomCode(value: string): void {
   if (typeof value !== 'string' || !/^[1-9]\d{5}$/.test(value)) {
     throw new RoomError('invalid-configuration', 'generated room code must be between 100000 and 999999');
+  }
+}
+
+/** 对局 id 由宿主生成；房间域只收窄成可安全落库/进事件的标识符。 */
+export function assertGeneratedGameId(value: GameId): void {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(value)) {
+    throw new RoomError('invalid-configuration', 'generated game id must be a 1-128 character identifier');
   }
 }
 

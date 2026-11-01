@@ -286,7 +286,7 @@ packages/protocol/
 
 **账号与大厅首轮（已实现）**：`@ticktale/protocol` 仅依赖 Zod，schema 与推导出的请求/DTO 类型统一从主出口提供。所有网络对象使用严格字段白名单：请求不接受客户端提供的 actor/account 身份；响应拒绝密码摘要、原始令牌、内部状态、房间黑名单与角色真相。账号输入只做类型、长度与字段检查，规范化/密码强度仍由 accounts 负责；登录 JSON 只返回 profile 与 expiresAt，令牌由 HTTP 宿主写 Cookie。图形验证码契约在 `rest/auth.ts`：登录与注册都带 `captchaId` / `captcha`，挑战响应为 `{ id, image, expiresAt }`，明文只留在服务端。
 
-大厅契约覆盖创建、列表、读取、加入/离开、入座/离座、分配/移出座位、房主/说书人转让、踢出/拉黑/解封、旁观可见性与关闭。创建请求必须携带 4–16 位可见 ASCII `roomKey`；加入请求携带六位 `roomId`，`roomKey` 可选——非成员缺钥由房间域拒绝，已是成员的重连只凭房号恢复。密钥只存在于请求体，响应、事件和房间快照都不含摘要。房号在协议层统一为 `^\d{6}$`，服务端生成值限定 100000–999999。座位容量 1–20、总成员上限 2–64；房间状态为 `lobby | playing | finished | closed`，公开快照校验成员与座位唯一、座位范围、容量、时间顺序，以及未关闭房间的房主/说书人必须在场且说书人未入座；关闭快照允许已清空成员。`packages/room` 领域目前仍只实现 `lobby | closed`，`playing / finished` 随 `GameSession` 接线。
+大厅契约覆盖创建、列表、读取、加入/离开、入座/离座、分配/移出座位、房主/说书人转让、踢出/拉黑/解封、旁观可见性与关闭。创建请求必须携带 4–16 位可见 ASCII `roomKey`；加入请求携带六位 `roomId`，`roomKey` 可选——非成员缺钥由房间域拒绝，已是成员的重连只凭房号恢复。密钥只存在于请求体，响应、事件和房间快照都不含摘要。房号在协议层统一为 `^\d{6}$`，服务端生成值限定 100000–999999。座位容量 1–20、总成员上限 2–64；房间状态为 `lobby | playing | finished | closed`，公开快照校验成员与座位唯一、座位范围、容量、时间顺序，以及未关闭房间的房主/说书人必须在场且说书人未入座；关闭快照允许已清空成员。`packages/room` 领域已覆盖 `lobby | playing | finished | closed`，配置、开局与对局会话已落地（见 §6）。
 
 消息信封版本为 `PROTOCOL_VERSION = 2`（2026-10-31 由 1 提升）：request 带 requestId/type/payload，response 按 requestId 关联成功结果或稳定错误，event 带 roomId/sequence 与载荷（`room.updated` 为公开快照，`game.updated` 为查看者投影，`game.decision.pending` 为决策问题），ack 确认房间消息序号；事件序号由通信层分配，不等同于房间存储版本。对局只发投影：`game.command` 承载引擎的八条写命令，`game.decision.answer` / `game.decision.abandon` 按 decisionId 旁路注入，`game.updated` 下发按查看者裁剪的 `public / player / storyteller` 整份视图（封卷后日志对全员放行，`visibility` 仅作写侧来源标签，客户端不得二次过滤），`game.decision.pending` 只发给有权查看者；`room.start` 同时返回房间状态与首份对局投影。`gameVerdict.reason` 与 `forceEnd.reason` 共用 128 码点上限，插件自定的原因码由宿主在映射时归一到该上限。v1 客户端不兼容 v2 信封，需同版本发布；当前没有线上 WS 客户端，无需数据迁移。复盘的网络契约仍未定义。
 
@@ -296,43 +296,47 @@ packages/protocol/
 packages/room/
 ├─ src/
 │  ├─ index.ts
-│  ├─ room.ts                      # Room 聚合根
-│  ├─ room-manager.ts              # 创建 / 加入 / 离开 / 列表 / 开始 / 结束
-│  ├─ room-state.ts                # lobby / playing / finished / closed
-│  ├─ lobby.ts
-│  ├─ seat.ts                      # 座位、房主、说书人、准备、旁观者
-│  ├─ game-session.ts              # 持有单个 GameEngine 与 DecisionGateway
+│  ├─ room.ts                      # Room 聚合根、状态与准备快照
+│  ├─ room-manager.ts              # 大厅事务、配置、开局与对局命令转发
+│  ├─ lobby.ts                     # 座位、职务、凭证与 id 校验
+│  ├─ preparation.ts               # 剧本、预设、准备进度、随机分发、开局检查
+│  ├─ game-session.ts              # 持有单个 GameEngine、DecisionGateway 与身份快照
+│  ├─ game-command.ts              # 房间命令 → core Command（操作者由房间层绑定）
+│  ├─ game-errors.ts               # core 命令/决策错误 → protocol 房间错误码
 │  ├─ command-queue.ts             # 全系统唯一的串行命令队列（单写者），await engine.dispatch() 完成后再取下一条
-│  ├─ policies/
-│  │  ├─ host-transfer.ts          # 房主/说书人身份转让
-│  │  ├─ moderation.ts             # 踢出与拉黑
-│  │  ├─ reconnect-grace.ts        # 断线重连宽限
-│  │  ├─ idle-timeout.ts           # 空闲房间回收
-│  │  └─ join-policy.ts            # 加入条件与人数上限
-│  ├─ ports.ts                     # RoomRepository、RoomKeyHasher、JoinThrottle、EventPublisher、Clock 等
+│  ├─ ports.ts                     # RoomRepository、RoomKeyHasher、JoinThrottle
 │  ├─ memory/
 │  │  ├─ in-memory-room-repository.ts
 │  │  └─ in-memory-join-throttle.ts
 │  └─ errors.ts
 └─ test/
    ├─ room-manager.test.ts
+   ├─ game-start.test.ts
    ├─ command-queue.test.ts
    ├─ repository.test.ts
    ├─ join-throttle.test.ts
-   ├─ test-kit.ts
-   ├─ seat-policy.test.ts          # 目前不存在
-   └─ reconnect.test.ts            # 目前不存在
+   └─ test-kit.ts
 ```
 
 房间成员分四类：**房主**（创建者）、**说书人**（初始默认为房主，可转让给其他成员；说书人与玩家座位互斥，受让者须先离座；房主转出说书人身份后可作为玩家入座）、**玩家**（占座位）与**旁观者**（不占座位、不进对局）。
 
 开局前的大厅阶段：玩家可自主离座、在空座位坐下；说书人可给未坐下的成员分配座位、强制玩家离座；房主可将玩家踢出房间并拉黑（拉黑在该房间内生效，阻止其再次加入）。旁观者可见性由说书人在开局前设置：仅公开信息（公聊；白天公开声明、说书人宣布的夜晚死亡、白天的死亡；提名与投票同为白天公共信息）或全部真相（即说书人视图）。该设置随开局进入 `game-options`，由 `core/view` 投影层执行。
 
-对局开始瞬间，大厅座位表快照进 `GameState`，此后座位冻结（见 §15 约束 9）。`RoomManager` 只负责大厅与房间事务；`GameSession` 持有进行中的 `GameEngine`，并把 `DecisionGateway` 绑定到通信层。房间模块不包含游戏规则。
+对局开始瞬间，大厅座位表快照进 `GameState`，此后座位、剧本与角色预设一起冻结（见 §15 约束 9）。`RoomManager` 负责大厅与房间事务、准备配置与开局编排；`GameSession` 持有进行中的 `GameEngine`、`DecisionGateway` 与 `seat → PlayerKnownIdentity` 快照，并在投影时统一注入。房间模块不包含游戏规则。
 
-### 开局前大厅（已实现）
+### 准备、开局与对局（已实现）
 
-`@ticktale/room` 只复用 core 的身份类型；运行时不依赖 protocol，测试通过 protocol schema 核对公开投影。领域当前仍只有 `lobby | closed`；协议已预留 `playing / finished`，`GameSession`、开局、准备、断线宽限与自动回收仍属于后续阶段。
+`@ticktale/room` 只复用 core 的身份类型；运行时不依赖 protocol，测试通过 protocol schema 核对公开投影。房间状态已覆盖 `lobby | playing | finished | closed`；`GameSession`、剧本/座位/角色预设、随机分发与开局校验已落地，宿主 HTTP/WS 接线、待决策持久化与断线宽限/自动回收仍属于后续阶段。
+
+- **准备视图**：`getSetup` 向所有成员返回剧本、座位数与 `RoomStartReadiness`（剧本已选、人数在范围内、座位全满、预设齐全、配比合法、可开局），不含逐座预设；`getConfiguration` 仅说书人可读，额外返回 `rolePresets`。公开 `RoomView` 保持原字段，不泄漏剧本、预设或密钥摘要。
+- **剧本与预设**：`setScript` 只接受 1–64 可见字符的 id/名称、非空且唯一的角色、`1 ≤ minPlayers ≤ maxPlayers ≤ 20`；角色允许尚未注册，实际入座时才要求已注册。预设仅说书人可写，座位须在范围内、角色须属于所选剧本且已注册、跨座位不得重复；同座同角色幂等，不推进版本。换剧本或增减座位会清空全部预设。
+- **座位增减**：`addSeat` / `removeSeat` 仅说书人可调用；上限取剧本 `maxPlayers`（未选剧本为 15），下限取剧本 `minPlayers`（未选剧本为 5）。移除中间座位会把其后成员前移一位，被移除座位的成员退回旁观，座位号在开局前可重排。
+- **随机分发**：`randomizeRoles` 按 core `baseSetupComposition` 的镇民/外来者/爪牙/恶魔名额，从剧本已注册角色中抽取并洗牌落座；旅行者与传奇不进开局座位。角色不足或设置能力导致最终配比失衡时返回 `invalid-game-setup`，不产出不可开局的预设。
+- **开局**：`startGame` 在房间队列内完成最终检查（未选剧本/人数越界/空座位/缺预设/配比不合法分别返回可区分错误码），先生成并校验对局 id，创建 `GameSession` 并按预设写入初始认知身份，再把房间 CAS 提交为 `playing` 后跑首夜。首夜可能挂起等待决策；期间 `answerDecision` / `abandonDecision` 旁路注入，不占用房间队列。首夜失败时关闭会话并把房间回滚到 `lobby`，配置保留，可修正后重开；成功则座位、剧本与预设冻结。返回值只含房间投影与 `gameId`，可写会话句柄留在房间层。
+- **对局命令与投影**：`dispatch` 只接受不含操作者的 `RoomGameCommand`，由房间层按已认证账号与职务绑定 `storyteller` / `player(seat)` 后转成 core 命令；未入座成员不能发玩家命令。`getGameView` 按说书人/入座玩家/旁观者构造查看者；`pendingDecisions` 让说书人看全部、玩家只看 `ownerSeat` 匹配的决策；应答归属上玩家只能操作自己的决策，说书人是例外——玩家掉线且暂时无法重连时代为回答或放弃，事后告知由通信层负责（2026-11-01 拍板），其他成员越界返回 `decision-not-owner`。决策挂起期间 `dispatch` 在入队前预检待决策，其他写命令以 `decision-pending` 拒绝（首夜挂起同样适用），应答与放弃仍走旁路。引擎终局或 `forceEnd` 后房间提交为 `finished`。core 抛出的 `CommandError` / `NominationError` / `PublicClaimError` / `PhaseTransitionError` 由 `game-errors.ts` 统一映射为 protocol 已预留的错误码（如 `wrong-phase`、`day-ended`、`invalid-nomination`、`already-nominated`、`nominator-dead`、`command-not-allowed`）；无法归类的命令失败落 `invalid-game-command`，未知异常原样上抛给宿主当内部错误。决策答案未过 `parse` 门槛返回 `invalid-decision-answer` 且决策保持挂起，网关已封后作答返回 `decision-closed`；`abandonDecision` 对已了结或不存在的决策幂等成功。
+- **生命周期边界**：`playing / finished` 房间拒绝一切大厅写操作（`room-started` / `game-ended`），读取、成员重连与投影仍可用；进行中的对局不能关闭，`finished` 房间只允许房主 `close` —— 清空成员、置为 `closed` 并丢弃进程内会话。`closed` 房间拒绝成员读取与对局命令（`room-closed`）。同一房间不能重复开局。会话当前只存在进程内 `Map<RoomId, GameSession>`，房间/会话持久化、决策持久化与跨节点路由由宿主补齐。
+
+大厅事务仍按以下边界执行：
 
 - **成员与职务**：创建者初始兼任房主和说书人，所有成员加入时未入座。房主负责关闭、踢出、房间内拉黑/解封和房主转让；说书人负责分配/移出座位、说书人转让与旁观可见性。两种职务独立，房主转出说书人身份后可以入座。
 - **座位与离开**：成员可以自行入座、移座或离座，但不能抢占已占座位；说书人不能入座，受让说书人职务前必须离座。房间还有其他成员时，房主/说书人离开前必须先转让职务；最后一人离开会关闭并清空房间。踢出/拉黑也不能绕过职务转让，可拉黑当前不在房内的账号。
@@ -340,7 +344,7 @@ packages/room/
 - **加入凭证**：创建时必须提供 4–16 位可见 ASCII 密钥（`\x21–\x7e`，不修剪），服务端只保存宿主注入的 Argon2id 摘要；创建者随建房入房，不需要再次输入。非成员加入必须同时提供六位房号与密钥；已是成员的重连式加入只需房号，保持幂等、不校验密钥、不占冷却额度，成员身份以房间队列内的读取为准，期间被 `leave` 撤销则退回密钥路径。房号由宿主生成 100000–999999，插入冲突最多重试 8 次。`join` 先做与密钥无关的存在性检查：非法房号返回 `invalid-room`，房号不存在返回 `room-not-found`，房间已关闭返回 `room-closed`；房号存在与否属于大厅公开信息，不做混淆或耗时对齐。随后才进入密钥路径：缺少或错误密钥统一返回 `wrong-room-key` 并计一次失败；自己是否被拉黑、房间是否满员只在密钥匹配后披露（`banned` / `room-full`），避免靠暴力枚举免费获得黑名单关系。同一账号 + 同一房间连续 5 次密钥失败即锁定 60 秒；并发请求先预留额度（预留带 30 秒租约，超时未结算视为调用方中断并回收），额度占满时直接 `join-cooldown` 且不执行散列，建议等待不短于 1 秒。连续失败在 60 秒无新尝试后重置，内存表按 60 秒间隔惰性清扫过期条目。`RoomError.retryAfterMs` 交给宿主写 `Retry-After`；验证成功或散列故障中止都会释放额度。当前只提供内存冷却表，pglite / Redis 适配随房间持久化一起接入。
 - **写入边界**：同一房间命令串行，不同房间独立，失败不阻塞后续命令；在独立草稿上完成校验后，以预期版本 CAS 提交。重复加入、原座位入座等无变化操作不推进版本；跨 manager 冲突明确返回 `version-conflict`，宿主仅在成功提交后广播结果。
 
-首轮 `createInMemoryRoomRepository` 与 `createInMemoryJoinThrottle` 只服务单进程大厅，读写都复制快照，不提供重启恢复。它们不替代数据库房间持久化、共享失败计数或多节点租约；宿主必须注入 Argon2id 密钥摘要实现（可直接复用 accounts 的 `createPasswordHasher`）。宿主必须先认证再提供 `RoomActor`，不能从客户端 payload 信任操作者身份；HTTP/WS 接线和对局生命周期尚未实现。
+首轮 `createInMemoryRoomRepository` 与 `createInMemoryJoinThrottle` 只服务单进程大厅，读写都复制快照，不提供重启恢复；`GameSession` 同样只保存在进程内。它们不替代数据库房间持久化、共享失败计数或多节点租约；宿主必须注入 Argon2id 密钥摘要实现（可直接复用 accounts 的 `createPasswordHasher`）。宿主必须先认证再提供 `RoomActor`，不能从客户端 payload 信任操作者身份；HTTP/WS 接线、房间/会话与待决策持久化、断线宽限与自动回收尚未实现。
 
 ## 7. `packages/accounts`：账号管理器
 

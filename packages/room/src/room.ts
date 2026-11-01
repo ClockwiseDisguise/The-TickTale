@@ -1,7 +1,50 @@
-import type { AccountId, RoomId } from '@ticktale/core';
+import type { AccountId, RoleId, RoomId } from '@ticktale/core';
 
 export type SpectatorVisibility = 'public' | 'storyteller';
-export type RoomState = 'lobby' | 'closed';
+export type RoomState = 'lobby' | 'playing' | 'finished' | 'closed';
+
+/**
+ * 房间选定的剧本。`id` / `name` 供展示，`roles` 与人数范围原样交给 core
+ * 的开局校验；剧本里的角色允许尚未实现（core 只要求实际入座的角色已注册）。
+ */
+export interface RoomScript {
+  readonly id: string;
+  readonly name: string;
+  readonly roles: readonly RoleId[];
+  readonly minPlayers: number;
+  readonly maxPlayers: number;
+}
+
+/** 说书人给某个座位预设的角色；只在配置面板里可见，不进公开投影。 */
+export interface RoomRolePreset {
+  readonly seat: number;
+  readonly role: RoleId;
+}
+
+/**
+ * 准备进度。说书人面板照这组布尔值渲染清单；玩家侧只看得到聚合结果，
+ * 看不到具体预设角色。
+ */
+export interface RoomStartReadiness {
+  readonly scriptSelected: boolean;
+  readonly seatCountInRange: boolean;
+  readonly allSeatsOccupied: boolean;
+  readonly allSeatsPreset: boolean;
+  readonly assignmentValid: boolean;
+  readonly canStart: boolean;
+}
+
+/** 所有成员可见的准备快照：剧本是公开信息，角色预设不在其中。 */
+export interface RoomSetupView {
+  readonly script: RoomScript | null;
+  readonly seatCount: number;
+  readonly readiness: RoomStartReadiness;
+}
+
+/** 说书人专用快照：公开准备信息加逐座角色预设。 */
+export interface RoomConfigurationView extends RoomSetupView {
+  readonly rolePresets: readonly RoomRolePreset[];
+}
 
 /** 已认证宿主提供的身份快照；不得从客户端请求体原样构造。 */
 export interface RoomActor {
@@ -17,7 +60,8 @@ export interface RoomMember extends RoomActor {
 
 /**
  * 服务端房间记录。房主和说书人是独立身份标记，不与“玩家/旁观者”拼成单一枚举。
- * 首轮只管开局前大厅；不把尚未实现的 GameSession 塞进记录冒充运行中的对局。
+ * `script` 与 `rolePresets` 是准备阶段配置：剧本公开，预设角色只说书人可见。
+ * 开局后座位、剧本与预设一起冻结，房间只再迁移到 `finished`。
  */
 export interface Room {
   readonly id: RoomId;
@@ -25,11 +69,13 @@ export interface Room {
   status: RoomState;
   hostId: AccountId;
   storytellerId: AccountId;
-  readonly seatCount: number;
+  seatCount: number;
   readonly memberLimit: number;
   spectatorVisibility: SpectatorVisibility;
   /** 加入密钥的不可逆摘要；明文不落库，也绝不出现在 RoomView。 */
   readonly keyHash: string;
+  script: RoomScript | null;
+  rolePresets: RoomRolePreset[];
   members: RoomMember[];
   bannedAccountIds: AccountId[];
   version: number;
@@ -64,7 +110,13 @@ export interface RoomSummary {
 
 /** 存储边界复制可变容器；修改草稿不能提前污染已提交状态。 */
 export function cloneRoom(room: Room): Room {
-  return { ...room, members: room.members.map((member) => ({ ...member })), bannedAccountIds: [...room.bannedAccountIds] };
+  return {
+    ...room,
+    script: room.script ? { ...room.script, roles: [...room.script.roles] } : null,
+    rolePresets: room.rolePresets.map((preset) => ({ ...preset })),
+    members: room.members.map((member) => ({ ...member })),
+    bannedAccountIds: [...room.bannedAccountIds],
+  };
 }
 
 /** 逐字段投影；将来 Room/RoomMember 加私有属性时，也不会沿对象展开流入网络。 */

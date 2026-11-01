@@ -1,7 +1,7 @@
 import type { AccountId, RoomId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager } from '../src/index.js';
-import { createTestRoomKeyHasher } from './test-kit.js';
+import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher } from './test-kit.js';
 
 const ROOM_KEY = 'Night-26';
 
@@ -13,6 +13,9 @@ async function fixture() {
     roomId: () => '100001' as RoomId,
     keys: createTestRoomKeyHasher(),
     joinThrottle: createInMemoryJoinThrottle(),
+    registry: createTestRegistry(),
+    random: createTestRandom(),
+    gameId: createTestGameIds(),
   });
   const view = await manager.create(
     { accountId: 'host' as AccountId, displayName: '房主' },

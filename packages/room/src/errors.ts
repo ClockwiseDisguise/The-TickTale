@@ -1,10 +1,16 @@
 export type RoomErrorCode =
-  | 'invalid-room' | 'room-not-found' | 'room-closed' | 'not-member' | 'room-full'
-  | 'forbidden' | 'banned' | 'invalid-seat' | 'seat-occupied' | 'role-conflict'
-  | 'must-transfer-host' | 'must-transfer-storyteller' | 'version-conflict'
-  | 'room-id-conflict' | 'wrong-room-key' | 'join-cooldown' | 'invalid-configuration';
+  | 'invalid-room' | 'room-not-found' | 'room-closed' | 'room-started' | 'game-ended'
+  | 'not-member' | 'room-full' | 'forbidden' | 'banned' | 'invalid-seat' | 'seat-occupied'
+  | 'role-conflict' | 'must-transfer-host' | 'must-transfer-storyteller' | 'version-conflict'
+  | 'room-id-conflict' | 'wrong-room-key' | 'join-cooldown' | 'invalid-configuration'
+  | 'invalid-script' | 'invalid-player-count' | 'invalid-role-assignment' | 'unfilled-seats'
+  | 'invalid-game-setup' | 'invalid-game-command' | 'game-already-started' | 'game-not-started'
+  | 'command-not-allowed' | 'wrong-phase' | 'day-ended'
+  | 'invalid-nomination' | 'already-nominated' | 'nominator-dead'
+  | 'decision-not-found' | 'decision-not-owner' | 'decision-closed' | 'decision-pending'
+  | 'invalid-decision-answer';
 
-/** 可预期的大厅失败；配置/id 生成故障由宿主映射为 internal-error，不直接回传。 */
+/** 可预期的房间与对局失败；配置故障、插件与引擎内部错误由宿主映射为 internal-error。 */
 export class RoomError extends Error {
   constructor(
     readonly code: RoomErrorCode,

@@ -820,7 +820,7 @@ type StorytellerQuestion<T> =
 
 ### 决策等待与恢复
 
-`decide()` 可能等待人类说书人数分钟，因此 `GameEngine.dispatch()` 返回 Promise：它在决策点挂起，房间的串行命令队列等待它完成。答案由 `DecisionGateway` 按 `decisionId` 旁路注入并 resolve 对应的决策，不能重新进入同一条命令队列，否则队列与决策会互相等待。旁路只负责唤醒挂起的 `dispatch()`，不直接修改游戏状态；等待期间该房间拒绝其他写命令。
+`decide()` 可能等待人类说书人数分钟，因此 `GameEngine.dispatch()` 返回 Promise：它在决策点挂起，房间的串行命令队列等待它完成。答案由 `DecisionGateway` 按 `decisionId` 旁路注入并 resolve 对应的决策，不能重新进入同一条命令队列，否则队列与决策会互相等待。旁路只负责唤醒挂起的 `dispatch()`，不直接修改游戏状态；等待期间该房间拒绝其他写命令（已拍板 2026-11-01）：房间层在命令入队前读取待决策，非空即以 `decision-pending` 拒绝，避免写命令排队到决策结束后悄悄执行。
 
 待决策由房间层在挂起时持久化，答案作为裁定结果写入事件日志。引擎只在命令完成时提交领域事件；如果进程在等待期间退出，未完成的命令不会留下半成品状态，重启后按事件日志确定性重放，再次到达同一决策点。
 
@@ -834,6 +834,7 @@ type StorytellerQuestion<T> =
 - **放弃与收场**：`abandon(id)` 让挂起方以"已放弃"拒绝——说书人路径任其上抛（命令失败、不提交事件），投票路径逐座捕获 = 定格"没投"、超时无需注入（§5 投票拍板）；对不存在的决策幂等。`close()` 放弃全部未决并封网关（此后 `open()` 一律抛错），对局中止时收场。
 - **决策 id**：缺省由网关按开立顺序发 `dec<n>`（一局内确定）；调用方可自带稳定 id —— 进程重启后重放再次开立同一决策点，持久化的待决策靠它重新对上（§15 约束 8）；已了结的 id 即死，重放重新开立同一 id 合法。
 - **待决策清单**：`pending()` 返回开立顺序的快照；通信层照它路由、重绘决策界面与断线重连恢复，并按 `ownerSeat` 与决策族做查看者鉴权裁剪 —— `question` 可能携带只有说书人该看的内容（登记裁定暴露真角色一类），core 不做投影过滤，与"只有投影可以离开服务端"同一纪律。协议信封据此联动校验 `kind` 与 `ownerSeat`：`storyteller` 不带座位，`choose` / `vote` 必须带归属座位。
+- **应答归属（已拍板 2026-11-01）**：玩家只能回答或放弃属于自己的决策；说书人是例外 —— 玩家掉线且暂时无法重连时，说书人可代为回答或放弃，事后告知本人。房间层没有在线状态，何时把代操作入口交给说书人、如何事后告知，都是通信层的职责；房间层只按 `storytellerId` 与 `ownerSeat` 鉴权（`decision-not-owner`）。
 
 刻意未包含：`ctx.storyteller.decide` / `ctx.choose` 到 `DecisionRequest` 的翻译（引擎拼 `PluginContext` 时接线，形状见下「引擎接线」）；投票决策点的批量开立（随 `voting.ts`）；待决策的持久化与重启对账（房间层职责，随 room 包落地）。
 
@@ -934,7 +935,7 @@ const general: CharacterPlugin = {
 
 ### 引擎门面（已落地）
 
-`engine/game-engine.ts` 的 `createGameEngine({ registry, gateway, random })` 返回一局一份的 `GameEngine`：`state` / `start(request)` / `dispatch(command)`。`gateway` 与 `random` 由房间层注入（设计上 `GameSession` 将同时持有引擎与等待管道，房间包尚未落地），core 不自己造随机源，也不接管待决策的持久化。
+`engine/game-engine.ts` 的 `createGameEngine({ registry, gateway, random })` 返回一局一份的 `GameEngine`：`state` / `start(request)` / `dispatch(command)`。`gateway` 与 `random` 由房间层注入；`packages/room` 的 `GameSession` 已同时持有引擎、等待管道与玩家已知身份快照（2026-11-01 落地），core 不自己造随机源，也不接管待决策的持久化。
 
 - **初始化**：`start(request)` 把 `StartGameRequest` 交给 `assertValidSetup`。请求结构上就是 `SetupRequest`，开局校验沿用既定边界——不读取 `alignment`；座位按座位号排序后落进 `GameState.players`，阵营走 `initialAlignment`（显式值原样采用、不校验与团队一致）；`setup` 冻结旁观者可见性，位置固定为 `phase = 'night'` / `dayNumber = 0`，`status = 'running'` / `verdict = null` / `dayState` 清空 / 日志为空白卷，按座位建一份空的 `PluginState`。随后用同一份状态接出死亡管道、上下文工厂与主循环，再跑完首夜。校验失败时状态尚未落地，引擎仍可修正请求后重试；重复 `start()` 抛 `GameEngineError`。
 - **开局生命周期**：门面持有 `idle → starting → running`，首夜失败落到 `failed`；`state` 是否存在不等于对局已可用。首夜可能在决策点挂起，期间 `state` 可读（宿主照常投影），但 `dispatch()` 一律拒绝 —— 半截首夜不能被当成跑完。首夜抛错时引擎标记 `failed`、补一次 `gateway.close()`（释放挂起的决策等待）并原样上抛；`GameState` 不伪造终局，保留下来只作诊断，该引擎不再接受命令或重开。重开须由房间层新建引擎与网关：网关一局一个，首夜已发出的决策点无法回滚。
@@ -962,7 +963,7 @@ const general: CharacterPlugin = {
 
 所有固定字段按白名单构造，返回容器与日志载荷深复制，快照与权威状态互不影响；日志载荷在类型层被限定为 JSON 值（core 的 `LogData`，与 protocol 的 `z.json()` 对齐），因此既能安全深复制，也能原样交给协议校验；可见性仍由写侧纪律保证。`afterSeq` 只裁剪本次输出的日志，不影响公开生死重建。封卷沿用日志全员放行规则，不自动改变座位视图的字段或 `kind`；`visibility` 是写侧来源标签，封卷后客户端不得再据此过滤日志。封卷和权限变化后，宿主应不带 `afterSeq` 拉完整快照以补齐此前不可见的历史日志。
 
-protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/2026-10-31.md`](TaskLog/2026-10-31.md)）；引擎门面接线、WS 广播、待决策与实时投票会话仍未实现。宿主只对已提交快照投影；命令进行中的临时状态与 `DecisionGateway.pending()` 的权限裁剪仍归宿主。
+protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/2026-10-31.md`](TaskLog/2026-10-31.md)）；房间域的 `GameSession`、配置与开局已于 2026-11-01 落地（见 [`TaskLog/2026-11-01.md`](TaskLog/2026-11-01.md)），宿主 HTTP/WS 接线、待决策持久化与实时投票会话仍未实现。宿主只对已提交快照投影；命令进行中的临时状态与 `DecisionGateway.pending()` 的权限裁剪仍归宿主。
 
 ---
 

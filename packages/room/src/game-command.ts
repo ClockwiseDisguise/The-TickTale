@@ -1,0 +1,81 @@
+import type {
+  Alignment, Command, CommandActor, PlayerActor, PublicClaim, StorytellerActor,
+} from '@ticktale/core';
+import { RoomError } from './errors.js';
+
+/**
+ * 房间层收到的对局写命令：**不含操作者**。
+ *
+ * 操作者由房间层按已认证账号与房间职务构造（说书人 / 入座玩家），
+ * 与 core `Command` 的分工一致。载荷只保留客户端真正应提供的内容。
+ */
+export type RoomGameCommand =
+  | { readonly type: 'enterDay' }
+  | { readonly type: 'endDay' }
+  | { readonly type: 'enterNight' }
+  | { readonly type: 'nominate'; readonly nominee: number }
+  | { readonly type: 'endNominations' }
+  | { readonly type: 'publicClaim'; readonly claim: PublicClaim }
+  | { readonly type: 'storytellerKill'; readonly target: number }
+  | { readonly type: 'forceEnd'; readonly winner: Alignment; readonly reason: string };
+
+const STORYTELLER_COMMANDS: ReadonlySet<string> = new Set([
+  'enterDay', 'endDay', 'enterNight', 'endNominations', 'storytellerKill', 'forceEnd',
+]);
+
+export function isStorytellerCommand(type: string): boolean {
+  return STORYTELLER_COMMANDS.has(type);
+}
+
+function storytellerActor(actor: CommandActor): StorytellerActor {
+  if (actor.kind !== 'storyteller') {
+    throw new RoomError('invalid-game-command', 'this command requires a storyteller actor');
+  }
+  return actor;
+}
+
+function playerActor(actor: CommandActor): PlayerActor {
+  if (actor.kind !== 'player') {
+    throw new RoomError('invalid-game-command', 'this command requires a seated player actor');
+  }
+  return actor;
+}
+
+/** 把已认证操作者绑定进 core 命令；未知类型按不可信输入直接拒绝。 */
+export function toEngineCommand(action: RoomGameCommand, actor: CommandActor): Command {
+  switch (action.type) {
+    case 'enterDay':
+      return { type: 'enterDay', actor: storytellerActor(actor) };
+    case 'endDay':
+      return { type: 'endDay', actor: storytellerActor(actor) };
+    case 'enterNight':
+      return { type: 'enterNight', actor: storytellerActor(actor) };
+    case 'endNominations':
+      return { type: 'endNominations', actor: storytellerActor(actor) };
+    case 'storytellerKill':
+      return { type: 'storytellerKill', actor: storytellerActor(actor), target: action.target };
+    case 'forceEnd':
+      return {
+        type: 'forceEnd',
+        actor: storytellerActor(actor),
+        winner: action.winner,
+        reason: action.reason,
+      };
+    case 'nominate':
+      return {
+        type: 'nominate',
+        actor: playerActor(actor),
+        nominee: action.nominee,
+      };
+    case 'publicClaim':
+      return {
+        type: 'publicClaim',
+        actor: playerActor(actor),
+        claim: action.claim,
+      };
+    default: {
+      const type = (action as { type?: unknown }).type;
+      throw new RoomError('invalid-game-command', `unknown game command: ${String(type)}`);
+    }
+  }
+}
