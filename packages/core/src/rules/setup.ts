@@ -3,7 +3,7 @@ import type { RoleId } from '../domain/role.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import { validateCharacterContract } from '../plugin/contract.js';
 import { validateSetupKernel } from './game-setup.js';
-import type { GameSetupIssue, GameSetupIssueCode } from './game-setup.js';
+import type { GameSetupIssue, GameSetupIssueCode, SetupChoices } from './game-setup.js';
 import { setupDistributions } from './setup-character-rules.js';
 import type { SetupParticipant } from './setup-character-rules.js';
 import { baseSetupComposition, SETUP_TEAMS } from './setup-composition.js';
@@ -13,7 +13,7 @@ export { baseSetupComposition, SETUP_TEAMS } from './setup-composition.js';
 export type { SetupComposition, SetupTeam } from './setup-composition.js';
 export { assertGameSetup, GameSetupError, validateGameSetup } from './game-setup.js';
 export type {
-  GameSetupInput, GameSetupIssue, GameSetupIssueCode, GameSetupValidation, SetupDistribution, SetupPlayer,
+  GameSetupInput, GameSetupIssue, GameSetupIssueCode, GameSetupValidation, SetupChoices, SetupDistribution, SetupPlayer,
 } from './game-setup.js';
 
 export interface SetupScript {
@@ -32,6 +32,8 @@ export interface SetupRequest {
   readonly script: SetupScript;
   readonly seats: readonly SetupSeat[];
   readonly outsiderChoices?: ReadonlyMap<number, number>;
+  /** 角色准备期选择（酒鬼伪装等）；省略时跳过校验。 */
+  readonly setupChoices?: SetupChoices;
 }
 
 export interface SetupDeps {
@@ -125,6 +127,7 @@ export function validateSetup(request: SetupRequest, { registry }: SetupDeps): S
     })),
     scriptRoles: request.script.roles,
     outsiderChoices: request.outsiderChoices,
+    setupChoices: request.setupChoices,
   }, registry, { checkAlignments: false, allowUnregisteredScriptRoles: true, allowTravelers: false });
 
   for (const current of result.issues) {

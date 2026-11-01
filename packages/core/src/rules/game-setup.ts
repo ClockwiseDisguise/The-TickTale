@@ -1,5 +1,6 @@
 import type { Alignment } from '../domain/alignment.js';
 import type { RoleId } from '../domain/role.js';
+import type { SetupCandidateView } from '../plugin/character-plugin.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import { validateCharacterContract } from '../plugin/contract.js';
 import { evaluateSetupRules } from './setup-character-rules.js';
@@ -13,11 +14,16 @@ export interface SetupPlayer {
   readonly alignment: Alignment;
 }
 
+/** 按座位保存的准备期值选择；未提供 Map 时不校验，供 CLI 手玩回退现场提问。 */
+export type SetupChoices = ReadonlyMap<number, Readonly<Record<string, RoleId>>>;
+
 export interface GameSetupInput {
   readonly players: readonly SetupPlayer[];
   readonly scriptRoles: readonly RoleId[];
   /** 按角色拥有者的座位保存，例如教父显式选择 -1 或 +1 外来者。 */
   readonly outsiderChoices?: ReadonlyMap<number, number>;
+  /** 角色 `setup.requirements` 的值；提供（哪怕为空 Map）即强制检查缺值。 */
+  readonly setupChoices?: SetupChoices;
 }
 
 export type SetupDistribution = SetupComposition;
@@ -27,6 +33,7 @@ export type GameSetupIssueCode =
   | 'role-not-in-script' | 'duplicate-role' | 'unknown-script-role' | 'duplicate-script-role'
   | 'unseatable-role' | 'invalid-character-contract' | 'invalid-starting-alignment'
   | 'missing-extra-role' | 'unknown-extra-role' | 'setup-choice-required' | 'invalid-setup-choice'
+  | 'unsatisfiable-setup-requirement'
   | 'composition-mismatch' | 'impossible-composition' | 'conflicting-setup-rules'
   | 'evil-townsfolk-count' | 'demon-neighbor-required' | 'replacement-role-required'
   | 'majority-role-required';
@@ -109,6 +116,7 @@ export function validateSetupKernel(
     participants.push({ player, character });
   }
   participants.sort((a, b) => a.player.seat - b.player.seat);
+  validateSetupChoices(input, participants, registry, report);
 
   // 必带角色只能从已选中的剧本角色向外引入；非法的场外角色不能互相担保。
   const required = new Set<RoleId>();
@@ -148,6 +156,74 @@ export function validateSetupKernel(
     target.minion === actual.minion && target.demon === actual.demon
   )) report('composition-mismatch', 'players', 'assigned categories do not match the permitted setup composition');
   return { ok: issues.length === 0, issues, actual, expected };
+}
+
+/**
+ * 准备期值选择的整除校验：缺值、越界、未声明键与空候选。
+ *
+ * `setupChoices` 不提供时整段跳过 —— CLI 手玩仍在发牌阶段向说书人提问；
+ * 房间层始终提供（哪怕空 Map），因此缺值会在这里直接拦住开局。
+ */
+function validateSetupChoices(
+  input: GameSetupInput,
+  participants: readonly SetupParticipant[],
+  registry: CharacterRegistry,
+  report: SetupIssueReporter,
+): void {
+  const choicesBySeat = input.setupChoices;
+  if (choicesBySeat === undefined) return;
+
+  const view: SetupCandidateView = {
+    scriptRoles: input.scriptRoles,
+    seats: participants.map(({ player }) => ({ seat: player.seat, role: player.role })),
+    registry,
+  };
+  const seatsWithRoles = new Set<number>();
+
+  for (const { player, character } of participants) {
+    seatsWithRoles.add(player.seat);
+    const requirements = character.setup?.requirements ?? [];
+    const declared = new Set(requirements.map((requirement) => requirement.id));
+    const chosen = choicesBySeat.get(player.seat);
+
+    for (const requirement of requirements) {
+      const path = `setup[${player.seat}].choices.${requirement.id}`;
+      let candidates: readonly RoleId[];
+      try {
+        candidates = requirement.candidates(view);
+      } catch {
+        report('invalid-character-contract', path, `requirement ${requirement.id} candidates threw`, { requiredBy: player.role });
+        continue;
+      }
+      if (!Array.isArray(candidates)) {
+        report('invalid-character-contract', path, `requirement ${requirement.id} candidates must return an array`, { requiredBy: player.role });
+        continue;
+      }
+      if (candidates.length === 0) {
+        report('unsatisfiable-setup-requirement', path, `requirement ${requirement.id} has no candidate`, { requiredBy: player.role });
+        continue;
+      }
+      const value = chosen?.[requirement.id];
+      if (value === undefined) {
+        report('setup-choice-required', path, `requirement ${requirement.id} needs an explicit choice`, { requiredBy: player.role });
+      } else if (!candidates.includes(value)) {
+        report('invalid-setup-choice', path, 'choice is outside the declared candidates', { requiredBy: player.role });
+      }
+    }
+
+    for (const key of Object.keys(chosen ?? {})) {
+      if (declared.has(key)) continue;
+      report(
+        'invalid-setup-choice', `setup[${player.seat}].choices.${key}`,
+        `requirement ${key} is not declared by the assigned role`, { requiredBy: player.role },
+      );
+    }
+  }
+
+  for (const seat of choicesBySeat.keys()) {
+    if (seatsWithRoles.has(seat)) continue;
+    report('invalid-setup-choice', `setup[${seat}].choices`, 'seat has no assigned role');
+  }
 }
 
 export function assertGameSetup(input: GameSetupInput, registry: CharacterRegistry): void {

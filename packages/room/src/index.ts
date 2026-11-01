@@ -1,5 +1,6 @@
 export type {
-  Room, RoomActor, RoomConfigurationView, RoomMember, RoomRolePreset, RoomScript, RoomSetupView, RoomStartReadiness,
+  Room, RoomActor, RoomConfigurationView, RoomMember, RoomPendingChoice, RoomRolePreset,
+  RoomRolePresetView, RoomScript, RoomSetupRequirementView, RoomSetupView, RoomStartReadiness,
   RoomState, RoomView, RoomSummary, SpectatorVisibility,
 } from './room.js';
 export type { JoinThrottle, RoomKeyHasher, RoomRepository } from './ports.js';

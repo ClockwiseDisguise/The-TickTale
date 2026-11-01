@@ -1,4 +1,4 @@
-import type { MaladyLayer, PluginContext, RoleId } from '@ticktale/core';
+import type { MaladyLayer, PluginContext, RoleId, SetupCandidateView } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
 import { empath } from '../townsfolk/empath.js';
 import { fortuneTeller } from '../townsfolk/fortune-teller.js';
@@ -11,6 +11,8 @@ import { washerwoman } from '../townsfolk/washerwoman.js';
  * 通道，这条日志只作说书人可见的行动记录（插件读不到宿主的认知快照）。
  */
 export const DRUNK_DISGUISE_LOG_TYPE = 'drunkDisguise';
+
+const DRUNK_DISGUISE_PROMPT = '酒鬼：选择他自以为是的镇民角色（优先不在场的镇民）';
 
 interface DrunkRecord {
   readonly disguise: RoleId;
@@ -25,6 +27,19 @@ interface DrunkRecord {
  * 否则说书人无法把他当作「不在场镇民」的伪装。
  */
 const TOWNSFOLK = [washerwoman, librarian, investigator, empath, fortuneTeller] as const;
+
+/**
+ * 酒鬼能冒充的镇民 id。大厅候选与发牌时复查共用同一份规则：优先不在场的
+ * 已实现镇民；全都在场时退回全部。
+ */
+export function drunkDisguiseCandidates(
+  view: Pick<SetupCandidateView, 'seats'>,
+): readonly RoleId[] {
+  const inPlay = new Set(view.seats.map((seat) => seat.role));
+  const notInPlay = TOWNSFOLK.filter((plugin) => !inPlay.has(plugin.id));
+  const pool = notInPlay.length > 0 ? notInPlay : TOWNSFOLK;
+  return pool.map((plugin) => plugin.id);
+}
 
 function drunkRecord(ctx: PluginContext): DrunkRecord | undefined {
   return ctx.state.drunk as DrunkRecord | undefined;
@@ -62,6 +77,16 @@ async function releaseDrunk(ctx: PluginContext): Promise<void> {
 export const drunk = defineCharacter('drunk', '酒鬼', {
   team: 'outsider',
   firstNightOrder: 0,
+  setup: {
+    requirements: [
+      {
+        id: 'disguise',
+        kind: 'role',
+        prompt: DRUNK_DISGUISE_PROMPT,
+        candidates: drunkDisguiseCandidates,
+      },
+    ],
+  },
   hooks: {
     onSetup: async (ctx) => {
       // 一局只选一次；重放/重复发牌沿用同一个伪装。
@@ -70,33 +95,42 @@ export const drunk = defineCharacter('drunk', '酒鬼', {
         return { role: existing.disguise, alignment: ctx.self.alignment };
       }
 
-      const inPlay = new Set<RoleId>();
+      const seats: { seat: number; role: RoleId }[] = [];
       for (const player of ctx.players) {
-        inPlay.add((await ctx.query.truePerceive(player)).role);
+        seats.push({ seat: player.seat, role: (await ctx.query.truePerceive(player)).role });
       }
-      const notInPlay = TOWNSFOLK.filter((plugin) => !inPlay.has(plugin.id));
-      const pool = notInPlay.length > 0 ? notInPlay : TOWNSFOLK;
-
-      const disguise = await ctx.storyteller.decide({
-        type: 'chooseRole',
-        prompt: '酒鬼：选择他自以为是的镇民角色（优先不在场的镇民）',
-        candidates: pool.map((plugin) => ({
-          id: plugin.id,
-          name: characterName(plugin.id) ?? plugin.id,
-          team: plugin.team,
-        })),
-      });
-      const role = pool.find((plugin) => plugin.id === disguise.id);
-      if (!role) {
-        throw new Error(`酒鬼的伪装 ${disguise.id} 不在候选镇民之中`);
+      const candidates = drunkDisguiseCandidates({ seats });
+      const preset = ctx.setup.choices.disguise;
+      if (preset !== undefined && !candidates.includes(preset)) {
+        throw new Error(`酒鬼的预选伪装 ${preset} 不在当前候选镇民之中`);
       }
 
-      ctx.state.drunk = { disguise: role.id } satisfies DrunkRecord;
+      let disguise = preset;
+      if (disguise === undefined) {
+        const pool = candidates.map(
+          (id) => TOWNSFOLK.find((plugin) => plugin.id === id)!,
+        );
+        const chosen = await ctx.storyteller.decide({
+          type: 'chooseRole',
+          prompt: DRUNK_DISGUISE_PROMPT,
+          candidates: pool.map((plugin) => ({
+            id: plugin.id,
+            name: characterName(plugin.id) ?? plugin.id,
+            team: plugin.team,
+          })),
+        });
+        if (!candidates.includes(chosen.id)) {
+          throw new Error(`酒鬼的伪装 ${chosen.id} 不在候选镇民之中`);
+        }
+        disguise = chosen.id;
+      }
+
+      ctx.state.drunk = { disguise } satisfies DrunkRecord;
       await ctx.log(
-        { type: DRUNK_DISGUISE_LOG_TYPE, role: role.id },
+        { type: DRUNK_DISGUISE_LOG_TYPE, role: disguise },
         'storyteller',
       );
-      return { role: role.id, alignment: ctx.self.alignment };
+      return { role: disguise, alignment: ctx.self.alignment };
     },
 
     onFirstNight: async (ctx) => {

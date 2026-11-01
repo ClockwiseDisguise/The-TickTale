@@ -1,6 +1,6 @@
-# 准备期角色配置契约（计划）
+# 准备期角色配置契约（已落地）
 
-> 状态：**计划，尚未落地**。批准日期 2026-11-01。批准的是改动范围，不含实现。
+> 状态：**已落地（2026-11-01）**。core / characters / room 按 §4 实施，验证见 §10 与 [`TaskLog/2026-11-01.md`](TaskLog/2026-11-01.md)。`packages/protocol`、`apps/server`、CLI 与 `apps/web` demo 未改，分别见 §4.4 与 §5.3。
 > 相关文档：[`SetupRules.md`](SetupRules.md)（开局设置校验现状）、[`DemandDesign/03-房间准备阶段.md`](DemandDesign/03-房间准备阶段.md)（准备阶段需求）、[`Architecture.md`](Architecture.md)。
 
 ## 1. 目标
@@ -118,7 +118,8 @@ type SetupChoices = ReadonlyMap<number, Readonly<Record<string, RoleId>>>;
 | 时机 | 校验内容 |
 |---|---|
 | `presetRole` / `setRoleChoice` | 单座：座位范围、剧本归属、注册表、跨座重复、requirement 归属、值在候选内 |
-| 任意预设变化后 | `pruneRoleChoices`：清理失效选择；不静默改值 |
+| 换角色 / 清预设 / 随机分发后 | `pruneRoleChoices`：清理失效选择；不静默改值 |
+| 换剧本 / 增减座位 | 沿用既有行为清空全部角色预设（不保留任何 choices） |
 | `randomizeRoles` | 完整座位表 + 自动补齐 choices + 结构规则；带重试 |
 | `roomReadiness` | 完整清单：数量、坐满、预设、choices、配比、结构规则；只展示 |
 | `startSeats` | 同上，作为开局硬门禁 |
@@ -159,23 +160,27 @@ export interface RoomRolePresetView {
 }
 ```
 
-准备清单增加逐项待办：
+逐项待办只说书人可见，放在配置视图而不是公开的 readiness——requirement 的提示词会点名角色（如酒鬼），公开会泄露在场角色，甚至让酒鬼本人得知真相：
 
 ```ts
-export interface RoomStartReadiness {
-  // 既有字段……
+export interface RoomConfigurationView extends RoomSetupView {
+  readonly rolePresets: readonly RoomRolePresetView[];
   readonly pendingChoices: readonly {
     readonly seat: number;
     readonly requirementId: string;
     readonly prompt: string;
   }[];
-  readonly canStart: boolean;
 }
+
+// 公开 readiness 只保留既有布尔聚合与 canStart
 ```
+
+公开布尔仍会暴露“还有准备项没完成”（结构布尔全为 true 而 `canStart` 为 false），但不点名角色；这是保留公开 `canStart` 的既定代价。`assignmentValid` 只判座位表与结构规则，选择齐全只进 `canStart`，避免一个布尔字段混成两类语义。
 
 错误面：
 
 - core 复用 `setup-choice-required`、`invalid-setup-choice`，新增 `unsatisfiable-setup-requirement`；路径统一 `setup[<seat>].choices.<id>`，便于 `validateSetup` 把座位/角色带回。
+- 插件候选函数抛错或返回非数组时，core 统一报 `invalid-character-contract`，不把异常打穿校验；房间层的准备清单与说书人面板按空候选渲染，读接口仍然可用。
 - room 继续复用 `invalid-role-assignment`（缺值/非法）与 `invalid-game-setup`（配比/规则），不新增协议错误码。
 
 ## 4. 代码改动清单
@@ -183,8 +188,8 @@ export interface RoomStartReadiness {
 ### 4.1 core
 
 - `src/plugin/character-plugin.ts`：新增 `SetupRequirement`、`SetupCandidateView`；`SetupModifier` 加 `requirements`。
-- `src/plugin/contract.ts`：`SETUP_FIELDS` 加 `requirements`；校验 id 唯一非空、`kind === 'role'`、`prompt` 非空、`candidates` 为函数；新增契约错误码 `invalid-setup-requirement`。
-- `src/rules/game-setup.ts`：`GameSetupInput` 加 `setupChoices`；内核在完整 participants 上校验缺值、越界、未声明键、空候选。
+- `src/plugin/contract.ts`：`SETUP_FIELDS` 加 `requirements`；校验 id 唯一非空、`kind === 'role'`、`prompt` 非空、`candidates` 为函数、requirement 内无未知字段；新增契约错误码 `invalid-setup-requirement`。
+- `src/rules/game-setup.ts`：`GameSetupInput` 加 `setupChoices`；内核在完整 participants 上校验缺值、越界、未声明键、空候选；候选函数抛错或返回非数组报 `invalid-character-contract`。
 - `src/rules/setup.ts`：`SetupRequest` 加 `setupChoices` 并透传；补充新 issue code 的映射。
 - `src/engine/game-options.ts`：`StartGameRequest` 加 `setupChoices`。
 - `src/engine/game-engine.ts`：`createInitialState` 把 choices 交给 `assertValidSetup`，并写入 `GameSetup` 快照。
@@ -195,18 +200,20 @@ export interface RoomStartReadiness {
 
 ### 4.2 room
 
-- `src/room.ts`：`RoomRolePreset.choices`；`RoomStartReadiness.pendingChoices`；新增 requirement 视图类型；`cloneRoom` 深拷贝 choices。
+- `src/room.ts`：`RoomRolePreset.choices`；`RoomConfigurationView.pendingChoices`（说书人专用）；新增 requirement 视图类型；`cloneRoom` 深拷贝 choices。
 - `src/preparation.ts`：
-  - `roomReadiness` 组装 choices Map 并计算 `pendingChoices`；
+  - `roomReadiness` 用待办是否为空与带 choices 的校验参与 `canStart`，公开 `assignmentValid` 只判座位表与结构规则；
+  - `roomConfigurationView` 输出 `pendingChoices`；
   - `startSeats` 返回 `{ script, seats, setupChoices }`；
   - `randomRolePresets` 加自动补齐与有上限重试；
-  - 新增 `pruneRoleChoices(room, registry)`。
+  - 新增 `pruneRoleChoices(room, registry)`；
+  - 读取 requirements 与调用 `candidates` 都加运行时护栏：坏声明不崩读接口，候选抛错按空候选处理。
 - `src/room-manager.ts`：
   - `presetRole` 换角色时丢弃该座旧 choices；
   - 新增 `setRoleChoice(id, actorId, seat, requirementId, value)`；
-  - 所有预设写操作后调用 pruning；
+  - 换角色 / 清预设 / 随机分发后调用 pruning；换剧本与增减座位沿用既有清空全部预设；
   - `startGame` 把 `setupChoices` 透传给 `session.start`；
-  - `getConfiguration` 返回带 requirement 描述的预设视图。
+  - `getConfiguration` 返回带 requirement 描述与 `pendingChoices` 的预设视图。
 - `src/game-session.ts`：无需改接口，`start(request)` 已透传。
 
 ### 4.3 characters
@@ -268,11 +275,11 @@ export interface RoomStartReadiness {
 
 | 包 | 用例 |
 |---|---|
-| core / contract | 接受合法 `requirements`；拒绝重复 id、非函数 `candidates`、未知字段 |
-| core / game-setup | 缺值、越界值、未声明键、空候选四类 issue；提供空 Map 时强制、不提供时跳过 |
+| core / contract | 接受合法 `requirements`；拒绝重复 id、非函数 `candidates`、requirement 内未知字段 |
+| core / game-setup | 缺值、越界值、未声明键、空候选四类 issue；提供空 Map 时强制、不提供时跳过；候选抛错报 `invalid-character-contract` |
 | core / game-engine | `setupChoices` 进入 `ctx.setup`；非法选择在 `createInitialState` 前被拒；`GameView` 不泄露 choices |
 | characters / drunk | 有预选时不问说书人；无预选时仍问；预选非法抛错；候选池与旧逻辑一致 |
-| room | `setRoleChoice` 校验；换角色清 choices；prune；`pendingChoices`/`canStart`；`startSeats` 拒绝缺失/非法；开局后投影为伪装；随机分发在 `demon-neighbor` 夹具下不抛错、耗尽重试时报错；仓储克隆包含 choices |
+| room | `setRoleChoice` 校验；换角色清 choices；prune；`pendingChoices`/`canStart`；`assignmentValid` 只判座位表；`startSeats` 拒绝缺失/非法；开局后投影为伪装；随机分发在 `demon-neighbor` 夹具下不抛错、耗尽重试时报错；仓储克隆包含 choices；坏声明与候选抛错不崩读接口 |
 | CLI | 不传 choices 的开局路径回归 |
 
 ## 8. 实施顺序
@@ -302,6 +309,9 @@ export interface RoomStartReadiness {
 - 开局后玩家收到的认知身份是伪装角色，说书人视图仍显示真实角色；说书人不再在发牌阶段收到 `chooseRole`。
 - 不提供 `setupChoices` 的 CLI 开局仍会在发牌阶段询问伪装，行为不变。
 - 提供的 choices 不会出现在 `GameView`。
+- 玩家通过 `getSetup` 只能读到 readiness 布尔聚合，读不到 `pendingChoices` 及其提示词；逐项待办只在说书人的 `getConfiguration` 中返回。
+- 待办未清时空缺选择不让开局，但公开 `assignmentValid` 仍只反映座位表；选择是否齐全只体现在 `canStart`。
+- 插件声明的 `requirements` 坏掉（非数组、候选抛错）时，`getSetup` / `getConfiguration` 仍可读，开局被 `invalid-game-setup` 拒绝。
 
 ## 11. 不做
 

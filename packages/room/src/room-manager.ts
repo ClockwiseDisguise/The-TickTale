@@ -18,7 +18,8 @@ import {
 } from './lobby.js';
 import type { JoinThrottle, RoomKeyHasher, RoomRepository } from './ports.js';
 import {
-  normalizeScript, randomRolePresets, roomConfigurationView, roomSetupView, sameScript, startSeats,
+  evaluateRequirementCandidates, normalizeScript, pruneRoleChoices, randomRolePresets, roomConfigurationView,
+  roomSetupView, sameScript, setupCandidateView, startSeats,
 } from './preparation.js';
 import { cloneRoom, roomSummary, roomView } from './room.js';
 import type {
@@ -90,15 +91,19 @@ export interface RoomManager {
    */
   close(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
 
-  /** 所有成员可读的准备快照：剧本与进度，不含角色预设。 */
+  /** 所有成员可读的准备快照：剧本与进度聚合，不含角色预设与待办选择。 */
   getSetup(roomId: RoomId, actorId: AccountId): Promise<RoomSetupView>;
-  /** 说书人专用配置快照：准备进度加逐座角色预设。 */
+  /** 说书人专用配置快照：准备进度加逐座角色预设、选择器与待办选择。 */
   getConfiguration(roomId: RoomId, actorId: AccountId): Promise<RoomConfigurationView>;
   setScript(roomId: RoomId, actorId: AccountId, script: RoomScript): Promise<RoomView>;
   addSeat(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
   removeSeat(roomId: RoomId, actorId: AccountId, seat: number): Promise<RoomView>;
   presetRole(roomId: RoomId, actorId: AccountId, seat: number, role: RoleId): Promise<RoomView>;
   clearRolePreset(roomId: RoomId, actorId: AccountId, seat: number): Promise<RoomView>;
+  /** 设置某座角色声明的准备期选择；候选由插件声明，房间只做归属与范围校验。 */
+  setRoleChoice(
+    roomId: RoomId, actorId: AccountId, seat: number, requirementId: string, value: RoleId,
+  ): Promise<RoomView>;
   randomizeRoles(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
 
   /** 校验完整配置、跑完首夜并把房间锁进 playing；首夜可能挂起等决策。 */
@@ -483,6 +488,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
         ...room.rolePresets.filter((preset) => preset.seat !== seat),
         { seat, role },
       ].sort((left, right) => left.seat - right.seat);
+      pruneRoleChoices(room, deps.registry);
       return true;
     }),
     clearRolePreset: (id, actorId, seat) => change(id, (room) => {
@@ -493,11 +499,41 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
       const remaining = room.rolePresets.filter((preset) => preset.seat !== seat);
       if (remaining.length === room.rolePresets.length) return false;
       room.rolePresets = remaining;
+      pruneRoleChoices(room, deps.registry);
+      return true;
+    }),
+    setRoleChoice: (id, actorId, seat, requirementId, value) => change(id, (room) => {
+      requireStoryteller(room, actorId);
+      if (!Number.isInteger(seat) || seat < 1 || seat > room.seatCount) {
+        throw new RoomError('invalid-seat', 'seat is outside this room');
+      }
+      const preset = room.rolePresets.find((candidate) => candidate.seat === seat);
+      if (!preset) throw new RoomError('invalid-role-assignment', `seat ${seat} has no role preset`);
+      const requirement = deps.registry.get(preset.role)?.setup?.requirements
+        ?.find((candidate) => candidate.id === requirementId);
+      if (!requirement) {
+        throw new RoomError('invalid-role-assignment', `role ${preset.role} has no requirement ${String(requirementId)}`);
+      }
+      const candidates = evaluateRequirementCandidates(
+        requirement, setupCandidateView(room, deps.registry),
+      );
+      if (!candidates.includes(value)) {
+        throw new RoomError('invalid-role-assignment', `${String(value)} is not a candidate for ${requirementId}`);
+      }
+      if (preset.choices?.[requirementId] === value) return false;
+      room.rolePresets = room.rolePresets.map((candidate) => candidate.seat === seat
+        ? {
+          seat: candidate.seat,
+          role: candidate.role,
+          choices: { ...(candidate.choices ?? {}), [requirementId]: value },
+        }
+        : candidate);
       return true;
     }),
     randomizeRoles: (id, actorId) => change(id, (room) => {
       requireStoryteller(room, actorId);
       room.rolePresets = randomRolePresets(room, deps.registry, deps.random);
+      pruneRoleChoices(room, deps.registry);
       return true;
     }),
 
@@ -506,7 +542,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
         const current = await loadLobby(id);
         requireStoryteller(current, actorId);
         if (sessions.has(id)) throw new RoomError('game-already-started', 'a game session already exists for this room');
-        const { script, seats } = startSeats(current, deps.registry);
+        const { script, seats, setupChoices } = startSeats(current, deps.registry);
         const gameId = deps.gameId();
         assertGeneratedGameId(gameId);
 
@@ -532,6 +568,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
             gameId,
             script: { roles: [...script.roles], minPlayers: script.minPlayers, maxPlayers: script.maxPlayers },
             seats,
+            setupChoices,
             options: { spectatorVisibility: current.spectatorVisibility },
           });
         } catch (cause) {

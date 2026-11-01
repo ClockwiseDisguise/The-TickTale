@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { projectGameView } from '../src/index.js';
 import { CommandError } from '../src/engine/command.js';
 import type { Command, PlayerActor, StorytellerActor } from '../src/engine/command.js';
 import { createGameEngine, GameEngineError } from '../src/engine/game-engine.js';
@@ -249,6 +250,69 @@ describe('game engine', () => {
       'poisoner',
       'imp',
     ]);
+  });
+
+  it('passes per-seat setup choices into the plugin context and the setup snapshot', async () => {
+    let seen: Readonly<Record<string, string>> | undefined;
+    let dealt: ReadonlyMap<number, PlayerKnownIdentity> | undefined;
+    const plugins = basePlugins();
+    plugins[0] = {
+      ...plugin('washerwoman', 'townsfolk', {
+        onSetup: (ctx) => {
+          seen = ctx.setup.choices;
+          return { role: ctx.setup.choices.disguise!, alignment: 'good' };
+        },
+      }),
+      setup: {
+        requirements: [
+          { id: 'disguise', kind: 'role', prompt: '选择伪装', candidates: () => ['librarian'] },
+        ],
+      },
+    };
+    const engine = createGameEngine({
+      registry: makeRegistry(plugins),
+      gateway: createDecisionGateway(),
+      random,
+      onDealt: (identities) => {
+        dealt = identities;
+      },
+    });
+
+    await engine.start(startRequest({
+      setupChoices: new Map([[1, { disguise: 'librarian' }]]),
+    }));
+
+    expect(seen).toEqual({ disguise: 'librarian' });
+    expect(engine.state.setup.setupChoices).toEqual(new Map([[1, { disguise: 'librarian' }]]));
+    expect(dealt?.get(1)).toEqual({ role: 'librarian', alignment: 'good' });
+    expect(JSON.stringify(projectGameView(engine.state, { kind: 'storyteller' })))
+      .not.toContain('disguise');
+  });
+
+  it('rejects missing or out-of-range setup choices before creating state', async () => {
+    const plugins = basePlugins();
+    plugins[0] = {
+      ...plugins[0]!,
+      setup: {
+        requirements: [
+          { id: 'disguise', kind: 'role', prompt: '选择伪装', candidates: () => ['librarian'] },
+        ],
+      },
+    };
+    const engine = createGameEngine({
+      registry: makeRegistry(plugins),
+      gateway: createDecisionGateway(),
+      random,
+    });
+
+    await expect(engine.start(startRequest({ setupChoices: new Map() })))
+      .rejects.toBeInstanceOf(SetupError);
+    await expect(engine.start(startRequest({
+      setupChoices: new Map([[1, { disguise: 'imp' }]]),
+    }))).rejects.toBeInstanceOf(SetupError);
+    expect(() => engine.state).toThrow(GameEngineError);
+    await expect(engine.dispatch({ type: 'enterDay', actor: storyteller }))
+      .rejects.toThrow('game has not started');
   });
 
   it('fails the engine and closes the gateway when onSetup throws', async () => {

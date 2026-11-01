@@ -1,6 +1,7 @@
 import type { Team } from '../domain/alignment.js';
 import type { RoleId } from '../domain/role.js';
 import type { CharacterHooks } from './hooks.js';
+import type { CharacterRegistry } from './plugin-registry.js';
 
 export const SETUP_RULES = [
   'one-evil-townsfolk',
@@ -12,6 +13,28 @@ export const SETUP_RULES = [
 
 export type SetupRule = (typeof SETUP_RULES)[number];
 
+/**
+ * 准备期值选择的候选视图：剧本、当前座位预设与注册表。
+ *
+ * 座位表允许不完整，供说书人在大厅逐座配置时预览候选；校验时由内核传入
+ * 完整座位表。`candidates` 只读这份快照，不产生决策、不修改状态。
+ */
+export interface SetupCandidateView {
+  readonly scriptRoles: readonly RoleId[];
+  readonly seats: readonly { readonly seat: number; readonly role: RoleId }[];
+  readonly registry: CharacterRegistry;
+}
+
+/** 角色在准备阶段需要说书人（或随机分发）给出的一个值。 */
+export interface SetupRequirement {
+  /** 稳定键，按座位存进 `choices`，例如酒鬼的 `'disguise'`。 */
+  readonly id: string;
+  readonly kind: 'role';
+  readonly prompt: string;
+  /** 同步纯函数；返回空数组表示当前配置下无解。 */
+  readonly candidates: (view: SetupCandidateView) => readonly RoleId[];
+}
+
 export interface SetupModifier {
   /** 数组表示宿主必须明确选择其一；any 表示外来者数量任意。 */
   readonly outsiderDelta?: number | readonly number[] | 'any';
@@ -19,6 +42,8 @@ export interface SetupModifier {
   /** 必须在场的真实角色，复用已有类别名额，不新增座位。 */
   readonly extraRoles?: readonly RoleId[];
   readonly rules?: readonly SetupRule[];
+  /** 准备期值选择；每个 id 在同一角色内唯一。 */
+  readonly requirements?: readonly SetupRequirement[];
 }
 
 export interface CharacterPlugin {

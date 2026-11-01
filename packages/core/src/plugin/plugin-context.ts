@@ -115,6 +115,13 @@ export interface PluginContext {
   readonly storyteller: Storyteller;
   readonly random: RandomSource;
   readonly state: PluginState;
+  /**
+   * 房间层在开局前定下的本座准备期选择（`setup.requirements` 的值）。
+   * 只读本座；没有预选时为空对象，由 `onSetup` 回退到说书人现场提问。
+   */
+  readonly setup: {
+    readonly choices: Readonly<Record<string, RoleId>>;
+  };
   readonly choose: ChooseContext;
   /**
    * 今晚调度表的实时遥控器：能插动作，也能压掉还没跑的动作。

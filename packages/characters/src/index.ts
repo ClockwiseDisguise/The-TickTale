@@ -20,7 +20,11 @@ export type {
 } from './first-night-info.js';
 export { imp } from './demons/imp.js';
 export { poisoner } from './minions/poisoner.js';
-export { drunk, DRUNK_DISGUISE_LOG_TYPE } from './outsiders/drunk.js';
+export {
+  drunk,
+  DRUNK_DISGUISE_LOG_TYPE,
+  drunkDisguiseCandidates,
+} from './outsiders/drunk.js';
 export { empath, livingNeighbors } from './townsfolk/empath.js';
 export type { EvilNeighborCountInfo } from './townsfolk/empath.js';
 export {

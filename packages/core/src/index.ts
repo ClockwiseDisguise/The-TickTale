@@ -152,6 +152,7 @@ export {
   validateSetup,
 } from './rules/setup.js';
 export type {
+  SetupChoices,
   SetupComposition,
   SetupDeps,
   SetupIssue,
@@ -237,7 +238,9 @@ export type {
 } from './plugin/hooks.js';
 export type {
   CharacterPlugin,
+  SetupCandidateView,
   SetupModifier,
+  SetupRequirement,
   SetupRule,
 } from './plugin/character-plugin.js';
 export { SETUP_RULES } from './plugin/character-plugin.js';

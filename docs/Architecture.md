@@ -906,6 +906,12 @@ const general: CharacterPlugin = {
 
 `characters/setup-modifiers.ts` 提供技能正文全部 14 条方括号配置声明，供未来完整角色插件导入；不因此把角色当作已实现并注册。认知覆盖、初始目标/醉毒和首夜通报仍归插件/身份送达方。完整的角色逐项审计、口径与 52 个无技能正文的缺项见 [SetupRules.md](./SetupRules.md)。酒鬼按真实外来者计数、唱诗男孩按镇民计数；军团与小怪宝仅采用现有正文明确写出的设置，不猜测缺失的非座位或外部规则。
 
+### 准备期值选择（已拍板 2026-11-01，已落地）
+
+准备期选择分成两条契约：`setup.rules` 继续只描述完整座位表上的结构约束（配比、邻座）；`setup.requirements` 描述需要说书人给出的值（例如酒鬼的 `disguise`），候选由插件同步纯函数声明，不读 `PluginContext`、不产生决策。房间层把值按座位存进 `rolePresets[].choices`，逐座写入走 `setRoleChoice`，换角色或候选变化后由 `pruneRoleChoices` 只删不改（换剧本、增减座位沿用既有行为清空全部角色预设）；说书人配置视图新增 `pendingChoices`，公开 readiness 只给布尔聚合——`assignmentValid` 只判座位表与结构规则，选择是否齐全只体现在 `canStart`，提示词不会进玩家可见面——未填齐不允许开局。随机分发在抽好配比后自动补齐候选，并按注入的 `RandomSource` 对整份座位表有上限重试（64 次），`demon-neighbor` 一类座位约束不再表现为偶发失败。
+
+开局时房间把 `setupChoices` 一并提交；引擎在 `createInitialState` 前把缺值、越界值、未声明键与空候选当作启动错误拒绝，`GameSetup.setupChoices` 保存快照，`PluginContext.setup.choices` 只注入本座选择，投影不携带 choices。`setupChoices` 缺省时内核跳过这段校验，酒鬼 `onSetup` 回退到发牌阶段向说书人 `chooseRole` —— CLI 手玩因此保持原行为。结构规则仍只在完整座位表上判，单座 `presetRole` 不跑邻座检查；`GameView` 不泄露准备期选择。
+
 ### 引擎命令面与阶段推进（已拍板 2026-10-29，已落地）
 
 `packages/core/engine/` 的上下文工厂、开局设置（`game-options.ts`）、阶段机（`phase-machine.ts`）、命令面（`command.ts`）、主循环（`game-loop.ts`）与门面（`game-engine.ts`）均已落地；下面六条是门面的验收前提。
@@ -957,7 +963,7 @@ const general: CharacterPlugin = {
 
 `engine/game-engine.ts` 的 `createGameEngine({ registry, gateway, random })` 返回一局一份的 `GameEngine`：`state` / `start(request)` / `dispatch(command)`。`gateway` 与 `random` 由房间层注入；`packages/room` 的 `GameSession` 已同时持有引擎、等待管道与玩家已知身份快照（2026-11-01 落地），core 不自己造随机源，也不接管待决策的持久化。
 
-- **初始化**：`start(request)` 把 `StartGameRequest` 交给 `assertValidSetup`。请求结构上就是 `SetupRequest`，开局校验沿用既定边界——不读取 `alignment`；座位按座位号排序后落进 `GameState.players`，阵营走 `initialAlignment`（显式值原样采用、不校验与团队一致）；`setup` 冻结旁观者可见性，位置固定为 `phase = 'night'` / `dayNumber = 0`，`status = 'running'` / `verdict = null` / `dayState` 清空 / 日志为空白卷，按座位建一份空的 `PluginState`。随后用同一份状态接出死亡管道、上下文工厂与主循环，再跑完首夜。校验失败时状态尚未落地，引擎仍可修正请求后重试；重复 `start()` 抛 `GameEngineError`。
+- **初始化**：`start(request)` 把 `StartGameRequest` 交给 `assertValidSetup`。请求结构上就是 `SetupRequest`，开局校验沿用既定边界——不读取 `alignment`；座位按座位号排序后落进 `GameState.players`，阵营走 `initialAlignment`（显式值原样采用、不校验与团队一致）；`setup` 冻结旁观者可见性与房间提供的 `setupChoices` 快照，位置固定为 `phase = 'night'` / `dayNumber = 0`，`status = 'running'` / `verdict = null` / `dayState` 清空 / 日志为空白卷，按座位建一份空的 `PluginState`。随后用同一份状态接出死亡管道、上下文工厂与主循环，再跑完首夜。校验失败时状态尚未落地，引擎仍可修正请求后重试；重复 `start()` 抛 `GameEngineError`。
 - **开局生命周期**：门面持有 `idle → starting → running`，首夜失败落到 `failed`；`state` 是否存在不等于对局已可用。首夜可能在决策点挂起，期间 `state` 可读（宿主照常投影），但 `dispatch()` 一律拒绝 —— 半截首夜不能被当成跑完。首夜抛错时引擎标记 `failed`、补一次 `gateway.close()`（释放挂起的决策等待）并原样上抛；`GameState` 不伪造终局，保留下来只作诊断，该引擎不再接受命令或重开。重开须由房间层新建引擎与网关：网关一局一个，首夜已发出的决策点无法回滚。
 - **死亡管道与上下文的互引**：死亡管道需要 `buildContext`，上下文的 `ctx.kill` 又要回到 `submit`。初始化时先给管道一个指向后建工厂的闭包，再建工厂与主循环；构建期不触发任何钩子，因此没有循环依赖。
 - **`dispatch()`**：先 `assertCommand`（终局、操作者权限、白天专属、座位引用），再按 `type` 调主循环的对应方法；`nominate` 的操作者座位就是提名者，`publicClaim` 的操作者座位就是声明者。门面不排队、不重试，串行性与单写者由房间命令队列保证（ProjectStructure.md §15-3），`start()` 也应作为队列的首个操作。`start()` 之前、首夜未跑完（`starting`）与开局失败（`failed`）时调用都抛 `GameEngineError`；命令层、阶段机、主循环、`day/` / `death/` 模块与插件的错误原样上抛，不在这里包装。

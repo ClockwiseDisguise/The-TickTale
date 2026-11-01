@@ -1,14 +1,25 @@
 import type {
-  CharacterRegistry, RandomSource, RoleId, SetupIssue, SetupSeat, SetupScript,
+  CharacterRegistry, RandomSource, RoleId, SetupCandidateView, SetupChoices, SetupIssue, SetupRequirement,
+  SetupSeat, SetupScript,
 } from '@ticktale/core';
 import { baseSetupComposition, SETUP_TEAMS, validateSetup } from '@ticktale/core';
 import { RoomError } from './errors.js';
 import type {
-  Room, RoomConfigurationView, RoomRolePreset, RoomScript, RoomSetupView, RoomStartReadiness,
+  Room, RoomConfigurationView, RoomPendingChoice, RoomRolePreset, RoomRolePresetView, RoomScript,
+  RoomSetupView, RoomStartReadiness,
 } from './room.js';
 
 const MAX_TEXT_LENGTH = 64;
 const UNSAFE_TEXT = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
+/** 随机分发时座位分配与自动补齐的重试上限。 */
+const RANDOM_SETUP_ATTEMPTS = 64;
+
+/** 随机分发过程中的可变草稿；返回前不会泄漏到房间记录。 */
+interface DraftPreset {
+  readonly seat: number;
+  readonly role: RoleId;
+  choices?: Readonly<Record<string, RoleId>>;
+}
 
 function normalizeText(value: unknown, field: string): string {
   const text = typeof value === 'string' ? value.trim() : '';
@@ -62,6 +73,72 @@ function presetMap(room: Room): Map<number, RoleId> {
   return new Map(room.rolePresets.map((preset) => [preset.seat, preset.role]));
 }
 
+function sortedPresets(room: Room): readonly RoomRolePreset[] {
+  return [...room.rolePresets].sort((left, right) => left.seat - right.seat);
+}
+
+/** 候选函数看到的当前配置；座位允许不完整。 */
+export function setupCandidateView(
+  room: Room,
+  registry: CharacterRegistry,
+): SetupCandidateView {
+  return {
+    scriptRoles: room.script?.roles ?? [],
+    seats: sortedPresets(room).map(({ seat, role }) => ({ seat, role })),
+    registry,
+  };
+}
+
+/** 房间层的值选择 Map；即使为空也返回 Map，以启用内核的严格缺值检查。 */
+export function setupChoices(room: Room): SetupChoices {
+  const choices = new Map<number, Readonly<Record<string, RoleId>>>();
+  for (const preset of room.rolePresets) {
+    if (preset.choices && Object.keys(preset.choices).length > 0) {
+      choices.set(preset.seat, preset.choices);
+    }
+  }
+  return choices;
+}
+
+/**
+ * 读取角色声明的准备期选择。注册表允许运行时注册，坏声明（`requirements`
+ * 不是数组）不能让准备清单的读路径崩掉；`validateSetup` 会在同一角色上
+ * 报 `invalid-character-contract`，这里只负责不炸。
+ */
+function requirementsOf(role: RoleId, registry: CharacterRegistry): readonly SetupRequirement[] {
+  const declared: unknown = registry.get(role)?.setup?.requirements;
+  return Array.isArray(declared) ? declared as readonly SetupRequirement[] : [];
+}
+
+/**
+ * 插件候选函数的运行时护栏：调用抛错或返回值不是数组时按“无候选”处理。
+ * 说书人面板因此仍能渲染；开局校验会把空候选报成
+ * `unsatisfiable-setup-requirement` / `invalid-character-contract`。
+ */
+export function evaluateRequirementCandidates(
+  requirement: SetupRequirement,
+  view: SetupCandidateView,
+): readonly RoleId[] {
+  try {
+    const candidates = requirement.candidates(view);
+    return Array.isArray(candidates) ? candidates : [];
+  } catch {
+    return [];
+  }
+}
+
+function pendingChoices(room: Room, registry: CharacterRegistry): RoomPendingChoice[] {
+  return sortedPresets(room).flatMap((preset) =>
+    requirementsOf(preset.role, registry)
+      .filter((requirement) => preset.choices?.[requirement.id] === undefined)
+      .map((requirement) => ({
+        seat: preset.seat,
+        requirementId: requirement.id,
+        prompt: requirement.prompt,
+      })),
+  );
+}
+
 function occupiedSeats(room: Room): Set<number> {
   const seats = room.members.flatMap((member) => (member.seat === null ? [] : [member.seat]));
   return new Set(seats);
@@ -86,10 +163,21 @@ export function roomReadiness(room: Room, registry: CharacterRegistry): RoomStar
     && room.seatCount >= script.minPlayers && room.seatCount <= script.maxPlayers;
   const allSeatsOccupied = seats.every((seat) => occupied.has(seat));
   const allSeatsPreset = seats.every((seat) => presets.has(seat));
-  const assignmentValid = script !== null && seatCountInRange && allSeatsPreset
+  const complete = script !== null && seatCountInRange && allSeatsPreset;
+  const assignment: SetupSeat[] = seats.map((seat) => ({ seat, role: presets.get(seat)! }));
+  // 公开的 `assignmentValid` 只描述座位表本身；准备期选择是否齐全不进这个
+  // 布尔值（选项候选会点名角色），但它必须参与 `canStart`，否则界面会
+  // 允许一个 `startSeats` 必然拒绝的开局。
+  const assignmentValid = script !== null && complete && validateSetup({
+    script: toSetupScript(script),
+    seats: assignment,
+  }, { registry }).ok;
+  const pending = pendingChoices(room, registry);
+  const choicesSettled = script !== null && assignmentValid && pending.length === 0
     && validateSetup({
       script: toSetupScript(script),
-      seats: seats.map((seat) => ({ seat, role: presets.get(seat)! })),
+      seats: assignment,
+      setupChoices: setupChoices(room),
     }, { registry }).ok;
   return {
     scriptSelected,
@@ -97,7 +185,8 @@ export function roomReadiness(room: Room, registry: CharacterRegistry): RoomStar
     allSeatsOccupied,
     allSeatsPreset,
     assignmentValid,
-    canStart: scriptSelected && seatCountInRange && allSeatsOccupied && allSeatsPreset && assignmentValid,
+    canStart: scriptSelected && seatCountInRange && allSeatsOccupied && allSeatsPreset
+      && choicesSettled,
   };
 }
 
@@ -110,12 +199,47 @@ export function roomSetupView(room: Room, registry: CharacterRegistry): RoomSetu
 }
 
 export function roomConfigurationView(room: Room, registry: CharacterRegistry): RoomConfigurationView {
+  const view = setupCandidateView(room, registry);
+  const rolePresets: RoomRolePresetView[] = sortedPresets(room).map((preset) => ({
+    seat: preset.seat,
+    role: preset.role,
+    ...(preset.choices ? { choices: { ...preset.choices } } : {}),
+    requirements: requirementsOf(preset.role, registry).map((requirement) => {
+      const value = preset.choices?.[requirement.id];
+      return {
+        id: requirement.id,
+        prompt: requirement.prompt,
+        candidates: evaluateRequirementCandidates(requirement, view),
+        ...(value !== undefined ? { value } : {}),
+      };
+    }),
+  }));
   return {
     ...roomSetupView(room, registry),
-    rolePresets: [...room.rolePresets]
-      .sort((left, right) => left.seat - right.seat)
-      .map((preset) => ({ ...preset })),
+    rolePresets,
+    pendingChoices: pendingChoices(room, registry),
   };
+}
+
+/**
+ * 清理失效的准备期选择：未声明的键、以及已不在当前候选里的值。只删除、
+ * 不替换 —— 说书人需要重新选择，而不是被悄悄换成一个相近答案。
+ */
+export function pruneRoleChoices(room: Room, registry: CharacterRegistry): void {
+  const view = setupCandidateView(room, registry);
+  room.rolePresets = room.rolePresets.map((preset) => {
+    const requirements = requirementsOf(preset.role, registry);
+    const choices: Record<string, RoleId> = {};
+    for (const requirement of requirements) {
+      const value = preset.choices?.[requirement.id];
+      if (value !== undefined && evaluateRequirementCandidates(requirement, view).includes(value)) {
+        choices[requirement.id] = value;
+      }
+    }
+    return Object.keys(choices).length > 0
+      ? { seat: preset.seat, role: preset.role, choices }
+      : { seat: preset.seat, role: preset.role };
+  });
 }
 
 /**
@@ -164,15 +288,51 @@ export function randomRolePresets(
     picked.push(...candidates.slice(0, required));
   }
 
-  const presets = random.shuffle(picked).map((role, index) => ({ seat: index + 1, role }));
-  const validation = validateSetup({
-    script: toSetupScript(script),
-    seats: presets,
-  }, { registry });
-  if (!validation.ok) {
-    throw new RoomError('invalid-game-setup', describeIssues(validation.issues));
+  let lastIssues: readonly SetupIssue[] = [];
+  for (let attempt = 0; attempt < RANDOM_SETUP_ATTEMPTS; attempt += 1) {
+    const presets: DraftPreset[] = random.shuffle(picked)
+      .map((role, index) => ({ seat: index + 1, role }));
+    const choices = fillRandomChoices(presets, toSetupScript(script), registry, random);
+    const validation = validateSetup({
+      script: toSetupScript(script),
+      seats: presets,
+      setupChoices: choices,
+    }, { registry });
+    if (validation.ok) return presets;
+    lastIssues = validation.issues;
   }
-  return presets;
+  throw new RoomError('invalid-game-setup', describeIssues(lastIssues));
+}
+
+/**
+ * 按当前座位表为每个 requirement 随机选一个候选。候选为空时不填，
+ * 交给开局校验报 `unsatisfiable-setup-requirement` 并触发下一次重试。
+ */
+function fillRandomChoices(
+  presets: DraftPreset[],
+  script: SetupScript,
+  registry: CharacterRegistry,
+  random: RandomSource,
+): SetupChoices {
+  const view: SetupCandidateView = {
+    scriptRoles: script.roles,
+    seats: presets.map(({ seat, role }) => ({ seat, role })),
+    registry,
+  };
+  const choices = new Map<number, Readonly<Record<string, RoleId>>>();
+  for (const preset of presets) {
+    const picked: Record<string, RoleId> = {};
+    for (const requirement of requirementsOf(preset.role, registry)) {
+      const candidates = evaluateRequirementCandidates(requirement, view);
+      if (candidates.length === 0) continue;
+      picked[requirement.id] = random.pick(candidates);
+    }
+    if (Object.keys(picked).length > 0) {
+      preset.choices = picked;
+      choices.set(preset.seat, picked);
+    }
+  }
+  return choices;
 }
 
 /**
@@ -182,7 +342,7 @@ export function randomRolePresets(
 export function startSeats(
   room: Room,
   registry: CharacterRegistry,
-): { readonly script: RoomScript; readonly seats: SetupSeat[] } {
+): { readonly script: RoomScript; readonly seats: SetupSeat[]; readonly setupChoices: SetupChoices } {
   const script = room.script;
   if (!script) throw new RoomError('invalid-game-setup', 'select a script before starting');
   if (room.seatCount < script.minPlayers || room.seatCount > script.maxPlayers) {
@@ -203,9 +363,14 @@ export function startSeats(
   }
 
   const assignment: SetupSeat[] = seats.map((seat) => ({ seat, role: presets.get(seat)! }));
-  const validation = validateSetup({ script: toSetupScript(script), seats: assignment }, { registry });
+  const choices = setupChoices(room);
+  const validation = validateSetup({
+    script: toSetupScript(script),
+    seats: assignment,
+    setupChoices: choices,
+  }, { registry });
   if (!validation.ok) {
     throw new RoomError('invalid-game-setup', describeIssues(validation.issues));
   }
-  return { script, seats: assignment };
+  return { script, seats: assignment, setupChoices: choices };
 }

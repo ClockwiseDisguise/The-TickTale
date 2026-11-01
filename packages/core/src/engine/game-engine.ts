@@ -317,6 +317,7 @@ function createInitialState(
       script: request.script,
       seats: request.seats,
       outsiderChoices: request.outsiderChoices,
+      setupChoices: request.setupChoices,
     },
     { registry },
   );
@@ -338,7 +339,10 @@ function createInitialState(
   return {
     gameId: request.gameId,
     players,
-    setup: { spectatorVisibility: request.options.spectatorVisibility },
+    setup: {
+      spectatorVisibility: request.options.spectatorVisibility,
+      ...(request.setupChoices ? { setupChoices: request.setupChoices } : {}),
+    },
     phase: 'night',
     dayNumber: 0,
     status: 'running',

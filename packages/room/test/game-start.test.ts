@@ -94,7 +94,7 @@ async function waitForFirstDecision(
 }
 
 describe('room preparation and game start', () => {
-  it('shows readiness to every member but role presets only to the storyteller', async () => {
+  it('shows readiness to every member but role presets and pending choices only to the storyteller', async () => {
     const { manager, roomId } = await prepare({ presets: START_ROLES });
     const setup = await manager.getSetup(roomId, bob.accountId);
     expect(setup).toEqual({
@@ -114,8 +114,13 @@ describe('room preparation and game start', () => {
     await expect(manager.getConfiguration(roomId, bob.accountId))
       .rejects.toMatchObject({ code: 'forbidden' });
     const configuration = await manager.getConfiguration(roomId, host.accountId);
+    expect(configuration.pendingChoices).toEqual([]);
     expect(configuration.rolePresets).toEqual(
-      START_ROLES.map((role, index) => ({ seat: index + 1, role })),
+      START_ROLES.map((role, index) => ({
+        seat: index + 1,
+        role,
+        requirements: [],
+      })),
     );
 
     const view = await manager.get(roomId, bob.accountId);
@@ -143,7 +148,7 @@ describe('room preparation and game start', () => {
 
     await manager.presetRole(roomId, host.accountId, 1, 'librarian');
     expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets)
-      .toEqual([{ seat: 1, role: 'librarian' }]);
+      .toEqual([{ seat: 1, role: 'librarian', requirements: [] }]);
     await manager.clearRolePreset(roomId, host.accountId, 1);
     expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual([]);
 
@@ -305,7 +310,11 @@ describe('room preparation and game start', () => {
 
     expect((await manager.getSetup(roomId, bob.accountId)).readiness.canStart).toBe(true);
     expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual(
-      START_ROLES.map((role, index) => ({ seat: index + 1, role })),
+      START_ROLES.map((role, index) => ({
+        seat: index + 1,
+        role,
+        requirements: [],
+      })),
     );
 
     const hostView = await manager.getGameView(roomId, host.accountId);
@@ -491,7 +500,11 @@ describe('room preparation and game start', () => {
     await expect(manager.startGame(roomId, host.accountId)).rejects.toThrow('first night exploded');
     expect((await manager.get(roomId, host.accountId)).status).toBe('lobby');
     expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual(
-      START_ROLES.map((role, index) => ({ seat: index + 1, role })),
+      START_ROLES.map((role, index) => ({
+        seat: index + 1,
+        role,
+        requirements: [],
+      })),
     );
     await expect(manager.dispatch(roomId, host.accountId, { type: 'enterDay' }))
       .rejects.toMatchObject({ code: 'game-not-started' });

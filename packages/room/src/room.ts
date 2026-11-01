@@ -19,11 +19,36 @@ export interface RoomScript {
 export interface RoomRolePreset {
   readonly seat: number;
   readonly role: RoleId;
+  /** 角色 `setup.requirements` 的值，按 requirement id 保存。 */
+  readonly choices?: Readonly<Record<string, RoleId>>;
+}
+
+/** 说书人配置面板里的单个准备期选择器。 */
+export interface RoomSetupRequirementView {
+  readonly id: string;
+  readonly prompt: string;
+  readonly candidates: readonly RoleId[];
+  readonly value?: RoleId;
+}
+
+/** 预设角色加角色声明的选择器；候选与当前值只说书人可见。 */
+export interface RoomRolePresetView {
+  readonly seat: number;
+  readonly role: RoleId;
+  readonly choices?: Readonly<Record<string, RoleId>>;
+  readonly requirements: readonly RoomSetupRequirementView[];
+}
+
+/** 尚未完成的准备期选择；只说书人可见，不携带候选。 */
+export interface RoomPendingChoice {
+  readonly seat: number;
+  readonly requirementId: string;
+  readonly prompt: string;
 }
 
 /**
- * 准备进度。说书人面板照这组布尔值渲染清单；玩家侧只看得到聚合结果，
- * 看不到具体预设角色。
+ * 准备进度聚合。所有成员可见，只含布尔值与总开关；逐座角色与待办选择
+ * 在 `RoomConfigurationView`（说书人专用）。
  */
 export interface RoomStartReadiness {
   readonly scriptSelected: boolean;
@@ -34,16 +59,17 @@ export interface RoomStartReadiness {
   readonly canStart: boolean;
 }
 
-/** 所有成员可见的准备快照：剧本是公开信息，角色预设不在其中。 */
+/** 所有成员可见的准备快照：剧本是公开信息，角色预设与待办选择不在其中。 */
 export interface RoomSetupView {
   readonly script: RoomScript | null;
   readonly seatCount: number;
   readonly readiness: RoomStartReadiness;
 }
 
-/** 说书人专用快照：公开准备信息加逐座角色预设。 */
+/** 说书人专用快照：逐座角色预设、选择器与待办选择。 */
 export interface RoomConfigurationView extends RoomSetupView {
-  readonly rolePresets: readonly RoomRolePreset[];
+  readonly rolePresets: readonly RoomRolePresetView[];
+  readonly pendingChoices: readonly RoomPendingChoice[];
 }
 
 /** 已认证宿主提供的身份快照；不得从客户端请求体原样构造。 */
@@ -113,7 +139,10 @@ export function cloneRoom(room: Room): Room {
   return {
     ...room,
     script: room.script ? { ...room.script, roles: [...room.script.roles] } : null,
-    rolePresets: room.rolePresets.map((preset) => ({ ...preset })),
+    rolePresets: room.rolePresets.map((preset) => ({
+      ...preset,
+      ...(preset.choices ? { choices: { ...preset.choices } } : {}),
+    })),
     members: room.members.map((member) => ({ ...member })),
     bannedAccountIds: [...room.bannedAccountIds],
   };

@@ -259,6 +259,69 @@ describe('validateCharacterContract', () => {
     expect(codes(typo)).toContain('unexpected-setup-field');
   });
 
+  it('validates setup requirements', () => {
+    const valid = validateCharacterContract({
+      ...washerwoman,
+      setup: {
+        requirements: [
+          { id: 'disguise', kind: 'role', prompt: '选择伪装', candidates: () => ['monk'] },
+        ],
+      },
+    });
+    expect(valid.ok).toBe(true);
+
+    const repeated = validateCharacterContract({
+      ...washerwoman,
+      setup: {
+        requirements: [
+          { id: 'disguise', kind: 'role', prompt: '选择伪装', candidates: () => ['monk'] },
+          { id: 'disguise', kind: 'role', prompt: '重复', candidates: () => ['monk'] },
+        ],
+      },
+    });
+    expect(codes(repeated)).toEqual(['invalid-setup-requirement']);
+
+    const invalid = validateCharacterContract({
+      ...washerwoman,
+      setup: {
+        requirements: [
+          { id: ' ', kind: 'team', prompt: '', candidates: 'monk' },
+        ],
+      },
+    });
+    expect(codes(invalid)).toEqual([
+      'invalid-setup-requirement',
+      'invalid-setup-requirement',
+      'invalid-setup-requirement',
+      'invalid-setup-requirement',
+    ]);
+
+    const notArray = validateCharacterContract({
+      ...washerwoman,
+      setup: { requirements: 'disguise' },
+    });
+    expect(codes(notArray)).toEqual(['invalid-setup-requirement']);
+
+    const notAnObject = validateCharacterContract({
+      ...washerwoman,
+      setup: { requirements: ['disguise'] },
+    });
+    expect(codes(notAnObject)).toEqual(['invalid-setup-requirement']);
+
+    const unknownField = validateCharacterContract({
+      ...washerwoman,
+      setup: {
+        requirements: [
+          {
+            id: 'disguise', kind: 'role', prompt: '选择伪装',
+            candidates: () => ['monk'], candiate: () => ['monk'],
+          },
+        ],
+      },
+    });
+    expect(codes(unknownField)).toEqual(['invalid-setup-requirement']);
+  });
+
   it('validates usesRemaining in plugin state', () => {
     expect(validateUsesRemaining({ slayer: 1, professor: 0 }).ok).toBe(true);
     expect(validatePluginState({ usesRemaining: { slayer: 1 } }).ok).toBe(true);

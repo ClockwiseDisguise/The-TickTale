@@ -79,6 +79,7 @@ export function makeDayKit(
       choose: {} as ChooseContext,
       night: {} as NightControl,
       state: pluginState,
+      setup: { choices: {} },
       learn: async () => {},
       log: async () => {},
       kill: async (target, options) =>

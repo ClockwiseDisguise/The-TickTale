@@ -22,6 +22,7 @@ import {
   createCharacterRegistry,
   DRUNK_DISGUISE_LOG_TYPE,
   drunk,
+  drunkDisguiseCandidates,
   empath,
   investigator,
   librarian,
@@ -47,6 +48,7 @@ function makeHarness(options: {
   readonly roles: readonly (readonly [number, RoleId])[];
   readonly selfSeat: number;
   readonly disguise: RoleId;
+  readonly choices?: Readonly<Record<string, RoleId>>;
 }): Harness {
   const roles = new Map(options.roles);
   const state: Record<string, unknown> = {};
@@ -69,6 +71,7 @@ function makeHarness(options: {
     },
     players: seats.map((seat) => ({ seat, alive: true })),
     state,
+    setup: { choices: options.choices ?? {} },
     query: {
       truePerceive: async (target: PlayerRef) => {
         const role = roles.get(target.seat);
@@ -170,6 +173,71 @@ describe('酒鬼', () => {
     // 发牌阶段不施加醉酒、不补插行动：玩家还没开始行动。
     expect(harness.applied).toEqual([]);
     expect(harness.inserted).toEqual([]);
+  });
+
+  it('有预选伪装时直接采用，不再询问说书人', async () => {
+    const harness = makeHarness({
+      selfSeat: 1,
+      roles: [
+        [1, 'drunk'],
+        [2, 'washerwoman'],
+        [3, 'librarian'],
+        [4, 'poisoner'],
+        [5, 'imp'],
+      ],
+      disguise: 'investigator',
+      choices: { disguise: 'investigator' },
+    });
+
+    const known = await drunk.hooks.onSetup!(harness.ctx);
+
+    expect(known).toEqual({ role: 'investigator', alignment: 'good' });
+    expect(harness.decided).toEqual([]);
+    expect(harness.state.drunk).toEqual({ disguise: 'investigator' });
+    expect(harness.logs).toEqual([
+      {
+        payload: { type: DRUNK_DISGUISE_LOG_TYPE, role: 'investigator' },
+        scope: 'storyteller',
+      },
+    ]);
+  });
+
+  it('预选不在当前候选内时拒绝发牌', async () => {
+    const harness = makeHarness({
+      selfSeat: 1,
+      roles: [[1, 'drunk'], [2, 'washerwoman']],
+      disguise: 'investigator',
+      choices: { disguise: 'poisoner' },
+    });
+
+    await expect(drunk.hooks.onSetup!(harness.ctx)).rejects.toThrow(
+      '不在当前候选镇民之中',
+    );
+    expect(harness.decided).toEqual([]);
+    expect(harness.state.drunk).toBeUndefined();
+  });
+
+  it('候选规则与声明一致：优先不在场镇民，全在场时退回全部', () => {
+    expect(
+      drunkDisguiseCandidates({
+        seats: [{ seat: 1, role: 'drunk' }, { seat: 2, role: 'washerwoman' }],
+      }),
+    ).toEqual(['librarian', 'investigator', 'empath', 'fortuneteller']);
+
+    const allInPlay = [
+      'washerwoman',
+      'librarian',
+      'investigator',
+      'empath',
+      'fortuneteller',
+    ].map((role, index) => ({ seat: index + 2, role: role as RoleId }));
+    expect(drunkDisguiseCandidates({ seats: allInPlay })).toEqual([
+      'washerwoman',
+      'librarian',
+      'investigator',
+      'empath',
+      'fortuneteller',
+    ]);
   });
 
   it('首夜给自己施加醉酒，并按伪装角色的行动值补插行动', async () => {
@@ -442,5 +510,41 @@ describe('酒鬼接入夜晚管线', () => {
       source: { actor: 'plugin', seat: 4 },
       data: { type: DRUNK_DISGUISE_LOG_TYPE, role: 'investigator' },
     });
+  });
+
+  it('使用开局提交的伪装，不再开说书人 chooseRole 决策', async () => {
+    let dealt: ReadonlyMap<number, PlayerKnownIdentity> | undefined;
+    const engine = createGameEngine({
+      registry: createCharacterRegistry([...officialCharacters, soldier]),
+      gateway: createStubDecisionGateway([...firstNightAnswers.slice(1)]),
+      random,
+      onDealt: (identities) => {
+        dealt = identities;
+      },
+    });
+
+    await engine.start({
+      ...drunkGameRequest(),
+      setupChoices: new Map([[4, { disguise: 'investigator' }]]),
+    });
+
+    expect(dealt?.get(4)).toEqual({ role: 'investigator', alignment: 'good' });
+    expect(engine.state.setup.setupChoices?.get(4)).toEqual({ disguise: 'investigator' });
+    expect(
+      engine.state.log.entries.find((entry) => entry.type === DRUNK_DISGUISE_LOG_TYPE),
+    ).toMatchObject({ data: { type: DRUNK_DISGUISE_LOG_TYPE, role: 'investigator' } });
+  });
+
+  it('非法 setupChoices 在发牌前被开局校验拒绝', async () => {
+    const engine = createGameEngine({
+      registry: createCharacterRegistry([...officialCharacters, soldier]),
+      gateway: createStubDecisionGateway([]),
+      random,
+    });
+
+    await expect(engine.start({
+      ...drunkGameRequest(),
+      setupChoices: new Map([[4, { disguise: 'poisoner' }]]),
+    })).rejects.toThrow();
   });
 });

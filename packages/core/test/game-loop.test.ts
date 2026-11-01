@@ -71,6 +71,7 @@ function makeLoop(state: GameState, plugins: readonly CharacterPlugin[]): LoopHa
       random: {} as RandomSource,
       choose: {} as ChooseContext,
       state: {},
+      setup: { choices: {} },
       night: {} as NightControl,
       learn: async () => {},
       log: async () => {},

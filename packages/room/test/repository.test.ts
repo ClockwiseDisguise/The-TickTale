@@ -1,4 +1,4 @@
-import type { AccountId, RoomId } from '@ticktale/core';
+import type { AccountId, RoleId, RoomId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager } from '../src/index.js';
 import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher } from './test-kit.js';
@@ -63,5 +63,15 @@ describe('in-memory room repository', () => {
       await expect(repository.save({ ...room, version }, 0)).rejects.toMatchObject({ code: 'invalid-configuration' });
     }
     expect(await repository.find(room.id)).toEqual(room);
+  });
+
+  it('deep-copies role preset choices at the storage boundary', async () => {
+    const repository = createInMemoryRoomRepository();
+    const room = await fixture();
+    room.rolePresets = [{ seat: 1, role: 'drunk' as RoleId, choices: { disguise: 'monk' as RoleId } }];
+    await repository.insert(room);
+
+    (room.rolePresets[0]!.choices as Record<string, RoleId>).disguise = 'investigator' as RoleId;
+    expect((await repository.find(room.id))?.rolePresets[0]?.choices).toEqual({ disguise: 'monk' });
   });
 });

@@ -50,6 +50,7 @@ function dayHarness(state: GameState, plugins: readonly CharacterPlugin[]): DayH
       choose: {} as ChooseContext,
       night: {} as NightControl,
       state: {},
+      setup: { choices: {} },
       learn: async () => {},
       log: async () => {},
       kill: async () => {

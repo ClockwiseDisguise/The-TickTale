@@ -100,6 +100,7 @@ export function nightHarness(
       random: {} as RandomSource,
       choose: {} as ChooseContext,
       state: {},
+      setup: { choices: {} },
       night,
       learn: async () => {},
       log: async () => {},

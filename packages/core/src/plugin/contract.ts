@@ -53,9 +53,12 @@ const SETUP_FIELDS: readonly string[] = [
   'minionDelta',
   'extraRoles',
   'rules',
+  'requirements',
 ];
 
 const SETUP_DELTA_FIELDS: readonly string[] = ['outsiderDelta', 'minionDelta'];
+
+const REQUIREMENT_FIELDS: readonly string[] = ['id', 'kind', 'prompt', 'candidates'];
 
 /** 挡一下笔误写出来的大偏移 —— 5～15 人的局根本吃不下这么多。 */
 const MAX_ABS_SETUP_DELTA = 5;
@@ -78,6 +81,7 @@ export type CharacterContractIssueCode =
   | 'unexpected-setup-field'
   | 'invalid-setup-delta'
   | 'invalid-setup-rule'
+  | 'invalid-setup-requirement'
   | 'invalid-extra-roles'
   | 'duplicate-extra-role'
   | 'self-extra-role'
@@ -456,6 +460,10 @@ function validateSetup(
     add(issues, `${path}.rules`, 'invalid-setup-rule', 'rules must be a list of distinct supported setup rules');
   }
 
+  if (value.requirements !== undefined) {
+    validateRequirements(value.requirements, `${path}.requirements`, issues);
+  }
+
   if (value.extraRoles === undefined) {
     return;
   }
@@ -506,6 +514,57 @@ function validateSetup(
     }
 
     seen.add(role);
+  }
+}
+
+/**
+ * 准备期值选择声明：每个 requirement 必须有稳定且唯一的非空 id、非空提示词，
+ * 目前只支持 `role` 一种值类型，候选必须是同步纯函数。
+ */
+function validateRequirements(
+  value: unknown,
+  path: string,
+  issues: CharacterContractIssue[],
+): void {
+  if (!Array.isArray(value)) {
+    add(issues, path, 'invalid-setup-requirement', 'requirements must be an array');
+    return;
+  }
+
+  const seen = new Set<string>();
+  for (let index = 0; index < value.length; index += 1) {
+    const requirement: unknown = value[index];
+    const requirementPath = `${path}[${index}]`;
+    if (!isRecord(requirement)) {
+      add(issues, requirementPath, 'invalid-setup-requirement', 'requirement must be an object');
+      continue;
+    }
+    for (const field of Object.keys(requirement)) {
+      if (!REQUIREMENT_FIELDS.includes(field)) {
+        add(
+          issues,
+          `${requirementPath}.${field}`,
+          'invalid-setup-requirement',
+          `unknown requirement field ${JSON.stringify(field)}; expected one of: ${REQUIREMENT_FIELDS.join(', ')}`,
+        );
+      }
+    }
+    if (!isValidIdentifier(requirement.id)) {
+      add(issues, `${requirementPath}.id`, 'invalid-setup-requirement', 'requirement id must be a non-empty trimmed string');
+    } else if (seen.has(requirement.id)) {
+      add(issues, `${requirementPath}.id`, 'invalid-setup-requirement', `requirement id ${JSON.stringify(requirement.id)} is repeated`);
+    } else {
+      seen.add(requirement.id);
+    }
+    if (requirement.kind !== 'role') {
+      add(issues, `${requirementPath}.kind`, 'invalid-setup-requirement', "requirement kind must be 'role'");
+    }
+    if (!isValidIdentifier(requirement.prompt)) {
+      add(issues, `${requirementPath}.prompt`, 'invalid-setup-requirement', 'requirement prompt must be a non-empty trimmed string');
+    }
+    if (typeof requirement.candidates !== 'function') {
+      add(issues, `${requirementPath}.candidates`, 'invalid-setup-requirement', 'requirement candidates must be a function');
+    }
   }
 }
 

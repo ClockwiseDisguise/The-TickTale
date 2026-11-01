@@ -282,6 +282,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       storyteller,
       random,
       state: pluginState,
+      setup: { choices: state.setup.setupChoices?.get(self.seat) ?? {} },
       choose,
       night,
       learn: async (info: LearnQuery) => {

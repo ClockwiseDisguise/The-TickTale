@@ -3,6 +3,7 @@ import type { Phase } from './phase.js';
 import type { Player } from './player.js';
 import type { GameLog } from '../log/game-log.js';
 import type { GameVerdict } from '../plugin/hooks.js';
+import type { SetupChoices } from '../rules/game-setup.js';
 
 /** 对局是否还在进行（Architecture.md §9「引擎命令面与阶段推进」第 4 条）。 */
 export type GameStatus = 'running' | 'ended';
@@ -16,6 +17,11 @@ export type GameStatus = 'running' | 'ended';
 export interface GameSetup {
   /** 旁观者可见性：`public` 仅公开信息，`storyteller` 全部真相。 */
   readonly spectatorVisibility: 'public' | 'storyteller';
+  /**
+   * 房间层随开局提交的准备期值选择（按座位）。只供插件读取本座的值；
+   * 投影层不得把它带进 `GameView`。
+   */
+  readonly setupChoices?: SetupChoices;
 }
 
 /**

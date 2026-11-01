@@ -82,6 +82,7 @@ function makeContext(
     storyteller,
     random: {} as RandomSource,
     state: {},
+    setup: { choices: {} },
     choose: {} as ChooseContext,
     night: {} as NightControl,
     learn: async (info) => {

@@ -66,6 +66,7 @@ function deathHarness(state: GameState, plugins: readonly CharacterPlugin[]): De
       choose: {} as ChooseContext,
       night: {} as NightControl,
       state: {},
+      setup: { choices: {} },
       learn: async () => {},
       log: async () => {},
       kill: async (target, options) =>
