@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { identifierSchema, visibleTextSchema } from '../schemas/common.js';
+import { identifierSchema, roomCodeSchema, visibleTextSchema } from '../schemas/common.js';
 import { seatSchema } from './room.js';
 
 export const gamePhaseSchema = z.enum(['night', 'day']);
@@ -111,7 +111,7 @@ export const storytellerPlayerViewSchema = z.strictObject({
 });
 
 const gameViewFields = {
-  roomId: identifierSchema,
+  roomId: roomCodeSchema,
   gameId: identifierSchema,
   phase: gamePhaseSchema,
   dayNumber: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
@@ -237,7 +237,7 @@ export const gameCommandSchema = z.discriminatedUnion('type', [
 ]);
 
 export const gameCommandRequestSchema = z.strictObject({
-  roomId: identifierSchema,
+  roomId: roomCodeSchema,
   command: gameCommandSchema,
 });
 
@@ -277,13 +277,13 @@ export const pendingDecisionSchema = z.strictObject({
 });
 
 export const decisionAnswerRequestSchema = z.strictObject({
-  roomId: identifierSchema,
+  roomId: roomCodeSchema,
   decisionId: decisionIdSchema,
   answer: z.json(),
 });
 
 export const decisionAbandonRequestSchema = z.strictObject({
-  roomId: identifierSchema,
+  roomId: roomCodeSchema,
   decisionId: decisionIdSchema,
 });
 

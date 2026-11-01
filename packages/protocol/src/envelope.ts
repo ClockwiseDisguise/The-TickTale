@@ -6,15 +6,15 @@ import {
 } from './dto/game.js';
 import { roomViewSchema } from './dto/room.js';
 import {
-  assignSeatRequestSchema, createRoomRequestSchema, listRoomsRequestSchema, listRoomsResponseSchema,
-  memberRequestSchema, roomRequestSchema, setVisibilityRequestSchema, sitRequestSchema,
+  assignSeatRequestSchema, createRoomRequestSchema, joinRoomRequestSchema, listRoomsRequestSchema,
+  listRoomsResponseSchema, memberRequestSchema, roomRequestSchema, setVisibilityRequestSchema, sitRequestSchema,
 } from './rest/rooms.js';
-import { identifierSchema, sequenceSchema } from './schemas/common.js';
+import { identifierSchema, roomCodeSchema, sequenceSchema } from './schemas/common.js';
 import { PROTOCOL_VERSION } from './version.js';
 
 const base = { version: z.literal(PROTOCOL_VERSION) };
 const request = { ...base, kind: z.literal('request'), requestId: identifierSchema };
-const event = { ...base, kind: z.literal('event'), roomId: identifierSchema, sequence: sequenceSchema };
+const event = { ...base, kind: z.literal('event'), roomId: roomCodeSchema, sequence: sequenceSchema };
 
 function commandRequest<TType extends string, TPayload extends z.ZodType>(type: TType, payload: TPayload) {
   return z.strictObject({ ...request, type: z.literal(type), payload });
@@ -24,7 +24,7 @@ export const clientRequestSchema = z.discriminatedUnion('type', [
   commandRequest('room.create', createRoomRequestSchema),
   commandRequest('room.list', listRoomsRequestSchema),
   commandRequest('room.get', roomRequestSchema),
-  commandRequest('room.join', roomRequestSchema),
+  commandRequest('room.join', joinRoomRequestSchema),
   commandRequest('room.leave', roomRequestSchema),
   commandRequest('room.sit', sitRequestSchema),
   commandRequest('room.stand', roomRequestSchema),
@@ -43,7 +43,7 @@ export const clientRequestSchema = z.discriminatedUnion('type', [
   commandRequest('game.decision.abandon', decisionAbandonRequestSchema),
 ]);
 
-export const ackSchema = z.strictObject({ ...base, kind: z.literal('ack'), roomId: identifierSchema, sequence: sequenceSchema });
+export const ackSchema = z.strictObject({ ...base, kind: z.literal('ack'), roomId: roomCodeSchema, sequence: sequenceSchema });
 export const clientMessageSchema = z.union([clientRequestSchema, ackSchema]);
 
 /** 开局响应同时带回房间状态与开局后的第一份投影；首夜可能已排在决策点之后。 */
@@ -65,7 +65,7 @@ export const serverResponseSchema = z.discriminatedUnion('ok', [
 
 export const roomEventSchema = z.strictObject({
   ...base, kind: z.literal('event'), type: z.literal('room.updated'),
-  roomId: identifierSchema, sequence: sequenceSchema, payload: roomViewSchema,
+  roomId: roomCodeSchema, sequence: sequenceSchema, payload: roomViewSchema,
 }).refine((message) => message.roomId === message.payload.id, 'event room does not match its payload');
 
 /** 已提交快照的整份投影；日志在封卷前按查看者裁剪，封卷后放行全部条目并保留写侧的 visibility 标签。 */

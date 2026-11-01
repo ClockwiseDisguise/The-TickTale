@@ -28,6 +28,8 @@ export interface Room {
   readonly seatCount: number;
   readonly memberLimit: number;
   spectatorVisibility: SpectatorVisibility;
+  /** 加入密钥的不可逆摘要；明文不落库，也绝不出现在 RoomView。 */
+  readonly keyHash: string;
   members: RoomMember[];
   bannedAccountIds: AccountId[];
   version: number;

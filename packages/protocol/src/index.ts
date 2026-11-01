@@ -3,6 +3,7 @@ export { accountProfileSchema, avatarDataUrlSchema, AVATAR_DATA_URL_MAX_LENGTH }
 export type { AccountProfileDto } from './dto/account.js';
 export { roomMemberSchema, roomViewSchema, roomSummarySchema, spectatorVisibilitySchema } from './dto/room.js';
 export type { RoomMemberDto, RoomViewDto, RoomSummaryDto, SpectatorVisibilityDto } from './dto/room.js';
+export { roomCodeSchema, roomKeySchema } from './schemas/common.js';
 export {
   GAME_LOG_TYPES, knownGameLogTypeSchema, gameLogTypeSchema, gameLogSourceSchema, gameLogVisibilitySchema,
   gameLogEntrySchema, logPlayerRefSchema, nominationRecordSchema, gameVerdictSchema, gameDayStateSchema, gamePhaseSchema,
@@ -30,12 +31,12 @@ export type {
   RegisterRequest, LoginRequest, LoginResponse, UpdateDisplayNameRequest, UpdateAvatarRequest, CaptchaChallenge,
 } from './rest/auth.js';
 export {
-  createRoomRequestSchema, roomRequestSchema, sitRequestSchema, memberRequestSchema,
+  createRoomRequestSchema, joinRoomRequestSchema, roomRequestSchema, sitRequestSchema, memberRequestSchema,
   assignSeatRequestSchema, setVisibilityRequestSchema, listRoomsRequestSchema,
   roomResponseSchema, listRoomsResponseSchema,
 } from './rest/rooms.js';
 export type {
-  CreateRoomRequest, RoomRequest, SitRequest, MemberRequest, AssignSeatRequest,
+  CreateRoomRequest, JoinRoomRequest, RoomRequest, SitRequest, MemberRequest, AssignSeatRequest,
   SetVisibilityRequest, ListRoomsRequest,
 } from './rest/rooms.js';
 export { apiErrorCodeSchema, apiErrorSchema, errorResponseSchema } from './errors.js';

@@ -49,6 +49,31 @@ export function assertIdentifier(value: string): void {
   }
 }
 
+export function assertRoomCode(value: string): void {
+  if (typeof value !== 'string' || !/^\d{6}$/.test(value)) {
+    throw new RoomError('invalid-room', 'room code must be six digits');
+  }
+}
+
+/** 房号生成器只能落在 100000–999999；越界视为宿主配置故障。 */
+export function assertGeneratedRoomCode(value: string): void {
+  if (typeof value !== 'string' || !/^[1-9]\d{5}$/.test(value)) {
+    throw new RoomError('invalid-configuration', 'generated room code must be between 100000 and 999999');
+  }
+}
+
+/** 密钥原文不修剪：前导/尾随空格不是合法可见字符，避免悄悄改变凭证。 */
+export function normalizeRoomKey(value: string): string {
+  if (!isRoomKey(value)) {
+    throw new RoomError('invalid-room', 'room key must contain 4-16 visible ASCII characters');
+  }
+  return value;
+}
+
+export function isRoomKey(value: unknown): value is string {
+  return typeof value === 'string' && /^[\x21-\x7e]{4,16}$/.test(value);
+}
+
 export function normalizeTitle(value: string): string {
   const title = typeof value === 'string' ? value.trim().normalize('NFC') : '';
   if (!title || [...title].length > 64 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value)) {

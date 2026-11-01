@@ -2,7 +2,8 @@ import type { GameId, RoomId } from '../domain/ids.js';
 
 /**
  * Id 都是外面注入进来的，绝不从环境随机数或时钟里取 —— 核心层必须可复现、
- * 可重放（ProjectStructure.md §1、§15-8）。组合根绑定真实实现（比如 UUID）；
+ * 可重放（ProjectStructure.md §1、§15-8）。组合根绑定真实实现：游戏 id 可以是
+ * UUID 一类随机串，房号必须产出 100000–999999 的六位数字（房间层会校验）；
  * 测试里绑的是 `@ticktale/core/testing` 那个顺序桩。
  *
  * 实现发出去的每个 id 都会在实体创建事件里记一次；之后重放直接复用这些值，

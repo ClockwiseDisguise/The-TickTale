@@ -8,7 +8,7 @@ const profile = {
   avatar: null, createdAt: 1000,
 };
 const room = {
-  id: 'room-1', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storytellerId: 'account-1',
+  id: '123456', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storytellerId: 'account-1',
   seatCount: 2, memberLimit: 4, spectatorVisibility: 'public', version: 0, createdAt: 1000, updatedAt: 1000,
   members: [
     { accountId: 'account-1', displayName: '爱丽丝', seat: null, joinedAt: 1000 },
@@ -23,7 +23,7 @@ const logEntry = {
   source: { actor: 'engine' }, visibility: { scope: 'public' }, data: { nominator: 1, nominee: 2 },
 };
 const gameFields = {
-  roomId: 'room-1', gameId: 'game-1', phase: 'day', dayNumber: 1, status: 'running', verdict: null,
+  roomId: '123456', gameId: 'game-1', phase: 'day', dayNumber: 1, status: 'running', verdict: null,
   dayState: { nominations: [nomination], pendingExecution: 2, dayEnded: false },
   log: [logEntry],
 };
@@ -59,7 +59,7 @@ function roundTrip(schema: { parse(value: unknown): unknown }, value: unknown): 
 }
 
 function gameRequest(command: unknown) {
-  return { kind: 'request', version: VERSION, requestId: 'req-1', type: 'game.command', payload: { roomId: 'room-1', command } };
+  return { kind: 'request', version: VERSION, requestId: 'req-1', type: 'game.command', payload: { roomId: '123456', command } };
 }
 
 describe('account contracts', () => {
@@ -123,6 +123,8 @@ describe('lobby contracts', () => {
     expect(protocol.roomViewSchema.parse({ ...room, status: 'finished' })).toMatchObject({ status: 'finished' });
     expect(protocol.roomViewSchema.parse({ ...room, status: 'closed', members: [] })).toMatchObject({ status: 'closed' });
     expect(protocol.roomViewSchema.safeParse({ ...room, status: 'paused' }).success).toBe(false);
+    expect(protocol.roomViewSchema.safeParse({ ...room, id: 'room-1' }).success).toBe(false);
+    expect(protocol.roomViewSchema.safeParse({ ...room, keyHash: 'secret' }).success).toBe(false);
     expect(protocol.roomViewSchema.safeParse({ ...room, bannedAccountIds: ['account-3'] }).success).toBe(false);
     expect(protocol.roomViewSchema.safeParse({ ...room, members: [{ ...room.members[0], role: 'demon' }] }).success).toBe(false);
   });
@@ -142,15 +144,18 @@ describe('lobby contracts', () => {
 
   it('accepts each bounded room request and disallows a client-supplied actor', () => {
     const requests = [
-      ['room.create', { title: '今晚的钟楼' }],
+      ['room.create', { title: '今晚的钟楼', roomKey: 'Night-26' }],
+      ['room.create', { title: '铃'.repeat(64), roomKey: 'Night-26' }],
       ['room.list', { offset: 0, limit: 20 }],
-      ...['get', 'join', 'leave', 'stand', 'start', 'close'].map((action) => [`room.${action}`, { roomId: 'room-1' }]),
-      ['room.sit', { roomId: 'room-1', seat: 1 }],
-      ['room.assignSeat', { roomId: 'room-1', targetId: 'account-2', seat: 1 }],
+      ['room.join', { roomId: '123456', roomKey: 'Night-26' }],
+      ['room.join', { roomId: '123456' }],
+      ...['get', 'leave', 'stand', 'start', 'close'].map((action) => [`room.${action}`, { roomId: '123456' }]),
+      ['room.sit', { roomId: '123456', seat: 1 }],
+      ['room.assignSeat', { roomId: '123456', targetId: 'account-2', seat: 1 }],
       ...['removeFromSeat', 'transferHost', 'transferStoryteller', 'kick', 'ban', 'unban'].map((action) => [
-        `room.${action}`, { roomId: 'room-1', targetId: 'account-2' },
+        `room.${action}`, { roomId: '123456', targetId: 'account-2' },
       ]),
-      ['room.setVisibility', { roomId: 'room-1', visibility: 'storyteller' }],
+      ['room.setVisibility', { roomId: '123456', visibility: 'storyteller' }],
     ];
     for (const [type, payload] of requests) {
       const request = { kind: 'request', version: VERSION, requestId: 'req-1', type, payload };
@@ -160,11 +165,19 @@ describe('lobby contracts', () => {
   });
 
   it.each([
-    ['room.sit', { roomId: 'room-1', seat: 0 }],
-    ['room.sit', { roomId: 'room-1', seat: 1.5 }],
-    ['room.create', { title: '', seatCount: 21 }],
+    ['room.sit', { roomId: '123456', seat: 0 }],
+    ['room.sit', { roomId: '123456', seat: 1.5 }],
+    ['room.create', { title: '', seatCount: 21, roomKey: 'Night-26' }],
+    ['room.create', { title: '房间' }],
+    ['room.create', { title: '房间', roomKey: 'abc' }],
+    ['room.create', { title: '房间', roomKey: '密码1234' }],
+    ['room.create', { title: '房间', roomKey: 'key with space' }],
+    ['room.create', { title: '铃'.repeat(65), roomKey: 'Night-26' }],
     ['room.list', { offset: -1, limit: 1000 }],
-    ['room.join', { roomId: 'room-1', accountId: 'victim' }],
+    ['room.join', { roomId: '123456', accountId: 'victim', roomKey: 'Night-26' }],
+    ['room.join', { roomId: '123456', roomKey: '' }],
+    ['room.join', { roomId: '12345', roomKey: 'Night-26' }],
+    ['room.join', { roomId: '123456', roomKey: 'Night-26-Ticktale' }],
   ])('rejects invalid request payloads: %s', (type, payload) => {
     expect(protocol.clientMessageSchema.safeParse({ kind: 'request', version: VERSION, requestId: 'req-1', type, payload }).success).toBe(false);
   });
@@ -346,15 +359,15 @@ describe('decision contracts', () => {
     roundTrip(protocol.pendingDecisionSchema, {
       ...pendingDecision, kind: 'choose', question: { type: 'choosePlayers', prompt: '选择一名玩家' },
     });
-    roundTrip(protocol.decisionAnswerRequestSchema, { roomId: 'room-1', decisionId: pendingDecision.id, answer: 'inFavor' });
+    roundTrip(protocol.decisionAnswerRequestSchema, { roomId: '123456', decisionId: pendingDecision.id, answer: 'inFavor' });
     roundTrip(protocol.decisionAnswerRequestSchema, {
-      roomId: 'room-1', decisionId: pendingDecision.id, answer: { seat: 2 },
+      roomId: '123456', decisionId: pendingDecision.id, answer: { seat: 2 },
     });
-    roundTrip(protocol.decisionAbandonRequestSchema, { roomId: 'room-1', decisionId: pendingDecision.id });
+    roundTrip(protocol.decisionAbandonRequestSchema, { roomId: '123456', decisionId: pendingDecision.id });
 
     for (const message of [
-      { type: 'game.decision.answer', payload: { roomId: 'room-1', decisionId: pendingDecision.id, answer: 'inFavor' } },
-      { type: 'game.decision.abandon', payload: { roomId: 'room-1', decisionId: pendingDecision.id } },
+      { type: 'game.decision.answer', payload: { roomId: '123456', decisionId: pendingDecision.id, answer: 'inFavor' } },
+      { type: 'game.decision.abandon', payload: { roomId: '123456', decisionId: pendingDecision.id } },
     ]) {
       const request = { kind: 'request', version: VERSION, requestId: 'req-1', ...message };
       expect(protocol.clientMessageSchema.parse(request)).toEqual(request);
@@ -370,7 +383,7 @@ describe('decision contracts', () => {
       ...pendingDecision, question: { prompt: 'x', schema: () => {} },
     }).success).toBe(false);
     expect(protocol.decisionAnswerRequestSchema.safeParse({
-      roomId: 'room-1', decisionId: pendingDecision.id, answer: 'inFavor', ownerSeat: 3,
+      roomId: '123456', decisionId: pendingDecision.id, answer: 'inFavor', ownerSeat: 3,
     }).success).toBe(false);
   });
 
