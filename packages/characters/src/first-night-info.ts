@@ -52,8 +52,11 @@ export async function learnTwoPlayersOneRole(
   ctx: NightContext,
   options: LearnTwoPlayersOneRoleOptions,
 ): Promise<void> {
-  const targets = await ctx.query.candidates({ team: options.team, exclude: [ctx.self.seat] });
-  const players = await ctx.query.candidates({ exclude: [ctx.self.seat] });
+  // 候选与玩家池都包含本人：本人是否算作该阵营的角色持有者由登记阵营决定，
+  // 洗衣妇因此可以展示自己；图书管理员 / 调查员本人是镇民，不会成为角色持有者，
+  // 但仍可能作为两名玩家之一被展示。
+  const targets = await ctx.query.candidates({ team: options.team });
+  const players = await ctx.query.candidates({});
   const registered = new Map<number, RoleId>();
   for (const target of targets) registered.set(target.seat, (await ctx.query.perceive(target)).role);
   const pairs: PairInformationForm['pairs'][number][] = [];

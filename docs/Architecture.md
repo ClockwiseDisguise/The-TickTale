@@ -131,30 +131,10 @@ export const washerwoman = defineCharacter('washerwoman', '洗衣妇', {
   firstNightOrder: 126,
   hooks: {
     onFirstNight: async (ctx) => {
-      // 候选来自登记结果：间谍可能被当作镇民，因此会出现在这里
-      const candidates = await ctx.query.candidates({
+      await learnTwoPlayersOneRole(ctx, {
         team: 'townsfolk',
-        exclude: [ctx.self.seat],
-      });
-      if (candidates.length === 0) {
-        await ctx.learn({ type: 'noTownsfolk' });
-        return;
-      }
-      // 命中者与陪衬都由说书人挑（choosePlayer 决策点），不是随机抽签
-      const target = await pickOne(ctx, candidates, '选择一名被视为镇民的玩家');
-      const { role } = await ctx.query.perceive(target); // 登记结果，不是真相
-      const decoy = await pickOne(
-        ctx,
-        await ctx.query.candidates({ exclude: [ctx.self.seat, target.seat] }),
-        '选择另一名玩家作为陪衬',
-      );
-      // 顺序随机，避免"第一位总是持有者"成为免费情报
-      const [first, second] =
-        ctx.random.next() < 0.5 ? [target, decoy] : [decoy, target];
-      await ctx.learn({
-        type: 'twoPlayersOneRole',
-        players: [first, second],
-        role,
+        absentType: 'noTownsfolk',
+        roleName: '洗衣妇',
       });
     },
   },
@@ -763,17 +743,17 @@ const recluse: CharacterPlugin = {
 
 | 角色 | 候选阵营 | 无候选时的载荷 |
 |---|---|---|
-| 洗衣妇 | `townsfolk` | `noTownsfolk` |
+| 洗衣妇 | `townsfolk` | 本人也是候选：可展示本人与任意一名玩家（官方允许，即使还有其他镇民，通常不推荐） |
 | 图书管理员 | `outsider` | `noOutsiders` |
 | 调查员 | `minion` | `noMinions` |
 
-洗衣妇这一行是**当前实现**，不是拍板结论：她的角色文本没有"没有镇民在场"分支，官方裁定是改为展示本人（见 §11-11）。
+洗衣妇这一行是**已拍板（2026-11-02）的官方口径**：本人按登记阵营参与候选，即使场上还有其他镇民也可以被展示；图书管理员 / 调查员本人是镇民，不进入候选，仍返回各自角色文本写明的缺席载荷。
 
-1. **候选来自登记层**：`query.candidates({ team, exclude: [ctx.self.seat] })`，间谍/陌客"被当作"的结果自然进入候选，插件不读真相。
+1. **候选与玩家池都不排除本人**：`query.candidates({ team })` 不排除本人，本人是否成为角色持有者由登记阵营决定——洗衣妇本人是镇民，可以成为候选；图书管理员 / 调查员本人不是外来者 / 爪牙，不会成为候选。两名玩家的候选池同样包含本人，因此信息角色也可以作为两名玩家之一被展示。间谍/陌客"被当作"的结果自然进入候选，插件不读真相。
 2. **说书人裁定两名玩家**：命中者与陪衬各开一个 `choosePlayer` 决策点（`count: { min: 1, max: 1 }`），信息不是随机抽签；陪衬的候选只排除自己与命中者，不带阵营过滤。
 3. **角色取登记结果**：`role = query.perceive(target).role`，不调用 `truePerceive`；信息"这两名玩家之一是某角色"按玩家看到的世界成立。
 4. **顺序随机**：`players` 的先后由 `ctx.random.next()` 决定，避免"第一位总是持有者"成为免费情报；消费方不得按位置解读。
-5. **载荷**：`{ type: 'twoPlayersOneRole', players: [PlayerRef, PlayerRef], role: RoleId }`；没有可指阵营时是一条 `{ type: 'noTownsfolk' | 'noOutsiders' | 'noMinions' }`。
+5. **载荷**：`{ type: 'twoPlayersOneRole', players: [PlayerRef, PlayerRef], role: RoleId }`；没有可指阵营时是一条 `{ type: 'noTownsfolk' | 'noOutsiders' | 'noMinions' }`。洗衣妇例外：本人也被登记为镇民时进入候选，可展示本人与任意一名玩家（即使还有其他镇民，§11-11）。
 6. **醉/毒**：流程照常跑完（候选与决策点照开），`learn` 由状态修饰层替换成说书人生成的假信息，形状仍必须满足登记约束（§7、上文"与醉酒/中毒的关系"第 2 条）。
 
 ### 第二批信息角色（已落地）
@@ -1029,7 +1009,7 @@ protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/20
    - 状态修饰层：`P3.status.poisoned = true`（活多久由投毒者插件自己管——时限到就在自己的 `onDusk` 里摘层）
 
 3. **洗衣妇 (126)**：`onFirstNight` 触发。
-   - 宿主通过登记层挑一名被当作镇民的玩家（排除自己）。
+   - 宿主通过登记层挑一名被当作镇民的玩家；本人是否为角色持有者由登记阵营决定，洗衣妇本人也可以被展示（见 §11-11）。
    - 假设挑了 P3（士兵），返回两名玩家 `[P3, P7]` 和角色"士兵"。
    - **P1 没中毒**，所以信息是真的。
 
@@ -1118,7 +1098,7 @@ protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/20
 
 10. **胜负判定的插件钩子（已拍板 2026-10-29）**：`hooks.winCondition(ctx, { trigger, current })` 链式改写 —— 基础规则先出结论，插件按座位序返回 `null`（保留当前结论）、新结论（改写；异端对调、圣徒被处决）或 `'defer'`（推迟本次结算，立即终止判定，后续座位不再询问；主谋）。死者照常询问（胜负条件常由"我死了"触发，插件自己读 `ctx.state`），醉/毒拥有者不询问。基础规则内部的善良优先已算好，插件的明确结论即最终裁定，引擎不再覆盖。
 
-11. **洗衣妇在无其他镇民时的信息（待拍板）**：图书管理员 / 调查员的角色文本写了"或者得知没有外来者 / 爪牙在场"，洗衣妇没有对应分支。当前共用流程统一给出 `noTownsfolk`；官方规则的做法是改为展示洗衣妇本人与另一名玩家。只有洗衣妇一名镇民、且无其他玩家被登记为镇民时（如需削减镇民的设置调整）才会触发，需决定沿用 `noTownsfolk` 还是按官方展示本人。
+11. **洗衣妇本人的信息（已拍板 2026-11-02）**：按官方口径，洗衣妇本人也是合法候选——她可以与任意一名玩家一起被展示，信息为"这两名玩家之一是洗衣妇"；即使场上还有其他镇民也同样允许，只是通常没有信息量、不推荐这么做，说书人自行取舍。极端情况（如 5 人局且男爵在场，镇民只剩洗衣妇）自然落入同一规则，此时不再返回 `noTownsfolk`，且等同于半公开地明示男爵在场，说书人应在发牌前调整角色配置、尽量避免。判定按登记阵营：本人属于候选阵营就成为角色持有者，洗衣妇因此可以展示自己；图书管理员 / 调查员本人是镇民，不会成为外来者 / 爪牙的角色持有者，但仍可作为两名玩家之一出现。引擎不强制拦截，只按官方形状交付信息。
 
 12. **小恶魔自杀接任（已拍板 / 已接线 2026-10-30）**：采用**插件面 `ctx.changeRole(target, role)`** 方案——规则语义留在小恶魔插件里，引擎不为"某类恶魔"内置接任逻辑。角色文本是"如果你以这种方式自杀，一名爪牙会变成小恶魔"：小恶魔 `onDeath` 在事件来源为自己、且带 `demon-ability` 标签时接管（处决 / 说书人下刀不触发）；候选经 `query.truePerceive` 筛出**存活且真身为爪牙**的玩家（登记结果不参与：登记成爪牙的陌客不算，登记成镇民的间谍仍算），由说书人在该插件开出的 `choosePlayer` 决策点里挑一名；`ctx.changeRole` 完成旧角色收尾与改写后，`NightScheduler` 按新角色重排——接任发生在同一夜的死亡结算里，154 槽已过，新小恶魔当晚不再行动。本局没有存活爪牙时不开决策点、无人接任，该局按恶魔全灭正常结算（善良获胜），不为接任留例外。`changeRole` 在状态修饰层里属静默效果，醉/毒的拥有者换角不生效（机械失败照抛，见 §7）。
 

@@ -128,9 +128,14 @@ describe('首夜两名玩家一个角色', () => {
     expect(learned).toEqual([pair(2, 4, 'librarian')]);
     const question = informationQuestion(storyteller);
     expect(question.form).toEqual({ type: 'pairInformation', allowNone: false, noneType: 'noTownsfolk', pairs: [
+      {first:1,second:2,roles:['washerwoman','librarian']}, {first:1,second:3,roles:['washerwoman','investigator']},
+      {first:1,second:4,roles:['washerwoman']}, {first:1,second:5,roles:['washerwoman']},
       {first:2,second:3,roles:['librarian','investigator']}, {first:2,second:4,roles:['librarian']},
       {first:2,second:5,roles:['librarian']}, {first:3,second:4,roles:['investigator']}, {first:3,second:5,roles:['investigator']},
     ]});
+    expect(question.schema.parse(pair(1,4,'washerwoman'))).toEqual(pair(1,4,'washerwoman'));
+    expect(question.schema.parse(pair(1,2,'librarian'))).toEqual(pair(1,2,'librarian'));
+    expect(() => question.schema.parse(pair(1,4,'librarian'))).toThrow();
     expect(() => question.schema.parse(pair(4, 5, 'librarian'))).toThrow();
     expect(() => question.schema.parse(pair(2, 4, 'investigator'))).toThrow();
     expect(() => question.schema.parse(pair(2, 2, 'librarian'))).toThrow();
@@ -138,11 +143,16 @@ describe('首夜两名玩家一个角色', () => {
     expect(question.schema.parse(pair(4, 2, 'librarian'))).toEqual(pair(4, 2, 'librarian'));
     expect(question.schema.parse({...pair(2,4,'librarian'),players:[{seat:2,alive:false},{seat:4,alive:false}]})).toEqual(pair(2,4,'librarian'));
   });
-  it('没有登记为镇民的其他玩家时，同卡只允许无人信息', async () => {
-    const {ctx, learned, storyteller} = makeHarness({selfSeat:1, players:[basePlayers[0]!,basePlayers[3]!,basePlayers[4]!], answers:[{type:'noTownsfolk'}]});
+  it('没有登记为镇民的其他玩家时，改为展示本人与任意一名玩家（洗衣妇官方特例）', async () => {
+    const {ctx, learned, storyteller} = makeHarness({selfSeat:1, players:[basePlayers[0]!,basePlayers[3]!,basePlayers[4]!], answers:[pair(1,4,'washerwoman')]});
     await washerwoman.hooks.onFirstNight!(ctx);
-    expect(learned).toEqual([{type:'noTownsfolk'}]);
-    expect(informationQuestion(storyteller).form).toEqual({type:'pairInformation',pairs:[],allowNone:true,noneType:'noTownsfolk'});
+    expect(learned).toEqual([pair(1,4,'washerwoman')]);
+    const question = informationQuestion(storyteller);
+    expect(question.form).toEqual({type:'pairInformation',allowNone:false,noneType:'noTownsfolk',pairs:[
+      {first:1,second:4,roles:['washerwoman']}, {first:1,second:5,roles:['washerwoman']},
+    ]});
+    expect(() => question.schema.parse(pair(4,5,'washerwoman'))).toThrow();
+    expect(question.schema.parse(pair(4,1,'washerwoman'))).toEqual(pair(4,1,'washerwoman'));
   });
   it('学习的角色来自登记层，不是真实角色', async () => {
     const {ctx, learned} = makeHarness({selfSeat:1, players:[basePlayers[0]!,{seat:2,role:'spy',team:'minion',perceivedRole:'librarian',perceivedTeam:'townsfolk'},basePlayers[4]!], answers:[pair(2,5,'librarian')]});
@@ -156,9 +166,14 @@ describe('图书管理员与调查员', () => {
     const present = makeHarness({selfSeat:2,players:outsiders,answers:[pair(3,5,'drunk')]});
     await librarian.hooks.onFirstNight!(present.ctx);
     expect(present.learned).toEqual([pair(3,5,'drunk')]);
+    expect(informationQuestion(present.storyteller).form).toEqual({type:'pairInformation',allowNone:false,noneType:'noOutsiders',pairs:[
+      {first:1,second:3,roles:['drunk']}, {first:2,second:3,roles:['drunk']},
+      {first:3,second:4,roles:['drunk']}, {first:3,second:5,roles:['drunk']},
+    ]});
     const absent = makeHarness({selfSeat:2,players:basePlayers,answers:[{type:'noOutsiders'}]});
     await librarian.hooks.onFirstNight!(absent.ctx);
     expect(absent.learned).toEqual([{type:'noOutsiders'}]);
+    expect(informationQuestion(absent.storyteller).form).toEqual({type:'pairInformation',pairs:[],allowNone:true,noneType:'noOutsiders'});
     const minions = makeHarness({selfSeat:3,players:basePlayers,answers:[pair(4,1,'poisoner')]});
     await investigator.hooks.onFirstNight!(minions.ctx);
     expect(minions.learned).toEqual([pair(4,1,'poisoner')]);

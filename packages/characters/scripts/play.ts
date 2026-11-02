@@ -359,8 +359,7 @@ function createRepl(seed: number) {
         const holders = players.filter(
           (player) => roleOf(state, player.seat) === role,
         );
-        const excludesSelf = players.every((player) => player.seat !== seat);
-        const ok = players.length === 2 && holders.length >= 1 && excludesSelf;
+        const ok = players.length === 2 && holders.length >= 1;
         console.log(
           `${ok ? 'PASS' : 'FAIL'} 座位${seat}：「${role}」；座位 ${players
             .map((player) => player.seat)
