@@ -84,7 +84,8 @@ export interface NightScheduler {
    * 玩家在局中换了角色时，由宿主调用（Architecture.md §4）。
    *
    * 做两件事：
-   * 1. 把旧角色那条还没跑的动作删掉 —— 表要对得上他现在的角色；
+   * 1. 把这个座位今晚还没跑的动作都删掉 —— 旧角色的角色动作，和它经
+   *    `insert` 加进来的动作都算；表要对得上他现在的角色；
    * 2. 看新角色的时段今晚还没到的话，补一条进去。如果今晚已经过了，
    *    就什么也不做，他从下一晚开始按新角色行动。
    *
@@ -134,10 +135,15 @@ export function createNightScheduler(
     queue.sort((a, b) => a.action.order - b.action.order || a.seq - b.seq);
   };
 
-  const removeRoleEntries = (seat: number): void => {
+  /**
+   * 换角时清掉这个座位今晚还没跑的条目。插入条目也算：`insert` 总是把
+   * owner 绑成插入者自己的座位，所以它同样是旧角色能力派生的行动；
+   * 角色没了，它就不该再跑。
+   */
+  const removeSeatEntries = (seat: number): void => {
     for (let i = queue.length - 1; i >= 0; i -= 1) {
       const entry = queue[i];
-      if (entry && entry.action.kind === 'role' && entry.action.owner.seat === seat) {
+      if (entry && entry.action.owner.seat === seat) {
         queue.splice(i, 1);
       }
     }
@@ -244,8 +250,8 @@ export function createNightScheduler(
 
   const rescheduleAfterRoleChange = (seat: number): void => {
     if (closed) return;
-    // 不管新角色今晚还能不能动，旧角色那条待跑的动作都已经过时了。
-    removeRoleEntries(seat);
+    // 不管新角色今晚还能不能动，旧角色留下的待跑动作都已经过时了。
+    removeSeatEntries(seat);
     const player = findPlayer(state, seat);
     if (!player) return;
     enqueueRoleFor(player);

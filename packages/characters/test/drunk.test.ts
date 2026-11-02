@@ -448,6 +448,18 @@ const soldier: CharacterPlugin = {
   hooks: {},
 };
 
+/** 换角探针：首夜在伪装槽位（130）之前把酒鬼（座位 4）换成士兵。 */
+const roleChanger: CharacterPlugin = {
+  id: 'test-role-changer',
+  team: 'townsfolk',
+  firstNightOrder: 100,
+  hooks: {
+    onFirstNight: async (ctx) => {
+      await ctx.changeRole({ seat: 4, alive: true }, soldier.id);
+    },
+  },
+};
+
 /** 复活探针：第二夜在共情者槽位（248）之前把酒鬼救回来。 */
 const reviver: CharacterPlugin = {
   id: 'test-reviver',
@@ -593,6 +605,48 @@ describe('酒鬼接入夜晚管线', () => {
     expect(
       engine.state.log.entries.find((entry) => entry.type === DRUNK_DISGUISE_LOG_TYPE),
     ).toMatchObject({ data: { type: DRUNK_DISGUISE_LOG_TYPE, role: 'investigator' } });
+  });
+
+  it('换角当夜，已插入的伪装行动随即作废，不再以真能力执行', async () => {
+    const engine = createGameEngine({
+      registry: createCharacterRegistry([...officialCharacters, soldier, roleChanger]),
+      gateway: createStubDecisionGateway([
+        'investigator', // 发牌：酒鬼伪装成不在场的调查员
+        ['chef', 'empath', 'fortune-teller'], // 首夜小恶魔选三个伪装
+        [6], // 首夜投毒者毒座位 6，避开换角探针
+        { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' }, // 洗衣妇
+        { type: 'noOutsiders' }, // 图书管理员：酒鬼已换成士兵，场上没有外来者
+      ]),
+      random,
+    });
+
+    const request = drunkGameRequest();
+    await engine.start({
+      ...request,
+      script: {
+        ...request.script,
+        roles: [...officialCharacters.map((plugin) => plugin.id), soldier.id, roleChanger.id],
+      },
+      seats: request.seats.map((seat) =>
+        seat.seat === 3 ? { seat: 3, role: roleChanger.id } : seat,
+      ),
+    });
+
+    const state = engine.state;
+    const drunkSeat = state.players.find((player) => player.seat === 4)!;
+
+    // 换角先摘掉醉酒层，伪装行动（调查员 130）随后从表里作废：
+    // 酒鬼既没有执行那段行动，也没有拿到任何信息。
+    expect(drunkSeat.role).toBe(soldier.id);
+    expect(drunkSeat.status.layers).toEqual([]);
+    expect(
+      state.log.entries.filter(
+        (entry) =>
+          entry.type === 'learn' &&
+          entry.visibility.scope === 'player' &&
+          entry.visibility.seat === 4,
+      ),
+    ).toEqual([]);
   });
 
   it('第二夜仍以伪装角色被唤醒，拿到的依旧是假信息', async () => {

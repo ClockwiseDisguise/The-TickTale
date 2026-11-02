@@ -315,6 +315,29 @@ describe('suppress', () => {
 });
 
 describe('rescheduleAfterRoleChange', () => {
+  it('drops the changed seat’s pending inserted actions and keeps other seats’', () => {
+    const { game, scheduler } = schedulerFor(
+      'night',
+      0,
+      [p(1, 'early'), p(2, 'late')],
+      {
+        early: { firstNightOrder: 10 },
+        late: { firstNightOrder: 50 },
+        'past-slot': { firstNightOrder: 5 },
+      },
+    );
+
+    scheduler.controlFor(2, 'late').insert(noOp, { order: 60 });
+    scheduler.controlFor(1, 'early').insert(noOp, { order: 70 });
+    scheduler.takeNext(); // 10，指针停在 10
+
+    setRole(game, 2, 'past-slot'); // 新角色的时段已经过去，不会再补
+    scheduler.rescheduleAfterRoleChange(2);
+
+    // 座位 2 的插入条目随旧角色作废；座位 1 的插入条目不受影响。
+    expect(drain(scheduler)).toEqual([[1, 'early', 'inserted', 70]]);
+  });
+
   it('re-inserts the new role at its future slot and drops the stale pending entry', () => {
     const { game, scheduler } = schedulerFor(
       'night',
