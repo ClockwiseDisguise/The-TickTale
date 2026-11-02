@@ -23,6 +23,7 @@ const FUNCTION_HOOKS: readonly string[] = [
   'onNomination',
   'onExecution',
   'onPublicClaim',
+  'onVoteResult',
   'onDawn',
   'onDusk',
   'onStatusQuery',
@@ -32,7 +33,7 @@ const FUNCTION_HOOKS: readonly string[] = [
 
 const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];
 
-const PASSIVE_HOOKS: readonly string[] = ['deathImmunity'];
+const PASSIVE_HOOKS: readonly string[] = ['deathImmunity', 'voteSettlement'];
 
 const CHARACTER_FIELDS: readonly string[] = [
   'id',
@@ -404,6 +405,15 @@ function validatePassive(
       `${path}.deathImmunity`,
       'invalid-passive',
       'passive.deathImmunity must be a function',
+    );
+  }
+
+  if (value.voteSettlement !== undefined && typeof value.voteSettlement !== 'function') {
+    add(
+      issues,
+      `${path}.voteSettlement`,
+      'invalid-passive',
+      'passive.voteSettlement must be a function',
     );
   }
 }

@@ -139,3 +139,15 @@ describe('prototype adapter isolation', () => {
     }
   });
 });
+
+describe('live game projection', () => {
+  it('accepts settled signed nomination votes from the live session', () => {
+    const game = {
+      id: 'game-1', lifecycle: 'running', busy: false, phase: 'day', dayNumber: 1,
+      players: [], log: [], decisions: [], voting: null,
+      nominations: [{ nominator: 1, nominee: 2, votes: -1, result: 'rejected' }],
+      pendingExecution: null, executionResolved: false, verdict: null,
+    };
+    expect(protocol.liveGameSchema.parse(game)).toEqual(game);
+  });
+});

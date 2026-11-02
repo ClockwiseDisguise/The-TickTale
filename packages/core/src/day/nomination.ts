@@ -38,6 +38,8 @@ export interface NominationOutcome extends NominationRecord {
   readonly tied: boolean;
   /** 本次计票的处决门槛。 */
   readonly threshold: number;
+  /** 本次提名被插件判为无效（票数已归零、结论为 rejected）。 */
+  readonly invalidated: boolean;
 }
 
 /**
@@ -74,7 +76,11 @@ export async function nominate(
     nominee: playerRef(nominee),
   });
 
-  const outcome = await runVoting(state, nominee.seat, { gateway: deps.gateway });
+  const outcome = await runVoting(
+    state,
+    { nominator: nominator.seat, nominee: nominee.seat },
+    { gateway: deps.gateway, bus: deps.bus },
+  );
 
   const record: NominationRecord = {
     nominator: nominator.seat,
@@ -95,6 +101,7 @@ export async function nominate(
     ...record,
     tied: outcome.tied,
     threshold: outcome.threshold,
+    invalidated: outcome.invalidated,
   };
 }
 

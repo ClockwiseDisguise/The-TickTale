@@ -137,7 +137,7 @@ export function sealLog(log: GameLog): void;
 | 复活落实（`ctx.revive` 背后，`createRevivalActions`） | `revival { seat }` | storyteller | **已具备**：翻面成功才追加；对活人复活是空操作，不落条目 |
 | `learn` 送达点（引擎拼上下文时的包装，见下） | `learn { info }` | player(self) | **已具备**：上下文构建是唯一咽喉点 |
 | 公开声明分发 | `publicClaim { seat, claim: PublicClaim }` | public | **已具备**：白天总线在分发前落账 |
-| 提名 / 逐票 / 计票结果 | `nomination { nominator, nominee }`、`vote { voter, nominee, inFavor }`、`voteResult { nominee, votes, result, tied }` | public | **已具备**：`day/nomination.ts` 经总线落提名条目，`day/voting.ts` 在指针定格时逐票落账 |
+| 提名 / 逐票 / 计票结果 | `nomination { nominator, nominee }`、`vote { voter, nominee, inFavor }`、`voteResult { nominee, votes, result, tied, invalidated, adjustments }` | public | **已具备**：`day/nomination.ts` 经总线落提名条目，`day/voting.ts` 在指针定格时逐票落账；`passive.voteSettlement` 改写票数或作废后，`voteResult` 写结算后的票数与 `invalidated`，并把所有 `votes !== 1` 的票记进 `adjustments`（逐票条目仍是定格时的 +1，复盘按 `adjustments` 还原）。整项作废时 `votes` 归零而 `adjustments` 可能为空，复盘需先看 `invalidated` 再还原 |
 | 死亡宣布（黎明宣布夜死、处决即刻） | `deathAnnounced { seat }` | public | **已具备**：处决与连锁由 `day/execution.ts` 逐条落账；黎明、白天命令与终局收场由 `engine/game-loop.ts` 对齐公开生死时补齐 |
 | 复活公开宣布 | `revivalAnnounced { seat }` | public | **已具备**：`engine/game-loop.ts` 在黎明、白天命令与终局收场对齐公开生死时补发 |
 | 处决公告、入夜 / 天亮 | `execution { seat }` 及其余阶段条目 | public | **已具备**：处决公告走白天总线；入夜 / 天亮由 `engine/game-loop.ts` 在迁移完成后落 `dawn` / `dusk` 条目 |

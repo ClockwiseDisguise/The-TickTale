@@ -1,6 +1,7 @@
 import { alivePlayers } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
+import { hasAnyMalady } from '../domain/status.js';
 import { appendLogEntry } from '../log/game-log.js';
 import type { LogEntryInput } from '../log/game-log.js';
 import type {
@@ -9,6 +10,8 @@ import type {
   ExecutionEvent,
   NominationEvent,
   PublicClaimEvent,
+  VoteDraft,
+  VoteResultEvent,
 } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
@@ -17,17 +20,18 @@ import { applyStatusModifiers } from '../status/apply-status-modifiers.js';
 /**
  * 白天事件总线上跑的事件（Architecture.md §5）。
  *
- * 前三种是白天里发生的公开事件，由宿主命令层（提名 / 处决 / 公开声明模块）
- * 在事实落定后 emit；`dawn` / `dusk` 是昼夜切换 —— 宿主在夜晚结算完、进入
- * 白天时 emit `dawn`，在处决结算完、入夜前 emit `dusk`，与白天事件走同一条
- * 分发机制。载荷沿用插件钩子（hooks.ts）里的事件形状 —— 钩子是"插件能响应
- * 什么"的唯一清单，这里不另造一套；`DawnEvent` / `DuskEvent` 现在是空壳，
- * 真有角色要用再加字段。
+ * 提名、处决、公开声明与计票结果都是白天里发生的事实，由投票 /
+ * 处决 / 公开声明模块在事实落定后 emit；`dawn` / `dusk` 是昼夜切换 ——
+ * 宿主在夜晚结算完、进入白天时 emit `dawn`，在处决结算完、入夜前 emit
+ * `dusk`，与白天事件走同一条分发机制。载荷沿用插件钩子（hooks.ts）里的
+ * 事件形状 —— 钩子是"插件能响应什么"的唯一清单，这里不另造一套；
+ * `DawnEvent` / `DuskEvent` 现在是空壳，真有角色要用再加字段。
  */
 export type DayEvent =
   | ({ readonly type: 'nomination' } & NominationEvent)
   | ({ readonly type: 'execution' } & ExecutionEvent)
   | ({ readonly type: 'publicClaim' } & PublicClaimEvent)
+  | ({ readonly type: 'voteResult' } & VoteResultEvent)
   | ({ readonly type: 'dawn' } & DawnEvent)
   | ({ readonly type: 'dusk' } & DuskEvent);
 
@@ -54,7 +58,8 @@ export interface DayBus {
    * 这条规则对 `dawn` / `dusk` 一视同仁："只对活着的角色分发"按分发开始
    * 那一刻计。
    *
-   * 三类公开事件在分发前先落一条公开日志条目（见 `logEntryFor`）；
+   * 公开事件（`dawn` / `dusk` 除外）在分发前先落一条公开日志条目（见
+   * `logEntryFor`）；
    * `dawn` / `dusk` 不落。钩子按座位序串行 `await`，抛错原样上抛、后面的
    * 成员不再被询问 —— 与夜晚管线同一约定，房间层当命令错误报出去。
    *
@@ -62,6 +67,15 @@ export interface DayBus {
    * 命令层 —— 它把事实落定、把事件 emit 过来，总线忠实转发。
    */
   emit(event: DayEvent): Promise<void>;
+
+  /**
+   * 计票结算：按座位序询问所有声明了 `passive.voteSettlement` 的存活角色，
+   * 插件直接改写 `draft.ballots` 里每张票的 `votes`；任意一人返回 true 即
+   * 整项提名无效。拥有者醉/毒时直接跳过、不建上下文（与
+   * `passive.deathImmunity` 同一条静默判词规则）。询问过程不落日志、不改
+   * `dayState` —— 由调用方按结算后的票数算门槛并把结论写进 `voteResult`。
+   */
+  settleVotes(draft: VoteDraft): Promise<boolean>;
 }
 
 /**
@@ -105,6 +119,14 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
           );
           break;
         }
+        case 'voteResult': {
+          if (!hooks.onVoteResult) break;
+          await hooks.onVoteResult(
+            applyStatusModifiers(await deps.buildContext(player), player),
+            event,
+          );
+          break;
+        }
         case 'publicClaim': {
           if (!hooks.onPublicClaim) break;
           await hooks.onPublicClaim(
@@ -133,15 +155,36 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
     }
   };
 
-  return { emit };
+  const settleVotes = async (draft: VoteDraft): Promise<boolean> => {
+    let invalidated = false;
+    for (const player of alivePlayers(state)) {
+      const rule = deps.registry.get(player.role)?.hooks.passive?.voteSettlement;
+      if (!rule) {
+        continue;
+      }
+      // 静默判词：醉/毒拥有者不询问、不建上下文，按规则直接不生效。
+      if (hasAnyMalady(player)) {
+        continue;
+      }
+      const ctx = applyStatusModifiers(await deps.buildContext(player), player);
+      if (await rule(ctx, draft)) {
+        invalidated = true;
+      }
+    }
+    return invalidated;
+  };
+
+  return { emit, settleVotes };
 }
 
 /**
- * 三类公开事件各自落一条 public 条目（Logging.md §2.3 的记录点随白天总线
+ * 公开事件各自落一条 public 条目（Logging.md §2.3 的记录点随白天总线
  * 落地）：载荷只装座位号与声明原文 —— 公开条目的写侧纪律，角色 / 阵营与
  * 登记裁定不进条目。条目在分发**前**追加：事件本身先发生，各钩子在响应里
  * 写的条目按时间序排在它后面。
  *
+ * `voteResult` 由投票模块在计票完成时 emit；逐票条目由 `voting.ts` 在指针
+ * 定格时直接落账（没有逐票插件钩子），公开口径沿用 Architecture.md §5。
  * `dawn` / `dusk` 不落条目：昼夜切换的公开条目是阶段状态机（game-loop）的
  * 记录点 —— 它才知道确切的切换时刻，入夜 / 天亮的 day / phase 戳才盖得对。
  */
@@ -160,6 +203,22 @@ function logEntryFor(event: DayEvent): LogEntryInput | undefined {
         visibility: { scope: 'public' },
         type: 'execution',
         data: { seat: event.player.seat },
+      };
+    case 'voteResult':
+      return {
+        source: { actor: 'engine' },
+        visibility: { scope: 'public' },
+        type: 'voteResult',
+        data: {
+          nominee: event.nominee.seat,
+          votes: event.votes,
+          result: event.result,
+          tied: event.tied,
+          invalidated: event.invalidated,
+          adjustments: event.ballots
+            .filter((ballot) => ballot.votes !== 1)
+            .map((ballot) => ({ voter: ballot.voter.seat, votes: ballot.votes })),
+        },
       };
     case 'publicClaim':
       return {

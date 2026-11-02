@@ -135,6 +135,7 @@ export type {
   VoteAnswer,
   VoteDecisionQuestion,
   VoteOutcome,
+  VoteRequest,
   VotingDeps,
 } from './day/voting.js';
 export { ExecutionError, settleExecution } from './day/execution.js';
@@ -239,6 +240,11 @@ export type {
   PublicClaimEvent,
   StatusQueryEvent,
   StatusQueryResponder,
+  VoteBallot,
+  VoteBallotView,
+  VoteDraft,
+  VoteResultEvent,
+  VoteTally,
   SetupTrigger,
   GameVerdict,
   WinCheckEvent,

@@ -193,11 +193,32 @@ describe('game view contracts', () => {
     roundTrip(protocol.gameViewSchema, playerGame);
     roundTrip(protocol.gameViewSchema, storytellerGame);
     roundTrip(protocol.nominationRecordSchema, nomination);
+    roundTrip(protocol.gameViewSchema, {
+      ...publicGame,
+      dayState: {
+        ...publicGame.dayState,
+        nominations: [{ nominator: 1, nominee: 2, votes: -1, result: 'rejected' }],
+        pendingExecution: null,
+      },
+    });
     roundTrip(protocol.gameVerdictSchema, endedGame.verdict);
     roundTrip(protocol.gameLogEntrySchema, logEntry);
     expect(protocol.playerGameViewSchema.parse({
       ...playerGame, self: { seat: 1, identity: null },
     })).toMatchObject({ self: { identity: null } });
+  });
+
+  it('accepts signed settled vote counts but rejects non-integers', () => {
+    for (const votes of [-20, -1, 0, 21]) {
+      expect(
+        protocol.nominationRecordSchema.safeParse({ ...nomination, votes, result: 'rejected' }).success,
+        String(votes),
+      ).toBe(true);
+    }
+    expect(protocol.nominationRecordSchema.safeParse({ ...nomination, votes: 1.5 }).success).toBe(false);
+    expect(
+      protocol.nominationRecordSchema.safeParse({ ...nomination, votes: Number.MAX_SAFE_INTEGER + 1 }).success,
+    ).toBe(false);
   });
 
   it('keeps truth out of public and player projections', () => {

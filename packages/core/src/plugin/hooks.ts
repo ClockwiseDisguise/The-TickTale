@@ -18,6 +18,62 @@ export interface ExecutionEvent {
   readonly player: PlayerRef;
 }
 
+/**
+ * 一张定格在账的票。`votes` 是这张票对总票数的贡献，默认 1；
+ * `passive.voteSettlement` 可以在结算时直接改写它（管家 0、负数票 -1）。
+ */
+export interface VoteBallot {
+  readonly voter: PlayerRef;
+  votes: number;
+}
+
+/**
+ * 结算阶段的计票草稿：插件直接读写每张票的 `votes`，引擎在结算结束后
+ * 按改后的值重新求和。`ballots` 只收指针定格在账的票，按指针顺序。
+ */
+export interface VoteDraft {
+  readonly nominator: PlayerRef;
+  readonly nominee: PlayerRef;
+  readonly ballots: readonly VoteBallot[];
+}
+
+/**
+ * 结算后的一张票，只读副本：`onVoteResult` 观察结论，不再改票。
+ * 改票只发生在 `passive.voteSettlement` 的 `VoteDraft` 上。
+ */
+export interface VoteBallotView {
+  readonly voter: PlayerRef;
+  readonly votes: number;
+}
+
+/**
+ * 一项提名计票完成的最终结论。
+ *
+ * `ballots` 是指针扫完一圈后定格在账的赞成票（按指针顺序），`votes` 是
+ * 各票 `votes` 之和。插件要判断"谁投了"（卖花女孩、军团式"只有邪恶玩家
+ * 投票"）直接读 `ballots`，不必自己逐票记录。
+ */
+export interface VoteTally {
+  readonly nominator: PlayerRef;
+  readonly nominee: PlayerRef;
+  readonly ballots: readonly VoteBallotView[];
+  readonly votes: number;
+  readonly threshold: number;
+  readonly result: 'passed' | 'rejected';
+  readonly tied: boolean;
+}
+
+/**
+ * 计票最终结论：在最终结算上补一个"整项提名是否被插件判无效"。
+ *
+ * 这是 `onVoteResult` 看到的事件。被判无效时 `votes` 归零、`result` 记为
+ * `rejected`、`tied` 为 false；`ballots` 仍是各票结算后的只读快照，方便插件
+ * 复盘。
+ */
+export interface VoteResultEvent extends VoteTally {
+  readonly invalidated: boolean;
+}
+
 export type PublicClaim =
   | { readonly type: 'statement'; readonly text: string } // 仅文字陈述，然后将该陈述公开给所有人
   | { // 猜测场上玩家对应的角色，比如猎手开枪、爪牙猜落难少女、杂耍艺人
@@ -261,7 +317,8 @@ export type WinConditionEvaluator = (
   event: WinCheckEvent,
 ) => GameVerdict | 'defer' | null | Promise<GameVerdict | 'defer' | null>;
 
-export interface PassiveModifier {  /**
+export interface PassiveModifier {
+  /**
    * 返回 true，就是"这次杀不掉他"。
    *
    * 拥有者醉/毒时宿主不会询问，视为没有这条被动 —— 这是不需要玩家选择的
@@ -271,6 +328,21 @@ export interface PassiveModifier {  /**
   deathImmunity?(
     ctx: PluginContext,
     intent: DeathIntent,
+  ): boolean | Promise<boolean>;
+
+  /**
+   * 计票结算：直接读改 `draft.ballots` 里每张票的 `votes`（默认 1）。
+   *
+   * 管家把主人没投时自己的票改成 0；"投票算作负数"的技能把目标改成 -1。
+   * 返回 true 表示整项提名无效（军团式"只有邪恶玩家投票"），引擎会把
+   * 总票数归零、结论记 `rejected`。与 `deathImmunity` 同属静默判词：宿主
+   * 按座位序串行询问还活着的角色，拥有者醉/毒时直接跳过、不建上下文；
+   * 先被问的插件改过的票数，后被问的插件读到的是改后的值
+   * （Architecture.md §5 / §7）。
+   */
+  voteSettlement?(
+    ctx: PluginContext,
+    draft: VoteDraft,
   ): boolean | Promise<boolean>;
 }
 
@@ -302,6 +374,20 @@ export interface CharacterHooks {
   readonly onNomination?: DayListener<NominationEvent>;
   readonly onExecution?: DayListener<ExecutionEvent>;
   readonly onPublicClaim?: DayListener<PublicClaimEvent>;
+
+  /**
+   * 一项提名计票结束时跑，拿到最终结论（含被插件判无效）。
+   *
+   * 这是"计票之后还能不能做点什么"的观察挂点：记账（卖花女孩记今天谁投过
+   * 票）、播报、读取最终票数。它不负责改票或判无效 —— 那些是
+   * `passive.voteSettlement` 的静默判词，在最终结论出来之前结算；
+   * `event.ballots` 只是结算后的只读快照，按指针顺序。
+   *
+   * 此时 `dayState.nominations` / `pendingExecution` 还没有落定（归
+   * `nomination.ts`），钩子不得依赖它们；提名短路与"计票后立即处决"也不在
+   * 本钩子的支持范围内（TaskLog 2026-11-02 刻意不做）。
+   */
+  readonly onVoteResult?: DayListener<VoteResultEvent>;
 
   /**
    * 进入白天的时候跑。宿主分发，只对还活着的角色调 —— 死人没有要摘的层

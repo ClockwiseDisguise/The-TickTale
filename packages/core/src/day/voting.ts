@@ -1,10 +1,12 @@
+import type { DayBus } from './day-bus.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { DecisionId } from '../domain/ids.js';
 import { UNLIMITED_VOTES } from '../domain/player.js';
 import type { Player } from '../domain/player.js';
-import { appendLogEntry } from '../log/game-log.js';
 import type { PlayerRef } from '../perception/player-ref.js';
+import { appendLogEntry } from '../log/game-log.js';
+import type { VoteBallot, VoteDraft, VoteResultEvent, VoteTally } from '../plugin/hooks.js';
 import { DecisionGatewayError } from '../ports/decision-gateway.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 
@@ -40,7 +42,7 @@ export interface VoteDecisionQuestion {
 export interface VoteOutcome {
   /** 被提名的座位。 */
   readonly nominee: number;
-  /** 指针扫完一圈后定格在账的赞成票数。 */
+  /** 结算后的最终票数：各票 `votes` 之和；整项提名被判无效时为 0。 */
   readonly votes: number;
   /** 本次投票的处决门槛：存活玩家人数的一半向上取整。 */
   readonly threshold: number;
@@ -48,11 +50,21 @@ export interface VoteOutcome {
   readonly result: 'passed' | 'rejected';
   /** 达到门槛但与此前最高票相同：平票，今日待处决项被清空。 */
   readonly tied: boolean;
+  /** 被插件判为无效（`passive.voteSettlement`）；为 true 时 votes 为 0、result 为 rejected。 */
+  readonly invalidated: boolean;
+}
+
+/** 本次投票属于哪次提名：事件里要把发起者和被提名者一起交给插件。 */
+export interface VoteRequest {
+  readonly nominator: number;
+  readonly nominee: number;
 }
 
 export interface VotingDeps {
   /** 一局一个的决策等待管道；投票决策点与 `ctx.choose` 走同一条。 */
   readonly gateway: DecisionGateway;
+  /** 计票结算与结论的分发出口。 */
+  readonly bus: DayBus;
 }
 
 /**
@@ -73,15 +85,27 @@ export interface VotingDeps {
  * 才算通过；与此前最高票相同即平票，当日待处决项清空（由调用方落实）。
  * 返回值只报结论，不改 `dayState`、不裁断谁被处决 —— 记录与待处决项由
  * `nomination.ts` 在命令提交时落定。
+ *
+ * 每张定格在账的赞成票在定格时直接落一条公开 `vote` 条目；扫完一圈后
+ * 把逐票 `ballots` 交给 `settleVotes`，插件可直接改写每张票的
+ * `votes`（默认 1）并决定整项提名是否无效。引擎按改后的票数重新求和
+ * （每张票与总和都必须是安全整数），再算门槛、平票与结论，最后 emit
+ * `voteResult`（含 `invalidated` 与逐票票数）。事件载荷里的提名者 /
+ * 被提名者生死在分发时现取 —— 前面的钩子可能在投票或结算中带走他们。
+ * 漏掉的票数不会因为改票而退回死人票 —— 定格时已经消耗。
  */
 export async function runVoting(
   state: GameState,
-  nomineeSeat: number,
+  request: VoteRequest,
   deps: VotingDeps,
 ): Promise<VoteOutcome> {
-  const nominee = findPlayer(state, nomineeSeat);
+  const nominee = findPlayer(state, request.nominee);
   if (!nominee) {
-    throw new VotingError(`no player occupies seat ${nomineeSeat}`);
+    throw new VotingError(`no player occupies seat ${request.nominee}`);
+  }
+  const nominator = findPlayer(state, request.nominator);
+  if (!nominator) {
+    throw new VotingError(`no player occupies seat ${request.nominator}`);
   }
 
   const livingCount = state.players.filter((player) => player.alive).length;
@@ -124,7 +148,7 @@ export async function runVoting(
     throw error;
   }
 
-  let votes = 0;
+  const ballots: VoteBallot[] = [];
   for (const entry of opened) {
     try {
       await entry.settled;
@@ -136,7 +160,6 @@ export async function runVoting(
       throw error;
     }
 
-    votes += 1;
     const voter = findPlayer(state, entry.seat);
     if (!voter) {
       throw new VotingError(`no player occupies seat ${entry.seat}`);
@@ -145,28 +168,69 @@ export async function runVoting(
       // 拍板：票被计数时才消耗，撤销发生在定格之前、不烧票。
       voter.votes -= 1;
     }
+    const voterRef = toRef(voter);
+    ballots.push({ voter: voterRef, votes: 1 });
     appendLogEntry(state, {
       source: { actor: 'engine' },
       visibility: { scope: 'public' },
       type: 'vote',
-      data: { voter: voter.seat, nominee: nominee.seat, inFavor: true },
+      data: { voter: voterRef.seat, nominee: nominee.seat, inFavor: true },
     });
   }
+
+  const draft: VoteDraft = {
+    nominator: toRef(nominator),
+    nominee: toRef(nominee),
+    ballots,
+  };
+  const invalidated = await deps.bus.settleVotes(draft);
+
+  for (const ballot of ballots) {
+    if (!Number.isSafeInteger(ballot.votes)) {
+      throw new VotingError(
+        `settled vote count for seat ${ballot.voter.seat} must be a safe integer`,
+      );
+    }
+  }
+  const settledVotes = ballots.reduce((sum, ballot) => sum + ballot.votes, 0);
+  if (!Number.isSafeInteger(settledVotes)) {
+    throw new VotingError('settled vote total must be a safe integer');
+  }
+  const votes = invalidated ? 0 : settledVotes;
 
   const priorVotes = state.dayState.nominations.map((record) => record.votes);
   const bestBefore = priorVotes.length > 0 ? Math.max(...priorVotes) : Number.NEGATIVE_INFINITY;
   const reached = votes >= threshold;
-  const tied = reached && votes === bestBefore;
-  const result = reached && votes > bestBefore ? 'passed' : 'rejected';
+  const tied = !invalidated && reached && votes === bestBefore;
+  const result =
+    !invalidated && reached && votes > bestBefore ? 'passed' : 'rejected';
 
-  appendLogEntry(state, {
-    source: { actor: 'engine' },
-    visibility: { scope: 'public' },
-    type: 'voteResult',
-    data: { nominee: nominee.seat, votes, result, tied },
-  });
+  const tally: VoteTally = {
+    nominator: toRef(nominator),
+    nominee: toRef(nominee),
+    // 结算后复制一份：`onVoteResult` 只观察结论，不能再改已落账的票数。
+    ballots: ballots.map((ballot) => ({ voter: ballot.voter, votes: ballot.votes })),
+    votes,
+    threshold,
+    result,
+    tied,
+  };
+  const event: VoteResultEvent = { ...tally, invalidated };
 
-  return { nominee: nominee.seat, votes, threshold, result, tied };
+  await deps.bus.emit({ type: 'voteResult', ...event });
+
+  return {
+    nominee: nominee.seat,
+    votes,
+    threshold,
+    result,
+    tied,
+    invalidated,
+  };
+}
+
+function toRef(player: Player): PlayerRef {
+  return { seat: player.seat, alive: player.alive };
 }
 
 /**

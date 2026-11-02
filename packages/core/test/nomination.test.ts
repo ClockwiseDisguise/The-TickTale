@@ -179,6 +179,46 @@ describe('nomination', () => {
     expect(state.dayState.pendingExecution).toBe(3);
   });
 
+  it('records an invalidated tally as zero votes and leaves the pending execution alone', async () => {
+    const state = testState('day', 1, [
+      testPlayer(1),
+      testPlayer(2),
+      testPlayer(3),
+      testPlayer(4, { role: 'legion' }),
+    ]);
+    const legion: CharacterPlugin = {
+      id: 'legion',
+      team: 'demon',
+      hooks: {
+        passive: {
+          // 只在被提名者是自己时作废，好让第一项正常通过。
+          voteSettlement: async (_ctx, draft) => draft.nominee.seat === 4,
+        },
+      },
+    };
+    const kit = makeDayKit(state, [legion]);
+
+    await runNomination(kit, { nominator: 1, nominee: 2 }, [1, 2]);
+    expect(state.dayState.pendingExecution).toBe(2);
+
+    const invalidated = await runNomination(kit, { nominator: 3, nominee: 4 }, [3, 4]);
+
+    expect(invalidated).toMatchObject({
+      nominator: 3,
+      nominee: 4,
+      votes: 0,
+      result: 'rejected',
+      tied: false,
+      invalidated: true,
+    });
+    expect(state.dayState.nominations).toEqual([
+      { nominator: 1, nominee: 2, votes: 2, result: 'passed' },
+      { nominator: 3, nominee: 4, votes: 0, result: 'rejected' },
+    ]);
+    // 作废不是平票：此前挂上的待处决项保留。
+    expect(state.dayState.pendingExecution).toBe(2);
+  });
+
   it('does not record a nomination when a hook throws during the nomination event', async () => {
     const explosive: CharacterPlugin = {
       id: 'explosive',

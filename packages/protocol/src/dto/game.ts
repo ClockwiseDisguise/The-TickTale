@@ -58,11 +58,17 @@ export const gameLogEntrySchema = z.strictObject({
   data: logDataSchema,
 });
 
-/** 一次已走完计票的提名；通过门槛但平票时为 rejected，待处决项另见 dayState。 */
+/**
+ * 一次已走完计票的提名；通过门槛但平票时为 rejected，待处决项另见 dayState。
+ *
+ * `votes` 是 `passive.voteSettlement` 结算后的最终票数：单票可被改成 0 / -1，
+ * 总票数因此可能为负，也可能突破座位数（单票权重可被插件改写）。范围与
+ * core 的校验一致 —— 只要求安全整数。
+ */
 export const nominationRecordSchema = z.strictObject({
   nominator: seatSchema,
   nominee: seatSchema,
-  votes: z.number().int().nonnegative().max(20),
+  votes: z.number().int(),
   result: z.enum(['passed', 'rejected']),
 });
 

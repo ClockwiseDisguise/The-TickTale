@@ -92,12 +92,13 @@ interface CharacterPlugin {
     onNomination?: DayListener;        // 白天提名事件
     onExecution?: DayListener;         // 白天处决事件
     onPublicClaim?: DayListener;       // 白天公开声明（灵言师关键词、猎手等）
+    onVoteResult?: DayListener;        // 计票结论（含 ballots / invalidated；卖花女孩在这里记账）
     onDawn?: DayListener;              // 进入白天（只对活人分发）
     onDusk?: DayListener;              // 入夜前（处决结算之后，只对活人分发）
     onStatusQuery?: StatusQueryResponder; // 回答别人对自己的状态查询（僵王式登记）
     onPerceiveQuery?: PerceiveQueryResponder; // 回答别人对自己的角色/阵营查询（间谍/陌客式登记）
     winCondition?: WinConditionEvaluator; // 胜负判定（基础规则先出结论，插件可改写或推迟）
-    passive?: PassiveModifier;         // 常驻修饰（士兵、茶艺师）
+    passive?: PassiveModifier;         // 常驻修饰（士兵、茶艺师、军团式计票结算）
   };
 
   // 元数据：调整设置
@@ -369,17 +370,19 @@ const slayer: CharacterPlugin = {
 
 ### 运行时语义（已实现）
 
-白天运行时落在 `core/day/day-bus.ts`：`createDayBus(state, { registry, buildContext })` 返回一局一个的 `DayBus`，`emit(event)` 是唯一动词。事件载荷沿用 `hooks.ts` 里插件钩子的事件形状（`NominationEvent` / `ExecutionEvent` / `PublicClaimEvent`），加 `type` 判别符组成 `DayEvent` 联合；`dawn` / `dusk` 两种昼夜切换也放进同一张联合 —— 宿主在夜晚结算完、进入白天时 emit `dawn`，在处决结算完、入夜前 emit `dusk`，分发机制完全一致。
+白天运行时落在 `core/day/day-bus.ts`：`createDayBus(state, { registry, buildContext })` 返回一局一个的 `DayBus`，`emit(event)` 是唯一动词，另有一个结算入口 `settleVotes(draft)`。事件载荷沿用 `hooks.ts` 里插件钩子的事件形状（`NominationEvent` / `ExecutionEvent` / `PublicClaimEvent` / `VoteResultEvent`），加 `type` 判别符组成 `DayEvent` 联合；`dawn` / `dusk` 两种昼夜切换也放进同一张联合 —— 宿主在夜晚结算完、进入白天时 emit `dawn`，在处决结算完、入夜前 emit `dusk`，分发机制完全一致。
 
 - **受众与顺序**：分发开始那一刻还活着的玩家快照，按座位序逐个询问；记录活读，被前面钩子带走的成员照常收到事件（上下文照实读出 `alive: false`）—— 与死亡管道阶段 4 同一条受众规则（他响应的事发生时他还在场，就该听到）。"只对活着的角色分发"（含 `onDawn` / `onDusk`）一律按分发开始那一刻计。角色未注册或未声明匹配钩子的成员直接跳过，不为它建上下文。
 - **订阅表就是注册表**：没有独立的订阅 API —— 分发时按成员当前角色现场查表，插件在 `hooks.onNomination` 等处声明即视为订阅；草图中 `on()` 的"注册时自动挂接"由此落地为查表。总线内部不存一晚独有的状态，一局一个实例复用到终局。
 - **上下文接缝**：`buildContext(player)` 与夜晚的 `NightContextBuilder`、死亡的 `DeathResolverDeps.buildContext` 同型；状态修饰层（§7）由它插入，总线只管分发。
-- **公开条目随分发落账**（Logging.md §2.3）：`nomination { nominator, nominee }`、`publicClaim { seat, claim }`、`execution { seat }` 三类公开事件在分发**前**追加 public 条目 —— 事件先发生，钩子响应里写的条目按时间序排在它后面；载荷只装座位号与声明原文（写侧纪律），角色 / 阵营不进条目。`publicClaim` 的 `claim` 原样落账，`roleGuess` 的 `target` 因此是 `PlayerRef`（带 `alive`），与网络命令 DTO 只收座位号不同；协议侧用 `publicClaimLogDataSchema` 单独建模日志载荷。`dawn` / `dusk` 不落条目：昼夜切换的公开条目是阶段状态机（game-loop）的记录点，它才知道确切的切换时刻，入夜 / 天亮的 day / phase 戳才盖得对。
+- **公开条目随分发落账**（Logging.md §2.3）：`nomination { nominator, nominee }`、`publicClaim { seat, claim }`、`execution { seat }`、`voteResult { nominee, votes, result, tied, invalidated, adjustments }` 四类公开事件在分发**前**追加 public 条目 —— 事件先发生，钩子响应里写的条目按时间序排在它后面；逐票 `vote { voter, nominee, inFavor: true }` 没有插件钩子，由 `voting.ts` 在指针定格时直接落账。载荷只装座位号与声明原文（写侧纪律），角色 / 阵营不进条目。`publicClaim` 的 `claim` 原样落账，`roleGuess` 的 `target` 因此是 `PlayerRef`（带 `alive`），与网络命令 DTO 只收座位号不同；协议侧用 `publicClaimLogDataSchema` 单独建模日志载荷。`dawn` / `dusk` 不落条目：昼夜切换的公开条目是阶段状态机（game-loop）的记录点，它才知道确切的切换时刻，入夜 / 天亮的 day / phase 戳才盖得对。
+- **计票结算是静默判词**：`settleVotes(draft)` 按座位序**串行**询问声明了 `passive.voteSettlement` 的存活角色；拥有者醉/毒时直接跳过、不建上下文（与 `passive.deathImmunity` 同一条判词规则）。`draft.ballots` 是逐票可变的在账名单，`votes` 默认 1；插件直接改写自己关心的票数（管家把主人的缺席折算成自己的 0，负数票能力把目标改成 -1），返回 true 则整项提名作废。询问有先后：先被问的插件改过的票数，后被问的读到的是改后的值。所有人问完才由投票模块统一重算总票数 —— 总票数因此可为负、也可能突破座位数，协议记录只要求安全整数。
+- **逐票权重直接改写**：结算钩子不返回权重增量，而是拿到可变 `VoteBallot[]` 就地修改 `votes`。这样"这票算 0"与"这票算 -1"是同一个动作，不需要在默认 +1 上做减法，避免"负数票"被误算成"默认票减一"（实际是从 +1 改成 -1，净变化 -2）。引擎在结算后校验每张票与总票数都是安全整数，否则抛 `VotingError`。
 - **错误上抛**：钩子按座位序串行 `await`，抛错原样上抛、后面的成员不再被询问 —— 与夜晚管线同一约定，房间层当命令错误报出去。
 - **公开声明入口**：`day/public-claim.ts` 的 `submitPublicClaim(state, { player, claim }, { bus })` 只做宿主侧结构校验（座位存在、声明者存活、`roleGuess` 的目标座位存在），然后 emit。core **不核对**声明角色与玩家真实角色 —— 真假声明在公开条目与事件上完全一致，只有说书人能从真实角色看出声明无效（DemandDesign/05 §3.3.2）。
 - **总线只分发、不裁断**：提名是否合法、处决要不要走死亡结算、投票流程都归宿主命令层。这块已落在 `day/` 树的四个模块里：`nomination.ts`（校验 → emit 提名 → 跑投票 → 落记录）、`voting.ts`（指针计票）、`execution.ts`（处决结算）、`public-claim.ts`（公开声明入口）；它们把事实落定、emit 事件，总线忠实转发。白天控制器（`day-controller.ts`）仍归 game-loop，core 不做。
 
-刻意未包含：`vote` / `dayEnd` 事件类型（投票还没有钩子消费，逐票记录走公开日志，不伪造总线事件）；白天控制器（`day-controller.ts`，昼夜切换时机归 game-loop）。
+刻意未包含：`dayEnd` 事件类型（白天收尾由 game-loop 的阶段迁移承担，没有钩子消费；逐票与计票结论已由 `vote` / `voteResult` 承载）；白天控制器（`day-controller.ts`，昼夜切换时机归 game-loop）。
 
 ### 投票流程（已实现，`voting.ts` / `execution.ts`）
 
@@ -387,9 +390,10 @@ const slayer: CharacterPlugin = {
 
 - **提名**：`day/nomination.ts` 的 `nominate(state, { nominator, nominee }, { bus, gateway })` 是一个命令：先校验（发起者存活；每人每天只能**发起**一次 / 只能**被提名**一次；被提名者可以是任何人——包括发起者自己与死者），再 emit `nomination`，然后当场开票，最后才把记录写进 `dayState.nominations`。投票挂起期间房间队列拒绝其他写命令，"同一时间只有一项提名" 由此结构性成立。提名的总次数上限不在这里卡 —— 何时结束提名阶段归宿主命令 / UI。`endNominations` 也不在 core 留"提名已结束"状态：上限未到之前 `nominate` 一直合法，`endNominations` 只是说书人推进白天流程的信号（2026-10-30 拍板）。白天真正收尾是 `endDay`：结算处决、分发 `onDusk`、跑 `dusk` 检查点后置 `dayEnded`，此后白天命令关闭，等说书人用 `enterNight` 开夜。
 - **指针计票**：指针从**被提名者的下一位**座位起（被提名者最后投票），按座位序顺时针扫**完整一圈**、不早停——即使赞成票已过门槛也走完全场，再统一判定。实现为**投票开始时一次性为全部有资格座位开立玩家决策点**（`kind: 'vote'`、`ownerSeat`、稳定 id `${gameId}:day${n}:n${seq}:vote:${seat}`），`DecisionGateway` 挂起、答案按 `decisionId` 旁路注入，与夜晚 `ctx.choose` 同一条等待管道。**没有弃票这个动作，也没有弃票这个状态**——座位只有"投了"与"没投"两态：正面答案只接受 `'inFavor'`，"没投"由房间层在指针到达时 `abandon` 决策点表达、core 逐座捕获为没投；超时无需任何注入。投了之后、指针转到该座位之前可**撤销**，撤销后仍可再投，指针到达前两态自由翻转、到达时定格当下状态。core 只见指针经过时定格的投票状态，不见时钟。
-- **可见性：投了即时可见，指针经过定格**：玩家投出赞成票的瞬间，其他人就看到"他投了"，撤销同样即时可见；没投票的座位对外只有一个状态——"没投"，不存在也不需要区分"还没决定"与"决定弃票"。指针经过前可投、可撤、可再投，指针经过即**定格**——此后不可再改，定格时在账的票逐条公开落账（Logging.md 开放问题 4 的逐票公开，条目 `vote { voter, nominee, inFavor: true }`，顺序即指针顺序），被撤销的票未被定格、不落条目。一圈走完后追加一条 `voteResult { nominee, votes, result, tied }` 公开条目。定格前的实时投票状态是进行中投票的会话状态，经投影实时广播，投票结束即消散；日志与复盘事件流只留定格后的逐票条目。翻转过程与操作顺序对 core 不可见，确定性不受影响。
+- **可见性：投了即时可见，指针经过定格**：玩家投出赞成票的瞬间，其他人就看到"他投了"，撤销同样即时可见；没投票的座位对外只有一个状态——"没投"，不存在也不需要区分"还没决定"与"决定弃票"。指针经过前可投、可撤、可再投，指针经过即**定格**——此后不可再改，定格时在账的票逐条公开落账（Logging.md 开放问题 4 的逐票公开，条目 `vote { voter, nominee, inFavor: true }`，顺序即指针顺序），被撤销的票未被定格、不落条目。一圈走完后追加一条 `voteResult { nominee, votes, result, tied, invalidated, adjustments }` 公开条目。定格前的实时投票状态是进行中投票的会话状态，经投影实时广播，投票结束即消散；日志与复盘事件流只留定格后的逐票条目。翻转过程与操作顺序对 core 不可见，确定性不受影响。
 - **死人票**：死者保留投票权。每个座位**一次死亡获得一张一次性死人票**：**票被计数时消耗**——指针经过定格、票在账上才算计数，撤销发生在定格之前、未被计数不消耗（若定为"投出即消耗"，投了再撤会把死人票白烧掉，撤销对死者就没有意义）。票数落权威 `Player.votes` 记录：开局 `UNLIMITED_VOTES`（99999，活人想投就投），死亡管道落实死亡时置 1，`voting.ts` 在票被计数时扣减（哨兵不参与扣减，活人投票天然不消耗）。复活把 `votes` 翻回 `UNLIMITED_VOTES`，与 `alive` 对称翻转（§6"复活只改生死"指角色、阵营与病层），死人票的授予只发生在死亡管道一处——复活后再死重新置 1，"复活可重置"由此自动成立。指针扫过每个座位，但只为有资格者建决策点：存活玩家一律询问；死者仅当死人票未消耗（`votes > 0`）时询问，已消耗者没有投票入口，定格即"没投"。官方"终局三人群死人可投票"的特例由一次性死人票规则取代。
 - **计票与门槛**：转完整一圈后统一判定——赞成票**大于或等于存活玩家数的一半（向上取整）**，且**严格多于今日此前的最高票**即通过；分母只数投票开始时还活着的玩家，死人票不改变门槛。此前最高票从 `DayState.nominations` 的 `votes` 字段取（`NominationRecord` 因此保留票数，而不只是结论）。**平票**（达到门槛但等于此前最高票）时本次记 `rejected`、并清空 `pendingExecution`——双方都不处决，后面的提名要**超过**这个平票数才能重新挂上待处决项。平票作废此前通过项时只清待处决项，不回写历史记录里的结论。
+- **逐票与结论交给插件**：每张定格在账的赞成票直接落公开 `vote` 条目（没有逐票插件钩子），一圈走完后先把可变 `ballots` 交给 `passive.voteSettlement` 结算，再重算总票数、门槛与平票，最后 emit `voteResult`（`onVoteResult`，携带按指针顺序的只读 `ballots` 与 `invalidated`）。结算钩子可把某张票改成 0（管家：主人没投）或 -1（负数票能力）；任一人返回 true 则整项作废，票数归零、结论记 `rejected`、`tied` 为 false。公开条目 `voteResult` 额外带 `adjustments`（所有 `votes !== 1` 的票），让复盘能从逐票 +1 的条目还原最终票数；归零的票数进 `dayState.nominations` 后不会挡住后续提名。死人票在定格时已消耗，即使被结算改成 0 / -1 也不退还。需要"谁投过票"的角色在 `onVoteResult` 里读 `ballots` 记账；钩子抛错按总线约定上抛。
 - **处决**：`day/execution.ts` 的 `settleExecution(state, { bus, deathResolver })` 读 `dayState.pendingExecution`，向死亡结算管道提交 `kill(target, { tags: ['execution'], sourceSeat: null })`，阻止与仲裁（和平主义者、魔鬼代言人）照走五阶段，所以**处决 ≠ 必然死亡**。死亡管道跑完、待处决项清空后 emit `execution`（圣徒等已在 `onDeath` / `onExecution` 记账），再为每一个真正死掉的人（含连锁）补一条公开 `deathAnnounced { seat }`。没有待处决项时返回 null、不 emit；"今日无人被处决"的公告归宿主命令层，`endDay` 是这条公告对应的命令时机（core 不代写公告）。每天最多处决一人（官方默认）。
 
 ### 为什么不用中间件
@@ -575,7 +579,7 @@ function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C
 
 - **玩家不知道自己是酒鬼**（酒鬼角色本身）。所以装饰器必须完全透明：玩家看到的界面、得到的反馈都像是能力生效了，但实际结果被替换。`choose` 原样透传——选择本身照常发生，插件不会从"没被要求选择"察觉异常。
 - **说书人生成假信息**是核心机制。这需要说书人层（可以是 AI、可以是人）能理解"什么样的答案是合理的谎言"。
-- **管辖面 = 能力的效果面**，分三类：① **信息出口**——`learn` 的内容、`query.status` 的答案换成说书人的假信息；② **改状态的效果**——`kill` / `revive` / `changeRole` / `applyMalady` / `purify` 静默失效，`night.insert` / `suppress` / `awaken` 也一并吞掉（调度增删补同样是能力效果；`hooks.onNightSchedule` 是例外——排期回答"谁本夜该被唤醒"，在管线里不套修饰层，见 §4）；③ **不需要询问玩家的判词**——`passive.deathImmunity` 不被询问、`hooks.onStatusQuery` / `onPerceiveQuery` 不运行。`perceive` / `truePerceive` / `trueStatus` / `candidates` 是插件内部计算的输入，普通醉/毒不在输入通道上造假（拦截能力留给认知覆盖，酒鬼的妄想由修饰层维持）；`releaseMalady` 与 `log` 是记账而非能力效果，照常生效。问不问说书人的取舍原则见 §8"与醉酒/中毒的关系"。
+- **管辖面 = 能力的效果面**，分三类：① **信息出口**——`learn` 的内容、`query.status` 的答案换成说书人的假信息；② **改状态的效果**——`kill` / `revive` / `changeRole` / `applyMalady` / `purify` 静默失效，`night.insert` / `suppress` / `awaken` 也一并吞掉（调度增删补同样是能力效果；`hooks.onNightSchedule` 是例外——排期回答"谁本夜该被唤醒"，在管线里不套修饰层，见 §4）；③ **不需要询问玩家的判词**——`passive.deathImmunity` / `passive.voteSettlement` 不被询问、`hooks.onStatusQuery` / `onPerceiveQuery` 不运行。`perceive` / `truePerceive` / `trueStatus` / `candidates` 是插件内部计算的输入，普通醉/毒不在输入通道上造假（拦截能力留给认知覆盖，酒鬼的妄想由修饰层维持）；`releaseMalady` 与 `log` 是记账而非能力效果，照常生效。问不问说书人的取舍原则见 §8"与醉酒/中毒的关系"。
 - **判词类能力为什么是"不询问"而不是"调用后丢掉结果"**：passive / onStatusQuery 的返回值直接被 core 消费，修饰层够不到；而且它们内部可能经 `ctx.query.status` 开决策点、经 `ctx.log` 留痕，调用本身就会给一条已经失效的能力留下痕迹。所以由 core 在消费点直接判病、不询问。
 - **可见的唤醒转发，被动与判词不转发**：酒鬼这类认知覆盖角色的伪装能力，在效果面上全部由醉/毒修饰层接管（信息换假、效果静默）；但"被唤醒"是玩家可感知的事实，不能因为醉酒而消失——夜晚行动由 `onNightSchedule` 每夜补插（§4），死亡触发则由酒鬼在自己的 `onDeath` / `onOtherDeath` 里转调伪装插件的同名钩子（`onDeath` 先于 `onAbilityLost`，而酒鬼的醉层不随死亡解除，转发出去的 `learn` 因此仍是假话）。`passive`、`onStatusQuery`、`onPerceiveQuery`、`winCondition` 不是玩家目睹的触发或判词，不转发：它们由真实角色消费，醉着自然静默。这条边界同时挡住"让玩家从没被唤醒推断出自己醉了"的信息泄露。
 - **保护状态**（僧侣 / 旅店老板 / 茶艺师）是**死亡结算管道的输入**（见第 6 节），但**不是上下文动词，也没有中央登记表**。三者都走 `passive.deathImmunity`：僧侣 / 旅店老板在夜间行动里把“今晚护了谁”记进自己的 `ctx.state`，阶段 1 自查 `intent.target` 是否在名单里；茶艺师直接按邻居关系判断。保护的生命周期由设置的插件自己管——`onDawn` / `onDusk` / `onAbilityLost` 里清自己的名单，核心不存 `until`、不需要 game-loop 到期清理。醉/毒时 `passive` 不被询问，保护自然不生效；说书人通过插件写入的行动日志了解谁受保护。
@@ -598,9 +602,9 @@ function applyStatusModifiers<C extends PluginContext>(ctx: C, owner: Player): C
 - **`kill` / `revive` / `changeRole` / `night.insert` / `night.suppress` / `night.awaken` 静默失效**：不碰死亡管道与夜晚调度表、不开决策点（成功反馈机械可造，§8 已拍板）。`kill` 返回与成功一致的假 `DeathOutcome`：目标存活时在死亡时间线上、无阻止者、无连锁；目标已死时为空 outcome —— 所有角色都可能对死者开刀（制造"无人死亡"的假象、避免玩家看起来假死），真管道对已死者是早退空操作（§6 阶段 3），假反馈不能凭空报一次死亡。查无此座照旧抛 `DeathPipelineError` / `RevivalError` / `RoleChangeError`，与 `applyMalady` 的 `StatusQueryError` 同属机械失败。`revive` 正常 resolve、不做任何事；`changeRole` 不改角色、不调旧角色 `onAbilityLost`、不通知宿主重排（未注册角色在病中无法校验，一并吞掉——插件不能从"没报错"推断出自己没病）；夜间遥控的三个方法都变成空操作，连"时段已过 / 表已封"的机械失败也不抛——插件不该从遥控失败推断出自己病了。
 - **透传的动词**：`perceive` / `truePerceive` / `trueStatus` / `candidates`（登记与真值是插件内部计算的输入，醉了的占卜师照样要有人登记成干扰项）；`ctx.storyteller.decide`（插件的裁定请求不是被替换的输出）；`log`（行动记录，不是能力输出）；`choose`（玩家的选择本身，照常发生）；`ctx.state`（插件记账，清理契约靠它）。
 - **病操作按"效果 / 记账"拆开（已拍板）**：`applyMalady` / `purify` 算能力效果，随静默失效一并吞掉——醉玩家下病不算数；`releaseMalady` 是层的时长与清理记账，不是能力效果，照常生效。清理契约跑在 `onDawn` / `onDusk` / `onAbilityLost` 上，而这些钩子拿到的是同一个被包装的上下文——拦掉 `releaseMalady` 会让醉着死掉或换角的施加者永远摘不掉自己的层。被吞的 `applyMalady` 返回形状合法的假层（`applierSeat` 记自己、阵营快照记当下），但不进任何人的层栈；插件之后在 `onAbilityLost` 里拿它解除时，`removeMalady` 按引用相等自然幂等。查无此座的机械失败照旧抛（`applyMalady` 抛 `StatusQueryError`，`kill` / `revive` 分别抛 `DeathPipelineError` / `RevivalError`；修饰层用 `ctx.players` 的座位表校验——它带权威生死，假 `kill` 靠它把已死目标折成空 outcome），不在糊弄之列。
-- **判词类效果由 core 在消费点跳过**：`collectPreventions` 不询问醉/毒的 `passive.deathImmunity`（茶艺师不保护、僧侣/旅店老板的保护也不生效、镇长不代死），`createStatusResolver` 对醉/毒的应答者直接回真相（醉僵王不登记成活人），`createPerceiveResolver` 对醉/毒的被查者直接回真相（醉陌客不再被当作邪恶）。不询问也不建上下文——判词钩子内部可能经 `ctx.query.status` 开决策点、经 `ctx.log` 留痕。
+- **判词类效果由 core 在消费点跳过**：`collectPreventions` 不询问醉/毒的 `passive.deathImmunity`（茶艺师不保护、僧侣/旅店老板的保护也不生效、镇长不代死），`settleVotes` 不询问醉/毒的 `passive.voteSettlement`（军团不生效），`createStatusResolver` 对醉/毒的应答者直接回真相（醉僵王不登记成活人），`createPerceiveResolver` 对醉/毒的被查者直接回真相（醉陌客不再被当作邪恶）。不询问也不建上下文——判词钩子内部可能经 `ctx.query.status` 开决策点、经 `ctx.log` 留痕。
 
-**接线位置**：core 在把上下文交给插件之前统一套层——夜晚管线（`runNight`）、白天总线（`createDayBus`）、死亡触发（`runDeathTriggers`）与换角色入口（`changePlayerRole`）各一处；判词类效果在消费点直接判病（`collectPreventions` / `createStatusResolver` / `createPerceiveResolver`）。上下文构建器（`NightContextBuilder` / `DayBusDeps.buildContext` / `DeathResolverDeps.buildContext` / `RoleChangeDeps.buildContext`）只负责拼装，不再负责包装，避免套两层。`generatePlausibleLie` 的网关翻译已由 `engine/context.ts` 落地（见上）。
+**接线位置**：core 在把上下文交给插件之前统一套层——夜晚管线（`runNight`）、白天总线（`createDayBus`）、死亡触发（`runDeathTriggers`）与换角色入口（`changePlayerRole`）各一处；判词类效果在消费点直接判病（`collectPreventions` / `settleVotes` / `createStatusResolver` / `createPerceiveResolver`）。上下文构建器（`NightContextBuilder` / `DayBusDeps.buildContext` / `DeathResolverDeps.buildContext` / `RoleChangeDeps.buildContext`）只负责拼装，不再负责包装，避免套两层。`generatePlausibleLie` 的网关翻译已由 `engine/context.ts` 落地（见上）。
 
 ### 为什么不是中间件
 
@@ -1114,6 +1118,8 @@ protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/20
 | 限次能力 | 插件状态 `usesRemaining` |
 | 被动触发 | 插件 `hooks.passive` |
 | 公开触发能力 | 插件 `hooks.onPublicClaim` + 白天事件总线 |
+| 逐票与计票事件（卖花女孩等） | 插件 `hooks.onVoteResult` + 白天事件总线；逐票记录由投票模块直接落公开日志 |
+| 计票作废（军团） | 插件 `hooks.passive.voteSettlement` + `DayBus.settleVotes` |
 | 死亡触发能力 | 插件 `hooks.onDeath` + 死亡结算管道阶段 4 |
 | 能力失效收尾（死亡 / 换角色） | 插件 `hooks.onAbilityLost` + 死亡管道阶段 4 / `rules/role-change.ts` |
 | 登记/被当作（间谍、陌客、占卜师干扰项） | `ctx.query` 登记层 + `hooks.onPerceiveQuery` + 说书人决策 |

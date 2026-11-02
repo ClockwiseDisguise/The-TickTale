@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { nominationRecordSchema } from './game.js';
 import { accountProfileSchema } from './live-account.js';
 import { roomViewSchema, seatSchema } from './live-room.js';
 import { identifierSchema, sequenceSchema, timestampSchema } from '../schemas/common.js';
@@ -46,7 +47,7 @@ export const liveGameSchema = z.strictObject({
   players: z.array(livePlayerSchema).max(20),
   self: z.strictObject({ seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
   log: z.array(liveLogSchema), decisions: z.array(liveDecisionSchema).max(30), voting: liveVotingSchema.nullable(),
-  nominations: z.array(z.strictObject({ nominator: seatSchema, nominee: seatSchema, votes: z.number().int().nonnegative(), result: z.enum(['passed', 'rejected']) })).max(20),
+  nominations: z.array(nominationRecordSchema).max(20),
   pendingExecution: seatSchema.nullable(), executionResolved: z.boolean(),
   verdict: z.strictObject({ winner: z.enum(['good', 'evil']), reason: z.string().max(500) }).nullable(),
   error: z.string().max(500).optional(),
