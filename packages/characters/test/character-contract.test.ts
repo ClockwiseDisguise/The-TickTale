@@ -107,7 +107,7 @@ describe('defineCharacter', () => {
   });
 
   it('无夜槽角色不声明行动值即可（声明值与文档表的一致性由镜像测试把关）', () => {
-    const soldier = defineCharacter('define-test-soldier', '士兵', {
+    const soldier = defineCharacter('define-test-soldier', '测试士兵', {
       team: 'townsfolk',
       hooks: {},
     });

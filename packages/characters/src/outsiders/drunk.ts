@@ -12,6 +12,7 @@ import { empath } from '../townsfolk/empath.js';
 import { fortuneTeller } from '../townsfolk/fortune-teller.js';
 import { investigator } from '../townsfolk/investigator.js';
 import { librarian } from '../townsfolk/librarian.js';
+import { soldier } from '../townsfolk/soldier.js';
 import { washerwoman } from '../townsfolk/washerwoman.js';
 
 /**
@@ -34,7 +35,14 @@ interface DrunkRecord {
  * 酒鬼能冒充的镇民。当前已落地的镇民都在这里；新增镇民时要同步补上，
  * 否则说书人无法把他当作「不在场镇民」的伪装。
  */
-const TOWNSFOLK = [washerwoman, librarian, investigator, empath, fortuneTeller] as const;
+const TOWNSFOLK = [
+  washerwoman,
+  librarian,
+  investigator,
+  empath,
+  fortuneTeller,
+  soldier,
+] as const;
 
 /**
  * 酒鬼能冒充的镇民 id。大厅候选与发牌时复查共用同一份规则：优先不在场的

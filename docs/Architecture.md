@@ -293,8 +293,9 @@ ctx.night.insert(async (nightCtx) => {
 
 - **投毒者（58/58）**：`ctx.choose.player` 从 `ctx.players` 选目标（含死者，角色文本不限制存活），`ctx.applyMalady` 下一层；目标与层 handle 一起写进按座位的 `ctx.state.poison`。层的时效由插件自管：`onDusk` 摘上一夜那层（在下一次入夜前），`onAbilityLost`（死亡 / 换角）兜底清理；两处都要求幂等。中毒者当晚与随后白天的能力由状态修饰层接管（信息换假、改状态动词静默失效）。
 - **小恶魔（154）**：只有 `onNight`，首夜不行动；`ctx.choose.player` 选人后 `ctx.kill`，宿主自动给意图补 `demon-ability` 标签与座位来源。目标同样是全部玩家（含自己与死者）。**自杀接任已接线（2026-10-30）**：`onDeath` 只在事件来源是自己且带 `demon-ability` 标签时接管（处决、说书人下刀不触发），经 `query.truePerceive` 筛出存活且**真身为爪牙**的玩家作候选——登记结果不参与，登记成爪牙的陌客不算、登记成镇民的间谍仍算——由说书人经 `ctx.storyteller.decide` 挑一名，再 `ctx.changeRole` 改成小恶魔；没有存活爪牙时不开决策点、无人接任，该局按恶魔全灭正常结算。
+- **管家（252/252）**：首夜与之后每夜用 `ctx.choose.player` 从除自己以外的全部玩家（含死者）里选主人，每夜覆盖写进 `ctx.state.butler.master`。真正的限制不在夜间：`passive.voteSettlement` 在计票结算时读这份记录，主人不在 `draft.ballots` 里就把管家自己的票改成 0。死亡保留记录（下一夜重新选），换角色在 `onAbilityLost` 里清掉。
 
-两者都不在插件里判醉/毒：中毒的小恶魔照常选人，`kill` 由状态修饰层吞掉并回一个成功形状；被毒的投毒者拿到的是假层，`releaseMalady` 对不存在的层自然幂等。
+三者都不在插件里判醉/毒：中毒的小恶魔照常选人，`kill` 由状态修饰层吞掉并回一个成功形状；被毒的投毒者拿到的是假层，`releaseMalady` 对不存在的层自然幂等；醉/毒的管家由宿主跳过 `voteSettlement`、不建上下文。
 
 ---
 
@@ -480,7 +481,7 @@ interface DeathOutcome {
 
 管道按目录规划落在 `core/death`（`death-resolver.ts` + `stages/`），五阶段的实现语义如下：
 
-- **阶段 1（收集阻止）**：向每一名**存活**玩家的 `passive.deathImmunity` 逐个询问，ctx 为该玩家自己的上下文，钩子按 `(ctx.self, intent.target, intent.tags, intent.sourceSeat)` 自行判断——士兵判目标是自己加标签含 `demon-ability`，茶艺师判目标是受保护的邻居，僧侣/旅店老板判目标是否在自己今晚写进 `ctx.state` 的名单里。**保护没有中央登记表**：谁护了谁、什么时候撤销都由角色插件自己的 `ctx.state` 记录，插件在 `onDawn` / `onDusk` / `onAbilityLost` 里清自己的名单；核心不存 `until`，也不在阶段切换时扫场。说书人通过插件写入的行动日志了解谁受保护。**醉/毒的玩家不被询问**：这是不需要玩家选择的静默能力，按 §7 的唯一标准直接不生效（茶艺师不保护、僧侣/旅店老板的保护也不生效、镇长不代死）；不询问也不建上下文。询问集合在收集开始时快照：连锁死亡中途带走的玩家仍会被问到（记录是活对象，上下文照实读出 `alive: false`）。镇长式**代死**不设专门机制：passive 返回 `true` 阻止本次意图，同时在钩子里经 `ctx.kill` 提交替死意图——替死作为连锁走完整管道（先决定再应答，async 钩子可表达"可能"）。钩子从原 intent 读到 `sourceSeat` 与 tags；要按规则把死亡仍归因于原来源（贤者/唱诗男孩看的是"杀死你的那个恶魔"），提交替死时显式带上 `sourceSeat: cause.sourceSeat` 与 `tags: cause.tags`——来源不做隐式继承，月之子式的新起因才不会被算到当初杀他的恶魔头上。穿透意图也照常询问（见阶段 2）。
+- **阶段 1（收集阻止）**：向每一名**存活**玩家的 `passive.deathImmunity` 逐个询问，ctx 为该玩家自己的上下文，钩子按 `(ctx.self, intent.target, intent.tags, intent.sourceSeat)` 自行判断——士兵判目标是自己加标签含 `demon-ability`（已落地：`packages/characters/src/townsfolk/soldier.ts`，处决与说书人下刀不挡），茶艺师判目标是受保护的邻居，僧侣/旅店老板判目标是否在自己今晚写进 `ctx.state` 的名单里。**保护没有中央登记表**：谁护了谁、什么时候撤销都由角色插件自己的 `ctx.state` 记录，插件在 `onDawn` / `onDusk` / `onAbilityLost` 里清自己的名单；核心不存 `until`，也不在阶段切换时扫场。说书人通过插件写入的行动日志了解谁受保护。**醉/毒的玩家不被询问**：这是不需要玩家选择的静默能力，按 §7 的唯一标准直接不生效（茶艺师不保护、僧侣/旅店老板的保护也不生效、镇长不代死）；不询问也不建上下文。询问集合在收集开始时快照：连锁死亡中途带走的玩家仍会被问到（记录是活对象，上下文照实读出 `alive: false`）。镇长式**代死**不设专门机制：passive 返回 `true` 阻止本次意图，同时在钩子里经 `ctx.kill` 提交替死意图——替死作为连锁走完整管道（先决定再应答，async 钩子可表达"可能"）。钩子从原 intent 读到 `sourceSeat` 与 tags；要按规则把死亡仍归因于原来源（贤者/唱诗男孩看的是"杀死你的那个恶魔"），提交替死时显式带上 `sourceSeat: cause.sourceSeat` 与 `tags: cause.tags`——来源不做隐式继承，月之子式的新起因才不会被算到当初杀他的恶魔头上。穿透意图也照常询问（见阶段 2）。
 - **阶段 2（仲裁）**：`pierce` 标签（刺客式"即使因为任何原因让他不会死亡"）**使阻止无效但不跳过询问**——免疫照常被逐个询问，钩子与其副作用和正常免疫不可分辨，玩家无法从询问流程分辨穿透与被尊重的免疫（与 §4"醉酒玩家仍被唤醒"同一防泄露原则）；仲裁无视阻止结果，目标死亡，`preventedBy` 为空。代死类阻止由插件自查 pierce 标签决定是否提交替死：穿透下替死不会取代原目标死亡，再提交只会多死一人。
 - **阶段 3（执行死亡）**：死亡真值就是 `Player.alive = false`；死亡时点与原因不落状态（意图 tags 与引擎事件日志承载）。对已死玩家提交 kill 是彻底的空操作——不询问、不触发、不构建上下文，返回空 outcome；意图按座位号解析权威记录，`PlayerRef` 快照的 `alive` 字段不参与判断。
 - **阶段 4（死亡触发）**：先死者的 `onDeath`，随后死者的 `onAbilityLost`（`reason: 'death'`，收掉能力留下的持续效果；永久性病层是例外——酒鬼的醉属于身份，只在换角色时解除，见 §10），再其余玩家的 `onOtherDeath`（座位序）。受众为"死亡发生时存活"的玩家快照：连锁死亡在轮到之前带走某玩家，他仍会收到通知（他响应的死亡发生时他还活着）。`DeathEvent` 携带死亡后快照 `{ seat, alive: false }`、意图 tags、`sourceSeat`（引擎/说书人直接下刀为 `null`）与死亡发生时所在的 `phase`（`'night' | 'day'`；处决与说书人白天直接下刀都是 `day`）。认知覆盖角色（酒鬼）在这一阶段把 `onDeath` / `onOtherDeath` 转给伪装插件；转发发生在 `onAbilityLost` 之前，而死亡这一路不摘酒鬼的醉层（只在换角色时解除，见 §10），所以唤醒照常发生，转发出去的 `learn` 仍被换成假话（§7）。
@@ -1061,6 +1062,8 @@ protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/20
 | 其他改写真值的命令 | `ability` / `death` | 换角、复活、说书人直接下刀等命令的末尾；直接下刀用 `death` |
 | 说书人强制结束 | —（不判定） | `forceEnd` 命令本身：直接采用说书人载荷的结论，不询问插件 |
 
+圣徒（`packages/characters/src/outsiders/saint.ts`）是这条时机的落地样板：`onDeath` 只在 `DeathEvent.tags` 含 `execution` 时落旗（夜杀、说书人下刀都不算），`winCondition` 只在 `execution` 检查点读旗并改写为"本方落败"；死亡本身保留旗子（判定要读），换角色才在 `onAbilityLost` 里清掉。
+
 判定顺序与边界：
 
 1. `baseWinVerdict` 现算当前局面作为 `base`，`evaluateWinCondition` 再按座位序链式询问。
@@ -1117,6 +1120,8 @@ protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/20
 | 每个夜晚·你要选择 | 插件 `hooks.onNight` + `ctx.choose` |
 | 限次能力 | 插件状态 `usesRemaining` |
 | 被动触发 | 插件 `hooks.passive` |
+| 被动免疫（士兵） | 插件 `hooks.passive.deathImmunity` + 死亡管道阶段 1 / 2 |
+| 处决落败（圣徒） | 插件 `hooks.onDeath`（只认 `execution` 标签）+ `hooks.winCondition` + `execution` 检查点 |
 | 公开触发能力 | 插件 `hooks.onPublicClaim` + 白天事件总线 |
 | 逐票与计票事件（卖花女孩等） | 插件 `hooks.onVoteResult` + 白天事件总线；逐票记录由投票模块直接落公开日志 |
 | 计票作废（军团） | 插件 `hooks.passive.voteSettlement` + `DayBus.settleVotes` |

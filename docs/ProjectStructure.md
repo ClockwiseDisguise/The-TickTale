@@ -217,12 +217,12 @@ packages/core/
 packages/characters/
 ├─ src/
 │  ├─ index.ts
-│  ├─ registry.ts                  # 官方角色静态注册表（当前：三件套 + 酒鬼 / 投毒者 / 小恶魔）
+│  ├─ registry.ts                  # 官方角色静态注册表（当前：洗衣妇 / 图书管理员 / 调查员 / 共情者 / 占卜师 / 士兵 / 酒鬼 / 管家 / 圣徒 / 投毒者 / 小恶魔）
 │  ├─ define-character.ts          # 角色声明入口：行动值由插件声明、定义时过契约校验、登记 id↔中文名目录
 │  ├─ first-night-info.ts          # 首夜"两名玩家与一个角色"共用流程（洗衣妇 / 图书管理员 / 调查员）
 │  ├─ setup-modifiers.ts           # 已写明的 14 个角色设置声明，独立于尚未实现的完整角色技能
-│  ├─ townsfolk/                   # 已落地：washerwoman.ts / librarian.ts / investigator.ts
-│  ├─ outsiders/                   # 已落地：drunk.ts（发牌时挑伪装镇民并送达身份；首夜施加永久醉酒；onNightSchedule 每夜按伪装角色的行动值补插行动）
+│  ├─ townsfolk/                   # 已落地：washerwoman.ts / librarian.ts / investigator.ts / empath.ts / fortune-teller.ts / soldier.ts（恶魔能力免疫）
+│  ├─ outsiders/                   # 已落地：drunk.ts（发牌时挑伪装镇民并送达身份；首夜施加永久醉酒；onNightSchedule 每夜按伪装角色的行动值补插行动）/ butler.ts（每夜选主人，计票结算时主人没投则自己的票记 0）/ saint.ts（死于处决时阵营落败）
 │  ├─ minions/                     # 已落地：poisoner.ts（每夜选人中毒，onDusk / onAbilityLost 摘层）
 │  ├─ demons/                      # 已落地：imp.ts（其他夜晚选人击杀；自杀时由说书人挑存活爪牙 ctx.changeRole 接任）
 │  ├─ travelers/
@@ -233,7 +233,12 @@ packages/characters/
    ├─ character-contract.test.ts   # id 唯一、钩子合法、行动值合法
    ├─ first-night-info.test.ts     # 共用流程的单元测试（候选 / 裁定 / 登记角色 / 顺序随机 / 缺席载荷）
    ├─ first-night-roles.test.ts    # 三个角色接真实夜晚管线与决策网关的集成测试
+   ├─ empath.test.ts               # 共情者：存活邻居计算（跳过死者、绕过座位环）与信息形状
+   ├─ fortune-teller.test.ts       # 占卜师：选人、是否含恶魔与干扰项
    ├─ night-roles.test.ts          # 投毒者的下毒 / 摘层 / 失效清理与按座位状态；小恶魔的击杀动作与自杀接任
+   ├─ butler.test.ts               # 管家：每夜选主人、候选排除自己、投票结算按主人缺席记 0
+   ├─ soldier.test.ts              # 士兵：只挡自己身上的恶魔能力；接真实死亡管道验证夜杀免疫、处决照常
+   ├─ saint.test.ts                # 圣徒：只认处决标签；接真实引擎验证处决落败与夜杀不误判
    ├─ drunk.test.ts                # 发牌身份送达 / 永久醉酒（死亡不摘、换角色才摘）/ 每夜补插伪装行动 + 接真实管线的两夜与复活后假信息
    ├─ drunk-death.test.ts          # 酒鬼把 onDeath / onOtherDeath 转给伪装角色：死亡唤醒可见、信息仍是假话
    ├─ minimal-game.test.ts         # 5 人局整轮：中毒假信息 → 入夜解毒 → 夜杀 → 处决恶魔获胜；恶魔中毒击杀失效；自杀接任后善良不因恶魔全灭获胜

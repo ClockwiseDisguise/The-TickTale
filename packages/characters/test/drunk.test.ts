@@ -174,6 +174,7 @@ describe('酒鬼', () => {
       'investigator',
       'empath',
       'fortuneteller',
+      'soldier',
     ]);
     expect(harness.state.drunk).toEqual({ disguise: 'investigator' });
     expect(harness.logs).toEqual([
@@ -234,7 +235,7 @@ describe('酒鬼', () => {
       drunkDisguiseCandidates({
         seats: [{ seat: 1, role: 'drunk' }, { seat: 2, role: 'washerwoman' }],
       }),
-    ).toEqual(['librarian', 'investigator', 'empath', 'fortuneteller']);
+    ).toEqual(['librarian', 'investigator', 'empath', 'fortuneteller', 'soldier']);
 
     const allInPlay = [
       'washerwoman',
@@ -242,6 +243,7 @@ describe('酒鬼', () => {
       'investigator',
       'empath',
       'fortuneteller',
+      'soldier',
     ].map((role, index) => ({ seat: index + 2, role: role as RoleId }));
     expect(drunkDisguiseCandidates({ seats: allInPlay })).toEqual([
       'washerwoman',
@@ -249,6 +251,7 @@ describe('酒鬼', () => {
       'investigator',
       'empath',
       'fortuneteller',
+      'soldier',
     ]);
   });
 
@@ -322,6 +325,7 @@ describe('酒鬼', () => {
         [6, 'fortuneteller'],
         [7, 'poisoner'],
         [8, 'imp'],
+        [9, 'soldier'],
       ],
       disguise: 'librarian',
     });
@@ -336,6 +340,7 @@ describe('酒鬼', () => {
       'investigator',
       'empath',
       'fortuneteller',
+      'soldier',
     ]);
     expect(harness.state.drunk).toMatchObject({ disguise: 'librarian' });
     expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toEqual([

@@ -1,0 +1,51 @@
+import type { DeathEvent, PluginContext, WinCheckEvent } from '@ticktale/core';
+import { defineCharacter } from '../define-character.js';
+
+const SAINT_EXECUTED = 'saintExecuted';
+
+/**
+ * 只有死于处决才落败：夜杀、说书人下刀都带别的 tag。
+ * “真的死了”也由这里保证 —— 被和平主义者一类阻止的处决不会走到 `onDeath`。
+ */
+async function recordExecutionDeath(ctx: PluginContext, event: DeathEvent): Promise<void> {
+  if (event.tags.includes('execution')) {
+    ctx.state[SAINT_EXECUTED] = true;
+  }
+}
+
+/**
+ * 圣徒：如果你死于处决，你的阵营落败。
+ *
+ * 只看 `execution` 检查点：处决结算完、死亡管道已经跑过 `onDeath`，这是
+ * 角色文本写明的检测时机（DemandDesign/06）。其他检查点返回 null，避免
+ * 在主谋式推迟之后反复改写已经结束的那次判定。
+ *
+ * 死者照常被询问；醉/毒的圣徒由宿主直接跳过，因此死于处决也不会落败。
+ */
+function saintVerdict(
+  ctx: PluginContext,
+  event: WinCheckEvent,
+): { winner: 'good' | 'evil'; reason: string } | null {
+  if (event.trigger !== 'execution' || ctx.state[SAINT_EXECUTED] !== true) {
+    return null;
+  }
+  return {
+    winner: ctx.self.alignment === 'good' ? 'evil' : 'good',
+    reason: 'saint-executed',
+  };
+}
+
+/** 圣徒：死于处决时，你的阵营落败。 */
+export const saint = defineCharacter('saint', '圣徒', {
+  team: 'outsider',
+  hooks: {
+    onDeath: recordExecutionDeath,
+    onAbilityLost: async (ctx, event) => {
+      // 死亡时必须留着给胜负判定读；换掉角色才不该继承这面旗。
+      if (event.reason === 'roleChange') {
+        delete ctx.state[SAINT_EXECUTED];
+      }
+    },
+    winCondition: saintVerdict,
+  },
+});
