@@ -115,6 +115,24 @@ describe('minimal real HTTP + WebSocket game', () => {
     }
     expect(ids.size).toBe(6);
   });
+  it('closes account registration and keeps seeded accounts as the only entry', async () => {
+    const server = createLiveServer();
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    cleanup.push(() => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const credentials = { username: 'newcomer', password: 'A long passphrase 2026' };
+    const registration = await fetch(origin + '/api/auth/register', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...credentials, email: 'newcomer@qq.com', displayName: '新来者' }),
+    });
+    expect(registration.status).toBe(403);
+    expect(await registration.json()).toMatchObject({ error: { code: 'forbidden', message: '注册已关闭，请使用预置演示账号登录' } });
+    const login = await fetch(origin + '/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(credentials),
+    });
+    expect(login.status).toBe(401);
+  });
   it('authenticates six identities, resumes decisions, isolates truth and completes voting/execution', async () => {
     const server = createLiveServer();
     server.listen(0, '127.0.0.1');
@@ -129,12 +147,8 @@ describe('minimal real HTTP + WebSocket game', () => {
       method: body === undefined ? 'GET' : 'POST', headers: { ...(cookie ? { Cookie: cookie } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    for (let index = 0; index < 6; index++) {
-      const credentials = { username: `demo_${index}`, password: 'DemoPassword123!' };
-      const registered = await http('/api/auth/register', undefined, { ...credentials, email: `demo_${index}@qq.com`, displayName: index ? `玩家${index}` : '说书人' });
-      expect(registered.status).toBe(201);
-      expect(await registered.json()).not.toHaveProperty('passwordHash');
-      const loggedIn = await http('/api/auth/login', undefined, credentials);
+    for (const username of ['traveler', 'player1', 'player2', 'player3', 'player4', 'player5']) {
+      const loggedIn = await http('/api/auth/login', undefined, { username, password: 'Ticktale2026' });
       expect(loggedIn.status).toBe(200);
       const header = loggedIn.headers.get('set-cookie')!;
       expect(header).toContain('HttpOnly'); expect(header).toContain('SameSite=Strict');

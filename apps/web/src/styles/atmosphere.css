@@ -170,9 +170,9 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 
 /* Tabs and content share the same blue family, with a brass selection rule. */
 .motion-tabs { position: relative; isolation: isolate; }
-.tab-indicator { position: absolute; left: 0; bottom: 0; height: 100%; opacity: 0; z-index: -1; pointer-events: none; background: var(--surface-raised); border-radius: 5px 5px 0 0; transition: transform var(--duration-flow) var(--ease-out), opacity 120ms; }
+.tab-indicator { position: absolute; left: 0; bottom: 0; height: 100%; opacity: 0; z-index: -1; pointer-events: none; background: var(--surface-raised); border-radius: 8px 8px 0 0; transition: transform var(--duration-flow) var(--ease-out), opacity 120ms; }
 .tab-indicator::after { content: ''; position: absolute; bottom: 0; left: 16px; right: 16px; height: 3px; background: var(--gold-bright); }
-.game-tabs { background: var(--surface-soft); padding: 0; gap: 0; border-radius: 6px 6px 0 0; }
+.game-tabs { background: var(--surface-soft); padding: 0; gap: 0; border-radius: 8px 8px 0 0; }
 .game-tabs > button { min-height: 44px; font-weight: 500; color: var(--muted); border: 0; border-radius: 0; transition: color 180ms, background-color 180ms; padding: 9px 18px; line-height: 1.6; }
 .game-tabs > button.is-active { color: var(--gold-bright); background: transparent; }
 .game-tabs > button.is-active::after { display: none; }
@@ -576,7 +576,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
   justify-content: space-between;
   gap: 0 12px;
   background: var(--surface-soft);
-  border-radius: 9px 9px 0 0;
+  border-radius: 8px 8px 0 0;
 }
 .game-box__heading .game-tabs {
   flex-shrink: 0;

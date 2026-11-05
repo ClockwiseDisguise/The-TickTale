@@ -10,6 +10,8 @@ import { randomUUID } from 'node:crypto';
 import { expiredSessionCookie, readSessionCookie, sessionCookie } from './cookies.js';
 import { liveProfile } from './live-profile.js';
 
+/** 演示期间临时关闭注册；注册实现保留，恢复时改为 true。 */
+const REGISTRATION_OPEN = false;
 interface Schema<T> { parse(value: unknown): T }
 export interface HttpOptions { readonly secureCookies?: boolean; readonly allowedOrigins?: readonly string[] }
 
@@ -37,6 +39,7 @@ export function createHttpHandler(app: LiveApplication, accounts: AccountService
       if (method !== 'GET' && !sameOrigin(request, options.allowedOrigins)) throw { code: 'forbidden' };
       if (method === 'GET' && url.pathname === '/api/health') { json(response, 200, { ok: true }); return; }
       if (method === 'POST' && url.pathname === '/api/auth/register') {
+        if (!REGISTRATION_OPEN) { json(response, 403, { error: { code: 'forbidden', message: '注册已关闭，请使用预置演示账号登录' } }); return; }
         authLimit(request);
         const input = await parseBody(request, registerRequestSchema);
         json(response, 201, registerResponseSchema.parse(liveProfile(await accounts.register(input)))); return;

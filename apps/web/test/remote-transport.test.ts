@@ -22,6 +22,11 @@ it('creates the original room entry through authenticated HTTP and never sends a
   expect(await createRemoteRoom(current, '今夜')).toMatchObject({ viewer: 'storyteller', demo: false, id: '123456' });
 });
 
+it('reports a misrouted API as a proxy problem instead of a schema error', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('<!doctype html><div id="root"></div>', { status: 200, headers: { 'Content-Type': 'text/html' } })));
+  await expect(remoteLogin('player1')).rejects.toThrow(/非 JSON 响应（HTTP 200，text\/html）/);
+});
+
 it('refuses a saved room when the Cookie belongs to another account', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...profile, id: 'demo-player1', username: 'player1' }))));
   const cached: RoomEntry = { id: room.id, title: room.title, viewer: 'storyteller', demo: false, mode: 'created', profile: localProfile };

@@ -9,10 +9,17 @@ export async function http<T>(path: string, body?: unknown, method = body === un
     method, credentials: 'include', headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const data: unknown = await response.json().catch(() => null);
+  const text = await response.text();
+  let data: unknown = null;
+  try { data = text ? JSON.parse(text) : null; } catch { /* non-JSON bodies are reported below */ }
   if (!response.ok) {
     const error = data && typeof data === 'object' && 'error' in data ? data.error : null;
     throw new HttpFailure(error && typeof error === 'object' && 'message' in error ? String(error.message) : `请求失败（${response.status}），请重试。`, response.status);
+  }
+  if (data === null) {
+    const type = response.headers.get('content-type') ?? '无 Content-Type';
+    const redirected = response.redirected ? `，已被重定向到 ${response.url}` : '';
+    throw new HttpFailure(`服务端返回了非 JSON 响应（HTTP ${response.status}，${type}${redirected}）。请确认 /api 已由反向代理转发到后端。`, response.status);
   }
   return data as T;
 }
