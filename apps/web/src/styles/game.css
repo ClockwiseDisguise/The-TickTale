@@ -2367,4 +2367,4 @@
     transition:none
   }
 }
-.remote-game-notice{flex-shrink:0;padding:10px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:6px;background:var(--surface-soft);color:var(--text);overflow-wrap:anywhere}
+.remote-game-notice{position:fixed;bottom:24px;left:50%;z-index:60;transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:var(--surface-soft);color:var(--text);font-size:.875rem;line-height:1.5;text-align:center;overflow-wrap:anywhere;box-shadow:0 8px 24px #070d1647;pointer-events:none}

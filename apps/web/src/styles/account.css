@@ -59,7 +59,7 @@
 .auth-privacy { color:var(--muted); font-size: 0.75rem; text-align: center; margin-top: 1.6rem; line-height: 1.8; }
 .auth-scene--register { grid-template-columns: 40% 60%; }
 .auth-scene--register .auth-content { padding: 28px 6%; }
-.auth-scene--register .auth-form-wrap { max-width: 500px; }
+.auth-scene--register .auth-form-wrap { max-width: 600px; }
 .auth-scene--register .auth-form-wrap > .back-link { margin-bottom: 1rem; }
 .auth-scene--register .auth-title { font-size: 1.75rem; }
 .auth-scene--register .auth-mode { margin: .7rem 0 .85rem; }
