@@ -851,3 +851,17 @@ main 推送（合并后）：
 | 持久化 | `packages/persistence` |
 | 前端 | `apps/web` |
 | 服务端组合根 | `apps/server` |
+
+### 2026-11-05 联机个人主页与账号资料编辑
+
+**改动**
+
+- **资料契约**：`packages/protocol/src/dto/live-account.ts` 的联机资料新增 `email` 与 `avatar`（可空）；`packages/protocol/src/rest/live-auth.ts` 新增 `updateDisplayNameRequestSchema` / `updateAvatarRequestSchema`，继续以 `live*` 前缀导出，不影响正式账号契约。
+- **联机接口**：`apps/server/src/http.ts` 增加 `PATCH /api/accounts/me` 与 `POST /api/accounts/me/avatar`，分别复用 `AccountService.updateDisplayName` / `updateAvatar` 的规范化与文件头校验；头像请求体上限单独放宽到 3MB，稳定错误码 `invalid-display-name` / `invalid-avatar` 已补中文文案。
+- **个人主页**：`apps/web/src/features/account/ProfilePage.tsx` 同时服务本地与联机资料。联机模式通过 `remoteTransport.updateProfile` 写回昵称与裁剪后的头像，并刷新会话缓存；邮箱脱敏展示。对局回顾与胜率统计在联机模式显示明确的占位 UI，本地演示保持原有记录、筛选和统计。
+- **测试**：协议层覆盖新请求 schema 与非法头像；服务端集成测试覆盖改名、头像上传、白昵称、损坏 PNG 和未登录拒绝；Web 覆盖远端资料页渲染、昵称保存与两个占位页签。
+
+**已知限制**
+
+- 联机服务没有对局历史查询接口，个人主页无法展示真实联机记录；占位 UI 不伪造数据（与「live 模式不落战绩」一致）。
+- 联机 demo 的昵称和头像写入进程内存账号仓库，服务重启后回归种子资料。正式账号服务（`apps/server/src/main.ts`）可用 `TICKTALE_STORAGE=pglite` 与 `TICKTALE_PGLITE_DATA_DIR` 持久化资料；该配置不作用于 `pnpm dev:demo` 的 live 宿主。

@@ -5,7 +5,7 @@ it('rejects version 1 envelopes before sending the new strict storyteller contro
   expect(protocol.liveClientMessageSchema.safeParse({ version: 1, kind: 'request', requestId: 'old-client', type: 'session.get', payload: { roomId: 'room' } }).success).toBe(false);
 });
 
-const profile = { id: 'account-1', username: 'alice', displayName: '爱丽丝', createdAt: 1000 };
+const profile = { id: 'account-1', username: 'alice', email: 'alice@qq.com', displayName: '爱丽丝', avatar: null, createdAt: 1000 };
 const room = {
   id: 'room-1', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storytellerId: 'account-1',
   seatCount: 2, memberLimit: 4, spectatorVisibility: 'public', version: 0, createdAt: 1000, updatedAt: 1000,
@@ -21,12 +21,16 @@ describe('account contracts', () => {
     expect(protocol.liveRegisterRequestSchema.parse(input)).toEqual(input);
     expect(protocol.liveLoginRequestSchema.parse({ username: 'alice', password: 'legacy' })).toEqual({ username: 'alice', password: 'legacy' });
     expect(protocol.updateDisplayNameRequestSchema.parse({ displayName: '新昵称' })).toEqual({ displayName: '新昵称' });
+    expect(protocol.liveUpdateDisplayNameRequestSchema.parse({ displayName: '新昵称' })).toEqual({ displayName: '新昵称' });
+    expect(protocol.liveUpdateAvatarRequestSchema.parse({ avatar: 'data:image/png;base64,iVBORw0KGgo=' })).toEqual({ avatar: 'data:image/png;base64,iVBORw0KGgo=' });
   });
 
   it('rejects forged identity fields and unbounded credentials', () => {
     expect(protocol.liveRegisterRequestSchema.safeParse({ username: 'alice', displayName: '爱丽丝', password: 'password', id: 'admin' }).success).toBe(false);
     expect(protocol.liveLoginRequestSchema.safeParse({ username: 'alice', password: 'a'.repeat(257) }).success).toBe(false);
     expect(protocol.updateDisplayNameRequestSchema.safeParse({ id: 'victim', displayName: '改名' }).success).toBe(false);
+    expect(protocol.liveUpdateAvatarRequestSchema.safeParse({ avatar: 'data:image/svg+xml;base64,PHN2Zz4=' }).success).toBe(false);
+    expect(protocol.liveUpdateAvatarRequestSchema.safeParse({ avatar: 'not-a-data-url' }).success).toBe(false);
   });
 
   it('only accepts public profile fields and excludes bearer tokens from JSON login responses', () => {

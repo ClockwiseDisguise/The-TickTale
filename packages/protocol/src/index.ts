@@ -63,10 +63,14 @@ export type {
 } from './dto/live-room.js';
 export {
   registerRequestSchema as liveRegisterRequestSchema, loginRequestSchema as liveLoginRequestSchema,
+  updateDisplayNameRequestSchema as liveUpdateDisplayNameRequestSchema, updateAvatarRequestSchema as liveUpdateAvatarRequestSchema,
   registerResponseSchema as liveRegisterResponseSchema, currentAccountResponseSchema as liveCurrentAccountResponseSchema,
   loginResponseSchema as liveLoginResponseSchema,
 } from './rest/live-auth.js';
-export type { RegisterRequest as LiveRegisterRequest, LoginRequest as LiveLoginRequest, LoginResponse as LiveLoginResponse } from './rest/live-auth.js';
+export type {
+  RegisterRequest as LiveRegisterRequest, LoginRequest as LiveLoginRequest, LoginResponse as LiveLoginResponse,
+  UpdateDisplayNameRequest as LiveUpdateDisplayNameRequest, UpdateAvatarRequest as LiveUpdateAvatarRequest,
+} from './rest/live-auth.js';
 export {
   createRoomRequestSchema as liveCreateRoomRequestSchema, roomRequestSchema as liveRoomRequestSchema,
   sitRequestSchema as liveSitRequestSchema, memberRequestSchema as liveMemberRequestSchema,

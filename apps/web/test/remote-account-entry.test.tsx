@@ -7,7 +7,7 @@ import { SESSION_KEY } from '../src/features/account/demoTransport';
 import { App } from '../src/app/App';
 
 vi.mock('../src/features/game/GameRoom', () => ({ GameRoom: ({ room, onLeave }: { room: RoomEntry; onLeave: () => void }) => <main><h1>原对局页面 · {room.viewer}</h1><button onClick={onLeave}>返回大厅</button></main> }));
-const profile = { id: 'demo-player2', username: 'player2', displayName: '玩家2', createdAt: 1 };
+const profile = { id: 'demo-player2', username: 'player2', email: 'player2@demo.invalid', displayName: '玩家2', avatar: null, createdAt: 1 };
 const room = {
   id: '123456', title: '原界面联机', status: 'lobby', hostId: 'demo-traveler', storytellerId: 'demo-traveler',
   seatCount: 5, memberLimit: 12, spectatorVisibility: 'public', version: 1, createdAt: 1, updatedAt: 1,
@@ -110,7 +110,7 @@ it('collects a real email for account registration and forwards it without captc
 });
 
 it('validates the Cookie before restoring a remote room and never trusts a cached storyteller claim', async () => {
-  const cachedProfile = { ...profile, email: '', source: 'remote' };
+  const cachedProfile = { ...profile, email: '', avatar: undefined, source: 'remote' };
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: cachedProfile, expiresAt: Date.now() + 60000 }));
   sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ id: room.id, title: room.title, viewer: 'storyteller', profile: cachedProfile, demo: false, mode: 'joined' }));
   history.replaceState({}, '', '#room/123456');
@@ -127,7 +127,7 @@ it('validates the Cookie before restoring a remote room and never trusts a cache
 });
 
 it('shows the original recovery gate when the saved room is no longer available', async () => {
-  const cachedProfile = { ...profile, email: '', source: 'remote' };
+  const cachedProfile = { ...profile, email: '', avatar: undefined, source: 'remote' };
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: cachedProfile, expiresAt: Date.now() + 60000 }));
   sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ id: room.id, title: room.title, viewer: 'storyteller', profile: cachedProfile, demo: false, mode: 'joined' }));
   history.replaceState({}, '', '#room/123456');
@@ -141,7 +141,7 @@ it('shows the original recovery gate when the saved room is no longer available'
 });
 
 it('returns to login when restoring a room finds the session no longer valid', async () => {
-  const cachedProfile = { ...profile, email: '', source: 'remote' };
+  const cachedProfile = { ...profile, email: '', avatar: undefined, source: 'remote' };
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: cachedProfile, expiresAt: Date.now() + 60000 }));
   sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ id: room.id, title: room.title, viewer: 'storyteller', profile: cachedProfile, demo: false, mode: 'joined' }));
   history.replaceState({}, '', '#room/123456');
@@ -150,4 +150,39 @@ it('returns to login when restoring a room finds the session no longer valid', a
   await screen.findByRole('heading', { name: '欢迎回到钟楼' });
   expect(screen.getByRole('alert').textContent).toContain('登录已失效');
   expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
+});
+
+it('shows the remote account profile, edits the nickname, and keeps history/statistics as placeholders', async () => {
+  const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/auth/login') return new Response(JSON.stringify({ profile, expiresAt: Date.now() + 60000 }));
+    if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
+    if (path === '/api/accounts/me') {
+      expect(init?.method).toBe('PATCH');
+      expect(JSON.parse(String(init?.body))).toEqual({ displayName: '新玩家2' });
+      return new Response(JSON.stringify({ ...profile, displayName: '新玩家2' }));
+    }
+    throw new Error(`Unexpected endpoint ${path}`);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: '玩家 2' }));
+  await screen.findByText('欢迎回来，玩家2');
+  fireEvent.click(screen.getByRole('button', { name: '玩家2，个人菜单' }));
+  fireEvent.click(screen.getByRole('button', { name: '个人主页' }));
+
+  await screen.findByRole('heading', { name: '个人主页' });
+  expect(await screen.findByText('p***@demo.invalid')).toBeTruthy();
+  expect((await screen.findAllByText('player2')).length).toBeGreaterThan(0);
+  expect((await screen.findAllByText('玩家2')).length).toBeGreaterThan(0);
+
+  fireEvent.click(screen.getByRole('button', { name: '编辑昵称' }));
+  fireEvent.change(screen.getByLabelText('新昵称'), { target: { value: '新玩家2' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  await waitFor(() => expect(screen.getAllByText('新玩家2').length).toBeGreaterThan(0));
+
+  fireEvent.click(screen.getByRole('tab', { name: '对局回顾' }));
+  expect(await screen.findByText('联机对局回顾即将开放')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: '胜率统计' }));
+  expect(await screen.findByText('对局统计即将开放')).toBeTruthy();
+  expect(screen.getByText('总对局数')).toBeTruthy();
 });

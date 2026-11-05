@@ -10,7 +10,7 @@
 
 共享契约：`packages/protocol/src/dto/live.ts`，类型从 protocol 主出口导出。角色 id 统一后端小写，icon 单独提供以兼容现有资产。房间状态扩展 `starting | in-game | finished`。WS 原信封版本保持 1，新增消息族是兼容扩展。
 
-HTTP：`POST /api/auth/register` 原 registerRequest；`POST /api/auth/login` 原 loginRequest（新增可选 `browserId`：同一浏览器标签页组共享的登录来源标识；提供时最新浏览器顶替其他浏览器的旧会话，同浏览器多标签页继续有效），JSON 原 loginResponse，令牌只进 HttpOnly SameSite Cookie；被顶替的旧 Cookie 调用受保护接口返回 401 `session-replaced`，前端在下一次请求被拒时回到登录页显示提示（无定时校验；WebSocket 每次请求与房间刷新都复核 Cookie，失效时以 1008 关闭，前端再用一次请求确认原因）；`GET /api/auth/me` 返回资料；`POST /api/auth/logout`；`POST /api/rooms` 创建；`GET /api/rooms` 列表；`POST /api/rooms/:id/join`；`GET /api/rooms/:id`。房间密钥和邮件不在此最小在线 demo 表单里冒充可用功能。
+HTTP：`POST /api/auth/register` 原 registerRequest；`POST /api/auth/login` 原 loginRequest（新增可选 `browserId`：同一浏览器标签页组共享的登录来源标识；提供时最新浏览器顶替其他浏览器的旧会话，同浏览器多标签页继续有效），JSON 原 loginResponse，令牌只进 HttpOnly SameSite Cookie；被顶替的旧 Cookie 调用受保护接口返回 401 `session-replaced`，前端在下一次请求被拒时回到登录页显示提示（无定时校验；WebSocket 每次请求与房间刷新都复核 Cookie，失效时以 1008 关闭，前端再用一次请求确认原因）；`GET /api/auth/me` 返回资料（`id / username / email / displayName / avatar / createdAt`，`avatar` 可为 `null`）；`PATCH /api/accounts/me` 以 `{ displayName }` 修改昵称（规范化后 1–24 个可见字符，否则 `invalid-display-name`）；`POST /api/accounts/me/avatar` 以 `{ avatar }` 上传 JPG/PNG/GIF/WebP Data URL（解码上限 2MB，校验文件头，否则 `invalid-avatar`；请求体上限 3MB）；`POST /api/auth/logout`；`POST /api/rooms` 创建；`GET /api/rooms` 列表；`POST /api/rooms/:id/join`；`GET /api/rooms/:id`。房间密钥和邮件不在此最小在线 demo 表单里冒充可用功能。
 
 WS `/ws`：原有 room.* 请求，另增 `session.get`, `game.start`, `game.command`, `decision.answer`, `vote.set`, `vote.advance`。载荷见 liveRequestPayloadSchemas。写游戏请求先回应 `{accepted:true}`，命令完成/决策挂起后经 `session.updated` 发送 LiveSnapshotDto；失败经本人 game.error 展示。客户端发送 session.get 即订阅该房间；断线重连重新认证和发送 session.get，得到包含全部本人可见日志及待决策的完整快照。服务端逐连接过滤，不广播同一份真相。requestId 去重并检查同 id 不同载荷，防止重复命令。
 
@@ -37,3 +37,7 @@ remoteAdapter 仅把服务器 DTO 映射为既有 RoomSnapshot，并维护尚未
 白天的 chat/nominations/debate/vote/execution/complete 是 room 会话状态。提名先由 core 校验资格，保存会话中的待投票提名，结束对话后才提交核心 nominate 命令并开票；并行提名被拒绝。阶段期限由服务器维护，支持最后提名、延长公聊、计票和独立处决。恢复房间前校验 Cookie 与成员身份，不信任本地说书人声明。
 
 最新验收：878 项测试通过、1 项外部 Redis 测试按原配置跳过；九包类型检查与生产构建通过。浏览器实测原登录→大厅→身份选择→加入真实五人房间→随机预设→原分发弹窗→三伪装选择→原两人一角色卡候选联动及发送→黎明确认进入白天。真实 HTTP+WS 整局还覆盖提名对话、投票、独立处决获胜、重连与越权拒绝。
+
+## 个人主页（2026-11-05）
+
+在线模式复用原 `ProfilePage`。个人信息页读取联机资料；昵称经 `PATCH /api/accounts/me`、头像经 `POST /api/accounts/me/avatar` 写回，成功后同步刷新会话缓存中的资料。头像仍在前端裁剪后以 Data URL 上传，服务端做体积与文件头校验。邮箱只做脱敏展示。联机对局回顾与胜率统计保留占位 UI，不伪造记录；本地演示继续展示原记录与统计。

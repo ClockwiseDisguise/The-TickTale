@@ -25,10 +25,21 @@ function browserScopedId(): string | undefined {
 }
 
 export function remoteProfile(profile: LiveAccountProfileDto): UserProfile {
-  return { id: profile.id, username: profile.username, displayName: profile.displayName, createdAt: profile.createdAt, email: '', source: 'remote' };
+  return {
+    id: profile.id, username: profile.username, displayName: profile.displayName,
+    email: profile.email, avatar: profile.avatar ?? undefined, createdAt: profile.createdAt, source: 'remote',
+  };
 }
 export async function remoteCurrentProfile(): Promise<UserProfile> {
   return remoteProfile(liveAccountProfileSchema.parse(await http('/auth/me')));
+}
+export async function remoteUpdateProfile(profile: UserProfile, patch: { displayName?: string; avatar?: string }): Promise<UserProfile> {
+  const updated = patch.avatar === undefined
+    ? await http('/accounts/me', { displayName: patch.displayName }, 'PATCH')
+    : await http('/accounts/me/avatar', { avatar: patch.avatar });
+  const next = remoteProfile(liveAccountProfileSchema.parse(updated));
+  if (next.id !== profile.id) throw new HttpFailure('登录账号已变化，请重新登录', 401);
+  return next;
 }
 export async function remoteLogin(username: string, password = REMOTE_DEMO_PASSWORD): Promise<UserProfile> {
   const browserId = browserScopedId();

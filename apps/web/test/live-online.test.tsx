@@ -10,7 +10,7 @@ import { logText, memberRoleLabels, ringSnapshot } from '../src/features/live/li
 import { LiveRoom } from '../src/features/live/LiveRoom';
 
 afterEach(() => { setUnauthorizedHandler(null); cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
-const profile = { id: 'host', username: 'host', displayName: '说书人', createdAt: 1 };
+const profile = { id: 'host', username: 'host', email: 'host@demo.invalid', displayName: '说书人', avatar: null, createdAt: 1 };
 const snapshot: LiveSnapshotDto = {
   room: { id: 'live-room', title: '五人测试', status: 'in-game', hostId: 'host', storytellerId: 'host', seatCount: 5, memberLimit: 6, spectatorVisibility: 'public', version: 1, createdAt: 1, updatedAt: 1,
     members: [profile, { ...profile, id: 'p1', displayName: '一号' }, { ...profile, id: 'p2', displayName: '二号' }].map((profile, index) => ({ accountId: profile.id, displayName: profile.displayName, seat: index || null, joinedAt: 1 })) },

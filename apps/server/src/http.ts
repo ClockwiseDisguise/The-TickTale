@@ -1,9 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { AccountId } from '@ticktale/core';
 import type { AccountService, SessionService } from '@ticktale/accounts';
 import { publicError, sameOrigin, type LiveApplication } from '@ticktale/communication';
 import {
   liveAccountProfileSchema as accountProfileSchema, liveCreateRoomRequestSchema as createRoomRequestSchema, liveListRoomsResponseSchema as listRoomsResponseSchema, liveLoginRequestSchema as loginRequestSchema, liveLoginResponseSchema as loginResponseSchema,
   logoutResponseSchema, liveRegisterRequestSchema as registerRequestSchema, liveRegisterResponseSchema as registerResponseSchema, liveRoomRequestSchema as roomRequestSchema, liveRoomViewSchema as roomViewSchema, PROTOCOL_VERSION,
+  liveUpdateAvatarRequestSchema as updateAvatarRequestSchema, liveUpdateDisplayNameRequestSchema as updateDisplayNameRequestSchema,
   type LiveAccountProfileDto as AccountProfileDto,
 } from '@ticktale/protocol';
 import { randomUUID } from 'node:crypto';
@@ -12,6 +14,8 @@ import { liveProfile } from './live-profile.js';
 
 /** 演示期间临时关闭注册；注册实现保留，恢复时改为 true。 */
 const REGISTRATION_OPEN = false;
+const BODY_LIMIT_BYTES = 16 * 1024;
+const AVATAR_BODY_LIMIT_BYTES = 3 * 1024 * 1024;
 interface Schema<T> { parse(value: unknown): T }
 export interface HttpOptions { readonly secureCookies?: boolean; readonly allowedOrigins?: readonly string[] }
 
@@ -54,6 +58,18 @@ export function createHttpHandler(app: LiveApplication, accounts: AccountService
       }
       if (method === 'GET' && url.pathname === '/api/auth/me') {
         json(response, 200, accountProfileSchema.parse(await actor(request))); return;
+      }
+      if (method === 'PATCH' && url.pathname === '/api/accounts/me') {
+        const profile = await actor(request);
+        const payload = await parseBody(request, updateDisplayNameRequestSchema);
+        const updated = await accounts.updateDisplayName(profile.id as AccountId, payload.displayName);
+        json(response, 200, accountProfileSchema.parse(liveProfile(updated))); return;
+      }
+      if (method === 'POST' && url.pathname === '/api/accounts/me/avatar') {
+        const profile = await actor(request);
+        const payload = await parseBody(request, updateAvatarRequestSchema, AVATAR_BODY_LIMIT_BYTES);
+        const updated = await accounts.updateAvatar(profile.id as AccountId, payload.avatar);
+        json(response, 200, accountProfileSchema.parse(liveProfile(updated))); return;
       }
       if (method === 'POST' && url.pathname === '/api/auth/logout') {
         await emptyBody(request);
@@ -102,22 +118,22 @@ function json(response: ServerResponse, status: number, value: unknown): void {
 function parseInput<T>(schema: Schema<T>, input: unknown): T {
   try { return schema.parse(input); } catch { throw { code: 'invalid-request' }; }
 }
-async function parseBody<T>(request: IncomingMessage, schema: Schema<T>): Promise<T> {
+async function parseBody<T>(request: IncomingMessage, schema: Schema<T>, limit = BODY_LIMIT_BYTES): Promise<T> {
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) throw { code: 'invalid-request' };
-  return parseInput(schema, await readBody(request));
+  return parseInput(schema, await readBody(request, limit));
 }
 async function emptyBody(request: IncomingMessage): Promise<void> {
-  const input = await readBody(request);
+  const input = await readBody(request, BODY_LIMIT_BYTES);
   if (input !== undefined && (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length)) throw { code: 'invalid-request' };
 }
-function readBody(request: IncomingMessage): Promise<unknown> {
+function readBody(request: IncomingMessage, limit: number): Promise<unknown> {
   return new Promise((resolve, reject) => {
     let length = 0;
     const chunks: Buffer[] = [];
     let rejected = false;
     request.on('data', (chunk: Buffer) => {
       length += chunk.length;
-      if (length > 16 * 1024) {
+      if (length > limit) {
         if (!rejected) { rejected = true; chunks.length = 0; reject({ code: 'invalid-request', status: 413 }); }
       } else if (!rejected) chunks.push(chunk);
     });

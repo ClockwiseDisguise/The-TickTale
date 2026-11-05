@@ -5,6 +5,7 @@ const messages: Partial<Record<ApiErrorCode, string>> = {
   forbidden: '没有权限执行此操作', 'rate-limited': '操作过于频繁，请稍后再试', 'invalid-credentials': '用户名或密码错误',
   'invalid-username': '用户名须为 3 至 32 位小写字母、数字或下划线，以字母开头',
   'invalid-display-name': '昵称格式无效', 'invalid-password': '密码须为 15 至 128 位',
+  'invalid-avatar': '头像格式或大小无效',
   'username-taken': '用户名已被使用', 'account-unavailable': '账号不可用',
   'invalid-email': '邮箱格式或服务商无效', 'email-taken': '邮箱已被使用',
   'room-not-found': '房间不存在', 'room-closed': '房间当前不允许此操作', 'not-member': '请先加入房间',

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { avatarDataUrlSchema } from '../dto/account.js';
 import { accountProfileSchema } from '../dto/live-account.js';
 import { timestampSchema } from '../schemas/common.js';
 
@@ -13,6 +14,7 @@ const browserIdInput = z.string().min(16).max(128).regex(/^[A-Za-z0-9_-]+$/);
 export const registerRequestSchema = z.strictObject({ username: usernameInput, email: emailInput, displayName: displayNameInput, password: passwordInput });
 export const loginRequestSchema = z.strictObject({ username: usernameInput, password: passwordInput, browserId: browserIdInput.optional() });
 export const updateDisplayNameRequestSchema = z.strictObject({ displayName: displayNameInput });
+export const updateAvatarRequestSchema = z.strictObject({ avatar: avatarDataUrlSchema });
 export const registerResponseSchema = accountProfileSchema;
 export const currentAccountResponseSchema = accountProfileSchema;
 /** 原始令牌由 HTTP 宿主写入安全 Cookie，JSON 响应只带资料与过期时间。 */
@@ -23,3 +25,4 @@ export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type LoginResponse = z.infer<typeof loginResponseSchema>;
 export type UpdateDisplayNameRequest = z.infer<typeof updateDisplayNameRequestSchema>;
+export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, LogOut, ShieldCheck } from 'lucide-react';
-import { AppHeader, Avatar, Modal, useToast } from '../../shared/ui';
+import { AppHeader, Modal, useToast } from '../../shared/ui';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
 import { setAuthNotice } from '../../shared/authNotice';
 import { readAuthorizedRoom, readSessionProfile } from '../../shared/session';
@@ -11,7 +11,7 @@ import { browserStorage, createDemoTransport, DEMO_ROOM, PENDING_KEY, SESSION_DA
 import type { PendingVerification } from './demoTransport';
 import { ProfilePage } from './ProfilePage';
 import { IdentityPage, LobbyHome, RoomForm } from '../lobby/LobbyPages';
-import { checkRemoteRoom, remoteCurrentProfile, remoteLogin, remoteLogout } from './remoteTransport';
+import { checkRemoteRoom, remoteCurrentProfile, remoteLogin, remoteLogout, remoteUpdateProfile } from './remoteTransport';
 import { HttpFailure } from '../live/client';
 import '../../styles/account.css';
 
@@ -132,7 +132,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
       {page === 'lobby' && <LobbyHome profile={profile} onNavigate={navigate} onPreview={preview} activeRoom={activeRoom} onResume={resume} notify={notify} />}
       {page === 'identity' && <IdentityPage onNavigate={navigate} />}
       {(page === 'create' || page === 'join') && <RoomForm key={page} creating={page === 'create'} profile={profile} service={service} onNavigate={navigate} onEnterRoom={enterRoom} onResume={resume} notify={notify} />}
-      {page === 'profile' && (profile.source === 'remote' ? <main className="account-main profile-page"><button className="back-link" type="button" onClick={() => navigate('lobby')}>返回大厅</button><div className="profile-heading"><h1>个人主页</h1>{activeRoom && <button className="button button--secondary" type="button" onClick={resume}>返回房间<ArrowRight size={16} /></button>}</div><div className="profile-info-layout"><aside className="profile-avatar-card panel"><Avatar profile={profile} size={110} /><h2>{profile.displayName}</h2><span className="muted">@{profile.username}</span></aside><section className="profile-details panel"><h2>联机演示账号</h2><dl className="profile-data"><div><dt>用户名</dt><dd>{profile.username}</dd></div><div><dt>昵称</dt><dd>{profile.displayName}</dd></div></dl><p className="muted">邮箱、头像编辑和历史战绩暂未接入。本次对局可从大厅返回房间继续。</p></section></div></main> : <ProfilePage profile={profile} service={service} onUpdate={updateProfile} onHome={() => navigate('lobby')} activeRoom={activeRoom} onResume={resume} notify={notify} />)}
+      {page === 'profile' && <ProfilePage profile={profile} remote={profile.source === 'remote'} transport={profile.source === 'remote' ? { updateProfile: remoteUpdateProfile } : service} onUpdate={updateProfile} onHome={() => navigate('lobby')} activeRoom={activeRoom} onResume={resume} notify={notify} />}
     </> : null}
     {resumePrompt && activeRoom && <Modal title="你的故事还未结束" onClose={() => { setResumePrompt(false); setPendingPreview(null); if (page === 'identity') navigate('lobby'); }} dismissible={!leaving} footer={<><button type="button" className="button button--ghost" disabled={leaving} onClick={() => void abandon()}>{leaving ? '正在退出…' : activeRoom.demo ? '放弃并继续' : '留在大厅'}</button><button type="button" className="button button--primary" disabled={leaving} onClick={resume}>返回对局<ArrowRight size={16} /></button></>}><p>您有一个未结束的对局，是否返回？</p><p className="muted">{activeRoom.title} · 房间 {activeRoom.id}</p><p className="muted">{activeRoom.demo ? '放弃后将退出原房间。你创建的演示房间也会关闭。' : '返回大厅会保留成员身份，重新进入时恢复服务器中的对局。'}</p></Modal>}
     {logoutStep > 0 && <Modal title={logoutStep === 2 ? '确认离开未结束的对局？' : '确认退出登录？'} onClose={() => setLogoutStep(0)} footer={<><button type="button" className="button button--ghost" onClick={() => setLogoutStep(0)}>取消</button><button type="button" className="button button--danger" onClick={() => activeRoom && logoutStep === 1 ? setLogoutStep(2) : logout()}><LogOut size={16} />确认</button></>}><p>{logoutStep === 2 ? '您正在游戏中，离开将视为断线。确认离开？' : '退出后，你可以随时重新登录钟楼。'}</p></Modal>}
