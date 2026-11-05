@@ -15,13 +15,14 @@ export interface Nomination { actorId: string; targetId: string; order: string[]
 export interface VoteResult { actorId?: string; targetId: string; votes: number; ballots?: Record<string, boolean> }
 export interface SpecialDecision { id: string; kind: 'declaration' | 'visit' | 'special'; actorId: string; roleId: string; text: string; targetIds: string[]; matches?: boolean; reply?: string }
 export interface SelfRole { roleId: string; abilityRoleId?: string; faction: Faction; remaining?: number; evilInfo?: string[] }
+export interface RoomMember { id: string; name: string; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
 export interface GameSnapshot {
   remote?: { connection: 'connecting' | 'connected' | 'disconnected'; busy: boolean; error?: string; enabledRoleIds: string[] };
   grimoire?: Grimoire;
   spyLogRound?: number;
   nightInformation?: NightInformation[];
   viewer: RoomEntry['viewer']; phase: Phase; dayStage: DayStage; round: number; scriptId: string; seats: Seat[]; selfSeatId?: string;
-  unseatedPlayers?: { id: string; name: string }[];
+  roomMembers?: RoomMember[];
   times: Record<'night' | 'chat' | 'nomination' | 'debate' | 'vote', number>; deadline?: number; paused: boolean; startedAt: number;
   checklist: { text: string; done: boolean }[]; distribution?: { current: Distribution; target: Distribution }; godfather: number;
   myRole?: SelfRole; myAction?: NightAction; ownLogs: GameLog[]; logs: GameLog[]; messages: ChatMessage[];

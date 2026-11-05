@@ -215,6 +215,58 @@
 .game-panel-body>.game-panel-body{
   padding:0
 }
+.member-roster{
+  list-style:none;
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  margin:0;
+  padding:0
+}
+.member-roster>li{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px 0;
+  border-bottom:1px solid var(--line)
+}
+.member-roster>li:last-child{
+  border-bottom:0
+}
+.member-roster__identity{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  min-width:0
+}
+.member-roster__name{
+  overflow-wrap:anywhere
+}
+.member-roster__name em{
+  margin-left:4px;
+  color:var(--muted);
+  font-style:normal;
+  font-size:0.8125rem
+}
+.member-roster__row--self .member-roster__name{
+  color:var(--gold)
+}
+.member-roster__badges{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap
+}
+.member-roster__badges .muted{
+  font-size:0.8125rem;
+  line-height:1.4
+}
+.member-roster__actions{
+  display:flex;
+  gap:8px;
+  flex-shrink:0
+}
 .game-stack{
   display:flex;
   flex-direction:column;

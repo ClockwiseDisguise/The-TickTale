@@ -83,14 +83,35 @@ it('previews three bluffs locally, then sends role ids only when resolved', asyn
   transport.status('disconnected');expect(()=>adapter.dispatch({type:'resolve'})).toThrow();
 });
 
-it('projects waiting members and lets the storyteller seat one before the game starts', async()=>{
+it('projects all room members to every viewer and lets the storyteller seat one before the game starts', async()=>{
   const adapter=start();const snapshot=live();snapshot.game=null;snapshot.room.status='lobby';
   snapshot.room.members=snapshot.room.members.map(member=>member.accountId==='p2'?{...member,seat:null}:member);
   snapshot.room.members.push({accountId:'late',displayName:'迟到玩家',seat:null,joinedAt:1});
   transport.receive(snapshot);
-  expect(adapter.getSnapshot()).toMatchObject({unseatedPlayers:[{id:'p2',name:'玩家2'},{id:'late',name:'迟到玩家'}]});
+  expect(adapter.getSnapshot().roomMembers).toEqual([
+    {id:'host',name:'说书人',seat:null,host:true,storyteller:true,self:true},
+    {id:'p1',name:'玩家1',seat:1,host:false,storyteller:false,self:false},
+    {id:'p2',name:'玩家2',seat:null,host:false,storyteller:false,self:false},
+    {id:'p3',name:'玩家3',seat:3,host:false,storyteller:false,self:false},
+    {id:'p4',name:'玩家4',seat:4,host:false,storyteller:false,self:false},
+    {id:'p5',name:'玩家5',seat:5,host:false,storyteller:false,self:false},
+    {id:'late',name:'迟到玩家',seat:null,host:false,storyteller:false,self:false},
+  ]);
   await adapter.dispatch({type:'assignSeat',id:'late',value:2});
   expect(transport.request).toHaveBeenLastCalledWith({type:'room.assignSeat',payload:{roomId:room.id,targetId:'late',seat:2}});
+  const player=start(true);transport.receive(snapshot);
+  expect(player.getSnapshot().roomMembers?.find(member=>member.self)).toMatchObject({id:'p1',seat:1});
+});
+
+it('lets only the room host kick a member while the room is in the lobby', async()=>{
+  const adapter=start();const snapshot=live();snapshot.game=null;snapshot.room.status='lobby';transport.receive(snapshot);
+  await adapter.dispatch({type:'kick',id:'p3'});
+  expect(transport.request).toHaveBeenLastCalledWith({type:'room.kick',payload:{roomId:room.id,targetId:'p3'}});
+  expect(()=>adapter.dispatch({type:'kick',id:'host'})).toThrow('不能移出自己');
+  transport.receive(live());
+  expect(()=>adapter.dispatch({type:'kick',id:'p2'})).toThrow('对局开始后不能移出成员');
+  const player=start(true);transport.receive(live());
+  expect(()=>player.dispatch({type:'kick',id:'p2'})).toThrow('仅房主可以移出成员');
 });
 
 it('keeps presets as local setup drafts and distributes the five enabled roles through game.start', async()=>{

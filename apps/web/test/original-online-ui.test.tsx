@@ -6,7 +6,7 @@ import { MyRolePanel } from '../src/features/game/GamePanels';
 import { VotingPanel } from '../src/features/game/VotingPanel';
 import { DirectTargetAction } from '../src/features/game/night/DirectTargetAction';
 import { createDemoAdapter } from '../src/features/game/demoAdapter';
-import type { GameAdapter, NightAction, StorytellerSnapshot } from '../src/features/game/model';
+import type { GameAdapter, NightAction, RoomMember, StorytellerSnapshot } from '../src/features/game/model';
 import type { RoomEntry } from '../src/shared/types';
 
 const mocks = vi.hoisted(() => ({ remote: vi.fn(), notify: vi.fn() }));
@@ -39,7 +39,7 @@ it('mounts the original remote workbench tabs, queue and three-token card with l
   mocks.remote.mockReturnValue(adapter);
   render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
   expect(mocks.remote).toHaveBeenCalledWith(room);
-  for (const name of ['对局状态', '剧本信息', '对局设置', '能力决策', '全局日志', '聊天室']) expect(screen.getByRole('tab', { name })).toBeTruthy();
+  for (const name of ['对局状态', '房间成员', '剧本信息', '对局设置', '能力决策', '全局日志', '聊天室']) expect(screen.getByRole('tab', { name })).toBeTruthy();
   fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
   expect(screen.getByText('夜晚行动队列')).toBeTruthy();
   expect(document.querySelectorAll('.pair-information-action .information-slot')).toHaveLength(3);
@@ -79,15 +79,64 @@ it('allows an unseated online member to sit and follows the server viewer after 
   expect(document.querySelector('.identity-badge')?.textContent).toBe('玩家');
 });
 
-it('lets the storyteller seat a waiting member from an empty seat before the game starts', () => {
+function setupMembers(): RoomMember[] {
+  return [
+    { id: 'online-host', name: '旅人', seat: null, host: true, storyteller: true, self: true },
+    { id: 'p2', name: '玩家2', seat: 2, host: false, storyteller: false, self: false },
+    { id: 'late', name: '迟到玩家', seat: null, host: false, storyteller: false, self: false },
+  ];
+}
+function setupSnapshot(members = setupMembers()) {
   const base = hostSnapshot();
-  const snapshot = { ...base, phase: 'setup' as const, seats: base.seats.map((seat, index) => index === 1 ? { ...seat, playerId: undefined, name: undefined } : seat), unseatedPlayers: [{ id: 'late', name: '迟到玩家' }] };
+  return { ...base, phase: 'setup' as const, roomMembers: members, seats: base.seats.map((seat, index) => index === 2 ? { ...seat, playerId: undefined, name: undefined } : seat) };
+}
+function mountOnline(snapshot: ReturnType<typeof setupSnapshot>, viewer: 'storyteller' | 'player' = 'storyteller') {
+  const state = viewer === 'storyteller' ? snapshot : { ...snapshot, viewer: 'player' as const };
   const dispatch = vi.fn();
-  mocks.remote.mockReturnValue({ getSnapshot: () => snapshot, subscribe: () => () => {}, dispatch, clear: vi.fn(), dispose: vi.fn() });
-  render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
-  fireEvent.click(screen.getByTitle('2号 · 空座位'));
+  mocks.remote.mockReturnValue({ getSnapshot: () => state, subscribe: () => () => {}, dispatch, clear: vi.fn(), dispose: vi.fn() });
+  render(<GameRoom room={{ ...room, viewer }} onLeave={() => {}} onProfile={() => {}} />);
+  return dispatch;
+}
+
+it('lets the storyteller arrange and unseat members from the room members tab', () => {
+  const dispatch = mountOnline(setupSnapshot());
+  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  expect(screen.getByText('迟到玩家')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '安排迟到玩家入座' }));
-  expect(dispatch).toHaveBeenCalledWith({ type: 'assignSeat', id: 'late', value: 2 });
+  expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByText('为「迟到玩家」选择座位')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^3号，空座位/ }));
+  expect(dispatch).toHaveBeenCalledWith({ type: 'assignSeat', id: 'late', value: 3 });
+  expect(screen.getByRole('tab', { name: '房间成员' }).getAttribute('aria-selected')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: '将玩家2移出座位' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认' }));
+  expect(dispatch).toHaveBeenCalledWith({ type: 'removePlayer', id: '2' });
+});
+
+it('shows the room member list to players without management controls', () => {
+  mountOnline(setupSnapshot([
+    { id: 'online-host', name: '旅人', seat: null, host: true, storyteller: true, self: false },
+    { id: 'p2', name: '玩家2', seat: 2, host: false, storyteller: false, self: true },
+    { id: 'late', name: '迟到玩家', seat: null, host: false, storyteller: false, self: false },
+  ]), 'player');
+  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  expect(screen.getByText('迟到玩家')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /安排.*入座/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /移出/ })).toBeNull();
+});
+
+it('lets a non-storyteller room host kick a member but not manage seats', () => {
+  const dispatch = mountOnline(setupSnapshot([
+    { id: 'online-host', name: '旅人', seat: null, host: true, storyteller: false, self: true },
+    { id: 'storyteller', name: '说书人', seat: null, host: false, storyteller: true, self: false },
+    { id: 'p2', name: '玩家2', seat: 2, host: false, storyteller: false, self: false },
+  ]), 'player');
+  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  expect(screen.queryByRole('button', { name: /安排.*入座/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: '将玩家2移出座位' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '将玩家2移出房间' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认' }));
+  expect(dispatch).toHaveBeenCalledWith({ type: 'kick', id: 'p2' });
 });
 
 it('lets the backend determine execution without exposing a manual no-death override', () => {

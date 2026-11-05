@@ -5,7 +5,7 @@ import { CATEGORY_NAMES, ROLES, roleById, scriptById } from './catalog';
 import type { Role } from './catalog';
 import { baseDistribution } from './rules';
 import type { Category } from './rules';
-import type { Grimoire, RoomSnapshot, Seat } from './model';
+import type { Grimoire, RoomMember, RoomSnapshot, Seat } from './model';
 import { isStoryteller } from './model';
 import { circularSeatLayout } from './seatLayout';
 import { PanelBanner } from './PanelBanner';
@@ -42,17 +42,63 @@ export function Clock({ deadline, now, paused, label }: { deadline?: number; now
   return <div className={`game-clock ${seconds !== null && seconds <= 10 ? 'game-clock--urgent' : ''}`}><span>{label ?? '剩余时间'}</span><strong>{paused ? '已暂停' : seconds === null ? '— : —' : `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`}</strong></div>;
 }
 export const phaseLabel = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' ? '准备阶段' : snapshot.phase === 'night' ? `第 ${snapshot.round} 夜` : snapshot.phase === 'finished' ? '对局结算' : `第 ${snapshot.round} 天`;
-export function StaticSummary({ snapshot, tab }: { snapshot: RoomSnapshot; tab: 'status' | 'script' }) {
+function roomMembersOf(snapshot: RoomSnapshot): RoomMember[] {
+  if (snapshot.roomMembers) return snapshot.roomMembers;
+  return snapshot.seats.flatMap(seat => seat.playerId
+    ? [{ id: seat.playerId, name: seat.name ?? '', seat: seat.number, host: false, storyteller: false, self: seat.id === snapshot.selfSeatId }]
+    : []);
+}
+export function StaticSummary({ snapshot, tab }: { snapshot: RoomSnapshot; tab: 'status' | 'script' | 'members' }) {
   if (tab === 'script' && !scriptById(snapshot.scriptId)) return null;
+  const members = roomMembersOf(snapshot);
+  const occupied = members.filter(member => member.seat !== null).length;
   const metrics: { label: string; title?: string; value: number }[] = tab === 'script'
     ? Object.entries(baseDistribution(snapshot.seats.length)).map(([key, value]) => ({ label: CATEGORY_NAMES[key as Category], value }))
-    : [
+    : tab === 'members' ? [
+      { label: '成员', value: members.length },
+      { label: '已落座', value: occupied },
+      { label: '未落座', value: members.length - occupied },
+      { label: '空座位', value: Math.max(0, snapshot.seats.length - occupied) },
+    ] : [
       { label: '座位', value: snapshot.seats.length },
       { label: '已落座', value: snapshot.seats.filter(seat => seat.playerId).length },
       { label: '存活', value: snapshot.seats.filter(seat => seat.playerId && seat.alive).length },
       { label: '死亡票', title: '剩余死亡票', value: snapshot.seats.filter(seat => seat.playerId && !seat.alive && !seat.deadVoteUsed).length },
     ];
-  return <dl className="game-panel-summary" aria-label={tab === 'script' ? '剧本人数配置' : '对局人数概况'}>{metrics.map(metric => <div key={metric.label}><dt title={metric.title}>{metric.label}</dt><dd>{metric.value}</dd></div>)}</dl>;
+  return <dl className="game-panel-summary" aria-label={tab === 'script' ? '剧本人数配置' : tab === 'members' ? '房间成员概况' : '对局人数概况'}>{metrics.map(metric => <div key={metric.label}><dt title={metric.title}>{metric.label}</dt><dd>{metric.value}</dd></div>)}</dl>;
+}
+export function RoomMembersPanel({ snapshot, canArrange, canKick, busy, onArrange, onUnseat, onKick }: {
+  snapshot: RoomSnapshot; canArrange: boolean; canKick: boolean; busy: boolean;
+  onArrange(member: RoomMember): void; onUnseat(member: RoomMember): void; onKick(member: RoomMember): void;
+}) {
+  const members = [...roomMembersOf(snapshot)].sort((a, b) => a.seat === null ? b.seat === null ? 0 : -1 : b.seat === null ? 1 : a.seat - b.seat);
+  if (!members.length) return <div className="game-panel-body"><div className="game-empty"><UserRound size={36} /><h3>房间里还没有成员</h3><p>成员加入后会显示在这里。</p></div></div>;
+  const interactive = canArrange || canKick;
+  return <div className="game-panel-body"><div className="game-stack">
+    <p className="muted">{interactive ? '说书人可安排成员入座或移出座位，房主可将成员移出房间。' : '房间内的全部成员。'}</p>
+    <ul className="member-roster">
+      {members.map(member => {
+        const canSeat = canArrange && !member.storyteller;
+        const canRemove = canKick && !member.self && !member.host && !member.storyteller;
+        return <li key={member.id} className={member.self ? 'member-roster__row--self' : undefined}>
+          <div className="member-roster__identity">
+            <span className="member-roster__name">{member.name}{member.self && <em>（我）</em>}</span>
+            <span className="member-roster__badges">
+              {member.host && <span className="pill">房主</span>}
+              {member.storyteller && <span className="pill">说书人</span>}
+              <span className="muted">{member.seat === null ? '未落座' : `${member.seat} 号座位`}</span>
+            </span>
+          </div>
+          {interactive && (canSeat || canRemove) && <div className="member-roster__actions">
+            {canSeat && (member.seat === null
+              ? <button type="button" className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={busy} onClick={() => onArrange(member)}>安排入座</button>
+              : <button type="button" className="button button--secondary" aria-label={`将${member.name}移出座位`} disabled={busy} onClick={() => onUnseat(member)}>移出座位</button>)}
+            {canRemove && <button type="button" className="button button--danger" aria-label={`将${member.name}移出房间`} disabled={busy} onClick={() => onKick(member)}>移出房间</button>}
+          </div>}
+        </li>;
+      })}
+    </ul>
+  </div></div>;
 }
 export function SelectionBanner({ selection, cancel, contentRef, exiting = false, onExited }: { selection: Selection; cancel(): void; contentRef: RefObject<HTMLDivElement | null>; exiting?: boolean; onExited?(): void }) {
   return <PanelBanner title={selection.title} detail={`已选择 ${selection.selected.length} / ${selection.count} · 点击高亮项`} actionLabel="取消" actionIcon={<X size={16} />} onAction={cancel} contentRef={contentRef} compact measurementKey={selection.kind} exiting={exiting} onExited={onExited} />;

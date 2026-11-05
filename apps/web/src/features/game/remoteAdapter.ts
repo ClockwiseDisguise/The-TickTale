@@ -2,7 +2,7 @@ import type { GameActionDto, LiveDecisionDto, LiveGameDto, LiveLogDto, LiveSnaps
 import type { RoomEntry } from '../../shared/types';
 import { LiveConnection, type LiveRequest } from '../live/client';
 import { roleById } from './catalog';
-import type { Command, GameAdapter, GameLog, GameSnapshot, NightAction, RoomSnapshot, SecretSeat } from './model';
+import type { Command, GameAdapter, GameLog, GameSnapshot, NightAction, RoomMember, RoomSnapshot, SecretSeat } from './model';
 import type { InformationChoice, NightInformation } from './night/types';
 
 interface InformationDraft { players: [string | null, string | null]; roleId: string | null; none: boolean }
@@ -54,6 +54,13 @@ export function createRemoteAdapter(room: RoomEntry): GameAdapter {
   } catch { /* Invalid browser drafts never replace server state. */ }
 
   const host = () => latest ? latest.room.storytellerId === room.profile.id : room.viewer === 'storyteller';
+  const roomHost = () => latest ? latest.room.hostId === room.profile.id : false;
+  const roomMembers = (): RoomMember[] => (latest?.room.members ?? []).map(member => ({
+    id: member.accountId, name: member.displayName, seat: member.seat,
+    host: member.accountId === latest!.room.hostId,
+    storyteller: member.accountId === latest!.room.storytellerId,
+    self: member.accountId === room.profile.id,
+  }));
   const selfSeat = () => latest?.game?.self?.seat ?? latest?.room.members.find(member => member.accountId === room.profile.id)?.seat ?? undefined;
   const uiRole = (id: string | undefined): string => {
     if (!id) return '';
@@ -201,12 +208,10 @@ export function createRemoteAdapter(room: RoomEntry): GameAdapter {
       candidateId: game?.pendingExecution === null || game?.pendingExecution === undefined ? null : String(game.pendingExecution),
       winner: game?.verdict?.winner, winnerReason: game?.verdict?.reason,
       ...(game?.lifecycle === 'ended' ? { resultAt: latest?.serverTime } : {}), visitPending: false, usedDeclarations: [],
+      roomMembers: roomMembers(),
       remote: { connection: connectionState, busy: inFlight > 0, ...(error || game?.error ? { error: error ?? game?.error } : {}), enabledRoleIds: latest?.roles.filter(role => role.enabled).map(role => uiRole(role.id)) ?? [] },
     };
-    const unseatedPlayers = (latest?.room.members ?? [])
-      .filter(member => member.seat === null && member.accountId !== latest?.room.storytellerId)
-      .map(member => ({ id: member.accountId, name: member.displayName }));
-    return isHost ? { ...snapshot, viewer: 'storyteller', unseatedPlayers, secretSeats, queue, decisions: [], publishLogs: game?.lifecycle === 'ended' } : snapshot;
+    return isHost ? { ...snapshot, viewer: 'storyteller', secretSeats, queue, decisions: [], publishLogs: game?.lifecycle === 'ended' } : snapshot;
   }
 
   let snapshot = project();
@@ -271,6 +276,13 @@ export function createRemoteAdapter(room: RoomEntry): GameAdapter {
       case 'removePlayer': {
         requireSetup(); const target = snapshot.seats.find(seat => seat.id === command.id)?.playerId;
         if (!target) throw new Error('该座位尚无玩家'); return send({ type: 'room.removeFromSeat', payload: { roomId: room.id, targetId: target } });
+      }
+      case 'kick': {
+        if (!roomHost()) throw new Error('仅房主可以移出成员');
+        if (latest!.game) throw new Error('对局开始后不能移出成员');
+        if (!command.id) throw new Error('请选择要移出的成员');
+        if (command.id === room.profile.id) throw new Error('不能移出自己');
+        return send({ type: 'room.kick', payload: { roomId: room.id, targetId: command.id } });
       }
       case 'selectInformation': {
         requireHost(); const decision = current(command); if (decision.type !== 'pairInformation') throw new Error('此行动不是组合信息');

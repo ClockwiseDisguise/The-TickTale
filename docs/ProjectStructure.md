@@ -818,7 +818,7 @@ main 推送（合并后）：
 
 - **职务分离**：网络投影中的房主（`hostId`）与说书人（`storytellerId`）在前端完全分开展示，同一账号可兼任。落座、投票、提名、阶段推进与开局配置统一按 `storytellerId` 判定，不再把房主当作说书人；房主转出说书人身份后可作为玩家入座。`memberRoleLabels` 同时给出「房主」「说书人」「N号玩家」「旁观者」四类标签。
 - **成员面板**：直播间新增完整成员列表。房主可移出非房主、非说书人成员（二次确认）；说书人可将未落座成员设为说书人，已落座者提示先离座。权限仍由服务端 `requireHost` / `requireStoryteller` / `requireRemovable` 校验，UI 只是入口。
-- **说书人安排入座**：在线工作台的座位管理弹窗新增未落座成员列表，经 `room.assignSeat` 把成员安排到空座位；`unseatedPlayers` 只投影给说书人，非说书人快照不含该字段。
+- **房间成员 tab**：在线工作台左侧静态面板新增「房间成员」页签，所有查看者都能看到完整成员列表及「房主 / 说书人 / 座位」标记；操作入口只在准备阶段渲染并二次确认——说书人可安排未落座成员入座（从成员页签跳到「对局状态」点击空座位，`room.assignSeat`）或把已落座成员移出座位（`room.removeFromSeat`），房主可移出成员（`room.kick`）。`roomMembers` 统一投影给所有查看者，替代原先仅说书人可见的 `unseatedPlayers`；座位管理弹窗复用同一份成员数据。
 - **终局后解散**：对局结束（`lifecycle === 'ended'`）后房间保持 `finished`，房主可发起 `room.close`。应用层在 `games` 仍持有已结束会话时特判该请求，关闭后删除并 `dispose` 会话；`syncStatus` 增加 `closed` 守卫，避免异步状态回写把已关闭房间改回 `finished`。
 - **成员资格终止通知**：WS 刷新快照失败且错误码为 `not-member` / `room-not-found` / `room-closed` 时，先解除该连接的房间订阅，再推送 `room.removed`（无载荷）；订阅恢复失败同样按成员资格终止处理。客户端收到后回在线大厅，覆盖被踢、主动离开、房间解散与服务端已无该房间四种情况，避免停留在陈旧房间。
 - **协议与客户端**：新增 `removalEventSchema`（`room.removed`）并纳入 `liveServerMessageSchema`；WebSocket 请求失败改用携带 `code` 的 `LiveRequestError`，成员资格判定不再依赖错误文案。
