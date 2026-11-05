@@ -81,7 +81,15 @@ export function mountLiveWebSocket(server: Server, app: LiveApplication, options
           const sequence = (sequences.get(roomId) ?? 0) + 1;
           sequences.set(roomId, sequence);
           send(connection.socket, { version: PROTOCOL_VERSION, kind: 'event', type: 'session.updated', roomId, sequence, payload: snapshot });
-        } catch { connection.rooms.delete(roomId); }
+        } catch (error) {
+          connection.rooms.delete(roomId);
+          const code = publicError(error).code;
+          if (code === 'not-member' || code === 'room-not-found' || code === 'room-closed') {
+            const sequence = (sequences.get(roomId) ?? 0) + 1;
+            sequences.set(roomId, sequence);
+            send(connection.socket, { version: PROTOCOL_VERSION, kind: 'event', type: 'room.removed', roomId, sequence });
+          }
+        }
       }
     } catch { connection.socket.close(1011, 'Session unavailable'); }
     finally { connection.refreshing = false; }

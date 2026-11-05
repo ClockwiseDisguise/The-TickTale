@@ -79,6 +79,17 @@ it('allows an unseated online member to sit and follows the server viewer after 
   expect(document.querySelector('.identity-badge')?.textContent).toBe('玩家');
 });
 
+it('lets the storyteller seat a waiting member from an empty seat before the game starts', () => {
+  const base = hostSnapshot();
+  const snapshot = { ...base, phase: 'setup' as const, seats: base.seats.map((seat, index) => index === 1 ? { ...seat, playerId: undefined, name: undefined } : seat), unseatedPlayers: [{ id: 'late', name: '迟到玩家' }] };
+  const dispatch = vi.fn();
+  mocks.remote.mockReturnValue({ getSnapshot: () => snapshot, subscribe: () => () => {}, dispatch, clear: vi.fn(), dispose: vi.fn() });
+  render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
+  fireEvent.click(screen.getByTitle('2号 · 空座位'));
+  fireEvent.click(screen.getByRole('button', { name: '安排迟到玩家入座' }));
+  expect(dispatch).toHaveBeenCalledWith({ type: 'assignSeat', id: 'late', value: 2 });
+});
+
 it('lets the backend determine execution without exposing a manual no-death override', () => {
   const send = vi.fn(() => true);
   render(<VotingPanel room={room} snapshot={{ ...hostSnapshot(), phase: 'day', dayStage: 'execution' }} send={send} begin={vi.fn()} now={1} />);

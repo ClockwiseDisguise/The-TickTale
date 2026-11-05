@@ -812,6 +812,27 @@ main 推送（合并后）：
 
 当前适配器明确为单进程内存 demo，包含浏览器重连，不提供服务进程重启恢复、领域事件持久化或多节点租约。完整范围与验证记录见 [demo-minimal-connect.md](./demo-minimal-connect.md)；上文尚未落地的长期目录规划不表示全部已经实现。
 
+### 2026-11-05 联机房间成员管理与收场
+
+**改动**
+
+- **职务分离**：网络投影中的房主（`hostId`）与说书人（`storytellerId`）在前端完全分开展示，同一账号可兼任。落座、投票、提名、阶段推进与开局配置统一按 `storytellerId` 判定，不再把房主当作说书人；房主转出说书人身份后可作为玩家入座。`memberRoleLabels` 同时给出「房主」「说书人」「N号玩家」「旁观者」四类标签。
+- **成员面板**：直播间新增完整成员列表。房主可移出非房主、非说书人成员（二次确认）；说书人可将未落座成员设为说书人，已落座者提示先离座。权限仍由服务端 `requireHost` / `requireStoryteller` / `requireRemovable` 校验，UI 只是入口。
+- **说书人安排入座**：在线工作台的座位管理弹窗新增未落座成员列表，经 `room.assignSeat` 把成员安排到空座位；`unseatedPlayers` 只投影给说书人，非说书人快照不含该字段。
+- **终局后解散**：对局结束（`lifecycle === 'ended'`）后房间保持 `finished`，房主可发起 `room.close`。应用层在 `games` 仍持有已结束会话时特判该请求，关闭后删除并 `dispose` 会话；`syncStatus` 增加 `closed` 守卫，避免异步状态回写把已关闭房间改回 `finished`。
+- **成员资格终止通知**：WS 刷新快照失败且错误码为 `not-member` / `room-not-found` / `room-closed` 时，先解除该连接的房间订阅，再推送 `room.removed`（无载荷）；订阅恢复失败同样按成员资格终止处理。客户端收到后回在线大厅，覆盖被踢、主动离开、房间解散与服务端已无该房间四种情况，避免停留在陈旧房间。
+- **协议与客户端**：新增 `removalEventSchema`（`room.removed`）并纳入 `liveServerMessageSchema`；WebSocket 请求失败改用携带 `code` 的 `LiveRequestError`，成员资格判定不再依赖错误文案。
+
+**已知缺陷 / 待办**
+
+- **进行中解散没有胜负语义**：`room.close` 在 `starting` / `running` 时仍被拒绝（当前复用 `room-closed` 错误码，语义上应为 `room-started`）。胜负只能来自引擎终局或说书人 `forceEnd`（必须显式给出胜方与原因）；解散只清场，不判定也不记录胜负。唯一“无胜负关闭”是 `lifecycle === 'failed'` 的异常对局：它被投影为 `finished`，允许解散，但 `verdict` 为 `null`。
+- **live 模式不落战绩**：`recordDemoMatch` 只被本地 `GameRoom` 调用，联机对局无论正常结束还是解散都不会写入比赛记录；胜负仅存在于本局投影与日志，房间关闭后随进程内状态丢弃。
+- **`room.removed` 不带原因**：被踢、主动离开与房间解散无法区分，前端统一静默回到大厅。
+- **服务端新行为缺测试**：`application.ts` 的终局后解散分支、`ws.ts` 的 `room.removed` 广播均无用例；协议层也缺 `removalEventSchema` 的往返测试。现有测试只覆盖前端消费与 `not-member` 恢复。
+- **`PROTOCOL_VERSION` 仍为 2**：旧缓存前端无法解析新增事件，会提示“消息格式不兼容”；联机前后端必须同版本发布。
+- **`onLobby` 闭包**：`LiveRoom` 的连接效应捕获了 `onLobby` 但未列入依赖；当前父组件回调只修改 `location.hash`，暂不构成缺陷，后续若回调依赖渲染态需改用 ref。
+- **房主转让无前端入口**：服务端 `room.transferHost` 已实现，但前端未提供；房主在有其他成员时无法直接离开，只能先转让（无入口）或解散房间。
+
 | `Architecture.md` 概念 | 落地位置 |
 |---|---|
 | 角色插件层 | `core/plugin` + `characters` |

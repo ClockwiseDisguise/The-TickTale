@@ -6,7 +6,8 @@ import type { LiveDecisionDto, LiveSnapshotDto } from '@ticktale/protocol';
 import type { Selection } from '../src/features/game/StaticPanels';
 import { LiveDecisionCard } from '../src/features/live/LiveDecisionCard';
 import { LiveConnection, setUnauthorizedHandler } from '../src/features/live/client';
-import { logText, ringSnapshot } from '../src/features/live/liveView';
+import { logText, memberRoleLabels, ringSnapshot } from '../src/features/live/liveView';
+import { LiveRoom } from '../src/features/live/LiveRoom';
 
 afterEach(() => { setUnauthorizedHandler(null); cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const profile = { id: 'host', username: 'host', displayName: '说书人', createdAt: 1 };
@@ -19,6 +20,15 @@ const snapshot: LiveSnapshotDto = {
     { id: 'investigator', name: '调查员', icon: 'Investigator', team: 'townsfolk', enabled: true },
   ],
   game: { id: 'game', lifecycle: 'running', busy: false, phase: 'night', dayNumber: 1, players: [{ seat: 1, alive: true }, { seat: 2, alive: true }, { seat: 3, alive: true }], log: [], decisions: [], voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null }, serverTime: 1,
+};
+const lobbySnapshot: LiveSnapshotDto = {
+  room: { id: 'live-room', title: '五人测试', status: 'lobby', hostId: 'host', storytellerId: 'host', seatCount: 5, memberLimit: 6, spectatorVisibility: 'public', version: 1, createdAt: 1, updatedAt: 1,
+    members: [
+      { accountId: 'host', displayName: '房主本人', seat: null, joinedAt: 1 },
+      { accountId: 'p1', displayName: '一号', seat: 1, joinedAt: 1 },
+      { accountId: 'p2', displayName: '二号', seat: null, joinedAt: 1 },
+    ] },
+  roles: snapshot.roles, game: null, serverTime: 1,
 };
 const pair: LiveDecisionDto = { id: 'decision', kind: 'storyteller', type: 'pairInformation', prompt: '组合信息', canAnswer: true, candidates: [1, 2, 3], min: 2, max: 2, roles: ['washerwoman', 'librarian'], pairs: [{ first: 1, second: 2, roles: ['washerwoman'] }, { first: 1, second: 3, roles: ['librarian'] }], allowNone: false };
 
@@ -103,5 +113,60 @@ it('rejects pending requests on disconnect, re-subscribes with a full snapshot, 
   second.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'session.updated', roomId: 'live-room', sequence: 2, payload: snapshot });
   expect(received).toHaveBeenCalledTimes(2);
   expect(JSON.parse(second.sent.at(-1)!)).toMatchObject({ kind: 'ack', roomId: 'live-room', sequence: 2 });
+  connection.dispose();
+});
+
+it('labels host, storyteller, seated players and spectators independently', () => {
+  const room = lobbySnapshot.room;
+  expect(memberRoleLabels(room, 'host')).toEqual(['房主', '说书人']);
+  expect(memberRoleLabels(room, 'p1')).toEqual(['1号玩家']);
+  expect(memberRoleLabels(room, 'p2')).toEqual(['旁观者']);
+  const transferred = { ...room, storytellerId: 'p2', members: room.members.map(member => member.accountId === 'host' ? { ...member, seat: 4 } : member) };
+  expect(memberRoleLabels(transferred, 'host')).toEqual(['房主', '4号玩家']);
+  expect(memberRoleLabels(transferred, 'p2')).toEqual(['说书人']);
+});
+
+it('shows every member in the lobby and exposes host / storyteller controls', async () => {
+  FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  render(<LiveRoom roomId="live-room" profile={profile} onLobby={vi.fn()} />);
+  const socket = FakeSocket.instances[0]!;
+  await act(async () => {
+    socket.open();
+    const subscribe = JSON.parse(socket.sent[0]!);
+    socket.message({ version: PROTOCOL_VERSION, kind: 'response', requestId: subscribe.requestId, ok: true, result: lobbySnapshot });
+  });
+  expect(await screen.findByText('五人测试')).toBeTruthy();
+  expect(screen.getAllByText('一号').length).toBeGreaterThan(0);
+  expect(screen.getByText('二号')).toBeTruthy();
+  expect(screen.getAllByText('房主').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('说书人').length).toBeGreaterThan(0);
+  expect(screen.getByText('1号玩家')).toBeTruthy();
+  expect(screen.getByText('旁观者')).toBeTruthy();
+  expect(screen.getByText('须先离座')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '将二号设为说书人' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '将一号移出房间' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '解散房间' })).toBeTruthy();
+});
+
+it('reports membership removal instead of leaving the kicked client on a stale room', async () => {
+  FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
+  const removed = vi.fn();
+  const connection = new LiveConnection('live-room', vi.fn(), vi.fn(), vi.fn(), removed);
+  const socket = FakeSocket.instances[0]!; socket.open();
+  socket.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'room.removed', roomId: 'live-room', sequence: 9 });
+  expect(removed).toHaveBeenCalledTimes(1);
+  connection.dispose();
+});
+
+it('treats a not-member session restore as membership removal', async () => {
+  FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
+  const removed = vi.fn(); const errors = vi.fn();
+  const connection = new LiveConnection('live-room', vi.fn(), vi.fn(), errors, removed);
+  const socket = FakeSocket.instances[0]!; socket.open();
+  const subscribe = JSON.parse(socket.sent[0]!);
+  socket.message({ version: PROTOCOL_VERSION, kind: 'response', requestId: subscribe.requestId, ok: false, error: { code: 'not-member', message: '请先加入房间' } });
+  await vi.waitFor(() => expect(removed).toHaveBeenCalledTimes(1));
+  expect(errors).not.toHaveBeenCalled();
   connection.dispose();
 });

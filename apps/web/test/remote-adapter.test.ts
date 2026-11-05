@@ -83,6 +83,16 @@ it('previews three bluffs locally, then sends role ids only when resolved', asyn
   transport.status('disconnected');expect(()=>adapter.dispatch({type:'resolve'})).toThrow();
 });
 
+it('projects waiting members and lets the storyteller seat one before the game starts', async()=>{
+  const adapter=start();const snapshot=live();snapshot.game=null;snapshot.room.status='lobby';
+  snapshot.room.members=snapshot.room.members.map(member=>member.accountId==='p2'?{...member,seat:null}:member);
+  snapshot.room.members.push({accountId:'late',displayName:'迟到玩家',seat:null,joinedAt:1});
+  transport.receive(snapshot);
+  expect(adapter.getSnapshot()).toMatchObject({unseatedPlayers:[{id:'p2',name:'玩家2'},{id:'late',name:'迟到玩家'}]});
+  await adapter.dispatch({type:'assignSeat',id:'late',value:2});
+  expect(transport.request).toHaveBeenLastCalledWith({type:'room.assignSeat',payload:{roomId:room.id,targetId:'late',seat:2}});
+});
+
 it('keeps presets as local setup drafts and distributes the five enabled roles through game.start', async()=>{
   const adapter=start();const snapshot=live();snapshot.game=null;snapshot.room.status='lobby';transport.receive(snapshot);
   adapter.dispatch({type:'script',id:'tb'});adapter.dispatch({type:'randomize'});

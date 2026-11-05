@@ -203,7 +203,10 @@ export function createRemoteAdapter(room: RoomEntry): GameAdapter {
       ...(game?.lifecycle === 'ended' ? { resultAt: latest?.serverTime } : {}), visitPending: false, usedDeclarations: [],
       remote: { connection: connectionState, busy: inFlight > 0, ...(error || game?.error ? { error: error ?? game?.error } : {}), enabledRoleIds: latest?.roles.filter(role => role.enabled).map(role => uiRole(role.id)) ?? [] },
     };
-    return isHost ? { ...snapshot, viewer: 'storyteller', secretSeats, queue, decisions: [], publishLogs: game?.lifecycle === 'ended' } : snapshot;
+    const unseatedPlayers = (latest?.room.members ?? [])
+      .filter(member => member.seat === null && member.accountId !== latest?.room.storytellerId)
+      .map(member => ({ id: member.accountId, name: member.displayName }));
+    return isHost ? { ...snapshot, viewer: 'storyteller', unseatedPlayers, secretSeats, queue, decisions: [], publishLogs: game?.lifecycle === 'ended' } : snapshot;
   }
 
   let snapshot = project();
@@ -260,6 +263,11 @@ export function createRemoteAdapter(room: RoomEntry): GameAdapter {
       case 'distribute': requireSetup(); if (!snapshot.checklist.every(item => item.done)) throw new Error('请先完成五名玩家与角色配置'); return send({ type: 'game.start', payload: { roomId: room.id, seats: snapshot.seats.map(seat => ({ seat: seat.number, role: backendRole(drafts.presets[seat.id]!) })) } });
       case 'sit': return send({ type: 'room.sit', payload: { roomId: room.id, seat: numberSeat(command.id) } });
       case 'stand': return send({ type: 'room.stand', payload: { roomId: room.id } });
+      case 'assignSeat': {
+        requireSetup();
+        if (!command.id) throw new Error('请选择要入座的成员');
+        return send({ type: 'room.assignSeat', payload: { roomId: room.id, targetId: command.id, seat: numberSeat(String(command.value)) } });
+      }
       case 'removePlayer': {
         requireSetup(); const target = snapshot.seats.find(seat => seat.id === command.id)?.playerId;
         if (!target) throw new Error('该座位尚无玩家'); return send({ type: 'room.removeFromSeat', payload: { roomId: room.id, targetId: target } });

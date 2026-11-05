@@ -1,9 +1,21 @@
-import type { LiveAccountProfileDto, LiveLogDto, LiveRoleDto, LiveSnapshotDto } from '@ticktale/protocol';
+import type { LiveAccountProfileDto, LiveLogDto, LiveRoleDto, LiveRoomViewDto, LiveSnapshotDto } from '@ticktale/protocol';
 import type { RoomSnapshot, Seat } from '../game/model';
 import { roleById } from '../game/catalog';
 
 export const roleAsset = (roles: LiveRoleDto[], id: string | undefined | null) => roles.find(role => role.id === id)?.icon;
 export const roleName = (roles: LiveRoleDto[], id: string | undefined | null) => roles.find(role => role.id === id)?.name ?? id ?? '尚未分配';
+
+/** 房主与说书人是可并存的职务；玩家/旁观者由是否落座决定。 */
+export function memberRoleLabels(room: Pick<LiveRoomViewDto, 'hostId' | 'storytellerId' | 'members'>, accountId: string): string[] {
+  const labels: string[] = [];
+  if (room.hostId === accountId) labels.push('房主');
+  if (room.storytellerId === accountId) labels.push('说书人');
+  else {
+    const seat = room.members.find(member => member.accountId === accountId)?.seat ?? null;
+    labels.push(seat === null ? '旁观者' : `${seat}号玩家`);
+  }
+  return labels;
+}
 export function projectedSeats(snapshot: LiveSnapshotDto): Seat[] {
   return Array.from({ length: snapshot.room.seatCount }, (_, index) => {
     const seat = index + 1;

@@ -66,7 +66,7 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
       if (game.busy) return;
       void queue.run(id, async () => {
         const current = await repository.find(id);
-        if (!current) return;
+        if (!current || current.status === 'closed') return;
         if (game.busy) return;
         const status = game.lifecycle === 'starting' || game.lifecycle === 'running' ? 'playing' : 'finished';
         if (current.status === status) return;
@@ -91,6 +91,16 @@ export function createLiveApplication(options: ApplicationOptions = {}) {
       const id = 'roomId' in request.payload ? roomId(request.payload.roomId) : undefined;
       const aid = actorId(actor);
       if (id && games.has(id) && request.type === 'game.start') throw { code: 'room-closed' };
+      // A finished game keeps the room in `finished`; the host may still dissolve it.
+      if (id && games.has(id) && request.type === 'room.close') {
+        const game = games.get(id)!;
+        if (game.lifecycle === 'starting' || game.lifecycle === 'running') throw { code: 'room-closed' };
+        const closed = await manager.close(id, aid);
+        games.delete(id);
+        game.dispose();
+        notify(id);
+        return roomViewSchema.parse(closed);
+      }
       if (id && games.has(id) && request.type.startsWith('room.') && request.type !== 'room.get' && request.type !== 'room.list') {
         if (request.type === 'room.join') return projectedRoom(await manager.get(id, aid));
         throw { code: 'room-closed' };

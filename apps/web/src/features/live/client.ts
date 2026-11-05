@@ -4,6 +4,10 @@ import type { LiveClientRequest, LiveSnapshotDto } from '@ticktale/protocol';
 export class HttpFailure extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) { super(message); }
 }
+export class LiveRequestError extends Error {
+  constructor(message: string, readonly code?: string) { super(message); }
+}
+const membershipEnded = (code: string | undefined) => code === 'not-member' || code === 'room-not-found' || code === 'room-closed';
 type UnauthorizedHandler = (failure: HttpFailure) => void;
 let unauthorizedHandler: UnauthorizedHandler | null = null;
 /** 会话失效只在下一次真实请求被拒时暴露，不做后台轮询。 */
@@ -45,7 +49,8 @@ export class LiveConnection {
   private attempt = 0;
   constructor(private readonly roomId: string, private readonly onSnapshot: (snapshot: LiveSnapshotDto) => void,
     private readonly onStatus: (status: 'connecting' | 'connected' | 'disconnected') => void,
-    private readonly onError: (message: string) => void) { this.connect(); }
+    private readonly onError: (message: string) => void,
+    private readonly onRemoved?: () => void) { this.connect(); }
 
   private connect() {
     if (this.disposed) return;
@@ -61,7 +66,11 @@ export class LiveConnection {
         // The full snapshot can also arrive as an event before this response.
         if (this.sequence < 0 && result && typeof result === 'object' && 'game' in result && 'room' in result) this.onSnapshot(result as LiveSnapshotDto);
         this.onStatus('connected');
-      }).catch(error => { if (!this.disposed && this.socket === socket) this.onError(error instanceof Error ? error.message : '恢复房间失败'); });
+      }).catch(error => {
+        if (this.disposed || this.socket !== socket) return;
+        if (error instanceof LiveRequestError && membershipEnded(error.code)) { this.onRemoved?.(); return; }
+        this.onError(error instanceof Error ? error.message : '恢复房间失败');
+      });
     };
     socket.onmessage = event => {
       if (this.socket !== socket || this.disposed) return;
@@ -74,8 +83,9 @@ export class LiveConnection {
         const pending = this.pending.get(message.requestId);
         if (!pending) return;
         clearTimeout(pending.timeout); this.pending.delete(message.requestId);
-        if (message.ok) pending.resolve(message.result); else pending.reject(new Error(message.error.message));
+        if (message.ok) pending.resolve(message.result); else pending.reject(new LiveRequestError(message.error.message, message.error.code));
       } else if (message.roomId === this.roomId) {
+        if (message.type === 'room.removed') { this.onRemoved?.(); return; }
         socket.send(JSON.stringify({ version: PROTOCOL_VERSION, kind: 'ack', roomId: this.roomId, sequence: message.sequence }));
         if (message.type === 'session.updated' && message.sequence > this.sequence) {
           this.sequence = message.sequence; this.onSnapshot(message.payload);

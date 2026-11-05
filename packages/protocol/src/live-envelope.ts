@@ -59,7 +59,12 @@ export const sessionEventSchema = z.strictObject({
   ...base, kind: z.literal('event'), type: z.literal('session.updated'),
   roomId: identifierSchema, sequence: sequenceSchema, payload: liveSnapshotSchema,
 }).refine((event) => event.roomId === event.payload.room.id, 'event room does not match its payload');
-export const serverMessageSchema = z.union([serverResponseSchema, roomEventSchema, sessionEventSchema]);
+/** Membership ended (kicked, left or the room was dissolved); no snapshot can be projected. */
+export const removalEventSchema = z.strictObject({
+  ...base, kind: z.literal('event'), type: z.literal('room.removed'),
+  roomId: identifierSchema, sequence: sequenceSchema,
+});
+export const serverMessageSchema = z.union([serverResponseSchema, roomEventSchema, sessionEventSchema, removalEventSchema]);
 
 export type ClientRequest = z.infer<typeof clientRequestSchema>;
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
@@ -68,3 +73,4 @@ export type ServerMessage = z.infer<typeof serverMessageSchema>;
 export type RoomEvent = z.infer<typeof roomEventSchema>;
 export type Ack = z.infer<typeof ackSchema>;
 export type SessionEvent = z.infer<typeof sessionEventSchema>;
+export type RemovalEvent = z.infer<typeof removalEventSchema>;

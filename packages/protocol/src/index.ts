@@ -84,11 +84,13 @@ export type { ApiErrorCode as LiveApiErrorCode, ApiError as LiveApiError } from 
 export {
   clientRequestSchema as liveClientRequestSchema, clientMessageSchema as liveClientMessageSchema,
   serverResponseSchema as liveServerResponseSchema, serverMessageSchema as liveServerMessageSchema,
-  roomEventSchema as liveRoomEventSchema, sessionEventSchema as liveSessionEventSchema, ackSchema as liveAckSchema,
+  roomEventSchema as liveRoomEventSchema, sessionEventSchema as liveSessionEventSchema,
+  removalEventSchema as liveRemovalEventSchema, ackSchema as liveAckSchema,
 } from './live-envelope.js';
 export type {
   ClientRequest as LiveClientRequest, ClientMessage as LiveClientMessage, ServerResponse as LiveServerResponse,
-  ServerMessage as LiveServerMessage, RoomEvent as LiveRoomEvent, SessionEvent as LiveSessionEvent, Ack as LiveAck,
+  ServerMessage as LiveServerMessage, RoomEvent as LiveRoomEvent, SessionEvent as LiveSessionEvent,
+  RemovalEvent as LiveRemovalEvent, Ack as LiveAck,
 } from './live-envelope.js';
 export {
   liveRoleSchema, liveDecisionSchema, livePlayerSchema, liveLogSchema, liveVotingSchema,

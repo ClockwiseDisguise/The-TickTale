@@ -21,6 +21,7 @@ export interface GameSnapshot {
   spyLogRound?: number;
   nightInformation?: NightInformation[];
   viewer: RoomEntry['viewer']; phase: Phase; dayStage: DayStage; round: number; scriptId: string; seats: Seat[]; selfSeatId?: string;
+  unseatedPlayers?: { id: string; name: string }[];
   times: Record<'night' | 'chat' | 'nomination' | 'debate' | 'vote', number>; deadline?: number; paused: boolean; startedAt: number;
   checklist: { text: string; done: boolean }[]; distribution?: { current: Distribution; target: Distribution }; godfather: number;
   myRole?: SelfRole; myAction?: NightAction; ownLogs: GameLog[]; logs: GameLog[]; messages: ChatMessage[];
