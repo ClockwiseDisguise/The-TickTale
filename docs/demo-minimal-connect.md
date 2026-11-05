@@ -10,7 +10,7 @@
 
 共享契约：`packages/protocol/src/dto/live.ts`，类型从 protocol 主出口导出。角色 id 统一后端小写，icon 单独提供以兼容现有资产。房间状态扩展 `starting | in-game | finished`。WS 原信封版本保持 1，新增消息族是兼容扩展。
 
-HTTP：`POST /api/auth/register` 原 registerRequest；`POST /api/auth/login` 原 loginRequest，JSON 原 loginResponse，令牌只进 HttpOnly SameSite Cookie；`GET /api/auth/me` 返回资料；`POST /api/auth/logout`；`POST /api/rooms` 创建；`GET /api/rooms` 列表；`POST /api/rooms/:id/join`；`GET /api/rooms/:id`。房间密钥和邮件不在此最小在线 demo 表单里冒充可用功能。
+HTTP：`POST /api/auth/register` 原 registerRequest；`POST /api/auth/login` 原 loginRequest（新增可选 `browserId`：同一浏览器标签页组共享的登录来源标识；提供时最新浏览器顶替其他浏览器的旧会话，同浏览器多标签页继续有效），JSON 原 loginResponse，令牌只进 HttpOnly SameSite Cookie；被顶替的旧 Cookie 调用受保护接口返回 401 `session-replaced`，前端在下一次请求被拒时回到登录页显示提示（无定时校验；WebSocket 每次请求与房间刷新都复核 Cookie，失效时以 1008 关闭，前端再用一次请求确认原因）；`GET /api/auth/me` 返回资料；`POST /api/auth/logout`；`POST /api/rooms` 创建；`GET /api/rooms` 列表；`POST /api/rooms/:id/join`；`GET /api/rooms/:id`。房间密钥和邮件不在此最小在线 demo 表单里冒充可用功能。
 
 WS `/ws`：原有 room.* 请求，另增 `session.get`, `game.start`, `game.command`, `decision.answer`, `vote.set`, `vote.advance`。载荷见 liveRequestPayloadSchemas。写游戏请求先回应 `{accepted:true}`，命令完成/决策挂起后经 `session.updated` 发送 LiveSnapshotDto；失败经本人 game.error 展示。客户端发送 session.get 即订阅该房间；断线重连重新认证和发送 session.get，得到包含全部本人可见日志及待决策的完整快照。服务端逐连接过滤，不广播同一份真相。requestId 去重并检查同 id 不同载荷，防止重复命令。
 
@@ -30,7 +30,7 @@ WS `/ws`：原有 room.* 请求，另增 `session.get`, `game.start`, `game.comm
 
 ## 原前端接入（2026-10-30 后续确认）
 
-用户要求使用原前端，并跳过账号扩展、保留演示账号。原登录页提供 traveler、player1–player5（密码 Ticktale2026），以真实 Cookie 会话进入原大厅、身份选择、六位房号创建/加入、原游戏工作台。邮箱、验证码与房间密钥不伪装成功；未接入控件明确禁用。
+用户要求使用原前端，并跳过账号扩展、保留演示账号。原登录页提供 traveler、player1–player5（密码 Ticktale2026），以真实 Cookie 会话进入原大厅、身份选择、六位房号创建/加入、原游戏工作台。浏览器登录来源标识保存在 localStorage，同浏览器标签页一致；换设备或换浏览器会顶掉旧会话，但不会影响本人同浏览器的其他标签页。邮箱、验证码与房间密钥不伪装成功；未接入控件明确禁用。
 
 remoteAdapter 仅把服务器 DTO 映射为既有 RoomSnapshot，并维护尚未提交的界面选择；GameRoom 异步等待请求结果再报成功。夜晚沿原选人/选角色联动、组合卡与收件回执；后端问题附带明确 actorSeat/roleId，避免浏览器从文案猜来源。连接在订阅时懒加载并在离开时释放，兼容 StrictMode；remote.busy 仅表示本客户端写请求等待，不能与引擎等待决策的 busy 混淆。
 

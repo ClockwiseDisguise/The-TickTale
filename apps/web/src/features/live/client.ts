@@ -2,8 +2,12 @@ import { PROTOCOL_VERSION, liveServerMessageSchema } from '@ticktale/protocol';
 import type { LiveClientRequest, LiveSnapshotDto } from '@ticktale/protocol';
 
 export class HttpFailure extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(message: string, readonly status: number, readonly code?: string) { super(message); }
 }
+type UnauthorizedHandler = (failure: HttpFailure) => void;
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+/** 会话失效只在下一次真实请求被拒时暴露，不做后台轮询。 */
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void { unauthorizedHandler = handler; }
 export async function http<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   const response = await fetch(`/api${path}`, {
     method, credentials: 'include', headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
@@ -14,7 +18,11 @@ export async function http<T>(path: string, body?: unknown, method = body === un
   try { data = text ? JSON.parse(text) : null; } catch { /* non-JSON bodies are reported below */ }
   if (!response.ok) {
     const error = data && typeof data === 'object' && 'error' in data ? data.error : null;
-    throw new HttpFailure(error && typeof error === 'object' && 'message' in error ? String(error.message) : `请求失败（${response.status}），请重试。`, response.status);
+    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : undefined;
+    const failure = new HttpFailure(error && typeof error === 'object' && 'message' in error ? String(error.message) : `请求失败（${response.status}），请重试。`, response.status, code);
+    // 登录失败（invalid-credentials）不是会话失效，不能据此踢人。
+    if (failure.status === 401 && (failure.code === 'unauthenticated' || failure.code === 'session-replaced')) unauthorizedHandler?.(failure);
+    throw failure;
   }
   if (data === null) {
     const type = response.headers.get('content-type') ?? '无 Content-Type';
@@ -74,12 +82,25 @@ export class LiveConnection {
         }
       }
     };
-    socket.onclose = () => {
+    socket.onclose = event => {
       if (this.socket !== socket || this.disposed) return;
       this.socket = null; this.rejectPending('连接已断开；请等待重连后确认最新状态，再重试操作。'); this.onStatus('disconnected');
-      this.retry = setTimeout(() => this.connect(), Math.min(1000 * 2 ** this.attempt++, 10_000));
+      if (event.code === 1008) {
+        // 服务端每次请求都会复核 Cookie；1008 表示会话已失效。用一次请求确认原因，
+        // 401 由统一处理回到登录页；其他原因（如限流）按退避重连。
+        void http('/auth/me').then(() => this.scheduleRetry(), error => {
+          if (this.disposed) return;
+          if (!(error instanceof HttpFailure) || error.status !== 401) this.scheduleRetry();
+        });
+        return;
+      }
+      this.scheduleRetry();
     };
     socket.onerror = () => { if (this.socket === socket) socket.close(); };
+  }
+  private scheduleRetry() {
+    if (this.disposed) return;
+    this.retry = setTimeout(() => this.connect(), Math.min(1000 * 2 ** this.attempt++, 10_000));
   }
   request(request: LiveRequest): Promise<unknown> {
     const socket = this.socket;

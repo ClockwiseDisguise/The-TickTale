@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const apiErrorCodeSchema = z.enum([
   'invalid-request', 'unauthenticated', 'forbidden', 'rate-limited', 'internal-error',
   'invalid-username', 'invalid-email', 'invalid-display-name', 'invalid-password', 'invalid-avatar', 'username-taken', 'email-taken',
-  'invalid-credentials', 'account-unavailable', 'captcha-invalid', 'captcha-expired',
+  'invalid-credentials', 'account-unavailable', 'session-replaced', 'captcha-invalid', 'captcha-expired',
   'invalid-room', 'room-not-found', 'room-closed', 'room-started', 'wrong-room-key', 'join-cooldown',
   'not-member', 'room-full', 'banned',
   'invalid-seat', 'seat-occupied', 'role-conflict', 'must-transfer-host',

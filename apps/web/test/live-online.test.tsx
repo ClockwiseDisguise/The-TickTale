@@ -5,10 +5,10 @@ import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import type { LiveDecisionDto, LiveSnapshotDto } from '@ticktale/protocol';
 import type { Selection } from '../src/features/game/StaticPanels';
 import { LiveDecisionCard } from '../src/features/live/LiveDecisionCard';
-import { LiveConnection } from '../src/features/live/client';
+import { LiveConnection, setUnauthorizedHandler } from '../src/features/live/client';
 import { logText, ringSnapshot } from '../src/features/live/liveView';
 
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { setUnauthorizedHandler(null); cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const profile = { id: 'host', username: 'host', displayName: '说书人', createdAt: 1 };
 const snapshot: LiveSnapshotDto = {
   room: { id: 'live-room', title: '五人测试', status: 'in-game', hostId: 'host', storytellerId: 'host', seatCount: 5, memberLimit: 6, spectatorVisibility: 'public', version: 1, createdAt: 1, updatedAt: 1,
@@ -61,15 +61,30 @@ class FakeSocket {
   readyState = 0;
   sent: string[] = [];
   onopen?: () => void;
-  onclose?: () => void;
+  onclose?: (event: { code: number }) => void;
   onerror?: () => void;
   onmessage?: (event: { data: string }) => void;
   constructor(_url: string) { FakeSocket.instances.push(this); }
   send(value: string) { this.sent.push(value); }
-  close() { this.readyState = 3; this.onclose?.(); }
+  close(code = 1006) { this.readyState = 3; this.onclose?.({ code }); }
   open() { this.readyState = 1; this.onopen?.(); }
   message(value: unknown) { this.onmessage?.({ data: JSON.stringify(value) }); }
 }
+it('confirms an authentication close with one request instead of reconnecting', async () => {
+  vi.useFakeTimers(); FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
+  const handler = vi.fn(); setUnauthorizedHandler(handler);
+  const fetcher = vi.fn(async (_path: string) => new Response(JSON.stringify({ error: { code: 'session-replaced', message: '账号已在其他地方登录，请重新登录' } }), { status: 401 }));
+  vi.stubGlobal('fetch', fetcher);
+  const connection = new LiveConnection('live-room', vi.fn(), vi.fn(), vi.fn());
+  const socket = FakeSocket.instances[0]!; socket.open();
+  socket.close(1008);
+  await vi.waitFor(() => expect(handler).toHaveBeenCalledTimes(1));
+  expect(fetcher.mock.calls.map(call => call[0])).toEqual(['/api/auth/me']);
+  vi.advanceTimersByTime(20_000);
+  expect(FakeSocket.instances).toHaveLength(1);
+  connection.dispose();
+});
+
 it('rejects pending requests on disconnect, re-subscribes with a full snapshot, ignores stale sockets, and ACKs sequence', async () => {
   vi.useFakeTimers(); FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
   const received = vi.fn(); const status = vi.fn(); const errors = vi.fn();

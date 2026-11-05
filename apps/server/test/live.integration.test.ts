@@ -115,6 +115,34 @@ describe('minimal real HTTP + WebSocket game', () => {
     }
     expect(ids.size).toBe(6);
   });
+  it('replaces sessions from other browsers while keeping same-browser tabs signed in', async () => {
+    const server = createLiveServer();
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    cleanup.push(() => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const login = (browserId: string) => fetch(origin + '/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'player1', password: 'Ticktale2026', browserId }),
+    });
+    const cookieOf = (response: Response) => response.headers.get('set-cookie')!.split(';')[0]!;
+    const me = (cookie: string) => fetch(origin + '/api/auth/me', { headers: { Cookie: cookie } });
+    const browserA = 'browser-a-0000000000';
+    const browserB = 'browser-b-0000000000';
+
+    const firstTab = cookieOf(await login(browserA));
+    const secondTab = cookieOf(await login(browserA));
+    expect((await me(firstTab)).status).toBe(200);
+    expect((await me(secondTab)).status).toBe(200);
+
+    const otherBrowser = cookieOf(await login(browserB));
+    for (const cookie of [firstTab, secondTab]) {
+      const replaced = await me(cookie);
+      expect(replaced.status).toBe(401);
+      expect(await replaced.json()).toMatchObject({ error: { code: 'session-replaced', message: '账号已在其他地方登录，请重新登录' } });
+    }
+    expect((await me(otherBrowser)).status).toBe(200);
+  });
   it('closes account registration and keeps seeded accounts as the only entry', async () => {
     const server = createLiveServer();
     server.listen(0, '127.0.0.1');

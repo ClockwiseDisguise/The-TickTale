@@ -27,8 +27,9 @@ export function createHttpHandler(app: LiveApplication, accounts: AccountService
   };
   const actor = async (request: IncomingMessage): Promise<AccountProfileDto> => {
     const profile = await app.resolveSession(request.headers.cookie);
-    if (!profile) throw { code: 'unauthenticated' };
-    return profile;
+    if (profile) return profile;
+    const token = readSessionCookie(request.headers.cookie);
+    throw { code: token && sessions.wasReplaced(token) ? 'session-replaced' : 'unauthenticated' };
   };
   return async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     response.setHeader('Cache-Control', 'no-store');
@@ -83,7 +84,7 @@ export function createHttpHandler(app: LiveApplication, accounts: AccountService
       json(response, 404, { error: { code: 'invalid-request', message: '接口不存在' } });
     } catch (error) {
       const safe = publicError(error);
-      const status = safe.code === 'unauthenticated' || safe.code === 'invalid-credentials' ? 401
+      const status = safe.code === 'unauthenticated' || safe.code === 'invalid-credentials' || safe.code === 'session-replaced' ? 401
         : safe.code === 'forbidden' || safe.code === 'not-member' || safe.code === 'banned' ? 403
         : safe.code === 'room-not-found' ? 404 : safe.code === 'rate-limited' ? 429
         : safe.code === 'internal-error' ? 500 : safe.code === 'username-taken' ? 409

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent, InputHTMLAttributes, ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { Field } from '../../shared/ui';
+import { takeAuthNotice } from '../../shared/authNotice';
 import type { UserProfile } from '../../shared/types';
 import type { DemoTransport, PendingVerification } from './demoTransport';
 import { REMOTE_DEMO_ACCOUNTS, REMOTE_DEMO_PASSWORD, remoteLogin, remoteRegister } from './remoteTransport';
@@ -37,7 +38,7 @@ export function AuthForm({ registration, onLogin, onNavigate, onExperience, noti
 }) {
   const [values, setValues] = useState({ username: '', email: '', displayName: '', password: '', confirmation: '' });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(takeAuthNotice);
   const valid = !!values.username.trim() && !!values.password && (!registration || (!!values.email.trim() && !!values.displayName.trim() && [...values.password].length >= 15 && values.password === values.confirmation));
   const change = (field: keyof typeof values, value: string) => { setValues(current => ({ ...current, [field]: value })); setError(''); };
   async function authenticate(username: string, password: string, registering = false) {
@@ -67,7 +68,7 @@ export function AuthForm({ registration, onLogin, onNavigate, onExperience, noti
       <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>
     </form>
     <p className="auth-switch">{registration ? '已有账号？' : '没有账号？'}<button type="button" className="text-button" onClick={() => onNavigate(registration ? 'login' : 'register')}>{registration ? '立即登录' : '立即注册'}</button></p>
-    {!registration && <><div className="auth-or"><span />或者，从故事开始<span /></div><button className="button button--secondary button--wide experience-button" disabled={busy} type="button" onClick={onExperience}>体验对局<ArrowRight size={17} /></button><p className="auth-experience-note">以旅人账号进入大厅，邀请五位玩家共同入座</p><details className="demo-credentials" open><summary>使用演示账号登录</summary><p>六个账号共用密码 {REMOTE_DEMO_PASSWORD}。请为每位参与者选择不同账号。</p><div className="button-row">{REMOTE_DEMO_ACCOUNTS.map(account => <button key={account.username} className="button button--ghost button--small" type="button" disabled={busy} onClick={() => void authenticate(account.username, REMOTE_DEMO_PASSWORD)}>{account.label}</button>)}</div></details></>}
+    {!registration && <><div className="auth-or"><span />或者，从故事开始<span /></div><button className="button button--secondary button--wide experience-button" disabled={busy} type="button" onClick={onExperience}>体验对局<ArrowRight size={17} /></button><p className="auth-experience-note">以旅人账号进入大厅，邀请五位玩家共同入座</p><details className="demo-credentials" open><summary>使用演示账号登录</summary><p>六个账号共用密码 {REMOTE_DEMO_PASSWORD}。请为每位参与者选择不同账号。同一账号在另一浏览器登录会使旧页面退出；同一浏览器的多个标签页保持登录。</p><div className="button-row">{REMOTE_DEMO_ACCOUNTS.map(account => <button key={account.username} className="button button--ghost button--small" type="button" disabled={busy} onClick={() => void authenticate(account.username, REMOTE_DEMO_PASSWORD)}>{account.label}</button>)}</div></details></>}
     <p className="auth-privacy">邮箱验证与验证码暂未启用。服务重启会清空本次演示数据。</p>
   </div></AuthFrame>;
 }

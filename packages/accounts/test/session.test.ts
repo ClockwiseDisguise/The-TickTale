@@ -51,6 +51,37 @@ describe('session service', () => {
     expect(await kit.sessions.resolve(second.token)).toEqual(second.profile);
   });
 
+  it('keeps sessions from the same browser and lets a newer browser replace older ones', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+    const browserA = 'browser-a-0000000000';
+    const browserB = 'browser-b-0000000000';
+    const firstTab = await kit.sessions.create(accountId, { browserId: browserA });
+    const secondTab = await kit.sessions.create(accountId, { browserId: browserA });
+    expect(await kit.sessions.resolve(firstTab.token)).toEqual(firstTab.profile);
+    expect(await kit.sessions.resolve(secondTab.token)).toEqual(secondTab.profile);
+
+    const otherBrowser = await kit.sessions.create(accountId, { browserId: browserB });
+    expect(await kit.sessions.resolve(firstTab.token)).toBeUndefined();
+    expect(await kit.sessions.resolve(secondTab.token)).toBeUndefined();
+    expect(kit.sessions.wasReplaced(firstTab.token)).toBe(true);
+    expect(kit.sessions.wasReplaced(secondTab.token)).toBe(true);
+    expect(await kit.sessions.resolve(otherBrowser.token)).toEqual(otherBrowser.profile);
+    expect(kit.sessions.wasReplaced(otherBrowser.token)).toBe(false);
+  });
+
+  it('keeps unscoped sessions valid and rejects malformed browser identifiers', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+    const legacy = await kit.sessions.create(accountId);
+    const scoped = await kit.sessions.create(accountId, { browserId: 'browser-a-0000000000' });
+    expect(await kit.sessions.resolve(legacy.token)).toEqual(legacy.profile);
+    expect(await kit.sessions.resolve(scoped.token)).toEqual(scoped.profile);
+    expect(kit.sessions.wasReplaced(legacy.token)).toBe(false);
+    expect(kit.sessions.wasReplaced('bad token')).toBe(false);
+    await expect(kit.sessions.create(accountId, { browserId: 'short' })).rejects.toMatchObject({ code: 'invalid-configuration' });
+  });
+
   it.each(['disabled', 'deleted'] as const)('invalidates an existing session when its account is %s', async (state) => {
     const kit = createAccountTestKit();
     const record = kit.seedAccount();

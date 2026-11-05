@@ -8,6 +8,21 @@ export const REMOTE_DEMO_ACCOUNTS = [
   { username: 'traveler', label: '旅人 · 说书人' },
   ...Array.from({ length: 5 }, (_, index) => ({ username: `player${index + 1}`, label: `玩家 ${index + 1}` })),
 ];
+const BROWSER_KEY = 'ticktale.browser.v1';
+
+/** 同一浏览器标签页共享；登录时用于区分“另一台设备”和“新开一个标签页”。 */
+function browserScopedId(): string | undefined {
+  try {
+    if (typeof localStorage === 'undefined') return undefined;
+    const saved = localStorage.getItem(BROWSER_KEY);
+    if (saved && /^[A-Za-z0-9_-]{16,128}$/.test(saved)) return saved;
+    const created = typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replaceAll('-', '')
+      : Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(BROWSER_KEY, created);
+    return created;
+  } catch { return undefined; }
+}
 
 export function remoteProfile(profile: LiveAccountProfileDto): UserProfile {
   return { id: profile.id, username: profile.username, displayName: profile.displayName, createdAt: profile.createdAt, email: '', source: 'remote' };
@@ -16,7 +31,10 @@ export async function remoteCurrentProfile(): Promise<UserProfile> {
   return remoteProfile(liveAccountProfileSchema.parse(await http('/auth/me')));
 }
 export async function remoteLogin(username: string, password = REMOTE_DEMO_PASSWORD): Promise<UserProfile> {
-  const grant = liveLoginResponseSchema.parse(await http('/auth/login', { username: username.trim(), password }));
+  const browserId = browserScopedId();
+  const grant = liveLoginResponseSchema.parse(await http('/auth/login', {
+    username: username.trim(), password, ...(browserId ? { browserId } : {}),
+  }));
   return remoteProfile(grant.profile);
 }
 export async function remoteRegister(input: { username: string; email: string; displayName: string; password: string }): Promise<UserProfile> {

@@ -22,6 +22,8 @@ export interface RegistrationInput {
 export interface LoginInput {
   readonly username: string;
   readonly password: string;
+  /** 同一浏览器标签页组共享的标识；提供时其他浏览器的旧会话会被顶替。 */
+  readonly browserId?: string;
 }
 
 export interface AccountServiceDeps {
@@ -92,7 +94,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       const valid = await deps.passwords.verify(input.password, account?.passwordHash);
       if (!valid || !account || account.status !== 'active') throw invalidCredentials();
       try {
-        return await deps.sessions.create(account.id);
+        return await deps.sessions.create(account.id, { browserId: input.browserId });
       } catch (error) {
         // 验证期间账号被停用/删除，仍按凭据失败响应；存储故障不能被掩盖。
         if (error instanceof AccountError && error.code === 'account-unavailable') throw invalidCredentials();

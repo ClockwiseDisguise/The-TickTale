@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, LogOut, ShieldCheck } from 'lucide-react';
 import { AppHeader, Avatar, Modal, useToast } from '../../shared/ui';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
+import { setAuthNotice } from '../../shared/authNotice';
 import { readAuthorizedRoom, readSessionProfile } from '../../shared/session';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { AuthForm, VerificationPage } from './AuthForms';
@@ -113,7 +114,14 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
   }, [profile?.id, service]);
   useEffect(() => { if (page === 'identity' && activeRoom) setResumePrompt(true); }, [page, activeRoom?.id]);
   useEffect(() => {
-    if (typeof BroadcastChannel !== 'undefined') { const channel = new BroadcastChannel('ticktale-auth'); channelRef.current = channel; channel.onmessage = event => { if (event.data === 'logout') { void logout(false, false); notify('你已在其他标签页登出，请重新登录'); } }; return () => channel.close(); }
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel('ticktale-auth'); channelRef.current = channel;
+      channel.onmessage = event => {
+        if (event.data === 'logout') { void logout(false, false); notify('你已在其他标签页登出，请重新登录'); }
+        else if (event.data === 'session-replaced') { setAuthNotice('账号已在其他地方登录，请重新登录'); void logout(false, false); }
+      };
+      return () => channel.close();
+    }
   }, []);
   useEffect(() => { if (!profile) return; const timer = setInterval(() => { if (!readSessionProfile()) { void logout(); notify('登录已过期，请重新登录', 'error'); } }, 60_000); return () => clearInterval(timer); }, [profile?.id, profile?.source]);
 

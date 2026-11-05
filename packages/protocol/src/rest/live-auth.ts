@@ -7,9 +7,11 @@ const usernameInput = z.string().min(1).max(128);
 const emailInput = z.string().min(1).max(254);
 const passwordInput = z.string().min(1).max(256);
 const displayNameInput = z.string().min(1).max(256);
+// 同一浏览器标签页组共享的稳定标识；只用于区分登录来源，不是凭据。
+const browserIdInput = z.string().min(16).max(128).regex(/^[A-Za-z0-9_-]+$/);
 
 export const registerRequestSchema = z.strictObject({ username: usernameInput, email: emailInput, displayName: displayNameInput, password: passwordInput });
-export const loginRequestSchema = z.strictObject({ username: usernameInput, password: passwordInput });
+export const loginRequestSchema = z.strictObject({ username: usernameInput, password: passwordInput, browserId: browserIdInput.optional() });
 export const updateDisplayNameRequestSchema = z.strictObject({ displayName: displayNameInput });
 export const registerResponseSchema = accountProfileSchema;
 export const currentAccountResponseSchema = accountProfileSchema;

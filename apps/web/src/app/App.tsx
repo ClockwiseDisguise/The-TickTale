@@ -1,13 +1,14 @@
-import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { ErrorInfo, ReactNode } from 'react';
 import { ACTIVE_ROOM_KEY } from '../shared/types';
 import { readAuthorizedRoom, readSessionProfile } from '../shared/session';
 import type { RoomEntry } from '../shared/types';
 import { installInteractionFeedback } from '../shared/feedback';
+import { setAuthNotice } from '../shared/authNotice';
 import { useToast } from '../shared/ui';
 import { checkRemoteRoom, remoteLogout } from '../features/account/remoteTransport';
-import { HttpFailure } from '../features/live/client';
+import { HttpFailure, setUnauthorizedHandler } from '../features/live/client';
 
 const AccountLobby = lazy(() => import('../features/account/AccountLobby').then(module => ({ default: module.AccountLobby })));
 const loadGameRoom = () => import('../features/game/GameRoom');
@@ -110,6 +111,25 @@ export function App() {
   const { notify, toast } = useToast();
   useEffect(() => () => { entrySequence.current++; }, []);
   const [page, setPage] = useState<'lobby' | 'profile'>(() => location.hash === '#profile' ? 'profile' : 'lobby');
+  const [sessionEpoch, setSessionEpoch] = useState(0);
+  const forceLogin = useCallback((message: string, broadcast = false) => {
+    setAuthNotice(message);
+    try { sessionStorage.removeItem('ticktale.profile.v1'); sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* Storage may be disabled. */ }
+    if (broadcast && typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel('ticktale-auth');
+      channel.postMessage('session-replaced'); channel.close();
+    }
+    setRoom(null); setPreparedRoom(null); setPage('lobby'); setSessionEpoch(value => value + 1);
+    history.replaceState({ accountPage: 'login' }, '', '#login');
+    document.title = 'The TickTale · 血染钟楼';
+  }, []);
+  useEffect(() => {
+    setUnauthorizedHandler(failure => {
+      const replaced = failure.code === 'session-replaced';
+      forceLogin(replaced ? failure.message : '登录已失效，请重新登录', replaced);
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [forceLogin]);
   useEffect(() => {
     const navigate = () => {
       entrySequence.current++; setEntering(false);
@@ -126,7 +146,7 @@ export function App() {
   useEffect(() => {
     if (!room) return;
     const endSession = () => {
-      try { sessionStorage.removeItem('ticktale.profile.v1'); } catch { /* Storage may be disabled. */ }
+      try { sessionStorage.removeItem('ticktale.profile.v1'); sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* Storage may be disabled. */ }
       setRoom(null); setPreparedRoom(null); setPage('lobby');
       history.replaceState({ accountPage: 'login' }, '', '#login');
       document.title = 'The TickTale · 血染钟楼';
@@ -135,7 +155,10 @@ export function App() {
     const timer = setInterval(verify, 1000);
     window.addEventListener('focus', verify);
     const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('ticktale-auth') : null;
-    if (channel) channel.onmessage = event => { if (event.data === 'logout') endSession(); };
+    if (channel) channel.onmessage = event => {
+      if (event.data === 'logout') endSession();
+      else if (event.data === 'session-replaced') { setAuthNotice('账号已在其他地方登录，请重新登录'); endSession(); }
+    };
     return () => { clearInterval(timer); window.removeEventListener('focus', verify); channel?.close(); };
   }, [room?.profile.id]);
   async function enterRoom(nextRoom: RoomEntry) {
@@ -193,6 +216,6 @@ export function App() {
     {room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} onLeave={() => void leaveRoom()} onLogout={() => void logout()} onProfile={() => {
       history.pushState({ accountPage: 'profile' }, '', '#profile');
       setRoom(null); setPreparedRoom(null); setPage('profile'); window.scrollTo(0, 0);
-    }} />}</RoomGate> : <AccountLobby key={page} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
+    }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
   </Suspense>{entering && <div className="room-entry-progress" role="status">正在进入房间…</div>}{toast}</ErrorBoundary>;
 }

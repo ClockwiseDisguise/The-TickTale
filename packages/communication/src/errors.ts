@@ -1,8 +1,8 @@
 import { liveApiErrorCodeSchema as apiErrorCodeSchema, type LiveApiError as ApiError, type LiveApiErrorCode as ApiErrorCode } from '@ticktale/protocol';
 
 const messages: Partial<Record<ApiErrorCode, string>> = {
-  'invalid-request': '请求格式无效', unauthenticated: '请重新登录', forbidden: '没有权限执行此操作',
-  'rate-limited': '操作过于频繁，请稍后再试', 'invalid-credentials': '用户名或密码错误',
+  'invalid-request': '请求格式无效', unauthenticated: '请重新登录', 'session-replaced': '账号已在其他地方登录，请重新登录',
+  forbidden: '没有权限执行此操作', 'rate-limited': '操作过于频繁，请稍后再试', 'invalid-credentials': '用户名或密码错误',
   'invalid-username': '用户名须为 3 至 32 位小写字母、数字或下划线，以字母开头',
   'invalid-display-name': '昵称格式无效', 'invalid-password': '密码须为 15 至 128 位',
   'username-taken': '用户名已被使用', 'account-unavailable': '账号不可用',
