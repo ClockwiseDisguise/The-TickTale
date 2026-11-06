@@ -24,6 +24,10 @@ const grace: RoomActor = { accountId: 'grace' as AccountId, displayName: '格蕾
 const watcher: RoomActor = { accountId: 'watcher' as AccountId, displayName: '旁观者' };
 
 const FIVE: readonly RoomActor[] = [bob, charlie, dave, eve, frank];
+/** 单房间限制下，第二间房需要另一组账号。 */
+const secondHost: RoomActor = { accountId: 'host2' as AccountId, displayName: '二席说书人' };
+const SECOND_FIVE: readonly RoomActor[] = ['bob2', 'charlie2', 'dave2', 'eve2', 'frank2']
+  .map((accountId, index) => ({ accountId: accountId as AccountId, displayName: `替补${index + 1}` }));
 const START_ROLES: readonly RoleId[] = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
 const SIX_ROLES: readonly RoleId[] = ['washerwoman', 'librarian', 'investigator', 'butler', 'poisoner', 'imp'];
 
@@ -339,23 +343,26 @@ describe('room preparation and game start', () => {
       } } : source;
     }, decideStoryteller: () => () => new Promise(resolve => { answerLater = resolve; }) });
     const roomIds: RoomId[] = [];
+    const hosts = [host, secondHost];
+    const seatings = [FIVE, SECOND_FIVE];
     for (let index = 0; index < 2; index++) {
-      const room = await manager.create(host, { title: 'Shutdown test', roomKey: KEY, seatCount: 5 });
+      const owner = hosts[index]!;
+      const room = await manager.create(owner, { title: 'Shutdown test', roomKey: KEY, seatCount: 5 });
       roomIds.push(room.id);
-      for (const [seat, player] of FIVE.entries()) {
+      for (const [seat, player] of seatings[index]!.entries()) {
         await manager.join(room.id, player, KEY);
         await manager.sit(room.id, player.accountId, seat + 1);
       }
-      await manager.setScript(room.id, host.accountId, TEST_SCRIPT);
-      for (const [seat, role] of START_ROLES.entries()) await manager.presetRole(room.id, host.accountId, seat + 1, role);
+      await manager.setScript(room.id, owner.accountId, TEST_SCRIPT);
+      for (const [seat, role] of START_ROLES.entries()) await manager.presetRole(room.id, owner.accountId, seat + 1, role);
     }
     const first = manager.startGame(roomIds[0]!, host.accountId);
     await first.accepted;
     await waitForFirstDecision(manager, roomIds[0]!, host.accountId);
-    const second = manager.startGame(roomIds[1]!, host.accountId);
+    const second = manager.startGame(roomIds[1]!, secondHost.accountId);
     await second.accepted;
-    await waitForFirstDecision(manager, roomIds[1]!, host.accountId);
-    await manager.setStorytellerMode(roomIds[1]!, host.accountId, 'automated');
+    await waitForFirstDecision(manager, roomIds[1]!, secondHost.accountId);
+    await manager.setStorytellerMode(roomIds[1]!, secondHost.accountId, 'automated');
     await expect.poll(() => typeof answerLater).toBe('function');
 
     expect(() => manager.dispose()).toThrow(cleanupFailure);
@@ -365,7 +372,7 @@ describe('room preparation and game start', () => {
     await expect(first.completed).rejects.toThrow('abandoned');
     await expect(second.completed).rejects.toThrow('abandoned');
     expect(parsedAnswers).toBe(0);
-    for (const roomId of roomIds) expect((await manager.get(roomId, host.accountId)).status).toBe('lobby');
+    for (const [index, roomId] of roomIds.entries()) expect((await manager.get(roomId, hosts[index]!.accountId)).status).toBe('lobby');
   });
 
   it('rolls back a start disposed during the playing save even when gateway close throws', async () => {

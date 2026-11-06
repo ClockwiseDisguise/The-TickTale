@@ -48,7 +48,7 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
     const previous = cache.get(key);
     if (previous) {
       if (previous.fingerprint !== fingerprint) return failure(request.requestId, { code: 'invalid-request' });
-      if (request.type === 'session.get' || request.type === 'room.get' || request.type === 'room.list'
+      if (request.type === 'session.get' || request.type === 'room.get' || request.type === 'room.list' || request.type === 'room.mine'
         || request.type === 'room.getSetup' || request.type === 'room.getConfiguration') {
         // Reads must project the current authority, even when an id is reused after reconnect.
         return Promise.resolve().then(() => app.request(actor, request)).then(

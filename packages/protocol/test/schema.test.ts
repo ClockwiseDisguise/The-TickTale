@@ -104,6 +104,7 @@ describe('lobby contracts', () => {
       ['room.create', { title: '今晚的钟楼', roomKey: 'Night-26' }],
       ['room.create', { title: '铃'.repeat(64), roomKey: 'Night-26' }],
       ['room.list', { offset: 0, limit: 20 }],
+      ['room.mine', {}],
       ['room.join', { roomId: '123456', roomKey: 'Night-26' }],
       ['room.join', { roomId: '123456' }],
       ...['get', 'leave', 'stand', 'close'].map((action) => [`room.${action}`, { roomId: '123456' }]),
@@ -199,7 +200,7 @@ describe('game command contracts', () => {
 
 describe('game error codes', () => {
   it.each([
-    'room-started', 'wrong-room-key', 'join-cooldown',
+    'room-started', 'wrong-room-key', 'join-cooldown', 'active-room',
     'game-already-started', 'game-not-started', 'invalid-game-setup', 'invalid-script',
     'invalid-player-count', 'invalid-role-assignment', 'unfilled-seats',
     'invalid-game-command', 'command-not-allowed', 'game-ended', 'wrong-phase', 'day-ended', 'decision-pending',

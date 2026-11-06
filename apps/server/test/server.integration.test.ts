@@ -470,6 +470,44 @@ it('closes transport and storage once even when manager gateway disposal throws'
   expect(storageCloses).toBe(1);
 });
 
+it('limits each account to one active room and reports it through /api/rooms/mine', async () => {
+  const server = await createTestServer();
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  cleanup.push(() => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const login = async (username: string) => {
+    const response = await fetch(origin + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: PASSWORD, ...captchaInput(server) }) });
+    expect(response.status).toBe(200);
+    return response.headers.get('set-cookie')!.split(';')[0]!;
+  };
+  const send = (path: string, cookie: string, body?: unknown) => fetch(origin + path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { Cookie: cookie, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const traveler = await login('traveler');
+  const player1 = await login('player1');
+  const player2 = await login('player2');
+
+  const created = await send('/api/rooms', traveler, { title: '第一间', seatCount: 5, roomKey: ROOM_KEY });
+  expect(created.status).toBe(201);
+  const room = await created.json() as { id: string };
+  expect(await (await send('/api/rooms/mine', traveler)).json()).toMatchObject({ activeRoom: { id: room.id, status: 'lobby' } });
+  const duplicate = await send('/api/rooms', traveler, { title: '第二间', seatCount: 5, roomKey: ROOM_KEY });
+  expect(duplicate.status).toBe(409);
+  expect(await duplicate.json()).toMatchObject({ error: { code: 'active-room' } });
+
+  expect((await send(`/api/rooms/${room.id}/join`, player1, { roomKey: ROOM_KEY })).status).toBe(200);
+  expect(await (await send('/api/rooms/mine', player1)).json()).toMatchObject({ activeRoom: { id: room.id } });
+  const other = await send('/api/rooms', player2, { title: '另一间', seatCount: 5, roomKey: ROOM_KEY });
+  expect(other.status).toBe(201);
+  const otherRoom = await other.json() as { id: string };
+  const blocked = await send(`/api/rooms/${otherRoom.id}/join`, player1, { roomKey: ROOM_KEY });
+  expect(blocked.status).toBe(409);
+  expect(await blocked.json()).toMatchObject({ error: { code: 'active-room' } });
+  expect(await (await send('/api/rooms/mine', player2)).json()).toMatchObject({ activeRoom: { id: otherRoom.id } });
+});
+
 it('enforces room keys, reconnects members without a key, and notifies removed members', async () => {
   const { server, origin, peers, host, roomId, cookies } = await preparedRoom();
   await server.services.accounts.register({ username: 'outsider', email: 'outsider@qq.com', displayName: 'Outsider', password: PASSWORD });

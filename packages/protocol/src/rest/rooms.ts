@@ -20,6 +20,8 @@ export const joinRoomRequestSchema = z.strictObject({
   roomKey: roomKeySchema.optional(),
 });
 export const roomRequestSchema = z.strictObject({ roomId: roomCodeSchema });
+/** 查询当前账号所在的未结束房间；没有房间时返回 null。 */
+export const mineRoomRequestSchema = z.strictObject({});
 export const sitRequestSchema = z.strictObject({ roomId: roomCodeSchema, seat: seatSchema });
 export const memberRequestSchema = z.strictObject({ roomId: roomCodeSchema, targetId: identifierSchema });
 export const assignSeatRequestSchema = z.strictObject({ ...memberRequestSchema.shape, seat: seatSchema });
@@ -29,11 +31,13 @@ export const listRoomsRequestSchema = z.strictObject({
   limit: z.number().int().min(1).max(100).optional(),
 });
 export const roomResponseSchema = roomViewSchema;
+export const activeRoomResponseSchema = z.strictObject({ activeRoom: roomViewSchema.nullable() });
 export const listRoomsResponseSchema = z.array(roomSummarySchema).max(100);
 
 export type CreateRoomRequest = z.infer<typeof createRoomRequestSchema>;
 export type JoinRoomRequest = z.infer<typeof joinRoomRequestSchema>;
 export type RoomRequest = z.infer<typeof roomRequestSchema>;
+export type MineRoomRequest = z.infer<typeof mineRoomRequestSchema>;
 export type SitRequest = z.infer<typeof sitRequestSchema>;
 export type MemberRequest = z.infer<typeof memberRequestSchema>;
 export type AssignSeatRequest = z.infer<typeof assignSeatRequestSchema>;

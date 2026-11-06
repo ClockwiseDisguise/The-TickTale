@@ -9,7 +9,7 @@ import { AuthForm } from './AuthForms';
 import type { AccountPage } from './AuthForms';
 import { ProfilePage } from './ProfilePage';
 import { IdentityPage, LobbyHome, RoomForm } from '../lobby/LobbyPages';
-import { checkRemoteRoom, remoteCurrentProfile, remoteLogout, remoteUpdateProfile } from './remoteTransport';
+import { remoteActiveRoom, remoteCurrentProfile, remoteLogout, remoteUpdateProfile } from './remoteTransport';
 import { HttpFailure } from '../../shared/network';
 import '../../styles/account.css';
 
@@ -42,6 +42,20 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
   function login(next: UserProfile) { saveSession(next); setProfile(next); const target = intendedPage.current; setPage(target); history.replaceState({ accountPage: target }, '', `#${target}`); notify('登录成功', 'success'); }
   function updateProfile(next: UserProfile) { saveSession(next); setProfile(next); if (activeRoom) { const updated = { ...activeRoom, profile: next }; setActiveRoom(updated); browserStorage()?.setItem(ACTIVE_ROOM_KEY, JSON.stringify(updated)); } }
   function enterRoom(room: RoomEntry) { browserStorage()?.setItem(ACTIVE_ROOM_KEY, JSON.stringify(room)); setActiveRoom(room); onEnterRoom(room); }
+  function rememberActiveRoom(room: RoomEntry | null) {
+    setActiveRoom(room);
+    if (room) browserStorage()?.setItem(ACTIVE_ROOM_KEY, JSON.stringify(room));
+    else browserStorage()?.removeItem(ACTIVE_ROOM_KEY);
+  }
+  /** 服务端是房间归属的权威来源；本地缓存只用于首帧提示。 */
+  async function refreshActiveRoom(): Promise<RoomEntry | null> {
+    if (!profile) return null;
+    try { const room = await remoteActiveRoom(profile); rememberActiveRoom(room); return room; }
+    catch (error) {
+      if (error instanceof HttpFailure && [401, 403, 404].includes(error.status)) rememberActiveRoom(null);
+      return null;
+    }
+  }
   function resume() { if (activeRoom && profile && activeRoom.profile.id === profile.id) enterRoom({ ...activeRoom, profile }); else notify('没有可恢复的房间，请重新创建或加入', 'error'); }
   async function logout(broadcast = true, revoke = true) {
     if (revoke && profile) {
@@ -68,22 +82,14 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
   useEffect(() => {
     if (!profile) { setActiveRoom(null); return; }
     let alive = true;
-    const authorized = readAuthorizedRoom();
-    setActiveRoom(null);
-    const restore = authorized ? checkRemoteRoom(authorized) : Promise.resolve(null);
-    void restore.then(room => {
+    setActiveRoom(readAuthorizedRoom());
+    void remoteActiveRoom(profile).then(room => {
       if (!alive) return;
-      const saved = readAuthorizedRoom();
-      if (room?.profile.id === profile.id) {
-        setActiveRoom(saved?.id === room.id ? saved : { ...room, profile });
-      } else {
-        if (saved?.profile.id === profile.id) browserStorage()?.removeItem(ACTIVE_ROOM_KEY);
-        setActiveRoom(null);
-      }
+      rememberActiveRoom(room);
     }).catch(error => {
       if (!alive) return;
       if ((error instanceof HttpFailure && [401, 403, 404].includes(error.status))) {
-        setActiveRoom(null); browserStorage()?.removeItem(ACTIVE_ROOM_KEY);
+        rememberActiveRoom(null);
       }
     });
     return () => { alive = false; };
@@ -106,7 +112,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
     {page === 'login' || page === 'register' ? <AuthForm key={page} registration={page === 'register'} onLogin={login} onNavigate={navigate} notify={notify} /> : profile ? <>
       {page === 'lobby' && <LobbyHome profile={profile} onNavigate={navigate} activeRoom={activeRoom} onResume={resume} notify={notify} />}
       {page === 'identity' && <IdentityPage onNavigate={navigate} />}
-      {(page === 'create' || page === 'join') && <RoomForm key={page} creating={page === 'create'} profile={profile} onNavigate={navigate} onEnterRoom={enterRoom} onResume={resume} notify={notify} />}
+      {(page === 'create' || page === 'join') && <RoomForm key={page} creating={page === 'create'} profile={profile} onNavigate={navigate} onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />}
       {page === 'profile' && <ProfilePage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={() => navigate('lobby')} activeRoom={activeRoom} onResume={resume} notify={notify} />}
     </> : null}
     {resumePrompt && activeRoom && <Modal title="你的故事还未结束" onClose={() => { setResumePrompt(false); navigate('lobby'); }} footer={<><button type="button" className="button button--ghost" onClick={() => { setResumePrompt(false); setPage('lobby'); }}>留在大厅</button><button type="button" className="button button--primary" onClick={resume}>返回对局<ArrowRight size={16} /></button></>}><p>您有一个未结束的对局，是否返回？</p><p className="muted">{activeRoom.title} · 房间 {activeRoom.id}</p><p className="muted">返回大厅会保留成员身份，重新进入时恢复服务器中的对局。</p></Modal>}

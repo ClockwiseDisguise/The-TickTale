@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { publicError, sameOrigin, type Application } from '@ticktale/communication';
 import type { AccountProfile, AccountService, SessionService } from '@ticktale/accounts';
 import {
-  PROTOCOL_VERSION, publicConfigSchema, createRoomRequestSchema, joinRoomRequestSchema, roomRequestSchema, roomViewSchema, listRoomsResponseSchema, listRoomsRequestSchema,
+  PROTOCOL_VERSION, activeRoomResponseSchema, publicConfigSchema, createRoomRequestSchema, joinRoomRequestSchema, roomRequestSchema, roomViewSchema, listRoomsResponseSchema, listRoomsRequestSchema,
   accountProfileSchema, captchaChallengeSchema, currentAccountResponseSchema, loginRequestSchema,
   loginResponseSchema, logoutResponseSchema, registerRequestSchema, registerResponseSchema,
   updateAvatarRequestSchema, updateDisplayNameRequestSchema,
@@ -149,6 +149,10 @@ async function handle(
     if (deps.application && path.startsWith('/api/rooms')) {
       const profile = accountProfileSchema.parse(await authenticate(req, deps));
       const envelope = { version: PROTOCOL_VERSION, kind: 'request' as const, requestId: randomUUID() };
+      if (path === '/api/rooms/mine' && method === 'GET') {
+        const result = await deps.application.request(profile, { ...envelope, type: 'room.mine', payload: {} });
+        sendJson(res, 200, activeRoomResponseSchema.parse(result)); return;
+      }
       if (path === '/api/rooms' && method === 'POST') {
         const payload = parseBody(createRoomRequestSchema, await readJsonBody(req, deps.bodyLimitBytes));
         sendJson(res, 201, roomViewSchema.parse(await deps.application.request(profile, { ...envelope, type: 'room.create', payload }))); return;
@@ -213,7 +217,7 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
     : ['forbidden', 'not-member', 'banned', 'registration-disabled'].includes(safe.code) ? 403
     : safe.code === 'room-not-found' ? 404
     : ['rate-limited', 'join-cooldown'].includes(safe.code) ? 429
-    : ['username-taken', 'email-taken', 'version-conflict'].includes(safe.code) ? 409
+    : ['username-taken', 'email-taken', 'version-conflict', 'active-room'].includes(safe.code) ? 409
     : safe.code === 'internal-error' ? 500 : 400;
   if (safe.retryAfterMs !== undefined) res.setHeader('Retry-After', String(Math.max(1, Math.ceil(safe.retryAfterMs / 1000))));
   if (status >= 500) logger.error('request failed', error);

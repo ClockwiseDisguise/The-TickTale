@@ -3,7 +3,7 @@ import { createPasswordHasher } from '@ticktale/accounts';
 import { createOfficialRegistry } from '@ticktale/characters';
 import { publicError, type Application, type OperationFailure } from '@ticktale/communication';
 import type { AccountId, CharacterRegistry, DecisionGateway, DecisionId, GameId, RandomSource, RoleId, RoomId, Storyteller } from '@ticktale/core';
-import { accountProfileSchema, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type SnapshotDto } from '@ticktale/protocol';
+import { accountProfileSchema, activeRoomResponseSchema, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type SnapshotDto } from '@ticktale/protocol';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type RoomGameCommand, type RoomView } from '@ticktale/room';
 import { readCookie } from './http/cookies.js';
 import { mapGameSnapshot } from './view-mapper.js';
@@ -63,6 +63,7 @@ export function createApplication(services: AccountServices, cookieName: string,
       switch (request.type) {
         case 'session.get': return application.snapshot(actor, request.payload.roomId);
         case 'room.list': return manager.list(aid, request.payload);
+        case 'room.mine': return activeRoomResponseSchema.parse({ activeRoom: await manager.active(aid) });
         case 'room.get': return roomViewSchema.parse(await manager.get(id, aid));
         case 'room.getSetup': return setupSchema.parse(await manager.getSetup(id, aid));
         case 'room.getConfiguration': return configurationSchema.parse(await manager.getConfiguration(id, aid));

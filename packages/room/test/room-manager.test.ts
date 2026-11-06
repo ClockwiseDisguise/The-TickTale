@@ -10,6 +10,7 @@ import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoom
 const host = { accountId: 'host' as AccountId, displayName: '房主' };
 const bob = { accountId: 'bob' as AccountId, displayName: '鲍勃' };
 const charlie = { accountId: 'charlie' as AccountId, displayName: '查理' };
+const dave = { accountId: 'dave' as AccountId, displayName: '戴夫' };
 const KEY = 'Night-26';
 
 function kit() {
@@ -72,13 +73,13 @@ describe('room lobby', () => {
   it('lists bounded public summaries while excluding closed rooms and rooms that banned the viewer', async () => {
     const { manager } = kit();
     const first = await manager.create(host, { title: '第一间', roomKey: KEY });
-    const second = await manager.create(host, { title: '第二间', roomKey: KEY });
+    const second = await manager.create(charlie, { title: '第二间', roomKey: KEY });
     await manager.ban(first.id, host.accountId, bob.accountId);
     const summaries = await manager.list(bob.accountId);
     expect(summaries).toEqual([{ id: second.id, title: '第二间', memberCount: 1, memberLimit: 32, occupiedSeats: 0, seatCount: 15, createdAt: 1000 }]);
     expect(listRoomsResponseSchema.parse(summaries)).toEqual(summaries);
     expect(await manager.list(host.accountId, { offset: 1, limit: 1 })).toEqual(summaries);
-    await manager.close(second.id, host.accountId);
+    await manager.close(second.id, charlie.accountId);
     expect(await manager.list(bob.accountId)).toEqual([]);
   });
 
@@ -114,6 +115,57 @@ describe('room lobby', () => {
     const closed = await manager.close(room.id, host.accountId);
     expect(closed).toMatchObject({ status: 'closed', members: [] });
     expect(await manager.list(host.accountId)).toEqual([]);
+  });
+});
+
+describe('one active room per account', () => {
+  it('blocks creating or joining another room until the current one ends', async () => {
+    const { manager } = kit();
+    const first = await manager.create(host, { title: '第一间', roomKey: KEY });
+    expect(await manager.active(host.accountId)).toEqual(first);
+    await expect(manager.create(host, { title: '第二间', roomKey: KEY })).rejects.toMatchObject({ code: 'active-room' });
+    const second = await manager.create(charlie, { title: '第二间', roomKey: KEY });
+    await expect(manager.join(second.id, host, KEY)).rejects.toMatchObject({ code: 'active-room' });
+    // 重连自己的房间不受单房间限制影响。
+    expect(await manager.join(first.id, host)).toEqual(first);
+    await manager.close(first.id, host.accountId);
+    expect(await manager.active(host.accountId)).toBeNull();
+    expect((await manager.join(second.id, host, KEY)).members).toHaveLength(2);
+  });
+
+  it('does not count a finished room as active', async () => {
+    const { manager, repository } = kit();
+    const room = await manager.create(host, { title: '已结束', roomKey: KEY });
+    const stored = (await repository.find(room.id))!;
+    await repository.save({ ...stored, status: 'finished', version: stored.version + 1 }, stored.version);
+    expect(await manager.active(host.accountId)).toBeNull();
+    expect((await manager.create(host, { title: '下一间', roomKey: KEY })).id).not.toBe(room.id);
+  });
+
+  it('serializes concurrent joins so only one succeeds', async () => {
+    const { manager } = kit();
+    const first = await manager.create(host, { title: '第一间', roomKey: KEY });
+    const second = await manager.create(charlie, { title: '第二间', roomKey: KEY });
+    const results = await Promise.allSettled([manager.join(first.id, bob, KEY), manager.join(second.id, bob, KEY)]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((result) => result.status === 'rejected')).toMatchObject({ reason: { code: 'active-room' } });
+    expect([first.id, second.id]).toContain((await manager.active(bob.accountId))?.id);
+  });
+
+  it('returns the most recently joined room when legacy data has several', async () => {
+    const { manager, repository, clock } = kit();
+    const first = await manager.create(host, { title: '第一间', roomKey: KEY });
+    const second = await manager.create(charlie, { title: '第二间', roomKey: KEY });
+    clock.time = 2000;
+    await manager.join(first.id, bob, KEY);
+    const stored = (await repository.find(second.id))!;
+    await repository.save({
+      ...stored,
+      members: [...stored.members, { ...bob, seat: null, joinedAt: 3000 }],
+      version: stored.version + 1,
+      updatedAt: 3000,
+    }, stored.version);
+    expect((await manager.active(bob.accountId))?.id).toBe(second.id);
   });
 });
 
@@ -253,7 +305,7 @@ describe('join credential', () => {
   it('scopes the cooldown to one account and one room', async () => {
     const { manager } = kit();
     const first = await manager.create(host, { title: '第一间', roomKey: KEY });
-    const second = await manager.create(host, { title: '第二间', roomKey: KEY });
+    const second = await manager.create(dave, { title: '第二间', roomKey: KEY });
     for (let attempt = 0; attempt < 4; attempt += 1) {
       await expect(manager.join(first.id, bob, 'Wrong-Key')).rejects.toMatchObject({ code: 'wrong-room-key' });
     }
@@ -394,7 +446,7 @@ describe('moderation and storage boundaries', () => {
   it('kicks without banning, bans within one room and allows explicit unbanning', async () => {
     const { manager } = kit();
     const room = await manager.create(host, { title: '第一间', roomKey: KEY });
-    const other = await manager.create(host, { title: '第二间', roomKey: KEY });
+    const other = await manager.create(charlie, { title: '第二间', roomKey: KEY });
     await manager.join(room.id, bob, KEY);
     await manager.kick(room.id, host.accountId, bob.accountId);
     await manager.join(room.id, bob, KEY);
@@ -404,6 +456,7 @@ describe('moderation and storage boundaries', () => {
     await expect(manager.join(room.id, bob, KEY)).rejects.toMatchObject({ code: 'banned' });
     expect((await manager.join(other.id, bob, KEY)).members).toHaveLength(2);
     await manager.unban(room.id, host.accountId, bob.accountId);
+    await manager.leave(other.id, bob.accountId);
     expect((await manager.join(room.id, bob, KEY)).members).toHaveLength(2);
   });
 

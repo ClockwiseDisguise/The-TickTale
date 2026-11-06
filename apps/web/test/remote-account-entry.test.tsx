@@ -37,6 +37,21 @@ it('uses captcha login, closed registration and room keys in the original accoun
  expect(JSON.parse(sessionStorage.getItem(ACTIVE_ROOM_KEY)!)).not.toHaveProperty('roomKey');fireEvent.click(screen.getByRole('button',{name:'返回大厅'}));await screen.findByRole('button',{name:'返回房间'});
 });
 
+it('restores the active room from the server on a device without a local room cache', async () => {
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile }));
+  history.replaceState({}, '', '#lobby');
+  const fetcher = vi.fn(async (path: string) => {
+    if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
+    if (path === '/api/rooms/mine') return new Response(JSON.stringify({ activeRoom: room }));
+    throw new Error(`Unexpected endpoint ${path}`);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<App />);
+  await screen.findByRole('button', { name: '返回房间' });
+  expect(screen.getByText('原界面联机 · 房间 123456')).toBeTruthy();
+  expect(sessionStorage.getItem(ACTIVE_ROOM_KEY)).toContain('123456');
+});
+
 it('returns to login with a visible notice when the next request finds the account session replaced', async () => {
   let replaced = false;
   const fetcher = vi.fn(async (path: string) => {

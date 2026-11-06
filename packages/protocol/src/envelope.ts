@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { apiErrorSchema } from './errors.js';
 import { roomViewSchema } from './dto/room.js';
 import {
-  assignSeatRequestSchema, createRoomRequestSchema, joinRoomRequestSchema, preparationRequestSchemas, listRoomsRequestSchema, listRoomsResponseSchema,
-  memberRequestSchema, roomRequestSchema, setVisibilityRequestSchema, sitRequestSchema,
+  activeRoomResponseSchema, assignSeatRequestSchema, createRoomRequestSchema, joinRoomRequestSchema, preparationRequestSchemas, listRoomsRequestSchema, listRoomsResponseSchema,
+  memberRequestSchema, mineRoomRequestSchema, roomRequestSchema, setVisibilityRequestSchema, sitRequestSchema,
 } from './rest/rooms.js';
 import { setupSchema, configurationSchema } from './dto/preparation.js';
 import { identifierSchema, sequenceSchema } from './schemas/common.js';
@@ -20,6 +20,7 @@ function roomCommand<TType extends string, TPayload extends z.ZodType>(type: TTy
 export const clientRequestSchema = z.discriminatedUnion('type', [
   roomCommand('room.create', createRoomRequestSchema),
   roomCommand('room.list', listRoomsRequestSchema),
+  roomCommand('room.mine', mineRoomRequestSchema),
   roomCommand('room.get', roomRequestSchema),
   roomCommand('room.join', joinRoomRequestSchema),
   roomCommand('room.leave', roomRequestSchema),
@@ -58,7 +59,7 @@ export const clientMessageSchema = z.union([clientRequestSchema, ackSchema]);
 
 /** requestId 关联请求；具体请求与结果的对应关系由宿主路由保持。 */
 export const serverResponseSchema = z.discriminatedUnion('ok', [
-  z.strictObject({ ...base, kind: z.literal('response'), requestId: identifierSchema, ok: z.literal(true), result: z.union([roomViewSchema, listRoomsResponseSchema, snapshotSchema, configurationSchema, setupSchema, acceptedSchema]) }),
+  z.strictObject({ ...base, kind: z.literal('response'), requestId: identifierSchema, ok: z.literal(true), result: z.union([roomViewSchema, activeRoomResponseSchema, listRoomsResponseSchema, snapshotSchema, configurationSchema, setupSchema, acceptedSchema]) }),
   z.strictObject({ ...base, kind: z.literal('response'), requestId: identifierSchema, ok: z.literal(false), error: apiErrorSchema }),
 ]);
 
