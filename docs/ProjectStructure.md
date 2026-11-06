@@ -240,7 +240,7 @@ packages/characters/
    ├─ empath.test.ts               # 共情者：存活邻居计算（跳过死者、绕过座位环）与信息形状
    ├─ fortune-teller.test.ts       # 占卜师：选人、是否含恶魔与干扰项
    ├─ night-roles.test.ts          # 投毒者的下毒 / 摘层 / 失效清理与按座位状态；小恶魔的击杀动作与自杀接任
-   ├─ chef.test.ts                 # 厨师：相邻邪恶对计数（含两名玩家的去重）、登记阵营与首夜载荷
+   ├─ chef.test.ts                 # 厨师：相邻邪恶对计数（含座位环回绕）、登记阵营与首夜载荷
    ├─ undertaker.test.ts           # 送葬者：只记录处决死亡、次日夜间报登记角色、无记录时告知缺席
    ├─ ravenkeeper.test.ts          # 守鸦人：只在夜死时唤醒、候选含全场、读登记角色、白天不触发
    ├─ monk.test.ts                 # 僧侣：候选排除自己、只挡目标身上的恶魔能力、黎明/能力失效清理

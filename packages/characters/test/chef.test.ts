@@ -7,7 +7,7 @@ import type {
   RoleId,
   Team,
 } from '@ticktale/core';
-import { chef, countAdjacentEvilPairs } from '../src/index.js';
+import { chef } from '../src/index.js';
 
 interface PlayerSpec {
   readonly seat: number;
@@ -109,12 +109,5 @@ describe('厨师', () => {
 
     // 登记结果：[邪恶, 善良, 善良, 邪恶] → 只有 (4,1) 一对。
     expect(learned).toEqual([{ type: 'evilNeighborPairs', count: 1 }]);
-  });
-
-  it('两人局环上只有一个相邻对，不重复计数', () => {
-    expect(countAdjacentEvilPairs(['evil', 'evil'])).toBe(1);
-    expect(countAdjacentEvilPairs(['evil', 'good'])).toBe(0);
-    expect(countAdjacentEvilPairs(['evil'])).toBe(0);
-    expect(countAdjacentEvilPairs([])).toBe(0);
   });
 });

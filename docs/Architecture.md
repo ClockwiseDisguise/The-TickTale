@@ -792,7 +792,7 @@ const recluse: CharacterPlugin = {
 
 **厨师**（`packages/characters/src/townsfolk/chef.ts`，首夜 132）：
 
-1. **按座位环数相邻邪恶**：逐座位 `query.perceive` 读登记阵营，相邻两人都邪恶记一对；两名玩家时首尾是同一条边，只数一次。
+1. **按座位环数相邻邪恶**：逐座位 `query.perceive` 读登记阵营，相邻两人都邪恶记一对；开局至少 5 人，环上每条边只数一次。
 2. **载荷**：`{ type: 'evilNeighborPairs', count: number }`。
 
 **送葬者**（`packages/characters/src/townsfolk/undertaker.ts`，其他夜晚 254）：

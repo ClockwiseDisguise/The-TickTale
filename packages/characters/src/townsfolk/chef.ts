@@ -8,21 +8,14 @@ export interface EvilNeighborPairsInfo extends LearnQuery {
 }
 
 /**
- * 按座位环数相邻的邪恶对数。每对只数一次；只有两名玩家时环上只有一个
- * 相邻对，不做两次计数。邻居关系包含死者——首夜通常全员存活，这里按
- * 座位表直接数，不额外过滤生死。
+ * 按座位环数相邻的邪恶对数。开局至少 5 人，环上每条相邻边只被数一次。
  */
 export function countAdjacentEvilPairs(
   alignments: readonly Alignment[],
 ): number {
-  const count = alignments.length;
-  if (count < 2) return 0;
-
   let pairs = 0;
-  for (let index = 0; index < count; index += 1) {
-    const next = (index + 1) % count;
-    // 两人局的首尾相邻与末尾回绕是同一条边，只数一次。
-    if (count === 2 && index === 1) continue;
+  for (let index = 0; index < alignments.length; index += 1) {
+    const next = (index + 1) % alignments.length;
     if (alignments[index] === 'evil' && alignments[next] === 'evil') {
       pairs += 1;
     }
