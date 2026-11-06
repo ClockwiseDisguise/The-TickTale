@@ -76,6 +76,8 @@ export interface RoomConfigurationView extends RoomSetupView {
 export interface RoomActor {
   readonly accountId: AccountId;
   readonly displayName: string;
+  /** 账号资料的 Data URL 头像；缺席表示使用占位头像。 */
+  readonly avatar?: string;
 }
 
 export interface RoomMember extends RoomActor {
@@ -155,6 +157,7 @@ export function roomView(room: Room): RoomView {
     seatCount: room.seatCount, memberLimit: room.memberLimit, spectatorVisibility: room.spectatorVisibility,
     members: room.members.map((member) => ({
       accountId: member.accountId, displayName: member.displayName, seat: member.seat, joinedAt: member.joinedAt,
+      ...(member.avatar ? { avatar: member.avatar } : {}),
     })),
     version: room.version, createdAt: room.createdAt, updatedAt: room.updatedAt,
   };

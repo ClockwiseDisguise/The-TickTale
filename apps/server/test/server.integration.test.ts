@@ -120,6 +120,31 @@ describe('minimal real HTTP + WebSocket game', () => {
     }
     expect(ids.size).toBe(6);
   });
+  it('projects an uploaded account avatar into room membership snapshots', async () => {
+    const server = await createTestServer();
+    server.listen(0, '127.0.0.1'); await once(server, 'listening');
+    cleanup.push(() => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const login = await fetch(origin + '/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'traveler', password: PASSWORD, ...captchaInput(server) }),
+    });
+    const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
+    const avatar = `data:image/png;base64,${Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x00,
+    ]).toString('base64')}`;
+    const uploaded = await fetch(origin + '/api/accounts/me/avatar', {
+      method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ avatar }),
+    });
+    expect(uploaded.status).toBe(200);
+    const created = await fetch(origin + '/api/rooms', {
+      method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: '头像房间', seatCount: 5, roomKey: ROOM_KEY }),
+    });
+    const room = await created.json() as { members: { accountId: string; avatar?: string }[] };
+    expect(room.members).toHaveLength(1);
+    expect(room.members[0]?.avatar).toBe(avatar);
+  });
   it('replaces sessions from other browsers while keeping same-browser tabs signed in', async () => {
     const server = await createTestServer();
     server.listen(0, '127.0.0.1');

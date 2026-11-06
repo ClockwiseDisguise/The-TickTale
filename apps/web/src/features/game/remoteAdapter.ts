@@ -38,7 +38,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   const host = () => latest ? latest.room.storytellerId === room.profile.id : room.viewer === 'storyteller';
   const roomHost = () => latest ? latest.room.hostId === room.profile.id : false;
   const roomMembers = (): RoomMember[] => (latest?.room.members ?? []).map(member => ({
-    id: member.accountId, name: member.displayName, seat: member.seat,
+    id: member.accountId, name: member.displayName, avatar: member.avatar, seat: member.seat,
     host: member.accountId === latest!.room.hostId,
     storyteller: member.accountId === latest!.room.storytellerId,
     self: member.accountId === room.profile.id,
@@ -152,7 +152,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       const number = index + 1;
       const member = latest?.room.members.find(candidate => candidate.seat === number);
       const player = gamePlayers.find(candidate => candidate.seat === number);
-      return { id: String(number), number, playerId: member?.accountId, name: member?.displayName, online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
+      return { id: String(number), number, playerId: member?.accountId, name: member?.displayName, avatar: member?.avatar, online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
         deadVoteUsed: player?.alive === false && player.deadVoteAvailable === false,
         ...(game?.lifecycle === 'ended' && player?.role ? { revealedRole: uiRole(player.role), revealedFaction: player.alignment } : {}),
       };

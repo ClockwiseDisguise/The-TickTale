@@ -119,7 +119,7 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange }: { avatars: boo
     {settings && <div id={settingsId} className="table-config__popover"><span id={`${settingsId}-label`}>显示玩家头像</span><button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}><span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span></button></div>}
   </div>;
 }
-export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now, avatars = false }: {
+export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now, avatars = true }: {
   snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onDrunkRole?(seat: Seat): void; now: number; avatars?: boolean;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);

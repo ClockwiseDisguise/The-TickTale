@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { avatarDataUrlSchema } from './account.js';
 import { identifierSchema, roomCodeSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 
 export const spectatorVisibilitySchema = z.enum(['public', 'storyteller']);
@@ -9,6 +10,8 @@ export const roomMemberSchema = z.strictObject({
   displayName: visibleTextSchema(24),
   seat: seatSchema.nullable(),
   joinedAt: timestampSchema,
+  /** 账号头像；未设置时不出现，避免把空值当作一种头像。 */
+  avatar: avatarDataUrlSchema.optional(),
 });
 
 /** 大厅与对局状态的公开投影；真实角色、游戏真相和房间黑名单均不在网络投影内。 */

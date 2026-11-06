@@ -37,6 +37,17 @@ describe('room lobby', () => {
     expect(roomViewSchema.parse(room)).toEqual(room);
   });
 
+  it('carries each member avatar through the public room projection', async () => {
+    const { manager, clock } = kit();
+    const avatar = 'data:image/png;base64,AAAA';
+    const room = await manager.create({ ...host, avatar }, { title: '头像房间', roomKey: KEY });
+    expect(room.members[0]).toMatchObject({ accountId: 'host', avatar });
+    clock.time = 2000;
+    const joined = await manager.join(room.id, { ...bob, avatar: 'data:image/webp;base64,BBBB' }, KEY);
+    expect(joined.members[1]).toMatchObject({ accountId: 'bob', avatar: 'data:image/webp;base64,BBBB' });
+    expect(roomViewSchema.parse(joined)).toEqual(joined);
+  });
+
   it.each([
     { title: '  ', roomKey: KEY }, { title: 'x\n', roomKey: KEY }, { title: '铃'.repeat(65), roomKey: KEY },
     { title: '房间', seatCount: 0, roomKey: KEY }, { title: '房间', seatCount: 21, roomKey: KEY },

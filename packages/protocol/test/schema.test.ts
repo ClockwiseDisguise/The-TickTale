@@ -84,6 +84,10 @@ describe('lobby contracts', () => {
     expect(protocol.roomViewSchema.safeParse({ ...room, keyHash: 'secret' }).success).toBe(false);
     expect(protocol.roomViewSchema.safeParse({ ...room, bannedAccountIds: ['account-3'] }).success).toBe(false);
     expect(protocol.roomViewSchema.safeParse({ ...room, members: [{ ...room.members[0], role: 'demon' }] }).success).toBe(false);
+    const avatar = 'data:image/png;base64,AAAA';
+    expect(protocol.roomViewSchema.parse({ ...room, members: [{ ...room.members[0], avatar }, room.members[1]] }))
+      .toMatchObject({ members: [{ accountId: 'account-1', avatar }, room.members[1]] });
+    expect(protocol.roomViewSchema.safeParse({ ...room, members: [{ ...room.members[0], avatar: 'data:image/svg+xml;base64,AAAA' }] }).success).toBe(false);
   });
 
   it.each([

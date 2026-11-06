@@ -13,7 +13,7 @@ export interface NightAction { decision?: DecisionDto; canAnswer?: boolean; reco
 export interface Nomination { actorId: string; targetId: string; order: string[]; cursor: number; votes: Record<string, boolean>; hands?: Record<string, { raised: boolean; useDeadVote: boolean }> }
 export interface VoteResult { actorId?: string; targetId: string; votes: number; ballots?: Record<string, boolean> }
 export interface SelfRole { roleId: string; abilityRoleId?: string; faction: Faction; remaining?: number; evilInfo?: string[] }
-export interface RoomMember { id: string; name: string; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
+export interface RoomMember { id: string; name: string; avatar?: string; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
 export interface GameSnapshot {
   network: { connection: 'connecting' | 'connected' | 'disconnected'; busy: boolean; error?: string; enabledRoleIds: string[] };
   script: ScriptDto | null; roles: RoleDto[]; setupChoices: { seat: number; id: string; prompt: string; candidates: string[]; value?: string }[]; storytellerControl?: GameDto['storytellerControl'];

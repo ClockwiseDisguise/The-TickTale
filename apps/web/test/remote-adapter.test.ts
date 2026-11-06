@@ -86,18 +86,21 @@ it('previews three bluffs locally, then sends role ids only when resolved', asyn
 
 it('projects all room members to every viewer and lets the storyteller seat one before the game starts', async()=>{
   const adapter=start();const snapshot=live();snapshot.game=null;snapshot.room.status='lobby';
-  snapshot.room.members=snapshot.room.members.map(member=>member.accountId==='p2'?{...member,seat:null}:member);
+  snapshot.room.members=snapshot.room.members.map(member=>member.accountId==='p2'
+    ?{...member,seat:null,avatar:'data:image/png;base64,AAAA'}
+    :member.accountId==='p3'?{...member,avatar:'data:image/png;base64,BBBB'}:member);
   snapshot.room.members.push({accountId:'late',displayName:'迟到玩家',seat:null,joinedAt:1});
   transport.receive(snapshot);
   expect(adapter.getSnapshot().roomMembers).toEqual([
     {id:'host',name:'说书人',seat:null,host:true,storyteller:true,self:true},
     {id:'p1',name:'玩家1',seat:1,host:false,storyteller:false,self:false},
-    {id:'p2',name:'玩家2',seat:null,host:false,storyteller:false,self:false},
-    {id:'p3',name:'玩家3',seat:3,host:false,storyteller:false,self:false},
+    {id:'p2',name:'玩家2',avatar:'data:image/png;base64,AAAA',seat:null,host:false,storyteller:false,self:false},
+    {id:'p3',name:'玩家3',avatar:'data:image/png;base64,BBBB',seat:3,host:false,storyteller:false,self:false},
     {id:'p4',name:'玩家4',seat:4,host:false,storyteller:false,self:false},
     {id:'p5',name:'玩家5',seat:5,host:false,storyteller:false,self:false},
     {id:'late',name:'迟到玩家',seat:null,host:false,storyteller:false,self:false},
   ]);
+  expect(adapter.getSnapshot().seats.find(seat=>seat.number===3)?.avatar).toBe('data:image/png;base64,BBBB');
   await adapter.dispatch({type:'assignSeat',id:'late',value:2});
   expect(transport.request).toHaveBeenLastCalledWith({type:'room.assignSeat',payload:{roomId:room.id,targetId:'late',seat:2}});
   const player=start(true);transport.receive(snapshot);

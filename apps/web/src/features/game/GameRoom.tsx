@@ -51,7 +51,7 @@ function GameWorkspace({ room, onLeave, onProfile, onLogout, onRemoved }: Props)
   const [now, setNow] = useState(Date.now());
   const [staticTab, setStaticTab] = useState<'status' | 'script' | 'members'>('status');
   const [dynamicTab, setDynamicTab] = useState(room.viewer === 'storyteller' ? 'settings' : 'role');
-  const [avatars, setAvatars] = useState(false);
+  const [avatars, setAvatars] = useState(true);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [collapsedRoleGroups, setCollapsedRoleGroups] = useState<Category[]>([]);
   const [closingSelection, setClosingSelection] = useState<Selection | null>(null);

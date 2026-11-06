@@ -58,7 +58,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     async request(actor, request: ClientRequest) {
       const id = ('roomId' in request.payload ? request.payload.roomId : undefined) as RoomId;
       const aid = actor.id as AccountId;
-      const roomActor = { accountId: aid, displayName: actor.displayName };
+      const roomActor = { accountId: aid, displayName: actor.displayName, ...(actor.avatar ? { avatar: actor.avatar } : {}) };
       let result: RoomView;
       switch (request.type) {
         case 'session.get': return application.snapshot(actor, request.payload.roomId);

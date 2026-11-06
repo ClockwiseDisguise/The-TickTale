@@ -26,12 +26,14 @@ it('places display settings after the room status and retains the avatar choice 
   expect(trigger.closest('.room-heading__status')?.firstElementChild?.textContent).toBe('已连接服务器');
   expect(screen.getByRole('region', { name: '对局静态展示' }).querySelector('[aria-label="座位显示设置"]')).toBeNull();
   fireEvent.click(trigger);
-  fireEvent.click(screen.getByRole('switch', { name: '显示玩家头像' }));
+  const toggle = screen.getByRole('switch', { name: '显示玩家头像' });
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
   expect(screen.getByRole('button', { name: /^1号，/ }).querySelector('.seat-avatar-default')).not.toBeNull();
+  fireEvent.click(toggle);
   fireEvent.click(screen.getByRole('tab', { name: '剧本信息' }));
   fireEvent.click(screen.getByRole('tab', { name: '对局状态' }));
-  expect(screen.getByRole('switch', { name: '显示玩家头像' }).getAttribute('aria-checked')).toBe('true');
-  expect(screen.getByRole('button', { name: /^1号，/ }).querySelector('.seat-avatar-default')).not.toBeNull();
+  expect(screen.getByRole('switch', { name: '显示玩家头像' }).getAttribute('aria-checked')).toBe('false');
+  expect(screen.getByRole('button', { name: /^1号，/ }).querySelector('.seat-avatar-default')).toBeNull();
 });
 
 it('returns to the seat table immediately after a storyteller presets a role', async () => {
