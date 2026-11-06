@@ -8,7 +8,7 @@
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --fileParallelism=false",
-    "dev:demo": "tsx watch src/live-main.ts"
+    "account:create": "tsx src/account-create.ts"
   },
   "dependencies": {
     "@ticktale/accounts": "workspace:*",
@@ -29,7 +29,6 @@
     "ws": "^8.18.3"
   },
   "exports": {
-    ".": "./src/live-server.ts",
-    "./app": "./src/app.ts"
+    ".": "./src/server.ts"
   }
 }

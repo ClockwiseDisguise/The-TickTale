@@ -1,12 +1,15 @@
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { readServerConfig } from '../src/config/env.js';
 
 describe('server configuration', () => {
-  it('defaults to in-memory storage for local development', () => {
+  it('defaults to persistent local storage and disabled registration', () => {
     expect(readServerConfig({})).toEqual({
-      storage: 'memory',
+      storage: 'pglite',
+      dataDir: fileURLToPath(new URL('../../../.data/ticktale', import.meta.url)),
+      registrationEnabled: false,
       host: '127.0.0.1',
-      port: 3000,
+      port: 8787,
       sessionTtlMs: 7 * 24 * 60 * 60 * 1000,
       sessionKeyPrefix: 'ticktale:session:',
       cookieName: 'ticktale_session',
@@ -46,7 +49,7 @@ describe('server configuration', () => {
   it('selects the in-process pglite storage without connection URLs', () => {
     const config = readServerConfig({ TICKTALE_STORAGE: 'pglite' });
     if (config.storage !== 'pglite') throw new Error('expected pglite storage');
-    expect(config.dataDir).toBeUndefined();
+    expect(config.dataDir).toBe(fileURLToPath(new URL('../../../.data/ticktale', import.meta.url)));
 
     const persisted = readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_PGLITE_DATA_DIR: ' ./.ticktale/pglite ' });
     if (persisted.storage !== 'pglite') throw new Error('expected pglite storage');
@@ -62,7 +65,7 @@ describe('server configuration', () => {
   });
 
   it.each([
-    { TICKTALE_STORAGE: 'sqlite' }, { PORT: '0' }, { PORT: 'abc' },
+    { TICKTALE_REGISTRATION_ENABLED: 'yes' }, { TICKTALE_STORAGE: 'sqlite' }, { PORT: '0' }, { PORT: 'abc' },
     { TICKTALE_SECURE_COOKIES: 'yes' }, { TICKTALE_COOKIE_NAME: 'bad name' },
     { TICKTALE_SESSION_TTL_MS: '0' }, { TICKTALE_BODY_LIMIT_BYTES: '999' },
     { TICKTALE_AVATAR_BODY_LIMIT_BYTES: '1024' },

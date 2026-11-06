@@ -160,8 +160,6 @@ select { cursor: pointer; }
 .loading-screen p { color: var(--muted); }
 .fatal-error { max-width: 640px; margin: 10vh auto; padding: 2rem; }
 .fatal-error p { margin: 1rem 0 2rem; color: var(--muted); }
-.demo-ribbon { display: flex; align-items: center; justify-content: center; gap: .6rem; padding: .4rem 1rem; background: #232c3b; color: #c4c9d3; font-size: 0.875rem; }
-.demo-ribbon strong { font-weight: 600; color: var(--gold-bright); }
 
 @media (max-width: 600px) {
   .brand__divider, .brand__subtitle, .account-menu__name { display: none; }
@@ -172,7 +170,6 @@ select { cursor: pointer; }
   .modal__body { padding: .25rem 1rem 1rem; }
   .modal__footer { padding: .25rem 1rem 1rem; }
   .modal__footer .button { flex: 1; }
-  .demo-ribbon { font-size: 0.8125rem; flex-wrap: wrap; gap: .2rem .5rem; }
 }
 @media (max-width: 540px) {
   .app-header { height: 56px; padding: 0 14px; }

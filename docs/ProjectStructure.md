@@ -1,6 +1,8 @@
 # The TickTale · 工程目录结构设计
 
-> 配套文档：[`Architecture.md`](./Architecture.md)（游戏核心架构）、[`CharacterSkills.md`](./CharacterSkills.md)（角色能力与行动顺序）、[`TaskLog.md`](./TaskLog.md)（任务记录）
+> 当前实现（2026-11-06）：运行与配置以 [Runtime.md](Runtime.md) 为准。本文的大型目录树、事件溯源、重启恢复、历史服务、AI 与多节点部分保留为长期设计；未标明已落地的目录不保证存在。末尾带日期的记录是历史快照，其中双宿主、旧协议和本地演示说明已失效。
+
+> 配套文档：[`Architecture.md`](./Architecture.md)（游戏核心架构）、[`CharacterSkills.md`](./CharacterSkills.md)（角色能力与行动顺序）、[`TaskLog/`](./TaskLog/)（任务记录）
 
 本文把 `Architecture.md` 中的分层设计落地为可执行的 monorepo 目录结构，覆盖游戏核心引擎、前端、房间管理、通信、账号管理、对局历史管理等模块。
 
@@ -12,13 +14,15 @@ HTTP / WS 联机链路、人类与 AI 说书人接入的分阶段开发说明见
 - **`core` 是纯领域层且确定性可复现**：不依赖 socket、数据库、文件系统、LLM 或真实时钟。所有副作用通过端口（port）注入。
 - **服务端是唯一可信边界**：客户端永远拿不到隐藏真相，服务端只下发按查看者裁剪后的投影。
 - **每个房间只有一个写入者**：房间与对局的所有变更都经过串行命令队列，避免并发写状态。
-- **对局历史采用事件溯源**：命令产生不可变领域事件，投影和复盘都从事件重建。
+- **对局历史的长期目标是事件溯源**：当前尚无持久对局历史或重放服务；账号持久化不保存对局执行栈。
 - **前端只认识 `protocol`**：Web 端不得导入 `core` 或任何真相模型。
 - **人类说书人、AI 说书人、脚本说书人共享同一接口**：接口定义在 `core`，实现放在 `storyteller`。
 
 技术栈假设：TypeScript、Node 22、pnpm、React + Vite、Fastify 或 Hono、`ws`、Zod、PostgreSQL + Drizzle、Redis、Vitest。这些都可以替换，不影响目录边界。
 
 ## 2. 顶层结构
+
+当前实际运行链路为 `apps/web → protocol → server application → RoomManager → GameSession → core`（网络经 communication 注入端口）。组合根 `server.ts` 共用一个账号容器、HTTP 路由和 WS 网关；`main.ts` 是唯一产品入口。当前包为 accounts、characters、communication、core、persistence、protocol、room、storyteller 与 web/server 应用。下图是目标结构，不是当前文件清单。
 
 ```text
 The-TickTale/
@@ -563,6 +567,8 @@ packages/testing/src/{harness,fixtures,test-containers}
 
 ## 11. `apps/server`：组合根
 
+当前文件为 `src/{main,server,application,view-mapper,account-create,administrator,logger,roles}.ts`、`src/http/{index,body,cookies,errors,rate-limit}.ts`、`src/config/env.ts`、`src/composition/{container,services}.ts` 及 captcha 模块。`main.ts`、`account-create.ts` 分别是产品启动与离线账号初始化命令；以下分目录树为长期规划。
+
 ```text
 apps/server/
 ├─ src/
@@ -634,13 +640,13 @@ apps/server/
    └─ contract/                    # 协议 schema 兼容性
 ```
 
-**账号 HTTP 首轮（已实现）**：`apps/server` 只装配已有领域能力，不重新实现账号规则。`src/config/env.ts` 解析并校验环境变量：`TICKTALE_STORAGE=memory`（默认）使用 `@ticktale/persistence` 的内存适配器；`pglite` 使用进程内 WASM PostgreSQL（`TICKTALE_PGLITE_DATA_DIR` 可写入本地目录并跨重启保留，不设置则为内存实例），会话仍用内存存储，启动时自动迁移；`database` 模式要求 `DATABASE_URL` 与 `REDIS_URL`，分别装配 PostgreSQL 账号仓库和 Redis 会话存储，只有 `TICKTALE_MIGRATE_ON_START=true` 时才在启动阶段执行迁移。memory 与 pglite 的重启行为不同：前者账号即丢，后者默认也丢（除非设置了数据目录）；两者都只用于本地开发与测试。
+**统一组合根（已实现）**：`apps/server` 装配现有领域能力，不重新实现账号规则。默认 `TICKTALE_STORAGE=pglite` 使用仓库 `.data/ticktale` 持久账号目录；不设置或留空目录仍使用该默认值，会话在内存，启动自动迁移。显式 `memory` 为临时账号/会话适配器；`database` 使用 PostgreSQL 账号仓库与 Redis 会话存储，并要求 `DATABASE_URL` 和 `REDIS_URL`，仅在 `TICKTALE_MIGRATE_ON_START=true` 时启动迁移。所有选择都由同一 HTTP/WS 服务使用；房间、准备、游戏、待决策和日志均不跨服务进程重启保留。账号 CLI、环境变量加载和本地数据库独占要求见 Runtime。
 
-- **路由**：`GET /api/auth/captcha`（返回 `{ id, image, expiresAt }`，`image` 为服务端生成的 SVG Data URL）、`POST /api/auth/register`（字段为 username / email / displayName / password / captchaId / captcha）、`POST /api/auth/login`（username / password / captchaId / captcha）、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`POST /api/accounts/me/avatar`、`GET /api/health`。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。头像接口接收 `{ avatar: Data URL }`，使用独立的 `TICKTALE_AVATAR_BODY_LIMIT_BYTES`（默认 3MB）并在认证后限流；解码后的 2MB 上限由 accounts 裁定。
+- **路由**：`GET /api/config` 返回注册开关（默认关闭）；`GET /api/auth/captcha`（返回 `{ id, image, expiresAt }`，`image` 为服务端生成的 SVG Data URL）、`POST /api/auth/register`（字段为 username / email / displayName / password / captchaId / captcha）、`POST /api/auth/login`（username / password / captchaId / captcha）、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`POST /api/accounts/me/avatar`、`GET /api/health`。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。头像接口接收 `{ avatar: Data URL }`，使用独立的 `TICKTALE_AVATAR_BODY_LIMIT_BYTES`（默认 3MB）并在认证后限流；解码后的 2MB 上限由 accounts 裁定。
 - **会话**：登录令牌只写 HttpOnly / SameSite=Lax Cookie（`TICKTALE_SECURE_COOKIES=true` 时加 Secure），JSON 只返回 profile 与 expiresAt；登出按当前令牌撤销并清 Cookie，重复登出幂等。账号 id 只来自会话解析，不接受客户端传入。
 - **验证码**：`src/captcha/captcha-service.ts` 在进程内存签发 5 位、不区分大小写、5 分钟有效的一次性挑战，错误答案同样消耗挑战；`captcha-image.ts` 把明文渲染成 SVG Data URL，响应只返回挑战 id、图片与过期时间。登录/注册在校验账号之前消费挑战，失败返回 `captcha-invalid` / `captcha-expired`。挑战不落库，多实例部署需改为共享存储。
 - **宿主边界**：JSON 请求体上限、验证码签发与登录/注册的每 IP 固定窗口限流（单进程内存计数，多实例需网关或 Redis 全局限流）、精确 Origin 白名单 CORS（允许携带 Cookie），以及 `nosniff` / `no-referrer` / `no-store` 响应头。领域错误按 `AccountError.code` 映射为协议稳定错误码；未知异常只回 `internal-error`，不泄漏 SQL、堆栈或凭据。
-- **运行**：`pnpm --filter @ticktale/server dev`（根目录 `pnpm dev:server`）。本轮实际文件为 `src/{main,app,logger}.ts`、`src/captcha/{captcha-service,captcha-image}.ts`、`src/config/env.ts`、`src/composition/{container,services}.ts`、`src/http/{body,cookies,errors,rate-limit}.ts`；测试在 `test/{env,auth,captcha,pglite}.test.ts`。本机无外部服务时用 `TICKTALE_STORAGE=pglite` 跑通真实 SQL 路径。
+- **运行**：根目录 `pnpm dev` 启动 Web 和唯一后端；`pnpm dev:server` 或 `pnpm --filter @ticktale/server start` 使用同一 `main.ts`。首次运行先按 Runtime 创建账号。默认后端 8787；脚本不自动读取 `.env`。
 
 ## 12. `apps/web`：前端
 
@@ -804,13 +810,13 @@ main 推送（合并后）：
 
 ### 2026-10-30 五人联机 demo 落地补充
 
-**2026-11-01 主线迁移修订**：下述为 demo 初次落地记录。当前正式 `apps/server/src/app.ts` / `main.ts` 和 `room/src/game-session.ts` 保留主线账号服务及房间编排 API；demo 宿主已移至 `apps/server/src/live-server.ts` / `live-main.ts`、`room/src/live-game-session.ts`。协议中的 `live*` 导出仅供该适配入口使用，不改变正式 `game.*`、验证码和房间准备契约。`pnpm dev:demo` 启动联机体验，正式账号服务由 `pnpm dev:server` 启动。后续把网络能力接入正式用例时，应继续复用主线 RoomManager 的准备和权限入口。
+> 历史迁移记录：当时曾保留正式与联机两个宿主。2026-11-06 已合并为 `server.ts` / `main.ts`、唯一 RoomManager / GameSession 与协议 v3；原独立宿主、网络别名、业务模拟器和演示启动脚本均已删除。以下旧实现细节及待办仅表示当时状态，现行路径与限制见 Runtime 和通信指南。
 
 `apps/server` 现已成为组合根：HTTP 账号与房间接口、内存 persistence 适配器、角色目录、会话注册和 DTO 映射；`packages/communication` 承担 WS 升级、认证、信封校验、requestId 去重、逐查看者推送和全量快照恢复。`packages/room/src/game-session.ts` 是引擎和决策网关的拥有者，复用唯一房间队列；房间状态扩展为 `lobby | starting | in-game | finished | closed`。新网络 DTO 位于 `protocol/src/dto/live.ts`，Web 在线入口位于 `features/live`，不导入领域实现。
 
 已送达的 `learn/tell` 私密信息可在同一夜后续决策挂起时送达收件人；会话只把这些明确的私密出口叠加到最近提交的投影中，临时死亡、醉毒和其他真相不会随之发布。投票手势、指针与期限属于会话旁路；引擎只接收指针经过时的赞成或放弃。处决由新 `execute` 命令单独结算，入夜另行下达。
 
-当前适配器明确为单进程内存 demo，包含浏览器重连，不提供服务进程重启恢复、领域事件持久化或多节点租约。完整范围与验证记录见 [demo-minimal-connect.md](./demo-minimal-connect.md)；上文尚未落地的长期目录规划不表示全部已经实现。
+该次交付为单进程内存联机原型，支持浏览器重连，没有服务进程重启恢复、领域事件持久化或多节点租约。原实施指南已合并至 [当前运行指南](Runtime.md)；后续统一存储保存账号，不改变对局仍为进程内状态的限制。
 
 ### 2026-11-05 联机房间成员管理与收场
 

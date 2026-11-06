@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { RoomForm } from '../src/features/lobby/LobbyPages';
-import { createDemoTransport, DEMO_PROFILE } from '../src/features/account/demoTransport';
+import { profile } from './fixtures/snapshots';
+import * as account from '../src/features/account/remoteTransport';
 import type { RoomEntry } from '../src/shared/types';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
@@ -11,12 +12,11 @@ it('fires automatic entry once even when the still-visible parent rerenders whil
   vi.useFakeTimers();
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
-  const service = createDemoTransport({ storage: sessionStorage });
-  const created: RoomEntry = { id: '123456', title: '新房间', viewer: 'storyteller', demo: true, mode: 'created', profile: DEMO_PROFILE };
-  vi.spyOn(service, 'createRoom').mockResolvedValue(created);
+  const created: RoomEntry = { id: '123456', title: '新房间', viewer: 'storyteller', mode: 'created', profile: profile };
+  vi.spyOn(account, 'createRemoteRoom').mockResolvedValue(created);
   function Harness() {
     const [entries, setEntries] = useState(0);
-    return <><output>进入次数：{entries}</output><RoomForm creating profile={DEMO_PROFILE} service={service} onEnterRoom={() => setEntries(value => value + 1)} onNavigate={() => {}} onResume={() => {}} notify={() => {}} /></>;
+    return <><output>进入次数：{entries}</output><RoomForm creating profile={profile} onEnterRoom={() => setEntries(value => value + 1)} onNavigate={() => {}} onResume={() => {}} notify={() => {}} /></>;
   }
   render(<Harness />);
   fireEvent.change(screen.getByPlaceholderText('例如：鸦影镇 · 今夜无眠'), { target: { value: '新房间' } });

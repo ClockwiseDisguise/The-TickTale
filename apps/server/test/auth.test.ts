@@ -1,8 +1,8 @@
 import { createServer } from 'node:http';
 import { createInMemoryAccountRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.js';
-import type { AppConfig } from '../src/app.js';
+import { createHttpHandler } from '../src/http/index.js';
+import type { HttpConfig } from '../src/http/index.js';
 import { CAPTCHA_TTL_MS, createCaptchaService } from '../src/captcha/captcha-service.js';
 import type { CaptchaService, CaptchaServiceOptions } from '../src/captcha/captcha-service.js';
 import { createAccountServices } from '../src/composition/services.js';
@@ -26,7 +26,7 @@ afterEach(async () => {
 });
 
 async function startServer(
-  overrides: Partial<AppConfig> = {},
+  overrides: Partial<HttpConfig> = {},
   captchaOptions: CaptchaServiceOptions = {},
 ): Promise<TestServer> {
   const services = createAccountServices(
@@ -35,7 +35,8 @@ async function startServer(
     { sessionTtlMs: 7 * 24 * 60 * 60 * 1000 },
   );
   const captcha = createCaptchaService(captchaOptions);
-  const server = createServer(createApp({
+  const server = createServer(createHttpHandler({
+    registrationEnabled: true,
     storage: 'memory',
     cookieName: 'ticktale_session',
     secureCookies: false,
@@ -123,7 +124,7 @@ describe('account HTTP API', () => {
     expect(login.status).toBe(200);
     const setCookie = login.headers.getSetCookie()[0]!;
     expect(setCookie).toContain('HttpOnly');
-    expect(setCookie).toContain('SameSite=Lax');
+    expect(setCookie).toContain('SameSite=Strict');
     expect(setCookie).not.toContain('Secure');
     const cookie = sessionCookie(login);
     const grant = await read<LoginBody>(login);
@@ -373,4 +374,14 @@ describe('account HTTP API cross-origin access', () => {
     });
     expect(patch.status).toBe(401);
   });
+});
+
+it('disables public registration before parsing or consuming a challenge', async () => {
+  const server = await startServer({ registrationEnabled: false });
+  const challenge = server.captcha.issue();
+  const response = await post(server.base, '/api/auth/register', {});
+  expect(response.status).toBe(403);
+  expect(await response.json()).toMatchObject({ error: { code: 'registration-disabled' } });
+  expect(() => server.captcha.consume(challenge.id, challenge.code)).not.toThrow();
+  expect(await (await fetch(server.base + '/api/config')).json()).toEqual({ registrationEnabled: false });
 });

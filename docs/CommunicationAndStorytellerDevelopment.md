@@ -1,275 +1,72 @@
-# 前后端通信与说书人接入开发指南
+# 通信与说书人接入开发指南
 
-本文说明如何在现有联机代码上继续开发 HTTP、WebSocket、人类说书人和 AI 说书人的接入层。沿用 [核心架构](./Architecture.md)、[工程目录与依赖方向](./ProjectStructure.md) 和 [五人联机实施约定](./demo-minimal-connect.md)，以 2026-11-01 的代码为起点。
+当前运行方式以 [Runtime.md](Runtime.md) 为准。本指南对应统一运行时与协议 v3；旧双宿主接线方案已被取代，历史记录保留在 `docs/TaskLog/`。
 
-推进顺序是：稳定现有人类联机链路，补齐说书人的控制权与决策桥，先用脚本适配器验证，再接模型，最后完成自动主持和前端入口整理。每一步都保留可运行的五人联机闭环。
+## 唯一权威链路
 
-本文中的“现状”表示代码已有能力；“开发方案”表示后续工作的设计约束。下文新增模块和字段尚未实现，不代表已有接口承诺。本文是开发路线与边界说明，不要求一次实施全部阶段。
-
-## 0. 首轮开发进度（2026-11-01）
-
-**合入最新 main 后的入口约定**：正式账号服务保留 `apps/server/src/app.ts` 与 `main.ts`，继续提供验证码、邮箱、头像与持久化能力。联机 prototype 使用 `live-server.ts` 与 `live-main.ts`，通过 `pnpm dev:demo` 启动；它使用独立的 `live*` 网络契约和 `room/live-game-session.ts`，不替换正式 `GameSession`、房间准备和生命周期接口。`pnpm dev:server` 启动的是正式账号服务，不是 prototype 的房间/WS 服务。prototype 注册现已要求真实邮箱并沿用 accounts 校验，六个内置演示账号继续可直接登录。
-
-主线的 `endDay` / `enterNight` 拆分保留；联机适配器在独立处决后先完成 `endDay`，再推进 `enterNight`，若黄昏已终局则停止。身份认知由引擎 `onDealt` 接收，避免把酒鬼等角色的真实身份当作发牌身份。
-
-以下第 1 节保留制定路线时的代码基线。首轮已新增 `packages/storyteller` 脚本适配器、服务端决策桥和 `room` 控制面；以真实 HTTP/WS 验证脚本完成三伪装、正常信息与醉毒假信息的首夜裁决，玩家仍自行回答目标选择。
-
-`createLiveServer({ storyteller: roomId => provider })` 可注入每局独立的 `Storyteller` 实现。默认仍由人类裁决；配置 provider 后，监督者通过 WS `storyteller.control` 请求 `{roomId, mode: 'automated'}` 启用，或以 `mode: 'human'` 接回原待决策。未配置适配器时拒绝自动模式。当前监督者沿用开局时的人类说书人，不支持游戏中转交给另一位人类成员。
-
-监督者的 `game.storytellerControl` 提供 `mode`、`version`、`available` 和 `status`（idle / waiting / failed）。玩家投影不包含该字段。失败答案保留待决策；切回 human 后可作答，旧版本自动任务的迟到结果不被接受。当前没有自动重试或模型超时机制，适配器如果不返回，监督者仍可直接接管；后台任务本身尚未提供物理取消接口。
-
-协议已从 1 升为 **2**，因为严格 DTO 中新增了控制状态。服务端与 Web 需同步部署，旧页面刷新加载新客户端后重连；不支持 v1/v2 混用。原 demo 文档中的 v1 记录描述历史实现。
-
-本轮尚未接入真实模型、自动阶段主持、页面路由拆分或监督者控制按钮。现有角色的问题由联机回归覆盖；未启用角色的 `registerPlayer` 与通用 freeform UI 扩展仍按第 5 节推进。阶段一至三的自动裁决基础已落地，不能据此认定六阶段全部完成。
-
-## 1. 现有代码已经解决了什么
-
-| 能力 | 当前实现 | 后续开发的起点 |
-| --- | --- | --- |
-| 账号与房间 HTTP | `apps/server/src/http.ts` | 复用 Cookie 会话、输入校验和应用层调用 |
-| WS 传输 | `packages/communication/src/ws.ts` | 复用 `/ws`、信封校验、requestId 去重、逐连接投影与重连订阅 |
-| 网络协议 | `packages/protocol/src/envelope.ts`、`dto/live.ts` | 扩展现有请求与 DTO，不在前端复制领域类型 |
-| 应用编排 | `apps/server/src/application.ts` | 当前负责组装依赖、维护会话、分发业务请求 |
-| 对局宿主 | `packages/room/src/game-session.ts` | 持有引擎与决策网关，管理命令、阶段、投票和身份权限 |
-| 决策挂起与恢复 | `packages/core/src/ports/decision-gateway.ts` | 统一登记待决策、校验答案并唤醒原操作 |
-| 插件说书人接口 | `packages/core/src/ports/storyteller.ts`、`engine/context.ts` | 插件调用 `decide` 和 `generatePlausibleLie`，当前实现转换为网关决策 |
-| 服务端视图映射 | `apps/server/src/view-mapper.ts` | 把已投影的领域视图转换为网络 DTO |
-| 前端通信与适配 | `apps/web/src/features/live/client.ts`、`features/game/remoteAdapter.ts` | HTTP/WS 连接负责传输，remoteAdapter 把 DTO 转为现有界面模型 |
-| 对局页面 | `apps/web/src/features/game/GameRoom.tsx`、`app/App.tsx` | 统一房间入口，根据服务端身份展示玩家或说书人内容 |
-
-目前在线闭环仍限定为五名玩家与已接通的角色能力。`packages/storyteller` 是工程文档中的规划包，尚未落地。完整领域事件、对局持久化、服务重启恢复与多节点租约也不属于当前联机实现。
-
-当前重连通过 `session.get` 获取完整快照，包含本人可见日志及待决策；客户端发送 ack，但服务端尚未实现按 ack 重放缺失事件。不能将这一能力描述为已经完成了增量恢复。
-
-## 2. 保持现有分层
-
-```mermaid
-flowchart TD
-    Web[玩家与人类说书人页面] --> Http[HTTP 账号与房间入口]
-    Web --> Ws[communication WS 传输与消息路由]
-    Http --> App[server 应用服务与组合根]
-    Ws --> App
-    App --> Room[room GameSession 与唯一命令队列]
-    Room --> Core[core 游戏引擎]
-    Core --> Gateway[DecisionGateway 挂起与校验]
-    Gateway --> Bridge[server 说书人决策桥]
-    Bridge --> Human[人类待决策界面]
-    Bridge --> Provider[storyteller 脚本或 AI 适配器]
-    Human --> Submit[room 校验提交者与决策归属]
-    Provider --> Submit
-    Submit --> Gateway
-    Room --> Projection[按查看者投影与 DTO 映射]
-    Projection --> Ws
+```text
+Web → HTTP / WebSocket → server application → RoomManager → GameSession → core
+                                ↑                    ↓
+                         按查看者映射 DTO ← 领域投影与待决策
 ```
 
-图中的说书人决策桥和独立适配器是后续新增部分；其余主链路已有实现。玩家选择仍经同一个网关，但按 `ownerSeat` 发给玩家，不进入说书人 AI。
-
-必须保留以下边界：
-
-- `core` 不依赖 HTTP、WS、数据库、模型 SDK 或真实时钟。它负责规则、决策问题与最终答案校验。
-- `room` 依赖 `core`，拥有唯一房间命令队列、成员与座位映射、决策归属和控制权。它不导入 `protocol` 或具体模型实现。
-- `storyteller` 依赖 `core`，实现人类、脚本、AI 的决策能力，不拥有游戏状态的写权限。
-- `communication` 只依赖协议和传输能力，通过注入的应用端口调用业务，不判断角色技能或 AI 策略。
-- `server` 是组合根，把上述模块绑定起来；服务端桥负责领域类型与网络表示的转换。
-- `web` 使用 `protocol` 和客户端视图模型，不导入 `core`、`room`、`characters` 的内部实现。
-
-允许逐步把 `application.ts` 的独立职责迁入 `composition/`、`application/services/` 等规划目录。不需要为与目录草图完全一致而先迁移整个项目。
-
-## 3. HTTP 与 WS 的开发分工
-
-沿用现有通道职责即可：
-
-| 操作 | 通道与入口 | 完成语义 |
-| --- | --- | --- |
-| 注册、登录、读取账号、退出 | `/api/auth/*` | HTTP 响应提供操作结果，会话保存在 Cookie |
-| 房间列表、创建、查询、加入 | `/api/rooms` 及子路径 | 返回房间资料；不建立对局订阅 |
-| 建立或恢复房间订阅 | WS `session.get` | 获取当前身份可见的完整快照 |
-| 开局和游戏操作 | WS `game.start`、`game.command` | 已接受与最终完成分开，实际结果以后续状态为准 |
-| 决策作答 | WS `decision.answer` | 授权后旁路提交到网关，答案通过校验才解除挂起 |
-| 举手与计票 | WS `vote.set`、`vote.advance` | 沿用会话旁路及服务器期限 |
-| 状态更新 | WS `session.updated` | 只发送接收者可见的投影 |
-
-HTTP 和 WS 中重叠的房间操作应调用同一业务用例，避免两套权限和状态校验。不要为了统一形式而把已接通的操作全部搬到另一种协议。
-
-前端点击按钮后，要区分客户端请求等待、服务端命令执行和服务端等待决策。后两者可能持续较长时间；引擎等待答案时，合法作答按钮必须仍可使用。`{accepted:true}` 不能被界面解释为整条命令已经完成。
-
-现有 requestId 去重位于 WS 层且保存在内存中。新建 HTTP 写接口或服务端 AI 调用不能假设自动获得这项保障；需要在共同业务入口实现相应的幂等约束。连接超时后也不应生成新 requestId 盲目重发写操作，应先恢复快照、确认结果。
-
-## 4. “说书人分开路由”具体指什么
-
-这里有三种不同的路由，应分别处理。
-
-**页面路由**负责界面组织。可以从现有 `#room/:id` 演进为玩家入口与说书人入口，例如 `#room/:id/play`、`#room/:id/storyteller`。旧入口仍通过服务端确认身份后选择合适页面。共享座位环、静态面板、连接和基础组件，逐步把说书人的队列与裁定工具整理到 `features/storyteller`。
-
-**消息路由**负责把 `game.*`、`decision.*` 等消息分派到用例。先共用 `/ws`，用消息类型与服务端权限区分即可。规划中的 `storyteller-channel.ts` 表示职责划分，不意味着必须新建一条 WS 连接或公开一个未经投影的全量真相频道。
-
-**决策路由**负责决定一个说书人问题由人类、脚本还是 AI 回答。这一选择发生在服务端，与浏览器当前打开哪个页面无关。AI 调用游戏宿主走服务端内部端口；模型供应商调用可能仍使用 HTTP 等协议。
-
-页面路径、前端 `viewer`、请求中的自报身份都不能授予权限。服务器必须从已认证账号、房间关系和当前控制权推导能力。
-
-## 5. 将 Storyteller 适配器接入现有网关
-
-### 5.1 保留一个待决策事实来源
-
-现有 `engine/context.ts` 已把插件的 `Storyteller` 方法接到了 `gateway.open()`。开发时保留这条路径：每个问题只开立一次，`DecisionGateway.pending()` 是当前待决策事实来源。
-
-`GameSession` 通过注入的端口通知应用层有新的说书人决策。`server` 中新增决策桥，根据房间模式调用 `packages/storyteller` 的相应适配器，并把结果送回会话的受控提交入口。`room` 只声明端口，由组合根注入桥，保持依赖方向。
-
-网关的 `onOpened` 是同步挂点。它应完成登记或安排后续任务，不能在其中等待模型请求。异步适配器异常必须由桥捕获并转成可恢复状态，不能成为无人处理的 Promise 拒绝。
-
-`Storyteller` 仍是核心定义的决策接口。人类适配器如果需要维护表单等待器，该等待器只能是绑定到同一 `decisionId` 的应答关联表，不能另行分配决策编号或维护另一套权威 pending 队列。第一阶段可以继续使用现有人类提交路径，先验证脚本/AI 桥；统一人类适配器时，再把关联表的清理、取消和重连行为补齐。
-
-### 5.2 不重复生成假信息决策
-
-现有 `generatePlausibleLie` 会生成含 `schema`、可选 `form` 和 `reference` 的 freeform 问题，再进入同一网关。桥接这一问题时直接调用适配器的 `decide(question)`，不再调用一次 `generatePlausibleLie` 开立新问题。
-
-适配器仍按架构实现完整的 `Storyteller` 接口；其两个方法可共享内部生成与校验逻辑。插件端的接口不需要因人类或 AI 模式而改变。
-
-### 5.3 输入输出必须跨过明确边界
-
-`PendingDecision.question` 是服务端领域对象，可能包含 `schema.parse` 函数、角色对象和说书人参考真相。不能直接 JSON 序列化后发送给浏览器或模型。
-
-人类界面沿用 `view-mapper` 的 DTO 投影；模型适配器单独提取问题类型、候选、约束和该裁决所需的只读说书人上下文。两者可共享纯转换辅助函数，但模型适配器不依赖浏览器 DTO。模型调用也必须遵守“只有投影可以离开服务端”：不给模型可变引擎对象、函数、连接信息或无关账号数据。
-
-答案经过三层处理：
-
-1. 外部格式校验：JSON 结构、数量、候选标识和允许的枚举值。
-2. 领域转换：把座位号、角色 id 等转换成该问题要求的答案形状，使用服务端候选对象，不相信模型自造的角色属性或生死信息。
-3. 权威校验：确认当前控制权与决策仍有效，调用现有 `gateway.answer()`，由原问题的 `parse` 作最终判定。
-
-现有问题覆盖范围也要显式检查。例如核心已有 `registerPlayer`，当前 live DTO 和映射没有完整表达其专用选项；任意 `freeform.schema` 也不能自动变成通用表单或模型结构约束。首轮只启用已打通的问题类型，未知类型进入可见的待处理状态；扩展角色前再补协议、渲染和适配器契约。
-
-## 6. 控制权与接管
-
-当前 `storytellerId` 绑定人类账号，`GameSession` 在创建时捕获它；游戏中房间修改也受应用层限制。因此不能只修改房间的一项字段，就认为在线接管已完成。
-
-开发方案是在房间/会话层明确区分以下概念：
-
-| 概念 | 作用 |
+| 模块 | 当前入口与职责 |
 | --- | --- |
-| 房主 | 管理房间成员与配置 |
-| 决策执行者 | 当前由哪位人类、脚本或 AI 提供裁决 |
-| 监督与接管者 | 有权查看说书人信息并接管主持的成员 |
-| 控制权版本 | 每次切换执行者时递增，拒绝旧任务结果 |
+| 组合根 | `apps/server/src/server.ts` 的异步 `createServer(options)`；`main.ts` 监听并处理退出 |
+| HTTP | `apps/server/src/http/index.ts`；生产和 handler 测试共用路由、Cookie、校验、限流与错误映射 |
+| WS | `packages/communication/src/ws.ts`；认证、严格信封、请求去重、订阅和按连接推送 |
+| 应用端口 | `apps/server/src/application.ts`；转交 RoomManager，不另存 games map 或直接构造游戏 |
+| 房间与对局 | `packages/room/src/room-manager.ts`、`game-session.ts`；准备、权限、唯一命令队列、生命周期与投票旁路 |
+| 领域与协议 | core 不依赖网络；server 的 `view-mapper.ts` 把领域投影转为 protocol 的白名单 DTO |
+| Web | `features/account/remoteTransport.ts`、`shared/network.ts`、`features/game/remoteAdapter.ts`；一个真实服务路径，不导入核心引擎 |
+| 自动裁决 | `packages/storyteller` 脚本实现与 server 决策桥；每局通过组合根注入 provider |
 
-新控制配置可采用带标签的联合类型表达 human、scripted、ai；具体字段在 `room` 定义，浏览器可见部分映射到 `protocol`。AI 不是一个伪造的人类账号，不通过绕过 Cookie 的方式冒充 `storytellerId`。
+一个账号容器同时供 HTTP 和 WS 使用。`shutdown()` 负责网关、房间管理器/计时器、HTTP 连接与存储清理，即使某个清理步骤失败也继续尝试其余步骤。存储适配器不改变权限、房间行为或网络协议。
 
-服务端内部提交入口也要验证控制器身份、所属房间、`gameId`、`decisionId` 和控制权版本。HTTP/WS 请求不能自行声明自己是内部 AI。
+## 通道与完成语义
 
-接管必须在同一个会话内原子更新控制权版本、停用旧任务、更新可作答者，再重新发布投影。由于当前命令可能正等待决策，控制权交接不能排在该命令后面等待；它是会话控制面的短操作，不直接修改引擎状态。旧任务即使取消失败，迟到结果也会因版本不匹配而被拒绝。对同一有效决策，只有一次合格提交能成功。
+账号使用 `/api/auth/*` 和 `/api/accounts/me`；`GET /api/config` 提供注册开关。大厅使用 `/api/rooms` 与子路径。身份只从 Cookie 推导，不接受客户端声明操作者。注册、登录需一次性验证码，创建/首次加入需房间密钥；具体运行限制见 Runtime。
 
-房主如果正在作为玩家参与，不应因为管理房间而自动看到真相。首轮可保留一位不占玩家座位的人类监督者负责开局、异常处理与接管，再逐步实现无人值守主持。
+WS `/ws` 请求形状：
 
-还要清理服务端内部对人类身份的隐含依赖：当前 `application.ts` 通过 `game.snapshot(room.storytellerId)` 读取生命周期与 busy 状态。应改为受控的会话状态查询，而不是给 AI 构造一个浏览器身份来读取这些字段。
+```ts
+import { PROTOCOL_VERSION, type ClientRequest } from '@ticktale/protocol';
 
-## 7. 按可验收阶段推进
-
-### 阶段一：固定人类联机契约
-
-**修改范围：** `protocol/src/dto/live.ts`、`communication/src/ws.ts`、`server/src/application.ts` 与 `view-mapper.ts`，以及 Web 的 `client.ts`、`remoteAdapter.ts`。按实际缺口修改，不预先重写通道。
-
-- [ ] 列出当前启用角色所产生的问题，逐一核对核心问题、网络 DTO、答案转换和前端控件。
-- [ ] 固定请求接受、命令完成、待决策、个人错误与重连快照的语义。
-- [ ] 保证隐藏真相和说书人 `reference` 只到达授权查看者。
-- [ ] 对重复请求、失效决策、断线重连和非法作答补齐回归案例。
-
-**验收：** 一位人类说书人与五位玩家完成首夜、白天、投票、独立处决及后续阶段；刷新后恢复当前合法操作，玩家不能回答其他人的问题，也不能获取说书人参考信息。
-
-### 阶段二：补齐控制权与服务端决策桥
-
-**修改范围：** `room/src/room.ts`、`game-session.ts` 及相关成员策略；新增 `apps/server/src/application/services/storyteller-bridge.ts` 与 `composition/storyteller-factory.ts`，在现有组合根接线。会话对外端口通过包主出口导出。
-
-- [ ] 保留默认 human 模式，使现有建房和人类操作继续有效。
-- [ ] 增加会话的待决策通知、内部受控提交、控制权查询与切换能力。
-- [ ] 把身份校验和答案校验集中到共同业务入口，复用于人类与自动适配器。
-- [ ] 用控制权版本处理重复调用、迟到结果、接管和会话销毁。
-
-**验收：** 不调用真实模型也能验证模式切换；等待决策期间可接管，旧执行者无法提交，新执行者能回答原 decisionId；所有玩家决策仍留在玩家链路。
-
-### 阶段三：以脚本适配器跑通自动裁决
-
-**新增范围：** `packages/storyteller` 的包配置、主出口和 `src/scripted/scripted-storyteller.ts`，按现有包配置建立类型检查与测试脚本。测试与源码同包放置。
-
-- [ ] 实现 `Storyteller` 接口，按测试脚本给出确定答案，并在脚本耗尽或问题不匹配时明确失败。
-- [ ] 对接决策桥，保持真实引擎的等待、校验和恢复路径。
-- [ ] 检查同一决策不会因快照重复发布而启动多个任务；任务键至少包含对局、决策与控制权版本。
-- [ ] 完成两人一角色信息、醉毒假信息、三伪装等现有用例。
-
-**验收：** 脚本替代人类完成裁决，玩家仍通过真实 WS 作答。非法脚本答案保留原决策，不改变游戏状态。该阶段验证的是自动裁决，阶段推进仍可由监督者操作。
-
-### 阶段四：接入 AI 并实现故障恢复
-
-**新增范围：** `storyteller/src/ai/llm-storyteller.ts`、问题构造、输出校验与模型调用端口；组合根负责注入具体模型客户端和配置。
-
-- [ ] 将模型请求限制为只读裁决任务，明确候选集合和允许的答案结构。
-- [ ] 复用第三阶段的桥、控制权和答案转换；测试默认使用模型替身。
-- [ ] 设置有限的超时与重试策略，将等待中、失败待接管等状态纳入授权视图。
-- [ ] 测试非 JSON、非法候选、供应商错误、超时、晚到结果和中途关闭。
-
-**验收：** 有效输出只恢复对应决策；无效输出不会推进引擎。重试耗尽后停止自动尝试并等待监督者处理，不随机代答，也不对原 gateway 决策调用 `abandon` 后假装正常继续。模型密钥只在服务端配置。
-
-取消一次模型请求与放弃引擎决策是不同操作：前者可以保留问题交给人类，后者会使原等待路径失败。异常恢复应优先保留可接管的问题。
-
-### 阶段五：补齐自动主持
-
-**修改范围：** `room` 的阶段协调端口及 `server` 应用服务；确定的计时策略继续使用会话现有的服务器时钟。
-
-- [ ] 为开局准备、白天窗口、投票、处决和昼夜推进定义允许的状态转换。
-- [ ] 复用现有 `start`、`command`、投票和 tick 入口，不由模型改写阶段或死亡结果。
-- [ ] 每次触发检查当前阶段、busy、执行结果和控制权版本，防止重连或重复通知再次开局、处决或入夜。
-- [ ] 为自动执行失败提供暂停推进与人工恢复入口。
-
-**验收：** 在当前支持的五人角色范围内，从已就绪房间到结算，不依赖人类逐步点击阶段按钮；投票截止、处决与胜负仍由现有宿主和核心规则处理。规则裁决、主持节奏与自然语言播报是不同能力，首轮不把自由聊天或语音播报纳入必需项。
-
-### 阶段六：整理页面入口与产品交互
-
-**修改范围：** `apps/web/src/app/App.tsx`、`features/game/GameRoom.tsx`、`remoteAdapter.ts`，按需要新增 `features/storyteller`。已有双面板、队列、行动卡和座位环继续复用。
-
-- [ ] 让页面入口从服务端权限选择玩家或说书人工作区，兼容现有房间链接与刷新恢复。
-- [ ] 把说书人专用裁决工具从通用游戏页面逐步抽出，共享同一房间连接生命周期。
-- [ ] 向玩家展示必要的等待提示，向监督者展示模型状态、失败原因和接管操作。
-- [ ] 切换控制权后撤销旧作答按钮和旧请求权限，新的快照决定可用操作。
-
-**验收：** 人类与 AI 模式使用一致的玩家交互；页面切换不产生重复订阅或残留连接；人工接管不要求重新创建对局。页面拆分也可在阶段二以后独立推进，不是 AI 接入的前置条件。
-
-## 8. 测试与交付门槛
-
-每个阶段先用对应失败案例固定行为，再实现并运行受影响包的检查。现有测试可以沿用：
-
-| 测试层 | 当前可用测试位置 | 新增重点 |
-| --- | --- | --- |
-| 核心决策 | `packages/core/test/decision-gateway.test.ts`、`fake-info.test.ts` | 无效答案不解除挂起、已结决策不能再次作答 |
-| 房间队列 | `packages/room/test/command-queue.test.ts` | 普通写串行，决策恢复不重入被挂起的队列 |
-| 真实联机 | `apps/server/test/live.integration.test.ts` | 各身份可见范围、接管竞争、AI 迟到、玩家决策隔离 |
-| 前端适配 | `apps/web/test/remote-transport.test.ts`、`remote-adapter.test.ts` | 恢复快照、请求错误、权限变更、busy 的不同含义 |
-| 协议 | `packages/protocol/test/schema.test.ts` | 新消息、答案和控制状态的 schema 契约 |
-| 新增适配器 | 新建 `packages/storyteller/test/` | 脚本确定性、模型输入输出、取消、错误与有限重试 |
-
-根目录已提供以下验证命令：
-
-```powershell
-pnpm --filter @ticktale/core test
-pnpm --filter @ticktale/room test
-pnpm --filter @ticktale/protocol test
-pnpm --filter @ticktale/server test
-pnpm --filter @ticktale/web test
-pnpm typecheck
-pnpm test
-pnpm build
+const request: ClientRequest = {
+  version: PROTOCOL_VERSION,
+  kind: 'request',
+  requestId: 'read-room-1',
+  type: 'session.get',
+  payload: { roomId: '实际房号' },
+};
 ```
 
-新增 storyteller 包后补上该包的定向测试，并确保根目录递归检查能覆盖它。先运行与本阶段相关的包；阶段交付时再执行全量检查。真实模型冒烟单独运行，默认测试不需要模型密钥，也不依赖模型输出稳定性。
+`session.get` 建立/恢复订阅并返回当前授权完整快照。公共 `setup` 与仅说书人可见的 `configuration` 均由同一管理器生成；准备变更使用 `room.setScript`、座位/预设命令及 `room.setRoleChoice`。`game.start` 只收 `{ roomId }`，不收浏览器的最终角色指派。`game.command`、`decision.answer`、`decision.abandon`、`vote.set`、`vote.advance` 使用协议主出口定义的严格载荷。
 
-协议变更需检查双方版本：当前 schema 使用严格对象，新增响应字段未必能被旧客户端忽略。字段兼容性和未知消息行为必须用测试证明；破坏性变更按现有工程约束提升协议版本，并说明客户端与服务端的部署顺序。
+`{ accepted: true }` 表示受理，不能当作命令已完成。接收 `session.updated` 获取实际进度；首夜发牌前也可能已有 `starting` 对局和待决策，不能因为玩家表为空而隐藏答案入口。普通写命令串行，答案、投票和控制权切换通过受控旁路解除等待，避免排在被挂起命令之后。
 
-## 9. 后续持久化与文档维护
+接受后的失败通过发起者专属 `operation.failed` 返回 `{ roomId, requestId, error }`；它没有 sequence 或 payload，不发送 ACK。其他有序事件按协议 ACK，`room.removed` 应清除房间导航并回大厅，`session-replaced` 应结束被替换会话。重连后取完整快照；当前没有按 ACK 持久化重放。稳定 requestId 防止重复写，重连后先核对状态，不能换 ID 盲目重试。
 
-先以现有单进程内存模式交付自动裁决闭环。浏览器重连和服务重启恢复分别验收，不能混为一谈。
+## 说书人适配器
 
-需要服务重启恢复时，再按既有架构补齐命令结果、领域事件、随机结果、待决策与已接受答案的持久化。仅保存 pending 列表不能恢复内存中的 Promise 和正在执行的命令栈；必须通过确定性重放重建执行位置，并以稳定 decisionId 对齐。重放已经确认的裁决时使用记录结果，不重新询问模型。
+`createServer({ storyteller: roomId => provider })` 为每局注入独立的 core `Storyteller` 实现，示例见 [storyteller README](../packages/storyteller/README.md)。默认人类模式；配置 provider 后，获授权的监督者可发送 `storyteller.control`，`mode` 为 `automated` 或 `human`。没有 provider 时自动模式不可用。监督者沿用本局绑定的人类说书人，不能把房主权限当作读取真相或接管对局的依据。
 
-模型尝试记录与最终裁决记录也应区分：失败尝试用于排障，只有被网关接受的答案参与对局恢复。记录中的真相和假信息继续按查看权限隔离。多节点租约、跨节点扇出和部署级恢复在这一基础上另行实施。
+`game.storytellerControl` 的 mode/version/available/status 仅对说书人可见。切换递增控制权版本，旧任务迟到结果失效；失败保留原待决策，可切回 human 作答。脚本自动回答说书人决策，不替玩家行动，也不自动推进昼夜。当前没有真实模型供应商、自动重试、模型超时或完整自动主持服务。
 
-每完成一个阶段，更新 `ProjectStructure.md` 对应模块的落地说明、必要的 `Architecture.md` 决策约定，以及 `docs/TaskLog/` 当日记录；原五人 demo 文档保留其历史范围。上述复选框保留完整阶段的验收范围，实际首轮交付进度见第 0 节与当日任务记录。
+继续开发适配器时保留这些边界：
 
-第一批可交付工作应限定为阶段一至三：稳定人类联机契约，建立明确的控制权与桥接入口，用脚本通过真实决策链路完成自动裁决。这一结果能独立验证架构边界，再为模型接入提供确定的测试基线。
+- `DecisionGateway.pending()` 是唯一待决策事实来源；桥只关联原 decisionId，不再建一份权威队列。
+- `onOpened` 同步登记并安排异步任务，不在挂点里等待模型；桥必须捕获异常并公布可接管状态。
+- core 生成的假信息 freeform 问题直接交给 `decide`，不能再次调用 `generatePlausibleLie` 重开问题。
+- 领域问题可能含函数、schema 与参考真相；发送浏览器或模型前提取必要的只读数据，禁止序列化整个引擎对象。
+- 外部答案先做结构/候选校验，再转换成领域答案，经当前控制权检查后交回原网关作最终校验。不能用随机答案掩盖失败。
+- 模型调用取消不等于放弃引擎决策。接管时保留问题，由控制权版本拒绝迟到结果。
+- 新角色先逐一核对领域问题、DTO、答案转换、投影与控件。静态目录存在角色名称不代表该角色已接通。
+
+## 验证与后续边界
+
+受影响包可分别运行 `pnpm --filter @ticktale/protocol test`、`pnpm --filter @ticktale/room test`、`pnpm --filter @ticktale/storyteller test`、`pnpm test:server`、`pnpm test:web`；交付时运行 `pnpm typecheck`、`pnpm test`、`pnpm build`。
+
+真实多人整局覆盖在 `apps/server/test/server.integration.test.ts`，涵盖 HTTP/WS、权限、首夜、玩家决策、投票与终局；协议测试在 `packages/protocol/test`，房间队列/生命周期在 `packages/room/test`，脚本裁决在 `packages/storyteller/test`。前端测试记录命令并接收显式快照，不复制领域规则。
+
+浏览器重连与服务重启恢复是不同验收项。当前所有房间和游戏均为进程内状态；若后续实现恢复，需要补齐命令、领域事件、随机结果、已接受答案与确定性重放。只保存 pending 列表无法恢复 Promise 或执行栈。事件溯源、多节点租约、真实模型与自动阶段主持属于后续工作，不是现有能力承诺。

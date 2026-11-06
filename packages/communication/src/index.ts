@@ -1,4 +1,4 @@
-export { mountLiveWebSocket, sameOrigin } from './ws.js';
-export type { LiveWebSocketOptions } from './ws.js';
-export type { LiveApplication } from './ports.js';
+export { mountWebSocket, sameOrigin } from './ws.js';
+export type { WebSocketOptions } from './ws.js';
+export type { Application, OperationFailure } from './ports.js';
 export { publicError } from './errors.js';

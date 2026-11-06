@@ -16,7 +16,7 @@ export const registerRequestSchema = z.strictObject({
   captchaId: captchaIdInput, captcha: captchaAnswerInput,
 });
 export const loginRequestSchema = z.strictObject({
-  username: usernameInput, password: passwordInput, captchaId: captchaIdInput, captcha: captchaAnswerInput,
+  username: usernameInput, password: passwordInput, browserId: z.string().min(16).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(), captchaId: captchaIdInput, captcha: captchaAnswerInput,
 });
 export const updateDisplayNameRequestSchema = z.strictObject({ displayName: displayNameInput });
 export const updateAvatarRequestSchema = z.strictObject({ avatar: avatarDataUrlSchema });
@@ -38,3 +38,6 @@ export type LoginResponse = z.infer<typeof loginResponseSchema>;
 export type CaptchaChallenge = z.infer<typeof captchaChallengeSchema>;
 export type UpdateDisplayNameRequest = z.infer<typeof updateDisplayNameRequestSchema>;
 export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>;
+
+export const publicConfigSchema = z.strictObject({ registrationEnabled: z.boolean() });
+export type PublicConfigDto = z.infer<typeof publicConfigSchema>;

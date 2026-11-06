@@ -1,11 +1,16 @@
-import { liveDecisionSchema, liveGameSchema, type LiveDecisionDto, type LiveGameDto } from '@ticktale/protocol';
-import type { LiveGameSession as GameSession, LiveGameSessionSnapshot as GameSessionSnapshot } from '@ticktale/room';
+import { decisionSchema, gameSchema, type DecisionDto, type GameDto } from '@ticktale/protocol';
+import type { GameSessionSnapshot } from '@ticktale/room';
 
 /** Deliberately map the already projected domain view, never the engine state. */
-export function mapGameSnapshot(snapshot: GameSessionSnapshot | ReturnType<GameSession['snapshot']>): LiveGameDto | null {
+export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
   const view = snapshot.view;
-  if (!view) return null;
-  return liveGameSchema.parse({
+  if (!view) return gameSchema.parse({
+    id: snapshot.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy, operation: snapshot.operation,
+    storytellerControl: snapshot.storytellerControl, phase: 'night', dayNumber: 0,
+    players: [], log: [], decisions: snapshot.decisions.map(({ decision, canAnswer }) => mapDecision(decision, canAnswer)),
+    voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
+  });
+  return gameSchema.parse({
     ...(snapshot.storytellerControl ? { storytellerControl: snapshot.storytellerControl } : {}),
     id: view.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy,
     ...(snapshot.operation ? { operation: snapshot.operation } : {}),
@@ -41,7 +46,7 @@ function array(value: unknown): unknown[] { return Array.isArray(value) ? value 
 function seats(value: unknown): number[] { return array(value).map(item => record(item).seat).filter((seat): seat is number => typeof seat === 'number'); }
 function roles(value: unknown): string[] { return array(value).map(item => typeof item === 'string' ? item : record(item).id).filter((id): id is string => typeof id === 'string'); }
 
-function mapDecision(decision: { readonly id: string; readonly kind: string; readonly ownerSeat?: number; readonly question: unknown }, canAnswer: boolean): LiveDecisionDto {
+function mapDecision(decision: { readonly id: string; readonly kind: string; readonly ownerSeat?: number; readonly question: unknown }, canAnswer: boolean): DecisionDto {
   const question = record(decision.question);
   const form = record(question.form);
   const count = record(question.count);
@@ -52,7 +57,7 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
   const pairs = type === 'pairInformation' ? array(form.pairs).map(value => {
     const pair = record(value); return { first: pair.first, second: pair.second, roles: roles(pair.roles) };
   }) : [];
-  return liveDecisionSchema.parse({
+  return decisionSchema.parse({
     id: decision.id, kind: decision.kind, type, prompt: typeof question.prompt === 'string' ? question.prompt : '请作出选择', canAnswer,
     ...(decision.ownerSeat !== undefined ? { ownerSeat: decision.ownerSeat } : {}),
     ...(typeof question.actorSeat === 'number' ? { actorSeat: question.actorSeat } : {}),

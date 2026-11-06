@@ -68,8 +68,6 @@
 .voting-candidate strong { font-size: .8125rem; font-weight: 500; line-height: 1.5; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .voting-candidate > span { font-size: .75rem; color: var(--muted); line-height: 1.5; }
 .voting-candidate--active strong { color: var(--gold-bright); }
-.voting-demo.demo-box { margin-top: 0; padding: 12px; }
-.voting-demo-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 48px; }
 @media (max-width: 540px) {
   .voting-pair { gap: 8px; }
   .voting-pair strong { font-size: 1rem; }

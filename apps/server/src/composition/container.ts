@@ -18,14 +18,14 @@ export interface AccountContainer extends AccountServices {
  * WASM PostgreSQL（无需外部服务，用于本机测试）；database 使用 PostgreSQL
  * 账号仓库与 Redis 会话存储，连接生命周期由这里统一关闭。
  */
-export async function createAccountContainer(config: ServerConfig, logger: Logger): Promise<AccountContainer> {
+export async function createAccountContainer(config: ServerConfig, logger: Logger, options: { readonly now?: () => number } = {}): Promise<AccountContainer> {
   if (config.storage === 'memory') {
     logger.warn('TICKTALE_STORAGE=memory: accounts and sessions are lost on restart; use database for deployments');
     return {
       ...createAccountServices(
         createInMemoryAccountRepository(),
         createInMemorySessionStore(),
-        { sessionTtlMs: config.sessionTtlMs },
+        { sessionTtlMs: config.sessionTtlMs, now: options.now },
       ),
       storage: 'memory',
       close: async () => {},
@@ -49,7 +49,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
       ...createAccountServices(
         createPostgresAccountRepository(db),
         createInMemorySessionStore(),
-        { sessionTtlMs: config.sessionTtlMs },
+        { sessionTtlMs: config.sessionTtlMs, now: options.now },
       ),
       storage: 'pglite',
       async close() {
@@ -84,7 +84,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
     ...createAccountServices(
       createPostgresAccountRepository(database),
       createRedisSessionStore(redis, { keyPrefix: config.sessionKeyPrefix }),
-      { sessionTtlMs: config.sessionTtlMs },
+      { sessionTtlMs: config.sessionTtlMs, now: options.now },
     ),
     storage: 'database',
     async close() {

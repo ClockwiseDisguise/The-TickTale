@@ -3,10 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { RoomEntry } from '../src/shared/types';
 import { ACTIVE_ROOM_KEY } from '../src/shared/types';
-import { SESSION_KEY } from '../src/features/account/demoTransport';
+import { SESSION_KEY } from '../src/shared/session';
 import { App } from '../src/app/App';
 
-vi.mock('../src/features/game/GameRoom', () => ({ GameRoom: ({ room, onLeave }: { room: RoomEntry; onLeave: () => void }) => <main><h1>原对局页面 · {room.viewer}</h1><button onClick={onLeave}>返回大厅</button></main> }));
+vi.mock('../src/features/game/GameRoom', () => ({ GameRoom: ({ room, onLeave, onRemoved }: { room: RoomEntry; onLeave: () => void; onRemoved: () => void }) => <main><h1>原对局页面 · {room.viewer}</h1><button onClick={onLeave}>返回大厅</button><button onClick={onRemoved}>成员移除事件</button></main> }));
 const profile = { id: 'demo-player2', username: 'player2', email: 'player2@demo.invalid', displayName: '玩家2', avatar: null, createdAt: 1 };
 const room = {
   id: '123456', title: '原界面联机', status: 'lobby', hostId: 'demo-traveler', storytellerId: 'demo-traveler',
@@ -14,55 +14,35 @@ const room = {
   members: [{ accountId: 'demo-traveler', displayName: '旅人', seat: null, joinedAt: 1 }, { accountId: profile.id, displayName: profile.displayName, seat: 2, joinedAt: 1 }],
 };
 beforeEach(() => {
-  sessionStorage.clear(); history.replaceState({}, '', '#demo');
+  sessionStorage.clear(); history.replaceState({}, '', '#login');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.stubGlobal('BroadcastChannel', undefined);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });
 
-it('uses the illustrated login and original lobby/room flow for a real demo account without captcha or room key', async () => {
-  const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === '/api/auth/login') {
-      expect(JSON.parse(String(init?.body))).toMatchObject({
-        username: 'player2', password: 'Ticktale2026', browserId: expect.stringMatching(/^[A-Za-z0-9_-]{16,128}$/),
-      });
-      expect(init?.credentials).toBe('include');
-      return new Response(JSON.stringify({ profile, expiresAt: Date.now() + 60000 }));
-    }
-    if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
-    if (path === '/api/rooms/123456/join') {
-      expect(JSON.parse(String(init?.body))).toEqual({});
-      return new Response(JSON.stringify(room));
-    }
-    if (path === '/api/rooms/123456') return new Response(JSON.stringify(room));
-    throw new Error(`Unexpected endpoint ${path}`);
-  });
-  vi.stubGlobal('fetch', fetcher);
-  render(<App />);
-  expect(await screen.findByRole('heading', { name: '欢迎回到钟楼' })).toBeTruthy();
-  expect(document.querySelector('.auth-illustration')).toBeTruthy();
-  expect(screen.queryByLabelText('图形验证码')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '玩家 2' }));
-  await screen.findByText('欢迎回来，玩家2');
-  fireEvent.click(screen.getByRole('button', { name: '开始游戏，创建或加入一局血染钟楼对局' }));
-  fireEvent.click(await screen.findByRole('button', { name: '选择玩家，加入已有房间参与游戏' }));
-  await screen.findByRole('heading', { name: '有人在钟楼等你。' });
-  expect(screen.queryByLabelText('房间密钥')).toBeNull();
-  fireEvent.change(screen.getByPlaceholderText('输入 6 位房间 ID'), { target: { value: '123456' } });
-  fireEvent.click(screen.getByRole('button', { name: '加入房间' }));
-  await screen.findByRole('heading', { name: '原对局页面 · player' });
-  expect(location.hash).toBe('#room/123456');
-  expect(JSON.parse(sessionStorage.getItem(ACTIVE_ROOM_KEY)!)).toMatchObject({ demo: false, viewer: 'player', profile: { source: 'remote' } });
-  fireEvent.click(screen.getByRole('button', { name: '返回大厅' }));
-  await screen.findByText('欢迎回来，玩家2');
-  expect(sessionStorage.getItem(ACTIVE_ROOM_KEY)).not.toBeNull();
-  expect(await screen.findByRole('button', { name: '返回房间' })).toBeTruthy();
+it('uses captcha login, closed registration and room keys in the original account layout', async () => {
+ let authenticated=false;
+ const fetcher=vi.fn(async(path:string,init?:RequestInit)=>{
+  if(path==='/api/config') return new Response(JSON.stringify({registrationEnabled:false}));
+  if(path==='/api/auth/captcha') return new Response(JSON.stringify({id:'challenge',image:'data:image/svg+xml;base64,PHN2Zy8+',expiresAt:Date.now()+60000}));
+  if(path==='/api/auth/me') return authenticated?new Response(JSON.stringify(profile)):new Response(JSON.stringify({error:{code:'unauthenticated',message:'请登录'}}),{status:401});
+  if(path==='/api/auth/login'){expect(JSON.parse(String(init?.body))).toMatchObject({username:'player2',password:'explicit password',captchaId:'challenge',captcha:'ABCD',browserId:expect.any(String)});authenticated=true;return new Response(JSON.stringify({profile,expiresAt:Date.now()+60000}));}
+  if(path==='/api/rooms/123456/join'){expect(JSON.parse(String(init?.body))).toEqual({roomKey:'secret42'});return new Response(JSON.stringify(room));}
+  if(path==='/api/rooms/123456')return new Response(JSON.stringify(room));throw new Error(path);
+ });vi.stubGlobal('fetch',fetcher);render(<App/>);
+ await screen.findByRole('heading',{name:'欢迎回到钟楼'});expect(document.querySelector('.auth-illustration')).toBeTruthy();expect(screen.queryByText('立即注册')).toBeNull();expect(screen.getByText(/注册暂未开放/)).toBeTruthy();
+ fireEvent.change(screen.getByLabelText(/^用户名/),{target:{value:'player2'}});fireEvent.change(screen.getByLabelText(/^密码/),{target:{value:'explicit password'}});fireEvent.change(screen.getByLabelText('验证码'),{target:{value:'ABCD'}});fireEvent.click(screen.getByRole('button',{name:'登录钟楼'}));
+ await screen.findByText('欢迎回来，玩家2');fireEvent.click(screen.getByRole('button',{name:'开始游戏，创建或加入一局血染钟楼对局'}));fireEvent.click(screen.getByRole('button',{name:'选择玩家，加入已有房间参与游戏'}));
+ fireEvent.change(screen.getByPlaceholderText('输入 6 位房间 ID'),{target:{value:'123456'}});fireEvent.change(screen.getByLabelText(/^房间密钥/),{target:{value:'secret42'}});fireEvent.click(screen.getByRole('button',{name:'加入房间'}));await screen.findByRole('heading',{name:'原对局页面 · player'});
+ expect(JSON.parse(sessionStorage.getItem(ACTIVE_ROOM_KEY)!)).not.toHaveProperty('roomKey');fireEvent.click(screen.getByRole('button',{name:'返回大厅'}));await screen.findByRole('button',{name:'返回房间'});
 });
 
 it('returns to login with a visible notice when the next request finds the account session replaced', async () => {
   let replaced = false;
   const fetcher = vi.fn(async (path: string) => {
-    if (path === '/api/auth/login') return new Response(JSON.stringify({ profile, expiresAt: Date.now() + 60000 }));
+    if (path === '/api/config') return new Response(JSON.stringify({registrationEnabled:false}));
+    if (path === '/api/auth/captcha') return new Response(JSON.stringify({id:'captcha',image:'data:image/svg+xml;base64,PHN2Zy8+',expiresAt:Date.now()+60000}));
+    if (path === '/api/auth/login') return new Response(JSON.stringify({ profile, expiresAt: Date.now()+60000 }));
     if (path === '/api/auth/me') {
       if (replaced) {
         return new Response(JSON.stringify({ error: { code: 'session-replaced', message: '账号已在其他地方登录，请重新登录' } }), { status: 401 });
@@ -73,46 +53,22 @@ it('returns to login with a visible notice when the next request finds the accou
   });
   vi.stubGlobal('fetch', fetcher);
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: '玩家 2' }));
   await screen.findByText('欢迎回来，玩家2');
   replaced = true;
   fireEvent.click(screen.getByRole('button', { name: '开始游戏，创建或加入一局血染钟楼对局' }));
   fireEvent.click(await screen.findByRole('button', { name: '选择玩家，加入已有房间参与游戏' }));
   fireEvent.change(await screen.findByPlaceholderText('输入 6 位房间 ID'), { target: { value: '123456' } });
+  fireEvent.change(screen.getByLabelText(/^房间密钥/), { target: { value: 'secret42' } });
   fireEvent.click(screen.getByRole('button', { name: '加入房间' }));
   await screen.findByRole('heading', { name: '欢迎回到钟楼' });
   expect(screen.getByRole('alert').textContent).toContain('账号已在其他地方登录');
   expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
 });
 
-it('collects a real email for account registration and forwards it without captcha', async () => {
-  const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === '/api/auth/register') {
-      expect(JSON.parse(String(init?.body))).toEqual({ username: 'alice', email: 'alice@qq.com', displayName: '爱丽丝', password: 'A long passphrase 2026' });
-      return new Response(JSON.stringify(profile));
-    }
-    if (path === '/api/auth/login') return new Response(JSON.stringify({ profile, expiresAt: Date.now() + 60000 }));
-    if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
-    throw new Error(`Unexpected endpoint ${path}`);
-  });
-  vi.stubGlobal('fetch', fetcher);
-  render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: '立即注册' }));
-  fireEvent.change(screen.getByPlaceholderText('输入用户名'), { target: { value: 'alice' } });
-  fireEvent.change(screen.getByPlaceholderText('希望大家如何称呼你'), { target: { value: '爱丽丝' } });
-  fireEvent.change(screen.getByPlaceholderText('设置登录密码'), { target: { value: 'A long passphrase 2026' } });
-  fireEvent.change(screen.getByPlaceholderText('再次输入密码'), { target: { value: 'A long passphrase 2026' } });
-  expect((screen.getByRole('button', { name: '创建账号' }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.change(screen.getByPlaceholderText('输入常用邮箱'), { target: { value: ' alice@qq.com ' } });
-  fireEvent.click(screen.getByRole('button', { name: '创建账号' }));
-  await screen.findByText('欢迎回来，玩家2');
-  expect(fetcher.mock.calls.slice(0, 2).map(call => call[0])).toEqual(['/api/auth/register', '/api/auth/login']);
-});
-
 it('validates the Cookie before restoring a remote room and never trusts a cached storyteller claim', async () => {
-  const cachedProfile = { ...profile, email: '', avatar: undefined, source: 'remote' };
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: cachedProfile, expiresAt: Date.now() + 60000 }));
-  sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ id: room.id, title: room.title, viewer: 'storyteller', profile: cachedProfile, demo: false, mode: 'joined' }));
+  const cachedProfile = { ...profile, email: '', avatar: undefined };
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: cachedProfile }));
+  sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ id: room.id, title: room.title, viewer: 'storyteller', profile: cachedProfile, mode: 'joined' }));
   history.replaceState({}, '', '#room/123456');
   const fetcher = vi.fn(async (path: string) => {
     if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
@@ -127,9 +83,9 @@ it('validates the Cookie before restoring a remote room and never trusts a cache
 });
 
 it('shows the original recovery gate when the saved room is no longer available', async () => {
-  const cachedProfile = { ...profile, email: '', avatar: undefined, source: 'remote' };
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: cachedProfile, expiresAt: Date.now() + 60000 }));
-  sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ id: room.id, title: room.title, viewer: 'storyteller', profile: cachedProfile, demo: false, mode: 'joined' }));
+  const cachedProfile = { ...profile, email: '', avatar: undefined };
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: cachedProfile }));
+  sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ id: room.id, title: room.title, viewer: 'storyteller', profile: cachedProfile, mode: 'joined' }));
   history.replaceState({}, '', '#room/123456');
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
     if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
@@ -141,9 +97,9 @@ it('shows the original recovery gate when the saved room is no longer available'
 });
 
 it('returns to login when restoring a room finds the session no longer valid', async () => {
-  const cachedProfile = { ...profile, email: '', avatar: undefined, source: 'remote' };
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: cachedProfile, expiresAt: Date.now() + 60000 }));
-  sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ id: room.id, title: room.title, viewer: 'storyteller', profile: cachedProfile, demo: false, mode: 'joined' }));
+  const cachedProfile = { ...profile, email: '', avatar: undefined };
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: cachedProfile }));
+  sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ id: room.id, title: room.title, viewer: 'storyteller', profile: cachedProfile, mode: 'joined' }));
   history.replaceState({}, '', '#room/123456');
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: { code: 'unauthenticated', message: '请重新登录' } }), { status: 401 })));
   render(<App />);
@@ -154,7 +110,9 @@ it('returns to login when restoring a room finds the session no longer valid', a
 
 it('shows the remote account profile, edits the nickname, and keeps history/statistics as placeholders', async () => {
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === '/api/auth/login') return new Response(JSON.stringify({ profile, expiresAt: Date.now() + 60000 }));
+    if (path === '/api/config') return new Response(JSON.stringify({registrationEnabled:false}));
+    if (path === '/api/auth/captcha') return new Response(JSON.stringify({id:'captcha',image:'data:image/svg+xml;base64,PHN2Zy8+',expiresAt:Date.now()+60000}));
+    if (path === '/api/auth/login') return new Response(JSON.stringify({ profile, expiresAt: Date.now()+60000 }));
     if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
     if (path === '/api/accounts/me') {
       expect(init?.method).toBe('PATCH');
@@ -165,7 +123,6 @@ it('shows the remote account profile, edits the nickname, and keeps history/stat
   });
   vi.stubGlobal('fetch', fetcher);
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: '玩家 2' }));
   await screen.findByText('欢迎回来，玩家2');
   fireEvent.click(screen.getByRole('button', { name: '玩家2，个人菜单' }));
   fireEvent.click(screen.getByRole('button', { name: '个人主页' }));
@@ -181,8 +138,14 @@ it('shows the remote account profile, edits the nickname, and keeps history/stat
   await waitFor(() => expect(screen.getAllByText('新玩家2').length).toBeGreaterThan(0));
 
   fireEvent.click(screen.getByRole('tab', { name: '对局回顾' }));
-  expect(await screen.findByText('联机对局回顾即将开放')).toBeTruthy();
+  expect(await screen.findByText('暂无对局回顾服务')).toBeTruthy();
   fireEvent.click(screen.getByRole('tab', { name: '胜率统计' }));
   expect(await screen.findByText('对局统计即将开放')).toBeTruthy();
   expect(screen.getByText('总对局数')).toBeTruthy();
+});
+
+it('returns removed members to the lobby and clears only their room cache',async()=>{
+ const cachedProfile={...profile,avatar:undefined};sessionStorage.setItem(SESSION_KEY,JSON.stringify({profile:cachedProfile}));sessionStorage.setItem(ACTIVE_ROOM_KEY,JSON.stringify({id:room.id,title:room.title,viewer:'player',profile:cachedProfile,mode:'joined'}));history.replaceState({},'','#room/123456');
+ vi.stubGlobal('fetch',vi.fn(async(path:string)=>{if(path==='/api/auth/me')return new Response(JSON.stringify(profile));if(path==='/api/config')return new Response(JSON.stringify({registrationEnabled:false}));if(path==='/api/rooms/123456')return new Response(JSON.stringify(room));throw new Error(path);}));
+ render(<App/>);await screen.findByRole('heading',{name:'原对局页面 · player'});fireEvent.click(screen.getByRole('button',{name:'成员移除事件'}));await screen.findByText('欢迎回来，玩家2');expect(sessionStorage.getItem(ACTIVE_ROOM_KEY)).toBeNull();expect(JSON.parse(sessionStorage.getItem(SESSION_KEY)!).profile.id).toBe(profile.id);expect(screen.queryByRole('button',{name:'返回房间'})).toBeNull();
 });

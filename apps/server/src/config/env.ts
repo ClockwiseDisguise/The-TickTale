@@ -1,6 +1,8 @@
+import { fileURLToPath } from 'node:url';
 export type StorageKind = 'memory' | 'pglite' | 'database';
 
 interface BaseServerConfig {
+  readonly registrationEnabled: boolean;
   readonly host: string;
   readonly port: number;
   readonly sessionTtlMs: number;
@@ -46,8 +48,9 @@ const MAX_SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 export function readServerConfig(env: Env = process.env): ServerConfig {
   const storage = readStorage(env);
   const base: BaseServerConfig = {
+    registrationEnabled: readBoolean(env, 'TICKTALE_REGISTRATION_ENABLED', false),
     host: readText(env, 'HOST') ?? '127.0.0.1',
-    port: readInteger(env, 'PORT', 3000, 1, 65535),
+    port: readInteger(env, 'PORT', 8787, 1, 65535),
     sessionTtlMs: readInteger(env, 'TICKTALE_SESSION_TTL_MS', DEFAULT_SESSION_TTL_MS, 1, MAX_SESSION_TTL_MS),
     sessionKeyPrefix: readText(env, 'TICKTALE_SESSION_KEY_PREFIX') ?? 'ticktale:session:',
     cookieName: readCookieName(env),
@@ -66,7 +69,7 @@ export function readServerConfig(env: Env = process.env): ServerConfig {
   if (storage === 'memory') return { ...base, storage };
 
   if (storage === 'pglite') {
-    return { ...base, storage, dataDir: readText(env, 'TICKTALE_PGLITE_DATA_DIR') };
+    return { ...base, storage, dataDir: readText(env, 'TICKTALE_PGLITE_DATA_DIR') ?? fileURLToPath(new URL('../../../../.data/ticktale', import.meta.url)) };
   }
 
   return {
@@ -79,7 +82,7 @@ export function readServerConfig(env: Env = process.env): ServerConfig {
 }
 
 function readStorage(env: Env): StorageKind {
-  const value = readText(env, 'TICKTALE_STORAGE') ?? 'memory';
+  const value = readText(env, 'TICKTALE_STORAGE') ?? 'pglite';
   if (value !== 'memory' && value !== 'pglite' && value !== 'database') {
     throw new ConfigurationError('TICKTALE_STORAGE must be "memory", "pglite" or "database"');
   }

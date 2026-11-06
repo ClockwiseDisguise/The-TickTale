@@ -1,0 +1,24 @@
+# The TickTale
+
+TypeScript / Node.js 钟楼联机应用：React 工作台通过 HTTP、Cookie 和 WebSocket 连接同一个服务端，由服务端管理账号、房间准备、权限和游戏规则。
+
+需要 Node.js 22+ 与 pnpm 10.8.1。在仓库根目录执行：
+
+```powershell
+pnpm install
+# 首次启动前创建账号；在终端的遮罩提示中输入密码
+pnpm account:create --username keeper --email keeper@example.com --display-name "说书人"
+pnpm dev
+```
+
+浏览器访问 <http://127.0.0.1:5173>，后端默认监听 `127.0.0.1:8787`。没有预置账号或默认密码，公开注册默认关闭。默认 PGlite 将账号与资料保存在仓库 `.data/ticktale`；房间和对局只存在于服务进程内存。为已有本地数据库补建账号时，先停止服务端，再运行账号命令。
+
+完整配置、存储选择、注册开关、验证码、房间密钥及协议升级说明见 [运行指南](docs/Runtime.md)。账号命令是管理员在服务器上执行的配置操作，创建的是普通应用账号，不授予额外管理员角色。
+
+```powershell
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+开发说明：[工程分层](docs/ProjectStructure.md)、[通信与说书人接入](docs/CommunicationAndStorytellerDevelopment.md)、[Web](apps/web/README.md)。规则与产品需求位于 `docs/CharacterSkills.md`、`docs/SetupRequirements.md` 和 `docs/DemandDesign/`；这些文档中的规划不代表所有能力均已实现。

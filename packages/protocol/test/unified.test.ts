@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { clientRequestSchema, loginRequestSchema, PROTOCOL_VERSION, gameSchema, decisionSchema, setupSchema, configurationSchema, operationFailedEventSchema, nominationRecordSchema } from '../src/index.js';
+
+describe('canonical transport', () => {
+  it('combines required captcha with optional browser identity', () => {
+    expect(loginRequestSchema.safeParse({ username: 'person', password: 'password', captchaId: 'challenge', captcha: 'ABCDE', browserId: 'browser-123456789' }).success).toBe(true);
+    expect(loginRequestSchema.safeParse({ username: 'person', password: 'password', browserId: 'browser-123456789' }).success).toBe(false);
+  });
+  it('starts only from authoritative preparation and supports preparation commands', () => {
+    const request = { version: PROTOCOL_VERSION, kind: 'request', requestId: 'request-1', type: 'game.start', payload: { roomId: '100001' } };
+    expect(clientRequestSchema.safeParse(request).success).toBe(true);
+    expect(clientRequestSchema.safeParse({ ...request, payload: { ...request.payload, seats: [] } }).success).toBe(false);
+    expect(clientRequestSchema.safeParse({ ...request, type: 'room.presetRole', payload: { roomId: '100001', seat: 1, role: 'imp' } }).success).toBe(true);
+  });
+  it('validates projected game consistency and decision ownership', () => {
+    const game = { id: 'game', lifecycle: 'running', busy: false, phase: 'day', dayNumber: 1, players: [{ seat: 1, alive: true }], log: [], decisions: [], voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null };
+    expect(gameSchema.safeParse(game).success).toBe(true);
+    expect(gameSchema.safeParse({ ...game, players: [...game.players, ...game.players] }).success).toBe(false);
+    expect(gameSchema.safeParse({ ...game, dayNumber: 0 }).success).toBe(false);
+    expect(gameSchema.safeParse({ ...game, self: { seat: 2, role: null, alignment: null } }).success).toBe(false);
+    const decision = { id: 'game:setup:1', kind: 'storyteller', type: 'choosePlayer', prompt: 'Choose', canAnswer: true, candidates: [1], min: 1, max: 1, roles: [], pairs: [], allowNone: false };
+    expect(decisionSchema.safeParse(decision).success).toBe(true);
+    expect(decisionSchema.safeParse({ ...decision, ownerSeat: 1 }).success).toBe(false);
+    expect(decisionSchema.safeParse({ ...decision, kind: 'choose' }).success).toBe(false);
+    expect(decisionSchema.safeParse({ ...decision, kind: 'secret' }).success).toBe(false);
+  });
+  it('strictly whitelists preparation and asynchronous errors', () => {
+    const setup = { script: null, seatCount: 5, readiness: { scriptSelected: false, seatCountInRange: false, allSeatsOccupied: false, allSeatsPreset: false, assignmentValid: false, canStart: false } };
+    expect(setupSchema.parse(setup)).toEqual(setup);
+    for (const secret of [{ keyHash: 'secret' }, { rolePresets: [] }, { pendingChoices: [] }, { setupChoices: {} }]) expect(setupSchema.safeParse({ ...setup, ...secret }).success).toBe(false);
+    const configuration = { ...setup, rolePresets: [{ seat: 1, role: 'drunk', choices: { disguise: 'soldier' }, requirements: [{ id: 'disguise', prompt: 'Disguise', candidates: ['soldier'], value: 'soldier' }] }], pendingChoices: [] };
+    expect(configurationSchema.parse(configuration)).toEqual(configuration);
+    expect(configurationSchema.safeParse({ ...configuration, keyHash: 'secret' }).success).toBe(false);
+    const failure = { version: PROTOCOL_VERSION, kind: 'event', type: 'operation.failed', roomId: '123456', requestId: 'start', error: { code: 'internal-error', message: 'Failed' } };
+    expect(operationFailedEventSchema.parse(failure)).toEqual(failure);
+    expect(operationFailedEventSchema.safeParse({ ...failure, actorId: 'secret' }).success).toBe(false);
+    expect(operationFailedEventSchema.safeParse({ ...failure, error: { ...failure.error, stack: 'private' } }).success).toBe(false);
+  });
+  it.each([
+    { nominations: [{ nominator: 1, nominee: 2, votes: 1, result: 'passed' }] },
+    { pendingNomination: { nominator: 2, nominee: 1 } },
+    { voting: { id: 'vote', nominator: 1, nominee: 1, order: [1], cursor: 2, deadline: 1000, ballots: [] } },
+    { voting: { id: 'vote', nominator: 1, nominee: 1, order: [1, 1], cursor: 0, deadline: 1000, ballots: [] } },
+    { voting: { id: 'vote', nominator: 1, nominee: 1, order: [1], cursor: 0, deadline: 1000, ballots: [{ seat: 2, raised: true }] } },
+    { voting: { id: 'vote', nominator: 1, nominee: 1, order: [1], cursor: 0, deadline: 1000, ballots: [{ seat: 1, raised: true }, { seat: 1, raised: false }] } },
+  ])('rejects inconsistent seat and vote references: %j', invalid => {
+    const game = { id: 'game', lifecycle: 'running', busy: false, phase: 'day', dayNumber: 1, players: [{ seat: 1, alive: true }], log: [], decisions: [], voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null };
+    expect(gameSchema.safeParse(game).success).toBe(true);
+    expect(gameSchema.safeParse({ ...game, ...invalid }).success).toBe(false);
+  });
+  it('preserves signed safe-integer nomination totals from settlement hooks', () => {
+    const nomination = { nominator: 1, nominee: 2, votes: -1, result: 'rejected' };
+    for (const votes of [-1, Number.MIN_SAFE_INTEGER, 0, Number.MAX_SAFE_INTEGER]) {
+      expect(nominationRecordSchema.parse({ ...nomination, votes }).votes).toBe(votes);
+    }
+    for (const votes of [Number.MIN_SAFE_INTEGER - 1, Number.MAX_SAFE_INTEGER + 1, -0.5, NaN, Infinity]) {
+      expect(nominationRecordSchema.safeParse({ ...nomination, votes }).success).toBe(false);
+    }
+  });
+});

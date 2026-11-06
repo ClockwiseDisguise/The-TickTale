@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.js';
+import { createHttpHandler } from '../src/http/index.js';
 import { createCaptchaService } from '../src/captcha/captcha-service.js';
 import { createAccountContainer } from '../src/composition/container.js';
 import { readServerConfig } from '../src/config/env.js';
@@ -17,12 +17,27 @@ afterEach(async () => {
 interface AccountBody { id: string; username: string; displayName: string }
 
 describe('account HTTP API with the in-process PGlite database', () => {
+  it('uses the injected clock for durable account services and session expiration', async () => {
+    let now = 1_000;
+    const config = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_SESSION_TTL_MS: '1000' }), dataDir: undefined };
+    const container = await createAccountContainer(config, silentLogger, { now: () => now });
+    try {
+      const profile = await container.accounts.register({ username: 'clock', email: 'clock@qq.com', displayName: 'Clock', password: PASSWORD });
+      expect(profile.createdAt).toBe(1_000);
+      const grant = await container.accounts.login({ username: 'clock', password: PASSWORD });
+      expect(grant.expiresAt).toBe(2_000);
+      expect(await container.sessions.resolve(grant.token)).toMatchObject({ id: profile.id });
+      now = 2_000;
+      expect(await container.sessions.resolve(grant.token)).toBeUndefined();
+    } finally { await container.close(); }
+  });
   it('registers and logs in through real SQL without external services', async () => {
-    const config = readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_AUTH_RATE_LIMIT: '1000' });
+    const config = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_AUTH_RATE_LIMIT: '1000' }), dataDir: undefined };
     const container = await createAccountContainer(config, silentLogger);
     const captcha = createCaptchaService();
-    const server = createServer(createApp({
-      storage: container.storage,
+    const server = createServer(createHttpHandler({
+      registrationEnabled: true,
+    storage: container.storage,
       cookieName: config.cookieName,
       secureCookies: config.secureCookies,
       corsOrigins: config.corsOrigins,

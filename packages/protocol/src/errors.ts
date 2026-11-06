@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 /** 对外稳定码；底层异常、SQL、堆栈和存储载荷不作为 details 穿透。 */
 export const apiErrorCodeSchema = z.enum([
+  'registration-disabled', 'game-busy', 'invalid-game', 'invalid-decision', 'stale-vote',
   'invalid-request', 'unauthenticated', 'forbidden', 'rate-limited', 'internal-error',
   'invalid-username', 'invalid-email', 'invalid-display-name', 'invalid-password', 'invalid-avatar', 'username-taken', 'email-taken',
   'invalid-credentials', 'account-unavailable', 'session-replaced', 'captcha-invalid', 'captcha-expired',
@@ -15,7 +16,7 @@ export const apiErrorCodeSchema = z.enum([
   'invalid-nomination', 'already-nominated', 'nominator-dead',
   'decision-not-found', 'invalid-decision-answer', 'decision-not-owner', 'decision-closed',
 ]);
-export const apiErrorSchema = z.strictObject({ code: apiErrorCodeSchema, message: z.string().min(1).max(256) });
+export const apiErrorSchema = z.strictObject({ code: apiErrorCodeSchema, message: z.string().min(1).max(256), retryAfterMs: z.number().int().nonnegative().optional() });
 export const errorResponseSchema = z.strictObject({ error: apiErrorSchema });
 
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;

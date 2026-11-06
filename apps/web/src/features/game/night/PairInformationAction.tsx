@@ -1,4 +1,4 @@
-import { Send } from 'lucide-react';
+import { Moon, Send } from 'lucide-react';
 import { roleById } from '../catalog';
 import type { NightAction, RoomSnapshot } from '../model';
 import { remoteWriteBlocked } from '../model';
@@ -6,9 +6,8 @@ import type { BeginSelection } from '../StaticPanels';
 import type { SendCommand } from '../ActionCard';
 import { visibleSeatRole } from '../StaticPanels';
 import { CharacterToken, PlayerToken } from './InformationTokens';
-import { InformationDelivery } from './InformationDelivery';
 
-export function PairInformationAction({ action, snapshot, host, begin, send, demo = false }: { action: NightAction; snapshot: RoomSnapshot; host: boolean; begin: BeginSelection; send: SendCommand; demo?: boolean }) {
+export function PairInformationAction({ action, snapshot, host, begin, send }: { action: NightAction; snapshot: RoomSnapshot; host: boolean; begin: BeginSelection; send: SendCommand; }) {
   const choice = action.informationChoice;
   const role = roleById(action.roleId);
   const actor = snapshot.seats.find(seat => seat.id === action.actorId);
@@ -22,7 +21,7 @@ export function PairInformationAction({ action, snapshot, host, begin, send, dem
     });
   };
   return <section className="action-card pair-information-action">
-    {(host || snapshot.myRole?.roleId !== action.roleId) && <div className="section-heading"><h3>{role?.name}{host && ` · ${snapshot.remote && actor ? `${actor.number}号 · ` : ''}${actor?.name ?? '玩家'}`}</h3></div>}
+    {(host || snapshot.myRole?.roleId !== action.roleId) && <div className="section-heading"><h3>{role?.name}{host && ` · ${actor ? `${actor.number}号 · ` : ''}${actor?.name ?? '玩家'}`}</h3></div>}
     {host && action.stage === 'decision' ? <>
       <p className="ability-description">{role?.text}</p>
       {choice ? <>
@@ -47,6 +46,6 @@ export function PairInformationAction({ action, snapshot, host, begin, send, dem
         {action.roleId === 'Librarian' && <button className="button button--secondary night-empty-option" disabled={snapshot.paused || !choice.allowNone} aria-pressed={!!choice.noneSelected} onClick={() => send({ type: 'selectInformation', actionId: action.id, key: 'none', yes: !choice.noneSelected })}>没有外来者在场</button>}
         <button className="button button--primary button--wide" disabled={action.canAnswer === false || !choice.ready || snapshot.paused || remoteWriteBlocked(snapshot)} onClick={() => send({ type: 'resolve', actionId: action.id }, '信息已发送')}><Send size={16} />发送信息</button>
       </> : <p role="status" className="muted">正在等待可选范围…</p>}
-    </> : <InformationDelivery action={action} snapshot={snapshot} host={host} demo={demo} send={send} />}
+    </> : <div className="game-waiting"><Moon size={24} /><p>等待说书人发送信息…</p></div>}
   </section>;
 }

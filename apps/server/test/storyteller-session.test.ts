@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createOfficialRegistry } from '@ticktale/characters';
-import { createLiveGameSession, createRoomCommandQueue, createRoomManager, createInMemoryRoomRepository, createInMemoryJoinThrottle } from '@ticktale/room';
+import { createRoomCommandQueue, createRoomManager, createInMemoryRoomRepository, createInMemoryJoinThrottle } from '@ticktale/room';
 import type { AccountId, GameId, PendingDecision, RoomId } from '@ticktale/core';
 import { createTestRoomKeyHasher } from '../../../packages/room/test/test-kit.js';
 
@@ -10,7 +10,7 @@ async function setup(decide?: (decision: PendingDecision) => Promise<unknown>) {
   const random = { next: () => 0, int: (min: number) => min, shuffle: <T>(items: readonly T[]) => [...items], pick: <T>(items: readonly T[]) => items[0]! };
   const manager = createRoomManager({ repository: createInMemoryRoomRepository(), queue,
     roomId: () => '100001' as RoomId, now: () => 1000, keys: createTestRoomKeyHasher(),
-    joinThrottle: createInMemoryJoinThrottle(), registry, random, gameId: () => 'game' as GameId });
+    joinThrottle: createInMemoryJoinThrottle(), registry, random, gameId: () => 'game' as GameId, decideStoryteller: () => decide });
   const host = 'host' as AccountId;
   let room = await manager.create({ accountId: host, displayName: '主持' }, { title: '裁决测试', roomKey: 'Night-26', seatCount: 5 });
   for (let seat = 1; seat <= 5; seat++) {
@@ -18,66 +18,70 @@ async function setup(decide?: (decision: PendingDecision) => Promise<unknown>) {
     await manager.join(room.id, { accountId: id, displayName: id }, 'Night-26');
     room = await manager.sit(room.id, id, seat);
   }
-  const session = createLiveGameSession({ room, queue, registry, gameId: 'game' as GameId,
-    random, now: () => 1000, onChange() {}, decideStoryteller: decide });
-  session.start(host, ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, i) => ({ seat: i + 1, role })));
-  await expect.poll(() => session.snapshot(host).decisions.length).toBe(1);
-  return { session, host };
+  const roles = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
+  await manager.setScript(room.id, host, { id: 'test', name: 'test', roles: registry.all().map(role => role.id), minPlayers: 5, maxPlayers: 15 });
+  for (const [i, role] of roles.entries()) await manager.presetRole(room.id, host, i + 1, role as import('@ticktale/core').RoleId);
+  await manager.startGame(room.id, host).accepted;
+  const snapshot = (actor: AccountId) => manager.getGameSnapshot(room.id, actor);
+  const mode = (actor: AccountId, value: 'human' | 'automated') => manager.setStorytellerMode(room.id, actor, value);
+  const answer = (actor: AccountId, decisionId: import('@ticktale/core').DecisionId, value: unknown) => manager.answerDecision(room.id, actor, decisionId, value);
+  await expect.poll(async () => (await snapshot(host)).decisions.length).toBe(1);
+  return { manager, snapshot, mode, answer, host };
 }
 
 describe('storyteller control beside a suspended engine command', () => {
   it('automates only storyteller decisions and leaves player choices pending', async () => {
-    const { session, host } = await setup(async decision => {
+    const { manager, snapshot, mode, host } = await setup(async decision => {
       const question = decision.question as { form: { roles: { id: string }[] } };
       return question.form.roles.slice(0, 3).map(role => role.id);
     });
     try {
-      session.setStorytellerMode(host, 'automated');
-      await expect.poll(() => session.snapshot(host).decisions[0]?.decision.ownerSeat).toBe(4);
-      expect(session.snapshot('p1' as AccountId).decisions).toHaveLength(0);
-      expect(session.snapshot(host).storytellerControl?.mode).toBe('automated');
-      expect(session.snapshot('p4' as AccountId).decisions[0]?.canAnswer).toBe(true);
-    } finally { session.dispose(); }
+      await mode(host, 'automated');
+      await expect.poll(async () => (await snapshot(host)).decisions[0]?.decision.ownerSeat).toBe(4);
+      expect((await snapshot('p1' as AccountId)).decisions).toHaveLength(0);
+      expect((await snapshot(host)).storytellerControl?.mode).toBe('automated');
+      expect((await snapshot('p4' as AccountId)).decisions[0]?.canAnswer).toBe(true);
+    } finally { manager.dispose(); }
   });
 
   it('keeps an invalid automated answer pending for human takeover', async () => {
-    const { session, host } = await setup(async () => ['invalid-role']);
+    const { manager, snapshot, mode, host } = await setup(async () => ['invalid-role']);
     try {
-      const id = session.snapshot(host).decisions[0]!.decision.id;
-      session.setStorytellerMode(host, 'automated');
-      await expect.poll(() => session.snapshot(host).storytellerControl?.status).toBe('failed');
-      expect(session.snapshot(host).decisions[0]!.decision.id).toBe(id);
-      expect(session.snapshot(host).decisions[0]!.canAnswer).toBe(false);
-      expect(() => session.setStorytellerMode('p1' as AccountId, 'human')).toThrow();
-      session.setStorytellerMode(host, 'human');
-      expect(session.snapshot(host).decisions[0]!.canAnswer).toBe(true);
-      expect(session.snapshot('p1' as AccountId)).not.toHaveProperty('storytellerControl');
-    } finally { session.dispose(); }
+      const id = (await snapshot(host)).decisions[0]!.decision.id;
+      await mode(host, 'automated');
+      await expect.poll(async () => (await snapshot(host)).storytellerControl?.status).toBe('failed');
+      expect((await snapshot(host)).decisions[0]!.decision.id).toBe(id);
+      expect((await snapshot(host)).decisions[0]!.canAnswer).toBe(false);
+      await expect(mode('p1' as AccountId, 'human')).rejects.toThrow();
+      await mode(host, 'human');
+      expect((await snapshot(host)).decisions[0]!.canAnswer).toBe(true);
+      expect((await snapshot('p1' as AccountId))).not.toHaveProperty('storytellerControl');
+    } finally { manager.dispose(); }
   });
 
   it('ignores a late answer after takeover without blocking the original command', async () => {
     let release!: (answer: unknown) => void;
-    const { session, host } = await setup(() => new Promise(resolve => { release = resolve; }));
+    const { manager, snapshot, mode, answer, host } = await setup(() => new Promise(resolve => { release = resolve; }));
     try {
-      const decision = session.snapshot(host).decisions[0]!.decision;
+      const decision = (await snapshot(host)).decisions[0]!.decision;
       const question = decision.question as { form: { roles: { id: string }[] } };
-      const answer = question.form.roles.slice(0, 3).map(role => role.id);
-      session.setStorytellerMode(host, 'automated');
-      await expect.poll(() => typeof release).toBe('function');
-      expect(() => session.answer(host, decision.id, answer)).toThrow();
-      session.setStorytellerMode(host, 'human');
-      release(answer);
+      const value = question.form.roles.slice(0, 3).map(role => role.id);
+      await mode(host, 'automated');
+      await expect.poll(async () => typeof release).toBe('function');
+      await expect(answer(host, decision.id, value)).rejects.toThrow();
+      await mode(host, 'human');
+      release(value);
       await new Promise(resolve => setTimeout(resolve, 0));
-      expect(session.snapshot(host).decisions[0]!.decision.id).toBe(decision.id);
-      session.answer(host, decision.id, answer);
-      await expect.poll(() => session.snapshot(host).decisions[0]?.decision.ownerSeat).toBe(4);
-      expect(() => session.answer(host, decision.id, answer)).toThrow();
-    } finally { session.dispose(); }
+      expect((await snapshot(host)).decisions[0]!.decision.id).toBe(decision.id);
+      await answer(host, decision.id, value);
+      await expect.poll(async () => (await snapshot(host)).decisions[0]?.decision.ownerSeat).toBe(4);
+      await expect(answer(host, decision.id, value)).rejects.toThrow();
+    } finally { manager.dispose(); }
   });
 
   it('rejects automation when no server adapter is configured', async () => {
-    const { session, host } = await setup();
-    try { expect(() => session.setStorytellerMode(host, 'automated')).toThrow(); }
-    finally { session.dispose(); }
+    const { manager, mode, host } = await setup();
+    try { await expect(mode(host, 'automated')).rejects.toThrow(); }
+    finally { manager.dispose(); }
   });
 });

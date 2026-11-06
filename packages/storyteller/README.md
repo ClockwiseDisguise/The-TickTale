@@ -1,6 +1,6 @@
 # 说书人适配器
 
-本包依赖 `core`，实现其 `Storyteller` 接口。当前提供脚本适配器，真实模型与人类表单适配器后续接入。不要从浏览器导入本包。
+本包依赖 `core`，实现其 `Storyteller` 接口。当前提供脚本适配器，人类裁决沿用统一服务端的待决策链路，真实模型适配器尚未实现。不要从浏览器导入本包。运行与存储边界见 [Runtime.md](../../docs/Runtime.md)。
 
 ```ts
 import { createScriptedStoryteller } from '@ticktale/storyteller';
@@ -13,11 +13,11 @@ const storyteller = createScriptedStoryteller({
 
 每个实例拥有一份独立脚本。`steps` 按调用顺序消费，问题类型或可选 `roleId` 不匹配时拒绝且不消费；脚本耗尽明确失败。`answer` 可以是值，也可以是接收 `StorytellerQuestion` 的同步函数。freeform 答案先通过问题自己的 schema，其余答案由引擎原网关规范化和校验；脚本不是绕过规则的工具。`lies` 用于直接调用 `generatePlausibleLie`，经过 core 的假信息形状校验。
 
-服务端在创建对局时通过 `createLiveServer({ storyteller: roomId => createScriptedStoryteller(...) })` 注入每局实例。监督者在开局后发送协议 v2 请求：
+服务端组合根通过异步 `createServer({ storyteller: roomId => createScriptedStoryteller(...) })` 注入每局实例（从 `@ticktale/server` 导入）。监督者在开局后发送协议 v3 请求：
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "kind": "request",
   "requestId": "enable-automation-1",
   "type": "storyteller.control",

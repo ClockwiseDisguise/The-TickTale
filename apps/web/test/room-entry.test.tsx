@@ -2,7 +2,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../src/app/App';
-import { DEMO_PROFILE, SESSION_KEY } from '../src/features/account/demoTransport';
+import { profile, room, networkSnapshot } from './fixtures/snapshots';
+import { ACTIVE_ROOM_KEY } from '../src/shared/types';
+import { SESSION_KEY } from '../src/shared/session';
 
 const roomModule = vi.hoisted(() => {
   let release!: () => void;
@@ -18,12 +20,14 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Reflec
 it('keeps the lobby visible until the actual room module is ready, then enters without a loading-screen flash', async () => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: DEMO_PROFILE, expiresAt: Date.now() + 60000 }));
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: profile }));
+  sessionStorage.setItem(ACTIVE_ROOM_KEY,JSON.stringify(room));
+  vi.stubGlobal('fetch',vi.fn(async(path:string)=>new Response(JSON.stringify(path==='/api/auth/me'?{...profile,avatar:null}:networkSnapshot().room))));
   history.replaceState({}, '', '#lobby');
   render(<App />);
-  const enter = await screen.findByRole('button', { name: '体验说书人 · 首夜' });
+  const enter = await screen.findByRole('button', { name: '返回房间' });
   fireEvent.click(enter);
-  expect(screen.getByRole('button', { name: '体验说书人 · 首夜' })).toBe(enter);
+  expect(screen.getByRole('button', { name: '返回房间' })).toBe(enter);
   expect(location.hash).toBe('#lobby');
   expect(screen.queryByText('正在打开钟楼…')).toBeNull();
   await act(async () => { roomModule.release(); await vi.dynamicImportSettled(); });
@@ -41,10 +45,12 @@ it.each(['browser', 'lobby'] as const)('does not pull the user into a room after
   Object.defineProperty(document, 'startViewTransition', { configurable: true, value: (update: () => void) => {
     commit = update; signalReady(); return { finished: Promise.resolve() };
   } });
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: DEMO_PROFILE, expiresAt: Date.now() + 60000 }));
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: profile }));
+  sessionStorage.setItem(ACTIVE_ROOM_KEY,JSON.stringify(room));
+  vi.stubGlobal('fetch',vi.fn(async(path:string)=>new Response(JSON.stringify(path==='/api/auth/me'?{...profile,avatar:null}:networkSnapshot().room))));
   history.replaceState({}, '', '#lobby');
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: '体验说书人 · 首夜' }));
+  fireEvent.click(await screen.findByRole('button', { name: '返回房间' }));
   await act(async () => { await ready; });
   if (navigation === 'browser') act(() => { history.pushState({}, '', '#profile'); window.dispatchEvent(new PopStateEvent('popstate')); });
   else {

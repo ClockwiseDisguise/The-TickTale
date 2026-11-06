@@ -1,6 +1,9 @@
-import { liveApiErrorCodeSchema as apiErrorCodeSchema, type LiveApiError as ApiError, type LiveApiErrorCode as ApiErrorCode } from '@ticktale/protocol';
+import { apiErrorCodeSchema, type ApiError, type ApiErrorCode } from '@ticktale/protocol';
 
 const messages: Partial<Record<ApiErrorCode, string>> = {
+  'registration-disabled': '公开注册未开放，请联系管理员创建账号',
+  'wrong-room-key': '房间密钥不正确', 'join-cooldown': '尝试过于频繁，请稍后重试',
+  'captcha-invalid': '验证码错误', 'captcha-expired': '验证码已过期',
   'invalid-request': '请求格式无效', unauthenticated: '请重新登录', 'session-replaced': '账号已在其他地方登录，请重新登录',
   forbidden: '没有权限执行此操作', 'rate-limited': '操作过于频繁，请稍后再试', 'invalid-credentials': '用户名或密码错误',
   'invalid-username': '用户名须为 3 至 32 位小写字母、数字或下划线，以字母开头',
@@ -21,5 +24,6 @@ export function publicError(error: unknown): ApiError {
   const candidate = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
   const parsed = apiErrorCodeSchema.safeParse(candidate);
   const code = parsed.success ? parsed.data : 'internal-error';
-  return { code, message: messages[code] ?? '服务器暂时无法完成请求' };
+  const retry = error && typeof error === 'object' && 'retryAfterMs' in error ? error.retryAfterMs : undefined;
+  return { code, message: messages[code] ?? '服务器暂时无法完成请求', ...(typeof retry === 'number' && Number.isSafeInteger(retry) && retry >= 0 ? { retryAfterMs: retry } : {}) };
 }
