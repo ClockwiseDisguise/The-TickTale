@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameRoom } from '../src/features/game/GameRoom';
 import { MyRolePanel } from '../src/features/game/GamePanels';
 import { VotingPanel } from '../src/features/game/VotingPanel';
@@ -123,6 +123,17 @@ it('shows the room member list to players without management controls', () => {
   expect(screen.getByText('迟到玩家')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /安排.*入座/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /移出/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: '解散房间' })).toBeNull();
+});
+
+it('lets the room host dissolve the room from the members tab', () => {
+  const dispatch = mountOnline(setupSnapshot());
+  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('button', { name: '解散房间' }));
+  const dialog = document.querySelector('dialog[open]') as HTMLElement;
+  expect(within(dialog).getByText('解散后所有成员将回到大厅，房间不再可用。')).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: '确认' }));
+  expect(dispatch).toHaveBeenCalledWith({ type: 'close' });
 });
 
 it('lets a non-storyteller room host kick a member but not manage seats', () => {

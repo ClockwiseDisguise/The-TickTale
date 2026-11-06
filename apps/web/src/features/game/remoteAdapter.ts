@@ -273,6 +273,14 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: () => void = () 
         if (command.id === room.profile.id) throw new Error('不能移出自己');
         return send({ type: 'room.kick', payload: { roomId: room.id, targetId: command.id } });
       }
+      case 'close': {
+        if (!roomHost()) throw new Error('仅房主可以解散房间');
+        const game = latest!.game;
+        if (latest!.room.status === 'playing' && game && game.lifecycle !== 'ended' && game.lifecycle !== 'failed') {
+          throw new Error('请在对局结束后再解散房间');
+        }
+        return send({ type: 'room.close', payload: { roomId: room.id } });
+      }
       case 'selectInformation': {
         requireHost(); const decision = current(command); if (decision.type !== 'pairInformation') throw new Error('此行动不是组合信息');
         const draft = drafts.information[decision.id] ??= emptyInformation(); const choices = informationChoice(decision);

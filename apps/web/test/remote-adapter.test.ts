@@ -115,6 +115,19 @@ it('lets only the room host kick a member while the room is in the lobby', async
   expect(()=>player.dispatch({type:'kick',id:'p2'})).toThrow('仅房主可以移出成员');
 });
 
+it('lets only the room host dissolve a lobby or finished room', async()=>{
+  const adapter=start();const lobby=live();lobby.game=null;lobby.room.status='lobby';transport.receive(lobby);
+  await adapter.dispatch({type:'close'});
+  expect(transport.request).toHaveBeenLastCalledWith({type:'room.close',payload:{roomId:room.id}});
+  const finished=live();finished.room.status='finished';finished.game!.lifecycle='ended';transport.receive(finished);
+  await adapter.dispatch({type:'close'});
+  expect(transport.request).toHaveBeenLastCalledWith({type:'room.close',payload:{roomId:room.id}});
+  transport.receive(live());
+  expect(()=>adapter.dispatch({type:'close'})).toThrow('请在对局结束后再解散房间');
+  const player=start(true);transport.receive(lobby);
+  expect(()=>player.dispatch({type:'close'})).toThrow('仅房主可以解散房间');
+});
+
 it('waits for authoritative preparation snapshots and starts with only roomId', async () => {
  const adapter=start(); const initial=live(); initial.game=null; transport.receive(initial);
  await adapter.dispatch({type:'preset',id:'1',text:'Washerwoman'});
