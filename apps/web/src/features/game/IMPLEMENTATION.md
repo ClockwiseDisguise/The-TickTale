@@ -15,7 +15,7 @@
 | 开场、刷新 | game.start / session.get |
 | 选择、信息确认 | decision.answer（决策 ID 和明确答复） |
 | 放弃、控制交接 | decision.abandon / storyteller.control |
-| 落座、离座、房主管理 | room.sit / stand / assignSeat / removeFromSeat / kick |
+| 落座、离座、房主管理 | room.sit / stand / assignSeat / removeFromSeat / kick / leave |
 | 声明、说书人处死 | game.command publicClaim / storytellerKill |
 | 白天提名、投票和阶段 | game.command 对应动作；服务端维护期限和结果 |
 

@@ -88,7 +88,8 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
           if (code === 'not-member' || code === 'room-not-found' || code === 'room-closed') {
             const sequence = (sequences.get(roomId) ?? 0) + 1;
             sequences.set(roomId, sequence);
-            send(connection.socket, { version: PROTOCOL_VERSION, kind: 'event', type: 'room.removed', roomId, sequence });
+            const reason = code === 'not-member' ? 'kicked' : 'closed';
+            send(connection.socket, { version: PROTOCOL_VERSION, kind: 'event', type: 'room.removed', roomId, sequence, reason });
           }
         }
       }

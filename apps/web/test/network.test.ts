@@ -61,8 +61,18 @@ it('reports membership removal instead of leaving the kicked client on a stale r
   const removed = vi.fn();
   const connection = new Connection('731204', vi.fn(), vi.fn(), vi.fn(), removed);
   const socket = FakeSocket.instances[0]!; socket.open();
-  socket.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'room.removed', roomId: '731204', sequence: 9 });
-  expect(removed).toHaveBeenCalledTimes(1);
+  socket.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'room.removed', roomId: '731204', sequence: 9, reason: 'kicked' });
+  expect(removed).toHaveBeenCalledWith('kicked');
+  connection.dispose();
+});
+
+it('labels a dissolved room removal as closed', async () => {
+  FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
+  const removed = vi.fn();
+  const connection = new Connection('731204', vi.fn(), vi.fn(), vi.fn(), removed);
+  const socket = FakeSocket.instances[0]!; socket.open();
+  socket.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'room.removed', roomId: '731204', sequence: 9, reason: 'closed' });
+  expect(removed).toHaveBeenCalledWith('closed');
   connection.dispose();
 });
 
@@ -73,7 +83,7 @@ it('treats a not-member session restore as membership removal', async () => {
   const socket = FakeSocket.instances[0]!; socket.open();
   const subscribe = JSON.parse(socket.sent[0]!);
   socket.message({ version: PROTOCOL_VERSION, kind: 'response', requestId: subscribe.requestId, ok: false, error: { code: 'not-member', message: '请先加入房间' } });
-  await vi.waitFor(() => expect(removed).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(removed).toHaveBeenCalledWith('kicked'));
   expect(errors).not.toHaveBeenCalled();
   connection.dispose();
 });

@@ -71,10 +71,11 @@ export const sessionEventSchema = z.strictObject({
   ...base, kind: z.literal('event'), type: z.literal('session.updated'),
   roomId: identifierSchema, sequence: sequenceSchema, payload: snapshotSchema,
 }).refine((event) => event.roomId === event.payload.room.id, 'event room does not match its payload');
+export const removalReasonSchema = z.enum(['kicked', 'closed']);
 /** Membership ended (kicked, left or the room was dissolved); no snapshot can be projected. */
 export const removalEventSchema = z.strictObject({
   ...base, kind: z.literal('event'), type: z.literal('room.removed'),
-  roomId: identifierSchema, sequence: sequenceSchema,
+  roomId: identifierSchema, sequence: sequenceSchema, reason: removalReasonSchema,
 });
 export const operationFailedEventSchema = z.strictObject({
   ...base, kind: z.literal('event'), type: z.literal('operation.failed'), roomId: identifierSchema, requestId: identifierSchema, error: apiErrorSchema,
@@ -90,3 +91,4 @@ export type RoomEvent = z.infer<typeof roomEventSchema>;
 export type Ack = z.infer<typeof ackSchema>;
 export type SessionEvent = z.infer<typeof sessionEventSchema>;
 export type RemovalEvent = z.infer<typeof removalEventSchema>;
+export type RemovalReason = z.infer<typeof removalReasonSchema>;

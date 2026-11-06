@@ -1,4 +1,4 @@
-import type { GameActionDto, DecisionDto, GameDto, LogDto, SnapshotDto } from '@ticktale/protocol';
+import type { GameActionDto, DecisionDto, GameDto, LogDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../../shared/types';
 import { Connection, type Request } from '../../shared/network';
 import { SCRIPTS, roleById } from './catalog';
@@ -22,7 +22,7 @@ const numberSeat = (id: string | undefined): number => {
 };
 
 /** Adapts only viewer-projected network data to the existing game UI. */
-export function createRemoteAdapter(room: RoomEntry, onRemoved: () => void = () => {}): GameAdapter {
+export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: RemovalReason) => void = () => {}): GameAdapter {
   let latest: SnapshotDto | undefined;
   let connectionState: 'connecting' | 'connected' | 'disconnected' = 'connecting';
   let error: string | undefined;
@@ -273,6 +273,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: () => void = () 
         if (command.id === room.profile.id) throw new Error('不能移出自己');
         return send({ type: 'room.kick', payload: { roomId: room.id, targetId: command.id } });
       }
+      case 'leave': {
+        if (latest!.room.status !== 'lobby') throw new Error('对局进行中不能离开房间；可以先返回大厅，对局结束后再退出');
+        const roles = [roomHost() ? '房主' : '', host() ? '说书人' : ''].filter(Boolean);
+        if (roles.length) throw new Error(`请先转让${roles.join('与')}身份再离开房间`);
+        return send({ type: 'room.leave', payload: { roomId: room.id } });
+      }
       case 'close': {
         if (!roomHost()) throw new Error('仅房主可以解散房间');
         const game = latest!.game;
@@ -346,7 +352,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: () => void = () 
     for (const id of Object.keys(drafts.information)) if (!ids.has(id)) delete drafts.information[id];
     for (const id of Object.keys(drafts.bluffs)) if (!ids.has(id)) delete drafts.bluffs[id];
     publish();
-    }, status => { if (!disposed) { connectionState = status; publish(); } }, message => { error = message; publish(); }, () => { dispose(); onRemoved(); });
+    }, status => { if (!disposed) { connectionState = status; publish(); } }, message => { error = message; publish(); }, reason => { dispose(); onRemoved(reason); });
   }
   const dispose = () => { if (disposed) return; disposed = true; connection?.dispose(); listeners.clear(); };
   return { getSnapshot: () => snapshot, dispatch, subscribe(listener) { listeners.add(listener); if (!connection && !disposed) connect(); return () => listeners.delete(listener); }, clear: dispose, dispose };

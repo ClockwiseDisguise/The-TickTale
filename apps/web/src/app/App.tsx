@@ -6,9 +6,10 @@ import { readAuthorizedRoom, readSessionProfile, SESSION_KEY } from '../shared/s
 import type { RoomEntry } from '../shared/types';
 import { installInteractionFeedback } from '../shared/feedback';
 import { setAuthNotice } from '../shared/authNotice';
-import { useToast } from '../shared/ui';
+import { Modal, useToast } from '../shared/ui';
 import { checkRemoteRoom, remoteLogout } from '../features/account/remoteTransport';
 import { HttpFailure, setUnauthorizedHandler } from '../shared/network';
+import type { RemovalReason } from '@ticktale/protocol';
 
 const AccountLobby = lazy(() => import('../features/account/AccountLobby').then(module => ({ default: module.AccountLobby })));
 const loadGameRoom = () => import('../features/game/GameRoom');
@@ -87,6 +88,7 @@ export function App() {
   useEffect(() => () => { entrySequence.current++; }, []);
   const [page, setPage] = useState<'lobby' | 'profile'>(() => location.hash === '#profile' ? 'profile' : 'lobby');
   const [sessionEpoch, setSessionEpoch] = useState(0);
+  const [removalNotice, setRemovalNotice] = useState<RemovalReason | null>(null);
   const forceLogin = useCallback((message: string, broadcast = false) => {
     setAuthNotice(message);
     try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* Storage may be disabled. */ }
@@ -95,6 +97,7 @@ export function App() {
       channel.postMessage('session-replaced'); channel.close();
     }
     setRoom(null); setPreparedRoom(null); setPage('lobby'); setSessionEpoch(value => value + 1);
+    setRemovalNotice(null);
     history.replaceState({ accountPage: 'login' }, '', '#login');
     document.title = 'The TickTale · 血染钟楼';
   }, []);
@@ -159,6 +162,7 @@ export function App() {
     setRoom(null);
     setPreparedRoom(null);
     setPage('lobby');
+    setRemovalNotice(null);
     history.replaceState({ accountPage: 'lobby' }, '', '#lobby');
     document.title = 'The TickTale · 血染钟楼';
     window.scrollTo(0, 0);
@@ -174,14 +178,22 @@ export function App() {
     }
     history.replaceState({ accountPage: 'login' }, '', '#login');
     setRoom(null); setPreparedRoom(null); setPage('lobby');
+    setRemovalNotice(null);
     document.title = 'The TickTale · 血染钟楼';
     window.scrollTo(0, 0);
   }
   const RoomView = preparedRoom?.View ?? GameRoom;
   return <ErrorBoundary><Suspense fallback={<LoadingScreen />}>
-    {room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} onLeave={() => void leaveRoom()} onRemoved={() => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); }} onLogout={() => void logout()} onProfile={() => {
+    {room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); setRemovalNotice(reason); }} onLogout={() => void logout()} onProfile={() => {
       history.pushState({ accountPage: 'profile' }, '', '#profile');
       setRoom(null); setPreparedRoom(null); setPage('profile'); window.scrollTo(0, 0);
     }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
-  </Suspense>{entering && <div className="room-entry-progress" role="status">正在进入房间…</div>}{toast}</ErrorBoundary>;
+  </Suspense>{entering && <div className="room-entry-progress" role="status">正在进入房间…</div>}{toast}
+    {removalNotice && <Modal title={removalNotice === 'kicked' ? '你已被移出房间' : '房间已解散'} onClose={() => setRemovalNotice(null)}
+      footer={<button className="button button--primary" onClick={() => setRemovalNotice(null)}>知道了</button>}>
+      <p>{removalNotice === 'kicked'
+        ? '房主已将你移出房间。你可以在大厅加入或创建其他房间。'
+        : '房主已解散房间，所有成员已回到大厅。你可以创建或加入新的房间。'}</p>
+    </Modal>}
+  </ErrorBoundary>;
 }

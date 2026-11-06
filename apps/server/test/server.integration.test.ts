@@ -527,9 +527,16 @@ it('enforces room keys, reconnects members without a key, and notifies removed m
   const snapshot = await observer.request('session.get', { roomId });
   if (!snapshot.ok || !('game' in snapshot.result)) throw new Error('snapshot missing');
   const target = snapshot.result.room.members.find(member => member.displayName === 'observer')!;
-  const removed = new Promise<void>(resolve => observer.socket.on('message', data => { const message = JSON.parse(data.toString()); if (message.type === 'room.removed') resolve(); }));
+  const removed = new Promise<string>(resolve => observer.socket.on('message', data => { const message = JSON.parse(data.toString()); if (message.type === 'room.removed') resolve(message.reason); }));
   expect((await host.request('room.kick', { roomId, targetId: target.accountId })).ok).toBe(true);
-  await removed;
+  expect(await removed).toBe('kicked');
   expect((await observer.request('session.get', { roomId })).ok).toBe(false);
   expect((await join({}, cookies[6])).status).toBe(400);
+});
+
+it('labels a dissolved room notification for remaining members', async () => {
+  const { host, peers, roomId } = await preparedRoom();
+  const removed = new Promise<string>(resolve => peers[1]!.socket.on('message', data => { const message = JSON.parse(data.toString()); if (message.type === 'room.removed') resolve(message.reason); }));
+  expect((await host.request('room.close', { roomId })).ok).toBe(true);
+  expect(await removed).toBe('closed');
 });

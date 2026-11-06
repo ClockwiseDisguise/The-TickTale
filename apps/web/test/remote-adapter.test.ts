@@ -5,9 +5,9 @@ import type { RoomEntry } from '../src/shared/types';
 import { setup } from './fixtures/snapshots';
 import { isStoryteller } from '../src/features/game/model';
 
-const transport = vi.hoisted(() => ({ request: vi.fn(), dispose: vi.fn(), receive: (_: SnapshotDto) => {}, status: (_: 'connecting'|'connected'|'disconnected') => {}, removed:()=>{} }));
+const transport = vi.hoisted(() => ({ request: vi.fn(), dispose: vi.fn(), receive: (_: SnapshotDto) => {}, status: (_: 'connecting'|'connected'|'disconnected') => {}, removed:(_reason: 'kicked'|'closed')=>{} }));
 vi.mock('../src/shared/network', () => ({ Connection: class {
-  constructor(_room: string, receive: typeof transport.receive, status: typeof transport.status, _error:(message:string)=>void, removed:()=>void) { transport.receive = receive; transport.status = status; transport.removed=removed; }
+  constructor(_room: string, receive: typeof transport.receive, status: typeof transport.status, _error:(message:string)=>void, removed:(reason:'kicked'|'closed')=>void) { transport.receive = receive; transport.status = status; transport.removed=removed; }
   request = transport.request;
   dispose = transport.dispose;
 } }));
@@ -128,6 +128,18 @@ it('lets only the room host dissolve a lobby or finished room', async()=>{
   expect(()=>player.dispatch({type:'close'})).toThrow('仅房主可以解散房间');
 });
 
+it('lets a member leave the lobby but blocks hosts, storytellers and active games', async()=>{
+  const player=start(true); const lobby=live([],true); lobby.game=null; lobby.room.status='lobby'; transport.receive(lobby);
+  await player.dispatch({type:'leave'});
+  expect(transport.request).toHaveBeenLastCalledWith({type:'room.leave',payload:{roomId:room.id}});
+  const host=start(); transport.receive(lobby);
+  expect(()=>host.dispatch({type:'leave'})).toThrow('请先转让房主与说书人身份再离开房间');
+  transport.receive({...lobby,room:{...lobby.room,hostId:'someone',storytellerId:'host'}});
+  expect(()=>host.dispatch({type:'leave'})).toThrow('请先转让说书人身份再离开房间');
+  const member=start(true); transport.receive(live([],true));
+  expect(()=>member.dispatch({type:'leave'})).toThrow('对局进行中不能离开房间');
+});
+
 it('waits for authoritative preparation snapshots and starts with only roomId', async () => {
  const adapter=start(); const initial=live(); initial.game=null; transport.receive(initial);
  await adapter.dispatch({type:'preset',id:'1',text:'Washerwoman'});
@@ -146,5 +158,5 @@ it('renders a real pre-deal setup decision with no dealt players and preserves g
  state.configuration!.rolePresets=[{seat:1,role:'drunk',requirements:[{id:'disguise',prompt:'选择认知角色',candidates:['empath','librarian']}]}];transport.receive(state);
  expect(action(adapter).decision).toMatchObject({candidates:[2,4],prompt:'选择干扰项'});expect(adapter.getSnapshot().setupChoices[0]).toMatchObject({id:'disguise',candidates:['Empath','Librarian']});await adapter.dispatch({type:'submitAction',actionId:'d1',ids:['2']});expect(transport.request).toHaveBeenLastCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:[2]}});
 });
-it('disposes the active adapter and notifies its owner when membership is removed',()=>{const removed=vi.fn();const adapter=createRemoteAdapter(room,removed);adapter.subscribe(()=>{});transport.removed();expect(transport.dispose).toHaveBeenCalledOnce();expect(removed).toHaveBeenCalledOnce();});
+it('disposes the active adapter and notifies its owner when membership is removed',()=>{const removed=vi.fn();const adapter=createRemoteAdapter(room,removed);adapter.subscribe(()=>{});transport.removed('kicked');expect(transport.dispose).toHaveBeenCalledOnce();expect(removed).toHaveBeenCalledWith('kicked');});
 it('preserves falsy private receipt values without disclosing other roles',()=>{const adapter=start(true);const state=live([],true);state.game!.log=[{seq:1,day:0,phase:'night',type:'learn',data:{type:'evilNeighborCount',count:0}},{seq:2,day:0,phase:'night',type:'learn',data:{type:'demonAmongTwo',yes:false,players:[{seat:2,alive:true},{seat:3,alive:true}]}}];transport.receive(state);expect(adapter.getSnapshot().nightInformation?.map(info=>info.value)).toEqual([0,false]);expect(adapter.getSnapshot()).not.toHaveProperty('secretSeats');});

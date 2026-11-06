@@ -1,5 +1,5 @@
 import { PROTOCOL_VERSION, serverMessageSchema } from '@ticktale/protocol';
-import type { ClientRequest, SnapshotDto } from '@ticktale/protocol';
+import type { ClientRequest, RemovalReason, SnapshotDto } from '@ticktale/protocol';
 
 export class HttpFailure extends Error {
   constructor(message: string, readonly status: number, readonly code?: string, readonly retryAfterMs?: number) { super(message); }
@@ -8,6 +8,7 @@ export class RequestError extends Error {
   constructor(message: string, readonly code?: string) { super(message); }
 }
 const membershipEnded = (code: string | undefined) => code === 'not-member' || code === 'room-not-found' || code === 'room-closed';
+const removalReason = (code: string | undefined): RemovalReason => code === 'room-not-found' || code === 'room-closed' ? 'closed' : 'kicked';
 type UnauthorizedHandler = (failure: HttpFailure) => void;
 let unauthorizedHandler: UnauthorizedHandler | null = null;
 /** 会话失效只在下一次真实请求被拒时暴露，不做后台轮询。 */
@@ -50,7 +51,7 @@ export class Connection {
   constructor(private readonly roomId: string, private readonly onSnapshot: (snapshot: SnapshotDto) => void,
     private readonly onStatus: (status: 'connecting' | 'connected' | 'disconnected') => void,
     private readonly onError: (message: string) => void,
-    private readonly onRemoved?: () => void) { this.connect(); }
+    private readonly onRemoved?: (reason: RemovalReason) => void) { this.connect(); }
 
   private connect() {
     if (this.disposed) return;
@@ -68,7 +69,7 @@ export class Connection {
         this.onStatus('connected');
       }).catch(error => {
         if (this.disposed || this.socket !== socket) return;
-        if (error instanceof RequestError && membershipEnded(error.code)) { this.onRemoved?.(); this.dispose(); return; }
+        if (error instanceof RequestError && membershipEnded(error.code)) { this.onRemoved?.(removalReason(error.code)); this.dispose(); return; }
         this.onError(error instanceof Error ? error.message : '恢复房间失败');
       });
     };
@@ -92,12 +93,12 @@ export class Connection {
             if (!this.disposed && this.socket === socket && this.sequence === sequence) this.onSnapshot(result as SnapshotDto);
           }).catch(error => {
             if (this.disposed || this.socket !== socket) return;
-            if (error instanceof RequestError && membershipEnded(error.code)) { this.onRemoved?.(); this.dispose(); return; }
+            if (error instanceof RequestError && membershipEnded(error.code)) { this.onRemoved?.(removalReason(error.code)); this.dispose(); return; }
             this.onError(error instanceof Error ? error.message : '刷新失败');
           });
           return;
         }
-        if (message.type === 'room.removed') { this.onRemoved?.(); this.dispose(); return; }
+        if (message.type === 'room.removed') { this.onRemoved?.(message.reason); this.dispose(); return; }
         socket.send(JSON.stringify({ version: PROTOCOL_VERSION, kind: 'ack', roomId: this.roomId, sequence: message.sequence }));
         if (message.type === 'session.updated' && message.sequence > this.sequence) {
           this.sequence = message.sequence; this.onSnapshot(message.payload);

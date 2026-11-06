@@ -8,6 +8,7 @@ import { DirectTargetAction } from '../src/features/game/night/DirectTargetActio
 import { hostSnapshot as fixtureHost } from './fixtures/snapshots';
 import type { GameAdapter, NightAction, RoomMember, StorytellerSnapshot } from '../src/features/game/model';
 import type { RoomEntry } from '../src/shared/types';
+import { ACTIVE_ROOM_KEY } from '../src/shared/types';
 
 const mocks = vi.hoisted(() => ({ network: vi.fn(), notify: vi.fn() }));
 vi.mock('../src/features/game/remoteAdapter', () => ({ createRemoteAdapter: mocks.network }));
@@ -148,6 +149,33 @@ it('lets a non-storyteller room host kick a member but not manage seats', () => 
   fireEvent.click(screen.getByRole('button', { name: '将玩家2移出房间' }));
   fireEvent.click(screen.getByRole('button', { name: '确认' }));
   expect(dispatch).toHaveBeenCalledWith({ type: 'kick', id: 'p2' });
+});
+
+it('does not offer leave to the host or storyteller', () => {
+  mountOnline(setupSnapshot());
+  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  expect(screen.queryByRole('button', { name: '离开房间' })).toBeNull();
+});
+
+it('lets a member leave the room without reporting it as a removal', () => {
+  const onLeave = vi.fn(); const onRemoved = vi.fn(); const dispatch = vi.fn();
+  const snapshot = { ...setupSnapshot([
+    { id: 'online-host', name: '旅人', seat: null, host: true, storyteller: true, self: false },
+    { id: 'p2', name: '玩家2', seat: 2, host: false, storyteller: false, self: true },
+  ]), viewer: 'player' as const };
+  mocks.network.mockReturnValue({ getSnapshot: () => snapshot, subscribe: () => () => {}, dispatch, clear: vi.fn(), dispose: vi.fn() });
+  sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify(room));
+  render(<GameRoom room={{ ...room, viewer: 'player' }} onLeave={onLeave} onProfile={() => {}} onRemoved={onRemoved} />);
+  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('button', { name: '离开房间' }));
+  const dialog = document.querySelector('dialog[open]') as HTMLElement;
+  fireEvent.click(within(dialog).getByRole('button', { name: '确认' }));
+  expect(dispatch).toHaveBeenCalledWith({ type: 'leave' });
+  const removal = mocks.network.mock.calls.at(-1)![1] as (reason: 'kicked') => void;
+  removal('kicked');
+  expect(onLeave).toHaveBeenCalled();
+  expect(onRemoved).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem(ACTIVE_ROOM_KEY)).toBeNull();
 });
 
 it('lets the backend determine execution without exposing a manual no-death override', () => {

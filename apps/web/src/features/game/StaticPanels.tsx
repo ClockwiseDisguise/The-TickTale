@@ -65,9 +65,9 @@ export function StaticSummary({ snapshot, tab }: { snapshot: RoomSnapshot; tab: 
     ];
   return <dl className="game-panel-summary" aria-label={tab === 'script' ? '剧本人数配置' : tab === 'members' ? '房间成员概况' : '对局人数概况'}>{metrics.map(metric => <div key={metric.label}><dt title={metric.title}>{metric.label}</dt><dd>{metric.value}</dd></div>)}</dl>;
 }
-export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, busy, onArrange, onUnseat, onKick, onDisband }: {
-  snapshot: RoomSnapshot; canArrange: boolean; canKick: boolean; canDisband: boolean; busy: boolean;
-  onArrange(member: RoomMember): void; onUnseat(member: RoomMember): void; onKick(member: RoomMember): void; onDisband(): void;
+export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom }: {
+  snapshot: RoomSnapshot; canArrange: boolean; canKick: boolean; canDisband: boolean; canLeave: boolean; busy: boolean;
+  onArrange(member: RoomMember): void; onUnseat(member: RoomMember): void; onKick(member: RoomMember): void; onDisband(): void; onLeaveRoom(): void;
 }) {
   const members = [...roomMembersOf(snapshot)].sort((a, b) => a.seat === null ? b.seat === null ? 0 : -1 : b.seat === null ? 1 : a.seat - b.seat);
   if (!members.length) return <div className="game-panel-body"><div className="game-empty"><UserRound size={36} /><h3>房间里还没有成员</h3><p>成员加入后会显示在这里。</p></div></div>;
@@ -96,6 +96,11 @@ export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, bu
         </li>;
       })}
     </ul>
+    {canLeave && <section className="game-section">
+      <h3>离开房间</h3>
+      <p className="muted">离开后你不再是房间成员，房间内其他成员会继续留在房间。</p>
+      <button type="button" className="button button--secondary" disabled={busy} onClick={onLeaveRoom}>离开房间</button>
+    </section>}
     {canDisband && <section className="game-section">
       <h3>解散房间</h3>
       <p className="muted">解散后所有成员将回到大厅，房间不再可用。</p>
