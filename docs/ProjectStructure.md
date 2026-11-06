@@ -217,13 +217,13 @@ packages/core/
 packages/characters/
 ├─ src/
 │  ├─ index.ts
-│  ├─ registry.ts                  # 官方角色静态注册表（当前：洗衣妇 / 图书管理员 / 调查员 / 共情者 / 占卜师 / 士兵 / 酒鬼 / 管家 / 圣徒 / 投毒者 / 小恶魔）
+│  ├─ registry.ts                  # 官方角色静态注册表（当前：洗衣妇 / 图书管理员 / 调查员 / 厨师 / 共情者 / 占卜师 / 送葬者 / 僧侣 / 守鸦人 / 士兵 / 酒鬼 / 管家 / 圣徒 / 男爵 / 投毒者 / 小恶魔）
 │  ├─ define-character.ts          # 角色声明入口：行动值由插件声明、定义时过契约校验、登记 id↔中文名目录
 │  ├─ first-night-info.ts          # 首夜"两名玩家与一个角色"共用流程（洗衣妇 / 图书管理员 / 调查员）
 │  ├─ setup-modifiers.ts           # 已写明的 14 个角色设置声明，独立于尚未实现的完整角色技能
-│  ├─ townsfolk/                   # 已落地：washerwoman.ts / librarian.ts / investigator.ts / empath.ts / fortune-teller.ts / soldier.ts（恶魔能力免疫）
+│  ├─ townsfolk/                   # 已落地：washerwoman.ts / librarian.ts / investigator.ts / chef.ts（首夜数相邻邪恶对）/ empath.ts / fortune-teller.ts / undertaker.ts（记录处决并报登记角色）/ monk.ts（每夜护一人，只挡恶魔能力）/ ravenkeeper.ts（夜里死亡时得知一人角色）/ soldier.ts（恶魔能力免疫）
 │  ├─ outsiders/                   # 已落地：drunk.ts（发牌时挑伪装镇民并送达身份；首夜施加永久醉酒；onNightSchedule 每夜按伪装角色的行动值补插行动）/ butler.ts（每夜选主人，计票结算时主人没投则自己的票记 0）/ saint.ts（死于处决时阵营落败）
-│  ├─ minions/                     # 已落地：poisoner.ts（每夜选人中毒，onDusk / onAbilityLost 摘层）
+│  ├─ minions/                     # 已落地：poisoner.ts（每夜选人中毒，onDusk / onAbilityLost 摘层）/ baron.ts（只声明 +2 外来者配比）
 │  ├─ demons/                      # 已落地：imp.ts（其他夜晚选人击杀；自杀时由说书人挑存活爪牙 ctx.changeRole 接任）
 │  ├─ travelers/
 │  └─ fabled/
@@ -236,6 +236,11 @@ packages/characters/
    ├─ empath.test.ts               # 共情者：存活邻居计算（跳过死者、绕过座位环）与信息形状
    ├─ fortune-teller.test.ts       # 占卜师：选人、是否含恶魔与干扰项
    ├─ night-roles.test.ts          # 投毒者的下毒 / 摘层 / 失效清理与按座位状态；小恶魔的击杀动作与自杀接任
+   ├─ chef.test.ts                 # 厨师：相邻邪恶对计数（含两名玩家的去重）、登记阵营与首夜载荷
+   ├─ undertaker.test.ts           # 送葬者：只记录处决死亡、次日夜间报登记角色、无记录时告知缺席
+   ├─ ravenkeeper.test.ts          # 守鸦人：只在夜死时唤醒、候选含全场、读登记角色、白天不触发
+   ├─ monk.test.ts                 # 僧侣：候选排除自己、只挡目标身上的恶魔能力、黎明/能力失效清理
+   ├─ baron.test.ts                # 男爵：爪牙、无行动槽位、准备期 +2 外来者与官方注册
    ├─ butler.test.ts               # 管家：每夜选主人、候选排除自己、投票结算按主人缺席记 0
    ├─ soldier.test.ts              # 士兵：只挡自己身上的恶魔能力；接真实死亡管道验证夜杀免疫、处决照常
    ├─ saint.test.ts                # 圣徒：只认处决标签；接真实引擎验证处决落败与夜杀不误判

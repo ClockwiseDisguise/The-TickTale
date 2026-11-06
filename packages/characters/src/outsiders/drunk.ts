@@ -8,11 +8,15 @@ import type {
   SetupCandidateView,
 } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
+import { chef } from '../townsfolk/chef.js';
 import { empath } from '../townsfolk/empath.js';
 import { fortuneTeller } from '../townsfolk/fortune-teller.js';
 import { investigator } from '../townsfolk/investigator.js';
 import { librarian } from '../townsfolk/librarian.js';
+import { monk } from '../townsfolk/monk.js';
+import { ravenkeeper } from '../townsfolk/ravenkeeper.js';
 import { soldier } from '../townsfolk/soldier.js';
+import { undertaker } from '../townsfolk/undertaker.js';
 import { washerwoman } from '../townsfolk/washerwoman.js';
 
 /**
@@ -42,6 +46,10 @@ const TOWNSFOLK = [
   empath,
   fortuneTeller,
   soldier,
+  chef,
+  undertaker,
+  monk,
+  ravenkeeper,
 ] as const;
 
 /**

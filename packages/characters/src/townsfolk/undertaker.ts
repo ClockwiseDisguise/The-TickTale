@@ -1,0 +1,82 @@
+import type {
+  DeathEvent,
+  LearnQuery,
+  NightContext,
+  PlayerRef,
+  PluginContext,
+  RoleId,
+} from '@ticktale/core';
+import { defineCharacter } from '../define-character.js';
+
+/** 送葬者看到的信息：今天白天被处决并死亡的那名玩家及其角色。 */
+export interface ExecutedRoleInfo extends LearnQuery {
+  readonly type: 'executedRole';
+  readonly player: PlayerRef;
+  readonly role: RoleId;
+}
+
+/** 今天白天没有人因处决死亡时的信息。 */
+export interface NoExecutionInfo extends LearnQuery {
+  readonly type: 'noExecutionToday';
+}
+
+interface UndertakerRecord {
+  readonly seat: number;
+}
+
+function undertakerRecord(ctx: PluginContext): UndertakerRecord | undefined {
+  return ctx.state.undertaker as UndertakerRecord | undefined;
+}
+
+/**
+ * 只有"死于处决"才算数：夜杀、说书人下刀与连锁死亡都不带 `execution`
+ * 标签。处决被和平主义者等阻止时不会走到死亡触发，自然也不记录。
+ */
+async function recordExecution(
+  ctx: PluginContext,
+  event: DeathEvent,
+): Promise<void> {
+  if (!event.tags.includes('execution')) return;
+  ctx.state.undertaker = { seat: event.player.seat } satisfies UndertakerRecord;
+}
+
+/**
+ * 每个夜晚（除首夜）报出今天被处决者的角色。角色取登记结果：间谍/陌客
+ * 一类"被当作"的答案会自然生效，插件不读真相。
+ */
+async function learnExecutedRole(ctx: NightContext): Promise<void> {
+  const record = undertakerRecord(ctx);
+  if (!record) {
+    await ctx.learn({ type: 'noExecutionToday' });
+    return;
+  }
+
+  const player = ctx.players.find((candidate) => candidate.seat === record.seat);
+  if (!player) {
+    throw new Error(`送葬者：座位表里没有 ${record.seat}`);
+  }
+  const seen = await ctx.query.perceive(player);
+  await ctx.learn({ type: 'executedRole', player, role: seen.role });
+  delete ctx.state.undertaker;
+}
+
+async function clearRecord(ctx: PluginContext): Promise<void> {
+  delete ctx.state.undertaker;
+}
+
+/**
+ * 送葬者：每个夜晚（除首夜）得知今天白天死于处决的玩家的角色。
+ *
+ * 处决在黄昏结算，夜里读到的记录只可能是"今天"的；黎明与能力失效时都
+ * 清掉记录，避免死者复活或能力被跳过之后把旧处决带到下一夜。
+ */
+export const undertaker = defineCharacter('undertaker', '送葬者', {
+  team: 'townsfolk',
+  order: 254,
+  hooks: {
+    onNight: learnExecutedRole,
+    onOtherDeath: recordExecution,
+    onDawn: clearRecord,
+    onAbilityLost: clearRecord,
+  },
+});

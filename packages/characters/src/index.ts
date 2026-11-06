@@ -19,6 +19,7 @@ export type {
   LearnTwoPlayersOneRoleOptions,
   TwoPlayersOneRoleInfo,
 } from './first-night-info.js';
+export { baron } from './minions/baron.js';
 export { imp } from './demons/imp.js';
 export { poisoner } from './minions/poisoner.js';
 export { butler } from './outsiders/butler.js';
@@ -28,6 +29,11 @@ export {
   drunkDisguiseCandidates,
 } from './outsiders/drunk.js';
 export { saint } from './outsiders/saint.js';
+export {
+  chef,
+  countAdjacentEvilPairs,
+} from './townsfolk/chef.js';
+export type { EvilNeighborPairsInfo } from './townsfolk/chef.js';
 export { empath, livingNeighbors } from './townsfolk/empath.js';
 export type { EvilNeighborCountInfo } from './townsfolk/empath.js';
 export {
@@ -37,5 +43,15 @@ export {
 export type { DemonAmongTwoInfo } from './townsfolk/fortune-teller.js';
 export { investigator } from './townsfolk/investigator.js';
 export { librarian } from './townsfolk/librarian.js';
+export { monk } from './townsfolk/monk.js';
+export { ravenkeeper } from './townsfolk/ravenkeeper.js';
+export type { ChosenPlayerRoleInfo } from './townsfolk/ravenkeeper.js';
 export { soldier } from './townsfolk/soldier.js';
+export {
+  undertaker,
+} from './townsfolk/undertaker.js';
+export type {
+  ExecutedRoleInfo,
+  NoExecutionInfo,
+} from './townsfolk/undertaker.js';
 export { washerwoman } from './townsfolk/washerwoman.js';

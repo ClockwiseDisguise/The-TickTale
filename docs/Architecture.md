@@ -297,6 +297,13 @@ ctx.night.insert(async (nightCtx) => {
 
 三者都不在插件里判醉/毒：中毒的小恶魔照常选人，`kill` 由状态修饰层吞掉并回一个成功形状；被毒的投毒者拿到的是假层，`releaseMalady` 对不存在的层自然幂等；醉/毒的管家由宿主跳过 `voteSettlement`、不建上下文。
 
+### 第二批纯插件角色（2026-11-06 已落地）
+
+本批五个角色只写插件、不改 core。三条信息角色的载荷与判定见 §8「第三批信息角色」，这里只记非信息部分：
+
+- **僧侣（88）**：每夜用 `ctx.choose.player` 从除自己以外的全部玩家（含死者）里选一名受保护者，写进 `ctx.state.monk`；`passive.deathImmunity` 只挡目标身上带 `demon-ability` 的意图，处决、说书人下刀与 `pierce` 都不挡（穿透仍由管道阶段 2 处理）。保护在 `onDawn` 与 `onAbilityLost` 清掉，不设中央登记表。
+- **男爵**：没有运行时能力，只声明 `setup.outsiderDelta: 2`；外来者配比的校验与座位分配由 core 的准备期规则完成。
+
 ---
 
 ## 5. 白天事件总线
@@ -481,7 +488,7 @@ interface DeathOutcome {
 
 管道按目录规划落在 `core/death`（`death-resolver.ts` + `stages/`），五阶段的实现语义如下：
 
-- **阶段 1（收集阻止）**：向每一名**存活**玩家的 `passive.deathImmunity` 逐个询问，ctx 为该玩家自己的上下文，钩子按 `(ctx.self, intent.target, intent.tags, intent.sourceSeat)` 自行判断——士兵判目标是自己加标签含 `demon-ability`（已落地：`packages/characters/src/townsfolk/soldier.ts`，处决与说书人下刀不挡），茶艺师判目标是受保护的邻居，僧侣/旅店老板判目标是否在自己今晚写进 `ctx.state` 的名单里。**保护没有中央登记表**：谁护了谁、什么时候撤销都由角色插件自己的 `ctx.state` 记录，插件在 `onDawn` / `onDusk` / `onAbilityLost` 里清自己的名单；核心不存 `until`，也不在阶段切换时扫场。说书人通过插件写入的行动日志了解谁受保护。**醉/毒的玩家不被询问**：这是不需要玩家选择的静默能力，按 §7 的唯一标准直接不生效（茶艺师不保护、僧侣/旅店老板的保护也不生效、镇长不代死）；不询问也不建上下文。询问集合在收集开始时快照：连锁死亡中途带走的玩家仍会被问到（记录是活对象，上下文照实读出 `alive: false`）。镇长式**代死**不设专门机制：passive 返回 `true` 阻止本次意图，同时在钩子里经 `ctx.kill` 提交替死意图——替死作为连锁走完整管道（先决定再应答，async 钩子可表达"可能"）。钩子从原 intent 读到 `sourceSeat` 与 tags；要按规则把死亡仍归因于原来源（贤者/唱诗男孩看的是"杀死你的那个恶魔"），提交替死时显式带上 `sourceSeat: cause.sourceSeat` 与 `tags: cause.tags`——来源不做隐式继承，月之子式的新起因才不会被算到当初杀他的恶魔头上。穿透意图也照常询问（见阶段 2）。
+- **阶段 1（收集阻止）**：向每一名**存活**玩家的 `passive.deathImmunity` 逐个询问，ctx 为该玩家自己的上下文，钩子按 `(ctx.self, intent.target, intent.tags, intent.sourceSeat)` 自行判断——士兵判目标是自己加标签含 `demon-ability`（已落地：`packages/characters/src/townsfolk/soldier.ts`，处决与说书人下刀不挡），茶艺师判目标是受保护的邻居，僧侣（已落地：`packages/characters/src/townsfolk/monk.ts`）/旅店老板判目标是否在自己今晚写进 `ctx.state` 的名单里。**保护没有中央登记表**：谁护了谁、什么时候撤销都由角色插件自己的 `ctx.state` 记录，插件在 `onDawn` / `onDusk` / `onAbilityLost` 里清自己的名单；核心不存 `until`，也不在阶段切换时扫场。说书人通过插件写入的行动日志了解谁受保护。**醉/毒的玩家不被询问**：这是不需要玩家选择的静默能力，按 §7 的唯一标准直接不生效（茶艺师不保护、僧侣/旅店老板的保护也不生效、镇长不代死）；不询问也不建上下文。询问集合在收集开始时快照：连锁死亡中途带走的玩家仍会被问到（记录是活对象，上下文照实读出 `alive: false`）。镇长式**代死**不设专门机制：passive 返回 `true` 阻止本次意图，同时在钩子里经 `ctx.kill` 提交替死意图——替死作为连锁走完整管道（先决定再应答，async 钩子可表达"可能"）。钩子从原 intent 读到 `sourceSeat` 与 tags；要按规则把死亡仍归因于原来源（贤者/唱诗男孩看的是"杀死你的那个恶魔"），提交替死时显式带上 `sourceSeat: cause.sourceSeat` 与 `tags: cause.tags`——来源不做隐式继承，月之子式的新起因才不会被算到当初杀他的恶魔头上。穿透意图也照常询问（见阶段 2）。
 - **阶段 2（仲裁）**：`pierce` 标签（刺客式"即使因为任何原因让他不会死亡"）**使阻止无效但不跳过询问**——免疫照常被逐个询问，钩子与其副作用和正常免疫不可分辨，玩家无法从询问流程分辨穿透与被尊重的免疫（与 §4"醉酒玩家仍被唤醒"同一防泄露原则）；仲裁无视阻止结果，目标死亡，`preventedBy` 为空。代死类阻止由插件自查 pierce 标签决定是否提交替死：穿透下替死不会取代原目标死亡，再提交只会多死一人。
 - **阶段 3（执行死亡）**：死亡真值就是 `Player.alive = false`；死亡时点与原因不落状态（意图 tags 与引擎事件日志承载）。对已死玩家提交 kill 是彻底的空操作——不询问、不触发、不构建上下文，返回空 outcome；意图按座位号解析权威记录，`PlayerRef` 快照的 `alive` 字段不参与判断。
 - **阶段 4（死亡触发）**：先死者的 `onDeath`，随后死者的 `onAbilityLost`（`reason: 'death'`，收掉能力留下的持续效果；永久性病层是例外——酒鬼的醉属于身份，只在换角色时解除，见 §10），再其余玩家的 `onOtherDeath`（座位序）。受众为"死亡发生时存活"的玩家快照：连锁死亡在轮到之前带走某玩家，他仍会收到通知（他响应的死亡发生时他还活着）。`DeathEvent` 携带死亡后快照 `{ seat, alive: false }`、意图 tags、`sourceSeat`（引擎/说书人直接下刀为 `null`）与死亡发生时所在的 `phase`（`'night' | 'day'`；处决与说书人白天直接下刀都是 `day`）。认知覆盖角色（酒鬼）在这一阶段把 `onDeath` / `onOtherDeath` 转给伪装插件；转发发生在 `onAbilityLost` 之前，而死亡这一路不摘酒鬼的醉层（只在换角色时解除，见 §10），所以唤醒照常发生，转发出去的 `learn` 仍被换成假话（§7）。
@@ -778,6 +785,25 @@ const recluse: CharacterPlugin = {
 3. **干扰项不是全局登记规则**：它只在占卜师自己的插件里覆盖结果，别的角色查同一名玩家仍看到真相，与上文"登记与查询者绑定"一致。
 4. **载荷**：`{ type: 'demonAmongTwo', players: [PlayerRef, PlayerRef], yes: boolean }`。
 5. **醉/毒**：选人与查询照常跑（干扰项在发牌时已定），`learn` 由状态修饰层替换成说书人生成的同形假信息（§7）。
+
+### 第三批信息角色（已落地）
+
+**厨师**（`packages/characters/src/townsfolk/chef.ts`，首夜 132）：
+
+1. **按座位环数相邻邪恶**：逐座位 `query.perceive` 读登记阵营，相邻两人都邪恶记一对；两名玩家时首尾是同一条边，只数一次。
+2. **载荷**：`{ type: 'evilNeighborPairs', count: number }`。
+
+**送葬者**（`packages/characters/src/townsfolk/undertaker.ts`，其他夜晚 254）：
+
+1. **只认处决**：`onOtherDeath` 只在 `DeathEvent.tags` 含 `execution` 时记下座位；夜杀、连锁死亡与说书人下刀都不记。
+2. **读登记角色**：当夜 `onNight` 对记录座位走 `query.perceive`，载荷 `{ type: 'executedRole', player, role }`，读后清掉记录；当天没人死于处决时报 `{ type: 'noExecutionToday' }`。
+3. **兜底清理**：`onDawn` 与 `onAbilityLost` 清掉尚未消费的记录，避免跨天误报。
+
+**守鸦人**（`packages/characters/src/townsfolk/ravenkeeper.ts`，其他夜晚 230）：
+
+1. **只在夜里死亡时唤醒**：`onDeath` 检查 `DeathEvent.phase === 'night'`，白天处决或白天直接下刀都不触发；候选是全场玩家（含自己与死者）。
+2. **读登记角色**：`query.perceive(target).role`，载荷 `{ type: 'playerRole', player, role }`。
+3. **行动值只为镜像文档表**：死亡触发不走夜晚管线，因此声明 `order: 230` 但没有 `onNight`。
 
 ---
 
@@ -1122,7 +1148,7 @@ protocol 游戏 DTO 已于 2026-10-31 落地（信封版本 2，见 [`TaskLog/20
 | 每个夜晚·你要选择 | 插件 `hooks.onNight` + `ctx.choose` |
 | 限次能力 | 插件状态 `usesRemaining` |
 | 被动触发 | 插件 `hooks.passive` |
-| 被动免疫（士兵） | 插件 `hooks.passive.deathImmunity` + 死亡管道阶段 1 / 2 |
+| 被动免疫（士兵 / 僧侣） | 插件 `hooks.passive.deathImmunity` + 死亡管道阶段 1 / 2 |
 | 处决落败（圣徒） | 插件 `hooks.onDeath`（只认 `execution` 标签）+ `hooks.winCondition` + `execution` 检查点 |
 | 公开触发能力 | 插件 `hooks.onPublicClaim` + 白天事件总线 |
 | 逐票与计票事件（卖花女孩等） | 插件 `hooks.onVoteResult` + 白天事件总线；逐票记录由投票模块直接落公开日志 |
