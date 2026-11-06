@@ -915,6 +915,12 @@
   min-height:39px;
   width:100%
 }
+.seat-count-field{
+  width:9rem
+}
+.seat-count-field input{
+  min-height:39px
+}
 .setup-readiness{
   border:1px solid #c7a56a30;
   background:#111b2b66;

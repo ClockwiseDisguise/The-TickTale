@@ -33,6 +33,14 @@ import type { StorytellerMode } from './storyteller-control.js';
 
 const ROOM_ID_ATTEMPTS = 8;
 
+/** 准备期座位数的合法区间：未选剧本时沿用 5–15，选了剧本取剧本范围并封顶 20。 */
+function seatRange(room: Room): { readonly min: number; readonly max: number } {
+  return {
+    min: room.script ? room.script.minPlayers : 5,
+    max: room.script ? Math.min(room.script.maxPlayers, 20) : 15,
+  };
+}
+
 export interface CreateRoomInput {
   readonly title: string;
   readonly roomKey: string;
@@ -109,6 +117,8 @@ export interface RoomManager {
   setScript(roomId: RoomId, actorId: AccountId, script: RoomScript): Promise<RoomView>;
   addSeat(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
   removeSeat(roomId: RoomId, actorId: AccountId, seat: number): Promise<RoomView>;
+  /** 直接设定座位数；缩小座位不得裁掉已入座的玩家。 */
+  setSeatCount(roomId: RoomId, actorId: AccountId, seatCount: number): Promise<RoomView>;
   presetRole(roomId: RoomId, actorId: AccountId, seat: number, role: RoleId): Promise<RoomView>;
   clearRolePreset(roomId: RoomId, actorId: AccountId, seat: number): Promise<RoomView>;
   /** 设置某座角色声明的准备期选择；候选由插件声明，房间只做归属与范围校验。 */
@@ -535,12 +545,11 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
     }),
     addSeat: (id, actorId) => change(id, (room) => {
       requireStoryteller(room, actorId);
-      const maximum = room.script ? Math.min(room.script.maxPlayers, 20) : 15;
-      if (room.seatCount >= maximum) {
-        throw new RoomError('invalid-player-count', `seat count cannot exceed ${maximum}`);
+      const { max } = seatRange(room);
+      if (room.seatCount >= max) {
+        throw new RoomError('invalid-player-count', `seat count cannot exceed ${max}`);
       }
       room.seatCount += 1;
-      room.rolePresets = [];
       return true;
     }),
     removeSeat: (id, actorId, seat) => change(id, (room) => {
@@ -548,9 +557,9 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
       if (!Number.isInteger(seat) || seat < 1 || seat > room.seatCount) {
         throw new RoomError('invalid-seat', 'seat is outside this room');
       }
-      const minimum = room.script ? room.script.minPlayers : 5;
-      if (room.seatCount <= minimum) {
-        throw new RoomError('invalid-player-count', `seat count cannot go below ${minimum}`);
+      const { min } = seatRange(room);
+      if (room.seatCount <= min) {
+        throw new RoomError('invalid-player-count', `seat count cannot go below ${min}`);
       }
       room.seatCount -= 1;
       for (const member of room.members) {
@@ -558,7 +567,30 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
         if (member.seat === seat) member.seat = null;
         else if (member.seat > seat) member.seat -= 1;
       }
-      room.rolePresets = [];
+      room.rolePresets = room.rolePresets.flatMap((preset) => preset.seat === seat
+        ? []
+        : [{ ...preset, seat: preset.seat > seat ? preset.seat - 1 : preset.seat }]);
+      pruneRoleChoices(room, deps.registry);
+      return true;
+    }),
+    setSeatCount: (id, actorId, seatCount) => change(id, (room) => {
+      requireStoryteller(room, actorId);
+      const { min, max } = seatRange(room);
+      if (!Number.isInteger(seatCount) || seatCount < min || seatCount > max) {
+        throw new RoomError('invalid-player-count', `seat count must be between ${min} and ${max}`);
+      }
+      if (seatCount === room.seatCount) return false;
+      const occupied = room.members
+        .flatMap((member) => member.seat !== null && member.seat > seatCount ? [member.seat] : [])
+        .sort((left, right) => left - right);
+      if (occupied.length > 0) {
+        throw new RoomError('invalid-player-count', `seats ${occupied.join(', ')} are occupied; move those players before reducing seats`);
+      }
+      room.seatCount = seatCount;
+      if (room.rolePresets.some((preset) => preset.seat > seatCount)) {
+        room.rolePresets = room.rolePresets.filter((preset) => preset.seat <= seatCount);
+        pruneRoleChoices(room, deps.registry);
+      }
       return true;
     }),
     presetRole: (id, actorId, seat, role) => change(id, (room) => {

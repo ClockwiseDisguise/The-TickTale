@@ -49,6 +49,7 @@ export const preparationRequestSchemas = {
   'room.getConfiguration': roomRequestSchema,
   'room.setScript': z.strictObject({ roomId: roomCodeSchema, script: scriptSchema }),
   'room.addSeat': roomRequestSchema,
+  'room.setSeatCount': z.strictObject({ roomId: roomCodeSchema, seatCount: seatSchema }),
   'room.removeSeat': sitRequestSchema,
   'room.presetRole': z.strictObject({ roomId: roomCodeSchema, seat: seatSchema, role: identifierSchema }),
   'room.clearRolePreset': sitRequestSchema,

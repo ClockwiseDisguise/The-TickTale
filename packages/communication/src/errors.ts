@@ -17,6 +17,8 @@ const messages: Partial<Record<ApiErrorCode, string>> = {
   'role-conflict': '说书人不能占玩家座位', 'must-transfer-host': '请先转让房主',
   'must-transfer-storyteller': '请先转让说书人', 'version-conflict': '状态已更新，请重试',
   'invalid-room': '房间设置无效', 'game-busy': '当前操作尚未完成', 'game-not-started': '对局尚未开始',
+  'invalid-player-count': '座位人数不符合剧本要求', 'invalid-game-setup': '角色配置未通过校验，请检查配比与预设',
+  'unfilled-seats': '还有座位没有玩家', 'invalid-role-assignment': '角色预设不完整或重复',
   'invalid-game': '当前局面不允许此操作', 'invalid-decision': '决策已失效或答案无效', 'stale-vote': '本轮投票已结束',
 };
 

@@ -121,7 +121,8 @@ type SetupChoices = ReadonlyMap<number, Readonly<Record<string, RoleId>>>;
 |---|---|
 | `presetRole` / `setRoleChoice` | 单座：座位范围、剧本归属、注册表、跨座重复、requirement 归属、值在候选内 |
 | 换角色 / 清预设 / 随机分发后 | `pruneRoleChoices`：清理失效选择；不静默改值 |
-| 换剧本 / 增减座位 | 沿用既有行为清空全部角色预设（不保留任何 choices） |
+| 换剧本 | 清空全部角色预设（不保留任何 choices）；换剧本会使所有座位配置失效 |
+| 增减座位 | 保留仍存在座位上的预设；删座只丢弃被删座位的预设并前移其后预设，随后 pruning |
 | `randomizeRoles` | 完整座位表 + 自动补齐 choices + 结构规则；带重试 |
 | `roomReadiness` | 完整清单：数量、坐满、预设、choices、配比、结构规则；只展示 |
 | `startSeats` | 同上，作为开局硬门禁 |
@@ -213,7 +214,7 @@ export interface RoomConfigurationView extends RoomSetupView {
 - `src/room-manager.ts`：
   - `presetRole` 换角色时丢弃该座旧 choices；
   - 新增 `setRoleChoice(id, actorId, seat, requirementId, value)`；
-  - 换角色 / 清预设 / 随机分发后调用 pruning；换剧本与增减座位沿用既有清空全部预设；
+  - 换角色 / 清预设 / 随机分发后调用 pruning；换剧本清空全部预设；增减座位保留仍存在座位上的预设，删座丢弃被删座位的预设并前移其后预设；
   - `startGame` 把 `setupChoices` 透传给 `session.start`；
   - `getConfiguration` 返回带 requirement 描述与 `pendingChoices` 的预设视图。
 - `src/game-session.ts`：无需改接口，`start(request)` 已透传。

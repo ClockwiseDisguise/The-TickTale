@@ -10,7 +10,7 @@
 
 | 工作台操作 | 服务端请求 |
 | --- | --- |
-| 剧本、座位、角色预设 | room.setScript / addSeat / removeSeat / presetRole / clearRolePreset / randomizeRoles |
+| 剧本、座位、角色预设 | room.setScript / addSeat / setSeatCount / removeSeat / presetRole / clearRolePreset / randomizeRoles |
 | 角色配置要求 | room.setRoleChoice（requirementId 和服务端候选值） |
 | 开场、刷新 | game.start / session.get |
 | 选择、信息确认 | decision.answer（决策 ID 和明确答复） |

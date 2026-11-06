@@ -927,7 +927,7 @@ const general: CharacterPlugin = {
 
 ### 准备期值选择（已拍板 2026-11-01，已落地）
 
-准备期选择分成两条契约：`setup.rules` 继续只描述完整座位表上的结构约束（配比、邻座）；`setup.requirements` 描述需要说书人给出的值（例如酒鬼的 `disguise`），候选由插件同步纯函数声明，不读 `PluginContext`、不产生决策。房间层把值按座位存进 `rolePresets[].choices`，逐座写入走 `setRoleChoice`，换角色或候选变化后由 `pruneRoleChoices` 只删不改（换剧本、增减座位沿用既有行为清空全部角色预设）；说书人配置视图新增 `pendingChoices`，公开 readiness 只给布尔聚合——`assignmentValid` 只判座位表与结构规则，选择是否齐全只体现在 `canStart`，提示词不会进玩家可见面——未填齐不允许开局。随机分发在抽好配比后自动补齐候选，并按注入的 `RandomSource` 对整份座位表有上限重试（64 次），`demon-neighbor` 一类座位约束不再表现为偶发失败。
+准备期选择分成两条契约：`setup.rules` 继续只描述完整座位表上的结构约束（配比、邻座）；`setup.requirements` 描述需要说书人给出的值（例如酒鬼的 `disguise`），候选由插件同步纯函数声明，不读 `PluginContext`、不产生决策。房间层把值按座位存进 `rolePresets[].choices`，逐座写入走 `setRoleChoice`，换角色或候选变化后由 `pruneRoleChoices` 只删不改（换剧本清空全部角色预设；增减座位保留仍存在座位上的预设，删座丢弃被删座位的预设并前移其后预设）；说书人配置视图新增 `pendingChoices`，公开 readiness 只给布尔聚合——`assignmentValid` 只判座位表与结构规则，选择是否齐全只体现在 `canStart`，提示词不会进玩家可见面——未填齐不允许开局。随机分发在抽好配比后自动补齐候选，并按注入的 `RandomSource` 对整份座位表有上限重试（64 次），`demon-neighbor` 一类座位约束不再表现为偶发失败。
 
 开局时房间把 `setupChoices` 一并提交；引擎在 `createInitialState` 前把缺值、越界值、未声明键与空候选当作启动错误拒绝，`GameSetup.setupChoices` 保存快照，`PluginContext.setup.choices` 只注入本座选择，投影不携带 choices。`setupChoices` 缺省时内核跳过这段校验，酒鬼 `onSetup` 回退到发牌阶段向说书人 `chooseRole` —— CLI 手玩因此保持原行为。结构规则仍只在完整座位表上判，单座 `presetRole` 不跑邻座检查；`GameView` 不泄露准备期选择。
 

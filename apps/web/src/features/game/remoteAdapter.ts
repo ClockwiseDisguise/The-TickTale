@@ -247,6 +247,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'roleChoice': requireSetup(); if (!command.key || !command.text) throw new Error('请选择设置选项'); return send({ type: 'room.setRoleChoice', payload: { roomId: room.id, seat: numberSeat(command.id), requirementId: command.key, value: backendRole(command.text) } });
       case 'randomize': requireSetup(); return send({ type: 'room.randomizeRoles', payload: { roomId: room.id } });
       case 'addSeat': requireSetup(); return send({ type: 'room.addSeat', payload: { roomId: room.id } });
+      case 'setSeatCount': {
+        requireSetup();
+        const seatCount = command.value;
+        if (seatCount === undefined || !Number.isInteger(seatCount)) throw new Error('请填写有效的座位人数');
+        return send({ type: 'room.setSeatCount', payload: { roomId: room.id, seatCount } });
+      }
       case 'removeSeat': requireSetup(); return send({ type: 'room.removeSeat', payload: { roomId: room.id, seat: numberSeat(command.id) } });
       case 'distribute': requireSetup(); if (!latest!.setup.readiness.canStart) throw new Error('请先完成服务器开场检查'); return send({ type: 'game.start', payload: { roomId: room.id } });
       case 'refresh': return send({ type: 'session.get', payload: { roomId: room.id } });

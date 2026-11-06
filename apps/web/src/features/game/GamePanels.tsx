@@ -1,6 +1,6 @@
 import { ReceivedNightInformation } from './night/NightInformation';
-import { useState } from 'react';
-import { BookOpen, Check, ChevronRight, Dices, MessageCircle, Moon, Plus, Sun, Trophy } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { BookOpen, Check, ChevronRight, Dices, MessageCircle, Moon, Sun, Trophy } from 'lucide-react';
 import type { RoomEntry } from '../../shared/types';
 import { EmptyState, Field } from '../../shared/ui';
 import { CATEGORY_NAMES, SCRIPTS, roleById } from './catalog';
@@ -25,12 +25,17 @@ export function SettingsPanel({ snapshot, send, confirm, distribute }: PanelProp
   const locked = snapshot.phase !== 'setup'; const ended = snapshot.phase === 'finished';
   const writeBlocked = remoteWriteBlocked(snapshot);
   const hasPresets = snapshot.secretSeats.some(seat => seat.presetRole);
+  const seatMin = snapshot.script?.minPlayers ?? 5;
+  const seatMax = snapshot.script?.maxPlayers ?? 15;
+  // 缩小座位不能裁掉已入座的玩家，输入框下限随最高已坐座位抬高。
+  const occupiedSeats = snapshot.seats.flatMap(seat => seat.playerId ? [seat.number] : []);
+  const seatFloor = Math.max(seatMin, ...occupiedSeats);
   const changeScript = (id: string) => { const action = () => send({ type: 'script', id }); if (hasPresets) confirm('更换剧本', '更换剧本将清空所有已预设角色，是否继续？', action); else action(); };
   return <div className="game-panel-body game-stack settings-panel">
     <h2 className="sr-only">对局设置</h2>
     <section className="game-section"><div className="section-heading"><h3>选择剧本</h3>{locked && <span className="pill">本局已锁定</span>}</div><div className="script-choices">{SCRIPTS.map(script => <button key={script.id} className={`script-choice ${snapshot.scriptId === script.id ? 'is-selected' : ''}`} disabled={locked || writeBlocked || !snapshot.roles.some(role => role.enabled && script.roles.includes(role.icon))} onClick={() => changeScript(script.id)}><img src={script.icon} alt="" /><strong>{script.name}</strong><small>{snapshot.scriptId === script.id ? '当前剧本' : '选择剧本'}</small></button>)}</div></section>
-    <section className="game-section"><div className="section-heading"><h3>座位与角色</h3><span className="muted">{snapshot.seats.length} / 15 个座位</span></div>
-      <div className="button-row"><button className="button button--secondary" disabled={writeBlocked || locked || snapshot.seats.length >= 15} onClick={() => send({ type: 'addSeat' }, '已添加座位')}><Plus size={16} />添加座位</button><button className="button button--secondary" disabled={writeBlocked || locked || !snapshot.scriptId} onClick={() => hasPresets ? confirm('重新随机分配', '随机分配将覆盖全部角色预设。', () => send({ type: 'randomize' }, '已随机预设全部角色')) : send({ type: 'randomize' }, '已随机预设全部角色')}><Dices size={16} />随机分发角色</button></div>
+    <section className="game-section"><div className="section-heading"><h3>座位与角色</h3><span className="muted">{snapshot.seats.length} / {seatMax} 个座位</span></div>
+      <div className="button-row"><SeatCountField count={snapshot.seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} /><button className="button button--secondary" disabled={writeBlocked || locked || !snapshot.scriptId} onClick={() => hasPresets ? confirm('重新随机分配', '随机分配将覆盖全部角色预设。', () => send({ type: 'randomize' }, '已随机预设全部角色')) : send({ type: 'randomize' }, '已随机预设全部角色')}><Dices size={16} />随机分发角色</button></div>
       {!locked && snapshot.setupChoices.map(choice => <Field key={`${choice.seat}:${choice.id}`} label={`${choice.seat}号 · ${choice.prompt}`}><select value={choice.value ?? ''} disabled={writeBlocked} onChange={event => send({ type: 'roleChoice', id: String(choice.seat), key: choice.id, text: event.target.value })}><option value="" disabled>请选择设置选项</option>{choice.candidates.map(id => <option key={id} value={id}>{roleById(id)?.name ?? id}</option>)}</select></Field>)}
     </section>
     <p className="muted">阶段计时由服务器管理；当前阶段剩余时间显示在圆桌与操作面板。</p>
@@ -38,6 +43,18 @@ export function SettingsPanel({ snapshot, send, confirm, distribute }: PanelProp
     {snapshot.phase === 'day' && <section className="game-section"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => confirm('结束公聊', '确认结束公聊，进入提名阶段？', () => send({ type: 'nominations' }))}>结束公聊，进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => confirm('结束提名', '确认结束今日全部提名并进入处决裁定？', () => send({ type: 'endNominations' }))}>结束提名阶段</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />进入夜晚</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}
     {locked && !ended && <details className="game-section"><summary>异常结束对局</summary><p className="muted">选择裁定胜方后结束；由服务器记录本局结算。</p><div className="button-row"><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'good'} onChange={() => setForcedWinner('good')} />善良</label><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'evil'} onChange={() => setForcedWinner('evil')} />邪恶</label></div><button className="button button--danger" disabled={writeBlocked} onClick={() => confirm('强制结束游戏', `仅用于异常情况。结束对局并记录${forcedWinner === 'good' ? '善良' : '邪恶'}阵营获胜，是否继续？`, () => send({ type: 'forceFinish', faction: forcedWinner, text: '说书人手动结束对局' }))}>强制结束本局</button></details>}
   </div>;
+}
+
+/** 座位人数输入：失焦或回车提交；数值始终回落到服务端已确认的座位数。 */
+function SeatCountField({ count, min, max, disabled, send }: { count: number; min: number; max: number; disabled: boolean; send: SendCommand }) {
+  const [draft, setDraft] = useState(String(count));
+  useEffect(() => setDraft(String(count)), [count]);
+  const commit = () => {
+    const next = Number(draft);
+    if (Number.isInteger(next) && next !== count && next >= min && next <= max) send({ type: 'setSeatCount', value: next });
+    setDraft(String(count));
+  };
+  return <label className="field seat-count-field"><span>座位人数</span><input type="number" inputMode="numeric" min={min} max={max} step={1} value={draft} disabled={disabled} onChange={event => setDraft(event.target.value)} onBlur={commit} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} /></label>;
 }
 
 export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {

@@ -546,7 +546,7 @@ describe('room preparation and game start', () => {
     )).rejects.toMatchObject({ code: 'invalid-role-assignment' });
   });
 
-  it('adds and removes seats while keeping surviving members on their seats', async () => {
+  it('adds and removes seats while keeping presets on surviving seats', async () => {
     const { manager, roomId } = await prepare({
       seatCount: 6,
       players: [...FIVE, grace],
@@ -557,16 +557,24 @@ describe('room preparation and game start', () => {
 
     const added = await manager.addSeat(roomId, host.accountId);
     expect(added.seatCount).toBe(7);
-    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual([]);
+    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets.map(({ seat, role }) => ({ seat, role })))
+      .toEqual(SIX_ROLES.map((role, index) => ({ seat: index + 1, role })));
 
-    await manager.presetRole(roomId, host.accountId, 1, 'washerwoman');
     const removed = await manager.removeSeat(roomId, host.accountId, 3);
     expect(removed.seatCount).toBe(6);
     expect(removed.members.find((member) => member.accountId === dave.accountId)?.seat).toBeNull();
     expect(removed.members.find((member) => member.accountId === eve.accountId)?.seat).toBe(3);
     expect(removed.members.find((member) => member.accountId === frank.accountId)?.seat).toBe(4);
     expect(removed.members.find((member) => member.accountId === grace.accountId)?.seat).toBe(5);
-    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual([]);
+    // 被删除座位上的预设消失，其后预设随座位前移；其余预设保持原样。
+    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets.map(({ seat, role }) => ({ seat, role })))
+      .toEqual([
+        { seat: 1, role: 'washerwoman' },
+        { seat: 2, role: 'librarian' },
+        { seat: 3, role: 'butler' },
+        { seat: 4, role: 'poisoner' },
+        { seat: 5, role: 'imp' },
+      ]);
 
     await expect(manager.removeSeat(roomId, host.accountId, 7))
       .rejects.toMatchObject({ code: 'invalid-seat' });
@@ -583,6 +591,37 @@ describe('room preparation and game start', () => {
       .rejects.toMatchObject({ code: 'invalid-player-count' });
     const floor = await prepare({ script: null, seatCount: 5 });
     await expect(floor.manager.removeSeat(floor.roomId, host.accountId, 1))
+      .rejects.toMatchObject({ code: 'invalid-player-count' });
+  });
+
+  it('sets the seat count without dropping presets on surviving seats', async () => {
+    const { manager, roomId } = await prepare({
+      seatCount: 7,
+      players: [...FIVE, grace],
+      presets: SIX_ROLES,
+    });
+    await expect(manager.setSeatCount(roomId, bob.accountId, 6))
+      .rejects.toMatchObject({ code: 'forbidden' });
+    await expect(manager.setSeatCount(roomId, host.accountId, 4))
+      .rejects.toMatchObject({ code: 'invalid-player-count' });
+    await expect(manager.setSeatCount(roomId, host.accountId, 16))
+      .rejects.toMatchObject({ code: 'invalid-player-count' });
+
+    const shrunk = await manager.setSeatCount(roomId, host.accountId, 6);
+    expect(shrunk.seatCount).toBe(6);
+    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets.map(({ seat, role }) => ({ seat, role })))
+      .toEqual(SIX_ROLES.map((role, index) => ({ seat: index + 1, role })));
+
+    // 6 号仍有人入座，不能再缩到 5；也不需要静默把玩家退回旁观。
+    await expect(manager.setSeatCount(roomId, host.accountId, 5))
+      .rejects.toMatchObject({ code: 'invalid-player-count' });
+
+    const expanded = await manager.setSeatCount(roomId, host.accountId, 7);
+    expect(expanded.seatCount).toBe(7);
+    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toHaveLength(6);
+
+    const capped = await prepare({ seatCount: 5, script: { ...TEST_SCRIPT, maxPlayers: 5 } });
+    await expect(capped.manager.setSeatCount(capped.roomId, host.accountId, 6))
       .rejects.toMatchObject({ code: 'invalid-player-count' });
   });
 
