@@ -5,7 +5,7 @@ const VERSION = protocol.PROTOCOL_VERSION;
 
 const profile = {
   id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, createdAt: 1000,
+  avatar: null, createdAt: 1000, profileHidden: false,
 };
 const room = {
   id: '123456', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storytellerId: 'account-1',
@@ -70,6 +70,18 @@ describe('account contracts', () => {
     }
     expect(protocol.accountProfileSchema.safeParse({ ...profile, avatar: 'data:image/svg+xml;base64,AAAA' }).success).toBe(false);
     expect(protocol.loginResponseSchema.safeParse({ ...login, token: 'secret' }).success).toBe(false);
+  });
+
+  it('projects other players without email or privacy settings and keeps hiding explicit', () => {
+    const publicProfile = { id: 'account-1', username: 'alice', displayName: '爱丽丝', avatar: null, createdAt: 1000 };
+    const visible = { visible: true as const, profile: publicProfile };
+    expect(protocol.publicAccountProfileSchema.parse(publicProfile)).toEqual(publicProfile);
+    expect(protocol.publicAccountProfileResponseSchema.parse(visible)).toEqual(visible);
+    expect(protocol.publicAccountProfileResponseSchema.parse({ visible: false })).toEqual({ visible: false });
+    expect(protocol.publicAccountProfileSchema.safeParse({ ...publicProfile, email: 'alice@gmail.com' }).success).toBe(false);
+    expect(protocol.publicAccountProfileSchema.safeParse({ ...publicProfile, profileHidden: true }).success).toBe(false);
+    expect(protocol.updateProfileHiddenRequestSchema.parse({ profileHidden: true })).toEqual({ profileHidden: true });
+    expect(protocol.updateProfileHiddenRequestSchema.safeParse({ profileHidden: true, targetId: 'victim' }).success).toBe(false);
   });
 });
 

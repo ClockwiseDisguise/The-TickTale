@@ -84,7 +84,7 @@ function sessionCookie(response: Response): string {
   return setCookie.split(';')[0]!;
 }
 
-interface AccountBody { id: string; username: string; email: string; displayName: string; avatar: string | null }
+interface AccountBody { id: string; username: string; email: string; displayName: string; avatar: string | null; profileHidden: boolean }
 interface ErrorBody { error: { code: string } }
 interface LoginBody { profile: AccountBody; expiresAt: number }
 
@@ -304,6 +304,46 @@ describe('account HTTP API', () => {
 
     const current = await fetch(`${server.base}/api/auth/me`, { headers: { cookie } });
     expect((await read<AccountBody>(current)).avatar).toBe(PNG_AVATAR);
+  });
+
+  it('shows a public profile to other accounts and hides it on request', async () => {
+    const server = await startServer();
+    const alice = await read<AccountBody>(await register(server, 'alice'));
+    await register(server, 'bob');
+    const bobCookie = sessionCookie(await submitLogin(server, 'bob', PASSWORD));
+    const aliceCookie = sessionCookie(await submitLogin(server, 'alice', PASSWORD));
+    const profilePath = `${server.base}/api/accounts/${alice.id}/profile`;
+
+    const anonymous = await fetch(profilePath);
+    expect(anonymous.status).toBe(401);
+
+    const visible = await fetch(profilePath, { headers: { cookie: bobCookie } });
+    expect(visible.status).toBe(200);
+    expect(await read<{ visible: boolean; profile?: unknown }>(visible)).toEqual({
+      visible: true,
+      profile: { id: alice.id, username: 'alice', displayName: '爱丽丝', avatar: null, createdAt: expect.any(Number) },
+    });
+
+    const hidden = await fetch(`${server.base}/api/accounts/me/profile-visibility`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie: aliceCookie },
+      body: JSON.stringify({ profileHidden: true }),
+    });
+    expect(hidden.status).toBe(200);
+    expect((await read<AccountBody>(hidden)).profileHidden).toBe(true);
+    expect(await read<{ visible: boolean }>(await fetch(profilePath, { headers: { cookie: bobCookie } })))
+      .toEqual({ visible: false });
+    expect((await read<AccountBody>(await fetch(`${server.base}/api/auth/me`, { headers: { cookie: aliceCookie } }))))
+      .toMatchObject({ displayName: '爱丽丝', profileHidden: true });
+    expect(await read<{ visible: boolean }>(await fetch(`${server.base}/api/accounts/missing/profile`, { headers: { cookie: bobCookie } })))
+      .toEqual({ visible: false });
+
+    const extra = await fetch(`${server.base}/api/accounts/me/profile-visibility`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie: aliceCookie },
+      body: JSON.stringify({ profileHidden: false, targetId: 'victim' }),
+    });
+    expect(extra.status).toBe(400);
   });
 
   it('rejects unauthenticated, malformed and oversized avatar uploads', async () => {

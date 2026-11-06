@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { checkRemoteRoom, createRemoteRoom, joinRemoteRoom, remoteLogin, remoteUpdateProfile } from '../src/features/account/remoteTransport';
+import { checkRemoteRoom, createRemoteRoom, joinRemoteRoom, remoteLogin, remotePlayerProfile, remoteUpdateProfile } from '../src/features/account/remoteTransport';
 import type { RoomEntry } from '../src/shared/types';
 
 afterEach(() => vi.unstubAllGlobals());
-const profile = { id: 'demo-traveler', username: 'traveler', email: 'traveler@demo.invalid', displayName: '旅人', avatar: null, createdAt: 1 };
+const profile = { id: 'demo-traveler', username: 'traveler', email: 'traveler@demo.invalid', displayName: '旅人', avatar: null, createdAt: 1, profileHidden: false };
 const localProfile = { ...profile, avatar: undefined };
 const room = { id: '123456', title: '今夜', status: 'lobby', hostId: profile.id, storytellerId: profile.id, seatCount: 5, memberLimit: 12,
   spectatorVisibility: 'public', version: 0, createdAt: 1, updatedAt: 1, members: [{ accountId: profile.id, displayName: profile.displayName, seat: null, joinedAt: 1 }] };
@@ -51,6 +51,31 @@ it('writes nickname and avatar through the authenticated account endpoints', asy
   vi.stubGlobal('fetch', fetcher);
   expect(await remoteUpdateProfile(localProfile, { displayName: '新名字' })).toMatchObject({ displayName: '新名字', email: 'traveler@demo.invalid' });
   expect(await remoteUpdateProfile(localProfile, { avatar: png })).toMatchObject({ avatar: png });
+});
+
+it('loads another player profile and toggles the visibility of your own', async () => {
+  const publicProfile = { id: 'player-9', username: 'player9', displayName: '玩家九', avatar: null, createdAt: 1 };
+  const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/accounts/player-9/profile') {
+      expect(init?.method).toBe('GET');
+      return new Response(JSON.stringify({ visible: true, profile: publicProfile }));
+    }
+    if (path === '/api/accounts/hidden-player/profile') {
+      return new Response(JSON.stringify({ visible: false }));
+    }
+    if (path === '/api/accounts/me/profile-visibility') {
+      expect(init?.method).toBe('PATCH');
+      expect(JSON.parse(String(init?.body))).toEqual({ profileHidden: true });
+      return new Response(JSON.stringify({ ...profile, profileHidden: true }));
+    }
+    throw new Error(`Unexpected endpoint ${path}`);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  expect(await remotePlayerProfile('player-9')).toEqual({
+    id: 'player-9', username: 'player9', displayName: '玩家九', avatar: undefined, createdAt: 1,
+  });
+  expect(await remotePlayerProfile('hidden-player')).toBeNull();
+  expect(await remoteUpdateProfile(localProfile, { profileHidden: true })).toMatchObject({ profileHidden: true });
 });
 
 it('retains room-key cooldown codes and retry intervals',async()=>{vi.stubGlobal('fetch',vi.fn(async(path:string)=>path==='/api/auth/me'?new Response(JSON.stringify(profile)):new Response(JSON.stringify({error:{code:'join-cooldown',message:'请稍后再试',retryAfterMs:42000}}),{status:429})));await expect(joinRemoteRoom(localProfile,'123456','secret42')).rejects.toMatchObject({code:'join-cooldown',retryAfterMs:42000,status:429});});

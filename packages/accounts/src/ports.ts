@@ -27,6 +27,10 @@ export interface AccountRepository {
    * 原子地只更新 active 账号的头像；语义与 updateDisplayName 相同，不能整条覆盖。
    */
   updateAvatar(id: AccountId, avatar: string): Promise<Account | undefined>;
+  /**
+   * 原子地只更新 active 账号的主页可见性；语义与 updateDisplayName 相同。
+   */
+  updateProfileHidden(id: AccountId, profileHidden: boolean): Promise<Account | undefined>;
 }
 
 export interface SessionStore {

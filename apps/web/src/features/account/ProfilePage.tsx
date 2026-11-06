@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Camera, Check, FileClock, ImagePlus, LoaderCircle, Pencil, Shield, Trophy, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Check, EyeOff, FileClock, ImagePlus, LoaderCircle, Pencil, Shield, Trophy, UserRound } from 'lucide-react';
 import { MotionTabs, usePanelMotion } from '../../shared/motion';
 import { Avatar, EmptyState, Field, Modal } from '../../shared/ui';
 import type { RoomEntry, UserProfile } from '../../shared/types';
@@ -9,7 +9,7 @@ import { maskEmail, validateAvatar, validateDisplayName } from './validation';
 const formatDate = (time: number) => new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(time);
 
 export interface ProfileTransport {
-  updateProfile(profile: UserProfile, patch: { displayName?: string; avatar?: string }): Promise<UserProfile>;
+  updateProfile(profile: UserProfile, patch: { displayName?: string; avatar?: string; profileHidden?: boolean }): Promise<UserProfile>;
 }
 
 type ProfileTab = 'info' | 'history' | 'stats';
@@ -39,12 +39,39 @@ export function ProfilePage({ profile, transport, onUpdate, onHome, activeRoom, 
     <div className="profile-heading"><div><h1>个人主页</h1><p className="muted">你的名字，你的故事，你走过的每一个夜晚。</p></div>{activeRoom && <button className="button button--secondary" type="button" onClick={onResume}>返回未结束的房间<ArrowRight size={16} /></button>}</div>
     <MotionTabs activeKey={tab} className="profile-tabs" label="个人主页模块">{([{ id: 'info', text: '个人信息', Icon: UserRound }, { id: 'history', text: '对局回顾', Icon: FileClock }, { id: 'stats', text: '胜率统计', Icon: Trophy }] as const).map(({ id, text, Icon }) => <button key={id} id={`profile-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls={`profile-panel-${id}`} tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)}><Icon size={18} />{text}</button>)}</MotionTabs>
     <section ref={profilePanel} role="tabpanel" id={`profile-panel-${tab}`} aria-labelledby={`profile-tab-${tab}`} className="profile-body">
-      {tab === 'info' ? <div className="profile-info-layout"><aside className="profile-avatar-card panel"><Avatar profile={profile} size={110} /><h2>{profile.displayName}</h2><span className="muted">@{profile.username}</span><button type="button" className="button button--secondary" onClick={() => fileInput.current?.click()}><Camera size={17} />更换头像</button><p>JPG / PNG / GIF / WebP<br />最大 2MB</p><input ref={fileInput} type="file" className="sr-only" accept="image/jpeg,image/png,image/gif,image/webp" aria-label="选择头像图片" onChange={event => { const file = event.target.files?.[0]; if (file) { const error = validateAvatar(file); if (error) notify(error, 'error'); else setCropFile(file); } event.target.value = ''; }} /></aside><div className="profile-details panel"><div className="section-heading"><div><h2>个人信息</h2><p>让每一位同伴记住你的名字。</p></div><Shield size={22} className="gold" /></div><dl className="profile-data"><div><dt>邮箱</dt><dd>{profile.email ? maskEmail(profile.email) : <span className="muted">未绑定</span>}<small>如需更改请联系管理员</small></dd></div><div><dt>用户名</dt><dd>{profile.username}<small>用户名注册后不可更改</small></dd></div><div><dt>昵称</dt><dd>{editing ? <div className="nickname-editor"><Field label="新昵称" error={nameError}><input value={nickname} autoFocus maxLength={48} onChange={event => { setNickname(event.target.value); setNameError(undefined); }} onBlur={() => setNameError(validateDisplayName(nickname))} /></Field><div className="button-row"><button type="button" className="button button--primary button--small" disabled={busy || !!validateDisplayName(nickname)} onClick={() => void saveName()}>{busy ? <LoaderCircle className="spin" size={15} /> : <Check size={15} />}保存</button><button type="button" className="button button--ghost button--small" onClick={() => { setEditing(false); setNickname(profile.displayName); setNameError(undefined); }}>取消</button></div></div> : <span className="nickname-view">{profile.displayName}<button type="button" className="icon-button" aria-label="编辑昵称" onClick={() => { setNickname(profile.displayName); setEditing(true); }}><Pencil size={16} /></button></span>}</dd></div><div><dt>注册时间</dt><dd>{formatDate(profile.createdAt)}</dd></div></dl><div className="profile-security"><span><Shield size={16} />账号安全</span><button className="text-button" type="button" onClick={() => notify('修改密码功能开发中')}>修改密码<ArrowRight size={14} /></button></div></div></div> : <>
+      {tab === 'info' ? <div className="profile-info-layout"><aside className="profile-avatar-card panel"><Avatar profile={profile} size={110} /><h2>{profile.displayName}</h2><span className="muted">@{profile.username}</span><button type="button" className="button button--secondary" onClick={() => fileInput.current?.click()}><Camera size={17} />更换头像</button><p>JPG / PNG / GIF / WebP<br />最大 2MB</p><input ref={fileInput} type="file" className="sr-only" accept="image/jpeg,image/png,image/gif,image/webp" aria-label="选择头像图片" onChange={event => { const file = event.target.files?.[0]; if (file) { const error = validateAvatar(file); if (error) notify(error, 'error'); else setCropFile(file); } event.target.value = ''; }} /></aside><div className="profile-details panel"><div className="section-heading"><div><h2>个人信息</h2><p>让每一位同伴记住你的名字。</p></div><Shield size={22} className="gold" /></div><dl className="profile-data"><div><dt>邮箱</dt><dd>{profile.email ? maskEmail(profile.email) : <span className="muted">未绑定</span>}<small>如需更改请联系管理员</small></dd></div><div><dt>用户名</dt><dd>{profile.username}<small>用户名注册后不可更改</small></dd></div><div><dt>昵称</dt><dd>{editing ? <div className="nickname-editor"><Field label="新昵称" error={nameError}><input value={nickname} autoFocus maxLength={48} onChange={event => { setNickname(event.target.value); setNameError(undefined); }} onBlur={() => setNameError(validateDisplayName(nickname))} /></Field><div className="button-row"><button type="button" className="button button--primary button--small" disabled={busy || !!validateDisplayName(nickname)} onClick={() => void saveName()}>{busy ? <LoaderCircle className="spin" size={15} /> : <Check size={15} />}保存</button><button type="button" className="button button--ghost button--small" onClick={() => { setEditing(false); setNickname(profile.displayName); setNameError(undefined); }}>取消</button></div></div> : <span className="nickname-view">{profile.displayName}<button type="button" className="icon-button" aria-label="编辑昵称" onClick={() => { setNickname(profile.displayName); setEditing(true); }}><Pencil size={16} /></button></span>}</dd></div><div><dt>注册时间</dt><dd>{formatDate(profile.createdAt)}</dd></div></dl><ProfilePrivacy profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} /><div className="profile-security"><span><Shield size={16} />账号安全</span><button className="text-button" type="button" onClick={() => notify('修改密码功能开发中')}>修改密码<ArrowRight size={14} /></button></div></div></div> : <>
         {tab === 'history' ? <RemoteHistory onHome={onHome} /> : <RemoteStats />}
       </>}
     </section>
     {cropFile && <AvatarCrop file={cropFile} onClose={() => setCropFile(null)} onSave={async avatar => { onUpdate(await transport.updateProfile(profile, { avatar })); setCropFile(null); notify('头像更换成功', 'success'); }} notify={notify} />}
   </main>;
+}
+
+function ProfilePrivacy({ profile, transport, onUpdate, notify }: {
+  profile: UserProfile; transport: ProfileTransport; onUpdate: (profile: UserProfile) => void; notify: Notify;
+}) {
+  const [busy, setBusy] = useState(false);
+  const hidden = profile.profileHidden === true;
+  async function toggle() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const next = await transport.updateProfile(profile, { profileHidden: !hidden });
+      onUpdate(next);
+      notify(next.profileHidden ? '个人主页已隐藏' : '个人主页已公开', 'success');
+    } catch (failure) {
+      notify(failure instanceof Error ? failure.message : '隐私设置保存失败，请稍后重试', 'error');
+    } finally { setBusy(false); }
+  }
+  return <div className="profile-privacy">
+    <div>
+      <span><EyeOff size={16} />主页隐私</span>
+      <p className="muted">{hidden ? '其他玩家无法查看你的个人主页，房间内的昵称与头像不受影响。' : '房间内的其他玩家可以查看你的个人主页。'}</p>
+    </div>
+    <button type="button" className="table-avatar-switch" role="switch" aria-checked={hidden} aria-label="隐藏我的个人主页" disabled={busy} onClick={() => void toggle()}>
+      {busy ? <LoaderCircle className="spin" size={17} /> : <span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span>}
+    </button>
+  </div>;
 }
 
 function RemoteHistory({ onHome }: { onHome: () => void }) {

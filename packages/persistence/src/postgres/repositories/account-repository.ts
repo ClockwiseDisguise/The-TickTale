@@ -46,5 +46,10 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
         .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
       return rows[0];
     },
+    async updateProfileHidden(id, profileHidden) {
+      const rows = await database.update(table).set({ profileHidden })
+        .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
+      return rows[0];
+    },
   };
 }

@@ -11,7 +11,7 @@ describe('session service', () => {
       tokenHash: kit.tokens.digest(grant.token), accountId, createdAt: 1000, expiresAt: 6000,
     }]);
     expect(grant.profile).toEqual({
-      id: accountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', avatar: null, createdAt: 1000,
+      id: accountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', avatar: null, profileHidden: false, createdAt: 1000,
     });
     kit.accountRows.set(accountId, { ...record, displayName: '新昵称' });
     expect(await kit.sessions.resolve(grant.token)).toEqual({ ...grant.profile, displayName: '新昵称' });

@@ -33,7 +33,7 @@ function revealRoom(update: () => void) {
 
 function LoadingScreen() {
   return <div className="loading-screen" role="status">
-    <img src="/icon.webp" alt="" /><h1>The TickTale</h1><p>正在打开钟楼…</p>
+    <img src="/icon.webp" alt="" /><h1>The TickTale</h1><p>正在前往钟楼…</p>
   </div>;
 }
 

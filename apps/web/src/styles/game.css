@@ -238,6 +238,9 @@
   font-size:0.8125rem;
   line-height:1.4
 }
+.member-roster__profile{
+  font-size:0.8125rem
+}
 .member-roster__actions{
   display:flex;
   gap:8px;
@@ -920,6 +923,10 @@
 }
 .seat-count-field input{
   min-height:39px
+}
+/* 字段带标签时整行比按钮高，按钮跟随输入框底边对齐。 */
+.seat-count-field + .button{
+  align-self:flex-end
 }
 .setup-readiness{
   border:1px solid #c7a56a30;

@@ -44,5 +44,12 @@ export function createInMemoryAccountRepository(): AccountRepository {
       byId.set(id, updated);
       return { ...updated };
     },
+    async updateProfileHidden(id, profileHidden) {
+      const account = byId.get(id);
+      if (!account || account.status !== 'active') return undefined;
+      const updated: Account = { ...account, profileHidden };
+      byId.set(id, updated);
+      return { ...updated };
+    },
   };
 }

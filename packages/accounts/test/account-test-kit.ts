@@ -46,6 +46,13 @@ export function createAccountTestKit() {
       accountRows.set(id, updated);
       return { ...updated };
     },
+    async updateProfileHidden(id, profileHidden) {
+      const record = accountRows.get(id);
+      if (!record || record.status !== 'active') return undefined;
+      const updated = { ...record, profileHidden };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
   };
   const store: SessionStore = {
     async find(tokenHash) {
@@ -85,6 +92,7 @@ export function createAccountTestKit() {
         email: 'alice@gmail.com',
         displayName: '爱丽丝',
         avatar: null,
+        profileHidden: false,
         passwordHash: 'unused-by-session-tests',
         status: 'active',
         createdAt: 1000,

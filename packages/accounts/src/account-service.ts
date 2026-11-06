@@ -6,8 +6,8 @@ import { normalizeAvatar } from './policies/avatar.js';
 import { normalizeDisplayName } from './policies/display-name.js';
 import { normalizeEmail } from './policies/email.js';
 import { isLoginPassword, normalizeUsername, validatePassword } from './policies/registration.js';
-import { accountProfile } from './profile.js';
-import type { AccountProfile } from './profile.js';
+import { accountProfile, publicAccountProfile } from './profile.js';
+import type { AccountProfile, PublicAccountProfile } from './profile.js';
 import type { SessionService } from './session/session-service.js';
 import type { SessionGrant } from './session/session.js';
 import { readTime } from './time.js';
@@ -42,9 +42,13 @@ export interface AccountService {
   login(input: LoginInput): Promise<SessionGrant>;
   /** 按 id 的方法只供可信服务端使用；HTTP 宿主须先确认访问者权限。 */
   getProfile(id: AccountId): Promise<AccountProfile | undefined>;
+  /** 他人主页：账号停用、不存在或自行隐藏时统一返回 undefined，避免暴露隐藏原因。 */
+  getPublicProfile(id: AccountId): Promise<PublicAccountProfile | undefined>;
   updateDisplayName(id: AccountId, displayName: string): Promise<AccountProfile>;
   /** 头像以规范化 Data URL 保存；校验失败抛 invalid-avatar。 */
   updateAvatar(id: AccountId, avatar: string): Promise<AccountProfile>;
+  /** 隐藏只影响他人查看主页，不影响房间内的昵称与头像投影。 */
+  updateProfileHidden(id: AccountId, profileHidden: boolean): Promise<AccountProfile>;
 }
 
 /**
@@ -65,6 +69,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         email,
         displayName,
         avatar: null,
+        profileHidden: false,
         passwordHash,
         status: 'active',
         createdAt: readTime(deps.now),
@@ -107,6 +112,11 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       return account?.status === 'active' ? accountProfile(account) : undefined;
     },
 
+    async getPublicProfile(id) {
+      const account = await deps.repository.findById(id);
+      return account?.status === 'active' && !account.profileHidden ? publicAccountProfile(account) : undefined;
+    },
+
     async updateDisplayName(id, displayName) {
       const normalized = normalizeDisplayName(displayName);
       const account = await deps.repository.updateDisplayName(id, normalized);
@@ -117,6 +127,12 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     async updateAvatar(id, avatar) {
       const normalized = normalizeAvatar(avatar);
       const account = await deps.repository.updateAvatar(id, normalized);
+      if (!account) throw new AccountError('account-unavailable', 'account is unavailable');
+      return accountProfile(account);
+    },
+
+    async updateProfileHidden(id, profileHidden) {
+      const account = await deps.repository.updateProfileHidden(id, profileHidden);
       if (!account) throw new AccountError('account-unavailable', 'account is unavailable');
       return accountProfile(account);
     },

@@ -1,10 +1,12 @@
-export interface UserProfile { id: string; username: string; displayName: string; email: string; avatar?: string; createdAt: number }
+export interface UserProfile { id: string; username: string; displayName: string; email: string; avatar?: string; createdAt: number; profileHidden?: boolean }
+/** 他人可见的主页资料；不包含邮箱与隐私设置。 */
+export interface PublicUserProfile { id: string; username: string; displayName: string; avatar?: string; createdAt: number }
 export interface RoomEntry { id: string; title: string; viewer: 'player' | 'storyteller' | 'spectator'; profile: UserProfile; mode: 'created' | 'joined' }
 export const ACTIVE_ROOM_KEY = 'ticktale.active-room.v3';
 export function validProfile(value: unknown): value is UserProfile {
   if (!value || typeof value !== 'object') return false;
   const p = value as Record<string, unknown>;
-  return Object.keys(p).every(key => ['id','username','displayName','email','avatar','createdAt'].includes(key)) && ['id','username','displayName','email'].every(key => typeof p[key] === 'string') && typeof p.createdAt === 'number' && Number.isFinite(p.createdAt) && (p.avatar === undefined || typeof p.avatar === 'string');
+  return Object.keys(p).every(key => ['id','username','displayName','email','avatar','createdAt','profileHidden'].includes(key)) && ['id','username','displayName','email'].every(key => typeof p[key] === 'string') && typeof p.createdAt === 'number' && Number.isFinite(p.createdAt) && (p.avatar === undefined || typeof p.avatar === 'string') && (p.profileHidden === undefined || typeof p.profileHidden === 'boolean');
 }
 export function readActiveRoom(): RoomEntry | null {
   try {

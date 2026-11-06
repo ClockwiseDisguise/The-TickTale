@@ -65,9 +65,10 @@ export function StaticSummary({ snapshot, tab }: { snapshot: RoomSnapshot; tab: 
     ];
   return <dl className="game-panel-summary" aria-label={tab === 'script' ? '剧本人数配置' : tab === 'members' ? '房间成员概况' : '对局人数概况'}>{metrics.map(metric => <div key={metric.label}><dt title={metric.title}>{metric.label}</dt><dd>{metric.value}</dd></div>)}</dl>;
 }
-export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom }: {
+export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile }: {
   snapshot: RoomSnapshot; canArrange: boolean; canKick: boolean; canDisband: boolean; canLeave: boolean; busy: boolean;
   onArrange(member: RoomMember): void; onUnseat(member: RoomMember): void; onKick(member: RoomMember): void; onDisband(): void; onLeaveRoom(): void;
+  onViewProfile(member: RoomMember): void;
 }) {
   const members = [...roomMembersOf(snapshot)].sort((a, b) => a.seat === null ? b.seat === null ? 0 : -1 : b.seat === null ? 1 : a.seat - b.seat);
   if (!members.length) return <div className="game-panel-body"><div className="game-empty"><UserRound size={36} /><h3>房间里还没有成员</h3><p>成员加入后会显示在这里。</p></div></div>;
@@ -85,6 +86,7 @@ export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, ca
               {member.host && <span className="pill">房主</span>}
               {member.storyteller && <span className="pill">说书人</span>}
               <span className="muted">{member.seat === null ? '未落座' : `${member.seat} 号座位`}</span>
+              {!member.self && <button type="button" className="text-button member-roster__profile" onClick={() => onViewProfile(member)}>个人主页</button>}
             </span>
           </div>
           {interactive && (canSeat || canRemove) && <div className="member-roster__actions">

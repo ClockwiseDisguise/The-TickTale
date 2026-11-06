@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAccountService } from '@ticktale/accounts';
+import type { AccountId } from '@ticktale/core';
 import { createAccountTestKit, password } from './account-test-kit.js';
 
 const registration = { username: ' Alice ', email: ' Alice@Gmail.com ', displayName: ' 爱丽丝 ', password };
@@ -10,6 +11,7 @@ describe('account service', () => {
     const profile = await kit.accounts.register(registration);
     expect(profile).toEqual({
       id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', avatar: null, createdAt: 1000,
+      profileHidden: false,
     });
     const stored = kit.accountRows.get(profile.id)!;
     expect(stored.status).toBe('active');
@@ -137,6 +139,23 @@ describe('account service', () => {
     expect(kit.accountRows.get(profile.id)).toEqual({ ...before, displayName: '新昵称' });
     await expect(kit.accounts.updateDisplayName(profile.id, '\u202e')).rejects.toMatchObject({ code: 'invalid-display-name' });
     expect((await kit.accounts.getProfile(profile.id))?.displayName).toBe('新昵称');
+  });
+
+  it('hides the public profile without changing the room-facing profile fields', async () => {
+    const kit = createAccountTestKit();
+    const profile = await kit.accounts.register(registration);
+    expect(await kit.accounts.getPublicProfile(profile.id)).toEqual({
+      id: profile.id, username: 'alice', displayName: '爱丽丝', avatar: null, createdAt: 1000,
+    });
+    const hidden = await kit.accounts.updateProfileHidden(profile.id, true);
+    expect(hidden).toMatchObject({ displayName: '爱丽丝', avatar: null, profileHidden: true });
+    expect(await kit.accounts.getProfile(profile.id)).toMatchObject({ displayName: '爱丽丝', profileHidden: true });
+    expect(await kit.accounts.getPublicProfile(profile.id)).toBeUndefined();
+    const restored = await kit.accounts.updateProfileHidden(profile.id, false);
+    expect(restored.profileHidden).toBe(false);
+    expect(await kit.accounts.getPublicProfile(profile.id)).toBeDefined();
+    await expect(kit.accounts.updateProfileHidden('missing' as AccountId, true))
+      .rejects.toMatchObject({ code: 'account-unavailable' });
   });
 
   it('does not expose or edit a deleted or disabled account', async () => {

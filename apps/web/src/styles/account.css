@@ -164,6 +164,14 @@
 .profile-data small { display: block; color:var(--muted); font-size: 0.8125rem; margin-top: 5px; }
 .nickname-view { display: flex; justify-content: space-between; align-items: center; margin-top: -5px; }
 .nickname-editor { display: grid; gap: .7rem; max-width: 350px; }
+.profile-privacy { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding-top: 18px; margin-top: 6px; border-top: 1px solid var(--line); font-size: 0.875rem; }
+.profile-privacy > div > span { display: flex; align-items: center; gap: .5rem; color: var(--muted); }
+.profile-privacy p { margin: 6px 0 0; font-size: 0.8125rem; }
+.profile-privacy .table-avatar-switch { flex-shrink: 0; }
+.player-profile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0 4px; text-align: center; }
+.player-profile h3 { margin: 6px 0 0; font-family: var(--font-display); font-size: 1.25rem; }
+.player-profile__joined { margin: 10px 0 0; color: var(--subtle); font-size: 0.8125rem; }
+.player-profile__state { display: flex; align-items: center; justify-content: center; gap: .5rem; color: var(--muted); }
 .profile-security { display: flex; justify-content: space-between; padding-top: 20px; margin-top: 6px; border-top: 1px solid var(--line); font-size: 0.875rem; }
 .profile-security > span { display: flex; align-items: center; gap: .5rem; color: var(--muted); }
 .profile-security .text-button { font-size: 0.875rem; }

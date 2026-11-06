@@ -2,14 +2,17 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { publicError, sameOrigin, type Application } from '@ticktale/communication';
 import type { AccountProfile, AccountService, SessionService } from '@ticktale/accounts';
+import type { AccountId } from '@ticktale/core';
 import {
   PROTOCOL_VERSION, activeRoomResponseSchema, publicConfigSchema, createRoomRequestSchema, joinRoomRequestSchema, roomRequestSchema, roomViewSchema, listRoomsResponseSchema, listRoomsRequestSchema,
   accountProfileSchema, captchaChallengeSchema, currentAccountResponseSchema, loginRequestSchema,
   loginResponseSchema, logoutResponseSchema, registerRequestSchema, registerResponseSchema,
-  updateAvatarRequestSchema, updateDisplayNameRequestSchema,
+  publicAccountProfileResponseSchema, updateAvatarRequestSchema, updateDisplayNameRequestSchema,
+  updateProfileHiddenRequestSchema,
 } from '@ticktale/protocol';
 import type {
   ApiErrorCode, LoginRequest, RegisterRequest, UpdateAvatarRequest, UpdateDisplayNameRequest,
+  UpdateProfileHiddenRequest,
 } from '@ticktale/protocol';
 import type { CaptchaService } from '../captcha/captcha-service.js';
 import { renderCaptchaImage } from '../captcha/captcha-image.js';
@@ -143,6 +146,28 @@ async function handle(
       );
       const updated = await deps.accounts.updateAvatar(profile.id, input.avatar);
       sendJson(res, 200, accountProfileSchema.parse(updated));
+      return;
+    }
+
+    if (method === 'PATCH' && path === '/api/accounts/me/profile-visibility') {
+      const profile = await authenticate(req, deps);
+      const input = parseBody<UpdateProfileHiddenRequest>(
+        updateProfileHiddenRequestSchema,
+        await readJsonBody(req, deps.bodyLimitBytes),
+      );
+      const updated = await deps.accounts.updateProfileHidden(profile.id, input.profileHidden);
+      sendJson(res, 200, accountProfileSchema.parse(updated));
+      return;
+    }
+
+    const publicProfileMatch = /^\/api\/accounts\/([^/]+)\/profile$/.exec(path);
+    if (publicProfileMatch && method === 'GET') {
+      await authenticate(req, deps);
+      const targetId = decodeURIComponent(publicProfileMatch[1]!) as AccountId;
+      const profile = await deps.accounts.getPublicProfile(targetId);
+      sendJson(res, 200, publicAccountProfileResponseSchema.parse(
+        profile ? { visible: true, profile } : { visible: false },
+      ));
       return;
     }
 

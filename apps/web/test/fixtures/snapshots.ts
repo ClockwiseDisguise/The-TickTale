@@ -1,7 +1,7 @@
 import type { RoleDto, SnapshotDto } from '@ticktale/protocol';
 import type { StorytellerSnapshot, RoomSnapshot, GameAdapter } from '../../src/features/game/model';
 import type { UserProfile, RoomEntry } from '../../src/shared/types';
-export const profile: UserProfile = { id: 'host', username: 'traveler', displayName: '钟楼旅人', email: 'traveler@example.com', createdAt: 1 };
+export const profile: UserProfile = { id: 'host', username: 'traveler', displayName: '钟楼旅人', email: 'traveler@example.com', createdAt: 1, profileHidden: false };
 export const room: RoomEntry = { id: '731204', title: '鸦影镇 · 今夜无眠', viewer: 'storyteller', profile, mode: 'created' };
 export const roles: RoleDto[] = [
   { id: 'washerwoman', name: '洗衣妇', icon: 'Washerwoman', team: 'townsfolk', enabled: true },

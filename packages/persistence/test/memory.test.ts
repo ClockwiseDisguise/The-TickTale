@@ -5,7 +5,7 @@ import { createInMemoryAccountRepository, createInMemorySessionStore } from '../
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, passwordHash: '$argon2id$fixture', status: 'active', createdAt: 1000,
+  avatar: null, profileHidden: false, passwordHash: '$argon2id$fixture', status: 'active', createdAt: 1000,
 };
 
 describe('in-memory account repository', () => {
@@ -52,6 +52,15 @@ describe('in-memory account repository', () => {
     await repository.insert({ ...alice, id: 'account-2' as AccountId, username: 'bob', status: 'disabled' });
     expect(await repository.updateDisplayName('account-2' as AccountId, '越权修改')).toBeUndefined();
     expect(await repository.updateDisplayName('missing' as AccountId, '昵称')).toBeUndefined();
+  });
+
+  it('updates only the profile visibility of an active account', async () => {
+    const repository = createInMemoryAccountRepository();
+    await repository.insert(alice);
+    expect(await repository.updateProfileHidden(alice.id, true)).toEqual({ ...alice, profileHidden: true });
+    await repository.insert({ ...alice, id: 'account-2' as AccountId, username: 'bob', status: 'disabled' });
+    expect(await repository.updateProfileHidden('account-2' as AccountId, false)).toBeUndefined();
+    expect(await repository.updateProfileHidden('missing' as AccountId, true)).toBeUndefined();
   });
 
   it('updates only the avatar of an active account', async () => {

@@ -1,5 +1,5 @@
 export type { Account, AccountStatus } from './account.js';
-export type { AccountProfile } from './profile.js';
+export type { AccountProfile, PublicAccountProfile } from './profile.js';
 export { createAccountService } from './account-service.js';
 export type {
   AccountService,

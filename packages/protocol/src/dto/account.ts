@@ -14,6 +14,24 @@ export const accountProfileSchema = z.strictObject({
   displayName: visibleTextSchema(24),
   avatar: avatarDataUrlSchema.nullable(),
   createdAt: timestampSchema,
+  profileHidden: z.boolean(),
 });
 
+/** 他人主页：邮箱、密码摘要与隐私设置本身都不进入该投影。 */
+export const publicAccountProfileSchema = z.strictObject({
+  id: identifierSchema,
+  username: z.string().regex(/^[a-z][a-z0-9_]{2,31}$/),
+  displayName: visibleTextSchema(24),
+  avatar: avatarDataUrlSchema.nullable(),
+  createdAt: timestampSchema,
+});
+
+/** 账号不存在、停用或主动隐藏主页时统一返回 visible:false，不区分原因。 */
+export const publicAccountProfileResponseSchema = z.discriminatedUnion('visible', [
+  z.strictObject({ visible: z.literal(true), profile: publicAccountProfileSchema }),
+  z.strictObject({ visible: z.literal(false) }),
+]);
+
 export type AccountProfileDto = z.infer<typeof accountProfileSchema>;
+export type PublicAccountProfileDto = z.infer<typeof publicAccountProfileSchema>;
+export type PublicAccountProfileResponseDto = z.infer<typeof publicAccountProfileResponseSchema>;

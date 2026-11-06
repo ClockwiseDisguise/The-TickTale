@@ -1,6 +1,6 @@
 import type { AccountId } from '@ticktale/core';
 import { sql } from 'drizzle-orm';
-import { bigint, check, pgTable, text, varchar } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, pgTable, text, varchar } from 'drizzle-orm/pg-core';
 
 /** 账号 id 是跨包词汇，不强绑 UUID 格式；唯一性仍由主键守住。 */
 export const accounts = pgTable('accounts', {
@@ -9,6 +9,7 @@ export const accounts = pgTable('accounts', {
   email: varchar('email', { length: 254 }).notNull().unique(),
   displayName: text('display_name').notNull(),
   avatar: text('avatar'),
+  profileHidden: boolean('profile_hidden').notNull().default(false),
   passwordHash: text('password_hash').notNull(),
   status: text('status', { enum: ['active', 'disabled'] }).notNull(),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
