@@ -52,7 +52,7 @@ export function AuthForm({ registration, onLogin, onNavigate, notify }: {
   const [registrationEnabled, setRegistrationEnabled] = useState(false);
   async function refreshCaptcha() { try { setChallenge(await getCaptcha()); setValues(v => ({ ...v, captcha: '' })); } catch (error) { setError(error instanceof Error ? error.message : '验证码加载失败，请重试'); } }
   useEffect(() => { void refreshCaptcha(); void getCapabilities().then(config => setRegistrationEnabled(config.registrationEnabled)).catch(() => setRegistrationEnabled(false)); }, []);
-  const valid = !!challenge && !!values.captcha.trim() && (!registration || registrationEnabled) && !!values.username.trim() && !!values.password && (!registration || (!!values.email.trim() && !!values.displayName.trim() && [...values.password].length >= 15 && values.password === values.confirmation));
+  const valid = !!challenge && !!values.captcha.trim() && (!registration || registrationEnabled) && !!values.username.trim() && !!values.password && (!registration || (!!values.email.trim() && !!values.displayName.trim() && [...values.password].length >= 8 && values.password === values.confirmation));
   const change = (field: keyof typeof values, value: string) => { setValues(current => ({ ...current, [field]: value })); setError(''); };
   async function authenticate(username: string, password: string, registering = false) {
     if (busy) return;
@@ -77,7 +77,7 @@ export function AuthForm({ registration, onLogin, onNavigate, notify }: {
         <Field label="邮箱" hint="支持 QQ、163、Outlook 等常见邮箱"><input name="email" type="email" autoComplete="email" value={values.email} placeholder="输入常用邮箱" maxLength={254} onChange={event => change('email', event.target.value)} /></Field>
       </div> : <Field label="用户名"><input name="username" autoComplete="username" value={values.username} placeholder="输入用户名" maxLength={32} onChange={event => change('username', event.target.value)} /></Field>}
       {registration && <Field label="昵称"><input name="displayName" autoComplete="nickname" value={values.displayName} placeholder="希望大家如何称呼你" maxLength={24} onChange={event => change('displayName', event.target.value)} /></Field>}
-      <Field label="密码" hint={registration ? '15–128 位字符' : undefined}><PasswordInput name="password" autoComplete={registration ? 'new-password' : 'current-password'} value={values.password} placeholder={registration ? '设置登录密码' : '输入密码'} onChange={event => change('password', event.target.value)} /></Field>
+      <Field label="密码" hint={registration ? '8–128 位字符' : undefined}><PasswordInput name="password" autoComplete={registration ? 'new-password' : 'current-password'} value={values.password} placeholder={registration ? '设置登录密码' : '输入密码'} onChange={event => change('password', event.target.value)} /></Field>
       {registration && <Field label="确认密码" error={values.confirmation && values.password !== values.confirmation ? '两次输入的密码不一致' : undefined}><PasswordInput name="confirmation" autoComplete="new-password" value={values.confirmation} placeholder="再次输入密码" onChange={event => change('confirmation', event.target.value)} /></Field>}
       <Field label="验证码"><input name="captcha" value={values.captcha} autoComplete="off" maxLength={16} onChange={event => change('captcha', event.target.value)} /></Field>
       <div className="button-row">{challenge && <img src={challenge.image} alt="登录验证码" />}<button type="button" className="button button--ghost" disabled={busy} onClick={() => void refreshCaptcha()}>刷新验证码</button></div>

@@ -17,11 +17,11 @@ describe('registration policies', () => {
 
   it('allows passphrases and counts Unicode code points without rewriting the password', () => {
     expect(() => validatePassword('  a passphrase  ')).not.toThrow();
-    expect(() => validatePassword('🔑'.repeat(15))).not.toThrow();
+    expect(() => validatePassword('🔑'.repeat(8))).not.toThrow();
     expect(() => validatePassword('a'.repeat(128))).not.toThrow();
   });
 
-  it.each(['', 'a'.repeat(14), 'a'.repeat(129), 'valid passphrase\ud800'])(
+  it.each(['', 'a'.repeat(7), 'a'.repeat(129), 'valid passphrase\ud800'])(
     'rejects a password outside the registration policy: %j',
     (value) => expect(() => validatePassword(value)).toThrow(),
   );

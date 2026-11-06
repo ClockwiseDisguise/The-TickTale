@@ -12,8 +12,8 @@ export function normalizeUsername(value: string): string {
 
 /** 注册强度按 Unicode 码点计数；原文不修剪、不归一化，空格也是密码的一部分。 */
 export function validatePassword(value: string): void {
-  if (!isLoginPassword(value) || [...value].length < 15) {
-    throw new AccountError('invalid-password', 'password must contain 15-128 Unicode code points');
+  if (!isLoginPassword(value) || [...value].length < 8) {
+    throw new AccountError('invalid-password', 'password must contain 8-128 Unicode code points');
   }
 }
 
