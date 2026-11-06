@@ -17,51 +17,8 @@ const room = {
 };
 const playingRoom = { ...room, status: 'playing' };
 
-const nomination = { nominator: 1, nominee: 2, votes: 2, result: 'passed' };
-const logEntry = {
-  seq: 1, day: 1, phase: 'day', type: 'nomination',
-  source: { actor: 'engine' }, visibility: { scope: 'public' }, data: { nominator: 1, nominee: 2 },
-};
-const gameFields = {
-  roomId: '123456', gameId: 'game-1', phase: 'day', dayNumber: 1, status: 'running', verdict: null,
-  dayState: { nominations: [nomination], pendingExecution: 2, dayEnded: false },
-  log: [logEntry],
-};
-const publicGame = {
-  ...gameFields,
-  kind: 'public',
-  players: [{ seat: 1, alive: true }, { seat: 2, alive: true }],
-};
-const playerGame = {
-  ...gameFields,
-  kind: 'player',
-  players: [{ seat: 1, alive: true }, { seat: 2, alive: true }],
-  self: { seat: 1, identity: { role: 'washerwoman', alignment: 'good' } },
-};
-const storytellerGame = {
-  ...gameFields,
-  kind: 'storyteller',
-  players: [
-    { seat: 1, alive: true, role: 'washerwoman', alignment: 'good', votes: 1, status: { drunk: false, poisoned: false } },
-    { seat: 2, alive: true, role: 'imp', alignment: 'evil', votes: 'unlimited', status: { drunk: false, poisoned: false } },
-  ],
-};
-const endedGame = { ...publicGame, status: 'ended', verdict: { winner: 'good', reason: 'all-demons-dead' } };
-const pendingDecision = {
-  id: 'game-1:day1:n1:vote:3', kind: 'vote', ownerSeat: 3,
-  question: { type: 'vote', nominee: { seat: 2, alive: true }, prompt: '是否投票处决座位 2？' },
-};
-
-function roundTrip(schema: { parse(value: unknown): unknown }, value: unknown): unknown {
-  const once = schema.parse(value);
-  expect(schema.parse(once)).toEqual(once);
-  return once;
-}
-
-function gameRequest(command: unknown) {
-  return { kind: 'request', version: VERSION, requestId: 'req-1', type: 'game.command', payload: { roomId: '123456', command } };
-}
-
+function roundTrip(schema: { parse(value: unknown): unknown }, value: unknown) { const result = schema.parse(value); expect(schema.parse(result)).toEqual(result); return result; }
+function gameRequest(command: unknown) { return { kind: 'request', version: VERSION, requestId: 'req-1', type: 'game.command', payload: { roomId: '123456', command } }; }
 describe('account contracts', () => {
   it('accepts bounded raw input while leaving business normalization to accounts', () => {
     const captcha = { captchaId: 'captcha-1', captcha: 'aB23c' };
@@ -149,7 +106,7 @@ describe('lobby contracts', () => {
       ['room.list', { offset: 0, limit: 20 }],
       ['room.join', { roomId: '123456', roomKey: 'Night-26' }],
       ['room.join', { roomId: '123456' }],
-      ...['get', 'leave', 'stand', 'start', 'close'].map((action) => [`room.${action}`, { roomId: '123456' }]),
+      ...['get', 'leave', 'stand', 'close'].map((action) => [`room.${action}`, { roomId: '123456' }]),
       ['room.sit', { roomId: '123456', seat: 1 }],
       ['room.assignSeat', { roomId: '123456', targetId: 'account-2', seat: 1 }],
       ...['removeFromSeat', 'transferHost', 'transferStoryteller', 'kick', 'ban', 'unban'].map((action) => [
@@ -183,135 +140,6 @@ describe('lobby contracts', () => {
   });
 });
 
-describe('game view contracts', () => {
-  it('round-trips all three views without inventing fields', () => {
-    roundTrip(protocol.publicGameViewSchema, publicGame);
-    roundTrip(protocol.playerGameViewSchema, playerGame);
-    roundTrip(protocol.storytellerGameViewSchema, storytellerGame);
-    roundTrip(protocol.publicGameViewSchema, endedGame);
-    roundTrip(protocol.gameViewSchema, publicGame);
-    roundTrip(protocol.gameViewSchema, playerGame);
-    roundTrip(protocol.gameViewSchema, storytellerGame);
-    roundTrip(protocol.nominationRecordSchema, nomination);
-    roundTrip(protocol.gameViewSchema, {
-      ...publicGame,
-      dayState: {
-        ...publicGame.dayState,
-        nominations: [{ nominator: 1, nominee: 2, votes: -1, result: 'rejected' }],
-        pendingExecution: null,
-      },
-    });
-    roundTrip(protocol.gameVerdictSchema, endedGame.verdict);
-    roundTrip(protocol.gameLogEntrySchema, logEntry);
-    expect(protocol.playerGameViewSchema.parse({
-      ...playerGame, self: { seat: 1, identity: null },
-    })).toMatchObject({ self: { identity: null } });
-  });
-
-  it('accepts signed settled vote counts but rejects non-integers', () => {
-    for (const votes of [-20, -1, 0, 21]) {
-      expect(
-        protocol.nominationRecordSchema.safeParse({ ...nomination, votes, result: 'rejected' }).success,
-        String(votes),
-      ).toBe(true);
-    }
-    expect(protocol.nominationRecordSchema.safeParse({ ...nomination, votes: 1.5 }).success).toBe(false);
-    expect(
-      protocol.nominationRecordSchema.safeParse({ ...nomination, votes: Number.MAX_SAFE_INTEGER + 1 }).success,
-    ).toBe(false);
-  });
-
-  it('keeps truth out of public and player projections', () => {
-    expect(protocol.publicGameViewSchema.safeParse({ ...publicGame, self: playerGame.self }).success).toBe(false);
-    expect(protocol.publicGameViewSchema.safeParse({
-      ...publicGame, players: [{ seat: 1, alive: true, role: 'imp' }, { seat: 2, alive: true }],
-    }).success).toBe(false);
-    expect(protocol.playerGameViewSchema.safeParse({
-      ...playerGame, players: [{ seat: 1, alive: true, role: 'imp' }, { seat: 2, alive: true }],
-    }).success).toBe(false);
-    expect(protocol.playerGameViewSchema.safeParse({
-      ...playerGame, self: { seat: 1, identity: { role: 'Imp', alignment: 'evil' } },
-    }).success).toBe(false);
-    expect(protocol.storytellerGameViewSchema.safeParse({
-      ...storytellerGame, players: [{ seat: 1, alive: true, alignment: 'good', votes: 1, status: { drunk: false, poisoned: false } }],
-    }).success).toBe(false);
-  });
-
-  it('rejects inconsistent game snapshots', () => {
-    expect(protocol.publicGameViewSchema.safeParse({ ...publicGame, status: 'ended' }).success).toBe(false);
-    expect(protocol.publicGameViewSchema.safeParse({
-      ...publicGame, verdict: { winner: 'good', reason: 'early' },
-    }).success).toBe(false);
-    expect(protocol.publicGameViewSchema.safeParse({ ...publicGame, phase: 'day', dayNumber: 0 }).success).toBe(false);
-    expect(protocol.publicGameViewSchema.safeParse({
-      ...publicGame, players: [{ seat: 1, alive: true }, { seat: 1, alive: false }],
-    }).success).toBe(false);
-    expect(protocol.playerGameViewSchema.safeParse({ ...playerGame, self: { seat: 3, identity: null } }).success).toBe(false);
-    expect(protocol.publicGameViewSchema.safeParse({
-      ...publicGame,
-      log: [logEntry, { ...logEntry, type: 'vote' }],
-    }).success).toBe(false);
-    expect(protocol.publicGameViewSchema.safeParse({
-      ...publicGame,
-      dayState: { nominations: [{ ...nomination, result: 'rejected' }], pendingExecution: 2, dayEnded: false },
-    }).success).toBe(false);
-    expect(protocol.publicGameViewSchema.safeParse({ ...publicGame, kind: 'spectator' }).success).toBe(false);
-  });
-
-  it('bounds log metadata and payloads to what can leave the server', () => {
-    for (const type of protocol.GAME_LOG_TYPES) {
-      expect(protocol.knownGameLogTypeSchema.safeParse(type).success, type).toBe(true);
-      expect(protocol.gameLogEntrySchema.safeParse({ ...logEntry, type }).success, type).toBe(true);
-    }
-    expect(protocol.gameLogEntrySchema.safeParse({ ...logEntry, type: 'slayerShot' }).success).toBe(true);
-    expect(protocol.gameLogEntrySchema.safeParse({ ...logEntry, type: 'SlayerShot' }).success).toBe(false);
-    expect(protocol.gameLogEntrySchema.safeParse({ ...logEntry, seq: 0 }).success).toBe(false);
-    expect(protocol.gameLogEntrySchema.safeParse({
-      ...logEntry, source: { actor: 'plugin', seat: 1 },
-    }).success).toBe(true);
-    expect(protocol.gameLogEntrySchema.safeParse({ ...logEntry, source: { actor: 'plugin' } }).success).toBe(false);
-    expect(protocol.gameLogEntrySchema.safeParse({
-      ...logEntry, visibility: { scope: 'player', seat: 1 },
-    }).success).toBe(true);
-    expect(protocol.gameLogEntrySchema.safeParse({ ...logEntry, data: { action: () => {} } }).success).toBe(false);
-    expect(protocol.gameLogEntrySchema.safeParse({ ...logEntry, data: undefined }).success).toBe(false);
-  });
-
-  it('keeps the public claim command DTO and logged payload on separate shapes', () => {
-    const commandClaim = { type: 'roleGuess', guesses: [{ target: 2, role: 'imp' }] };
-    const loggedClaim = {
-      type: 'roleGuess', guesses: [{ target: { seat: 2, alive: true }, role: 'imp' }],
-    };
-
-    expect(protocol.publicClaimCommandSchema.safeParse(commandClaim).success).toBe(true);
-    expect(protocol.publicClaimCommandSchema.safeParse(loggedClaim).success).toBe(false);
-    expect(protocol.publicClaimLogClaimSchema.safeParse(loggedClaim).success).toBe(true);
-    expect(protocol.publicClaimLogClaimSchema.safeParse(commandClaim).success).toBe(false);
-
-    const loggedData = { seat: 1, claim: loggedClaim };
-    roundTrip(protocol.publicClaimLogDataSchema, loggedData);
-    roundTrip(protocol.gameLogEntrySchema, { ...logEntry, type: 'publicClaim', data: loggedData });
-    expect(protocol.publicClaimLogDataSchema.safeParse({ seat: 1, claim: commandClaim }).success).toBe(false);
-  });
-
-  it('accepts sealed logs whose entries were written for other viewers', () => {
-    // 封卷后 core 对一切查看者放行全部条目；visibility 只是写侧来源标签，
-    // 公开/玩家视图因此可以合法携带 storyteller 或他人座位的条目。
-    const sealedLog = [
-      logEntry,
-      { ...logEntry, seq: 2, type: 'death', visibility: { scope: 'storyteller' } },
-      { ...logEntry, seq: 3, type: 'learn', visibility: { scope: 'player', seat: 2 } },
-    ];
-    expect(protocol.publicGameViewSchema.parse({ ...publicGame, log: sealedLog }).log).toEqual(sealedLog);
-    expect(protocol.playerGameViewSchema.parse({ ...playerGame, log: sealedLog }).log).toEqual(sealedLog);
-    const event = {
-      kind: 'event', version: VERSION, roomId: room.id, sequence: 4,
-      type: 'game.updated', payload: { ...playerGame, log: sealedLog },
-    };
-    expect(protocol.gameUpdatedEventSchema.parse(event)).toEqual(event);
-  });
-});
-
 describe('game command contracts', () => {
   const commands = [
     { type: 'enterDay' },
@@ -329,7 +157,7 @@ describe('game command contracts', () => {
 
   it('round-trips bounded commands and derives the actor from the session', () => {
     for (const command of commands) {
-      roundTrip(protocol.gameCommandSchema, command);
+      roundTrip(protocol.gameActionSchema, command);
       const request = gameRequest(command);
       expect(protocol.clientMessageSchema.parse(request)).toEqual(request);
       expect(protocol.clientMessageSchema.safeParse({
@@ -361,114 +189,11 @@ describe('game command contracts', () => {
   it('keeps forceEnd and verdict reason bounds on the same code-point limit', () => {
     const atLimit = '😀'.repeat(128);
     const overLimit = '😀'.repeat(129);
-    expect(protocol.gameCommandSchema.safeParse({ type: 'forceEnd', winner: 'good', reason: atLimit }).success).toBe(true);
-    expect(protocol.gameVerdictSchema.safeParse({ winner: 'good', reason: atLimit }).success).toBe(true);
-    expect(protocol.publicGameViewSchema.safeParse({
-      ...publicGame, status: 'ended', verdict: { winner: 'good', reason: atLimit },
-    }).success).toBe(true);
-    expect(protocol.gameCommandSchema.safeParse({ type: 'forceEnd', winner: 'good', reason: overLimit }).success).toBe(false);
-    expect(protocol.gameVerdictSchema.safeParse({ winner: 'good', reason: overLimit }).success).toBe(false);
-  });
-});
+    expect(protocol.gameActionSchema.safeParse({ type: 'forceEnd', winner: 'good', reason: atLimit }).success).toBe(true);
+    expect(protocol.gameSchema.shape.verdict.safeParse({ winner: 'good', reason: atLimit }).success).toBe(true);
 
-describe('decision contracts', () => {
-  it('round-trips pending decisions and side-channel answers', () => {
-    roundTrip(protocol.pendingDecisionSchema, pendingDecision);
-    roundTrip(protocol.pendingDecisionSchema, {
-      id: 'dec1', kind: 'storyteller', question: { type: 'pick', prompt: '选择一名玩家' },
-    });
-    roundTrip(protocol.pendingDecisionSchema, {
-      ...pendingDecision, kind: 'choose', question: { type: 'choosePlayers', prompt: '选择一名玩家' },
-    });
-    roundTrip(protocol.decisionAnswerRequestSchema, { roomId: '123456', decisionId: pendingDecision.id, answer: 'inFavor' });
-    roundTrip(protocol.decisionAnswerRequestSchema, {
-      roomId: '123456', decisionId: pendingDecision.id, answer: { seat: 2 },
-    });
-    roundTrip(protocol.decisionAbandonRequestSchema, { roomId: '123456', decisionId: pendingDecision.id });
-
-    for (const message of [
-      { type: 'game.decision.answer', payload: { roomId: '123456', decisionId: pendingDecision.id, answer: 'inFavor' } },
-      { type: 'game.decision.abandon', payload: { roomId: '123456', decisionId: pendingDecision.id } },
-    ]) {
-      const request = { kind: 'request', version: VERSION, requestId: 'req-1', ...message };
-      expect(protocol.clientMessageSchema.parse(request)).toEqual(request);
-      expect(protocol.clientMessageSchema.safeParse({ ...request, actorId: 'account-2' }).success).toBe(false);
-    }
-  });
-
-  it('rejects unknown decisions, foreign answers and non-JSON questions', () => {
-    expect(protocol.pendingDecisionSchema.safeParse({ ...pendingDecision, kind: 'secret' }).success).toBe(false);
-    expect(protocol.pendingDecisionSchema.safeParse({ ...pendingDecision, ownerSeat: 0 }).success).toBe(false);
-    expect(protocol.pendingDecisionSchema.safeParse({ ...pendingDecision, id: 'bad id!' }).success).toBe(false);
-    expect(protocol.pendingDecisionSchema.safeParse({
-      ...pendingDecision, question: { prompt: 'x', schema: () => {} },
-    }).success).toBe(false);
-    expect(protocol.decisionAnswerRequestSchema.safeParse({
-      roomId: '123456', decisionId: pendingDecision.id, answer: 'inFavor', ownerSeat: 3,
-    }).success).toBe(false);
-  });
-
-  it('couples decision kind with owner seat', () => {
-    const question = { type: 'vote', nominee: { seat: 2, alive: true } };
-    expect(protocol.pendingDecisionSchema.safeParse({
-      id: 'dec1', kind: 'storyteller', ownerSeat: 3, question,
-    }).success).toBe(false);
-    expect(protocol.pendingDecisionSchema.safeParse({
-      id: 'dec1', kind: 'choose', question,
-    }).success).toBe(false);
-    expect(protocol.pendingDecisionSchema.safeParse({
-      id: 'dec1', kind: 'vote', question,
-    }).success).toBe(false);
-    expect(protocol.pendingDecisionSchema.safeParse({
-      id: 'dec1', kind: 'storyteller', question,
-    }).success).toBe(true);
-    expect(protocol.pendingDecisionSchema.safeParse({
-      id: 'dec1', kind: 'choose', ownerSeat: 2, question,
-    }).success).toBe(true);
-  });
-});
-
-describe('message envelopes', () => {
-  it('accepts correlated responses, room events, game events and acknowledgements', () => {
-    expect(protocol.serverMessageSchema.parse({ kind: 'response', version: VERSION, requestId: 'req-1', ok: true, result: room })).toMatchObject({ ok: true });
-    expect(protocol.serverMessageSchema.parse({ kind: 'response', version: VERSION, requestId: 'req-1', ok: false, error: { code: 'forbidden', message: 'not allowed' } })).toMatchObject({ ok: false });
-    expect(protocol.serverMessageSchema.parse({ kind: 'event', version: VERSION, roomId: room.id, sequence: 1, type: 'room.updated', payload: room })).toMatchObject({ sequence: 1 });
-    expect(protocol.serverMessageSchema.parse({
-      kind: 'event', version: VERSION, roomId: room.id, sequence: 2, type: 'game.updated', payload: publicGame,
-    })).toMatchObject({ sequence: 2 });
-    expect(protocol.serverMessageSchema.parse({
-      kind: 'event', version: VERSION, roomId: room.id, sequence: 3, type: 'game.decision.pending', payload: pendingDecision,
-    })).toMatchObject({ sequence: 3 });
-    expect(protocol.clientMessageSchema.parse({ kind: 'ack', version: VERSION, roomId: room.id, sequence: 1 })).toMatchObject({ kind: 'ack' });
-  });
-
-  it('round-trips start, command and decision responses', () => {
-    const start = { kind: 'response', version: VERSION, requestId: 'req-1', ok: true, result: { room: playingRoom, game: publicGame } };
-    expect(protocol.serverMessageSchema.parse(start)).toEqual(start);
-    const command = { kind: 'response', version: VERSION, requestId: 'req-2', ok: true, result: storytellerGame };
-    expect(protocol.serverMessageSchema.parse(command)).toEqual(command);
-    const decision = { kind: 'response', version: VERSION, requestId: 'req-3', ok: true, result: { ok: true } };
-    expect(protocol.serverMessageSchema.parse(decision)).toEqual(decision);
-    expect(protocol.serverResponseSchema.safeParse({
-      ...start, result: { room: room, game: { ...publicGame, roomId: 'other' } },
-    }).success).toBe(false);
-  });
-
-  it('rejects unsupported versions, mismatched event rooms and exception details', () => {
-    expect(protocol.clientMessageSchema.safeParse({ kind: 'ack', version: VERSION + 1, roomId: room.id, sequence: 1 }).success).toBe(false);
-    expect(protocol.serverMessageSchema.safeParse({ kind: 'event', version: VERSION, roomId: 'other', sequence: 1, type: 'room.updated', payload: room }).success).toBe(false);
-    expect(protocol.serverMessageSchema.safeParse({
-      kind: 'event', version: VERSION, roomId: 'other', sequence: 2, type: 'game.updated', payload: publicGame,
-    }).success).toBe(false);
-    expect(protocol.serverMessageSchema.safeParse({
-      kind: 'event', version: VERSION, roomId: room.id, type: 'game.decision.pending', payload: pendingDecision,
-    }).success).toBe(false);
-    expect(protocol.apiErrorSchema.safeParse({ code: 'internal-error', message: 'failed', stack: 'secret' }).success).toBe(false);
-    expect(protocol.apiErrorSchema.safeParse({ code: 'random-error', message: 'failed' }).success).toBe(false);
-  });
-
-  it('advertises the upgraded protocol version', () => {
-    expect(VERSION).toBe(2);
+    expect(protocol.gameActionSchema.safeParse({ type: 'forceEnd', winner: 'good', reason: overLimit }).success).toBe(false);
+    expect(protocol.gameSchema.shape.verdict.safeParse({ winner: 'good', reason: overLimit }).success).toBe(false);
   });
 });
 

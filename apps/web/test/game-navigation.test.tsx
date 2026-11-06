@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { GameRoom } from '../src/features/game/GameRoom';
+import * as network from '../src/features/game/remoteAdapter';
+import { hostSnapshot, playerSnapshot, snapshotStore, targetAction } from './fixtures/snapshots';
 import type { RoomEntry } from '../src/shared/types';
 
 const room: RoomEntry = {
-  id: '123456', title: '导航测试', viewer: 'storyteller', demo: true, mode: 'created',
+  id: '123456', title: '导航测试', viewer: 'storyteller', mode: 'created',
   profile: { id: 'navigation-user', username: 'tester', displayName: '旅人', email: 'test@example.test', createdAt: 1 },
 };
 beforeEach(() => {
   sessionStorage.clear();
+  vi.spyOn(network,'createRemoteAdapter').mockImplementation(entry=>snapshotStore(entry.viewer==='storyteller'?hostSnapshot({phase:'setup',secretSeats:[]}):playerSnapshot({myRole:{roleId:'Fortuneteller',faction:'good'},myAction:targetAction()})).adapter);
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
@@ -17,10 +20,10 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it('places display settings after the room status and retains the avatar choice across tabs', () => {
-  render(<GameRoom room={{ ...room, mode: 'preview', scenario: 'night' }} onLeave={() => {}} onProfile={() => {}} />);
+  render(<GameRoom room={{ ...room, mode: 'joined' }} onLeave={() => {}} onProfile={() => {}} />);
   const trigger = screen.getByRole('button', { name: '座位显示设置' });
   expect(trigger.closest('.room-heading__title')).not.toBeNull();
-  expect(trigger.closest('.room-heading__status')?.firstElementChild?.textContent).toBe('在线');
+  expect(trigger.closest('.room-heading__status')?.firstElementChild?.textContent).toBe('已连接服务器');
   expect(screen.getByRole('region', { name: '对局静态展示' }).querySelector('[aria-label="座位显示设置"]')).toBeNull();
   fireEvent.click(trigger);
   fireEvent.click(screen.getByRole('switch', { name: '显示玩家头像' }));
@@ -32,20 +35,23 @@ it('places display settings after the room status and retains the avatar choice 
 });
 
 it('returns to the seat table immediately after a storyteller presets a role', async () => {
+  const store=snapshotStore(hostSnapshot({phase:'setup',secretSeats:[]}));vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
   render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: '暗流涌动5—15 人' }));
-  const seat = screen.getByRole('button', { name: '1号，空座位' });
+  const seat = screen.getByRole('button', { name: '1号，玩家1' });
   seat.focus();
   fireEvent.click(seat);
   expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: /^图书管理员：/ }));
   expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByRole('button', { name: '1号，空座位，图书管理员' })).toBeTruthy();
+  expect(store.commands).toEqual([{type:'preset',id:'s1',text:'Librarian'}]);
+  expect(screen.getByRole('button',{name:'1号，玩家1'})).toBeTruthy();
+  act(()=>store.replace(hostSnapshot({phase:'setup',secretSeats:[{id:'s1',trueRole:'Librarian',perceivedRole:'Librarian',trueFaction:'good',drunk:false,poisoned:false}]})));
+  expect(screen.getByRole('button',{name:'1号，玩家1，图书管理员'})).toBeTruthy();
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: '对局静态展示' })));
 });
 
 it('keeps a partial multi-selection open, then restores the original tab and action focus', async () => {
-  render(<GameRoom room={{ ...room, viewer: 'player', mode: 'preview', scenario: 'night' }} onLeave={() => {}} onProfile={() => {}} />);
+  render(<GameRoom room={{ ...room, viewer: 'player', mode: 'joined' }} onLeave={() => {}} onProfile={() => {}} />);
   fireEvent.click(screen.getByRole('tab', { name: '剧本信息' }));
   const trigger = screen.getByRole('button', { name: /选择 2 名玩家在左侧座位圆环中选择/ });
   const originalContent = screen.getByRole('tabpanel', { name: '剧本信息' });
@@ -54,26 +60,25 @@ it('keeps a partial multi-selection open, then restores the original tab and act
   actionContent.scrollTop = 140;
   trigger.focus();
   fireEvent.click(trigger);
-  fireEvent.click(screen.getByRole('button', { name: '1号，旅人' }));
+  fireEvent.click(screen.getByRole('button', { name: '1号，玩家1' }));
   expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByText('已选择 1 / 2 · 点击高亮项')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '2号，晚钟' }));
+  fireEvent.click(screen.getByRole('button', { name: '2号，玩家2' }));
   expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByRole('button', { name: /1号 旅人、2号 晚钟/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /1号 玩家1、2号 玩家2/ })).toBeTruthy();
   await waitFor(() => expect(document.activeElement).toBe(trigger));
   expect(originalContent.scrollTop).toBe(230);
   expect(actionContent.scrollTop).toBe(140);
 });
 
 it.each(['players', 'roles'] as const)('fits the title mask and animates it out for an unfinished %s selection', async kind => {
-  render(<GameRoom room={kind === 'players' ? { ...room, viewer: 'player', mode: 'preview', scenario: 'night' } : room} onLeave={() => {}} onProfile={() => {}} />);
+  render(<GameRoom room={kind === 'players' ? { ...room, viewer: 'player', mode: 'joined' } : room} onLeave={() => {}} onProfile={() => {}} />);
   if (kind === 'players') {
     fireEvent.click(screen.getByRole('button', { name: /选择 2 名玩家在左侧座位圆环中选择/ }));
-    fireEvent.click(screen.getByRole('button', { name: '2号，晚钟' }));
+    fireEvent.click(screen.getByRole('button', { name: '2号，玩家2' }));
     expect(screen.getByText('已选择 1 / 2 · 点击高亮项')).toBeTruthy();
   } else {
-    fireEvent.click(screen.getByRole('button', { name: '暗流涌动5—15 人' }));
-    fireEvent.click(screen.getByRole('button', { name: '1号，空座位' }));
+      fireEvent.click(screen.getByRole('button', { name: '1号，玩家1' }));
   }
   const prompt = screen.getByRole('button', { name: '取消' }).closest<HTMLElement>('.selection-banner')!;
   expect(prompt.classList.contains('selection-banner--inline')).toBe(false);

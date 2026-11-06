@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { scriptSchema } from '../dto/preparation.js';
 import { memberLimitSchema, roomSummarySchema, roomViewSchema, seatSchema, spectatorVisibilitySchema } from '../dto/room.js';
 import { identifierSchema, roomCodeSchema, roomKeySchema } from '../schemas/common.js';
 
@@ -38,3 +39,15 @@ export type MemberRequest = z.infer<typeof memberRequestSchema>;
 export type AssignSeatRequest = z.infer<typeof assignSeatRequestSchema>;
 export type SetVisibilityRequest = z.infer<typeof setVisibilityRequestSchema>;
 export type ListRoomsRequest = z.infer<typeof listRoomsRequestSchema>;
+
+export const preparationRequestSchemas = {
+  'room.getSetup': roomRequestSchema,
+  'room.getConfiguration': roomRequestSchema,
+  'room.setScript': z.strictObject({ roomId: roomCodeSchema, script: scriptSchema }),
+  'room.addSeat': roomRequestSchema,
+  'room.removeSeat': sitRequestSchema,
+  'room.presetRole': z.strictObject({ roomId: roomCodeSchema, seat: seatSchema, role: identifierSchema }),
+  'room.clearRolePreset': sitRequestSchema,
+  'room.setRoleChoice': z.strictObject({ roomId: roomCodeSchema, seat: seatSchema, requirementId: identifierSchema, value: identifierSchema }),
+  'room.randomizeRoles': roomRequestSchema,
+} as const;

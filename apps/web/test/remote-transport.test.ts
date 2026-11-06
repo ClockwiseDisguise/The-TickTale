@@ -1,36 +1,36 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { checkRemoteRoom, createRemoteRoom, remoteLogin, remoteUpdateProfile } from '../src/features/account/remoteTransport';
+import { checkRemoteRoom, createRemoteRoom, joinRemoteRoom, remoteLogin, remoteUpdateProfile } from '../src/features/account/remoteTransport';
 import type { RoomEntry } from '../src/shared/types';
 
 afterEach(() => vi.unstubAllGlobals());
 const profile = { id: 'demo-traveler', username: 'traveler', email: 'traveler@demo.invalid', displayName: '旅人', avatar: null, createdAt: 1 };
-const localProfile = { ...profile, avatar: undefined, source: 'remote' as const };
+const localProfile = { ...profile, avatar: undefined };
 const room = { id: '123456', title: '今夜', status: 'lobby', hostId: profile.id, storytellerId: profile.id, seatCount: 5, memberLimit: 12,
   spectatorVisibility: 'public', version: 0, createdAt: 1, updatedAt: 1, members: [{ accountId: profile.id, displayName: profile.displayName, seat: null, joinedAt: 1 }] };
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
-it('creates the original room entry through authenticated HTTP and never sends a room key or promised viewer', async () => {
+it('creates the original room entry through authenticated HTTP and sends the room key and explicit captcha credentials', async () => {
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === '/api/auth/login') return new Response(JSON.stringify({ profile, expiresAt: Date.now() + 60000 }));
+    if (path === '/api/auth/login') { expect(JSON.parse(String(init?.body))).toMatchObject({ username: 'traveler', password: 'my explicit password', captchaId: 'challenge-1', captcha: 'ABCD' }); return new Response(JSON.stringify({ profile, expiresAt: Date.now() + 60000 })); }
     if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
     expect(path).toBe('/api/rooms');
-    expect(JSON.parse(String(init?.body))).toEqual({ title: '今夜', seatCount: 5 });
+    expect(JSON.parse(String(init?.body))).toEqual({ title: '今夜', roomKey: 'secret42' });
     return new Response(JSON.stringify(room));
   });
   vi.stubGlobal('fetch', fetcher);
-  const current = await remoteLogin('traveler');
-  expect(current).toMatchObject({ source: 'remote', email: 'traveler@demo.invalid' });
-  expect(await createRemoteRoom(current, '今夜')).toMatchObject({ viewer: 'storyteller', demo: false, id: '123456' });
+  const current = await remoteLogin('traveler', 'my explicit password', 'challenge-1', 'ABCD');
+  expect(current).toMatchObject({ email: 'traveler@demo.invalid' });
+  expect(await createRemoteRoom(current, '今夜', 'secret42')).toMatchObject({ viewer: 'storyteller', id: '123456' });
 });
 
 it('reports a misrouted API as a proxy problem instead of a schema error', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('<!doctype html><div id="root"></div>', { status: 200, headers: { 'Content-Type': 'text/html' } })));
-  await expect(remoteLogin('player1')).rejects.toThrow(/非 JSON 响应（HTTP 200，text\/html）/);
+  await expect(remoteLogin('player1', 'password', 'captcha', 'ABCD')).rejects.toThrow(/非 JSON 响应（HTTP 200，text\/html）/);
 });
 
 it('refuses a saved room when the Cookie belongs to another account', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...profile, id: 'demo-player1', username: 'player1' }))));
-  const cached: RoomEntry = { id: room.id, title: room.title, viewer: 'storyteller', demo: false, mode: 'created', profile: localProfile };
+  const cached: RoomEntry = { id: room.id, title: room.title, viewer: 'storyteller', mode: 'created', profile: localProfile };
   await expect(checkRemoteRoom(cached)).rejects.toMatchObject({ status: 401 });
 });
 
@@ -49,6 +49,8 @@ it('writes nickname and avatar through the authenticated account endpoints', asy
     throw new Error(`Unexpected endpoint ${path}`);
   });
   vi.stubGlobal('fetch', fetcher);
-  expect(await remoteUpdateProfile(localProfile, { displayName: '新名字' })).toMatchObject({ displayName: '新名字', email: 'traveler@demo.invalid', source: 'remote' });
+  expect(await remoteUpdateProfile(localProfile, { displayName: '新名字' })).toMatchObject({ displayName: '新名字', email: 'traveler@demo.invalid' });
   expect(await remoteUpdateProfile(localProfile, { avatar: png })).toMatchObject({ avatar: png });
 });
+
+it('retains room-key cooldown codes and retry intervals',async()=>{vi.stubGlobal('fetch',vi.fn(async(path:string)=>path==='/api/auth/me'?new Response(JSON.stringify(profile)):new Response(JSON.stringify({error:{code:'join-cooldown',message:'请稍后再试',retryAfterMs:42000}}),{status:429})));await expect(joinRemoteRoom(localProfile,'123456','secret42')).rejects.toMatchObject({code:'join-cooldown',retryAfterMs:42000,status:429});});

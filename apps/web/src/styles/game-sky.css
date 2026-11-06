@@ -114,9 +114,4 @@
   .game-app[data-sky][data-phase], .game-app[data-sky] :is(.app-header, .game-box__content, .game-box__heading, .table-view, .game-tabs, .action-card, .chat-channels, .chat-message p) { transition-duration: 0ms; }
 }
 
-/* Preview only changes the sky; every foreground surface retains its palette. */
 .game-app[data-sky] .room-heading__title { flex-wrap: wrap; gap: 8px; }
-.sky-demo-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface-raised); color: var(--text); font-size: .75rem; white-space: nowrap; }
-.sky-demo-toggle:hover { background: var(--surface-hover); border-color: var(--gold); }
-.sky-demo-toggle:focus-visible { outline-color: var(--gold-bright); }
-@media (max-width: 540px) { .sky-demo-toggle { min-height: 44px; padding-inline: 7px; } }

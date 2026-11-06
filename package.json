@@ -8,7 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "pnpm --filter @ticktale/web dev",
+    "dev": "node scripts/dev.mjs",
     "dev:server": "pnpm --filter @ticktale/server dev",
     "build": "pnpm --filter @ticktale/web build",
     "test:web": "pnpm --filter @ticktale/web test",
@@ -16,6 +16,7 @@
     "typecheck": "pnpm -r --parallel --if-present typecheck",
     "test": "pnpm -r --parallel --if-present test",
     "test:cli": "pnpm --filter @ticktale/characters play",
-    "dev:demo": "node scripts/dev-demo.mjs"
+    "dev:web": "pnpm --filter @ticktale/web dev",
+    "account:create": "pnpm --filter @ticktale/server account:create"
   }
 }

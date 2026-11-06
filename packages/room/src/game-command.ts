@@ -1,5 +1,5 @@
 import type {
-  Alignment, Command, CommandActor, PlayerActor, PublicClaim, StorytellerActor,
+  Alignment, Command, CommandActor, CommandResult, PlayerActor, PublicClaim, StorytellerActor,
 } from '@ticktale/core';
 import { RoomError } from './errors.js';
 
@@ -10,6 +10,8 @@ import { RoomError } from './errors.js';
  * 与 core `Command` 的分工一致。载荷只保留客户端真正应提供的内容。
  */
 export type RoomGameCommand =
+  | { readonly type: 'execute' }
+  | { readonly type: 'nominations' | 'startVote' | 'lastCall' | 'extend' }
   | { readonly type: 'enterDay' }
   | { readonly type: 'endDay' }
   | { readonly type: 'enterNight' }
@@ -20,7 +22,7 @@ export type RoomGameCommand =
   | { readonly type: 'forceEnd'; readonly winner: Alignment; readonly reason: string };
 
 const STORYTELLER_COMMANDS: ReadonlySet<string> = new Set([
-  'enterDay', 'endDay', 'enterNight', 'endNominations', 'storytellerKill', 'forceEnd',
+  'execute', 'nominations', 'startVote', 'lastCall', 'extend', 'enterDay', 'endDay', 'enterNight', 'endNominations', 'storytellerKill', 'forceEnd',
 ]);
 
 export function isStorytellerCommand(type: string): boolean {
@@ -44,6 +46,8 @@ function playerActor(actor: CommandActor): PlayerActor {
 /** 把已认证操作者绑定进 core 命令；未知类型按不可信输入直接拒绝。 */
 export function toEngineCommand(action: RoomGameCommand, actor: CommandActor): Command {
   switch (action.type) {
+    case 'execute':
+      return { type: 'execute', actor: storytellerActor(actor) };
     case 'enterDay':
       return { type: 'enterDay', actor: storytellerActor(actor) };
     case 'endDay':
@@ -79,3 +83,6 @@ export function toEngineCommand(action: RoomGameCommand, actor: CommandActor): C
     }
   }
 }
+
+/** A staged control signal is distinct from completed engine work. */
+export type RoomCommandResult = CommandResult | { readonly type: 'nominations' | 'lastCall' | 'extend' | 'endNominations' | 'nominate'; readonly accepted: true };

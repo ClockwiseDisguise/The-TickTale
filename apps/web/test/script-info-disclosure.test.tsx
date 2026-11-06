@@ -3,15 +3,16 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ScriptInfo } from '../src/features/game/StaticPanels';
 import { GameRoom } from '../src/features/game/GameRoom';
-import { createDemoAdapter } from '../src/features/game/demoAdapter';
+import { hostSnapshot, snapshotStore } from './fixtures/snapshots';
+import * as network from '../src/features/game/remoteAdapter';
 import type { Selection } from '../src/features/game/StaticPanels';
 import type { RoomEntry } from '../src/shared/types';
 
-const room: RoomEntry = { id: 'script-disclosure', title: '剧本栏目', viewer: 'player', demo: true, mode: 'preview', scenario: 'night', profile: { id: 'script-player', username: 'script', displayName: '玩家', email: '', createdAt: 1 } };
+const room: RoomEntry = { id: 'script-disclosure', title: '剧本栏目', viewer: 'player', mode: 'joined', profile: { id: 'script-player', username: 'script', displayName: '玩家', email: '', createdAt: 1 } };
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it('keeps role content mounted for the exit transition while removing it from navigation', () => {
-  render(<ScriptInfo snapshot={createDemoAdapter(room).getSnapshot()} selection={null} choose={() => {}} />);
+  render(<ScriptInfo snapshot={hostSnapshot()} selection={null} choose={() => {}} />);
   const heading = screen.getByRole('button', { name: /^镇民/ });
   const character = screen.getByRole('button', { name: /^洗衣妇：/ });
   const contentId = heading.getAttribute('aria-controls');
@@ -31,17 +32,13 @@ it('collapses unavailable categories once per selection and preserves manual exp
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  vi.spyOn(network,'createRemoteAdapter').mockReturnValue(snapshotStore(hostSnapshot({phase:'setup',secretSeats:[{id:'s1',presetRole:'Drunk',trueFaction:'good',drunk:false,poisoned:false}],setupChoices:[{seat:1,id:'disguise',prompt:'选择认知角色',candidates:['Washerwoman','Librarian']}]})).adapter);
   render(<GameRoom room={{ ...room, viewer: 'storyteller', mode: 'created' }} onLeave={() => {}} onProfile={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: '暗流涌动5—15 人' }));
-  fireEvent.click(screen.getByRole('button', { name: '添加座位' }));
-  fireEvent.click(screen.getByRole('button', { name: '1号，空座位' }));
-  fireEvent.click(screen.getByRole('button', { name: /^酒鬼：/ }));
   fireEvent.click(screen.getByRole('button', { name: '设置1号酒鬼认知角色' }));
   expect(screen.getByRole('button', { name: /^镇民/ }).getAttribute('aria-expanded')).toBe('true');
   for (const category of [/^外来者/, /^爪牙/, /^恶魔/]) expect(screen.getByRole('button', { name: category }).getAttribute('aria-expanded')).toBe('false');
   fireEvent.click(screen.getByRole('button', { name: /^恶魔/ }));
   expect((screen.getByRole('button', { name: /^小恶魔：/ }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: '切换昼夜背景（演示）' }));
   expect(screen.getByRole('button', { name: /^恶魔/ }).getAttribute('aria-expanded')).toBe('true');
   fireEvent.click(screen.getByRole('tab', { name: '对局状态' }));
   fireEvent.click(screen.getByRole('tab', { name: '剧本信息' }));
@@ -51,13 +48,13 @@ it('collapses unavailable categories once per selection and preserves manual exp
   fireEvent.click(screen.getByRole('button', { name: '设置1号酒鬼认知角色' }));
   expect(screen.getByRole('button', { name: /^恶魔/ }).getAttribute('aria-expanded')).toBe('false');
   fireEvent.click(screen.getByRole('button', { name: /^洗衣妇：/ }));
-  expect(screen.getByRole('button', { name: '设置1号酒鬼认知角色' }).getAttribute('title')).toContain('洗衣妇');
+  expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
 });
 
 it('keeps the last toggle authoritative and preserves role-selection permissions after reopening', () => {
   let chosen: string | undefined;
   const selection: Selection = { kind: 'roles', count: 1, eligible: ['Washerwoman'], selected: [], title: '选择角色', complete() {} };
-  render(<ScriptInfo snapshot={createDemoAdapter(room).getSnapshot()} selection={selection} choose={id => { chosen = id; }} />);
+  render(<ScriptInfo snapshot={hostSnapshot()} selection={selection} choose={id => { chosen = id; }} />);
   const heading = screen.getByRole('button', { name: /^镇民/ });
   for (let index = 0; index < 4; index++) fireEvent.click(heading);
   expect(heading.getAttribute('aria-expanded')).toBe('true');
@@ -65,4 +62,10 @@ it('keeps the last toggle authoritative and preserves role-selection permissions
   expect(unavailable.disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: /^洗衣妇：/ }));
   expect(chosen).toBe('Washerwoman');
+});
+
+it('keeps server-issued role candidates selectable outside the current script', () => {
+ const base=hostSnapshot(); const choose=vi.fn();
+ render(<ScriptInfo snapshot={{...base,script:{...base.script!,roles:['Imp']}}} selection={{kind:'roles',count:1,eligible:['Empath'],selected:[],title:'选择角色',complete(){}}} choose={choose}/>);
+ fireEvent.click(screen.getByRole('button',{name:/^共情者：/}));expect(choose).toHaveBeenCalledWith('Empath');
 });

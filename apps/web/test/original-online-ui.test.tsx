@@ -5,24 +5,24 @@ import { GameRoom } from '../src/features/game/GameRoom';
 import { MyRolePanel } from '../src/features/game/GamePanels';
 import { VotingPanel } from '../src/features/game/VotingPanel';
 import { DirectTargetAction } from '../src/features/game/night/DirectTargetAction';
-import { createDemoAdapter } from '../src/features/game/demoAdapter';
+import { hostSnapshot as fixtureHost } from './fixtures/snapshots';
 import type { GameAdapter, NightAction, RoomMember, StorytellerSnapshot } from '../src/features/game/model';
 import type { RoomEntry } from '../src/shared/types';
 
-const mocks = vi.hoisted(() => ({ remote: vi.fn(), notify: vi.fn() }));
-vi.mock('../src/features/game/remoteAdapter', () => ({ createRemoteAdapter: mocks.remote }));
+const mocks = vi.hoisted(() => ({ network: vi.fn(), notify: vi.fn() }));
+vi.mock('../src/features/game/remoteAdapter', () => ({ createRemoteAdapter: mocks.network }));
 vi.mock('../src/shared/ui', async importOriginal => ({ ...await importOriginal<typeof import('../src/shared/ui')>(), useToast: () => ({ notify: mocks.notify, toast: null }) }));
 
-const room: RoomEntry = { id: '654321', title: '原工作台联机', viewer: 'storyteller', demo: false, mode: 'created', profile: { id: 'online-host', username: 'traveler', displayName: '旅人', email: '', createdAt: 1 } };
-const remote = { connection: 'connected' as const, busy: false, enabledRoleIds: ['Washerwoman', 'Librarian', 'Investigator', 'Poisoner', 'Imp'] };
+const room: RoomEntry = { id: '654321', title: '原工作台联机', viewer: 'storyteller', mode: 'created', profile: { id: 'online-host', username: 'traveler', displayName: '旅人', email: '', createdAt: 1 } };
+const network = { connection: 'connected' as const, busy: false, enabledRoleIds: ['Washerwoman', 'Librarian', 'Investigator', 'Poisoner', 'Imp'] };
 function hostSnapshot(): StorytellerSnapshot {
-  return { ...createDemoAdapter({ ...room, demo: true, mode: 'preview', scenario: 'night' }).getSnapshot(), viewer: 'storyteller', remote, secretSeats: [], queue: [], decisions: [], publishLogs: false };
+  return { ...fixtureHost(), viewer: 'storyteller', network, secretSeats: [], queue: [],  };
 }
 function information(): NightAction {
   return { id: 'server-information', actorId: 's1', roleId: 'Washerwoman', mode: 'M1', stage: 'decision', status: 'active', canAnswer: true, targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [], informationChoice: { players: ['s2', 's4'], roleId: 'Librarian', eligiblePlayers: [['s2'], ['s4']], eligibleRoles: ['Librarian'], ready: true } };
 }
 beforeEach(() => {
-  sessionStorage.clear(); mocks.remote.mockReset(); mocks.notify.mockReset();
+  sessionStorage.clear(); mocks.network.mockReset(); mocks.notify.mockReset();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
@@ -36,9 +36,9 @@ it('mounts the original remote workbench tabs, queue and three-token card with l
   let resolve: (() => void) | undefined;
   const dispatch = vi.fn((command: { type: string }) => command.type === 'resolve' ? new Promise<void>(done => { resolve = done; }) : undefined);
   const adapter: GameAdapter = { getSnapshot: () => snapshot, subscribe: () => () => {}, dispatch, clear: vi.fn(), dispose: vi.fn() };
-  mocks.remote.mockReturnValue(adapter);
+  mocks.network.mockReturnValue(adapter);
   render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
-  expect(mocks.remote).toHaveBeenCalledWith(room);
+  expect(mocks.network).toHaveBeenCalledWith(room, expect.any(Function));
   for (const name of ['对局状态', '房间成员', '剧本信息', '对局设置', '能力决策', '全局日志', '聊天室']) expect(screen.getByRole('tab', { name })).toBeTruthy();
   fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
   expect(screen.getByText('夜晚行动队列')).toBeTruthy();
@@ -69,7 +69,7 @@ it('allows an unseated online member to sit and follows the server viewer after 
   let snapshot = { ...hostSnapshot(), viewer: 'spectator' as 'spectator' | 'player', phase: 'setup' as 'setup' | 'night', selfSeatId: undefined as string | undefined, myRole: undefined as { roleId: string; faction: 'good' } | undefined };
   snapshot.seats = snapshot.seats.map((seat, index) => index === 1 ? { ...seat, playerId: undefined, name: undefined } : seat);
   const listeners = new Set<() => void>(); const dispatch = vi.fn();
-  mocks.remote.mockReturnValue({ getSnapshot: () => snapshot, subscribe: (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); }, dispatch, clear: vi.fn(), dispose: vi.fn() });
+  mocks.network.mockReturnValue({ getSnapshot: () => snapshot, subscribe: (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); }, dispatch, clear: vi.fn(), dispose: vi.fn() });
   render(<GameRoom room={{ ...room, viewer: 'spectator' }} onLeave={() => {}} onProfile={() => {}} />);
   fireEvent.click(screen.getByRole('button', { name: /^2号，空座位/ }));
   expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'sit', id: 's2' }));
@@ -93,7 +93,7 @@ function setupSnapshot(members = setupMembers()) {
 function mountOnline(snapshot: ReturnType<typeof setupSnapshot>, viewer: 'storyteller' | 'player' = 'storyteller') {
   const state = viewer === 'storyteller' ? snapshot : { ...snapshot, viewer: 'player' as const };
   const dispatch = vi.fn();
-  mocks.remote.mockReturnValue({ getSnapshot: () => state, subscribe: () => () => {}, dispatch, clear: vi.fn(), dispose: vi.fn() });
+  mocks.network.mockReturnValue({ getSnapshot: () => state, subscribe: () => () => {}, dispatch, clear: vi.fn(), dispose: vi.fn() });
   render(<GameRoom room={{ ...room, viewer }} onLeave={() => {}} onProfile={() => {}} />);
   return dispatch;
 }

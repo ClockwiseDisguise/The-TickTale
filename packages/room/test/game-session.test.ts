@@ -40,7 +40,7 @@ describe('game session', () => {
   it('rejects commands before the first night has finished', async () => {
     const game = session();
     expect(() => game.state).toThrow('game has not started');
-    await expect(game.dispatch({ type: 'enterDay', actor: { kind: 'storyteller' } }))
+    await expect(game.dispatch({ type: 'enterDay' }, { kind: 'storyteller' }))
       .rejects.toThrow('game has not started');
   });
 

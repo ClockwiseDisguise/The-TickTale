@@ -1,25 +1,26 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { LiveDecisionDto, LiveSnapshotDto } from '@ticktale/protocol';
+import type { DecisionDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../src/shared/types';
+import { setup } from './fixtures/snapshots';
 import { isStoryteller } from '../src/features/game/model';
 
-const transport = vi.hoisted(() => ({ request: vi.fn(), dispose: vi.fn(), receive: (_: LiveSnapshotDto) => {}, status: (_: 'connecting'|'connected'|'disconnected') => {} }));
-vi.mock('../src/features/live/client', () => ({ LiveConnection: class {
-  constructor(_room: string, receive: typeof transport.receive, status: typeof transport.status) { transport.receive = receive; transport.status = status; }
+const transport = vi.hoisted(() => ({ request: vi.fn(), dispose: vi.fn(), receive: (_: SnapshotDto) => {}, status: (_: 'connecting'|'connected'|'disconnected') => {}, removed:()=>{} }));
+vi.mock('../src/shared/network', () => ({ Connection: class {
+  constructor(_room: string, receive: typeof transport.receive, status: typeof transport.status, _error:(message:string)=>void, removed:()=>void) { transport.receive = receive; transport.status = status; transport.removed=removed; }
   request = transport.request;
   dispose = transport.dispose;
 } }));
 import { createRemoteAdapter } from '../src/features/game/remoteAdapter';
 
-const room: RoomEntry = { id:'remote-room',title:'真实房间',viewer:'storyteller',demo:false,mode:'created',profile:{id:'host',username:'host',displayName:'说书人',email:'',createdAt:1} };
+const room: RoomEntry = { id:'remote-room',title:'真实房间',viewer:'storyteller',mode:'created',profile:{id:'host',username:'host',displayName:'说书人',email:'',createdAt:1} };
 const roles = ['washerwoman','librarian','investigator','poisoner','imp'].map(id=>({id,name:id,icon:id[0]!.toUpperCase()+id.slice(1),team:id==='imp'?'demon':id==='poisoner'?'minion':'townsfolk',enabled:true}));
-function live(decisions: Partial<LiveDecisionDto>[] = [], player = false): LiveSnapshotDto {
+function live(decisions: Partial<DecisionDto>[] = [], player = false): SnapshotDto {
   return {
-    room:{id:room.id,title:room.title,status:'in-game',hostId:'host',storytellerId:'host',seatCount:5,memberLimit:12,version:1,createdAt:1,updatedAt:1,spectatorVisibility:'public',members:[{accountId:'host',displayName:'说书人',seat:null,joinedAt:1},...roles.map((_role,i)=>({accountId:`p${i+1}`,displayName:`玩家${i+1}`,seat:i+1,joinedAt:1}))]},
-    roles,serverTime:1000,
+    room:{id:room.id,title:room.title,status:'playing',hostId:'host',storytellerId:'host',seatCount:5,memberLimit:12,version:1,createdAt:1,updatedAt:1,spectatorVisibility:'public',members:[{accountId:'host',displayName:'说书人',seat:null,joinedAt:1},...roles.map((_role,i)=>({accountId:`p${i+1}`,displayName:`玩家${i+1}`,seat:i+1,joinedAt:1}))]},
+    roles,serverTime:1000,setup,configuration:{...setup,rolePresets:[],pendingChoices:[]},
     game:{id:'game',lifecycle:'running',busy:true,phase:'night',dayNumber:0,players:roles.map((role,i)=>({seat:i+1,alive:true,...(!player?{role:role.id,alignment:i<3?'good':'evil'}:{})})),...(player?{self:{seat:1,role:'washerwoman',alignment:'good'}}:{}),log:[],decisions:decisions.map(decision=>({id:'d1',kind:'storyteller',type:'pairInformation',prompt:'组合信息',canAnswer:true,candidates:[2,3,4],roles:['librarian','investigator'],min:1,max:1,pairs:[{first:2,second:4,roles:['librarian']},{first:3,second:4,roles:['investigator']}],allowNone:false,actorSeat:1,roleId:'washerwoman',...decision})),voting:null,nominations:[],pendingExecution:null,executionResolved:false,verdict:null},
-  } as LiveSnapshotDto;
+  } as SnapshotDto;
 }
 beforeEach(()=>{sessionStorage.clear();transport.request.mockReset().mockResolvedValue({accepted:true});transport.dispose.mockReset();});
 function start(player=false) {
@@ -32,7 +33,7 @@ function action(adapter: ReturnType<typeof start>) { const snapshot=adapter.getS
 
 it('uses backend combination candidates in the original information card and submits one answer', async()=>{
   const adapter=start();transport.receive(live([{}]));
-  expect(adapter.getSnapshot().remote?.busy).toBe(false);
+  expect(adapter.getSnapshot().network?.busy).toBe(false);
   expect(action(adapter)).toMatchObject({actorId:'1',roleId:'Washerwoman',stage:'decision'});
   adapter.dispatch({type:'selectInformation',actionId:'d1',key:'player1',id:'4'});
   expect(action(adapter).informationChoice?.eligiblePlayers[1]).toEqual(['2','3']);
@@ -114,11 +115,23 @@ it('lets only the room host kick a member while the room is in the lobby', async
   expect(()=>player.dispatch({type:'kick',id:'p2'})).toThrow('仅房主可以移出成员');
 });
 
-it('keeps presets as local setup drafts and distributes the five enabled roles through game.start', async()=>{
-  const adapter=start();const snapshot=live();snapshot.game=null;snapshot.room.status='lobby';transport.receive(snapshot);
-  adapter.dispatch({type:'script',id:'tb'});adapter.dispatch({type:'randomize'});
-  expect(transport.request).not.toHaveBeenCalled();expect(adapter.getSnapshot().checklist.every(item=>item.done)).toBe(true);
-  await adapter.dispatch({type:'distribute'});
-  expect(transport.request).toHaveBeenCalledWith({type:'game.start',payload:{roomId:room.id,seats:expect.arrayContaining(roles.map(role=>expect.objectContaining({role:role.id})))}});
-  expect(()=>adapter.dispatch({type:'demoStart'})).toThrow();
+it('waits for authoritative preparation snapshots and starts with only roomId', async () => {
+ const adapter=start(); const initial=live(); initial.game=null; transport.receive(initial);
+ await adapter.dispatch({type:'preset',id:'1',text:'Washerwoman'});
+ expect(transport.request).toHaveBeenLastCalledWith({type:'room.presetRole',payload:{roomId:room.id,seat:1,role:'washerwoman'}});
+ expect(isStoryteller(adapter.getSnapshot()) && (adapter.getSnapshot() as import('../src/features/game/model').StorytellerSnapshot).secretSeats[0]?.presetRole).toBeUndefined();
+ initial.configuration!.rolePresets=[{seat:1,role:'washerwoman',requirements:[]}]; transport.receive(initial);
+ expect((adapter.getSnapshot() as import('../src/features/game/model').StorytellerSnapshot).secretSeats[0]?.presetRole).toBe('Washerwoman');
+ await adapter.dispatch({type:'randomize'}); expect(transport.request).toHaveBeenLastCalledWith({type:'room.randomizeRoles',payload:{roomId:room.id}});
+ await adapter.dispatch({type:'roleChoice',id:'1',key:'disguise',text:'Librarian'}); expect(transport.request).toHaveBeenLastCalledWith({type:'room.setRoleChoice',payload:{roomId:room.id,seat:1,requirementId:'disguise',value:'librarian'}});
+ await adapter.dispatch({type:'distribute'}); expect(transport.request).toHaveBeenLastCalledWith({type:'game.start',payload:{roomId:room.id}});
+ expect(sessionStorage.length).toBe(0);
 });
+
+it('renders a real pre-deal setup decision with no dealt players and preserves generic requirements',async()=>{
+ const adapter=start();const state=live([{kind:'storyteller',type:'choosePlayer',roleId:'fortune-teller',actorSeat:1,ownerSeat:undefined,candidates:[2,4],pairs:[],roles:[],prompt:'选择干扰项'}]);state.game!.lifecycle='starting';state.game!.players=[];
+ state.configuration!.rolePresets=[{seat:1,role:'drunk',requirements:[{id:'disguise',prompt:'选择认知角色',candidates:['empath','librarian']}]}];transport.receive(state);
+ expect(action(adapter).decision).toMatchObject({candidates:[2,4],prompt:'选择干扰项'});expect(adapter.getSnapshot().setupChoices[0]).toMatchObject({id:'disguise',candidates:['Empath','Librarian']});await adapter.dispatch({type:'submitAction',actionId:'d1',ids:['2']});expect(transport.request).toHaveBeenLastCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:[2]}});
+});
+it('disposes the active adapter and notifies its owner when membership is removed',()=>{const removed=vi.fn();const adapter=createRemoteAdapter(room,removed);adapter.subscribe(()=>{});transport.removed();expect(transport.dispose).toHaveBeenCalledOnce();expect(removed).toHaveBeenCalledOnce();});
+it('preserves falsy private receipt values without disclosing other roles',()=>{const adapter=start(true);const state=live([],true);state.game!.log=[{seq:1,day:0,phase:'night',type:'learn',data:{type:'evilNeighborCount',count:0}},{seq:2,day:0,phase:'night',type:'learn',data:{type:'demonAmongTwo',yes:false,players:[{seat:2,alive:true},{seat:3,alive:true}]}}];transport.receive(state);expect(adapter.getSnapshot().nightInformation?.map(info=>info.value)).toEqual([0,false]);expect(adapter.getSnapshot()).not.toHaveProperty('secretSeats');});

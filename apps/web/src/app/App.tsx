@@ -2,13 +2,13 @@ import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } f
 import { flushSync } from 'react-dom';
 import type { ErrorInfo, ReactNode } from 'react';
 import { ACTIVE_ROOM_KEY } from '../shared/types';
-import { readAuthorizedRoom, readSessionProfile } from '../shared/session';
+import { readAuthorizedRoom, readSessionProfile, SESSION_KEY } from '../shared/session';
 import type { RoomEntry } from '../shared/types';
 import { installInteractionFeedback } from '../shared/feedback';
 import { setAuthNotice } from '../shared/authNotice';
 import { useToast } from '../shared/ui';
 import { checkRemoteRoom, remoteLogout } from '../features/account/remoteTransport';
-import { HttpFailure, setUnauthorizedHandler } from '../features/live/client';
+import { HttpFailure, setUnauthorizedHandler } from '../shared/network';
 
 const AccountLobby = lazy(() => import('../features/account/AccountLobby').then(module => ({ default: module.AccountLobby })));
 const loadGameRoom = () => import('../features/game/GameRoom');
@@ -19,36 +19,11 @@ type RoomCheck = { status: RoomStatus; room?: RoomEntry };
 type PreparedRoom = { key: string; status: RoomStatus; View: typeof import('../features/game/GameRoom').GameRoom };
 const roomKey = (room: RoomEntry) => `${room.id}:${room.viewer}:${room.profile.id}`;
 async function checkRoom(room: RoomEntry): Promise<RoomCheck> {
-  if (room.mode === 'preview') return { status: 'ready', room };
-  if (!room.demo) {
-    try { return { status: 'ready', room: await checkRemoteRoom(room) }; }
-    catch (error) {
-      const closed = (error instanceof HttpFailure && [401, 403, 404].includes(error.status))
-        || (error instanceof Error && 'code' in error && error.code === 'room-closed');
-      return { status: closed ? 'closed' : 'error' };
-    }
-  }
-  try {
-    const { createDemoTransport, browserStorage } = await import('../features/account/demoTransport');
-    const membership = await createDemoTransport({ storage: browserStorage() }).activeRoom(room.profile.id);
-    return { status: membership?.id === room.id ? 'ready' : 'closed', room };
-  } catch { return { status: 'error' }; }
+  try { return { status: 'ready', room: await checkRemoteRoom(room) }; }
+  catch (error) { return { status: error instanceof HttpFailure && [401, 403, 404].includes(error.status) ? 'closed' : 'error' }; }
 }
-function routedRoom(): RoomEntry | null {
-  if (location.hash === '#demo' || location.hash.startsWith('#demo/')) {
-    const cached = readAuthorizedRoom();
-    const legacyId = /^#demo\/(?:room\/)?(.+)$/.exec(location.hash)?.[1];
-    let decodedId: string | undefined;
-    try { decodedId = legacyId ? decodeURIComponent(legacyId) : undefined; } catch { /* Invalid legacy URLs return to login. */ }
-    if (decodedId && cached && !cached.demo && decodedId === cached.id) {
-      history.replaceState({}, '', `#room/${encodeURIComponent(cached.id)}`);
-      return cached;
-    }
-    history.replaceState({ accountPage: 'login' }, '', '#login');
-    return null;
-  }
-  return location.hash.startsWith('#room/') ? readAuthorizedRoom() : null;
-}
+function routedRoom(): RoomEntry | null { return location.hash.startsWith('#room/') ? readAuthorizedRoom() : null; }
+
 function revealRoom(update: () => void) {
   if (!document.startViewTransition || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { update(); return; }
   const transition = document.startViewTransition(() => { flushSync(update); });
@@ -62,10 +37,10 @@ function LoadingScreen() {
 }
 
 function RoomGate({ room, preparedStatus, onLeave, children }: { room: RoomEntry; preparedStatus?: RoomStatus; onLeave: () => void; children: (room: RoomEntry) => ReactNode }) {
-  const [status, setStatus] = useState<RoomStatus>(preparedStatus ?? (room.mode === 'preview' ? 'ready' : 'checking'));
+  const [status, setStatus] = useState<RoomStatus>(preparedStatus ?? 'checking');
   const [authorizedRoom, setAuthorizedRoom] = useState(room);
   useEffect(() => {
-    if (preparedStatus || room.mode === 'preview') return;
+    if (preparedStatus) return;
     let active = true;
     void checkRoom(room).then(result => { if (active) { if (result.room) setAuthorizedRoom(result.room); setStatus(result.status); } });
     return () => { active = false; };
@@ -88,7 +63,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
   override render() {
     if (this.state.failed) return <main className="fatal-error panel">
       <h1>钟楼暂时失去了连接</h1>
-      <p>页面遇到了问题。重新打开可以尝试恢复本次演示；也可以返回大厅重新进入。</p>
+      <p>页面遇到了问题。重新打开可以尝试恢复本次对局；也可以返回大厅重新进入。</p>
       <div className="button-row">
         <button className="button button--primary" onClick={() => location.reload()}>重新打开</button>
         <button className="button button--secondary" onClick={() => {
@@ -114,7 +89,7 @@ export function App() {
   const [sessionEpoch, setSessionEpoch] = useState(0);
   const forceLogin = useCallback((message: string, broadcast = false) => {
     setAuthNotice(message);
-    try { sessionStorage.removeItem('ticktale.profile.v1'); sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* Storage may be disabled. */ }
+    try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* Storage may be disabled. */ }
     if (broadcast && typeof BroadcastChannel !== 'undefined') {
       const channel = new BroadcastChannel('ticktale-auth');
       channel.postMessage('session-replaced'); channel.close();
@@ -146,20 +121,17 @@ export function App() {
   useEffect(() => {
     if (!room) return;
     const endSession = () => {
-      try { sessionStorage.removeItem('ticktale.profile.v1'); sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* Storage may be disabled. */ }
+      try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* Storage may be disabled. */ }
       setRoom(null); setPreparedRoom(null); setPage('lobby');
       history.replaceState({ accountPage: 'login' }, '', '#login');
       document.title = 'The TickTale · 血染钟楼';
     };
-    const verify = () => { if (readSessionProfile()?.id !== room.profile.id) endSession(); };
-    const timer = setInterval(verify, 1000);
-    window.addEventListener('focus', verify);
     const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('ticktale-auth') : null;
     if (channel) channel.onmessage = event => {
       if (event.data === 'logout') endSession();
       else if (event.data === 'session-replaced') { setAuthNotice('账号已在其他地方登录，请重新登录'); endSession(); }
     };
-    return () => { clearInterval(timer); window.removeEventListener('focus', verify); channel?.close(); };
+    return () => { channel?.close(); };
   }, [room?.profile.id]);
   async function enterRoom(nextRoom: RoomEntry) {
     const sequence = ++entrySequence.current;
@@ -184,11 +156,6 @@ export function App() {
     } finally { if (sequence === entrySequence.current) setEntering(false); }
   }
   async function leaveRoom() {
-    if (room?.demo) {
-      const { browserStorage, createDemoTransport } = await import('../features/account/demoTransport');
-      await createDemoTransport({ storage: browserStorage() }).abandonRoom(room.profile.id);
-    }
-    if (room?.demo) { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* No persisted state to clear. */ } }
     setRoom(null);
     setPreparedRoom(null);
     setPage('lobby');
@@ -197,10 +164,9 @@ export function App() {
     window.scrollTo(0, 0);
   }
   async function logout() {
-    if (room?.profile.source === 'remote') {
+    if (room) {
       try { await remoteLogout(); } catch (error) { notify(error instanceof Error ? error.message : '退出失败，请重试', 'error'); return; }
     }
-    const { SESSION_KEY } = await import('../features/account/demoTransport');
     try { sessionStorage.removeItem(SESSION_KEY); } catch { /* Storage may be disabled. */ }
     if (typeof BroadcastChannel !== 'undefined') {
       const channel = new BroadcastChannel('ticktale-auth');
@@ -213,7 +179,7 @@ export function App() {
   }
   const RoomView = preparedRoom?.View ?? GameRoom;
   return <ErrorBoundary><Suspense fallback={<LoadingScreen />}>
-    {room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} onLeave={() => void leaveRoom()} onLogout={() => void logout()} onProfile={() => {
+    {room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} onLeave={() => void leaveRoom()} onRemoved={() => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); }} onLogout={() => void logout()} onProfile={() => {
       history.pushState({ accountPage: 'profile' }, '', '#profile');
       setRoom(null); setPreparedRoom(null); setPage('profile'); window.scrollTo(0, 0);
     }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}

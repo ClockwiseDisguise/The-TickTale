@@ -1,0 +1,79 @@
+# 统一运行指南
+
+本文件是当前运行、初始化与部署边界的依据。服务端唯一产品入口为 `apps/server/src/main.ts`，组合工厂为 `createServer()`；账号、房间、准备、游戏和说书人控制共用该实例。浏览器只显示授权投影并提交命令。
+
+## 首次启动
+
+需要 Node.js 22+、pnpm 10.8.1。在仓库根目录的交互终端执行：
+
+```powershell
+pnpm install
+pnpm account:create --username keeper --email keeper@example.com --display-name "说书人"
+pnpm dev
+```
+
+账号命令会遮罩输入密码，密码需满足当前 accounts 策略（15–128 个 Unicode 码点）。用户名为字母开头的 3–32 位 ASCII 字母、数字或下划线。没有预置账号或共享密码。命令通过服务器的存储访问创建普通账号，使用领域校验并释放连接；它不赋予应用管理员身份，也不需要开放公开注册。为每个参与者分别创建账号。
+
+默认 PGlite 目录为仓库 `.data/ticktale`，与启动时工作目录无关。**创建账号前先停止正在使用同一目录的服务端**，待命令退出再启动；不要由独立进程同时打开本地数据库。CLI 与服务端必须使用相同的存储配置。非交互环境可由秘密管理工具注入 `TICKTALE_ACCOUNT_PASSWORD`，命令结束后移除；不要把密码写入命令参数、仓库或共享日志。CLI 拒绝内存存储及临时 PGlite。
+
+`pnpm dev` 同时启动 Vite 与唯一后端，退出时清理所启动的子进程。浏览器访问 <http://127.0.0.1:5173>；后端默认 `127.0.0.1:8787`。也可在两个终端分别执行 `pnpm dev:server`、`pnpm dev:web`，两种方式运行相同入口。不要重复启动同一后端或同时打开同一 PGlite 目录。
+
+## 环境变量与存储
+
+当前启动脚本读取进程环境，**不会自动载入 `.env` 文件**。`apps/server/.env.example` 仅是配置参考；复制文件不会启用配置。PowerShell 示例：
+
+```powershell
+$env:TICKTALE_STORAGE = 'pglite'
+$env:TICKTALE_PGLITE_DATA_DIR = 'D:/TickTaleData/accounts'
+# 先在此配置下执行 account:create，退出后再启动
+pnpm dev
+```
+
+| 适配器 | 配置 | 保留的数据 |
+| --- | --- | --- |
+| PGlite（默认） | `TICKTALE_STORAGE=pglite`；目录默认 `.data/ticktale`，可用 `TICKTALE_PGLITE_DATA_DIR` 覆盖 | 账号、昵称和头像跨重启保留；会话在内存，重启后重新登录；启动自动迁移 |
+| 内存 | 显式 `TICKTALE_STORAGE=memory` | 账号和会话随进程丢失；仅用于临时开发或测试；不能用持久账号 CLI 初始化 |
+| PostgreSQL + Redis | `TICKTALE_STORAGE=database`、`DATABASE_URL`、`REDIS_URL` | PostgreSQL 保留账号资料，Redis 保留会话并应用有效期；按需以 `TICKTALE_MIGRATE_ON_START=true` 启动迁移 |
+
+省略或留空 `TICKTALE_PGLITE_DATA_DIR` 均使用默认持久目录，并不切换为内存。相对自定义路径由运行进程解析，跨 CLI/服务端使用时优先指定相同绝对路径。首次使用新 PostgreSQL 数据库需先准备 schema，或在执行账号初始化前设置 `TICKTALE_MIGRATE_ON_START=true`；账号命令也使用相同迁移配置。数据库适配器是同一运行时的存储选择，不是另一套账号或游戏服务。外部 PostgreSQL/Redis 的连接与部署需在目标环境验收。
+
+`HOST`、`PORT` 可更改后端监听地址；Vite 当前将 `/api` 和 `/ws` 代理至固定的 `127.0.0.1:8787`，更改监听时需同步修改代理或部署转发配置。会话有效期默认 7 天；Cookie、CORS、限流和体积上限的变量见 `.env.example`。本地 HTTP 使用默认非 Secure Cookie；HTTPS 部署设置 `TICKTALE_SECURE_COOKIES=true`，前后端不同源时配置精确的 `TICKTALE_CORS_ORIGIN`。
+
+## 账号与房间
+
+公开注册默认关闭。`GET /api/config` 返回 `{ registrationEnabled }`，Web 据此展示入口；服务端拒绝关闭期间的注册请求。需要开放时，在启动同一服务端之前设置：
+
+```powershell
+$env:TICKTALE_REGISTRATION_ENABLED = 'true'
+pnpm dev
+```
+
+配置在启动时读取，修改后需重启。该开关同时影响账号 HTTP 与正在使用的游戏运行时，不另启账号服务。PGlite 下重启会丢失会话和全部房间/对局。
+
+登录和开放后的注册均需 `/api/auth/captcha` 发出的图片挑战。验证码不在响应中提供明文，五分钟有效且只能使用一次，错误提交也消耗挑战；注册后重新登录需新验证码。注册不自动登录，也不发送验证邮件。Cookie 是身份依据，浏览器缓存只恢复导航；换浏览器登录可能替换旧会话。
+
+创建房间必须设置 4–16 位无空白的可见 ASCII 密钥；新成员以六位房号和密钥加入。服务端保存密钥摘要并执行错误次数与冷却限制，前端显示返回的重试期限。已有成员在同一存活房间中恢复连接可免密钥，仍需有效账号会话与成员资格。密钥不是固定公共值，也不写入浏览器房间缓存。
+
+房主与说书人是不同权限。准备中的剧本、座位、角色预设和通用选择由 `RoomManager` 管理；公共 `setup` 提供就绪清单，私有 `configuration` 只给获授权的说书人。`game.start` 仅提交房号，服务端完成校验与启动。浏览器不计算分配规则、不运行角色能力，也不自行结算投票。
+
+## 生命周期与迁移边界
+
+所有适配器下，房间、准备、进行中的对局、待决策、运行日志、验证码和 WS 去重记录仍在单个服务进程内存。浏览器刷新或网络重连通过 `session.get` 恢复本人可见的完整快照；**服务进程重启会丢失房间与对局**。账号持久化不意味着游戏持久化。没有事件重放、跨节点房间恢复或持久战绩/统计；聊天、邮件验证及尚未注册角色能力也没有可用服务。静态角色目录、美术和脚本测试不能证明这些功能存在。
+
+当前严格协议信封为 **v3**。旧标签页、旧缓存页面与旧连接需刷新加载新客户端；前后端应同步更新。不兼容旧双宿主协议，也不保留旧业务缓存迁移。`{ accepted: true }` 只表示请求已接受，后续以授权快照为准；接受后的异步失败由 `operation.failed` 提供请求标识和错误，该事件不参与序列 ACK。
+
+## 检查与服务运行
+
+```powershell
+pnpm typecheck
+pnpm test
+pnpm test:web
+pnpm test:server
+pnpm build
+# 无 watch 的同一服务端入口（不提供静态文件托管）
+pnpm --filter @ticktale/server start
+```
+
+`pnpm build` 仅构建 Web，输出 `apps/web/dist`。部署静态文件时，将 `/api` 和 `/ws` 转发到同一个服务端，并支持 WebSocket 升级；当前哈希路由不要求路径重写。`pnpm test:cli` 是开发角色规则的命令行工具；Vite `preview`、头像图片预览及 Live2D 资产与产品运行模式无关。
+
+统一运行时把正式账号/存储/准备约束与在线投票、重连和脚本裁决放入同一权限、生命周期和协议入口，避免两个宿主各自维护状态。内部及网络 API 的破坏性收敛需要一次同步升级，代价是旧调用方必须迁移；收益是后续不必长期维护两份行为。更多接入边界见 [通信与说书人指南](CommunicationAndStorytellerDevelopment.md)。

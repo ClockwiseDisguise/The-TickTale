@@ -11,16 +11,14 @@ export type { RoomErrorCode } from './errors.js';
 export { createRoomCommandQueue } from './command-queue.js';
 export type { RoomCommandQueue } from './command-queue.js';
 export { createGameSession } from './game-session.js';
-export type { GameSession, GameSessionDeps } from './game-session.js';
+export type { GameSession, GameSessionDeps, GameSessionSnapshot, SessionLifecycle, SessionDayStage, SessionVotingView } from './game-session.js';
 export { isStorytellerCommand, toEngineCommand } from './game-command.js';
-export type { RoomGameCommand } from './game-command.js';
+export type { RoomGameCommand, RoomCommandResult } from './game-command.js';
 export { createRoomManager } from './room-manager.js';
 export type {
-  CreateRoomInput, ListRoomsInput, RoomManager, RoomManagerDeps, StartGameResult,
+  CreateRoomInput, ListRoomsInput, RoomManager, RoomManagerDeps, StartGameResult, RoomOperation,
 } from './room-manager.js';
 export { createInMemoryRoomRepository } from './memory/in-memory-room-repository.js';
 export { createInMemoryJoinThrottle, JOIN_FAILURE_LIMIT, JOIN_LOCK_MS } from './memory/in-memory-join-throttle.js';
 
-export { createLiveGameSession } from './live-game-session.js';
-export type { LiveGameSession, LiveGameSessionDeps, LiveGameSessionSnapshot, SessionCommand, SessionLifecycle, SessionDayStage, SessionVotingView } from './live-game-session.js';
 export type { StorytellerMode, StorytellerControlView } from './storyteller-control.js';

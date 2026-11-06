@@ -50,12 +50,6 @@
 .auth-switch .text-button { font-size: 0.875rem; }
 .auth-or { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: 1.45rem 0 1rem; color: var(--subtle); font-size: 0.8125rem; }
 .auth-or > span { height: 1px; background: var(--line); flex: 1; }
-.experience-button { min-height: 46px; border-color: #79664d; color:var(--gold); background: #252a36; }
-.auth-experience-note { text-align: center; margin-top: .55rem; font-size: 0.8125rem; color: var(--subtle); }
-.demo-credentials { text-align: center; margin-top: .9rem; font-size: 0.8125rem; color: var(--muted); }
-.demo-credentials > summary { cursor: pointer; }
-.demo-credentials p { margin-top: .5rem; }
-.demo-credentials .text-button { margin-top: .3rem; font-size: 0.8125rem; }
 .auth-privacy { color:var(--muted); font-size: 0.75rem; text-align: center; margin-top: 1.6rem; line-height: 1.8; }
 .auth-scene--register { grid-template-columns: 40% 60%; }
 .auth-scene--register .auth-content { padding: 28px 6%; }
@@ -70,8 +64,6 @@
 .verification-page strong { color: var(--text); }
 .verification-page .auth-title { margin: -.5rem 0 0; }
 .verification-seal { width: 90px; height: 90px; display: grid; place-items: center; border: 1px solid #8c795b; border-radius: 50%; color: var(--gold-bright); margin-bottom: 1.1rem; background: #c7a56a0d; }
-.demo-notice { display: flex; align-items: flex-start; gap: .7rem; padding: 1rem; background: #202b3c; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 0.875rem; }
-.demo-notice svg { color: var(--gold); margin-top: 3px; }
 .lobby-page { padding-top: 15px; }
 .lobby-hero { display: flex; align-items: center; justify-content: space-between; min-height: 305px; position: relative; overflow: hidden; }
 .lobby-hero__copy { position: relative; z-index: 1; padding: 35px 0; }
@@ -100,11 +92,6 @@
 .entry-card p { color: var(--muted); font-size: 0.9375rem; padding-bottom: 25px; }
 .entry-card__footer { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-top: 1px solid #4d52614d; font-size: 0.875rem; color:var(--muted); }
 .entry-card--start .entry-card__footer { color:var(--danger); }
-.quick-experience { display: flex; align-items: center; justify-content: space-between; gap: 25px; border-top: 1px solid var(--line); margin-top: 40px; padding: 27px 0 30px; }
-.quick-experience h2 { margin: 6px 0 7px; font-family: var(--font-display); font-size: 1.125rem; font-weight: 500; }
-.quick-experience p { font-size: 0.875rem; color: var(--muted); }
-.quick-experience__actions { display: flex; gap: 12px; }
-.quick-experience__actions .button { font-size: 0.875rem; min-height: 44px; padding: .6rem .85rem; }
 .lobby-footer { display: flex; align-items: center; justify-content: space-between; padding: 19px 0 24px; border-top: 1px solid #35405580; color:var(--muted); font-size: 0.8125rem; }
 .lobby-footer > span:first-child { font-family: Dumbledor, var(--font-display); color:var(--gold); font-size: 1.125rem; }
 .resume-banner { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.2rem; border: 1px solid #6d624e; border-radius: 8px; background: #2a2a32; margin: 10px 0 22px; }
@@ -151,10 +138,6 @@
 .room-entry-form .form-grid { gap: 1.25rem; }
 .room-entry-form .button--primary { margin-top: 8px; }
 .room-form-note { display: flex; align-items: center; gap: .45rem; color: var(--subtle); font-size: 0.8125rem; margin-top: 22px; }
-.demo-room-hint { padding: 17px 0; margin-top: 23px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 0.8125rem; color: var(--muted); }
-.demo-room-hint > p { margin: 7px 0; font-size: 0.8125rem; }
-.demo-room-hint strong { color:var(--gold); font-weight: 500; letter-spacing: .05em; }
-.demo-room-hint .text-button { font-size: 0.8125rem; }
 .created-room-code { display: flex; flex-direction: column; align-items: center; gap: 15px; padding: 30px 0; }
 .created-room-code > span { color: var(--muted); font-size: 0.875rem; }
 .created-room-code > strong { color: var(--gold-bright); font-size: 2.5625rem; font-family: var(--font-body); letter-spacing: .25em; margin-left: .25em; }
@@ -236,7 +219,7 @@
 @media (min-width: 1500px) { .auth-form-wrap { max-width: 450px; } .auth-content { padding: 50px 12%; } .auth-story { left: 15%; } }
 @media (max-width: 1050px) {
   .account-main { width: calc(100% - 48px); } .auth-content { padding: 35px 6%; } .auth-story { left: 9%; } .auth-brand { margin-left: 30px; } .auth-title { font-size: 1.8125rem; } .auth-story h1 { font-size: 2.5rem; } .auth-story p { font-size: 0.9375rem; }
-  .lobby-cards { gap: 16px; } .entry-card { padding: 24px 22px 0; } .quick-experience__actions { flex-direction: column; } .room-entry-layout { gap: 45px; margin-top: 55px; } .profile-info-layout { grid-template-columns: 235px 1fr; gap: 20px; } .profile-details { padding: 24px; }
+  .lobby-cards { gap: 16px; } .entry-card { padding: 24px 22px 0; } .room-entry-layout { gap: 45px; margin-top: 55px; } .profile-info-layout { grid-template-columns: 235px 1fr; gap: 20px; } .profile-details { padding: 24px; }
 }
 @media (max-width: 767px) {
   .account-main { width: calc(100% - 36px); }
@@ -254,7 +237,6 @@
   .lobby-cards { grid-template-columns: 1fr; gap: 15px; } .entry-card { padding: 22px 24px 0; min-height: 225px; }
   .entry-card__icon { position: absolute; top: 40px; right: 26px; margin: 0; width: 75px; height: 75px; opacity: .8; } .entry-card__number { right: 22px; top: 17px; font-size: 0.75rem; }
   .entry-card__kicker { display: block; margin-top: 19px; max-width: 65%; } .entry-card h2 { margin: 9px 0 11px; } .entry-card p { font-size: 0.875rem; max-width: 70%; padding-bottom: 24px; } .entry-card__footer { padding: 15px 0; }
-  .quick-experience { display: block; margin-top: 28px; padding-top: 24px; } .quick-experience__actions { margin-top: 22px; gap: 10px; } .quick-experience__actions .button { justify-content: flex-start; padding: .75rem 1rem; } .quick-experience__actions .button > svg:last-child { margin-left: auto; }
   .lobby-footer { flex-wrap: wrap; gap: 8px; } .lobby-footer p { font-size: 0.75rem; } .lobby-card-heading .eyebrow { font-size: 0.75rem; } .lobby-card-heading > span:last-child { font-size: 0.8125rem; }
   .resume-banner { flex-wrap: wrap; padding: 14px; gap: .6rem; } .resume-banner .button { width: 100%; margin-top: 5px; }
   .center-heading { padding: 25px 0 30px; } .center-heading h1 { font-size: 1.625rem; } .center-heading p { font-size: 0.875rem; max-width: 30ch; margin: 0 auto; line-height: 1.9; }
@@ -272,4 +254,3 @@
   .verification-page { padding: 18px 0; }
 }
 @media (prefers-reduced-motion: reduce) { .spin, .account-skeleton > span { animation: none; } }
-.live-demo-entry{position:relative;z-index:3;display:flex;justify-content:center;padding:10px 16px;background:var(--surface-soft)}

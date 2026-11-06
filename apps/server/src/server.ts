@@ -1,0 +1,65 @@
+import { createServer as createNodeServer, type Server } from 'node:http';
+import { mountWebSocket } from '@ticktale/communication';
+import { createApplication, type ApplicationOptions } from './application.js';
+import { createCaptchaService, type CaptchaService } from './captcha/captcha-service.js';
+import { createAccountContainer, type AccountContainer } from './composition/container.js';
+import { readServerConfig, type ServerConfig } from './config/env.js';
+import { createHttpHandler } from './http/index.js';
+import { consoleLogger, type Logger } from './logger.js';
+
+export interface ServerOptions extends ApplicationOptions {
+  readonly config?: ServerConfig;
+  /** Ownership transfers to the server, including shutdown. */
+  readonly container?: AccountContainer;
+  readonly captcha?: CaptchaService;
+  readonly logger?: Logger;
+}
+export interface ApplicationServer extends Server { shutdown(): Promise<void> }
+
+/** HTTP, sockets, manager and storage share this one composition and lifetime. */
+export async function createServer(options: ServerOptions = {}): Promise<ApplicationServer> {
+  const config = options.config ?? readServerConfig();
+  const logger = options.logger ?? consoleLogger;
+  const container = options.container ?? await createAccountContainer(config, logger, { now: options.now });
+  let runtime: ReturnType<typeof createApplication> | undefined;
+  let unmount: (() => void) | undefined;
+  let server: ApplicationServer | undefined;
+  try {
+    runtime = createApplication(container, config.cookieName, options);
+    const handler = createHttpHandler({ ...config, ...container, application: runtime.application,
+      captcha: options.captcha ?? createCaptchaService({ now: options.now }), logger });
+    server = createNodeServer(handler) as ApplicationServer;
+    server.requestTimeout = 15_000;
+    server.headersTimeout = 10_000;
+    unmount = mountWebSocket(server, runtime.application, { allowedOrigins: config.corsOrigins, now: options.now });
+  } catch (error) {
+    const errors: unknown[] = [error];
+    for (const cleanup of [() => unmount?.(), () => runtime?.dispose(), () => container.close()]) {
+      try { await cleanup(); } catch (failure) { errors.push(failure); }
+    }
+    throw errors.length === 1 ? error : new AggregateError(errors, 'Server initialization failed');
+  }
+  const active = server;
+  const nodeClose = active.close.bind(active);
+  let closing: Promise<void> | undefined;
+  active.shutdown = () => closing ??= (async () => {
+    const errors: unknown[] = [];
+    // Detach transport first so no cleanup-triggered room notification sends new work.
+    for (const cleanup of [() => unmount?.(), () => runtime?.dispose(),
+      () => new Promise<void>((resolve, reject) => {
+        active.closeAllConnections();
+        nodeClose(error => error && (!('code' in error) || error.code !== 'ERR_SERVER_NOT_RUNNING') ? reject(error) : resolve());
+      }), () => container.close()]) {
+      try { await cleanup(); } catch (error) { errors.push(error); }
+    }
+    if (errors.length) throw errors.length === 1 ? errors[0] : new AggregateError(errors, 'Server shutdown failed');
+  })();
+  active.close = callback => {
+    void active.shutdown().then(() => callback?.(), error => {
+      if (callback) callback(error instanceof Error ? error : new Error('Server shutdown failed'));
+      else logger.error('server shutdown failed', error);
+    });
+    return active;
+  };
+  return active;
+}

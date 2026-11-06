@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import * as administrator from '../src/administrator.js';
+import { readServerConfig } from '../src/config/env.js';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from '../src/server.js';
+import { createCaptchaService } from '../src/captcha/captcha-service.js';
+
+describe('administrator provisioning', () => {
+  it('refuses ephemeral storage rather than creating a disappearing account', async () => {
+    expect('createAdministrator' in administrator).toBe(true);
+    const create = (administrator as unknown as { createAdministrator(config: unknown, input: unknown): Promise<unknown> }).createAdministrator;
+    await expect(create(readServerConfig({ TICKTALE_STORAGE: 'memory' }), {})).rejects.toThrow(/persistent/);
+    await expect(create({ ...readServerConfig({ TICKTALE_STORAGE: 'pglite' }), dataDir: undefined }, {})).rejects.toThrow(/persistent/);
+    await expect(create({ ...readServerConfig({ TICKTALE_STORAGE: 'pglite' }), dataDir: 'memory://' }, {})).rejects.toThrow(/persistent/);
+  });
+  it('creates a durable account through the CLI and logs in through the unified server after process exit', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'ticktale-admin-'));
+    const password = 'CorrectHorseBatteryStaple1';
+    const require = createRequire(import.meta.url);
+    try {
+      const result = await promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/account-create.ts', import.meta.url)), '--username', 'operator', '--email', 'operator@qq.com', '--display-name', 'Operator'], {
+        env: { ...process.env, TICKTALE_STORAGE: 'pglite', TICKTALE_PGLITE_DATA_DIR: dataDir, TICKTALE_ACCOUNT_PASSWORD: password },
+        windowsHide: true,
+      });
+      expect(result.stdout).toContain('Account created: operator');
+      expect(result.stdout + result.stderr).not.toContain(password);
+      const config = readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_PGLITE_DATA_DIR: dataDir });
+      const captcha = createCaptchaService();
+      const server = await createServer({ config, captcha, logger: { info() {}, warn() {}, error() {} } });
+      try {
+        await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+        const address = server.address();
+        if (!address || typeof address === 'string') throw new Error('missing address');
+        const challenge = captcha.issue();
+        const response = await fetch(`http://127.0.0.1:${address.port}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password, captchaId: challenge.id, captcha: challenge.code }) });
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ profile: { username: 'operator', email: 'operator@qq.com' } });
+        expect(response.headers.get('set-cookie')).toContain('HttpOnly');
+      } finally { await server.shutdown(); }
+    } finally { await rm(dataDir, { recursive: true, force: true }); }
+  }, 60_000);
+});

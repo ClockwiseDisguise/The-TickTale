@@ -16,6 +16,7 @@ function touchesSeat(label: Rect, seat: Point, radius: number) {
 export function circularSeatLayout(count: number, availableWidth: number, availableHeight = 640): SeatLayout {
   const width = Math.max(1, Math.floor(availableWidth));
   const height = Math.max(1, Math.floor(availableHeight));
+  if (count <= 0) return { width, height, seatSize: 0, labelWidth: 0, labelHeight: 0, nameFont: 15, roleFont: 13, dense: false, positions: [] };
   const compact = width < 440;
   const units = Array.from({ length: count }, (_, index) => {
     const angle = index * Math.PI * 2 / count;

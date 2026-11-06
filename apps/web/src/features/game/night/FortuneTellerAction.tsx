@@ -5,17 +5,15 @@ import { roleById } from '../catalog';
 import type { NightAction, RoomSnapshot } from '../model';
 import { Clock } from '../StaticPanels';
 import type { BeginSelection } from '../StaticPanels';
-import { AnswerAction } from './AnswerAction';
 import { PlayerToken } from './InformationTokens';
 
-export function FortuneTellerAction(props: { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; demo?: boolean; now: number }) {
+export function FortuneTellerAction(props: { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: number }) {
   const { action, snapshot, begin, send, host, now } = props;
   const [players, setPlayers] = useState(action.targets);
   useEffect(() => { setPlayers(action.targets); }, [action.id]);
-  if (action.setup || action.stage !== 'choose') return <AnswerAction {...props} />;
   const actor = snapshot.seats.find(seat => seat.id === action.actorId);
   const delegated = action.status === 'delegated';
-  const canChoose = host ? delegated : !delegated && snapshot.viewer === 'player' && snapshot.selfSeatId === action.actorId;
+  const canChoose = action.canAnswer === true;
   const needsRoleContext = host || ![snapshot.myRole?.roleId, snapshot.myRole?.abilityRoleId].includes(action.roleId);
   const labels = players.map(id => { const seat = snapshot.seats.find(item => item.id === id); return `${seat?.number}号 ${seat?.name}`; });
   const ready = players.length === 2 && new Set(players).size === 2 && players.every(id => action.eligiblePlayers.includes(id));

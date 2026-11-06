@@ -1,5 +1,7 @@
 # 准备期角色配置契约（已落地）
 
+> 本文保留游戏开局要求与当时实现分析；旧浏览器适配器的文件名、行号和缓存迁移建议属于历史记录，当前实现已改为服务端 RoomManager 的通用准备配置，见 [Runtime.md](Runtime.md)。本文件不是服务启动指南。
+
 > 状态：**已落地（2026-11-01）**。core / characters / room 按 §4 实施，验证见 §10 与 [`TaskLog/2026-11-01.md`](TaskLog/2026-11-01.md)。`packages/protocol`、`apps/server`、CLI 与 `apps/web` demo 未改，分别见 §4.4 与 §5.3。
 > 相关文档：[`SetupRules.md`](SetupRules.md)（开局设置校验现状）、[`DemandDesign/03-房间准备阶段.md`](DemandDesign/03-房间准备阶段.md)（准备阶段需求）、[`Architecture.md`](Architecture.md)。
 

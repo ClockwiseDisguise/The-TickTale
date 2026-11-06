@@ -191,7 +191,7 @@ describe('room setup choices', () => {
     const { manager, roomId } = await prepare();
     await manager.setRoleChoice(roomId, host.accountId, 1, 'disguise', 'monk');
 
-    const result = await manager.startGame(roomId, host.accountId);
+    const result = await manager.startGame(roomId, host.accountId).completed;
     expect(result.room.status).toBe('playing');
 
     const playerView = await manager.getGameView(roomId, players[0]!.accountId);
@@ -208,7 +208,7 @@ describe('room setup choices', () => {
   it('refuses to start while a declared choice is missing', async () => {
     const { manager, roomId } = await prepare();
 
-    await expect(manager.startGame(roomId, host.accountId))
+    await expect(manager.startGame(roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'invalid-game-setup' });
     expect((await manager.get(roomId, host.accountId)).status).toBe('lobby');
   });
@@ -322,7 +322,7 @@ describe('room setup choices', () => {
 
     await expect(manager.setRoleChoice(roomId, host.accountId, 1, 'x', 'monk'))
       .rejects.toMatchObject({ code: 'invalid-role-assignment' });
-    await expect(manager.startGame(roomId, host.accountId))
+    await expect(manager.startGame(roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'invalid-game-setup' });
   });
 
@@ -344,7 +344,7 @@ describe('room setup choices', () => {
     expect(configuration.rolePresets[0]?.requirements).toEqual([]);
     expect(configuration.pendingChoices).toEqual([]);
 
-    await expect(manager.startGame(roomId, host.accountId))
+    await expect(manager.startGame(roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'invalid-game-setup' });
   });
 });

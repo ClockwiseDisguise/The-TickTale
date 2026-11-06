@@ -8,7 +8,7 @@ body { background: var(--bg); }
 h1, h2, h3, .game-app h2, .game-app h3, .game-app h4, .room-heading h1,
 .auth-title, .auth-story h1, .lobby-hero h1, .center-heading h1, .profile-heading h1,
 .room-entry-copy h1, .entry-card h2, .identity-card h2, .room-entry-form__header h2,
-.profile-avatar-card h2, .profile-details h2, .quick-experience h2, .revealed-role h3, .game-result h2 {
+.profile-avatar-card h2, .profile-details h2, .revealed-role h3, .game-result h2 {
   font-family: var(--font-display); font-weight: 900; letter-spacing: .025em;
 }
 button, input, textarea, select, small { font-family: var(--font-body); }
@@ -43,8 +43,6 @@ button, strong, b, .field__label, .script-role__identity strong { font-weight: 5
 .account-menu__panel { background: var(--surface); color: var(--text); box-shadow: 0 18px 45px #06172270; border-radius: 6px; }
 .account-menu__panel > button:hover { background: var(--surface-raised); }
 .account-menu__label { color: var(--muted); border-color: var(--line); }
-.demo-ribbon { background: var(--surface-soft); border-bottom: 1px solid var(--line); color: var(--muted); }
-.demo-ribbon strong { color: var(--gold-bright); }
 
 /* Flat printed colour replaces glossy bevels; feedback stays immediate. */
 .button, .icon-button, .text-button, .room-code, .script-choice, .selection-slot, .chat-channels button {
@@ -102,11 +100,8 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .auth-content .text-button:hover { color: #602f1f; }
 .auth-content .icon-button:hover { background: #ded6c2; color: var(--ink); }
 .auth-content .auth-submit { min-height: 49px; }
-.auth-content .experience-button { background: #173e50; color: #fff1d3; border-color: transparent; }
-.auth-content .experience-button:hover { background: #255565; }
 .auth-content .auth-privacy { color: var(--subtle); }
 .auth-content .inline-error { background: #a92f2c0a; border-color: #b87b69; }
-.auth-content .demo-notice { background: #ded8c5; }
 .auth-content .verification-seal { background: #e3dac3; border-color: #a58c60; }
 
 /* Warm architecture lights the scene; an opaque ink area protects the copy. */
@@ -136,8 +131,6 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .entry-card:focus-visible { outline-color: var(--gold-bright); }
 .entry-card__footer svg, .identity-card__action svg { transition: transform 240ms var(--ease-out); }
 .entry-card:hover .entry-card__footer svg, .identity-card:hover .identity-card__action svg { transform: translateX(4px); }
-.quick-experience { margin-top: 28px; border-color: var(--line); }
-.quick-experience h2 { font-size: 1.25rem; }
 .lobby-footer { border-color: var(--line); color: var(--muted); }
 .lobby-footer > span:first-child { color: var(--paper); }
 .resume-banner { background: var(--surface); border-color: #a5ad97; }
@@ -166,7 +159,6 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .room-code { border-color: #597783; color: var(--text); }
 .identity-badge { color: var(--gold-bright); background: #3b2d15; border-color: #9a793d; }
 .identity-badge--player { color: #b9f4e3; background: #0c3c42; border-color: #47948b; }
-.local-demo-banner { background: var(--surface-soft); color: var(--muted); border-color: var(--line); }
 
 /* Tabs and content share the same blue family, with a brass selection rule. */
 .motion-tabs { position: relative; isolation: isolate; }
@@ -227,7 +219,31 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .seat-ring .seat-name > span { font-size: inherit; }
 .seat-ring .seat-name em { font-size: .8em; }
 .seat-ring .seat-role { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--seat-role-font); line-height: var(--seat-role-line); margin: 0; }
-.seat-ring .seat-status-tags { position: absolute; top: -4px; right: 6px; margin: 0; }
+.seat-ring .seat-status-tags {
+  --status-tag-size: clamp(18px, calc(var(--seat-size) * .3), 28px);
+  position: absolute;
+  bottom: 0;
+  right: -4px;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+}
+.seat-status-tag {
+  --status-tag-color: #0058a0;
+  display: grid;
+  place-items: center;
+  width: var(--status-tag-size);
+  height: var(--status-tag-size);
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--status-tag-color) 75%, transparent);
+  box-shadow: 0 3px 6px #06182333;
+  color: #fff;
+  font-size: clamp(11px, calc(var(--status-tag-size) * .5), 14px);
+  font-weight: 500;
+  line-height: 1;
+}
+.seat-status-tag--poisoned { --status-tag-color: #801010; }
 .game-clock > strong { color: var(--phase-light); font-family: var(--font-display); font-weight: 900; }
 .game-clock > span, .table-legend { color: var(--muted); }
 .game-clock--urgent > strong { color: var(--danger); }
@@ -238,21 +254,20 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .seat-monogram { color: #1b4255; }
 .game-seat--dead { background: #acb8b0; opacity: .7; }
 .game-seat--me { border-color: #ffe3a6; box-shadow: 0 0 12px 3px #ffd080aa; }
-.seat-ring .game-seat--eligible:not(:disabled) {
+.seat-ring .game-seat--eligible:not(:disabled):not(.game-seat--selected) {
   background: #e5fff5;
   border-color: #a0ffe7;
   box-shadow: 0 0 7px 2px #8cffe6d9, 0 0 20px 5px #52dfc6a6, 0 5px 12px #031a2660;
 }
-.seat-ring .seat-position:is(:hover, :has(:focus-visible)) > .game-seat:not(:disabled) {
+.seat-ring .seat-position:is(:hover, :has(:focus-visible)) > .game-seat:not(:disabled):not(.game-seat--selected) {
   transform: translateY(-3px) scale(1.06);
   background: #fffbe9;
   border-color: #fff9df;
   box-shadow: 0 0 8px 2px #fff4bfed, 0 0 24px 5px #ffd263c4, 0 10px 18px #031a2680;
 }
 .seat-ring .game-seat--selected:not(:disabled) {
-  background: #fff0c8;
-  border-color: #fff9df;
-  box-shadow: 0 0 8px 2px #fff1bfdc, 0 0 20px 5px #ffc56edb, 0 6px 14px #031a2666;
+  border-color: #cfad68;
+  box-shadow: 0 4px 8px #06182333;
 }
 .seat-ring .seat-position:is(:hover, :has(:focus-visible)) { z-index: 4; }
 .seat-ring .seat-position:is(:hover, :has(:focus-visible)):has(> .game-seat:not(:disabled)) .seat-name > span { color: var(--gold-bright); }
@@ -298,14 +313,13 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 
 /* Related information is subdued; selected and active work is unmistakable. */
 .script-info__heading p, .script-distribution, .night-order > div,
-.ability-description, .remaining-uses, .grimoire-grid small,
+.ability-description, .remaining-uses,
 .game-timeline p, .dawn-review > p, .special-decision > p,
 .checkbox-row, .settlement-heading p, .game-result p { color: var(--muted); }
-.script-choice small, .demo-invite small, .allocation-counts small,
+.script-choice small, .allocation-counts small,
 .setup-readiness li, .selection-slot small, .game-waiting,
 .log-meta, .empty-log, .log-filters button, .queue-item small, .queue-item em,
-.state-control-list small, .demo-box, .demo-box summary, .demo-controls .button,
-.demo-control, .declaration-role small, .nomination-stats, .vote-progress > span,
+.state-control-list small, .declaration-role small, .nomination-stats, .vote-progress > span,
 .vote-history small, .chat-channels button, .settlement-stats > span,
 .distribution-review > div > span:first-child, .game-empty { color: var(--subtle); }
 .special-decision, .nomination-current { background: var(--surface-soft); }
@@ -646,7 +660,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
     width: 100%;
     margin: 0 auto;
   }
-  .room-heading, .local-demo-banner, .dawn-banner { flex-shrink: 0; }
+  .room-heading, .dawn-banner { flex-shrink: 0; }
   .game-columns { flex: 1; min-height: 0; align-items: stretch; }
   .game-box { display: flex; flex-direction: column; min-height: 0; }
   .game-tabs, .game-box__heading { flex-shrink: 0; }
@@ -699,7 +713,6 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
   .game-tabs--dynamic > button { font-size: 0.8125rem; padding-inline: 3px; }
   .tab-indicator::after { left: 8px; right: 8px; }
   .game-app .button, .game-app .field > span { font-size: 0.875rem; }
-  .local-demo-banner { font-size: 0.75rem; }
   .room-heading h1 { font-size: 1.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -737,16 +750,6 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
   }
   .game-app .my-role-heading h2 {
     font-size: 1.625rem;
-  }
-  .local-demo-banner {
-    align-items: center;
-    gap: 10px;
-  }
-  .local-demo-banner > span {
-    align-items: center;
-  }
-  .local-demo-banner i {
-    margin-top: 0;
   }
   .script-info {
     padding: 20px 18px;

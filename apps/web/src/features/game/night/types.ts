@@ -9,14 +9,6 @@ export interface InformationChoice {
   noneSelected?: boolean;
 }
 
-/** Only the service decides which of the visible options are enabled. */
-export interface AnswerChoice {
-  kind: 'number' | 'boolean' | 'role' | 'player';
-  options: { id: string; label: string; enabled: boolean }[];
-  selectedId: string | null;
-  ready: boolean;
-}
-
 /** A delivered, recipient-only receipt survives action completion and daybreak. */
 export interface NightInformation {
   id: string;

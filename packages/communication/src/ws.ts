@@ -1,10 +1,10 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
-import { liveClientMessageSchema as clientMessageSchema, PROTOCOL_VERSION, liveServerMessageSchema as serverMessageSchema, type LiveAccountProfileDto as AccountProfileDto, type LiveClientRequest as ClientRequest } from '@ticktale/protocol';
+import { clientMessageSchema, PROTOCOL_VERSION, serverMessageSchema, type AccountProfileDto, type ClientRequest } from '@ticktale/protocol';
 import { publicError } from './errors.js';
-import type { LiveApplication } from './ports.js';
+import type { Application } from './ports.js';
 
-export interface LiveWebSocketOptions {
+export interface WebSocketOptions {
   readonly path?: string;
   readonly allowedOrigins?: readonly string[];
   readonly requestTtlMs?: number;
@@ -22,7 +22,7 @@ export function sameOrigin(request: IncomingMessage, allowedOrigins: readonly st
 }
 
 /** Shared across sockets: refresh/reconnect cannot replay an already accepted write. */
-export function mountLiveWebSocket(server: Server, app: LiveApplication, options: LiveWebSocketOptions = {}): () => void {
+export function mountWebSocket(server: Server, app: Application, options: WebSocketOptions = {}): () => void {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024, perMessageDeflate: false });
   const now = options.now ?? Date.now;
   const ttl = options.requestTtlMs ?? 10 * 60_000;
@@ -48,7 +48,8 @@ export function mountLiveWebSocket(server: Server, app: LiveApplication, options
     const previous = cache.get(key);
     if (previous) {
       if (previous.fingerprint !== fingerprint) return failure(request.requestId, { code: 'invalid-request' });
-      if (request.type === 'session.get' || request.type === 'room.get' || request.type === 'room.list') {
+      if (request.type === 'session.get' || request.type === 'room.get' || request.type === 'room.list'
+        || request.type === 'room.getSetup' || request.type === 'room.getConfiguration') {
         // Reads must project the current authority, even when an id is reused after reconnect.
         return Promise.resolve().then(() => app.request(actor, request)).then(
           result => ({ version: PROTOCOL_VERSION, kind: 'response', requestId: request.requestId, ok: true, result }),
@@ -91,13 +92,22 @@ export function mountLiveWebSocket(server: Server, app: LiveApplication, options
           }
         }
       }
-    } catch { connection.socket.close(1011, 'Session unavailable'); }
+    } catch (error) { closeAuthentication(connection.socket, error); }
     finally { connection.refreshing = false; }
   }
   const unsubscribe = app.subscribe(roomId => {
     for (const connection of connections) if (connection.rooms.has(roomId)) {
       connection.dirty.add(roomId);
       void refresh(connection);
+    }
+  });
+  const unsubscribeFailures = app.subscribeFailures(failure => {
+    for (const connection of connections) {
+      void app.resolveSession(connection.request.headers.cookie).then(actor => {
+        if (!actor) { connection.socket.close(1008, 'Authentication expired'); return; }
+        if (actor.id !== failure.actorId) return;
+        send(connection.socket, { version: PROTOCOL_VERSION, kind: 'event', type: 'operation.failed', roomId: failure.roomId, requestId: failure.requestId, error: failure.error });
+      }).catch(error => closeAuthentication(connection.socket, error));
     }
   });
   const upgrade = (request: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer): void => {
@@ -144,7 +154,7 @@ export function mountLiveWebSocket(server: Server, app: LiveApplication, options
           connection.dirty.add(parsed.data.payload.roomId);
           void refresh(connection);
         }
-      })().catch(() => socket.close(1011, 'Request unavailable'));
+      })().catch(error => closeAuthentication(socket, error));
     });
   });
   const heartbeat = setInterval(() => {
@@ -154,7 +164,7 @@ export function mountLiveWebSocket(server: Server, app: LiveApplication, options
   }, 30_000);
   heartbeat.unref();
   return () => {
-    disposed = true; clearInterval(heartbeat); unsubscribe(); server.off('upgrade', upgrade);
+    disposed = true; clearInterval(heartbeat); unsubscribe(); unsubscribeFailures(); server.off('upgrade', upgrade);
     for (const { socket } of connections) socket.terminate();
     wss.close(); cache.clear(); connections.clear();
   };
@@ -164,4 +174,9 @@ function canonical(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   return `{${Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`;
+}
+
+function closeAuthentication(socket: WebSocket, error: unknown): void {
+  if (publicError(error).code === 'session-replaced') socket.close(1008, 'session-replaced');
+  else socket.close(1011, 'Session unavailable');
 }

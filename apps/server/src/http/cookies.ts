@@ -16,7 +16,7 @@ export function readCookie(header: string | undefined, name: string): string | u
   return undefined;
 }
 
-/** 令牌原文只进 HttpOnly Cookie；SameSite=Lax 阻断跨站写请求携带会话。 */
+/** 令牌原文只进 HttpOnly Cookie；SameSite=Strict 阻断跨站写请求携带会话。 */
 export function sessionCookie(name: string, token: string, expiresAt: number, secure: boolean): string {
   const maxAgeSeconds = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
   return cookieParts(name, encodeURIComponent(token), maxAgeSeconds, expiresAt, secure);
@@ -31,7 +31,7 @@ function cookieParts(name: string, value: string, maxAgeSeconds: number, expires
     `${name}=${value}`,
     'Path=/',
     'HttpOnly',
-    'SameSite=Lax',
+    'SameSite=Strict',
     `Max-Age=${maxAgeSeconds}`,
     `Expires=${new Date(expiresAt).toUTCString()}`,
   ];
