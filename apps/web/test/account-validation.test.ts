@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { validateDisplayName, validateAvatar } from '../src/features/account/validation';
+import { validateDisplayName, validateAvatar, MAX_AVATAR_UPLOAD_BYTES } from '../src/features/account/validation';
 import { validateRoomTitle, validateRoomKey, validateRoomCode, joinFailureState } from '../src/features/lobby/validation';
 
 describe('account requirement validation', () => {
   it('accepts visible Unicode names and rejects controls and excessive length',()=>{for(const name of ['甲','旅人 !','Moon 🌙'])expect(validateDisplayName(name)).toBeUndefined();for(const name of [' ','a'.repeat(25),'名字\n'])expect(validateDisplayName(name)).toBeTruthy();});
   it('refuses disguised and oversized avatar uploads before reading them', () => {
-    expect(validateAvatar({ type: 'image/webp', size: 2 * 1024 * 1024 })).toBeUndefined();
+    expect(validateAvatar({ type: 'image/webp', size: MAX_AVATAR_UPLOAD_BYTES })).toBeUndefined();
     expect(validateAvatar({ type: 'image/svg+xml', size: 200 })).toBeTruthy();
-    expect(validateAvatar({ type: 'image/png', size: 2 * 1024 * 1024 + 1 })).toBeTruthy();
+    expect(validateAvatar({ type: 'image/png', size: MAX_AVATAR_UPLOAD_BYTES + 1 })).toBeTruthy();
   });
 
 });
