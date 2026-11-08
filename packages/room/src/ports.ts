@@ -16,6 +16,11 @@ export interface RoomRepository {
    * 新记录 version 必须恰好 +1；不存在/版本不符返回 false，不能先查再无条件写。
    */
   save(room: Room, expectedVersion: number): Promise<boolean>;
+  /**
+   * 比较并删除：仅当已有记录的 version === expectedVersion 才移除。
+   * 解散房间时直接丢弃记录，不保留 `closed` 快照；不存在/版本不符返回 false。
+   */
+  delete(id: RoomId, expectedVersion: number): Promise<boolean>;
 }
 
 /**

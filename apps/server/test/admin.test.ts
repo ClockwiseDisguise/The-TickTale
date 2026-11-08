@@ -178,7 +178,7 @@ describe('admin HTTP API', () => {
     expect((await server.services.administration.list({ query: 'player1' })).accounts[0]?.status).toBe('active');
   });
 
-  it('lists all rooms and force-closes them idempotently', async () => {
+  it('lists all rooms and force-closes them by deleting the records', async () => {
     const server = await startServer();
     await promote(server, 'traveler');
     const admin = await login(server, 'traveler');
@@ -203,11 +203,12 @@ describe('admin HTTP API', () => {
     const closedRoom = (await closed.json() as { room: RoomRow }).room;
     expect(closedRoom).toMatchObject({ id: roomId, status: 'closed', memberCount: 0, occupiedSeats: 0, hasActiveGame: false });
     const gone = await request(server, '/api/rooms/' + roomId, { cookie: host });
-    expect(gone.status).toBe(400);
-    expect((await gone.json() as ErrorBody).error.code).toBe('room-closed');
+    expect(gone.status).toBe(404);
+    expect((await gone.json() as ErrorBody).error.code).toBe('room-not-found');
 
     const repeated = await request(server, `/api/admin/rooms/${roomId}/close`, { method: 'POST', cookie: admin });
-    expect(repeated.status).toBe(200);
+    expect(repeated.status).toBe(404);
+    expect((await repeated.json() as ErrorBody).error.code).toBe('room-not-found');
     const missing = await request(server, '/api/admin/rooms/999999/close', { method: 'POST', cookie: admin });
     expect(missing.status).toBe(404);
   });

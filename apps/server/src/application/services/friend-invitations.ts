@@ -59,7 +59,7 @@ export interface CancelledInvitation {
 }
 
 /** 入房失败后邀请已无可能再被接受；保留只会让收件人反复点到同一个死邀请。 */
-const TERMINAL_JOIN_CODES = new Set(['banned', 'room-closed']);
+const TERMINAL_JOIN_CODES = new Set(['banned', 'room-not-found']);
 
 const errorCode = (error: unknown): string | undefined =>
   (error && typeof error === 'object' && 'code' in error ? String(error.code) : undefined);

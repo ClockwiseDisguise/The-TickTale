@@ -112,10 +112,10 @@ describe('room lobby', () => {
     const { manager } = kit();
     const room = await manager.create(host, { title: '房间', roomKey: KEY });
     const closed = await manager.leave(room.id, host.accountId);
-    expect(closed).toMatchObject({ status: 'closed', members: [] });
+    expect(closed).toMatchObject({ status: 'closed', members: [], version: 0 });
     expect(roomViewSchema.safeParse(closed).success).toBe(true);
-    await expect(manager.join(room.id, bob, KEY)).rejects.toMatchObject({ code: 'room-closed' });
-    await expect(manager.get(room.id, host.accountId)).rejects.toMatchObject({ code: 'room-closed' });
+    await expect(manager.join(room.id, bob, KEY)).rejects.toMatchObject({ code: 'room-not-found' });
+    await expect(manager.get(room.id, host.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
   });
 
   it('only permits the host to close and clears the whole lobby', async () => {
@@ -124,7 +124,7 @@ describe('room lobby', () => {
     await manager.join(room.id, bob, KEY);
     await expect(manager.close(room.id, bob.accountId)).rejects.toMatchObject({ code: 'forbidden' });
     const closed = await manager.close(room.id, host.accountId);
-    expect(closed).toMatchObject({ status: 'closed', members: [] });
+    expect(closed).toMatchObject({ status: 'closed', members: [], version: 1 });
     expect(await manager.list(host.accountId)).toEqual([]);
   });
 });
@@ -214,14 +214,14 @@ describe('join credential', () => {
     expect((await manager.join(room.id, bob, KEY)).members).toHaveLength(2);
   });
 
-  it('reports missing and closed rooms before checking the key', async () => {
+  it('reports missing rooms before checking the key', async () => {
     const { manager } = kit();
     const room = await manager.create(host, { title: '房间', roomKey: KEY });
     await expect(manager.join('999999' as RoomId, bob, KEY)).rejects.toMatchObject({ code: 'room-not-found' });
     await expect(manager.join('999999' as RoomId, bob)).rejects.toMatchObject({ code: 'room-not-found' });
     await manager.leave(room.id, host.accountId);
-    await expect(manager.join(room.id, bob, 'Wrong-Key')).rejects.toMatchObject({ code: 'room-closed' });
-    await expect(manager.join(room.id, bob, KEY)).rejects.toMatchObject({ code: 'room-closed' });
+    await expect(manager.join(room.id, bob, 'Wrong-Key')).rejects.toMatchObject({ code: 'room-not-found' });
+    await expect(manager.join(room.id, bob, KEY)).rejects.toMatchObject({ code: 'room-not-found' });
   });
 
   it('reveals a ban only after the room key matches', async () => {

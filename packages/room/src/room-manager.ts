@@ -198,7 +198,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     if (!room) throw new RoomError('room-not-found', 'room does not exist');
     return room;
   };
-  /** 已结束（finished）与已关闭（closed）的房间不占用玩家的单房间名额。 */
+  /** 已结束（finished）的房间不占用玩家的单房间名额。 */
   const findActiveRoom = async (accountId: AccountId): Promise<Room | undefined> => {
     const rooms = await deps.repository.list();
     const entries = rooms.flatMap(room => {
@@ -252,7 +252,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
   const changeIn = async (
     load: (id: RoomId) => Promise<Room>,
     id: RoomId,
-    mutate: (draft: Room, now: number) => boolean,
+    mutate: (draft: Room, now: number) => boolean | 'discard',
   ): Promise<RoomView> => {
     // Reject against authoritative state before joining a writer that may be
     // suspended on a decision. A reserved startup may not have saved playing yet.
@@ -262,14 +262,25 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       const current = await load(id);
       const draft = cloneRoom(current);
       const now = Math.max(readRoomTime(deps.now), current.updatedAt);
-      if (!mutate(draft, now)) return roomView(current);
+      const outcome = mutate(draft, now);
+      if (outcome === false) return roomView(current);
+      // 删除不落库，版本与更新时间都不推进；返回的视图仍带回收后的状态。
+      if (outcome === 'discard') {
+        if (!await deps.repository.delete(current.id, current.version)) {
+          throw new RoomError('version-conflict', 'room changed; reload before retrying');
+        }
+        notify(id);
+        return roomView(draft);
+      }
       stamp(draft, current, now);
-      if (!await deps.repository.save(draft, current.version)) throw new RoomError('version-conflict', 'room changed; reload before retrying');
+      if (!await deps.repository.save(draft, current.version)) {
+        throw new RoomError('version-conflict', 'room changed; reload before retrying');
+      }
       notify(id);
       return roomView(draft);
     });
   };
-  const change = (id: RoomId, mutate: (draft: Room, now: number) => boolean): Promise<RoomView> =>
+  const change = (id: RoomId, mutate: (draft: Room, now: number) => boolean | 'discard'): Promise<RoomView> =>
     changeIn(loadLobby, id, mutate);
   const loadSession = async (
     id: RoomId,
@@ -368,30 +379,20 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       };
     },
     async forceClose(id) {
-      const current = await find(id);
-      if (current.status === 'closed') {
-        reclaimSession(id);
-        return roomAdminSummary(current, false);
-      }
+      let latest = await find(id);
       // 先封会话：未决决策被拒绝、挂起命令失败退出。关闭不等写入器释放，
-      // 直接靠版本 CAS 迁移；写入器后续保存会因版本落后而失败。
+      // 直接靠版本 CAS 删除；写入器后续保存会因记录已消失而失败。
       reclaimSession(id);
-      let latest = current;
       for (let attempt = 0; attempt < 3; attempt += 1) {
         const draft = cloneRoom(latest);
-        transitionRoom(draft, draft.status === 'playing' ? 'reclaim' : 'close');
+        transitionRoom(draft, latest.status === 'playing' ? 'reclaim' : 'close');
         draft.members = [];
-        stamp(draft, latest, Math.max(readRoomTime(deps.now), latest.updatedAt));
-        if (await deps.repository.save(draft, latest.version)) {
+        if (await deps.repository.delete(latest.id, latest.version)) {
           notify(id);
           reclaimSession(id);
           return roomAdminSummary(draft, false);
         }
         latest = await find(id);
-        if (latest.status === 'closed') {
-          reclaimSession(id);
-          return roomAdminSummary(latest, false);
-        }
       }
       throw new RoomError('version-conflict', 'room changed; reload before retrying');
     },
@@ -456,13 +457,11 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     async joinByInvitation(id, actor) {
       const member = actorSnapshot(actor);
       const current = await find(id);
-      if (current.status === 'closed') throw new RoomError('room-closed', 'room is closed');
       if (current.bannedAccountIds.includes(member.accountId)) throw new RoomError('banned', 'account is banned from this room');
       if (current.members.some((existing) => existing.accountId === member.accountId)) return roomView(current);
       // 与 join 使用同一条账号级串行队列：邀请入房也要经过单房间与容量检查。
       return accountQueue.run(accountKey(member.accountId), async () => {
         const lobby = await find(id);
-        if (lobby.status === 'closed') throw new RoomError('room-closed', 'room is closed');
         if (lobby.bannedAccountIds.includes(member.accountId)) throw new RoomError('banned', 'account is banned from this room');
         if (lobby.members.some((existing) => existing.accountId === member.accountId)) return roomView(lobby);
         await assertNoOtherActiveRoom(member.accountId, id);
@@ -479,12 +478,10 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     async join(id, actor, roomKey) {
       const member = actorSnapshot(actor);
       const current = await find(id);
-      if (current.status === 'closed') throw new RoomError('room-closed', 'room is closed');
       const isMember = (room: Room) => room.members.some((existing) => existing.accountId === member.accountId);
       // 重连免密钥且不阻塞在进行中的引擎写入；始终重新确认成员与封禁状态。
       const reconnect = async (): Promise<RoomView | null> => {
         const room = await find(id);
-        if (room.status === 'closed') throw new RoomError('room-closed', 'room is closed');
         if (room.bannedAccountIds.includes(member.accountId)) throw new RoomError('banned', 'account is banned from this room');
         return isMember(room) ? roomView(room) : null;
       };
@@ -498,7 +495,6 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       // 账号级串行保证两个并发加入不会各自通过“当前没有房间”的检查。
       return accountQueue.run(accountKey(member.accountId), async () => {
         const lobby = await find(id);
-        if (lobby.status === 'closed') throw new RoomError('room-closed', 'room is closed');
         if (isMember(lobby)) {
           if (lobby.bannedAccountIds.includes(member.accountId)) throw new RoomError('banned', 'account is banned from this room');
           return roomView(lobby);
@@ -536,11 +532,11 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       if (room.members.length === 1) {
         transitionRoom(room, 'close');
         room.members = [];
-      } else {
-        if (room.hostId === actorId) throw new RoomError('must-transfer-host', 'transfer host authority before leaving');
-        if (room.storytellerId === actorId) throw new RoomError('must-transfer-storyteller', 'transfer storyteller authority before leaving');
-        room.members = room.members.filter((member) => member.accountId !== actorId);
+        return 'discard';
       }
+      if (room.hostId === actorId) throw new RoomError('must-transfer-host', 'transfer host authority before leaving');
+      if (room.storytellerId === actorId) throw new RoomError('must-transfer-storyteller', 'transfer storyteller authority before leaving');
+      room.members = room.members.filter((member) => member.accountId !== actorId);
       return true;
     }),
     sit: (id, actorId, seat) => change(id, (room) => takeSeat(room, actorId, seat)),
@@ -603,7 +599,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         requireHost(room, actorId);
         transitionRoom(room, closableTransition(room, id));
         room.members = [];
-        return true;
+        return 'discard';
       });
       reclaimSession(id);
       return view;

@@ -931,6 +931,7 @@ describe('room preparation and game start', () => {
       insert: (room) => repository.insert(room),
       find: (id) => repository.find(id),
       list: () => repository.list(),
+      delete: (id, expectedVersion) => repository.delete(id, expectedVersion),
       save: async (room, expectedVersion) => {
         if (savesUntilFailure > 0 && --savesUntilFailure === 0) throw new Error('rollback save failed');
         return repository.save(room, expectedVersion);
@@ -958,7 +959,7 @@ describe('room preparation and game start', () => {
     await expect(manager.close(roomId, bob.accountId)).rejects.toMatchObject({ code: 'forbidden' });
     const closed = await manager.close(roomId, host.accountId);
     expect(closed).toMatchObject({ status: 'closed', members: [] });
-    await expect(manager.get(roomId, host.accountId)).rejects.toMatchObject({ code: 'room-closed' });
+    await expect(manager.get(roomId, host.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
   });
 
   it('lets the host reclaim a playing room whose game ended but was never marked finished', async () => {
@@ -968,6 +969,7 @@ describe('room preparation and game start', () => {
       insert: (room) => repository.insert(room),
       find: (id) => repository.find(id),
       list: () => repository.list(),
+      delete: (id, expectedVersion) => repository.delete(id, expectedVersion),
       save: async (room, expectedVersion) => {
         if (savesUntilFailure > 0 && --savesUntilFailure === 0) throw new Error('finish save failed');
         return repository.save(room, expectedVersion);
@@ -988,7 +990,7 @@ describe('room preparation and game start', () => {
 
     const closed = await manager.close(roomId, host.accountId);
     expect(closed).toMatchObject({ status: 'closed', members: [] });
-    await expect(manager.getGameView(roomId, host.accountId)).rejects.toMatchObject({ code: 'room-closed' });
+    await expect(manager.getGameView(roomId, host.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
   });
 
   it('maps core command failures onto protocol room codes', async () => {
@@ -1110,7 +1112,7 @@ describe('room preparation and game start', () => {
     const { manager, roomId } = await prepare({ presets: START_ROLES });
     await manager.close(roomId, host.accountId);
     await expect(manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed)
-      .rejects.toMatchObject({ code: 'room-closed' });
+      .rejects.toMatchObject({ code: 'room-not-found' });
   });
 
   it('closes a finished room and reclaims its in-process session', async () => {
@@ -1130,8 +1132,8 @@ describe('room preparation and game start', () => {
     const closed = await manager.close(roomId, host.accountId);
     expect(closed).toMatchObject({ status: 'closed', members: [] });
     await expect(manager.getGameView(roomId, host.accountId))
-      .rejects.toMatchObject({ code: 'room-closed' });
+      .rejects.toMatchObject({ code: 'room-not-found' });
     await expect(manager.pendingDecisions(roomId, host.accountId))
-      .rejects.toMatchObject({ code: 'room-closed' });
+      .rejects.toMatchObject({ code: 'room-not-found' });
   });
 });

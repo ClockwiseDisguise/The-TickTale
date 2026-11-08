@@ -31,5 +31,14 @@ export function createInMemoryRoomRepository(): RoomRepository {
       rooms.set(room.id, cloneRoom(room));
       return true;
     },
+    async delete(id, expectedVersion) {
+      if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0) {
+        throw new RoomError('invalid-configuration', 'invalid room version');
+      }
+      const current = rooms.get(id);
+      if (!current || current.version !== expectedVersion) return false;
+      rooms.delete(id);
+      return true;
+    },
   };
 }

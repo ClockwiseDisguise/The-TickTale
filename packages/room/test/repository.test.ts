@@ -65,6 +65,30 @@ describe('in-memory room repository', () => {
     expect(await repository.find(room.id)).toEqual(room);
   });
 
+  it('deletes only the record whose version matches and never resurrects it', async () => {
+    const repository = createInMemoryRoomRepository();
+    const room = await fixture();
+    await repository.insert(room);
+
+    expect(await repository.delete(room.id, room.version + 1)).toBe(false);
+    expect(await repository.find(room.id)).toEqual(room);
+    expect(await repository.delete(room.id, room.version)).toBe(true);
+    expect(await repository.find(room.id)).toBeUndefined();
+    expect(await repository.list()).toEqual([]);
+    expect(await repository.delete(room.id, room.version)).toBe(false);
+    expect(await repository.save({ ...room, version: room.version + 1, title: '复活' }, room.version)).toBe(false);
+  });
+
+  it('rejects invalid delete versions before changing storage', async () => {
+    const repository = createInMemoryRoomRepository();
+    const room = await fixture();
+    await repository.insert(room);
+    for (const version of [-1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+      await expect(repository.delete(room.id, version)).rejects.toMatchObject({ code: 'invalid-configuration' });
+    }
+    expect(await repository.find(room.id)).toEqual(room);
+  });
+
   it('deep-copies role preset choices at the storage boundary', async () => {
     const repository = createInMemoryRoomRepository();
     const room = await fixture();

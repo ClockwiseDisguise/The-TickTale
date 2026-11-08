@@ -35,7 +35,7 @@ export interface RoomAdminList {
 
 export interface RoomAdministration {
   listAll(input?: RoomAdminListInput): Promise<RoomAdminList>;
-  /** 跳过房主与会话存活检查，把房间强制迁到 closed；未决决策随会话一并放弃，已关闭时幂等返回。 */
+  /** 跳过房主与会话存活检查，把房间直接移出仓库；未决决策随会话一并放弃，记录不存在时返回 `room-not-found`。 */
   forceClose(roomId: RoomId): Promise<RoomAdminSummary>;
 }
 

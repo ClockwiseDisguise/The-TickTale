@@ -55,7 +55,7 @@ async function prepared(deps: Partial<RoomManagerDeps> = {}, label = 'a') {
 }
 
 describe('room administration', () => {
-  it('lists every room state with display names and never leaks the key hash', async () => {
+  it('lists surviving rooms with display names and never leaks the key hash', async () => {
     const { manager, clock, administration } = kit();
     const lobby = await manager.create(host, { title: '大厅房间', roomKey: KEY });
 
@@ -73,9 +73,10 @@ describe('room administration', () => {
     await manager.close(closed.id, 'closer' as AccountId);
 
     const all = await administration.listAll();
-    expect(all.total).toBe(4);
-    expect(all.rooms.map((room) => room.id)).toEqual([closed.id, finished.roomId, playing.roomId, lobby.id]);
-    expect(all.rooms.map((room) => room.status)).toEqual(['closed', 'finished', 'playing', 'lobby']);
+    expect(all.total).toBe(3);
+    expect(all.rooms.map((room) => room.id)).toEqual([finished.roomId, playing.roomId, lobby.id]);
+    expect(all.rooms.map((room) => room.status)).toEqual(['finished', 'playing', 'lobby']);
+    await expect(manager.get(closed.id, 'closer' as AccountId)).rejects.toMatchObject({ code: 'room-not-found' });
 
     const lobbyView = all.rooms.find((room) => room.id === lobby.id)!;
     expect(lobbyView).toMatchObject({
@@ -92,30 +93,27 @@ describe('room administration', () => {
     expect(playingView.script).toEqual({ id: 'test-script', name: '测试剧本' });
     const finishedView = all.rooms.find((room) => room.id === finished.roomId)!;
     expect(finishedView).toMatchObject({ status: 'finished', hasActiveGame: false, memberCount: 6 });
-    const closedView = all.rooms.find((room) => room.id === closed.id)!;
-    expect(closedView).toMatchObject({ status: 'closed', memberCount: 0, hostDisplayName: null, storytellerDisplayName: null });
 
     const filtered = await administration.listAll({ status: 'playing' });
     expect(filtered.total).toBe(1);
     expect(filtered.rooms.map((room) => room.id)).toEqual([playing.roomId]);
     const page = await administration.listAll({ offset: 1, limit: 2 });
-    expect(page.total).toBe(4);
+    expect(page.total).toBe(3);
     expect(page.rooms).toHaveLength(2);
     await expect(administration.listAll({ limit: 101 })).rejects.toMatchObject({ code: 'invalid-room' });
     manager.dispose();
   });
 
-  it('closes a lobby idempotently and rejects unknown rooms', async () => {
+  it('force-closes a lobby and removes it from the repository', async () => {
     const { manager, administration } = kit();
     const room = await manager.create(host, { title: '房间', roomKey: KEY });
     await manager.join(room.id, { accountId: 'guest' as AccountId, displayName: '客人' }, KEY);
 
     const closed = await administration.forceClose(room.id);
-    expect(closed).toMatchObject({ id: room.id, status: 'closed', memberCount: 0, occupiedSeats: 0, hasActiveGame: false });
-    const version = closed.version;
-    expect((await administration.forceClose(room.id)).version).toBe(version);
+    expect(closed).toMatchObject({ id: room.id, status: 'closed', memberCount: 0, occupiedSeats: 0, hasActiveGame: false, version: 1 });
     await expect(manager.join(room.id, { accountId: 'other' as AccountId, displayName: '他人' }, KEY))
-      .rejects.toMatchObject({ code: 'room-closed' });
+      .rejects.toMatchObject({ code: 'room-not-found' });
+    await expect(administration.forceClose(room.id)).rejects.toMatchObject({ code: 'room-not-found' });
     await expect(administration.forceClose('999999' as RoomId)).rejects.toMatchObject({ code: 'room-not-found' });
     manager.dispose();
   });
@@ -125,8 +123,8 @@ describe('room administration', () => {
     await manager.startGame(roomId, roomHost.accountId).completed;
     const closed = await administration.forceClose(roomId);
     expect(closed).toMatchObject({ status: 'closed', memberCount: 0, hasActiveGame: false });
-    await expect(manager.get(roomId, roomHost.accountId)).rejects.toMatchObject({ code: 'room-closed' });
-    expect((await administration.forceClose(roomId)).version).toBe(closed.version);
+    await expect(manager.get(roomId, roomHost.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
+    await expect(administration.forceClose(roomId)).rejects.toMatchObject({ code: 'room-not-found' });
     manager.dispose();
   });
 
@@ -156,7 +154,7 @@ describe('room administration', () => {
     const closed = await administration.forceClose(roomId);
     expect(closed).toMatchObject({ status: 'closed', memberCount: 0, hasActiveGame: false });
     await expect(start.completed).rejects.toThrow();
-    await expect(manager.get(roomId, roomHost.accountId)).rejects.toMatchObject({ code: 'room-closed' });
+    await expect(manager.get(roomId, roomHost.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
     manager.dispose();
   });
 });

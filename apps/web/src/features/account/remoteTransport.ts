@@ -69,7 +69,7 @@ export async function remoteLogout(): Promise<void> { await http('/auth/logout',
 
 function roomEntry(room: RoomViewDto, profile: UserProfile, mode: 'created' | 'joined'): RoomEntry {
   const member = room.members.find(candidate => candidate.accountId === profile.id);
-  if (!member || room.status === 'closed') throw new HttpFailure('房间已关闭，或你已不在房间中', 403, 'room-closed');
+  if (!member) throw new HttpFailure('你已不在房间中', 403, 'not-member');
   const viewer = room.storytellerId === profile.id ? 'storyteller' : member.seat === null ? 'spectator' : 'player';
   return { id: room.id, title: room.title, viewer, profile, mode };
 }
