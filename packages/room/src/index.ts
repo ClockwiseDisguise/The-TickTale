@@ -26,3 +26,4 @@ export { createInMemoryRoomRepository } from './memory/in-memory-room-repository
 export { createInMemoryJoinThrottle, JOIN_FAILURE_LIMIT, JOIN_LOCK_MS } from './memory/in-memory-join-throttle.js';
 
 export type { StorytellerMode, StorytellerControlView } from './storyteller-control.js';
+export type { FinishedGame, FinishedGamePlayer } from './game-outcome.js';

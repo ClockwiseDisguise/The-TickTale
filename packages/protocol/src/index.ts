@@ -5,6 +5,7 @@ export * from './dto/preparation.js';
 export * from './dto/game.js';
 export * from './dto/game-shared.js';
 export * from './dto/friend.js';
+export * from './dto/stats.js';
 export * from './rest/auth.js';
 export * from './rest/rooms.js';
 export * from './rest/friends.js';

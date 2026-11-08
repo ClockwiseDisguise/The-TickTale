@@ -11,6 +11,7 @@ import { RoomError } from './errors.js';
 import { toRoomCommandError, toRoomDecisionError } from './game-errors.js';
 import { isStorytellerCommand } from './game-command.js';
 import type { RoomGameCommand, RoomCommandResult } from './game-command.js';
+import type { FinishedGame, FinishedGamePlayer } from './game-outcome.js';
 import { createGameSession } from './game-session.js';
 import type { GameSession, GameSessionSnapshot } from './game-session.js';
 import {
@@ -86,6 +87,11 @@ export interface RoomManagerDeps {
   readonly createGateway?: () => DecisionGateway;
   readonly onChange?: (roomId: RoomId) => void;
   readonly decideStoryteller?: (roomId: RoomId) => ((decision: PendingDecision) => Promise<unknown>) | undefined;
+  /**
+   * 终局战绩落库。房间状态已经提交为 finished 后才调用；重复结束同一局
+   * 由宿主按 gameId 幂等处理。回调失败会作为本次操作失败上报。
+   */
+  readonly onGameFinished?: (result: FinishedGame) => void | Promise<void>;
 }
 
 export interface RoomManager {
@@ -319,13 +325,35 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     sessions.delete(id);
     session.close();
   };
-  const finishRoom = async (id: RoomId): Promise<RoomView> => {
+  const finishRoom = async (id: RoomId, session: GameSession): Promise<RoomView> => {
     const latest = await find(id);
+    const verdict = session.state.verdict;
+    if (deps.onGameFinished && !verdict) throw new RoomError('invalid-game', 'ended game has no verdict');
     const draft = cloneRoom(latest);
     transitionRoom(draft, 'finish');
-    stamp(draft, latest, Math.max(readRoomTime(deps.now), latest.updatedAt));
+    const endedAt = Math.max(readRoomTime(deps.now), latest.updatedAt);
+    stamp(draft, latest, endedAt);
     if (!await deps.repository.save(draft, latest.version)) throw new RoomError('version-conflict', 'room changed; reload before retrying');
     notify(id);
+    if (deps.onGameFinished && verdict) {
+      const players = session.state.players.flatMap<FinishedGamePlayer>(player => {
+        const member = latest.members.find(candidate => candidate.seat === player.seat);
+        return member ? [{
+          accountId: member.accountId,
+          seat: player.seat,
+          role: player.role,
+          alignment: player.alignment,
+          won: player.alignment === verdict.winner,
+        }] : [];
+      });
+      await deps.onGameFinished({
+        gameId: session.state.gameId,
+        winner: verdict.winner,
+        reason: verdict.reason,
+        endedAt,
+        players,
+      });
+    }
     return roomView(draft);
   };
   const rollbackStart = async (id: RoomId, playing: Room): Promise<void> => {
@@ -799,7 +827,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           throw cause;
         }
         if (session.state.status === 'ended') {
-          try { return { room: await finishRoom(id), gameId }; }
+          try { return { room: await finishRoom(id, session), gameId }; }
           catch (cause) { session.recordError(actorId); throw cause; }
         }
         return { room: roomView(playing), gameId };
@@ -819,7 +847,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           result = await session.dispatch(command, actor, actorId);
         } catch (cause) { throw toRoomCommandError(cause, command.type); }
         if (session.state.status === 'ended') {
-          try { await finishRoom(id); }
+          try { await finishRoom(id, session); }
           catch (cause) { session.recordError(actorId); throw cause; }
         }
         return result;

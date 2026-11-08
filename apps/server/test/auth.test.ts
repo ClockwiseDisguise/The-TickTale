@@ -1,11 +1,13 @@
 import { createServer } from 'node:http';
-import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHttpHandler } from '../src/http/index.js';
 import type { HttpConfig } from '../src/http/index.js';
 import { CAPTCHA_TTL_MS, createCaptchaService } from '../src/captcha/captcha-service.js';
 import type { CaptchaService, CaptchaServiceOptions } from '../src/captcha/captcha-service.js';
 import { createAccountServices } from '../src/composition/services.js';
+import type { AccountServices } from '../src/composition/services.js';
+import type { AccountId, GameId, RoleId } from '@ticktale/core';
 import type { Logger } from '../src/logger.js';
 
 const PASSWORD = 'CorrectHorseBatteryStaple1';
@@ -17,6 +19,7 @@ const silentLogger: Logger = { info() {}, warn() {}, error() {} };
 interface TestServer {
   readonly base: string;
   readonly captcha: CaptchaService;
+  readonly services: AccountServices;
   close(): Promise<void>;
 }
 
@@ -32,6 +35,7 @@ async function startServer(
   const services = createAccountServices(
     createInMemoryAccountRepository(),
     createInMemoryFriendRepository(),
+    createInMemoryGameStatsRepository(),
     createInMemorySessionStore(),
     { sessionTtlMs: 7 * 24 * 60 * 60 * 1000 },
   );
@@ -64,6 +68,7 @@ async function startServer(
   const instance: TestServer = {
     base: `http://127.0.0.1:${address.port}`,
     captcha,
+    services,
     async close() {
       server.closeAllConnections();
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
@@ -410,6 +415,67 @@ describe('account HTTP API cross-origin access', () => {
     const health = await fetch(`${server.base}/api/health`, { headers: { origin: 'http://127.0.0.1:5173' } });
     expect(await read<{ ok: boolean; storage: string }>(health)).toEqual({ ok: true, storage: 'memory' });
     expect(health.headers.get('access-control-allow-origin')).toBe('http://127.0.0.1:5173');
+  });
+
+  it('returns win rate stats by account id and hides them from other viewers', async () => {
+    const server = await startServer();
+    await register(server);
+    await register(server, 'bob');
+    const login = await submitLogin(server, 'alice', PASSWORD);
+    const cookie = sessionCookie(login);
+    const profile = (await read<LoginBody>(login)).profile;
+    const bobCookie = sessionCookie(await submitLogin(server, 'bob', PASSWORD));
+
+    const empty = await fetch(`${server.base}/api/accounts/${profile.id}/stats`, { headers: { cookie } });
+    expect(empty.status).toBe(200);
+    expect(await read(empty)).toEqual({
+      total: { games: 0, wins: 0 },
+      byAlignment: {
+        good: { games: 0, wins: 0 },
+        evil: { games: 0, wins: 0 },
+      },
+      byRole: [],
+    });
+
+    await server.services.gameStats.recordGame({
+      gameId: 'game-1' as GameId,
+      winner: 'good',
+      endedAt: 1_000,
+      players: [{ accountId: profile.id as AccountId, role: 'imp' as RoleId, alignment: 'evil', won: false }],
+    });
+
+    const expected = {
+      total: { games: 1, wins: 0 },
+      byAlignment: {
+        good: { games: 0, wins: 0 },
+        evil: { games: 1, wins: 0 },
+      },
+      byRole: [{ role: 'imp', games: 1, wins: 0 }],
+    };
+    const stats = await fetch(`${server.base}/api/accounts/${profile.id}/stats`, { headers: { cookie } });
+    expect(stats.status).toBe(200);
+    expect(await read(stats)).toEqual(expected);
+
+    const peer = await fetch(`${server.base}/api/accounts/${profile.id}/stats`, { headers: { cookie: bobCookie } });
+    expect(peer.status).toBe(200);
+    expect(await read(peer)).toEqual(expected);
+
+    const hidden = await fetch(`${server.base}/api/accounts/me/profile-visibility`, {
+      method: 'PATCH',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ profileHidden: true }),
+    });
+    expect(hidden.status).toBe(200);
+    expect((await fetch(`${server.base}/api/accounts/${profile.id}/stats`, { headers: { cookie: bobCookie } })).status).toBe(403);
+    expect((await fetch(`${server.base}/api/accounts/${profile.id}/stats`, { headers: { cookie } })).status).toBe(200);
+
+    const missing = await fetch(`${server.base}/api/accounts/nobody/stats`, { headers: { cookie } });
+    expect(missing.status).toBe(404);
+    expect((await fetch(`${server.base}/api/accounts/${profile.id}/stats`)).status).toBe(401);
+
+    const malformed = await fetch(`${server.base}/api/accounts/%E0%A4%A/stats`, { headers: { cookie } });
+    expect(malformed.status).toBe(400);
+    expect((await read<ErrorBody>(malformed)).error.code).toBe('invalid-request');
   });
 
   it('requires authentication for profile reads and writes', async () => {

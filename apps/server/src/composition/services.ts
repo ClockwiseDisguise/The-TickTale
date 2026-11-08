@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
-  createAccountAdministrationService, createAccountService, createFriendsService, createPasswordHasher,
-  createSessionService, createSessionTokens,
+  createAccountAdministrationService, createAccountService, createFriendsService, createGameStatsService,
+  createPasswordHasher, createSessionService, createSessionTokens,
 } from '@ticktale/accounts';
 import type {
   AccountAdministrationService, AccountRepository, AccountService, FriendRepository, FriendsService,
-  SessionService, SessionStore,
+  GameStatsRepository, GameStatsService, SessionService, SessionStore,
 } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 
@@ -13,6 +13,7 @@ export interface AccountServices {
   readonly accounts: AccountService;
   readonly sessions: SessionService;
   readonly friends: FriendsService;
+  readonly gameStats: GameStatsService;
   readonly administration: AccountAdministrationService;
 }
 
@@ -27,6 +28,7 @@ export interface AccountServiceOptions {
 export function createAccountServices(
   repository: AccountRepository,
   friendRepository: FriendRepository,
+  gameStatsRepository: GameStatsRepository,
   store: SessionStore,
   options: AccountServiceOptions,
 ): AccountServices {
@@ -51,6 +53,7 @@ export function createAccountServices(
     now,
     requestId: options.friendRequestId ?? (() => randomUUID()),
   });
+  const gameStats = createGameStatsService(gameStatsRepository);
   const administration = createAccountAdministrationService({ accounts: repository, friends: friendRepository });
-  return { accounts, sessions, friends, administration };
+  return { accounts, sessions, friends, gameStats, administration };
 }

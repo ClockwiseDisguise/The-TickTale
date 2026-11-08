@@ -25,7 +25,7 @@ Web → HTTP / WebSocket → server application → RoomManager → GameSession 
 
 ## 通道与完成语义
 
-账号使用 `/api/auth/*` 和 `/api/accounts/me`；`GET /api/config` 提供注册开关。大厅使用 `/api/rooms` 与子路径，好友使用 `/api/friends` 与子路径（申请、计数与邀请）。身份只从 Cookie 推导，不接受客户端声明操作者。注册、登录需一次性验证码，创建/首次加入需房间密钥；具体运行限制见 Runtime。
+账号使用 `/api/auth/*`、`/api/accounts/me` 与 `GET /api/accounts/:accountId/stats`；`GET /api/config` 提供注册开关。大厅使用 `/api/rooms` 与子路径，好友使用 `/api/friends` 与子路径（申请、计数与邀请）。身份只从 Cookie 推导，不接受客户端声明操作者。注册、登录需一次性验证码，创建/首次加入需房间密钥；具体运行限制见 Runtime。
 
 WS `/ws` 请求形状：
 
@@ -77,6 +77,23 @@ const request: ClientRequest = {
 - 完整申请列表只在打开好友页时请求。
 - 房间内现有 WS 已经会收到 `friend.requested` 等账号事件，可直接更新红点或显示轻提示；重连后补一次 `count`。
 - 不要把待处理计数塞进房间快照，避免每次快照都触发一次计数查询。
+
+## 战绩与胜率接口
+
+`GET /api/accounts/:accountId/stats` 返回该账号已结束联机对局的计数；身份只从 Cookie 推导，未登录返回 `401`。路径段按账号 id 校验（百分号解码后须为 1–128 位字母/数字/下划线/连字符），格式非法返回 `400 invalid-request`，查无有效账号返回 `404 account-not-found`。响应按 `@ticktale/protocol` 的 `accountStatsSchema` 校验：
+
+```json
+{
+  "total": { "games": 2, "wins": 1 },
+  "byAlignment": {
+    "good": { "games": 1, "wins": 1 },
+    "evil": { "games": 1, "wins": 0 }
+  },
+  "byRole": [{ "role": "washerwoman", "games": 1, "wins": 1 }]
+}
+```
+
+接口只返回原始计数，胜率由前端按 `wins / games` 换算（`games` 为 0 时如何显示由前端约定）；`byAlignment` 两个阵营恒在，`byRole` 只列出实际玩过的角色，按对局数降序、角色 id 升序。每局每名入座玩家只记一条，键为 `(accountId, gameId)`，重复结束同一局不会重复计数；记录的是终局真实角色与阵营（酒鬼的伪装身份不进入统计），胜负按终局阵营判定。`profileHidden` 为真时，他人请求返回 `403 forbidden`，本人仍可查看自己的统计。只提供统计，不提供对局历史或复盘；解散与异常失败局没有胜负结论，也不产生战绩。
 
 ## 说书人适配器
 

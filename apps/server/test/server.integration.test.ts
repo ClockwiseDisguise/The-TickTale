@@ -377,6 +377,17 @@ describe('minimal real HTTP + WebSocket game', () => {
     const ended = await players[0]!.snapshot(snapshot => snapshot.game?.lifecycle === 'ended' && snapshot.room.status === 'finished', 'good victory');
     expect(ended.room.status).toBe('finished'); expect(ended.game!.verdict!.winner).toBe('good');
     expect(ended.game!.players.find(seat => seat.seat === 5)!.role).toBe('imp');
+    const player1Id = ((await (await http('/api/auth/me', cookies[1])).json()) as { id: string }).id;
+    const stats = await http(`/api/accounts/${player1Id}/stats`, cookies[1]);
+    expect(stats.status).toBe(200);
+    expect(await stats.json()).toMatchObject({
+      total: { games: 1, wins: 1 },
+      byAlignment: {
+        good: { games: 1, wins: 1 },
+        evil: { games: 0, wins: 0 },
+      },
+      byRole: [{ role: 'washerwoman', games: 1, wins: 1 }],
+    });
     const logout = await http('/api/auth/logout', cookies[1], {});
     expect(logout.status).toBe(200);
     expect((await http('/api/auth/me', cookies[1])).status).toBe(401);
@@ -385,6 +396,79 @@ describe('minimal real HTTP + WebSocket game', () => {
     await closed;
   }, 30_000);
 });
+
+it('keeps an ended game finished when stats persistence fails', async () => {
+  const logged: { message: string; error: unknown }[] = [];
+  const server = await createTestServer(
+    { logger: { info() {}, warn() {}, error: (message, error) => { logged.push({ message, error }); } } },
+    { gameStatsRepository: {
+      record: async () => { throw new Error('stats storage offline'); },
+      summary: async () => ({ total: { games: 0, wins: 0 }, byAlignment: {}, byRole: [] }),
+    } },
+  );
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  cleanup.push(() => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const wsUrl = origin.replace('http:', 'ws:') + '/ws';
+  const peers: BrowserPeer[] = [];
+  cleanup.push(async () => { for (const peer of peers) peer.close(); });
+  const cookies: string[] = [];
+  let roomId = '';
+  for (const username of ['traveler', 'player1', 'player2', 'player3', 'player4', 'player5']) {
+    const login = await fetch(origin + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: PASSWORD, ...captchaInput(server) }) });
+    expect(login.status).toBe(200);
+    const cookie = login.headers.get('set-cookie')!.split(';')[0]!; cookies.push(cookie);
+    if (!roomId) {
+      const room = await fetch(origin + '/api/rooms', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ title: '统计故障', seatCount: 5, roomKey: ROOM_KEY }) });
+      roomId = ((await room.json()) as { id: string }).id;
+    } else await fetch(`${origin}/api/rooms/${roomId}/join`, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ roomKey: ROOM_KEY }) });
+    const socket = new WebSocket(wsUrl, { headers: { Cookie: cookie, Origin: origin } });
+    await once(socket, 'open');
+    const peer = new BrowserPeer(socket); peers.push(peer);
+    expect((await peer.request('session.get', { roomId })).ok).toBe(true);
+    if (peers.length > 1) expect((await peer.request('room.sit', { roomId, seat: peers.length - 1 })).ok).toBe(true);
+  }
+  const host = peers[0]!;
+  const players = peers.slice(1);
+  for (const [index, role] of ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].entries()) {
+    expect((await host.request('room.presetRole', { roomId, seat: index + 1, role })).ok).toBe(true);
+  }
+  expect((await host.request('game.start', { roomId })).ok).toBe(true);
+
+  const answerDecision = async (decision: DecisionDto) => {
+    let answer: unknown;
+    if (decision.type === 'bluffs') answer = decision.roles.slice(0, 3);
+    else if (decision.type === 'pairInformation') {
+      const pair = decision.pairs[0];
+      answer = pair ? { type: 'twoPlayersOneRole', players: [{ seat: pair.first }, { seat: pair.second }], role: pair.roles[0] }
+        : { type: decision.noneType };
+    } else if (decision.type === 'choosePlayer') answer = [{ seat: 1 }];
+    else throw new Error(`Unsupported live decision ${decision.type}`);
+    const owner = decision.ownerSeat === undefined ? host : players[decision.ownerSeat - 1]!;
+    expect((await owner.request('decision.answer', { roomId, decisionId: decision.id, answer })).ok).toBe(true);
+  };
+  for (let guard = 0; guard < 40; guard++) {
+    const current = await host.request('session.get', { roomId });
+    if (!current.ok || !('game' in current.result)) throw new Error('Missing first-night snapshot');
+    const game = current.result.game!;
+    if (!game.busy && game.decisions.length === 0 && game.lifecycle === 'running') break;
+    if (game.decisions.length === 0) { await new Promise(resolve => setTimeout(resolve, 10)); continue; }
+    await answerDecision(game.decisions[0]!);
+    if (guard === 39) throw new Error('First night did not finish');
+  }
+
+  expect((await host.request('game.command', {
+    roomId, command: { type: 'forceEnd', winner: 'good', reason: '统计存储故障' },
+  })).ok).toBe(true);
+  const finished = await host.snapshot(snapshot => snapshot.room.status === 'finished', 'finished despite stats failure');
+  expect(finished.game!.lifecycle).toBe('ended');
+  await expect.poll(() => logged.length).toBe(1);
+  expect(logged[0]!.message).toBe(`game stats write failed (game ${finished.game!.id})`);
+  await expect.poll(() => host.failures.length).toBe(0);
+  const player1Id = ((await (await fetch(origin + '/api/auth/me', { headers: { Cookie: cookies[1]! } })).json()) as { id: string }).id;
+  const stats = await fetch(`${origin}/api/accounts/${player1Id}/stats`, { headers: { Cookie: cookies[1]! } });
+  expect(await stats.json()).toMatchObject({ total: { games: 0, wins: 0 } });
+}, 30_000);
 
 async function preparedRoom(options: Parameters<typeof createTestServer>[0] = {}) {
   const server = await createTestServer(options);

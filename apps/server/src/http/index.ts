@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { publicError, sameOrigin, type AccountEvent, type Application } from '@ticktale/communication';
-import type { AccountAdministrationService, AccountService, FriendsService, SessionService } from '@ticktale/accounts';
+import type { AccountAdministrationService, AccountService, FriendsService, GameStatsService, SessionService } from '@ticktale/accounts';
 import { publicAccountProfile } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import type { RoomAdministration } from '@ticktale/room';
@@ -10,7 +10,7 @@ import {
   accountProfileSchema, captchaChallengeSchema, currentAccountResponseSchema, loginRequestSchema,
   loginResponseSchema, logoutResponseSchema, registerRequestSchema, registerResponseSchema,
   publicAccountProfileResponseSchema, updateAvatarRequestSchema, updateDisplayNameRequestSchema,
-  updateProfileHiddenRequestSchema,
+  updateProfileHiddenRequestSchema, accountStatsSchema,
   friendSearchRequestSchema, friendSearchResponseSchema, friendListResponseSchema, friendRequestListResponseSchema,
   friendRequestCountResponseSchema,
   sendFriendRequestSchema, sendFriendRequestResponseSchema, acceptFriendResponseSchema, friendRequestResolvedResponseSchema,
@@ -53,6 +53,7 @@ export interface HttpDependencies extends HttpConfig {
   readonly accounts: AccountService;
   readonly sessions: SessionService;
   readonly friends: FriendsService;
+  readonly gameStats: GameStatsService;
   readonly administration: AccountAdministrationService;
   /** 房间运行时未装配时，后台房间接口返回 404。 */
   readonly roomAdministration?: RoomAdministration;
@@ -146,6 +147,20 @@ async function handle(
     if (method === 'GET' && path === '/api/auth/me') {
       const profile = await authenticate(req, deps);
       sendJson(res, 200, currentAccountResponseSchema.parse(profile));
+      return;
+    }
+
+    const statsMatch = /^\/api\/accounts\/([^/]+)\/stats$/.exec(path);
+    if (method === 'GET' && statsMatch) {
+      const viewer = await authenticate(req, deps);
+      const targetId = pathIdentifier(statsMatch[1]!) as AccountId;
+      const target = await deps.accounts.getPublicProfile(targetId);
+      if (!target) throw new HttpError(404, 'account-not-found', 'account not found');
+      // profileHidden 隐藏对局记录与统计；本人仍可查看自己的数据。
+      if (target.recordsHidden && target.profile.id !== viewer.id) {
+        throw new HttpError(403, 'forbidden', 'stats are hidden');
+      }
+      sendJson(res, 200, accountStatsSchema.parse(await deps.gameStats.getStats(target.profile.id)));
       return;
     }
 

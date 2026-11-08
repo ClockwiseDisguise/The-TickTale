@@ -30,7 +30,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 `@ticktale/protocol` v3 统一账号、验证码、准备、房间与游戏契约。HTTP/Cookie 和 WebSocket 使用同一个服务端及 RoomManager，角色候选、就绪状态、私密信息、投票与阶段期限均以授权服务器快照为准。
 
-浏览器不导入 `core` 或测试夹具，不模拟账号、分配规则或游戏效果。战绩/统计、聊天、邮件验证及未注册角色能力没有对应服务；静态美术不代表规则已实现。头像裁剪/图片预览、Vite preview、Live2D 资产保留，不构成业务模式。前端测试只记录命令并接收指定快照。
+浏览器不导入 `core` 或测试夹具，不模拟账号、分配规则或游戏效果。战绩/统计后端已提供 `GET /api/accounts/:accountId/stats`（前端接入待完成），聊天、邮件验证及未注册角色能力仍没有对应服务；静态美术不代表规则已实现。头像裁剪/图片预览、Vite preview、Live2D 资产保留，不构成业务模式。前端测试只记录命令并接收指定快照。
 
 ## 冲突处理
 

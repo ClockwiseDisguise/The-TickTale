@@ -148,6 +148,12 @@ describe('account service', () => {
       profile: { id: profile.id, username: 'alice', displayName: '爱丽丝', avatar: null, createdAt: 1000 },
       recordsHidden: false,
     });
+    expect(await kit.accounts.getPublicProfileByUsername(' ALICE ')).toEqual({
+      profile: { id: profile.id, username: 'alice', displayName: '爱丽丝', avatar: null, createdAt: 1000 },
+      recordsHidden: false,
+    });
+    expect(await kit.accounts.getPublicProfileByUsername('missing')).toBeUndefined();
+    await expect(kit.accounts.getPublicProfileByUsername('no!')).rejects.toMatchObject({ code: 'invalid-username' });
     const hidden = await kit.accounts.updateProfileHidden(profile.id, true);
     expect(hidden).toMatchObject({ displayName: '爱丽丝', avatar: null, profileHidden: true });
     expect(await kit.accounts.getProfile(profile.id)).toMatchObject({ displayName: '爱丽丝', profileHidden: true });
@@ -155,6 +161,7 @@ describe('account service', () => {
       profile: { id: profile.id, displayName: '爱丽丝', avatar: null },
       recordsHidden: true,
     });
+    expect((await kit.accounts.getPublicProfileByUsername('alice'))?.recordsHidden).toBe(true);
     const restored = await kit.accounts.updateProfileHidden(profile.id, false);
     expect(restored.profileHidden).toBe(false);
     expect(await kit.accounts.getPublicProfile(profile.id)).toMatchObject({ recordsHidden: false });

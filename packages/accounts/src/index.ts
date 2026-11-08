@@ -37,3 +37,8 @@ export type {
 } from './friends/ports.js';
 export { createFriendsService, FRIEND_SEARCH_LIMIT } from './friends/friends-service.js';
 export type { FriendsService, FriendsServiceDeps } from './friends/friends-service.js';
+export { createGameStatsService } from './stats/game-stats.js';
+export type {
+  AccountStats, GamePlayerResult, GameResult, GameStatsCount, GameStatsRepository,
+  GameStatsService, GameStatsSummary,
+} from './stats/game-stats.js';

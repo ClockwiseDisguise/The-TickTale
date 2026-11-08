@@ -12,6 +12,7 @@ import { createRandomSource } from './random.js';
 import { createStorytellerBridge } from './application/services/storyteller-bridge.js';
 import { createFriendInvitationService } from './application/services/friend-invitations.js';
 import type { AccountServices } from './composition/services.js';
+import { consoleLogger, type Logger } from './logger.js';
 
 export interface ApplicationOptions {
   readonly now?: () => number;
@@ -19,10 +20,12 @@ export interface ApplicationOptions {
   readonly storyteller?: (roomId: string) => Storyteller;
   readonly registry?: CharacterRegistry;
   readonly createGateway?: () => DecisionGateway;
+  readonly logger?: Logger;
 }
 export function createApplication(services: AccountServices, cookieName: string, options: ApplicationOptions = {}) {
   const now = options.now ?? Date.now;
   const registry = options.registry ?? createOfficialRegistry();
+  const logger = options.logger ?? consoleLogger;
   const listeners = new Set<(roomId: string) => void>();
   const failures = new Set<(failure: OperationFailure) => void>();
   const accountEvents = new Set<(event: AccountEvent) => void>();
@@ -38,6 +41,19 @@ export function createApplication(services: AccountServices, cookieName: string,
     random: options.random ?? createRandomSource(), gameId: () => randomUUID() as GameId,
     onChange: notify, createGateway: options.createGateway,
     decideStoryteller: id => { const provider = options.storyteller?.(id); return provider ? createStorytellerBridge(provider) : undefined; },
+    // 战绩是终局提交后的副作用：写入失败只留日志，不能让已结束的对局命令报错。
+    onGameFinished: async result => {
+      try {
+        await services.gameStats.recordGame({
+          gameId: result.gameId,
+          winner: result.winner,
+          endedAt: result.endedAt,
+          players: result.players.map(({ accountId, role, alignment, won }) => ({ accountId, role, alignment, won })),
+        });
+      } catch (error) {
+        logger.error(`game stats write failed (game ${result.gameId})`, error);
+      }
+    },
   });
   const invitations = createFriendInvitationService({
     accounts: services.accounts,

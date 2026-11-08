@@ -7,7 +7,7 @@ import {
   createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager,
 } from '../src/index.js';
 import type {
-  RoomActor, RoomGameCommand, RoomManager, RoomManagerDeps, RoomRepository, RoomScript,
+  FinishedGame, RoomActor, RoomGameCommand, RoomManager, RoomManagerDeps, RoomRepository, RoomScript,
 } from '../src/index.js';
 import {
   createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher, TEST_SCRIPT,
@@ -762,6 +762,60 @@ describe('room preparation and game start', () => {
     await expect(manager.startGame(roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'game-ended' });
     expect(await manager.list(bob.accountId)).toEqual([]);
+  });
+
+  it('reports each seated account with its true role, alignment and result when the game ends', async () => {
+    const finished: FinishedGame[] = [];
+    const { manager, roomId } = await prepare({
+      presets: START_ROLES,
+      deps: { onGameFinished: result => { finished.push(result); } },
+    });
+    const started = await manager.startGame(roomId, host.accountId).completed;
+    await manager.dispatch(roomId, host.accountId, {
+      type: 'forceEnd', winner: 'good', reason: '测试终局',
+    }).completed;
+
+    expect(finished).toEqual([{
+      gameId: started.gameId,
+      winner: 'good',
+      reason: '测试终局',
+      endedAt: 1000,
+      players: [
+        { accountId: bob.accountId, seat: 1, role: 'washerwoman', alignment: 'good', won: true },
+        { accountId: charlie.accountId, seat: 2, role: 'librarian', alignment: 'good', won: true },
+        { accountId: dave.accountId, seat: 3, role: 'investigator', alignment: 'good', won: true },
+        { accountId: eve.accountId, seat: 4, role: 'poisoner', alignment: 'evil', won: false },
+        { accountId: frank.accountId, seat: 5, role: 'imp', alignment: 'evil', won: false },
+      ],
+    }]);
+  });
+
+  it('keeps the room finished and does not retry when the completion callback rejects', async () => {
+    const failure = new Error('stats store unavailable');
+    const attempts: FinishedGame[] = [];
+    const { manager, roomId } = await prepare({
+      presets: START_ROLES,
+      deps: {
+        onGameFinished: async result => {
+          attempts.push(result);
+          throw failure;
+        },
+      },
+    });
+    await manager.startGame(roomId, host.accountId).completed;
+
+    await expect(manager.dispatch(roomId, host.accountId, {
+      type: 'forceEnd', winner: 'good', reason: '测试终局',
+    }).completed).rejects.toBe(failure);
+
+    // 房间在回调之前以 CAS 提交为 finished；回调失败只把本次操作上报为失败，不回滚房间。
+    expect((await manager.get(roomId, host.accountId)).status).toBe('finished');
+    expect(attempts).toHaveLength(1);
+
+    // 没有自动补写或对账入口：已结束房间拒绝后续命令，回调不会再次触发。
+    await expect(manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed)
+      .rejects.toMatchObject({ code: 'game-ended' });
+    expect(attempts).toHaveLength(1);
   });
 
   it('derives the engine actor from room authority instead of client input', async () => {

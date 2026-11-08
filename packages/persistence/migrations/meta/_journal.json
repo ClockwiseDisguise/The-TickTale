@@ -43,6 +43,13 @@
       "when": 1794110690292,
       "tag": "0005_shocking_frightful_four",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794140672942,
+      "tag": "0006_amusing_shadow_king",
+      "breakpoints": true
     }
   ]
 }

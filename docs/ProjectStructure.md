@@ -393,6 +393,8 @@ packages/accounts/
 │  │  ├─ display-name.ts
 │  │  ├─ avatar.ts                 # 头像 Data URL 类型、2MB 上限与文件头校验
 │  │  └─ account-status.ts         # 规划：更细的状态策略；当前 active / disabled
+│  ├─ stats/
+│  │  └─ game-stats.ts             # 终局战绩端口、计数聚合与聚合视图
 │  ├─ ports.ts                     # AccountRepository、SessionStore 等
 │  ├─ time.ts                      # 注入时钟的毫秒值校验
 │  └─ errors.ts
@@ -414,6 +416,7 @@ packages/accounts/
 - **密码**：`createPasswordHasher` 使用 Argon2id（v19、19 MiB、2 次迭代、并行度 1），随机盐交给库生成。查无用户名仍做一次密码散列；未知用户名、错误密码、账号停用统一为 `invalid-credentials`。损坏摘要、数据库不可用等基础设施错误原样上抛，不当作用户输错密码。
 - **会话**：`createSessionService` 提供 `create` / `resolve` / `revoke`。令牌用 32 字节密码学随机数生成，存储只持有 SHA-256 摘要；默认七天绝对过期，宿主可配置，读取不续期。到达过期时间即失效；读取存储结束后再检查时钟，I/O 跨过到期边界也不放行。退出只撤销当前令牌且幂等。每次解析都重读账号，账号停用/删除则当前会话失效并清理。
 - **管理**：`createAccountAdministrationService` 提供 `disable(accountId)` / `disableByUsername` / `enable` / `setRoleByUsername` / `list`，先把账号置为 disabled 时还会删除其收发双向的待处理好友申请；重复调用幂等，账号不存在抛 `account-not-found`。角色为 `user | admin`，注册默认 `user`，只能由运维命令 `pnpm account:role` 修改；`SessionService.resolve` 每次重读账号，角色变更在下一次请求生效。账号列表按 `createdAt DESC, id ASC` 分页，支持用户名/邮箱前缀与昵称包含筛选。`disable` 由 `pnpm account:disable` 与管理员 HTTP 接口共同调用；好友关系保留，仍按 `FriendList` 的既有口径计入 `total`。计数端点 `countIncomingRequests` 与申请列表共用同一可见性判断，停用账号不再产生红点。
+- **战绩**：`createGameStatsService` 提供 `recordGame` / `getStats`。`GameStatsRepository` 按 `(accountId, gameId)` 幂等写入每名入座玩家的真实角色、终局阵营与胜负；服务层负责空维度补 0 与 `byRole` 排序，对外只返回 `games` / `wins` 计数。`AccountService.getPublicProfile` 按账号 id 返回主页视图，统计接口与公开主页共用。
 - **原子写入契约**：`AccountRepository.insert` 必须原子保证规范化用户名与邮箱唯一，冲突返回 `'username-taken'` / `'email-taken'`（两者同时冲突优先报用户名）、撞 id 或存储失败抛错；不能用先查再写代替唯一约束。`updateDisplayName` / `updateAvatar` / `updateProfileHidden` 只更新 active 账号的对应字段，`disable` 只改状态且幂等；都不能整条覆盖，以免抹掉并发的资料或状态变更。`FriendRepository.deleteRequestsFor` 必须在同一次写入中删除该账号收发的全部待处理申请。`SessionStore.insert` 原子判重摘要，重复不得覆盖旧会话。读写值均是快照，具体数据库/Redis 实现在 `persistence`。
 
 宿主组装示例（`repository` / `store` 由 persistence 适配器提供）：
@@ -538,11 +541,13 @@ packages/persistence/
 │  ├─ config.ts
 │  ├─ postgres/
 │  │  ├─ client.ts
-│  │  ├─ schema/                   # accounts、rooms、games、scripts、events、snapshots
+│  │  ├─ schema/                   # accounts、friends、game-results；rooms、games、scripts、events、snapshots 为规划
 │  │  ├─ repositories/
 │  │  │  ├─ account-repository.ts
-│  │  │  ├─ room-repository.ts
-│  │  │  └─ history-repository.ts
+│  │  │  ├─ friend-repository.ts
+│  │  │  ├─ game-stats-repository.ts
+│  │  │  ├─ room-repository.ts     # 规划：房间持久化尚未接入
+│  │  │  └─ history-repository.ts  # 规划：对局历史尚未接入
 │  │  └─ unit-of-work.ts
 │  ├─ redis/
 │  │  ├─ client.ts
@@ -557,6 +562,8 @@ packages/persistence/
 ```
 
 **账号持久化首轮（已实现）**：`@ticktale/persistence` 实现 accounts 的两个端口。`createPostgresAccountRepository` 使用 Drizzle/node-postgres；用户名或邮箱唯一冲突且 id 未占用时返回 `'username-taken'` / `'email-taken'`，主键冲突与连接错误上抛。昵称与头像更新各在一条 `UPDATE ... WHERE status = 'active' RETURNING ...` 中完成，不覆盖其他字段。SQL 迁移与 Drizzle 元数据位于 `migrations/`，`migratePostgresDatabase` 是显式部署步骤，不在请求期间偷偷迁移；邮箱列由 `0001_account_email` 引入，头像列由 `0002_account_avatar` 引入并由检查约束兜底 Data URL 形状与长度。
+
+**终局战绩（已实现）**：迁移 `0006_amusing_shadow_king` 新增 `account_game_results`，主键 `(account_id, game_id)`，列为真实角色、终局阵营、胜负与结束时间，并带角色非空、阵营枚举与时间范围检查。`createPostgresGameStatsRepository` 以 `ON CONFLICT DO NOTHING` 幂等写入，读取时用三条聚合查询给出总数、按阵营与按角色的计数（`count(*) filter (where won)` 显式 `::int`，避免 PGlite/node-postgres 回流字符串）；`createInMemoryGameStatsRepository` 保持同一主键语义。胜率不在库里预计算，也不由接口返回，由前端按 `wins / games` 换算；服务层只补空维度。账号停用不清除历史战绩，只是无法再通过公开主页读取；`profileHidden` 只影响他人可见性。
 
 内存适配器 `createInMemoryAccountRepository` / `createInMemorySessionStore` 与数据库适配器遵守同一端口契约：读写复制快照、用户名、邮箱与令牌摘要原子判重、撞 id 抛错。它们只服务单进程开发与测试，重启即丢数据，不提供多节点一致性。
 
@@ -649,9 +656,9 @@ apps/server/
    └─ contract/                    # 协议 schema 兼容性
 ```
 
-**统一组合根（已实现）**：`apps/server` 装配现有领域能力，不重新实现账号规则。默认 `TICKTALE_STORAGE=pglite` 使用仓库 `.data/ticktale` 持久账号目录；不设置或留空目录仍使用该默认值，会话在内存，启动自动迁移。显式 `memory` 为临时账号/会话适配器；`database` 使用 PostgreSQL 账号仓库与 Redis 会话存储，并要求 `DATABASE_URL` 和 `REDIS_URL`，仅在 `TICKTALE_MIGRATE_ON_START=true` 时启动迁移。所有选择都由同一 HTTP/WS 服务使用；房间、准备、游戏、待决策和日志均不跨服务进程重启保留。账号 CLI、环境变量加载和本地数据库独占要求见 Runtime。
+**统一组合根（已实现）**：`apps/server` 装配现有领域能力，不重新实现账号规则。默认 `TICKTALE_STORAGE=pglite` 使用仓库 `.data/ticktale` 持久账号目录；不设置或留空目录仍使用该默认值，会话在内存，启动自动迁移。显式 `memory` 为临时账号/会话适配器；`database` 使用 PostgreSQL 账号仓库与 Redis 会话存储，并要求 `DATABASE_URL` 和 `REDIS_URL`，仅在 `TICKTALE_MIGRATE_ON_START=true` 时启动迁移。所有选择都由同一 HTTP/WS 服务使用；房间、准备、进行中对局、待决策和日志均不跨服务进程重启保留，已结束对局的胜率战绩随账号存储持久化。账号 CLI、环境变量加载和本地数据库独占要求见 Runtime。
 
-- **路由**：`GET /api/config` 返回注册开关（默认关闭）；`GET /api/auth/captcha`（返回 `{ id, image, expiresAt }`，`image` 为服务端生成的 SVG Data URL）、`POST /api/auth/register`（字段为 username / email / displayName / password / captchaId / captcha）、`POST /api/auth/login`（username / password / captchaId / captcha）、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`POST /api/accounts/me/avatar`、`GET /api/health`；好友使用 `/api/friends` 与子路径（搜索、申请列表、与列表同口径的计数、邀请），契约见[通信指南](./CommunicationAndStorytellerDevelopment.md#好友接口与账号级事件)。管理员接口为 `GET /api/admin/accounts`、`PATCH /api/admin/accounts/:id/status`、`GET /api/admin/rooms`、`POST /api/admin/rooms/:id/close`，要求会话账号 `role=admin`，按账号限流（`TICKTALE_ADMIN_RATE_LIMIT`，默认 60/分钟）；`GET /api/admin/rooms` 只列出仓库中仍存在的房间（已解散房间不再出现），`POST .../close` 为跳过房主与会话检查的强制解散：按版本 CAS 删除记录、放弃未决决策，成功响应返回一份 `closed` 投影，重复关闭或房号不存在返回 404 `room-not-found`。操作者身份只来自会话，管理投影不含密码摘要或房间密钥摘要。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。头像接口接收 `{ avatar: Data URL }`，使用独立的 `TICKTALE_AVATAR_BODY_LIMIT_BYTES`（默认 3MB）并在认证后限流；解码后的 2MB 上限由 accounts 裁定。
+- **路由**：`GET /api/config` 返回注册开关（默认关闭）；`GET /api/auth/captcha`（返回 `{ id, image, expiresAt }`，`image` 为服务端生成的 SVG Data URL）、`POST /api/auth/register`（字段为 username / email / displayName / password / captchaId / captcha）、`POST /api/auth/login`（username / password / captchaId / captcha）、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`POST /api/accounts/me/avatar`、`PATCH /api/accounts/me/profile-visibility`、`GET /api/accounts/:accountId/stats`（按账号 id 返回战绩计数，需登录；目标账号 `profileHidden` 时对他人返回 `403`）、`GET /api/health`；好友使用 `/api/friends` 与子路径（搜索、申请列表、与列表同口径的计数、邀请），契约见[通信指南](./CommunicationAndStorytellerDevelopment.md#好友接口与账号级事件)。管理员接口为 `GET /api/admin/accounts`、`PATCH /api/admin/accounts/:id/status`、`GET /api/admin/rooms`、`POST /api/admin/rooms/:id/close`，要求会话账号 `role=admin`，按账号限流（`TICKTALE_ADMIN_RATE_LIMIT`，默认 60/分钟）；`GET /api/admin/rooms` 只列出仓库中仍存在的房间（已解散房间不再出现），`POST .../close` 为跳过房主与会话检查的强制解散：按版本 CAS 删除记录、放弃未决决策，成功响应返回一份 `closed` 投影，重复关闭或房号不存在返回 404 `room-not-found`。操作者身份只来自会话，管理投影不含密码摘要或房间密钥摘要。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。头像接口接收 `{ avatar: Data URL }`，使用独立的 `TICKTALE_AVATAR_BODY_LIMIT_BYTES`（默认 3MB）并在认证后限流；解码后的 2MB 上限由 accounts 裁定。
 - **会话**：登录令牌只写 HttpOnly / SameSite=Lax Cookie（`TICKTALE_SECURE_COOKIES=true` 时加 Secure），JSON 只返回 profile 与 expiresAt；登出按当前令牌撤销并清 Cookie，重复登出幂等。账号 id 只来自会话解析，不接受客户端传入。
 - **验证码**：`src/captcha/captcha-service.ts` 在进程内存签发 5 位、不区分大小写、5 分钟有效的一次性挑战，错误答案同样消耗挑战；`captcha-image.ts` 把明文渲染成 SVG Data URL，响应只返回挑战 id、图片与过期时间。登录/注册在校验账号之前消费挑战，失败返回 `captcha-invalid` / `captcha-expired`。挑战不落库，多实例部署需改为共享存储。
 - **宿主边界**：JSON 请求体上限、验证码签发与登录/注册的每 IP 固定窗口限流（单进程内存计数，多实例需网关或 Redis 全局限流）、精确 Origin 白名单 CORS（允许携带 Cookie），以及 `nosniff` / `no-referrer` / `no-store` 响应头。领域错误按 `AccountError.code` 映射为协议稳定错误码；未知异常只回 `internal-error`，不泄漏 SQL、堆栈或凭据。
@@ -841,7 +848,7 @@ main 推送（合并后）：
 **已知缺陷 / 待办**
 
 - **进行中解散没有胜负语义**：`room.close` 在 `starting` / `running` 时仍被拒绝（当前复用 `room-closed` 错误码，语义上应为 `room-started`）。胜负只能来自引擎终局或说书人 `forceEnd`（必须显式给出胜方与原因）；解散只清场，不判定也不记录胜负。唯一“无胜负关闭”是 `lifecycle === 'failed'` 的异常对局：它被投影为 `finished`，允许解散，但 `verdict` 为 `null`。
-- **live 模式不落战绩**：`recordDemoMatch` 只被本地 `GameRoom` 调用，联机对局无论正常结束还是解散都不会写入比赛记录；胜负仅存在于本局投影与日志，房间关闭后随进程内状态丢弃。
+- **live 模式不落战绩**：`recordDemoMatch` 只被本地 `GameRoom` 调用，联机对局无论正常结束还是解散都不会写入比赛记录；胜负仅存在于本局投影与日志，房间关闭后随进程内状态丢弃。（2026-11-08 起终局战绩已落账号存储，见文末「2026-11-08 终局战绩与胜率统计」；解散与异常失败局仍不记录。）
 - **`room.removed` 不带原因**：被踢、主动离开与房间解散无法区分，前端统一静默回到大厅。
 - **服务端新行为缺测试**：`application.ts` 的终局后解散分支、`ws.ts` 的 `room.removed` 广播均无用例；协议层也缺 `removalEventSchema` 的往返测试。现有测试只覆盖前端消费与 `not-member` 恢复。
 - **`PROTOCOL_VERSION` 仍为 2**：旧缓存前端无法解析新增事件，会提示“消息格式不兼容”；联机前后端必须同版本发布。
@@ -878,5 +885,21 @@ main 推送（合并后）：
 
 **已知限制**
 
-- 联机服务没有对局历史查询接口，个人主页无法展示真实联机记录；占位 UI 不伪造数据（与「live 模式不落战绩」一致）。
+- 联机服务没有对局历史查询接口，个人主页无法展示真实联机记录；占位 UI 不伪造数据。胜率统计已由 2026-11-08 的终局战绩账本提供（见文末），前端接入仍待完成。
 - 联机 demo 的昵称和头像写入进程内存账号仓库，服务重启后回归种子资料。正式账号服务（`apps/server/src/main.ts`）可用 `TICKTALE_STORAGE=pglite` 与 `TICKTALE_PGLITE_DATA_DIR` 持久化资料；该配置不作用于 `pnpm dev:demo` 的 live 宿主。
+
+### 2026-11-08 终局战绩与胜率统计
+
+**改动**
+
+- **终局回调**：`RoomManagerDeps.onGameFinished` 在房间提交 `finished`、发出通知之后触发，携带 `gameId`、胜方、原因、结束时间与每名入座玩家的 `(accountId, seat, role, alignment, won)`。角色与阵营取 `session.state.players` 的真实值（酒鬼的伪装身份不进入统计），胜负按终局阵营判定；座位只用于把引擎玩家关联回房间成员，不进入统计。配置了回调时，`status = 'ended'` 却没有 `verdict` 的终局抛 `invalid-game`。宿主在 `apps/server/src/application.ts` 把回调组装为账号战绩写入。
+- **账号域**：`packages/accounts/src/stats/game-stats.ts` 新增 `GameStatsService` / `GameStatsRepository` 端口；仓库只负责存取与分组，空维度补 0 与 `byRole` 排序归服务层，接口只返回原始计数（`games` / `wins`），胜率由前端换算。`AccountService.getPublicProfile` 按账号 id 返回主页视图。
+- **持久化**：迁移 `0006_amusing_shadow_king` 新增 `account_game_results`，主键 `(account_id, game_id)`；PostgreSQL 实现以 `ON CONFLICT DO NOTHING` 幂等写入，内存实现按同一键去重。跨局聚合、重复写、空账号补 0 由同一组断言同时覆盖两种实现。
+- **协议与接口**：`packages/protocol/src/dto/stats.ts` 新增 `accountStatsSchema`（严格对象，只有 `games` / `wins` 计数）；`GET /api/accounts/:accountId/stats` 需登录，目标账号 `profileHidden` 时对他人返回 `403`、本人仍可见，查无账号返回 `404`。前端接入列为 `docs/FrontendTodoList.md` 的待办。
+- **测试**：服务端 HTTP 测试覆盖空统计、按账号 id 读取、本人/他人可见性、隐藏与未登录；集成测试在真实终局后读取到正确的总场次、阵营与角色计数。
+
+**已知限制**
+
+- 战绩写入在房间写者内同步等待，但宿主把它当作终局提交后的副作用：写入失败只记录 `game stats write failed (game <id>)` 日志，不再让已结束的对局命令报错。房间此时已是 `finished`，没有自动补写或对账入口；幂等键只保证重复写入不重复计数。
+- 通知先于战绩写入，客户端看到 `finished` 快照时统计可能尚未可读（最终一致）。
+- 只统计自然终局与 `forceEnd`；解散、异常失败局与历史遗留对局没有战绩。

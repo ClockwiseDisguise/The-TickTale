@@ -47,6 +47,8 @@ export interface AccountService {
    * 昵称、头像等基本信息仍对他人可见。
    */
   getPublicProfile(id: AccountId): Promise<PublicProfileView | undefined>;
+  /** 按用户名读取同一种主页视图；用户名格式不合法时抛 invalid-username。 */
+  getPublicProfileByUsername(username: string): Promise<PublicProfileView | undefined>;
   updateDisplayName(id: AccountId, displayName: string): Promise<AccountProfile>;
   /** 头像以规范化 Data URL 保存；校验失败抛 invalid-avatar。 */
   updateAvatar(id: AccountId, avatar: string): Promise<AccountProfile>;
@@ -117,10 +119,11 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     },
 
     async getPublicProfile(id) {
-      const account = await deps.repository.findById(id);
-      return account?.status === 'active'
-        ? { profile: publicAccountProfile(account), recordsHidden: account.profileHidden }
-        : undefined;
+      return publicProfileView(await deps.repository.findById(id));
+    },
+
+    async getPublicProfileByUsername(username) {
+      return publicProfileView(await deps.repository.findByUsername(normalizeUsername(username)));
     },
 
     async updateDisplayName(id, displayName) {
@@ -147,4 +150,10 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
 
 function invalidCredentials(): AccountError {
   return new AccountError('invalid-credentials', 'invalid credentials');
+}
+
+function publicProfileView(account: Account | undefined): PublicProfileView | undefined {
+  return account?.status === 'active'
+    ? { profile: publicAccountProfile(account), recordsHidden: account.profileHidden }
+    : undefined;
 }

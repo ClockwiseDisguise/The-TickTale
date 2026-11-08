@@ -25,7 +25,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   let unmount: (() => void) | undefined;
   let server: ApplicationServer | undefined;
   try {
-    runtime = createApplication(container, config.cookieName, options);
+    runtime = createApplication(container, config.cookieName, { ...options, logger });
     const handler = createHttpHandler({ ...config, ...container, application: runtime.application,
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
