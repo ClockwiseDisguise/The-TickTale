@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { createInMemoryAccountRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHttpHandler } from '../src/http/index.js';
 import type { HttpConfig } from '../src/http/index.js';
@@ -31,6 +31,7 @@ async function startServer(
 ): Promise<TestServer> {
   const services = createAccountServices(
     createInMemoryAccountRepository(),
+    createInMemoryFriendRepository(),
     createInMemorySessionStore(),
     { sessionTtlMs: 7 * 24 * 60 * 60 * 1000 },
   );
@@ -44,6 +45,7 @@ async function startServer(
     bodyLimitBytes: 16 * 1024,
     avatarBodyLimitBytes: 3 * 1024 * 1024,
     authRateLimit: { max: 1_000, windowMs: 60_000 },
+    friendsRateLimit: { max: 1_000, windowMs: 60_000 },
     ...overrides,
     ...services,
     captcha,
@@ -306,7 +308,7 @@ describe('account HTTP API', () => {
     expect((await read<AccountBody>(current)).avatar).toBe(PNG_AVATAR);
   });
 
-  it('shows a public profile to other accounts and hides it on request', async () => {
+  it('shows a public profile to other accounts and hides only its match records on request', async () => {
     const server = await startServer();
     const alice = await read<AccountBody>(await register(server, 'alice'));
     await register(server, 'bob');
@@ -319,8 +321,9 @@ describe('account HTTP API', () => {
 
     const visible = await fetch(profilePath, { headers: { cookie: bobCookie } });
     expect(visible.status).toBe(200);
-    expect(await read<{ visible: boolean; profile?: unknown }>(visible)).toEqual({
+    expect(await read<{ visible: boolean; recordsHidden?: boolean; profile?: unknown }>(visible)).toEqual({
       visible: true,
+      recordsHidden: false,
       profile: { id: alice.id, username: 'alice', displayName: '爱丽丝', avatar: null, createdAt: expect.any(Number) },
     });
 
@@ -331,12 +334,17 @@ describe('account HTTP API', () => {
     });
     expect(hidden.status).toBe(200);
     expect((await read<AccountBody>(hidden)).profileHidden).toBe(true);
-    expect(await read<{ visible: boolean }>(await fetch(profilePath, { headers: { cookie: bobCookie } })))
-      .toEqual({ visible: false });
+    expect(await read<{ visible: boolean; recordsHidden?: boolean; profile?: unknown }>(await fetch(profilePath, { headers: { cookie: bobCookie } })))
+      .toMatchObject({
+        visible: true, recordsHidden: true,
+        profile: { id: alice.id, username: 'alice', displayName: '爱丽丝', avatar: null },
+      });
     expect((await read<AccountBody>(await fetch(`${server.base}/api/auth/me`, { headers: { cookie: aliceCookie } }))))
       .toMatchObject({ displayName: '爱丽丝', profileHidden: true });
     expect(await read<{ visible: boolean }>(await fetch(`${server.base}/api/accounts/missing/profile`, { headers: { cookie: bobCookie } })))
       .toEqual({ visible: false });
+    const malformed = await fetch(`${server.base}/api/accounts/%E0%A4%A/profile`, { headers: { cookie: bobCookie } });
+    expect(malformed.status).toBe(400);
 
     const extra = await fetch(`${server.base}/api/accounts/me/profile-visibility`, {
       method: 'PATCH',

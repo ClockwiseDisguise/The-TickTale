@@ -1,7 +1,7 @@
 import {
-  createInMemoryAccountRepository, createInMemorySessionStore, createPostgresAccountRepository,
-  createPostgresDatabase, createRedisClient, createRedisSessionStore, migratePostgresDatabase,
-  PostgresPool,
+  createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemorySessionStore,
+  createPostgresAccountRepository, createPostgresDatabase, createPostgresFriendRepository,
+  createRedisClient, createRedisSessionStore, migratePostgresDatabase, PostgresPool,
 } from '@ticktale/persistence';
 import type { ServerConfig, StorageKind } from '../config/env.js';
 import type { Logger } from '../logger.js';
@@ -24,6 +24,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
     return {
       ...createAccountServices(
         createInMemoryAccountRepository(),
+        createInMemoryFriendRepository(),
         createInMemorySessionStore(),
         { sessionTtlMs: config.sessionTtlMs, now: options.now },
       ),
@@ -48,6 +49,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
     return {
       ...createAccountServices(
         createPostgresAccountRepository(db),
+        createPostgresFriendRepository(db),
         createInMemorySessionStore(),
         { sessionTtlMs: config.sessionTtlMs, now: options.now },
       ),
@@ -83,6 +85,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
   return {
     ...createAccountServices(
       createPostgresAccountRepository(database),
+      createPostgresFriendRepository(database),
       createRedisSessionStore(redis, { keyPrefix: config.sessionKeyPrefix }),
       { sessionTtlMs: config.sessionTtlMs, now: options.now },
     ),

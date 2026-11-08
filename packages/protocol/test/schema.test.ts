@@ -72,12 +72,13 @@ describe('account contracts', () => {
     expect(protocol.loginResponseSchema.safeParse({ ...login, token: 'secret' }).success).toBe(false);
   });
 
-  it('projects other players without email or privacy settings and keeps hiding explicit', () => {
+  it('projects other players without email or privacy settings and keeps records visibility explicit', () => {
     const publicProfile = { id: 'account-1', username: 'alice', displayName: '爱丽丝', avatar: null, createdAt: 1000 };
-    const visible = { visible: true as const, profile: publicProfile };
+    const visible = { visible: true as const, profile: publicProfile, recordsHidden: false };
     expect(protocol.publicAccountProfileSchema.parse(publicProfile)).toEqual(publicProfile);
     expect(protocol.publicAccountProfileResponseSchema.parse(visible)).toEqual(visible);
     expect(protocol.publicAccountProfileResponseSchema.parse({ visible: false })).toEqual({ visible: false });
+    expect(protocol.publicAccountProfileResponseSchema.safeParse({ visible: true, profile: publicProfile }).success).toBe(false);
     expect(protocol.publicAccountProfileSchema.safeParse({ ...publicProfile, email: 'alice@gmail.com' }).success).toBe(false);
     expect(protocol.publicAccountProfileSchema.safeParse({ ...publicProfile, profileHidden: true }).success).toBe(false);
     expect(protocol.updateProfileHiddenRequestSchema.parse({ profileHidden: true })).toEqual({ profileHidden: true });

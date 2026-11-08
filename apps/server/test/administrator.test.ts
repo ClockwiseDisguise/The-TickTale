@@ -18,6 +18,8 @@ describe('administrator provisioning', () => {
     await expect(create(readServerConfig({ TICKTALE_STORAGE: 'memory' }), {})).rejects.toThrow(/persistent/);
     await expect(create({ ...readServerConfig({ TICKTALE_STORAGE: 'pglite' }), dataDir: undefined }, {})).rejects.toThrow(/persistent/);
     await expect(create({ ...readServerConfig({ TICKTALE_STORAGE: 'pglite' }), dataDir: 'memory://' }, {})).rejects.toThrow(/persistent/);
+    await expect(administrator.disableAccount(readServerConfig({ TICKTALE_STORAGE: 'memory' }), 'operator'))
+      .rejects.toThrow(/persistent/);
   });
   it('creates a durable account through the CLI and logs in through the unified server after process exit', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'ticktale-admin-'));
@@ -42,6 +44,36 @@ describe('administrator provisioning', () => {
         expect(response.status).toBe(200);
         expect(await response.json()).toMatchObject({ profile: { username: 'operator', email: 'operator@qq.com' } });
         expect(response.headers.get('set-cookie')).toContain('HttpOnly');
+      } finally { await server.shutdown(); }
+    } finally { await rm(dataDir, { recursive: true, force: true }); }
+  }, 60_000);
+  it('disables a durable account through the CLI so later logins are rejected', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'ticktale-disable-'));
+    const password = 'CorrectHorseBatteryStaple1';
+    const require = createRequire(import.meta.url);
+    const env = { ...process.env, TICKTALE_STORAGE: 'pglite', TICKTALE_PGLITE_DATA_DIR: dataDir };
+    try {
+      await promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/account-create.ts', import.meta.url)), '--username', 'operator', '--email', 'operator@qq.com', '--display-name', 'Operator'], {
+        env: { ...env, TICKTALE_ACCOUNT_PASSWORD: password }, windowsHide: true,
+      });
+      const disabled = await promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/account-disable.ts', import.meta.url)), '--username', 'operator'], {
+        env, windowsHide: true,
+      });
+      expect(disabled.stdout).toContain('Account disabled: operator');
+
+      const config = readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_PGLITE_DATA_DIR: dataDir });
+      const captcha = createCaptchaService();
+      const server = await createServer({ config, captcha, logger: { info() {}, warn() {}, error() {} } });
+      try {
+        await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+        const address = server.address();
+        if (!address || typeof address === 'string') throw new Error('missing address');
+        const challenge = captcha.issue();
+        const response = await fetch(`http://127.0.0.1:${address.port}/api/auth/login`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: 'operator', password, captchaId: challenge.id, captcha: challenge.code }),
+        });
+        expect(response.status).toBe(401);
       } finally { await server.shutdown(); }
     } finally { await rm(dataDir, { recursive: true, force: true }); }
   }, 60_000);

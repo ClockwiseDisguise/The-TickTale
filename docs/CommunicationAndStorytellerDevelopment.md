@@ -25,7 +25,7 @@ Web → HTTP / WebSocket → server application → RoomManager → GameSession 
 
 ## 通道与完成语义
 
-账号使用 `/api/auth/*` 和 `/api/accounts/me`；`GET /api/config` 提供注册开关。大厅使用 `/api/rooms` 与子路径。身份只从 Cookie 推导，不接受客户端声明操作者。注册、登录需一次性验证码，创建/首次加入需房间密钥；具体运行限制见 Runtime。
+账号使用 `/api/auth/*` 和 `/api/accounts/me`；`GET /api/config` 提供注册开关。大厅使用 `/api/rooms` 与子路径，好友使用 `/api/friends` 与子路径（申请、计数与邀请）。身份只从 Cookie 推导，不接受客户端声明操作者。注册、登录需一次性验证码，创建/首次加入需房间密钥；具体运行限制见 Runtime。
 
 WS `/ws` 请求形状：
 
@@ -46,6 +46,37 @@ const request: ClientRequest = {
 `{ accepted: true }` 表示受理，不能当作命令已完成。接收 `session.updated` 获取实际进度；首夜发牌前也可能已有 `starting` 对局和待决策，不能因为玩家表为空而隐藏答案入口。普通写命令串行，答案、投票和控制权切换通过受控旁路解除等待，避免排在被挂起命令之后。
 
 接受后的失败通过发起者专属 `operation.failed` 返回 `{ roomId, requestId, error }`；它没有 sequence 或 payload，不发送 ACK。其他有序事件按协议 ACK，`room.removed` 应清除房间导航并回大厅，`session-replaced` 应结束被替换会话。重连后取完整快照；当前没有按 ACK 持久化重放。稳定 requestId 防止重复写，重连后先核对状态，不能换 ID 盲目重试。
+
+## 好友接口与账号级事件
+
+好友接口都在 `/api/friends` 下，身份只从 Cookie 推导；该前缀按账号限流（`TICKTALE_FRIENDS_RATE_LIMIT`，默认 30 次/分钟），超限返回 `429` 与 `Retry-After`，未登录返回 `401`。请求与响应均使用 `@ticktale/protocol` 的严格 schema。
+
+| 方法 | 路径 | 请求 | 成功响应 |
+| --- | --- | --- | --- |
+| GET | `/api/friends` | — | `{ friends, total, limit }`，`total` 与 `limit` 同口径，均按好友关系条数计；`friends` 只含仍有效账号的资料 |
+| GET | `/api/friends/search?q=&limit=` | `q` 1–32；`limit` 1–20 | `{ results: [{ profile, relation }] }`，`relation` 为 `none` / `friend` / `incoming` / `outgoing` |
+| GET | `/api/friends/requests` | — | `{ incoming, outgoing, outgoingLimit, incomingLimit }`；只含双方都仍有效账号的申请 |
+| GET | `/api/friends/requests/count` | — | `{ incoming: number }`；与列表同一口径 |
+| POST | `/api/friends/requests` | `{ accountId, message? }` | `201 { request }` |
+| POST | `/api/friends/requests/:id/accept` | — | `{ friend }` |
+| POST | `/api/friends/requests/:id/decline` | — | `{ ok: true }` |
+| DELETE | `/api/friends/requests/:id` | — | `{ ok: true }` |
+| DELETE | `/api/friends/:accountId` | — | `{ ok: true }` |
+
+`GET /api/friends/requests/count` 是给红点用的检查点：只返回待处理的**入站**申请数，不返回申请人资料或附言，但会批量读取申请人状态，只统计双方都 active 的申请——与 `GET /api/friends/requests` 的 `incoming` 完全同口径，停用账号的申请既不出现在列表也不计入红点。账号停用命令会直接删除其双向待处理申请，因此这些申请也不会继续占用 `incomingLimit` / `outgoingLimit` 名额。当前 `incomingLimit` 为 100、`outgoingLimit` 为 20，达到上限时发送返回 `409 friend-request-limit-reached`。常见错误码：`400` 参数错误或自我申请、`404 account-not-found`、`409 already-friends` / `friend-request-exists` / `friend-request-limit-reached`；接受时另有 `404 friend-request-not-found` 与 `409 friend-limit-reached`。
+
+对局邀请同在 `/api/friends/invitations`：`GET` 列表、`POST { accountId }` 新建、`POST /:id/accept|decline`、`DELETE /:id`；只有好友可邀请，邀请 10 分钟过期，重复邀请复用原记录且不重复推送。过期邀请在下次访问（列表或任意邀请操作）时被清除，不再返回，也不会产生 `invitation.resolved` 事件；对已过期的邀请执行接受或拒绝按 `404 invitation-not-found` 处理。`invitation.resolved` 的 `status` 只有 `accepted` / `declined` / `cancelled`。
+
+账号级事件通过已有的 `/ws` 连接推送，不带 `roomId`，包括 `friend.requested`、`friend.request-resolved`、`friend.removed`、`invitation.received`、`invitation.resolved`。服务端按建连时解析的账号过滤连接，并在每次投递前复核 Cookie；离线期间不排队、不重放，恢复以 `GET /api/friends/requests` 或 `count` 的结果为准。
+
+前端接入（暂未实现）按“非实时通知”契约：
+
+- 好友搜索不做实时搜索：输入过程中不请求，只在用户显式提交（回车或点击搜索按钮）时用当前关键词请求一次；关键词未变时复用已有结果，不重复请求。
+- 不为好友通知单独保持账号级 WS，也不做后台轮询。
+- 只在自然检查点请求 `GET /api/friends/requests/count`：登录/应用启动后、从房间返回大厅时；可选的“标签页重新可见”刷新应节流到至少 60 秒一次。
+- 完整申请列表只在打开好友页时请求。
+- 房间内现有 WS 已经会收到 `friend.requested` 等账号事件，可直接更新红点或显示轻提示；重连后补一次 `count`。
+- 不要把待处理计数塞进房间快照，避免每次快照都触发一次计数查询。
 
 ## 说书人适配器
 

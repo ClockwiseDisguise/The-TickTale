@@ -23,18 +23,30 @@ it('opens the profile of another member from the room roster', () => {
   expect(view).toHaveBeenCalledWith(expect.objectContaining({ id: 'p2', name: '玩家2' }));
 });
 
-it('shows a public profile without email and falls back to a hidden notice', async () => {
-  vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/accounts/p2/profile'
-    ? new Response(JSON.stringify({ visible: true, profile: { id: 'p2', username: 'player2', displayName: '玩家2', avatar: null, createdAt: 1 } }))
-    : new Response(JSON.stringify({ visible: false }))));
+it('shows a public profile without email, keeps basic info when records are hidden, and falls back when unavailable', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path === '/api/accounts/p2/profile') {
+      return new Response(JSON.stringify({ visible: true, recordsHidden: false, profile: { id: 'p2', username: 'player2', displayName: '玩家2', avatar: null, createdAt: 1 } }));
+    }
+    if (path === '/api/accounts/private/profile') {
+      return new Response(JSON.stringify({ visible: true, recordsHidden: true, profile: { id: 'private', username: 'private', displayName: '私密玩家', avatar: null, createdAt: 1 } }));
+    }
+    return new Response(JSON.stringify({ visible: false }));
+  }));
 
   const { unmount } = render(<PlayerProfileModal accountId="p2" fallbackName="玩家2" onClose={() => {}} />);
   await screen.findByText('@player2');
   expect(screen.queryByText('player2@example.com')).toBeNull();
+  expect(screen.queryByText('该玩家已隐藏对局记录')).toBeNull();
   unmount();
 
-  render(<PlayerProfileModal accountId="hidden" fallbackName="隐身玩家" onClose={() => {}} />);
-  await screen.findByText('该玩家已隐藏个人主页');
+  const privateView = render(<PlayerProfileModal accountId="private" fallbackName="私密玩家" onClose={() => {}} />);
+  await screen.findByText('@private');
+  expect(screen.getByText('该玩家已隐藏对局记录')).toBeTruthy();
+  privateView.unmount();
+
+  render(<PlayerProfileModal accountId="missing" fallbackName="隐身玩家" onClose={() => {}} />);
+  await screen.findByText('暂时无法查看该玩家主页');
 });
 
 it('hides the own profile through the visibility switch', async () => {
@@ -44,7 +56,7 @@ it('hides the own profile through the visibility switch', async () => {
   };
   render(<ProfilePage profile={profile} transport={transport} onUpdate={onUpdate} onHome={() => {}}
     activeRoom={null} onResume={() => {}} notify={() => {}} />);
-  fireEvent.click(screen.getByRole('switch', { name: '隐藏我的个人主页' }));
+  fireEvent.click(screen.getByRole('switch', { name: '隐藏我的对局记录' }));
   await waitFor(() => expect(transport.updateProfile).toHaveBeenCalledWith(profile, { profileHidden: true }));
   expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ profileHidden: true }));
 });

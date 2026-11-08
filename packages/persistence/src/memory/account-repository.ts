@@ -20,6 +20,23 @@ export function createInMemoryAccountRepository(): AccountRepository {
       const account = id === undefined ? undefined : byId.get(id);
       return account && { ...account };
     },
+    async findMany(ids) {
+      const rows: Account[] = [];
+      for (const id of new Set(ids)) {
+        const account = byId.get(id);
+        if (account) rows.push({ ...account });
+      }
+      return rows;
+    },
+    async search(query, { excludeId, limit }) {
+      const needle = query.toLowerCase();
+      return [...byId.values()]
+        .filter((account) => account.status === 'active' && account.id !== excludeId
+          && (account.username.startsWith(needle) || account.displayName.toLowerCase().includes(needle)))
+        .sort((left, right) => left.username.localeCompare(right.username))
+        .slice(0, limit)
+        .map((account) => ({ ...account }));
+    },
     async insert(account) {
       // 撞 id 是生成器/存储故障，不能当重名吞掉；先判 id 再判用户名与邮箱。
       if (byId.has(account.id)) throw new Error('account id collision');
@@ -48,6 +65,13 @@ export function createInMemoryAccountRepository(): AccountRepository {
       const account = byId.get(id);
       if (!account || account.status !== 'active') return undefined;
       const updated: Account = { ...account, profileHidden };
+      byId.set(id, updated);
+      return { ...updated };
+    },
+    async disable(id) {
+      const account = byId.get(id);
+      if (!account) return undefined;
+      const updated: Account = { ...account, status: 'disabled' };
       byId.set(id, updated);
       return { ...updated };
     },

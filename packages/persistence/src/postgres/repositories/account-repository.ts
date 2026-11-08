@@ -1,5 +1,5 @@
 import type { AccountRepository } from '@ticktale/accounts';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, ne, or } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import * as schema from '../schema/index.js';
 
@@ -19,6 +19,20 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
     async findByUsername(username) {
       const rows = await database.select().from(table).where(eq(table.username, username)).limit(1);
       return rows[0];
+    },
+    async findMany(ids) {
+      const unique = [...new Set(ids)];
+      if (unique.length === 0) return [];
+      return database.select().from(table).where(inArray(table.id, unique));
+    },
+    async search(query, { excludeId, limit }) {
+      // 转义 LIKE 元字符，搜索词只按字面前缀/包含匹配。
+      const escaped = query.replace(/[\\%_]/g, '\\$&');
+      return database.select().from(table).where(and(
+        eq(table.status, 'active'),
+        ne(table.id, excludeId),
+        or(ilike(table.username, `${escaped}%`), ilike(table.displayName, `%${escaped}%`)),
+      )).orderBy(asc(table.username)).limit(limit);
     },
     async insert(account) {
       const rows = await database.insert(table).values(account)
@@ -49,6 +63,11 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
     async updateProfileHidden(id, profileHidden) {
       const rows = await database.update(table).set({ profileHidden })
         .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
+      return rows[0];
+    },
+    async disable(id) {
+      const rows = await database.update(table).set({ status: 'disabled' })
+        .where(eq(table.id, id)).returning();
       return rows[0];
     },
   };

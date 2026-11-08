@@ -21,6 +21,12 @@ export interface PublicAccountProfile {
   readonly createdAt: number;
 }
 
+/** 他人主页视图：基本信息始终返回；`recordsHidden` 只控制对局记录与统计。 */
+export interface PublicProfileView {
+  readonly profile: PublicAccountProfile;
+  readonly recordsHidden: boolean;
+}
+
 /** 显式挑字段，账号以后添敏感属性也不会跟着对象展开流出去。 */
 export function accountProfile(account: Account): AccountProfile {
   return {
@@ -34,7 +40,10 @@ export function accountProfile(account: Account): AccountProfile {
   };
 }
 
-export function publicAccountProfile(account: Account): PublicAccountProfile {
+/** 事件与响应共用公开投影：邮箱和隐私设置不离开账号域。 */
+export function publicAccountProfile(
+  account: Pick<Account, 'id' | 'username' | 'displayName' | 'avatar' | 'createdAt'>,
+): PublicAccountProfile {
   return {
     id: account.id,
     username: account.username,

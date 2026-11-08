@@ -27,7 +27,9 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   const now = options.now ?? Date.now;
   const ttl = options.requestTtlMs ?? 10 * 60_000;
   const cache = new Map<string, { fingerprint: string; expires: number; response: Promise<unknown> }>();
-  const connections = new Set<{ socket: WebSocket; request: IncomingMessage; rooms: Set<string>; dirty: Set<string>; refreshing: boolean }>();
+  const connections = new Set<{ socket: WebSocket; request: IncomingMessage; accountId: string; rooms: Set<string>; dirty: Set<string>; refreshing: boolean }>();
+  /** 建连鉴权已解析出账号；账号级推送先按它过滤，避免对全部连接做会话解析。 */
+  const owners = new WeakMap<IncomingMessage, string>();
   const sequences = new Map<string, number>();
   let disposed = false;
 
@@ -102,14 +104,25 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
       void refresh(connection);
     }
   });
-  const unsubscribeFailures = app.subscribeFailures(failure => {
+  /** 账号级事件只投递到该账号的连接，但仍逐个复核会话，被撤销的连接不能继续收到。 */
+  const deliverToAccount = (accountId: string, deliver: (socket: WebSocket) => void): void => {
     for (const connection of connections) {
+      if (connection.accountId !== accountId) continue;
       void app.resolveSession(connection.request.headers.cookie).then(actor => {
         if (!actor) { connection.socket.close(1008, 'Authentication expired'); return; }
-        if (actor.id !== failure.actorId) return;
-        send(connection.socket, { version: PROTOCOL_VERSION, kind: 'event', type: 'operation.failed', roomId: failure.roomId, requestId: failure.requestId, error: failure.error });
+        if (actor.id !== accountId) return;
+        deliver(connection.socket);
       }).catch(error => closeAuthentication(connection.socket, error));
     }
+  };
+  const unsubscribeFailures = app.subscribeFailures(failure => {
+    deliverToAccount(failure.actorId, socket => send(socket, {
+      version: PROTOCOL_VERSION, kind: 'event', type: 'operation.failed',
+      roomId: failure.roomId, requestId: failure.requestId, error: failure.error,
+    }));
+  });
+  const unsubscribeAccountEvents = app.subscribeAccountEvents(accountEvent => {
+    deliverToAccount(accountEvent.accountId, socket => send(socket, accountEvent.event));
   });
   const upgrade = (request: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer): void => {
     if (disposed) { socket.destroy(); return; }
@@ -118,12 +131,15 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
     }
     void app.resolveSession(request.headers.cookie).then(actor => {
       if (!actor) { socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); return; }
+      owners.set(request, actor.id);
       if (!socket.destroyed) wss.handleUpgrade(request, socket, head, ws => wss.emit('connection', ws, request));
     }).catch(() => { socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n'); });
   };
   server.on('upgrade', upgrade);
   wss.on('connection', (socket, request) => {
-    const connection = { socket, request, rooms: new Set<string>(), dirty: new Set<string>(), refreshing: false };
+    const accountId = owners.get(request);
+    if (!accountId) { socket.close(1008, 'Authentication expired'); return; }
+    const connection = { socket, request, accountId, rooms: new Set<string>(), dirty: new Set<string>(), refreshing: false };
     connections.add(connection);
     let windowStart = now();
     let messages = 0;
@@ -165,7 +181,7 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   }, 30_000);
   heartbeat.unref();
   return () => {
-    disposed = true; clearInterval(heartbeat); unsubscribe(); unsubscribeFailures(); server.off('upgrade', upgrade);
+    disposed = true; clearInterval(heartbeat); unsubscribe(); unsubscribeFailures(); unsubscribeAccountEvents(); server.off('upgrade', upgrade);
     for (const { socket } of connections) socket.terminate();
     wss.close(); cache.clear(); connections.clear();
   };

@@ -1,7 +1,7 @@
-import type { Account, SessionRecord } from '@ticktale/accounts';
+import type { Account, FriendRequest, SessionRecord } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
-import { createInMemoryAccountRepository, createInMemorySessionStore } from '../src/index.js';
+import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemorySessionStore } from '../src/index.js';
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
@@ -71,6 +71,35 @@ describe('in-memory account repository', () => {
     await repository.insert({ ...alice, id: 'account-2' as AccountId, username: 'bob', status: 'disabled' });
     expect(await repository.updateAvatar('account-2' as AccountId, avatar)).toBeUndefined();
     expect(await repository.updateAvatar('missing' as AccountId, avatar)).toBeUndefined();
+  });
+
+  it('disables an account idempotently without touching other fields', async () => {
+    const repository = createInMemoryAccountRepository();
+    await repository.insert(alice);
+    expect(await repository.disable(alice.id)).toEqual({ ...alice, status: 'disabled' });
+    expect(await repository.disable(alice.id)).toEqual({ ...alice, status: 'disabled' });
+    expect(await repository.updateDisplayName(alice.id, '新昵称')).toBeUndefined();
+    expect(await repository.disable('missing' as AccountId)).toBeUndefined();
+  });
+});
+
+describe('in-memory friend repository', () => {
+  const request = (requestId: string, from: string, to: string): FriendRequest => ({
+    id: requestId, fromId: from as AccountId, toId: to as AccountId, message: null, createdAt: 1000,
+  });
+  const limits = { outgoing: 20, incoming: 100 };
+
+  it('removes pending requests in both directions when an account is disabled', async () => {
+    const repository = createInMemoryFriendRepository();
+    expect(await repository.createRequest(request('request-1', 'account-2', 'account-1'), limits)).toBe('created');
+    expect(await repository.createRequest(request('request-2', 'account-1', 'account-3'), limits)).toBe('created');
+    expect(await repository.createRequest(request('request-3', 'account-4', 'account-5'), limits)).toBe('created');
+
+    expect(await repository.deleteRequestsFor('account-1' as AccountId)).toBe(2);
+    expect(await repository.listIncoming('account-1' as AccountId)).toEqual([]);
+    expect(await repository.listOutgoing('account-1' as AccountId)).toEqual([]);
+    expect(await repository.listIncoming('account-5' as AccountId)).toHaveLength(1);
+    expect(await repository.deleteRequestsFor('account-1' as AccountId)).toBe(0);
   });
 });
 

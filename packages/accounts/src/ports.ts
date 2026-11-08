@@ -12,6 +12,13 @@ export type AccountInsertResult = 'inserted' | 'username-taken' | 'email-taken';
 export interface AccountRepository {
   findById(id: AccountId): Promise<Account | undefined>;
   findByUsername(username: string): Promise<Account | undefined>;
+  /** 批量读取；不存在的 id 静默缺席，保持输入无效与存储故障可区分。 */
+  findMany(ids: readonly AccountId[]): Promise<readonly Account[]>;
+  /**
+   * 好友搜索：只返回 active 账号，排除查看者自己。用户名按前缀匹配，
+   * 昵称按包含匹配；排序与截断由仓库负责，结果不超过 limit 条。
+   */
+  search(query: string, options: { readonly excludeId: AccountId; readonly limit: number }): Promise<readonly Account[]>;
   /**
    * 按规范化 username 与 email 原子判重并写入：冲突返回对应结果，绝不覆盖旧记录。
    * 两者同时冲突时优先报 username-taken。id 也须唯一，撞 id 属于生成器/存储故障，
@@ -31,6 +38,11 @@ export interface AccountRepository {
    * 原子地只更新 active 账号的主页可见性；语义与 updateDisplayName 相同。
    */
   updateProfileHidden(id: AccountId, profileHidden: boolean): Promise<Account | undefined>;
+  /**
+   * 幂等地把账号置为 disabled，返回更新后的快照；不存在返回 undefined。
+   * 只改状态，不覆盖其他字段，避免抹掉并发的资料写入。
+   */
+  disable(id: AccountId): Promise<Account | undefined>;
 }
 
 export interface SessionStore {

@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { createPasswordHasher } from '@ticktale/accounts';
 import { createOfficialRegistry } from '@ticktale/characters';
-import { publicError, type Application, type OperationFailure } from '@ticktale/communication';
+import { publicError, type AccountEvent, type Application, type OperationFailure } from '@ticktale/communication';
 import type { AccountId, CharacterRegistry, DecisionGateway, DecisionId, GameId, RandomSource, RoleId, RoomId, Storyteller } from '@ticktale/core';
 import { accountProfileSchema, activeRoomResponseSchema, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type SnapshotDto } from '@ticktale/protocol';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type RoomGameCommand, type RoomView } from '@ticktale/room';
@@ -10,6 +10,7 @@ import { mapGameSnapshot } from './view-mapper.js';
 import { roleCatalogue, standardScript } from './roles.js';
 import { createRandomSource } from './random.js';
 import { createStorytellerBridge } from './application/services/storyteller-bridge.js';
+import { createFriendInvitationService } from './application/services/friend-invitations.js';
 import type { AccountServices } from './composition/services.js';
 
 export interface ApplicationOptions {
@@ -24,14 +25,26 @@ export function createApplication(services: AccountServices, cookieName: string,
   const registry = options.registry ?? createOfficialRegistry();
   const listeners = new Set<(roomId: string) => void>();
   const failures = new Set<(failure: OperationFailure) => void>();
+  const accountEvents = new Set<(event: AccountEvent) => void>();
   let disposed = false;
   const notify = (id: string) => { if (!disposed) for (const listener of listeners) { try { listener(id); } catch {} } };
+  const publishAccountEvent = (event: AccountEvent): void => {
+    if (disposed) return;
+    for (const listener of accountEvents) { try { listener(event); } catch {} }
+  };
   const manager = createRoomManager({ repository: createInMemoryRoomRepository(),
     roomId: () => String(randomInt(100000, 1_000_000)) as RoomId, now,
     keys: createPasswordHasher(), joinThrottle: createInMemoryJoinThrottle(), registry,
     random: options.random ?? createRandomSource(), gameId: () => randomUUID() as GameId,
     onChange: notify, createGateway: options.createGateway,
     decideStoryteller: id => { const provider = options.storyteller?.(id); return provider ? createStorytellerBridge(provider) : undefined; },
+  });
+  const invitations = createFriendInvitationService({
+    accounts: services.accounts,
+    friends: services.friends,
+    rooms: manager,
+    now,
+    invitationId: () => randomUUID(),
   });
   const application: Application = {
     async resolveSession(cookieHeader) {
@@ -55,6 +68,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     subscribeFailures(listener) { failures.add(listener); return () => { failures.delete(listener); }; },
+    subscribeAccountEvents(listener) { accountEvents.add(listener); return () => { accountEvents.delete(listener); }; },
     async request(actor, request: ClientRequest) {
       const id = ('roomId' in request.payload ? request.payload.roomId : undefined) as RoomId;
       const aid = actor.id as AccountId;
@@ -116,8 +130,8 @@ export function createApplication(services: AccountServices, cookieName: string,
   };
   const timer = setInterval(() => manager.tick(), 250);
   timer.unref();
-  return { application, dispose() {
+  return { application, invitations, publishAccountEvent, dispose() {
     if (disposed) return;
-    disposed = true; clearInterval(timer); listeners.clear(); failures.clear(); manager.dispose();
+    disposed = true; clearInterval(timer); listeners.clear(); failures.clear(); accountEvents.clear(); manager.dispose();
   } };
 }

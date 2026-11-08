@@ -11,6 +11,7 @@ interface BaseServerConfig {
   readonly secureCookies: boolean;
   readonly corsOrigins: readonly string[];
   readonly authRateLimit: { readonly max: number; readonly windowMs: number };
+  readonly friendsRateLimit: { readonly max: number; readonly windowMs: number };
   readonly bodyLimitBytes: number;
   /** 头像 Data URL 比普通 JSON 大，单独放开；解码后的图片上限由 accounts 裁定。 */
   readonly avatarBodyLimitBytes: number;
@@ -59,6 +60,10 @@ export function readServerConfig(env: Env = process.env): ServerConfig {
     authRateLimit: {
       max: readInteger(env, 'TICKTALE_AUTH_RATE_LIMIT', 20, 1, 10_000),
       windowMs: readInteger(env, 'TICKTALE_AUTH_RATE_WINDOW_MS', 60_000, 1_000, 3_600_000),
+    },
+    friendsRateLimit: {
+      max: readInteger(env, 'TICKTALE_FRIENDS_RATE_LIMIT', 30, 1, 10_000),
+      windowMs: readInteger(env, 'TICKTALE_FRIENDS_RATE_WINDOW_MS', 60_000, 1_000, 3_600_000),
     },
     bodyLimitBytes: readInteger(env, 'TICKTALE_BODY_LIMIT_BYTES', 16 * 1024, 1_024, 1024 * 1024),
     avatarBodyLimitBytes: readInteger(

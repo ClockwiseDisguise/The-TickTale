@@ -20,6 +20,14 @@ const messages: Partial<Record<ApiErrorCode, string>> = {
   'invalid-player-count': '座位人数不符合剧本要求', 'invalid-game-setup': '角色配置未通过校验，请检查配比与预设',
   'unfilled-seats': '还有座位没有玩家', 'invalid-role-assignment': '角色预设不完整或重复',
   'invalid-game': '当前局面不允许此操作', 'invalid-decision': '决策已失效或答案无效', 'stale-vote': '本轮投票已结束',
+  'invalid-friend-search': '搜索内容无效', 'invalid-friend-request': '好友申请内容无效',
+  'cannot-add-self': '不能添加自己为好友', 'account-not-found': '账号不存在或不可用',
+  'already-friends': '你们已经是好友', 'not-friends': '你们还不是好友',
+  'friend-limit-reached': '好友数量已达上限', 'friend-request-exists': '已存在待处理的好友申请',
+  'friend-request-limit-reached': '好友申请数量已达上限', 'friend-request-not-found': '好友申请不存在或已处理',
+  'no-active-room': '你当前没有可邀请的房间', 'invitation-not-found': '邀请不存在或已处理',
+  'invitation-limit-reached': '邀请数量已达上限',
+  'invitation-not-available': '该房间当前无法接受邀请',
 };
 
 /** Never forward domain messages, database failures, stack traces or submitted input. */

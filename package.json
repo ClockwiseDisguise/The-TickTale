@@ -17,6 +17,7 @@
     "test": "pnpm -r --parallel --if-present test",
     "test:cli": "pnpm --filter @ticktale/characters play",
     "dev:web": "pnpm --filter @ticktale/web dev",
-    "account:create": "pnpm --filter @ticktale/server account:create"
+    "account:create": "pnpm --filter @ticktale/server account:create",
+    "account:disable": "pnpm --filter @ticktale/server account:disable"
   }
 }

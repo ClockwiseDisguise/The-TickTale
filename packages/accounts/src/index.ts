@@ -1,5 +1,6 @@
 export type { Account, AccountStatus } from './account.js';
-export type { AccountProfile, PublicAccountProfile } from './profile.js';
+export type { AccountProfile, PublicAccountProfile, PublicProfileView } from './profile.js';
+export { publicAccountProfile } from './profile.js';
 export { createAccountService } from './account-service.js';
 export type {
   AccountService,
@@ -9,6 +10,8 @@ export type {
 } from './account-service.js';
 export { AccountError } from './errors.js';
 export type { AccountErrorCode } from './errors.js';
+export { createAccountAdministrationService } from './administration.js';
+export type { AccountAdministrationDeps, AccountAdministrationService } from './administration.js';
 export type {
   AccountInsertResult, AccountRepository, PasswordHasher, SessionStore, SessionTokens,
 } from './ports.js';
@@ -18,3 +21,15 @@ export { MAX_AVATAR_BYTES } from './policies/avatar.js';
 export { createSessionService } from './session/session-service.js';
 export type { SessionService, SessionServiceDeps } from './session/session-service.js';
 export type { SessionGrant, SessionRecord } from './session/session.js';
+export {
+  MAX_FRIENDS, MAX_INCOMING_FRIEND_REQUESTS, MAX_OUTGOING_FRIEND_REQUESTS,
+} from './friends/friendship.js';
+export type {
+  FriendEntry, FriendList, FriendRelation, FriendRequest, FriendRequestEntry, FriendRequestList,
+  FriendSearchResult, Friendship,
+} from './friends/friendship.js';
+export type {
+  CreateFriendRequestResult, CreateFriendshipResult, FriendRepository, FriendRequestLimits,
+} from './friends/ports.js';
+export { createFriendsService, FRIEND_SEARCH_LIMIT } from './friends/friends-service.js';
+export type { FriendsService, FriendsServiceDeps } from './friends/friends-service.js';

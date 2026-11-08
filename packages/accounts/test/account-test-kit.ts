@@ -25,6 +25,23 @@ export function createAccountTestKit() {
       const record = [...accountRows.values()].find((account) => account.username === username);
       return record && { ...record };
     },
+    async findMany(ids) {
+      const rows: Account[] = [];
+      for (const id of new Set(ids)) {
+        const record = accountRows.get(id);
+        if (record) rows.push({ ...record });
+      }
+      return rows;
+    },
+    async search(query, { excludeId, limit }) {
+      const needle = query.toLowerCase();
+      return [...accountRows.values()]
+        .filter((account) => account.status === 'active' && account.id !== excludeId
+          && (account.username.startsWith(needle) || account.displayName.toLowerCase().includes(needle)))
+        .sort((left, right) => left.username.localeCompare(right.username))
+        .slice(0, limit)
+        .map((account) => ({ ...account }));
+    },
     async insert(account) {
       if ([...accountRows.values()].some((record) => record.username === account.username)) return 'username-taken';
       if ([...accountRows.values()].some((record) => record.email === account.email)) return 'email-taken';
@@ -50,6 +67,13 @@ export function createAccountTestKit() {
       const record = accountRows.get(id);
       if (!record || record.status !== 'active') return undefined;
       const updated = { ...record, profileHidden };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
+    async disable(id) {
+      const record = accountRows.get(id);
+      if (!record) return undefined;
+      const updated = { ...record, status: 'disabled' as const };
       accountRows.set(id, updated);
       return { ...updated };
     },

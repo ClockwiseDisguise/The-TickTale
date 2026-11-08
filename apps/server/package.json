@@ -8,7 +8,8 @@
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --fileParallelism=false",
-    "account:create": "tsx src/account-create.ts"
+    "account:create": "tsx src/account-create.ts",
+    "account:disable": "tsx src/account-disable.ts"
   },
   "dependencies": {
     "@ticktale/accounts": "workspace:*",

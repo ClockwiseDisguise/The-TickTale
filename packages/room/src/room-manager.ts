@@ -93,6 +93,13 @@ export interface RoomManager {
   active(viewerId: AccountId): Promise<RoomView | null>;
   get(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
   join(roomId: RoomId, actor: RoomActor, roomKey?: string): Promise<RoomView>;
+  /**
+   * 受宿主邀请入房：跳过房间密钥，其余门禁（黑名单、容量、单房间约束、
+   * 大厅状态）与 `join` 相同。只允许在已验证好友邀请后由宿主调用。
+   */
+  joinByInvitation(roomId: RoomId, actor: RoomActor): Promise<RoomView>;
+  /** 无成员校验的投影，仅供宿主做邀请摘要等跨账号场景；不直接暴露给客户端。 */
+  peek(roomId: RoomId): Promise<RoomView>;
   leave(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
   sit(roomId: RoomId, actorId: AccountId, seat: number): Promise<RoomView>;
   stand(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
@@ -389,6 +396,32 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
       assertRoomAction(room, 'read');
       requireMember(room, actorId);
       return roomView(room);
+    },
+    async peek(id) {
+      return roomView(await find(id));
+    },
+    async joinByInvitation(id, actor) {
+      const member = actorSnapshot(actor);
+      const current = await find(id);
+      if (current.status === 'closed') throw new RoomError('room-closed', 'room is closed');
+      if (current.bannedAccountIds.includes(member.accountId)) throw new RoomError('banned', 'account is banned from this room');
+      if (current.members.some((existing) => existing.accountId === member.accountId)) return roomView(current);
+      // 与 join 使用同一条账号级串行队列：邀请入房也要经过单房间与容量检查。
+      return accountQueue.run(accountKey(member.accountId), async () => {
+        const lobby = await find(id);
+        if (lobby.status === 'closed') throw new RoomError('room-closed', 'room is closed');
+        if (lobby.bannedAccountIds.includes(member.accountId)) throw new RoomError('banned', 'account is banned from this room');
+        if (lobby.members.some((existing) => existing.accountId === member.accountId)) return roomView(lobby);
+        await assertNoOtherActiveRoom(member.accountId, id);
+        assertRoomAction(lobby, 'lobby');
+        return change(id, (room, joinedAt) => {
+          if (room.bannedAccountIds.includes(member.accountId)) throw new RoomError('banned', 'account is banned from this room');
+          if (room.members.some((existing) => existing.accountId === member.accountId)) return false;
+          if (room.members.length >= room.memberLimit) throw new RoomError('room-full', 'room is full');
+          room.members.push({ ...member, seat: null, joinedAt });
+          return true;
+        });
+      });
     },
     async join(id, actor, roomKey) {
       const member = actorSnapshot(actor);

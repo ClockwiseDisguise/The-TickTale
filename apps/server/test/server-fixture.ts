@@ -1,4 +1,4 @@
-import { createInMemoryAccountRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { createAccountServices } from '../src/composition/services.js';
 import { createCaptchaService } from '../src/captcha/captcha-service.js';
 import { readServerConfig } from '../src/config/env.js';
@@ -8,7 +8,10 @@ export const PASSWORD = 'CorrectHorseBatteryStaple1';
 export const ROOM_KEY = 'Night-26';
 export async function createTestServer(options: ServerOptions = {}) {
   const config = readServerConfig({ TICKTALE_STORAGE: 'memory', TICKTALE_AUTH_RATE_LIMIT: '1000' });
-  const services = createAccountServices(createInMemoryAccountRepository(), createInMemorySessionStore(), { sessionTtlMs: config.sessionTtlMs });
+  const services = createAccountServices(
+    createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemorySessionStore(),
+    { sessionTtlMs: config.sessionTtlMs },
+  );
   for (const username of ['traveler', 'player1', 'player2', 'player3', 'player4', 'player5', 'observer']) {
     await services.accounts.register({ username, password: PASSWORD, email: `${username}@qq.com`, displayName: username });
   }

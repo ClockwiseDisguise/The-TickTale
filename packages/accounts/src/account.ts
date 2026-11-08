@@ -12,7 +12,7 @@ export interface Account {
   readonly displayName: string;
   /** 规范化后的图片 Data URL；未设置时为 null。 */
   readonly avatar: string | null;
-  /** 是否对其他玩家隐藏个人主页；隐藏只影响主页详情，不影响房间内的昵称与头像。 */
+  /** 是否对其他玩家隐藏对局记录与统计；昵称、头像等基本信息仍公开。 */
   readonly profileHidden: boolean;
   /** Argon2id 编码串（含算法、参数与盐）；只能留在服务端。 */
   readonly passwordHash: string;

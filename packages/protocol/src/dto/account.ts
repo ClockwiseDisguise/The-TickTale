@@ -26,9 +26,14 @@ export const publicAccountProfileSchema = z.strictObject({
   createdAt: timestampSchema,
 });
 
-/** 账号不存在、停用或主动隐藏主页时统一返回 visible:false，不区分原因。 */
+/**
+ * 账号不存在或停用时统一返回 visible:false，不区分原因。
+ * `recordsHidden` 只表示对局记录与统计是否隐藏，昵称、头像等基本信息始终可见。
+ */
 export const publicAccountProfileResponseSchema = z.discriminatedUnion('visible', [
-  z.strictObject({ visible: z.literal(true), profile: publicAccountProfileSchema }),
+  z.strictObject({
+    visible: z.literal(true), profile: publicAccountProfileSchema, recordsHidden: z.boolean(),
+  }),
   z.strictObject({ visible: z.literal(false) }),
 ]);
 

@@ -58,9 +58,16 @@ it('loads another player profile and toggles the visibility of your own', async 
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/accounts/player-9/profile') {
       expect(init?.method).toBe('GET');
-      return new Response(JSON.stringify({ visible: true, profile: publicProfile }));
+      return new Response(JSON.stringify({ visible: true, recordsHidden: false, profile: publicProfile }));
     }
-    if (path === '/api/accounts/hidden-player/profile') {
+    if (path === '/api/accounts/private-player/profile') {
+      return new Response(JSON.stringify({
+        visible: true,
+        recordsHidden: true,
+        profile: { ...publicProfile, id: 'private-player', username: 'private9', displayName: '玩家密' },
+      }));
+    }
+    if (path === '/api/accounts/missing-player/profile') {
       return new Response(JSON.stringify({ visible: false }));
     }
     if (path === '/api/accounts/me/profile-visibility') {
@@ -72,9 +79,13 @@ it('loads another player profile and toggles the visibility of your own', async 
   });
   vi.stubGlobal('fetch', fetcher);
   expect(await remotePlayerProfile('player-9')).toEqual({
-    id: 'player-9', username: 'player9', displayName: '玩家九', avatar: undefined, createdAt: 1,
+    profile: { id: 'player-9', username: 'player9', displayName: '玩家九', avatar: undefined, createdAt: 1 },
+    recordsHidden: false,
   });
-  expect(await remotePlayerProfile('hidden-player')).toBeNull();
+  expect(await remotePlayerProfile('private-player')).toMatchObject({
+    recordsHidden: true, profile: { id: 'private-player', displayName: '玩家密' },
+  });
+  expect(await remotePlayerProfile('missing-player')).toBeNull();
   expect(await remoteUpdateProfile(localProfile, { profileHidden: true })).toMatchObject({ profileHidden: true });
 });
 

@@ -85,7 +85,7 @@ export class Connection {
         if (!pending) return;
         clearTimeout(pending.timeout); this.pending.delete(message.requestId);
         if (message.ok) pending.resolve(message.result); else pending.reject(new RequestError(message.error.message, message.error.code));
-      } else if (message.roomId === this.roomId) {
+      } else if (message.kind === 'event' && 'roomId' in message && message.roomId === this.roomId) {
         if (message.type === 'operation.failed') {
           this.onError(`${message.error.message}（请求 ${message.requestId}）`);
           const sequence = this.sequence;

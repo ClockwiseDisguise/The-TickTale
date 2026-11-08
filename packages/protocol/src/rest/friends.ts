@@ -1,0 +1,56 @@
+import { z } from 'zod';
+import { roomViewSchema } from '../dto/room.js';
+import {
+  friendInvitationViewSchema, friendRequestViewSchema, friendSearchResultSchema, friendViewSchema,
+} from '../dto/friend.js';
+import { identifierSchema } from '../schemas/common.js';
+
+/** 搜索词由账号域再做 NFC/长度/控制符校验；网络层只限制原始体积。 */
+export const friendSearchRequestSchema = z.strictObject({
+  q: z.string().min(1).max(32),
+  limit: z.number().int().min(1).max(20).optional(),
+});
+
+/** 操作者始终来自会话；accountId 只是目标，不能替代身份。 */
+export const sendFriendRequestSchema = z.strictObject({
+  accountId: identifierSchema,
+  message: z.string().max(160).optional(),
+});
+export const sendFriendInvitationSchema = z.strictObject({ accountId: identifierSchema });
+
+/** total 与 limit 同口径，都按好友关系条数计；friends 只含仍有效账号的资料。 */
+export const friendListResponseSchema = z.strictObject({
+  friends: z.array(friendViewSchema).max(1_000),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+});
+export const friendRequestListResponseSchema = z.strictObject({
+  incoming: z.array(friendRequestViewSchema).max(1_000),
+  outgoing: z.array(friendRequestViewSchema).max(1_000),
+  outgoingLimit: z.number().int().positive(),
+  incomingLimit: z.number().int().positive(),
+});
+/** 红点检查点只需计数；申请详情仍走 GET /api/friends/requests。 */
+export const friendRequestCountResponseSchema = z.strictObject({
+  incoming: z.number().int().nonnegative(),
+});
+export const friendSearchResponseSchema = z.strictObject({
+  results: z.array(friendSearchResultSchema).max(20),
+});
+export const sendFriendRequestResponseSchema = z.strictObject({ request: friendRequestViewSchema });
+export const acceptFriendResponseSchema = z.strictObject({ friend: friendViewSchema });
+export const friendRequestResolvedResponseSchema = z.strictObject({ ok: z.literal(true) });
+export const removeFriendResponseSchema = z.strictObject({ ok: z.literal(true) });
+
+export const friendInvitationListResponseSchema = z.strictObject({
+  incoming: z.array(friendInvitationViewSchema).max(1_000),
+  outgoing: z.array(friendInvitationViewSchema).max(1_000),
+  outgoingLimit: z.number().int().positive(),
+});
+export const friendInvitationResponseSchema = z.strictObject({ invitation: friendInvitationViewSchema });
+export const friendInvitationResolvedResponseSchema = z.strictObject({ ok: z.literal(true) });
+export const acceptFriendInvitationResponseSchema = z.strictObject({ room: roomViewSchema });
+
+export type FriendSearchRequest = z.infer<typeof friendSearchRequestSchema>;
+export type SendFriendRequest = z.infer<typeof sendFriendRequestSchema>;
+export type SendFriendInvitation = z.infer<typeof sendFriendInvitationSchema>;

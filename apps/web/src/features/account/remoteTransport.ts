@@ -2,7 +2,7 @@ import {
   accountProfileSchema, activeRoomResponseSchema, loginResponseSchema, publicAccountProfileResponseSchema,
   roomViewSchema, type AccountProfileDto, type PublicAccountProfileDto, type RoomViewDto,
 } from '@ticktale/protocol';
-import type { PublicUserProfile, RoomEntry, UserProfile } from '../../shared/types';
+import type { PublicPlayerProfile, PublicUserProfile, RoomEntry, UserProfile } from '../../shared/types';
 import { http, HttpFailure } from '../../shared/network';
 
 
@@ -35,12 +35,12 @@ function publicProfile(profile: PublicAccountProfileDto): PublicUserProfile {
     avatar: profile.avatar ?? undefined, createdAt: profile.createdAt,
   };
 }
-/** 返回 null 表示对方已隐藏主页（或账号不可用），调用方只展示统一提示。 */
-export async function remotePlayerProfile(accountId: string): Promise<PublicUserProfile | null> {
+/** 返回 null 表示账号不存在或不可用；recordsHidden 只影响对局记录，基本信息照常展示。 */
+export async function remotePlayerProfile(accountId: string): Promise<PublicPlayerProfile | null> {
   const result = publicAccountProfileResponseSchema.parse(
     await http(`/accounts/${encodeURIComponent(accountId)}/profile`, undefined, 'GET'),
   );
-  return result.visible ? publicProfile(result.profile) : null;
+  return result.visible ? { profile: publicProfile(result.profile), recordsHidden: result.recordsHidden } : null;
 }
 export async function remoteCurrentProfile(silent = false): Promise<UserProfile> {
   return remoteProfile(accountProfileSchema.parse(await http('/auth/me', undefined, 'GET', !silent)));

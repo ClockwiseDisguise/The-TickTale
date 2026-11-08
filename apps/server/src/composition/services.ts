@@ -1,24 +1,32 @@
 import { randomUUID } from 'node:crypto';
 import {
-  createAccountService, createPasswordHasher, createSessionService, createSessionTokens,
+  createAccountAdministrationService, createAccountService, createFriendsService, createPasswordHasher,
+  createSessionService, createSessionTokens,
 } from '@ticktale/accounts';
-import type { AccountRepository, AccountService, SessionService, SessionStore } from '@ticktale/accounts';
+import type {
+  AccountAdministrationService, AccountRepository, AccountService, FriendRepository, FriendsService,
+  SessionService, SessionStore,
+} from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 
 export interface AccountServices {
   readonly accounts: AccountService;
   readonly sessions: SessionService;
+  readonly friends: FriendsService;
+  readonly administration: AccountAdministrationService;
 }
 
 export interface AccountServiceOptions {
   readonly sessionTtlMs: number;
   readonly now?: () => number;
   readonly accountId?: () => AccountId;
+  readonly friendRequestId?: () => string;
 }
 
-/** 账号与会话服务共用同一仓库；令牌与摘要策略固定在 accounts 包内。 */
+/** 账号、会话与好友服务共用同一账号仓库；令牌、摘要与申请 id 策略固定在包内。 */
 export function createAccountServices(
   repository: AccountRepository,
+  friendRepository: FriendRepository,
   store: SessionStore,
   options: AccountServiceOptions,
 ): AccountServices {
@@ -37,5 +45,12 @@ export function createAccountServices(
     now,
     accountId: options.accountId ?? (() => randomUUID() as AccountId),
   });
-  return { accounts, sessions };
+  const friends = createFriendsService({
+    accounts: repository,
+    friends: friendRepository,
+    now,
+    requestId: options.friendRequestId ?? (() => randomUUID()),
+  });
+  const administration = createAccountAdministrationService({ accounts: repository, friends: friendRepository });
+  return { accounts, sessions, friends, administration };
 }

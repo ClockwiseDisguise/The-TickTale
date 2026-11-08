@@ -7,7 +7,7 @@ import { normalizeDisplayName } from './policies/display-name.js';
 import { normalizeEmail } from './policies/email.js';
 import { isLoginPassword, normalizeUsername, validatePassword } from './policies/registration.js';
 import { accountProfile, publicAccountProfile } from './profile.js';
-import type { AccountProfile, PublicAccountProfile } from './profile.js';
+import type { AccountProfile, PublicProfileView } from './profile.js';
 import type { SessionService } from './session/session-service.js';
 import type { SessionGrant } from './session/session.js';
 import { readTime } from './time.js';
@@ -42,8 +42,11 @@ export interface AccountService {
   login(input: LoginInput): Promise<SessionGrant>;
   /** 按 id 的方法只供可信服务端使用；HTTP 宿主须先确认访问者权限。 */
   getProfile(id: AccountId): Promise<AccountProfile | undefined>;
-  /** 他人主页：账号停用、不存在或自行隐藏时统一返回 undefined，避免暴露隐藏原因。 */
-  getPublicProfile(id: AccountId): Promise<PublicAccountProfile | undefined>;
+  /**
+   * 他人主页：账号停用或不存在时返回 undefined。`profileHidden` 只隐藏对局记录与统计，
+   * 昵称、头像等基本信息仍对他人可见。
+   */
+  getPublicProfile(id: AccountId): Promise<PublicProfileView | undefined>;
   updateDisplayName(id: AccountId, displayName: string): Promise<AccountProfile>;
   /** 头像以规范化 Data URL 保存；校验失败抛 invalid-avatar。 */
   updateAvatar(id: AccountId, avatar: string): Promise<AccountProfile>;
@@ -114,7 +117,9 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
 
     async getPublicProfile(id) {
       const account = await deps.repository.findById(id);
-      return account?.status === 'active' && !account.profileHidden ? publicAccountProfile(account) : undefined;
+      return account?.status === 'active'
+        ? { profile: publicAccountProfile(account), recordsHidden: account.profileHidden }
+        : undefined;
     },
 
     async updateDisplayName(id, displayName) {

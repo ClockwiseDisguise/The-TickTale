@@ -1,0 +1,125 @@
+import type { AccountId } from '@ticktale/core';
+import type {
+  CreateFriendRequestResult, CreateFriendshipResult, FriendRepository,
+  FriendRequest, FriendRequestLimits, Friendship,
+} from '@ticktale/accounts';
+
+const pairOf = (left: AccountId, right: AccountId): readonly [AccountId, AccountId] =>
+  left < right ? [left, right] : [right, left];
+const pairKey = (left: AccountId, right: AccountId): string => pairOf(left, right).join('\u0000');
+
+/** 单进程内存仓库；判重、计数与写入在同一同步段落内完成。 */
+export function createInMemoryFriendRepository(): FriendRepository {
+  const friendships = new Map<string, Friendship>();
+  const requests = new Map<string, FriendRequest>();
+  const requestByPair = new Map<string, string>();
+
+  const countFriends = (accountId: AccountId): number => {
+    let count = 0;
+    for (const friendship of friendships.values()) {
+      if (friendship.accountId === accountId || friendship.friendId === accountId) count += 1;
+    }
+    return count;
+  };
+  const countOutgoing = (accountId: AccountId): number =>
+    [...requests.values()].filter((request) => request.fromId === accountId).length;
+  const countIncoming = (accountId: AccountId): number =>
+    [...requests.values()].filter((request) => request.toId === accountId).length;
+  const removeRequest = (id: string): void => {
+    const request = requests.get(id);
+    if (!request) return;
+    requests.delete(id);
+    requestByPair.delete(pairKey(request.fromId, request.toId));
+  };
+
+  return {
+    async listFriends(accountId) {
+      return [...friendships.values()]
+        .filter((friendship) => friendship.accountId === accountId || friendship.friendId === accountId)
+        .sort((left, right) => right.createdAt - left.createdAt)
+        .map((friendship) => ({ ...friendship }));
+    },
+    async countFriends(accountId) {
+      return countFriends(accountId);
+    },
+    async findFriendship(left, right) {
+      const friendship = friendships.get(pairKey(left, right));
+      return friendship && { ...friendship };
+    },
+    async createFriendship(left, right, createdAt, limit): Promise<CreateFriendshipResult> {
+      const key = pairKey(left, right);
+      if (friendships.has(key)) return 'exists';
+      if (countFriends(left) >= limit || countFriends(right) >= limit) return 'limit-reached';
+      const [accountId, friendId] = pairOf(left, right);
+      friendships.set(key, { accountId, friendId, createdAt });
+      return 'created';
+    },
+    async deleteFriendship(left, right) {
+      return friendships.delete(pairKey(left, right));
+    },
+
+    async relations(accountId, otherIds) {
+      const result = new Map<AccountId, 'friend' | 'incoming' | 'outgoing'>();
+      for (const otherId of otherIds) {
+        if (otherId === accountId) continue;
+        if (friendships.has(pairKey(accountId, otherId))) {
+          result.set(otherId, 'friend');
+          continue;
+        }
+        const requestId = requestByPair.get(pairKey(accountId, otherId));
+        const request = requestId === undefined ? undefined : requests.get(requestId);
+        if (request) result.set(otherId, request.fromId === accountId ? 'outgoing' : 'incoming');
+      }
+      return result;
+    },
+
+    async listIncoming(accountId) {
+      return [...requests.values()]
+        .filter((request) => request.toId === accountId)
+        .sort((left, right) => right.createdAt - left.createdAt)
+        .map((request) => ({ ...request }));
+    },
+    async listOutgoing(accountId) {
+      return [...requests.values()]
+        .filter((request) => request.fromId === accountId)
+        .sort((left, right) => right.createdAt - left.createdAt)
+        .map((request) => ({ ...request }));
+    },
+    async deleteRequestsFor(accountId) {
+      let removed = 0;
+      for (const [requestId, request] of requests) {
+        if (request.fromId !== accountId && request.toId !== accountId) continue;
+        requests.delete(requestId);
+        requestByPair.delete(pairKey(request.fromId, request.toId));
+        removed += 1;
+      }
+      return removed;
+    },
+    async findRequest(id) {
+      const request = requests.get(id);
+      return request && { ...request };
+    },
+    async createRequest(request, limits: FriendRequestLimits): Promise<CreateFriendRequestResult> {
+      const key = pairKey(request.fromId, request.toId);
+      if (friendships.has(key)) return 'already-friends';
+      if (requestByPair.has(key)) return 'exists';
+      if (countOutgoing(request.fromId) >= limits.outgoing) return 'outgoing-limit-reached';
+      if (countIncoming(request.toId) >= limits.incoming) return 'incoming-limit-reached';
+      requests.set(request.id, { ...request });
+      requestByPair.set(key, request.id);
+      return 'created';
+    },
+    async declineRequest(requestId, acceptorId) {
+      const request = requests.get(requestId);
+      if (!request || request.toId !== acceptorId) return undefined;
+      removeRequest(requestId);
+      return { ...request };
+    },
+    async cancelRequest(requestId, requesterId) {
+      const request = requests.get(requestId);
+      if (!request || request.fromId !== requesterId) return undefined;
+      removeRequest(requestId);
+      return { ...request };
+    },
+  };
+}

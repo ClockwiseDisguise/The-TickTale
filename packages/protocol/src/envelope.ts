@@ -6,6 +6,10 @@ import {
   memberRequestSchema, mineRoomRequestSchema, roomRequestSchema, setVisibilityRequestSchema, sitRequestSchema,
 } from './rest/rooms.js';
 import { setupSchema, configurationSchema } from './dto/preparation.js';
+import {
+  friendInvitationReceivedPayloadSchema, friendInvitationResolvedPayloadSchema,
+  friendRemovedPayloadSchema, friendRequestResolvedPayloadSchema, friendRequestedPayloadSchema,
+} from './dto/friend.js';
 import { identifierSchema, sequenceSchema } from './schemas/common.js';
 import { PROTOCOL_VERSION } from './version.js';
 import { acceptedSchema, requestPayloadSchemas, snapshotSchema } from './dto/game.js';
@@ -81,9 +85,34 @@ export const removalEventSchema = z.strictObject({
 export const operationFailedEventSchema = z.strictObject({
   ...base, kind: z.literal('event'), type: z.literal('operation.failed'), roomId: identifierSchema, requestId: identifierSchema, error: apiErrorSchema,
 });
-export type OperationFailedEvent = z.infer<typeof operationFailedEventSchema>;
-export const serverMessageSchema = z.union([serverResponseSchema, roomEventSchema, sessionEventSchema, removalEventSchema, operationFailedEventSchema]);
 
+/** 账号级推送不绑定房间；接收方由宿主按会话解析，payload 不含其他账号的私密字段。 */
+export const friendRequestedEventSchema = z.strictObject({
+  ...base, kind: z.literal('event'), type: z.literal('friend.requested'), payload: friendRequestedPayloadSchema,
+});
+export const friendRequestResolvedEventSchema = z.strictObject({
+  ...base, kind: z.literal('event'), type: z.literal('friend.request-resolved'), payload: friendRequestResolvedPayloadSchema,
+});
+export const friendRemovedEventSchema = z.strictObject({
+  ...base, kind: z.literal('event'), type: z.literal('friend.removed'), payload: friendRemovedPayloadSchema,
+});
+export const friendInvitationReceivedEventSchema = z.strictObject({
+  ...base, kind: z.literal('event'), type: z.literal('invitation.received'), payload: friendInvitationReceivedPayloadSchema,
+});
+export const friendInvitationResolvedEventSchema = z.strictObject({
+  ...base, kind: z.literal('event'), type: z.literal('invitation.resolved'), payload: friendInvitationResolvedPayloadSchema,
+});
+export const accountEventSchema = z.discriminatedUnion('type', [
+  friendRequestedEventSchema, friendRequestResolvedEventSchema, friendRemovedEventSchema,
+  friendInvitationReceivedEventSchema, friendInvitationResolvedEventSchema,
+]);
+
+export const serverMessageSchema = z.union([
+  serverResponseSchema, roomEventSchema, sessionEventSchema, removalEventSchema, operationFailedEventSchema, accountEventSchema,
+]);
+
+export type OperationFailedEvent = z.infer<typeof operationFailedEventSchema>;
+export type AccountEventDto = z.infer<typeof accountEventSchema>;
 export type ClientRequest = z.infer<typeof clientRequestSchema>;
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 export type ServerResponse = z.infer<typeof serverResponseSchema>;

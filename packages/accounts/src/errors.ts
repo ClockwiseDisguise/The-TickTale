@@ -9,7 +9,17 @@ export type AccountErrorCode =
   | 'invalid-credentials'
   | 'account-unavailable'
   | 'session-conflict'
-  | 'invalid-configuration';
+  | 'invalid-configuration'
+  | 'invalid-friend-search'
+  | 'invalid-friend-request'
+  | 'cannot-add-self'
+  | 'account-not-found'
+  | 'already-friends'
+  | 'not-friends'
+  | 'friend-limit-reached'
+  | 'friend-request-exists'
+  | 'friend-request-limit-reached'
+  | 'friend-request-not-found';
 
 /** 可预期的领域失败。调用方按 code 映射响应，不从 message 猜原因；敏感输入不进消息。 */
 export class AccountError extends Error {
