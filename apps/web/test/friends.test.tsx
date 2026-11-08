@@ -1,0 +1,199 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { FriendsPage } from '../src/features/friends/FriendsPage';
+import { App } from '../src/app/App';
+import { networkSnapshot, profile } from './fixtures/snapshots';
+
+const me = { id: profile.id, username: profile.username, displayName: profile.displayName, avatar: null, createdAt: 1 };
+const other = { id: 'p1', username: 'nightowl', displayName: '夜行客', avatar: null, createdAt: 1 };
+const request = { id: 'req1', from: other, to: me, message: '下次一起玩', createdAt: 1 };
+const invitation = { id: 'invite1', from: other, room: { id: '731204', title: '鸦影镇', memberCount: 2, memberLimit: 20, occupiedSeats: 1, seatCount: 7, createdAt: 1 }, createdAt: 1, expiresAt: Date.now() + 600000 };
+const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
+let friends: unknown[];
+let incoming: unknown[];
+let outgoing: unknown[];
+let invitations: unknown[];
+let routes: (path: string, init?: RequestInit) => Response | Promise<Response> | undefined;
+let calls: { path: string; method: string; body: unknown }[];
+beforeEach(() => {
+  friends = []; incoming = []; outgoing = []; invitations = []; calls = []; routes = () => undefined;
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    calls.push({ path, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    const custom = routes(path, init); if (custom) return custom;
+    if (path === '/api/friends') return response({ friends, total: friends.length, limit: 100 });
+    if (path === '/api/friends/requests') return response({ incoming, outgoing, incomingLimit: 50, outgoingLimit: 20 });
+    if (path === '/api/friends/invitations') return response({ incoming: invitations, outgoing: [], outgoingLimit: 10 });
+    throw new Error(`Unexpected request: ${path}`);
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+const open = (onEnterRoom = vi.fn()) => render(<FriendsPage profile={profile} activeRoom={null} onHome={() => {}} onResume={() => {}} onEnterRoom={onEnterRoom} />);
+
+it('searches the server, sends a trimmed request and prevents duplicate submission', async () => {
+  routes = (path, init) => {
+    if (path === '/api/friends/search?q=night') return response({ results: [{ profile: other, relation: outgoing.length ? 'outgoing' : 'none' }] });
+    if (path === '/api/friends/requests' && init?.method === 'POST') { outgoing = [{ ...request, from: me, to: other }]; return response({ request: outgoing[0] }); }
+  };
+  open(); await screen.findByText('还没有好友');
+  fireEvent.click(screen.getByRole('tab', { name: '添加好友' }));
+  fireEvent.change(screen.getByLabelText('用户名或昵称'), { target: { value: ' night ' } });
+  fireEvent.click(screen.getByRole('button', { name: '搜索玩家' }));
+  await screen.findByText('@nightowl');
+  fireEvent.click(screen.getByRole('button', { name: '添加夜行客为好友' }));
+  fireEvent.change(screen.getByLabelText(/申请附言（选填）/), { target: { value: ' 一起玩吧 ' } });
+  fireEvent.click(screen.getByRole('button', { name: '发送申请' }));
+  await screen.findByText('已申请');
+  expect(calls.filter(call => call.method === 'POST')).toEqual([{ path: '/api/friends/requests', method: 'POST', body: { accountId: 'p1', message: '一起玩吧' } }]);
+});
+
+it('accepts a request and refreshes the friend list from the server', async () => {
+  incoming = [request];
+  routes = path => { if (path.endsWith('/req1/accept')) { incoming = []; friends = [{ profile: other, friendsSince: 2 }]; return response({ friend: friends[0] }); } };
+  open(); await screen.findByText('还没有好友');
+  fireEvent.click(screen.getByRole('tab', { name: /好友申请/ }));
+  await screen.findByText('下次一起玩');
+  fireEvent.click(screen.getByRole('button', { name: '接受夜行客的申请' }));
+  await screen.findByText('没有待处理的申请');
+  fireEvent.click(screen.getByRole('tab', { name: /我的好友/ }));
+  await screen.findByText('@nightowl');
+  expect(calls.some(call => call.path === '/api/friends/requests/req1/accept' && call.method === 'POST')).toBe(true);
+});
+
+it('requires confirmation before deletion and retains the friend on server failure', async () => {
+  friends = [{ profile: other, friendsSince: 2 }];
+  routes = path => path === '/api/friends/p1' ? response({ error: { message: '网络繁忙，请重试' } }, 503) : undefined;
+  open(); await screen.findByText('@nightowl');
+  fireEvent.click(screen.getByRole('button', { name: '删除好友夜行客' }));
+  expect(calls.some(call => call.method === 'DELETE')).toBe(false);
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: '确认删除' }));
+  await within(dialog).findByRole('alert');
+  expect(screen.getByText('@nightowl')).toBeTruthy();
+});
+
+it('accepts an invitation through the authorized room response without asking for a room key', async () => {
+  invitations = [invitation];
+  const enter = vi.fn();
+  routes = path => path.endsWith('/invite1/accept') ? response({ room: networkSnapshot().room }) : undefined;
+  open(enter); await screen.findByText('还没有好友');
+  fireEvent.click(screen.getByRole('tab', { name: /对局邀请/ }));
+  fireEvent.click(await screen.findByRole('button', { name: '接受邀请并入房' }));
+  await waitFor(() => expect(enter).toHaveBeenCalledWith(expect.objectContaining({ id: '731204', profile, viewer: 'storyteller' })));
+  expect(screen.queryByLabelText('房间密钥')).toBeNull();
+});
+
+it('shows a retryable load error instead of an empty friend list', async () => {
+  routes = path => path === '/api/friends' ? response({ error: { message: '读取失败' } }, 503) : undefined;
+  open(); await screen.findByRole('alert');
+  expect(screen.queryByText('还没有好友')).toBeNull();
+  routes = () => undefined;
+  fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
+  await screen.findByText('还没有好友');
+});
+
+it('withdraws an outgoing request with DELETE and removes it after the server confirms', async () => {
+  outgoing = [{ ...request, from: me, to: other }];
+  routes = (path, init) => { if (path === '/api/friends/requests/req1' && init?.method === 'DELETE') { outgoing = []; return response({ ok: true }); } };
+  open(); await screen.findByText('还没有好友');
+  fireEvent.click(screen.getByRole('tab', { name: /好友申请/ }));
+  fireEvent.click(screen.getByRole('button', { name: '撤回申请' }));
+  await screen.findByText('暂无发出的申请。');
+});
+
+it('prevents duplicate writes while the server is still accepting a request', async () => {
+  incoming = [request];
+  let finish!: (result: Response) => void;
+  routes = path => path.endsWith('/req1/accept') ? new Promise<Response>(resolve => { finish = resolve; }) : undefined;
+  open(); await screen.findByText('还没有好友');
+  fireEvent.click(screen.getByRole('tab', { name: /好友申请/ }));
+  const accept = screen.getByRole('button', { name: '接受夜行客的申请' });
+  fireEvent.click(accept); fireEvent.click(accept);
+  expect((accept as HTMLButtonElement).disabled).toBe(true);
+  expect(calls.filter(call => call.path.endsWith('/req1/accept'))).toHaveLength(1);
+  incoming = []; finish(response({ friend: { profile: other, friendsSince: 2 } }));
+  await screen.findByText('没有待处理的申请');
+});
+
+it('ignores an earlier search response after the query changes', async () => {
+  let finish!: (result: Response) => void;
+  routes = path => path.startsWith('/api/friends/search') ? new Promise<Response>(resolve => { finish = resolve; }) : undefined;
+  open(); await screen.findByText('还没有好友');
+  fireEvent.click(screen.getByRole('tab', { name: '添加好友' }));
+  fireEvent.change(screen.getByLabelText('用户名或昵称'), { target: { value: 'night' } });
+  fireEvent.click(screen.getByRole('button', { name: '搜索玩家' }));
+  fireEvent.change(screen.getByLabelText('用户名或昵称'), { target: { value: 'moon' } });
+  finish(response({ results: [{ profile: other, relation: 'none' }] }));
+  await waitFor(() => expect(screen.queryByText('正在寻找玩家…')).toBeNull());
+  expect(screen.queryByText('@nightowl')).toBeNull();
+});
+
+it('hides expired invitations and prevents accepting a different room while already in one', async () => {
+  invitations = [{ ...invitation, expiresAt: Date.now() - 1000 }];
+  const view = open(); await screen.findByText('还没有好友');
+  fireEvent.click(screen.getByRole('tab', { name: /对局邀请/ }));
+  expect(screen.queryByRole('button', { name: '接受邀请并入房' })).toBeNull();
+  view.unmount(); invitations = [invitation];
+  render(<FriendsPage profile={profile} activeRoom={{ id: '123456', title: '另一座钟楼', viewer: 'player', mode: 'joined', profile }} onHome={() => {}} onResume={() => {}} onEnterRoom={() => {}} />);
+  await screen.findByText('还没有好友');
+  fireEvent.click(screen.getByRole('tab', { name: /对局邀请/ }));
+  expect((screen.getByRole('button', { name: '接受邀请并入房' }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('restores the friends route after validating the login session', async () => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  vi.stubGlobal('BroadcastChannel', undefined);
+  history.replaceState({}, '', '#friends');
+  routes = path => path === '/api/auth/me' ? response({ ...profile, avatar: null }) : path === '/api/rooms/mine' ? response({ activeRoom: null }) : path === '/api/friends/requests/count' ? response({ incoming: 0 }) : undefined;
+  try {
+    render(<App />);
+    await screen.findByRole('heading', { name: '钟楼好友' });
+    await screen.findByText('还没有好友');
+    fireEvent.click(screen.getByRole('button', { name: '返回大厅' }));
+    await screen.findByRole('button', { name: /开始游戏，/ });
+    fireEvent.click(screen.getByRole('button', { name: '好友' }));
+    await screen.findByRole('heading', { name: '钟楼好友' });
+    expect(location.hash).toBe('#friends');
+  } finally { cleanup(); sessionStorage.clear(); history.replaceState({}, '', '/'); vi.restoreAllMocks(); }
+});
+
+it('sends a room invitation to the selected friend without exposing the room key', async () => {
+  friends = [{ profile: other, friendsSince: 2 }];
+  routes = (path, init) => path === '/api/friends/invitations' && init?.method === 'POST' ? response({ invitation }) : undefined;
+  render(<FriendsPage profile={profile} activeRoom={{ id: '731204', title: '鸦影镇', viewer: 'storyteller', mode: 'created', profile }} onHome={() => {}} onResume={() => {}} onEnterRoom={() => {}} />);
+  await screen.findByText('@nightowl');
+  fireEvent.click(screen.getByRole('button', { name: '邀请入房' }));
+  await screen.findByText('已邀请夜行客加入房间');
+  expect(calls.filter(call => call.method === 'POST')).toEqual([{ path: '/api/friends/invitations', method: 'POST', body: { accountId: 'p1' } }]);
+});
+
+it('rejects an incoming friend request without adding a friend', async () => {
+  incoming = [request];
+  routes = path => { if (path.endsWith('/req1/decline')) { incoming = []; return response({ ok: true }); } };
+  open(); await screen.findByText('还没有好友');
+  fireEvent.click(screen.getByRole('tab', { name: /好友申请/ }));
+  fireEvent.click(screen.getByRole('button', { name: '拒绝夜行客的申请' }));
+  await screen.findByText('没有待处理的申请');
+  fireEvent.click(screen.getByRole('tab', { name: /我的好友/ }));
+  expect(screen.getByText('还没有好友')).toBeTruthy();
+});
+
+it('clears a resolved incoming relation from retained search results', async () => {
+  incoming = [request];
+  routes = path => {
+    if (path.startsWith('/api/friends/search')) return response({ results: [{ profile: other, relation: 'incoming' }] });
+    if (path.endsWith('/req1/decline')) { incoming = []; return response({ ok: true }); }
+  };
+  open(); await screen.findByText('还没有好友');
+  fireEvent.click(screen.getByRole('tab', { name: '添加好友' }));
+  fireEvent.change(screen.getByLabelText('用户名或昵称'), { target: { value: 'night' } });
+  fireEvent.click(screen.getByRole('button', { name: '搜索玩家' }));
+  fireEvent.click(await screen.findByRole('button', { name: '处理申请' }));
+  fireEvent.click(screen.getByRole('button', { name: '拒绝夜行客的申请' }));
+  await screen.findByText('没有待处理的申请');
+  fireEvent.click(screen.getByRole('tab', { name: '添加好友' }));
+  expect(screen.getByRole('button', { name: '添加夜行客为好友' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '处理申请' })).toBeNull();
+});

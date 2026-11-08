@@ -8,20 +8,21 @@ import type { RoomEntry, UserProfile } from '../../shared/types';
 import { AuthForm } from './AuthForms';
 import type { AccountPage } from './AuthForms';
 import { ProfilePage } from './ProfilePage';
+import { FriendsPage } from '../friends/FriendsPage';
 import { IdentityPage, LobbyHome, RoomForm } from '../lobby/LobbyPages';
 import { remoteActiveRoom, remoteCurrentProfile, remoteLogout, remoteUpdateProfile } from './remoteTransport';
 import { HttpFailure } from '../../shared/network';
 import '../../styles/account.css';
 
-const pages: AccountPage[] = ['login', 'register', 'lobby', 'identity', 'create', 'join', 'profile'];
-const protectedPages: AccountPage[] = ['lobby', 'identity', 'create', 'join', 'profile'];
+const pages: AccountPage[] = ['login', 'register', 'lobby', 'identity', 'create', 'join', 'profile', 'friends'];
+const protectedPages: AccountPage[] = ['lobby', 'identity', 'create', 'join', 'profile', 'friends'];
 function hashPage(): AccountPage | undefined { const candidate = location.hash.slice(1).split('?')[0] as AccountPage; return pages.includes(candidate) ? candidate : undefined; }
 
-export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initialPage }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; initialPage?: 'lobby' | 'profile' }) {
+export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initialPage }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; initialPage?: 'lobby' | 'profile' | 'friends' }) {
   const [profile, setProfile] = useState<UserProfile | null>(readSessionProfile);
   const [checkingSession, setCheckingSession] = useState(true);
   useEffect(() => { if (profile) onPrepareRoom?.(); }, [profile?.id, onPrepareRoom]);
-  const [page, setPage] = useState<AccountPage>(() => { const desired = initialPage === 'profile' ? 'profile' : hashPage() ?? initialPage ?? 'lobby'; return protectedPages.includes(desired) && !readSessionProfile() ? 'login' : readSessionProfile() && ['login', 'register'].includes(desired) ? 'lobby' : desired; });
+  const [page, setPage] = useState<AccountPage>(() => { const desired = initialPage && initialPage !== 'lobby' ? initialPage : hashPage() ?? initialPage ?? 'lobby'; return protectedPages.includes(desired) && !readSessionProfile() ? 'login' : readSessionProfile() && ['login', 'register'].includes(desired) ? 'lobby' : desired; });
   const [activeRoom, setActiveRoom] = useState<RoomEntry | null>(null);
   const [resumePrompt, setResumePrompt] = useState(false);
   const [logoutStep, setLogoutStep] = useState(0);
@@ -68,7 +69,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
     void remoteCurrentProfile(true).then(current => {
       if (!active) return;
       saveSession(current); setProfile(current); setCheckingSession(false);
-      const target = initialPage === 'profile' ? 'profile' : protectedPages.includes(hashPage()!) ? hashPage()! : 'lobby';
+      const target = initialPage && initialPage !== 'lobby' ? initialPage : protectedPages.includes(hashPage()!) ? hashPage()! : 'lobby';
       setPage(target); history.replaceState({ accountPage: target }, '', `#${target}`);
     }).catch(error => { if (active) { if (error instanceof HttpFailure && error.code === 'session-replaced') setAuthNotice(error.message); setCheckingSession(false); setProfile(null); browserStorage()?.removeItem(SESSION_KEY); setPage('login'); if (!(error instanceof HttpFailure && error.status === 401)) notify(error instanceof Error ? error.message : '登录状态无法确认，请重新登录', 'error'); } });
     return () => { active = false; };
@@ -108,10 +109,11 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
 
   if (checkingSession) return <main className="account-main"><p role="status">正在确认登录状态…</p></main>;
   return <div className="account-shell">
-    {profile && <AppHeader profile={profile} onHome={() => navigate('lobby')} onProfile={() => navigate('profile')} onLogout={() => setLogoutStep(1)} />}
+    {profile && <AppHeader profile={profile} onHome={() => navigate('lobby')} onProfile={() => navigate('profile')} onFriends={() => navigate('friends')} onLogout={() => setLogoutStep(1)} />}
     {page === 'login' || page === 'register' ? <AuthForm key={page} registration={page === 'register'} onLogin={login} onNavigate={navigate} notify={notify} /> : profile ? <>
       {page === 'lobby' && <LobbyHome profile={profile} onNavigate={navigate} activeRoom={activeRoom} onResume={resume} notify={notify} />}
       {page === 'identity' && <IdentityPage onNavigate={navigate} />}
+      {page === 'friends' && <FriendsPage key={profile.id} profile={profile} activeRoom={activeRoom} onHome={() => navigate('lobby')} onResume={resume} onEnterRoom={enterRoom} />}
       {(page === 'create' || page === 'join') && <RoomForm key={page} creating={page === 'create'} profile={profile} onNavigate={navigate} onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />}
       {page === 'profile' && <ProfilePage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={() => navigate('lobby')} activeRoom={activeRoom} onResume={resume} notify={notify} />}
     </> : null}

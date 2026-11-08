@@ -86,7 +86,7 @@ export function App() {
   const entrySequence = useRef(0);
   const { notify, toast } = useToast();
   useEffect(() => () => { entrySequence.current++; }, []);
-  const [page, setPage] = useState<'lobby' | 'profile'>(() => location.hash === '#profile' ? 'profile' : 'lobby');
+  const [page, setPage] = useState<'lobby' | 'profile' | 'friends'>(() => location.hash === '#friends' ? 'friends' : location.hash === '#profile' ? 'profile' : 'lobby');
   const [sessionEpoch, setSessionEpoch] = useState(0);
   const [removalNotice, setRemovalNotice] = useState<RemovalReason | null>(null);
   const forceLogin = useCallback((message: string, broadcast = false) => {
@@ -114,7 +114,7 @@ export function App() {
       setPreparedRoom(null);
       const nextRoom = routedRoom();
       setRoom(nextRoom);
-      setPage(location.hash === '#profile' ? 'profile' : 'lobby');
+      setPage(location.hash === '#friends' ? 'friends' : location.hash === '#profile' ? 'profile' : 'lobby');
       document.title = nextRoom ? `${nextRoom.title} · The TickTale` : 'The TickTale · 血染钟楼';
     };
     window.addEventListener('popstate', navigate);
@@ -184,7 +184,10 @@ export function App() {
   }
   const RoomView = preparedRoom?.View ?? GameRoom;
   return <ErrorBoundary><Suspense fallback={<LoadingScreen />}>
-    {room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); setRemovalNotice(reason); }} onLogout={() => void logout()} onProfile={() => {
+    {room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); setRemovalNotice(reason); }} onLogout={() => void logout()} onFriends={() => {
+      history.pushState({ accountPage: 'friends' }, '', '#friends');
+      setRoom(null); setPreparedRoom(null); setPage('friends'); window.scrollTo(0, 0);
+    }} onProfile={() => {
       history.pushState({ accountPage: 'profile' }, '', '#profile');
       setRoom(null); setPreparedRoom(null); setPage('profile'); window.scrollTo(0, 0);
     }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}

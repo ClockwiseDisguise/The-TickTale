@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ChevronDown, LogOut, UserRound, X } from 'lucide-react';
 import type { UserProfile } from './types';
+import { FriendEntry } from '../features/friends/FriendEntry';
 
 export function Field({ label, error, hint, children }: {
   label: string; error?: string; hint?: string; children: ReactNode;
@@ -59,8 +60,8 @@ export function Avatar({ profile, size = 40 }: { profile: Pick<UserProfile, 'dis
   </span>;
 }
 
-export function AppHeader({ profile, onHome, onProfile, onLogout }: {
-  profile?: UserProfile | null; onHome: () => void; onProfile: () => void; onLogout: () => void;
+export function AppHeader({ profile, onHome, onProfile, onLogout, onFriends }: {
+  profile?: UserProfile | null; onHome: () => void; onProfile: () => void; onLogout: () => void; onFriends?: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -86,6 +87,7 @@ export function AppHeader({ profile, onHome, onProfile, onLogout }: {
     </button>
     <div className="app-header__right">
       <span className="header-note">每个故事，都有另一面。</span>
+      {profile && onFriends && <FriendEntry key={profile.id} onOpen={onFriends} />}
       {profile && <div className="account-menu" ref={menuRef}>
         <button ref={triggerRef} type="button" className="account-menu__trigger" onClick={() => setMenuOpen(!menuOpen)}
           aria-expanded={menuOpen} aria-controls={menuId} aria-label={`${profile.displayName}，个人菜单`}>

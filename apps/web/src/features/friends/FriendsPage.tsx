@@ -1,0 +1,188 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { FriendSearchResultDto, PublicAccountProfileDto } from '@ticktale/protocol';
+import { ArrowLeft, Check, DoorOpen, Inbox, LoaderCircle, RefreshCw, Search, UserPlus, Users } from 'lucide-react';
+import { Avatar, EmptyState, Field, Modal } from '../../shared/ui';
+import { MotionTabs } from '../../shared/motion';
+import type { RoomEntry, UserProfile } from '../../shared/types';
+import { PlayerProfileModal } from '../account/PlayerProfileModal';
+import { friendsApi, friendsChanged } from './remoteTransport';
+import '../../styles/friends.css';
+
+type Tab = 'friends' | 'requests' | 'search' | 'invitations';
+type Snapshot = { list: Awaited<ReturnType<typeof friendsApi.list>>; requests: Awaited<ReturnType<typeof friendsApi.requests>>; invitations: Awaited<ReturnType<typeof friendsApi.invitations>> };
+type Confirm = { kind: 'send' | 'remove'; profile: PublicAccountProfileDto };
+const date = (time: number) => new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(time);
+const errorText = (error: unknown) => error instanceof Error ? error.message : '操作未完成，请稍后重试。';
+
+function Person({ profile, detail, onView, children }: { profile: PublicAccountProfileDto; detail?: ReactNode; onView(): void; children: ReactNode }) {
+  return <li className="friend-row">
+    <button type="button" className="friend-person" onClick={onView} aria-label={`查看${profile.displayName}的主页`}>
+      <Avatar profile={{ ...profile, avatar: profile.avatar ?? undefined }} size={48} />
+      <span className="friend-person__text"><strong>{profile.displayName}</strong><span>@{profile.username}</span></span>
+    </button>
+    {detail && <div className="friend-row__detail">{detail}</div>}
+    <div className="friend-row__actions">{children}</div>
+  </li>;
+}
+
+export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom }: {
+  profile: UserProfile; activeRoom: RoomEntry | null; onHome(): void; onResume(): void; onEnterRoom(room: RoomEntry): void;
+}) {
+  const [tab, setTab] = useState<Tab>('friends');
+  const [data, setData] = useState<Snapshot>();
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('');
+  const [results, setResults] = useState<FriendSearchResultDto[]>();
+  const [searching, setSearching] = useState(false);
+  const [searchedQuery, setSearchedQuery] = useState('');
+  const [searchError, setSearchError] = useState('');
+  const [viewed, setViewed] = useState<PublicAccountProfileDto>();
+  const [confirm, setConfirm] = useState<Confirm>();
+  const [message, setMessage] = useState('');
+  const [now, setNow] = useState(Date.now());
+  const alive = useRef(true);
+  const loadSequence = useRef(0);
+  const searchSequence = useRef(0);
+  const writing = useRef(false);
+
+  const refresh = useCallback(async () => {
+    const sequence = ++loadSequence.current;
+    setLoading(true); setLoadError('');
+    try {
+      const [list, requests, invitations] = await Promise.all([friendsApi.list(), friendsApi.requests(), friendsApi.invitations()]);
+      if (alive.current && sequence === loadSequence.current) {
+        setData({ list, requests, invitations });
+        // Reconcile retained search cards with this newer authoritative snapshot.
+        const friendIds = new Set(list.friends.map(friend => friend.profile.id));
+        const incomingIds = new Set(requests.incoming.map(request => request.from.id));
+        const outgoingIds = new Set(requests.outgoing.map(request => request.to.id));
+        setResults(previous => previous?.map(result => ({ ...result, relation: friendIds.has(result.profile.id) ? 'friend' : incomingIds.has(result.profile.id) ? 'incoming' : outgoingIds.has(result.profile.id) ? 'outgoing' : 'none' })));
+      }
+    } catch (failure) { if (alive.current && sequence === loadSequence.current) setLoadError(errorText(failure)); }
+    finally { if (alive.current && sequence === loadSequence.current) setLoading(false); }
+  }, []);
+  useEffect(() => {
+    alive.current = true; void refresh();
+    const onFocus = () => { if (!writing.current) void refresh(); };
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('ticktale:friends-changed', onFocus);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => { alive.current = false; loadSequence.current++; searchSequence.current++; clearInterval(timer); window.removeEventListener('focus', onFocus); window.removeEventListener('ticktale:friends-changed', onFocus); };
+  }, [refresh]);
+
+  async function search() {
+    const normalized = query.normalize('NFC').trim();
+    if (!normalized || normalized.length > 32 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(normalized)) { setSearchError('请输入 1–32 个可见字符的用户名或昵称。'); return; }
+    const sequence = ++searchSequence.current;
+    setSearching(true); setSearchError(''); setResults(undefined); setSearchedQuery(normalized);
+    try {
+      const found = await friendsApi.search(normalized);
+      if (alive.current && sequence === searchSequence.current) setResults(found.results.filter(result => result.profile.id !== profile.id));
+    } catch (failure) { if (alive.current && sequence === searchSequence.current) setSearchError(errorText(failure)); }
+    finally { if (alive.current && sequence === searchSequence.current) setSearching(false); }
+  }
+
+  async function act(operation: () => Promise<unknown>, success: string, after?: () => void) {
+    if (writing.current) return;
+    writing.current = true; setBusy(true); setError(''); setNotice('');
+    // A response to an older search must not replace the newly changed relation.
+    searchSequence.current++; setSearching(false);
+    try {
+      await operation();
+      if (!alive.current) return;
+      setConfirm(undefined); setNotice(success); after?.();
+      await refresh();
+      friendsChanged();
+    } catch (failure) { if (alive.current) setError(errorText(failure)); }
+    finally { writing.current = false; if (alive.current) setBusy(false); }
+  }
+  function changeTab(next: Tab) { setTab(next); setError(''); setNotice(''); }
+  function ask(kind: Confirm['kind'], target: PublicAccountProfileDto) { setError(''); setMessage(''); setConfirm({ kind, profile: target }); }
+  const incoming = data?.requests.incoming ?? [];
+  const invitations = data?.invitations.incoming.filter(item => item.expiresAt > now) ?? [];
+  const tabs: { id: Tab; label: string; icon: ReactNode; count?: number }[] = [
+    { id: 'friends', label: '我的好友', icon: <Users size={17} />, count: data?.list.total },
+    { id: 'requests', label: '好友申请', icon: <Inbox size={17} />, count: incoming.length },
+    { id: 'search', label: '添加好友', icon: <UserPlus size={17} /> },
+    { id: 'invitations', label: '对局邀请', icon: <DoorOpen size={17} />, count: invitations.length },
+  ];
+  const visibleFriends = data?.list.friends.filter(friend => `${friend.profile.displayName} ${friend.profile.username}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())) ?? [];
+  const disabled = busy || loading || !!loadError;
+  return <main className="account-main friends-page">
+    <button className="back-link" type="button" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>
+    <div className="friends-heading"><div><h1>钟楼好友</h1><p className="muted">记住同桌的默契，相约下一次钟响。</p></div><button type="button" className="button button--secondary" disabled={busy || loading} onClick={() => void refresh()}><RefreshCw size={16} className={loading ? 'spin' : ''} />刷新</button></div>
+    {activeRoom && <div className="resume-banner"><DoorOpen size={22} /><div><strong>邀请好友加入你的房间</strong><p>{activeRoom.title} · {activeRoom.id}</p></div><button className="button button--secondary" type="button" onClick={onResume}>返回房间</button></div>}
+    <section className="friends-workspace" aria-label="好友管理">
+      <MotionTabs activeKey={tab} label="好友功能" className="friends-tabs">{tabs.map(item => <button type="button" role="tab" id={`friends-tab-${item.id}`} aria-controls={`friends-panel-${item.id}`} aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} key={item.id} onClick={() => changeTab(item.id)}>{item.icon}<span>{item.label}</span>{!!item.count && <span className="friend-count">{item.count}</span>}</button>)}</MotionTabs>
+      <div className="friends-content" role="tabpanel" id={`friends-panel-${tab}`} aria-labelledby={`friends-tab-${tab}`} aria-busy={loading}>
+        {notice && <p className="friends-notice" role="status"><Check size={18} />{notice}</p>}
+        {error && !confirm && <p className="inline-error" role="alert">{error}</p>}
+        {loadError && <div className="friends-load-error" role="alert"><p>{loadError}</p><button className="button button--secondary" type="button" onClick={() => void refresh()} disabled={loading || busy}>重新加载</button></div>}
+        {loading && <p className="friends-loading" role="status"><LoaderCircle size={18} className="spin" />正在更新好友信息…</p>}
+        {data && <>
+          {tab === 'friends' && <>
+            <div className="friends-toolbar"><div><h2>我的好友</h2><p className="muted">{data.list.total} / {data.list.limit} 位好友</p></div><Field label="筛选好友"><input type="search" value={filter} placeholder="输入好友昵称或用户名" onChange={event => setFilter(event.target.value)} /></Field></div>
+            {data.list.friends.length === 0 ? <div className="friends-empty"><EmptyState icon={<Users size={32} />} title="还没有好友" description="搜索熟悉的玩家，发送一份好友申请。" /><button className="button button--primary" type="button" onClick={() => changeTab('search')}><UserPlus size={17} />寻找好友</button></div> : visibleFriends.length === 0 ? <EmptyState title="没有匹配的好友" description="试试其他昵称或用户名。" /> : <ul className="friend-list">{visibleFriends.map(friend => <Person key={friend.profile.id} profile={friend.profile} onView={() => setViewed(friend.profile)} detail={<span>{date(friend.friendsSince)} 成为好友</span>}>
+              {activeRoom && <button className="button button--secondary" disabled={disabled} type="button" onClick={() => void act(() => friendsApi.invite(friend.profile.id), `已邀请${friend.profile.displayName}加入房间`)}>邀请入房</button>}
+              <button className="button button--ghost" type="button" disabled={disabled} aria-label={`删除好友${friend.profile.displayName}`} onClick={() => ask('remove', friend.profile)}>删除好友</button>
+            </Person>)}</ul>}
+            {!activeRoom && data.list.friends.length > 0 && <p className="friends-footnote">创建或加入房间后，即可在这里邀请好友同玩。</p>}
+          </>}
+          {tab === 'requests' && <>
+            <h2>收到的申请 <span className="muted">{incoming.length} / {data.requests.incomingLimit}</span></h2>
+            {incoming.length ? <ul className="friend-list">{incoming.map(request => <Person key={request.id} profile={request.from} onView={() => setViewed(request.from)} detail={<><p>{request.message || '想和你成为钟楼好友'}</p><span>{date(request.createdAt)} 发来申请</span></>}>
+              <button className="button button--ghost" type="button" disabled={disabled} aria-label={`拒绝${request.from.displayName}的申请`} onClick={() => void act(() => friendsApi.decline(request.id), '已拒绝好友申请')}>拒绝</button>
+              <button className="button button--primary" type="button" disabled={disabled} aria-label={`接受${request.from.displayName}的申请`} onClick={() => void act(() => friendsApi.accept(request.id), `已和${request.from.displayName}成为好友`)}>接受</button>
+            </Person>)}</ul> : <EmptyState title="没有待处理的申请" description="新的好友申请会出现在这里。" />}
+            <h2 className="friends-section-title">已发出的申请 <span className="muted">{data.requests.outgoing.length} / {data.requests.outgoingLimit}</span></h2>
+            {data.requests.outgoing.length ? <ul className="friend-list">{data.requests.outgoing.map(request => <Person key={request.id} profile={request.to} onView={() => setViewed(request.to)} detail={<><p>{request.message || '等待对方回应'}</p><span>{date(request.createdAt)} 发出</span></>}><button className="button button--secondary" type="button" disabled={disabled} onClick={() => void act(() => friendsApi.cancel(request.id), '已撤回好友申请', () => setResults(previous => previous?.map(result => result.profile.id === request.to.id ? { ...result, relation: 'none' } : result)))}>撤回申请</button></Person>)}</ul> : <p className="muted">暂无发出的申请。</p>}
+          </>}
+          {tab === 'search' && <>
+            <h2>找到下一位同伴</h2><p className="muted">按用户名前缀或昵称搜索，最多显示 20 位玩家。</p>
+            <form className="friends-search" onSubmit={event => { event.preventDefault(); void search(); }}><Field label="用户名或昵称"><input type="search" maxLength={32} value={query} placeholder="输入用户名或昵称" onChange={event => { searchSequence.current++; setSearching(false); setQuery(event.target.value); setResults(undefined); setSearchError(''); }} /></Field><button className="button button--primary" type="submit" disabled={disabled || searching || !query.trim()}>{searching ? <LoaderCircle size={17} className="spin" /> : <Search size={17} />}搜索玩家</button></form>
+            {searchError && <p role="alert" className="inline-error">{searchError}</p>}
+            {searching && <p role="status">正在寻找玩家…</p>}
+            {results && <p className="friends-footnote" role="status">“{searchedQuery}” 的搜索结果 · {results.length} 位玩家</p>}
+            {results?.length === 0 && <EmptyState title="没有找到这位玩家" description="检查拼写，或换一个昵称再试。" />}
+            {!results && !searching && !searchError && <EmptyState icon={<Search size={32} />} title="从一个熟悉的名字开始" description="找到玩家后，可先查看主页，再发送申请。" />}
+            {results && <ul className="friend-list">{results.map(result => <Person key={result.profile.id} profile={result.profile} onView={() => setViewed(result.profile)}>
+              {result.relation === 'none' ? <button className="button button--secondary" type="button" disabled={disabled || data.list.total >= data.list.limit || data.requests.outgoing.length >= data.requests.outgoingLimit} aria-label={`添加${result.profile.displayName}为好友`} onClick={() => ask('send', result.profile)}><UserPlus size={16} />添加好友</button> : result.relation === 'incoming' ? <button className="button button--secondary" type="button" onClick={() => changeTab('requests')}>处理申请</button> : <span className="friend-relation"><Check size={16} />{result.relation === 'friend' ? '已是好友' : '已申请'}</span>}
+            </Person>)}</ul>}
+            {data.list.total >= data.list.limit && <p className="inline-error">好友数量已达上限，请先整理好友列表。</p>}
+            {data.requests.outgoing.length >= data.requests.outgoingLimit && <p className="inline-error">发出的申请已达上限，可在好友申请中撤回旧申请。</p>}
+          </>}
+          {tab === 'invitations' && <>
+            <h2>收到的对局邀请</h2><p className="muted">接受后直接加入好友的房间，无需输入密钥。</p>
+            {activeRoom && <p className="friends-footnote">你已在一个房间中。加入其他房间前，请先返回原房间并退出。</p>}
+            {invitations.length ? <ul className="friend-list">{invitations.map(invitation => <Person key={invitation.id} profile={invitation.from} onView={() => setViewed(invitation.from)} detail={<><p>{invitation.room.title}</p><span>房间 {invitation.room.id} · {invitation.room.memberCount}/{invitation.room.memberLimit} 人 · {Math.ceil((invitation.expiresAt - now) / 60000)} 分钟内有效</span></>}>
+              <button className="button button--ghost" type="button" disabled={disabled} onClick={() => void act(() => friendsApi.declineInvitation(invitation.id), '已婉拒对局邀请')}>婉拒</button>
+              <button className="button button--primary" type="button" disabled={disabled || (!!activeRoom && activeRoom.id !== invitation.room.id)} onClick={() => void act(async () => {
+                const { room } = await friendsApi.acceptInvitation(invitation.id);
+                const member = room.members.find(item => item.accountId === profile.id);
+                if (!member || room.status === 'closed') throw new Error('房间已关闭或成员状态已变化，请刷新后重试。');
+                onEnterRoom({ id: room.id, title: room.title, profile, mode: 'joined', viewer: room.storytellerId === profile.id ? 'storyteller' : member.seat === null ? 'spectator' : 'player' });
+              }, '已接受邀请')}>接受邀请并入房</button>
+            </Person>)}</ul> : <EmptyState icon={<DoorOpen size={32} />} title="暂无对局邀请" description="好友邀你同玩时，邀请会显示在这里；过期邀请会自动移除。" />}
+            <h2 className="friends-section-title">已发出的邀请</h2>
+            {data.invitations.outgoing.filter(item => item.expiresAt > now).length ? <ul className="friend-list">{data.invitations.outgoing.filter(item => item.expiresAt > now).map((invitation, index) => <li className="friend-row" key={invitation.id}><div className="friend-row__detail"><strong>{invitation.room.title}</strong><p>邀请 {index + 1} · 房间 {invitation.room.id} · {Math.ceil((invitation.expiresAt - now) / 60000)} 分钟内有效</p></div><button className="button button--secondary" type="button" disabled={disabled} onClick={() => void act(() => friendsApi.cancelInvitation(invitation.id), '已撤回对局邀请')}>撤回邀请</button></li>)}</ul> : <p className="muted">暂无发出的邀请。</p>}
+          </>}
+        </>}
+      </div>
+    </section>
+    {viewed && <PlayerProfileModal accountId={viewed.id} fallbackName={viewed.displayName} onClose={() => setViewed(undefined)} />}
+    {confirm && <Modal title={confirm.kind === 'send' ? `添加${confirm.profile.displayName}为好友` : '删除好友'} onClose={() => { setConfirm(undefined); setError(''); }} dismissible={!busy} footer={<><button className="button button--ghost" type="button" disabled={busy} onClick={() => { setConfirm(undefined); setError(''); }}>取消</button><button className={`button button--${confirm.kind === 'send' ? 'primary' : 'danger'}`} type="button" disabled={disabled || (confirm.kind === 'send' && ([...message.normalize('NFC').trim()].length > 80 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(message)))} onClick={() => {
+      const target = confirm.profile.id;
+      void act(() => confirm.kind === 'send' ? friendsApi.send(target, message.normalize('NFC').trim()) : friendsApi.remove(target), confirm.kind === 'send' ? '好友申请已发送，等待对方回应' : '已删除好友', () => setResults(previous => previous?.map(result => result.profile.id === target ? { ...result, relation: confirm.kind === 'send' ? 'outgoing' : 'none' } : result)));
+    }}>{busy ? '正在处理…' : confirm.kind === 'send' ? '发送申请' : '确认删除'}</button></>}>
+      {confirm.kind === 'send' ? <><p>给 {confirm.profile.displayName} 留句话，让对方认出你。</p><Field label="申请附言（选填）" hint={`${[...message.normalize('NFC').trim()].length}/80 字`}><input value={message} maxLength={160} placeholder="你好，我们在钟楼见过…" onChange={event => setMessage(event.target.value)} /></Field>{([...message.normalize('NFC').trim()].length > 80 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(message)) && <p role="alert" className="inline-error">附言最多 80 个可见字符，请缩短或移除不可见字符。</p>}</> : <p>确定删除好友「{confirm.profile.displayName}」吗？双方的好友关系和待处理对局邀请将解除。再次成为好友需要重新发送申请。</p>}
+      {error && <p role="alert" className="inline-error">{error}</p>}
+      {loadError && <p role="alert" className="inline-error">{loadError} 请关闭弹窗后重新加载。</p>}
+    </Modal>}
+  </main>;
+}
