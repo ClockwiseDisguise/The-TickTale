@@ -1,0 +1,81 @@
+name: deploy
+
+# 打 tag 或手动运行才部署，平时 push 不触发
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SSH_OPTS: "-p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.8.1
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 类型检查
+        run: pnpm typecheck
+
+      - name: 构建前端
+        run: pnpm build
+
+      - name: 配置 SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 700 ~/.ssh
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p "${{ secrets.SSH_PORT }}" "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: 同步代码（含 node_modules，服务器不构建）
+        run: |
+          rsync -az --delete \
+            --exclude '.git/' \
+            --exclude '.data/' \
+            --exclude '.env' \
+            --exclude '.env.*' \
+            --exclude 'logs/' \
+            --exclude '*.log' \
+            --exclude '.github/' \
+            -e "ssh $SSH_OPTS" \
+            ./ "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/home/admin/ticktale/"
+
+      - name: 发布静态文件
+        run: |
+          rsync -az --delete \
+            -e "ssh $SSH_OPTS" \
+            apps/web/dist/ "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/srv/ticktale/apps/web/dist/"
+
+      - name: 重启后端并验收
+        run: |
+          ssh $SSH_OPTS "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
+            "sudo systemctl restart ticktale && sleep 3 && curl -fsS http://127.0.0.1:8787/api/health"
+
+      - name: 完成
+        run: echo "部署完成：${{ github.ref_name }}"
