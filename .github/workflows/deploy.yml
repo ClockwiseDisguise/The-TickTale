@@ -1,6 +1,5 @@
 name: deploy
 
-# 打 tag 或手动运行才部署，平时 push 不触发
 on:
   push:
     tags: ["v*"]
@@ -14,14 +13,16 @@ permissions:
   contents: read
 
 env:
-  SSH_OPTS: "-p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15"
+  SSH_OPTS: "-p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 -o ServerAliveInterval=15"
+  REMOTE: "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}"
 
 jobs:
   deploy:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
+      # ================= 1. 构建与保底测试 =================
       - name: 检出代码
         uses: actions/checkout@v4
 
@@ -39,21 +40,85 @@ jobs:
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
 
-      - name: 类型检查
+      - name: 保底测试 - 类型检查
         run: pnpm typecheck
+
+      - name: 保底测试 - 单元测试
+        run: pnpm test
 
       - name: 构建前端
         run: pnpm build
 
+      - name: 构建产物校验
+        run: |
+          test -f apps/web/dist/index.html || { echo "缺少 index.html"; exit 1; }
+          test -d apps/web/dist/assets     || { echo "缺少 assets 目录"; exit 1; }
+          echo "产物大小："
+          du -sh apps/web/dist
+          echo "入口文件："
+          ls -lh apps/web/dist/index.html
+
+      # ================= 2. SSH 准备 =================
       - name: 配置 SSH
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "${{ secrets.SSH_KEY }}" > ~/.ssh/id_ed25519
           chmod 700 ~/.ssh
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -p "${{ secrets.SSH_PORT }}" "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
 
-      - name: 同步代码（含 node_modules，服务器不构建）
+      - name: 校验密钥指纹
+        run: |
+          echo "本次使用的密钥指纹（应与服务器 gha_deploy.pub 一致）："
+          ssh-keygen -lf ~/.ssh/id_ed25519
+
+      - name: 测试 SSH 连接
+        run: |
+          ssh $SSH_OPTS "$REMOTE" "echo SSH_OK"
+
+      # ================= 3. 服务器预检 + 快照 =================
+      - name: 服务器预检与备份
+        run: |
+          ssh $SSH_OPTS "$REMOTE" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+
+          echo "== 磁盘 =="
+          df -h / | tail -1
+          avail=$(df --output=avail -k / | tail -1 | tr -d ' ')
+          if [ "$avail" -lt 1048576 ]; then
+            echo "磁盘剩余不足 1GB，中止部署"; exit 1
+          fi
+
+          echo "== 内存 =="
+          free -m | head -2
+
+          echo "== 依赖命令 =="
+          for c in rsync systemctl curl tar; do
+            command -v "$c" >/dev/null || { echo "缺少 $c"; exit 1; }
+          done
+
+          echo "== sudo 免密 =="
+          sudo -n systemctl is-active ticktale >/dev/null
+
+          echo "== 代码快照（硬链接，秒级）=="
+          rm -rf /home/admin/ticktale.prev
+          cp -al /home/admin/ticktale /home/admin/ticktale.prev
+          rm -rf /home/admin/ticktale.prev/.data
+
+          echo "== 静态文件快照 =="
+          rm -rf /srv/ticktale/apps/web/dist.prev
+          cp -al /srv/ticktale/apps/web/dist /srv/ticktale/apps/web/dist.prev
+
+          echo "== 数据库备份 =="
+          mkdir -p /home/admin/backup
+          tar czf "/home/admin/backup/data-$(date +%F-%H%M%S).tgz" \
+            -C /home/admin/ticktale .data
+          ls -lh /home/admin/backup | tail -3
+
+          echo "预检与备份完成"
+          REMOTE
+
+      # ================= 4. 同步 =================
+      - name: 同步代码
         run: |
           rsync -az --delete \
             --exclude '.git/' \
@@ -63,19 +128,97 @@ jobs:
             --exclude 'logs/' \
             --exclude '*.log' \
             --exclude '.github/' \
+            --exclude 'ticktale.prev/' \
             -e "ssh $SSH_OPTS" \
-            ./ "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/home/admin/ticktale/"
+            ./ "$REMOTE:/home/admin/ticktale/"
 
       - name: 发布静态文件
         run: |
           rsync -az --delete \
             -e "ssh $SSH_OPTS" \
-            apps/web/dist/ "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/srv/ticktale/apps/web/dist/"
+            apps/web/dist/ "$REMOTE:/srv/ticktale/apps/web/dist/"
 
-      - name: 重启后端并验收
+      # ================= 5. 重启 + 验收 + 自动回滚 =================
+      - name: 重启并验收（失败自动回滚）
         run: |
-          ssh $SSH_OPTS "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
-            "sudo systemctl restart ticktale && sleep 3 && curl -fsS http://127.0.0.1:8787/api/health"
+          ssh $SSH_OPTS "$REMOTE" 'bash -s' <<'REMOTE'
+          set -uo pipefail
 
-      - name: 完成
-        run: echo "部署完成：${{ github.ref_name }}"
+          sudo systemctl restart ticktale
+
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then
+              echo "健康检查通过（约 $((i * 2)) 秒）"
+              curl -s http://127.0.0.1:8787/api/health; echo
+              ok=1
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$ok" -eq 1 ]; then
+            rm -rf /home/admin/ticktale.broken
+            exit 0
+          fi
+
+          echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+          echo "新版本 60 秒内未就绪，开始自动回滚"
+          echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+
+          journalctl -u ticktale -n 40 --no-pager
+
+          sudo systemctl stop ticktale
+
+          rm -rf /home/admin/ticktale.broken
+          mv /home/admin/ticktale   /home/admin/ticktale.broken
+          mv /home/admin/ticktale.prev /home/admin/ticktale
+
+          if [ -d /srv/ticktale/apps/web/dist.prev ]; then
+            rsync -a --delete /srv/ticktale/apps/web/dist.prev/ /srv/ticktale/apps/web/dist/
+          fi
+
+          sudo systemctl start ticktale
+
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then
+              echo "已回滚到上一版，服务正常"
+              exit 1
+            fi
+            sleep 2
+          done
+
+          echo "回滚后仍不健康，需要人工介入"
+          journalctl -u ticktale -n 60 --no-pager
+          exit 1
+          REMOTE
+
+      # ================= 6. 失败提示 =================
+      - name: 失败提示
+        if: failure()
+        run: |
+          cat <<'EOF'
+          ❌ 部署未成功，请按顺序检查：
+
+          1. 失败在哪一步？
+             GitHub Actions 页面点开红色步骤看日志
+
+          2. 如果最后一步失败，服务器多半已自动回滚
+             ssh -p 2323 admin@服务器 "systemctl status ticktale"
+             ssh -p 2323 admin@服务器 "journalctl -u ticktale -n 80"
+
+          3. 判断当前跑的是哪一版
+             ssh -p 2323 admin@服务器 "ls -ld /home/admin/ticktale /home/admin/ticktale.broken"
+
+          4. 若要手动回滚
+             sudo systemctl stop ticktale
+             mv /home/admin/ticktale /home/admin/ticktale.broken
+             mv /home/admin/ticktale.prev /home/admin/ticktale
+             rsync -a --delete /srv/ticktale/apps/web/dist.prev/ /srv/ticktale/apps/web/dist/
+             sudo systemctl start ticktale
+
+          5. 若要恢复数据库（谨慎）
+             sudo systemctl stop ticktale
+             tar xzf /home/admin/backup/data-<时间>.tgz -C /home/admin/ticktale
+             sudo systemctl start ticktale
+          EOF
