@@ -1,6 +1,8 @@
-export type { Account, AccountStatus } from './account.js';
-export type { AccountProfile, PublicAccountProfile, PublicProfileView } from './profile.js';
-export { publicAccountProfile } from './profile.js';
+export type { Account, AccountRole, AccountStatus } from './account.js';
+export type {
+  AccountProfile, AdminAccountProfile, PublicAccountProfile, PublicProfileView,
+} from './profile.js';
+export { adminAccountProfile, publicAccountProfile } from './profile.js';
 export { createAccountService } from './account-service.js';
 export type {
   AccountService,
@@ -11,9 +13,11 @@ export type {
 export { AccountError } from './errors.js';
 export type { AccountErrorCode } from './errors.js';
 export { createAccountAdministrationService } from './administration.js';
-export type { AccountAdministrationDeps, AccountAdministrationService } from './administration.js';
 export type {
-  AccountInsertResult, AccountRepository, PasswordHasher, SessionStore, SessionTokens,
+  AccountAdministrationDeps, AccountAdministrationService, AccountListInput, AdminAccountListPage,
+} from './administration.js';
+export type {
+  AccountInsertResult, AccountListOptions, AccountListPage, AccountRepository, PasswordHasher, SessionStore, SessionTokens,
 } from './ports.js';
 export { createPasswordHasher } from './auth/password.js';
 export { createSessionTokens } from './auth/token.js';

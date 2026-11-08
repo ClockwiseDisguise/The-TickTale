@@ -130,7 +130,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   };
   const timer = setInterval(() => manager.tick(), 250);
   timer.unref();
-  return { application, invitations, publishAccountEvent, dispose() {
+  return { application, invitations, publishAccountEvent, roomAdministration: manager.administration, dispose() {
     if (disposed) return;
     disposed = true; clearInterval(timer); listeners.clear(); failures.clear(); accountEvents.clear(); manager.dispose();
   } };

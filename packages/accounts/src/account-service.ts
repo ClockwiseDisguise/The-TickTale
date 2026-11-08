@@ -75,6 +75,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         profileHidden: false,
         passwordHash,
         status: 'active',
+        role: 'user',
         createdAt: readTime(deps.now),
       };
       // 不先查重再写：两个注册同时到达时，唯一约束必须守在原子 insert 上。

@@ -12,9 +12,11 @@ pnpm account:create --username keeper --email keeper@example.com --display-name 
 pnpm dev
 ```
 
-账号命令会遮罩输入密码，密码需满足当前 accounts 策略（8–128 个 Unicode 码点）。用户名为字母开头的 3–32 位 ASCII 字母、数字或下划线。没有预置账号或共享密码。命令通过服务器的存储访问创建普通账号，使用领域校验并释放连接；它不赋予应用管理员身份，也不需要开放公开注册。为每个参与者分别创建账号。
+账号命令会遮罩输入密码，密码需满足当前 accounts 策略（8–128 个 Unicode 码点）。用户名为字母开头的 3–32 位 ASCII 字母、数字或下划线。没有预置账号或共享密码。命令通过服务器的存储访问创建普通账号（`role=user`），使用领域校验并释放连接；它不授予后台管理权限，也不需要开放公开注册。为每个参与者分别创建账号。
 
-停用账号使用 `pnpm account:disable --username USER`（先停止正在使用同一存储的服务端）。命令把账号置为 disabled，并删除其收发的待处理好友申请；已有会话在下一次请求时失效，重新启用需再次登录。命令幂等，账号不存在时以 `account-not-found` 失败。
+后台管理接口要求账号 `role=admin`。提权与降权只在服务器上通过 CLI 完成：`pnpm account:role --username USER --role admin`（或 `--role user`），网页端不提供角色修改入口。角色变更在目标账号下一次 HTTP 请求时生效，无需重新登录。
+
+停用账号使用 `pnpm account:disable --username USER`（先停止正在使用同一存储的服务端）。命令把账号置为 disabled，并删除其收发的待处理好友申请；已有会话在下一次请求时失效，重新启用需再次登录。命令幂等，账号不存在时以 `account-not-found` 失败。恢复账号也可由管理员通过后台接口 `PATCH /api/admin/accounts/:id/status` 置回 `active`，旧会话同样需要重新登录。
 
 默认 PGlite 目录为仓库 `.data/ticktale`，与启动时工作目录无关。**执行账号命令前先停止正在使用同一目录的服务端**，待命令退出再启动；不要由独立进程同时打开本地数据库。CLI 与服务端必须使用相同的存储配置。非交互环境可由秘密管理工具注入 `TICKTALE_ACCOUNT_PASSWORD`，命令结束后移除；不要把密码写入命令参数、仓库或共享日志。CLI 拒绝内存存储及临时 PGlite。
 

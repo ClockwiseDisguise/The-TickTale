@@ -1,0 +1,64 @@
+import type { AccountId, RoomId } from '@ticktale/core';
+import type { Room, RoomState, SpectatorVisibility } from './room.js';
+
+export interface RoomAdminListInput {
+  readonly status?: RoomState;
+  readonly offset?: number;
+  readonly limit?: number;
+}
+
+/** 后台房间投影：不含加入密钥摘要、黑名单、角色预设或成员明细。 */
+export interface RoomAdminSummary {
+  readonly id: RoomId;
+  readonly title: string;
+  readonly status: RoomState;
+  readonly hostId: AccountId;
+  readonly hostDisplayName: string | null;
+  readonly storytellerId: AccountId;
+  readonly storytellerDisplayName: string | null;
+  readonly seatCount: number;
+  readonly memberLimit: number;
+  readonly spectatorVisibility: SpectatorVisibility;
+  readonly memberCount: number;
+  readonly occupiedSeats: number;
+  readonly hasActiveGame: boolean;
+  readonly script: { readonly id: string; readonly name: string } | null;
+  readonly version: number;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+}
+
+export interface RoomAdminList {
+  readonly rooms: readonly RoomAdminSummary[];
+  readonly total: number;
+}
+
+export interface RoomAdministration {
+  listAll(input?: RoomAdminListInput): Promise<RoomAdminList>;
+  /** 跳过房主与会话存活检查，把房间强制迁到 closed；未决决策随会话一并放弃，已关闭时幂等返回。 */
+  forceClose(roomId: RoomId): Promise<RoomAdminSummary>;
+}
+
+export function roomAdminSummary(room: Room, hasActiveGame: boolean): RoomAdminSummary {
+  const displayName = (accountId: AccountId): string | null =>
+    room.members.find((member) => member.accountId === accountId)?.displayName ?? null;
+  return {
+    id: room.id,
+    title: room.title,
+    status: room.status,
+    hostId: room.hostId,
+    hostDisplayName: displayName(room.hostId),
+    storytellerId: room.storytellerId,
+    storytellerDisplayName: displayName(room.storytellerId),
+    seatCount: room.seatCount,
+    memberLimit: room.memberLimit,
+    spectatorVisibility: room.spectatorVisibility,
+    memberCount: room.members.length,
+    occupiedSeats: room.members.filter((member) => member.seat !== null).length,
+    hasActiveGame,
+    script: room.script ? { id: room.script.id, name: room.script.name } : null,
+    version: room.version,
+    createdAt: room.createdAt,
+    updatedAt: room.updatedAt,
+  };
+}

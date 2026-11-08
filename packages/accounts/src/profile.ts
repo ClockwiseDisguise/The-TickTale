@@ -1,5 +1,5 @@
 import type { AccountId } from '@ticktale/core';
-import type { Account } from './account.js';
+import type { Account, AccountRole, AccountStatus } from './account.js';
 
 /** 可交给协议层的资料；协议 DTO 的最终形状仍由 protocol 定义。 */
 export interface AccountProfile {
@@ -10,6 +10,12 @@ export interface AccountProfile {
   readonly avatar: string | null;
   readonly createdAt: number;
   readonly profileHidden: boolean;
+  readonly role: AccountRole;
+}
+
+/** 管理端账号投影：在自资料之外带状态，仍不包含密码摘要。 */
+export interface AdminAccountProfile extends AccountProfile {
+  readonly status: AccountStatus;
 }
 
 /** 其他玩家可见的主页资料：不含邮箱、密码摘要与隐私设置本身。 */
@@ -37,7 +43,13 @@ export function accountProfile(account: Account): AccountProfile {
     avatar: account.avatar,
     createdAt: account.createdAt,
     profileHidden: account.profileHidden,
+    role: account.role,
   };
+}
+
+/** 管理端投影：显式基于 accountProfile，再补 status；绝不包含 passwordHash。 */
+export function adminAccountProfile(account: Account): AdminAccountProfile {
+  return { ...accountProfile(account), status: account.status };
 }
 
 /** 事件与响应共用公开投影：邮箱和隐私设置不离开账号域。 */

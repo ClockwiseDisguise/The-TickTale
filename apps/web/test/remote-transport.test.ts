@@ -1,9 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { checkRemoteRoom, createRemoteRoom, joinRemoteRoom, remoteLogin, remotePlayerProfile, remoteUpdateProfile } from '../src/features/account/remoteTransport';
+import { checkRemoteRoom, createRemoteRoom, joinRemoteRoom, remoteLogin, remotePlayerProfile, remoteUpdateProfile, remoteProfile } from '../src/features/account/remoteTransport';
+import { validProfile } from '../src/shared/types';
 import type { RoomEntry } from '../src/shared/types';
 
 afterEach(() => vi.unstubAllGlobals());
-const profile = { id: 'demo-traveler', username: 'traveler', email: 'traveler@demo.invalid', displayName: '旅人', avatar: null, createdAt: 1, profileHidden: false };
+const profile = { id: 'demo-traveler', username: 'traveler', email: 'traveler@demo.invalid', displayName: '旅人', avatar: null, createdAt: 1, profileHidden: false, role: 'user' as const };
 const localProfile = { ...profile, avatar: undefined };
 const room = { id: '123456', title: '今夜', status: 'lobby', hostId: profile.id, storytellerId: profile.id, seatCount: 5, memberLimit: 12,
   spectatorVisibility: 'public', version: 0, createdAt: 1, updatedAt: 1, members: [{ accountId: profile.id, displayName: profile.displayName, seat: null, joinedAt: 1 }] };
@@ -26,6 +27,14 @@ it('creates the original room entry through authenticated HTTP and sends the roo
 it('reports a misrouted API as a proxy problem instead of a schema error', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('<!doctype html><div id="root"></div>', { status: 200, headers: { 'Content-Type': 'text/html' } })));
   await expect(remoteLogin('player1', 'password', 'captcha', 'ABCD')).rejects.toThrow(/非 JSON 响应（HTTP 200，text\/html）/);
+});
+
+it('carries the role through profile mapping and still accepts legacy caches without one', () => {
+  expect(remoteProfile(profile)).toMatchObject({ role: 'user' });
+  const legacy = { id: profile.id, username: profile.username, displayName: profile.displayName, email: profile.email, createdAt: 1 };
+  expect(validProfile(legacy)).toBe(true);
+  expect(validProfile({ ...legacy, role: 'admin' })).toBe(true);
+  expect(validProfile({ ...legacy, role: 'owner' })).toBe(false);
 });
 
 it('refuses a saved room when the Cookie belongs to another account', async () => {

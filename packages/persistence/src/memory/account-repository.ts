@@ -37,6 +37,15 @@ export function createInMemoryAccountRepository(): AccountRepository {
         .slice(0, limit)
         .map((account) => ({ ...account }));
     },
+    async list({ query, status, offset, limit }) {
+      const needle = query?.trim().toLowerCase();
+      const matches = [...byId.values()].filter((account) => (status === undefined || account.status === status)
+        && (!needle || account.username.startsWith(needle) || account.email.startsWith(needle)
+          || account.displayName.toLowerCase().includes(needle)));
+      matches.sort((left, right) => right.createdAt - left.createdAt
+        || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+      return { accounts: matches.slice(offset, offset + limit).map((account) => ({ ...account })), total: matches.length };
+    },
     async insert(account) {
       // 撞 id 是生成器/存储故障，不能当重名吞掉；先判 id 再判用户名与邮箱。
       if (byId.has(account.id)) throw new Error('account id collision');
@@ -72,6 +81,20 @@ export function createInMemoryAccountRepository(): AccountRepository {
       const account = byId.get(id);
       if (!account) return undefined;
       const updated: Account = { ...account, status: 'disabled' };
+      byId.set(id, updated);
+      return { ...updated };
+    },
+    async enable(id) {
+      const account = byId.get(id);
+      if (!account) return undefined;
+      const updated: Account = { ...account, status: 'active' };
+      byId.set(id, updated);
+      return { ...updated };
+    },
+    async setRole(id, role) {
+      const account = byId.get(id);
+      if (!account) return undefined;
+      const updated: Account = { ...account, role };
       byId.set(id, updated);
       return { ...updated };
     },

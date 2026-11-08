@@ -42,6 +42,15 @@ export function createAccountTestKit() {
         .slice(0, limit)
         .map((account) => ({ ...account }));
     },
+    async list({ query, status, offset, limit }) {
+      const needle = query?.trim().toLowerCase();
+      const matches = [...accountRows.values()].filter((account) => (status === undefined || account.status === status)
+        && (!needle || account.username.startsWith(needle) || account.email.startsWith(needle)
+          || account.displayName.toLowerCase().includes(needle)));
+      matches.sort((left, right) => right.createdAt - left.createdAt
+        || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+      return { accounts: matches.slice(offset, offset + limit).map((account) => ({ ...account })), total: matches.length };
+    },
     async insert(account) {
       if ([...accountRows.values()].some((record) => record.username === account.username)) return 'username-taken';
       if ([...accountRows.values()].some((record) => record.email === account.email)) return 'email-taken';
@@ -74,6 +83,20 @@ export function createAccountTestKit() {
       const record = accountRows.get(id);
       if (!record) return undefined;
       const updated = { ...record, status: 'disabled' as const };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
+    async enable(id) {
+      const record = accountRows.get(id);
+      if (!record) return undefined;
+      const updated = { ...record, status: 'active' as const };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
+    async setRole(id, role) {
+      const record = accountRows.get(id);
+      if (!record) return undefined;
+      const updated = { ...record, role };
       accountRows.set(id, updated);
       return { ...updated };
     },
@@ -119,6 +142,7 @@ export function createAccountTestKit() {
         profileHidden: false,
         passwordHash: 'unused-by-session-tests',
         status: 'active',
+        role: 'user',
         createdAt: 1000,
         ...overrides,
       };

@@ -26,7 +26,7 @@ export function remoteProfile(profile: AccountProfileDto): UserProfile {
   return {
     id: profile.id, username: profile.username, displayName: profile.displayName,
     email: profile.email, avatar: profile.avatar ?? undefined, createdAt: profile.createdAt,
-    profileHidden: profile.profileHidden,
+    profileHidden: profile.profileHidden, role: profile.role,
   };
 }
 function publicProfile(profile: PublicAccountProfileDto): PublicUserProfile {

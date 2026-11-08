@@ -46,6 +46,7 @@ async function startServer(
     avatarBodyLimitBytes: 3 * 1024 * 1024,
     authRateLimit: { max: 1_000, windowMs: 60_000 },
     friendsRateLimit: { max: 1_000, windowMs: 60_000 },
+    adminRateLimit: { max: 1_000, windowMs: 60_000 },
     ...overrides,
     ...services,
     captcha,

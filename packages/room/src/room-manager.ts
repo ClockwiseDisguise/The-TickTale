@@ -5,6 +5,8 @@ import type {
 } from '@ticktale/core';
 import { createRoomCommandQueue } from './command-queue.js';
 import type { RoomCommandQueue } from './command-queue.js';
+import { roomAdminSummary } from './administration.js';
+import type { RoomAdministration } from './administration.js';
 import { RoomError } from './errors.js';
 import { toRoomCommandError, toRoomDecisionError } from './game-errors.js';
 import { isStorytellerCommand } from './game-command.js';
@@ -160,7 +162,7 @@ export interface RoomManager {
  * RoomManager 持有唯一写队列与会话，负责账号→座位映射、决策权限与生命周期持久化。
  * GameSession 只编排核心引擎、投票时钟和已交付信息，不另建写队列。
  */
-export function createRoomManager(deps: RoomManagerDeps): RoomManager {
+export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readonly administration: RoomAdministration } {
   const queue = deps.queue ?? createRoomCommandQueue();
   /** 单房间限制是账号级不变量，与房间写队列分开，避免与房间锁交叉等待。 */
   const accountQueue = createRoomCommandQueue();
@@ -342,6 +344,57 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
       throw new RoomError('forbidden', 'only a seated player may perform this action');
     }
     return { kind: 'player', seat: member.seat };
+  };
+
+  const isGameRunning = (id: RoomId): boolean => {
+    const session = sessions.get(id);
+    return session !== undefined && !session.closed;
+  };
+  const administration: RoomAdministration = {
+    async listAll(input = {}) {
+      const offset = input.offset ?? 0;
+      const limit = input.limit ?? 20;
+      if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+        throw new RoomError('invalid-room', 'invalid room list range');
+      }
+      const rooms = (await deps.repository.list())
+        .filter((room) => input.status === undefined || room.status === input.status)
+        .sort((left, right) => right.createdAt - left.createdAt
+          || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+      return {
+        rooms: rooms.slice(offset, offset + limit)
+          .map((room) => roomAdminSummary(room, room.status === 'playing' && isGameRunning(room.id))),
+        total: rooms.length,
+      };
+    },
+    async forceClose(id) {
+      const current = await find(id);
+      if (current.status === 'closed') {
+        reclaimSession(id);
+        return roomAdminSummary(current, false);
+      }
+      // 先封会话：未决决策被拒绝、挂起命令失败退出。关闭不等写入器释放，
+      // 直接靠版本 CAS 迁移；写入器后续保存会因版本落后而失败。
+      reclaimSession(id);
+      let latest = current;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const draft = cloneRoom(latest);
+        transitionRoom(draft, draft.status === 'playing' ? 'reclaim' : 'close');
+        draft.members = [];
+        stamp(draft, latest, Math.max(readRoomTime(deps.now), latest.updatedAt));
+        if (await deps.repository.save(draft, latest.version)) {
+          notify(id);
+          reclaimSession(id);
+          return roomAdminSummary(draft, false);
+        }
+        latest = await find(id);
+        if (latest.status === 'closed') {
+          reclaimSession(id);
+          return roomAdminSummary(latest, false);
+        }
+      }
+      throw new RoomError('version-conflict', 'room changed; reload before retrying');
+    },
   };
 
   const manager: RoomManager = {
@@ -860,5 +913,5 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager {
       session.abandon(decisionId, room.storytellerId === actorId);
     },
   };
-  return manager;
+  return Object.assign(manager, { administration });
 }

@@ -6,7 +6,7 @@ import { createPgliteTestDatabase, migratePgliteTestDatabase } from '../src/test
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, profileHidden: false, passwordHash: '$argon2id$fixture', status: 'active', createdAt: 1000,
+  avatar: null, profileHidden: false, passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
 };
 const avatar = 'data:image/png;base64,iVBORw0KGgo=';
 const person = (id: string, username: string, displayName: string, status: Account['status'] = 'active'): Account => ({
@@ -157,11 +157,74 @@ describe('PostgreSQL account repository', () => {
     expect(await repository.disable('missing' as AccountId)).toBeUndefined();
   });
 
+  it('enables an account idempotently without overwriting other fields', async () => {
+    const repository = createPostgresAccountRepository(database.db);
+    await repository.insert({ ...alice, status: 'disabled', role: 'admin', profileHidden: true });
+    expect(await repository.enable(alice.id)).toEqual({ ...alice, status: 'active', role: 'admin', profileHidden: true });
+    expect(await repository.enable(alice.id)).toEqual({ ...alice, status: 'active', role: 'admin', profileHidden: true });
+    expect(await repository.enable('missing' as AccountId)).toBeUndefined();
+  });
+
+  it('changes only the role and is idempotent', async () => {
+    const repository = createPostgresAccountRepository(database.db);
+    await repository.insert(alice);
+    expect(await repository.setRole(alice.id, 'admin')).toEqual({ ...alice, role: 'admin' });
+    expect(await repository.setRole(alice.id, 'admin')).toEqual({ ...alice, role: 'admin' });
+    expect(await repository.setRole(alice.id, 'user')).toEqual(alice);
+    expect(await repository.setRole('missing' as AccountId, 'admin')).toBeUndefined();
+  });
+
+  it('lists accounts with filters, stable order and pagination totals', async () => {
+    const repository = createPostgresAccountRepository(database.db);
+    await repository.insert({ ...person('account-1', 'alice', '爱丽丝'), createdAt: 1000 });
+    await repository.insert({ ...person('account-2', 'bob', '鲍勃', 'disabled'), createdAt: 3000 });
+    await repository.insert({ ...person('account-3', 'carol', '爱丽丝二号'), createdAt: 2000 });
+    await repository.insert({ ...person('account-4', 'dave', '折扣100%'), createdAt: 2000 });
+
+    const all = await repository.list({ offset: 0, limit: 20 });
+    expect(all.total).toBe(4);
+    expect(all.accounts.map((account) => account.id)).toEqual(['account-2', 'account-3', 'account-4', 'account-1']);
+
+    const active = await repository.list({ status: 'active', offset: 0, limit: 20 });
+    expect(active.total).toBe(3);
+    expect(active.accounts.map((account) => account.id)).not.toContain('account-2');
+
+    const byUsername = await repository.list({ query: ' ALI ', offset: 0, limit: 20 });
+    expect(byUsername.accounts.map((account) => account.id)).toEqual(['account-1']);
+    const byEmail = await repository.list({ query: 'CAROL@', offset: 0, limit: 20 });
+    expect(byEmail.accounts.map((account) => account.id)).toEqual(['account-3']);
+    const byDisplayName = await repository.list({ query: '爱丽丝', offset: 0, limit: 20 });
+    expect(byDisplayName.accounts.map((account) => account.id)).toEqual(['account-3', 'account-1']);
+
+    // LIKE 元字符按字面匹配，不能变成通配符。
+    expect((await repository.list({ query: '100%', offset: 0, limit: 20 })).accounts.map((account) => account.id))
+      .toEqual(['account-4']);
+
+    const page = await repository.list({ offset: 1, limit: 2 });
+    expect(page.total).toBe(4);
+    expect(page.accounts.map((account) => account.id)).toEqual(['account-3', 'account-4']);
+  });
+
   it('does not run an already applied migration again or lose existing data', async () => {
     const repository = createPostgresAccountRepository(database.db);
     await repository.insert(alice);
     await migratePgliteTestDatabase(database.db);
     expect(await repository.findById(alice.id)).toEqual(alice);
+  });
+
+  it('defaults legacy rows to the user role and rejects invalid roles', async () => {
+    const repository = createPostgresAccountRepository(database.db);
+    await database.client.query(
+      `INSERT INTO accounts (id, username, email, display_name, profile_hidden, password_hash, status, created_at)
+       VALUES ($1, $2, $3, $4, false, $5, 'active', 1000)`,
+      [alice.id, alice.username, alice.email, alice.displayName, alice.passwordHash],
+    );
+    expect((await repository.findById(alice.id))?.role).toBe('user');
+    await expect(database.client.query(
+      `INSERT INTO accounts (id, username, email, display_name, profile_hidden, password_hash, status, role, created_at)
+       VALUES ($1, $2, $3, $4, false, $5, 'active', 'owner', 1000)`,
+      ['account-2', 'bob', 'bob@gmail.com', '鲍勃', alice.passwordHash],
+    )).rejects.toThrow();
   });
 
   it.each([

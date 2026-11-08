@@ -3,6 +3,7 @@ import { avatarDataUrlSchema } from './account.js';
 import { identifierSchema, roomCodeSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 
 export const spectatorVisibilitySchema = z.enum(['public', 'storyteller']);
+export const roomStateSchema = z.enum(['lobby', 'playing', 'finished', 'closed']);
 export const seatSchema = z.number().int().min(1).max(20);
 export const memberLimitSchema = z.number().int().min(2).max(64);
 export const roomMemberSchema = z.strictObject({
@@ -18,7 +19,7 @@ export const roomMemberSchema = z.strictObject({
 export const roomViewSchema = z.strictObject({
   id: roomCodeSchema,
   title: visibleTextSchema(64),
-  status: z.enum(['lobby', 'playing', 'finished', 'closed']),
+  status: roomStateSchema,
   hostId: identifierSchema,
   storytellerId: identifierSchema,
   seatCount: seatSchema,

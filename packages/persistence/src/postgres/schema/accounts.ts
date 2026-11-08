@@ -12,6 +12,7 @@ export const accounts = pgTable('accounts', {
   profileHidden: boolean('profile_hidden').notNull().default(false),
   passwordHash: text('password_hash').notNull(),
   status: text('status', { enum: ['active', 'disabled'] }).notNull(),
+  role: text('role', { enum: ['user', 'admin'] }).notNull().default('user'),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
 }, (table) => [
   check('accounts_id_nonempty', sql`length(${table.id}) > 0`),
@@ -21,5 +22,6 @@ export const accounts = pgTable('accounts', {
   check('accounts_avatar_format', sql`${table.avatar} is null or (${table.avatar} ~ ('^data:image/(png|jpeg|gif|webp)' || chr(59) || 'base64,[A-Za-z0-9+/]+={0,2}$') and char_length(${table.avatar}) <= 2800000)`),
   check('accounts_password_hash_nonempty', sql`length(${table.passwordHash}) > 0`),
   check('accounts_status_valid', sql`${table.status} in ('active', 'disabled')`),
+  check('accounts_role_valid', sql`${table.role} in ('user', 'admin')`),
   check('accounts_created_at_safe', sql`${table.createdAt} between 0 and 9007199254740991`),
 ]);

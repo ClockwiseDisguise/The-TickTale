@@ -1,15 +1,16 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { publicError, sameOrigin, type AccountEvent, type Application } from '@ticktale/communication';
-import type { AccountProfile, AccountService, FriendsService, SessionService } from '@ticktale/accounts';
+import type { AccountAdministrationService, AccountService, FriendsService, SessionService } from '@ticktale/accounts';
 import { publicAccountProfile } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
+import type { RoomAdministration } from '@ticktale/room';
 import {
   PROTOCOL_VERSION, activeRoomResponseSchema, publicConfigSchema, createRoomRequestSchema, joinRoomRequestSchema, roomRequestSchema, roomViewSchema, listRoomsResponseSchema, listRoomsRequestSchema,
   accountProfileSchema, captchaChallengeSchema, currentAccountResponseSchema, loginRequestSchema,
   loginResponseSchema, logoutResponseSchema, registerRequestSchema, registerResponseSchema,
   publicAccountProfileResponseSchema, updateAvatarRequestSchema, updateDisplayNameRequestSchema,
-  updateProfileHiddenRequestSchema, identifierSchema,
+  updateProfileHiddenRequestSchema,
   friendSearchRequestSchema, friendSearchResponseSchema, friendListResponseSchema, friendRequestListResponseSchema,
   friendRequestCountResponseSchema,
   sendFriendRequestSchema, sendFriendRequestResponseSchema, acceptFriendResponseSchema, friendRequestResolvedResponseSchema,
@@ -17,7 +18,7 @@ import {
   friendInvitationResolvedResponseSchema, acceptFriendInvitationResponseSchema,
 } from '@ticktale/protocol';
 import type {
-  AccountEventDto, ApiErrorCode, LoginRequest, RegisterRequest, UpdateAvatarRequest, UpdateDisplayNameRequest,
+  AccountEventDto, LoginRequest, RegisterRequest, UpdateAvatarRequest, UpdateDisplayNameRequest,
   UpdateProfileHiddenRequest, FriendSearchRequest, SendFriendRequest, SendFriendInvitation,
 } from '@ticktale/protocol';
 import type { CaptchaService } from '../captcha/captcha-service.js';
@@ -27,7 +28,9 @@ import type { FriendInvitationService } from '../application/services/friend-inv
 import { consoleLogger } from '../logger.js';
 import type { Logger } from '../logger.js';
 import { readJsonBody } from './body.js';
+import { handleAdminRoutes } from './admin.js';
 import { clearedSessionCookie, readCookie, sessionCookie } from './cookies.js';
+import { authenticate, guardRateLimit, guardRateLimitKey, parseBody, pathIdentifier, sendError, sendJson } from './context.js';
 import { HttpError } from './errors.js';
 import { createRateLimiter } from './rate-limit.js';
 import type { RateLimiter } from './rate-limit.js';
@@ -42,6 +45,7 @@ export interface HttpConfig {
   readonly avatarBodyLimitBytes: number;
   readonly authRateLimit: { readonly max: number; readonly windowMs: number };
   readonly friendsRateLimit: { readonly max: number; readonly windowMs: number };
+  readonly adminRateLimit: { readonly max: number; readonly windowMs: number };
 }
 
 export interface HttpDependencies extends HttpConfig {
@@ -49,6 +53,9 @@ export interface HttpDependencies extends HttpConfig {
   readonly accounts: AccountService;
   readonly sessions: SessionService;
   readonly friends: FriendsService;
+  readonly administration: AccountAdministrationService;
+  /** 房间运行时未装配时，后台房间接口返回 404。 */
+  readonly roomAdministration?: RoomAdministration;
   /** 邀请依附于内存房间；HTTP 宿主没有房间运行时时可以缺省。 */
   readonly invitations?: FriendInvitationService;
   readonly publishAccountEvent?: (event: AccountEvent) => void;
@@ -60,9 +67,10 @@ export interface HttpDependencies extends HttpConfig {
 export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage, res: ServerResponse) => void {
   const limiter = createRateLimiter(deps.authRateLimit);
   const friendsLimiter = createRateLimiter(deps.friendsRateLimit);
+  const adminLimiter = createRateLimiter(deps.adminRateLimit);
   const logger = deps.logger ?? consoleLogger;
   return (req, res) => {
-    void handle(req, res, deps, limiter, friendsLimiter, logger).catch((error: unknown) => {
+    void handle(req, res, deps, limiter, friendsLimiter, adminLimiter, logger).catch((error: unknown) => {
       try {
         fail(res, error, logger);
       } catch {
@@ -78,6 +86,7 @@ async function handle(
   deps: HttpDependencies,
   limiter: RateLimiter,
   friendsLimiter: RateLimiter,
+  adminLimiter: RateLimiter,
   logger: Logger,
 ): Promise<void> {
   setDefaultHeaders(res);
@@ -183,6 +192,23 @@ async function handle(
         profile ? { visible: true, profile: profile.profile, recordsHidden: profile.recordsHidden } : { visible: false },
       ));
       return;
+    }
+
+    if (path.startsWith('/api/admin/')) {
+      const handled = await handleAdminRoutes({
+        req, res, method, path, url,
+        deps: {
+          cookieName: deps.cookieName,
+          sessions: deps.sessions,
+          accounts: deps.accounts,
+          administration: deps.administration,
+          roomAdministration: deps.roomAdministration,
+          bodyLimitBytes: deps.bodyLimitBytes,
+          logger,
+        },
+        limiter: adminLimiter,
+      });
+      if (handled) return;
     }
 
     if (path.startsWith('/api/friends')) {
@@ -372,52 +398,8 @@ async function handle(
   }
 }
 
-async function authenticate(req: IncomingMessage, deps: HttpDependencies): Promise<AccountProfile> {
-  const token = readCookie(req.headers.cookie, deps.cookieName);
-  if (!token) throw new HttpError(401, 'unauthenticated', 'authentication required');
-  const profile = await deps.sessions.resolve(token);
-  if (!profile) throw new HttpError(401, deps.sessions.wasReplaced(token) ? 'session-replaced' : 'unauthenticated', 'authentication required');
-  return profile;
-}
-
 /** 好友集合下的固定子路径，保留给各自的路由，不能解析成账号 id。 */
 const FRIEND_SUBROUTES = new Set(['search', 'requests', 'invitations']);
-
-/** 路径段只接受协议 id 形状；不合法按 400 处理，不能落到领域查询里。 */
-function pathIdentifier(segment: string): string {
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(segment);
-  } catch {
-    // 非法百分号编码是请求错误，不能冒泡成 500 与 error 日志。
-    throw new HttpError(400, 'invalid-request', 'invalid identifier');
-  }
-  const parsed = identifierSchema.safeParse(decoded);
-  if (!parsed.success) throw new HttpError(400, 'invalid-request', 'invalid identifier');
-  return parsed.data;
-}
-
-function guardRateLimit(limiter: RateLimiter, req: IncomingMessage, path: string): void {
-  const ip = req.socket.remoteAddress ?? 'unknown';
-  guardRateLimitKey(limiter, `${ip}:${path}`);
-}
-
-function guardRateLimitKey(limiter: RateLimiter, key: string): void {
-  const result = limiter.consume(key);
-  if (!result.allowed) {
-    throw new HttpError(429, 'rate-limited', 'too many requests', result.retryAfterMs);
-  }
-}
-
-interface RequestSchema<T> {
-  safeParse(value: unknown): { success: true; data: T } | { success: false };
-}
-
-function parseBody<T>(schema: RequestSchema<T>, value: unknown): T {
-  const result = schema.safeParse(value);
-  if (!result.success) throw new HttpError(400, 'invalid-request', 'invalid request body');
-  return result.data;
-}
 
 function fail(res: ServerResponse, error: unknown, logger: Logger): void {
   if (res.headersSent) {
@@ -430,7 +412,7 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
     : ['forbidden', 'not-member', 'banned', 'registration-disabled'].includes(safe.code) ? 403
     : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found'].includes(safe.code) ? 404
     : ['rate-limited', 'join-cooldown'].includes(safe.code) ? 429
-    : ['username-taken', 'email-taken', 'version-conflict', 'active-room',
+    : ['username-taken', 'email-taken', 'version-conflict', 'game-busy', 'active-room',
       'already-friends', 'not-friends', 'friend-limit-reached', 'friend-request-exists',
       'friend-request-limit-reached', 'no-active-room', 'invitation-limit-reached',
       'invitation-not-available'].includes(safe.code) ? 409
@@ -464,17 +446,4 @@ function applyCors(req: IncomingMessage, res: ServerResponse, origins: readonly 
   res.writeHead(204);
   res.end();
   return true;
-}
-
-function sendError(res: ServerResponse, status: number, code: ApiErrorCode, message: string): void {
-  sendJson(res, status, { error: { code, message } });
-}
-
-function sendJson(res: ServerResponse, status: number, payload: unknown): void {
-  const body = JSON.stringify(payload);
-  res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Content-Length': Buffer.byteLength(body),
-  });
-  res.end(body);
 }

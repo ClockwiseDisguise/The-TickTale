@@ -11,7 +11,7 @@ describe('account service', () => {
     const profile = await kit.accounts.register(registration);
     expect(profile).toEqual({
       id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', avatar: null, createdAt: 1000,
-      profileHidden: false,
+      profileHidden: false, role: 'user',
     });
     const stored = kit.accountRows.get(profile.id)!;
     expect(stored.status).toBe('active');

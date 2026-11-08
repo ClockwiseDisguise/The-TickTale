@@ -28,6 +28,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     runtime = createApplication(container, config.cookieName, options);
     const handler = createHttpHandler({ ...config, ...container, application: runtime.application,
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
+      roomAdministration: runtime.roomAdministration,
       captcha: options.captcha ?? createCaptchaService({ now: options.now }), logger });
     server = createNodeServer(handler) as ApplicationServer;
     server.requestTimeout = 15_000;

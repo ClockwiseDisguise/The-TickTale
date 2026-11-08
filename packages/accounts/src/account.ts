@@ -1,6 +1,7 @@
 import type { AccountId } from '@ticktale/core';
 
 export type AccountStatus = 'active' | 'disabled';
+export type AccountRole = 'user' | 'admin';
 
 /** 服务端账号记录。跨局身份复用 core 的共享词汇，账号与座位的绑定仍归大厅。 */
 export interface Account {
@@ -17,6 +18,8 @@ export interface Account {
   /** Argon2id 编码串（含算法、参数与盐）；只能留在服务端。 */
   readonly passwordHash: string;
   readonly status: AccountStatus;
+  /** 应用级角色；公开主页投影不包含该字段。 */
+  readonly role: AccountRole;
   /** Unix 毫秒。时钟由宿主注入，不借用游戏引擎的时间。 */
   readonly createdAt: number;
 }

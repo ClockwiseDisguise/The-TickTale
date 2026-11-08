@@ -7,6 +7,8 @@ export const avatarDataUrlSchema = z.string().max(AVATAR_DATA_URL_MAX_LENGTH)
   .regex(/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/);
 
 /** 严格白名单：误把 Account 直接交给网络层时，密码摘要等额外字段会使校验失败。 */
+export const accountRoleSchema = z.enum(['user', 'admin']);
+export const accountStatusSchema = z.enum(['active', 'disabled']);
 export const accountProfileSchema = z.strictObject({
   id: identifierSchema,
   username: z.string().regex(/^[a-z][a-z0-9_]{2,31}$/),
@@ -15,6 +17,7 @@ export const accountProfileSchema = z.strictObject({
   avatar: avatarDataUrlSchema.nullable(),
   createdAt: timestampSchema,
   profileHidden: z.boolean(),
+  role: accountRoleSchema,
 });
 
 /** 他人主页：邮箱、密码摘要与隐私设置本身都不进入该投影。 */
@@ -38,5 +41,7 @@ export const publicAccountProfileResponseSchema = z.discriminatedUnion('visible'
 ]);
 
 export type AccountProfileDto = z.infer<typeof accountProfileSchema>;
+export type AccountRoleDto = z.infer<typeof accountRoleSchema>;
+export type AccountStatusDto = z.infer<typeof accountStatusSchema>;
 export type PublicAccountProfileDto = z.infer<typeof publicAccountProfileSchema>;
 export type PublicAccountProfileResponseDto = z.infer<typeof publicAccountProfileResponseSchema>;

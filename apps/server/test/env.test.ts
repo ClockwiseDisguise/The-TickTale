@@ -17,6 +17,7 @@ describe('server configuration', () => {
       corsOrigins: [],
       authRateLimit: { max: 20, windowMs: 60_000 },
       friendsRateLimit: { max: 30, windowMs: 60_000 },
+      adminRateLimit: { max: 60, windowMs: 60_000 },
       bodyLimitBytes: 16 * 1024,
       avatarBodyLimitBytes: 3 * 1024 * 1024,
     });
@@ -72,6 +73,7 @@ describe('server configuration', () => {
     { TICKTALE_AVATAR_BODY_LIMIT_BYTES: '1024' },
     { TICKTALE_AUTH_RATE_LIMIT: '0' }, { TICKTALE_AUTH_RATE_WINDOW_MS: '10' },
     { TICKTALE_FRIENDS_RATE_LIMIT: '0' }, { TICKTALE_FRIENDS_RATE_WINDOW_MS: '10' },
+    { TICKTALE_ADMIN_RATE_LIMIT: '0' }, { TICKTALE_ADMIN_RATE_WINDOW_MS: '10' },
   ])('rejects invalid configuration: %j', (env) => {
     expect(() => readServerConfig(env)).toThrow();
   });

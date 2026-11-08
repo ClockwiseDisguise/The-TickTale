@@ -1,9 +1,21 @@
 import type { AccountId } from '@ticktale/core';
-import type { Account } from './account.js';
+import type { Account, AccountRole, AccountStatus } from './account.js';
 import type { SessionRecord } from './session/session.js';
 
 /** 用户名冲突优先于邮箱冲突；撞 id 不在此列，属于生成器/存储故障。 */
 export type AccountInsertResult = 'inserted' | 'username-taken' | 'email-taken';
+
+export interface AccountListOptions {
+  readonly query?: string;
+  readonly status?: AccountStatus;
+  readonly offset: number;
+  readonly limit: number;
+}
+
+export interface AccountListPage {
+  readonly accounts: readonly Account[];
+  readonly total: number;
+}
 
 /**
  * 账号仓库由 persistence 实现。读方法返回快照，不泄漏可写存储引用；
@@ -19,6 +31,11 @@ export interface AccountRepository {
    * 昵称按包含匹配；排序与截断由仓库负责，结果不超过 limit 条。
    */
   search(query: string, options: { readonly excludeId: AccountId; readonly limit: number }): Promise<readonly Account[]>;
+  /**
+   * 管理端列表：包含停用账号。query 大小写不敏感，匹配用户名前缀、邮箱前缀
+   * 或昵称包含；排序固定 createdAt 降序、id 升序。total 是筛选后的总数。
+   */
+  list(options: AccountListOptions): Promise<AccountListPage>;
   /**
    * 按规范化 username 与 email 原子判重并写入：冲突返回对应结果，绝不覆盖旧记录。
    * 两者同时冲突时优先报 username-taken。id 也须唯一，撞 id 属于生成器/存储故障，
@@ -43,6 +60,10 @@ export interface AccountRepository {
    * 只改状态，不覆盖其他字段，避免抹掉并发的资料写入。
    */
   disable(id: AccountId): Promise<Account | undefined>;
+  /** 幂等地把账号置回 active；不存在返回 undefined，只改状态。 */
+  enable(id: AccountId): Promise<Account | undefined>;
+  /** 幂等地只改角色；不存在返回 undefined，不覆盖其他字段。 */
+  setRole(id: AccountId, role: AccountRole): Promise<Account | undefined>;
 }
 
 export interface SessionStore {

@@ -1,0 +1,75 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { AccountProfile, SessionService } from '@ticktale/accounts';
+import { identifierSchema } from '@ticktale/protocol';
+import type { ApiErrorCode } from '@ticktale/protocol';
+import { readCookie } from './cookies.js';
+import { HttpError } from './errors.js';
+import type { RateLimiter } from './rate-limit.js';
+
+export interface SessionAuthDeps {
+  readonly cookieName: string;
+  readonly sessions: SessionService;
+}
+
+export async function authenticate(req: IncomingMessage, deps: SessionAuthDeps): Promise<AccountProfile> {
+  const token = readCookie(req.headers.cookie, deps.cookieName);
+  if (!token) throw new HttpError(401, 'unauthenticated', 'authentication required');
+  const profile = await deps.sessions.resolve(token);
+  if (!profile) throw new HttpError(401, deps.sessions.wasReplaced(token) ? 'session-replaced' : 'unauthenticated', 'authentication required');
+  return profile;
+}
+
+export async function requireAdmin(req: IncomingMessage, deps: SessionAuthDeps): Promise<AccountProfile> {
+  const profile = await authenticate(req, deps);
+  if (profile.role !== 'admin') throw new HttpError(403, 'forbidden', 'administrator role required');
+  return profile;
+}
+
+/** 路径段只接受协议 id 形状；不合法按 400 处理，不能落到领域查询里。 */
+export function pathIdentifier(segment: string): string {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    // 非法百分号编码是请求错误，不能冒泡成 500 与 error 日志。
+    throw new HttpError(400, 'invalid-request', 'invalid identifier');
+  }
+  const parsed = identifierSchema.safeParse(decoded);
+  if (!parsed.success) throw new HttpError(400, 'invalid-request', 'invalid identifier');
+  return parsed.data;
+}
+
+export function guardRateLimit(limiter: RateLimiter, req: IncomingMessage, path: string): void {
+  const ip = req.socket.remoteAddress ?? 'unknown';
+  guardRateLimitKey(limiter, `${ip}:${path}`);
+}
+
+export function guardRateLimitKey(limiter: RateLimiter, key: string): void {
+  const result = limiter.consume(key);
+  if (!result.allowed) {
+    throw new HttpError(429, 'rate-limited', 'too many requests', result.retryAfterMs);
+  }
+}
+
+export interface RequestSchema<T> {
+  safeParse(value: unknown): { success: true; data: T } | { success: false };
+}
+
+export function parseBody<T>(schema: RequestSchema<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success) throw new HttpError(400, 'invalid-request', 'invalid request body');
+  return result.data;
+}
+
+export function sendError(res: ServerResponse, status: number, code: ApiErrorCode, message: string): void {
+  sendJson(res, status, { error: { code, message } });
+}
+
+export function sendJson(res: ServerResponse, status: number, payload: unknown): void {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+  });
+  res.end(body);
+}

@@ -45,9 +45,11 @@ describe('account HTTP API with the in-process PGlite database', () => {
       avatarBodyLimitBytes: config.avatarBodyLimitBytes,
       authRateLimit: config.authRateLimit,
       friendsRateLimit: config.friendsRateLimit,
+      adminRateLimit: config.adminRateLimit,
       accounts: container.accounts,
       sessions: container.sessions,
       friends: container.friends,
+      administration: container.administration,
       captcha,
       logger: silentLogger,
     }));

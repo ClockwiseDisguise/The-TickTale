@@ -18,6 +18,7 @@
     "test:cli": "pnpm --filter @ticktale/characters play",
     "dev:web": "pnpm --filter @ticktale/web dev",
     "account:create": "pnpm --filter @ticktale/server account:create",
-    "account:disable": "pnpm --filter @ticktale/server account:disable"
+    "account:disable": "pnpm --filter @ticktale/server account:disable",
+    "account:role": "pnpm --filter @ticktale/server account:role"
   }
 }

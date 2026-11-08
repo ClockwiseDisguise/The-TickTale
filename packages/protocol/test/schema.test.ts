@@ -5,7 +5,7 @@ const VERSION = protocol.PROTOCOL_VERSION;
 
 const profile = {
   id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, createdAt: 1000, profileHidden: false,
+  avatar: null, createdAt: 1000, profileHidden: false, role: 'user',
 };
 const room = {
   id: '123456', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storytellerId: 'account-1',
@@ -70,6 +70,9 @@ describe('account contracts', () => {
     }
     expect(protocol.accountProfileSchema.safeParse({ ...profile, avatar: 'data:image/svg+xml;base64,AAAA' }).success).toBe(false);
     expect(protocol.loginResponseSchema.safeParse({ ...login, token: 'secret' }).success).toBe(false);
+    const { role: _role, ...withoutRole } = profile;
+    expect(protocol.accountProfileSchema.safeParse(withoutRole).success).toBe(false);
+    expect(protocol.accountProfileSchema.safeParse({ ...profile, role: 'owner' }).success).toBe(false);
   });
 
   it('projects other players without email or privacy settings and keeps records visibility explicit', () => {
@@ -81,6 +84,7 @@ describe('account contracts', () => {
     expect(protocol.publicAccountProfileResponseSchema.safeParse({ visible: true, profile: publicProfile }).success).toBe(false);
     expect(protocol.publicAccountProfileSchema.safeParse({ ...publicProfile, email: 'alice@gmail.com' }).success).toBe(false);
     expect(protocol.publicAccountProfileSchema.safeParse({ ...publicProfile, profileHidden: true }).success).toBe(false);
+    expect(protocol.publicAccountProfileSchema.safeParse({ ...publicProfile, role: 'admin' }).success).toBe(false);
     expect(protocol.updateProfileHiddenRequestSchema.parse({ profileHidden: true })).toEqual({ profileHidden: true });
     expect(protocol.updateProfileHiddenRequestSchema.safeParse({ profileHidden: true, targetId: 'victim' }).success).toBe(false);
   });
@@ -225,5 +229,50 @@ describe('game error codes', () => {
     'decision-not-found', 'invalid-decision-answer', 'decision-not-owner', 'decision-closed',
   ])('accepts %s as a stable error code', (code) => {
     expect(protocol.apiErrorCodeSchema.parse(code)).toBe(code);
+  });
+});
+
+describe('admin contracts', () => {
+  const adminRoom = {
+    id: '123456', title: '今晚的钟楼', status: 'playing', hostId: 'account-1', hostDisplayName: '爱丽丝',
+    storytellerId: 'account-2', storytellerDisplayName: '鲍勃', seatCount: 5, memberLimit: 20,
+    spectatorVisibility: 'public', memberCount: 5, occupiedSeats: 5, hasActiveGame: true,
+    script: { id: 'trouble-brewing', name: '暗流涌动' }, version: 3, createdAt: 1000, updatedAt: 2000,
+  };
+
+  it('projects admin accounts with status but never the password hash', () => {
+    const account = { ...profile, status: 'disabled' };
+    expect(protocol.adminAccountSchema.parse(account)).toEqual(account);
+    expect(protocol.adminAccountSchema.safeParse({ ...account, passwordHash: 'secret' }).success).toBe(false);
+    expect(protocol.adminAccountSchema.safeParse({ ...account, role: 'owner' }).success).toBe(false);
+    expect(protocol.adminAccountSchema.safeParse(profile).success).toBe(false);
+    const page = { accounts: [account], total: 1 };
+    expect(protocol.adminAccountListResponseSchema.parse(page)).toEqual(page);
+    expect(protocol.updateAccountStatusRequestSchema.parse({ status: 'active' })).toEqual({ status: 'active' });
+    expect(protocol.updateAccountStatusRequestSchema.safeParse({ status: 'active', actorId: 'account-9' }).success).toBe(false);
+    expect(protocol.adminAccountResponseSchema.parse({ account })).toEqual({ account });
+  });
+
+  it('accepts admin list filters and rejects forged fields', () => {
+    expect(protocol.adminAccountListRequestSchema.parse({
+      query: 'alice', status: 'active', offset: 0, limit: 100,
+    })).toEqual({ query: 'alice', status: 'active', offset: 0, limit: 100 });
+    expect(protocol.adminAccountListRequestSchema.safeParse({ limit: 101 }).success).toBe(false);
+    expect(protocol.adminAccountListRequestSchema.safeParse({ offset: -1 }).success).toBe(false);
+    expect(protocol.adminAccountListRequestSchema.safeParse({ query: 'a'.repeat(65) }).success).toBe(false);
+    expect(protocol.adminAccountListRequestSchema.safeParse({ actorId: 'account-9' }).success).toBe(false);
+    expect(protocol.adminRoomListRequestSchema.parse({ status: 'closed' })).toEqual({ status: 'closed' });
+    expect(protocol.adminRoomListRequestSchema.safeParse({ status: 'paused' }).success).toBe(false);
+  });
+
+  it('projects admin rooms without keys, bans or member details', () => {
+    expect(protocol.adminRoomSchema.parse(adminRoom)).toEqual(adminRoom);
+    expect(protocol.adminRoomSchema.parse({ ...adminRoom, status: 'closed', script: null, hostDisplayName: null }))
+      .toMatchObject({ status: 'closed', script: null });
+    for (const extra of [{ keyHash: 'secret' }, { bannedAccountIds: ['account-3'] }, { members: [] }, { rolePresets: {} }]) {
+      expect(protocol.adminRoomSchema.safeParse({ ...adminRoom, ...extra }).success).toBe(false);
+    }
+    expect(protocol.adminRoomListResponseSchema.parse({ rooms: [adminRoom], total: 1 })).toMatchObject({ total: 1 });
+    expect(protocol.adminRoomResponseSchema.parse({ room: adminRoom })).toEqual({ room: adminRoom });
   });
 });

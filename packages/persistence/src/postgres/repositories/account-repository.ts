@@ -1,5 +1,6 @@
 import type { AccountRepository } from '@ticktale/accounts';
-import { and, asc, eq, ilike, inArray, ne, or } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import * as schema from '../schema/index.js';
 
@@ -34,6 +35,27 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
         or(ilike(table.username, `${escaped}%`), ilike(table.displayName, `%${escaped}%`)),
       )).orderBy(asc(table.username)).limit(limit);
     },
+    async list({ query, status, offset, limit }) {
+      const conditions: SQL[] = [];
+      if (status) conditions.push(eq(table.status, status));
+      const needle = query?.trim();
+      if (needle) {
+        const escaped = needle.replace(/[\\%_]/g, '\\$&');
+        conditions.push(or(
+          ilike(table.username, `${escaped}%`),
+          ilike(table.email, `${escaped}%`),
+          ilike(table.displayName, `%${escaped}%`),
+        )!);
+      }
+      const where = conditions.length === 0 ? undefined
+        : conditions.length === 1 ? conditions[0] : and(...conditions);
+      const [rows, counted] = await Promise.all([
+        database.select().from(table).where(where)
+          .orderBy(desc(table.createdAt), asc(table.id)).limit(limit).offset(offset),
+        database.select({ value: sql<number>`count(*)::int` }).from(table).where(where),
+      ]);
+      return { accounts: rows, total: counted[0]?.value ?? 0 };
+    },
     async insert(account) {
       const rows = await database.insert(table).values(account)
         .onConflictDoNothing().returning({ id: table.id });
@@ -67,6 +89,16 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
     },
     async disable(id) {
       const rows = await database.update(table).set({ status: 'disabled' })
+        .where(eq(table.id, id)).returning();
+      return rows[0];
+    },
+    async enable(id) {
+      const rows = await database.update(table).set({ status: 'active' })
+        .where(eq(table.id, id)).returning();
+      return rows[0];
+    },
+    async setRole(id, role) {
+      const rows = await database.update(table).set({ role })
         .where(eq(table.id, id)).returning();
       return rows[0];
     },

@@ -5,7 +5,7 @@ import { createInMemoryAccountRepository, createInMemoryFriendRepository, create
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, profileHidden: false, passwordHash: '$argon2id$fixture', status: 'active', createdAt: 1000,
+  avatar: null, profileHidden: false, passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
 };
 
 describe('in-memory account repository', () => {
@@ -80,6 +80,44 @@ describe('in-memory account repository', () => {
     expect(await repository.disable(alice.id)).toEqual({ ...alice, status: 'disabled' });
     expect(await repository.updateDisplayName(alice.id, '新昵称')).toBeUndefined();
     expect(await repository.disable('missing' as AccountId)).toBeUndefined();
+  });
+
+  it('enables an account idempotently without touching other fields', async () => {
+    const repository = createInMemoryAccountRepository();
+    await repository.insert({ ...alice, status: 'disabled', role: 'admin', profileHidden: true });
+    expect(await repository.enable(alice.id)).toEqual({ ...alice, status: 'active', role: 'admin', profileHidden: true });
+    expect(await repository.enable(alice.id)).toEqual({ ...alice, status: 'active', role: 'admin', profileHidden: true });
+    expect(await repository.enable('missing' as AccountId)).toBeUndefined();
+  });
+
+  it('changes only the role and is idempotent', async () => {
+    const repository = createInMemoryAccountRepository();
+    await repository.insert(alice);
+    expect(await repository.setRole(alice.id, 'admin')).toEqual({ ...alice, role: 'admin' });
+    expect(await repository.setRole(alice.id, 'admin')).toEqual({ ...alice, role: 'admin' });
+    expect(await repository.setRole(alice.id, 'user')).toEqual(alice);
+    expect(await repository.setRole('missing' as AccountId, 'admin')).toBeUndefined();
+  });
+
+  it('lists accounts with filters, stable order and pagination totals', async () => {
+    const repository = createInMemoryAccountRepository();
+    const row = (id: string, username: string, displayName: string, createdAt: number, status: Account['status'] = 'active'): Account =>
+      ({ ...alice, id: id as AccountId, username, email: `${username}@gmail.com`, displayName, createdAt, status });
+    await repository.insert(row('account-1', 'alice', '爱丽丝', 1000));
+    await repository.insert(row('account-2', 'bob', '鲍勃', 3000, 'disabled'));
+    await repository.insert(row('account-3', 'carol', '爱丽丝二号', 2000));
+
+    const all = await repository.list({ offset: 0, limit: 20 });
+    expect(all.total).toBe(3);
+    expect(all.accounts.map((account) => account.id)).toEqual(['account-2', 'account-3', 'account-1']);
+    expect((await repository.list({ status: 'active', offset: 0, limit: 20 })).total).toBe(2);
+    expect((await repository.list({ query: ' ALI ', offset: 0, limit: 20 })).accounts.map((account) => account.id))
+      .toEqual(['account-1']);
+    expect((await repository.list({ query: '爱丽丝', offset: 0, limit: 20 })).accounts.map((account) => account.id))
+      .toEqual(['account-3', 'account-1']);
+    const page = await repository.list({ offset: 1, limit: 1 });
+    expect(page.total).toBe(3);
+    expect(page.accounts.map((account) => account.id)).toEqual(['account-3']);
   });
 });
 

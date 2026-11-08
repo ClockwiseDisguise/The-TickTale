@@ -48,4 +48,50 @@ describe('account administration', () => {
     await expect(administration.disableByUsername('not valid!')).rejects.toMatchObject({ code: 'invalid-username' });
     expect(calls).toEqual([alice.id]);
   });
+
+  it('enables an account idempotently without exposing the password hash', async () => {
+    const kit = createAccountTestKit();
+    const alice = kit.seedAccount({ status: 'disabled' });
+    const administration = createAccountAdministrationService({ accounts: kit.repository, friends: friendStub([]) });
+
+    const first = await administration.enable(alice.id);
+    expect(first).toMatchObject({ id: alice.id, status: 'active', role: 'user' });
+    expect(first).not.toHaveProperty('passwordHash');
+    expect((await administration.enable(alice.id)).status).toBe('active');
+    await expect(administration.enable('missing' as AccountId)).rejects.toMatchObject({ code: 'account-not-found' });
+  });
+
+  it('lists accounts with filtering, stable ordering and pagination', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount({ id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', createdAt: 1000 });
+    kit.seedAccount({ id: 'account-2' as AccountId, username: 'bob', email: 'bob@qq.com', displayName: '鲍勃', createdAt: 3000, status: 'disabled' });
+    kit.seedAccount({ id: 'account-3' as AccountId, username: 'carol', email: 'carol@qq.com', displayName: '爱丽丝二号', createdAt: 2000 });
+    const administration = createAccountAdministrationService({ accounts: kit.repository, friends: friendStub([]) });
+
+    const all = await administration.list();
+    expect(all.total).toBe(3);
+    expect(all.accounts.map((account) => account.id)).toEqual(['account-2', 'account-3', 'account-1']);
+    expect(all.accounts[0]).not.toHaveProperty('passwordHash');
+
+    expect((await administration.list({ status: 'active' })).total).toBe(2);
+    expect((await administration.list({ query: '  ALI ' })).accounts.map((account) => account.id)).toEqual(['account-1']);
+    expect((await administration.list({ query: 'carol@' })).accounts.map((account) => account.id)).toEqual(['account-3']);
+    expect((await administration.list({ query: '爱丽丝' })).accounts.map((account) => account.id)).toEqual(['account-3', 'account-1']);
+
+    const page = await administration.list({ offset: 1, limit: 1 });
+    expect(page.total).toBe(3);
+    expect(page.accounts.map((account) => account.id)).toEqual(['account-3']);
+    await expect(administration.list({ limit: 101 })).rejects.toMatchObject({ code: 'invalid-configuration' });
+  });
+
+  it('changes roles by normalized username and rejects unknown accounts', async () => {
+    const kit = createAccountTestKit();
+    const alice = kit.seedAccount();
+    const administration = createAccountAdministrationService({ accounts: kit.repository, friends: friendStub([]) });
+
+    expect(await administration.setRoleByUsername(' Alice ', 'admin')).toMatchObject({ id: alice.id, role: 'admin' });
+    expect(kit.accountRows.get(alice.id)?.role).toBe('admin');
+    expect(kit.accountRows.get(alice.id)?.username).toBe('alice');
+    await expect(administration.setRoleByUsername('nobody', 'admin')).rejects.toMatchObject({ code: 'account-not-found' });
+  });
 });

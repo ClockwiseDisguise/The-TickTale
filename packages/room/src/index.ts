@@ -18,6 +18,10 @@ export { createRoomManager } from './room-manager.js';
 export type {
   CreateRoomInput, ListRoomsInput, RoomManager, RoomManagerDeps, StartGameResult, RoomOperation,
 } from './room-manager.js';
+export { roomAdminSummary } from './administration.js';
+export type {
+  RoomAdminList, RoomAdminListInput, RoomAdminSummary, RoomAdministration,
+} from './administration.js';
 export { createInMemoryRoomRepository } from './memory/in-memory-room-repository.js';
 export { createInMemoryJoinThrottle, JOIN_FAILURE_LIMIT, JOIN_LOCK_MS } from './memory/in-memory-join-throttle.js';
 
