@@ -1,5 +1,7 @@
 import type { AccountId } from '@ticktale/core';
 import type { Account, RecordsVisibility } from './account.js';
+import { avatarImage, avatarVersion } from './avatar-url.js';
+import type { AvatarImage } from './avatar-url.js';
 import { AccountError } from './errors.js';
 import type { AccountRepository, PasswordHasher } from './ports.js';
 import { normalizeAvatar } from './policies/avatar.js';
@@ -49,6 +51,8 @@ export interface AccountService {
   getPublicProfile(id: AccountId): Promise<PublicProfileView | undefined>;
   /** 按用户名读取同一种主页视图；用户名格式不合法时抛 invalid-username。 */
   getPublicProfileByUsername(username: string): Promise<PublicProfileView | undefined>;
+  /** 当前头像的二进制内容；仅供 HTTP 宿主输出独立缓存资源。停用账号仍可读取。 */
+  getAvatarImage(id: AccountId): Promise<AvatarImage | undefined>;
   updateDisplayName(id: AccountId, displayName: string): Promise<AccountProfile>;
   /** 头像以规范化 Data URL 保存；校验失败抛 invalid-avatar。 */
   updateAvatar(id: AccountId, avatar: string): Promise<AccountProfile>;
@@ -74,6 +78,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         email,
         displayName,
         avatar: null,
+        avatarVersion: null,
         recordsVisibility: 'public',
         passwordHash,
         status: 'active',
@@ -126,6 +131,14 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       return publicProfileView(await deps.repository.findByUsername(normalizeUsername(username)));
     },
 
+    async getAvatarImage(id) {
+      // 头像属于展示用基本资料，停用账号的图片仍可输出，便于历史房间与好友列表不出现破图。
+      const account = await deps.repository.findById(id);
+      return account?.avatar && account.avatarVersion
+        ? avatarImage(account.avatar, account.avatarVersion)
+        : undefined;
+    },
+
     async updateDisplayName(id, displayName) {
       const normalized = normalizeDisplayName(displayName);
       const account = await deps.repository.updateDisplayName(id, normalized);
@@ -135,7 +148,8 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
 
     async updateAvatar(id, avatar) {
       const normalized = normalizeAvatar(avatar);
-      const account = await deps.repository.updateAvatar(id, normalized);
+      // 版本只在写入时摘要一次；此后投影与图片读取都直接复用。
+      const account = await deps.repository.updateAvatar(id, normalized, avatarVersion(normalized));
       if (!account) throw new AccountError('account-unavailable', 'account is unavailable');
       return accountProfile(account);
     },

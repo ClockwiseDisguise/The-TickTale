@@ -1,5 +1,6 @@
 import type { AccountId } from '@ticktale/core';
 import type { Account, AccountRole, AccountStatus, RecordsVisibility } from './account.js';
+import { avatarUrl } from './avatar-url.js';
 
 /** 可交给协议层的资料；协议 DTO 的最终形状仍由 protocol 定义。 */
 export interface AccountProfile {
@@ -7,6 +8,7 @@ export interface AccountProfile {
   readonly username: string;
   readonly email: string;
   readonly displayName: string;
+  /** 独立头像资源的相对 URL；未设置时为 null。 */
   readonly avatar: string | null;
   readonly createdAt: number;
   readonly recordsVisibility: RecordsVisibility;
@@ -23,6 +25,7 @@ export interface PublicAccountProfile {
   readonly id: AccountId;
   readonly username: string;
   readonly displayName: string;
+  /** 独立头像资源的相对 URL；未设置时为 null。 */
   readonly avatar: string | null;
   readonly createdAt: number;
 }
@@ -33,6 +36,13 @@ export interface PublicProfileView {
   readonly recordsVisibility: RecordsVisibility;
 }
 
+/** 头像路径复用存储的版本，无头像时为空。 */
+function avatarPath(account: Pick<Account, 'id' | 'avatar' | 'avatarVersion'>): string | null {
+  return account.avatar && account.avatarVersion
+    ? avatarUrl(account.id, account.avatar, account.avatarVersion)
+    : null;
+}
+
 /** 显式挑字段，账号以后添敏感属性也不会跟着对象展开流出去。 */
 export function accountProfile(account: Account): AccountProfile {
   return {
@@ -40,7 +50,7 @@ export function accountProfile(account: Account): AccountProfile {
     username: account.username,
     email: account.email,
     displayName: account.displayName,
-    avatar: account.avatar,
+    avatar: avatarPath(account),
     createdAt: account.createdAt,
     recordsVisibility: account.recordsVisibility,
     role: account.role,
@@ -54,13 +64,29 @@ export function adminAccountProfile(account: Account): AdminAccountProfile {
 
 /** 事件与响应共用公开投影：邮箱和隐私设置不离开账号域。 */
 export function publicAccountProfile(
-  account: Pick<Account, 'id' | 'username' | 'displayName' | 'avatar' | 'createdAt'>,
+  account: Pick<Account, 'id' | 'username' | 'displayName' | 'avatar' | 'avatarVersion' | 'createdAt'>,
 ): PublicAccountProfile {
   return {
     id: account.id,
     username: account.username,
     displayName: account.displayName,
-    avatar: account.avatar,
+    avatar: avatarPath(account),
     createdAt: account.createdAt,
+  };
+}
+
+/**
+ * 已经过账号投影的资料里，头像已经是缓存 URL；
+ * 这里只做字段白名单，不能再把 URL 当成 Data URL 二次派生。
+ */
+export function projectedPublicProfile(
+  profile: Pick<AccountProfile, 'id' | 'username' | 'displayName' | 'avatar' | 'createdAt'>,
+): PublicAccountProfile {
+  return {
+    id: profile.id,
+    username: profile.username,
+    displayName: profile.displayName,
+    avatar: profile.avatar,
+    createdAt: profile.createdAt,
   };
 }

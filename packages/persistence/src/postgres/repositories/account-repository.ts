@@ -77,8 +77,8 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
         .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
       return rows[0];
     },
-    async updateAvatar(id, avatar) {
-      const rows = await database.update(table).set({ avatar })
+    async updateAvatar(id, avatar, avatarVersion) {
+      const rows = await database.update(table).set({ avatar, avatarVersion })
         .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
       return rows[0];
     },

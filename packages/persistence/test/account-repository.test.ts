@@ -6,7 +6,7 @@ import { createPgliteTestDatabase, migratePgliteTestDatabase } from '../src/test
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, recordsVisibility: 'public', passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
+  avatar: null, avatarVersion: null, recordsVisibility: 'public', passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
 };
 const avatar = 'data:image/png;base64,iVBORw0KGgo=';
 const person = (id: string, username: string, displayName: string, status: Account['status'] = 'active'): Account => ({
@@ -131,11 +131,12 @@ describe('PostgreSQL account repository', () => {
   it('updates only the avatar of an active account', async () => {
     const repository = createPostgresAccountRepository(database.db);
     await repository.insert(alice);
-    expect(await repository.updateAvatar(alice.id, avatar)).toEqual({ ...alice, avatar });
+    const avatarVersion = '0123456789abcdef';
+    expect(await repository.updateAvatar(alice.id, avatar, avatarVersion)).toEqual({ ...alice, avatar, avatarVersion });
     await database.client.query('UPDATE accounts SET status = $1 WHERE id = $2', ['disabled', alice.id]);
-    expect(await repository.updateAvatar(alice.id, avatar)).toBeUndefined();
-    expect(await repository.findById(alice.id)).toEqual({ ...alice, avatar, status: 'disabled' });
-    expect(await repository.updateAvatar('missing' as AccountId, avatar)).toBeUndefined();
+    expect(await repository.updateAvatar(alice.id, avatar, avatarVersion)).toBeUndefined();
+    expect(await repository.findById(alice.id)).toEqual({ ...alice, avatar, avatarVersion, status: 'disabled' });
+    expect(await repository.updateAvatar('missing' as AccountId, avatar, avatarVersion)).toBeUndefined();
   });
 
   it('updates only the records visibility of an active account', async () => {

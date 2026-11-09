@@ -152,13 +152,15 @@ describe('minimal real HTTP + WebSocket game', () => {
       method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ avatar }),
     });
     expect(uploaded.status).toBe(200);
+    const avatarUrl = (await uploaded.json() as { avatar: string }).avatar;
+    expect(avatarUrl).toMatch(/^\/api\/avatars\/[A-Za-z0-9_-]+\/[0-9a-f]{16}\.png$/);
     const created = await fetch(origin + '/api/rooms', {
       method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: '头像房间', seatCount: 5, roomKey: ROOM_KEY }),
     });
     const room = await created.json() as { members: { accountId: string; avatar?: string }[] };
     expect(room.members).toHaveLength(1);
-    expect(room.members[0]?.avatar).toBe(avatar);
+    expect(room.members[0]?.avatar).toBe(avatarUrl);
   });
   it('replaces sessions from other browsers while keeping same-browser tabs signed in', async () => {
     const server = await createTestServer();
@@ -229,7 +231,9 @@ describe('minimal real HTTP + WebSocket game', () => {
     const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
     const uploaded = await send('/api/accounts/me/avatar', 'POST', { avatar: png });
     expect(uploaded.status).toBe(200);
-    expect(await uploaded.json()).toMatchObject({ displayName: '新昵称', avatar: png });
+    const uploadedBody = await uploaded.json() as { displayName: string; avatar: string };
+    expect(uploadedBody).toMatchObject({ displayName: '新昵称' });
+    expect(uploadedBody.avatar).toMatch(/^\/api\/avatars\/[A-Za-z0-9_-]+\/[0-9a-f]{16}\.png$/);
 
     const blank = await send('/api/accounts/me', 'PATCH', { displayName: '   ' });
     expect(blank.status).toBe(400);

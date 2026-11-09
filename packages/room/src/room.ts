@@ -81,7 +81,7 @@ export interface RoomConfigurationView extends RoomSetupView {
 export interface RoomActor {
   readonly accountId: AccountId;
   readonly displayName: string;
-  /** 账号资料的 Data URL 头像；缺席表示使用占位头像。 */
+  /** 账号头像的独立资源 URL；缺席表示使用占位头像。 */
   readonly avatar?: string;
 }
 

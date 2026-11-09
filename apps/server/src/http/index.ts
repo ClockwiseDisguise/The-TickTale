@@ -4,7 +4,7 @@ import { publicError, sameOrigin, type AccountEvent, type Application } from '@t
 import type {
   AccountAdministrationService, AccountService, FriendsService, GameStatsService, PublicProfileView, SessionService,
 } from '@ticktale/accounts';
-import { publicAccountProfile } from '@ticktale/accounts';
+import { avatarExtension, projectedPublicProfile } from '@ticktale/accounts';
 import type { AccountId, GameId } from '@ticktale/core';
 import type { RoomAdministration } from '@ticktale/room';
 import {
@@ -119,6 +119,31 @@ async function handle(
 
     if (method === 'GET' && path === '/api/health') {
       sendJson(res, 200, { ok: true, storage: deps.storage });
+      return;
+    }
+
+    // 头像走独立资源：URL 内含内容版本，命中时长期缓存；换图后旧 URL 仍输出当前图，
+    // 避免房间里缓存的旧成员投影变成破图。头像只对已登录账号开放，缓存也仅限私有。
+    const avatarMatch = /^\/api\/avatars\/([^/]+)\/([0-9a-f]{16})\.(png|jpg|gif|webp)$/.exec(path);
+    if (method === 'GET' && avatarMatch) {
+      await authenticate(req, deps);
+      const accountId = pathIdentifier(avatarMatch[1]!) as AccountId;
+      const image = await deps.accounts.getAvatarImage(accountId);
+      if (!image) throw new HttpError(404, 'account-not-found', 'avatar not found');
+      const current = image.version === avatarMatch[2] && avatarExtension(image.mime) === avatarMatch[3];
+      const etag = `"${image.version}"`;
+      const headers = {
+        'Content-Type': image.mime,
+        'Cache-Control': current ? 'private, max-age=31536000, immutable' : 'no-store',
+        ETag: etag,
+      };
+      if (matchesEtag(req.headers['if-none-match'], etag)) {
+        res.writeHead(304, headers);
+        res.end();
+        return;
+      }
+      res.writeHead(200, { ...headers, 'Content-Length': image.bytes.length });
+      res.end(image.bytes);
       return;
     }
 
@@ -276,7 +301,7 @@ async function handle(
       const publish = (accountId: string, event: AccountEventDto): void => {
         deps.publishAccountEvent?.({ accountId, event });
       };
-      const actorProfile = publicAccountProfile(actor);
+      const actorProfile = projectedPublicProfile(actor);
 
       if (path === '/api/friends/search' && method === 'GET') {
         const query = Object.fromEntries([...url.searchParams].map(([key, value]) => [key, key === 'limit' && /^\d+$/.test(value) ? Number(value) : value]));
@@ -484,6 +509,15 @@ function setDefaultHeaders(res: ServerResponse): void {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Cache-Control', 'no-store');
+}
+
+/** If-None-Match 是逗号分隔列表，可带 W/ 弱前缀；头像只按内容版本做弱比较。 */
+function matchesEtag(header: string | undefined, etag: string): boolean {
+  if (!header) return false;
+  return header.split(',').some((candidate) => {
+    const value = candidate.trim();
+    return value === '*' || value.replace(/^W\//, '') === etag;
+  });
 }
 
 /** 允许列表精确匹配 Origin；预检直接结束，不进入路由与鉴权。 */

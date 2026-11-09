@@ -11,9 +11,12 @@ import type { AccountId, GameId, RoleId } from '@ticktale/core';
 import type { Logger } from '../src/logger.js';
 
 const PASSWORD = 'CorrectHorseBatteryStaple1';
-const PNG_AVATAR = `data:image/png;base64,${Buffer.from([
+const PNG_BYTES = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x00,
-]).toString('base64')}`;
+]);
+const PNG_AVATAR = `data:image/png;base64,${PNG_BYTES.toString('base64')}`;
+const JPEG_BYTES = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+const JPEG_AVATAR = `data:image/jpeg;base64,${JPEG_BYTES.toString('base64')}`;
 const silentLogger: Logger = { info() {}, warn() {}, error() {} };
 
 interface TestServer {
@@ -295,7 +298,7 @@ describe('account HTTP API', () => {
     expect((await read<ErrorBody>(limited)).error.code).toBe('rate-limited');
   });
 
-  it('uploads an avatar and returns it on every subsequent profile read', async () => {
+  it('uploads an avatar and serves it from a versioned long-cache URL on every profile read', async () => {
     const server = await startServer();
     const registered = await read<AccountBody>(await register(server));
     expect(registered.avatar).toBeNull();
@@ -308,10 +311,72 @@ describe('account HTTP API', () => {
       body: JSON.stringify({ avatar: PNG_AVATAR }),
     });
     expect(uploaded.status).toBe(200);
-    expect((await read<AccountBody>(uploaded)).avatar).toBe(PNG_AVATAR);
+    const uploadedBody = await read<AccountBody>(uploaded);
+    expect(uploadedBody.avatar).toMatch(new RegExp(`^/api/avatars/${registered.id}/[0-9a-f]{16}\\.png$`));
 
     const current = await fetch(`${server.base}/api/auth/me`, { headers: { cookie } });
-    expect((await read<AccountBody>(current)).avatar).toBe(PNG_AVATAR);
+    expect((await read<AccountBody>(current)).avatar).toBe(uploadedBody.avatar);
+
+    const anonymous = await fetch(`${server.base}${uploadedBody.avatar}`);
+    expect(anonymous.status).toBe(401);
+
+    const image = await fetch(`${server.base}${uploadedBody.avatar}`, { headers: { cookie } });
+    expect(image.status).toBe(200);
+    expect(image.headers.get('content-type')).toBe('image/png');
+    expect(image.headers.get('cache-control')).toContain('immutable');
+    expect(image.headers.get('cache-control')).toContain('private');
+    expect(Buffer.from(await image.arrayBuffer())).toEqual(PNG_BYTES);
+
+    const etag = image.headers.get('etag');
+    expect(etag).toBeTruthy();
+    const revalidated = await fetch(`${server.base}${uploadedBody.avatar}`, { headers: { cookie, 'if-none-match': etag! } });
+    expect(revalidated.status).toBe(304);
+    expect(await revalidated.text()).toBe('');
+    // If-None-Match 允许弱前缀与逗号列表。
+    const weakList = await fetch(`${server.base}${uploadedBody.avatar}`, { headers: { cookie, 'if-none-match': `W/"stale", ${etag!}` } });
+    expect(weakList.status).toBe(304);
+    const changed = await fetch(`${server.base}${uploadedBody.avatar}`, { headers: { cookie, 'if-none-match': '"0000000000000000"' } });
+    expect(changed.status).toBe(200);
+
+    // 旧版本 URL 不要求仍然可缓存，但仍返回当前图片，避免房间里的旧投影变成破图。
+    const staleUrl = uploadedBody.avatar!.replace(/[0-9a-f]{16}(?=\.png$)/, '0000000000000000');
+    const stale = await fetch(`${server.base}${staleUrl}`, { headers: { cookie } });
+    expect(stale.status).toBe(200);
+    expect(stale.headers.get('cache-control')).toBe('no-store');
+    expect(Buffer.from(await stale.arrayBuffer())).toEqual(PNG_BYTES);
+
+    const missing = await fetch(`${server.base}/api/avatars/no-such-account/0000000000000000.png`, { headers: { cookie } });
+    expect(missing.status).toBe(404);
+  });
+
+  it('serves the current image from an old avatar URL after the format changes', async () => {
+    const server = await startServer();
+    await read<AccountBody>(await register(server));
+    const cookie = sessionCookie(await submitLogin(server, 'alice', PASSWORD));
+    const upload = (avatar: string) => fetch(`${server.base}/api/accounts/me/avatar`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ avatar }),
+    });
+
+    const png = await read<AccountBody>(await upload(PNG_AVATAR));
+    expect(png.avatar).toMatch(/\.png$/);
+    const jpeg = await read<AccountBody>(await upload(JPEG_AVATAR));
+    expect(jpeg.avatar).toMatch(/\.jpg$/);
+    expect(jpeg.avatar).not.toBe(png.avatar);
+
+    // 旧 URL 的版本与扩展名都对不上，但房间快照可能仍持有它，不能变成破图。
+    const stale = await fetch(`${server.base}${png.avatar}`, { headers: { cookie } });
+    expect(stale.status).toBe(200);
+    expect(stale.headers.get('content-type')).toBe('image/jpeg');
+    expect(stale.headers.get('cache-control')).toBe('no-store');
+    expect(Buffer.from(await stale.arrayBuffer())).toEqual(JPEG_BYTES);
+
+    const current = await fetch(`${server.base}${jpeg.avatar}`, { headers: { cookie } });
+    expect(current.status).toBe(200);
+    expect(current.headers.get('content-type')).toBe('image/jpeg');
+    expect(current.headers.get('cache-control')).toContain('immutable');
+    expect(Buffer.from(await current.arrayBuffer())).toEqual(JPEG_BYTES);
   });
 
   it('shows a public profile to other accounts and scopes match records to everyone, friends or self', async () => {

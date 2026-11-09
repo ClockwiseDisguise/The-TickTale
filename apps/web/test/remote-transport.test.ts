@@ -9,6 +9,7 @@ const localProfile = { ...profile, avatar: undefined };
 const room = { id: '123456', title: '今夜', status: 'lobby', hostId: profile.id, storytellerId: profile.id, seatCount: 5, memberLimit: 12,
   spectatorVisibility: 'public', version: 0, createdAt: 1, updatedAt: 1, members: [{ accountId: profile.id, displayName: profile.displayName, seat: null, joinedAt: 1 }] };
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const avatarUrl = '/api/avatars/demo-traveler/0123456789abcdef.png';
 
 it('reads room membership without waiting for the profile round trip', async () => {
   let release!: (response: Response) => void;
@@ -65,13 +66,13 @@ it('writes nickname and avatar through the authenticated account endpoints', asy
     if (path === '/api/accounts/me/avatar') {
       expect(init?.method).toBe('POST');
       expect(JSON.parse(String(init?.body))).toEqual({ avatar: png });
-      return new Response(JSON.stringify({ ...profile, avatar: png }));
+      return new Response(JSON.stringify({ ...profile, avatar: avatarUrl }));
     }
     throw new Error(`Unexpected endpoint ${path}`);
   });
   vi.stubGlobal('fetch', fetcher);
   expect(await remoteUpdateProfile(localProfile, { displayName: '新名字' })).toMatchObject({ displayName: '新名字', email: 'traveler@demo.invalid' });
-  expect(await remoteUpdateProfile(localProfile, { avatar: png })).toMatchObject({ avatar: png });
+  expect(await remoteUpdateProfile(localProfile, { avatar: png })).toMatchObject({ avatar: avatarUrl });
 });
 
 it('loads another player profile and toggles the visibility of your own', async () => {

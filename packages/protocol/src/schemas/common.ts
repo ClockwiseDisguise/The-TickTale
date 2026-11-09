@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
+/** id 的完整字符规则；路径型 DTO 需要内嵌 id 时复用同一份，避免规则漂移。 */
+export const identifierSource = '[A-Za-z0-9_-]{1,128}';
+
 /** 网络 id 是有限长字符串，不引入 core 的品牌类型或运行时对象。 */
-export const identifierSchema = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/);
+export const identifierSchema = z.string().regex(new RegExp(`^${identifierSource}$`));
 
 /** 房号固定六位数字；服务端只生成 100000–999999，请求侧只校验形状。 */
 export const roomCodeSchema = z.string().regex(/^\d{6}$/);

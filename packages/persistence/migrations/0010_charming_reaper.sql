@@ -1,0 +1,3 @@
+ALTER TABLE "accounts" ADD COLUMN "avatar_version" varchar(16);--> statement-breakpoint
+UPDATE "accounts" SET "avatar_version" = left(encode(sha256(convert_to("avatar", 'UTF8')), 'hex'), 16) WHERE "avatar" is not null;--> statement-breakpoint
+ALTER TABLE "accounts" ADD CONSTRAINT "accounts_avatar_version_format" CHECK (("accounts"."avatar" is null and "accounts"."avatar_version" is null) or ("accounts"."avatar" is not null and "accounts"."avatar_version" is not null and "accounts"."avatar_version" ~ '^[0-9a-f]{16}$'));

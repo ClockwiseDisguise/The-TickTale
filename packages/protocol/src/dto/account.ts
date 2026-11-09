@@ -1,10 +1,17 @@
 import { z } from 'zod';
-import { identifierSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
+import { identifierSchema, identifierSource, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 
 /** 解码上限 2MB 的 base64 再加前缀后的长度；只做网络层体积兜底，格式与文件头由 accounts 裁定。 */
 export const AVATAR_DATA_URL_MAX_LENGTH = 2_800_000;
 export const avatarDataUrlSchema = z.string().max(AVATAR_DATA_URL_MAX_LENGTH)
   .regex(/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/);
+
+/**
+ * 头像只以独立 HTTP 资源出现：路径带内容版本，客户端可长期缓存；
+ * 资料与房间投影不再内联 base64 图片。
+ */
+export const avatarUrlSchema = z.string().max(192)
+  .regex(new RegExp(`^/api/avatars/${identifierSource}/[0-9a-f]{16}\\.(?:png|jpg|gif|webp)$`));
 
 /** 严格白名单：误把 Account 直接交给网络层时，密码摘要等额外字段会使校验失败。 */
 export const accountRoleSchema = z.enum(['user', 'admin']);
@@ -16,7 +23,7 @@ export const accountProfileSchema = z.strictObject({
   username: z.string().regex(/^[a-z][a-z0-9_]{2,31}$/),
   email: z.string().min(3).max(254),
   displayName: visibleTextSchema(24),
-  avatar: avatarDataUrlSchema.nullable(),
+  avatar: avatarUrlSchema.nullable(),
   createdAt: timestampSchema,
   recordsVisibility: recordsVisibilitySchema,
   role: accountRoleSchema,
@@ -27,7 +34,7 @@ export const publicAccountProfileSchema = z.strictObject({
   id: identifierSchema,
   username: z.string().regex(/^[a-z][a-z0-9_]{2,31}$/),
   displayName: visibleTextSchema(24),
-  avatar: avatarDataUrlSchema.nullable(),
+  avatar: avatarUrlSchema.nullable(),
   createdAt: timestampSchema,
 });
 

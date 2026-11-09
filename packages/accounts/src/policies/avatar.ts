@@ -3,7 +3,7 @@ import { AccountError } from '../errors.js';
 /** 与需求中的上传上限一致；限制的是解码后的图片字节，不是 Data URL 长度。 */
 export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
-type AvatarMime = 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
+export type AvatarMime = 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
 
 const dataUrlPattern = /^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
 const maxBase64Length = Math.ceil(MAX_AVATAR_BYTES / 3) * 4;

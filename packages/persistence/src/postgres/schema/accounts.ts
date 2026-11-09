@@ -9,6 +9,8 @@ export const accounts = pgTable('accounts', {
   email: varchar('email', { length: 254 }).notNull().unique(),
   displayName: text('display_name').notNull(),
   avatar: text('avatar'),
+  /** 头像内容摘要；写入时算一次，投影与读取直接比对，不再重复哈希。 */
+  avatarVersion: varchar('avatar_version', { length: 16 }),
   recordsVisibility: text('records_visibility', { enum: ['public', 'friends', 'private'] }).notNull().default('public'),
   passwordHash: text('password_hash').notNull(),
   status: text('status', { enum: ['active', 'disabled'] }).notNull(),
@@ -20,6 +22,8 @@ export const accounts = pgTable('accounts', {
   check('accounts_email_canonical', sql`${table.email} = lower(${table.email}) and char_length(${table.email}) between 3 and 254`),
   check('accounts_display_name_length', sql`char_length(${table.displayName}) between 1 and 24`),
   check('accounts_avatar_format', sql`${table.avatar} is null or (${table.avatar} ~ ('^data:image/(png|jpeg|gif|webp)' || chr(59) || 'base64,[A-Za-z0-9+/]+={0,2}$') and char_length(${table.avatar}) <= 2800000)`),
+  // 两列必须同生同灭；显式判空，避免 CHECK 里的三值逻辑把 NULL 当作通过。
+  check('accounts_avatar_version_format', sql`(${table.avatar} is null and ${table.avatarVersion} is null) or (${table.avatar} is not null and ${table.avatarVersion} is not null and ${table.avatarVersion} ~ '^[0-9a-f]{16}$')`),
   check('accounts_password_hash_nonempty', sql`length(${table.passwordHash}) > 0`),
   check('accounts_status_valid', sql`${table.status} in ('active', 'disabled')`),
   check('accounts_role_valid', sql`${table.role} in ('user', 'admin')`),

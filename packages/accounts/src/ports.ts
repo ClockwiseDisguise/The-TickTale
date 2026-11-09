@@ -48,9 +48,10 @@ export interface AccountRepository {
    */
   updateDisplayName(id: AccountId, displayName: string): Promise<Account | undefined>;
   /**
-   * 原子地只更新 active 账号的头像；语义与 updateDisplayName 相同，不能整条覆盖。
+   * 原子地只更新 active 账号的头像与内容版本；版本由用例层在写入时算一次，
+   * 存储层原样保存，读取方不得再对 Data URL 重新摘要。
    */
-  updateAvatar(id: AccountId, avatar: string): Promise<Account | undefined>;
+  updateAvatar(id: AccountId, avatar: string, version: string): Promise<Account | undefined>;
   /**
    * 原子地只更新 active 账号的战绩可见范围；语义与 updateDisplayName 相同。
    */

@@ -39,12 +39,12 @@ describe('room lobby', () => {
 
   it('carries each member avatar through the public room projection', async () => {
     const { manager, clock } = kit();
-    const avatar = 'data:image/png;base64,AAAA';
+    const avatar = '/api/avatars/host/0123456789abcdef.png';
     const room = await manager.create({ ...host, avatar }, { title: '头像房间', roomKey: KEY });
     expect(room.members[0]).toMatchObject({ accountId: 'host', avatar });
     clock.time = 2000;
-    const joined = await manager.join(room.id, { ...bob, avatar: 'data:image/webp;base64,BBBB' }, KEY);
-    expect(joined.members[1]).toMatchObject({ accountId: 'bob', avatar: 'data:image/webp;base64,BBBB' });
+    const joined = await manager.join(room.id, { ...bob, avatar: '/api/avatars/bob/fedcba9876543210.webp' }, KEY);
+    expect(joined.members[1]).toMatchObject({ accountId: 'bob', avatar: '/api/avatars/bob/fedcba9876543210.webp' });
     expect(roomViewSchema.parse(joined)).toEqual(joined);
   });
 

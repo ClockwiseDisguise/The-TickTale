@@ -65,10 +65,10 @@ export function createAccountTestKit() {
       accountRows.set(id, updated);
       return { ...updated };
     },
-    async updateAvatar(id, avatar) {
+    async updateAvatar(id, avatar, avatarVersion) {
       const record = accountRows.get(id);
       if (!record || record.status !== 'active') return undefined;
-      const updated = { ...record, avatar };
+      const updated = { ...record, avatar, avatarVersion };
       accountRows.set(id, updated);
       return { ...updated };
     },
@@ -139,6 +139,7 @@ export function createAccountTestKit() {
         email: 'alice@gmail.com',
         displayName: '爱丽丝',
         avatar: null,
+        avatarVersion: null,
         recordsVisibility: 'public',
         passwordHash: 'unused-by-session-tests',
         status: 'active',

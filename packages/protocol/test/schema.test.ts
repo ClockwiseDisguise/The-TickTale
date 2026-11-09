@@ -31,7 +31,8 @@ describe('account contracts', () => {
     expect(protocol.updateDisplayNameRequestSchema.parse({ displayName: '新昵称' })).toEqual({ displayName: '新昵称' });
     const avatar = 'data:image/webp;base64,UklGRiQAAABXRUJQ';
     expect(protocol.updateAvatarRequestSchema.parse({ avatar })).toEqual({ avatar });
-    expect(protocol.accountProfileSchema.parse({ ...profile, avatar })).toEqual({ ...profile, avatar });
+    const avatarUrl = '/api/avatars/account-1/0123456789abcdef.webp';
+    expect(protocol.accountProfileSchema.parse({ ...profile, avatar: avatarUrl })).toEqual({ ...profile, avatar: avatarUrl });
     const challenge = { id: 'captcha-1', image: 'data:image/svg+xml;base64,PHN2Zy8+', expiresAt: 6000 };
     expect(protocol.captchaChallengeSchema.parse(challenge)).toEqual(challenge);
   });
@@ -68,7 +69,7 @@ describe('account contracts', () => {
     for (const extra of [{ passwordHash: 'secret' }, { password: 'secret' }, { status: 'disabled' }]) {
       expect(protocol.accountProfileSchema.safeParse({ ...profile, ...extra }).success).toBe(false);
     }
-    expect(protocol.accountProfileSchema.safeParse({ ...profile, avatar: 'data:image/svg+xml;base64,AAAA' }).success).toBe(false);
+    expect(protocol.accountProfileSchema.safeParse({ ...profile, avatar: 'data:image/png;base64,AAAA' }).success).toBe(false);
     expect(protocol.loginResponseSchema.safeParse({ ...login, token: 'secret' }).success).toBe(false);
     const { role: _role, ...withoutRole } = profile;
     expect(protocol.accountProfileSchema.safeParse(withoutRole).success).toBe(false);
@@ -104,10 +105,15 @@ describe('lobby contracts', () => {
     expect(protocol.roomViewSchema.safeParse({ ...room, keyHash: 'secret' }).success).toBe(false);
     expect(protocol.roomViewSchema.safeParse({ ...room, bannedAccountIds: ['account-3'] }).success).toBe(false);
     expect(protocol.roomViewSchema.safeParse({ ...room, members: [{ ...room.members[0], role: 'demon' }] }).success).toBe(false);
-    const avatar = 'data:image/png;base64,AAAA';
+    const avatar = '/api/avatars/account-1/0123456789abcdef.webp';
     expect(protocol.roomViewSchema.parse({ ...room, members: [{ ...room.members[0], avatar }, room.members[1]] }))
       .toMatchObject({ members: [{ accountId: 'account-1', avatar }, room.members[1]] });
-    expect(protocol.roomViewSchema.safeParse({ ...room, members: [{ ...room.members[0], avatar: 'data:image/svg+xml;base64,AAAA' }] }).success).toBe(false);
+    expect(protocol.roomViewSchema.safeParse({ ...room, members: [{ ...room.members[0], avatar: 'data:image/png;base64,AAAA' }] }).success).toBe(false);
+    expect(protocol.roomViewSchema.safeParse({ ...room, members: [{ ...room.members[0], avatar: '/api/avatars/account-1/not-a-hash.webp' }] }).success).toBe(false);
+    // 头像 URL 复用 identifier 的长度与字符集，超长 id 同样不合法。
+    expect(protocol.roomViewSchema.safeParse({
+      ...room, members: [{ ...room.members[0], avatar: `/api/avatars/${'a'.repeat(129)}/0123456789abcdef.webp` }],
+    }).success).toBe(false);
   });
 
   it.each([

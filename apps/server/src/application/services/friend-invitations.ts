@@ -1,5 +1,5 @@
 import type { AccountProfile, AccountService, FriendsService, PublicAccountProfile } from '@ticktale/accounts';
-import { publicAccountProfile } from '@ticktale/accounts';
+import { projectedPublicProfile } from '@ticktale/accounts';
 import type { AccountId, RoomId } from '@ticktale/core';
 import type { RoomManager, RoomView } from '@ticktale/room';
 import type { ApiErrorCode } from '@ticktale/protocol';
@@ -136,7 +136,7 @@ export function createFriendInvitationService(deps: FriendInvitationServiceDeps)
     if (current.status !== 'lobby' || !current.members.some((member) => member.accountId === record.fromId)) return undefined;
     return {
       id: record.id,
-      from: publicAccountProfile(from),
+      from: projectedPublicProfile(from),
       room: roomSummary(current),
       createdAt: record.createdAt,
       expiresAt: record.expiresAt,

@@ -15,6 +15,11 @@ export interface Account {
   readonly displayName: string;
   /** 规范化后的图片 Data URL；未设置时为 null。 */
   readonly avatar: string | null;
+  /**
+   * 头像内容摘要（16 位十六进制）；写入头像时计算一次并随账号保存，
+   * 资料投影与图片读取直接复用，不再重复摘要。无头像时为 null。
+   */
+  readonly avatarVersion: string | null;
   /** 对局记录与胜率统计的可见范围；昵称、头像等基本信息仍公开。 */
   readonly recordsVisibility: RecordsVisibility;
   /** Argon2id 编码串（含算法、参数与盐）；只能留在服务端。 */

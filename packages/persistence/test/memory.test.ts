@@ -5,7 +5,7 @@ import { createInMemoryAccountRepository, createInMemoryFriendRepository, create
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, recordsVisibility: 'public', passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
+  avatar: null, avatarVersion: null, recordsVisibility: 'public', passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
 };
 
 describe('in-memory account repository', () => {
@@ -66,11 +66,12 @@ describe('in-memory account repository', () => {
   it('updates only the avatar of an active account', async () => {
     const repository = createInMemoryAccountRepository();
     const avatar = 'data:image/png;base64,iVBORw0KGgo=';
+    const avatarVersion = '0123456789abcdef';
     await repository.insert(alice);
-    expect(await repository.updateAvatar(alice.id, avatar)).toEqual({ ...alice, avatar });
+    expect(await repository.updateAvatar(alice.id, avatar, avatarVersion)).toEqual({ ...alice, avatar, avatarVersion });
     await repository.insert({ ...alice, id: 'account-2' as AccountId, username: 'bob', status: 'disabled' });
-    expect(await repository.updateAvatar('account-2' as AccountId, avatar)).toBeUndefined();
-    expect(await repository.updateAvatar('missing' as AccountId, avatar)).toBeUndefined();
+    expect(await repository.updateAvatar('account-2' as AccountId, avatar, avatarVersion)).toBeUndefined();
+    expect(await repository.updateAvatar('missing' as AccountId, avatar, avatarVersion)).toBeUndefined();
   });
 
   it('disables an account idempotently without touching other fields', async () => {

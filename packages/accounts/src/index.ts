@@ -2,7 +2,9 @@ export type { Account, AccountRole, AccountStatus, RecordsVisibility } from './a
 export type {
   AccountProfile, AdminAccountProfile, PublicAccountProfile, PublicProfileView,
 } from './profile.js';
-export { adminAccountProfile, publicAccountProfile } from './profile.js';
+export { adminAccountProfile, projectedPublicProfile, publicAccountProfile } from './profile.js';
+export type { AvatarImage } from './avatar-url.js';
+export { avatarExtension, avatarVersion } from './avatar-url.js';
 export { createAccountService } from './account-service.js';
 export type {
   AccountService,

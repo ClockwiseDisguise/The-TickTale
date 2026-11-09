@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountId } from '@ticktale/core';
+import { avatarUrl, avatarVersion } from '../src/avatar-url.js';
 import { normalizeAvatar, MAX_AVATAR_BYTES } from '../src/policies/avatar.js';
 import { createAccountTestKit, password } from './account-test-kit.js';
 
@@ -52,15 +53,58 @@ describe('avatar policy', () => {
 describe('account avatar update', () => {
   const registration = { username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password };
 
-  it('stores the normalized avatar and returns it on the profile', async () => {
+  it('stores the normalized avatar and returns a versioned cache URL on the profile', async () => {
     const kit = createAccountTestKit();
     const profile = await kit.accounts.register(registration);
     expect(profile.avatar).toBeNull();
 
     const updated = await kit.accounts.updateAvatar(profile.id, valid.webp);
-    expect(updated).toEqual({ ...profile, avatar: valid.webp });
-    expect(kit.accountRows.get(profile.id)?.avatar).toBe(valid.webp);
+    const version = avatarVersion(valid.webp);
+    const url = avatarUrl(profile.id, valid.webp, version);
+    expect(updated).toEqual({ ...profile, avatar: url });
+    expect(url).toMatch(/^\/api\/avatars\/account-1\/[0-9a-f]{16}\.webp$/);
+    expect(kit.accountRows.get(profile.id)).toMatchObject({ avatar: valid.webp, avatarVersion: version });
     expect(await kit.accounts.getProfile(profile.id)).toEqual(updated);
+    expect(await kit.accounts.getAvatarImage(profile.id)).toMatchObject({
+      version,
+      mime: 'image/webp',
+      bytes: webpHeader,
+    });
+  });
+
+  it('reads the stored version instead of re-hashing the image', async () => {
+    const kit = createAccountTestKit();
+    const profile = await kit.accounts.register(registration);
+    await kit.accounts.updateAvatar(profile.id, valid.png);
+    // 存储里的版本是唯一真相：即使与内容摘要不一致，投影和读取都原样复用。
+    kit.accountRows.set(profile.id, { ...kit.accountRows.get(profile.id)!, avatarVersion: 'deadbeefdeadbeef' });
+    expect((await kit.accounts.getProfile(profile.id))?.avatar)
+      .toBe('/api/avatars/account-1/deadbeefdeadbeef.png');
+    expect(await kit.accounts.getAvatarImage(profile.id)).toMatchObject({
+      version: 'deadbeefdeadbeef',
+      mime: 'image/png',
+    });
+  });
+
+  it('changes the avatar URL whenever the image content changes', async () => {
+    const kit = createAccountTestKit();
+    const profile = await kit.accounts.register(registration);
+    const first = await kit.accounts.updateAvatar(profile.id, valid.webp);
+    const second = await kit.accounts.updateAvatar(profile.id, valid.png);
+    expect(first.avatar).not.toBe(second.avatar);
+    expect(second.avatar).toMatch(/\.png$/);
+  });
+
+  it('still exposes the avatar resource of a disabled account', async () => {
+    const kit = createAccountTestKit();
+    const profile = await kit.accounts.register(registration);
+    await kit.accounts.updateAvatar(profile.id, valid.png);
+    expect(await kit.accounts.getAvatarImage('missing' as AccountId)).toBeUndefined();
+    kit.accountRows.set(profile.id, { ...kit.accountRows.get(profile.id)!, status: 'disabled' });
+    expect(await kit.accounts.getAvatarImage(profile.id)).toMatchObject({
+      version: avatarVersion(valid.png),
+      mime: 'image/png',
+    });
   });
 
   it('rejects an invalid image without touching the stored account', async () => {
