@@ -31,8 +31,17 @@ function renderRing(count = 7) {
 function drunkGame() { const snapshot=hostSnapshot(); snapshot.secretSeats[0]={id:'s1',trueRole:'Drunk',perceivedRole:'Washerwoman',trueFaction:'good',drunk:true,poisoned:false}; return snapshot; }
 
 it('offers a compact mobile list for a crowded table and preserves seat actions when switching', () => {
-  const { container } = renderRing(15);
+  const snapshot = hostSnapshot();
+  snapshot.seats = Array.from({ length: 15 }, (_, index) => ({
+    ...snapshot.seats[index % 7]!, id: `seat-${index}`, number: index + 1, name: `玩家${index + 1}`,
+  }));
+  function Table() {
+    const [seatView, setSeatView] = useState<'circle' | 'list' | null>(null);
+    return <><SeatDisplaySettings avatars onAvatarsChange={() => {}} seatView={seatView} seatCount={snapshot.seats.length} onSeatViewChange={setSeatView} /><SeatRing snapshot={snapshot} seatView={seatView} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} now={0} /></>;
+  }
+  const { container } = render(<Table />);
   expect(container.querySelector('.table-view--mobile-list')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
   fireEvent.click(screen.getByRole('button', { name: '圆桌' }));
   expect(container.querySelector('.table-view--mobile-list')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '座位列表' }));
@@ -175,7 +184,7 @@ it('switches role portraits to player avatars, falls back to a default person, a
   snapshot.seats[0]!.avatar = '/player-photo.webp';
   function Table() {
     const [avatars, setAvatars] = useState(false);
-    return <><SeatDisplaySettings avatars={avatars} onAvatarsChange={setAvatars} /><SeatRing snapshot={snapshot} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} now={0} avatars={avatars} /></>;
+    return <><SeatDisplaySettings avatars={avatars} onAvatarsChange={setAvatars} seatView={null} seatCount={snapshot.seats.length} onSeatViewChange={() => {}} /><SeatRing snapshot={snapshot} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} now={0} avatars={avatars} /></>;
   }
   render(<Table />);
   const seat = screen.getByRole('button', { name: /^1号，/ });

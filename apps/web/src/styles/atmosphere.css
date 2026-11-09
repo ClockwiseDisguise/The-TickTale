@@ -199,7 +199,9 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .room-heading__status { display: inline-flex; align-items: center; flex-shrink: 0; gap: 8px; }
 .room-heading .table-config { position: static; display: flex; flex-shrink: 0; z-index: 8; }
 .room-heading .table-config > .icon-button { padding: 0; width: 36px; height: 36px; }
-.room-heading .table-config__popover { right: 0; left: auto; top: calc(100% + 4px); gap: 12px; width: max-content; max-width: 100%; min-height: 44px; padding: 0 12px; }
+.room-heading .table-config__popover { right: 0; left: auto; top: calc(100% + 4px); flex-direction: column; align-items: stretch; gap: 4px; width: max-content; max-width: 100%; min-height: 44px; padding: 6px 12px; }
+.table-config__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.table-config__layout { display: none; }
 .table-avatar-switch { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; min-height: 44px; padding: 0; background: transparent; border: 0; border-radius: 6px; }
 .table-avatar-switch__track { display: block; width: 40px; height: 22px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); }
 .table-avatar-switch__thumb { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform 160ms var(--ease-out), background-color 160ms; }

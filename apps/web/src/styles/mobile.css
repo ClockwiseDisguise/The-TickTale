@@ -1,5 +1,5 @@
 /* The compact workbench uses document scrolling, so a short panel never traps a swipe. */
-.seat-view-switch, .seat-list-nomination { display: none; }
+.seat-list-nomination { display: none; }
 @media (max-width: 900px) {
   .game-workspace { padding: 12px 16px max(20px, env(safe-area-inset-bottom)); }
   .game-columns { gap: 18px; }
@@ -77,10 +77,10 @@
   .table-status > .game-clock > strong { font-size: 1.125rem; }
   .table-status > .game-clock > span { font-size: .6875rem; }
   .seat-ring-viewport { height: clamp(300px, 90vw, 460px); }
-  .seat-view-switch { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: .75rem; }
+  .table-config__layout { display: flex; }
+  .seat-view-switch { display: flex; align-items: center; gap: 4px; font-size: .75rem; }
   .seat-view-switch button { min-height: 44px; padding: 6px 10px; border: 0; border-radius: 4px; color: var(--muted); background: transparent; }
   .seat-view-switch button[aria-pressed='true'] { color: var(--gold); background: var(--surface-soft); }
-  .seat-view-switch > span { margin-left: auto; color: var(--subtle); font-size: .6875rem; }
   .seat-list-nomination { display: block; font-size: .8125rem; color: var(--gold); margin-block: 6px; }
   .table-view--mobile-list .seat-ring-viewport { height: auto; }
   .table-view--mobile-list .seat-ring { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 4px; width: 100% !important; height: auto !important; padding: 10px 0 0; }

@@ -118,20 +118,31 @@ export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, ca
 export function SelectionBanner({ selection, cancel, contentRef, exiting = false, onExited }: { selection: Selection; cancel(): void; contentRef: RefObject<HTMLDivElement | null>; exiting?: boolean; onExited?(): void }) {
   return <PanelBanner title={selection.title} detail={`已选择 ${selection.selected.length} / ${selection.count} · 点击高亮项`} actionLabel="取消" actionIcon={<X size={16} />} onAction={cancel} contentRef={contentRef} compact measurementKey={selection.kind} exiting={exiting} onExited={onExited} />;
 }
-export function SeatDisplaySettings({ avatars, onAvatarsChange }: { avatars: boolean; onAvatarsChange(value: boolean): void }) {
+function seatListActive(seatView: 'circle' | 'list' | null, seatCount: number) {
+  return seatView === 'list' || seatView === null && seatCount >= 10;
+}
+export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange }: {
+  avatars: boolean; onAvatarsChange(value: boolean): void; seatView: 'circle' | 'list' | null; seatCount: number; onSeatViewChange(value: 'circle' | 'list'): void;
+}) {
   const [settings, setSettings] = useState(false);
   const settingsId = useId();
+  const listView = seatListActive(seatView, seatCount);
   return <div className="table-config">
     <button className="icon-button" aria-label="座位显示设置" aria-controls={settingsId} aria-expanded={settings} onClick={() => setSettings(value => !value)}><Settings2 size={18} /></button>
-    {settings && <div id={settingsId} className="table-config__popover"><span id={`${settingsId}-label`}>显示玩家头像</span><button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}><span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span></button></div>}
+    {settings && <div id={settingsId} className="table-config__popover">
+      <div className="table-config__row table-config__layout"><span id={`${settingsId}-layout`}>座位布局</span><div className="seat-view-switch" role="group" aria-labelledby={`${settingsId}-layout`}>
+        <button type="button" aria-pressed={!listView} onClick={() => onSeatViewChange('circle')}>圆桌</button>
+        <button type="button" aria-pressed={listView} onClick={() => onSeatViewChange('list')}>座位列表</button>
+      </div></div>
+      <div className="table-config__row"><span id={`${settingsId}-label`}>显示玩家头像</span><button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}><span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span></button></div>
+    </div>}
   </div>;
 }
-export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now, avatars = true }: {
-  snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onDrunkRole?(seat: Seat): void; now: number; avatars?: boolean;
+export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now, avatars = true, seatView = null }: {
+  snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onDrunkRole?(seat: Seat): void; now: number; avatars?: boolean; seatView?: 'circle' | 'list' | null;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [seatView, setSeatView] = useState<'circle' | 'list' | null>(null);
-  const mobileList = seatView === 'list' || seatView === null && snapshot.seats.length >= 10;
+  const mobileList = seatListActive(seatView, snapshot.seats.length);
   const [availableSize, setAvailableSize] = useState({ width: 600, height: 600 });
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -158,11 +169,6 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
       <div className="table-status__identity"><h2><span className="table-status__phase">{phaseLabel(snapshot)}</span><span className="table-status__separator" aria-hidden="true">·</span><span className="table-status__script" title={snapshot.script?.name ?? '等待剧本选择'}>{snapshot.script?.name ?? '等待剧本选择'}</span></h2>
       </div>
       <Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} />
-    </div>
-    <div className="seat-view-switch" role="group" aria-label="手机座位布局">
-      <button type="button" aria-pressed={!mobileList} onClick={() => setSeatView('circle')}>圆桌</button>
-      <button type="button" aria-pressed={mobileList} onClick={() => setSeatView('list')}>座位列表</button>
-      <span>按座号顺序排列</span>
     </div>
     {mobileList && nomination && <p className="seat-list-nomination">{snapshot.seats.find(seat => seat.id === nomination.actorId)?.number} 号提名 {snapshot.seats.find(seat => seat.id === nomination.targetId)?.number} 号{votingId ? ` · 当前轮到 ${snapshot.seats.find(seat => seat.id === votingId)?.number} 号投票` : ''}</p>}
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位圆环">
