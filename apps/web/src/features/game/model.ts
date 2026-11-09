@@ -15,6 +15,7 @@ export interface VoteResult { actorId?: string; targetId: string; votes: number;
 export interface SelfRole { roleId: string; abilityRoleId?: string; faction: Faction; remaining?: number; evilInfo?: string[] }
 export interface RoomMember { id: string; name: string; avatar?: string; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
 export interface GameSnapshot {
+  canRandomize?: boolean;
   distribution?: ConfigurationDto['distribution'];
   setupIssues?: ConfigurationDto['setupIssues'];
   presetCandidates?: { seat: number; roles: string[] }[];

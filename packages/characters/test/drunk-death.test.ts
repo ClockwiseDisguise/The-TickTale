@@ -88,7 +88,7 @@ function request(): StartGameRequest {
 const firstNightAnswers: readonly unknown[] = [
   true, // 确认向爪牙展示互认信息
   true, // 确认向恶魔展示互认信息
-  ['chef', 'empath', 'fortune-teller'],
+  ['chef', 'empath', 'fortuneteller'],
   [3],
   { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' },
   { type: 'twoPlayersOneRole', players: [{ seat: 4, alive: true }, { seat: 1, alive: true }], role: 'drunk' },

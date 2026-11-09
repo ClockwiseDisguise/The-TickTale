@@ -24,6 +24,14 @@ export interface RoomRolePreset {
   readonly choices?: Readonly<Record<string, RoleId>>;
 }
 
+/** Atomic preparation draft submitted at formal distribution. */
+export interface RoomStartConfiguration {
+  readonly seatCount: number;
+  readonly script: RoomScript;
+  readonly times: GameTimes;
+  readonly rolePresets: readonly RoomRolePreset[];
+}
+
 /** 说书人配置面板里的单个准备期选择器。 */
 export interface RoomSetupRequirementView {
   readonly id: string;

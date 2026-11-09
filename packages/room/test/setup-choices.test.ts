@@ -269,15 +269,17 @@ describe('room setup choices', () => {
     expect(isAdjacent(marionettePreset!.seat, impPreset!.seat, 6)).toBe(true);
   });
 
-  it('reports the last setup issues when random retries run out', async () => {
-    // 固定洗牌把提线木偶放在两个镇民中间；每次尝试都会撞上 demon-neighbor。
+  it('rejects without saving an invalid preset when seating retries run out', async () => {
+    // Fix roles by identity: generator draw order is deliberately not part of the contract.
     const stuck: RandomSource = {
       next: () => 0,
       int: (minInclusive) => minInclusive,
       pick: (items) => items[0]!,
-      shuffle: (items) => (items.length === 6
-        ? [items[0]!, items[4]!, items[1]!, items[2]!, items[3]!, items[5]!]
-        : items),
+      shuffle: (items) => {
+        if (items.length !== 6) return items;
+        const ordinary = items.filter(item => String(item) !== 'marionette' && String(item) !== 'imp');
+        return [items.find(item => String(item) === 'marionette')!, ordinary[0]!, ordinary[1]!, items.find(item => String(item) === 'imp')!, ordinary[2]!, ordinary[3]!];
+      },
     };
     const { manager, roomId } = await prepare({
       script: NEIGHBOR_SCRIPT,
@@ -286,7 +288,8 @@ describe('room setup choices', () => {
     });
 
     await expect(manager.randomizeRoles(roomId, host.accountId))
-      .rejects.toMatchObject({ code: 'invalid-game-setup', message: expect.stringContaining('demon') });
+      .rejects.toMatchObject({ code: 'invalid-game-setup' });
+    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual([]);
   });
 
   it('keeps the lobby readable when a candidate function throws', async () => {

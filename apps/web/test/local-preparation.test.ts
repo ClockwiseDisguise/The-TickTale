@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { officialCharacters, createOfficialRegistry } from '@ticktale/characters';
+import { validateSetup } from '@ticktale/core';
+import { createPreparationDraft } from '../src/features/game/preparation/draft';
+import { networkSnapshot } from './fixtures/snapshots';
+
+function lobby(count: number) {
+  const snapshot = structuredClone(networkSnapshot());
+  snapshot.room.seatCount = snapshot.setup.seatCount = count;
+  snapshot.room.members = Array.from({ length: count }, (_, i) => ({ accountId: `p${i}`, displayName: `玩家${i}`, seat: i + 1, joinedAt: 1 }));
+  snapshot.roles = officialCharacters.map(role => ({ id: role.id, name: role.id, icon: role.id, team: role.team as 'townsfolk', enabled: true }));
+  snapshot.setup.script = { id: 'tb', name: '暗流涌动', roles: snapshot.roles.map(role => role.id), minPlayers: 5, maxPlayers: 15 };
+  return snapshot;
+}
+
+describe('local preparation boundary', () => {
+  it.each(Array.from({ length: 11 }, (_, i) => i + 5))('checks %i seats and only generates valid complete assignments', count => {
+    const draft = createPreparationDraft(lobby(count));
+    // Current runtime: 10 townsfolk, 3 outsiders, Baron + Poisoner, Imp.
+    // 12 needs four outsiders with Baron; 13–15 need three minions.
+    expect(draft.inspect().canRandomize).toBe(count <= 11);
+    for (let i = 0; i < 30; i++) {
+      draft.randomize();
+      const config = draft.inspect();
+      if (count > 11) { expect(config.rolePresets).toEqual([]); continue; }
+      expect(config.readiness.canStart).toBe(true);
+      expect(config.rolePresets).toHaveLength(count);
+      expect(new Set(config.rolePresets.map(preset => preset.role)).size).toBe(count);
+      const payload = draft.submission();
+      expect(validateSetup({ script: payload.script, seats: payload.rolePresets, setupChoices: new Map(payload.rolePresets.map(preset => [preset.seat, preset.choices ?? {}])) }, { registry: createOfficialRegistry() }).ok).toBe(true);
+    }
+  });
+
+  it('disables a Baron that cannot fit the available outsider pool instead of offering a failing choice', () => {
+    const draft = createPreparationDraft(lobby(9));
+    expect(draft.inspect().presetCandidates?.[0]?.roles).not.toContain('baron');
+    draft.preset(1, 'baron');
+    expect(draft.inspect().rolePresets).toEqual([]);
+  });
+
+  it('updates Drunk choices and prunes an invalid perception when another seat uses that role', () => {
+    const draft = createPreparationDraft(lobby(7));
+    draft.preset(1, 'baron'); draft.preset(2, 'drunk'); draft.preset(3, 'butler');
+    draft.choice(2, 'disguise', 'washerwoman');
+    expect(draft.inspect().rolePresets[1]?.choices?.disguise).toBe('washerwoman');
+    draft.preset(4, 'washerwoman');
+    expect(draft.inspect().rolePresets[1]?.choices).toBeUndefined();
+    expect(draft.inspect().rolePresets[1]?.requirements[0]?.candidates).not.toContain('washerwoman');
+    draft.choice(2, 'disguise', 'librarian');
+    draft.preset(5, 'empath'); draft.preset(6, 'soldier'); draft.preset(7, 'imp');
+    expect(draft.inspect().readiness.canStart).toBe(true);
+    expect(draft.submission().rolePresets[1]?.choices).toEqual({ disguise: 'librarian' });
+  });
+
+  it('rechecks occupancy without erasing edits, clears stale role presets when seat count changes', () => {
+    const snapshot = lobby(7); const draft = createPreparationDraft(snapshot);
+    draft.randomize(); draft.time('chat', 180);
+    const roles = draft.inspect().rolePresets;
+    const left = structuredClone(snapshot); left.room.members[0]!.seat = null;
+    draft.sync(left);
+    expect(draft.inspect().readiness.canStart).toBe(false);
+    expect(draft.inspect().rolePresets).toEqual(roles);
+    draft.sync(snapshot);
+    expect(draft.inspect().readiness.canStart).toBe(true);
+    draft.sync(lobby(8));
+    expect(draft.inspect().rolePresets).toEqual([]);
+    expect(draft.inspect().times?.chat).toBe(180);
+  });
+});

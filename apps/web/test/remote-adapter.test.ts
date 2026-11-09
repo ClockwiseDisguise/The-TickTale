@@ -2,7 +2,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { DecisionDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../src/shared/types';
-import { setup } from './fixtures/snapshots';
+import { setup, networkSnapshot } from './fixtures/snapshots';
 import { isStoryteller } from '../src/features/game/model';
 
 const transport = vi.hoisted(() => ({ request: vi.fn(), dispose: vi.fn(), receive: (_: SnapshotDto) => {}, status: (_: 'connecting'|'connected'|'disconnected') => {}, removed:(_reason: 'kicked'|'closed')=>{} }));
@@ -31,16 +31,18 @@ function start(player=false) {
 }
 function action(adapter: ReturnType<typeof start>) { const snapshot=adapter.getSnapshot(); return isStoryteller(snapshot)?snapshot.queue.find(item=>item.status==='active')!:snapshot.myAction!; }
 
-it('maps preparation validation, candidate role IDs and authoritative clocks, then saves a time through the wire contract', async () => {
+it('derives preparation checks locally and edits clocks without asking the server', async () => {
   const adapter = start(); const data = live(); data.game = null;
   data.setup.times = { night: 30, chat: 120, nomination: 20, debate: 45, vote: 10 };
   data.configuration!.distribution = { current: { townsfolk: 0, outsider: 0, minion: 0, demon: 0 }, target: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 } };
   data.configuration!.presetCandidates = [{ seat: 1, roles: ['imp'] }];
   data.configuration!.setupIssues = [{ code: 'missing-role', seat: 1, message: 'missing' }];
   transport.receive(data);
-  expect(adapter.getSnapshot()).toMatchObject({ times: { chat: 120 }, presetCandidates: [{ seat: 1, roles: ['Imp'] }], setupIssues: [{ code: 'missing-role', seat: 1 }] });
+  expect(adapter.getSnapshot()).toMatchObject({ times: { chat: 120 }, setupIssues: [] });
+  expect(adapter.getSnapshot().presetCandidates?.[0]?.roles).toContain('Washerwoman');
   await adapter.dispatch({ type: 'time', key: 'chat', value: 180 });
-  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.setTime', payload: { roomId: room.id, key: 'chat', value: 180 } });
+  expect(adapter.getSnapshot().times.chat).toBe(180);
+  expect(transport.request).not.toHaveBeenCalled();
 });
 
 it('keeps dealt roles in preparation until the first enterNight operation', () => {
@@ -202,17 +204,70 @@ it('lets a member leave the lobby but blocks hosts, storytellers and active game
   expect(()=>member.dispatch({type:'leave'})).toThrow('对局进行中不能离开房间');
 });
 
-it('waits for authoritative preparation snapshots and starts with only roomId', async () => {
+it('keeps edits and random presets local across snapshots, then submits the whole draft exactly once', async () => {
  const adapter=start(); const initial=live(); initial.game=null; transport.receive(initial);
  await adapter.dispatch({type:'preset',id:'1',text:'Washerwoman'});
- expect(transport.request).toHaveBeenLastCalledWith({type:'room.presetRole',payload:{roomId:room.id,seat:1,role:'washerwoman'}});
- expect(isStoryteller(adapter.getSnapshot()) && (adapter.getSnapshot() as import('../src/features/game/model').StorytellerSnapshot).secretSeats[0]?.presetRole).toBeUndefined();
- initial.configuration!.rolePresets=[{seat:1,role:'washerwoman',requirements:[]}]; transport.receive(initial);
+ transport.receive(structuredClone(initial));
  expect((adapter.getSnapshot() as import('../src/features/game/model').StorytellerSnapshot).secretSeats[0]?.presetRole).toBe('Washerwoman');
- await adapter.dispatch({type:'randomize'}); expect(transport.request).toHaveBeenLastCalledWith({type:'room.randomizeRoles',payload:{roomId:room.id}});
- await adapter.dispatch({type:'roleChoice',id:'1',key:'disguise',text:'Librarian'}); expect(transport.request).toHaveBeenLastCalledWith({type:'room.setRoleChoice',payload:{roomId:room.id,seat:1,requirementId:'disguise',value:'librarian'}});
- await adapter.dispatch({type:'distribute'}); expect(transport.request).toHaveBeenLastCalledWith({type:'game.start',payload:{roomId:room.id}});
- expect(sessionStorage.length).toBe(0);
+ await adapter.dispatch({type:'preset',id:'1',text:''});
+ expect((adapter.getSnapshot() as import('../src/features/game/model').StorytellerSnapshot).secretSeats[0]?.presetRole).toBeUndefined();
+ await adapter.dispatch({type:'script',id:'tb'});
+ await adapter.dispatch({type:'randomize'});
+ await adapter.dispatch({type:'time',key:'chat',value:180});
+ expect(transport.request).not.toHaveBeenCalled();
+ expect(adapter.getSnapshot().checklist.every(item=>item.done)).toBe(true);
+ await adapter.dispatch({type:'distribute'});
+ expect(transport.request).toHaveBeenCalledTimes(1);
+ expect(transport.request).toHaveBeenCalledWith({type:'game.start',payload:{roomId:room.id,configuration:expect.objectContaining({seatCount:5,script:expect.objectContaining({id:'tb'}),rolePresets:expect.any(Array),times:expect.objectContaining({chat:180})})}});
+ expect(transport.request.mock.calls[0]![0].payload.configuration.rolePresets).toHaveLength(5);
+});
+
+it('refuses incomplete drafts locally even when server readiness says yes', () => {
+ const adapter=start();const initial=live();initial.game=null;transport.receive(initial);
+ expect(()=>adapter.dispatch({type:'distribute'})).toThrow('检查');
+ expect(transport.request).not.toHaveBeenCalled();
+});
+
+it('edits a Drunk perception locally and sends it only with the final draft', async () => {
+ const adapter=start();const initial=structuredClone(networkSnapshot());
+ initial.roles.push({id:'baron',name:'男爵',icon:'Baron',team:'minion',enabled:true});
+ initial.setup={...initial.setup,script:{...initial.setup.script!,roles:[...initial.setup.script!.roles,'baron']}};
+ transport.receive(initial);
+ for(const [i,role] of ['Baron','Drunk','Butler','Washerwoman','Empath','Fortuneteller','Imp'].entries()) adapter.dispatch({type:'preset',id:String(i+1),text:role});
+ expect(adapter.getSnapshot().checklist.every(item=>item.done)).toBe(false);
+ adapter.dispatch({type:'roleChoice',id:'2',key:'disguise',text:'Librarian'});
+ expect(adapter.getSnapshot().checklist.every(item=>item.done)).toBe(true);
+ expect((adapter.getSnapshot() as import('../src/features/game/model').StorytellerSnapshot).secretSeats[1]).toMatchObject({presetRole:'Drunk',presetPerceivedRole:'Librarian'});
+ expect(transport.request).not.toHaveBeenCalled();
+ await adapter.dispatch({type:'distribute'});
+ expect(transport.request).toHaveBeenCalledTimes(1);
+ expect(transport.request.mock.calls[0]![0].payload.configuration.rolePresets[1]).toEqual({seat:2,role:'drunk',choices:{disguise:'librarian'}});
+});
+
+it('keeps the draft on a rejected final distribution and rechecks authoritative occupancy', async () => {
+ const adapter=start();const initial=live();initial.game=null;transport.receive(initial);
+ adapter.dispatch({type:'randomize'});
+ const before=adapter.getSnapshot();
+ transport.request.mockRejectedValueOnce(new Error('玩家已离开座位'));
+ await expect(adapter.dispatch({type:'distribute'})).rejects.toThrow('玩家已离开座位');
+ const changed=structuredClone(initial);changed.room.members.find(member=>member.seat===1)!.seat=null;transport.receive(changed);
+ expect(adapter.getSnapshot().checklist.every(item=>item.done)).toBe(false);
+ expect((adapter.getSnapshot() as import('../src/features/game/model').StorytellerSnapshot).secretSeats).toEqual((before as import('../src/features/game/model').StorytellerSnapshot).secretSeats);
+ expect(transport.request).toHaveBeenCalledTimes(1);
+});
+
+it('restores the local draft after re-entering the room and clears it once roles are dealt', () => {
+ const initial=live();initial.game=null;
+ const adapter=start();transport.receive(initial);
+ adapter.dispatch({type:'randomize'});adapter.dispatch({type:'time',key:'chat',value:180});
+ const before=adapter.getSnapshot();adapter.dispose?.();
+ const resumed=start();transport.receive(structuredClone(initial));
+ expect(resumed.getSnapshot().times.chat).toBe(180);
+ expect((resumed.getSnapshot() as import('../src/features/game/model').StorytellerSnapshot).secretSeats).toEqual((before as import('../src/features/game/model').StorytellerSnapshot).secretSeats);
+ expect(transport.request).not.toHaveBeenCalled();
+ transport.receive(live());
+ const fresh=start();transport.receive(initial);
+ expect(fresh.getSnapshot().checklist.every(item=>item.done)).toBe(false);
 });
 
 it('renders a real pre-deal setup decision with no dealt players and preserves generic requirements',async()=>{

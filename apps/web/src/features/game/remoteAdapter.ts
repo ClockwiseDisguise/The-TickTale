@@ -1,4 +1,6 @@
 import type { GameActionDto, DecisionDto, GameDto, LogDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
+import { createPreparationDraft } from './preparation/draft';
+import { clearPreparationCache, readPreparationCache, writePreparationCache } from './preparation/cache';
 import { TIME_FIELDS } from '@ticktale/protocol';
 import type { RoomEntry } from '../../shared/types';
 import { Connection, type Request } from '../../shared/network';
@@ -22,9 +24,10 @@ const numberSeat = (id: string | undefined): number => {
   return seat;
 };
 
-/** Adapts only viewer-projected network data to the existing game UI. */
+/** Combines viewer-projected network state with storyteller-only local preparation. */
 export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: RemovalReason) => void = () => {}): GameAdapter {
   let latest: SnapshotDto | undefined;
+  let preparation: ReturnType<typeof createPreparationDraft> | undefined;
   let connectionState: 'connecting' | 'connected' | 'disconnected' = 'connecting';
   let error: string | undefined;
   let inFlight = 0;
@@ -160,9 +163,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   function project(): RoomSnapshot {
     const game = latest?.game;
     const isHost = host();
+    const local = !game && isHost ? preparation?.inspect() : undefined;
+    const configuration = local ?? latest?.configuration;
+    const setup = local ?? latest?.setup;
     const viewer = isHost ? 'storyteller' : selfSeat() !== undefined || !game ? 'player' : 'spectator';
     const gamePlayers = game?.players ?? [];
-    const seats = Array.from({ length: latest?.setup.seatCount ?? 0 }, (_, index) => {
+    const seats = Array.from({ length: latest?.room.seatCount ?? 0 }, (_, index) => {
       const number = index + 1;
       const member = latest?.room.members.find(candidate => candidate.seat === number);
       const player = gamePlayers.find(candidate => candidate.seat === number);
@@ -177,7 +183,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       const player = gamePlayers.find(candidate => candidate.seat === seat.number);
       return { id: seat.id, trueRole: player?.role ? uiRole(player.role) : undefined, perceivedRole: player?.role === 'drunk' ? uiRole(game?.log.findLast(entry => entry.type === 'drunkDisguise' && entry.sourceSeat === seat.number)?.data.role as string | undefined) || undefined : player?.role ? uiRole(player.role) : undefined,
         trueFaction: player?.alignment ?? 'good', drunk: player?.drunk ?? false, poisoned: player?.poisoned ?? false,
-        ...(!game && latest?.configuration?.rolePresets.find(preset => preset.seat === seat.number) ? { presetRole: uiRole(latest.configuration.rolePresets.find(preset => preset.seat === seat.number)!.role), presetPerceivedRole: uiRole(latest.configuration.rolePresets.find(preset => preset.seat === seat.number)!.requirements.find(requirement => requirement.value)?.value) || undefined } : {}),
+        ...(!game && configuration?.rolePresets.find(preset => preset.seat === seat.number) ? { presetRole: uiRole(configuration.rolePresets.find(preset => preset.seat === seat.number)!.role), presetPerceivedRole: uiRole(configuration.rolePresets.find(preset => preset.seat === seat.number)!.requirements.find(requirement => requirement.value)?.value) || undefined } : {}),
       };
     });
     const logs = game?.log.map(entry => logFor(entry, game)) ?? [];
@@ -196,16 +202,17 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     const snapshot: GameSnapshot = {
       lifecycle: game?.lifecycle,
       rolesDealt: !!game,
-      ...(isHost && latest?.configuration ? {
-        distribution: latest.configuration.distribution,
-        setupIssues: latest.configuration.setupIssues?.map(issue => ({ ...issue, ...(issue.role ? { role: uiRole(issue.role) } : {}) })),
-        presetCandidates: latest.configuration.presetCandidates?.map(item => ({ ...item, roles: item.roles.map(uiRole) })),
+      canRandomize: local?.canRandomize,
+      ...(isHost && configuration ? {
+        distribution: configuration.distribution,
+        setupIssues: configuration.setupIssues?.map(issue => ({ ...issue, ...(issue.role ? { role: uiRole(issue.role) } : {}) })),
+        presetCandidates: configuration.presetCandidates?.map(item => ({ ...item, roles: item.roles.map(uiRole) })),
       } : {}),
-      viewer, phase, dayStage: game?.dayStage ?? (voting ? 'vote' : game?.executionResolved ? 'complete' : 'chat'), round, scriptId: latest?.setup.script?.id ?? '', script: latest?.setup.script ? { ...latest.setup.script, roles: latest.setup.script.roles.map(uiRole) } : null, roles: latest?.roles ?? [],
-      seats, selfSeatId: selfSeat() === undefined ? undefined : String(selfSeat()), times: latest?.setup.times ?? { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
+      viewer, phase, dayStage: game?.dayStage ?? (voting ? 'vote' : game?.executionResolved ? 'complete' : 'chat'), round, scriptId: setup?.script?.id ?? '', script: setup?.script ? { ...setup.script, roles: setup.script.roles.map(uiRole) } : null, roles: latest?.roles ?? [],
+      seats, selfSeatId: selfSeat() === undefined ? undefined : String(selfSeat()), times: setup?.times ?? { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
       deadline: voting?.deadline ?? game?.phaseDeadline, paused: connectionState !== 'connected', startedAt: latest?.room.createdAt ?? Date.now(),
-      checklist: Object.entries(latest?.setup.readiness ?? {}).map(([key, done]) => ({ text: ({ scriptSelected: '已选择剧本', seatCountInRange: '座位数符合剧本范围', allSeatsOccupied: '玩家已全部入座', allSeatsPreset: '角色已全部预设', assignmentValid: '角色配置与设置选项有效', canStart: '服务器已允许开场' } as Record<string,string>)[key] ?? key, done })),
-      setupChoices: latest?.configuration?.rolePresets.flatMap(preset => preset.requirements.map(requirement => ({ ...requirement, seat: preset.seat, candidates: requirement.candidates.map(uiRole), value: requirement.value ? uiRole(requirement.value) : undefined }))) ?? [],
+      checklist: Object.entries(setup?.readiness ?? {}).map(([key, done]) => ({ text: ({ scriptSelected: '已选择剧本', seatCountInRange: '座位数符合剧本范围', allSeatsOccupied: '玩家已全部入座', allSeatsPreset: '角色已全部预设', assignmentValid: '角色配置与设置选项有效', canStart: '准备完成，可以分发' } as Record<string,string>)[key] ?? key, done })),
+      setupChoices: configuration?.rolePresets.flatMap(preset => preset.requirements.map(requirement => ({ ...requirement, seat: preset.seat, candidates: requirement.candidates.map(uiRole), value: requirement.value ? uiRole(requirement.value) : undefined }))) ?? [],
       ...(viewer === 'player' && game?.self?.role ? { myRole: { roleId: uiRole(game.self.role), faction: game.self.alignment ?? 'good' } } : {}),
       myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === String(selfSeat())) : undefined,
       nightInformation: information, ownLogs: viewer === 'player' ? logs.filter(log => !log.public) : [], logs, nomination,
@@ -225,6 +232,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   let snapshot = project();
   function publish() {
     if (disposed) return;
+    if (preparation && latest) writePreparationCache(latest, room.profile.id, preparation.read());
     snapshot = project();
     listeners.forEach(listener => listener());
   }
@@ -263,6 +271,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'time': {
         requireHost(); const field = TIME_FIELDS.find(field => field.key === command.key);
         if (!field || command.value === undefined || !Number.isInteger(command.value) || command.value < field.min || command.value > field.max) throw new Error('时间超出允许范围');
+        if (!latest!.game) { requireSetup(); preparation!.time(field.key, command.value); publish(); return; }
         return send({ type: 'room.setTime', payload: { roomId: room.id, key: field.key, value: command.value } });
       }
       case 'script': {
@@ -270,11 +279,11 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (!selected) throw new Error('请选择可用剧本');
         const roles = latest!.roles.filter(role => role.enabled && selected.roles.includes(uiRole(role.id))).map(role => role.id);
         if (!roles.length) throw new Error('此剧本尚无已启用角色');
-        return send({ type: 'room.setScript', payload: { roomId: room.id, script: { id: selected.id, name: selected.name, roles, minPlayers: 5, maxPlayers: 15 } } });
+        preparation!.script({ id: selected.id, name: selected.name, roles, minPlayers: 5, maxPlayers: 15 }); publish(); return;
       }
-      case 'preset': requireSetup(); return command.text ? send({ type: 'room.presetRole', payload: { roomId: room.id, seat: numberSeat(command.id), role: backendRole(command.text) } }) : send({ type: 'room.clearRolePreset', payload: { roomId: room.id, seat: numberSeat(command.id) } });
-      case 'roleChoice': requireSetup(); if (!command.key || !command.text) throw new Error('请选择设置选项'); return send({ type: 'room.setRoleChoice', payload: { roomId: room.id, seat: numberSeat(command.id), requirementId: command.key, value: backendRole(command.text) } });
-      case 'randomize': requireSetup(); return send({ type: 'room.randomizeRoles', payload: { roomId: room.id } });
+      case 'preset': requireSetup(); preparation!.preset(numberSeat(command.id), command.text ? backendRole(command.text) : undefined); publish(); return;
+      case 'roleChoice': requireSetup(); if (command.key && command.text) preparation!.choice(numberSeat(command.id), command.key, backendRole(command.text)); publish(); return;
+      case 'randomize': requireSetup(); preparation!.randomize(); publish(); return;
       case 'addSeat': requireSetup(); return send({ type: 'room.addSeat', payload: { roomId: room.id } });
       case 'setSeatCount': {
         requireSetup();
@@ -283,7 +292,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         return send({ type: 'room.setSeatCount', payload: { roomId: room.id, seatCount } });
       }
       case 'removeSeat': requireSetup(); return send({ type: 'room.removeSeat', payload: { roomId: room.id, seat: numberSeat(command.id) } });
-      case 'distribute': requireSetup(); if (!latest!.setup.readiness.canStart) throw new Error('请先完成服务器开场检查'); return send({ type: 'game.start', payload: { roomId: room.id } });
+      case 'distribute': requireSetup(); return send({ type: 'game.start', payload: { roomId: room.id, configuration: preparation!.submission() } });
       case 'refresh': return send({ type: 'session.get', payload: { roomId: room.id } });
       case 'answer': { const decision = current(command); if (command.answer === undefined) throw new Error('请填写答复'); return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: command.answer } }, decision.id); }
       case 'abandon': { const decision = current(command); return send({ type: 'decision.abandon', payload: { roomId: room.id, decisionId: decision.id } }, decision.id); }
@@ -376,6 +385,10 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
 
   function receiveSnapshot(next: SnapshotDto) {
     if (disposed) return;
+    if (!next.game && next.room.storytellerId === room.profile.id) {
+      if (!preparation) preparation = createPreparationDraft(next, readPreparationCache(next, room.profile.id));
+      else preparation.sync(next);
+    } else { preparation = undefined; clearPreparationCache(next, room.profile.id); }
     latest = next;
     const effectivePhase = next.game?.operation === 'enterNight' ? 'night' : next.game?.phase;
     const night = next.game ? `${next.game.id}:${next.game.dayNumber}:${effectivePhase}` : '';
@@ -389,7 +402,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   }
   function connect() {
     connection = new Connection(room.id, receiveSnapshot,
-      status => { if (!disposed) { connectionState = status; publish(); } }, message => { error = message; publish(); }, reason => { dispose(); onRemoved(reason); });
+      status => { if (!disposed) { connectionState = status; publish(); } }, message => { error = message; publish(); }, reason => { if (latest) clearPreparationCache(latest, room.profile.id); dispose(); onRemoved(reason); });
   }
   const dispose = () => { if (disposed) return; disposed = true; connection?.dispose(); listeners.clear(); };
   return { getSnapshot: () => snapshot, dispatch, subscribe(listener) { listeners.add(listener); if (!connection && !disposed) connect(); return () => listeners.delete(listener); }, clear: dispose, dispose };

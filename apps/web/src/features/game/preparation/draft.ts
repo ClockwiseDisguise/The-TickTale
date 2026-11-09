@@ -1,0 +1,75 @@
+import { randomSetupPresets } from '@ticktale/core';
+import type { RandomSource } from '@ticktale/core';
+import { TIME_FIELDS } from '@ticktale/protocol';
+import type { ScriptDto, SnapshotDto, StartConfigurationDto } from '@ticktale/protocol';
+import { inspectPreparation, preparationChoices, preparationRegistry, prunePreparationChoices } from './rules';
+import type { PreparationDraft } from './rules';
+
+const random: RandomSource = {
+  next: () => Math.random(),
+  int: (min, max) => min + Math.floor(Math.random() * (max - min)),
+  pick: items => items[Math.floor(Math.random() * items.length)]!,
+  shuffle: items => {
+    const result = [...items];
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [result[i], result[j]] = [result[j]!, result[i]!];
+    }
+    return result;
+  },
+};
+
+/** Owns preparation only. Incoming room snapshots update occupancy and capability
+ * limits, but never overwrite the storyteller's local script/role/time edits. */
+export function createPreparationDraft(initial: SnapshotDto, restored?: PreparationDraft) {
+  let latest = initial;
+  let registry = preparationRegistry(initial.roles);
+  const draft: PreparationDraft = restored ? structuredClone(restored) : {
+    seatCount: initial.room.seatCount,
+    script: initial.setup.script ? structuredClone(initial.setup.script) : null,
+    times: initial.setup.times ? { ...initial.setup.times } : { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
+    rolePresets: (initial.configuration?.rolePresets ?? []).map(({ seat, role, choices }) => ({ seat, role, ...(choices ? { choices: { ...choices } } : {}) })),
+  };
+  const inspect = () => inspectPreparation(draft, latest.room.members.flatMap(member => member.seat === null ? [] : [member.seat]), registry);
+  function sync(next: SnapshotDto) {
+    latest = next; registry = preparationRegistry(next.roles);
+    if (draft.seatCount !== next.room.seatCount) { draft.seatCount = next.room.seatCount; draft.rolePresets = []; }
+    draft.rolePresets = draft.rolePresets.filter(preset => registry.has(preset.role) && draft.script?.roles.includes(preset.role));
+    prunePreparationChoices(draft, registry);
+  }
+  sync(initial);
+  return {
+    inspect, sync,
+    read: () => structuredClone(draft),
+    script(script: ScriptDto) { draft.script = structuredClone(script); draft.rolePresets = []; },
+    preset(seat: number, role?: string) {
+      if (!draft.script || seat < 1 || seat > draft.seatCount) return;
+      if (role && !inspect().presetCandidates?.find(item => item.seat === seat)?.roles.includes(role)) return;
+      const previous = draft.rolePresets.find(item => item.seat === seat);
+      if (previous?.role === role) return;
+      draft.rolePresets = draft.rolePresets.filter(item => item.seat !== seat);
+      if (role) draft.rolePresets.push({ seat, role });
+      draft.rolePresets.sort((a, b) => a.seat - b.seat);
+      prunePreparationChoices(draft, registry);
+    },
+    choice(seat: number, key: string, value: string) {
+      const preset = draft.rolePresets.find(item => item.seat === seat);
+      const requirement = preparationChoices(draft, registry).find(item => item.seat === seat)?.requirements.find(item => item.id === key);
+      if (!preset || !requirement?.candidates.includes(value)) return;
+      preset.choices = { ...preset.choices, [key]: value };
+    },
+    time(key: string, value: number) {
+      const field = TIME_FIELDS.find(field => field.key === key);
+      if (field && Number.isInteger(value) && value >= field.min && value <= field.max) draft.times[field.key] = value;
+    },
+    randomize() {
+      if (!draft.script) return;
+      const presets = randomSetupPresets(draft.script, draft.seatCount, registry, random);
+      if (presets) draft.rolePresets = presets;
+    },
+    submission(): StartConfigurationDto {
+      if (!inspect().readiness.canStart || !draft.script) throw new Error('请先完成开场检查');
+      return structuredClone({ ...draft, script: draft.script });
+    },
+  };
+}

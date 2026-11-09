@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { nominationRecordSchema, publicClaimCommandSchema } from './game-shared.js';
 import { accountProfileSchema } from './account.js';
 import { roomViewSchema, seatSchema } from './room.js';
-import { setupSchema, configurationSchema } from './preparation.js';
+import { setupSchema, configurationSchema, startConfigurationSchema } from './preparation.js';
 import { identifierSchema, roomCodeSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 
 export const roleSchema = z.strictObject({
@@ -92,7 +92,7 @@ export const gameActionSchema = z.discriminatedUnion('type', [
 export const requestPayloadSchemas = {
   'storyteller.control': z.strictObject({ roomId: roomCodeSchema, mode: z.enum(['human', 'automated']) }),
   'session.get': z.strictObject({ roomId: roomCodeSchema }),
-  'game.start': z.strictObject({ roomId: roomCodeSchema }),
+  'game.start': z.strictObject({ roomId: roomCodeSchema, configuration: startConfigurationSchema.optional() }),
   'game.command': z.strictObject({ roomId: roomCodeSchema, command: gameActionSchema }),
   'decision.answer': z.strictObject({ roomId: roomCodeSchema, decisionId: z.string().min(1).max(200), answer: z.json() }),
   'decision.abandon': z.strictObject({ roomId: roomCodeSchema, decisionId: z.string().min(1).max(200) }),

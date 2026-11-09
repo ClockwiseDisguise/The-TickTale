@@ -126,7 +126,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'room.randomizeRoles': result = await manager.randomizeRoles(id, aid); break;
         case 'game.start':
         case 'game.command': {
-          const receipt = request.type === 'game.start' ? manager.startGame(id, aid) : manager.dispatch(id, aid, request.payload.command as RoomGameCommand);
+          const receipt = request.type === 'game.start' ? manager.startGame(id, aid, request.payload.configuration) : manager.dispatch(id, aid, request.payload.command as RoomGameCommand);
           await receipt.accepted;
           void receipt.completed.catch(error => {
             if (disposed) return;

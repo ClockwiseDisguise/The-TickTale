@@ -8,7 +8,7 @@ export const roles: RoleDto[] = [
   { id: 'librarian', name: '图书管理员', icon: 'Librarian', team: 'townsfolk', enabled: true },
   { id: 'investigator', name: '调查员', icon: 'Investigator', team: 'townsfolk', enabled: true },
   { id: 'empath', name: '共情者', icon: 'Empath', team: 'townsfolk', enabled: true },
-  { id: 'fortune-teller', name: '占卜师', icon: 'Fortuneteller', team: 'townsfolk', enabled: true },
+  { id: 'fortuneteller', name: '占卜师', icon: 'Fortuneteller', team: 'townsfolk', enabled: true },
   { id: 'drunk', name: '酒鬼', icon: 'Drunk', team: 'outsider', enabled: true },
   { id: 'butler', name: '管家', icon: 'Butler', team: 'outsider', enabled: true },
   { id: 'poisoner', name: '投毒者', icon: 'Poisoner', team: 'minion', enabled: true },
@@ -31,7 +31,7 @@ export function snapshotStore(initial: RoomSnapshot) {
  return { adapter, commands, replace(next: RoomSnapshot) { snapshot = next; listeners.forEach(listener => listener()); } };
 }
 
-export function targetAction(roleId = 'Fortuneteller', canAnswer = true): import('../../src/features/game/model').NightAction { return { id:'target-1',actorId:'s1',roleId,mode:'M3',stage:'choose',status:'active',canAnswer,targets:[],roleTargets:[],targetCount:2,roleCount:0,eligiblePlayers:['s1','s2','s3'],eligibleRoles:[],decision:{id:'target-1',kind:'choose',ownerSeat:1,actorSeat:1,roleId:'fortune-teller',type:'choosePlayer',prompt:'选择两名玩家',canAnswer,candidates:[1,2,3],min:2,max:2,roles:[],pairs:[],allowNone:false} }; }
+export function targetAction(roleId = 'Fortuneteller', canAnswer = true): import('../../src/features/game/model').NightAction { return { id:'target-1',actorId:'s1',roleId,mode:'M3',stage:'choose',status:'active',canAnswer,targets:[],roleTargets:[],targetCount:2,roleCount:0,eligiblePlayers:['s1','s2','s3'],eligibleRoles:[],decision:{id:'target-1',kind:'choose',ownerSeat:1,actorSeat:1,roleId:'fortuneteller',type:'choosePlayer',prompt:'选择两名玩家',canAnswer,candidates:[1,2,3],min:2,max:2,roles:[],pairs:[],allowNone:false} }; }
 export function pairAction(): import('../../src/features/game/model').NightAction { return { id:'pair-1',actorId:'s1',roleId:'Washerwoman',mode:'M1',stage:'decision',status:'active',canAnswer:true,targets:[],roleTargets:[],targetCount:0,roleCount:0,eligiblePlayers:[],eligibleRoles:[],informationChoice:{players:[null,null],roleId:null,eligiblePlayers:[['s2'],['s4']],eligibleRoles:['Librarian'],ready:false} }; }
 
 export function voteSnapshot(patch: Partial<StorytellerSnapshot> = {}): StorytellerSnapshot {return hostSnapshot({phase:'day',dayStage:'vote',deadline:10000,nomination:{actorId:'s2',targetId:'s7',order:['s1','s2','s3','s4','s5','s6','s7'],cursor:0,votes:{},hands:{}},...patch});}

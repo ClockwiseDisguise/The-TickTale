@@ -27,7 +27,7 @@ import {
 } from './preparation.js';
 import { cloneRoom, roomSummary, roomView } from './room.js';
 import type {
-  Room, RoomActor, RoomConfigurationView, RoomScript, RoomSetupView, RoomSummary, RoomView,
+  Room, RoomActor, RoomConfigurationView, RoomScript, RoomSetupView, RoomStartConfiguration, RoomSummary, RoomView,
   SpectatorVisibility,
 } from './room.js';
 import { assertRoomAction, transitionRoom } from './room-state.js';
@@ -145,7 +145,7 @@ export interface RoomManager {
   randomizeRoles(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
 
   /** accepted 在配置校验与 playing CAS 后兑现；completed 等首夜及终局持久化完成。 */
-  startGame(roomId: RoomId, actorId: AccountId): RoomOperation<StartGameResult>;
+  startGame(roomId: RoomId, actorId: AccountId, configuration?: RoomStartConfiguration): RoomOperation<StartGameResult>;
   /** 房间层完成账号→座位映射后转发 core 命令；写操作仍走同一串行队列。 */
   dispatch(roomId: RoomId, actorId: AccountId, command: RoomGameCommand): RoomOperation<RoomCommandResult>;
   getGameSnapshot(roomId: RoomId, actorId: AccountId): Promise<GameSessionSnapshot>;
@@ -790,17 +790,30 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       return true;
     }),
 
-    startGame(id, actorId) {
+    startGame(id, actorId, configuration) {
       return operate(id, async accept => {
         const current = await loadLobby(id);
         requireStoryteller(current, actorId);
         if (sessions.has(id)) throw new RoomError('game-already-started', 'a game session already exists for this room');
-        const { script, seats, setupChoices } = startSeats(current, deps.registry);
+        const prepared = cloneRoom(current);
+        if (configuration) {
+          if (configuration.seatCount !== current.seatCount) throw new RoomError('invalid-game-setup', '座位人数已变化，请重新核对配置');
+          prepared.script = normalizeScript(configuration.script);
+          for (const key of Object.keys(DEFAULT_TIMES) as TimeKey[]) assertTime(key, configuration.times[key]);
+          prepared.times = { ...configuration.times };
+          const presets = configuration.rolePresets;
+          if (presets.length !== current.seatCount || new Set(presets.map(preset => preset.seat)).size !== current.seatCount
+            || presets.some(preset => !Number.isSafeInteger(preset.seat) || preset.seat < 1 || preset.seat > current.seatCount)) {
+            throw new RoomError('invalid-role-assignment', '请为当前每个座位各配置一个角色');
+          }
+          prepared.rolePresets = presets.map(preset => ({ ...preset, ...(preset.choices ? { choices: { ...preset.choices } } : {}) }));
+        }
+        const { script, seats, setupChoices } = startSeats(prepared, deps.registry);
         const gameId = deps.gameId();
         assertGeneratedGameId(gameId);
 
         const session = createGameSession({
-          times: { ...DEFAULT_TIMES, ...current.times },
+          times: { ...DEFAULT_TIMES, ...prepared.times },
           roomId: id,
           gameId,
           registry: deps.registry,
@@ -811,7 +824,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           decideStoryteller: deps.decideStoryteller?.(id),
         });
 
-        const playing = cloneRoom(current);
+        const playing = cloneRoom(prepared);
         transitionRoom(playing, 'start');
         stamp(playing, current, Math.max(readRoomTime(deps.now), current.updatedAt));
         try {
