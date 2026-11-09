@@ -17,10 +17,36 @@ async function setup() {
     await manager.sit(room.id, accountId, seat);
   }
   await manager.setScript(room.id, host, { id: 'test', name: '测试', roles: registry.all().map(role => role.id), minPlayers: 5, maxPlayers: 15 });
-  return { manager, host, id: room.id };
+  return { manager, host, id: room.id, registry };
 }
 
 describe('preparation contract used by the original UI', () => {
+  it('randomizes a Baron-only minion pool using the modified outsider count', async () => {
+    const { manager, host, id, registry } = await setup();
+    try {
+      registry.register({ id: 'saint', team: 'outsider', hooks: {} });
+      await manager.setScript(id, host, { id: 'baron', name: '男爵', roles: registry.all().map(role => role.id).filter(id => id !== 'poisoner'), minPlayers: 5, maxPlayers: 15 });
+      await manager.randomizeRoles(id, host);
+      const configuration = await manager.getConfiguration(id, host);
+      expect(configuration.readiness.canStart).toBe(true);
+      expect(configuration.distribution.current).toEqual({ townsfolk: 1, outsider: 2, minion: 1, demon: 1 });
+    } finally { manager.dispose(); }
+  });
+  it('accepts an entire local draft at start and leaves the lobby untouched on final rejection', async () => {
+    const { manager, host, id } = await setup();
+    try {
+      const before = await manager.getConfiguration(id, host);
+      const configuration = { seatCount: 5, script: before.script!, times: { ...before.times, chat: 180 },
+        rolePresets: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, i) => ({ seat: i + 1, role })) };
+      await expect(manager.startGame(id, host, { ...configuration, rolePresets: configuration.rolePresets.map(preset => ({ ...preset, role: 'imp' })) }).completed).rejects.toThrow();
+      expect(await manager.getConfiguration(id, host)).toEqual(before);
+      await expect(manager.startGame(id, 'p1' as AccountId, configuration).completed).rejects.toThrow();
+      await manager.startGame(id, host, configuration).completed;
+      expect((await manager.getGameSnapshot(id, host)).view?.players).toEqual(expect.arrayContaining(configuration.rolePresets.map(preset => expect.objectContaining({ seat: preset.seat, role: preset.role }))));
+      expect((await manager.getSetup(id, host)).times.chat).toBe(180);
+    } finally { manager.dispose(); }
+  });
+
   it('reports full-table targets for partial presets and offers only unused roles within their category quota', async () => {
     const { manager, host, id } = await setup();
     try {

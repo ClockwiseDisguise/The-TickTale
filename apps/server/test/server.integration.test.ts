@@ -94,13 +94,19 @@ describe('minimal real HTTP + WebSocket game', () => {
     const sharedSetup = await peers[1]!.snapshot(snapshot => snapshot.setup.times?.chat === 120);
     expect(sharedSetup.configuration).toBeUndefined();
     expect(sharedSetup.setup).not.toHaveProperty('distribution');
-    for (const [i, role] of ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].entries()) expect((await host.request('room.presetRole', { roomId, seat: i + 1, role })).ok).toBe(true);
-    const prepared = await host.snapshot(snapshot => snapshot.setup.readiness.canStart);
-    expect(prepared.configuration?.distribution).toEqual({ current: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 }, target: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 } });
-    expect(prepared.configuration?.setupIssues).toEqual([]);
-    expect(prepared.configuration?.presetCandidates?.find(item => item.seat === 1)?.roles).not.toContain('librarian');
-    expect((await host.request('game.start', { roomId })).ok).toBe(true);
-    await host.snapshot(snapshot => snapshot.game?.lifecycle === 'ready' && !snapshot.game.busy);
+    const configuration = { seatCount: 5, script: { ...sharedSetup.setup.script!, id: 'local-tb' },
+      times: { night: 30, chat: 120, nomination: 20, debate: 45, vote: 5 },
+      rolePresets: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, i) => ({ seat: i + 1, role })),
+    };
+    expect((await host.request('game.start', { roomId, configuration: { ...configuration, rolePresets: configuration.rolePresets.map(preset => ({ ...preset, role: 'imp' })) } })).ok).toBe(false);
+    expect((await peers[1]!.request('game.start', { roomId, configuration })).ok).toBe(false);
+    const unchanged = await host.request('session.get', { roomId });
+    expect(unchanged.ok && (unchanged.result as SnapshotDto).configuration?.rolePresets).toEqual([]);
+    expect((await host.request('game.start', { roomId, configuration })).ok).toBe(true);
+    const dealt = await host.snapshot(snapshot => snapshot.game?.lifecycle === 'ready' && !snapshot.game.busy);
+    expect(dealt.setup.script?.id).toBe('local-tb');
+    expect(dealt.setup.times).toEqual(configuration.times);
+    expect(dealt.game?.players.map(player => player.role)).toEqual(configuration.rolePresets.map(preset => preset.role));
     expect((await host.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(true);
     await host.snapshot(snapshot => snapshot.game?.decisions[0]?.type === 'recognition');
     expect((await peers[1]!.request('storyteller.control', { roomId, mode: 'automated' })).ok).toBe(false);

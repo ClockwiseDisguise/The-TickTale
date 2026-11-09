@@ -24,6 +24,14 @@ export const setupSchema = z.strictObject({
   script: scriptSchema.nullable(), seatCount: seatSchema,
   readiness: z.strictObject({ scriptSelected: z.boolean(), seatCountInRange: z.boolean(), allSeatsOccupied: z.boolean(), allSeatsPreset: z.boolean(), assignmentValid: z.boolean(), canStart: z.boolean() }),
 });
+/** Only sent on formal distribution; preparation edits stay in the browser. */
+export const startConfigurationSchema = z.strictObject({
+  seatCount: seatSchema, script: scriptSchema, times: gameTimesSchema,
+  rolePresets: z.array(z.strictObject({ seat: seatSchema, role: identifierSchema,
+    choices: z.record(identifierSchema, identifierSchema).optional(),
+  })).min(1).max(20),
+});
+export type StartConfigurationDto = z.infer<typeof startConfigurationSchema>;
 export const configurationSchema = z.strictObject({
   ...setupSchema.shape,
   distribution: z.strictObject({ current: compositionSchema, target: compositionSchema.nullable() }).optional(),

@@ -2,7 +2,7 @@ import type {
   CharacterRegistry, RandomSource, RoleId, SetupCandidateView, SetupChoices, SetupIssue, SetupRequirement,
   SetupSeat, SetupScript,
 } from '@ticktale/core';
-import { baseSetupComposition, expectedSetupComposition, SETUP_TEAMS, validateSetup } from '@ticktale/core';
+import { expectedSetupComposition, randomSetupPresets, SETUP_TEAMS, validateSetup } from '@ticktale/core';
 import { DEFAULT_TIMES } from './timing.js';
 import { RoomError } from './errors.js';
 import type {
@@ -12,16 +12,6 @@ import type {
 
 const MAX_TEXT_LENGTH = 64;
 const UNSAFE_TEXT = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
-/** 随机分发时座位分配与自动补齐的重试上限。 */
-const RANDOM_SETUP_ATTEMPTS = 64;
-
-/** 随机分发过程中的可变草稿；返回前不会泄漏到房间记录。 */
-interface DraftPreset {
-  readonly seat: number;
-  readonly role: RoleId;
-  choices?: Readonly<Record<string, RoleId>>;
-}
-
 function normalizeText(value: unknown, field: string): string {
   const text = typeof value === 'string' ? value.trim() : '';
   if (!text || text !== value || [...text].length > MAX_TEXT_LENGTH || UNSAFE_TEXT.test(text)) {
@@ -265,97 +255,15 @@ export function pruneRoleChoices(room: Room, registry: CharacterRegistry): void 
   });
 }
 
-/**
- * 按当前座位数抽取基础配比，并随机分给每个座位。
- *
- * 只从剧本里已注册的镇民/外来者/爪牙/恶魔中取角（旅行者与传奇不进开局座位），
- * 每个角色最多一次。方括号设置能力若会让最终配比失衡，由末尾的开局校验
- * 直接拒绝，而不是悄悄产出不可开局的预设。
- */
-export function randomRolePresets(
-  room: Room,
-  registry: CharacterRegistry,
-  random: RandomSource,
-): RoomRolePreset[] {
-  const script = room.script;
-  if (!script) throw new RoomError('invalid-game-setup', 'select a script before distributing roles');
-  if (room.seatCount < script.minPlayers || room.seatCount > script.maxPlayers) {
-    throw new RoomError('invalid-player-count', `seat count ${room.seatCount} is outside the script range ${script.minPlayers}-${script.maxPlayers}`);
+/** Compatibility API. The web editor uses the same pure generator locally. */
+export function randomRolePresets(room: Room, registry: CharacterRegistry, random: RandomSource): RoomRolePreset[] {
+  if (!room.script) throw new RoomError('invalid-game-setup', 'select a script before distributing roles');
+  if (room.seatCount < room.script.minPlayers || room.seatCount > room.script.maxPlayers) {
+    throw new RoomError('invalid-player-count', 'seat count is outside the script range');
   }
-  const composition = baseSetupComposition(room.seatCount);
-  if (!composition) {
-    throw new RoomError('invalid-player-count', `no base composition is defined for ${room.seatCount} players`);
-  }
-
-  const pools: Record<(typeof SETUP_TEAMS)[number], RoleId[]> = {
-    townsfolk: [], outsider: [], minion: [], demon: [],
-  };
-  for (const role of script.roles) {
-    const plugin = registry.get(role);
-    if (!plugin) continue;
-    const team = plugin.team;
-    if (team === 'traveler' || team === 'fabled') continue;
-    pools[team].push(role);
-  }
-
-  const picked: RoleId[] = [];
-  for (const team of SETUP_TEAMS) {
-    const candidates = random.shuffle(pools[team]);
-    const required = composition[team];
-    if (candidates.length < required) {
-      throw new RoomError(
-        'invalid-game-setup',
-        `script lists ${candidates.length} registered ${team} role(s), but ${required} are required`,
-      );
-    }
-    picked.push(...candidates.slice(0, required));
-  }
-
-  let lastIssues: readonly SetupIssue[] = [];
-  for (let attempt = 0; attempt < RANDOM_SETUP_ATTEMPTS; attempt += 1) {
-    const presets: DraftPreset[] = random.shuffle(picked)
-      .map((role, index) => ({ seat: index + 1, role }));
-    const choices = fillRandomChoices(presets, toSetupScript(script), registry, random);
-    const validation = validateSetup({
-      script: toSetupScript(script),
-      seats: presets,
-      setupChoices: choices,
-    }, { registry });
-    if (validation.ok) return presets;
-    lastIssues = validation.issues;
-  }
-  throw new RoomError('invalid-game-setup', describeIssues(lastIssues));
-}
-
-/**
- * 按当前座位表为每个 requirement 随机选一个候选。候选为空时不填，
- * 交给开局校验报 `unsatisfiable-setup-requirement` 并触发下一次重试。
- */
-function fillRandomChoices(
-  presets: DraftPreset[],
-  script: SetupScript,
-  registry: CharacterRegistry,
-  random: RandomSource,
-): SetupChoices {
-  const view: SetupCandidateView = {
-    scriptRoles: script.roles,
-    seats: presets.map(({ seat, role }) => ({ seat, role })),
-    registry,
-  };
-  const choices = new Map<number, Readonly<Record<string, RoleId>>>();
-  for (const preset of presets) {
-    const picked: Record<string, RoleId> = {};
-    for (const requirement of requirementsOf(preset.role, registry)) {
-      const candidates = evaluateRequirementCandidates(requirement, view);
-      if (candidates.length === 0) continue;
-      picked[requirement.id] = random.pick(candidates);
-    }
-    if (Object.keys(picked).length > 0) {
-      preset.choices = picked;
-      choices.set(preset.seat, picked);
-    }
-  }
-  return choices;
+  const presets = randomSetupPresets(room.script, room.seatCount, registry, random);
+  if (!presets) throw new RoomError('invalid-game-setup', '当前已实现角色无法组成此人数的有效配置');
+  return presets;
 }
 
 /**

@@ -11,6 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ticktale/core": "workspace:*",
+    "@ticktale/characters": "workspace:*",
     "@ticktale/protocol": "workspace:*",
     "lucide-react": "^0.468.0",
     "react": "^19.1.1",

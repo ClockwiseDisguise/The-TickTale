@@ -7,7 +7,7 @@ export const troubleBrewingCatalogue: readonly {id:string;name:string;team:Team}
   {id:'investigator',name:'调查员',team:'townsfolk'},
   {id:'chef',name:'厨师',team:'townsfolk'},
   {id:'empath',name:'共情者',team:'townsfolk'},
-  {id:'fortune-teller',name:'占卜师',team:'townsfolk'},
+  {id:'fortuneteller',name:'占卜师',team:'townsfolk'},
   {id:'undertaker',name:'送葬者',team:'townsfolk'},
   {id:'monk',name:'僧侣',team:'townsfolk'},
   {id:'ravenkeeper',name:'守鸦人',team:'townsfolk'},

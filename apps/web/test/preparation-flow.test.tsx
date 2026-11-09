@@ -7,7 +7,7 @@ import { hostSnapshot, pairAction, room } from './fixtures/snapshots';
 
 afterEach(cleanup);
 
-it('shows server composition and actionable setup errors alongside editable, validated time settings', () => {
+it('shows local composition and actionable setup errors alongside editable, validated time settings', () => {
   const snapshot = hostSnapshot({ phase: 'setup',
     distribution: { current: { townsfolk: 4, outsider: 0, minion: 0, demon: 1 }, target: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 } },
     setupIssues: [{ code: 'team-count-mismatch', message: 'minion count mismatch', team: 'minion', expected: 1, actual: 0 }],
@@ -25,6 +25,20 @@ it('shows server composition and actionable setup errors alongside editable, val
   expect(send).toHaveBeenCalledWith({ type: 'time', key: 'chat', value: 120 });
   view.rerender(<SettingsPanel snapshot={{ ...snapshot, times: { ...snapshot.times, chat: 180 } }} room={room} send={send} begin={() => {}} now={0} confirm={() => {}} distribute={() => {}} />);
   expect(input.value).toBe('180');
+});
+
+it('disables unavailable random presets locally and applies feasible ones without a popup', () => {
+  const send = vi.fn(() => true); const confirm = vi.fn();
+  const snapshot = hostSnapshot({ phase: 'setup', canRandomize: false });
+  const props = { room, send, begin: () => {}, now: 0, confirm, distribute: () => {} };
+  const view = render(<SettingsPanel {...props} snapshot={snapshot} />);
+  const button = screen.getByRole('button', { name: '随机预设角色' }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true); fireEvent.click(button);
+  expect(send).not.toHaveBeenCalled(); expect(confirm).not.toHaveBeenCalled();
+  view.rerender(<SettingsPanel {...props} snapshot={{ ...snapshot, canRandomize: true, secretSeats: snapshot.secretSeats.map(seat => ({ ...seat, presetRole: 'Soldier' })) }} />);
+  fireEvent.click(button);
+  expect(send).toHaveBeenCalledWith({ type: 'randomize' });
+  expect(confirm).not.toHaveBeenCalled();
 });
 
 it('offers first night after dealing and locks role configuration', () => {

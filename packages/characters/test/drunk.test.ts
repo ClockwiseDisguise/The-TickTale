@@ -545,7 +545,7 @@ const firstNightAnswers: readonly unknown[] = [
   'investigator',
   true, // 确认向爪牙展示互认信息
   true, // 确认向恶魔展示互认信息
-  ['chef', 'empath', 'fortune-teller'],
+  ['chef', 'empath', 'fortuneteller'],
   [3],
   { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' },
   { type: 'twoPlayersOneRole', players: [{ seat: 4, alive: true }, { seat: 1, alive: true }], role: 'drunk' },
@@ -651,7 +651,7 @@ describe('酒鬼接入夜晚管线', () => {
         'investigator', // 发牌：酒鬼伪装成不在场的调查员
         true, // 确认向爪牙展示互认信息
         true, // 确认向恶魔展示互认信息
-        ['chef', 'empath', 'fortune-teller'], // 首夜小恶魔选三个伪装
+        ['chef', 'empath', 'fortuneteller'], // 首夜小恶魔选三个伪装
         [6], // 首夜投毒者毒座位 6，避开换角探针
         { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' }, // 洗衣妇
         { type: 'noOutsiders' }, // 图书管理员：酒鬼已换成士兵，场上没有外来者
@@ -697,7 +697,7 @@ describe('酒鬼接入夜晚管线', () => {
         'empath', // 发牌：酒鬼伪装成不在场的共情者
         true, // 确认向爪牙展示互认信息
         true, // 确认向恶魔展示互认信息
-        ['chef', 'empath', 'fortune-teller'], // 首夜小恶魔选三个伪装
+        ['chef', 'empath', 'fortuneteller'], // 首夜小恶魔选三个伪装
         [3], // 首夜投毒者毒座位 3
         { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' }, // 洗衣妇
         { type: 'twoPlayersOneRole', players: [{ seat: 4, alive: true }, { seat: 1, alive: true }], role: 'drunk' }, // 图书管理员
@@ -741,7 +741,7 @@ describe('酒鬼接入夜晚管线', () => {
         'empath', // 发牌：酒鬼伪装成不在场的共情者
         true, // 确认向爪牙展示互认信息
         true, // 确认向恶魔展示互认信息
-        ['chef', 'empath', 'fortune-teller'], // 首夜小恶魔选三个伪装
+        ['chef', 'empath', 'fortuneteller'], // 首夜小恶魔选三个伪装
         [3], // 首夜投毒者毒座位 3
         { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' }, // 洗衣妇
         { type: 'twoPlayersOneRole', players: [{ seat: 4, alive: true }, { seat: 1, alive: true }], role: 'drunk' }, // 图书管理员

@@ -1,4 +1,6 @@
 export type { AccountId, Brand, DecisionId, GameId, RoomId } from './domain/ids.js';
+export { feasibleSetupRoles, randomSetupPresets } from './rules/random-setup.js';
+export type { SetupPreset } from './rules/random-setup.js';
 export type { Alignment, Team } from './domain/alignment.js';
 export type { Phase } from './domain/phase.js';
 export type { Role, RoleId } from './domain/role.js';

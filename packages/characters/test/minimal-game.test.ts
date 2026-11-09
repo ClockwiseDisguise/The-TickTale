@@ -62,7 +62,7 @@ const fakeInfo: LearnQuery = {
 const firstNightAnswers: readonly unknown[] = [
   true, // 确认向爪牙展示互认信息
   true, // 确认向恶魔展示互认信息
-  ['chef', 'empath', 'fortune-teller'],
+  ['chef', 'empath', 'fortuneteller'],
   [1],
   fakeInfo,
   { type: 'noOutsiders' },
