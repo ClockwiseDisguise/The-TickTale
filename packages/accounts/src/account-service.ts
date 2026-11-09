@@ -110,9 +110,9 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       const valid = await deps.passwords.verify(input.password, account?.passwordHash);
       if (!valid || !account || account.status !== 'active') throw invalidCredentials();
       try {
-        return await deps.sessions.create(account.id, { browserId: input.browserId });
+        return await deps.sessions.create(account.id, { browserId: input.browserId, expectedPasswordHash: account.passwordHash });
       } catch (error) {
-        // 验证期间账号被停用/删除，仍按凭据失败响应；存储故障不能被掩盖。
+        // 验证期间密码变更或账号被停用/删除，仍按凭据失败响应；存储故障不能被掩盖。
         if (error instanceof AccountError && error.code === 'account-unavailable') throw invalidCredentials();
         throw error;
       }

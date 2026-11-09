@@ -16,6 +16,8 @@ export interface SessionServiceDeps {
 }
 
 export interface SessionCreateOptions {
+  /** 本次登录实际验证的摘要，仅供服务端内部校验，不写入会话或返回给客户端。 */
+  readonly expectedPasswordHash?: string;
   /**
    * 同一浏览器标签页组共享的稳定标识。提供时，最新登录的浏览器会顶替
    * 其他浏览器的旧会话；同一 browserId 的多个会话（多标签页）继续有效。
@@ -55,15 +57,18 @@ export function createSessionService(deps: SessionServiceDeps): SessionService {
   // 只在进程内记录登录来源；不新增会话存储字段，旧适配器无需迁移。
   const scopes = new Map<string, { accountId: AccountId; browserId: string }>();
   const latestBrowser = new Map<AccountId, string>();
+  const revocationVersions = new Map<AccountId, symbol>();
 
   return {
     async create(accountId, options) {
+      const revocationVersion = revocationVersions.get(accountId);
       const browserId = options?.browserId;
       if (browserId !== undefined && !isBrowserId(browserId)) {
         throw new AccountError('invalid-configuration', 'browser id must be 16 to 128 URL-safe characters');
       }
       const account = await deps.accounts.findById(accountId);
-      if (!account || account.status !== 'active') {
+      if (!account || account.status !== 'active'
+        || options?.expectedPasswordHash !== undefined && account.passwordHash !== options.expectedPasswordHash) {
         throw new AccountError('account-unavailable', 'account is unavailable');
       }
       const createdAt = readTime(deps.now);
@@ -83,12 +88,19 @@ export function createSessionService(deps: SessionServiceDeps): SessionService {
         // 生成器重复值也不能覆盖别人的会话；不把令牌原文或摘要放进错误。
         throw new AccountError('session-conflict', 'session token already exists');
       }
+      // 插入可能与密码重置交错。先复查凭据，再登记浏览器，避免旧登录顶替新会话。
+      const current = await deps.accounts.findById(accountId);
+      if (!current || current.status !== 'active' || current.passwordHash !== account.passwordHash
+        || revocationVersions.get(accountId) !== revocationVersion) {
+        await deps.store.delete(tokenHash);
+        throw new AccountError('account-unavailable', 'account is unavailable');
+      }
       if (browserId !== undefined) {
         scopes.set(tokenHash, { accountId, browserId });
         // 最后一次登录的浏览器获胜；同一浏览器的其它标签页共享该值。
         latestBrowser.set(accountId, browserId);
       }
-      return { token, expiresAt, profile: accountProfile(account) };
+      return { token, expiresAt, profile: accountProfile(current) };
     },
 
     async resolve(token) {
@@ -122,6 +134,8 @@ export function createSessionService(deps: SessionServiceDeps): SessionService {
 
     async revokeAll(accountId) {
       await deps.store.deleteByAccount(accountId);
+      // 即便在途读取返回了撤销前的账号快照，也不能重新登记已撤销的浏览器会话。
+      revocationVersions.set(accountId, Symbol());
       for (const [tokenHash, scope] of scopes) {
         if (scope.accountId === accountId) scopes.delete(tokenHash);
       }
