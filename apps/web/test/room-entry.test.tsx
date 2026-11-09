@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../src/app/App';
 import { profile, room, networkSnapshot } from './fixtures/snapshots';
@@ -14,6 +14,13 @@ const roomModule = vi.hoisted(() => {
 vi.mock('../src/features/game/GameRoom', async importOriginal => {
   await roomModule.ready;
   return importOriginal();
+});
+// 冷编译属于准备阶段；被测的房间加载延迟由上方门闩控制，仍渲染真实模块。
+beforeAll(async () => {
+  await Promise.all([
+    import('../src/features/account/AccountLobby'),
+    vi.importActual('../src/features/game/GameRoom'),
+  ]);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Reflect.deleteProperty(document, 'startViewTransition'); sessionStorage.clear(); history.replaceState({}, '', '/'); });
 
