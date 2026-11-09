@@ -7,6 +7,17 @@ import { hostSnapshot, pairAction, room } from './fixtures/snapshots';
 
 afterEach(cleanup);
 
+it('requires an explicitly selected script even if an outdated checklist is complete', () => {
+  const snapshot = hostSnapshot({ phase: 'setup', script: null, scriptId: '' });
+  const send = vi.fn(() => true); const distribute = vi.fn();
+  render(<SettingsPanel snapshot={snapshot} room={room} send={send} begin={() => {}} now={0} confirm={() => {}} distribute={distribute} />);
+  const deal = screen.getByRole('button', { name: /核对并分发角色/ }) as HTMLButtonElement;
+  expect(deal.disabled).toBe(true);
+  expect((screen.getByRole('button', { name: '随机预设角色' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(deal);
+  expect(distribute).not.toHaveBeenCalled();
+});
+
 it('shows local composition and actionable setup errors alongside editable, validated time settings', () => {
   const snapshot = hostSnapshot({ phase: 'setup',
     distribution: { current: { townsfolk: 4, outsider: 0, minion: 0, demon: 1 }, target: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 } },

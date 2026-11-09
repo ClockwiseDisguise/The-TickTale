@@ -7,7 +7,7 @@ import { accountProfileSchema, activeRoomResponseSchema, snapshotSchema, roomVie
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type RoomGameCommand, type RoomView } from '@ticktale/room';
 import { readCookie } from './http/cookies.js';
 import { mapGameSnapshot } from './view-mapper.js';
-import { roleCatalogue, standardScript } from './roles.js';
+import { roleCatalogue } from './roles.js';
 import { createRandomSource } from './random.js';
 import { createStorytellerBridge } from './application/services/storyteller-bridge.js';
 import { createFriendInvitationService } from './application/services/friend-invitations.js';
@@ -97,10 +97,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'room.get': return roomViewSchema.parse(await manager.get(id, aid));
         case 'room.getSetup': return setupSchema.parse(await manager.getSetup(id, aid));
         case 'room.getConfiguration': return configurationSchema.parse(await manager.getConfiguration(id, aid));
-        case 'room.create': {
-          const created = await manager.create(roomActor, request.payload);
-          result = await manager.setScript(created.id, aid, standardScript(registry)); break;
-        }
+        case 'room.create': result = await manager.create(roomActor, request.payload); break;
         case 'room.join': result = await manager.join(id, roomActor, request.payload.roomKey); break;
         case 'room.leave': result = await manager.leave(id!, aid); break;
         case 'room.sit': result = await manager.sit(id!, aid, request.payload.seat); break;

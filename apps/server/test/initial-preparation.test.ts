@@ -1,0 +1,20 @@
+import { expect, it } from 'vitest';
+import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { PROTOCOL_VERSION, type AccountProfileDto, type RoomViewDto } from '@ticktale/protocol';
+import { createApplication } from '../src/application.js';
+import { createAccountServices } from '../src/composition/services.js';
+
+it('creates five empty seats without choosing a script or allowing distribution', async () => {
+  const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(), createInMemorySessionStore(), { sessionTtlMs: 60_000 });
+  const runtime = createApplication(services, 'session');
+  const host: AccountProfileDto = { id: 'host', username: 'host', displayName: 'Host', email: 'host@test.invalid', avatar: null, createdAt: 1, recordsVisibility: 'public', role: 'user' };
+  try {
+    const room = await runtime.application.request(host, { version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type: 'room.create', payload: { title: 'New room', roomKey: 'Night-26' } }) as RoomViewDto;
+    const snapshot = await runtime.application.snapshot(host, room.id);
+    expect(snapshot.room.seatCount).toBe(5);
+    expect(snapshot.setup.script).toBeNull();
+    expect(snapshot.setup.readiness).toMatchObject({ scriptSelected: false, canStart: false });
+    expect(snapshot.configuration?.rolePresets).toEqual([]);
+    await expect(runtime.application.request(host, { version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type: 'game.start', payload: { roomId: room.id } })).rejects.toBeTruthy();
+  } finally { runtime.dispose(); }
+});

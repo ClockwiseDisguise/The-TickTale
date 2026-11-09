@@ -25,7 +25,7 @@ function mount(snapshot: RoomSnapshot, commands: Command[]) {
   />);
 }
 
-it('sets the seat count from the input instead of adding one seat at a time', () => {
+it('keeps edits local until the seat count is explicitly confirmed', () => {
   const commands: Command[] = [];
   const base = hostSnapshot({ phase: 'setup' });
   mount({ ...base, seats: base.seats.map((seat, index) => index === 6 ? { ...seat, playerId: undefined } : seat) }, commands);
@@ -33,6 +33,9 @@ it('sets the seat count from the input instead of adding one seat at a time', ()
   const input = screen.getByRole('spinbutton', { name: '座位人数' });
   fireEvent.change(input, { target: { value: '9' } });
   fireEvent.blur(input);
+  expect(commands).toEqual([]);
+  expect((input as HTMLInputElement).value).toBe('9');
+  fireEvent.click(screen.getByRole('button', { name: '确认座位人数' }));
   expect(commands).toEqual([{ type: 'setSeatCount', value: 9 }]);
 });
 
@@ -44,7 +47,8 @@ it('refuses to shrink below an occupied seat and keeps out-of-range input local'
   fireEvent.change(input, { target: { value: '6' } });
   fireEvent.blur(input);
   expect(commands).toEqual([]);
-  expect(input.value).toBe('7');
+  expect(input.value).toBe('6');
+  expect((screen.getByRole('button', { name: '确认座位人数' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(input, { target: { value: '15' } });
   fireEvent.keyDown(input, { key: 'Enter' });
   expect(commands).toEqual([{ type: 'setSeatCount', value: 15 }]);

@@ -60,11 +60,11 @@
 .game-app[data-sky='night'] .game-sky__cutout { transform: scale(1); }
 .game-app[data-sky='night'] .game-sky__orb { transform: translateY(18px) rotate(0); }
 
-.game-app[data-sky] .game-workspace { position: relative; }
-.game-app[data-sky] .room-heading { min-height: 76px; }
+.game-app[data-sky] .game-workspace { position: relative; padding-top: 10px; }
+.game-app[data-sky] .room-heading { min-height: 0; margin-bottom: 8px; }
 .game-app[data-sky] .room-heading__identity { padding: 6px 10px; border-radius: 8px; background: var(--surface-soft); }
 .game-app[data-sky] .room-heading__meta { padding: 6px; border-radius: 8px; background: var(--surface-soft); }
-.game-app[data-sky] .game-columns { margin-top: 6px; }
+.game-app[data-sky] .game-columns { margin-top: 0; }
 .game-app[data-sky] .table-view { background: var(--surface); }
 .game-app[data-sky] :is(.app-header, .game-box__content, .game-box__heading, .table-view, .game-tabs, .action-card, .chat-channels, .chat-message p) {
   transition: background-color 450ms ease, border-color 450ms ease, color 450ms ease;
@@ -95,17 +95,16 @@
 
 @media (max-width: 900px) {
   .game-sky__orb { width: 480px; top: -145px; right: -105px; }
-  .game-app[data-sky] .room-heading { min-height: 82px; }
 }
-@media (max-width: 540px) {
+@media (max-width: 600px) {
   .game-sky__orb { width: 380px; top: -85px; right: -100px; }
-  .game-app[data-sky] .room-heading { min-height: 112px; flex-wrap: wrap; align-items: flex-start; align-content: space-between; gap: 8px; padding-top: 8px; }
-  .game-app[data-sky] .room-heading__identity { flex-shrink: 0; padding: 5px 8px; border-radius: 6px; background: var(--surface-soft); }
+  .game-app[data-sky] .game-workspace { padding-top: 8px; }
+  .game-app[data-sky] .room-heading { min-height: 0; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding-top: 0; }
+  .game-app[data-sky] .room-heading__identity { padding: 4px 6px; border-radius: 6px; background: var(--surface-soft); }
   .game-app[data-sky] .room-heading__meta { max-width: 100%; margin-left: auto; padding: 3px; }
   .game-app[data-sky] .room-heading__title { flex-direction: row; align-items: center; gap: 8px; }
 }
 @media (min-width: 901px) and (max-height: 760px) {
-  .game-app[data-sky] .room-heading { min-height: 52px; }
   .game-sky__orb { width: 500px; top: -170px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -115,3 +114,6 @@
 }
 
 .game-app[data-sky] .room-heading__title { flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) {
+  .game-app[data-sky] .room-heading__title { gap: 3px 6px; }
+}

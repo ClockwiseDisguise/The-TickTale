@@ -5,7 +5,7 @@ import { AllocationCounts, SetupIssues, readyToDistribute } from './SetupFeedbac
 import { BookOpen, Check, ChevronRight, Dices, MessageCircle, Moon, Sun, Trophy } from 'lucide-react';
 import type { RoomEntry } from '../../shared/types';
 import { EmptyState, Field } from '../../shared/ui';
-import { CATEGORY_NAMES, SCRIPTS, roleById } from './catalog';
+import { CATEGORY_NAMES, SCRIPTS, roleById, scriptById } from './catalog';
 
 
 import type { Faction, GameLog, RoomSnapshot } from './model';
@@ -27,6 +27,7 @@ export function SettingsPanel({ snapshot, send, confirm, distribute }: PanelProp
   const locked = snapshot.phase !== 'setup' || !!snapshot.rolesDealt; const ended = snapshot.phase === 'finished';
   const writeBlocked = remoteWriteBlocked(snapshot);
   const hasPresets = snapshot.secretSeats.some(seat => seat.presetRole);
+  const selectedScriptId = scriptById(snapshot.scriptId)?.id;
   const seatMin = snapshot.script?.minPlayers ?? 5;
   const seatMax = snapshot.script?.maxPlayers ?? 15;
   // 缩小座位不能裁掉已入座的玩家，输入框下限随最高已坐座位抬高。
@@ -35,7 +36,7 @@ export function SettingsPanel({ snapshot, send, confirm, distribute }: PanelProp
   const changeScript = (id: string) => { const action = () => send({ type: 'script', id }); if (hasPresets) confirm('更换剧本', '更换剧本将清空所有已预设角色，是否继续？', action); else action(); };
   return <div className="game-panel-body game-stack settings-panel">
     <h2 className="sr-only">对局设置</h2>
-    <section className="game-section"><div className="section-heading"><h3>选择剧本</h3>{locked && <span className="pill">本局已锁定</span>}</div><div className="script-choices">{SCRIPTS.map(script => <button key={script.id} className={`script-choice ${snapshot.scriptId === script.id ? 'is-selected' : ''}`} disabled={locked || writeBlocked || !snapshot.roles.some(role => role.enabled && script.roles.includes(role.icon))} onClick={() => changeScript(script.id)}><img src={script.icon} alt="" /><strong>{script.name}</strong><small>{snapshot.scriptId === script.id ? '当前剧本' : '选择剧本'}</small></button>)}</div></section>
+    <section className="game-section"><div className="section-heading"><h3>选择剧本</h3>{locked && <span className="pill">本局已锁定</span>}</div><div className="script-choices">{SCRIPTS.map(script => <button key={script.id} className={`script-choice ${selectedScriptId === script.id ? 'is-selected' : ''}`} disabled={locked || writeBlocked || !snapshot.roles.some(role => role.enabled && script.roles.includes(role.icon))} onClick={() => changeScript(script.id)}><img src={script.icon} alt="" /><strong>{script.name}</strong><small>{selectedScriptId === script.id ? '当前剧本' : '选择剧本'}</small></button>)}</div></section>
     <section className="game-section"><div className="section-heading"><h3>座位与角色</h3><span className="muted">{snapshot.seats.length} / {seatMax} 个座位</span></div>
       <div className="button-row"><SeatCountField count={snapshot.seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} /><button className="button button--secondary" disabled={writeBlocked || locked || !snapshot.scriptId || snapshot.canRandomize === false} onClick={() => send({ type: 'randomize' })}><Dices size={16} />随机预设角色</button></div>
       <AllocationCounts snapshot={snapshot} />
@@ -75,16 +76,16 @@ function TimeField({ field, value, disabled, send }: { field: typeof TIME_FIELDS
   return <Field label={field.label} error={error} hint={`${field.min}–${field.max} 秒`}><input aria-label={field.label} type="number" min={field.min} max={field.max} step={1} value={draft} disabled={disabled} onChange={event => setDraft(event.target.value)} onBlur={commit} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} /></Field>;
 }
 
-/** 座位人数输入：失焦或回车提交；数值始终回落到服务端已确认的座位数。 */
+/** 人数编辑保留在本地，只有确认或回车才提交。 */
 function SeatCountField({ count, min, max, disabled, send }: { count: number; min: number; max: number; disabled: boolean; send: SendCommand }) {
   const [draft, setDraft] = useState(String(count));
   useEffect(() => setDraft(String(count)), [count]);
+  const next = Number(draft);
+  const canCommit = !disabled && Number.isInteger(next) && next !== count && next >= min && next <= max;
   const commit = () => {
-    const next = Number(draft);
-    if (Number.isInteger(next) && next !== count && next >= min && next <= max) send({ type: 'setSeatCount', value: next });
-    setDraft(String(count));
+    if (canCommit) send({ type: 'setSeatCount', value: next });
   };
-  return <label className="field seat-count-field"><span>座位人数</span><input type="number" inputMode="numeric" min={min} max={max} step={1} value={draft} disabled={disabled} onChange={event => setDraft(event.target.value)} onBlur={commit} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} /></label>;
+  return <div className="seat-count-control"><label className="field seat-count-field"><span>座位人数</span><input type="number" inputMode="numeric" min={min} max={max} step={1} value={draft} disabled={disabled} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} /></label><button type="button" className="button button--secondary" aria-label="确认座位人数" disabled={!canCommit} onClick={commit}>确认</button></div>;
 }
 
 export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {

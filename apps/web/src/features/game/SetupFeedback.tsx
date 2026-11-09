@@ -3,6 +3,7 @@ import { CATEGORY_NAMES, roleById } from './catalog';
 import type { Category, RoomSnapshot } from './model';
 
 export const readyToDistribute = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' && !snapshot.rolesDealt
+  && !!snapshot.script && !!snapshot.scriptId
   && snapshot.checklist.length > 0 && snapshot.checklist.every(item => item.done);
 
 export function AllocationCounts({ snapshot }: { snapshot: RoomSnapshot }) {

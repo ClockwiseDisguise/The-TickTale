@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, RefObject } from 'react';
 import { Armchair, Check, ChevronDown, CircleHelp, Settings2, UserPlus, UserRound, WifiOff, X } from 'lucide-react';
-import { CATEGORY_NAMES, roleById } from './catalog';
+import { CATEGORY_NAMES, roleById, scriptById } from './catalog';
 import type { Role } from './catalog';
 import type { Category } from './model';
 import type { RoomMember, RoomSnapshot, Seat } from './model';
@@ -229,7 +229,8 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
       <RoleIcon role={role} /><span className="script-role__identity"><strong>{role.name}</strong><small>{CATEGORY_NAMES[role.category]}</small></span><span className="script-role__text">{role.text}</span>{selected && <Check size={18} />}
     </button>;
   };
-  return <div className="script-info"><div className="script-info__heading"><img src={`/compact/script-icon/${script.id.charAt(0).toUpperCase()+script.id.slice(1)}.webp`} alt="" /><div><h2>{script.name}</h2><p>{`${script.minPlayers}–${script.maxPlayers} 人`}</p></div></div>
+  const artwork = scriptById(script.id)?.icon;
+  return <div className="script-info"><div className="script-info__heading">{artwork ? <img src={artwork} alt="" /> : <CircleHelp className="script-info__icon" size={48} aria-hidden="true" />}<div><h2>{script.name}</h2><p>{`${script.minPlayers}–${script.maxPlayers} 人`}</p></div></div>
     {(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {
       const closed = collapsed.includes(category);
       const contentId = `${groupId}-${category}`;

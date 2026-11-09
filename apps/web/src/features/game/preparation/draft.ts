@@ -33,7 +33,10 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
   const inspect = () => inspectPreparation(draft, latest.room.members.flatMap(member => member.seat === null ? [] : [member.seat]), registry);
   function sync(next: SnapshotDto) {
     latest = next; registry = preparationRegistry(next.roles);
-    if (draft.seatCount !== next.room.seatCount) { draft.seatCount = next.room.seatCount; draft.rolePresets = []; }
+    // Appending seats preserves their existing numbers and role choices.
+    // Removing a seat can renumber the ring, so retain the existing reset there.
+    if (next.room.seatCount < draft.seatCount) draft.rolePresets = [];
+    draft.seatCount = next.room.seatCount;
     draft.rolePresets = draft.rolePresets.filter(preset => registry.has(preset.role) && draft.script?.roles.includes(preset.role));
     prunePreparationChoices(draft, registry);
   }

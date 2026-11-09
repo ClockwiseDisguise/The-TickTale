@@ -52,7 +52,7 @@ describe('local preparation boundary', () => {
     expect(draft.submission().rolePresets[1]?.choices).toEqual({ disguise: 'librarian' });
   });
 
-  it('rechecks occupancy without erasing edits, clears stale role presets when seat count changes', () => {
+  it('rechecks occupancy and preserves existing presets when adding seats', () => {
     const snapshot = lobby(7); const draft = createPreparationDraft(snapshot);
     draft.randomize(); draft.time('chat', 180);
     const roles = draft.inspect().rolePresets;
@@ -63,7 +63,27 @@ describe('local preparation boundary', () => {
     draft.sync(snapshot);
     expect(draft.inspect().readiness.canStart).toBe(true);
     draft.sync(lobby(8));
-    expect(draft.inspect().rolePresets).toEqual([]);
+    expect(draft.inspect().rolePresets).toEqual(roles);
+    expect(draft.inspect().readiness).toMatchObject({ allSeatsPreset: false, canStart: false });
     expect(draft.inspect().times?.chat).toBe(180);
+  });
+
+  it('keeps valid Drunk choices on added seats and rechecks the new composition locally', () => {
+    const draft = createPreparationDraft(lobby(7));
+    ['baron', 'drunk', 'butler', 'empath', 'soldier', 'librarian', 'imp'].forEach((role, i) => draft.preset(i + 1, role));
+    draft.choice(2, 'disguise', 'washerwoman');
+    const presets = draft.read().rolePresets;
+    expect(draft.inspect().readiness.canStart).toBe(true);
+
+    draft.sync(lobby(8));
+    expect(draft.read().rolePresets).toEqual(presets);
+    expect(draft.inspect().distribution).toMatchObject({ current: { outsider: 2 }, target: { outsider: 3 } });
+    expect(() => draft.submission()).toThrow();
+    draft.preset(8, 'saint');
+    expect(draft.submission().rolePresets).toEqual([...presets, { seat: 8, role: 'saint' }]);
+
+    const restored = createPreparationDraft(lobby(9), draft.read());
+    expect(restored.read().rolePresets).toEqual(draft.read().rolePresets);
+    expect(restored.inspect().readiness.canStart).toBe(false);
   });
 });

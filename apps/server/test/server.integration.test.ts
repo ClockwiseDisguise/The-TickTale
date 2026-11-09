@@ -8,6 +8,7 @@ import { createTestServer, captchaInput, PASSWORD, ROOM_KEY } from './server-fix
 import { createDecisionGateway } from '@ticktale/core';
 import { createOfficialRegistry, fortuneTeller } from '@ticktale/characters';
 import { createScriptedStoryteller } from '@ticktale/storyteller';
+import { standardScript } from '../src/roles.js';
 
 class BrowserPeer {
   readonly events = new EventEmitter();
@@ -94,7 +95,8 @@ describe('minimal real HTTP + WebSocket game', () => {
     const sharedSetup = await peers[1]!.snapshot(snapshot => snapshot.setup.times?.chat === 120);
     expect(sharedSetup.configuration).toBeUndefined();
     expect(sharedSetup.setup).not.toHaveProperty('distribution');
-    const configuration = { seatCount: 5, script: { ...sharedSetup.setup.script!, id: 'local-tb' },
+    expect(sharedSetup.setup.script).toBeNull();
+    const configuration = { seatCount: 5, script: { ...standardScript(createOfficialRegistry()), id: 'local-tb' },
       times: { night: 30, chat: 120, nomination: 20, debate: 45, vote: 5 },
       rolePresets: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, i) => ({ seat: i + 1, role })),
     };
@@ -293,6 +295,7 @@ describe('minimal real HTTP + WebSocket game', () => {
       return peer;
     };
     let host = await connect(0);
+    expect((await host.request('room.setScript', { roomId: room.id, script: standardScript(createOfficialRegistry()) })).ok).toBe(true);
     const players: BrowserPeer[] = [];
     for (let index = 1; index < 6; index++) {
       const peer = await connect(index); players.push(peer);
@@ -461,6 +464,7 @@ it('keeps an ended game finished when stats persistence fails', async () => {
   }
   const host = peers[0]!;
   const players = peers.slice(1);
+  expect((await host.request('room.setScript', { roomId, script: standardScript(createOfficialRegistry()) })).ok).toBe(true);
   for (const [index, role] of ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].entries()) {
     expect((await host.request('room.presetRole', { roomId, seat: index + 1, role })).ok).toBe(true);
   }
@@ -528,6 +532,7 @@ async function preparedRoom(options: Parameters<typeof createTestServer>[0] = {}
     if (peers.length > 1 && peers.length <= 6) expect((await peer.request('room.sit', { roomId, seat: peers.length - 1 })).ok).toBe(true);
   }
   const host = peers[0]!;
+  expect((await host.request('room.setScript', { roomId, script: standardScript(createOfficialRegistry()) })).ok).toBe(true);
   for (const [index, role] of ['fortuneteller', 'soldier', 'empath', 'poisoner', 'imp'].entries()) expect((await host.request('room.presetRole', { roomId, seat: index + 1, role })).ok).toBe(true);
   expect((await host.request('room.setVisibility', { roomId, visibility: 'storyteller' })).ok).toBe(true);
   return { server, origin, peers, host, roomId, cookies, stop };

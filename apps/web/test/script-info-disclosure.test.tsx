@@ -11,6 +11,19 @@ import type { RoomEntry } from '../src/shared/types';
 const room: RoomEntry = { id: 'script-disclosure', title: '剧本栏目', viewer: 'player', mode: 'joined', profile: { id: 'script-player', username: 'script', displayName: '玩家', email: '', createdAt: 1 } };
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('shows only the empty state before a script is selected', () => {
+  render(<ScriptInfo snapshot={hostSnapshot({ script: null, scriptId: '' })} selection={null} choose={() => {}} />);
+  expect(screen.getByText('剧本尚未选定')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^洗衣妇：/ })).toBeNull();
+  expect(document.querySelector('.script-info__heading')).toBeNull();
+});
+
+it.each(['tb', 'trouble-brewing'])('resolves the existing artwork for the %s script id', id => {
+  const snapshot = hostSnapshot();
+  const { container } = render(<ScriptInfo snapshot={{ ...snapshot, scriptId: id, script: { ...snapshot.script!, id } }} selection={null} choose={() => {}} />);
+  expect(container.querySelector('.script-info__heading img')?.getAttribute('src')).toBe('/compact/script-icon/Tb.webp');
+});
+
 it('keeps role content mounted for the exit transition while removing it from navigation', () => {
   render(<ScriptInfo snapshot={hostSnapshot()} selection={null} choose={() => {}} />);
   const heading = screen.getByRole('button', { name: /^镇民/ });

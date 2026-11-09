@@ -86,3 +86,9 @@ export const SCRIPTS = [
   { id: 'bmr', name: '黯月初升', icon: '/compact/script-icon/Bmr.webp', subtitle: '死亡并非终点，也不总是事实。', roles: ROLES.slice(22, ROLES.findIndex(r => r.id === 'Clockmaker')).map(r => r.id) },
   { id: 'snv', name: '梦殒春宵', icon: '/compact/script-icon/Snv.webp', subtitle: '在迷梦与疯狂之间，寻找真相。', roles: ROLES.slice(ROLES.findIndex(r => r.id === 'Clockmaker')).map(r => r.id) },
 ];
+
+/** Older server rooms use the full edition id; the artwork uses the catalogue id. */
+export function scriptById(id: string) {
+  const aliases: Record<string, string> = { 'trouble-brewing': 'tb', 'bad-moon-rising': 'bmr', 'sects-and-violets': 'snv' };
+  return SCRIPTS.find(script => script.id === (aliases[id] ?? id));
+}

@@ -31,7 +31,7 @@ describe('room lobby', () => {
     const room = await manager.create(host, { title: ' 今晚的钟楼 ', roomKey: KEY });
     expect(room).toEqual({
       id: '100001', title: '今晚的钟楼', status: 'lobby', hostId: 'host', storytellerId: 'host',
-      seatCount: 15, memberLimit: 32, spectatorVisibility: 'public', createdAt: 1000, updatedAt: 1000, version: 0,
+      seatCount: 5, memberLimit: 32, spectatorVisibility: 'public', createdAt: 1000, updatedAt: 1000, version: 0,
       members: [{ ...host, seat: null, joinedAt: 1000 }],
     });
     expect(roomViewSchema.parse(room)).toEqual(room);
@@ -87,7 +87,7 @@ describe('room lobby', () => {
     const second = await manager.create(charlie, { title: '第二间', roomKey: KEY });
     await manager.ban(first.id, host.accountId, bob.accountId);
     const summaries = await manager.list(bob.accountId);
-    expect(summaries).toEqual([{ id: second.id, title: '第二间', memberCount: 1, memberLimit: 32, occupiedSeats: 0, seatCount: 15, createdAt: 1000 }]);
+    expect(summaries).toEqual([{ id: second.id, title: '第二间', memberCount: 1, memberLimit: 32, occupiedSeats: 0, seatCount: 5, createdAt: 1000 }]);
     expect(listRoomsResponseSchema.parse(summaries)).toEqual(summaries);
     expect(await manager.list(host.accountId, { offset: 1, limit: 1 })).toEqual(summaries);
     await manager.close(second.id, charlie.accountId);

@@ -433,7 +433,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       const owner = actorSnapshot(actor);
       const title = normalizeTitle(input.title);
       const roomKey = normalizeRoomKey(input.roomKey);
-      const seatCount = input.seatCount ?? 15;
+      const seatCount = input.seatCount ?? 5;
       const memberLimit = input.memberLimit ?? 32;
       if (!Number.isInteger(seatCount) || seatCount < 1 || seatCount > 20
         || !Number.isInteger(memberLimit) || memberLimit < 2 || memberLimit > 64) {

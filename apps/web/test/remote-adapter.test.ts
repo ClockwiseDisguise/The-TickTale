@@ -228,6 +228,22 @@ it('refuses incomplete drafts locally even when server readiness says yes', () =
  expect(transport.request).not.toHaveBeenCalled();
 });
 
+it.each(['addSeat', 'setSeatCount'] as const)('preserves local presets through an acknowledged %s without remote preparation checks', async type => {
+ const adapter=start(); const initial=live(); initial.game=null; transport.receive(initial);
+ await adapter.dispatch({type:'randomize'});
+ const presets=(adapter.getSnapshot() as import('../src/features/game/model').StorytellerSnapshot).secretSeats.map(seat=>seat.presetRole);
+ expect(presets.filter(Boolean)).toHaveLength(5);
+ await adapter.dispatch({type,value:6});
+ const updated=structuredClone(initial); updated.room.seatCount=updated.setup.seatCount=6; updated.room.version++;
+ transport.receive(updated);
+ const snapshot=adapter.getSnapshot() as import('../src/features/game/model').StorytellerSnapshot;
+ expect(snapshot.seats).toHaveLength(6);
+ expect(snapshot.secretSeats.slice(0,5).map(seat=>seat.presetRole)).toEqual(presets);
+ expect(snapshot.secretSeats[5]?.presetRole).toBeUndefined();
+ expect(()=>adapter.dispatch({type:'distribute'})).toThrow('检查');
+ expect(transport.request.mock.calls.map(([request])=>request.type)).toEqual([type==='addSeat'?'room.addSeat':'room.setSeatCount']);
+});
+
 it('edits a Drunk perception locally and sends it only with the final draft', async () => {
  const adapter=start();const initial=structuredClone(networkSnapshot());
  initial.roles.push({id:'baron',name:'男爵',icon:'Baron',team:'minion',enabled:true});

@@ -61,6 +61,7 @@
   .auth-content, .auth-scene--register .auth-content { padding: 22px 20px; }
   .auth-title { font-size: 1.5rem; }
   .game-workspace { padding: 8px 8px max(20px, env(safe-area-inset-bottom)); }
+  .game-columns { gap: 10px; }
   .room-heading { gap: 6px; margin-bottom: 8px; }
   .room-heading h1 { font-size: 1rem; }
   .room-heading__meta { gap: 4px; flex-wrap: wrap; }
@@ -71,7 +72,32 @@
   .game-tabs > button { flex: 1; min-width: 0; min-height: 44px; gap: 5px; padding: 8px 6px; font-size: .8125rem; }
   .game-tabs--dynamic > button { padding-inline: 3px; font-size: .75rem; }
   .game-panel-summary { padding: 6px 10px; font-size: .75rem; }
-  .game-panel-body, .script-info { padding: 14px 12px; }
+  .game-panel-body, .script-info { padding: 12px 10px; }
+  .game-stack { gap: 12px; }
+  .game-section { padding-top: 12px; }
+  .settings-panel > .game-section + .game-section { margin-top: 0; }
+  .game-section > .section-heading { margin-bottom: 8px; }
+  .time-fields { gap: 8px 10px; }
+  .setup-readiness { padding: 12px; }
+  .game-empty { min-height: 180px; padding: 24px 16px; }
+  .script-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .script-choice { padding: 8px 4px; gap: 3px; }
+  .script-choice img { width: 38px; height: 38px; }
+  .script-info__heading { gap: 10px; margin-bottom: 10px; }
+  .script-info__heading > img, .script-info__icon { width: 44px; height: 44px; flex-shrink: 0; }
+  .script-info__heading h2 { font-size: 1.125rem; }
+  .script-info__heading p { font-size: .75rem; margin-top: 2px; }
+  .role-group { margin: 0 0 12px; }
+  .role-group:last-child { margin-bottom: 0; }
+  .role-group__roles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .role-group__roles .script-role { grid-template-columns: 32px minmax(0, 1fr); gap: 6px; padding: 8px; }
+  .role-group__roles .script-role > .role-icon { width: 32px !important; height: 32px !important; }
+  .role-group__roles .script-role__identity { padding-right: 0; gap: 1px; }
+  .script-role__identity strong { font-size: .8125rem; line-height: 1.4; overflow-wrap: anywhere; }
+  .script-role__identity small { display: none; }
+  .role-group__roles .script-role__text { font-size: .75rem; line-height: 1.6; overflow-wrap: anywhere; }
+  .role-group__roles .script-role > svg { top: 4px; right: 4px; width: 14px; height: 14px; }
+  .role-group__roles .script-role--selected .script-role__identity { padding-right: 10px; }
   .game-panel-body h2 { font-size: 1.25rem; }
   .table-status h2 { font-size: 1rem; }
   .table-status > .game-clock > strong { font-size: 1.125rem; }
@@ -86,12 +112,12 @@
   .seat-view-switch button[aria-pressed='true'] { color: var(--gold); background: var(--surface-soft); }
   .seat-list-nomination { display: block; font-size: .8125rem; color: var(--gold); margin-block: 6px; }
   .table-view--mobile-list .seat-ring-viewport { height: auto; }
-  .table-view--mobile-list .seat-ring { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 4px; width: 100% !important; height: auto !important; padding: 10px 0 0; }
-  .table-view--mobile-list .seat-ring .seat-position { position: relative; display: flex; align-items: center; flex-direction: column; width: 100%; height: auto; min-height: 96px; left: auto !important; top: auto !important; transform: none; padding: 4px 0; }
-  .table-view--mobile-list .seat-ring .game-seat { --seat-size: 48px; width: 48px; height: 48px; }
-  .table-view--mobile-list .seat-ring .seat-labels { position: static; width: 100%; height: 36px; margin-top: 4px; }
-  .table-view--mobile-list .seat-ring .seat-name { font-size: 12px; line-height: 18px; }
-  .table-view--mobile-list .seat-ring .seat-role { font-size: 12px; line-height: 18px; }
+  .table-view--mobile-list .seat-ring { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 4px; width: 100% !important; height: auto !important; padding: 4px 0 0; }
+  .table-view--mobile-list .seat-ring .seat-position { --seat-size: clamp(56px, 17vw, 68px); position: relative; display: flex; align-items: center; flex-direction: column; width: 100%; height: auto; min-height: 0; left: auto !important; top: auto !important; transform: none; padding: 2px 0; }
+  .table-view--mobile-list .seat-ring .game-seat { width: var(--seat-size); height: var(--seat-size); }
+  .table-view--mobile-list .seat-ring .seat-labels { position: static; justify-content: flex-start; width: 100%; height: auto; margin-top: 2px; }
+  .table-view--mobile-list .seat-ring .seat-name { font-size: 11px; line-height: 16px; }
+  .table-view--mobile-list .seat-ring .seat-role { font-size: 11px; line-height: 15px; }
   .table-view--mobile-list .seat-ring .seat-status-tags { right: 0; top: 0; }
   .table-view--mobile-list .seat-drunk-role { right: 0; left: auto; top: 24px; transform: none; }
   .table-view--mobile-list .seat-drunk-role .game-seat { width: 24px; height: 24px; }
