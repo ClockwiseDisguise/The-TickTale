@@ -6,7 +6,7 @@ import { createPgliteTestDatabase, migratePgliteTestDatabase } from '../src/test
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, profileHidden: false, passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
+  avatar: null, recordsVisibility: 'public', passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
 };
 const avatar = 'data:image/png;base64,iVBORw0KGgo=';
 const person = (id: string, username: string, displayName: string, status: Account['status'] = 'active'): Account => ({
@@ -138,14 +138,14 @@ describe('PostgreSQL account repository', () => {
     expect(await repository.updateAvatar('missing' as AccountId, avatar)).toBeUndefined();
   });
 
-  it('updates only the profile visibility of an active account', async () => {
+  it('updates only the records visibility of an active account', async () => {
     const repository = createPostgresAccountRepository(database.db);
     await repository.insert(alice);
-    expect(await repository.updateProfileHidden(alice.id, true)).toEqual({ ...alice, profileHidden: true });
+    expect(await repository.updateRecordsVisibility(alice.id, 'private')).toEqual({ ...alice, recordsVisibility: 'private' });
     await database.client.query('UPDATE accounts SET status = $1 WHERE id = $2', ['disabled', alice.id]);
-    expect(await repository.updateProfileHidden(alice.id, false)).toBeUndefined();
-    expect(await repository.findById(alice.id)).toEqual({ ...alice, profileHidden: true, status: 'disabled' });
-    expect(await repository.updateProfileHidden('missing' as AccountId, true)).toBeUndefined();
+    expect(await repository.updateRecordsVisibility(alice.id, 'public')).toBeUndefined();
+    expect(await repository.findById(alice.id)).toEqual({ ...alice, recordsVisibility: 'private', status: 'disabled' });
+    expect(await repository.updateRecordsVisibility('missing' as AccountId, 'friends')).toBeUndefined();
   });
 
   it('disables an account idempotently without overwriting other fields', async () => {
@@ -159,9 +159,9 @@ describe('PostgreSQL account repository', () => {
 
   it('enables an account idempotently without overwriting other fields', async () => {
     const repository = createPostgresAccountRepository(database.db);
-    await repository.insert({ ...alice, status: 'disabled', role: 'admin', profileHidden: true });
-    expect(await repository.enable(alice.id)).toEqual({ ...alice, status: 'active', role: 'admin', profileHidden: true });
-    expect(await repository.enable(alice.id)).toEqual({ ...alice, status: 'active', role: 'admin', profileHidden: true });
+    await repository.insert({ ...alice, status: 'disabled', role: 'admin', recordsVisibility: 'private' });
+    expect(await repository.enable(alice.id)).toEqual({ ...alice, status: 'active', role: 'admin', recordsVisibility: 'private' });
+    expect(await repository.enable(alice.id)).toEqual({ ...alice, status: 'active', role: 'admin', recordsVisibility: 'private' });
     expect(await repository.enable('missing' as AccountId)).toBeUndefined();
   });
 
@@ -215,14 +215,14 @@ describe('PostgreSQL account repository', () => {
   it('defaults legacy rows to the user role and rejects invalid roles', async () => {
     const repository = createPostgresAccountRepository(database.db);
     await database.client.query(
-      `INSERT INTO accounts (id, username, email, display_name, profile_hidden, password_hash, status, created_at)
-       VALUES ($1, $2, $3, $4, false, $5, 'active', 1000)`,
+      `INSERT INTO accounts (id, username, email, display_name, records_visibility, password_hash, status, created_at)
+       VALUES ($1, $2, $3, $4, 'public', $5, 'active', 1000)`,
       [alice.id, alice.username, alice.email, alice.displayName, alice.passwordHash],
     );
     expect((await repository.findById(alice.id))?.role).toBe('user');
     await expect(database.client.query(
-      `INSERT INTO accounts (id, username, email, display_name, profile_hidden, password_hash, status, role, created_at)
-       VALUES ($1, $2, $3, $4, false, $5, 'active', 'owner', 1000)`,
+      `INSERT INTO accounts (id, username, email, display_name, records_visibility, password_hash, status, role, created_at)
+       VALUES ($1, $2, $3, $4, 'public', $5, 'active', 'owner', 1000)`,
       ['account-2', 'bob', 'bob@gmail.com', '鲍勃', alice.passwordHash],
     )).rejects.toThrow();
   });

@@ -1,5 +1,5 @@
 import type { AccountId } from '@ticktale/core';
-import type { Account } from './account.js';
+import type { Account, RecordsVisibility } from './account.js';
 import { AccountError } from './errors.js';
 import type { AccountRepository, PasswordHasher } from './ports.js';
 import { normalizeAvatar } from './policies/avatar.js';
@@ -43,7 +43,7 @@ export interface AccountService {
   /** 按 id 的方法只供可信服务端使用；HTTP 宿主须先确认访问者权限。 */
   getProfile(id: AccountId): Promise<AccountProfile | undefined>;
   /**
-   * 他人主页：账号停用或不存在时返回 undefined。`profileHidden` 只隐藏对局记录与统计，
+   * 他人主页：账号停用或不存在时返回 undefined。可见范围只约束对局记录与统计，
    * 昵称、头像等基本信息仍对他人可见。
    */
   getPublicProfile(id: AccountId): Promise<PublicProfileView | undefined>;
@@ -52,8 +52,8 @@ export interface AccountService {
   updateDisplayName(id: AccountId, displayName: string): Promise<AccountProfile>;
   /** 头像以规范化 Data URL 保存；校验失败抛 invalid-avatar。 */
   updateAvatar(id: AccountId, avatar: string): Promise<AccountProfile>;
-  /** 隐藏只影响他人查看主页，不影响房间内的昵称与头像投影。 */
-  updateProfileHidden(id: AccountId, profileHidden: boolean): Promise<AccountProfile>;
+  /** 可见范围只影响他人查看主页，不影响房间内的昵称与头像投影。 */
+  updateRecordsVisibility(id: AccountId, visibility: RecordsVisibility): Promise<AccountProfile>;
 }
 
 /**
@@ -74,7 +74,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         email,
         displayName,
         avatar: null,
-        profileHidden: false,
+        recordsVisibility: 'public',
         passwordHash,
         status: 'active',
         role: 'user',
@@ -140,8 +140,8 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       return accountProfile(account);
     },
 
-    async updateProfileHidden(id, profileHidden) {
-      const account = await deps.repository.updateProfileHidden(id, profileHidden);
+    async updateRecordsVisibility(id, visibility) {
+      const account = await deps.repository.updateRecordsVisibility(id, visibility);
       if (!account) throw new AccountError('account-unavailable', 'account is unavailable');
       return accountProfile(account);
     },
@@ -154,6 +154,6 @@ function invalidCredentials(): AccountError {
 
 function publicProfileView(account: Account | undefined): PublicProfileView | undefined {
   return account?.status === 'active'
-    ? { profile: publicAccountProfile(account), recordsHidden: account.profileHidden }
+    ? { profile: publicAccountProfile(account), recordsVisibility: account.recordsVisibility }
     : undefined;
 }

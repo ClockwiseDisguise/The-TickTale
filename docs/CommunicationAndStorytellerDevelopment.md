@@ -93,7 +93,20 @@ const request: ClientRequest = {
 }
 ```
 
-接口只返回原始计数，胜率由前端按 `wins / games` 换算（`games` 为 0 时如何显示由前端约定）；`byAlignment` 两个阵营恒在，`byRole` 只列出实际玩过的角色，按对局数降序、角色 id 升序。每局每名入座玩家只记一条，键为 `(accountId, gameId)`，重复结束同一局不会重复计数；记录的是终局真实角色与阵营（酒鬼的伪装身份不进入统计），胜负按终局阵营判定。`profileHidden` 为真时，他人请求返回 `403 forbidden`，本人仍可查看自己的统计。只提供统计，不提供对局历史或复盘；解散与异常失败局没有胜负结论，也不产生战绩。
+接口只返回原始计数，胜率由前端按 `wins / games` 换算（`games` 为 0 时如何显示由前端约定）；`byAlignment` 两个阵营恒在，`byRole` 只列出实际玩过的角色，按对局数降序、角色 id 升序。每局每名入座玩家只记一条，键为 `(accountId, gameId)`，重复结束同一局不会重复计数；记录的是终局真实角色与阵营（酒鬼的伪装身份不进入统计），胜负按终局阵营判定。累计统计独立保存，不会因为对局引用被保留窗口裁剪而回退。战绩可见性为三档：`public` 对所有登录玩家可见，`friends` 仅好友可见，`private` 仅本人可见。查看者无权读取时返回 `403 forbidden`；本人始终可查看自己的统计。设置接口为 `PATCH /api/accounts/me/records-visibility`，请求体 `{ recordsVisibility }`。
+
+`GET /api/accounts/:accountId/games` 返回账号视角的最近对局与收藏，身份、路径校验与可见性规则同上：
+
+```json
+{
+  "recent": [
+    { "gameId": "8b1c...", "role": "washerwoman", "alignment": "good", "won": true, "endedAt": 1760000000000, "favorited": false }
+  ],
+  "favorites": []
+}
+```
+
+`recent` 是最近 20 条引用（含已收藏的局），按 `endedAt` 降序；`favorites` 只含 `favorited=true` 的引用，最多 20 条，可以落在 `recent` 窗口之外。账号只保留最近 20 条引用，引用全部消失的共享对局记录会被删除。收藏切换为 `PUT /api/accounts/me/games/:gameId/favorite` 与 `DELETE` 同一路径；满 20 条后继续收藏返回 `409 favorite-limit-reached`，引用不在保留范围内返回 `404 game-record-not-found`。当前仍不提供完整历史分页、对局详情或复盘。
 
 ## 说书人适配器
 

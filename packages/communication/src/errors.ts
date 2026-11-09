@@ -28,6 +28,8 @@ const messages: Partial<Record<ApiErrorCode, string>> = {
   'no-active-room': '你当前没有可邀请的房间', 'invitation-not-found': '邀请不存在或已处理',
   'invitation-limit-reached': '邀请数量已达上限',
   'invitation-not-available': '该房间当前无法接受邀请',
+  'game-record-not-found': '对局记录不存在或已不在保留范围内',
+  'favorite-limit-reached': '收藏数量已达上限，请先取消一条收藏',
 };
 
 /** Never forward domain messages, database failures, stack traces or submitted input. */

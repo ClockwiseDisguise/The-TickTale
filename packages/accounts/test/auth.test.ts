@@ -11,7 +11,7 @@ describe('account service', () => {
     const profile = await kit.accounts.register(registration);
     expect(profile).toEqual({
       id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', avatar: null, createdAt: 1000,
-      profileHidden: false, role: 'user',
+      recordsVisibility: 'public', role: 'user',
     });
     const stored = kit.accountRows.get(profile.id)!;
     expect(stored.status).toBe('active');
@@ -141,31 +141,29 @@ describe('account service', () => {
     expect((await kit.accounts.getProfile(profile.id))?.displayName).toBe('新昵称');
   });
 
-  it('hides match records without hiding the public profile', async () => {
+  it('scopes match records to everyone, friends or self without hiding the public profile', async () => {
     const kit = createAccountTestKit();
     const profile = await kit.accounts.register(registration);
-    expect(await kit.accounts.getPublicProfile(profile.id)).toEqual({
+    const publicView = {
       profile: { id: profile.id, username: 'alice', displayName: '爱丽丝', avatar: null, createdAt: 1000 },
-      recordsHidden: false,
-    });
-    expect(await kit.accounts.getPublicProfileByUsername(' ALICE ')).toEqual({
-      profile: { id: profile.id, username: 'alice', displayName: '爱丽丝', avatar: null, createdAt: 1000 },
-      recordsHidden: false,
-    });
+      recordsVisibility: 'public',
+    };
+    expect(await kit.accounts.getPublicProfile(profile.id)).toEqual(publicView);
+    expect(await kit.accounts.getPublicProfileByUsername(' ALICE ')).toEqual(publicView);
     expect(await kit.accounts.getPublicProfileByUsername('missing')).toBeUndefined();
     await expect(kit.accounts.getPublicProfileByUsername('no!')).rejects.toMatchObject({ code: 'invalid-username' });
-    const hidden = await kit.accounts.updateProfileHidden(profile.id, true);
-    expect(hidden).toMatchObject({ displayName: '爱丽丝', avatar: null, profileHidden: true });
-    expect(await kit.accounts.getProfile(profile.id)).toMatchObject({ displayName: '爱丽丝', profileHidden: true });
+    const friendsOnly = await kit.accounts.updateRecordsVisibility(profile.id, 'friends');
+    expect(friendsOnly).toMatchObject({ displayName: '爱丽丝', avatar: null, recordsVisibility: 'friends' });
+    expect(await kit.accounts.getProfile(profile.id)).toMatchObject({ displayName: '爱丽丝', recordsVisibility: 'friends' });
     expect(await kit.accounts.getPublicProfile(profile.id)).toMatchObject({
       profile: { id: profile.id, displayName: '爱丽丝', avatar: null },
-      recordsHidden: true,
+      recordsVisibility: 'friends',
     });
-    expect((await kit.accounts.getPublicProfileByUsername('alice'))?.recordsHidden).toBe(true);
-    const restored = await kit.accounts.updateProfileHidden(profile.id, false);
-    expect(restored.profileHidden).toBe(false);
-    expect(await kit.accounts.getPublicProfile(profile.id)).toMatchObject({ recordsHidden: false });
-    await expect(kit.accounts.updateProfileHidden('missing' as AccountId, true))
+    expect((await kit.accounts.getPublicProfileByUsername('alice'))?.recordsVisibility).toBe('friends');
+    const privateView = await kit.accounts.updateRecordsVisibility(profile.id, 'private');
+    expect(privateView.recordsVisibility).toBe('private');
+    expect(await kit.accounts.getPublicProfile(profile.id)).toMatchObject({ recordsVisibility: 'private' });
+    await expect(kit.accounts.updateRecordsVisibility('missing' as AccountId, 'public'))
       .rejects.toMatchObject({ code: 'account-unavailable' });
   });
 

@@ -2,6 +2,8 @@ import type { AccountId } from '@ticktale/core';
 
 export type AccountStatus = 'active' | 'disabled';
 export type AccountRole = 'user' | 'admin';
+/** 对局记录与胜率统计的可见范围；昵称、头像等基本信息始终公开。 */
+export type RecordsVisibility = 'public' | 'friends' | 'private';
 
 /** 服务端账号记录。跨局身份复用 core 的共享词汇，账号与座位的绑定仍归大厅。 */
 export interface Account {
@@ -13,8 +15,8 @@ export interface Account {
   readonly displayName: string;
   /** 规范化后的图片 Data URL；未设置时为 null。 */
   readonly avatar: string | null;
-  /** 是否对其他玩家隐藏对局记录与统计；昵称、头像等基本信息仍公开。 */
-  readonly profileHidden: boolean;
+  /** 对局记录与胜率统计的可见范围；昵称、头像等基本信息仍公开。 */
+  readonly recordsVisibility: RecordsVisibility;
   /** Argon2id 编码串（含算法、参数与盐）；只能留在服务端。 */
   readonly passwordHash: string;
   readonly status: AccountStatus;

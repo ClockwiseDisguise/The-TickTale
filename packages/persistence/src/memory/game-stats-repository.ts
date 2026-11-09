@@ -1,47 +1,151 @@
-import type { AccountId, Alignment, RoleId } from '@ticktale/core';
-import type { GameResult, GameStatsCount, GameStatsRepository, GameStatsSummary } from '@ticktale/accounts';
+import type { AccountId, Alignment, GameId, RoleId } from '@ticktale/core';
+import type {
+  GameHistory, GameHistoryEntry, GameResult, GameStatsCount, GameStatsRepository, GameStatsSummary,
+  SetFavoriteResult,
+} from '@ticktale/accounts';
+import { MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from '@ticktale/accounts';
 
-/** 单进程内存账本，只用于开发和测试；主键语义与数据库实现一致。 */
+interface StoredResult {
+  role: RoleId;
+  alignment: Alignment;
+  won: boolean;
+  favorited: boolean;
+}
+
+interface StoredGame {
+  winner: Alignment;
+  endedAt: number;
+  refs: Set<AccountId>;
+}
+
+interface Totals {
+  games: number;
+  wins: number;
+  goodGames: number;
+  goodWins: number;
+  evilGames: number;
+  evilWins: number;
+  roles: Map<RoleId, GameStatsCount>;
+}
+
+/**
+ * 单进程内存账本，只用于开发和测试；共享记录、引用计数与累计计数的语义
+ * 与 PostgreSQL 实现一致。
+ */
 export function createInMemoryGameStatsRepository(): GameStatsRepository {
-  const byAccount = new Map<AccountId, Map<string, { role: RoleId; alignment: Alignment; won: boolean }>>();
+  const byAccount = new Map<AccountId, Map<GameId, StoredResult>>();
+  const byGame = new Map<GameId, StoredGame>();
+  const totals = new Map<AccountId, Totals>();
+
+  const entryOf = (gameId: GameId, result: StoredResult): GameHistoryEntry => ({
+    gameId,
+    role: result.role,
+    alignment: result.alignment,
+    won: result.won,
+    endedAt: byGame.get(gameId)!.endedAt,
+    favorited: result.favorited,
+  });
+
+  const entriesOf = (accountId: AccountId): GameHistoryEntry[] => {
+    const account = byAccount.get(accountId);
+    if (!account) return [];
+    return [...account.entries()]
+      .map(([gameId, result]) => entryOf(gameId, result))
+      .sort((left, right) => right.endedAt - left.endedAt || right.gameId.localeCompare(left.gameId));
+  };
+
+  const remove = (accountId: AccountId, gameId: GameId): void => {
+    const account = byAccount.get(accountId);
+    if (!account) return;
+    account.delete(gameId);
+    if (account.size === 0) byAccount.delete(accountId);
+    const game = byGame.get(gameId);
+    if (!game) return;
+    game.refs.delete(accountId);
+    if (game.refs.size === 0) byGame.delete(gameId);
+  };
+
+  /** 只裁非收藏引用；收藏可以落在最近窗口之外。 */
+  const prune = (accountId: AccountId): void => {
+    const stale = entriesOf(accountId).slice(MAX_RECENT_GAMES).filter(entry => !entry.favorited);
+    for (const entry of stale) remove(accountId, entry.gameId);
+  };
+
+  const increment = (player: GameResult['players'][number]): void => {
+    let account = totals.get(player.accountId);
+    if (!account) {
+      account = { games: 0, wins: 0, goodGames: 0, goodWins: 0, evilGames: 0, evilWins: 0, roles: new Map() };
+      totals.set(player.accountId, account);
+    }
+    const win = player.won ? 1 : 0;
+    const good = player.alignment === 'good';
+    account.games += 1;
+    account.wins += win;
+    if (good) {
+      account.goodGames += 1;
+      account.goodWins += win;
+    } else {
+      account.evilGames += 1;
+      account.evilWins += win;
+    }
+    const role = account.roles.get(player.role) ?? { games: 0, wins: 0 };
+    account.roles.set(player.role, { games: role.games + 1, wins: role.wins + win });
+  };
+
   return {
-    async record(result: GameResult) {
-      for (const player of result.players) {
-        let games = byAccount.get(player.accountId);
-        if (!games) {
-          games = new Map();
-          byAccount.set(player.accountId, games);
-        }
-        if (games.has(result.gameId)) continue;
-        games.set(result.gameId, { role: player.role, alignment: player.alignment, won: player.won });
+    async record(result) {
+      if (result.players.length === 0) return;
+      if (!byGame.has(result.gameId)) {
+        byGame.set(result.gameId, { winner: result.winner, endedAt: result.endedAt, refs: new Set() });
       }
+      const changed = new Set<AccountId>();
+      for (const player of result.players) {
+        let account = byAccount.get(player.accountId);
+        if (!account) {
+          account = new Map();
+          byAccount.set(player.accountId, account);
+        }
+        if (account.has(result.gameId)) continue;
+        account.set(result.gameId, {
+          role: player.role, alignment: player.alignment, won: player.won, favorited: false,
+        });
+        byGame.get(result.gameId)!.refs.add(player.accountId);
+        increment(player);
+        changed.add(player.accountId);
+      }
+      for (const accountId of changed) prune(accountId);
     },
     async summary(accountId): Promise<GameStatsSummary> {
-      let totalGames = 0;
-      let totalWins = 0;
-      const alignments = new Map<Alignment, { games: number; wins: number }>();
-      const roles = new Map<RoleId, { role: RoleId; games: number; wins: number }>();
-      for (const game of byAccount.get(accountId)?.values() ?? []) {
-        totalGames += 1;
-        if (game.won) totalWins += 1;
-        const alignment = alignments.get(game.alignment) ?? { games: 0, wins: 0 };
-        alignments.set(game.alignment, {
-          games: alignment.games + 1,
-          wins: alignment.wins + (game.won ? 1 : 0),
-        });
-        const role = roles.get(game.role) ?? { role: game.role, games: 0, wins: 0 };
-        roles.set(game.role, { role: game.role, games: role.games + 1, wins: role.wins + (game.won ? 1 : 0) });
-      }
-      const byAlignment: { good?: GameStatsCount; evil?: GameStatsCount } = {};
-      const good = alignments.get('good');
-      const evil = alignments.get('evil');
-      if (good) byAlignment.good = good;
-      if (evil) byAlignment.evil = evil;
+      const account = totals.get(accountId);
+      const good: GameStatsCount | undefined = account && account.goodGames > 0
+        ? { games: account.goodGames, wins: account.goodWins } : undefined;
+      const evil: GameStatsCount | undefined = account && account.evilGames > 0
+        ? { games: account.evilGames, wins: account.evilWins } : undefined;
       return {
-        total: { games: totalGames, wins: totalWins },
-        byAlignment,
-        byRole: [...roles.values()],
+        total: { games: account?.games ?? 0, wins: account?.wins ?? 0 },
+        byAlignment: { ...(good ? { good } : {}), ...(evil ? { evil } : {}) },
+        byRole: account ? [...account.roles].map(([role, count]) => ({ role, ...count })) : [],
       };
+    },
+    async history(accountId): Promise<GameHistory> {
+      const entries = entriesOf(accountId);
+      return {
+        recent: entries.slice(0, MAX_RECENT_GAMES),
+        favorites: entries.filter(entry => entry.favorited),
+      };
+    },
+    async setFavorite(accountId, gameId, favorited): Promise<SetFavoriteResult> {
+      const account = byAccount.get(accountId);
+      const current = account?.get(gameId);
+      if (!current) return 'not-found';
+      if (current.favorited === favorited) return 'unchanged';
+      if (favorited) {
+        const count = [...(account?.values() ?? [])].filter(result => result.favorited).length;
+        if (count >= MAX_FAVORITE_GAMES) return 'limit-reached';
+      }
+      current.favorited = favorited;
+      if (!favorited) prune(accountId);
+      return 'updated';
     },
   };
 }

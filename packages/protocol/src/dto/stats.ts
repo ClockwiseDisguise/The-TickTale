@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { identifierSchema, timestampSchema } from '../schemas/common.js';
 
 export const gameAlignmentSchema = z.enum(['good', 'evil']);
 
@@ -21,7 +22,27 @@ export const accountStatsSchema = z.strictObject({
   byRole: z.array(roleStatsSchema),
 });
 
+/** 对局回顾的账号视角；不含其他玩家的私密日志或能力信息。 */
+export const gameHistoryEntrySchema = z.strictObject({
+  gameId: identifierSchema,
+  role: z.string().min(1).max(128),
+  alignment: gameAlignmentSchema,
+  won: z.boolean(),
+  endedAt: timestampSchema,
+  favorited: z.boolean(),
+});
+
+/** 数组长度由写入侧保证（最近窗口、收藏上限）；读取不因超限数据而校验失败。 */
+export const accountGamesResponseSchema = z.strictObject({
+  recent: z.array(gameHistoryEntrySchema),
+  favorites: z.array(gameHistoryEntrySchema),
+});
+
+export const gameFavoriteResponseSchema = z.strictObject({ ok: z.literal(true) });
+
 export type GameAlignmentDto = z.infer<typeof gameAlignmentSchema>;
 export type GameStatsCountDto = z.infer<typeof gameStatsCountSchema>;
 export type RoleStatsDto = z.infer<typeof roleStatsSchema>;
 export type AccountStatsDto = z.infer<typeof accountStatsSchema>;
+export type GameHistoryEntryDto = z.infer<typeof gameHistoryEntrySchema>;
+export type AccountGamesResponseDto = z.infer<typeof accountGamesResponseSchema>;

@@ -15,6 +15,11 @@ trap 'printf "\033[1;31m[deploy]\033[0m 失败于第 %s 行，退出码 %s\n" "$
 #   --keep-staging   保留临时解压目录
 #   -h, --help       显示帮助
 
+# 以部署用户（如 admin）直接运行，不要 sudo 整个脚本：
+# sudo 会丢失该用户的 PATH（找不到 pnpm），且会把 node_modules / 构建产物变成 root 所有。
+# 只有 restart/start 需要提权，脚本会自动加 sudo；可配置
+# admin ALL=(root) NOPASSWD: /usr/bin/systemctl restart ticktale, /usr/bin/systemctl start ticktale
+
 REPO_DIR="${TICKTALE_REPO_DIR:-/home/admin/ticktale}"
 WEB_DEPLOY_DIR="${TICKTALE_WEB_DIR:-/srv/ticktale/apps/web/dist}"
 # 备份放在仓库内（ubuntu 可写）；/srv/ticktale/apps/web 属于 root，不能在其下创建文件
@@ -25,7 +30,11 @@ PNPM="${PNPM:-pnpm}"
 # 服务进程由 systemd 管理，生产环境变量（HOST/PORT/CORS/Cookie 等）在单元文件里配置，
 # 本脚本不向其注入环境；PORT 仅用于部署后的本机健康检查。
 SERVICE="${TICKTALE_SERVICE:-ticktale}"
-SYSTEMCTL="${SYSTEMCTL:-systemctl}"
+if [[ -n "${SYSTEMCTL:-}" ]]; then
+  read -r -a SYSTEMCTL_CMD <<< "$SYSTEMCTL"
+else
+  SYSTEMCTL_CMD=(sudo systemctl)
+fi
 
 ZIP=""
 RESTART=1
@@ -58,6 +67,7 @@ done
 
 [[ -n "$ZIP" ]] || { usage; die "请提供仓库 zip 路径"; }
 [[ -f "$ZIP" ]] || die "找不到文件: $ZIP"
+[[ $EUID -ne 0 ]] || die "请用部署用户直接运行 ./deploy.sh，不要 sudo 整个脚本（root 的 PATH 找不到 pnpm，且产物会变成 root 所有）"
 [[ -d "$REPO_DIR" ]] || die "仓库目录不存在: $REPO_DIR"
 command -v unzip >/dev/null || die "缺少 unzip"
 command -v rsync >/dev/null || die "缺少 rsync"
@@ -171,11 +181,13 @@ fi
 
 restart_server() {
   log "重启服务 $SERVICE ..."
-  $SYSTEMCTL restart "$SERVICE" \
-    || die "无法重启 $SERVICE：请确认单元存在且有权限（无权限时用 sudo 运行本脚本）"
+  "${SYSTEMCTL_CMD[@]}" restart "$SERVICE" \
+    || die "无法重启 $SERVICE：请确认单元存在且有权限"
   local i
   for i in $(seq 1 60); do
-    if curl -fsS "http://127.0.0.1:$PORT/api/config" >/dev/null 2>&1; then
+    # is-active 只读，不需要提权；避免健康检查反复触发 sudo
+    if systemctl is-active --quiet "$SERVICE" \
+      && curl -fsS "http://127.0.0.1:$PORT/api/config" >/dev/null 2>&1; then
       log "后端健康检查通过 (http://127.0.0.1:$PORT)"
       return 0
     fi
@@ -189,7 +201,7 @@ restart_server() {
 if [[ "$RESTART" == 1 ]]; then
   on_signal() {
     printf '\033[1;31m[deploy]\033[0m 收到中断信号，部署中止，尝试恢复服务...\n' >&2
-    $SYSTEMCTL start "$SERVICE" 2>/dev/null || true
+    "${SYSTEMCTL_CMD[@]}" start "$SERVICE" 2>/dev/null || true
     exit 130
   }
   trap on_signal INT TERM HUP

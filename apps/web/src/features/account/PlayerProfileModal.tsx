@@ -43,7 +43,7 @@ export function PlayerProfileModal({ accountId, fallbackName, onClose }: {
       <h3>{state.profile.displayName}</h3>
       <p className="muted">@{state.profile.username}</p>
       <p className="player-profile__joined">加入钟楼于 {formatJoined(state.profile.createdAt)}</p>
-      {state.recordsHidden && <p className="muted">该玩家已隐藏对局记录</p>}
+      {state.recordsHidden && <p className="muted">该玩家未向你公开对局记录与统计</p>}
     </div>}
   </Modal>;
 }

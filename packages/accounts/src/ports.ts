@@ -1,5 +1,5 @@
 import type { AccountId } from '@ticktale/core';
-import type { Account, AccountRole, AccountStatus } from './account.js';
+import type { Account, AccountRole, AccountStatus, RecordsVisibility } from './account.js';
 import type { SessionRecord } from './session/session.js';
 
 /** 用户名冲突优先于邮箱冲突；撞 id 不在此列，属于生成器/存储故障。 */
@@ -52,9 +52,9 @@ export interface AccountRepository {
    */
   updateAvatar(id: AccountId, avatar: string): Promise<Account | undefined>;
   /**
-   * 原子地只更新 active 账号的主页可见性；语义与 updateDisplayName 相同。
+   * 原子地只更新 active 账号的战绩可见范围；语义与 updateDisplayName 相同。
    */
-  updateProfileHidden(id: AccountId, profileHidden: boolean): Promise<Account | undefined>;
+  updateRecordsVisibility(id: AccountId, visibility: RecordsVisibility): Promise<Account | undefined>;
   /**
    * 幂等地把账号置为 disabled，返回更新后的快照；不存在返回 undefined。
    * 只改状态，不覆盖其他字段，避免抹掉并发的资料写入。

@@ -5,7 +5,7 @@ const VERSION = protocol.PROTOCOL_VERSION;
 
 const profile = {
   id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, createdAt: 1000, profileHidden: false, role: 'user',
+  avatar: null, createdAt: 1000, recordsVisibility: 'public', role: 'user',
 };
 const room = {
   id: '123456', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storytellerId: 'account-1',
@@ -83,10 +83,13 @@ describe('account contracts', () => {
     expect(protocol.publicAccountProfileResponseSchema.parse({ visible: false })).toEqual({ visible: false });
     expect(protocol.publicAccountProfileResponseSchema.safeParse({ visible: true, profile: publicProfile }).success).toBe(false);
     expect(protocol.publicAccountProfileSchema.safeParse({ ...publicProfile, email: 'alice@gmail.com' }).success).toBe(false);
-    expect(protocol.publicAccountProfileSchema.safeParse({ ...publicProfile, profileHidden: true }).success).toBe(false);
+    expect(protocol.publicAccountProfileSchema.safeParse({ ...publicProfile, recordsVisibility: 'private' }).success).toBe(false);
     expect(protocol.publicAccountProfileSchema.safeParse({ ...publicProfile, role: 'admin' }).success).toBe(false);
-    expect(protocol.updateProfileHiddenRequestSchema.parse({ profileHidden: true })).toEqual({ profileHidden: true });
-    expect(protocol.updateProfileHiddenRequestSchema.safeParse({ profileHidden: true, targetId: 'victim' }).success).toBe(false);
+    for (const recordsVisibility of ['public', 'friends', 'private'] as const) {
+      expect(protocol.updateRecordsVisibilityRequestSchema.parse({ recordsVisibility })).toEqual({ recordsVisibility });
+    }
+    expect(protocol.updateRecordsVisibilityRequestSchema.safeParse({ recordsVisibility: 'everyone' }).success).toBe(false);
+    expect(protocol.updateRecordsVisibilityRequestSchema.safeParse({ recordsVisibility: 'private', targetId: 'victim' }).success).toBe(false);
   });
 });
 

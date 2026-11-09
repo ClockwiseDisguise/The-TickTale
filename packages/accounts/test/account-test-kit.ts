@@ -72,10 +72,10 @@ export function createAccountTestKit() {
       accountRows.set(id, updated);
       return { ...updated };
     },
-    async updateProfileHidden(id, profileHidden) {
+    async updateRecordsVisibility(id, visibility) {
       const record = accountRows.get(id);
       if (!record || record.status !== 'active') return undefined;
-      const updated = { ...record, profileHidden };
+      const updated = { ...record, recordsVisibility: visibility };
       accountRows.set(id, updated);
       return { ...updated };
     },
@@ -139,7 +139,7 @@ export function createAccountTestKit() {
         email: 'alice@gmail.com',
         displayName: '爱丽丝',
         avatar: null,
-        profileHidden: false,
+        recordsVisibility: 'public',
         passwordHash: 'unused-by-session-tests',
         status: 'active',
         role: 'user',

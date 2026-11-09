@@ -1,4 +1,4 @@
-export type { Account, AccountRole, AccountStatus } from './account.js';
+export type { Account, AccountRole, AccountStatus, RecordsVisibility } from './account.js';
 export type {
   AccountProfile, AdminAccountProfile, PublicAccountProfile, PublicProfileView,
 } from './profile.js';
@@ -37,8 +37,8 @@ export type {
 } from './friends/ports.js';
 export { createFriendsService, FRIEND_SEARCH_LIMIT } from './friends/friends-service.js';
 export type { FriendsService, FriendsServiceDeps } from './friends/friends-service.js';
-export { createGameStatsService } from './stats/game-stats.js';
+export { createGameStatsService, MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from './stats/game-stats.js';
 export type {
-  AccountStats, GamePlayerResult, GameResult, GameStatsCount, GameStatsRepository,
-  GameStatsService, GameStatsSummary,
+  AccountStats, GameHistory, GameHistoryEntry, GamePlayerResult, GameResult, GameStatsCount,
+  GameStatsRepository, GameStatsService, GameStatsSummary, SetFavoriteResult,
 } from './stats/game-stats.js';

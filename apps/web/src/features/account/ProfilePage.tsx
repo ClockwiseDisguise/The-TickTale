@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Camera, Check, EyeOff, FileClock, ImagePlus, LoaderCircle, Pencil, Shield, Trophy, UserRound } from 'lucide-react';
 import { MotionTabs, usePanelMotion } from '../../shared/motion';
 import { Avatar, EmptyState, Field, Modal } from '../../shared/ui';
-import type { RoomEntry, UserProfile } from '../../shared/types';
+import type { RecordsVisibility, RoomEntry, UserProfile } from '../../shared/types';
 import type { Notify } from './AuthForms';
 import { AVATAR_SIZE, encodeAvatar } from './avatarImage';
 import { maskEmail, validateAvatar, validateDisplayName } from './validation';
@@ -10,7 +10,7 @@ import { maskEmail, validateAvatar, validateDisplayName } from './validation';
 const formatDate = (time: number) => new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(time);
 
 export interface ProfileTransport {
-  updateProfile(profile: UserProfile, patch: { displayName?: string; avatar?: string; profileHidden?: boolean }): Promise<UserProfile>;
+  updateProfile(profile: UserProfile, patch: { displayName?: string; avatar?: string; recordsVisibility?: RecordsVisibility }): Promise<UserProfile>;
 }
 
 type ProfileTab = 'info' | 'history' | 'stats';
@@ -48,30 +48,49 @@ export function ProfilePage({ profile, transport, onUpdate, onHome, activeRoom, 
   </main>;
 }
 
+const VISIBILITY_OPTIONS = [
+  { value: 'public', label: '所有人' },
+  { value: 'friends', label: '仅好友' },
+  { value: 'private', label: '仅自己' },
+] as const;
+const VISIBILITY_DESCRIPTION: Record<RecordsVisibility, string> = {
+  public: '所有玩家都能查看你的对局回顾与胜率统计。',
+  friends: '只有你的好友能查看你的对局回顾与胜率统计。',
+  private: '对局回顾与胜率统计只有你自己能看到。',
+};
+const VISIBILITY_NOTICE: Record<RecordsVisibility, string> = {
+  public: '战绩与胜率已对所有人可见',
+  friends: '战绩与胜率仅好友可见',
+  private: '战绩与胜率仅自己可见',
+};
+
 function ProfilePrivacy({ profile, transport, onUpdate, notify }: {
   profile: UserProfile; transport: ProfileTransport; onUpdate: (profile: UserProfile) => void; notify: Notify;
 }) {
   const [busy, setBusy] = useState(false);
-  const hidden = profile.profileHidden === true;
-  async function toggle() {
-    if (busy) return;
+  const current = profile.recordsVisibility ?? 'public';
+  async function choose(next: RecordsVisibility) {
+    if (busy || next === current) return;
     setBusy(true);
     try {
-      const next = await transport.updateProfile(profile, { profileHidden: !hidden });
-      onUpdate(next);
-      notify(next.profileHidden ? '对局记录已隐藏' : '对局记录已公开', 'success');
+      const updated = await transport.updateProfile(profile, { recordsVisibility: next });
+      onUpdate(updated);
+      notify(VISIBILITY_NOTICE[next], 'success');
     } catch (failure) {
       notify(failure instanceof Error ? failure.message : '隐私设置保存失败，请稍后重试', 'error');
     } finally { setBusy(false); }
   }
   return <div className="profile-privacy">
     <div>
-      <span><EyeOff size={16} />对局记录</span>
-      <p className="muted">{hidden ? '其他玩家无法查看你的对局记录与统计；昵称、头像与基本信息不受影响。' : '其他玩家可以查看你的对局记录与统计。'}</p>
+      <span><EyeOff size={16} />战绩与胜率</span>
+      <p className="muted">{VISIBILITY_DESCRIPTION[current]}</p>
     </div>
-    <button type="button" className="table-avatar-switch" role="switch" aria-checked={hidden} aria-label="隐藏我的对局记录" disabled={busy} onClick={() => void toggle()}>
-      {busy ? <LoaderCircle className="spin" size={17} /> : <span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span>}
-    </button>
+    <div className="profile-visibility-options" role="radiogroup" aria-label="战绩与胜率可见范围">
+      {VISIBILITY_OPTIONS.map(option => <button key={option.value} type="button" role="radio"
+        aria-checked={current === option.value} disabled={busy} onClick={() => void choose(option.value)}>
+        {option.label}
+      </button>)}
+    </div>
   </div>;
 }
 

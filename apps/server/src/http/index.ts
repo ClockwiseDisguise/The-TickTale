@@ -1,16 +1,19 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { publicError, sameOrigin, type AccountEvent, type Application } from '@ticktale/communication';
-import type { AccountAdministrationService, AccountService, FriendsService, GameStatsService, SessionService } from '@ticktale/accounts';
+import type {
+  AccountAdministrationService, AccountService, FriendsService, GameStatsService, PublicProfileView, SessionService,
+} from '@ticktale/accounts';
 import { publicAccountProfile } from '@ticktale/accounts';
-import type { AccountId } from '@ticktale/core';
+import type { AccountId, GameId } from '@ticktale/core';
 import type { RoomAdministration } from '@ticktale/room';
 import {
   PROTOCOL_VERSION, activeRoomResponseSchema, publicConfigSchema, createRoomRequestSchema, joinRoomRequestSchema, roomRequestSchema, roomViewSchema, listRoomsResponseSchema, listRoomsRequestSchema,
   accountProfileSchema, captchaChallengeSchema, currentAccountResponseSchema, loginRequestSchema,
   loginResponseSchema, logoutResponseSchema, registerRequestSchema, registerResponseSchema,
   publicAccountProfileResponseSchema, updateAvatarRequestSchema, updateDisplayNameRequestSchema,
-  updateProfileHiddenRequestSchema, accountStatsSchema,
+  updateRecordsVisibilityRequestSchema, accountStatsSchema,
+  accountGamesResponseSchema, gameFavoriteResponseSchema,
   friendSearchRequestSchema, friendSearchResponseSchema, friendListResponseSchema, friendRequestListResponseSchema,
   friendRequestCountResponseSchema,
   sendFriendRequestSchema, sendFriendRequestResponseSchema, acceptFriendResponseSchema, friendRequestResolvedResponseSchema,
@@ -19,7 +22,7 @@ import {
 } from '@ticktale/protocol';
 import type {
   AccountEventDto, LoginRequest, RegisterRequest, UpdateAvatarRequest, UpdateDisplayNameRequest,
-  UpdateProfileHiddenRequest, FriendSearchRequest, SendFriendRequest, SendFriendInvitation,
+  UpdateRecordsVisibilityRequest, FriendSearchRequest, SendFriendRequest, SendFriendInvitation,
 } from '@ticktale/protocol';
 import type { CaptchaService } from '../captcha/captcha-service.js';
 import { renderCaptchaImage } from '../captcha/captcha-image.js';
@@ -62,6 +65,20 @@ export interface HttpDependencies extends HttpConfig {
   readonly publishAccountEvent?: (event: AccountEvent) => void;
   readonly captcha: CaptchaService;
   readonly logger?: Logger;
+}
+
+/**
+ * 战绩对当前查看者是否隐藏：本人恒可见；public 对所有人可见；
+ * friends 取决于双方关系；private 对他人一律隐藏。
+ */
+async function recordsHiddenFrom(
+  friends: FriendsService,
+  viewerId: AccountId,
+  target: PublicProfileView,
+): Promise<boolean> {
+  if (target.profile.id === viewerId || target.recordsVisibility === 'public') return false;
+  if (target.recordsVisibility === 'private') return true;
+  return !(await friends.areFriends(viewerId, target.profile.id));
 }
 
 /** 返回 Node 请求处理器；服务生命周期（listen/close）归宿主。 */
@@ -156,11 +173,33 @@ async function handle(
       const targetId = pathIdentifier(statsMatch[1]!) as AccountId;
       const target = await deps.accounts.getPublicProfile(targetId);
       if (!target) throw new HttpError(404, 'account-not-found', 'account not found');
-      // profileHidden 隐藏对局记录与统计；本人仍可查看自己的数据。
-      if (target.recordsHidden && target.profile.id !== viewer.id) {
+      // 统计与对局列表使用同一口径：本人恒可见，其余按可见范围与好友关系判定。
+      if (await recordsHiddenFrom(deps.friends, viewer.id, target)) {
         throw new HttpError(403, 'forbidden', 'stats are hidden');
       }
       sendJson(res, 200, accountStatsSchema.parse(await deps.gameStats.getStats(target.profile.id)));
+      return;
+    }
+
+    const gamesMatch = /^\/api\/accounts\/([^/]+)\/games$/.exec(path);
+    if (method === 'GET' && gamesMatch) {
+      const viewer = await authenticate(req, deps);
+      const targetId = pathIdentifier(gamesMatch[1]!) as AccountId;
+      const target = await deps.accounts.getPublicProfile(targetId);
+      if (!target) throw new HttpError(404, 'account-not-found', 'account not found');
+      if (await recordsHiddenFrom(deps.friends, viewer.id, target)) {
+        throw new HttpError(403, 'forbidden', 'games are hidden');
+      }
+      sendJson(res, 200, accountGamesResponseSchema.parse(await deps.gameStats.getHistory(target.profile.id)));
+      return;
+    }
+
+    const favoriteMatch = /^\/api\/accounts\/me\/games\/([^/]+)\/favorite$/.exec(path);
+    if (favoriteMatch && (method === 'PUT' || method === 'DELETE')) {
+      const profile = await authenticate(req, deps);
+      const gameId = pathIdentifier(favoriteMatch[1]!) as GameId;
+      await deps.gameStats.setFavorite(profile.id, gameId, method === 'PUT');
+      sendJson(res, 200, gameFavoriteResponseSchema.parse({ ok: true }));
       return;
     }
 
@@ -187,25 +226,29 @@ async function handle(
       return;
     }
 
-    if (method === 'PATCH' && path === '/api/accounts/me/profile-visibility') {
+    if (method === 'PATCH' && path === '/api/accounts/me/records-visibility') {
       const profile = await authenticate(req, deps);
-      const input = parseBody<UpdateProfileHiddenRequest>(
-        updateProfileHiddenRequestSchema,
+      const input = parseBody<UpdateRecordsVisibilityRequest>(
+        updateRecordsVisibilityRequestSchema,
         await readJsonBody(req, deps.bodyLimitBytes),
       );
-      const updated = await deps.accounts.updateProfileHidden(profile.id, input.profileHidden);
+      const updated = await deps.accounts.updateRecordsVisibility(profile.id, input.recordsVisibility);
       sendJson(res, 200, accountProfileSchema.parse(updated));
       return;
     }
 
     const publicProfileMatch = /^\/api\/accounts\/([^/]+)\/profile$/.exec(path);
     if (publicProfileMatch && method === 'GET') {
-      await authenticate(req, deps);
+      const viewer = await authenticate(req, deps);
       const targetId = pathIdentifier(publicProfileMatch[1]!) as AccountId;
       const profile = await deps.accounts.getPublicProfile(targetId);
-      sendJson(res, 200, publicAccountProfileResponseSchema.parse(
-        profile ? { visible: true, profile: profile.profile, recordsHidden: profile.recordsHidden } : { visible: false },
-      ));
+      sendJson(res, 200, publicAccountProfileResponseSchema.parse(profile
+        ? {
+          visible: true,
+          profile: profile.profile,
+          recordsHidden: await recordsHiddenFrom(deps.friends, viewer.id, profile),
+        }
+        : { visible: false }));
       return;
     }
 
@@ -425,12 +468,12 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
   const status = error instanceof HttpError ? error.status
     : ['unauthenticated', 'invalid-credentials', 'account-unavailable', 'session-replaced'].includes(safe.code) ? 401
     : ['forbidden', 'not-member', 'banned', 'registration-disabled'].includes(safe.code) ? 403
-    : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found'].includes(safe.code) ? 404
+    : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found', 'game-record-not-found'].includes(safe.code) ? 404
     : ['rate-limited', 'join-cooldown'].includes(safe.code) ? 429
     : ['username-taken', 'email-taken', 'version-conflict', 'game-busy', 'active-room',
       'already-friends', 'not-friends', 'friend-limit-reached', 'friend-request-exists',
       'friend-request-limit-reached', 'no-active-room', 'invitation-limit-reached',
-      'invitation-not-available'].includes(safe.code) ? 409
+      'invitation-not-available', 'favorite-limit-reached'].includes(safe.code) ? 409
     : safe.code === 'internal-error' ? 500 : 400;
   if (safe.retryAfterMs !== undefined) res.setHeader('Retry-After', String(Math.max(1, Math.ceil(safe.retryAfterMs / 1000))));
   if (status >= 500) logger.error('request failed', error);

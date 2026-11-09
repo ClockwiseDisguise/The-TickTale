@@ -1,6 +1,6 @@
 import type { AccountId } from '@ticktale/core';
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, pgTable, text, varchar } from 'drizzle-orm/pg-core';
+import { bigint, check, pgTable, text, varchar } from 'drizzle-orm/pg-core';
 
 /** 账号 id 是跨包词汇，不强绑 UUID 格式；唯一性仍由主键守住。 */
 export const accounts = pgTable('accounts', {
@@ -9,7 +9,7 @@ export const accounts = pgTable('accounts', {
   email: varchar('email', { length: 254 }).notNull().unique(),
   displayName: text('display_name').notNull(),
   avatar: text('avatar'),
-  profileHidden: boolean('profile_hidden').notNull().default(false),
+  recordsVisibility: text('records_visibility', { enum: ['public', 'friends', 'private'] }).notNull().default('public'),
   passwordHash: text('password_hash').notNull(),
   status: text('status', { enum: ['active', 'disabled'] }).notNull(),
   role: text('role', { enum: ['user', 'admin'] }).notNull().default('user'),
@@ -23,5 +23,6 @@ export const accounts = pgTable('accounts', {
   check('accounts_password_hash_nonempty', sql`length(${table.passwordHash}) > 0`),
   check('accounts_status_valid', sql`${table.status} in ('active', 'disabled')`),
   check('accounts_role_valid', sql`${table.role} in ('user', 'admin')`),
+  check('accounts_records_visibility_valid', sql`${table.recordsVisibility} in ('public', 'friends', 'private')`),
   check('accounts_created_at_safe', sql`${table.createdAt} between 0 and 9007199254740991`),
 ]);

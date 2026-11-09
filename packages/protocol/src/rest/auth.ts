@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { accountProfileSchema, avatarDataUrlSchema } from '../dto/account.js';
+import { accountProfileSchema, avatarDataUrlSchema, recordsVisibilitySchema } from '../dto/account.js';
 import { timestampSchema } from '../schemas/common.js';
 
 // 网络层负责类型、体积和字段白名单；用户名/昵称规范化与密码强度由 accounts 裁定。
@@ -20,7 +20,7 @@ export const loginRequestSchema = z.strictObject({
 });
 export const updateDisplayNameRequestSchema = z.strictObject({ displayName: displayNameInput });
 export const updateAvatarRequestSchema = z.strictObject({ avatar: avatarDataUrlSchema });
-export const updateProfileHiddenRequestSchema = z.strictObject({ profileHidden: z.boolean() });
+export const updateRecordsVisibilityRequestSchema = z.strictObject({ recordsVisibility: recordsVisibilitySchema });
 export const registerResponseSchema = accountProfileSchema;
 export const currentAccountResponseSchema = accountProfileSchema;
 /** 原始令牌由 HTTP 宿主写入安全 Cookie，JSON 响应只带资料与过期时间。 */
@@ -39,7 +39,7 @@ export type LoginResponse = z.infer<typeof loginResponseSchema>;
 export type CaptchaChallenge = z.infer<typeof captchaChallengeSchema>;
 export type UpdateDisplayNameRequest = z.infer<typeof updateDisplayNameRequestSchema>;
 export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>;
-export type UpdateProfileHiddenRequest = z.infer<typeof updateProfileHiddenRequestSchema>;
+export type UpdateRecordsVisibilityRequest = z.infer<typeof updateRecordsVisibilityRequestSchema>;
 
 export const publicConfigSchema = z.strictObject({ registrationEnabled: z.boolean() });
 export type PublicConfigDto = z.infer<typeof publicConfigSchema>;

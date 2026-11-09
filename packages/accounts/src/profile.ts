@@ -1,5 +1,5 @@
 import type { AccountId } from '@ticktale/core';
-import type { Account, AccountRole, AccountStatus } from './account.js';
+import type { Account, AccountRole, AccountStatus, RecordsVisibility } from './account.js';
 
 /** 可交给协议层的资料；协议 DTO 的最终形状仍由 protocol 定义。 */
 export interface AccountProfile {
@@ -9,7 +9,7 @@ export interface AccountProfile {
   readonly displayName: string;
   readonly avatar: string | null;
   readonly createdAt: number;
-  readonly profileHidden: boolean;
+  readonly recordsVisibility: RecordsVisibility;
   readonly role: AccountRole;
 }
 
@@ -27,10 +27,10 @@ export interface PublicAccountProfile {
   readonly createdAt: number;
 }
 
-/** 他人主页视图：基本信息始终返回；`recordsHidden` 只控制对局记录与统计。 */
+/** 他人主页视图：基本信息始终返回；可见范围只控制对局记录与统计。 */
 export interface PublicProfileView {
   readonly profile: PublicAccountProfile;
-  readonly recordsHidden: boolean;
+  readonly recordsVisibility: RecordsVisibility;
 }
 
 /** 显式挑字段，账号以后添敏感属性也不会跟着对象展开流出去。 */
@@ -42,7 +42,7 @@ export function accountProfile(account: Account): AccountProfile {
     displayName: account.displayName,
     avatar: account.avatar,
     createdAt: account.createdAt,
-    profileHidden: account.profileHidden,
+    recordsVisibility: account.recordsVisibility,
     role: account.role,
   };
 }

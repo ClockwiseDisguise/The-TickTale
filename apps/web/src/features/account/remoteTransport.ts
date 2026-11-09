@@ -2,7 +2,7 @@ import {
   accountProfileSchema, activeRoomResponseSchema, loginResponseSchema, publicAccountProfileResponseSchema,
   roomViewSchema, type AccountProfileDto, type PublicAccountProfileDto, type RoomViewDto,
 } from '@ticktale/protocol';
-import type { PublicPlayerProfile, PublicUserProfile, RoomEntry, UserProfile } from '../../shared/types';
+import type { PublicPlayerProfile, PublicUserProfile, RecordsVisibility, RoomEntry, UserProfile } from '../../shared/types';
 import { http, HttpFailure } from '../../shared/network';
 
 
@@ -26,7 +26,7 @@ export function remoteProfile(profile: AccountProfileDto): UserProfile {
   return {
     id: profile.id, username: profile.username, displayName: profile.displayName,
     email: profile.email, avatar: profile.avatar ?? undefined, createdAt: profile.createdAt,
-    profileHidden: profile.profileHidden, role: profile.role,
+    recordsVisibility: profile.recordsVisibility, role: profile.role,
   };
 }
 function publicProfile(profile: PublicAccountProfileDto): PublicUserProfile {
@@ -45,12 +45,12 @@ export async function remotePlayerProfile(accountId: string): Promise<PublicPlay
 export async function remoteCurrentProfile(silent = false): Promise<UserProfile> {
   return remoteProfile(accountProfileSchema.parse(await http('/auth/me', undefined, 'GET', !silent)));
 }
-export async function remoteUpdateProfile(profile: UserProfile, patch: { displayName?: string; avatar?: string; profileHidden?: boolean }): Promise<UserProfile> {
+export async function remoteUpdateProfile(profile: UserProfile, patch: { displayName?: string; avatar?: string; recordsVisibility?: RecordsVisibility }): Promise<UserProfile> {
   const updated = patch.avatar !== undefined
     ? await http('/accounts/me/avatar', { avatar: patch.avatar })
     : patch.displayName !== undefined
       ? await http('/accounts/me', { displayName: patch.displayName }, 'PATCH')
-      : await http('/accounts/me/profile-visibility', { profileHidden: patch.profileHidden }, 'PATCH');
+      : await http('/accounts/me/records-visibility', { recordsVisibility: patch.recordsVisibility }, 'PATCH');
   const next = remoteProfile(accountProfileSchema.parse(updated));
   if (next.id !== profile.id) throw new HttpFailure('登录账号已变化，请重新登录', 401);
   return next;

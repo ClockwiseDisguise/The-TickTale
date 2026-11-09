@@ -1,4 +1,9 @@
 import type { AccountId, Alignment, GameId, RoleId } from '@ticktale/core';
+import { AccountError } from '../errors.js';
+
+/** 每个账号按时间保留的最近对局数；收藏可额外留在这个窗口之外，但收藏本身另有上限。 */
+export const MAX_RECENT_GAMES = 20;
+export const MAX_FAVORITE_GAMES = 20;
 
 /** 一局中某个账号的最终身份与结果；由房间层在终局时提供。 */
 export interface GamePlayerResult {
@@ -35,18 +40,40 @@ export interface AccountStats {
   readonly byRole: readonly (GameStatsCount & { readonly role: RoleId })[];
 }
 
+/** 对局回顾中的一条账号视角记录；不含其他玩家的私密信息。 */
+export interface GameHistoryEntry {
+  readonly gameId: GameId;
+  readonly role: RoleId;
+  readonly alignment: Alignment;
+  readonly won: boolean;
+  readonly endedAt: number;
+  readonly favorited: boolean;
+}
+
+/** 最近窗口与会话收藏分开返回；同一局可能同时出现在两边。 */
+export interface GameHistory {
+  readonly recent: readonly GameHistoryEntry[];
+  readonly favorites: readonly GameHistoryEntry[];
+}
+
+export type SetFavoriteResult = 'updated' | 'unchanged' | 'not-found' | 'limit-reached';
+
 /**
- * 对局战绩账本：按 (accountId, gameId) 幂等写入，重复结束同一局不会重复计数。
- * 统计在读取时按阵营与角色聚合。
+ * 对局战绩账本：共享对局记录 + 账号引用。`(accountId, gameId)` 幂等，
+ * 重复结束同一局不会重复计数；最近窗口裁剪由仓库负责，累计统计单独保存。
  */
 export interface GameStatsRepository {
   record(result: GameResult): Promise<void>;
   summary(accountId: AccountId): Promise<GameStatsSummary>;
+  history(accountId: AccountId): Promise<GameHistory>;
+  setFavorite(accountId: AccountId, gameId: GameId, favorited: boolean): Promise<SetFavoriteResult>;
 }
 
 export interface GameStatsService {
   recordGame(result: GameResult): Promise<void>;
   getStats(accountId: AccountId): Promise<AccountStats>;
+  getHistory(accountId: AccountId): Promise<GameHistory>;
+  setFavorite(accountId: AccountId, gameId: GameId, favorited: boolean): Promise<void>;
 }
 
 /** 统计口径集中在账号包，仓库只负责存取与分组。 */
@@ -63,6 +90,12 @@ export function createGameStatsService(repository: GameStatsRepository): GameSta
         },
         byRole: [...summary.byRole].sort((left, right) => right.games - left.games || left.role.localeCompare(right.role)),
       };
+    },
+    getHistory: accountId => repository.history(accountId),
+    async setFavorite(accountId, gameId, favorited) {
+      const result = await repository.setFavorite(accountId, gameId, favorited);
+      if (result === 'not-found') throw new AccountError('game-record-not-found', 'game record not found');
+      if (result === 'limit-reached') throw new AccountError('favorite-limit-reached', 'favorite limit reached');
     },
   };
 }

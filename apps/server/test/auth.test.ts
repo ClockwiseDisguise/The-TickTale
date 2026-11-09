@@ -92,7 +92,7 @@ function sessionCookie(response: Response): string {
   return setCookie.split(';')[0]!;
 }
 
-interface AccountBody { id: string; username: string; email: string; displayName: string; avatar: string | null; profileHidden: boolean }
+interface AccountBody { id: string; username: string; email: string; displayName: string; avatar: string | null; recordsVisibility: 'public' | 'friends' | 'private' }
 interface ErrorBody { error: { code: string } }
 interface LoginBody { profile: AccountBody; expiresAt: number }
 
@@ -314,13 +314,18 @@ describe('account HTTP API', () => {
     expect((await read<AccountBody>(current)).avatar).toBe(PNG_AVATAR);
   });
 
-  it('shows a public profile to other accounts and hides only its match records on request', async () => {
+  it('shows a public profile to other accounts and scopes match records to everyone, friends or self', async () => {
     const server = await startServer();
     const alice = await read<AccountBody>(await register(server, 'alice'));
-    await register(server, 'bob');
+    const bob = await read<AccountBody>(await register(server, 'bob'));
     const bobCookie = sessionCookie(await submitLogin(server, 'bob', PASSWORD));
     const aliceCookie = sessionCookie(await submitLogin(server, 'alice', PASSWORD));
     const profilePath = `${server.base}/api/accounts/${alice.id}/profile`;
+    const setVisibility = (recordsVisibility: string) => fetch(`${server.base}/api/accounts/me/records-visibility`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie: aliceCookie },
+      body: JSON.stringify({ recordsVisibility }),
+    });
 
     const anonymous = await fetch(profilePath);
     expect(anonymous.status).toBe(401);
@@ -333,31 +338,36 @@ describe('account HTTP API', () => {
       profile: { id: alice.id, username: 'alice', displayName: '爱丽丝', avatar: null, createdAt: expect.any(Number) },
     });
 
-    const hidden = await fetch(`${server.base}/api/accounts/me/profile-visibility`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json', cookie: aliceCookie },
-      body: JSON.stringify({ profileHidden: true }),
-    });
+    const friendsOnly = await setVisibility('friends');
+    expect(friendsOnly.status).toBe(200);
+    expect((await read<AccountBody>(friendsOnly)).recordsVisibility).toBe('friends');
+    expect((await read<{ recordsHidden: boolean }>(await fetch(profilePath, { headers: { cookie: bobCookie } }))).recordsHidden).toBe(true);
+    const request = await server.services.friends.sendRequest(alice.id as AccountId, bob.id as AccountId);
+    await server.services.friends.acceptRequest(bob.id as AccountId, request.id);
+    expect((await read<{ recordsHidden: boolean }>(await fetch(profilePath, { headers: { cookie: bobCookie } }))).recordsHidden).toBe(false);
+
+    const hidden = await setVisibility('private');
     expect(hidden.status).toBe(200);
-    expect((await read<AccountBody>(hidden)).profileHidden).toBe(true);
+    expect((await read<AccountBody>(hidden)).recordsVisibility).toBe('private');
     expect(await read<{ visible: boolean; recordsHidden?: boolean; profile?: unknown }>(await fetch(profilePath, { headers: { cookie: bobCookie } })))
       .toMatchObject({
         visible: true, recordsHidden: true,
         profile: { id: alice.id, username: 'alice', displayName: '爱丽丝', avatar: null },
       });
     expect((await read<AccountBody>(await fetch(`${server.base}/api/auth/me`, { headers: { cookie: aliceCookie } }))))
-      .toMatchObject({ displayName: '爱丽丝', profileHidden: true });
+      .toMatchObject({ displayName: '爱丽丝', recordsVisibility: 'private' });
     expect(await read<{ visible: boolean }>(await fetch(`${server.base}/api/accounts/missing/profile`, { headers: { cookie: bobCookie } })))
       .toEqual({ visible: false });
     const malformed = await fetch(`${server.base}/api/accounts/%E0%A4%A/profile`, { headers: { cookie: bobCookie } });
     expect(malformed.status).toBe(400);
 
-    const extra = await fetch(`${server.base}/api/accounts/me/profile-visibility`, {
+    const extra = await fetch(`${server.base}/api/accounts/me/records-visibility`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json', cookie: aliceCookie },
-      body: JSON.stringify({ profileHidden: false, targetId: 'victim' }),
+      body: JSON.stringify({ recordsVisibility: 'public', targetId: 'victim' }),
     });
     expect(extra.status).toBe(400);
+    expect((await setVisibility('everyone')).status).toBe(400);
   });
 
   it('rejects unauthenticated, malformed and oversized avatar uploads', async () => {
@@ -417,10 +427,10 @@ describe('account HTTP API cross-origin access', () => {
     expect(health.headers.get('access-control-allow-origin')).toBe('http://127.0.0.1:5173');
   });
 
-  it('returns win rate stats by account id and hides them from other viewers', async () => {
+  it('returns win rate stats by account id and scopes them to everyone, friends or self', async () => {
     const server = await startServer();
     await register(server);
-    await register(server, 'bob');
+    const bob = await read<AccountBody>(await register(server, 'bob'));
     const login = await submitLogin(server, 'alice', PASSWORD);
     const cookie = sessionCookie(login);
     const profile = (await read<LoginBody>(login)).profile;
@@ -460,14 +470,20 @@ describe('account HTTP API cross-origin access', () => {
     expect(peer.status).toBe(200);
     expect(await read(peer)).toEqual(expected);
 
-    const hidden = await fetch(`${server.base}/api/accounts/me/profile-visibility`, {
+    const setVisibility = (recordsVisibility: string) => fetch(`${server.base}/api/accounts/me/records-visibility`, {
       method: 'PATCH',
       headers: { cookie, 'content-type': 'application/json' },
-      body: JSON.stringify({ profileHidden: true }),
+      body: JSON.stringify({ recordsVisibility }),
     });
-    expect(hidden.status).toBe(200);
-    expect((await fetch(`${server.base}/api/accounts/${profile.id}/stats`, { headers: { cookie: bobCookie } })).status).toBe(403);
-    expect((await fetch(`${server.base}/api/accounts/${profile.id}/stats`, { headers: { cookie } })).status).toBe(200);
+    const statsPath = `${server.base}/api/accounts/${profile.id}/stats`;
+    expect((await setVisibility('friends')).status).toBe(200);
+    expect((await fetch(statsPath, { headers: { cookie: bobCookie } })).status).toBe(403);
+    const request = await server.services.friends.sendRequest(profile.id as AccountId, bob.id as AccountId);
+    await server.services.friends.acceptRequest(bob.id as AccountId, request.id);
+    expect((await fetch(statsPath, { headers: { cookie: bobCookie } })).status).toBe(200);
+    expect((await setVisibility('private')).status).toBe(200);
+    expect((await fetch(statsPath, { headers: { cookie: bobCookie } })).status).toBe(403);
+    expect((await fetch(statsPath, { headers: { cookie } })).status).toBe(200);
 
     const missing = await fetch(`${server.base}/api/accounts/nobody/stats`, { headers: { cookie } });
     expect(missing.status).toBe(404);
@@ -476,6 +492,73 @@ describe('account HTTP API cross-origin access', () => {
     const malformed = await fetch(`${server.base}/api/accounts/%E0%A4%A/stats`, { headers: { cookie } });
     expect(malformed.status).toBe(400);
     expect((await read<ErrorBody>(malformed)).error.code).toBe('invalid-request');
+  });
+
+  it('serves recent games and favorites with the same visibility gate', async () => {
+    const server = await startServer();
+    await register(server);
+    await register(server, 'bob');
+    const login = await submitLogin(server, 'alice', PASSWORD);
+    const cookie = sessionCookie(login);
+    const profile = (await read<LoginBody>(login)).profile;
+    const bobCookie = sessionCookie(await submitLogin(server, 'bob', PASSWORD));
+
+    await server.services.gameStats.recordGame({
+      gameId: 'game-1' as GameId,
+      winner: 'good',
+      endedAt: 1_000,
+      players: [{ accountId: profile.id as AccountId, role: 'imp' as RoleId, alignment: 'evil', won: false }],
+    });
+
+    const list = await fetch(`${server.base}/api/accounts/${profile.id}/games`, { headers: { cookie } });
+    expect(list.status).toBe(200);
+    expect(await read(list)).toEqual({
+      recent: [{ gameId: 'game-1', role: 'imp', alignment: 'evil', won: false, endedAt: 1_000, favorited: false }],
+      favorites: [],
+    });
+
+    const favorite = (method: string, gameId: string) => fetch(
+      `${server.base}/api/accounts/me/games/${gameId}/favorite`, { method, headers: { cookie } },
+    );
+    expect((await favorite('PUT', 'game-1')).status).toBe(200);
+    const favorited = await read<{ recent: { favorited: boolean }[]; favorites: { gameId: string }[] }>(
+      await fetch(`${server.base}/api/accounts/${profile.id}/games`, { headers: { cookie } }),
+    );
+    expect(favorited.recent[0]!.favorited).toBe(true);
+    expect(favorited.favorites.map(entry => entry.gameId)).toEqual(['game-1']);
+    expect((await favorite('DELETE', 'game-1')).status).toBe(200);
+    expect((await read<{ favorites: unknown[] }>(await fetch(`${server.base}/api/accounts/${profile.id}/games`, { headers: { cookie } }))).favorites).toEqual([]);
+    expect((await favorite('PUT', 'missing')).status).toBe(404);
+
+    const peer = await fetch(`${server.base}/api/accounts/${profile.id}/games`, { headers: { cookie: bobCookie } });
+    expect(peer.status).toBe(200);
+    await fetch(`${server.base}/api/accounts/me/records-visibility`, {
+      method: 'PATCH',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ recordsVisibility: 'private' }),
+    });
+    expect((await fetch(`${server.base}/api/accounts/${profile.id}/games`, { headers: { cookie: bobCookie } })).status).toBe(403);
+    expect((await fetch(`${server.base}/api/accounts/${profile.id}/games`, { headers: { cookie } })).status).toBe(200);
+    expect((await fetch(`${server.base}/api/accounts/${profile.id}/games`)).status).toBe(401);
+
+    for (let index = 1; index <= 20; index += 1) {
+      await server.services.gameStats.recordGame({
+        gameId: `limit-${index}` as GameId,
+        winner: 'good',
+        endedAt: 2_000 + index,
+        players: [{ accountId: profile.id as AccountId, role: 'washerwoman' as RoleId, alignment: 'good', won: true }],
+      });
+      await server.services.gameStats.setFavorite(profile.id as AccountId, `limit-${index}` as GameId, true);
+    }
+    await server.services.gameStats.recordGame({
+      gameId: 'overflow' as GameId,
+      winner: 'good',
+      endedAt: 3_000,
+      players: [{ accountId: profile.id as AccountId, role: 'washerwoman' as RoleId, alignment: 'good', won: true }],
+    });
+    const overflow = await favorite('PUT', 'overflow');
+    expect(overflow.status).toBe(409);
+    expect((await read<ErrorBody>(overflow)).error.code).toBe('favorite-limit-reached');
   });
 
   it('requires authentication for profile reads and writes', async () => {

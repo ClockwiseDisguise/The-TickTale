@@ -5,7 +5,7 @@ import { createInMemoryAccountRepository, createInMemoryFriendRepository, create
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, profileHidden: false, passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
+  avatar: null, recordsVisibility: 'public', passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
 };
 
 describe('in-memory account repository', () => {
@@ -54,13 +54,13 @@ describe('in-memory account repository', () => {
     expect(await repository.updateDisplayName('missing' as AccountId, '昵称')).toBeUndefined();
   });
 
-  it('updates only the profile visibility of an active account', async () => {
+  it('updates only the records visibility of an active account', async () => {
     const repository = createInMemoryAccountRepository();
     await repository.insert(alice);
-    expect(await repository.updateProfileHidden(alice.id, true)).toEqual({ ...alice, profileHidden: true });
+    expect(await repository.updateRecordsVisibility(alice.id, 'private')).toEqual({ ...alice, recordsVisibility: 'private' });
     await repository.insert({ ...alice, id: 'account-2' as AccountId, username: 'bob', status: 'disabled' });
-    expect(await repository.updateProfileHidden('account-2' as AccountId, false)).toBeUndefined();
-    expect(await repository.updateProfileHidden('missing' as AccountId, true)).toBeUndefined();
+    expect(await repository.updateRecordsVisibility('account-2' as AccountId, 'public')).toBeUndefined();
+    expect(await repository.updateRecordsVisibility('missing' as AccountId, 'friends')).toBeUndefined();
   });
 
   it('updates only the avatar of an active account', async () => {
@@ -84,9 +84,9 @@ describe('in-memory account repository', () => {
 
   it('enables an account idempotently without touching other fields', async () => {
     const repository = createInMemoryAccountRepository();
-    await repository.insert({ ...alice, status: 'disabled', role: 'admin', profileHidden: true });
-    expect(await repository.enable(alice.id)).toEqual({ ...alice, status: 'active', role: 'admin', profileHidden: true });
-    expect(await repository.enable(alice.id)).toEqual({ ...alice, status: 'active', role: 'admin', profileHidden: true });
+    await repository.insert({ ...alice, status: 'disabled', role: 'admin', recordsVisibility: 'private' });
+    expect(await repository.enable(alice.id)).toEqual({ ...alice, status: 'active', role: 'admin', recordsVisibility: 'private' });
+    expect(await repository.enable(alice.id)).toEqual({ ...alice, status: 'active', role: 'admin', recordsVisibility: 'private' });
     expect(await repository.enable('missing' as AccountId)).toBeUndefined();
   });
 

@@ -37,26 +37,28 @@ it('shows a public profile without email, keeps basic info when records are hidd
   const { unmount } = render(<PlayerProfileModal accountId="p2" fallbackName="玩家2" onClose={() => {}} />);
   await screen.findByText('@player2');
   expect(screen.queryByText('player2@example.com')).toBeNull();
-  expect(screen.queryByText('该玩家已隐藏对局记录')).toBeNull();
+  expect(screen.queryByText('该玩家未向你公开对局记录与统计')).toBeNull();
   unmount();
 
   const privateView = render(<PlayerProfileModal accountId="private" fallbackName="私密玩家" onClose={() => {}} />);
   await screen.findByText('@private');
-  expect(screen.getByText('该玩家已隐藏对局记录')).toBeTruthy();
+  expect(screen.getByText('该玩家未向你公开对局记录与统计')).toBeTruthy();
   privateView.unmount();
 
   render(<PlayerProfileModal accountId="missing" fallbackName="隐身玩家" onClose={() => {}} />);
   await screen.findByText('暂时无法查看该玩家主页');
 });
 
-it('hides the own profile through the visibility switch', async () => {
+it('scopes the own records to everyone, friends or self', async () => {
   const onUpdate = vi.fn();
   const transport = {
-    updateProfile: vi.fn(async (_current: UserProfile, patch: { displayName?: string; avatar?: string; profileHidden?: boolean }): Promise<UserProfile> => ({ ...profile, ...patch })),
+    updateProfile: vi.fn(async (_current: UserProfile, patch: { displayName?: string; avatar?: string; recordsVisibility?: 'public' | 'friends' | 'private' }): Promise<UserProfile> => ({ ...profile, ...patch })),
   };
   render(<ProfilePage profile={profile} transport={transport} onUpdate={onUpdate} onHome={() => {}}
     activeRoom={null} onResume={() => {}} notify={() => {}} />);
-  fireEvent.click(screen.getByRole('switch', { name: '隐藏我的对局记录' }));
-  await waitFor(() => expect(transport.updateProfile).toHaveBeenCalledWith(profile, { profileHidden: true }));
-  expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ profileHidden: true }));
+  fireEvent.click(screen.getByRole('radio', { name: '仅好友' }));
+  await waitFor(() => expect(transport.updateProfile).toHaveBeenCalledWith(profile, { recordsVisibility: 'friends' }));
+  expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ recordsVisibility: 'friends' }));
+  fireEvent.click(screen.getByRole('radio', { name: '仅自己' }));
+  await waitFor(() => expect(transport.updateProfile).toHaveBeenCalledWith(profile, { recordsVisibility: 'private' }));
 });

@@ -4,7 +4,7 @@ import { validProfile } from '../src/shared/types';
 import type { RoomEntry } from '../src/shared/types';
 
 afterEach(() => vi.unstubAllGlobals());
-const profile = { id: 'demo-traveler', username: 'traveler', email: 'traveler@demo.invalid', displayName: '旅人', avatar: null, createdAt: 1, profileHidden: false, role: 'user' as const };
+const profile = { id: 'demo-traveler', username: 'traveler', email: 'traveler@demo.invalid', displayName: '旅人', avatar: null, createdAt: 1, recordsVisibility: 'public' as const, role: 'user' as const };
 const localProfile = { ...profile, avatar: undefined };
 const room = { id: '123456', title: '今夜', status: 'lobby', hostId: profile.id, storytellerId: profile.id, seatCount: 5, memberLimit: 12,
   spectatorVisibility: 'public', version: 0, createdAt: 1, updatedAt: 1, members: [{ accountId: profile.id, displayName: profile.displayName, seat: null, joinedAt: 1 }] };
@@ -79,10 +79,10 @@ it('loads another player profile and toggles the visibility of your own', async 
     if (path === '/api/accounts/missing-player/profile') {
       return new Response(JSON.stringify({ visible: false }));
     }
-    if (path === '/api/accounts/me/profile-visibility') {
+    if (path === '/api/accounts/me/records-visibility') {
       expect(init?.method).toBe('PATCH');
-      expect(JSON.parse(String(init?.body))).toEqual({ profileHidden: true });
-      return new Response(JSON.stringify({ ...profile, profileHidden: true }));
+      expect(JSON.parse(String(init?.body))).toEqual({ recordsVisibility: 'private' });
+      return new Response(JSON.stringify({ ...profile, recordsVisibility: 'private' }));
     }
     throw new Error(`Unexpected endpoint ${path}`);
   });
@@ -95,7 +95,7 @@ it('loads another player profile and toggles the visibility of your own', async 
     recordsHidden: true, profile: { id: 'private-player', displayName: '玩家密' },
   });
   expect(await remotePlayerProfile('missing-player')).toBeNull();
-  expect(await remoteUpdateProfile(localProfile, { profileHidden: true })).toMatchObject({ profileHidden: true });
+  expect(await remoteUpdateProfile(localProfile, { recordsVisibility: 'private' })).toMatchObject({ recordsVisibility: 'private' });
 });
 
 it('retains room-key cooldown codes and retry intervals',async()=>{vi.stubGlobal('fetch',vi.fn(async(path:string)=>path==='/api/auth/me'?new Response(JSON.stringify(profile)):new Response(JSON.stringify({error:{code:'join-cooldown',message:'请稍后再试',retryAfterMs:42000}}),{status:429})));await expect(joinRemoteRoom(localProfile,'123456','secret42')).rejects.toMatchObject({code:'join-cooldown',retryAfterMs:42000,status:429});});

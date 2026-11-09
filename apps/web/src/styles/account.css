@@ -168,6 +168,13 @@
 .profile-privacy > div > span { display: flex; align-items: center; gap: .5rem; color: var(--muted); }
 .profile-privacy p { margin: 6px 0 0; font-size: 0.8125rem; }
 .profile-privacy .table-avatar-switch { flex-shrink: 0; }
+.profile-privacy { flex-wrap: wrap; }
+.profile-visibility-options { display: inline-flex; flex-shrink: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.profile-visibility-options button { padding: 7px 12px; border: 0; background: transparent; color: var(--muted); font-size: 0.8125rem; cursor: pointer; }
+.profile-visibility-options button + button { border-left: 1px solid var(--line); }
+.profile-visibility-options button[aria-checked='true'] { background: color-mix(in srgb, var(--surface) 70%, var(--gold)); color: var(--gold-bright); }
+.profile-visibility-options button:not([aria-checked='true']):hover { color: var(--text); }
+.profile-visibility-options button:disabled { cursor: progress; }
 .player-profile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0 4px; text-align: center; }
 .player-profile h3 { margin: 6px 0 0; font-family: var(--font-display); font-size: 1.25rem; }
 .player-profile__joined { margin: 10px 0 0; color: var(--subtle); font-size: 0.8125rem; }

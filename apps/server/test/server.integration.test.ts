@@ -404,6 +404,8 @@ it('keeps an ended game finished when stats persistence fails', async () => {
     { gameStatsRepository: {
       record: async () => { throw new Error('stats storage offline'); },
       summary: async () => ({ total: { games: 0, wins: 0 }, byAlignment: {}, byRole: [] }),
+      history: async () => ({ recent: [], favorites: [] }),
+      setFavorite: async () => 'not-found' as const,
     } },
   );
   server.listen(0, '127.0.0.1'); await once(server, 'listening');

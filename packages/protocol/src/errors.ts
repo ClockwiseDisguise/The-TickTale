@@ -20,6 +20,7 @@ export const apiErrorCodeSchema = z.enum([
   'friend-request-limit-reached', 'friend-request-not-found',
   'no-active-room', 'invitation-not-found', 'invitation-limit-reached',
   'invitation-not-available',
+  'game-record-not-found', 'favorite-limit-reached',
 ]);
 export const apiErrorSchema = z.strictObject({ code: apiErrorCodeSchema, message: z.string().min(1).max(256), retryAfterMs: z.number().int().nonnegative().optional() });
 export const errorResponseSchema = z.strictObject({ error: apiErrorSchema });
