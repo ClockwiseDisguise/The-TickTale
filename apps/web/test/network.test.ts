@@ -20,6 +20,34 @@ class FakeSocket {
   open() { this.readyState = 1; this.onopen?.(); }
   message(value: unknown) { this.onmessage?.({ data: JSON.stringify(value) }); }
 }
+it('recovers a brief disconnect promptly but backs off repeated failed restores', async () => {
+  vi.useFakeTimers(); FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
+  const connection = new Connection('731204', vi.fn(), vi.fn(), vi.fn());
+  const first = FakeSocket.instances[0]!; first.open();
+  const read = JSON.parse(first.sent[0]!);
+  first.message({ version: PROTOCOL_VERSION, kind: 'response', requestId: read.requestId, ok: true, result: snapshot });
+  await Promise.resolve(); first.close();
+  await vi.advanceTimersByTimeAsync(250);
+  expect(FakeSocket.instances).toHaveLength(2);
+  const second = FakeSocket.instances[1]!; second.open(); second.close();
+  await vi.advanceTimersByTimeAsync(250);
+  expect(FakeSocket.instances).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(750);
+  expect(FakeSocket.instances).toHaveLength(3);
+  connection.dispose();
+});
+it('retries a transient restore failure instead of staying connected without room state', async () => {
+  vi.useFakeTimers(); FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
+  const errors = vi.fn();
+  const connection = new Connection('731204', vi.fn(), vi.fn(), errors);
+  const socket = FakeSocket.instances[0]!; socket.open();
+  const read = JSON.parse(socket.sent[0]!);
+  socket.message({ version: PROTOCOL_VERSION, kind: 'response', requestId: read.requestId, ok: false, error: { code: 'internal-error', message: '服务暂不可用' } });
+  await vi.advanceTimersByTimeAsync(250);
+  expect(errors).toHaveBeenCalledWith('服务暂不可用');
+  expect(FakeSocket.instances).toHaveLength(2);
+  connection.dispose();
+});
 it('confirms an authentication close with one request instead of reconnecting', async () => {
   vi.useFakeTimers(); FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
   const handler = vi.fn(); setUnauthorizedHandler(handler);

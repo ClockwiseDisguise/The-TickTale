@@ -140,7 +140,8 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'vote.set': await manager.setVote(id, aid, request.payload.voteId, request.payload.raised, request.payload.useDeadVote); return { accepted: true };
         case 'vote.advance': await manager.advanceVote(id, aid, request.payload.voteId); return { accepted: true };
       }
-      notify(result.id);
+      // RoomManager notifies after committed changes (including invitation joins).
+      // Broadcasting here again duplicates every lobby update for every connection.
       return roomViewSchema.parse(result);
     },
   };

@@ -81,7 +81,7 @@ export function AppHeader({ profile, onHome, onProfile, onLogout, onFriends }: {
   }, [menuOpen]);
   return <header className="app-header">
     <button type="button" className="brand" onClick={onHome} aria-label="The TickTale，返回大厅">
-      <img src="/icon.webp" width="40" height="40" alt="" />
+      <img src="/compact/icon.webp" width="40" height="40" alt="" />
       <span className="brand__wordmark">The TickTale</span>
       <span className="brand__divider" /><span className="brand__subtitle">血染钟楼</span>
     </button>

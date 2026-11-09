@@ -32,7 +32,7 @@ export function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
 function AuthFrame({ children, registration = false }: { children: ReactNode; registration?: boolean }) {
   return <main className={'auth-scene' + (registration ? ' auth-scene--register' : '')}>
     <aside className="auth-illustration" aria-label="血染钟楼的故事">
-      <a className="auth-brand" href="#login"><img src="/icon.webp" width="44" height="44" alt="" /><span>The TickTale</span></a>
+      <a className="auth-brand" href="#login"><img src="/compact/icon.webp" width="44" height="44" alt="" /><span>The TickTale</span></a>
       <img className="auth-tower" src="/art/clocktower-poster.webp" alt="暮色中洒满暖光的钟楼与拱廊" />
       <div className="auth-story"><h1>钟声响起，<br />故事从你开始。</h1><p>善意藏于谎言，真相隐于夜色。<br />在这座小镇，每一个声音都至关重要。</p><div className="auth-story__rule"><span />一场关于信任的游戏<span /></div></div>
       <span className="auth-edition">THE TICKTALE · 血染钟楼在线演绎</span>

@@ -224,7 +224,10 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     inFlight++; error = undefined;
     if (decisionId) submitted.add(decisionId);
     publish();
-    return connection!.request(request).then(result => { if (request.type === 'session.get') latest = result as SnapshotDto; }).catch(cause => {
+    const beforeRequest = latest;
+    return connection!.request(request).then(result => {
+      if (request.type === 'session.get' && latest === beforeRequest) receiveSnapshot(result as SnapshotDto);
+    }).catch(cause => {
       if (decisionId) submitted.delete(decisionId);
       error = cause instanceof Error ? cause.message : '操作失败，请核对最新状态后重试';
       throw cause;
@@ -345,8 +348,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     }
   }
 
-  function connect() {
-    connection = new Connection(room.id, next => {
+  function receiveSnapshot(next: SnapshotDto) {
     if (disposed) return;
     latest = next;
     const effectivePhase = next.game?.operation === 'enterNight' ? 'night' : next.game?.phase;
@@ -358,7 +360,10 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     for (const id of Object.keys(drafts.information)) if (!ids.has(id)) delete drafts.information[id];
     for (const id of Object.keys(drafts.bluffs)) if (!ids.has(id)) delete drafts.bluffs[id];
     publish();
-    }, status => { if (!disposed) { connectionState = status; publish(); } }, message => { error = message; publish(); }, reason => { dispose(); onRemoved(reason); });
+  }
+  function connect() {
+    connection = new Connection(room.id, receiveSnapshot,
+      status => { if (!disposed) { connectionState = status; publish(); } }, message => { error = message; publish(); }, reason => { dispose(); onRemoved(reason); });
   }
   const dispose = () => { if (disposed) return; disposed = true; connection?.dispose(); listeners.clear(); };
   return { getSnapshot: () => snapshot, dispatch, subscribe(listener) { listeners.add(listener); if (!connection && !disposed) connect(); return () => listeners.delete(listener); }, clear: dispose, dispose };

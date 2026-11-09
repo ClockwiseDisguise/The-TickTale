@@ -94,8 +94,11 @@ export async function remoteActiveRoom(profile: UserProfile): Promise<RoomEntry 
 }
 /** Cached room/profile fields are UI hints. Cookie and room membership authorize entry. */
 export async function checkRemoteRoom(room: RoomEntry): Promise<RoomEntry> {
-  const current = await authenticatedProfile(room.profile);
-  return roomEntry(roomViewSchema.parse(await http(`/rooms/${encodeURIComponent(room.id)}`)), current, room.mode === 'created' ? 'created' : 'joined');
+  const [current, view] = await Promise.all([
+    authenticatedProfile(room.profile),
+    http(`/rooms/${encodeURIComponent(room.id)}`),
+  ]);
+  return roomEntry(roomViewSchema.parse(view), current, room.mode === 'created' ? 'created' : 'joined');
 }
 
 export interface Captcha { id: string; image: string; expiresAt: number }

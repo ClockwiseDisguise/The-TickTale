@@ -82,7 +82,7 @@ export const ROLES: Role[] = [
 export const roleById = (id?: string) => ROLES.find(item => item.id === id);
 export const CATEGORY_NAMES: Record<Category, string> = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔' };
 export const SCRIPTS = [
-  { id: 'tb', name: '暗流涌动', icon: '/script-icon/Tb.webp', subtitle: '平静小镇下，暗流已经涌动。', roles: ROLES.slice(0, 22).map(r => r.id) },
-  { id: 'bmr', name: '黯月初升', icon: '/script-icon/Bmr.webp', subtitle: '死亡并非终点，也不总是事实。', roles: ROLES.slice(22, ROLES.findIndex(r => r.id === 'Clockmaker')).map(r => r.id) },
-  { id: 'snv', name: '梦殒春宵', icon: '/script-icon/Snv.webp', subtitle: '在迷梦与疯狂之间，寻找真相。', roles: ROLES.slice(ROLES.findIndex(r => r.id === 'Clockmaker')).map(r => r.id) },
+  { id: 'tb', name: '暗流涌动', icon: '/compact/script-icon/Tb.webp', subtitle: '平静小镇下，暗流已经涌动。', roles: ROLES.slice(0, 22).map(r => r.id) },
+  { id: 'bmr', name: '黯月初升', icon: '/compact/script-icon/Bmr.webp', subtitle: '死亡并非终点，也不总是事实。', roles: ROLES.slice(22, ROLES.findIndex(r => r.id === 'Clockmaker')).map(r => r.id) },
+  { id: 'snv', name: '梦殒春宵', icon: '/compact/script-icon/Snv.webp', subtitle: '在迷梦与疯狂之间，寻找真相。', roles: ROLES.slice(ROLES.findIndex(r => r.id === 'Clockmaker')).map(r => r.id) },
 ];

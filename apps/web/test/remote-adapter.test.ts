@@ -31,6 +31,18 @@ function start(player=false) {
 }
 function action(adapter: ReturnType<typeof start>) { const snapshot=adapter.getSnapshot(); return isStoryteller(snapshot)?snapshot.queue.find(item=>item.status==='active')!:snapshot.myAction!; }
 
+it('does not overwrite a pushed seat change with a late manual refresh response', async () => {
+  const adapter = start(); const initial = live(); initial.game = null; initial.room.status = 'lobby';
+  transport.receive(initial);
+  let resolve!: (snapshot: SnapshotDto) => void;
+  transport.request.mockReturnValueOnce(new Promise<SnapshotDto>(done => { resolve = done; }));
+  const pending = adapter.dispatch({ type: 'refresh' });
+  const updated = { ...initial, room: { ...initial.room, version: 2, members: initial.room.members.map(member => member.accountId === 'p1' ? { ...member, seat: null } : member) } };
+  transport.receive(updated);
+  resolve(initial); await pending;
+  expect(adapter.getSnapshot().roomMembers?.find(member => member.id === 'p1')?.seat).toBeNull();
+});
+
 it('uses backend combination candidates in the original information card and submits one answer', async()=>{
   const adapter=start();transport.receive(live([{}]));
   expect(adapter.getSnapshot().network?.busy).toBe(false);

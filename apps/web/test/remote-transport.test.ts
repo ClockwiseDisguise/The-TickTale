@@ -10,6 +10,18 @@ const room = { id: '123456', title: '今夜', status: 'lobby', hostId: profile.i
   spectatorVisibility: 'public', version: 0, createdAt: 1, updatedAt: 1, members: [{ accountId: profile.id, displayName: profile.displayName, seat: null, joinedAt: 1 }] };
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
+it('reads room membership without waiting for the profile round trip', async () => {
+  let release!: (response: Response) => void;
+  const profileResponse = new Promise<Response>(resolve => { release = resolve; });
+  const fetcher = vi.fn((path: string) => path === '/api/auth/me' ? profileResponse : Promise.resolve(new Response(JSON.stringify(room))));
+  vi.stubGlobal('fetch', fetcher);
+  const checked = checkRemoteRoom({ id: room.id, title: room.title, viewer: 'storyteller', mode: 'created', profile: localProfile });
+  const paths = fetcher.mock.calls.map(([path]) => path);
+  release(new Response(JSON.stringify(profile)));
+  expect(await checked).toMatchObject({ id: room.id, viewer: 'storyteller' });
+  expect(paths).toEqual(['/api/auth/me', '/api/rooms/123456']);
+});
+
 it('creates the original room entry through authenticated HTTP and sends the room key and explicit captcha credentials', async () => {
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/auth/login') { expect(JSON.parse(String(init?.body))).toMatchObject({ username: 'traveler', password: 'my explicit password', captchaId: 'challenge-1', captcha: 'ABCD' }); return new Response(JSON.stringify({ profile, expiresAt: Date.now() + 60000 })); }

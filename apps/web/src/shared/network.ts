@@ -61,16 +61,17 @@ export class Connection {
     this.sequence = -1;
     socket.onopen = () => {
       if (this.socket !== socket || this.disposed) return;
-      this.attempt = 0;
       void this.request({ type: 'session.get', payload: { roomId: this.roomId } }).then(result => {
         if (this.socket !== socket || this.disposed) return;
         // The full snapshot can also arrive as an event before this response.
         if (this.sequence < 0 && result && typeof result === 'object' && 'game' in result && 'room' in result) this.onSnapshot(result as SnapshotDto);
+        this.attempt = 0;
         this.onStatus('connected');
       }).catch(error => {
         if (this.disposed || this.socket !== socket) return;
         if (error instanceof RequestError && membershipEnded(error.code)) { this.onRemoved?.(removalReason(error.code)); this.dispose(); return; }
         this.onError(error instanceof Error ? error.message : '恢复房间失败');
+        socket.close(); // A failed restore must retry instead of remaining stuck in "connecting".
       });
     };
     socket.onmessage = event => {
@@ -123,7 +124,10 @@ export class Connection {
   }
   private scheduleRetry() {
     if (this.disposed) return;
-    this.retry = setTimeout(() => this.connect(), Math.min(1000 * 2 ** this.attempt++, 10_000));
+    // Recover transient drops promptly; sustained failures still back off to 10s.
+    const delay = this.attempt === 0 ? 200 : Math.min(1000 * 2 ** (this.attempt - 1), 10_000);
+    this.attempt++;
+    this.retry = setTimeout(() => this.connect(), delay);
   }
   request(request: Request): Promise<unknown> {
     const socket = this.socket;

@@ -11,6 +11,8 @@ export interface WebSocketOptions {
   readonly now?: () => number;
 }
 
+interface RoomSubscription { pending: number; confirmed: boolean }
+
 export function sameOrigin(request: IncomingMessage, allowedOrigins: readonly string[] = []): boolean {
   const origin = request.headers.origin;
   if (origin === undefined) return true; // non-browser clients carry no ambient browser authority
@@ -27,7 +29,7 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   const now = options.now ?? Date.now;
   const ttl = options.requestTtlMs ?? 10 * 60_000;
   const cache = new Map<string, { fingerprint: string; expires: number; response: Promise<unknown> }>();
-  const connections = new Set<{ socket: WebSocket; request: IncomingMessage; accountId: string; rooms: Set<string>; dirty: Set<string>; refreshing: boolean }>();
+  const connections = new Set<{ socket: WebSocket; request: IncomingMessage; accountId: string; rooms: Map<string, RoomSubscription>; dirty: Set<string>; refreshing: boolean }>();
   /** 建连鉴权已解析出账号；账号级推送先按它过滤，避免对全部连接做会话解析。 */
   const owners = new WeakMap<IncomingMessage, string>();
   const sequences = new Map<string, number>();
@@ -85,9 +87,9 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
           sequences.set(roomId, sequence);
           send(connection.socket, { version: PROTOCOL_VERSION, kind: 'event', type: 'session.updated', roomId, sequence, payload: snapshot });
         } catch (error) {
-          connection.rooms.delete(roomId);
           const code = publicError(error).code;
           if (code === 'not-member' || code === 'room-not-found' || code === 'room-closed') {
+            connection.rooms.delete(roomId);
             const sequence = (sequences.get(roomId) ?? 0) + 1;
             sequences.set(roomId, sequence);
             const reason = code === 'not-member' ? 'kicked' : 'closed';
@@ -139,7 +141,7 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   wss.on('connection', (socket, request) => {
     const accountId = owners.get(request);
     if (!accountId) { socket.close(1008, 'Authentication expired'); return; }
-    const connection = { socket, request, accountId, rooms: new Set<string>(), dirty: new Set<string>(), refreshing: false };
+    const connection = { socket, request, accountId, rooms: new Map<string, RoomSubscription>(), dirty: new Set<string>(), refreshing: false };
     connections.add(connection);
     let windowStart = now();
     let messages = 0;
@@ -161,15 +163,35 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
         if (parsed.data.kind === 'ack') return;
         const actor = await app.resolveSession(request.headers.cookie);
         if (!actor) { socket.close(1008, 'Authentication expired'); return; }
+        const subscriptionRoom = parsed.data.type === 'session.get' || parsed.data.type === 'room.get'
+          ? parsed.data.payload.roomId : undefined;
+        const subscription = subscriptionRoom
+          ? connection.rooms.get(subscriptionRoom) ?? { pending: 0, confirmed: false } : undefined;
+        // Subscribe before reading so changes during projection cannot fall into a gap.
+        // Both the read and every push independently enforce current membership.
+        if (subscriptionRoom && subscription) {
+          subscription.pending++;
+          connection.rooms.set(subscriptionRoom, subscription);
+        }
         const response = await perform(actor, parsed.data);
         send(socket, response);
-        if ((parsed.data.type === 'session.get' || parsed.data.type === 'room.get')
-          && typeof response === 'object' && response !== null && 'ok' in response && response.ok === true) {
-          // Re-authorize even on a cached request: an old membership must never resubscribe.
-          await app.snapshot(actor, parsed.data.payload.roomId);
-          connection.rooms.add(parsed.data.payload.roomId);
-          connection.dirty.add(parsed.data.payload.roomId);
-          void refresh(connection);
+        if (subscriptionRoom && subscription) {
+          subscription.pending--;
+          if (typeof response !== 'object' || response === null || !('ok' in response) || response.ok !== true) {
+            // Roll back only an unconfirmed subscription with no other reads in flight.
+            // An older failed read must not undo a concurrent successful one.
+            if (!subscription.confirmed && subscription.pending === 0 && connection.rooms.get(subscriptionRoom) === subscription) {
+              connection.rooms.delete(subscriptionRoom);
+              connection.dirty.delete(subscriptionRoom);
+            }
+          } else {
+            subscription.confirmed = true;
+            if (parsed.data.type === 'room.get') {
+              // session.get already returned the full snapshot; room.get still needs one.
+              connection.dirty.add(subscriptionRoom);
+              void refresh(connection);
+            }
+          }
         }
       })().catch(error => closeAuthentication(socket, error));
     });

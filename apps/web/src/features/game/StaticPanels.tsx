@@ -210,7 +210,7 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
       <RoleIcon role={role} /><span className="script-role__identity"><strong>{role.name}</strong><small>{CATEGORY_NAMES[role.category]}</small></span><span className="script-role__text">{role.text}</span>{selected && <Check size={18} />}
     </button>;
   };
-  return <div className="script-info"><div className="script-info__heading"><img src={`/script-icon/${script.id.charAt(0).toUpperCase()+script.id.slice(1)}.webp`} alt="" /><div><h2>{script.name}</h2><p>{`${script.minPlayers}–${script.maxPlayers} 人`}</p></div></div>
+  return <div className="script-info"><div className="script-info__heading"><img src={`/compact/script-icon/${script.id.charAt(0).toUpperCase()+script.id.slice(1)}.webp`} alt="" /><div><h2>{script.name}</h2><p>{`${script.minPlayers}–${script.maxPlayers} 人`}</p></div></div>
     {(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {
       const closed = collapsed.includes(category);
       const contentId = `${groupId}-${category}`;
