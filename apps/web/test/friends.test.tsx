@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { FriendsPage } from '../src/features/friends/FriendsPage';
 import { App } from '../src/app/App';
+import { AppHeader } from '../src/shared/ui';
 import { networkSnapshot, profile } from './fixtures/snapshots';
 
 const me = { id: profile.id, username: profile.username, displayName: profile.displayName, avatar: null, createdAt: 1 };
@@ -25,6 +26,7 @@ beforeEach(() => {
     const custom = routes(path, init); if (custom) return custom;
     if (path === '/api/friends') return response({ friends, total: friends.length, limit: 100 });
     if (path === '/api/friends/requests') return response({ incoming, outgoing, incomingLimit: 50, outgoingLimit: 20 });
+    if (path === '/api/friends/pending-count') return response({ requests: incoming.length, invitations: invitations.length });
     if (path === '/api/friends/invitations') return response({ incoming: invitations, outgoing: [], outgoingLimit: 10 });
     throw new Error(`Unexpected request: ${path}`);
   }));
@@ -146,17 +148,48 @@ it('restores the friends route after validating the login session', async () => 
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.stubGlobal('BroadcastChannel', undefined);
   history.replaceState({}, '', '#friends');
-  routes = path => path === '/api/auth/me' ? response({ ...profile, avatar: null }) : path === '/api/rooms/mine' ? response({ activeRoom: null }) : path === '/api/friends/requests/count' ? response({ incoming: 0 }) : undefined;
+  routes = path => path === '/api/auth/me' ? response({ ...profile, avatar: null }) : path === '/api/rooms/mine' ? response({ activeRoom: null }) : undefined;
   try {
     render(<App />);
     await screen.findByRole('heading', { name: '钟楼好友' });
     await screen.findByText('还没有好友');
     fireEvent.click(screen.getByRole('button', { name: '返回大厅' }));
     await screen.findByRole('button', { name: /开始游戏，/ });
-    fireEvent.click(screen.getByRole('button', { name: '好友' }));
+    fireEvent.click(screen.getByRole('button', { name: '钟楼旅人，个人菜单' }));
+    fireEvent.click(await screen.findByRole('button', { name: '好友' }));
     await screen.findByRole('heading', { name: '钟楼好友' });
     expect(location.hash).toBe('#friends');
   } finally { cleanup(); sessionStorage.clear(); history.replaceState({}, '', '/'); vi.restoreAllMocks(); }
+});
+
+it('counts room invitations alongside friend requests on the menu and marks the header', async () => {
+  incoming = [request];
+  invitations = [invitation];
+  const view = render(<AppHeader profile={profile} onHome={() => {}} onProfile={() => {}} onLogout={() => {}} onFriends={() => {}} />);
+  const trigger = await screen.findByRole('button', { name: '钟楼旅人，个人菜单，1 条好友申请，1 条对局邀请' });
+  expect(view.container.querySelector('.account-menu__dot')).not.toBeNull();
+  fireEvent.click(trigger);
+  const entry = await screen.findByRole('button', { name: '好友，1 条好友申请，1 条对局邀请' });
+  expect(within(entry).getByText('2')).toBeTruthy();
+});
+
+it('coalesces focus checkpoints but lets local changes refresh the badge', async () => {
+  const pendingCalls = () => calls.filter(call => call.path === '/api/friends/pending-count').length;
+  render(<AppHeader profile={profile} onHome={() => {}} onProfile={() => {}} onLogout={() => {}} onFriends={() => {}} />);
+  await waitFor(() => expect(pendingCalls()).toBe(1));
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+  try {
+    window.dispatchEvent(new Event('focus'));
+    await act(async () => {});
+    expect(pendingCalls()).toBe(1);
+    window.dispatchEvent(new Event('ticktale:friends-changed'));
+    await act(async () => {});
+    expect(pendingCalls()).toBe(2);
+    now.mockReturnValue(1_000_000 + 30_000);
+    window.dispatchEvent(new Event('focus'));
+    await act(async () => {});
+    expect(pendingCalls()).toBe(3);
+  } finally { now.mockRestore(); }
 });
 
 it('sends a room invitation to the selected friend without exposing the room key', async () => {

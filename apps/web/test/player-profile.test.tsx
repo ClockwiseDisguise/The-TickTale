@@ -23,6 +23,15 @@ it('opens the profile of another member from the room roster', () => {
   expect(view).toHaveBeenCalledWith(expect.objectContaining({ id: 'p2', name: '玩家2' }));
 });
 
+it('opens the friends page from the room roster to invite players', () => {
+  const invite = vi.fn();
+  render(<RoomMembersPanel snapshot={playerSnapshot()} canArrange={false} canKick={false} canDisband={false}
+    canLeave={false} busy={false} onArrange={() => {}} onUnseat={() => {}} onKick={() => {}}
+    onDisband={() => {}} onLeaveRoom={() => {}} onViewProfile={() => {}} onInvite={invite} />);
+  fireEvent.click(screen.getByRole('button', { name: '邀请好友入房' }));
+  expect(invite).toHaveBeenCalledTimes(1);
+});
+
 it('shows a public profile without email, keeps basic info when records are hidden, and falls back when unavailable', async () => {
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
     if (path === '/api/accounts/p2/profile') {

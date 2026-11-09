@@ -36,9 +36,10 @@
 .friends-loading { color: var(--muted); }
 .friends-load-error { padding: 16px; margin-bottom: 20px; border: 1px solid var(--danger); border-radius: 6px; color: var(--danger); }
 .friend-count { font-variant-numeric: tabular-nums; font-size: .8125rem; color: var(--gold-bright); }
-.app-header .friend-entry { padding: 8px 10px; min-height: 44px; flex-shrink: 0; white-space: nowrap; color: var(--ink); background: transparent; border-color: transparent; }
-.app-header .friend-entry:hover:not(:disabled) { color: var(--ink); background: var(--paper-soft); }
-.app-header .friend-entry .friend-count { color: var(--accent); }
+.account-menu__panel .friend-entry .friend-count { margin-left: auto; }
+.account-menu__avatar { position: relative; display: inline-flex; flex-shrink: 0; }
+.account-menu__dot { position: absolute; top: -1px; right: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px var(--paper); pointer-events: none; }
+.game-app[data-sky] .account-menu__dot { box-shadow: 0 0 0 2px var(--surface-soft); }
 @media (max-width: 767px) {
   .friends-heading { align-items: flex-start; margin: 16px 0 24px; }
   .friends-content { padding: 20px 16px; }
@@ -53,9 +54,6 @@
   .friend-row__actions .button { min-height: 44px; }
 }
 @media (max-width: 540px) {
-  .app-header__right:has(.friend-entry) { gap: 8px; }
-  .app-header .friend-entry { gap: 4px; padding: 8px 4px; }
-  .friend-entry > svg { display: none; }
   .friends-search { flex-wrap: wrap; }
   .friends-search .field { flex-basis: 100%; }
   .friends-search > button { width: 100%; }

@@ -73,6 +73,8 @@ export interface FriendInvitationService {
     created: boolean;
   }>;
   list(accountId: AccountId): Promise<InvitationList>;
+  /** 页头红点只需计数；与 list 使用同一可见性判断，避免把失效邀请算进去。 */
+  countIncoming(accountId: AccountId): Promise<number>;
   accept(invitee: AccountProfile, invitationId: string): Promise<{
     room: RoomView;
     invitationId: string;
@@ -202,6 +204,11 @@ export function createFriendInvitationService(deps: FriendInvitationServiceDeps)
         visible(pendingFor(accountId, 'from')),
       ]);
       return { incoming, outgoing, outgoingLimit: maxOutgoing };
+    },
+
+    async countIncoming(accountId) {
+      prune(deps.now());
+      return (await visible(pendingFor(accountId, 'to'))).length;
     },
 
     async accept(invitee, invitationId) {

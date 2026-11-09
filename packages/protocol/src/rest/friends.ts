@@ -30,9 +30,10 @@ export const friendRequestListResponseSchema = z.strictObject({
   outgoingLimit: z.number().int().positive(),
   incomingLimit: z.number().int().positive(),
 });
-/** 红点检查点只需计数；申请详情仍走 GET /api/friends/requests。 */
-export const friendRequestCountResponseSchema = z.strictObject({
-  incoming: z.number().int().nonnegative(),
+/** 红点检查点一次取两类计数；详情仍走各自的列表接口。 */
+export const friendPendingCountResponseSchema = z.strictObject({
+  requests: z.number().int().nonnegative(),
+  invitations: z.number().int().nonnegative(),
 });
 export const friendSearchResponseSchema = z.strictObject({
   results: z.array(friendSearchResultSchema).max(20),

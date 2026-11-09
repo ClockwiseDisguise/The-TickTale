@@ -56,26 +56,26 @@ const request: ClientRequest = {
 | GET | `/api/friends` | — | `{ friends, total, limit }`，`total` 与 `limit` 同口径，均按好友关系条数计；`friends` 只含仍有效账号的资料 |
 | GET | `/api/friends/search?q=&limit=` | `q` 1–32；`limit` 1–20 | `{ results: [{ profile, relation }] }`，`relation` 为 `none` / `friend` / `incoming` / `outgoing` |
 | GET | `/api/friends/requests` | — | `{ incoming, outgoing, outgoingLimit, incomingLimit }`；只含双方都仍有效账号的申请 |
-| GET | `/api/friends/requests/count` | — | `{ incoming: number }`；与列表同一口径 |
+| GET | `/api/friends/pending-count` | — | `{ requests, invitations }`；分别与申请列表、邀请列表同一口径 |
 | POST | `/api/friends/requests` | `{ accountId, message? }` | `201 { request }` |
 | POST | `/api/friends/requests/:id/accept` | — | `{ friend }` |
 | POST | `/api/friends/requests/:id/decline` | — | `{ ok: true }` |
 | DELETE | `/api/friends/requests/:id` | — | `{ ok: true }` |
 | DELETE | `/api/friends/:accountId` | — | `{ ok: true }` |
 
-`GET /api/friends/requests/count` 是给红点用的检查点：只返回待处理的**入站**申请数，不返回申请人资料或附言，但会批量读取申请人状态，只统计双方都 active 的申请——与 `GET /api/friends/requests` 的 `incoming` 完全同口径，停用账号的申请既不出现在列表也不计入红点。账号停用命令会直接删除其双向待处理申请，因此这些申请也不会继续占用 `incomingLimit` / `outgoingLimit` 名额。当前 `incomingLimit` 为 100、`outgoingLimit` 为 20，达到上限时发送返回 `409 friend-request-limit-reached`。常见错误码：`400` 参数错误或自我申请、`404 account-not-found`、`409 already-friends` / `friend-request-exists` / `friend-request-limit-reached`；接受时另有 `404 friend-request-not-found` 与 `409 friend-limit-reached`。
+`GET /api/friends/pending-count` 是给红点用的检查点：一次返回待处理的**入站**申请数与对局邀请数，不返回申请人资料、附言或房间信息。`requests` 会批量读取申请人状态，只统计双方都 active 的申请——与 `GET /api/friends/requests` 的 `incoming` 完全同口径，停用账号的申请既不出现在列表也不计入红点；`invitations` 只统计未过期、邀请人仍在可加入房间中的邀请，与邀请列表同口径。账号停用命令会直接删除其双向待处理申请，因此这些申请也不会继续占用 `incomingLimit` / `outgoingLimit` 名额。当前 `incomingLimit` 为 100、`outgoingLimit` 为 20，达到上限时发送返回 `409 friend-request-limit-reached`。常见错误码：`400` 参数错误或自我申请、`404 account-not-found`、`409 already-friends` / `friend-request-exists` / `friend-request-limit-reached`；接受时另有 `404 friend-request-not-found` 与 `409 friend-limit-reached`。
 
-对局邀请同在 `/api/friends/invitations`：`GET` 列表、`POST { accountId }` 新建、`POST /:id/accept|decline`、`DELETE /:id`；只有好友可邀请，邀请 10 分钟过期，重复邀请复用原记录且不重复推送。过期邀请在下次访问（列表或任意邀请操作）时被清除，不再返回，也不会产生 `invitation.resolved` 事件；对已过期的邀请执行接受或拒绝按 `404 invitation-not-found` 处理。`invitation.resolved` 的 `status` 只有 `accepted` / `declined` / `cancelled`。
+对局邀请同在 `/api/friends/invitations`：`GET` 列表、`POST { accountId }` 新建、`POST /:id/accept|decline`、`DELETE /:id`；只有好友可邀请，邀请 10 分钟过期，重复邀请复用原记录且不重复推送。邀请计数并入 `GET /api/friends/pending-count` 的 `invitations`，与列表共用可见性判断，只统计未过期、邀请人仍在可加入房间中的入站邀请。过期邀请在下次访问（列表、计数或任意邀请操作）时被清除，不再返回，也不会产生 `invitation.resolved` 事件；对已过期的邀请执行接受或拒绝按 `404 invitation-not-found` 处理。`invitation.resolved` 的 `status` 只有 `accepted` / `declined` / `cancelled`。
 
-账号级事件通过已有的 `/ws` 连接推送，不带 `roomId`，包括 `friend.requested`、`friend.request-resolved`、`friend.removed`、`invitation.received`、`invitation.resolved`。服务端按建连时解析的账号过滤连接，并在每次投递前复核 Cookie；离线期间不排队、不重放，恢复以 `GET /api/friends/requests` 或 `count` 的结果为准。
+账号级事件通过已有的 `/ws` 连接推送，不带 `roomId`，包括 `friend.requested`、`friend.request-resolved`、`friend.removed`、`invitation.received`、`invitation.resolved`。服务端按建连时解析的账号过滤连接，并在每次投递前复核 Cookie；离线期间不排队、不重放，恢复以 `GET /api/friends/requests`、`GET /api/friends/invitations` 或 `GET /api/friends/pending-count` 的结果为准。
 
-前端接入（暂未实现）按“非实时通知”契约：
+前端接入按“非实时通知”契约：
 
 - 好友搜索不做实时搜索：输入过程中不请求，只在用户显式提交（回车或点击搜索按钮）时用当前关键词请求一次；关键词未变时复用已有结果，不重复请求。
 - 不为好友通知单独保持账号级 WS，也不做后台轮询。
-- 只在自然检查点请求 `GET /api/friends/requests/count`：登录/应用启动后、从房间返回大厅时；可选的“标签页重新可见”刷新应节流到至少 60 秒一次。
-- 完整申请列表只在打开好友页时请求。
-- 房间内现有 WS 已经会收到 `friend.requested` 等账号事件，可直接更新红点或显示轻提示；重连后补一次 `count`。
+- 顶栏只在挂载、窗口重新聚焦（距上次检查不足 30 秒时跳过）及本窗口 `ticktale:friends-changed` 时请求 `GET /api/friends/pending-count`；本窗口写入发出的事件不受间隔限制。只保留组合红点与入口合计，不额外缓存详情。
+- 完整申请与邀请列表只在打开好友页时请求。
+- 房间内现有 WS 的账号级事件不在前端处理，新邀请与好友申请一样等待上述检查点。
 - 不要把待处理计数塞进房间快照，避免每次快照都触发一次计数查询。
 
 ## 战绩与胜率接口

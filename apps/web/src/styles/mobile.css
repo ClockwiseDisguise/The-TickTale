@@ -22,7 +22,6 @@
   .app-header__right { gap: 6px; }
   .account-menu__trigger { min-height: 44px; gap: 3px; }
   .account-menu__trigger .avatar { max-width: 28px; max-height: 28px; }
-  .friend-entry { min-width: 44px; padding-inline: 8px; }
   .account-menu__panel { max-height: 80dvh; overflow-y: auto; overscroll-behavior: auto; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .button { min-height: 44px; padding: 8px 12px; font-size: .875rem; }
   input:not([type='range']), textarea, select { font-size: 16px; }

@@ -191,6 +191,11 @@
 .game-panel-body>.game-panel-body{
   padding:0
 }
+.member-roster__heading{
+  flex-wrap:wrap;
+  gap:12px;
+  margin-bottom:0
+}
 .member-roster{
   list-style:none;
   display:flex;

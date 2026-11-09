@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, RefObject } from 'react';
-import { Armchair, Check, ChevronDown, CircleHelp, Settings2, UserRound, WifiOff, X } from 'lucide-react';
+import { Armchair, Check, ChevronDown, CircleHelp, Settings2, UserPlus, UserRound, WifiOff, X } from 'lucide-react';
 import { CATEGORY_NAMES, roleById } from './catalog';
 import type { Role } from './catalog';
 import type { Category } from './model';
@@ -66,16 +66,20 @@ export function StaticSummary({ snapshot, tab }: { snapshot: RoomSnapshot; tab: 
     ];
   return <dl className="game-panel-summary" aria-label={tab === 'script' ? '剧本人数配置' : tab === 'members' ? '房间成员概况' : '对局人数概况'}>{metrics.map(metric => <div key={metric.label}><dt title={metric.title}>{metric.label}</dt><dd>{metric.value}</dd></div>)}</dl>;
 }
-export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile }: {
+export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite }: {
   snapshot: RoomSnapshot; canArrange: boolean; canKick: boolean; canDisband: boolean; canLeave: boolean; busy: boolean;
   onArrange(member: RoomMember): void; onUnseat(member: RoomMember): void; onKick(member: RoomMember): void; onDisband(): void; onLeaveRoom(): void;
-  onViewProfile(member: RoomMember): void;
+  onViewProfile(member: RoomMember): void; onInvite?(): void;
 }) {
   const members = [...roomMembersOf(snapshot)].sort((a, b) => a.seat === null ? b.seat === null ? 0 : -1 : b.seat === null ? 1 : a.seat - b.seat);
-  if (!members.length) return <div className="game-panel-body"><div className="game-empty"><UserRound size={36} /><h3>房间里还没有成员</h3><p>成员加入后会显示在这里。</p></div></div>;
+  const heading = <div className="section-heading member-roster__heading">
+    <p className="muted">{canArrange || canKick ? '说书人可安排成员入座或移出座位，房主可将成员移出房间。' : '房间内的全部成员。'}</p>
+    {onInvite && <button type="button" className="button button--secondary" onClick={onInvite}><UserPlus size={16} />邀请好友入房</button>}
+  </div>;
+  if (!members.length) return <div className="game-panel-body"><div className="game-stack">{heading}<div className="game-empty"><UserRound size={36} /><h3>房间里还没有成员</h3><p>成员加入后会显示在这里。</p></div></div></div>;
   const interactive = canArrange || canKick;
   return <div className="game-panel-body"><div className="game-stack">
-    <p className="muted">{interactive ? '说书人可安排成员入座或移出座位，房主可将成员移出房间。' : '房间内的全部成员。'}</p>
+    {heading}
     <ul className="member-roster">
       {members.map(member => {
         const canSeat = canArrange && !member.storyteller;

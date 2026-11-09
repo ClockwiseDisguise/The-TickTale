@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ChevronDown, LogOut, Shield, UserRound, X } from 'lucide-react';
 import type { UserProfile } from './types';
 import { FriendEntry } from '../features/friends/FriendEntry';
+import { pendingSummary, useFriendNotifications } from '../features/friends/useFriendNotifications';
 
 export function Field({ label, error, hint, children }: {
   label: string; error?: string; hint?: string; children: ReactNode;
@@ -67,6 +68,9 @@ export function AppHeader({ profile, onHome, onProfile, onLogout, onFriends, onA
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+  const counts = useFriendNotifications(!!profile && !!onFriends);
+  const pendingCount = counts.requests + counts.invitations;
+  const pendingLabel = pendingSummary(counts);
   useEffect(() => {
     if (!menuOpen) return;
     const outside = (event: PointerEvent) => {
@@ -87,15 +91,19 @@ export function AppHeader({ profile, onHome, onProfile, onLogout, onFriends, onA
     </button>
     <div className="app-header__right">
       <span className="header-note">每个故事，都有另一面。</span>
-      {profile && onFriends && <FriendEntry key={profile.id} onOpen={onFriends} />}
       {profile && <div className="account-menu" ref={menuRef}>
         <button ref={triggerRef} type="button" className="account-menu__trigger" onClick={() => setMenuOpen(!menuOpen)}
-          aria-expanded={menuOpen} aria-controls={menuId} aria-label={`${profile.displayName}，个人菜单`}>
-          <Avatar profile={profile} /><span className="account-menu__name" title={profile.displayName}>{profile.displayName}</span>
+          aria-expanded={menuOpen} aria-controls={menuId} aria-label={`${profile.displayName}，个人菜单${pendingLabel ? `，${pendingLabel}` : ''}`}>
+          <span className="account-menu__avatar">
+            <Avatar profile={profile} />
+            {pendingCount > 0 && <span className="account-menu__dot" aria-hidden="true" />}
+          </span>
+          <span className="account-menu__name" title={profile.displayName}>{profile.displayName}</span>
           <ChevronDown size={15} aria-hidden="true" />
         </button>
         {menuOpen && <div id={menuId} className="account-menu__panel">
           <p className="account-menu__label" title={profile.displayName}>{profile.displayName}</p>
+          {onFriends && <FriendEntry key={profile.id} counts={counts} onOpen={() => { setMenuOpen(false); onFriends(); }} />}
           <button type="button" onClick={() => { setMenuOpen(false); onProfile(); }}><UserRound size={17} />个人主页</button>
           {profile.role === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); if (onAdmin) onAdmin(); else location.hash = 'admin'; }}><Shield size={17} />后台管理</button>}
           <button type="button" onClick={() => { setMenuOpen(false); onLogout(); }}><LogOut size={17} />登出</button>

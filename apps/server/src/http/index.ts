@@ -15,10 +15,9 @@ import {
   updateRecordsVisibilityRequestSchema, accountStatsSchema,
   accountGamesResponseSchema, gameFavoriteResponseSchema,
   friendSearchRequestSchema, friendSearchResponseSchema, friendListResponseSchema, friendRequestListResponseSchema,
-  friendRequestCountResponseSchema,
   sendFriendRequestSchema, sendFriendRequestResponseSchema, acceptFriendResponseSchema, friendRequestResolvedResponseSchema,
   removeFriendResponseSchema, sendFriendInvitationSchema, friendInvitationResponseSchema, friendInvitationListResponseSchema,
-  friendInvitationResolvedResponseSchema, acceptFriendInvitationResponseSchema,
+  friendPendingCountResponseSchema, friendInvitationResolvedResponseSchema, acceptFriendInvitationResponseSchema,
 } from '@ticktale/protocol';
 import type {
   AccountEventDto, LoginRequest, RegisterRequest, UpdateAvatarRequest, UpdateDisplayNameRequest,
@@ -316,10 +315,12 @@ async function handle(
         return;
       }
 
-      if (path === '/api/friends/requests/count' && method === 'GET') {
-        sendJson(res, 200, friendRequestCountResponseSchema.parse({
-          incoming: await deps.friends.countIncomingRequests(actor.id),
-        }));
+      if (path === '/api/friends/pending-count' && method === 'GET') {
+        const [requests, invitations] = await Promise.all([
+          deps.friends.countIncomingRequests(actor.id),
+          deps.invitations ? deps.invitations.countIncoming(actor.id) : 0,
+        ]);
+        sendJson(res, 200, friendPendingCountResponseSchema.parse({ requests, invitations }));
         return;
       }
 

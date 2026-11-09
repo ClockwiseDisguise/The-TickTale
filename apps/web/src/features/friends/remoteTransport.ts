@@ -1,7 +1,7 @@
 import {
   acceptFriendInvitationResponseSchema, acceptFriendResponseSchema, friendInvitationListResponseSchema,
   friendInvitationResolvedResponseSchema, friendInvitationResponseSchema, friendListResponseSchema,
-  friendRequestCountResponseSchema, friendRequestListResponseSchema, friendRequestResolvedResponseSchema,
+  friendPendingCountResponseSchema, friendRequestListResponseSchema, friendRequestResolvedResponseSchema,
   friendSearchResponseSchema, removeFriendResponseSchema, sendFriendRequestResponseSchema,
 } from '@ticktale/protocol';
 import { http } from '../../shared/network';
@@ -11,7 +11,7 @@ export const friendsChanged = () => window.dispatchEvent(new Event('ticktale:fri
 export const friendsApi = {
   list: async () => friendListResponseSchema.parse(await http('/friends')),
   requests: async () => friendRequestListResponseSchema.parse(await http('/friends/requests')),
-  count: async () => friendRequestCountResponseSchema.parse(await http('/friends/requests/count')),
+  pendingCount: async () => friendPendingCountResponseSchema.parse(await http('/friends/pending-count')),
   search: async (query: string) => friendSearchResponseSchema.parse(await http(`/friends/search?q=${id(query)}`)),
   send: async (accountId: string, message: string) => sendFriendRequestResponseSchema.parse(await http('/friends/requests', { accountId, ...(message ? { message } : {}) })),
   accept: async (requestId: string) => acceptFriendResponseSchema.parse(await http(`/friends/requests/${id(requestId)}/accept`, {})),

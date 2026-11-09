@@ -112,12 +112,12 @@ describe('friend HTTP API and account events', () => {
     expect((await call(traveler, 'POST', '/api/friends/requests', { accountId: player.id })).status).toBe(409);
     expect((await call(player, 'POST', '/api/friends/requests', { accountId: traveler.id })).status).toBe(409);
     expect((await call(player, 'GET', '/api/friends/requests')).body.incoming).toHaveLength(1);
-    expect((await call(player, 'GET', '/api/friends/requests/count')).body).toEqual({ incoming: 1 });
-    expect((await call(traveler, 'GET', '/api/friends/requests/count')).body).toEqual({ incoming: 0 });
+    expect((await call(player, 'GET', '/api/friends/pending-count')).body).toEqual({ requests: 1, invitations: 0 });
+    expect((await call(traveler, 'GET', '/api/friends/pending-count')).body).toEqual({ requests: 0, invitations: 0 });
 
     const accepted = await call(player, 'POST', `/api/friends/requests/${request.id}/accept`);
     expect(accepted.status).toBe(200);
-    expect((await call(player, 'GET', '/api/friends/requests/count')).body).toEqual({ incoming: 0 });
+    expect((await call(player, 'GET', '/api/friends/pending-count')).body).toEqual({ requests: 0, invitations: 0 });
     expect(accepted.body.friend).toMatchObject({ profile: { id: traveler.id } });
     const resolvedForRequester = await traveler.events.wait('friend.request-resolved', (message) =>
       (message.payload.requestId as string) === request.id);
@@ -142,13 +142,13 @@ describe('friend HTTP API and account events', () => {
     const player = await login('player1');
 
     expect((await call(traveler, 'POST', '/api/friends/requests', { accountId: player.id })).status).toBe(201);
-    expect((await call(player, 'GET', '/api/friends/requests/count')).body).toEqual({ incoming: 1 });
+    expect((await call(player, 'GET', '/api/friends/pending-count')).body).toEqual({ requests: 1, invitations: 0 });
 
     await server.services.administration.disable(traveler.id as AccountId);
 
     const list = await call(player, 'GET', '/api/friends/requests');
     expect(list.body.incoming).toEqual([]);
-    expect((await call(player, 'GET', '/api/friends/requests/count')).body).toEqual({ incoming: 0 });
+    expect((await call(player, 'GET', '/api/friends/pending-count')).body).toEqual({ requests: 0, invitations: 0 });
     expect((await call(traveler, 'GET', '/api/auth/me')).status).toBe(401);
   });
 
@@ -212,8 +212,11 @@ describe('friend HTTP API and account events', () => {
 
     const list = await call(player, 'GET', '/api/friends/invitations');
     expect((list.body.incoming as unknown[])).toHaveLength(1);
+    expect((await call(player, 'GET', '/api/friends/pending-count')).body).toEqual({ requests: 0, invitations: 1 });
+    expect((await call(traveler, 'GET', '/api/friends/pending-count')).body).toEqual({ requests: 0, invitations: 0 });
 
     const accepted = await call(player, 'POST', `/api/friends/invitations/${invitation.id}/accept`);
+    expect((await call(player, 'GET', '/api/friends/pending-count')).body).toEqual({ requests: 0, invitations: 0 });
     expect(accepted.status).toBe(200);
     const room = accepted.body.room as { members: Array<{ accountId: string }> };
     expect(room.members.map((member) => member.accountId)).toContain(player.id);
