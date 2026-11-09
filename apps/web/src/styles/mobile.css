@@ -77,8 +77,11 @@
   .table-status > .game-clock > strong { font-size: 1.125rem; }
   .table-status > .game-clock > span { font-size: .6875rem; }
   .seat-ring-viewport { height: clamp(300px, 90vw, 460px); }
+  /* The layout controls need more width than a short room title provides. */
+  .room-heading .table-config__popover { left: 0; right: auto; max-width: calc(100vw - 16px); white-space: normal; }
+  .table-config__row { flex-wrap: wrap; gap: 4px 16px; }
   .table-config__layout { display: flex; }
-  .seat-view-switch { display: flex; align-items: center; gap: 4px; font-size: .75rem; }
+  .seat-view-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: .75rem; }
   .seat-view-switch button { min-height: 44px; padding: 6px 10px; border: 0; border-radius: 4px; color: var(--muted); background: transparent; }
   .seat-view-switch button[aria-pressed='true'] { color: var(--gold); background: var(--surface-soft); }
   .seat-list-nomination { display: block; font-size: .8125rem; color: var(--gold); margin-block: 6px; }
