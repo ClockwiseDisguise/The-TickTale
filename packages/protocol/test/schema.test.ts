@@ -259,6 +259,12 @@ describe('admin contracts', () => {
     expect(protocol.adminAccountListResponseSchema.parse(page)).toEqual(page);
     expect(protocol.updateAccountStatusRequestSchema.parse({ status: 'active' })).toEqual({ status: 'active' });
     expect(protocol.updateAccountStatusRequestSchema.safeParse({ status: 'active', actorId: 'account-9' }).success).toBe(false);
+    expect(protocol.updateAccountEmailRequestSchema.parse({ email: 'a@qq.com' })).toEqual({ email: 'a@qq.com' });
+    expect(protocol.updateAccountEmailRequestSchema.safeParse({ email: '' }).success).toBe(false);
+    expect(protocol.updateAccountEmailRequestSchema.safeParse({ email: 'a@qq.com', actorId: 'account-9' }).success).toBe(false);
+    expect(protocol.resetAccountPasswordRequestSchema.parse({ password: 'a long passphrase' })).toEqual({ password: 'a long passphrase' });
+    expect(protocol.resetAccountPasswordRequestSchema.safeParse({ password: '' }).success).toBe(false);
+    expect(protocol.resetAccountPasswordRequestSchema.safeParse({ password: 'x', targetId: 'account-9' }).success).toBe(false);
     expect(protocol.adminAccountResponseSchema.parse({ account })).toEqual({ account });
   });
 

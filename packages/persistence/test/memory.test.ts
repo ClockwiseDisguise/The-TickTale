@@ -74,6 +74,43 @@ describe('in-memory account repository', () => {
     expect(await repository.updateAvatar('missing' as AccountId, avatar, avatarVersion)).toBeUndefined();
   });
 
+  it('updates the email atomically and keeps the unique index consistent', async () => {
+    const repository = createInMemoryAccountRepository();
+    await repository.insert(alice);
+    await repository.insert({ ...alice, id: 'account-2' as AccountId, username: 'bob', email: 'bob@gmail.com' });
+
+    expect(await repository.updateEmail(alice.id, 'alice.new@gmail.com'))
+      .toMatchObject({ status: 'updated', account: { email: 'alice.new@gmail.com' } });
+    expect(await repository.updateEmail(alice.id, 'bob@gmail.com')).toEqual({ status: 'email-taken' });
+    expect(await repository.updateEmail('missing' as AccountId, 'nobody@gmail.com')).toEqual({ status: 'not-found' });
+    // 旧地址在更新后释放，可以被其他账号重新使用。
+    expect(await repository.insert({
+      ...alice, id: 'account-3' as AccountId, username: 'carol', email: 'alice@gmail.com',
+    })).toBe('inserted');
+    expect((await repository.findById(alice.id))?.email).toBe('alice.new@gmail.com');
+  });
+
+  it('updates the email of a disabled account', async () => {
+    const repository = createInMemoryAccountRepository();
+    await repository.insert({ ...alice, status: 'disabled' });
+
+    expect(await repository.updateEmail(alice.id, 'alice.new@gmail.com'))
+      .toMatchObject({ status: 'updated', account: { email: 'alice.new@gmail.com', status: 'disabled' } });
+  });
+
+  it('resets the password hash of active or disabled accounts', async () => {
+    const repository = createInMemoryAccountRepository();
+    await repository.insert(alice);
+    await repository.insert({
+      ...alice, id: 'account-2' as AccountId, username: 'bob', email: 'bob@gmail.com', status: 'disabled',
+    });
+
+    expect(await repository.updatePasswordHash(alice.id, '$argon2id$new')).toEqual({ ...alice, passwordHash: '$argon2id$new' });
+    expect(await repository.updatePasswordHash('account-2' as AccountId, '$argon2id$bob'))
+      .toMatchObject({ status: 'disabled', passwordHash: '$argon2id$bob' });
+    expect(await repository.updatePasswordHash('missing' as AccountId, '$argon2id$x')).toBeUndefined();
+  });
+
   it('disables an account idempotently without touching other fields', async () => {
     const repository = createInMemoryAccountRepository();
     await repository.insert(alice);
@@ -163,5 +200,19 @@ describe('in-memory session store', () => {
     await store.delete(record.tokenHash);
     await store.delete(record.tokenHash);
     expect(await store.find(record.tokenHash)).toBeUndefined();
+  });
+
+  it('deletes only the sessions of one account', async () => {
+    const store = createInMemorySessionStore();
+    const other: SessionRecord = { ...record, tokenHash: 'b'.repeat(64), accountId: 'account-2' as AccountId };
+    await store.insert(record);
+    await store.insert(other);
+
+    await store.deleteByAccount('account-1' as AccountId);
+    expect(await store.find(record.tokenHash)).toBeUndefined();
+    expect(await store.find(other.tokenHash)).toEqual(other);
+
+    await store.deleteByAccount('account-1' as AccountId);
+    expect(await store.find(other.tokenHash)).toEqual(other);
   });
 });

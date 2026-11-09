@@ -149,6 +149,37 @@ describe('PostgreSQL account repository', () => {
     expect(await repository.updateRecordsVisibility('missing' as AccountId, 'friends')).toBeUndefined();
   });
 
+  it('updates the email atomically and maps the unique constraint to email-taken', async () => {
+    const repository = createPostgresAccountRepository(database.db);
+    await repository.insert(alice);
+    await repository.insert(person('account-2', 'bob', '鲍勃'));
+
+    expect(await repository.updateEmail(alice.id, 'alice.new@gmail.com'))
+      .toEqual({ status: 'updated', account: { ...alice, email: 'alice.new@gmail.com' } });
+    expect(await repository.updateEmail(alice.id, 'bob@gmail.com')).toEqual({ status: 'email-taken' });
+    expect(await repository.findById(alice.id)).toEqual({ ...alice, email: 'alice.new@gmail.com' });
+    expect(await repository.updateEmail('missing' as AccountId, 'nobody@gmail.com')).toEqual({ status: 'not-found' });
+  });
+
+  it('updates the email of a disabled account', async () => {
+    const repository = createPostgresAccountRepository(database.db);
+    await repository.insert(alice);
+    await database.client.query('UPDATE accounts SET status = $1 WHERE id = $2', ['disabled', alice.id]);
+
+    expect(await repository.updateEmail(alice.id, 'alice.new@gmail.com'))
+      .toEqual({ status: 'updated', account: { ...alice, email: 'alice.new@gmail.com', status: 'disabled' } });
+  });
+
+  it('resets the password hash without requiring an active account', async () => {
+    const repository = createPostgresAccountRepository(database.db);
+    await repository.insert(alice);
+    expect(await repository.updatePasswordHash(alice.id, '$argon2id$new')).toEqual({ ...alice, passwordHash: '$argon2id$new' });
+    await database.client.query('UPDATE accounts SET status = $1 WHERE id = $2', ['disabled', alice.id]);
+    expect(await repository.updatePasswordHash(alice.id, '$argon2id$disabled'))
+      .toEqual({ ...alice, passwordHash: '$argon2id$disabled', status: 'disabled' });
+    expect(await repository.updatePasswordHash('missing' as AccountId, '$argon2id$x')).toBeUndefined();
+  });
+
   it('disables an account idempotently without overwriting other fields', async () => {
     const repository = createPostgresAccountRepository(database.db);
     await repository.insert(alice);

@@ -30,13 +30,17 @@ function sessionCookie(response: Response): string {
 }
 
 async function login(server: TestServer, username: string): Promise<string> {
-  const response = await fetch(`${base(server)}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ username, password: PASSWORD, ...captchaInput(server) }),
-  });
+  const response = await attemptLogin(server, username, PASSWORD);
   expect(response.status).toBe(200);
   return sessionCookie(response);
+}
+
+function attemptLogin(server: TestServer, username: string, password: string): Promise<Response> {
+  return fetch(`${base(server)}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password, ...captchaInput(server) }),
+  });
 }
 
 async function promote(server: TestServer, username: string): Promise<void> {
@@ -149,6 +153,117 @@ describe('admin HTTP API', () => {
       method: 'PATCH', cookie: admin, body: { status: 'active' },
     });
     expect(missing.status).toBe(404);
+  });
+
+  it('lets an administrator change an account email', async () => {
+    const server = await startServer();
+    await promote(server, 'traveler');
+    const admin = await login(server, 'traveler');
+    const targetId = await accountId(server, 'player1');
+
+    const updated = await request(server, `/api/admin/accounts/${targetId}/email`, {
+      method: 'PATCH', cookie: admin, body: { email: '  Player.One@QQ.com ' },
+    });
+    expect(updated.status).toBe(200);
+    expect((await updated.json() as { account: AccountRow }).account.email).toBe('player.one@qq.com');
+    expect((await server.services.administration.list({ query: 'player.one@' })).accounts.map((account) => account.username))
+      .toEqual(['player1']);
+    // 邮箱不参与登录，用户名凭据保持可用。
+    await login(server, 'player1');
+
+    const taken = await request(server, `/api/admin/accounts/${targetId}/email`, {
+      method: 'PATCH', cookie: admin, body: { email: 'traveler@qq.com' },
+    });
+    expect(taken.status).toBe(409);
+    expect((await taken.json() as ErrorBody).error.code).toBe('email-taken');
+
+    const invalid = await request(server, `/api/admin/accounts/${targetId}/email`, {
+      method: 'PATCH', cookie: admin, body: { email: 'player1@unknown.example' },
+    });
+    expect(invalid.status).toBe(400);
+    expect((await invalid.json() as ErrorBody).error.code).toBe('invalid-email');
+
+    const missing = await request(server, '/api/admin/accounts/missing/email', {
+      method: 'PATCH', cookie: admin, body: { email: 'nobody@qq.com' },
+    });
+    expect(missing.status).toBe(404);
+  });
+
+  it('lets an administrator reset a password and keeps the account status', async () => {
+    const server = await startServer();
+    await promote(server, 'traveler');
+    const admin = await login(server, 'traveler');
+    const targetId = await accountId(server, 'player1');
+    const newPassword = 'AnotherHorseBatteryStaple2';
+    const playerSession = await login(server, 'player1');
+    expect((await request(server, '/api/auth/me', { cookie: playerSession })).status).toBe(200);
+
+    const reset = await request(server, `/api/admin/accounts/${targetId}/reset-password`, {
+      method: 'POST', cookie: admin, body: { password: newPassword },
+    });
+    expect(reset.status).toBe(200);
+    const account = (await reset.json() as { account: AccountRow }).account;
+    expect(account).toMatchObject({ id: targetId, status: 'active' });
+    expect(account).not.toHaveProperty('passwordHash');
+
+    expect((await request(server, '/api/auth/me', { cookie: playerSession })).status).toBe(401);
+    expect((await attemptLogin(server, 'player1', PASSWORD)).status).toBe(401);
+    expect((await attemptLogin(server, 'player1', newPassword)).status).toBe(200);
+
+    const weak = await request(server, `/api/admin/accounts/${targetId}/reset-password`, {
+      method: 'POST', cookie: admin, body: { password: 'short' },
+    });
+    expect(weak.status).toBe(400);
+    expect((await weak.json() as ErrorBody).error.code).toBe('invalid-password');
+
+    const missing = await request(server, '/api/admin/accounts/missing/reset-password', {
+      method: 'POST', cookie: admin, body: { password: newPassword },
+    });
+    expect(missing.status).toBe(404);
+  });
+
+  it('refuses to reset another administrator password but allows resetting its own', async () => {
+    const server = await startServer();
+    await promote(server, 'traveler');
+    await promote(server, 'player1');
+    const admin = await login(server, 'traveler');
+    const targetId = await accountId(server, 'player1');
+    const adminId = await accountId(server, 'traveler');
+
+    const forbidden = await request(server, `/api/admin/accounts/${targetId}/reset-password`, {
+      method: 'POST', cookie: admin, body: { password: 'AnotherHorseBatteryStaple2' },
+    });
+    expect(forbidden.status).toBe(403);
+    expect((await forbidden.json() as ErrorBody).error.code).toBe('forbidden');
+    expect((await attemptLogin(server, 'player1', PASSWORD)).status).toBe(200);
+
+    const own = await request(server, `/api/admin/accounts/${adminId}/reset-password`, {
+      method: 'POST', cookie: admin, body: { password: 'SelfResetPassword123' },
+    });
+    expect(own.status).toBe(200);
+    // 重置自己的密码同样撤销全部会话，需要重新登录。
+    expect((await request(server, '/api/auth/me', { cookie: admin })).status).toBe(401);
+  });
+
+  it('refuses to change another administrator email but allows changing its own', async () => {
+    const server = await startServer();
+    await promote(server, 'traveler');
+    await promote(server, 'player1');
+    const admin = await login(server, 'traveler');
+    const targetId = await accountId(server, 'player1');
+    const adminId = await accountId(server, 'traveler');
+
+    const forbidden = await request(server, `/api/admin/accounts/${targetId}/email`, {
+      method: 'PATCH', cookie: admin, body: { email: 'other.admin@qq.com' },
+    });
+    expect(forbidden.status).toBe(403);
+    expect((await forbidden.json() as ErrorBody).error.code).toBe('forbidden');
+
+    const own = await request(server, `/api/admin/accounts/${adminId}/email`, {
+      method: 'PATCH', cookie: admin, body: { email: 'self.admin@qq.com' },
+    });
+    expect(own.status).toBe(200);
+    expect((await own.json() as { account: AccountRow }).account.email).toBe('self.admin@qq.com');
   });
 
   it('refuses to let an administrator disable themselves', async () => {

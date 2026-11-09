@@ -87,6 +87,21 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
         .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
       return rows[0];
     },
+    async updateEmail(id, email) {
+      try {
+        const rows = await database.update(table).set({ email }).where(eq(table.id, id)).returning();
+        return rows[0] ? { status: 'updated', account: rows[0] } : { status: 'not-found' };
+      } catch (error) {
+        // 唯一约束是并发下唯一可靠的判重；drizzle 会把驱动错误包进 cause。
+        if (isUniqueViolation(error)) return { status: 'email-taken' };
+        throw error;
+      }
+    },
+    async updatePasswordHash(id, passwordHash) {
+      const rows = await database.update(table).set({ passwordHash })
+        .where(eq(table.id, id)).returning();
+      return rows[0];
+    },
     async disable(id) {
       const rows = await database.update(table).set({ status: 'disabled' })
         .where(eq(table.id, id)).returning();
@@ -103,4 +118,14 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
       return rows[0];
     },
   };
+}
+
+/** PostgreSQL 唯一约束冲突；本仓库只会在 email 上触发。 */
+function isUniqueViolation(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; current && typeof current === 'object' && depth < 4; depth++) {
+    if ((current as { code?: unknown }).code === '23505') return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
 }

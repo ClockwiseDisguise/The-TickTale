@@ -55,6 +55,40 @@ it('filters and paginates accounts and confirms a write before sending it', asyn
   await screen.findByRole('button', { name: '启用账号' });
   expect(fetcher).toHaveBeenCalledWith('/api/admin/accounts/target/status', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ status: 'disabled' }) }));
 });
+it('edits an email and resets a password through the admin forms', async () => {
+  const fetcher = vi.fn(async (path: string, _init?: RequestInit) => {
+    if (path.endsWith('/email')) return Response.json({ account: { ...account, email: 'new@qq.com' } });
+    if (path.endsWith('/reset-password')) return Response.json({ account });
+    return Response.json({ accounts: [{ ...account }], total: 1 });
+  }); vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={admin} onHome={() => {}} />);
+  await screen.findByText('爱丽丝');
+
+  fireEvent.click(screen.getByRole('button', { name: '改邮箱' }));
+  expect(screen.getByRole('heading', { name: '修改「爱丽丝」的邮箱' })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/^新邮箱/), { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存邮箱' }));
+  expect(screen.getByRole('alert').textContent).toContain('请输入新邮箱');
+  expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
+
+  fireEvent.change(screen.getByLabelText(/^新邮箱/), { target: { value: 'new@qq.com' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存邮箱' }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/admin/accounts/target/email', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ email: 'new@qq.com' }) })));
+  await screen.findByText(/邮箱已更新/);
+
+  fireEvent.click(screen.getByRole('button', { name: '重置密码' }));
+  expect(screen.getByRole('heading', { name: '重置「爱丽丝」的密码' })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/^新密码/), { target: { value: 'a long new password' } });
+  fireEvent.change(screen.getByLabelText(/^确认新密码/), { target: { value: 'a typo' } });
+  fireEvent.click(screen.getByRole('button', { name: '确认重置' }));
+  expect(screen.getByRole('alert').textContent).toContain('两次输入的密码不一致');
+  expect(fetcher.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+
+  fireEvent.change(screen.getByLabelText(/^确认新密码/), { target: { value: 'a long new password' } });
+  fireEvent.click(screen.getByRole('button', { name: '确认重置' }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/admin/accounts/target/reset-password', expect.objectContaining({ method: 'POST', body: JSON.stringify({ password: 'a long new password' }) })));
+  await screen.findByText(/密码已重置/);
+});
 it('prevents disabling admins and shows a failed room close in its confirmation dialog', async () => {
   const room = { id: '123456', title: '测试房间', status: 'playing', hostId: 'host', hostDisplayName: '房主', storytellerId: 'host', storytellerDisplayName: '房主', seatCount: 7, memberLimit: 20, spectatorVisibility: 'public', memberCount: 8, occupiedSeats: 7, hasActiveGame: true, script: null, version: 1, createdAt: 1, updatedAt: 1 };
   const fetcher = vi.fn(async (path: string) => path.endsWith('/close') ? Response.json({ error: { message: '失败' } }, { status: 500 })
@@ -62,6 +96,8 @@ it('prevents disabling admins and shows a failed room close in its confirmation 
   vi.stubGlobal('fetch', fetcher);
   render(<AdminPage profile={admin} onHome={() => {}} />);
   expect((await screen.findByRole('button', { name: '停用账号' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: '重置密码' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: '改邮箱' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   fireEvent.click(await screen.findByRole('button', { name: '解散房间' }));
   expect(screen.getByText(/正在进行的对局也会中断/)).toBeTruthy();

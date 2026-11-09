@@ -1,3 +1,4 @@
+import type { AccountId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
 import { createSessionService } from '../src/session/session-service.js';
 import { accountId, createAccountTestKit } from './account-test-kit.js';
@@ -49,6 +50,26 @@ describe('session service', () => {
     await kit.sessions.revoke(first.token);
     expect(await kit.sessions.resolve(first.token)).toBeUndefined();
     expect(await kit.sessions.resolve(second.token)).toEqual(second.profile);
+  });
+
+  it('revokes every session of one account and leaves other accounts alone', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+    const bob = kit.seedAccount({ id: 'account-2' as AccountId, username: 'bob', email: 'bob@gmail.com' });
+    const first = await kit.sessions.create(accountId);
+    const second = await kit.sessions.create(accountId, { browserId: 'browser-a-0000000000' });
+    const other = await kit.sessions.create(bob.id);
+
+    await kit.sessions.revokeAll(accountId);
+    expect(await kit.sessions.resolve(first.token)).toBeUndefined();
+    expect(await kit.sessions.resolve(second.token)).toBeUndefined();
+    expect(kit.sessionRows.size).toBe(1);
+    expect(await kit.sessions.resolve(other.token)).toEqual(other.profile);
+    // 账号级撤销不是“被其他浏览器顶替”，不应再给出替换提示。
+    expect(kit.sessions.wasReplaced(first.token)).toBe(false);
+
+    await kit.sessions.revokeAll(accountId);
+    expect(kit.sessionRows.size).toBe(1);
   });
 
   it('keeps sessions from the same browser and lets a newer browser replace older ones', async () => {
@@ -157,6 +178,8 @@ describe('session service', () => {
     await expect(kit.sessions.resolve('a'.repeat(43))).rejects.toBe(failure);
     kit.store.delete = async () => { throw failure; };
     await expect(kit.sessions.revoke('a'.repeat(43))).rejects.toBe(failure);
+    kit.store.deleteByAccount = async () => { throw failure; };
+    await expect(kit.sessions.revokeAll(accountId)).rejects.toBe(failure);
   });
 
   it('fails closed when stored session timestamps are corrupt', async () => {

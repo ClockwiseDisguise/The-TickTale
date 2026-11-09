@@ -4,9 +4,13 @@ import type { AccountId, RoomId } from '@ticktale/core';
 import type { RoomAdministration } from '@ticktale/room';
 import {
   adminAccountListRequestSchema, adminAccountListResponseSchema, adminAccountResponseSchema,
-  adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema, updateAccountStatusRequestSchema,
+  adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
+  resetAccountPasswordRequestSchema, updateAccountEmailRequestSchema, updateAccountStatusRequestSchema,
 } from '@ticktale/protocol';
-import type { AdminAccountListRequest, AdminRoomListRequest, UpdateAccountStatusRequest } from '@ticktale/protocol';
+import type {
+  AdminAccountListRequest, AdminRoomListRequest, ResetAccountPasswordRequest,
+  UpdateAccountEmailRequest, UpdateAccountStatusRequest,
+} from '@ticktale/protocol';
 import type { Logger } from '../logger.js';
 import { readJsonBody } from './body.js';
 import { guardRateLimitKey, parseBody, pathIdentifier, requireAdmin, sendJson } from './context.js';
@@ -23,6 +27,8 @@ export interface AdminHttpDeps extends SessionAuthDeps {
 }
 
 const ACCOUNT_ACTIONS = /^\/api\/admin\/accounts\/([^/]+)\/status$/;
+const ACCOUNT_EMAIL = /^\/api\/admin\/accounts\/([^/]+)\/email$/;
+const ACCOUNT_PASSWORD_RESET = /^\/api\/admin\/accounts\/([^/]+)\/reset-password$/;
 const ROOM_ACTIONS = /^\/api\/admin\/rooms\/([^/]+)\/close$/;
 
 /** 返回 true 表示已处理；false 交给宿主继续匹配并最终 404。 */
@@ -66,6 +72,48 @@ export async function handleAdminRoutes(args: {
       ? await deps.administration.disable(targetId)
       : await deps.administration.enable(targetId);
     logAction(deps.logger, actor.id, `account.${input.status}`, targetId);
+    sendJson(res, 200, adminAccountResponseSchema.parse({ account }));
+    return true;
+  }
+
+  const emailMatch = ACCOUNT_EMAIL.exec(path);
+  if (emailMatch && method === 'PATCH') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const targetId = pathIdentifier(emailMatch[1]!) as AccountId;
+    const target = await deps.administration.find(targetId);
+    if (!target) throw new HttpError(404, 'account-not-found', 'account not found');
+    // 改他人邮箱可用于接管找回渠道；与停用、重置密码一致不允许跨管理员操作。
+    if (target.role === 'admin' && targetId !== actor.id) {
+      throw new HttpError(403, 'forbidden', "cannot change another administrator's email");
+    }
+    const input = parseBody<UpdateAccountEmailRequest>(
+      updateAccountEmailRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    const account = await deps.administration.updateEmail(targetId, input.email);
+    logAction(deps.logger, actor.id, 'account.email', targetId);
+    sendJson(res, 200, adminAccountResponseSchema.parse({ account }));
+    return true;
+  }
+
+  const passwordMatch = ACCOUNT_PASSWORD_RESET.exec(path);
+  if (passwordMatch && method === 'POST') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const targetId = pathIdentifier(passwordMatch[1]!) as AccountId;
+    const target = await deps.administration.find(targetId);
+    if (!target) throw new HttpError(404, 'account-not-found', 'account not found');
+    // 重置他人密码等于接管其账号；与停用一样不允许跨管理员操作。
+    if (target.role === 'admin' && targetId !== actor.id) {
+      throw new HttpError(403, 'forbidden', "cannot reset another administrator's password");
+    }
+    const input = parseBody<ResetAccountPasswordRequest>(
+      resetAccountPasswordRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    const account = await deps.administration.resetPassword(targetId, input.password);
+    logAction(deps.logger, actor.id, 'account.password-reset', targetId);
     sendJson(res, 200, adminAccountResponseSchema.parse({ account }));
     return true;
   }

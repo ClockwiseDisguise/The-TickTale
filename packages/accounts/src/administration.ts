@@ -2,14 +2,18 @@ import type { AccountId } from '@ticktale/core';
 import type { AccountRole, AccountStatus } from './account.js';
 import { AccountError } from './errors.js';
 import type { FriendRepository } from './friends/ports.js';
-import { normalizeUsername } from './policies/registration.js';
-import type { AccountRepository } from './ports.js';
+import { normalizeEmail } from './policies/email.js';
+import { normalizeUsername, validatePassword } from './policies/registration.js';
+import type { AccountRepository, PasswordHasher } from './ports.js';
 import { adminAccountProfile } from './profile.js';
 import type { AdminAccountProfile } from './profile.js';
+import type { SessionService } from './session/session-service.js';
 
 export interface AccountAdministrationDeps {
   readonly accounts: AccountRepository;
   readonly friends: FriendRepository;
+  readonly passwords: PasswordHasher;
+  readonly sessions: SessionService;
 }
 
 export interface AccountListInput {
@@ -31,10 +35,19 @@ export interface AccountAdministrationService {
   disableByUsername(username: string): Promise<AdminAccountProfile>;
   /** 恢复账号；重复调用幂等，账号不存在抛 account-not-found。 */
   enable(accountId: AccountId): Promise<AdminAccountProfile>;
+  /** 管理端读取单个账号（含停用）；不存在返回 undefined。 */
+  find(accountId: AccountId): Promise<AdminAccountProfile | undefined>;
   /** 分页列出全部账号（含停用）；投影不含密码摘要。 */
   list(input?: AccountListInput): Promise<AdminAccountListPage>;
   /** 只改角色；账号不存在抛 account-not-found。 */
   setRoleByUsername(username: string, role: AccountRole): Promise<AdminAccountProfile>;
+  /** 改邮箱；邮箱格式不合规抛 invalid-email，被其他账号占用抛 email-taken。 */
+  updateEmail(accountId: AccountId, email: string): Promise<AdminAccountProfile>;
+  /**
+   * 直接写入新密码并撤销该账号全部会话；强度不足抛 invalid-password，
+   * 账号不存在抛 account-not-found。撤销失败时密码已更新，错误仍上抛。
+   */
+  resetPassword(accountId: AccountId, password: string): Promise<AdminAccountProfile>;
 }
 
 export function createAccountAdministrationService(deps: AccountAdministrationDeps): AccountAdministrationService {
@@ -60,6 +73,10 @@ export function createAccountAdministrationService(deps: AccountAdministrationDe
       return disableById(account.id);
     },
     enable: enableById,
+    async find(accountId) {
+      const account = await deps.accounts.findById(accountId);
+      return account && adminAccountProfile(account);
+    },
     async list(input = {}) {
       const offset = input.offset ?? 0;
       const limit = input.limit ?? 20;
@@ -75,6 +92,24 @@ export function createAccountAdministrationService(deps: AccountAdministrationDe
       if (!account) throw new AccountError('account-not-found', 'account does not exist');
       const updated = await deps.accounts.setRole(account.id, role);
       if (!updated) throw new AccountError('account-not-found', 'account does not exist');
+      return adminAccountProfile(updated);
+    },
+    async updateEmail(accountId, email) {
+      const result = await deps.accounts.updateEmail(accountId, normalizeEmail(email));
+      if (result.status === 'not-found') throw new AccountError('account-not-found', 'account does not exist');
+      if (result.status === 'email-taken') throw new AccountError('email-taken', 'email is already registered');
+      return adminAccountProfile(result.account);
+    },
+    async resetPassword(accountId, password) {
+      // 先确认账号存在，避免为不存在的账号白算一次 Argon2id。
+      if (!(await deps.accounts.findById(accountId))) {
+        throw new AccountError('account-not-found', 'account does not exist');
+      }
+      validatePassword(password);
+      const updated = await deps.accounts.updatePasswordHash(accountId, await deps.passwords.hash(password));
+      if (!updated) throw new AccountError('account-not-found', 'account does not exist');
+      // 旧密码签发的会话不能在新密码生效后继续使用。
+      await deps.sessions.revokeAll(accountId);
       return adminAccountProfile(updated);
     },
   };

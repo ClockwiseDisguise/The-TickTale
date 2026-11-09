@@ -33,6 +33,7 @@ export function createAccountServices(
   options: AccountServiceOptions,
 ): AccountServices {
   const now = options.now ?? Date.now;
+  const passwords = createPasswordHasher();
   const sessions = createSessionService({
     accounts: repository,
     store,
@@ -43,7 +44,7 @@ export function createAccountServices(
   const accounts = createAccountService({
     repository,
     sessions,
-    passwords: createPasswordHasher(),
+    passwords,
     now,
     accountId: options.accountId ?? (() => randomUUID() as AccountId),
   });
@@ -54,6 +55,8 @@ export function createAccountServices(
     requestId: options.friendRequestId ?? (() => randomUUID()),
   });
   const gameStats = createGameStatsService(gameStatsRepository);
-  const administration = createAccountAdministrationService({ accounts: repository, friends: friendRepository });
+  const administration = createAccountAdministrationService({
+    accounts: repository, friends: friendRepository, passwords, sessions,
+  });
   return { accounts, sessions, friends, gameStats, administration };
 }

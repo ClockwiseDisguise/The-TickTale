@@ -19,7 +19,8 @@ export type {
   AccountAdministrationDeps, AccountAdministrationService, AccountListInput, AdminAccountListPage,
 } from './administration.js';
 export type {
-  AccountInsertResult, AccountListOptions, AccountListPage, AccountRepository, PasswordHasher, SessionStore, SessionTokens,
+  AccountEmailUpdateResult, AccountInsertResult, AccountListOptions, AccountListPage, AccountRepository,
+  PasswordHasher, SessionStore, SessionTokens,
 } from './ports.js';
 export { createPasswordHasher } from './auth/password.js';
 export { createSessionTokens } from './auth/token.js';

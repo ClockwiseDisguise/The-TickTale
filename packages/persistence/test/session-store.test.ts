@@ -60,6 +60,42 @@ describe('Redis session store', () => {
     expect(client.commands).toEqual([]);
   });
 
+  it('scans its own prefix and deletes every session of one account', async () => {
+    const other: SessionRecord = { ...record, tokenHash: 'b'.repeat(64), accountId: 'account-2' as AccountId };
+    const firstKey = `ticktale:session:${record.tokenHash}`;
+    const secondKey = `ticktale:session:${other.tokenHash}`;
+    const client = commandClient([
+      ['7', [firstKey, secondKey]],
+      JSON.stringify(record), 1,
+      JSON.stringify(other),
+      ['0', []],
+    ]);
+    const store = createRedisSessionStore(client);
+
+    await store.deleteByAccount('account-1' as AccountId);
+
+    expect(client.commands).toEqual([
+      ['SCAN', '0', 'MATCH', 'ticktale:session:*', 'COUNT', '500'],
+      ['GET', firstKey],
+      ['DEL', firstKey],
+      ['GET', secondKey],
+      ['SCAN', '7', 'MATCH', 'ticktale:session:*', 'COUNT', '500'],
+    ]);
+  });
+
+  it('escapes the key prefix and surfaces scan failures', async () => {
+    const failure = new Error('connection lost');
+    await expect(createRedisSessionStore(commandClient([failure])).deleteByAccount('account-1' as AccountId))
+      .rejects.toBe(failure);
+
+    const client = commandClient([['0', []]]);
+    await createRedisSessionStore(client, { keyPrefix: 'a*b:' }).deleteByAccount('account-1' as AccountId);
+    expect(client.commands[0]).toEqual(['SCAN', '0', 'MATCH', 'a\\*b:*', 'COUNT', '500']);
+
+    await expect(createRedisSessionStore(commandClient([['0']])).deleteByAccount('account-1' as AccountId))
+      .rejects.toThrow('unexpected Redis SCAN reply');
+  });
+
   it('does not swallow connection failures or unexpected replies', async () => {
     const failure = new Error('connection lost');
     const store = createRedisSessionStore(commandClient([failure, failure, failure, 'unexpected']));

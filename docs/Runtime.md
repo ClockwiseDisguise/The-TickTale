@@ -18,6 +18,8 @@ pnpm dev
 
 停用账号使用 `pnpm account:disable --username USER`（先停止正在使用同一存储的服务端）。命令把账号置为 disabled，并删除其收发的待处理好友申请；已有会话在下一次请求时失效，重新启用需再次登录。命令幂等，账号不存在时以 `account-not-found` 失败。恢复账号也可由管理员通过后台接口 `PATCH /api/admin/accounts/:id/status` 置回 `active`，旧会话同样需要重新登录。
 
+管理员还可在后台修改账号邮箱与重置密码：`PATCH /api/admin/accounts/:id/email`（请求体 `{ email }`，沿用注册时的邮箱规范化与服务商白名单，冲突返回 `409 email-taken`）与 `POST /api/admin/accounts/:id/reset-password`（请求体 `{ password }`，按注册密码策略校验后直接写入新摘要）。重置密码会撤销目标账号已有的全部登录会话（管理员重置自己的密码时当前会话同样失效），之后需要重新登录。为避免接管管理员身份，管理员不能重置其他管理员账号的密码（自己的密码可以重置）。
+
 默认 PGlite 目录为仓库 `.data/ticktale`，与启动时工作目录无关。**执行账号命令前先停止正在使用同一目录的服务端**，待命令退出再启动；不要由独立进程同时打开本地数据库。CLI 与服务端必须使用相同的存储配置。非交互环境可由秘密管理工具注入 `TICKTALE_ACCOUNT_PASSWORD`，命令结束后移除；不要把密码写入命令参数、仓库或共享日志。CLI 拒绝内存存储及临时 PGlite。
 
 `pnpm dev` 同时启动 Vite 与唯一后端，退出时清理所启动的子进程。浏览器访问 <http://127.0.0.1:5173>；后端默认 `127.0.0.1:8787`。也可在两个终端分别执行 `pnpm dev:server`、`pnpm dev:web`，两种方式运行相同入口。不要重复启动同一后端或同时打开同一 PGlite 目录。

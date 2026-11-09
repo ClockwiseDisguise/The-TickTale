@@ -20,5 +20,10 @@ export function createInMemorySessionStore(): SessionStore {
     async delete(tokenHash) {
       sessions.delete(tokenHash);
     },
+    async deleteByAccount(accountId) {
+      for (const [tokenHash, session] of sessions) {
+        if (session.accountId === accountId) sessions.delete(tokenHash);
+      }
+    },
   };
 }

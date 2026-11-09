@@ -79,6 +79,23 @@ export function createAccountTestKit() {
       accountRows.set(id, updated);
       return { ...updated };
     },
+    async updateEmail(id, email) {
+      const record = accountRows.get(id);
+      if (!record) return { status: 'not-found' };
+      if ([...accountRows.values()].some((candidate) => candidate.email === email && candidate.id !== id)) {
+        return { status: 'email-taken' };
+      }
+      const updated = { ...record, email };
+      accountRows.set(id, updated);
+      return { status: 'updated', account: { ...updated } };
+    },
+    async updatePasswordHash(id, passwordHash) {
+      const record = accountRows.get(id);
+      if (!record) return undefined;
+      const updated = { ...record, passwordHash };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
     async disable(id) {
       const record = accountRows.get(id);
       if (!record) return undefined;
@@ -113,6 +130,11 @@ export function createAccountTestKit() {
     },
     async delete(tokenHash) {
       sessionRows.delete(tokenHash);
+    },
+    async deleteByAccount(id) {
+      for (const [tokenHash, record] of sessionRows) {
+        if (record.accountId === id) sessionRows.delete(tokenHash);
+      }
     },
   };
   const passwords = createPasswordHasher();

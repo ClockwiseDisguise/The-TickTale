@@ -77,6 +77,26 @@ export function createInMemoryAccountRepository(): AccountRepository {
       byId.set(id, updated);
       return { ...updated };
     },
+    async updateEmail(id, email) {
+      const account = byId.get(id);
+      if (!account) return { status: 'not-found' };
+      const owner = idByEmail.get(email);
+      if (owner !== undefined && owner !== id) return { status: 'email-taken' };
+      const updated: Account = { ...account, email };
+      byId.set(id, updated);
+      if (owner === undefined) {
+        idByEmail.delete(account.email);
+        idByEmail.set(email, id);
+      }
+      return { status: 'updated', account: { ...updated } };
+    },
+    async updatePasswordHash(id, passwordHash) {
+      const account = byId.get(id);
+      if (!account) return undefined;
+      const updated: Account = { ...account, passwordHash };
+      byId.set(id, updated);
+      return { ...updated };
+    },
     async disable(id) {
       const account = byId.get(id);
       if (!account) return undefined;

@@ -32,6 +32,11 @@ export interface SessionService {
   /** 只撤销这一枚令牌；重复退出是空操作，删除失败仍须通知调用方。 */
   revoke(token: string): Promise<void>;
   /**
+   * 撤销该账号的全部会话（含本进程内记录的登录来源关联）。
+   * 重置密码后调用，删除失败仍须通知调用方；重复调用是空操作。
+   */
+  revokeAll(accountId: AccountId): Promise<void>;
+  /**
    * resolve 失败后区分“被其他浏览器的新登录顶替”与普通失效。
    * 关联表只在进程内维护，与单进程演示会话存储的生命周期一致。
    */
@@ -113,6 +118,15 @@ export function createSessionService(deps: SessionServiceDeps): SessionService {
       const tokenHash = deps.tokens.digest(token);
       await deps.store.delete(tokenHash);
       scopes.delete(tokenHash);
+    },
+
+    async revokeAll(accountId) {
+      await deps.store.deleteByAccount(accountId);
+      for (const [tokenHash, scope] of scopes) {
+        if (scope.accountId === accountId) scopes.delete(tokenHash);
+      }
+      // 账号级撤销不是“被其他浏览器顶替”，旧令牌不应再报 session-replaced。
+      latestBrowser.delete(accountId);
     },
 
     wasReplaced(token) {

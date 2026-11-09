@@ -5,6 +5,12 @@ import type { SessionRecord } from './session/session.js';
 /** 用户名冲突优先于邮箱冲突；撞 id 不在此列，属于生成器/存储故障。 */
 export type AccountInsertResult = 'inserted' | 'username-taken' | 'email-taken';
 
+/** 管理员改邮箱：邮箱唯一约束由存储原子判定；账号存在但邮箱被占用不算失败写入。 */
+export type AccountEmailUpdateResult =
+  | { readonly status: 'updated'; readonly account: Account }
+  | { readonly status: 'email-taken' }
+  | { readonly status: 'not-found' };
+
 export interface AccountListOptions {
   readonly query?: string;
   readonly status?: AccountStatus;
@@ -57,6 +63,16 @@ export interface AccountRepository {
    */
   updateRecordsVisibility(id: AccountId, visibility: RecordsVisibility): Promise<Account | undefined>;
   /**
+   * 管理端改邮箱：不要求账号 active，停用账号也可由管理员修正；邮箱唯一约束
+   * 必须由存储原子判定，返回 email-taken 时不得改动旧记录。
+   */
+  updateEmail(id: AccountId, email: string): Promise<AccountEmailUpdateResult>;
+  /**
+   * 管理端重置密码：不要求账号 active；只写摘要，不覆盖其他字段。
+   * 账号不存在返回 undefined。
+   */
+  updatePasswordHash(id: AccountId, passwordHash: string): Promise<Account | undefined>;
+  /**
    * 幂等地把账号置为 disabled，返回更新后的快照；不存在返回 undefined。
    * 只改状态，不覆盖其他字段，避免抹掉并发的资料写入。
    */
@@ -73,6 +89,11 @@ export interface SessionStore {
   insert(session: SessionRecord): Promise<boolean>;
   /** 删除不存在的会话是空操作；存储故障仍须抛出。 */
   delete(tokenHash: string): Promise<void>;
+  /**
+   * 删除该账号的全部会话；没有会话是空操作，存储故障仍须抛出。
+   * 用于重置密码后让旧凭据签发的会话立即失效。
+   */
+  deleteByAccount(accountId: AccountId): Promise<void>;
 }
 
 export interface PasswordHasher {

@@ -26,6 +26,15 @@ export const updateAccountStatusRequestSchema = z.strictObject({
   status: accountStatusSchema,
 });
 
+/** 邮箱规范化、服务商白名单与密码强度由 accounts 裁定，这里只限长。 */
+export const updateAccountEmailRequestSchema = z.strictObject({
+  email: z.string().min(1).max(254),
+});
+
+export const resetAccountPasswordRequestSchema = z.strictObject({
+  password: z.string().min(1).max(256),
+});
+
 export const adminAccountResponseSchema = z.strictObject({
   account: adminAccountSchema,
 });
@@ -73,6 +82,8 @@ export type AdminAccountDto = z.infer<typeof adminAccountSchema>;
 export type AdminAccountListRequest = z.infer<typeof adminAccountListRequestSchema>;
 export type AdminAccountListResponse = z.infer<typeof adminAccountListResponseSchema>;
 export type UpdateAccountStatusRequest = z.infer<typeof updateAccountStatusRequestSchema>;
+export type UpdateAccountEmailRequest = z.infer<typeof updateAccountEmailRequestSchema>;
+export type ResetAccountPasswordRequest = z.infer<typeof resetAccountPasswordRequestSchema>;
 export type AdminRoomDto = z.infer<typeof adminRoomSchema>;
 export type AdminRoomListRequest = z.infer<typeof adminRoomListRequestSchema>;
 export type AdminRoomListResponse = z.infer<typeof adminRoomListResponseSchema>;
