@@ -5,7 +5,7 @@ import { GameRoom } from '../src/features/game/GameRoom';
 import { MyRolePanel } from '../src/features/game/GamePanels';
 import { VotingPanel } from '../src/features/game/VotingPanel';
 import { DirectTargetAction } from '../src/features/game/night/DirectTargetAction';
-import { hostSnapshot as fixtureHost } from './fixtures/snapshots';
+import { hostSnapshot as fixtureHost, snapshotStore } from './fixtures/snapshots';
 import type { GameAdapter, NightAction, RoomMember, StorytellerSnapshot } from '../src/features/game/model';
 import type { RoomEntry } from '../src/shared/types';
 import { ACTIVE_ROOM_KEY } from '../src/shared/types';
@@ -31,6 +31,39 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it('uses the server preset candidates instead of offering duplicate or full-category roles', () => {
+  const store = snapshotStore(fixtureHost({ phase: 'setup', presetCandidates: [{ seat: 1, roles: ['Imp'] }] }));
+  mocks.network.mockReturnValue(store.adapter);
+  render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
+  fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
+  expect((screen.getByRole('button', { name: /^小恶魔：/ }) as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.queryByRole('button', { name: /^洗衣妇：/ })).toBeNull();
+  act(() => store.replace(fixtureHost({ phase: 'setup', presetCandidates: [{ seat: 1, roles: ['Librarian'] }] })));
+  fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/ }));
+  expect(store.commands).toEqual([]);
+});
+
+it('revalidates the open distribution review after another room update', () => {
+  const initial = fixtureHost({ phase: 'setup' });
+  const store = snapshotStore(initial); mocks.network.mockReturnValue(store.adapter);
+  render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
+  fireEvent.click(screen.getByRole('button', { name: /核对并分发角色/ }));
+  act(() => store.replace({ ...initial, checklist: [{ text: '玩家已全部入座', done: false }] }));
+  expect((screen.getByRole('button', { name: '确认分发' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '确认分发' }));
+  expect(store.commands).toEqual([]);
+});
+
+it('closes the review on the dealt snapshot and never shows provisional role information as a popup', () => {
+  const initial = fixtureHost({ phase: 'setup' });
+  const store = snapshotStore(initial); mocks.network.mockReturnValue(store.adapter);
+  render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
+  fireEvent.click(screen.getByRole('button', { name: /核对并分发角色/ }));
+  act(() => store.replace({ ...initial, rolesDealt: true, lifecycle: 'ready' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('button', { name: /进入首夜/ })).toBeTruthy();
+});
 
 it('mounts the original remote workbench tabs, queue and three-token card with linked selection and response-based success', async () => {
   const snapshot = { ...hostSnapshot(), queue: [information()] };

@@ -27,6 +27,13 @@ describe('demo declarative decisions', () => {
       }
       throw new Error('no decision opened');
     };
+    const minionRecognition = await wait();
+    expect(minionRecognition.question).toMatchObject({ type: 'freeform', form: { type: 'recognition', audience: 'minions' } });
+    expect(() => gateway.answer(minionRecognition.id, false)).toThrow();
+    gateway.answer(minionRecognition.id, true);
+    const demonRecognition = await wait();
+    expect(demonRecognition.question).toMatchObject({ type: 'freeform', form: { type: 'recognition', audience: 'demon' } });
+    gateway.answer(demonRecognition.id, true);
     const bluffs = await wait();
     expect(bluffs.question).toMatchObject({ type:'freeform', form:{type:'bluffs',count:3} });
     expect(() => gateway.answer(bluffs.id, ['washerwoman','chef','empath'])).toThrow();
@@ -50,7 +57,7 @@ describe('demo declarative decisions', () => {
     expect(view(1)[0]!.data).toMatchObject({ role:'librarian' });
     expect(view(4)).toHaveLength(1);
     expect(view(4)[0]!.data).toEqual({type:'evilRecognition',demon:{seat:5,alive:true},minions:[{seat:4,alive:true}]});
-    expect(view(5)[0]!.data).toMatchObject({bluffs:['chef','empath','fortune-teller']});
+    expect(view(5).at(-1)!.data).toMatchObject({bluffs:['chef','empath','fortune-teller']});
     expect(JSON.stringify(view(1))).not.toContain('malady');
     expect(JSON.stringify(view(4))).not.toContain('fortune-teller');
   });

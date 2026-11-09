@@ -22,6 +22,22 @@ export const imp = defineCharacter('imp', '小恶魔', {
         inPlay.add(truth.role);
         if (truth.team === 'minion') minions.push(player);
       }
+      const demon = { seat: ctx.self.seat, alive: ctx.self.alive };
+      for (const audience of ['minions', 'demon'] as const) {
+        if (audience === 'minions' && !minions.length) continue;
+        await ctx.storyteller.decide({
+          type: 'freeform',
+          prompt: audience === 'minions' ? '向爪牙展示恶魔与其他爪牙' : '向恶魔展示爪牙',
+          form: { type: 'recognition', audience, demon, minions },
+          schema: { parse(answer: unknown) {
+            if (answer !== true) throw new Error('confirm recognition before sending');
+            return true;
+          } },
+        });
+        for (const recipient of audience === 'minions' ? minions : [demon]) {
+          await ctx.tell(recipient, { type: 'evilRecognition', demon, minions });
+        }
+      }
       const roles = troubleBrewingCatalogue.filter(role =>
         (role.team === 'townsfolk' || role.team === 'outsider') && !inPlay.has(role.id));
       const bluffs = await ctx.storyteller.decide({
@@ -37,9 +53,7 @@ export const imp = defineCharacter('imp', '小恶魔', {
           },
         },
       });
-      const demon = { seat: ctx.self.seat, alive: ctx.self.alive };
-      for (const minion of minions) await ctx.tell(minion, { type: 'evilRecognition', demon, minions });
-      await ctx.tell(demon, { type: 'evilRecognition', demon, minions, bluffs });
+      await ctx.tell(demon, { type: 'demonBluffs', bluffs });
     },
 
     onNight: async (ctx) => {

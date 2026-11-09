@@ -9,9 +9,31 @@ export function ReceivedNightInformation({ information, seats }: { information: 
   if (!information.length) return null;
   return <section className="game-section night-information" id="night-information" aria-label="收到的信息" tabIndex={-1}><h3>收到的信息</h3>{[...information].reverse().map(info => <article className="night-information__receipt" key={info.id}>
     <p className="muted">第 {info.round} 夜 · {info.sourceLabel ?? roleById(info.sourceRoleId)?.name}</p>
-    {!info.empty && (info.playerIds.length > 0 || info.roleId || info.roleIds?.length || info.value !== undefined) && <div className="information-tokens" style={{ gridTemplateColumns: `repeat(${Math.min(3, info.playerIds.length + (info.roleId ? 1 : 0) + (info.roleIds?.length ?? 0) + (info.value !== undefined ? 1 : 0)) || 1}, minmax(0, 1fr))` }}>{info.playerIds.map(id => { const seat = seats.find(item => item.id === id); return <div className="information-slot" key={id}><PlayerToken seat={seat} /><span>{seat ? `${seat.number}号 · ${seat.name}` : '玩家'}</span></div>; })}{[...(info.roleId ? [info.roleId] : []), ...(info.roleIds ?? [])].map(roleId => <div className="information-slot" key={roleId}><CharacterToken roleId={roleId} /><span>{roleById(roleId)?.name}</span></div>)}{info.value !== undefined && <div className="information-slot"><ValueToken value={info.value} /></div>}</div>}
-    <p className="information-result">{info.text}</p>
+    <InformationContent info={info} seats={seats} />
   </article>)}</section>;
+}
+
+/** 决策预览与玩家回执共用同一份分组信息，避免头像、阵营和伪装混排。 */
+export function InformationContent({ info, seats }: { info: NightInformation; seats: Seat[] }) {
+  const player = (id: string) => {
+    const seat = seats.find(item => item.id === id);
+    return <div className="information-slot" key={id}><PlayerToken seat={seat} /><span>{seat ? `${seat.number}号 · ${seat.name}` : '玩家'}</span></div>;
+  };
+  return <>
+    {info.recognition && <div className="game-stack">{[
+      { label: '恶魔', ids: info.recognition.demonId ? [info.recognition.demonId] : [] },
+      { label: '爪牙', ids: info.recognition.minionIds },
+    ].map(group => <section key={group.label} aria-label={group.label}><h4>{group.label}</h4>{group.ids.length ? <div className="information-tokens">{group.ids.map(player)}</div> : <p className="muted">无</p>}</section>)}</div>}
+    {!info.empty && (info.playerIds.length > 0 || info.roleId || info.roleIds?.length || info.value !== undefined) && <>
+      {!!info.roleIds?.length && <h4>伪装角色</h4>}
+      <div className="information-tokens" style={{ gridTemplateColumns: `repeat(${Math.min(3, info.playerIds.length + (info.roleId ? 1 : 0) + (info.roleIds?.length ?? 0) + (info.value !== undefined ? 1 : 0)) || 1}, minmax(0, 1fr))` }}>
+        {info.playerIds.map(player)}
+        {[...(info.roleId ? [info.roleId] : []), ...(info.roleIds ?? [])].map(roleId => <div className="information-slot" key={roleId}><CharacterToken roleId={roleId} /><span>{roleById(roleId)?.name}</span></div>)}
+        {info.value !== undefined && <div className="information-slot"><ValueToken value={info.value} /></div>}
+      </div>
+    </>}
+    {info.text && !info.recognition && <p className="information-result">{info.sourceLabel === '恶魔伪装' ? '这三个善良角色不在场，可作为伪装。' : info.text}</p>}
+  </>;
 }
 
 export function NightInformationNotice({ information, storageKey, blocked, onView }: { information: NightInformation[]; storageKey: string; blocked: boolean; onView(): void }) {

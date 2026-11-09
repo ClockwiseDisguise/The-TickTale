@@ -37,6 +37,67 @@ function session(gateway = createDecisionGateway()) {
 }
 
 describe('game session', () => {
+  it('uses the configured night deadline without resetting it on refresh and hands expired choices to the storyteller', async () => {
+    let now = 1000;
+    const registry = createTestRegistry();
+    registry.register({ id: 'washerwoman', team: 'townsfolk', firstNightOrder: 1, hooks: {
+      onFirstNight: async ctx => { await ctx.choose.player({ prompt: '选择玩家', candidates: ctx.players }); },
+    } });
+    const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom(), now: () => now,
+      times: { night: 20, chat: 90, nomination: 20, debate: 25, vote: 10 } });
+    await game.start(request());
+    const night = game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+    await expect.poll(() => game.pending.length).toBe(1);
+    const id = game.pending[0]!.id;
+    expect(game.snapshot({ kind: 'player', seat: 1 }).decisions[0]).toMatchObject({ deadline: 21000, canAnswer: true });
+    now = 10000;
+    game.setTime('night', 30);
+    expect(game.snapshot({ kind: 'player', seat: 1 }).decisions[0]!.deadline).toBe(21000);
+    now = 21000; game.tick();
+    expect(game.snapshot({ kind: 'player', seat: 1 }).decisions[0]).toMatchObject({ canAnswer: false, delegated: true });
+    expect(() => game.answer(id, [2])).toThrow();
+    expect(() => game.abandon(id)).toThrow();
+    game.answer(id, [2], true);
+    await night;
+    game.close();
+  });
+  it('projects player-owned choices with the dealt identity and keeps the true source for the storyteller', async () => {
+    const registry = createTestRegistry();
+    registry.register({ id: 'washerwoman', team: 'townsfolk', firstNightOrder: 1, hooks: {
+      onSetup: () => ({ role: 'monk', alignment: 'good' }),
+      onFirstNight: async ctx => { await ctx.choose.player({ prompt: '选择玩家', candidates: ctx.players }); },
+    } });
+    const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom() });
+    await game.start(request());
+    const night = game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+    await expect.poll(() => game.pending.length).toBe(1);
+    expect(game.snapshot({ kind: 'player', seat: 1 }).decisions[0]!.decision.question).toMatchObject({ roleId: 'monk' });
+    expect(game.snapshot({ kind: 'storyteller' }).decisions[0]!.decision.question).toMatchObject({ roleId: 'washerwoman' });
+    expect(game.snapshot({ kind: 'player', seat: 2 }).decisions).toEqual([]);
+    game.answer(game.pending[0]!.id, [2]);
+    await night;
+    game.close();
+  });
+  it('deals identities and waits for the storyteller to enter the first night', async () => {
+    const registry = createTestRegistry();
+    const nights: number[] = [];
+    registry.register({ id: 'imp', team: 'demon', firstNightOrder: 14, hooks: {
+      onFirstNight: async ctx => { nights.push(ctx.self.seat); },
+    } });
+    const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom() });
+    await game.start(request());
+    expect(game.lifecycle).toBe('ready');
+    expect(game.knownIdentity(5)).toEqual({ role: 'imp', alignment: 'evil' });
+    expect(nights).toEqual([]);
+    await expect(game.dispatch({ type: 'enterDay' }, { kind: 'storyteller' })).rejects.toThrow();
+    await expect(game.dispatch({ type: 'enterNight' }, { kind: 'player', seat: 5 })).rejects.toThrow();
+    await game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+    expect(game.lifecycle).toBe('running');
+    expect(nights).toEqual([5]);
+    await expect(game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' })).rejects.toThrow();
+    expect(nights).toEqual([5]);
+    game.close();
+  });
   it('rejects commands before the first night has finished', async () => {
     const game = session();
     expect(() => game.state).toThrow('game has not started');

@@ -22,6 +22,7 @@ export function DirectTargetAction({ action, snapshot, begin, send, host, now }:
     {action.trigger && <p className="muted">{action.trigger}</p>}
     {action.deadline && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} label="本次行动剩余" />}
     {canChoose ? <>
+      {action.status === 'delegated' && <p className="muted">行动已超时，当前由说书人托管选择。</p>}
       <div className="information-tokens information-tokens--single"><div className="information-slot">
         <button className="information-choice" aria-label="选择一名玩家" disabled={snapshot.paused} onClick={() => begin({ kind: 'players', count: 1, eligible: action.eligiblePlayers, title: `为${role?.name}选择一名玩家`, complete: ids => setTargetId(ids[0]) })}>
           <PlayerToken seat={target} role={target ? visibleSeatRole(snapshot, target) : undefined} /><span>{target ? `${target.number}号 · ${target.name}` : '选择一名玩家'}</span>
@@ -29,6 +30,6 @@ export function DirectTargetAction({ action, snapshot, begin, send, host, now }:
         {targetId && <button className="information-clear" disabled={snapshot.paused} onClick={() => setTargetId(undefined)}>清除</button>}
       </div></div>
       <button className="button button--primary button--wide" disabled={snapshot.paused || remoteWriteBlocked(snapshot) || !targetId || !action.eligiblePlayers.includes(targetId)} onClick={() => send({ type: 'submitAction', actionId: action.id, ids: [targetId!], roleIds: [] }, '选择已提交')}><Check size={16} />提交选择</button>
-    </> : <div className="game-waiting"><Moon size={24} /><p>{action.stage === 'choose' ? `等待${actor?.name ?? '玩家'}选择一名玩家…` : '选择已记录。'}</p></div>}
+    </> : <div className="game-waiting"><Moon size={24} /><p>{action.status === 'delegated' ? '行动已超时，由说书人托管选择。' : action.stage === 'choose' ? `等待${actor?.name ?? '玩家'}选择一名玩家…` : '选择已记录。'}</p></div>}
   </section>;
 }

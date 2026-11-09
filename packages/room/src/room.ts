@@ -1,4 +1,5 @@
-import type { AccountId, RoleId, RoomId } from '@ticktale/core';
+import type { AccountId, RoleId, RoomId, SetupComposition, SetupIssue } from '@ticktale/core';
+import type { GameTimes } from './timing.js';
 
 export type SpectatorVisibility = 'public' | 'storyteller';
 export type RoomState = 'lobby' | 'playing' | 'finished' | 'closed';
@@ -61,6 +62,7 @@ export interface RoomStartReadiness {
 
 /** 所有成员可见的准备快照：剧本是公开信息，角色预设与待办选择不在其中。 */
 export interface RoomSetupView {
+  readonly times: GameTimes;
   readonly script: RoomScript | null;
   readonly seatCount: number;
   readonly readiness: RoomStartReadiness;
@@ -68,6 +70,9 @@ export interface RoomSetupView {
 
 /** 说书人专用快照：逐座角色预设、选择器与待办选择。 */
 export interface RoomConfigurationView extends RoomSetupView {
+  readonly distribution: { readonly current: SetupComposition; readonly target: SetupComposition | null };
+  readonly setupIssues: readonly SetupIssue[];
+  readonly presetCandidates: readonly { readonly seat: number; readonly roles: readonly RoleId[] }[];
   readonly rolePresets: readonly RoomRolePresetView[];
   readonly pendingChoices: readonly RoomPendingChoice[];
 }
@@ -92,6 +97,7 @@ export interface RoomMember extends RoomActor {
  * 开局后座位、剧本与预设一起冻结，房间只再迁移到 `finished`。
  */
 export interface Room {
+  times?: GameTimes;
   readonly id: RoomId;
   readonly title: string;
   status: RoomState;
@@ -140,6 +146,7 @@ export interface RoomSummary {
 export function cloneRoom(room: Room): Room {
   return {
     ...room,
+    ...(room.times ? { times: { ...room.times } } : {}),
     script: room.script ? { ...room.script, roles: [...room.script.roles] } : null,
     rolePresets: room.rolePresets.map((preset) => ({
       ...preset,

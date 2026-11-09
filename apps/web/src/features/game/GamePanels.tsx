@@ -1,5 +1,7 @@
 import { ReceivedNightInformation } from './night/NightInformation';
 import { useEffect, useState } from 'react';
+import { TIME_FIELDS } from '@ticktale/protocol';
+import { AllocationCounts, SetupIssues, readyToDistribute } from './SetupFeedback';
 import { BookOpen, Check, ChevronRight, Dices, MessageCircle, Moon, Sun, Trophy } from 'lucide-react';
 import type { RoomEntry } from '../../shared/types';
 import { EmptyState, Field } from '../../shared/ui';
@@ -22,7 +24,7 @@ export type AskConfirm = (title: string, body: string, action: () => void) => vo
 export function SettingsPanel({ snapshot, send, confirm, distribute }: PanelProps & { confirm: AskConfirm; distribute(): void }) {
   const [forcedWinner, setForcedWinner] = useState<Faction>('good');
   if (!isStoryteller(snapshot)) return null;
-  const locked = snapshot.phase !== 'setup'; const ended = snapshot.phase === 'finished';
+  const locked = snapshot.phase !== 'setup' || !!snapshot.rolesDealt; const ended = snapshot.phase === 'finished';
   const writeBlocked = remoteWriteBlocked(snapshot);
   const hasPresets = snapshot.secretSeats.some(seat => seat.presetRole);
   const seatMin = snapshot.script?.minPlayers ?? 5;
@@ -36,13 +38,41 @@ export function SettingsPanel({ snapshot, send, confirm, distribute }: PanelProp
     <section className="game-section"><div className="section-heading"><h3>选择剧本</h3>{locked && <span className="pill">本局已锁定</span>}</div><div className="script-choices">{SCRIPTS.map(script => <button key={script.id} className={`script-choice ${snapshot.scriptId === script.id ? 'is-selected' : ''}`} disabled={locked || writeBlocked || !snapshot.roles.some(role => role.enabled && script.roles.includes(role.icon))} onClick={() => changeScript(script.id)}><img src={script.icon} alt="" /><strong>{script.name}</strong><small>{snapshot.scriptId === script.id ? '当前剧本' : '选择剧本'}</small></button>)}</div></section>
     <section className="game-section"><div className="section-heading"><h3>座位与角色</h3><span className="muted">{snapshot.seats.length} / {seatMax} 个座位</span></div>
       <div className="button-row"><SeatCountField count={snapshot.seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} /><button className="button button--secondary" disabled={writeBlocked || locked || !snapshot.scriptId} onClick={() => hasPresets ? confirm('重新随机分配', '随机分配将覆盖全部角色预设。', () => send({ type: 'randomize' }, '已随机预设全部角色')) : send({ type: 'randomize' }, '已随机预设全部角色')}><Dices size={16} />随机分发角色</button></div>
-      {!locked && snapshot.setupChoices.map(choice => <Field key={`${choice.seat}:${choice.id}`} label={`${choice.seat}号 · ${choice.prompt}`}><select value={choice.value ?? ''} disabled={writeBlocked} onChange={event => send({ type: 'roleChoice', id: String(choice.seat), key: choice.id, text: event.target.value })}><option value="" disabled>请选择设置选项</option>{choice.candidates.map(id => <option key={id} value={id}>{roleById(id)?.name ?? id}</option>)}</select></Field>)}
+      <AllocationCounts snapshot={snapshot} />
+      {!locked && snapshot.setupChoices.filter(choice => !(choice.id === 'disguise' && snapshot.secretSeats.find(seat => snapshot.seats.find(item => item.id === seat.id)?.number === choice.seat)?.presetRole === 'Drunk')).map(choice => <Field key={`${choice.seat}:${choice.id}`} label={`${choice.seat}号 · ${choice.prompt}`}><select value={choice.value ?? ''} disabled={writeBlocked} onChange={event => send({ type: 'roleChoice', id: String(choice.seat), key: choice.id, text: event.target.value })}><option value="" disabled>请选择设置选项</option>{choice.candidates.map(id => <option key={id} value={id}>{roleById(id)?.name ?? id}</option>)}</select></Field>)}
     </section>
-    <p className="muted">阶段计时由服务器管理；当前阶段剩余时间显示在圆桌与操作面板。</p>
-    {!locked && <section className="setup-readiness"><h3>开场检查</h3><ul>{snapshot.checklist.map(item => <li key={item.text} className={item.done ? 'complete' : ''}><span>{item.done ? <Check size={13} /> : <span />}</span>{item.text}</li>)}</ul><button className="button button--primary button--wide" disabled={writeBlocked || !snapshot.checklist.every(item => item.done)} onClick={distribute}>核对并分发角色<ChevronRight size={17} /></button><p className="muted">确认后私密分发角色，进入首夜。</p></section>}
+    <section className="game-section"><div className="section-heading"><h3>时间配置</h3><span className="muted">自动保存</span></div><div className="time-fields">{TIME_FIELDS.map(field => {
+      const disabled = writeBlocked || ended || snapshot.lifecycle === 'starting' || (snapshot.phase !== 'setup' && field.key !== 'night' && !(snapshot.phase === 'day' && (
+        field.key === 'chat' && snapshot.dayStage === 'chat' || field.key === 'vote' && snapshot.dayStage !== 'vote' ||
+        (field.key === 'nomination' || field.key === 'debate') && snapshot.dayStage === 'chat'
+      )));
+      return <TimeField key={field.key} field={field} value={snapshot.times[field.key]} disabled={disabled} send={send} />;
+    })}</div></section>
+    {!locked && <section className="setup-readiness"><h3>开场检查</h3><SetupIssues snapshot={snapshot} /><ul>{snapshot.checklist.map(item => <li key={item.text} className={item.done ? 'complete' : ''}><span>{item.done ? <Check size={13} /> : <span />}</span>{item.text}</li>)}</ul><button className="button button--primary button--wide" disabled={writeBlocked || !readyToDistribute(snapshot)} onClick={distribute}>核对并分发角色<ChevronRight size={17} /></button><p className="muted">确认后私密分发角色，入夜时机由说书人决定。</p></section>}
+    {snapshot.phase === 'setup' && snapshot.rolesDealt && <FirstNightControl snapshot={snapshot} send={send} />}
     {snapshot.phase === 'day' && <section className="game-section"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => confirm('结束公聊', '确认结束公聊，进入提名阶段？', () => send({ type: 'nominations' }))}>结束公聊，进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => confirm('结束提名', '确认结束今日全部提名并进入处决裁定？', () => send({ type: 'endNominations' }))}>结束提名阶段</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />进入夜晚</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}
     {locked && !ended && <details className="game-section"><summary>异常结束对局</summary><p className="muted">选择裁定胜方后结束；由服务器记录本局结算。</p><div className="button-row"><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'good'} onChange={() => setForcedWinner('good')} />善良</label><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'evil'} onChange={() => setForcedWinner('evil')} />邪恶</label></div><button className="button button--danger" disabled={writeBlocked} onClick={() => confirm('强制结束游戏', `仅用于异常情况。结束对局并记录${forcedWinner === 'good' ? '善良' : '邪恶'}阵营获胜，是否继续？`, () => send({ type: 'forceFinish', faction: forcedWinner, text: '说书人手动结束对局' }))}>强制结束本局</button></details>}
   </div>;
+}
+
+function FirstNightControl({ snapshot, send }: Pick<PanelProps, 'snapshot' | 'send'>) {
+  if (snapshot.lifecycle === 'starting') return <section className="game-section"><h3>正在分发角色</h3><p className="muted">如有待处理的发牌选择，请在「能力决策」中完成。</p></section>;
+  return <section className="game-section"><h3>角色已分发</h3><p className="muted">玩家可以查看自己的角色。准备就绪后，由说书人开始首夜。</p><button className="button button--primary" disabled={remoteWriteBlocked(snapshot)} onClick={() => send({ type: 'night' })}><Moon size={17} />进入首夜</button></section>;
+}
+
+function TimeField({ field, value, disabled, send }: { field: typeof TIME_FIELDS[number]; value: number; disabled: boolean; send: SendCommand }) {
+  const [draft, setDraft] = useState(String(value));
+  const [error, setError] = useState('');
+  useEffect(() => { setDraft(String(value)); setError(''); }, [value]);
+  const commit = () => {
+    if (disabled) return;
+    const next = Number(draft);
+    if (!Number.isInteger(next) || next < field.min || next > field.max) { setError(`请输入 ${field.min}–${field.max} 之间的整数`); return; }
+    setError('');
+    if (next !== value) send({ type: 'time', key: field.key, value: next });
+    setDraft(String(value));
+  };
+  return <Field label={field.label} error={error} hint={`${field.min}–${field.max} 秒`}><input aria-label={field.label} type="number" min={field.min} max={field.max} step={1} value={draft} disabled={disabled} onChange={event => setDraft(event.target.value)} onBlur={commit} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} /></Field>;
 }
 
 /** 座位人数输入：失焦或回车提交；数值始终回落到服务端已确认的座位数。 */
@@ -67,7 +97,6 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     <section className="game-section"><h3>技能操作</h3>{snapshot.phase === 'night' ? action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} /> : <div className="game-waiting"><Moon size={29} /><p>夜深了，请等待…</p><small>轮到你时，技能操作会在这里开启。</small></div> : <p className="muted">{snapshot.phase === 'finished' ? '本局已结束，技能操作已冻结。' : '夜晚技能将在轮到你的行动时开启。'}</p>}
     </section>
     <ReceivedNightInformation information={snapshot.nightInformation ?? []} seats={snapshot.seats} />
-    {!!snapshot.myRole?.evilInfo?.length && <details className="evil-knowledge"><summary>邪恶阵营信息</summary>{snapshot.myRole.evilInfo.map(info => <p key={info}>{info}</p>)}</details>}
     <section className="game-section"><h3>能力日志</h3><LogList logs={snapshot.ownLogs} /></section>
   </div>;
 }
@@ -94,7 +123,7 @@ export function DecisionsPanel(props: PanelProps & { confirm: AskConfirm }) {
   if (!isStoryteller(snapshot)) return null;
   const action = snapshot.queue.find(item => ['active', 'delegated'].includes(item.status));
   return <div className="game-panel-body game-stack">
-    {snapshot.phase === 'setup' && <EmptyState title="暂无待决策行动" description="角色分发完成后，行动队列和决策卡片会出现在这里。" icon={<Moon size={30} />} />}
+    {snapshot.phase === 'setup' && (action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /> : snapshot.rolesDealt ? <FirstNightControl snapshot={snapshot} send={send} /> : <EmptyState title="暂无待决策行动" description="分发角色并进入首夜后，行动队列和决策卡片会出现在这里。" icon={<Moon size={30} />} />)}
     {snapshot.phase === 'night' && <><NightQueue snapshot={snapshot} />{action ? <><ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /></> : <section className="dawn-review"><Sun size={30} /><h3>黎明结算</h3><p>夜晚队列已完成。审核死亡、复活与状态变化后，迎接白天。</p><LogList logs={snapshot.logs.filter(log => log.phase === `第 ${snapshot.round} 夜` && ['死亡', '复活', '裁定', '状态'].includes(log.type))} /><button className="button button--primary button--wide" disabled={remoteWriteBlocked(snapshot)} onClick={() => confirm('确认黎明结算', '公开本夜死亡与复活结果，并进入白天。', () => send({ type: 'dawn' }))}>确认结算，进入白天</button></section>}</>}
     {snapshot.phase === 'day' && <><VotingPanel {...props} /></>}
     {(snapshot.phase === 'night' || snapshot.phase === 'day') && <details className="game-section"><summary>说书人裁定死亡</summary><p className="muted">由服务器处理死亡与角色效果。</p>{snapshot.seats.filter(seat => seat.playerId && seat.alive).map(seat => <button key={seat.id} className="button button--danger" disabled={remoteWriteBlocked(snapshot)} onClick={() => confirm('裁定死亡', `确认裁定 ${seat.name} 死亡？`, () => send({ type: 'storytellerKill', id: seat.id }))}>{seat.number}号 · {seat.name}</button>)}</details>}

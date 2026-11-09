@@ -21,7 +21,13 @@ async function setup(decide?: (decision: PendingDecision) => Promise<unknown>) {
   const roles = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
   await manager.setScript(room.id, host, { id: 'test', name: 'test', roles: registry.all().map(role => role.id), minPlayers: 5, maxPlayers: 15 });
   for (const [i, role] of roles.entries()) await manager.presetRole(room.id, host, i + 1, role as import('@ticktale/core').RoleId);
-  await manager.startGame(room.id, host).accepted;
+  await manager.startGame(room.id, host).completed;
+  await manager.dispatch(room.id, host, { type: 'enterNight' }).accepted;
+  for (let index = 0; index < 2; index++) {
+    await expect.poll(async () => (await manager.getGameSnapshot(room.id, host)).decisions.length).toBe(1);
+    const decision = (await manager.getGameSnapshot(room.id, host)).decisions[0]!.decision;
+    await manager.answerDecision(room.id, host, decision.id, true);
+  }
   const snapshot = (actor: AccountId) => manager.getGameSnapshot(room.id, actor);
   const mode = (actor: AccountId, value: 'human' | 'automated') => manager.setStorytellerMode(room.id, actor, value);
   const answer = (actor: AccountId, decisionId: import('@ticktale/core').DecisionId, value: unknown) => manager.answerDecision(room.id, actor, decisionId, value);

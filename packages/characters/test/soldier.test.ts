@@ -72,11 +72,13 @@ function request(): StartGameRequest {
 }
 
 /**
- * 首夜：小恶魔挑伪装；投毒者毒士兵（夜里失效、次日黄昏解除，不影响
+ * 首夜：确认爪牙、恶魔互认后，小恶魔挑伪装；投毒者毒士兵（夜里失效、次日黄昏解除，不影响
  * 第二夜的免疫）；洗衣妇与图书管理员拿到信息。
  * 第二夜：投毒者毒图书管理员，小恶魔夜杀士兵。
  */
 const answers: readonly unknown[] = [
+  true, // 确认向爪牙展示互认信息
+  true, // 确认向恶魔展示互认信息
   ['chef', 'empath', 'fortune-teller'],
   [3],
   {

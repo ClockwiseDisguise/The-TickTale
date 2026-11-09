@@ -1,4 +1,5 @@
 import type { GameActionDto, DecisionDto, GameDto, LogDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
+import { TIME_FIELDS } from '@ticktale/protocol';
 import type { RoomEntry } from '../../shared/types';
 import { Connection, type Request } from '../../shared/network';
 import { SCRIPTS, roleById } from './catalog';
@@ -77,18 +78,27 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
 
   function actionFor(decision: DecisionDto, game: GameDto): NightAction {
     const actorSeat = decision.actorSeat ?? decision.ownerSeat ?? game.self?.seat;
-    const role = uiRole(decision.roleId ?? game.players.find(player => player.seat === actorSeat)?.role ?? game.self?.role ?? undefined);
+    const sourceRole = decision.roleId ?? game.players.find(player => player.seat === actorSeat)?.role ?? game.self?.role ?? undefined;
+    const disguise = game.log.findLast(entry => entry.type === 'drunkDisguise' && entry.sourceSeat === actorSeat)?.data.role;
+    const role = uiRole(sourceRole === 'drunk' && typeof disguise === 'string' ? disguise : sourceRole);
     const bluffs = decision.type === 'bluffs';
     const selectedBluffs = drafts.bluffs[decision.id];
+    const reference = asRecord(decision.reference);
+    const recognition = decision.type === 'recognition';
+    const minions = refSeats(reference.minions);
+    const demon = String(asRecord(reference.demon).seat ?? '');
     return {
-      decision, trigger: decision.prompt, id: decision.id, actorId: actorSeat === undefined ? '' : String(actorSeat), roleId: bluffs ? '__bluffs' : role,
+      decision, trigger: decision.prompt, id: decision.id, actorId: actorSeat === undefined ? '' : String(actorSeat), roleId: recognition ? reference.audience === 'minions' ? '__minions' : '__demon' : bluffs ? '__bluffs' : role,
+      ...(recognition ? { recognition: { recipientIds: reference.audience === 'minions' ? minions : [demon], playerIds: [demon, ...minions], text: decision.prompt } } : {}),
       mode: bluffs ? 'M7' : decision.type === 'pairInformation' ? 'M1' : 'M3',
       stage: bluffs ? selectedBluffs ? 'decision' : 'choose' : decision.type === 'pairInformation' ? 'decision' : 'choose',
-      status: 'active', canAnswer: decision.canAnswer && !submitted.has(decision.id),
+      status: decision.delegated ? 'delegated' : 'active', deadline: decision.deadline, canAnswer: decision.canAnswer && !submitted.has(decision.id),
       targets: [], roleTargets: selectedBluffs?.map(uiRole) ?? [],
       targetCount: decision.type === 'choosePlayer' ? decision.max : 0,
       roleCount: bluffs ? decision.max : decision.type === 'chooseRole' ? 1 : 0,
       eligiblePlayers: decision.candidates.map(String), eligibleRoles: decision.roles.map(uiRole),
+      ...(role === 'Fortuneteller' && decision.kind === 'storyteller' && decision.type === 'choosePlayer' && decision.max === 1 ? { setup: 'redHerring' as const } : {}),
+      canAdjust: asRecord(decision.reference).reason === 'malady',
       ...(decision.type === 'pairInformation' && decision.canAnswer ? { informationChoice: informationChoice(decision), canAdjust: asRecord(decision.reference).reason === 'malady' } : {}),
     };
   }
@@ -114,8 +124,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       const demon = asRecord(info.demon).seat;
       const minions = refSeats(info.minions);
       const bluffs = Array.isArray(info.bluffs) ? info.bluffs.filter((id): id is string => typeof id === 'string').map(uiRole) : [];
-      return { ...base, sourceLabel: '邪恶互认', playerIds: unique([...(typeof demon === 'number' ? [String(demon)] : []), ...minions]), roleIds: bluffs,
-        text: `恶魔：${typeof demon === 'number' ? name(demon) : '未知'}；爪牙：${minions.map(name).join('、') || '无'}${bluffs.length ? `。伪装：${bluffs.map(id => roleById(id)?.name ?? id).join('、')}` : ''}。` };
+      return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: typeof demon === 'number' ? String(demon) : '', minionIds: minions }, roleIds: bluffs,
+        text: `恶魔：${typeof demon === 'number' ? name(demon) : '未知'}；爪牙：${minions.map(name).join('、') || '无'}。` };
+    }
+    if (info.type === 'demonBluffs') {
+      const roleIds = Array.isArray(info.bluffs) ? info.bluffs.filter((id): id is string => typeof id === 'string').map(uiRole) : [];
+      return { ...base, sourceLabel: '恶魔伪装', roleIds, text: `恶魔伪装：${roleIds.map(id => roleById(id)?.name ?? id).join('、')}。` };
     }
     if (typeof info.count === 'number') return { ...base, value: info.count, text: `你得知的数量：${info.count}。` };
     if (typeof info.yes === 'boolean') return { ...base, value: info.yes, playerIds: refSeats(info.players), text: info.yes ? '是。' : '不是。' };
@@ -157,7 +171,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         ...(game?.lifecycle === 'ended' && player?.role ? { revealedRole: uiRole(player.role), revealedFaction: player.alignment } : {}),
       };
     });
-    const phase = !game ? 'setup' : game.lifecycle === 'ended' ? 'finished' : game.lifecycle === 'starting' || game.operation === 'enterNight' ? 'night' : game.phase;
+    const phase = !game ? 'setup' : game.lifecycle === 'ended' ? 'finished' : game.operation === 'enterNight' ? 'night' : game.lifecycle === 'ready' || game.lifecycle === 'starting' ? 'setup' : game.phase;
     const round = game ? game.phase === 'night' || game.operation === 'enterNight' ? game.dayNumber + 1 : Math.max(1, game.dayNumber) : 1;
     const secretSeats: SecretSeat[] = seats.map(seat => {
       const player = gamePlayers.find(candidate => candidate.seat === seat.number);
@@ -180,12 +194,19 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       hands: Object.fromEntries(voting.ballots.map(ballot => [String(ballot.seat), { raised: ballot.raised, useDeadVote: gamePlayers.find(player => player.seat === ballot.seat)?.alive === false && ballot.raised }])),
     } : pendingNomination ? { actorId: String(pendingNomination.nominator), targetId: String(pendingNomination.nominee), order: [], cursor: 0, votes: {} } : undefined;
     const snapshot: GameSnapshot = {
+      lifecycle: game?.lifecycle,
+      rolesDealt: !!game,
+      ...(isHost && latest?.configuration ? {
+        distribution: latest.configuration.distribution,
+        setupIssues: latest.configuration.setupIssues?.map(issue => ({ ...issue, ...(issue.role ? { role: uiRole(issue.role) } : {}) })),
+        presetCandidates: latest.configuration.presetCandidates?.map(item => ({ ...item, roles: item.roles.map(uiRole) })),
+      } : {}),
       viewer, phase, dayStage: game?.dayStage ?? (voting ? 'vote' : game?.executionResolved ? 'complete' : 'chat'), round, scriptId: latest?.setup.script?.id ?? '', script: latest?.setup.script ? { ...latest.setup.script, roles: latest.setup.script.roles.map(uiRole) } : null, roles: latest?.roles ?? [],
-      seats, selfSeatId: selfSeat() === undefined ? undefined : String(selfSeat()), times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
+      seats, selfSeatId: selfSeat() === undefined ? undefined : String(selfSeat()), times: latest?.setup.times ?? { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
       deadline: voting?.deadline ?? game?.phaseDeadline, paused: connectionState !== 'connected', startedAt: latest?.room.createdAt ?? Date.now(),
       checklist: Object.entries(latest?.setup.readiness ?? {}).map(([key, done]) => ({ text: ({ scriptSelected: '已选择剧本', seatCountInRange: '座位数符合剧本范围', allSeatsOccupied: '玩家已全部入座', allSeatsPreset: '角色已全部预设', assignmentValid: '角色配置与设置选项有效', canStart: '服务器已允许开场' } as Record<string,string>)[key] ?? key, done })),
       setupChoices: latest?.configuration?.rolePresets.flatMap(preset => preset.requirements.map(requirement => ({ ...requirement, seat: preset.seat, candidates: requirement.candidates.map(uiRole), value: requirement.value ? uiRole(requirement.value) : undefined }))) ?? [],
-      ...(viewer === 'player' && game?.self?.role ? { myRole: { roleId: uiRole(game.self.role), faction: game.self.alignment ?? 'good', evilInfo: information.filter(info => info.sourceLabel === '邪恶互认').map(info => info.text) } } : {}),
+      ...(viewer === 'player' && game?.self?.role ? { myRole: { roleId: uiRole(game.self.role), faction: game.self.alignment ?? 'good' } } : {}),
       myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === String(selfSeat())) : undefined,
       nightInformation: information, ownLogs: viewer === 'player' ? logs.filter(log => !log.public) : [], logs, nomination,
       voteResults: game?.nominations.map(item => ({ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes })) ?? [],
@@ -239,6 +260,11 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     if (command.type === 'tick') return;
     requireConnected();
     switch (command.type) {
+      case 'time': {
+        requireHost(); const field = TIME_FIELDS.find(field => field.key === command.key);
+        if (!field || command.value === undefined || !Number.isInteger(command.value) || command.value < field.min || command.value > field.max) throw new Error('时间超出允许范围');
+        return send({ type: 'room.setTime', payload: { roomId: room.id, key: field.key, value: command.value } });
+      }
       case 'script': {
         requireSetup(); const selected = SCRIPTS.find(script => script.id === command.id);
         if (!selected) throw new Error('请选择可用剧本');

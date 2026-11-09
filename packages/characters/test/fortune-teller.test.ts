@@ -135,19 +135,20 @@ const players: readonly PlayerSpec[] = [
 ];
 
 describe('占卜师', () => {
-  it('首夜与其他夜晚都占 250，发牌阶段负责选干扰项', () => {
+  it('首夜与其他夜晚共用占卜行动', () => {
     expect(fortuneTeller.team).toBe('townsfolk');
     expect(fortuneTeller.firstNightOrder).toBe(250);
     expect(fortuneTeller.order).toBe(250);
-    expect(fortuneTeller.hooks.onSetup).toBeDefined();
     expect(fortuneTeller.hooks.onFirstNight).toBe(fortuneTeller.hooks.onNight);
   });
 
-  it('发牌时只从真实善良玩家中选干扰项，并把座位记进插件状态', async () => {
-    const harness = makeHarness({ players, decideAnswers: [[1]] });
+  it('发牌不选干扰项，首次占卜前只从真实善良玩家中选一次', async () => {
+    const harness = makeHarness({ players, decideAnswers: [[1]], chooseAnswers: [[2, 3], [2, 3]] });
 
-    await fortuneTeller.hooks.onSetup!(harness.ctx);
-    await fortuneTeller.hooks.onSetup!(harness.ctx);
+    await fortuneTeller.hooks.onSetup?.(harness.ctx);
+    expect(harness.decided).toHaveLength(0);
+    await fortuneTeller.hooks.onFirstNight!(harness.ctx);
+    await fortuneTeller.hooks.onNight!(harness.ctx);
 
     expect(harness.decided).toHaveLength(1);
     expect(harness.decided[0]?.type).toBe('choosePlayer');
@@ -174,7 +175,6 @@ describe('占卜师', () => {
         [4, 3],
       ],
     });
-    await fortuneTeller.hooks.onSetup!(harness.ctx);
 
     await fortuneTeller.hooks.onFirstNight!(harness.ctx);
     await fortuneTeller.hooks.onNight!(harness.ctx);
@@ -240,14 +240,15 @@ function startRequest(): StartGameRequest {
 }
 
 describe('共情者与占卜师经引擎跑通首夜', () => {
-  it('发牌选干扰项，首夜按 58 / 126 / 248 / 250 依次行动', async () => {
+  it('首夜其他角色先行动，干扰项选择紧贴占卜师选人之前', async () => {
     const engine = createGameEngine({
       registry: createCharacterRegistry([...officialCharacters]),
       gateway: createStubDecisionGateway([
-        [1], // 发牌：占据卜师的干扰项为座位 1
+        true, true, // 爪牙、恶魔互认
         ['chef', 'librarian', 'investigator'], // 小恶魔首夜伪装
         [5], // 投毒者毒小恶魔
         { type: 'twoPlayersOneRole', players: [ref(1), ref(5)], role: 'empath' },
+        [1], // 占卜师行动前选干扰项
         [1, 5], // 占卜师选座位 1 与 5
       ]),
       random,

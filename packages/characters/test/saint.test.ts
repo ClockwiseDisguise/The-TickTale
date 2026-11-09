@@ -79,6 +79,8 @@ function request(): StartGameRequest {
 }
 
 const firstNightAnswers: readonly unknown[] = [
+  true, // 确认向爪牙展示互认信息
+  true, // 确认向恶魔展示互认信息
   ['chef', 'empath', 'fortune-teller'],
   [3], // 投毒者毒士兵
   {

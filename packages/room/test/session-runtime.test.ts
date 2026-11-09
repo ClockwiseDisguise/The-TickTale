@@ -46,6 +46,7 @@ describe('manager-owned game runtime', () => {
       expect((await manager.getGameSnapshot(roomId, PLAYER)).view).toMatchObject({
         kind: 'player', self: { identity: { role: 'monk', alignment: 'good' } },
       });
+      await manager.dispatch(roomId, HOST, { type: 'enterNight' }).completed;
       await manager.dispatch(roomId, HOST, { type: 'enterDay' }).completed;
       expect((await manager.getGameSnapshot(roomId, PLAYER)).view).toMatchObject({
         kind: 'player', self: { identity: { role: 'monk', alignment: 'good' } },
@@ -62,6 +63,7 @@ describe('manager-owned game runtime', () => {
     let duskCount = 0;
     const { manager, roomId } = await setup(() => { duskCount++; });
     try {
+      await manager.dispatch(roomId, HOST, { type: 'enterNight' }).completed;
       await manager.dispatch(roomId, HOST, { type: 'enterDay' }).completed;
       await manager.dispatch(roomId, HOST, { type: 'nominations' }).completed;
       await manager.dispatch(roomId, HOST, { type: 'endNominations' }).completed;

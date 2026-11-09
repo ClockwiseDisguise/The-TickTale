@@ -2,7 +2,8 @@ import type {
   CharacterRegistry, RandomSource, RoleId, SetupCandidateView, SetupChoices, SetupIssue, SetupRequirement,
   SetupSeat, SetupScript,
 } from '@ticktale/core';
-import { baseSetupComposition, SETUP_TEAMS, validateSetup } from '@ticktale/core';
+import { baseSetupComposition, expectedSetupComposition, SETUP_TEAMS, validateSetup } from '@ticktale/core';
+import { DEFAULT_TIMES } from './timing.js';
 import { RoomError } from './errors.js';
 import type {
   Room, RoomConfigurationView, RoomPendingChoice, RoomRolePreset, RoomRolePresetView, RoomScript,
@@ -192,6 +193,7 @@ export function roomReadiness(room: Room, registry: CharacterRegistry): RoomStar
 
 export function roomSetupView(room: Room, registry: CharacterRegistry): RoomSetupView {
   return {
+    times: { ...DEFAULT_TIMES, ...room.times },
     script: room.script ? { ...room.script, roles: [...room.script.roles] } : null,
     seatCount: room.seatCount,
     readiness: roomReadiness(room, registry),
@@ -214,8 +216,29 @@ export function roomConfigurationView(room: Room, registry: CharacterRegistry): 
       };
     }),
   }));
+  const current = { townsfolk: 0, outsider: 0, minion: 0, demon: 0 };
+  for (const preset of rolePresets) {
+    const team = registry.get(preset.role)?.team;
+    if (team && team in current) current[team as keyof typeof current]++;
+  }
+  const target = expectedSetupComposition(room.seatCount, rolePresets.map(preset => preset.role), registry);
+  const setupIssues = room.script && rolePresets.length === room.seatCount
+    ? validateSetup({ script: toSetupScript(room.script), seats: rolePresets, setupChoices: setupChoices(room) }, { registry }).issues
+    : [];
+  // Candidates are evaluated against the prospective preset, including setup
+  // modifiers such as Baron. A modifier remains selectable even when it means
+  // other seats need to be changed afterwards.
+  const presetCandidates = seatNumbers(room).map(seat => ({ seat, roles: (room.script?.roles ?? []).filter(role => {
+    const character = registry.get(role);
+    if (!character || !SETUP_TEAMS.includes(character.team as typeof SETUP_TEAMS[number])) return false;
+    const other = rolePresets.filter(preset => preset.seat !== seat);
+    if (other.some(preset => preset.role === role)) return false;
+    const expected = expectedSetupComposition(room.seatCount, [...other.map(preset => preset.role), role], registry);
+    return !expected || other.filter(preset => registry.get(preset.role)?.team === character.team).length < expected[character.team as keyof typeof expected];
+  }) }));
   return {
     ...roomSetupView(room, registry),
+    distribution: { current, target }, setupIssues, presetCandidates,
     rolePresets,
     pendingChoices: pendingChoices(room, registry),
   };

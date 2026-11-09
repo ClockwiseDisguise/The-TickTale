@@ -138,8 +138,9 @@ describe('room administration', () => {
       },
     });
     const { manager, administration, roomId, roomHost } = await prepared({ registry });
-    const start = manager.startGame(roomId, roomHost.accountId);
-    await start.accepted;
+    await manager.startGame(roomId, roomHost.accountId).completed;
+    const firstNight = manager.dispatch(roomId, roomHost.accountId, { type: 'enterNight' });
+    await firstNight.accepted;
 
     release();
     await (async () => {
@@ -153,7 +154,7 @@ describe('room administration', () => {
 
     const closed = await administration.forceClose(roomId);
     expect(closed).toMatchObject({ status: 'closed', memberCount: 0, hasActiveGame: false });
-    await expect(start.completed).rejects.toThrow();
+    await expect(firstNight.completed).rejects.toThrow();
     await expect(manager.get(roomId, roomHost.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
     manager.dispose();
   });

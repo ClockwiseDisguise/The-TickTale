@@ -24,6 +24,7 @@ export function PairInformationAction({ action, snapshot, host, begin, send }: {
     {(host || snapshot.myRole?.roleId !== action.roleId) && <div className="section-heading"><h3>{role?.name}{host && ` · ${actor ? `${actor.number}号 · ` : ''}${actor?.name ?? '玩家'}`}</h3></div>}
     {host && action.stage === 'decision' ? <>
       <p className="ability-description">{role?.text}</p>
+      {action.canAdjust && <p className="game-callout">该玩家醉酒或中毒，请按其认知角色选择本次告知的信息。</p>}
       {choice ? <>
         <div className="information-tokens" aria-label={`${role?.name}信息选择`}>
           {([0, 1] as const).map(index => {

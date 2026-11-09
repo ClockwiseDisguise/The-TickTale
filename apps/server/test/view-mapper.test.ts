@@ -28,6 +28,7 @@ it('projects a real negative vote settlement to storyteller and player snapshots
       await manager.presetRole(room.id, host, seat, role as RoleId);
     }
     await manager.startGame(room.id, host).completed;
+    await manager.dispatch(room.id, host, { type: 'enterNight' }).completed;
     await manager.dispatch(room.id, host, { type: 'enterDay' }).completed;
     await manager.dispatch(room.id, host, { type: 'nominations' }).completed;
     await manager.dispatch(room.id, player(1), { type: 'nominate', nominee: 2 }).completed;

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { scriptSchema } from '../dto/preparation.js';
+import { scriptSchema, TIME_FIELDS, timeKeySchema } from '../dto/preparation.js';
 import { memberLimitSchema, roomSummarySchema, roomViewSchema, seatSchema, spectatorVisibilitySchema } from '../dto/room.js';
 import { identifierSchema, roomCodeSchema, roomKeySchema } from '../schemas/common.js';
 
@@ -45,6 +45,10 @@ export type SetVisibilityRequest = z.infer<typeof setVisibilityRequestSchema>;
 export type ListRoomsRequest = z.infer<typeof listRoomsRequestSchema>;
 
 export const preparationRequestSchemas = {
+  'room.setTime': z.strictObject({ roomId: roomCodeSchema, key: timeKeySchema, value: z.number().int() }).refine(({ key, value }) => {
+    const field = TIME_FIELDS.find(field => field.key === key)!;
+    return value >= field.min && value <= field.max;
+  }, 'time is outside the allowed range'),
   'room.getSetup': roomRequestSchema,
   'room.getConfiguration': roomRequestSchema,
   'room.setScript': z.strictObject({ roomId: roomCodeSchema, script: scriptSchema }),

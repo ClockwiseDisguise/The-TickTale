@@ -118,6 +118,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'room.setScript': result = await manager.setScript(id, aid, { ...request.payload.script, roles: request.payload.script.roles as RoleId[] }); break;
         case 'room.addSeat': result = await manager.addSeat(id, aid); break;
         case 'room.setSeatCount': result = await manager.setSeatCount(id, aid, request.payload.seatCount); break;
+        case 'room.setTime': result = await manager.setTime(id, aid, request.payload.key, request.payload.value); break;
         case 'room.removeSeat': result = await manager.removeSeat(id, aid, request.payload.seat); break;
         case 'room.presetRole': result = await manager.presetRole(id, aid, request.payload.seat, request.payload.role as RoleId); break;
         case 'room.clearRolePreset': result = await manager.clearRolePreset(id, aid, request.payload.seat); break;

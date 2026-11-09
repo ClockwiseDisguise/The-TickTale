@@ -40,6 +40,18 @@ it('renders delivered zero, false and a single role without losing falsy informa
   expect(screen.getByText('0')).toBeTruthy(); expect(screen.getByText('否')).toBeTruthy(); expect(screen.getByText('共情者')).toBeTruthy();
 });
 
+it('groups evil players separately from bluff roles in a single receipt', () => {
+  render(<ReceivedNightInformation seats={snapshot().seats} information={[{
+    id: 'evil', sourceRoleId: 'Imp', sourceLabel: '邪恶互认', round: 1,
+    playerIds: [], recognition: { demonId: 's7', minionIds: ['s6'] },
+    roleIds: ['Chef', 'Empath', 'Monk'], text: '恶魔：玩家7；爪牙：玩家6。',
+  }]} />);
+  expect(screen.getByRole('region', { name: '恶魔' }).textContent).toContain('7号');
+  expect(screen.getByRole('region', { name: '爪牙' }).textContent).toContain('6号');
+  expect(screen.getByRole('heading', { name: '伪装角色' })).toBeTruthy();
+  expect(screen.queryByText('恶魔：玩家7；爪牙：玩家6。')).toBeNull();
+});
+
 it.each<{role:string;truth:Record<string,number|boolean>;value:number|boolean}>([{role:'Empath',truth:{count:0},value:0},{role:'Fortuneteller',truth:{yes:false},value:false}])('requires explicit confirmation of $role zero/false answers',({role,truth,value})=>{
  const item:NightAction={...targetAction(role),stage:'decision',decision:{...targetAction(role).decision!,type:'freeform',kind:'storyteller',reference:{truth}}};const send=vi.fn(()=>true);
  render(<ActionCard action={item} snapshot={snapshot()} host begin={()=>{}} send={send} now={0}/>);

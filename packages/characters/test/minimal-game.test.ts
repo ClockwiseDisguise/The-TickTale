@@ -24,7 +24,7 @@ const random: RandomSource = {
 
 /**
  * 5 人最小局：洗衣妇 / 图书管理员 / 调查员 / 投毒者 / 小恶魔。
- * 首夜投毒者先动（58），三件套随后（126/128/130），小恶魔只在其他夜晚行动。
+ * 首夜先确认邪恶互认并选择恶魔伪装（14），投毒者随后（58），三件套再行动（126/128/130）。
  */
 function startRequest(): StartGameRequest {
   return {
@@ -56,10 +56,12 @@ const fakeInfo: LearnQuery = {
 };
 
 /**
- * 首夜决策：说书人先选恶魔伪装；投毒者选 1；洗衣妇中毒，整体信息表单
+ * 首夜决策：说书人确认爪牙、恶魔互认后选恶魔伪装；投毒者选 1；洗衣妇中毒，整体信息表单
  * 裁定为 `fakeInfo`；图书管理员获知没有外来者；调查员获知座位 4 / 1 中有投毒者。
  */
 const firstNightAnswers: readonly unknown[] = [
+  true, // 确认向爪牙展示互认信息
+  true, // 确认向恶魔展示互认信息
   ['chef', 'empath', 'fortune-teller'],
   [1],
   fakeInfo,

@@ -14,6 +14,7 @@ export interface NightInformation {
   id: string;
   sourceRoleId: string;
   sourceLabel?: string;
+  recognition?: { demonId: string; minionIds: string[] };
   round: number;
   playerIds: string[];
   roleId?: string;

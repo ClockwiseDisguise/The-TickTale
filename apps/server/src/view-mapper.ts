@@ -7,7 +7,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
   if (!view) return gameSchema.parse({
     id: snapshot.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy, operation: snapshot.operation,
     storytellerControl: snapshot.storytellerControl, phase: 'night', dayNumber: 0,
-    players: [], log: [], decisions: snapshot.decisions.map(({ decision, canAnswer }) => mapDecision(decision, canAnswer)),
+    players: [], log: [], decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
     voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
   });
   return gameSchema.parse({
@@ -34,7 +34,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
     log: view.log.map(entry => ({ seq: entry.seq, day: entry.day, phase: entry.phase, type: entry.type, data: entry.data,
       ...(entry.source.actor === 'plugin' ? { sourceSeat: entry.source.seat } : {}),
     })),
-    decisions: snapshot.decisions.map(({ decision, canAnswer }) => mapDecision(decision, canAnswer)),
+    decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
     voting: snapshot.voting, nominations: view.dayState.nominations, pendingExecution: view.dayState.pendingExecution,
     executionResolved: snapshot.executionResolved, verdict: view.verdict,
     ...(snapshot.error ? { error: '操作无法完成，请检查当前阶段或刷新后重试' } : {}),
@@ -46,11 +46,11 @@ function array(value: unknown): unknown[] { return Array.isArray(value) ? value 
 function seats(value: unknown): number[] { return array(value).map(item => record(item).seat).filter((seat): seat is number => typeof seat === 'number'); }
 function roles(value: unknown): string[] { return array(value).map(item => typeof item === 'string' ? item : record(item).id).filter((id): id is string => typeof id === 'string'); }
 
-function mapDecision(decision: { readonly id: string; readonly kind: string; readonly ownerSeat?: number; readonly question: unknown }, canAnswer: boolean): DecisionDto {
+function mapDecision(decision: { readonly id: string; readonly kind: string; readonly ownerSeat?: number; readonly question: unknown }, canAnswer: boolean, deadline?: number, delegated?: boolean): DecisionDto {
   const question = record(decision.question);
   const form = record(question.form);
   const count = record(question.count);
-  const type = form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
+  const type = form.type === 'recognition' ? 'recognition' : form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
     : question.type === 'choosePlayer' || question.type === 'chooseRole' || question.type === 'chooseAlignment' ? question.type : 'freeform';
   const min = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.min ?? 1) : 1;
   const max = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.max ?? 1) : 1;
@@ -59,6 +59,7 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
   }) : [];
   return decisionSchema.parse({
     id: decision.id, kind: decision.kind, type, prompt: typeof question.prompt === 'string' ? question.prompt : '请作出选择', canAnswer,
+    ...(deadline !== undefined ? { deadline, delegated } : {}),
     ...(decision.ownerSeat !== undefined ? { ownerSeat: decision.ownerSeat } : {}),
     ...(typeof question.actorSeat === 'number' ? { actorSeat: question.actorSeat } : {}),
     ...(typeof question.roleId === 'string' ? { roleId: question.roleId } : {}),
@@ -67,5 +68,6 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     pairs,
     allowNone: form.allowNone === true, ...(typeof form.noneType === 'string' ? { noneType: form.noneType } : {}),
     ...(question.reference !== undefined ? { reference: question.reference } : {}),
+    ...(type === 'recognition' ? { reference: { audience: form.audience, demon: form.demon, minions: form.minions } } : {}),
   });
 }

@@ -8,6 +8,7 @@ import type { RoomCommandQueue } from './command-queue.js';
 import { roomAdminSummary } from './administration.js';
 import type { RoomAdministration } from './administration.js';
 import { RoomError } from './errors.js';
+import { assertTime, DEFAULT_TIMES, type TimeKey } from './timing.js';
 import { toRoomCommandError, toRoomDecisionError } from './game-errors.js';
 import { isStorytellerCommand } from './game-command.js';
 import type { RoomGameCommand, RoomCommandResult } from './game-command.js';
@@ -129,6 +130,7 @@ export interface RoomManager {
   getSetup(roomId: RoomId, actorId: AccountId): Promise<RoomSetupView>;
   /** 说书人专用配置快照：准备进度加逐座角色预设、选择器与待办选择。 */
   getConfiguration(roomId: RoomId, actorId: AccountId): Promise<RoomConfigurationView>;
+  setTime(roomId: RoomId, actorId: AccountId, key: TimeKey, value: number): Promise<RoomView>;
   setScript(roomId: RoomId, actorId: AccountId, script: RoomScript): Promise<RoomView>;
   addSeat(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
   removeSeat(roomId: RoomId, actorId: AccountId, seat: number): Promise<RoomView>;
@@ -637,13 +639,27 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       const room = await find(id);
       assertRoomAction(room, 'read');
       requireMember(room, actorId);
-      return roomSetupView(room, deps.registry);
+      return roomSetupView({ ...room, times: sessions.get(id)?.times ?? room.times }, deps.registry);
     },
     async getConfiguration(id, actorId) {
       const room = await find(id);
       assertRoomAction(room, 'read');
       requireStoryteller(room, actorId);
-      return roomConfigurationView(room, deps.registry);
+      return roomConfigurationView({ ...room, times: sessions.get(id)?.times ?? room.times }, deps.registry);
+    },
+    async setTime(id, actorId, key, value) {
+      assertTime(key, value);
+      const room = await find(id);
+      requireStoryteller(room, actorId);
+      if (room.status === 'lobby') return change(id, draft => {
+        requireStoryteller(draft, actorId);
+        draft.times = { ...DEFAULT_TIMES, ...draft.times, [key]: value };
+        return true;
+      });
+      const { session, room: current } = await loadSession(id, actorId);
+      requireStoryteller(current, actorId);
+      session.setTime(key, value);
+      return roomView(current);
     },
     setScript: (id, actorId, script) => change(id, (room) => {
       requireStoryteller(room, actorId);
@@ -784,6 +800,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         assertGeneratedGameId(gameId);
 
         const session = createGameSession({
+          times: { ...DEFAULT_TIMES, ...current.times },
           roomId: id,
           gameId,
           registry: deps.registry,
@@ -923,7 +940,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       }
       assertDecisionOwner(room, member, decision, actorId);
       try {
-        session.answer(decisionId, answer);
+        session.answer(decisionId, answer, room.storytellerId === actorId);
       } catch (cause) {
         throw toRoomDecisionError(cause);
       }

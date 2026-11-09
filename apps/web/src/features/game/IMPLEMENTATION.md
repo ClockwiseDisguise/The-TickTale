@@ -12,6 +12,7 @@
 | --- | --- |
 | 剧本、座位、角色预设 | room.setScript / addSeat / setSeatCount / removeSeat / presetRole / clearRolePreset / randomizeRoles |
 | 角色配置要求 | room.setRoleChoice（requirementId 和服务端候选值） |
+| 时间配置 | room.setTime（night / chat / nomination / debate / vote，整数秒） |
 | 开场、刷新 | game.start / session.get |
 | 选择、信息确认 | decision.answer（决策 ID 和明确答复） |
 | 放弃、控制交接 | decision.abandon / storyteller.control |
@@ -19,7 +20,11 @@
 | 声明、说书人处死 | game.command publicClaim / storytellerKill |
 | 白天提名、投票和阶段 | game.command 对应动作；服务端维护期限和结果 |
 
-公共准备区显示座位数和服务端就绪清单；说书人才看到预设数量和配置选择。不推算类别配额。剧本信息默认展示服务器剧本的已注册角色；若当前决策授权了剧本外候选，也必须可以选择。已有美术目录不扩大服务端能力范围。
+公共准备区显示座位数、时间配置和服务端就绪清单；说书人才看到角色配比、逐座候选、具体校验问题与设置选项。`configuration.distribution / presetCandidates / setupIssues` 由房间层复用 core 的配置规则计算，前端不维护第二份配比规则。男爵等设置能力按候选加入后的角色集合计算目标，允许先选设置角色、再修正其他座位。剧本信息默认展示服务器剧本的已注册角色；若当前决策授权了剧本外候选，也必须可以选择。已有美术目录不扩大服务端能力范围。
+
+分发确认弹窗始终按最新就绪清单禁用提交；收到 `rolesDealt` 后关闭并锁定预设。`game.start` 只分发身份，停在 `ready`；说书人点击进入首夜后才执行夜晚队列。分发期间的设置决策留在能力面板，不借用分发核对弹窗。
+
+五项时间以服务端 `setup.times` 为准：准备期保存到房间，进行中保存到会话并同步所有观察者。白天公聊修改立即重新计时，其余期限在下一次进入对应阶段时生效。夜晚玩家选择的期限随决策下发，刷新不重置；超时后服务端拒绝玩家的迟到提交，保留说书人代处理权限，不替玩家随机选目标。
 
 ## 界面分工
 

@@ -538,11 +538,13 @@ const fakeInfo: LearnQuery = {
 };
 
 /**
- * 决策顺序：发牌时酒鬼选伪装调查员；首夜选择恶魔伪装，再由投毒者毒座位 3；
+ * 决策顺序：发牌时酒鬼选伪装调查员；首夜确认爪牙、恶魔互认后选择恶魔伪装，再由投毒者毒座位 3；
  * 洗衣妇和图书管理员分别通过整体表单选定两人一角色；酒鬼的假调查员拿到 fakeInfo。
  */
 const firstNightAnswers: readonly unknown[] = [
   'investigator',
+  true, // 确认向爪牙展示互认信息
+  true, // 确认向恶魔展示互认信息
   ['chef', 'empath', 'fortune-teller'],
   [3],
   { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' },
@@ -647,6 +649,8 @@ describe('酒鬼接入夜晚管线', () => {
       registry: createCharacterRegistry([...officialCharacters, soldier, roleChanger]),
       gateway: createStubDecisionGateway([
         'investigator', // 发牌：酒鬼伪装成不在场的调查员
+        true, // 确认向爪牙展示互认信息
+        true, // 确认向恶魔展示互认信息
         ['chef', 'empath', 'fortune-teller'], // 首夜小恶魔选三个伪装
         [6], // 首夜投毒者毒座位 6，避开换角探针
         { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' }, // 洗衣妇
@@ -691,6 +695,8 @@ describe('酒鬼接入夜晚管线', () => {
       registry: createCharacterRegistry([...officialCharacters, soldier]),
       gateway: createStubDecisionGateway([
         'empath', // 发牌：酒鬼伪装成不在场的共情者
+        true, // 确认向爪牙展示互认信息
+        true, // 确认向恶魔展示互认信息
         ['chef', 'empath', 'fortune-teller'], // 首夜小恶魔选三个伪装
         [3], // 首夜投毒者毒座位 3
         { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' }, // 洗衣妇
@@ -733,6 +739,8 @@ describe('酒鬼接入夜晚管线', () => {
       registry: createCharacterRegistry([...officialCharacters, reviver]),
       gateway: createStubDecisionGateway([
         'empath', // 发牌：酒鬼伪装成不在场的共情者
+        true, // 确认向爪牙展示互认信息
+        true, // 确认向恶魔展示互认信息
         ['chef', 'empath', 'fortune-teller'], // 首夜小恶魔选三个伪装
         [3], // 首夜投毒者毒座位 3
         { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' }, // 洗衣妇

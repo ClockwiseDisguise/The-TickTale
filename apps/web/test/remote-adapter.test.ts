@@ -31,6 +31,39 @@ function start(player=false) {
 }
 function action(adapter: ReturnType<typeof start>) { const snapshot=adapter.getSnapshot(); return isStoryteller(snapshot)?snapshot.queue.find(item=>item.status==='active')!:snapshot.myAction!; }
 
+it('maps preparation validation, candidate role IDs and authoritative clocks, then saves a time through the wire contract', async () => {
+  const adapter = start(); const data = live(); data.game = null;
+  data.setup.times = { night: 30, chat: 120, nomination: 20, debate: 45, vote: 10 };
+  data.configuration!.distribution = { current: { townsfolk: 0, outsider: 0, minion: 0, demon: 0 }, target: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 } };
+  data.configuration!.presetCandidates = [{ seat: 1, roles: ['imp'] }];
+  data.configuration!.setupIssues = [{ code: 'missing-role', seat: 1, message: 'missing' }];
+  transport.receive(data);
+  expect(adapter.getSnapshot()).toMatchObject({ times: { chat: 120 }, presetCandidates: [{ seat: 1, roles: ['Imp'] }], setupIssues: [{ code: 'missing-role', seat: 1 }] });
+  await adapter.dispatch({ type: 'time', key: 'chat', value: 180 });
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.setTime', payload: { roomId: room.id, key: 'chat', value: 180 } });
+});
+
+it('keeps dealt roles in preparation until the first enterNight operation', () => {
+  const adapter = start(); const snapshot = live();
+  snapshot.game!.lifecycle = 'ready';
+  snapshot.game!.busy = false;
+  transport.receive(snapshot);
+  expect(adapter.getSnapshot()).toMatchObject({ phase: 'setup', rolesDealt: true });
+  snapshot.game!.operation = 'enterNight'; snapshot.game!.busy = true;
+  transport.receive(snapshot);
+  expect(adapter.getSnapshot().phase).toBe('night');
+});
+
+it('uses the drunk disguise for the information decision and labels red-herring setup', () => {
+  const adapter = start(); const snapshot = live([{ roleId: 'drunk', reference: { reason: 'malady', truth: { type: 'twoPlayersOneRole' } } }]);
+  snapshot.game!.players[0]!.role = 'drunk';
+  snapshot.game!.log = [{ seq: 1, day: 0, phase: 'night', type: 'drunkDisguise', sourceSeat: 1, data: { role: 'librarian' } }];
+  transport.receive(snapshot);
+  expect(action(adapter)).toMatchObject({ roleId: 'Librarian', canAdjust: true });
+  transport.receive(live([{ type: 'choosePlayer', roleId: 'fortuneteller', min: 1, max: 1, pairs: [] }]));
+  expect(action(adapter).setup).toBe('redHerring');
+});
+
 it('does not overwrite a pushed seat change with a late manual refresh response', async () => {
   const adapter = start(); const initial = live(); initial.game = null; initial.room.status = 'lobby';
   transport.receive(initial);
@@ -94,6 +127,20 @@ it('previews three bluffs locally, then sends role ids only when resolved', asyn
   expect(action(adapter).stage).toBe('decision');expect(transport.request).not.toHaveBeenCalled();
   await adapter.dispatch({type:'resolve'});expect(transport.request).toHaveBeenCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:['chef','empath','fortune-teller']}});
   transport.status('disconnected');expect(()=>adapter.dispatch({type:'resolve'})).toThrow();
+});
+
+it('keeps minion recognition, demon recognition and bluffs together in the existing queue', async () => {
+  const adapter = start();
+  const reference = { audience: 'minions', demon: { seat: 5, alive: true }, minions: [{ seat: 4, alive: true }] };
+  transport.receive(live([{ id: 'recognize-minions', type: 'recognition', actorSeat: 5, roleId: 'imp', reference }]));
+  expect(action(adapter)).toMatchObject({ roleId: '__minions', recognition: { recipientIds: ['4'] } });
+  await adapter.dispatch({ type: 'answer', actionId: 'recognize-minions', answer: true });
+  transport.receive(live([{ id: 'recognize-demon', type: 'recognition', actorSeat: 5, roleId: 'imp', reference: { ...reference, audience: 'demon' } }]));
+  transport.receive(live([{ id: 'bluffs', type: 'bluffs', actorSeat: 5, roleId: 'imp', min: 3, max: 3 }]));
+  const snapshot = adapter.getSnapshot();
+  expect(isStoryteller(snapshot) && snapshot.queue.map(item => [item.roleId, item.status])).toEqual([
+    ['__minions', 'done'], ['__demon', 'done'], ['__bluffs', 'active'],
+  ]);
 });
 
 it('projects all room members to every viewer and lets the storyteller seat one before the game starts', async()=>{

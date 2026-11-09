@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { clientRequestSchema, loginRequestSchema, PROTOCOL_VERSION, gameSchema, decisionSchema, setupSchema, configurationSchema, operationFailedEventSchema, nominationRecordSchema } from '../src/index.js';
 
 describe('canonical transport', () => {
+  it('accepts bounded timing edits and rejects unknown keys and invalid values', () => {
+    const request = { version: PROTOCOL_VERSION, kind: 'request', requestId: 'time-1', type: 'room.setTime', payload: { roomId: '100001', key: 'chat', value: 120 } };
+    expect(clientRequestSchema.safeParse(request).success).toBe(true);
+    for (const payload of [{ key: 'chat', value: 59 }, { key: 'chat', value: 600.5 }, { key: 'vote', value: 31 }, { key: 'unknown', value: 60 }]) {
+      expect(clientRequestSchema.safeParse({ ...request, payload: { roomId: '100001', ...payload } }).success).toBe(false);
+    }
+  });
   it('combines required captcha with optional browser identity', () => {
     expect(loginRequestSchema.safeParse({ username: 'person', password: 'password', captchaId: 'challenge', captcha: 'ABCDE', browserId: 'browser-123456789' }).success).toBe(true);
     expect(loginRequestSchema.safeParse({ username: 'person', password: 'password', browserId: 'browser-123456789' }).success).toBe(false);

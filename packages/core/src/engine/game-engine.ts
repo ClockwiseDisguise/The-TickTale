@@ -62,6 +62,8 @@ export interface CommandResult {
 }
 
 export interface GameEngineDeps {
+  /** 在线房间分发后等说书人的 enterNight；CLI 可继续一次跑完首夜。 */
+  readonly deferFirstNight?: boolean;
   readonly registry: CharacterRegistry;
   /** 一局一个的决策等待管道；由房间层持有并绑定通信层。 */
   readonly gateway: DecisionGateway;
@@ -81,10 +83,11 @@ export interface GameEngineDeps {
  *
  * - `start(request)` 校验开局配置、构造权威状态与按座位的插件状态容器，
  *   接上死亡管道、上下文工厂与主循环，然后发牌（跑各角色的 `onSetup` 并
- *   经 `onDealt` 交付认知身份），最后跑完首夜。首夜跑完才算开局；
+ *   经 `onDealt` 交付认知身份）。在线房间以 `deferFirstNight` 停在待入夜，
+ *   由说书人的 `enterNight` 跑首夜；其他宿主默认立即跑首夜。
  *   首夜抛错时引擎标记失败、封网关，不可重开。
  * - `dispatch(command)` 是命令的唯一入口：先过 `assertCommand`，再交给
- *   主循环执行。首夜未跑完或开局已失败时拒绝。
+ *   主循环执行。待入夜只接受 `enterNight` / `forceEnd`，执行中或失败后拒绝。
  * - `state` 在 `start()` 之后都可读：首夜等待决策期间是进行中的快照，
  *   首夜失败后仅作诊断。`start()` 之前读取是编程错误；宿主可拿它调用
  *   `projectGameView`，但不能直接把它发给客户端。
@@ -95,7 +98,7 @@ export interface GameEngineDeps {
 export interface GameEngine {
   readonly state: GameState;
   /**
-   * 开局入口：只在第一次调用时有效，负责初始化、发牌并跑完首夜。
+   * 开局入口：只在第一次调用时有效，负责初始化、发牌，按配置等待或跑首夜。
    * 发牌期间（含说书人挑选认知伪装）`onDealt` 已交付身份，随后才进入
    * 首夜行动。首夜失败后引擎作废，重开须由房间层新建引擎与网关。
    */
@@ -110,7 +113,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
    * 开局生命周期：`state` 是否存在不等于对局已可用。首夜可能在决策点挂起，
    * 期间状态可读但命令必须拒绝；首夜失败后引擎作废，只留状态供诊断。
    */
-  type Lifecycle = 'idle' | 'starting' | 'running' | 'failed';
+  type Lifecycle = 'idle' | 'starting' | 'ready' | 'running' | 'failed';
 
   let lifecycle: Lifecycle = 'idle';
   let current: { readonly state: GameState; readonly loop: GameLoop } | null = null;
@@ -137,6 +140,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     switch (lifecycle) {
       case 'starting':
         throw new GameEngineError('game is already starting');
+      case 'ready':
       case 'running':
         throw new GameEngineError('game has already started');
       case 'failed':
@@ -191,6 +195,10 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     try {
       const identities = await dealIdentities(created, registry, contexts.buildContext);
       deps.onDealt?.(identities);
+      if (deps.deferFirstNight) {
+        lifecycle = 'ready';
+        return snapshot(created, []);
+      }
       const result = await gameLoop.start();
       lifecycle = 'running';
       return result;
@@ -209,6 +217,10 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     const started = requireRunning();
     assertCommand(started.state, command);
 
+    if (lifecycle === 'ready' && command.type !== 'enterNight' && command.type !== 'forceEnd') {
+      throw new GameEngineError('roles are dealt; the storyteller must enter the first night');
+    }
+
     const before = started.state.log.entries.length;
     let result: GameLoopResult;
     let nomination: NominationOutcome | undefined;
@@ -221,7 +233,17 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
         result = await started.loop.endDay();
         break;
       case 'enterNight':
-        result = await started.loop.enterNight();
+        if (lifecycle === 'ready') {
+          lifecycle = 'starting';
+          try {
+            result = await started.loop.start();
+            lifecycle = 'running';
+          } catch (cause) {
+            lifecycle = 'failed';
+            try { gateway.close(); } catch { /* Preserve the first-night failure. */ }
+            throw cause;
+          }
+        } else result = await started.loop.enterNight();
         break;
       case 'execute':
         result = await started.loop.execute();

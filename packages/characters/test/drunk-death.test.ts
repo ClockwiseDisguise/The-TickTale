@@ -82,10 +82,12 @@ function request(): StartGameRequest {
 }
 
 /**
- * 首夜：小恶魔选三个伪装；投毒者毒 3；洗衣妇与图书管理员各提交一次
+ * 首夜：确认爪牙、恶魔互认后，小恶魔选三个伪装；投毒者毒 3；洗衣妇与图书管理员各提交一次
  * 二人一角色表单（2 + 3 为图书管理员，4 + 1 为酒鬼）。
  */
 const firstNightAnswers: readonly unknown[] = [
+  true, // 确认向爪牙展示互认信息
+  true, // 确认向恶魔展示互认信息
   ['chef', 'empath', 'fortune-teller'],
   [3],
   { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' },

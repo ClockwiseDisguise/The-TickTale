@@ -11,6 +11,7 @@ import { PanelBanner } from './PanelBanner';
 import { NominationDisplay } from './NominationDisplay';
 
 export interface Selection {
+  presetSeat?: number;
   kind: 'players' | 'roles'; eligible: string[]; count: number; selected: string[]; title: string;
   complete(ids: string[]): void;
 }
@@ -159,8 +160,8 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
         const choosing = selection?.kind === 'players'; const eligible = !choosing || selection.eligible.includes(seat.id); const selected = selection?.selected.includes(seat.id);
         const secret = (host ? snapshot.secretSeats : []).find(item => item.id === seat.id);
         const role = visibleSeatRole(snapshot, seat);
-        const perceivedRole = roleById(snapshot.phase === 'setup' ? secret?.presetPerceivedRole : secret?.perceivedRole ?? seat.perceivedReveal ?? secret?.presetPerceivedRole);
-        const canEditDrunk = host && snapshot.phase === 'setup' && !!onDrunkRole;
+        const perceivedRole = roleById(snapshot.phase === 'setup' && !snapshot.rolesDealt ? secret?.presetPerceivedRole : secret?.perceivedRole ?? seat.perceivedReveal ?? secret?.presetPerceivedRole);
+        const canEditDrunk = host && snapshot.phase === 'setup' && !snapshot.rolesDealt && !!onDrunkRole;
         const DrunkMarker = canEditDrunk ? 'button' : 'span';
         const me = seat.id === snapshot.selfSeatId;
         const disabled = choosing && !eligible;

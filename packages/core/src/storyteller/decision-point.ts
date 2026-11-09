@@ -65,7 +65,14 @@ export interface BluffsForm {
   readonly count: number;
 }
 
-export type QuestionForm = PairInformationForm | BluffsForm;
+export interface RecognitionForm {
+  readonly type: 'recognition';
+  readonly audience: 'minions' | 'demon';
+  readonly demon: PlayerRef;
+  readonly minions: readonly PlayerRef[];
+}
+
+export type QuestionForm = PairInformationForm | BluffsForm | RecognitionForm;
 
 export interface FreeformQuestion<TResult> extends QuestionSource { // 自己出题，答案类型由 schema 推出来
   readonly type: 'freeform';

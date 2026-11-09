@@ -26,11 +26,11 @@ function fortuneTellerRecord(ctx: PluginContext): FortuneTellerRecord | undefine
 }
 
 /**
- * 发牌时就定下干扰项：一名真实善良的玩家，此后对占卜师始终登记为恶魔。
+ * 首次占卜前定下干扰项：一名真实善良的玩家，此后对占卜师始终登记为恶魔。
  *
  * 干扰项是查询者自己的规则，只在本插件判定"有没有恶魔"时生效，不注册到
- * 感知层。`onSetup` 选一次；如果占卜师是局中换角换来的（没有发牌记录），
- * 第一次行动时补选。酒鬼补插的假占卜师行动 `ctx.self.role` 仍是酒鬼，
+ * 感知层。由同一个占卜行动在玩家选人前选一次，局中换角也沿用该入口。
+ * 酒鬼补插的假占卜师行动 `ctx.self.role` 仍是酒鬼，
  * 不会凭空造出一个真实的干扰项。
  */
 async function ensureRedHerring(ctx: PluginContext): Promise<void> {
@@ -65,7 +65,7 @@ async function ensureRedHerring(ctx: PluginContext): Promise<void> {
 
 /**
  * 每夜选两名玩家，得知其中是否有恶魔。恶魔按登记后的队伍判断（陌客可以
- * 被当作恶魔），干扰项则按发牌时的座位直接算作恶魔。
+ * 被当作恶魔），干扰项则按首次行动前选定的座位直接算作恶魔。
  */
 async function divine(ctx: NightContext): Promise<void> {
   await ensureRedHerring(ctx);
@@ -103,7 +103,6 @@ export const fortuneTeller = defineCharacter('fortuneteller', '占卜师', {
   firstNightOrder: 250,
   order: 250,
   hooks: {
-    onSetup: ensureRedHerring,
     onFirstNight: divine,
     onNight: divine,
   },

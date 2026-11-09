@@ -55,9 +55,10 @@ afterEach(async () => { for (const dispose of cleanup.splice(0).reverse()) await
 
 describe('minimal real HTTP + WebSocket game', () => {
   it('switches a suspended game to a server script through authenticated WS and restores human control', async () => {
-    const server = await createTestServer({ storyteller: () => createScriptedStoryteller({ steps: Array.from({ length: 4 }, () => ({
+    const server = await createTestServer({ storyteller: () => createScriptedStoryteller({ steps: Array.from({ length: 6 }, () => ({
       type: 'freeform' as const, answer: (question: import('@ticktale/core').StorytellerQuestion) => {
         if (question.type !== 'freeform') throw new Error('Expected information question');
+        if (question.form?.type === 'recognition') return true;
         if (question.form?.type === 'bluffs') return question.form.roles.slice(0, 3).map(role => role.id);
         if (question.form?.type === 'pairInformation') {
           const pair = question.form.pairs[0];
@@ -87,13 +88,27 @@ describe('minimal real HTTP + WebSocket game', () => {
       if (peers.length > 1) expect((await peer.request('room.sit', { roomId, seat: peers.length - 1 })).ok).toBe(true);
     }
     const host = peers[0]!;
+    expect((await host.request('room.setTime', { roomId, key: 'night', value: 30 })).ok).toBe(true);
+    expect((await host.request('room.setTime', { roomId, key: 'chat', value: 120 })).ok).toBe(true);
+    expect((await peers[1]!.request('room.setTime', { roomId, key: 'chat', value: 180 })).ok).toBe(false);
+    const sharedSetup = await peers[1]!.snapshot(snapshot => snapshot.setup.times?.chat === 120);
+    expect(sharedSetup.configuration).toBeUndefined();
+    expect(sharedSetup.setup).not.toHaveProperty('distribution');
     for (const [i, role] of ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].entries()) expect((await host.request('room.presetRole', { roomId, seat: i + 1, role })).ok).toBe(true);
+    const prepared = await host.snapshot(snapshot => snapshot.setup.readiness.canStart);
+    expect(prepared.configuration?.distribution).toEqual({ current: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 }, target: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 } });
+    expect(prepared.configuration?.setupIssues).toEqual([]);
+    expect(prepared.configuration?.presetCandidates?.find(item => item.seat === 1)?.roles).not.toContain('librarian');
     expect((await host.request('game.start', { roomId })).ok).toBe(true);
-    await host.snapshot(snapshot => snapshot.game?.decisions[0]?.type === 'bluffs');
+    await host.snapshot(snapshot => snapshot.game?.lifecycle === 'ready' && !snapshot.game.busy);
+    expect((await host.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(true);
+    await host.snapshot(snapshot => snapshot.game?.decisions[0]?.type === 'recognition');
     expect((await peers[1]!.request('storyteller.control', { roomId, mode: 'automated' })).ok).toBe(false);
     expect((await host.request('storyteller.control', { roomId, mode: 'automated' })).ok).toBe(true);
     await host.snapshot(snapshot => snapshot.game?.decisions[0]?.ownerSeat === 4);
     const player = await peers[4]!.snapshot(snapshot => snapshot.game?.decisions[0]?.ownerSeat === 4);
+    expect(player.game!.decisions[0]!.deadline! - player.serverTime).toBeGreaterThan(25_000);
+    expect(player.game!.decisions[0]!.deadline! - player.serverTime).toBeLessThanOrEqual(30_000);
     expect(player.game).not.toHaveProperty('storytellerControl');
     expect(player.game!.decisions[0]!.canAnswer).toBe(true);
     expect((await peers[4]!.request('decision.answer', { roomId, decisionId: player.game!.decisions[0]!.id, answer: [{ seat: 1 }] })).ok).toBe(true);
@@ -278,6 +293,9 @@ describe('minimal real HTTP + WebSocket game', () => {
     const startId = 'start-once';
     expect((await players[0]!.request('game.start', { roomId: room.id })).ok).toBe(false);
     expect((await host.request('game.start', { roomId: room.id }, startId)).ok).toBe(true);
+    const dealt = await host.snapshot(snapshot => snapshot.game?.lifecycle === 'ready' && !snapshot.game.busy);
+    expect(dealt.game!.decisions).toEqual([]);
+    expect((await host.request('game.command', { roomId: room.id, command: { type: 'enterNight' } })).ok).toBe(true);
     const starting = await host.snapshot(snapshot => !!snapshot.game?.decisions.length, 'first-night decision');
     expect(starting.room.status).toBe('playing');
     expect((await host.request('game.start', { roomId: room.id })).ok).toBe(false); // a fresh id must reject before the blocked room queue
@@ -293,7 +311,8 @@ describe('minimal real HTTP + WebSocket game', () => {
 
     const answerDecision = async (decision: DecisionDto, killSeat = 1) => {
       let answer: unknown;
-      if (decision.type === 'bluffs') answer = decision.roles.slice(0, 3);
+      if (decision.type === 'recognition') answer = true;
+      else if (decision.type === 'bluffs') answer = decision.roles.slice(0, 3);
       else if (decision.type === 'pairInformation') {
         const pair = decision.pairs[0];
         answer = pair ? { type: 'twoPlayersOneRole', players: [{ seat: pair.first }, { seat: pair.second }], role: pair.roles[0] }
@@ -437,9 +456,12 @@ it('keeps an ended game finished when stats persistence fails', async () => {
   }
   expect((await host.request('game.start', { roomId })).ok).toBe(true);
 
+  await host.snapshot(snapshot => snapshot.game?.lifecycle === 'ready' && !snapshot.game.busy);
+  expect((await host.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(true);
   const answerDecision = async (decision: DecisionDto) => {
     let answer: unknown;
-    if (decision.type === 'bluffs') answer = decision.roles.slice(0, 3);
+    if (decision.type === 'recognition') answer = true;
+      else if (decision.type === 'bluffs') answer = decision.roles.slice(0, 3);
     else if (decision.type === 'pairInformation') {
       const pair = decision.pairs[0];
       answer = pair ? { type: 'twoPlayersOneRole', players: [{ seat: pair.first }, { seat: pair.second }], role: pair.roles[0] }
@@ -501,8 +523,41 @@ async function preparedRoom(options: Parameters<typeof createTestServer>[0] = {}
   return { server, origin, peers, host, roomId, cookies, stop };
 }
 
-it('projects and answers a real onSetup decision before dealing without leaking preparation', async () => {
+it('waits after dealing and keeps red-herring selection directly before the player fortune-teller choice', async () => {
   const { peers, host, roomId } = await preparedRoom();
+  expect((await host.request('game.start', { roomId })).ok).toBe(true);
+  const ready = await host.snapshot(s => s.game?.lifecycle === 'ready' && !s.game.busy);
+  expect(ready.game!.decisions).toEqual([]);
+  expect(ready.game!.log.some(entry => entry.type === 'fortuneTellerRedHerring')).toBe(false);
+  const player = await peers[1]!.snapshot(s => s.game?.self?.role === 'fortuneteller');
+  expect(player.game!.decisions).toEqual([]);
+  expect((await peers[1]!.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(false);
+  expect((await host.request('game.command', { roomId, command: { type: 'enterDay' } })).ok).toBe(false);
+  expect((await host.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(true);
+  const seen: string[] = [];
+  for (let index = 0; index < 6; index++) {
+    const current = await host.snapshot(s => !!s.game?.decisions.length);
+    const decision = current.game!.decisions[0]!;
+    seen.push(`${decision.type}:${decision.roleId}:${decision.ownerSeat ?? 'storyteller'}`);
+    const answer = decision.type === 'recognition' ? true : decision.type === 'bluffs' ? decision.roles.slice(0, 3)
+      : decision.ownerSeat === 4 ? [4] : decision.ownerSeat === 1 ? [2, 5] : [2];
+    const owner = decision.ownerSeat === undefined ? host : peers[decision.ownerSeat]!;
+    expect((await owner.request('decision.answer', { roomId, decisionId: decision.id, answer })).ok).toBe(true);
+    await host.snapshot(s => !s.game?.decisions.some(item => item.id === decision.id));
+  }
+  expect(seen).toEqual([
+    'recognition:imp:storyteller', 'recognition:imp:storyteller', 'bluffs:imp:storyteller',
+    'choosePlayer:poisoner:4', 'choosePlayer:fortuneteller:storyteller', 'choosePlayer:fortuneteller:1',
+  ]);
+  await host.snapshot(s => s.game?.lifecycle === 'running' && !s.game.busy);
+}, 30_000);
+
+it('projects and answers a real onSetup decision before dealing without leaking preparation', async () => {
+  const registry = createOfficialRegistry();
+  registry.register({ ...fortuneTeller, hooks: { ...fortuneTeller.hooks, onSetup: async ctx => {
+    await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '测试发牌决策', candidates: ctx.players, count: { min: 1, max: 1 } });
+  } } });
+  const { peers, host, roomId } = await preparedRoom({ registry });
   const ready = await host.request('session.get', { roomId });
   expect(ready.ok && 'game' in ready.result && ready.result.setup.readiness.canStart).toBe(true);
   expect((await host.request('game.start', { roomId })).ok).toBe(true);
@@ -546,7 +601,7 @@ it('rechecks preparation reads on replay after configuration and storyteller aut
 it('delivers accepted startup failure only to its actor after rollback removes the session', async () => {
   const registry = createOfficialRegistry();
   registry.register({ ...fortuneTeller, hooks: { ...fortuneTeller.hooks, onSetup: async ctx => {
-    await fortuneTeller.hooks.onSetup!(ctx);
+    await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '测试发牌决策', candidates: ctx.players, count: { min: 1, max: 1 } });
     throw new Error('private storage detail must never escape');
   } } });
   const { host, peers, roomId } = await preparedRoom({ registry });
@@ -568,6 +623,8 @@ it('closes transport and storage once even when manager gateway disposal throws'
   const { server, host, roomId, stop, peers } = await preparedRoom({ createGateway: () => ({ ...gateway, get closed() { return gateway.closed; }, close() { if (gateway.closed) return; gatewayCloses++; gateway.close(); throw new Error('gateway cleanup failed'); } }) });
   server.container.close = async () => { storageCloses++; throw new Error('storage cleanup failed'); };
   expect((await host.request('game.start', { roomId })).ok).toBe(true);
+  await host.snapshot(s => s.game?.lifecycle === 'ready' && !s.game.busy);
+  expect((await host.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(true);
   await host.snapshot(s => !!s.game?.decisions.length);
   const closed = peers.map(peer => once(peer.socket, 'close'));
   await expect(server.shutdown()).rejects.toBeInstanceOf(AggregateError);
