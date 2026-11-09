@@ -66,6 +66,16 @@ pnpm dev
 
 当前严格协议信封为 **v3**。旧标签页、旧缓存页面与旧连接需刷新加载新客户端；前后端应同步更新。不兼容旧双宿主协议，也不保留旧业务缓存迁移。`{ accepted: true }` 只表示请求已接受，后续以授权快照为准；接受后的异步失败由 `operation.failed` 提供请求标识和错误，该事件不参与序列 ACK。
 
+## 手动部署
+
+本仓库部署不创建或依赖版本 tag。生产部署工作流 [deploy](../.github/workflows/deploy.yml) 仅通过 `workflow_dispatch` 手动触发，推送分支或 tag 均不会自动部署。
+
+1. 将待部署代码推送到目标分支；工作流配置需先合入仓库默认分支。
+2. 在 GitHub 仓库进入 **Actions → deploy → Run workflow**，选择待部署分支，再点击 **Run workflow**。
+3. 在本次运行中查看构建、同步、重启及健康检查结果；部署记录对应本次运行的提交，无需创建版本 tag。
+
+工作流使用仓库 Secrets 中的 `SSH_HOST`、`SSH_PORT`、`SSH_USER` 和 `SSH_KEY` 连接服务器，沿用现有备份、发布及健康检查失败自动回滚流程。
+
 ## 检查与服务运行
 
 ```powershell

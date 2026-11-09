@@ -30,4 +30,6 @@ pnpm test
 pnpm build
 ```
 
+部署采用 GitHub Actions 手动触发，不创建或依赖版本 tag。操作步骤见 [手动部署](docs/Runtime.md#手动部署)。
+
 开发说明：[工程分层](docs/ProjectStructure.md)、[通信与说书人接入](docs/CommunicationAndStorytellerDevelopment.md)、[Web](apps/web/README.md)。规则与产品需求位于 `docs/CharacterSkills.md`、`docs/SetupRequirements.md` 和 `docs/DemandDesign/`；这些文档中的规划不代表所有能力均已实现。
