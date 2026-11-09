@@ -126,6 +126,8 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
   snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onDrunkRole?(seat: Seat): void; now: number; avatars?: boolean;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
+  const [seatView, setSeatView] = useState<'circle' | 'list' | null>(null);
+  const mobileList = seatView === 'list' || seatView === null && snapshot.seats.length >= 10;
   const [availableSize, setAvailableSize] = useState({ width: 600, height: 600 });
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -147,12 +149,18 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
   const nomination = snapshot.phase === 'day' && ['debate', 'vote'].includes(snapshot.dayStage) ? snapshot.nomination : undefined;
   const ballots = nomination?.votes ?? (snapshot.phase === 'day' && snapshot.dayStage !== 'chat' ? snapshot.voteResults.at(-1)?.ballots : undefined);
   const votingId = snapshot.dayStage === 'vote' ? nomination?.order[nomination.cursor] : undefined;
-  return <div className={`table-view table-view--${snapshot.phase}`}>
+  return <div className={`table-view table-view--${snapshot.phase}${mobileList ? ' table-view--mobile-list' : ''}`}>
     <div className="table-status">
       <div className="table-status__identity"><h2><span className="table-status__phase">{phaseLabel(snapshot)}</span><span className="table-status__separator" aria-hidden="true">·</span><span className="table-status__script" title={snapshot.script?.name ?? '等待剧本选择'}>{snapshot.script?.name ?? '等待剧本选择'}</span></h2>
       </div>
       <Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} />
     </div>
+    <div className="seat-view-switch" role="group" aria-label="手机座位布局">
+      <button type="button" aria-pressed={!mobileList} onClick={() => setSeatView('circle')}>圆桌</button>
+      <button type="button" aria-pressed={mobileList} onClick={() => setSeatView('list')}>座位列表</button>
+      <span>按座号顺序排列</span>
+    </div>
+    {mobileList && nomination && <p className="seat-list-nomination">{snapshot.seats.find(seat => seat.id === nomination.actorId)?.number} 号提名 {snapshot.seats.find(seat => seat.id === nomination.targetId)?.number} 号{votingId ? ` · 当前轮到 ${snapshot.seats.find(seat => seat.id === votingId)?.number} 号投票` : ''}</p>}
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位圆环">
     <div className="seat-ring" style={ringStyle}>
       <NominationDisplay snapshot={snapshot} layout={layout} />

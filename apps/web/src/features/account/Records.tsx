@@ -1,0 +1,87 @@
+import { useEffect, useRef, useState } from 'react';
+import { FileClock, LoaderCircle, Star, Trophy } from 'lucide-react';
+import type { GameStatsCountDto } from '@ticktale/protocol';
+import { EmptyState } from '../../shared/ui';
+import { HttpFailure } from '../../shared/network';
+import { ROLES } from '../game/catalog';
+import { loadHistory, loadStats, setFavorite } from './recordsTransport';
+import '../../styles/records.css';
+
+type Resource<T> = { status: 'loading' } | { status: 'ready'; data: T } | { status: 'error'; error: unknown };
+function useRecords<T>(accountId: string, loader: (id: string) => Promise<T>) {
+  const [state, setState] = useState<Resource<T>>({ status: 'loading' });
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setState({ status: 'loading' });
+    void loader(accountId).then(data => { if (active) setState({ status: 'ready', data }); }, error => { if (active) setState({ status: 'error', error }); });
+    return () => { active = false; };
+  }, [accountId, loader, revision]);
+  return { state, reload: () => setRevision(value => value + 1) };
+}
+function RecordError({ error, retry }: { error: unknown; retry(): void }) {
+  const hidden = error instanceof HttpFailure && error.status === 403;
+  const missing = error instanceof HttpFailure && error.status === 404;
+  return <div className="records-message" role="alert"><p>{hidden ? '该玩家未向你公开对局记录与统计' : missing ? '该玩家账号不存在或已停用' : '暂时无法读取战绩，请稍后重试。'}</p>
+    <button type="button" className="button button--secondary" onClick={retry}>重新加载</button></div>;
+}
+const roleName = (id: string) => ROLES.find(role => role.id.toLowerCase() === id.replaceAll('-', '').toLowerCase())?.name ?? id;
+const date = (time: number) => new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(time);
+const rate = ({ games, wins }: GameStatsCountDto) => games ? `${Number((wins / games * 100).toFixed(1))}%` : '—';
+
+export function GameHistory({ accountId, own = false }: { accountId: string; own?: boolean }) {
+  const { state, reload } = useRecords(accountId, loadHistory);
+  const [favorites, setFavorites] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null);
+  const writing = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  async function favorite(gameId: string, next: boolean) {
+    if (!own || writing.current) return;
+    writing.current = true; setPending(gameId); setFeedback(null);
+    try {
+      await setFavorite(gameId, next);
+      if (mounted.current) { setFeedback({ text: next ? '已收藏对局' : '已取消收藏', error: false }); reload(); }
+    } catch (error) {
+      if (mounted.current) setFeedback({ text: error instanceof HttpFailure && error.code === 'favorite-limit-reached' ? '收藏已达 20 场上限，请先取消其他收藏。' : '收藏更新失败，请刷新记录后重试。', error: true });
+    } finally { writing.current = false; if (mounted.current) setPending(null); }
+  }
+  const entries = state.status === 'ready' ? favorites ? state.data.favorites : state.data.recent : [];
+  return <div className="records-history">
+    <div className="records-toolbar"><div className="records-switch" role="group" aria-label="对局范围">
+      <button type="button" aria-pressed={!favorites} onClick={() => setFavorites(false)}>最近对局</button>
+      <button type="button" aria-pressed={favorites} onClick={() => setFavorites(true)}><Star size={15} />收藏对局</button>
+    </div><button className="text-button" type="button" disabled={state.status === 'loading' || pending !== null} onClick={reload}>刷新记录</button></div>
+    <p className="records-note">最近保留 20 场对局，最多收藏 20 场。{own ? '收藏后可保留在对局回顾中。' : ''}</p>
+    {feedback && <p className={feedback.error ? 'form-error' : 'text-success'} role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
+    {state.status === 'loading' && <p className="records-message" role="status"><LoaderCircle size={18} className="spin" />正在读取对局…</p>}
+    {state.status === 'error' && <RecordError error={state.error} retry={reload} />}
+    {state.status === 'ready' && (entries.length ? <ul className="record-list">{entries.map(entry => <li key={entry.gameId}>
+      <span className={`record-result ${entry.won ? 'text-success' : 'muted'}`}>{entry.won ? '胜利' : '落败'}</span>
+      <div className="record-identity"><strong>{roleName(entry.role)}</strong><span className={`faction-label${entry.alignment === 'evil' ? ' faction-label--evil' : ''}`}>{entry.alignment === 'good' ? '善良' : '邪恶'}</span>
+        <time dateTime={new Date(entry.endedAt).toISOString()}>{date(entry.endedAt)}</time><small>对局 {entry.gameId}</small></div>
+      {own ? <button type="button" className="record-favorite icon-button" aria-label={`${entry.favorited ? '取消收藏' : '收藏'}对局 ${entry.gameId}`} aria-pressed={entry.favorited} disabled={pending !== null} onClick={() => void favorite(entry.gameId, !entry.favorited)}>
+        {pending === entry.gameId ? <LoaderCircle className="spin" size={18} /> : <Star size={18} fill={entry.favorited ? 'currentColor' : 'none'} />}</button>
+        : entry.favorited && <Star size={16} aria-label="已收藏" className="gold" />}
+    </li>)}</ul> : <EmptyState icon={<FileClock size={30} />} title={favorites ? '还没有收藏对局' : '还没有对局记录'} description={favorites ? '收藏的对局会保留在这里。' : '完成一场对局后，记录会显示在这里。'} />)}
+  </div>;
+}
+
+export function GameStats({ accountId }: { accountId: string }) {
+  const { state, reload } = useRecords(accountId, loadStats);
+  if (state.status === 'loading') return <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取统计…</p>;
+  if (state.status === 'error') return <RecordError error={state.error} retry={reload} />;
+  const { total, byAlignment, byRole } = state.data;
+  return <div className="records-stats"><dl className="records-totals">
+    {[{ label: '总对局数', value: `${total.games} 场`, detail: `${total.wins} 胜 · ${total.games - total.wins} 负` },
+      { label: '总胜率', value: rate(total), detail: '全部已结算对局' },
+      { label: '善良阵营胜率', value: rate(byAlignment.good), detail: `${byAlignment.good.wins} 胜 / ${byAlignment.good.games} 场` },
+      { label: '邪恶阵营胜率', value: rate(byAlignment.evil), detail: `${byAlignment.evil.wins} 胜 / ${byAlignment.evil.games} 场` }].map(item => <div key={item.label} aria-label={item.label}><dt>{item.label}</dt><dd>{item.value}</dd><small>{item.detail}</small></div>)}
+  </dl><div className="records-toolbar"><h2>角色足迹</h2><button type="button" className="text-button" onClick={reload}>刷新统计</button></div>
+    {byRole.length ? <table className="records-role-table"><thead><tr><th scope="col">角色</th><th scope="col">对局</th><th scope="col">胜利</th><th scope="col">胜率</th></tr></thead>
+      <tbody>{[...byRole].sort((a, b) => b.games - a.games || a.role.localeCompare(b.role)).map(item => <tr key={item.role}><th scope="row">{roleName(item.role)}</th><td>{item.games}</td><td>{item.wins}</td><td>{rate(item)}</td></tr>)}</tbody></table>
+      : <EmptyState icon={<Trophy size={30} />} title="还没有胜率统计" description="完成对局后，查看你的阵营与角色表现。" />}
+    <p className="records-note">统计包含全部已结算对局，不受最近记录和收藏数量影响；没有对局时不计算胜率。</p>
+  </div>;
+}

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Camera, Check, EyeOff, FileClock, ImagePlus, LoaderCircle, Pencil, Shield, Trophy, UserRound } from 'lucide-react';
 import { MotionTabs, usePanelMotion } from '../../shared/motion';
-import { Avatar, EmptyState, Field, Modal } from '../../shared/ui';
+import { Avatar, Field, Modal } from '../../shared/ui';
 import type { RecordsVisibility, RoomEntry, UserProfile } from '../../shared/types';
 import type { Notify } from './AuthForms';
+import { GameHistory, GameStats } from './Records';
 import { AVATAR_SIZE, encodeAvatar } from './avatarImage';
 import { maskEmail, validateAvatar, validateDisplayName } from './validation';
 
@@ -41,7 +42,7 @@ export function ProfilePage({ profile, transport, onUpdate, onHome, activeRoom, 
     <MotionTabs activeKey={tab} className="profile-tabs" label="个人主页模块">{([{ id: 'info', text: '个人信息', Icon: UserRound }, { id: 'history', text: '对局回顾', Icon: FileClock }, { id: 'stats', text: '胜率统计', Icon: Trophy }] as const).map(({ id, text, Icon }) => <button key={id} id={`profile-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls={`profile-panel-${id}`} tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)}><Icon size={18} />{text}</button>)}</MotionTabs>
     <section ref={profilePanel} role="tabpanel" id={`profile-panel-${tab}`} aria-labelledby={`profile-tab-${tab}`} className="profile-body">
       {tab === 'info' ? <div className="profile-info-layout"><aside className="profile-avatar-card panel"><Avatar profile={profile} size={110} /><h2>{profile.displayName}</h2><span className="muted">@{profile.username}</span><button type="button" className="button button--secondary" onClick={() => fileInput.current?.click()}><Camera size={17} />更换头像</button><p>JPG / PNG / GIF / WebP<br />最大 8MB，保存时自动压缩</p><input ref={fileInput} type="file" className="sr-only" accept="image/jpeg,image/png,image/gif,image/webp" aria-label="选择头像图片" onChange={event => { const file = event.target.files?.[0]; if (file) { const error = validateAvatar(file); if (error) notify(error, 'error'); else setCropFile(file); } event.target.value = ''; }} /></aside><div className="profile-details panel"><div className="section-heading"><div><h2>个人信息</h2><p>让每一位同伴记住你的名字。</p></div><Shield size={22} className="gold" /></div><dl className="profile-data"><div><dt>邮箱</dt><dd>{profile.email ? maskEmail(profile.email) : <span className="muted">未绑定</span>}<small>如需更改请联系管理员</small></dd></div><div><dt>用户名</dt><dd>{profile.username}<small>用户名注册后不可更改</small></dd></div><div><dt>昵称</dt><dd>{editing ? <div className="nickname-editor"><Field label="新昵称" error={nameError}><input value={nickname} autoFocus maxLength={48} onChange={event => { setNickname(event.target.value); setNameError(undefined); }} onBlur={() => setNameError(validateDisplayName(nickname))} /></Field><div className="button-row"><button type="button" className="button button--primary button--small" disabled={busy || !!validateDisplayName(nickname)} onClick={() => void saveName()}>{busy ? <LoaderCircle className="spin" size={15} /> : <Check size={15} />}保存</button><button type="button" className="button button--ghost button--small" onClick={() => { setEditing(false); setNickname(profile.displayName); setNameError(undefined); }}>取消</button></div></div> : <span className="nickname-view">{profile.displayName}<button type="button" className="icon-button" aria-label="编辑昵称" onClick={() => { setNickname(profile.displayName); setEditing(true); }}><Pencil size={16} /></button></span>}</dd></div><div><dt>注册时间</dt><dd>{formatDate(profile.createdAt)}</dd></div></dl><ProfilePrivacy profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} /><div className="profile-security"><span><Shield size={16} />账号安全</span><button className="text-button" type="button" onClick={() => notify('修改密码功能开发中')}>修改密码<ArrowRight size={14} /></button></div></div></div> : <>
-        {tab === 'history' ? <RemoteHistory onHome={onHome} /> : <RemoteStats />}
+        {tab === 'history' ? <GameHistory accountId={profile.id} own /> : <GameStats accountId={profile.id} />}
       </>}
     </section>
     {cropFile && <AvatarCrop file={cropFile} onClose={() => setCropFile(null)} onSave={async avatar => { onUpdate(await transport.updateProfile(profile, { avatar })); setCropFile(null); notify('头像更换成功', 'success'); }} notify={notify} />}
@@ -92,14 +93,6 @@ function ProfilePrivacy({ profile, transport, onUpdate, notify }: {
       </button>)}
     </div>
   </div>;
-}
-
-function RemoteHistory({ onHome }: { onHome: () => void }) {
-  return <div className="panel"><EmptyState icon={<FileClock size={34} />} title="暂无对局回顾服务" description="当前服务尚未提供历史对局与回放。" /><div className="empty-actions"><button type="button" className="button button--secondary" onClick={onHome}>前往大厅</button></div></div>;
-}
-
-function RemoteStats() {
-  return <><div className="stat-overview">{[{ label: '总对局数', suffix: '场' }, { label: '总胜率', suffix: '%' }, { label: '善良阵营胜率', suffix: '%' }, { label: '邪恶阵营胜率', suffix: '%' }].map(item => <div className="stat-card" key={item.label}><p>{item.label}</p><strong><span className="muted">—</span><small>{item.suffix}</small></strong></div>)}</div><div className="panel role-stat-panel"><div className="section-heading"><h2>角色足迹</h2><span className="muted">等待战绩数据接入</span></div><EmptyState icon={<Trophy size={34} />} title="对局统计即将开放" description="当前服务尚未提供战绩统计。" /></div></>;
 }
 
 function AvatarCrop({ file, onClose, onSave, notify }: { file: File; onClose: () => void; onSave: (avatar: string) => Promise<void>; notify: Notify }) {

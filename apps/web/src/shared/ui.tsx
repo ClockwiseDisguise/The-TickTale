@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ChevronDown, LogOut, UserRound, X } from 'lucide-react';
+import { ChevronDown, LogOut, Shield, UserRound, X } from 'lucide-react';
 import type { UserProfile } from './types';
 import { FriendEntry } from '../features/friends/FriendEntry';
 
@@ -60,8 +60,8 @@ export function Avatar({ profile, size = 40 }: { profile: Pick<UserProfile, 'dis
   </span>;
 }
 
-export function AppHeader({ profile, onHome, onProfile, onLogout, onFriends }: {
-  profile?: UserProfile | null; onHome: () => void; onProfile: () => void; onLogout: () => void; onFriends?: () => void;
+export function AppHeader({ profile, onHome, onProfile, onLogout, onFriends, onAdmin }: {
+  profile?: UserProfile | null; onHome: () => void; onProfile: () => void; onLogout: () => void; onFriends?: () => void; onAdmin?: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -97,6 +97,7 @@ export function AppHeader({ profile, onHome, onProfile, onLogout, onFriends }: {
         {menuOpen && <div id={menuId} className="account-menu__panel">
           <p className="account-menu__label" title={profile.displayName}>{profile.displayName}</p>
           <button type="button" onClick={() => { setMenuOpen(false); onProfile(); }}><UserRound size={17} />个人主页</button>
+          {profile.role === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); if (onAdmin) onAdmin(); else location.hash = 'admin'; }}><Shield size={17} />后台管理</button>}
           <button type="button" onClick={() => { setMenuOpen(false); onLogout(); }}><LogOut size={17} />登出</button>
           <button type="button" className="account-menu__mobile-close" onClick={() => setMenuOpen(false)}>关闭菜单</button>
         </div>}

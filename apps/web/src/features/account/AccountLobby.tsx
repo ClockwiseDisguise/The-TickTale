@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowRight, LogOut } from 'lucide-react';
 import { AppHeader, Modal, useToast } from '../../shared/ui';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
@@ -14,8 +14,9 @@ import { remoteActiveRoom, remoteCurrentProfile, remoteLogout, remoteUpdateProfi
 import { HttpFailure } from '../../shared/network';
 import '../../styles/account.css';
 
-const pages: AccountPage[] = ['login', 'register', 'lobby', 'identity', 'create', 'join', 'profile', 'friends'];
-const protectedPages: AccountPage[] = ['lobby', 'identity', 'create', 'join', 'profile', 'friends'];
+const AdminPage = lazy(() => import('../admin/AdminPage').then(module => ({ default: module.AdminPage })));
+const pages: AccountPage[] = ['login', 'register', 'lobby', 'identity', 'create', 'join', 'profile', 'friends', 'admin'];
+const protectedPages: AccountPage[] = ['lobby', 'identity', 'create', 'join', 'profile', 'friends', 'admin'];
 function hashPage(): AccountPage | undefined { const candidate = location.hash.slice(1).split('?')[0] as AccountPage; return pages.includes(candidate) ? candidate : undefined; }
 
 export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initialPage }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; initialPage?: 'lobby' | 'profile' | 'friends' }) {
@@ -69,7 +70,9 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
     void remoteCurrentProfile(true).then(current => {
       if (!active) return;
       saveSession(current); setProfile(current); setCheckingSession(false);
-      const target = initialPage && initialPage !== 'lobby' ? initialPage : protectedPages.includes(hashPage()!) ? hashPage()! : 'lobby';
+      // The loading shell may temporarily route to login before the Cookie is checked.
+      // Keep the originally requested protected page even without a local session cache.
+      const target = initialPage && initialPage !== 'lobby' ? initialPage : protectedPages.includes(hashPage()!) ? hashPage()! : intendedPage.current;
       setPage(target); history.replaceState({ accountPage: target }, '', `#${target}`);
     }).catch(error => { if (active) { if (error instanceof HttpFailure && error.code === 'session-replaced') setAuthNotice(error.message); setCheckingSession(false); setProfile(null); browserStorage()?.removeItem(SESSION_KEY); setPage('login'); if (!(error instanceof HttpFailure && error.status === 401)) notify(error instanceof Error ? error.message : '登录状态无法确认，请重新登录', 'error'); } });
     return () => { active = false; };
@@ -109,9 +112,10 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
 
   if (checkingSession) return <main className="account-main"><p role="status">正在确认登录状态…</p></main>;
   return <div className="account-shell">
-    {profile && <AppHeader profile={profile} onHome={() => navigate('lobby')} onProfile={() => navigate('profile')} onFriends={() => navigate('friends')} onLogout={() => setLogoutStep(1)} />}
+    {profile && <AppHeader profile={profile} onHome={() => navigate('lobby')} onProfile={() => navigate('profile')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onLogout={() => setLogoutStep(1)} />}
     {page === 'login' || page === 'register' ? <AuthForm key={page} registration={page === 'register'} onLogin={login} onNavigate={navigate} notify={notify} /> : profile ? <>
       {page === 'lobby' && <LobbyHome profile={profile} onNavigate={navigate} activeRoom={activeRoom} onResume={resume} notify={notify} />}
+      {page === 'admin' && <Suspense fallback={<p className="records-message" role="status">正在读取后台…</p>}><AdminPage profile={profile} onHome={() => navigate('lobby')} /></Suspense>}
       {page === 'identity' && <IdentityPage onNavigate={navigate} />}
       {page === 'friends' && <FriendsPage key={profile.id} profile={profile} activeRoom={activeRoom} onHome={() => navigate('lobby')} onResume={resume} onEnterRoom={enterRoom} />}
       {(page === 'create' || page === 'join') && <RoomForm key={page} creating={page === 'create'} profile={profile} onNavigate={navigate} onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />}

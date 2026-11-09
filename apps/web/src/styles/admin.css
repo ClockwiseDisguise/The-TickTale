@@ -1,0 +1,26 @@
+.admin-page { padding-bottom: 32px; }
+.admin-identity { display: inline-flex; align-items: center; gap: 8px; color: var(--gold); font-size: .875rem; }
+.admin-body { padding: 24px; }
+.admin-filters { display: flex; align-items: end; gap: 16px; }
+.admin-filters > .field:first-child { flex: 1; }
+.admin-filters > .field { min-width: 130px; }
+.admin-search { display: flex; gap: 8px; }
+.admin-list { padding: 0; margin: 20px 0 0; list-style: none; }
+.admin-list > li { display: flex; align-items: center; gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.admin-row-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.admin-row-main > strong { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.admin-row-main > span, .admin-row-main > small { display: block; color: var(--subtle); font-size: .8125rem; margin-top: 3px; }
+.admin-status { font-weight: 400; font-size: .8125rem; color: var(--gold); }
+.admin-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-notice { margin-top: 16px; }
+@media (max-width: 600px) {
+  .admin-body { padding: 14px; }
+  .admin-filters { flex-wrap: wrap; gap: 10px; }
+  .admin-filters > .field:first-child { flex-basis: 100%; }
+  .admin-filters > .field { flex: 1; }
+  .admin-list > li { flex-wrap: wrap; gap: 10px; padding-block: 14px; }
+  .admin-row-actions { width: 100%; justify-content: flex-end; }
+  .admin-list > li > .button { margin-left: auto; }
+  .admin-page .pagination { flex-wrap: wrap; gap: 12px; }
+  .admin-page .pagination > div { gap: 8px; }
+}

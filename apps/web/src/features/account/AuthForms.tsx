@@ -6,7 +6,7 @@ import { takeAuthNotice } from '../../shared/authNotice';
 import type { UserProfile } from '../../shared/types';
 import { getCapabilities, getCaptcha, remoteLogin, remoteRegister, type Captcha } from './remoteTransport';
 
-export type AccountPage = 'login' | 'register' | 'lobby' | 'identity' | 'create' | 'join' | 'profile' | 'friends';
+export type AccountPage = 'login' | 'register' | 'lobby' | 'identity' | 'create' | 'join' | 'profile' | 'friends' | 'admin';
 export type Notify = (message: string, tone?: 'success' | 'error' | 'info') => void;
 export function useCountdown(until: number): number {
   const [, refresh] = useState(0);

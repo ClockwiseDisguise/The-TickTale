@@ -15,6 +15,15 @@ pnpm dev
 
 完整配置、存储选择、注册开关、验证码、房间密钥及协议升级说明见 [运行指南](docs/Runtime.md)。账号命令是管理员在服务器上执行的配置操作，创建的账号默认 `role=user`；授予后台管理权限执行 `pnpm account:role --username keeper --role admin`，网页端不能修改角色。停用账号执行 `pnpm account:disable --username keeper`，会同时清理其待处理好友申请。
 
+管理员登录后可从头像菜单进入「后台管理」，管理账号状态与房间。创建名为 `admin` 的管理员账号时，在目标服务使用的存储环境中执行下面两条命令（将邮箱替换为自己的有效邮箱，密码通过遮罩提示输入；本地账号不会自动同步到部署服务器）：
+
+```powershell
+pnpm account:create --username admin --email YOUR_EMAIL --display-name "管理员"
+pnpm account:role --username admin --role admin
+```
+
+个人主页提供历史对局、收藏和胜率统计；好友与房间成员主页可查看其公开范围内的战绩。
+
 ```powershell
 pnpm typecheck
 pnpm test

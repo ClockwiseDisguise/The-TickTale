@@ -1,0 +1,108 @@
+/* The compact workbench uses document scrolling, so a short panel never traps a swipe. */
+.seat-view-switch, .seat-list-nomination { display: none; }
+@media (max-width: 900px) {
+  .game-workspace { padding: 12px 16px max(20px, env(safe-area-inset-bottom)); }
+  .game-columns { gap: 18px; }
+  .game-box { scroll-margin-top: 64px; }
+  .game-box__content { height: auto; min-height: 0; overflow: visible; overscroll-behavior: auto; scrollbar-gutter: auto; }
+  .game-box--static .game-box__content:has(> .table-view) { height: auto; }
+  .table-view { height: auto; padding: 10px 10px 8px; border-radius: inherit; }
+  .seat-ring-viewport { flex: none; height: clamp(300px, 75vw, 520px); }
+  .game-app .chat-panel, .game-app .chat-content, .game-app .chat-messages { height: auto; min-height: 0; max-height: none; }
+  .game-app .chat-messages, .game-app .game-log-list { overflow: visible; overscroll-behavior: auto; }
+  .game-app .voting-history-scroll { height: auto; max-height: none; overflow: visible; overscroll-behavior: auto; }
+}
+@media (max-width: 600px) {
+  :root { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { min-width: 0; font-size: .9375rem; line-height: 1.6; }
+  .app-header { height: calc(48px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; gap: 8px; }
+  .brand { gap: 6px; min-height: 44px; }
+  .brand img { width: 24px; height: 24px; }
+  .brand__wordmark { font-size: 1.1875rem; }
+  .app-header__right { gap: 6px; }
+  .account-menu__trigger { min-height: 44px; gap: 3px; }
+  .account-menu__trigger .avatar { max-width: 28px; max-height: 28px; }
+  .friend-entry { min-width: 44px; padding-inline: 8px; }
+  .account-menu__panel { max-height: 80dvh; overflow-y: auto; overscroll-behavior: auto; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .button { min-height: 44px; padding: 8px 12px; font-size: .875rem; }
+  input:not([type='range']), textarea, select { font-size: 16px; }
+  .account-main { width: calc(100% - 24px); padding-top: 14px; }
+  h1, .profile-heading h1, .friends-heading h1 { font-size: 1.375rem; }
+  h2 { font-size: 1.125rem; }
+  .profile-heading, .friends-heading { margin: 12px 0 18px; }
+  .profile-heading p, .friends-heading p { font-size: .8125rem; margin-top: 4px; }
+  .profile-tabs { margin-bottom: 18px; gap: 0; }
+  .profile-tabs > button { min-height: 44px; padding: 8px; font-size: .8125rem; gap: 5px; }
+  .profile-tabs > button svg { width: 16px; height: 16px; }
+  .profile-avatar-card { padding: 16px; }
+  .profile-avatar-card .avatar { max-width: 72px; max-height: 72px; }
+  .profile-info-layout { gap: 14px; }
+  .profile-details { padding: 16px; }
+  .profile-data > div { padding-block: 14px; }
+  .friends-tabs > button { min-height: 44px; padding: 8px 4px; gap: 4px; font-size: .8125rem; }
+  .friends-tabs > button svg { width: 15px; height: 15px; }
+  .friends-content { padding: 16px 12px; min-height: 260px; }
+  .friend-row { padding-block: 14px; }
+  .lobby-hero { min-height: 240px; }
+  .lobby-hero__copy { padding: 20px; }
+  .lobby-hero h1 { font-size: 1.625rem; margin: 8px 0 12px; }
+  .lobby-hero__copy .muted { font-size: .8125rem; }
+  .lobby-cards { gap: 12px; }
+  .entry-card { min-height: 0; padding: 18px 18px 0; }
+  .entry-card h2 { font-size: 1.125rem; margin: 8px 0; }
+  .entry-card p { font-size: .8125rem; padding-bottom: 14px; }
+  .entry-card__footer { padding-block: 10px; }
+  .entry-card__icon { width: 36px; height: 36px; right: 18px; top: 18px; }
+  .auth-illustration { height: 170px; min-height: 170px; }
+  .auth-brand { margin: 12px 20px; }
+  .auth-brand > img { width: 26px; height: 26px; }
+  .auth-brand > span { font-size: 1.375rem; }
+  .auth-story { top: 70px; left: 20px; }
+  .auth-story h1 { font-size: 1.375rem; margin: 0; }
+  .auth-content, .auth-scene--register .auth-content { padding: 22px 20px; }
+  .auth-title { font-size: 1.5rem; }
+  .game-workspace { padding: 8px 8px max(20px, env(safe-area-inset-bottom)); }
+  .room-heading { gap: 6px; margin-bottom: 8px; }
+  .room-heading h1 { font-size: 1rem; }
+  .room-heading__meta { gap: 4px; flex-wrap: wrap; }
+  .room-heading .room-code, .room-heading .identity-badge { font-size: .6875rem; padding: 4px 6px; }
+  .room-heading__title { gap: 3px 6px; }
+  .room-status { font-size: .6875rem; padding: 3px 5px; }
+  .game-tabs { padding-inline: 0; gap: 0; min-height: 44px; }
+  .game-tabs > button { flex: 1; min-width: 0; min-height: 44px; gap: 5px; padding: 8px 6px; font-size: .8125rem; }
+  .game-tabs--dynamic > button { padding-inline: 3px; font-size: .75rem; }
+  .game-panel-summary { padding: 6px 10px; font-size: .75rem; }
+  .game-panel-body, .script-info { padding: 14px 12px; }
+  .game-panel-body h2 { font-size: 1.25rem; }
+  .table-status h2 { font-size: 1rem; }
+  .table-status > .game-clock > strong { font-size: 1.125rem; }
+  .table-status > .game-clock > span { font-size: .6875rem; }
+  .seat-ring-viewport { height: clamp(300px, 90vw, 460px); }
+  .seat-view-switch { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: .75rem; }
+  .seat-view-switch button { min-height: 44px; padding: 6px 10px; border: 0; border-radius: 4px; color: var(--muted); background: transparent; }
+  .seat-view-switch button[aria-pressed='true'] { color: var(--gold); background: var(--surface-soft); }
+  .seat-view-switch > span { margin-left: auto; color: var(--subtle); font-size: .6875rem; }
+  .seat-list-nomination { display: block; font-size: .8125rem; color: var(--gold); margin-block: 6px; }
+  .table-view--mobile-list .seat-ring-viewport { height: auto; }
+  .table-view--mobile-list .seat-ring { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 4px; width: 100% !important; height: auto !important; padding: 10px 0 0; }
+  .table-view--mobile-list .seat-ring .seat-position { position: relative; display: flex; align-items: center; flex-direction: column; width: 100%; height: auto; min-height: 96px; left: auto !important; top: auto !important; transform: none; padding: 4px 0; }
+  .table-view--mobile-list .seat-ring .game-seat { --seat-size: 48px; width: 48px; height: 48px; }
+  .table-view--mobile-list .seat-ring .seat-labels { position: static; width: 100%; height: 36px; margin-top: 4px; }
+  .table-view--mobile-list .seat-ring .seat-name { font-size: 12px; line-height: 18px; }
+  .table-view--mobile-list .seat-ring .seat-role { font-size: 12px; line-height: 18px; }
+  .table-view--mobile-list .seat-ring .seat-status-tags { right: 0; top: 0; }
+  .table-view--mobile-list .seat-drunk-role { right: 0; left: auto; top: 24px; transform: none; }
+  .table-view--mobile-list .seat-drunk-role .game-seat { width: 24px; height: 24px; }
+  .table-view--mobile-list .seat-drunk-role .role-icon { width: 22px !important; height: 22px !important; }
+  .table-view--mobile-list .seat-drunk-role__name { display: none; }
+  .table-view--mobile-list .nomination-display { display: none; }
+  .game-app .my-role-heading h2 { font-size: 1.375rem; }
+  .modal { width: calc(100% - 16px); max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .modal__body { font-size: .9375rem; }
+  .empty-state { padding: 24px 12px; }
+}
+@media (max-width: 359px) {
+  .table-view--mobile-list .seat-ring { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .room-heading { flex-wrap: wrap; }
+  .room-heading__meta { width: 100%; justify-content: flex-end; }
+}

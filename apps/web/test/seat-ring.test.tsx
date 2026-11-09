@@ -30,6 +30,16 @@ function renderRing(count = 7) {
 
 function drunkGame() { const snapshot=hostSnapshot(); snapshot.secretSeats[0]={id:'s1',trueRole:'Drunk',perceivedRole:'Washerwoman',trueFaction:'good',drunk:true,poisoned:false}; return snapshot; }
 
+it('offers a compact mobile list for a crowded table and preserves seat actions when switching', () => {
+  const { container } = renderRing(15);
+  expect(container.querySelector('.table-view--mobile-list')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '圆桌' }));
+  expect(container.querySelector('.table-view--mobile-list')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '座位列表' }));
+  expect(container.querySelectorAll('.seat-position')).toHaveLength(15);
+  expect(screen.getByRole('button', { name: /^15号，/ })).toBeTruthy();
+});
+
 it.each(['night', 'day', 'finished'] as const)('keeps the actual drunk perception visible and read-only during %s', phase => {
   const snapshot = { ...drunkGame(), phase }; if (!isStoryteller(snapshot)) throw new Error('Expected storyteller');
   // Running-game DTOs need not retain the setup draft.

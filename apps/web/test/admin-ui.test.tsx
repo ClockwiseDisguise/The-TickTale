@@ -1,0 +1,71 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { AdminPage } from '../src/features/admin/AdminPage';
+import { AppHeader } from '../src/shared/ui';
+import { AccountLobby } from '../src/features/account/AccountLobby';
+import { profile } from './fixtures/snapshots';
+
+const admin = { ...profile, role: 'admin' as const };
+const account = { ...profile, id: 'target', username: 'alice', displayName: '爱丽丝', avatar: null, status: 'active' };
+beforeEach(() => {
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });
+it('restores the admin route after validating the actual session', async () => {
+  history.replaceState({}, '', '#admin');
+  vi.stubGlobal('scrollTo', vi.fn());
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path === '/api/auth/me') return Response.json({ ...admin, avatar: null });
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    if (path === '/api/rooms/mine') return Response.json({ activeRoom: null });
+    return Response.json({ incoming: [], outgoing: [] });
+  }));
+  render(<AccountLobby onEnterRoom={() => {}} />);
+  await screen.findByRole('heading', { name: '后台管理' });
+  await screen.findByText('没有符合条件的账号');
+  expect(location.hash).toBe('#admin');
+});
+it('hides the admin entry and makes no admin requests for ordinary accounts', () => {
+  const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher);
+  render(<><AppHeader profile={profile} onHome={() => {}} onProfile={() => {}} onLogout={() => {}} /><AdminPage profile={profile} onHome={() => {}} /></>);
+  fireEvent.click(screen.getByRole('button', { name: /个人菜单/ }));
+  expect(screen.queryByRole('button', { name: '后台管理' })).toBeNull();
+  expect(screen.getByText('没有后台管理权限')).toBeTruthy();
+  expect(fetcher).not.toHaveBeenCalled();
+});
+it('filters and paginates accounts and confirms a write before sending it', async () => {
+  let disabled = false;
+  const fetcher = vi.fn(async (_path: string, init?: RequestInit) => {
+    if (init?.method === 'PATCH') { disabled = true; return Response.json({ account: { ...account, status: 'disabled' } }); }
+    return Response.json({ accounts: [{ ...account, status: disabled ? 'disabled' : 'active' }], total: 25 });
+  }); vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={admin} onHome={() => {}} />);
+  await screen.findByText('爱丽丝');
+  fireEvent.click(screen.getByRole('button', { name: '下一页' }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('offset=20'), expect.anything()));
+  await screen.findByText('爱丽丝');
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'alice' } });
+  fireEvent.click(screen.getByRole('button', { name: '搜索账号' }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/admin/accounts?query=alice&offset=0&limit=20', expect.anything()));
+  fireEvent.click(await screen.findByRole('button', { name: '停用账号' }));
+  expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: '确认操作' }));
+  await screen.findByRole('button', { name: '启用账号' });
+  expect(fetcher).toHaveBeenCalledWith('/api/admin/accounts/target/status', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ status: 'disabled' }) }));
+});
+it('prevents disabling admins and shows a failed room close in its confirmation dialog', async () => {
+  const room = { id: '123456', title: '测试房间', status: 'playing', hostId: 'host', hostDisplayName: '房主', storytellerId: 'host', storytellerDisplayName: '房主', seatCount: 7, memberLimit: 20, spectatorVisibility: 'public', memberCount: 8, occupiedSeats: 7, hasActiveGame: true, script: null, version: 1, createdAt: 1, updatedAt: 1 };
+  const fetcher = vi.fn(async (path: string) => path.endsWith('/close') ? Response.json({ error: { message: '失败' } }, { status: 500 })
+    : path.includes('/rooms') ? Response.json({ rooms: [room], total: 1 }) : Response.json({ accounts: [{ ...account, role: 'admin' }], total: 1 }));
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={admin} onHome={() => {}} />);
+  expect((await screen.findByRole('button', { name: '停用账号' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
+  fireEvent.click(await screen.findByRole('button', { name: '解散房间' }));
+  expect(screen.getByText(/正在进行的对局也会中断/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '确认操作' }));
+  await screen.findByRole('alert');
+  expect(screen.getByRole('button', { name: '确认操作' })).toBeTruthy();
+});

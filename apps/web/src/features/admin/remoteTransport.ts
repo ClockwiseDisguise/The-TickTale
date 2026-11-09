@@ -1,0 +1,11 @@
+import { adminAccountListResponseSchema, adminAccountResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema } from '@ticktale/protocol';
+import type { AdminAccountListRequest, AdminRoomListRequest } from '@ticktale/protocol';
+import { http } from '../../shared/network';
+
+function query(input: AdminAccountListRequest | AdminRoomListRequest) {
+  return new URLSearchParams(Object.entries(input).filter(([, value]) => value !== undefined && value !== '').map(([key, value]) => [key, String(value)])).toString();
+}
+export const listAccounts = async (input: AdminAccountListRequest) => adminAccountListResponseSchema.parse(await http(`/admin/accounts?${query(input)}`));
+export const listRooms = async (input: AdminRoomListRequest) => adminRoomListResponseSchema.parse(await http(`/admin/rooms?${query(input)}`));
+export const updateAccountStatus = async (id: string, status: 'active' | 'disabled') => adminAccountResponseSchema.parse(await http(`/admin/accounts/${encodeURIComponent(id)}/status`, { status }, 'PATCH'));
+export const closeRoom = async (id: string) => adminRoomResponseSchema.parse(await http(`/admin/rooms/${encodeURIComponent(id)}/close`, {}));

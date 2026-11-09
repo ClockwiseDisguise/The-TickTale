@@ -129,12 +129,14 @@ it('returns to login when restoring a room finds the session no longer valid', a
   expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
 });
 
-it('shows the remote account profile, edits the nickname, and keeps history/statistics as placeholders', async () => {
+it('shows the remote account profile, edits the nickname, and loads history/statistics', async () => {
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/config') return new Response(JSON.stringify({registrationEnabled:false}));
     if (path === '/api/auth/captcha') return new Response(JSON.stringify({id:'captcha',image:'data:image/svg+xml;base64,PHN2Zy8+',expiresAt:Date.now()+60000}));
     if (path === '/api/auth/login') return new Response(JSON.stringify({ profile, expiresAt: Date.now()+60000 }));
     if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
+    if (path === `/api/accounts/${profile.id}/games`) return Response.json({ recent: [], favorites: [] });
+    if (path === `/api/accounts/${profile.id}/stats`) return Response.json({ total: { games: 0, wins: 0 }, byAlignment: { good: { games: 0, wins: 0 }, evil: { games: 0, wins: 0 } }, byRole: [] });
     if (path === '/api/accounts/me') {
       expect(init?.method).toBe('PATCH');
       expect(JSON.parse(String(init?.body))).toEqual({ displayName: '新玩家2' });
@@ -159,9 +161,9 @@ it('shows the remote account profile, edits the nickname, and keeps history/stat
   await waitFor(() => expect(screen.getAllByText('新玩家2').length).toBeGreaterThan(0));
 
   fireEvent.click(screen.getByRole('tab', { name: '对局回顾' }));
-  expect(await screen.findByText('暂无对局回顾服务')).toBeTruthy();
+  expect(await screen.findByText('还没有对局记录')).toBeTruthy();
   fireEvent.click(screen.getByRole('tab', { name: '胜率统计' }));
-  expect(await screen.findByText('对局统计即将开放')).toBeTruthy();
+  expect(await screen.findByText('还没有胜率统计')).toBeTruthy();
   expect(screen.getByText('总对局数')).toBeTruthy();
 });
 
