@@ -87,7 +87,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .auth-content {
   --text: #0d2c3f; --muted: #244457; --subtle: #365364; --line: #b6ab91;
   --gold: #8e452b; --gold-bright: #8e452b; --danger: #a92f2c;
-  --surface-soft: #f6efdf; --surface-raised: #ded6c2;
+  --surface: #fff8e8; --surface-soft: #f6efdf; --surface-raised: #ded6c2;
   color-scheme: light; color: var(--text); background: var(--paper);
 }
 .auth-title { color: var(--ink); margin-top: 0; font-size: 2.1875rem; }
