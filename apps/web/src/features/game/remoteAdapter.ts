@@ -318,7 +318,10 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         return send({ type: 'room.kick', payload: { roomId: room.id, targetId: command.id } });
       }
       case 'leave': {
-        if (latest!.room.status !== 'lobby') throw new Error('对局进行中不能离开房间；可以先返回大厅，对局结束后再退出');
+        if (latest!.room.status !== 'lobby')
+          throw new Error(latest!.room.status === 'playing'
+                          ? '对局进行中不能离开房间；可以先返回大厅，对局结束后由房主解散房间'
+                          : '对局已结束，房间将在超时后自动解散，或由房主解散');
         const roles = [roomHost() ? '房主' : '', host() ? '说书人' : ''].filter(Boolean);
         if (roles.length) throw new Error(`请先转让${roles.join('与')}身份再离开房间`);
         return send({ type: 'room.leave', payload: { roomId: room.id } });

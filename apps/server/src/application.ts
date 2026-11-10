@@ -144,9 +144,12 @@ export function createApplication(services: AccountServices, cookieName: string,
     },
   };
   const timer = setInterval(() => manager.tick(), 250);
+  // 终局回收按分钟级 TTL 设计，不跟随 250ms 的对局 tick。
+  const reclaimTimer = setInterval(() => { void manager.reclaimFinishedRooms(); }, 900_000);
   timer.unref();
+  reclaimTimer.unref();
   return { application, invitations, publishAccountEvent, roomAdministration: manager.administration, dispose() {
     if (disposed) return;
-    disposed = true; clearInterval(timer); listeners.clear(); failures.clear(); accountEvents.clear(); manager.dispose();
+    disposed = true; clearInterval(timer); clearInterval(reclaimTimer); listeners.clear(); failures.clear(); accountEvents.clear(); manager.dispose();
   } };
 }

@@ -528,6 +528,24 @@ describe('moderation and storage boundaries', () => {
     expect((await repository.find(room.id))?.members).toHaveLength(2);
   });
 
+  it('treats a room removed by the finished sweep during close as already closed', async () => {
+    const { manager, repository } = kit();
+    const room = await manager.create(host, { title: '房间', roomKey: KEY });
+    const find = repository.find;
+    let loads = 0;
+    let swept = false;
+    repository.find = async (id) => {
+      const found = await find(id);
+      // 第二次读取后模拟后台清扫抢先删除，close 的 CAS 删除将落空。
+      if (++loads === 2) swept = await repository.delete(id, found!.version);
+      return found;
+    };
+    const closed = await manager.close(room.id, host.accountId);
+    expect(swept).toBe(true);
+    expect(closed).toMatchObject({ status: 'closed', members: [] });
+    expect(await repository.find(room.id)).toBeUndefined();
+  });
+
   it('does not publish a mutation on failed persistence and accepts subsequent commands', async () => {
     const { manager, repository } = kit();
     const room = await manager.create(host, { title: '房间', roomKey: KEY });
