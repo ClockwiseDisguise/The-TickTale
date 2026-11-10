@@ -25,7 +25,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessio
 it('uses captcha login, closed registration and room keys in the original account layout', async () => {
  let authenticated=false;
  const fetcher=vi.fn(async(path:string,init?:RequestInit)=>{
-  if(path==='/api/config') return new Response(JSON.stringify({registrationEnabled:false}));
+  if(path==='/api/config') return new Response(JSON.stringify({registrationMode:'disabled'}));
   if(path==='/api/auth/captcha') return new Response(JSON.stringify({id:'challenge',image:'data:image/svg+xml;base64,PHN2Zy8+',expiresAt:Date.now()+60000}));
   if(path==='/api/auth/me') return authenticated?new Response(JSON.stringify(profile)):new Response(JSON.stringify({error:{code:'unauthenticated',message:'请登录'}}),{status:401});
   if(path==='/api/auth/login'){expect(JSON.parse(String(init?.body))).toMatchObject({username:'player2',password:'explicit password',captchaId:'challenge',captcha:'ABCD',browserId:expect.any(String)});authenticated=true;return new Response(JSON.stringify({profile,expiresAt:Date.now()+60000}));}
@@ -57,7 +57,7 @@ it('restores the active room from the server on a device without a local room ca
 it('returns to login with a visible notice when the next request finds the account session replaced', async () => {
   let replaced = false;
   const fetcher = vi.fn(async (path: string) => {
-    if (path === '/api/config') return new Response(JSON.stringify({registrationEnabled:false}));
+    if (path === '/api/config') return new Response(JSON.stringify({registrationMode:'disabled'}));
     if (path === '/api/auth/captcha') return new Response(JSON.stringify({id:'captcha',image:'data:image/svg+xml;base64,PHN2Zy8+',expiresAt:Date.now()+60000}));
     if (path === '/api/auth/login') return new Response(JSON.stringify({ profile, expiresAt: Date.now()+60000 }));
     if (path === '/api/auth/me') {
@@ -119,7 +119,7 @@ it('returns to login when restoring a room finds the session no longer valid', a
   sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ id: room.id, title: room.title, viewer: 'storyteller', profile: cachedProfile, mode: 'joined' }));
   history.replaceState({}, '', '#room/123456');
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
-    if (path === '/api/config') return new Response(JSON.stringify({ registrationEnabled: false }));
+    if (path === '/api/config') return new Response(JSON.stringify({ registrationMode: 'disabled' }));
     if (path === '/api/auth/captcha') return new Response(JSON.stringify({ id: 'captcha', image: 'data:image/svg+xml;base64,PHN2Zy8+', expiresAt: Date.now() + 60000 }));
     return new Response(JSON.stringify({ error: { code: 'unauthenticated', message: '请重新登录' } }), { status: 401 });
   }));
@@ -131,7 +131,7 @@ it('returns to login when restoring a room finds the session no longer valid', a
 
 it('shows the remote account profile, edits the nickname, and loads history/statistics', async () => {
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === '/api/config') return new Response(JSON.stringify({registrationEnabled:false}));
+    if (path === '/api/config') return new Response(JSON.stringify({registrationMode:'disabled'}));
     if (path === '/api/auth/captcha') return new Response(JSON.stringify({id:'captcha',image:'data:image/svg+xml;base64,PHN2Zy8+',expiresAt:Date.now()+60000}));
     if (path === '/api/auth/login') return new Response(JSON.stringify({ profile, expiresAt: Date.now()+60000 }));
     if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
@@ -169,7 +169,7 @@ it('shows the remote account profile, edits the nickname, and loads history/stat
 
 it('returns removed members to the lobby and explains why',async()=>{
  const cachedProfile={...profile,avatar:undefined};sessionStorage.setItem(SESSION_KEY,JSON.stringify({profile:cachedProfile}));sessionStorage.setItem(ACTIVE_ROOM_KEY,JSON.stringify({id:room.id,title:room.title,viewer:'player',profile:cachedProfile,mode:'joined'}));history.replaceState({},'','#room/123456');
- vi.stubGlobal('fetch',vi.fn(async(path:string)=>{if(path==='/api/auth/me')return new Response(JSON.stringify(profile));if(path==='/api/config')return new Response(JSON.stringify({registrationEnabled:false}));if(path==='/api/rooms/123456')return new Response(JSON.stringify(room));throw new Error(path);}));
+ vi.stubGlobal('fetch',vi.fn(async(path:string)=>{if(path==='/api/auth/me')return new Response(JSON.stringify(profile));if(path==='/api/config')return new Response(JSON.stringify({registrationMode:'disabled'}));if(path==='/api/rooms/123456')return new Response(JSON.stringify(room));throw new Error(path);}));
  render(<App/>);await screen.findByRole('heading',{name:'原对局页面 · player'});fireEvent.click(screen.getByRole('button',{name:'成员移除事件'}));await screen.findByText('欢迎回来，玩家2');
  expect(screen.getByRole('heading',{name:'你已被移出房间'})).toBeTruthy();
  expect(screen.getByText('房主已将你移出房间。你可以在大厅加入或创建其他房间。')).toBeTruthy();
@@ -179,7 +179,7 @@ it('returns removed members to the lobby and explains why',async()=>{
 
 it('tells members when the host dissolves the room',async()=>{
  const cachedProfile={...profile,avatar:undefined};sessionStorage.setItem(SESSION_KEY,JSON.stringify({profile:cachedProfile}));sessionStorage.setItem(ACTIVE_ROOM_KEY,JSON.stringify({id:room.id,title:room.title,viewer:'player',profile:cachedProfile,mode:'joined'}));history.replaceState({},'','#room/123456');
- vi.stubGlobal('fetch',vi.fn(async(path:string)=>{if(path==='/api/auth/me')return new Response(JSON.stringify(profile));if(path==='/api/config')return new Response(JSON.stringify({registrationEnabled:false}));if(path==='/api/rooms/123456')return new Response(JSON.stringify(room));throw new Error(path);}));
+ vi.stubGlobal('fetch',vi.fn(async(path:string)=>{if(path==='/api/auth/me')return new Response(JSON.stringify(profile));if(path==='/api/config')return new Response(JSON.stringify({registrationMode:'disabled'}));if(path==='/api/rooms/123456')return new Response(JSON.stringify(room));throw new Error(path);}));
  render(<App/>);await screen.findByRole('heading',{name:'原对局页面 · player'});fireEvent.click(screen.getByRole('button',{name:'房间解散事件'}));await screen.findByText('欢迎回来，玩家2');
  expect(screen.getByRole('heading',{name:'房间已解散'})).toBeTruthy();
  expect(screen.getByText('房主已解散房间，所有成员已回到大厅。你可以创建或加入新的房间。')).toBeTruthy();

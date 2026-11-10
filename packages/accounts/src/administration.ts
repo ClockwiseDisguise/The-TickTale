@@ -81,7 +81,7 @@ export function createAccountAdministrationService(deps: AccountAdministrationDe
       const offset = input.offset ?? 0;
       const limit = input.limit ?? 20;
       if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
-        throw new AccountError('invalid-configuration', 'invalid account list range');
+        throw new AccountError('invalid-request', 'invalid account list range');
       }
       const query = input.query?.trim() || undefined;
       const page = await deps.accounts.list({ ...(query ? { query } : {}), ...(input.status ? { status: input.status } : {}), offset, limit });

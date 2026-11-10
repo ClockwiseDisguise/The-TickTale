@@ -1244,4 +1244,86 @@ describe('room preparation and game start', () => {
     await expect(manager.pendingDecisions(roomId, host.accountId))
       .rejects.toMatchObject({ code: 'room-not-found' });
   });
+
+  it('reclaims a finished room once its ttl elapses without any client leave', async () => {
+    const clock = { time: 1000 };
+    const ttl = 60_000;
+    const { manager, roomId } = await prepare({
+      presets: START_ROLES,
+      deps: { now: () => clock.time, finishedRoomTtlMs: ttl },
+    });
+    await manager.startGame(roomId, host.accountId).completed;
+    clock.time = 2000;
+    await manager.dispatch(roomId, host.accountId, {
+      type: 'forceEnd', winner: 'good', reason: '测试终局',
+    }).completed;
+    expect((await manager.get(roomId, host.accountId)).status).toBe('finished');
+
+    clock.time = 2000 + ttl - 1;
+    await manager.reclaimFinishedRooms();
+    expect((await manager.get(roomId, host.accountId)).status).toBe('finished');
+
+    clock.time = 2000 + ttl;
+    await manager.reclaimFinishedRooms();
+    await expect(manager.get(roomId, host.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
+    await expect(manager.getGameView(roomId, host.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
+    await expect(manager.pendingDecisions(roomId, host.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
+  });
+
+  it('leaves lobby rooms untouched while reclaiming finished rooms', async () => {
+    const clock = { time: 1000 };
+    const ttl = 60_000;
+    const { manager, roomId } = await prepare({
+      presets: START_ROLES,
+      deps: { now: () => clock.time, finishedRoomTtlMs: ttl },
+    });
+    await manager.startGame(roomId, host.accountId).completed;
+    clock.time = 2000;
+    await manager.dispatch(roomId, host.accountId, {
+      type: 'forceEnd', winner: 'good', reason: '测试终局',
+    }).completed;
+    const lobby = await manager.create(secondHost, { title: '大厅', roomKey: KEY });
+
+    clock.time = 2000 + ttl;
+    await manager.reclaimFinishedRooms();
+    await expect(manager.get(roomId, host.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
+    expect((await manager.get(lobby.id, secondHost.accountId)).status).toBe('lobby');
+  });
+
+  it('rejects a non-positive finished room ttl at construction', () => {
+    expect(() => kit({ finishedRoomTtlMs: 0 })).toThrow(/finished room ttl/);
+  });
+
+  it('skips a reclaim round instead of rejecting when the host clock is invalid', async () => {
+    let time = 1000;
+    const { manager } = kit({ now: () => time });
+    time = -1;
+    await expect(manager.reclaimFinishedRooms()).resolves.toBeUndefined();
+  });
+
+  it('aligns the next reclaim time with rooms persisted before this process started', async () => {
+    const clock = { time: 1000 };
+    const ttl = 60_000;
+    const repository = createInMemoryRoomRepository();
+    const first = await prepare({
+      presets: START_ROLES,
+      deps: { repository, now: () => clock.time, finishedRoomTtlMs: ttl },
+    });
+    await first.manager.startGame(first.roomId, host.accountId).completed;
+    clock.time = 2000;
+    await first.manager.dispatch(first.roomId, host.accountId, {
+      type: 'forceEnd', winner: 'good', reason: '测试终局',
+    }).completed;
+    first.manager.dispose();
+
+    const { manager } = kit({ repository, now: () => clock.time, finishedRoomTtlMs: ttl });
+    clock.time = 2000 + ttl - 1;
+    await manager.reclaimFinishedRooms();
+    expect((await repository.find(first.roomId))?.status).toBe('finished');
+
+    clock.time = 2000 + ttl;
+    await manager.reclaimFinishedRooms();
+    expect(await repository.find(first.roomId)).toBeUndefined();
+    manager.dispose();
+  });
 });

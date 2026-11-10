@@ -47,14 +47,24 @@ pnpm dev
 
 ## 账号与房间
 
-公开注册默认关闭。`GET /api/config` 返回 `{ registrationEnabled }`，Web 据此展示入口；服务端拒绝关闭期间的注册请求。需要开放时，在启动同一服务端之前设置：
+注册策略由 `TICKTALE_REGISTRATION_MODE` 决定，默认 `disabled`：
+
+| 取值 | 行为 |
+| --- | --- |
+| `disabled` | 禁止注册，`/api/auth/register` 一律 403 |
+| `invite` | 仅接受携带邀请码的注册；缺码 400，码无效或已用完 400 |
+| `open` | 无限制注册 |
+
+`GET /api/config` 返回 `{ registrationMode }`，Web 据此展示入口与邀请码输入框。启动同一服务端前设置：
 
 ```powershell
-$env:TICKTALE_REGISTRATION_ENABLED = 'true'
+$env:TICKTALE_REGISTRATION_MODE = 'invite'
 pnpm dev
 ```
 
 配置在启动时读取，修改后需重启。该开关同时影响账号 HTTP 与正在使用的游戏运行时，不另启账号服务。PGlite 下重启会丢失会话和全部房间/对局。
+
+管理员通过 `POST /api/admin/invitations` 创建邀请码，分三种：`usage`（`maxUses` 次，`1`–`10000`）、`time`（`expiresAt` 毫秒时间戳，须为将来）、`permanent`（永久）。码为 10 位大写字母数字（排除 `I/O/0/1`），创建响应返回明文供复制。`GET /api/admin/invitations?offset&limit` 列出（含 `usedCount`，不返回派生状态），`POST /api/admin/invitations/:id/revoke` 撤销。一次成功注册消耗一次；用户名或邮箱已被占用等失败会归还该次消耗。
 
 登录和开放后的注册均需 `/api/auth/captcha` 发出的图片挑战。验证码不在响应中提供明文，五分钟有效且只能使用一次，错误提交也消耗挑战；注册后重新登录需新验证码。注册不自动登录，也不发送验证邮件。Cookie 是身份依据，浏览器缓存的导航与准备草稿不能授予身份或成员权限；换浏览器登录可能替换旧会话。
 

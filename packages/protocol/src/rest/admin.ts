@@ -39,6 +39,40 @@ export const adminAccountResponseSchema = z.strictObject({
   account: adminAccountSchema,
 });
 
+/** 邀请码只暴露生成后的值；注册消耗与撤销后的有效性由服务端判定。 */
+export const invitationKindSchema = z.enum(['usage', 'time', 'permanent']);
+export const invitationCodeSchema = z.strictObject({
+  id: identifierSchema,
+  code: z.string().regex(/^[A-HJ-NP-Z2-9]{10}$/),
+  kind: invitationKindSchema,
+  maxUses: z.number().int().min(1).max(10_000).nullable(),
+  usedCount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  expiresAt: timestampSchema.nullable(),
+  createdBy: identifierSchema,
+  createdAt: timestampSchema,
+  revokedAt: timestampSchema.nullable(),
+});
+
+export const createInvitationCodeRequestSchema = z.strictObject({
+  kind: invitationKindSchema,
+  maxUses: z.number().int().min(1).max(10_000).optional(),
+  expiresAt: timestampSchema.optional(),
+});
+
+export const invitationCodeListRequestSchema = z.strictObject({
+  offset: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+});
+
+export const invitationCodeListResponseSchema = z.strictObject({
+  invitations: z.array(invitationCodeSchema).max(100),
+  total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+});
+
+export const invitationCodeResponseSchema = z.strictObject({
+  invitation: invitationCodeSchema,
+});
+
 /** 后台房间投影：不含加入密钥摘要、黑名单、角色预设或成员明细。 */
 export const adminRoomSchema = z.strictObject({
   id: roomCodeSchema,
@@ -87,3 +121,8 @@ export type ResetAccountPasswordRequest = z.infer<typeof resetAccountPasswordReq
 export type AdminRoomDto = z.infer<typeof adminRoomSchema>;
 export type AdminRoomListRequest = z.infer<typeof adminRoomListRequestSchema>;
 export type AdminRoomListResponse = z.infer<typeof adminRoomListResponseSchema>;
+export type InvitationCodeDto = z.infer<typeof invitationCodeSchema>;
+export type CreateInvitationCodeRequest = z.infer<typeof createInvitationCodeRequestSchema>;
+export type InvitationCodeListRequest = z.infer<typeof invitationCodeListRequestSchema>;
+export type InvitationCodeListResponse = z.infer<typeof invitationCodeListResponseSchema>;
+export type InvitationCodeResponse = z.infer<typeof invitationCodeResponseSchema>;

@@ -3,6 +3,9 @@ import type { Account } from '../src/account.js';
 import { createAccountService } from '../src/account-service.js';
 import { createPasswordHasher } from '../src/auth/password.js';
 import { createSessionTokens } from '../src/auth/token.js';
+import { createInvitationCodeService } from '../src/invitations/invitation-code-service.js';
+import type { InvitationCode } from '../src/invitations/invitation-code.js';
+import type { InvitationCodeRepository } from '../src/invitations/ports.js';
 import type { AccountRepository, SessionStore } from '../src/ports.js';
 import { createSessionService } from '../src/session/session-service.js';
 import type { SessionRecord } from '../src/session/session.js';
@@ -139,12 +142,59 @@ export function createAccountTestKit() {
   };
   const passwords = createPasswordHasher();
   const tokens = createSessionTokens();
+  const invitationRows = new Map<string, InvitationCode>();
+  const invitationIdByCode = new Map<string, string>();
+  const invitationRepository: InvitationCodeRepository = {
+    async insert(invitation) {
+      if (invitationRows.has(invitation.id) || invitationIdByCode.has(invitation.code)) return false;
+      invitationRows.set(invitation.id, { ...invitation });
+      invitationIdByCode.set(invitation.code, invitation.id);
+      return true;
+    },
+    async list({ offset, limit }) {
+      const rows = [...invitationRows.values()]
+        .sort((left, right) => right.createdAt - left.createdAt || left.id.localeCompare(right.id));
+      return { invitations: rows.slice(offset, offset + limit).map((row) => ({ ...row })), total: rows.length };
+    },
+    async revoke(id, revokedAt) {
+      const row = invitationRows.get(id);
+      if (!row) return undefined;
+      const updated = { ...row, revokedAt: row.revokedAt ?? revokedAt };
+      invitationRows.set(id, updated);
+      return { ...updated };
+    },
+    async consume(code, at) {
+      const id = invitationIdByCode.get(code);
+      const row = id === undefined ? undefined : invitationRows.get(id);
+      if (!row || row.revokedAt !== null
+        || (row.expiresAt !== null && row.expiresAt <= at)
+        || (row.maxUses !== null && row.usedCount >= row.maxUses)) return undefined;
+      const updated = { ...row, usedCount: row.usedCount + 1 };
+      invitationRows.set(row.id, updated);
+      return { ...updated };
+    },
+    async release(code) {
+      const id = invitationIdByCode.get(code);
+      const row = id === undefined ? undefined : invitationRows.get(id);
+      if (row && row.usedCount > 0) invitationRows.set(row.id, { ...row, usedCount: row.usedCount - 1 });
+    },
+  };
+  const invitationCodes = createInvitationCodeService({
+    repository: invitationRepository,
+    now: () => clock.time,
+    invitationId: () => `invitation-${++sequence}`,
+    generateCode: () => {
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      return Array.from({ length: 10 }, (_, index) => alphabet[(sequence * 7 + index * 3) % alphabet.length]).join('');
+    },
+  });
   const sessionDeps = { accounts: repository, store, tokens, now: () => clock.time, lifetimeMs: 5000 };
   const sessions = createSessionService(sessionDeps);
   const accountDeps = {
     repository,
     passwords,
     sessions,
+    invitationCodes,
     now: () => clock.time,
     accountId: () => `account-${++sequence}` as AccountId,
   };
@@ -152,6 +202,7 @@ export function createAccountTestKit() {
 
   return {
     accounts, sessions, repository, store, passwords, tokens, clock,
+    invitationCodes, invitationRepository, invitationRows,
     accountRows, sessionRows, accountDeps, sessionDeps,
     /** 会话测试不验证密码；认证测试经真实 register 建号，不用此桩摘要。 */
     seedAccount(overrides: Partial<Account> = {}) {

@@ -1,6 +1,6 @@
 import {
   accountProfileSchema, activeRoomResponseSchema, loginResponseSchema, publicAccountProfileResponseSchema,
-  roomViewSchema, type AccountProfileDto, type PublicAccountProfileDto, type RoomViewDto,
+  roomViewSchema, type AccountProfileDto, type PublicAccountProfileDto, type RegistrationMode, type RoomViewDto,
 } from '@ticktale/protocol';
 import type { PublicPlayerProfile, PublicUserProfile, RecordsVisibility, RoomEntry, UserProfile } from '../../shared/types';
 import { http, HttpFailure } from '../../shared/network';
@@ -62,7 +62,7 @@ export async function remoteLogin(username: string, password: string, captchaId:
   }));
   return remoteProfile(grant.profile);
 }
-export async function remoteRegister(input: { username: string; email: string; displayName: string; password: string; captchaId: string; captcha: string }): Promise<UserProfile> {
+export async function remoteRegister(input: { username: string; email: string; displayName: string; password: string; captchaId: string; captcha: string; invitationCode?: string }): Promise<UserProfile> {
   return remoteProfile(accountProfileSchema.parse(await http('/auth/register', input)));
 }
 export async function remoteLogout(): Promise<void> { await http('/auth/logout', {}); }
@@ -103,4 +103,4 @@ export async function checkRemoteRoom(room: RoomEntry): Promise<RoomEntry> {
 
 export interface Captcha { id: string; image: string; expiresAt: number }
 export const getCaptcha = () => http<Captcha>('/auth/captcha');
-export const getCapabilities = () => http<{ registrationEnabled: boolean }>('/config');
+export const getCapabilities = () => http<{ registrationMode: RegistrationMode }>('/config');
