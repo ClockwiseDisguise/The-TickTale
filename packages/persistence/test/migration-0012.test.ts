@@ -27,8 +27,8 @@ it('upgrades an existing 0011 database while preserving accounts and invitation 
       status: 'active', role: 'admin', createdAt: 1000,
     });
     const codes = createPostgresInvitationCodeRepository(database.db);
-    await codes.insert({ id: 'legacy-code', code: 'ABCDEFGHJK', kind: 'usage', maxUses: 3, usedCount: 1,
-      expiresAt: null, createdBy: 'legacy-admin' as AccountId, createdAt: 1000, revokedAt: null });
+    // 升级前按当时的列写入，不能用已包含后续迁移列的当前仓库。
+    await database.client.exec("INSERT INTO invitation_codes (id,code,kind,max_uses,used_count,created_by,created_at) VALUES ('legacy-code','ABCDEFGHJK','usage',3,1,'legacy-admin',1000)");
     expect((await database.client.query('SELECT to_regclass(\'public.registration_invitations\') AS name')).rows).toEqual([{ name: null }]);
 
     await migratePgliteDatabase(database.db);
@@ -39,7 +39,7 @@ it('upgrades an existing 0011 database while preserving accounts and invitation 
     expect(await links.inspect(created.token)).toEqual({ expiresAt: 604802000 });
     await migratePgliteDatabase(database.db);
     expect((await links.list({ offset: 0, limit: 20 })).total).toBe(1);
-    expect((await codes.list({ offset: 0, limit: 20 })).invitations[0]?.usedCount).toBe(1);
+    expect((await codes.list({ offset: 0, limit: 20 })).invitations.find(row => row.id === 'legacy-code')?.usedCount).toBe(1);
   } finally {
     await database.client.close();
     await rm(directory, { recursive: true, force: true });

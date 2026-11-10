@@ -43,7 +43,7 @@ describe.each(['memory', 'postgres'] as const)('%s invitation registration', (ki
   }, 30000);
   afterAll(async () => { await database?.client.close(); });
   beforeEach(async () => {
-    if (database) await database.client.exec('TRUNCATE TABLE registration_invitations, accounts');
+    if (database) await database.client.exec('TRUNCATE TABLE invitation_codes, accounts');
     const repository = database ? persistence.createPostgresAccountRepository(database.db) : persistence.createInMemoryAccountRepository();
     const invitations = database
       ? persistence.createPostgresRegistrationInvitationRepository(database.db)
@@ -170,13 +170,13 @@ describe.each(['memory', 'postgres'] as const)('%s invitation registration', (ki
   if (kind === 'postgres') {
     it('rolls back account creation when writing the invitation usage fails', async () => {
       const { token } = await kit.service.create(admin.id);
-      await database!.client.exec('ALTER TABLE registration_invitations ADD CONSTRAINT reject_test_redemption CHECK (used_at IS NULL)');
+      await database!.client.exec('ALTER TABLE invitation_codes ADD CONSTRAINT reject_test_redemption CHECK (used_at IS NULL)');
       try {
         await expect(kit.accounts.register({ ...input, invitationToken: token })).rejects.toThrow();
         expect(await kit.repository.findByUsername('alice')).toBeUndefined();
         expect(await kit.service.inspect(token)).toEqual({ expiresAt: 604801000 });
       } finally {
-        await database!.client.exec('ALTER TABLE registration_invitations DROP CONSTRAINT reject_test_redemption');
+        await database!.client.exec('ALTER TABLE invitation_codes DROP CONSTRAINT reject_test_redemption');
       }
       expect((await kit.accounts.register({ ...input, invitationToken: token })).username).toBe('alice');
     });

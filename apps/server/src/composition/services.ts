@@ -43,7 +43,7 @@ export function createAccountServices(
 ): AccountServices {
   const now = options.now ?? Date.now;
   const passwords = createPasswordHasher();
-  const invitationRepository = options.registrationInvitations ?? createInMemoryRegistrationInvitationRepository(repository);
+  const invitationRepository = options.registrationInvitations ?? createInMemoryRegistrationInvitationRepository(repository, invitationCodeRepository);
   const sessions = createSessionService({
     accounts: repository,
     store,

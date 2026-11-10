@@ -44,7 +44,7 @@ export const adminAccountResponseSchema = z.strictObject({
 export const invitationKindSchema = z.enum(['usage', 'time', 'permanent']);
 export const invitationCodeSchema = z.strictObject({
   id: identifierSchema,
-  code: z.string().regex(/^[A-HJ-NP-Z2-9]{10}$/),
+  code: z.string().regex(/^[A-HJ-NP-Z2-9]{10}$/).nullable(),
   kind: invitationKindSchema,
   maxUses: z.number().int().min(1).max(10_000).nullable(),
   usedCount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
@@ -53,6 +53,9 @@ export const invitationCodeSchema = z.strictObject({
   createdByProfile: invitationAccountSchema.nullable().optional(),
   createdAt: timestampSchema,
   revokedAt: timestampSchema.nullable(),
+  usedAt: timestampSchema.nullable().optional(),
+  usedBy: identifierSchema.nullable().optional(),
+  usedByProfile: invitationAccountSchema.nullable().optional(),
 });
 
 export const createInvitationCodeRequestSchema = z.strictObject({

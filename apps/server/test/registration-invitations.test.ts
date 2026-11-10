@@ -303,13 +303,13 @@ describe('registration invitation HTTP API', () => {
     expect(rejected.status).toBe(400);
     expect(await rejected.json()).toMatchObject({ error: { code: 'invalid-request' } });
     expect(() => server.captcha.consume(body.captchaId, body.captcha)).not.toThrow();
-    expect((await server.services.invitationCodes.list()).invitations[0]?.usedCount).toBe(0);
+    expect((await server.services.invitationCodes.list()).invitations.find(row => row.id === code.id)?.usedCount).toBe(0);
     expect((await register(server, 'linkuser', created.token)).status).toBe(201);
     const codeResponse = await request(server, '/api/auth/register', {
       method: 'POST', body: { ...registrationBody(server, 'codeuser'), invitationCode: code.code },
     });
     expect(codeResponse.status).toBe(201);
-    expect((await server.services.invitationCodes.list()).invitations[0]?.usedCount).toBe(1);
+    expect((await server.services.invitationCodes.list()).invitations.find(row => row.id === code.id)?.usedCount).toBe(1);
   });
 
   it('applies the authentication rate limit to public invitation inspection', async () => {
@@ -328,5 +328,19 @@ describe('registration invitation HTTP API', () => {
     const limited = await request(server, '/api/admin/accounts', { cookie: server.adminCookie });
     expect(limited.status).toBe(429);
     expect(await limited.json()).toMatchObject({ error: { code: 'rate-limited' } });
+  });
+
+  it('manages issued single-use links exclusively through the unified record and revocation API', async () => {
+    const server = await startServer();
+    const created = await createInvitation(server);
+    const listing = await (await request(server, '/api/admin/invitations', { cookie: server.adminCookie })).json() as InvitationCodeListResponse;
+    expect(listing.total).toBe(1);
+    const record = listing.invitations[0]!;
+    expect(record).toMatchObject({ code: null, kind: 'usage', maxUses: 1, usedCount: 0, expiresAt: created.invitation.expiresAt, createdByProfile: { username: 'admin', displayName: 'admin' } });
+    expect(JSON.stringify(record)).not.toContain('tokenHash');
+    expect(JSON.stringify(record)).not.toContain(created.token);
+    expect((await request(server, `/api/admin/invitations/${record.id}/revoke`, { method: 'POST', cookie: server.adminCookie, body: {} })).status).toBe(200);
+    expect((await request(server, INSPECT_PATH, { method: 'POST', body: { token: created.token } })).status).toBe(400);
+    expect((await register(server, 'blocked', created.token)).status).toBe(400);
   });
 });

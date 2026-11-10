@@ -146,7 +146,7 @@ export function createAccountTestKit() {
   const invitationIdByCode = new Map<string, string>();
   const invitationRepository: InvitationCodeRepository = {
     async insert(invitation) {
-      if (invitationRows.has(invitation.id) || invitationIdByCode.has(invitation.code)) return false;
+      if (invitation.code === null || invitationRows.has(invitation.id) || invitationIdByCode.has(invitation.code)) return false;
       invitationRows.set(invitation.id, { ...invitation });
       invitationIdByCode.set(invitation.code, invitation.id);
       return true;

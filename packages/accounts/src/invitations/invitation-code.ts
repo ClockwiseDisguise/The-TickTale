@@ -6,18 +6,20 @@ export type InvitationCodeKind = 'usage' | 'time' | 'permanent';
 
 export interface InvitationCode {
   readonly id: string;
-  /** 规范化后的大写邀请码；仅管理员与注册请求持有。 */
-  readonly code: string;
+  /** 规范化后的大写邀请码；迁入的令牌邀请为 null，原链接继续使用摘要验证。 */
+  readonly code: string | null;
   readonly kind: InvitationCodeKind;
   /** usage 类型的总次数；其他类型为 null。 */
   readonly maxUses: number | null;
   /** 已成功注册的次数；注册失败会回滚。 */
   readonly usedCount: number;
-  /** time 类型的截止时间（Unix 毫秒）；其他类型为 null。 */
+  /** time 类型的截止时间；迁入的单次邀请保留原截止时间，其他为 null。 */
   readonly expiresAt: number | null;
   readonly createdBy: AccountId;
   readonly createdAt: number;
   readonly revokedAt: number | null;
+  readonly usedAt?: number | null;
+  readonly usedBy?: AccountId | null;
 }
 
 export const INVITATION_CODE_LENGTH = 10;

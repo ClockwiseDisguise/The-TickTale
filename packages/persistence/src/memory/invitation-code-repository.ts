@@ -1,49 +1,51 @@
-import type { InvitationCode, InvitationCodeRepository } from '@ticktale/accounts';
+import type { InvitationCodeRepository } from '@ticktale/accounts';
+import { attachMemoryInvitationStore, publicMemoryInvitation } from './invitation-store.js';
 
-/** 单进程内存邀请码仓库；判定与自增在同一同步段落内完成。 */
 export function createInMemoryInvitationCodeRepository(): InvitationCodeRepository {
-  const byId = new Map<string, InvitationCode>();
-  const idByCode = new Map<string, string>();
-
-  return {
-    async insert(invitation) {
-      if (byId.has(invitation.id) || idByCode.has(invitation.code)) return false;
-      byId.set(invitation.id, { ...invitation });
-      idByCode.set(invitation.code, invitation.id);
-      return true;
+  const repository: InvitationCodeRepository = {
+    insert(invitation) {
+      return store.exclusive(() => {
+        if (invitation.code === null) throw new Error('A generated invitation code is required');
+        if (store.rows.has(invitation.id) || store.idsByCode.has(invitation.code)) return false;
+        store.rows.set(invitation.id, { ...invitation, usedAt: null, usedBy: null, registrationTokenHash: null, registrationInvitationId: null });
+        store.idsByCode.set(invitation.code, invitation.id);
+        return true;
+      });
     },
-    async list({ offset, limit }) {
-      const matches = [...byId.values()].sort((left, right) => right.createdAt - left.createdAt
-        || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
-      return {
-        invitations: matches.slice(offset, offset + limit).map((invitation) => ({ ...invitation })),
-        total: matches.length,
-      };
+    list({ offset, limit }) {
+      return store.exclusive(() => {
+        const rows = [...store.rows.values()].sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+        return { invitations: rows.slice(offset, offset + limit).map(publicMemoryInvitation), total: rows.length };
+      });
     },
-    async revoke(id, revokedAt) {
-      const invitation = byId.get(id);
-      if (!invitation) return undefined;
-      const updated: InvitationCode = { ...invitation, revokedAt: invitation.revokedAt ?? revokedAt };
-      byId.set(id, updated);
-      return { ...updated };
+    revoke(id, now) {
+      return store.exclusive(() => {
+        const row = store.rows.get(id);
+        if (!row) return undefined;
+        const unchanged = row.registrationTokenHash !== null && (row.usedAt !== null || row.expiresAt! <= now);
+        const updated = unchanged ? row : { ...row, revokedAt: row.revokedAt ?? now };
+        store.rows.set(id, updated);
+        return publicMemoryInvitation(updated);
+      });
     },
-    async consume(code, at) {
-      const id = idByCode.get(code);
-      const invitation = id === undefined ? undefined : byId.get(id);
-      if (!invitation || invitation.revokedAt !== null
-        || (invitation.expiresAt !== null && invitation.expiresAt <= at)
-        || (invitation.maxUses !== null && invitation.usedCount >= invitation.maxUses)) {
-        return undefined;
-      }
-      const updated: InvitationCode = { ...invitation, usedCount: invitation.usedCount + 1 };
-      byId.set(invitation.id, updated);
-      return { ...updated };
+    consume(code, now) {
+      return store.exclusive(() => {
+        const id = store.idsByCode.get(code);
+        const row = id === undefined ? undefined : store.rows.get(id);
+        if (!row || row.revokedAt !== null || row.expiresAt !== null && row.expiresAt <= now || row.maxUses !== null && row.usedCount >= row.maxUses) return undefined;
+        const updated = { ...row, usedCount: row.usedCount + 1 };
+        store.rows.set(row.id, updated);
+        return publicMemoryInvitation(updated);
+      });
     },
-    async release(code) {
-      const id = idByCode.get(code);
-      const invitation = id === undefined ? undefined : byId.get(id);
-      if (!invitation || invitation.usedCount === 0) return;
-      byId.set(invitation.id, { ...invitation, usedCount: invitation.usedCount - 1 });
+    release(code) {
+      return store.exclusive(() => {
+        const id = store.idsByCode.get(code);
+        const row = id === undefined ? undefined : store.rows.get(id);
+        if (row && row.usedCount > 0) store.rows.set(row.id, { ...row, usedCount: row.usedCount - 1 });
+      });
     },
   };
+  const store = attachMemoryInvitationStore(repository);
+  return repository;
 }
