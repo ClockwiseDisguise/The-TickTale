@@ -9,8 +9,6 @@ export type AccountErrorCode =
   | 'invitation-not-found'
   | 'username-taken'
   | 'email-taken'
-  | 'registration-invitation-invalid'
-  | 'registration-invitation-not-found'
   | 'invalid-credentials'
   | 'account-unavailable'
   | 'session-conflict'

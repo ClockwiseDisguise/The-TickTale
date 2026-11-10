@@ -1,8 +1,8 @@
 import { adminAccountListResponseSchema, adminAccountResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema, invitationCodeListResponseSchema, invitationCodeResponseSchema } from '@ticktale/protocol';
-import type { AdminAccountListRequest, AdminRoomListRequest, RegistrationInvitationListRequest, CreateInvitationCodeRequest } from '@ticktale/protocol';
+import type { AdminAccountListRequest, AdminRoomListRequest, InvitationCodeListRequest, CreateInvitationCodeRequest } from '@ticktale/protocol';
 import { http } from '../../shared/network';
 
-function query(input: AdminAccountListRequest | AdminRoomListRequest | RegistrationInvitationListRequest) {
+function query(input: AdminAccountListRequest | AdminRoomListRequest | InvitationCodeListRequest) {
   return new URLSearchParams(Object.entries(input).filter(([, value]) => value !== undefined && value !== '').map(([key, value]) => [key, String(value)])).toString();
 }
 export const listAccounts = async (input: AdminAccountListRequest) => adminAccountListResponseSchema.parse(await http(`/admin/accounts?${query(input)}`));
@@ -11,6 +11,6 @@ export const updateAccountStatus = async (id: string, status: 'active' | 'disabl
 export const updateAccountEmail = async (id: string, email: string) => adminAccountResponseSchema.parse(await http(`/admin/accounts/${encodeURIComponent(id)}/email`, { email }, 'PATCH'));
 export const resetAccountPassword = async (id: string, password: string) => adminAccountResponseSchema.parse(await http(`/admin/accounts/${encodeURIComponent(id)}/reset-password`, { password }));
 export const closeRoom = async (id: string) => adminRoomResponseSchema.parse(await http(`/admin/rooms/${encodeURIComponent(id)}/close`, {}));
-export const listInvitationCodes = async (input: RegistrationInvitationListRequest) => invitationCodeListResponseSchema.parse(await http(`/admin/invitations?${query(input)}`));
+export const listInvitationCodes = async (input: InvitationCodeListRequest) => invitationCodeListResponseSchema.parse(await http(`/admin/invitations?${query(input)}`));
 export const createInvitationCode = async (input: CreateInvitationCodeRequest) => invitationCodeResponseSchema.parse(await http('/admin/invitations', input));
 export const revokeInvitationCode = async (id: string) => invitationCodeResponseSchema.parse(await http(`/admin/invitations/${encodeURIComponent(id)}/revoke`, {}));

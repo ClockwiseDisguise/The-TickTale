@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { invitationAccountSchema } from './registration-invitations.js';
-import { accountProfileSchema, accountStatusSchema } from '../dto/account.js';
+import { accountProfileSchema, accountStatusSchema, publicAccountProfileSchema } from '../dto/account.js';
 import {
   memberLimitSchema, roomStateSchema, seatSchema, spectatorVisibilitySchema,
 } from '../dto/room.js';
@@ -40,11 +39,13 @@ export const adminAccountResponseSchema = z.strictObject({
   account: adminAccountSchema,
 });
 
+const invitationAccountSchema = publicAccountProfileSchema.pick({ username: true, displayName: true });
+
 /** 邀请码只暴露生成后的值；注册消耗与撤销后的有效性由服务端判定。 */
 export const invitationKindSchema = z.enum(['usage', 'time', 'permanent']);
 export const invitationCodeSchema = z.strictObject({
   id: identifierSchema,
-  code: z.string().regex(/^[A-HJ-NP-Z2-9]{10}$/).nullable(),
+  code: z.string().regex(/^[A-HJ-NP-Z2-9]{10}$/),
   kind: invitationKindSchema,
   maxUses: z.number().int().min(1).max(10_000).nullable(),
   usedCount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),

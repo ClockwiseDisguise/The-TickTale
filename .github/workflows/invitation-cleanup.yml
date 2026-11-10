@@ -1,0 +1,48 @@
+name: invitation-cleanup
+on:
+  workflow_dispatch:
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.8.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Migrate, deploy, verify and purge obsolete copies
+        env:
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 700 ~/.ssh
+          chmod 600 ~/.ssh/id_ed25519
+          opts="-p $SSH_PORT -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 -o ServerAliveInterval=15"
+          remote="$SSH_USER@$SSH_HOST"
+          ssh $opts "$remote" 'mkdir -p /home/admin/.ticktale-maintenance && chmod 700 /home/admin/.ticktale-maintenance'
+          rsync -az -e "ssh $opts" scripts/invitation-inventory.mjs scripts/invitation-cleanup.mjs scripts/invitation-cleanup.sh "$remote:/home/admin/.ticktale-maintenance/"
+          # Arm before prepare: the remote commit may succeed even if SSH loses its reply.
+          prepared=1
+          trap 'if [ "$prepared" = 1 ]; then ssh $opts "$remote" "bash /home/admin/.ticktale-maintenance/invitation-cleanup.sh rollback"; fi' EXIT
+          ssh $opts "$remote" 'bash /home/admin/.ticktale-maintenance/invitation-cleanup.sh prepare'
+          rsync -az --delete --exclude '.git/' --exclude '.data/' --exclude '.env' --exclude '.env.*' --exclude 'logs/' --exclude '*.log' --exclude '.github/' --exclude 'scripts/invitation-inventory.mjs' --exclude 'scripts/invitation-cleanup.mjs' --exclude 'scripts/invitation-cleanup.sh' -e "ssh $opts" ./ "$remote:/home/admin/ticktale/"
+          rsync -az --delete -e "ssh $opts" apps/web/dist/ "$remote:/srv/ticktale/apps/web/dist/"
+          ssh $opts "$remote" 'bash /home/admin/.ticktale-maintenance/invitation-cleanup.sh apply'
+          prepared=0
+          ssh $opts "$remote" 'bash /home/admin/.ticktale-maintenance/invitation-cleanup.sh finalize'

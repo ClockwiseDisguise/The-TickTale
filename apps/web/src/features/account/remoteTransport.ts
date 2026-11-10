@@ -1,5 +1,5 @@
 import {
-  accountProfileSchema, activeRoomResponseSchema, inspectRegistrationInvitationResponseSchema, loginResponseSchema, publicAccountProfileResponseSchema,
+  accountProfileSchema, activeRoomResponseSchema, loginResponseSchema, publicAccountProfileResponseSchema,
   roomViewSchema, type AccountProfileDto, type PublicAccountProfileDto, type RegistrationMode, type RoomViewDto,
 } from '@ticktale/protocol';
 import type { PublicPlayerProfile, PublicUserProfile, RecordsVisibility, RoomEntry, UserProfile } from '../../shared/types';
@@ -62,12 +62,8 @@ export async function remoteLogin(username: string, password: string, captchaId:
   }));
   return remoteProfile(grant.profile);
 }
-export async function remoteRegister(input: { username: string; email: string; displayName: string; password: string; captchaId: string; captcha: string; invitationCode?: string; invitationToken?: string }): Promise<UserProfile> {
+export async function remoteRegister(input: { username: string; email: string; displayName: string; password: string; captchaId: string; captcha: string; invitationCode?: string }): Promise<UserProfile> {
   return remoteProfile(accountProfileSchema.parse(await http('/auth/register', input)));
-}
-export async function inspectRegistrationInvitation(token: string) {
-  // This is a public endpoint: an inspection failure must not invalidate a session.
-  return inspectRegistrationInvitationResponseSchema.parse(await http('/auth/registration-invitations/inspect', { token }, 'POST', false));
 }
 export async function remoteLogout(): Promise<void> { await http('/auth/logout', {}); }
 

@@ -89,15 +89,8 @@
     {
       "idx": 12,
       "version": "7",
-      "when": 1794320074070,
-      "tag": "0012_registration_invitations",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1794324461299,
-      "tag": "0013_unify_registration_invitations",
+      "when": 1794327635538,
+      "tag": "0012_invitation_audit",
       "breakpoints": true
     }
   ]

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { accountProfileSchema, avatarDataUrlSchema, recordsVisibilitySchema } from '../dto/account.js';
 import { timestampSchema } from '../schemas/common.js';
-import { registrationInvitationTokenSchema } from './registration-invitations.js';
 
 // 网络层负责类型、体积和字段白名单；用户名/昵称规范化与密码强度由 accounts 裁定。
 const usernameInput = z.string().min(1).max(128);
@@ -16,9 +15,6 @@ export const registerRequestSchema = z.strictObject({
   username: usernameInput, email: emailInput, displayName: displayNameInput, password: passwordInput,
   invitationCode: z.string().min(1).max(64).optional(),
   captchaId: captchaIdInput, captcha: captchaAnswerInput,
-  invitationToken: registrationInvitationTokenSchema.optional(),
-}).refine(input => input.invitationCode === undefined || input.invitationToken === undefined, {
-  message: 'provide only one registration invitation',
 });
 export const loginRequestSchema = z.strictObject({
   username: usernameInput, password: passwordInput, browserId: z.string().min(16).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(), captchaId: captchaIdInput, captcha: captchaAnswerInput,

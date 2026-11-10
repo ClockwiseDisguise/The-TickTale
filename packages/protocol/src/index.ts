@@ -10,7 +10,6 @@ export * from './rest/auth.js';
 export * from './rest/rooms.js';
 export * from './rest/friends.js';
 export * from './rest/admin.js';
-export * from './rest/registration-invitations.js';
 export * from './errors.js';
 export * from './envelope.js';
 export { identifierSchema, roomCodeSchema, roomKeySchema } from './schemas/common.js';

@@ -2,7 +2,7 @@ import {
   createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository,
   createInMemoryInvitationCodeRepository, createInMemorySessionStore, createPostgresAccountRepository,
   createPostgresDatabase, createPostgresFriendRepository, createPostgresGameStatsRepository,
-  createPostgresInvitationCodeRepository, createPostgresRegistrationInvitationRepository, createRedisClient, createRedisSessionStore,
+  createPostgresInvitationCodeRepository, createRedisClient, createRedisSessionStore,
   migratePostgresDatabase, PostgresPool,
 } from '@ticktale/persistence';
 import type { ServerConfig, StorageKind } from '../config/env.js';
@@ -57,7 +57,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         createPostgresGameStatsRepository(db),
         createPostgresInvitationCodeRepository(db),
         createInMemorySessionStore(),
-        { sessionTtlMs: config.sessionTtlMs, now: options.now, registrationInvitations: createPostgresRegistrationInvitationRepository(db) },
+        { sessionTtlMs: config.sessionTtlMs, now: options.now },
       ),
       storage: 'pglite',
       async close() {
@@ -95,7 +95,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
       createPostgresGameStatsRepository(database),
       createPostgresInvitationCodeRepository(database),
       createRedisSessionStore(redis, { keyPrefix: config.sessionKeyPrefix }),
-      { sessionTtlMs: config.sessionTtlMs, now: options.now, registrationInvitations: createPostgresRegistrationInvitationRepository(database) },
+      { sessionTtlMs: config.sessionTtlMs, now: options.now },
     ),
     storage: 'database',
     async close() {

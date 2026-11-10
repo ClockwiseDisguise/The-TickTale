@@ -13,11 +13,6 @@ export type {
   RegistrationInput,
 } from './account-service.js';
 export { AccountError } from './errors.js';
-export { createRegistrationInvitationService } from './registration-invitations.js';
-export type {
-  InvitationView, RegistrationInvitation, RegistrationInvitationRepository,
-  RegistrationInvitationService, RegistrationInvitationServiceDeps,
-} from './registration-invitations.js';
 export type { AccountErrorCode } from './errors.js';
 export { INVITATION_CODE_LENGTH, normalizeInvitationCode } from './invitations/invitation-code.js';
 export type { InvitationCode, InvitationCodeKind } from './invitations/invitation-code.js';

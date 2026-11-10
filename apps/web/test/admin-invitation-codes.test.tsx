@@ -2,12 +2,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AdminPage } from '../src/features/admin/AdminPage';
-import { RegistrationInvitations } from '../src/features/admin/RegistrationInvitations';
+import { InvitationCodes } from '../src/features/admin/InvitationCodes';
 import { profile } from './fixtures/snapshots';
 
 const creator = { username: 'keeper', displayName: '钟楼管理员' };
 const invitation = { id: 'long-invitation-id', createdBy: 'long-creator-id', createdAt: 1000, code: 'ABCDEFGHJK', kind: 'usage', maxUses: 3, usedCount: 0, expiresAt: null, revokedAt: null, createdByProfile: creator };
-const legacy = { ...invitation, id: 'long-legacy-id', code: null, maxUses: 1, expiresAt: Date.now() + 86400000, usedAt: null, usedBy: null, usedByProfile: null };
+const audited = { ...invitation, id: 'long-audited-id', code: 'BCDEFGHJKM', maxUses: 1, expiresAt: Date.now() + 86400000, usedAt: null, usedBy: null, usedByProfile: null };
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
@@ -65,21 +65,13 @@ it.each(['success', 'failure'] as const)('does not let a stale clipboard %s mark
   expect(screen.queryByText('邀请链接已复制。')).toBeNull();
   expect(screen.queryByText(/无法自动复制/)).toBeNull();
 });
-it('includes migrated invitations in the unified list with names and no separate interface', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ invitations: [{ ...legacy, usedCount: 1, usedAt: 2000, usedBy: 'long-user-id', usedByProfile: { username: 'reader', displayName: '受邀旅人' } }, { ...legacy, id: 'missing', createdByProfile: null }], total: 2 })));
-  render(<RegistrationInvitations />);
+it('shows creator and user audit names for ordinary codes', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ invitations: [{ ...audited, usedCount: 1, usedAt: 2000, usedBy: 'long-user-id', usedByProfile: { username: 'reader', displayName: '受邀旅人' } }, { ...audited, id: 'missing', createdByProfile: null }], total: 2 })));
+  render(<InvitationCodes />);
   await screen.findByText(/受邀旅人（@reader）/);
   expect(screen.getByText(/钟楼管理员（@keeper）/)).toBeTruthy();
   expect(screen.getByText(/账号已不可用/)).toBeTruthy();
-  expect(screen.queryByText(/long-user-id|long-creator-id|long-legacy-id/)).toBeNull();
+  expect(screen.queryByText(/long-user-id|long-creator-id|long-audited-id/)).toBeNull();
   expect(screen.queryByText(/旧版/)).toBeNull();
   expect(screen.queryByRole('button', { name: '撤销链接' })).toBeNull();
-});
-it('reports a legacy invitation used during revocation without falsely saying it was revoked', async () => {
-  vi.stubGlobal('fetch', vi.fn(async (_path: string, init?: RequestInit) => init?.method === 'POST' ? Response.json({ invitation: { ...legacy, usedCount: 1, usedBy: 'user', usedAt: 2000 } }) : Response.json({ invitations: [legacy], total: 1 })));
-  render(<RegistrationInvitations />);
-  fireEvent.click(await screen.findByRole('button', { name: '撤销邀请码' }));
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认撤销' }));
-  expect(await screen.findByText(/邀请已被使用，无法通过撤销邀请/)).toBeTruthy();
-  expect(screen.queryByText('邀请已撤销，该链接无法再用于注册。')).toBeNull();
 });

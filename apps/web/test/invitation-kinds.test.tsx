@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { RegistrationInvitations } from '../src/features/admin/RegistrationInvitations';
+import { InvitationCodes } from '../src/features/admin/InvitationCodes';
 
 const creator = { username: 'keeper', displayName: '钟楼管理员' };
 const row = { id: 'long-invitation-id', code: 'ABCDEFGHJK', kind: 'usage', maxUses: 3, usedCount: 1, expiresAt: null, createdBy: 'long-account-id', createdAt: 1000, revokedAt: null, createdByProfile: creator };
@@ -12,15 +12,14 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function setup() {
   const requests: unknown[] = [];
-  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
-    if (path.startsWith('/api/admin/registration-invitations')) return Response.json({ invitations: [], total: 0 });
+  vi.stubGlobal('fetch', vi.fn(async (_path: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
       const body = JSON.parse(String(init.body)); requests.push(body);
       return Response.json({ invitation: { ...row, ...body, maxUses: body.maxUses ?? null, expiresAt: body.expiresAt ?? null } });
     }
     return Response.json({ invitations: [row], total: 1 });
   }));
-  render(<RegistrationInvitations />);
+  render(<InvitationCodes />);
   return requests;
 }
 it.each(['限次数', '限时间', '永久'])('offers the %s invitation type', async kind => {

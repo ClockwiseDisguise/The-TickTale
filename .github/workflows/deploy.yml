@@ -67,150 +67,101 @@ jobs:
         run: |
           ssh $SSH_OPTS "$REMOTE" "echo SSH_OK"
 
-      # ================= 3. 服务器预检 + 快照 =================
-      - name: 服务器预检与备份
+      # A single runner trap covers prepare, both syncs and application startup.
+      - name: 备份、同步与验收（失败恢复配对代码和数据库）
         run: |
-          ssh $SSH_OPTS "$REMOTE" 'bash -s' <<'REMOTE'
           set -euo pipefail
-
-          echo "== 磁盘 =="
-          df -h / | tail -1
-          avail=$(df --output=avail -k / | tail -1 | tr -d ' ')
-          if [ "$avail" -lt 1048576 ]; then
-            echo "磁盘剩余不足 1GB，中止部署"; exit 1
-          fi
-
-          echo "== 内存 =="
-          free -m | head -2
-
-          echo "== 依赖命令 =="
-          for c in rsync systemctl curl tar; do
-            command -v "$c" >/dev/null || { echo "缺少 $c"; exit 1; }
-          done
-
-          echo "== sudo 免密 =="
-          sudo -n systemctl is-active ticktale >/dev/null
-
-          echo "== 代码快照（硬链接，秒级）=="
-          rm -rf /home/admin/ticktale.prev
-          cp -al /home/admin/ticktale /home/admin/ticktale.prev
-          rm -rf /home/admin/ticktale.prev/.data
-
-          echo "== 静态文件快照 =="
-          rm -rf /srv/ticktale/apps/web/dist.prev
-          cp -al /srv/ticktale/apps/web/dist /srv/ticktale/apps/web/dist.prev
-
-          echo "== 数据库备份 =="
-          mkdir -p /home/admin/backup
-          tar czf "/home/admin/backup/data-$(date +%F-%H%M%S).tgz" \
-            -C /home/admin/ticktale .data
-          ls -lh /home/admin/backup | tail -3
-
-          echo "预检与备份完成"
-          REMOTE
-
-      # ================= 4. 同步 =================
-      - name: 同步代码
-        run: |
-          rsync -az --delete \
-            --exclude '.git/' \
-            --exclude '.data/' \
-            --exclude '.env' \
-            --exclude '.env.*' \
-            --exclude 'logs/' \
-            --exclude '*.log' \
-            --exclude '.github/' \
-            --exclude 'ticktale.prev/' \
-            -e "ssh $SSH_OPTS" \
-            ./ "$REMOTE:/home/admin/ticktale/"
-
-      - name: 发布静态文件
-        run: |
-          rsync -az --delete \
-            -e "ssh $SSH_OPTS" \
-            apps/web/dist/ "$REMOTE:/srv/ticktale/apps/web/dist/"
-
-      # ================= 5. 重启 + 验收 + 自动回滚 =================
-      - name: 重启并验收（失败自动回滚）
-        run: |
-          ssh $SSH_OPTS "$REMOTE" 'bash -s' <<'REMOTE'
-          set -uo pipefail
-
-          sudo systemctl restart ticktale
-
-          ok=0
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then
-              echo "健康检查通过（约 $((i * 2)) 秒）"
-              curl -s http://127.0.0.1:8787/api/health; echo
-              ok=1
-              break
+          deployment_id="${{ github.run_id }}-${{ github.run_attempt }}"
+          helper=/home/admin/.ticktale-deploy.sh
+          ssh $SSH_OPTS "$REMOTE" 'cat > /home/admin/.ticktale-deploy.sh' <<'DEPLOY'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          id=$2
+          [[ "$id" =~ ^[0-9]+-[0-9]+$ ]]
+          root=/home/admin/ticktale
+          before=/home/admin/ticktale.prev
+          web=/srv/ticktale/apps/web/dist
+          web_before=/srv/ticktale/apps/web/dist.prev
+          state="/home/admin/.ticktale-deploy-$id"
+          backup="/home/admin/backup/data-deploy-$id.tgz"
+          exec 9>/home/admin/.ticktale-deploy.lock
+          flock -x 9
+          health() {
+            for attempt in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:8787/api/health >/dev/null; then return 0; fi
+              sleep 2
+            done
+            return 1
+          }
+          recover() {
+            # This run must own a durable marker; never restore stale .prev files.
+            [ -d "$state" ] || return 0
+            [ ! -f "$state/committed" ] || return 0
+            if [ -f "$state/prepared" ]; then
+              test -d "$before"
+              test -d "$web_before"
+              tar tzf "$backup" >/dev/null
+              sudo systemctl stop ticktale
+              rsync -a --delete --exclude '.data/' "$before/" "$root/"
+              rsync -a --delete "$web_before/" "$web/"
+              rm -rf -- "$root/.data"
+              tar xzf "$backup" -C "$root"
+              test -d "$root/.data/ticktale"
             fi
-            sleep 2
-          done
+            # Incomplete preparation has not touched live code or data.
+            sudo systemctl start ticktale
+            health
+            rm -rf -- "$state"
+            echo PAIRED_ROLLBACK_OR_UNCHANGED_SERVICE_VERIFIED
+          }
+          case "$1" in
+            prepare)
+              for cmd in rsync systemctl curl tar flock; do command -v "$cmd" >/dev/null; done
+              avail=$(df --output=avail -k / | tail -1 | tr -d ' ')
+              test "$avail" -ge 1048576
+              sudo -n systemctl is-active ticktale >/dev/null
+              test ! -e "$state"
+              test ! -e "$backup"
+              mkdir -p /home/admin/backup
+              mkdir "$state"
+              trap 'status=$?; if [ "$status" != 0 ]; then recover; fi' EXIT
+              trap 'exit 1' HUP INT TERM
+              rm -rf -- "$before" "$web_before"
+              cp -al "$root" "$before"
+              rm -rf -- "$before/.data"
+              cp -al "$web" "$web_before"
+              sudo systemctl stop ticktale
+              tar czf "$backup" -C "$root" .data
+              tar tzf "$backup" >/dev/null
+              test -d "$root/.data/ticktale"
+              touch "$state/prepared"
+              ;;
+            apply)
+              test -f "$state/prepared"
+              sudo systemctl restart ticktale
+              health
+              # Lost SSH acknowledgment after success must not undo a good deployment.
+              touch "$state/committed"
+              echo DEPLOYMENT_HEALTH_VERIFIED
+              ;;
+            rollback) recover ;;
+            *) exit 1 ;;
+          esac
+          DEPLOY
+          recover=1
+          trap 'status=$?; if [ "$recover" = 1 ]; then ssh $SSH_OPTS "$REMOTE" "bash $helper rollback $deployment_id" || { echo "自动恢复失败，请检查远程服务和本次配对快照"; exit 1; }; fi; exit "$status"' EXIT
+          ssh $SSH_OPTS "$REMOTE" "bash $helper prepare $deployment_id"
+          rsync -az --delete \
+            --exclude '.git/' --exclude '.data/' --exclude '.env' --exclude '.env.*' \
+            --exclude 'logs/' --exclude '*.log' --exclude '.github/' --exclude 'ticktale.prev/' \
+            -e "ssh $SSH_OPTS" ./ "$REMOTE:/home/admin/ticktale/"
+          rsync -az --delete -e "ssh $SSH_OPTS" apps/web/dist/ "$REMOTE:/srv/ticktale/apps/web/dist/"
+          ssh $SSH_OPTS "$REMOTE" "bash $helper apply $deployment_id"
+          recover=0
 
-          if [ "$ok" -eq 1 ]; then
-            rm -rf /home/admin/ticktale.broken
-            exit 0
-          fi
-
-          echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
-          echo "新版本 60 秒内未就绪，开始自动回滚"
-          echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
-
-          journalctl -u ticktale -n 40 --no-pager
-
-          sudo systemctl stop ticktale
-
-          rm -rf /home/admin/ticktale.broken
-          mv /home/admin/ticktale   /home/admin/ticktale.broken
-          mv /home/admin/ticktale.prev /home/admin/ticktale
-
-          if [ -d /srv/ticktale/apps/web/dist.prev ]; then
-            rsync -a --delete /srv/ticktale/apps/web/dist.prev/ /srv/ticktale/apps/web/dist/
-          fi
-
-          sudo systemctl start ticktale
-
-          for i in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then
-              echo "已回滚到上一版，服务正常"
-              exit 1
-            fi
-            sleep 2
-          done
-
-          echo "回滚后仍不健康，需要人工介入"
-          journalctl -u ticktale -n 60 --no-pager
-          exit 1
-          REMOTE
-
-      # ================= 6. 失败提示 =================
       - name: 失败提示
         if: failure()
         run: |
-          cat <<'EOF'
-          ❌ 部署未成功，请按顺序检查：
-
-          1. 失败在哪一步？
-             GitHub Actions 页面点开红色步骤看日志
-
-          2. 如果最后一步失败，服务器多半已自动回滚
-             ssh -p 2323 admin@服务器 "systemctl status ticktale"
-             ssh -p 2323 admin@服务器 "journalctl -u ticktale -n 80"
-
-          3. 判断当前跑的是哪一版
-             ssh -p 2323 admin@服务器 "ls -ld /home/admin/ticktale /home/admin/ticktale.broken"
-
-          4. 若要手动回滚
-             sudo systemctl stop ticktale
-             mv /home/admin/ticktale /home/admin/ticktale.broken
-             mv /home/admin/ticktale.prev /home/admin/ticktale
-             rsync -a --delete /srv/ticktale/apps/web/dist.prev/ /srv/ticktale/apps/web/dist/
-             sudo systemctl start ticktale
-
-          5. 若要恢复数据库（谨慎）
-             sudo systemctl stop ticktale
-             tar xzf /home/admin/backup/data-<时间>.tgz -C /home/admin/ticktale
-             sudo systemctl start ticktale
-          EOF
+          echo '部署失败；备份开始后的同步或启动失败会恢复本次配对的代码、静态文件和数据库。'
+          echo '查看前一步恢复日志。必要时使用该步骤显示的 deployment_id 重试：'
+          echo 'bash /home/admin/.ticktale-deploy.sh rollback <deployment_id>'

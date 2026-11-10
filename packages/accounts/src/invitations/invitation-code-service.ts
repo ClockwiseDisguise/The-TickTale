@@ -25,11 +25,11 @@ export interface InvitationCodeServiceDeps {
 }
 
 export interface InvitationCodeService {
-  create(input: CreateInvitationCodeInput, createdBy: AccountId): Promise<InvitationCode & { code: string }>;
+  create(input: CreateInvitationCodeInput, createdBy: AccountId): Promise<InvitationCode>;
   list(input?: InvitationCodeListInput): Promise<InvitationCodePage>;
   /** 撤销后立即不能用于注册；重复撤销幂等，不存在抛 invitation-not-found。 */
   revoke(id: string): Promise<InvitationCode>;
-  consume(code: string): Promise<InvitationCode & { code: string }>;
+  consume(code: string): Promise<InvitationCode>;
   /** 只供注册失败回滚使用；正常注册成功不调用。 */
   release(code: string): Promise<void>;
 }
@@ -77,7 +77,7 @@ export function createInvitationCodeService(deps: InvitationCodeServiceDeps): In
     async create(input, createdBy) {
       const limits = validate(input);
       for (let attempt = 0; attempt < INSERT_ATTEMPTS; attempt += 1) {
-        const invitation: InvitationCode & { code: string } = {
+        const invitation: InvitationCode = {
           id: invitationId(),
           code: generateCode(),
           ...limits,

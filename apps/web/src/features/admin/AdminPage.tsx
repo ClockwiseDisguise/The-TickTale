@@ -7,7 +7,7 @@ import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
 import { closeRoom, listAccounts, listRooms, resetAccountPassword, updateAccountEmail, updateAccountStatus } from './remoteTransport';
-import { RegistrationInvitations } from './RegistrationInvitations';
+import { InvitationCodes } from './InvitationCodes';
 import '../../styles/admin.css';
 
 const PAGE_SIZE = 20;
@@ -108,7 +108,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     <div className="profile-heading"><div><h1>后台管理</h1><p className="muted">管理账号、房间与注册邀请。</p></div><span className="admin-identity"><Shield size={16} />{profile.displayName}</span></div>
     <MotionTabs className="profile-tabs" activeKey={tab} label="后台管理模块">{(['accounts', 'rooms', 'invitations'] as const).map(id => <button key={id} type="button" id={`admin-tab-${id}`} role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => changeTab(id)}>{id === 'accounts' ? '账号管理' : id === 'rooms' ? '房间管理' : '邀请注册'}</button>)}</MotionTabs>
     <section ref={panel} className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`}>
-      {tab === 'invitations' ? <RegistrationInvitations /> : <>
+      {tab === 'invitations' ? <InvitationCodes /> : <>
       <form className="admin-filters" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setOffset(0); setRevision(value => value + 1); }}>
         {tab === 'accounts' && <Field label="搜索账号"><div className="admin-search"><input type="search" maxLength={64} placeholder="用户名、昵称或邮箱" value={search} onChange={event => setSearch(event.target.value)} /><button type="submit" className="button button--secondary" aria-label="搜索账号"><Search size={17} /></button></div></Field>}
         <Field label="状态筛选"><select value={status} onChange={event => { setStatus(event.target.value); setOffset(0); }}><option value="">全部状态</option>{tab === 'accounts' ? <><option value="active">正常</option><option value="disabled">已停用</option></> : Object.entries(roomStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>

@@ -2,8 +2,6 @@ import { apiErrorCodeSchema, type ApiError, type ApiErrorCode } from '@ticktale/
 
 const messages: Partial<Record<ApiErrorCode, string>> = {
   'registration-disabled': '公开注册未开放，请向管理员获取邀请链接',
-  'registration-invitation-invalid': '邀请链接无效、已使用、已撤销或已过期，请向管理员申请新的邀请',
-  'registration-invitation-not-found': '邀请记录不存在，请刷新列表',
   'wrong-room-key': '房间密钥不正确', 'join-cooldown': '尝试过于频繁，请稍后重试',
   'captcha-invalid': '验证码错误', 'captcha-expired': '验证码已过期',
   'invalid-request': '请求格式无效', unauthenticated: '请重新登录', 'session-replaced': '账号已在其他地方登录，请重新登录',

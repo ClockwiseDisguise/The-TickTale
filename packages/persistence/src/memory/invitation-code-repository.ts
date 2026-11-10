@@ -1,51 +1,39 @@
-import type { InvitationCodeRepository } from '@ticktale/accounts';
-import { attachMemoryInvitationStore, publicMemoryInvitation } from './invitation-store.js';
+import type { InvitationCode, InvitationCodeRepository } from '@ticktale/accounts';
 
 export function createInMemoryInvitationCodeRepository(): InvitationCodeRepository {
-  const repository: InvitationCodeRepository = {
-    insert(invitation) {
-      return store.exclusive(() => {
-        if (invitation.code === null) throw new Error('A generated invitation code is required');
-        if (store.rows.has(invitation.id) || store.idsByCode.has(invitation.code)) return false;
-        store.rows.set(invitation.id, { ...invitation, usedAt: null, usedBy: null, registrationTokenHash: null, registrationInvitationId: null });
-        store.idsByCode.set(invitation.code, invitation.id);
-        return true;
-      });
+  const rows = new Map<string, InvitationCode>();
+  const idsByCode = new Map<string, string>();
+  return {
+    async insert(invitation) {
+      if (rows.has(invitation.id) || idsByCode.has(invitation.code)) return false;
+      rows.set(invitation.id, { ...invitation });
+      idsByCode.set(invitation.code, invitation.id);
+      return true;
     },
-    list({ offset, limit }) {
-      return store.exclusive(() => {
-        const rows = [...store.rows.values()].sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
-        return { invitations: rows.slice(offset, offset + limit).map(publicMemoryInvitation), total: rows.length };
-      });
+    async list({ offset, limit }) {
+      const sorted = [...rows.values()].sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+      return { invitations: sorted.slice(offset, offset + limit).map(row => ({ ...row })), total: sorted.length };
     },
-    revoke(id, now) {
-      return store.exclusive(() => {
-        const row = store.rows.get(id);
-        if (!row) return undefined;
-        const unchanged = row.registrationTokenHash !== null && (row.usedAt !== null || row.expiresAt! <= now);
-        const updated = unchanged ? row : { ...row, revokedAt: row.revokedAt ?? now };
-        store.rows.set(id, updated);
-        return publicMemoryInvitation(updated);
-      });
+    async revoke(id, now) {
+      const row = rows.get(id);
+      if (!row) return undefined;
+      const updated = { ...row, revokedAt: row.revokedAt ?? now };
+      rows.set(id, updated);
+      return { ...updated };
     },
-    consume(code, now) {
-      return store.exclusive(() => {
-        const id = store.idsByCode.get(code);
-        const row = id === undefined ? undefined : store.rows.get(id);
-        if (!row || row.revokedAt !== null || row.expiresAt !== null && row.expiresAt <= now || row.maxUses !== null && row.usedCount >= row.maxUses) return undefined;
-        const updated = { ...row, usedCount: row.usedCount + 1 };
-        store.rows.set(row.id, updated);
-        return publicMemoryInvitation(updated);
-      });
+    async consume(code, now) {
+      // No await between checking and replacing the row: one JS turn consumes one use.
+      const id = idsByCode.get(code);
+      const row = id === undefined ? undefined : rows.get(id);
+      if (!row || row.revokedAt !== null || row.expiresAt !== null && row.expiresAt <= now || row.maxUses !== null && row.usedCount >= row.maxUses) return undefined;
+      const updated = { ...row, usedCount: row.usedCount + 1 };
+      rows.set(row.id, updated);
+      return { ...updated };
     },
-    release(code) {
-      return store.exclusive(() => {
-        const id = store.idsByCode.get(code);
-        const row = id === undefined ? undefined : store.rows.get(id);
-        if (row && row.usedCount > 0) store.rows.set(row.id, { ...row, usedCount: row.usedCount - 1 });
-      });
+    async release(code) {
+      const id = idsByCode.get(code);
+      const row = id === undefined ? undefined : rows.get(id);
+      if (row && row.usedCount > 0) rows.set(row.id, { ...row, usedCount: row.usedCount - 1 });
     },
   };
-  const store = attachMemoryInvitationStore(repository);
-  return repository;
 }

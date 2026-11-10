@@ -51,4 +51,19 @@ describe('PostgreSQL invitation code repository', () => {
     expect((await repository.revoke('usage', 4_000))?.revokedAt).toBe(3_000);
     expect(await repository.revoke('missing', 4_000)).toBeUndefined();
   });
+
+  it('keeps a deadline on a single-use code and preserves its usage audit', async () => {
+    const repository = createPostgresInvitationCodeRepository(database.db);
+    const base = { kind: 'usage' as const, maxUses: 1, expiresAt: 2_000,
+      createdBy: 'admin-1' as AccountId, createdAt: 1_000, revokedAt: null };
+    expect(await repository.insert({ ...base, id: 'bounded', code: 'ABCDEFGHJK', usedCount: 0 })).toBe(true);
+    expect(await repository.consume('ABCDEFGHJK', 2_000)).toBeUndefined();
+    expect((await repository.consume('ABCDEFGHJK', 1_999))?.usedCount).toBe(1);
+    expect(await repository.consume('ABCDEFGHJK', 1_999)).toBeUndefined();
+    expect(await repository.insert({ ...base, id: 'audited', code: 'BCDEFGHJKM', usedCount: 1,
+      usedAt: 1_500, usedBy: 'guest-1' as AccountId })).toBe(true);
+    expect((await repository.list({ offset: 0, limit: 10 })).invitations.find(row => row.id === 'audited'))
+      .toMatchObject({ code: 'BCDEFGHJKM', usedAt: 1_500, usedBy: 'guest-1', usedCount: 1, expiresAt: 2_000 });
+    expect(await repository.consume('BCDEFGHJKM', 1_999)).toBeUndefined();
+  });
 });

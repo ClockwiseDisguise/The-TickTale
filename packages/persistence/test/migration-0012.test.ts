@@ -5,8 +5,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import type { AccountId } from '@ticktale/core';
 import { expect, it } from 'vitest';
 import { createPgliteDatabase, migratePgliteDatabase } from '../src/pglite.js';
-import { createPostgresAccountRepository, createPostgresInvitationCodeRepository, createPostgresRegistrationInvitationRepository } from '../src/index.js';
-import { createRegistrationInvitationService } from '@ticktale/accounts';
+import { createPostgresAccountRepository, createPostgresInvitationCodeRepository } from '../src/index.js';
 
 it('upgrades an existing 0011 database while preserving accounts and invitation codes', async () => {
   const directory = await mkdtemp(fileURLToPath(new URL('../.pglite-migrations-', import.meta.url)));
@@ -29,17 +28,16 @@ it('upgrades an existing 0011 database while preserving accounts and invitation 
     const codes = createPostgresInvitationCodeRepository(database.db);
     // 升级前按当时的列写入，不能用已包含后续迁移列的当前仓库。
     await database.client.exec("INSERT INTO invitation_codes (id,code,kind,max_uses,used_count,created_by,created_at) VALUES ('legacy-code','ABCDEFGHJK','usage',3,1,'legacy-admin',1000)");
-    expect((await database.client.query('SELECT to_regclass(\'public.registration_invitations\') AS name')).rows).toEqual([{ name: null }]);
-
     await migratePgliteDatabase(database.db);
     expect(await accounts.findById('legacy-admin' as AccountId)).toMatchObject({ username: 'legacyadmin', role: 'admin' });
     expect((await codes.list({ offset: 0, limit: 20 })).invitations).toMatchObject([{ id: 'legacy-code', usedCount: 1, maxUses: 3 }]);
-    const links = createRegistrationInvitationService({ accounts, repository: createPostgresRegistrationInvitationRepository(database.db), now: () => 2000 });
-    const created = await links.create('legacy-admin' as AccountId);
-    expect(await links.inspect(created.token)).toEqual({ expiresAt: 604802000 });
     await migratePgliteDatabase(database.db);
-    expect((await links.list({ offset: 0, limit: 20 })).total).toBe(1);
     expect((await codes.list({ offset: 0, limit: 20 })).invitations.find(row => row.id === 'legacy-code')?.usedCount).toBe(1);
+    expect(await codes.insert({ id: 'audited', code: 'BCDEFGHJKM', kind: 'usage', maxUses: 1, usedCount: 1,
+      expiresAt: 3000, createdBy: 'legacy-admin' as AccountId, createdAt: 1000, revokedAt: null,
+      usedAt: 2000, usedBy: 'guest' as AccountId })).toBe(true);
+    expect((await codes.list({ offset: 0, limit: 20 })).invitations.find(row => row.id === 'audited'))
+      .toMatchObject({ code: 'BCDEFGHJKM', usedBy: 'guest', usedAt: 2000 });
   } finally {
     await database.client.close();
     await rm(directory, { recursive: true, force: true });

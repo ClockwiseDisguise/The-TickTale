@@ -13,8 +13,6 @@ import { accountProfile, publicAccountProfile } from './profile.js';
 import type { AccountProfile, PublicProfileView } from './profile.js';
 import type { SessionService } from './session/session-service.js';
 import type { SessionGrant } from './session/session.js';
-import { invalidRegistrationInvitation, registrationInvitationHash } from './registration-invitations.js';
-import type { RegistrationInvitationRepository } from './registration-invitations.js';
 import { readTime } from './time.js';
 
 export interface RegistrationInput {
@@ -22,8 +20,7 @@ export interface RegistrationInput {
   readonly email: string;
   readonly displayName: string;
   readonly password: string;
-  readonly invitationToken?: string;
-  /** 邀请制下与链接令牌二选一；开放注册时填写则同样校验并消耗。 */
+  /** 填写邀请码时校验并消耗；未填写时由宿主决定是否允许注册。 */
   readonly invitationCode?: string;
 }
 
@@ -42,7 +39,6 @@ export interface AccountServiceDeps {
   readonly now: () => number;
   /** 账号 id 在 accounts 边界诞生；宿主可接 randomUUID，不走 core 的游戏 id 端口。 */
   readonly accountId: () => AccountId;
-  readonly registrationInvitations?: RegistrationInvitationRepository;
 }
 
 export interface AccountService {
@@ -75,15 +71,10 @@ export interface AccountService {
 export function createAccountService(deps: AccountServiceDeps): AccountService {
   return {
     async register(input) {
-      if (input.invitationToken !== undefined && input.invitationCode !== undefined) {
-        throw new AccountError('invalid-request', 'provide only one registration invitation');
-      }
       const username = normalizeUsername(input.username);
       const email = normalizeEmail(input.email);
       const displayName = normalizeDisplayName(input.displayName);
       validatePassword(input.password);
-      const invitationHash = input.invitationToken === undefined ? undefined : registrationInvitationHash(input.invitationToken);
-      if (invitationHash !== undefined && !deps.registrationInvitations) throw invalidRegistrationInvitation();
       const passwordHash = await deps.passwords.hash(input.password);
       // 先完成请求校验与密码散列，再消耗邀请码，避免无效请求白白占掉次数。
       const invitation = input.invitationCode === undefined
@@ -103,16 +94,13 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         createdAt: readTime(deps.now),
       };
       // 不先查重再写：两个注册同时到达时，唯一约束必须守在原子 insert 上。
-      let inserted: Awaited<ReturnType<AccountRepository['insert']>> | 'invitation-invalid';
+      let inserted: Awaited<ReturnType<AccountRepository['insert']>>;
       try {
-        inserted = invitationHash === undefined
-          ? await deps.repository.insert(account)
-          : await deps.registrationInvitations!.redeem(invitationHash, account, account.createdAt);
+        inserted = await deps.repository.insert(account);
       } catch (error) {
         await releaseQuietly(deps.invitationCodes, invitation?.code);
         throw error;
       }
-      if (inserted === 'invitation-invalid') throw invalidRegistrationInvitation();
       if (inserted === 'username-taken' || inserted === 'email-taken') {
         await releaseQuietly(deps.invitationCodes, invitation?.code);
         throw new AccountError(
