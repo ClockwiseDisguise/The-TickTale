@@ -48,6 +48,19 @@ it('keeps an invite through the anonymous session check and registers while publ
   expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toContain(token);
 });
 
+it('prefills a three-kind invitation code from a shared link while ordinary registration is closed', async () => {
+  let submitted: Record<string, unknown> | undefined;
+  renderInvitation(undefined, async init => { submitted = JSON.parse(String(init.body)); return Response.json({ ...profile, avatar: null }); });
+  history.replaceState({}, '', '#register?code=ABCDEFGHJK');
+  fireEvent(window, new HashChangeEvent('hashchange'));
+  expect(await screen.findByLabelText('邀请码')).toHaveProperty('value', 'ABCDEFGHJK');
+  fillRegistration();
+  fireEvent.click(screen.getByRole('button', { name: '创建账号' }));
+  await screen.findByRole('heading', { name: '欢迎回到钟楼' });
+  expect(submitted?.invitationCode).toBe('ABCDEFGHJK');
+  expect(submitted).not.toHaveProperty('invitationToken');
+});
+
 it('blocks submission during inspection and retries transient failures without dropping the invite', async () => {
   let resolve!: (response: Response) => void;
   let calls = 0;

@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { identifierSchema, timestampSchema } from '../schemas/common.js';
+import { publicAccountProfileSchema } from '../dto/account.js';
+
+export const invitationAccountSchema = publicAccountProfileSchema.pick({ username: true, displayName: true });
 
 /** 32 个随机字节的 base64url；只允许出现在创建响应及受邀者的注册/检查请求中。 */
 export const registrationInvitationTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
@@ -8,10 +11,12 @@ export const registrationInvitationTokenSchema = z.string().regex(/^[A-Za-z0-9_-
 export const registrationInvitationSchema = z.strictObject({
   id: identifierSchema,
   createdBy: identifierSchema,
+  createdByProfile: invitationAccountSchema.nullable().optional(),
   createdAt: timestampSchema,
   expiresAt: timestampSchema,
   usedAt: timestampSchema.nullable(),
   usedBy: identifierSchema.nullable(),
+  usedByProfile: invitationAccountSchema.nullable().optional(),
   revokedAt: timestampSchema.nullable(),
   status: z.enum(['active', 'used', 'revoked', 'expired']),
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { invitationAccountSchema } from './registration-invitations.js';
 import { accountProfileSchema, accountStatusSchema } from '../dto/account.js';
 import {
   memberLimitSchema, roomStateSchema, seatSchema, spectatorVisibilitySchema,
@@ -49,6 +50,7 @@ export const invitationCodeSchema = z.strictObject({
   usedCount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   expiresAt: timestampSchema.nullable(),
   createdBy: identifierSchema,
+  createdByProfile: invitationAccountSchema.nullable().optional(),
   createdAt: timestampSchema,
   revokedAt: timestampSchema.nullable(),
 });

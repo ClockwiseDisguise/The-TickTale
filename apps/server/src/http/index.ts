@@ -177,7 +177,7 @@ async function handle(
       guardRateLimit(limiter, req, path);
       const body = await readJsonBody(req, deps.bodyLimitBytes);
       // 关闭公开注册时，无邀请仍沿用原错误，并且不消耗验证码；邀请有效性与单次使用由账号用例原子校验。
-      const hasInvitation = !!body && typeof body === 'object' && !Array.isArray(body) && 'invitationToken' in body;
+      const hasInvitation = !!body && typeof body === 'object' && !Array.isArray(body) && ('invitationToken' in body || 'invitationCode' in body);
       if (deps.registrationMode === 'disabled' && !hasInvitation) throw new HttpError(403, 'registration-disabled', 'registration is disabled');
       const input = parseBody<RegisterRequest>(registerRequestSchema, body);
       if (deps.registrationMode === 'invite' && input.invitationCode === undefined && input.invitationToken === undefined) {

@@ -25,7 +25,11 @@ Web → HTTP / WebSocket → server application → RoomManager → GameSession 
 
 ## 邀请注册接口
 
-注册邀请与好友邀请入房独立，契约位于 `packages/protocol/src/rest/registration-invitations.ts`。
+注册邀请与好友邀请入房独立。后台主要创建三类邀请码（契约见 `rest/admin.ts`）：`usage` 请求 `{ kind, maxUses }`、`time` 请求 `{ kind, expiresAt }`、`permanent` 只请求 `{ kind }`。`POST /api/admin/invitations` 创建，`GET /api/admin/invitations?offset&limit` 分页，`POST /api/admin/invitations/:id/revoke` 撤销。分享链接为 `#register?code=…`，注册请求使用 `invitationCode`；有效码可在普通注册关闭时使用。
+
+以上接口及下列旧版链接管理接口会返回 `createdByProfile: { username, displayName } | null`，旧版链接另返回 `usedByProfile`。参与者通过一次批量查询投影，包含仍存在的停用账号；无法找到时为 `null`，界面不使用账号 ID 作为名称。数据库的引用 ID 仍保留，名称不冗余写入邀请表。
+
+旧版单次链接的契约位于 `packages/protocol/src/rest/registration-invitations.ts`，后台保留历史管理：
 
 | 接口 | 权限及请求 | 返回 |
 | --- | --- | --- |

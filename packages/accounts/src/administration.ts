@@ -37,6 +37,8 @@ export interface AccountAdministrationService {
   enable(accountId: AccountId): Promise<AdminAccountProfile>;
   /** 管理端读取单个账号（含停用）；不存在返回 undefined。 */
   find(accountId: AccountId): Promise<AdminAccountProfile | undefined>;
+  /** 批量读取账号（含停用）；供管理记录展示参与者名称，不产生逐行查询。 */
+  findMany(accountIds: readonly AccountId[]): Promise<readonly AdminAccountProfile[]>;
   /** 分页列出全部账号（含停用）；投影不含密码摘要。 */
   list(input?: AccountListInput): Promise<AdminAccountListPage>;
   /** 只改角色；账号不存在抛 account-not-found。 */
@@ -76,6 +78,9 @@ export function createAccountAdministrationService(deps: AccountAdministrationDe
     async find(accountId) {
       const account = await deps.accounts.findById(accountId);
       return account && adminAccountProfile(account);
+    },
+    async findMany(accountIds) {
+      return (await deps.accounts.findMany([...new Set(accountIds)])).map(adminAccountProfile);
     },
     async list(input = {}) {
       const offset = input.offset ?? 0;

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 export type StorageKind = 'memory' | 'pglite' | 'database';
-/** disabled 关闭普通注册（管理员链接仍有效）；invite 接受邀请码/链接；open 允许无邀请注册。 */
+/** disabled 关闭普通注册（有效管理员邀请仍可使用）；invite 接受邀请码/链接；open 允许无邀请注册。 */
 export type RegistrationMode = 'disabled' | 'invite' | 'open';
 
 interface BaseServerConfig {

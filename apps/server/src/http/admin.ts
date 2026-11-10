@@ -58,12 +58,14 @@ export async function handleAdminRoutes(args: {
     guardRateLimitKey(limiter, `admin:${actor.id}`);
     if (method === 'GET') {
       const input = parseBody(registrationInvitationListRequestSchema, queryObject(url, ['offset', 'limit']));
-      sendJson(res, 200, registrationInvitationListResponseSchema.parse(await deps.registrationInvitations.list(input)));
+      const page = await deps.registrationInvitations.list(input);
+      sendJson(res, 200, registrationInvitationListResponseSchema.parse({ ...page, invitations: await invitationProfiles(page.invitations, deps.administration) }));
     } else {
       parseBody(createRegistrationInvitationRequestSchema, await readJsonBody(req, deps.bodyLimitBytes));
       const created = await deps.registrationInvitations.create(actor.id);
       logAction(deps.logger, actor.id, 'registration-invitation.create', created.invitation.id);
-      sendJson(res, 201, createRegistrationInvitationResponseSchema.parse(created));
+      const [invitation] = await invitationProfiles([created.invitation], deps.administration);
+      sendJson(res, 201, createRegistrationInvitationResponseSchema.parse({ ...created, invitation }));
     }
     return true;
   }
@@ -75,7 +77,7 @@ export async function handleAdminRoutes(args: {
     const invitationId = pathIdentifier(registrationInvitationMatch[1]!);
     const invitation = await deps.registrationInvitations.revoke(invitationId);
     logAction(deps.logger, actor.id, 'registration-invitation.revoke', invitationId);
-    sendJson(res, 200, registrationInvitationResponseSchema.parse({ invitation }));
+    sendJson(res, 200, registrationInvitationResponseSchema.parse({ invitation: (await invitationProfiles([invitation], deps.administration))[0] }));
     return true;
   }
 
@@ -187,7 +189,7 @@ export async function handleAdminRoutes(args: {
     );
     const invitation = await deps.invitationCodes.create(input, actor.id);
     logAction(deps.logger, actor.id, 'invitation.create', invitation.id);
-    sendJson(res, 201, invitationCodeResponseSchema.parse({ invitation }));
+    sendJson(res, 201, invitationCodeResponseSchema.parse({ invitation: (await invitationProfiles([invitation], deps.administration))[0] }));
     return true;
   }
 
@@ -198,7 +200,8 @@ export async function handleAdminRoutes(args: {
       invitationCodeListRequestSchema,
       queryObject(url, ['offset', 'limit']),
     );
-    sendJson(res, 200, invitationCodeListResponseSchema.parse(await deps.invitationCodes.list(input)));
+    const page = await deps.invitationCodes.list(input);
+    sendJson(res, 200, invitationCodeListResponseSchema.parse({ ...page, invitations: await invitationProfiles(page.invitations, deps.administration) }));
     return true;
   }
 
@@ -208,7 +211,7 @@ export async function handleAdminRoutes(args: {
     guardRateLimitKey(limiter, `admin:${actor.id}`);
     const invitation = await deps.invitationCodes.revoke(pathIdentifier(invitationMatch[1]!));
     logAction(deps.logger, actor.id, 'invitation.revoke', invitation.id);
-    sendJson(res, 200, invitationCodeResponseSchema.parse({ invitation }));
+    sendJson(res, 200, invitationCodeResponseSchema.parse({ invitation: (await invitationProfiles([invitation], deps.administration))[0] }));
     return true;
   }
 
@@ -226,4 +229,14 @@ function queryObject(url: URL, numericKeys: readonly string[]): Record<string, u
 
 function logAction(logger: Logger | undefined, actorId: AccountId, action: string, targetId: string): void {
   logger?.info(`admin action ${JSON.stringify({ actorId, action, targetId })}`);
+}
+
+async function invitationProfiles<T extends { createdBy: AccountId; usedBy?: AccountId | null }>(
+  invitations: readonly T[], administration: AccountAdministrationService,
+) {
+  const ids = invitations.flatMap(row => row.usedBy ? [row.createdBy, row.usedBy] : [row.createdBy]);
+  const profiles = new Map((await administration.findMany(ids)).map(account => [account.id, { username: account.username, displayName: account.displayName }]));
+  return invitations.map(row => ({ ...row, createdByProfile: profiles.get(row.createdBy) ?? null,
+    ...('usedBy' in row ? { usedByProfile: row.usedBy ? profiles.get(row.usedBy) ?? null : null } : {}),
+  }));
 }

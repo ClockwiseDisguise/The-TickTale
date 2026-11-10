@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import type { AccountId } from '@ticktale/core';
-import type { CreateRegistrationInvitationResponse, RegistrationInvitationDto } from '@ticktale/protocol';
+import type { CreateRegistrationInvitationResponse, RegistrationInvitationDto, RegistrationInvitationListResponse, InvitationCodeResponse, InvitationCodeListResponse } from '@ticktale/protocol';
 import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createCaptchaService } from '../src/captcha/captcha-service.js';
@@ -129,6 +129,7 @@ describe('registration invitation HTTP API', () => {
     expect(created.invitation).toEqual({
       id: expect.any(String), createdBy: 'admin-1', createdAt: 1_000_000,
       expiresAt: 605_800_000, status: 'active', usedAt: null, usedBy: null, revokedAt: null,
+      createdByProfile: { username: 'admin', displayName: 'admin' }, usedByProfile: null,
     });
     const listing = await request(server, `${ADMIN_PATH}?offset=0&limit=1`, { cookie: server.adminCookie });
     expect(listing.status).toBe(200);
@@ -153,6 +154,23 @@ describe('registration invitation HTTP API', () => {
     }
     expect(await (await request(server, ADMIN_PATH, { cookie: server.adminCookie })).json())
       .toEqual({ invitations: [], total: 0 });
+  });
+
+  it('returns readable creator and user identities for both invitation systems, including disabled users', async () => {
+    const server = await startServer();
+    const created = await createInvitation(server);
+    const account = await (await register(server, 'reader', created.token)).json() as { id: AccountId };
+    await server.services.administration.disable(account.id);
+    const links = await (await request(server, ADMIN_PATH, { cookie: server.adminCookie })).json() as RegistrationInvitationListResponse;
+    expect(links.invitations[0]).toMatchObject({
+      createdByProfile: { username: 'admin', displayName: 'admin' },
+      usedByProfile: { username: 'reader', displayName: 'reader' },
+    });
+    const response = await request(server, '/api/admin/invitations', { method: 'POST', cookie: server.adminCookie, body: { kind: 'permanent' } });
+    expect((await response.json() as InvitationCodeResponse).invitation.createdByProfile).toEqual({ username: 'admin', displayName: 'admin' });
+    const codes = await (await request(server, '/api/admin/invitations', { cookie: server.adminCookie })).json() as InvitationCodeListResponse;
+    expect(codes.invitations[0]?.createdByProfile).toEqual({ username: 'admin', displayName: 'admin' });
+    expect(JSON.stringify(codes)).not.toContain('passwordHash');
   });
 
   it('revokes invitations and returns a not-found error for unknown ids', async () => {
@@ -196,6 +214,15 @@ describe('registration invitation HTTP API', () => {
     expect(() => server.captcha.consume(body.captchaId, body.captcha)).not.toThrow();
     const empty = await request(server, '/api/auth/register', { method: 'POST', body: {} });
     expect(empty.status).toBe(403);
+  });
+
+  it.each(['usage', 'time', 'permanent'] as const)('accepts a valid %s code while ordinary registration is closed', async kind => {
+    const server = await startServer();
+    const input = kind === 'usage' ? { kind, maxUses: 2 } : kind === 'time' ? { kind, expiresAt: 2_000_000 } : { kind };
+    const invitation = await server.services.invitationCodes.create(input, 'admin-1' as AccountId);
+    const response = await request(server, '/api/auth/register', { method: 'POST', body: { ...registrationBody(server, 'codeguest'), invitationCode: invitation.code } });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ username: 'codeguest', role: 'user' });
   });
 
   it('still requires a valid captcha for invitation registration', async () => {
