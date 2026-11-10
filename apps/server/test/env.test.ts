@@ -7,7 +7,7 @@ describe('server configuration', () => {
     expect(readServerConfig({})).toEqual({
       storage: 'pglite',
       dataDir: fileURLToPath(new URL('../../../.data/ticktale', import.meta.url)),
-      registrationEnabled: false,
+      registrationMode: 'disabled',
       host: '127.0.0.1',
       port: 8787,
       sessionTtlMs: 7 * 24 * 60 * 60 * 1000,
@@ -21,6 +21,12 @@ describe('server configuration', () => {
       bodyLimitBytes: 16 * 1024,
       avatarBodyLimitBytes: 3 * 1024 * 1024,
     });
+  });
+
+  it('reads each registration mode explicitly', () => {
+    expect(readServerConfig({ TICKTALE_REGISTRATION_MODE: 'invite' }).registrationMode).toBe('invite');
+    expect(readServerConfig({ TICKTALE_REGISTRATION_MODE: 'open' }).registrationMode).toBe('open');
+    expect(readServerConfig({ TICKTALE_REGISTRATION_MODE: 'disabled' }).registrationMode).toBe('disabled');
   });
 
   it('selects database storage only with both connection URLs', () => {
@@ -67,7 +73,7 @@ describe('server configuration', () => {
   });
 
   it.each([
-    { TICKTALE_REGISTRATION_ENABLED: 'yes' }, { TICKTALE_STORAGE: 'sqlite' }, { PORT: '0' }, { PORT: 'abc' },
+    { TICKTALE_REGISTRATION_MODE: 'yes' }, { TICKTALE_STORAGE: 'sqlite' }, { PORT: '0' }, { PORT: 'abc' },
     { TICKTALE_SECURE_COOKIES: 'yes' }, { TICKTALE_COOKIE_NAME: 'bad name' },
     { TICKTALE_SESSION_TTL_MS: '0' }, { TICKTALE_BODY_LIMIT_BYTES: '999' },
     { TICKTALE_AVATAR_BODY_LIMIT_BYTES: '1024' },

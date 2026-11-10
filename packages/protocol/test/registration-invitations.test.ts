@@ -8,6 +8,7 @@ const invitation = { id: 'invite-1', createdBy: 'admin-1', createdAt: 1000, expi
 it('accepts an invitation on registration without allowing a caller to grant account roles', () => {
   expect(protocol.registerRequestSchema.safeParse({ ...registration, invitationToken: token }).success).toBe(true);
   expect(protocol.registerRequestSchema.safeParse(registration).success).toBe(true);
+  expect(protocol.registerRequestSchema.safeParse({ ...registration, invitationToken: token, invitationCode: 'ABCDEFGHJK' }).success).toBe(false);
   expect(protocol.registerRequestSchema.safeParse({ ...registration, invitationToken: token, role: 'admin' }).success).toBe(false);
   for (const invitationToken of ['', 'short', token + 'a', '/'.repeat(43)]) {
     expect(protocol.registerRequestSchema.safeParse({ ...registration, invitationToken }).success).toBe(false);

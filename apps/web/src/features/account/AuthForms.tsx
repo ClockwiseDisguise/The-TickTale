@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, InputHTMLAttributes, ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react';
-import { registrationInvitationTokenSchema } from '@ticktale/protocol';
+import { registrationInvitationTokenSchema, type RegistrationMode } from '@ticktale/protocol';
 import { Field } from '../../shared/ui';
 import { takeAuthNotice } from '../../shared/authNotice';
 import { HttpFailure } from '../../shared/network';
@@ -52,16 +52,16 @@ export function AuthForm({ registration, invitationToken = null, onLogin, onNavi
   invitationToken?: string | null;
   onNavigate: (page: AccountPage) => void; notify: Notify;
 }) {
-  const [values, setValues] = useState({ username: '', email: '', displayName: '', password: '', confirmation: '', captcha: '' });
+  const [values, setValues] = useState({ username: '', email: '', displayName: '', password: '', confirmation: '', invitationCode: '', captcha: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(takeAuthNotice);
   const [challenge, setChallenge] = useState<Captcha | null>(null);
-  const [registrationEnabled, setRegistrationEnabled] = useState(false);
+  const [registrationMode, setRegistrationMode] = useState<RegistrationMode>('disabled');
   const [invitation, setInvitation] = useState<InvitationState>({ status: 'loading' });
   const [inspectionAttempt, setInspectionAttempt] = useState(0);
   const invited = registration && invitationToken !== null;
   async function refreshCaptcha() { try { setChallenge(await getCaptcha()); setValues(v => ({ ...v, captcha: '' })); } catch (error) { setError(error instanceof Error ? error.message : '验证码加载失败，请重试'); } }
-  useEffect(() => { void refreshCaptcha(); void getCapabilities().then(config => setRegistrationEnabled(config.registrationEnabled)).catch(() => setRegistrationEnabled(false)); }, []);
+  useEffect(() => { void refreshCaptcha(); void getCapabilities().then(config => setRegistrationMode(config.registrationMode)).catch(() => setRegistrationMode('disabled')); }, []);
   useEffect(() => {
     if (!invited) return;
     if (!registrationInvitationTokenSchema.safeParse(invitationToken).success) { setInvitation({ status: 'invalid' }); return; }
@@ -72,14 +72,19 @@ export function AuthForm({ registration, invitationToken = null, onLogin, onNavi
     }, failure => { if (active) setInvitation({ status: invitationUnavailable(failure) ? 'invalid' : 'error' }); });
     return () => { active = false; };
   }, [invited, invitationToken, inspectionAttempt]);
-  const registrationAllowed = invited ? invitation.status === 'valid' : registrationEnabled;
-  const valid = !!challenge && !!values.captcha.trim() && (!registration || registrationAllowed) && !!values.username.trim() && !!values.password && (!registration || (!!values.email.trim() && !!values.displayName.trim() && [...values.password].length >= 8 && values.password === values.confirmation));
+  const registrationOpen = registrationMode !== 'disabled';
+  const invitationRequired = !invited && registrationMode === 'invite';
+  const registrationAllowed = invited ? invitation.status === 'valid' : registrationOpen;
+  const valid = !!challenge && !!values.captcha.trim() && (!registration || registrationAllowed) && !!values.username.trim() && !!values.password && (!registration || (!!values.email.trim() && !!values.displayName.trim() && [...values.password].length >= 8 && values.password === values.confirmation && (!invitationRequired || !!values.invitationCode.trim())));
   const change = (field: keyof typeof values, value: string) => { setValues(current => ({ ...current, [field]: value })); setError(''); };
   async function authenticate(username: string, password: string, registering = false) {
     if (busy) return;
     setBusy(true); setError('');
     try {
-      const profile = registering ? await remoteRegister({ username: username.trim(), email: values.email.trim(), displayName: values.displayName.trim(), password, captchaId: challenge!.id, captcha: values.captcha, ...(invited ? { invitationToken: invitationToken! } : {}) }) : await remoteLogin(username, password, challenge!.id, values.captcha);
+      const invitationCode = values.invitationCode.trim();
+      const profile = registering
+        ? await remoteRegister({ username: username.trim(), email: values.email.trim(), displayName: values.displayName.trim(), password, captchaId: challenge!.id, captcha: values.captcha, ...(invited ? { invitationToken: invitationToken! } : invitationCode ? { invitationCode } : {}) })
+        : await remoteLogin(username, password, challenge!.id, values.captcha);
       if (registering) { notify('账号已创建，请使用新的验证码登录', 'success'); onNavigate('login'); } else onLogin(profile);
     } catch (failure) {
       if (invited && invitationUnavailable(failure)) { setInvitation({ status: 'invalid' }); return; }
@@ -92,7 +97,7 @@ export function AuthForm({ registration, invitationToken = null, onLogin, onNavi
     {registration && <button className="back-link" type="button" onClick={() => onNavigate('login')}><ArrowLeft size={16} />返回登录</button>}
     <h2 className="auth-title">{registration ? '写下你的名字' : '欢迎回到钟楼'}</h2>
     <p className="auth-subtitle">{registration ? '每一段传说，都需要一个新的名字。' : '入座之前，先让小镇记住你。'}</p>
-    {!registrationEnabled && !invited && <p className="auth-privacy">注册暂未开放，请联系管理员获取邀请链接。</p>}
+    {!registrationOpen && !invited && <p className="auth-privacy">注册暂未开放，请联系管理员获取邀请链接。</p>}
     {invited && <div className="auth-invitation" aria-live="polite">
       {invitation.status === 'loading' && <p role="status"><LoaderCircle className="spin" size={18} />正在验证邀请链接…</p>}
       {invitation.status === 'valid' && <p className="text-success">邀请已验证，有效期至 <time dateTime={new Date(invitation.expiresAt).toISOString()}>{new Date(invitation.expiresAt).toLocaleString('zh-CN')}</time>。完成注册后，邀请即失效。</p>}
@@ -107,11 +112,12 @@ export function AuthForm({ registration, invitationToken = null, onLogin, onNavi
       {registration && <Field label="昵称"><input name="displayName" autoComplete="nickname" value={values.displayName} placeholder="希望大家如何称呼你" maxLength={24} onChange={event => change('displayName', event.target.value)} /></Field>}
       <Field label="密码" hint={registration ? '8–128 位字符' : undefined}><PasswordInput name="password" autoComplete={registration ? 'new-password' : 'current-password'} value={values.password} placeholder={registration ? '设置登录密码' : '输入密码'} onChange={event => change('password', event.target.value)} /></Field>
       {registration && <Field label="确认密码" error={values.confirmation && values.password !== values.confirmation ? '两次输入的密码不一致' : undefined}><PasswordInput name="confirmation" autoComplete="new-password" value={values.confirmation} placeholder="再次输入密码" onChange={event => change('confirmation', event.target.value)} /></Field>}
+      {registration && invitationRequired && <Field label="邀请码" hint="本站仅限管理员邀请注册"><input name="invitationCode" autoComplete="off" value={values.invitationCode} placeholder="输入邀请码" maxLength={64} onChange={event => change('invitationCode', event.target.value)} /></Field>}
       <Field label="验证码"><input name="captcha" value={values.captcha} autoComplete="off" maxLength={16} onChange={event => change('captcha', event.target.value)} /></Field>
       <div className="button-row">{challenge && <img src={challenge.image} alt="登录验证码" />}<button type="button" className="button button--ghost" disabled={busy} onClick={() => void refreshCaptcha()}>刷新验证码</button></div>
       {error && <p className="inline-error" role="alert">{error}</p>}
       <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>
     </form>}
-    {(registration || registrationEnabled) && <p className="auth-switch">{registration ? '已有账号？' : '没有账号？'}<button type="button" className="text-button" onClick={() => onNavigate(registration ? 'login' : 'register')}>{registration ? '立即登录' : '立即注册'}</button></p>}
+    {(registration || registrationOpen) && <p className="auth-switch">{registration ? '已有账号？' : '没有账号？'}<button type="button" className="text-button" onClick={() => onNavigate(registration ? 'login' : 'register')}>{registration ? '立即登录' : '立即注册'}</button></p>}
   </div></AuthFrame>;
 }

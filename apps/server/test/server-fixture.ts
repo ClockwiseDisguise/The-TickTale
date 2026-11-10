@@ -1,5 +1,5 @@
 import type { GameStatsRepository } from '@ticktale/accounts';
-import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { createAccountServices } from '../src/composition/services.js';
 import { createCaptchaService } from '../src/captcha/captcha-service.js';
 import { readServerConfig } from '../src/config/env.js';
@@ -15,6 +15,7 @@ export async function createTestServer(
   const services = createAccountServices(
     createInMemoryAccountRepository(), createInMemoryFriendRepository(),
     overrides.gameStatsRepository ?? createInMemoryGameStatsRepository(),
+    createInMemoryInvitationCodeRepository(),
     createInMemorySessionStore(),
     { sessionTtlMs: config.sessionTtlMs },
   );

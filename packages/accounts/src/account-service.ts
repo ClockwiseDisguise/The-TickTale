@@ -3,6 +3,7 @@ import type { Account, RecordsVisibility } from './account.js';
 import { avatarImage, avatarVersion } from './avatar-url.js';
 import type { AvatarImage } from './avatar-url.js';
 import { AccountError } from './errors.js';
+import type { InvitationCodeService } from './invitations/invitation-code-service.js';
 import type { AccountRepository, PasswordHasher } from './ports.js';
 import { normalizeAvatar } from './policies/avatar.js';
 import { normalizeDisplayName } from './policies/display-name.js';
@@ -22,6 +23,8 @@ export interface RegistrationInput {
   readonly displayName: string;
   readonly password: string;
   readonly invitationToken?: string;
+  /** 邀请制下与链接令牌二选一；开放注册时填写则同样校验并消耗。 */
+  readonly invitationCode?: string;
 }
 
 export interface LoginInput {
@@ -35,6 +38,7 @@ export interface AccountServiceDeps {
   readonly repository: AccountRepository;
   readonly passwords: PasswordHasher;
   readonly sessions: SessionService;
+  readonly invitationCodes: InvitationCodeService;
   readonly now: () => number;
   /** 账号 id 在 accounts 边界诞生；宿主可接 randomUUID，不走 core 的游戏 id 端口。 */
   readonly accountId: () => AccountId;
@@ -71,6 +75,9 @@ export interface AccountService {
 export function createAccountService(deps: AccountServiceDeps): AccountService {
   return {
     async register(input) {
+      if (input.invitationToken !== undefined && input.invitationCode !== undefined) {
+        throw new AccountError('invalid-request', 'provide only one registration invitation');
+      }
       const username = normalizeUsername(input.username);
       const email = normalizeEmail(input.email);
       const displayName = normalizeDisplayName(input.displayName);
@@ -78,6 +85,10 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       const invitationHash = input.invitationToken === undefined ? undefined : registrationInvitationHash(input.invitationToken);
       if (invitationHash !== undefined && !deps.registrationInvitations) throw invalidRegistrationInvitation();
       const passwordHash = await deps.passwords.hash(input.password);
+      // 先完成请求校验与密码散列，再消耗邀请码，避免无效请求白白占掉次数。
+      const invitation = input.invitationCode === undefined
+        ? undefined
+        : await deps.invitationCodes.consume(input.invitationCode);
       const account: Account = {
         id: deps.accountId(),
         username,
@@ -92,15 +103,22 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         createdAt: readTime(deps.now),
       };
       // 不先查重再写：两个注册同时到达时，唯一约束必须守在原子 insert 上。
-      const inserted = invitationHash === undefined
-        ? await deps.repository.insert(account)
-        : await deps.registrationInvitations!.redeem(invitationHash, account, account.createdAt);
-      if (inserted === 'invitation-invalid') throw invalidRegistrationInvitation();
-      if (inserted === 'username-taken') {
-        throw new AccountError('username-taken', 'username is already taken');
+      let inserted: Awaited<ReturnType<AccountRepository['insert']>> | 'invitation-invalid';
+      try {
+        inserted = invitationHash === undefined
+          ? await deps.repository.insert(account)
+          : await deps.registrationInvitations!.redeem(invitationHash, account, account.createdAt);
+      } catch (error) {
+        await releaseQuietly(deps.invitationCodes, invitation?.code);
+        throw error;
       }
-      if (inserted === 'email-taken') {
-        throw new AccountError('email-taken', 'email is already registered');
+      if (inserted === 'invitation-invalid') throw invalidRegistrationInvitation();
+      if (inserted === 'username-taken' || inserted === 'email-taken') {
+        await releaseQuietly(deps.invitationCodes, invitation?.code);
+        throw new AccountError(
+          inserted,
+          inserted === 'username-taken' ? 'username is already taken' : 'email is already registered',
+        );
       }
       return accountProfile(account);
     },
@@ -173,6 +191,14 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
 
 function invalidCredentials(): AccountError {
   return new AccountError('invalid-credentials', 'invalid credentials');
+}
+
+/** 注册失败时尽量退回已占次数；回滚失败不能让原本的重名/存储错误变成新错误。 */
+async function releaseQuietly(invitations: InvitationCodeService, code: string | undefined): Promise<void> {
+  if (!code) return;
+  try {
+    await invitations.release(code);
+  } catch {}
 }
 
 function publicProfileView(account: Account | undefined): PublicProfileView | undefined {

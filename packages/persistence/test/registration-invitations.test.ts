@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import {
-  createAccountService, createPasswordHasher, createRegistrationInvitationService, createSessionService, createSessionTokens,
+  createAccountService, createInvitationCodeService, createPasswordHasher, createRegistrationInvitationService, createSessionService, createSessionTokens,
 } from '@ticktale/accounts';
 import type { Account, AccountRepository, RegistrationInvitationRepository } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
@@ -28,6 +28,7 @@ function services(repository: AccountRepository, invitations: RegistrationInvita
     clock, repository, invitations,
     accounts: createAccountService({
       repository, registrationInvitations: invitations, passwords: createPasswordHasher(), sessions, now,
+      invitationCodes: createInvitationCodeService({ repository: persistence.createInMemoryInvitationCodeRepository(), now }),
       accountId: () => `new-${++sequence}` as AccountId,
     }),
     service: createRegistrationInvitationService({ accounts: repository, repository: invitations, now }),

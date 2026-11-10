@@ -156,7 +156,7 @@ interface AiModelEntry {
 ### 4.2 存储与加密
 
 - 新增 `account_ai_settings` 表：`account_id` 主键、`payload`（加密后的条目 JSON）、`updated_at`；账号删除时级联。
-- 当前持久化最新迁移是 `0010_charming_reaper`；新增 `0011_*` 需用 drizzle-kit 生成 SQL、`0011_snapshot.json` 与 `_journal.json`，并新增 `migration-0011.test.ts` 从 0001 重放到 0010。
+- 新增一个持久化迁移，需用 drizzle-kit 生成 SQL、`xxxx_snapshot.json` 与 `_journal.json`，并新增 `migration-xxxx.test.ts` 从 0001 重放到 xxxx-1，其中 xxxx 表示新编号。
 - 现有仓库没有可逆加密工具，只有 Argon2id 与 sha256。需要新增一个 `CredentialCipher` 端口，建议 AES-256-GCM：
   - 主密钥来自环境变量 `TICKTALE_AI_CREDENTIAL_KEY`（32 字节 base64）；
   - 每条 key 单独加密，密文格式 `v1.<iv>.<tag>.<ciphertext>`，AAD 用 accountId；

@@ -1,5 +1,5 @@
 {
-  "id": "7cd6d94a-fba8-4767-a9f8-1be3061def2d",
+  "id": "de7fccf2-281c-40bb-a5ac-b526912e770e",
   "prevId": "e2d0c11e-99da-4863-918e-d8ee35c5209f",
   "version": "7",
   "dialect": "postgresql",
@@ -608,8 +608,8 @@
       },
       "isRLSEnabled": false
     },
-    "public.registration_invitations": {
-      "name": "registration_invitations",
+    "public.invitation_codes": {
+      "name": "invitation_codes",
       "schema": "",
       "columns": {
         "id": {
@@ -618,11 +618,36 @@
           "primaryKey": true,
           "notNull": true
         },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "varchar(64)",
+        "code": {
+          "name": "code",
+          "type": "varchar(10)",
           "primaryKey": false,
           "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_uses": {
+          "name": "max_uses",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "used_count": {
+          "name": "used_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_by": {
           "name": "created_by",
@@ -636,24 +661,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "used_at": {
-          "name": "used_at",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "used_by": {
-          "name": "used_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "revoked_at": {
           "name": "revoked_at",
           "type": "bigint",
@@ -661,69 +668,43 @@
           "notNull": false
         }
       },
-      "indexes": {
-        "registration_invitations_created_order": {
-          "name": "registration_invitations_created_order",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "registration_invitations_token_hash_unique": {
-          "name": "registration_invitations_token_hash_unique",
+        "invitation_codes_code_unique": {
+          "name": "invitation_codes_code_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "token_hash"
+            "code"
           ]
         }
       },
       "policies": {},
       "checkConstraints": {
-        "registration_invitations_id_nonempty": {
-          "name": "registration_invitations_id_nonempty",
-          "value": "length(\"registration_invitations\".\"id\") > 0"
+        "invitation_codes_code_format": {
+          "name": "invitation_codes_code_format",
+          "value": "\"invitation_codes\".\"code\" ~ '^[A-HJ-NP-Z2-9]{10}$'"
         },
-        "registration_invitations_hash_valid": {
-          "name": "registration_invitations_hash_valid",
-          "value": "\"registration_invitations\".\"token_hash\" ~ '^[0-9a-f]{64}$'"
+        "invitation_codes_kind_valid": {
+          "name": "invitation_codes_kind_valid",
+          "value": "\"invitation_codes\".\"kind\" in ('usage', 'time', 'permanent')"
         },
-        "registration_invitations_creator_nonempty": {
-          "name": "registration_invitations_creator_nonempty",
-          "value": "length(\"registration_invitations\".\"created_by\") > 0"
+        "invitation_codes_limits": {
+          "name": "invitation_codes_limits",
+          "value": "(\"invitation_codes\".\"kind\" = 'usage' and \"invitation_codes\".\"max_uses\" is not null and \"invitation_codes\".\"max_uses\" between 1 and 10000 and \"invitation_codes\".\"expires_at\" is null) or (\"invitation_codes\".\"kind\" = 'time' and \"invitation_codes\".\"max_uses\" is null and \"invitation_codes\".\"expires_at\" is not null and \"invitation_codes\".\"expires_at\" between 0 and 9007199254740991) or (\"invitation_codes\".\"kind\" = 'permanent' and \"invitation_codes\".\"max_uses\" is null and \"invitation_codes\".\"expires_at\" is null)"
         },
-        "registration_invitations_created_at_safe": {
-          "name": "registration_invitations_created_at_safe",
-          "value": "\"registration_invitations\".\"created_at\" between 0 and 9007199254740991"
+        "invitation_codes_used_count_valid": {
+          "name": "invitation_codes_used_count_valid",
+          "value": "\"invitation_codes\".\"used_count\" >= 0 and (\"invitation_codes\".\"max_uses\" is null or \"invitation_codes\".\"used_count\" <= \"invitation_codes\".\"max_uses\")"
         },
-        "registration_invitations_expiry_safe": {
-          "name": "registration_invitations_expiry_safe",
-          "value": "\"registration_invitations\".\"expires_at\" > \"registration_invitations\".\"created_at\" and \"registration_invitations\".\"expires_at\" <= 9007199254740991"
+        "invitation_codes_created_at_safe": {
+          "name": "invitation_codes_created_at_safe",
+          "value": "\"invitation_codes\".\"created_at\" between 0 and 9007199254740991"
         },
-        "registration_invitations_used_valid": {
-          "name": "registration_invitations_used_valid",
-          "value": "(\"registration_invitations\".\"used_at\" is null and \"registration_invitations\".\"used_by\" is null) or (\"registration_invitations\".\"used_at\" is not null and \"registration_invitations\".\"used_by\" is not null and length(\"registration_invitations\".\"used_by\") > 0 and \"registration_invitations\".\"used_at\" >= \"registration_invitations\".\"created_at\" and \"registration_invitations\".\"used_at\" < \"registration_invitations\".\"expires_at\")"
-        },
-        "registration_invitations_revoked_valid": {
-          "name": "registration_invitations_revoked_valid",
-          "value": "\"registration_invitations\".\"revoked_at\" is null or (\"registration_invitations\".\"revoked_at\" >= \"registration_invitations\".\"created_at\" and \"registration_invitations\".\"revoked_at\" <= 9007199254740991 and \"registration_invitations\".\"used_at\" is null)"
+        "invitation_codes_revoked_at_safe": {
+          "name": "invitation_codes_revoked_at_safe",
+          "value": "\"invitation_codes\".\"revoked_at\" is null or \"invitation_codes\".\"revoked_at\" between 0 and 9007199254740991"
         }
       },
       "isRLSEnabled": false

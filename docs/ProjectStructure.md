@@ -350,16 +350,16 @@ packages/room/
 
 ### 准备、开局与对局（已实现）
 
-`@ticktale/room` 只复用 core 的身份类型；运行时不依赖 protocol，测试通过 protocol schema 核对公开投影。房间状态已覆盖 `lobby | playing | finished | closed`，其中 `closed` 只作为解散响应的投影、不落仓库；`GameSession`、剧本/座位/角色预设、随机分发与开局校验已落地，宿主 HTTP/WS 接线、待决策持久化与断线宽限/自动回收仍属于后续阶段。
+`@ticktale/room` 只复用 core 的身份类型；运行时不依赖 protocol，测试通过 protocol schema 核对公开投影。房间状态已覆盖 `lobby | playing | finished | closed`，其中 `closed` 只作为解散响应的投影、不落仓库；`GameSession`、剧本/座位/角色预设、随机分发与开局校验已落地，宿主 HTTP/WS 接线、待决策持久化与断线宽限仍属于后续阶段（终局房间的按时间回收已在房间层落地）。
 
-- **状态机**：`room-state.ts` 固化 `lobby → playing → finished → closed`，外加首夜失败时的 `playing → lobby` 回滚与会话丢失时的 `playing → closed` 回收；`start` / `finish` / `close` / `rollback` / `reclaim` 的每次迁移写入都经 `transitionRoom`，并在存储边界校验 `status`。读、大厅写与对局命令先过 `assertRoomAction`；关闭入口由 `closableTransition` 同源给出 `close` / `reclaim`，非进行中房间复用 `assertRoomAction('close')`。非法迁移沿用房号域已有错误码（`room-started` / `game-ended` / `game-not-started`，脏状态为 `invalid-configuration`；`room-closed` 只保留给纯状态机对已关闭草稿的防御性拒绝，管理器入口已不可达）。**`closed` 是解散响应的投影状态，不进入仓库**：`close`、最后一人 `leave` 与后台 `forceClose` 先在草稿上迁移到 `closed`、清空成员，再以同版本 CAS 删除记录；解散后任何读取、加入与对局命令都返回 `room-not-found`。`playing` 不能直接关闭，唯一例外是对局无法继续的房间（本地会话缺失，或会话网关已封——首夜回滚或终局落库失败），由房主 `reclaim` 关闭，避免房间卡死无法回收。`finish` 只能从 `playing` 发起，重复 `finish` 由状态机以 `game-ended` 拒绝。
+- **状态机**：`room-state.ts` 固化 `lobby → playing → finished → closed`，外加首夜失败时的 `playing → lobby` 回滚与会话丢失时的 `playing → closed` 回收；`start` / `finish` / `close` / `rollback` / `reclaim` 的每次迁移写入都经 `transitionRoom`，并在存储边界校验 `status`。读、大厅写与对局命令先过 `assertRoomAction`；关闭入口由 `closableTransition` 同源给出 `close` / `reclaim`，非进行中房间复用 `assertRoomAction('close')`。非法迁移沿用房号域已有错误码（`room-started` / `game-ended` / `game-not-started`，脏状态为 `invalid-configuration`；`room-closed` 只保留给纯状态机对已关闭草稿的防御性拒绝，管理器入口已不可达）。**`closed` 是解散响应的投影状态，不进入仓库**：`close`、最后一人 `leave` 与后台 `forceClose` 先在草稿上迁移到 `closed`、清空成员，再以同版本 CAS 删除记录；`finished` 房间到期回收直接以同版本 CAS 删除记录并丢弃会话；解散后任何读取、加入与对局命令都返回 `room-not-found`。`playing` 不能直接关闭，唯一例外是对局无法继续的房间（本地会话缺失，或会话网关已封——首夜回滚或终局落库失败），由房主 `reclaim` 关闭，避免房间卡死无法回收。`finish` 只能从 `playing` 发起，重复 `finish` 由状态机以 `game-ended` 拒绝。
 - **准备视图**：`getSetup` 向所有成员返回剧本、座位数与 `RoomStartReadiness`（剧本已选、人数在范围内、座位全满、预设齐全、配比合法、可开局），不含逐座预设；`getConfiguration` 仅说书人可读，额外返回 `rolePresets`。公开 `RoomView` 保持原字段，成员额外携带可选的账号头像 `avatar`，不泄漏剧本、预设或密钥摘要。
 - **剧本与预设**：`setScript` 只接受 1–64 可见字符的 id/名称、非空且唯一的角色、`1 ≤ minPlayers ≤ maxPlayers ≤ 20`；角色允许尚未注册，实际入座时才要求已注册。预设仅说书人可写，座位须在范围内、角色须属于所选剧本且已注册、跨座位不得重复；同座同角色幂等，不推进版本。换剧本会清空全部预设；增减座位保留仍存在座位上的预设，删座只丢弃被删座位的预设并前移其后预设。
 - **座位增减**：`addSeat` / `removeSeat` / `setSeatCount` 仅说书人可调用；上限取剧本 `maxPlayers`（未选剧本为 15），下限取剧本 `minPlayers`（未选剧本为 5）。移除中间座位会把其后成员前移一位，被移除座位的成员退回旁观，座位号在开局前可重排；`setSeatCount` 直接设定人数，缩小时不得裁掉已入座的玩家，只丢弃超出新座位数的预设。座位变更后重新执行 `pruneRoleChoices`，失效的逐座选择按只删不改处理。
 - **随机分发**：`randomizeRoles` 按 core `baseSetupComposition` 的镇民/外来者/爪牙/恶魔名额，从剧本已注册角色中抽取并洗牌落座；旅行者与传奇不进开局座位。角色不足或设置能力导致最终配比失衡时返回 `invalid-game-setup`，不产出不可开局的预设。
 - **开局**：`startGame` 在房间队列内完成最终检查（未选剧本/人数越界/空座位/缺预设/配比不合法分别返回可区分错误码），先生成并校验对局 id，创建 `GameSession`，再把房间 CAS 提交为 `playing` 后跑首夜。发牌阶段由 core 按座位跑 `onSetup` 并经 `onDealt` 把认知身份交给 `GameSession` 的快照——酒鬼从发牌起就是伪装身份，房间层不再自行预写真实角色。首夜可能挂起等待决策；期间 `answerDecision` / `abandonDecision` 旁路注入，不占用房间队列。首夜失败时关闭会话并把房间回滚到 `lobby`，配置保留，可修正后重开；成功则座位、剧本与预设冻结。返回值只含房间投影与 `gameId`，可写会话句柄留在房间层。
 - **对局命令与投影**：`dispatch` 只接受不含操作者的 `RoomGameCommand`，由房间层按已认证账号与职务绑定 `storyteller` / `player(seat)` 后转成 core 命令；未入座成员不能发玩家命令。`getGameView` 按说书人/入座玩家/旁观者构造查看者；`pendingDecisions` 让说书人看全部、玩家只看 `ownerSeat` 匹配的决策；应答归属上玩家只能操作自己的决策，说书人是例外——玩家掉线且暂时无法重连时代为回答或放弃，事后告知由通信层负责（2026-11-01 拍板），其他成员越界返回 `decision-not-owner`。决策挂起期间 `dispatch` 在入队前预检待决策，其他写命令以 `decision-pending` 拒绝（首夜挂起同样适用），应答与放弃仍走旁路。引擎终局或 `forceEnd` 后房间提交为 `finished`。core 抛出的 `CommandError` / `NominationError` / `PublicClaimError` / `PhaseTransitionError` 由 `game-errors.ts` 统一映射为 protocol 已预留的错误码（如 `wrong-phase`、`day-ended`、`invalid-nomination`、`already-nominated`、`nominator-dead`、`command-not-allowed`）；无法归类的命令失败落 `invalid-game-command`，未知异常原样上抛给宿主当内部错误。决策答案未过 `parse` 门槛返回 `invalid-decision-answer` 且决策保持挂起，网关已封后作答返回 `decision-closed`；`abandonDecision` 对已了结或不存在的决策幂等成功。
-- **生命周期边界**：`playing / finished` 房间拒绝一切大厅写操作（`room-started` / `game-ended`），读取、成员重连与投影仍可用；进行中的对局默认不能关闭（`room-started`），唯一例外是对局无法继续的 `playing` 房间（本地会话缺失，或会话网关已封），由房主 `reclaim` 关闭；`finished` 房间只允许房主 `close` —— 清空成员、从仓库删除记录并丢弃进程内会话，最后一名成员离开同样删除记录。解散后读取、加入与对局入口统一返回 `room-not-found`，房号释放并可被后续建房重新分配；不存在落库的已关闭房间。同一房间不能重复开局。会话当前只存在进程内 `Map<RoomId, GameSession>`，房间/会话持久化、决策持久化与跨节点路由由宿主补齐。
+- **生命周期边界**：`playing / finished` 房间拒绝一切大厅写操作（`room-started` / `game-ended`），读取、成员重连与投影仍可用；进行中的对局默认不能关闭（`room-started`），唯一例外是对局无法继续的 `playing` 房间（本地会话缺失，或会话网关已封），由房主 `reclaim` 关闭；`finished` 房间只允许房主 `close` —— 清空成员、从仓库删除记录并丢弃进程内会话，最后一名成员离开同样删除记录。终局回收不依赖客户端动作：`finished` 房间从终局起保留 `finishedRoomTtlMs`（默认 30 分钟），到期由宿主按低于对局 tick 的频率调用 `reclaimFinishedRooms` 清扫（当前 15 分钟一次），删除记录并丢弃会话；每个 manager 首次调用先与仓库对齐一次（持久化仓储可能带着进程重启前终局的房间），此后没有到期房间时只做一次时刻比较，不读取仓库。解散后读取、加入与对局入口统一返回 `room-not-found`，房号释放并可被后续建房重新分配；不存在落库的已关闭房间。同一房间不能重复开局。会话当前只存在进程内 `Map<RoomId, GameSession>`，房间/会话持久化、决策持久化与跨节点路由由宿主补齐。
 
 大厅事务仍按以下边界执行：
 
@@ -381,22 +381,26 @@ packages/accounts/
 │  ├─ profile.ts
 │  ├─ account-service.ts
 │  ├─ auth/
-│  │  ├─ password.ts               # Argon2id
-│  │  ├─ oauth.ts                  # 规划：第三方身份接入
-│  │  └─ token.ts                  # 已实现：不透明会话令牌及 SHA-256 摘要
+│  │  ├─ password.ts                # Argon2id
+│  │  ├─ oauth.ts                   # 规划：第三方身份接入
+│  │  └─ token.ts                   # 已实现：不透明会话令牌及 SHA-256 摘要
+│  ├─ invitations/
+│  │  ├─ invitation-code-service.ts # 处理邀请码
+│  │  ├─ invitation-code.ts         # 定义和规范化邀请码
+│  │  ├─ ports.ts
 │  ├─ session/
-│  │  ├─ session.ts               # SessionRecord / SessionGrant
+│  │  ├─ session.ts                 # SessionRecord / SessionGrant
 │  │  └─ session-service.ts
 │  ├─ policies/
 │  │  ├─ registration.ts
-│  │  ├─ email.ts                  # 邮箱格式、转小写与主流域名白名单
+│  │  ├─ email.ts                   # 邮箱格式、转小写与主流域名白名单
 │  │  ├─ display-name.ts
-│  │  ├─ avatar.ts                 # 头像 Data URL 类型、2MB 上限与文件头校验
-│  │  └─ account-status.ts         # 规划：更细的状态策略；当前 active / disabled
+│  │  ├─ avatar.ts                  # 头像 Data URL 类型、2MB 上限与文件头校验
+│  │  └─ account-status.ts          # 规划：更细的状态策略；当前 active / disabled
 │  ├─ stats/
-│  │  └─ game-stats.ts             # 终局战绩端口、引用保留、累计计数与对局视图
-│  ├─ ports.ts                     # AccountRepository、SessionStore 等
-│  ├─ time.ts                      # 注入时钟的毫秒值校验
+│  │  └─ game-stats.ts              # 终局战绩端口、引用保留、累计计数与对局视图
+│  ├─ ports.ts                      # AccountRepository、SessionStore 等
+│  ├─ time.ts                       # 注入时钟的毫秒值校验
 │  └─ errors.ts
 └─ test/
    ├─ auth.test.ts
@@ -415,7 +419,7 @@ packages/accounts/
 - **注册与登录**：`createAccountService` 提供 `register` / `login` / `getProfile` / `updateDisplayName` / `updateAvatar`。注册后返回资料，不自动登录；登录才创建新会话。用户名修剪、转小写，限 3–32 位 ASCII 字母/数字/下划线且首位为字母；先校验字符集再转小写，拒绝 Unicode 近形字。邮箱修剪、转小写，限 254 字符且本地部分不超过 64 字符；先按原文匹配 ASCII 地址格式再转小写，域名白名单只放行国内外主流服务商（gmail、outlook/hotmail/live、icloud/me、yahoo、proton.me、qq/foxmail、163/126/yeah.net、sina、sohu、139、189.cn、aliyun）。邮箱唯一但暂不参与登录。昵称支持中文，NFC 规范化后限 1–24 个码点，拒绝控制字符。头像只接受 JPG / PNG / GIF / WebP 的标准 base64 Data URL，解码后不超过 2MB，声明类型必须与文件头一致，存储规范化后的字符串。密码原文保留（包括空格），注册限 8–128 个码点；已有账号登录不重新套用注册的最小长度。
 - **密码**：`createPasswordHasher` 使用 Argon2id（v19、19 MiB、2 次迭代、并行度 1），随机盐交给库生成。查无用户名仍做一次密码散列；未知用户名、错误密码、账号停用统一为 `invalid-credentials`。损坏摘要、数据库不可用等基础设施错误原样上抛，不当作用户输错密码。
 - **会话**：`createSessionService` 提供 `create` / `resolve` / `revoke`。令牌用 32 字节密码学随机数生成，存储只持有 SHA-256 摘要；默认七天绝对过期，宿主可配置，读取不续期。到达过期时间即失效；读取存储结束后再检查时钟，I/O 跨过到期边界也不放行。退出只撤销当前令牌且幂等。每次解析都重读账号，账号停用/删除则当前会话失效并清理。
-- **管理**：`createAccountAdministrationService` 提供 `disable(accountId)` / `disableByUsername` / `enable` / `setRoleByUsername` / `list` / `updateEmail` / `resetPassword`，先把账号置为 disabled 时还会删除其收发双向的待处理好友申请；重复调用幂等，账号不存在抛 `account-not-found`。角色为 `user | admin`，注册默认 `user`，只能由运维命令 `pnpm account:role` 修改；`SessionService.resolve` 每次重读账号，角色变更在下一次请求生效。账号列表按 `createdAt DESC, id ASC` 分页，支持用户名/邮箱前缀与昵称包含筛选。`disable` 由 `pnpm account:disable` 与管理员 HTTP 接口共同调用；好友关系保留，仍按 `FriendList` 的既有口径计入 `total`。计数端点 `countIncomingRequests` 与申请列表共用同一可见性判断，停用账号不再产生红点。
+- **管理**：`createAccountAdministrationService` 提供 `disable(accountId)` / `disableByUsername` / `enable` / `setRoleByUsername` / `list` / `updateEmail` / `resetPassword`，先把账号置为 disabled 时还会删除其收发双向的待处理好友申请；重复调用幂等，账号不存在抛 `account-not-found`。角色为 `user | admin`，注册默认 `user`，只能由运维命令 `pnpm account:role` 修改；`SessionService.resolve` 每次重读账号，角色变更在下一次请求生效。账号列表按 `createdAt DESC, id ASC` 分页，支持用户名/邮箱前缀与昵称包含筛选。`disable` 由 `pnpm account:disable` 与管理员 HTTP 接口共同调用；好友关系保留，仍按 `FriendList` 的既有口径计入 `total`。计数端点 `countIncomingRequests` 与申请列表共用同一可见性判断，停用账号不再产生红点。管理员可创建用于注册的邀请码。
 - **战绩**：`createGameStatsService` 提供 `recordGame` / `getStats` / `getHistory` / `setFavorite`。`GameStatsRepository` 按 `(accountId, gameId)` 幂等写入每名入座玩家的真实角色、终局阵营与胜负；每个账号只保留最近 20 条引用，收藏可额外留在窗口外；收藏最多 20 条（满额由服务层映射为 `favorite-limit-reached`），引用归零的共享对局记录由仓库删除。累计统计与对局引用分离：`account_stats` / `account_role_stats` 保存不会因窗口裁剪而回退的场次与胜场，服务层负责空维度补 0 与 `byRole` 排序，对外只返回 `games` / `wins` 计数。`AccountService.getPublicProfile` 按账号 id 返回主页视图，统计与对局列表接口共用可见性判断。
 - **原子写入契约**：`AccountRepository.insert` 必须原子保证规范化用户名与邮箱唯一，冲突返回 `'username-taken'` / `'email-taken'`（两者同时冲突优先报用户名）、撞 id 或存储失败抛错；不能用先查再写代替唯一约束。`updateDisplayName` / `updateAvatar` / `updateRecordsVisibility` 只更新 active 账号的对应字段，`disable` 只改状态且幂等；都不能整条覆盖，以免抹掉并发的资料或状态变更。`FriendRepository.deleteRequestsFor` 必须在同一次写入中删除该账号收发的全部待处理申请。`SessionStore.insert` 原子判重摘要，重复不得覆盖旧会话。读写值均是快照，具体数据库/Redis 实现在 `persistence`。
 
@@ -658,7 +662,7 @@ apps/server/
 
 **统一组合根（已实现）**：`apps/server` 装配现有领域能力，不重新实现账号规则。默认 `TICKTALE_STORAGE=pglite` 使用仓库 `.data/ticktale` 持久账号目录；不设置或留空目录仍使用该默认值，会话在内存，启动自动迁移。显式 `memory` 为临时账号/会话适配器；`database` 使用 PostgreSQL 账号仓库与 Redis 会话存储，并要求 `DATABASE_URL` 和 `REDIS_URL`，仅在 `TICKTALE_MIGRATE_ON_START=true` 时启动迁移。所有选择都由同一 HTTP/WS 服务使用；房间、准备、进行中对局、待决策和日志均不跨服务进程重启保留，已结束对局的胜率战绩随账号存储持久化。账号 CLI、环境变量加载和本地数据库独占要求见 Runtime。
 
-- **路由**：`GET /api/config` 返回注册开关（默认关闭）；`GET /api/auth/captcha`（返回 `{ id, image, expiresAt }`，`image` 为服务端生成的 SVG Data URL）、`POST /api/auth/register`（字段为 username / email / displayName / password / captchaId / captcha）、`POST /api/auth/login`（username / password / captchaId / captcha）、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`POST /api/accounts/me/avatar`、`PATCH /api/accounts/me/records-visibility`（请求体 `{ recordsVisibility: 'public' | 'friends' | 'private' }`）、`GET /api/accounts/:accountId/stats`（按账号 id 返回累计战绩计数，需登录；按目标的可见范围判定，`friends` 需双方好友关系，`private` 对他人返回 `403`，本人始终可读）、`GET /api/accounts/:accountId/games`（最近 20 条与收藏，沿用同一可见性门禁）、`PUT` / `DELETE /api/accounts/me/games/:gameId/favorite`（收藏切换，第 21 条收藏返回 `409 favorite-limit-reached`）、`GET /api/health`；好友使用 `/api/friends` 与子路径（搜索、申请列表、与列表同口径的计数、邀请），契约见[通信指南](./CommunicationAndStorytellerDevelopment.md#好友接口与账号级事件)。管理员接口为 `GET /api/admin/accounts`、`PATCH /api/admin/accounts/:id/status`、`GET /api/admin/rooms`、`POST /api/admin/rooms/:id/close`，要求会话账号 `role=admin`，按账号限流（`TICKTALE_ADMIN_RATE_LIMIT`，默认 60/分钟）；`GET /api/admin/rooms` 只列出仓库中仍存在的房间（已解散房间不再出现），`POST .../close` 为跳过房主与会话检查的强制解散：按版本 CAS 删除记录、放弃未决决策，成功响应返回一份 `closed` 投影，重复关闭或房号不存在返回 404 `room-not-found`。操作者身份只来自会话，管理投影不含密码摘要或房间密钥摘要；此外，管理员可修改密码和邮箱。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。头像接口接收 `{ avatar: Data URL }`，使用独立的 `TICKTALE_AVATAR_BODY_LIMIT_BYTES`（默认 3MB）并在认证后限流；解码后的 2MB 上限由 accounts 裁定。
+- **路由**：`GET /api/config` 返回注册开关；`GET /api/auth/captcha`（返回 `{ id, image, expiresAt }`，`image` 为服务端生成的 SVG Data URL）、`POST /api/auth/register`（字段为 username / email / displayName / password / captchaId / captcha）、`POST /api/auth/login`（username / password / captchaId / captcha）、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`POST /api/accounts/me/avatar`、`PATCH /api/accounts/me/records-visibility`（请求体 `{ recordsVisibility: 'public' | 'friends' | 'private' }`）、`GET /api/accounts/:accountId/stats`（按账号 id 返回累计战绩计数，需登录；按目标的可见范围判定，`friends` 需双方好友关系，`private` 对他人返回 `403`，本人始终可读）、`GET /api/accounts/:accountId/games`（最近 20 条与收藏，沿用同一可见性门禁）、`PUT` / `DELETE /api/accounts/me/games/:gameId/favorite`（收藏切换，第 21 条收藏返回 `409 favorite-limit-reached`）、`GET /api/health`；好友使用 `/api/friends` 与子路径（搜索、申请列表、与列表同口径的计数、邀请），契约见[通信指南](./CommunicationAndStorytellerDevelopment.md#好友接口与账号级事件)。管理员接口为 `GET /api/admin/accounts`、`PATCH /api/admin/accounts/:id/status`、`GET /api/admin/rooms`、`POST /api/admin/rooms/:id/close`，要求会话账号 `role=admin`，按账号限流（`TICKTALE_ADMIN_RATE_LIMIT`，默认 60/分钟）；`GET /api/admin/rooms` 只列出仓库中仍存在的房间（已解散房间不再出现），`POST .../close` 为跳过房主与会话检查的强制解散：按版本 CAS 删除记录、放弃未决决策，成功响应返回一份 `closed` 投影，重复关闭或房号不存在返回 404 `room-not-found`。操作者身份只来自会话，管理投影不含密码摘要或房间密钥摘要；此外，管理员可修改密码和邮箱。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。头像接口接收 `{ avatar: Data URL }`，使用独立的 `TICKTALE_AVATAR_BODY_LIMIT_BYTES`（默认 3MB）并在认证后限流；解码后的 2MB 上限由 accounts 裁定。
 - **会话**：登录令牌只写 HttpOnly / SameSite=Lax Cookie（`TICKTALE_SECURE_COOKIES=true` 时加 Secure），JSON 只返回 profile 与 expiresAt；登出按当前令牌撤销并清 Cookie，重复登出幂等。账号 id 只来自会话解析，不接受客户端传入。
 - **验证码**：`src/captcha/captcha-service.ts` 在进程内存签发 5 位、不区分大小写、5 分钟有效的一次性挑战，错误答案同样消耗挑战；`captcha-image.ts` 把明文渲染成 SVG Data URL，响应只返回挑战 id、图片与过期时间。登录/注册在校验账号之前消费挑战，失败返回 `captcha-invalid` / `captcha-expired`。挑战不落库，多实例部署需改为共享存储。
 - **宿主边界**：JSON 请求体上限、验证码签发与登录/注册的每 IP 固定窗口限流（单进程内存计数，多实例需网关或 Redis 全局限流）、精确 Origin 白名单 CORS（允许携带 Cookie），以及 `nosniff` / `no-referrer` / `no-store` 响应头。领域错误按 `AccountError.code` 映射为协议稳定错误码；未知异常只回 `internal-error`，不泄漏 SQL、堆栈或凭据。

@@ -81,7 +81,7 @@ describe('account administration', () => {
     const page = await administration.list({ offset: 1, limit: 1 });
     expect(page.total).toBe(3);
     expect(page.accounts.map((account) => account.id)).toEqual(['account-3']);
-    await expect(administration.list({ limit: 101 })).rejects.toMatchObject({ code: 'invalid-configuration' });
+    await expect(administration.list({ limit: 101 })).rejects.toMatchObject({ code: 'invalid-request' });
   });
 
   it('changes roles by normalized username and rejects unknown accounts', async () => {

@@ -7,8 +7,10 @@ export { createPostgresAccountRepository } from './postgres/repositories/account
 export { createPostgresRegistrationInvitationRepository } from './postgres/repositories/registration-invitation-repository.js';
 export { createPostgresFriendRepository } from './postgres/repositories/friend-repository.js';
 export { createPostgresGameStatsRepository } from './postgres/repositories/game-stats-repository.js';
+export { createPostgresInvitationCodeRepository } from './postgres/repositories/invitation-code-repository.js';
 export { createInMemoryAccountRepository } from './memory/account-repository.js';
 export { createInMemoryRegistrationInvitationRepository } from './memory/registration-invitation-repository.js';
+export { createInMemoryInvitationCodeRepository } from './memory/invitation-code-repository.js';
 export { createInMemoryFriendRepository } from './memory/friend-repository.js';
 export { createInMemoryGameStatsRepository } from './memory/game-stats-repository.js';
 export { createInMemorySessionStore } from './memory/session-store.js';

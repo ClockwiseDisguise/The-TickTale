@@ -68,6 +68,11 @@ interface RoomRow {
   hasActiveGame: boolean; hostDisplayName: string | null; keyHash?: string;
 }
 interface RoomPage { rooms: RoomRow[]; total: number }
+interface InvitationRow {
+  id: string; code: string; kind: string; maxUses: number | null; usedCount: number;
+  expiresAt: number | null; createdBy: string; createdAt: number; revokedAt: number | null;
+}
+interface InvitationPage { invitations: InvitationRow[]; total: number }
 interface ErrorBody { error: { code: string } }
 
 async function accountId(server: TestServer, username: string): Promise<string> {
@@ -326,6 +331,63 @@ describe('admin HTTP API', () => {
     expect((await repeated.json() as ErrorBody).error.code).toBe('room-not-found');
     const missing = await request(server, '/api/admin/rooms/999999/close', { method: 'POST', cookie: admin });
     expect(missing.status).toBe(404);
+  });
+
+  it('creates, lists and revokes registration invitation codes', async () => {
+    const server = await startServer();
+    await promote(server, 'traveler');
+    const admin = await login(server, 'traveler');
+
+    const created = await request(server, '/api/admin/invitations', {
+      method: 'POST', cookie: admin, body: { kind: 'usage', maxUses: 3 },
+    });
+    expect(created.status).toBe(201);
+    const invitation = (await created.json() as { invitation: InvitationRow }).invitation;
+    expect(invitation).toMatchObject({
+      kind: 'usage', maxUses: 3, usedCount: 0, expiresAt: null, revokedAt: null, createdBy: await accountId(server, 'traveler'),
+    });
+    expect(invitation.code).toMatch(/^[A-HJ-NP-Z2-9]{10}$/);
+
+    const permanent = await request(server, '/api/admin/invitations', {
+      method: 'POST', cookie: admin, body: { kind: 'permanent' },
+    });
+    expect(permanent.status).toBe(201);
+    const timed = await request(server, '/api/admin/invitations', {
+      method: 'POST', cookie: admin, body: { kind: 'time', expiresAt: Date.now() + 60_000 },
+    });
+    expect(timed.status).toBe(201);
+
+    const listing = await request(server, '/api/admin/invitations?offset=0&limit=10', { cookie: admin });
+    expect(listing.status).toBe(200);
+    const page = await listing.json() as InvitationPage;
+    expect(page.total).toBe(3);
+    expect(page.invitations.map((row) => row.id)).toContain(invitation.id);
+
+    const revoked = await request(server, `/api/admin/invitations/${invitation.id}/revoke`, {
+      method: 'POST', cookie: admin,
+    });
+    expect(revoked.status).toBe(200);
+    expect((await revoked.json() as { invitation: InvitationRow }).invitation.revokedAt).toBeTypeOf('number');
+
+    const missing = await request(server, '/api/admin/invitations/missing/revoke', {
+      method: 'POST', cookie: admin,
+    });
+    expect(missing.status).toBe(404);
+    expect((await missing.json() as ErrorBody).error.code).toBe('invitation-not-found');
+
+    const invalidUsage = await request(server, '/api/admin/invitations', {
+      method: 'POST', cookie: admin, body: { kind: 'usage' },
+    });
+    expect(invalidUsage.status).toBe(400);
+    expect((await invalidUsage.json() as ErrorBody).error.code).toBe('invalid-invitation-config');
+    const pastTime = await request(server, '/api/admin/invitations', {
+      method: 'POST', cookie: admin, body: { kind: 'time', expiresAt: 1_000 },
+    });
+    expect(pastTime.status).toBe(400);
+
+    const user = await login(server, 'player1');
+    expect((await request(server, '/api/admin/invitations', { cookie: user })).status).toBe(403);
+    expect((await request(server, '/api/admin/invitations', { method: 'POST', cookie: user, body: { kind: 'permanent' } })).status).toBe(403);
   });
 
   it('stops accepting admin requests after the role is revoked', async () => {

@@ -36,7 +36,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
     const container = await createAccountContainer(config, silentLogger);
     const captcha = createCaptchaService();
     const server = createServer(createHttpHandler({
-      registrationEnabled: true,
+      registrationMode: 'open',
     storage: container.storage,
       cookieName: config.cookieName,
       secureCookies: config.secureCookies,
@@ -52,6 +52,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       gameStats: container.gameStats,
       administration: container.administration,
       registrationInvitations: container.registrationInvitations,
+      invitationCodes: container.invitationCodes,
       captcha,
       logger: silentLogger,
     }));

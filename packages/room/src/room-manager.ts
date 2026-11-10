@@ -36,6 +36,9 @@ import type { RoomTransition } from './room-state.js';
 import type { StorytellerMode } from './storyteller-control.js';
 
 const ROOM_ID_ATTEMPTS = 8;
+/** finished 房间从终局起保留的时长；到期由宿主调用 reclaimFinishedRooms 回收记录与会话。 */
+const DEFAULT_FINISHED_ROOM_TTL_MS = 30 * 60_000;
+const FINISHED_SWEEP_RETRY_MS = 60_000;
 
 /** 准备期座位数的合法区间：未选剧本时沿用 5–15，选了剧本取剧本范围并封顶 20。 */
 function seatRange(room: Room): { readonly min: number; readonly max: number } {
@@ -86,6 +89,8 @@ export interface RoomManagerDeps {
   readonly gameId: () => GameId;
   /** 每个新对局调用一次；宿主可在这里挂待决策持久化与通信路由。 */
   readonly createGateway?: () => DecisionGateway;
+  /** finished 房间从终局起保留多久；默认 30 分钟，回收同时丢弃进程内会话。 */
+  readonly finishedRoomTtlMs?: number;
   readonly onChange?: (roomId: RoomId) => void;
   readonly decideStoryteller?: (roomId: RoomId) => ((decision: PendingDecision) => Promise<unknown>) | undefined;
   /**
@@ -152,7 +157,14 @@ export interface RoomManager {
   setVote(roomId: RoomId, actorId: AccountId, voteId: string, raised: boolean, useDeadVote: boolean): Promise<void>;
   advanceVote(roomId: RoomId, actorId: AccountId, voteId: string): Promise<void>;
   setStorytellerMode(roomId: RoomId, actorId: AccountId, mode: StorytellerMode): Promise<void>;
+  /** 对局时钟与自动决策；宿主按交互需要高频调用（当前 250ms）。 */
   tick(): void;
+  /**
+   * 回收到期终局房间。与 `tick` 解耦：宿主按远低于对局 tick 的频率调用
+   * （当前 15 分钟），未到期或没有终局房间时只做一次时刻比较。时钟非法或
+   * 仓库故障只跳过本轮并退避重试，不会以 rejection 结束。
+   */
+  reclaimFinishedRooms(): Promise<void>;
   dispose(): void;
   /** 按查看者权限裁剪后的对局投影。 */
   getGameView(roomId: RoomId, actorId: AccountId, options?: GameProjectionOptions): Promise<GameView>;
@@ -178,6 +190,15 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
   const sessions = new Map<RoomId, GameSession>();
   const writers = new Set<RoomId>();
   let disposed = false;
+  const finishedRoomTtlMs = deps.finishedRoomTtlMs ?? DEFAULT_FINISHED_ROOM_TTL_MS;
+  if (!Number.isSafeInteger(finishedRoomTtlMs) || finishedRoomTtlMs <= 0) {
+    throw new RoomError('invalid-configuration', 'finished room ttl must be a positive integer');
+  }
+  /** 最早到期的 finished 房间；回收调用没有到期房间时只比较这个时刻，不扫库。 */
+  let nextReclaimAt = Number.POSITIVE_INFINITY;
+  /** 持久化仓储可能带着上个进程终局的房间，首次回收调用必须先与仓库对齐。 */
+  let reclaimAligned = false;
+  let sweeping = false;
   const notify = (id: RoomId) => deps.onChange?.(id);
   const operate = <T>(id: RoomId, action: (accept: (gameId: GameId) => void) => Promise<T>): RoomOperation<T> => {
     let accept!: (value: { gameId: GameId }) => void;
@@ -275,7 +296,10 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       // 删除不落库，版本与更新时间都不推进；返回的视图仍带回收后的状态。
       if (outcome === 'discard') {
         if (!await deps.repository.delete(current.id, current.version)) {
-          throw new RoomError('version-conflict', 'room changed; reload before retrying');
+          // 后台清扫不走房间队列，可能已抢先删除；记录消失等同解散成功。
+          if (await deps.repository.find(current.id)) {
+            throw new RoomError('version-conflict', 'room changed; reload before retrying');
+          }
         }
         notify(id);
         return roomView(draft);
@@ -327,6 +351,38 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     sessions.delete(id);
     session.close();
   };
+  /**
+   * 按终局时间回收 finished 房间：客户端不会可靠地发送离开，所以不依赖任何
+   * 前端动作。删除走版本 CAS；与房主解散/管理员关闭并发时由 CAS 决出唯一赢家。
+   */
+  const sweepFinishedRooms = async (at: number): Promise<void> => {
+    if (sweeping || disposed) return;
+    sweeping = true;
+    const previous = nextReclaimAt;
+    // 扫描期间若有房间终局，它会写入自己的期限；先清空，结束时取较小值。
+    nextReclaimAt = Number.POSITIVE_INFINITY;
+    let next = Number.POSITIVE_INFINITY;
+    let completed = false;
+    try {
+      for (const room of await deps.repository.list()) {
+        if (room.status !== 'finished') continue;
+        const due = room.updatedAt + finishedRoomTtlMs;
+        if (due > at) { next = Math.min(next, due); continue; }
+        if (await deps.repository.delete(room.id, room.version)) {
+          reclaimSession(room.id);
+          notify(room.id);
+          continue;
+        }
+        const latest = await deps.repository.find(room.id);
+        if (latest?.status === 'finished') next = Math.min(next, latest.updatedAt + finishedRoomTtlMs);
+      }
+      completed = true;
+    } finally {
+      nextReclaimAt = completed ? Math.min(nextReclaimAt, next) : Math.min(previous, nextReclaimAt);
+      reclaimAligned = true;
+      sweeping = false;
+    }
+  };
   const finishRoom = async (id: RoomId, session: GameSession): Promise<RoomView> => {
     const latest = await find(id);
     const verdict = session.state.verdict;
@@ -336,6 +392,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     const endedAt = Math.max(readRoomTime(deps.now), latest.updatedAt);
     stamp(draft, latest, endedAt);
     if (!await deps.repository.save(draft, latest.version)) throw new RoomError('version-conflict', 'room changed; reload before retrying');
+    nextReclaimAt = Math.min(nextReclaimAt, endedAt + finishedRoomTtlMs);
     notify(id);
     if (deps.onGameFinished && verdict) {
       const players = session.state.players.flatMap<FinishedGamePlayer>(player => {
@@ -919,6 +976,16 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           }).catch(() => undefined);
         }
       }
+    },
+    async reclaimFinishedRooms() {
+      if (disposed || sweeping) return;
+      let at: number;
+      // 宿主定时调用不接错误：时钟非法时跳过本轮，不能让这里产生未处理的 rejection。
+      try { at = readRoomTime(deps.now); } catch { return; }
+      // 首次调用先与仓库对齐；之后没有到期房间时直接返回，不读仓库。
+      if (reclaimAligned && at < nextReclaimAt) return;
+      try { await sweepFinishedRooms(at); }
+      catch { nextReclaimAt = Math.min(nextReclaimAt, at + FINISHED_SWEEP_RETRY_MS); }
     },
     dispose() {
       disposed = true;

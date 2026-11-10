@@ -16,7 +16,7 @@ function renderInvitation(inspect: () => Promise<Response> = async () => Respons
   vi.stubGlobal('scrollTo', vi.fn());
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/auth/me') return Response.json({ error: { code: 'unauthenticated', message: '请登录' } }, { status: 401 });
-    if (path === '/api/config') return Response.json({ registrationEnabled: false });
+    if (path === '/api/config') return Response.json({ registrationMode: 'disabled' });
     if (path === '/api/auth/captcha') return Response.json(captcha);
     if (path === '/api/auth/registration-invitations/inspect') return inspect();
     if (path === '/api/auth/register' && register) return register(init!);

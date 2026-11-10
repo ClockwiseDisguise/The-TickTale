@@ -14,8 +14,11 @@ const captchaAnswerInput = z.string().min(1).max(16);
 
 export const registerRequestSchema = z.strictObject({
   username: usernameInput, email: emailInput, displayName: displayNameInput, password: passwordInput,
+  invitationCode: z.string().min(1).max(64).optional(),
   captchaId: captchaIdInput, captcha: captchaAnswerInput,
   invitationToken: registrationInvitationTokenSchema.optional(),
+}).refine(input => input.invitationCode === undefined || input.invitationToken === undefined, {
+  message: 'provide only one registration invitation',
 });
 export const loginRequestSchema = z.strictObject({
   username: usernameInput, password: passwordInput, browserId: z.string().min(16).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(), captchaId: captchaIdInput, captcha: captchaAnswerInput,
@@ -43,5 +46,9 @@ export type UpdateDisplayNameRequest = z.infer<typeof updateDisplayNameRequestSc
 export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>;
 export type UpdateRecordsVisibilityRequest = z.infer<typeof updateRecordsVisibilityRequestSchema>;
 
-export const publicConfigSchema = z.strictObject({ registrationEnabled: z.boolean() });
+export const registrationModeSchema = z.enum(['disabled', 'invite', 'open']);
+export const publicConfigSchema = z.strictObject({
+  registrationMode: registrationModeSchema,
+});
 export type PublicConfigDto = z.infer<typeof publicConfigSchema>;
+export type RegistrationMode = z.infer<typeof registrationModeSchema>;

@@ -1,8 +1,9 @@
 import {
   createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository,
-  createInMemorySessionStore, createPostgresAccountRepository, createPostgresDatabase,
-  createPostgresFriendRepository, createPostgresGameStatsRepository, createPostgresRegistrationInvitationRepository,
-  createRedisClient, createRedisSessionStore, migratePostgresDatabase, PostgresPool,
+  createInMemoryInvitationCodeRepository, createInMemorySessionStore, createPostgresAccountRepository,
+  createPostgresDatabase, createPostgresFriendRepository, createPostgresGameStatsRepository,
+  createPostgresInvitationCodeRepository, createPostgresRegistrationInvitationRepository, createRedisClient, createRedisSessionStore,
+  migratePostgresDatabase, PostgresPool,
 } from '@ticktale/persistence';
 import type { ServerConfig, StorageKind } from '../config/env.js';
 import type { Logger } from '../logger.js';
@@ -27,6 +28,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         createInMemoryAccountRepository(),
         createInMemoryFriendRepository(),
         createInMemoryGameStatsRepository(),
+        createInMemoryInvitationCodeRepository(),
         createInMemorySessionStore(),
         { sessionTtlMs: config.sessionTtlMs, now: options.now },
       ),
@@ -53,6 +55,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         createPostgresAccountRepository(db),
         createPostgresFriendRepository(db),
         createPostgresGameStatsRepository(db),
+        createPostgresInvitationCodeRepository(db),
         createInMemorySessionStore(),
         { sessionTtlMs: config.sessionTtlMs, now: options.now, registrationInvitations: createPostgresRegistrationInvitationRepository(db) },
       ),
@@ -90,6 +93,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
       createPostgresAccountRepository(database),
       createPostgresFriendRepository(database),
       createPostgresGameStatsRepository(database),
+      createPostgresInvitationCodeRepository(database),
       createRedisSessionStore(redis, { keyPrefix: config.sessionKeyPrefix }),
       { sessionTtlMs: config.sessionTtlMs, now: options.now, registrationInvitations: createPostgresRegistrationInvitationRepository(database) },
     ),

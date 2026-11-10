@@ -19,6 +19,13 @@ export type {
   RegistrationInvitationService, RegistrationInvitationServiceDeps,
 } from './registration-invitations.js';
 export type { AccountErrorCode } from './errors.js';
+export { INVITATION_CODE_LENGTH, normalizeInvitationCode } from './invitations/invitation-code.js';
+export type { InvitationCode, InvitationCodeKind } from './invitations/invitation-code.js';
+export type { InvitationCodeListOptions, InvitationCodePage, InvitationCodeRepository } from './invitations/ports.js';
+export { createInvitationCodeService } from './invitations/invitation-code-service.js';
+export type {
+  CreateInvitationCodeInput, InvitationCodeListInput, InvitationCodeService, InvitationCodeServiceDeps,
+} from './invitations/invitation-code-service.js';
 export { createAccountAdministrationService } from './administration.js';
 export type {
   AccountAdministrationDeps, AccountAdministrationService, AccountListInput, AdminAccountListPage,

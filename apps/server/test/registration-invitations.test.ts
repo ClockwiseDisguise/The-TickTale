@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import type { AccountId } from '@ticktale/core';
 import type { CreateRegistrationInvitationResponse, RegistrationInvitationDto } from '@ticktale/protocol';
-import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createCaptchaService } from '../src/captcha/captcha-service.js';
 import { createAccountServices } from '../src/composition/services.js';
@@ -32,12 +32,12 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
   }
   const services = createAccountServices(
     repository, createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
-    createInMemorySessionStore(), { sessionTtlMs: 30 * 86_400_000, now },
+    createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 30 * 86_400_000, now },
   );
   const captcha = createCaptchaService({ now });
   const logs: string[] = [];
   const server = createServer(createHttpHandler({
-    registrationEnabled: false, storage: 'memory', cookieName: 'ticktale_session',
+    registrationMode: 'disabled', storage: 'memory', cookieName: 'ticktale_session',
     secureCookies: false, corsOrigins: [], bodyLimitBytes: 16 * 1024,
     avatarBodyLimitBytes: 3 * 1024 * 1024,
     authRateLimit: { max: 1_000, windowMs: 60_000 },
@@ -169,8 +169,8 @@ describe('registration invitation HTTP API', () => {
     expect(malformed.status).toBe(400);
   });
 
-  it('inspects an invitation without consuming it and registers while public registration is disabled', async () => {
-    const server = await startServer();
+  it.each(['disabled', 'invite', 'open'] as const)('inspects without consuming and registers with a link in %s mode', async (registrationMode) => {
+    const server = await startServer({ registrationMode });
     const created = await createInvitation(server);
     for (let count = 0; count < 2; count += 1) {
       const inspection = await request(server, INSPECT_PATH, { method: 'POST', body: { token: created.token } });
@@ -231,7 +231,7 @@ describe('registration invitation HTTP API', () => {
   });
 
   it('validates supplied invitations even when public registration is enabled', async () => {
-    const server = await startServer({ registrationEnabled: true });
+    const server = await startServer({ registrationMode: 'open' });
     const invalid = await register(server, 'invalidinvite', 'A'.repeat(43));
     expect(invalid.status).toBe(400);
     expect(await invalid.json()).toMatchObject({ error: { code: 'registration-invitation-invalid' } });
@@ -265,6 +265,24 @@ describe('registration invitation HTTP API', () => {
     expect(accounts.accounts).toHaveLength(1);
     const page = await (await request(server, ADMIN_PATH, { cookie: server.adminCookie })).json() as { invitations: RegistrationInvitationDto[] };
     expect(page.invitations[0]).toMatchObject({ status: 'used', usedBy: accounts.accounts[0]!.id });
+  });
+
+  it('rejects combined code and link credentials without consuming either invitation or captcha', async () => {
+    const server = await startServer({ registrationMode: 'invite' });
+    const created = await createInvitation(server);
+    const code = await server.services.invitationCodes.create({ kind: 'usage', maxUses: 1 }, 'admin-1' as AccountId);
+    const body = { ...registrationBody(server, 'combined', created.token), invitationCode: code.code };
+    const rejected = await request(server, '/api/auth/register', { method: 'POST', body });
+    expect(rejected.status).toBe(400);
+    expect(await rejected.json()).toMatchObject({ error: { code: 'invalid-request' } });
+    expect(() => server.captcha.consume(body.captchaId, body.captcha)).not.toThrow();
+    expect((await server.services.invitationCodes.list()).invitations[0]?.usedCount).toBe(0);
+    expect((await register(server, 'linkuser', created.token)).status).toBe(201);
+    const codeResponse = await request(server, '/api/auth/register', {
+      method: 'POST', body: { ...registrationBody(server, 'codeuser'), invitationCode: code.code },
+    });
+    expect(codeResponse.status).toBe(201);
+    expect((await server.services.invitationCodes.list()).invitations[0]?.usedCount).toBe(1);
   });
 
   it('applies the authentication rate limit to public invitation inspection', async () => {

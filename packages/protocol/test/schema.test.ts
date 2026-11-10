@@ -35,6 +35,11 @@ describe('account contracts', () => {
     expect(protocol.accountProfileSchema.parse({ ...profile, avatar: avatarUrl })).toEqual({ ...profile, avatar: avatarUrl });
     const challenge = { id: 'captcha-1', image: 'data:image/svg+xml;base64,PHN2Zy8+', expiresAt: 6000 };
     expect(protocol.captchaChallengeSchema.parse(challenge)).toEqual(challenge);
+    expect(protocol.registerRequestSchema.parse({ ...input, invitationCode: 'ABCDEFGHJK' }))
+      .toEqual({ ...input, invitationCode: 'ABCDEFGHJK' });
+    expect(protocol.publicConfigSchema.parse({ registrationMode: 'invite' }))
+      .toEqual({ registrationMode: 'invite' });
+    expect(protocol.publicConfigSchema.safeParse({}).success).toBe(false);
   });
 
   it('rejects forged identity fields and unbounded credentials', () => {
@@ -297,5 +302,27 @@ describe('admin contracts', () => {
     }
     expect(protocol.adminRoomListResponseSchema.parse({ rooms: [adminRoom], total: 1 })).toMatchObject({ total: 1 });
     expect(protocol.adminRoomResponseSchema.parse({ room: adminRoom })).toEqual({ room: adminRoom });
+  });
+
+  it('projects invitation codes with raw counters and strict kinds', () => {
+    const invitation = {
+      id: 'invitation-1', code: 'ABCDEFGHJK', kind: 'usage', maxUses: 5, usedCount: 1,
+      expiresAt: null, createdBy: 'account-1', createdAt: 1000, revokedAt: null,
+    };
+    expect(protocol.invitationCodeSchema.parse(invitation)).toEqual(invitation);
+    expect(protocol.invitationCodeSchema.safeParse({ ...invitation, kind: 'forever' }).success).toBe(false);
+    expect(protocol.invitationCodeSchema.safeParse({ ...invitation, code: 'ABC' }).success).toBe(false);
+    expect(protocol.invitationCodeSchema.safeParse({ ...invitation, usedCount: -1 }).success).toBe(false);
+    expect(protocol.invitationCodeResponseSchema.parse({ invitation })).toEqual({ invitation });
+    expect(protocol.invitationCodeListResponseSchema.parse({ invitations: [invitation], total: 1 })).toMatchObject({ total: 1 });
+
+    expect(protocol.createInvitationCodeRequestSchema.parse({ kind: 'usage', maxUses: 3 }))
+      .toEqual({ kind: 'usage', maxUses: 3 });
+    expect(protocol.createInvitationCodeRequestSchema.parse({ kind: 'time', expiresAt: 9000 }))
+      .toEqual({ kind: 'time', expiresAt: 9000 });
+    expect(protocol.createInvitationCodeRequestSchema.parse({ kind: 'permanent' })).toEqual({ kind: 'permanent' });
+    expect(protocol.createInvitationCodeRequestSchema.safeParse({ kind: 'usage', maxUses: 0 }).success).toBe(false);
+    expect(protocol.createInvitationCodeRequestSchema.safeParse({ kind: 'permanent', admin: true }).success).toBe(false);
+    expect(protocol.invitationCodeListRequestSchema.safeParse({ limit: 101 }).success).toBe(false);
   });
 });

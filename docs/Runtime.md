@@ -47,10 +47,18 @@ pnpm dev
 
 ## 账号与房间
 
-公开注册默认关闭。`GET /api/config` 返回 `{ registrationEnabled }`，Web 据此展示普通注册入口；关闭期间，只有携带有效管理员邀请的注册请求可以通过。需要开放普通注册时，在启动同一服务端之前设置：
+注册策略由 `TICKTALE_REGISTRATION_MODE` 决定，默认 `disabled`：
+
+| 取值 | 行为 |
+| --- | --- |
+| `disabled` | 关闭普通注册，仅有效管理员邀请链接可注册；无链接令牌时 403 |
+| `invite` | 接受有效邀请码或管理员邀请链接；均未提供时 400 |
+| `open` | 可无邀请注册；主动提供的码或链接仍须有效 |
+
+`GET /api/config` 返回 `{ registrationMode }`，Web 据此展示入口与邀请码输入框。启动同一服务端前设置：
 
 ```powershell
-$env:TICKTALE_REGISTRATION_ENABLED = 'true'
+$env:TICKTALE_REGISTRATION_MODE = 'invite'
 pnpm dev
 ```
 
@@ -65,6 +73,10 @@ pnpm dev
 管理员可查看邀请的有效、已使用、已撤销、已过期状态，并撤销尚未使用的邀请。邀请数据与账号使用相同的存储：PGlite/PostgreSQL 保存邀请摘要和使用状态，内存适配器随进程退出丢失；数据库不保存链接令牌原文。PGlite 启动自动迁移，PostgreSQL 按部署的迁移配置更新。
 
 邀请注册与好友的「邀请入房」是两套独立功能。当前不发送邀请邮件，管理员需要自行分享链接。
+
+管理员通过 `POST /api/admin/invitations` 创建邀请码，分三种：`usage`（`maxUses` 次，`1`–`10000`）、`time`（`expiresAt` 毫秒时间戳，须为将来）、`permanent`（永久）。码为 10 位大写字母数字（排除 `I/O/0/1`），创建响应返回明文供复制。`GET /api/admin/invitations?offset&limit` 列出（含 `usedCount`，不返回派生状态），`POST /api/admin/invitations/:id/revoke` 撤销。一次成功注册消耗一次；用户名或邮箱已被占用等失败会归还该次消耗。
+
+邀请码与邀请链接使用不同接口和存储；一次注册只能提交其中一种。链接注册无需再填写邀请码，保留既有邀请码的生成、撤销与次数规则。
 
 登录和开放后的注册均需 `/api/auth/captcha` 发出的图片挑战。验证码不在响应中提供明文，五分钟有效且只能使用一次，错误提交也消耗挑战；注册后重新登录需新验证码。注册不自动登录，也不发送验证邮件。Cookie 是身份依据，浏览器缓存的导航与准备草稿不能授予身份或成员权限；换浏览器登录可能替换旧会话。
 
