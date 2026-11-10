@@ -1,8 +1,8 @@
-import { adminAccountListResponseSchema, adminAccountResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema } from '@ticktale/protocol';
-import type { AdminAccountListRequest, AdminRoomListRequest } from '@ticktale/protocol';
+import { adminAccountListResponseSchema, adminAccountResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema, createRegistrationInvitationResponseSchema, registrationInvitationListResponseSchema, registrationInvitationResponseSchema } from '@ticktale/protocol';
+import type { AdminAccountListRequest, AdminRoomListRequest, RegistrationInvitationListRequest } from '@ticktale/protocol';
 import { http } from '../../shared/network';
 
-function query(input: AdminAccountListRequest | AdminRoomListRequest) {
+function query(input: AdminAccountListRequest | AdminRoomListRequest | RegistrationInvitationListRequest) {
   return new URLSearchParams(Object.entries(input).filter(([, value]) => value !== undefined && value !== '').map(([key, value]) => [key, String(value)])).toString();
 }
 export const listAccounts = async (input: AdminAccountListRequest) => adminAccountListResponseSchema.parse(await http(`/admin/accounts?${query(input)}`));
@@ -11,3 +11,6 @@ export const updateAccountStatus = async (id: string, status: 'active' | 'disabl
 export const updateAccountEmail = async (id: string, email: string) => adminAccountResponseSchema.parse(await http(`/admin/accounts/${encodeURIComponent(id)}/email`, { email }, 'PATCH'));
 export const resetAccountPassword = async (id: string, password: string) => adminAccountResponseSchema.parse(await http(`/admin/accounts/${encodeURIComponent(id)}/reset-password`, { password }));
 export const closeRoom = async (id: string) => adminRoomResponseSchema.parse(await http(`/admin/rooms/${encodeURIComponent(id)}/close`, {}));
+export const listRegistrationInvitations = async (input: RegistrationInvitationListRequest) => registrationInvitationListResponseSchema.parse(await http(`/admin/registration-invitations?${query(input)}`));
+export const createRegistrationInvitation = async () => createRegistrationInvitationResponseSchema.parse(await http('/admin/registration-invitations', {}));
+export const revokeRegistrationInvitation = async (id: string) => registrationInvitationResponseSchema.parse(await http(`/admin/registration-invitations/${encodeURIComponent(id)}`, undefined, 'DELETE'));

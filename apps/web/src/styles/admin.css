@@ -13,6 +13,23 @@
 .admin-status { font-weight: 400; font-size: .8125rem; color: var(--gold); }
 .admin-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-notice { margin-top: 16px; }
+.invitation-toolbar, .invitation-created-heading, .invitation-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.invitation-toolbar h2, .invitation-list-heading h3 { margin: 0; }
+.invitation-toolbar p { margin: 8px 0 0; max-width: 52ch; }
+.invitation-toolbar > .button, .invitation-copy > .button { flex-shrink: 0; }
+.invitation-created { margin-top: 24px; padding: 20px 0; border-block: 1px solid var(--line); }
+.invitation-created-heading > strong { display: inline-flex; align-items: center; gap: 8px; color: var(--gold); }
+.invitation-created > p { margin: 8px 0; }
+.invitation-copy { display: flex; align-items: end; gap: 12px; margin-top: 16px; }
+.invitation-copy > .field { flex: 1; min-width: 0; }
+.invitation-copy input { width: 100%; }
+.invitation-expiry, .invitation-id { font-size: .8125rem; color: var(--subtle); font-weight: 400; overflow-wrap: anywhere; }
+.invitation-list-heading { margin-top: 28px; }
+.invitation-list { margin-top: 0; }
+.invitation-list time, .invitation-expiry time { font-variant-numeric: tabular-nums; }
+.invitation-status { font-size: .875rem; color: var(--subtle); }
+.invitation-status--active { color: var(--gold); }
+.invitation-status--used { color: var(--success); }
 @media (max-width: 600px) {
   .admin-body { padding: 14px; }
   .admin-filters { flex-wrap: wrap; gap: 10px; }
@@ -23,4 +40,7 @@
   .admin-list > li > .button { margin-left: auto; }
   .admin-page .pagination { flex-wrap: wrap; gap: 12px; }
   .admin-page .pagination > div { gap: 8px; }
+  .invitation-toolbar, .invitation-copy { flex-direction: column; align-items: stretch; gap: 12px; }
+  .invitation-toolbar > .button { align-self: flex-start; }
+  .invitation-created-heading { gap: 8px; flex-wrap: wrap; }
 }

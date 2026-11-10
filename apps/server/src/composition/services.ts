@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import {
   createAccountAdministrationService, createAccountService, createFriendsService, createGameStatsService,
-  createPasswordHasher, createSessionService, createSessionTokens,
+  createPasswordHasher, createRegistrationInvitationService, createSessionService, createSessionTokens,
 } from '@ticktale/accounts';
 import type {
   AccountAdministrationService, AccountRepository, AccountService, FriendRepository, FriendsService,
-  GameStatsRepository, GameStatsService, SessionService, SessionStore,
+  GameStatsRepository, GameStatsService, RegistrationInvitationRepository, RegistrationInvitationService, SessionService, SessionStore,
 } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
+import { createInMemoryRegistrationInvitationRepository } from '@ticktale/persistence';
 
 export interface AccountServices {
   readonly accounts: AccountService;
@@ -15,6 +16,7 @@ export interface AccountServices {
   readonly friends: FriendsService;
   readonly gameStats: GameStatsService;
   readonly administration: AccountAdministrationService;
+  readonly registrationInvitations: RegistrationInvitationService;
 }
 
 export interface AccountServiceOptions {
@@ -22,6 +24,7 @@ export interface AccountServiceOptions {
   readonly now?: () => number;
   readonly accountId?: () => AccountId;
   readonly friendRequestId?: () => string;
+  readonly registrationInvitations?: RegistrationInvitationRepository;
 }
 
 /** 账号、会话与好友服务共用同一账号仓库；令牌、摘要与申请 id 策略固定在包内。 */
@@ -34,6 +37,7 @@ export function createAccountServices(
 ): AccountServices {
   const now = options.now ?? Date.now;
   const passwords = createPasswordHasher();
+  const invitationRepository = options.registrationInvitations ?? createInMemoryRegistrationInvitationRepository(repository);
   const sessions = createSessionService({
     accounts: repository,
     store,
@@ -47,6 +51,7 @@ export function createAccountServices(
     passwords,
     now,
     accountId: options.accountId ?? (() => randomUUID() as AccountId),
+    registrationInvitations: invitationRepository,
   });
   const friends = createFriendsService({
     accounts: repository,
@@ -58,5 +63,6 @@ export function createAccountServices(
   const administration = createAccountAdministrationService({
     accounts: repository, friends: friendRepository, passwords, sessions,
   });
-  return { accounts, sessions, friends, gameStats, administration };
+  const registrationInvitations = createRegistrationInvitationService({ accounts: repository, repository: invitationRepository, now });
+  return { accounts, sessions, friends, gameStats, administration, registrationInvitations };
 }

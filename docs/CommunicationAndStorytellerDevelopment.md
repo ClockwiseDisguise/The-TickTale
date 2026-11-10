@@ -23,6 +23,24 @@ Web → HTTP / WebSocket → server application → RoomManager → GameSession 
 
 一个账号容器同时供 HTTP 和 WS 使用。`shutdown()` 负责网关、房间管理器/计时器、HTTP 连接与存储清理，即使某个清理步骤失败也继续尝试其余步骤。存储适配器不改变权限、房间行为或网络协议。
 
+## 邀请注册接口
+
+注册邀请与好友邀请入房独立，契约位于 `packages/protocol/src/rest/registration-invitations.ts`。
+
+| 接口 | 权限及请求 | 返回 |
+| --- | --- | --- |
+| `GET /api/admin/registration-invitations` | 管理员；`offset=0&limit=20`，每页最多 100 条 | `{ invitations, total }` |
+| `POST /api/admin/registration-invitations` | 管理员；严格空对象 `{}` | `201 { invitation, token }` |
+| `DELETE /api/admin/registration-invitations/:id` | 管理员；撤销尚未使用的邀请 | `{ invitation }` |
+| `POST /api/auth/registration-invitations/inspect` | 未登录可用；`{ token }`，沿用认证限流 | `{ expiresAt }`，不核销邀请 |
+| `POST /api/auth/register` | 原注册字段加可选 `invitationToken`；验证码仍必需 | `201` 账号资料，不自动登录 |
+
+管理列表中的邀请包含 `id`、`createdBy`、`createdAt`、`expiresAt`、`usedAt`、`usedBy`、`revokedAt` 与 `status`（`active | used | revoked | expired`）；未发生的使用/撤销时间及使用者为 `null`。只有创建响应返回令牌原文，列表不返回令牌或摘要。邀请的有效期固定 7 天，每个邀请仅能注册一次，客户端不能指定有效期、使用次数或新账号权限。
+
+令牌使用 32 字节随机数的 base64url 编码，数据库保存 SHA-256 摘要。公开检查通过 POST 请求体发送令牌，网页链接置于 hash，不把令牌放进 API URL。公开注册关闭且未携带邀请时仍返回 `403 registration-disabled`；无效、已使用、撤销或过期的邀请统一返回 `400 registration-invitation-invalid`，管理端撤销未知 ID 返回 `404 registration-invitation-not-found`。显式提供无效邀请时，即使公开注册已开启，也不会忽略邀请并降级为普通注册。
+
+注册核销与账号插入由存储原子执行。账号校验失败、用户名/邮箱冲突均不会消耗邀请；并发使用一个邀请只能有一个成功。HTTP 保留同源校验、验证码、限流和管理员鉴权，审计日志不包含邀请令牌。
+
 ## 通道与完成语义
 
 账号使用 `/api/auth/*`、`/api/accounts/me` 与 `GET /api/accounts/:accountId/stats`；`GET /api/config` 提供注册开关。大厅使用 `/api/rooms` 与子路径，好友使用 `/api/friends` 与子路径（申请、计数与邀请）。身份只从 Cookie 推导，不接受客户端声明操作者。注册、登录需一次性验证码，创建/首次加入需房间密钥；具体运行限制见 Runtime。

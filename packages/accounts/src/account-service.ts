@@ -12,6 +12,8 @@ import { accountProfile, publicAccountProfile } from './profile.js';
 import type { AccountProfile, PublicProfileView } from './profile.js';
 import type { SessionService } from './session/session-service.js';
 import type { SessionGrant } from './session/session.js';
+import { invalidRegistrationInvitation, registrationInvitationHash } from './registration-invitations.js';
+import type { RegistrationInvitationRepository } from './registration-invitations.js';
 import { readTime } from './time.js';
 
 export interface RegistrationInput {
@@ -19,6 +21,7 @@ export interface RegistrationInput {
   readonly email: string;
   readonly displayName: string;
   readonly password: string;
+  readonly invitationToken?: string;
 }
 
 export interface LoginInput {
@@ -35,6 +38,7 @@ export interface AccountServiceDeps {
   readonly now: () => number;
   /** 账号 id 在 accounts 边界诞生；宿主可接 randomUUID，不走 core 的游戏 id 端口。 */
   readonly accountId: () => AccountId;
+  readonly registrationInvitations?: RegistrationInvitationRepository;
 }
 
 export interface AccountService {
@@ -71,6 +75,8 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       const email = normalizeEmail(input.email);
       const displayName = normalizeDisplayName(input.displayName);
       validatePassword(input.password);
+      const invitationHash = input.invitationToken === undefined ? undefined : registrationInvitationHash(input.invitationToken);
+      if (invitationHash !== undefined && !deps.registrationInvitations) throw invalidRegistrationInvitation();
       const passwordHash = await deps.passwords.hash(input.password);
       const account: Account = {
         id: deps.accountId(),
@@ -86,7 +92,10 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         createdAt: readTime(deps.now),
       };
       // 不先查重再写：两个注册同时到达时，唯一约束必须守在原子 insert 上。
-      const inserted = await deps.repository.insert(account);
+      const inserted = invitationHash === undefined
+        ? await deps.repository.insert(account)
+        : await deps.registrationInvitations!.redeem(invitationHash, account, account.createdAt);
+      if (inserted === 'invitation-invalid') throw invalidRegistrationInvitation();
       if (inserted === 'username-taken') {
         throw new AccountError('username-taken', 'username is already taken');
       }

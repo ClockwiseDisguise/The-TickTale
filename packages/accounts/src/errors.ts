@@ -6,6 +6,8 @@ export type AccountErrorCode =
   | 'invalid-password'
   | 'username-taken'
   | 'email-taken'
+  | 'registration-invitation-invalid'
+  | 'registration-invitation-not-found'
   | 'invalid-credentials'
   | 'account-unavailable'
   | 'session-conflict'

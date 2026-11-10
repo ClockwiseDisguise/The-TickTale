@@ -24,6 +24,8 @@ pnpm account:role --username admin --role admin
 
 个人主页提供历史对局、收藏和胜率统计；好友与房间成员主页可查看其公开范围内的战绩。
 
+管理员可从「后台管理 → 邀请注册」生成单次邀请链接（7 天有效），在公开注册关闭时邀请新玩家自行注册，也可查看或撤销邀请。邀请不授予管理权限，注册仍需图形验证码；具体流程见 [邀请注册](docs/Runtime.md#邀请注册)。
+
 ```powershell
 pnpm typecheck
 pnpm test

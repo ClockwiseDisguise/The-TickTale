@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { publicError, sameOrigin, type AccountEvent, type Application } from '@ticktale/communication';
 import type {
-  AccountAdministrationService, AccountService, FriendsService, GameStatsService, PublicProfileView, SessionService,
+  AccountAdministrationService, AccountService, FriendsService, GameStatsService, PublicProfileView, RegistrationInvitationService, SessionService,
 } from '@ticktale/accounts';
 import { avatarExtension, projectedPublicProfile } from '@ticktale/accounts';
 import type { AccountId, GameId } from '@ticktale/core';
@@ -18,6 +18,7 @@ import {
   sendFriendRequestSchema, sendFriendRequestResponseSchema, acceptFriendResponseSchema, friendRequestResolvedResponseSchema,
   removeFriendResponseSchema, sendFriendInvitationSchema, friendInvitationResponseSchema, friendInvitationListResponseSchema,
   friendPendingCountResponseSchema, friendInvitationResolvedResponseSchema, acceptFriendInvitationResponseSchema,
+  inspectRegistrationInvitationRequestSchema, inspectRegistrationInvitationResponseSchema,
 } from '@ticktale/protocol';
 import type {
   AccountEventDto, LoginRequest, RegisterRequest, UpdateAvatarRequest, UpdateDisplayNameRequest,
@@ -57,6 +58,7 @@ export interface HttpDependencies extends HttpConfig {
   readonly friends: FriendsService;
   readonly gameStats: GameStatsService;
   readonly administration: AccountAdministrationService;
+  readonly registrationInvitations: RegistrationInvitationService;
   /** 房间运行时未装配时，后台房间接口返回 404。 */
   readonly roomAdministration?: RoomAdministration;
   /** 邀请依附于内存房间；HTTP 宿主没有房间运行时时可以缺省。 */
@@ -157,10 +159,20 @@ async function handle(
       return;
     }
 
-    if (method === 'POST' && path === '/api/auth/register') {
-      if (!deps.registrationEnabled) throw new HttpError(403, 'registration-disabled', 'registration is disabled');
+    if (method === 'POST' && path === '/api/auth/registration-invitations/inspect') {
       guardRateLimit(limiter, req, path);
-      const input = parseBody<RegisterRequest>(registerRequestSchema, await readJsonBody(req, deps.bodyLimitBytes));
+      const input = parseBody(inspectRegistrationInvitationRequestSchema, await readJsonBody(req, deps.bodyLimitBytes));
+      sendJson(res, 200, inspectRegistrationInvitationResponseSchema.parse(await deps.registrationInvitations.inspect(input.token)));
+      return;
+    }
+
+    if (method === 'POST' && path === '/api/auth/register') {
+      guardRateLimit(limiter, req, path);
+      const body = await readJsonBody(req, deps.bodyLimitBytes);
+      // 关闭公开注册时，无邀请仍沿用原错误，并且不消耗验证码；邀请有效性与单次使用由账号用例原子校验。
+      const hasInvitation = !!body && typeof body === 'object' && !Array.isArray(body) && 'invitationToken' in body;
+      if (!deps.registrationEnabled && !hasInvitation) throw new HttpError(403, 'registration-disabled', 'registration is disabled');
+      const input = parseBody<RegisterRequest>(registerRequestSchema, body);
       deps.captcha.consume(input.captchaId, input.captcha);
       const profile = await deps.accounts.register(input);
       sendJson(res, 201, registerResponseSchema.parse(profile));
@@ -284,6 +296,7 @@ async function handle(
           sessions: deps.sessions,
           accounts: deps.accounts,
           administration: deps.administration,
+          registrationInvitations: deps.registrationInvitations,
           roomAdministration: deps.roomAdministration,
           bodyLimitBytes: deps.bodyLimitBytes,
           logger,
@@ -494,7 +507,7 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
   const status = error instanceof HttpError ? error.status
     : ['unauthenticated', 'invalid-credentials', 'account-unavailable', 'session-replaced'].includes(safe.code) ? 401
     : ['forbidden', 'not-member', 'banned', 'registration-disabled'].includes(safe.code) ? 403
-    : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found', 'game-record-not-found'].includes(safe.code) ? 404
+    : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found', 'registration-invitation-not-found', 'game-record-not-found'].includes(safe.code) ? 404
     : ['rate-limited', 'join-cooldown'].includes(safe.code) ? 429
     : ['username-taken', 'email-taken', 'version-conflict', 'game-busy', 'active-room',
       'already-friends', 'not-friends', 'friend-limit-reached', 'friend-request-exists',

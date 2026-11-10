@@ -7,6 +7,7 @@ import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
 import { closeRoom, listAccounts, listRooms, resetAccountPassword, updateAccountEmail, updateAccountStatus } from './remoteTransport';
+import { RegistrationInvitations } from './RegistrationInvitations';
 import '../../styles/admin.css';
 
 const PAGE_SIZE = 20;
@@ -24,7 +25,7 @@ export function AdminPage({ profile, onHome }: { profile: UserProfile; onHome():
   return <AdminWorkspace key={profile.id} profile={profile} onHome={onHome} />;
 }
 function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): void }) {
-  const [tab, setTab] = useState<'accounts' | 'rooms'>('accounts');
+  const [tab, setTab] = useState<'accounts' | 'rooms' | 'invitations'>('accounts');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
@@ -43,6 +44,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   const [notice, setNotice] = useState('');
   const [viewed, setViewed] = useState<AdminAccountDto | null>(null);
   useEffect(() => {
+    if (tab === 'invitations') return;
     let active = true;
     setState({ status: 'loading' });
     const request: Promise<Data> = tab === 'accounts'
@@ -98,9 +100,10 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   const busyText = action?.kind === 'email' ? '正在保存…' : action?.kind === 'password' ? '正在重置…' : '正在处理…';
   return <main className="account-main admin-page">
     <button className="back-link" type="button" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>
-    <div className="profile-heading"><div><h1>后台管理</h1><p className="muted">管理账号资料与状态，以及当前服务器中的房间。</p></div><span className="admin-identity"><Shield size={16} />{profile.displayName}</span></div>
-    <MotionTabs className="profile-tabs" activeKey={tab} label="后台管理模块">{(['accounts', 'rooms'] as const).map(id => <button key={id} type="button" id={`admin-tab-${id}`} role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => { setTab(id); setStatus(''); setOffset(0); setNotice(''); }}>{id === 'accounts' ? '账号管理' : '房间管理'}</button>)}</MotionTabs>
+    <div className="profile-heading"><div><h1>后台管理</h1><p className="muted">管理账号、房间与注册邀请。</p></div><span className="admin-identity"><Shield size={16} />{profile.displayName}</span></div>
+    <MotionTabs className="profile-tabs" activeKey={tab} label="后台管理模块">{(['accounts', 'rooms', 'invitations'] as const).map(id => <button key={id} type="button" id={`admin-tab-${id}`} role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => { setTab(id); setStatus(''); setOffset(0); setNotice(''); }}>{id === 'accounts' ? '账号管理' : id === 'rooms' ? '房间管理' : '邀请注册'}</button>)}</MotionTabs>
     <section className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`}>
+      {tab === 'invitations' ? <RegistrationInvitations /> : <>
       <form className="admin-filters" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setOffset(0); setRevision(value => value + 1); }}>
         {tab === 'accounts' && <Field label="搜索账号"><div className="admin-search"><input type="search" maxLength={64} placeholder="用户名、昵称或邮箱" value={search} onChange={event => setSearch(event.target.value)} /><button type="submit" className="button button--secondary" aria-label="搜索账号"><Search size={17} /></button></div></Field>}
         <Field label="状态筛选"><select value={status} onChange={event => { setStatus(event.target.value); setOffset(0); }}><option value="">全部状态</option>{tab === 'accounts' ? <><option value="active">正常</option><option value="disabled">已停用</option></> : Object.entries(roomStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
@@ -119,6 +122,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
             <button type="button" className={`button ${account.status === 'active' ? 'button--danger' : 'button--secondary'}`} disabled={account.status === 'active' && (account.id === profile.id || account.role === 'admin')} title={account.status === 'active' && account.role === 'admin' ? '不能停用管理员账号' : undefined} onClick={() => confirm({ kind: 'account', account })}>{account.status === 'active' ? '停用账号' : '启用账号'}</button></div>
         </li>) : data.rows.map(room => <li key={room.id}><div className="admin-row-main"><strong>{room.title}<span className="admin-status">{roomStatus[room.status]}</span></strong><span>房间 {room.id} · 房主 {room.hostDisplayName ?? '不可用'} · 说书人 {room.storytellerDisplayName ?? '不可用'}</span><small>{room.occupiedSeats} / {room.seatCount} 座 · {room.memberCount} 位成员 · {room.script?.name ?? '未选剧本'}{room.hasActiveGame ? ' · 对局进行中' : ''}</small></div><button type="button" className="button button--danger" disabled={room.status === 'closed'} onClick={() => confirm({ kind: 'room', room })}>{room.status === 'closed' ? '已关闭' : '解散房间'}</button></li>)}</ul>}
         <nav className="pagination" aria-label="管理列表分页"><span>共 {data.total} 项{data.total > 0 ? ` · ${offset + 1}–${Math.min(offset + PAGE_SIZE, data.total)}` : ''}</span><div><button type="button" className="button button--ghost" disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - PAGE_SIZE))}>上一页</button><button type="button" className="button button--ghost" disabled={offset + PAGE_SIZE >= data.total} onClick={() => setOffset(value => value + PAGE_SIZE)}>下一页</button></div></nav></>}
+      </>}
     </section>
     {action && <Modal title={modalTitle} dismissible={!busy} onClose={() => setAction(null)} footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setAction(null)}>取消</button><button type="button" className={action.kind === 'email' || action.kind === 'password' ? 'button button--primary' : 'button button--danger'} disabled={busy} onClick={() => void execute()}>{busy ? busyText : confirmText}</button></>}>
       {action.kind === 'email' ? <>

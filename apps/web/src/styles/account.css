@@ -270,3 +270,7 @@
   .verification-page { padding: 18px 0; }
 }
 @media (prefers-reduced-motion: reduce) { .spin, .account-skeleton > span { animation: none; } }
+.auth-invitation { --success: #256344; margin-bottom: 20px; font-size: .875rem; line-height: 1.7; }
+.auth-invitation > p { margin: 0; }
+.auth-invitation > p[role="status"] { display: flex; align-items: center; gap: 8px; }
+.auth-invitation > .button { margin-top: 12px; }

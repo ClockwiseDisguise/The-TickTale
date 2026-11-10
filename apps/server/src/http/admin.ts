@@ -1,11 +1,13 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { AccountAdministrationService, AccountService } from '@ticktale/accounts';
+import type { AccountAdministrationService, AccountService, RegistrationInvitationService } from '@ticktale/accounts';
 import type { AccountId, RoomId } from '@ticktale/core';
 import type { RoomAdministration } from '@ticktale/room';
 import {
   adminAccountListRequestSchema, adminAccountListResponseSchema, adminAccountResponseSchema,
   adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
   resetAccountPasswordRequestSchema, updateAccountEmailRequestSchema, updateAccountStatusRequestSchema,
+  createRegistrationInvitationRequestSchema, createRegistrationInvitationResponseSchema,
+  registrationInvitationListRequestSchema, registrationInvitationListResponseSchema, registrationInvitationResponseSchema,
 } from '@ticktale/protocol';
 import type {
   AdminAccountListRequest, AdminRoomListRequest, ResetAccountPasswordRequest,
@@ -21,6 +23,7 @@ import type { RateLimiter } from './rate-limit.js';
 export interface AdminHttpDeps extends SessionAuthDeps {
   readonly accounts: AccountService;
   readonly administration: AccountAdministrationService;
+  readonly registrationInvitations: RegistrationInvitationService;
   readonly roomAdministration?: RoomAdministration;
   readonly bodyLimitBytes: number;
   readonly logger?: Logger;
@@ -30,6 +33,7 @@ const ACCOUNT_ACTIONS = /^\/api\/admin\/accounts\/([^/]+)\/status$/;
 const ACCOUNT_EMAIL = /^\/api\/admin\/accounts\/([^/]+)\/email$/;
 const ACCOUNT_PASSWORD_RESET = /^\/api\/admin\/accounts\/([^/]+)\/reset-password$/;
 const ROOM_ACTIONS = /^\/api\/admin\/rooms\/([^/]+)\/close$/;
+const REGISTRATION_INVITATION = /^\/api\/admin\/registration-invitations\/([^/]+)$/;
 
 /** 返回 true 表示已处理；false 交给宿主继续匹配并最终 404。 */
 export async function handleAdminRoutes(args: {
@@ -42,6 +46,32 @@ export async function handleAdminRoutes(args: {
   readonly limiter: RateLimiter;
 }): Promise<boolean> {
   const { req, res, method, path, url, deps, limiter } = args;
+
+  if (path === '/api/admin/registration-invitations' && (method === 'GET' || method === 'POST')) {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    if (method === 'GET') {
+      const input = parseBody(registrationInvitationListRequestSchema, queryObject(url, ['offset', 'limit']));
+      sendJson(res, 200, registrationInvitationListResponseSchema.parse(await deps.registrationInvitations.list(input)));
+    } else {
+      parseBody(createRegistrationInvitationRequestSchema, await readJsonBody(req, deps.bodyLimitBytes));
+      const created = await deps.registrationInvitations.create(actor.id);
+      logAction(deps.logger, actor.id, 'registration-invitation.create', created.invitation.id);
+      sendJson(res, 201, createRegistrationInvitationResponseSchema.parse(created));
+    }
+    return true;
+  }
+
+  const registrationInvitationMatch = REGISTRATION_INVITATION.exec(path);
+  if (registrationInvitationMatch && method === 'DELETE') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const invitationId = pathIdentifier(registrationInvitationMatch[1]!);
+    const invitation = await deps.registrationInvitations.revoke(invitationId);
+    logAction(deps.logger, actor.id, 'registration-invitation.revoke', invitationId);
+    sendJson(res, 200, registrationInvitationResponseSchema.parse({ invitation }));
+    return true;
+  }
 
   if (method === 'GET' && path === '/api/admin/accounts') {
     const actor = await requireAdmin(req, deps);
