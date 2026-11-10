@@ -381,22 +381,26 @@ packages/accounts/
 │  ├─ profile.ts
 │  ├─ account-service.ts
 │  ├─ auth/
-│  │  ├─ password.ts               # Argon2id
-│  │  ├─ oauth.ts                  # 规划：第三方身份接入
-│  │  └─ token.ts                  # 已实现：不透明会话令牌及 SHA-256 摘要
+│  │  ├─ password.ts                # Argon2id
+│  │  ├─ oauth.ts                   # 规划：第三方身份接入
+│  │  └─ token.ts                   # 已实现：不透明会话令牌及 SHA-256 摘要
+│  ├─ invitations/
+│  │  ├─ invitation-code-service.ts # 处理邀请码
+│  │  ├─ invitation-code.ts         # 定义和规范化邀请码
+│  │  ├─ ports.ts          
 │  ├─ session/
-│  │  ├─ session.ts               # SessionRecord / SessionGrant
+│  │  ├─ session.ts                 # SessionRecord / SessionGrant
 │  │  └─ session-service.ts
 │  ├─ policies/
 │  │  ├─ registration.ts
-│  │  ├─ email.ts                  # 邮箱格式、转小写与主流域名白名单
+│  │  ├─ email.ts                   # 邮箱格式、转小写与主流域名白名单
 │  │  ├─ display-name.ts
-│  │  ├─ avatar.ts                 # 头像 Data URL 类型、2MB 上限与文件头校验
-│  │  └─ account-status.ts         # 规划：更细的状态策略；当前 active / disabled
+│  │  ├─ avatar.ts                  # 头像 Data URL 类型、2MB 上限与文件头校验
+│  │  └─ account-status.ts          # 规划：更细的状态策略；当前 active / disabled
 │  ├─ stats/
-│  │  └─ game-stats.ts             # 终局战绩端口、引用保留、累计计数与对局视图
-│  ├─ ports.ts                     # AccountRepository、SessionStore 等
-│  ├─ time.ts                      # 注入时钟的毫秒值校验
+│  │  └─ game-stats.ts              # 终局战绩端口、引用保留、累计计数与对局视图
+│  ├─ ports.ts                      # AccountRepository、SessionStore 等
+│  ├─ time.ts                       # 注入时钟的毫秒值校验
 │  └─ errors.ts
 └─ test/
    ├─ auth.test.ts
@@ -415,7 +419,7 @@ packages/accounts/
 - **注册与登录**：`createAccountService` 提供 `register` / `login` / `getProfile` / `updateDisplayName` / `updateAvatar`。注册后返回资料，不自动登录；登录才创建新会话。用户名修剪、转小写，限 3–32 位 ASCII 字母/数字/下划线且首位为字母；先校验字符集再转小写，拒绝 Unicode 近形字。邮箱修剪、转小写，限 254 字符且本地部分不超过 64 字符；先按原文匹配 ASCII 地址格式再转小写，域名白名单只放行国内外主流服务商（gmail、outlook/hotmail/live、icloud/me、yahoo、proton.me、qq/foxmail、163/126/yeah.net、sina、sohu、139、189.cn、aliyun）。邮箱唯一但暂不参与登录。昵称支持中文，NFC 规范化后限 1–24 个码点，拒绝控制字符。头像只接受 JPG / PNG / GIF / WebP 的标准 base64 Data URL，解码后不超过 2MB，声明类型必须与文件头一致，存储规范化后的字符串。密码原文保留（包括空格），注册限 8–128 个码点；已有账号登录不重新套用注册的最小长度。
 - **密码**：`createPasswordHasher` 使用 Argon2id（v19、19 MiB、2 次迭代、并行度 1），随机盐交给库生成。查无用户名仍做一次密码散列；未知用户名、错误密码、账号停用统一为 `invalid-credentials`。损坏摘要、数据库不可用等基础设施错误原样上抛，不当作用户输错密码。
 - **会话**：`createSessionService` 提供 `create` / `resolve` / `revoke`。令牌用 32 字节密码学随机数生成，存储只持有 SHA-256 摘要；默认七天绝对过期，宿主可配置，读取不续期。到达过期时间即失效；读取存储结束后再检查时钟，I/O 跨过到期边界也不放行。退出只撤销当前令牌且幂等。每次解析都重读账号，账号停用/删除则当前会话失效并清理。
-- **管理**：`createAccountAdministrationService` 提供 `disable(accountId)` / `disableByUsername` / `enable` / `setRoleByUsername` / `list` / `updateEmail` / `resetPassword`，先把账号置为 disabled 时还会删除其收发双向的待处理好友申请；重复调用幂等，账号不存在抛 `account-not-found`。角色为 `user | admin`，注册默认 `user`，只能由运维命令 `pnpm account:role` 修改；`SessionService.resolve` 每次重读账号，角色变更在下一次请求生效。账号列表按 `createdAt DESC, id ASC` 分页，支持用户名/邮箱前缀与昵称包含筛选。`disable` 由 `pnpm account:disable` 与管理员 HTTP 接口共同调用；好友关系保留，仍按 `FriendList` 的既有口径计入 `total`。计数端点 `countIncomingRequests` 与申请列表共用同一可见性判断，停用账号不再产生红点。
+- **管理**：`createAccountAdministrationService` 提供 `disable(accountId)` / `disableByUsername` / `enable` / `setRoleByUsername` / `list` / `updateEmail` / `resetPassword`，先把账号置为 disabled 时还会删除其收发双向的待处理好友申请；重复调用幂等，账号不存在抛 `account-not-found`。角色为 `user | admin`，注册默认 `user`，只能由运维命令 `pnpm account:role` 修改；`SessionService.resolve` 每次重读账号，角色变更在下一次请求生效。账号列表按 `createdAt DESC, id ASC` 分页，支持用户名/邮箱前缀与昵称包含筛选。`disable` 由 `pnpm account:disable` 与管理员 HTTP 接口共同调用；好友关系保留，仍按 `FriendList` 的既有口径计入 `total`。计数端点 `countIncomingRequests` 与申请列表共用同一可见性判断，停用账号不再产生红点。管理员可创建用于注册的邀请码。
 - **战绩**：`createGameStatsService` 提供 `recordGame` / `getStats` / `getHistory` / `setFavorite`。`GameStatsRepository` 按 `(accountId, gameId)` 幂等写入每名入座玩家的真实角色、终局阵营与胜负；每个账号只保留最近 20 条引用，收藏可额外留在窗口外；收藏最多 20 条（满额由服务层映射为 `favorite-limit-reached`），引用归零的共享对局记录由仓库删除。累计统计与对局引用分离：`account_stats` / `account_role_stats` 保存不会因窗口裁剪而回退的场次与胜场，服务层负责空维度补 0 与 `byRole` 排序，对外只返回 `games` / `wins` 计数。`AccountService.getPublicProfile` 按账号 id 返回主页视图，统计与对局列表接口共用可见性判断。
 - **原子写入契约**：`AccountRepository.insert` 必须原子保证规范化用户名与邮箱唯一，冲突返回 `'username-taken'` / `'email-taken'`（两者同时冲突优先报用户名）、撞 id 或存储失败抛错；不能用先查再写代替唯一约束。`updateDisplayName` / `updateAvatar` / `updateRecordsVisibility` 只更新 active 账号的对应字段，`disable` 只改状态且幂等；都不能整条覆盖，以免抹掉并发的资料或状态变更。`FriendRepository.deleteRequestsFor` 必须在同一次写入中删除该账号收发的全部待处理申请。`SessionStore.insert` 原子判重摘要，重复不得覆盖旧会话。读写值均是快照，具体数据库/Redis 实现在 `persistence`。
 
@@ -658,7 +662,7 @@ apps/server/
 
 **统一组合根（已实现）**：`apps/server` 装配现有领域能力，不重新实现账号规则。默认 `TICKTALE_STORAGE=pglite` 使用仓库 `.data/ticktale` 持久账号目录；不设置或留空目录仍使用该默认值，会话在内存，启动自动迁移。显式 `memory` 为临时账号/会话适配器；`database` 使用 PostgreSQL 账号仓库与 Redis 会话存储，并要求 `DATABASE_URL` 和 `REDIS_URL`，仅在 `TICKTALE_MIGRATE_ON_START=true` 时启动迁移。所有选择都由同一 HTTP/WS 服务使用；房间、准备、进行中对局、待决策和日志均不跨服务进程重启保留，已结束对局的胜率战绩随账号存储持久化。账号 CLI、环境变量加载和本地数据库独占要求见 Runtime。
 
-- **路由**：`GET /api/config` 返回注册开关（默认关闭）；`GET /api/auth/captcha`（返回 `{ id, image, expiresAt }`，`image` 为服务端生成的 SVG Data URL）、`POST /api/auth/register`（字段为 username / email / displayName / password / captchaId / captcha）、`POST /api/auth/login`（username / password / captchaId / captcha）、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`POST /api/accounts/me/avatar`、`PATCH /api/accounts/me/records-visibility`（请求体 `{ recordsVisibility: 'public' | 'friends' | 'private' }`）、`GET /api/accounts/:accountId/stats`（按账号 id 返回累计战绩计数，需登录；按目标的可见范围判定，`friends` 需双方好友关系，`private` 对他人返回 `403`，本人始终可读）、`GET /api/accounts/:accountId/games`（最近 20 条与收藏，沿用同一可见性门禁）、`PUT` / `DELETE /api/accounts/me/games/:gameId/favorite`（收藏切换，第 21 条收藏返回 `409 favorite-limit-reached`）、`GET /api/health`；好友使用 `/api/friends` 与子路径（搜索、申请列表、与列表同口径的计数、邀请），契约见[通信指南](./CommunicationAndStorytellerDevelopment.md#好友接口与账号级事件)。管理员接口为 `GET /api/admin/accounts`、`PATCH /api/admin/accounts/:id/status`、`GET /api/admin/rooms`、`POST /api/admin/rooms/:id/close`，要求会话账号 `role=admin`，按账号限流（`TICKTALE_ADMIN_RATE_LIMIT`，默认 60/分钟）；`GET /api/admin/rooms` 只列出仓库中仍存在的房间（已解散房间不再出现），`POST .../close` 为跳过房主与会话检查的强制解散：按版本 CAS 删除记录、放弃未决决策，成功响应返回一份 `closed` 投影，重复关闭或房号不存在返回 404 `room-not-found`。操作者身份只来自会话，管理投影不含密码摘要或房间密钥摘要；此外，管理员可修改密码和邮箱。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。头像接口接收 `{ avatar: Data URL }`，使用独立的 `TICKTALE_AVATAR_BODY_LIMIT_BYTES`（默认 3MB）并在认证后限流；解码后的 2MB 上限由 accounts 裁定。
+- **路由**：`GET /api/config` 返回注册开关；`GET /api/auth/captcha`（返回 `{ id, image, expiresAt }`，`image` 为服务端生成的 SVG Data URL）、`POST /api/auth/register`（字段为 username / email / displayName / password / captchaId / captcha）、`POST /api/auth/login`（username / password / captchaId / captcha）、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`POST /api/accounts/me/avatar`、`PATCH /api/accounts/me/records-visibility`（请求体 `{ recordsVisibility: 'public' | 'friends' | 'private' }`）、`GET /api/accounts/:accountId/stats`（按账号 id 返回累计战绩计数，需登录；按目标的可见范围判定，`friends` 需双方好友关系，`private` 对他人返回 `403`，本人始终可读）、`GET /api/accounts/:accountId/games`（最近 20 条与收藏，沿用同一可见性门禁）、`PUT` / `DELETE /api/accounts/me/games/:gameId/favorite`（收藏切换，第 21 条收藏返回 `409 favorite-limit-reached`）、`GET /api/health`；好友使用 `/api/friends` 与子路径（搜索、申请列表、与列表同口径的计数、邀请），契约见[通信指南](./CommunicationAndStorytellerDevelopment.md#好友接口与账号级事件)。管理员接口为 `GET /api/admin/accounts`、`PATCH /api/admin/accounts/:id/status`、`GET /api/admin/rooms`、`POST /api/admin/rooms/:id/close`，要求会话账号 `role=admin`，按账号限流（`TICKTALE_ADMIN_RATE_LIMIT`，默认 60/分钟）；`GET /api/admin/rooms` 只列出仓库中仍存在的房间（已解散房间不再出现），`POST .../close` 为跳过房主与会话检查的强制解散：按版本 CAS 删除记录、放弃未决决策，成功响应返回一份 `closed` 投影，重复关闭或房号不存在返回 404 `room-not-found`。操作者身份只来自会话，管理投影不含密码摘要或房间密钥摘要；此外，管理员可修改密码和邮箱。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。头像接口接收 `{ avatar: Data URL }`，使用独立的 `TICKTALE_AVATAR_BODY_LIMIT_BYTES`（默认 3MB）并在认证后限流；解码后的 2MB 上限由 accounts 裁定。
 - **会话**：登录令牌只写 HttpOnly / SameSite=Lax Cookie（`TICKTALE_SECURE_COOKIES=true` 时加 Secure），JSON 只返回 profile 与 expiresAt；登出按当前令牌撤销并清 Cookie，重复登出幂等。账号 id 只来自会话解析，不接受客户端传入。
 - **验证码**：`src/captcha/captcha-service.ts` 在进程内存签发 5 位、不区分大小写、5 分钟有效的一次性挑战，错误答案同样消耗挑战；`captcha-image.ts` 把明文渲染成 SVG Data URL，响应只返回挑战 id、图片与过期时间。登录/注册在校验账号之前消费挑战，失败返回 `captcha-invalid` / `captcha-expired`。挑战不落库，多实例部署需改为共享存储。
 - **宿主边界**：JSON 请求体上限、验证码签发与登录/注册的每 IP 固定窗口限流（单进程内存计数，多实例需网关或 Redis 全局限流）、精确 Origin 白名单 CORS（允许携带 Cookie），以及 `nosniff` / `no-referrer` / `no-store` 响应头。领域错误按 `AccountError.code` 映射为协议稳定错误码；未知异常只回 `internal-error`，不泄漏 SQL、堆栈或凭据。

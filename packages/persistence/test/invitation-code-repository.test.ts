@@ -1,0 +1,54 @@
+import type { AccountId } from '@ticktale/core';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPostgresInvitationCodeRepository } from '../src/index.js';
+import { createPgliteTestDatabase } from '../src/testing/index.js';
+
+describe('PostgreSQL invitation code repository', () => {
+  let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
+  beforeAll(async () => { database = await createPgliteTestDatabase(); }, 30_000);
+  beforeEach(async () => { await database.client.exec('TRUNCATE TABLE invitation_codes'); });
+  afterAll(async () => { await database?.client.close(); });
+
+  it('atomically consumes at most the configured number of uses', async () => {
+    const repository = createPostgresInvitationCodeRepository(database.db);
+    expect(await repository.insert({
+      id: 'invitation-1', code: 'ABCDEFGHJK', kind: 'usage', maxUses: 3, usedCount: 0,
+      expiresAt: null, createdBy: 'admin-1' as AccountId, createdAt: 1_000, revokedAt: null,
+    })).toBe(true);
+    expect(await repository.insert({
+      id: 'invitation-2', code: 'ABCDEFGHJK', kind: 'permanent', maxUses: null, usedCount: 0,
+      expiresAt: null, createdBy: 'admin-1' as AccountId, createdAt: 1_000, revokedAt: null,
+    })).toBe(false);
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => repository.consume('ABCDEFGHJK', 1_000)),
+    );
+    expect(results.filter(Boolean)).toHaveLength(3);
+    expect((await repository.list({ offset: 0, limit: 10 })).invitations[0]?.usedCount).toBe(3);
+    expect(await repository.consume('ABCDEFGHJK', 1_000)).toBeUndefined();
+  });
+
+  it('rejects expired and revoked codes and rolls back released uses', async () => {
+    const repository = createPostgresInvitationCodeRepository(database.db);
+    await repository.insert({
+      id: 'timed', code: 'ABCDEFGHJK', kind: 'time', maxUses: null, usedCount: 0,
+      expiresAt: 2_000, createdBy: 'admin-1' as AccountId, createdAt: 1_000, revokedAt: null,
+    });
+    await repository.insert({
+      id: 'usage', code: 'BCDEFGHJKM', kind: 'usage', maxUses: 2, usedCount: 0,
+      expiresAt: null, createdBy: 'admin-1' as AccountId, createdAt: 1_000, revokedAt: null,
+    });
+
+    expect(await repository.consume('ABCDEFGHJK', 2_000)).toBeUndefined();
+    expect((await repository.consume('ABCDEFGHJK', 1_999))?.usedCount).toBe(1);
+
+    expect((await repository.consume('BCDEFGHJKM', 1_000))?.usedCount).toBe(1);
+    await repository.release('BCDEFGHJKM');
+    expect((await repository.consume('BCDEFGHJKM', 1_000))?.usedCount).toBe(1);
+
+    expect((await repository.revoke('usage', 3_000))?.revokedAt).toBe(3_000);
+    expect(await repository.consume('BCDEFGHJKM', 3_001)).toBeUndefined();
+    expect((await repository.revoke('usage', 4_000))?.revokedAt).toBe(3_000);
+    expect(await repository.revoke('missing', 4_000)).toBeUndefined();
+  });
+});

@@ -1,8 +1,10 @@
 import { fileURLToPath } from 'node:url';
 export type StorageKind = 'memory' | 'pglite' | 'database';
+/** disabled 禁止注册；invite 仅接受有效邀请码；open 允许无邀请码注册。 */
+export type RegistrationMode = 'disabled' | 'invite' | 'open';
 
 interface BaseServerConfig {
-  readonly registrationEnabled: boolean;
+  readonly registrationMode: RegistrationMode;
   readonly host: string;
   readonly port: number;
   readonly sessionTtlMs: number;
@@ -50,7 +52,7 @@ const MAX_SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 export function readServerConfig(env: Env = process.env): ServerConfig {
   const storage = readStorage(env);
   const base: BaseServerConfig = {
-    registrationEnabled: readBoolean(env, 'TICKTALE_REGISTRATION_ENABLED', false),
+    registrationMode: readRegistrationMode(env),
     host: readText(env, 'HOST') ?? '127.0.0.1',
     port: readInteger(env, 'PORT', 8787, 1, 65535),
     sessionTtlMs: readInteger(env, 'TICKTALE_SESSION_TTL_MS', DEFAULT_SESSION_TTL_MS, 1, MAX_SESSION_TTL_MS),
@@ -95,6 +97,14 @@ function readStorage(env: Env): StorageKind {
   const value = readText(env, 'TICKTALE_STORAGE') ?? 'pglite';
   if (value !== 'memory' && value !== 'pglite' && value !== 'database') {
     throw new ConfigurationError('TICKTALE_STORAGE must be "memory", "pglite" or "database"');
+  }
+  return value;
+}
+
+function readRegistrationMode(env: Env): RegistrationMode {
+  const value = readText(env, 'TICKTALE_REGISTRATION_MODE') ?? 'disabled';
+  if (value !== 'disabled' && value !== 'invite' && value !== 'open') {
+    throw new ConfigurationError('TICKTALE_REGISTRATION_MODE must be "disabled", "invite" or "open"');
   }
   return value;
 }

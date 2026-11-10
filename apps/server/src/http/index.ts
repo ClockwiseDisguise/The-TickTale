@@ -2,7 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { publicError, sameOrigin, type AccountEvent, type Application } from '@ticktale/communication';
 import type {
-  AccountAdministrationService, AccountService, FriendsService, GameStatsService, PublicProfileView, SessionService,
+  AccountAdministrationService, AccountService, FriendsService, GameStatsService, InvitationCodeService,
+  PublicProfileView, SessionService,
 } from '@ticktale/accounts';
 import { avatarExtension, projectedPublicProfile } from '@ticktale/accounts';
 import type { AccountId, GameId } from '@ticktale/core';
@@ -25,7 +26,7 @@ import type {
 } from '@ticktale/protocol';
 import type { CaptchaService } from '../captcha/captcha-service.js';
 import { renderCaptchaImage } from '../captcha/captcha-image.js';
-import type { StorageKind } from '../config/env.js';
+import type { RegistrationMode, StorageKind } from '../config/env.js';
 import type { FriendInvitationService } from '../application/services/friend-invitations.js';
 import { consoleLogger } from '../logger.js';
 import type { Logger } from '../logger.js';
@@ -38,7 +39,7 @@ import { createRateLimiter } from './rate-limit.js';
 import type { RateLimiter } from './rate-limit.js';
 
 export interface HttpConfig {
-  readonly registrationEnabled: boolean;
+  readonly registrationMode: RegistrationMode;
   readonly storage: StorageKind;
   readonly cookieName: string;
   readonly secureCookies: boolean;
@@ -57,6 +58,7 @@ export interface HttpDependencies extends HttpConfig {
   readonly friends: FriendsService;
   readonly gameStats: GameStatsService;
   readonly administration: AccountAdministrationService;
+  readonly invitationCodes: InvitationCodeService;
   /** 房间运行时未装配时，后台房间接口返回 404。 */
   readonly roomAdministration?: RoomAdministration;
   /** 邀请依附于内存房间；HTTP 宿主没有房间运行时时可以缺省。 */
@@ -114,7 +116,12 @@ async function handle(
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
     if (method !== 'GET' && !sameOrigin(req, deps.corsOrigins)) throw new HttpError(403, 'forbidden', 'origin is not allowed');
-    if (method === 'GET' && path === '/api/config') { sendJson(res, 200, publicConfigSchema.parse({ registrationEnabled: deps.registrationEnabled })); return; }
+    if (method === 'GET' && path === '/api/config') {
+      sendJson(res, 200, publicConfigSchema.parse({
+        registrationMode: deps.registrationMode,
+      }));
+      return;
+    }
 
     if (method === 'GET' && path === '/api/health') {
       sendJson(res, 200, { ok: true, storage: deps.storage });
@@ -158,9 +165,12 @@ async function handle(
     }
 
     if (method === 'POST' && path === '/api/auth/register') {
-      if (!deps.registrationEnabled) throw new HttpError(403, 'registration-disabled', 'registration is disabled');
+      if (deps.registrationMode === 'disabled') throw new HttpError(403, 'registration-disabled', 'registration is disabled');
       guardRateLimit(limiter, req, path);
       const input = parseBody<RegisterRequest>(registerRequestSchema, await readJsonBody(req, deps.bodyLimitBytes));
+      if (deps.registrationMode === 'invite' && input.invitationCode === undefined) {
+        throw new HttpError(400, 'invitation-required', 'an invitation code is required');
+      }
       deps.captcha.consume(input.captchaId, input.captcha);
       const profile = await deps.accounts.register(input);
       sendJson(res, 201, registerResponseSchema.parse(profile));
@@ -284,6 +294,7 @@ async function handle(
           sessions: deps.sessions,
           accounts: deps.accounts,
           administration: deps.administration,
+          invitationCodes: deps.invitationCodes,
           roomAdministration: deps.roomAdministration,
           bodyLimitBytes: deps.bodyLimitBytes,
           logger,

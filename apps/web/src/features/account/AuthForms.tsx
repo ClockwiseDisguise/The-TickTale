@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, InputHTMLAttributes, ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import type { RegistrationMode } from '@ticktale/protocol';
 import { Field } from '../../shared/ui';
 import { takeAuthNotice } from '../../shared/authNotice';
 import type { UserProfile } from '../../shared/types';
@@ -45,20 +46,25 @@ export function AuthForm({ registration, onLogin, onNavigate, notify }: {
   registration: boolean; onLogin: (profile: UserProfile) => void;
   onNavigate: (page: AccountPage) => void; notify: Notify;
 }) {
-  const [values, setValues] = useState({ username: '', email: '', displayName: '', password: '', confirmation: '', captcha: '' });
+  const [values, setValues] = useState({ username: '', email: '', displayName: '', password: '', confirmation: '', invitationCode: '', captcha: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(takeAuthNotice);
   const [challenge, setChallenge] = useState<Captcha | null>(null);
-  const [registrationEnabled, setRegistrationEnabled] = useState(false);
+  const [registrationMode, setRegistrationMode] = useState<RegistrationMode>('disabled');
   async function refreshCaptcha() { try { setChallenge(await getCaptcha()); setValues(v => ({ ...v, captcha: '' })); } catch (error) { setError(error instanceof Error ? error.message : '验证码加载失败，请重试'); } }
-  useEffect(() => { void refreshCaptcha(); void getCapabilities().then(config => setRegistrationEnabled(config.registrationEnabled)).catch(() => setRegistrationEnabled(false)); }, []);
-  const valid = !!challenge && !!values.captcha.trim() && (!registration || registrationEnabled) && !!values.username.trim() && !!values.password && (!registration || (!!values.email.trim() && !!values.displayName.trim() && [...values.password].length >= 8 && values.password === values.confirmation));
+  useEffect(() => { void refreshCaptcha(); void getCapabilities().then(config => setRegistrationMode(config.registrationMode)).catch(() => setRegistrationMode('disabled')); }, []);
+  const registrationOpen = registrationMode !== 'disabled';
+  const invitationRequired = registrationMode === 'invite';
+  const valid = !!challenge && !!values.captcha.trim() && (!registration || registrationOpen) && !!values.username.trim() && !!values.password && (!registration || (!!values.email.trim() && !!values.displayName.trim() && [...values.password].length >= 8 && values.password === values.confirmation && (!invitationRequired || !!values.invitationCode.trim())));
   const change = (field: keyof typeof values, value: string) => { setValues(current => ({ ...current, [field]: value })); setError(''); };
   async function authenticate(username: string, password: string, registering = false) {
     if (busy) return;
     setBusy(true); setError('');
     try {
-      const profile = registering ? await remoteRegister({ username: username.trim(), email: values.email.trim(), displayName: values.displayName.trim(), password, captchaId: challenge!.id, captcha: values.captcha }) : await remoteLogin(username, password, challenge!.id, values.captcha);
+      const invitationCode = values.invitationCode.trim();
+      const profile = registering
+        ? await remoteRegister({ username: username.trim(), email: values.email.trim(), displayName: values.displayName.trim(), password, captchaId: challenge!.id, captcha: values.captcha, ...(invitationCode ? { invitationCode } : {}) })
+        : await remoteLogin(username, password, challenge!.id, values.captcha);
       if (registering) { notify('账号已创建，请使用新的验证码登录', 'success'); onNavigate('login'); } else onLogin(profile);
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : '无法连接服务器，请稍后重试';
@@ -70,7 +76,7 @@ export function AuthForm({ registration, onLogin, onNavigate, notify }: {
     {registration && <button className="back-link" type="button" onClick={() => onNavigate('login')}><ArrowLeft size={16} />返回登录</button>}
     <h2 className="auth-title">{registration ? '写下你的名字' : '欢迎回到钟楼'}</h2>
     <p className="auth-subtitle">{registration ? '每一段传说，都需要一个新的名字。' : '入座之前，先让小镇记住你。'}</p>
-    {!registrationEnabled && <p className="auth-privacy">注册暂未开放，请联系管理员创建账号。</p>}
+    {!registrationOpen && <p className="auth-privacy">注册暂未开放，请联系管理员创建账号。</p>}
     <form onSubmit={submit} className="form-grid auth-form" noValidate>
       {registration ? <div className="auth-form-pair">
         <Field label="用户名" hint="注册后不可修改"><input name="username" autoComplete="username" value={values.username} placeholder="输入用户名" maxLength={32} onChange={event => change('username', event.target.value)} /></Field>
@@ -79,11 +85,12 @@ export function AuthForm({ registration, onLogin, onNavigate, notify }: {
       {registration && <Field label="昵称"><input name="displayName" autoComplete="nickname" value={values.displayName} placeholder="希望大家如何称呼你" maxLength={24} onChange={event => change('displayName', event.target.value)} /></Field>}
       <Field label="密码" hint={registration ? '8–128 位字符' : undefined}><PasswordInput name="password" autoComplete={registration ? 'new-password' : 'current-password'} value={values.password} placeholder={registration ? '设置登录密码' : '输入密码'} onChange={event => change('password', event.target.value)} /></Field>
       {registration && <Field label="确认密码" error={values.confirmation && values.password !== values.confirmation ? '两次输入的密码不一致' : undefined}><PasswordInput name="confirmation" autoComplete="new-password" value={values.confirmation} placeholder="再次输入密码" onChange={event => change('confirmation', event.target.value)} /></Field>}
+      {registration && invitationRequired && <Field label="邀请码" hint="本站仅限管理员邀请注册"><input name="invitationCode" autoComplete="off" value={values.invitationCode} placeholder="输入邀请码" maxLength={64} onChange={event => change('invitationCode', event.target.value)} /></Field>}
       <Field label="验证码"><input name="captcha" value={values.captcha} autoComplete="off" maxLength={16} onChange={event => change('captcha', event.target.value)} /></Field>
       <div className="button-row">{challenge && <img src={challenge.image} alt="登录验证码" />}<button type="button" className="button button--ghost" disabled={busy} onClick={() => void refreshCaptcha()}>刷新验证码</button></div>
       {error && <p className="inline-error" role="alert">{error}</p>}
       <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>
     </form>
-    {(registration || registrationEnabled) && <p className="auth-switch">{registration ? '已有账号？' : '没有账号？'}<button type="button" className="text-button" onClick={() => onNavigate(registration ? 'login' : 'register')}>{registration ? '立即登录' : '立即注册'}</button></p>}
+    {(registration || registrationOpen) && <p className="auth-switch">{registration ? '已有账号？' : '没有账号？'}<button type="button" className="text-button" onClick={() => onNavigate(registration ? 'login' : 'register')}>{registration ? '立即登录' : '立即注册'}</button></p>}
   </div></AuthFrame>;
 }

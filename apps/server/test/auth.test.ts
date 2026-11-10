@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHttpHandler } from '../src/http/index.js';
 import type { HttpConfig } from '../src/http/index.js';
@@ -39,12 +39,13 @@ async function startServer(
     createInMemoryAccountRepository(),
     createInMemoryFriendRepository(),
     createInMemoryGameStatsRepository(),
+    createInMemoryInvitationCodeRepository(),
     createInMemorySessionStore(),
     { sessionTtlMs: 7 * 24 * 60 * 60 * 1000 },
   );
   const captcha = createCaptchaService(captchaOptions);
   const server = createServer(createHttpHandler({
-    registrationEnabled: true,
+    registrationMode: 'open',
     storage: 'memory',
     cookieName: 'ticktale_session',
     secureCookies: false,
@@ -639,12 +640,56 @@ describe('account HTTP API cross-origin access', () => {
   });
 });
 
+it('requires and consumes an invitation code when registration is invite-only', async () => {
+  const server = await startServer({ registrationMode: 'invite' });
+  const admin = await server.services.accounts.register({
+    username: 'admin', email: 'admin@gmail.com', displayName: '管理员', password: PASSWORD,
+  });
+  const invitation = await server.services.invitationCodes.create(
+    { kind: 'usage', maxUses: 1 },
+    admin.id as AccountId,
+  );
+
+  expect(await (await fetch(`${server.base}/api/config`)).json())
+    .toEqual({ registrationMode: 'invite' });
+
+  const missing = await post(server.base, '/api/auth/register', {
+    username: 'carol', email: 'carol@gmail.com', displayName: '卡罗尔', password: PASSWORD,
+    ...solvedCaptcha(server),
+  });
+  expect(missing.status).toBe(400);
+  expect((await read<ErrorBody>(missing)).error.code).toBe('invitation-required');
+
+  const invalid = await post(server.base, '/api/auth/register', {
+    username: 'carol', email: 'carol@gmail.com', displayName: '卡罗尔', password: PASSWORD,
+    invitationCode: 'ZZZZZZZZZZ', ...solvedCaptcha(server),
+  });
+  expect(invalid.status).toBe(400);
+  expect((await read<ErrorBody>(invalid)).error.code).toBe('invitation-invalid');
+
+  const accepted = await post(server.base, '/api/auth/register', {
+    username: 'carol', email: 'carol@gmail.com', displayName: '卡罗尔', password: PASSWORD,
+    invitationCode: invitation.code.toLowerCase(), ...solvedCaptcha(server),
+  });
+  expect(accepted.status).toBe(201);
+  expect((await read<AccountBody>(accepted)).username).toBe('carol');
+
+  const exhausted = await post(server.base, '/api/auth/register', {
+    username: 'dave', email: 'dave@gmail.com', displayName: '戴夫', password: PASSWORD,
+    invitationCode: invitation.code, ...solvedCaptcha(server),
+  });
+  expect(exhausted.status).toBe(400);
+  expect((await read<ErrorBody>(exhausted)).error.code).toBe('invitation-invalid');
+  expect((await server.services.invitationCodes.list()).invitations[0]?.usedCount).toBe(1);
+});
+
 it('disables public registration before parsing or consuming a challenge', async () => {
-  const server = await startServer({ registrationEnabled: false });
+  const server = await startServer({ registrationMode: 'disabled' });
   const challenge = server.captcha.issue();
   const response = await post(server.base, '/api/auth/register', {});
   expect(response.status).toBe(403);
   expect(await response.json()).toMatchObject({ error: { code: 'registration-disabled' } });
   expect(() => server.captcha.consume(challenge.id, challenge.code)).not.toThrow();
-  expect(await (await fetch(server.base + '/api/config')).json()).toEqual({ registrationEnabled: false });
+  expect(await (await fetch(server.base + '/api/config')).json())
+    .toEqual({ registrationMode: 'disabled' });
 });
