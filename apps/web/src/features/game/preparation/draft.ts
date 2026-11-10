@@ -26,6 +26,7 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
   let registry = preparationRegistry(initial.roles);
   const draft: PreparationDraft = restored ? structuredClone(restored) : {
     seatCount: initial.room.seatCount,
+    seatIds: initial.room.seatIds ? [...initial.room.seatIds] : undefined,
     script: initial.setup.script ? structuredClone(initial.setup.script) : null,
     times: initial.setup.times ? { ...initial.setup.times } : { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
     rolePresets: (initial.configuration?.rolePresets ?? []).map(({ seat, role, choices }) => ({ seat, role, ...(choices ? { choices: { ...choices } } : {}) })),
@@ -33,9 +34,17 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
   const inspect = () => inspectPreparation(draft, latest.room.members.flatMap(member => member.seat === null ? [] : [member.seat]), registry);
   function sync(next: SnapshotDto) {
     latest = next; registry = preparationRegistry(next.roles);
-    // Appending seats preserves their existing numbers and role choices.
-    // Removing a seat can renumber the ring, so retain the existing reset there.
-    if (next.room.seatCount < draft.seatCount) draft.rolePresets = [];
+    // Track the seats themselves, including empty seats and changes missed while
+    // disconnected. Composition errors belong to inspect(), not to draft edits.
+    const previousIds = draft.seatIds ?? Array.from({ length: draft.seatCount }, (_, i) => `seat-${i + 1}`);
+    const nextIds = next.room.seatIds ?? Array.from({ length: next.room.seatCount }, (_, i) => `seat-${i + 1}`);
+    const nextSeats = new Map(nextIds.map((id, i) => [id, i + 1]));
+    draft.rolePresets = draft.rolePresets.flatMap(preset => {
+      const id = previousIds[preset.seat - 1];
+      const seat = id === undefined ? undefined : nextSeats.get(id);
+      return seat === undefined ? [] : [{ ...preset, seat }];
+    });
+    draft.seatIds = [...nextIds];
     draft.seatCount = next.room.seatCount;
     draft.rolePresets = draft.rolePresets.filter(preset => registry.has(preset.role) && draft.script?.roles.includes(preset.role));
     prunePreparationChoices(draft, registry);
@@ -72,7 +81,7 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
     },
     submission(): StartConfigurationDto {
       if (!inspect().readiness.canStart || !draft.script) throw new Error('请先完成开场检查');
-      return structuredClone({ ...draft, script: draft.script });
+      return structuredClone({ seatCount: draft.seatCount, script: draft.script, times: draft.times, rolePresets: draft.rolePresets });
     },
   };
 }

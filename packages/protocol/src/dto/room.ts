@@ -5,6 +5,8 @@ import { identifierSchema, roomCodeSchema, sequenceSchema, timestampSchema, visi
 export const spectatorVisibilitySchema = z.enum(['public', 'storyteller']);
 export const roomStateSchema = z.enum(['lobby', 'playing', 'finished', 'closed']);
 export const seatSchema = z.number().int().min(1).max(20);
+export const seatIdsSchema = z.array(identifierSchema).min(1).max(20)
+  .refine(ids => new Set(ids).size === ids.length, 'duplicate seat identity');
 export const memberLimitSchema = z.number().int().min(2).max(64);
 export const roomMemberSchema = z.strictObject({
   accountId: identifierSchema,
@@ -23,6 +25,7 @@ export const roomViewSchema = z.strictObject({
   hostId: identifierSchema,
   storytellerId: identifierSchema,
   seatCount: seatSchema,
+  seatIds: seatIdsSchema.optional(),
   memberLimit: memberLimitSchema,
   spectatorVisibility: spectatorVisibilitySchema,
   members: z.array(roomMemberSchema).max(64),
@@ -34,6 +37,7 @@ export const roomViewSchema = z.strictObject({
   const seats = room.members.flatMap((member) => member.seat === null ? [] : [member.seat]);
   const storyteller = room.members.find((member) => member.accountId === room.storytellerId);
   if (ids.size !== room.members.length || new Set(seats).size !== seats.length
+    || (room.seatIds && room.seatIds.length !== room.seatCount)
     || seats.some((seat) => seat > room.seatCount) || room.members.length > room.memberLimit
     || room.updatedAt < room.createdAt
     || room.members.some((member) => member.joinedAt < room.createdAt || member.joinedAt > room.updatedAt)

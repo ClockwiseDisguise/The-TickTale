@@ -95,6 +95,14 @@ describe('account contracts', () => {
 });
 
 describe('lobby contracts', () => {
+  it('validates stable seat identities while accepting legacy snapshots', () => {
+    expect(protocol.roomViewSchema.safeParse(room).success).toBe(true);
+    expect(protocol.roomViewSchema.parse({ ...room, seatIds: ['seat-1', 'seat-2'] }).seatIds).toEqual(['seat-1', 'seat-2']);
+    for (const seatIds of [[], ['seat-1'], ['seat-1', 'seat-1'], ['seat-1', 'seat-2', 'seat-3']]) {
+      expect(protocol.roomViewSchema.safeParse({ ...room, seatIds }).success).toBe(false);
+    }
+  });
+
   it('accepts public room snapshots without hidden state, including game statuses', () => {
     expect(protocol.roomViewSchema.parse(room)).toEqual(room);
     expect(protocol.roomViewSchema.parse(playingRoom)).toEqual(playingRoom);

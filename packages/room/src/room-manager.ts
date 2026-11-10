@@ -25,7 +25,7 @@ import {
   evaluateRequirementCandidates, normalizeScript, pruneRoleChoices, randomRolePresets, roomConfigurationView,
   roomSetupView, sameScript, setupCandidateView, startSeats,
 } from './preparation.js';
-import { cloneRoom, roomSummary, roomView } from './room.js';
+import { cloneRoom, roomSeatIds, roomSummary, roomView } from './room.js';
 import type {
   Room, RoomActor, RoomConfigurationView, RoomScript, RoomSetupView, RoomStartConfiguration, RoomSummary, RoomView,
   SpectatorVisibility,
@@ -448,7 +448,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           const now = readRoomTime(deps.now);
           const room: Room = {
             id, title, status: 'lobby', hostId: owner.accountId, storytellerId: owner.accountId,
-            seatCount, memberLimit, spectatorVisibility: 'public', keyHash,
+            seatCount, seatIds: Array.from({ length: seatCount }, (_, i) => `seat-${i + 1}`), memberLimit, spectatorVisibility: 'public', keyHash,
             script: null, rolePresets: [],
             members: [{ ...owner, seat: null, joinedAt: now }], bannedAccountIds: [],
             version: 0, createdAt: now, updatedAt: now,
@@ -675,6 +675,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       if (room.seatCount >= max) {
         throw new RoomError('invalid-player-count', `seat count cannot exceed ${max}`);
       }
+      room.seatIds = [...roomSeatIds(room), `seat-${room.version + 1}-${room.seatCount + 1}`];
       room.seatCount += 1;
       return true;
     }),
@@ -687,6 +688,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       if (room.seatCount <= min) {
         throw new RoomError('invalid-player-count', `seat count cannot go below ${min}`);
       }
+      room.seatIds = roomSeatIds(room).filter((_, i) => i !== seat - 1);
       room.seatCount -= 1;
       for (const member of room.members) {
         if (member.seat === null) continue;
@@ -712,6 +714,8 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       if (occupied.length > 0) {
         throw new RoomError('invalid-player-count', `seats ${occupied.join(', ')} are occupied; move those players before reducing seats`);
       }
+      const previousIds = roomSeatIds(room);
+      room.seatIds = Array.from({ length: seatCount }, (_, i) => previousIds[i] ?? `seat-${room.version + 1}-${i + 1}`);
       room.seatCount = seatCount;
       if (room.rolePresets.some((preset) => preset.seat > seatCount)) {
         room.rolePresets = room.rolePresets.filter((preset) => preset.seat <= seatCount);

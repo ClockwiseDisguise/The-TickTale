@@ -238,9 +238,10 @@
 }
 @media (max-width: 767px) {
   .account-main { width: calc(100% - 36px); }
-  .auth-scene, .auth-scene--register { display: block; height: auto; overflow: visible; }
-  .auth-illustration { min-height: 190px; height: 190px; border-right: 0; border-bottom: 1px solid #4a3b4a; }
-  .auth-content, .auth-scene--register .auth-content { height: auto; min-height: 0; overflow: visible; }
+  .auth-scene, .auth-scene--register { display: flex; flex-direction: column; height: auto; min-height: 100dvh; overflow: visible; }
+  .auth-illustration { flex-shrink: 0; min-height: 190px; height: 190px; border-right: 0; border-bottom: 1px solid #4a3b4a; }
+  .auth-content, .auth-scene--register .auth-content { flex: 1 0 auto; height: auto; min-height: 0; overflow: visible; }
+  .auth-form-wrap { margin-block: 0; }
   .auth-brand { margin: 18px 22px; gap: .5rem; } .auth-brand > img { width: 32px; height: 32px; } .auth-brand > span { font-size: 1.6875rem; }
   .auth-story { position: absolute; left: 25px; top: 85px; right: 0; } .auth-story > .eyebrow, .auth-story p, .auth-story__rule, .auth-edition { display: none; }
   .auth-story h1 { font-size: 1.5625rem; margin: 0; line-height: 1.7; } .auth-story h1 > br { display: none; }

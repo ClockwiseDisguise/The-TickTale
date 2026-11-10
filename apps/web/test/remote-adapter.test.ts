@@ -260,6 +260,37 @@ it('edits a Drunk perception locally and sends it only with the final draft', as
  expect(transport.request.mock.calls[0]![0].payload.configuration.rolePresets[1]).toEqual({seat:2,role:'drunk',choices:{disguise:'librarian'}});
 });
 
+it.each(['push', 'reload'] as const)('keeps presets on renumbered seats after an empty middle seat is removed (%s)', async mode => {
+ const adapter=start(); const initial=structuredClone(networkSnapshot());
+ initial.room.seatIds=Array.from({length:7},(_,i)=>`seat-${i+1}`);
+ initial.room.members.find(member=>member.seat===4)!.seat=null;
+ initial.roles.push({id:'baron',name:'男爵',icon:'Baron',team:'minion',enabled:true});
+ initial.setup.script!.roles.push('baron');
+ transport.receive(initial);
+ for(const [i,role] of ['Baron','Drunk','Butler','Washerwoman','Empath','Fortuneteller','Imp'].entries()) adapter.dispatch({type:'preset',id:String(i+1),text:role});
+ adapter.dispatch({type:'roleChoice',id:'2',key:'disguise',text:'Librarian'});
+ const before=adapter.getSnapshot() as import('../src/features/game/model').StorytellerSnapshot;
+ let current=adapter;
+ if(mode==='push') {
+   await adapter.dispatch({type:'removeSeat',id:'4'});
+   expect(adapter.getSnapshot()).toEqual(before);
+ } else {
+   adapter.dispose?.(); current=start();
+ }
+ const updated=structuredClone(initial);
+ updated.room.seatCount=updated.setup.seatCount=6;
+ updated.room.seatIds=initial.room.seatIds.filter((_,i)=>i!==3);
+ updated.room.members.forEach(member=>{if(member.seat!==null && member.seat>4) member.seat--;});
+ updated.room.version++;
+ transport.receive(updated);
+ const result=current.getSnapshot() as import('../src/features/game/model').StorytellerSnapshot;
+ expect(result.secretSeats.map(seat=>seat.presetRole)).toEqual(['Baron','Drunk','Butler','Empath','Fortuneteller','Imp']);
+ expect(result.secretSeats[1]?.presetPerceivedRole).toBe('Librarian');
+ expect(result.setupIssues).toEqual(expect.arrayContaining([expect.objectContaining({code:'team-count-mismatch'})]));
+ expect(result.checklist.every(item=>item.done)).toBe(false);
+ expect(transport.request.mock.calls.map(([request])=>request.type)).toEqual(mode==='push'?['room.removeSeat']:[]);
+});
+
 it('keeps the draft on a rejected final distribution and rechecks authoritative occupancy', async () => {
  const adapter=start();const initial=live();initial.game=null;transport.receive(initial);
  adapter.dispatch({type:'randomize'});

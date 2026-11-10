@@ -112,6 +112,8 @@ export interface Room {
   hostId: AccountId;
   storytellerId: AccountId;
   seatCount: number;
+  /** 按当前座位编号排序的稳定标识；旧房间在首次调整时补齐。 */
+  seatIds?: string[];
   readonly memberLimit: number;
   spectatorVisibility: SpectatorVisibility;
   /** 加入密钥的不可逆摘要；明文不落库，也绝不出现在 RoomView。 */
@@ -132,6 +134,7 @@ export interface RoomView {
   readonly hostId: AccountId;
   readonly storytellerId: AccountId;
   readonly seatCount: number;
+  readonly seatIds?: readonly string[];
   readonly memberLimit: number;
   readonly spectatorVisibility: SpectatorVisibility;
   readonly members: readonly Readonly<RoomMember>[];
@@ -150,10 +153,16 @@ export interface RoomSummary {
   readonly createdAt: number;
 }
 
+/** 旧房间也有确定的初始标识，公开投影不能暴露存储中的可变数组。 */
+export function roomSeatIds(room: Room): string[] {
+  return room.seatIds ? [...room.seatIds] : Array.from({ length: room.seatCount }, (_, i) => `seat-${i + 1}`);
+}
+
 /** 存储边界复制可变容器；修改草稿不能提前污染已提交状态。 */
 export function cloneRoom(room: Room): Room {
   return {
     ...room,
+    ...(room.seatIds ? { seatIds: [...room.seatIds] } : {}),
     ...(room.times ? { times: { ...room.times } } : {}),
     script: room.script ? { ...room.script, roles: [...room.script.roles] } : null,
     rolePresets: room.rolePresets.map((preset) => ({
@@ -169,7 +178,7 @@ export function cloneRoom(room: Room): Room {
 export function roomView(room: Room): RoomView {
   return {
     id: room.id, title: room.title, status: room.status, hostId: room.hostId, storytellerId: room.storytellerId,
-    seatCount: room.seatCount, memberLimit: room.memberLimit, spectatorVisibility: room.spectatorVisibility,
+    seatCount: room.seatCount, seatIds: roomSeatIds(room), memberLimit: room.memberLimit, spectatorVisibility: room.spectatorVisibility,
     members: room.members.map((member) => ({
       accountId: member.accountId, displayName: member.displayName, seat: member.seat, joinedAt: member.joinedAt,
       ...(member.avatar ? { avatar: member.avatar } : {}),

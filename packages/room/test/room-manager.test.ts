@@ -26,12 +26,47 @@ function kit() {
 }
 
 describe('room lobby', () => {
+  it('keeps stable identities through middle removal, truncation and regrowth', async () => {
+    const { manager } = kit();
+    const room = await manager.create(host, { title: '座位编号', roomKey: KEY, seatCount: 8 });
+    const ids = room.seatIds!;
+    expect(ids).toHaveLength(8);
+    const removed = await manager.removeSeat(room.id, host.accountId, 2);
+    expect(removed).toMatchObject({ seatIds: ids.filter((_, i) => i !== 1) });
+    const retained = [ids[0], ...ids.slice(2, 6)];
+    expect(await manager.setSeatCount(room.id, host.accountId, 5)).toMatchObject({ seatIds: retained });
+    const grown = await manager.setSeatCount(room.id, host.accountId, 8);
+    const grownIds = grown.seatIds!;
+    expect(grownIds.slice(0, 5)).toEqual(retained);
+    expect(grownIds.slice(5).every(id => !ids.includes(id))).toBe(true);
+    expect(new Set(grownIds).size).toBe(8);
+    expect(roomViewSchema.safeParse(grown).success).toBe(true);
+    const added = await manager.addSeat(room.id, host.accountId);
+    expect(added.seatIds?.slice(0, 8)).toEqual(grownIds);
+    expect(new Set(added.seatIds).size).toBe(9);
+    expect(roomViewSchema.safeParse(added).success).toBe(true);
+  });
+
+  it('gives legacy rooms stable identities without changing other seats', async () => {
+    const { manager, repository } = kit();
+    const room = await manager.create(host, { title: '旧房间', roomKey: KEY, seatCount: 7 });
+    const stored = (await repository.find(room.id))!;
+    delete stored.seatIds;
+    stored.version++;
+    await repository.save(stored, room.version);
+    const before = await manager.get(room.id, host.accountId);
+    expect(before.seatIds).toEqual(room.seatIds);
+    const after = await manager.removeSeat(room.id, host.accountId, 3);
+    expect(after.seatIds).toEqual(room.seatIds!.filter((_, i) => i !== 2));
+  });
+
   it('creates a lobby with the host also acting as an unseated storyteller', async () => {
     const { manager } = kit();
     const room = await manager.create(host, { title: ' 今晚的钟楼 ', roomKey: KEY });
     expect(room).toEqual({
       id: '100001', title: '今晚的钟楼', status: 'lobby', hostId: 'host', storytellerId: 'host',
       seatCount: 5, memberLimit: 32, spectatorVisibility: 'public', createdAt: 1000, updatedAt: 1000, version: 0,
+      seatIds: ['seat-1', 'seat-2', 'seat-3', 'seat-4', 'seat-5'],
       members: [{ ...host, seat: null, joinedAt: 1000 }],
     });
     expect(roomViewSchema.parse(room)).toEqual(room);
@@ -486,11 +521,14 @@ describe('moderation and storage boundaries', () => {
     const stored = (await repository.find(room.id))!;
     stored.members[0]!.seat = 1;
     stored.bannedAccountIds.push(bob.accountId);
+    stored.seatIds![0] = 'tampered-storage';
     expect(await manager.get(room.id, host.accountId)).toEqual(room);
     Object.assign(room.members[0]!, { displayName: '篡改', role: 'demon' });
+    Object.assign(room.seatIds!, { 0: 'tampered-view' });
     const fresh = await manager.get(room.id, host.accountId);
     expect(fresh.members[0]?.displayName).toBe('房主');
     expect(fresh.members[0]).not.toHaveProperty('role');
+    expect(fresh.seatIds?.[0]).toBe('seat-1');
   });
 
   it('does not expose private fields added to stored rooms or members', async () => {

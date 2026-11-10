@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { officialCharacters, createOfficialRegistry } from '@ticktale/characters';
 import { validateSetup } from '@ticktale/core';
+import { startConfigurationSchema } from '@ticktale/protocol';
 import { createPreparationDraft } from '../src/features/game/preparation/draft';
 import { networkSnapshot } from './fixtures/snapshots';
 
 function lobby(count: number) {
   const snapshot = structuredClone(networkSnapshot());
   snapshot.room.seatCount = snapshot.setup.seatCount = count;
+  snapshot.room.seatIds = Array.from({ length: count }, (_, i) => `seat-${i + 1}`);
   snapshot.room.members = Array.from({ length: count }, (_, i) => ({ accountId: `p${i}`, displayName: `玩家${i}`, seat: i + 1, joinedAt: 1 }));
   snapshot.roles = officialCharacters.map(role => ({ id: role.id, name: role.id, icon: role.id, team: role.team as 'townsfolk', enabled: true }));
   snapshot.setup.script = { id: 'tb', name: '暗流涌动', roles: snapshot.roles.map(role => role.id), minPlayers: 5, maxPlayers: 15 };
@@ -14,6 +16,38 @@ function lobby(count: number) {
 }
 
 describe('local preparation boundary', () => {
+  it.each(['tail', 'first', 'middle', 'remove-and-add'] as const)('preserves surviving seat presets and choices after %s removal', mode => {
+    const draft = createPreparationDraft(lobby(7));
+    ['baron', 'drunk', 'butler', 'empath', 'soldier', 'librarian', 'imp'].forEach((role, i) => draft.preset(i + 1, role));
+    draft.choice(2, 'disguise', 'washerwoman');
+    const before = draft.read();
+    const next = lobby(mode === 'tail' ? 5 : mode === 'remove-and-add' ? 7 : 6);
+    next.room.seatIds = mode === 'tail'
+      ? ['seat-1', 'seat-2', 'seat-3', 'seat-4', 'seat-5']
+      : mode === 'middle' ? ['seat-1', 'seat-2', 'seat-3', 'seat-5', 'seat-6', 'seat-7']
+      : ['seat-2', 'seat-3', 'seat-4', 'seat-5', 'seat-6', 'seat-7', ...(mode === 'remove-and-add' ? ['new-seat'] : [])];
+    const removedSeat = mode === 'middle' ? 4 : 1;
+    const expected = mode === 'tail' ? before.rolePresets.slice(0, 5)
+      : before.rolePresets.filter(preset => preset.seat !== removedSeat).map(preset => ({ ...preset, seat: preset.seat > removedSeat ? preset.seat - 1 : preset.seat }));
+
+    draft.sync(next);
+    expect(draft.read().rolePresets).toEqual(expected);
+    expect(createPreparationDraft(next, before).read().rolePresets).toEqual(expected);
+    expect(draft.inspect().readiness.canStart).toBe(false);
+    if (mode === 'middle' || mode === 'first') {
+      expect(draft.inspect().distribution).toMatchObject({ current: { outsider: 2 }, target: { outsider: mode === 'middle' ? 3 : 1 } });
+      expect(draft.inspect().setupIssues).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'team-count-mismatch' })]));
+    }
+  });
+
+  it('retains numbered presets when restoring a legacy draft without seat identities', () => {
+    const draft = createPreparationDraft(lobby(7));
+    draft.randomize();
+    const before = draft.read(); delete before.seatIds;
+    const next = lobby(6);
+    expect(createPreparationDraft(next, before).read().rolePresets).toEqual(before.rolePresets.filter(preset => preset.seat <= 6));
+  });
+
   it.each(Array.from({ length: 11 }, (_, i) => i + 5))('checks %i seats and only generates valid complete assignments', count => {
     const draft = createPreparationDraft(lobby(count));
     // Current runtime: 10 townsfolk, 3 outsiders, Baron + Poisoner, Imp.
@@ -27,6 +61,7 @@ describe('local preparation boundary', () => {
       expect(config.rolePresets).toHaveLength(count);
       expect(new Set(config.rolePresets.map(preset => preset.role)).size).toBe(count);
       const payload = draft.submission();
+      expect(startConfigurationSchema.safeParse(payload).success).toBe(true);
       expect(validateSetup({ script: payload.script, seats: payload.rolePresets, setupChoices: new Map(payload.rolePresets.map(preset => [preset.seat, preset.choices ?? {}])) }, { registry: createOfficialRegistry() }).ok).toBe(true);
     }
   });

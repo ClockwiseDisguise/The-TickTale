@@ -1,11 +1,12 @@
-import { startConfigurationSchema } from '@ticktale/protocol';
+import { seatIdsSchema, startConfigurationSchema } from '@ticktale/protocol';
 import type { SnapshotDto } from '@ticktale/protocol';
 import type { PreparationDraft } from './rules';
 
 const draftSchema = startConfigurationSchema.extend({
   script: startConfigurationSchema.shape.script.nullable(),
   rolePresets: startConfigurationSchema.shape.rolePresets.min(0),
-});
+  seatIds: seatIdsSchema.optional(),
+}).refine(draft => !draft.seatIds || draft.seatIds.length === draft.seatCount);
 const key = (snapshot: SnapshotDto, accountId: string) => `ticktale:preparation:v1:${snapshot.room.id}:${snapshot.room.createdAt}:${accountId}`;
 
 /** Tab-local, room-incarnation/account isolated. Cache is only a draft: restored

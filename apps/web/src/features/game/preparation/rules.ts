@@ -5,6 +5,8 @@ import type { ConfigurationDto, RoleDto, ScriptDto, StartConfigurationDto } from
 
 export interface PreparationDraft {
   seatCount: number;
+  /** Local synchronization metadata; never part of the distribution payload. */
+  seatIds?: string[];
   script: ScriptDto | null;
   times: StartConfigurationDto['times'];
   rolePresets: SetupPreset[];
@@ -66,7 +68,7 @@ export function inspectPreparation(draft: PreparationDraft, occupied: readonly n
     const expected = expectedSetupComposition(seatCount, [...other.map(preset => preset.role), role], registry);
     return !expected || other.filter(preset => registry.get(preset.role)?.team === character.team).length < expected[character.team as keyof typeof expected];
   }) }));
-  return { ...draft, rolePresets, readiness, presetCandidates,
+  return { seatCount, script, times: draft.times, rolePresets, readiness, presetCandidates,
     distribution: { current, target: expectedSetupComposition(seatCount, rolePresets.map(preset => preset.role), registry) },
     setupIssues: [...validation?.issues ?? []],
     pendingChoices: rolePresets.flatMap(preset => preset.requirements.filter(item => !item.value).map(item => ({ seat: preset.seat, requirementId: item.id, prompt: item.prompt }))),
