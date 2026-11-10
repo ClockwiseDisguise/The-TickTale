@@ -31,7 +31,8 @@ jobs:
           ssh $opts "$remote" 'bash -s' <<'REMOTE'
           set -euo pipefail
           scratch=/home/admin/.ticktale-maintenance
-          test -d /home/admin/ticktale/.data
+          test -d /home/admin/ticktale/.data || { echo 'Application data directory missing'; exit 1; }
+          if ! command -v node >/dev/null && [ -s "$HOME/.nvm/nvm.sh" ]; then . "$HOME/.nvm/nvm.sh"; fi
           command -v node
           pid=$(systemctl show ticktale -p MainPID --value)
           node "$scratch/invitation-inventory.mjs" locate "$pid"
