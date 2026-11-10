@@ -1,6 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 
+/** Preserve the current reading position when a shorter/loading tab replaces a panel. */
+export function preservePanelViewport(panel: HTMLElement | null) {
+  if (panel) panel.style.minHeight = `${Math.ceil(Math.max(0, window.innerHeight - panel.getBoundingClientRect().top))}px`;
+}
+
 /** The indicator moves independently; panels and their in-progress state stay mounted. */
 export function MotionTabs({ activeKey, label, className = '', style, children }: {
   activeKey: string; label: string; className?: string; style?: CSSProperties; children: ReactNode;

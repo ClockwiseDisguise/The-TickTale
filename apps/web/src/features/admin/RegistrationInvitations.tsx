@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Check, Copy, LoaderCircle, Plus } from 'lucide-react';
 import type { CreateInvitationCodeRequest, InvitationCodeDto, InvitationCodeListResponse } from '@ticktale/protocol';
 import { EmptyState, Field, Modal } from '../../shared/ui';
@@ -18,6 +18,8 @@ function message(error: unknown, fallback: string) {
   return error instanceof HttpFailure && error.status === 403 ? '管理权限已失效，请重新登录管理员账号。' : fallback;
 }
 export function RegistrationInvitations() {
+  const limitId = useId();
+  const limitHintId = useId();
   const [kind, setKind] = useState<InvitationCodeDto['kind']>('usage');
   const [uses, setUses] = useState('1');
   const [expiry, setExpiry] = useState(() => localDate(Date.now() + 7 * 86400000));
@@ -81,8 +83,12 @@ export function RegistrationInvitations() {
     <div className="invitation-toolbar"><div><h2>邀请新旅人</h2><p className="muted">选择邀请方式，生成邀请码并分享给受邀者。三类邀请都可随时撤销。</p></div></div>
     <form className="invitation-create-form" noValidate onSubmit={event => { event.preventDefault(); void create(); }}>
       <fieldset className="invitation-kinds" disabled={busy}><legend>邀请类型</legend>{(Object.entries(kinds) as [InvitationCodeDto['kind'], string][]).map(([value, label]) => <label key={value}><input type="radio" name="invitation-kind" aria-label={label} checked={kind === value} onChange={() => { setKind(value); setError(''); }} /><span>{label}</span></label>)}</fieldset>
-      <div className="invitation-config">{kind === 'usage' ? <Field label="可注册人数" hint="每成功注册一人消耗一次，用完后自动失效"><input aria-label="可注册人数" type="number" min="1" max="10000" step="1" value={uses} disabled={busy} onChange={event => { setUses(event.target.value); setError(''); }} /></Field> : kind === 'time' ? <Field label="截止时间" hint="按当前设备时区显示，截止前不限注册人数"><input aria-label="截止时间" type="datetime-local" value={expiry} disabled={busy} onChange={event => { setExpiry(event.target.value); setError(''); }} /></Field> : <p className="muted">不限制注册人数和使用期限，直到管理员撤销。</p>}
-      <button type="submit" className="button button--primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17} /> : <Plus size={17} />}{busy ? '正在处理…' : '生成邀请码'}</button></div>
+      <div className={`invitation-config${kind === 'permanent' ? ' invitation-config--permanent' : ''}`}>
+        {kind !== 'permanent' && <label className="field__label" htmlFor={limitId}>{kind === 'usage' ? '可注册人数' : '截止时间'}</label>}
+        {kind === 'usage' ? <input id={limitId} aria-describedby={limitHintId} type="number" min="1" max="10000" step="1" value={uses} disabled={busy} onChange={event => { setUses(event.target.value); setError(''); }} /> : kind === 'time' ? <input id={limitId} aria-describedby={limitHintId} type="datetime-local" value={expiry} disabled={busy} onChange={event => { setExpiry(event.target.value); setError(''); }} /> : <p className="muted invitation-config-description">不限制注册人数和使用期限，直到管理员撤销。</p>}
+        {kind !== 'permanent' && <p id={limitHintId} className="field__hint">{kind === 'usage' ? '每成功注册一人消耗一次，用完后自动失效' : '按当前设备时区显示，截止前不限注册人数'}</p>}
+        <button type="submit" className="button button--primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17} /> : <Plus size={17} />}{busy ? '正在处理…' : '生成邀请码'}</button>
+      </div>
     </form>
     {error && !target && <p className="form-error" role="alert">{error}</p>}
     {created && <div className="invitation-created"><div className="invitation-created-heading"><strong>{kinds[created.kind]}邀请码已生成：{created.code}</strong><button type="button" className="button button--ghost" onClick={clearCreated}>收起链接</button></div>

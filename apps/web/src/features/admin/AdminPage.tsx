@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, LoaderCircle, Search, Shield } from 'lucide-react';
 import type { AdminAccountDto, AdminRoomDto } from '@ticktale/protocol';
 import { Avatar, EmptyState, Field, Modal } from '../../shared/ui';
-import { MotionTabs } from '../../shared/motion';
+import { MotionTabs, preservePanelViewport } from '../../shared/motion';
 import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
@@ -26,6 +26,7 @@ export function AdminPage({ profile, onHome }: { profile: UserProfile; onHome():
 }
 function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): void }) {
   const [tab, setTab] = useState<'accounts' | 'rooms' | 'invitations'>('accounts');
+  const panel = useRef<HTMLElement>(null);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
@@ -58,6 +59,10 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     return () => { active = false; };
   }, [tab, query, status, offset, revision]);
   function confirm(next: Action) { setActionError(''); setFieldError(''); setConfirmError(''); setAction(next); }
+  function changeTab(next: typeof tab) {
+    if (next !== tab) preservePanelViewport(panel.current);
+    setTab(next); setStatus(''); setOffset(0); setNotice('');
+  }
   function openEmail(account: AdminAccountDto) { setEmail(account.email); confirm({ kind: 'email', account }); }
   function openPassword(account: AdminAccountDto) { setPassword(''); setPasswordConfirmation(''); confirm({ kind: 'password', account }); }
   async function execute() {
@@ -101,8 +106,8 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   return <main className="account-main admin-page">
     <button className="back-link" type="button" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>
     <div className="profile-heading"><div><h1>后台管理</h1><p className="muted">管理账号、房间与注册邀请。</p></div><span className="admin-identity"><Shield size={16} />{profile.displayName}</span></div>
-    <MotionTabs className="profile-tabs" activeKey={tab} label="后台管理模块">{(['accounts', 'rooms', 'invitations'] as const).map(id => <button key={id} type="button" id={`admin-tab-${id}`} role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => { setTab(id); setStatus(''); setOffset(0); setNotice(''); }}>{id === 'accounts' ? '账号管理' : id === 'rooms' ? '房间管理' : '邀请注册'}</button>)}</MotionTabs>
-    <section className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`}>
+    <MotionTabs className="profile-tabs" activeKey={tab} label="后台管理模块">{(['accounts', 'rooms', 'invitations'] as const).map(id => <button key={id} type="button" id={`admin-tab-${id}`} role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => changeTab(id)}>{id === 'accounts' ? '账号管理' : id === 'rooms' ? '房间管理' : '邀请注册'}</button>)}</MotionTabs>
+    <section ref={panel} className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`}>
       {tab === 'invitations' ? <RegistrationInvitations /> : <>
       <form className="admin-filters" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setOffset(0); setRevision(value => value + 1); }}>
         {tab === 'accounts' && <Field label="搜索账号"><div className="admin-search"><input type="search" maxLength={64} placeholder="用户名、昵称或邮箱" value={search} onChange={event => setSearch(event.target.value)} /><button type="submit" className="button button--secondary" aria-label="搜索账号"><Search size={17} /></button></div></Field>}
