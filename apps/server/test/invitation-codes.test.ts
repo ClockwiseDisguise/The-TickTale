@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import type { AccountId } from '@ticktale/core';
 import type { InvitationCodeListResponse } from '@ticktale/protocol';
-import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createInMemoryAccountRepository, createInMemoryAiSettingsRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createCaptchaService } from '../src/captcha/captcha-service.js';
 import { createAccountServices } from '../src/composition/services.js';
@@ -31,7 +31,11 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
   }
   const services = createAccountServices(
     repository, createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
-    createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 30 * 86_400_000, now },
+    createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), {
+      sessionTtlMs: 30 * 86_400_000,
+      aiSettingsRepository: createInMemoryAiSettingsRepository(),
+      now,
+    },
   );
   const captcha = createCaptchaService({ now });
   const logs: string[] = [];
@@ -42,6 +46,8 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
     authRateLimit: { max: 1_000, windowMs: 60_000 },
     friendsRateLimit: { max: 1_000, windowMs: 60_000 },
     adminRateLimit: { max: 1_000, windowMs: 60_000 },
+    aiSettingsRateLimit: { max: 1_000, windowMs: 60_000 },
+    aiSettingsBodyLimitBytes: 32 * 1024,
     ...overrides, ...services, captcha,
     logger: {
       info(message) { logs.push(message); },
