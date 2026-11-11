@@ -1,19 +1,23 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
-  AccountAdministrationService, AccountService, InvitationCodeService,
+  AccountAdministrationService, AccountService, AiPresetService, InvitationCodeService,
 } from '@ticktale/accounts';
 import type { AccountId, RoomId } from '@ticktale/core';
 import type { RoomAdministration } from '@ticktale/room';
 import {
   adminAccountListRequestSchema, adminAccountListResponseSchema, adminAccountResponseSchema,
-  adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
-  createInvitationCodeRequestSchema, invitationCodeListRequestSchema, invitationCodeListResponseSchema,
+  adminAiPresetListResponseSchema, adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
+  aiPresetResponseSchema,
+  createAiPresetRequestSchema, createInvitationCodeRequestSchema, deleteAiPresetResponseSchema,
+  invitationCodeListRequestSchema, invitationCodeListResponseSchema,
   invitationCodeResponseSchema,
   resetAccountPasswordRequestSchema, updateAccountEmailRequestSchema, updateAccountStatusRequestSchema,
+  updateAiPresetRequestSchema,
 } from '@ticktale/protocol';
 import type {
-  AdminAccountListRequest, AdminRoomListRequest, CreateInvitationCodeRequest, InvitationCodeListRequest,
-  ResetAccountPasswordRequest, UpdateAccountEmailRequest, UpdateAccountStatusRequest,
+  AdminAccountListRequest, AdminRoomListRequest, CreateAiPresetRequest, CreateInvitationCodeRequest,
+  InvitationCodeListRequest, ResetAccountPasswordRequest, UpdateAccountEmailRequest, UpdateAccountStatusRequest,
+  UpdateAiPresetRequest,
 } from '@ticktale/protocol';
 import type { Logger } from '../logger.js';
 import { readJsonBody } from './body.js';
@@ -26,6 +30,7 @@ export interface AdminHttpDeps extends SessionAuthDeps {
   readonly accounts: AccountService;
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
+  readonly aiPresets: AiPresetService;
   readonly roomAdministration?: RoomAdministration;
   readonly bodyLimitBytes: number;
   readonly logger?: Logger;
@@ -36,6 +41,9 @@ const ACCOUNT_EMAIL = /^\/api\/admin\/accounts\/([^/]+)\/email$/;
 const ACCOUNT_PASSWORD_RESET = /^\/api\/admin\/accounts\/([^/]+)\/reset-password$/;
 const ROOM_ACTIONS = /^\/api\/admin\/rooms\/([^/]+)\/close$/;
 const INVITATION_REVOKE = /^\/api\/admin\/invitations\/([^/]+)\/revoke$/;
+const AI_PRESET_ACTIONS = /^\/api\/admin\/ai-presets\/([^/]+)$/;
+const AI_PRESET_INVALIDATE = /^\/api\/admin\/ai-presets\/([^/]+)\/invalidate$/;
+const AI_PRESET_CLEANUP = /^\/api\/admin\/ai-presets\/([^/]+)\/cleanup$/;
 
 /** 返回 true 表示已处理；false 交给宿主继续匹配并最终 404。 */
 export async function handleAdminRoutes(args: {
@@ -121,6 +129,71 @@ export async function handleAdminRoutes(args: {
     const account = await deps.administration.resetPassword(targetId, input.password);
     logAction(deps.logger, actor.id, 'account.password-reset', targetId);
     sendJson(res, 200, adminAccountResponseSchema.parse({ account }));
+    return true;
+  }
+
+  if (method === 'GET' && path === '/api/admin/ai-presets') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    sendJson(res, 200, adminAiPresetListResponseSchema.parse({ presets: await deps.aiPresets.list() }));
+    return true;
+  }
+
+  if (method === 'POST' && path === '/api/admin/ai-presets') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const input = parseBody<CreateAiPresetRequest>(
+      createAiPresetRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    const preset = await deps.aiPresets.create(input);
+    logAction(deps.logger, actor.id, 'ai-preset.create', preset.id);
+    sendJson(res, 201, aiPresetResponseSchema.parse({ preset }));
+    return true;
+  }
+
+  const aiPresetInvalidateMatch = AI_PRESET_INVALIDATE.exec(path);
+  if (aiPresetInvalidateMatch && method === 'POST') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const preset = await deps.aiPresets.invalidate(pathIdentifier(aiPresetInvalidateMatch[1]!));
+    logAction(deps.logger, actor.id, 'ai-preset.invalidate', preset.id);
+    sendJson(res, 200, aiPresetResponseSchema.parse({ preset }));
+    return true;
+  }
+
+  const aiPresetCleanupMatch = AI_PRESET_CLEANUP.exec(path);
+  if (aiPresetCleanupMatch && method === 'POST') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    // 仅递增修订号：地址不变，但引用该预设的账号下次读取时旧 key 会被清空。
+    const preset = await deps.aiPresets.cleanup(pathIdentifier(aiPresetCleanupMatch[1]!));
+    logAction(deps.logger, actor.id, 'ai-preset.cleanup', preset.id);
+    sendJson(res, 200, aiPresetResponseSchema.parse({ preset }));
+    return true;
+  }
+
+  const aiPresetMatch = AI_PRESET_ACTIONS.exec(path);
+  if (aiPresetMatch && method === 'PATCH') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const presetId = pathIdentifier(aiPresetMatch[1]!);
+    const input = parseBody<UpdateAiPresetRequest>(
+      updateAiPresetRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    const preset = await deps.aiPresets.update(presetId, input);
+    logAction(deps.logger, actor.id, 'ai-preset.update', preset.id);
+    sendJson(res, 200, aiPresetResponseSchema.parse({ preset }));
+    return true;
+  }
+
+  if (aiPresetMatch && method === 'DELETE') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const preset = await deps.aiPresets.archive(pathIdentifier(aiPresetMatch[1]!));
+    logAction(deps.logger, actor.id, 'ai-preset.archive', preset.id);
+    sendJson(res, 200, deleteAiPresetResponseSchema.parse({ ok: true }));
     return true;
   }
 

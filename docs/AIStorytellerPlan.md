@@ -142,14 +142,15 @@ setup
 
 ```ts
 interface AiModelEntry {
-  readonly id: string;       // 稳定标识，供前端增删改
-  readonly baseUrl: string;  // OpenAI 兼容根地址，例如 https://api.example.com/v1
+  readonly id: string;        // 稳定标识，供前端增删改
+  readonly presetId: string;  // 管理员维护的地址预设
+  readonly baseUrl: string;   // 由预设解析，账号响应中只读
   readonly model: string;
-  readonly apiKey: string;   // 仅服务端可见，加密存储
+  readonly apiKey: string;    // 仅服务端可见，加密存储
 }
 ```
 
-- 最多 5 条；每条独立拥有地址、密钥和模型名，既能配置同一服务商的多个模型，也能配置多个服务商。
+- 最多 5 条；每条引用一个地址预设，并可独立配置模型名与密钥，既能配置同一服务商的多个模型，也能配置多个服务商。地址由管理员维护，账号不能自行填写。
 - 对局使用**本局说书人账号**（`room.storytellerId`）的配置，而不是房主账号；房主与说书人分离时，应由说书人配置。UI 需要写清楚这一点。
 - 不在 `AccountProfile` 中新增任何密钥字段；现有 `accountProfile` 是显式白名单（`packages/accounts/src/profile.ts:46-58`），继续遵守。
 
@@ -169,20 +170,25 @@ interface AiModelEntry {
 
 | 方法 | 路径 | 行为 |
 | --- | --- | --- |
-| GET | `/api/accounts/me/ai-settings` | 返回 `{ entries: [{ id, baseUrl, model, hasKey }], updatedAt }`，**永不返回 key** |
-| PUT | `/api/accounts/me/ai-settings` | 保存排序后的条目；`apiKey` 省略或留空表示沿用旧 key（仅 `baseUrl` 未变时），换地址后旧 key 自动失效，新增条目必须带 key |
+| GET | `/api/ai-presets` | 返回管理员维护且未归档的 `{ id, name, baseUrl }` 列表，账号只能从中选择 |
+| GET | `/api/accounts/me/ai-settings` | 返回 `{ entries: [{ id, presetId, baseUrl, model, hasKey }], updatedAt }`，**永不返回 key** |
+| PUT | `/api/accounts/me/ai-settings` | 保存排序后的条目；条目引用 `presetId`，`apiKey` 省略或留空表示沿用旧 key（仅 `presetId` 未变时），换预设后旧 key 自动失效，新增条目必须带 key |
 | DELETE | `/api/accounts/me/ai-settings` | 清空全部配置 |
+| GET/POST | `/api/admin/ai-presets` | 管理员列出（含归档）或创建预设 |
+| PATCH/DELETE | `/api/admin/ai-presets/:id` | 管理员修改或归档预设；归档后仍可修正地址（不解除归档），归档不影响既有账号配置解析；地址变化递增 `revision`，账号条目保留但 `hasKey=false` |
+| POST | `/api/admin/ai-presets/:id/cleanup` | 地址不变，仅递增 `revision` 并清理引用该预设的账号旧 key；预设仍可选 |
+| POST | `/api/admin/ai-presets/:id/invalidate` | 管理员强制失效预设：自动归档并记录 `invalidatedAt`，既有账号配置立即不可解析 |
 
-- 请求/响应使用严格 schema；`baseUrl` 只接受不含凭据、查询串与片段的 https 域名（IP 字面量与回环/私网/元数据/链路本地地址由 accounts 拒绝），`model` 1–100 字符，key 最长 512 字符，最多 5 条。
-- 使用账号级限流（`TICKTALE_AI_SETTINGS_RATE_LIMIT`，默认 20 次/分钟）与独立的 32 KB body limit（`TICKTALE_AI_SETTINGS_BODY_LIMIT_BYTES`，避免多条长地址/密钥的合法请求先被普通 16 KB 上限拒绝）；响应沿用 `Cache-Control: no-store`。
-- 错误码新增 `invalid-ai-settings` / `ai-settings-unavailable` / `ai-settings-unreadable`，分别映射到 400 / 503 / 409。
+- 请求/响应使用严格 schema；账号请求不接受地址字段，`presetId` 必须存在且未归档（既有条目可继续保留已归档预设），`model` 1–100 字符，key 最长 512 字符，最多 5 条。条目保存预设的 `revision`；地址变化或管理员清理后修订号不一致，旧 key 不再返回，避免把它发往新的服务商。管理员预设地址可指向本机/内网，但必须是不含凭据、查询串与片段的绝对地址；明文 `http` 仅限回环/私网 IP、`localhost` 与内网域名，公网主机必须使用 `https`；元数据/链路本地地址仍拒绝。
+- 使用账号级限流（`TICKTALE_AI_SETTINGS_RATE_LIMIT`，默认 20 次/分钟）与独立的 32 KB body limit（`TICKTALE_AI_SETTINGS_BODY_LIMIT_BYTES`）；响应沿用 `Cache-Control: no-store`。
+- 错误码新增 `invalid-ai-settings` / `ai-settings-unavailable` / `ai-settings-unreadable` / `invalid-ai-preset` / `ai-preset-not-found` / `ai-preset-limit-reached`，分别映射到 400 / 503 / 409 / 400 / 404 / 409。
 - 管理端不得读取或展示 key；账号停用/删除后配置不可再被 provider 读取。
 
 ### 4.4 前端设置页
 
 - 在 `apps/web/src/features/account/ProfilePage.tsx` 增加“AI 说书人”区块：
-  - 条目列表：地址、模型名、密钥（密码框，已保存时显示“已保存，留空不修改”）、上移/下移、删除；修改地址后密钥框必须提示重新填写，保存响应中该条 `hasKey=false` 即表示旧 key 已失效；
-  - “添加模型”按钮；
+  - 条目列表：预设（只读地址）、模型名、密钥（密码框，已保存时显示“已保存，留空不修改”）、上移/下移、删除；切换预设后密钥框必须提示重新填写，保存响应中该条 `hasKey=false` 即表示旧 key 已失效；
+  - “添加模型”按钮，预设选项来自 `GET /api/ai-presets`；
   - 保存按钮调用独立 transport 方法，不复用 `updateProfile` 的单字段分支；
   - 不把 AI 配置写入 `sessionStorage` 或 `UserProfile`（现有 `validProfile` 白名单会拒绝未知字段）。
 - 文案必须提示：**对局中的角色与行动信息会发送到所配置的第三方模型服务**。
@@ -232,7 +238,7 @@ interface AiModelEntry {
 
 - API key：只存服务端密文；接口不回显；不写日志；不进入 `sessionStorage`、协议快照或管理端。
 - 提示词包含说书人可见的角色真相与假信息参考；这是功能必需，但必须让房主知道对局数据会发往其配置的服务商。
-- 出站地址校验：账号配置只接受 https 公网域名，禁止 IP 字面量与 URL 内嵌凭据；本机/内网模型（如本地 Ollama）由部署方预置，不走账号配置。出站前解析并按地址分类拒绝回环、私网、元数据与链路本地地址（如 `169.254.169.254`），避免 DNS rebinding。已保存地址在读取时按当前策略复核。
+- 出站地址校验：地址由管理员预设维护，可指向本机或内网模型（如本地 Ollama），但仍拒绝 URL 内嵌凭据、查询串、片段以及元数据/链路本地地址。明文 `http` 仅限回环/私网 IP、`localhost` 与内网域名，公网主机必须使用 `https`。出站前解析并按地址分类拒绝元数据与链路本地地址（如 `169.254.169.254`），避免 DNS rebinding。已保存地址在读取时按当前规则复核。
 - 多账号场景下按账号限流与超时；错误信息不包含上游响应正文中的敏感内容。
 - 自动命令失败不能让 250 ms tick 变成无限重试；失败即暂停并等待人工处理。
 

@@ -1,7 +1,8 @@
 import { createServer } from 'node:http';
 import {
-  createInMemoryAccountRepository, createInMemoryAiSettingsRepository, createInMemoryFriendRepository,
-  createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
+  createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
+  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
+  createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHttpHandler } from '../src/http/index.js';
@@ -44,7 +45,7 @@ async function startServer(
     createInMemoryGameStatsRepository(),
     createInMemoryInvitationCodeRepository(),
     createInMemorySessionStore(),
-    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000, aiSettingsRepository: createInMemoryAiSettingsRepository() },
+    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository() },
   );
   const captcha = createCaptchaService(captchaOptions);
   const server = createServer(createHttpHandler({

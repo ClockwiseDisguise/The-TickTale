@@ -99,7 +99,13 @@
       "when": 1794321000000,
       "tag": "0013_sharp_shinobi_shaw",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1794397123825,
+      "tag": "0014_huge_karnak",
+      "breakpoints": true
     }
   ]
 }
-

@@ -1,10 +1,11 @@
 import { createCredentialCipher, type CredentialCipher } from '@ticktale/accounts';
 import {
-  createInMemoryAccountRepository, createInMemoryAiSettingsRepository, createInMemoryFriendRepository,
-  createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
-  createPostgresAccountRepository, createPostgresAiSettingsRepository, createPostgresDatabase,
-  createPostgresFriendRepository, createPostgresGameStatsRepository, createPostgresInvitationCodeRepository,
-  createRedisClient, createRedisSessionStore,
+  createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
+  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
+  createInMemorySessionStore,
+  createPostgresAccountRepository, createPostgresAiPresetRepository, createPostgresAiSettingsRepository,
+  createPostgresDatabase, createPostgresFriendRepository, createPostgresGameStatsRepository,
+  createPostgresInvitationCodeRepository, createRedisClient, createRedisSessionStore,
   migratePostgresDatabase, PostgresPool,
 } from '@ticktale/persistence';
 import type { ServerConfig, StorageKind } from '../config/env.js';
@@ -44,6 +45,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         {
           sessionTtlMs: config.sessionTtlMs,
           aiSettingsRepository: createInMemoryAiSettingsRepository(),
+          aiPresetRepository: createInMemoryAiPresetRepository(),
           ...(aiSettingsCipher ? { aiSettingsCipher } : {}),
           now: options.now,
         },
@@ -76,6 +78,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         {
           sessionTtlMs: config.sessionTtlMs,
           aiSettingsRepository: createPostgresAiSettingsRepository(db),
+          aiPresetRepository: createPostgresAiPresetRepository(db),
           ...(aiSettingsCipher ? { aiSettingsCipher } : {}),
           now: options.now,
         },
@@ -119,6 +122,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
       {
         sessionTtlMs: config.sessionTtlMs,
         aiSettingsRepository: createPostgresAiSettingsRepository(database),
+        aiPresetRepository: createPostgresAiPresetRepository(database),
         ...(aiSettingsCipher ? { aiSettingsCipher } : {}),
         now: options.now,
       },

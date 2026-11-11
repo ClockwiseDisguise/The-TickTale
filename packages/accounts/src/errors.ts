@@ -28,7 +28,10 @@ export type AccountErrorCode =
   | 'favorite-limit-reached'
   | 'invalid-ai-settings'
   | 'ai-settings-unavailable'
-  | 'ai-settings-unreadable';
+  | 'ai-settings-unreadable'
+  | 'invalid-ai-preset'
+  | 'ai-preset-not-found'
+  | 'ai-preset-limit-reached';
 
 /** 可预期的领域失败。调用方按 code 映射响应，不从 message 猜原因；敏感输入不进消息。 */
 export class AccountError extends Error {

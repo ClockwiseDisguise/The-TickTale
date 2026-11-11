@@ -242,31 +242,33 @@ describe('game command contracts', () => {
 });
 
 describe('AI settings contracts', () => {
-  it('accepts ordered entries and redacted responses without extra fields', () => {
+  it('accepts entries that reference administrator presets and redacted responses', () => {
     const request = {
       entries: [
-        { id: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', apiKey: 'sk-secret' },
-        { baseUrl: 'https://backup.example.com/v1', model: 'backup', apiKey: '' },
+        { id: 'primary', presetId: 'preset-1', model: 'model-a', apiKey: 'sk-secret' },
+        { presetId: 'preset_2', model: 'backup', apiKey: '' },
       ],
     };
     expect(protocol.updateAiSettingsRequestSchema.parse(request)).toEqual(request);
     const response = {
-      entries: [{ id: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true }],
+      entries: [{
+        id: 'primary', presetId: 'preset-1', baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true,
+      }],
       updatedAt: null,
     };
     expect(protocol.aiSettingsResponseSchema.parse(response)).toEqual(response);
     expect(protocol.deleteAiSettingsResponseSchema.parse({ ok: true })).toEqual({ ok: true });
   });
 
-  it('rejects unsupported URLs, extra fields and more than five entries', () => {
-    const valid = { baseUrl: 'https://api.example.com/v1', model: 'model-a', apiKey: 'sk-secret' };
-    for (const baseUrl of [
-      'ftp://api.example.com/v1', 'https://user:pass@api.example.com/v1', 'not a url',
-      'http://api.example.com/v1', 'http://127.0.0.1:11434/v1',
-      'https://api.example.com/v1?token=1', 'https://api.example.com/v1#fragment',
-    ]) {
-      expect(protocol.updateAiSettingsRequestSchema.safeParse({ entries: [{ ...valid, baseUrl }] }).success).toBe(false);
+  it('rejects arbitrary URLs, malformed preset ids, extra fields and more than five entries', () => {
+    const valid = { presetId: 'preset-1', model: 'model-a', apiKey: 'sk-secret' };
+    for (const presetId of ['', 'bad id', '../preset', 'x'.repeat(65)]) {
+      expect(protocol.updateAiSettingsRequestSchema.safeParse({ entries: [{ ...valid, presetId }] }).success).toBe(false);
     }
+    // 地址不能再由账号提交，即使格式合法也会因 strictObject 被拒绝。
+    expect(protocol.updateAiSettingsRequestSchema.safeParse({
+      entries: [{ ...valid, baseUrl: 'https://api.example.com/v1' }],
+    }).success).toBe(false);
     expect(protocol.updateAiSettingsRequestSchema.safeParse({ entries: [{ ...valid, id: 'bad id' }] }).success).toBe(false);
     expect(protocol.updateAiSettingsRequestSchema.safeParse({ entries: [{ ...valid, extra: true }] }).success).toBe(false);
     expect(protocol.updateAiSettingsRequestSchema.safeParse({ entries: [] }).success).toBe(false);
@@ -277,13 +279,16 @@ describe('AI settings contracts', () => {
       entries: [{ ...valid, id: 'same' }, { ...valid, id: 'same' }],
     }).success).toBe(false);
     expect(protocol.aiSettingsResponseSchema.safeParse({
-      entries: [{ id: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true, apiKey: 'leak' }],
+      entries: [{
+        id: 'primary', presetId: 'preset-1', baseUrl: 'https://api.example.com/v1', model: 'model-a',
+        hasKey: true, apiKey: 'leak',
+      }],
       updatedAt: 1000,
     }).success).toBe(false);
   });
 
   it('matches the accounts character rules for model and apiKey', () => {
-    const entry = { baseUrl: 'https://api.example.com/v1', model: 'model-a', apiKey: 'sk' };
+    const entry = { presetId: 'preset-1', model: 'model-a', apiKey: 'sk' };
     const accepts = (model: string, apiKey: string) => protocol.updateAiSettingsRequestSchema
       .safeParse({ entries: [{ ...entry, model, apiKey }] }).success;
 
@@ -298,6 +303,39 @@ describe('AI settings contracts', () => {
     expect(accepts('a'.repeat(101), 'sk')).toBe(false);
     expect(accepts('model-a', 'k'.repeat(513))).toBe(false);
   });
+
+  it('normalizes visible preset names and rejects malformed or unsafe addresses', () => {
+    const preset = { id: 'preset-1', name: 'Primary', baseUrl: 'https://api.example.com/v1' };
+    expect(protocol.aiPresetSchema.parse(preset)).toEqual(preset);
+    expect(protocol.aiPresetListResponseSchema.parse({ presets: [preset] })).toEqual({ presets: [preset] });
+    expect(protocol.aiPresetSchema.safeParse({ ...preset, name: '' }).success).toBe(false);
+    expect(protocol.aiPresetSchema.safeParse({ ...preset, name: '名'.repeat(61) }).success).toBe(false);
+    expect(protocol.aiPresetSchema.safeParse({ ...preset, id: 'bad id' }).success).toBe(false);
+
+    expect(protocol.createAiPresetRequestSchema.parse({
+      name: 'Primary', baseUrl: 'https://api.example.com/v1',
+    })).toEqual({ name: 'Primary', baseUrl: 'https://api.example.com/v1' });
+    expect(protocol.createAiPresetRequestSchema.safeParse({ name: 'Local', baseUrl: 'http://127.0.0.1:11434/v1' }).success).toBe(true);
+    for (const baseUrl of [
+      'ftp://api.example.com/v1', 'https://user:pass@api.example.com/v1', 'not a url',
+      'https://api.example.com/v1?token=1', 'https://api.example.com/v1#fragment',
+    ]) {
+      expect(protocol.createAiPresetRequestSchema.safeParse({ name: 'Bad', baseUrl }).success).toBe(false);
+    }
+    expect(protocol.updateAiPresetRequestSchema.safeParse({}).success).toBe(false);
+    expect(protocol.updateAiPresetRequestSchema.parse({ name: 'Renamed' })).toEqual({ name: 'Renamed' });
+    const adminPreset = {
+      ...preset, revision: 1, createdAt: 1000, updatedAt: 1000, archivedAt: null, invalidatedAt: null,
+    };
+    expect(protocol.adminAiPresetSchema.parse(adminPreset)).toEqual(adminPreset);
+    expect(protocol.adminAiPresetSchema.safeParse({ ...adminPreset, revision: 0 }).success).toBe(false);
+    expect(protocol.adminAiPresetSchema.safeParse({ ...adminPreset, revision: 1.5 }).success).toBe(false);
+    expect(protocol.adminAiPresetSchema.parse({ ...adminPreset, archivedAt: 2000, invalidatedAt: 3000 }))
+      .toMatchObject({ invalidatedAt: 3000 });
+    expect(protocol.adminAiPresetListResponseSchema.parse({ presets: [adminPreset] })).toEqual({ presets: [adminPreset] });
+    expect(protocol.aiPresetResponseSchema.parse({ preset: adminPreset })).toEqual({ preset: adminPreset });
+    expect(protocol.deleteAiPresetResponseSchema.parse({ ok: true })).toEqual({ ok: true });
+  });
 });
 
 describe('game error codes', () => {
@@ -309,6 +347,7 @@ describe('game error codes', () => {
     'invalid-nomination', 'already-nominated', 'nominator-dead',
     'decision-not-found', 'invalid-decision-answer', 'decision-not-owner', 'decision-closed',
     'invalid-ai-settings', 'ai-settings-unavailable', 'ai-settings-unreadable',
+    'invalid-ai-preset', 'ai-preset-not-found', 'ai-preset-limit-reached',
   ])('accepts %s as a stable error code', (code) => {
     expect(protocol.apiErrorCodeSchema.parse(code)).toBe(code);
   });

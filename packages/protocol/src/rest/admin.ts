@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { accountProfileSchema, accountStatusSchema, publicAccountProfileSchema } from '../dto/account.js';
+import {
+  accountProfileSchema, accountStatusSchema, aiPresetSchema, MAX_AI_BASE_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH,
+  publicAccountProfileSchema,
+} from '../dto/account.js';
 import {
   memberLimitSchema, roomStateSchema, seatSchema, spectatorVisibilitySchema,
 } from '../dto/room.js';
@@ -38,6 +41,50 @@ export const resetAccountPasswordRequestSchema = z.strictObject({
 export const adminAccountResponseSchema = z.strictObject({
   account: adminAccountSchema,
 });
+
+/** 管理端预设投影：归档或失效条目保留，供管理员查看与审计。 */
+export const adminAiPresetSchema = aiPresetSchema.extend({
+  /** 地址修订号：baseUrl 变更或清理凭据时递增，账号侧据此丢弃旧 key。 */
+  revision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  archivedAt: timestampSchema.nullable(),
+  /** 非空表示强制失效，既有账号配置已不可解析。 */
+  invalidatedAt: timestampSchema.nullable(),
+});
+
+/** 网络层只校验体积与 http(s) 绝对地址形状；私网/本机、明文 http 是否放行与元数据拦截由 accounts 裁定。 */
+const aiPresetBaseUrlInput = z.string().min(1).max(MAX_AI_BASE_URL_LENGTH).refine((value) => {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  return (url.protocol === 'http:' || url.protocol === 'https:')
+    && !url.username && !url.password && !url.search && !url.hash;
+}, 'baseUrl must be an absolute http(s) URL without credentials, query or fragment');
+const aiPresetNameInput = z.string().min(1).max(MAX_AI_PRESET_NAME_LENGTH * 2);
+
+export const createAiPresetRequestSchema = z.strictObject({
+  name: aiPresetNameInput,
+  baseUrl: aiPresetBaseUrlInput,
+});
+
+export const updateAiPresetRequestSchema = z.strictObject({
+  name: aiPresetNameInput.optional(),
+  baseUrl: aiPresetBaseUrlInput.optional(),
+}).refine((input) => input.name !== undefined || input.baseUrl !== undefined, 'at least one field is required');
+
+export const adminAiPresetListResponseSchema = z.strictObject({
+  presets: z.array(adminAiPresetSchema),
+});
+
+export const aiPresetResponseSchema = z.strictObject({
+  preset: adminAiPresetSchema,
+});
+
+export const deleteAiPresetResponseSchema = z.strictObject({ ok: z.literal(true) });
 
 const invitationAccountSchema = publicAccountProfileSchema.pick({ username: true, displayName: true });
 
@@ -127,6 +174,11 @@ export type ResetAccountPasswordRequest = z.infer<typeof resetAccountPasswordReq
 export type AdminRoomDto = z.infer<typeof adminRoomSchema>;
 export type AdminRoomListRequest = z.infer<typeof adminRoomListRequestSchema>;
 export type AdminRoomListResponse = z.infer<typeof adminRoomListResponseSchema>;
+export type AdminAiPresetDto = z.infer<typeof adminAiPresetSchema>;
+export type CreateAiPresetRequest = z.infer<typeof createAiPresetRequestSchema>;
+export type UpdateAiPresetRequest = z.infer<typeof updateAiPresetRequestSchema>;
+export type AdminAiPresetListResponse = z.infer<typeof adminAiPresetListResponseSchema>;
+export type AiPresetResponse = z.infer<typeof aiPresetResponseSchema>;
 export type InvitationCodeDto = z.infer<typeof invitationCodeSchema>;
 export type CreateInvitationCodeRequest = z.infer<typeof createInvitationCodeRequestSchema>;
 export type InvitationCodeListRequest = z.infer<typeof invitationCodeListRequestSchema>;

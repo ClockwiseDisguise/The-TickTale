@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { publicError, sameOrigin, type AccountEvent, type Application } from '@ticktale/communication';
 import type {
-  AccountAdministrationService, AccountService, AiSettingsService, FriendsService, GameStatsService,
+  AccountAdministrationService, AccountService, AiPresetService, AiSettingsService, FriendsService, GameStatsService,
   InvitationCodeService, PublicProfileView, SessionService,
 } from '@ticktale/accounts';
 import { avatarExtension, projectedPublicProfile } from '@ticktale/accounts';
@@ -15,6 +15,7 @@ import {
   publicAccountProfileResponseSchema, updateAvatarRequestSchema, updateDisplayNameRequestSchema,
   updateRecordsVisibilityRequestSchema, accountStatsSchema,
   aiSettingsResponseSchema, updateAiSettingsRequestSchema, deleteAiSettingsResponseSchema,
+  aiPresetListResponseSchema,
   accountGamesResponseSchema, gameFavoriteResponseSchema,
   friendSearchRequestSchema, friendSearchResponseSchema, friendListResponseSchema, friendRequestListResponseSchema,
   sendFriendRequestSchema, sendFriendRequestResponseSchema, acceptFriendResponseSchema, friendRequestResolvedResponseSchema,
@@ -63,6 +64,7 @@ export interface HttpDependencies extends HttpConfig {
   readonly gameStats: GameStatsService;
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
+  readonly aiPresets: AiPresetService;
   readonly aiSettings: AiSettingsService;
   /** 房间运行时未装配时，后台房间接口返回 404。 */
   readonly roomAdministration?: RoomAdministration;
@@ -284,6 +286,16 @@ async function handle(
       return;
     }
 
+    if (method === 'GET' && path === '/api/ai-presets') {
+      const profile = await authenticate(req, deps);
+      guardRateLimitKey(aiSettingsLimiter, `ai-settings:${profile.id}`);
+      // 只暴露可选项；归档预设仅供既有账号配置解析，不再出现在选择列表。
+      const presets = (await deps.aiPresets.listAvailable())
+        .map(({ id, name, baseUrl }) => ({ id, name, baseUrl }));
+      sendJson(res, 200, aiPresetListResponseSchema.parse({ presets }));
+      return;
+    }
+
     if (path === '/api/accounts/me/ai-settings' && (method === 'GET' || method === 'PUT' || method === 'DELETE')) {
       const profile = await authenticate(req, deps);
       // 按账号计数：配置操作只影响本人，避免与登录/好友等按 IP 的桶混用。
@@ -332,6 +344,7 @@ async function handle(
           accounts: deps.accounts,
           administration: deps.administration,
           invitationCodes: deps.invitationCodes,
+          aiPresets: deps.aiPresets,
           roomAdministration: deps.roomAdministration,
           bodyLimitBytes: deps.bodyLimitBytes,
           logger,
@@ -544,12 +557,12 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
     : safe.code === 'ai-settings-unreadable' ? 409
     : ['unauthenticated', 'invalid-credentials', 'account-unavailable', 'session-replaced'].includes(safe.code) ? 401
     : ['forbidden', 'not-member', 'banned', 'registration-disabled'].includes(safe.code) ? 403
-    : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found', 'game-record-not-found'].includes(safe.code) ? 404
+    : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found', 'game-record-not-found', 'ai-preset-not-found'].includes(safe.code) ? 404
     : ['rate-limited', 'join-cooldown'].includes(safe.code) ? 429
     : ['username-taken', 'email-taken', 'version-conflict', 'game-busy', 'active-room',
       'already-friends', 'not-friends', 'friend-limit-reached', 'friend-request-exists',
       'friend-request-limit-reached', 'no-active-room', 'invitation-limit-reached',
-      'invitation-not-available', 'favorite-limit-reached'].includes(safe.code) ? 409
+      'invitation-not-available', 'favorite-limit-reached', 'ai-preset-limit-reached'].includes(safe.code) ? 409
     : safe.code === 'internal-error' ? 500 : 400;
   if (safe.retryAfterMs !== undefined) res.setHeader('Retry-After', String(Math.max(1, Math.ceil(safe.retryAfterMs / 1000))));
   // 主密钥缺失是部署状态，启动时已告警；按请求重复记 error 会淹没真实故障。

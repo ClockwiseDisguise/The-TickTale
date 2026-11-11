@@ -73,6 +73,10 @@ interface InvitationRow {
   expiresAt: number | null; createdBy: string; createdAt: number; revokedAt: number | null;
 }
 interface InvitationPage { invitations: InvitationRow[]; total: number }
+interface AiPresetRow {
+  id: string; name: string; baseUrl: string; revision: number; createdAt: number;
+  updatedAt: number; archivedAt: number | null; invalidatedAt: number | null;
+}
 interface ErrorBody { error: { code: string } }
 
 async function accountId(server: TestServer, username: string): Promise<string> {
@@ -388,6 +392,187 @@ describe('admin HTTP API', () => {
     const user = await login(server, 'player1');
     expect((await request(server, '/api/admin/invitations', { cookie: user })).status).toBe(403);
     expect((await request(server, '/api/admin/invitations', { method: 'POST', cookie: user, body: { kind: 'permanent' } })).status).toBe(403);
+  });
+
+  it('manages AI presets and exposes only active presets to accounts', async () => {
+    const server = await startServer();
+    expect((await request(server, '/api/admin/ai-presets')).status).toBe(401);
+
+    await promote(server, 'traveler');
+    const admin = await login(server, 'traveler');
+    const created = await request(server, '/api/admin/ai-presets', {
+      method: 'POST', cookie: admin, body: { name: '  Primary  ', baseUrl: 'https://api.example.com/v1' },
+    });
+    expect(created.status).toBe(201);
+    const primary = (await created.json() as { preset: AiPresetRow }).preset;
+    expect(primary).toMatchObject({
+      name: 'Primary', baseUrl: 'https://api.example.com/v1', revision: 1,
+      archivedAt: null, invalidatedAt: null,
+    });
+
+    // 管理员预设允许指向本机/内网服务，账号不能自行提交这类地址。
+    const local = await request(server, '/api/admin/ai-presets', {
+      method: 'POST', cookie: admin, body: { name: 'Local', baseUrl: 'http://127.0.0.1:11434/v1' },
+    });
+    expect(local.status).toBe(201);
+    const localPreset = (await local.json() as { preset: AiPresetRow }).preset;
+
+    const updated = await request(server, `/api/admin/ai-presets/${primary.id}`, {
+      method: 'PATCH', cookie: admin, body: { name: 'Primary v2' },
+    });
+    expect(updated.status).toBe(200);
+    expect((await updated.json() as { preset: AiPresetRow }).preset).toMatchObject({
+      id: primary.id, name: 'Primary v2', baseUrl: 'https://api.example.com/v1', revision: 1,
+    });
+
+    const archived = await request(server, `/api/admin/ai-presets/${localPreset.id}`, {
+      method: 'DELETE', cookie: admin,
+    });
+    expect(archived.status).toBe(200);
+    expect(await archived.json()).toEqual({ ok: true });
+
+    const listing = await request(server, '/api/admin/ai-presets', { cookie: admin });
+    expect(listing.status).toBe(200);
+    const presets = (await listing.json() as { presets: AiPresetRow[] }).presets;
+    expect(presets.find((preset) => preset.id === primary.id))
+      .toMatchObject({ name: 'Primary v2', archivedAt: null, invalidatedAt: null });
+    expect(presets.find((preset) => preset.id === localPreset.id)?.archivedAt).toBeTypeOf('number');
+    expect(presets.find((preset) => preset.id === localPreset.id)?.invalidatedAt).toBeNull();
+
+    const player = await login(server, 'player1');
+    expect((await request(server, '/api/admin/ai-presets', { cookie: player })).status).toBe(403);
+    expect((await request(server, '/api/admin/ai-presets', {
+      method: 'POST', cookie: player, body: { name: 'Nope', baseUrl: 'https://evil.example/v1' },
+    })).status).toBe(403);
+
+    const available = await request(server, '/api/ai-presets', { cookie: player });
+    expect(available.status).toBe(200);
+    expect((await available.json() as { presets: AiPresetRow[] }).presets).toEqual([{
+      id: primary.id, name: 'Primary v2', baseUrl: 'https://api.example.com/v1',
+    }]);
+
+    // 归档后仍可由管理员修正地址；地址变化递增修订号，账号侧据此清空旧 key。
+    const archivedUpdate = await request(server, `/api/admin/ai-presets/${localPreset.id}`, {
+      method: 'PATCH', cookie: admin,
+      body: { name: 'Local v2', baseUrl: 'http://127.0.0.1:11435/v1' },
+    });
+    expect(archivedUpdate.status).toBe(200);
+    expect((await archivedUpdate.json() as { preset: AiPresetRow }).preset).toMatchObject({
+      id: localPreset.id, name: 'Local v2', baseUrl: 'http://127.0.0.1:11435/v1', revision: 2,
+      archivedAt: expect.any(Number),
+    });
+    // 修改归档预设不会让它重新出现在账号可选列表中。
+    const stillAvailable = await request(server, '/api/ai-presets', { cookie: player });
+    expect((await stillAvailable.json() as { presets: AiPresetRow[] }).presets).toEqual([{
+      id: primary.id, name: 'Primary v2', baseUrl: 'https://api.example.com/v1',
+    }]);
+
+    const metadata = await request(server, '/api/admin/ai-presets', {
+      method: 'POST', cookie: admin, body: { name: 'Metadata', baseUrl: 'http://169.254.169.254/latest' },
+    });
+    expect(metadata.status).toBe(400);
+    expect((await metadata.json() as ErrorBody).error.code).toBe('invalid-ai-preset');
+
+    const plaintext = await request(server, '/api/admin/ai-presets', {
+      method: 'POST', cookie: admin, body: { name: 'Plaintext', baseUrl: 'http://api.example.com/v1' },
+    });
+    expect(plaintext.status).toBe(400);
+    expect((await plaintext.json() as ErrorBody).error.code).toBe('invalid-ai-preset');
+
+    const credentials = await request(server, '/api/admin/ai-presets', {
+      method: 'POST', cookie: admin, body: { name: 'Creds', baseUrl: 'https://user:pass@api.example.com/v1' },
+    });
+    expect(credentials.status).toBe(400);
+  });
+
+  it('cleans preset-bound credentials without changing the address', async () => {
+    const server = await startServer();
+    await promote(server, 'traveler');
+    const admin = await login(server, 'traveler');
+    const player = await login(server, 'player1');
+
+    const created = await request(server, '/api/admin/ai-presets', {
+      method: 'POST', cookie: admin, body: { name: 'Primary', baseUrl: 'https://api.example.com/v1' },
+    });
+    const preset = (await created.json() as { preset: AiPresetRow }).preset;
+    await request(server, '/api/accounts/me/ai-settings', {
+      method: 'PUT', cookie: player,
+      body: { entries: [{ id: 'one', presetId: preset.id, model: 'model-a', apiKey: 'sk-secret' }] },
+    });
+
+    expect((await request(server, `/api/admin/ai-presets/${preset.id}/cleanup`, {
+      method: 'POST', cookie: player,
+    })).status).toBe(403);
+
+    const cleaned = await request(server, `/api/admin/ai-presets/${preset.id}/cleanup`, {
+      method: 'POST', cookie: admin,
+    });
+    expect(cleaned.status).toBe(200);
+    expect((await cleaned.json() as { preset: AiPresetRow }).preset).toMatchObject({
+      id: preset.id, baseUrl: 'https://api.example.com/v1', revision: 2,
+      archivedAt: null, invalidatedAt: null,
+    });
+
+    // 地址不变，但修订号变化后账号读到 hasKey=false，避免旧 key 继续发往该预设。
+    const read = await request(server, '/api/accounts/me/ai-settings', { cookie: player });
+    expect(read.status).toBe(200);
+    expect(await read.json()).toMatchObject({
+      entries: [{
+        id: 'one', presetId: preset.id, baseUrl: 'https://api.example.com/v1', hasKey: false,
+      }],
+    });
+
+    const refreshed = await request(server, '/api/accounts/me/ai-settings', {
+      method: 'PUT', cookie: player,
+      body: { entries: [{ id: 'one', presetId: preset.id, model: 'model-a', apiKey: 'sk-new' }] },
+    });
+    expect(refreshed.status).toBe(200);
+    expect(await refreshed.json()).toMatchObject({ entries: [{ id: 'one', hasKey: true }] });
+
+    expect((await request(server, '/api/admin/ai-presets/missing/cleanup', {
+      method: 'POST', cookie: admin,
+    })).status).toBe(404);
+  });
+
+  it('force-invalidates a preset and blocks existing account configurations', async () => {
+    const server = await startServer();
+    await promote(server, 'traveler');
+    const admin = await login(server, 'traveler');
+    const player = await login(server, 'player1');
+
+    const created = await request(server, '/api/admin/ai-presets', {
+      method: 'POST', cookie: admin, body: { name: 'Primary', baseUrl: 'https://api.example.com/v1' },
+    });
+    const preset = (await created.json() as { preset: AiPresetRow }).preset;
+    const saved = await request(server, '/api/accounts/me/ai-settings', {
+      method: 'PUT', cookie: player,
+      body: { entries: [{ id: 'one', presetId: preset.id, model: 'model-a', apiKey: 'sk-secret' }] },
+    });
+    expect(saved.status).toBe(200);
+
+    const invalidated = await request(server, `/api/admin/ai-presets/${preset.id}/invalidate`, {
+      method: 'POST', cookie: admin,
+    });
+    expect(invalidated.status).toBe(200);
+    expect((await invalidated.json() as { preset: AiPresetRow }).preset).toMatchObject({
+      id: preset.id, archivedAt: expect.any(Number), invalidatedAt: expect.any(Number),
+    });
+
+    // 存量配置立即不可读取，账号也不能继续引用失效预设。
+    const read = await request(server, '/api/accounts/me/ai-settings', { cookie: player });
+    expect(read.status).toBe(409);
+    expect((await read.json() as ErrorBody).error.code).toBe('ai-settings-unreadable');
+
+    const reused = await request(server, '/api/accounts/me/ai-settings', {
+      method: 'PUT', cookie: player,
+      body: { entries: [{ id: 'one', presetId: preset.id, model: 'model-a', apiKey: 'sk-new' }] },
+    });
+    expect(reused.status).toBe(400);
+    expect((await reused.json() as ErrorBody).error.code).toBe('invalid-ai-settings');
+
+    // 失效预设同时从账号可选列表移除。
+    const available = await request(server, '/api/ai-presets', { cookie: player });
+    expect((await available.json() as { presets: AiPresetRow[] }).presets).toEqual([]);
   });
 
   it('stops accepting admin requests after the role is revoked', async () => {

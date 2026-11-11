@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
-  createAccountAdministrationService, createAccountService, createAiSettingsService, createFriendsService,
-  createGameStatsService, createInvitationCodeService, createPasswordHasher,
+  createAccountAdministrationService, createAccountService, createAiPresetService, createAiSettingsService,
+  createFriendsService, createGameStatsService, createInvitationCodeService, createPasswordHasher,
   createSessionService, createSessionTokens,
 } from '@ticktale/accounts';
 import type {
-  AccountAdministrationService, AccountRepository, AccountService, AiSettingsRepository, AiSettingsService,
-  CredentialCipher, FriendRepository, FriendsService, GameStatsRepository, GameStatsService,
-  InvitationCodeRepository, InvitationCodeService, SessionService, SessionStore,
+  AccountAdministrationService, AccountRepository, AccountService, AiPresetRepository, AiPresetService,
+  AiSettingsRepository, AiSettingsService, CredentialCipher, FriendRepository, FriendsService, GameStatsRepository,
+  GameStatsService, InvitationCodeRepository, InvitationCodeService, SessionService, SessionStore,
 } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 
@@ -18,12 +18,14 @@ export interface AccountServices {
   readonly gameStats: GameStatsService;
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
+  readonly aiPresets: AiPresetService;
   readonly aiSettings: AiSettingsService;
 }
 
 export interface AccountServiceOptions {
   readonly sessionTtlMs: number;
   readonly aiSettingsRepository: AiSettingsRepository;
+  readonly aiPresetRepository: AiPresetRepository;
   /** 缺少主密钥时配置服务仍存在，但读写会以 ai-settings-unavailable 拒绝。 */
   readonly aiSettingsCipher?: CredentialCipher;
   readonly now?: () => number;
@@ -31,6 +33,7 @@ export interface AccountServiceOptions {
   readonly friendRequestId?: () => string;
   readonly invitationId?: () => string;
   readonly invitationCode?: () => string;
+  readonly aiPresetId?: () => string;
 }
 
 /** 账号、会话与好友服务共用同一账号仓库；令牌、摘要与申请 id 策略固定在包内。 */
@@ -75,10 +78,16 @@ export function createAccountServices(
   const administration = createAccountAdministrationService({
     accounts: repository, friends: friendRepository, passwords, sessions,
   });
+  const aiPresets = createAiPresetService({
+    repository: options.aiPresetRepository,
+    now,
+    ...(options.aiPresetId ? { presetId: options.aiPresetId } : {}),
+  });
   const aiSettings = createAiSettingsService({
     repository: options.aiSettingsRepository,
+    presets: options.aiPresetRepository,
     ...(options.aiSettingsCipher ? { cipher: options.aiSettingsCipher } : {}),
     now,
   });
-  return { accounts, sessions, friends, gameStats, administration, invitationCodes, aiSettings };
+  return { accounts, sessions, friends, gameStats, administration, invitationCodes, aiPresets, aiSettings };
 }

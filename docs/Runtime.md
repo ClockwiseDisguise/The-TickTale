@@ -47,7 +47,7 @@ pnpm dev
 
 ### AI 模型配置
 
-每个账号可通过 `GET` / `PUT` / `DELETE /api/accounts/me/ai-settings` 保存最多 5 条 OpenAI 兼容模型条目（`baseUrl`、`model`、`apiKey`，顺序即回退顺序）。当前只实现配置的加密存储与校验，模型调用和自动主持尚未接入，Web 也还没有配置界面。
+每个账号可通过 `GET` / `PUT` / `DELETE /api/accounts/me/ai-settings` 保存最多 5 条 OpenAI 兼容模型条目（`presetId`、`model`、`apiKey`，顺序即回退顺序）。请求中的地址不再是账号输入，只能引用管理员维护的预设；已登录账号通过 `GET /api/ai-presets` 获取可选项。管理员通过 `GET` / `POST /api/admin/ai-presets`、`PATCH` / `DELETE /api/admin/ai-presets/:id` 与 `POST /api/admin/ai-presets/:id/invalidate` 管理预设，删除采用归档语义，`invalidate` 强制失效；`POST /api/admin/ai-presets/:id/cleanup` 在地址不变时强制清理账号侧旧 key。当前只实现配置的加密存储与校验，模型调用和自动主持尚未接入，Web 也还没有配置界面。
 
 接口要求账号已登录，并按账号应用固定窗口限流。启用前必须设置主密钥；未设置时读取与保存返回 `503 ai-settings-unavailable`，不会退化为明文保存；`DELETE` 不需要解密，仍可清空配置以便恢复：
 
@@ -61,11 +61,13 @@ pnpm dev
 | `TICKTALE_AI_CREDENTIAL_KEY` | 未设置 | 32 字节 base64 主密钥；缺失时 AI 配置接口不可用 |
 | `TICKTALE_AI_SETTINGS_RATE_LIMIT` | `20` | 每个账号在窗口内的配置请求上限 |
 | `TICKTALE_AI_SETTINGS_RATE_WINDOW_MS` | `60000` | 限流窗口（毫秒） |
-| `TICKTALE_AI_SETTINGS_BODY_LIMIT_BYTES` | `32768` | 配置请求体上限；按最多 5 条长地址/密钥放宽 |
+| `TICKTALE_AI_SETTINGS_BODY_LIMIT_BYTES` | `32768` | 配置请求体上限；按最多 5 条模型名/密钥放宽 |
 
-API key 使用 AES-256-GCM 加密，账号 id 作为 AAD，响应只返回 `hasKey` 布尔值。更换或丢失主密钥后旧密文无法解密，读取和更新返回 `409 ai-settings-unreadable`；此时需先清空配置，或整组重新填写全部 key 覆盖。配置写入 `account_ai_settings`（PGlite/PostgreSQL）；`memory` 适配器同样只存密文，但随进程退出丢失。
+API key 使用 AES-256-GCM 加密，账号 id 作为 AAD，响应只返回 `hasKey` 布尔值。更换或丢失主密钥后旧密文无法解密，读取和更新返回 `409 ai-settings-unreadable`；此时需先清空配置，或整组重新填写全部 key 覆盖。配置写入 `account_ai_settings`，预设写入 `ai_presets`（PGlite/PostgreSQL）；`memory` 适配器同样只存密文，但随进程退出丢失。
 
-`baseUrl` 只接受不含凭据、查询串或片段的 **https 域名**：账号配置不能填写 IP 字面量，也不能指向回环、私网、云元数据或链路本地地址。本机/内网模型（如本地 Ollama）属于部署方预置能力，不走账号配置。已保存的地址在读取时按当前策略复核，规则收紧后旧条目不能继续使用。非法条目或重复 id 返回 `400 invalid-ai-settings`；省略或留空的 `apiKey` 仅在 `baseUrl` 未变时沿用同 id 的旧 key，更换 `baseUrl` 后旧 key 自动失效（响应中该条 `hasKey=false`），新增条目必须提供 key。
+预设地址可指向本机或内网模型（如本地 Ollama），但必须是不含凭据、查询串或片段的绝对地址；明文 `http` 仅限回环/私网 IP、`localhost` 与内网域名（如单标签主机名或 `.local`/`.internal`/`.lan`/`.home.arpa`/`.corp`），公网主机必须使用 `https`。云元数据与链路本地地址始终拒绝。预设名称为 1–60 个可见字符，活跃预设最多 50 条，超限返回 `409 ai-preset-limit-reached`。归档预设不再出现在账号可选列表中，但既有条目仍可继续解析并保持可用；把已归档预设用于新条目返回 `400 invalid-ai-settings`。已归档预设仍可由管理员修改名称或地址，修改不会解除归档。每个预设带一个从 1 开始的地址修订号 `revision`：地址实际变化时递增，账号条目保存时记录当时的值；修订号不一致时，既有条目保留但读取到的 `hasKey=false`，旧 key 不再返回，避免把它发给新的模型提供商。需要在不改地址的情况下强制账号重新填写凭据时，管理员可调用 `POST /api/admin/ai-presets/:id/cleanup`，预设保持可选用、地址不变，仅递增修订号。需要强制下线存量配置时，管理员可调用 `POST /api/admin/ai-presets/:id/invalidate`：预设自动归档且记录 `invalidatedAt`，引用它的账号读取配置与凭据立即返回 `409 ai-settings-unreadable`，必须改选其他预设并重新填写 key 才能恢复；编辑不会清除失效标记。
+
+账号配置只接受已存在的 `presetId`；条目非法或重复 id 返回 `400 invalid-ai-settings`。省略或留空的 `apiKey` 仅在 `presetId` 未变时沿用同 id 的旧 key，更换预设后旧 key 自动失效（响应中该条 `hasKey=false`），新增条目必须提供 key。响应中的 `baseUrl` 由当前预设解析，管理员修改预设地址后账号侧自动生效；若地址修订号随之变化，该条 `hasKey` 变为 `false`，需重新填写 key。管理员清理凭据（`cleanup`）采用相同机制。
 
 ## 账号与房间
 

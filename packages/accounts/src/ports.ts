@@ -99,6 +99,31 @@ export interface AiSettingsRepository {
 }
 
 /**
+ * 管理员维护的 API 地址预设；archivedAt 非空表示已从可选列表移除，
+ * invalidatedAt 非空表示强制失效，既有账号配置也不可再解析。
+ */
+export interface AiPresetRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly baseUrl: string;
+  /** 地址修订号：baseUrl 变更或管理员主动清理凭据时递增。 */
+  readonly revision: number;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  readonly archivedAt: number | null;
+  readonly invalidatedAt: number | null;
+}
+
+export interface AiPresetRepository {
+  /** 默认只返回可选条目（未归档且未失效）；includeArchived 供管理员列表与账号配置解析使用。 */
+  list(includeArchived: boolean): Promise<readonly AiPresetRecord[]>;
+  /** 归档条目仍需可解析，避免既有账号配置突然失效。 */
+  find(id: string): Promise<AiPresetRecord | undefined>;
+  insert(record: AiPresetRecord): Promise<void>;
+  update(record: AiPresetRecord): Promise<void>;
+}
+
+/**
  * 可逆加密端口：只用于账号托管的第三方凭据，不能拿来做密码摘要。
  * AAD 绑定账号 id，密文被复制到其他账号时必须解密失败。
  */

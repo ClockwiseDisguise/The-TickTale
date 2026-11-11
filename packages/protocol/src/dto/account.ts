@@ -1,5 +1,6 @@
 import {
-  AI_ENTRY_ID_PATTERN, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH,
+  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES,
+  MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS,
 } from '@ticktale/core';
 import { z } from 'zod';
 import { identifierSchema, identifierSource, timestampSchema, visibleTextSchema } from '../schemas/common.js';
@@ -54,12 +55,25 @@ export const publicAccountProfileResponseSchema = z.discriminatedUnion('visible'
 
 /** 上限常量与领域层共用，从 core 转出以保持 protocol 的公开面不变。 */
 export {
-  AI_ENTRY_ID_PATTERN, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH,
+  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES,
+  MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS,
 };
+
+/** 管理员预设的公开投影；不含任何凭据。 */
+export const aiPresetSchema = z.strictObject({
+  id: z.string().regex(AI_PRESET_ID_PATTERN),
+  name: visibleTextSchema(MAX_AI_PRESET_NAME_LENGTH),
+  baseUrl: z.string().min(1).max(MAX_AI_BASE_URL_LENGTH),
+});
+export const aiPresetListResponseSchema = z.strictObject({
+  presets: z.array(aiPresetSchema),
+});
 
 /** AI 模型条目的对外投影：永远不包含 apiKey，只报告是否已保存。 */
 export const aiModelEntrySummarySchema = z.strictObject({
   id: z.string().regex(AI_ENTRY_ID_PATTERN),
+  presetId: z.string().regex(AI_PRESET_ID_PATTERN),
+  /** 由预设解析出的当前地址，便于前端展示。 */
   baseUrl: z.string().min(1).max(MAX_AI_BASE_URL_LENGTH),
   model: z.string().min(1).max(MAX_AI_MODEL_LENGTH),
   hasKey: z.boolean(),
@@ -70,6 +84,8 @@ export const aiSettingsResponseSchema = z.strictObject({
   updatedAt: timestampSchema.nullable(),
 });
 
+export type AiPresetDto = z.infer<typeof aiPresetSchema>;
+export type AiPresetListResponseDto = z.infer<typeof aiPresetListResponseSchema>;
 export type AiModelEntrySummaryDto = z.infer<typeof aiModelEntrySummarySchema>;
 export type AiSettingsResponseDto = z.infer<typeof aiSettingsResponseSchema>;
 export type AccountProfileDto = z.infer<typeof accountProfileSchema>;

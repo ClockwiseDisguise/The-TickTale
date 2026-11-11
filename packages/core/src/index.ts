@@ -1,10 +1,13 @@
 export type { AccountId, Brand, DecisionId, GameId, RoomId } from './domain/ids.js';
 export {
   AI_ENTRY_ID_PATTERN,
+  AI_PRESET_ID_PATTERN,
   MAX_AI_API_KEY_LENGTH,
   MAX_AI_BASE_URL_LENGTH,
   MAX_AI_MODEL_ENTRIES,
   MAX_AI_MODEL_LENGTH,
+  MAX_AI_PRESET_NAME_LENGTH,
+  MAX_AI_PRESETS,
 } from './domain/ai-settings.js';
 export { feasibleSetupRoles, randomSetupPresets } from './rules/random-setup.js';
 export type { SetupPreset } from './rules/random-setup.js';

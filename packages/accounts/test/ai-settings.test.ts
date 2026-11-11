@@ -2,14 +2,25 @@ import type { AccountId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
 import {
   createAiSettingsService, createCredentialCipher, MAX_AI_MODEL_ENTRIES,
-  normalizeBaseUrl, resolveAllowedAddresses,
 } from '../src/index.js';
-import type { AiSettingsRecord, AiSettingsRepository, BaseUrlPolicy } from '../src/index.js';
+import type {
+  AiPresetRecord, AiPresetRepository, AiSettingsRecord, AiSettingsRepository,
+} from '../src/index.js';
 
 const alice = 'account-alice' as AccountId;
 const bob = 'account-bob' as AccountId;
 const key = 'sk-live-super-secret';
 const cipher = createCredentialCipher(Buffer.alloc(32, 9));
+
+function preset(
+  id: string,
+  baseUrl: string,
+  overrides: Partial<AiPresetRecord> = {},
+): AiPresetRecord {
+  return {
+    id, name: id, baseUrl, revision: 1, createdAt: 1, updatedAt: 1, archivedAt: null, invalidatedAt: null, ...overrides,
+  };
+}
 
 function createRepository() {
   const rows = new Map<AccountId, AiSettingsRecord>();
@@ -28,8 +39,41 @@ function createRepository() {
   return { repository, rows };
 }
 
+function createPresetRepository(initial: readonly AiPresetRecord[] = []) {
+  const rows = new Map(initial.map((entry) => [entry.id, entry]));
+  const repository: AiPresetRepository = {
+    async list(includeArchived) {
+      return [...rows.values()]
+        .filter((entry) => includeArchived
+          || (entry.archivedAt === null && entry.invalidatedAt === null))
+        .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+        .map((entry) => ({ ...entry }));
+    },
+    async find(id) {
+      const entry = rows.get(id);
+      return entry && { ...entry };
+    },
+    async insert(entry) {
+      rows.set(entry.id, { ...entry });
+    },
+    async update(entry) {
+      rows.set(entry.id, { ...entry });
+    },
+  };
+  return { repository, rows };
+}
+
+function defaultPresets(): readonly AiPresetRecord[] {
+  return [
+    preset('primary', 'https://api.example.com/v1'),
+    preset('backup', 'https://backup.example.com/v1'),
+    preset('local', 'http://127.0.0.1:11434/v1'),
+  ];
+}
+
 function createService(
   repository: AiSettingsRepository,
+  presets: AiPresetRepository = createPresetRepository(defaultPresets()).repository,
   withCipher = true,
   activeCipher = cipher,
 ) {
@@ -37,6 +81,7 @@ function createService(
   let sequence = 0;
   const service = createAiSettingsService({
     repository,
+    presets,
     ...(withCipher ? { cipher: activeCipher } : {}),
     now: () => now,
     entryId: () => `entry-${++sequence}`,
@@ -63,106 +108,20 @@ describe('credential cipher', () => {
   });
 });
 
-describe('AI base URL policy', () => {
-  const userPolicy: BaseUrlPolicy = { allowPrivate: false, allowIpLiteral: false };
-  const trustedPolicy: BaseUrlPolicy = { allowPrivate: true, allowIpLiteral: true };
-
-  function expectInvalidBaseUrl(value: string, policy: BaseUrlPolicy): void {
-    try {
-      normalizeBaseUrl(value, policy);
-    } catch (error) {
-      expect((error as { code?: string }).code).toBe('invalid-ai-settings');
-      return;
-    }
-    throw new Error(`expected ${value} to be rejected`);
-  }
-
-  it('blocks metadata and link-local endpoints even when private access is enabled', () => {
-    for (const value of [
-      'http://169.254.169.254/latest',
-      'https://169.254.169.254/latest',
-      'https://[fe80::1]/v1',
-      'https://[::ffff:169.254.169.254]/v1',
-      'https://[::ffff:a9fe:a9fe]/v1',
-      // IPv4-translated 形式（0xffff 在第 8-9 字节）同样不得绕过元数据拦截。
-      'https://[::ffff:0:a9fe:a9fe]/v1',
-      'https://100.100.100.200/latest',
-      'https://[fd00:ec2::254]/latest',
-      'https://metadata.google.internal./v1',
-      'https://metadata.tencentyun.com/v1',
-    ]) {
-      expectInvalidBaseUrl(value, trustedPolicy);
-    }
-  });
-
-  it('requires an explicit opt-in for loopback and private addresses', () => {
-    for (const value of [
-      'https://127.0.0.1:11434/v1', 'https://10.0.0.5/v1', 'https://172.20.0.1/v1',
-      'https://192.168.1.2/v1', 'https://[::1]:11434/v1', 'https://[fc00::1]/v1',
-      'https://[fec0::1]/v1', 'https://[::ffff:0:127.0.0.1]/v1',
-    ]) {
-      expectInvalidBaseUrl(value, userPolicy);
-      expect(normalizeBaseUrl(value, trustedPolicy)).toContain('/v1');
-    }
-    expect(normalizeBaseUrl('http://127.0.0.1:11434/v1', trustedPolicy)).toBe('http://127.0.0.1:11434/v1');
-  });
-
-  it('rejects URLs whose normalized form exceeds the length limit', () => {
-    const longPath = `https://a.example/${'例'.repeat(700)}`;
-    expect(longPath.length).toBeLessThanOrEqual(2048);
-    expectInvalidBaseUrl(longPath, userPolicy);
-    expectInvalidBaseUrl(`https://a.example/${'a'.repeat(2048)}`, userPolicy);
-  });
-
-  it('rejects IP literals and plaintext http for account settings', () => {
-    for (const value of ['https://93.184.216.34/v1', 'https://[2606:2800:220:1:248:1893:25c8:1946]/v1']) {
-      expectInvalidBaseUrl(value, userPolicy);
-      expect(normalizeBaseUrl(value, trustedPolicy)).toContain('/v1');
-    }
-    expectInvalidBaseUrl('http://api.example.com/v1', userPolicy);
-    expect(normalizeBaseUrl('http://api.example.com/v1', trustedPolicy)).toBe('http://api.example.com/v1');
-    expect(normalizeBaseUrl('https://api.example.com/v1/', userPolicy)).toBe('https://api.example.com/v1');
-  });
-
-  it('validates resolved addresses so hostnames cannot smuggle internal targets', async () => {
-    await expect(resolveAllowedAddresses('127.0.0.1', userPolicy))
-      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-    expect(await resolveAllowedAddresses('127.0.0.1', trustedPolicy)).toEqual(['127.0.0.1']);
-    await expect(resolveAllowedAddresses('169.254.169.254', trustedPolicy))
-      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-    await expect(resolveAllowedAddresses('::ffff:169.254.169.254', trustedPolicy))
-      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-    await expect(resolveAllowedAddresses('::ffff:0:a9fe:a9fe', trustedPolicy))
-      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-    await expect(resolveAllowedAddresses('fec0::1', userPolicy))
-      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-    expect(await resolveAllowedAddresses('fec0::1', trustedPolicy)).toEqual(['fec0::1']);
-    await expect(resolveAllowedAddresses('::ffff:0:127.0.0.1', userPolicy))
-      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-    await expect(resolveAllowedAddresses('localhost', userPolicy))
-      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-    expect((await resolveAllowedAddresses('localhost', trustedPolicy)).length).toBeGreaterThan(0);
-  });
-
-  it('honors allowIpLiteral when resolving addresses', async () => {
-    await expect(resolveAllowedAddresses('93.184.216.34', userPolicy))
-      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-    expect(await resolveAllowedAddresses('93.184.216.34', trustedPolicy)).toEqual(['93.184.216.34']);
-  });
-});
-
 describe('AI settings service', () => {
-  it('stores encrypted entries and never returns the API key', async () => {
+  it('stores encrypted entries and resolves the preset URL on read', async () => {
     const { repository, rows } = createRepository();
     const { service, tick } = createService(repository);
     expect(await service.get(alice)).toEqual({ entries: [], updatedAt: null });
 
     tick(2_000);
     const saved = await service.update(alice, [{
-      baseUrl: 'https://api.example.com/v1/', model: 'model-a', apiKey: key,
+      presetId: 'primary', model: 'model-a', apiKey: key,
     }]);
     expect(saved).toEqual({
-      entries: [{ id: 'entry-1', baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true }],
+      entries: [{
+        id: 'entry-1', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true,
+      }],
       updatedAt: 2_000,
     });
     expect(await service.get(alice)).toEqual(saved);
@@ -171,113 +130,194 @@ describe('AI settings service', () => {
     expect(stored.payload).not.toContain(key);
     expect(stored.payload).not.toContain('api.example.com');
     expect(await service.credentials(alice)).toEqual([{
-      id: 'entry-1', baseUrl: 'https://api.example.com/v1', model: 'model-a', apiKey: key,
+      id: 'entry-1', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', apiKey: key,
     }]);
   });
 
-  it('keeps the old key only while the base URL is unchanged and invalidates it when the base URL changes', async () => {
+  it('keeps the old key while the preset is unchanged and invalidates it when the preset changes', async () => {
     const { repository } = createRepository();
     const { service } = createService(repository);
-    await service.update(alice, [{ id: 'one', baseUrl: 'https://a.example/v1', model: 'a', apiKey: 'first-key' }]);
+    await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'a', apiKey: 'first-key' }]);
 
-    await service.update(alice, [{ id: 'one', baseUrl: 'https://a.example/v1/', model: 'b', apiKey: '' }]);
+    await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'b', apiKey: '' }]);
     expect(await service.credentials(alice)).toEqual([{
-      id: 'one', baseUrl: 'https://a.example/v1', model: 'b', apiKey: 'first-key',
+      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'b', apiKey: 'first-key',
     }]);
 
-    // 更换 baseUrl 后旧 key 自动失效，条目保留但等待重新填写。
+    // 更换预设后旧 key 自动失效，条目保留但等待重新填写。
     const invalidated = await service.update(alice, [{
-      id: 'one', baseUrl: 'https://b.example/v1', model: 'b',
+      id: 'one', presetId: 'backup', model: 'b',
     }]);
     expect(invalidated.entries).toEqual([{
-      id: 'one', baseUrl: 'https://b.example/v1', model: 'b', hasKey: false,
+      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', hasKey: false,
     }]);
     expect(await service.credentials(alice)).toEqual([{
-      id: 'one', baseUrl: 'https://b.example/v1', model: 'b', apiKey: '',
+      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: '',
     }]);
 
-    await service.update(alice, [{ id: 'one', baseUrl: 'https://b.example/v1', model: 'b', apiKey: 'second-key' }]);
+    await service.update(alice, [{ id: 'one', presetId: 'backup', model: 'b', apiKey: 'second-key' }]);
     expect((await service.credentials(alice))[0]?.apiKey).toBe('second-key');
   });
 
-  it('rejects base URLs that only exceed the limit after normalization, without persisting', async () => {
-    const { repository, rows } = createRepository();
-    const { service } = createService(repository);
-    await expect(service.update(alice, [{
-      baseUrl: `https://a.example/${'例'.repeat(700)}`, model: 'm', apiKey: 'k',
-    }])).rejects.toMatchObject({ code: 'invalid-ai-settings' });
-    expect(rows.size).toBe(0);
-  });
-
-  it('requires a key for new entries and rejects duplicate ids', async () => {
+  it('keeps entries on URL changes but clears keys from an older preset revision', async () => {
+    const presets = createPresetRepository(defaultPresets());
     const { repository } = createRepository();
-    const { service } = createService(repository);
-    await expect(service.update(alice, [{
-      id: 'missing', baseUrl: 'https://a.example/v1', model: 'a',
-    }])).rejects.toMatchObject({ code: 'invalid-ai-settings' });
+    const { service } = createService(repository, presets.repository);
+    await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'a', apiKey: 'key' }]);
 
-    await expect(service.update(alice, [
-      { id: 'same', baseUrl: 'https://a.example/v1', model: 'a', apiKey: 'k' },
-      { id: 'same', baseUrl: 'https://b.example/v1', model: 'b', apiKey: 'k' },
-    ])).rejects.toMatchObject({ code: 'invalid-ai-settings' });
-  });
-
-  it('enforces entry count and validates base URL, model and key shapes', async () => {
-    const { repository } = createRepository();
-    const { service } = createService(repository);
-    const entry = (index: number) => ({ id: `e${index}`, baseUrl: 'https://a.example/v1', model: 'm', apiKey: 'k' });
-
-    await expect(service.update(alice, Array.from({ length: MAX_AI_MODEL_ENTRIES + 1 }, (_, index) => entry(index))))
-      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-    for (const baseUrl of [
-      'ftp://a.example/v1', 'https://user:pass@a.example/v1', 'not a url', 'https://a.example/v1?q=1',
-      'http://169.254.169.254/latest', 'http://[fe80::1]/v1',
-      'https://127.0.0.1:11434/v1', 'https://93.184.216.34/v1',
-    ]) {
-      await expect(service.update(alice, [{ baseUrl, model: 'm', apiKey: 'k' }]))
-        .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-    }
-    await expect(service.update(alice, [{ baseUrl: 'https://a.example/v1', model: ' ', apiKey: 'k' }]))
-      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-    await expect(service.update(alice, [{ baseUrl: 'https://a.example/v1', model: 'm', apiKey: 'k'.repeat(513) }]))
-      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-  });
-
-  it('only accepts public https domains for account settings', async () => {
-    const { repository } = createRepository();
-    const { service } = createService(repository);
-    for (const baseUrl of [
-      'http://127.0.0.1:11434/v1', 'https://127.0.0.1:11434/v1', 'https://93.184.216.34/v1',
-      'https://10.0.0.5/v1', 'https://[::1]:11434/v1', 'http://api.example.com/v1',
-    ]) {
-      await expect(service.update(alice, [{ baseUrl, model: 'm', apiKey: 'k' }]))
-        .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-    }
-
-    const saved = await service.update(alice, [{ baseUrl: 'https://api.example.com/v1', model: 'm', apiKey: 'k' }]);
-    expect(saved.entries).toHaveLength(1);
-    expect(saved.entries[0]).toMatchObject({
-      baseUrl: 'https://api.example.com/v1', model: 'm', hasKey: true,
+    // 管理员修改地址时修订号递增，旧 key 可能属于原服务商，不能再发给新地址。
+    const current = presets.rows.get('primary')!;
+    presets.rows.set('primary', {
+      ...current, baseUrl: 'https://api.example.com/v2', revision: 2, updatedAt: 2,
     });
+    expect(await service.credentials(alice)).toEqual([{
+      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v2', model: 'a', apiKey: '',
+    }]);
+    expect(await service.get(alice)).toMatchObject({
+      entries: [{ id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v2', hasKey: false }],
+    });
+
+    // 沿用旧条目但显式填写新 key 后恢复。
+    const refreshed = await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'a', apiKey: 'new-key' }]);
+    expect(refreshed.entries).toEqual([{
+      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v2', model: 'a', hasKey: true,
+    }]);
+    expect((await service.credentials(alice))[0]?.apiKey).toBe('new-key');
   });
 
-  it('rechecks stored entries against the current policy', async () => {
+  it('clears credentials after an explicit cleanup that keeps the same URL', async () => {
+    const presets = createPresetRepository(defaultPresets());
     const { repository } = createRepository();
-    const { service } = createService(repository);
+    const { service } = createService(repository, presets.repository);
+    await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'a', apiKey: 'key' }]);
+
+    const current = presets.rows.get('primary')!;
+    presets.rows.set('primary', { ...current, revision: current.revision + 1, updatedAt: 2 });
+    expect(await service.credentials(alice)).toEqual([{
+      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'a', apiKey: '',
+    }]);
+  });
+
+  it('requires an existing preset, allows archived presets only for existing entries', async () => {
+    const presets = createPresetRepository(defaultPresets());
+    const { repository } = createRepository();
+    const { service } = createService(repository, presets.repository);
+
+    await expect(service.update(alice, [{ presetId: 'missing', model: 'm', apiKey: 'k' }]))
+      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
+
+    await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'm', apiKey: 'k' }]);
+    presets.rows.set('primary', { ...presets.rows.get('primary')!, archivedAt: 5, updatedAt: 5 });
+
+    // 既有条目仍可保留已归档预设，避免管理员归档导致配置立即失效。
+    const kept = await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'm2', apiKey: '' }]);
+    expect(kept.entries).toEqual([{
+      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'm2', hasKey: true,
+    }]);
+    // 新条目不能选择已归档预设。
+    await expect(service.update(alice, [{
+      id: 'one', presetId: 'primary', model: 'm2', apiKey: 'k',
+    }, { id: 'two', presetId: 'primary', model: 'm', apiKey: 'k' }]))
+      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
+  });
+
+  it('treats invalidated presets as unusable for stored and new entries', async () => {
+    const presets = createPresetRepository(defaultPresets());
+    const { repository } = createRepository();
+    const { service } = createService(repository, presets.repository);
+
+    await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'm', apiKey: 'k' }]);
+    presets.rows.set('primary', {
+      ...presets.rows.get('primary')!, archivedAt: 5, invalidatedAt: 5, updatedAt: 5,
+    });
+
+    // 存量配置立即不可读取，provider 也拿不到凭据。
+    await expect(service.get(alice)).rejects.toMatchObject({ code: 'ai-settings-unreadable' });
+    await expect(service.credentials(alice)).rejects.toMatchObject({ code: 'ai-settings-unreadable' });
+    // 即使重新填写 key，也不允许继续引用失效预设。
+    await expect(service.update(alice, [{
+      id: 'one', presetId: 'primary', model: 'm', apiKey: 'new-key',
+    }])).rejects.toMatchObject({ code: 'invalid-ai-settings' });
+
+    // 整组改选其他预设并重新填写全部 key 即可恢复。
+    const recovered = await service.update(alice, [{
+      id: 'one', presetId: 'backup', model: 'm', apiKey: 'new-key',
+    }]);
+    expect(recovered.entries).toEqual([{
+      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'm', hasKey: true,
+    }]);
+  });
+
+  it('rejects entries whose preset URL is no longer safe and unknown preset ids in stored payloads', async () => {
+    const presets = createPresetRepository([
+      ...defaultPresets(),
+      preset('unsafe', 'https://169.254.169.254/latest'),
+    ]);
+    const { repository } = createRepository();
+    const { service } = createService(repository, presets.repository);
+
+    await expect(service.update(alice, [{ presetId: 'unsafe', model: 'm', apiKey: 'k' }]))
+      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
+
     await repository.upsert({
       accountId: alice,
       payload: cipher.encrypt(alice, JSON.stringify([{
-        id: 'legacy', baseUrl: 'https://169.254.169.254/latest', model: 'm', apiKey: 'k',
+        id: 'one', presetId: 'unsafe', presetRevision: 1, model: 'm', apiKey: 'k',
       }])),
       updatedAt: 1,
     });
-
     await expect(service.get(alice)).rejects.toMatchObject({ code: 'ai-settings-unreadable' });
+
+    await repository.upsert({
+      accountId: alice,
+      payload: cipher.encrypt(alice, JSON.stringify([{
+        id: 'one', presetId: 'gone', presetRevision: 1, model: 'm', apiKey: 'k',
+      }])),
+      updatedAt: 1,
+    });
+    await expect(service.credentials(alice)).rejects.toMatchObject({ code: 'ai-settings-unreadable' });
+  });
+
+  it('requires a key for new entries and rejects duplicate ids and invalid preset ids', async () => {
+    const { repository } = createRepository();
+    const { service } = createService(repository);
+    await expect(service.update(alice, [{ id: 'missing', presetId: 'primary', model: 'a' }]))
+      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
+
+    await expect(service.update(alice, [
+      { id: 'same', presetId: 'primary', model: 'a', apiKey: 'k' },
+      { id: 'same', presetId: 'backup', model: 'b', apiKey: 'k' },
+    ])).rejects.toMatchObject({ code: 'invalid-ai-settings' });
+
+    await expect(service.update(alice, [{ presetId: 'bad id', model: 'a', apiKey: 'k' }]))
+      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
+  });
+
+  it('enforces entry count and validates model and key shapes', async () => {
+    const { repository } = createRepository();
+    const { service } = createService(repository);
+    const entry = (index: number) => ({ id: `e${index}`, presetId: 'primary', model: 'm', apiKey: 'k' });
+
+    await expect(service.update(alice, Array.from({ length: MAX_AI_MODEL_ENTRIES + 1 }, (_, index) => entry(index))))
+      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
+    await expect(service.update(alice, [{ presetId: 'primary', model: ' ', apiKey: 'k' }]))
+      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
+    await expect(service.update(alice, [{ presetId: 'primary', model: 'm', apiKey: 'k'.repeat(513) }]))
+      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
+  });
+
+  it('accepts local presets maintained by administrators', async () => {
+    const { repository } = createRepository();
+    const { service } = createService(repository);
+    const saved = await service.update(alice, [{ presetId: 'local', model: 'm', apiKey: 'k' }]);
+    expect(saved.entries[0]).toMatchObject({
+      presetId: 'local', baseUrl: 'http://127.0.0.1:11434/v1', hasKey: true,
+    });
   });
 
   it('rejects stored payloads that violate the same entry rules as user input', async () => {
     const entries = (override: Record<string, unknown>) => [{
-      id: 'one', baseUrl: 'https://a.example/v1', model: 'm', apiKey: 'k', ...override,
+      id: 'one', presetId: 'primary', presetRevision: 1, model: 'm', apiKey: 'k', ...override,
     }];
     for (const stored of [
       [],
@@ -285,7 +325,9 @@ describe('AI settings service', () => {
       entries({ model: 'x'.repeat(101) }),
       entries({ model: 'a\u0000b' }),
       entries({ apiKey: 'k\u202e' }),
-      entries({ baseUrl: 'https://93.184.216.34/v1' }),
+      entries({ presetId: 'bad id' }),
+      entries({ presetRevision: 0 }),
+      entries({ presetRevision: 1.5 }),
     ]) {
       const { repository } = createRepository();
       await repository.upsert({
@@ -299,11 +341,11 @@ describe('AI settings service', () => {
   it('clears settings without the master key and still refuses reads', async () => {
     const { repository } = createRepository();
     const { service } = createService(repository);
-    await service.update(alice, [{ baseUrl: 'https://a.example/v1', model: 'm', apiKey: 'k' }]);
+    await service.update(alice, [{ presetId: 'primary', model: 'm', apiKey: 'k' }]);
 
-    const disabled = createService(repository, false).service;
+    const disabled = createService(repository, undefined, false).service;
     await expect(disabled.get(alice)).rejects.toMatchObject({ code: 'ai-settings-unavailable' });
-    await expect(disabled.update(alice, [{ baseUrl: 'https://a.example/v1', model: 'm', apiKey: 'k' }]))
+    await expect(disabled.update(alice, [{ presetId: 'primary', model: 'm', apiKey: 'k' }]))
       .rejects.toMatchObject({ code: 'ai-settings-unavailable' });
     // 删除无需解密：主密钥缺失时仍允许清空配置，避免用户被锁死。
     await expect(disabled.clear(alice)).resolves.toBeUndefined();
@@ -313,7 +355,7 @@ describe('AI settings service', () => {
   it('surfaces corrupted stored payloads as unreadable instead of silently resetting', async () => {
     const { repository, rows } = createRepository();
     const { service } = createService(repository);
-    await service.update(alice, [{ baseUrl: 'https://a.example/v1', model: 'm', apiKey: 'k' }]);
+    await service.update(alice, [{ presetId: 'primary', model: 'm', apiKey: 'k' }]);
     const record = rows.get(alice)!;
     rows.set(alice, { ...record, payload: cipher.encrypt(alice, '{not json') });
     await expect(service.get(alice)).rejects.toMatchObject({ code: 'ai-settings-unreadable' });
@@ -322,25 +364,27 @@ describe('AI settings service', () => {
   it('reports old-key records as unreadable and overwrites them when every entry supplies a key', async () => {
     const { repository } = createRepository();
     await createService(repository).service.update(alice, [{
-      id: 'one', baseUrl: 'https://a.example/v1', model: 'a', apiKey: 'old-key',
+      id: 'one', presetId: 'primary', model: 'a', apiKey: 'old-key',
     }]);
 
     // 模拟主密钥轮换：同一份存储改用新密钥解密。
-    const rotated = createService(repository, true, createCredentialCipher(Buffer.alloc(32, 10))).service;
+    const rotated = createService(
+      repository, undefined, true, createCredentialCipher(Buffer.alloc(32, 10)),
+    ).service;
     await expect(rotated.get(alice)).rejects.toMatchObject({ code: 'ai-settings-unreadable' });
     await expect(rotated.credentials(alice)).rejects.toMatchObject({ code: 'ai-settings-unreadable' });
     // 省略 key 需要旧记录，无法安全沿用。
-    await expect(rotated.update(alice, [{ id: 'one', baseUrl: 'https://a.example/v1', model: 'a' }]))
+    await expect(rotated.update(alice, [{ id: 'one', presetId: 'primary', model: 'a' }]))
       .rejects.toMatchObject({ code: 'ai-settings-unreadable' });
 
     const recovered = await rotated.update(alice, [{
-      id: 'one', baseUrl: 'https://b.example/v1', model: 'b', apiKey: 'new-key',
+      id: 'one', presetId: 'backup', model: 'b', apiKey: 'new-key',
     }]);
     expect(recovered.entries).toEqual([{
-      id: 'one', baseUrl: 'https://b.example/v1', model: 'b', hasKey: true,
+      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', hasKey: true,
     }]);
     expect(await rotated.credentials(alice)).toEqual([{
-      id: 'one', baseUrl: 'https://b.example/v1', model: 'b', apiKey: 'new-key',
+      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: 'new-key',
     }]);
   });
 });

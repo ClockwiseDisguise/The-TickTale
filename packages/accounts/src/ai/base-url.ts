@@ -3,15 +3,6 @@ import { isIP } from 'node:net';
 import { MAX_AI_BASE_URL_LENGTH } from '@ticktale/core';
 import { AccountError } from '../errors.js';
 
-export { MAX_AI_BASE_URL_LENGTH };
-
-export interface BaseUrlPolicy {
-  /** 允许回环与私网地址（部署方预置的本地模型）；元数据与链路本地地址始终拒绝。 */
-  readonly allowPrivate: boolean;
-  /** 允许 IP 字面量主机（部署方预置）；账号配置只接受域名。 */
-  readonly allowIpLiteral: boolean;
-}
-
 /** 已知元数据主机名；解析后的地址仍须再过地址分类，名字黑名单只是第一道。 */
 const METADATA_HOSTNAMES = new Set([
   'metadata.google.internal',
@@ -23,10 +14,20 @@ const METADATA_HOSTNAMES = new Set([
 type AddressKind = 'metadata' | 'private' | 'public' | 'invalid';
 
 /**
- * 保存时校验：只做语法与字面地址检查。主机名到地址的映射会在请求时变化，
- * 出站前必须再调用 resolveAllowedAddresses 并按返回地址连接，避免 DNS rebinding。
+ * 仅对 http 放行的内网域名后缀：单标签主机名（如 ollama）、localhost、
+ * mDNS 的 .local 与常见内网命名空间。公网域名必须使用 https。
  */
-export function normalizeBaseUrl(value: string, policy: BaseUrlPolicy): string {
+const INTERNAL_HOSTNAME_SUFFIXES = [
+  'localhost', 'local', 'internal', 'intranet', 'lan', 'home', 'home.arpa', 'corp',
+];
+
+/**
+ * 预设保存时校验：只做语法与字面地址检查。主机名到地址的映射会在请求时变化，
+ * 出站前必须再调用 resolveAllowedAddresses 并按返回地址连接，避免 DNS rebinding。
+ * 管理员预设可指向本机或内网模型；元数据与链路本地地址始终拒绝。
+ * 明文 http 仅允许回环/私网 IP、localhost 与内网域名，公网主机必须使用 https。
+ */
+export function normalizeBaseUrl(value: string): string {
   const trimmed = value.trim();
   if (trimmed.length === 0 || trimmed.length > MAX_AI_BASE_URL_LENGTH) throw invalidBaseUrl();
   let url: URL;
@@ -44,13 +45,12 @@ export function normalizeBaseUrl(value: string, policy: BaseUrlPolicy): string {
   if (!hostname) throw invalidBaseUrl();
 
   if (isIP(hostname) !== 0) {
-    // 账号配置只接受域名；按 IP 直连只留给部署方预置目标。
-    if (!policy.allowIpLiteral) throw invalidBaseUrl();
-    requireAddressAllowed(hostname, policy);
+    requireAddressAllowed(hostname);
+    // 明文只允许回环与私网，避免 API key 经公网明文传输。
+    if (url.protocol === 'http:' && classifyAddress(hostname) !== 'private') throw invalidBaseUrl();
   } else {
     if (isMetadataHostname(hostname)) throw invalidBaseUrl();
-    // 明文 http 只服务于本地/内网模型；公网地址拿不到传输层保护，默认拒绝。
-    if (url.protocol === 'http:' && !policy.allowPrivate) throw invalidBaseUrl();
+    if (url.protocol === 'http:' && !isInternalHostname(hostname)) throw invalidBaseUrl();
   }
 
   const normalized = `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
@@ -63,17 +63,16 @@ export function normalizeBaseUrl(value: string, policy: BaseUrlPolicy): string {
 /**
  * 出站前解析并校验目标地址，返回可用于固定连接的地址列表。
  * 调用方必须用返回的地址连接（或校验连接时的实际地址），不能再次独立解析。
+ * 说书人 provider 发起请求前必须调用；预设在保存时只能做字面检查。
  */
 export async function resolveAllowedAddresses(
   hostname: string,
-  policy: BaseUrlPolicy,
 ): Promise<readonly string[]> {
   const host = normalizeHostname(hostname);
   if (!host) throw invalidBaseUrl();
 
   if (isIP(host) !== 0) {
-    if (!policy.allowIpLiteral) throw invalidBaseUrl();
-    requireAddressAllowed(host, policy);
+    requireAddressAllowed(host);
     return [host];
   }
   if (isMetadataHostname(host)) throw invalidBaseUrl();
@@ -82,20 +81,19 @@ export async function resolveAllowedAddresses(
   try {
     records = await lookup(host, { all: true, verbatim: true });
   } catch (error) {
-    // 保留底层 DNS 错误，便于区分解析失败与地址被策略拒绝。
+    // 保留底层 DNS 错误，便于区分解析失败与地址被拒绝。
     throw invalidBaseUrl(error);
   }
   if (records.length === 0) throw invalidBaseUrl();
 
   const addresses = [...new Set(records.map((record) => record.address))];
-  for (const address of addresses) requireAddressAllowed(address, policy);
+  for (const address of addresses) requireAddressAllowed(address);
   return addresses;
 }
 
-function requireAddressAllowed(address: string, policy: BaseUrlPolicy): void {
+function requireAddressAllowed(address: string): void {
   const kind = classifyAddress(address);
   if (kind === 'invalid' || kind === 'metadata') throw invalidBaseUrl();
-  if (kind === 'private' && !policy.allowPrivate) throw invalidBaseUrl();
 }
 
 function normalizeHostname(raw: string): string | undefined {
@@ -109,6 +107,14 @@ function normalizeHostname(raw: string): string | undefined {
 
 function isMetadataHostname(hostname: string): boolean {
   return METADATA_HOSTNAMES.has(hostname);
+}
+
+function isInternalHostname(hostname: string): boolean {
+  // 单标签主机名通常由本地搜索域解析，按内网处理。
+  if (!hostname.includes('.')) return true;
+  return INTERNAL_HOSTNAME_SUFFIXES.some(
+    (suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`),
+  );
 }
 
 function classifyAddress(address: string): AddressKind {
@@ -233,8 +239,8 @@ function parseIpv6Groups(part: string): number[] | undefined {
 
 function invalidBaseUrl(cause?: unknown): AccountError {
   return new AccountError(
-    'invalid-ai-settings',
-    'AI settings are invalid',
+    'invalid-ai-preset',
+    'AI preset address is invalid',
     cause === undefined ? undefined : { cause },
   );
 }

@@ -35,6 +35,9 @@ const messages: Partial<Record<ApiErrorCode, string>> = {
   'invalid-ai-settings': 'AI 模型配置无效',
   'ai-settings-unavailable': '服务器尚未配置凭据加密密钥，暂时无法保存或读取 AI 模型配置',
   'ai-settings-unreadable': 'AI 配置已失效，请重新填写或清空',
+  'invalid-ai-preset': 'AI 预设配置无效，请检查名称与地址',
+  'ai-preset-not-found': 'AI 预设不存在',
+  'ai-preset-limit-reached': 'AI 预设数量已达上限',
 };
 
 /** Never forward domain messages, database failures, stack traces or submitted input. */
