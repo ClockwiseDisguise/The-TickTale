@@ -2,8 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { publicError, sameOrigin, type AccountEvent, type Application } from '@ticktale/communication';
 import type {
-  AccountAdministrationService, AccountService, FriendsService, GameStatsService, InvitationCodeService,
-  PublicProfileView, SessionService,
+  AccountAdministrationService, AccountService, AiSettingsService, FriendsService, GameStatsService,
+  InvitationCodeService, PublicProfileView, SessionService,
 } from '@ticktale/accounts';
 import { avatarExtension, projectedPublicProfile } from '@ticktale/accounts';
 import type { AccountId, GameId } from '@ticktale/core';
@@ -14,6 +14,7 @@ import {
   loginResponseSchema, logoutResponseSchema, registerRequestSchema, registerResponseSchema,
   publicAccountProfileResponseSchema, updateAvatarRequestSchema, updateDisplayNameRequestSchema,
   updateRecordsVisibilityRequestSchema, accountStatsSchema,
+  aiSettingsResponseSchema, updateAiSettingsRequestSchema, deleteAiSettingsResponseSchema,
   accountGamesResponseSchema, gameFavoriteResponseSchema,
   friendSearchRequestSchema, friendSearchResponseSchema, friendListResponseSchema, friendRequestListResponseSchema,
   sendFriendRequestSchema, sendFriendRequestResponseSchema, acceptFriendResponseSchema, friendRequestResolvedResponseSchema,
@@ -22,7 +23,8 @@ import {
 } from '@ticktale/protocol';
 import type {
   AccountEventDto, LoginRequest, RegisterRequest, UpdateAvatarRequest, UpdateDisplayNameRequest,
-  UpdateRecordsVisibilityRequest, FriendSearchRequest, SendFriendRequest, SendFriendInvitation,
+  UpdateRecordsVisibilityRequest, UpdateAiSettingsRequest, FriendSearchRequest, SendFriendRequest,
+  SendFriendInvitation,
 } from '@ticktale/protocol';
 import type { CaptchaService } from '../captcha/captcha-service.js';
 import { renderCaptchaImage } from '../captcha/captcha-image.js';
@@ -49,6 +51,8 @@ export interface HttpConfig {
   readonly authRateLimit: { readonly max: number; readonly windowMs: number };
   readonly friendsRateLimit: { readonly max: number; readonly windowMs: number };
   readonly adminRateLimit: { readonly max: number; readonly windowMs: number };
+  readonly aiSettingsRateLimit: { readonly max: number; readonly windowMs: number };
+  readonly aiSettingsBodyLimitBytes: number;
 }
 
 export interface HttpDependencies extends HttpConfig {
@@ -59,6 +63,7 @@ export interface HttpDependencies extends HttpConfig {
   readonly gameStats: GameStatsService;
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
+  readonly aiSettings: AiSettingsService;
   /** 房间运行时未装配时，后台房间接口返回 404。 */
   readonly roomAdministration?: RoomAdministration;
   /** 邀请依附于内存房间；HTTP 宿主没有房间运行时时可以缺省。 */
@@ -87,9 +92,10 @@ export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage
   const limiter = createRateLimiter(deps.authRateLimit);
   const friendsLimiter = createRateLimiter(deps.friendsRateLimit);
   const adminLimiter = createRateLimiter(deps.adminRateLimit);
+  const aiSettingsLimiter = createRateLimiter(deps.aiSettingsRateLimit);
   const logger = deps.logger ?? consoleLogger;
   return (req, res) => {
-    void handle(req, res, deps, limiter, friendsLimiter, adminLimiter, logger).catch((error: unknown) => {
+    void handle(req, res, deps, limiter, friendsLimiter, adminLimiter, aiSettingsLimiter, logger).catch((error: unknown) => {
       try {
         fail(res, error, logger);
       } catch {
@@ -106,6 +112,7 @@ async function handle(
   limiter: RateLimiter,
   friendsLimiter: RateLimiter,
   adminLimiter: RateLimiter,
+  aiSettingsLimiter: RateLimiter,
   logger: Logger,
 ): Promise<void> {
   setDefaultHeaders(res);
@@ -274,6 +281,30 @@ async function handle(
       );
       const updated = await deps.accounts.updateRecordsVisibility(profile.id, input.recordsVisibility);
       sendJson(res, 200, accountProfileSchema.parse(updated));
+      return;
+    }
+
+    if (path === '/api/accounts/me/ai-settings' && (method === 'GET' || method === 'PUT' || method === 'DELETE')) {
+      const profile = await authenticate(req, deps);
+      // 按账号计数：配置操作只影响本人，避免与登录/好友等按 IP 的桶混用。
+      guardRateLimitKey(aiSettingsLimiter, `ai-settings:${profile.id}`);
+
+      if (method === 'GET') {
+        sendJson(res, 200, aiSettingsResponseSchema.parse(await deps.aiSettings.get(profile.id)));
+        return;
+      }
+
+      if (method === 'PUT') {
+        const input = parseBody<UpdateAiSettingsRequest>(
+          updateAiSettingsRequestSchema,
+          await readJsonBody(req, deps.aiSettingsBodyLimitBytes),
+        );
+        sendJson(res, 200, aiSettingsResponseSchema.parse(await deps.aiSettings.update(profile.id, input.entries)));
+        return;
+      }
+
+      await deps.aiSettings.clear(profile.id);
+      sendJson(res, 200, deleteAiSettingsResponseSchema.parse({ ok: true }));
       return;
     }
 
@@ -509,6 +540,8 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
   }
   const safe = publicError(error);
   const status = error instanceof HttpError ? error.status
+    : safe.code === 'ai-settings-unavailable' ? 503
+    : safe.code === 'ai-settings-unreadable' ? 409
     : ['unauthenticated', 'invalid-credentials', 'account-unavailable', 'session-replaced'].includes(safe.code) ? 401
     : ['forbidden', 'not-member', 'banned', 'registration-disabled'].includes(safe.code) ? 403
     : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found', 'game-record-not-found'].includes(safe.code) ? 404
@@ -519,7 +552,8 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
       'invitation-not-available', 'favorite-limit-reached'].includes(safe.code) ? 409
     : safe.code === 'internal-error' ? 500 : 400;
   if (safe.retryAfterMs !== undefined) res.setHeader('Retry-After', String(Math.max(1, Math.ceil(safe.retryAfterMs / 1000))));
-  if (status >= 500) logger.error('request failed', error);
+  // 主密钥缺失是部署状态，启动时已告警；按请求重复记 error 会淹没真实故障。
+  if (status >= 500 && safe.code !== 'ai-settings-unavailable') logger.error('request failed', error);
   sendJson(res, status, { error: safe });
 }
 
@@ -549,7 +583,7 @@ function applyCors(req: IncomingMessage, res: ServerResponse, origins: readonly 
   }
   if (req.method !== 'OPTIONS') return false;
   if (allowedOrigin) {
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     res.setHeader('Access-Control-Max-Age', '600');
   }

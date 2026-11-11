@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
-import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createInMemoryAccountRepository, createInMemoryAiSettingsRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, type AccountProfileDto, type RoomViewDto } from '@ticktale/protocol';
 import { createApplication } from '../src/application.js';
 import { createAccountServices } from '../src/composition/services.js';
 
 it('creates five empty seats without choosing a script or allowing distribution', async () => {
-  const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 60_000 });
+  const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository() });
   const runtime = createApplication(services, 'session');
   const host: AccountProfileDto = { id: 'host', username: 'host', displayName: 'Host', email: 'host@test.invalid', avatar: null, createdAt: 1, recordsVisibility: 'public', role: 'user' };
   try {

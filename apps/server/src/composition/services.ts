@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
-  createAccountAdministrationService, createAccountService, createFriendsService, createGameStatsService,
-  createInvitationCodeService, createPasswordHasher, createSessionService, createSessionTokens,
+  createAccountAdministrationService, createAccountService, createAiSettingsService, createFriendsService,
+  createGameStatsService, createInvitationCodeService, createPasswordHasher,
+  createSessionService, createSessionTokens,
 } from '@ticktale/accounts';
 import type {
-  AccountAdministrationService, AccountRepository, AccountService, FriendRepository, FriendsService,
-  GameStatsRepository, GameStatsService, InvitationCodeRepository, InvitationCodeService,
-  SessionService, SessionStore,
+  AccountAdministrationService, AccountRepository, AccountService, AiSettingsRepository, AiSettingsService,
+  CredentialCipher, FriendRepository, FriendsService, GameStatsRepository, GameStatsService,
+  InvitationCodeRepository, InvitationCodeService, SessionService, SessionStore,
 } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 
@@ -17,10 +18,14 @@ export interface AccountServices {
   readonly gameStats: GameStatsService;
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
+  readonly aiSettings: AiSettingsService;
 }
 
 export interface AccountServiceOptions {
   readonly sessionTtlMs: number;
+  readonly aiSettingsRepository: AiSettingsRepository;
+  /** 缺少主密钥时配置服务仍存在，但读写会以 ai-settings-unavailable 拒绝。 */
+  readonly aiSettingsCipher?: CredentialCipher;
   readonly now?: () => number;
   readonly accountId?: () => AccountId;
   readonly friendRequestId?: () => string;
@@ -70,5 +75,10 @@ export function createAccountServices(
   const administration = createAccountAdministrationService({
     accounts: repository, friends: friendRepository, passwords, sessions,
   });
-  return { accounts, sessions, friends, gameStats, administration, invitationCodes };
+  const aiSettings = createAiSettingsService({
+    repository: options.aiSettingsRepository,
+    ...(options.aiSettingsCipher ? { cipher: options.aiSettingsCipher } : {}),
+    now,
+  });
+  return { accounts, sessions, friends, gameStats, administration, invitationCodes, aiSettings };
 }

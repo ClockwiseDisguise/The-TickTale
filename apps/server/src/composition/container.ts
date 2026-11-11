@@ -1,8 +1,10 @@
+import { createCredentialCipher, type CredentialCipher } from '@ticktale/accounts';
 import {
-  createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository,
-  createInMemoryInvitationCodeRepository, createInMemorySessionStore, createPostgresAccountRepository,
-  createPostgresDatabase, createPostgresFriendRepository, createPostgresGameStatsRepository,
-  createPostgresInvitationCodeRepository, createRedisClient, createRedisSessionStore,
+  createInMemoryAccountRepository, createInMemoryAiSettingsRepository, createInMemoryFriendRepository,
+  createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
+  createPostgresAccountRepository, createPostgresAiSettingsRepository, createPostgresDatabase,
+  createPostgresFriendRepository, createPostgresGameStatsRepository, createPostgresInvitationCodeRepository,
+  createRedisClient, createRedisSessionStore,
   migratePostgresDatabase, PostgresPool,
 } from '@ticktale/persistence';
 import type { ServerConfig, StorageKind } from '../config/env.js';
@@ -15,12 +17,21 @@ export interface AccountContainer extends AccountServices {
   close(): Promise<void>;
 }
 
+function readAiSettingsCipher(config: ServerConfig, logger: Logger): CredentialCipher | undefined {
+  if (!config.aiCredentialKey) {
+    logger.warn('TICKTALE_AI_CREDENTIAL_KEY is not set: AI model settings are unavailable');
+    return undefined;
+  }
+  return createCredentialCipher(Buffer.from(config.aiCredentialKey, 'base64'));
+}
+
 /**
  * 组合根按环境变量选择适配器。memory 只服务单进程开发；pglite 是进程内
  * WASM PostgreSQL（无需外部服务，用于本机测试）；database 使用 PostgreSQL
  * 账号仓库与 Redis 会话存储，连接生命周期由这里统一关闭。
  */
 export async function createAccountContainer(config: ServerConfig, logger: Logger, options: { readonly now?: () => number } = {}): Promise<AccountContainer> {
+  const aiSettingsCipher = readAiSettingsCipher(config, logger);
   if (config.storage === 'memory') {
     logger.warn('TICKTALE_STORAGE=memory: accounts and sessions are lost on restart; use database for deployments');
     return {
@@ -30,7 +41,12 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         createInMemoryGameStatsRepository(),
         createInMemoryInvitationCodeRepository(),
         createInMemorySessionStore(),
-        { sessionTtlMs: config.sessionTtlMs, now: options.now },
+        {
+          sessionTtlMs: config.sessionTtlMs,
+          aiSettingsRepository: createInMemoryAiSettingsRepository(),
+          ...(aiSettingsCipher ? { aiSettingsCipher } : {}),
+          now: options.now,
+        },
       ),
       storage: 'memory',
       close: async () => {},
@@ -57,7 +73,12 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         createPostgresGameStatsRepository(db),
         createPostgresInvitationCodeRepository(db),
         createInMemorySessionStore(),
-        { sessionTtlMs: config.sessionTtlMs, now: options.now },
+        {
+          sessionTtlMs: config.sessionTtlMs,
+          aiSettingsRepository: createPostgresAiSettingsRepository(db),
+          ...(aiSettingsCipher ? { aiSettingsCipher } : {}),
+          now: options.now,
+        },
       ),
       storage: 'pglite',
       async close() {
@@ -95,7 +116,12 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
       createPostgresGameStatsRepository(database),
       createPostgresInvitationCodeRepository(database),
       createRedisSessionStore(redis, { keyPrefix: config.sessionKeyPrefix }),
-      { sessionTtlMs: config.sessionTtlMs, now: options.now },
+      {
+        sessionTtlMs: config.sessionTtlMs,
+        aiSettingsRepository: createPostgresAiSettingsRepository(database),
+        ...(aiSettingsCipher ? { aiSettingsCipher } : {}),
+        now: options.now,
+      },
     ),
     storage: 'database',
     async close() {

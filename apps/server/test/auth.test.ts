@@ -1,5 +1,8 @@
 import { createServer } from 'node:http';
-import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import {
+  createInMemoryAccountRepository, createInMemoryAiSettingsRepository, createInMemoryFriendRepository,
+  createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
+} from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHttpHandler } from '../src/http/index.js';
 import type { HttpConfig } from '../src/http/index.js';
@@ -41,7 +44,7 @@ async function startServer(
     createInMemoryGameStatsRepository(),
     createInMemoryInvitationCodeRepository(),
     createInMemorySessionStore(),
-    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000 },
+    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000, aiSettingsRepository: createInMemoryAiSettingsRepository() },
   );
   const captcha = createCaptchaService(captchaOptions);
   const server = createServer(createHttpHandler({
@@ -55,6 +58,8 @@ async function startServer(
     authRateLimit: { max: 1_000, windowMs: 60_000 },
     friendsRateLimit: { max: 1_000, windowMs: 60_000 },
     adminRateLimit: { max: 1_000, windowMs: 60_000 },
+    aiSettingsRateLimit: { max: 1_000, windowMs: 60_000 },
+    aiSettingsBodyLimitBytes: 32 * 1024,
     ...overrides,
     ...services,
     captcha,
@@ -480,6 +485,7 @@ describe('account HTTP API cross-origin access', () => {
     expect(allowed.status).toBe(204);
     expect(allowed.headers.get('access-control-allow-origin')).toBe('http://127.0.0.1:5173');
     expect(allowed.headers.get('access-control-allow-credentials')).toBe('true');
+    expect(allowed.headers.get('access-control-allow-methods')).toContain('PUT');
 
     const denied = await fetch(`${server.base}/api/auth/login`, {
       method: 'OPTIONS',

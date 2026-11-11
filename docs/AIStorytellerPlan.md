@@ -1,6 +1,6 @@
 # AI 说书人实施计划
 
-> 状态：方案已按 2026-11-09 补充，未开工。
+> 状态：方案已按 2026-11-09 补充。账号级模型配置（§4.1–§4.3 的服务端部分）已实现；真实模型 provider、自动节奏与前端配置页尚未开工。
 > 相关文档：[通信与说书人接入开发指南](CommunicationAndStorytellerDevelopment.md)、[Architecture.md §9 / §11](Architecture.md)、[Runtime.md](Runtime.md)。
 
 ## 1. 已确认范围
@@ -157,10 +157,10 @@ interface AiModelEntry {
 
 - 新增 `account_ai_settings` 表：`account_id` 主键、`payload`（加密后的条目 JSON）、`updated_at`；账号删除时级联。
 - 新增一个持久化迁移，需用 drizzle-kit 生成 SQL、`xxxx_snapshot.json` 与 `_journal.json`，并新增 `migration-xxxx.test.ts` 从 0001 重放到 xxxx-1，其中 xxxx 表示新编号。
-- 现有仓库没有可逆加密工具，只有 Argon2id 与 sha256。需要新增一个 `CredentialCipher` 端口，建议 AES-256-GCM：
+- 仓库原有的 Argon2id / sha256 只用于单向摘要；已新增 `CredentialCipher` 端口，采用 AES-256-GCM：
   - 主密钥来自环境变量 `TICKTALE_AI_CREDENTIAL_KEY`（32 字节 base64）；
   - 每条 key 单独加密，密文格式 `v1.<iv>.<tag>.<ciphertext>`，AAD 用 accountId；
-  - 缺少主密钥时 AI 配置接口与自动模式不可用，并输出启动告警；**不要退化为明文存储**。
+  - 缺少主密钥时读取/保存与自动模式不可用，并输出启动告警；清空（`DELETE`）不需要解密，仍可执行；**不要退化为明文存储**。
 - 内存存储模式同样加密，保持行为一致。
 
 ### 4.3 HTTP 接口
@@ -170,18 +170,18 @@ interface AiModelEntry {
 | 方法 | 路径 | 行为 |
 | --- | --- | --- |
 | GET | `/api/accounts/me/ai-settings` | 返回 `{ entries: [{ id, baseUrl, model, hasKey }], updatedAt }`，**永不返回 key** |
-| PUT | `/api/accounts/me/ai-settings` | 保存排序后的条目；`apiKey` 省略或留空表示沿用旧 key，新增条目必须带 key |
+| PUT | `/api/accounts/me/ai-settings` | 保存排序后的条目；`apiKey` 省略或留空表示沿用旧 key（仅 `baseUrl` 未变时），换地址后旧 key 自动失效，新增条目必须带 key |
 | DELETE | `/api/accounts/me/ai-settings` | 清空全部配置 |
 
-- 请求/响应使用严格 schema；`baseUrl` 只允许 http/https 绝对地址，`model` 1–100 字符，key 1–512 字符，最多 5 条。
-- 使用账号级限流（建议 20 次/分钟）与现有 16 KB body limit；响应沿用 `Cache-Control: no-store`。
-- 错误码新增 `invalid-ai-settings` / `ai-settings-unavailable`，并映射到 400 / 503。
+- 请求/响应使用严格 schema；`baseUrl` 只接受不含凭据、查询串与片段的 https 域名（IP 字面量与回环/私网/元数据/链路本地地址由 accounts 拒绝），`model` 1–100 字符，key 最长 512 字符，最多 5 条。
+- 使用账号级限流（`TICKTALE_AI_SETTINGS_RATE_LIMIT`，默认 20 次/分钟）与独立的 32 KB body limit（`TICKTALE_AI_SETTINGS_BODY_LIMIT_BYTES`，避免多条长地址/密钥的合法请求先被普通 16 KB 上限拒绝）；响应沿用 `Cache-Control: no-store`。
+- 错误码新增 `invalid-ai-settings` / `ai-settings-unavailable` / `ai-settings-unreadable`，分别映射到 400 / 503 / 409。
 - 管理端不得读取或展示 key；账号停用/删除后配置不可再被 provider 读取。
 
 ### 4.4 前端设置页
 
 - 在 `apps/web/src/features/account/ProfilePage.tsx` 增加“AI 说书人”区块：
-  - 条目列表：地址、模型名、密钥（密码框，已保存时显示“已保存，留空不修改”）、上移/下移、删除；
+  - 条目列表：地址、模型名、密钥（密码框，已保存时显示“已保存，留空不修改”）、上移/下移、删除；修改地址后密钥框必须提示重新填写，保存响应中该条 `hasKey=false` 即表示旧 key 已失效；
   - “添加模型”按钮；
   - 保存按钮调用独立 transport 方法，不复用 `updateProfile` 的单字段分支；
   - 不把 AI 配置写入 `sessionStorage` 或 `UserProfile`（现有 `validProfile` 白名单会拒绝未知字段）。
@@ -232,7 +232,7 @@ interface AiModelEntry {
 
 - API key：只存服务端密文；接口不回显；不写日志；不进入 `sessionStorage`、协议快照或管理端。
 - 提示词包含说书人可见的角色真相与假信息参考；这是功能必需，但必须让房主知道对局数据会发往其配置的服务商。
-- 出站地址校验：只允许 http/https；禁止 URL 内嵌凭据；对私网/回环地址采取策略（允许本地 Ollama 需要显式开关），至少阻断 `169.254.169.254` 等元数据地址，降低 SSRF 风险。
+- 出站地址校验：账号配置只接受 https 公网域名，禁止 IP 字面量与 URL 内嵌凭据；本机/内网模型（如本地 Ollama）由部署方预置，不走账号配置。出站前解析并按地址分类拒绝回环、私网、元数据与链路本地地址（如 `169.254.169.254`），避免 DNS rebinding。已保存地址在读取时按当前策略复核。
 - 多账号场景下按账号限流与超时；错误信息不包含上游响应正文中的敏感内容。
 - 自动命令失败不能让 250 ms tick 变成无限重试；失败即暂停并等待人工处理。
 

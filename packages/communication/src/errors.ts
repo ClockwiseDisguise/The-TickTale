@@ -32,6 +32,9 @@ const messages: Partial<Record<ApiErrorCode, string>> = {
   'invitation-not-available': '该房间当前无法接受邀请',
   'game-record-not-found': '对局记录不存在或已不在保留范围内',
   'favorite-limit-reached': '收藏数量已达上限，请先取消一条收藏',
+  'invalid-ai-settings': 'AI 模型配置无效',
+  'ai-settings-unavailable': '服务器尚未配置凭据加密密钥，暂时无法保存或读取 AI 模型配置',
+  'ai-settings-unreadable': 'AI 配置已失效，请重新填写或清空',
 };
 
 /** Never forward domain messages, database failures, stack traces or submitted input. */

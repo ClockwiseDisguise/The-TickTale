@@ -83,6 +83,30 @@ export interface AccountRepository {
   setRole(id: AccountId, role: AccountRole): Promise<Account | undefined>;
 }
 
+/** 账号级 AI 模型配置的存储载荷；payload 是密文，仓库不解析内容。 */
+export interface AiSettingsRecord {
+  readonly accountId: AccountId;
+  readonly payload: string;
+  readonly updatedAt: number;
+}
+
+export interface AiSettingsRepository {
+  find(accountId: AccountId): Promise<AiSettingsRecord | undefined>;
+  /** 整条覆盖；配置的唯一读取方是 accounts 服务，不需要部分更新语义。 */
+  upsert(record: AiSettingsRecord): Promise<void>;
+  /** 删除不存在的配置是空操作；存储故障仍须抛出。 */
+  delete(accountId: AccountId): Promise<void>;
+}
+
+/**
+ * 可逆加密端口：只用于账号托管的第三方凭据，不能拿来做密码摘要。
+ * AAD 绑定账号 id，密文被复制到其他账号时必须解密失败。
+ */
+export interface CredentialCipher {
+  encrypt(accountId: AccountId, plaintext: string): string;
+  decrypt(accountId: AccountId, ciphertext: string): string;
+}
+
 export interface SessionStore {
   find(tokenHash: string): Promise<SessionRecord | undefined>;
   /** 摘要须唯一；重复返回 false，旧会话原样保留。 */

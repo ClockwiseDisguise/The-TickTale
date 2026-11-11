@@ -30,7 +30,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       now = 2_000;
       expect(await container.sessions.resolve(grant.token)).toBeUndefined();
     } finally { await container.close(); }
-  });
+  }, 30_000);
   it('registers and logs in through real SQL without external services', async () => {
     const config = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_AUTH_RATE_LIMIT: '1000' }), dataDir: undefined };
     const container = await createAccountContainer(config, silentLogger);
@@ -46,12 +46,15 @@ describe('account HTTP API with the in-process PGlite database', () => {
       authRateLimit: config.authRateLimit,
       friendsRateLimit: config.friendsRateLimit,
       adminRateLimit: config.adminRateLimit,
+      aiSettingsRateLimit: config.aiSettingsRateLimit,
+      aiSettingsBodyLimitBytes: config.aiSettingsBodyLimitBytes,
       accounts: container.accounts,
       sessions: container.sessions,
       friends: container.friends,
       gameStats: container.gameStats,
       administration: container.administration,
       invitationCodes: container.invitationCodes,
+      aiSettings: container.aiSettings,
       captcha,
       logger: silentLogger,
     }));

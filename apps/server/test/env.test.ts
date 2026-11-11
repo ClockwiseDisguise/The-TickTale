@@ -18,8 +18,10 @@ describe('server configuration', () => {
       authRateLimit: { max: 20, windowMs: 60_000 },
       friendsRateLimit: { max: 30, windowMs: 60_000 },
       adminRateLimit: { max: 60, windowMs: 60_000 },
+      aiSettingsRateLimit: { max: 20, windowMs: 60_000 },
       bodyLimitBytes: 16 * 1024,
       avatarBodyLimitBytes: 3 * 1024 * 1024,
+      aiSettingsBodyLimitBytes: 32 * 1024,
     });
   });
 
@@ -64,6 +66,12 @@ describe('server configuration', () => {
     expect(persisted.dataDir).toBe('./.ticktale/pglite');
   });
 
+  it('accepts a base64-encoded 32-byte AI credential key', () => {
+    const key = Buffer.alloc(32, 3).toString('base64');
+    expect(readServerConfig({ TICKTALE_AI_CREDENTIAL_KEY: key }).aiCredentialKey).toBe(key);
+    expect(readServerConfig({}).aiCredentialKey).toBeUndefined();
+  });
+
   it('parses an exact CORS origin allow list', () => {
     expect(readServerConfig({
       TICKTALE_CORS_ORIGIN: 'http://127.0.0.1:5173, https://ticktale.example',
@@ -80,6 +88,10 @@ describe('server configuration', () => {
     { TICKTALE_AUTH_RATE_LIMIT: '0' }, { TICKTALE_AUTH_RATE_WINDOW_MS: '10' },
     { TICKTALE_FRIENDS_RATE_LIMIT: '0' }, { TICKTALE_FRIENDS_RATE_WINDOW_MS: '10' },
     { TICKTALE_ADMIN_RATE_LIMIT: '0' }, { TICKTALE_ADMIN_RATE_WINDOW_MS: '10' },
+    { TICKTALE_AI_SETTINGS_RATE_LIMIT: '0' }, { TICKTALE_AI_SETTINGS_RATE_WINDOW_MS: '10' },
+    { TICKTALE_AI_SETTINGS_BODY_LIMIT_BYTES: '0' },
+    { TICKTALE_AI_CREDENTIAL_KEY: 'not-a-key' },
+    { TICKTALE_AI_CREDENTIAL_KEY: Buffer.alloc(16, 1).toString('base64') },
   ])('rejects invalid configuration: %j', (env) => {
     expect(() => readServerConfig(env)).toThrow();
   });

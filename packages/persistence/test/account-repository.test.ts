@@ -16,7 +16,7 @@ const person = (id: string, username: string, displayName: string, status: Accou
 describe('PostgreSQL account repository', () => {
   let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
   beforeAll(async () => { database = await createPgliteTestDatabase(); }, 30000);
-  beforeEach(async () => { await database.client.exec('TRUNCATE TABLE accounts'); });
+  beforeEach(async () => { await database.client.exec('TRUNCATE TABLE account_ai_settings, accounts'); });
   afterAll(async () => { await database?.client.close(); });
 
   it('round-trips a persisted account and returns detached snapshots', async () => {

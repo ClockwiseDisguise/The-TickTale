@@ -122,7 +122,7 @@ const request: ClientRequest = {
 
 `createServer({ storyteller: roomId => provider })` 为每局注入独立的 core `Storyteller` 实现，示例见 [storyteller README](../packages/storyteller/README.md)。默认人类模式；配置 provider 后，获授权的监督者可发送 `storyteller.control`，`mode` 为 `automated` 或 `human`。没有 provider 时自动模式不可用。监督者沿用本局绑定的人类说书人，不能把房主权限当作读取真相或接管对局的依据。
 
-`game.storytellerControl` 的 mode/version/available/status 仅对说书人可见。切换递增控制权版本，旧任务迟到结果失效；失败保留原待决策，可切回 human 作答。脚本自动回答说书人决策，不替玩家行动，也不自动推进昼夜。当前没有真实模型供应商、自动重试、模型超时或完整自动主持服务。账号级模型配置、真实模型与自动主持的实现计划见 [AIStorytellerPlan.md](AIStorytellerPlan.md)（尚未实现）。
+`game.storytellerControl` 的 mode/version/available/status 仅对说书人可见。切换递增控制权版本，旧任务迟到结果失效；失败保留原待决策，可切回 human 作答。脚本自动回答说书人决策，不替玩家行动，也不自动推进昼夜。当前没有真实模型供应商、自动重试、模型超时或完整自动主持服务。账号级模型配置（加密存储与 `/api/accounts/me/ai-settings` 接口）已实现，但模型调用与自动主持仍未接入；所需环境变量见 [Runtime.md](Runtime.md#ai-模型配置)，完整实现计划见 [AIStorytellerPlan.md](AIStorytellerPlan.md)。
 
 继续开发适配器时保留这些边界：
 

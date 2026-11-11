@@ -1,3 +1,6 @@
+import {
+  AI_ENTRY_ID_PATTERN, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH,
+} from '@ticktale/core';
 import { z } from 'zod';
 import { identifierSchema, identifierSource, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 
@@ -49,6 +52,26 @@ export const publicAccountProfileResponseSchema = z.discriminatedUnion('visible'
   z.strictObject({ visible: z.literal(false) }),
 ]);
 
+/** 上限常量与领域层共用，从 core 转出以保持 protocol 的公开面不变。 */
+export {
+  AI_ENTRY_ID_PATTERN, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH,
+};
+
+/** AI 模型条目的对外投影：永远不包含 apiKey，只报告是否已保存。 */
+export const aiModelEntrySummarySchema = z.strictObject({
+  id: z.string().regex(AI_ENTRY_ID_PATTERN),
+  baseUrl: z.string().min(1).max(MAX_AI_BASE_URL_LENGTH),
+  model: z.string().min(1).max(MAX_AI_MODEL_LENGTH),
+  hasKey: z.boolean(),
+});
+export const aiSettingsResponseSchema = z.strictObject({
+  entries: z.array(aiModelEntrySummarySchema).max(MAX_AI_MODEL_ENTRIES),
+  /** 从未保存过配置时为 null。 */
+  updatedAt: timestampSchema.nullable(),
+});
+
+export type AiModelEntrySummaryDto = z.infer<typeof aiModelEntrySummarySchema>;
+export type AiSettingsResponseDto = z.infer<typeof aiSettingsResponseSchema>;
 export type AccountProfileDto = z.infer<typeof accountProfileSchema>;
 export type AccountRoleDto = z.infer<typeof accountRoleSchema>;
 export type AccountStatusDto = z.infer<typeof accountStatusSchema>;

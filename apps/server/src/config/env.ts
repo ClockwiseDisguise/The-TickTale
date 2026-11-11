@@ -15,9 +15,14 @@ interface BaseServerConfig {
   readonly authRateLimit: { readonly max: number; readonly windowMs: number };
   readonly friendsRateLimit: { readonly max: number; readonly windowMs: number };
   readonly adminRateLimit: { readonly max: number; readonly windowMs: number };
+  readonly aiSettingsRateLimit: { readonly max: number; readonly windowMs: number };
+  /** 32 字节主密钥的 base64；缺失时 AI 模型配置接口不可用。 */
+  readonly aiCredentialKey?: string;
   readonly bodyLimitBytes: number;
   /** 头像 Data URL 比普通 JSON 大，单独放开；解码后的图片上限由 accounts 裁定。 */
   readonly avatarBodyLimitBytes: number;
+  /** AI 配置有多条长地址与密钥，按 schema 上限单独放开，避免合法请求先被 16 KB 拒绝。 */
+  readonly aiSettingsBodyLimitBytes: number;
 }
 
 export interface MemoryServerConfig extends BaseServerConfig {
@@ -51,6 +56,7 @@ const MAX_SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 /** 启动配置只读一次；错误信息不包含连接串或任何凭据。 */
 export function readServerConfig(env: Env = process.env): ServerConfig {
   const storage = readStorage(env);
+  const aiCredentialKey = readAiCredentialKey(env);
   const base: BaseServerConfig = {
     registrationMode: readRegistrationMode(env),
     host: readText(env, 'HOST') ?? '127.0.0.1',
@@ -72,9 +78,17 @@ export function readServerConfig(env: Env = process.env): ServerConfig {
       max: readInteger(env, 'TICKTALE_ADMIN_RATE_LIMIT', 60, 1, 10_000),
       windowMs: readInteger(env, 'TICKTALE_ADMIN_RATE_WINDOW_MS', 60_000, 1_000, 3_600_000),
     },
+    aiSettingsRateLimit: {
+      max: readInteger(env, 'TICKTALE_AI_SETTINGS_RATE_LIMIT', 20, 1, 10_000),
+      windowMs: readInteger(env, 'TICKTALE_AI_SETTINGS_RATE_WINDOW_MS', 60_000, 1_000, 3_600_000),
+    },
+    ...(aiCredentialKey ? { aiCredentialKey } : {}),
     bodyLimitBytes: readInteger(env, 'TICKTALE_BODY_LIMIT_BYTES', 16 * 1024, 1_024, 1024 * 1024),
     avatarBodyLimitBytes: readInteger(
       env, 'TICKTALE_AVATAR_BODY_LIMIT_BYTES', 3 * 1024 * 1024, 64 * 1024, 8 * 1024 * 1024,
+    ),
+    aiSettingsBodyLimitBytes: readInteger(
+      env, 'TICKTALE_AI_SETTINGS_BODY_LIMIT_BYTES', 32 * 1024, 1_024, 1024 * 1024,
     ),
   };
 
@@ -151,6 +165,16 @@ function readBoolean(env: Env, name: string, fallback: boolean): boolean {
   if (raw === 'true') return true;
   if (raw === 'false') return false;
   throw new ConfigurationError(`${name} must be "true" or "false"`);
+}
+
+/** 只接受 32 字节的 base64；错误信息不回显密钥内容。 */
+function readAiCredentialKey(env: Env): string | undefined {
+  const value = readText(env, 'TICKTALE_AI_CREDENTIAL_KEY');
+  if (value === undefined) return undefined;
+  if (!/^[A-Za-z0-9+/]{43}=?$/.test(value) || Buffer.from(value, 'base64').length !== 32) {
+    throw new ConfigurationError('TICKTALE_AI_CREDENTIAL_KEY must be a base64-encoded 32-byte key');
+  }
+  return value;
 }
 
 function readCookieName(env: Env): string {

@@ -1,4 +1,11 @@
 export type { AccountId, Brand, DecisionId, GameId, RoomId } from './domain/ids.js';
+export {
+  AI_ENTRY_ID_PATTERN,
+  MAX_AI_API_KEY_LENGTH,
+  MAX_AI_BASE_URL_LENGTH,
+  MAX_AI_MODEL_ENTRIES,
+  MAX_AI_MODEL_LENGTH,
+} from './domain/ai-settings.js';
 export { feasibleSetupRoles, randomSetupPresets } from './rules/random-setup.js';
 export type { SetupPreset } from './rules/random-setup.js';
 export type { Alignment, Team } from './domain/alignment.js';

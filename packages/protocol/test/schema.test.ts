@@ -241,6 +241,65 @@ describe('game command contracts', () => {
   });
 });
 
+describe('AI settings contracts', () => {
+  it('accepts ordered entries and redacted responses without extra fields', () => {
+    const request = {
+      entries: [
+        { id: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', apiKey: 'sk-secret' },
+        { baseUrl: 'https://backup.example.com/v1', model: 'backup', apiKey: '' },
+      ],
+    };
+    expect(protocol.updateAiSettingsRequestSchema.parse(request)).toEqual(request);
+    const response = {
+      entries: [{ id: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true }],
+      updatedAt: null,
+    };
+    expect(protocol.aiSettingsResponseSchema.parse(response)).toEqual(response);
+    expect(protocol.deleteAiSettingsResponseSchema.parse({ ok: true })).toEqual({ ok: true });
+  });
+
+  it('rejects unsupported URLs, extra fields and more than five entries', () => {
+    const valid = { baseUrl: 'https://api.example.com/v1', model: 'model-a', apiKey: 'sk-secret' };
+    for (const baseUrl of [
+      'ftp://api.example.com/v1', 'https://user:pass@api.example.com/v1', 'not a url',
+      'http://api.example.com/v1', 'http://127.0.0.1:11434/v1',
+      'https://api.example.com/v1?token=1', 'https://api.example.com/v1#fragment',
+    ]) {
+      expect(protocol.updateAiSettingsRequestSchema.safeParse({ entries: [{ ...valid, baseUrl }] }).success).toBe(false);
+    }
+    expect(protocol.updateAiSettingsRequestSchema.safeParse({ entries: [{ ...valid, id: 'bad id' }] }).success).toBe(false);
+    expect(protocol.updateAiSettingsRequestSchema.safeParse({ entries: [{ ...valid, extra: true }] }).success).toBe(false);
+    expect(protocol.updateAiSettingsRequestSchema.safeParse({ entries: [] }).success).toBe(false);
+    expect(protocol.updateAiSettingsRequestSchema.safeParse({
+      entries: Array.from({ length: 6 }, (_, index) => ({ ...valid, id: `entry-${index}` })),
+    }).success).toBe(false);
+    expect(protocol.updateAiSettingsRequestSchema.safeParse({
+      entries: [{ ...valid, id: 'same' }, { ...valid, id: 'same' }],
+    }).success).toBe(false);
+    expect(protocol.aiSettingsResponseSchema.safeParse({
+      entries: [{ id: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true, apiKey: 'leak' }],
+      updatedAt: 1000,
+    }).success).toBe(false);
+  });
+
+  it('matches the accounts character rules for model and apiKey', () => {
+    const entry = { baseUrl: 'https://api.example.com/v1', model: 'model-a', apiKey: 'sk' };
+    const accepts = (model: string, apiKey: string) => protocol.updateAiSettingsRequestSchema
+      .safeParse({ entries: [{ ...entry, model, apiKey }] }).success;
+
+    // 首尾空白由 accounts 去掉，不应在网络层被拒绝。
+    expect(accepts(' model-a ', ' sk ')).toBe(true);
+    expect(accepts('', 'sk')).toBe(false);
+    expect(accepts('   ', 'sk')).toBe(false);
+    expect(accepts('model\u0000a', 'sk')).toBe(false);
+    expect(accepts('model\u200ba', 'sk')).toBe(false);
+    expect(accepts('model-a', 'sk\nsecret')).toBe(false);
+    expect(accepts('model-a', 'sk\u202e')).toBe(false);
+    expect(accepts('a'.repeat(101), 'sk')).toBe(false);
+    expect(accepts('model-a', 'k'.repeat(513))).toBe(false);
+  });
+});
+
 describe('game error codes', () => {
   it.each([
     'room-started', 'wrong-room-key', 'join-cooldown', 'active-room',
@@ -249,6 +308,7 @@ describe('game error codes', () => {
     'invalid-game-command', 'command-not-allowed', 'game-ended', 'wrong-phase', 'day-ended', 'decision-pending',
     'invalid-nomination', 'already-nominated', 'nominator-dead',
     'decision-not-found', 'invalid-decision-answer', 'decision-not-owner', 'decision-closed',
+    'invalid-ai-settings', 'ai-settings-unavailable', 'ai-settings-unreadable',
   ])('accepts %s as a stable error code', (code) => {
     expect(protocol.apiErrorCodeSchema.parse(code)).toBe(code);
   });

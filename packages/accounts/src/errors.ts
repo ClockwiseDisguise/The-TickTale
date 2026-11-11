@@ -25,12 +25,19 @@ export type AccountErrorCode =
   | 'friend-request-limit-reached'
   | 'friend-request-not-found'
   | 'game-record-not-found'
-  | 'favorite-limit-reached';
+  | 'favorite-limit-reached'
+  | 'invalid-ai-settings'
+  | 'ai-settings-unavailable'
+  | 'ai-settings-unreadable';
 
 /** 可预期的领域失败。调用方按 code 映射响应，不从 message 猜原因；敏感输入不进消息。 */
 export class AccountError extends Error {
-  constructor(readonly code: AccountErrorCode, message: string) {
-    super(message);
+  constructor(
+    readonly code: AccountErrorCode,
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
     this.name = 'AccountError';
   }
 }

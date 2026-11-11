@@ -1,5 +1,8 @@
-import type { GameStatsRepository } from '@ticktale/accounts';
-import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createCredentialCipher, type GameStatsRepository } from '@ticktale/accounts';
+import {
+  createInMemoryAccountRepository, createInMemoryAiSettingsRepository, createInMemoryFriendRepository,
+  createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
+} from '@ticktale/persistence';
 import { createAccountServices } from '../src/composition/services.js';
 import { createCaptchaService } from '../src/captcha/captcha-service.js';
 import { readServerConfig } from '../src/config/env.js';
@@ -11,13 +14,20 @@ export async function createTestServer(
   options: ServerOptions = {},
   overrides: { readonly gameStatsRepository?: GameStatsRepository } = {},
 ) {
-  const config = readServerConfig({ TICKTALE_STORAGE: 'memory', TICKTALE_AUTH_RATE_LIMIT: '1000' });
+  const config = readServerConfig({
+    TICKTALE_STORAGE: 'memory', TICKTALE_AUTH_RATE_LIMIT: '1000',
+    TICKTALE_AI_CREDENTIAL_KEY: Buffer.alloc(32, 7).toString('base64'),
+  });
   const services = createAccountServices(
     createInMemoryAccountRepository(), createInMemoryFriendRepository(),
     overrides.gameStatsRepository ?? createInMemoryGameStatsRepository(),
     createInMemoryInvitationCodeRepository(),
     createInMemorySessionStore(),
-    { sessionTtlMs: config.sessionTtlMs },
+    {
+      sessionTtlMs: config.sessionTtlMs,
+      aiSettingsRepository: createInMemoryAiSettingsRepository(),
+      aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)),
+    },
   );
   for (const username of ['traveler', 'player1', 'player2', 'player3', 'player4', 'player5', 'observer']) {
     await services.accounts.register({ username, password: PASSWORD, email: `${username}@qq.com`, displayName: username });

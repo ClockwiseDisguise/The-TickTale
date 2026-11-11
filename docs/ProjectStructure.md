@@ -414,7 +414,7 @@ packages/accounts/
 
 ### 首轮运行时（已实现）
 
-`@ticktale/accounts` 仅从 `src/index.ts` 暴露公共接口，复用 `@ticktale/core` 的 `AccountId` **类型**，不引入游戏运行时。`Account` 是服务端记录，`AccountProfile` 只投影 id、用户名、邮箱、昵称、头像、隐私开关与角色（`role`）；密码摘要、账号状态和会话存储记录不能当作协议响应直接发出，管理投影 `AdminAccountProfile` 额外包含 `status`，仍不含密码摘要。
+`@ticktale/accounts` 仅从 `src/index.ts` 暴露公共接口，复用 `@ticktale/core` 的 `AccountId` **类型**，不引入游戏运行时；AI 模型配置的数量/长度上限复用 `@ticktale/core` 导出的常量，避免两侧各写一份。`Account` 是服务端记录，`AccountProfile` 只投影 id、用户名、邮箱、昵称、头像、隐私开关与角色（`role`）；密码摘要、账号状态和会话存储记录不能当作协议响应直接发出，管理投影 `AdminAccountProfile` 额外包含 `status`，仍不含密码摘要。
 
 - **注册与登录**：`createAccountService` 提供 `register` / `login` / `getProfile` / `updateDisplayName` / `updateAvatar`。注册后返回资料，不自动登录；登录才创建新会话。用户名修剪、转小写，限 3–32 位 ASCII 字母/数字/下划线且首位为字母；先校验字符集再转小写，拒绝 Unicode 近形字。邮箱修剪、转小写，限 254 字符且本地部分不超过 64 字符；先按原文匹配 ASCII 地址格式再转小写，域名白名单只放行国内外主流服务商（gmail、outlook/hotmail/live、icloud/me、yahoo、proton.me、qq/foxmail、163/126/yeah.net、sina、sohu、139、189.cn、aliyun）。邮箱唯一但暂不参与登录。昵称支持中文，NFC 规范化后限 1–24 个码点，拒绝控制字符。头像只接受 JPG / PNG / GIF / WebP 的标准 base64 Data URL，解码后不超过 2MB，声明类型必须与文件头一致，存储规范化后的字符串。密码原文保留（包括空格），注册限 8–128 个码点；已有账号登录不重新套用注册的最小长度。
 - **密码**：`createPasswordHasher` 使用 Argon2id（v19、19 MiB、2 次迭代、并行度 1），随机盐交给库生成。查无用户名仍做一次密码散列；未知用户名、错误密码、账号停用统一为 `invalid-credentials`。损坏摘要、数据库不可用等基础设施错误原样上抛，不当作用户输错密码。
@@ -662,7 +662,7 @@ apps/server/
 
 **统一组合根（已实现）**：`apps/server` 装配现有领域能力，不重新实现账号规则。默认 `TICKTALE_STORAGE=pglite` 使用仓库 `.data/ticktale` 持久账号目录；不设置或留空目录仍使用该默认值，会话在内存，启动自动迁移。显式 `memory` 为临时账号/会话适配器；`database` 使用 PostgreSQL 账号仓库与 Redis 会话存储，并要求 `DATABASE_URL` 和 `REDIS_URL`，仅在 `TICKTALE_MIGRATE_ON_START=true` 时启动迁移。所有选择都由同一 HTTP/WS 服务使用；房间、准备、进行中对局、待决策和日志均不跨服务进程重启保留，已结束对局的胜率战绩随账号存储持久化。账号 CLI、环境变量加载和本地数据库独占要求见 Runtime。
 
-- **路由**：`GET /api/config` 返回注册开关；`GET /api/auth/captcha`（返回 `{ id, image, expiresAt }`，`image` 为服务端生成的 SVG Data URL）、`POST /api/auth/register`（字段为 username / email / displayName / password / captchaId / captcha）、`POST /api/auth/login`（username / password / captchaId / captcha）、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`POST /api/accounts/me/avatar`、`PATCH /api/accounts/me/records-visibility`（请求体 `{ recordsVisibility: 'public' | 'friends' | 'private' }`）、`GET /api/accounts/:accountId/stats`（按账号 id 返回累计战绩计数，需登录；按目标的可见范围判定，`friends` 需双方好友关系，`private` 对他人返回 `403`，本人始终可读）、`GET /api/accounts/:accountId/games`（最近 20 条与收藏，沿用同一可见性门禁）、`PUT` / `DELETE /api/accounts/me/games/:gameId/favorite`（收藏切换，第 21 条收藏返回 `409 favorite-limit-reached`）、`GET /api/health`；好友使用 `/api/friends` 与子路径（搜索、申请列表、与列表同口径的计数、邀请），契约见[通信指南](./CommunicationAndStorytellerDevelopment.md#好友接口与账号级事件)。管理员接口为 `GET /api/admin/accounts`、`PATCH /api/admin/accounts/:id/status`、`GET /api/admin/rooms`、`POST /api/admin/rooms/:id/close`，要求会话账号 `role=admin`，按账号限流（`TICKTALE_ADMIN_RATE_LIMIT`，默认 60/分钟）；`GET /api/admin/rooms` 只列出仓库中仍存在的房间（已解散房间不再出现），`POST .../close` 为跳过房主与会话检查的强制解散：按版本 CAS 删除记录、放弃未决决策，成功响应返回一份 `closed` 投影，重复关闭或房号不存在返回 404 `room-not-found`。操作者身份只来自会话，管理投影不含密码摘要或房间密钥摘要；此外，管理员可修改密码和邮箱。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。头像接口接收 `{ avatar: Data URL }`，使用独立的 `TICKTALE_AVATAR_BODY_LIMIT_BYTES`（默认 3MB）并在认证后限流；解码后的 2MB 上限由 accounts 裁定。
+- **路由**：`GET /api/config` 返回注册开关；`GET /api/auth/captcha`（返回 `{ id, image, expiresAt }`，`image` 为服务端生成的 SVG Data URL）、`POST /api/auth/register`（字段为 username / email / displayName / password / captchaId / captcha）、`POST /api/auth/login`（username / password / captchaId / captcha）、`POST /api/auth/logout`、`GET /api/auth/me`、`PATCH /api/accounts/me`、`POST /api/accounts/me/avatar`、`PATCH /api/accounts/me/records-visibility`（请求体 `{ recordsVisibility: 'public' | 'friends' | 'private' }`）、`GET /api/accounts/:accountId/stats`（按账号 id 返回累计战绩计数，需登录；按目标的可见范围判定，`friends` 需双方好友关系，`private` 对他人返回 `403`，本人始终可读）、`GET /api/accounts/:accountId/games`（最近 20 条与收藏，沿用同一可见性门禁）、`PUT` / `DELETE /api/accounts/me/games/:gameId/favorite`（收藏切换，第 21 条收藏返回 `409 favorite-limit-reached`）、`GET` / `PUT` / `DELETE /api/accounts/me/ai-settings`（账号级 AI 模型配置，最多 5 条，响应永不回显 key；按账号限流 `TICKTALE_AI_SETTINGS_RATE_LIMIT`，默认 20/分钟；未配置 `TICKTALE_AI_CREDENTIAL_KEY` 时读取/保存返回 `503 ai-settings-unavailable`（`DELETE` 仍可清空），旧密文无法解密时返回 `409 ai-settings-unreadable`；请求体使用独立的 `TICKTALE_AI_SETTINGS_BODY_LIMIT_BYTES`（默认 32 KB）；省略或留空的 `apiKey` 仅在 `baseUrl` 未变时沿用旧 key，换地址后该条 `hasKey=false`）、`GET /api/health`；好友使用 `/api/friends` 与子路径（搜索、申请列表、与列表同口径的计数、邀请），契约见[通信指南](./CommunicationAndStorytellerDevelopment.md#好友接口与账号级事件)。管理员接口为 `GET /api/admin/accounts`、`PATCH /api/admin/accounts/:id/status`、`GET /api/admin/rooms`、`POST /api/admin/rooms/:id/close`，要求会话账号 `role=admin`，按账号限流（`TICKTALE_ADMIN_RATE_LIMIT`，默认 60/分钟）；`GET /api/admin/rooms` 只列出仓库中仍存在的房间（已解散房间不再出现），`POST .../close` 为跳过房主与会话检查的强制解散：按版本 CAS 删除记录、放弃未决决策，成功响应返回一份 `closed` 投影，重复关闭或房号不存在返回 404 `room-not-found`。操作者身份只来自会话，管理投影不含密码摘要或房间密钥摘要；此外，管理员可修改密码和邮箱。请求体走 `@ticktale/protocol` 的严格 schema，成功响应同样按协议 schema 校验；非白名单字段直接拒绝。头像接口接收 `{ avatar: Data URL }`，使用独立的 `TICKTALE_AVATAR_BODY_LIMIT_BYTES`（默认 3MB）并在认证后限流；解码后的 2MB 上限由 accounts 裁定。
 - **会话**：登录令牌只写 HttpOnly / SameSite=Lax Cookie（`TICKTALE_SECURE_COOKIES=true` 时加 Secure），JSON 只返回 profile 与 expiresAt；登出按当前令牌撤销并清 Cookie，重复登出幂等。账号 id 只来自会话解析，不接受客户端传入。
 - **验证码**：`src/captcha/captcha-service.ts` 在进程内存签发 5 位、不区分大小写、5 分钟有效的一次性挑战，错误答案同样消耗挑战；`captcha-image.ts` 把明文渲染成 SVG Data URL，响应只返回挑战 id、图片与过期时间。登录/注册在校验账号之前消费挑战，失败返回 `captcha-invalid` / `captcha-expired`。挑战不落库，多实例部署需改为共享存储。
 - **宿主边界**：JSON 请求体上限、验证码签发与登录/注册的每 IP 固定窗口限流（单进程内存计数，多实例需网关或 Redis 全局限流）、精确 Origin 白名单 CORS（允许携带 Cookie），以及 `nosniff` / `no-referrer` / `no-store` 响应头。领域错误按 `AccountError.code` 映射为协议稳定错误码；未知异常只回 `internal-error`，不泄漏 SQL、堆栈或凭据。
@@ -752,10 +752,13 @@ persistence ───────→ accounts, room, history, core
                          ↑
                     实现各领域端口
 
+accounts ──────────→ core
+protocol ──────────→ core
+
 core ──────────────→ （不依赖任何 workspace 包）
 ```
 
-箭头指向被依赖方。领域包定义 `ports.ts`，`persistence` 实现这些端口，只有 `apps/server` 负责组装。
+箭头指向被依赖方。领域包定义 `ports.ts`，`persistence` 实现这些端口，只有 `apps/server` 负责组装。AI 配置的数量/长度上限放在 `core`，由 `protocol` 与 `accounts` 共同复用；`accounts` 不依赖 `protocol`，也不复用网络 schema。
 
 ## 14. 运行时数据流
 

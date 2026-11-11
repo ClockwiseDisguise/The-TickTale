@@ -27,8 +27,15 @@ export type {
 } from './administration.js';
 export type {
   AccountEmailUpdateResult, AccountInsertResult, AccountListOptions, AccountListPage, AccountRepository,
-  PasswordHasher, SessionStore, SessionTokens,
+  AiSettingsRecord, AiSettingsRepository, CredentialCipher, PasswordHasher, SessionStore, SessionTokens,
 } from './ports.js';
+export { createAiSettingsService, MAX_AI_MODEL_ENTRIES } from './ai-settings.js';
+export type {
+  AiModelEntry, AiModelEntryInput, AiModelEntrySummary, AiSettingsService, AiSettingsServiceDeps, AiSettingsView,
+} from './ai-settings.js';
+export { MAX_AI_BASE_URL_LENGTH, normalizeBaseUrl, resolveAllowedAddresses } from './ai/base-url.js';
+export type { BaseUrlPolicy } from './ai/base-url.js';
+export { createCredentialCipher, CREDENTIAL_KEY_BYTES } from './ai/credential-cipher.js';
 export { createPasswordHasher } from './auth/password.js';
 export { createSessionTokens } from './auth/token.js';
 export { MAX_AVATAR_BYTES } from './policies/avatar.js';

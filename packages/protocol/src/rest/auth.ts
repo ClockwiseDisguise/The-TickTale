@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { accountProfileSchema, avatarDataUrlSchema, recordsVisibilitySchema } from '../dto/account.js';
+import { accountProfileSchema, AI_ENTRY_ID_PATTERN, avatarDataUrlSchema, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, recordsVisibilitySchema } from '../dto/account.js';
 import { timestampSchema } from '../schemas/common.js';
 
 // 网络层负责类型、体积和字段白名单；用户名/昵称规范化与密码强度由 accounts 裁定。
@@ -22,6 +22,44 @@ export const loginRequestSchema = z.strictObject({
 export const updateDisplayNameRequestSchema = z.strictObject({ displayName: displayNameInput });
 export const updateAvatarRequestSchema = z.strictObject({ avatar: avatarDataUrlSchema });
 export const updateRecordsVisibilityRequestSchema = z.strictObject({ recordsVisibility: recordsVisibilitySchema });
+
+/** 控制符与格式符（零宽、方向标记等）会导致出站请求头或模型名不可见地变形。 */
+const controlOrFormat = /[\p{Cc}\p{Cf}]/u;
+
+/** 账号配置只接受不含凭据、查询串与片段的 https 绝对地址；域名与地址限制由 accounts 复核。 */
+const aiBaseUrlInput = z.string().min(1).max(MAX_AI_BASE_URL_LENGTH).refine((value) => {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  return url.protocol === 'https:'
+    && !url.username && !url.password && !url.search && !url.hash;
+}, 'baseUrl must be an absolute https URL without credentials, query or fragment');
+/** 首尾空白由 accounts 去掉；这里提前拒绝成空白或含控制/格式字符的值。 */
+const aiModelInput = z.string().max(MAX_AI_MODEL_LENGTH).refine((value) => {
+  const model = value.trim();
+  return model.length >= 1 && !controlOrFormat.test(model);
+}, `model must contain 1-${MAX_AI_MODEL_LENGTH} visible characters`);
+/** 省略或空串表示沿用同 id 的旧 key（仅 baseUrl 未变时）；长度上限只约束新的明文。 */
+const aiApiKeyInput = z.string().max(MAX_AI_API_KEY_LENGTH).refine((value) => {
+  const apiKey = value.trim();
+  return apiKey.length === 0 || !controlOrFormat.test(apiKey);
+}, 'apiKey contains invalid characters').optional();
+
+export const updateAiSettingsRequestSchema = z.strictObject({
+  entries: z.array(z.strictObject({
+    id: z.string().regex(AI_ENTRY_ID_PATTERN).optional(),
+    baseUrl: aiBaseUrlInput,
+    model: aiModelInput,
+    apiKey: aiApiKeyInput,
+  })).min(1).max(MAX_AI_MODEL_ENTRIES).refine((entries) => {
+    const ids = entries.flatMap((entry) => (entry.id === undefined ? [] : [entry.id]));
+    return new Set(ids).size === ids.length;
+  }, 'entry ids must be unique'),
+});
+export const deleteAiSettingsResponseSchema = z.strictObject({ ok: z.literal(true) });
 export const registerResponseSchema = accountProfileSchema;
 export const currentAccountResponseSchema = accountProfileSchema;
 /** 原始令牌由 HTTP 宿主写入安全 Cookie，JSON 响应只带资料与过期时间。 */
@@ -41,6 +79,7 @@ export type CaptchaChallenge = z.infer<typeof captchaChallengeSchema>;
 export type UpdateDisplayNameRequest = z.infer<typeof updateDisplayNameRequestSchema>;
 export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>;
 export type UpdateRecordsVisibilityRequest = z.infer<typeof updateRecordsVisibilityRequestSchema>;
+export type UpdateAiSettingsRequest = z.infer<typeof updateAiSettingsRequestSchema>;
 
 export const registrationModeSchema = z.enum(['disabled', 'invite', 'open']);
 export const publicConfigSchema = z.strictObject({

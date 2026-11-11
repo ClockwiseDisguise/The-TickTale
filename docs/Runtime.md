@@ -45,6 +45,28 @@ pnpm dev
 
 `HOST`、`PORT` 可更改后端监听地址；Vite 当前将 `/api` 和 `/ws` 代理至固定的 `127.0.0.1:8787`，更改监听时需同步修改代理或部署转发配置。会话有效期默认 7 天；Cookie、CORS、限流和体积上限的变量见 `.env.example`。本地 HTTP 使用默认非 Secure Cookie；HTTPS 部署设置 `TICKTALE_SECURE_COOKIES=true`，前后端不同源时配置精确的 `TICKTALE_CORS_ORIGIN`。
 
+### AI 模型配置
+
+每个账号可通过 `GET` / `PUT` / `DELETE /api/accounts/me/ai-settings` 保存最多 5 条 OpenAI 兼容模型条目（`baseUrl`、`model`、`apiKey`，顺序即回退顺序）。当前只实现配置的加密存储与校验，模型调用和自动主持尚未接入，Web 也还没有配置界面。
+
+接口要求账号已登录，并按账号应用固定窗口限流。启用前必须设置主密钥；未设置时读取与保存返回 `503 ai-settings-unavailable`，不会退化为明文保存；`DELETE` 不需要解密，仍可清空配置以便恢复：
+
+```powershell
+$env:TICKTALE_AI_CREDENTIAL_KEY = (node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64'))")
+pnpm dev
+```
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `TICKTALE_AI_CREDENTIAL_KEY` | 未设置 | 32 字节 base64 主密钥；缺失时 AI 配置接口不可用 |
+| `TICKTALE_AI_SETTINGS_RATE_LIMIT` | `20` | 每个账号在窗口内的配置请求上限 |
+| `TICKTALE_AI_SETTINGS_RATE_WINDOW_MS` | `60000` | 限流窗口（毫秒） |
+| `TICKTALE_AI_SETTINGS_BODY_LIMIT_BYTES` | `32768` | 配置请求体上限；按最多 5 条长地址/密钥放宽 |
+
+API key 使用 AES-256-GCM 加密，账号 id 作为 AAD，响应只返回 `hasKey` 布尔值。更换或丢失主密钥后旧密文无法解密，读取和更新返回 `409 ai-settings-unreadable`；此时需先清空配置，或整组重新填写全部 key 覆盖。配置写入 `account_ai_settings`（PGlite/PostgreSQL）；`memory` 适配器同样只存密文，但随进程退出丢失。
+
+`baseUrl` 只接受不含凭据、查询串或片段的 **https 域名**：账号配置不能填写 IP 字面量，也不能指向回环、私网、云元数据或链路本地地址。本机/内网模型（如本地 Ollama）属于部署方预置能力，不走账号配置。已保存的地址在读取时按当前策略复核，规则收紧后旧条目不能继续使用。非法条目或重复 id 返回 `400 invalid-ai-settings`；省略或留空的 `apiKey` 仅在 `baseUrl` 未变时沿用同 id 的旧 key，更换 `baseUrl` 后旧 key 自动失效（响应中该条 `hasKey=false`），新增条目必须提供 key。
+
 ## 账号与房间
 
 注册策略由 `TICKTALE_REGISTRATION_MODE` 决定，默认 `disabled`：

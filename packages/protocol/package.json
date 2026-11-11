@@ -15,6 +15,7 @@
     "vitest": "^3.2.4"
   },
   "dependencies": {
+    "@ticktale/core": "workspace:*",
     "zod": "^4.6.7"
   }
 }
