@@ -12,6 +12,7 @@ import './styles/night-actions.css';
 import './styles/room-entry.css';
 import './styles/friends.css';
 import './styles/mobile.css';
+import './styles/layouts/index.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Application root is missing');

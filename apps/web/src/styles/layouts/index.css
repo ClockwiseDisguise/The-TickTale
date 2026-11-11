@@ -1,0 +1,10 @@
+/* Mutually exclusive viewport layouts. Keep shared colours and states outside
+   this directory; change geometry in the surface/device file that owns it. */
+@import './desktop/auth.css' (width > 900px);
+@import './desktop/lobby.css' (width > 900px);
+@import './desktop/room.css' (width > 900px);
+@import './desktop/seats.css' (width > 900px);
+@import './mobile/auth.css' (width <= 900px);
+@import './mobile/lobby.css' (width <= 900px);
+@import './mobile/room.css' (width <= 900px);
+@import './mobile/seats.css' (width <= 900px);
