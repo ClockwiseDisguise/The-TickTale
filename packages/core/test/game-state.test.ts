@@ -28,7 +28,7 @@ function state(phase: Phase, dayNumber: number, players: Player[] = []): GameSta
     dayNumber,
     status: 'running',
     verdict: null,
-    dayState: { nominations: [], pendingExecution: null, dayEnded: false },
+    dayState: { nominations: [], pendingExecution: null, executedToday: false, dayEnded: false },
     log: { entries: [], sealed: false },
   };
 }

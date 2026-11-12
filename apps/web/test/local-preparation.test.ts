@@ -50,13 +50,12 @@ describe('local preparation boundary', () => {
 
   it.each(Array.from({ length: 11 }, (_, i) => i + 5))('checks %i seats and only generates valid complete assignments', count => {
     const draft = createPreparationDraft(lobby(count));
-    // Current runtime: 10 townsfolk, 3 outsiders, Baron + Poisoner, Imp.
-    // 12 needs four outsiders with Baron; 13–15 need three minions.
-    expect(draft.inspect().canRandomize).toBe(count <= 11);
+    // Full Trouble Brewing pool: 13 townsfolk, 4 outsiders, 4 minions, 1 demon.
+    // Every supported distribution, including Baron's extra outsiders, fits.
+    expect(draft.inspect().canRandomize).toBe(true);
     for (let i = 0; i < 30; i++) {
       draft.randomize();
       const config = draft.inspect();
-      if (count > 11) { expect(config.rolePresets).toEqual([]); continue; }
       expect(config.readiness.canStart).toBe(true);
       expect(config.rolePresets).toHaveLength(count);
       expect(new Set(config.rolePresets.map(preset => preset.role)).size).toBe(count);
@@ -66,11 +65,11 @@ describe('local preparation boundary', () => {
     }
   });
 
-  it('disables a Baron that cannot fit the available outsider pool instead of offering a failing choice', () => {
+  it('offers Baron once the outsider pool can satisfy its extra outsiders', () => {
     const draft = createPreparationDraft(lobby(9));
-    expect(draft.inspect().presetCandidates?.[0]?.roles).not.toContain('baron');
+    expect(draft.inspect().presetCandidates?.[0]?.roles).toContain('baron');
     draft.preset(1, 'baron');
-    expect(draft.inspect().rolePresets).toEqual([]);
+    expect(draft.inspect().rolePresets).toEqual([expect.objectContaining({ seat: 1, role: 'baron' })]);
   });
 
   it('updates Drunk choices and prunes an invalid perception when another seat uses that role', () => {

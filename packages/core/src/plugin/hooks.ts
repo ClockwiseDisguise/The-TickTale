@@ -5,6 +5,7 @@ import type { RoleId } from '../domain/role.js';
 import type { PlayerStatus } from '../domain/status.js';
 import type { NightContext } from '../night/night-context.js';
 import type { PerceivedPlayer, PlayerRef, TruePlayer } from '../perception/player-ref.js';
+import type { PerceiveReading } from '../perception/query-context.js';
 import type { PlayerKnownIdentity } from '../view/player-view.js';
 import type { PluginContext, SelfPlayerRef } from './plugin-context.js';
 import type { PluginState } from './plugin-state.js';
@@ -12,6 +13,19 @@ import type { PluginState } from './plugin-state.js';
 export interface NominationEvent {
   readonly nominator: PlayerRef;
   readonly nominee: PlayerRef;
+}
+
+/**
+ * `onNomination` 的返回值：插件要求宿主打断这次提名。
+ *
+ * `immediateExecution` 表示"立刻处决该玩家，跳过投票并关闭当日提名"
+ * （贞洁者）；白天仍由说书人的 `endDay` 收尾。
+ * 插件只表达规则，不自己 `kill`：处决结算、`execution` 事件、公开死亡公告
+ * 与胜负检查都由宿主按标准处决流程完成。拥有者醉/毒时总线会丢弃该请求
+ * （静默能力不生效），插件仍然完成了"首次已发生"的记账。
+ */
+export interface NominationResponse {
+  readonly immediateExecution?: PlayerRef;
 }
 
 export interface ExecutionEvent {
@@ -167,6 +181,15 @@ export interface PerceiveQueryEvent {
    */
   readonly askerSeat: number | null;
 
+  /**
+   * 这次查询读的是哪一面：`role`（角色/队伍）或 `alignment`（阵营）。
+   *
+   * 应答者只应决定这一面，另一面保持 `truth`。间谍/陌客的文案就是按面
+   * 分开裁定的——查阵营时只问"善良还是邪恶"，查角色时只问"陌客/某爪牙/
+   * 某恶魔"，同一次能力里两面互不牵连。
+   */
+  readonly reading: PerceiveReading;
+
   /** 被查玩家的权威真相，直接从游戏状态与注册表里取。 */
   readonly truth: TruePlayer;
 }
@@ -174,9 +197,9 @@ export interface PerceiveQueryEvent {
 /**
  * 回答"别人查我方看起来是什么角色/阵营"。
  *
- * 返回值是整体替换，不是打补丁：`role` / `team` / `alignment` 三个维度
- * 可以独立与真相不同（登记本来就是逐维度的），消费方应直接读对应字段，
- * 不要从 `role` 反推队伍。
+ * 返回值是整体替换，不是打补丁。但 `event.reading` 只指向本次要读的一面：
+ * 读 `role` 时决定角色与队伍，读 `alignment` 时决定阵营；另一面应保持
+ * `truth`。消费方直接读对应字段，不要从 `role` 反推队伍。
  *
  * 这个钩子可以不写：不写就原样透传真相。被查玩家自己醉/毒时宿主不会
  * 调用它，直接返回真相（登记能力不生效，Architecture.md §7）；死了照常
@@ -218,6 +241,23 @@ export type DayListener<TEvent> = (
   ctx: PluginContext,
   event: TEvent,
 ) => Promise<void>;
+
+/**
+ * "我即将死亡"的钩子：死亡已通过阶段 1/2、就要落实时，只问**死者自己的**
+ * 角色插件。返回 true 表示这次死亡由它处理掉了（通常经 `ctx.kill` 提交替死
+ * 意图），返回 false 则照常死亡。
+ *
+ * 与 `passive.deathImmunity` 的分工：后者是纯判词（阶段 1 询问所有存活
+ * 玩家，不得有副作用）；带副作用的代死/转嫁走这里，因此保护天然优先——
+ * 已有保护时它不会被询问。`pierce` 意图也不会被询问（"即使有任何原因不死
+ * 也照样死"）。拥有者醉/毒时不询问，且只允许开说书人决策：它只有说书人
+ * 可见，跳过不得成为玩家可观察的泄漏通道。
+ */
+export type WillDeathTrigger = (
+  ctx: PluginContext,
+  intent: DeathIntent,
+  phase: Phase,
+) => boolean | Promise<boolean>;
 
 /** 插件拥有者自己死的时候跑。 */
 export type DeathTrigger = (
@@ -321,13 +361,21 @@ export interface PassiveModifier {
   /**
    * 返回 true，就是"这次杀不掉他"。
    *
+   * `phase` 是死亡发生时的阶段，供"只在夜晚生效"一类能力区分场景；白天的
+   * 处决与公开能力死亡不会记成夜晚。
+   *
+   * 这是**纯判词，不得有副作用**：阶段 1 会询问所有存活玩家，且穿透意图也
+   * 照常询问。带副作用的代死/转嫁（如镇长）写 `hooks.onWillDeath`——它在
+   * 仲裁之后、只对死者本人询问，保护因此天然优先。
+   *
    * 拥有者醉/毒时宿主不会询问，视为没有这条被动 —— 这是不需要玩家选择的
-   * 静默能力，按规则直接不生效（茶艺师不保护、镇长不代死，Architecture.md
-   * §7）。不询问也不建上下文。
+   * 静默能力，按规则直接不生效（茶艺师不保护、僧侣/旅店老板的保护也不
+   * 生效，Architecture.md §7）。不询问也不建上下文。
    */
   deathImmunity?(
     ctx: PluginContext,
     intent: DeathIntent,
+    phase: Phase,
   ): boolean | Promise<boolean>;
 
   /**
@@ -359,6 +407,15 @@ export interface CharacterHooks {
    * 角色的行动值补插 `onFirstNight` / `onNight`。
    */
   readonly onNightSchedule?: NightSchedulePlanner;
+  /**
+   * 死亡已通过阻止与仲裁、即将落实时由宿主询问死者自己（不是全场存活
+   * 玩家）。返回 true 表示死亡已被替代/处理掉，`ctx.kill` 提交的替死意图
+   * 会作为本次结算的连锁记录。醉/毒拥有者不询问，`pierce` 意图不询问。
+   *
+   * 纯保护的判词不要写在这里：那种走 `passive.deathImmunity`，由阶段 1
+   * 询问所有存活玩家且不得有副作用——保护因此先于本钩子生效。
+   */
+  readonly onWillDeath?: WillDeathTrigger;
   readonly onDeath?: DeathTrigger;
   /**
    * 角色能力失效时跑：本人死亡，或换角色后旧角色让位。
@@ -371,7 +428,18 @@ export interface CharacterHooks {
    */
   readonly onAbilityLost?: AbilityLostTrigger;
   readonly onOtherDeath?: DeathListener;
-  readonly onNomination?: DayListener<NominationEvent>;
+  /**
+   * 提名事件。可以返回 `immediateExecution` 要求宿主立刻处决某人并关闭
+   * 当日提名（贞洁者）；不返回就按普通提名继续投票。处决后的白天仍由
+   * 说书人 `endDay` 收尾。
+   *
+   * 这是唯一允许中断流程的观察钩子：总线拿到请求后不再询问后续座位，
+   * 提名直接以"被立即处决打断"收场（没有投票、没有 `voteResult`）。
+   */
+  readonly onNomination?: (
+    ctx: PluginContext,
+    event: NominationEvent,
+  ) => Promise<NominationResponse | void>;
   readonly onExecution?: DayListener<ExecutionEvent>;
   readonly onPublicClaim?: DayListener<PublicClaimEvent>;
 

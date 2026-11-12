@@ -19,6 +19,7 @@ import {
 import type { PlayerRef } from '../perception/player-ref.js';
 import type {
   CandidateFilter,
+  PerceiveReading,
   QueryContext,
   RegistrationOption,
 } from '../perception/query-context.js';
@@ -291,7 +292,12 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     });
 
     const query: QueryContext = {
-      perceive: (target) => perceiveResolver(target, self.seat),
+      roles: async (team) =>
+        registry
+          .byTeam(team)
+          .filter((role) => !deps.scriptRoles || deps.scriptRoles.includes(role.id))
+          .map((role) => role.id),
+      perceive: (target, reading) => perceiveResolver(target, reading, self.seat),
       truePerceive: (target) => truePerceive(target),
       status: (target) => statusResolver(target, self.seat),
       trueStatus: (target) => trueStatus(target),
@@ -383,12 +389,19 @@ async function findCandidates(
   state: GameState,
   filter: CandidateFilter,
   askerSeat: number,
-  perceive: (target: PlayerRef, askerSeat?: number | null) => Promise<{
+  perceive: (
+    target: PlayerRef,
+    reading: PerceiveReading,
+    askerSeat?: number | null,
+  ) => Promise<{
     role: RoleId;
     team: Team;
     alignment: Alignment;
   }>,
 ): Promise<readonly PlayerRef[]> {
+  const needsRole = filter.role !== undefined || filter.team !== undefined;
+  const needsAlignment = filter.alignment !== undefined;
+
   const result: PlayerRef[] = [];
   for (const player of state.players) {
     if (!filter.includeDead && !player.alive) {
@@ -397,20 +410,28 @@ async function findCandidates(
     if (filter.exclude?.includes(player.seat)) {
       continue;
     }
-    const seen = await perceive(
-      { seat: player.seat, alive: player.alive },
-      askerSeat,
-    );
-    if (filter.role !== undefined && seen.role !== filter.role) {
+    const ref = { seat: player.seat, alive: player.alive };
+    // 没有任何维度要过滤时，不必触发登记裁定（例如"只要座位列表"）。
+    if (!needsRole && !needsAlignment) {
+      result.push(ref);
       continue;
     }
-    if (filter.team !== undefined && seen.team !== filter.team) {
+    const identity = needsRole
+      ? await perceive(ref, 'role', askerSeat)
+      : undefined;
+    const alignment = needsAlignment
+      ? (await perceive(ref, 'alignment', askerSeat)).alignment
+      : undefined;
+    if (filter.role !== undefined && identity?.role !== filter.role) {
       continue;
     }
-    if (filter.alignment !== undefined && seen.alignment !== filter.alignment) {
+    if (filter.team !== undefined && identity?.team !== filter.team) {
       continue;
     }
-    result.push({ seat: player.seat, alive: player.alive });
+    if (filter.alignment !== undefined && alignment !== filter.alignment) {
+      continue;
+    }
+    result.push(ref);
   }
   return result;
 }

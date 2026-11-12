@@ -99,6 +99,56 @@ describe('nomination', () => {
     ]);
   });
 
+  it('skips voting when a hook demands an immediate execution', async () => {
+    const virgin: CharacterPlugin = {
+      id: 'virgin',
+      team: 'townsfolk',
+      hooks: {
+        onNomination: async (ctx, event) =>
+          event.nominee.seat === ctx.self.seat
+            ? { immediateExecution: event.nominator }
+            : undefined,
+      },
+    };
+    const state = testState('day', 1, [
+      testPlayer(1),
+      testPlayer(2, { role: 'virgin' }),
+      testPlayer(3),
+    ]);
+    const kit = makeDayKit(state, [virgin]);
+
+    const outcome = await nominate(state, { nominator: 1, nominee: 2 }, {
+      bus: kit.bus,
+      gateway: kit.gateway,
+    });
+
+    expect(outcome).toEqual({
+      nominator: 1,
+      nominee: 2,
+      votes: 0,
+      result: 'rejected',
+      tied: false,
+      threshold: 0,
+      invalidated: false,
+      interrupted: true,
+      executionSeat: 1,
+    });
+    // 提名现场被打断：不开票、不落提名记录、不挂待处决项。
+    expect(kit.gateway.pending()).toEqual([]);
+    expect(state.dayState.nominations).toEqual([]);
+    expect(state.dayState.pendingExecution).toBeNull();
+    expect(state.log.entries.map((entry) => entry.type)).toEqual(['nomination']);
+  });
+
+  it('closes nominations once an execution has happened today', () => {
+    const state = testState('day', 1, players(1, 2, 3));
+    state.dayState.executedToday = true;
+
+    expect(() =>
+      assertCanNominate(state, { nominator: 1, nominee: 2 }),
+    ).toThrow('nominations are closed');
+  });
+
   it('allows a dead nominee but not a dead nominator', async () => {
     const state = testState('day', 1, [
       testPlayer(1),

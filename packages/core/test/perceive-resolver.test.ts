@@ -62,7 +62,7 @@ describe('perceive resolver', () => {
       makeDeps([plugin('spy', {}, 'minion')], built),
     );
 
-    await expect(resolver(ref(1), 2)).resolves.toEqual({
+    await expect(resolver(ref(1), 'role', 2)).resolves.toEqual({
       seat: 1,
       role: 'spy',
       team: 'minion',
@@ -88,7 +88,7 @@ describe('perceive resolver', () => {
     const built: BuiltContext[] = [];
     const resolver = createPerceiveResolver(state, makeDeps([recluse], built));
 
-    await expect(resolver(ref(1), 3)).resolves.toEqual({
+    await expect(resolver(ref(1), 'role', 3)).resolves.toEqual({
       seat: 1,
       role: 'recluse',
       team: 'outsider',
@@ -96,6 +96,7 @@ describe('perceive resolver', () => {
     });
     expect(seen).toEqual({
       askerSeat: 3,
+      reading: 'role',
       truth: {
         seat: 1,
         role: 'recluse',
@@ -130,7 +131,7 @@ describe('perceive resolver', () => {
     );
 
     const resolver = createPerceiveResolver(state, makeDeps([recluse]));
-    await resolver(ref(1));
+    await resolver(ref(1), 'role');
 
     expect(seen?.askerSeat).toBeNull();
   });
@@ -153,7 +154,7 @@ describe('perceive resolver', () => {
     const built: BuiltContext[] = [];
     const resolver = createPerceiveResolver(state, makeDeps([recluse], built));
 
-    await expect(resolver(ref(1))).resolves.toEqual({
+    await expect(resolver(ref(1), 'role')).resolves.toEqual({
       seat: 1,
       role: 'recluse',
       team: 'outsider',
@@ -182,7 +183,7 @@ describe('perceive resolver', () => {
     const built: BuiltContext[] = [];
     const resolver = createPerceiveResolver(state, makeDeps([recluse], built));
 
-    await expect(resolver(ref(1, false))).resolves.toMatchObject({
+    await expect(resolver(ref(1, false), 'role')).resolves.toMatchObject({
       seat: 1,
       alignment: 'evil',
     });
@@ -208,7 +209,7 @@ describe('perceive resolver', () => {
     );
 
     const resolver = createPerceiveResolver(state, makeDeps([spy]));
-    await expect(resolver(ref(1))).resolves.toEqual({
+    await expect(resolver(ref(1), 'role')).resolves.toEqual({
       seat: 1,
       role: 'spy',
       team: 'townsfolk',
@@ -225,9 +226,9 @@ describe('perceive resolver', () => {
       makeDeps([plugin('spy', {}, 'minion')]),
     );
 
-    await expect(resolver(ref(1))).resolves.toMatchObject({ alignment: 'evil' });
+    await expect(resolver(ref(1), 'role')).resolves.toMatchObject({ alignment: 'evil' });
     state.players[0]!.alignment = 'good';
-    await expect(resolver(ref(1))).resolves.toMatchObject({ alignment: 'good' });
+    await expect(resolver(ref(1), 'role')).resolves.toMatchObject({ alignment: 'good' });
   });
 
   it('caches the responder answer within one settlement', async () => {
@@ -246,13 +247,53 @@ describe('perceive resolver', () => {
 
     const resolver = createPerceiveResolver(state, makeDeps([recluse]));
 
-    const first = await resolver(ref(1), 2);
-    const second = await resolver(ref(1), 2);
+    const first = await resolver(ref(1), 'role', 2);
+    const second = await resolver(ref(1), 'role', 2);
     expect(second).toBe(first);
     expect(calls).toBe(1);
 
     // 换一个询问者就是另一次裁定。
-    await resolver(ref(1), 3);
+    await resolver(ref(1), 'role', 3);
+    expect(calls).toBe(2);
+  });
+
+  it('caches role and alignment readings separately', async () => {
+    const state = testState('night', 0, [testPlayer(1, { role: 'recluse' })]);
+    const readings: PerceiveQueryEvent['reading'][] = [];
+    let calls = 0;
+    const recluse = plugin(
+      'recluse',
+      {
+        onPerceiveQuery: (_ctx, event) => {
+          calls += 1;
+          readings.push(event.reading);
+          return event.reading === 'alignment'
+            ? { ...event.truth, alignment: 'evil' }
+            : { ...event.truth, role: 'imp', team: 'demon' };
+        },
+      },
+      'outsider',
+    );
+
+    const resolver = createPerceiveResolver(
+      state,
+      makeDeps([recluse, plugin('imp', {}, 'demon')]),
+    );
+
+    await expect(resolver(ref(1), 'role', 2)).resolves.toMatchObject({
+      role: 'imp',
+      team: 'demon',
+      alignment: 'good',
+    });
+    await expect(resolver(ref(1), 'alignment', 2)).resolves.toMatchObject({
+      role: 'recluse',
+      team: 'outsider',
+      alignment: 'evil',
+    });
+    expect(readings).toEqual(['role', 'alignment']);
+
+    // 同一读取面重复查询才复用答案；另一面有自己的裁定。
+    await resolver(ref(1), 'role', 2);
     expect(calls).toBe(2);
   });
 
@@ -275,8 +316,8 @@ describe('perceive resolver', () => {
 
     const resolver = createPerceiveResolver(state, makeDeps([recluse]));
 
-    await expect(resolver(ref(1))).rejects.toThrow('storyteller unavailable');
-    await expect(resolver(ref(1))).resolves.toMatchObject({ seat: 1 });
+    await expect(resolver(ref(1), 'role')).rejects.toThrow('storyteller unavailable');
+    await expect(resolver(ref(1), 'role')).resolves.toMatchObject({ seat: 1 });
     expect(calls).toBe(2);
   });
 
@@ -291,7 +332,7 @@ describe('perceive resolver', () => {
     );
 
     const resolver = createPerceiveResolver(state, makeDeps([recluse]));
-    await expect(resolver(ref(1))).rejects.toBeInstanceOf(PerceiveQueryError);
+    await expect(resolver(ref(1), 'role')).rejects.toBeInstanceOf(PerceiveQueryError);
   });
 
   it('rejects an answer with an unregistered role', async () => {
@@ -305,7 +346,7 @@ describe('perceive resolver', () => {
     );
 
     const resolver = createPerceiveResolver(state, makeDeps([recluse]));
-    await expect(resolver(ref(1))).rejects.toBeInstanceOf(PerceiveQueryError);
+    await expect(resolver(ref(1), 'role')).rejects.toBeInstanceOf(PerceiveQueryError);
   });
 
   it('throws PerceiveQueryError for a seat no player occupies', async () => {
@@ -314,7 +355,7 @@ describe('perceive resolver', () => {
     const resolver = createPerceiveResolver(state, makeDeps([plugin('washerwoman')]));
     const truePerceive = createTruePerceiveResolver(state, registry);
 
-    await expect(resolver(ref(9))).rejects.toBeInstanceOf(PerceiveQueryError);
+    await expect(resolver(ref(9), 'role')).rejects.toBeInstanceOf(PerceiveQueryError);
     await expect(truePerceive(ref(9))).rejects.toBeInstanceOf(PerceiveQueryError);
   });
 });
@@ -334,7 +375,7 @@ describe('truePerceive resolver', () => {
     const registered = createPerceiveResolver(state, makeDeps([recluse], built));
     const truePerceive = createTruePerceiveResolver(state, makeRegistry([recluse]));
 
-    await expect(registered(ref(1))).resolves.toMatchObject({ alignment: 'evil' });
+    await expect(registered(ref(1), 'role')).resolves.toMatchObject({ alignment: 'evil' });
     await expect(truePerceive(ref(1))).resolves.toEqual({
       seat: 1,
       role: 'recluse',

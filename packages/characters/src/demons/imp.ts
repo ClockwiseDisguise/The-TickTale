@@ -1,5 +1,6 @@
 import type { PlayerRef } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
+import { canInheritDemon } from '../minions/scarlet-woman.js';
 import { troubleBrewingCatalogue } from '../trouble-brewing-catalogue.js';
 
 /**
@@ -73,14 +74,24 @@ export const imp = defineCharacter('imp', '小恶魔', {
       // 候选按真实阵营取，不套登记：被当作爪牙的陌客不能接任，伪装成镇民的
       // 间谍可以。第一方插件可以读真相（Architecture.md §8）。
       const candidates: PlayerRef[] = [];
+      let scarletWoman: PlayerRef | undefined;
       for (const player of ctx.players) {
         if (!player.alive) continue;
         const truth = await ctx.query.truePerceive(player);
-        if (truth.team === 'minion') {
-          candidates.push(player);
+        if (truth.team !== 'minion') continue;
+        candidates.push(player);
+        if (truth.role === 'scarlet-woman') {
+          scarletWoman = player;
         }
       }
       if (candidates.length === 0) {
+        return;
+      }
+
+      // 红唇女郎的技能有效时接任是确定的，不能把选择留给说书人：否则可能
+      // 改挑别的爪牙，红唇女郎自己的死亡钩子随后再变出第二个恶魔。
+      if (scarletWoman && (await canInheritDemon(ctx, scarletWoman, event.player))) {
+        await ctx.changeRole(scarletWoman, 'imp');
         return;
       }
 

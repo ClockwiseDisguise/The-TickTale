@@ -17,6 +17,7 @@ const FUNCTION_HOOKS: readonly string[] = [
   'onFirstNight',
   'onNight',
   'onNightSchedule',
+  'onWillDeath',
   'onDeath',
   'onAbilityLost',
   'onOtherDeath',
@@ -338,7 +339,7 @@ function validateScheduling(
   }
 
   // 反过来是允许的：只有时段、没有钩子的角色是存在的。酒鬼的首夜时段只是
-  // 施加醉酒层的占位符，伪装角色的行动由 `onNightSchedule` 每夜补插；隐士
+  // 施加醉酒层的占位符，伪装角色的行动由 `onNightSchedule` 每夜补插；陌客
   // 则是查询时走感知层完成登记，自己并不占时段。
 }
 

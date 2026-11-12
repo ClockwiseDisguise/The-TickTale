@@ -18,13 +18,37 @@ export interface RegistrationOption {
   readonly alignment?: Alignment;
 }
 
+/**
+ * 这次查询要读登记快照的哪一面。
+ *
+ * - `role`：角色/队伍（"他是什么角色"、"他是不是爪牙/恶魔"）。
+ * - `alignment`：阵营（"他是不是邪恶"）。
+ *
+ * 两者分开，是因为间谍/陌客这类"可能被当作"的能力按面独立裁定：
+ * 一次查询只该决定它要读的那一面，另一种维度保持真相。否则说书人在
+ * 阵营查询里顺手挑了个角色，或在角色查询里顺手改了阵营，结果都会与
+ * 本次查询无关地漂移。
+ */
+export type PerceiveReading = 'role' | 'alignment';
+
 export interface QueryContext {
   /**
-   * 登记结果：可能被当作其他角色/阵营。宿主把真相交给被查玩家自己的
-   * 角色插件（`hooks.onPerceiveQuery`），由它返回这次查询看到的快照；
-   * 需要裁定就由插件问说书人。不写应答者则透传真相。
+   * 当前剧本里某队伍的角色 id，按注册表顺序。只含已注册角色。
+   *
+   * 这是公开的剧本信息，不走登记应答链，也不暴露任何座位真相；给
+   * "被当作某类角色"的裁定构造候选（例如间谍被当作镇民/外来者、
+   * 陌客被当作爪牙/恶魔时，要从中点名一个具体角色）。
    */
-  perceive(player: PlayerRef): Promise<PerceivedPlayer>;
+  roles(team: Team): Promise<readonly RoleId[]>;
+  /**
+   * 登记结果：可能被当作其他角色/阵营。宿主把真相与这次要读的面交给被查
+   * 玩家自己的角色插件（`hooks.onPerceiveQuery`），由它返回这次查询看到的
+   * 快照；需要裁定就由插件问说书人。不写应答者则透传真相。
+   *
+   * `reading` 是"这次查询读哪一面"：`role` 查角色/队伍，`alignment` 查阵营。
+   * 应答者只应改写被读的那一面——陌客/间谍的阵营与角色是两次独立裁定。
+   */
+  perceive(player: PlayerRef, reading: PerceiveReading): Promise<PerceivedPlayer>;
   /**
    * 座位背后的真实记录，什么登记规则都不套 —— 也就是 `perceive` 的"真相版"。
    *

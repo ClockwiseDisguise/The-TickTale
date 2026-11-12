@@ -3,6 +3,7 @@ import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import { hasAnyMalady } from '../domain/status.js';
 import type { PerceivedPlayer, PlayerRef, TruePlayer } from './player-ref.js';
+import type { PerceiveReading } from './query-context.js';
 import type { PerceiveQueryResponder } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
@@ -37,12 +38,16 @@ export interface PerceiveResolverDeps {
  * 标准直接不生效：不调用 `onPerceiveQuery`，把真值原样交出去，也不建
  * 上下文。死亡不影响应答——间谍/陌客死后仍可能被当作别的角色。
  *
- * **一次能力结算建一个 resolver**。应答结果按（询问者, 座位, 当时角色）
- * 缓存在实例里，`candidates` 之后再 `perceive` 不会重复问说书人；真相
- * 与醉/毒直通的结果不缓存，照旧按查询时点读取。
+ * **一次能力结算建一个 resolver**。应答结果按（询问者, 座位, 当时角色,
+ * 读取面）缓存在实例里，`candidates` 之后再 `perceive` 不会重复问说书人；
+ * 真相与醉/毒直通的结果不缓存，照旧按查询时点读取。
+ *
+ * `reading` 决定这次查询读哪一面：角色/队伍与阵营是两条独立的裁定路径，
+ * 各有各的缓存，互不覆盖。
  */
 export type PerceiveResolver = (
   target: PlayerRef,
+  reading: PerceiveReading,
   askerSeat?: number | null,
 ) => Promise<PerceivedPlayer>;
 
@@ -52,7 +57,7 @@ export function createPerceiveResolver(
 ): PerceiveResolver {
   const answers = new Map<string, Promise<PerceivedPlayer>>();
 
-  return async (target, askerSeat = null) => {
+  return async (target, reading, askerSeat = null) => {
     const player = findOccupied(state, target);
     const truth = truthOf(player, deps.registry);
 
@@ -65,18 +70,23 @@ export function createPerceiveResolver(
       return truth;
     }
 
-    const key = `${askerSeat ?? 'host'}:${player.seat}:${player.role}`;
+    const key = `${askerSeat ?? 'host'}:${player.seat}:${player.role}:${reading}`;
     const cached = answers.get(key);
     if (cached) {
       return cached;
     }
 
-    const pending = askResponder(player, truth, respond, askerSeat, deps).catch(
-      (error: unknown) => {
-        answers.delete(key);
-        throw error;
-      },
-    );
+    const pending = askResponder(
+      player,
+      truth,
+      respond,
+      reading,
+      askerSeat,
+      deps,
+    ).catch((error: unknown) => {
+      answers.delete(key);
+      throw error;
+    });
     answers.set(key, pending);
     return pending;
   };
@@ -86,11 +96,12 @@ async function askResponder(
   player: Player,
   truth: TruePlayer,
   respond: PerceiveQueryResponder,
+  reading: PerceiveReading,
   askerSeat: number | null,
   deps: PerceiveResolverDeps,
 ): Promise<PerceivedPlayer> {
   const context = await deps.buildContext(player);
-  const answer = await respond(context, { askerSeat, truth });
+  const answer = await respond(context, { askerSeat, reading, truth });
   return validateAnswer(player, answer, deps.registry);
 }
 

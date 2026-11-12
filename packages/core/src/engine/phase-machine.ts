@@ -58,10 +58,11 @@ export function assertCanEnterDay(state: GameState): void {
  * 校验"下一次进入夜晚"合法：当前在白天、对局尚未结束，且今天的白天
  * 已经收尾（处决结算与 `onDusk` 都跑完）。
  *
- * `pendingExecution` 只在提名通过时挂上，并且只有 `settleExecution` 会
- * 清空；`dayEnded` 只由 `endDay` 在 `dusk` 检查点之后置位。因此它俩任一
- * 不满足，都说明"处决结算 → `onDusk` → 进入夜晚"这条顺序被跳过了
- * （Architecture.md §5 / §9-2）。
+ * `pendingExecution` 只在提名通过时挂上，由 `settleExecution` 或提名现场
+ * 处决（贞洁者）清空；`dayEnded` 只由 `endDay` 在 `dusk` 检查点之后置位。
+ * 因此它俩任一不满足，都说明"处决结算 → `onDusk` → 进入夜晚"这条顺序被
+ * 跳过了（Architecture.md §5 / §9-2）。`executedToday` 不参与这里：
+ * 处决只关闭提名，白天何时收尾仍由说书人决定。
  */
 export function assertCanEnterNight(state: GameState): void {
   assertPhaseInvariants(state);
@@ -132,7 +133,7 @@ function assertRunning(state: GameState): void {
 }
 
 function emptyDayState(): DayState {
-  return { nominations: [], pendingExecution: null, dayEnded: false };
+  return { nominations: [], pendingExecution: null, executedToday: false, dayEnded: false };
 }
 
 function snapshot(state: GameState): PhaseSnapshot {

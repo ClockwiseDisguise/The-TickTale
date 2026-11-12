@@ -13,10 +13,13 @@ import { empath } from '../townsfolk/empath.js';
 import { fortuneTeller } from '../townsfolk/fortune-teller.js';
 import { investigator } from '../townsfolk/investigator.js';
 import { librarian } from '../townsfolk/librarian.js';
+import { mayor } from '../townsfolk/mayor.js';
 import { monk } from '../townsfolk/monk.js';
 import { ravenkeeper } from '../townsfolk/ravenkeeper.js';
+import { slayer } from '../townsfolk/slayer.js';
 import { soldier } from '../townsfolk/soldier.js';
 import { undertaker } from '../townsfolk/undertaker.js';
+import { virgin } from '../townsfolk/virgin.js';
 import { washerwoman } from '../townsfolk/washerwoman.js';
 
 /**
@@ -50,6 +53,9 @@ const TOWNSFOLK = [
   undertaker,
   monk,
   ravenkeeper,
+  virgin,
+  slayer,
+  mayor,
 ] as const;
 
 /**

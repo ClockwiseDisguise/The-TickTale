@@ -9,20 +9,20 @@ import type { DeathResolverDeps } from '../death-resolver.js';
  * Stage 1: every alive player whose plugin declares `passive.deathImmunity` is
  * asked whether this intent fails to kill its target (Architecture.md §6). The
  * hook runs on its owner's own context — the owner judges `(ctx.self,
- * intent.target, intent.tags)` itself, so a Soldier checks that the target is
- * itself and the tags carry `demon-ability`, while a Tea Lady checks that the
- * target is her protected neighbor. A Monk or Innkeeper checks whether the
- * target is in the set it recorded in `ctx.state` during tonight's action:
+ * intent.target, intent.tags, phase)` itself, so a Soldier checks that the
+ * target is itself and the tags carry `demon-ability`, while a Tea Lady checks
+ * that the target is her protected neighbor. A Monk or Innkeeper checks whether
+ * the target is in the set it recorded in `ctx.state` during tonight's action:
  * protection has no central table and no stored expiry — the plugin that set
  * it owns its lifetime and clears it in `onDawn` / `onDusk` /
  * `onAbilityLost`. Dead players are never consulted.
  *
  * The audience is snapshotted: players alive when collection begins are asked
  * even if a chain death takes them before their turn (records stay live, so a
- * since-dead owner's context still reads `alive: false`). A prevention that
- * needs to act — the Mayor-style redirect — returns true *and* submits the
- * replacement death through `ctx.kill`; that intent re-enters the pipeline as
- * a chain of the current one.
+ * since-dead owner's context still reads `alive: false`). This stage only
+ * collects pure predicates and must stay free of side effects: a prevention
+ * that needs to act — the Mayor-style redirect — lives in `onWillDeath`
+ * (stage 2.5), which runs after arbitration and only for the dying player.
  *
  * Piercing intents are consulted here too, exactly like any other: stage 2
  * voids their verdict instead, keeping the consultation indistinguishable
@@ -47,7 +47,7 @@ export async function collectPreventions(
       continue;
     }
     const context = await deps.buildContext(player);
-    if (await immunity(context, intent)) {
+    if (await immunity(context, intent, state.phase)) {
       preventions.push({ player: { seat: player.seat, alive: player.alive }, plugin: player.role });
     }
   }

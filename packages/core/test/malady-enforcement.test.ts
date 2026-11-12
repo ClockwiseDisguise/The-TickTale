@@ -287,6 +287,32 @@ describe('malady enforcement: silent abilities are not consulted', () => {
     expect(outcome.preventedBy).toHaveLength(1);
   });
 
+  it('never asks the will-death hook of an impaired player', async () => {
+    const state = testState('night', 1, [testPlayer(1, { role: 'mayor' })]);
+    malady(state.players[0]!);
+    const mayor: CharacterPlugin = {
+      id: 'mayor',
+      team: 'townsfolk',
+      hooks: { onWillDeath: () => true },
+    };
+    const resolver = createDeathResolver(state, {
+      registry: makeRegistry([mayor]),
+      buildContext: () => {
+        throw new Error('an impaired will-death hook must not be asked');
+      },
+    });
+
+    const outcome = await resolver.submit({
+      target: { seat: 1, alive: true },
+      source: 'test' as AbilityRef,
+      sourceSeat: null,
+      tags: ['demon-ability'],
+    });
+
+    expect(outcome.actuallyDied).toEqual([{ seat: 1, alive: false }]);
+    expect(outcome.preventedBy).toEqual([]);
+  });
+
   it('returns the truth instead of running a status responder on an impaired player', async () => {
     const state = testState('night', 1, [testPlayer(1, { role: 'zombuul', alive: false })]);
     malady(state.players[0]!, 'good');

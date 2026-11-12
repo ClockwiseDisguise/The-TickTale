@@ -87,7 +87,7 @@ async function divine(ctx: NightContext): Promise<void> {
       yes = true;
       break;
     }
-    const seen = await ctx.query.perceive(player);
+    const seen = await ctx.query.perceive(player, 'role');
     if (seen.team === 'demon') {
       yes = true;
       break;

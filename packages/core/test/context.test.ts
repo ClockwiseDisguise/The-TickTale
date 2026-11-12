@@ -66,6 +66,7 @@ function setup(
   players: readonly Player[],
   plugins: readonly CharacterPlugin[],
   gateway: DecisionGateway = createDecisionGateway(),
+  scriptRoles?: readonly string[],
 ): Harness {
   const state = testState('night', 0, [...players]);
   const death = recordingDeath();
@@ -80,6 +81,7 @@ function setup(
     random,
     deathResolver: death.resolver,
     pluginStates,
+    ...(scriptRoles ? { scriptRoles } : {}),
     onRoleChanged: (seat) => roleChanges.push(seat),
   });
   return { state, factory, gateway, intents: death.intents, pluginStates, roleChanges };
@@ -404,16 +406,17 @@ describe('context factory query wiring', () => {
     );
     const context = factory.buildContext(state.players[0]!);
 
-    await expect(context.query.perceive(ref(2))).resolves.toEqual({
+    await expect(context.query.perceive(ref(2), 'role')).resolves.toEqual({
       seat: 2,
       role: 'imp',
       team: 'demon',
       alignment: 'evil',
     });
-    await context.query.perceive(ref(2));
+    await context.query.perceive(ref(2), 'role');
     expect(calls).toBe(1);
     expect(seen).toEqual({
       askerSeat: 1,
+      reading: 'role',
       truth: { seat: 2, role: 'spy', team: 'minion', alignment: 'evil' },
     });
 
@@ -425,7 +428,7 @@ describe('context factory query wiring', () => {
     });
 
     const next = factory.buildContext(state.players[0]!);
-    await next.query.perceive(ref(2));
+    await next.query.perceive(ref(2), 'role');
     expect(calls).toBe(2);
   });
 
@@ -461,6 +464,30 @@ describe('context factory query wiring', () => {
     await expect(context.query.candidates({ team: 'townsfolk' })).resolves.toEqual([ref(1)]);
     await expect(context.query.candidates({ role: 'imp' })).resolves.toEqual([ref(2)]);
     await expect(context.query.candidates({ exclude: [2] })).resolves.toEqual([ref(1), ref(4)]);
+  });
+
+  it('lists registered roles by team and limits them to the current script', async () => {
+    const { state, factory } = setup(
+      [testPlayer(1, { role: 'washerwoman' }), testPlayer(2, { role: 'imp', alignment: 'evil' })],
+      [washerwoman, imp, spy],
+    );
+    const context = factory.buildContext(state.players[0]!);
+
+    await expect(context.query.roles('townsfolk')).resolves.toEqual(['washerwoman']);
+    await expect(context.query.roles('minion')).resolves.toEqual(['spy']);
+    await expect(context.query.roles('demon')).resolves.toEqual(['imp']);
+    await expect(context.query.roles('outsider')).resolves.toEqual([]);
+
+    const scripted = setup(
+      [testPlayer(1, { role: 'washerwoman' }), testPlayer(2, { role: 'imp', alignment: 'evil' })],
+      [washerwoman, imp, spy],
+      createDecisionGateway(),
+      ['washerwoman', 'imp'],
+    );
+    const scriptedContext = scripted.factory.buildContext(scripted.state.players[0]!);
+
+    await expect(scriptedContext.query.roles('minion')).resolves.toEqual([]);
+    await expect(scriptedContext.query.roles('demon')).resolves.toEqual(['imp']);
   });
 });
 

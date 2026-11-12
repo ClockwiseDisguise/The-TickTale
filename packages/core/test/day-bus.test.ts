@@ -3,6 +3,7 @@ import { createDayBus } from '../src/day/day-bus.js';
 import type { DayBus } from '../src/day/day-bus.js';
 import type { GameState } from '../src/domain/game-state.js';
 import type { Player } from '../src/domain/player.js';
+import { applyMalady } from '../src/domain/status.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import type { CharacterHooks, PublicClaim } from '../src/plugin/hooks.js';
 import type { ChooseContext, PluginContext } from '../src/plugin/plugin-context.js';
@@ -228,6 +229,59 @@ describe('day bus', () => {
     await bus.emit(nominate(2, 1));
 
     expect(heard).toEqual([]);
+  });
+
+  it('returns an immediate execution and stops consulting later members', async () => {
+    const heard: number[] = [];
+    const virgin = plugin('virgin', {
+      onNomination: async (ctx, event) =>
+        event.nominee.seat === ctx.self.seat
+          ? { immediateExecution: event.nominator }
+          : undefined,
+    });
+    const watcher = plugin('watcher', {
+      onNomination: async (ctx) => {
+        heard.push(ctx.self.seat);
+      },
+    });
+    const state = testState('day', 1, [
+      testPlayer(1),
+      testPlayer(2, { role: 'virgin' }),
+      testPlayer(3, { role: 'watcher' }),
+    ]);
+    const { bus } = dayHarness(state, [virgin, watcher]);
+
+    const result = await bus.emit(nominate(1, 2));
+
+    expect(result).toEqual({ immediateExecution: { seat: 1, alive: true } });
+    // 中断之后不再询问后续座位；提名条目仍然先落账。
+    expect(heard).toEqual([]);
+    expect(state.log.entries.map((entry) => entry.type)).toEqual(['nomination']);
+  });
+
+  it('discards an immediate execution from a drunk or poisoned owner', async () => {
+    const heard: number[] = [];
+    const virgin = plugin('virgin', {
+      onNomination: async (_ctx, event) => ({ immediateExecution: event.nominator }),
+    });
+    const watcher = plugin('watcher', {
+      onNomination: async (ctx) => {
+        heard.push(ctx.self.seat);
+      },
+    });
+    const state = testState('day', 1, [
+      testPlayer(1),
+      testPlayer(2, { role: 'virgin' }),
+      testPlayer(3, { role: 'watcher' }),
+    ]);
+    applyMalady(state.players[1]!, { applierSeat: null, applierAlignment: 'evil' });
+    const { bus } = dayHarness(state, [virgin, watcher]);
+
+    const result = await bus.emit(nominate(1, 2));
+
+    // 静默能力：请求被丢弃，总线按普通提名继续询问后面的成员。
+    expect(result).toEqual({ immediateExecution: null });
+    expect(heard).toEqual([3]);
   });
 
   it('propagates hook errors and stops consulting later members', async () => {

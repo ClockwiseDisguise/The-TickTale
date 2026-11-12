@@ -41,7 +41,9 @@ const EXECUTION_SOURCE = 'day:execution' as AbilityRef;
  *
  * 通过计票的提名只记一个座位；真正处决在这里发生：向死亡结算管道提交
  * `kill(target, { tags: ['execution'] })`，和平主义者一类阻止由管道的
- * 五阶段照常处理 —— 所以"处决 ≠ 必然死亡"。死亡管道先跑完，再 emit
+ * 五阶段照常处理 —— 所以"处决 ≠ 必然死亡"。处决一旦提交就置
+ * `executedToday`：无论被处决者最终是否死亡，今天的提名都到此为止；
+ * 白天何时收尾仍由说书人的 `endDay` 决定。死亡管道先跑完，再 emit
  * `execution`（圣徒等角色的 `onDeath` / `onExecution` 此时都能读到已提交
  * 的死亡），最后为每一个真正死掉的人补一条公开的 `deathAnnounced` 条目。
  *
@@ -57,6 +59,24 @@ export async function settleExecution(
     return null;
   }
 
+  const settlement = await executeSeat(state, seat, deps);
+  state.dayState.pendingExecution = null;
+  return settlement;
+}
+
+/**
+ * 结算一次指定座位的处决，不读写 `pendingExecution`。
+ *
+ * 贞洁者一类"提名现场立即处决"的能力没有经过计票，拿不到待处决项；
+ * 宿主直接调这里，走的仍是同一条标准处决流程（死亡管道 → `execution`
+ * 事件 → 公开死亡公告）。处决一旦发生，今天的提名即关闭；白天由说书人
+ * 手动 `endDay` 收尾。
+ */
+export async function executeSeat(
+  state: GameState,
+  seat: number,
+  deps: ExecutionDeps,
+): Promise<ExecutionSettlement> {
   const target = findPlayer(state, seat);
   if (!target) {
     throw new ExecutionError(`no player occupies seat ${seat}`);
@@ -68,8 +88,8 @@ export async function settleExecution(
     sourceSeat: null,
     tags: ['execution'],
   });
-
-  state.dayState.pendingExecution = null;
+  // 处决已经发生：即使被处决者活下来，今天也不再接受提名。
+  state.dayState.executedToday = true;
 
   const after = findPlayer(state, seat);
   if (!after) {

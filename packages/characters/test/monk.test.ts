@@ -98,12 +98,20 @@ describe('僧侣', () => {
   it('只挡目标身上的恶魔能力', () => {
     const state: Record<string, unknown> = { monk: { target: { seat: 3, alive: true } } };
 
-    expect(shield()(context(state), intent(3, ['demon-ability']))).toBe(true);
+    expect(
+      shield()(context(state), intent(3, ['demon-ability']), 'night'),
+    ).toBe(true);
     // 不同的目标、非恶魔能力、以及尚未来得及选人都不挡。
-    expect(shield()(context(state), intent(2, ['demon-ability']))).toBe(false);
-    expect(shield()(context(state), intent(3, ['execution']))).toBe(false);
-    expect(shield()(context(state), intent(3, ['pierce']))).toBe(false);
-    expect(shield()(context({}), intent(3, ['demon-ability']))).toBe(false);
+    expect(
+      shield()(context(state), intent(2, ['demon-ability']), 'night'),
+    ).toBe(false);
+    expect(shield()(context(state), intent(3, ['execution']), 'day')).toBe(
+      false,
+    );
+    expect(shield()(context(state), intent(3, ['pierce']), 'night')).toBe(false);
+    expect(shield()(context({}), intent(3, ['demon-ability']), 'night')).toBe(
+      false,
+    );
   });
 
   it('黎明与能力失效都会清掉保护', async () => {

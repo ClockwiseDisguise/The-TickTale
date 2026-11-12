@@ -293,7 +293,7 @@ describe('projectGameView', () => {
     editable.log.splice(0, 1);
 
     expect(state.verdict).toEqual({ winner: 'good', reason: 'manual' });
-    expect(state.dayState).toEqual({ nominations: [{ nominator: 1, nominee: 2, votes: 1, result: 'rejected' }], pendingExecution: null, dayEnded: false });
+    expect(state.dayState).toEqual({ nominations: [{ nominator: 1, nominee: 2, votes: 1, result: 'rejected' }], pendingExecution: null, executedToday: false, dayEnded: false });
     expect(state.players[1]!.role).toBe('drunk');
     expect(state.players[1]!.status.layers).toHaveLength(1);
     expect(state.log.entries).toHaveLength(5);

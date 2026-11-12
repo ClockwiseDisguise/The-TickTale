@@ -64,6 +64,7 @@ function makeContext(
     },
     players: [...players],
     query: {
+      roles: async () => [],
       perceive: async () => {
         throw new Error('perceive is not wired in this fixture');
       },

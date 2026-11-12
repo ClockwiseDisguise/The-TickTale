@@ -61,6 +61,14 @@ export interface DayState {
   /** 已通过计票、等待处决的座位；没有等待项时为 null。 */
   pendingExecution: number | null;
   /**
+   * 今天是否已经发生过处决（无论被处决者是否死亡）。
+   *
+   * 处决一旦结算就置位（`executeSeat`，包括贞洁者这类提名现场处决），
+   * 此后今天的提名全部关闭。白天本身不随处决自动收尾：何时 `endDay`
+   * 仍由说书人决定。
+   */
+  executedToday: boolean;
+  /**
    * 白天是否已收尾：处决结算与 `onDusk` 都已跑完，等说书人开夜。
    *
    * 由 `endDay` 在 `dusk` 检查点之后置位；置位后 `nominate` /

@@ -56,10 +56,11 @@ Desktop.ini
 docs/superpowers/
 docs/core-map/
 
+# 其他
 public/live2d/
 resources/
 examples/
 
-
 artifacts/
 .data/
+.qoder/

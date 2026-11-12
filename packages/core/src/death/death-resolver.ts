@@ -6,12 +6,13 @@ import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { DeathIntent } from './death-intent.js';
 import type { DeathOutcome, PreventedDeath } from './death-outcome.js';
-import { arbitrateDeath } from './stages/arbitrate.js';
+import { arbitrateDeath, isPiercing } from './stages/arbitrate.js';
 import { absorbChain, foldChainOutcome, openChainFrame } from './stages/chain-deaths.js';
 import type { ChainFrame } from './stages/chain-deaths.js';
 import { collectPreventions } from './stages/collect-prevention.js';
 import { applyDeath } from './stages/apply-death.js';
 import { runDeathTriggers } from './stages/death-triggers.js';
+import { runWillDeath } from './stages/will-die.js';
 import { DeathPipelineError } from './death-errors.js';
 
 // 错误类住在叶子模块，状态修饰层要复用而不引入运行时环；这里继续转出，
@@ -79,8 +80,20 @@ export function createDeathResolver(
         // tell a pierce apart. Stage 2 voids the verdict instead.
         const preventions = await collectPreventions(state, deps, intent);
         const verdict = arbitrateDeath(intent, preventions);
-        if (verdict.kind === 'proceed') {
-          if (applyDeath(target)) {
+        if (verdict.kind === 'prevented') {
+          preventedBy = verdict.preventions;
+        } else {
+          // Before stage 3, only the dying player's own `onWillDeath` may
+          // replace the death. Protection (stage 1/2) has already won, so a
+          // redirected death cannot fire on top of a save. Piercing intents
+          // are unstoppable and are not consulted at all — the hook is
+          // storyteller-visible only, so skipping it leaks nothing to players.
+          const replacement = isPiercing(intent)
+            ? null
+            : await runWillDeath(state, deps, intent, target);
+          if (replacement) {
+            preventedBy = [replacement];
+          } else if (applyDeath(target)) {
             // Stage 3. The snapshot reads alive: false — hooks observe the
             // death, not the dying.
             frame.deaths.push({ seat: target.seat, alive: false });
@@ -103,8 +116,6 @@ export function createDeathResolver(
             // this frame via `absorbChain` as they complete.
             await runDeathTriggers(state, deps, intent, target);
           }
-        } else {
-          preventedBy = verdict.preventions;
         }
       }
 

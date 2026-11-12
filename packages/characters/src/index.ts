@@ -22,12 +22,19 @@ export type {
 export { baron } from './minions/baron.js';
 export { imp } from './demons/imp.js';
 export { poisoner } from './minions/poisoner.js';
+export { scarletWoman } from './minions/scarlet-woman.js';
+export { spy } from './minions/spy.js';
+export type {
+  GrimoireInfo,
+  GrimoirePlayer,
+} from './minions/spy.js';
 export { butler } from './outsiders/butler.js';
 export {
   drunk,
   DRUNK_DISGUISE_LOG_TYPE,
   drunkDisguiseCandidates,
 } from './outsiders/drunk.js';
+export { recluse } from './outsiders/recluse.js';
 export { saint } from './outsiders/saint.js';
 export {
   chef,
@@ -43,9 +50,11 @@ export {
 export type { DemonAmongTwoInfo } from './townsfolk/fortune-teller.js';
 export { investigator } from './townsfolk/investigator.js';
 export { librarian } from './townsfolk/librarian.js';
+export { mayor } from './townsfolk/mayor.js';
 export { monk } from './townsfolk/monk.js';
 export { ravenkeeper } from './townsfolk/ravenkeeper.js';
 export type { ChosenPlayerRoleInfo } from './townsfolk/ravenkeeper.js';
+export { slayer } from './townsfolk/slayer.js';
 export { soldier } from './townsfolk/soldier.js';
 export {
   undertaker,
@@ -54,4 +63,5 @@ export type {
   ExecutedRoleInfo,
   NoExecutionInfo,
 } from './townsfolk/undertaker.js';
+export { virgin } from './townsfolk/virgin.js';
 export { washerwoman } from './townsfolk/washerwoman.js';

@@ -106,7 +106,7 @@ packages/core/
 │  ├─ day/                         # 对应 Architecture.md 第 5 节
 │  │  ├─ day-controller.ts        # 刻意不落地：昼夜切换时机归 game-loop
 │  │  ├─ day-bus.ts                # 白天事件总线（已落地）：emit 按座位序分发到存活玩家的日间钩子，dawn/dusk 同机制；提名/声明/处决的公开条目随分发落账
-│  │  ├─ nomination.ts             # 提名宿主入口（已落地）：校验（存活 / 不自提 / 每日发起与受提各一次）→ emit nomination → 跑投票 → 落 NominationRecord 与 pendingExecution；平票清空待处决项
+│  │  ├─ nomination.ts             # 提名宿主入口（已落地）：校验（存活 / 不自提 / 每日发起与受提各一次 / 当日已处决则关闭）→ emit nomination → 跑投票 → 落 NominationRecord 与 pendingExecution；平票清空待处决项
 │  │  ├─ voting.ts                 # 指针计票（已落地）：从被提名者下一位起顺时针扫满一圈（被提名者最后）、一次性死人票、投了可撤（无弃票态）；决策点 kind='vote'、稳定 id，逐票与结果公开落账
 │  │  ├─ execution.ts              # 处决结算（已落地）：pendingExecution 交死亡管道（tags: ['execution']）→ emit execution → 公开 deathAnnounced
 │  │  └─ public-claim.ts           # 公开声明入口（已落地）：结构校验后 emit publicClaim，不核对真实角色
@@ -119,6 +119,7 @@ packages/core/
 │  │  └─ stages/
 │  │     ├─ collect-prevention.ts  # 阶段 1：收集阻止修饰（存活玩家的 deathImmunity，快照询问）
 │  │     ├─ arbitrate.ts           # 阶段 2：仲裁与穿透（pierce 使阻止无效，询问照常）
+│  │     ├─ will-die.ts            # 阶段 2.5：代死询问（只问死者自己的 onWillDeath，保护优先、pierce 跳过）
 │  │     ├─ apply-death.ts         # 阶段 3：执行死亡（Player.alive 翻转，死者不可再死）
 │  │     ├─ death-triggers.ts      # 阶段 4：触发死亡时能力（onDeath 先、onOtherDeath 座位序，受众快照）
 │  │     └─ chain-deaths.ts        # 阶段 5：连锁簿记（ChainFrame——无独立 pass，ctx.kill 当场递归）
@@ -221,13 +222,14 @@ packages/core/
 packages/characters/
 ├─ src/
 │  ├─ index.ts
-│  ├─ registry.ts                  # 官方角色静态注册表（当前：洗衣妇 / 图书管理员 / 调查员 / 厨师 / 共情者 / 占卜师 / 送葬者 / 僧侣 / 守鸦人 / 士兵 / 酒鬼 / 管家 / 圣徒 / 男爵 / 投毒者 / 小恶魔）
+│  ├─ registry.ts                  # 官方角色静态注册表（当前 22 名：洗衣妇 / 图书管理员 / 调查员 / 厨师 / 共情者 / 占卜师 / 送葬者 / 僧侣 / 守鸦人 / 贞洁者 / 猎手 / 士兵 / 镇长 / 酒鬼 / 管家 / 陌客 / 圣徒 / 男爵 / 投毒者 / 间谍 / 红唇女郎 / 小恶魔）
 │  ├─ define-character.ts          # 角色声明入口：行动值由插件声明、定义时过契约校验、登记 id↔中文名目录
 │  ├─ first-night-info.ts          # 首夜"两名玩家与一个角色"共用流程（洗衣妇 / 图书管理员 / 调查员）
+│  ├─ register-as-role.ts          # 间谍 / 陌客共用：查阵营只决定善良/邪恶；查角色决定原角色或某具体爪牙/恶魔（间谍为镇民/外来者），只给队伍时追问 chooseRole
 │  ├─ setup-modifiers.ts           # 已写明的 14 个角色设置声明，独立于尚未实现的完整角色技能
-│  ├─ townsfolk/                   # 已落地：washerwoman.ts / librarian.ts / investigator.ts / chef.ts（首夜数相邻邪恶对）/ empath.ts / fortune-teller.ts / undertaker.ts（记录处决并报登记角色）/ monk.ts（每夜护一人，只挡恶魔能力）/ ravenkeeper.ts（夜里死亡时得知一人角色）/ soldier.ts（恶魔能力免疫）
-│  ├─ outsiders/                   # 已落地：drunk.ts（发牌时挑伪装镇民并送达身份；首夜施加永久醉酒；onNightSchedule 每夜按伪装角色的行动值补插行动）/ butler.ts（每夜选主人，计票结算时主人没投则自己的票记 0）/ saint.ts（死于处决时阵营落败）
-│  ├─ minions/                     # 已落地：poisoner.ts（每夜选人中毒，onDusk / onAbilityLost 摘层）/ baron.ts（只声明 +2 外来者配比）
+│  ├─ townsfolk/                   # 已落地：washerwoman.ts / librarian.ts / investigator.ts / chef.ts（首夜数相邻邪恶对）/ empath.ts / fortune-teller.ts / undertaker.ts（记录处决并报登记角色）/ monk.ts（每夜护一人，只挡恶魔能力）/ ravenkeeper.ts（夜里死亡时得知一人角色）/ virgin.ts（首次被提名且提名者是镇民时立刻处决提名者）/ slayer.ts（一次性公开猜角色，猜中恶魔即杀）/ soldier.ts（恶魔能力免疫）/ mayor.ts（三人存活且当天未处决的黄昏胜利、夜间代死）
+│  ├─ outsiders/                   # 已落地：drunk.ts（发牌时挑伪装镇民并送达身份；首夜施加永久醉酒；onNightSchedule 每夜按伪装角色的行动值补插行动）/ butler.ts（每夜选主人，计票结算时主人没投则自己的票记 0）/ recluse.ts（查阵营/查角色分别裁定，死后仍应答）/ saint.ts（死于处决时阵营落败）
+│  ├─ minions/                     # 已落地：poisoner.ts（每夜选人中毒，onDusk / onAbilityLost 摘层）/ baron.ts（只声明 +2 外来者配比）/ spy.ts（每夜查看魔典；被当作具体镇民/外来者）/ scarlet-woman.ts（恶魔死亡且存活人数足够时接任）
 │  ├─ demons/                      # 已落地：imp.ts（其他夜晚选人击杀；自杀时由说书人挑存活爪牙 ctx.changeRole 接任）
 │  ├─ travelers/
 │  └─ fabled/

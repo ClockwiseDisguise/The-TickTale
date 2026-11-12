@@ -26,7 +26,7 @@ export function countAdjacentEvilPairs(
 async function learnEvilNeighborPairs(ctx: NightContext): Promise<void> {
   const alignments: Alignment[] = [];
   for (const player of ctx.players) {
-    alignments.push((await ctx.query.perceive(player)).alignment);
+    alignments.push((await ctx.query.perceive(player, 'alignment')).alignment);
   }
   await ctx.learn({
     type: 'evilNeighborPairs',

@@ -420,21 +420,18 @@ describe('death resolver', () => {
     ]);
   });
 
-  it('supports the mayor redirect: prevent plus a replacement death that keeps the original source', async () => {
+  it('supports the mayor redirect: the dying player replaces the death and keeps the original source', async () => {
     const calls: string[] = [];
     const events: DeathEvent[] = [];
     const mayor = plugin('mayor', {
-      passive: {
-        deathImmunity: async (ctx, cause) => {
-          if (cause.target.seat !== ctx.self.seat) return false;
-          calls.push('mayor:redirect');
-          // 代死仍归因于原来的恶魔：来源与 demon-ability 一起显式带过去。
-          await ctx.kill(ref(2), {
-            tags: cause.tags,
-            sourceSeat: cause.sourceSeat ?? undefined,
-          });
-          return true;
-        },
+      onWillDeath: async (ctx, cause) => {
+        calls.push('mayor:redirect');
+        // 代死仍归因于原来的恶魔：来源与 demon-ability 一起显式带过去。
+        await ctx.kill(ref(2), {
+          tags: cause.tags,
+          sourceSeat: cause.sourceSeat ?? undefined,
+        });
+        return true;
       },
     });
     const victim = plugin('victim', {
@@ -470,6 +467,77 @@ describe('death resolver', () => {
     });
     expect(state.players[0]!.alive).toBe(true);
     expect(state.players[1]!.alive).toBe(false);
+  });
+
+  it('never asks the will-death hook when a protection already saved the target', async () => {
+    const calls: string[] = [];
+    const monk = plugin('monk', {
+      passive: {
+        deathImmunity: (_ctx, cause) => cause.target.seat === 1,
+      },
+    });
+    const target = plugin('target', {
+      onWillDeath: async () => {
+        calls.push('target:onWillDeath');
+        return true;
+      },
+    });
+    const state = testState('night', 0, [
+      testPlayer(1, { role: 'target' }),
+      testPlayer(2, { role: 'monk' }),
+    ]);
+    const { resolver } = deathHarness(state, [monk, target]);
+
+    const outcome = await resolver.submit(intent(1, ['demon-ability']));
+
+    expect(calls).toEqual([]);
+    expect(outcome.preventedBy).toEqual([{ player: { seat: 2, alive: true }, plugin: 'monk' }]);
+    expect(state.players[0]!.alive).toBe(true);
+  });
+
+  it('never asks the will-death hook on a piercing intent', async () => {
+    let asked = 0;
+    const target = plugin('target', {
+      onWillDeath: async () => {
+        asked += 1;
+        return true;
+      },
+    });
+    const state = testState('night', 0, [testPlayer(1, { role: 'target' })]);
+    const { resolver, built } = deathHarness(state, [target]);
+
+    const outcome = await resolver.submit(intent(1, ['demon-ability', 'pierce']));
+
+    expect(asked).toBe(0);
+    expect(built).toEqual([]);
+    expect(outcome).toEqual({
+      actuallyDied: [{ seat: 1, alive: false }],
+      preventedBy: [],
+      chainTriggered: [],
+    });
+    expect(state.players[0]!.alive).toBe(false);
+  });
+
+  it('asks the will-death hook only on the dying player, never on bystanders', async () => {
+    const asked: number[] = [];
+    const target = plugin('target', {
+      onWillDeath: async (ctx) => {
+        asked.push(ctx.self.seat);
+        return false;
+      },
+    });
+    const state = testState('night', 0, [
+      testPlayer(1, { role: 'target' }),
+      testPlayer(2, { role: 'target' }),
+    ]);
+    const { resolver, built } = deathHarness(state, [target]);
+
+    const outcome = await resolver.submit(intent(1));
+
+    expect(asked).toEqual([1]);
+    expect(built).toEqual([1]);
+    expect(outcome.actuallyDied).toEqual([{ seat: 1, alive: false }]);
+    expect(state.players[1]!.alive).toBe(true);
   });
 
   it('treats a kill on a dead player as a no-op, as root and as chain', async () => {

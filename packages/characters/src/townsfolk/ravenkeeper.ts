@@ -31,7 +31,7 @@ async function learnRoleOnNightDeath(
     prompt: '守鸦人：选择一名玩家，你会得知他的角色',
     candidates: ctx.players,
   });
-  const seen = await ctx.query.perceive(target);
+  const seen = await ctx.query.perceive(target, 'role');
   await ctx.learn({ type: 'playerRole', player: target, role: seen.role });
 }
 

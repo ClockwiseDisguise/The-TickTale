@@ -1,8 +1,11 @@
 import type { AbilityRef } from '../death/death-intent.js';
 import type { DeathResolver } from '../death/death-resolver.js';
 import { createDayBus } from '../day/day-bus.js';
-import { settleExecution } from '../day/execution.js';
-import type { NominationOutcome, NominationRequest } from '../day/nomination.js';
+import { executeSeat, settleExecution } from '../day/execution.js';
+import type {
+  NominationRequest,
+  NominationResolution,
+} from '../day/nomination.js';
 import { nominate as nominateDay } from '../day/nomination.js';
 import type { PublicClaimRequest } from '../day/public-claim.js';
 import { submitPublicClaim } from '../day/public-claim.js';
@@ -66,6 +69,19 @@ export interface GameLoopResult {
   readonly checkpoints: readonly WinCheckpoint[];
 }
 
+/**
+ * 一次提名命令的完整结果：提名结论，以及它顺带推进的循环结果。
+ *
+ * 普通提名不推进任何阶段（`result.checkpoints` 为空）；被
+ * `immediateExecution` 打断时，同一命令里结算处决并跑 `execution`
+ * 检查点。处决一旦发生即关闭今天的提名，但白天仍由说书人的 `endDay`
+ * 收尾（`onDusk` / `dusk` 检查点 / `dayEnded` 不在这条命令里跑）。
+ */
+export interface NominationCommandResult {
+  readonly outcome: NominationResolution;
+  readonly result: GameLoopResult;
+}
+
 export interface GameLoopDeps {
   readonly state: GameState;
   readonly registry: CharacterRegistry;
@@ -109,7 +125,7 @@ export interface GameLoop {
   endDay(): Promise<GameLoopResult>;
   /** 白天收尾之后进入夜晚并跑夜。 */
   enterNight(): Promise<GameLoopResult>;
-  nominate(request: NominationRequest): Promise<NominationOutcome>;
+  nominate(request: NominationRequest): Promise<NominationCommandResult>;
   endNominations(): Promise<GameLoopResult>;
   publicClaim(request: PublicClaimRequest): Promise<GameLoopResult>;
   storytellerKill(target: number): Promise<GameLoopResult>;
@@ -269,9 +285,28 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     return result();
   };
 
-  const nominate = async (request: NominationRequest): Promise<NominationOutcome> => {
+  /**
+   * 发起提名。普通提名只跑计票；若 `onNomination` 要求立即处决（贞洁者），
+   * 则同一命令内按标准处决流程结算并跑 `execution` 检查点。
+   *
+   * 处决一旦发生，今天的提名即关闭（`executeSeat` 置 `executedToday`），
+   * 先前挂着的待处决项一并作废 —— 今天的处决已经用掉了。白天本身不在这里
+   * 收尾：`onDusk`、`dusk` 检查点与 `dayEnded` 仍留给说书人的 `endDay`，
+   * 与普通白天一致。
+   */
+  const nominate = async (
+    request: NominationRequest,
+  ): Promise<NominationCommandResult> => {
     assertRunningDay('nominate');
-    return nominateDay(state, request, { bus, gateway });
+    const outcome = await nominateDay(state, request, { bus, gateway });
+    if (!outcome.interrupted) {
+      return { outcome, result: result() };
+    }
+
+    await executeSeat(state, outcome.executionSeat, { bus, deathResolver });
+    // 贞洁者的立即处决就是今天的处决：此前通过的提名不再执行。
+    state.dayState.pendingExecution = null;
+    return { outcome, result: result([await checkpoint('execution')]) };
   };
 
   /**

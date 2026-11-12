@@ -58,7 +58,7 @@ export async function learnTwoPlayersOneRole(
   const targets = await ctx.query.candidates({ team: options.team });
   const players = await ctx.query.candidates({});
   const registered = new Map<number, RoleId>();
-  for (const target of targets) registered.set(target.seat, (await ctx.query.perceive(target)).role);
+  for (const target of targets) registered.set(target.seat, (await ctx.query.perceive(target, 'role')).role);
   const pairs: PairInformationForm['pairs'][number][] = [];
   for (let first = 0; first < players.length; first++) {
     for (let second = first + 1; second < players.length; second++) {

@@ -13,6 +13,7 @@ import type {
   VoteDraft,
   VoteResultEvent,
 } from '../plugin/hooks.js';
+import type { PlayerRef } from '../perception/player-ref.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import { applyStatusModifiers } from '../status/apply-status-modifiers.js';
@@ -47,6 +48,18 @@ export interface DayBusDeps {
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
 }
 
+/**
+ * 一次分发的结论。目前只有提名能产生中断：`onNomination` 返回
+ * `immediateExecution` 时，宿主据此跳过投票、走标准处决结算并关闭当日
+ * 提名；白天仍由说书人的 `endDay` 收尾（`onDusk` / `dusk` 检查点不在
+ * 提名命令里跑）。
+ */
+export interface DayEmitResult {
+  readonly immediateExecution: PlayerRef | null;
+}
+
+const CONTINUE: DayEmitResult = { immediateExecution: null };
+
 export interface DayBus {
   /**
    * 分发一个白天事件。
@@ -63,10 +76,15 @@ export interface DayBus {
    * `dawn` / `dusk` 不落。钩子按座位序串行 `await`，抛错原样上抛、后面的
    * 成员不再被询问 —— 与夜晚管线同一约定，房间层当命令错误报出去。
    *
+   * `onNomination` 返回 `immediateExecution` 是唯一的中断：提名现场被
+   * 能力打断，总线立即停止分发（后续成员不再收到这次提名），把目标座位
+   * 交给宿主。拥有者醉/毒时请求被丢弃，按普通提名继续。其他事件永远返回
+   * `CONTINUE`。
+   *
    * 总线只分发、不裁断：提名是否合法、处决要不要走死亡结算，都归宿主
    * 命令层 —— 它把事实落定、把事件 emit 过来，总线忠实转发。
    */
-  emit(event: DayEvent): Promise<void>;
+  emit(event: DayEvent): Promise<DayEmitResult>;
 
   /**
    * 计票结算：按座位序询问所有声明了 `passive.voteSettlement` 的存活角色，
@@ -87,7 +105,7 @@ export interface DayBus {
  * 任何一晚独有的状态，受众每次分发现读，跨整个白天复用同一个实例。
  */
 export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
-  const emit = async (event: DayEvent): Promise<void> => {
+  const emit = async (event: DayEvent): Promise<DayEmitResult> => {
     const entry = logEntryFor(event);
     if (entry) {
       appendLogEntry(state, entry);
@@ -105,10 +123,17 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
       switch (event.type) {
         case 'nomination': {
           if (!hooks.onNomination) break;
-          await hooks.onNomination(
+          const response = await hooks.onNomination(
             applyStatusModifiers(await deps.buildContext(player), player),
             event,
           );
+          // 静默能力：醉/毒拥有者的请求不生效，但"首次已发生"的记账
+          // 由插件自己完成（贞洁者仍然 spend）。其余成员的钩子照常分发。
+          if (response?.immediateExecution && !hasAnyMalady(player)) {
+            // 提名被能力当场打断：后面的成员不再收到这次提名，宿主接管
+            // 处决结算与白天收尾。
+            return { immediateExecution: response.immediateExecution };
+          }
           break;
         }
         case 'execution': {
@@ -153,6 +178,8 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
         }
       }
     }
+
+    return CONTINUE;
   };
 
   const settleVotes = async (draft: VoteDraft): Promise<boolean> => {

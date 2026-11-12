@@ -557,10 +557,94 @@ describe('game loop', () => {
     for (const decision of decisions) {
       h.gateway.answer(decision.id, 'inFavor');
     }
-    const outcome = await pending;
+    const { outcome } = await pending;
 
     expect(outcome.result).toBe('passed');
     expect(state.dayState.pendingExecution).toBe(2);
+  });
+
+  it('executes the nominator immediately and closes nominations when a nomination is interrupted', async () => {
+    const virgin = makePlugin('virgin', {
+      onNomination: async (ctx, event) =>
+        event.nominee.seat === ctx.self.seat
+          ? { immediateExecution: event.nominator }
+          : undefined,
+    });
+    const state = testState('day', 1, [
+      testPlayer(1),
+      testPlayer(2, { role: 'virgin' }),
+      testPlayer(3),
+      testPlayer(4),
+    ]);
+    const h = makeLoop(state, [virgin]);
+
+    const { outcome, result } = await h.loop.nominate({ nominator: 1, nominee: 2 });
+
+    expect(outcome).toMatchObject({
+      interrupted: true,
+      votes: 0,
+      executionSeat: 1,
+    });
+    // 只跑处决检查点：处决关闭提名，但白天由说书人的 endDay 收尾。
+    expect(result.ended).toBe(false);
+    expect(result.checkpoints.map((checkpoint) => checkpoint.trigger)).toEqual([
+      'execution',
+    ]);
+    expect(state.players[0]!.alive).toBe(false);
+    expect(state.dayState.executedToday).toBe(true);
+    expect(state.dayState.dayEnded).toBe(false);
+    expect(state.dayState.pendingExecution).toBeNull();
+    expect(state.dayState.nominations).toEqual([]);
+    expect(h.gateway.pending()).toEqual([]);
+    expect(
+      state.log.entries.map((entry) => [entry.type, entry.visibility.scope]),
+    ).toEqual([
+      ['nomination', 'public'],
+      ['death', 'storyteller'],
+      ['execution', 'public'],
+      ['deathAnnounced', 'public'],
+    ]);
+
+    // 处决一旦发生，今天的其余提名一律关闭。
+    await expect(
+      h.loop.nominate({ nominator: 3, nominee: 4 }),
+    ).rejects.toThrow('nominations are closed');
+
+    const ended = await h.loop.endDay();
+    expect(ended.checkpoints).toEqual([{ trigger: 'dusk', deferred: false, verdict: null }]);
+    expect(state.dayState.dayEnded).toBe(true);
+    await expect(h.loop.enterNight()).resolves.toMatchObject({ ended: false });
+    expect(state.phase).toBe('night');
+  });
+
+  it('discards a pending execution when an interrupted nomination executes first', async () => {
+    const virgin = makePlugin('virgin', {
+      onNomination: async (ctx, event) =>
+        event.nominee.seat === ctx.self.seat
+          ? { immediateExecution: event.nominator }
+          : undefined,
+    });
+    const state = testState('day', 1, [
+      testPlayer(1),
+      testPlayer(2, { role: 'virgin' }),
+      testPlayer(3),
+      testPlayer(4),
+    ]);
+    // 当天早些时候的提名已经通过，处决还没结算。
+    state.dayState.pendingExecution = 2;
+    const h = makeLoop(state, [virgin]);
+
+    const { outcome } = await h.loop.nominate({ nominator: 1, nominee: 2 });
+    expect(outcome.interrupted).toBe(true);
+
+    // 立即处决取代了待处决项，入夜不会因残留的待处决项被卡住。
+    expect(state.dayState.pendingExecution).toBeNull();
+    expect(state.dayState.executedToday).toBe(true);
+    expect(state.players[1]!.alive).toBe(true);
+
+    await h.loop.endDay();
+    await expect(h.loop.enterNight()).resolves.toMatchObject({ ended: false });
+    expect(state.phase).toBe('night');
   });
 
   it('forceEnd adopts the storyteller verdict without consulting plugins', () => {

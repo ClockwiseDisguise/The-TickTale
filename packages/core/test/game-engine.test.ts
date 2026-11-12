@@ -153,7 +153,7 @@ describe('game engine', () => {
     expect(state.dayNumber).toBe(0);
     expect(state.status).toBe('running');
     expect(state.verdict).toBeNull();
-    expect(state.dayState).toEqual({ nominations: [], pendingExecution: null, dayEnded: false });
+    expect(state.dayState).toEqual({ nominations: [], pendingExecution: null, executedToday: false, dayEnded: false });
     expect(nightRuns).toEqual([5]);
     expect(state.log.entries).toHaveLength(1);
     expect(state.log.entries[0]!.visibility).toEqual({ scope: 'player', seat: 5 });

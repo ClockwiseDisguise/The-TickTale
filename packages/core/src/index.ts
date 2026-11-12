@@ -71,6 +71,7 @@ export {
 export type { PlayerRef, PerceivedPlayer, TruePlayer } from './perception/player-ref.js';
 export type {
   CandidateFilter,
+  PerceiveReading,
   QueryContext,
   RegistrationOption,
 } from './perception/query-context.js';
@@ -136,13 +137,15 @@ export type {
 
 export type { DayEvent } from './day/day-bus.js';
 export { createDayBus } from './day/day-bus.js';
-export type { DayBus, DayBusDeps } from './day/day-bus.js';
+export type { DayBus, DayBusDeps, DayEmitResult } from './day/day-bus.js';
 
 export { assertCanNominate, nominate, NominationError } from './day/nomination.js';
 export type {
   NominationDeps,
+  InterruptedNomination,
   NominationOutcome,
   NominationRequest,
+  NominationResolution,
 } from './day/nomination.js';
 export { runVoting, VotingError } from './day/voting.js';
 export type {
@@ -247,6 +250,7 @@ export type {
   NightSchedulePlanner,
   NightScheduleView,
   NominationEvent,
+  NominationResponse,
   PassiveModifier,
   PerceiveQueryEvent,
   PerceiveQueryResponder,
@@ -256,6 +260,7 @@ export type {
   StatusQueryResponder,
   VoteBallot,
   VoteBallotView,
+  WillDeathTrigger,
   VoteDraft,
   VoteResultEvent,
   VoteTally,
@@ -346,6 +351,7 @@ export type {
   GameLoop,
   GameLoopDeps,
   GameLoopResult,
+  NominationCommandResult,
   WinCheckpoint,
 } from './engine/game-loop.js';
 export { createGameEngine, GameEngineError } from './engine/game-engine.js';

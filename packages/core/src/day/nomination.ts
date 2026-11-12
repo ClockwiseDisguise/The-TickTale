@@ -6,7 +6,7 @@ import type { DecisionGateway } from '../ports/decision-gateway.js';
 import type { DayBus } from './day-bus.js';
 import { runVoting } from './voting.js';
 
-/** 提名不合法：死者发起、今日已发起 / 已被提名、座位不存在。 */
+/** 提名不合法：死者发起、今日已发起 / 已被提名 / 已处决、座位不存在。 */
 export class NominationError extends Error {
   constructor(message: string) {
     super(message);
@@ -40,18 +40,47 @@ export interface NominationOutcome extends NominationRecord {
   readonly threshold: number;
   /** 本次提名被插件判为无效（票数已归零、结论为 rejected）。 */
   readonly invalidated: boolean;
+  readonly interrupted: false;
 }
+
+/**
+ * 提名被能力当场打断：`onNomination` 返回了 `immediateExecution`。
+ *
+ * 这段流程没有开票，所以没有真正的计票结论：`votes` / `result` /
+ * `threshold` 等字段只是占位，消费方必须先判 `interrupted` 再使用。
+ * 宿主必须按 `executionSeat` 走标准处决结算并关闭当日提名；白天仍由
+ * 说书人的 `endDay` 收尾。
+ */
+export interface InterruptedNomination {
+  readonly nominator: number;
+  readonly nominee: number;
+  readonly votes: 0;
+  readonly result: 'rejected';
+  readonly tied: false;
+  readonly threshold: 0;
+  readonly invalidated: false;
+  readonly interrupted: true;
+  /** 被立即处决的座位（贞洁者的提名者）。 */
+  readonly executionSeat: number;
+}
+
+export type NominationResolution = NominationOutcome | InterruptedNomination;
 
 /**
  * 发起一次提名并跑完投票（Architecture.md §5 / DemandDesign/05 §5）。
  *
  * 已拍板的限制全部在这里查：发起者必须存活；每人每天只能发起一次、只能
- * 被提名一次（查今日的提名记录）。被提名者可以是任何人 —— 包括发起者自己
- * 与死者，被提名权不随死亡消失。
+ * 被提名一次（查今日的提名记录）；今天一旦发生过处决
+ * （`dayState.executedToday`），提名全部关闭。被提名者可以是任何人 ——
+ * 包括发起者自己与死者，被提名权不随死亡消失。
  *
  * 顺序是刻意的：先 emit `nomination`（公开条目与所有 `onNomination` 钩子
  * 先响应），再开票；投票结果回来后才把记录写进 `dayState`、更新待处决项。
  * 提名事件里带的是事实，不裁断谁该死；计票结论只决定 `pendingExecution`。
+ *
+ * 若 `onNomination` 返回 `immediateExecution`（贞洁者），提名当场被打断：
+ * 不开票、不落记录，直接返回 `InterruptedNomination`。处决结算与关闭提名
+ * 是宿主的职责，不在本模块内做；白天何时收尾仍由说书人决定。
  *
  * 平票的落地：本次达到门槛但票数等于今日最高票时，`pendingExecution`
  * 清空（双方都不处决）；后续提名必须严格超过这个数才能重新挂上待处决项。
@@ -60,7 +89,7 @@ export async function nominate(
   state: GameState,
   request: NominationRequest,
   deps: NominationDeps,
-): Promise<NominationOutcome> {
+): Promise<NominationResolution> {
   assertCanNominate(state, request);
 
   const nominator = findPlayer(state, request.nominator);
@@ -70,11 +99,27 @@ export async function nominate(
     throw new NominationError('nomination seats were lost between validation and dispatch');
   }
 
-  await deps.bus.emit({
+  const emitted = await deps.bus.emit({
     type: 'nomination',
     nominator: playerRef(nominator),
     nominee: playerRef(nominee),
   });
+
+  if (emitted.immediateExecution) {
+    // 能力在提名现场执行了处决：不开票、不落提名记录。处决结算与白天
+    // 收尾由宿主按标准流程完成（见 game-loop），这里只把座位交出去。
+    return {
+      nominator: nominator.seat,
+      nominee: nominee.seat,
+      votes: 0,
+      result: 'rejected',
+      tied: false,
+      threshold: 0,
+      invalidated: false,
+      interrupted: true,
+      executionSeat: emitted.immediateExecution.seat,
+    };
+  }
 
   const outcome = await runVoting(
     state,
@@ -102,6 +147,7 @@ export async function nominate(
     tied: outcome.tied,
     threshold: outcome.threshold,
     invalidated: outcome.invalidated,
+    interrupted: false,
   };
 }
 
@@ -117,6 +163,11 @@ export function assertCanNominate(state: GameState, request: NominationRequest):
   }
   if (!nominator.alive) {
     throw new NominationError(`seat ${nominator.seat} is dead and cannot nominate`);
+  }
+  // 处决一旦发生，白天即结束（被处决者是否死亡不影响）；只是收尾仍由
+  // 说书人的 endDay 决定，所以这里用 executedToday 而不是 dayEnded。
+  if (state.dayState.executedToday) {
+    throw new NominationError('an execution has already happened today; nominations are closed');
   }
   if (state.dayState.nominations.some((record) => record.nominator === nominator.seat)) {
     throw new NominationError(`seat ${nominator.seat} has already nominated today`);

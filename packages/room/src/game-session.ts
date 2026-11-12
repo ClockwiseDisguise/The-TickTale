@@ -296,9 +296,12 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const result = await action();
       if (disposed) throw new RoomError('invalid-game', 'session was closed');
       checkpoint();
-      if (name === 'execute' || name === 'endDay') { executionResolved = true; dayStage = 'complete'; phaseDeadline = undefined; }
+      const interrupted = name === 'startVote' && !!result && typeof result === 'object'
+        && 'nomination' in result
+        && (result as { nomination?: { interrupted?: boolean } }).nomination?.interrupted === true;
+      if (name === 'execute' || name === 'endDay' || interrupted) { executionResolved = true; dayStage = 'complete'; phaseDeadline = undefined; }
       if (name === 'enterDay') { executionResolved = false; dayStage = 'chat'; phaseDeadline = now() + times.chat * 1000; }
-      if (name === 'startVote') { dayStage = 'nominations'; phaseDeadline = now() + times.nomination * 1000; }
+      if (name === 'startVote' && !interrupted) { dayStage = 'nominations'; phaseDeadline = now() + times.nomination * 1000; }
       if (name === 'enterNight' || lifecycle === 'ended') phaseDeadline = undefined;
       return result;
     } catch (cause) {

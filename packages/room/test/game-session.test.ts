@@ -170,6 +170,67 @@ describe('game session', () => {
     });
   });
 
+  it('closes the day when a nomination is interrupted by an immediate execution', async () => {
+    const registry = createTestRegistry();
+    registry.register({
+      id: 'virgin',
+      team: 'townsfolk',
+      hooks: {
+        onNomination: async (ctx, event) =>
+          event.nominee.seat === ctx.self.seat
+            ? { immediateExecution: event.nominator }
+            : undefined,
+      },
+    });
+    const game = createGameSession({
+      roomId: ROOM,
+      gameId: GAME,
+      registry,
+      random: createTestRandom(),
+      gateway: createDecisionGateway(),
+    });
+    await game.start({
+      gameId: GAME,
+      script: {
+        roles: ['washerwoman', 'virgin', 'librarian', 'poisoner', 'imp'],
+        minPlayers: 5,
+        maxPlayers: 5,
+      },
+      seats: [
+        { seat: 1, role: 'washerwoman' },
+        { seat: 2, role: 'virgin' },
+        { seat: 3, role: 'librarian' },
+        { seat: 4, role: 'poisoner' },
+        { seat: 5, role: 'imp' },
+      ],
+      options: { spectatorVisibility: 'public' },
+    });
+    await game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+    await game.dispatch({ type: 'enterDay' }, { kind: 'storyteller' });
+    await game.dispatch({ type: 'nominations' }, { kind: 'storyteller' });
+    game.dispatch({ type: 'nominate', nominee: 2 }, { kind: 'player', seat: 1 });
+
+    const result = await game.dispatch({ type: 'startVote' }, { kind: 'storyteller' });
+
+    expect(result).toMatchObject({
+      nomination: { interrupted: true, executionSeat: 1 },
+      checkpoints: [{ trigger: 'execution' }],
+    });
+    // 提名者当场被处决并关闭提名；白天仍等说书人手动收尾。
+    expect(game.state.players.find((player) => player.seat === 1)!.alive).toBe(false);
+    expect(game.state.dayState.executedToday).toBe(true);
+    expect(game.state.dayState.dayEnded).toBe(false);
+    expect(game.snapshot({ kind: 'storyteller' })).toMatchObject({
+      dayStage: 'complete',
+      voting: null,
+    });
+
+    // 说书人手动入夜：会话自动补 endDay，处决后的白天不会被卡住。
+    await game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+    expect(game.state.phase).toBe('night');
+    game.close();
+  });
+
   it('runs exactly one start and closes its gateway on close', async () => {
     const gateway = createDecisionGateway();
     const game = session(gateway);

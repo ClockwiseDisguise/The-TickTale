@@ -42,12 +42,13 @@ describe('phase machine', () => {
     state.dayState = {
       nominations: [{ nominator: 1, nominee: 2, votes: 2, result: 'passed' }],
       pendingExecution: 2,
+      executedToday: true,
       dayEnded: false,
     };
 
     enterDayPhase(state);
 
-    expect(state.dayState).toEqual({ nominations: [], pendingExecution: null, dayEnded: false });
+    expect(state.dayState).toEqual({ nominations: [], pendingExecution: null, executedToday: false, dayEnded: false });
   });
 
   it('clears the finished day state when entering nighttime', () => {
@@ -55,6 +56,7 @@ describe('phase machine', () => {
     state.dayState = {
       nominations: [{ nominator: 1, nominee: 2, votes: 2, result: 'rejected' }],
       pendingExecution: null,
+      executedToday: true,
       dayEnded: true,
     };
 
@@ -62,7 +64,7 @@ describe('phase machine', () => {
 
     expect(state.phase).toBe('night');
     expect(state.dayNumber).toBe(1);
-    expect(state.dayState).toEqual({ nominations: [], pendingExecution: null, dayEnded: false });
+    expect(state.dayState).toEqual({ nominations: [], pendingExecution: null, executedToday: false, dayEnded: false });
   });
 
   it('refuses to enter night before the day has ended', () => {
@@ -92,6 +94,7 @@ describe('phase machine', () => {
     state.dayState = {
       nominations: [{ nominator: 1, nominee: 2, votes: 1, result: 'rejected' }],
       pendingExecution: null,
+      executedToday: false,
       dayEnded: false,
     };
 

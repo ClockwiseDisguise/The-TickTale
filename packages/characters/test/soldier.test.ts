@@ -113,12 +113,18 @@ describe('士兵', () => {
   });
 
   it('只挡自己身上的恶魔能力，不挡处决与别的来源', () => {
-    expect(immunity()(context(3), intent(3, ['demon-ability']))).toBe(true);
+    expect(
+      immunity()(context(3), intent(3, ['demon-ability']), 'night'),
+    ).toBe(true);
     // 恶魔杀了别人，士兵不替人挡。
-    expect(immunity()(context(3), intent(2, ['demon-ability']))).toBe(false);
+    expect(
+      immunity()(context(3), intent(2, ['demon-ability']), 'night'),
+    ).toBe(false);
     // 处决与说书人下刀不是恶魔能力。
-    expect(immunity()(context(3), intent(3, ['execution']))).toBe(false);
-    expect(immunity()(context(3), intent(3, ['pierce']))).toBe(false);
+    expect(immunity()(context(3), intent(3, ['execution']), 'day')).toBe(
+      false,
+    );
+    expect(immunity()(context(3), intent(3, ['pierce']), 'night')).toBe(false);
   });
 
   it('恶魔夜杀由死亡管道拦下；处决照常杀死士兵', async () => {

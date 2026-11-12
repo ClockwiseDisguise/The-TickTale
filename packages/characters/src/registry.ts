@@ -8,18 +8,24 @@ import {
 import { imp } from './demons/imp.js';
 import { baron } from './minions/baron.js';
 import { poisoner } from './minions/poisoner.js';
+import { scarletWoman } from './minions/scarlet-woman.js';
+import { spy } from './minions/spy.js';
 import { butler } from './outsiders/butler.js';
 import { drunk } from './outsiders/drunk.js';
+import { recluse } from './outsiders/recluse.js';
 import { saint } from './outsiders/saint.js';
 import { chef } from './townsfolk/chef.js';
 import { empath } from './townsfolk/empath.js';
 import { fortuneTeller } from './townsfolk/fortune-teller.js';
 import { investigator } from './townsfolk/investigator.js';
 import { librarian } from './townsfolk/librarian.js';
+import { mayor } from './townsfolk/mayor.js';
 import { monk } from './townsfolk/monk.js';
 import { ravenkeeper } from './townsfolk/ravenkeeper.js';
+import { slayer } from './townsfolk/slayer.js';
 import { soldier } from './townsfolk/soldier.js';
 import { undertaker } from './townsfolk/undertaker.js';
+import { virgin } from './townsfolk/virgin.js';
 import { washerwoman } from './townsfolk/washerwoman.js';
 
 /**
@@ -70,12 +76,18 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   undertaker,
   monk,
   ravenkeeper,
+  virgin,
+  slayer,
   soldier,
+  mayor,
   drunk,
   butler,
+  recluse,
   saint,
   baron,
   poisoner,
+  spy,
+  scarletWoman,
   imp,
 ]);
 

@@ -1,4 +1,4 @@
-import type { NominationOutcome } from '../day/nomination.js';
+import type { NominationResolution } from '../day/nomination.js';
 import { createDeathResolver } from '../death/death-resolver.js';
 import type { DeathResolver } from '../death/death-resolver.js';
 import type { GameState } from '../domain/game-state.js';
@@ -57,8 +57,8 @@ export interface CommandResult {
    * 不一定为空。范围按 `seq` 闭区间给出，宿主可直接拿去投影增量日志。
    */
   readonly logSeq: CommandLogRange | null;
-  /** 仅 `nominate` 有：这次提名走完计票后的完整结果。 */
-  readonly nomination?: NominationOutcome;
+  /** 仅 `nominate` 有：这次提名的完整结果（可能被立即处决打断）。 */
+  readonly nomination?: NominationResolution;
 }
 
 export interface GameEngineDeps {
@@ -223,7 +223,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
 
     const before = started.state.log.entries.length;
     let result: GameLoopResult;
-    let nomination: NominationOutcome | undefined;
+    let nomination: NominationResolution | undefined;
 
     switch (command.type) {
       case 'enterDay':
@@ -248,13 +248,15 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       case 'execute':
         result = await started.loop.execute();
         break;
-      case 'nominate':
-        nomination = await started.loop.nominate({
+      case 'nominate': {
+        const resolved = await started.loop.nominate({
           nominator: command.actor.seat,
           nominee: command.nominee,
         });
-        result = snapshot(started.state, []);
+        nomination = resolved.outcome;
+        result = resolved.result;
         break;
+      }
       case 'endNominations':
         result = await started.loop.endNominations();
         break;
@@ -373,7 +375,7 @@ function createInitialState(
     dayNumber: 0,
     status: 'running',
     verdict: null,
-    dayState: { nominations: [], pendingExecution: null, dayEnded: false },
+    dayState: { nominations: [], pendingExecution: null, executedToday: false, dayEnded: false },
     log: { entries: [], sealed: false },
   };
 }

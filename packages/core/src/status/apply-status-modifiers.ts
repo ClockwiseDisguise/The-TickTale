@@ -39,15 +39,15 @@ import { StatusQueryError } from './status-resolver.js';
  *   被压掉或补回来。
  * - 不需要询问玩家的判词类能力不在上下文里，由宿主消费点直接判病：
  *   `passive.deathImmunity` 不被询问（茶艺师不保护、僧侣/旅店老板的保护
- *   也不生效、镇长不代死），`hooks.onStatusQuery` 不运行、直接回真相
- *   （醉僵王不登记成活人）。
+ *   也不生效），`hooks.onWillDeath` 不运行（镇长不代死），
+ *   `hooks.onStatusQuery` 不运行、直接回真相（醉僵王不登记成活人）。
  *
  * 记账原样透传：`releaseMalady` 是层的时长与清理（拦掉它，醉着死掉的施加者
  * 就永远摘不掉自己的层），`log` 是行动记录 —— 玩家"以为自己做了"，日志记
  * 下的恰是行动者视角的事实。`perceive` / `truePerceive` / `trueStatus` /
- * `candidates` 是插件内部计算的输入，`ctx.storyteller.decide` 是计算的输入
- * 不是对玩家的出口，`choose` 是玩家的选择本身；普通醉/毒不在这些通道上
- * 造假。
+ * `candidates` / `roles` 是插件内部计算的输入，`ctx.storyteller.decide` 是
+ * 计算的输入不是对玩家的出口，`choose` 是玩家的选择本身；普通醉/毒不在
+ * 这些通道上造假。
  *
  * 醉酒与中毒没有机制差别 —— 同一套滤镜，唯一区别是施加者阵营，对包装
  * 透明。包装是普通对象展开，不是 Proxy：上下文都是纯数据对象，展开更
@@ -217,6 +217,7 @@ type ClassifiedContextKey =
   | 'purify';
 
 type ClassifiedQueryKey =
+  | 'roles'
   | 'perceive'
   | 'truePerceive'
   | 'status'
