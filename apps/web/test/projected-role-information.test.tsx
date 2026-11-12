@@ -5,10 +5,10 @@ import { snapshotSchema, type LogDto, type SnapshotDto } from '@ticktale/protoco
 import { GameRoom } from '../src/features/game/GameRoom';
 import { networkSnapshot, room } from './fixtures/snapshots';
 
-const transport = vi.hoisted(() => ({ receive: (_snapshot: SnapshotDto) => {}, status: (_status: 'connected') => {} }));
+const transport = vi.hoisted(() => ({ receive: (_snapshot: SnapshotDto) => {}, status: (_status: 'connected') => {}, request: vi.fn() }));
 vi.mock('../src/shared/network', () => ({ Connection: class {
   constructor(_room: string, receive: typeof transport.receive, status: typeof transport.status) { transport.receive = receive; transport.status = status; }
-  request = vi.fn();
+  request = transport.request;
   dispose = vi.fn();
 } }));
 
@@ -30,20 +30,24 @@ function projected(sourceRole: 'undertaker' | 'ravenkeeper', data: LogDto['data'
     { id: 'monk', name: '僧侣', icon: 'Monk', team: 'townsfolk' as const, enabled: true },
     { id: 'baron', name: '男爵', icon: 'Baron', team: 'minion' as const, enabled: true },
   ];
+  const entry: LogDto = { seq: 1, day: 1, phase: 'night', type: 'learn', sourceSeat: 1, sourceRoleId: sourceRole, data };
+  transport.request.mockImplementation((request: { type: string }) => request.type === 'session.log'
+    ? Promise.resolve({ entries: [entry], head: 1, hasMore: false })
+    : Promise.resolve({ accepted: true }));
   return snapshotSchema.parse({ ...base, roles, room: { ...base.room, status: 'playing' },
     setup: { ...base.setup, script: { ...base.setup.script!, roles: roles.map(role => role.id) } },
     game: { id: 'learn-game', lifecycle: 'running', busy: false, phase: 'night', dayNumber: 1,
       players: Array.from({ length: 7 }, (_, index) => ({ seat: index + 1, alive: index === 0 ? sourceRole !== 'ravenkeeper' : index !== 1 })),
       self: { seat: 1, role: sourceRole, alignment: 'good' },
-      log: [{ seq: 1, day: 1, phase: 'night', type: 'learn', sourceSeat: 1, sourceRoleId: sourceRole, data }],
+      logHead: 1,
       decisions: [], voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
     },
   });
 }
-function open(snapshot: SnapshotDto) {
+async function open(snapshot: SnapshotDto) {
   render(<GameRoom room={{ ...room, viewer: 'player', profile: { ...room.profile, id: 'p1' } }} onLeave={() => {}} onProfile={() => {}} />);
-  act(() => { transport.status('connected'); transport.receive(snapshot); });
-  expect(screen.getByRole('dialog', { name: '您已获得信息' })).toBeTruthy();
+  await act(async () => { transport.status('connected'); transport.receive(snapshot); });
+  await vi.waitFor(() => expect(screen.getByRole('dialog', { name: '您已获得信息' })).toBeTruthy());
   fireEvent.click(screen.getByRole('button', { name: '去查看' }));
   return screen.getByRole('region', { name: '收到的信息' });
 }
@@ -51,11 +55,11 @@ function open(snapshot: SnapshotDto) {
 it.each([
   { sourceRole: 'undertaker' as const, type: 'executedRole', role: 'monk', roleName: '僧侣', text: '今天死于处决的2号 玩家2是僧侣。' },
   { sourceRole: 'ravenkeeper' as const, type: 'playerRole', role: 'baron', roleName: '男爵', text: '2号 玩家2的角色是男爵。' },
-])('renders $type from private learn DTOs in the active workbench and logs', ({ sourceRole, type, role, roleName, text }) => {
+])('renders $type from private learn DTOs in the active workbench and logs', async ({ sourceRole, type, role, roleName, text }) => {
   const snapshot = projected(sourceRole, { type, player: { seat: 2, alive: false }, role });
   // Public player projections supply no target identity; only the private learn payload does.
   expect(snapshot.game!.players.every(player => player.role === undefined)).toBe(true);
-  const information = open(snapshot);
+  const information = await open(snapshot);
   expect(within(information).getByText('2号 · 玩家2')).toBeTruthy();
   expect(within(information).getByText(roleName)).toBeTruthy();
   expect(within(information).getByText(text)).toBeTruthy();
@@ -68,8 +72,8 @@ it.each([
   expect(screen.getByRole('tabpanel', { name: '全局日志' }).textContent).toContain(text);
 });
 
-it('renders noExecutionToday as an explicit empty receipt and log without fabricated role tokens', () => {
-  const information = open(projected('undertaker', { type: 'noExecutionToday' }));
+it('renders noExecutionToday as an explicit empty receipt and log without fabricated role tokens', async () => {
+  const information = await open(projected('undertaker', { type: 'noExecutionToday' }));
   expect(within(information).getByText('今天没有玩家死于处决。')).toBeTruthy();
   expect(information.querySelector('.information-tokens')).toBeNull();
   expect(document.querySelector('.game-timeline')?.textContent).toContain('今天没有玩家死于处决。');

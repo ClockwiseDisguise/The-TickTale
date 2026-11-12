@@ -1,4 +1,4 @@
-import type { GameActionDto, DecisionDto, GameDto, LogDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
+import type { GameActionDto, DecisionDto, GameDto, LogDto, LogViewDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
 import { createPreparationDraft } from './preparation/draft';
 import { clearPreparationCache, readPreparationCache, writePreparationCache } from './preparation/cache';
 import { TIME_FIELDS } from '@ticktale/protocol';
@@ -38,6 +38,21 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   const submitted = new Set<string>();
   const listeners = new Set<() => void>();
   const drafts: Drafts = { information: {}, bluffs: {} };
+
+  // 日志按送达位置增量拉取：缓存始终按 seq 升序，offset 是已消费的送达下标。
+  let logEntries: LogDto[] = [];
+  const logSeen = new Set<number>();
+  let logOffset = 0;
+  let logHead = 0;
+  let logDirty = false;
+  let logError: string | undefined;
+  let logPulling = false;
+  let logRepeat = false;
+  let logRetry: ReturnType<typeof setTimeout> | undefined;
+  let logBackoff = 0;
+  let logGeneration = 0;
+  let logScope = '';
+  let logLifecycle: string | undefined;
 
   const host = () => latest ? latest.room.storytellerId === room.profile.id : room.viewer === 'storyteller';
   const roomHost = () => latest ? latest.room.hostId === room.profile.id : false;
@@ -82,7 +97,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   function actionFor(decision: DecisionDto, game: GameDto): NightAction {
     const actorSeat = decision.actorSeat ?? decision.ownerSeat ?? game.self?.seat;
     const sourceRole = decision.roleId ?? game.players.find(player => player.seat === actorSeat)?.role ?? game.self?.role ?? undefined;
-    const disguise = game.log.findLast(entry => entry.type === 'drunkDisguise' && entry.sourceSeat === actorSeat)?.data.role;
+    const disguise = logEntries.findLast(entry => entry.type === 'drunkDisguise' && entry.sourceSeat === actorSeat)?.data.role;
     const role = uiRole(sourceRole === 'drunk' && typeof disguise === 'string' ? disguise : sourceRole);
     const bluffs = decision.type === 'bluffs';
     const selectedBluffs = drafts.bluffs[decision.id];
@@ -181,13 +196,13 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     const round = game ? game.phase === 'night' || game.operation === 'enterNight' ? game.dayNumber + 1 : Math.max(1, game.dayNumber) : 1;
     const secretSeats: SecretSeat[] = seats.map(seat => {
       const player = gamePlayers.find(candidate => candidate.seat === seat.number);
-      return { id: seat.id, trueRole: player?.role ? uiRole(player.role) : undefined, perceivedRole: player?.role === 'drunk' ? uiRole(game?.log.findLast(entry => entry.type === 'drunkDisguise' && entry.sourceSeat === seat.number)?.data.role as string | undefined) || undefined : player?.role ? uiRole(player.role) : undefined,
+      return { id: seat.id, trueRole: player?.role ? uiRole(player.role) : undefined, perceivedRole: player?.role === 'drunk' ? uiRole(logEntries.findLast(entry => entry.type === 'drunkDisguise' && entry.sourceSeat === seat.number)?.data.role as string | undefined) || undefined : player?.role ? uiRole(player.role) : undefined,
         trueFaction: player?.alignment ?? 'good', drunk: player?.drunk ?? false, poisoned: player?.poisoned ?? false,
         ...(!game && configuration?.rolePresets.find(preset => preset.seat === seat.number) ? { presetRole: uiRole(configuration.rolePresets.find(preset => preset.seat === seat.number)!.role), presetPerceivedRole: uiRole(configuration.rolePresets.find(preset => preset.seat === seat.number)!.requirements.find(requirement => requirement.value)?.value) || undefined } : {}),
       };
     });
-    const logs = game?.log.map(entry => logFor(entry, game)) ?? [];
-    const information = viewer === 'player' && game ? game.log.filter(entry => entry.type === 'learn').map(entry => receipt(entry, game)) : [];
+    const logs = game ? logEntries.map(entry => logFor(entry, game)) : [];
+    const information = viewer === 'player' && game ? logEntries.filter(entry => entry.type === 'learn').map(entry => receipt(entry, game)) : [];
     const pendingActions = game?.decisions.map(decision => actionFor(decision, game)) ?? [];
     const activeIds = new Set(pendingActions.map(action => action.id));
     const queue = [...observed.values()].map(action => activeIds.has(action.id) ? pendingActions.find(pending => pending.id === action.id)! : { ...action, status: 'done' as const, stage: 'complete' as const });
@@ -199,6 +214,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       votes: Object.fromEntries(voting.ballots.filter(ballot => ballot.counted !== undefined).map(ballot => [String(ballot.seat), !!ballot.counted])),
       hands: Object.fromEntries(voting.ballots.map(ballot => [String(ballot.seat), { raised: ballot.raised, useDeadVote: gamePlayers.find(player => player.seat === ballot.seat)?.alive === false && ballot.raised }])),
     } : pendingNomination ? { actorId: String(pendingNomination.nominator), targetId: String(pendingNomination.nominee), order: [], cursor: 0, votes: {} } : undefined;
+    const networkError = error ?? game?.error ?? (connectionState === 'connected' ? logError : undefined);
     const snapshot: GameSnapshot = {
       lifecycle: game?.lifecycle,
       rolesDealt: !!game,
@@ -224,7 +240,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       roomMembers: roomMembers(),
       eventNotice: game?.phase === 'day' ? logs.findLast(log => log.type === '黎明')?.text : undefined,
       storytellerControl: game?.storytellerControl,
-      network: { connection: connectionState, busy: inFlight > 0, ...(error || game?.error ? { error: error ?? game?.error } : {}), enabledRoleIds: latest?.roles.filter(role => role.enabled).map(role => uiRole(role.id)) ?? [] },
+      network: { connection: connectionState, busy: inFlight > 0, ...(networkError ? { error: networkError } : {}), enabledRoleIds: latest?.roles.filter(role => role.enabled).map(role => uiRole(role.id)) ?? [] },
     };
     return isHost ? { ...snapshot, viewer: 'storyteller', secretSeats, queue } : snapshot;
   }
@@ -386,6 +402,94 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     }
   }
 
+  function logScopeOf(next: SnapshotDto): string {
+    if (!next.game) return '';
+    if (next.room.storytellerId === room.profile.id) return `${next.game.id}:storyteller`;
+    const member = next.room.members.find(candidate => candidate.accountId === room.profile.id);
+    return member?.seat !== null && member?.seat !== undefined
+      ? `${next.game.id}:player:${member.seat}`
+      : `${next.game.id}:spectator:${next.room.spectatorVisibility}`;
+  }
+  function resetLogs() {
+    logEntries = []; logSeen.clear();
+    logOffset = 0; logHead = 0; logDirty = false; logError = undefined;
+    clearLogRetry(); logBackoff = 0;
+    logGeneration++;
+  }
+  /** 保留已缓存条目，从送达流起点重拉，靠 seq 去重补齐此前不可见的内容。 */
+  function rewindLogs() {
+    logOffset = 0; logDirty = true; logGeneration++;
+  }
+  function mergeLogEntries(page: readonly LogDto[]) {
+    const batch = new Set<number>();
+    const fresh = page.filter(entry => {
+      if (logSeen.has(entry.seq) || batch.has(entry.seq)) return false;
+      batch.add(entry.seq); return true;
+    }).sort((left, right) => left.seq - right.seq);
+    if (!fresh.length) return;
+    const merged: LogDto[] = [];
+    let cached = 0; let incoming = 0;
+    while (cached < logEntries.length && incoming < fresh.length) {
+      const left = logEntries[cached]!; const right = fresh[incoming]!;
+      if (left.seq <= right.seq) { merged.push(left); cached++; }
+      if (right.seq < left.seq) { merged.push(right); incoming++; }
+    }
+    merged.push(...logEntries.slice(cached), ...fresh.slice(incoming));
+    logEntries = merged;
+    for (const seq of batch) logSeen.add(seq);
+  }
+  /** 单飞拉取；失败只停在本页之前，不抛错（可能由连接回调同步调用）。 */
+  function pullLogs(): void {
+    clearLogRetry();
+    if (disposed || connectionState !== 'connected' || !connection || !latest?.game) return;
+    if (logPulling) { logRepeat = true; return; }
+    logPulling = true;
+    void (async () => {
+      try {
+        do {
+          logRepeat = false;
+          while (!disposed && connectionState === 'connected' && latest?.game && (logDirty || logHead > logOffset)) {
+            const generation = logGeneration;
+            const afterOffset = logOffset;
+            const view = await connection!.request({ type: 'session.log', payload: { roomId: room.id, afterOffset } }) as LogViewDto;
+            if (disposed) return;
+            if (generation !== logGeneration) { logRepeat = true; break; }
+            mergeLogEntries(view.entries);
+            // 快照可能比在途响应新，不能让旧响应的 head 把已推进的目标拉回去。
+            logHead = Math.max(logHead, view.head);
+            // 服务端按 head 切片，本页终点不会越过 view.head；head 回退只可能来自快照，由 receiveSnapshot 回卷。
+            logOffset = afterOffset + view.entries.length;
+            logDirty = false;
+            logError = undefined;
+            logBackoff = 0;
+            publish();
+            // head 可能来自更新的快照，不能只看本页的 hasMore；空页才保证无法再前进。
+            if (view.entries.length === 0) break;
+          }
+        } while (logRepeat && !disposed);
+      } catch (cause) {
+        if (disposed) return;
+        logDirty = true;
+        if (connectionState === 'connected') {
+          logError = cause instanceof Error ? cause.message : '日志同步失败';
+          scheduleLogRetry();
+        } else logError = undefined;
+        publish();
+      } finally {
+        logPulling = false;
+      }
+    })();
+  }
+  function clearLogRetry() {
+    if (logRetry !== undefined) { clearTimeout(logRetry); logRetry = undefined; }
+  }
+  /** 失败后指数退避（500ms 起，10s 封顶），成功一页即清零；断线与销毁时取消。 */
+  function scheduleLogRetry() {
+    if (disposed || logRetry !== undefined) return;
+    logBackoff = logBackoff === 0 ? 500 : Math.min(logBackoff * 2, 10_000);
+    logRetry = setTimeout(() => { logRetry = undefined; pullLogs(); }, logBackoff);
+  }
+
   function receiveSnapshot(next: SnapshotDto) {
     if (disposed) return;
     if (!next.game && next.room.storytellerId === room.profile.id) {
@@ -393,6 +497,16 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       else preparation.sync(next);
     } else { preparation = undefined; clearPreparationCache(next, room.profile.id); }
     latest = next;
+    const scope = logScopeOf(next);
+    if (scope !== logScope) {
+      logScope = scope;
+      resetLogs();
+    } else if (next.game?.lifecycle === 'ended' && logLifecycle !== 'ended') {
+      rewindLogs();
+    }
+    logLifecycle = next.game?.lifecycle;
+    logHead = next.game?.logHead ?? 0;
+    if (logHead < logOffset) rewindLogs();
     const effectivePhase = next.game?.operation === 'enterNight' ? 'night' : next.game?.phase;
     const night = next.game ? `${next.game.id}:${next.game.dayNumber}:${effectivePhase}` : '';
     if (night !== observedNight) { observed.clear(); observedNight = night; }
@@ -402,11 +516,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     for (const id of Object.keys(drafts.information)) if (!ids.has(id)) delete drafts.information[id];
     for (const id of Object.keys(drafts.bluffs)) if (!ids.has(id)) delete drafts.bluffs[id];
     publish();
+    pullLogs();
   }
   function connect() {
     connection = new Connection(room.id, receiveSnapshot,
-      status => { if (!disposed) { connectionState = status; publish(); } }, message => { error = message; publish(); }, reason => { if (latest) clearPreparationCache(latest, room.profile.id); dispose(); onRemoved(reason); });
+      status => { if (!disposed) { if (status !== 'connected') clearLogRetry(); connectionState = status; publish(); if (status === 'connected') pullLogs(); } }, message => { error = message; publish(); }, reason => { if (latest) clearPreparationCache(latest, room.profile.id); dispose(); onRemoved(reason); });
   }
-  const dispose = () => { if (disposed) return; disposed = true; connection?.dispose(); listeners.clear(); };
+  const dispose = () => { if (disposed) return; disposed = true; clearLogRetry(); connection?.dispose(); listeners.clear(); };
   return { getSnapshot: () => snapshot, dispatch, subscribe(listener) { listeners.add(listener); if (!connection && !disposed) connect(); return () => listeners.delete(listener); }, clear: dispose, dispose };
 }
