@@ -10,6 +10,7 @@ import { Modal, useToast } from '../shared/ui';
 import { checkRemoteRoom, remoteLogout } from '../features/account/remoteTransport';
 import { HttpFailure, setUnauthorizedHandler } from '../shared/network';
 import type { RemovalReason } from '@ticktale/protocol';
+import type { HubPage } from '../features/account/AccountLobby';
 
 const AccountLobby = lazy(() => import('../features/account/AccountLobby').then(module => ({ default: module.AccountLobby })));
 const loadGameRoom = () => import('../features/game/GameRoom');
@@ -24,6 +25,10 @@ async function checkRoom(room: RoomEntry): Promise<RoomCheck> {
   catch (error) { return { status: error instanceof HttpFailure && [401, 403, 404].includes(error.status) ? 'closed' : 'error' }; }
 }
 function routedRoom(): RoomEntry | null { return location.hash.startsWith('#room/') ? readAuthorizedRoom() : null; }
+function hubPage(): HubPage {
+  const page = location.hash.slice(1).split('?')[0]?.split('/')[0];
+  return page === 'friends' || page === 'profile' || page === 'wiki' ? page : 'lobby';
+}
 
 function revealRoom(update: () => void) {
   if (!document.startViewTransition || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { update(); return; }
@@ -86,7 +91,7 @@ export function App() {
   const entrySequence = useRef(0);
   const { notify, toast } = useToast();
   useEffect(() => () => { entrySequence.current++; }, []);
-  const [page, setPage] = useState<'lobby' | 'profile' | 'friends'>(() => location.hash === '#friends' ? 'friends' : location.hash === '#profile' ? 'profile' : 'lobby');
+  const [page, setPage] = useState<HubPage>(hubPage);
   const [sessionEpoch, setSessionEpoch] = useState(0);
   const [removalNotice, setRemovalNotice] = useState<RemovalReason | null>(null);
   const forceLogin = useCallback((message: string, broadcast = false) => {
@@ -114,7 +119,7 @@ export function App() {
       setPreparedRoom(null);
       const nextRoom = routedRoom();
       setRoom(nextRoom);
-      setPage(location.hash === '#friends' ? 'friends' : location.hash === '#profile' ? 'profile' : 'lobby');
+      setPage(hubPage());
       document.title = nextRoom ? `${nextRoom.title} · The TickTale` : 'The TickTale · 血染钟楼';
     };
     window.addEventListener('popstate', navigate);

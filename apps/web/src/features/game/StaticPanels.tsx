@@ -9,6 +9,7 @@ import { isStoryteller } from './model';
 import { circularSeatLayout } from './seatLayout';
 import { PanelBanner } from './PanelBanner';
 import { NominationDisplay } from './NominationDisplay';
+import { RoleIcon } from './RoleIcon';
 
 export interface Selection {
   presetSeat?: number;
@@ -16,15 +17,6 @@ export interface Selection {
   complete(ids: string[]): void;
 }
 export type BeginSelection = (request: Omit<Selection, 'selected'>) => void;
-const missingIcons = new Set(['Savant', 'Artist', 'Juggler', 'Sage', 'Sweetheart', 'Barber', 'Klutz', 'Mutant', 'Witch', 'Cerenovus', 'Pithag', 'Eviltwin', 'Fanggu', 'Vigormortis', 'Nodashii', 'Vortox', 'Mathematician', 'Towncrier', 'Oracle', 'Seamstress']);
-export function RoleIcon({ role, size = 48 }: { role?: Role; size?: number }) {
-  const [failed, setFailed] = useState('');
-  return <span className={`role-icon role-icon--${role?.category ?? 'unknown'}`} style={{ width: size, height: size }}>
-    {role && !missingIcons.has(role.id) && failed !== role.id
-      ? <img src={role.icon} alt="" onError={() => setFailed(role.id)} />
-      : <span aria-hidden="true">{role?.name.slice(0, 1) ?? <CircleHelp size={size / 2} />}</span>}
-  </span>;
-}
 export function visibleSeatRole(snapshot: RoomSnapshot, seat: Seat) {
   const secret = isStoryteller(snapshot) ? snapshot.secretSeats.find(item => item.id === seat.id) : undefined;
   return roleById(seat.revealedRole ?? secret?.trueRole ?? secret?.presetRole);

@@ -14,15 +14,26 @@ import { remoteActiveRoom, remoteCurrentProfile, remoteLogout, remoteUpdateProfi
 import { HttpFailure } from '../../shared/network';
 import '../../styles/account.css';
 
+const WikiPage = lazy(() => import('../wiki/WikiPage').then(module => ({ default: module.WikiPage })));
 const AdminPage = lazy(() => import('../admin/AdminPage').then(module => ({ default: module.AdminPage })));
-const pages: AccountPage[] = ['login', 'register', 'lobby', 'identity', 'create', 'join', 'profile', 'friends', 'admin'];
-const protectedPages: AccountPage[] = ['lobby', 'identity', 'create', 'join', 'profile', 'friends', 'admin'];
-function hashPage(): AccountPage | undefined { const candidate = location.hash.slice(1).split('?')[0] as AccountPage; return pages.includes(candidate) ? candidate : undefined; }
+const pages: AccountPage[] = ['login', 'register', 'lobby', 'identity', 'create', 'join', 'profile', 'friends', 'admin', 'wiki'];
+const protectedPages: AccountPage[] = ['lobby', 'identity', 'create', 'join', 'profile', 'friends', 'admin', 'wiki'];
+function hashPage(): AccountPage | undefined { const candidate = location.hash.slice(1).split('?')[0]?.split('/')[0] as AccountPage; return pages.includes(candidate) ? candidate : undefined; }
+function pageHash(target: AccountPage, requestedWikiHash?: string | null): string {
+  const raw = location.hash.slice(1);
+  const base = raw.split('?')[0] ?? '';
+  if (target === 'wiki') {
+    if (base === 'wiki' || base.startsWith('wiki/')) return `#${raw}`;
+    if (requestedWikiHash) return requestedWikiHash;
+  }
+  return `#${target}`;
+}
 function hashInvitationCode(): string | null {
   return hashPage() === 'register' ? new URLSearchParams(location.hash.slice(location.hash.indexOf('?') + 1)).get('code') : null;
 }
 
-export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initialPage }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; initialPage?: 'lobby' | 'profile' | 'friends' }) {
+export type HubPage = Extract<AccountPage, 'lobby' | 'profile' | 'friends' | 'wiki'>;
+export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initialPage }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; initialPage?: HubPage }) {
   const [profile, setProfile] = useState<UserProfile | null>(readSessionProfile);
   const [checkingSession, setCheckingSession] = useState(true);
   useEffect(() => { if (profile) onPrepareRoom?.(); }, [profile?.id, onPrepareRoom]);
@@ -32,6 +43,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
   const [resumePrompt, setResumePrompt] = useState(false);
   const [logoutStep, setLogoutStep] = useState(0);
   const intendedPage = useRef<AccountPage>(protectedPages.includes(hashPage()!) ? hashPage()! : 'lobby');
+  const requestedWikiHash = useRef<string | null>(location.hash.startsWith('#wiki/') ? location.hash : null);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const { notify, toast } = useToast();
   const firstRender = useRef(true);
@@ -46,7 +58,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
     history[replace ? 'replaceState' : 'pushState']({ accountPage: target }, '', `#${target}`);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
-  function login(next: UserProfile) { saveSession(next); setProfile(next); const target = intendedPage.current; setPage(target); history.replaceState({ accountPage: target }, '', `#${target}`); notify('登录成功', 'success'); }
+  function login(next: UserProfile) { saveSession(next); setProfile(next); const target = intendedPage.current; setPage(target); history.replaceState({ accountPage: target }, '', pageHash(target, requestedWikiHash.current)); notify('登录成功', 'success'); }
   function updateProfile(next: UserProfile) { saveSession(next); setProfile(next); if (activeRoom) { const updated = { ...activeRoom, profile: next }; setActiveRoom(updated); browserStorage()?.setItem(ACTIVE_ROOM_KEY, JSON.stringify(updated)); } }
   function enterRoom(room: RoomEntry) { browserStorage()?.setItem(ACTIVE_ROOM_KEY, JSON.stringify(room)); setActiveRoom(room); onEnterRoom(room); }
   function rememberActiveRoom(room: RoomEntry | null) {
@@ -80,12 +92,12 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
       // The loading shell may temporarily route to login before the Cookie is checked.
       // Keep the originally requested protected page even without a local session cache.
       const target = initialPage && initialPage !== 'lobby' ? initialPage : protectedPages.includes(hashPage()!) ? hashPage()! : intendedPage.current;
-      setPage(target); history.replaceState({ accountPage: target }, '', `#${target}`);
+      setPage(target); history.replaceState({ accountPage: target }, '', pageHash(target, requestedWikiHash.current));
     }).catch(error => { if (active) { if (error instanceof HttpFailure && error.code === 'session-replaced') setAuthNotice(error.message); setCheckingSession(false); setProfile(null); browserStorage()?.removeItem(SESSION_KEY); setPage(hashPage() === 'register' ? 'register' : 'login'); setInvitationCode(hashInvitationCode()); if (!(error instanceof HttpFailure && error.status === 401)) notify(error instanceof Error ? error.message : '登录状态无法确认，请重新登录', 'error'); } });
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    if (firstRender.current) { firstRender.current = false; history.replaceState({ accountPage: page }, '', page === 'register' && hashPage() === 'register' ? location.hash : `#${page}`); }
+    if (firstRender.current) { firstRender.current = false; history.replaceState({ accountPage: page }, '', page === 'register' && hashPage() === 'register' ? location.hash : pageHash(page, requestedWikiHash.current)); }
     const onPop = () => { if (location.hash.startsWith('#room/')) return; const next = hashPage() ?? 'lobby'; const authenticated = !!readSessionProfile(); setInvitationCode(hashInvitationCode()); if (protectedPages.includes(next) && !authenticated) { intendedPage.current = next; setPage('login'); history.replaceState({ accountPage: 'login' }, '', '#login'); } else if (authenticated && ['login', 'register'].includes(next)) { if (hashInvitationCode() !== null) notify('你已登录。如需使用邀请注册，请先退出登录，再打开邀请链接。'); setInvitationCode(null); setPage('lobby'); history.replaceState({ accountPage: 'lobby' }, '', '#lobby'); } else setPage(next); };
     window.addEventListener('popstate', onPop); window.addEventListener('hashchange', onPop);
     return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', onPop); };
@@ -128,6 +140,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, initi
       {page === 'admin' && <Suspense fallback={<p className="records-message" role="status">正在读取后台…</p>}><AdminPage profile={profile} onHome={() => navigate('lobby')} /></Suspense>}
       {page === 'identity' && <IdentityPage onNavigate={navigate} />}
       {page === 'friends' && <FriendsPage key={profile.id} profile={profile} activeRoom={activeRoom} onHome={() => navigate('lobby')} onResume={resume} onEnterRoom={enterRoom} />}
+      {page === 'wiki' && <Suspense fallback={<p className="records-message" role="status">正在读取钟楼百科…</p>}><WikiPage onHome={() => navigate('lobby')} /></Suspense>}
       {(page === 'create' || page === 'join') && <RoomForm key={page} creating={page === 'create'} profile={profile} onNavigate={navigate} onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />}
       {page === 'profile' && <ProfilePage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={() => navigate('lobby')} activeRoom={activeRoom} onResume={resume} notify={notify} />}
     </> : null}

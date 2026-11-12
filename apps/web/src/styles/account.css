@@ -54,7 +54,6 @@
 .entry-card__icon { color:var(--gold); }
 .entry-card__icon::before { content: ''; border: 1px solid #c7a56a2b; border-radius: 50%; }
 .entry-card--start .entry-card__icon { color:var(--danger); }
-.entry-card__accent { background: #1b2536; }
 .entry-card__kicker { color:var(--muted); }
 .entry-card h2 { font-family: var(--font-display); font-weight: 500; }
 .entry-card p { color: var(--muted); }

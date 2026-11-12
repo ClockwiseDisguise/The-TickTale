@@ -15,7 +15,7 @@ export function LobbyHome({ profile, onNavigate, activeRoom, onResume, notify }:
     <div className="lobby-card-heading"><span>选择你的下一步</span></div>
     <div className="lobby-cards"><button type="button" className="entry-card entry-card--start" aria-label="开始游戏，创建或加入一局血染钟楼对局" onClick={() => onNavigate('identity')}><div className="entry-card__icon"><VenetianMask size={50} strokeWidth={1.15} /></div><h2>开始游戏</h2><p>创建或加入一局血染钟楼对局</p><span className="entry-card__footer">故事即将开场<ArrowRight size={20} /></span></button>
       <button type="button" className="entry-card" aria-label="自定义剧本，用配套角色技能自定义可用剧本" onClick={() => notify('功能开发中，敬请期待')}><div className="entry-card__icon"><BookOpen size={47} strokeWidth={1.15} /><Feather className="entry-card__accent" size={25} /></div><h2>自定义剧本</h2><p>用配套角色技能自定义可用剧本</p><span className="entry-card__footer">即将开放<ArrowRight size={20} /></span></button>
-      <button type="button" className="entry-card" aria-label="钟楼 Wiki，查询角色技能与游戏规则百科" onClick={() => notify('功能开发中，敬请期待')}><div className="entry-card__icon"><Search size={47} strokeWidth={1.15} /><Sparkles className="entry-card__accent" size={23} /></div><h2>钟楼 Wiki</h2><p>查询角色技能与游戏规则百科</p><span className="entry-card__footer">即将开放<ArrowRight size={20} /></span></button></div>
+      <button type="button" className="entry-card" aria-label="打开钟楼百科，查询 72 个角色的能力" onClick={() => onNavigate('wiki')}><div className="entry-card__icon"><Search size={47} strokeWidth={1.15} /><Sparkles className="entry-card__accent" size={23} /></div><h2>钟楼 Wiki</h2><p>查询角色技能与游戏规则百科</p><span className="entry-card__footer">进入百科<ArrowRight size={20} /></span></button></div>
     <footer className="lobby-footer"><span>The TickTale</span><p>一切故事，始于信任。</p><span>v0.1</span></footer>
   </main>;
 }

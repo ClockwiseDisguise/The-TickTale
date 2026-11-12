@@ -2,7 +2,8 @@ import { Sparkles, UserRound } from 'lucide-react';
 import { roleById } from '../catalog';
 import type { Role } from '../catalog';
 import type { Seat } from '../model';
-import { RoleIcon, SeatPortrait } from '../StaticPanels';
+import { RoleIcon } from '../RoleIcon';
+import { SeatPortrait } from '../StaticPanels';
 
 export function PlayerToken({ seat, role = roleById(seat?.revealedRole) }: { seat?: Seat; role?: Role }) {
   return <span className={`information-token${seat ? ` game-seat${!seat.alive ? ' game-seat--dead' : ''}` : ''}`} aria-hidden="true">{seat ? <SeatPortrait seat={seat} role={role} avatars={!role} /> : <UserRound size={26} />}</span>;

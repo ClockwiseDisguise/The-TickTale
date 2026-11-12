@@ -119,7 +119,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .entry-card__icon { color: #125e70; }
 .entry-card--start .entry-card__icon { color: var(--accent); }
 .entry-card__icon::before { border-color: currentColor; opacity: .35; border-radius: 50% 50% 0 0; }
-.entry-card__accent { color: currentColor; background: var(--entry-paper); }
+.entry-card__accent { filter: drop-shadow(0 0 1px var(--entry-paper)) drop-shadow(0 0 1px var(--entry-paper)) drop-shadow(0 0 1px var(--entry-paper)); }
 .entry-card h2 { color: inherit; }
 .entry-card p { color: var(--ink-muted); }
 .entry-card__footer { color: var(--ink-muted); border-color: #203d4838; }

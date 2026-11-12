@@ -13,7 +13,7 @@ import { isStoryteller, remoteWriteBlocked } from './model';
 import { ActionCard } from './ActionCard';
 import { NightQueue } from './night/NightQueue';
 import type { SendCommand } from './ActionCard';
-import { RoleIcon } from './StaticPanels';
+import { RoleIcon } from './RoleIcon';
 import { VotingPanel } from './VotingPanel';
 export { VotingPanel } from './VotingPanel';
 import type { BeginSelection } from './StaticPanels';
