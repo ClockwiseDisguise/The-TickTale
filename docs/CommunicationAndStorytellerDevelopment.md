@@ -1,6 +1,6 @@
 # 通信与说书人接入开发指南
 
-当前运行方式以 [Runtime.md](Runtime.md) 为准。本指南对应统一运行时与协议 v3；旧双宿主接线方案已被取代，历史记录保留在 `docs/TaskLog/`。
+当前运行方式以 [Runtime.md](Runtime.md) 为准。本指南对应统一运行时与协议 v4；旧双宿主接线方案已被取代，历史记录保留在 `docs/TaskLog/`。
 
 ## 唯一权威链路
 
@@ -51,11 +51,13 @@ const request: ClientRequest = {
 };
 ```
 
-`session.get` 建立/恢复订阅并返回当前授权完整快照。公共 `setup` 与仅说书人可见的 `configuration` 均由同一管理器生成；准备变更使用 `room.setScript`、座位/预设命令及 `room.setRoleChoice`。`game.start` 只收 `{ roomId }`，不收浏览器的最终角色指派。`game.command`、`decision.answer`、`decision.abandon`、`vote.set`、`vote.advance` 使用协议主出口定义的严格载荷。
+`session.get` 建立/恢复订阅并返回当前授权状态快照（不含日志内容，只带 `logHead`）。公共 `setup` 与仅说书人可见的 `configuration` 均由同一管理器生成；准备变更使用 `room.setScript`、座位/预设命令及 `room.setRoleChoice`。`game.start` 只收 `{ roomId }`，不收浏览器的最终角色指派。`game.command`、`decision.answer`、`decision.abandon`、`vote.set`、`vote.advance` 使用协议主出口定义的严格载荷。
+
+`session.log { roomId, afterOffset }` 按送达顺序返回一页可见日志，响应为 `{ entries, head, hasMore }`。页大小由服务端固定为 500 条，客户端只能传 `afterOffset`；下一页用 `afterOffset + entries.length`，直到 `hasMore === false`。`afterOffset` 是送达位置下标而不是 `seq`，页内 `seq` 可能倒序，客户端按 `seq` 归并去重。该读请求绕过请求缓存，但仍计入鉴权与限流。
 
 `{ accepted: true }` 表示受理，不能当作命令已完成。接收 `session.updated` 获取实际进度；首夜发牌前也可能已有 `starting` 对局和待决策，不能因为玩家表为空而隐藏答案入口。普通写命令串行，答案、投票和控制权切换通过受控旁路解除等待，避免排在被挂起命令之后。
 
-接受后的失败通过发起者专属 `operation.failed` 返回 `{ roomId, requestId, error }`；它没有 sequence 或 payload，不发送 ACK。其他有序事件按协议 ACK，`room.removed` 应清除房间导航并回大厅，`session-replaced` 应结束被替换会话。重连后取完整快照；当前没有按 ACK 持久化重放。稳定 requestId 防止重复写，重连后先核对状态，不能换 ID 盲目重试。
+接受后的失败通过发起者专属 `operation.failed` 返回 `{ roomId, requestId, error }`；它没有 sequence 或 payload，不发送 ACK。其他有序事件按协议 ACK，`room.removed` 应清除房间导航并回大厅，`session-replaced` 应结束被替换会话。重连后先用 `session.get` 恢复状态快照，再按 `logHead` / `afterOffset` 补日志页；当前没有按 ACK 持久化重放。稳定 requestId 防止重复写，重连后先核对状态，不能换 ID 盲目重试。
 
 ## 好友接口与账号级事件
 

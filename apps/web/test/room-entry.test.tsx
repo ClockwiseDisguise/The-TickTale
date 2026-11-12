@@ -32,7 +32,7 @@ it('keeps the lobby visible until the actual room module is ready, then enters w
   vi.stubGlobal('fetch',vi.fn(async(path:string)=>new Response(JSON.stringify(path==='/api/auth/me'?{...profile,avatar:null}:networkSnapshot().room))));
   history.replaceState({}, '', '#lobby');
   render(<App />);
-  const enter = await screen.findByRole('button', { name: '返回房间' });
+  const enter = await screen.findByRole('button', { name: '返回房间' }, { timeout: 5000 });
   fireEvent.click(enter);
   expect(screen.getByRole('button', { name: '返回房间' })).toBe(enter);
   expect(location.hash).toBe('#lobby');

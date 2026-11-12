@@ -1,6 +1,6 @@
 # The TickTale · 架构设计草案
 
-> 当前运行边界（2026-11-06）：以 [Runtime.md](Runtime.md) 与 [通信指南](CommunicationAndStorytellerDevelopment.md) 为准。只有一个服务端、RoomManager / GameSession 与协议 v3。本文保留规则设计及演进过程；涉及事件持久化、待决策重放和进程重启恢复的段落是目标约束，当前尚未实现。按座位保存插件状态仅指本局内存归属，不表示已写入持久存储。
+> 当前运行边界（2026-11-06）：以 [Runtime.md](Runtime.md) 与 [通信指南](CommunicationAndStorytellerDevelopment.md) 为准。只有一个服务端、RoomManager / GameSession 与协议 v4。本文保留规则设计及演进过程；涉及事件持久化、待决策重放和进程重启恢复的段落是目标约束，当前尚未实现。按座位保存插件状态仅指本局内存归属，不表示已写入持久存储。
 
 > 配套文档：[`CharacterSkills.md`](./CharacterSkills.md)（角色能力清单与行动顺序表）
 
@@ -1034,13 +1034,13 @@ const general: CharacterPlugin = {
 
 `projectGameView(state, viewer, options?)` 是同步纯函数，不执行登记钩子、不创建决策，也不改真相。查看者由已认证宿主构造：`{ kind: 'storyteller' }`、`{ kind: 'player', seat }`、`{ kind: 'spectator' }`；不存在的玩家座位或无效查看者抛 `GameProjectionError`。旁观者只按开局 `setup.spectatorVisibility` 选择公开或说书人数据，不能自报 `fullTruth`。全真相旁观者拿到 `kind: 'storyteller'` 的数据形状，该字段不授予房间操作权限。
 
-- **公共部分**：局号、昼夜/天数、终局状态/结论、座位、已完成的 `dayState`（含提名定格后的赞成票数）与日志。公共座位不带真实身份、病状态或真实剩余票数。开局座位按存活初始化，公开生死只消费完整日志里的 `public/deathAnnounced`、`public/revivalAnnounced`（载荷均为 `{ seat }`）；未公告的真实死亡、复活不会提前改变桌面标记。日志不能截断到某个 seq 后再交给投影器，否则会丢失公开生死的历史。
+- **公共部分**：局号、昼夜/天数、终局状态/结论、座位、已完成的 `dayState`（含提名定格后的赞成票数）与 `logHead`（该查看者已送达的可见日志条数，不携带日志内容）。公共座位不带真实身份、病状态或真实剩余票数。开局座位按存活初始化，公开生死可由完整日志里的 `public/deathAnnounced`、`public/revivalAnnounced`（载荷均为 `{ seat }`）重放，也可由宿主在提交边界增量维护的 `publicAlive` 表直接给出；未公告的真实死亡、复活不会提前改变桌面标记。日志不能截断到某个 seq 后再交给投影器，否则会丢失公开生死的历史。
 - **玩家部分**：公共部分加 `self`。身份取 `options.playerKnowledge: ReadonlyMap<number, PlayerKnownIdentity>` 中本人座位，未提供为 `null`；既不回退到真实角色/阵营，也不用登记层的答案冒充认知身份。宿主须在发牌、告知换角等送达点维护并持久化这份知识快照；酒鬼/疯子等的认知规则由送达方决定。引擎在发牌结束、首夜开始前经 `GameEngineDeps.onDealt` 交付全部座位的身份（普通角色 = 真实角色与阵营，认知覆盖角色 = `onSetup` 的返回值），房间层与 CLI 都只从这里更新快照；发牌尚未完成时快照为空，投影为 `null`，同样不回退真相。普通醉毒不改变已送达身份。
 - **说书人部分**：每座的真实生死、角色、阵营、剩余票与 `statusOf` 推导的醉毒标记；无限票在视图中编码为 `'unlimited'`（权威状态用 99999 哨兵代替 `Infinity`，整份 `GameState` 因此可原样 JSON 序列化）。不套登记规则。
 
-所有固定字段按白名单构造，返回容器与日志载荷深复制，快照与权威状态互不影响；日志载荷在类型层被限定为 JSON 值（core 的 `LogData`，与 protocol 的 `z.json()` 对齐），因此既能安全深复制，也能原样交给协议校验；可见性仍由写侧纪律保证。`afterSeq` 只裁剪本次输出的日志，不影响公开生死重建。封卷沿用日志全员放行规则，不自动改变座位视图的字段或 `kind`；`visibility` 是写侧来源标签，封卷后客户端不得再据此过滤日志。封卷和权限变化后，宿主应不带 `afterSeq` 拉完整快照以补齐此前不可见的历史日志。
+所有固定字段按白名单构造，返回容器与日志载荷深复制，快照与权威状态互不影响；日志载荷在类型层被限定为 JSON 值（core 的 `LogData`，与 protocol 的 `z.json()` 对齐），因此既能安全深复制，也能原样交给协议校验；可见性仍由写侧纪律保证。`projectGameView` 支持 `withLog: false` 跳过日志投影，也接受 `publicAlive` 直接查增量维护的公开生死表；`afterSeq` 仍只裁剪本地输出日志，不影响公开生死。封卷沿用日志全员放行规则，不自动改变座位视图的字段或 `kind`；`visibility` 是写侧来源标签，封卷后客户端不得再据此过滤日志。封卷后网络快照只报新的 `logHead`，客户端保留旧条目、把送达位置归零后从 0 重拉，按 `seq` 去重补齐此前不可见的私密历史。
 
-当前 protocol 使用统一 v3 游戏、房间与准备 DTO。唯一 `RoomManager` 管理 `GameSession`、配置和生命周期，server 统一 HTTP/Cookie/WS，实时投票与浏览器重连已接通。服务端按查看者发布已提交快照，并通过明确出口发送已送达私密信息和授权待决策；不发送命令中的其他临时真相。对局、待决策持久化与服务进程重启恢复仍未实现。历史落地过程见 `TaskLog/2026-10-31.md` 与 `TaskLog/2026-11-01.md`。
+当前 protocol 使用统一 v4 游戏、房间与准备 DTO。唯一 `RoomManager` 管理 `GameSession`、配置和生命周期，server 统一 HTTP/Cookie/WS，实时投票与浏览器重连已接通。服务端按查看者发布已提交状态快照（日志只报 `logHead`，内容经 `session.log` 按 `afterOffset` 分页拉取，服务端固定每页 500 条），并通过明确出口发送已送达私密信息和授权待决策；不发送命令中的其他临时真相。对局、待决策持久化与服务进程重启恢复仍未实现。历史落地过程见 `TaskLog/2026-10-31.md` 与 `TaskLog/2026-11-01.md`。
 
 ---
 
@@ -1152,7 +1152,7 @@ const general: CharacterPlugin = {
 
 5. **自定义角色**：行动顺序表里注明"奇数行动值是自定义角色"。插件注册表是否支持热加载？自定义角色的 `order` 如何与官方角色协调？
 
-6. **网络同步（已拍板 2026-10-31，当前实现更新 2026-11-08）**：服务器权威，客户端不做预测；只有按查看者裁剪的投影离开服务端。人类决策经 `DecisionGateway` 挂起并按 decisionId 旁路作答，房间、投票与待决策共用唯一会话。REST 大厅与 WS 对局使用同一 Cookie 身份。房间采用六位房号与密钥、摘要校验及冷却，已有成员凭有效会话恢复同一存活房间时免密钥。每个账号同时只能属于一个未结束（`lobby` / `playing`）房间；创建或加入第二间返回 `active-room`，已结束（`finished`）的房间不占名额；解散后的房间不再有记录。`GET /api/rooms/mine`（协议 `room.mine`）返回账号当前未结束房间，供跨设备大厅恢复入口；多间并存的历史数据取最近加入的一间。浏览器重连取完整快照；待决策持久化、事件重放和服务进程重启恢复仍是后续目标（ProjectStructure §15-8），不能由当前内存 Promise 恢复。
+6. **网络同步（已拍板 2026-10-31，当前实现更新 2026-11-08）**：服务器权威，客户端不做预测；只有按查看者裁剪的投影离开服务端。人类决策经 `DecisionGateway` 挂起并按 decisionId 旁路作答，房间、投票与待决策共用唯一会话。REST 大厅与 WS 对局使用同一 Cookie 身份。房间采用六位房号与密钥、摘要校验及冷却，已有成员凭有效会话恢复同一存活房间时免密钥。每个账号同时只能属于一个未结束（`lobby` / `playing`）房间；创建或加入第二间返回 `active-room`，已结束（`finished`）的房间不占名额；解散后的房间不再有记录。`GET /api/rooms/mine`（协议 `room.mine`）返回账号当前未结束房间，供跨设备大厅恢复入口；多间并存的历史数据取最近加入的一间。浏览器重连经 `session.get` 取状态快照（日志只报 `logHead`），再按 `session.log` 的 `afterOffset` 分页补齐日志；待决策持久化、事件重放和服务进程重启恢复仍是后续目标（ProjectStructure §15-8），不能由当前内存 Promise 恢复。
 
 7. **复盘与日志**：游戏结束后是否需要展示"真相时间线"？如果需要，所有装饰器层的"假信息"和"真信息"都要被记录。
 

@@ -210,19 +210,50 @@ export function visibleLogEntries(
 2. 说书人 → 全部。
 3. 玩家（座位 n）→ `public` + `player(n)`。
 4. 旁观者 → `fullTruth: true` 等同说书人视图；否则仅 `public`。`fullTruth` 来自开局设置里的旁观者可见性（ProjectStructure.md §6），由宿主映射进 `LogViewer`——core 只认查看者形状，不认房间角色。
-5. `afterSeq` → 只返回 `seq > afterSeq` 的条目，用于断线恢复与增量拉取（对齐 `communication/reliability/resume.ts` 的"从最后序号恢复"）。
+5. `afterSeq` → 只返回 `seq > afterSeq` 的条目。core 保留这个过滤能力；网络增量同步不再使用 seq 游标，而是按送达顺序 offset 分页（§2.6），因为页内 seq 可能倒序。
 
-投影集成（首轮已实现）：`core/view/projector.ts` 用 `visibleLogEntries` 过滤后组装视图的 `log` 段，元数据按字段白名单复制、载荷用 `structuredClone` 深复制（载荷是 `LogData` 限定的 JSON 值），返回对象不共享权威状态引用。条目的载荷语义不再裁剪，公开信息安全仍取决于写侧纪律。`GameViewer` 的旁观者不接受 `fullTruth` 参数，投影器从 `state.setup` 映射到 `LogViewer`。WS 扇出（`bridge/projection-broadcaster.ts`）仍待接线。
+投影集成：`core/view/projector.ts` 用 `visibleLogEntries` 过滤后组装视图的 `log` 段，元数据按字段白名单复制、载荷用 `structuredClone` 深复制（载荷是 `LogData` 限定的 JSON 值），返回对象不共享权威状态引用。条目的载荷语义不再裁剪，公开信息安全仍取决于写侧纪律。`GameViewer` 的旁观者不接受 `fullTruth` 参数，投影器从 `state.setup` 映射到 `LogViewer`。WS 扇出不再下发日志内容：快照用 `withLog: false` 投影，内容由客户端按 §2.6 拉取。
 
-`afterSeq` 只过滤输出日志；投影器仍读完整日志重建公开生死。封卷后可见性扩大，若沿用封卷前的游标，会遗漏此前被过滤的旧私密条目；封卷或权限变化后宿主应请求完整快照（不带 `afterSeq`）。
+`afterSeq` 只过滤输出日志；投影器仍可读完整日志重建公开生死，宿主也可以在提交边界维护公开生死表并通过 `options.publicAlive` 直接查表。封卷后可见性扩大，若沿用封卷前的游标，会遗漏此前被过滤的旧私密条目；客户端应保留旧条目、把送达位置归零后从 0 重拉，按 `seq` 去重补齐。
 
-### 2.6 持久化与复盘
+### 2.6 网络同步：快照只报长度，日志按页拉
 
-- 追加发生在命令内部，随命令一起提交：`events/` 落地后，"追加日志条目"作为领域事件持久化（载荷即条目）；在那之前随快照走。
+对局日志不再随快照整份下发。`session.get` / `session.updated` 的 `game` 段只带一个必填标量 `logHead`：该查看者**已送达的可见日志条数**。客户端需要内容时发：
+
+```ts
+type SessionLogRequest = {
+  type: 'session.log';
+  payload: { roomId: string; afterOffset: number };
+};
+type LogView = { entries: GameLogEntry[]; head: number; hasMore: boolean };
+```
+
+- **页大小由服务端固定**（协议 `LOG_PAGE_SIZE = 500`），客户端只能给 `afterOffset`，不能指定 `limit`。
+- **`afterOffset` 是送达顺序数组里的位置下标（从 0 开始），不是 `seq`**。`logHead` 是条数，不是日志序号；判断有没有新日志永远用 `head > offset`。
+- **送达顺序不是 seq 顺序**。一次行动里可能先写下公开条目（seq 5，提交前对其他人不可见），随后送达私密 `learn`（seq 6，立即可见）。索引只按实际送达先后追加，因此页内 seq 可能倒序；客户端按 seq 归并去重。页内 seq 只要求唯一，不要求递增或小于 `head`。
+- 客户端下一页用 `afterOffset + entries.length`，直到 `hasMore === false`。
+
+`GameSession` 在内存里为每个查看者维护一条只追加的 seq 数组：
+
+| 流 | 内容 |
+|---|---|
+| `fullStream` | 说书人 / 全真相旁观者可见的全部条目（含临时 learn）；封卷后所有人共用 |
+| `publicStream` | 已提交的公开条目 |
+| `seatStreams[seat]` | 公开条目 + 该座位的私密条目 + 该座位收到的临时 learn |
+
+索引只在 `commitBaseline()` 更新；唯一的提前入口是临时 `learn` 送达。**不能挂到 `appendLogEntry` 上**——未提交的公开条目在投影里仍被扣住，提前进流会泄露当前行动结果。
+
+投影路径相应改为：`snapshot()` 用 `withLog: false` 直接投影 `baseline`，公开生死查 `commitBaseline()` 增量维护的 `publicAlive` 表（core 缺省时仍回退到按日志重放）；`cloneBaseline()` 只复制数组、共享不可变的日志条目。`logView()` 只切片并逐条复制当前页，返回 `head / hasMore`。
+
+拉取入口必须走 `loadSession`（鉴权 + 成员校验），非成员返回 `not-member`。`session.log` 在通信层绕过请求缓存（不生成指纹、不读写缓存、不触发缓存条数上限），但**不绕过鉴权和限流**，并始终返回完整响应信封。
+
+### 2.7 持久化与复盘
+
+- 追加发生在命令内部，随命令一起提交：`events/` 落地后，"追加日志条目"作为领域事件持久化（载荷即条目）；在那之前随命令提交的领域状态快照持久化（网络快照不携带日志内容）。
 - history 回放按事件流重建 `GameState.log`，`fog-of-war.ts` 复用同一个 `visibleLogEntries`；复盘视图 = 封卷语义，全员全见。
 - 对局结束后的"真相时间线"（Architecture.md 开放问题 7）仍归 history 事件流——真假信息的对照在证据链里，不在叙事日志里。
 
-### 2.7 模块落位
+### 2.8 模块落位
 
 ```text
 packages/core/
@@ -238,9 +269,9 @@ packages/core/
 │  └─ index.ts                      # 导出上述类型与函数
 ```
 
-随 `day/` / `game-loop` / `events/` 落地再接线的点见 §2.3 表格。测试：`test/log-view.test.ts`（过滤矩阵：说书人 / 玩家 / 旁观者两态 / 封卷 / afterSeq）、`test/log-view` 外的追加单测（seq 单调、day/phase 快照）、death-resolver 测试补条目断言、night-test-kit 测试桩补 no-op `log`。
+随 `day/` / `game-loop` / `events/` 落地再接线的点见 §2.3 表格。测试：`test/log-view.test.ts`（过滤矩阵：说书人 / 玩家 / 旁观者两态 / 封卷 / afterSeq）、`test/log-view` 外的追加单测（seq 单调、day/phase 快照）、`packages/room/test/game-log.test.ts`（临时 learn 先送达、提交后补公开条目、offset 分页、封卷重拉、公开生死增量、`not-member`）、death-resolver 测试补条目断言、night-test-kit 测试桩补 no-op `log`。
 
-### 2.8 开放问题
+### 2.9 开放问题
 
 1. **`ctx.choose` 是否自动记录**。倾向记录（行动者视角），但醉酒玩家"以为自己成功"的呈现细节需要跟夜晚命令落地一起拍板。
 2. **公开条目载荷键白名单**是否进契约校验（防插件把真相塞进公开条目）——先靠写侧纪律，出现第一例违规再上机制。
@@ -290,7 +321,7 @@ export interface Logger {
 |---|---|---|---|
 | http | 请求完成 | info | method, path, status, durationMs, requestId |
 | http | 5xx / 未捕获异常 | error | + stack |
-| ws | 连接建立 / 断开 / 认证失败 / 断线恢复 | info / debug / warn | accountId, afterSeq |
+| ws | 连接建立 / 断开 / 认证失败 / 断线恢复 | info / debug / warn | accountId, logHead / afterOffset |
 | application | 命令收到 → 完成 | info | roomId, gameId, commandType, durationMs |
 | application | 命令校验拒绝 | warn | 稳定错误码 |
 | application | 说书人决策挂起 / 恢复 | info | decisionId, decisionType, 等待时长（**不记载荷**） |
@@ -329,6 +360,7 @@ logger 是基础设施，测试保持轻量：redaction 规则单测（内存 st
 | 查看面 | `visibleLogEntries` + `core/view/projector.ts` | Architecture.md §8（信息隔离）、ProjectStructure.md §3 view 树 |
 | 封卷与复盘 | `GameLog.sealed` + `history/fog-of-war` | Architecture.md 开放问题 7 |
 | 运行日志 | `apps/server/src/observability/` | ProjectStructure.md §11 |
-| 增量拉取 | `afterSeq` | ProjectStructure.md §9 `reliability/resume.ts` |
+| 网络日志分页 | `logHead` / `afterOffset` | `packages/room` 的 `GameSession.logView` 与 server 的 `session.log` |
+| core 本地过滤 | `afterSeq` | `packages/core/src/log/log-view.ts` |
 
 **刻意未包含**（不在本文落地）：`core/events/` 领域事件层本体；`day/` 白天总线与 `game-loop` 的公开条目接线；metrics / tracing（observability 其余两项）；前端日志视图组件（`apps/web features/game/components/event-log`）。
