@@ -46,7 +46,9 @@ export type {
   StorytellerPlayerView,
 } from './view/storyteller-view.js';
 export type { GameProjectionOptions, GameView, GameViewer } from './view/projector.js';
-export { GameProjectionError, projectGameView } from './view/projector.js';
+export {
+  copyLogEntry, GameProjectionError, projectGameView, resolveLogViewer,
+} from './view/projector.js';
 export type {
   Malady,
   MaladyLayer,

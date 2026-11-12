@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendLogEntry, nominate, projectGameView, sealLog, settleExecution } from '../src/index.js';
+import { appendLogEntry, nominate, projectGameView, resolveLogViewer, sealLog, settleExecution } from '../src/index.js';
 import type { GameViewer, LogData } from '../src/index.js';
 import { makeDayKit, waitForDecisions } from './day-test-kit.js';
 import { testPlayer, testState } from './night-test-kit.js';
@@ -196,6 +196,40 @@ describe('projectGameView', () => {
     expect(view.verdict).toBeNull();
   });
 
+  it('skips log projection with withLog false while keeping the rest of the view', () => {
+    const view = projectGameView(projectionState(), { kind: 'spectator' }, { withLog: false });
+    expect(view.log).toEqual([]);
+    expect(view.players).toEqual([
+      { seat: 1, alive: true }, { seat: 2, alive: false }, { seat: 3, alive: true },
+    ]);
+    expect(view.gameId).toBe('game-1');
+  });
+
+  it('uses the supplied publicAlive table instead of replaying announcements', () => {
+    const publicAlive = new Map([[1, false], [2, true], [3, true]]);
+    const view = projectGameView(projectionState(), { kind: 'spectator' }, { publicAlive, withLog: false });
+    expect(view.players).toEqual([
+      { seat: 1, alive: false }, { seat: 2, alive: true }, { seat: 3, alive: true },
+    ]);
+  });
+
+  it('treats seats missing from publicAlive as alive', () => {
+    const view = projectGameView(projectionState(), { kind: 'player', seat: 1 }, {
+      publicAlive: new Map([[2, true]]), withLog: false,
+    });
+    expect(view.players).toEqual([
+      { seat: 1, alive: true }, { seat: 2, alive: true }, { seat: 3, alive: true },
+    ]);
+  });
+
+  it('keeps storyteller truth independent from the publicAlive table', () => {
+    const publicAlive = new Map([[1, true], [2, true], [3, true]]);
+    const view = projectGameView(projectionState(), { kind: 'storyteller' }, { publicAlive });
+    expect(view.players.map((player) => [player.seat, player.alive])).toEqual([
+      [1, true], [2, false], [3, false],
+    ]);
+  });
+
   it.each([0, -1, 4, 1.5, NaN, Infinity, '1'])('rejects an invalid player seat %s', (seat) => {
     const viewer = { kind: 'player', seat } as GameViewer;
     expect(() => projectGameView(projectionState(), viewer)).toThrow(/invalid player seat/);
@@ -283,5 +317,14 @@ describe('projectGameView', () => {
     for (const viewer of [{ kind: 'spectator' }, { kind: 'player', seat: 1 }, { kind: 'storyteller' }] as const) {
       expect(JSON.stringify(projectGameView(state, viewer, options))).not.toContain('privateField');
     }
+  });
+
+  it('resolves spectator truth from the setup and passes other viewers through', () => {
+    const setup = projectionState().setup;
+    const truth = { ...setup, spectatorVisibility: 'storyteller' as const };
+    expect(resolveLogViewer({ kind: 'spectator' }, truth)).toEqual({ kind: 'spectator', fullTruth: true });
+    expect(resolveLogViewer({ kind: 'spectator' }, setup)).toEqual({ kind: 'spectator', fullTruth: false });
+    expect(resolveLogViewer({ kind: 'player', seat: 2 }, truth)).toEqual({ kind: 'player', seat: 2 });
+    expect(resolveLogViewer({ kind: 'storyteller' }, truth)).toEqual({ kind: 'storyteller' });
   });
 });
