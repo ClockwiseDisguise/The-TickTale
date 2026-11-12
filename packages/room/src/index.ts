@@ -11,7 +11,10 @@ export type { RoomErrorCode } from './errors.js';
 export { createRoomCommandQueue } from './command-queue.js';
 export type { RoomCommandQueue } from './command-queue.js';
 export { createGameSession } from './game-session.js';
-export type { GameSession, GameSessionDeps, GameSessionSnapshot, SessionLifecycle, SessionDayStage, SessionVotingView } from './game-session.js';
+export type {
+  GameLogPageOptions, GameLogView, GameSession, GameSessionDeps, GameSessionSnapshot,
+  SessionLifecycle, SessionDayStage, SessionVotingView,
+} from './game-session.js';
 export { isStorytellerCommand, toEngineCommand } from './game-command.js';
 export type { RoomGameCommand, RoomCommandResult } from './game-command.js';
 export { createRoomManager } from './room-manager.js';

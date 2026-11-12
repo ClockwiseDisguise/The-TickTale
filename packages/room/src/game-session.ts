@@ -1,5 +1,6 @@
 import {
-  assertCanNominate, assertCommand, createDecisionGateway, createGameEngine, projectGameView,
+  assertCanNominate, assertCommand, copyLogEntry, createDecisionGateway, createGameEngine, projectGameView,
+  resolveLogViewer,
   type AccountId, type CharacterRegistry, type CommandActor,
   type DecisionGateway, type DecisionId, type GameEngine, type GameId, type GameLogEntry,
   type GameLoopResult, type GameProjectionOptions, type GameState, type GameView, type GameViewer,
@@ -37,6 +38,21 @@ export interface GameSessionSnapshot {
   readonly deadVoteAvailable?: boolean;
   readonly revealedIdentities?: readonly { readonly seat: number; readonly role: string; readonly alignment: 'good' | 'evil' }[];
   readonly error?: string;
+  /** 该查看者已送达的可见日志条数；不是 seq。日志内容走 `session.log` 分页拉取。 */
+  readonly logHead: number;
+}
+
+export interface GameLogPageOptions {
+  /** 送达顺序里的位置下标（从 0 开始），不是 seq。 */
+  readonly afterOffset: number;
+  readonly limit: number;
+}
+
+export interface GameLogView {
+  readonly entries: readonly GameLogEntry[];
+  /** 当前总送达条数，即该查看者的 `logHead`。 */
+  readonly head: number;
+  readonly hasMore: boolean;
 }
 
 export interface GameSessionDeps {
@@ -74,6 +90,10 @@ export interface GameSession {
   setStorytellerMode(mode: StorytellerMode): void;
   tick(): 'startVote' | undefined;
   snapshot(viewer: GameViewer, actorId?: AccountId): GameSessionSnapshot;
+  /** 该查看者已送达的可见日志条数；O(1)，直接取对应送达流长度。 */
+  logHead(viewer: GameViewer): number;
+  /** 按送达顺序切一页可见日志。页内 seq 可能倒序，客户端按 seq 归并。 */
+  logView(viewer: GameViewer, options: GameLogPageOptions): GameLogView;
   project(viewer: GameViewer, options?: GameProjectionOptions): GameView;
   rememberIdentity(seat: number, identity: PlayerKnownIdentity): void;
   knownIdentity(seat: number): PlayerKnownIdentity | undefined;
@@ -106,17 +126,104 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const knowledge = new Map<number, PlayerKnownIdentity>(deps.knowledge ?? []);
   const errors = new Map<AccountId, string>();
   const deliveredInformation = new Map<number, GameLogEntry>();
+  /**
+   * 送达顺序索引：数组里只存 seq，只追加，位置即客户端 offset。
+   * fullStream 给说书人/全真相旁观者并包含全部临时 learn；publicStream 只含
+   * 已提交的公开条目；seatStreams 是公开 + 本座位私密 + 本座位临时 learn。
+   */
+  const fullStream: number[] = [];
+  const publicStream: number[] = [];
+  const seatStreams = new Map<number, number[]>();
+  /** 已提前送达、尚未进入提交基线的条目；提交时跳过，避免重复进流。 */
+  const provisionalSeqs = new Set<number>();
+  /** 桌面可见生死：初始一律存活，只在提交边界由公开公告改写，绝不看临时 learn。 */
+  const publicAlive = new Map<number, boolean>();
+  let committedCount = 0;
+  let scannedCount = 0;
+
+  /** 基线克隆只复制日志数组、共享不可变条目，避免每次行动深拷贝整本日志。 */
+  function cloneBaseline(state: GameState): GameState {
+    const { log, ...rest } = state;
+    return { ...structuredClone(rest), log: { sealed: log.sealed, entries: [...log.entries] } };
+  }
+
+  function seatStream(seat: number): number[] {
+    const existing = seatStreams.get(seat);
+    if (existing) return existing;
+    const created = [...publicStream];
+    seatStreams.set(seat, created);
+    return created;
+  }
+
+  function appendCommitted(entry: GameLogEntry) {
+    fullStream.push(entry.seq);
+    if (entry.visibility.scope === 'public') {
+      publicStream.push(entry.seq);
+      for (const stream of seatStreams.values()) stream.push(entry.seq);
+    } else if (entry.visibility.scope === 'player') {
+      seatStream(entry.visibility.seat).push(entry.seq);
+    }
+  }
+
+  /** 提交边界：新的基线快照 + 增量维护送达索引与公开生死。 */
+  function commitBaseline(state: GameState): GameState {
+    baseline = cloneBaseline(state);
+    for (const player of baseline.players) {
+      if (!seatStreams.has(player.seat)) seatStreams.set(player.seat, [...publicStream]);
+      if (!publicAlive.has(player.seat)) publicAlive.set(player.seat, true);
+    }
+    const entries = baseline.log.entries;
+    for (let index = committedCount; index < entries.length; index += 1) {
+      const entry = entries[index]!;
+      if (!provisionalSeqs.delete(entry.seq)) appendCommitted(entry);
+      if (entry.visibility.scope === 'public'
+        && (entry.type === 'deathAnnounced' || entry.type === 'revivalAnnounced')) {
+        const seat = entry.data.seat;
+        if (typeof seat === 'number' && Number.isSafeInteger(seat)) {
+          publicAlive.set(seat, entry.type === 'revivalAnnounced');
+        }
+      }
+    }
+    provisionalSeqs.clear();
+    committedCount = entries.length;
+    scannedCount = committedCount;
+    deliveredInformation.clear();
+    return baseline;
+  }
 
   function captureDeliveredInformation() {
     if (!baseline || disposed) return;
     // A learn/tell is an explicit delivery, even when the engine is waiting
-    // for a later action in the same night. Keep it separate from the last
-    // committed truth snapshot so provisional deaths/status never leak.
-    for (const entry of engine.state.log.entries) {
-      if (entry.type === 'learn' && entry.visibility.scope === 'player') {
-        deliveredInformation.set(entry.seq, structuredClone(entry));
-      }
+    // for a later action in the same night. It enters the streams immediately
+    // and is skipped again when the same entry reaches the commit boundary.
+    const entries = engine.state.log.entries;
+    for (let index = Math.max(committedCount, scannedCount); index < entries.length; index += 1) {
+      const entry = entries[index]!;
+      if (entry.type !== 'learn' || entry.visibility.scope !== 'player') continue;
+      if (deliveredInformation.has(entry.seq)) continue;
+      deliveredInformation.set(entry.seq, structuredClone(entry));
+      provisionalSeqs.add(entry.seq);
+      fullStream.push(entry.seq);
+      seatStream(entry.visibility.seat).push(entry.seq);
     }
+    if (entries.length > scannedCount) scannedCount = entries.length;
+  }
+
+  function streamOf(viewer: GameViewer): readonly number[] {
+    if (!baseline) return [];
+    if (baseline.log.sealed) return fullStream;
+    const logViewer = resolveLogViewer(viewer, baseline.setup);
+    if (logViewer.kind === 'storyteller') return fullStream;
+    if (logViewer.kind === 'spectator') return logViewer.fullTruth ? fullStream : publicStream;
+    return seatStreams.get(logViewer.seat) ?? [];
+  }
+
+  /** 送达流里的 seq → 条目；未提交的临时 learn 从已送达副本里取。 */
+  function entryAt(seq: number): GameLogEntry | undefined {
+    if (!baseline) return undefined;
+    const committed = baseline.log.entries[seq - 1];
+    if (committed && committed.seq === seq) return committed;
+    return deliveredInformation.get(seq);
   }
 
   const changed = () => {
@@ -130,9 +237,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     });
   };
   const checkpoint = () => {
-    baseline = structuredClone(engine.state);
-    deliveredInformation.clear();
-    lifecycle = baseline.status === 'ended' ? 'ended' : operation === 'start' ? 'ready' : 'running';
+    const committed = commitBaseline(engine.state);
+    lifecycle = committed.status === 'ended' ? 'ended' : operation === 'start' ? 'ready' : 'running';
   };
 
   const source = deps.gateway ?? createDecisionGateway();
@@ -173,7 +279,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     registry: deps.registry, gateway, random: deps.random,
     onDealt: identities => {
       for (const [seat, identity] of identities) knowledge.set(seat, { ...identity });
-      baseline = structuredClone(engine.state);
+      commitBaseline(engine.state);
       changed();
     },
   });
@@ -368,10 +474,12 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       changed();
     },
     snapshot(viewer, actorId) {
+      captureDeliveredInformation();
       const isStoryteller = viewer.kind === 'storyteller';
       const seat = viewer.kind === 'player' ? viewer.seat : null;
-      const state = projectedState();
-      const view = state ? projectGameView(state, viewer, { playerKnowledge: knowledge }) : null;
+      const view = baseline
+        ? projectGameView(baseline, viewer, { playerKnowledge: knowledge, withLog: false, publicAlive })
+        : null;
       const decisions = gateway.pending().filter(decision => decision.kind !== 'vote' && (
         isStoryteller || (seat !== null && decision.ownerSeat === seat)
       )).map(decision => ({
@@ -384,7 +492,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const own = seat === null ? undefined : baseline?.players.find(player => player.seat === seat);
       return {
         ...(isStoryteller ? { storytellerControl: control.view } : {}),
-        gameId: deps.gameId, lifecycle, busy, ...(operation ? { operation } : {}), view, decisions,
+        gameId: deps.gameId, lifecycle, busy, ...(operation ? { operation } : {}), view,
+        logHead: streamOf(viewer).length, decisions,
         voting: voting ? { ...voting, order: [...voting.order], ballots: voting.order.map(seat => ({ seat, raised: hands.get(seat)?.raised ?? false, ...(hands.get(seat)?.counted === undefined ? {} : { counted: hands.get(seat)!.counted }) })) } : null,
         executionResolved, dayStage,
         ...(nomination ? { pendingNomination: { ...nomination } } : {}),
@@ -395,6 +504,32 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       };
     },
 
+    logHead(viewer) {
+      captureDeliveredInformation();
+      return streamOf(viewer).length;
+    },
+    logView(viewer, options) {
+      if (!Number.isSafeInteger(options.afterOffset) || options.afterOffset < 0) {
+        throw new RoomError('invalid-request', 'invalid log offset');
+      }
+      if (!Number.isSafeInteger(options.limit) || options.limit <= 0) {
+        throw new RoomError('invalid-request', 'invalid log page size');
+      }
+      captureDeliveredInformation();
+      const stream = streamOf(viewer);
+      const head = stream.length;
+      const page = stream.slice(options.afterOffset, options.afterOffset + options.limit);
+      return {
+        entries: page.map((seq) => {
+          const entry = entryAt(seq);
+          // 流里的 seq 必须可解析；静默跳过会让客户端按 entries.length 推进时原地重拉。
+          if (!entry) throw new Error(`log stream references missing seq ${seq}`);
+          return copyLogEntry(entry);
+        }),
+        head,
+        hasMore: options.afterOffset + page.length < head,
+      };
+    },
     project(viewer, options = {}) {
       const state = projectedState();
       if (!state) throw new RoomError('game-not-started', 'identities have not been dealt');

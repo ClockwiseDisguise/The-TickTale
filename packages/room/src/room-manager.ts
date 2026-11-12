@@ -1,6 +1,6 @@
 import type {
   AccountId, CharacterRegistry, CommandActor, DecisionGateway, DecisionId,
-  GameId, GameProjectionOptions, GameView, PendingDecision, RandomSource,
+  GameId, GameProjectionOptions, GameView, GameViewer, PendingDecision, RandomSource,
   RoleId, RoomId,
 } from '@ticktale/core';
 import { createRoomCommandQueue } from './command-queue.js';
@@ -14,7 +14,7 @@ import { isStorytellerCommand } from './game-command.js';
 import type { RoomGameCommand, RoomCommandResult } from './game-command.js';
 import type { FinishedGame, FinishedGamePlayer } from './game-outcome.js';
 import { createGameSession } from './game-session.js';
-import type { GameSession, GameSessionSnapshot } from './game-session.js';
+import type { GameLogView, GameSession, GameSessionSnapshot } from './game-session.js';
 import {
   actorSnapshot, assertGeneratedGameId, assertGeneratedRoomCode, assertIdentifier, assertRoomCode, isRoomKey, leaveSeat,
   normalizeRoomKey, normalizeTitle, readRoomTime, requireHost, requireMember, requireRemovable, requireStoryteller,
@@ -154,6 +154,11 @@ export interface RoomManager {
   /** 房间层完成账号→座位映射后转发 core 命令；写操作仍走同一串行队列。 */
   dispatch(roomId: RoomId, actorId: AccountId, command: RoomGameCommand): RoomOperation<RoomCommandResult>;
   getGameSnapshot(roomId: RoomId, actorId: AccountId): Promise<GameSessionSnapshot>;
+  /**
+   * 按查看者权限拉取一页对局日志。`afterOffset` 是送达顺序里的位置下标，
+   * 不是 seq；`limit` 由宿主固定，客户端不能传。鉴权与成员校验同快照。
+   */
+  getGameLog(roomId: RoomId, actorId: AccountId, afterOffset: number, limit: number): Promise<GameLogView>;
   setVote(roomId: RoomId, actorId: AccountId, voteId: string, raised: boolean, useDeadVote: boolean): Promise<void>;
   advanceVote(roomId: RoomId, actorId: AccountId, voteId: string): Promise<void>;
   setStorytellerMode(roomId: RoomId, actorId: AccountId, mode: StorytellerMode): Promise<void>;
@@ -327,6 +332,14 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     if (!session) throw new RoomError('game-not-started', 'no game session is attached to this room');
     return { room, member, session };
   };
+  /** 房间角色 → core 投影视角；快照、日志与视图都从这里取，避免各自漂移。 */
+  const gameViewer = (
+    room: Room,
+    member: ReturnType<typeof requireMember>,
+    actorId: AccountId,
+  ): GameViewer => room.storytellerId === actorId
+    ? { kind: 'storyteller' as const }
+    : member.seat === null ? { kind: 'spectator' as const } : { kind: 'player' as const, seat: member.seat };
   const findDecision = (session: GameSession, decisionId: DecisionId): PendingDecision | undefined =>
     session.pending.find((candidate) => candidate.id === decisionId);
   /**
@@ -946,10 +959,12 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     },
     async getGameSnapshot(id, actorId) {
       const { room, member, session } = await loadSession(id, actorId);
-      const viewer = room.storytellerId === actorId ? { kind: 'storyteller' as const }
-        : member.seat === null ? { kind: 'spectator' as const } : { kind: 'player' as const, seat: member.seat };
-      const snapshot = session.snapshot(viewer, actorId);
+      const snapshot = session.snapshot(gameViewer(room, member, actorId), actorId);
       return { ...snapshot, busy: writers.has(id) || snapshot.busy };
+    },
+    async getGameLog(id, actorId, afterOffset, limit) {
+      const { room, member, session } = await loadSession(id, actorId);
+      return session.logView(gameViewer(room, member, actorId), { afterOffset, limit });
     },
     async setVote(id, actorId, voteId, raised, useDeadVote) {
       const { room, member, session } = await loadSession(id, actorId);
@@ -1002,12 +1017,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     },
     async getGameView(id, actorId, options = {}) {
       const { room, member, session } = await loadSession(id, actorId);
-      const viewer = room.storytellerId === actorId
-        ? { kind: 'storyteller' as const }
-        : member.seat !== null
-          ? { kind: 'player' as const, seat: member.seat }
-          : { kind: 'spectator' as const };
-      return session.project(viewer, options);
+      return session.project(gameViewer(room, member, actorId), options);
     },
     async pendingDecisions(id, actorId) {
       const { room, member, session } = await loadSession(id, actorId);

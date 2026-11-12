@@ -158,7 +158,9 @@ describe('room preparation and game start', () => {
     const pending = await waitForPendingDecision(manager, roomId, host.accountId);
     const player = await manager.getGameSnapshot(roomId, bob.accountId);
     expect(player.view).toMatchObject({ players: expect.arrayContaining([expect.objectContaining({ seat: 2, alive: true })]) });
-    expect(JSON.stringify(player.view)).toContain('delivered');
+    const delivered = await manager.getGameLog(roomId, bob.accountId, 0, 500);
+    expect(JSON.stringify(delivered.entries)).toContain('delivered');
+    expect(delivered.head).toBe(player.logHead);
     const spectator = await manager.getGameSnapshot(roomId, watcher.accountId);
     expect(spectator.decisions).toEqual([]);
     expect(spectator.view).toMatchObject({ players: expect.arrayContaining([expect.objectContaining({ seat: 2, alive: true })]) });
