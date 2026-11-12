@@ -1,6 +1,6 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
-import { clientMessageSchema, PROTOCOL_VERSION, serverMessageSchema, type AccountProfileDto, type ClientRequest } from '@ticktale/protocol';
+import { clientMessageSchema, PROTOCOL_VERSION, serverMessageSchema, type AccountProfileDto, type ClientRequest, type ServerResponse } from '@ticktale/protocol';
 import { publicError } from './errors.js';
 import type { Application } from './ports.js';
 
@@ -12,6 +12,10 @@ export interface WebSocketOptions {
 }
 
 interface RoomSubscription { pending: number; confirmed: boolean }
+/** 传输层只保证信封字段符合协议；`result` 的具体形状由 `send()` 的 schema 校验兜底。 */
+type ResponseEnvelope = Omit<Extract<ServerResponse, { ok: true }>, 'result'> & { readonly result: unknown };
+type FailureEnvelope = Extract<ServerResponse, { ok: false }>;
+type WireResponse = ResponseEnvelope | FailureEnvelope;
 
 export function sameOrigin(request: IncomingMessage, allowedOrigins: readonly string[] = []): boolean {
   const origin = request.headers.origin;
@@ -28,7 +32,7 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024, perMessageDeflate: false });
   const now = options.now ?? Date.now;
   const ttl = options.requestTtlMs ?? 10 * 60_000;
-  const cache = new Map<string, { fingerprint: string; expires: number; response: Promise<unknown> }>();
+  const cache = new Map<string, { fingerprint: string; expires: number; response: Promise<WireResponse> }>();
   const connections = new Set<{ socket: WebSocket; request: IncomingMessage; accountId: string; rooms: Map<string, RoomSubscription>; dirty: Set<string>; refreshing: boolean }>();
   /** 建连鉴权已解析出账号；账号级推送先按它过滤，避免对全部连接做会话解析。 */
   const owners = new WeakMap<IncomingMessage, string>();
@@ -42,31 +46,35 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
     if (!checked.success) { socket.close(1011, 'Invalid server projection'); return; }
     socket.send(JSON.stringify(checked.data));
   }
-  function failure(requestId: string, error: unknown) {
+  function failure(requestId: string, error: unknown): FailureEnvelope {
     return { version: PROTOCOL_VERSION, kind: 'response', requestId, ok: false, error: publicError(error) };
   }
-  async function perform(actor: AccountProfileDto, request: ClientRequest): Promise<unknown> {
+  function execute(actor: AccountProfileDto, request: ClientRequest): Promise<WireResponse> {
+    return Promise.resolve().then(() => app.request(actor, request)).then(
+      (result): ResponseEnvelope => ({ version: PROTOCOL_VERSION, kind: 'response', requestId: request.requestId, ok: true, result }),
+      error => failure(request.requestId, error),
+    );
+  }
+  async function perform(actor: AccountProfileDto, request: ClientRequest): Promise<WireResponse> {
+    for (const [id, entry] of cache) if (entry.expires <= now()) cache.delete(id);
+    // 日志分页每条都是新请求，缓存只会堆到上限；在进入缓存逻辑前直接执行。
+    // 绕过的是缓存：同一 requestId 重放会重新执行，也不做指纹校验（读请求，重放无副作用）；
+    // 鉴权与 180/60s 限流仍在调用方照常生效。
+    if (request.type === 'session.log') return execute(actor, request);
     const key = `${actor.id}:${request.requestId}`;
     const fingerprint = canonical({ type: request.type, payload: request.payload });
-    for (const [id, entry] of cache) if (entry.expires <= now()) cache.delete(id);
     const previous = cache.get(key);
     if (previous) {
       if (previous.fingerprint !== fingerprint) return failure(request.requestId, { code: 'invalid-request' });
       if (request.type === 'session.get' || request.type === 'room.get' || request.type === 'room.list' || request.type === 'room.mine'
         || request.type === 'room.getSetup' || request.type === 'room.getConfiguration') {
         // Reads must project the current authority, even when an id is reused after reconnect.
-        return Promise.resolve().then(() => app.request(actor, request)).then(
-          result => ({ version: PROTOCOL_VERSION, kind: 'response', requestId: request.requestId, ok: true, result }),
-          error => failure(request.requestId, error),
-        );
+        return execute(actor, request);
       }
       return previous.response;
     }
     if (cache.size >= 10_000) return failure(request.requestId, { code: 'rate-limited' });
-    const response = Promise.resolve().then(() => app.request(actor, request)).then(
-      result => ({ version: PROTOCOL_VERSION, kind: 'response', requestId: request.requestId, ok: true, result }),
-      error => failure(request.requestId, error),
-    );
+    const response = execute(actor, request);
     const entry = { fingerprint, expires: Number.POSITIVE_INFINITY, response };
     cache.set(key, entry);
     void response.then(() => { entry.expires = now() + ttl; });

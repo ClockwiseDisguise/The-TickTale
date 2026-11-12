@@ -15,7 +15,7 @@ import { createAccountServices } from '../src/composition/services.js';
 
 const cleanup: (() => void | Promise<void>)[] = [];
 afterEach(async () => { for (const dispose of cleanup.splice(0).reverse()) await dispose(); });
-const request = (type: ClientRequest['type'], roomId: string, payload = {}, requestId = crypto.randomUUID()): ClientRequest =>
+const request = (type: ClientRequest['type'], roomId: string, payload = {}, requestId: string = crypto.randomUUID()): ClientRequest =>
   ({ version: PROTOCOL_VERSION, kind: 'request', requestId, type, payload: { roomId, ...payload } } as ClientRequest);
 
 async function fixture() {
@@ -55,6 +55,39 @@ it('rejects log pagination for non-members', async () => {
   const outsider = { ...host, id: 'outsider', username: 'outsider', displayName: 'Outsider' };
   await expect(application.request(outsider, request('session.log', roomId, { afterOffset: 0 })))
     .rejects.toMatchObject({ code: 'not-member' });
+});
+
+it('re-executes session.log requests instead of replaying a cached response', async () => {
+  const { application, roomId, socket, messages } = await fixture();
+  let head = 0;
+  const requestSpy = vi.spyOn(application, 'request').mockImplementation(async (_actor, command) => {
+    if (command.type !== 'session.log') throw new Error(`unexpected ${command.type}`);
+    head += 1;
+    return { entries: [], head, hasMore: false };
+  });
+  const responses = () => messages.filter(message => message.kind === 'response' && message.requestId === 'log-poll');
+  socket.send(JSON.stringify(request('session.log', roomId, { afterOffset: 0 }, 'log-poll')));
+  await vi.waitFor(() => expect(responses()).toHaveLength(1));
+  // 同一个 requestId 重放也重新执行：日志是读请求，既不该命中缓存，也不该因 payload 变化被判为 invalid-request。
+  socket.send(JSON.stringify(request('session.log', roomId, { afterOffset: 5 }, 'log-poll')));
+  await vi.waitFor(() => expect(responses()).toHaveLength(2));
+  expect(responses()[0]).toMatchObject({ version: PROTOCOL_VERSION, kind: 'response', ok: true, result: { entries: [], head: 1, hasMore: false } });
+  expect(responses()[1]).toMatchObject({ ok: true, result: { entries: [], head: 2, hasMore: false } });
+  expect(requestSpy.mock.calls.filter(([, command]) => command.type === 'session.log')).toHaveLength(2);
+});
+
+it('still replays a cached response for a reused non-log request id', async () => {
+  const { application, roomId, socket, messages, drain } = await fixture();
+  const requestSpy = vi.spyOn(application, 'request');
+  const responses = () => messages.filter(message => message.kind === 'response' && message.requestId === 'sit-once');
+  const write = request('room.sit', roomId, { seat: 1 }, 'sit-once');
+  socket.send(JSON.stringify(write));
+  await vi.waitFor(() => expect(responses()).toHaveLength(1));
+  socket.send(JSON.stringify(write));
+  await drain();
+  expect(responses()).toHaveLength(2);
+  expect(responses()[1]).toMatchObject({ ok: true });
+  expect(requestSpy.mock.calls.filter(([, command]) => command.type === 'room.sit')).toHaveLength(1);
 });
 
 it('restores a room with one full snapshot and broadcasts a seat change only once', async () => {
