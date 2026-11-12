@@ -50,6 +50,13 @@ async function fixture() {
   return { ...runtime, host, player, roomId: room.id, snapshot, project, socket, messages, send, drain };
 }
 
+it('rejects log pagination for non-members', async () => {
+  const { application, host, roomId } = await fixture();
+  const outsider = { ...host, id: 'outsider', username: 'outsider', displayName: 'Outsider' };
+  await expect(application.request(outsider, request('session.log', roomId, { afterOffset: 0 })))
+    .rejects.toMatchObject({ code: 'not-member' });
+});
+
 it('restores a room with one full snapshot and broadcasts a seat change only once', async () => {
   const { roomId, snapshot, messages, send, drain } = await fixture();
   expect((await send(request('session.get', roomId))).ok).toBe(true);

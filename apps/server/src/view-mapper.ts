@@ -1,13 +1,30 @@
-import { decisionSchema, gameSchema, type DecisionDto, type GameDto } from '@ticktale/protocol';
-import type { GameSessionSnapshot } from '@ticktale/room';
+import { decisionSchema, gameSchema, type DecisionDto, type GameDto, type LogDto, type LogViewDto } from '@ticktale/protocol';
+import type { GameLogEntry } from '@ticktale/core';
+import type { GameLogView, GameSessionSnapshot } from '@ticktale/room';
 
-/** Deliberately map the already projected domain view, never the engine state. */
+export function mapLogEntry(entry: GameLogEntry): LogDto {
+  return {
+    seq: entry.seq, day: entry.day, phase: entry.phase, type: entry.type,
+    // core 的 JsonValue 使用只读数组，协议 z.json() 推导出可变数组；值本身已经是 JSON。
+    data: entry.data as LogDto['data'],
+    ...(entry.source.actor === 'plugin' ? { sourceSeat: entry.source.seat } : {}),
+  };
+}
+
+export function mapLogView(view: GameLogView): LogViewDto {
+  return { entries: view.entries.map(mapLogEntry), head: view.head, hasMore: view.hasMore };
+}
+
+/**
+ * Deliberately map the already projected domain view, never the engine state.
+ * `logHead` is the one session-level scalar here; log contents are fetched through `session.log`.
+ */
 export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
   const view = snapshot.view;
   if (!view) return gameSchema.parse({
     id: snapshot.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy, operation: snapshot.operation,
     storytellerControl: snapshot.storytellerControl, phase: 'night', dayNumber: 0,
-    players: [], log: [], decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
+    players: [], logHead: snapshot.logHead, decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
     voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
   });
   return gameSchema.parse({
@@ -31,9 +48,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
       };
     }),
     ...(view.kind === 'player' ? { self: { seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
-    log: view.log.map(entry => ({ seq: entry.seq, day: entry.day, phase: entry.phase, type: entry.type, data: entry.data,
-      ...(entry.source.actor === 'plugin' ? { sourceSeat: entry.source.seat } : {}),
-    })),
+    logHead: snapshot.logHead,
     decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
     voting: snapshot.voting, nominations: view.dayState.nominations, pendingExecution: view.dayState.pendingExecution,
     executionResolved: snapshot.executionResolved, verdict: view.verdict,

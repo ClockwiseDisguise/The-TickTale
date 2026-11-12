@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clientRequestSchema, loginRequestSchema, PROTOCOL_VERSION, gameSchema, decisionSchema, setupSchema, configurationSchema, operationFailedEventSchema, nominationRecordSchema } from '../src/index.js';
+import { clientRequestSchema, loginRequestSchema, PROTOCOL_VERSION, gameSchema, decisionSchema, setupSchema, configurationSchema, operationFailedEventSchema, nominationRecordSchema, logViewSchema, LOG_PAGE_SIZE } from '../src/index.js';
 
 describe('canonical transport', () => {
   it('accepts bounded timing edits and rejects unknown keys and invalid values', () => {
@@ -22,8 +22,24 @@ describe('canonical transport', () => {
     expect(clientRequestSchema.safeParse({ ...request, payload: { ...request.payload, seats: [] } }).success).toBe(false);
     expect(clientRequestSchema.safeParse({ ...request, type: 'room.presetRole', payload: { roomId: '100001', seat: 1, role: 'imp' } }).success).toBe(true);
   });
+  it('pages logs by offset while keeping the page size server-owned', () => {
+    const base = { version: PROTOCOL_VERSION, kind: 'request', requestId: 'log-1', type: 'session.log' };
+    expect(clientRequestSchema.safeParse({ ...base, payload: { roomId: '100001', afterOffset: 0 } }).success).toBe(true);
+    expect(clientRequestSchema.safeParse({ ...base, payload: { roomId: '100001', afterOffset: -1 } }).success).toBe(false);
+    expect(clientRequestSchema.safeParse({ ...base, payload: { roomId: '100001', afterOffset: 0, limit: LOG_PAGE_SIZE } }).success).toBe(false);
+    // 页内 seq 可能因临时 learn 倒序，协议只要求唯一。
+    const view = { entries: [{ seq: 6, day: 1, phase: 'night', type: 'learn', data: {} }, { seq: 5, day: 1, phase: 'night', type: 'death', data: {} }], head: 2, hasMore: false };
+    expect(logViewSchema.parse(view)).toEqual(view);
+    expect(logViewSchema.safeParse({ ...view, head: 1 }).success).toBe(false);
+    expect(logViewSchema.safeParse({ ...view, entries: [view.entries[0], view.entries[0]] }).success).toBe(false);
+    const oversized = {
+      entries: Array.from({ length: LOG_PAGE_SIZE + 1 }, (_, index) => ({ seq: index + 1, day: 1, phase: 'night', type: 'learn', data: {} })),
+      head: LOG_PAGE_SIZE + 1, hasMore: false,
+    };
+    expect(logViewSchema.safeParse(oversized).success).toBe(false);
+  });
   it('validates projected game consistency and decision ownership', () => {
-    const game = { id: 'game', lifecycle: 'running', busy: false, phase: 'day', dayNumber: 1, players: [{ seat: 1, alive: true }], log: [], decisions: [], voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null };
+    const game = { id: 'game', lifecycle: 'running', busy: false, phase: 'day', dayNumber: 1, players: [{ seat: 1, alive: true }], logHead: 0, decisions: [], voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null };
     expect(gameSchema.safeParse(game).success).toBe(true);
     expect(gameSchema.safeParse({ ...game, players: [...game.players, ...game.players] }).success).toBe(false);
     expect(gameSchema.safeParse({ ...game, dayNumber: 0 }).success).toBe(false);
@@ -54,7 +70,7 @@ describe('canonical transport', () => {
     { voting: { id: 'vote', nominator: 1, nominee: 1, order: [1], cursor: 0, deadline: 1000, ballots: [{ seat: 2, raised: true }] } },
     { voting: { id: 'vote', nominator: 1, nominee: 1, order: [1], cursor: 0, deadline: 1000, ballots: [{ seat: 1, raised: true }, { seat: 1, raised: false }] } },
   ])('rejects inconsistent seat and vote references: %j', invalid => {
-    const game = { id: 'game', lifecycle: 'running', busy: false, phase: 'day', dayNumber: 1, players: [{ seat: 1, alive: true }], log: [], decisions: [], voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null };
+    const game = { id: 'game', lifecycle: 'running', busy: false, phase: 'day', dayNumber: 1, players: [{ seat: 1, alive: true }], logHead: 0, decisions: [], voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null };
     expect(gameSchema.safeParse(game).success).toBe(true);
     expect(gameSchema.safeParse({ ...game, ...invalid }).success).toBe(false);
   });

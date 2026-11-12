@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import type { AccountId, RoleId, RoomId } from '@ticktale/core';
+import { LOG_PAGE_SIZE } from '@ticktale/protocol';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager } from '@ticktale/room';
 import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher, TEST_SCRIPT } from '../../../packages/room/test/test-kit.js';
-import { mapGameSnapshot } from '../src/view-mapper.js';
+import { mapGameSnapshot, mapLogView } from '../src/view-mapper.js';
 
 it('projects a real negative vote settlement to storyteller and player snapshots', async () => {
   const registry = createTestRegistry();
@@ -46,7 +47,11 @@ it('projects a real negative vote settlement to storyteller and player snapshots
       expect(committed.view?.dayState.nominations).toEqual([{ nominator: 1, nominee: 2, votes: -1, result: 'rejected' }]);
       const projected = mapGameSnapshot(committed)!;
       expect(projected.nominations).toEqual([{ nominator: 1, nominee: 2, votes: -1, result: 'rejected' }]);
-      expect(projected.log).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'voteResult', data: expect.objectContaining({ votes: -1, result: 'rejected' }) })]));
+      expect(projected.logHead).toBeGreaterThan(0);
+      // 快照不再携带日志；条目通过 session.log 的送达顺序分页拉取。
+      expect(projected).not.toHaveProperty('log');
+      const log = mapLogView(await manager.getGameLog(room.id, actor, 0, LOG_PAGE_SIZE));
+      expect(log.entries).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'voteResult', data: expect.objectContaining({ votes: -1, result: 'rejected' }) })]));
     }
   } finally { manager.dispose(); }
 });
