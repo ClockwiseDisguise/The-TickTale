@@ -53,6 +53,19 @@ it('confirmation describes protection without promising death and sends exact ac
 it('Mayor can explicitly choose no redirect without selecting a target',()=>{
  const {send,item}=open({type:'choosePlayer',min:0,max:1,candidates:[2]});fireEvent.click(screen.getByRole('button',{name:'不替死'}));expect(send).toHaveBeenCalledWith({type:'submitAction',actionId:item.id,ids:[]});
 });
+it.each([
+ {remaining:1,alive:true,drunk:false,poisoned:false},
+ {remaining:0,alive:true,drunk:false,poisoned:false},
+ {remaining:1,alive:false,drunk:false,poisoned:false},
+ {remaining:1,alive:true,drunk:false,poisoned:true},
+])('shows the server-provided Virgin uses in the private acceptance preview: %j',state=>{
+ open({type:'confirmation',reference:{action:'accept-nomination',targets:[1,2],nomineeRole:'virgin',...state}});
+ expect(screen.getByText(/被提名者真实角色/).textContent).toContain(`真实剩余次数：${state.remaining}`);
+});
+it('does not present the generic preview remaining field as a Virgin ability for another actual role',()=>{
+ open({type:'confirmation',reference:{action:'accept-nomination',targets:[1,2],nomineeRole:'drunk',remaining:1,alive:true,drunk:true,poisoned:false}});
+ expect(screen.getByText(/被提名者真实角色/).textContent).not.toContain('真实剩余次数');
+});
 
 it('impaired role information edits only the role while retaining the fixed queried player',()=>{
  const value={type:'playerRole',player:{seat:2,alive:true},role:'empath'};const {send,item,selection}=open({type:'information',information:{type:'information',shape:'role',field:'role',editable:true,targets:[2],roles:['empath','imp'],value}});

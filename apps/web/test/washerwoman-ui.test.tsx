@@ -46,7 +46,7 @@ it('notifies from another tab, navigates to My Role, and retains the receipt aft
   const props = { room, onLeave: () => {}, onProfile: () => {} };
   const view = render(<GameRoom {...props} />);
   fireEvent.click(screen.getByRole('tab', { name: '全局日志' }));
-  act(() => store.replace(playerSnapshot({nightInformation:[{id:'receipt',sourceRoleId:'Washerwoman',round:1,playerIds:['s2','s4'],roleId:'Librarian',text:'2号与4号中有一人是图书管理员。'}]})));
+  act(() => store.replace(playerSnapshot({nightInformation:[{id:'receipt',channel:'ability',messageType:'twoPlayersOneRole',sourceRoleId:'Washerwoman',round:1,playerIds:['s2','s4'],roleId:'Librarian',text:'2号与4号中有一人是图书管理员。'}]})));
   expect(screen.getByRole('dialog', { name: '您已获得信息' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: '全局日志' }).getAttribute('aria-selected')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: '去查看' }));

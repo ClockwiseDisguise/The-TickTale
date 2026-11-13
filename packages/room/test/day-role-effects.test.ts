@@ -67,6 +67,21 @@ it('executes the Virgin nominator at acceptance, clears the old candidate and ne
   expect(game.state.journal.entries.some(e => e.event.type === 'vote.settled')).toBe(false);
   game.close();
 });
+it.each([false, true])('preserves an unused dead Virgin opportunity (Drunk disguise: %s)', async disguise => {
+  const game = disguise
+    ? await setup(['drunk', 'monk', 'librarian', 'investigator', 'poisoner', 'imp'], 0, 'virgin')
+    : await setup();
+  const seat = disguise ? 1 : 2;
+  const owner = { kind: 'player', seat } as const;
+  await game.dispatch({ type: 'storytellerKill', target: seat }, st);
+  expect(game.snapshot(owner).view!.players[seat - 1]!.alive).toBe(false);
+  await game.dispatch({ type: 'nominations' }, st);
+  await nominateForTest(game, { type: 'nominate', nominee: seat }, { kind: 'player', seat: 3 });
+  expect(game.snapshot(owner).knownAbilityRemaining).toBe(1);
+  expect(game.snapshot(owner).dayStage).toBe('debate');
+  expect(game.state.journal.entries.some(entry => entry.event.type === 'rule.applied' && entry.event.rule === 'abilityConsumed')).toBe(false);
+  game.close();
+});
 it('projects Saint/Mayor previews privately using actual execution rather than completed-day flags', async () => {
   const game = await setup();
   game.state.players[0]!.role = 'saint';

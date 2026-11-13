@@ -269,6 +269,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   }
 
   function rememberReceipt(entry: JournalEntry) {
+    actionState.delivered(entry);
     if (entry.event.type === 'information.received' && entry.event.channel === 'setup' && entry.event.actualMessage.type === 'identity') {
       const { role, alignment } = entry.event.actualMessage;
       rememberIdentity(entry.event.recipientSeat, { role, alignment });
@@ -345,6 +346,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const gateway: DecisionGateway = {
     get closed() { return source.closed; },
     open(request) {
+      captureDeliveries();
       const question = request.question as { actorSeat?: number; form?: GrimoireForm };
       const form = question?.form?.type === 'grimoire' ? { ...question.form, players: grimoire.truthfulPlayers() } : undefined;
       const result = source.open(form ? { ...request, question: { ...request.question, form } } : request);
@@ -579,7 +581,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         return declare(command, actor, () => run(actorId, 'publicClaim', () => engine.dispatch(authenticated)));
       }
       if (command.type === 'nominate') {
-        if (knowledge.get(command.nominee)?.role === 'virgin') knownDayUses.add(command.nominee);
+        if (knowledge.get(command.nominee)?.role === 'virgin' && publicAlive.get(command.nominee) === true) knownDayUses.add(command.nominee);
         nomination = { nominator: (actor as { seat: number }).seat, nominee: command.nominee };
         dayStage = 'accepting'; phaseDeadline = undefined; changed();
         return run(actorId, 'nominate', () => engine.dispatch({ type: 'nominate', actor: { kind: 'player', seat: nomination!.nominator }, nominee: command.nominee, acceptOnly: true }));

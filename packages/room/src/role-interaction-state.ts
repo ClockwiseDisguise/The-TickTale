@@ -1,4 +1,4 @@
-import type { NightProgress, PendingDecision } from '@ticktale/core';
+import type { JournalEntry, NightProgress, PendingDecision } from '@ticktale/core';
 
 export interface RoleActionSummary {
   readonly id: string;
@@ -21,6 +21,9 @@ interface Action extends Omit<RoleActionSummary, 'state' | 'targets' | 'roleTarg
 export function createRoleInteractionState(perceived: (seat: number) => string | undefined) {
   const actions = new Map<string, Action>();
   const identityRevisions = new Map<number, number>();
+  const pendingChoices: { action: Action; kind: 'player' | 'role' }[] = [];
+  const journalActions = new Map<string, Action>();
+  let deliveredSeq = 0;
   let next = 0;
   function progress(event: NightProgress) {
     const previous = actions.get(event.id);
@@ -34,7 +37,8 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
     const seat = decision.ownerSeat ?? question.actorSeat;
     if (seat === undefined || !question.roleId) return;
     let action = [...actions.values()].findLast(action => action.night === night && action.actorSeat === seat
-      && !['queued', 'completed', 'skipped'].includes(action.state));
+      && action.identityRevision === (identityRevisions.get(seat) ?? 0)
+      && !['queued', 'completed', 'skipped', 'received'].includes(action.state));
     if (!action) {
       const id = `decision-action:${night}:${next++}`;
       action = { id, night, actorSeat: seat, roleId: question.roleId, identityRevision: identityRevisions.get(seat) ?? 0, perceivedRole: perceived(seat) ?? question.roleId,
@@ -51,8 +55,10 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
       const question = decision.question as { type?: string };
       if (question.type === 'choosePlayer' && Array.isArray(answer)) {
         action.targets = answer.map(value => typeof value === 'number' ? value : (value as { seat: number }).seat);
+        pendingChoices.push({ action, kind: 'player' });
       } else if (question.type === 'chooseRole') {
         action.roleTargets = typeof answer === 'string' ? [answer] : [];
+        pendingChoices.push({ action, kind: 'role' });
       }
       action.state = 'submitted';
     } else {
@@ -61,6 +67,26 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
         // Never copy an arbitrary freeform answer or a grimoire into the ledger.
         action.results.push(structuredClone(answer));
       }
+    }
+  }
+  /** Bind only accepted own choices, then recognize delivery from that same ability action. */
+  function delivered(entry: JournalEntry) {
+    if (entry.seq <= deliveredSeq) return;
+    deliveredSeq = entry.seq;
+    if (entry.phase !== 'night' || entry.audience.kind !== 'seat') return;
+    const event = entry.event;
+    if (event.type === 'choice.made' || event.type === 'choice.passed') {
+      const index = pendingChoices.findIndex(choice => choice.action.actorSeat === event.chooserSeat
+        && choice.action.roleId === event.displayRole && choice.kind === event.choiceKind
+        && choice.action.night === entry.day + 1);
+      if (index < 0) return;
+      const { action } = pendingChoices.splice(index, 1)[0]!;
+      if (event.type === 'choice.made' && entry.actionId) journalActions.set(`${entry.actionId}:${event.chooserSeat}`, action);
+    } else if (event.type === 'information.received' && event.channel === 'ability' && entry.actionId) {
+      const action = journalActions.get(`${entry.actionId}:${event.recipientSeat}`);
+      if (action && action.state === 'submitted' && action.roleId === event.displayRole
+        && action.night === entry.day + 1 && entry.audience.seat === action.actorSeat
+        && action.identityRevision === (identityRevisions.get(action.actorSeat) ?? 0)) action.state = 'received';
     }
   }
   function complete(night: number) {
@@ -84,5 +110,5 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
     return [...actions.values()].findLast(action => action.actorSeat === seat && action.perceivedRole === roleId
       && action.identityRevision === (identityRevisions.get(seat) ?? 0) && action.visible && action.targets.length > 0)?.targets[0];
   }
-  return { progress, opened, answered, complete, project, identityChanged, knownTarget };
+  return { progress, opened, answered, delivered, complete, project, identityChanged, knownTarget };
 }

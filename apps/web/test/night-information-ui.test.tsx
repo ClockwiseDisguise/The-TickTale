@@ -34,16 +34,16 @@ it('uses the supplied pre-deal red-herring candidate and requires explicit confi
 
 it('renders delivered zero, false and a single role without losing falsy information', () => {
   render(<ReceivedNightInformation seats={snapshot().seats} information={[
-    { id: 'a', sourceRoleId: 'Empath', round: 1, playerIds: [], value: 0, text: '邪恶邻居数量：0。' },
-    { id: 'b', sourceRoleId: 'Fortuneteller', round: 1, playerIds: ['s2', 's3'], value: false, text: '否，没有被视为恶魔的玩家。' },
-    { id: 'c', sourceRoleId: 'Undertaker', round: 2, playerIds: [], roleId: 'Empath', text: '今天死于处决的角色是共情者。' },
+    { id: 'a', channel: 'ability', messageType: 'evilNeighborCount', sourceRoleId: 'Empath', round: 1, playerIds: [], value: 0, text: '邪恶邻居数量：0。' },
+    { id: 'b', channel: 'ability', messageType: 'demonAmongTwo', sourceRoleId: 'Fortuneteller', round: 1, playerIds: ['s2', 's3'], value: false, text: '否，没有被视为恶魔的玩家。' },
+    { id: 'c', channel: 'ability', messageType: 'executedRole', sourceRoleId: 'Undertaker', round: 2, playerIds: [], roleId: 'Empath', text: '今天死于处决的角色是共情者。' },
   ]} />);
   expect(screen.getByText('0')).toBeTruthy(); expect(screen.getByText('否')).toBeTruthy(); expect(screen.getByText('共情者')).toBeTruthy();
 });
 
 it('groups evil players separately from bluff roles in a single receipt', () => {
   render(<ReceivedNightInformation seats={snapshot().seats} information={[{
-    id: 'evil', sourceRoleId: 'Imp', sourceLabel: '邪恶互认', round: 1,
+    id: 'evil', channel: 'setup', messageType: 'evilRecognition', sourceRoleId: 'Imp', sourceLabel: '邪恶互认', round: 1,
     playerIds: [], recognition: { demonId: 's7', minionIds: ['s6'] },
     roleIds: ['Chef', 'Empath', 'Monk'], text: '恶魔：玩家7；爪牙：玩家6。',
   }]} />);

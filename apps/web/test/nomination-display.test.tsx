@@ -4,10 +4,38 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { SeatRing } from '../src/features/game/StaticPanels';
 import { NominationDisplay } from '../src/features/game/NominationDisplay';
 import { VotingPanel } from '../src/features/game/GamePanels';
-import { hostSnapshot, voteSnapshot, room } from './fixtures/snapshots';
+import { hostSnapshot, playerSnapshot, voteSnapshot, room } from './fixtures/snapshots';
+import type { BeginSelection } from '../src/features/game/StaticPanels';
 beforeEach(()=>vi.stubGlobal('ResizeObserver',class {observe(){} disconnect(){}}));
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 const ringProps={selection:null,onChoose(){},onSeat(){},onManage(){},now:1000};
+it('allows a fourth eligible nomination with five living players after three completed votes',()=>{
+ const snapshot=playerSnapshot({phase:'day',dayStage:'nominations',selfSeatId:'s4',seats:playerSnapshot().seats.slice(0,5),voteThreshold:3,
+  nominators:['s1','s2','s3'],nominated:['s1','s2','s3'],voteResults:[{targetId:'s1',votes:2},{targetId:'s2',votes:3},{targetId:'s3',votes:3}]});
+ const send=vi.fn(()=>true);let selection:Parameters<BeginSelection>[0]|undefined;
+ render(<VotingPanel snapshot={snapshot} room={room} now={1000} begin={value=>{selection=value;}} send={send}/>);
+ const nominate=screen.getByRole('button',{name:'发起提名'}) as HTMLButtonElement;
+ expect(nominate.disabled).toBe(false);
+ fireEvent.click(nominate);
+ expect(selection).toMatchObject({kind:'players',eligible:['s4','s5']});
+ selection!.complete(['s4']);
+ expect(send).toHaveBeenCalledWith({type:'nominate',id:'s4'});
+ expect(screen.getByText('今日提名 3 次')).toBeTruthy();
+ expect(screen.queryByText(/今日提名次数已用完/)).toBeNull();
+ expect(screen.getByText('最低票数').parentElement?.textContent).toBe('最低票数3 票');
+ const history=screen.getByRole('region',{name:'今日投票记录'});
+ expect(history.querySelectorAll('small')[0]?.textContent).toBe('非唯一最高票');
+ expect(history.querySelectorAll('small')[2]?.textContent).toBe('票数不足');
+});
+it.each(['already nominated','dead','paused','disconnected'] as const)('keeps the nomination guard for %s',reason=>{
+ const snapshot=playerSnapshot({phase:'day',dayStage:'nominations'});
+ if(reason==='already nominated') snapshot.nominators=['s1'];
+ if(reason==='dead') snapshot.seats[0]!.alive=false;
+ if(reason==='paused') snapshot.paused=true;
+ if(reason==='disconnected') snapshot.network.connection='disconnected';
+ render(<VotingPanel snapshot={snapshot} room={room} now={1000} begin={()=>{}} send={()=>true}/>);
+ expect((screen.getByRole('button',{name:'发起提名'}) as HTMLButtonElement).disabled).toBe(true);
+});
 it.each(['player','storyteller'] as const)('keeps public details in the sidebar and the table visual-only for %s',viewer=>{
  const initial={...voteSnapshot(),viewer};const props={room,now:1000,begin(){},send:()=>true};
  const {container,rerender}=render(<><SeatRing {...ringProps} snapshot={initial}/><VotingPanel {...props} snapshot={initial}/></>);
