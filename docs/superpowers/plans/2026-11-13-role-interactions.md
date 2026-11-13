@@ -41,16 +41,16 @@ The globally installed pnpm launcher hangs; do not use it. Git writes need eleva
 
 **Interfaces:** Introduce an explicit synchronous, side-effect-free `passive.effectImmunity(ctx, intent)` predicate for non-death harmful effects. `intent` identifies target, kind, source ability, and tags. Have the existing effect runtime enforce it at creation and when suspensions resume, without hardcoding character ids in core. Carry demon provenance from the trusted ability; verify official simulated character abilities produce no effects, while preserving the trusted core simulate() contract. Keep `EffectDraft.create` returning a stable `EffectId` even for a prevented effect (terminal ended record), so Pukka schedules deaths only for effective poison records. Use the same provenance when protection changes; prevent immunity/status oscillation.
 
-- [ ] Add real-context regressions showing healthy Soldier and a healthy Monk ward reject Pukka poison, while Poisoner poison still works. Cover impaired protectors, suspended source restoration, old poison cleanup, multiple sources and protected old-target death.
+- [x] Add real-context regressions showing healthy Soldier and a healthy Monk ward reject Pukka poison, while Poisoner poison still works. Cover impaired protectors, suspended source restoration, old poison cleanup, multiple sources and protected old-target death.
 ```ts
 expect(statusOf(soldierPlayer).poisoned).toBe(false);
 expect(statusOf(wardPlayer).poisoned).toBe(false);
 expect(statusOf(poisonerTarget).poisoned).toBe(true);
 ```
-- [ ] Run the new focused tests and record the current failing assertions.
-- [ ] Implement the generic immunity check and plugin predicates. Keep existing death-immunity behavior, source-owned cleanup, self-poison anchors, and Pukka new/old-target order. Use `effect.state === 'active'` before recording a new future fatal poisoning; a blocked poison must never produce a later kill.
-- [ ] Run core and character suites/typechecks; retain existing Imp/Scarlet Woman deterministic precedence and private role-change tests. Add coverage if a concrete gap is found (not speculative changes).
-- [ ] Self-review and commit `fix: protect players from harmful demon status effects`.
+- [x] Run the new focused tests and record the current failing assertions.
+- [x] Implement the generic immunity check and plugin predicates. Keep existing death-immunity behavior, source-owned cleanup, self-poison anchors, and Pukka new/old-target order. Use `effect.state === 'active'` before recording a new future fatal poisoning; a blocked poison must never produce a later kill.
+- [x] Run core and character suites/typechecks; retain existing Imp/Scarlet Woman deterministic precedence and private role-change tests. Add coverage if a concrete gap is found (not speculative changes).
+- [x] Self-review and commit `fix: protect players from harmful demon status effects`.
 
 ## Task 2: Typed storyteller decisions and confirmations
 
@@ -60,18 +60,18 @@ expect(statusOf(poisonerTarget).poisoned).toBe(true);
 
 **Interfaces:** Extend `QuestionForm` and mapped `DecisionDto` with explicit typed forms for `information` and `confirmation`, and preserve `registerPlayer` as a real variant with `allowed` and fixed queried player. Information forms carry a shape discriminator, legal bounds/roles, fixed targets and whether editable; confirmation answers are `{ confirmed: true }`. Implement `confirmAction(ctx, preview)` in the character ability module, using a typed freeform question, so later tasks reuse the same confirm card. Keep sensitive preview on storyteller projection only. Helpers must not expose secret data in player choices.
 
-- [ ] Add tests for investigator `pairs=[]/allowNone=true`, healthy numeric/boolean confirmation, impaired Empath rejecting -1/3, fixed-target role information, legal registration alternatives, optional Mayor no-redirect, and player secrecy. UI tests click real controls; there must be no JSON input for any official character.
+- [x] Add tests for investigator `pairs=[]/allowNone=true`, healthy numeric/boolean confirmation, impaired Empath rejecting -1/3, fixed-target role information, legal registration alternatives, optional Mayor no-redirect, and player secrecy. UI tests click real controls; there must be no JSON input for any official character.
 ```ts
 expect(screen.getByRole('button', { name: '没有爪牙在场' })).toBeEnabled();
 expect(screen.queryByPlaceholderText(/JSON/i)).toBeNull();
 expect(() => impairedEmpathQuestion.schema.parse({ type: 'number', value: 3 })).toThrow();
 ```
 Use actual per-role info field names from plugins; adapt this illustrative assertion to that schema rather than changing payload names gratuitously.
-- [ ] Run each focused regression RED, then implement bounded validators and typed form mappings. Healthy information must await a storyteller confirmation; impaired information may be truthful but must have the same authorized shape. Do not silently default unanswered decisions.
-- [ ] Add direct-effect confirmations for Monk, Poisoner, Butler choice, Imp, Pukka new target and old-target settlement; preview includes actual impairment/protection only for storyteller. Revalidate at execution. Existing registration/succession/red-herring questions remain typed candidate-driven cards.
-- [ ] Update automated/scripted/test stub decision clients to understand the exact same forms, not bypass human workflow in production. Preserve existing setup recognition/bluffs behavior.
-- [ ] Run affected character/core/room/server mapper/protocol/web action tests and typechecks; ensure 0/false remain valid and day decisions can later reuse these cards.
-- [ ] Self-review and commit `feat: add typed role decisions and storyteller confirmation`.
+- [x] Run each focused regression RED, then implement bounded validators and typed form mappings. Healthy information must await a storyteller confirmation; impaired information may be truthful but must have the same authorized shape. Do not silently default unanswered decisions.
+- [x] Add direct-effect confirmations for Monk, Poisoner, Butler choice, Imp, Pukka new target and old-target settlement; preview includes actual impairment/protection only for storyteller. Revalidate at execution. Existing registration/succession/red-herring questions remain typed candidate-driven cards.
+- [x] Update automated/scripted/test stub decision clients to understand the exact same forms, not bypass human workflow in production. Preserve existing setup recognition/bluffs behavior.
+- [x] Run affected character/core/room/server mapper/protocol/web action tests and typechecks; ensure 0/false remain valid and day decisions can later reuse these cards.
+- [x] Self-review and commit `feat: add typed role decisions and storyteller confirmation`.
 
 ## Task 3: Recoverable action state and character-specific feedback
 
@@ -81,17 +81,17 @@ Use actual per-role info field names from plugins; adapt this illustrative asser
 
 **Interfaces:** Add server-owned action summaries to session snapshot/DTO, with viewer-filtered `id`, night, actor, perceived/source role, state, own submitted targets and storyteller-only results. Use stable identifiers and actual scheduler progress; do not reconstruct full queue solely from the browser's observed decisions. Separate own action choices, received information and actual effects. Preserve source display role at delivery time (including simulated/Drunk knowledge), never infer old receipts from current identity. Later tasks add role-specific capabilities beside this common state, not to storyteller authority.
 
-- [ ] Write regressions where a new adapter reconnects after a choice, still shows own targets and the storyteller's queue, and other players cannot get either. Role changes must not relabel old information. Endgame all-logs replay must not place other players' learn entries in my received information.
+- [x] Write regressions where a new adapter reconnects after a choice, still shows own targets and the storyteller's queue, and other players cannot get either. Role changes must not relabel old information. Endgame all-logs replay must not place other players' learn entries in my received information.
 ```ts
 expect(reconnected.myAction?.targets).toEqual([targetSeat]);
 expect(otherPlayerSnapshot.actions).not.toContainEqual(expect.objectContaining({ targets: [targetSeat] }));
 expect(oldReceipt.roleId).toBe(originalDisplayedRole);
 ```
-- [ ] Implement persisted-in-session summaries from authoritative decision/scheduler events. No database migration is required; reconnect means current live session. Never retain full grimoire information in this structure.
-- [ ] Add role-aware idle text for all 23 known roles and first/subsequent nights. No impossible passive wait; unknown trigger causes remain private. Dead Ravenkeeper's authorized action renders even while the public seat is still alive.
-- [ ] Scope drafts by decision id; revalidate candidate/permission changes, remove invalid picks with readable status, prevent duplicate submits, preserve same-decision drafts and return focus after picker. Disconnect says connection lost, not game paused; server deadlines resume on reconnect.
-- [ ] Run relevant snapshot/adapter/action/component tests and typechecks. Update interaction implementation notes with current coverage.
-- [ ] Self-review and commit `feat: recover role actions and private receipts across reconnects`.
+- [x] Implement persisted-in-session summaries from authoritative decision/scheduler events. No database migration is required; reconnect means current live session. Never retain full grimoire information in this structure.
+- [x] Add role-aware idle text for all 23 known roles and first/subsequent nights. No impossible passive wait; unknown trigger causes remain private. Dead Ravenkeeper's authorized action renders even while the public seat is still alive.
+- [x] Scope drafts by decision id; revalidate candidate/permission changes, remove invalid picks with readable status, prevent duplicate submits, preserve same-decision drafts and return focus after picker. Disconnect says connection lost, not game paused; server deadlines resume on reconnect.
+- [x] Run relevant snapshot/adapter/action/component tests and typechecks. Update interaction implementation notes with current coverage.
+- [x] Self-review and commit `feat: recover role actions and private receipts across reconnects`.
 
 ## Task 4: Butler first-raise voting latch
 
@@ -101,17 +101,17 @@ expect(oldReceipt.roleId).toBe(originalDisplayedRole);
 
 **Interfaces:** Viewer-private `butlerVote: { master: number; unlocked: boolean }` or equivalent per-vote projection. Room keeps first-valid-raise history keyed by vote id. Read the player's known master choice even if impaired; no intoxication tell. A living player perceiving Butler obeys the visible gate; dead Butler follows ghost-vote rules. Server must reject forged early raises.
 
-- [ ] Add regression sequence: start vote locked; master valid raise unlocks; master lowers; Butler raises and gets counted; next vote locked. Add master dead without/with ghost consent, master late/invalid raise, Butler counted cursor, reconnect and impaired choice cases.
+- [x] Add regression sequence: start vote locked; master valid raise unlocks; master lowers; Butler raises and gets counted; next vote locked. Add master dead without/with ghost consent, master late/invalid raise, Butler counted cursor, reconnect and impaired choice cases.
 ```ts
 expect(butlerView.butlerVote?.unlocked).toBe(false);
 session.setVote(masterSeat, voteId, true, false);
 session.setVote(masterSeat, voteId, false, false);
 expect(butlerViewAfterRefresh.butlerVote?.unlocked).toBe(true);
 ```
-- [ ] Observe RED; preserve known choice on impairment and remove final-ballot nullification. Keep generic hook infrastructure for other modifiers.
-- [ ] Enforce latch at server hand mutation and map only entitled master/unlock data. Do not reveal role restrictions in public snapshots.
-- [ ] Disable UI raise until unlock with visible explanation; lowering remains possible. Old vote ids, after-cursor raises and no-consent ghost votes stay rejected.
-- [ ] Run affected suites/typechecks, self-review, commit `feat: unlock Butler voting after master's first raise`.
+- [x] Observe RED; preserve known choice on impairment and remove final-ballot nullification. Keep generic hook infrastructure for other modifiers.
+- [x] Enforce latch at server hand mutation and map only entitled master/unlock data. Do not reveal role restrictions in public snapshots.
+- [x] Disable UI raise until unlock with visible explanation; lowering remains possible. Old vote ids, after-cursor raises and no-consent ghost votes stay rejected.
+- [x] Run affected suites/typechecks, self-review, commit `feat: unlock Butler voting after master's first raise`.
 
 ## Task 5: Authorized Spy grimoire
 
@@ -121,17 +121,17 @@ expect(butlerViewAfterRefresh.butlerVote?.unlocked).toBe(true);
 
 **Interfaces:** A dedicated revocable per-action grant with opaque id, owner seat, night and display mode `live` or `prepared`. Snapshot exposes only availability before open; authenticated `grimoire.open` obtains viewing state, `grimoire.close` collapses, and completion/revoke ends the grant. No secrets in the availability response. The dedicated player projection supplies seats after open without setting viewer/storyteller authority. Reconnect revalidates grant; ordinary spectators never get it. The night action waits until the owner clicks 查看完毕 or the storyteller explicitly ends the display; close only collapses, and automated approval must not immediately auto-finish the display.
 
-- [ ] Add real-session regressions proving no roles/statuses before grant or before open; only owner receives authorized projection; changes sync live while viewing; finish/day/death/role-change/leave/close-session revoke; stale open/replay rejected. Spy registration after death remains available independently.
+- [x] Add real-session regressions proving no roles/statuses before grant or before open; only owner receives authorized projection; changes sync live while viewing; finish/day/death/role-change/leave/close-session revoke; stale open/replay rejected. Spy registration after death remains available independently.
 ```ts
 expect(beforeOpen.grimoire?.players).toBeUndefined();
 expect(otherSeat.grimoire).toBeUndefined();
 expect(opened.grimoire?.players).toEqual(storytellerSeatProjection);
 expect(playerLogs.some(entry => entry.type === 'learn' && entry.data.info?.type === 'grimoire')).toBe(false);
 ```
-- [ ] Observe RED; replace permanent full-grimoire learn with explicit authorization lifecycle. Healthy grant uses live truthful seat projection; impaired Spy gets a storyteller-prepared fake snapshot edited with seat/role/status controls, never JSON, and live updates must not overwrite that snapshot.
-- [ ] Reuse the left seat panel in a read-only mode with visible authorized-view state. Provide 查看魔典 only after grant, 收起/重新查看 while valid; storyteller grant/finish controls. Do not expose edit/kill/reminder-control buttons to Spy.
-- [ ] Cover opening/closing, revoked UI cleanup, fake snapshot stability, reconnect, private night deaths and server replay authorization. Do not cache grimoire in logs/localStorage/action history.
-- [ ] Run relevant integration suites/typechecks; self-review, commit `feat: authorize temporary Spy grimoire viewing`.
+- [x] Observe RED; replace permanent full-grimoire learn with explicit authorization lifecycle. Healthy grant uses live truthful seat projection; impaired Spy gets a storyteller-prepared fake snapshot edited with seat/role/status controls, never JSON, and live updates must not overwrite that snapshot.
+- [x] Reuse the left seat panel in a read-only mode with visible authorized-view state. Provide 查看魔典 only after grant, 收起/重新查看 while valid; storyteller grant/finish controls. Do not expose edit/kill/reminder-control buttons to Spy.
+- [x] Cover opening/closing, revoked UI cleanup, fake snapshot stability, reconnect, private night deaths and server replay authorization. Do not cache grimoire in logs/localStorage/action history.
+- [x] Run relevant integration suites/typechecks; self-review, commit `feat: authorize temporary Spy grimoire viewing`.
 
 ## Task 6: Day abilities, nomination acceptance and complete audit
 
@@ -141,19 +141,24 @@ expect(playerLogs.some(entry => entry.type === 'learn' && entry.data.info?.type 
 
 **Interfaces:** Explicit structured Slayer claim discriminator with one target and stable request identity. Public pending/result is identical for true/fake/spent/impaired/dead claimants. Use Task 2 confirmation form. Split nomination into acceptance/hooks and later ballot start, with an accepted token/state so hooks run once. Add uniform `accepting` day stage. For Slayer during debate/vote use an explicit safe engine suspension checkpoint and room timer pause/resume preserving vote threshold/cursor; do not bypass `busy` or mutate engine concurrently.
 
-- [ ] Write tests for real healthy Slayer hit/miss, Recluse registration, impaired/spent/fake/dead claims, Drunk perceived Slayer, duplicate/replayed declaration, public visibility, voting interruption/resumption, and Scarlet Woman succession before victory. Only actual living first use spends; dead bluff doesn't consume a future revived ability.
+- [x] Write tests for real healthy Slayer hit/miss, Recluse registration, impaired/spent/fake/dead claims, Drunk perceived Slayer, duplicate/replayed declaration, public visibility, voting interruption/resumption, and Scarlet Woman succession before victory. Only actual living first use spends; dead bluff doesn't consume a future revived ability.
 ```ts
 expect(publicFake.pendingDeclaration).toMatchObject({ ability: 'slayer', target: targetSeat });
 expect(publicTrue.pendingDeclaration).toMatchObject({ ability: 'slayer', target: targetSeat });
 expect(publicResult.text).toBe('没有发生任何事');
 ```
-- [ ] Observe RED; implement common declaration ceremony + authoritative true effect. Public error/button behavior must not identify true role/remaining use. Support safe serialized day events while voting is suspended.
-- [ ] Add RED Virgin tests at `nominate`, before `startVote`: first valid nomination consumed even impaired/non-town; invalid does not consume; healthy eligible executes NOMINATOR, clears old candidate/timers, no voting decisions or fake 0-vote record; normal accepted nomination proceeds to debate and hooks never fire again. Self nomination and Spy-as-town registration supported.
-- [ ] Implement nomination split with uniform storyteller handling. Mayor no-redirect remains explicit; dusk three-alive/no-execution preview is storyteller-only, server verdict authoritative. Preserve separate execute/enterNight and ready/startFirstNight boundaries.
-- [ ] Complete the 23-role acceptance matrix in the design with evidence and adjust stale implementation notes. Test normal/subsequent-night/no-action, special skills, impairment, privacy, reconnect and relevant concurrency. Fix concrete uncovered interactions within scope.
-- [ ] Run full tests, recursive typecheck and web production build once after fixes. Inspect the actual UI at desktop/mobile if local preview is feasible, with one batch of corrections. Retain logs as evidence and describe any actual environmental limitation precisely.
-- [ ] Self-review and commit `feat: complete public day abilities and role interaction audit`.
+- [x] Observe RED; implement common declaration ceremony + authoritative true effect. Public error/button behavior must not identify true role/remaining use. Support safe serialized day events while voting is suspended.
+- [x] Add RED Virgin tests at `nominate`, before `startVote`: first valid nomination consumed even impaired/non-town; invalid does not consume; healthy eligible executes NOMINATOR, clears old candidate/timers, no voting decisions or fake 0-vote record; normal accepted nomination proceeds to debate and hooks never fire again. Self nomination and Spy-as-town registration supported.
+- [x] Implement nomination split with uniform storyteller handling. Mayor no-redirect remains explicit; dusk three-alive/no-execution preview is storyteller-only, server verdict authoritative. Preserve separate execute/enterNight and ready/startFirstNight boundaries.
+- [x] Complete the 23-role acceptance matrix in the design with evidence and adjust stale implementation notes. Test normal/subsequent-night/no-action, special skills, impairment, privacy, reconnect and relevant concurrency. Fix concrete uncovered interactions within scope.
+- [x] Run full tests, recursive typecheck and web production build once after fixes. Inspect the actual UI at desktop/mobile if local preview is feasible, with one batch of corrections. Retain logs as evidence and describe any actual environmental limitation precisely.
+- [x] Self-review and commit `feat: complete public day abilities and role interaction audit`.
 
 ## Final review and delivery
 
 Each task gets a read-only review of spec compliance and code quality with a saved diff package. Resolve important findings before the next task. Then one whole-branch review checks cross-task capability revocation, nomination/day concurrency, viewer leakage and all 23-role coverage. Preserve the isolated branch/worktree for the user; no main merge or push was requested.
+
+
+## Completion evidence
+
+All six tasks implemented and reviewed; final fixes at e613c73. See docs/ui/role-interactions-validation.md for versioned test counts, real browser observations, limitations and implementation rulings. Branch/worktree retained; no merge or push.
