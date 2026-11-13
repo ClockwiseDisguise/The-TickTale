@@ -1,3 +1,4 @@
+import { trustedContextFields } from './trusted-context-fields.js';
 import type { AbilityRef } from '../src/death/death-intent.js';
 import type { DeathResolver } from '../src/death/death-resolver.js';
 import { createDeathResolver } from '../src/death/death-resolver.js';
@@ -6,7 +7,6 @@ import type { DayBus } from '../src/day/day-bus.js';
 import type { GameState } from '../src/domain/game-state.js';
 import type { Player } from '../src/domain/player.js';
 import type { NightControl } from '../src/night/night-control.js';
-import type { QueryContext } from '../src/perception/query-context.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import type { ChooseContext, PluginContext } from '../src/plugin/plugin-context.js';
 import type { PluginState } from '../src/plugin/plugin-state.js';
@@ -62,23 +62,11 @@ export function makeDayKit(
     }
 
     return {
-      self: {
-        seat: current.seat,
-        alive: current.alive,
-        role: player.role,
-        team: registry.get(player.role)?.team ?? 'townsfolk',
-        alignment: current.alignment,
-      },
-      players: state.players.map((present) => ({
-        seat: present.seat,
-        alive: present.alive,
-      })),
-      query: {} as QueryContext,
+      ...trustedContextFields(state, player, pluginState, registry),
       storyteller: {} as Storyteller,
       random: {} as RandomSource,
       choose: {} as ChooseContext,
       night: {} as NightControl,
-      state: pluginState,
       setup: { choices: {} },
       tell: async () => {},
       learn: async () => {},
@@ -92,11 +80,6 @@ export function makeDayKit(
         }),
       revive: async () => {},
       changeRole: async () => {},
-      applyMalady: async () => {
-        throw new Error('applyMalady is not wired in the day test kit');
-      },
-      releaseMalady: async () => {},
-      purify: async () => {},
     };
   };
 

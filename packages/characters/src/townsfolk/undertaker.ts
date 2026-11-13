@@ -1,3 +1,4 @@
+import { learnInformation, playerRef } from '../ability/ability.js';
 import type {
   DeathEvent,
   LearnQuery,
@@ -37,7 +38,7 @@ async function recordExecution(
   event: DeathEvent,
 ): Promise<void> {
   if (!event.tags.includes('execution')) return;
-  ctx.state.undertaker = { seat: event.player.seat } satisfies UndertakerRecord;
+  await ctx.update(draft => { draft.state.undertaker = { seat: event.player.seat } satisfies UndertakerRecord; });
 }
 
 /**
@@ -47,7 +48,7 @@ async function recordExecution(
 async function learnExecutedRole(ctx: NightContext): Promise<void> {
   const record = undertakerRecord(ctx);
   if (!record) {
-    await ctx.learn({ type: 'noExecutionToday' });
+    await learnInformation(ctx, { type: 'noExecutionToday' });
     return;
   }
 
@@ -55,13 +56,13 @@ async function learnExecutedRole(ctx: NightContext): Promise<void> {
   if (!player) {
     throw new Error(`送葬者：座位表里没有 ${record.seat}`);
   }
-  const seen = await ctx.query.perceive(player);
-  await ctx.learn({ type: 'executedRole', player, role: seen.role });
-  delete ctx.state.undertaker;
+  const seen = await ctx.registration.identity(player);
+  await learnInformation(ctx, { type: 'executedRole', player: playerRef(player), role: seen.role });
+  await ctx.update(draft => { delete draft.state.undertaker; });
 }
 
 async function clearRecord(ctx: PluginContext): Promise<void> {
-  delete ctx.state.undertaker;
+  await ctx.update(draft => { delete draft.state.undertaker; });
 }
 
 /**

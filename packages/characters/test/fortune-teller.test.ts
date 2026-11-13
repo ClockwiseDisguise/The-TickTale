@@ -1,3 +1,5 @@
+import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
+import { memorySnapshot, memoryUpdate } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import {
   createGameEngine,
@@ -26,9 +28,9 @@ interface PlayerSpec {
   readonly role: RoleId;
   readonly team: Team;
   readonly alive?: boolean;
-  /** 覆盖登记结果，用来验证占卜师读 perceive 的队伍。 */
-  readonly perceivedTeam?: Team;
-  readonly perceivedAlignment?: Alignment;
+  /** 覆盖登记结果，用来验证占卜师读 registration.identity 的队伍。 */
+  readonly registeredTeam?: Team;
+  readonly registeredAlignment?: Alignment;
 }
 
 interface Harness {
@@ -63,36 +65,29 @@ function makeHarness(options: {
   };
 
   const ctx = {
-    self: {
+    ability: fixtureAbility('fortuneteller', selfRole === 'drunk' ? 'simulated' : 'actual'),
+    self: fixturePlayer({
+      status: { alive: true, drunk: false, poisoned: false },
       seat: 2,
       alive: true,
       role: selfRole,
       team: 'townsfolk',
       alignment: 'good',
-    },
-    players: options.players.map((player) => ref(player.seat)),
-    state,
-    query: {
-      truePerceive: async (target: PlayerRef) => {
+    }),
+    players: options.players.map(player => fixturePlayer(player)),
+    get state() { return memorySnapshot(state); },
+    update: memoryUpdate(state),
+    registration: {
+      identity: async (target: PlayerRef) => {
         const spec = bySeat.get(target.seat);
         if (!spec) throw new Error(`no player at seat ${target.seat}`);
-        return {
-          seat: spec.seat,
-          role: spec.role,
-          team: spec.team,
-          alignment: spec.team === 'minion' || spec.team === 'demon' ? 'evil' : 'good',
-        };
-      },
-      perceive: async (target: PlayerRef) => {
-        const spec = bySeat.get(target.seat);
-        if (!spec) throw new Error(`no player at seat ${target.seat}`);
-        const team = spec.perceivedTeam ?? spec.team;
+        const team = spec.registeredTeam ?? spec.team;
         return {
           seat: spec.seat,
           role: spec.role,
           team,
           alignment:
-            spec.perceivedAlignment ?? (team === 'minion' || team === 'demon' ? 'evil' : 'good'),
+            spec.registeredAlignment ?? (team === 'minion' || team === 'demon' ? 'evil' : 'good'),
         };
       },
     },
@@ -101,6 +96,7 @@ function makeHarness(options: {
         readonly type: string;
         readonly candidates?: readonly PlayerRef[];
       }) => {
+        if (question.type === 'freeform') return { type: 'demonAmongTwo', players: [ref(1), ref(3)], yes: false };
         decided.push(question);
         const seats = decideAnswers.shift();
         if (!seats) throw new Error('no scripted storyteller answer left');
@@ -130,7 +126,7 @@ const players: readonly PlayerSpec[] = [
   { seat: 1, role: 'empath', team: 'townsfolk' },
   { seat: 2, role: 'fortuneteller', team: 'townsfolk' },
   { seat: 3, role: 'librarian', team: 'townsfolk' },
-  { seat: 4, role: 'spy', team: 'minion', perceivedTeam: 'demon' },
+  { seat: 4, role: 'spy', team: 'minion', registeredTeam: 'demon' },
   { seat: 5, role: 'imp', team: 'demon' },
 ];
 
@@ -204,7 +200,7 @@ describe('占卜师', () => {
     expect(harness.decided).toEqual([]);
     expect(harness.state.fortuneTeller).toBeUndefined();
     expect(harness.learned).toEqual([
-      { type: 'demonAmongTwo', players: [ref(3), ref(5)], yes: true },
+      { type: 'demonAmongTwo', players: [ref(1), ref(3)], yes: false },
     ]);
   });
 });

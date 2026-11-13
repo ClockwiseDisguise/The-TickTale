@@ -1,7 +1,6 @@
 import { alivePlayers } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
-import { hasAnyMalady } from '../domain/status.js';
 import { appendLogEntry } from '../log/game-log.js';
 import type { LogEntryInput } from '../log/game-log.js';
 import type {
@@ -15,7 +14,6 @@ import type {
 } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
-import { applyStatusModifiers } from '../status/apply-status-modifiers.js';
 
 /**
  * 白天事件总线上跑的事件（Architecture.md §5）。
@@ -41,8 +39,7 @@ export interface DayBusDeps {
    * 为一名玩家建出完整的 `PluginContext` —— 引擎接缝，与夜晚的
    * `NightContextBuilder`、死亡结算的 `DeathResolverDeps.buildContext` 同型。
    * 上下文按拥有者当下的角色分（插件状态按座位一份、换角沿用，Architecture.md
-   * §11-2）。只负责拼装；状态修饰层（Architecture.md §7）由总线在把上下文交给
-   * 钩子之前统一套上，构建器不必也不应自己包装，免得套两层。
+   * §11-2）。总线交付真实上下文；醉毒、模拟能力与清理由可信插件处理。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
 }
@@ -71,8 +68,7 @@ export interface DayBus {
   /**
    * 计票结算：按座位序询问所有声明了 `passive.voteSettlement` 的存活角色，
    * 插件直接改写 `draft.ballots` 里每张票的 `votes`；任意一人返回 true 即
-   * 整项提名无效。拥有者醉/毒时直接跳过、不建上下文（与
-   * `passive.deathImmunity` 同一条静默判词规则）。询问过程不落日志、不改
+   * 整项提名无效。醉毒拥有者也被询问，由插件判断是否产生判词。询问过程不落日志、不改
    * `dayState` —— 由调用方按结算后的票数算门槛并把结论写进 `voteResult`。
    */
   settleVotes(draft: VoteDraft): Promise<boolean>;
@@ -106,7 +102,7 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
         case 'nomination': {
           if (!hooks.onNomination) break;
           await hooks.onNomination(
-            applyStatusModifiers(await deps.buildContext(player), player),
+            await deps.buildContext(player),
             event,
           );
           break;
@@ -114,7 +110,7 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
         case 'execution': {
           if (!hooks.onExecution) break;
           await hooks.onExecution(
-            applyStatusModifiers(await deps.buildContext(player), player),
+            await deps.buildContext(player),
             event,
           );
           break;
@@ -122,7 +118,7 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
         case 'voteResult': {
           if (!hooks.onVoteResult) break;
           await hooks.onVoteResult(
-            applyStatusModifiers(await deps.buildContext(player), player),
+            await deps.buildContext(player),
             event,
           );
           break;
@@ -130,7 +126,7 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
         case 'publicClaim': {
           if (!hooks.onPublicClaim) break;
           await hooks.onPublicClaim(
-            applyStatusModifiers(await deps.buildContext(player), player),
+            await deps.buildContext(player),
             event,
           );
           break;
@@ -138,7 +134,7 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
         case 'dawn': {
           if (!hooks.onDawn) break;
           await hooks.onDawn(
-            applyStatusModifiers(await deps.buildContext(player), player),
+            await deps.buildContext(player),
             event,
           );
           break;
@@ -146,7 +142,7 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
         case 'dusk': {
           if (!hooks.onDusk) break;
           await hooks.onDusk(
-            applyStatusModifiers(await deps.buildContext(player), player),
+            await deps.buildContext(player),
             event,
           );
           break;
@@ -162,11 +158,7 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
       if (!rule) {
         continue;
       }
-      // 静默判词：醉/毒拥有者不询问、不建上下文，按规则直接不生效。
-      if (hasAnyMalady(player)) {
-        continue;
-      }
-      const ctx = applyStatusModifiers(await deps.buildContext(player), player);
+      const ctx = await deps.buildContext(player);
       if (await rule(ctx, draft)) {
         invalidated = true;
       }

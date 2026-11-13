@@ -1,6 +1,6 @@
 import type { RoleId } from '../domain/role.js';
-import type { PlayerRef } from '../perception/player-ref.js';
-import type { NightAction } from '../plugin/hooks.js';
+import type { PlayerRef } from '../domain/player-ref.js';
+import type { NightAction, NightResolveTrigger } from '../plugin/hooks.js';
 
 /**
  * 今晚调度表里的一条。
@@ -18,6 +18,10 @@ export interface ScheduledAction {
   readonly owner: PlayerRef;
   /** 这个动作属于哪个角色。宿主按 (拥有者, 角色) 来区分插件状态。 */
   readonly role: RoleId;
-  /** 这条条目要调用的钩子。 */
-  readonly run: NightAction;
+  /** Wake hook; absent for a role that only settles delayed effects. */
+  readonly run?: NightAction;
+  /** Own-role settlement runs at the same slot, after waking (if any). */
+  readonly resolve?: NightResolveTrigger;
+  /** Waking can be suppressed independently of settlement. */
+  readonly wakeSuppressed?: true;
 }

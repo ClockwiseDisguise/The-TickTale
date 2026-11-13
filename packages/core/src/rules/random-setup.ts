@@ -42,7 +42,7 @@ export function feasibleSetupRoles(script: SetupScript, count: number, registry:
 }
 
 /** Pure generator: no room mutation, transport or game runtime. Both the local
- * editor and the legacy room API use this same implementation. */
+ * editor and room setup API use this same implementation. */
 export function randomSetupPresets(script: SetupScript, count: number, registry: CharacterRegistry, random: RandomSource): SetupPreset[] | null {
   for (const plan of random.shuffle(poolPlans(script, count, registry))) {
     for (let attempt = 0; attempt < 64; attempt++) {

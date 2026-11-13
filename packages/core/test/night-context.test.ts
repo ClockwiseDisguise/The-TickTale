@@ -44,8 +44,7 @@ describe('NightContext contract', () => {
     expect(stateIsPluginState).toBe(true);
 
     // 自定义字段能写（索引签名），但读出来是 unknown，用前要收窄。
-    const state: ContextState = {};
-    state.borrowedFrom = 4;
+    const state: ContextState = { borrowedFrom: 4 };
     const raw: unknown = state.borrowedFrom;
     expect(typeof raw).toBe('number');
   });

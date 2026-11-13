@@ -1,7 +1,7 @@
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import { appendLogEntry } from '../log/game-log.js';
-import type { PlayerRef } from '../perception/player-ref.js';
+import type { PlayerRef } from '../domain/player-ref.js';
 import { applyRevival } from './apply-revival.js';
 
 /** 对没人坐的座位提交复活时抛出。 */

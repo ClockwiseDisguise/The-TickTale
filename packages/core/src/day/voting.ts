@@ -4,7 +4,7 @@ import type { GameState } from '../domain/game-state.js';
 import type { DecisionId } from '../domain/ids.js';
 import { UNLIMITED_VOTES } from '../domain/player.js';
 import type { Player } from '../domain/player.js';
-import type { PlayerRef } from '../perception/player-ref.js';
+import type { PlayerRef } from '../domain/player-ref.js';
 import { appendLogEntry } from '../log/game-log.js';
 import type { VoteBallot, VoteDraft, VoteResultEvent, VoteTally } from '../plugin/hooks.js';
 import { DecisionGatewayError } from '../ports/decision-gateway.js';

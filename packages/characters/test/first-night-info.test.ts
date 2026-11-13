@@ -1,7 +1,7 @@
+import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import type {
   LearnQuery,
-  LearnOptions,
   NightContext,
   PlayerRef,
   RandomSource,
@@ -53,14 +53,16 @@ function makeHarness(options: {
   };
 
   const ctx = {
-    self: {
+    ability: fixtureAbility('washerwoman'),
+    self: fixturePlayer({
+      status: { alive: true, drunk: false, poisoned: false },
       ...ref(self),
       role: self.role,
       team: self.team,
       alignment: alignmentOf(self.team),
-    },
-    players: options.players.map(ref),
-    query: {
+    }),
+    players: options.players.map(player => fixturePlayer(player)),
+    registration: {
       candidates: async (
         filter: {
           readonly team?: Team;
@@ -81,7 +83,7 @@ function makeHarness(options: {
               (player.perceivedRole ?? player.role) === filter.role,
           )
           .map(ref),
-      perceive: async (player: PlayerRef) => {
+      identity: async (player: PlayerRef) => {
         const target = options.players.find((candidate) => candidate.seat === player.seat);
         if (!target) throw new Error(`no player at seat ${player.seat}`);
         const team = target.perceivedTeam ?? target.team;
@@ -95,9 +97,7 @@ function makeHarness(options: {
     },
     storyteller,
     random,
-    learn: async (info: LearnQuery, selection?: LearnOptions) => {
-      learned.push(selection?.question ? await storyteller.decide(selection.question) : info);
-    },
+    learn: async (info: LearnQuery) => { learned.push(info); },
   } as unknown as NightContext;
 
   return { ctx, learned, storyteller };

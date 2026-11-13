@@ -1,3 +1,4 @@
+import { impaired, playerRef } from '../ability/ability.js';
 import type { NightContext, PluginContext, PlayerRef, VoteDraft } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 
@@ -18,9 +19,11 @@ function butlerRecord(ctx: PluginContext): ButlerRecord | undefined {
 async function chooseMaster(ctx: NightContext): Promise<void> {
   const master = await ctx.choose.player({
     prompt: '管家：选择一名除你以外的玩家，明天白天只有他投票时你才能投票',
-    candidates: ctx.players.filter((player) => player.seat !== ctx.self.seat),
+    candidates: ctx.players.filter((player) => player.seat !== ctx.self.seat).map(playerRef),
   });
-  ctx.state.butler = { master } satisfies ButlerRecord;
+  await ctx.update(draft => { delete draft.state.butler; });
+  if (impaired(ctx)) return;
+  await ctx.update(draft => { draft.state.butler = { master } satisfies ButlerRecord; });
 }
 
 /**
@@ -32,9 +35,10 @@ async function chooseMaster(ctx: NightContext): Promise<void> {
  * 不是“他的票计入”。
  *
  * 只问活着的管家（`DayBus.settleVotes` 的受众规则），死人票不受这条限制。
- * 醉/毒的管家同样不会被询问，明天的限制直接不生效。
+ * 醉/毒的管家在本钩子里显式返回，明天的限制不生效。
  */
 function settleVote(ctx: PluginContext, draft: VoteDraft): boolean {
+  if (impaired(ctx)) return false;
   const record = butlerRecord(ctx);
   if (!record) return false;
 
@@ -62,7 +66,7 @@ export const butler = defineCharacter('butler', '管家', {
       // 死亡不摘记录：复活后能力仍在，原主人限制继续有效；换掉角色才不该
       // 把旧主人的记录留给下一次当上管家的时候。
       if (event.reason === 'roleChange') {
-        delete ctx.state.butler;
+        await ctx.update(draft => { delete draft.state.butler; });
       }
     },
     passive: {

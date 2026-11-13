@@ -1,3 +1,4 @@
+import { statusOf } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
 import {
   createGameEngine,
@@ -119,22 +120,18 @@ describe('最小可跑测试局', () => {
       role: 'poisoner',
     });
 
-    expect(seatOf(state.players, 1).status.layers).toEqual([
-      { applierSeat: 4, applierAlignment: 'evil' },
-    ]);
+    expect(statusOf(seatOf(state.players, 1)).poisoned).toBe(true);
 
     await engine.dispatch({ type: 'enterDay', actor: broadcaster });
     expect(state.phase).toBe('day');
-    expect(seatOf(state.players, 1).status.layers).toHaveLength(1);
+    expect(statusOf(seatOf(state.players, 1)).poisoned).toBe(true);
 
     // 第一天不处决，由说书人收尾白天后开夜：毒在 dusk 解除，随后第二夜开跑。
     await engine.dispatch({ type: 'endDay', actor: broadcaster });
     await engine.dispatch({ type: 'enterNight', actor: broadcaster });
     expect(state.phase).toBe('night');
-    expect(seatOf(state.players, 1).status.layers).toEqual([]);
-    expect(seatOf(state.players, 3).status.layers).toEqual([
-      { applierSeat: 4, applierAlignment: 'evil' },
-    ]);
+    expect(statusOf(seatOf(state.players, 1)).poisoned).toBe(false);
+    expect(statusOf(seatOf(state.players, 3)).poisoned).toBe(true);
 
     expect(seatOf(state.players, 1).alive).toBe(false);
     const nightDeath = state.log.entries.find(
@@ -207,9 +204,7 @@ describe('最小可跑测试局', () => {
     await engine.dispatch({ type: 'endDay', actor: broadcaster });
     await engine.dispatch({ type: 'enterNight', actor: broadcaster });
 
-    expect(seatOf(state.players, 5).status.layers).toEqual([
-      { applierSeat: 4, applierAlignment: 'evil' },
-    ]);
+    expect(statusOf(seatOf(state.players, 5)).poisoned).toBe(true);
     expect(seatOf(state.players, 2).alive).toBe(true);
     expect(state.log.entries.filter((entry) => entry.type === 'death')).toEqual([]);
     expect(engine.state.phase).toBe('night');
@@ -239,7 +234,7 @@ describe('最小可跑测试局', () => {
     expect(seatOf(state.players, 4).role).toBe('imp');
     expect(seatOf(state.players, 4).alive).toBe(true);
     // 投毒者换角色走 onAbilityLost，当晚下的毒在下毒者失能时一并解除。
-    expect(seatOf(state.players, 2).status.layers).toEqual([]);
+    expect(statusOf(seatOf(state.players, 2)).poisoned).toBe(false);
 
     // 接任发生在同一夜的死亡结算里，新小恶魔不再重复行动。
     expect(

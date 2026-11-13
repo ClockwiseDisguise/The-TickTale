@@ -1,3 +1,4 @@
+import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import type {
   Alignment,
@@ -14,7 +15,7 @@ interface PlayerSpec {
   readonly alive?: boolean;
   readonly role?: RoleId;
   readonly team?: Team;
-  /** 覆盖登记结果的阵营，用来验证共情者读的是 perceive 而不是真相。 */
+  /** 覆盖登记结果的阵营，用来验证共情者读的是 registration.identity 而不是真相。 */
   readonly alignment?: Alignment;
 }
 
@@ -28,19 +29,18 @@ function makeHarness(selfSeat: number, players: readonly PlayerSpec[]): Harness 
   const bySeat = new Map(players.map((player) => [player.seat, player]));
 
   const ctx = {
-    self: {
+    ability: fixtureAbility('empath'),
+    self: fixturePlayer({
+      status: { alive: true, drunk: false, poisoned: false },
       seat: selfSeat,
       alive: true,
       role: 'empath',
       team: 'townsfolk',
       alignment: 'good',
-    },
-    players: players.map((player) => ({
-      seat: player.seat,
-      alive: player.alive ?? true,
-    })),
-    query: {
-      perceive: async (target: PlayerRef) => {
+    }),
+    players: players.map(player => fixturePlayer(player)),
+    registration: {
+      identity: async (target: PlayerRef) => {
         const spec = bySeat.get(target.seat);
         if (!spec) throw new Error(`no player at seat ${target.seat}`);
         const team = spec.team ?? 'townsfolk';

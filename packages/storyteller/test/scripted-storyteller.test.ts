@@ -8,12 +8,17 @@ describe('scripted storyteller', () => {
     expect(await provider.decide({ type: 'chooseAlignment', prompt: '阵营' })).toBe('evil');
     await expect(provider.decide({ type: 'chooseAlignment', prompt: '阵营' })).rejects.toThrow();
   });
-  it('validates freeform answers and direct lie requests', async () => {
-    const provider = createScriptedStoryteller({ steps: [{ type: 'freeform', answer: 'bad' }], lies: [null, { type: 'empathCount', count: 1 }] });
+  it('uses the caller’s schema for every information decision', async () => {
+    const provider = createScriptedStoryteller({ steps: [
+      { type: 'freeform', answer: 'bad' },
+      { type: 'freeform', answer: 1 },
+    ] });
     await expect(provider.decide({ type: 'freeform', prompt: '信息', schema: { parse() { throw new Error('invalid'); } } })).rejects.toThrow('invalid');
-    const request = { seat: 1, truth: { type: 'empathCount', count: 0 } };
-    await expect(provider.generatePlausibleLie(request)).rejects.toThrow();
-    expect(await provider.generatePlausibleLie(request)).toEqual({ type: 'empathCount', count: 1 });
-    await expect(provider.generatePlausibleLie(request)).rejects.toThrow();
+    const question = { type: 'freeform' as const, prompt: '信息', schema: { parse(value: unknown) {
+      if (typeof value !== 'number') throw new Error('expected count');
+      return { type: 'empathCount', count: value };
+    } } };
+    expect(await provider.decide(question)).toEqual({ type: 'empathCount', count: 1 });
+    await expect(provider.decide(question)).rejects.toThrow('exhausted');
   });
 });

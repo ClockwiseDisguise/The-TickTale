@@ -1,3 +1,4 @@
+import { learnInformation, playerRef } from '../ability/ability.js';
 import type {
   DeathEvent,
   LearnQuery,
@@ -18,8 +19,8 @@ export interface ChosenPlayerRoleInfo extends LearnQuery {
  * 只在夜晚死亡时被唤醒：白天处决 / 说书人白天直接下刀都不触发。目标可以
  * 是任意玩家（含自己与死者），角色取登记结果。
  *
- * 死亡触发钩子拿到的上下文照常过状态修饰层：醉/毒时仍会被要求选择，
- * 但 `learn` 交给说书人编假话——玩家不会从"没被叫醒"察觉能力失效。
+ * 死亡触发钩子拿到真实状态：醉/毒时仍会被要求选择，
+ * 本插件经信息助手显式请求说书人的假话。
  */
 async function learnRoleOnNightDeath(
   ctx: PluginContext,
@@ -29,10 +30,10 @@ async function learnRoleOnNightDeath(
 
   const target = await ctx.choose.player({
     prompt: '守鸦人：选择一名玩家，你会得知他的角色',
-    candidates: ctx.players,
+    candidates: ctx.players.map(playerRef),
   });
-  const seen = await ctx.query.perceive(target);
-  await ctx.learn({ type: 'playerRole', player: target, role: seen.role });
+  const seen = await ctx.registration.identity(target);
+  await learnInformation(ctx, { type: 'playerRole', player: playerRef(target), role: seen.role });
 }
 
 /**

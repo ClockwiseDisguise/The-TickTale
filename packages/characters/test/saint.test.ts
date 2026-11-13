@@ -1,3 +1,5 @@
+import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
+import { memorySnapshot, memoryUpdate } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import {
   createGameEngine,
@@ -29,14 +31,17 @@ function context(
   alignment: 'good' | 'evil' = 'good',
 ): PluginContext {
   return {
-    self: {
+    ability: fixtureAbility('saint'),
+    self: fixturePlayer({
+      status: { alive: true, drunk: false, poisoned: false },
       seat: 4,
       alive: false,
       role: 'saint',
       team: 'outsider',
       alignment,
-    },
-    state,
+    }),
+    get state() { return memorySnapshot(state); },
+    update: memoryUpdate(state),
   } as unknown as PluginContext;
 }
 

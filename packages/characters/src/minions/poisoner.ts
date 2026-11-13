@@ -1,42 +1,37 @@
-import type { MaladyLayer, NightContext, PluginContext, PlayerRef } from '@ticktale/core';
+import type { EffectId, NightContext, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
+import { impaired, playerRef } from '../ability/ability.js';
 
 interface PoisonRecord {
-  readonly target: PlayerRef;
-  readonly layer: MaladyLayer;
+  readonly target: number;
+  readonly effectId: EffectId;
 }
 
-/** 目标与层 handle 一起记在按座位的插件状态里，解除全靠这份记录。 */
 function poisonRecord(ctx: PluginContext): PoisonRecord | undefined {
   return ctx.state.poison as PoisonRecord | undefined;
 }
 
-/**
- * 摘掉上一次的毒。`onDusk` 与 `onAbilityLost` 共用，要求幂等：
- * 层已经不在（重复解除、被净化）时 `releaseMalady` 本身就当没动。
- */
 async function releasePoison(ctx: PluginContext): Promise<void> {
   const record = poisonRecord(ctx);
   if (!record) return;
-  delete ctx.state.poison;
-  await ctx.releaseMalady(record.target, record.layer);
+  await ctx.update(draft => {
+    draft.effects.end(record.effectId);
+    delete draft.state.poison;
+  });
 }
 
-/**
- * 每个夜晚（含首夜）选一名玩家下毒：他在当晚和明天白天中毒。
- *
- * 目标可以是任何人，死人也算 —— 角色文本不做存活限制。时效不归 core 管：
- * 这层毒活到下一次入夜，由本插件在 `onDusk` 摘掉；能力失效（死亡或换角色）
- * 时在 `onAbilityLost` 里收尾。按 core 的清理契约，投毒者一死，这层毒就
- * 立即结束，不会带着"施加者已死"继续生效到明天白天。
- */
 async function poison(ctx: NightContext): Promise<void> {
   const target = await ctx.choose.player({
     prompt: '投毒者：选择一名玩家，他在今晚和明天白天中毒',
-    candidates: ctx.players,
+    candidates: ctx.players.map(playerRef),
   });
-  const layer = await ctx.applyMalady(target);
-  ctx.state.poison = { target, layer } satisfies PoisonRecord;
+  if (impaired(ctx)) return;
+  await ctx.update(draft => {
+    const previous = draft.state.poison as PoisonRecord | undefined;
+    if (previous) draft.effects.end(previous.effectId);
+    const effectId = draft.effects.create({ target, kind: 'poisoned', key: 'poisoner-poison' });
+    draft.state.poison = { target: target.seat, effectId } satisfies PoisonRecord;
+  });
 }
 
 export const poisoner = defineCharacter('poisoner', '投毒者', {
@@ -46,11 +41,21 @@ export const poisoner = defineCharacter('poisoner', '投毒者', {
   hooks: {
     onFirstNight: poison,
     onNight: poison,
-    onDusk: async (ctx) => {
-      await releasePoison(ctx);
-    },
-    onAbilityLost: async (ctx) => {
-      await releasePoison(ctx);
+    onDusk: releasePoison,
+    onAbilityLost: releasePoison,
+    onStatusChanged: async (ctx, event) => {
+      const record = poisonRecord(ctx);
+      // Self-poison is an anchor: suspending it would cause recovery/poison oscillation.
+      if (!record || event.player.seat !== ctx.self.seat || record.target === ctx.self.seat) return;
+      const effect = ctx.effects.get(record.effectId);
+      if (!effect || effect.state === 'ended') return;
+      const suspended = effect.suspensions.some(reason =>
+        reason.by === ctx.ability.instanceId && reason.reason === 'source-impaired');
+      if (impaired(ctx) === suspended) return;
+      await ctx.update(draft => {
+        if (impaired(ctx)) draft.effects.suspend(record.effectId, { reason: 'source-impaired' });
+        else draft.effects.resume(record.effectId, { reason: 'source-impaired' });
+      });
     },
   },
 });

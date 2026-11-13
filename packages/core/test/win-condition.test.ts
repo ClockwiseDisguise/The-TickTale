@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMalady } from '../src/domain/status.js';
+import { impair } from './effect-fixture.js';
 import type { GameState } from '../src/domain/game-state.js';
 import type { Player } from '../src/domain/player.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
@@ -219,9 +219,9 @@ describe('evaluateWinCondition', () => {
     expect(built).toEqual([1]);
   });
 
-  it('skips a drunken or poisoned owner without building a context', async () => {
+  it('delegates an impaired owner’s win behavior to its trusted plugin', async () => {
     const poisoned = testPlayer(1, { role: 'saint' });
-    applyMalady(poisoned, { applierSeat: null, applierAlignment: 'evil' });
+    impair(poisoned, 'poisoned');
     const state = testState('day', 1, [poisoned, testPlayer(2), testPlayer(3)]);
     const { run, built } = harness(state, [
       plugin('saint', {
@@ -230,9 +230,9 @@ describe('evaluateWinCondition', () => {
     ]);
     await expect(run('execution', null)).resolves.toEqual({
       deferred: false,
-      verdict: null,
+      verdict: { winner: 'evil', reason: 'saint-executed' },
     });
-    expect(built).toEqual([]);
+    expect(built).toEqual([1]);
   });
 
   it('skips seats whose role is not registered', async () => {

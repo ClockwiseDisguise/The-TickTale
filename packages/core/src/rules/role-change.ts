@@ -4,7 +4,7 @@ import type { Player } from '../domain/player.js';
 import type { RoleId } from '../domain/role.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
-import { applyStatusModifiers } from '../status/apply-status-modifiers.js';
+import { advanceAbilityInstance } from '../status/effect-runtime.js';
 
 /** 对没人坐的座位换角色时抛出。 */
 export class RoleChangeError extends Error {
@@ -23,8 +23,7 @@ export interface RoleChangeDeps {
    * 拿到自己的角色与按座位一份的插件状态（Architecture.md §11-2，换角沿用
    * 同一个容器）。
    *
-   * 只负责拼装；状态修饰层（Architecture.md §7）由本模块在交给钩子之前
-   * 统一套上，构建器不必也不应自己包装。
+   * 交付真实上下文；保留旧能力 identity，让失效钩子按来源结束旧效果。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
 }
@@ -75,11 +74,12 @@ export async function changePlayerRole(
   const lost = deps.registry.get(previousRole)?.hooks.onAbilityLost;
   if (lost) {
     await lost(
-      applyStatusModifiers(await deps.buildContext(player), player),
+      await deps.buildContext(player),
       { reason: 'roleChange' },
     );
   }
 
   player.role = nextRole;
+  advanceAbilityInstance(player);
   options.onRoleChanged?.(player.seat, previousRole, nextRole);
 }

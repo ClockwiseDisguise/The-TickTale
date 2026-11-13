@@ -1,3 +1,5 @@
+import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
+import { memorySnapshot, memoryUpdate } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import type {
   DeathEvent,
@@ -28,20 +30,20 @@ function makeHarness(selfSeat: number, players: readonly PlayerSpec[]): Harness 
   const bySeat = new Map(players.map((player) => [player.seat, player]));
 
   const ctx = {
-    self: {
+    ability: fixtureAbility('undertaker'),
+    self: fixturePlayer({
+      status: { alive: true, drunk: false, poisoned: false },
       seat: selfSeat,
       alive: true,
       role: 'undertaker',
       team: 'townsfolk',
       alignment: 'good',
-    },
-    players: players.map((player) => ({
-      seat: player.seat,
-      alive: player.alive ?? true,
-    })),
-    state,
-    query: {
-      perceive: async (target: PlayerRef) => {
+    }),
+    players: players.map(player => fixturePlayer(player)),
+    get state() { return memorySnapshot(state); },
+    update: memoryUpdate(state),
+    registration: {
+      identity: async (target: PlayerRef) => {
         const spec = bySeat.get(target.seat);
         if (!spec) throw new Error(`no player at seat ${target.seat}`);
         const team = spec.team ?? 'townsfolk';
@@ -124,15 +126,15 @@ describe('送葬者', () => {
   it('黎明与能力失效都会清掉尚未消费的记录', async () => {
     const harness = makeHarness(1, [{ seat: 1 }, { seat: 2, alive: false }]);
 
-    harness.state.undertaker = { seat: 2 };
+    await harness.ctx.update(draft => { draft.state.undertaker = { seat: 2 }; });
     await undertaker.hooks.onDawn!(harness.ctx, {});
     expect(harness.state.undertaker).toBeUndefined();
 
-    harness.state.undertaker = { seat: 2 };
+    await harness.ctx.update(draft => { draft.state.undertaker = { seat: 2 }; });
     await undertaker.hooks.onAbilityLost!(harness.ctx, { reason: 'death' });
     expect(harness.state.undertaker).toBeUndefined();
 
-    harness.state.undertaker = { seat: 2 };
+    await harness.ctx.update(draft => { draft.state.undertaker = { seat: 2 }; });
     await undertaker.hooks.onAbilityLost!(harness.ctx, { reason: 'roleChange' });
     expect(harness.state.undertaker).toBeUndefined();
   });

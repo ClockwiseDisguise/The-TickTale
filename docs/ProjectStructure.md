@@ -73,15 +73,16 @@ packages/core/
 │  │  ├─ phase-machine.ts          # 阶段迁移与不变量（已落地）：enterDayPhase / enterNightPhase 校验合法位置并推进 phase + dayNumber、清空 dayState；入夜前要求处决已结算且 dayEnded；不跑结算 / 钩子 / 日志
 │  │  ├─ command.ts                # 命令面（已落地）：八条写命令的操作者 + 载荷联合、终局 / 权限 / 阶段与白天收尾 / 座位引用校验；dispatch 在 game-engine
 │  │  ├─ game-options.ts           # 开局设置（已落地）：GameOptions / StartGameRequest / 初始阵营默认值；座位可显式覆盖阵营
-│  │  └─ context.ts                # 生产版 PluginContext 工厂（Architecture.md §9「引擎接线」）：choose / storyteller / learn / kill / revive / changeRole / query / log / 病操作 / 稳定决策 id / 按座位 PluginState
+│  │  └─ context.ts                # 生产版 PluginContext 工厂（Architecture.md §9「引擎接线」）：choose / storyteller / learn / kill / revive / changeRole / registration / log / 效果事务 / 稳定决策 id / 按座位只读 state
 │  │
 │  ├─ domain/
 │  │  ├─ ids.ts                    # 品牌类型 AccountId / RoomId / GameId；局内身份即座位号（不设 PlayerId），AccountId 为跨包共享词汇，映射在大厅
 │  │  ├─ game-state.ts             # 权威状态（仅服务端持有）
 │  │  ├─ player.ts
+│  │  ├─ player-ref.ts             # 最小公开/操作引用 PlayerRef { seat, alive }，不携带真实身份
 │  │  ├─ role.ts
 │  │  ├─ alignment.ts
-│  │  ├─ status.ts                 # 醉酒/中毒统一层数模型（标签=施加者阵营快照；失效由施加方插件自管，不存时机）+ 状态查询视图与纯函数助手；死亡真值在 Player.alive
+│  │  ├─ status.ts                 # 必需的 StatusState.effects；仅显式 kind 的 active 效果贡献真实醉毒，死亡真值在 Player.alive
 │  │  ├─ phase.ts
 │  │  ├─ death.ts
 │  │  └─ errors.ts
@@ -89,9 +90,9 @@ packages/core/
 │  ├─ plugin/                      # 角色插件机制
 │  │  ├─ character-plugin.ts       # CharacterPlugin 接口
 │  │  ├─ hooks.ts                  # SetupTrigger（发牌）、NightAction、DeathTrigger、AbilityLostTrigger、DayListener 等
-│  │  ├─ plugin-context.ts         # ctx：learn / log / choose / kill / revive / night / state
+│  │  ├─ plugin-context.ts         # ctx：真实 self/players、registration、scriptRoles、learn / choose / kill / night；state 为 DeepReadonly 分离快照，写入经 update
 │  │  ├─ plugin-registry.ts        # 注册表，按 id / 阵营 / 行动值查找
-│  │  ├─ plugin-state.ts           # 按座位持久的角色私有状态（换角色沿用，见 Architecture.md §11-2）
+│  │  ├─ plugin-state.ts           # 按座位保留的角色私有记账及 DeepReadonly 类型（换角色沿用，所有写入经 update）
 │  │  └─ contract.ts               # 插件声明的运行时校验
 │  │
 │  ├─ night/                       # 对应 Architecture.md 第 4 节
@@ -115,7 +116,7 @@ packages/core/
 │  │  ├─ death-resolver.ts         # submit 入口：五阶段调度、连锁递归（frame 栈识别嵌套）
 │  │  ├─ death-intent.ts
 │  │  ├─ death-outcome.ts
-│  │  ├─ death-errors.ts           # DeathPipelineError（叶子模块，状态修饰层复用而不成环）
+│  │  ├─ death-errors.ts           # DeathPipelineError（独立叶子模块）
 │  │  └─ stages/
 │  │     ├─ collect-prevention.ts  # 阶段 1：收集阻止修饰（存活玩家的 deathImmunity，快照询问）
 │  │     ├─ arbitrate.ts           # 阶段 2：仲裁与穿透（pierce 使阻止无效，询问照常）
@@ -128,20 +129,17 @@ packages/core/
 │  │  └─ revival-actions.ts        # 插件面 revive：按座位读权威记录、落实翻面、记 revival 日志、onRevived 回调（夜晚接 awaken）
 │  │
 │  ├─ status/                      # 对应 Architecture.md 第 7 节
-│  │  ├─ status-resolver.ts        # query.status 解析（onStatusQuery 应答，缺省透传）+ query.trueStatus 真值直通；给自己看不设通道
-│  │  ├─ malady-actions.ts         # 插件面病操作：createMaladyActions 拼 applyMalady / releaseMalady（越权抛 MaladyReleaseError）/ purify
-│  │  └─ apply-status-modifiers.ts # 状态修饰层：learn 换假信息（generatePlausibleLie + 门槛）、query.status 换假答案、kill/revive 静默失效（反馈与成功一致）
+│  │  ├─ status-effects.ts         # EffectId / AbilityInstanceId / 来源、暂停原因、事务草稿
+│  │  └─ effect-runtime.ts         # 真实效果生命周期、原子 state/effects 提交、确定性状态通知与循环保护
 │  │
-│  ├─ perception/                  # 对应 Architecture.md 第 8 节
-│  │  ├─ player-ref.ts             # 不含 role/alignment 的玩家引用
-│  │  ├─ query-context.ts          # perceive / truePerceive / status / trueStatus / candidates
-│  │  ├─ perceive-resolver.ts      # query.perceive / truePerceive 解析（onPerceiveQuery 应答、结算内缓存、真相直通）
-│  │  └─ registration-log.ts       # 裁定结果写入事件日志（规划中）
+│  ├─ registration/                # 对应 Architecture.md 第 8 节；显式游戏登记，不是保密层
+│  │  ├─ registration-context.ts  # RegistrationContext.identity/status/candidates、RegisteredIdentity 与候选约束
+│  │  ├─ identity-registration.ts # createIdentityRegistrationResolver：onIdentityRegistration、权威版本内裁定一致性缓存
+│  │  └─ status-registration.ts   # createStatusRegistrationResolver：onStatusRegistration；真实状态直接从 self/players 读取
 │  │
-│  ├─ storyteller/                 # 对应 Architecture.md 第 9 节：只有决策点类型与 schema，不含任何实现
-│  │  ├─ decision-point.ts         # 需要说书人裁定的决策点结构
-│  │  ├─ questions.ts              # 问题与答案的 Zod schema
-│  │  └─ fake-info.ts              # 假信息门槛 validateFakeInfo（learn）与假状态值门槛 fakeStatusSchema（status 查询）
+│  ├─ storyteller/                 # 通用问题契约与可传输表单形状，不定义角色的信息真假策略
+│  │  ├─ decision-point.ts        # 通用问题、答案、schema 接口与表单 DTO 形状
+│  │  └─ questions.ts             # 通用问题与答案的 schema
 │  │
 │  ├─ rules/
 │  │  ├─ setup.ts                  # 保留 validateSetup / assertValidSetup 与配比查询 API；公开严格入口；结构入口校验剧本范围
@@ -174,12 +172,12 @@ packages/core/
 │  │  ├─ random-source.ts          # 可播种 RNG，用于复现和测试
 │  │  ├─ decision-gateway.ts       # 挂起/恢复玩家与说书人决策；答案按 decisionId 旁路注入，不经命令队列
 │  │  ├─ id-generator.ts           # 生成 GameId / RoomId；局内身份是座位号无需生成，账号 id 归 accounts
-│  │  └─ storyteller.ts            # Storyteller 接口的唯一定义处：decide() / generatePlausibleLie(PlausibleLieRequest)
+│  │  └─ storyteller.ts            # 通用 Storyteller 端口的唯一定义处：decide(question)
 │  │
 │  └─ testing/                     # 经 @ticktale/core/testing 子路径导出，供其他包的测试使用
 │     ├─ mock-context.ts
 │     ├─ stub-id-generator.ts      # 确定性 IdGenerator 替身（g1/room1 递增）
-│     ├─ stub-storyteller.ts       # 脚本化说书人替身：decide / generatePlausibleLie 按脚本应答、记录问题
+│     ├─ stub-storyteller.ts       # 脚本化说书人替身：decide 按脚本应答、记录问题
 │     ├─ stub-decision-gateway.ts  # 脚本化网关替身：open() 不挂起、按脚本过门槛即 resolve
 │     ├─ scenario-builder.ts
 │     └─ rule-cases/               # 刺客 vs 士兵、镇长代死等经典判例
@@ -199,8 +197,9 @@ packages/core/
    ├─ decision-gateway.test.ts    # 挂起 / 门槛打回 / 旁路注入 / 放弃 / 封网关 / 自带 decisionId
    ├─ game-log.test.ts            # 追加单测：seq 单调、day/phase 快照、封卷
    ├─ log-view.test.ts            # 过滤矩阵：说书人 / 玩家 / 旁观者两态 / 封卷 / afterSeq
-   ├─ status-modifier.test.ts       # 包装条件、learn 假信息门槛、静默失效形状、假状态答案、透传边界
-   ├─ fake-info.test.ts             # 假信息 / 假状态值门槛的接受与拒绝矩阵
+   ├─ trusted-effects.test.ts       # 真实上下文、效果身份/重叠/暂停/终态、原子更新、通知时序/循环、模拟来源及候选投影
+   ├─ night-resolution.test.ts      # 同槽独立结算、压夜醒保结算、真实操作、角色/生死/incarnation 失效
+   ├─ malady-enforcement.test.ts    # 宿主真实操作与角色清理责任
    ├─ testing-stubs.test.ts         # 说书人与网关测试替身的脚本消费行为
    ├─ setup.test.ts                 # 开局校验：基础表 / 设置调整 / 额外角色 / 座位与角色来源 / 配比不符
    ├─ game-options.test.ts          # 初始阵营默认值 / 显式覆盖不校验一致性 / 请求可直接过开局校验
@@ -213,7 +212,7 @@ packages/core/
 
 关键约束：`core` 可以依赖 Zod 来描述说书人问题的 schema，但不能依赖任何其他 workspace 包。
 
-醉酒/中毒不再拆 `poisoned.ts` / `drunk.ts` 两份：两者是同一层数模型，唯一区别（施加者阵营）由 `domain/status.ts` 的派生规则承载（Architecture.md §7"状态的定义与查询"）。
+醉酒/中毒共享效果运行时，但 kind 显式记录为 drunk 或 poisoned，不由来源阵营推断。每个效果具有稳定 ID、来源能力 incarnation、独立暂停原因与 ended 终态；domain/status.ts 只推导实际状态。不保留病层或按施加者阵营推断种类的替代入口（Architecture.md §7）。
 
 ## 4. `packages/characters` 与 `packages/game-scripts`
 
@@ -221,25 +220,34 @@ packages/core/
 packages/characters/
 ├─ src/
 │  ├─ index.ts
-│  ├─ registry.ts                  # 官方角色静态注册表（当前：洗衣妇 / 图书管理员 / 调查员 / 厨师 / 共情者 / 占卜师 / 送葬者 / 僧侣 / 守鸦人 / 士兵 / 酒鬼 / 管家 / 圣徒 / 男爵 / 投毒者 / 小恶魔）
+│  ├─ registry.ts                  # 官方角色静态注册表（当前：洗衣妇 / 图书管理员 / 调查员 / 厨师 / 共情者 / 占卜师 / 送葬者 / 僧侣 / 守鸦人 / 士兵 / 酒鬼 / 管家 / 圣徒 / 男爵 / 投毒者 / 小恶魔 / 普卡）
 │  ├─ define-character.ts          # 角色声明入口：行动值由插件声明、定义时过契约校验、登记 id↔中文名目录
-│  ├─ first-night-info.ts          # 首夜"两名玩家与一个角色"共用流程（洗衣妇 / 图书管理员 / 调查员）
+│  ├─ validation/                 # 角色侧信息答案校验（core 不定义这种信息策略）
+│  │  ├─ fake-info.ts             # 假信息载荷校验
+│  │  └─ pair-information.ts      # 两人/角色组合答案 schema，按表单限定候选
+│  ├─ ability/                    # 角色共用的能力流程与信息策略
+│  │  ├─ ability.ts              # impaired、公开 playerRef、learnInformation 的清醒/失效信息问题与策略
+│  │  └─ first-night-info.ts      # 首夜"两名玩家与一个角色"共用流程（洗衣妇 / 图书管理员 / 调查员）
 │  ├─ setup-modifiers.ts           # 已写明的 14 个角色设置声明，独立于尚未实现的完整角色技能
 │  ├─ townsfolk/                   # 已落地：washerwoman.ts / librarian.ts / investigator.ts / chef.ts（首夜数相邻邪恶对）/ empath.ts / fortune-teller.ts / undertaker.ts（记录处决并报登记角色）/ monk.ts（每夜护一人，只挡恶魔能力）/ ravenkeeper.ts（夜里死亡时得知一人角色）/ soldier.ts（恶魔能力免疫）
 │  ├─ outsiders/                   # 已落地：drunk.ts（发牌时挑伪装镇民并送达身份；首夜施加永久醉酒；onNightSchedule 每夜按伪装角色的行动值补插行动）/ butler.ts（每夜选主人，计票结算时主人没投则自己的票记 0）/ saint.ts（死于处决时阵营落败）
-│  ├─ minions/                     # 已落地：poisoner.ts（每夜选人中毒，onDusk / onAbilityLost 摘层）/ baron.ts（只声明 +2 外来者配比）
-│  ├─ demons/                      # 已落地：imp.ts（其他夜晚选人击杀；自杀时由说书人挑存活爪牙 ctx.changeRole 接任）
+│  ├─ minions/                     # 已落地：poisoner.ts（创建真实毒效果，onDusk / onAbilityLost 按 ID 结束）/ baron.ts（只声明 +2 外来者配比）
+│  ├─ demons/
+│  │  ├─ first-night.ts             # 恶魔首夜互认与伪装知识，共用真实 tell 出口
+│  │  ├─ imp.ts                     # 其他夜晚选人击杀；自杀接任
+│  │  └─ pukka.ts                   # 首夜14补插互认，112选择施毒；其余夜158选择后结算旧毒
 │  ├─ travelers/
 │  └─ fabled/
 ├─ scripts/
 │  └─ play.ts                      # 本地 CLI/REPL：交互式选人数与逐座角色（经 validateSetup 校验），说书人以命令作答、check 校验信息
 └─ test/
    ├─ character-contract.test.ts   # id 唯一、钩子合法、行动值合法
-   ├─ first-night-info.test.ts     # 共用流程的单元测试（候选 / 裁定 / 登记角色 / 顺序随机 / 缺席载荷）
+   ├─ first-night-info.test.ts     # 共用流程的单元测试（候选 / 整体组合裁定 / 登记角色 / 缺席载荷）
    ├─ first-night-roles.test.ts    # 三个角色接真实夜晚管线与决策网关的集成测试
    ├─ empath.test.ts               # 共情者：存活邻居计算（跳过死者、绕过座位环）与信息形状
    ├─ fortune-teller.test.ts       # 占卜师：选人、是否含恶魔与干扰项
-   ├─ night-roles.test.ts          # 投毒者的下毒 / 摘层 / 失效清理与按座位状态；小恶魔的击杀动作与自杀接任
+   ├─ pukka.test.ts                # 真实效果/死亡/夜晚集成：暂停恢复、延迟结算、压夜醒、清旧毒、重复目标与自毒
+   ├─ night-roles.test.ts          # 投毒者的下毒 / 结束效果 / 失效清理与按座位状态；小恶魔的击杀动作与自杀接任
    ├─ chef.test.ts                 # 厨师：相邻邪恶对计数（含座位环回绕）、登记阵营与首夜载荷
    ├─ undertaker.test.ts           # 送葬者：只记录处决死亡、次日夜间报登记角色、无记录时告知缺席
    ├─ ravenkeeper.test.ts          # 守鸦人：只在夜死时唤醒、候选含全场、读登记角色、白天不触发
@@ -248,7 +256,7 @@ packages/characters/
    ├─ butler.test.ts               # 管家：每夜选主人、候选排除自己、投票结算按主人缺席记 0
    ├─ soldier.test.ts              # 士兵：只挡自己身上的恶魔能力；接真实死亡管道验证夜杀免疫、处决照常
    ├─ saint.test.ts                # 圣徒：只认处决标签；接真实引擎验证处决落败与夜杀不误判
-   ├─ drunk.test.ts                # 发牌身份送达 / 永久醉酒（死亡不摘、换角色才摘）/ 每夜补插伪装行动 + 接真实管线的两夜与复活后假信息
+   ├─ drunk.test.ts                # 发牌身份送达 / 永久醉酒（死亡保留、换角结束；重获酒鬼后恢复）/ ability.instanceId 拒绝旧计划，排期不写记账 / 每夜补插伪装行动 + 接真实管线的两夜与复活后假信息
    ├─ drunk-death.test.ts          # 酒鬼把 onDeath / onOtherDeath 转给伪装角色：死亡唤醒可见、信息仍是假话
    ├─ minimal-game.test.ts         # 5 人局整轮：中毒假信息 → 入夜解毒 → 夜杀 → 处决恶魔获胜；恶魔中毒击杀失效；自杀接任后善良不因恶魔全灭获胜
    ├─ setup-modifiers.test.ts      # 用真实角色设置声明接入 core，逐角色验证配置语义
@@ -865,7 +873,7 @@ main 推送（合并后）：
 | 夜晚中间件管线 | `core/night` |
 | 白天事件总线 | `core/day` |
 | 死亡结算管道 | `core/death` |
-| 状态修饰层（醉酒/中毒） | `core/status` |
+| 真实状态效果、原子更新与通知；角色自行实现醉毒 | `core/status` + `characters` |
 | 感知与登记层 | `core/perception` + 说书人决策 |
 | 说书人决策点 | `core/storyteller` + `packages/storyteller` |
 | 行动顺序表 | `docs/CharacterSkills.md`「行动顺序」表 ↔ 插件声明（`characters` 镜像测试） |
@@ -929,3 +937,11 @@ main 推送（合并后）：
 - 记录被窗口裁剪后，若同一 `gameId` 再次调用 `record`，引用与累计计数会重新写入；正常终局只回调一次，当前接受这一边界。
 - 收藏只能作用于账号仍保留的引用；记录已滑出窗口且未被收藏时无法再收藏。
 - 个人主页前端仍未接入最近对局与收藏按钮；完整历史分页、详情与复盘不在当前能力内。
+
+### 2026-11-12 可信角色与跨夜效果
+
+core 不再对插件上下文施加醉毒拦截。self/players 提供实时真实快照，registration 显式请求登记语义，玩家候选和信息仍须按出口重建。effects 记录稳定 ID、显式 drunk/poisoned、来源能力 incarnation、独立暂停原因与 ended 终态；ctx.update 同步编辑私有 state 与效果，效果事务提交后有序通知 onStatusChanged；这不是生死通用事件，死亡/能力失效仍走 onDeath / onAbilityLost。嵌套反应事务立即提交、通知等当前钩子返回，最外层 update 等待反应排空。
+
+night.suppressWake 保留同槽 onNightResolve，夜醒之后重读生死、角色与 incarnation；插入动作保持插入者身份。ctx.simulate(role, statePath) 绑定模拟角色的元数据、效果来源与独立嵌套记账；酒鬼显式运行 simulated 能力，普卡以真实毒效果实现跨夜暂停、恢复与结算，详见 Architecture.md §4 / §7。
+
+角色目录由 apps/server/src/roles.ts 合并 troubleBrewingCatalogue 与已注册的镇民、外来者、爪牙和恶魔角色；非 TB 注册角色（如普卡）通过 characterName 获得显示名，未登记中文名时退回 id。目录启用状态取 registry.has，不把未实现的官方角色自动标为可用。

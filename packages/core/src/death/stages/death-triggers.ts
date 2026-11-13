@@ -2,7 +2,6 @@ import { alivePlayers } from '../../domain/game-state.js';
 import type { GameState } from '../../domain/game-state.js';
 import type { Player } from '../../domain/player.js';
 import type { AbilityLostEvent, DeathEvent } from '../../plugin/hooks.js';
-import { applyStatusModifiers } from '../../status/apply-status-modifiers.js';
 import type { DeathIntent } from '../death-intent.js';
 import type { DeathResolverDeps } from '../death-resolver.js';
 
@@ -23,10 +22,8 @@ import type { DeathResolverDeps } from '../death-resolver.js';
  * `alive: false`. Hooks submit chain deaths through `ctx.kill`, which re-enters
  * the pipeline; the snapshot's membership does not change mid-loop.
  *
- * 钩子拿到的上下文先过状态修饰层（Architecture.md §7）：醉/毒的拥有者照常
- * 收到死亡通知与能力失效通知，但 `learn` 说假话、`kill` / `revive` 等效果
- * 静默失效 —— 能力没生效，玩家仍以为它生效了。清理用的
- * `releaseMalady` / `log` 是记账，照常生效。
+ * 钩子交付真实上下文；可信插件决定醉毒或模拟模式下的选择、信息与效果。
+ * 能力失效仍分发，以便插件按原 source identity 结束自己的持续效果。
  */
 export async function runDeathTriggers(
   state: GameState,
@@ -43,13 +40,13 @@ export async function runDeathTriggers(
 
   const own = deps.registry.get(target.role)?.hooks;
   if (own?.onDeath) {
-    await own.onDeath(applyStatusModifiers(await deps.buildContext(target), target), event);
+    await own.onDeath(await deps.buildContext(target), event);
   }
 
   if (own?.onAbilityLost) {
     const lost: AbilityLostEvent = { reason: 'death' };
     await own.onAbilityLost(
-      applyStatusModifiers(await deps.buildContext(target), target),
+      await deps.buildContext(target),
       lost,
     );
   }
@@ -60,6 +57,6 @@ export async function runDeathTriggers(
     if (!listener) {
       continue;
     }
-    await listener(applyStatusModifiers(await deps.buildContext(other), other), event);
+    await listener(await deps.buildContext(other), event);
   }
 }

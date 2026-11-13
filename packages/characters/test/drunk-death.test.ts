@@ -1,3 +1,5 @@
+import { learnInformation } from '../src/ability/ability.js';
+import { statusOf } from '@ticktale/core';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createGameEngine,
@@ -33,10 +35,10 @@ vi.mock('../src/townsfolk/empath.js', async (importOriginal) => {
         onFirstNight: async () => {},
         onNight: async () => {},
         onDeath: async (ctx: PluginContext) => {
-          await ctx.learn({ type: 'evilNeighborCount', count: 99 });
+          await learnInformation(ctx, { type: 'evilNeighborCount', count: 99 });
         },
         onOtherDeath: async (ctx: PluginContext) => {
-          await ctx.learn({ type: 'evilNeighborCount', count: 98 });
+          await learnInformation(ctx, { type: 'evilNeighborCount', count: 98 });
         },
       },
     },
@@ -132,15 +134,13 @@ describe('酒鬼的死亡事件委托', () => {
     await enterSecondNight(engine);
 
     // 伪装角色的 onDeath 确实跑了（99 是它想说出的真相），
-    // 但状态修饰层把它换成了说书人的假数字。
+    // 伪装插件显式选择说书人的假数字。
     expect(learnsAt(engine, 4)).toEqual([fake]);
 
     const drunkSeat = engine.state.players.find((player) => player.seat === 4)!;
     expect(drunkSeat.role).toBe('drunk');
     // 酒鬼永远醉：死亡不解除醉酒，复活后伪装行动才会继续被换成假话。
-    expect(drunkSeat.status.layers).toEqual([
-      { applierSeat: 4, applierAlignment: 'good' },
-    ]);
+    expect(statusOf(drunkSeat).drunk).toBe(true);
   });
 
   it('其他玩家夜晚死亡时同样委托 onOtherDeath，信息仍是假的', async () => {
@@ -158,8 +158,6 @@ describe('酒鬼的死亡事件委托', () => {
 
     const drunkSeat = engine.state.players.find((player) => player.seat === 4)!;
     expect(drunkSeat.alive).toBe(true);
-    expect(drunkSeat.status.layers).toEqual([
-      { applierSeat: 4, applierAlignment: 'good' },
-    ]);
+    expect(statusOf(drunkSeat).drunk).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState, NominationRecord } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
-import type { PlayerRef } from '../perception/player-ref.js';
+import type { PlayerRef } from '../domain/player-ref.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 import type { DayBus } from './day-bus.js';
 import { runVoting } from './voting.js';

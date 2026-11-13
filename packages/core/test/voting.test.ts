@@ -1,3 +1,4 @@
+import { effectStatus } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import { runVoting } from '../src/day/voting.js';
 import type { VoteOutcome } from '../src/day/voting.js';
@@ -403,11 +404,11 @@ describe('pointer voting', () => {
     });
   });
 
-  it('does not ask a drunk or poisoned owner to settle votes', async () => {
+  it('lets an impaired trusted plugin decide how to settle votes', async () => {
     const state = testState('day', 1, [
       testPlayer(1, {
         role: 'legion',
-        status: { layers: [{ applierSeat: null, applierAlignment: 'good' }] },
+        status: effectStatus('drunk'),
       }),
       testPlayer(2),
       testPlayer(3),
@@ -432,8 +433,8 @@ describe('pointer voting', () => {
     const pending = await waitForDecisions(kit.gateway, 4);
     castVotes(kit.gateway, pending, [4, 1, 2]);
 
-    await expect(result).resolves.toMatchObject({ votes: 3, result: 'passed', invalidated: false });
-    expect(asked).toBe(0);
+    await expect(result).resolves.toMatchObject({ votes: 0, result: 'rejected', invalidated: true });
+    expect(asked).toBe(1);
   });
 
   it('does not ask a dead owner to settle votes', async () => {

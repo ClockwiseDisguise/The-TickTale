@@ -28,7 +28,7 @@ AI 说书人负责“局内裁决和节奏推进”，不负责大厅配置与�
 
 | 位置 | 现状 |
 | --- | --- |
-| `packages/core/src/ports/storyteller.ts` | `Storyteller` 接口：`decide` + `generatePlausibleLie` |
+| `packages/core/src/ports/storyteller.ts` | 通用 `Storyteller.decide(question)`；角色侧信息助手构造真假信息问题 |
 | `packages/storyteller/src/scripted/scripted-storyteller.ts` | 脚本 provider，可作为 LLM provider 的实现范本 |
 | `apps/server/src/application/services/storyteller-bridge.ts` | 把挂起决策转给 provider；`freeform` 做预检后交回网关再校验 |
 | `packages/room/src/storyteller-control.ts` | 自动/人工切换、控制权版本、`idle` / `waiting` / `failed` |

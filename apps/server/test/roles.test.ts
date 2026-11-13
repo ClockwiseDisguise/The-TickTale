@@ -5,6 +5,7 @@ import { roleCatalogue, standardScript } from '../src/roles.js';
 it('exposes every implemented role under the same canonical ID used by setup and runtime', () => {
   const registry = createOfficialRegistry();
   const catalogue = roleCatalogue(registry);
+  expect(catalogue.find(role => role.id === 'pukka')).toMatchObject({ name: '普卡', enabled: true, team: 'demon' });
   for (const role of registry.all()) {
     expect(catalogue.find(candidate => candidate.id === role.id)).toMatchObject({ enabled: true, team: role.team });
     expect(standardScript(registry).roles).toContain(role.id);

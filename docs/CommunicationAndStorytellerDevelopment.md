@@ -128,7 +128,7 @@ const request: ClientRequest = {
 
 - `DecisionGateway.pending()` 是唯一待决策事实来源；桥只关联原 decisionId，不再建一份权威队列。
 - `onOpened` 同步登记并安排异步任务，不在挂点里等待模型；桥必须捕获异常并公布可接管状态。
-- core 生成的假信息 freeform 问题直接交给 `decide`，不能再次调用 `generatePlausibleLie` 重开问题。
+- characters 信息助手构造的 freeform 信息问题通过通用 `decide` 处理；桥只回答原问题，不重开另一条信息裁定。
 - 领域问题可能含函数、schema 与参考真相；发送浏览器或模型前提取必要的只读数据，禁止序列化整个引擎对象。
 - 外部答案先做结构/候选校验，再转换成领域答案，经当前控制权检查后交回原网关作最终校验。不能用随机答案掩盖失败。
 - 模型调用取消不等于放弃引擎决策。接管时保留问题，由控制权版本拒绝迟到结果。

@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import type { DecisionId } from '../src/domain/ids.js';
 import { DecisionGatewayError } from '../src/ports/decision-gateway.js';
-import { fakeStatusSchema } from '../src/storyteller/fake-info.js';
+const numberSchema = { parse(value: unknown): number { if (typeof value !== 'number') throw new Error('number required'); return value; } };
 import { createStubDecisionGateway } from '../src/testing/stub-decision-gateway.js';
 import { createStubStoryteller } from '../src/testing/stub-storyteller.js';
 
 describe('stub storyteller', () => {
   it('answers freeform questions through the question schema, like the engine wiring', async () => {
     const storyteller = createStubStoryteller({
-      answers: [{ alive: true, drunk: false, poisoned: false }],
+      answers: [42],
     });
 
     const answer = await storyteller.decide({
       type: 'freeform',
       prompt: '编一条假状态',
-      schema: fakeStatusSchema,
+      schema: numberSchema,
     });
 
-    expect(answer).toEqual({ alive: true, drunk: false, poisoned: false });
+    expect(answer).toEqual(42);
   });
 
   it('returns scripted answers for typed questions verbatim, in FIFO order', async () => {
@@ -31,31 +31,7 @@ describe('stub storyteller', () => {
     expect(storyteller.decided).toEqual([question, question]);
   });
 
-  it('keeps decide answers and plausible lies on separate scripts', async () => {
-    const storyteller = createStubStoryteller({
-      answers: [{ alive: true, drunk: false, poisoned: false }],
-      lies: [{ type: 'empathCount', count: 2 }],
-    });
-
-    await storyteller.generatePlausibleLie({ seat: 3, truth: { type: 'empathCount', count: 0 } });
-    const answer = await storyteller.decide({
-      type: 'freeform',
-      prompt: '编一条假状态',
-      schema: fakeStatusSchema,
-    });
-
-    expect(storyteller.lieRequests).toEqual([{ seat: 3, truth: { type: 'empathCount', count: 0 } }]);
-    expect(answer).toEqual({ alive: true, drunk: false, poisoned: false });
-  });
-
   it('throws once a script runs dry', async () => {
-    const storyteller = createStubStoryteller({ lies: [{ type: 'ping' }] });
-
-    await storyteller.generatePlausibleLie({ seat: 3, truth: { type: 'ping' } });
-    await expect(
-      storyteller.generatePlausibleLie({ seat: 3, truth: { type: 'ping' } }),
-    ).rejects.toThrow('lie script is exhausted');
-
     const dry = createStubStoryteller();
     await expect(dry.decide({ type: 'chooseAlignment', prompt: '定个阵营' })).rejects.toThrow(
       'answer script is exhausted',
@@ -65,15 +41,15 @@ describe('stub storyteller', () => {
 
 describe('stub decision gateway', () => {
   it('resolves open() with the parsed scripted answer instead of suspending', async () => {
-    const gateway = createStubDecisionGateway([{ alive: true, drunk: false, poisoned: false }]);
+    const gateway = createStubDecisionGateway([42]);
 
     const answer = await gateway.open({
       kind: 'storyteller',
       question: { type: 'freeform', prompt: '编一条假状态' },
-      parse: fakeStatusSchema.parse,
+      parse: numberSchema.parse,
     });
 
-    expect(answer).toEqual({ alive: true, drunk: false, poisoned: false });
+    expect(answer).toEqual(42);
     expect(gateway.pending()).toEqual([]);
   });
 
@@ -84,7 +60,7 @@ describe('stub decision gateway', () => {
       gateway.open({
         kind: 'storyteller',
         question: { type: 'freeform', prompt: '编一条假状态' },
-        parse: fakeStatusSchema.parse,
+        parse: numberSchema.parse,
       }),
     ).toThrow(DecisionGatewayError);
   });

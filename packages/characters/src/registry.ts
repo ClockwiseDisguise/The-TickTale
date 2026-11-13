@@ -1,3 +1,4 @@
+import { pukka } from './demons/pukka.js';
 import {
   assertCharacterContracts,
   type CharacterPlugin,
@@ -77,6 +78,7 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   baron,
   poisoner,
   imp,
+  pukka,
 ]);
 
 /**

@@ -135,6 +135,16 @@ describe('validateCharacterContract', () => {
     expect(codes(validateCharacterContract(sailor))).toEqual([]);
   });
 
+  it('requires a night slot for resolve-only hooks and validates status observers', () => {
+    const resolver = { id: 'delayed', team: 'demon', hooks: { onNightResolve: async () => {} } };
+    expect(codes(validateCharacterContract(resolver))).toEqual(['unscheduled-hook']);
+    expect(validateCharacterContract({ ...resolver, firstNightOrder: 0 }).ok).toBe(true);
+    expect(validateCharacterContract({ ...resolver, order: 1 }).ok).toBe(true);
+    expect(codes(validateCharacterContract({ ...resolver, hooks: { onNightResolve: 'yes' } }))).toEqual(['invalid-hook']);
+    expect(validateCharacterContract({ ...resolver, hooks: { onStatusChanged: () => {} } }).ok).toBe(true);
+    expect(codes(validateCharacterContract({ ...resolver, hooks: { onStatusChanged: 'yes' } }))).toEqual(['invalid-hook']);
+  });
+
   it('accepts onAbilityLost without a night slot and rejects non-functions', () => {
     const cleaner: CharacterPlugin = {
       id: 'cleaner',
@@ -150,12 +160,12 @@ describe('validateCharacterContract', () => {
     expect(codes(bad)).toEqual(['invalid-hook']);
   });
 
-  it('accepts onPerceiveQuery without a night slot and rejects non-functions', () => {
+  it('accepts onIdentityRegistration without a night slot and rejects non-functions', () => {
     const recluse: CharacterPlugin = {
       id: 'recluse',
       team: 'outsider',
       hooks: {
-        onPerceiveQuery: async () => {
+        onIdentityRegistration: async () => {
           throw new Error('not used in the contract test');
         },
       },
@@ -164,7 +174,7 @@ describe('validateCharacterContract', () => {
 
     const bad = validateCharacterContract({
       ...recluse,
-      hooks: { onPerceiveQuery: 'yes' },
+      hooks: { onIdentityRegistration: 'yes' },
     });
     expect(codes(bad)).toEqual(['invalid-hook']);
   });

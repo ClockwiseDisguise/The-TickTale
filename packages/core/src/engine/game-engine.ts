@@ -358,7 +358,7 @@ function createInitialState(
         alignment: initialAlignment(plugin!.team, seat.alignment),
         alive: true,
         votes: UNLIMITED_VOTES,
-        status: { layers: [] },
+        status: { effects: [] },
       };
     });
 

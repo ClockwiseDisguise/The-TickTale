@@ -1,5 +1,5 @@
 import type { RoleId } from '../domain/role.js';
-import type { PlayerRef } from '../perception/player-ref.js';
+import type { PlayerRef } from '../domain/player-ref.js';
 import type { DeathIntent } from './death-intent.js';
 
 export interface PreventedDeath {

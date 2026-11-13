@@ -141,7 +141,7 @@ export function sealLog(log: GameLog): void;
 | 死亡宣布（黎明宣布夜死、处决即刻） | `deathAnnounced { seat }` | public | **已具备**：处决与连锁由 `day/execution.ts` 逐条落账；黎明、白天命令与终局收场由 `engine/game-loop.ts` 对齐公开生死时补齐 |
 | 复活公开宣布 | `revivalAnnounced { seat }` | public | **已具备**：`engine/game-loop.ts` 在黎明、白天命令与终局收场对齐公开生死时补发 |
 | 处决公告、入夜 / 天亮 | `execution { seat }` 及其余阶段条目 | public | **已具备**：处决公告走白天总线；入夜 / 天亮由 `engine/game-loop.ts` 在迁移完成后落 `dawn` / `dusk` 条目 |
-| 登记裁定（可选） | `registration { ... }` | storyteller | 随 `perception/perceive-resolver.ts` 落地 |
+| 登记裁定（可选） | `registration { ... }` | storyteller | 随 `registration/identity-registration.ts` 落地 |
 
 补充说明：
 
@@ -150,7 +150,7 @@ export function sealLog(log: GameLog): void;
 - **死亡双轨**。死亡落实时管道只写一条 storyteller 条目（带机制 tags，说书人实时可见）；玩家的公开"死亡记录"由**宣布动作**另写一条 public 条目——夜里死了人，天亮宣布才对玩家可见。这样"日志显示新死亡"不会把夜里的死讯提前漏给查日志的玩家，与《染·钟楼谜团》"黎明宣布死亡"的信息结构一致。
 - **公开生死投影**。`projectGameView` 按完整日志顺序折叠 `public/deathAnnounced`、`public/revivalAnnounced`，开局座位默认存活；私密 `death` / `revival` 不改变公开标记。公告载荷的座位必须存在，否则抛 `GameProjectionError`。宣布死亡/复活的宿主必须写对应公告，仅改变 `Player.alive` 不会更新公开视图。
 - **公开生死对齐**。`engine/game-loop.ts` 在黎明、白天改生死的命令（公开声明 / 说书人下刀）之后以及终局收场时，从完整日志重放两类公开公告（开局全活）并与真相比较，只补差；因此宣布责任集中在宿主循环，插件不自己宣布。终局必须先对齐再封卷 —— 封卷只放宽日志可见性，不会替投影补座位标记。
-- **`learn` 自动记录**。引擎在拼 `PluginContext` 时包一层 `learn`：每次送达都追加一条 player(self) 条目，载荷就是 `LearnQuery` 原样。理由："玩家查看自己的行动"最完整的形态包含"收到过什么"，而逐个角色的插件手动 `log` 一定会漏；上下文构建是唯一咽喉点，一处包装全场生效。与状态修饰层（Architecture.md §7）的交互天然正确：醉酒/中毒玩家的 `learn` 被装饰器替换后，**实际送达的假信息**才是被记录的那条——对局日志记录"玩家视角发生了什么"，真假对照的真值时间线归 history。
+- **`learn` 自动记录**。引擎在拼 `PluginContext` 时包一层 `learn`：每次送达都追加一条 player(self) 条目，载荷就是 `LearnQuery` 原样。理由："玩家查看自己的行动"最完整的形态包含"收到过什么"，而逐个角色的插件手动 `log` 一定会漏；上下文构建是唯一咽喉点，一处包装全场生效。可信角色与信息助手显式决定送达内容；醉毒或模拟能力下若生成假信息，真实 learn 仍只记录实际送达的那条。内部真实查询、效果 ID 与真实死亡结果不被伪造；真假对照时间线属于 history。
 
 ### 2.4 写入面（二）：插件的 `ctx.log`
 
@@ -177,7 +177,7 @@ interface PluginContext<TState extends PluginState = PluginState> {
 - `payload.type` 与引擎条目共用字符集 `^[a-z][A-Za-z0-9_-]{0,63}$`；不合规的 type 在 `appendLogEntry` 处抛 `LogEntryError`，不会悄悄产出整份投影都校验不过的日志。
 - 插件不能指定别人的座位：API 形状上就不给越权入口，记录一律以行动者本人身份落账。信任模型与 `kill` 一致（第一方插件可信），但约束写进形状而不是口头约定。
 - `Promise<void>` 与上下文其他动词一致；追加是内存操作，返回即刻已落账。
-- 醉酒/中毒的状态修饰层**不拦截** `log`——`log` 不是能力输出，是行动记录。玩家"以为自己做了"，日志记下的恰是行动者视角的事实（选了谁、发起了什么）；没发生的副作用（静默失败的 `kill`）自然不会有结果条目。
+- log 始终记录角色显式选择的行动叙事。角色决定醉毒时哪些选择仍发生、哪些效果不产生；不得把未实际发生的死亡写成真实结算。效果与记账需要同步修改时使用 ctx.update，状态通知在事务提交之后运行。
 
 ```ts
 // 猎手：公开开枪，全员可见
@@ -324,7 +324,7 @@ logger 是基础设施，测试保持轻量：redaction 规则单测（内存 st
 | 本文概念 | 落地位置 | 关联既有设计 |
 |---|---|---|
 | 对局行动日志状态 | `core/log/` → `GameState.log` | ProjectStructure.md §3（core 目录树） |
-| 插件写入面 | `PluginContext.log` | Architecture.md §3（插件上下文）、§7（状态修饰层不拦截） |
+| 插件写入面 | `PluginContext.log` | Architecture.md §3（插件上下文）、§7（可信角色、效果事务与状态通知） |
 | 引擎记录点 | 死亡管道阶段 3、`learn` 包装、白天总线、game-loop | Architecture.md §5/§6 |
 | 查看面 | `visibleLogEntries` + `core/view/projector.ts` | Architecture.md §8（信息隔离）、ProjectStructure.md §3 view 树 |
 | 封卷与复盘 | `GameLog.sealed` + `history/fog-of-war` | Architecture.md 开放问题 7 |

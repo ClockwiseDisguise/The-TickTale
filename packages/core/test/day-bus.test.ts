@@ -1,3 +1,4 @@
+import { trustedContextFields } from './trusted-context-fields.js';
 import { describe, expect, it } from 'vitest';
 import { createDayBus } from '../src/day/day-bus.js';
 import type { DayBus } from '../src/day/day-bus.js';
@@ -6,7 +7,6 @@ import type { Player } from '../src/domain/player.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import type { CharacterHooks, PublicClaim } from '../src/plugin/hooks.js';
 import type { ChooseContext, PluginContext } from '../src/plugin/plugin-context.js';
-import type { QueryContext } from '../src/perception/query-context.js';
 import type { RandomSource } from '../src/ports/random-source.js';
 import type { Storyteller } from '../src/ports/storyteller.js';
 import type { NightControl } from '../src/night/night-control.js';
@@ -36,20 +36,11 @@ function dayHarness(state: GameState, plugins: readonly CharacterPlugin[]): DayH
   const buildContext = (player: Player): PluginContext => {
     built.push(player.seat);
     return {
-      self: {
-        seat: player.seat,
-        alive: player.alive,
-        role: player.role,
-        team: 'townsfolk',
-        alignment: player.alignment,
-      },
-      players: state.players.map((p) => ({ seat: p.seat, alive: p.alive })),
-      query: {} as QueryContext,
+      ...trustedContextFields(state, player, {}, registry),
       storyteller: {} as Storyteller,
       random: {} as RandomSource,
       choose: {} as ChooseContext,
       night: {} as NightControl,
-      state: {},
       setup: { choices: {} },
       tell: async () => {},
       learn: async () => {},
@@ -59,11 +50,6 @@ function dayHarness(state: GameState, plugins: readonly CharacterPlugin[]): DayH
       },
       revive: async () => {},
       changeRole: async () => {},
-      applyMalady: async () => {
-        throw new Error('applyMalady is not wired in the day test kit');
-      },
-      releaseMalady: async () => {},
-      purify: async () => {},
     };
   };
 

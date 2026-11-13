@@ -1,3 +1,4 @@
+import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import type {
   DeathEvent,
@@ -33,20 +34,17 @@ function makeHarness(
   const candidateSeats: number[][] = [];
   const bySeat = new Map(players.map((player) => [player.seat, player]));
 
-  const refs = players.map((player) => ({
-    seat: player.seat,
-    alive: player.alive ?? true,
-  }));
-
   const ctx = {
-    self: {
+    ability: fixtureAbility('ravenkeeper'),
+    self: fixturePlayer({
+      status: { alive: true, drunk: false, poisoned: false },
       seat: selfSeat,
       alive: false,
       role: 'ravenkeeper',
       team: 'townsfolk',
       alignment: 'good',
-    },
-    players: refs,
+    }),
+    players: players.map(player => fixturePlayer(player)),
     state: {},
     choose: {
       player: async (question: { candidates: readonly PlayerRef[] }) => {
@@ -59,8 +57,8 @@ function makeHarness(
         return target;
       },
     },
-    query: {
-      perceive: async (target: PlayerRef) => {
+    registration: {
+      identity: async (target: PlayerRef) => {
         const spec = bySeat.get(target.seat);
         if (!spec) throw new Error(`no player at seat ${target.seat}`);
         const team = spec.team ?? 'townsfolk';

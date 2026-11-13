@@ -1,14 +1,17 @@
+import { fixturePlayer } from './effect-fixture.js';
+import { memorySnapshot } from './effect-fixture.js';
+import { effectFixture } from './effect-fixture.js';
+import { statusOf } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
 import {
   createGameEngine,
   type CharacterPlugin,
   type GameId,
   type LearnQuery,
-  type MaladyLayer,
+
   type NightAction,
   type NightContext,
   type NightScheduleView,
-  type PlayerRef,
   type PlayerKnownIdentity,
   type PluginLogPayload,
   type PluginLogScope,
@@ -37,11 +40,9 @@ interface Harness {
   readonly ctx: NightContext;
   readonly state: Record<string, unknown>;
   readonly decided: readonly { readonly type: string; readonly candidates?: readonly Role[] }[];
-  readonly applied: readonly PlayerRef[];
-  readonly released: readonly { readonly target: PlayerRef; readonly layer: MaladyLayer }[];
   readonly inserted: readonly { readonly action: NightAction; readonly order: number }[];
   readonly logs: readonly { readonly payload: PluginLogPayload; readonly scope?: PluginLogScope }[];
-  readonly layers: readonly MaladyLayer[];
+  readonly effects: ReturnType<typeof effectFixture>;
 }
 
 /** 说书人只会被问 chooseRole；答案固定为 `disguise`。 */
@@ -54,38 +55,31 @@ function makeHarness(options: {
   const roles = new Map(options.roles);
   const state: Record<string, unknown> = {};
   const decided: { type: string; candidates?: readonly Role[] }[] = [];
-  const applied: PlayerRef[] = [];
-  const released: { target: PlayerRef; layer: MaladyLayer }[] = [];
   const inserted: { action: NightAction; order: number }[] = [];
   const logs: { payload: PluginLogPayload; scope?: PluginLogScope }[] = [];
-  const layers: MaladyLayer[] = [];
   const seats = options.roles.map(([seat]) => seat);
   const selfRole = roles.get(options.selfSeat) ?? 'drunk';
 
+  const effects = effectFixture(seats.map(seat=>({seat,alive:true})), {seat:options.selfSeat,role:selfRole,alignment:'good'},state);
   const ctx = {
-    self: {
+    effects: effects.effects,
+    ability: effects.ability,
+    get self() { return fixturePlayer({
+      status: effects.status(options.selfSeat),
       seat: options.selfSeat,
       alive: true,
       role: selfRole,
       team: 'outsider',
       alignment: 'good',
-    },
-    players: seats.map((seat) => ({ seat, alive: true })),
-    state,
+    }); },
+    players: seats.map((seat) => {
+      const role = roles.get(seat)!;
+      const team = teamOf(role);
+      return fixturePlayer({ seat, alive: true, role, team });
+    }),
+    get state() { return memorySnapshot(state); },
+    update: effects.update,
     setup: { choices: options.choices ?? {} },
-    query: {
-      truePerceive: async (target: PlayerRef) => {
-        const role = roles.get(target.seat);
-        if (!role) throw new Error(`no player at seat ${target.seat}`);
-        const team = teamOf(role);
-        return {
-          seat: target.seat,
-          role,
-          team,
-          alignment: team === 'townsfolk' || team === 'outsider' ? 'good' : 'evil',
-        };
-      },
-    },
     storyteller: {
       decide: async (question: {
         readonly type: string;
@@ -111,26 +105,12 @@ function makeHarness(options: {
         inserted.push({ action, order: settings.order });
       },
     },
-    applyMalady: async (target: PlayerRef) => {
-      const layer: MaladyLayer = {
-        applierSeat: options.selfSeat,
-        applierAlignment: 'good',
-      };
-      layers.push(layer);
-      applied.push(target);
-      return layer;
-    },
-    releaseMalady: async (target: PlayerRef, layer: MaladyLayer) => {
-      released.push({ target, layer });
-      const index = layers.indexOf(layer);
-      if (index >= 0) layers.splice(index, 1);
-    },
     log: async (payload: PluginLogPayload, scope?: PluginLogScope) => {
       logs.push({ payload, scope });
     },
   } as unknown as NightContext;
 
-  return { ctx, state, decided, applied, released, inserted, logs, layers };
+  return { ctx, state, decided, inserted, logs, effects };
 }
 
 /** 排期钩子只需要视图，不需要完整上下文。 */
@@ -138,12 +118,26 @@ function scheduleView(harness: Harness, nightNumber: number): NightScheduleView 
   return {
     self: harness.ctx.self,
     players: harness.ctx.players,
-    state: harness.state,
+    state: harness.ctx.state,
+    ability: harness.ctx.ability,
     nightNumber,
   };
 }
 
 describe('酒鬼', () => {
+  it('排期只读取冻结记忆，重复求值保持同一行动槽位', async () => {
+    const h = makeHarness({ selfSeat: 1, roles: [[1, 'drunk'], [2, 'imp']], disguise: 'empath' });
+    await drunk.hooks.onSetup!(h.ctx);
+    const before = structuredClone(h.state);
+    const view = scheduleView(h, 2);
+    expect(Object.isFrozen(view.state.drunk)).toBe(true);
+    const first = drunk.hooks.onNightSchedule!(view)!;
+    const second = drunk.hooks.onNightSchedule!(view)!;
+    expect(first.map(plan => plan.order)).toEqual([empath.order]);
+    expect(second.map(plan => plan.order)).toEqual([empath.order]);
+    expect(h.state).toEqual(before);
+  });
+
   it('只占首夜槽位 0，没有常规夜晚行动，靠排期钩子每夜补插', () => {
     expect(drunk.team).toBe('outsider');
     expect(drunk.firstNightOrder).toBe(0);
@@ -180,7 +174,7 @@ describe('酒鬼', () => {
       'monk',
       'ravenkeeper',
     ]);
-    expect(harness.state.drunk).toEqual({ disguise: 'investigator' });
+    expect(harness.state.drunk).toMatchObject({ disguise: 'investigator' });
     expect(harness.logs).toEqual([
       {
         payload: { type: DRUNK_DISGUISE_LOG_TYPE, role: 'investigator' },
@@ -188,7 +182,7 @@ describe('酒鬼', () => {
       },
     ]);
     // 发牌阶段不施加醉酒、不补插行动：玩家还没开始行动。
-    expect(harness.applied).toEqual([]);
+    expect(harness.effects.status(1).drunk).toBe(false);
     expect(harness.inserted).toEqual([]);
   });
 
@@ -210,7 +204,7 @@ describe('酒鬼', () => {
 
     expect(known).toEqual({ role: 'investigator', alignment: 'good' });
     expect(harness.decided).toEqual([]);
-    expect(harness.state.drunk).toEqual({ disguise: 'investigator' });
+    expect(harness.state.drunk).toMatchObject({ disguise: 'investigator' });
     expect(harness.logs).toEqual([
       {
         payload: { type: DRUNK_DISGUISE_LOG_TYPE, role: 'investigator' },
@@ -293,19 +287,18 @@ describe('酒鬼', () => {
     await drunk.hooks.onSetup!(harness.ctx);
     await drunk.hooks.onFirstNight!(harness.ctx);
 
-    expect(harness.applied.map((target) => target.seat)).toEqual([1]);
-    const layer = harness.layers[0]!;
-    expect(layer).toEqual({ applierSeat: 1, applierAlignment: 'good' });
+    expect(harness.effects.status(1).drunk).toBe(true);
+    const effectId = (harness.state.drunk as {effectId: import('@ticktale/core').EffectId}).effectId;
+    expect(harness.ctx.effects.get(effectId)?.source.role).toBe('drunk');
 
     // 补插由排期钩子完成，动作以酒鬼自己的身份运行（运行时 `ctx.night` 不动）。
     expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toEqual([
-      { action: investigator.hooks.onFirstNight, order: investigator.firstNightOrder },
+      { action: expect.any(Function), order: investigator.firstNightOrder },
     ]);
     expect(harness.inserted).toEqual([]);
-    expect(harness.state.drunk).toEqual({
+    expect(harness.state.drunk).toMatchObject({
       disguise: 'investigator',
-      layer,
-      scheduledNight: 1,
+      effectId,
     });
   });
 
@@ -326,13 +319,13 @@ describe('酒鬼', () => {
     await drunk.hooks.onFirstNight!(harness.ctx);
 
     expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toEqual([
-      { action: empath.hooks.onFirstNight, order: empath.firstNightOrder },
+      { action: expect.any(Function), order: empath.firstNightOrder },
     ]);
     expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 2))).toEqual([
-      { action: empath.hooks.onNight, order: empath.order },
+      { action: expect.any(Function), order: empath.order },
     ]);
     // 两夜各插一次，醉层不会因为排期再叠一层。
-    expect(harness.layers).toHaveLength(1);
+    expect(harness.effects.status(1).drunk).toBe(true);
   });
 
   it('已实现的镇民全部在场时退回在场镇民，保证伪装仍可运行', async () => {
@@ -374,7 +367,7 @@ describe('酒鬼', () => {
     ]);
     expect(harness.state.drunk).toMatchObject({ disguise: 'librarian' });
     expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toEqual([
-      { action: librarian.hooks.onFirstNight, order: librarian.firstNightOrder },
+      { action: expect.any(Function), order: librarian.firstNightOrder },
     ]);
   });
 
@@ -396,7 +389,7 @@ describe('酒鬼', () => {
     await drunk.hooks.onFirstNight!(harness.ctx);
 
     expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toEqual([
-      { action: empath.hooks.onFirstNight, order: empath.firstNightOrder },
+      { action: expect.any(Function), order: empath.firstNightOrder },
     ]);
     expect(empath.firstNightOrder).toBe(248);
   });
@@ -420,22 +413,20 @@ describe('酒鬼', () => {
     await drunk.hooks.onFirstNight!(harness.ctx);
 
     expect(harness.decided).toHaveLength(1);
-    expect(harness.layers).toHaveLength(1);
-    // 同一夜的排期重复触发，不补第二条。
+    expect(harness.effects.status(1).drunk).toBe(true);
+    // 排期是纯函数，重复求值不会改动记忆。
     expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toHaveLength(1);
-    expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toEqual([]);
+    expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toHaveLength(1);
 
     await drunk.hooks.onAbilityLost!(harness.ctx, { reason: 'death' });
 
     // 酒鬼永远醉：死亡不解除，复活后伪装行动才继续吃假信息。
-    expect(harness.released).toEqual([]);
-    expect(harness.layers).toHaveLength(1);
+    expect(harness.effects.status(1).drunk).toBe(true);
+    expect(harness.effects.status(1).drunk).toBe(true);
 
     await drunk.hooks.onAbilityLost!(harness.ctx, { reason: 'roleChange' });
 
-    expect(harness.released).toHaveLength(1);
-    expect(harness.layers).toEqual([]);
-    // 伪装是玩家已知的身份，不随能力失效清掉。
+    expect(harness.effects.status(1).drunk).toBe(false);
     expect(harness.state.drunk).toMatchObject({ disguise: 'investigator' });
   });
 
@@ -452,7 +443,7 @@ describe('酒鬼', () => {
     expect(() => drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toThrow(
       '酒鬼在发牌阶段没有选定伪装',
     );
-    expect(harness.applied).toEqual([]);
+    expect(harness.effects.status(1).drunk).toBe(false);
     expect(harness.inserted).toEqual([]);
   });
 
@@ -465,7 +456,7 @@ describe('酒鬼', () => {
 
     await drunk.hooks.onAbilityLost!(harness.ctx, { reason: 'roleChange' });
 
-    expect(harness.released).toEqual([]);
+    expect(harness.effects.status(1).drunk).toBe(false);
   });
 });
 
@@ -607,9 +598,7 @@ describe('酒鬼接入夜晚管线', () => {
     expect(learns.get(4)).toEqual(fakeInfo);
 
     const drunkSeat = state.players.find((player) => player.seat === 4)!;
-    expect(drunkSeat.status.layers).toEqual([
-      { applierSeat: 4, applierAlignment: 'good' },
-    ]);
+    expect(statusOf(drunkSeat).drunk).toBe(true);
 
     const disguise = state.log.entries.find(
       (entry) => entry.type === DRUNK_DISGUISE_LOG_TYPE,
@@ -677,7 +666,7 @@ describe('酒鬼接入夜晚管线', () => {
     // 换角先摘掉醉酒层，伪装行动（调查员 130）随后从表里作废：
     // 酒鬼既没有执行那段行动，也没有拿到任何信息。
     expect(drunkSeat.role).toBe(soldier.id);
-    expect(drunkSeat.status.layers).toEqual([]);
+    expect(statusOf(drunkSeat).drunk).toBe(false);
     expect(
       state.log.entries.filter(
         (entry) =>
@@ -727,9 +716,7 @@ describe('酒鬼接入夜晚管线', () => {
 
     const drunkSeat = state.players.find((player) => player.seat === 4)!;
     expect(drunkSeat.role).toBe('drunk');
-    expect(drunkSeat.status.layers).toEqual([
-      { applierSeat: 4, applierAlignment: 'good' },
-    ]);
+    expect(statusOf(drunkSeat).drunk).toBe(true);
   });
 
   it('夜晚死亡后复活，酒鬼仍按伪装身份被唤醒并吃假信息', async () => {
@@ -783,10 +770,8 @@ describe('酒鬼接入夜晚管线', () => {
     const drunkSeat = state.players.find((player) => player.seat === 4)!;
     expect(drunkSeat.alive).toBe(true);
     expect(drunkSeat.role).toBe('drunk');
-    // 死亡没有解除醉酒，复活后的伪装行动才继续被状态修饰层换成假话。
-    expect(drunkSeat.status.layers).toEqual([
-      { applierSeat: 4, applierAlignment: 'good' },
-    ]);
+    // 死亡保留身份醉酒，复活后的伪装插件继续显式给假信息。
+    expect(statusOf(drunkSeat).drunk).toBe(true);
   });
 
   it('非法 setupChoices 在发牌前被开局校验拒绝', async () => {

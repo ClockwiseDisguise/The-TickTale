@@ -1,3 +1,5 @@
+import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
+import { memorySnapshot, memoryUpdate } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import type {
   DeathIntent,
@@ -21,15 +23,18 @@ function makeHarness(selfSeat: number, seats: readonly number[], targetSeat: num
   const players = seats.map((seat) => ({ seat, alive: true }));
 
   const ctx = {
-    self: {
+    ability: fixtureAbility('monk'),
+    self: fixturePlayer({
+      status: { alive: true, drunk: false, poisoned: false },
       seat: selfSeat,
       alive: true,
       role: 'monk',
       team: 'townsfolk',
       alignment: 'good',
-    },
-    players,
-    state,
+    }),
+    players: players.map(player => fixturePlayer(player)),
+    get state() { return memorySnapshot(state); },
+    update: memoryUpdate(state),
     choose: {
       player: async (question: { candidates: readonly PlayerRef[] }) => {
         candidateSeats.push(question.candidates.map((candidate) => candidate.seat));
@@ -61,14 +66,17 @@ function shield() {
 
 function context(state: Record<string, unknown>): PluginContext {
   return {
-    self: {
+    ability: fixtureAbility('monk'),
+    self: fixturePlayer({
+      status: { alive: true, drunk: false, poisoned: false },
       seat: 1,
       alive: true,
       role: 'monk',
       team: 'townsfolk',
       alignment: 'good',
-    },
-    state,
+    }),
+    get state() { return memorySnapshot(state); },
+    update: memoryUpdate(state),
   } as unknown as PluginContext;
 }
 

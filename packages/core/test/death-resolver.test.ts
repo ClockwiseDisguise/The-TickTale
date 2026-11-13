@@ -1,3 +1,4 @@
+import { trustedContextFields } from './trusted-context-fields.js';
 import { describe, expect, it } from 'vitest';
 import { createDeathResolver, DeathPipelineError } from '../src/death/death-resolver.js';
 import type { DeathResolver } from '../src/death/death-resolver.js';
@@ -8,8 +9,7 @@ import type { Player } from '../src/domain/player.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import type { CharacterHooks, DeathEvent } from '../src/plugin/hooks.js';
 import type { ChooseContext, PluginContext } from '../src/plugin/plugin-context.js';
-import type { QueryContext } from '../src/perception/query-context.js';
-import type { PlayerRef } from '../src/perception/player-ref.js';
+import type { PlayerRef } from '../src/domain/player-ref.js';
 import type { RandomSource } from '../src/ports/random-source.js';
 import type { Storyteller } from '../src/ports/storyteller.js';
 import type { NightControl } from '../src/night/night-control.js';
@@ -52,20 +52,11 @@ function deathHarness(state: GameState, plugins: readonly CharacterPlugin[]): De
   const buildContext = (player: Player): PluginContext => {
     built.push(player.seat);
     const context: PluginContext = {
-      self: {
-        seat: player.seat,
-        alive: player.alive,
-        role: player.role,
-        team: 'townsfolk',
-        alignment: player.alignment,
-      },
-      players: state.players.map((p) => ({ seat: p.seat, alive: p.alive })),
-      query: {} as QueryContext,
+      ...trustedContextFields(state, player, {}, registry),
       storyteller: {} as Storyteller,
       random: {} as RandomSource,
       choose: {} as ChooseContext,
       night: {} as NightControl,
-      state: {},
       setup: { choices: {} },
       tell: async () => {},
       learn: async () => {},
@@ -79,11 +70,6 @@ function deathHarness(state: GameState, plugins: readonly CharacterPlugin[]): De
         }),
       revive: createRevivalActions(state).revive,
       changeRole: async () => {},
-      applyMalady: async () => {
-        throw new Error('applyMalady is not wired in the death test kit');
-      },
-      releaseMalady: async () => {},
-      purify: async () => {},
     };
     return context;
   };
