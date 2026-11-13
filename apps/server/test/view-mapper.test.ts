@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
-import type { AccountId, RoleId, RoomId } from '@ticktale/core';
+import type { AccountId, GameId, RoleId, RoomId } from '@ticktale/core';
 import { LOG_PAGE_SIZE } from '@ticktale/protocol';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager } from '@ticktale/room';
 import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher, TEST_SCRIPT } from '../../../packages/room/test/test-kit.js';
-import { mapGameSnapshot, mapLogView } from '../src/view-mapper.js';
+import { mapChatPage, mapGameSnapshot, mapLogView } from '../src/view-mapper.js';
 
 it('projects a real negative vote settlement to storyteller and player snapshots', async () => {
   const registry = createTestRegistry();
@@ -54,4 +54,43 @@ it('projects a real negative vote settlement to storyteller and player snapshots
       expect(log.entries).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'voteResult', data: expect.objectContaining({ votes: -1, result: 'rejected' }) })]));
     }
   } finally { manager.dispose(); }
+});
+
+it('projects public and direct chat pages without adding private fields', () => {
+  const page = {
+    gameId: 'game-1' as GameId,
+    entries: [
+      {
+        seq: 1, at: 1000,
+        sender: { accountId: 'alice' as AccountId, displayName: 'Alice' },
+        recipient: { accountId: 'bob' as AccountId, displayName: 'Bob' },
+        body: 'secret',
+      },
+    ],
+    head: 1,
+    hasMore: false,
+  };
+  expect(mapChatPage(page, { channel: 'direct', peerAccountId: 'bob' })).toEqual({
+    channel: 'direct', peerAccountId: 'bob', gameId: 'game-1',
+    entries: [{
+      seq: 1, at: 1000,
+      sender: { accountId: 'alice', displayName: 'Alice' },
+      recipient: { accountId: 'bob', displayName: 'Bob' },
+      body: 'secret',
+    }],
+    head: 1,
+    hasMore: false,
+  });
+  const publicPage = {
+    ...page,
+    entries: [{ seq: 1, at: 1000, sender: { accountId: 'alice' as AccountId, displayName: 'Alice' }, body: 'secret' }],
+  };
+  const publicView = mapChatPage(publicPage, { channel: 'public' });
+  expect(publicView).toEqual({
+    channel: 'public', gameId: 'game-1',
+    entries: [{ seq: 1, at: 1000, sender: { accountId: 'alice', displayName: 'Alice' }, body: 'secret' }],
+    head: 1,
+    hasMore: false,
+  });
+  expect(publicView).not.toHaveProperty('peerAccountId');
 });

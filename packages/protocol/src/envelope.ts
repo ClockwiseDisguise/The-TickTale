@@ -13,6 +13,7 @@ import {
 import { identifierSchema, sequenceSchema } from './schemas/common.js';
 import { PROTOCOL_VERSION } from './version.js';
 import { acceptedSchema, logViewSchema, requestPayloadSchemas, snapshotSchema } from './dto/game.js';
+import { chatHistoryRequestSchema, chatMessagePayloadSchema, chatSendRequestSchema, chatViewSchema } from './dto/chat.js';
 
 const base = { version: z.literal(PROTOCOL_VERSION) };
 const request = { ...base, kind: z.literal('request'), requestId: identifierSchema };
@@ -59,6 +60,8 @@ export const clientRequestSchema = z.discriminatedUnion('type', [
   roomCommand('decision.abandon', requestPayloadSchemas['decision.abandon']),
   roomCommand('vote.set', requestPayloadSchemas['vote.set']),
   roomCommand('vote.advance', requestPayloadSchemas['vote.advance']),
+  roomCommand('chat.send', chatSendRequestSchema),
+  roomCommand('chat.history', chatHistoryRequestSchema),
 ]);
 
 export const ackSchema = z.strictObject({ ...base, kind: z.literal('ack'), roomId: identifierSchema, sequence: sequenceSchema });
@@ -66,7 +69,7 @@ export const clientMessageSchema = z.union([clientRequestSchema, ackSchema]);
 
 /** requestId 关联请求；具体请求与结果的对应关系由宿主路由保持。 */
 export const serverResponseSchema = z.discriminatedUnion('ok', [
-  z.strictObject({ ...base, kind: z.literal('response'), requestId: identifierSchema, ok: z.literal(true), result: z.union([roomViewSchema, activeRoomResponseSchema, listRoomsResponseSchema, snapshotSchema, logViewSchema, configurationSchema, setupSchema, acceptedSchema]) }),
+  z.strictObject({ ...base, kind: z.literal('response'), requestId: identifierSchema, ok: z.literal(true), result: z.union([roomViewSchema, activeRoomResponseSchema, listRoomsResponseSchema, snapshotSchema, logViewSchema, configurationSchema, setupSchema, acceptedSchema, chatViewSchema]) }),
   z.strictObject({ ...base, kind: z.literal('response'), requestId: identifierSchema, ok: z.literal(false), error: apiErrorSchema }),
 ]);
 
@@ -86,6 +89,11 @@ export const removalEventSchema = z.strictObject({
 });
 export const operationFailedEventSchema = z.strictObject({
   ...base, kind: z.literal('event'), type: z.literal('operation.failed'), roomId: identifierSchema, requestId: identifierSchema, error: apiErrorSchema,
+});
+/** 房间级聊天推送：只发给领域层计算出的收件人，宿主按 accountId 过滤。 */
+export const chatMessageEventSchema = z.strictObject({
+  ...base, kind: z.literal('event'), type: z.literal('chat.message'),
+  roomId: identifierSchema, sequence: sequenceSchema, payload: chatMessagePayloadSchema,
 });
 
 /** 账号级推送不绑定房间；接收方由宿主按会话解析，payload 不含其他账号的私密字段。 */
@@ -110,11 +118,12 @@ export const accountEventSchema = z.discriminatedUnion('type', [
 ]);
 
 export const serverMessageSchema = z.union([
-  serverResponseSchema, roomEventSchema, sessionEventSchema, removalEventSchema, operationFailedEventSchema, accountEventSchema,
+  serverResponseSchema, roomEventSchema, sessionEventSchema, removalEventSchema, operationFailedEventSchema, chatMessageEventSchema, accountEventSchema,
 ]);
 
 export type OperationFailedEvent = z.infer<typeof operationFailedEventSchema>;
 export type AccountEventDto = z.infer<typeof accountEventSchema>;
+export type ChatMessageEventDto = z.infer<typeof chatMessageEventSchema>;
 export type ClientRequest = z.infer<typeof clientRequestSchema>;
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 export type ServerResponse = z.infer<typeof serverResponseSchema>;

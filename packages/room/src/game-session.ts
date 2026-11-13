@@ -10,6 +10,9 @@ import { RoomError } from './errors.js';
 import { assertTime, DEFAULT_TIMES, type GameTimes, type TimeKey } from './timing.js';
 import { toEngineCommand, type RoomCommandResult, type RoomGameCommand } from './game-command.js';
 import { createStorytellerControl, type StorytellerControlView, type StorytellerMode } from './storyteller-control.js';
+import {
+  createChatLog, type ChatChannel, type ChatEntry, type ChatPage, type ChatPageOptions, type ChatParticipant,
+} from './chat-log.js';
 
 export type SessionDayStage = 'chat' | 'nominations' | 'debate' | 'vote' | 'execution' | 'complete';
 export type SessionLifecycle = 'starting' | 'ready' | 'running' | 'ended' | 'failed';
@@ -97,11 +100,15 @@ export interface GameSession {
   project(viewer: GameViewer, options?: GameProjectionOptions): GameView;
   rememberIdentity(seat: number, identity: PlayerKnownIdentity): void;
   knownIdentity(seat: number): PlayerKnownIdentity | undefined;
+  /** 本局聊天：append 不触发 onChange，也不进入快照投影。 */
+  chatSend(sender: ChatParticipant, channel: ChatChannel, body: string): ChatEntry;
+  chatHistory(viewerId: AccountId, channel: ChatChannel, options: ChatPageOptions): ChatPage;
   close(): void;
 }
 
 export function createGameSession(deps: GameSessionDeps): GameSession {
   const now = deps.now ?? (() => 0);
+  const chat = createChatLog({ gameId: deps.gameId, now });
   const times = { ...DEFAULT_TIMES, ...deps.times };
   const duration = () => deps.voteDurationMs ?? times.vote * 1000;
   if (!Number.isSafeInteger(duration()) || duration() < 100) throw new RoomError('invalid-configuration', 'invalid vote duration');
@@ -540,6 +547,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     },
     rememberIdentity(seat, identity) { knowledge.set(seat, { ...identity }); },
     knownIdentity: seat => knowledge.get(seat),
-    close() { disposed = true; control.dispose(); gateway.close(); hands.clear(); voteDecisions.clear(); },
+    chatSend: (sender, channel, body) => chat.send(sender, channel, body),
+    chatHistory: (viewerId, channel, options) => chat.history(viewerId, channel, options),
+    close() { disposed = true; chat.clear(); control.dispose(); gateway.close(); hands.clear(); voteDecisions.clear(); },
   };
 }

@@ -1,4 +1,4 @@
-import type { AccountEventDto, AccountProfileDto, ApiError, ClientRequest, SnapshotDto } from '@ticktale/protocol';
+import type { AccountEventDto, AccountProfileDto, ApiError, ChatEntryDto, ClientRequest, SnapshotDto } from '@ticktale/protocol';
 
 /** Authentication and projection belong to the application, never to the socket. */
 export interface Application {
@@ -9,7 +9,16 @@ export interface Application {
   subscribe(listener: (roomId: string) => void): () => void;
   /** 账号级事件（好友申请、邀请）由宿主按 accountId 投递。 */
   subscribeAccountEvents(listener: (event: AccountEvent) => void): () => void;
+  /** 房间级聊天推送：recipients 由领域层按当前成员计算，宿主只按 accountId 过滤。 */
+  subscribeChatEvents(listener: (event: ChatEvent) => void): () => void;
 }
 
 export interface OperationFailure { readonly actorId: string; readonly roomId: string; readonly requestId: string; readonly error: ApiError }
 export interface AccountEvent { readonly accountId: string; readonly event: AccountEventDto }
+export interface ChatEvent {
+  readonly roomId: string;
+  readonly gameId: string;
+  readonly channel: 'public' | 'direct';
+  readonly recipients: readonly string[];
+  readonly entry: ChatEntryDto;
+}

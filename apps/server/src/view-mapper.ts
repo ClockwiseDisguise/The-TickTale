@@ -1,6 +1,6 @@
-import { decisionSchema, gameSchema, type DecisionDto, type GameDto, type LogDto, type LogViewDto } from '@ticktale/protocol';
+import { chatViewSchema, decisionSchema, gameSchema, type ChatEntryDto, type ChatViewDto, type DecisionDto, type GameDto, type LogDto, type LogViewDto } from '@ticktale/protocol';
 import type { GameLogEntry } from '@ticktale/core';
-import type { GameLogView, GameSessionSnapshot } from '@ticktale/room';
+import type { ChatEntry, ChatPage, GameLogView, GameSessionSnapshot } from '@ticktale/room';
 
 export function mapLogEntry(entry: GameLogEntry): LogDto {
   return {
@@ -13,6 +13,28 @@ export function mapLogEntry(entry: GameLogEntry): LogDto {
 
 export function mapLogView(view: GameLogView): LogViewDto {
   return { entries: view.entries.map(mapLogEntry), head: view.head, hasMore: view.hasMore };
+}
+
+export function mapChatEntry(entry: ChatEntry): ChatEntryDto {
+  return {
+    seq: entry.seq,
+    at: entry.at,
+    sender: { accountId: entry.sender.accountId, displayName: entry.sender.displayName },
+    ...(entry.recipient
+      ? { recipient: { accountId: entry.recipient.accountId, displayName: entry.recipient.displayName } }
+      : {}),
+    body: entry.body,
+  };
+}
+
+export function mapChatPage(
+  page: ChatPage,
+  request: { readonly channel: 'public' } | { readonly channel: 'direct'; readonly peerAccountId: string },
+): ChatViewDto {
+  const common = { gameId: page.gameId, entries: page.entries.map(mapChatEntry), head: page.head, hasMore: page.hasMore };
+  return chatViewSchema.parse(request.channel === 'public'
+    ? { channel: 'public', ...common }
+    : { channel: 'direct', peerAccountId: request.peerAccountId, ...common });
 }
 
 /**

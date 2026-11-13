@@ -3,6 +3,7 @@ export * from './dto/account.js';
 export * from './dto/room.js';
 export * from './dto/preparation.js';
 export * from './dto/game.js';
+export * from './dto/chat.js';
 export * from './dto/game-shared.js';
 export * from './dto/friend.js';
 export * from './dto/stats.js';
