@@ -341,7 +341,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         const delivered = info;
         // 角色显式选择输出或说书人裁定；记录实际送达的同一份载荷。
         appendLogEntry(state, {
-          source: { actor: 'plugin', seat: self.seat },
+          source: { actor: 'plugin', seat: self.seat, roleId: ability.role },
           visibility: { scope: 'player', seat: self.seat },
           type: 'learn',
           data: delivered,
@@ -350,7 +350,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       tell: async (target: PlayerRef, info: LearnQuery) => {
         if (!findPlayer(state, target.seat)) throw new EngineContextError(`no player occupies seat ${target.seat}`);
         appendLogEntry(state, {
-          source: { actor: 'plugin', seat: self.seat },
+          source: { actor: 'plugin', seat: self.seat, ...(target.seat === self.seat ? { roleId: ability.role } : {}) },
           visibility: { scope: 'player', seat: target.seat },
           type: 'learn', data: info,
         });

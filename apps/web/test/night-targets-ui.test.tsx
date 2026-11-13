@@ -5,7 +5,48 @@ import { DirectTargetAction } from '../src/features/game/night/DirectTargetActio
 import { ReceivedNightInformation } from '../src/features/game/night/NightInformation';
 import { hostSnapshot, playerSnapshot, targetAction } from './fixtures/snapshots';
 import type { BeginSelection } from '../src/features/game/StaticPanels';
+import { Clock } from '../src/features/game/StaticPanels';
+import { MyRolePanel } from '../src/features/game/GamePanels';
+import { room } from './fixtures/snapshots';
 afterEach(cleanup);
+it('removes an invalid target draft, reports the changed range and blocks stale picker completions',()=>{
+ let selection:Parameters<BeginSelection>[0]|undefined; const send=vi.fn(()=>true);
+ const props={action:{...targetAction('Poisoner'),targetCount:1},snapshot:playerSnapshot(),host:false,begin:(value:Parameters<BeginSelection>[0])=>{selection=value;},send,now:0};
+ const view=render(<DirectTargetAction {...props}/>);
+ fireEvent.click(screen.getByRole('button',{name:'选择一名玩家'})); act(()=>selection!.complete(['s2']));
+ view.rerender(<DirectTargetAction {...props} action={{...props.action,eligiblePlayers:['s3']}}/>);
+ expect(screen.getByRole('status').textContent).toMatch(/可选范围已更新/);
+ expect(screen.queryByText('2号 · 玩家2')).toBeNull();
+ act(()=>selection!.complete(['s2']));
+ fireEvent.click(screen.getByRole('button',{name:'提交选择'})); expect(send).not.toHaveBeenCalled();
+});
+it('blocks duplicate submissions before a fresh snapshot',()=>{
+ let selection:Parameters<BeginSelection>[0]|undefined; const send=vi.fn(()=>true);
+ render(<DirectTargetAction action={{...targetAction('Poisoner'),targetCount:1}} snapshot={playerSnapshot()} host={false} begin={value=>{selection=value;}} send={send} now={0}/>);
+ fireEvent.click(screen.getByRole('button',{name:'选择一名玩家'}));act(()=>selection!.complete(['s2']));
+ const submit=screen.getByRole('button',{name:'提交选择'});fireEvent.click(submit);fireEvent.click(submit);expect(send).toHaveBeenCalledTimes(1);
+});
+it.each(['Soldier','Saint','Baron','Recluse','Mayor','Scarletwoman','Virgin','Slayer'])('%s gives role-aware idle feedback without promising a night turn',roleId=>{
+ render(<MyRolePanel room={{...room,viewer:'player'}} snapshot={playerSnapshot({myRole:{roleId,faction:'good'}})} send={()=>true} begin={()=>{}} now={0}/>);
+ expect(screen.queryByText('轮到你时，技能操作会在这里开启。')).toBeNull();
+ expect(screen.getByRole('heading',{name:'技能操作'}).parentElement!.textContent).not.toMatch(/夜深了，请等待/);
+});
+it('shows completed own targets separately from actual effects',()=>{
+ render(<MyRolePanel room={{...room,viewer:'player'}} snapshot={playerSnapshot({myAction:{...targetAction('Monk'),stage:'complete',status:'done',targets:['s2'],canAnswer:false}})} send={()=>true} begin={()=>{}} now={0}/>);
+ expect(screen.getByText(/已选择：2号/)).toBeTruthy();expect(screen.queryByText(/保护成功/)).toBeNull();
+});
+it('retains earlier choices under their original source when the known role changes',()=>{
+ render(<MyRolePanel room={{...room,viewer:'player'}} snapshot={playerSnapshot({round:2,myRole:{roleId:'Imp',faction:'evil'},actionHistory:[{...targetAction('Monk'),round:1,stage:'complete',status:'done',targets:['s2'],canAnswer:false}]})} send={()=>true} begin={()=>{}} now={0}/>);
+ expect(screen.getByRole('heading',{name:'已提交选择'}).parentElement!.textContent).toMatch(/第 1 夜.*僧侣.*2号/);
+});
+it('acknowledges received first-night information instead of promising another turn',()=>{
+ render(<MyRolePanel room={{...room,viewer:'player'}} snapshot={playerSnapshot({myRole:{roleId:'Chef',faction:'good'},nightInformation:[{id:'chef-zero',round:1,sourceRoleId:'Chef',value:0,playerIds:[],text:'0'}]})} send={()=>true} begin={()=>{}} now={0}/>);
+ expect(screen.getByRole('heading',{name:'技能操作'}).parentElement!.textContent).toContain('本夜信息已送达');
+});
+it('clock describes lost connection without claiming the game paused',()=>{
+ render(<Clock deadline={9000} now={1000} paused label="本次行动剩余"/>);
+ expect(screen.queryByText('已暂停')).toBeNull();expect(screen.getByText(/连接中断/)).toBeTruthy();
+});
 it.each(['Monk','Butler','Poisoner'])('%s submits only the supplied target after explicit confirmation', roleId=>{
  let selection:Parameters<BeginSelection>[0]|undefined;const send=vi.fn(()=>true);const action={...targetAction(roleId),targetCount:1,eligiblePlayers:['s2']};
  render(<DirectTargetAction action={action} snapshot={playerSnapshot()} host={false} begin={value=>{selection=value;}} send={send} now={0}/>);

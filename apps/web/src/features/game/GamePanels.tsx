@@ -1,3 +1,4 @@
+import { roleIdle } from './night/roleIdle';
 import { ReceivedNightInformation } from './night/NightInformation';
 import { useEffect, useState } from 'react';
 import { TIME_FIELDS } from '@ticktale/protocol';
@@ -95,8 +96,15 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   const action = snapshot.myAction;
   return <div className="game-panel-body"><div className="my-role-heading"><RoleIcon role={role} size={94} /><div><h2>{role.name}</h2><span className={`faction-label faction-label--${snapshot.myRole?.faction}`}>{snapshot.myRole?.faction === 'good' ? '善良阵营' : '邪恶阵营'} · {CATEGORY_NAMES[role.category]}</span></div></div>
     <section className="game-section"><h3>你的能力</h3><p className="ability-description">{role.text}</p>{snapshot.myRole?.abilityRoleId && <div className="game-callout"><span>已获得{roleById(snapshot.myRole.abilityRoleId)?.name}的能力：{roleById(snapshot.myRole.abilityRoleId)?.text}</span></div>}{snapshot.myRole?.remaining !== undefined && <p className="remaining-uses">剩余次数 <strong>{snapshot.myRole.remaining}</strong></p>}</section>
-    <section className="game-section"><h3>技能操作</h3>{snapshot.phase === 'night' ? action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} /> : <div className="game-waiting"><Moon size={29} /><p>夜深了，请等待…</p><small>轮到你时，技能操作会在这里开启。</small></div> : <p className="muted">{snapshot.phase === 'finished' ? '本局已结束，技能操作已冻结。' : '夜晚技能将在轮到你的行动时开启。'}</p>}
+    <section className="game-section"><h3>技能操作</h3>{snapshot.phase === 'night' ? action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} /> : <div className="game-waiting"><Moon size={29} /><p>{snapshot.nightInformation?.some(info => info.round === snapshot.round && info.sourceRoleId === role.id) ? '本夜信息已送达，可在下方回看。' : roleIdle(role.id, snapshot.round, snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive)}</p></div> : <p className="muted">{snapshot.phase === 'finished' ? '本局已结束，技能操作已冻结。' : '夜晚技能将在轮到你的行动时开启。'}</p>}
     </section>
+    {snapshot.network.connection !== 'connected' && <p role="status">连接中断，恢复后同步当前行动。</p>}
+    {snapshot.actionHistory?.some(action => action.targets.length || action.roleTargets.length) && <section className="game-section"><h3>已提交选择</h3>
+      {snapshot.actionHistory.filter(action => action.targets.length || action.roleTargets.length).map(action => <article key={action.id}>
+        <p className="muted">第 {action.round} 夜 · {roleById(action.roleId)?.name}</p>
+        <p>已选择：{action.targets.map(id => { const seat = snapshot.seats.find(seat => seat.id === id); return `${seat?.number ?? id}号 · ${seat?.name ?? '玩家'}`; }).concat(action.roleTargets.map(id => roleById(id)?.name ?? id)).join('、')}</p>
+      </article>)}
+    </section>}
     <ReceivedNightInformation information={snapshot.nightInformation ?? []} seats={snapshot.seats} />
     <section className="game-section"><h3>能力日志</h3><LogList logs={snapshot.ownLogs} /></section>
   </div>;

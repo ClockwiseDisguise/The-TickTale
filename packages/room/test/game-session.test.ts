@@ -37,6 +37,80 @@ function session(gateway = createDecisionGateway()) {
 }
 
 describe('game session', () => {
+  it('keeps a nested death-trigger choice owned by its recipient while public life stays alive', async () => {
+    const registry = createTestRegistry();
+    registry.register({ id: 'librarian', team: 'townsfolk', hooks: { onDeath: async ctx => {
+      const chosen = await ctx.choose.player({ prompt: 'private choice', candidates: ctx.players });
+      await ctx.learn({ type: 'playerRole', player: chosen, role: 'imp' });
+    } } });
+    registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: { onFirstNight: async ctx => { await ctx.kill(ctx.players[1]!); } } });
+    const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom() });
+    await game.start(request()); const night = game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+    await expect.poll(() => game.pending.length).toBe(1);
+    expect(game.snapshot({ kind: 'player', seat: 2 }).actions).toEqual([expect.objectContaining({ actorSeat: 2, roleId: 'librarian', state: 'choosing' })]);
+    expect(game.snapshot({ kind: 'player', seat: 2 }).view!.players[1]!.alive).toBe(true);
+    game.answer(game.pending[0]!.id, [5]); await night;
+    expect(game.snapshot({ kind: 'player', seat: 2 }).actions[0]).toMatchObject({ targets: [5] }); game.close();
+  });
+  it('delivers a changed identity while preserving earlier own action labels', async () => {
+    const registry = createTestRegistry();
+    registry.register({ id: 'washerwoman', team: 'townsfolk', firstNightOrder: 1, hooks: { onFirstNight: async ctx => {
+      await ctx.choose.player({ prompt: 'choose', candidates: ctx.players }); await ctx.changeRole(ctx.self, 'monk');
+    } } });
+    const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom() });
+    await game.start(request()); const night = game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+    await expect.poll(() => game.pending.length).toBe(1); game.answer(game.pending[0]!.id, [2]); await night;
+    expect(game.knownIdentity(1)?.role).toBe('monk');
+    expect(game.snapshot({ kind: 'player', seat: 1 }).actions[0]!.roleId).toBe('washerwoman'); game.close();
+  });
+  it('recovers submitted choices and authoritative queue without exposing future actions', async () => {
+    const registry = createTestRegistry();
+    registry.register({ id: 'washerwoman', team: 'townsfolk', firstNightOrder: 1, hooks: {
+      onSetup: () => ({ role: 'monk', alignment: 'good' }),
+      onFirstNight: async ctx => { await ctx.choose.player({ prompt: 'choose', candidates: ctx.players });
+        await ctx.storyteller.decide({ type: 'freeform', prompt: 'confirm', schema: { parse: value => value } }); },
+    } });
+    registry.register({ id: 'librarian', team: 'townsfolk', firstNightOrder: 2, hooks: { onFirstNight: async () => {} } });
+    const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom() });
+    await game.start(request());
+    const night = game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+    await expect.poll(() => game.pending.length).toBe(1);
+    expect(game.snapshot({ kind: 'player', seat: 2 }).actions).toEqual([]);
+    expect(game.snapshot({ kind: 'storyteller' }).actions).toContainEqual(expect.objectContaining({ actorSeat: 2, state: 'queued' }));
+    game.answer(game.pending[0]!.id, [3]);
+    await expect.poll(() => game.pending[0]?.kind).toBe('storyteller');
+    expect(game.snapshot({ kind: 'player', seat: 1 }).actions).toEqual([expect.objectContaining({ actorSeat: 1, roleId: 'monk', targets: [3], state: 'submitted' })]);
+    expect(game.snapshot({ kind: 'player', seat: 2 }).actions).toEqual([]);
+    expect(game.snapshot({ kind: 'storyteller' }).actions).toContainEqual(expect.objectContaining({ roleId: 'washerwoman', targets: [3] }));
+    game.answer(game.pending[0]!.id, true, true); await night;
+    expect(game.snapshot({ kind: 'player', seat: 1 }).actions[0]).toMatchObject({ targets: [3], state: 'completed' });
+    game.close();
+  });
+  it('omits nested lifecycle truth from night receipts and freezes authorized source labels', async () => {
+    const registry = createTestRegistry();
+    registry.register({ id: 'washerwoman', team: 'townsfolk', firstNightOrder: 1, hooks: {
+      onFirstNight: async ctx => {
+        await ctx.kill(ctx.players[2]!);
+        await ctx.simulate('monk', ['test']).learn({ type: 'playerRole', player: { seat: 3, alive: false }, role: 'investigator' });
+        await ctx.learn({ type: 'demonAmongTwo', players: [{ seat: 3, alive: false }, { seat: 4, alive: true }], yes: false });
+        await ctx.tell(ctx.players[1]!, { type: 'evilRecognition', demon: { seat: 5, alive: true }, minions: [{ seat: 4, alive: true }] });
+        await ctx.choose.player({ prompt: 'hold night', candidates: ctx.players });
+      },
+    } });
+    const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom() });
+    await game.start(request());
+    const night = game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+    await expect.poll(() => game.pending.length).toBe(1);
+    const learns = game.logView({ kind: 'player', seat: 1 }, { afterOffset: 0, limit: 100 }).entries.filter(entry => entry.type === 'learn');
+    expect(JSON.stringify(learns.map(entry => entry.data))).not.toContain('alive');
+    expect(learns[0]!.source).toMatchObject({ roleId: 'monk' });
+    game.rememberIdentity(1, { role: 'imp', alignment: 'evil' });
+    expect(game.logView({ kind: 'player', seat: 1 }, { afterOffset: 0, limit: 100 }).entries.find(entry => entry.type === 'learn')!.source).toMatchObject({ roleId: 'monk' });
+    expect(game.logView({ kind: 'player', seat: 2 }, { afterOffset: 0, limit: 100 }).entries.find(entry => entry.type === 'learn')!.source).not.toHaveProperty('roleId');
+    expect(game.logView({ kind: 'storyteller' }, { afterOffset: 0, limit: 100 }).entries.find(entry => entry.type === 'learn')!.data).toMatchObject({ player: { alive: false } });
+    expect(game.snapshot({ kind: 'player', seat: 1 }).view!.players[2]!.alive).toBe(true);
+    game.answer(game.pending[0]!.id, [2]); await night; game.close();
+  });
   it('uses the configured night deadline without resetting it on refresh and hands expired choices to the storyteller', async () => {
     let now = 1000;
     const registry = createTestRegistry();

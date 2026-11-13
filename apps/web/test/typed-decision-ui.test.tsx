@@ -19,12 +19,22 @@ it('Investigator exposes server-authorized no-minions even when no pairs exist',
 });
 it('bounded impaired Empath uses legal counts including zero',()=>{
  const value={type:'evilNeighborCount',count:0};const {send,item}=open({type:'information',information:{type:'information',shape:'number',field:'count',min:0,max:2,editable:true,targets:[],value}});
+ expect(screen.getByText('真实结果：0')).toBeTruthy();
  const submit=screen.getByRole('button',{name:'发送信息'});expect((submit as HTMLButtonElement).disabled).toBe(true);
  fireEvent.click(screen.getByRole('button',{name:'0'}));fireEvent.click(submit);expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:value});expect(screen.queryByRole('textbox')).toBeNull();
 });
 it('healthy false information requires explicit send with no editing controls',()=>{
  const value={type:'demonAmongTwo',players:[{seat:2,alive:true},{seat:3,alive:true}],yes:false};const {send,item}=open({type:'information',information:{type:'information',shape:'boolean',field:'yes',editable:false,targets:[2,3],value}});
  expect(screen.getByText('否')).toBeTruthy();expect(screen.queryByRole('button',{name:'是'})).toBeNull();expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'发送信息'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:value});
+});
+it('revalidates an editable role draft when server roles change for the same decision',()=>{
+ const value={type:'playerRole',player:{seat:2,alive:true},role:'empath'};
+ const decision={...targetAction().decision!,kind:'storyteller' as const,ownerSeat:undefined,type:'information' as const,information:{type:'information' as const,shape:'role' as const,field:'role' as const,editable:true,targets:[2],roles:['empath','imp'],value}};
+ const item={...targetAction(),decision};let request:Parameters<BeginSelection>[0]|undefined;const send=vi.fn(()=>true);
+ const props={action:item,snapshot:hostSnapshot(),host:true,begin:(value:Parameters<BeginSelection>[0])=>{request=value;},send,now:0};
+ const view=render(<ActionCard {...props}/>);fireEvent.click(screen.getByRole('button',{name:/选择告知角色/}));act(()=>request!.complete(['Imp']));
+ view.rerender(<ActionCard {...props} action={{...item,decision:{...decision,information:{...decision.information,roles:['empath']}}}}/>);
+ expect(screen.getByRole('status').textContent).toMatch(/可选范围已更新/);fireEvent.click(screen.getByRole('button',{name:'发送信息'}));expect(send).not.toHaveBeenCalled();
 });
 it('registration chooses only authorized roles in the left script and confirms the exact alternative on the right',()=>{
  const allowed=[{role:'imp',team:'demon' as const},{role:'empath',team:'townsfolk' as const}];const {send,item,selection}=open({type:'registerPlayer',registration:{player:2,allowed}});

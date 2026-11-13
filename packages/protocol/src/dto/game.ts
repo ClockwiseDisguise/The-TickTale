@@ -49,7 +49,8 @@ export const logSchema = z.strictObject({
   seq: sequenceSchema, day: z.number().int().nonnegative(), phase: z.enum(['day', 'night']),
   type: z.string().max(80), data: z.record(z.string(), z.json()),
   sourceSeat: seatSchema.optional(),
-  // 服务端当前不填充：core 的日志来源刻意不含角色，查看者从快照中的玩家/自身身份推导。
+  recipientSeat: seatSchema.optional(),
+  // Immutable recipient-authorized source label captured at delivery.
   sourceRoleId: identifierSchema.optional(),
 });
 /** 服务端固定页大小；客户端只能通过 `afterOffset` 翻页，不能指定页大小。 */
@@ -67,6 +68,11 @@ export const votingSchema = z.strictObject({
   && new Set(vote.order).size === vote.order.length
   && new Set(vote.ballots.map(ballot => ballot.seat)).size === vote.ballots.length
   && vote.ballots.every(ballot => vote.order.includes(ballot.seat)), 'inconsistent voting snapshot');
+export const roleActionSchema = z.strictObject({
+  id: z.string().max(200), night: z.number().int().positive(), actorSeat: seatSchema, roleId: identifierSchema,
+  state: z.enum(['queued', 'running', 'completed', 'skipped', 'choosing', 'submitted', 'received']),
+  targets: z.array(seatSchema).max(20), roleTargets: z.array(identifierSchema).max(40), results: z.array(z.json()).optional(),
+});
 export const gameSchema = z.strictObject({
   storytellerControl: z.strictObject({
     mode: z.enum(['human', 'automated']), version: z.number().int().nonnegative(),
@@ -80,6 +86,7 @@ export const gameSchema = z.strictObject({
   phaseDeadline: timestampSchema.optional(),
   players: z.array(playerSchema).max(20),
   self: z.strictObject({ seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
+  actions: z.array(roleActionSchema).default([]),
   logHead: z.number().int().nonnegative(), decisions: z.array(decisionSchema).max(30), voting: votingSchema.nullable(),
   nominations: z.array(nominationRecordSchema).max(20),
   pendingExecution: seatSchema.nullable(), executionResolved: z.boolean(),

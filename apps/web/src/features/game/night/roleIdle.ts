@@ -1,0 +1,22 @@
+/** Perceived role only: trigger causes and the actual scheduler stay private. */
+export function roleIdle(role: string, night: number, alive = true): string {
+  if (!alive) return '你已死亡，通常不再主动行动；若有获授权的行动，会在这里提示。';
+  const firstOnly: Record<string, string> = { Washerwoman: '洗衣妇', Librarian: '图书管理员', Investigator: '调查员', Chef: '厨师' };
+  if (firstOnly[role]) return night === 1 ? `${firstOnly[role]}的首夜信息将在流程到达时送达。` : '你的首夜信息已处理，之后的夜晚无需再次行动，可回看收到的信息。';
+  const passive: Record<string, string> = {
+    Soldier: '你的士兵能力自动生效，无需主动操作；不会显示实际保护结果。',
+    Saint: '你的圣徒能力在处决时由规则处理，无需夜间操作。',
+    Baron: '你的男爵能力在配置时处理，无需夜间操作。',
+    Recluse: '你的陌客登记由说书人处理，无需主动操作。',
+    Mayor: '你的市长能力在相关结算时自动处理，无需主动操作。',
+    Scarletwoman: '你的红唇女郎能力自动检查。身份发生变化时，你会收到新的角色认知。',
+    Virgin: '你的贞洁者能力在首次被提名时处理，无需夜间操作。',
+    Slayer: '猎手声明在白天进行，夜间无需选择目标。',
+    Ravenkeeper: '通常无需操作；获得守鸦人行动授权时，会在这里提示。',
+    Drunk: '请按已收到的角色认知查看能力与行动。',
+  };
+  if (passive[role]) return passive[role];
+  if (night === 1 && ['Monk', 'Undertaker', 'Imp'].includes(role)) return ({ Monk: '僧侣首夜无需选择保护目标。', Undertaker: '送葬者首夜没有处决记录，无需行动。', Imp: '首夜接收邪恶互认与伪装信息，无需选择击杀目标。' } as Record<string,string>)[role]!;
+  const waiting: Record<string,string> = { Empath: '共情者信息', Fortuneteller: '占卜师选人', Undertaker: '送葬者信息', Monk: '僧侣选人', Butler: '管家选择主人', Poisoner: '投毒者选人', Spy: '间谍查看', Imp: '小恶魔选人', Pukka: '普卡选人' };
+  return `${waiting[role] ?? '夜间行动'}流程进行中，获得授权时会在这里提示。`;
+}

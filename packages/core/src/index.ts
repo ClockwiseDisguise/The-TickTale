@@ -97,7 +97,7 @@ export type {
 export type { ScheduledAction } from './night/night-schedule.js';
 export type { NightContext } from './night/night-context.js';
 export { createNightScheduler, NightScheduleError } from './night/night-scheduler.js';
-export type { NightScheduler } from './night/night-scheduler.js';
+export type { NightProgress, NightScheduler } from './night/night-scheduler.js';
 export { runNight } from './night/night-pipeline.js';
 export type {
   NightContextBuilder,

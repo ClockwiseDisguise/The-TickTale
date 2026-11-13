@@ -33,8 +33,6 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   let inFlight = 0;
   let disposed = false;
   let connection: Connection | undefined;
-  let observedNight = '';
-  const observed = new Map<string, NightAction>();
   const submitted = new Set<string>();
   const listeners = new Set<() => void>();
   const drafts: Drafts = { information: {}, bluffs: {} };
@@ -123,7 +121,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
 
   function receipt(entry: LogDto, game: GameDto): NightInformation {
     const info = entry.data;
-    const sourceRoleId = uiRole(entry.sourceRoleId ?? game.players.find(player => player.seat === entry.sourceSeat)?.role ?? game.self?.role ?? undefined);
+    const sourceRoleId = uiRole(entry.sourceRoleId);
     const base = { id: `${game.id}:learn:${entry.seq}`, sourceRoleId, round: entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day), playerIds: [] as string[], text: '' };
     if (info.type === 'twoPlayersOneRole') {
       const players = refSeats(info.players);
@@ -202,11 +200,26 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       };
     });
     const logs = game ? logEntries.map(entry => logFor(entry, game)) : [];
-    const information = viewer === 'player' && game ? logEntries.filter(entry => entry.type === 'learn').map(entry => receipt(entry, game)) : [];
-    const pendingActions = game?.decisions.map(decision => actionFor(decision, game)) ?? [];
-    const activeIds = new Set(pendingActions.map(action => action.id));
-    const queue = [...observed.values()].map(action => activeIds.has(action.id) ? pendingActions.find(pending => pending.id === action.id)! : { ...action, status: 'done' as const, stage: 'complete' as const });
-    for (const action of pendingActions) if (!observed.has(action.id)) queue.push(action);
+    const information = viewer === 'player' && game ? logEntries.filter(entry => entry.type === 'learn' && (entry.recipientSeat === selfSeat() || (entry.recipientSeat === undefined && game.lifecycle !== 'ended'))).map(entry => receipt(entry, game)) : [];
+    const pendingActions = game?.decisions.map(decision => {
+      const action = actionFor(decision, game);
+      const previous = game.actions?.findLast(summary => summary.actorSeat === Number(action.actorId) && summary.night === round && ['choosing','running','submitted'].includes(summary.state));
+      return previous ? { ...action, targets: previous.targets.map(String) } : action;
+    }) ?? [];
+    const history: NightAction[] = (game?.actions ?? []).map(summary => ({
+      id: summary.id, actorId: String(summary.actorSeat), roleId: uiRole(summary.roleId), mode: 'M3',
+      stage: 'complete', status: summary.state === 'queued' ? 'waiting' : summary.state === 'skipped' ? 'skipped' : ['choosing','running','submitted'].includes(summary.state) ? 'active' : 'done',
+      targets: summary.targets.map(String), roleTargets: summary.roleTargets.map(uiRole), targetCount: 0, roleCount: 0,
+      eligiblePlayers: [], eligibleRoles: [], canAnswer: false, round: summary.night,
+      result: summary.state === 'submitted' ? '选择已记录，等待处理。' : summary.state === 'queued' ? '等待行动' : '行动已结束。',
+    }));
+    const placed = new Set<string>();
+    const queue = history.filter(action => action.round === round).flatMap(action => {
+      const pending = action.status === 'active' ? pendingActions.filter(pending => pending.actorId === action.actorId) : [];
+      pending.forEach(item => placed.add(item.id));
+      return pending.length ? pending : [action];
+    });
+    queue.push(...pendingActions.filter(action => !placed.has(action.id)));
     const voting = game?.voting;
     const pendingNomination = game?.pendingNomination;
     const nomination = voting ? {
@@ -226,12 +239,13 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       } : {}),
       viewer, phase, dayStage: game?.dayStage ?? (voting ? 'vote' : game?.executionResolved ? 'complete' : 'chat'), round, scriptId: setup?.script?.id ?? '', script: setup?.script ? { ...setup.script, roles: setup.script.roles.map(uiRole) } : null, roles: latest?.roles ?? [],
       seats, selfSeatId: selfSeat() === undefined ? undefined : String(selfSeat()), times: setup?.times ?? { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
-      deadline: voting?.deadline ?? game?.phaseDeadline, paused: connectionState !== 'connected', startedAt: latest?.room.createdAt ?? Date.now(),
+      deadline: voting?.deadline ?? game?.phaseDeadline, paused: false, startedAt: latest?.room.createdAt ?? Date.now(),
       checklist: Object.entries(setup?.readiness ?? {}).map(([key, done]) => ({ text: ({ scriptSelected: '已选择剧本', seatCountInRange: '座位数符合剧本范围', allSeatsOccupied: '玩家已全部入座', allSeatsPreset: '角色已全部预设', assignmentValid: '角色配置与设置选项有效', canStart: '准备完成，可以分发' } as Record<string,string>)[key] ?? key, done })),
       setupChoices: configuration?.rolePresets.flatMap(preset => preset.requirements.map(requirement => ({ ...requirement, seat: preset.seat, candidates: requirement.candidates.map(uiRole), value: requirement.value ? uiRole(requirement.value) : undefined }))) ?? [],
       ...(viewer === 'player' && game?.self?.role ? { myRole: { roleId: uiRole(game.self.role), faction: game.self.alignment ?? 'good' } } : {}),
-      myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === String(selfSeat())) : undefined,
-      nightInformation: information, ownLogs: viewer === 'player' ? logs.filter(log => !log.public) : [], logs, nomination,
+      myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === String(selfSeat())) ?? history.findLast(action => action.actorId === String(selfSeat()) && action.round === round) : undefined,
+      actionHistory: viewer === 'player' ? history : undefined,
+      nightInformation: information, ownLogs: viewer === 'player' && game ? logEntries.filter(entry => entry.recipientSeat === selfSeat() || (entry.recipientSeat === undefined && game.lifecycle !== 'ended')).map(entry => logFor(entry, game)).filter(log => !log.public) : [], logs, nomination,
       voteResults: game?.nominations.map(item => ({ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes })) ?? [],
       nominated: game?.nominations.map(item => String(item.nominee)) ?? [], nominators: game?.nominations.map(item => String(item.nominator)) ?? [],
       candidateId: game?.pendingExecution === null || game?.pendingExecution === undefined ? null : String(game.pendingExecution),
@@ -507,10 +521,6 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     logLifecycle = next.game?.lifecycle;
     logHead = next.game?.logHead ?? 0;
     if (logHead < logOffset) rewindLogs();
-    const effectivePhase = next.game?.operation === 'enterNight' ? 'night' : next.game?.phase;
-    const night = next.game ? `${next.game.id}:${next.game.dayNumber}:${effectivePhase}` : '';
-    if (night !== observedNight) { observed.clear(); observedNight = night; }
-    for (const decision of next.game?.decisions ?? []) observed.set(decision.id, actionFor(decision, next.game!));
     for (const id of submitted) if (!next.game?.decisions.some(decision => decision.id === id)) submitted.delete(id);
     const ids = new Set(next.game?.decisions.map(decision => decision.id) ?? []);
     for (const id of Object.keys(drafts.information)) if (!ids.has(id)) delete drafts.information[id];

@@ -45,10 +45,10 @@ export type LogVisibility =
   | { readonly scope: 'player'; readonly seat: number }; // 该座位玩家可见（说书人当然也可见）
 
 /**
- * 条目由谁写下的。刻意不带角色：公开条目的来源一旦携带 role，插件公开
- * 行动时就把自己（或被顶替者）的真实角色泄给了所有人。说书人渲染条目时
- * 从真相状态补角色即可——说书人本来就看得见真相。
+ * 公开来源不带角色。仅私密 learn 可保存送达时获授权的展示角色；模拟能力
+ * 保存模拟角色，跨接收人 tell 不附加来源角色。复制投影时也检查该约束，
+ * 不能从当前身份重建历史信息来源。
  */
 export type LogSource =
   | { readonly actor: 'engine' }
-  | { readonly actor: 'plugin'; readonly seat: number };
+  | { readonly actor: 'plugin'; readonly seat: number; readonly roleId?: string };

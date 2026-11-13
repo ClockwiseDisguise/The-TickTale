@@ -16,7 +16,7 @@ import { appendLogEntry, sealLog } from '../log/game-log.js';
 import type { NightContextRequest } from '../night/night-pipeline.js';
 import { runNight } from '../night/night-pipeline.js';
 import { createNightScheduler } from '../night/night-scheduler.js';
-import type { NightScheduler } from '../night/night-scheduler.js';
+import type { NightProgress, NightScheduler } from '../night/night-scheduler.js';
 import type { GameVerdict, WinCheckTrigger } from '../plugin/hooks.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
@@ -83,6 +83,7 @@ export interface NominationCommandResult {
 }
 
 export interface GameLoopDeps {
+  readonly onNightProgress?: (progress: NightProgress) => void;
   readonly state: GameState;
   readonly registry: CharacterRegistry;
   /** 一局一个的决策等待管道；终局时在这里封口。 */
@@ -141,7 +142,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
 
   const runNightInternal = async (): Promise<void> => {
     // 自己建调度器再交给管线：宿主要在夜晚期间拿它做换角补排。
-    const scheduler = createNightScheduler(state, registry);
+    const scheduler = createNightScheduler(state, registry, deps.onNightProgress);
     onNightScheduler?.(scheduler);
     try {
       await runNight(state, {

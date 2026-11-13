@@ -189,7 +189,7 @@ describe('context factory log wiring', () => {
         seq: 1,
         day: 0,
         phase: 'night',
-        source: { actor: 'plugin', seat: 1 },
+        source: { actor: 'plugin', seat: 1, roleId: 'washerwoman' },
         visibility: { scope: 'player', seat: 1 },
         type: 'learn',
         data: { type: 'character', seat: 2, role: 'imp' },

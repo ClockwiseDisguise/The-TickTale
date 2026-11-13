@@ -4,6 +4,36 @@ import { LOG_PAGE_SIZE } from '@ticktale/protocol';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager } from '@ticktale/room';
 import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher, TEST_SCRIPT } from '../../../packages/room/test/test-kit.js';
 import { mapGameSnapshot, mapLogView } from '../src/view-mapper.js';
+import { createGameSession } from '@ticktale/room';
+import type { GameId } from '@ticktale/core';
+import { ravenkeeper } from '@ticktale/characters';
+
+it('projects real Ravenkeeper night receipts without leaking nested unannounced deaths', async () => {
+  const registry = createTestRegistry(); registry.register(ravenkeeper);
+  registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: { onFirstNight: async ctx => {
+    await ctx.kill(ctx.players[2]!); await ctx.kill(ctx.players[0]!);
+    await ctx.choose.player({ prompt: 'hold night', candidates: ctx.players });
+  } } });
+  const session = createGameSession({ roomId: '100001' as RoomId, gameId: 'night' as GameId, registry, random: createTestRandom() });
+  const roles = ['ravenkeeper','librarian','investigator','poisoner','imp'];
+  await session.start({ gameId:'night' as GameId, script:{ roles, minPlayers:5, maxPlayers:5 }, seats:roles.map((role,i)=>({seat:i+1,role})), options:{spectatorVisibility:'public'} });
+  const night = session.dispatch({type:'enterNight'},{kind:'storyteller'});
+  await expect.poll(()=>session.pending[0]?.kind).toBe('choose');
+  expect(session.pending[0]!.ownerSeat).toBe(1);
+  session.answer(session.pending[0]!.id,[3]);
+  await expect.poll(()=>session.pending[0]?.kind).toBe('storyteller');
+  session.answer(session.pending[0]!.id,{type:'playerRole',player:{seat:3,alive:false},role:'investigator'},true);
+  await expect.poll(()=>session.pending[0]?.ownerSeat).toBe(5);
+  const player = mapGameSnapshot(session.snapshot({kind:'player',seat:1}))!;
+  const log = mapLogView(session.logView({kind:'player',seat:1},{afterOffset:0,limit:100}));
+  expect(player.players[0]!.alive).toBe(true); expect(player.players[2]!.alive).toBe(true);
+  expect(log.entries.find(entry=>entry.type==='learn')).toMatchObject({sourceRoleId:'ravenkeeper',recipientSeat:1,data:{type:'playerRole',player:{seat:3},role:'investigator'}});
+  expect(JSON.stringify(log.entries.filter(entry=>entry.type==='learn'))).not.toContain('alive');
+  const truth = mapLogView(session.logView({kind:'storyteller'},{afterOffset:0,limit:100}));
+  expect(truth.entries.find(entry=>entry.type==='learn')!.data).toMatchObject({player:{seat:3,alive:false}});
+  expect(mapGameSnapshot(session.snapshot({kind:'player',seat:2}))!.actions).toEqual([]);
+  session.answer(session.pending[0]!.id,[2]);await night;session.close();
+});
 
 it('projects a real negative vote settlement to storyteller and player snapshots', async () => {
   const registry = createTestRegistry();

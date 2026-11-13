@@ -1,5 +1,5 @@
 import type { BeginSelection } from './StaticPanels';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { DecisionDto } from '@ticktale/protocol';
 import type { Command, RoomSnapshot } from './model';
 import { remoteWriteBlocked } from './model';
@@ -21,12 +21,16 @@ function seatName(snapshot: RoomSnapshot, seat: number) { const player = snapsho
 /** Bounded, storyteller-only answers. Payload targets always come from the server. */
 export function TypedDecisionAction({ action, snapshot, send, begin }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection }) {
   const [selection, setSelection] = useState<string | number | boolean>();
+  const [notice, setNotice] = useState('');
   const decision = action.decision!;
   const blocked = remoteWriteBlocked(snapshot) || action.canAnswer === false || decision.canAnswer === false;
   const submit = (answer: Command['answer']) => send({ type:'answer',actionId:action.id,answer });
   const form = decision.information;
+  const valid = selection === undefined || (action.canAnswer !== false && (form?.shape === 'role' ? typeof selection === 'string' && form.roles.includes(selection) : form?.shape === 'number' ? typeof selection === 'number' && selection >= form.min && selection <= form.max : typeof selection === 'boolean'));
+  useEffect(() => { if (!valid) { setSelection(undefined); setNotice('可选范围已更新，已清除失效的选择。'); } }, [valid]);
   return <section className="action-card game-stack">
     <h3>{nightActionName(action)}</h3>
+    {notice && <p role="status">{notice}</p>}
     <p className="ability-description">{decision.prompt}</p>
     {decision.type === 'confirmation' ? <Confirmation decision={decision} snapshot={snapshot} blocked={blocked} submit={submit} />
       : decision.type === 'registerPlayer' && decision.registration ? <>
@@ -35,13 +39,14 @@ export function TypedDecisionAction({ action, snapshot, send, begin }: { action:
       </> : form ? <>
         {form.targets.length > 0 && <p>本次目标：{form.targets.map(seat => seatName(snapshot, seat)).join('、')}</p>}
         {form.editable && form.shape !== 'none' ? <>
+          <p className="muted">真实结果：{form.shape === 'boolean' ? form.value.yes ? '是' : '否' : form.shape === 'role' ? roleName(snapshot,String(form.value.role)) : String(form.value.count)}</p>
           <p className="game-callout">该玩家醉酒或中毒。请选择本次告知的结果，也可以保留真实结果。</p>
           {form.shape === 'role' ? <button className="selection-slot" disabled={blocked} aria-label="选择告知角色，在左侧剧本中选择" onClick={()=>chooseRole(begin,snapshot,form.roles,'选择告知角色',setSelection)}>{typeof selection === 'string' ? roleName(snapshot,selection) : '选择告知角色'} · 在左侧剧本中选择</button> : <div className="button-row" role="group" aria-label="告知结果">
             {(form.shape === 'number' ? Array.from({length:form.max-form.min+1},(_,index)=>index+form.min) : [true,false]).map(value =>
               <button key={String(value)} className="button button--secondary" disabled={blocked} aria-pressed={selection===value} onClick={()=>setSelection(value)}>{typeof value==='boolean' ? value?'是':'否' : typeof value==='string' ? roleName(snapshot,value) : value}</button>)}
           </div>}
         </> : <p className="game-callout">{form.shape === 'none' ? '今天没有玩家死于处决。' : form.shape === 'boolean' ? form.value.yes ? '是' : '否' : form.shape === 'role' ? roleName(snapshot,String(form.value.role)) : String(form.value.count)}</p>}
-        <button className="button button--primary" disabled={blocked || (form.editable && form.shape !== 'none' && selection === undefined)} onClick={() => submit(form.editable && form.shape !== 'none' ? {...form.value,[form.field]:selection!} : form.value)}>发送信息</button>
+        <button className="button button--primary" disabled={blocked || (form.editable && form.shape !== 'none' && (selection === undefined || !valid))} onClick={() => submit(form.editable && form.shape !== 'none' ? {...form.value,[form.field]:selection!} : form.value)}>发送信息</button>
       </> : <p role="status">正在等待可用的表单…</p>}
   </section>;
 }

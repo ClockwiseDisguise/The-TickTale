@@ -18,6 +18,18 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+it('revalidates a partial picker on server candidate changes and closes revoked decision permission',async()=>{
+ const action=targetAction();const store=snapshotStore(playerSnapshot({myAction:action,myRole:{roleId:'Fortuneteller',faction:'good'}}));vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
+ render(<GameRoom room={{...room,viewer:'player'}} onLeave={()=>{}} onProfile={()=>{}}/>);
+ const trigger=screen.getByRole('button',{name:/选择 2 名玩家在左侧/});trigger.focus();fireEvent.click(trigger);
+ fireEvent.click(screen.getByRole('button',{name:'1号，玩家1'}));
+ act(()=>store.replace(playerSnapshot({myAction:{...action,eligiblePlayers:['s2','s3']},myRole:{roleId:'Fortuneteller',faction:'good'}})));
+ expect(screen.getByText('已选择 0 / 2 · 点击高亮项')).toBeTruthy();
+ expect(await screen.findByText(/可选范围已更新/)).toBeTruthy();
+ act(()=>store.replace(playerSnapshot({myAction:{...action,canAnswer:false},myRole:{roleId:'Fortuneteller',faction:'good'}})));
+ expect(screen.queryByRole('button',{name:'取消'})).toBeNull();
+ expect(store.commands.filter(command=>command.type!=='tick')).toEqual([]);
+});
 
 it('places display settings after the room status and retains the avatar choice across tabs', () => {
   render(<GameRoom room={{ ...room, mode: 'joined' }} onLeave={() => {}} onProfile={() => {}} />);

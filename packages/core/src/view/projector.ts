@@ -161,7 +161,7 @@ export function copyLogEntry(entry: GameLogEntry): GameLogEntry {
     phase: entry.phase,
     type: entry.type,
     source: entry.source.actor === 'plugin'
-      ? { actor: 'plugin', seat: entry.source.seat }
+      ? { actor: 'plugin', seat: entry.source.seat, ...(entry.type === 'learn' && entry.visibility.scope === 'player' && entry.source.roleId ? { roleId: entry.source.roleId } : {}) }
       : { actor: 'engine' },
     visibility: entry.visibility.scope === 'player'
       ? { scope: 'player', seat: entry.visibility.seat }

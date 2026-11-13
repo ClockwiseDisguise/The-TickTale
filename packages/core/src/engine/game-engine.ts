@@ -5,7 +5,7 @@ import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import { UNLIMITED_VOTES } from '../domain/player.js';
 import type { PlayerKnownIdentity } from '../view/player-view.js';
-import type { NightScheduler } from '../night/night-scheduler.js';
+import type { NightProgress, NightScheduler } from '../night/night-scheduler.js';
 import type { GameVerdict } from '../plugin/hooks.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { PluginState } from '../plugin/plugin-state.js';
@@ -62,6 +62,8 @@ export interface CommandResult {
 }
 
 export interface GameEngineDeps {
+  readonly onIdentityChanged?: (seat: number, identity: PlayerKnownIdentity) => void;
+  readonly onNightProgress?: (progress: NightProgress) => void;
   /** 在线房间分发后等说书人的 enterNight；CLI 可继续一次跑完首夜。 */
   readonly deferFirstNight?: boolean;
   readonly registry: CharacterRegistry;
@@ -173,7 +175,11 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       deathResolver,
       pluginStates,
       scriptRoles: request.script.roles,
-      onRoleChanged: (seat) => activeNightScheduler?.rescheduleAfterRoleChange(seat),
+      onRoleChanged: (seat) => {
+        const player = created.players.find(player => player.seat === seat)!;
+        deps.onIdentityChanged?.(seat, { role: player.role, alignment: player.alignment });
+        activeNightScheduler?.rescheduleAfterRoleChange(seat);
+      },
     });
 
     const gameLoop = createGameLoop({
@@ -182,6 +188,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       gateway,
       deathResolver,
       contexts,
+      onNightProgress: deps.onNightProgress,
       onNightScheduler: (scheduler) => {
         activeNightScheduler = scheduler;
       },

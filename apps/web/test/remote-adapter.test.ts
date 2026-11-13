@@ -19,7 +19,7 @@ function live(decisions: Partial<DecisionDto>[] = [], player = false): SnapshotD
   return {
     room:{id:room.id,title:room.title,status:'playing',hostId:'host',storytellerId:'host',seatCount:5,memberLimit:12,version:1,createdAt:1,updatedAt:1,spectatorVisibility:'public',members:[{accountId:'host',displayName:'说书人',seat:null,joinedAt:1},...roles.map((_role,i)=>({accountId:`p${i+1}`,displayName:`玩家${i+1}`,seat:i+1,joinedAt:1}))]},
     roles,serverTime:1000,setup,configuration:{...setup,rolePresets:[],pendingChoices:[]},
-    game:{id:'game',lifecycle:'running',busy:true,phase:'night',dayNumber:0,players:roles.map((role,i)=>({seat:i+1,alive:true,...(!player?{role:role.id,alignment:i<3?'good':'evil'}:{})})),...(player?{self:{seat:1,role:'washerwoman',alignment:'good'}}:{}),logHead:0,decisions:decisions.map(decision=>({id:'d1',kind:'storyteller',type:'pairInformation',prompt:'组合信息',canAnswer:true,candidates:[2,3,4],roles:['librarian','investigator'],min:1,max:1,pairs:[{first:2,second:4,roles:['librarian']},{first:3,second:4,roles:['investigator']}],allowNone:false,actorSeat:1,roleId:'washerwoman',...decision})),voting:null,nominations:[],pendingExecution:null,executionResolved:false,verdict:null},
+    game:{actions:[],id:'game',lifecycle:'running',busy:true,phase:'night',dayNumber:0,players:roles.map((role,i)=>({seat:i+1,alive:true,...(!player?{role:role.id,alignment:i<3?'good':'evil'}:{})})),...(player?{self:{seat:1,role:'washerwoman',alignment:'good'}}:{}),logHead:0,decisions:decisions.map(decision=>({id:'d1',kind:'storyteller',type:'pairInformation',prompt:'组合信息',canAnswer:true,candidates:[2,3,4],roles:['librarian','investigator'],min:1,max:1,pairs:[{first:2,second:4,roles:['librarian']},{first:3,second:4,roles:['investigator']}],allowNone:false,actorSeat:1,roleId:'washerwoman',...decision})),voting:null,nominations:[],pendingExecution:null,executionResolved:false,verdict:null},
   } as SnapshotDto;
 }
 beforeEach(()=>{sessionStorage.clear();transport.request.mockReset().mockResolvedValue({accepted:true});transport.dispose.mockReset();});
@@ -37,6 +37,37 @@ function serveLogs(entries: LogDto[], head = entries.length) {
     return Promise.resolve({ entries: entries.slice(afterOffset), head, hasMore: false });
   });
 }
+
+it('recovers server history on a fresh adapter and excludes other replay learns from my receipts', async () => {
+  const adapter = start(true); const data = live([], true);
+  data.game!.actions = [{ id: 'game:1:0', night: 1, actorSeat: 1, roleId: 'washerwoman', state: 'completed', targets: [3], roleTargets: [] }];
+  data.game!.lifecycle = 'ended'; data.game!.self!.role = 'imp';
+  serveLogs([
+    { seq: 1, day: 0, phase: 'night', type: 'learn', sourceSeat: 1, recipientSeat: 1, sourceRoleId: 'washerwoman', data: { type: 'evilNeighborPairs', count: 0 } },
+    { seq: 2, day: 0, phase: 'night', type: 'learn', sourceSeat: 2, recipientSeat: 2, sourceRoleId: 'empath', data: { type: 'evilNeighborCount', count: 2 } },
+  ]); data.game!.logHead = 2; transport.receive(data);
+  await vi.waitFor(() => expect(adapter.getSnapshot().logs).toHaveLength(2));
+  expect(adapter.getSnapshot().myAction?.targets).toEqual(['3']);
+  expect(adapter.getSnapshot().nightInformation).toHaveLength(1);
+  expect(adapter.getSnapshot().nightInformation![0]).toMatchObject({ sourceRoleId: 'Washerwoman', value: 0 });
+  adapter.dispose?.();
+});
+it('restores the server queue on reconnect and does not label disconnect as a pause', () => {
+  const adapter = start(); const data = live();
+  data.game!.actions = [{ id: 'game:1:0', night: 1, actorSeat: 1, roleId: 'washerwoman', state: 'completed', targets: [3], roleTargets: [] },
+    { id: 'game:1:1', night: 1, actorSeat: 2, roleId: 'librarian', state: 'queued', targets: [], roleTargets: [] }];
+  transport.receive(data); transport.status('disconnected');
+  const snapshot = adapter.getSnapshot();
+  expect(isStoryteller(snapshot) && snapshot.queue.map(item => item.status)).toEqual(['done', 'waiting']);
+  expect(snapshot.paused).toBe(false);
+});
+it('keeps the active decision in scheduler order and restores its submitted targets',()=>{
+ const adapter=start();const data=live([{type:'confirmation',actorSeat:1,reference:{action:'protect',targets:[3]}}]);
+ data.game!.actions=[{id:'first',night:1,actorSeat:1,roleId:'washerwoman',state:'submitted',targets:[3],roleTargets:[]},{id:'later',night:1,actorSeat:2,roleId:'librarian',state:'queued',targets:[],roleTargets:[]}];
+ transport.receive(data);const snapshot=adapter.getSnapshot();
+ expect(isStoryteller(snapshot)&&snapshot.queue.map(item=>item.actorId)).toEqual(['1','2']);
+ expect(action(adapter).targets).toEqual(['3']);
+});
 
 it('derives preparation checks locally and edits clocks without asking the server', async () => {
   const adapter = start(); const data = live(); data.game = null;
@@ -108,7 +139,7 @@ it('keeps player choices owned, preserves private information receipts, and neve
   const player=start(true);const snapshot=live([{type:'choosePlayer',kind:'choose',ownerSeat:1,canAnswer:true,candidates:[2],min:1,max:1,pairs:[],roles:[]}],true);transport.receive(snapshot);
   await player.dispatch({type:'submitAction',ids:['2'],roleIds:[]});
   expect(transport.request).toHaveBeenLastCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:[2]}});
-  serveLogs([{seq:1,day:0,phase:'night',type:'learn',sourceSeat:1,data:{type:'twoPlayersOneRole',players:[{seat:2,alive:true},{seat:4,alive:true}],role:'librarian'}}]);
+  serveLogs([{seq:1,day:0,phase:'night',type:'learn',sourceSeat:1,sourceRoleId:'washerwoman',recipientSeat:1,data:{type:'twoPlayersOneRole',players:[{seat:2,alive:true},{seat:4,alive:true}],role:'librarian'}}]);
   snapshot.game!.decisions=[];snapshot.game!.logHead=1;
   transport.receive(snapshot);
   await vi.waitFor(()=>expect(player.getSnapshot().nightInformation?.[0]).toMatchObject({sourceRoleId:'Washerwoman',roleId:'Librarian',playerIds:['2','4']}));
@@ -140,7 +171,7 @@ it('previews three bluffs locally, then sends role ids only when resolved', asyn
   transport.status('disconnected');expect(()=>adapter.dispatch({type:'resolve'})).toThrow();
 });
 
-it('keeps minion recognition, demon recognition and bluffs together in the existing queue', async () => {
+it('renders successive setup decisions from the server and keeps the active bluffs form', async () => {
   const adapter = start();
   const reference = { audience: 'minions', demon: { seat: 5, alive: true }, minions: [{ seat: 4, alive: true }] };
   transport.receive(live([{ id: 'recognize-minions', type: 'recognition', actorSeat: 5, roleId: 'imp', reference }]));
@@ -150,7 +181,7 @@ it('keeps minion recognition, demon recognition and bluffs together in the exist
   transport.receive(live([{ id: 'bluffs', type: 'bluffs', actorSeat: 5, roleId: 'imp', min: 3, max: 3 }]));
   const snapshot = adapter.getSnapshot();
   expect(isStoryteller(snapshot) && snapshot.queue.map(item => [item.roleId, item.status])).toEqual([
-    ['__minions', 'done'], ['__demon', 'done'], ['__bluffs', 'active'],
+    ['__bluffs', 'active'],
   ]);
 });
 

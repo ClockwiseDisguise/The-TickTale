@@ -7,7 +7,8 @@ export function mapLogEntry(entry: GameLogEntry): LogDto {
     seq: entry.seq, day: entry.day, phase: entry.phase, type: entry.type,
     // core 的 JsonValue 使用只读数组，协议 z.json() 推导出可变数组；值本身已经是 JSON。
     data: entry.data as LogDto['data'],
-    ...(entry.source.actor === 'plugin' ? { sourceSeat: entry.source.seat } : {}),
+    ...(entry.source.actor === 'plugin' ? { sourceSeat: entry.source.seat, ...(entry.source.roleId ? { sourceRoleId: entry.source.roleId } : {}) } : {}),
+    ...(entry.visibility.scope === 'player' ? { recipientSeat: entry.visibility.seat } : {}),
   };
 }
 
@@ -24,7 +25,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
   if (!view) return gameSchema.parse({
     id: snapshot.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy, operation: snapshot.operation,
     storytellerControl: snapshot.storytellerControl, phase: 'night', dayNumber: 0,
-    players: [], logHead: snapshot.logHead, decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
+    actions: snapshot.actions, players: [], logHead: snapshot.logHead, decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
     voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
   });
   return gameSchema.parse({
@@ -48,6 +49,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
       };
     }),
     ...(view.kind === 'player' ? { self: { seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
+    actions: snapshot.actions,
     logHead: snapshot.logHead,
     decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
     voting: snapshot.voting, nominations: view.dayState.nominations, pendingExecution: view.dayState.pendingExecution,

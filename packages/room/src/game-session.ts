@@ -6,10 +6,23 @@ import {
   type GameLoopResult, type GameProjectionOptions, type GameState, type GameView, type GameViewer,
   type PendingDecision, type PlayerKnownIdentity, type RandomSource, type RoomId, type StartGameRequest,
 } from '@ticktale/core';
+import { createRoleInteractionState, type RoleActionSummary } from './role-interaction-state.js';
 import { RoomError } from './errors.js';
 import { assertTime, DEFAULT_TIMES, type GameTimes, type TimeKey } from './timing.js';
 import { toEngineCommand, type RoomCommandResult, type RoomGameCommand } from './game-command.js';
 import { createStorytellerControl, type StorytellerControlView, type StorytellerMode } from './storyteller-control.js';
+
+/** Ability information grants identity, never unannounced nested lifecycle truth. */
+function projectReceipt(entry: GameLogEntry, privateView: boolean): GameLogEntry {
+  if (!privateView || entry.type !== 'learn') return entry;
+  function sanitize(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(sanitize);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value)
+      .filter(([key]) => key !== 'alive').map(([key, item]) => [key, sanitize(item)]));
+    return value;
+  }
+  return { ...entry, data: sanitize(entry.data) as GameLogEntry['data'] };
+}
 
 export type SessionDayStage = 'chat' | 'nominations' | 'debate' | 'vote' | 'execution' | 'complete';
 export type SessionLifecycle = 'starting' | 'ready' | 'running' | 'ended' | 'failed';
@@ -23,6 +36,7 @@ export interface SessionVotingView {
   readonly ballots: readonly { readonly seat: number; readonly raised: boolean; readonly counted?: boolean }[];
 }
 export interface GameSessionSnapshot {
+  readonly actions: readonly RoleActionSummary[];
   readonly gameId: GameId;
   readonly storytellerControl?: StorytellerControlView;
   readonly lifecycle: SessionLifecycle;
@@ -124,6 +138,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const choiceDeadlines = new Map<DecisionId, number>();
   const delegatedChoices = new Set<DecisionId>();
   const knowledge = new Map<number, PlayerKnownIdentity>(deps.knowledge ?? []);
+  const actionState = createRoleInteractionState(seat => knowledge.get(seat)?.role);
   const errors = new Map<AccountId, string>();
   const deliveredInformation = new Map<number, GameLogEntry>();
   /**
@@ -265,17 +280,26 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     get closed() { return source.closed; },
     open(request) {
       const result = source.open(request);
+      const decision = source.pending().find(decision => decision.id === request.id);
+      if (decision) actionState.opened(decision, engine.state.dayNumber + 1);
       observeOpened();
       void result.then(changed, changed);
       return result;
     },
     pending: () => source.pending(),
-    answer(id, answer) { source.answer(id, answer); changed(); },
+    answer(id, answer) {
+      const decision = source.pending().find(decision => decision.id === id);
+      source.answer(id, answer);
+      if (decision) actionState.answered(decision, answer);
+      changed();
+    },
     abandon(id) { source.abandon(id); changed(); },
     close() { source.close(); changed(); },
   };
   engine = createGameEngine({
     deferFirstNight: true,
+    onIdentityChanged: (seat, identity) => { knowledge.set(seat, { ...identity }); changed(); },
+    onNightProgress: progress => { actionState.progress(progress); changed(); },
     registry: deps.registry, gateway, random: deps.random,
     onDealt: identities => {
       for (const [seat, identity] of identities) knowledge.set(seat, { ...identity });
@@ -295,6 +319,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     try {
       const result = await action();
       if (disposed) throw new RoomError('invalid-game', 'session was closed');
+      if (name === 'enterNight') actionState.complete(engine.state.dayNumber + 1);
       checkpoint();
       const interrupted = name === 'startVote' && !!result && typeof result === 'object'
         && 'nomination' in result
@@ -496,7 +521,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       return {
         ...(isStoryteller ? { storytellerControl: control.view } : {}),
         gameId: deps.gameId, lifecycle, busy, ...(operation ? { operation } : {}), view,
-        logHead: streamOf(viewer).length, decisions,
+        logHead: streamOf(viewer).length, decisions, actions: actionState.project(isStoryteller, seat),
         voting: voting ? { ...voting, order: [...voting.order], ballots: voting.order.map(seat => ({ seat, raised: hands.get(seat)?.raised ?? false, ...(hands.get(seat)?.counted === undefined ? {} : { counted: hands.get(seat)!.counted }) })) } : null,
         executionResolved, dayStage,
         ...(nomination ? { pendingNomination: { ...nomination } } : {}),
@@ -527,7 +552,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
           const entry = entryAt(seq);
           // 流里的 seq 必须可解析；静默跳过会让客户端按 entries.length 推进时原地重拉。
           if (!entry) throw new Error(`log stream references missing seq ${seq}`);
-          return copyLogEntry(entry);
+          return projectReceipt(copyLogEntry(entry), viewer.kind === 'player' && !baseline?.log.sealed);
         }),
         head,
         hasMore: options.afterOffset + page.length < head,

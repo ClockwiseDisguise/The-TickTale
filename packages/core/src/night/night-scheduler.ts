@@ -36,6 +36,14 @@ export class NightScheduleError extends Error {
  * 插了动作、或删了动作，改动会立刻作用在剩下的表上。
  * 今晚一过这张表就作废，不会带到明天晚上。
  */
+export interface NightProgress {
+  readonly id: string;
+  readonly night: number;
+  readonly actorSeat: number;
+  readonly roleId: RoleId;
+  readonly order: number;
+  readonly state: 'queued' | 'running' | 'completed' | 'skipped';
+}
 export interface NightScheduler {
   /** 夜晚结束后变成 true，之后表就不能再改了。 */
   readonly closed: boolean;
@@ -123,15 +131,23 @@ interface PendingEntry {
 export function createNightScheduler(
   state: GameState,
   registry: CharacterRegistry,
+  observe?: (progress: NightProgress) => void,
 ): NightScheduler {
   const firstNight = isFirstNight(state);
   const queue: PendingEntry[] = [];
   let nextSeq = 0;
   let cursor = Number.NEGATIVE_INFINITY;
   let closed = false;
+  let active: PendingEntry | undefined;
+  const report = (entry: PendingEntry, status: NightProgress['state']) => observe?.({
+    id: `night:${state.dayNumber + 1}:${entry.seq}`, night: state.dayNumber + 1,
+    actorSeat: entry.action.owner.seat, roleId: entry.action.role, order: entry.action.order, state: status,
+  });
 
   const enqueue = (action: ScheduledAction): void => {
-    queue.push({ action, seq: nextSeq++ });
+    const entry = { action, seq: nextSeq++ };
+    queue.push(entry);
+    report(entry, 'queued');
     queue.sort((a, b) => a.action.order - b.action.order || a.seq - b.seq);
   };
 
@@ -144,6 +160,7 @@ export function createNightScheduler(
     for (let i = queue.length - 1; i >= 0; i -= 1) {
       const entry = queue[i];
       if (entry && entry.action.owner.seat === seat) {
+        report(entry, 'skipped');
         queue.splice(i, 1);
       }
     }
@@ -246,7 +263,7 @@ export function createNightScheduler(
       const i = queue.findIndex(
         (entry) => entry.action.kind === 'role' && entry.action.owner.seat === target.seat,
       );
-      if (i !== -1) queue.splice(i, 1);
+      if (i !== -1) { report(queue[i]!, 'skipped'); queue.splice(i, 1); }
     },
 
     suppressWake(target: PlayerRef): void {
@@ -277,12 +294,15 @@ export function createNightScheduler(
     },
 
     takeNext(): ScheduledAction | undefined {
+      if (active) { report(active, 'completed'); active = undefined; }
       for (let next = queue.shift(); next; next = queue.shift()) {
         cursor = next.action.order;
         const player = findPlayer(state, next.action.owner.seat);
         if (player && player.role === next.action.role && mayAct(player, registry.get(next.action.role))) {
+          active = next; report(next, 'running');
           return next.action;
         }
+        report(next, 'skipped');
       }
       return undefined;
     },
@@ -298,6 +318,7 @@ export function createNightScheduler(
     rescheduleAfterRoleChange,
 
     close(): void {
+      if (active) { report(active, 'skipped'); active = undefined; }
       closed = true;
     },
   };
