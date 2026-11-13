@@ -22,11 +22,12 @@ export function RuleWikiArticle({ article }: { article: RuleArticle }) {
   const headings = article.blocks.flatMap((block, index) => block.kind === 'heading'
     ? [{ id: headingId(article.id, index), level: block.level, text: block.text }]
     : []);
+  const fromProject = article.origin === 'project';
 
   return <article className="wiki-article">
     <header className="wiki-article__header">
       <h2>{article.title}</h2>
-      <p className="muted">整理自社区钟楼百科 · 原文更新于 {article.updated}</p>
+      <p className="muted">{fromProject ? '本站线上对局流程' : '整理自社区钟楼百科'} · 更新于 {article.updated}</p>
     </header>
     <div className="wiki-article__layout">
       <div className="wiki-article__body">
@@ -48,10 +49,12 @@ export function RuleWikiArticle({ article }: { article: RuleArticle }) {
       </nav>}
     </div>
     <footer className="wiki-footer wiki-role-source">
-      <p>规则内容整理自社区维护的钟楼百科，内容权利归原作者所有；本站与其无隶属关系。实际主持时请以说书人的现场裁定为准。</p>
-      <a className="button button--secondary" href={`${WIKI_ORIGIN}/index.php?title=${encodeURIComponent(article.title)}`} target="_blank" rel="noopener noreferrer">
+      <p>{fromProject
+        ? '本页按本站线上对局流程整理；角色能力与判例请继续阅读「重要细节」及各角色页。实际结算以服务端结果和说书人当场裁定为准。'
+        : '规则内容整理自社区维护的钟楼百科，内容权利归原作者所有；本站与其无隶属关系。实际主持时请以说书人的现场裁定为准。'}</p>
+      {!fromProject && <a className="button button--secondary" href={`${WIKI_ORIGIN}/index.php?title=${encodeURIComponent(article.title)}`} target="_blank" rel="noopener noreferrer">
         查看社区 Wiki 原文<ExternalLink size={16} aria-hidden="true" />
-      </a>
+      </a>}
     </footer>
   </article>;
 }

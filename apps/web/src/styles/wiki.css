@@ -39,7 +39,7 @@
 .wiki-section p { margin: 0 0 12px; }
 .wiki-section ul { display: grid; gap: 10px; margin: 0; padding-left: 1.25em; }
 .wiki-section li::marker { color: var(--gold-bright); }
-.wiki-tabs { position: sticky; top: 60px; z-index: 20; margin: 0 0 26px; overflow-x: auto; backdrop-filter: blur(10px); scrollbar-width: none; }
+.wiki-tabs { position: sticky; top: 60px; z-index: 20; margin: 0 0 26px; overflow-x: auto; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); scrollbar-width: none; }
 .wiki-tabs::-webkit-scrollbar { display: none; }
 .wiki-tabs > button { flex: 0 0 auto; white-space: nowrap; }
 .wiki-tabs > button span { font-size: .75rem; color: var(--subtle); font-variant-numeric: tabular-nums; }
@@ -85,7 +85,9 @@
   .wiki-role-source .button { margin-top: 12px; }
   .wiki-article__body h3, .wiki-article__body h4 { scroll-margin-top: 120px; }
 }
+@media (max-width: 600px) {
+  .wiki-tabs { top: calc(48px + env(safe-area-inset-top)); }
+}
 @media (max-width: 540px) {
-  .wiki-tabs { top: 56px; }
   .wiki-article__body h3, .wiki-article__body h4 { scroll-margin-top: 112px; }
 }

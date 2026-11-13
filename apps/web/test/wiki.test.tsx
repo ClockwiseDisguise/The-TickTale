@@ -81,8 +81,9 @@ it('switches between role index, rule summary and important details tabs', () =>
   expect(screen.getByRole('tablist').className).toContain('profile-tabs');
   fireEvent.click(screen.getByRole('tab', { name: '规则概要' }));
   expect(screen.getByRole('heading', { name: '规则概要' })).toBeTruthy();
-  expect(screen.getByText(/召集你的玩家/)).toBeTruthy();
+  expect(screen.getByText(/一局游戏的主循环/)).toBeTruthy();
   expect(screen.queryByText(/规则书中没有提及/)).toBeNull();
+  expect(screen.queryByRole('link', { name: /社区 Wiki/ })).toBeNull();
   expect(location.hash).toBe('#wiki/rules');
   fireEvent.click(screen.getByRole('tab', { name: '重要细节' }));
   expect(screen.getByRole('heading', { name: '重要细节' })).toBeTruthy();
