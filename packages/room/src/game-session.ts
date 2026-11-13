@@ -1,11 +1,13 @@
 import {
-  assertCanNominate, assertCommand, copyLogEntry, createDecisionGateway, createGameEngine, projectGameView,
+  appendLogEntry, assertCanNominate, assertCommand, copyLogEntry, createDecisionGateway, createGameEngine, projectGameView,
   resolveLogViewer,
   type AccountId, type CharacterRegistry, type CommandActor,
   type DecisionGateway, type DecisionId, type GameEngine, type GameId, type GameLogEntry,
   type GameLoopResult, type GameProjectionOptions, type GameState, type GameView, type GameViewer,
   type PendingDecision, type PlayerKnownIdentity, type RandomSource, type RoomId, type StartGameRequest,
 } from '@ticktale/core';
+import type { GrimoireForm } from '@ticktale/core';
+import { createGrimoireAccess, type GrimoireView, type GrimoireOperation } from './grimoire-access.js';
 import { createRoleInteractionState, type RoleActionSummary } from './role-interaction-state.js';
 import { RoomError } from './errors.js';
 import { assertTime, DEFAULT_TIMES, type GameTimes, type TimeKey } from './timing.js';
@@ -36,6 +38,7 @@ export interface SessionVotingView {
   readonly ballots: readonly { readonly seat: number; readonly raised: boolean; readonly counted?: boolean }[];
 }
 export interface GameSessionSnapshot {
+  readonly grimoire?: GrimoireView;
   readonly actions: readonly RoleActionSummary[];
   readonly gameId: GameId;
   readonly storytellerControl?: StorytellerControlView;
@@ -72,6 +75,7 @@ export interface GameLogView {
 }
 
 export interface GameSessionDeps {
+  readonly members?: readonly { readonly accountId: AccountId; readonly seat: number | null }[];
   readonly times?: GameTimes;
   readonly roomId: RoomId;
   readonly gameId: GameId;
@@ -86,6 +90,8 @@ export interface GameSessionDeps {
 }
 /** Internal session: the manager owns admission, authentication, queue and persistence. */
 export interface GameSession {
+  syncMembers(members: readonly { readonly accountId: AccountId; readonly seat: number | null }[]): void;
+  grimoireOperation(operation: GrimoireOperation, id: string, viewer: GameViewer, actorId?: AccountId): void;
   readonly times: GameTimes;
   setTime(key: TimeKey, value: number): void;
   readonly roomId: RoomId;
@@ -264,6 +270,12 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   };
 
   const source = deps.gateway ?? createDecisionGateway();
+  const grimoire = createGrimoireAccess({ state: () => engine.state, now, duration: () => times.night * 1000, changed,
+    pending: id => source.pending().some(decision => decision.id === id),
+    log: (seat, event) => appendLogEntry(engine.state, { source: { actor: 'plugin', seat, roleId: 'spy' },
+      visibility: { scope: 'player', seat }, type: 'grimoireDisplay', data: { event } }),
+  });
+  grimoire.syncMembers(deps.members ?? []);
   const observeOpened = () => {
     for (const decision of source.pending()) {
       if (decision.kind === 'choose' && decision.ownerSeat !== undefined && engine.state.phase === 'night' && !choiceDeadlines.has(decision.id)) {
@@ -289,6 +301,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     open(request) {
       const result = source.open(request);
       const decision = source.pending().find(decision => decision.id === request.id);
+      const question = request.question as { actorSeat?: number; form?: GrimoireForm };
+      if (decision && question?.form?.type === 'grimoire' && question.actorSeat !== undefined) {
+        grimoire.begin(decision.id, question.actorSeat, question.form, request.parse, answer => source.answer(decision.id, answer));
+      }
       if (decision) actionState.opened(decision, engine.state.dayNumber + 1);
       observeOpened();
       void result.then(changed, changed);
@@ -296,13 +312,14 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     },
     pending: () => source.pending(),
     answer(id, answer) {
+      if (grimoire.approve(id, answer)) return;
       const decision = source.pending().find(decision => decision.id === id);
       source.answer(id, answer);
       if (decision) actionState.answered(decision, answer);
       changed();
     },
-    abandon(id) { source.abandon(id); changed(); },
-    close() { source.close(); changed(); },
+    abandon(id) { if (grimoire.approved(id)) grimoire.end(); else source.abandon(id); changed(); },
+    close() { grimoire.discard(); source.close(); changed(); },
   };
   engine = createGameEngine({
     deferFirstNight: true,
@@ -315,7 +332,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       changed();
     },
   });
-  const control = createStorytellerControl(gateway, deps.decideStoryteller, changed);
+  // Approval leaves the engine action pending, but it is no longer a question
+  // for automation (even if execution mode is toggled while the player views).
+  const control = createStorytellerControl({ ...gateway,
+    pending: () => gateway.pending().filter(decision => !grimoire.approved(decision.id)),
+  }, deps.decideStoryteller, changed);
 
   async function run<T>(actorId: AccountId | undefined, name: string, action: () => Promise<T>): Promise<T> {
     if (busy) throw new RoomError('game-busy', '请先完成当前行动或投票');
@@ -412,6 +433,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     return baseline ? { ...baseline, log: { ...baseline.log, entries: [...new Map([...baseline.log.entries, ...deliveredInformation.values()].map(entry => [entry.seq, entry])).values()].sort((a, b) => a.seq - b.seq) } } : null;
   }
   return {
+    syncMembers: grimoire.syncMembers,
+    grimoireOperation: grimoire.operation,
     roomId: deps.roomId, gameId: deps.gameId,
     get times() { return { ...times }; },
     setTime(key, value) {
@@ -508,6 +531,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     },
     tick() {
       if (disposed) return;
+      grimoire.validate();
       for (const [id, deadline] of choiceDeadlines) if (now() >= deadline && !delegatedChoices.has(id)) { delegatedChoices.add(id); changed(); }
       control.pump();
       if (voting && lifecycle === 'running' && voting.cursor < voting.order.length && now() >= voting.deadline) { settleCurrent(voting.id); return; }
@@ -524,7 +548,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const view = baseline
         ? projectGameView(baseline, viewer, { playerKnowledge: knowledge, withLog: false, publicAlive })
         : null;
-      const decisions = gateway.pending().filter(decision => decision.kind !== 'vote' && (
+      const display = grimoire.view(viewer, actorId);
+      const decisions = gateway.pending().filter(decision => !grimoire.approved(decision.id) && decision.kind !== 'vote' && (
         isStoryteller || (seat !== null && decision.ownerSeat === seat)
       )).map(decision => ({
         decision: !isStoryteller && seat !== null && decision.question && typeof decision.question === 'object'
@@ -536,6 +561,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const own = seat === null ? undefined : baseline?.players.find(player => player.seat === seat);
       const policy = seat === null ? undefined : butlerVote(seat);
       return {
+        ...(display ? { grimoire: display } : {}),
         ...(isStoryteller ? { storytellerControl: control.view } : {}),
         gameId: deps.gameId, lifecycle, busy, ...(operation ? { operation } : {}), view,
         logHead: streamOf(viewer).length, decisions, actions: actionState.project(isStoryteller, seat),

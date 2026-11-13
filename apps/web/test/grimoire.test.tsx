@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { snapshotSchema, type SnapshotDto } from '@ticktale/protocol';
+import { GameRoom } from '../src/features/game/GameRoom';
+import { GrimoirePreparation, GrimoireControls } from '../src/features/game/GrimoirePanel';
+import { networkSnapshot, room, hostSnapshot } from './fixtures/snapshots';
+const transport=vi.hoisted(()=>({receive:(_snapshot:SnapshotDto)=>{},status:(_status:'connected'|'disconnected')=>{},request:vi.fn()}));
+vi.mock('../src/shared/network',()=>({Connection:class {constructor(_room:string,receive:typeof transport.receive,status:typeof transport.status){transport.receive=receive;transport.status=status;} request=transport.request;dispose=vi.fn();}}));
+beforeEach(()=>{sessionStorage.clear();vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}});vi.spyOn(window,'scrollTo').mockImplementation(()=>{});Object.defineProperty(HTMLElement.prototype,'scrollIntoView',{configurable:true,value:vi.fn()});transport.request.mockResolvedValue({accepted:true});});
+afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
+function projection(state:'awaiting'|'ready'|'viewing'|undefined):SnapshotDto{
+ const {configuration:_,...base}=networkSnapshot();
+ return snapshotSchema.parse({...base,room:{...base.room,status:'playing'},roles:[...base.roles,{id:'spy',name:'间谍',icon:'Spy',team:'minion',enabled:true}],game:{id:'spy-game',lifecycle:'running',busy:true,phase:'night',dayNumber:0,players:Array.from({length:7},(_,i)=>({seat:i+1,alive:true})),self:{seat:1,role:'spy',alignment:'evil'},actions:[],decisions:[],logHead:0,voting:null,nominations:[],pendingExecution:null,executionResolved:false,verdict:null,...(state?{grimoire:{state,actorSeat:1,...(state==='awaiting'?{}:{id:'grant-one',deadline:10000}),...(state==='viewing'?{players:Array.from({length:7},(_,i)=>({seat:i+1,role:i===6?'imp':'washerwoman',alignment:i===6?'evil':'good',alive:i!==6,drunk:false,poisoned:i===6}))}:{})}}:{})}});
+}
+it('opens the readonly left table only after server projection and clears secrets on collapse, revoke and disconnect',async()=>{
+ render(<GameRoom room={{...room,viewer:'player',profile:{...room.profile,id:'p1'}}} onLeave={()=>{}} onProfile={()=>{}}/>);
+ await act(async()=>{transport.status('connected');transport.receive(projection('awaiting'));});
+ expect((screen.getByRole('button',{name:'查看魔典'}) as HTMLButtonElement).disabled).toBe(true);
+ await act(async()=>transport.receive(projection('ready')));
+ fireEvent.click(screen.getByRole('button',{name:'查看魔典'}));
+ await vi.waitFor(()=>expect(transport.request).toHaveBeenCalledWith({type:'grimoire.open',payload:{roomId:room.id,grantId:'grant-one'}}));
+ expect(screen.queryByRole('button',{name:/7号，玩家7，小恶魔/})).toBeNull();
+ await act(async()=>transport.receive(projection('viewing')));
+ expect(screen.getByText('魔典查看中 · 只读')).toBeTruthy();
+ expect(screen.getByRole('button',{name:/7号，玩家7，小恶魔，死亡/})).toBeTruthy();
+ const left=screen.getByLabelText('对局静态展示'); expect(within(left).getByLabelText('中毒')).toBeTruthy();
+ expect(screen.queryByText('说书人裁定死亡')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'收起'}));
+ await act(async()=>transport.receive(projection('ready')));
+ expect(screen.queryByRole('button',{name:/7号，玩家7，小恶魔/})).toBeNull();
+ await act(async()=>transport.receive(projection('viewing')));
+ await act(async()=>transport.status('disconnected'));
+ expect(screen.queryByText('魔典查看中 · 只读')).toBeNull();
+ await act(async()=>transport.status('connected'));
+ expect(screen.queryByRole('button',{name:/7号，玩家7，小恶魔/})).toBeNull();
+ await act(async()=>transport.receive(projection('viewing')));
+ fireEvent.click(screen.getByRole('button',{name:'查看完毕'}));
+ await act(async()=>transport.receive(projection(undefined)));
+ expect(screen.queryByRole('button',{name:'查看完毕'})).toBeNull();
+ expect(screen.queryByRole('button',{name:/7号，玩家7，小恶魔/})).toBeNull();
+ expect(localStorage.length).toBe(0);
+});
+it('edits prepared seats with typed controls and preserves the decision draft through revisions',()=>{
+ const snapshot=hostSnapshot(); const send=vi.fn();
+ const decision:import('@ticktale/protocol').DecisionDto={id:'prepare-spy',kind:'storyteller',type:'grimoire',prompt:'向 4 号展示魔典',actorSeat:4,roleId:'spy',canAnswer:true,candidates:[],min:1,max:1,roles:[],pairs:[],allowNone:false,
+  grimoire:{type:'grimoire',editable:true,roles:['washerwoman','imp'],players:[{seat:1,role:'imp',alignment:'evil',alive:false,drunk:true,poisoned:true}]}};
+ const {rerender}=render(<GrimoirePreparation decision={decision} snapshot={snapshot} send={send}/>);
+ fireEvent.change(screen.getByLabelText('1号角色'),{target:{value:'washerwoman'}});
+ fireEvent.change(screen.getByLabelText('1号阵营'),{target:{value:'good'}});
+ fireEvent.click(screen.getByLabelText('1号存活'));fireEvent.click(screen.getByLabelText('1号醉酒'));fireEvent.click(screen.getByLabelText('1号中毒'));
+ rerender(<GrimoirePreparation decision={{...decision}} snapshot={{...snapshot}} send={send}/>);
+ expect((screen.getByLabelText('1号角色') as HTMLSelectElement).value).toBe('washerwoman');
+ expect(document.querySelector('textarea')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'确认展示'}));
+ expect(send).toHaveBeenCalledWith({type:'answer',actionId:'prepare-spy',answer:{confirmed:true,players:[{seat:1,role:'washerwoman',alignment:'good',alive:true,drunk:false,poisoned:false}]}});
+});
+it('retains storyteller finish and continue-wait controls after automated approval',()=>{
+ const send=vi.fn();render(<GrimoireControls snapshot={hostSnapshot({grimoire:{state:'ready',id:'grant-one',actorSeat:4,deadline:10}})} send={send} now={20}/>);
+ expect(screen.getByText('等待已超时，请继续等待或结束展示。')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'继续等待'}));
+ fireEvent.click(screen.getByRole('button',{name:'结束展示'}));
+ expect(send.mock.calls.map(call=>call[0].type)).toEqual(['grimoireWait','grimoireFinish']);
+});

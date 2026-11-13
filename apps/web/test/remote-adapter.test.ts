@@ -42,6 +42,12 @@ function serveLogs(entries: LogDto[], head = entries.length) {
   });
 }
 
+it('erases authorized grimoire content on disposal as well as disconnect',()=>{
+ const adapter=start(true); const data=live([],true);
+ data.game!.grimoire={state:'viewing',id:'grant-one',actorSeat:1,players:[{seat:1,role:'spy',alignment:'evil',alive:true,drunk:false,poisoned:false}]};
+ transport.receive(data); expect(adapter.getSnapshot().grimoire?.players).toHaveLength(1);
+ adapter.dispose?.(); expect(adapter.getSnapshot().grimoire).toBeUndefined();
+});
 it('restores the server Butler latch after reconnect even while the master hand is down', () => {
  const adapter=start(true); const data=live([],true);
  data.game!.phase='day'; data.game!.busy=false;

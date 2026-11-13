@@ -1,0 +1,88 @@
+import { statusOf, type AccountId, type DecisionId, type GameState, type GameViewer, type GrimoireForm, type GrimoireSeat } from '@ticktale/core';
+import { RoomError } from './errors.js';
+
+export interface GrimoireView {
+  readonly state: 'awaiting' | 'ready' | 'viewing';
+  readonly actorSeat: number;
+  readonly id?: string;
+  readonly deadline?: number;
+  readonly players?: readonly GrimoireSeat[];
+}
+export type GrimoireOperation = 'open' | 'close' | 'finish' | 'wait';
+type Member = { readonly accountId: AccountId; readonly seat: number | null };
+
+/** A display is scoped to one pending action, never a durable role permission. */
+export function createGrimoireAccess(deps: {
+  state(): GameState; now(): number; duration(): number; changed(): void;
+  pending(id: DecisionId): boolean;
+  log(seat: number, event: string): void;
+}) {
+  let members: readonly Member[] = [];
+  let active: { decisionId: DecisionId; gameId: string; night: number; role: string; incarnation: number | undefined;
+    owner: AccountId; seat: number; form: GrimoireForm; parse(answer: unknown): unknown; settle(answer: unknown): void;
+    id?: string; mode?: 'live' | 'prepared'; answer?: unknown; prepared?: readonly GrimoireSeat[]; viewing: boolean; deadline?: number } | undefined;
+  function end() {
+    const previous = active; active = undefined;
+    if (!previous) return;
+    deps.log(previous.seat, 'ended');
+    // A validated approval settles normally. Revocation before approval settles a
+    // harmless confirmation using the original prepared rows (never delivered).
+    if (deps.pending(previous.decisionId)) previous.settle(previous.answer ?? { confirmed: true, ...(previous.form.editable ? { players: previous.form.players } : {}) });
+    deps.changed();
+  }
+  function validate() {
+    if (!active) return;
+    const state = deps.state(); const player = state.players.find(row => row.seat === active!.seat);
+    if (!deps.pending(active.decisionId) || state.gameId !== active.gameId || state.dayNumber !== active.night || state.phase !== 'night' || state.status === 'ended'
+      || !player?.alive || player.role !== active.role || player.status.ability?.incarnation !== active.incarnation
+      || !members.some(member => member.accountId === active!.owner && member.seat === active!.seat)) end();
+  }
+  return {
+    syncMembers(next: readonly Member[]) { members = next.map(member => ({ ...member })); validate(); },
+    begin(decisionId: DecisionId, seat: number, form: GrimoireForm, parse: (answer: unknown) => unknown, settle: (answer: unknown) => void) {
+      end();
+      const state = deps.state(), player = state.players.find(row => row.seat === seat);
+      const owner = members.find(member => member.seat === seat)?.accountId;
+      if (!owner || !player?.alive || player.role !== 'spy') { settle({ confirmed: true, ...(form.editable ? { players: form.players } : {}) }); return; }
+      active = { decisionId, gameId: state.gameId, night: state.dayNumber, role: player.role, incarnation: player.status.ability?.incarnation,
+        owner, seat, form, parse, settle, viewing: false }; deps.changed();
+    },
+    approve(id: DecisionId, answer: unknown): boolean {
+      validate(); if (!active || active.decisionId !== id) return false;
+      if (active.id) throw new RoomError('forbidden', '本次展示已经确认');
+      let parsed: { players?: readonly GrimoireSeat[] };
+      try { parsed = active.parse(answer) as typeof parsed; }
+      catch { throw new RoomError('invalid-decision-answer', '请检查本次展示内容'); }
+      active.answer = parsed; active.mode = active.form.editable ? 'prepared' : 'live';
+      if (active.mode === 'prepared') active.prepared = structuredClone(parsed.players!);
+      active.id = globalThis.crypto.randomUUID(); active.deadline = deps.now() + deps.duration();
+      deps.log(active.seat, 'authorized'); deps.changed(); return true;
+    },
+    approved(id: DecisionId) { validate(); return active?.decisionId === id && !!active.id; },
+    operation(operation: GrimoireOperation, id: string, viewer: GameViewer, account?: AccountId) {
+      validate();
+      if (!active?.id || active.id !== id) throw new RoomError('forbidden', '魔典授权已失效');
+      const storyteller = viewer.kind === 'storyteller';
+      const owner = viewer.kind === 'player' && viewer.seat === active.seat && account === active.owner;
+      if (!owner && !(storyteller && ['finish','wait'].includes(operation))) throw new RoomError('forbidden', '无权访问魔典');
+      if (operation === 'wait') {
+        if (!storyteller) throw new RoomError('forbidden', '请等待说书人处理');
+        active.deadline = deps.now() + deps.duration();
+      } else if (operation === 'finish') { end(); return; }
+      else { active.viewing = operation === 'open'; if (active.viewing) deps.log(active.seat, 'opened'); }
+      deps.changed();
+    },
+    view(viewer: GameViewer, account?: AccountId): GrimoireView | undefined {
+      validate(); if (!active) return;
+      const storyteller = viewer.kind === 'storyteller';
+      if (!storyteller && !(viewer.kind === 'player' && viewer.seat === active.seat && account === active.owner)) return;
+      const players = active.id && active.viewing && !storyteller ? active.mode === 'prepared' ? structuredClone(active.prepared!)
+        : deps.state().players.map(player => ({ seat: player.seat, role: player.role, alignment: player.alignment,
+          ...statusOf(player) })) : undefined;
+      return { state: !active.id ? 'awaiting' : active.viewing ? 'viewing' : 'ready', actorSeat: active.seat,
+        ...(active.id ? { id: active.id, deadline: active.deadline } : {}), ...(players ? { players } : {}) };
+    },
+    validate, end,
+    discard() { active = undefined; },
+  };
+}

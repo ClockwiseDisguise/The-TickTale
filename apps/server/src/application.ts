@@ -136,6 +136,8 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'decision.answer': await manager.answerDecision(id, aid, request.payload.decisionId as DecisionId, request.payload.answer); return { accepted: true };
         case 'decision.abandon': await manager.abandonDecision(id, aid, request.payload.decisionId as DecisionId); return { accepted: true };
         case 'storyteller.control': await manager.setStorytellerMode(id, aid, request.payload.mode); return { accepted: true };
+        case 'grimoire.open': case 'grimoire.close': case 'grimoire.finish': case 'grimoire.wait':
+          await manager.grimoireOperation(id, aid, request.type.slice(9) as 'open' | 'close' | 'finish' | 'wait', request.payload.grantId); return { accepted: true };
         case 'vote.set': await manager.setVote(id, aid, request.payload.voteId, request.payload.raised, request.payload.useDeadVote); return { accepted: true };
         case 'vote.advance': await manager.advanceVote(id, aid, request.payload.voteId); return { accepted: true };
       }

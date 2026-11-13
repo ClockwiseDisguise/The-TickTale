@@ -1,4 +1,5 @@
 import { GameSky, useSkyPhase } from './GameSky';
+import { grimoireTable } from './GrimoirePanel';
 import { NightInformationNotice } from './night/NightInformation';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, BookOpen, Check, Copy, Eye, Moon, Shield, Trophy, UserRound, Users } from 'lucide-react';
@@ -48,11 +49,12 @@ function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemove
   }, [adapter]);
   const snapshot = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot);
   const viewRoom = { ...room, viewer: snapshot.viewer };
-  const tableSnapshot = snapshot;
+  const tableSnapshot = grimoireTable(snapshot);
   const phaseSky = useSkyPhase(snapshot.phase);
   const sky = phaseSky;
   const [now, setNow] = useState(Date.now());
   const [staticTab, setStaticTab] = useState<'status' | 'script' | 'members'>('status');
+  useEffect(() => { if (snapshot.grimoire?.state === 'viewing') setStaticTab('status'); }, [snapshot.grimoire?.state]);
   const [dynamicTab, setDynamicTab] = useState(room.viewer === 'storyteller' ? 'settings' : 'role');
   const [avatars, setAvatars] = useState(true);
   const [seatView, setSeatView] = useState<'circle' | 'list' | null>(null);

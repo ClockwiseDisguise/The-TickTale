@@ -230,6 +230,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     } : pendingNomination ? { actorId: String(pendingNomination.nominator), targetId: String(pendingNomination.nominee), order: [], cursor: 0, votes: {} } : undefined;
     const networkError = error ?? game?.error ?? (connectionState === 'connected' ? logError : undefined);
     const snapshot: GameSnapshot = {
+      grimoire: connectionState === 'connected' ? game?.grimoire : undefined,
       lifecycle: game?.lifecycle,
       rolesDealt: !!game,
       canRandomize: local?.canRandomize,
@@ -300,6 +301,11 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     if (command.type === 'tick') return;
     requireConnected();
     switch (command.type) {
+      case 'grimoireOpen': case 'grimoireClose': case 'grimoireFinish': case 'grimoireWait': {
+        if (!command.id || command.id !== latest?.game?.grimoire?.id) throw new Error('魔典授权已失效');
+        const type = ({ grimoireOpen: 'grimoire.open', grimoireClose: 'grimoire.close', grimoireFinish: 'grimoire.finish', grimoireWait: 'grimoire.wait' } as const)[command.type];
+        return send({ type, payload: { roomId: room.id, grantId: command.id } });
+      }
       case 'time': {
         requireHost(); const field = TIME_FIELDS.find(field => field.key === command.key);
         if (!field || command.value === undefined || !Number.isInteger(command.value) || command.value < field.min || command.value > field.max) throw new Error('时间超出允许范围');
@@ -563,8 +569,13 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   }
   function connect() {
     connection = new Connection(room.id, receiveSnapshot,
-      status => { if (!disposed) { if (status !== 'connected') clearLogRetry(); connectionState = status; publish(); if (status === 'connected') pullLogs(); } }, message => { error = message; publish(); }, reason => { if (latest) clearPreparationCache(latest, room.profile.id); dispose(); onRemoved(reason); });
+      status => { if (!disposed) { if (status !== 'connected') { clearLogRetry(); if (latest?.game) latest = { ...latest, game: { ...latest.game, grimoire: undefined } }; } connectionState = status; publish(); if (status === 'connected') pullLogs(); } }, message => { error = message; publish(); }, reason => { if (latest) clearPreparationCache(latest, room.profile.id); dispose(); onRemoved(reason); });
   }
-  const dispose = () => { if (disposed) return; disposed = true; clearLogRetry(); connection?.dispose(); listeners.clear(); };
+  const dispose = () => {
+    if (disposed) return;
+    if (latest?.game) latest = { ...latest, game: { ...latest.game, grimoire: undefined } };
+    snapshot = { ...snapshot, grimoire: undefined };
+    disposed = true; clearLogRetry(); connection?.dispose(); listeners.clear();
+  };
   return { getSnapshot: () => snapshot, dispatch, subscribe(listener) { listeners.add(listener); if (!connection && !disposed) connect(); return () => listeners.delete(listener); }, clear: dispose, dispose };
 }

@@ -20,22 +20,35 @@ export const informationFormSchema = z.discriminatedUnion('shape', [
   z.strictObject({ ...informationBase, shape: z.literal('role'), field: z.literal('role'), roles: z.array(identifierSchema).max(40) }),
   z.strictObject({ ...informationBase, shape: z.literal('none') }),
 ]);
+export const grimoirePlayerSchema = z.strictObject({
+  seat: seatSchema, role: identifierSchema, alignment: z.enum(['good', 'evil']), alive: z.boolean(),
+  drunk: z.boolean(), poisoned: z.boolean(), deadVoteAvailable: z.boolean().optional(),
+});
+export const grimoireFormSchema = z.strictObject({ type: z.literal('grimoire'), editable: z.boolean(),
+  players: z.array(grimoirePlayerSchema).max(20), roles: z.array(identifierSchema).max(40) });
+export const grimoireSchema = z.strictObject({ state: z.enum(['awaiting', 'ready', 'viewing']), actorSeat: seatSchema,
+  id: identifierSchema.optional(), deadline: timestampSchema.optional(), players: z.array(grimoirePlayerSchema).max(20).optional(),
+}).superRefine((view, ctx) => {
+  if ((view.state === 'awaiting' ? view.id !== undefined : view.id === undefined) || (view.players !== undefined && view.state !== 'viewing'))
+    ctx.addIssue({ code: 'custom', message: 'invalid grimoire capability state' });
+});
 const registrationOptionSchema = z.strictObject({ role: identifierSchema.optional(), team: z.enum(['townsfolk', 'outsider', 'minion', 'demon', 'traveler', 'fabled']).optional(), alignment: z.enum(['good', 'evil']).optional() });
 export const decisionSchema = z.strictObject({
   id: z.string().min(1).max(200), kind: z.enum(['storyteller', 'choose', 'vote']),
-  type: z.enum(['choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'information', 'confirmation', 'registerPlayer', 'freeform']),
+  type: z.enum(['choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'information', 'confirmation', 'grimoire', 'registerPlayer', 'freeform']),
   prompt: z.string().max(8000), ownerSeat: seatSchema.optional(), canAnswer: z.boolean(),
   actorSeat: seatSchema.optional(), roleId: identifierSchema.optional(),
   deadline: timestampSchema.optional(), delegated: z.boolean().optional(),
   candidates: z.array(seatSchema).max(20), min: z.number().int().min(0).max(20), max: z.number().int().min(0).max(20),
   roles: z.array(identifierSchema).max(40), pairs: z.array(pairChoiceSchema).max(400),
   information: informationFormSchema.optional(),
+  grimoire: grimoireFormSchema.optional(),
   registration: z.strictObject({ player: seatSchema, allowed: z.array(registrationOptionSchema).max(50) }).optional(),
   allowNone: z.boolean(), noneType: z.string().max(40).optional(), reference: z.json().optional(),
 }).refine(decision => decision.min <= decision.max
   && (decision.kind === 'storyteller' ? decision.ownerSeat === undefined : decision.ownerSeat !== undefined), 'inconsistent decision owner or bounds').superRefine((decision, ctx) => {
-  if ((decision.type === 'information') !== !!decision.information || (decision.type === 'registerPlayer') !== !!decision.registration
-    || (decision.kind !== 'storyteller' && (decision.reference !== undefined || decision.information || decision.registration || decision.type === 'confirmation'))
+  if ((decision.type === 'information') !== !!decision.information || (decision.type === 'registerPlayer') !== !!decision.registration || (decision.type === 'grimoire') !== !!decision.grimoire
+    || (decision.kind !== 'storyteller' && (decision.reference !== undefined || decision.information || decision.grimoire || decision.registration || decision.type === 'confirmation'))
     || (decision.information?.shape === 'number' && decision.information.min > decision.information.max)) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent typed storyteller form' });
   }
@@ -74,6 +87,7 @@ export const roleActionSchema = z.strictObject({
   targets: z.array(seatSchema).max(20), roleTargets: z.array(identifierSchema).max(40), results: z.array(z.json()).optional(),
 });
 export const gameSchema = z.strictObject({
+  grimoire: grimoireSchema.optional(),
   storytellerControl: z.strictObject({
     mode: z.enum(['human', 'automated']), version: z.number().int().nonnegative(),
     available: z.boolean(), status: z.enum(['idle', 'waiting', 'failed']),
@@ -130,6 +144,10 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('forceEnd'), winner: z.enum(['good', 'evil']), reason: visibleTextSchema(128) }),
 ]);
 export const requestPayloadSchemas = {
+  'grimoire.open': z.strictObject({ roomId: roomCodeSchema, grantId: identifierSchema }),
+  'grimoire.close': z.strictObject({ roomId: roomCodeSchema, grantId: identifierSchema }),
+  'grimoire.finish': z.strictObject({ roomId: roomCodeSchema, grantId: identifierSchema }),
+  'grimoire.wait': z.strictObject({ roomId: roomCodeSchema, grantId: identifierSchema }),
   'storyteller.control': z.strictObject({ roomId: roomCodeSchema, mode: z.enum(['human', 'automated']) }),
   'session.get': z.strictObject({ roomId: roomCodeSchema }),
   'session.log': z.strictObject({ roomId: roomCodeSchema, afterOffset: z.number().int().nonnegative() }),

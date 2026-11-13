@@ -74,6 +74,62 @@ class BrowserPeer {
 }
 
 const cleanup: (() => Promise<void>)[] = [];
+it('revalidates Spy capability on real WS replay, reconnect, finish and membership loss', async () => {
+  const { peers, host, roomId, origin, cookies } = await preparedRoom();
+  const roles = ['mayor', 'soldier', 'virgin', 'spy', 'imp'];
+  const configuration = { seatCount: 5, script: standardScript(createOfficialRegistry()),
+    times: { night: 30, chat: 120, nomination: 20, debate: 45, vote: 5 },
+    rolePresets: roles.map((role,i)=>({seat:i+1,role})) };
+  expect((await host.request('room.setVisibility',{roomId,visibility:'public'})).ok).toBe(true);
+  expect((await host.request('game.start',{roomId,configuration})).ok).toBe(true);
+  await host.snapshot(s=>s.game?.lifecycle==='ready'&&!s.game.busy);
+  expect((await host.request('game.command',{roomId,command:{type:'enterNight'}})).ok).toBe(true);
+  for(let i=0;i<3;i++) {
+    const current=await host.snapshot(s=>!!s.game?.decisions.length);
+    const decision=current.game!.decisions[0]!;
+    expect(['recognition','bluffs']).toContain(decision.type);
+    expect((await host.request('decision.answer',{roomId,decisionId:decision.id,answer:decision.type==='bluffs'?decision.roles.slice(0,3):true})).ok).toBe(true);
+    await host.snapshot(s=>!s.game?.decisions.some(d=>d.id===decision.id));
+  }
+  const approval=await host.snapshot(s=>s.game?.decisions[0]?.type==='grimoire');
+  const spy=peers[4]!;
+  const awaiting=await spy.snapshot(s=>s.game?.grimoire?.state==='awaiting');
+  expect(awaiting.game!.players.every(p=>p.role===undefined&&p.poisoned===undefined)).toBe(true);
+  expect(awaiting.game!.grimoire?.players).toBeUndefined();
+  const decision=approval.game!.decisions[0]!;
+  expect((await host.request('decision.answer',{roomId,decisionId:decision.id,answer:{confirmed:true}},'approve-spy')).ok).toBe(true);
+  const ready=await spy.snapshot(s=>s.game?.grimoire?.state==='ready');
+  expect(ready.game!.grimoire?.players).toBeUndefined();
+  const grantId=ready.game!.grimoire!.id!;
+  expect((await peers[1]!.request('grimoire.open',{roomId,grantId})).ok).toBe(false);
+  expect((await peers[6]!.request('grimoire.open',{roomId,grantId})).ok).toBe(false);
+  expect(await spy.request('grimoire.open',{roomId,grantId},'open-spy')).toMatchObject({ok:true,result:{accepted:true}});
+  const viewing=await spy.snapshot(s=>s.game?.grimoire?.state==='viewing');
+  expect(viewing.game!.grimoire!.players!.map(p=>p.role)).toEqual(roles);
+  expect(viewing.game!.self!.role).toBe('spy');
+  const secretRead=await spy.request('session.get',{roomId},'secret-read');
+  expect(secretRead.ok && (secretRead.result as SnapshotDto).game?.grimoire?.players).toHaveLength(5);
+  expect((await spy.request('game.command',{roomId,command:{type:'storytellerKill',target:1}})).ok).toBe(false);
+  const socket=new WebSocket(origin.replace('http:','ws:')+'/ws',{headers:{Cookie:cookies[4]!,Origin:origin}});
+  await once(socket,'open'); const restored=new BrowserPeer(socket); peers.push(restored);
+  expect((await restored.request('session.get',{roomId})).ok).toBe(true);
+  expect(restored.latest?.game?.grimoire?.players).toHaveLength(5);
+  expect((await spy.request('grimoire.close',{roomId,grantId})).ok).toBe(true);
+  const collapsed=await spy.request('session.get',{roomId},'secret-read');
+  expect(collapsed.ok && (collapsed.result as SnapshotDto).game?.grimoire?.players).toBeUndefined();
+  expect((await spy.request('grimoire.open',{roomId,grantId},'open-spy')).ok).toBe(true);
+  expect((await spy.request('grimoire.finish',{roomId,grantId})).ok).toBe(true);
+  await host.snapshot(s=>!s.game?.busy);
+  expect((await spy.request('grimoire.open',{roomId,grantId},'open-spy')).ok).toBe(false);
+  const stale=await spy.request('session.get',{roomId},'secret-read');
+  expect(stale.ok && (stale.result as SnapshotDto).game?.grimoire).toBeUndefined();
+  expect((await spy.logs(roomId)).some(e=>e.type==='learn'&&e.data.type==='grimoire')).toBe(false);
+  expect((await host.request('game.command',{roomId,command:{type:'forceEnd',winner:'good',reason:'test'}})).ok).toBe(true);
+  await host.snapshot(s=>s.room.status==='finished');
+  expect((await host.request('room.close',{roomId})).ok).toBe(true);
+  expect((await restored.request('session.get',{roomId},'secret-read')).ok).toBe(false);
+  expect((await restored.request('grimoire.open',{roomId,grantId},'open-spy')).ok).toBe(false);
+},30000);
 afterEach(async () => { for (const dispose of cleanup.splice(0).reverse()) await dispose(); });
 
 describe('minimal real HTTP + WebSocket game', () => {

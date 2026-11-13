@@ -22,6 +22,10 @@ function roomCommand<TType extends string, TPayload extends z.ZodType>(type: TTy
 }
 
 export const clientRequestSchema = z.discriminatedUnion('type', [
+  roomCommand('grimoire.open', requestPayloadSchemas['grimoire.open']),
+  roomCommand('grimoire.close', requestPayloadSchemas['grimoire.close']),
+  roomCommand('grimoire.finish', requestPayloadSchemas['grimoire.finish']),
+  roomCommand('grimoire.wait', requestPayloadSchemas['grimoire.wait']),
   roomCommand('room.create', createRoomRequestSchema),
   roomCommand('room.list', listRoomsRequestSchema),
   roomCommand('room.mine', mineRoomRequestSchema),

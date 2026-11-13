@@ -4,7 +4,7 @@ import { Armchair, Check, ChevronDown, CircleHelp, Settings2, UserPlus, UserRoun
 import { CATEGORY_NAMES, roleById, scriptById } from './catalog';
 import type { Role } from './catalog';
 import type { Category } from './model';
-import type { RoomMember, RoomSnapshot, Seat } from './model';
+import type { RoomMember, RoomSnapshot, Seat, SecretSeat } from './model';
 import { isStoryteller } from './model';
 import { circularSeatLayout } from './seatLayout';
 import { PanelBanner } from './PanelBanner';
@@ -159,6 +159,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
   const votingId = snapshot.dayStage === 'vote' ? nomination?.order[nomination.cursor] : undefined;
   return <div className={`table-view table-view--${snapshot.phase}${mobileList ? ' table-view--mobile-list' : ''}`}>
     <div className="table-status">
+      {snapshot.grimoire?.state === 'viewing' && snapshot.grimoire.players && <p role="status">魔典查看中 · 只读</p>}
       <div className="table-status__identity"><h2><span className="table-status__phase">{phaseLabel(snapshot)}</span><span className="table-status__separator" aria-hidden="true">·</span><span className="table-status__script" title={snapshot.script?.name ?? '等待剧本选择'}>{snapshot.script?.name ?? '等待剧本选择'}</span></h2>
       </div>
       <Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} />
@@ -169,7 +170,9 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
       <NominationDisplay snapshot={snapshot} layout={layout} />
       {snapshot.seats.map((seat, index) => {
         const choosing = selection?.kind === 'players'; const eligible = !choosing || selection.eligible.includes(seat.id); const selected = selection?.selected.includes(seat.id);
-        const secret = (host ? snapshot.secretSeats : []).find(item => item.id === seat.id);
+        const authorized = snapshot.grimoire?.players?.find(item => item.seat === seat.number);
+        const secret: SecretSeat | undefined = host ? snapshot.secretSeats.find(item => item.id === seat.id)
+          : authorized ? { id: seat.id, trueFaction: authorized.alignment, drunk: authorized.drunk, poisoned: authorized.poisoned } : undefined;
         const role = visibleSeatRole(snapshot, seat);
         const perceivedRole = roleById(snapshot.phase === 'setup' && !snapshot.rolesDealt ? secret?.presetPerceivedRole : secret?.perceivedRole ?? seat.perceivedReveal ?? secret?.presetPerceivedRole);
         const canEditDrunk = host && snapshot.phase === 'setup' && !snapshot.rolesDealt && !!onDrunkRole;
@@ -192,7 +195,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
           </DrunkMarker>}
           <div className="seat-labels" style={{ left: layout.positions[index]!.labelX - layout.positions[index]!.x + layout.seatSize / 2, top: layout.positions[index]!.labelY - layout.positions[index]!.y + layout.seatSize / 2 }}>
             <button className="seat-name" title={`${seat.number}号 · ${seat.name ?? '空座位'}${me ? '（我）' : ''}`} onClick={() => choosing ? eligible && onChoose(seat.id) : onManage(seat)} disabled={disabled}><span className="seat-name__number">{seat.number.toString().padStart(2, '0')}</span><span className="seat-name__text">{seat.name ?? '空座位'}</span>{me && <em>(我)</em>}</button>
-            {role && <span className={`seat-role seat-role--${role.category}`} title={role.name}>{role.name}</span>}
+            {role && <span className={`seat-role seat-role--${role.category}`} title={role.name}>{role.name}{authorized ? ` · ${authorized.alignment === 'good' ? '善良' : '邪恶'}` : ''}</span>}
           </div>
           {secret && (secret.drunk || secret.poisoned || secret.madness) && <span className="seat-status-tags">
             {secret.poisoned && <span className="seat-status-tag seat-status-tag--poisoned" role="img" aria-label="中毒" title="中毒">毒</span>}

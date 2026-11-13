@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import type { AccountId, GameId, RoomId } from '@ticktale/core';
+import { createGameSession } from '../src/game-session.js';
+import { spy } from '../../characters/src/minions/spy.js';
+import { createTestRandom, createTestRegistry } from './test-kit.js';
+const owner = 'p1' as AccountId;
+async function setup(options: { impaired?: boolean; automated?: boolean } = {}) {
+ let now=1000; let approvals=0;
+ const registry = createTestRegistry(); registry.register(spy);
+ if (options.impaired) registry.register({ ...spy, hooks: { ...spy.hooks, onFirstNight: async ctx => {
+   await ctx.update(draft => { draft.effects.create({target:ctx.self,kind:'poisoned',key:'test-poison'}); });
+   await spy.hooks.onFirstNight!(ctx);
+ } } });
+ const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'spy-game' as GameId, registry, random: createTestRandom(), members: [{ accountId: owner, seat: 1 }],
+   now:()=>now, decideStoryteller: options.automated ? async () => { approvals++; return {confirmed:true}; } : undefined });
+ await game.start({ gameId: 'spy-game' as GameId, script: { roles: ['spy','washerwoman','librarian','investigator','imp'], minPlayers: 5, maxPlayers: 5 }, seats: ['spy','washerwoman','librarian','investigator','imp'].map((role,i)=>({seat:i+1,role})), options: { spectatorVisibility:'public' } });
+ const night = game.dispatch({type:'enterNight'},{kind:'storyteller'}); void night.catch(()=>{});
+ return { game, night, advance:()=>{now+=100000;}, approvals:()=>approvals };
+}
+describe('temporary Spy authorization',()=>{
+ it('discards the active projection when the session closes',async()=>{
+  const {game,night}=await setup(); await expect.poll(()=>game.pending.length).toBe(1);
+  game.answer(game.pending[0]!.id,{confirmed:true},true);
+  const id=game.snapshot({kind:'player',seat:1},owner).grimoire!.id!;
+  game.grimoireOperation('open',id,{kind:'player',seat:1},owner); game.close();
+  expect(game.snapshot({kind:'player',seat:1},owner).grimoire).toBeUndefined();
+  expect(()=>game.grimoireOperation('open',id,{kind:'player',seat:1},owner)).toThrow();
+  await night.catch(()=>{});
+ });
+ it.each(['death','role','day','night','ended','membership','action'] as const)('revokes on %s and cannot be restored by replay',async boundary=>{
+  const {game,night}=await setup();
+  await expect.poll(()=>game.pending.length).toBe(1);
+  const decision=game.pending[0]!; game.answer(decision.id,{confirmed:true},true);
+  const id=game.snapshot({kind:'player',seat:1},owner).grimoire!.id!;
+  game.grimoireOperation('open',id,{kind:'player',seat:1},owner);
+  if(boundary==='death') game.state.players[0]!.alive=false;
+  if(boundary==='role') game.state.players[0]!.role='washerwoman';
+  if(boundary==='day') game.state.phase='day';
+  if(boundary==='night') game.state.dayNumber++;
+  if(boundary==='ended') game.state.status='ended';
+  if(boundary==='membership') game.syncMembers([{accountId:'replacement' as AccountId,seat:1}]);
+  if(boundary==='action') game.abandon(decision.id,true);
+  expect(game.snapshot({kind:'player',seat:1},owner).grimoire).toBeUndefined();
+  expect(()=>game.grimoireOperation('open',id,{kind:'player',seat:1},owner)).toThrow();
+  await night.catch(()=>{}); game.close();
+ });
+ it('automated approval remains pending until explicit finish, including after timeout',async()=>{
+  const {game,night,advance,approvals}=await setup({automated:true}); await expect.poll(()=>game.pending.length).toBe(1);
+  game.setStorytellerMode('automated'); game.tick();
+  await expect.poll(()=>game.snapshot({kind:'player',seat:1},owner).grimoire?.state).toBe('ready');
+  advance();
+  game.setStorytellerMode('human'); game.setStorytellerMode('automated');
+  for(let i=0;i<5;i++){ game.tick(); await Promise.resolve(); }
+  expect(approvals()).toBe(1);
+  expect(game.busy).toBe(true); expect(game.pending).toHaveLength(1);
+  const id=game.snapshot({kind:'storyteller'}).grimoire!.id!;
+  game.grimoireOperation('wait',id,{kind:'storyteller'});
+  game.grimoireOperation('finish',id,{kind:'storyteller'}); await night; game.close();
+ });
+ it('keeps a prepared fake stable and rejects duplicate approvals',async()=>{
+  const {game,night}=await setup({impaired:true}); await expect.poll(()=>game.pending.length).toBe(1);
+  const decision=game.pending[0]!;
+  const form=(decision.question as {form:{editable:boolean;players:import('@ticktale/core').GrimoireSeat[]}}).form;
+  expect(form.editable).toBe(true);
+  expect(()=>game.answer(decision.id,{confirmed:true,players:[]},true)).toThrowError(expect.objectContaining({code:'invalid-decision-answer'}));
+  expect(game.snapshot({kind:'player',seat:1},owner).grimoire?.state).toBe('awaiting');
+  const players=form.players.map(row=>({...row,role:'washerwoman',alive:true,drunk:false,poisoned:false}));
+  game.answer(decision.id,{confirmed:true,players},true);
+  expect(()=>game.answer(decision.id,{confirmed:true,players:form.players},true)).toThrow();
+  const ready=game.snapshot({kind:'player',seat:1},owner).grimoire!;
+  expect(Object.keys(ready).sort()).toEqual(['actorSeat','deadline','id','state']);
+  game.grimoireOperation('open',ready.id!,{kind:'player',seat:1},owner);
+  game.state.players[4]!.role='spy';
+  expect(game.snapshot({kind:'player',seat:1},owner).grimoire?.players).toEqual(players);
+  game.grimoireOperation('finish',ready.id!,{kind:'storyteller'}); await night; game.close();
+ });
+ it('requires approval and explicit open; only the bound account sees live seats and finish releases the night',async()=>{
+  const { game, night } = await setup();
+  try {
+   await expect.poll(()=>game.pending.length).toBe(1);
+   const before = game.snapshot({kind:'player',seat:1},owner);
+   expect(before.grimoire).toMatchObject({state:'awaiting'});
+   expect(before.grimoire?.players).toBeUndefined();
+   const decision = game.pending[0]!;
+   game.answer(decision.id,{confirmed:true},true);
+   const ready = game.snapshot({kind:'player',seat:1},owner).grimoire!;
+   expect(ready.state).toBe('ready'); expect(ready.players).toBeUndefined(); expect(game.busy).toBe(true);
+   expect(game.snapshot({kind:'player',seat:2},'p2' as AccountId).grimoire).toBeUndefined();
+   expect(()=>game.grimoireOperation('open',ready.id!,{kind:'player',seat:1},'replacement' as AccountId)).toThrow();
+   game.grimoireOperation('open',ready.id!,{kind:'player',seat:1},owner);
+   expect(game.snapshot({kind:'player',seat:1},owner).grimoire?.players?.[4]).toMatchObject({role:'imp',alive:true});
+   game.state.players[4]!.alive=false;
+   expect(game.snapshot({kind:'player',seat:1},owner).grimoire?.players?.[4]?.alive).toBe(false);
+   expect(game.snapshot({kind:'player',seat:2},'p2' as AccountId).view?.players[4]?.alive).toBe(true);
+   game.grimoireOperation('close',ready.id!,{kind:'player',seat:1},owner);
+   expect(game.snapshot({kind:'player',seat:1},owner).grimoire?.players).toBeUndefined();
+   game.grimoireOperation('open',ready.id!,{kind:'player',seat:1},owner);
+   game.grimoireOperation('finish',ready.id!,{kind:'player',seat:1},owner); await night;
+   expect(game.snapshot({kind:'player',seat:1},owner).grimoire).toBeUndefined();
+   expect(()=>game.grimoireOperation('open',ready.id!,{kind:'player',seat:1},owner)).toThrow();
+   expect(game.state.log.entries.filter(e=>e.type==='learn' && e.data.type==='grimoire')).toEqual([]);
+  } finally { game.close(); }
+ });
+});

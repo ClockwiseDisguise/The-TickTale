@@ -338,3 +338,4 @@ export type {
   GameEngine,
   GameEngineDeps,
 } from './engine/game-engine.js';
+export type { GrimoireForm, GrimoireSeat } from './storyteller/decision-point.js';

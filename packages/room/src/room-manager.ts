@@ -34,6 +34,7 @@ import { assertRoomAction, transitionRoom } from './room-state.js';
 import type { RoomTransition } from './room-state.js';
 
 import type { StorytellerMode } from './storyteller-control.js';
+import type { GrimoireOperation } from './grimoire-access.js';
 
 const ROOM_ID_ATTEMPTS = 8;
 /** finished 房间从终局起保留的时长；到期由宿主调用 reclaimFinishedRooms 回收记录与会话。 */
@@ -101,6 +102,7 @@ export interface RoomManagerDeps {
 }
 
 export interface RoomManager {
+  grimoireOperation(roomId: RoomId, actorId: AccountId, operation: GrimoireOperation, grantId: string): Promise<void>;
   create(actor: RoomActor, input: CreateRoomInput): Promise<RoomView>;
   list(viewerId: AccountId, input?: ListRoomsInput): Promise<readonly RoomSummary[]>;
   /** 账号当前所在的未结束房间（大厅或进行中）；多间并存时取最近加入的一间。 */
@@ -326,6 +328,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     const expected = sessions.get(id);
     const room = await find(id);
     assertRoomAction(room, 'read');
+    sessions.get(id)?.syncMembers(room.members);
     const member = requireMember(room, actorId);
     const session = sessions.get(id);
     if (disposed || (expected && expected !== session)) throw new RoomError('game-not-started', 'session changed during lookup');
@@ -887,6 +890,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         assertGeneratedGameId(gameId);
 
         const session = createGameSession({
+          members: prepared.members,
           times: { ...DEFAULT_TIMES, ...prepared.times },
           roomId: id,
           gameId,
@@ -956,6 +960,10 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         }
         return result;
       });
+    },
+    async grimoireOperation(id, actorId, operation, grantId) {
+      const { room, member, session } = await loadSession(id, actorId);
+      session.grimoireOperation(operation, grantId, gameViewer(room, member, actorId), actorId);
     },
     async getGameSnapshot(id, actorId) {
       const { room, member, session } = await loadSession(id, actorId);

@@ -24,10 +24,6 @@ export { imp } from './demons/imp.js';
 export { poisoner } from './minions/poisoner.js';
 export { scarletWoman } from './minions/scarlet-woman.js';
 export { spy } from './minions/spy.js';
-export type {
-  GrimoireInfo,
-  GrimoirePlayer,
-} from './minions/spy.js';
 export { butler } from './outsiders/butler.js';
 export {
   drunk,

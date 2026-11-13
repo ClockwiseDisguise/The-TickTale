@@ -57,9 +57,11 @@ export function ActionCard(props: Props) {
     {props.action.roleTargets.length > 0 && <p>已选择角色：{props.action.roleTargets.map(id => roleById(id)?.name ?? id).join('、')}</p>}
   </section>;
   const decision = props.action.decision;
+  if (decision?.type === 'grimoire' && decision.grimoire) return <GrimoirePreparation key={decision.id} decision={decision} snapshot={props.snapshot} send={props.send} />;
   if (decision && ['information', 'confirmation', 'registerPlayer'].includes(decision.type)) return <TypedDecisionAction key={decision.id} {...props} />;
   if (decision?.type === 'pairInformation' || props.action.informationChoice) return <PairInformationAction {...props} />;
   if (decision?.type === 'choosePlayer' && decision.min === decision.max && decision.max === 1 && decision.kind !== 'storyteller') return <DirectTargetAction {...props} />;
   if (decision?.type === 'choosePlayer' && decision.min === 2 && decision.max === 2 && props.action.roleId === 'Fortuneteller') return <FortuneTellerAction {...props} />;
   return <ChoiceCard key={props.action.stage} {...props} />;
 }
+import { GrimoirePreparation } from './GrimoirePanel';

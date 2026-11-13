@@ -117,13 +117,13 @@ describe('trusted characters own impairment', () => {
   });
 
   it('impaired Spy explicitly requests a fake grimoire while keeping truthful player snapshots', async () => {
-    const lie = { type: 'grimoire', text: '假魔典', players: [] };
+    const lie = { confirmed: true, players: [1,2,3,4,5].map(seat => ({ seat, role: 'controller', alignment: 'good', alive: true, drunk: false, poisoned: false })) };
     const h = harness('spy', [lie]);
     await h.afflict();
     await spy.hooks.onNight!(h.night());
     expect(h.owner().players[0]).toMatchObject({ role: 'spy', team: 'minion', status: { drunk: true } });
-    expect(h.state.log.entries.at(-1)?.data).toEqual(lie);
-    expect(h.questions[0]).toMatchObject({ type: 'freeform', reference: { reason: 'malady', truth: { type: 'grimoire' } } });
+    expect(h.state.log.entries.filter(entry => entry.type === 'learn')).toEqual([]);
+    expect(h.questions[0]).toMatchObject({ type: 'freeform', form: { type: 'grimoire', editable: true } });
   });
 
   it.each(['spy', 'recluse'])('impaired %s answers both identity readings with truth without decisions', async role => {

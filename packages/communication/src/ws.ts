@@ -60,13 +60,15 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
     // 日志分页每条都是新请求，缓存只会堆到上限；在进入缓存逻辑前直接执行。
     // 绕过的是缓存：同一 requestId 重放会重新执行，也不做指纹校验（读请求，重放无副作用）；
     // 鉴权与 180/60s 限流仍在调用方照常生效。
-    if (request.type === 'session.log') return execute(actor, request);
+    // Capability snapshots and operations must revalidate on every replay. Never
+    // cache a secret snapshot or an accepted response for an expired grant.
+    if (request.type === 'session.log' || request.type === 'session.get' || request.type.startsWith('grimoire.')) return execute(actor, request);
     const key = `${actor.id}:${request.requestId}`;
     const fingerprint = canonical({ type: request.type, payload: request.payload });
     const previous = cache.get(key);
     if (previous) {
       if (previous.fingerprint !== fingerprint) return failure(request.requestId, { code: 'invalid-request' });
-      if (request.type === 'session.get' || request.type === 'room.get' || request.type === 'room.list' || request.type === 'room.mine'
+      if (request.type === 'room.get' || request.type === 'room.list' || request.type === 'room.mine'
         || request.type === 'room.getSetup' || request.type === 'room.getConfiguration') {
         // Reads must project the current authority, even when an id is reused after reconnect.
         return execute(actor, request);

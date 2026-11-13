@@ -84,8 +84,23 @@ export type InformationForm = {
   | { readonly shape: 'role'; readonly field: 'role'; readonly roles: readonly string[] }
   | { readonly shape: 'none' }
 );
+export interface GrimoireSeat {
+  readonly seat: number;
+  readonly role: string;
+  readonly alignment: 'good' | 'evil';
+  readonly alive: boolean;
+  readonly drunk: boolean;
+  readonly poisoned: boolean;
+  readonly deadVoteAvailable?: boolean;
+}
+export interface GrimoireForm {
+  readonly type: 'grimoire';
+  readonly editable: boolean;
+  readonly players: readonly GrimoireSeat[];
+  readonly roles: readonly string[];
+}
 export interface ConfirmationForm { readonly type: 'confirmation' }
-export type QuestionForm = PairInformationForm | BluffsForm | RecognitionForm | InformationForm | ConfirmationForm;
+export type QuestionForm = PairInformationForm | BluffsForm | RecognitionForm | InformationForm | ConfirmationForm | GrimoireForm;
 
 export interface FreeformQuestion<TResult> extends QuestionSource { // 自己出题，答案类型由 schema 推出来
   readonly type: 'freeform';

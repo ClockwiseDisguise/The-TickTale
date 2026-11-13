@@ -535,12 +535,13 @@ describe('陌客与间谍的登记', () => {
     });
   });
 
-  it('间谍被查角色：说书人点一名镇民，只在角色/队伍上改写', async () => {
+  it.each([true, false])('间谍被查角色（存活=%s）：说书人点一名镇民，只在角色/队伍上改写', async (alive) => {
     const { storyteller, questions } = answers({
       role: 'chef',
       team: 'townsfolk',
     });
-    const ctx = registrationContext('spy', 'minion', 'evil', storyteller);
+    const original = registrationContext('spy', 'minion', 'evil', storyteller);
+    const ctx = { ...original, self: { ...original.self, alive, status: { ...original.self.status, alive } } };
 
     const seen = await spy.hooks.onIdentityRegistration!(
       ctx,
@@ -609,62 +610,20 @@ describe('陌客与间谍的登记', () => {
 });
 
 describe('间谍的魔典', () => {
-  it('每个夜晚读出所有座位的真相与状态', async () => {
+  it('asks for an authorized display instead of retaining secret learn information', async () => {
     const learned: LearnQuery[] = [];
+    const questions: unknown[] = [];
     const ctx = {
-      ...base('spy', {
-        team: 'minion',
-        alignment: 'evil',
-        players: [ref(1), ref(2, false)],
-      }),
-      players: [1, 2].map(seat => fixturePlayer({
-          seat,
-          role: seat === 1 ? 'spy' : 'imp',
-          team: seat === 1 ? 'minion' : 'demon',
-          alignment: 'evil' as const,
-          alive: seat === 1,
-          status: { alive: seat === 1, drunk: seat === 2, poisoned: false },
-        })),
-      learn: async (info: LearnQuery) => {
-        learned.push(info);
-      },
+      ...base('spy', { team: 'minion', alignment: 'evil' }),
+      storyteller: { decide: async (question: unknown) => { questions.push(question); return { confirmed: true }; } },
+      learn: async (info: LearnQuery) => { learned.push(info); },
     } as unknown as NightContext;
-
     expect(spy.hooks.onFirstNight).toBe(spy.hooks.onNight);
     await spy.hooks.onNight!(ctx);
-
-    expect(learned).toHaveLength(1);
-    expect(learned[0]).toMatchObject({
-      type: 'grimoire',
-      players: [
-        {
-          seat: 1,
-          role: 'spy',
-          roleName: '间谍',
-          team: 'minion',
-          alignment: 'evil',
-          alive: true,
-          drunk: false,
-          poisoned: false,
-        },
-        {
-          seat: 2,
-          role: 'imp',
-          roleName: '小恶魔',
-          team: 'demon',
-          alignment: 'evil',
-          alive: false,
-          drunk: true,
-          poisoned: false,
-        },
-      ],
-    });
-    expect(learned[0]!.text).toContain('1号 间谍');
-    expect(learned[0]!.text).toContain('2号 小恶魔');
-    expect(learned[0]!.text).toContain('死亡，醉');
+    expect(learned).toEqual([]);
+    expect(questions).toEqual([expect.objectContaining({type:'freeform',form:expect.objectContaining({type:'grimoire',editable:false,players:expect.any(Array)})})]);
   });
 });
-
 describe('红唇女郎', () => {
   const death = (seat: number): DeathEvent => ({
     player: ref(seat, false),
