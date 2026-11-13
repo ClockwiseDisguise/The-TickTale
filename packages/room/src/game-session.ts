@@ -40,6 +40,7 @@ export interface SessionVotingView {
 }
 export interface PublicDeclaration { readonly actor: number; readonly ability: 'slayer'; readonly target: number; readonly intentId: string }
 export interface GameSessionSnapshot {
+  readonly completedDeclarationIntents?: readonly string[];
   readonly pendingDeclaration?: PublicDeclaration;
   readonly declarationResult?: PublicDeclaration & { readonly text: string };
   readonly grimoire?: GrimoireView;
@@ -652,6 +653,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         ...(isStoryteller ? { storytellerControl: control.view } : {}),
         ...(pendingDeclaration ? { pendingDeclaration } : {}),
         ...(declarationResult ? { declarationResult } : {}),
+        ...(seat !== null ? { completedDeclarationIntents: engine.state.log.entries
+          .filter(entry => entry.type === 'declarationResult' && entry.data.actor === seat)
+          .map(entry => String(entry.data.intentId)) } : {}),
         gameId: deps.gameId, lifecycle, busy, ...(operation ? { operation } : {}), view,
         logHead: streamOf(viewer).length, decisions, actions: actionState.project(isStoryteller, seat),
         voting: voting ? { ...voting, order: [...voting.order], ballots: voting.order.map(seat => ({ seat, raised: hands.get(seat)?.raised ?? false, ...(hands.get(seat)?.counted === undefined ? {} : { counted: hands.get(seat)!.counted }) })) } : null,

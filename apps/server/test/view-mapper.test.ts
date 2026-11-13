@@ -113,3 +113,23 @@ it('projects a real negative vote settlement to storyteller and player snapshots
     }
   } finally { manager.dispose(); }
 });
+
+it('projects completed declaration identities only to their owner across a newer public ceremony', async () => {
+  const registry = createTestRegistry();
+  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'declarations' as GameId, registry, random: createTestRandom() });
+  const roles = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
+  const host = { kind: 'storyteller' } as const;
+  await game.start({ gameId: game.gameId, script: { roles, minPlayers: 5, maxPlayers: 5 }, seats: roles.map((role, i) => ({ seat: i + 1, role })), options: { spectatorVisibility: 'public' } });
+  await game.dispatch({ type: 'enterNight' }, host); await game.dispatch({ type: 'enterDay' }, host);
+  for (const actor of [1, 2]) {
+    const work = game.dispatch({ type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'intent-' + actor } }, { kind: 'player', seat: actor });
+    await expect.poll(() => game.pending.length).toBe(1);
+    game.answer(game.pending[0]!.id, { confirmed: true }, true); await work;
+  }
+  const owner = mapGameSnapshot(game.snapshot({ kind: 'player', seat: 1 }))!;
+  expect(owner.declarationResult).toMatchObject({ actor: 2, intentId: 'intent-2' });
+  expect(owner.self!.completedDeclarationIntents).toEqual(['intent-1']);
+  expect(mapGameSnapshot(game.snapshot({ kind: 'player', seat: 2 }))!.self!.completedDeclarationIntents).toEqual(['intent-2']);
+  for (const viewer of [host, { kind: 'spectator' }] as const) expect(mapGameSnapshot(game.snapshot(viewer))).not.toHaveProperty('self');
+  game.close();
+});

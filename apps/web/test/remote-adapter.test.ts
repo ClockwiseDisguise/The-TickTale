@@ -561,3 +561,15 @@ it('renders the Saint server verdict as a Chinese result without predicting it b
   data.game!.lifecycle = 'ended'; data.game!.verdict = { winner: 'evil', reason: 'saint-executed' };
   transport.receive(data); expect(adapter.getSnapshot().winnerReason).toBe('圣徒因处决死亡，其阵营落败'); adapter.dispose?.();
 });
+
+it('restores owner declaration completions across reconnect independently of the newest public result', () => {
+ const adapter=start(true); const data=live([],true);
+ data.game!.phase='day'; data.game!.busy=false;
+ data.game!.self!.completedDeclarationIntents=['my-completed-intent'];
+ data.game!.declarationResult={actor:2,ability:'slayer',target:3,intentId:'newer-other-intent',text:'没有发生任何事'};
+ transport.status('disconnected'); transport.status('connected'); transport.receive(data);
+ expect(adapter.getSnapshot().completedDeclarationIntents).toEqual(['my-completed-intent']);
+ expect(adapter.getSnapshot().declarationResult?.actor).toBe(2);
+ transport.receive({...data,game:{...data.game!,id:'next-game',self:{...data.game!.self!,completedDeclarationIntents:[]}}});
+ expect(adapter.getSnapshot().completedDeclarationIntents).toEqual([]); adapter.dispose?.();
+});

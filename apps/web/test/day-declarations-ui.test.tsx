@@ -39,3 +39,30 @@ it('renders a day storyteller confirmation while the public ceremony pauses voti
   fireEvent.click(screen.getByRole('button', { name: '确认本次声明并公布结果' }));
   expect(send).toHaveBeenCalledWith({ type: 'answer', actionId: action.id, answer: { confirmed: true } });
 });
+
+it('clears a reconnect retry from its own authoritative completion even after another public result', () => {
+  const snapshot = playerSnapshot({ phase: 'day', dayStage: 'nominations', gameId: 'reconnect-game' });
+  const key = 'slayer:reconnect-game:' + snapshot.selfSeatId;
+  sessionStorage.setItem(key, JSON.stringify({ id: '2', intentId: 'old-intent' }));
+  const props = { snapshot, room, send: vi.fn(() => true), begin() {}, now: 0 };
+  const view = render(<DeclarationPanel {...props} />);
+  expect(screen.getByRole('button', { name: '重试同一声明' })).toBeTruthy();
+  view.unmount();
+  render(<DeclarationPanel {...props} snapshot={{ ...snapshot, declarationResult: { actor: 2, ability: 'slayer', target: 3, intentId: 'new-intent', text: '没有发生任何事' }, completedDeclarationIntents: ['old-intent'] }} />);
+  expect(screen.queryByRole('button', { name: '重试同一声明' })).toBeNull();
+  expect(screen.getByRole('button', { name: '以猎手身份发动声明' })).toBeTruthy();
+  expect(sessionStorage.getItem(key)).toBeNull();
+  expect(props.send).not.toHaveBeenCalled();
+});
+
+it.each(['game', 'actor'] as const)('keeps retry identity bound to its %s when the panel stays mounted', scope => {
+  const snapshot = playerSnapshot({ phase: 'day', dayStage: 'nominations', gameId: 'old-game' });
+  const oldKey = 'slayer:old-game:' + snapshot.selfSeatId;
+  sessionStorage.setItem(oldKey, JSON.stringify({ id: '2', intentId: 'old-intent' }));
+  const props = { snapshot, room, send: vi.fn(() => true), begin() {}, now: 0 };
+  const view = render(<DeclarationPanel {...props} />);
+  expect(screen.getByRole('button', { name: '重试同一声明' })).toBeTruthy();
+  view.rerender(<DeclarationPanel {...props} snapshot={{ ...snapshot, ...(scope === 'game' ? { gameId: 'new-game' } : { selfSeatId: '2' }), completedDeclarationIntents: [] }} />);
+  expect(screen.queryByRole('button', { name: '重试同一声明' })).toBeNull();
+  expect(sessionStorage.getItem(oldKey)).not.toBeNull();
+});

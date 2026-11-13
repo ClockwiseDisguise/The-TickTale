@@ -107,7 +107,7 @@ export const gameSchema = z.strictObject({
   pendingNomination: z.strictObject({ nominator: seatSchema, nominee: seatSchema }).optional(),
   phaseDeadline: timestampSchema.optional(),
   players: z.array(playerSchema).max(20),
-  self: z.strictObject({ remaining: z.number().int().min(0).max(1).optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
+  self: z.strictObject({ completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().min(0).max(1).optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
   butlerVote: z.strictObject({ master: seatSchema.nullable(), unlocked: z.boolean() }).optional(),
   actions: z.array(roleActionSchema).default([]),
   logHead: z.number().int().nonnegative(), decisions: z.array(decisionSchema).max(30), voting: votingSchema.nullable(),

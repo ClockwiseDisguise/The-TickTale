@@ -106,3 +106,28 @@ it('serializes authenticated duplicate declarations inside the original room bal
     expect((await manager.getGameSnapshot(roomId, PLAYER)).declarationResult).toMatchObject({ text: '没有发生任何事' });
   } finally { manager.dispose(); }
 });
+
+it('reconciles an older completed declaration to its owner after reconnect and a newer actor result', async () => {
+  const { manager, roomId } = await setup();
+  try {
+    await manager.dispatch(roomId, HOST, { type: 'enterNight' }).completed;
+    await manager.dispatch(roomId, HOST, { type: 'enterDay' }).completed;
+    const claim = { type: 'publicClaim' as const, claim: { type: 'slayer' as const, target: 5, intentId: 'missed-result' } };
+    for (const actor of [PLAYER, 'p2' as AccountId]) {
+      const work = manager.dispatch(roomId, actor, claim); await work.accepted;
+      await expect.poll(async () => (await manager.pendingDecisions(roomId, HOST)).length).toBe(1);
+      // The first actor receives no snapshots while the ceremony completes.
+      const question = (await manager.pendingDecisions(roomId, HOST))[0]!;
+      await manager.answerDecision(roomId, HOST, question.id, { confirmed: true }); await work.completed;
+    }
+    await manager.join(roomId, { accountId: PLAYER, displayName: 'p1' }, 'Night-26');
+    const restored = await manager.getGameSnapshot(roomId, PLAYER);
+    expect(restored.declarationResult).toMatchObject({ actor: 2, intentId: 'missed-result' });
+    expect(restored.completedDeclarationIntents).toEqual(['missed-result']);
+    expect((await manager.getGameSnapshot(roomId, 'p3' as AccountId)).completedDeclarationIntents).toEqual([]);
+    const head = restored.logHead;
+    await manager.dispatch(roomId, PLAYER, claim).completed;
+    expect((await manager.getGameSnapshot(roomId, PLAYER)).logHead).toBe(head);
+    expect(await manager.pendingDecisions(roomId, HOST)).toEqual([]);
+  } finally { manager.dispose(); }
+});

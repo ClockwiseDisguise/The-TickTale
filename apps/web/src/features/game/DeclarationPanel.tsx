@@ -4,8 +4,13 @@ import type { PanelProps } from './GamePanels';
 import { remoteWriteBlocked } from './model';
 
 /** Only a public retry token is cached; never identity, ability uses or effects. */
-export function DeclarationPanel({ snapshot, send }: PanelProps) {
+export function DeclarationPanel(props: PanelProps) {
+  const { snapshot } = props;
   const key = `slayer:${snapshot.gameId ?? snapshot.startedAt}:${snapshot.selfSeatId}`;
+  return <DeclarationForm key={key} {...props} storageKey={key} />;
+}
+
+function DeclarationForm({ snapshot, send, storageKey: key }: PanelProps & { storageKey: string }) {
   const [retry, setRetry] = useState<{ id: string; intentId: string } | null>(() => {
     try { const value = JSON.parse(sessionStorage.getItem(key) ?? 'null'); return typeof value?.id === 'string' && typeof value?.intentId === 'string' ? value : null; } catch { return null; }
   });
@@ -15,10 +20,10 @@ export function DeclarationPanel({ snapshot, send }: PanelProps) {
   const blocked = snapshot.phase !== 'day' || snapshot.viewer !== 'player' || !snapshot.selfSeatId || remoteWriteBlocked(snapshot) || !!snapshot.pendingDeclaration || ['accepting', 'execution', 'complete'].includes(snapshot.dayStage);
   const targetName = snapshot.seats.find(seat => seat.id === target);
   useEffect(() => {
-    if (retry && snapshot.declarationResult?.intentId === retry.intentId && String(snapshot.declarationResult.actor) === snapshot.selfSeatId) {
+    if (retry && (snapshot.completedDeclarationIntents?.includes(retry.intentId) || (snapshot.declarationResult?.intentId === retry.intentId && String(snapshot.declarationResult.actor) === snapshot.selfSeatId))) {
       sessionStorage.removeItem(key); setRetry(null); setChoosing(false); setTarget('');
     }
-  }, [snapshot.declarationResult, retry, key, snapshot.selfSeatId]);
+  }, [snapshot.declarationResult, snapshot.completedDeclarationIntents, retry, key, snapshot.selfSeatId]);
   const submit = (intent = retry ?? { id: target, intentId: crypto.randomUUID() }) => {
     if (!intent.id) return;
     sessionStorage.setItem(key, JSON.stringify(intent)); setRetry(intent);

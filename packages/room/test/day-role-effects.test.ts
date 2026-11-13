@@ -201,3 +201,26 @@ it('generic role guesses do not fire or spend Slayer', async () => {
   expect(game.state.players[4]!.alive).toBe(true);
   await shot(game, 5, 'explicit-shot'); expect(game.state.players[4]!.alive).toBe(false); game.close();
 });
+
+it('preserves a newly dead voter ghost vote when its living ballot was sealed just before Slayer interruption', async () => {
+  const game = await setup();
+  await game.dispatch({ type: 'nominations' }, st);
+  await nominateForTest(game, { type: 'nominate', nominee: 4 }, { kind: 'player', seat: 1 });
+  const ballot = game.dispatch({ type: 'startVote' }, st);
+  await expect.poll(() => game.snapshot(st).voting?.order.length).toBe(5);
+  const id = game.snapshot(st).voting!.id;
+  expect(game.snapshot(st).voting!.order).toEqual([5, 1, 2, 3, 4]);
+  game.setVote(5, id, true, false); game.advanceVote(id);
+  // No await: queue the death before the original writer accounts this sealed ballot.
+  const hit = game.interruptDeclaration({ type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'sealed-living-voter' } }, { kind: 'player', seat: 1 });
+  await expect.poll(() => game.pending.some(p => p.kind === 'storyteller')).toBe(true);
+  game.answer(game.pending.find(p => p.kind === 'storyteller')!.id, { confirmed: true }, true);
+  await hit;
+  for (let i = 1; i < 5; i++) game.advanceVote(id);
+  expect(await ballot).toMatchObject({ nomination: { votes: 1, threshold: 3 } });
+  expect(game.state.players[4]!.alive).toBe(false);
+  expect(game.state.players[3]!.role).toBe('imp');
+  expect(game.state.players[4]!.votes).toBe(1);
+  expect(game.snapshot({ kind: 'player', seat: 5 }).deadVoteAvailable).toBe(true);
+  game.close();
+});

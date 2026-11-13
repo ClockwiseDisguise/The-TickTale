@@ -116,7 +116,7 @@ export async function runVoting(
   const voters = ordered.filter((player) => player.alive || player.votes > 0);
 
   const nominationSeq = state.dayState.nominations.length + 1;
-  const opened: Array<{ readonly seat: number; readonly id: DecisionId; readonly settled: Promise<VoteAnswer> }> =
+  const opened: Array<{ readonly seat: number; readonly id: DecisionId; readonly settled: Promise<VoteAnswer>; readonly sealed: { voter?: PlayerRef; debit: boolean } }> =
     [];
 
   try {
@@ -127,7 +127,9 @@ export async function runVoting(
         nominee: { seat: nominee.seat, alive: nominee.alive },
         prompt: `是否投票处决座位 ${nominee.seat}？`,
       };
+      const sealed: { voter?: PlayerRef; debit: boolean } = { debit: false };
       opened.push({
+        sealed,
         seat: voter.seat,
         id,
         settled: deps.gateway.open<VoteDecisionQuestion, VoteAnswer>({
@@ -135,7 +137,15 @@ export async function runVoting(
           ownerSeat: voter.seat,
           id,
           question,
-          parse: parseVoteAnswer,
+          parse: answer => {
+            const parsed = parseVoteAnswer(answer);
+            // The gateway seals synchronously. Later day interruptions must not
+            // turn a living ballot into an unconsented use of a new ghost vote.
+            const current = findPlayer(state, voter.seat)!;
+            sealed.voter = toRef(current);
+            sealed.debit = current.votes !== UNLIMITED_VOTES;
+            return parsed;
+          },
         }),
       });
     }
@@ -169,11 +179,11 @@ export async function runVoting(
       if (!voter) {
         throw new VotingError(`no player occupies seat ${entry.seat}`);
       }
-      if (voter.votes !== UNLIMITED_VOTES) {
+      if (entry.sealed.debit) {
         // 拍板：票被计数时才消耗，撤销发生在定格之前、不烧票。
         voter.votes -= 1;
       }
-      const voterRef = toRef(voter);
+      const voterRef = entry.sealed.voter!;
       ballots.push({ voter: voterRef, votes: 1 });
       appendLogEntry(state, {
         source: { actor: 'engine' },

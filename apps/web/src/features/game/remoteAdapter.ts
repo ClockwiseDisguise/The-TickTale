@@ -232,7 +232,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     const networkError = error ?? game?.error ?? (connectionState === 'connected' ? logError : undefined);
     const snapshot: GameSnapshot = {
       grimoire: connectionState === 'connected' ? game?.grimoire : undefined,
-      gameId: game?.id, pendingDeclaration: game?.pendingDeclaration, declarationResult: game?.declarationResult,
+      gameId: game?.id, completedDeclarationIntents: game?.self?.completedDeclarationIntents, pendingDeclaration: game?.pendingDeclaration, declarationResult: game?.declarationResult,
       dayPreview: isHost ? game?.dayPreview : undefined, executedToday: game?.executedToday, voteThreshold: game?.voting?.threshold,
       lifecycle: game?.lifecycle,
       rolesDealt: !!game,

@@ -16,6 +16,7 @@ export interface SelfRole { roleId: string; abilityRoleId?: string; faction: Fac
 export interface RoomMember { id: string; name: string; avatar?: string; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
 export interface GameSnapshot {
   gameId?: string;
+  completedDeclarationIntents?: readonly string[];
   pendingDeclaration?: GameDto['pendingDeclaration']; declarationResult?: GameDto['declarationResult'];
   executedToday?: boolean; dayPreview?: string[]; voteThreshold?: number;
   grimoire?: GameDto['grimoire'];
