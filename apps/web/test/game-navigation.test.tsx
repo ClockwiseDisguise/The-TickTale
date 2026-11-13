@@ -96,3 +96,22 @@ it.each(['players', 'roles'] as const)('fits the title mask and animates it out 
   } else expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
   await waitFor(() => expect(document.querySelector('.selection-banner')).toBeNull());
 });
+
+it.each(['information','registration'] as const)('routes typed %s role choice to the script and returns to right-panel confirmation',async kind=>{
+ const value={type:'playerRole',player:{seat:2,alive:true},role:'empath'};
+ const allowed=[{role:'imp',team:'demon' as const},{role:'empath',team:'townsfolk' as const}];
+ const action={...targetAction(),stage:'decision' as const,decision:{...targetAction().decision!,kind:'storyteller' as const,ownerSeat:undefined,...(kind==='information'?{type:'information' as const,information:{type:'information' as const,shape:'role' as const,field:'role' as const,editable:true,targets:[2],roles:['empath','imp'],value}}:{type:'registerPlayer' as const,registration:{player:2,allowed}})}};
+ const store=snapshotStore(hostSnapshot({queue:[action]}));vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
+ render(<GameRoom room={room} onLeave={()=>{}} onProfile={()=>{}}/>);
+ fireEvent.click(screen.getByRole('tab',{name:'能力决策'}));
+ const trigger=screen.getByRole('button',{name:kind==='information'?/选择告知角色/:/选择登记角色/});trigger.focus();fireEvent.click(trigger);
+ expect(screen.getByRole('tab',{name:'剧本信息'}).getAttribute('aria-selected')).toBe('true');
+ expect((screen.getByRole('button',{name:/^图书管理员：/}) as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByRole('button',{name:/^小恶魔：/}));
+ expect(screen.getByRole('tab',{name:'对局状态'}).getAttribute('aria-selected')).toBe('true');
+ expect(screen.getByRole('tab',{name:'能力决策'}).getAttribute('aria-selected')).toBe('true');
+ expect(store.commands.filter(command=>command.type!=='tick')).toEqual([]);
+ await waitFor(()=>expect(document.activeElement).toBe(trigger));
+ fireEvent.click(screen.getByRole('button',{name:kind==='information'?'发送信息':'确认登记'}));
+ expect(store.commands.filter(command=>command.type!=='tick')).toEqual([{type:'answer',actionId:action.id,answer:kind==='information'?{...value,role:'imp'}:allowed[0]}]);
+});
