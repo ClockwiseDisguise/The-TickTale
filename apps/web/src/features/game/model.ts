@@ -2,13 +2,13 @@ import type { RoomEntry } from '../../shared/types';
 import type { InformationChoice, NightInformation } from './night/types';
 import type { Mode } from './catalog';
 import type { ConfigurationDto, DecisionDto, GameDto, RoleDto, ScriptDto } from '@ticktale/protocol';
+import type { JournalEntry } from '@ticktale/core';
 export type Category = 'townsfolk' | 'outsider' | 'minion' | 'demon';
 export type Phase = 'setup' | 'night' | 'day' | 'finished';
 export type DayStage = 'chat' | 'nominations' | 'debate' | 'vote' | 'execution' | 'complete';
 export type Faction = 'good' | 'evil';
 export interface Seat { id: string; number: number; playerId?: string; name?: string; avatar?: string; online: boolean; alive: boolean; deadVoteUsed: boolean; revealedRole?: string; revealedFaction?: Faction; perceivedReveal?: string }
 export interface SecretSeat { id: string; trueRole?: string; perceivedRole?: string; trueFaction: Faction; drunk: boolean; poisoned: boolean; madness?: string; presetRole?: string; presetPerceivedRole?: string }
-export interface GameLog { id: string; phase: string; text: string; type: string; time: number; public: boolean }
 export interface NightAction { decision?: DecisionDto; canAnswer?: boolean; recognition?: { recipientIds: string[]; playerIds: string[]; text: string }; setup?: 'redHerring'; informationNone?: boolean; informationChoice?: InformationChoice; id: string; actorId: string; roleId: string; mode: Mode; stage: 'choose' | 'decision' | 'complete'; status: 'waiting' | 'active' | 'done' | 'skipped' | 'delegated'; targets: string[]; roleTargets: string[]; targetCount: number; roleCount: number; eligiblePlayers: string[]; eligibleRoles: string[]; remainingUses?: number; deadline?: number; result?: string; canAdjust?: boolean; trigger?: string }
 export interface Nomination { actorId: string; targetId: string; order: string[]; cursor: number; votes: Record<string, boolean>; hands?: Record<string, { raised: boolean; useDeadVote: boolean }> }
 export interface VoteResult { actorId?: string; targetId: string; votes: number; ballots?: Record<string, boolean> }
@@ -28,7 +28,7 @@ export interface GameSnapshot {
   roomMembers?: RoomMember[];
   times: Record<'night' | 'chat' | 'nomination' | 'debate' | 'vote', number>; deadline?: number; paused: boolean; startedAt: number;
   checklist: { text: string; done: boolean }[];
-  myRole?: SelfRole; myAction?: NightAction; ownLogs: GameLog[]; logs: GameLog[];
+  myRole?: SelfRole; myAction?: NightAction; journal: JournalEntry[];
   nomination?: Nomination; voteResults: VoteResult[]; nominated: string[]; nominators: string[]; candidateId: string | null;
   winner?: Faction; winnerReason?: string; resultAt?: number; eventNotice?: string;
 }

@@ -1,366 +1,161 @@
-# The TickTale · 日志系统设计
+# The TickTale · 统一对局事件日志
 
-> 配套文档：[`Architecture.md`](./Architecture.md)（游戏核心架构）、[`ProjectStructure.md`](./ProjectStructure.md)（工程目录结构）、[`CharacterSkills.md`](./CharacterSkills.md)（角色能力清单）
+本文描述当前已实现的对局日志。唯一契约位于 `packages/core/src/journal/index.ts`，由 core 主出口导出；protocol 直接复用 schema，Web 直接保存和渲染 `JournalEntry`。角色能力、实际送达、机制结果共同形成事实时间线，界面文案不构成另一份日志模型。
 
-本文设计两套互相独立的日志：
+对局与日志目前保存在服务进程内存。浏览器刷新可重新读取同一存活会话；服务进程重启会丢失房间、对局、日志和待决策。账号存储及终局胜率战绩不等于完整对局持久化。本轮没有数据库日志、事件重放、崩溃恢复、跨节点恢复或新的运行日志基础设施。server 现有 logger 只用于运维排障，不是对局事实来源。
 
-1. **对局行动日志**（`core/log/`）：游戏过程中记录"谁做了什么、谁得知了什么"，供对局未结束时按查看者权限过滤阅览。内容由引擎与角色插件**主动调用**写入——是"推"出来的叙事，不是从事件流"拉"出来的推导。
-2. **服务器运行日志**（`apps/server/src/observability/`）：服务端运行期产生的运维日志，只给开发与运维看，绝不进协议。
+配套：[Architecture.md](./Architecture.md)、[ProjectStructure.md](./ProjectStructure.md)、[Runtime.md](./Runtime.md)、[通信指南](./CommunicationAndStorytellerDevelopment.md)。历史开发过程留在日期化 TaskLog 中；当前实现以本文及源码为准。
 
-## 目录
+## 模型与严格校验
 
-1. [两个日志的边界](#1-两个日志的边界)
-2. [对局行动日志](#2-对局行动日志)
-3. [服务器运行日志](#3-服务器运行日志)
-4. [与既有文档的对应](#4-与既有文档的对应)
+`GameState.journal: GameJournal` 的结构为 `{ entries: JournalEntry[], revealed: boolean }`。条目字段为：
 
----
+| 字段 | 当前含义 |
+| --- | --- |
+| id / seq | 条目身份与序号；权威存储为局内追加顺序，普通查看者的输出重新编号，见下文 |
+| day / phase | 事实发生时的天数与 day/night 阶段；不存伪造的真实时间戳 |
+| category | 由 event 唯一推导，写方不能自行分类 |
+| audience | public、seat（含 seat）或 truth |
+| actorSeat? / actionId? | 实际行动座位及关联行动；信息归属优先读 recipientSeat，选择归属读 chooserSeat |
+| event | `JournalEvent` 严格判别联合，全部载荷由 core 定义 |
 
-## 1. 两个日志的边界
+导出 schema：`journalCategorySchema`、`journalAudienceSchema`、`gameInformationSchema`、`journalEventSchema`、`journalEntrySchema`、`gameJournalSchema`。类型由这些 schema 派生，包括 `JournalCategory`、`JournalAudience`、`GameInformation`、`JournalEvent`、`JournalEntry`、`GameJournal`。
 
-一句话：**对局日志记录游戏里发生了什么，运行日志记录服务器上发生了什么**。两者零依赖——对局日志是领域状态，持久化走事件溯源，不经运行日志；运行日志不解析游戏内容的任何语义。
+所有对象拒绝未知字段，未知事件拒绝写入。category 必须匹配 event，公开事实必须为 public，收件/选择事实必须属于实际收件/选择座位，其余机制事实必须为 truth。`privateState.changed` 尽管名称含 private，也始终只向真相查看者开放。普通信息中的玩家引用只有 `{ seat }`，不携带真实身份、生死或状态；明确送达的魔典是包含完整状态的授权例外。
 
-| | 对局行动日志 | 服务器运行日志 |
-|---|---|---|
-| 回答的问题 | 这局游戏里发生了什么 | 这台服务器上发生了什么 |
-| 归属 | core 领域状态（`GameState.log`） | `apps/server` 观测设施 |
-| 读者 | 玩家 / 说书人 / 旁观者，按可见性过滤 | 开发者 / 运维 |
-| 离开服务器的通道 | 协议投影下发；history 持久化 | stdout / 文件，绝不进协议 |
-| 时间 | 不存真实时钟（`seq` + day/phase 定序，core 是确定性的） | 存真实时间戳 |
-| 持久化 | 随命令提交为领域事件，或随快照落盘 | 交给部署侧收集，与对局数据无关 |
+字符串最多 4096，事件中的有界数组最多 1000，座位为 1–1000 的整数，数值必须有限并按各字段约束校验。单条完整 JSON 的 UTF-8 大小最多 `MAX_JOURNAL_ENTRY_BYTES = 65536` 字节。解析产生分离数据，追加条目递归冻结；历史身份与信息不能被当前状态回写。通用 `JsonObject/JsonValue` 仍用于插件记忆和决策参考，不能替代事件或信息联合。
 
-注意区分三个"日志"，它们不是一回事：
+## 五类与事件
 
-| 名字 | 是什么 | 落在哪 |
-|---|---|---|
-| 对局行动日志 | 数据：玩家叙事，按人裁剪 | `core/log/` → `GameState.log` |
-| 领域事件日志 | 机制：事件溯源的持久化载体 | ProjectStructure.md `core/events/`（另行落地） |
-| 服务器运行日志 | 遥测：运维排障 | `apps/server/src/observability/`（本文 §3） |
+筛选项固定为全部及以下五类，顺序由 `JOURNAL_CATEGORIES` 决定；无内容的类别也显示，不随角色新增按钮。
 
-对局行动日志与 history 事件溯源**互补不重叠**：history 负责"证据链"（真相时间线、假信息与真信息、回放重建），对局日志负责"叙事"（各方在游戏里看到的过程记录）。写入条目的内容由写入方决定，不由事件形状决定；条目将来作为领域事件持久化，那是持久化层的实现细节。
+| category | 中文 | event.type |
+| --- | --- | --- |
+| process | 对局进程 | game.started、game.ended、phase.changed |
+| publicAction | 公开行动 | public.claim、nomination.made、vote.cast、vote.settled、execution.resolved |
+| ability | 角色行动 | choice.made、choice.passed、information.received、action.started、action.resolved、death.resolved |
+| state | 状态变化 | life.changed、life.announced、effect.changed、status.changed、privateState.changed、identity.changed |
+| ruling | 说书裁定 | ruling.made、registration.resolved、setup.applied、rule.applied |
 
----
+类别是事实用途，不是权限。状态变化中的 `life.announced` 公开，角色行动中的 `death.resolved` 等机制事实为 truth；收件/选择事实属于实际玩家，而行动开始和机制结果为 truth。
 
-## 2. 对局行动日志
+公开声明的角色猜测目标只存座位引用；公开逐票记录赞成与未赞成、是否消耗幽灵票。结算记录实际票数（允许带符号）、门槛、平票、作废和通过/拒绝。改票来源另记 truth 裁定。处决记录 `died`，处决已死玩家不会伪造一次死亡。
 
-### 2.1 定位与权限需求
+死亡结果区分 killed/prevented/noChange，保留 sourceSeat、tags、实际生效的 preventedBy，以及说书人穿透时已有正向候选的 bypassedPreventions；防护来源只给 truth。实际翻面为 `life.changed`，桌面公告为独立的 `life.announced`。效果记录创建、暂停、恢复、结束等实际层变化，聚合醉毒状态仅在聚合值变化时记录。没有变化、失败的事务不制造事实。
 
-- 追加发生在游戏进程内，由两类写入者**主动调用**：引擎在关键动作点写，角色插件经 `ctx.log` 写。
-- 对局未结束时的查看权限：
+## 写入 API 与行动因果
 
-| 查看者 | 能看到什么 |
-|---|---|
-| 说书人 | **全部**条目 |
-| 所有玩家 + 旁观者 | 白天的**公开声明**、**死亡记录**（`scope: 'public'` 的条目） |
-| 某个玩家 | 上述公开条目 + **自己的**行动条目（`scope: 'player'` 且座位是自己） |
+宿主 API：
 
-- 对局结束后**封卷**：日志对所有人放行全部条目（复盘语义）。
+- `journalCategory(event)` 推导类别。
+- `recordGameEvent(state, input)` 校验、盖 id/seq/day/phase 戳后追加。
+- `prepareGameEvents(state, inputs)` 一次性校验并冻结完整批次，但不修改状态；前者复用这个实现。
+- `revealJournal(journal)` 开放终局真相。
+- `copyJournalEntry(entry)` 返回分离副本。
+- `resolveJournalViewer(viewer, setup)` 解析查看者权限。
+- `journalEntriesFor(journal, viewer, { afterSeq? }?)` 返回授权结果。
+- `projectJournalEntry(entry, { seq, actionId? })` 生成相同 schema 的安全查看者元数据，id 为 j 加 seq；没有安全映射时去掉原 actionId。
 
-### 2.2 条目模型
+`JournalInput` 只有 audience、event 和可选 actorSeat/actionId。`JournalState` 包含 gameId、dayNumber、phase、journal。效果事务先用 `prepareGameEvents` 验证全部事实，再同步提交权威记忆、效果、版本和整批条目，随后通知；校验失败全部不变，提交后通知失败不撤销已提交事实。准备和提交之间不能 await 或允许其他日志写方介入。
 
-日志是领域状态的一部分：`GameState` 增加一个字段，随命令提交、随快照持久化，投影层按查看者裁剪后才离开服务端（与 §15-4"只有投影可以离开服务端"同一条纪律）。
-
-```ts
-// core/log/log-entry.ts
-export interface GameLogEntry {
-  /** 局内序号，从 1 起单调递增 —— 条目身份、排序键、增量拉取游标。 */
-  readonly seq: number;
-  /** 追加时刻的 dayNumber 快照（夜晚时是"这一夜算第几天"）。 */
-  readonly day: number;
-  /** 追加时刻的阶段。 */
-  readonly phase: Phase;
-  readonly visibility: LogVisibility;
-  readonly source: LogSource;
-  /** 条目类型判别符：'learn' / 'death' / 'publicClaim' / 插件自定义……须匹配 `LOG_TYPE_PATTERN`。 */
-  readonly type: string;
-  /** 类型自己的载荷。core 不解释内容 —— 与 `LearnQuery` 同一哲学；须为 JSON 值。 */
-  readonly data: LogData;
-}
-
-/** 载荷的取值词汇（core/domain/json.ts）：可 JSON 表示的值。 */
-export type LogData = { readonly [key: string]: JsonValue };
-export type JsonValue =
-  | string | number | boolean | null
-  | readonly JsonValue[]
-  | { readonly [key: string]: JsonValue };
-
-export type LogVisibility =
-  | { readonly scope: 'public' }                          // 所有人可见
-  | { readonly scope: 'storyteller' }                     // 仅说书人
-  | { readonly scope: 'player'; readonly seat: number };  // 该座位玩家可见（说书人当然也可见）
-
-export type LogSource =
-  | { readonly actor: 'engine' }
-  | { readonly actor: 'plugin'; readonly seat: number };
-```
-
-关键取舍：
-
-- **不存真实时间戳**。core 是确定性领域层（不依赖真实时钟），排序权威是 `seq` + day/phase 快照；界面要展示时间，由服务端在投影/持久化时补。
-- **`source` 不带角色**。公开条目的来源一旦携带 `role`，插件公开行动时就把自己（或被顶替者）的真实角色泄给了所有人。说书人渲染条目时从真相状态补角色即可——说书人本来就看得见真相。
-- **不存夜序 `nightNumber`**。`phase` + `dayNumber` 快照足够 UI 解释"哪一夜"，不提前占坑。
-- **载荷必须是 JSON 值，而不只是可深拷贝**。Date、Map、Set、undefined、BigInt、循环引用都能过 `structuredClone`，却过不了投影交给 protocol 时的 `gameLogEntrySchema`（`z.record(z.string(), z.json())`）；函数、Symbol 连 `structuredClone` 也拒绝。core 用 `LogData`（`domain/json.ts`）把约束前移到写入处的类型层，`LearnQuery` 与 `ctx.log` 的载荷同步收窄；投影仍用 `structuredClone` 深复制这些 JSON 值。
-- **`type` 有共用字符集**。日志 `type` 与 protocol 的 `gameLogTypeSchema` 共用 `^[a-z][A-Za-z0-9_-]{0,63}$`（core 的 `LOG_TYPE_PATTERN`），`appendLogEntry` 在写入处断言、不合规抛 `LogEntryError`。协议对未知 type 放行，但整份视图里只要有一条条目的 type 不合规，投影就过不了校验；插件自定义 type 因此也必须落在这个字符集里。
-- **条目一经追加，即视为对可见范围公开**。过滤层不洗数据（载荷对 core 不透明），所以有一条**写侧纪律**：公开条目的载荷只能装桌上人人都看得到的内容（座位号、声明原文这类），绝不能装真实角色 / 阵营 / 登记裁定。`scope: 'player'` 的条目可以装该玩家的私密信息，`scope: 'storyteller'` 的条目可以装机制细节（如死亡 tags）。这是写入者的责任，先靠 code review 守，将来可在契约层补公开条目的载荷键白名单。
+插件通过真实上下文使用以下语义接口；宿主自动记录选择、收件、登记、实际状态和死亡，角色不重复写这些事实：
 
 ```ts
-// core/log/game-log.ts
-export interface GameLog {
-  /** 只增不改。追加是唯一合法写法，`appendLogEntry` 是唯一入口。 */
-  entries: GameLogEntry[];
-  /** 对局结束封卷：封卷后对一切查看者放行全部条目。引擎在胜负结算时置位。 */
-  sealed: boolean;
-}
-
-export interface LogEntryInput {
-  readonly source: LogSource;
-  readonly visibility: LogVisibility;
-  /** 须匹配 `LOG_TYPE_PATTERN`（与 protocol 的 `gameLogTypeSchema` 同一字符集）。 */
-  readonly type: string;
-  readonly data: LogData;
-}
-
-/** 盖 seq / day / phase 戳后追加，返回落好的条目。 */
-export function appendLogEntry(state: GameState, input: LogEntryInput): GameLogEntry;
-
-/** 对局结束封卷。 */
-export function sealLog(log: GameLog): void;
+ctx.action.id; // 当前行动，未进入 scope 时为 undefined
+await ctx.action.run('abilityKey', async () => {
+  // choose、inform、kill、update 等实际操作
+  ctx.action.resolve({ outcome: 'effective' });
+}, { parentActionId }); // 第三个参数可省略
+ctx.action.rule(rule);
+ctx.action.state({ key: 'protection', targetSeat, state: 'active' });
+await ctx.inform(info); // GameInformation，送给本人
+await ctx.informPlayer(target, info); // 送给明确的其他收件人
 ```
 
-### 2.3 写入面（一）：引擎的记录点
+`run` 记录 action.started，嵌套行动记录父行动，finally 恢复上层作用域。异常原样传播，不自动制造 pass 或成功结果；角色明确调用 resolve，outcome 为 effective/ineffective/noChange/passed/scheduled。truth 的开始事实区分 ability role、真实 sourceRole 和 actual/simulated。行动 ID 是不含角色、效果路径或模拟身份的 opaque 值。
 
-引擎在已有或规划中的关键动作点追加条目，全部集中记录如下：
+顶层 `actionId` 关联当前转变所在行动；`originActionId` 关联效果或延迟动作最初来源，二者不能互换。效果结束时仍保留创建行动的 origin；普卡跨夜结算用新的 settlePoison 行动，并指向前夜 poison 行动。choice/inform 在当前作用域发生时共享当前 actionId；规则与私有状态也在当前 scope 盖戳。truth 的 referenceMessage 和 consideredSeats 记录计算参照与考虑目标，不会替换玩家实际收到的内容。
 
-| 记录点 | 条目 | 可见性 | 接缝状态 |
-|---|---|---|---|
-| 死亡结算管道阶段 3（`applyDeath` 落实后，含连锁逐条） | `death { seat, tags }` | storyteller | **已具备**：`createDeathResolver` 持有 `state`，直接追加 |
-| 复活落实（`ctx.revive` 背后，`createRevivalActions`） | `revival { seat }` | storyteller | **已具备**：翻面成功才追加；对活人复活是空操作，不落条目 |
-| `learn` 送达点（引擎拼上下文时的包装，见下） | `learn { info }` | player(self) | **已具备**：上下文构建是唯一咽喉点 |
-| 公开声明分发 | `publicClaim { seat, claim: PublicClaim }` | public | **已具备**：白天总线在分发前落账 |
-| 提名 / 逐票 / 计票结果 | `nomination { nominator, nominee }`、`vote { voter, nominee, inFavor }`、`voteResult { nominee, votes, result, tied, invalidated, adjustments }` | public | **已具备**：`day/nomination.ts` 经总线落提名条目，`day/voting.ts` 在指针定格时逐票落账；`passive.voteSettlement` 改写票数或作废后，`voteResult` 写结算后的票数与 `invalidated`，并把所有 `votes !== 1` 的票记进 `adjustments`（逐票条目仍是定格时的 +1，复盘按 `adjustments` 还原）。整项作废时 `votes` 归零而 `adjustments` 可能为空，复盘需先看 `invalidated` 再还原 |
-| 死亡宣布（黎明宣布夜死、处决即刻） | `deathAnnounced { seat }` | public | **已具备**：处决与连锁由 `day/execution.ts` 逐条落账；黎明、白天命令与终局收场由 `engine/game-loop.ts` 对齐公开生死时补齐 |
-| 复活公开宣布 | `revivalAnnounced { seat }` | public | **已具备**：`engine/game-loop.ts` 在黎明、白天命令与终局收场对齐公开生死时补发 |
-| 处决公告、入夜 / 天亮 | `execution { seat }` 及其余阶段条目 | public | **已具备**：处决公告走白天总线；入夜 / 天亮由 `engine/game-loop.ts` 在迁移完成后落 `dawn` / `dusk` 条目 |
-| 登记裁定（可选） | `registration { ... }` | storyteller | 随 `registration/identity-registration.ts` 落地 |
+被接受的玩家选择自动记录 choice.made，合法可选空选择记录 choice.passed；拒绝或网关错误不能冒充放弃。明确决策放弃与网关关闭失败分开处理，后者不制造弃票。被接受的说书人答案记录 ruling.made，答案只能是有界标量、座位/角色数组、GameInformation 或严格登记部分值，不能塞任意 JSON。
 
-补充说明：
+## 三种独立事实与身份收件
 
-- **日志 `data` 按 `type` 分型，不复用命令 DTO**。`publicClaim` 条目存 `{ seat, claim }`，其中 `roleGuess.guesses[].target` 是 core 的 `PlayerRef { seat, alive }`；网络命令 DTO 只收座位号。协议为此单独提供 `publicClaimLogDataSchema` / `publicClaimLogClaimSchema`，前端不得拿 `publicClaimCommandSchema` 解析日志载荷。插件自定义 type 的载荷仍对协议不透明。
+玩家选了谁、实际收到什么、机制上发生什么分别记录。醉毒、模拟、免疫、隐藏来源和 truthful reference 不能通过个人回执泄漏。
 
-- **死亡双轨**。死亡落实时管道只写一条 storyteller 条目（带机制 tags，说书人实时可见）；玩家的公开"死亡记录"由**宣布动作**另写一条 public 条目——夜里死了人，天亮宣布才对玩家可见。这样"日志显示新死亡"不会把夜里的死讯提前漏给查日志的玩家，与《染·钟楼谜团》"黎明宣布死亡"的信息结构一致。
-- **公开生死投影**。`projectGameView` 按完整日志顺序折叠 `public/deathAnnounced`、`public/revivalAnnounced`，开局座位默认存活；私密 `death` / `revival` 不改变公开标记。公告载荷的座位必须存在，否则抛 `GameProjectionError`。宣布死亡/复活的宿主必须写对应公告，仅改变 `Player.alive` 不会更新公开视图。
-- **公开生死对齐**。`engine/game-loop.ts` 在黎明、白天改生死的命令（公开声明 / 说书人下刀）之后以及终局收场时，从完整日志重放两类公开公告（开局全活）并与真相比较，只补差；因此宣布责任集中在宿主循环，插件不自己宣布。终局必须先对齐再封卷 —— 封卷只放宽日志可见性，不会替投影补座位标记。
-- **`learn` 自动记录**。引擎在拼 `PluginContext` 时包一层 `learn`：每次送达都追加一条 player(self) 条目，载荷就是 `LearnQuery` 原样。理由："玩家查看自己的行动"最完整的形态包含"收到过什么"，而逐个角色的插件手动 `log` 一定会漏；上下文构建是唯一咽喉点，一处包装全场生效。可信角色与信息助手显式决定送达内容；醉毒或模拟能力下若生成假信息，真实 learn 仍只记录实际送达的那条。内部真实查询、效果 ID 与真实死亡结果不被伪造；真假对照时间线属于 history。
+`information.received` 保存 recipientSeat、可选 displayRole、channel（ability/setup）和 `actualMessage`。displayRole 是发生时执行/显示身份，不从玩家当前角色补齐；缺失时界面显示“当时角色未知”。给其他收件人的回执省略来源身份；个人筛选先看 recipientSeat，不能因 action actor 不同或终局揭示把他人的信息当成自己的。
 
-### 2.4 写入面（二）：插件的 `ctx.log`
+当前 14 种 GameInformation：identity、evilNeighborPairs、evilNeighborCount、twoPlayersOneRole、demonAmongTwo、playerRole、executedRole、noTownsfolk、noOutsiders、noMinions、noExecutionToday、evilRecognition、demonBluffs、grimoire。0、false、空结果、实际角色列表均为有效内容，不能被 truth 参照或当前真实身份覆盖。
 
-`PluginContext` 增加一个方法：
+引擎在所有 onSetup 完成且 onDealt 成功返回后，为实际交付的每份认知身份写 setup identity 回执；失败的部分发牌不制造身份回执。酒鬼收到的是伪装身份。换角本身的 truth identity.changed 不等于通知本人：小恶魔继承、红唇女郎接任通过显式 informPlayer 交付 identity。房间与前端只据 channel 为 setup 且 actualMessage.type 为 identity 的回执更新认知，不据真相换角或 displayRole 推测新身份；ability 通道的 identity 假信息仍原样保存并展示，不改变认知身份。历史 displayRole 可仍是换角前身份。
+
+## 权限、提交与公开生死
+
+| 查看者 | 未揭示时可见 |
+| --- | --- |
+| 说书人、设置允许的全真相旁观者 | 全部已提交事实及允许临时送达的收件/选择 |
+| 座位玩家 | public 加属于该座位的 seat 事实 |
+| 普通旁观者 | public |
+| 终局揭示后的所有人 | 全部真相历史 |
+
+`projectGameView` 输出 journal，可用 `withJournal: false` 省去内容。网络快照只含 journalHead/journalEpoch，不携带整本日志。公开生死由 `life.announced` 重放，或由宿主在提交边界维护的 publicAlive 表给出；仅改变真实 alive 或写 death.resolved/life.changed 不会提前公开夜死。终局先对齐公告再揭示。
+
+GameSession 从已提交 baseline 发布公开/真相状态；任意 append 不触发工作状态广播。唯一临时送达白名单为 seat audience 的 information.received、choice.made、choice.passed：同一命令继续等待或稍后失败时，已送达的信息与已接受选择仍可读取。工作中的公开事实和机制真相等待 commit；commit 跳过已送达条目，避免重复。通知合并让当前异步收件/选择链完成后再发布 head，保持实际收件可查询。
+
+## 内部序号与网络送达位置
+
+core 权威条目的 seq/id，以及 truth/revealed 元数据保留内部追加顺序。`CommandResult.journalSeq` / `CommandJournalRange` 是内部命令追加区间，不能直接当玩家游标。core 的 `journalEntriesFor` 对普通查看者先过滤，再将 seq 编为 1..N、id 编为 j1..jN，按首次可见行动分配 a1..aN，最后应用 afterSeq。插入隐藏事实或完全隐藏的行动不会改变普通玩家序列化结果。
+
+网络遵循实际送达顺序：同一行动中较新的私密回执可先送达，较旧的公开事实稍后提交。普通网络流用 seq=offset+1、id=j 加 seq，并在每条流内保留可见行动映射。truth 流保留原 seq/id，但同样按送达顺序分页，因此页内原 seq 可以倒序；揭示后改为完整权威时间顺序。界面按接收顺序追加，不对揭示前的流擅自排序。
+
+协议仅支持 v5：
 
 ```ts
-export type PluginLogScope = 'self' | 'public' | 'storyteller';
-
-/** 判别符 + JSON 值字段表，整条原样落进日志的 `data`。`type` 须匹配 `LOG_TYPE_PATTERN`。 */
-export type PluginLogPayload = { readonly type: string; readonly [key: string]: JsonValue };
-
-interface PluginContext<TState extends PluginState = PluginState> {
-  // …… 既有成员不变 ……
-
-  /**
-   * 往对局行动日志写一条。默认只有本人（和说书人）看得到；
-   * 要公开必须显式声明，公开载荷不得携带超出桌面公共信息的内容。
-   */
-  log(payload: PluginLogPayload, scope?: PluginLogScope): Promise<void>;
-}
+// session.get / session.updated 中的 game
+{ journalHead: number, journalEpoch: string }
+// session.journal 的请求 payload
+{ roomId: string, afterOffset: number, epoch: string }
+// JournalPageDto（不另定义条目 DTO）
+{ entries: JournalEntry[], head: number, epoch: string, hasMore: boolean }
 ```
 
-- 默认 `'self'`——宿主映射为 `{ scope: 'player', seat: ctx.self.seat }`。契约默认安全：插件随手记一条，不会把只有自己该看的内容漏给全场；要公开（猎手开枪、月之子公开选择）必须显式 `'public'`。
-- `payload.type` 与引擎条目共用字符集 `^[a-z][A-Za-z0-9_-]{0,63}$`；不合规的 type 在 `appendLogEntry` 处抛 `LogEntryError`，不会悄悄产出整份投影都校验不过的日志。
-- 插件不能指定别人的座位：API 形状上就不给越权入口，记录一律以行动者本人身份落账。信任模型与 `kill` 一致（第一方插件可信），但约束写进形状而不是口头约定。
-- `Promise<void>` 与上下文其他动词一致；追加是内存操作，返回即刻已落账。
-- log 始终记录角色显式选择的行动叙事。角色决定醉毒时哪些选择仍发生、哪些效果不产生；不得把未实际发生的死亡写成真实结算。效果与记账需要同步修改时使用 ctx.update，状态通知在事务提交之后运行。
+afterOffset 是本流已消费条数，从 0 开始，下一页为旧 offset + entries.length；head 是当前总送达条数，不是原 seq 或本页尾号。始终依据 hasMore 继续，字节受限页可能少于 500 条。每个页面最多 `JOURNAL_PAGE_SIZE = 500` 条，完整页面 JSON（包括元数据、括号和逗号）最多 `JOURNAL_PAGE_BYTES = 262144` UTF-8 字节，不含外层响应信封；预算预留 hasMore:false 的较长表示，单条合法事件可装入，未读完时保证前进。客户端不能指定 limit，协议拒绝未知字段、重复 id/seq 和越界页面。
 
-```ts
-// 猎手：公开开枪，全员可见
-onPublicClaim: async (ctx, event) => {
-  // …… 既有判定 ……
-  await ctx.log({ type: 'slayerShot', target: event.claim.target }, 'public');
-  await ctx.log({ type: 'slayerShotReasoning', note: '……' });   // 默认仅自己可见
-},
-```
+epoch 为 gameId 加 scope（public、seatN、truth、revealed），不含角色、状态或行动计数。请求 epoch 与权限当前 epoch 不同，服务端忽略旧 offset，返回当前 epoch 的第一页。membership 与查看者权限每次重验；读取绕过响应重放/指纹缓存，但不绕过认证和现有 socket 限流，也不创建订阅或广播。
 
-### 2.5 查看面：按查看者过滤与封卷
+客户端在 game、epoch 或权限范围变化时立即清空旧条目与 cursor；揭示从 0 重拉，跨 epoch 不合并相同 ID。响应 epoch 与请求不同也按新 epoch 第一页处理。单个异步拉取循环贯穿 generation，旧成功/旧失败不修改当前 cache/error/retry，完成后继续当前 generation。仅当前失败重试（500ms 起，倍增到 10s）；成功、重置、断连和销毁清理重试。权限拒绝立即清空内容等待权威刷新。较低的同 epoch 旧 head 不倒退 cursor，无进度空页停止循环。个人信息卡从实际回执派生，ID 含 epoch，终局仍按实际收件人筛选。
 
-```ts
-// core/log/log-view.ts
-export type LogViewer =
-  | { readonly kind: 'storyteller' }
-  | { readonly kind: 'player'; readonly seat: number }
-  | { readonly kind: 'spectator'; readonly fullTruth: boolean };
+## 当前 23 个角色的记录矩阵
 
-export function visibleLogEntries(
-  log: GameLog,
-  viewer: LogViewer,
-  options?: { readonly afterSeq?: number },
-): readonly GameLogEntry[];
-```
+action key 仅描述角色行动，不新增分类。被动角色在实际触发、采纳或登记时记录，不为日常无效果检查制造行动。
 
-过滤规则：
+| 角色 | action key / 宿主事实 | 当前语义与边界 |
+| --- | --- | --- |
+| 洗衣妇 washerwoman | information | 全部合法健康组合交说书人选择，实际组合回执独立于真相参照 |
+| 图书管理员 librarian | information | 外来者组合或 noOutsiders，确切缺省信息照实送达 |
+| 调查员 investigator | information | 按登记爪牙及合法组合裁定；模拟/醉毒只送实际假信息 |
+| 厨师 chef | information | 登记邪恶相邻对计数，含 0；考虑座位只入 truth |
+| 共情者 empath | information | 按存活邻居与登记阵营计算，回执只含实际计数 |
+| 占卜师 fortuneteller | divination；redHerring 裁定 | 干扰项初始化一次，模拟不创建；实际 yes=false 也保留 |
+| 送葬者 undertaker | executionInformation | 真正处决死亡后给登记角色，否则 noExecutionToday；模拟记忆独立 |
+| 僧侣 monk | protection；privateState protection | 接受选人、实际建立/结束保护分别记录；防护成功与受袭不通知本人 |
+| 守鸦人 ravenkeeper | deathInformation | 夜死时选活人/死人/自己，按登记送达；白天不伪造行动 |
+| 士兵 soldier | 宿主 death.resolved | honored preventedBy / pierced bypassedPreventions 只入 truth，无受袭回执 |
+| 酒鬼 drunk | setup、identityEffect；委托模拟角色 key | 伪装设置与永久效果独立行动，模拟角色自身行动只记一次；历史保留伪装身份 |
+| 管家 butler | master；privateState master；宿主 voteSettlement | 主人建立/结束仅实际变化记录，真实改票记录前后票数，空操作安静 |
+| 圣徒 saint | 宿主 winCondition；saint-executed | 实际被采纳的处决败局裁定含 winner；夜死、失效及无变化不制造裁定 |
+| 男爵 baron | setup；outsiderDelta | 配置 +2 只正式记一次，普通玩家不收到机制成功回执 |
+| 投毒者 poisoner | poison；宿主 effect 生命周期 | 接受选择与失效结果分别记录；暂停、恢复、黄昏结束保留原来源 |
+| 小恶魔 imp | recognition、kill、succession | 互认/伪装清单按收件人；自杀继承实际换角并明确交付新 identity |
+| 普卡 pukka | recognition、poison、settlePoison | poison 为 scheduled；跨夜结算保留 parent/origin；回调异常不假记成功或提前清旧毒 |
+| 镇长 mayor | redirect；宿主 winCondition | 采纳转移及三活胜局进 truth；失效与无变化不制造成功 |
+| 猎手 slayer | shot；abilityConsumed | 公开声明与隐藏推理分离，消耗、目标与实际死亡各记事实 |
+| 贞洁者 virgin | nomination；abilityConsumed、immediateExecution | 首次提名消耗与采纳的立即处决裁定分离，普通只看公开提名/结果 |
+| 间谍 spy | grimoire；宿主 registration.resolved | 实际送达魔典含明确授权状态；登记采纳进 truth，缓存重复查询安静 |
+| 红唇女郎 scarlet-woman | takeover | 合格死亡后的实际接任记录换角与明确 identity 回执；关联父行动 |
+| 隐士 recluse | 宿主 decision / registration.resolved | 按 reading 采纳的登记结果入 truth；缓存重复查询和未触发检查不制造个人回执 |
 
-1. `log.sealed` → 对一切查看者放行全部。
-2. 说书人 → 全部。
-3. 玩家（座位 n）→ `public` + `player(n)`。
-4. 旁观者 → `fullTruth: true` 等同说书人视图；否则仅 `public`。`fullTruth` 来自开局设置里的旁观者可见性（ProjectStructure.md §6），由宿主映射进 `LogViewer`——core 只认查看者形状，不认房间角色。
-5. `afterSeq` → 只返回 `seq > afterSeq` 的条目。core 保留这个过滤能力；网络增量同步不再使用 seq 游标，而是按送达顺序 offset 分页（§2.6），因为页内 seq 可能倒序。
+## 现有验证入口
 
-投影集成：`core/view/projector.ts` 用 `visibleLogEntries` 过滤后组装视图的 `log` 段，元数据按字段白名单复制、载荷用 `structuredClone` 深复制（载荷是 `LogData` 限定的 JSON 值），返回对象不共享权威状态引用。条目的载荷语义不再裁剪，公开信息安全仍取决于写侧纪律。`GameViewer` 的旁观者不接受 `fullTruth` 参数，投影器从 `state.setup` 映射到 `LogViewer`。WS 扇出不再下发日志内容：快照用 `withLog: false` 投影，内容由客户端按 §2.6 拉取。
+core 的 journal、projection、host-regression、context、death/effect/voting 测试覆盖严格 schema、不可变历史、普通序号保密、事务原子性、行动因果、错误与放弃区分。characters 的角色单测、trusted-characters 和 Pukka 真实宿主测试覆盖全部 23 个当前角色、醉毒/模拟、隐藏保护、身份收件与延迟来源。
 
-`afterSeq` 只过滤输出日志；投影器仍可读完整日志重建公开生死，宿主也可以在提交边界维护公开生死表并通过 `options.publicAlive` 直接查表。封卷后可见性扩大，若沿用封卷前的游标，会遗漏此前被过滤的旧私密条目；客户端应保留旧条目、把送达位置归零后从 0 重拉，按 `seq` 去重补齐。
-
-### 2.6 网络同步：快照只报长度，日志按页拉
-
-对局日志不再随快照整份下发。`session.get` / `session.updated` 的 `game` 段只带一个必填标量 `logHead`：该查看者**已送达的可见日志条数**。客户端需要内容时发：
-
-```ts
-type SessionLogRequest = {
-  type: 'session.log';
-  payload: { roomId: string; afterOffset: number };
-};
-type LogView = { entries: GameLogEntry[]; head: number; hasMore: boolean };
-```
-
-- **页大小由服务端固定**（协议 `LOG_PAGE_SIZE = 500`），客户端只能给 `afterOffset`，不能指定 `limit`。
-- **`afterOffset` 是送达顺序数组里的位置下标（从 0 开始），不是 `seq`**。`logHead` 是条数，不是日志序号；判断有没有新日志永远用 `head > offset`。
-- **送达顺序不是 seq 顺序**。一次行动里可能先写下公开条目（seq 5，提交前对其他人不可见），随后送达私密 `learn`（seq 6，立即可见）。索引只按实际送达先后追加，因此页内 seq 可能倒序；客户端按 seq 归并去重。页内 seq 只要求唯一，不要求递增或小于 `head`。
-- 客户端下一页用 `afterOffset + entries.length`，直到 `hasMore === false`。
-
-`GameSession` 在内存里为每个查看者维护一条只追加的 seq 数组：
-
-| 流 | 内容 |
-|---|---|
-| `fullStream` | 说书人 / 全真相旁观者可见的全部条目（含临时 learn）；封卷后所有人共用 |
-| `publicStream` | 已提交的公开条目 |
-| `seatStreams[seat]` | 公开条目 + 该座位的私密条目 + 该座位收到的临时 learn |
-
-索引只在 `commitBaseline()` 更新；唯一的提前入口是临时 `learn` 送达。**不能挂到 `appendLogEntry` 上**——未提交的公开条目在投影里仍被扣住，提前进流会泄露当前行动结果。
-
-投影路径相应改为：`snapshot()` 用 `withLog: false` 直接投影 `baseline`，公开生死查 `commitBaseline()` 增量维护的 `publicAlive` 表（core 缺省时仍回退到按日志重放）；`cloneBaseline()` 只复制数组、共享不可变的日志条目。`logView()` 只切片并逐条复制当前页，返回 `head / hasMore`。
-
-拉取入口必须走 `loadSession`（鉴权 + 成员校验），非成员返回 `not-member`。`session.log` 在通信层绕过请求缓存（不生成指纹、不读写缓存、不触发缓存条数上限），但**不绕过鉴权和限流**，并始终返回完整响应信封。
-
-### 2.7 持久化与复盘
-
-- 追加发生在命令内部，随命令一起提交：`events/` 落地后，"追加日志条目"作为领域事件持久化（载荷即条目）；在那之前随命令提交的领域状态快照持久化（网络快照不携带日志内容）。
-- history 回放按事件流重建 `GameState.log`，`fog-of-war.ts` 复用同一个 `visibleLogEntries`；复盘视图 = 封卷语义，全员全见。
-- 对局结束后的"真相时间线"（Architecture.md 开放问题 7）仍归 history 事件流——真假信息的对照在证据链里，不在叙事日志里。
-
-### 2.8 模块落位
-
-```text
-packages/core/
-├─ src/
-│  ├─ log/                          # 新目录：对局行动日志
-│  │  ├─ log-entry.ts               # GameLogEntry / LogVisibility / LogSource
-│  │  ├─ game-log.ts                # GameLog 聚合 + appendLogEntry / sealLog
-│  │  └─ log-view.ts                # LogViewer + visibleLogEntries
-│  ├─ domain/json.ts                # JsonValue / LogData：日志载荷的 JSON 词汇
-│  ├─ domain/game-state.ts          # GameState 增 readonly log: GameLog
-│  ├─ plugin/plugin-context.ts      # PluginContext 增 log(payload, scope?)
-│  ├─ death/death-resolver.ts       # 阶段 3 落实死亡后追加 storyteller 条目
-│  └─ index.ts                      # 导出上述类型与函数
-```
-
-随 `day/` / `game-loop` / `events/` 落地再接线的点见 §2.3 表格。测试：`test/log-view.test.ts`（过滤矩阵：说书人 / 玩家 / 旁观者两态 / 封卷 / afterSeq）、`test/log-view` 外的追加单测（seq 单调、day/phase 快照）、`packages/room/test/game-log.test.ts`（临时 learn 先送达、提交后补公开条目、offset 分页、封卷重拉、公开生死增量、`not-member`）、death-resolver 测试补条目断言、night-test-kit 测试桩补 no-op `log`。
-
-### 2.9 开放问题
-
-1. **`ctx.choose` 是否自动记录**。倾向记录（行动者视角），但醉酒玩家"以为自己成功"的呈现细节需要跟夜晚命令落地一起拍板。
-2. **公开条目载荷键白名单**是否进契约校验（防插件把真相塞进公开条目）——先靠写侧纪律，出现第一例违规再上机制。
-3. **条目 type 的 UI 渲染目录**（protocol 层的枚举与前端渲染映射）随 `protocol/dto/game.ts` 落地时固化。
-4. **提名 / 投票条目粒度**——已拍板为**逐票公开**（Architecture.md §5「投票流程」：指针逐个计票、每票过账即公开），随 `day/voting.ts` 落地。
-
----
-
-## 3. 服务器运行日志
-
-### 3.1 定位与边界
-
-- 只服务于开发与运维：排障、审计运行行为、观察性能。**绝不进协议**，绝不进 `GameState`，也绝不进 history。
-- core 永不引入（工程约束 1：core 禁止 I/O）。各领域包**需要时**才在各自 `ports.ts` 声明一个最小 `Logger` 接口（结构化兼容，见 §3.2），缺省 no-op，由组合根绑定真实现——没有绑定时测试安静、包零依赖。
-- 运行日志**不知道游戏内容**：不记录真实角色、阵营、登记裁定内容、假信息内容、说书人决策载荷。运行日志永远不可能因为被截图、共享、被支持人员阅读而毁掉一局——这是"只有投影可以离开服务端"（ProjectStructure.md §15-4）在运维侧的延伸。
-
-### 3.2 结构与接口
-
-落位 `apps/server/src/observability/`（ProjectStructure.md §11 已规划）：
-
-```text
-apps/server/src/observability/
-├─ logger.ts          # pino 实例：环境分级、redaction、child 绑定
-└─ request-context.ts # AsyncLocalStorage：requestId / accountId / roomId / gameId 贯穿一次请求
-```
-
-技术选型：**pino**。结构化 JSON、性能好、redaction 内建，Fastify 生态原生集成；开发期配 `pino-pretty` 人类可读输出。
-
-组合根之外的包用端口注入：
-
-```ts
-// 例：packages/room/src/ports.ts —— 需要日志的包各自声明最小接口（结构化兼容 pino 适配器）
-export interface Logger {
-  child(bindings: Record<string, unknown>): Logger;
-  debug(message: string, fields?: Record<string, unknown>): void;
-  info(message: string, fields?: Record<string, unknown>): void;
-  warn(message: string, fields?: Record<string, unknown>): void;
-  error(message: string, fields?: Record<string, unknown>): void;
-}
-```
-
-`request-context.ts` 用 `AsyncLocalStorage` 保存 `{ requestId, accountId, roomId, gameId, decisionId }`，HTTP 中间件（`request-id.ts`）与房间命令队列写入，`logger.ts` 据此自动 child 绑定——一次请求 / 一条命令内的每行日志都自动带上关联 id，调用方不需要手工传。
-
-### 3.3 记录内容清单
-
-| 层 | 事件 | 级别 | 关键字段 |
-|---|---|---|---|
-| http | 请求完成 | info | method, path, status, durationMs, requestId |
-| http | 5xx / 未捕获异常 | error | + stack |
-| ws | 连接建立 / 断开 / 认证失败 / 断线恢复 | info / debug / warn | accountId, logHead / afterOffset |
-| application | 命令收到 → 完成 | info | roomId, gameId, commandType, durationMs |
-| application | 命令校验拒绝 | warn | 稳定错误码 |
-| application | 说书人决策挂起 / 恢复 | info | decisionId, decisionType, 等待时长（**不记载荷**） |
-| engine | `dispatch()` 抛错 | error | stack, gameId |
-| jobs | 房间回收 / 历史落盘 / 令牌清理 | debug / info | — |
-| infra | DB / Redis 连接、重连、池耗尽 | info / warn | — |
-| process | 启动（配置摘要，去密钥）/ 优雅退出 / unhandledRejection | info / fatal | — |
-
-原则：记**标识与结果**（id、类型、时长、错误码），不记**内容**（载荷、决策内容、游戏真相）。
-
-### 3.4 脱敏红线
-
-- **密码与令牌永不入日志**：pino `redact` 固化 `req.headers.authorization`、`*.password`、`*.token` 等路径，作为 `logger.ts` 的固定配置，不靠调用方自觉。
-- **游戏真相不入运行日志**：见 §3.1。要排查一局游戏的过程，用 history 包的领域事件流（有权限边界管着），不是翻服务器日志。
-- 说书人决策只记 `decisionId` + 类型 + 等待时长——决策内容（比如"登记 P5 为恶魔"）是真相。
-
-### 3.5 环境与输出
-
-- 开发环境：pretty 输出，级别 `debug`。
-- 生产环境：JSON lines 写 **stdout**（12-factor），由部署侧（容器 / systemd）收集与轮转；裸机部署兜底 `pino-roll` 按天轮转。级别经 `LOG_LEVEL` 环境变量调整。
-- 进程级兜底：`unhandledRejection` / `uncaughtException` → fatal 日志 + 优雅退出，交给部署侧重启。
-
-### 3.6 测试
-
-logger 是基础设施，测试保持轻量：redaction 规则单测（内存 stream 断言敏感字段被剔除）、`request-context` 传播单测、一条集成用例（跑一条命令，断言日志行携带 `gameId` 绑定）。
-
----
-
-## 4. 与既有文档的对应
-
-| 本文概念 | 落地位置 | 关联既有设计 |
-|---|---|---|
-| 对局行动日志状态 | `core/log/` → `GameState.log` | ProjectStructure.md §3（core 目录树） |
-| 插件写入面 | `PluginContext.log` | Architecture.md §3（插件上下文）、§7（可信角色、效果事务与状态通知） |
-| 引擎记录点 | 死亡管道阶段 3、`learn` 包装、白天总线、game-loop | Architecture.md §5/§6 |
-| 查看面 | `visibleLogEntries` + `core/view/projector.ts` | Architecture.md §8（信息隔离）、ProjectStructure.md §3 view 树 |
-| 封卷与复盘 | `GameLog.sealed` + `history/fog-of-war` | Architecture.md 开放问题 7 |
-| 运行日志 | `apps/server/src/observability/` | ProjectStructure.md §11 |
-| 网络日志分页 | `logHead` / `afterOffset` | `packages/room` 的 `GameSession.logView` 与 server 的 `session.log` |
-| core 本地过滤 | `afterSeq` | `packages/core/src/log/log-view.ts` |
-
-**刻意未包含**（不在本文落地）：`core/events/` 领域事件层本体；`day/` 白天总线与 `game-loop` 的公开条目接线；metrics / tracing（observability 其余两项）；前端日志视图组件（`apps/web features/game/components/event-log`）。
+room game-journal 测试覆盖提交/临时送达、权限、隐藏历史等价、epoch、数量/UTF-8 页面边界及进度。protocol journal-contract/version 测试保证同一 schema、严格请求及旧协议拒绝；server 真实 HTTP/WS 测试覆盖推送 head 后拉取实际回执。Web journal-rendering/categories/sync 与 remote-adapter 测试覆盖全部 24 种事件、14 种实际消息、固定分类、历史身份、0/false、权限清缓存、过期响应和重试。完整验收还包括各包 typecheck 与 Web 生产构建；具体命令和结果属于实施报告，不表示数据库恢复或浏览器视觉验收已经实现。

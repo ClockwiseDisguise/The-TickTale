@@ -11,8 +11,7 @@ import type { PublicClaimRequest } from '../day/public-claim.js';
 import { submitPublicClaim } from '../day/public-claim.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
-import type { LogData } from '../domain/json.js';
-import { appendLogEntry, sealLog } from '../log/game-log.js';
+import { recordGameEvent, revealJournal } from '../journal/index.js';
 import type { NightContextRequest } from '../night/night-pipeline.js';
 import { runNight } from '../night/night-pipeline.js';
 import { createNightScheduler } from '../night/night-scheduler.js';
@@ -180,7 +179,8 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     state.status = 'ended';
     state.verdict = verdict;
     announcePublicLifecycle();
-    sealLog(state.log);
+    recordGameEvent(state,{audience:{kind:'public'},event:{type:'game.ended',winner:verdict.winner,reason:verdict.reason}});
+    revealJournal(state.journal);
     gateway.close();
   };
 
@@ -229,7 +229,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     }
 
     transitionPhase(state, 'enterDay');
-    appendPublicEntry(state, 'dawn');
+    recordGameEvent(state,{audience:{kind:'public'},event:{type:'phase.changed',phase:state.phase,stage:'dawn'}});
     announcePublicLifecycle();
     await bus.emit({ type: 'dawn' });
     return result(checkpoints);
@@ -280,7 +280,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     assertCanEnterNight(state);
 
     transitionPhase(state, 'enterNight');
-    appendPublicEntry(state, 'dusk');
+    recordGameEvent(state,{audience:{kind:'public'},event:{type:'phase.changed',phase:state.phase,stage:'dusk'}});
     await runNightInternal();
     return result();
   };
@@ -360,18 +360,18 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
    */
   function announcePublicLifecycle(): void {
     const publiclyAlive = new Set(state.players.map((player) => player.seat));
-    for (const entry of state.log.entries) {
-      if (entry.visibility.scope !== 'public') {
+    for (const entry of state.journal.entries) {
+      if (entry.audience.kind !== 'public') {
         continue;
       }
-      if (entry.type !== 'deathAnnounced' && entry.type !== 'revivalAnnounced') {
+      if (entry.event.type !== 'life.announced') {
         continue;
       }
-      const seat = entry.data.seat;
+      const seat = entry.event.seat;
       if (typeof seat !== 'number') {
         continue;
       }
-      if (entry.type === 'deathAnnounced') {
+      if (!entry.event.alive) {
         publiclyAlive.delete(seat);
       } else {
         publiclyAlive.add(seat);
@@ -380,9 +380,9 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
 
     for (const player of state.players) {
       if (!player.alive && publiclyAlive.has(player.seat)) {
-        appendPublicEntry(state, 'deathAnnounced', { seat: player.seat });
+        recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',seat:player.seat,alive:false}});
       } else if (player.alive && !publiclyAlive.has(player.seat)) {
-        appendPublicEntry(state, 'revivalAnnounced', { seat: player.seat });
+        recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',seat:player.seat,alive:true}});
       }
     }
   }
@@ -399,17 +399,4 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     storytellerKill,
     forceEnd,
   };
-}
-
-function appendPublicEntry(
-  state: GameState,
-  type: string,
-  data: LogData = {},
-): void {
-  appendLogEntry(state, {
-    source: { actor: 'engine' },
-    visibility: { scope: 'public' },
-    type,
-    data,
-  });
 }

@@ -19,17 +19,7 @@ describe('revival', () => {
 
     expect(state.players[0]!.alive).toBe(true);
     expect(state.players[0]!.votes).toBe(UNLIMITED_VOTES);
-    expect(state.log.entries).toEqual([
-      {
-        seq: 1,
-        day: 2,
-        phase: 'night',
-        visibility: { scope: 'storyteller' },
-        source: { actor: 'engine' },
-        type: 'revival',
-        data: { seat: 1 },
-      },
-    ]);
+    expect(state.journal.entries).toMatchObject([{seq:1,day:2,phase:'night',audience:{kind:'truth'},event:{type:'life.changed',seat:1,alive:true}}]);
   });
 
   it('treats a revival on a living player as a no-op: no log, no callback', async () => {
@@ -43,7 +33,7 @@ describe('revival', () => {
     await actions.revive(ref(1, false));
 
     expect(state.players[0]!.alive).toBe(true);
-    expect(state.log.entries).toEqual([]);
+    expect(state.journal.entries).toEqual([]);
     expect(revived).toEqual([]);
   });
 
@@ -53,7 +43,7 @@ describe('revival', () => {
     await createRevivalActions(state).revive(ref(1, true));
 
     expect(state.players[0]!.alive).toBe(true);
-    expect(state.log.entries).toHaveLength(1);
+    expect(state.journal.entries).toHaveLength(1);
   });
 
   it('throws RevivalError for a seat no player occupies', async () => {
@@ -75,7 +65,7 @@ describe('revival', () => {
     await actions.revive(ref(1, false));
 
     expect(revived).toEqual([1]);
-    expect(state.log.entries).toHaveLength(1);
+    expect(state.journal.entries).toHaveLength(1);
   });
 
   it('lets a revived player die again, re-granting the dead-man vote', () => {

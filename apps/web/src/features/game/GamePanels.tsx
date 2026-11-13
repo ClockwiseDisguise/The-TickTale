@@ -8,7 +8,9 @@ import { EmptyState, Field } from '../../shared/ui';
 import { CATEGORY_NAMES, SCRIPTS, roleById, scriptById } from './catalog';
 
 
-import type { Faction, GameLog, RoomSnapshot } from './model';
+import type { Faction, RoomSnapshot, Seat } from './model';
+import type { JournalEntry } from '@ticktale/core';
+import { JOURNAL_CATEGORIES, JOURNAL_CATEGORY_NAMES, JOURNAL_EVENT_NAMES, journalAudience, journalPhase, personalJournalEntries, renderJournalEntry } from './journalRendering';
 import { isStoryteller, remoteWriteBlocked } from './model';
 import { ActionCard } from './ActionCard';
 import { NightQueue } from './night/NightQueue';
@@ -98,17 +100,18 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     <section className="game-section"><h3>技能操作</h3>{snapshot.phase === 'night' ? action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} /> : <div className="game-waiting"><Moon size={29} /><p>夜深了，请等待…</p><small>轮到你时，技能操作会在这里开启。</small></div> : <p className="muted">{snapshot.phase === 'finished' ? '本局已结束，技能操作已冻结。' : '夜晚技能将在轮到你的行动时开启。'}</p>}
     </section>
     <ReceivedNightInformation information={snapshot.nightInformation ?? []} seats={snapshot.seats} />
-    <section className="game-section"><h3>能力日志</h3><LogList logs={snapshot.ownLogs} /></section>
+    <section className="game-section"><h3>能力日志</h3><JournalList entries={personalJournalEntries(snapshot.journal, snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number)} seats={snapshot.seats} /></section>
   </div>;
 }
 
-export function LogList({ logs }: { logs: GameLog[] }) {
-  if (!logs.length) return <p className="empty-log">暂无记录</p>;
-  return <ol className="game-timeline">{logs.map(log => <li key={log.id}><span className="timeline-dot" /><div><span className="log-meta"><b>{log.type}</b>{log.phase}</span><p>{log.text}</p></div></li>)}</ol>;
+export function JournalList({ entries, seats }: { entries: JournalEntry[]; seats: Seat[] }) {
+  if (!entries.length) return <p className="empty-log">暂无记录</p>;
+  const name = (number: number) => `${number}号${seats.find(seat => seat.number === number)?.name ? ` ${seats.find(seat => seat.number === number)!.name}` : ''}`;
+  return <ol className="game-timeline">{entries.map(entry => <li key={entry.id}><span className="timeline-dot" /><div><span className="log-meta"><b>{JOURNAL_EVENT_NAMES[entry.event.type]}</b><span>{journalPhase(entry)}</span><span>{JOURNAL_CATEGORY_NAMES[entry.category]}</span><span>{journalAudience(entry)}</span>{entry.actionId && <span>行动 {entry.actionId}</span>}</span><p>{renderJournalEntry(entry, name)}</p></div></li>)}</ol>;
 }
 export function LogsPanel({ snapshot }: { snapshot: RoomSnapshot }) {
-  const [filter, setFilter] = useState('all'); const types = [...new Set(snapshot.logs.map(item => item.type))];
-  return <div className="game-panel-body"><p className="muted">{isStoryteller(snapshot) ? '包含公开事件、所有能力细节及状态变化。' : '仅显示公开事件与你自己的能力信息。'}</p><div className="log-filters"><button className={filter === 'all' ? 'is-active' : ''} onClick={() => setFilter('all')}>全部</button>{types.map(type => <button key={type} className={filter === type ? 'is-active' : ''} onClick={() => setFilter(type)}>{type}</button>)}</div><LogList logs={snapshot.logs.filter(log => filter === 'all' || log.type === filter)} /></div>;
+  const [filter, setFilter] = useState('all');
+  return <div className="game-panel-body"><p className="muted">{snapshot.phase === 'finished' ? '对局已结束，按服务器授权展示完整历史。' : isStoryteller(snapshot) ? '包含公开事件、所有能力细节及状态变化。' : '仅显示服务器授权的公开事件与私人记录。'}</p><div className="log-filters"><button className={filter === 'all' ? 'is-active' : ''} onClick={() => setFilter('all')}>全部</button>{JOURNAL_CATEGORIES.map(category => <button key={category} className={filter === category ? 'is-active' : ''} onClick={() => setFilter(category)}>{JOURNAL_CATEGORY_NAMES[category]}</button>)}</div><JournalList entries={snapshot.journal.filter(entry => filter === 'all' || entry.category === filter)} seats={snapshot.seats} /></div>;
 }
 
 export function ChatPanel(_props: PanelProps) {
@@ -125,7 +128,7 @@ export function DecisionsPanel(props: PanelProps & { confirm: AskConfirm }) {
   const action = snapshot.queue.find(item => ['active', 'delegated'].includes(item.status));
   return <div className="game-panel-body game-stack">
     {snapshot.phase === 'setup' && (action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /> : snapshot.rolesDealt ? <FirstNightControl snapshot={snapshot} send={send} /> : <EmptyState title="暂无待决策行动" description="分发角色并进入首夜后，行动队列和决策卡片会出现在这里。" icon={<Moon size={30} />} />)}
-    {snapshot.phase === 'night' && <><NightQueue snapshot={snapshot} />{action ? <><ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /></> : <section className="dawn-review"><Sun size={30} /><h3>黎明结算</h3><p>夜晚队列已完成。审核死亡、复活与状态变化后，迎接白天。</p><LogList logs={snapshot.logs.filter(log => log.phase === `第 ${snapshot.round} 夜` && ['死亡', '复活', '裁定', '状态'].includes(log.type))} /><button className="button button--primary button--wide" disabled={remoteWriteBlocked(snapshot)} onClick={() => confirm('确认黎明结算', '公开本夜死亡与复活结果，并进入白天。', () => send({ type: 'dawn' }))}>确认结算，进入白天</button></section>}</>}
+    {snapshot.phase === 'night' && <><NightQueue snapshot={snapshot} />{action ? <><ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /></> : <section className="dawn-review"><Sun size={30} /><h3>黎明结算</h3><p>夜晚队列已完成。审核死亡、复活与状态变化后，迎接白天。</p><JournalList entries={snapshot.journal.filter(entry => entry.phase === 'night' && entry.day + 1 === snapshot.round && (entry.category === 'state' || entry.category === 'ruling' || entry.event.type === 'death.resolved'))} seats={snapshot.seats} /><button className="button button--primary button--wide" disabled={remoteWriteBlocked(snapshot)} onClick={() => confirm('确认黎明结算', '公开本夜死亡与复活结果，并进入白天。', () => send({ type: 'dawn' }))}>确认结算，进入白天</button></section>}</>}
     {snapshot.phase === 'day' && <><VotingPanel {...props} /></>}
     {(snapshot.phase === 'night' || snapshot.phase === 'day') && <details className="game-section"><summary>说书人裁定死亡</summary><p className="muted">由服务器处理死亡与角色效果。</p>{snapshot.seats.filter(seat => seat.playerId && seat.alive).map(seat => <button key={seat.id} className="button button--danger" disabled={remoteWriteBlocked(snapshot)} onClick={() => confirm('裁定死亡', `确认裁定 ${seat.name} 死亡？`, () => send({ type: 'storytellerKill', id: seat.id }))}>{seat.number}号 · {seat.name}</button>)}</details>}
     {snapshot.storytellerControl && <section className="game-section"><h3>说书人控制</h3><p>{snapshot.storytellerControl.mode === 'automated' ? '自动处理' : '人工处理'} · {snapshot.storytellerControl.status}</p><button className="button button--secondary" disabled={remoteWriteBlocked(snapshot) || (!snapshot.storytellerControl.available && snapshot.storytellerControl.mode === 'human')} onClick={() => send({ type: 'control', yes: snapshot.storytellerControl?.mode !== 'automated' })}>{snapshot.storytellerControl.mode === 'automated' ? '切换人工处理' : '切换自动处理'}</button></section>}
@@ -134,5 +137,5 @@ export function DecisionsPanel(props: PanelProps & { confirm: AskConfirm }) {
 }
 
 export function SettlementPanel({ snapshot, leave }: { snapshot: RoomSnapshot; send: SendCommand; confirm: AskConfirm; leave(): void }) {
-  return <div className="game-panel-body game-stack"><div className={`settlement-heading settlement-heading--${snapshot.winner}`}><Trophy size={44} strokeWidth={1} /><h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜</h2><p>{snapshot.winnerReason}</p></div><div className="settlement-stats"><span>剧本<strong>{snapshot.script?.name}</strong></span><span>回合<strong>{snapshot.round} 夜</strong></span></div><p className="muted">真实角色已在座位圆环揭示。日志按服务器授权显示。</p><button className="button button--secondary" onClick={leave}>返回大厅</button><section className="game-section"><h3>关键事件</h3><LogList logs={snapshot.logs.filter(log => log.public)} /></section></div>;
+  return <div className="game-panel-body game-stack"><div className={`settlement-heading settlement-heading--${snapshot.winner}`}><Trophy size={44} strokeWidth={1} /><h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜</h2><p>{snapshot.winnerReason}</p></div><div className="settlement-stats"><span>剧本<strong>{snapshot.script?.name}</strong></span><span>回合<strong>{snapshot.round} 夜</strong></span></div><p className="muted">真实角色已在座位圆环揭示。日志按服务器授权显示。</p><button className="button button--secondary" onClick={leave}>返回大厅</button><section className="game-section"><h3>关键事件</h3><JournalList entries={snapshot.journal.filter(entry => entry.audience.kind === 'public')} seats={snapshot.seats} /></section></div>;
 }

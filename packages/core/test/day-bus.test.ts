@@ -43,9 +43,6 @@ function dayHarness(state: GameState, plugins: readonly CharacterPlugin[]): DayH
       choose: {} as ChooseContext,
       night: {} as NightControl,
       setup: { choices: {} },
-      tell: async () => {},
-      learn: async () => {},
-      log: async () => {},
       kill: async () => {
         throw new Error('kill is not wired in the day test kit');
       },
@@ -66,6 +63,14 @@ function nominate(nominator: number, nominee: number) {
 }
 
 describe('day bus', () => {
+  it('records settled survival and vote threshold for accurate public logs', async () => {
+    const state = testState('day', 1, [testPlayer(1)]);
+    const { bus } = dayHarness(state, []);
+    await bus.emit({ type: 'execution', player: { seat: 1, alive: true } }, {executionDied:false});
+    await bus.emit({ type: 'voteResult', nominator: { seat: 1, alive: true }, nominee: { seat: 1, alive: true }, ballots: [], votes: 0, threshold: 1, result: 'rejected', tied: false, invalidated: false });
+    expect(state.journal.entries[0]?.event).toMatchObject({ seat: 1, died: false });
+    expect(state.journal.entries[1]?.event).toMatchObject({ threshold: 1 });
+  });
   it('dispatches a nomination in seat order with per-owner contexts', async () => {
     const seen: Array<{ seat: number; role: string; event: unknown }> = [];
     const chaste = plugin('chaste', {
@@ -117,17 +122,7 @@ describe('day bus', () => {
     await bus.emit({ type: 'publicClaim', player: { seat: 1, alive: true }, claim });
 
     expect(received).toEqual([claim]);
-    expect(state.log.entries).toEqual([
-      {
-        seq: 1,
-        day: 2,
-        phase: 'day',
-        visibility: { scope: 'public' },
-        source: { actor: 'engine' },
-        type: 'publicClaim',
-        data: { seat: 1, claim },
-      },
-    ]);
+    expect(state.journal.entries).toMatchObject([{seq:1,day:2,phase:'day',audience:{kind:'public'},event:{type:'public.claim',seat:1,claim:{type:'roleGuess',guesses:[{target:{seat:2},role:'imp'}]}}}]);
   });
 
   it('writes public entries for nominations and executions without settling the death', async () => {
@@ -135,11 +130,11 @@ describe('day bus', () => {
     const { bus } = dayHarness(state, [plugin('chaste', { onNomination: async () => {} })]);
 
     await bus.emit(nominate(2, 1));
-    await bus.emit({ type: 'execution', player: { seat: 1, alive: true } });
+    await bus.emit({ type: 'execution', player: { seat: 1, alive: true } }, {executionDied:false});
 
-    expect(state.log.entries.map((entry) => [entry.type, entry.data])).toEqual([
-      ['nomination', { nominator: 2, nominee: 1 }],
-      ['execution', { seat: 1 }],
+    expect(state.journal.entries.map((entry) => [entry.event.type, entry.event])).toEqual([
+      ['nomination.made', { type:'nomination.made', nominator: 2, nominee: 1 }],
+      ['execution.resolved', { type:'execution.resolved',seat: 1,died:false }],
     ]);
     // 总线只分发、不裁断：处决结算是命令层的事，这里没人死。
     expect(state.players[0]!.alive).toBe(true);
@@ -169,7 +164,7 @@ describe('day bus', () => {
       { hook: 'dusk', event: { type: 'dusk' } },
     ]);
     // 昼夜切换不落条目：那是阶段状态机（game-loop）的记录点。
-    expect(state.log.entries).toEqual([]);
+    expect(state.journal.entries).toEqual([]);
   });
 
   it('snapshots the audience: a member killed mid-dispatch still hears the event', async () => {
@@ -242,7 +237,7 @@ describe('day bus', () => {
     expect(result).toEqual({ immediateExecution: { seat: 1, alive: true } });
     // 中断之后不再询问后续座位；提名条目仍然先落账。
     expect(heard).toEqual([]);
-    expect(state.log.entries.map((entry) => entry.type)).toEqual(['nomination']);
+    expect(state.journal.entries.map((entry) => entry.event.type)).toEqual(['nomination.made']);
   });
 
   it('trusts an immediate execution from an impaired owner without host suppression', async () => {

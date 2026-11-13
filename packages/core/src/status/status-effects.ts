@@ -8,6 +8,7 @@ export type EffectId = Brand<string, 'EffectId'>;
 export type AbilityInstanceId = Brand<string, 'AbilityInstanceId'>;
 
 export interface AbilityIdentity {
+  readonly originActionId?: string;
   readonly instanceId: AbilityInstanceId;
   readonly seat: number;
   readonly role: RoleId;

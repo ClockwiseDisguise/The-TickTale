@@ -1,7 +1,7 @@
 import type { GameId } from './ids.js';
 import type { Phase } from './phase.js';
 import type { Player } from './player.js';
-import type { GameLog } from '../log/game-log.js';
+import type { GameJournal } from '../journal/index.js';
 import type { GameVerdict } from '../plugin/hooks.js';
 import type { SetupChoices } from '../rules/game-setup.js';
 
@@ -126,10 +126,10 @@ export interface GameState {
   /**
    * 对局行动日志（Logging.md §2）：游戏里"谁做了什么、谁得知了什么"的
    * 叙事，由引擎与角色插件主动写入，按查看者裁剪后才经投影离开服务端。
-   * 追加是唯一合法写法（`appendLogEntry` 唯一入口）；对局结束封卷
-   * （`sealLog`）后对一切查看者放行全部条目。
+   * 追加是唯一合法写法（`recordGameEvent` 唯一入口）；对局结束封卷
+   * （`revealJournal`）后对一切查看者放行全部条目。
    */
-  readonly log: GameLog;
+  readonly journal: GameJournal;
 }
 
 /** 还活着、还能行动的玩家（就是 Architecture.md §4 里的 `state.alivePlayers`）。 */

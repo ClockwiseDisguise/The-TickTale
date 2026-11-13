@@ -23,13 +23,7 @@ export type {
   NominationRecord,
 } from './domain/game-state.js';
 export { alivePlayers, findPlayer, isFirstNight } from './domain/game-state.js';
-export type { JsonObject, JsonValue, LogData } from './domain/json.js';
-export { LOG_TYPE_PATTERN } from './log/log-entry.js';
-export type { GameLogEntry, LogSource, LogVisibility } from './log/log-entry.js';
-export type { GameLog, LogEntryInput } from './log/game-log.js';
-export { appendLogEntry, LogEntryError, sealLog } from './log/game-log.js';
-export type { LogViewer, VisibleLogOptions } from './log/log-view.js';
-export { visibleLogEntries } from './log/log-view.js';
+export type { JsonObject, JsonValue } from './domain/json.js';
 export type {
   GameViewFields,
   PublicDayView,
@@ -47,7 +41,7 @@ export type {
 } from './view/storyteller-view.js';
 export type { GameProjectionOptions, GameView, GameViewer } from './view/projector.js';
 export {
-  copyLogEntry, GameProjectionError, projectGameView, resolveLogViewer,
+  GameProjectionError, projectGameView,
 } from './view/projector.js';
 export type { Malady, PlayerStatus, StatusState } from './domain/status.js';
 export { hasAnyMalady, hasMalady, statusOf } from './domain/status.js';
@@ -186,7 +180,7 @@ export type {
   DecisionRequest,
   PendingDecision,
 } from './ports/decision-gateway.js';
-export { createDecisionGateway, DecisionGatewayError } from './ports/decision-gateway.js';
+export { createDecisionGateway, DecisionGatewayError, DecisionAbandonedError } from './ports/decision-gateway.js';
 
 export type { DeepReadonly, PluginState } from './plugin/plugin-state.js';
 export type {
@@ -195,12 +189,12 @@ export type {
   ChoosePlayersOptions,
   ChooseRoleOptions,
   KillOptions,
-  LearnQuery,
   PluginContext,
+  ActionContext,
+  ActionResolution,
+  ActionRule,
   PluginPlayer,
   PluginAbility,
-  PluginLogPayload,
-  PluginLogScope,
   SelfPlayerRef,
 } from './plugin/plugin-context.js';
 export type {
@@ -330,8 +324,10 @@ export type {
 } from './engine/game-loop.js';
 export { createGameEngine, GameEngineError } from './engine/game-engine.js';
 export type {
-  CommandLogRange,
+  CommandJournalRange,
   CommandResult,
   GameEngine,
   GameEngineDeps,
 } from './engine/game-engine.js';
+
+export * from './journal/index.js';

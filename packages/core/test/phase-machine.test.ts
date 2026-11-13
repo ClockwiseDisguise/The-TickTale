@@ -1,3 +1,4 @@
+import {recordGameEvent} from '../src/journal/index.js';
 import { describe, expect, it } from 'vitest';
 import {
   assertCanEnterDay,
@@ -151,15 +152,7 @@ describe('phase machine', () => {
 
   it('leaves players, setup, game status and the log alone', () => {
     const state = testState('night', 0, [testPlayer(1), testPlayer(2)]);
-    state.log.entries.push({
-      seq: 1,
-      day: 0,
-      phase: 'night',
-      visibility: { scope: 'public' },
-      source: { actor: 'engine' },
-      type: 'setup',
-      data: {},
-    });
+    recordGameEvent(state,{audience:{kind:'public'},event:{type:'game.started'}});
 
     enterDayPhase(state);
 
@@ -167,6 +160,6 @@ describe('phase machine', () => {
     expect(state.setup).toEqual({ spectatorVisibility: 'public' });
     expect(state.status).toBe('running');
     expect(state.verdict).toBeNull();
-    expect(state.log.entries).toHaveLength(1);
+    expect(state.journal.entries).toHaveLength(1);
   });
 });

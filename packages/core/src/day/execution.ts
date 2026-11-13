@@ -3,7 +3,7 @@ import type { DeathOutcome } from '../death/death-outcome.js';
 import type { DeathResolver } from '../death/death-resolver.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
-import { appendLogEntry } from '../log/game-log.js';
+import { recordGameEvent } from '../journal/index.js';
 import type { DayBus } from './day-bus.js';
 
 /** 待处决座位在状态里找不到人时抛出。 */
@@ -98,15 +98,10 @@ export async function executeSeat(
   await deps.bus.emit({
     type: 'execution',
     player: { seat: after.seat, alive: after.alive },
-  });
+  }, {executionDied: outcome.actuallyDied.some(death => death.seat === seat)});
 
   for (const death of outcome.actuallyDied) {
-    appendLogEntry(state, {
-      source: { actor: 'engine' },
-      visibility: { scope: 'public' },
-      type: 'deathAnnounced',
-      data: { seat: death.seat },
-    });
+    recordGameEvent(state, { audience: {kind:'public'}, event: {type:'life.announced',seat:death.seat,alive:false} });
   }
 
   return {

@@ -1,3 +1,4 @@
+import {recordGameEvent} from '../journal/index.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
@@ -16,6 +17,7 @@ export class StatusRegistrationError extends Error {
 }
 
 export interface StatusRegistrationResolverDeps {
+  readonly getActionId?: () => string | undefined;
   readonly registry: CharacterRegistry;
   /**
    * 为被查玩家建出他自己的上下文，交给 `onStatusRegistration` 应答者用。
@@ -35,6 +37,7 @@ export function createStatusRegistrationResolver(
   state: GameState,
   deps: StatusRegistrationResolverDeps,
 ): StatusRegistrationResolver {
+  const recorded=new Map<string,string>();
   return async (target, askerSeat = null) => {
     const player = findOccupied(state, target);
     const truth = statusOf(player);
@@ -44,7 +47,15 @@ export function createStatusRegistrationResolver(
     }
 
     const context = await deps.buildContext(player);
-    return respond(context, { askerSeat, truth });
+    const answer=await respond(context, { askerSeat, truth });
+    const key=`${askerSeat}:${target.seat}`;
+    const signature=JSON.stringify([truth,answer]);
+    if (JSON.stringify(truth)!==JSON.stringify(answer) && recorded.get(key)!==signature) {
+      const actionId = deps.getActionId?.();
+      recordGameEvent(state,{...(actionId ? {actionId} : {}),audience:{kind:'truth'},event:{type:'registration.resolved',seat:target.seat,askerSeat,reading:'status',before:truth,after:answer}});
+      recorded.set(key,signature);
+    }
+    return answer;
   };
 }
 

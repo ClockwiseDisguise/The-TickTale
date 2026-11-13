@@ -1,7 +1,7 @@
 import { effectStatus } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
-import { appendLogEntry, nominate, projectGameView, resolveLogViewer, sealLog, settleExecution } from '../src/index.js';
-import type { GameViewer, LogData } from '../src/index.js';
+import { recordGameEvent, nominate, projectGameView, resolveJournalViewer, revealJournal, settleExecution } from '../src/index.js';
+import type { GameViewer } from '../src/index.js';
 import { makeDayKit, waitForDecisions } from './day-test-kit.js';
 import { testPlayer, testState } from './night-test-kit.js';
 
@@ -18,26 +18,11 @@ function projectionState() {
     testPlayer(2, { role: 'soldier', alive: false, votes: 0 }),
   ]);
   state.dayState.nominations.push({ nominator: 1, nominee: 2, votes: 1, result: 'rejected' });
-  appendLogEntry(state, {
-    source: { actor: 'engine' }, visibility: { scope: 'public' },
-    type: 'deathAnnounced', data: { seat: 2 },
-  });
-  appendLogEntry(state, {
-    source: { actor: 'engine' }, visibility: { scope: 'player', seat: 1 },
-    type: 'learn', data: { info: { type: 'count', value: 2 } },
-  });
-  appendLogEntry(state, {
-    source: { actor: 'engine' }, visibility: { scope: 'player', seat: 2 },
-    type: 'learn', data: { info: { type: 'role', role: 'soldier' } },
-  });
-  appendLogEntry(state, {
-    source: { actor: 'engine' }, visibility: { scope: 'storyteller' },
-    type: 'death', data: { seat: 3, tags: ['demon-ability'] },
-  });
-  appendLogEntry(state, {
-    source: { actor: 'plugin', seat: 1 }, visibility: { scope: 'public' },
-    type: 'publicClaim', data: { seat: 1, claim: '我是洗衣妇' },
-  });
+  recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',seat:2,alive:false}});
+  recordGameEvent(state,{audience:{kind:'seat',seat:1},event:{type:'information.received',recipientSeat:1,channel:'ability',actualMessage:{type:'evilNeighborCount',count:2}}});
+  recordGameEvent(state,{audience:{kind:'seat',seat:2},event:{type:'information.received',recipientSeat:2,channel:'ability',actualMessage:{type:'evilNeighborCount',count:2}}});
+  recordGameEvent(state,{audience:{kind:'truth'},event:{type:'life.changed',seat:3,alive:false}});
+  recordGameEvent(state,{audience:{kind:'public'},event:{type:'public.claim',seat:1,claim:{type:'statement',text:'test claim'}}});
   return state;
 }
 
@@ -48,7 +33,7 @@ describe('projectGameView', () => {
     expect(view.players).toEqual([
       { seat: 1, alive: true }, { seat: 2, alive: false }, { seat: 3, alive: true },
     ]);
-    expect(view.log.map((entry) => entry.seq)).toEqual([1, 5]);
+    expect(view.journal.map((entry) => entry.seq)).toEqual([1, 2]);
     expect(view).not.toHaveProperty('self');
     expect(JSON.stringify(view)).not.toContain('imp');
     expect(JSON.stringify(view)).not.toContain('drunk');
@@ -64,7 +49,7 @@ describe('projectGameView', () => {
     expect(view.kind).toBe('player');
     if (view.kind !== 'player') throw new Error('expected player view');
     expect(view.self).toEqual({ seat: 1, identity: { role: 'washerwoman', alignment: 'good' } });
-    expect(view.log.map((entry) => entry.seq)).toEqual([1, 2, 5]);
+    expect(view.journal.map((entry) => entry.seq)).toEqual([1, 2, 3]);
     expect(JSON.stringify(view)).not.toContain('drunk');
     expect(JSON.stringify(view)).not.toContain('soldier');
   });
@@ -85,7 +70,7 @@ describe('projectGameView', () => {
       { seat: 2, alive: false, role: 'soldier', alignment: 'good', votes: 0, status: { drunk: false, poisoned: false } },
       { seat: 3, alive: false, role: 'imp', alignment: 'evil', votes: 1, status: { drunk: false, poisoned: true } },
     ]);
-    expect(view.log.map((entry) => entry.seq)).toEqual([1, 2, 3, 4, 5]);
+    expect(view.journal.map((entry) => entry.seq)).toEqual([1, 2, 3, 4, 5]);
     expect(JSON.parse(JSON.stringify(view)).players[0].votes).toBe('unlimited');
   });
 
@@ -102,43 +87,30 @@ describe('projectGameView', () => {
     const viewer = { kind: 'spectator' as const, fullTruth: true };
     const view = projectGameView(projectionState(), viewer);
     expect(view.kind).toBe('public');
-    expect(view.log.map((entry) => entry.seq)).toEqual([1, 5]);
+    expect(view.journal.map((entry) => entry.seq)).toEqual([1, 2]);
   });
 
   it('updates public life only on a public announcement, including revival and repeat deaths', () => {
     const state = projectionState();
     // 真实复活及其私密日志都不能提前恢复桌面上的存活标记。
     state.players[2]!.alive = true;
-    appendLogEntry(state, {
-      source: { actor: 'engine' }, visibility: { scope: 'storyteller' },
-      type: 'revival', data: { seat: 2 },
-    });
+    recordGameEvent(state,{audience:{kind:'truth'},event:{type:'life.changed',seat:2,alive:true}});
     expect(projectGameView(state, { kind: 'spectator' }).players[1]!.alive).toBe(false);
-    appendLogEntry(state, {
-      source: { actor: 'engine' }, visibility: { scope: 'public' },
-      type: 'revivalAnnounced', data: { seat: 2 },
-    });
+    recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',seat:2,alive:true}});
     expect(projectGameView(state, { kind: 'spectator' }).players[1]!.alive).toBe(true);
-    appendLogEntry(state, {
-      source: { actor: 'engine' }, visibility: { scope: 'public' },
-      type: 'deathAnnounced', data: { seat: 2 },
-    });
+    recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',seat:2,alive:false}});
     expect(projectGameView(state, { kind: 'spectator' }).players[1]!.alive).toBe(false);
   });
 
-  it('ignores non-public announcements even when addressed to the player', () => {
-    const state = projectionState();
-    appendLogEntry(state, {
-      source: { actor: 'engine' }, visibility: { scope: 'player', seat: 3 },
-      type: 'deathAnnounced', data: { seat: 3 },
-    });
-    const view = projectGameView(state, { kind: 'player', seat: 3 });
-    expect(view.players[2]!.alive).toBe(true);
+  it('rejects private audiences on public announcements before append',()=>{
+    const state=projectionState();
+    expect(()=>recordGameEvent(state,{audience:{kind:'seat',seat:3},event:{type:'life.announced',seat:3,alive:false}})).toThrow();
+    expect(projectGameView(state,{kind:'player',seat:3}).players[2]!.alive).toBe(true);
   });
 
   it('applies afterSeq to logs without losing earlier public life announcements', () => {
-    const view = projectGameView(projectionState(), { kind: 'player', seat: 1 }, { afterSeq: 3 });
-    expect(view.log.map((entry) => entry.seq)).toEqual([5]);
+    const view = projectGameView(projectionState(), { kind: 'player', seat: 1 }, { afterSeq: 2 });
+    expect(view.journal.map((entry) => entry.seq)).toEqual([3]);
     expect(view.players[1]).toEqual({ seat: 2, alive: false });
   });
 
@@ -173,8 +145,8 @@ describe('projectGameView', () => {
     const after = projectGameView(state, { kind: 'spectator' });
     expect(after.players[1]).toEqual({ seat: 2, alive: false });
     expect(after.dayState.pendingExecution).toBeNull();
-    expect(after.log.map((entry) => entry.type)).toEqual([
-      'nomination', 'vote', 'vote', 'vote', 'voteResult', 'execution', 'deathAnnounced',
+    expect(after.journal.map((entry) => entry.event.type)).toEqual([
+      'nomination.made', 'vote.cast', 'vote.cast', 'vote.cast', 'vote.settled', 'execution.resolved', 'life.announced',
     ]);
     expect(before.players[1]).toEqual({ seat: 2, alive: true });
     expect(before.dayState.pendingExecution).toBe(2);
@@ -182,24 +154,24 @@ describe('projectGameView', () => {
 
   it('releases sealed logs without granting storyteller fields to a public spectator', () => {
     const state = projectionState();
-    sealLog(state.log);
+    revealJournal(state.journal);
     const view = projectGameView(state, { kind: 'spectator' });
     expect(view.kind).toBe('public');
-    expect(view.log.map((entry) => entry.seq)).toEqual([1, 2, 3, 4, 5]);
+    expect(view.journal.map((entry) => entry.seq)).toEqual([1, 2, 3, 4, 5]);
     expect(view.players[2]).toEqual({ seat: 3, alive: true });
-    expect(projectGameView(state, { kind: 'spectator' }, { afterSeq: 3 }).log.map((entry) => entry.seq)).toEqual([4, 5]);
+    expect(projectGameView(state, { kind: 'spectator' }, { afterSeq: 3 }).journal.map((entry) => entry.seq)).toEqual([4, 5]);
   });
 
   it('supports an empty public snapshot', () => {
     const view = projectGameView(testState('night', 0), { kind: 'spectator' });
     expect(view.players).toEqual([]);
-    expect(view.log).toEqual([]);
+    expect(view.journal).toEqual([]);
     expect(view.verdict).toBeNull();
   });
 
-  it('skips log projection with withLog false while keeping the rest of the view', () => {
-    const view = projectGameView(projectionState(), { kind: 'spectator' }, { withLog: false });
-    expect(view.log).toEqual([]);
+  it('skips log projection with withJournal false while keeping the rest of the view', () => {
+    const view = projectGameView(projectionState(), { kind: 'spectator' }, { withJournal: false });
+    expect(view.journal).toEqual([]);
     expect(view.players).toEqual([
       { seat: 1, alive: true }, { seat: 2, alive: false }, { seat: 3, alive: true },
     ]);
@@ -208,7 +180,7 @@ describe('projectGameView', () => {
 
   it('uses the supplied publicAlive table instead of replaying announcements', () => {
     const publicAlive = new Map([[1, false], [2, true], [3, true]]);
-    const view = projectGameView(projectionState(), { kind: 'spectator' }, { publicAlive, withLog: false });
+    const view = projectGameView(projectionState(), { kind: 'spectator' }, { publicAlive, withJournal: false });
     expect(view.players).toEqual([
       { seat: 1, alive: false }, { seat: 2, alive: true }, { seat: 3, alive: true },
     ]);
@@ -216,7 +188,7 @@ describe('projectGameView', () => {
 
   it('treats seats missing from publicAlive as alive', () => {
     const view = projectGameView(projectionState(), { kind: 'player', seat: 1 }, {
-      publicAlive: new Map([[2, true]]), withLog: false,
+      publicAlive: new Map([[2, true]]), withJournal: false,
     });
     expect(view.players).toEqual([
       { seat: 1, alive: true }, { seat: 2, alive: true }, { seat: 3, alive: true },
@@ -240,13 +212,14 @@ describe('projectGameView', () => {
     expect(() => projectGameView(projectionState(), viewer as GameViewer)).toThrow(/invalid game viewer/);
   });
 
-  it.each<LogData>([{}, { seat: '2' }, { seat: 4 }, { seat: 1.5 }])('rejects malformed public life announcements %s', (data) => {
-    const state = projectionState();
-    appendLogEntry(state, {
-      source: { actor: 'engine' }, visibility: { scope: 'public' },
-      type: 'deathAnnounced', data,
-    });
-    expect(() => projectGameView(state, { kind: 'spectator' })).toThrow(/invalid public life announcement/);
+  it.each([{}, {seat:'2'}, {seat:1.5}])('rejects malformed announcements atomically %s',(data)=>{
+    const state=projectionState();
+    expect(()=>recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',alive:false,...data}} as never)).toThrow();
+    expect(state.journal.entries).toHaveLength(5);
+  });
+  it('rejects announcements for a seat outside the game in projection',()=>{
+    const state=projectionState();recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',seat:4,alive:false}});
+    expect(()=>projectGameView(state,{kind:'spectator'})).toThrow(/invalid public life announcement/);
   });
 
   it('keeps earlier snapshots independent from future state and knowledge changes', () => {
@@ -258,17 +231,17 @@ describe('projectGameView', () => {
     state.dayState.nominations[0] = { nominator: 1, nominee: 3, votes: 3, result: 'passed' };
     state.dayState.pendingExecution = 3;
     state.verdict = { winner: 'evil', reason: 'new' };
-    (state.log.entries[1]!.data.info as { value: number }).value = 9;
-    state.log.entries[4] = { ...state.log.entries[4]!, type: 'changed' };
+    expect(()=>Object.assign(state.journal.entries[1]!.event,{secret:9})).toThrow();
+    state.journal.entries[4] = {...state.journal.entries[4]!,event:{type:'game.started'}};
     identity.role = 'empath';
-    appendLogEntry(state, {
-      source: { actor: 'engine' }, visibility: { scope: 'public' }, type: 'new', data: {},
+    recordGameEvent(state, {
+      audience:{kind:'public'},event:{type:'game.started'},
     });
 
     expect(view.dayState).toEqual({ nominations: [{ nominator: 1, nominee: 2, votes: 1, result: 'rejected' }], pendingExecution: null, dayEnded: false });
     expect(view.verdict).toEqual({ winner: 'good', reason: 'manual' });
-    expect(view.log.map((entry) => entry.type)).toEqual(['deathAnnounced', 'learn', 'publicClaim']);
-    expect(view.log[1]!.data).toEqual({ info: { type: 'count', value: 2 } });
+    expect(view.journal.map((entry) => entry.event.type)).toEqual(['life.announced', 'information.received', 'public.claim']);
+    expect(view.journal[1]!.event).toMatchObject({actualMessage:{type:'evilNeighborCount',count:2}});
     if (view.kind !== 'player') throw new Error('expected player view');
     expect(view.self.identity).toEqual({ role: 'washerwoman', alignment: 'good' });
   });
@@ -281,26 +254,26 @@ describe('projectGameView', () => {
       verdict: { winner: string };
       dayState: { nominations: { nominee: number }[]; pendingExecution: number | null };
       players: { role: string; status: { drunk: boolean } }[];
-      log: { source: { actor: string }; visibility: { scope: string }; data: { tags?: string[] } }[];
+      journal: { audience:{kind:string};event:{alive:boolean};actorSeat?:number }[];
     };
     editable.verdict.winner = 'evil';
     editable.dayState.nominations[0]!.nominee = 3;
     editable.dayState.pendingExecution = 3;
     editable.players[0]!.role = 'imp';
     editable.players[0]!.status.drunk = false;
-    editable.log[3]!.data.tags!.push('tampered');
-    editable.log[0]!.source.actor = 'tampered';
-    editable.log[0]!.visibility.scope = 'storyteller';
-    editable.log.splice(0, 1);
+    editable.journal[3]!.event.alive=true;
+    editable.journal[0]!.actorSeat=3;
+    editable.journal[0]!.audience.kind='truth';
+    editable.journal.splice(0, 1);
 
     expect(state.verdict).toEqual({ winner: 'good', reason: 'manual' });
     expect(state.dayState).toEqual({ nominations: [{ nominator: 1, nominee: 2, votes: 1, result: 'rejected' }], pendingExecution: null, executedToday: false, dayEnded: false });
     expect(state.players[1]!.role).toBe('drunk');
     expect(state.players[1]!.status.effects).toHaveLength(1);
-    expect(state.log.entries).toHaveLength(5);
-    expect(state.log.entries[3]!.data).toEqual({ seat: 3, tags: ['demon-ability'] });
-    expect(state.log.entries[0]!.source).toEqual({ actor: 'engine' });
-    expect(state.log.entries[0]!.visibility).toEqual({ scope: 'public' });
+    expect(state.journal.entries).toHaveLength(5);
+    expect(state.journal.entries[3]!.event).toEqual({type:'life.changed',seat:3,alive:false});
+    expect(state.journal.entries[0]!.actorSeat).toBeUndefined();
+    expect(state.journal.entries[0]!.audience).toEqual({ kind: 'public' });
   });
 
   it('does not copy future private properties from domain objects or log metadata', () => {
@@ -310,9 +283,8 @@ describe('projectGameView', () => {
     Object.assign(state.dayState, { privateField: 'hidden' });
     Object.assign(state.dayState.nominations[0]!, { privateField: 'hidden' });
     state.verdict = Object.assign({ winner: 'good' as const, reason: 'manual' }, { privateField: 'hidden' });
-    Object.assign(state.log.entries[0]!, { privateField: 'hidden' });
-    Object.assign(state.log.entries[0]!.source, { privateField: 'hidden' });
-    Object.assign(state.log.entries[0]!.visibility, { privateField: 'hidden' });
+    expect(()=>Object.assign(state.journal.entries[0]!, {privateField:'hidden'})).toThrow();
+    expect(()=>Object.assign(state.journal.entries[0]!.audience, { privateField: 'hidden' })).toThrow();
     const identity = { role: 'washerwoman', alignment: 'good' as const, privateField: 'hidden' };
     const options = { playerKnowledge: new Map([[1, identity]]) };
     for (const viewer of [{ kind: 'spectator' }, { kind: 'player', seat: 1 }, { kind: 'storyteller' }] as const) {
@@ -323,9 +295,9 @@ describe('projectGameView', () => {
   it('resolves spectator truth from the setup and passes other viewers through', () => {
     const setup = projectionState().setup;
     const truth = { ...setup, spectatorVisibility: 'storyteller' as const };
-    expect(resolveLogViewer({ kind: 'spectator' }, truth)).toEqual({ kind: 'spectator', fullTruth: true });
-    expect(resolveLogViewer({ kind: 'spectator' }, setup)).toEqual({ kind: 'spectator', fullTruth: false });
-    expect(resolveLogViewer({ kind: 'player', seat: 2 }, truth)).toEqual({ kind: 'player', seat: 2 });
-    expect(resolveLogViewer({ kind: 'storyteller' }, truth)).toEqual({ kind: 'storyteller' });
+    expect(resolveJournalViewer({ kind: 'spectator' }, truth)).toEqual({ kind: 'spectator', fullTruth: true });
+    expect(resolveJournalViewer({ kind: 'spectator' }, setup)).toEqual({ kind: 'spectator', fullTruth: false });
+    expect(resolveJournalViewer({ kind: 'player', seat: 2 }, truth)).toEqual({ kind: 'player', seat: 2 });
+    expect(resolveJournalViewer({ kind: 'storyteller' }, truth)).toEqual({ kind: 'storyteller' });
   });
 });

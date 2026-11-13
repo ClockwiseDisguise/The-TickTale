@@ -3,9 +3,9 @@ import { EventEmitter, once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { PROTOCOL_VERSION, clientRequestSchema, serverMessageSchema, type ClientRequest, type DecisionDto, type LogDto, type LogViewDto, type SnapshotDto, type ServerResponse } from '@ticktale/protocol';
+import { PROTOCOL_VERSION, clientRequestSchema, serverMessageSchema, type ClientRequest, type DecisionDto, type JournalPageDto, type SnapshotDto, type ServerResponse } from '@ticktale/protocol';
 import { createTestServer, captchaInput, PASSWORD, ROOM_KEY } from './server-fixture.js';
-import { createDecisionGateway } from '@ticktale/core';
+import { type JournalEntry, createDecisionGateway } from '@ticktale/core';
 import { createOfficialRegistry, fortuneTeller } from '@ticktale/characters';
 import { createScriptedStoryteller } from '@ticktale/storyteller';
 import { standardScript } from '../src/roles.js';
@@ -48,20 +48,20 @@ class BrowserPeer {
       changed();
     });
   }
-  /** 快照只报 logHead；测试需要内容时按送达顺序拉完整日志。 */
-  async logs(roomId: string): Promise<LogDto[]> {
-    const entries: LogDto[] = [];
+  /** 快照只报 journalHead；测试需要内容时按送达顺序拉完整日志。 */
+  async logs(roomId: string): Promise<JournalEntry[]> {
+    const entries: JournalEntry[] = [];
     let afterOffset = 0;
     for (;;) {
-      const response = await this.request('session.log', { roomId, afterOffset });
+      const response = await this.request('session.journal', { roomId, afterOffset, epoch: this.latest?.game?.journalEpoch ?? 'bootstrap' });
       if (!response.ok) throw new Error('Failed to read game log');
-      const page = response.result as LogViewDto;
+      const page = response.result as JournalPageDto;
       entries.push(...page.entries);
       afterOffset += page.entries.length;
       if (!page.hasMore) return entries;
     }
   }
-  async waitForLog(roomId: string, predicate: (entries: readonly LogDto[]) => boolean, label = 'log entry'): Promise<LogDto[]> {
+  async waitForLog(roomId: string, predicate: (entries: readonly JournalEntry[]) => boolean, label = 'log entry'): Promise<JournalEntry[]> {
     const deadline = Date.now() + 8000;
     for (;;) {
       const entries = await this.logs(roomId);
@@ -359,9 +359,9 @@ describe('minimal real HTTP + WebSocket game', () => {
       if (decision.ownerSeat === 4) {
         // Setup recognition must arrive before the Poisoner is asked to act,
         // while the engine is still waiting inside its first-night command.
-        const recognized = await owner.waitForLog(room.id, entries => entries.some(entry => entry.data.type === 'evilRecognition'), 'recognition before poison choice');
-        const information = recognized.find(entry => entry.data.type === 'evilRecognition')!;
-        expect(information.data).not.toHaveProperty('bluffs');
+        const recognized = await owner.waitForLog(room.id, entries => entries.some(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type === 'evilRecognition'), 'recognition before poison choice');
+        const information = recognized.find(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type === 'evilRecognition')!;
+        expect(information.event).not.toHaveProperty('bluffs');
       }
       const forbidden = await players[1]!.request('decision.answer', { roomId: room.id, decisionId: decision.id, answer });
       expect(forbidden.ok).toBe(false);
@@ -382,10 +382,10 @@ describe('minimal real HTTP + WebSocket game', () => {
     const player = await players[0]!.snapshot(snapshot => snapshot.game?.lifecycle === 'running' && snapshot.game.busy === false);
     expect(player.game!.self).toMatchObject({ seat: 1, role: 'washerwoman' });
     expect(player.game!.players.every(seat => seat.role === undefined)).toBe(true);
-    expect((await players[0]!.logs(room.id)).some(entry => JSON.stringify(entry.data).includes('evilRecognition'))).toBe(false);
+    expect((await players[0]!.logs(room.id)).some(entry => JSON.stringify(entry.event).includes('evilRecognition'))).toBe(false);
     await players[4]!.snapshot(snapshot => snapshot.game?.busy === false);
     const evilLog = await players[4]!.logs(room.id);
-    expect(evilLog.some(entry => JSON.stringify(entry.data).includes('evilRecognition'))).toBe(true);
+    expect(evilLog.some(entry => JSON.stringify(entry.event).includes('evilRecognition'))).toBe(true);
     expect(JSON.stringify(evilLog)).toContain('bluffs');
     expect((await players[0]!.request('game.command', { roomId: room.id, command: { type: 'enterDay' } })).ok).toBe(false);
     expect((await host.request('game.command', { roomId: room.id, command: { type: 'enterDay' } })).ok).toBe(true);
@@ -562,12 +562,45 @@ async function preparedRoom(options: Parameters<typeof createTestServer>[0] = {}
   return { server, origin, peers, host, roomId, cookies, stop };
 }
 
+it('pushes the journal head after accepted choice and actual information while the hook stays pending', async () => {
+  const registry = createOfficialRegistry();
+  for (const plugin of registry.all()) registry.register({ ...plugin, hooks: {} });
+  let held = false;
+  let release!: () => void;
+  const imp = registry.get('imp')!;
+  registry.register({ ...imp, firstNightOrder: 1, hooks: { onFirstNight: async ctx => {
+    await ctx.choose.player({ prompt: 'Target', candidates: [{ seat: 1, alive: true }] });
+    await ctx.inform({ type: 'evilNeighborCount', count: 0 });
+    held = true;
+    await new Promise<void>(resolve => { release = resolve; });
+  } } });
+  const { peers, host, roomId } = await preparedRoom({ registry });
+  expect((await host.request('game.start', { roomId })).ok).toBe(true);
+  await host.snapshot(s => s.game?.lifecycle === 'ready' && !s.game.busy);
+  expect((await host.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(true);
+  const owner = peers[5]!;
+  const choice = await owner.snapshot(s => s.game?.decisions.some(d => d.kind === 'choose') === true);
+  const before = choice.game!.journalHead;
+  const decision = choice.game!.decisions.find(d => d.kind === 'choose')!;
+  expect((await owner.request('decision.answer', { roomId, decisionId: decision.id, answer: [1] })).ok).toBe(true);
+  await expect.poll(() => held).toBe(true);
+  try {
+    // BrowserPeer.snapshot only waits for pushes; it does not request a snapshot.
+    const updated = await owner.snapshot(s => s.game?.journalHead === before + 2, 'published receipt head while hook waits');
+    expect(updated.game).toMatchObject({ busy: true, decisions: [] });
+    const entries = await owner.logs(roomId);
+    expect(entries.slice(-2).map(e => e.event.type)).toEqual(['choice.made', 'information.received']);
+    expect(entries.at(-1)?.event).toMatchObject({ actualMessage: { type: 'evilNeighborCount', count: 0 } });
+  } finally { release(); }
+  await host.snapshot(s => s.game?.lifecycle === 'running' && !s.game.busy);
+}, 30_000);
+
 it('waits after dealing and keeps red-herring selection directly before the player fortune-teller choice', async () => {
   const { peers, host, roomId } = await preparedRoom();
   expect((await host.request('game.start', { roomId })).ok).toBe(true);
   const ready = await host.snapshot(s => s.game?.lifecycle === 'ready' && !s.game.busy);
   expect(ready.game!.decisions).toEqual([]);
-  expect((await host.logs(roomId)).some(entry => entry.type === 'fortuneTellerRedHerring')).toBe(false);
+  expect((await host.logs(roomId)).some(entry => entry.event.type === 'ruling.made' && entry.event.rule === 'redHerring')).toBe(false);
   const player = await peers[1]!.snapshot(s => s.game?.self?.role === 'fortuneteller');
   expect(player.game!.decisions).toEqual([]);
   expect((await peers[1]!.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(false);
@@ -601,7 +634,7 @@ it('projects and answers a real onSetup decision before dealing without leaking 
   expect(ready.ok && 'game' in ready.result && ready.result.setup.readiness.canStart).toBe(true);
   expect((await host.request('game.start', { roomId })).ok).toBe(true);
   const starting = await host.snapshot(s => s.game?.decisions[0]?.type === 'choosePlayer');
-  expect(starting.game).toMatchObject({ lifecycle: 'starting', players: [], logHead: 0 });
+  expect(starting.game).toMatchObject({ lifecycle: 'starting', players: [], journalHead: 0 });
   expect(starting.game).not.toHaveProperty('log');
   expect(starting.game!.id).toBeTruthy();
   expect(starting.game).not.toHaveProperty('self');
@@ -611,7 +644,7 @@ it('projects and answers a real onSetup decision before dealing without leaking 
     if (!result.ok || !('game' in result.result)) throw new Error('snapshot missing');
     expect(result.result).not.toHaveProperty('configuration');
     expect(result.result.setup).not.toHaveProperty('rolePresets');
-    expect(result.result.game).toMatchObject({ id: starting.game!.id, players: [], logHead: 0, decisions: [] });
+    expect(result.result.game).toMatchObject({ id: starting.game!.id, players: [], journalHead: 0, decisions: [] });
     expect((await peer.request('room.getConfiguration', { roomId })).ok).toBe(false);
   }
   const decision = starting.game!.decisions[0]!;

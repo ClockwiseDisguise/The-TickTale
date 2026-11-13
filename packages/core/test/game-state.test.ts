@@ -29,7 +29,7 @@ function state(phase: Phase, dayNumber: number, players: Player[] = []): GameSta
     status: 'running',
     verdict: null,
     dayState: { nominations: [], pendingExecution: null, executedToday: false, dayEnded: false },
-    log: { entries: [], sealed: false },
+    journal: { entries: [], revealed: false },
   };
 }
 

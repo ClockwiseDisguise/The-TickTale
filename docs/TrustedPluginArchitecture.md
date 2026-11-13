@@ -18,7 +18,7 @@
 | applyMalady / releaseMalady 与上下文 purify 捷径 | update 中的 draft.effects.create / suspend / resume / end / purify | 效果与私有记账需要一起提交，多套写入口会绕开原子性与通知时序 |
 | 可写 ctx.state 与排期时的记账副作用 | DeepReadonly 分离快照；所有写入经 update | 角色可信不代表可以有两条不同的提交路径；嵌套数组修改也必须触发一致的事务与缓存版本更新 |
 | Drunk 的 generation、scheduledNight 等排期记账 | 纯排期捕获 view.ability.instanceId，运行时核对当前能力 | 身份换代已经是宿主事实，不需要角色再维护一份“计划是否过时”的平行状态 |
-| core 的 LearnOptions、信息选择及专用假信息生成端口/校验实现 | characters 构造问题与 schema；core storyteller.decide 与 learn(info) | 信息真假、候选和措辞属于角色能力策略；通用引擎只负责等待裁定与实际送达 |
+| core 的专用信息选择及假信息生成端口/校验实现 | characters 构造问题与 schema；core storyteller.decide 与 inform(info) | 信息真假、候选和措辞属于角色能力策略；通用引擎只负责等待裁定与实际送达 |
 
 这些删除不提供别名、兼容导出或测试替身中的旧写法。`PlayerRef` 位于 domain/player-ref.ts，只含公开/操作所需的 seat 与 alive。`RegisteredIdentity` 表达裁定结果；真实内部玩家使用 `PluginPlayer` 快照，不再复制一套“真玩家”模型。
 
@@ -63,7 +63,7 @@ await ctx.update(draft => {
 
 ## 信息策略与通用决策如何协作
 
-characters 的 `ability/ability.ts` 提供 learnInformation：清醒时可显式提出正常信息裁定问题，失效或 simulated 时构造适合该能力的假信息问题。校验集中在 `validation/`：`fake-info.ts` 校验假信息载荷，`pair-information.ts` 校验“两名玩家之一是某角色”的组合。信息助手决定何时需要说书人、提供何种参考真相、表单和 schema，再调用通用 `ctx.storyteller.decide`；最终 `ctx.learn(info)` 只送达并记录那条实际信息。
+characters 的 `ability/ability.ts` 提供 learnInformation：清醒时可显式提出正常信息裁定问题，失效或 simulated 时构造适合该能力的假信息问题。校验集中在 `validation/`：`fake-info.ts` 校验假信息载荷，`pair-information.ts` 校验“两名玩家之一是某角色”的组合。信息助手决定何时需要说书人、提供何种参考真相、表单和 schema，再调用通用 `ctx.storyteller.decide`；最终 `ctx.inform(info)` 只送达并记录那条严格 GameInformation。ctx.action.run/resolve/rule/state 记录角色语义，宿主记录实际选择、收件与机制变化；唯一事件契约与权限边界见 [Logging.md](./Logging.md)。
 
 `ctx.scriptRoles` 是从宿主注入注册表提取的只读 `{ id, team }[]`。信息助手用它约束可呈现的角色池，使移动策略归属后仍保留剧本限制。core 中保留问题表单的可传输类型，客户端也保留相应 DTO、控件与输入校验；保留一个表单形状不等于由 core 选择信息内容或执行角色专用校验。
 
@@ -80,6 +80,6 @@ characters 的 `ability/ability.ts` 提供 learnInformation：清醒时可显式
 
 ## 客户端边界继续校验
 
-choose 的玩家候选重新构造为公开 PlayerRef；learn / tell / log 的载荷由角色明确构造，不能展开内部真实玩家。投影按查看者裁剪真实状态、私密日志与待决策；玩家已知身份来自发牌知识快照，不从真实 self 自动补全。命令与答案必须经过协议形状、权限、候选及 schema 校验。这些检查针对外部输入与秘密向客户端传播的边界，不能因为服务端角色可信而删除。
+choose 的玩家候选重新构造为公开 PlayerRef；inform / informPlayer 的实际消息与 action 的严格事件载荷由角色明确构造，不能展开内部真实玩家。投影按查看者裁剪真实状态、私密日志与待决策；玩家已知身份来自发牌知识快照，不从真实 self 自动补全。命令与答案必须经过协议形状、权限、候选及 schema 校验。这些检查针对外部输入与秘密向客户端传播的边界，不能因为服务端角色可信而删除。
 
 目前仍是单服务端、内存对局。上述效果事务、缓存和能力绑定不承诺事件溯源、进程重启恢复或整个命令的原子回滚；运行边界以 Runtime.md 为准。

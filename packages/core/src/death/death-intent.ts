@@ -11,6 +11,8 @@ export type DeathTag = // 这个人是怎么死的
   // | 'ability'       // 以后加别的角色技能时再用
 
 export interface DeathIntent {
+  readonly actionId?: string;
+  readonly originActionId?: string;
   readonly target: PlayerRef;
   readonly source: AbilityRef;
 

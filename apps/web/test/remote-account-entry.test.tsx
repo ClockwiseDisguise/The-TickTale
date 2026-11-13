@@ -71,11 +71,12 @@ it('returns to login with a visible notice when the next request finds the accou
   vi.stubGlobal('fetch', fetcher);
   render(<App />);
   await screen.findByText('欢迎回来，玩家2');
-  replaced = true;
   fireEvent.click(screen.getByRole('button', { name: '开始游戏，创建或加入一局血染钟楼对局' }));
   fireEvent.click(await screen.findByRole('button', { name: '选择玩家，加入已有房间参与游戏' }));
   fireEvent.change(await screen.findByPlaceholderText('输入 6 位房间 ID'), { target: { value: '123456' } });
   fireEvent.change(screen.getByLabelText(/^房间密钥/), { target: { value: 'secret42' } });
+  // Expire the session for the join submission, after navigation has finished validating it.
+  replaced = true;
   fireEvent.click(screen.getByRole('button', { name: '加入房间' }));
   await screen.findByRole('heading', { name: '欢迎回到钟楼' });
   expect(screen.getByRole('alert').textContent).toContain('账号已在其他地方登录');

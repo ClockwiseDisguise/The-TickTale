@@ -1,7 +1,7 @@
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
-import { appendLogEntry } from '../log/game-log.js';
+import { recordGameEvent } from '../journal/index.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { DeathIntent } from './death-intent.js';
@@ -72,12 +72,14 @@ export function createDeathResolver(
       }
 
       let preventedBy: readonly PreventedDeath[] = [];
+      let bypassedPreventions: readonly PreventedDeath[] = [];
       if (target.alive) {
         // Stage 1 runs unchanged for piercing intents — the consultation must
         // be indistinguishable from an honored immunity, or players could
         // tell a pierce apart. Stage 2 voids the verdict instead.
         const preventions = await collectPreventions(state, deps, intent);
         const verdict = arbitrateDeath(intent, preventions);
+        if (isPiercing(intent)) bypassedPreventions = preventions;
         if (verdict.kind === 'prevented') {
           preventedBy = verdict.preventions;
         } else {
@@ -100,16 +102,7 @@ export function createDeathResolver(
             // entry in chronological order; the players' public death record
             // is a separate entry written by the announcement action at dawn,
             // not here — a night death must not leak to log readers early.
-            appendLogEntry(state, {
-              source: { actor: 'engine' },
-              visibility: { scope: 'storyteller' },
-              type: 'death',
-              data: {
-                seat: target.seat,
-                tags: [...intent.tags],
-                sourceSeat: intent.sourceSeat,
-              },
-            });
+            recordGameEvent(state, { audience: {kind:'truth'}, ...(intent.actionId ? {actionId:intent.actionId}:{}), event: {type:'life.changed',seat:target.seat,alive:false} });
             // Stage 4; chains submitted here re-enter `submit` and land on
             // this frame via `absorbChain` as they complete.
             await runDeathTriggers(state, deps, intent, target);
@@ -120,6 +113,32 @@ export function createDeathResolver(
       // Stage 5: fold everything the frame recorded — chains resolved
       // recursively above, deaths in chronological order.
       const outcome = foldChainOutcome(frame, preventedBy);
+      recordGameEvent(state, {
+        audience: { kind: 'truth' },
+        ...(intent.actionId ? { actionId: intent.actionId } : {}),
+        event: {
+          type: 'death.resolved',
+          ...(bypassedPreventions.length ? {
+            bypassedPreventions: bypassedPreventions.map(prevention => ({
+              seat: prevention.player.seat,
+              role: prevention.plugin,
+            })),
+          } : {}),
+          ...(preventedBy.length ? {
+            preventedBy: preventedBy.map(prevention => ({
+              seat: prevention.player.seat,
+              role: prevention.plugin,
+            })),
+          } : {}),
+          seat: target.seat,
+          outcome: outcome.actuallyDied.some(player => player.seat === target.seat)
+            ? 'killed'
+            : preventedBy.length ? 'prevented' : 'noChange',
+          sourceSeat: intent.sourceSeat,
+          tags: [...intent.tags],
+          ...(intent.originActionId ? { originActionId: intent.originActionId } : {}),
+        },
+      });
       if (parent) {
         absorbChain(parent, { intent, outcome });
       }

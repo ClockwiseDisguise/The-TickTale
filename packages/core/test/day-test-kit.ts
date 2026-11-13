@@ -1,20 +1,15 @@
-import { trustedContextFields } from './trusted-context-fields.js';
-import type { AbilityRef } from '../src/death/death-intent.js';
+import {createTestHost} from './production-test-host.js';
+import type {PluginContext} from '../src/plugin/plugin-context.js';
 import type { DeathResolver } from '../src/death/death-resolver.js';
-import { createDeathResolver } from '../src/death/death-resolver.js';
 import { createDayBus } from '../src/day/day-bus.js';
 import type { DayBus } from '../src/day/day-bus.js';
 import type { GameState } from '../src/domain/game-state.js';
 import type { Player } from '../src/domain/player.js';
-import type { NightControl } from '../src/night/night-control.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
-import type { ChooseContext, PluginContext } from '../src/plugin/plugin-context.js';
 import type { PluginState } from '../src/plugin/plugin-state.js';
 import type { CharacterRegistry } from '../src/plugin/plugin-registry.js';
 import { createDecisionGateway } from '../src/ports/decision-gateway.js';
 import type { DecisionGateway, PendingDecision } from '../src/ports/decision-gateway.js';
-import type { RandomSource } from '../src/ports/random-source.js';
-import type { Storyteller } from '../src/ports/storyteller.js';
 import { makeRegistry } from './night-test-kit.js';
 
 /**
@@ -40,60 +35,18 @@ export interface DayTestKit {
 export function makeDayKit(
   state: GameState,
   plugins: readonly CharacterPlugin[],
+  providedGateway?: DecisionGateway,
 ): DayTestKit {
   const registry = makeRegistry(plugins);
   const opened: PendingDecision[] = [];
-  const gateway = createDecisionGateway({ onOpened: (decision) => opened.push(decision) });
-  const pluginStates = new Map<number, PluginState>(
-    state.players.map((player) => [player.seat, {}]),
-  );
-
-  // 死亡管道与 `ctx.kill` 互相引用，先占位再接线。
-  let deathResolver: DeathResolver;
-
-  const buildContext = (player: Player): PluginContext => {
-    const current = state.players.find((present) => present.seat === player.seat);
-    if (!current) {
-      throw new Error(`no player occupies seat ${player.seat}`);
-    }
-    const pluginState = pluginStates.get(player.seat);
-    if (!pluginState) {
-      throw new Error(`no plugin state for seat ${player.seat}`);
-    }
-
-    return {
-      ...trustedContextFields(state, player, pluginState, registry),
-      storyteller: {} as Storyteller,
-      random: {} as RandomSource,
-      choose: {} as ChooseContext,
-      night: {} as NightControl,
-      setup: { choices: {} },
-      tell: async () => {},
-      learn: async () => {},
-      log: async () => {},
-      kill: async (target, options) =>
-        deathResolver.submit({
-          target,
-          source: `test:${player.seat}` as AbilityRef,
-          sourceSeat: options?.sourceSeat ?? player.seat,
-          tags: options?.tags ?? [],
-        }),
-      revive: async () => {},
-      changeRole: async () => {},
-    };
-  };
-
-  deathResolver = createDeathResolver(state, { registry, buildContext });
-
+  const gateway = providedGateway ?? createDecisionGateway({onOpened: decision => opened.push(decision)});
+  const host = createTestHost(state, registry, gateway);
+  const buildContext = host.factory.buildContext;
   return {
-    state,
-    registry,
-    gateway,
-    deathResolver,
-    bus: createDayBus(state, { registry, buildContext }),
-    opened,
-    pluginStates,
-    buildContext,
+    state, registry, gateway, opened, buildContext,
+    deathResolver: host.deathResolver,
+    pluginStates: host.pluginStates,
+    bus: createDayBus(state, {registry, buildContext}),
   };
 }
 

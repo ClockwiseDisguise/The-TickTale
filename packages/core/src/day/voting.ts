@@ -5,9 +5,9 @@ import type { DecisionId } from '../domain/ids.js';
 import { UNLIMITED_VOTES } from '../domain/player.js';
 import type { Player } from '../domain/player.js';
 import type { PlayerRef } from '../domain/player-ref.js';
-import { appendLogEntry } from '../log/game-log.js';
+import { recordGameEvent } from '../journal/index.js';
 import type { VoteBallot, VoteDraft, VoteResultEvent, VoteTally } from '../plugin/hooks.js';
-import { DecisionGatewayError } from '../ports/decision-gateway.js';
+import { DecisionAbandonedError } from '../ports/decision-gateway.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 
 /** 投票流程自身的错误：被提名人不存在，或座位表对不上。 */
@@ -153,10 +153,12 @@ export async function runVoting(
     try {
       await entry.settled;
     } catch (error) {
-      if (error instanceof DecisionGatewayError) {
-        // 房间层在指针到达时放弃 = 定格"没投"，不落条目。
+      if (error instanceof DecisionAbandonedError) {
+        recordGameEvent(state,{audience:{kind:'public'},event:{type:'vote.cast',voter:entry.seat,nominee:nominee.seat,inFavor:false,deadVoteConsumed:false}});
         continue;
       }
+      for (const pending of opened) { void pending.settled.catch(() => {}); deps.gateway.abandon(pending.id); }
+      await Promise.allSettled(opened.map(pending => pending.settled));
       throw error;
     }
 
@@ -170,12 +172,7 @@ export async function runVoting(
     }
     const voterRef = toRef(voter);
     ballots.push({ voter: voterRef, votes: 1 });
-    appendLogEntry(state, {
-      source: { actor: 'engine' },
-      visibility: { scope: 'public' },
-      type: 'vote',
-      data: { voter: voterRef.seat, nominee: nominee.seat, inFavor: true },
-    });
+    recordGameEvent(state, {audience:{kind:'public'},event:{type:'vote.cast',voter:voterRef.seat,nominee:nominee.seat,inFavor:true,deadVoteConsumed:voter.votes !== UNLIMITED_VOTES}});
   }
 
   const draft: VoteDraft = {

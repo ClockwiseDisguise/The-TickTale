@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { DecisionDto, LogDto, SnapshotDto } from '@ticktale/protocol';
+import type { DecisionDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../src/shared/types';
 import { setup, networkSnapshot } from './fixtures/snapshots';
+import type { JournalEntry } from '@ticktale/core';
+import { gameInformationSchema } from '@ticktale/core';
+import { journalEntry } from './fixtures/journal';
+import { personalJournalEntries, renderJournalEntry } from '../src/features/game/journalRendering';
 import { isStoryteller } from '../src/features/game/model';
 
 const transport = vi.hoisted(() => ({ request: vi.fn(), dispose: vi.fn(), receive: (_: SnapshotDto) => {}, status: (_: 'connecting'|'connected'|'disconnected') => {}, removed:(_reason: 'kicked'|'closed')=>{} }));
@@ -19,7 +23,7 @@ function live(decisions: Partial<DecisionDto>[] = [], player = false): SnapshotD
   return {
     room:{id:room.id,title:room.title,status:'playing',hostId:'host',storytellerId:'host',seatCount:5,memberLimit:12,version:1,createdAt:1,updatedAt:1,spectatorVisibility:'public',members:[{accountId:'host',displayName:'说书人',seat:null,joinedAt:1},...roles.map((_role,i)=>({accountId:`p${i+1}`,displayName:`玩家${i+1}`,seat:i+1,joinedAt:1}))]},
     roles,serverTime:1000,setup,configuration:{...setup,rolePresets:[],pendingChoices:[]},
-    game:{id:'game',lifecycle:'running',busy:true,phase:'night',dayNumber:0,players:roles.map((role,i)=>({seat:i+1,alive:true,...(!player?{role:role.id,alignment:i<3?'good':'evil'}:{})})),...(player?{self:{seat:1,role:'washerwoman',alignment:'good'}}:{}),logHead:0,decisions:decisions.map(decision=>({id:'d1',kind:'storyteller',type:'pairInformation',prompt:'组合信息',canAnswer:true,candidates:[2,3,4],roles:['librarian','investigator'],min:1,max:1,pairs:[{first:2,second:4,roles:['librarian']},{first:3,second:4,roles:['investigator']}],allowNone:false,actorSeat:1,roleId:'washerwoman',...decision})),voting:null,nominations:[],pendingExecution:null,executionResolved:false,verdict:null},
+    game:{id:'game',lifecycle:'running',busy:true,phase:'night',dayNumber:0,players:roles.map((role,i)=>({seat:i+1,alive:true,...(!player?{role:role.id,alignment:i<3?'good':'evil'}:{})})),...(player?{self:{seat:1,role:'washerwoman',alignment:'good'}}:{}),journalHead:0,journalEpoch:player?'game:seat1':'game:truth',decisions:decisions.map(decision=>({id:'d1',kind:'storyteller',type:'pairInformation',prompt:'组合信息',canAnswer:true,candidates:[2,3,4],roles:['librarian','investigator'],min:1,max:1,pairs:[{first:2,second:4,roles:['librarian']},{first:3,second:4,roles:['investigator']}],allowNone:false,actorSeat:1,roleId:'washerwoman',...decision})),voting:null,nominations:[],pendingExecution:null,executionResolved:false,verdict:null},
   } as SnapshotDto;
 }
 beforeEach(()=>{sessionStorage.clear();transport.request.mockReset().mockResolvedValue({accepted:true});transport.dispose.mockReset();});
@@ -30,13 +34,52 @@ function start(player=false) {
   return adapter;
 }
 function action(adapter: ReturnType<typeof start>) { const snapshot=adapter.getSnapshot(); return isStoryteller(snapshot)?snapshot.queue.find(item=>item.status==='active')!:snapshot.myAction!; }
-function serveLogs(entries: LogDto[], head = entries.length) {
-  transport.request.mockImplementation((request: { type: string; payload?: { afterOffset?: number } }) => {
-    if (request.type !== 'session.log') return Promise.resolve({ accepted: true });
+function serveJournal(entries: JournalEntry[], head = entries.length) {
+  transport.request.mockImplementation((request: { type: string; payload?: { afterOffset?: number; epoch?: string } }) => {
+    if (request.type !== 'session.journal') return Promise.resolve({ accepted: true });
     const afterOffset = request.payload?.afterOffset ?? 0;
-    return Promise.resolve({ entries: entries.slice(afterOffset), head, hasMore: false });
+    return Promise.resolve({ entries: entries.slice(afterOffset), head, epoch: request.payload?.epoch ?? 'game:truth', hasMore: false });
   });
 }
+
+it('keeps revealed receipts and personal actions scoped to their recipient or actor', async () => {
+  const adapter = start(true); const snapshot = live([], true);
+  snapshot.game!.lifecycle = 'ended'; snapshot.game!.busy = false; snapshot.game!.journalEpoch = 'game:revealed';
+  snapshot.game!.verdict = { winner: 'good', reason: 'finished' };
+  const entries = [
+    journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'ability', actualMessage: { type: 'evilNeighborCount', count: 0 } }, { actorSeat: 5 }),
+    journalEntry(2, { type: 'information.received', recipientSeat: 2, displayRole: 'chef', channel: 'ability', actualMessage: { type: 'evilNeighborCount', count: 1 } }, { actorSeat: 1 }),
+    journalEntry(3, { type: 'action.resolved', role: 'imp', abilityKey: 'kill', outcome: 'effective' }, { actorSeat: 3 }),
+    journalEntry(4, { type: 'public.claim', seat: 1, claim: { type: 'statement', text: '发言' } }, { actorSeat: 1 }),
+  ];
+  transport.request.mockResolvedValue({ entries, epoch: 'game:revealed', head: entries.length, hasMore: false });
+  snapshot.game!.journalHead = entries.length; transport.receive(snapshot);
+  await vi.waitFor(() => expect(adapter.getSnapshot().journal).toHaveLength(4));
+  expect(adapter.getSnapshot().nightInformation?.map(item => item.id)).toEqual(['game:revealed:j1']);
+  expect(adapter.getSnapshot().nightInformation?.[0]?.sourceRoleId).toBe('');
+  expect(personalJournalEntries(adapter.getSnapshot().journal, 1).map(item => item.id)).toEqual(['j1', 'j4']);
+  expect(adapter.getSnapshot().journal[3]?.audience.kind).toBe('public');
+  expect(adapter.getSnapshot().journal[0]).not.toHaveProperty('time');
+  adapter.dispose?.();
+});
+
+it('renders public vote outcomes, execution without death, and daytime death accurately', async () => {
+  const adapter = start(); const snapshot = live();
+  serveJournal([
+    journalEntry(1, { type: 'vote.settled', nominator: 1, nominee: 2, votes: 3, threshold: 3, result: 'passed', tied: true, invalidated: false }, { day: 1, phase: 'day' }),
+    journalEntry(2, { type: 'execution.resolved', seat: 2, died: false }, { day: 1, phase: 'day' }),
+    journalEntry(3, { type: 'life.changed', seat: 3, alive: false }, { day: 1, phase: 'day' }),
+    journalEntry(4, { type: 'vote.settled', nominator: 1, nominee: 2, votes: 2, threshold: 3, result: 'rejected', tied: false, invalidated: true }, { day: 1, phase: 'day' }),
+  ]); snapshot.game!.journalHead = 4; transport.receive(snapshot);
+  await vi.waitFor(() => expect(adapter.getSnapshot().journal).toHaveLength(4));
+  const entries = adapter.getSnapshot().journal;
+  expect(renderJournalEntry(entries[0]!)).toContain('平票'); expect(renderJournalEntry(entries[0]!)).toContain('门槛');
+  expect(renderJournalEntry(entries[1]!)).toContain('未死亡');
+  expect(entries[2]).toMatchObject({ event: { type: 'life.changed' }, category: 'state' });
+  expect(renderJournalEntry(entries[2]!)).not.toContain('夜晚裁定');
+  expect(renderJournalEntry(entries[3]!)).toContain('作废');
+  adapter.dispose?.();
+});
 
 it('derives preparation checks locally and edits clocks without asking the server', async () => {
   const adapter = start(); const data = live(); data.game = null;
@@ -65,13 +108,47 @@ it('keeps dealt roles in preparation until the first enterNight operation', () =
 
 it('uses the drunk disguise for the information decision and labels red-herring setup', async () => {
   const adapter = start(); const snapshot = live([{ roleId: 'drunk', reference: { reason: 'malady', truth: { type: 'twoPlayersOneRole' } } }]);
-  serveLogs([{ seq: 1, day: 0, phase: 'night', type: 'drunkDisguise', sourceSeat: 1, data: { role: 'librarian' } }]);
+  serveJournal([journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'setup', displayRole: 'librarian', actualMessage: { type: 'identity', role: 'librarian', alignment: 'good' } })]);
   snapshot.game!.players[0]!.role = 'drunk';
-  snapshot.game!.logHead = 1;
+  snapshot.game!.journalHead = 1;
   transport.receive(snapshot);
   await vi.waitFor(() => expect(action(adapter)).toMatchObject({ roleId: 'Librarian', canAdjust: true }));
   transport.receive(live([{ type: 'choosePlayer', roleId: 'fortuneteller', min: 1, max: 1, pairs: [] }]));
   expect(action(adapter).setup).toBe('redHerring');
+});
+
+it('keeps the Drunk setup identity and decision label while rendering a false ability identity', async () => {
+  const adapter = start();
+  const snapshot = live([{ roleId: 'drunk', reference: { reason: 'malady', truth: { type: 'evilNeighborPairs', count: 0 } } }]);
+  snapshot.game!.players[0]!.role = 'drunk';
+  const entries = [journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'setup',
+    displayRole: 'chef', actualMessage: { type: 'identity', role: 'chef', alignment: 'good' } })];
+  serveJournal(entries);
+  snapshot.game!.journalHead = 1;
+  transport.receive(snapshot);
+  await vi.waitFor(() => expect(action(adapter)).toMatchObject({ roleId: 'Chef', canAdjust: true }));
+  expect(adapter.getSnapshot()).toMatchObject({ secretSeats: [expect.objectContaining({ perceivedRole: 'Chef' }), ...Array(4).fill(expect.anything())] });
+
+  const falseReceipt = journalEntry(2, { type: 'information.received', recipientSeat: 1, channel: 'ability',
+    displayRole: 'chef', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } });
+  entries.push(falseReceipt);
+  snapshot.game!.journalHead = 2;
+  transport.receive(snapshot);
+  await vi.waitFor(() => expect(adapter.getSnapshot().journal).toHaveLength(2));
+  expect.soft(action(adapter)).toMatchObject({ roleId: 'Chef', canAdjust: true });
+  expect.soft(adapter.getSnapshot()).toMatchObject({ secretSeats: [expect.objectContaining({ perceivedRole: 'Chef' }), ...Array(4).fill(expect.anything())] });
+  expect(adapter.getSnapshot().journal[1]).toEqual(falseReceipt);
+  expect(renderJournalEntry(adapter.getSnapshot().journal[1]!)).toContain('能力');
+  expect(renderJournalEntry(adapter.getSnapshot().journal[1]!)).toContain('你的角色是小恶魔，阵营为邪恶');
+
+  entries.push(journalEntry(3, { type: 'information.received', recipientSeat: 1, channel: 'setup',
+    actualMessage: { type: 'identity', role: 'librarian', alignment: 'good' } }));
+  snapshot.game!.journalHead = 3;
+  transport.receive(snapshot);
+  await vi.waitFor(() => expect(action(adapter)).toMatchObject({ roleId: 'Librarian' }));
+  expect(adapter.getSnapshot()).toMatchObject({ secretSeats: [expect.objectContaining({ perceivedRole: 'Librarian' }), ...Array(4).fill(expect.anything())] });
+  expect(adapter.getSnapshot().journal[1]).toEqual(falseReceipt);
+  adapter.dispose?.();
 });
 
 it('does not overwrite a pushed seat change with a late manual refresh response', async () => {
@@ -97,7 +174,8 @@ it('uses backend combination candidates in the original information card and sub
   expect(()=>adapter.dispatch({type:'selectInformation',key:'role',id:'Investigator'})).toThrow();
   adapter.dispatch({type:'selectInformation',key:'role',id:'Librarian'});
   await adapter.dispatch({type:'resolve',actionId:'d1'});
-  expect(transport.request).toHaveBeenLastCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:{type:'twoPlayersOneRole',players:[{seat:4,alive:true},{seat:2,alive:true}],role:'librarian'}}});
+  expect(gameInformationSchema.parse(transport.request.mock.calls.at(-1)![0].payload.answer)).toEqual({ type: 'twoPlayersOneRole', players: [{ seat: 4 }, { seat: 2 }], role: 'librarian' });
+  expect(transport.request).toHaveBeenLastCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:{type:'twoPlayersOneRole',players:[{seat:4},{seat:2}],role:'librarian'}}});
   expect(()=>adapter.dispatch({type:'resolve',actionId:'stale'})).toThrow();
 });
 
@@ -108,8 +186,8 @@ it('keeps player choices owned, preserves private information receipts, and neve
   const player=start(true);const snapshot=live([{type:'choosePlayer',kind:'choose',ownerSeat:1,canAnswer:true,candidates:[2],min:1,max:1,pairs:[],roles:[]}],true);transport.receive(snapshot);
   await player.dispatch({type:'submitAction',ids:['2'],roleIds:[]});
   expect(transport.request).toHaveBeenLastCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:[2]}});
-  serveLogs([{seq:1,day:0,phase:'night',type:'learn',sourceSeat:1,data:{type:'twoPlayersOneRole',players:[{seat:2,alive:true},{seat:4,alive:true}],role:'librarian'}}]);
-  snapshot.game!.decisions=[];snapshot.game!.logHead=1;
+  serveJournal([journalEntry(1, { type: 'information.received', recipientSeat: 1, displayRole: 'washerwoman', channel: 'ability', actualMessage: { type: 'twoPlayersOneRole', players: [{ seat: 2 }, { seat: 4 }], role: 'librarian' } })]);
+  snapshot.game!.decisions=[];snapshot.game!.journalHead=1;
   transport.receive(snapshot);
   await vi.waitFor(()=>expect(player.getSnapshot().nightInformation?.[0]).toMatchObject({sourceRoleId:'Washerwoman',roleId:'Librarian',playerIds:['2','4']}));
   expect(player.getSnapshot()).not.toHaveProperty('secretSeats');
@@ -331,49 +409,47 @@ it('renders a real pre-deal setup decision with no dealt players and preserves g
  state.configuration!.rolePresets=[{seat:1,role:'drunk',requirements:[{id:'disguise',prompt:'选择认知角色',candidates:['empath','librarian']}]}];transport.receive(state);
  expect(action(adapter).decision).toMatchObject({candidates:[2,4],prompt:'选择干扰项'});expect(adapter.getSnapshot().setupChoices[0]).toMatchObject({id:'disguise',candidates:['Empath','Librarian']});await adapter.dispatch({type:'submitAction',actionId:'d1',ids:['2']});expect(transport.request).toHaveBeenLastCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:[2]}});
 });
-const entry = (seq: number): LogDto => ({ seq, day: 1, phase: 'day', type: 'dawn', data: {} });
-const logIds = (adapter: ReturnType<typeof start>) => adapter.getSnapshot().logs.map(log => log.id);
+const entry = (seq: number): JournalEntry => journalEntry(seq, { type: 'phase.changed', phase: 'day', stage: 'dawn' });
+const journalIds = (adapter: ReturnType<typeof start>) => adapter.getSnapshot().journal.map(entry => entry.id);
 
-it('pulls log pages single-flight, merges by seq and re-fetches once sealed without duplicates', async () => {
+it('pulls journal pages single-flight in delivery order and resets the cache on reveal', async () => {
   const adapter = start();
   const pending: Array<(value: unknown) => void> = [];
   const offsets: number[] = [];
   transport.request.mockImplementation((request: { type: string; payload?: { afterOffset?: number } }) => {
-    if (request.type !== 'session.log') return Promise.resolve({ accepted: true });
+    if (request.type !== 'session.journal') return Promise.resolve({ accepted: true });
     offsets.push(request.payload!.afterOffset!);
     return new Promise(resolve => pending.push(resolve));
   });
-  const state = live(); state.game!.logHead = 3; transport.receive(state);
-  expect(offsets).toEqual([0]);
-  transport.receive(structuredClone(state));
-  expect(offsets).toEqual([0]);
-  pending.shift()!({ entries: [entry(3), entry(1)], head: 3, hasMore: true });
+  const state = live(); state.game!.journalHead = 3; transport.receive(state);
+  expect(offsets).toEqual([0]); transport.receive(structuredClone(state)); expect(offsets).toEqual([0]);
+  pending.shift()!({ entries: [entry(3), entry(1)], epoch: 'game:truth', head: 3, hasMore: true });
   await vi.waitFor(() => expect(offsets).toEqual([0, 2]));
-  pending.shift()!({ entries: [entry(2)], head: 3, hasMore: false });
-  await vi.waitFor(() => expect(logIds(adapter)).toEqual(['game:1', 'game:2', 'game:3']));
-  const sealed = structuredClone(state); sealed.game!.lifecycle = 'ended'; sealed.game!.logHead = 4;
-  transport.receive(sealed);
+  pending.shift()!({ entries: [entry(2)], epoch: 'game:truth', head: 3, hasMore: false });
+  await vi.waitFor(() => expect(journalIds(adapter)).toEqual(['j3', 'j1', 'j2']));
+  const sealed = structuredClone(state); sealed.game!.lifecycle = 'ended'; sealed.game!.journalEpoch = 'game:revealed'; sealed.game!.journalHead = 4;
+  transport.receive(sealed); expect(journalIds(adapter)).toEqual([]);
   await vi.waitFor(() => expect(offsets).toEqual([0, 2, 0]));
-  pending.shift()!({ entries: [entry(1), entry(2), entry(3), entry(4)], head: 4, hasMore: false });
-  await vi.waitFor(() => expect(logIds(adapter)).toEqual(['game:1', 'game:2', 'game:3', 'game:4']));
+  pending.shift()!({ entries: [entry(1), entry(2), entry(3), entry(4)], epoch: 'game:revealed', head: 4, hasMore: false });
+  await vi.waitFor(() => expect(journalIds(adapter)).toEqual(['j1', 'j2', 'j3', 'j4']));
 });
 
 it('stops at the last successful page after a failure and retries without a head change', async () => {
   const adapter = start();
   const offsets: number[] = []; let fail = true;
   transport.request.mockImplementation((request: { type: string; payload?: { afterOffset?: number } }) => {
-    if (request.type !== 'session.log') return Promise.resolve({ accepted: true });
+    if (request.type !== 'session.journal') return Promise.resolve({ accepted: true });
     const afterOffset = request.payload!.afterOffset!; offsets.push(afterOffset);
     if (fail && afterOffset === 1) { fail = false; return Promise.reject(new Error('日志同步失败')); }
     return Promise.resolve(afterOffset === 0
-      ? { entries: [entry(1)], head: 2, hasMore: true }
-      : { entries: [entry(2)], head: 2, hasMore: false });
+      ? { entries: [entry(1)], epoch: 'game:truth', head: 2, hasMore: true }
+      : { entries: [entry(2)], epoch: 'game:truth', head: 2, hasMore: false });
   });
-  const state = live(); state.game!.logHead = 2; transport.receive(state);
+  const state = live(); state.game!.journalHead = 2; transport.receive(state);
   await vi.waitFor(() => expect(adapter.getSnapshot().network.error).toBe('日志同步失败'));
-  expect(logIds(adapter)).toEqual(['game:1']);
+  expect(journalIds(adapter)).toEqual(['j1']);
   transport.receive(structuredClone(state));
-  await vi.waitFor(() => expect(logIds(adapter)).toEqual(['game:1', 'game:2']));
+  await vi.waitFor(() => expect(journalIds(adapter)).toEqual(['j1', 'j2']));
   expect(offsets).toEqual([0, 1, 1]);
   expect(adapter.getSnapshot().network.error).toBeUndefined();
 });
@@ -382,41 +458,41 @@ it('retries a failed log page on its own instead of waiting for the next snapsho
   const adapter = start();
   const offsets: number[] = []; let fail = true;
   transport.request.mockImplementation((request: { type: string; payload?: { afterOffset?: number } }) => {
-    if (request.type !== 'session.log') return Promise.resolve({ accepted: true });
+    if (request.type !== 'session.journal') return Promise.resolve({ accepted: true });
     const afterOffset = request.payload!.afterOffset!; offsets.push(afterOffset);
     if (fail && afterOffset === 1) { fail = false; return Promise.reject(new Error('日志同步失败')); }
     return Promise.resolve(afterOffset === 0
-      ? { entries: [entry(1)], head: 2, hasMore: true }
-      : { entries: [entry(2)], head: 2, hasMore: false });
+      ? { entries: [entry(1)], epoch: 'game:truth', head: 2, hasMore: true }
+      : { entries: [entry(2)], epoch: 'game:truth', head: 2, hasMore: false });
   });
-  const state = live(); state.game!.logHead = 2; transport.receive(state);
+  const state = live(); state.game!.journalHead = 2; transport.receive(state);
   await vi.waitFor(() => expect(adapter.getSnapshot().network.error).toBe('日志同步失败'));
-  await vi.waitFor(() => expect(logIds(adapter)).toEqual(['game:1', 'game:2']), { timeout: 2000 });
+  await vi.waitFor(() => expect(journalIds(adapter)).toEqual(['j1', 'j2']), { timeout: 2000 });
   expect(offsets).toEqual([0, 1, 1]);
   expect(adapter.getSnapshot().network.error).toBeUndefined();
 });
 
-it('keeps cached entries but rewinds to zero when a head falls behind the offset', async () => {
+it('keeps cached entries and cursor when a lagging snapshot head falls behind the offset', async () => {
   const adapter = start(); let head = 2; const offsets: number[] = [];
-  transport.request.mockImplementation((request: { type: string; payload?: { afterOffset?: number } }) => {
-    if (request.type !== 'session.log') return Promise.resolve({ accepted: true });
+  transport.request.mockImplementation((request: { type: string; payload?: { afterOffset?: number; epoch: string } }) => {
+    if (request.type !== 'session.journal') return Promise.resolve({ accepted: true });
     const afterOffset = request.payload!.afterOffset!; offsets.push(afterOffset);
-    return Promise.resolve({ entries: Array.from({ length: Math.max(0, head - afterOffset) }, (_, index) => entry(afterOffset + index + 1)), head, hasMore: false });
+    return Promise.resolve({ entries: Array.from({ length: Math.max(0, head - afterOffset) }, (_, index) => entry(afterOffset + index + 1)), epoch: request.payload!.epoch, head, hasMore: false });
   });
-  const state = live(); state.game!.logHead = head; transport.receive(state);
-  await vi.waitFor(() => expect(logIds(adapter)).toEqual(['game:1', 'game:2']));
+  const state = live(); state.game!.journalHead = head; transport.receive(state);
+  await vi.waitFor(() => expect(journalIds(adapter)).toEqual(['j1', 'j2']));
   head = 1;
-  const behind = live(); behind.game!.logHead = head; transport.receive(behind);
-  await vi.waitFor(() => expect(offsets).toEqual([0, 0]));
-  expect(logIds(adapter)).toEqual(['game:1', 'game:2']);
+  const behind = live(); behind.game!.journalHead = head; transport.receive(behind);
+  expect(offsets).toEqual([0]);
+  expect(journalIds(adapter)).toEqual(['j1', 'j2']);
 });
 
 it('surfaces log failures only while connected', async () => {
   const adapter = start();
-  transport.request.mockImplementation((request: { type: string }) => request.type === 'session.log'
+  transport.request.mockImplementation((request: { type: string }) => request.type === 'session.journal'
     ? Promise.reject(new Error('日志同步失败'))
     : Promise.resolve({ accepted: true }));
-  const state = live(); state.game!.logHead = 1;
+  const state = live(); state.game!.journalHead = 1;
   transport.status('disconnected');
   transport.receive(state);
   expect(adapter.getSnapshot().network.error).toBeUndefined();
@@ -427,4 +503,12 @@ it('surfaces log failures only while connected', async () => {
 });
 
 it('disposes the active adapter and notifies its owner when membership is removed',()=>{const removed=vi.fn();const adapter=createRemoteAdapter(room,removed);adapter.subscribe(()=>{});transport.removed('kicked');expect(transport.dispose).toHaveBeenCalledOnce();expect(removed).toHaveBeenCalledWith('kicked');});
-it('preserves falsy private receipt values without disclosing other roles',async()=>{const adapter=start(true);const state=live([],true);serveLogs([{seq:1,day:0,phase:'night',type:'learn',data:{type:'evilNeighborCount',count:0}},{seq:2,day:0,phase:'night',type:'learn',data:{type:'demonAmongTwo',yes:false,players:[{seat:2,alive:true},{seat:3,alive:true}]}}]);state.game!.logHead=2;transport.receive(state);await vi.waitFor(()=>expect(adapter.getSnapshot().nightInformation?.map(info=>info.value)).toEqual([0,false]));expect(adapter.getSnapshot()).not.toHaveProperty('secretSeats');});
+it('preserves falsy private receipt values without disclosing other roles',async()=>{
+  const adapter=start(true); const state=live([],true);
+  serveJournal([
+    journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'ability', actualMessage: { type: 'evilNeighborCount', count: 0 } }),
+    journalEntry(2, { type: 'information.received', recipientSeat: 1, channel: 'ability', actualMessage: { type: 'demonAmongTwo', yes: false, players: [{ seat: 2 }, { seat: 3 }] } }),
+  ]); state.game!.journalHead=2; transport.receive(state);
+  await vi.waitFor(()=>expect(adapter.getSnapshot().nightInformation?.map(info=>info.value)).toEqual([0,false]));
+  expect(adapter.getSnapshot()).not.toHaveProperty('secretSeats'); adapter.dispose?.();
+});

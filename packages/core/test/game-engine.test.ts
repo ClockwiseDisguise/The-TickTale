@@ -109,7 +109,7 @@ describe('game engine', () => {
       {
         onFirstNight: async (ctx) => {
           nightRuns.push(ctx.self.seat);
-          await ctx.learn({ type: 'first-night-info' });
+          await ctx.inform({ type: 'noMinions' });
         },
       },
       { firstNightOrder: 1 },
@@ -155,8 +155,8 @@ describe('game engine', () => {
     expect(state.verdict).toBeNull();
     expect(state.dayState).toEqual({ nominations: [], pendingExecution: null, executedToday: false, dayEnded: false });
     expect(nightRuns).toEqual([5]);
-    expect(state.log.entries).toHaveLength(1);
-    expect(state.log.entries[0]!.visibility).toEqual({ scope: 'player', seat: 5 });
+    expect(state.journal.entries).toHaveLength(7);
+    expect(state.journal.entries[6]!.audience).toEqual({ kind: 'seat', seat: 5 });
     expect(result).toEqual({ ended: false, verdict: null, checkpoints: [] });
   });
 
@@ -239,6 +239,9 @@ describe('game engine', () => {
     expect(order).toEqual(['setup:1', 'setup:5', 'night:dealt', 'night:5']);
     expect(dealt?.size).toBe(5);
     expect(dealt?.get(1)).toEqual({ role: 'librarian', alignment: 'good' });
+    const own=projectGameView(engine.state,{kind:'player',seat:1}).journal;
+    expect(own).toEqual(expect.arrayContaining([expect.objectContaining({event:{type:'information.received',recipientSeat:1,displayRole:'librarian',channel:'setup',actualMessage:{type:'identity',role:'librarian',alignment:'good'}}})]));
+    expect(JSON.stringify(own)).not.toContain('washerwoman');
     expect(dealt?.get(2)).toEqual({ role: 'librarian', alignment: 'good' });
     expect(dealt?.get(4)).toEqual({ role: 'poisoner', alignment: 'evil' });
     expect(dealt?.get(5)).toEqual({ role: 'imp', alignment: 'evil' });
@@ -336,6 +339,7 @@ describe('game engine', () => {
 
     await expect(engine.start(startRequest())).rejects.toThrow('deal exploded');
     expect(dealtCalled).toBe(false);
+    expect(engine.state.journal.entries.filter(e=>e.event.type==='information.received')).toEqual([]);
     expect(gateway.closed).toBe(true);
     // 半截发牌同样只作诊断快照：状态可读，但命令与重开都被拒绝。
     expect(engine.state.phase).toBe('night');
@@ -429,9 +433,9 @@ describe('game engine', () => {
       verdict: null,
       checkpoints: [{ trigger: 'dawn', deferred: false, verdict: null }],
     });
-    expect(day.logSeq).not.toBeNull();
-    expect(day.logSeq!.from).toBe(1);
-    expect(day.logSeq!.to).toBe(engine.state.log.entries.length);
+    expect(day.journalSeq).not.toBeNull();
+    expect(day.journalSeq!.from).toBe(7);
+    expect(day.journalSeq!.to).toBe(engine.state.journal.entries.length);
 
     const ended = await engine.dispatch({ type: 'endDay', actor: storyteller });
     expect(engine.state.phase).toBe('day');
@@ -441,13 +445,13 @@ describe('game engine', () => {
       verdict: null,
       checkpoints: [{ trigger: 'dusk', deferred: false, verdict: null }],
     });
-    expect(ended.logSeq).toBeNull();
+    expect(ended.journalSeq).toBeNull();
 
     const night = await engine.dispatch({ type: 'enterNight', actor: storyteller });
     expect(engine.state.phase).toBe('night');
     expect(engine.state.dayNumber).toBe(1);
     expect(night.checkpoints).toEqual([]);
-    expect(engine.state.log.entries.map((entry) => entry.type)).toEqual(['dawn', 'dusk']);
+    expect(engine.state.journal.entries.map((entry) => entry.event.type)).toEqual(['game.started',...Array(5).fill('information.received'),'phase.changed', 'phase.changed']);
   });
 
   it('maps nominate to the day module and returns the tally', async () => {
@@ -477,7 +481,7 @@ describe('game engine', () => {
       tied: false,
     });
     expect(result.checkpoints).toEqual([]);
-    expect(result.logSeq).not.toBeNull();
+    expect(result.journalSeq).not.toBeNull();
     expect(engine.state.dayState.pendingExecution).toBe(2);
 
     const executed = await engine.dispatch({ type: 'execute', actor: storyteller });
@@ -498,7 +502,7 @@ describe('game engine', () => {
 
     const ended = await engine.dispatch({ type: 'endNominations', actor: storyteller });
     expect(ended).toMatchObject({ type: 'endNominations', ended: false, checkpoints: [] });
-    expect(ended.logSeq).toBeNull();
+    expect(ended.journalSeq).toBeNull();
 
     const claim = await engine.dispatch({
       type: 'publicClaim',
@@ -508,8 +512,8 @@ describe('game engine', () => {
     expect(claim.checkpoints).toEqual([
       { trigger: 'publicClaim', deferred: false, verdict: null },
     ]);
-    expect(claim.logSeq).not.toBeNull();
-    expect(engine.state.log.entries.some((entry) => entry.type === 'publicClaim')).toBe(true);
+    expect(claim.journalSeq).not.toBeNull();
+    expect(engine.state.journal.entries.some((entry) => entry.event.type === 'public.claim')).toBe(true);
   });
 
   it('maps storytellerKill to the death pipeline', async () => {
@@ -523,7 +527,7 @@ describe('game engine', () => {
     });
     expect(engine.state.players[0]!.alive).toBe(false);
     expect(result.checkpoints).toEqual([{ trigger: 'death', deferred: false, verdict: null }]);
-    expect(result.logSeq).not.toBeNull();
+    expect(result.journalSeq).not.toBeNull();
   });
 
   it('forceEnd writes the verdict, closes the gateway and rejects later commands', async () => {
@@ -541,7 +545,7 @@ describe('game engine', () => {
       ended: true,
       verdict: { winner: 'evil', reason: 'storyteller calls it' },
       checkpoints: [],
-      logSeq: null,
+      journalSeq: {from:7,to:7},
     });
     expect(engine.state.status).toBe('ended');
     expect(engine.state.verdict).toEqual({ winner: 'evil', reason: 'storyteller calls it' });

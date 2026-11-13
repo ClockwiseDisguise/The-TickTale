@@ -1,12 +1,14 @@
-import type { GameActionDto, DecisionDto, GameDto, LogDto, LogViewDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
+import type { GameActionDto, DecisionDto, GameDto, JournalPageDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
 import { createPreparationDraft } from './preparation/draft';
 import { clearPreparationCache, readPreparationCache, writePreparationCache } from './preparation/cache';
 import { TIME_FIELDS } from '@ticktale/protocol';
 import type { RoomEntry } from '../../shared/types';
 import { Connection, type Request } from '../../shared/network';
-import { SCRIPTS, roleById } from './catalog';
-import type { Command, GameAdapter, GameLog, GameSnapshot, NightAction, RoomMember, RoomSnapshot, SecretSeat } from './model';
-import type { InformationChoice, NightInformation } from './night/types';
+import { SCRIPTS } from './catalog';
+import type { JournalEntry } from '@ticktale/core';
+import { informationReceipt, ownInformationEntries, renderJournalEntry } from './journalRendering';
+import type { Command, GameAdapter, GameSnapshot, NightAction, RoomMember, RoomSnapshot, SecretSeat } from './model';
+import type { InformationChoice } from './night/types';
 
 interface InformationDraft { players: [string | null, string | null]; roleId: string | null; none: boolean }
 interface Drafts {
@@ -39,20 +41,21 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   const listeners = new Set<() => void>();
   const drafts: Drafts = { information: {}, bluffs: {} };
 
-  // 日志按送达位置增量拉取：缓存始终按 seq 升序，offset 是已消费的送达下标。
-  let logEntries: LogDto[] = [];
-  const logSeen = new Set<number>();
-  let logOffset = 0;
-  let logHead = 0;
-  let logDirty = false;
-  let logError: string | undefined;
-  let logPulling = false;
-  let logRepeat = false;
-  let logRetry: ReturnType<typeof setTimeout> | undefined;
-  let logBackoff = 0;
-  let logGeneration = 0;
-  let logScope = '';
-  let logLifecycle: string | undefined;
+  // Cursor counts delivered entries; raw chronological seq can arrive out of order.
+  let journalEntries: JournalEntry[] = [];
+  const journalSeen = new Set<string>();
+  let journalOffset = 0;
+  let journalHead = 0;
+  let journalEpoch = '';
+  let journalDirty = false;
+  let journalError: string | undefined;
+  let journalPulling = false;
+  let journalRetry: ReturnType<typeof setTimeout> | undefined;
+  let journalBackoff = 0;
+  let journalGeneration = 0;
+  let journalScope = '';
+  // A page can observe reveal/authority before its corresponding pushed snapshot.
+  let epochBridge: { snapshotEpoch: string; scope: string } | undefined;
 
   const host = () => latest ? latest.room.storytellerId === room.profile.id : room.viewer === 'storyteller';
   const roomHost = () => latest ? latest.room.hostId === room.profile.id : false;
@@ -97,8 +100,8 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   function actionFor(decision: DecisionDto, game: GameDto): NightAction {
     const actorSeat = decision.actorSeat ?? decision.ownerSeat ?? game.self?.seat;
     const sourceRole = decision.roleId ?? game.players.find(player => player.seat === actorSeat)?.role ?? game.self?.role ?? undefined;
-    const disguise = logEntries.findLast(entry => entry.type === 'drunkDisguise' && entry.sourceSeat === actorSeat)?.data.role;
-    const role = uiRole(sourceRole === 'drunk' && typeof disguise === 'string' ? disguise : sourceRole);
+    const disguise = historicalDisplayRole(actorSeat);
+    const role = uiRole(sourceRole === 'drunk' ? disguise : sourceRole);
     const bluffs = decision.type === 'bluffs';
     const selectedBluffs = drafts.bluffs[decision.id];
     const reference = asRecord(decision.reference);
@@ -121,58 +124,9 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     };
   }
 
-  function receipt(entry: LogDto, game: GameDto): NightInformation {
-    const info = entry.data;
-    const sourceRoleId = uiRole(entry.sourceRoleId ?? game.players.find(player => player.seat === entry.sourceSeat)?.role ?? game.self?.role ?? undefined);
-    const base = { id: `${game.id}:learn:${entry.seq}`, sourceRoleId, round: entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day), playerIds: [] as string[], text: '' };
-    if (info.type === 'twoPlayersOneRole') {
-      const players = refSeats(info.players);
-      const roleId = typeof info.role === 'string' ? uiRole(info.role) : undefined;
-      return { ...base, playerIds: players, roleId, text: `${players.map(name).join('与')}中有一人是${roleById(roleId)?.name ?? roleId ?? '该角色'}。` };
-    }
-    if (info.type === 'executedRole' || info.type === 'playerRole') {
-      const playerIds = refSeats([info.player]);
-      const roleId = typeof info.role === 'string' ? uiRole(info.role) : undefined;
-      const roleName = roleById(roleId)?.name ?? roleId ?? '该角色';
-      return { ...base, playerIds, roleId, text: info.type === 'executedRole'
-        ? `今天死于处决的${name(playerIds[0])}是${roleName}。`
-        : `${name(playerIds[0])}的角色是${roleName}。` };
-    }
-    if (info.type === 'evilRecognition') {
-      const demon = asRecord(info.demon).seat;
-      const minions = refSeats(info.minions);
-      const bluffs = Array.isArray(info.bluffs) ? info.bluffs.filter((id): id is string => typeof id === 'string').map(uiRole) : [];
-      return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: typeof demon === 'number' ? String(demon) : '', minionIds: minions }, roleIds: bluffs,
-        text: `恶魔：${typeof demon === 'number' ? name(demon) : '未知'}；爪牙：${minions.map(name).join('、') || '无'}。` };
-    }
-    if (info.type === 'demonBluffs') {
-      const roleIds = Array.isArray(info.bluffs) ? info.bluffs.filter((id): id is string => typeof id === 'string').map(uiRole) : [];
-      return { ...base, sourceLabel: '恶魔伪装', roleIds, text: `恶魔伪装：${roleIds.map(id => roleById(id)?.name ?? id).join('、')}。` };
-    }
-    if (typeof info.count === 'number') return { ...base, value: info.count, text: `你得知的数量：${info.count}。` };
-    if (typeof info.yes === 'boolean') return { ...base, value: info.yes, playerIds: refSeats(info.players), text: info.yes ? '是。' : '不是。' };
-    const absent: Record<string, string> = { noExecutionToday: '今天没有玩家死于处决。', noOutsiders: '没有外来者在场。', noTownsfolk: '没有可告知的镇民。', noMinions: '没有可告知的爪牙。' };
-    return { ...base, ...(absent[String(info.type)] ? { empty: true } : {}), text: absent[String(info.type)] ?? (typeof info.text === 'string' ? info.text : '你获得了一条信息，请查看能力日志。') };
-  }
-
-  function logFor(entry: LogDto, game: GameDto): GameLog {
-    const data = entry.data;
-    const text: Record<string, string> = {
-      dawn: '天亮了，进入白天。', dusk: '夜幕降临。',
-      deathAnnounced: `${name(Number(data.seat))}死亡。`, revivalAnnounced: `${name(Number(data.seat))}复活。`,
-      death: `${name(Number(data.seat))}死亡（夜晚裁定）。`,
-      nomination: `${name(Number(data.nominator))}提名${name(Number(data.nominee))}。`,
-      vote: `${name(Number(data.voter))}举手赞成处决${name(Number(data.nominee))}。`,
-      voteResult: `${name(Number(data.nominee))}获得${Number(data.votes)}票。`,
-      execution: `${name(Number(data.seat))}被处决。`,
-    };
-    const labels: Record<string, string> = { dawn: '黎明', dusk: '阶段', death: '死亡', deathAnnounced: '死亡', revivalAnnounced: '复活', nomination: '提名', vote: '投票', voteResult: '投票', execution: '处决', learn: '信息' };
-    const round = entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day);
-    return { id: `${game.id}:${entry.seq}`, phase: `第 ${round} ${entry.phase === 'night' ? '夜' : '天'}`,
-      text: entry.type === 'learn' ? receipt(entry, game).text : text[entry.type] ?? (typeof data.text === 'string' ? data.text : '对局状态已更新。'),
-      type: labels[entry.type] ?? '裁定', time: (latest?.room.createdAt ?? 0) + entry.seq,
-      public: ['dawn', 'dusk', 'deathAnnounced', 'revivalAnnounced', 'nomination', 'vote', 'voteResult', 'execution', 'publicClaim'].includes(entry.type),
-    };
+  function historicalDisplayRole(seat: number | undefined): string | undefined {
+    const receipt = ownInformationEntries(journalEntries, seat).findLast(entry => entry.event.channel === 'setup' && entry.event.actualMessage.type === 'identity');
+    return receipt?.event.actualMessage.type === 'identity' ? receipt.event.actualMessage.role : undefined;
   }
 
   function project(): RoomSnapshot {
@@ -196,13 +150,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     const round = game ? game.phase === 'night' || game.operation === 'enterNight' ? game.dayNumber + 1 : Math.max(1, game.dayNumber) : 1;
     const secretSeats: SecretSeat[] = seats.map(seat => {
       const player = gamePlayers.find(candidate => candidate.seat === seat.number);
-      return { id: seat.id, trueRole: player?.role ? uiRole(player.role) : undefined, perceivedRole: player?.role === 'drunk' ? uiRole(logEntries.findLast(entry => entry.type === 'drunkDisguise' && entry.sourceSeat === seat.number)?.data.role as string | undefined) || undefined : player?.role ? uiRole(player.role) : undefined,
+      return { id: seat.id, trueRole: player?.role ? uiRole(player.role) : undefined, perceivedRole: player?.role === 'drunk' ? uiRole(historicalDisplayRole(seat.number)) || undefined : player?.role ? uiRole(player.role) : undefined,
         trueFaction: player?.alignment ?? 'good', drunk: player?.drunk ?? false, poisoned: player?.poisoned ?? false,
         ...(!game && configuration?.rolePresets.find(preset => preset.seat === seat.number) ? { presetRole: uiRole(configuration.rolePresets.find(preset => preset.seat === seat.number)!.role), presetPerceivedRole: uiRole(configuration.rolePresets.find(preset => preset.seat === seat.number)!.requirements.find(requirement => requirement.value)?.value) || undefined } : {}),
       };
     });
-    const logs = game ? logEntries.map(entry => logFor(entry, game)) : [];
-    const information = viewer === 'player' && game ? logEntries.filter(entry => entry.type === 'learn').map(entry => receipt(entry, game)) : [];
+    const information = viewer === 'player' && game ? ownInformationEntries(journalEntries, selfSeat()).map(entry => informationReceipt(entry, journalEpoch, name)) : [];
     const pendingActions = game?.decisions.map(decision => actionFor(decision, game)) ?? [];
     const activeIds = new Set(pendingActions.map(action => action.id));
     const queue = [...observed.values()].map(action => activeIds.has(action.id) ? pendingActions.find(pending => pending.id === action.id)! : { ...action, status: 'done' as const, stage: 'complete' as const });
@@ -214,7 +167,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       votes: Object.fromEntries(voting.ballots.filter(ballot => ballot.counted !== undefined).map(ballot => [String(ballot.seat), !!ballot.counted])),
       hands: Object.fromEntries(voting.ballots.map(ballot => [String(ballot.seat), { raised: ballot.raised, useDeadVote: gamePlayers.find(player => player.seat === ballot.seat)?.alive === false && ballot.raised }])),
     } : pendingNomination ? { actorId: String(pendingNomination.nominator), targetId: String(pendingNomination.nominee), order: [], cursor: 0, votes: {} } : undefined;
-    const networkError = error ?? game?.error ?? (connectionState === 'connected' ? logError : undefined);
+    const networkError = error ?? game?.error ?? (connectionState === 'connected' ? journalError : undefined);
     const snapshot: GameSnapshot = {
       lifecycle: game?.lifecycle,
       rolesDealt: !!game,
@@ -231,14 +184,14 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       setupChoices: configuration?.rolePresets.flatMap(preset => preset.requirements.map(requirement => ({ ...requirement, seat: preset.seat, candidates: requirement.candidates.map(uiRole), value: requirement.value ? uiRole(requirement.value) : undefined }))) ?? [],
       ...(viewer === 'player' && game?.self?.role ? { myRole: { roleId: uiRole(game.self.role), faction: game.self.alignment ?? 'good' } } : {}),
       myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === String(selfSeat())) : undefined,
-      nightInformation: information, ownLogs: viewer === 'player' ? logs.filter(log => !log.public) : [], logs, nomination,
+      nightInformation: information, journal: journalEntries, nomination,
       voteResults: game?.nominations.map(item => ({ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes })) ?? [],
       nominated: game?.nominations.map(item => String(item.nominee)) ?? [], nominators: game?.nominations.map(item => String(item.nominator)) ?? [],
       candidateId: game?.pendingExecution === null || game?.pendingExecution === undefined ? null : String(game.pendingExecution),
       winner: game?.verdict?.winner, winnerReason: game?.verdict?.reason,
       ...(game?.lifecycle === 'ended' ? { resultAt: latest?.serverTime } : {}),
       roomMembers: roomMembers(),
-      eventNotice: game?.phase === 'day' ? logs.findLast(log => log.type === '黎明')?.text : undefined,
+      eventNotice: game?.phase === 'day' ? (() => { const dawn = journalEntries.findLast(entry => entry.event.type === 'phase.changed' && entry.event.stage === 'dawn'); return dawn ? renderJournalEntry(dawn, name) : undefined; })() : undefined,
       storytellerControl: game?.storytellerControl,
       network: { connection: connectionState, busy: inFlight > 0, ...(networkError ? { error: networkError } : {}), enabledRoleIds: latest?.roles.filter(role => role.enabled).map(role => uiRole(role.id)) ?? [] },
     };
@@ -382,7 +335,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (decision.type !== 'pairInformation') throw new Error('当前行动需要其拥有者直接提交选择');
         const choice = informationChoice(decision); if (!choice.ready) throw new Error('请完成后端允许的两名玩家与角色组合');
         if (choice.noneSelected && !decision.noneType) throw new Error('后端尚未提供无人信息的答案类型');
-        const answer: DecisionAnswer = choice.noneSelected ? { type: decision.noneType! } : { type: 'twoPlayersOneRole', players: choice.players.map(id => ({ seat: numberSeat(id!), alive: latest!.game!.players.find(player => player.seat === numberSeat(id!))?.alive ?? true })), role: backendRole(choice.roleId!) };
+        const answer: DecisionAnswer = choice.noneSelected ? { type: decision.noneType! } : { type: 'twoPlayersOneRole', players: choice.players.map(id => ({ seat: numberSeat(id!) })), role: backendRole(choice.roleId!) };
         return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer } }, decision.id);
       }
       case 'nominate': if (command.actorId && command.actorId !== String(selfSeat())) throw new Error('只能以自己的座位提名'); return gameCommand({ type: 'nominate', nominee: numberSeat(command.id) });
@@ -402,92 +355,87 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     }
   }
 
-  function logScopeOf(next: SnapshotDto): string {
+  function journalScopeOf(next: SnapshotDto): string {
     if (!next.game) return '';
-    if (next.room.storytellerId === room.profile.id) return `${next.game.id}:storyteller`;
+    if (next.room.storytellerId === room.profile.id) return next.game.id + ':truth';
     const member = next.room.members.find(candidate => candidate.accountId === room.profile.id);
     return member?.seat !== null && member?.seat !== undefined
-      ? `${next.game.id}:player:${member.seat}`
-      : `${next.game.id}:spectator:${next.room.spectatorVisibility}`;
+      ? next.game.id + ':seat' + member.seat
+      : next.game.id + ':' + (next.room.spectatorVisibility === 'storyteller' ? 'truth' : 'public');
   }
-  function resetLogs() {
-    logEntries = []; logSeen.clear();
-    logOffset = 0; logHead = 0; logDirty = false; logError = undefined;
-    clearLogRetry(); logBackoff = 0;
-    logGeneration++;
+  function resetJournal(epoch: string) {
+    journalEntries = []; journalSeen.clear();
+    journalOffset = 0; journalHead = 0; journalEpoch = epoch;
+    journalDirty = false; journalError = undefined;
+    clearJournalRetry(); journalBackoff = 0;
+    journalGeneration++;
   }
-  /** 保留已缓存条目，从送达流起点重拉，靠 seq 去重补齐此前不可见的内容。 */
-  function rewindLogs() {
-    logOffset = 0; logDirty = true; logGeneration++;
+  function mergeJournalEntries(entries: readonly JournalEntry[]) {
+    const fresh = entries.filter(entry => {
+      if (journalSeen.has(entry.id)) return false;
+      journalSeen.add(entry.id); return true;
+    });
+    journalEntries = [...journalEntries, ...fresh];
   }
-  function mergeLogEntries(page: readonly LogDto[]) {
-    const batch = new Set<number>();
-    const fresh = page.filter(entry => {
-      if (logSeen.has(entry.seq) || batch.has(entry.seq)) return false;
-      batch.add(entry.seq); return true;
-    }).sort((left, right) => left.seq - right.seq);
-    if (!fresh.length) return;
-    const merged: LogDto[] = [];
-    let cached = 0; let incoming = 0;
-    while (cached < logEntries.length && incoming < fresh.length) {
-      const left = logEntries[cached]!; const right = fresh[incoming]!;
-      if (left.seq <= right.seq) { merged.push(left); cached++; }
-      if (right.seq < left.seq) { merged.push(right); incoming++; }
-    }
-    merged.push(...logEntries.slice(cached), ...fresh.slice(incoming));
-    logEntries = merged;
-    for (const seq of batch) logSeen.add(seq);
-  }
-  /** 单飞拉取；失败只停在本页之前，不抛错（可能由连接回调同步调用）。 */
-  function pullLogs(): void {
-    clearLogRetry();
-    if (disposed || connectionState !== 'connected' || !connection || !latest?.game) return;
-    if (logPulling) { logRepeat = true; return; }
-    logPulling = true;
+  /** One flight across all generations, including obsolete failures. */
+  function pullJournal(): void {
+    clearJournalRetry();
+    if (disposed || connectionState !== 'connected' || !connection || !latest?.game || !journalEpoch || journalPulling) return;
+    journalPulling = true;
     void (async () => {
       try {
-        do {
-          logRepeat = false;
-          while (!disposed && connectionState === 'connected' && latest?.game && (logDirty || logHead > logOffset)) {
-            const generation = logGeneration;
-            const afterOffset = logOffset;
-            const view = await connection!.request({ type: 'session.log', payload: { roomId: room.id, afterOffset } }) as LogViewDto;
+        while (!disposed && connectionState === 'connected' && latest?.game && journalEpoch && (journalDirty || journalHead > journalOffset)) {
+          const generation = journalGeneration;
+          const afterOffset = journalOffset;
+          const requestedEpoch = journalEpoch;
+          let page: JournalPageDto;
+          try {
+            page = await connection!.request({ type: 'session.journal', payload: { roomId: room.id, afterOffset, epoch: requestedEpoch } }) as JournalPageDto;
+          } catch (cause) {
             if (disposed) return;
-            if (generation !== logGeneration) { logRepeat = true; break; }
-            mergeLogEntries(view.entries);
-            // 快照可能比在途响应新，不能让旧响应的 head 把已推进的目标拉回去。
-            logHead = Math.max(logHead, view.head);
-            // 服务端按 head 切片，本页终点不会越过 view.head；head 回退只可能来自快照，由 receiveSnapshot 回卷。
-            logOffset = afterOffset + view.entries.length;
-            logDirty = false;
-            logError = undefined;
-            logBackoff = 0;
+            if (generation !== journalGeneration) continue;
+            const code = cause instanceof Error && 'code' in cause ? cause.code : undefined;
+            if (typeof code === 'string' && ['unauthenticated', 'session-replaced', 'not-member', 'room-not-found', 'room-closed', 'forbidden'].includes(code)) {
+              resetJournal('');
+              journalError = cause instanceof Error ? cause.message : '无权读取日志';
+              publish();
+              break;
+            }
+            journalDirty = true;
+            if (connectionState === 'connected') {
+              journalError = cause instanceof Error ? cause.message : '日志同步失败';
+              scheduleJournalRetry();
+            } else journalError = undefined;
             publish();
-            // head 可能来自更新的快照，不能只看本页的 hasMore；空页才保证无法再前进。
-            if (view.entries.length === 0) break;
+            break;
           }
-        } while (logRepeat && !disposed);
-      } catch (cause) {
-        if (disposed) return;
-        logDirty = true;
-        if (connectionState === 'connected') {
-          logError = cause instanceof Error ? cause.message : '日志同步失败';
-          scheduleLogRetry();
-        } else logError = undefined;
-        publish();
+          if (disposed) return;
+          if (generation !== journalGeneration) continue;
+          if (page.epoch !== requestedEpoch) {
+            epochBridge = { snapshotEpoch: latest.game.journalEpoch, scope: journalScope };
+            resetJournal(page.epoch);
+          }
+          mergeJournalEntries(page.entries);
+          journalOffset = (page.epoch === requestedEpoch ? afterOffset : 0) + page.entries.length;
+          journalHead = Math.max(journalHead, page.head);
+          journalDirty = page.hasMore;
+          journalError = undefined; journalBackoff = 0;
+          publish();
+          // Never spin on a server page that cannot advance.
+          if (!page.entries.length) { journalDirty = false; break; }
+        }
       } finally {
-        logPulling = false;
+        journalPulling = false;
       }
     })();
   }
-  function clearLogRetry() {
-    if (logRetry !== undefined) { clearTimeout(logRetry); logRetry = undefined; }
+  function clearJournalRetry() {
+    if (journalRetry !== undefined) { clearTimeout(journalRetry); journalRetry = undefined; }
   }
-  /** 失败后指数退避（500ms 起，10s 封顶），成功一页即清零；断线与销毁时取消。 */
-  function scheduleLogRetry() {
-    if (disposed || logRetry !== undefined) return;
-    logBackoff = logBackoff === 0 ? 500 : Math.min(logBackoff * 2, 10_000);
-    logRetry = setTimeout(() => { logRetry = undefined; pullLogs(); }, logBackoff);
+  function scheduleJournalRetry() {
+    if (disposed || journalRetry !== undefined) return;
+    journalBackoff = journalBackoff === 0 ? 500 : Math.min(journalBackoff * 2, 10_000);
+    journalRetry = setTimeout(() => { journalRetry = undefined; pullJournal(); }, journalBackoff);
   }
 
   function receiveSnapshot(next: SnapshotDto) {
@@ -497,16 +445,18 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       else preparation.sync(next);
     } else { preparation = undefined; clearPreparationCache(next, room.profile.id); }
     latest = next;
-    const scope = logScopeOf(next);
-    if (scope !== logScope) {
-      logScope = scope;
-      resetLogs();
-    } else if (next.game?.lifecycle === 'ended' && logLifecycle !== 'ended') {
-      rewindLogs();
+    const scope = journalScopeOf(next);
+    const epoch = next.game?.journalEpoch ?? '';
+    const laggingEpoch = epochBridge?.snapshotEpoch === epoch && epochBridge.scope === scope && scope === journalScope;
+    if (scope !== journalScope || (epoch !== journalEpoch && !laggingEpoch)) {
+      journalScope = scope;
+      epochBridge = undefined;
+      resetJournal(epoch);
     }
-    logLifecycle = next.game?.lifecycle;
-    logHead = next.game?.logHead ?? 0;
-    if (logHead < logOffset) rewindLogs();
+    if (!laggingEpoch) {
+      if (epoch === journalEpoch) epochBridge = undefined;
+      journalHead = Math.max(journalHead, next.game?.journalHead ?? 0);
+    }
     const effectivePhase = next.game?.operation === 'enterNight' ? 'night' : next.game?.phase;
     const night = next.game ? `${next.game.id}:${next.game.dayNumber}:${effectivePhase}` : '';
     if (night !== observedNight) { observed.clear(); observedNight = night; }
@@ -516,12 +466,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     for (const id of Object.keys(drafts.information)) if (!ids.has(id)) delete drafts.information[id];
     for (const id of Object.keys(drafts.bluffs)) if (!ids.has(id)) delete drafts.bluffs[id];
     publish();
-    pullLogs();
+    pullJournal();
   }
   function connect() {
     connection = new Connection(room.id, receiveSnapshot,
-      status => { if (!disposed) { if (status !== 'connected') clearLogRetry(); connectionState = status; publish(); if (status === 'connected') pullLogs(); } }, message => { error = message; publish(); }, reason => { if (latest) clearPreparationCache(latest, room.profile.id); dispose(); onRemoved(reason); });
+      status => { if (!disposed) { if (status !== 'connected') clearJournalRetry(); connectionState = status; publish(); if (status === 'connected') pullJournal(); } }, message => { error = message; publish(); }, reason => { if (latest) clearPreparationCache(latest, room.profile.id); dispose(); onRemoved(reason); });
   }
-  const dispose = () => { if (disposed) return; disposed = true; clearLogRetry(); connection?.dispose(); listeners.clear(); };
+  const dispose = () => { if (disposed) return; resetJournal(''); snapshot = { ...snapshot, journal: [], nightInformation: [] }; disposed = true; connection?.dispose(); listeners.clear(); };
   return { getSnapshot: () => snapshot, dispatch, subscribe(listener) { listeners.add(listener); if (!connection && !disposed) connect(); return () => listeners.delete(listener); }, clear: dispose, dispose };
 }

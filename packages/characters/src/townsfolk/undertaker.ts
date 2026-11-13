@@ -1,76 +1,72 @@
-import { learnInformation, playerRef } from '../ability/ability.js';
-import type {
-  DeathEvent,
-  LearnQuery,
-  NightContext,
-  PlayerRef,
-  PluginContext,
-  RoleId,
-} from '@ticktale/core';
+import { learnInformation, informationRef } from '../ability/ability.js';
+import type { DeathEvent, GameInformation, NightContext, PluginContext, } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-
 /** 送葬者看到的信息：今天白天被处决并死亡的那名玩家及其角色。 */
-export interface ExecutedRoleInfo extends LearnQuery {
-  readonly type: 'executedRole';
-  readonly player: PlayerRef;
-  readonly role: RoleId;
-}
-
+export type ExecutedRoleInfo = Extract<GameInformation, {
+  type: 'executedRole';
+}>;
 /** 今天白天没有人因处决死亡时的信息。 */
-export interface NoExecutionInfo extends LearnQuery {
-  readonly type: 'noExecutionToday';
-}
-
+export type NoExecutionInfo = Extract<GameInformation, {
+  type: 'noExecutionToday';
+}>;
 interface UndertakerRecord {
   readonly seat: number;
 }
-
 function undertakerRecord(ctx: PluginContext): UndertakerRecord | undefined {
   return ctx.state.undertaker as UndertakerRecord | undefined;
 }
-
 /**
- * 只有"死于处决"才算数：夜杀、说书人下刀与连锁死亡都不带 `execution`
- * 标签。处决被和平主义者等阻止时不会走到死亡触发，自然也不记录。
- */
-async function recordExecution(
-  ctx: PluginContext,
-  event: DeathEvent,
-): Promise<void> {
-  if (!event.tags.includes('execution')) return;
-  await ctx.update(draft => { draft.state.undertaker = { seat: event.player.seat } satisfies UndertakerRecord; });
-}
-
-/**
- * 每个夜晚（除首夜）报出今天被处决者的角色。角色取登记结果：间谍/陌客
- * 一类"被当作"的答案会自然生效，插件不读真相。
- */
-async function learnExecutedRole(ctx: NightContext): Promise<void> {
-  const record = undertakerRecord(ctx);
-  if (!record) {
-    await learnInformation(ctx, { type: 'noExecutionToday' });
+* 只有"死于处决"才算数：夜杀、说书人下刀与连锁死亡都不带 `execution`
+* 标签。处决被和平主义者等阻止时不会走到死亡触发，自然也不记录。
+*/
+async function recordExecution(ctx: PluginContext, event: DeathEvent): Promise<void> {
+  if (!event.tags.includes('execution'))
     return;
-  }
-
-  const player = ctx.players.find((candidate) => candidate.seat === record.seat);
-  if (!player) {
-    throw new Error(`送葬者：座位表里没有 ${record.seat}`);
-  }
-  const seen = await ctx.registration.identity(player, 'role');
-  await learnInformation(ctx, { type: 'executedRole', player: playerRef(player), role: seen.role });
-  await ctx.update(draft => { delete draft.state.undertaker; });
+  await ctx.update(draft => {
+    draft.state.undertaker = {
+      seat: event.player.seat
+    } satisfies UndertakerRecord;
+  });
 }
-
-async function clearRecord(ctx: PluginContext): Promise<void> {
-  await ctx.update(draft => { delete draft.state.undertaker; });
-}
-
 /**
- * 送葬者：每个夜晚（除首夜）得知今天白天死于处决的玩家的角色。
- *
- * 处决在黄昏结算，夜里读到的记录只可能是"今天"的；黎明与能力失效时都
- * 清掉记录，避免死者复活或能力被跳过之后把旧处决带到下一夜。
- */
+* 每个夜晚（除首夜）报出今天被处决者的角色。角色取登记结果：间谍/陌客
+* 一类"被当作"的答案会自然生效，插件不读真相。
+*/
+async function learnExecutedRole(ctx: NightContext): Promise<void> {
+  return ctx.action.run('executionInformation', async () => {
+    const record = undertakerRecord(ctx);
+    if (!record) {
+      await learnInformation(ctx, {
+        type: 'noExecutionToday'
+      });
+      return;
+    }
+    const player = ctx.players.find((candidate) => candidate.seat === record.seat);
+    if (!player) {
+      throw new Error(`送葬者：座位表里没有 ${record.seat}`);
+    }
+    const seen = await ctx.registration.identity(player, 'role');
+    await learnInformation(ctx, {
+      type: 'executedRole', player: informationRef(player), role: seen.role
+    }, {
+      consideredSeats: [player.seat]
+    });
+    await ctx.update(draft => {
+      delete draft.state.undertaker;
+    });
+  });
+}
+async function clearRecord(ctx: PluginContext): Promise<void> {
+  await ctx.update(draft => {
+    delete draft.state.undertaker;
+  });
+}
+/**
+* 送葬者：每个夜晚（除首夜）得知今天白天死于处决的玩家的角色。
+*
+* 处决在黄昏结算，夜里读到的记录只可能是"今天"的；黎明与能力失效时都
+* 清掉记录，避免死者复活或能力被跳过之后把旧处决带到下一夜。
+*/
 export const undertaker = defineCharacter('undertaker', '送葬者', {
   team: 'townsfolk',
   order: 254,

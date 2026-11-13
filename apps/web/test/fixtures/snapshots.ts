@@ -21,7 +21,7 @@ export function hostSnapshot(patch: Partial<StorytellerSnapshot> = {}): Storytel
  seats: Array.from({ length: 7 }, (_, i) => ({ id: `s${i+1}`, number: i+1, playerId: `p${i+1}`, name: `玩家${i+1}`, online: true, alive: true, deadVoteUsed: false })),
  secretSeats: ['Washerwoman','Librarian','Investigator','Empath','Butler','Poisoner','Imp'].map((role, i) => ({ id: `s${i+1}`, trueRole: role, perceivedRole: role, trueFaction: i<5?'good':'evil', drunk: false, poisoned: false })),
  times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 3 }, paused: false, startedAt: 1, checklist: [{ text: '服务器已允许开场', done: true }],
- ownLogs: [], logs: [],  voteResults: [], nominated: [], nominators: [], candidateId: null,  queue: [],
+ journal: [],  voteResults: [], nominated: [], nominators: [], candidateId: null,  queue: [],
  network: { connection: 'connected', busy: false, enabledRoleIds: roles.map(role => role.icon) }, ...patch };
 }
 export function playerSnapshot(patch: Partial<RoomSnapshot> = {}): RoomSnapshot { const { secretSeats: _, queue: __, ...base } = hostSnapshot(); return { ...base, viewer: 'player', selfSeatId: 's1', myRole: { roleId: 'Washerwoman', faction: 'good' }, ...patch } as RoomSnapshot; }

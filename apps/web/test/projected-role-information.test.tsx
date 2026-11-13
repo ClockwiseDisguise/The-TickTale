@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { snapshotSchema, type LogDto, type SnapshotDto } from '@ticktale/protocol';
+import { snapshotSchema, type SnapshotDto } from '@ticktale/protocol';
+import type { GameInformation } from '@ticktale/core';
+import { journalEntry } from './fixtures/journal';
 import { GameRoom } from '../src/features/game/GameRoom';
 import { networkSnapshot, room } from './fixtures/snapshots';
 
@@ -22,7 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-function projected(sourceRole: 'undertaker' | 'ravenkeeper', data: LogDto['data']): SnapshotDto {
+function projected(sourceRole: 'undertaker' | 'ravenkeeper', actualMessage: GameInformation): SnapshotDto {
   const { configuration: _privateSetup, ...base } = networkSnapshot();
   const roles = [...base.roles,
     { id: 'undertaker', name: '送葬者', icon: 'Undertaker', team: 'townsfolk' as const, enabled: true },
@@ -30,16 +32,16 @@ function projected(sourceRole: 'undertaker' | 'ravenkeeper', data: LogDto['data'
     { id: 'monk', name: '僧侣', icon: 'Monk', team: 'townsfolk' as const, enabled: true },
     { id: 'baron', name: '男爵', icon: 'Baron', team: 'minion' as const, enabled: true },
   ];
-  const entry: LogDto = { seq: 1, day: 1, phase: 'night', type: 'learn', sourceSeat: 1, sourceRoleId: sourceRole, data };
-  transport.request.mockImplementation((request: { type: string }) => request.type === 'session.log'
-    ? Promise.resolve({ entries: [entry], head: 1, hasMore: false })
+  const entry = journalEntry(1, { type: 'information.received', recipientSeat: 1, displayRole: sourceRole, channel: 'ability', actualMessage }, { day: 1 });
+  transport.request.mockImplementation((request: { type: string }) => request.type === 'session.journal'
+    ? Promise.resolve({ entries: [entry], head: 1, epoch: 'learn-game:seat1', hasMore: false })
     : Promise.resolve({ accepted: true }));
   return snapshotSchema.parse({ ...base, roles, room: { ...base.room, status: 'playing' },
     setup: { ...base.setup, script: { ...base.setup.script!, roles: roles.map(role => role.id) } },
     game: { id: 'learn-game', lifecycle: 'running', busy: false, phase: 'night', dayNumber: 1,
       players: Array.from({ length: 7 }, (_, index) => ({ seat: index + 1, alive: index === 0 ? sourceRole !== 'ravenkeeper' : index !== 1 })),
       self: { seat: 1, role: sourceRole, alignment: 'good' },
-      logHead: 1,
+      journalHead: 1, journalEpoch: 'learn-game:seat1',
       decisions: [], voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
     },
   });
@@ -53,10 +55,10 @@ async function open(snapshot: SnapshotDto) {
 }
 
 it.each([
-  { sourceRole: 'undertaker' as const, type: 'executedRole', role: 'monk', roleName: '僧侣', text: '今天死于处决的2号 玩家2是僧侣。' },
-  { sourceRole: 'ravenkeeper' as const, type: 'playerRole', role: 'baron', roleName: '男爵', text: '2号 玩家2的角色是男爵。' },
-])('renders $type from private learn DTOs in the active workbench and logs', async ({ sourceRole, type, role, roleName, text }) => {
-  const snapshot = projected(sourceRole, { type, player: { seat: 2, alive: false }, role });
+  { sourceRole: 'undertaker' as const, type: 'executedRole' as const, role: 'monk', roleName: '僧侣', text: '今天死于处决的2号 玩家2是僧侣。' },
+  { sourceRole: 'ravenkeeper' as const, type: 'playerRole' as const, role: 'baron', roleName: '男爵', text: '2号 玩家2的角色是男爵。' },
+])('renders $type from canonical actual messages in the active workbench and logs', async ({ sourceRole, type, role, roleName, text }) => {
+  const snapshot = projected(sourceRole, { type, player: { seat: 2 }, role });
   // Public player projections supply no target identity; only the private learn payload does.
   expect(snapshot.game!.players.every(player => player.role === undefined)).toBe(true);
   const information = await open(snapshot);
@@ -66,8 +68,8 @@ it.each([
   expect(information.querySelectorAll('.information-token')).toHaveLength(2);
   if (sourceRole === 'ravenkeeper') expect(screen.getByRole('button', { name: /^1号，.*，死亡$/ })).toBeTruthy();
   expect(screen.getByRole('button', { name: /^2号，玩家2，死亡$/ }).querySelector('.role-icon')).toBeNull();
-  const ownLogs = document.querySelector('.game-timeline');
-  expect(ownLogs?.textContent).toContain(text);
+  const personalActivity = document.querySelector('.game-timeline');
+  expect(personalActivity?.textContent).toContain(text);
   fireEvent.click(screen.getByRole('tab', { name: '全局日志' }));
   expect(screen.getByRole('tabpanel', { name: '全局日志' }).textContent).toContain(text);
 });
