@@ -247,6 +247,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === String(selfSeat())) ?? history.findLast(action => action.actorId === String(selfSeat()) && action.round === round) : undefined,
       actionHistory: viewer === 'player' ? history : undefined,
       nightInformation: information, ownLogs: viewer === 'player' && game ? logEntries.filter(entry => entry.recipientSeat === selfSeat() || (entry.recipientSeat === undefined && game.lifecycle !== 'ended')).map(entry => logFor(entry, game)).filter(log => !log.public) : [], logs, nomination,
+      ...(viewer === 'player' && game?.butlerVote ? { butlerVote: { master: game.butlerVote.master === null ? null : String(game.butlerVote.master), unlocked: game.butlerVote.unlocked } } : {}),
       voteResults: game?.nominations.map(item => ({ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes })) ?? [],
       nominated: game?.nominations.map(item => String(item.nominee)) ?? [], nominators: game?.nominations.map(item => String(item.nominator)) ?? [],
       candidateId: game?.pendingExecution === null || game?.pendingExecution === undefined ? null : String(game.pendingExecution),

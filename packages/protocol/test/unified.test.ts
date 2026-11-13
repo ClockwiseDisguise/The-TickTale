@@ -2,6 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { clientRequestSchema, loginRequestSchema, PROTOCOL_VERSION, gameSchema, decisionSchema, setupSchema, configurationSchema, operationFailedEventSchema, nominationRecordSchema, logViewSchema, LOG_PAGE_SIZE } from '../src/index.js';
 
 describe('canonical transport', () => {
+  it('accepts only a living Butler owner private vote policy with a valid known master', () => {
+    const game = { id: 'game', lifecycle: 'running', busy: true, phase: 'day', dayNumber: 1,
+      players: [{ seat: 1, alive: true }, { seat: 2, alive: true }], self: { seat: 1, role: 'butler', alignment: 'good' },
+      logHead: 0, decisions: [], voting: { id: 'vote', nominator: 1, nominee: 2, order: [1, 2], cursor: 0, deadline: 1000, ballots: [] },
+      nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
+      butlerVote: { master: 2, unlocked: false } };
+    expect(gameSchema.safeParse(game).success).toBe(true);
+    expect(gameSchema.safeParse({ ...game, butlerVote: { master: null, unlocked: false } }).success).toBe(true);
+    for (const patch of [
+      { self: undefined }, { self: { ...game.self, role: 'monk' } }, { voting: null },
+      { players: [{ seat: 1, alive: false }, { seat: 2, alive: true }] },
+      { butlerVote: { master: 1, unlocked: false } }, { butlerVote: { master: 3, unlocked: false } },
+      { butlerVote: { master: null, unlocked: true } },
+    ]) expect(gameSchema.safeParse({ ...game, ...patch }).success).toBe(false);
+  });
   it('accepts bounded timing edits and rejects unknown keys and invalid values', () => {
     const request = { version: PROTOCOL_VERSION, kind: 'request', requestId: 'time-1', type: 'room.setTime', payload: { roomId: '100001', key: 'chat', value: 120 } };
     expect(clientRequestSchema.safeParse(request).success).toBe(true);

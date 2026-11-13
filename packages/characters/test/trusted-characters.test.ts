@@ -242,7 +242,7 @@ describe('trusted characters own impairment', () => {
           }, votes: 1
         }]
     };
-    await butler.hooks.passive!.voteSettlement!(h.owner(), draft);
+    await butler.hooks.passive?.voteSettlement?.(h.owner(), draft);
     expect(draft.ballots[0]!.votes).toBe(1);
   });
   it('impaired Saint execution does not become a loss after recovery', async () => {

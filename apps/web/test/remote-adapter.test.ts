@@ -42,6 +42,23 @@ function serveLogs(entries: LogDto[], head = entries.length) {
   });
 }
 
+it('restores the server Butler latch after reconnect even while the master hand is down', () => {
+ const adapter=start(true); const data=live([],true);
+ data.game!.phase='day'; data.game!.busy=false;
+ data.game!.self!.role='butler';
+ data.game!.voting={id:'v1',nominator:3,nominee:5,order:[1,2,3,4,5],cursor:0,deadline:10000,ballots:[{seat:2,raised:false}]};
+ data.game!.butlerVote={master:2,unlocked:true};
+ transport.receive(data);
+ expect(adapter.getSnapshot().butlerVote).toEqual({master:'2',unlocked:true});
+ transport.status('disconnected'); transport.status('connected'); transport.receive(data);
+ expect(adapter.getSnapshot().butlerVote).toEqual({master:'2',unlocked:true});
+ const next={...data,game:{...data.game!,voting:{...data.game!.voting!,id:'v2'},butlerVote:{master:2,unlocked:false}}};
+ transport.receive(next);
+ expect(adapter.getSnapshot().butlerVote).toEqual({master:'2',unlocked:false});
+ transport.receive({...data,game:{...data.game!,butlerVote:undefined,self:{seat:1,role:'monk',alignment:'good'}}});
+ expect(adapter.getSnapshot().butlerVote).toBeUndefined(); adapter.dispose?.();
+});
+
 it('routes nested Ravenkeeper choice and storyteller information past the running demon summary', async()=>{
  const adapter=start();const data=live([{id:'raven-choice',kind:'choose',ownerSeat:1,actorSeat:1,roleId:'ravenkeeper',type:'choosePlayer',min:1,max:1,candidates:[2,3],pairs:[],roles:[]}]);
  data.game!.actions=[{id:'demon-running',night:1,actorSeat:5,roleId:'imp',state:'running',targets:[1],roleTargets:[]},{id:'raven-nested',night:1,actorSeat:1,roleId:'ravenkeeper',state:'choosing',targets:[],roleTargets:[]}];

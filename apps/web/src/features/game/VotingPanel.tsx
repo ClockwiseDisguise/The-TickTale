@@ -21,6 +21,7 @@ export function VotingPanel({ snapshot, send, begin, now, confirm }: PanelProps 
   const hand = me ? nomination?.hands?.[me.id] : undefined;
   const raised = confirmed ? !!nomination?.votes[me!.id] : !!hand?.raised;
   const canVote = player && !!me && stage === 'vote' && !!nomination?.order.includes(me.id) && !confirmed && !writeBlocked && (!myTurn || !snapshot.deadline || snapshot.deadline > now);
+  const butlerVote = snapshot.butlerVote;
   const deathConsent = deadVote || !!hand?.useDeadVote;
   const candidate = snapshot.seats.find(seat => seat.id === snapshot.candidateId);
   const enabled = player && !writeBlocked && stage === 'nominations' && me?.alive && !snapshot.nominators.includes(me.id) && snapshot.voteResults.length < limit;
@@ -43,7 +44,8 @@ export function VotingPanel({ snapshot, send, begin, now, confirm }: PanelProps 
     controls = <button className="button button--primary voting-action-wide" disabled={!enabled} onClick={nominate}><Target size={16} />发起提名</button>;
   } else if (player && stage === 'vote') {
     note = confirmed ? `你的结果已确认：${raised ? '举手，计 1 票' : '未举手，不计票'}，本轮不可再修改。` : !me ? '请先入座。' : !me.alive ? <label className="checkbox-row"><input type="checkbox" checked={deathConsent} disabled={!canVote || me.deadVoteUsed} onChange={event => { const checked = event.target.checked; if (!checked && raised && !send({ type: 'vote', yes: false })) return; setDeadVote(checked); }} />{me.deadVoteUsed ? '死亡票已使用，本轮无法举手' : '使用死亡票（确认举手时消耗）'}</label> : `${raised ? '已举手' : '未举手'} · ${myTurn ? '倒计时结束前仍可调整。' : '可提前举手，确认前可随时放下。'}`;
-    controls = <><button className="button button--primary" aria-pressed={raised} disabled={!canVote || (!me?.alive && (me?.deadVoteUsed || !deathConsent))} onClick={() => send({ type: 'vote', yes: true, useDeadVote: deathConsent })}><Hand size={17} />举手</button><button className="button button--secondary" aria-pressed={!raised} disabled={!canVote} onClick={() => send({ type: 'vote', yes: false })}>放下</button></>;
+    if (!confirmed && butlerVote) note = butlerVote.unlocked ? '宿主已举手，本轮已解锁；确认前可举手或放下。' : butlerVote.master === null ? '尚未选择宿主，请等待说书人处理夜间选择。' : `等待宿主 ${names(butlerVote.master)} 首次举手。`;
+    controls = <><button className="button button--primary" aria-pressed={raised} disabled={!canVote || butlerVote?.unlocked === false || (!me?.alive && (me?.deadVoteUsed || !deathConsent))} onClick={() => send({ type: 'vote', yes: true, useDeadVote: deathConsent })}><Hand size={17} />举手</button><button className="button button--secondary" aria-pressed={!raised} disabled={!canVote} onClick={() => send({ type: 'vote', yes: false })}>放下</button></>;
   } else if (host && stage === 'chat') {
     controls = <><button className="button button--primary" disabled={writeBlocked} onClick={() => request('结束公聊', '确认结束公聊，进入提名阶段？', () => send({ type: 'nominations' }))}>进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>;
   } else if (host && stage === 'nominations') {

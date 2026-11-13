@@ -116,17 +116,16 @@ describe('管家', () => {
     expect(second.state.butler).toEqual({ master: { seat: 3, alive: false } });
   });
 
-  it('主人没投票时，管家自己的票在结算中记 0', async () => {
+  it('不会因主人最终放下而撤销管家已经有效举手的票', async () => {
     const draft = draftOf({ seat: 1 }, { seat: 4 });
 
-    const invalidated = await butler.hooks.passive!.voteSettlement!(
+    await butler.hooks.passive?.voteSettlement?.(
       makeSettlementContext({ butler: { master: { seat: 2, alive: true } } }),
       draft,
     );
 
-    expect(invalidated).toBe(false);
     expect(draft.ballots).toEqual([
-      { voter: { seat: 1, alive: true }, votes: 0 },
+      { voter: { seat: 1, alive: true }, votes: 1 },
       { voter: { seat: 4, alive: true }, votes: 1 },
     ]);
   });
@@ -134,7 +133,7 @@ describe('管家', () => {
   it('主人投票时保留管家自己那一票', async () => {
     const draft = draftOf({ seat: 1 }, { seat: 2, votes: 0 });
 
-    await butler.hooks.passive!.voteSettlement!(
+    await butler.hooks.passive?.voteSettlement?.(
       makeSettlementContext({ butler: { master: { seat: 2, alive: true } } }),
       draft,
     );
@@ -146,7 +145,7 @@ describe('管家', () => {
   it('管家自己没投票时什么都不改', async () => {
     const draft = draftOf({ seat: 2 }, { seat: 4 });
 
-    await butler.hooks.passive!.voteSettlement!(
+    await butler.hooks.passive?.voteSettlement?.(
       makeSettlementContext({ butler: { master: { seat: 3, alive: true } } }),
       draft,
     );
@@ -157,7 +156,7 @@ describe('管家', () => {
   it('还没有选过主人时不做限制', async () => {
     const draft = draftOf({ seat: 1 }, { seat: 4 });
 
-    await butler.hooks.passive!.voteSettlement!(makeSettlementContext({}), draft);
+    await butler.hooks.passive?.voteSettlement?.(makeSettlementContext({}), draft);
 
     expect(ownVotes(draft)).toBe(1);
   });

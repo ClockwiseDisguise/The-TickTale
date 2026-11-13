@@ -5,7 +5,7 @@ import { GameRoom } from '../src/features/game/GameRoom';
 import { MyRolePanel } from '../src/features/game/GamePanels';
 import { VotingPanel } from '../src/features/game/VotingPanel';
 import { DirectTargetAction } from '../src/features/game/night/DirectTargetAction';
-import { hostSnapshot as fixtureHost, snapshotStore } from './fixtures/snapshots';
+import { hostSnapshot as fixtureHost, pairAction, snapshotStore } from './fixtures/snapshots';
 import type { GameAdapter, NightAction, RoomMember, StorytellerSnapshot } from '../src/features/game/model';
 import type { RoomEntry } from '../src/shared/types';
 import { ACTIVE_ROOM_KEY } from '../src/shared/types';
@@ -20,7 +20,7 @@ function hostSnapshot(): StorytellerSnapshot {
   return { ...fixtureHost(), viewer: 'storyteller', network, secretSeats: [], queue: [],  };
 }
 function information(): NightAction {
-  return { id: 'server-information', actorId: 's1', roleId: 'Washerwoman', mode: 'M1', stage: 'decision', status: 'active', canAnswer: true, targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [], informationChoice: { players: ['s2', 's4'], roleId: 'Librarian', eligiblePlayers: [['s2'], ['s4']], eligibleRoles: ['Librarian'], ready: true } };
+  return { id: 'server-information', actorId: 's1', roleId: 'Washerwoman', mode: 'M1', stage: 'decision', status: 'active', canAnswer: true, targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [], decision: { ...pairAction().decision!, id: 'server-information' }, informationChoice: { players: ['s2', 's4'], roleId: 'Librarian', eligiblePlayers: [['s2'], ['s4']], eligibleRoles: ['Librarian'], ready: true } };
 }
 beforeEach(() => {
   sessionStorage.clear(); mocks.network.mockReset(); mocks.notify.mockReset();

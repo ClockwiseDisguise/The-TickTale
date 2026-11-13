@@ -49,6 +49,9 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
       };
     }),
     ...(view.kind === 'player' ? { self: { seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
+    ...(view.kind === 'player' && view.self.identity?.role === 'butler' && snapshot.voting
+      && view.players.find(player => player.seat === view.self.seat)?.alive && snapshot.butlerVote
+      ? { butlerVote: snapshot.butlerVote } : {}),
     actions: snapshot.actions,
     logHead: snapshot.logHead,
     decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),

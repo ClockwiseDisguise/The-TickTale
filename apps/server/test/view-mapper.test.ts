@@ -6,7 +6,34 @@ import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoom
 import { mapGameSnapshot, mapLogView } from '../src/view-mapper.js';
 import { createGameSession } from '@ticktale/room';
 import type { GameId } from '@ticktale/core';
-import { ravenkeeper } from '@ticktale/characters';
+import { butler, ravenkeeper } from '@ticktale/characters';
+
+it('maps the latched Butler policy only into the entitled owner snapshot', async () => {
+  const registry = createTestRegistry(); registry.register(butler);
+  const session = createGameSession({ roomId: '100001' as RoomId, gameId: 'butler' as GameId, registry, random: createTestRandom() });
+  const roles = ['butler', 'washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
+  await session.start({ gameId: 'butler' as GameId, script: { roles, minPlayers: 6, maxPlayers: 6 }, seats: roles.map((role, i) => ({ seat: i + 1, role })), options: { spectatorVisibility: 'public' } });
+  const host = { kind: 'storyteller' } as const;
+  const night = session.dispatch({ type: 'enterNight' }, host);
+  await expect.poll(() => session.pending[0]?.kind).toBe('choose'); session.answer(session.pending[0]!.id, [2]);
+  await expect.poll(() => session.pending[0]?.kind).toBe('storyteller'); session.answer(session.pending[0]!.id, { confirmed: true }, true); await night;
+  await session.dispatch({ type: 'enterDay' }, host); await session.dispatch({ type: 'nominations' }, host);
+  await session.dispatch({ type: 'nominate', nominee: 6 }, { kind: 'player', seat: 3 });
+  const vote = session.dispatch({ type: 'startVote' }, host);
+  const owner = { kind: 'player', seat: 1 } as const;
+  await expect.poll(() => session.snapshot(owner).voting?.id).toBeTruthy();
+  const id = session.snapshot(owner).voting!.id;
+  expect(mapGameSnapshot(session.snapshot(owner))!.butlerVote).toEqual({ master: 2, unlocked: false });
+  session.setVote(2, id, true, false); session.setVote(2, id, false, false);
+  expect(mapGameSnapshot(session.snapshot(owner))!.butlerVote).toEqual({ master: 2, unlocked: true });
+  for (const viewer of [{ kind: 'player', seat: 2 }, { kind: 'spectator' }, host] as const) {
+    const snapshot = session.snapshot(viewer);
+    expect(mapGameSnapshot(snapshot)).not.toHaveProperty('butlerVote');
+    expect(mapGameSnapshot({ ...snapshot, butlerVote: { master: 2, unlocked: true } })).not.toHaveProperty('butlerVote');
+  }
+  for (let i = 0; i < 6; i++) session.advanceVote(id);
+  await vote; session.close();
+});
 
 it('projects real Ravenkeeper night receipts without leaking nested unannounced deaths', async () => {
   const registry = createTestRegistry(); registry.register(ravenkeeper);

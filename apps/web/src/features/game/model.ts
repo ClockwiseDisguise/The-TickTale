@@ -31,6 +31,7 @@ export interface GameSnapshot {
   checklist: { text: string; done: boolean }[];
   myRole?: SelfRole; myAction?: NightAction; ownLogs: GameLog[]; logs: GameLog[];
   nomination?: Nomination; voteResults: VoteResult[]; nominated: string[]; nominators: string[]; candidateId: string | null;
+  butlerVote?: { master: string | null; unlocked: boolean };
   winner?: Faction; winnerReason?: string; resultAt?: number; eventNotice?: string;
 }
 export interface StorytellerSnapshot extends GameSnapshot { viewer: 'storyteller'; secretSeats: SecretSeat[]; queue: NightAction[]; }

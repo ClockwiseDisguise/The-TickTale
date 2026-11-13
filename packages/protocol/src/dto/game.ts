@@ -86,6 +86,7 @@ export const gameSchema = z.strictObject({
   phaseDeadline: timestampSchema.optional(),
   players: z.array(playerSchema).max(20),
   self: z.strictObject({ seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
+  butlerVote: z.strictObject({ master: seatSchema.nullable(), unlocked: z.boolean() }).optional(),
   actions: z.array(roleActionSchema).default([]),
   logHead: z.number().int().nonnegative(), decisions: z.array(decisionSchema).max(30), voting: votingSchema.nullable(),
   nominations: z.array(nominationRecordSchema).max(20),
@@ -95,6 +96,11 @@ export const gameSchema = z.strictObject({
 }).superRefine((game, ctx) => {
   const seats = new Set(game.players.map(player => player.seat));
   const hasNominationSeats = (nomination: { nominator: number; nominee: number }) => seats.has(nomination.nominator) && seats.has(nomination.nominee);
+  if (game.butlerVote && (!game.voting || game.phase !== 'day' || game.self?.role !== 'butler'
+    || !game.players.find(player => player.seat === game.self?.seat)?.alive
+    || (game.butlerVote.master === null ? game.butlerVote.unlocked : !seats.has(game.butlerVote.master) || game.butlerVote.master === game.self?.seat))) {
+    ctx.addIssue({ code: 'custom', message: 'inconsistent private vote policy' });
+  }
   if (seats.size !== game.players.length || (game.self && !seats.has(game.self.seat))
     || (game.phase === 'day' && game.dayNumber < 1)
     || (game.lifecycle === 'ended' && game.verdict === null)

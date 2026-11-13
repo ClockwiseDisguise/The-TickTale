@@ -45,6 +45,8 @@ export interface GameSessionSnapshot {
   readonly view: GameView | null;
   readonly decisions: readonly { readonly decision: PendingDecision; readonly canAnswer: boolean; readonly deadline?: number; readonly delegated?: boolean }[];
   readonly voting: SessionVotingView | null;
+  /** Owner-only known voting policy, independent of whether the night ability took effect. */
+  readonly butlerVote?: { readonly master: number | null; readonly unlocked: boolean };
   readonly executionResolved: boolean;
   readonly dayStage: SessionDayStage;
   readonly pendingNomination?: { readonly nominator: number; readonly nominee: number };
@@ -134,11 +136,16 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   let voteCounter = 0;
   let voting: { id: string; nominator: number; nominee: number; order: number[]; cursor: number; deadline: number } | null = null;
   const hands = new Map<number, { raised: boolean; useDeadVote: boolean; counted?: boolean }>();
+  const firstRaises = new Map<string, Set<number>>();
   const voteDecisions = new Map<number, DecisionId>();
   const choiceDeadlines = new Map<DecisionId, number>();
   const delegatedChoices = new Set<DecisionId>();
   const knowledge = new Map<number, PlayerKnownIdentity>(deps.knowledge ?? []);
   const actionState = createRoleInteractionState(seat => knowledge.get(seat)?.role);
+  function rememberIdentity(seat: number, identity: PlayerKnownIdentity) {
+    if (knowledge.get(seat)?.role !== identity.role) actionState.identityChanged(seat);
+    knowledge.set(seat, { ...identity });
+  }
   const errors = new Map<AccountId, string>();
   const deliveredInformation = new Map<number, GameLogEntry>();
   /**
@@ -268,6 +275,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
           voting = { id: `${deps.gameId}:vote${++voteCounter}`, ...nomination,
             order: [...eligible.filter(p => p.seat > nomination!.nominee), ...eligible.filter(p => p.seat <= nomination!.nominee)].map(p => p.seat),
             cursor: 0, deadline: now() + duration() };
+          firstRaises.set(voting.id, new Set());
         }
         voteDecisions.set(decision.ownerSeat, decision.id);
       }
@@ -298,11 +306,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   };
   engine = createGameEngine({
     deferFirstNight: true,
-    onIdentityChanged: (seat, identity) => { knowledge.set(seat, { ...identity }); changed(); },
+    onIdentityChanged: (seat, identity) => { rememberIdentity(seat, identity); changed(); },
     onNightProgress: progress => { actionState.progress(progress); changed(); },
     registry: deps.registry, gateway, random: deps.random,
     onDealt: identities => {
-      for (const [seat, identity] of identities) knowledge.set(seat, { ...identity });
+      for (const [seat, identity] of identities) rememberIdentity(seat, identity);
       commitBaseline(engine.state);
       changed();
     },
@@ -340,7 +348,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       throw cause;
     } finally {
       busy = false; operation = undefined;
-      if (name === 'startVote') { voting = null; nomination = null; hands.clear(); voteDecisions.clear(); }
+      if (name === 'startVote') { voting = null; nomination = null; hands.clear(); voteDecisions.clear(); firstRaises.clear(); }
       changed();
     }
   }
@@ -348,6 +356,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   function requireVote(voteId: string) {
     if (disposed || !voting || voting.id !== voteId || lifecycle !== 'running') throw new RoomError('stale-vote', '投票已结束或已切换，请刷新当前状态');
     return voting;
+  }
+  function butlerVote(seat: number): GameSessionSnapshot['butlerVote'] {
+    if (!voting || knowledge.get(seat)?.role !== 'butler' || !engine.state.players.find(player => player.seat === seat)?.alive) return;
+    const master = actionState.knownTarget(seat, 'butler') ?? null;
+    return { master, unlocked: master !== null && (firstRaises.get(voting.id)?.has(master) ?? false) };
   }
   function settleCurrent(voteId: string) {
     const current = requireVote(voteId);
@@ -357,7 +370,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     if (!decisionId) throw new RoomError('stale-vote', '投票尚未准备完成');
     const hand = hands.get(seat);
     const player = engine.state.players.find(candidate => candidate.seat === seat)!;
-    const counted = !!hand?.raised && (player.alive || (player.votes > 0 && hand.useDeadVote));
+    const policy = butlerVote(seat);
+    const counted = !!hand?.raised && (!policy || policy.unlocked) && (player.alive || (player.votes > 0 && hand.useDeadVote));
     hands.set(seat, { raised: !!hand?.raised, useDeadVote: !!hand?.useDeadVote, counted });
     current.cursor += 1;
     current.deadline = now() + duration();
@@ -483,6 +497,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
       const player = engine.state.players.find(candidate => candidate.seat === seat)!;
       if (raised && !player.alive && (!useDeadVote || player.votes < 1)) throw new RoomError('invalid-game', '请确认使用尚未消耗的死亡票');
+      if (raised && butlerVote(seat)?.unlocked === false) throw new RoomError('invalid-game', '请等待宿主在本轮首次有效举手');
+      if (raised) firstRaises.get(current.id)!.add(seat);
       hands.set(seat, { raised, useDeadVote }); changed();
     },
     advanceVote: settleCurrent,
@@ -518,12 +534,14 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         ...(choiceDeadlines.has(decision.id) ? { deadline: choiceDeadlines.get(decision.id)!, delegated: now() >= choiceDeadlines.get(decision.id)! } : {}),
       }));
       const own = seat === null ? undefined : baseline?.players.find(player => player.seat === seat);
+      const policy = seat === null ? undefined : butlerVote(seat);
       return {
         ...(isStoryteller ? { storytellerControl: control.view } : {}),
         gameId: deps.gameId, lifecycle, busy, ...(operation ? { operation } : {}), view,
         logHead: streamOf(viewer).length, decisions, actions: actionState.project(isStoryteller, seat),
         voting: voting ? { ...voting, order: [...voting.order], ballots: voting.order.map(seat => ({ seat, raised: hands.get(seat)?.raised ?? false, ...(hands.get(seat)?.counted === undefined ? {} : { counted: hands.get(seat)!.counted }) })) } : null,
         executionResolved, dayStage,
+        ...(policy ? { butlerVote: policy } : {}),
         ...(nomination ? { pendingNomination: { ...nomination } } : {}),
         ...(phaseDeadline ? { phaseDeadline } : {}),
         ...(own ? { deadVoteAvailable: !own.alive && own.votes > 0 } : {}),
@@ -563,8 +581,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (!state) throw new RoomError('game-not-started', 'identities have not been dealt');
       return projectGameView(state, viewer, { ...options, playerKnowledge: knowledge });
     },
-    rememberIdentity(seat, identity) { knowledge.set(seat, { ...identity }); },
+    rememberIdentity(seat, identity) { rememberIdentity(seat, identity); },
     knownIdentity: seat => knowledge.get(seat),
-    close() { disposed = true; control.dispose(); gateway.close(); hands.clear(); voteDecisions.clear(); },
+    close() { disposed = true; control.dispose(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
   };
 }

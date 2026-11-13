@@ -14,16 +14,18 @@ interface Action extends Omit<RoleActionSummary, 'state' | 'targets' | 'roleTarg
   state: RoleActionSummary['state']; targets: number[]; roleTargets: string[]; results: unknown[];
   perceivedRole: string; visible: boolean; decisionIds: string[];
   order: number;
+  identityRevision: number;
 }
 
 /** Session-local, observational ledger. Choices never assert effect success. */
 export function createRoleInteractionState(perceived: (seat: number) => string | undefined) {
   const actions = new Map<string, Action>();
+  const identityRevisions = new Map<number, number>();
   let next = 0;
   function progress(event: NightProgress) {
     const previous = actions.get(event.id);
     if (previous) { previous.state = event.state; return; }
-    actions.set(event.id, { ...event, perceivedRole: perceived(event.actorSeat) ?? event.roleId,
+    actions.set(event.id, { ...event, identityRevision: identityRevisions.get(event.actorSeat) ?? 0, perceivedRole: perceived(event.actorSeat) ?? event.roleId,
       targets: [], roleTargets: [], results: [], visible: false, decisionIds: [] });
   }
   function opened(decision: PendingDecision, night: number) {
@@ -35,7 +37,7 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
       && !['queued', 'completed', 'skipped'].includes(action.state));
     if (!action) {
       const id = `decision-action:${night}:${next++}`;
-      action = { id, night, actorSeat: seat, roleId: question.roleId, perceivedRole: perceived(seat) ?? question.roleId,
+      action = { id, night, actorSeat: seat, roleId: question.roleId, identityRevision: identityRevisions.get(seat) ?? 0, perceivedRole: perceived(seat) ?? question.roleId,
         state: 'running', order: Number.POSITIVE_INFINITY, targets: [], roleTargets: [], results: [], visible: false, decisionIds: [] };
       actions.set(id, action);
     }
@@ -74,5 +76,13 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
         ...(storyteller && action.results.length ? { results: structuredClone(action.results) } : {}),
       }));
   }
-  return { progress, opened, answered, complete, project };
+  function identityChanged(seat: number) {
+    identityRevisions.set(seat, (identityRevisions.get(seat) ?? 0) + 1);
+  }
+  /** Known choices survive failed effects, but never a change to a new identity instance. */
+  function knownTarget(seat: number, roleId: string): number | undefined {
+    return [...actions.values()].findLast(action => action.actorSeat === seat && action.perceivedRole === roleId
+      && action.identityRevision === (identityRevisions.get(seat) ?? 0) && action.visible && action.targets.length > 0)?.targets[0];
+  }
+  return { progress, opened, answered, complete, project, identityChanged, knownTarget };
 }
