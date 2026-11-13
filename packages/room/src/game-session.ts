@@ -392,6 +392,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     if (actorId) errors.delete(actorId);
     changed();
     let before: string | null = null;
+    let failed = false;
     try { before = JSON.stringify(engine.state); } catch { /* Not initialized yet. */ }
     try {
       const result = await action();
@@ -411,6 +412,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (name === 'enterNight' || lifecycle === 'ended') phaseDeadline = undefined;
       return result;
     } catch (cause) {
+      failed = true;
       if (actorId) errors.set(actorId, name === 'start' ? '开局失败，请检查配置。' : '操作未完成，请检查当前阶段、目标和提名次数后重试。');
       let mutated = false;
       try { mutated = before !== JSON.stringify(engine.state); } catch { /* No mutation before initialization. */ }
@@ -421,7 +423,14 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       throw cause;
     } finally {
       busy = false; operation = undefined;
-      if (name === 'startVote') { voting = null; nomination = null; hands.clear(); voteDecisions.clear(); firstRaises.clear(); }
+      if (name === 'startVote') {
+        voting = null; hands.clear(); voteDecisions.clear(); firstRaises.clear();
+        // A recoverable opening failure must leave the accepted nomination available
+        // for retry. Ended or failed sessions must not restart their debate timer.
+        if (failed && lifecycle === 'running' && engine.state.status !== 'ended') {
+          dayStage = 'debate'; phaseDeadline = now() + times.debate * 1000;
+        } else nomination = null;
+      }
       changed();
     }
   }

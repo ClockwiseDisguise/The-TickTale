@@ -320,6 +320,31 @@ describe('room preparation and game start', () => {
     manager.dispose();
   });
 
+  it('returns the day to debate when opening the vote fails', async () => {
+    // 开票失败时若阶段停在 'vote'，tick() 没有 vote 分支、setVote/advanceVote
+    // 都会报 stale-vote，界面就永久停在"逐座投票"而没有任何推进路径。
+    const gateway = createDecisionGateway({
+      onOpened: (decision) => { if (decision.kind === 'vote') throw new Error('vote open failed'); },
+    });
+    const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { createGateway: () => gateway } });
+    await manager.startGame(roomId, host.accountId).completed;
+    await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
+    await manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed;
+    await manager.dispatch(roomId, host.accountId, { type: 'nominations' }).completed;
+    await nominateInRoomForTest(manager, roomId, host.accountId, bob.accountId, 2);
+    expect(await manager.getGameSnapshot(roomId, host.accountId)).toMatchObject({ dayStage: 'debate' });
+
+    const vote = manager.dispatch(roomId, host.accountId, { type: 'startVote' });
+    await vote.accepted;
+    await expect(vote.completed).rejects.toThrow();
+
+    // 阶段必须退回辩论、悬空的投票句柄必须清空，提名事实保留以便说书人重试。
+    expect(await manager.getGameSnapshot(roomId, host.accountId)).toMatchObject({
+      dayStage: 'debate', voting: null, pendingNomination: { nominator: 1, nominee: 2 },
+    });
+    manager.dispose();
+  });
+
   it('keeps the original start error and rollback when injected cleanup also fails', async () => {
     const registry = createTestRegistry();
     registry.register({ id: 'imp', team: 'demon', hooks: {
