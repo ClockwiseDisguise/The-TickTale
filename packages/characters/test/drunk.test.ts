@@ -567,7 +567,7 @@ describe('酒鬼接入夜晚管线', () => {
     const registry = createCharacterRegistry([...officialCharacters, soldier]);
     const engine = createGameEngine({
       registry,
-      gateway: createStubDecisionGateway([...firstNightAnswers]),
+      gateway: createStubDecisionGateway([...firstNightAnswers], { autoConfirm: true }),
       random,
       onDealt: (identities) => {
         dealt = identities;
@@ -632,7 +632,7 @@ describe('酒鬼接入夜晚管线', () => {
     let dealt: ReadonlyMap<number, PlayerKnownIdentity> | undefined;
     const engine = createGameEngine({
       registry: createCharacterRegistry([...officialCharacters, soldier]),
-      gateway: createStubDecisionGateway([...firstNightAnswers.slice(1)]),
+      gateway: createStubDecisionGateway([...firstNightAnswers.slice(1)], { autoConfirm: true }),
       random,
       onDealt: (identities) => {
         dealt = identities;
@@ -662,7 +662,7 @@ describe('酒鬼接入夜晚管线', () => {
         [6], // 首夜投毒者毒座位 6，避开换角探针
         { type: 'twoPlayersOneRole', players: [{ seat: 2, alive: true }, { seat: 3, alive: true }], role: 'librarian' }, // 洗衣妇
         { type: 'noOutsiders' }, // 图书管理员：酒鬼已换成士兵，场上没有外来者
-      ]),
+      ], { autoConfirm: true }),
       random,
     });
 
@@ -712,7 +712,7 @@ describe('酒鬼接入夜晚管线', () => {
         [3], // 第二夜投毒者毒座位 3
         [1], // 第二夜小恶魔杀座位 1
         fakeNightTwo, // 酒鬼的假共情者（第二夜）
-      ]),
+      ], { autoConfirm: true }),
       random,
     });
 
@@ -754,7 +754,7 @@ describe('酒鬼接入夜晚管线', () => {
         [2], // 第二夜投毒者毒座位 2，避开复活者
         [4], // 第二夜小恶魔杀酒鬼
         fakeNightTwo, // 复活后酒鬼的假共情者（第二夜）
-      ]),
+      ], { autoConfirm: true }),
       random,
     });
 
@@ -795,7 +795,7 @@ describe('酒鬼接入夜晚管线', () => {
   it('非法 setupChoices 在发牌前被开局校验拒绝', async () => {
     const engine = createGameEngine({
       registry: createCharacterRegistry([...officialCharacters, soldier]),
-      gateway: createStubDecisionGateway([]),
+      gateway: createStubDecisionGateway([], { autoConfirm: true }),
       random,
     });
 

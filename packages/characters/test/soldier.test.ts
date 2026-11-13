@@ -133,7 +133,7 @@ describe('士兵', () => {
   it('恶魔夜杀由死亡管道拦下；处决照常杀死士兵', async () => {
     const engine = createGameEngine({
       registry: createCharacterRegistry([...officialCharacters]),
-      gateway: createStubDecisionGateway([...answers, ...Array(5).fill('inFavor')]),
+      gateway: createStubDecisionGateway([...answers, ...Array(5).fill('inFavor')], { autoConfirm: true }),
       random,
     });
 

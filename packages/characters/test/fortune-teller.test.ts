@@ -1,3 +1,4 @@
+import { confirmationFixtureAnswer } from '@ticktale/core/testing';
 import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
 import { memorySnapshot, memoryUpdate } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
@@ -93,10 +94,12 @@ function makeHarness(options: {
     },
     storyteller: {
       decide: async (question: {
+        readonly form?: { readonly value?: object };
         readonly type: string;
         readonly candidates?: readonly PlayerRef[];
       }) => {
-        if (question.type === 'freeform') return { type: 'demonAmongTwo', players: [ref(1), ref(3)], yes: false };
+        const fixture = confirmationFixtureAnswer(question); if (fixture) return fixture.answer;
+        if (question.type === 'freeform') return { ...question.form?.value, yes: false };
         decided.push(question);
         const seats = decideAnswers.shift();
         if (!seats) throw new Error('no scripted storyteller answer left');
@@ -200,7 +203,7 @@ describe('占卜师', () => {
     expect(harness.decided).toEqual([]);
     expect(harness.state.fortuneTeller).toBeUndefined();
     expect(harness.learned).toEqual([
-      { type: 'demonAmongTwo', players: [ref(1), ref(3)], yes: false },
+      { type: 'demonAmongTwo', players: [ref(3), ref(5)], yes: false },
     ]);
   });
 });
@@ -246,7 +249,7 @@ describe('共情者与占卜师经引擎跑通首夜', () => {
         { type: 'twoPlayersOneRole', players: [ref(1), ref(5)], role: 'empath' },
         [1], // 占卜师行动前选干扰项
         [1, 5], // 占卜师选座位 1 与 5
-      ]),
+      ], { autoConfirm: true }),
       random,
     });
 

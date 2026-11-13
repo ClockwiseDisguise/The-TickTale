@@ -1,0 +1,44 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { DecisionDto } from '@ticktale/protocol';
+import { ActionCard } from '../src/features/game/ActionCard';
+import { hostSnapshot, pairAction, targetAction } from './fixtures/snapshots';
+afterEach(cleanup);
+function open(patch: Partial<DecisionDto>) {
+ const decision: DecisionDto={...targetAction().decision!,kind:'storyteller',ownerSeat:undefined,...patch};
+ const item={...targetAction(),decision};const send=vi.fn(()=>true);
+ render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={()=>{}} send={send} now={0}/>);return {send,item};
+}
+it('Investigator exposes server-authorized no-minions even when no pairs exist',()=>{
+ const item={...pairAction(),roleId:'Investigator',informationChoice:{players:[null,null] as [null,null],roleId:null,eligiblePlayers:[[],[]] as [string[],string[]],eligibleRoles:[],ready:false,allowNone:true}};
+ const send=vi.fn(()=>true);render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={()=>{}} send={send} now={0}/>);
+ const none=screen.getByRole('button',{name:'没有爪牙在场'});expect((none as HTMLButtonElement).disabled).toBe(false);fireEvent.click(none);
+ expect(send).toHaveBeenCalledWith({type:'selectInformation',actionId:item.id,key:'none',yes:true});expect(screen.queryByRole('textbox')).toBeNull();
+});
+it('bounded impaired Empath uses legal counts including zero',()=>{
+ const value={type:'evilNeighborCount',count:0};const {send,item}=open({type:'information',information:{type:'information',shape:'number',field:'count',min:0,max:2,editable:true,targets:[],value}});
+ const submit=screen.getByRole('button',{name:'发送信息'});expect((submit as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByRole('button',{name:'0'}));fireEvent.click(submit);expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:value});expect(screen.queryByRole('textbox')).toBeNull();
+});
+it('healthy false information requires explicit send with no editing controls',()=>{
+ const value={type:'demonAmongTwo',players:[{seat:2,alive:true},{seat:3,alive:true}],yes:false};const {send,item}=open({type:'information',information:{type:'information',shape:'boolean',field:'yes',editable:false,targets:[2,3],value}});
+ expect(screen.getByText('否')).toBeTruthy();expect(screen.queryByRole('button',{name:'是'})).toBeNull();expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'发送信息'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:value});
+});
+it('registration shows only authorized alternatives and submits the exact option',()=>{
+ const allowed=[{role:'imp',team:'demon' as const},{role:'empath',team:'townsfolk' as const}];const {send,item}=open({type:'registerPlayer',registration:{player:2,allowed}});
+ fireEvent.click(screen.getByRole('button',{name:'小恶魔 · 恶魔'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:allowed[0]});expect(screen.queryByRole('textbox')).toBeNull();
+});
+it('confirmation describes protection without promising death and sends exact acknowledgment',()=>{
+ const {send,item}=open({type:'confirmation',reference:{action:'kill',targets:[2],impaired:false,protected:true,outcome:'passive-protection-only'}});
+ expect(screen.getByText('当前被动保护会阻止本次死亡。')).toBeTruthy();expect(screen.getByText(/后续替死/)).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:{confirmed:true}});expect(screen.queryByRole('textbox')).toBeNull();
+});
+it('Mayor can explicitly choose no redirect without selecting a target',()=>{
+ const {send,item}=open({type:'choosePlayer',min:0,max:1,candidates:[2]});fireEvent.click(screen.getByRole('button',{name:'不替死'}));expect(send).toHaveBeenCalledWith({type:'submitAction',actionId:item.id,ids:[]});
+});
+
+it('impaired role information edits only the role while retaining the fixed queried player',()=>{
+ const value={type:'playerRole',player:{seat:2,alive:true},role:'empath'};const {send,item}=open({type:'information',information:{type:'information',shape:'role',field:'role',editable:true,targets:[2],roles:['empath','imp'],value}});
+ expect(screen.getByText('本次目标：2号 · 玩家2')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'小恶魔'}));fireEvent.click(screen.getByRole('button',{name:'发送信息'}));
+ expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:{...value,role:'imp'}});expect(screen.queryByRole('textbox')).toBeNull();
+});

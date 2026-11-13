@@ -1,4 +1,4 @@
-import { impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import type { NightContext, PluginContext, PlayerRef, VoteDraft } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 
@@ -21,8 +21,9 @@ async function chooseMaster(ctx: NightContext): Promise<void> {
     prompt: '管家：选择一名除你以外的玩家，明天白天只有他投票时你才能投票',
     candidates: ctx.players.filter((player) => player.seat !== ctx.self.seat).map(playerRef),
   });
+  await confirmAction(ctx, { action: 'master', targets: [master.seat], impaired: impaired(ctx) });
   await ctx.update(draft => { delete draft.state.butler; });
-  if (impaired(ctx)) return;
+  if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) return;
   await ctx.update(draft => { draft.state.butler = { master } satisfies ButlerRecord; });
 }
 

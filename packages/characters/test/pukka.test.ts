@@ -37,7 +37,7 @@ function harness(answers: readonly number[], extras: readonly CharacterPlugin[] 
       ...(registry.byTeam('minion').length ? [true] : []),
       true, ['washerwoman', 'chef', 'empath'],
       ...answers.map(seat => [seat]),
-    ]),
+    ], { autoConfirm: true }),
     random: { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => items },
   });
   const owner = () => contexts.buildContext(players[0]!);

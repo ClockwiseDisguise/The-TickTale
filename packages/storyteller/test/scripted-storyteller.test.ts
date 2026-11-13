@@ -22,3 +22,9 @@ describe('scripted storyteller', () => {
     await expect(provider.decide(question)).rejects.toThrow('exhausted');
   });
 });
+
+it('matches exact typed freeform forms before consuming a scripted confirmation',async()=>{
+ const provider=createScriptedStoryteller({steps:[{type:'freeform',form:'confirmation',answer:{confirmed:true}}]});
+ await expect(provider.decide({type:'freeform',prompt:'different information',form:{type:'information',shape:'none',targets:[],editable:false,value:{type:'noExecutionToday'}},schema:{parse:value=>value}})).rejects.toThrow('mismatch');
+ await expect(provider.decide({type:'freeform',prompt:'confirm',form:{type:'confirmation'},schema:{parse:value=>value}})).resolves.toEqual({confirmed:true});
+});

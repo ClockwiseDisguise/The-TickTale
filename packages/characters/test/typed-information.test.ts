@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { createDecisionGateway, type FreeformQuestion, type LearnQuery, type PluginContext } from '@ticktale/core';
+import { learnInformation, confirmAction } from '../src/ability/ability.js';
+import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
+
+function harness(drunk = false) {
+  const gateway = createDecisionGateway();
+  const learned: LearnQuery[] = [];
+  const ctx = {
+    ability: fixtureAbility('empath'), self: fixturePlayer({ seat: 1, status: { alive: true, drunk, poisoned: false } }),
+    players: [fixturePlayer({ seat: 1 }), fixturePlayer({ seat: 2 })],
+    scriptRoles: [{ id: 'empath', team: 'townsfolk' }, { id: 'imp', team: 'demon' }],
+    storyteller: { decide: (question: FreeformQuestion<unknown>) => gateway.open({ id: 'typed' as never, kind: 'storyteller', question, parse: question.schema.parse }) },
+    learn: async (info: LearnQuery) => { learned.push(info); },
+  } as unknown as PluginContext;
+  return { ctx, gateway, learned, question: () => gateway.pending()[0]!.question as FreeformQuestion<LearnQuery> };
+}
+describe('typed information and confirmations', () => {
+  it.each<LearnQuery>([{ type: 'evilNeighborCount', count: 0 }, { type: 'demonAmongTwo', players: [{ seat: 1, alive: true }, { seat: 2, alive: true }], yes: false }])('healthy $type awaits an exact storyteller answer', async truth => {
+    const h = harness(); const running = learnInformation(h.ctx, truth);
+    expect(h.learned).toEqual([]);
+    expect(h.question().form).toMatchObject({ type: 'information', editable: false });
+    expect(() => h.gateway.answer('typed' as never, { ...truth, type: 'arbitrary' })).toThrow();
+    h.gateway.answer('typed' as never, truth); await running;
+    expect(h.learned).toEqual([truth]);
+  });
+  it('impaired Empath permits truth but rejects negative, excessive and foreign information', async () => {
+    const h = harness(true); const running = learnInformation(h.ctx, { type: 'evilNeighborCount', count: 0 });
+    expect(h.question().form).toMatchObject({ type: 'information', shape: 'number', min: 0, max: 2, editable: true });
+    for (const answer of [{ type: 'evilNeighborCount', count: -1 }, { type: 'evilNeighborCount', count: 3 }, { type: 'playerRole', role: 'imp' }]) expect(() => h.question().schema.parse(answer)).toThrow();
+    h.gateway.answer('typed' as never, { type: 'evilNeighborCount', count: 0 }); await running;
+    expect(h.learned[0]).toEqual({ type: 'evilNeighborCount', count: 0 });
+  });
+  it('role information fixes queried player and limits roles to the script', async () => {
+    const h = harness(true); const truth = { type: 'playerRole', player: { seat: 2, alive: true }, role: 'empath' };
+    const running = learnInformation(h.ctx, truth);
+    expect(h.question().form).toMatchObject({ type: 'information', shape: 'role', targets: [2], roles: ['empath', 'imp'] });
+    expect(() => h.question().schema.parse({ ...truth, player: { seat: 1, alive: true } })).toThrow();
+    expect(() => h.question().schema.parse({ ...truth, role: 'invented' })).toThrow();
+    h.gateway.answer('typed' as never, { ...truth, role: 'imp' }); await running;
+    expect(h.learned).toEqual([{ ...truth, role: 'imp' }]);
+  });
+  it('effect confirmation requires the exact acknowledgment before continuing', async () => {
+    const h = harness(); let complete = false;
+    const running = confirmAction(h.ctx, { action: 'poison', targets: [2], impaired: false, protected: true }).then(() => { complete = true; });
+    expect(complete).toBe(false);
+    expect(h.question().form).toEqual({ type: 'confirmation' });
+    expect(() => h.gateway.answer('typed' as never, true)).toThrow();
+    h.gateway.answer('typed' as never, { confirmed: true }); await running;
+    expect(complete).toBe(true);
+  });
+});

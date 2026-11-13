@@ -171,7 +171,7 @@ describe('圣徒', () => {
       gateway: createStubDecisionGateway([
         ...firstNightAnswers,
         ...Array(6).fill('inFavor'),
-      ]),
+      ], { autoConfirm: true }),
       random,
     });
 
@@ -201,7 +201,7 @@ describe('圣徒', () => {
         [3], // 第二夜投毒者毒士兵
         [4], // 第二夜小恶魔杀圣徒
         ...Array(6).fill('inFavor'),
-      ]),
+      ], { autoConfirm: true }),
       random,
     });
 

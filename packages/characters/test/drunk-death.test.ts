@@ -116,7 +116,7 @@ async function enterSecondNight(engine: ReturnType<typeof createGameEngine>): Pr
 function engineWith(answers: readonly unknown[]): ReturnType<typeof createGameEngine> {
   return createGameEngine({
     registry: createCharacterRegistry([...officialCharacters, soldier]),
-    gateway: createStubDecisionGateway([...firstNightAnswers, ...answers]),
+    gateway: createStubDecisionGateway([...firstNightAnswers, ...answers], { autoConfirm: true }),
     random,
   });
 }

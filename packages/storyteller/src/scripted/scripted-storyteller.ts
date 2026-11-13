@@ -1,7 +1,8 @@
-import type { Storyteller, StorytellerDecider, StorytellerQuestion } from '@ticktale/core';
+import type { QuestionForm, Storyteller, StorytellerDecider, StorytellerQuestion } from '@ticktale/core';
 
 export interface StorytellerStep {
   readonly type: StorytellerQuestion['type'];
+  readonly form?: QuestionForm['type'];
   readonly roleId?: string;
   readonly answer: unknown | ((question: StorytellerQuestion) => unknown);
 }
@@ -16,7 +17,8 @@ export function createScriptedStoryteller(options: ScriptedStorytellerOptions): 
     decide: (async (question: StorytellerQuestion): Promise<unknown> => {
       const step = steps[0];
       if (!step) throw new Error('Storyteller script exhausted');
-      if (step.type !== question.type || (step.roleId !== undefined && step.roleId !== question.roleId)) {
+      if (step.type !== question.type || (step.roleId !== undefined && step.roleId !== question.roleId)
+        || (step.form !== undefined && (question.type !== 'freeform' || step.form !== question.form?.type))) {
         throw new Error('Storyteller script question mismatch');
       }
       steps.shift();

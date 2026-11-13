@@ -1,4 +1,4 @@
-import { impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import type { PlayerRef } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { canInheritDemon } from '../minions/scarlet-woman.js';
@@ -23,7 +23,9 @@ export const imp = defineCharacter('imp', '小恶魔', {
         prompt: '小恶魔：选择一名玩家，他死亡',
         candidates: ctx.players.map(playerRef),
       });
-      if (!impaired(ctx)) await ctx.kill(target);
+      await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx),
+        ...await ctx.preview.death(target), outcome: 'passive-protection-only' });
+      if (!impaired(ctx) && ctx.self.alive && ctx.self.role === 'imp') await ctx.kill(target);
     },
 
     onDeath: async (ctx, event) => {

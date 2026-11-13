@@ -11,7 +11,7 @@ const runtimes = new WeakMap<GameState, EffectRuntime>();
 /** Real truth/effect fields for isolated dispatcher fixtures. Reaction tests use createContextFactory. */
 export function trustedContextFields(
   game: GameState, player: Player, state: PluginState = {}, registry?: CharacterRegistry,
-): Pick<PluginContext, 'self' | 'players' | 'state' | 'ability' | 'effects' | 'update' | 'registration' | 'simulate' | 'scriptRoles'> {
+): Pick<PluginContext, 'self' | 'players' | 'state' | 'ability' | 'effects' | 'update' | 'registration' | 'simulate' | 'scriptRoles' | 'preview'> {
   let effects = runtimes.get(game);
   if (!effects) { effects = createEffectRuntime(game, async () => {}); runtimes.set(game, effects); }
   const runtime = effects;
@@ -24,6 +24,7 @@ export function trustedContextFields(
     get state() { return readonlySnapshot(state); },
     scriptRoles: [],
     ability: { instanceId: identity.instanceId, role: player.role, mode: 'actual' },
+    preview: { effect: () => ({ protected: false }), death: async () => ({ protected: false }) },
     effects: { get: runtime.get },
     update: edit => runtime.update(identity, state, edit),
     simulate: () => { throw new Error('simulation not wired in isolated dispatcher fixture'); },

@@ -1,5 +1,5 @@
-import type { FreeformQuestion, LearnQuery, PairInformationForm, PlayerRef, PluginContext, Team } from '@ticktale/core';
-import { validateFakeInfo } from '../validation/fake-info.js';
+import type { FreeformQuestion, InformationForm, JsonValue, LearnQuery, PairInformationForm, PlayerRef, PluginContext, Team } from '@ticktale/core';
+import { informationSchema, validateFakeInfo } from '../validation/fake-info.js';
 import { pairInformationSchema } from '../validation/pair-information.js';
 
 /** Trusted characters read real status; simulated abilities never produce effects. */
@@ -19,10 +19,28 @@ export interface LearnInformationOptions {
 
 /** Characters decide how impairment changes their output. Core delivers the resulting information. */
 export async function learnInformation(ctx: PluginContext, truth: LearnQuery, options?: LearnInformationOptions): Promise<void> {
-  if (!impaired(ctx)) {
-    await ctx.learn(options?.question ? await ctx.storyteller.decide(options.question) : truth);
+  if (!impaired(ctx) && options?.question) {
+    await ctx.learn(await ctx.storyteller.decide(options.question));
     return;
   }
+  // Spy's dedicated capability and editor belong to its own workflow.
+  if (truth.type !== 'grimoire' && !options?.deception) {
+    const editable = impaired(ctx);
+    const targets = truth.player && typeof truth.player === 'object' && !Array.isArray(truth.player) && 'seat' in truth.player
+      ? [Number(truth.player.seat)] : Array.isArray(truth.players) ? truth.players.map(player => Number((player as { seat: number }).seat)) : [];
+    const base = { type: 'information' as const, editable, targets, value: truth };
+    const form: InformationForm = truth.type === 'evilNeighborCount' || truth.type === 'evilNeighborPairs'
+      ? { ...base, shape: 'number', field: 'count', min: 0, max: truth.type === 'evilNeighborCount' ? 2 : ctx.players.length }
+      : truth.type === 'demonAmongTwo' ? { ...base, shape: 'boolean', field: 'yes' }
+      : truth.type === 'playerRole' || truth.type === 'executedRole' ? { ...base, shape: 'role', field: 'role', roles: editable ? ctx.scriptRoles.map(role => role.id) : [String(truth.role)] }
+      : { ...base, shape: 'none' };
+    const schema = informationSchema(form);
+    const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: editable ? '请选择本次告知的信息（可保留真实结果）' : '请确认并发送本次信息', form, schema,
+      reference: { reason: editable ? 'malady' : 'information', truth } });
+    await ctx.learn(schema.parse(answer));
+    return;
+  }
+  if (!impaired(ctx)) { await ctx.learn(truth); return; }
   let form: PairInformationForm | undefined;
   let schema = { parse: validateFakeInfo };
   if (options?.deception) {
@@ -46,4 +64,16 @@ export async function learnInformation(ctx: PluginContext, truth: LearnQuery, op
     reference: { reason: 'malady', truth: JSON.parse(JSON.stringify(truth)) },
   });
   await ctx.learn(schema.parse(lie));
+}
+
+/** Shared acknowledgment for night effects and later day ceremonies. */
+export async function confirmAction(ctx: PluginContext, preview: JsonValue): Promise<void> {
+  await ctx.storyteller.decide({
+    type: 'freeform', prompt: '请确认本次行动；执行时将重新检查状态与保护',
+    form: { type: 'confirmation' }, reference: preview,
+    schema: { parse(value: unknown) {
+      if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 1 || (value as { confirmed?: unknown }).confirmed !== true) throw new Error('confirmation requires { confirmed: true }');
+      return { confirmed: true as const };
+    } },
+  });
 }

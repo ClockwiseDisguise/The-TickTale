@@ -109,7 +109,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       decision, trigger: decision.prompt, id: decision.id, actorId: actorSeat === undefined ? '' : String(actorSeat), roleId: recognition ? reference.audience === 'minions' ? '__minions' : '__demon' : bluffs ? '__bluffs' : role,
       ...(recognition ? { recognition: { recipientIds: reference.audience === 'minions' ? minions : [demon], playerIds: [demon, ...minions], text: decision.prompt } } : {}),
       mode: bluffs ? 'M7' : decision.type === 'pairInformation' ? 'M1' : 'M3',
-      stage: bluffs ? selectedBluffs ? 'decision' : 'choose' : decision.type === 'pairInformation' ? 'decision' : 'choose',
+      stage: bluffs ? selectedBluffs ? 'decision' : 'choose' : ['pairInformation', 'information', 'confirmation', 'registerPlayer'].includes(decision.type) ? 'decision' : 'choose',
       status: decision.delegated ? 'delegated' : 'active', deadline: decision.deadline, canAnswer: decision.canAnswer && !submitted.has(decision.id),
       targets: [], roleTargets: selectedBluffs?.map(uiRole) ?? [],
       targetCount: decision.type === 'choosePlayer' ? decision.max : 0,

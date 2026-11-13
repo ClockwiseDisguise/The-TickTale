@@ -1,3 +1,4 @@
+import { confirmAction, playerRef } from '../ability/ability.js';
 import type { EffectId, NightContext, PluginContext, StatusChangedEvent } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { learnDemonSetup } from './first-night.js';
@@ -25,8 +26,9 @@ function impaired(ctx: PluginContext): boolean {
 async function chooseTarget(ctx: NightContext): Promise<void> {
   const target = await ctx.choose.player({
     prompt: '普卡：选择一名玩家，他中毒；之前中毒的玩家随后死亡并恢复健康',
-    candidates: ctx.players,
+    candidates: ctx.players.map(playerRef),
   });
+  await confirmAction(ctx, { action: 'poison', targets: [target.seat], impaired: impaired(ctx), ...ctx.preview.effect(target, 'poisoned') });
   if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== 'pukka') return;
 
   await ctx.update(draft => {
@@ -90,6 +92,11 @@ async function resolvePrevious(ctx: NightContext): Promise<void> {
     const target = ctx.players.find(player => player.seat === poisoning.target);
     if (!target) throw new Error(`普卡的旧目标座位 ${poisoning.target} 不存在`);
 
+    await confirmAction(ctx, { action: 'settle-poison', targets: [target.seat], impaired: impaired(ctx),
+      ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' });
+    if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== 'pukka') return;
+    if (ctx.effects.get(effectId)?.state !== 'active'
+      || !record(ctx)?.poisonings.some(item => item.effectId === effectId && !item.settling)) continue;
     await ctx.update(draft => {
       const current = (draft.state.pukka as PukkaRecord).poisonings
         .find(item => item.effectId === effectId);

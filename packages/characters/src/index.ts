@@ -67,3 +67,5 @@ export { virgin } from './townsfolk/virgin.js';
 export { washerwoman } from './townsfolk/washerwoman.js';
 
 export { pukka } from './demons/pukka.js';
+
+export { confirmAction } from './ability/ability.js';

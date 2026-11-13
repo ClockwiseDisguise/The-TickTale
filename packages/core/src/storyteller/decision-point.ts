@@ -72,7 +72,20 @@ export interface RecognitionForm {
   readonly minions: readonly PlayerRef[];
 }
 
-export type QuestionForm = PairInformationForm | BluffsForm | RecognitionForm;
+/** Storyteller-only editor. Every field except the selected value stays fixed. */
+export type InformationForm = {
+  readonly type: 'information';
+  readonly editable: boolean;
+  readonly targets: readonly number[];
+  readonly value: { readonly type: string; readonly [key: string]: JsonValue };
+} & (
+  | { readonly shape: 'number'; readonly field: 'count'; readonly min: number; readonly max: number }
+  | { readonly shape: 'boolean'; readonly field: 'yes' }
+  | { readonly shape: 'role'; readonly field: 'role'; readonly roles: readonly string[] }
+  | { readonly shape: 'none' }
+);
+export interface ConfirmationForm { readonly type: 'confirmation' }
+export type QuestionForm = PairInformationForm | BluffsForm | RecognitionForm | InformationForm | ConfirmationForm;
 
 export interface FreeformQuestion<TResult> extends QuestionSource { // 自己出题，答案类型由 schema 推出来
   readonly type: 'freeform';

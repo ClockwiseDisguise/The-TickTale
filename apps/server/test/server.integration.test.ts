@@ -78,9 +78,11 @@ afterEach(async () => { for (const dispose of cleanup.splice(0).reverse()) await
 
 describe('minimal real HTTP + WebSocket game', () => {
   it('switches a suspended game to a server script through authenticated WS and restores human control', async () => {
-    const server = await createTestServer({ storyteller: () => createScriptedStoryteller({ steps: Array.from({ length: 6 }, () => ({
+    const server = await createTestServer({ storyteller: () => createScriptedStoryteller({ steps: Array.from({ length: 7 }, () => ({
       type: 'freeform' as const, answer: (question: import('@ticktale/core').StorytellerQuestion) => {
         if (question.type !== 'freeform') throw new Error('Expected information question');
+        if (question.form?.type === 'confirmation') return { confirmed: true };
+        if (question.form?.type === 'information') return question.form.value;
         if (question.form?.type === 'recognition') return true;
         if (question.form?.type === 'bluffs') return question.form.roles.slice(0, 3).map(role => role.id);
         if (question.form?.type === 'pairInformation') {
@@ -346,7 +348,9 @@ describe('minimal real HTTP + WebSocket game', () => {
 
     const answerDecision = async (decision: DecisionDto, killSeat = 1) => {
       let answer: unknown;
-      if (decision.type === 'recognition') answer = true;
+      if (decision.type === 'confirmation') answer = { confirmed: true };
+      else if (decision.type === 'information') answer = decision.information!.value;
+      else if (decision.type === 'recognition') answer = true;
       else if (decision.type === 'bluffs') answer = decision.roles.slice(0, 3);
       else if (decision.type === 'pairInformation') {
         const pair = decision.pairs[0];
@@ -498,7 +502,9 @@ it('keeps an ended game finished when stats persistence fails', async () => {
   expect((await host.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(true);
   const answerDecision = async (decision: DecisionDto) => {
     let answer: unknown;
-    if (decision.type === 'recognition') answer = true;
+    if (decision.type === 'confirmation') answer = { confirmed: true };
+      else if (decision.type === 'information') answer = decision.information!.value;
+      else if (decision.type === 'recognition') answer = true;
       else if (decision.type === 'bluffs') answer = decision.roles.slice(0, 3);
     else if (decision.type === 'pairInformation') {
       const pair = decision.pairs[0];
@@ -574,11 +580,11 @@ it('waits after dealing and keeps red-herring selection directly before the play
   expect((await host.request('game.command', { roomId, command: { type: 'enterDay' } })).ok).toBe(false);
   expect((await host.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(true);
   const seen: string[] = [];
-  for (let index = 0; index < 6; index++) {
+  for (let index = 0; index < 9; index++) {
     const current = await host.snapshot(s => !!s.game?.decisions.length);
     const decision = current.game!.decisions[0]!;
     seen.push(`${decision.type}:${decision.roleId}:${decision.ownerSeat ?? 'storyteller'}`);
-    const answer = decision.type === 'recognition' ? true : decision.type === 'bluffs' ? decision.roles.slice(0, 3)
+    const answer = decision.type === 'confirmation' ? { confirmed: true } : decision.type === 'information' ? decision.information!.value : decision.type === 'recognition' ? true : decision.type === 'bluffs' ? decision.roles.slice(0, 3)
       : decision.ownerSeat === 4 ? [4] : decision.ownerSeat === 1 ? [2, 5] : [2];
     const owner = decision.ownerSeat === undefined ? host : peers[decision.ownerSeat]!;
     expect((await owner.request('decision.answer', { roomId, decisionId: decision.id, answer })).ok).toBe(true);
@@ -586,7 +592,8 @@ it('waits after dealing and keeps red-herring selection directly before the play
   }
   expect(seen).toEqual([
     'recognition:imp:storyteller', 'recognition:imp:storyteller', 'bluffs:imp:storyteller',
-    'choosePlayer:poisoner:4', 'choosePlayer:fortuneteller:storyteller', 'choosePlayer:fortuneteller:1',
+    'choosePlayer:poisoner:4', 'confirmation:poisoner:storyteller', 'information:empath:storyteller',
+    'choosePlayer:fortuneteller:storyteller', 'choosePlayer:fortuneteller:1', 'information:fortuneteller:storyteller',
   ]);
   await host.snapshot(s => s.game?.lifecycle === 'running' && !s.game.busy);
 }, 30_000);

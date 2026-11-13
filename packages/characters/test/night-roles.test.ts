@@ -1,3 +1,4 @@
+import { confirmationFixtureAnswer } from '@ticktale/core/testing';
 import { fixturePlayer } from './effect-fixture.js';
 import { memorySnapshot } from './effect-fixture.js';
 import { effectFixture } from './effect-fixture.js';
@@ -66,6 +67,7 @@ function makeHarness(options: {
 
   const effects = effectFixture(players, {seat:options.seat,role:options.role,alignment:options.alignment}, state);
   const ctx = {
+    preview: { effect: () => ({ protected: false }), death: async () => ({ protected: false }) },
     effects: effects.effects,
     ability: effects.ability,
     self: fixturePlayer({
@@ -86,6 +88,7 @@ function makeHarness(options: {
         readonly candidates?: readonly PlayerRef[];
         readonly count?: { readonly min: number; readonly max: number };
       }) => {
+        const fixture = confirmationFixtureAnswer(question); if (fixture) return fixture.answer;
         if (question.type !== 'choosePlayer' || !question.candidates) {
           throw new Error(`unexpected storyteller question ${question.type}`);
         }

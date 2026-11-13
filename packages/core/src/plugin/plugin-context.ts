@@ -114,6 +114,11 @@ export interface PluginContext<S extends PluginState = PluginState> {
   /** Rebind real operations to a simulated ability and nested private memory. */
   simulate(role: RoleId, statePath: readonly string[]): PluginContext;
   readonly effects: EffectReader;
+  /** Read-only passive protection assessment; redirects and final outcomes remain pending. */
+  readonly preview: {
+    effect(target: PlayerRef, kind: 'drunk' | 'poisoned'): { readonly protected: boolean };
+    death(target: PlayerRef, options?: KillOptions): Promise<{ readonly protected: boolean }>;
+  };
   readonly scriptRoles: readonly { readonly id: RoleId; readonly team: Team }[];
   /**
    * Commit private memory and effects atomically with a synchronous callback.

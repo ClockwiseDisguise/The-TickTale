@@ -1,3 +1,4 @@
+import { createStubStoryteller } from '@ticktale/core/testing';
 import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
 import { memorySnapshot, memoryUpdate } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
@@ -30,6 +31,7 @@ function makeHarness(selfSeat: number, players: readonly PlayerSpec[]): Harness 
   const bySeat = new Map(players.map((player) => [player.seat, player]));
 
   const ctx = {
+    storyteller: createStubStoryteller({ autoConfirm: true }),
     ability: fixtureAbility('undertaker'),
     self: fixturePlayer({
       status: { alive: true, drunk: false, poisoned: false },

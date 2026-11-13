@@ -179,3 +179,10 @@ describe('图书管理员与调查员', () => {
     expect(minions.learned).toEqual([pair(4,1,'poisoner')]);
   });
 });
+
+it('Investigator with no registered minion offers an explicit no-minions answer with no pairs', async()=>{
+ const absent=makeHarness({selfSeat:3,players:basePlayers.filter(player=>player.team!=='minion'),answers:[{type:'noMinions'}]});
+ await investigator.hooks.onFirstNight!(absent.ctx);
+ expect(informationQuestion(absent.storyteller).form).toEqual({type:'pairInformation',pairs:[],allowNone:true,noneType:'noMinions'});
+ expect(absent.learned).toEqual([{type:'noMinions'}]);
+});

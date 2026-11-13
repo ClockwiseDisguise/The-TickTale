@@ -1,3 +1,4 @@
+import { TypedDecisionAction } from './TypedDecisionAction';
 import { useState } from 'react';
 import { Moon } from 'lucide-react';
 import { PairInformationAction } from './night/PairInformationAction';
@@ -30,6 +31,7 @@ function ChoiceCard({ action, snapshot, begin, send, now }: Props) {
     {action.deadline && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} label="本次行动剩余" />}
     {action.status === 'delegated' && <p className="muted">行动已超时，当前由说书人托管选择。</p>}
     {decision?.type === 'recognition' ? <><InformationContent info={{ id: action.id, sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: '', recognition: { demonId: String((reference.demon as { seat?: number })?.seat ?? ''), minionIds: Array.isArray(reference.minions) ? reference.minions.map(player => String((player as { seat: number }).seat)) : [] } }} seats={snapshot.seats} /><button className="button button--primary" disabled={blocked} onClick={() => submit(true)}>发送信息</button></> : action.roleId === '__bluffs' && action.stage === 'decision' ? <><div className="information-tokens">{action.roleTargets.map(id => <CharacterToken key={id} roleId={id} />)}</div><button className="button button--primary" disabled={blocked} onClick={() => send({ type: 'resolve', actionId: action.id })}>发送信息</button></> : decision?.type === 'choosePlayer' ? <>
+      {decision.min === 0 && <button className="button button--secondary" disabled={blocked} onClick={() => send({ type: 'submitAction', actionId: action.id, ids: [] })}>不替死</button>}
       <div className="button-row">{action.eligiblePlayers.map(id => <button key={id} className="button button--secondary" aria-pressed={players.includes(id)} disabled={blocked || (!players.includes(id) && players.length >= decision.max)} onClick={() => setPlayers(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])}>{id}号 · {snapshot.seats.find(seat => seat.id === id)?.name}</button>)}</div>
       <button className="selection-slot" disabled={blocked} onClick={() => begin({ kind: 'players', count: decision.max, eligible: action.eligiblePlayers, title: decision.prompt, complete: setPlayers })}>从圆桌选择 {decision.max} 名玩家</button>
       <button className="button button--primary" disabled={blocked || players.length < decision.min || players.length > decision.max} onClick={() => send({ type: 'submitAction', actionId: action.id, ids: players })}>确认选择</button>
@@ -48,6 +50,7 @@ function ChoiceCard({ action, snapshot, begin, send, now }: Props) {
 }
 export function ActionCard(props: Props) {
   const decision = props.action.decision;
+  if (decision && ['information', 'confirmation', 'registerPlayer'].includes(decision.type)) return <TypedDecisionAction key={decision.id} {...props} />;
   if (decision?.type === 'pairInformation' || props.action.informationChoice) return <PairInformationAction {...props} />;
   if (decision?.type === 'choosePlayer' && decision.min === decision.max && decision.max === 1 && decision.kind !== 'storyteller') return <DirectTargetAction {...props} />;
   if (decision?.type === 'choosePlayer' && decision.min === 2 && decision.max === 2 && props.action.roleId === 'Fortuneteller') return <FortuneTellerAction {...props} />;

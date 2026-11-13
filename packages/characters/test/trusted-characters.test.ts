@@ -28,7 +28,7 @@ function harness(role: string, answers: readonly unknown[] = [], disguise = 'mon
   const death = createDeathResolver(state, {
     registry, buildContext: p => contexts.buildContext(p)
   });
-  const stub = createStubDecisionGateway(answers);
+  const stub = createStubDecisionGateway(answers, { autoConfirm: true });
   const questions: unknown[] = [];
   const gateway: DecisionGateway = {
     ...stub,
@@ -310,8 +310,9 @@ describe('trusted characters own impairment', () => {
     expect(h.owner().state.monk).toBeUndefined();
     expect(statusOf(h.players[0]!).drunk).toBe(true);
     expect(h.gateway.pending()).toEqual([]);
-    expect(h.questions).toHaveLength(1);
+    expect(h.questions).toHaveLength(2);
     expect(h.questions[0]).toMatchObject({ actorSeat: 1, roleId: 'monk' });
+    expect(h.questions[1]).toMatchObject({ form: { type: 'confirmation' }, reference: { impaired: true } });
   });
 
   it('Drunk reentry runs through production role change and night scheduling without setup replay', async () => {
@@ -331,8 +332,9 @@ describe('trusted characters own impairment', () => {
     await runNight(h.state, { registry: h.registry, buildContext: request => h.contexts.buildNightContext(request) });
     expect(statusOf(h.players[0]!).drunk).toBe(true);
     expect(h.owner().effects.get(oldEffect)?.state).toBe('ended');
-    expect(h.questions).toHaveLength(1);
+    expect(h.questions).toHaveLength(2);
     expect(h.questions[0]).toMatchObject({ actorSeat: 1, roleId: 'monk' });
+    expect(h.questions[1]).toMatchObject({ form: { type: 'confirmation' }, reference: { impaired: true } });
   });
   it('a Drunk with a passive disguise restores identity drunkenness on reentry', async () => {
     const h = harness('drunk', [], 'soldier');

@@ -109,6 +109,7 @@ export function nightHarness(
       })),
       ability: { instanceId: identity.instanceId, role, mode: 'actual' },
       scriptRoles: [],
+      preview: { effect: () => ({ protected: false }), death: async () => ({ protected: false }) },
       effects: { get: effects.get },
       update: edit => effects.update(identity, pluginState, edit),
       simulate: () => { throw new Error('simulation not wired in night dispatcher fixture'); },

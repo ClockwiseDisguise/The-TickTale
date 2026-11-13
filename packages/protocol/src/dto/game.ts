@@ -10,17 +10,36 @@ export const roleSchema = z.strictObject({
   team: z.enum(['townsfolk', 'outsider', 'minion', 'demon']), icon: identifierSchema,
 });
 export const pairChoiceSchema = z.strictObject({ first: seatSchema, second: seatSchema, roles: z.array(identifierSchema).max(30) });
+const informationBase = {
+  type: z.literal('information'), editable: z.boolean(), targets: z.array(seatSchema).max(20),
+  value: z.object({ type: z.string().min(1).max(80) }).catchall(z.json()),
+};
+export const informationFormSchema = z.discriminatedUnion('shape', [
+  z.strictObject({ ...informationBase, shape: z.literal('number'), field: z.literal('count'), min: z.number().int().nonnegative(), max: z.number().int().nonnegative() }),
+  z.strictObject({ ...informationBase, shape: z.literal('boolean'), field: z.literal('yes') }),
+  z.strictObject({ ...informationBase, shape: z.literal('role'), field: z.literal('role'), roles: z.array(identifierSchema).max(40) }),
+  z.strictObject({ ...informationBase, shape: z.literal('none') }),
+]);
+const registrationOptionSchema = z.strictObject({ role: identifierSchema.optional(), team: z.enum(['townsfolk', 'outsider', 'minion', 'demon', 'traveler', 'fabled']).optional(), alignment: z.enum(['good', 'evil']).optional() });
 export const decisionSchema = z.strictObject({
   id: z.string().min(1).max(200), kind: z.enum(['storyteller', 'choose', 'vote']),
-  type: z.enum(['choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'freeform']),
+  type: z.enum(['choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'information', 'confirmation', 'registerPlayer', 'freeform']),
   prompt: z.string().max(8000), ownerSeat: seatSchema.optional(), canAnswer: z.boolean(),
   actorSeat: seatSchema.optional(), roleId: identifierSchema.optional(),
   deadline: timestampSchema.optional(), delegated: z.boolean().optional(),
   candidates: z.array(seatSchema).max(20), min: z.number().int().min(0).max(20), max: z.number().int().min(0).max(20),
   roles: z.array(identifierSchema).max(40), pairs: z.array(pairChoiceSchema).max(400),
+  information: informationFormSchema.optional(),
+  registration: z.strictObject({ player: seatSchema, allowed: z.array(registrationOptionSchema).max(50) }).optional(),
   allowNone: z.boolean(), noneType: z.string().max(40).optional(), reference: z.json().optional(),
 }).refine(decision => decision.min <= decision.max
-  && (decision.kind === 'storyteller' ? decision.ownerSeat === undefined : decision.ownerSeat !== undefined), 'inconsistent decision owner or bounds');
+  && (decision.kind === 'storyteller' ? decision.ownerSeat === undefined : decision.ownerSeat !== undefined), 'inconsistent decision owner or bounds').superRefine((decision, ctx) => {
+  if ((decision.type === 'information') !== !!decision.information || (decision.type === 'registerPlayer') !== !!decision.registration
+    || (decision.kind !== 'storyteller' && (decision.reference !== undefined || decision.information || decision.registration || decision.type === 'confirmation'))
+    || (decision.information?.shape === 'number' && decision.information.min > decision.information.max)) {
+    ctx.addIssue({ code: 'custom', message: 'inconsistent typed storyteller form' });
+  }
+});
 export const playerSchema = z.strictObject({
   seat: seatSchema, alive: z.boolean(), role: identifierSchema.optional(),
   alignment: z.enum(['good', 'evil']).optional(), drunk: z.boolean().optional(), poisoned: z.boolean().optional(),

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { parseTypedDecisionInput, typedDecisionInputHint } from './decision-input.js';
 import { createInterface } from 'node:readline/promises';
 import type { Interface as ReadlineInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
@@ -264,7 +265,7 @@ function describeDecision(decision: PendingDecision): string {
     }
     case 'registerPlayer':
     case 'freeform':
-      return `${question.prompt ?? question.type}\n  → answer ${decision.id} <JSON>`;
+      return `${question.prompt ?? question.type}\n  ${typedDecisionInputHint(question as Parameters<typeof typedDecisionInputHint>[0])}\n  → answer ${decision.id} <答案>`;
     default:
       return JSON.stringify(question);
   }
@@ -460,11 +461,12 @@ function createRepl(seed: number) {
       console.log('缺少答案。');
       return;
     }
-    const question = decision.question as { readonly type?: string } | undefined;
+    const question = decision.question as { readonly type: string } | undefined;
     let value: unknown;
     try {
-      value = JSON.parse(raw);
-    } catch {
+      value = question?.type === 'freeform' || question?.type === 'registerPlayer' ? parseTypedDecisionInput(question, raw) : JSON.parse(raw);
+    } catch (error) {
+      if (question?.type === 'freeform' || question?.type === 'registerPlayer') { console.log(messageOf(error)); return; }
       value = raw;
     }
     if (question?.type === 'choosePlayer' && !Array.isArray(value)) {

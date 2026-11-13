@@ -792,7 +792,7 @@ describe('红唇女郎经引擎接班', () => {
         true,
         true,
         ['chef', 'empath', 'fortuneteller'],
-      ]),
+      ], { autoConfirm: true }),
       random,
     });
 
@@ -817,7 +817,7 @@ describe('红唇女郎经引擎接班', () => {
         true,
         ['chef', 'empath', 'fortuneteller'],
         [6],
-      ]),
+      ], { autoConfirm: true }),
       random,
     });
 

@@ -1,3 +1,6 @@
+import { collectPreventions } from '../death/stages/collect-prevention.js';
+import { arbitrateDeath } from '../death/stages/arbitrate.js';
+import type { EffectIntent } from '../status/status-effects.js';
 import type { AbilityRef, DeathTag } from '../death/death-intent.js';
 import type { DeathOutcome } from '../death/death-outcome.js';
 import type { DeathResolver } from '../death/death-resolver.js';
@@ -141,6 +144,18 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
   let decisionSeq = 0;
   const nextDecisionId = (): DecisionId => `${state.gameId}:d${++decisionSeq}` as DecisionId;
 
+  function effectImmune(intent: EffectIntent): boolean {
+    for (const protector of [...state.players].sort((a, b) => a.seat - b.seat)) {
+      if (!protector.alive) continue;
+      const predicate = registry.get(protector.role)?.hooks.passive?.effectImmunity;
+      if (!predicate) continue;
+      const result = predicate(buildContext(protector), intent);
+      if (typeof result !== 'boolean') throw new EngineContextError('effect immunity must return a synchronous boolean');
+      if (result) return true;
+    }
+    return false;
+  }
+
   const effects = createEffectRuntime(state, async event => {
     for (const observer of [...state.players].sort((a, b) => a.seat - b.seat)) {
       const hook = registry.get(observer.role)?.hooks.onStatusChanged;
@@ -154,17 +169,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     }
   }, {
     tagsFor: source => registry.get(source.role)?.team === 'demon' ? ['demon-ability'] : [],
-    immune: intent => {
-      for (const protector of [...state.players].sort((a, b) => a.seat - b.seat)) {
-        if (!protector.alive) continue;
-        const predicate = registry.get(protector.role)?.hooks.passive?.effectImmunity;
-        if (!predicate) continue;
-        const result = predicate(buildContext(protector), intent);
-        if (typeof result !== 'boolean') throw new EngineContextError('effect immunity must return a synchronous boolean');
-        if (result) return true;
-      }
-      return false;
-    },
+    immune: effectImmune,
   });
   const statusResolver = createStatusRegistrationResolver(state, {
     registry,
@@ -286,6 +291,11 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     const source =
       identity.instanceId as unknown as AbilityRef;
     const hostTags = options.tags ?? [];
+    const currentTarget = (target: PlayerRef): PlayerRef => {
+      const found = findPlayer(state, target.seat);
+      if (!found) throw new EngineContextError(`no player occupies seat ${target.seat}`);
+      return Object.freeze({ seat: found.seat, alive: found.alive });
+    };
 
     return {
       get self() { return snapshot(current); },
@@ -301,6 +311,18 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         }, { statePath: fullPath, parent: identity });
       },
       effects: Object.freeze({ get: effects.get }),
+      preview: Object.freeze({
+        effect: (target: PlayerRef, kind: 'drunk' | 'poisoned') => ({ protected: effectImmune({
+          target: currentTarget(target), kind, source: identity, tags: plugin?.team === 'demon' ? ['demon-ability'] : [],
+        }) }),
+        death: async (target: PlayerRef, killOptions?: KillOptions) => {
+          const intent = { target: currentTarget(target), source, sourceSeat: killOptions?.sourceSeat ?? self.seat,
+            tags: [...new Set<DeathTag>([...hostTags, ...(killOptions?.tags ?? [])])] };
+          if (!intent.target.alive) return { protected: false };
+          const preventions = await collectPreventions(state, { registry, buildContext }, intent);
+          return { protected: arbitrateDeath(intent, preventions).kind === 'prevented' };
+        },
+      }),
       scriptRoles: Object.freeze(registry.all().filter(role => !deps.scriptRoles || deps.scriptRoles.includes(role.id)).map(role => Object.freeze({ id: role.id, team: role.team }))),
       update: edit => effects.update(identity, pluginState, draft => {
         const boundState = nestedState(draft.state, statePath, true);

@@ -63,9 +63,10 @@ function roles(value: unknown): string[] { return array(value).map(item => typeo
 
 function mapDecision(decision: { readonly id: string; readonly kind: string; readonly ownerSeat?: number; readonly question: unknown }, canAnswer: boolean, deadline?: number, delegated?: boolean): DecisionDto {
   const question = record(decision.question);
-  const form = record(question.form);
+  const storyteller = decision.kind === 'storyteller';
+  const form = storyteller ? record(question.form) : {};
   const count = record(question.count);
-  const type = form.type === 'recognition' ? 'recognition' : form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
+  const type = form.type === 'information' ? 'information' : form.type === 'confirmation' ? 'confirmation' : storyteller && question.type === 'registerPlayer' ? 'registerPlayer' : form.type === 'recognition' ? 'recognition' : form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
     : question.type === 'choosePlayer' || question.type === 'chooseRole' || question.type === 'chooseAlignment' ? question.type : 'freeform';
   const min = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.min ?? 1) : 1;
   const max = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.max ?? 1) : 1;
@@ -81,8 +82,10 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     candidates: type === 'choosePlayer' ? seats(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => [pair.first, pair.second]))] : [], min, max,
     roles: type === 'bluffs' ? roles(form.roles) : type === 'chooseRole' ? roles(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => pair.roles))] : [],
     pairs,
+    ...(type === 'information' ? { information: form } : {}),
+    ...(type === 'registerPlayer' ? { registration: { player: record(question.player).seat, allowed: question.allowed } } : {}),
     allowNone: form.allowNone === true, ...(typeof form.noneType === 'string' ? { noneType: form.noneType } : {}),
-    ...(question.reference !== undefined ? { reference: question.reference } : {}),
+    ...(storyteller && question.reference !== undefined ? { reference: question.reference } : {}),
     ...(type === 'recognition' ? { reference: { audience: form.audience, demon: form.demon, minions: form.minions } } : {}),
   });
 }

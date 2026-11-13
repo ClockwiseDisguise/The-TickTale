@@ -41,6 +41,9 @@ describe('demo declarative decisions', () => {
     gateway.answer(bluffs.id, ['chef','empath','fortuneteller']);
     const poison = await wait();
     gateway.answer(poison.id, [1]);
+    const confirmation = await wait();
+    expect(confirmation.question).toMatchObject({ form: { type: 'confirmation' } });
+    gateway.answer(confirmation.id, { confirmed: true });
     const fake = await wait();
     expect(fake.question).toMatchObject({ type:'freeform', form:{type:'pairInformation',allowNone:true}, reference:{reason:'malady'} });
     const pairQuestion = fake.question as { form:{pairs:readonly {first:number;second:number;roles:readonly string[]}[]} };

@@ -64,6 +64,8 @@ export type {
   PairInformationForm,
   BluffsForm,
   QuestionForm,
+  InformationForm,
+  ConfirmationForm,
   QuestionSource,
   PlayerCountRange,
   QuestionSchema,

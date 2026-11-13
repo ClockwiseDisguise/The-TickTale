@@ -1,3 +1,4 @@
+import { createStubStoryteller } from '@ticktale/core/testing';
 import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
 import { memorySnapshot, memoryUpdate } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
@@ -20,6 +21,7 @@ function makeNightHarness(answerSeat: number): NightHarness {
   ];
 
   const ctx = {
+    storyteller: createStubStoryteller({ autoConfirm: true }),
     ability: fixtureAbility('butler'),
     self: fixturePlayer({
       status: { alive: true, drunk: false, poisoned: false },
@@ -53,6 +55,7 @@ function makeSettlementContext(
   alignment: 'good' | 'evil' = 'good',
 ): PluginContext {
   return {
+    storyteller: createStubStoryteller({ autoConfirm: true }),
     ability: fixtureAbility('butler'),
     self: fixturePlayer({
       status: { alive: true, drunk: false, poisoned: false },

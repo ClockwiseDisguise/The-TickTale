@@ -1,6 +1,6 @@
 import type { EffectId, NightContext, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 
 interface PoisonRecord {
   readonly target: number;
@@ -25,7 +25,8 @@ async function poison(ctx: NightContext): Promise<void> {
     prompt: '投毒者：选择一名玩家，他在今晚和明天白天中毒',
     candidates: ctx.players.map(playerRef),
   });
-  if (impaired(ctx)) return;
+  await confirmAction(ctx, { action: 'poison', targets: [target.seat], impaired: impaired(ctx), ...ctx.preview.effect(target, 'poisoned') });
+  if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) return;
   await ctx.update(draft => {
     const previous = draft.state.poison as PoisonRecord | undefined;
     if (previous) draft.effects.end(previous.effectId);

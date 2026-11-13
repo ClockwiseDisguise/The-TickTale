@@ -1,3 +1,4 @@
+import { confirmationFixtureAnswer } from './confirmation-answer.js';
 import type { DecisionGateway, DecisionRequest } from '../ports/decision-gateway.js';
 import { DecisionGatewayError } from '../ports/decision-gateway.js';
 
@@ -7,7 +8,7 @@ import { DecisionGatewayError } from '../ports/decision-gateway.js';
  * AI 即问即答的形态）。需要挂起/注入/放弃语义的测试直接用真的
  * `createDecisionGateway`（内存态、无 I/O，本身就是可测的）。
  */
-export function createStubDecisionGateway(answers: readonly unknown[] = []): DecisionGateway {
+export function createStubDecisionGateway(answers: readonly unknown[] = [], options: { readonly autoConfirm?: boolean } = {}): DecisionGateway {
   const script = [...answers];
   let closed = false;
 
@@ -20,10 +21,11 @@ export function createStubDecisionGateway(answers: readonly unknown[] = []): Dec
       if (closed) {
         throw new DecisionGatewayError('decision gateway is closed');
       }
-      if (script.length === 0) {
+      const fixture = options.autoConfirm ? confirmationFixtureAnswer(request.question) : undefined;
+      if (!fixture && script.length === 0) {
         throw new DecisionGatewayError('stub decision gateway: answer script is exhausted');
       }
-      const answer = script.shift()!;
+      const answer = fixture ? fixture.answer : script.shift()!;
       let parsed: unknown;
       try {
         parsed = request.parse(answer);

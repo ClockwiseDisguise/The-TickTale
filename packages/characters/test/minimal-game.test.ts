@@ -92,7 +92,7 @@ describe('最小可跑测试局', () => {
       'inFavor',
       'inFavor',
       'inFavor', // 死者的票在引擎里仍会计入（UNLIMITED_VOTES 哨兵）
-    ]);
+    ], { autoConfirm: true });
     const engine = createGameEngine({ registry, gateway, random });
 
     await engine.start(startRequest());
@@ -194,7 +194,7 @@ describe('最小可跑测试局', () => {
         ...firstNightAnswers,
         [5], // 第二夜投毒者毒小恶魔
         [2], // 小恶魔照常选择图书管理员
-      ]),
+      ], { autoConfirm: true }),
       random,
     });
 
@@ -219,7 +219,7 @@ describe('最小可跑测试局', () => {
         [2], // 第二夜投毒者毒图书管理员
         [5], // 第二夜小恶魔自杀
         [4], // 说书人选择投毒者接任
-      ]),
+      ], { autoConfirm: true }),
       random,
     });
 
