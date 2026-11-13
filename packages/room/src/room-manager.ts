@@ -15,6 +15,7 @@ import type { RoomGameCommand, RoomCommandResult } from './game-command.js';
 import type { FinishedGame, FinishedGamePlayer } from './game-outcome.js';
 import { createGameSession } from './game-session.js';
 import type { GameJournalPage, GameSession, GameSessionSnapshot } from './game-session.js';
+import type { ChatChannel, ChatEntry, ChatPage } from './chat-log.js';
 import {
   actorSnapshot, assertGeneratedGameId, assertGeneratedRoomCode, assertIdentifier, assertRoomCode, isRoomKey, leaveSeat,
   normalizeRoomKey, normalizeTitle, readRoomTime, requireHost, requireMember, requireRemovable, requireStoryteller,
@@ -72,6 +73,20 @@ export interface StartGameResult {
   readonly gameId: GameId;
 }
 
+/** 宿主传入的聊天频道：direct 只表达"我与某人"的线程。 */
+export type ChatChannelInput =
+  | { readonly kind: 'public' }
+  | { readonly kind: 'direct'; readonly peerAccountId: AccountId };
+
+/** 房间层发布的聊天事件；recipients 由当前成员表计算，宿主只负责按账号投递。 */
+export interface RoomChatEvent {
+  readonly roomId: RoomId;
+  readonly gameId: GameId;
+  readonly channel: 'public' | 'direct';
+  readonly recipients: readonly AccountId[];
+  readonly entry: ChatEntry;
+}
+
 export interface RoomManagerDeps {
   readonly repository: RoomRepository;
   readonly roomId: () => RoomId;
@@ -93,6 +108,8 @@ export interface RoomManagerDeps {
   /** finished 房间从终局起保留多久；默认 30 分钟，回收同时丢弃进程内会话。 */
   readonly finishedRoomTtlMs?: number;
   readonly onChange?: (roomId: RoomId) => void;
+  /** 聊天写入后的推送回调；不参与房间快照通知。 */
+  readonly onChat?: (event: RoomChatEvent) => void;
   readonly decideStoryteller?: (roomId: RoomId) => ((decision: PendingDecision) => Promise<unknown>) | undefined;
   /**
    * 终局战绩落库。房间状态已经提交为 finished 后才调用；重复结束同一局
@@ -161,6 +178,10 @@ export interface RoomManager {
    * 不是 seq；`limit` 由宿主固定，客户端不能传。鉴权与成员校验同快照。
    */
   getGameJournal(roomId: RoomId, actorId: AccountId, afterOffset: number, epoch: string, limit: number): Promise<GameJournalPage>;
+  /** 向公聊或与某位成员的私聊追加一条消息；鉴权与成员校验同快照。 */
+  chatSend(roomId: RoomId, actorId: AccountId, channel: ChatChannelInput, body: string): Promise<void>;
+  /** 按频道游标拉取聊天页；私聊只允许查看自己参与的线程。 */
+  getChatHistory(roomId: RoomId, actorId: AccountId, channel: ChatChannelInput, afterOffset: number, limit: number): Promise<ChatPage>;
   setVote(roomId: RoomId, actorId: AccountId, voteId: string, raised: boolean, useDeadVote: boolean): Promise<void>;
   advanceVote(roomId: RoomId, actorId: AccountId, voteId: string): Promise<void>;
   setStorytellerMode(roomId: RoomId, actorId: AccountId, mode: StorytellerMode): Promise<void>;
@@ -343,6 +364,27 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
   ): GameViewer => room.storytellerId === actorId
     ? { kind: 'storyteller' as const }
     : member.seat === null ? { kind: 'spectator' as const } : { kind: 'player' as const, seat: member.seat };
+  /**
+   * 把宿主输入解析成会话频道。发送时必须核对对端仍是成员；历史只要求查看者
+   * 是成员，对端已离开时仍可回看自己参与的线程。
+   */
+  const chatChannel = (
+    room: Room,
+    member: ReturnType<typeof requireMember>,
+    input: ChatChannelInput,
+    requirePeer: boolean,
+  ): ChatChannel => {
+    if (input.kind === 'public') return { kind: 'public' };
+    if (input.peerAccountId === member.accountId) {
+      throw new RoomError('invalid-request', 'cannot message yourself');
+    }
+    const peer = room.members.find(candidate => candidate.accountId === input.peerAccountId);
+    if (!peer && requirePeer) throw new RoomError('forbidden', 'chat peer is not in this room');
+    return {
+      kind: 'direct',
+      peer: { accountId: input.peerAccountId, displayName: peer?.displayName ?? '' },
+    };
+  };
   const findDecision = (session: GameSession, decisionId: DecisionId): PendingDecision | undefined =>
     session.pending.find((candidate) => candidate.id === decisionId);
   /**
@@ -1002,6 +1044,26 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     async getGameJournal(id, actorId, afterOffset, epoch, limit) {
       const { room, member, session } = await loadSession(id, actorId);
       return session.journalPage(gameViewer(room, member, actorId), { afterOffset, epoch, limit });
+    },
+    async chatSend(id, actorId, channel, body) {
+      const { room, member, session } = await loadSession(id, actorId);
+      const resolved = chatChannel(room, member, channel, true);
+      const entry = session.chatSend(
+        { accountId: member.accountId, displayName: member.displayName },
+        resolved,
+        body,
+      );
+      const recipients = resolved.kind === 'public'
+        ? room.members.map(candidate => candidate.accountId)
+        : [member.accountId, resolved.peer.accountId];
+      try {
+        deps.onChat?.({ roomId: id, gameId: session.gameId, channel: resolved.kind, recipients, entry });
+      } catch { /* 推送失败不能回滚已写入的内存消息 */ }
+    },
+    async getChatHistory(id, actorId, channel, afterOffset, limit) {
+      const { room, member, session } = await loadSession(id, actorId);
+      const resolved = chatChannel(room, member, channel, false);
+      return session.chatHistory(member.accountId, resolved, { afterOffset, limit });
     },
     async setVote(id, actorId, voteId, raised, useDeadVote) {
       const { room, member, session } = await loadSession(id, actorId);

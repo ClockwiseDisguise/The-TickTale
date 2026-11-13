@@ -1,8 +1,30 @@
-import { decisionSchema, gameSchema, journalPageSchema, type DecisionDto, type GameDto, type JournalPageDto } from '@ticktale/protocol';
-import type { GameJournalPage, GameSessionSnapshot } from '@ticktale/room';
+import { chatViewSchema, type ChatEntryDto, type ChatViewDto, decisionSchema, gameSchema, journalPageSchema, type DecisionDto, type GameDto, type JournalPageDto } from '@ticktale/protocol';
+import type { ChatEntry, ChatPage, GameJournalPage, GameSessionSnapshot } from '@ticktale/room';
 
 export function mapJournalPage(page: GameJournalPage): JournalPageDto {
   return journalPageSchema.parse(page);
+}
+
+export function mapChatEntry(entry: ChatEntry): ChatEntryDto {
+  return {
+    seq: entry.seq,
+    at: entry.at,
+    sender: { accountId: entry.sender.accountId, displayName: entry.sender.displayName },
+    ...(entry.recipient
+      ? { recipient: { accountId: entry.recipient.accountId, displayName: entry.recipient.displayName } }
+      : {}),
+    body: entry.body,
+  };
+}
+
+export function mapChatPage(
+  page: ChatPage,
+  request: { readonly channel: 'public' } | { readonly channel: 'direct'; readonly peerAccountId: string },
+): ChatViewDto {
+  const common = { gameId: page.gameId, entries: page.entries.map(mapChatEntry), head: page.head, hasMore: page.hasMore };
+  return chatViewSchema.parse(request.channel === 'public'
+    ? { channel: 'public', ...common }
+    : { channel: 'direct', peerAccountId: request.peerAccountId, ...common });
 }
 
 /**

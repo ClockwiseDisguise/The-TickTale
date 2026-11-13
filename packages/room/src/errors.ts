@@ -9,7 +9,7 @@ export type RoomErrorCode =
   | 'invalid-nomination' | 'already-nominated' | 'nominator-dead'
   | 'decision-not-found' | 'decision-not-owner' | 'decision-closed' | 'decision-pending'
   | 'invalid-decision-answer'
-  | 'game-busy' | 'invalid-game' | 'invalid-decision' | 'stale-vote' | 'invalid-request';
+  | 'game-busy' | 'invalid-game' | 'invalid-decision' | 'stale-vote' | 'invalid-request' | 'rate-limited';
 
 /** 可预期的房间与对局失败；配置故障、插件与引擎内部错误由宿主映射为 internal-error。 */
 export class RoomError extends Error {

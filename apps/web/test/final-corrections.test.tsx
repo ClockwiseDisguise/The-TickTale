@@ -32,7 +32,9 @@ it.each([false,true])('requires explicit ghost consent after real Slayer death a
  const hit=game.interruptDeclaration({type:'publicClaim',claim:{type:'slayer',target:5,intentId:'unsealed-death'}},{kind:'player',seat:1});
  await expect.poll(()=>game.pending.some(p=>p.kind==='storyteller')).toBe(true);
  game.answer(game.pending.find(p=>p.kind==='storyteller')!.id,{confirmed:true},true); await hit;
- transport.request.mockResolvedValue({accepted:true});
+ transport.request.mockImplementation((request: import('@ticktale/protocol').ClientRequest) => Promise.resolve(
+  request.type === 'session.journal' ? game.journalPage({kind:'player',seat:5},{...request.payload,limit:500}) : {accepted:true}
+ ));
  const entry={...room,viewer:'player' as const,profile:{...room.profile,id:'p5'}};
  const dto=()=>({...networkSnapshot(),game:mapGameSnapshot(game.snapshot({kind:'player',seat:5}))});
  adapter=createRemoteAdapter(entry); adapter.subscribe(()=>{}); transport.status('connected');transport.receive(dto());

@@ -33,7 +33,7 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   const now = options.now ?? Date.now;
   const ttl = options.requestTtlMs ?? 10 * 60_000;
   const cache = new Map<string, { fingerprint: string; expires: number; response: Promise<WireResponse> }>();
-  const connections = new Set<{ socket: WebSocket; request: IncomingMessage; accountId: string; rooms: Map<string, RoomSubscription>; dirty: Set<string>; refreshing: boolean }>();
+  const connections = new Set<{ socket: WebSocket; request: IncomingMessage; accountId: string; rooms: Map<string, RoomSubscription>; chatRooms: Set<string>; chatDelivery: Promise<void>; dirty: Set<string>; refreshing: boolean }>();
   /** 建连鉴权已解析出账号；账号级推送先按它过滤，避免对全部连接做会话解析。 */
   const owners = new WeakMap<IncomingMessage, string>();
   const sequences = new Map<string, number>();
@@ -57,10 +57,10 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   }
   async function perform(actor: AccountProfileDto, request: ClientRequest): Promise<WireResponse> {
     for (const [id, entry] of cache) if (entry.expires <= now()) cache.delete(id);
-    // 日志分页每条都是新请求，缓存只会堆到上限；在进入缓存逻辑前直接执行。
+    // 日志与聊天历史每条都是新页，缓存只会堆到上限；在进入缓存逻辑前直接执行。
     // 绕过的是缓存：同一 requestId 重放会重新执行，也不做指纹校验（读请求，重放无副作用）；
     // 鉴权与 180/60s 限流仍在调用方照常生效。
-    if (request.type === 'session.journal' || request.type === 'session.get' || request.type.startsWith('grimoire.')) return execute(actor, request);
+    if (request.type === 'chat.history' || request.type === 'session.journal' || request.type === 'session.get' || request.type.startsWith('grimoire.')) return execute(actor, request);
     const key = `${actor.id}:${request.requestId}`;
     const fingerprint = canonical({ type: request.type, payload: request.payload });
     const previous = cache.get(key);
@@ -98,6 +98,8 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
           const code = publicError(error).code;
           if (code === 'not-member' || code === 'room-not-found' || code === 'room-closed') {
             connection.rooms.delete(roomId);
+            // 推送能力绑定本次成员身份：被踢/房间移除后必须重新读历史才能恢复聊天推送。
+            connection.chatRooms.delete(roomId);
             const sequence = (sequences.get(roomId) ?? 0) + 1;
             sequences.set(roomId, sequence);
             const reason = code === 'not-member' ? 'kicked' : 'closed';
@@ -134,6 +136,33 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   const unsubscribeAccountEvents = app.subscribeAccountEvents(accountEvent => {
     deliverToAccount(accountEvent.accountId, socket => send(socket, accountEvent.event));
   });
+  /**
+   * 聊天推送只在客户端成功读过一次历史后启用：旧版客户端不认识 chat.message，
+   * 收到会当作协议不兼容。每次投递前复核会话与房间订阅，被撤销的会话不能继续收私聊。
+   */
+  const unsubscribeChat = app.subscribeChatEvents(chat => {
+    const recipients = new Set(chat.recipients);
+    for (const connection of connections) {
+      if (!recipients.has(connection.accountId)) continue;
+      if (!connection.rooms.has(chat.roomId) || !connection.chatRooms.has(chat.roomId)) continue;
+      // 复核是异步的；按连接串行，避免后一条消息先于前一条投递。
+      connection.chatDelivery = connection.chatDelivery.then(async () => {
+        if (disposed) return;
+        // 等待会话解析期间房间订阅可能已被撤销。
+        if (!connection.rooms.has(chat.roomId) || !connection.chatRooms.has(chat.roomId)) return;
+        const actor = await app.resolveSession(connection.request.headers.cookie);
+        if (!actor) { connection.socket.close(1008, 'Authentication expired'); return; }
+        if (actor.id !== connection.accountId) return;
+        const sequence = (sequences.get(chat.roomId) ?? 0) + 1;
+        sequences.set(chat.roomId, sequence);
+        send(connection.socket, {
+          version: PROTOCOL_VERSION, kind: 'event', type: 'chat.message',
+          roomId: chat.roomId, sequence,
+          payload: { gameId: chat.gameId, channel: chat.channel, entry: chat.entry },
+        });
+      }).catch(error => closeAuthentication(connection.socket, error));
+    }
+  });
   const upgrade = (request: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer): void => {
     if (disposed) { socket.destroy(); return; }
     if (request.url?.split('?')[0] !== (options.path ?? '/ws') || !sameOrigin(request, options.allowedOrigins)) {
@@ -149,7 +178,7 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   wss.on('connection', (socket, request) => {
     const accountId = owners.get(request);
     if (!accountId) { socket.close(1008, 'Authentication expired'); return; }
-    const connection = { socket, request, accountId, rooms: new Map<string, RoomSubscription>(), dirty: new Set<string>(), refreshing: false };
+    const connection = { socket, request, accountId, rooms: new Map<string, RoomSubscription>(), chatRooms: new Set<string>(), chatDelivery: Promise.resolve(), dirty: new Set<string>(), refreshing: false };
     connections.add(connection);
     let windowStart = now();
     let messages = 0;
@@ -173,6 +202,7 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
         if (!actor) { socket.close(1008, 'Authentication expired'); return; }
         const subscriptionRoom = parsed.data.type === 'session.get' || parsed.data.type === 'room.get'
           ? parsed.data.payload.roomId : undefined;
+        const chatRoom = parsed.data.type === 'chat.history' ? parsed.data.payload.roomId : undefined;
         const subscription = subscriptionRoom
           ? connection.rooms.get(subscriptionRoom) ?? { pending: 0, confirmed: false } : undefined;
         // Subscribe before reading so changes during projection cannot fall into a gap.
@@ -181,8 +211,11 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
           subscription.pending++;
           connection.rooms.set(subscriptionRoom, subscription);
         }
+        // 聊天历史成功即视为客户端支持 chat.message；失败回滚，不把旧客户端拉进推送。
+        if (chatRoom) connection.chatRooms.add(chatRoom);
         const response = await perform(actor, parsed.data);
         send(socket, response);
+        if (chatRoom && response.ok !== true) connection.chatRooms.delete(chatRoom);
         if (subscriptionRoom && subscription) {
           subscription.pending--;
           if (typeof response !== 'object' || response === null || !('ok' in response) || response.ok !== true) {
@@ -211,7 +244,7 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   }, 30_000);
   heartbeat.unref();
   return () => {
-    disposed = true; clearInterval(heartbeat); unsubscribe(); unsubscribeFailures(); unsubscribeAccountEvents(); server.off('upgrade', upgrade);
+    disposed = true; clearInterval(heartbeat); unsubscribe(); unsubscribeFailures(); unsubscribeAccountEvents(); unsubscribeChat(); server.off('upgrade', upgrade);
     for (const { socket } of connections) socket.terminate();
     wss.close(); cache.clear(); connections.clear();
   };

@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest';
 import { createDecisionGateway, type FreeformQuestion, type NightContext } from '@ticktale/core';
 import { spy } from '../src/minions/spy.js';
-import { fixturePlayer } from './effect-fixture.js';
+import { fixtureJournal, fixturePlayer } from './effect-fixture.js';
 
 it('normalizes complete prepared rows and rejects missing votes or invalid Drunk disguises', async () => {
   const gateway = createDecisionGateway();
   const ctx = {
+    ...fixtureJournal({seat:1,role:'spy',mode:'actual'}),
     self: fixturePlayer({seat:1,role:'spy',status:{alive:true,drunk:true,poisoned:false}}),
     players: [fixturePlayer({seat:1,role:'spy'}),fixturePlayer({seat:2,role:'drunk'})],
     scriptRoles: [{id:'spy',team:'minion'},{id:'drunk',team:'outsider'},{id:'monk',team:'townsfolk'},{id:'imp',team:'demon'}],

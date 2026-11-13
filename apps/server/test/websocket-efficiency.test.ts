@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { afterEach, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { mountWebSocket } from '@ticktale/communication';
+import { mountWebSocket, type ChatEvent } from '@ticktale/communication';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
@@ -32,6 +32,9 @@ async function fixture() {
   runtime.application.resolveSession = async () => player;
   const project = runtime.application.snapshot;
   const snapshot = vi.spyOn(runtime.application, 'snapshot');
+  let chatListener: ((event: ChatEvent) => void) | undefined;
+  const subscribeChatEvents = runtime.application.subscribeChatEvents.bind(runtime.application);
+  runtime.application.subscribeChatEvents = listener => { chatListener = listener; return subscribeChatEvents(listener); };
   const server = createServer();
   const unmount = mountWebSocket(server, runtime.application);
   cleanup.push(async () => { unmount(); await new Promise<void>(resolve => server.close(() => resolve())); });
@@ -47,7 +50,8 @@ async function fixture() {
     return messages.find(message => message.kind === 'response' && message.requestId === command.requestId) as ServerResponse;
   };
   const drain = async () => { const pong = once(socket, 'pong'); socket.ping(); await pong; };
-  return { ...runtime, host, player, roomId: room.id, snapshot, project, socket, messages, send, drain };
+  const emitChat = (event: ChatEvent) => chatListener?.(event);
+  return { ...runtime, host, player, roomId: room.id, snapshot, project, socket, messages, send, drain, emitChat };
 }
 
 it('rejects log pagination for non-members', async () => {
@@ -110,6 +114,41 @@ it('keeps journal reads inside the existing socket rate limit', async () => {
   expect(code).toBe(1008);
   expect(reason.toString()).toBe('Too many requests');
   expect(execute.mock.calls.length).toBeLessThanOrEqual(180);
+});
+
+it('re-executes chat.history requests instead of replaying a cached response', async () => {
+  const { application, roomId, socket, messages } = await fixture();
+  let head = 0;
+  vi.spyOn(application, 'request').mockImplementation(async (_actor, command) => {
+    if (command.type !== 'chat.history') throw new Error(`unexpected ${command.type}`);
+    head += 1;
+    return { channel: 'public', gameId: 'game-1', entries: [], head, hasMore: false };
+  });
+  const responses = () => messages.filter(message => message.kind === 'response' && message.requestId === 'chat-poll');
+  socket.send(JSON.stringify(request('chat.history', roomId, { channel: 'public', afterOffset: 0 }, 'chat-poll')));
+  await vi.waitFor(() => expect(responses()).toHaveLength(1));
+  // 同一个 requestId 重放也重新投影：聊天分页是读请求，游标变化不能被缓存或判成 invalid-request。
+  socket.send(JSON.stringify(request('chat.history', roomId, { channel: 'public', afterOffset: 0 }, 'chat-poll')));
+  await vi.waitFor(() => expect(responses()).toHaveLength(2));
+  expect(responses()[0]).toMatchObject({ ok: true, result: { channel: 'public', head: 1 } });
+  expect(responses()[1]).toMatchObject({ ok: true, result: { channel: 'public', head: 2 } });
+});
+
+it('executes a deduplicated chat.send only once', async () => {
+  const { application, roomId, socket, messages, drain } = await fixture();
+  const requestSpy = vi.spyOn(application, 'request').mockImplementation(async (_actor, command) => {
+    if (command.type !== 'chat.send') throw new Error(`unexpected ${command.type}`);
+    return { accepted: true };
+  });
+  const responses = () => messages.filter(message => message.kind === 'response' && message.requestId === 'chat-once');
+  const write = request('chat.send', roomId, { channel: 'public', body: 'hello' }, 'chat-once');
+  socket.send(JSON.stringify(write));
+  await vi.waitFor(() => expect(responses()).toHaveLength(1));
+  socket.send(JSON.stringify(write));
+  await drain();
+  expect(responses()).toHaveLength(2);
+  expect(responses()[1]).toMatchObject({ ok: true, result: { accepted: true } });
+  expect(requestSpy.mock.calls.filter(([, command]) => command.type === 'chat.send')).toHaveLength(1);
 });
 
 it('still replays a cached response for a reused non-log request id', async () => {
@@ -211,4 +250,42 @@ it('keeps the subscription when a push temporarily fails during initial restorat
   messages.length = 0;
   await application.request(player, request('room.stand', roomId));
   await vi.waitFor(() => expect(messages.some(message => message.kind === 'event' && message.type === 'session.updated')).toBe(true));
+});
+
+it('requires a fresh chat.history after a removed member rejoins on the same connection', async () => {
+  const { application, host, player, roomId, messages, send, drain, emitChat } = await fixture();
+  const realRequest = application.request.bind(application);
+  vi.spyOn(application, 'request').mockImplementation(async (actor, command) => {
+    // 真实聊天需要开局会话；这里只投影传输层关心的成功历史页。
+    if (command.type === 'chat.history') return { channel: 'public', gameId: 'game-1', entries: [], head: 0, hasMore: false };
+    return realRequest(actor, command);
+  });
+  const chatEntry = (seq: number, body: string) => ({
+    seq, at: seq, sender: { accountId: host.id, displayName: 'Host' }, body,
+  });
+  const chatEvent = (seq: number, body: string): ChatEvent => ({
+    roomId, gameId: 'game-1', channel: 'public', recipients: [player.id], entry: chatEntry(seq, body),
+  });
+  const chats = () => messages.filter(message => message.kind === 'event' && message.type === 'chat.message');
+
+  expect((await send(request('session.get', roomId))).ok).toBe(true);
+  expect((await send(request('chat.history', roomId, { channel: 'public', afterOffset: 0 }))).ok).toBe(true);
+  emitChat(chatEvent(1, 'before kick'));
+  await vi.waitFor(() => expect(chats()).toHaveLength(1));
+
+  await application.request(host, request('room.kick', roomId, { targetId: player.id }));
+  await vi.waitFor(() => expect(messages.some(message => message.kind === 'event' && message.type === 'room.removed')).toBe(true));
+  await application.request(player, request('room.join', roomId, { roomKey: 'Night-26' }));
+  expect((await send(request('session.get', roomId))).ok).toBe(true);
+  messages.length = 0;
+
+  // 重新订阅房间不代表重新选择接收聊天；被移除前读过的历史不能授权新成员身份。
+  emitChat(chatEvent(2, 'after rejoin'));
+  await drain();
+  expect(chats()).toEqual([]);
+
+  expect((await send(request('chat.history', roomId, { channel: 'public', afterOffset: 0 }))).ok).toBe(true);
+  emitChat(chatEvent(3, 'after fresh history'));
+  await vi.waitFor(() => expect(chats()).toHaveLength(1));
+  expect(chats()[0]).toMatchObject({ payload: { entry: { body: 'after fresh history' } } });
 });

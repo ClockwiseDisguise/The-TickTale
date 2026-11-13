@@ -32,11 +32,12 @@ async function chooseTarget(ctx: NightContext): Promise<void> {
       });
       return;
     }
+    let createdEffect!: EffectId;
     await ctx.update(draft => {
       const current = (draft.state.pukka ??= {
         poisonings: []
       }) as PukkaRecord;
-      const effectId = draft.effects.create({
+      const effectId = createdEffect = draft.effects.create({
         target: target.seat, kind: 'poisoned', key: 'pukka-poison',
       });
       if (draft.effects.get(effectId)?.state === 'active') current.poisonings.push({
@@ -44,7 +45,7 @@ async function chooseTarget(ctx: NightContext): Promise<void> {
       });
     });
     ctx.action.resolve({
-      outcome: 'scheduled', targetSeat: target.seat
+      outcome: ctx.effects.get(createdEffect)?.state === 'ended' ? 'noChange' : 'scheduled', targetSeat: target.seat
     });
   });
 }

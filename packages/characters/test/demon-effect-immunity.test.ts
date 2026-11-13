@@ -53,7 +53,7 @@ function harness(answers: readonly number[], gateway?: DecisionGateway) {
   }
   const end = (id: EffectId) => ctx(6).update(draft => draft.effects.end(id));
   const poisoned = (seat: number) => statusOf(players[seat - 1]!).poisoned;
-  return { players, ctx, nightCtx, act, afflict, end, poisoned, registry };
+  return { state, players, ctx, nightCtx, act, afflict, end, poisoned, registry };
 }
 
 describe('harmful demon effect protection through real contexts', () => {
@@ -63,6 +63,7 @@ describe('harmful demon effect protection through real contexts', () => {
     expect(h.poisoned(2)).toBe(false);
     expect(h.players[1]!.status.effects[0]?.state).toBe('ended');
     expect(h.ctx(1).state.pukka).toEqual({ poisonings: [] });
+    expect(h.state.journal.entries.find(entry=>entry.event.type==='action.resolved' && entry.event.abilityKey==='poison')?.event).toMatchObject({outcome:'noChange',targetSeat:2});
   });
 
   it('healthy Monk ward rejects Pukka poison while Poisoner still poisons it', async () => {

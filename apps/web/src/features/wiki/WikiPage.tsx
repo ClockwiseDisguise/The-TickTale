@@ -4,8 +4,12 @@ import { CATEGORY_NAMES, ROLES, roleById } from '../game/catalog';
 import type { Category } from '../game/model';
 import { RoleIcon } from '../game/RoleIcon';
 import { EmptyState, Field } from '../../shared/ui';
+import { MotionTabs } from '../../shared/motion';
 import { RoleWikiPage } from './RoleWikiPage';
-import { wikiRoleHash, wikiRoleIdFromHash } from './wikiLinks';
+import { RuleWikiArticle } from './RuleWikiArticle';
+import { RULE_ARTICLES } from './ruleWikiContent';
+import { wikiRoleHash, wikiRoleIdFromHash, wikiTabFromHash, wikiTabHash } from './wikiLinks';
+import type { WikiTab } from './wikiLinks';
 import '../../styles/wiki.css';
 
 const normalize = (value: string) => value.normalize('NFC').toLowerCase().replace(/[\s·・-]/g, '');
@@ -14,6 +18,7 @@ const categories = Object.keys(CATEGORY_NAMES) as Category[];
 export function WikiPage({ onHome }: { onHome(): void }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category | 'all'>('all');
+  const [tab, setTab] = useState<WikiTab>(() => wikiTabFromHash() ?? 'roles');
   const [selectedId, setSelectedId] = useState<string | null>(() => wikiRoleIdFromHash());
   const filtered = useMemo(() => {
     const needle = normalize(query);
@@ -24,11 +29,13 @@ export function WikiPage({ onHome }: { onHome(): void }) {
     .map(id => ({ category: id, roles: filtered.filter(role => role.category === id) }))
     .filter(group => group.roles.length > 0);
   const selectedRole = roleById(selectedId ?? undefined);
+  const article = tab === 'roles' ? null : RULE_ARTICLES[tab];
   const clearFilters = () => { setQuery(''); setCategory('all'); };
 
   useEffect(() => {
     const sync = () => {
       setSelectedId(wikiRoleIdFromHash());
+      setTab(wikiTabFromHash() ?? 'roles');
       window.scrollTo({ top: 0, behavior: 'instant' });
     };
     window.addEventListener('hashchange', sync);
@@ -41,12 +48,21 @@ export function WikiPage({ onHome }: { onHome(): void }) {
 
   function openRole(roleId: string) {
     history.pushState({ accountPage: 'wiki', roleId }, '', wikiRoleHash(roleId));
+    setTab('roles');
     setSelectedId(roleId);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   function backToIndex() {
-    history.pushState({ accountPage: 'wiki' }, '', '#wiki');
+    history.pushState({ accountPage: 'wiki' }, '', wikiTabHash('roles'));
+    setTab('roles');
+    setSelectedId(null);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function openTab(next: WikiTab) {
+    history.pushState({ accountPage: 'wiki', wikiTab: next }, '', wikiTabHash(next));
+    setTab(next);
     setSelectedId(null);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
@@ -58,35 +74,50 @@ export function WikiPage({ onHome }: { onHome(): void }) {
     <div className="wiki-heading">
       <span className="eyebrow">CLOCKTOWER ARCHIVE</span>
       <h1>钟楼百科</h1>
-      <p className="muted">{ROLES.length} 个角色 · 暗流涌动 / 黯月初升 / 梦殒春宵</p>
+      <p className="muted">{article ? article.summary : `${ROLES.length} 个角色 · 暗流涌动 / 黯月初升 / 梦殒春宵`}</p>
     </div>
-    <div className="wiki-toolbar">
-      <Field label="搜索角色" hint="支持角色名、英文 id 或能力关键词">
-        <input type="search" value={query} placeholder="例如：占卜师、Washerwoman、中毒" onChange={event => setQuery(event.target.value)} />
-      </Field>
-      <div className="wiki-filters" role="group" aria-label="按类别筛选">
-        <button type="button" aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部<span>{ROLES.length}</span></button>
-        {categories.map(id => <button key={id} type="button" aria-pressed={category === id} onClick={() => setCategory(id)}>{CATEGORY_NAMES[id]}<span>{ROLES.filter(role => role.category === id).length}</span></button>)}
-      </div>
-    </div>
-    <p className="wiki-count" role="status">找到 {filtered.length} 个角色</p>
-    {filtered.length === 0
-      ? <div className="wiki-empty">
-        <EmptyState icon={<Search size={30} />} title="没有找到匹配的角色" description="换个关键词，或清除类别筛选。" />
-        <button type="button" className="button button--secondary" onClick={clearFilters}>清除筛选</button>
-      </div>
-      : groups.map(group => <section className="wiki-group" key={group.category}>
-        <h2>{CATEGORY_NAMES[group.category]}<span>{group.roles.length}</span></h2>
-        <div className="wiki-group__list">
-          {group.roles.map(role => <button key={role.id} type="button" className="wiki-role" aria-label={`查看${role.name}的百科详情`} onClick={() => openRole(role.id)}>
-            <RoleIcon role={role} />
-            <span className="wiki-role__identity"><strong>{role.name}</strong><small>{CATEGORY_NAMES[role.category]}</small></span>
-            <span className="wiki-role__text">{role.text}</span>
-          </button>)}
+    <MotionTabs activeKey={tab} className="wiki-tabs profile-tabs" label="钟楼百科栏目">
+      <button type="button" role="tab" id="wiki-tab-roles" aria-controls="wiki-panel" aria-selected={tab === 'roles'} tabIndex={tab === 'roles' ? 0 : -1} onClick={() => openTab('roles')}>
+        角色索引<span>{ROLES.length}</span>
+      </button>
+      <button type="button" role="tab" id="wiki-tab-rules" aria-controls="wiki-panel" aria-selected={tab === 'rules'} tabIndex={tab === 'rules' ? 0 : -1} onClick={() => openTab('rules')}>
+        规则概要
+      </button>
+      <button type="button" role="tab" id="wiki-tab-details" aria-controls="wiki-panel" aria-selected={tab === 'details'} tabIndex={tab === 'details' ? 0 : -1} onClick={() => openTab('details')}>
+        重要细节
+      </button>
+    </MotionTabs>
+    <div id="wiki-panel" role="tabpanel" aria-labelledby={`wiki-tab-${tab}`}>
+      {article ? <RuleWikiArticle article={article} /> : <>
+        <div className="wiki-toolbar">
+          <Field label="搜索角色" hint="支持角色名、英文 id 或能力关键词">
+            <input type="search" value={query} placeholder="例如：占卜师、Washerwoman、中毒" onChange={event => setQuery(event.target.value)} />
+          </Field>
+          <div className="wiki-filters" role="group" aria-label="按类别筛选">
+            <button type="button" aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部<span>{ROLES.length}</span></button>
+            {categories.map(id => <button key={id} type="button" aria-pressed={category === id} onClick={() => setCategory(id)}>{CATEGORY_NAMES[id]}<span>{ROLES.filter(role => role.category === id).length}</span></button>)}
+          </div>
         </div>
-      </section>)}
-    <footer className="wiki-footer">
-      <p>角色资料整理自公开资料，共 {ROLES.length} 个角色。规则细节与提示整理自社区维护的钟楼百科，本站与其无隶属关系；能力文本以游戏内为准。</p>
-    </footer>
+        <p className="wiki-count" role="status">找到 {filtered.length} 个角色</p>
+        {filtered.length === 0
+          ? <div className="wiki-empty">
+            <EmptyState icon={<Search size={30} />} title="没有找到匹配的角色" description="换个关键词，或清除类别筛选。" />
+            <button type="button" className="button button--secondary" onClick={clearFilters}>清除筛选</button>
+          </div>
+          : groups.map(group => <section className="wiki-group" key={group.category}>
+            <h2>{CATEGORY_NAMES[group.category]}<span>{group.roles.length}</span></h2>
+            <div className="wiki-group__list">
+              {group.roles.map(role => <button key={role.id} type="button" className="wiki-role" aria-label={`查看${role.name}的百科详情`} onClick={() => openRole(role.id)}>
+                <RoleIcon role={role} />
+                <span className="wiki-role__identity"><strong>{role.name}</strong><small>{CATEGORY_NAMES[role.category]}</small></span>
+                <span className="wiki-role__text">{role.text}</span>
+              </button>)}
+            </div>
+          </section>)}
+        <footer className="wiki-footer">
+          <p>角色资料整理自公开资料，共 {ROLES.length} 个角色。规则细节、提示与规则文档整理自社区维护的钟楼百科，本站与其无隶属关系；能力文本以游戏内为准。</p>
+        </footer>
+      </>}
+    </div>
   </main>;
 }

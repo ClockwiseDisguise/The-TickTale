@@ -1,4 +1,4 @@
 export { mountWebSocket, sameOrigin } from './ws.js';
 export type { WebSocketOptions } from './ws.js';
-export type { AccountEvent, Application, OperationFailure } from './ports.js';
+export type { AccountEvent, Application, ChatEvent, OperationFailure } from './ports.js';
 export { publicError } from './errors.js';

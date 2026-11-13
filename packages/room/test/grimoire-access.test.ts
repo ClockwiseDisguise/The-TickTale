@@ -165,3 +165,32 @@ it.each(['death','role','day','night','ended','membership','incarnation','discar
  expect(game.snapshot({kind:'player',seat:1},owner).grimoireCompleted).toBeUndefined();
  } finally {game.close();}
 });
+it.each([false, true])('delivers only recipient lifecycle facts during an unfinished display and preserves secrecy after reveal (impaired=%s)', async impaired => {
+ const {game,night}=await setup({impaired});
+ try {
+  await expect.poll(()=>game.pending.length).toBe(1);
+  const decision=game.pending[0]!;
+  const form=(decision.question as {form:import('@ticktale/core').GrimoireForm}).form;
+  game.answer(decision.id,{confirmed:true,...(impaired?{players:form.players}:{})},true);
+  const id=game.snapshot({kind:'player',seat:1},owner).grimoire!.id!;
+  game.grimoireOperation('open',id,{kind:'player',seat:1},owner);
+  const page=(seat:number)=>game.journalPage({kind:'player',seat},{afterOffset:0,epoch:game.snapshot({kind:'player',seat}).journalEpoch,limit:500});
+  expect(game.busy).toBe(true);
+  expect(page(1).entries.filter(e=>e.event.type==='grimoire.display').map(e=>e.event)).toEqual([
+   {type:'grimoire.display',recipientSeat:1,state:'authorized'}, {type:'grimoire.display',recipientSeat:1,state:'opened'}
+  ]);
+  expect(page(2).entries.some(e=>e.event.type==='grimoire.display')).toBe(false);
+  const delivered=page(1).entries.map(e=>e.id);
+  game.grimoireOperation('finish',id,{kind:'player',seat:1},owner);await night;
+  expect(page(1).entries.slice(0,delivered.length).map(e=>e.id)).toEqual(delivered);
+  expect(page(1).entries.filter(e=>e.event.type==='grimoire.display')).toHaveLength(3);
+  const started=game.state.journal.entries.find(e=>e.event.type==='action.started'&&e.event.abilityKey==='grimoire');
+  const resolved=game.state.journal.entries.find(e=>e.event.type==='action.resolved'&&e.event.abilityKey==='grimoire');
+  expect(started?.actionId).toBeTruthy();expect(resolved?.actionId).toBe(started?.actionId);
+  await game.dispatch({type:'forceEnd',winner:'good',reason:'test'},{kind:'storyteller'});
+  const revealed=page(2).entries;
+  expect(revealed.some(e=>e.event.type==='grimoire.display')).toBe(true);
+  expect(JSON.stringify(revealed)).not.toContain('"players"');
+  expect(JSON.stringify(revealed)).not.toContain('perceivedRole');
+ } finally {game.close();}
+});

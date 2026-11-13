@@ -1,12 +1,12 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { createPasswordHasher } from '@ticktale/accounts';
 import { createOfficialRegistry } from '@ticktale/characters';
-import { publicError, type AccountEvent, type Application, type OperationFailure } from '@ticktale/communication';
+import { publicError, type AccountEvent, type Application, type ChatEvent, type OperationFailure } from '@ticktale/communication';
 import type { AccountId, CharacterRegistry, DecisionGateway, DecisionId, GameId, RandomSource, RoleId, RoomId, Storyteller } from '@ticktale/core';
-import { accountProfileSchema, activeRoomResponseSchema, JOURNAL_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type SnapshotDto } from '@ticktale/protocol';
-import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type RoomGameCommand, type RoomView } from '@ticktale/room';
+import { accountProfileSchema, activeRoomResponseSchema, CHAT_PAGE_SIZE, JOURNAL_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type SnapshotDto } from '@ticktale/protocol';
+import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type ChatChannelInput, type RoomGameCommand, type RoomView } from '@ticktale/room';
 import { readCookie } from './http/cookies.js';
-import { mapGameSnapshot, mapJournalPage } from './view-mapper.js';
+import { mapChatEntry, mapChatPage, mapGameSnapshot, mapJournalPage } from './view-mapper.js';
 import { roleCatalogue } from './roles.js';
 import { createRandomSource } from './random.js';
 import { createStorytellerBridge } from './application/services/storyteller-bridge.js';
@@ -29,17 +29,29 @@ export function createApplication(services: AccountServices, cookieName: string,
   const listeners = new Set<(roomId: string) => void>();
   const failures = new Set<(failure: OperationFailure) => void>();
   const accountEvents = new Set<(event: AccountEvent) => void>();
+  const chatEvents = new Set<(event: ChatEvent) => void>();
   let disposed = false;
   const notify = (id: string) => { if (!disposed) for (const listener of listeners) { try { listener(id); } catch {} } };
   const publishAccountEvent = (event: AccountEvent): void => {
     if (disposed) return;
     for (const listener of accountEvents) { try { listener(event); } catch {} }
   };
+  const publishChat = (event: ChatEvent): void => {
+    if (disposed) return;
+    for (const listener of chatEvents) { try { listener(event); } catch {} }
+  };
   const manager = createRoomManager({ repository: createInMemoryRoomRepository(),
     roomId: () => String(randomInt(100000, 1_000_000)) as RoomId, now,
     keys: createPasswordHasher(), joinThrottle: createInMemoryJoinThrottle(), registry,
     random: options.random ?? createRandomSource(), gameId: () => randomUUID() as GameId,
     onChange: notify, createGateway: options.createGateway,
+    onChat: event => publishChat({
+      roomId: event.roomId,
+      gameId: event.gameId,
+      channel: event.channel,
+      recipients: event.recipients,
+      entry: mapChatEntry(event.entry),
+    }),
     decideStoryteller: id => { const provider = options.storyteller?.(id); return provider ? createStorytellerBridge(provider) : undefined; },
     // 战绩是终局提交后的副作用：写入失败只留日志，不能让已结束的对局命令报错。
     onGameFinished: async result => {
@@ -85,6 +97,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     subscribeFailures(listener) { failures.add(listener); return () => { failures.delete(listener); }; },
     subscribeAccountEvents(listener) { accountEvents.add(listener); return () => { accountEvents.delete(listener); }; },
+    subscribeChatEvents(listener) { chatEvents.add(listener); return () => { chatEvents.delete(listener); }; },
     async request(actor, request: ClientRequest) {
       const id = ('roomId' in request.payload ? request.payload.roomId : undefined) as RoomId;
       const aid = actor.id as AccountId;
@@ -140,6 +153,24 @@ export function createApplication(services: AccountServices, cookieName: string,
           await manager.grimoireOperation(id, aid, request.type.slice(9) as 'open' | 'close' | 'finish' | 'wait', request.payload.grantId); return { accepted: true };
         case 'vote.set': await manager.setVote(id, aid, request.payload.voteId, request.payload.raised, request.payload.useDeadVote); return { accepted: true };
         case 'vote.advance': await manager.advanceVote(id, aid, request.payload.voteId); return { accepted: true };
+        case 'chat.send': {
+          const payload = request.payload;
+          const channel: ChatChannelInput = payload.channel === 'public'
+            ? { kind: 'public' }
+            : { kind: 'direct', peerAccountId: payload.peerAccountId as AccountId };
+          await manager.chatSend(id, aid, channel, payload.body);
+          return { accepted: true };
+        }
+        case 'chat.history': {
+          const payload = request.payload;
+          const channel: ChatChannelInput = payload.channel === 'public'
+            ? { kind: 'public' }
+            : { kind: 'direct', peerAccountId: payload.peerAccountId as AccountId };
+          return mapChatPage(
+            await manager.getChatHistory(id, aid, channel, payload.afterOffset, CHAT_PAGE_SIZE),
+            payload,
+          );
+        }
       }
       // RoomManager notifies after committed changes (including invitation joins).
       // Broadcasting here again duplicates every lobby update for every connection.
@@ -153,6 +184,6 @@ export function createApplication(services: AccountServices, cookieName: string,
   reclaimTimer.unref();
   return { application, invitations, publishAccountEvent, roomAdministration: manager.administration, dispose() {
     if (disposed) return;
-    disposed = true; clearInterval(timer); clearInterval(reclaimTimer); listeners.clear(); failures.clear(); accountEvents.clear(); manager.dispose();
+    disposed = true; clearInterval(timer); clearInterval(reclaimTimer); listeners.clear(); failures.clear(); accountEvents.clear(); chatEvents.clear(); manager.dispose();
   } };
 }

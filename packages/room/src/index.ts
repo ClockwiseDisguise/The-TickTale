@@ -19,8 +19,13 @@ export { isStorytellerCommand, toEngineCommand } from './game-command.js';
 export type { RoomGameCommand, RoomCommandResult } from './game-command.js';
 export { createRoomManager } from './room-manager.js';
 export type {
-  CreateRoomInput, ListRoomsInput, RoomManager, RoomManagerDeps, StartGameResult, RoomOperation,
+  ChatChannelInput, CreateRoomInput, ListRoomsInput, RoomChatEvent, RoomManager, RoomManagerDeps, StartGameResult, RoomOperation,
 } from './room-manager.js';
+export {
+  CHAT_ACCOUNT_BURST, CHAT_DEFAULT_PAGE_SIZE, CHAT_GAME_ENTRY_BUDGET, CHAT_MESSAGE_MAX_CODE_POINTS, CHAT_RATE_WINDOW_MS,
+  createChatLog,
+} from './chat-log.js';
+export type { ChatChannel, ChatEntry, ChatLog, ChatPage, ChatPageOptions, ChatParticipant } from './chat-log.js';
 export { roomAdminSummary } from './administration.js';
 export type {
   RoomAdminList, RoomAdminListInput, RoomAdminSummary, RoomAdministration,
