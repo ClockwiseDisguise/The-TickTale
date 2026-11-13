@@ -56,6 +56,7 @@ export interface NominationRecord {
  * 下一天时清空。投票进行中的实时票态是会话状态，不在这里（Architecture.md §5）。
  */
 export interface DayState {
+  acceptedNomination?: { readonly token: string; readonly nominator: number; readonly nominee: number };
   /** 今天的提名记录，按发起顺序。 */
   nominations: NominationRecord[];
   /** 已通过计票、等待处决的座位；没有等待项时为 null。 */

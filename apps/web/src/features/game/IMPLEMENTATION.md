@@ -53,3 +53,13 @@
 组件测试使用 `test/fixtures/snapshots.ts` 中的显式 DTO/展示快照。交互容器只记录发送命令，并由测试明确提供下一份快照，不模拟业务规则。传输与适配器测试覆盖实际序列、重连、会话错误、准备配置和命令映射；完整规则和结算由核心/服务端测试覆盖。座位几何、投票针旋转、死亡标记、布局反馈、跨面板焦点、选择权限和通知保留回归。
 
 运行仓库根 `pnpm test:web`、`pnpm --filter @ticktale/web typecheck`、`pnpm build`。离线可直接调用已安装的包内 `.bin/vitest.cmd`、`.bin/tsc.cmd` 和 `.bin/vite.cmd`。
+
+## Task 6 白天能力与完整交互
+
+公开声明支持任意已入座玩家的猎手表演，包括死者；先选择目标并复核，再提交明确 slayer 声明。只缓存按对局/本人隔离的公开 intentId 与目标以恢复重试，不缓存真实技能、魔典或隐藏结果。服务器按 actor/game/intentId 去重；公开等待、座位高亮与死亡/无事结果不标记真假、醉毒或耗尽。
+
+提名统一进入 accepting 并由说书人确认受理，再处理角色钩子；startVote 消费服务端受理令牌。日间能力裁决卡也在能力决策面板显示。声明中断投票时使用服务器初始门槛，暂停按钮和倒计时；恢复同一计票位与管家锁存。贞洁者当场处决单独显示真实处决状态，不制造投票历史。
+
+Saint/Mayor条件预览只下发给说书人；executedToday不同于完成白天的executionResolved。本人猎手/贞洁者剩余次数表示已知公开事件，不读真实隐藏技能状态。平票、无效票、猎手结果与终局原因按服务端结果展示，客户端不推算实际死亡或胜负。
+
+行为证据：day-declarations-ui、remote-adapter、typed-decision-ui及room/day-role-effects、day-acceptance、day-declarations、session-runtime、butler-voting。二十三角色矩阵见 docs/ui/implemented-role-interactions.md 第9节。全量测试/类型/构建结果记录在本任务报告；真实浏览器视觉验收由控制线程统一完成。

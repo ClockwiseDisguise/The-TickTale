@@ -501,6 +501,27 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     },
   };
 
+  const dispatchOwned = (id: RoomId, actorId: AccountId, command: RoomGameCommand): RoomOperation<RoomCommandResult> => {
+      return operate(id, async accept => {
+        const room = await find(id);
+        assertRoomAction(room, 'game');
+        const session = sessions.get(id);
+        if (!session) throw new RoomError('game-not-started', 'no game session is attached to this room');
+        const actor = gameActor(room, actorId, command.type);
+        let result: RoomCommandResult;
+        try {
+          session.validate(command, actor);
+          accept(session.gameId);
+          result = await session.dispatch(command, actor, actorId);
+        } catch (cause) { throw toRoomCommandError(cause, command.type); }
+        if (session.state.status === 'ended') {
+          try { await finishRoom(id, session); }
+          catch (cause) { session.recordError(actorId); throw cause; }
+        }
+        return result;
+      });
+  };
+
   const manager: RoomManager = {
     async create(actor, input) {
       const owner = actorSnapshot(actor);
@@ -942,24 +963,32 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       });
     },
     dispatch(id, actorId, command) {
-      return operate(id, async accept => {
+      if (command.type !== 'publicClaim' || command.claim.type !== 'slayer') return dispatchOwned(id, actorId, command);
+      // Authentication and mailbox admission do not acquire a second engine writer.
+      // The active ballot operation owns execution, persistence and terminal cleanup.
+      let accept!: (value: { gameId: GameId }) => void;
+      let reject!: (error: unknown) => void;
+      const accepted = new Promise<{ gameId: GameId }>((resolve, fail) => { accept = resolve; reject = fail; });
+      const completed = (async () => {
         const room = await find(id);
-        assertRoomAction(room, 'game');
-        const session = sessions.get(id);
-        if (!session) throw new RoomError('game-not-started', 'no game session is attached to this room');
         const actor = gameActor(room, actorId, command.type);
-        let result: RoomCommandResult;
-        try {
-          session.validate(command, actor);
-          accept(session.gameId);
-          result = await session.dispatch(command, actor, actorId);
-        } catch (cause) { throw toRoomCommandError(cause, command.type); }
-        if (session.state.status === 'ended') {
-          try { await finishRoom(id, session); }
-          catch (cause) { session.recordError(actorId); throw cause; }
+        const session = sessions.get(id);
+        if (!session || disposed) throw new RoomError('invalid-game', 'session unavailable');
+        const replay = session.declarationReplay(command, actor);
+        if (replay) { accept({ gameId: session.gameId }); return replay; }
+        assertRoomAction(room, 'game');
+        if (session.canInterruptDeclaration) {
+          const result = session.interruptDeclaration(command, actor);
+          accept({ gameId: session.gameId });
+          return result;
         }
-        return result;
-      });
+        const owned = dispatchOwned(id, actorId, command);
+        accept(await owned.accepted);
+        return owned.completed;
+      })();
+      void accepted.catch(() => undefined);
+      void completed.catch(reject);
+      return { accepted, completed };
     },
     async grimoireOperation(id, actorId, operation, grantId) {
       const { room, member, session } = await loadSession(id, actorId);

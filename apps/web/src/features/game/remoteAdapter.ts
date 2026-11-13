@@ -162,15 +162,16 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       death: `${name(Number(data.seat))}死亡（夜晚裁定）。`,
       nomination: `${name(Number(data.nominator))}提名${name(Number(data.nominee))}。`,
       vote: `${name(Number(data.voter))}举手赞成处决${name(Number(data.nominee))}。`,
-      voteResult: `${name(Number(data.nominee))}获得${Number(data.votes)}票。`,
+      voteResult: `${name(Number(data.nominee))}获得${Number(data.votes)}票。${data.invalidated ? '本轮投票无效。' : data.tied ? '平票，待处决候选清空。' : data.result === 'passed' ? '成为待处决候选。' : '未成为待处决候选。'}`,
       execution: `${name(Number(data.seat))}被处决。`,
+      publicClaim: asRecord(data.claim).type === 'slayer' ? `${name(Number(data.seat))}声明使用猎手能力，目标为${name(Number(asRecord(data.claim).target))}。` : String(asRecord(data.claim).text ?? '公开声明'),
     };
     const labels: Record<string, string> = { dawn: '黎明', dusk: '阶段', death: '死亡', deathAnnounced: '死亡', revivalAnnounced: '复活', nomination: '提名', vote: '投票', voteResult: '投票', execution: '处决', learn: '信息' };
     const round = entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day);
     return { id: `${game.id}:${entry.seq}`, phase: `第 ${round} ${entry.phase === 'night' ? '夜' : '天'}`,
       text: entry.type === 'learn' ? receipt(entry, game).text : text[entry.type] ?? (typeof data.text === 'string' ? data.text : '对局状态已更新。'),
       type: labels[entry.type] ?? '裁定', time: (latest?.room.createdAt ?? 0) + entry.seq,
-      public: ['dawn', 'dusk', 'deathAnnounced', 'revivalAnnounced', 'nomination', 'vote', 'voteResult', 'execution', 'publicClaim'].includes(entry.type),
+      public: ['dawn', 'dusk', 'deathAnnounced', 'revivalAnnounced', 'nomination', 'vote', 'voteResult', 'execution', 'publicClaim', 'declarationResult'].includes(entry.type),
     };
   }
 
@@ -231,6 +232,8 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     const networkError = error ?? game?.error ?? (connectionState === 'connected' ? logError : undefined);
     const snapshot: GameSnapshot = {
       grimoire: connectionState === 'connected' ? game?.grimoire : undefined,
+      gameId: game?.id, pendingDeclaration: game?.pendingDeclaration, declarationResult: game?.declarationResult,
+      dayPreview: isHost ? game?.dayPreview : undefined, executedToday: game?.executedToday, voteThreshold: game?.voting?.threshold,
       lifecycle: game?.lifecycle,
       rolesDealt: !!game,
       canRandomize: local?.canRandomize,
@@ -241,10 +244,10 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       } : {}),
       viewer, phase, dayStage: game?.dayStage ?? (voting ? 'vote' : game?.executionResolved ? 'complete' : 'chat'), round, scriptId: setup?.script?.id ?? '', script: setup?.script ? { ...setup.script, roles: setup.script.roles.map(uiRole) } : null, roles: latest?.roles ?? [],
       seats, selfSeatId: selfSeat() === undefined ? undefined : String(selfSeat()), times: setup?.times ?? { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
-      deadline: voting?.deadline ?? game?.phaseDeadline, paused: false, startedAt: latest?.room.createdAt ?? Date.now(),
+      deadline: voting?.deadline ?? game?.phaseDeadline, paused: !!game?.pendingDeclaration, startedAt: latest?.room.createdAt ?? Date.now(),
       checklist: Object.entries(setup?.readiness ?? {}).map(([key, done]) => ({ text: ({ scriptSelected: '已选择剧本', seatCountInRange: '座位数符合剧本范围', allSeatsOccupied: '玩家已全部入座', allSeatsPreset: '角色已全部预设', assignmentValid: '角色配置与设置选项有效', canStart: '准备完成，可以分发' } as Record<string,string>)[key] ?? key, done })),
       setupChoices: configuration?.rolePresets.flatMap(preset => preset.requirements.map(requirement => ({ ...requirement, seat: preset.seat, candidates: requirement.candidates.map(uiRole), value: requirement.value ? uiRole(requirement.value) : undefined }))) ?? [],
-      ...(viewer === 'player' && game?.self?.role ? { myRole: { roleId: uiRole(game.self.role), faction: game.self.alignment ?? 'good' } } : {}),
+      ...(viewer === 'player' && game?.self?.role ? { myRole: { remaining: game.self.remaining, roleId: uiRole(game.self.role), faction: game.self.alignment ?? 'good' } } : {}),
       myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === String(selfSeat())) ?? history.findLast(action => action.actorId === String(selfSeat()) && action.round === round) : undefined,
       actionHistory: viewer === 'player' ? history : undefined,
       nightInformation: information, ownLogs: viewer === 'player' && game ? logEntries.filter(entry => entry.recipientSeat === selfSeat() || (entry.recipientSeat === undefined && game.lifecycle !== 'ended')).map(entry => logFor(entry, game)).filter(log => !log.public) : [], logs, nomination,
@@ -252,7 +255,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       voteResults: game?.nominations.map(item => ({ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes })) ?? [],
       nominated: game?.nominations.map(item => String(item.nominee)) ?? [], nominators: game?.nominations.map(item => String(item.nominator)) ?? [],
       candidateId: game?.pendingExecution === null || game?.pendingExecution === undefined ? null : String(game.pendingExecution),
-      winner: game?.verdict?.winner, winnerReason: game?.verdict?.reason,
+      winner: game?.verdict?.winner, winnerReason: game?.verdict ? ({ 'saint-executed': '圣徒因处决死亡，其阵营落败', 'mayor-three-alive': '镇长在三人存活且无人被处决的黄昏获胜', 'all-demons-dead': '所有恶魔均已死亡', 'two-players-left': '仅剩两名玩家存活' } as Record<string, string>)[game.verdict.reason] ?? game.verdict.reason : undefined,
       ...(game?.lifecycle === 'ended' ? { resultAt: latest?.serverTime } : {}),
       roomMembers: roomMembers(),
       eventNotice: game?.phase === 'day' ? logs.findLast(log => log.type === '黎明')?.text : undefined,
@@ -335,6 +338,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'answer': { const decision = current(command); if (command.answer === undefined) throw new Error('请填写答复'); return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: command.answer } }, decision.id); }
       case 'abandon': { const decision = current(command); return send({ type: 'decision.abandon', payload: { roomId: room.id, decisionId: decision.id } }, decision.id); }
       case 'control': requireHost(); return send({ type: 'storyteller.control', payload: { roomId: room.id, mode: command.yes ? 'automated' : 'human' } });
+      case 'slayerClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'slayer', target: Number(command.id), intentId: command.intentId! } });
       case 'publicClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'statement', text: command.text ?? '' } });
       case 'storytellerKill': requireHost(); return gameCommand({ type: 'storytellerKill', target: numberSeat(command.id) });
       case 'sit': return send({ type: 'room.sit', payload: { roomId: room.id, seat: numberSeat(command.id) } });

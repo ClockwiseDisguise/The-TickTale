@@ -1,3 +1,4 @@
+import { nominateInRoomForTest } from './day-test-helpers.js';
 import { describe, expect, it } from 'vitest';
 import type { AccountId, RoomId } from '@ticktale/core';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager } from '../src/index.js';
@@ -99,7 +100,7 @@ describe('preparation contract used by the original UI', () => {
       await manager.dispatch(id, host, { type: 'nominations' }).completed;
       expect((await manager.getGameSnapshot(id, host)).phaseDeadline).toBe(21000);
       await expect(manager.setTime(id, host, 'chat', 180)).rejects.toThrow();
-      await manager.dispatch(id, 'p1' as AccountId, { type: 'nominate', nominee: 2 }).completed;
+      await nominateInRoomForTest(manager, id, host, 'p1' as AccountId, 2);
       expect((await manager.getGameSnapshot(id, host)).phaseDeadline).toBe(26000);
     } finally { manager.dispose(); }
   });

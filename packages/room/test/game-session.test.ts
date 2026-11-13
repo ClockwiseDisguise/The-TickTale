@@ -1,3 +1,4 @@
+import { nominateForTest } from './day-test-helpers.js';
 import type { GameId, RoomId } from '@ticktale/core';
 import { createDecisionGateway } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
@@ -282,12 +283,9 @@ describe('game session', () => {
     await game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
     await game.dispatch({ type: 'enterDay' }, { kind: 'storyteller' });
     await game.dispatch({ type: 'nominations' }, { kind: 'storyteller' });
-    game.dispatch({ type: 'nominate', nominee: 2 }, { kind: 'player', seat: 1 });
-
-    const result = await game.dispatch({ type: 'startVote' }, { kind: 'storyteller' });
+    const result = await nominateForTest(game, { type: 'nominate', nominee: 2 }, { kind: 'player', seat: 1 });
 
     expect(result).toMatchObject({
-      nomination: { interrupted: true, executionSeat: 1 },
       checkpoints: [{ trigger: 'execution' }],
     });
     // 提名者当场被处决并关闭提名；白天仍等说书人手动收尾。

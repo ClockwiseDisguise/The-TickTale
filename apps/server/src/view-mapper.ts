@@ -35,6 +35,8 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
     ...(snapshot.operation ? { operation: snapshot.operation } : {}),
     phase: view.phase, dayNumber: view.dayNumber,
     dayStage: snapshot.dayStage,
+    pendingDeclaration: snapshot.pendingDeclaration, declarationResult: snapshot.declarationResult,
+    executedToday: snapshot.executedToday, dayPreview: snapshot.dayPreview,
     ...(snapshot.pendingNomination ? { pendingNomination: snapshot.pendingNomination } : {}),
     ...(snapshot.phaseDeadline ? { phaseDeadline: snapshot.phaseDeadline } : {}),
     players: view.players.map(player => {
@@ -49,7 +51,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
           ? { deadVoteAvailable: snapshot.deadVoteAvailable } : {}),
       };
     }),
-    ...(view.kind === 'player' ? { self: { seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
+    ...(view.kind === 'player' ? { self: { remaining: snapshot.knownAbilityRemaining, seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
     ...(view.kind === 'player' && view.self.identity?.role === 'butler' && snapshot.voting
       && view.players.find(player => player.seat === view.self.seat)?.alive && snapshot.butlerVote
       ? { butlerVote: snapshot.butlerVote } : {}),

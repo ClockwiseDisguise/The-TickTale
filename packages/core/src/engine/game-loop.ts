@@ -1,3 +1,6 @@
+import { confirmDayAction } from '../day/confirmation.js';
+import { assertCanNominate } from '../day/nomination.js';
+import { createVotingInterruption } from '../day/voting-interruption.js';
 import type { AbilityRef } from '../death/death-intent.js';
 import type { DeathResolver } from '../death/death-resolver.js';
 import { createDayBus } from '../day/day-bus.js';
@@ -6,7 +9,7 @@ import type {
   NominationRequest,
   NominationResolution,
 } from '../day/nomination.js';
-import { nominate as nominateDay } from '../day/nomination.js';
+import { acceptNomination as acceptDay, voteAcceptedNomination, nominate as nominateDay } from '../day/nomination.js';
 import type { PublicClaimRequest } from '../day/public-claim.js';
 import { submitPublicClaim } from '../day/public-claim.js';
 import { findPlayer } from '../domain/game-state.js';
@@ -118,7 +121,11 @@ export interface GameLoopDeps {
  */
 export interface GameLoop {
   /** 开局入口：初始化完成后跑首夜（只在第 0 天夜晚调用）。 */
+  readonly canInterruptDay: boolean;
+  interruptPublicClaim(request: PublicClaimRequest): Promise<GameLoopResult>;
   start(): Promise<GameLoopResult>;
+  acceptNomination(request: NominationRequest): Promise<GameLoopResult>;
+  startVote(token: string): Promise<NominationCommandResult>;
   enterDay(): Promise<GameLoopResult>;
   /** 独立结算待处决项与胜负检查；不结束白天。 */
   execute(): Promise<GameLoopResult>;
@@ -295,11 +302,32 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
    * 收尾：`onDusk`、`dusk` 检查点与 `dayEnded` 仍留给说书人的 `endDay`，
    * 与普通白天一致。
    */
+  const acceptNomination = async (request: NominationRequest): Promise<GameLoopResult> => {
+    assertRunningDay('nominate');
+    assertCanNominate(state, request);
+    const nominee = findPlayer(state, request.nominee)!;
+    const ctx = contexts.buildContext(nominee);
+    await confirmDayAction(ctx, '确认受理本次提名', { action: 'accept-nomination', targets: [request.nominator, request.nominee],
+      nomineeRole: nominee.role, alive: nominee.alive, remaining: ctx.state.usesRemaining?.virgin ?? 1,
+      drunk: ctx.self.status.drunk, poisoned: ctx.self.status.poisoned });
+    const outcome = await acceptDay(state, request, { bus, gateway });
+    if (!outcome) return result();
+    await executeSeat(state, outcome.executionSeat, { bus, deathResolver });
+    state.dayState.pendingExecution = null;
+    return result([await checkpoint('execution')]);
+  };
+  const interruption = createVotingInterruption<PublicClaimRequest, GameLoopResult>(request => publicClaim(request));
+  const startVote = async (token: string): Promise<NominationCommandResult> => {
+    assertRunningDay('startVote');
+    const outcome = await voteAcceptedNomination(state, token, { bus, gateway, interruption });
+    return { outcome, result: result() };
+  };
+
   const nominate = async (
     request: NominationRequest,
   ): Promise<NominationCommandResult> => {
     assertRunningDay('nominate');
-    const outcome = await nominateDay(state, request, { bus, gateway });
+    const outcome = await nominateDay(state, request, { bus, gateway, interruption });
     if (!outcome.interrupted) {
       return { outcome, result: result() };
     }
@@ -321,7 +349,21 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
 
   const publicClaim = async (request: PublicClaimRequest): Promise<GameLoopResult> => {
     assertRunningDay('publicClaim');
-    await submitPublicClaim(state, request, { bus });
+    const claim = request.claim;
+    if (claim.type === 'slayer') {
+      if (!findPlayer(state, claim.target) || typeof claim.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(claim.intentId)) throw new GameLoopError('invalid Slayer declaration');
+      const previous = state.log.entries.find(entry => entry.type === 'declarationResult' && entry.data.actor === request.player && entry.data.intentId === claim.intentId);
+      if (previous) return result();
+      const actor = findPlayer(state, request.player)!;
+      const ctx = contexts.buildContext(actor);
+      await confirmDayAction(ctx, '确认本次声明并公布结果', { ability: 'slayer', actor: actor.seat, role: actor.role, alive: actor.alive,
+        remaining: actor.role === 'slayer' ? ctx.state.usesRemaining?.slayer ?? 1 : 0, drunk: ctx.self.status.drunk, poisoned: ctx.self.status.poisoned, target: claim.target });
+      const wasAlive = findPlayer(state, claim.target)!.alive;
+      await submitPublicClaim(state, request, { bus });
+      const died = wasAlive && !findPlayer(state, claim.target)!.alive;
+      appendPublicEntry(state, 'declarationResult', { actor: request.player, ability: 'slayer', target: claim.target, intentId: claim.intentId,
+        text: died ? '座位 ' + claim.target + ' 死亡' : '没有发生任何事' });
+    } else await submitPublicClaim(state, request, { bus });
     const checkpoints = [await checkpoint('publicClaim')];
     announcePublicLifecycle();
     return result(checkpoints);
@@ -389,12 +431,16 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
   }
 
   return {
+    get canInterruptDay() { return interruption.available; },
+    interruptPublicClaim: interruption.enqueue,
     start,
     enterDay,
     execute,
     endDay,
     enterNight,
     nominate,
+    acceptNomination,
+    startVote,
     endNominations,
     publicClaim,
     storytellerKill,

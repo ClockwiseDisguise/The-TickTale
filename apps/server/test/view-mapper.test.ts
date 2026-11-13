@@ -1,3 +1,4 @@
+import { nominateForTest, nominateInRoomForTest } from '../../../packages/room/test/day-test-helpers.js';
 import { expect, it } from 'vitest';
 import type { AccountId, RoleId, RoomId } from '@ticktale/core';
 import { LOG_PAGE_SIZE } from '@ticktale/protocol';
@@ -18,7 +19,7 @@ it('maps the latched Butler policy only into the entitled owner snapshot', async
   await expect.poll(() => session.pending[0]?.kind).toBe('choose'); session.answer(session.pending[0]!.id, [2]);
   await expect.poll(() => session.pending[0]?.kind).toBe('storyteller'); session.answer(session.pending[0]!.id, { confirmed: true }, true); await night;
   await session.dispatch({ type: 'enterDay' }, host); await session.dispatch({ type: 'nominations' }, host);
-  await session.dispatch({ type: 'nominate', nominee: 6 }, { kind: 'player', seat: 3 });
+  await nominateForTest(session, { type: 'nominate', nominee: 6 }, { kind: 'player', seat: 3 });
   const vote = session.dispatch({ type: 'startVote' }, host);
   const owner = { kind: 'player', seat: 1 } as const;
   await expect.poll(() => session.snapshot(owner).voting?.id).toBeTruthy();
@@ -89,7 +90,7 @@ it('projects a real negative vote settlement to storyteller and player snapshots
     await manager.dispatch(room.id, host, { type: 'enterNight' }).completed;
     await manager.dispatch(room.id, host, { type: 'enterDay' }).completed;
     await manager.dispatch(room.id, host, { type: 'nominations' }).completed;
-    await manager.dispatch(room.id, player(1), { type: 'nominate', nominee: 2 }).completed;
+    await nominateInRoomForTest(manager, room.id, host, player(1), 2);
     const operation = manager.dispatch(room.id, host, { type: 'startVote' });
     await operation.accepted;
     await expect.poll(async () => (await manager.getGameSnapshot(room.id, host)).voting?.order.length).toBe(5);

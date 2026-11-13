@@ -1,3 +1,4 @@
+import { nominateInRoomForTest } from './day-test-helpers.js';
 import type { AccountId, RoomId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -76,4 +77,32 @@ describe('manager-owned game runtime', () => {
       expect(duskCount).toBe(1);
     } finally { manager.dispose(); }
   });
+});
+
+it('serializes authenticated duplicate declarations inside the original room ballot writer', async () => {
+  const { manager, roomId } = await setup();
+  try {
+    await manager.dispatch(roomId, HOST, { type: 'enterNight' }).completed;
+    await manager.dispatch(roomId, HOST, { type: 'enterDay' }).completed;
+    await manager.dispatch(roomId, HOST, { type: 'nominations' }).completed;
+    await nominateInRoomForTest(manager, roomId, HOST, PLAYER, 2);
+    const ballot = manager.dispatch(roomId, HOST, { type: 'startVote' });
+    await ballot.accepted;
+    await expect.poll(async () => (await manager.getGameSnapshot(roomId, HOST)).voting?.order.length).toBe(5);
+    const claim = { type: 'publicClaim' as const, claim: { type: 'slayer' as const, target: 5, intentId: 'same-intent' } };
+    const shot = manager.dispatch(roomId, PLAYER, claim);
+    await shot.accepted;
+    const duplicate = manager.dispatch(roomId, PLAYER, claim);
+    await duplicate.accepted;
+    await expect(manager.dispatch(roomId, 'p2' as AccountId, { type: 'publicClaim', claim: { ...claim.claim, intentId: 'other' } }).completed).rejects.toThrow();
+    await expect(manager.dispatch(roomId, HOST, { type: 'forceEnd', winner: 'good', reason: 'busy' }).completed).rejects.toThrow();
+    const question = (await manager.pendingDecisions(roomId, HOST)).find(p => p.kind === 'storyteller')!;
+    await manager.answerDecision(roomId, HOST, question.id, { confirmed: true });
+    await shot.completed; await duplicate.completed;
+    const voting = (await manager.getGameSnapshot(roomId, HOST)).voting!;
+    for (let i = 0; i < 5; i++) await manager.advanceVote(roomId, HOST, voting.id);
+    await ballot.completed;
+    await manager.dispatch(roomId, PLAYER, claim).completed;
+    expect((await manager.getGameSnapshot(roomId, PLAYER)).declarationResult).toMatchObject({ text: '没有发生任何事' });
+  } finally { manager.dispose(); }
 });

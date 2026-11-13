@@ -497,3 +497,43 @@ Task 3 已接入只读夜间调度观察与当前会话行动摘要。说书人�
 界面覆盖二十三个已实现角色的常态、首夜与后续夜晚区别、已提交选择和信息送达。表单按决策 ID 保存草稿，候选或权限改变会移除失效选择并显示原因；左侧部分选人同步重校验，完成选择后继续沿用原来的焦点恢复流程。断线显示连接中断，期限仍使用服务器时间；可编辑的醉毒信息同时展示仅说书人可见的真实参考结果，保留 0 与 false。
 
 验证：核心上下文/夜间调度、房间快照、真实守鸦人服务器映射、适配器、目标表单、信息表单、导航与账号入口等最终受影响回归共 13 文件 212 项通过；随后补充“首夜信息已送达不再显示等待”的 RED/GREEN，目标表单文件 19 项通过。core、room、protocol、web、server 类型检查通过。浏览器视觉验收由控制线程统一执行；间谍授权、管家锁存、白天能力与公开声明仍属于后续任务。
+
+## 9 实施记录：白天能力与二十三角色审计（Task 6）
+
+在线提名先验证，再统一停在 accepting 与「确认受理本次提名」；确认后仅运行一次钩子。普通提名保存 acceptedNomination.token，startVote 只消费该受理结果。贞洁者走标准处决管道处决提名者，清空旧候选、关闭当日提名；不写零票历史。旧核心组合 nominate 接口保留给非房间调用。
+
+猎手采用明确 slayer/target/intentId 声明。每个玩家/对局/意图只执行一次，真假、死者、耗尽和醉毒都显示相同公开等待与结果。真实首次存活声明才消耗并产生规则效果；普通 roleGuess 不再发动。本人剩余次数来自已经公开发生的本人声明/被提名事实，酒鬼认知一致。
+
+投票中声明进入原投票写入者消费的单槽邮箱；管理器只认证、去重和入队，不创建第二个引擎写入者。挂起期间禁止举手/推进，保留剩余期限、计票位、已封票、初始门槛及管家首次举手锁存；登记和确认仍走原决策网关。终局/失败释放未决请求，终局不追加虚构投票记录。
+
+说书人拥有圣徒条件处决预览及镇长黄昏预览；executedToday 与 executionResolved 分开，完成无处决白天不被标作已处决。日间决策卡不写成下一夜的行动队列。公开平票/无效票和最终胜负使用服务端结果及中文文案。
+
+### 二十三角色证据矩阵
+
+下表引用现有和本次新增的真实行为测试；共用恢复/权限/键盘合同复用 game-session、session-runtime、view-mapper、remote-adapter、night-targets-ui、game-navigation 测试，不重复构造23套相同运输层测试。R=packages/room/test，S=apps/server/test。视觉验证与规则测试分开记录，控制线程随后进行真实桌面/手机浏览器检查。
+
+| 角色 | 规则、交互与审计证据 |
+| --- | --- |
+| washerwoman | `packages/characters/test/pair-information.test.ts`、`packages/characters/test/first-night-info.test.ts`、`packages/characters/test/first-night-roles.test.ts`；`apps/web/test/washerwoman-ui.test.tsx`、`apps/web/test/projected-role-information.test.tsx`。组合约束、醉毒候选、私密来源 |
+| librarian | `packages/characters/test/pair-information.test.ts`、`packages/characters/test/first-night-info.test.ts`、`packages/characters/test/first-night-roles.test.ts`；`apps/web/test/washerwoman-ui.test.tsx`、`apps/web/test/projected-role-information.test.tsx`。明确空结果、组合与回执恢复 |
+| investigator | `packages/characters/test/pair-information.test.ts`、`packages/characters/test/first-night-info.test.ts`、`packages/characters/test/first-night-roles.test.ts`；`apps/web/test/typed-decision-ui.test.tsx`、`apps/web/test/projected-role-information.test.tsx`。空pairs/allowNone与醉毒合法候选 |
+| chef | `packages/characters/test/chef.test.ts`、`packages/characters/test/typed-information.test.ts`、`packages/characters/test/trusted-characters.test.ts`；`apps/web/test/typed-decision-ui.test.tsx`、`apps/web/test/night-targets-ui.test.tsx`。圆桌首尾、0、数字边界与后续夜无操作 |
+| empath | `packages/characters/test/empath.test.ts`、`packages/characters/test/typed-information.test.ts`；`apps/web/test/typed-decision-ui.test.tsx`、`apps/web/test/night-targets-ui.test.tsx`。存活邻居、0、0–2范围 |
+| fortuneteller | `packages/characters/test/fortune-teller.test.ts`、`packages/characters/test/typed-information.test.ts`；`apps/web/test/fortune-teller-flow.test.tsx`、`apps/web/test/typed-decision-ui.test.tsx`。干扰项、两目标、false与醉毒范围 |
+| undertaker | `packages/characters/test/undertaker.test.ts`、`packages/characters/test/trusted-characters.test.ts`、`packages/characters/test/drunk-death.test.ts`；`apps/web/test/typed-decision-ui.test.tsx`、`apps/web/test/night-targets-ui.test.tsx`。死亡来源、无处决、跨夜记录消费 |
+| monk | `packages/characters/test/monk.test.ts`、`packages/characters/test/demon-effect-immunity.test.ts`、`packages/characters/test/trusted-characters.test.ts`；`apps/web/test/night-targets-ui.test.tsx`、`apps/web/test/typed-decision-ui.test.tsx`。非自己目标、确认保护、恶魔效果隔离与清理 |
+| ravenkeeper | `packages/characters/test/ravenkeeper.test.ts`、`packages/characters/test/drunk-death.test.ts`、`packages/characters/test/trusted-characters.test.ts`；`apps/web/test/night-targets-ui.test.tsx`、`apps/web/test/typed-decision-ui.test.tsx`。死者授权、醉毒信息、S/view-mapper私密夜死 |
+| soldier | `packages/characters/test/soldier.test.ts`、`packages/characters/test/demon-effect-immunity.test.ts`、`packages/characters/test/trusted-characters.test.ts`；`apps/web/test/night-targets-ui.test.tsx`。死亡/负面效果免疫与醉毒、被动常态 |
+| drunk | `packages/characters/test/drunk.test.ts`、`packages/characters/test/drunk-death.test.ts`、`packages/characters/test/trusted-characters.test.ts`；`apps/web/test/night-targets-ui.test.tsx`、`apps/web/test/projected-role-information.test.tsx`。13种镇民展示和模拟；R/day-role-effects白天猎手/贞洁者认知 |
+| butler | `packages/characters/test/butler.test.ts`、`packages/characters/test/trusted-characters.test.ts`；`apps/web/test/vote-countdown.test.tsx`、`apps/web/test/night-targets-ui.test.tsx`。R/butler-voting锁存、死亡票、跨轮与声明中断 |
+| saint | `packages/characters/test/saint.test.ts`、`packages/characters/test/trusted-characters.test.ts`；`apps/web/test/night-targets-ui.test.tsx`、`apps/web/test/remote-adapter.test.ts`。处决标签、醉毒与真实阵营；R/day-role-effects私密预览 |
+| poisoner | `packages/characters/test/night-roles.test.ts`、`packages/characters/test/trusted-characters.test.ts`、`packages/characters/test/demon-effect-immunity.test.ts`；`apps/web/test/night-targets-ui.test.tsx`、`apps/web/test/typed-decision-ui.test.tsx`。目标、确认、来源生命周期、自毒与多毒源 |
+| baron | `packages/characters/test/baron.test.ts`、`packages/characters/test/setup-modifiers.test.ts`；`apps/web/test/preparation-flow.test.tsx`、`apps/web/test/night-targets-ui.test.tsx`。配比、非法分配拒绝、被动常态 |
+| imp | `packages/characters/test/night-roles.test.ts`、`packages/characters/test/demon-effect-immunity.test.ts`、`packages/characters/test/trouble-brewing-completed.test.ts`；`apps/web/test/typed-decision-ui.test.tsx`、`apps/web/test/night-targets-ui.test.tsx`。互认/伪装、击杀、保护/醉毒、自杀与红唇优先 |
+| pukka | `packages/characters/test/pukka.test.ts`、`packages/characters/test/demon-effect-immunity.test.ts`、`packages/characters/test/trusted-characters.test.ts`；`apps/web/test/typed-decision-ui.test.tsx`、`apps/web/test/night-targets-ui.test.tsx`。首夜毒、跨夜/重复/旧目标、保护、多毒源、换角实例隔离 |
+| spy | `packages/characters/test/spy-approval.test.ts`、`packages/characters/test/trouble-brewing-completed.test.ts`、`packages/characters/test/trusted-characters.test.ts`；`apps/web/test/grimoire.test.tsx`、`apps/web/test/typed-decision-ui.test.tsx`。R/grimoire-access、S/server.integration授权/只读/撤销/断线；R/day-role-effects登记 |
+| slayer | `packages/characters/test/trouble-brewing-completed.test.ts`、`packages/characters/test/trusted-characters.test.ts`；`apps/web/test/day-declarations-ui.test.tsx`、`apps/web/test/remote-adapter.test.ts`。R/day-role-effects、day-declarations、session-runtime真假/死者/醉毒/耗尽/陌客/重放/中断/接任 |
+| virgin | `packages/characters/test/trouble-brewing-completed.test.ts`、`packages/characters/test/trusted-characters.test.ts`；`apps/web/test/day-declarations-ui.test.tsx`。R/day-acceptance、day-role-effects统一受理/首次消耗/间谍/自提名/旧候选/无虚构投票 |
+| mayor | `packages/characters/test/trouble-brewing-completed.test.ts`、`packages/characters/test/trusted-characters.test.ts`；`apps/web/test/typed-decision-ui.test.tsx`、`apps/web/test/night-targets-ui.test.tsx`。明确不替死、替死来源；R/day-role-effects真实处决状态与黄昏私密预览 |
+| recluse | `packages/characters/test/trouble-brewing-completed.test.ts`、`packages/characters/test/trusted-characters.test.ts`、`packages/characters/test/pair-information.test.ts`、`packages/characters/test/fortune-teller.test.ts`；`apps/web/test/typed-decision-ui.test.tsx`、`apps/web/test/night-targets-ui.test.tsx`。查询登记、死后/醉毒；R/day-role-effects登记死亡不触发红唇 |
+| scarlet-woman | `packages/characters/test/trouble-brewing-completed.test.ts`、`packages/characters/test/trusted-characters.test.ts`、`packages/characters/test/pukka.test.ts`；`apps/web/test/night-targets-ui.test.tsx`、`apps/web/test/remote-adapter.test.ts`。真实恶魔/五人阈值/醉毒/自杀优先；R/day-role-effects日间接任、R/game-session身份恢复 |

@@ -106,6 +106,8 @@ export interface GameEngine {
    */
   start(request: StartGameRequest): Promise<GameLoopResult>;
   dispatch(command: Command): Promise<CommandResult>;
+  readonly canInterruptDay: boolean;
+  interruptPublicClaim(command: Extract<Command, { type: 'publicClaim' }>): Promise<CommandResult>;
 }
 
 export function createGameEngine(deps: GameEngineDeps): GameEngine {
@@ -255,7 +257,15 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       case 'execute':
         result = await started.loop.execute();
         break;
+      case 'startVote': {
+        const resolved = await started.loop.startVote(command.token);
+        nomination = resolved.outcome; result = resolved.result; break;
+      }
       case 'nominate': {
+        if (command.acceptOnly) {
+          result = await started.loop.acceptNomination({ nominator: command.actor.seat, nominee: command.nominee });
+          break;
+        }
         const resolved = await started.loop.nominate({
           nominator: command.actor.seat,
           nominee: command.nominee,
@@ -303,6 +313,15 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       return requireStarted().state;
     },
     start,
+    get canInterruptDay() { return current?.loop.canInterruptDay ?? false; },
+    async interruptPublicClaim(command) {
+      const started = requireRunning();
+      assertCommand(started.state, command);
+      if (command.claim.type !== 'slayer') throw new GameEngineError('only Slayer declarations can interrupt voting');
+      const before = started.state.log.entries.length;
+      const result = await started.loop.interruptPublicClaim({ player: command.actor.seat, claim: command.claim });
+      return { type: 'publicClaim', ...result, logSeq: appendedRange(started.state, before) };
+    },
     dispatch,
   };
 }

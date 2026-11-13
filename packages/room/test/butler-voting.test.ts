@@ -1,3 +1,4 @@
+import { nominateForTest } from './day-test-helpers.js';
 import { expect, it } from 'vitest';
 import { statusOf, type GameId, type RoomId } from '@ticktale/core';
 import { butler } from '../../characters/src/index.js';
@@ -30,7 +31,7 @@ async function setup(options: { impaired?: boolean; noChoice?: boolean; master?:
   await game.dispatch({ type: 'enterDay' }, storyteller);
   await game.dispatch({ type: 'nominations' }, storyteller);
   async function vote(nominator = 3, nominee = 6) {
-    await game.dispatch({ type: 'nominate', nominee }, { kind: 'player', seat: nominator });
+    await nominateForTest(game, { type: 'nominate', nominee }, { kind: 'player', seat: nominator });
     const operation = game.dispatch({ type: 'startVote' }, storyteller);
     await expect.poll(() => game.snapshot(owner).voting?.id).toBeTruthy();
     return { id: game.snapshot(owner).voting!.id, operation };
@@ -143,4 +144,20 @@ it('keeps an unknown master locked and never reuses a choice from an earlier ide
   expect(game.snapshot(owner).butlerVote).toEqual({ master: null, unlocked: false });
   expect(() => game.setVote(1, second.id, true, false)).toThrow();
   finish(second.id); await second.operation; game.close();
+});
+
+it('keeps the master first-raise latch and counted ballot across a serialized Slayer interruption', async () => {
+  const { game, vote, finish } = await setup(); const current = await vote();
+  game.setVote(2, current.id, true, false); game.setVote(2, current.id, false, false);
+  game.setVote(1, current.id, true, false); game.advanceVote(current.id);
+  const declaration = game.interruptDeclaration({ type: 'publicClaim', claim: { type: 'slayer', target: 6, intentId: 'butler-pause' } }, { kind: 'player', seat: 3 });
+  await expect.poll(() => game.pending.some(p => p.kind === 'storyteller')).toBe(true);
+  expect(game.snapshot(owner).butlerVote).toEqual({ master: 2, unlocked: true });
+  expect(game.snapshot(owner).voting).toMatchObject({ cursor: 1, threshold: 3 });
+  game.answer(game.pending.find(p => p.kind === 'storyteller')!.id, { confirmed: true }, true);
+  await declaration;
+  expect(game.snapshot(owner).butlerVote).toEqual({ master: 2, unlocked: true });
+  finish(current.id); await current.operation;
+  expect(game.state.dayState.nominations[0]!.votes).toBe(1);
+  game.close();
 });

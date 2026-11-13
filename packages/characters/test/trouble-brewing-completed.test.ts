@@ -58,6 +58,7 @@ function base(
     update: memoryUpdate(memory),
     ability: fixtureAbility(role),
     scriptRoles: [],
+    storyteller: storytellerReturning({ confirmed: true }),
   } as unknown as PluginContext;
 }
 
@@ -164,7 +165,7 @@ describe('猎手', () => {
 
   const shot = (seat: number): PublicClaimEvent => ({
     player: ref(1),
-    claim: { type: 'roleGuess', guesses: [{ target: ref(seat), role: 'imp' }] },
+    claim: { type: 'slayer', target: seat, intentId: 'shot-1' },
   });
 
   it('公开猜测恶魔时开枪，不附加处决标签', async () => {

@@ -72,6 +72,7 @@ export interface ExecuteCommand {
  */
 export interface NominateCommand {
   readonly type: 'nominate';
+  readonly acceptOnly?: boolean;
   readonly actor: PlayerActor;
   readonly nominee: number;
 }
@@ -131,6 +132,7 @@ export interface ForceEndCommand {
 
 /** 首批命令面的完整联合；`type` 是判别符。 */
 export type Command =
+  | { readonly type: 'startVote'; readonly actor: StorytellerActor; readonly token: string }
   | EnterDayCommand
   | EndDayCommand
   | EnterNightCommand
@@ -169,6 +171,7 @@ const COMMAND_RULES: Readonly<Record<CommandType, CommandRule>> = {
   enterNight: { actor: 'storyteller', dayOnly: false },
   execute: { actor: 'storyteller', dayOnly: true },
   nominate: { actor: 'player', dayOnly: true },
+  startVote: { actor: 'storyteller', dayOnly: true },
   endNominations: { actor: 'storyteller', dayOnly: true },
   publicClaim: { actor: 'player', dayOnly: true },
   storytellerKill: { actor: 'storyteller', dayOnly: false },
@@ -233,7 +236,14 @@ export function assertCommand(state: GameState, command: Command): void {
     case 'enterNight':
     case 'execute':
     case 'endNominations':
+      return;
     case 'publicClaim':
+      if (command.claim.type === 'slayer') {
+        assertSeat(state, command.claim.target, 'target');
+        if (typeof command.claim.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(command.claim.intentId)) throw new CommandError('a stable declaration intentId is required');
+      }
+      return;
+    case 'startVote':
       return;
     default: {
       const unhandled: never = command;

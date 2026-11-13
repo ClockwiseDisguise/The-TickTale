@@ -61,6 +61,7 @@ export interface VoteRequest {
 }
 
 export interface VotingDeps {
+  readonly interruption?: { begin(): void; end(): void; wait<T>(ballot: Promise<T>): Promise<T> };
   /** 一局一个的决策等待管道；投票决策点与 `ctx.choose` 走同一条。 */
   readonly gateway: DecisionGateway;
   /** 计票结算与结论的分发出口。 */
@@ -148,36 +149,42 @@ export async function runVoting(
     throw error;
   }
 
+  for (const entry of opened) void entry.settled.catch(() => undefined);
   const ballots: VoteBallot[] = [];
-  for (const entry of opened) {
-    try {
-      await entry.settled;
-    } catch (error) {
-      if (error instanceof DecisionGatewayError) {
-        // 房间层在指针到达时放弃 = 定格"没投"，不落条目。
-        continue;
+  deps.interruption?.begin();
+  try {
+    for (const entry of opened) {
+      try {
+        await (deps.interruption?.wait(entry.settled) ?? entry.settled);
+        if (state.status === 'ended') break;
+      } catch (error) {
+        if (error instanceof DecisionGatewayError) {
+          // 房间层在指针到达时放弃 = 定格"没投"，不落条目。
+          continue;
+        }
+        throw error;
       }
-      throw error;
+
+      const voter = findPlayer(state, entry.seat);
+      if (!voter) {
+        throw new VotingError(`no player occupies seat ${entry.seat}`);
+      }
+      if (voter.votes !== UNLIMITED_VOTES) {
+        // 拍板：票被计数时才消耗，撤销发生在定格之前、不烧票。
+        voter.votes -= 1;
+      }
+      const voterRef = toRef(voter);
+      ballots.push({ voter: voterRef, votes: 1 });
+      appendLogEntry(state, {
+        source: { actor: 'engine' },
+        visibility: { scope: 'public' },
+        type: 'vote',
+        data: { voter: voterRef.seat, nominee: nominee.seat, inFavor: true },
+      });
     }
 
-    const voter = findPlayer(state, entry.seat);
-    if (!voter) {
-      throw new VotingError(`no player occupies seat ${entry.seat}`);
-    }
-    if (voter.votes !== UNLIMITED_VOTES) {
-      // 拍板：票被计数时才消耗，撤销发生在定格之前、不烧票。
-      voter.votes -= 1;
-    }
-    const voterRef = toRef(voter);
-    ballots.push({ voter: voterRef, votes: 1 });
-    appendLogEntry(state, {
-      source: { actor: 'engine' },
-      visibility: { scope: 'public' },
-      type: 'vote',
-      data: { voter: voterRef.seat, nominee: nominee.seat, inFavor: true },
-    });
-  }
-
+  } finally { deps.interruption?.end(); }
+  if (state.status === 'ended') return { nominee: nominee.seat, votes: 0, threshold, result: 'rejected', tied: false, invalidated: false };
   const draft: VoteDraft = {
     nominator: toRef(nominator),
     nominee: toRef(nominee),

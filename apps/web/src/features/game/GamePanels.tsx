@@ -123,10 +123,7 @@ export function LogsPanel({ snapshot }: { snapshot: RoomSnapshot }) {
 export function ChatPanel(_props: PanelProps) {
   return <div className="game-panel-body"><EmptyState title="聊天暂不可用" description="当前服务尚未提供聊天，请使用同伴约定的语音方式交流。" icon={<MessageCircle size={26} />} /></div>;
 }
-export function DeclarationPanel({ snapshot, send }: PanelProps) {
-  const [text, setText] = useState('');
-  return <div className="game-panel-body game-stack"><h3>公开声明</h3><p className="muted">声明会写入公开事件记录。</p><Field label="声明内容"><textarea value={text} maxLength={500} onChange={event => setText(event.target.value)} /></Field><button className="button button--primary" disabled={snapshot.phase !== 'day' || !snapshot.selfSeatId || remoteWriteBlocked(snapshot) || !text.trim()} onClick={() => send({ type: 'publicClaim', text }, '声明已记录')}>发表声明</button></div>;
-}
+export { DeclarationPanel } from './DeclarationPanel';
 
 export function DecisionsPanel(props: PanelProps & { confirm: AskConfirm }) {
   const { snapshot, send, begin, now, confirm } = props;
@@ -135,7 +132,7 @@ export function DecisionsPanel(props: PanelProps & { confirm: AskConfirm }) {
   return <div className="game-panel-body game-stack">
     {snapshot.phase === 'setup' && (action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /> : snapshot.rolesDealt ? <FirstNightControl snapshot={snapshot} send={send} /> : <EmptyState title="暂无待决策行动" description="分发角色并进入首夜后，行动队列和决策卡片会出现在这里。" icon={<Moon size={30} />} />)}
     {snapshot.phase === 'night' && <><NightQueue snapshot={snapshot} />{snapshot.grimoire?.id ? <GrimoireControls snapshot={snapshot} send={send} now={now} /> : action ? <><ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /></> : <section className="dawn-review"><Sun size={30} /><h3>黎明结算</h3><p>夜晚队列已完成。审核死亡、复活与状态变化后，迎接白天。</p><LogList logs={snapshot.logs.filter(log => log.phase === `第 ${snapshot.round} 夜` && ['死亡', '复活', '裁定', '状态'].includes(log.type))} /><button className="button button--primary button--wide" disabled={remoteWriteBlocked(snapshot)} onClick={() => confirm('确认黎明结算', '公开本夜死亡与复活结果，并进入白天。', () => send({ type: 'dawn' }))}>确认结算，进入白天</button></section>}</>}
-    {snapshot.phase === 'day' && <><VotingPanel {...props} /></>}
+    {snapshot.phase === 'day' && <>{action && <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} />}<VotingPanel {...props} /></>}
     {(snapshot.phase === 'night' || snapshot.phase === 'day') && <details className="game-section"><summary>说书人裁定死亡</summary><p className="muted">由服务器处理死亡与角色效果。</p>{snapshot.seats.filter(seat => seat.playerId && seat.alive).map(seat => <button key={seat.id} className="button button--danger" disabled={remoteWriteBlocked(snapshot)} onClick={() => confirm('裁定死亡', `确认裁定 ${seat.name} 死亡？`, () => send({ type: 'storytellerKill', id: seat.id }))}>{seat.number}号 · {seat.name}</button>)}</details>}
     {snapshot.storytellerControl && <section className="game-section"><h3>说书人控制</h3><p>{snapshot.storytellerControl.mode === 'automated' ? '自动处理' : '人工处理'} · {snapshot.storytellerControl.status}</p><button className="button button--secondary" disabled={remoteWriteBlocked(snapshot) || (!snapshot.storytellerControl.available && snapshot.storytellerControl.mode === 'human')} onClick={() => send({ type: 'control', yes: snapshot.storytellerControl?.mode !== 'automated' })}>{snapshot.storytellerControl.mode === 'automated' ? '切换人工处理' : '切换自动处理'}</button></section>}
 

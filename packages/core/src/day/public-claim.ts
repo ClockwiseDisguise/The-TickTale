@@ -3,7 +3,7 @@ import type { GameState } from '../domain/game-state.js';
 import type { PublicClaim } from '../plugin/hooks.js';
 import type { DayBus } from './day-bus.js';
 
-/** 声明不合法：座位不存在 / 声明者是死者 / 猜测目标座位不存在。 */
+/** 声明不合法：座位不存在 / 普通声明者是死者 / 猜测目标座位不存在。 */
 export class PublicClaimError extends Error {
   constructor(message: string) {
     super(message);
@@ -29,8 +29,8 @@ export interface PublicClaimDeps {
  * 认出自己时才产生效果。无论真假，事件都照常落公开条目、分发给所有存活
  * 角色，其他玩家无法从系统记录分辨真假。
  *
- * 这里只做宿主侧的结构校验：座位得存在，声明者得是活人（死者没有能力
- * 动作；死亡玩家的公开发言归聊天室），`roleGuess` 指向的座位也得存在。
+ * 宿主校验座位和结构；普通声明仍需存活，明确的猎手表演允许死者。
+ * 真技能资格由插件判断，不能通过公共受理区别真假。
  * 声明文本与角色是否在本剧本里由插件自己判断。
  */
 export async function submitPublicClaim(
@@ -42,9 +42,11 @@ export async function submitPublicClaim(
   if (!player) {
     throw new PublicClaimError(`no player occupies seat ${request.player}`);
   }
-  if (!player.alive) {
+  if (!player.alive && request.claim.type !== 'slayer') {
     throw new PublicClaimError(`seat ${player.seat} is dead and cannot make a public claim`);
   }
+
+  if (request.claim.type === 'slayer' && (!findPlayer(state, request.claim.target) || !/^[A-Za-z0-9_-]{1,100}$/.test(request.claim.intentId))) throw new PublicClaimError('invalid Slayer declaration');
 
   if (request.claim.type === 'roleGuess') {
     for (const guess of request.claim.guesses) {

@@ -471,6 +471,9 @@ describe('minimal real HTTP + WebSocket game', () => {
     expect(players[0]!.latest!.game!.self!.role).toBe('washerwoman');
     expect((await host.request('game.command', { roomId: room.id, command: { type: 'nominations' } })).ok).toBe(true);
     expect((await players[2]!.request('game.command', { roomId: room.id, command: { type: 'nominate', nominee: 5 } })).ok).toBe(true);
+    const accepting = await host.snapshot(snapshot => snapshot.game?.dayStage === 'accepting' && !!snapshot.game.decisions.length, 'nomination acceptance');
+    expect(accepting.game!.voting).toBeNull();
+    expect((await host.request('decision.answer', { roomId: room.id, decisionId: accepting.game!.decisions[0]!.id, answer: { confirmed: true } })).ok).toBe(true);
     const debate = await host.snapshot(snapshot => snapshot.game?.dayStage === 'debate', 'nomination discussion');
     expect(debate.game!.pendingNomination).toEqual({ nominator: 3, nominee: 5 });
     expect(debate.game!.voting).toBeNull();
@@ -480,6 +483,18 @@ describe('minimal real HTTP + WebSocket game', () => {
     expect(vote.game!.voting!.order).toEqual([1, 2, 3, 4, 5]);
     const voteId = vote.game!.voting!.id;
     for (const peer of players) expect((await peer.request('vote.set', { roomId: room.id, voteId, raised: true, useDeadVote: true })).ok).toBe(true);
+    const ceremony = { type: 'publicClaim' as const, claim: { type: 'slayer' as const, target: 5, intentId: 'wire-dead-bluff' } };
+    expect((await players[0]!.request('game.command', { roomId: room.id, command: ceremony })).ok).toBe(true);
+    const held = await host.snapshot(snapshot => snapshot.game?.pendingDeclaration?.intentId === 'wire-dead-bluff' && !!snapshot.game.decisions.length, 'public declaration');
+    const publicHeld = await players[1]!.snapshot(snapshot => snapshot.game?.pendingDeclaration?.intentId === 'wire-dead-bluff');
+    expect(publicHeld.game!.decisions).toEqual([]);
+    expect(publicHeld.game!.pendingDeclaration).toEqual({ actor: 1, ability: 'slayer', target: 5, intentId: 'wire-dead-bluff' });
+    expect((await host.request('vote.advance', { roomId: room.id, voteId })).ok).toBe(false);
+    expect((await host.request('decision.answer', { roomId: room.id, decisionId: held.game!.decisions[0]!.id, answer: { confirmed: true } })).ok).toBe(true);
+    await host.snapshot(snapshot => !snapshot.game?.pendingDeclaration && snapshot.game?.declarationResult?.intentId === 'wire-dead-bluff');
+    players[0]!.close(); players[0] = await connect(1);
+    expect((await players[0]!.request('game.command', { roomId: room.id, command: ceremony })).ok).toBe(true);
+    expect(players[0]!.latest!.game!.declarationResult?.text).toBe('没有发生任何事');
     for (let cursor = 0; cursor < 5; cursor++) {
       expect((await host.request('vote.advance', { roomId: room.id, voteId })).ok).toBe(true);
       if (cursor < 4) await host.snapshot(snapshot => snapshot.game?.voting?.cursor === cursor + 1);

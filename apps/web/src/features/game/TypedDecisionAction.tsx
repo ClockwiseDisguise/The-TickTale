@@ -83,17 +83,19 @@ function RegistrationChoice({ registration, snapshot, begin, blocked, submit }: 
 
 function Confirmation({ decision, snapshot, blocked, submit }: {decision:DecisionDto;snapshot:RoomSnapshot;blocked:boolean;submit:(answer:Command['answer'])=>unknown}) {
   const preview = decision.reference && typeof decision.reference==='object' && !Array.isArray(decision.reference) ? decision.reference : {};
-  const targets = Array.isArray(preview.targets) ? preview.targets.filter((seat):seat is number=>typeof seat==='number') : [];
+  const targets = Array.isArray(preview.targets) ? preview.targets.filter((seat):seat is number=>typeof seat==='number') : typeof preview.target === 'number' ? [preview.target] : [];
   const death = preview.action === 'kill' || preview.action === 'settle-poison';
-  const actions: Record<string,string> = {kill:'死亡结算',poison:'施加中毒',protect:'建立保护',master:'设定主人','settle-poison':'结算旧毒并结束该毒源'};
+  const actions: Record<string,string> = {'accept-nomination':'受理提名','virgin-execution':'贞洁者：立即处决提名者',kill:'死亡结算',poison:'施加中毒',protect:'建立保护',master:'设定主人','settle-poison':'结算旧毒并结束该毒源'};
   return <>
     <dl className="confirmation-summary">
-      <div><dt>行动</dt><dd>{actions[String(preview.action)] ?? '能力结算'}</dd></div>
+      <div><dt>行动</dt><dd>{preview.ability === 'slayer' ? '猎手公开声明' : actions[String(preview.action)] ?? '能力结算'}</dd></div>
       {targets.length>0 && <div><dt>目标</dt><dd>{targets.map(seat=>seatName(snapshot,seat)).join('、')}</dd></div>}
       {typeof preview.impaired==='boolean' && <div><dt>来源状态</dt><dd>{preview.impaired?'醉酒、中毒或模拟能力，本次不产生实际效果':'能力当前有效'}</dd></div>}
     </dl>
     {typeof preview.protected==='boolean' && <p className="game-callout">{preview.protected ? death?'当前被动保护会阻止本次死亡。':'当前被动保护会阻止本次中毒。' : '当前没有被动保护阻止本次行动。'}</p>}
+    {preview.action === 'accept-nomination' && <p className="game-callout">被提名者真实角色：{roleName(snapshot, String(preview.nomineeRole))}；{preview.alive ? '存活' : '已死亡'}；{preview.drunk || preview.poisoned ? '醉毒影响' : '未受醉毒影响'}。确认后处理提名触发，再决定是否进入对话和投票。</p>}
+    {preview.ability === 'slayer' && <p className="game-callout">真实角色：{roleName(snapshot, String(preview.role))}；{preview.alive ? '存活' : '已死亡'}；真实剩余次数：{String(preview.remaining)}；{preview.drunk || preview.poisoned ? '醉毒影响' : '未受醉毒影响'}。只有实际拥有且有效的首次能力能产生死亡；目标登记和死亡管道仍由服务器裁定。</p>}
     {death && <p className="muted">这里只预览当前被动保护；后续替死等裁定仍需完成，实际死亡以执行结果为准。</p>}
-    <button className="button button--primary" disabled={blocked} onClick={()=>submit({confirmed:true})}>确认行动</button>
+    <button className="button button--primary" disabled={blocked} onClick={()=>submit({confirmed:true})}>{preview.ability === 'slayer' ? '确认本次声明并公布结果' : '确认行动'}</button>
   </>;
 }

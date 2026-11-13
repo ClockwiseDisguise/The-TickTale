@@ -107,6 +107,7 @@ export interface VoteResultEvent extends VoteTally {
 }
 
 export type PublicClaim =
+  | { readonly type: 'slayer'; readonly target: number; readonly intentId: string }
   | { readonly type: 'statement'; readonly text: string } // 仅文字陈述，然后将该陈述公开给所有人
   | { // 猜测场上玩家对应的角色，比如猎手开枪、爪牙猜落难少女、杂耍艺人
       readonly type: 'roleGuess';

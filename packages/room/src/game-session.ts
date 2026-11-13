@@ -1,5 +1,5 @@
 import {
-  appendLogEntry, assertCanNominate, assertCommand, copyLogEntry, createDecisionGateway, createGameEngine, projectGameView,
+  statusOf, appendLogEntry, assertCanNominate, assertCommand, copyLogEntry, createDecisionGateway, createGameEngine, projectGameView,
   resolveLogViewer,
   type AccountId, type CharacterRegistry, type CommandActor,
   type DecisionGateway, type DecisionId, type GameEngine, type GameId, type GameLogEntry,
@@ -26,9 +26,10 @@ function projectReceipt(entry: GameLogEntry, privateView: boolean): GameLogEntry
   return { ...entry, data: sanitize(entry.data) as GameLogEntry['data'] };
 }
 
-export type SessionDayStage = 'chat' | 'nominations' | 'debate' | 'vote' | 'execution' | 'complete';
+export type SessionDayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
 export type SessionLifecycle = 'starting' | 'ready' | 'running' | 'ended' | 'failed';
 export interface SessionVotingView {
+  readonly threshold: number;
   readonly id: string;
   readonly nominator: number;
   readonly nominee: number;
@@ -37,7 +38,10 @@ export interface SessionVotingView {
   readonly deadline: number;
   readonly ballots: readonly { readonly seat: number; readonly raised: boolean; readonly counted?: boolean }[];
 }
+export interface PublicDeclaration { readonly actor: number; readonly ability: 'slayer'; readonly target: number; readonly intentId: string }
 export interface GameSessionSnapshot {
+  readonly pendingDeclaration?: PublicDeclaration;
+  readonly declarationResult?: PublicDeclaration & { readonly text: string };
   readonly grimoire?: GrimoireView;
   readonly actions: readonly RoleActionSummary[];
   readonly gameId: GameId;
@@ -50,6 +54,9 @@ export interface GameSessionSnapshot {
   readonly voting: SessionVotingView | null;
   /** Owner-only known voting policy, independent of whether the night ability took effect. */
   readonly butlerVote?: { readonly master: number | null; readonly unlocked: boolean };
+  readonly knownAbilityRemaining?: number;
+  readonly executedToday?: boolean;
+  readonly dayPreview?: readonly string[];
   readonly executionResolved: boolean;
   readonly dayStage: SessionDayStage;
   readonly pendingNomination?: { readonly nominator: number; readonly nominee: number };
@@ -100,6 +107,9 @@ export interface GameSession {
   readonly pending: readonly PendingDecision[];
   readonly closed: boolean;
   readonly busy: boolean;
+  readonly canInterruptDeclaration: boolean;
+  declarationReplay(command: RoomGameCommand, actor: CommandActor): Promise<RoomCommandResult> | undefined;
+  interruptDeclaration(command: RoomGameCommand, actor: CommandActor): Promise<RoomCommandResult>;
   readonly lifecycle: SessionLifecycle;
   start(request: StartGameRequest, actorId?: AccountId): Promise<GameLoopResult>;
   validate(command: RoomGameCommand, actor: CommandActor): void;
@@ -138,18 +148,22 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   let phaseDeadline: number | undefined;
   let engine: GameEngine;
   let noticeQueued = false;
+  let pendingDeclaration: PublicDeclaration | undefined;
+  let declarationResult: (PublicDeclaration & { text: string }) | undefined;
+  const declarationIntents = new Map<string, { target: number; promise: Promise<RoomCommandResult> }>();
   let nomination: { nominator: number; nominee: number } | null = null;
   let voteCounter = 0;
-  let voting: { id: string; nominator: number; nominee: number; order: number[]; cursor: number; deadline: number } | null = null;
+  let voting: { threshold: number; id: string; nominator: number; nominee: number; order: number[]; cursor: number; deadline: number } | null = null;
   const hands = new Map<number, { raised: boolean; useDeadVote: boolean; counted?: boolean }>();
   const firstRaises = new Map<string, Set<number>>();
   const voteDecisions = new Map<number, DecisionId>();
   const choiceDeadlines = new Map<DecisionId, number>();
   const delegatedChoices = new Set<DecisionId>();
+  const knownDayUses = new Set<number>();
   const knowledge = new Map<number, PlayerKnownIdentity>(deps.knowledge ?? []);
   const actionState = createRoleInteractionState(seat => knowledge.get(seat)?.role);
   function rememberIdentity(seat: number, identity: PlayerKnownIdentity) {
-    if (knowledge.get(seat)?.role !== identity.role) actionState.identityChanged(seat);
+    if (knowledge.get(seat)?.role !== identity.role) { actionState.identityChanged(seat); knownDayUses.delete(seat); }
     knowledge.set(seat, { ...identity });
   }
   const errors = new Map<AccountId, string>();
@@ -285,7 +299,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (decision.kind === 'vote' && decision.ownerSeat !== undefined && nomination) {
         if (!voting) {
           const eligible = engine.state.players.filter(player => player.alive || player.votes > 0).sort((a, b) => a.seat - b.seat);
-          voting = { id: `${deps.gameId}:vote${++voteCounter}`, ...nomination,
+          voting = { threshold: Math.ceil(engine.state.players.filter(player => player.alive).length / 2), id: `${deps.gameId}:vote${++voteCounter}`, ...nomination,
             order: [...eligible.filter(p => p.seat > nomination!.nominee), ...eligible.filter(p => p.seat <= nomination!.nominee)].map(p => p.seat),
             cursor: 0, deadline: now() + duration() };
           firstRaises.set(voting.id, new Set());
@@ -307,7 +321,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (decision && form && question.actorSeat !== undefined) {
         grimoire.begin(decision.id, question.actorSeat, form, request.parse, answer => source.answer(decision.id, answer));
       }
-      if (decision) actionState.opened(decision, engine.state.dayNumber + 1);
+      if (decision && engine.state.phase === 'night') actionState.opened(decision, engine.state.dayNumber + 1);
       observeOpened();
       void result.then(changed, changed);
       return result;
@@ -317,7 +331,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (grimoire.approve(id, answer)) return;
       const decision = source.pending().find(decision => decision.id === id);
       source.answer(id, answer);
-      if (decision) actionState.answered(decision, answer);
+      if (decision && engine.state.phase === 'night') actionState.answered(decision, answer);
       changed();
     },
     abandon(id) { if (grimoire.approved(id)) grimoire.end(); else source.abandon(id); changed(); },
@@ -355,8 +369,12 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const interrupted = name === 'startVote' && !!result && typeof result === 'object'
         && 'nomination' in result
         && (result as { nomination?: { interrupted?: boolean } }).nomination?.interrupted === true;
-      if (name === 'execute' || name === 'endDay' || interrupted) { executionResolved = true; dayStage = 'complete'; phaseDeadline = undefined; }
+      if (name === 'execute' || name === 'endDay' || interrupted || (name === 'nominate' && engine.state.dayState.executedToday)) { executionResolved = true; dayStage = 'complete'; phaseDeadline = undefined; }
       if (name === 'enterDay') { executionResolved = false; dayStage = 'chat'; phaseDeadline = now() + times.chat * 1000; }
+      if (name === 'nominate') {
+        if (engine.state.dayState.executedToday) nomination = null;
+        else { dayStage = 'debate'; phaseDeadline = now() + times.debate * 1000; }
+      }
       if (name === 'startVote' && !interrupted) { dayStage = 'nominations'; phaseDeadline = now() + times.nomination * 1000; }
       if (name === 'enterNight' || lifecycle === 'ended') phaseDeadline = undefined;
       return result;
@@ -377,6 +395,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   }
 
   function requireVote(voteId: string) {
+    if (pendingDeclaration) throw new RoomError('game-busy', '公开声明处理中，投票已暂停');
     if (disposed || !voting || voting.id !== voteId || lifecycle !== 'running') throw new RoomError('stale-vote', '投票已结束或已切换，请刷新当前状态');
     return voting;
   }
@@ -415,7 +434,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         : command.type === 'startVote' ? dayStage === 'debate'
         : command.type === 'extend' ? dayStage === 'chat' : dayStage === 'nominations';
       if (!allowed) throw new RoomError('invalid-game', '请按当前白天阶段操作');
-      if (command.type === 'startVote') assertCanNominate(engine.state, nomination!);
+      if (command.type === 'startVote' && !engine.state.dayState.acceptedNomination) throw new RoomError('invalid-game', '提名尚未受理');
       return;
     }
     const authenticated = toEngineCommand(command, actor);
@@ -427,8 +446,65 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       assertCanNominate(engine.state, { nominator: authenticated.actor.seat, nominee: authenticated.nominee });
       if (dayStage !== 'nominations' || executionResolved) throw new RoomError('invalid-game', '当前不在提名等待阶段');
     }
-    if (dayStage === 'debate' && command.type !== 'forceEnd') throw new RoomError('game-busy', '请先完成当前提名');
+    if (dayStage === 'debate' && command.type !== 'forceEnd' && !(command.type === 'publicClaim' && command.claim.type === 'slayer')) throw new RoomError('game-busy', '请先完成当前提名');
     if (command.type === 'execute' && (executionResolved || dayStage !== 'execution')) throw new RoomError('invalid-game', '请先结束提名，再结算今天的处决');
+  }
+  function declarationReplay(command: RoomGameCommand, actor: CommandActor): Promise<RoomCommandResult> | undefined {
+    if (command.type !== 'publicClaim' || command.claim.type !== 'slayer' || actor.kind !== 'player') return;
+    const old = declarationIntents.get(actor.seat + ':' + command.claim.intentId);
+    if (old && old.target !== command.claim.target) throw new RoomError('invalid-game', '声明标识已用于其他目标');
+    return old?.promise;
+  }
+  function declare(command: Extract<RoomGameCommand, { type: 'publicClaim' }>, actor: CommandActor, action: () => Promise<RoomCommandResult>): Promise<RoomCommandResult> {
+    if (command.claim.type !== 'slayer' || actor.kind !== 'player') throw new RoomError('invalid-game', 'invalid declaration');
+    const claim = command.claim;
+    const pauseAt = now();
+    const phaseRemaining = phaseDeadline === undefined ? undefined : Math.max(0, phaseDeadline - pauseAt);
+    const voteRemaining = voting ? Math.max(0, voting.deadline - pauseAt) : undefined;
+    if (knowledge.get(actor.seat)?.role === 'slayer' && engine.state.players.find(player => player.seat === actor.seat)?.alive) knownDayUses.add(actor.seat);
+    pendingDeclaration = { actor: actor.seat, ability: 'slayer', target: claim.target, intentId: claim.intentId };
+    phaseDeadline = undefined; changed();
+    const promise = action().then(result => {
+      checkpoint();
+      const entry = engine.state.log.entries.findLast(entry => entry.type === 'declarationResult' && entry.data.actor === actor.seat && entry.data.intentId === claim.intentId);
+      declarationResult = { ...pendingDeclaration!, text: typeof entry?.data.text === 'string' ? entry.data.text : '没有发生任何事' };
+      return result;
+    }).finally(() => {
+      pendingDeclaration = undefined;
+      if (lifecycle !== 'ended' && !disposed) {
+        if (phaseRemaining !== undefined) phaseDeadline = now() + phaseRemaining;
+        if (voting && voteRemaining !== undefined) voting.deadline = now() + voteRemaining;
+      }
+      changed();
+    });
+    declarationIntents.set(actor.seat + ':' + claim.intentId, { target: claim.target, promise });
+    return promise;
+  }
+  function interruptDeclaration(command: RoomGameCommand, actor: CommandActor): Promise<RoomCommandResult> {
+    const replay = declarationReplay(command, actor); if (replay) return replay;
+    if (disposed || !voting || voting.cursor >= voting.order.length || lifecycle !== 'running' || operation !== 'startVote' || !engine.canInterruptDay || pendingDeclaration || command.type !== 'publicClaim' || command.claim.type !== 'slayer') throw new RoomError('game-busy', '请先完成当前行动');
+    const authenticated = toEngineCommand(command, actor);
+    assertCommand(engine.state, authenticated);
+    if (authenticated.type !== 'publicClaim') throw new RoomError('invalid-game', 'invalid declaration');
+    return declare(command, actor, () => engine.interruptPublicClaim(authenticated));
+  }
+  function dayPreview(): string[] {
+    if (engine.state.phase !== 'day') return [];
+    const previews: string[] = [];
+    const target = engine.state.players.find(player => player.seat === engine.state.dayState.pendingExecution);
+    if (target?.role === 'saint') {
+      const status = statusOf(target);
+      previews.push('圣徒 ' + target.seat + '号：真实阵营为' + (target.alignment === 'good' ? '善良' : '邪恶') + '；' +
+        (status.drunk || status.poisoned ? '能力受醉毒影响，本次不会触发圣徒落败。' : '若因处决实际死亡且能力有效，其真实阵营落败；处决未死不会触发。'));
+    }
+    for (const mayor of engine.state.players.filter(player => player.role === 'mayor')) {
+      const status = statusOf(mayor);
+      const living = engine.state.players.filter(player => player.alive && deps.registry.get(player.role)?.team !== 'traveler').length;
+      const executed = engine.state.dayState.executedToday;
+      const eligible = mayor.alive && !status.drunk && !status.poisoned && living === 3 && !executed && engine.state.dayState.pendingExecution === null;
+      previews.push('镇长 ' + mayor.seat + '号：' + (mayor.alive ? '存活' : '已死亡') + '，' + (status.drunk || status.poisoned ? '醉毒失效' : '未受醉毒影响') + '；存活非旅行者 ' + living + ' 人；' + (executed ? '今日已发生处决（即使未死）' : '今日无人被处决') + '。' + (eligible ? '若收尾时条件不变，' + (mayor.alignment === 'good' ? '善良' : '邪恶') + '阵营获胜。' : '当前不满足镇长黄昏获胜条件。'));
+    }
+    return previews;
   }
   function projectedState(): GameState | null {
     captureDeliveredInformation();
@@ -456,6 +532,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     get closed() { return disposed || gateway.closed; },
     get lifecycle() { return lifecycle; },
     get busy() { return busy; },
+    get canInterruptDeclaration() { return !!voting && voting.cursor < voting.order.length && operation === 'startVote' && engine.canInterruptDay && !pendingDeclaration; },
+    declarationReplay,
+    interruptDeclaration,
     async start(request, actorId) {
       if (hasStarted || disposed) throw new Error('game has already started');
       hasStarted = true;
@@ -463,11 +542,17 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     },
     validate,
     async dispatch(command, actor, actorId) {
+      const replay = declarationReplay(command, actor); if (replay) return replay;
       validate(command, actor);
+      if (command.type === 'publicClaim' && command.claim.type === 'slayer') {
+        const authenticated = toEngineCommand(command, actor);
+        return declare(command, actor, () => run(actorId, 'publicClaim', () => engine.dispatch(authenticated)));
+      }
       if (command.type === 'nominate') {
+        if (knowledge.get(command.nominee)?.role === 'virgin') knownDayUses.add(command.nominee);
         nomination = { nominator: (actor as { seat: number }).seat, nominee: command.nominee };
-        dayStage = 'debate'; phaseDeadline = now() + times.debate * 1000; changed();
-        return { type: command.type, accepted: true };
+        dayStage = 'accepting'; phaseDeadline = undefined; changed();
+        return run(actorId, 'nominate', () => engine.dispatch({ type: 'nominate', actor: { kind: 'player', seat: nomination!.nominator }, nominee: command.nominee, acceptOnly: true }));
       }
       if (command.type === 'nominations' || command.type === 'lastCall' || command.type === 'extend' || command.type === 'endNominations') {
         if (command.type === 'nominations') { dayStage = 'nominations'; phaseDeadline = now() + times.nomination * 1000; }
@@ -477,9 +562,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         changed(); return { type: command.type, accepted: true };
       }
       if (command.type === 'startVote') {
-        const pending = nomination!;
+        const token = engine.state.dayState.acceptedNomination!.token;
         dayStage = 'vote'; phaseDeadline = undefined;
-        return run(actorId, 'startVote', () => engine.dispatch({ type: 'nominate', actor: { kind: 'player', seat: pending.nominator }, nominee: pending.nominee }));
+        return run(actorId, 'startVote', () => engine.dispatch({ type: 'startVote', actor: { kind: 'storyteller' }, token }));
       }
       const authenticated = toEngineCommand(command, actor);
       return run(actorId, command.type, async () => {
@@ -536,7 +621,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       grimoire.validate();
       for (const [id, deadline] of choiceDeadlines) if (now() >= deadline && !delegatedChoices.has(id)) { delegatedChoices.add(id); changed(); }
       control.pump();
-      if (voting && lifecycle === 'running' && voting.cursor < voting.order.length && now() >= voting.deadline) { settleCurrent(voting.id); return; }
+      if (!pendingDeclaration && voting && lifecycle === 'running' && voting.cursor < voting.order.length && now() >= voting.deadline) { settleCurrent(voting.id); return; }
       if (busy || !hasStarted || lifecycle !== 'running' || engine.state.phase !== 'day' || phaseDeadline === undefined || now() < phaseDeadline) return;
       if (dayStage === 'debate') return 'startVote';
       if (dayStage === 'chat') { dayStage = 'nominations'; phaseDeadline = now() + times.nomination * 1000; }
@@ -565,9 +650,14 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       return {
         ...(display ? { grimoire: display } : {}),
         ...(isStoryteller ? { storytellerControl: control.view } : {}),
+        ...(pendingDeclaration ? { pendingDeclaration } : {}),
+        ...(declarationResult ? { declarationResult } : {}),
         gameId: deps.gameId, lifecycle, busy, ...(operation ? { operation } : {}), view,
         logHead: streamOf(viewer).length, decisions, actions: actionState.project(isStoryteller, seat),
         voting: voting ? { ...voting, order: [...voting.order], ballots: voting.order.map(seat => ({ seat, raised: hands.get(seat)?.raised ?? false, ...(hands.get(seat)?.counted === undefined ? {} : { counted: hands.get(seat)!.counted }) })) } : null,
+        ...(seat !== null && ['slayer', 'virgin'].includes(knowledge.get(seat)?.role ?? '') ? { knownAbilityRemaining: knownDayUses.has(seat) ? 0 : 1 } : {}),
+        executedToday: engine.state.dayState.executedToday,
+        ...(isStoryteller ? { dayPreview: dayPreview() } : {}),
         executionResolved, dayStage,
         ...(policy ? { butlerVote: policy } : {}),
         ...(nomination ? { pendingNomination: { ...nomination } } : {}),

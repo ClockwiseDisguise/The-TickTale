@@ -4,7 +4,7 @@ import type {
   PluginContext,
 } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { impaired } from '../ability/ability.js';
+import { confirmAction, impaired } from '../ability/ability.js';
 
 const ABILITY = 'virgin';
 
@@ -34,6 +34,7 @@ async function executeTownsfolkNominator(
   if (impaired(ctx)) return;
   const nominator = await ctx.registration.identity(event.nominator, 'role');
   if (nominator.team === 'townsfolk') {
+    await confirmAction(ctx, { action: 'virgin-execution', targets: [event.nominator.seat], impaired: false });
     return { immediateExecution: event.nominator };
   }
 }

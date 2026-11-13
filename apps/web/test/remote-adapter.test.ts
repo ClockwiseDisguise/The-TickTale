@@ -539,3 +539,25 @@ it('surfaces log failures only while connected', async () => {
 
 it('disposes the active adapter and notifies its owner when membership is removed',()=>{const removed=vi.fn();const adapter=createRemoteAdapter(room,removed);adapter.subscribe(()=>{});transport.removed('kicked');expect(transport.dispose).toHaveBeenCalledOnce();expect(removed).toHaveBeenCalledWith('kicked');});
 it('preserves falsy private receipt values without disclosing other roles',async()=>{const adapter=start(true);const state=live([],true);serveLogs([{seq:1,day:0,phase:'night',type:'learn',data:{type:'evilNeighborCount',count:0}},{seq:2,day:0,phase:'night',type:'learn',data:{type:'demonAmongTwo',yes:false,players:[{seat:2,alive:true},{seat:3,alive:true}]}}]);state.game!.logHead=2;transport.receive(state);await vi.waitFor(()=>expect(adapter.getSnapshot().nightInformation?.map(info=>info.value)).toEqual([0,false]));expect(adapter.getSnapshot()).not.toHaveProperty('secretSeats');});
+
+it('renders authoritative tied and invalidated vote outcomes and public Slayer results', async () => {
+  const adapter = start(true); const data = live([], true);
+  const entries: LogDto[] = [
+    { seq: 1, day: 1, phase: 'day', type: 'voteResult', data: { nominee: 2, votes: 3, tied: true, invalidated: false, result: 'rejected' } },
+    { seq: 2, day: 1, phase: 'day', type: 'voteResult', data: { nominee: 3, votes: 0, tied: false, invalidated: true, result: 'rejected' } },
+    { seq: 3, day: 1, phase: 'day', type: 'declarationResult', data: { actor: 1, ability: 'slayer', target: 2, intentId: 'ceremony', text: '没有发生任何事' } },
+  ];
+  serveLogs(entries); data.game!.logHead = entries.length; transport.receive(data);
+  await vi.waitFor(() => expect(adapter.getSnapshot().logs).toHaveLength(3));
+  expect(adapter.getSnapshot().logs[0]!.text).toContain('平票');
+  expect(adapter.getSnapshot().logs[1]!.text).toContain('无效');
+  expect(adapter.getSnapshot().logs[2]).toMatchObject({ text: '没有发生任何事', public: true });
+  adapter.dispose?.();
+});
+
+it('renders the Saint server verdict as a Chinese result without predicting it before settlement', () => {
+  const adapter = start(true); const data = live([], true);
+  transport.receive(data); expect(adapter.getSnapshot().winnerReason).toBeUndefined();
+  data.game!.lifecycle = 'ended'; data.game!.verdict = { winner: 'evil', reason: 'saint-executed' };
+  transport.receive(data); expect(adapter.getSnapshot().winnerReason).toBe('圣徒因处决死亡，其阵营落败'); adapter.dispose?.();
+});

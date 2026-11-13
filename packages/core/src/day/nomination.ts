@@ -4,7 +4,7 @@ import type { Player } from '../domain/player.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 import type { DayBus } from './day-bus.js';
-import { runVoting } from './voting.js';
+import { type VotingDeps, runVoting } from './voting.js';
 
 /** 提名不合法：死者发起、今日已发起 / 已被提名 / 已处决、座位不存在。 */
 export class NominationError extends Error {
@@ -22,6 +22,7 @@ export interface NominationRequest {
 }
 
 export interface NominationDeps {
+  readonly interruption?: VotingDeps['interruption'];
   readonly bus: DayBus;
   /**
    * 投票决策点走一局一个的等待管道。`nominate` 是一个命令：提名事实落定、
@@ -90,6 +91,13 @@ export async function nominate(
   request: NominationRequest,
   deps: NominationDeps,
 ): Promise<NominationResolution> {
+  const stopped = await acceptNomination(state, request, deps);
+  if (stopped) return stopped;
+  return voteAcceptedNomination(state, state.dayState.acceptedNomination!.token, deps);
+}
+
+/** Acceptance owns hooks; ballot start consumes its token without emitting again. */
+export async function acceptNomination(state: GameState, request: NominationRequest, deps: NominationDeps): Promise<InterruptedNomination | null> {
   assertCanNominate(state, request);
 
   const nominator = findPlayer(state, request.nominator);
@@ -105,26 +113,21 @@ export async function nominate(
     nominee: playerRef(nominee),
   });
 
-  if (emitted.immediateExecution) {
-    // 能力在提名现场执行了处决：不开票、不落提名记录。处决结算与白天
-    // 收尾由宿主按标准流程完成（见 game-loop），这里只把座位交出去。
-    return {
-      nominator: nominator.seat,
-      nominee: nominee.seat,
-      votes: 0,
-      result: 'rejected',
-      tied: false,
-      threshold: 0,
-      invalidated: false,
-      interrupted: true,
-      executionSeat: emitted.immediateExecution.seat,
-    };
-  }
+  if (emitted.immediateExecution) return { ...request, votes: 0, result: 'rejected', tied: false, threshold: 0, invalidated: false, interrupted: true, executionSeat: emitted.immediateExecution.seat };
+  const token = state.gameId + ':day' + state.dayNumber + ':nomination' + (state.dayState.nominations.length + 1);
+  state.dayState.acceptedNomination = { ...request, token };
+  return null;
+}
 
+export async function voteAcceptedNomination(state: GameState, token: string, deps: NominationDeps): Promise<NominationOutcome> {
+  const request = state.dayState.acceptedNomination;
+  if (!request || request.token !== token) throw new NominationError('no matching accepted nomination');
+  const nominator = findPlayer(state, request.nominator)!;
+  const nominee = findPlayer(state, request.nominee)!;
   const outcome = await runVoting(
     state,
     { nominator: nominator.seat, nominee: nominee.seat },
-    { gateway: deps.gateway, bus: deps.bus },
+    { gateway: deps.gateway, bus: deps.bus, interruption: deps.interruption },
   );
 
   const record: NominationRecord = {
@@ -133,7 +136,9 @@ export async function nominate(
     votes: outcome.votes,
     result: outcome.result,
   };
+  if (state.status === 'ended') return { ...record, ...outcome, interrupted: false };
   state.dayState.nominations.push(record);
+  delete state.dayState.acceptedNomination;
 
   if (outcome.result === 'passed') {
     state.dayState.pendingExecution = nominee.seat;
@@ -153,6 +158,7 @@ export async function nominate(
 
 /** 提名合法性校验。命令层在开票前调用，也可单独用于界面置灰判断。 */
 export function assertCanNominate(state: GameState, request: NominationRequest): void {
+  if (state.dayState.acceptedNomination) throw new NominationError('a nomination is already accepted');
   const nominator = findPlayer(state, request.nominator);
   if (!nominator) {
     throw new NominationError(`no player occupies seat ${request.nominator}`);

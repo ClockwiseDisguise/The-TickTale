@@ -13,7 +13,7 @@ async function spend(ctx: PluginContext): Promise<void> {
 }
 
 /**
- * 只认本人发出的角色猜测；一局一次，无论目标是不是恶魔都消耗。目标按
+ * 只认本人发出的明确猎手声明；一局一次，无论目标是不是恶魔都消耗。目标按
  * 登记结果判断 —— 被当成恶魔的陌客会挨枪，被当成好人的间谍不会。
  */
 async function shootOnClaim(
@@ -21,17 +21,19 @@ async function shootOnClaim(
   event: PublicClaimEvent,
 ): Promise<void> {
   if (event.player.seat !== ctx.self.seat) return;
-  if (event.claim.type !== 'roleGuess') return;
+  if (event.claim.type !== 'slayer' || !ctx.self.alive) return;
   if (isSpent(ctx)) return;
 
-  const guess = event.claim.guesses[0];
-  if (!guess) return;
+  const seat = event.claim.target;
+  const selected = ctx.players.find(player => player.seat === seat);
+  if (!selected) return;
+  const targetRef = { seat, alive: selected.alive };
 
   await spend(ctx);
   if (impaired(ctx)) return;
-  const target = await ctx.registration.identity(guess.target, 'role');
+  const target = await ctx.registration.identity(targetRef, 'role');
   if (target.team === 'demon') {
-    await ctx.kill(guess.target);
+    await ctx.kill(targetRef);
   }
 }
 

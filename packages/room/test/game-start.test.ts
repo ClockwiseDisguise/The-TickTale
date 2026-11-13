@@ -1,3 +1,4 @@
+import { nominateInRoomForTest } from './day-test-helpers.js';
 import type {
   AccountId, DecisionGateway, DecisionId, PendingDecision, RoleId, RoomId,
 } from '@ticktale/core';
@@ -270,7 +271,7 @@ describe('room preparation and game start', () => {
     await manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'storytellerKill', target: 3 }).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'nominations' }).completed;
-    await expect(manager.dispatch(roomId, bob.accountId, { type: 'nominate', nominee: 2 }).completed).resolves.toEqual({ type: 'nominate', accepted: true });
+    await expect(nominateInRoomForTest(manager, roomId, host.accountId, bob.accountId, 2)).resolves.toMatchObject({ type: 'nominate', ended: false });
     const voteOperation = manager.dispatch(roomId, host.accountId, { type: 'startVote' });
     await voteOperation.accepted;
     await expect.poll(async () => (await manager.getGameSnapshot(roomId, host.accountId)).voting?.order.length).toBe(5);
@@ -309,7 +310,7 @@ describe('room preparation and game start', () => {
     await manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed;
     clock.now += 300_000; manager.tick();
     expect(await manager.getGameSnapshot(roomId, host.accountId)).toMatchObject({ dayStage: 'nominations' });
-    await manager.dispatch(roomId, bob.accountId, { type: 'nominate', nominee: 2 }).completed;
+    await nominateInRoomForTest(manager, roomId, host.accountId, bob.accountId, 2);
     clock.now += 60_000; manager.tick();
     await expect.poll(async () => (await manager.getGameSnapshot(roomId, host.accountId)).voting?.order.length).toBe(5);
     await expect(manager.dispatch(roomId, host.accountId, { type: 'endDay' }).accepted).rejects.toMatchObject({ code: 'decision-pending' });

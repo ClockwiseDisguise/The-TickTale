@@ -77,6 +77,7 @@ export const logViewSchema = z.strictObject({
 }).refine(view => view.head >= view.entries.length, 'log page exceeds its head')
   .refine(view => new Set(view.entries.map(entry => entry.seq)).size === view.entries.length, 'duplicate log sequence');
 export const votingSchema = z.strictObject({
+  threshold: z.number().int().nonnegative().optional(),
   id: z.string().max(200), nominator: seatSchema, nominee: seatSchema,
   order: z.array(seatSchema).max(20), cursor: z.number().int().min(0).max(20), deadline: timestampSchema,
   ballots: z.array(z.strictObject({ seat: seatSchema, raised: z.boolean(), counted: z.boolean().optional() })).max(20),
@@ -89,7 +90,11 @@ export const roleActionSchema = z.strictObject({
   state: z.enum(['queued', 'running', 'completed', 'skipped', 'choosing', 'submitted', 'received']),
   targets: z.array(seatSchema).max(20), roleTargets: z.array(identifierSchema).max(40), results: z.array(z.json()).optional(),
 });
+const declarationSchema = z.strictObject({ actor: seatSchema, ability: z.literal('slayer'), target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) });
 export const gameSchema = z.strictObject({
+  pendingDeclaration: declarationSchema.optional(),
+  declarationResult: declarationSchema.extend({ text: z.string().max(100) }).optional(),
+  executedToday: z.boolean().optional(), dayPreview: z.array(z.string().max(500)).optional(),
   grimoire: grimoireSchema.optional(),
   storytellerControl: z.strictObject({
     mode: z.enum(['human', 'automated']), version: z.number().int().nonnegative(),
@@ -98,11 +103,11 @@ export const gameSchema = z.strictObject({
   id: identifierSchema, lifecycle: z.enum(['starting', 'ready', 'running', 'ended', 'failed']),
   busy: z.boolean(), operation: z.string().max(40).optional(),
   phase: z.enum(['day', 'night']), dayNumber: z.number().int().nonnegative(),
-  dayStage: z.enum(['chat', 'nominations', 'debate', 'vote', 'execution', 'complete']).optional(),
+  dayStage: z.enum(['chat', 'nominations', 'accepting', 'debate', 'vote', 'execution', 'complete']).optional(),
   pendingNomination: z.strictObject({ nominator: seatSchema, nominee: seatSchema }).optional(),
   phaseDeadline: timestampSchema.optional(),
   players: z.array(playerSchema).max(20),
-  self: z.strictObject({ seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
+  self: z.strictObject({ remaining: z.number().int().min(0).max(1).optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
   butlerVote: z.strictObject({ master: seatSchema.nullable(), unlocked: z.boolean() }).optional(),
   actions: z.array(roleActionSchema).default([]),
   logHead: z.number().int().nonnegative(), decisions: z.array(decisionSchema).max(30), voting: votingSchema.nullable(),

@@ -92,7 +92,7 @@ describe('trusted characters own impairment', () => {
     const h = harness('slayer');
     h.players[1]!.role = 'imp';
     const id = await h.afflict();
-    const event = { player: { seat: 1, alive: true }, claim: { type: 'roleGuess' as const, guesses: [{ target: { seat: 2, alive: true }, role: 'imp' }] } };
+    const event = { player: { seat: 1, alive: true }, claim: { type: 'slayer' as const, target: 2, intentId: 'impaired-shot' } };
     await slayer.hooks.onPublicClaim!(h.owner(), event);
     expect(h.owner().state.usesRemaining).toEqual({ slayer: 0 });
     await h.end(id);
