@@ -44,7 +44,7 @@ function serveLogs(entries: LogDto[], head = entries.length) {
 
 it('erases authorized grimoire content on disposal as well as disconnect',()=>{
  const adapter=start(true); const data=live([],true);
- data.game!.grimoire={state:'viewing',id:'grant-one',actorSeat:1,players:[{seat:1,role:'spy',alignment:'evil',alive:true,drunk:false,poisoned:false}]};
+ data.game!.grimoire={state:'viewing',id:'grant-one',actorSeat:1,players:[{seat:1,role:'spy',alignment:'evil',alive:true,drunk:false,poisoned:false,perceivedRole:null,deadVoteAvailable:true}]};
  transport.receive(data); expect(adapter.getSnapshot().grimoire?.players).toHaveLength(1);
  adapter.dispose?.(); expect(adapter.getSnapshot().grimoire).toBeUndefined();
 });

@@ -172,7 +172,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
         const choosing = selection?.kind === 'players'; const eligible = !choosing || selection.eligible.includes(seat.id); const selected = selection?.selected.includes(seat.id);
         const authorized = snapshot.grimoire?.players?.find(item => item.seat === seat.number);
         const secret: SecretSeat | undefined = host ? snapshot.secretSeats.find(item => item.id === seat.id)
-          : authorized ? { id: seat.id, trueFaction: authorized.alignment, drunk: authorized.drunk, poisoned: authorized.poisoned } : undefined;
+          : authorized ? { id: seat.id, trueFaction: authorized.alignment, perceivedRole: seat.perceivedReveal, drunk: authorized.drunk, poisoned: authorized.poisoned } : undefined;
         const role = visibleSeatRole(snapshot, seat);
         const perceivedRole = roleById(snapshot.phase === 'setup' && !snapshot.rolesDealt ? secret?.presetPerceivedRole : secret?.perceivedRole ?? seat.perceivedReveal ?? secret?.presetPerceivedRole);
         const canEditDrunk = host && snapshot.phase === 'setup' && !snapshot.rolesDealt && !!onDrunkRole;

@@ -15,12 +15,18 @@ type Member = { readonly accountId: AccountId; readonly seat: number | null };
 export function createGrimoireAccess(deps: {
   state(): GameState; now(): number; duration(): number; changed(): void;
   pending(id: DecisionId): boolean;
+  perceivedRole(seat: number): string | undefined;
   log(seat: number, event: string): void;
 }) {
   let members: readonly Member[] = [];
   let active: { decisionId: DecisionId; gameId: string; night: number; role: string; incarnation: number | undefined;
     owner: AccountId; seat: number; form: GrimoireForm; parse(answer: unknown): unknown; settle(answer: unknown): void;
     id?: string; mode?: 'live' | 'prepared'; answer?: unknown; prepared?: readonly GrimoireSeat[]; viewing: boolean; deadline?: number } | undefined;
+  function truthfulPlayers(): GrimoireSeat[] {
+    return deps.state().players.map(player => ({ seat: player.seat, role: player.role, alignment: player.alignment,
+      ...statusOf(player), perceivedRole: player.role === 'drunk' ? deps.perceivedRole(player.seat) ?? null : null,
+      deadVoteAvailable: player.votes > 0 }));
+  }
   function end() {
     const previous = active; active = undefined;
     if (!previous) return;
@@ -38,6 +44,7 @@ export function createGrimoireAccess(deps: {
       || !members.some(member => member.accountId === active!.owner && member.seat === active!.seat)) end();
   }
   return {
+    truthfulPlayers,
     syncMembers(next: readonly Member[]) { members = next.map(member => ({ ...member })); validate(); },
     begin(decisionId: DecisionId, seat: number, form: GrimoireForm, parse: (answer: unknown) => unknown, settle: (answer: unknown) => void) {
       end();
@@ -77,8 +84,7 @@ export function createGrimoireAccess(deps: {
       const storyteller = viewer.kind === 'storyteller';
       if (!storyteller && !(viewer.kind === 'player' && viewer.seat === active.seat && account === active.owner)) return;
       const players = active.id && active.viewing && !storyteller ? active.mode === 'prepared' ? structuredClone(active.prepared!)
-        : deps.state().players.map(player => ({ seat: player.seat, role: player.role, alignment: player.alignment,
-          ...statusOf(player) })) : undefined;
+        : truthfulPlayers() : undefined;
       return { state: !active.id ? 'awaiting' : active.viewing ? 'viewing' : 'ready', actorSeat: active.seat,
         ...(active.id ? { id: active.id, deadline: active.deadline } : {}), ...(players ? { players } : {}) };
     },

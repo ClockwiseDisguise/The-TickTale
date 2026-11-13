@@ -91,13 +91,15 @@ export interface GrimoireSeat {
   readonly alive: boolean;
   readonly drunk: boolean;
   readonly poisoned: boolean;
-  readonly deadVoteAvailable?: boolean;
+  readonly perceivedRole: string | null;
+  readonly deadVoteAvailable: boolean;
 }
 export interface GrimoireForm {
   readonly type: 'grimoire';
   readonly editable: boolean;
   readonly players: readonly GrimoireSeat[];
   readonly roles: readonly string[];
+  readonly perceivedRoles: readonly string[];
 }
 export interface ConfirmationForm { readonly type: 'confirmation' }
 export type QuestionForm = PairInformationForm | BluffsForm | RecognitionForm | InformationForm | ConfirmationForm | GrimoireForm;

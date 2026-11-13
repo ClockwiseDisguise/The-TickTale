@@ -3,15 +3,28 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { snapshotSchema, type SnapshotDto } from '@ticktale/protocol';
 import { GameRoom } from '../src/features/game/GameRoom';
-import { GrimoirePreparation, GrimoireControls } from '../src/features/game/GrimoirePanel';
-import { networkSnapshot, room, hostSnapshot } from './fixtures/snapshots';
+import { GrimoirePreparation, GrimoireControls, grimoireTable } from '../src/features/game/GrimoirePanel';
+import { SeatRing } from '../src/features/game/StaticPanels';
+import { networkSnapshot, room, hostSnapshot, playerSnapshot } from './fixtures/snapshots';
 const transport=vi.hoisted(()=>({receive:(_snapshot:SnapshotDto)=>{},status:(_status:'connected'|'disconnected')=>{},request:vi.fn()}));
 vi.mock('../src/shared/network',()=>({Connection:class {constructor(_room:string,receive:typeof transport.receive,status:typeof transport.status){transport.receive=receive;transport.status=status;} request=transport.request;dispose=vi.fn();}}));
 beforeEach(()=>{sessionStorage.clear();vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}});vi.spyOn(window,'scrollTo').mockImplementation(()=>{});Object.defineProperty(HTMLElement.prototype,'scrollIntoView',{configurable:true,value:vi.fn()});transport.request.mockResolvedValue({accepted:true});});
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
+it('renders the authorized Drunk disguise and consumed vote without changing ordinary seats, then clears both',()=>{
+ const snapshot=playerSnapshot({grimoire:{state:'viewing',id:'grant-one',actorSeat:1,players:[{seat:2,role:'drunk',perceivedRole:'washerwoman',alignment:'good',alive:false,drunk:true,poisoned:false,deadVoteAvailable:false}]}});
+ const table=grimoireTable(snapshot);
+ expect(table.seats[1]).toMatchObject({deadVoteUsed:true,perceivedReveal:'Washerwoman'});
+ expect(snapshot.seats[1]).toMatchObject({alive:true,deadVoteUsed:false});
+ const props={selection:null,onChoose(){},onSeat(){},onManage(){},now:0};
+ const {rerender}=render(<SeatRing {...props} snapshot={table}/>);
+ expect(screen.getByLabelText('2号酒鬼认知角色：洗衣妇')).toBeTruthy();
+ expect(screen.queryByRole('button',{name:/设置2号酒鬼/})).toBeNull();
+ rerender(<SeatRing {...props} snapshot={grimoireTable({...snapshot,grimoire:undefined})}/>);
+ expect(screen.queryByLabelText('2号酒鬼认知角色：洗衣妇')).toBeNull();
+});
 function projection(state:'awaiting'|'ready'|'viewing'|undefined):SnapshotDto{
  const {configuration:_,...base}=networkSnapshot();
- return snapshotSchema.parse({...base,room:{...base.room,status:'playing'},roles:[...base.roles,{id:'spy',name:'间谍',icon:'Spy',team:'minion',enabled:true}],game:{id:'spy-game',lifecycle:'running',busy:true,phase:'night',dayNumber:0,players:Array.from({length:7},(_,i)=>({seat:i+1,alive:true})),self:{seat:1,role:'spy',alignment:'evil'},actions:[],decisions:[],logHead:0,voting:null,nominations:[],pendingExecution:null,executionResolved:false,verdict:null,...(state?{grimoire:{state,actorSeat:1,...(state==='awaiting'?{}:{id:'grant-one',deadline:10000}),...(state==='viewing'?{players:Array.from({length:7},(_,i)=>({seat:i+1,role:i===6?'imp':'washerwoman',alignment:i===6?'evil':'good',alive:i!==6,drunk:false,poisoned:i===6}))}:{})}}:{})}});
+ return snapshotSchema.parse({...base,room:{...base.room,status:'playing'},roles:[...base.roles,{id:'spy',name:'间谍',icon:'Spy',team:'minion',enabled:true}],game:{id:'spy-game',lifecycle:'running',busy:true,phase:'night',dayNumber:0,players:Array.from({length:7},(_,i)=>({seat:i+1,alive:true})),self:{seat:1,role:'spy',alignment:'evil'},actions:[],decisions:[],logHead:0,voting:null,nominations:[],pendingExecution:null,executionResolved:false,verdict:null,...(state?{grimoire:{state,actorSeat:1,...(state==='awaiting'?{}:{id:'grant-one',deadline:10000}),...(state==='viewing'?{players:Array.from({length:7},(_,i)=>({seat:i+1,role:i===6?'imp':'washerwoman',alignment:i===6?'evil':'good',alive:i!==6,drunk:false,poisoned:i===6,perceivedRole:null,deadVoteAvailable:i!==6}))}:{})}}:{})}});
 }
 it('opens the readonly left table only after server projection and clears secrets on collapse, revoke and disconnect',async()=>{
  render(<GameRoom room={{...room,viewer:'player',profile:{...room.profile,id:'p1'}}} onLeave={()=>{}} onProfile={()=>{}}/>);
@@ -44,7 +57,7 @@ it('opens the readonly left table only after server projection and clears secret
 it('edits prepared seats with typed controls and preserves the decision draft through revisions',()=>{
  const snapshot=hostSnapshot(); const send=vi.fn();
  const decision:import('@ticktale/protocol').DecisionDto={id:'prepare-spy',kind:'storyteller',type:'grimoire',prompt:'向 4 号展示魔典',actorSeat:4,roleId:'spy',canAnswer:true,candidates:[],min:1,max:1,roles:[],pairs:[],allowNone:false,
-  grimoire:{type:'grimoire',editable:true,roles:['washerwoman','imp'],players:[{seat:1,role:'imp',alignment:'evil',alive:false,drunk:true,poisoned:true}]}};
+  grimoire:{type:'grimoire',editable:true,roles:['washerwoman','imp','drunk'],perceivedRoles:['washerwoman','librarian'],players:[{seat:1,role:'imp',alignment:'evil',alive:false,drunk:true,poisoned:true,perceivedRole:null,deadVoteAvailable:true}]}};
  const {rerender}=render(<GrimoirePreparation decision={decision} snapshot={snapshot} send={send}/>);
  fireEvent.change(screen.getByLabelText('1号角色'),{target:{value:'washerwoman'}});
  fireEvent.change(screen.getByLabelText('1号阵营'),{target:{value:'good'}});
@@ -52,8 +65,11 @@ it('edits prepared seats with typed controls and preserves the decision draft th
  rerender(<GrimoirePreparation decision={{...decision}} snapshot={{...snapshot}} send={send}/>);
  expect((screen.getByLabelText('1号角色') as HTMLSelectElement).value).toBe('washerwoman');
  expect(document.querySelector('textarea')).toBeNull();
+ fireEvent.change(screen.getByLabelText('1号角色'),{target:{value:'drunk'}});
+ fireEvent.change(screen.getByLabelText('1号酒鬼认知角色'),{target:{value:'librarian'}});
+ fireEvent.click(screen.getByLabelText('1号死亡票可用'));
  fireEvent.click(screen.getByRole('button',{name:'确认展示'}));
- expect(send).toHaveBeenCalledWith({type:'answer',actionId:'prepare-spy',answer:{confirmed:true,players:[{seat:1,role:'washerwoman',alignment:'good',alive:true,drunk:false,poisoned:false}]}});
+ expect(send).toHaveBeenCalledWith({type:'answer',actionId:'prepare-spy',answer:{confirmed:true,players:[{seat:1,role:'drunk',alignment:'good',alive:true,drunk:false,poisoned:false,perceivedRole:'librarian',deadVoteAvailable:false}]}});
 });
 it('retains storyteller finish and continue-wait controls after automated approval',()=>{
  const send=vi.fn();render(<GrimoireControls snapshot={hostSnapshot({grimoire:{state:'ready',id:'grant-one',actorSeat:4,deadline:10}})} send={send} now={20}/>);

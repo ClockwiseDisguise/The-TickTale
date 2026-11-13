@@ -117,7 +117,7 @@ describe('trusted characters own impairment', () => {
   });
 
   it('impaired Spy explicitly requests a fake grimoire while keeping truthful player snapshots', async () => {
-    const lie = { confirmed: true, players: [1,2,3,4,5].map(seat => ({ seat, role: 'controller', alignment: 'good', alive: true, drunk: false, poisoned: false })) };
+    const lie = { confirmed: true, players: [1,2,3,4,5].map(seat => ({ seat, role: 'controller', alignment: 'good', alive: true, drunk: false, poisoned: false, perceivedRole: null, deadVoteAvailable: true })) };
     const h = harness('spy', [lie]);
     await h.afflict();
     await spy.hooks.onNight!(h.night());

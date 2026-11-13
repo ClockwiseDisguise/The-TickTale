@@ -1,16 +1,23 @@
-import type { NightContext, IdentityRegistrationEvent, RegisteredIdentity, PluginContext } from '@ticktale/core';
+import type { GrimoireSeat, NightContext, IdentityRegistrationEvent, RegisteredIdentity, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { registerAsRole } from '../ability/register-as-role.js';
+import { drunkDisguiseCandidates } from '../outsiders/drunk.js';
 
 /** The host owns this temporary display. No grimoire is delivered through learn. */
 async function openGrimoire(ctx: NightContext): Promise<void> {
   if (!ctx.self.alive) return;
   const editable = ctx.self.status.drunk || ctx.self.status.poisoned;
-  const players = ctx.players.map(player => ({ seat: player.seat, role: player.role,
-    alignment: player.alignment, alive: player.alive, drunk: player.status.drunk, poisoned: player.status.poisoned }));
+  // The room host replaces these seed rows with its authoritative seat projection
+  // before publishing the preparation question, including perception and votes.
+  const players: GrimoireSeat[] = ctx.players.map(player => ({ seat: player.seat, role: player.role,
+    alignment: player.alignment, alive: player.alive, drunk: player.status.drunk, poisoned: player.status.poisoned,
+    perceivedRole: null, deadVoteAvailable: true }));
   const roles = ctx.scriptRoles.map(role => role.id);
+  // Empty placement yields Drunk's existing supported catalogue; a legitimate
+  // disguise can be outside a custom script and must still be displayable.
+  const perceivedRoles = drunkDisguiseCandidates({ seats: [] });
   await ctx.storyteller.decide({ type: 'freeform', prompt: '向 ' + ctx.self.seat + ' 号展示魔典',
-    form: { type: 'grimoire', editable, players, roles },
+    form: { type: 'grimoire', editable, players, roles, perceivedRoles },
     schema: { parse(value: unknown) {
       const answer = value as { confirmed?: boolean; players?: typeof players } | null;
       if (!answer || answer.confirmed !== true) throw new Error('请确认展示');
@@ -22,8 +29,11 @@ async function openGrimoire(ctx: NightContext): Promise<void> {
       const copy = players.map(player => {
         const row = answer.players!.find(candidate => candidate.seat === player.seat);
         if (!row || !roles.includes(row.role) || !['good','evil'].includes(row.alignment)
-          || ['alive','drunk','poisoned'].some(key => typeof row[key as 'alive'] !== 'boolean')) throw new Error('无效展示座位');
-        return { seat: row.seat, role: row.role, alignment: row.alignment, alive: row.alive, drunk: row.drunk, poisoned: row.poisoned };
+          || ['alive','drunk','poisoned','deadVoteAvailable'].some(key => typeof row[key as 'alive'] !== 'boolean')
+          || (row.role === 'drunk' ? typeof row.perceivedRole !== 'string' || !perceivedRoles.includes(row.perceivedRole)
+            : row.perceivedRole !== null)) throw new Error('无效展示座位');
+        return { seat: row.seat, role: row.role, alignment: row.alignment, alive: row.alive, drunk: row.drunk, poisoned: row.poisoned,
+          perceivedRole: row.perceivedRole, deadVoteAvailable: row.deadVoteAvailable };
       });
       return { confirmed: true as const, players: copy };
     } },

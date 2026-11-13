@@ -22,10 +22,13 @@ export const informationFormSchema = z.discriminatedUnion('shape', [
 ]);
 export const grimoirePlayerSchema = z.strictObject({
   seat: seatSchema, role: identifierSchema, alignment: z.enum(['good', 'evil']), alive: z.boolean(),
-  drunk: z.boolean(), poisoned: z.boolean(), deadVoteAvailable: z.boolean().optional(),
+  drunk: z.boolean(), poisoned: z.boolean(), perceivedRole: identifierSchema.nullable(), deadVoteAvailable: z.boolean(),
 });
 export const grimoireFormSchema = z.strictObject({ type: z.literal('grimoire'), editable: z.boolean(),
-  players: z.array(grimoirePlayerSchema).max(20), roles: z.array(identifierSchema).max(40) });
+  players: z.array(grimoirePlayerSchema).max(20), roles: z.array(identifierSchema).max(40), perceivedRoles: z.array(identifierSchema).max(40) })
+  .refine(form => form.players.every(player => player.role === 'drunk'
+    ? player.perceivedRole !== null && form.perceivedRoles.includes(player.perceivedRole)
+    : player.perceivedRole === null), 'invalid grimoire perception');
 export const grimoireSchema = z.strictObject({ state: z.enum(['awaiting', 'ready', 'viewing']), actorSeat: seatSchema,
   id: identifierSchema.optional(), deadline: timestampSchema.optional(), players: z.array(grimoirePlayerSchema).max(20).optional(),
 }).superRefine((view, ctx) => {

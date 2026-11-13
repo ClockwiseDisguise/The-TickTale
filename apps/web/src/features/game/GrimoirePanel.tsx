@@ -27,9 +27,10 @@ export function GrimoirePreparation({ decision, snapshot, send }: { decision: De
   return <section className="action-card game-stack"><h3>{decision.prompt}</h3>
     <p>{form.editable ? '玩家醉酒或中毒。编辑本次展示副本，确认后内容保持不变。' : '展示当前真实魔典；授权期间同步最新状态。'}</p>
     <div className="game-stack">{players.map(row => <fieldset key={row.seat} className="game-section" disabled={blocked || !form.editable}><legend>{row.seat} 号</legend>
-      <label className="field"><span>角色</span><select aria-label={`${row.seat}号角色`} value={row.role} onChange={event => edit(row.seat, { role: event.target.value })}>{form.roles.map(id => <option key={id} value={id}>{snapshot.roles.find(role => role.id === id)?.name ?? id}</option>)}</select></label>
+      <label className="field"><span>角色</span><select aria-label={`${row.seat}号角色`} value={row.role} onChange={event => edit(row.seat, { role: event.target.value, perceivedRole: event.target.value === 'drunk' ? row.perceivedRole ?? form.perceivedRoles[0] ?? null : null })}>{form.roles.map(id => <option key={id} value={id}>{snapshot.roles.find(role => role.id === id)?.name ?? id}</option>)}</select></label>
+      {row.role === 'drunk' && <label className="field"><span>酒鬼认知角色</span><select aria-label={`${row.seat}号酒鬼认知角色`} value={row.perceivedRole ?? ''} onChange={event => edit(row.seat, { perceivedRole: event.target.value })}><option value="" disabled>请选择镇民角色</option>{form.perceivedRoles.map(id => <option key={id} value={id}>{snapshot.roles.find(role => role.id === id)?.name ?? id}</option>)}</select></label>}
       <label className="field"><span>阵营</span><select aria-label={`${row.seat}号阵营`} value={row.alignment} onChange={event => edit(row.seat, { alignment: event.target.value as 'good' | 'evil' })}><option value="good">善良</option><option value="evil">邪恶</option></select></label>
-      <div className="button-row">{(['alive', 'drunk', 'poisoned'] as const).map(key => <label key={key}><input type="checkbox" aria-label={`${row.seat}号${{alive:'存活',drunk:'醉酒',poisoned:'中毒'}[key]}`} checked={row[key]} onChange={event => edit(row.seat, { [key]: event.target.checked })}/>{{alive:'存活',drunk:'醉酒',poisoned:'中毒'}[key]}</label>)}</div>
+      <div className="button-row">{(['alive', 'drunk', 'poisoned', 'deadVoteAvailable'] as const).map(key => <label key={key}><input type="checkbox" aria-label={`${row.seat}号${{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}`} checked={row[key]} onChange={event => edit(row.seat, { [key]: event.target.checked })}/>{{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}</label>)}</div>
     </fieldset>)}</div>
     <button className="button button--primary" disabled={blocked} onClick={() => send({ type: 'answer', actionId: decision.id, answer: { confirmed: true, ...(form.editable ? { players } : {}) } })}>确认展示</button>
   </section>;
@@ -42,6 +43,7 @@ export function grimoireTable(snapshot: RoomSnapshot): RoomSnapshot {
   return { ...snapshot, seats: snapshot.seats.map(seat => {
     const row = rows.find(player => player.seat === seat.number);
     return row ? { ...seat, alive: row.alive, revealedRole: snapshot.roles.find(role => role.id === row.role)?.icon ?? row.role,
+      perceivedReveal: row.perceivedRole ? snapshot.roles.find(role => role.id === row.perceivedRole)?.icon ?? row.perceivedRole : undefined,
       revealedFaction: row.alignment, deadVoteUsed: !row.alive && row.deadVoteAvailable === false } : seat;
   }) };
 }

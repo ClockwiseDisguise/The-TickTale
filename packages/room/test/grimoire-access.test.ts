@@ -4,20 +4,46 @@ import { createGameSession } from '../src/game-session.js';
 import { spy } from '../../characters/src/minions/spy.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
 const owner = 'p1' as AccountId;
-async function setup(options: { impaired?: boolean; automated?: boolean } = {}) {
+async function setup(options: { impaired?: boolean; automated?: boolean; seatFields?: boolean } = {}) {
  let now=1000; let approvals=0;
  const registry = createTestRegistry(); registry.register(spy);
+ registry.register({id:'drunk',team:'outsider',hooks:{}});
  if (options.impaired) registry.register({ ...spy, hooks: { ...spy.hooks, onFirstNight: async ctx => {
    await ctx.update(draft => { draft.effects.create({target:ctx.self,kind:'poisoned',key:'test-poison'}); });
    await spy.hooks.onFirstNight!(ctx);
  } } });
  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'spy-game' as GameId, registry, random: createTestRandom(), members: [{ accountId: owner, seat: 1 }],
    now:()=>now, decideStoryteller: options.automated ? async () => { approvals++; return {confirmed:true}; } : undefined });
- await game.start({ gameId: 'spy-game' as GameId, script: { roles: ['spy','washerwoman','librarian','investigator','imp'], minPlayers: 5, maxPlayers: 5 }, seats: ['spy','washerwoman','librarian','investigator','imp'].map((role,i)=>({seat:i+1,role})), options: { spectatorVisibility:'public' } });
+ await game.start({ gameId: 'spy-game' as GameId, script: { roles: ['spy','washerwoman','librarian','investigator','imp','drunk'], minPlayers: 5, maxPlayers: 5 }, seats: ['spy','washerwoman','librarian','investigator','imp'].map((role,i)=>({seat:i+1,role})), options: { spectatorVisibility:'public' } });
+ if(options.seatFields){game.state.players[1]!.role='drunk';game.state.players[1]!.alive=false;game.state.players[1]!.votes=0;game.rememberIdentity(2,{role:'monk',alignment:'good'});}
  const night = game.dispatch({type:'enterNight'},{kind:'storyteller'}); void night.catch(()=>{});
  return { game, night, advance:()=>{now+=100000;}, approvals:()=>approvals };
 }
 describe('temporary Spy authorization',()=>{
+ it.each([false,true])('preserves Drunk disguise and consumed death vote in the live/prepared display (prepared=%s)',async impaired=>{
+  const {game,night}=await setup({impaired,seatFields:true});
+  try{
+   await expect.poll(()=>game.pending.length).toBe(1);
+   const decision=game.pending[0]!;
+   const form=(decision.question as {form:import('@ticktale/core').GrimoireForm}).form;
+   expect(form.roles).not.toContain('monk');expect(form.perceivedRoles).toContain('monk');
+   expect(form.players[1]).toMatchObject({role:'drunk',perceivedRole:'monk',alive:false,deadVoteAvailable:false});
+   expect(game.snapshot({kind:'player',seat:1},owner).grimoire?.players).toBeUndefined();
+   const prepared=form.players.map(row=>({...row}));
+   game.answer(decision.id,{confirmed:true,...(impaired?{players:prepared}:{})},true);
+   const id=game.snapshot({kind:'player',seat:1},owner).grimoire!.id!;
+   game.grimoireOperation('open',id,{kind:'player',seat:1},owner);
+   const rows=game.snapshot({kind:'player',seat:1},owner).grimoire!.players!;
+   expect(rows[1]).toMatchObject({role:'drunk',perceivedRole:'monk',deadVoteAvailable:false});
+   expect(Object.keys(rows[1]!).sort()).toEqual(Object.keys(rows[0]!).sort());
+   game.rememberIdentity(2,{role:'washerwoman',alignment:'good'});game.state.players[1]!.votes=1;
+   expect(game.snapshot({kind:'player',seat:1},owner).grimoire!.players![1]).toMatchObject({perceivedRole:impaired?'monk':'washerwoman',deadVoteAvailable:!impaired});
+   game.grimoireOperation('close',id,{kind:'player',seat:1},owner);
+   expect(game.snapshot({kind:'player',seat:1},owner).grimoire?.players).toBeUndefined();
+   game.grimoireOperation('finish',id,{kind:'player',seat:1},owner);await night;
+   expect(game.snapshot({kind:'player',seat:1},owner).grimoire).toBeUndefined();
+  }finally{game.close();}
+ });
  it('discards the active projection when the session closes',async()=>{
   const {game,night}=await setup(); await expect.poll(()=>game.pending.length).toBe(1);
   game.answer(game.pending[0]!.id,{confirmed:true},true);

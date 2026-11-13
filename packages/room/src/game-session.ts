@@ -272,6 +272,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const source = deps.gateway ?? createDecisionGateway();
   const grimoire = createGrimoireAccess({ state: () => engine.state, now, duration: () => times.night * 1000, changed,
     pending: id => source.pending().some(decision => decision.id === id),
+    perceivedRole: seat => knowledge.get(seat)?.role,
     log: (seat, event) => appendLogEntry(engine.state, { source: { actor: 'plugin', seat, roleId: 'spy' },
       visibility: { scope: 'player', seat }, type: 'grimoireDisplay', data: { event } }),
   });
@@ -299,11 +300,12 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const gateway: DecisionGateway = {
     get closed() { return source.closed; },
     open(request) {
-      const result = source.open(request);
-      const decision = source.pending().find(decision => decision.id === request.id);
       const question = request.question as { actorSeat?: number; form?: GrimoireForm };
-      if (decision && question?.form?.type === 'grimoire' && question.actorSeat !== undefined) {
-        grimoire.begin(decision.id, question.actorSeat, question.form, request.parse, answer => source.answer(decision.id, answer));
+      const form = question?.form?.type === 'grimoire' ? { ...question.form, players: grimoire.truthfulPlayers() } : undefined;
+      const result = source.open(form ? { ...request, question: { ...request.question, form } } : request);
+      const decision = source.pending().find(decision => decision.id === request.id);
+      if (decision && form && question.actorSeat !== undefined) {
+        grimoire.begin(decision.id, question.actorSeat, form, request.parse, answer => source.answer(decision.id, answer));
       }
       if (decision) actionState.opened(decision, engine.state.dayNumber + 1);
       observeOpened();
