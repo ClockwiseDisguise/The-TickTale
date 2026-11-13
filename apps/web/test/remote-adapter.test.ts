@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { DecisionsPanel } from '../src/features/game/GamePanels';
 import type { DecisionDto, LogDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../src/shared/types';
 import { setup, networkSnapshot } from './fixtures/snapshots';
@@ -12,6 +15,7 @@ vi.mock('../src/shared/network', () => ({ Connection: class {
   dispose = transport.dispose;
 } }));
 import { createRemoteAdapter } from '../src/features/game/remoteAdapter';
+afterEach(cleanup);
 
 const room: RoomEntry = { id:'remote-room',title:'真实房间',viewer:'storyteller',mode:'created',profile:{id:'host',username:'host',displayName:'说书人',email:'',createdAt:1} };
 const roles = ['washerwoman','librarian','investigator','poisoner','imp'].map(id=>({id,name:id,icon:id[0]!.toUpperCase()+id.slice(1),team:id==='imp'?'demon':id==='poisoner'?'minion':'townsfolk',enabled:true}));
@@ -37,6 +41,59 @@ function serveLogs(entries: LogDto[], head = entries.length) {
     return Promise.resolve({ entries: entries.slice(afterOffset), head, hasMore: false });
   });
 }
+
+it('routes nested Ravenkeeper choice and storyteller information past the running demon summary', async()=>{
+ const adapter=start();const data=live([{id:'raven-choice',kind:'choose',ownerSeat:1,actorSeat:1,roleId:'ravenkeeper',type:'choosePlayer',min:1,max:1,candidates:[2,3],pairs:[],roles:[]}]);
+ data.game!.actions=[{id:'demon-running',night:1,actorSeat:5,roleId:'imp',state:'running',targets:[1],roleTargets:[]},{id:'raven-nested',night:1,actorSeat:1,roleId:'ravenkeeper',state:'choosing',targets:[],roleTargets:[]}];
+ transport.receive(data);
+ const props={room,snapshot:adapter.getSnapshot(),send:(command:Parameters<typeof adapter.dispatch>[0])=>{void adapter.dispatch(command);return true;},begin:(request:{complete:(ids:string[])=>void})=>request.complete(['3']),now:0,confirm:()=>{}};
+ const view=render(createElement(DecisionsPanel,props));
+ expect(screen.getByText('夜晚行动队列')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'选择一名玩家'}));fireEvent.click(screen.getByRole('button',{name:'提交选择'}));
+ await vi.waitFor(()=>expect(transport.request).toHaveBeenLastCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'raven-choice',answer:[3]}}));
+ await vi.waitFor(()=>expect(adapter.getSnapshot().network.busy).toBe(false));
+ const value={type:'playerRole',player:{seat:3,alive:false},role:'investigator'};
+ const next=live([{id:'raven-info',actorSeat:1,roleId:'ravenkeeper',type:'information',information:{type:'information',shape:'role',field:'role',editable:false,roles:['investigator'],targets:[3],value}}]);
+ next.game!.actions=[data.game!.actions[0]!,{...data.game!.actions[1]!,state:'submitted',targets:[3]}];
+ act(()=>transport.receive(next));view.rerender(createElement(DecisionsPanel,{...props,snapshot:adapter.getSnapshot()}));
+ fireEvent.click(screen.getByRole('button',{name:'发送信息'}));
+ await vi.waitFor(()=>expect(transport.request).toHaveBeenLastCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'raven-info',answer:value}}));
+});
+
+it('reconciles pair drafts on same-ID role and player changes and revoked permission',()=>{
+ const adapter=start();transport.receive(live([{}]));
+ adapter.dispatch({type:'selectInformation',actionId:'d1',key:'player1',id:'2'});
+ adapter.dispatch({type:'selectInformation',actionId:'d1',key:'player2',id:'4'});
+ adapter.dispatch({type:'selectInformation',actionId:'d1',key:'role',id:'Librarian'});
+ transport.receive(live([{pairs:[{first:2,second:4,roles:['investigator']}]}]));
+ expect(action(adapter).informationChoice).toMatchObject({players:['2','4'],roleId:null,ready:false});
+ expect(action(adapter).draftNotice).toMatch(/可选范围已更新/);
+ render(createElement(DecisionsPanel,{room,snapshot:adapter.getSnapshot(),send:()=>true,begin:()=>{},now:0,confirm:()=>{}}));
+ expect(screen.getByRole('status').textContent).toMatch(/可选范围已更新/);
+ expect(action(adapter).informationChoice!.eligiblePlayers[0]).toContain('2');
+ adapter.dispatch({type:'selectInformation',actionId:'d1',key:'role',id:'Investigator'});
+ transport.receive(live([{pairs:[{first:2,second:3,roles:['investigator']}]}]));
+ expect(action(adapter).informationChoice).toMatchObject({players:['2',null],roleId:'Investigator',ready:false});
+ adapter.dispatch({type:'selectInformation',actionId:'d1',key:'player2',id:'3'});
+ expect(action(adapter).informationChoice!.ready).toBe(true);
+ transport.receive(live([{canAnswer:false,pairs:[{first:2,second:3,roles:['investigator']}]}]));
+ transport.receive(live([{canAnswer:true,pairs:[{first:2,second:3,roles:['investigator']}]}]));
+ expect(action(adapter).informationChoice).toMatchObject({players:[null,null],roleId:null,ready:false});
+});
+
+it('returns an invalid same-ID bluff preview to selection while preserving valid picks',()=>{
+ const adapter=start();const data=live([{type:'bluffs',roles:['chef','empath','fortune-teller'],min:3,max:3,pairs:[]}]);transport.receive(data);
+ adapter.dispatch({type:'submitAction',actionId:'d1',roleIds:['Chef','Empath','Fortuneteller']});expect(action(adapter).stage).toBe('decision');
+ const changed=live([{type:'bluffs',roles:['chef','empath','monk'],min:3,max:3,pairs:[]}]);transport.receive(changed);
+ expect(action(adapter)).toMatchObject({stage:'choose',roleTargets:['Chef','Empath'],draftNotice:expect.stringMatching(/可选范围已更新/)});
+ const props={room,snapshot:adapter.getSnapshot(),send:(command:Parameters<typeof adapter.dispatch>[0])=>{void adapter.dispatch(command);return true;},begin:(request:{complete:(ids:string[])=>void})=>request.complete(['Chef','Empath','Monk']),now:0,confirm:()=>{}};
+ render(createElement(DecisionsPanel,props));expect(screen.getByRole('status').textContent).toMatch(/可选范围已更新/);
+ const picker=screen.getByRole('button',{name:'厨师、共情者'});
+ expect(screen.queryByRole('button',{name:'发送信息'})).toBeNull();
+ fireEvent.click(picker);fireEvent.click(screen.getByRole('button',{name:'确认选择'}));expect(action(adapter).stage).toBe('decision');
+ transport.receive(live([{type:'bluffs',canAnswer:false,roles:['chef','empath','monk'],min:3,max:3,pairs:[]}]));
+ transport.receive(changed);expect(action(adapter)).toMatchObject({stage:'choose',roleTargets:[]});
+});
 
 it('recovers server history on a fresh adapter and excludes other replay learns from my receipts', async () => {
   const adapter = start(true); const data = live([], true);

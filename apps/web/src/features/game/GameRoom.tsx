@@ -83,7 +83,7 @@ function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemove
   function send(command: Command, message?: string) { try {
     if (!localCommands.has(command.type) && (remoteWriteBlocked(snapshot) || pendingWrite.current)) throw new Error('请等待服务器连接或上一项操作完成。');
     setCommandError('');
-    const active = isStoryteller(snapshot) ? snapshot.queue.find(item => ['active', 'delegated'].includes(item.status)) : snapshot.myAction;
+    const active = isStoryteller(snapshot) ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : snapshot.myAction;
     const bounded = { ...command, ...(['selectInformation', 'submitAction', 'resolve'].includes(command.type) ? { actionId: command.actionId ?? active?.id } : {}), ...(['vote'].includes(command.type) ? { voterId: command.voterId ?? (snapshot.selfSeatId), voteTargetId: command.voteTargetId ?? snapshot.nomination?.targetId } : {}) };
     const result = adapter.dispatch(bounded);
     if (result && typeof result.then === 'function') {

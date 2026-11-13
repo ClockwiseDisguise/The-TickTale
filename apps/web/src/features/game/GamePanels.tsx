@@ -130,7 +130,7 @@ export function DeclarationPanel({ snapshot, send }: PanelProps) {
 export function DecisionsPanel(props: PanelProps & { confirm: AskConfirm }) {
   const { snapshot, send, begin, now, confirm } = props;
   if (!isStoryteller(snapshot)) return null;
-  const action = snapshot.queue.find(item => ['active', 'delegated'].includes(item.status));
+  const action = snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status));
   return <div className="game-panel-body game-stack">
     {snapshot.phase === 'setup' && (action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /> : snapshot.rolesDealt ? <FirstNightControl snapshot={snapshot} send={send} /> : <EmptyState title="暂无待决策行动" description="分发角色并进入首夜后，行动队列和决策卡片会出现在这里。" icon={<Moon size={30} />} />)}
     {snapshot.phase === 'night' && <><NightQueue snapshot={snapshot} />{action ? <><ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /></> : <section className="dawn-review"><Sun size={30} /><h3>黎明结算</h3><p>夜晚队列已完成。审核死亡、复活与状态变化后，迎接白天。</p><LogList logs={snapshot.logs.filter(log => log.phase === `第 ${snapshot.round} 夜` && ['死亡', '复活', '裁定', '状态'].includes(log.type))} /><button className="button button--primary button--wide" disabled={remoteWriteBlocked(snapshot)} onClick={() => confirm('确认黎明结算', '公开本夜死亡与复活结果，并进入白天。', () => send({ type: 'dawn' }))}>确认结算，进入白天</button></section>}</>}

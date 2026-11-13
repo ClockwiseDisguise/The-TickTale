@@ -35,6 +35,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   let connection: Connection | undefined;
   const submitted = new Set<string>();
   const listeners = new Set<() => void>();
+  const draftNotices: Record<string, string> = {};
   const drafts: Drafts = { information: {}, bluffs: {} };
 
   // 日志按送达位置增量拉取：缓存始终按 seq 升序，offset 是已消费的送达下标。
@@ -104,10 +105,10 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     const minions = refSeats(reference.minions);
     const demon = String(asRecord(reference.demon).seat ?? '');
     return {
-      decision, trigger: decision.prompt, id: decision.id, actorId: actorSeat === undefined ? '' : String(actorSeat), roleId: recognition ? reference.audience === 'minions' ? '__minions' : '__demon' : bluffs ? '__bluffs' : role,
+      decision, draftNotice: draftNotices[decision.id], trigger: decision.prompt, id: decision.id, actorId: actorSeat === undefined ? '' : String(actorSeat), roleId: recognition ? reference.audience === 'minions' ? '__minions' : '__demon' : bluffs ? '__bluffs' : role,
       ...(recognition ? { recognition: { recipientIds: reference.audience === 'minions' ? minions : [demon], playerIds: [demon, ...minions], text: decision.prompt } } : {}),
       mode: bluffs ? 'M7' : decision.type === 'pairInformation' ? 'M1' : 'M3',
-      stage: bluffs ? selectedBluffs ? 'decision' : 'choose' : ['pairInformation', 'information', 'confirmation', 'registerPlayer'].includes(decision.type) ? 'decision' : 'choose',
+      stage: bluffs ? selectedBluffs?.length === decision.max ? 'decision' : 'choose' : ['pairInformation', 'information', 'confirmation', 'registerPlayer'].includes(decision.type) ? 'decision' : 'choose',
       status: decision.delegated ? 'delegated' : 'active', deadline: decision.deadline, canAnswer: decision.canAnswer && !submitted.has(decision.id),
       targets: [], roleTargets: selectedBluffs?.map(uiRole) ?? [],
       targetCount: decision.type === 'choosePlayer' ? decision.max : 0,
@@ -504,6 +505,36 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     logRetry = setTimeout(() => { logRetry = undefined; pullLogs(); }, logBackoff);
   }
 
+  /** Keep still-authorized picks, including incomplete bluff drafts, for the same decision. */
+  function reconcileDrafts(decisions: readonly DecisionDto[]) {
+    const ids = new Set(decisions.map(decision => decision.id));
+    for (const id of Object.keys(draftNotices)) if (!ids.has(id)) delete draftNotices[id];
+    for (const decision of decisions) {
+      const draft = drafts.information[decision.id];
+      if (draft) {
+        const before = JSON.stringify(draft);
+        if (!decision.canAnswer || decision.type !== 'pairInformation') {
+          drafts.information[decision.id] = emptyInformation();
+        } else {
+          const pairs = decision.pairs.map(pair => ({ players: [String(pair.first), String(pair.second)], roles: pair.roles.map(uiRole) }));
+          draft.players = draft.players.map(id => id && pairs.some(pair => pair.players.includes(id)) ? id : null) as InformationDraft['players'];
+          if (!pairs.some(pair => draft.players.every(id => id === null || pair.players.includes(id)))) draft.players[1] = null;
+          if (draft.roleId && !pairs.some(pair => pair.roles.includes(draft.roleId!) && draft.players.every(id => id === null || pair.players.includes(id)))) draft.roleId = null;
+          if (!decision.allowNone) draft.none = false;
+        }
+        if (before !== JSON.stringify(drafts.information[decision.id])) draftNotices[decision.id] = '可选范围已更新，已清除失效的选择。';
+      }
+      const bluffs = drafts.bluffs[decision.id];
+      if (bluffs) {
+        const valid = decision.canAnswer && decision.type === 'bluffs' ? bluffs.filter(role => decision.roles.includes(role)).slice(0, decision.max) : [];
+        if (valid.length !== bluffs.length) {
+          drafts.bluffs[decision.id] = valid;
+          draftNotices[decision.id] = '可选范围已更新，已清除失效的选择。';
+        }
+      }
+    }
+  }
+
   function receiveSnapshot(next: SnapshotDto) {
     if (disposed) return;
     if (!next.game && next.room.storytellerId === room.profile.id) {
@@ -525,6 +556,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     const ids = new Set(next.game?.decisions.map(decision => decision.id) ?? []);
     for (const id of Object.keys(drafts.information)) if (!ids.has(id)) delete drafts.information[id];
     for (const id of Object.keys(drafts.bluffs)) if (!ids.has(id)) delete drafts.bluffs[id];
+    reconcileDrafts(next.game?.decisions ?? []);
     publish();
     pullLogs();
   }

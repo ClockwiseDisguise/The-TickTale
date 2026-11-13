@@ -22,6 +22,7 @@ export function PairInformationAction({ action, snapshot, host, begin, send }: {
     });
   };
   return <section className="action-card pair-information-action">
+    {action.draftNotice && <p role="status">{action.draftNotice}</p>}
     {(host || snapshot.myRole?.roleId !== action.roleId) && <div className="section-heading"><h3>{role?.name}{host && ` · ${actor ? `${actor.number}号 · ` : ''}${actor?.name ?? '玩家'}`}</h3></div>}
     {host && action.stage === 'decision' ? <>
       <p className="ability-description">{role?.text}</p>
