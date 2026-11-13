@@ -1,4 +1,4 @@
-import type { PlayerRef } from '../../perception/player-ref.js';
+import type { PlayerRef } from '../../domain/player-ref.js';
 import type { DeathIntent } from '../death-intent.js';
 import type { DeathOutcome, PreventedDeath } from '../death-outcome.js';
 

@@ -14,8 +14,8 @@ export const UNLIMITED_VOTES = 99999;
 /**
  * 一个座位的完整记录，里面写的是真的，只有服务端能看到。
  *
- * 真实角色和真实阵营只存在这里：插件拿到的只是不带真相的 `PlayerRef`，
- * 玩家看到的内容是按人分别投影出来的。所以这两个字段千万别从契约层漏出去。
+ * 可信插件经 `ctx.self` / `ctx.players` 读取真实角色、阵营与状态；
+ * 玩家只收到按查看者裁剪的投影，不能把内部快照直接送到客户端。
  *
  * 座位号就是这个玩家整局的身份 —— 唯一、开局定死、永不重排
  * （ProjectStructure.md §15 约束 9）。局中换人只是房间层把账号和座位
@@ -60,11 +60,9 @@ export interface Player {
   votes: number;
 
   /**
-   * 身上现在挂着几层"病"（醉酒 / 中毒，Architecture.md §7）。
-   *
-   * 这里只存"层"，到底算醉酒还是中毒，用 `hasMalady` / `statusOf` 推出来。
-   * 能力要查状态，走的是被查玩家自己的插件（hooks.onStatusQuery），
-   * 绝不会直接翻这条记录。
+   * 真实状态效果、能力 incarnation 与兼容的旧病层（Architecture.md §7）。
+   * `statusOf` 推导实际醉毒；暂停与结束的效果不贡献状态。
+   * 插件可直接读真实状态，登记查询另走 `onStatusRegistration`。
    */
   status: StatusState;
 }

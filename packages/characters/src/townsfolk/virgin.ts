@@ -4,6 +4,7 @@ import type {
   PluginContext,
 } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
+import { impaired } from '../ability/ability.js';
 
 const ABILITY = 'virgin';
 
@@ -11,11 +12,8 @@ function isSpent(ctx: PluginContext): boolean {
   return (ctx.state.usesRemaining?.[ABILITY] ?? 1) <= 0;
 }
 
-function spend(ctx: PluginContext): void {
-  ctx.state.usesRemaining = {
-    ...ctx.state.usesRemaining,
-    [ABILITY]: 0,
-  };
+async function spend(ctx: PluginContext): Promise<void> {
+  await ctx.update(draft => { draft.state.usesRemaining = { ...draft.state.usesRemaining, [ABILITY]: 0 }; });
 }
 
 /**
@@ -32,8 +30,9 @@ async function executeTownsfolkNominator(
 ): Promise<NominationResponse | void> {
   if (event.nominee.seat !== ctx.self.seat || isSpent(ctx)) return;
 
-  spend(ctx);
-  const nominator = await ctx.query.perceive(event.nominator, 'role');
+  await spend(ctx);
+  if (impaired(ctx)) return;
+  const nominator = await ctx.registration.identity(event.nominator, 'role');
   if (nominator.team === 'townsfolk') {
     return { immediateExecution: event.nominator };
   }

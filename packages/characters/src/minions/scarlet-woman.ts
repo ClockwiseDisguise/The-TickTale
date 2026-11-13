@@ -1,6 +1,7 @@
 import type { DeathEvent, PlayerRef, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { countLivingPlayers } from '../living-players.js';
+import { countLivingPlayers } from '../ability/living-players.js';
+import { impaired } from '../ability/ability.js';
 
 /**
  * 恶魔死前至少五名玩家存活，等价于恶魔死后至少还有四名 —— 死者不计入，
@@ -8,8 +9,8 @@ import { countLivingPlayers } from '../living-players.js';
  */
 const MIN_SURVIVORS_AFTER_DEMON_DEATH = 4;
 
-async function enoughSurvivors(ctx: PluginContext): Promise<boolean> {
-  return (await countLivingPlayers(ctx)) >= MIN_SURVIVORS_AFTER_DEMON_DEATH;
+function enoughSurvivors(ctx: PluginContext): boolean {
+  return countLivingPlayers(ctx) >= MIN_SURVIVORS_AFTER_DEMON_DEATH;
 }
 
 /**
@@ -17,18 +18,18 @@ async function enoughSurvivors(ctx: PluginContext): Promise<boolean> {
  * 且自己没有醉/毒。
  *
  * 小恶魔自杀时由它先问一遍：技能有效时接任是确定的，不能让说书人改挑别的
- * 爪牙。这里查的是第三方真相通道；红唇女郎自己的钩子不查自己，它的失效由
- * 状态修饰层静默吞掉（Architecture.md §7）。
+ * 爪牙。这里从可信玩家快照读取真相与状态；红唇女郎自己的钩子也显式检查
+ * 醉毒与模拟模式（Architecture.md §7）。
  */
-export async function canInheritDemon(
+export function canInheritDemon(
   ctx: PluginContext,
   candidate: PlayerRef,
   dead: PlayerRef,
-): Promise<boolean> {
+): boolean {
   if (!candidate.alive) return false;
-  const truth = await ctx.query.truePerceive(dead);
-  if (truth.team !== 'demon' || !(await enoughSurvivors(ctx))) return false;
-  const status = await ctx.query.trueStatus(candidate);
+  const truth = ctx.players.find(player => player.seat === dead.seat);
+  if (truth?.team !== 'demon' || !enoughSurvivors(ctx)) return false;
+  const status = ctx.players.find(player => player.seat === candidate.seat)!.status;
   return !status.drunk && !status.poisoned;
 }
 
@@ -39,10 +40,10 @@ async function inheritDemon(
   ctx: PluginContext,
   event: DeathEvent,
 ): Promise<void> {
-  if (!ctx.self.alive) return;
+  if (!ctx.self.alive || impaired(ctx)) return;
 
-  const dead = await ctx.query.truePerceive(event.player);
-  if (dead.team !== 'demon' || !(await enoughSurvivors(ctx))) return;
+  const dead = ctx.players.find(player => player.seat === event.player.seat);
+  if (dead?.team !== 'demon' || !enoughSurvivors(ctx)) return;
 
   await ctx.changeRole(ctx.self, dead.role);
 }

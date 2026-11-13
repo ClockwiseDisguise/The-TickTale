@@ -1,3 +1,5 @@
+import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
+import { memorySnapshot, memoryUpdate } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import type { NightContext, PlayerRef, PluginContext, VoteDraft } from '@ticktale/core';
 import { butler } from '../src/index.js';
@@ -18,15 +20,18 @@ function makeNightHarness(answerSeat: number): NightHarness {
   ];
 
   const ctx = {
-    self: {
+    ability: fixtureAbility('butler'),
+    self: fixturePlayer({
+      status: { alive: true, drunk: false, poisoned: false },
       seat: 1,
       alive: true,
       role: 'butler',
       team: 'outsider',
       alignment: 'good',
-    },
-    players,
-    state,
+    }),
+    players: players.map(player => fixturePlayer(player)),
+    get state() { return memorySnapshot(state); },
+    update: memoryUpdate(state),
     choose: {
       player: async (request: {
         readonly prompt: string;
@@ -48,14 +53,17 @@ function makeSettlementContext(
   alignment: 'good' | 'evil' = 'good',
 ): PluginContext {
   return {
-    self: {
+    ability: fixtureAbility('butler'),
+    self: fixturePlayer({
+      status: { alive: true, drunk: false, poisoned: false },
       seat: 1,
       alive: true,
       role: 'butler',
       team: 'outsider',
       alignment,
-    },
-    state,
+    }),
+    get state() { return memorySnapshot(state); },
+    update: memoryUpdate(state),
   } as unknown as PluginContext;
 }
 
@@ -99,7 +107,7 @@ describe('管家', () => {
     await butler.hooks.onFirstNight!(first.ctx);
 
     const second = makeNightHarness(3);
-    second.state.butler = first.state.butler;
+    await second.ctx.update(draft => { draft.state.butler = first.state.butler; });
     await butler.hooks.onNight!(second.ctx);
 
     expect(second.state.butler).toEqual({ master: { seat: 3, alive: false } });

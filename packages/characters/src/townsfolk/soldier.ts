@@ -1,3 +1,4 @@
+import { impaired } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 
 /**
@@ -13,6 +14,7 @@ export const soldier = defineCharacter('soldier', '士兵', {
   hooks: {
     passive: {
       deathImmunity: (ctx, intent) =>
+        !impaired(ctx) &&
         intent.target.seat === ctx.self.seat &&
         intent.tags.includes('demon-ability'),
     },

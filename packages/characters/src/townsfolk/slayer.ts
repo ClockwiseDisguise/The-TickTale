@@ -1,5 +1,6 @@
 import type { PluginContext, PublicClaimEvent } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
+import { impaired } from '../ability/ability.js';
 
 const ABILITY = 'slayer';
 
@@ -7,11 +8,8 @@ function isSpent(ctx: PluginContext): boolean {
   return (ctx.state.usesRemaining?.[ABILITY] ?? 1) <= 0;
 }
 
-function spend(ctx: PluginContext): void {
-  ctx.state.usesRemaining = {
-    ...ctx.state.usesRemaining,
-    [ABILITY]: 0,
-  };
+async function spend(ctx: PluginContext): Promise<void> {
+  await ctx.update(draft => { draft.state.usesRemaining = { ...draft.state.usesRemaining, [ABILITY]: 0 }; });
 }
 
 /**
@@ -29,8 +27,9 @@ async function shootOnClaim(
   const guess = event.claim.guesses[0];
   if (!guess) return;
 
-  spend(ctx);
-  const target = await ctx.query.perceive(guess.target, 'role');
+  await spend(ctx);
+  if (impaired(ctx)) return;
+  const target = await ctx.registration.identity(guess.target, 'role');
   if (target.team === 'demon') {
     await ctx.kill(guess.target);
   }

@@ -5,7 +5,7 @@ import type { Phase } from '../src/domain/phase.js';
 import type { GameState } from '../src/domain/game-state.js';
 import { UNLIMITED_VOTES } from '../src/domain/player.js';
 import type { Player } from '../src/domain/player.js';
-import type { PlayerRef } from '../src/perception/player-ref.js';
+import type { PlayerRef } from '../src/domain/player-ref.js';
 
 function player(seat: number, overrides: Partial<Player> = {}): Player {
   return {
@@ -14,7 +14,7 @@ function player(seat: number, overrides: Partial<Player> = {}): Player {
     alignment: 'good',
     alive: true,
     votes: UNLIMITED_VOTES,
-    status: { layers: [] },
+    status: { effects: [] },
     ...overrides,
   };
 }

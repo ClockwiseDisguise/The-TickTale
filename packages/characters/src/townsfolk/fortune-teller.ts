@@ -1,3 +1,4 @@
+import { learnInformation, playerRef } from '../ability/ability.js';
 import type {
   LearnQuery,
   NightContext,
@@ -34,15 +35,15 @@ function fortuneTellerRecord(ctx: PluginContext): FortuneTellerRecord | undefine
  * 不会凭空造出一个真实的干扰项。
  */
 async function ensureRedHerring(ctx: PluginContext): Promise<void> {
-  if (fortuneTellerRecord(ctx) || ctx.self.role !== 'fortuneteller') {
+  if (fortuneTellerRecord(ctx) || ctx.ability.mode === 'simulated') {
     return;
   }
 
   const candidates: PlayerRef[] = [];
   for (const player of ctx.players) {
     if (!player.alive) continue;
-    const truth = await ctx.query.truePerceive(player);
-    if (truth.alignment === 'good') candidates.push(player);
+    const truth = player;
+    if (truth.alignment === 'good') candidates.push(playerRef(player));
   }
   if (candidates.length === 0) return;
 
@@ -56,7 +57,7 @@ async function ensureRedHerring(ctx: PluginContext): Promise<void> {
     throw new Error('占卜师：说书人没有选出干扰项');
   }
 
-  ctx.state.fortuneTeller = { redHerringSeat: picked.seat } satisfies FortuneTellerRecord;
+  await ctx.update(draft => { draft.state.fortuneTeller = { redHerringSeat: picked.seat } satisfies FortuneTellerRecord; });
   await ctx.log(
     { type: FORTUNE_TELLER_RED_HERRING_LOG_TYPE, seat: picked.seat },
     'storyteller',
@@ -72,7 +73,7 @@ async function divine(ctx: NightContext): Promise<void> {
 
   const picked = await ctx.choose.players({
     prompt: '占卜师：选择两名玩家，你会得知他们之中是否有恶魔',
-    candidates: ctx.players,
+    candidates: ctx.players.map(playerRef),
     count: 2,
   });
   const [first, second] = picked;
@@ -87,14 +88,14 @@ async function divine(ctx: NightContext): Promise<void> {
       yes = true;
       break;
     }
-    const seen = await ctx.query.perceive(player, 'role');
+    const seen = await ctx.registration.identity(player, 'role');
     if (seen.team === 'demon') {
       yes = true;
       break;
     }
   }
 
-  await ctx.learn({ type: 'demonAmongTwo', players: [first, second], yes });
+  await learnInformation(ctx, { type: 'demonAmongTwo', players: [first, second], yes });
 }
 
 /** 占卜师：每夜选两名玩家，得知他们之中是否有恶魔；始终有一名善良干扰项。 */

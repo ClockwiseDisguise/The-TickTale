@@ -1,3 +1,4 @@
+import { trustedContextFields } from './trusted-context-fields.js';
 import { describe, expect, it } from 'vitest';
 import type { AbilityRef } from '../src/death/death-intent.js';
 import type { DeathResolver } from '../src/death/death-resolver.js';
@@ -10,7 +11,6 @@ import type { ContextFactory, ContextOptions } from '../src/engine/context.js';
 import { createGameLoop, GameLoopError } from '../src/engine/game-loop.js';
 import { PhaseTransitionError } from '../src/engine/phase-machine.js';
 import type { NightControl } from '../src/night/night-control.js';
-import type { QueryContext } from '../src/perception/query-context.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import type { CharacterHooks } from '../src/plugin/hooks.js';
 import type { ChooseContext, PluginContext } from '../src/plugin/plugin-context.js';
@@ -55,22 +55,10 @@ function makeLoop(state: GameState, plugins: readonly CharacterPlugin[]): LoopHa
       throw new Error(`no player occupies seat ${player.seat}`);
     }
     return {
-      self: {
-        seat: current.seat,
-        alive: current.alive,
-        role: player.role,
-        team: registry.get(player.role)?.team ?? 'townsfolk',
-        alignment: current.alignment,
-      },
-      players: state.players.map((present) => ({
-        seat: present.seat,
-        alive: present.alive,
-      })),
-      query: {} as QueryContext,
+      ...trustedContextFields(state, player, {}, registry),
       storyteller: {} as Storyteller,
       random: {} as RandomSource,
       choose: {} as ChooseContext,
-      state: {},
       setup: { choices: {} },
       tell: async () => {},
       night: {} as NightControl,
@@ -85,11 +73,6 @@ function makeLoop(state: GameState, plugins: readonly CharacterPlugin[]): LoopHa
         }),
       revive: async () => {},
       changeRole: async () => {},
-      applyMalady: async () => {
-        throw new Error('applyMalady is not wired in the game loop test kit');
-      },
-      releaseMalady: async () => {},
-      purify: async () => {},
     };
   };
 

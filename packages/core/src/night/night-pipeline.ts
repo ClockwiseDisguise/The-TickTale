@@ -3,7 +3,7 @@ import { findPlayer } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import type { RoleId } from '../domain/role.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
-import { applyStatusModifiers } from '../status/apply-status-modifiers.js';
+import { abilityIdentityFor } from '../status/effect-runtime.js';
 import type { NightContext } from './night-context.js';
 import type { NightControl } from './night-control.js';
 import type { NightScheduler } from './night-scheduler.js';
@@ -13,7 +13,7 @@ import { createNightScheduler } from './night-scheduler.js';
  * 宿主交给"上下文构建器"的东西：一条调度项对应一份。
  *
  * 构建器拿它做出动作跑起来时用的 `NightContext`。至于完整的 PluginContext
- * （choose / query / storyteller ……），那是引擎自己拼的，所以调度器和管线
+ * （choose / registration / storyteller ……），那是引擎自己拼的，所以调度器和管线
  * 都不需要认识具体上下文长什么样。
  */
 export interface NightContextRequest {
@@ -36,8 +36,8 @@ export interface NightContextRequest {
 /**
  * 建出"一条调度项跑起来时用的上下文"。
  *
- * 只负责拼装；状态修饰层（Architecture.md §7）由 `runNight` 在把上下文
- * 交给动作之前统一套上 —— 构建器不必也不应自己包装，免得套两层。
+ * 只负责拼装。所有动作始终拿到真实上下文，由可信角色插件自行判断能力是否
+ * 生效；`onNightResolve` 在夜醒之后重新构建上下文。
  */
 export type NightContextBuilder = (
   request: NightContextRequest,
@@ -61,9 +61,8 @@ export interface NightPipelineDeps {
  * 还能通过 `ctx.night` 插队或删条目，表会实时跟着变。
  * 表跑空、调度也关了，这个函数就结束。
  *
- * 排期钩子刻意不套状态修饰层：它回答"谁本夜该被唤醒"而不是能力效果。
- * 酒鬼即使永久醉酒，也要每夜按伪装角色被排进表；补插出来的行动本身仍以
- * 排期者身份、照常套状态层运行（Architecture.md §4 / §7）。
+ * 排期钩子回答"谁本夜该被唤醒"。酒鬼即使永久醉酒，也要每夜按伪装角色
+ * 被排进表；补插出来的行动本身仍以排期者身份运行，由角色明确选择模拟模式。
  *
  * 插件抛错会直接抛给调用方；调用方也会顺手把表封上，免得有人攥着遥控器
  * 留到明天。
@@ -72,8 +71,9 @@ export interface NightPipelineDeps {
  * 除外），管线拿到什么跑什么。这里仍要每次现读玩家记录，因为建上下文用的
  * 是当下的真实记录，而死活与角色都可能在夜里变过。
  *
- * 醉酒/中毒的拥有者照跑不误（Architecture.md §4）——他们照常做选择，只是
- * 拿到被状态修饰层替换过的上下文；半夜结算死亡是死亡管道的事（见 §6）。
+ * 角色的夜醒与结算独立：`suppressWake` 只跳过夜醒，结算仍占原时段。
+ * 结算在夜醒之后现读角色与生死，再重建真实上下文。半夜结算死亡由死亡管道
+ * 负责。
  */
 export async function runNight(
   state: GameState,
@@ -85,7 +85,7 @@ export async function runNight(
 
   /**
    * 排期钩子在动作开跑前把本夜的补插动作放进表里。视图只给身份、玩家表、
-   * 插件状态与夜序，不提供能力动词；这也是它不需要状态修饰层的原因。
+   * 插件状态与夜序，不提供能力动词；执行行动另建真实上下文。
    */
   const schedulePlannedActions = async (): Promise<void> => {
     for (const player of state.players) {
@@ -106,6 +106,7 @@ export async function runNight(
         self: context.self,
         players: context.players,
         state: context.state,
+        ability: context.ability,
         nightNumber,
       });
       for (const plan of plans ?? []) {
@@ -123,17 +124,42 @@ export async function runNight(
       // （包括插入的）已由调度器摘掉。这里现读是为了让上下文拿到最新的
       // 真实记录，而上下文角色按条目自己的角色来建。
       const player = findPlayer(state, entry.owner.seat);
-      if (player) {
+      if (
+        player && player.role === entry.role &&
+        (player.alive || deps.registry.get(entry.role)?.actsWhileDead === true)
+      ) {
         // 座位定了就不会变，所以一定能找到人；这个分支只是让"万一找不到"
         // 的兜底路径别把指针跳过。
         const control = scheduler.controlFor(player.seat, entry.role);
-        const context = await deps.buildContext({
-          owner: player,
-          role: entry.role,
-          nightNumber,
-          night: control,
-        });
-        await entry.run(applyStatusModifiers(context, player));
+        const instanceId = abilityIdentityFor(player, entry.role).instanceId;
+        if (entry.run && !entry.wakeSuppressed) {
+          const context = await deps.buildContext({
+            owner: player,
+            role: entry.role,
+            nightNumber,
+            night: control,
+          });
+          await entry.run(context);
+        }
+        if (entry.kind === 'role' && entry.resolve) {
+          const current = findPlayer(state, entry.owner.seat);
+          if (
+            current && current.role === entry.role &&
+            (current.alive || deps.registry.get(entry.role)?.actsWhileDead === true) &&
+            abilityIdentityFor(current, entry.role).instanceId === instanceId
+          ) {
+            const context = await deps.buildContext({
+              owner: current,
+              role: entry.role,
+              nightNumber,
+              night: control,
+            });
+            await entry.resolve(context, {
+              nightNumber,
+              wake: !entry.run ? 'none' : entry.wakeSuppressed ? 'suppressed' : 'completed',
+            });
+          }
+        }
       }
       entry = scheduler.takeNext();
     }

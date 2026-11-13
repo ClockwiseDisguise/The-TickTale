@@ -1,14 +1,15 @@
 import type {
   Alignment,
-  PerceiveQueryEvent,
-  PerceivedPlayer,
+  IdentityRegistrationEvent,
+  RegisteredIdentity,
   PluginContext,
   RegistrationOption,
   Role,
   RoleId,
   Team,
 } from '@ticktale/core';
-import { characterName } from './define-character.js';
+import { characterName } from '../define-character.js';
+import { impaired } from './ability.js';
 
 export interface RegisterAsRoleOptions {
   /** 角色查询的主问题：这次被当作什么角色？ */
@@ -40,9 +41,10 @@ export interface RegisterAsRoleOptions {
  */
 export async function registerAsRole(
   ctx: PluginContext,
-  event: PerceiveQueryEvent,
+  event: IdentityRegistrationEvent,
   options: RegisterAsRoleOptions,
-): Promise<PerceivedPlayer> {
+): Promise<RegisteredIdentity> {
+  if (impaired(ctx)) return event.truth;
   return event.reading === 'alignment'
     ? registerAlignment(ctx, event, options)
     : registerCharacter(ctx, event, options);
@@ -50,9 +52,9 @@ export async function registerAsRole(
 
 async function registerAlignment(
   ctx: PluginContext,
-  event: PerceiveQueryEvent,
+  event: IdentityRegistrationEvent,
   options: RegisterAsRoleOptions,
-): Promise<PerceivedPlayer> {
+): Promise<RegisteredIdentity> {
   const truth = event.truth;
   const allowed: RegistrationOption[] = [
     { role: truth.role, team: truth.team, alignment: truth.alignment },
@@ -78,14 +80,14 @@ async function registerAlignment(
 
 async function registerCharacter(
   ctx: PluginContext,
-  event: PerceiveQueryEvent,
+  event: IdentityRegistrationEvent,
   options: RegisterAsRoleOptions,
-): Promise<PerceivedPlayer> {
+): Promise<RegisteredIdentity> {
   const truth = event.truth;
   const rolesByTeam = new Map<Team, readonly RoleId[]>();
   const teamByRole = new Map<RoleId, Team>();
   for (const team of options.teams) {
-    const roles = await ctx.query.roles(team);
+    const roles = ctx.scriptRoles.filter(role => role.team === team).map(role => role.id);
     rolesByTeam.set(team, roles);
     for (const role of roles) teamByRole.set(role, team);
   }

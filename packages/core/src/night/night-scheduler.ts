@@ -2,7 +2,7 @@ import type { GameState } from '../domain/game-state.js';
 import { findPlayer, isFirstNight } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import type { RoleId } from '../domain/role.js';
-import type { PlayerRef } from '../perception/player-ref.js';
+import type { PlayerRef } from '../domain/player-ref.js';
 import type { CharacterPlugin } from '../plugin/character-plugin.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { NightAction } from '../plugin/hooks.js';
@@ -62,7 +62,7 @@ export interface NightScheduler {
    *
    * 为什么要绑身份？因为有些能力是"借"别人的动作来跑的。`insert` 会把
    * 这个身份写进新动作里，这样借来的动作拿到的是插入者的 `ctx.self`，
-   * 不会看到别人的真实角色。
+   * 保持真实能力来源与行动归属。
    *
    * `suppress` 则是把目标玩家还没执行的"本角色动作"从表里删掉。只删这一次，
    * 不留后遗症 —— 之后他换了角色，照样能正常排进去。
@@ -158,13 +158,15 @@ export function createNightScheduler(
     if (!plugin || !mayAct(player, plugin)) continue;
     const order = firstNight ? plugin.firstNightOrder : plugin.order;
     const run = firstNight ? plugin.hooks.onFirstNight : plugin.hooks.onNight;
-    if (order === undefined || !run) continue;
+    const resolve = plugin.hooks.onNightResolve;
+    if (order === undefined || (!run && !resolve)) continue;
     enqueue({
       kind: 'role',
       order,
       owner: { seat: player.seat, alive: player.alive },
       role: player.role,
-      run,
+      ...(run ? { run } : {}),
+      ...(resolve ? { resolve } : {}),
     });
   }
 
@@ -179,13 +181,15 @@ export function createNightScheduler(
     const order = firstNight ? plugin.firstNightOrder : plugin.order;
     if (order === undefined || order <= cursor) return;
     const run = firstNight ? plugin.hooks.onFirstNight : plugin.hooks.onNight;
-    if (!run) return;
+    const resolve = plugin.hooks.onNightResolve;
+    if (!run && !resolve) return;
     enqueue({
       kind: 'role',
       order,
       owner: { seat: player.seat, alive: player.alive },
       role: player.role,
-      run,
+      ...(run ? { run } : {}),
+      ...(resolve ? { resolve } : {}),
     });
   };
 
@@ -245,6 +249,16 @@ export function createNightScheduler(
       if (i !== -1) queue.splice(i, 1);
     },
 
+    suppressWake(target: PlayerRef): void {
+      if (closed) return;
+      const index = queue.findIndex(
+        (candidate) => candidate.action.kind === 'role' && candidate.action.owner.seat === target.seat,
+      );
+      const entry = queue[index];
+      if (!entry?.action.run) return;
+      queue[index] = { ...entry, action: { ...entry.action, wakeSuppressed: true } };
+    },
+
     awaken,
   });
 
@@ -266,7 +280,7 @@ export function createNightScheduler(
       for (let next = queue.shift(); next; next = queue.shift()) {
         cursor = next.action.order;
         const player = findPlayer(state, next.action.owner.seat);
-        if (player && mayAct(player, registry.get(next.action.role))) {
+        if (player && player.role === next.action.role && mayAct(player, registry.get(next.action.role))) {
           return next.action;
         }
       }

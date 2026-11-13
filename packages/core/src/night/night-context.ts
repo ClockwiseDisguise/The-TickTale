@@ -10,13 +10,10 @@ import type { PluginContext } from '../plugin/plugin-context.js';
  * （Architecture.md §11-2）。
  *
  * 通过 `NightControl.insert` 加进来的动作，用的是插入者自己的
- * `NightContext`，绝不会借用别人的 —— 一借，`ctx.self` 就把别人的真实
- * 角色暴露了。
+ * `NightContext`，保持私有状态、行动归属与真实能力来源一致。
  *
- * 状态层（Architecture.md §7）会在动作看到上下文之前先包一层：醉酒或中毒的
- * 拥有者，`learn` 拿到的是听起来很合理的假话，`query.status` 拿到说书人给的
- * 假答案，`kill` / `revive` 与病操作会悄悄失败（取舍原则见 Architecture.md §8）。
- * 这样动作代码一个字都不用改，也完全不知道自己被糊弄了。
+ * 上下文向可信角色插件提供真实状态和真实操作。角色自行读取 impairment 与
+ * `ability.mode`，决定是否产生效果、如何提供信息；宿主不会伪造操作结果。
  */
 export interface NightContext extends PluginContext {
   /**

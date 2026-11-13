@@ -49,42 +49,12 @@ export type { GameProjectionOptions, GameView, GameViewer } from './view/project
 export {
   copyLogEntry, GameProjectionError, projectGameView, resolveLogViewer,
 } from './view/projector.js';
-export type {
-  Malady,
-  MaladyLayer,
-  MaladyApplication,
-  PlayerStatus,
-  StatusState,
-} from './domain/status.js';
-export {
-  applyMalady,
-  clearMaladies,
-  hasAnyMalady,
-  hasMalady,
-  maladyAlignment,
-  maladyFor,
-  removeMaladiesByApplier,
-  removeMalady,
-  statusOf,
-} from './domain/status.js';
-
-export type { PlayerRef, PerceivedPlayer, TruePlayer } from './perception/player-ref.js';
-export type {
-  CandidateFilter,
-  PerceiveReading,
-  QueryContext,
-  RegistrationOption,
-} from './perception/query-context.js';
-export {
-  createPerceiveResolver,
-  createTruePerceiveResolver,
-  PerceiveQueryError,
-} from './perception/perceive-resolver.js';
-export type {
-  PerceiveResolver,
-  PerceiveResolverDeps,
-  TruePerceiveResolver,
-} from './perception/perceive-resolver.js';
+export type { Malady, PlayerStatus, StatusState } from './domain/status.js';
+export { hasAnyMalady, hasMalady, statusOf } from './domain/status.js';
+export type { PlayerRef } from './domain/player-ref.js';
+export type { IdentityReading, RegisteredIdentity, RegistrationContext, RegistrationOption, CandidateFilter } from './registration/registration-context.js';
+export { createIdentityRegistrationResolver, IdentityRegistrationError } from './registration/identity-registration.js';
+export type { IdentityRegistrationResolver, IdentityRegistrationResolverDeps } from './registration/identity-registration.js';
 
 export type {
   ChooseAlignmentQuestion,
@@ -102,8 +72,6 @@ export type {
   StorytellerDecider,
   StorytellerQuestion,
 } from './storyteller/decision-point.js';
-export { FakeInfoError, fakeStatusSchema, validateFakeInfo } from './storyteller/fake-info.js';
-export { pairInformationSchema } from './storyteller/pair-information.js';
 
 export type {
   AbilityRef,
@@ -195,22 +163,23 @@ export type {
 } from './rules/win-condition.js';
 
 export {
-  createStatusResolver,
-  createTrueStatusResolver,
-  StatusQueryError,
-} from './status/status-resolver.js';
+  createStatusRegistrationResolver,
+  StatusRegistrationError,
+} from './registration/status-registration.js';
 export type {
-  StatusResolver,
-  TrueStatusResolver,
-  StatusResolverDeps,
-} from './status/status-resolver.js';
-export { createMaladyActions, MaladyReleaseError } from './status/malady-actions.js';
-export type { MaladyActions } from './status/malady-actions.js';
-export { applyStatusModifiers } from './status/apply-status-modifiers.js';
+  StatusRegistrationResolver,
+  StatusRegistrationResolverDeps,
+} from './registration/status-registration.js';
+export { advanceAbilityInstance, abilityIdentityFor, createEffectRuntime, EffectUpdateError } from './status/effect-runtime.js';
+export type { EffectRuntime } from './status/effect-runtime.js';
+export type {
+  EffectId, AbilityInstanceId, AbilityIdentity, StatusEffect, EffectSuspension,
+  CreateStatusEffect, SuspensionReason, EffectReader, EffectDraft, PluginUpdateDraft,
+} from './status/status-effects.js';
 
 export type { IdGenerator } from './ports/id-generator.js';
 export type { RandomSource } from './ports/random-source.js';
-export type { PlausibleLieRequest, Storyteller } from './ports/storyteller.js';
+export type { Storyteller } from './ports/storyteller.js';
 export type {
   DecisionGateway,
   DecisionGatewayDeps,
@@ -219,7 +188,7 @@ export type {
 } from './ports/decision-gateway.js';
 export { createDecisionGateway, DecisionGatewayError } from './ports/decision-gateway.js';
 
-export type { PluginState } from './plugin/plugin-state.js';
+export type { DeepReadonly, PluginState } from './plugin/plugin-state.js';
 export type {
   ChooseContext,
   ChoosePlayerOptions,
@@ -227,8 +196,9 @@ export type {
   ChooseRoleOptions,
   KillOptions,
   LearnQuery,
-  LearnOptions,
   PluginContext,
+  PluginPlayer,
+  PluginAbility,
   PluginLogPayload,
   PluginLogScope,
   SelfPlayerRef,
@@ -246,18 +216,22 @@ export type {
   DuskEvent,
   ExecutionEvent,
   NightAction,
+  NightResolveEvent,
+  NightResolveTrigger,
+  StatusChangedEvent,
+  StatusChangedTrigger,
   NightSchedulePlan,
   NightSchedulePlanner,
   NightScheduleView,
   NominationEvent,
   NominationResponse,
   PassiveModifier,
-  PerceiveQueryEvent,
-  PerceiveQueryResponder,
+  IdentityRegistrationEvent,
+  IdentityRegistrationResponder,
   PublicClaim,
   PublicClaimEvent,
-  StatusQueryEvent,
-  StatusQueryResponder,
+  StatusRegistrationEvent,
+  StatusRegistrationResponder,
   VoteBallot,
   VoteBallotView,
   WillDeathTrigger,

@@ -1,3 +1,4 @@
+import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import {
   createGameEngine,
@@ -27,13 +28,15 @@ const random: RandomSource = {
 /** 士兵本人坐在 3 号位；`self` 与 `state` 是判词唯一会读的字段。 */
 function context(selfSeat: number): PluginContext {
   return {
-    self: {
+    ability: fixtureAbility('soldier'),
+    self: fixturePlayer({
+      status: { alive: true, drunk: false, poisoned: false },
       seat: selfSeat,
       alive: true,
       role: 'soldier',
       team: 'townsfolk',
       alignment: 'good',
-    },
+    }),
     state: {},
   } as unknown as PluginContext;
 }

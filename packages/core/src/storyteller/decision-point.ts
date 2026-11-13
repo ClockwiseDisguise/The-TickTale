@@ -2,8 +2,8 @@ import type { Alignment } from '../domain/alignment.js';
 import type { Role, RoleId } from '../domain/role.js';
 import type { JsonValue } from '../domain/json.js';
 export type { JsonValue } from '../domain/json.js';
-import type { RegistrationOption } from '../perception/query-context.js';
-import type { PlayerRef } from '../perception/player-ref.js';
+import type { RegistrationOption } from '../registration/registration-context.js';
+import type { PlayerRef } from '../domain/player-ref.js';
 
 export interface QuestionSchema<TResult> { // 自定义问题的答案校验器：只要有 parse(value) 返回 TResult 就行（Zod 也符合）
   parse(value: unknown): TResult;

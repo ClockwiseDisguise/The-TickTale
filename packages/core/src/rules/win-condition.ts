@@ -1,6 +1,5 @@
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
-import { hasAnyMalady } from '../domain/status.js';
 import type { GameVerdict, WinCheckTrigger } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
@@ -9,8 +8,7 @@ export interface WinConditionDeps {
   readonly registry: CharacterRegistry;
   /**
    * 为一名玩家建出完整的 `PluginContext`，与其他执行器的构建器同型。
-   * 只负责拼装；胜负判定是判词而非能力输出，不套状态修饰层 —— 醉/毒的
-   * 拥有者直接跳过（Architecture.md §7）。
+   * 交付真实上下文，由可信插件处理醉毒、模拟模式及角色规则例外。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
 }
@@ -62,8 +60,7 @@ export function baseWinVerdict(
  * 改写（返回新结论）或推迟（`'defer'`，立即终止本次判定）。
  *
  * 死者照常询问：胜负条件常常是"我死了"触发的，插件靠自己的 `ctx.state`
- * 判断。拥有者醉/毒时不询问、也不建上下文，与 `passive.deathImmunity`
- * 同一条静默判词规则（Architecture.md §7）。
+ * 判断。醉毒拥有者也会被询问；是否给出判词由插件决定（Architecture.md §7）。
  *
  * 插件的明确结论就是最终裁定：基础规则内部的善良优先已算好，这里不再拿
  * "善良优先"覆盖插件结果 —— 否则异端分子的对调会被引擎翻回去。
@@ -79,7 +76,7 @@ export async function evaluateWinCondition(
 
   for (const player of state.players) {
     const evaluate = deps.registry.get(player.role)?.hooks.winCondition;
-    if (!evaluate || hasAnyMalady(player)) {
+    if (!evaluate) {
       continue;
     }
     const verdict = await evaluate(await deps.buildContext(player), {

@@ -1,4 +1,5 @@
-import { pairInformationSchema } from '@ticktale/core';
+import { learnInformation } from './ability.js';
+import { pairInformationSchema } from '../validation/pair-information.js';
 import type {
   LearnQuery,
   PairInformationForm,
@@ -44,9 +45,9 @@ export interface LearnTwoPlayersOneRoleOptions {
 /**
  * 首夜"两名玩家之一是该角色"的共用流程。
  *
- * 候选来自登记层（`query.candidates`），因此间谍/陌客一类"被当作"的结果
+ * 候选来自登记层（`registration.candidates`），因此间谍/陌客一类"被当作"的结果
  * 会自然进入候选。所有两人/角色组合由插件计算，通过 learn 出口的一次
- * 自由格式问题整体裁定；醉毒时状态层在同一出口改用假信息候选。
+ * 自由格式问题整体裁定；醉毒时本插件的信息助手显式请求假信息候选。
  */
 export async function learnTwoPlayersOneRole(
   ctx: NightContext,
@@ -55,10 +56,10 @@ export async function learnTwoPlayersOneRole(
   // 候选与玩家池都包含本人：本人是否算作该阵营的角色持有者由登记阵营决定，
   // 洗衣妇因此可以展示自己；图书管理员 / 调查员本人是镇民，不会成为角色持有者，
   // 但仍可能作为两名玩家之一被展示。
-  const targets = await ctx.query.candidates({ team: options.team });
-  const players = await ctx.query.candidates({});
+  const targets = await ctx.registration.candidates({ team: options.team });
+  const players = await ctx.registration.candidates({});
   const registered = new Map<number, RoleId>();
-  for (const target of targets) registered.set(target.seat, (await ctx.query.perceive(target, 'role')).role);
+  for (const target of targets) registered.set(target.seat, (await ctx.registration.identity(target, 'role')).role);
   const pairs: PairInformationForm['pairs'][number][] = [];
   for (let first = 0; first < players.length; first++) {
     for (let second = first + 1; second < players.length; second++) {
@@ -76,7 +77,7 @@ export async function learnTwoPlayersOneRole(
     players: [players.find(player => player.seat === selected.first)!, players.find(player => player.seat === selected.second)!],
     role: selected.roles[0]!,
   } : { type: options.absentType };
-  await ctx.learn(truth, {
+  await learnInformation(ctx, truth, {
     question: {
       type: 'freeform', prompt: options.roleName + '：选择两名玩家与一个' + TEAM_LABEL[options.team] + '角色，或允许的无人信息',
       form, schema: pairInformationSchema(form, players),

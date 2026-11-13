@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { applyMalady } from '../src/domain/status.js';
+import { impair } from './effect-fixture.js';
 import type { PlayerStatus } from '../src/domain/status.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import type { CharacterHooks } from '../src/plugin/hooks.js';
 import type { PluginContext } from '../src/plugin/plugin-context.js';
 import {
-  createStatusResolver,
-  createTrueStatusResolver,
-  StatusQueryError,
-} from '../src/status/status-resolver.js';
-import type { StatusResolverDeps } from '../src/status/status-resolver.js';
-import type { StatusQueryEvent } from '../src/plugin/hooks.js';
+  createStatusRegistrationResolver,
+  StatusRegistrationError,
+} from '../src/registration/status-registration.js';
+import type { StatusRegistrationResolverDeps } from '../src/registration/status-registration.js';
+import type { StatusRegistrationEvent } from '../src/plugin/hooks.js';
 import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
 import type { Player } from '../src/domain/player.js';
 
@@ -26,7 +25,7 @@ function plugin(id: string, hooks: Partial<CharacterHooks> = {}): CharacterPlugi
 function makeDeps(
   plugins: readonly CharacterPlugin[],
   built: BuiltContext[] = [],
-): StatusResolverDeps {
+): StatusRegistrationResolverDeps {
   return {
     registry: makeRegistry(plugins),
     buildContext: (player) => {
@@ -50,13 +49,10 @@ const ref = (seat: number, alive = true) => ({ seat, alive });
 describe('status resolver', () => {
   it('passes the truth through when the plugin has no responder', async () => {
     const state = testState('night', 0, [testPlayer(1, { role: 'poisoner', alignment: 'evil' })]);
-    applyMalady(state.players[0]!, {
-      applierSeat: null,
-      applierAlignment: 'evil',
-    });
+    impair(state.players[0]!, 'poisoned');
 
     const built: BuiltContext[] = [];
-    const resolver = createStatusResolver(state, makeDeps([plugin('poisoner')], built));
+    const resolver = createStatusRegistrationResolver(state, makeDeps([plugin('poisoner')], built));
 
     await expect(resolver(ref(1), 2)).resolves.toEqual({
       alive: true,
@@ -71,16 +67,16 @@ describe('status resolver', () => {
     const state = testState('night', 0, [
       testPlayer(1, { role: 'zombuul', alignment: 'evil', alive: false }),
     ]);
-    let seen: StatusQueryEvent | undefined;
+    let seen: StatusRegistrationEvent | undefined;
     const zombuul = plugin('zombuul', {
-      onStatusQuery: (_ctx, event) => {
+      onStatusRegistration: (_ctx, event) => {
         seen = event;
         return { ...event.truth, alive: true };
       },
     });
 
     const built: BuiltContext[] = [];
-    const resolver = createStatusResolver(state, makeDeps([zombuul], built));
+    const resolver = createStatusRegistrationResolver(state, makeDeps([zombuul], built));
 
     const answer: PlayerStatus = await resolver(ref(1, false), 3);
     expect(answer).toEqual({ alive: true, drunk: false, poisoned: false });
@@ -102,15 +98,15 @@ describe('status resolver', () => {
 
   it('defaults the asker seat to null when the host queries on its own behalf', async () => {
     const state = testState('night', 0, [testPlayer(1, { role: 'inquisitive' })]);
-    let seen: StatusQueryEvent | undefined;
+    let seen: StatusRegistrationEvent | undefined;
     const inquisitive = plugin('inquisitive', {
-      onStatusQuery: (_ctx, event) => {
+      onStatusRegistration: (_ctx, event) => {
         seen = event;
         return event.truth;
       },
     });
 
-    const resolver = createStatusResolver(state, makeDeps([inquisitive]));
+    const resolver = createStatusRegistrationResolver(state, makeDeps([inquisitive]));
     await resolver(ref(1));
 
     expect(seen).toEqual({
@@ -122,7 +118,7 @@ describe('status resolver', () => {
   it('reads the truth from the state at query time', async () => {
     const state = testState('night', 0, [testPlayer(1)]);
     const built: BuiltContext[] = [];
-    const resolver = createStatusResolver(state, makeDeps([], built));
+    const resolver = createStatusRegistrationResolver(state, makeDeps([], built));
 
     await expect(resolver(ref(1))).resolves.toEqual({
       alive: true,
@@ -130,7 +126,7 @@ describe('status resolver', () => {
       poisoned: false,
     });
 
-    applyMalady(state.players[0]!, { applierSeat: 2, applierAlignment: 'evil' });
+    impair(state.players[0]!, 'poisoned');
     await expect(resolver(ref(1))).resolves.toEqual({
       alive: true,
       drunk: false,
@@ -138,79 +134,10 @@ describe('status resolver', () => {
     });
   });
 
-  it('throws StatusQueryError for a seat no player occupies', async () => {
+  it('throws StatusRegistrationError for a seat no player occupies', async () => {
     const state = testState('night', 0, [testPlayer(1)]);
-    const resolver = createStatusResolver(state, makeDeps([]));
+    const resolver = createStatusRegistrationResolver(state, makeDeps([]));
 
-    await expect(resolver(ref(9))).rejects.toBeInstanceOf(StatusQueryError);
-  });
-});
-
-describe('trueStatus resolver', () => {
-  it('returns the authoritative truth even when the responder would lie', async () => {
-    // 僵王式：登记答案是"活着"，真相仍然是死的。
-    const state = testState('night', 0, [
-      testPlayer(1, { role: 'zombuul', alignment: 'evil', alive: false }),
-    ]);
-    const zombuul = plugin('zombuul', {
-      onStatusQuery: (_ctx, event) => ({ ...event.truth, alive: true }),
-    });
-
-    const built: BuiltContext[] = [];
-    const registered = createStatusResolver(state, makeDeps([zombuul], built));
-    const trueStatus = createTrueStatusResolver(state);
-
-    await expect(registered(ref(1, false))).resolves.toEqual({
-      alive: true,
-      drunk: false,
-      poisoned: false,
-    });
-    await expect(trueStatus(ref(1, false))).resolves.toEqual({
-      alive: false,
-      drunk: false,
-      poisoned: false,
-    });
-    expect(built).toHaveLength(1); // 只有登记那条路会拼上下文
-  });
-
-  it('ignores the responder entirely and reads the state fresh', async () => {
-    const state = testState('night', 0, [testPlayer(1, { role: 'liar', alignment: 'good' })]);
-    const liar = plugin('liar', {
-      onStatusQuery: () => ({ alive: false, drunk: false, poisoned: false }),
-    });
-
-    const built: BuiltContext[] = [];
-    const registered = createStatusResolver(state, makeDeps([liar], built));
-    const trueStatus = createTrueStatusResolver(state);
-
-    // 登记那条路给出的是谎话……
-    await expect(registered(ref(1))).resolves.toEqual({
-      alive: false,
-      drunk: false,
-      poisoned: false,
-    });
-    expect(built).toHaveLength(1);
-    // ……而真相通道直接读状态，根本不拼上下文。
-    await expect(trueStatus(ref(1))).resolves.toEqual({
-      alive: true,
-      drunk: false,
-      poisoned: false,
-    });
-    expect(built).toHaveLength(1);
-
-    applyMalady(state.players[0]!, { applierSeat: 2, applierAlignment: 'good' });
-    await expect(trueStatus(ref(1))).resolves.toEqual({
-      alive: true,
-      drunk: true,
-      poisoned: false,
-    });
-    expect(built).toHaveLength(1);
-  });
-
-  it('throws StatusQueryError for a seat no player occupies', async () => {
-    const state = testState('night', 0, [testPlayer(1)]);
-    const trueStatus = createTrueStatusResolver(state);
-
-    await expect(trueStatus(ref(9))).rejects.toBeInstanceOf(StatusQueryError);
+    await expect(resolver(ref(9))).rejects.toBeInstanceOf(StatusRegistrationError);
   });
 });

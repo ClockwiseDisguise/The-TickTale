@@ -1,4 +1,4 @@
-import { validateFakeInfo, type Storyteller, type StorytellerDecider, type StorytellerQuestion } from '@ticktale/core';
+import type { Storyteller, StorytellerDecider, StorytellerQuestion } from '@ticktale/core';
 
 export interface StorytellerStep {
   readonly type: StorytellerQuestion['type'];
@@ -7,13 +7,11 @@ export interface StorytellerStep {
 }
 export interface ScriptedStorytellerOptions {
   readonly steps: readonly StorytellerStep[];
-  readonly lies?: readonly unknown[];
 }
 
 /** Each instance owns one script; the composition root creates one per game. */
 export function createScriptedStoryteller(options: ScriptedStorytellerOptions): Storyteller {
   const steps = [...options.steps];
-  const lies = [...(options.lies ?? [])];
   return {
     decide: (async (question: StorytellerQuestion): Promise<unknown> => {
       const step = steps[0];
@@ -26,9 +24,5 @@ export function createScriptedStoryteller(options: ScriptedStorytellerOptions): 
       // Typed answers are normalized and validated by the engine's original gateway parser.
       return question.type === 'freeform' ? question.schema.parse(answer) : answer;
     }) as StorytellerDecider['decide'],
-    async generatePlausibleLie() {
-      if (!lies.length) throw new Error('Storyteller lie script exhausted');
-      return validateFakeInfo(lies.shift());
-    },
   };
 }

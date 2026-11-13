@@ -1,8 +1,11 @@
+import { fixturePlayer } from './effect-fixture.js';
+import { memorySnapshot } from './effect-fixture.js';
+import { effectFixture } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import type {
   Alignment,
   DeathEvent,
-  MaladyLayer,
+
   NightContext,
   PlayerRef,
   RoleId,
@@ -22,11 +25,9 @@ interface Harness {
   readonly state: Record<string, unknown>;
   readonly chosen: readonly { prompt: string; candidates: readonly PlayerRef[] }[];
   readonly decided: readonly { prompt: string; candidates: readonly PlayerRef[] }[];
-  readonly applied: readonly { target: PlayerRef; layer: MaladyLayer }[];
-  readonly released: readonly { target: PlayerRef; layer: MaladyLayer }[];
   readonly kills: readonly PlayerRef[];
   readonly roleChanges: readonly { target: PlayerRef; role: RoleId }[];
-  readonly layers: readonly MaladyLayer[];
+  readonly effects: ReturnType<typeof effectFixture>;
 }
 
 function makeHarness(options: {
@@ -43,11 +44,8 @@ function makeHarness(options: {
   const state: Record<string, unknown> = {};
   const chosen: { prompt: string; candidates: readonly PlayerRef[] }[] = [];
   const decided: { prompt: string; candidates: readonly PlayerRef[] }[] = [];
-  const applied: { target: PlayerRef; layer: MaladyLayer }[] = [];
-  const released: { target: PlayerRef; layer: MaladyLayer }[] = [];
   const kills: PlayerRef[] = [];
   const roleChanges: { target: PlayerRef; role: RoleId }[] = [];
-  const layers: MaladyLayer[] = [];
   const players: readonly PlayerSpec[] = options.players ?? [
     { seat: 1, alive: true },
     { seat: 2, alive: true },
@@ -66,23 +64,21 @@ function makeHarness(options: {
     ]),
   );
 
+  const effects = effectFixture(players, {seat:options.seat,role:options.role,alignment:options.alignment}, state);
   const ctx = {
-    self: {
+    effects: effects.effects,
+    ability: effects.ability,
+    self: fixturePlayer({
+      status: { alive: true, drunk: false, poisoned: false },
       seat: options.seat,
       alive: true,
       role: options.role,
       team: options.team,
       alignment: options.alignment,
-    },
-    players: players.map((player) => ({ seat: player.seat, alive: player.alive })),
-    state,
-    query: {
-      truePerceive: async (target: PlayerRef) => {
-        const truth = truthBySeat.get(target.seat);
-        if (!truth) throw new Error(`no player at seat ${target.seat}`);
-        return { seat: target.seat, ...truth };
-      },
-    },
+    }),
+    players: players.map((player) => fixturePlayer({ ...player, ...truthBySeat.get(player.seat) })),
+    get state() { return memorySnapshot(state); },
+    update: effects.update,
     storyteller: {
       decide: async (question: {
         readonly type: string;
@@ -112,20 +108,6 @@ function makeHarness(options: {
         return target;
       },
     },
-    applyMalady: async (target: PlayerRef) => {
-      const layer: MaladyLayer = {
-        applierSeat: ctx.self.seat,
-        applierAlignment: ctx.self.alignment,
-      };
-      layers.push(layer);
-      applied.push({ target, layer });
-      return layer;
-    },
-    releaseMalady: async (target: PlayerRef, layer: MaladyLayer) => {
-      released.push({ target, layer });
-      const index = layers.indexOf(layer);
-      if (index >= 0) layers.splice(index, 1);
-    },
     kill: async (target: PlayerRef) => {
       kills.push(target);
       return {
@@ -139,7 +121,7 @@ function makeHarness(options: {
     },
   } as unknown as NightContext;
 
-  return { ctx, state, chosen, decided, applied, released, kills, roleChanges, layers };
+  return { ctx, state, chosen, decided, kills, roleChanges, effects };
 }
 
 function poisonerHarness(answers: readonly number[], players?: readonly PlayerSpec[]): Harness {
@@ -154,69 +136,23 @@ function poisonerHarness(answers: readonly number[], players?: readonly PlayerSp
 }
 
 describe('投毒者', () => {
-  it('首夜选人下毒，层与目标记进按座位的插件状态', async () => {
-    const harness = poisonerHarness([1]);
-
-    await poisoner.hooks.onFirstNight!(harness.ctx);
-
-    expect(harness.chosen).toHaveLength(1);
-    expect(harness.applied).toEqual([
-      {
-        target: { seat: 1, alive: true },
-        layer: { applierSeat: 4, applierAlignment: 'evil' },
-      },
-    ]);
-    expect(harness.state.poison).toEqual({
-      target: { seat: 1, alive: true },
-      layer: { applierSeat: 4, applierAlignment: 'evil' },
-    });
+  it('首夜建立真实中毒效果，下一次入夜终结旧毒后选择新目标', async () => {
+    const h=poisonerHarness([1,3]); await poisoner.hooks.onFirstNight!(h.ctx);
+    expect(h.effects.status(1).poisoned).toBe(true);
+    const old=(h.state.poison as {effectId: import('@ticktale/core').EffectId}).effectId;
+    await poisoner.hooks.onDusk!(h.ctx,{}); expect(h.effects.status(1).poisoned).toBe(false);
+    await poisoner.hooks.onNight!(h.ctx); expect(h.effects.status(3).poisoned).toBe(true);
+    expect(h.ctx.effects.get(old)?.state).toBe('ended');
   });
-
-  it('下一次入夜先摘掉昨晚的层，再给新目标下毒', async () => {
-    const harness = poisonerHarness([1, 3]);
-    await poisoner.hooks.onFirstNight!(harness.ctx);
-
-    await poisoner.hooks.onDusk!(harness.ctx, {});
-    expect(harness.released).toHaveLength(1);
-    expect(harness.layers).toEqual([]);
-
-    await poisoner.hooks.onNight!(harness.ctx);
-    expect(harness.applied.at(-1)?.target).toEqual({ seat: 3, alive: true });
-    expect(harness.layers).toHaveLength(1);
-    expect(harness.state.poison).toMatchObject({ target: { seat: 3 } });
+  it('入夜与能力失效清理都幂等', async () => {
+    const h=poisonerHarness([1,2]); await poisoner.hooks.onFirstNight!(h.ctx);
+    await poisoner.hooks.onDusk!(h.ctx,{}); await poisoner.hooks.onDusk!(h.ctx,{});
+    await poisoner.hooks.onNight!(h.ctx); await poisoner.hooks.onAbilityLost!(h.ctx,{reason:'death'}); await poisoner.hooks.onAbilityLost!(h.ctx,{reason:'death'});
+    expect(h.effects.status(1).poisoned).toBe(false); expect(h.effects.status(2).poisoned).toBe(false); expect(h.state.poison).toBeUndefined();
   });
-
-  it('入夜清理与能力失效清理都幂等', async () => {
-    const harness = poisonerHarness([1, 2]);
-    await poisoner.hooks.onFirstNight!(harness.ctx);
-
-    await poisoner.hooks.onDusk!(harness.ctx, {});
-    await poisoner.hooks.onDusk!(harness.ctx, {});
-    expect(harness.released).toHaveLength(1);
-
-    await poisoner.hooks.onNight!(harness.ctx);
-    await poisoner.hooks.onAbilityLost!(harness.ctx, { reason: 'death' });
-    await poisoner.hooks.onAbilityLost!(harness.ctx, { reason: 'death' });
-    expect(harness.released).toHaveLength(2);
-    expect(harness.layers).toEqual([]);
-    expect(harness.state.poison).toBeUndefined();
-  });
-
-  it('候选是全部玩家，死人也包括在内（角色文本不限制目标存活）', async () => {
-    const harness = poisonerHarness([2], [
-      { seat: 1, alive: true },
-      { seat: 2, alive: false },
-      { seat: 3, alive: true },
-    ]);
-
-    await poisoner.hooks.onFirstNight!(harness.ctx);
-
-    expect(harness.chosen[0]?.candidates).toEqual([
-      { seat: 1, alive: true },
-      { seat: 2, alive: false },
-      { seat: 3, alive: true },
-    ]);
-    expect(harness.applied[0]?.target).toEqual({ seat: 2, alive: false });
+  it('候选包含死人，死人也可以真实中毒',async()=>{
+    const h=poisonerHarness([2],[{seat:1,alive:true},{seat:2,alive:false},{seat:4,alive:true}]); await poisoner.hooks.onFirstNight!(h.ctx);
+    expect(h.chosen[0]?.candidates).toEqual([{seat:1,alive:true},{seat:2,alive:false},{seat:4,alive:true}]); expect(h.effects.status(2).poisoned).toBe(true);
   });
 });
 

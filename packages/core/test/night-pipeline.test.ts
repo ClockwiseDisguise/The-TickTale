@@ -1,3 +1,4 @@
+import { impair } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import { runNight } from '../src/night/night-pipeline.js';
 import { NightScheduleError } from '../src/night/night-scheduler.js';
@@ -402,21 +403,20 @@ describe('runNight', () => {
     expect(calls).toEqual(['planned:drunk:1', 'imp:onFirstNight']);
   });
 
-  it('asks a planner that carries a malady layer and still wraps its action', async () => {
+  it('gives an impaired planner’s inserted action the real scheduler', async () => {
     const calls: string[] = [];
     const game = testState('night', 0, [
       testPlayer(1, { role: 'drunk' }),
       testPlayer(2, { role: 'imp', alignment: 'evil' }),
     ]);
-    game.players[0]!.status.layers.push({ applierSeat: null, applierAlignment: 'good' });
+    impair(game.players[0]!, 'drunk');
     const harness = nightHarness(game, [
       pluginWith('drunk', {}, {
         onNightSchedule: () => [{
           order: 10,
           action: async (ctx: NightContext) => {
             calls.push('planned:ran');
-            // 排期本身没被状态层吞掉，但动作的上下文仍是失真滤镜：
-            // 补插的条目不能再往表里加东西（silentNightControl）。
+            // Trusted character code owns impairment; the host preserves real operations.
             await ctx.night.insert(async () => {
               calls.push('planned:child');
             }, { order: 50 });
@@ -430,7 +430,32 @@ describe('runNight', () => {
 
     await runNight(game, harness);
 
-    expect(calls).toEqual(['planned:ran', 'imp:onFirstNight']);
+    expect(calls).toEqual(['planned:ran', 'planned:child', 'imp:onFirstNight']);
+  });
+
+  it('lets trusted own-wake code read impairment and perform a real revival', async () => {
+    const seen: boolean[] = [];
+    const game = testState('night', 0, [
+      testPlayer(1, { role: 'trusted' }),
+      testPlayer(2, { role: 'revived', alive: false }),
+    ]);
+    impair(game.players[0]!, 'drunk');
+    const harness = nightHarness(game, [
+      pluginWith('trusted', { firstNightOrder: 10 }, {
+        onFirstNight: async ctx => {
+          seen.push(ctx.self.status.drunk);
+          await ctx.revive({ seat: 2, alive: false });
+        },
+      }),
+      pluginWith('revived', { firstNightOrder: 20 }, {
+        onFirstNight: async ctx => { seen.push(ctx.self.alive); },
+      }),
+    ]);
+
+    await runNight(game, harness);
+
+    expect(game.players[1]!.alive).toBe(true);
+    expect(seen).toEqual([true, true]);
   });
 
   it('does not ask a dead planner without actsWhileDead', async () => {

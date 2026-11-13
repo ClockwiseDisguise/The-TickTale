@@ -3,14 +3,15 @@ import type {
   JsonObject,
   LearnQuery,
   NightContext,
-  PerceiveQueryEvent,
-  PerceivedPlayer,
+  IdentityRegistrationEvent,
+  RegisteredIdentity,
   PluginContext,
   RoleId,
   Team,
 } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
-import { registerAsRole } from '../register-as-role.js';
+import { registerAsRole } from '../ability/register-as-role.js';
+import { learnInformation } from '../ability/ability.js';
 
 export interface GrimoirePlayer extends JsonObject {
   readonly seat: number;
@@ -31,14 +32,14 @@ export interface GrimoireInfo extends LearnQuery {
 }
 
 /**
- * 魔典读的是真相通道：`truePerceive` / `trueStatus` 不套登记，也不受
- * 别人醉/毒影响。间谍自己醉/毒时，状态层会把这一整条换成说书人的假魔典。
+ * 魔典读取 `ctx.players` 的真实身份与状态，不套登记。间谍自己醉毒时，
+ * 本角色显式请求说书人提供假魔典。
  */
 async function openGrimoire(ctx: NightContext): Promise<void> {
   const players: GrimoirePlayer[] = [];
   for (const player of ctx.players) {
-    const seen = await ctx.query.truePerceive(player);
-    const status = await ctx.query.trueStatus(player);
+    const seen = player;
+    const status = player.status;
     players.push({
       seat: player.seat,
       role: seen.role,
@@ -64,7 +65,7 @@ async function openGrimoire(ctx: NightContext): Promise<void> {
     })
     .join('\n');
 
-  await ctx.learn({ type: 'grimoire', text, players });
+  await learnInformation(ctx, { type: 'grimoire', text, players });
 }
 
 /**
@@ -79,8 +80,8 @@ async function openGrimoire(ctx: NightContext): Promise<void> {
  */
 async function registerAsGood(
   ctx: PluginContext,
-  event: PerceiveQueryEvent,
-): Promise<PerceivedPlayer> {
+  event: IdentityRegistrationEvent,
+): Promise<RegisteredIdentity> {
   return registerAsRole(ctx, event, {
     prompt: '间谍这次被当作什么角色？',
     rolePrompt: '间谍具体被当作哪名镇民或外来者？',
@@ -98,6 +99,6 @@ export const spy = defineCharacter('spy', '间谍', {
   hooks: {
     onFirstNight: openGrimoire,
     onNight: openGrimoire,
-    onPerceiveQuery: registerAsGood,
+    onIdentityRegistration: registerAsGood,
   },
 });

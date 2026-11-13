@@ -3,15 +3,18 @@ import type { GameId } from '../src/domain/ids.js';
 import { UNLIMITED_VOTES } from '../src/domain/player.js';
 import type { Player } from '../src/domain/player.js';
 import type { Phase } from '../src/domain/phase.js';
+import { readonlySnapshot } from '../src/plugin/plugin-state.js';
+import { statusOf } from '../src/domain/status.js';
 import type { NightContext } from '../src/night/night-context.js';
 import type { NightContextBuilder, NightContextRequest } from '../src/night/night-pipeline.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import type { ChooseContext } from '../src/plugin/plugin-context.js';
 import type { CharacterRegistry } from '../src/plugin/plugin-registry.js';
-import type { QueryContext } from '../src/perception/query-context.js';
+import type { RegistrationContext } from '../src/registration/registration-context.js';
 import type { RandomSource } from '../src/ports/random-source.js';
 import type { Storyteller } from '../src/ports/storyteller.js';
 import { createRevivalActions } from '../src/revival/revival-actions.js';
+import { abilityIdentityFor, createEffectRuntime } from '../src/status/effect-runtime.js';
 
 /**
  * 夜晚调度器和管线测试共用的夹具。
@@ -25,7 +28,7 @@ export function testPlayer(seat: number, overrides: Partial<Player> = {}): Playe
     alignment: 'good',
     alive: true,
     votes: UNLIMITED_VOTES,
-    status: { layers: [] },
+    status: { effects: [] },
     ...overrides,
   };
 }
@@ -85,21 +88,35 @@ export function nightHarness(
 ): NightTestHarness {
   const registry = makeRegistry(plugins);
   const requests: NightContextRequest[] = [];
+  const effects = createEffectRuntime(state, async () => {});
 
   const buildContext: NightContextBuilder = (request) => {
     requests.push(request);
     const { owner, role, nightNumber, night } = request;
+    const identity = abilityIdentityFor(owner, role);
+    const pluginState = {};
     const revival = createRevivalActions(state, {
       onRevived: (seat) => night.awaken({ seat, alive: true }),
     });
     const context: NightContext = {
-      self: { seat: owner.seat, alive: owner.alive, role, team: 'townsfolk', alignment: 'good' },
-      players: state.players.map((player) => ({ seat: player.seat, alive: player.alive })),
-      query: {} as QueryContext,
+      self: {
+        seat: owner.seat, alive: owner.alive, role,
+        team: registry.get(role)?.team ?? 'townsfolk', alignment: owner.alignment, status: statusOf(owner),
+      },
+      players: state.players.map((player) => ({
+        seat: player.seat, alive: player.alive, role: player.role,
+        team: registry.get(player.role)?.team ?? 'townsfolk', alignment: player.alignment, status: statusOf(player),
+      })),
+      ability: { instanceId: identity.instanceId, role, mode: 'actual' },
+      scriptRoles: [],
+      effects: { get: effects.get },
+      update: edit => effects.update(identity, pluginState, edit),
+      simulate: () => { throw new Error('simulation not wired in night dispatcher fixture'); },
+      registration: {} as RegistrationContext,
       storyteller: {} as Storyteller,
       random: {} as RandomSource,
       choose: {} as ChooseContext,
-      state: {},
+      get state() { return readonlySnapshot(pluginState); },
       setup: { choices: {} },
       night,
       tell: async () => {},
@@ -110,11 +127,6 @@ export function nightHarness(
       },
       revive: revival.revive,
       changeRole: async () => {},
-      applyMalady: async () => {
-        throw new Error('applyMalady is not wired in the night test kit');
-      },
-      releaseMalady: async () => {},
-      purify: async () => {},
       nightNumber,
     };
     return context;

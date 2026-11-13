@@ -15,7 +15,7 @@ import { runDeathTriggers } from './stages/death-triggers.js';
 import { runWillDeath } from './stages/will-die.js';
 import { DeathPipelineError } from './death-errors.js';
 
-// 错误类住在叶子模块，状态修饰层要复用而不引入运行时环；这里继续转出，
+// 错误类住在独立叶子模块；这里继续转出，
 // 保持既有导入路径可用。
 export { DeathPipelineError } from './death-errors.js';
 
@@ -29,9 +29,7 @@ export interface DeathResolverDeps {
    * merges the plugin's `KillOptions` (`tags`, optional `sourceSeat` override).
    * Invoked per hook, only when the plugin declares one.
    *
-   * 只负责拼装；状态修饰层（Architecture.md §7）由死亡管道在把上下文交给
-   * 钩子之前统一套上，判词类 passive 则直接跳过醉/毒的拥有者。构建器
-   * 不必也不应自己包装，免得套两层。
+   * 交付真实上下文；被动与死亡钩子自行判断醉毒、模拟模式和效果清理。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
 }

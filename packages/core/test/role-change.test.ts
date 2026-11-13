@@ -1,16 +1,16 @@
+import { trustedContextFields } from './trusted-context-fields.js';
 import { describe, expect, it } from 'vitest';
 import type { Player } from '../src/domain/player.js';
-import { applyMalady } from '../src/domain/status.js';
-import type { MaladyLayer } from '../src/domain/status.js';
+import { statusOf } from '../src/domain/status.js';
+import { impair } from './effect-fixture.js';
+import type { EffectId } from '../src/status/status-effects.js';
 import type { GameState } from '../src/domain/game-state.js';
-import type { QueryContext } from '../src/perception/query-context.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import type { ChooseContext, PluginContext } from '../src/plugin/plugin-context.js';
 import type { PluginState } from '../src/plugin/plugin-state.js';
 import type { RandomSource } from '../src/ports/random-source.js';
 import type { Storyteller } from '../src/ports/storyteller.js';
 import { changePlayerRole, RoleChangeError } from '../src/rules/role-change.js';
-import { createMaladyActions } from '../src/status/malady-actions.js';
 import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
 
 function plugin(id: string, hooks: CharacterPlugin['hooks'] = {}): CharacterPlugin {
@@ -35,29 +35,17 @@ function contextBuilder(state: GameState): {
       states.set(key, pluginState);
     }
 
-    const self = {
-      seat: player.seat,
-      alive: player.alive,
-      role: player.role,
-      team: 'townsfolk' as const,
-      alignment: player.alignment,
-    };
 
     return {
-      self,
-      players: state.players.map((candidate) => ({
-        seat: candidate.seat,
-        alive: candidate.alive,
-      })),
-      query: {} as QueryContext,
+      ...trustedContextFields(state, player, pluginState),
       storyteller: {} as Storyteller,
       random: {} as RandomSource,
       choose: {} as ChooseContext,
-      state: pluginState,
       setup: { choices: {} },
       night: {
         insert: () => {},
         suppress: () => {},
+        suppressWake: () => {},
         awaken: () => {},
       },
       tell: async () => {},
@@ -68,7 +56,6 @@ function contextBuilder(state: GameState): {
       },
       revive: async () => {},
       changeRole: async () => {},
-      ...createMaladyActions(state, self),
     };
   };
 
@@ -121,19 +108,13 @@ describe('changePlayerRole', () => {
       testPlayer(2),
     ]);
     const target = state.players[1]!;
-    const layer = applyMalady(target, {
-      applierSeat: 1,
-      applierAlignment: 'good',
-    });
+    const layer = impair(target, 'drunk');
     // 旧角色自己也在醉/毒里：清理是记账，修饰层不能把它拦掉。
-    applyMalady(state.players[0]!, { applierSeat: 99, applierAlignment: 'evil' });
+    impair(state.players[0]!, 'poisoned');
 
     const poisoner = plugin('poisoner', {
       onAbilityLost: async (ctx) => {
-        await ctx.releaseMalady(
-          { seat: target.seat, alive: target.alive },
-          ctx.state.layer as MaladyLayer,
-        );
+        await ctx.update(draft => draft.effects.end(ctx.state.layer as EffectId));
       },
     });
     const { buildContext, states } = contextBuilder(state);
@@ -147,7 +128,7 @@ describe('changePlayerRole', () => {
     );
 
     expect(state.players[0]!.role).toBe('imp');
-    expect(target.status.layers).toEqual([]);
+    expect(statusOf(target).drunk).toBe(false);
   });
 
   it('does not build a context when the old role declares no hook', async () => {

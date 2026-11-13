@@ -1,3 +1,4 @@
+import { effectStatus } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import { appendLogEntry, nominate, projectGameView, resolveLogViewer, sealLog, settleExecution } from '../src/index.js';
 import type { GameViewer, LogData } from '../src/index.js';
@@ -8,11 +9,11 @@ function projectionState() {
   const state = testState('night', 1, [
     testPlayer(3, {
       role: 'imp', alignment: 'evil', alive: false, votes: 1,
-      status: { layers: [{ applierSeat: 3, applierAlignment: 'evil' }] },
+      status: effectStatus('poisoned'),
     }),
     testPlayer(1, {
       role: 'drunk',
-      status: { layers: [{ applierSeat: null, applierAlignment: 'good' }] },
+      status: effectStatus('drunk'),
     }),
     testPlayer(2, { role: 'soldier', alive: false, votes: 0 }),
   ]);
@@ -295,7 +296,7 @@ describe('projectGameView', () => {
     expect(state.verdict).toEqual({ winner: 'good', reason: 'manual' });
     expect(state.dayState).toEqual({ nominations: [{ nominator: 1, nominee: 2, votes: 1, result: 'rejected' }], pendingExecution: null, executedToday: false, dayEnded: false });
     expect(state.players[1]!.role).toBe('drunk');
-    expect(state.players[1]!.status.layers).toHaveLength(1);
+    expect(state.players[1]!.status.effects).toHaveLength(1);
     expect(state.log.entries).toHaveLength(5);
     expect(state.log.entries[3]!.data).toEqual({ seat: 3, tags: ['demon-ability'] });
     expect(state.log.entries[0]!.source).toEqual({ actor: 'engine' });

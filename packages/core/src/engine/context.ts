@@ -7,22 +7,22 @@ import type { GameState } from '../domain/game-state.js';
 import type { DecisionId } from '../domain/ids.js';
 import type { Player } from '../domain/player.js';
 import type { Role, RoleId } from '../domain/role.js';
+import { statusOf } from '../domain/status.js';
 import { appendLogEntry } from '../log/game-log.js';
 import type { LogVisibility } from '../log/log-entry.js';
 import type { NightContext } from '../night/night-context.js';
 import type { NightControl } from '../night/night-control.js';
 import type { NightContextRequest } from '../night/night-pipeline.js';
 import {
-  createPerceiveResolver,
-  createTruePerceiveResolver,
-} from '../perception/perceive-resolver.js';
-import type { PlayerRef } from '../perception/player-ref.js';
+  createIdentityRegistrationResolver,
+} from '../registration/identity-registration.js';
+import type { PlayerRef } from '../domain/player-ref.js';
 import type {
   CandidateFilter,
-  PerceiveReading,
-  QueryContext,
+  IdentityReading,
+  RegistrationContext,
   RegistrationOption,
-} from '../perception/query-context.js';
+} from '../registration/registration-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type {
   ChooseContext,
@@ -30,33 +30,29 @@ import type {
   ChoosePlayersOptions,
   ChooseRoleOptions,
   KillOptions,
-  LearnOptions,
   LearnQuery,
   PluginContext,
   PluginLogPayload,
   PluginLogScope,
   SelfPlayerRef,
 } from '../plugin/plugin-context.js';
-import type { PluginState } from '../plugin/plugin-state.js';
+import { readonlySnapshot, type PluginState } from '../plugin/plugin-state.js';
+import { assertPluginState } from '../plugin/contract.js';
+import type { AbilityIdentity, AbilityInstanceId } from '../status/status-effects.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 import type { RandomSource } from '../ports/random-source.js';
-import type { PlausibleLieRequest, Storyteller } from '../ports/storyteller.js';
+import type { Storyteller } from '../ports/storyteller.js';
 import { createRevivalActions } from '../revival/revival-actions.js';
 import { changePlayerRole, RoleChangeError } from '../rules/role-change.js';
-import { createMaladyActions } from '../status/malady-actions.js';
+import { abilityIdentityFor, createEffectRuntime } from '../status/effect-runtime.js';
 import {
-  createStatusResolver,
-  createTrueStatusResolver,
-} from '../status/status-resolver.js';
-import { validateFakeInfo } from '../storyteller/fake-info.js';
-import { pairInformationSchema } from '../storyteller/pair-information.js';
+  createStatusRegistrationResolver,
+} from '../registration/status-registration.js';
 import type {
   ChoosePlayerQuestion,
   ChooseRoleQuestion,
   FreeformQuestion,
   PlayerCountRange,
-  PairInformationForm,
-  QuestionSource,
   StorytellerAnswer,
   StorytellerQuestion,
 } from '../storyteller/decision-point.js';
@@ -76,11 +72,7 @@ export interface ContextOptions {
    * 标 `demon-ability`，插件不必自己重复声明。
    */
   readonly tags?: readonly DeathTag[];
-  /**
-   * 这次能力结算的稳定标识，写进 `DeathIntent.source`。缺省按
-   * `plugin:<座位>:<角色>` 生成——管道对它不透明，只要求同一能力稳定。
-   */
-  readonly ability?: AbilityRef;
+
 }
 
 export interface ContextFactoryDeps {
@@ -109,13 +101,12 @@ export interface ContextFactoryDeps {
 export interface ContextFactory {
   /**
    * 白天总线 / 死亡结算 / 换角色以及状态与登记 resolver 共用的构建器。
-   * 只拼装，不套状态修饰层——包装由各执行器在外层统一做一次。
+   * 始终提供真实机械操作与只读真相；插件自己决定能力是否生效。
    */
   buildContext(player: Player, options?: ContextOptions): PluginContext;
   /**
    * 夜晚专用构建器：在基础上下文上补 `nightNumber` 与当晚的
-   * `NightControl`。`self` 按条目自己的角色建——插入的动作保留插入者
-   * 当时的角色，哪怕那个人之后换了角色。
+   * `NightControl`。self 始终读取当前真实角色；ability.role 记录条目的角色。
    */
   buildNightContext(request: NightContextRequest, options?: ContextOptions): NightContext;
 }
@@ -123,6 +114,7 @@ export interface ContextFactory {
 const NO_NIGHT: NightControl = {
   insert: () => {},
   suppress: () => {},
+  suppressWake: () => {},
   awaken: () => {},
 };
 
@@ -139,7 +131,7 @@ const TEAMS: readonly Team[] = [
  * 一局一份的生产版 `PluginContext` 工厂（Architecture.md §9「引擎接线」）。
  *
  * 夜晚、白天、死亡触发、换角色以及状态/登记 resolver 全部共用同一个
- * `buildContext(player)`；工厂只拼装、不套病层（§7「接线位置」）。决策 id
+ * `buildContext(player)`；工厂提供真实操作与真相快照。决策 id
  * 由工厂按局内开立顺序生成，不依赖网关的自增计数——进程重启后重放再次
  * 走到同一决策点，持久化的待决策才能靠稳定 id 重新对上（§15 约束 8）。
  */
@@ -149,9 +141,19 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
   let decisionSeq = 0;
   const nextDecisionId = (): DecisionId => `${state.gameId}:d${++decisionSeq}` as DecisionId;
 
-  const truePerceive = createTruePerceiveResolver(state, registry);
-  const trueStatus = createTrueStatusResolver(state);
-  const statusResolver = createStatusResolver(state, {
+  const effects = createEffectRuntime(state, async event => {
+    for (const observer of [...state.players].sort((a, b) => a.seat - b.seat)) {
+      const hook = registry.get(observer.role)?.hooks.onStatusChanged;
+      if (!hook) continue;
+      const target = findPlayer(state, event.player.seat)!;
+      await hook(buildContext(observer), Object.freeze({
+        ...event,
+        player: Object.freeze({ seat: target.seat, alive: target.alive }),
+        after: Object.freeze(statusOf(target)),
+      }));
+    }
+  });
+  const statusResolver = createStatusRegistrationResolver(state, {
     registry,
     buildContext: (player) => buildContext(player),
   });
@@ -166,43 +168,6 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       question,
       id: nextDecisionId(),
       parse: (answer) => parseStorytellerAnswer(question, answer, registry),
-    });
-  }
-
-  async function generatePlausibleLie(request: PlausibleLieRequest, source: QuestionSource): Promise<LearnQuery> {
-    let form: PairInformationForm | undefined;
-    let schema = { parse: validateFakeInfo };
-    if (request.deception?.type === 'pairInformation') {
-      const policy = request.deception;
-      const candidates = state.players.filter(player => player.alive && !policy.exclude.includes(player.seat));
-      const roles = registry.byTeam(policy.team)
-        .filter(role => !deps.scriptRoles || deps.scriptRoles.includes(role.id))
-        .map(role => role.id);
-      const pairs: PairInformationForm['pairs'][number][] = [];
-      for (let first = 0; first < candidates.length; first++) {
-        for (let second = first + 1; second < candidates.length; second++) {
-          if (roles.length) pairs.push({ first: candidates[first]!.seat, second: candidates[second]!.seat, roles });
-        }
-      }
-      form = { type: 'pairInformation', pairs, allowNone: true, noneType: policy.noneType };
-      schema = pairInformationSchema(form, candidates);
-    }
-    const question: FreeformQuestion<LearnQuery> = {
-      ...source,
-      type: 'freeform',
-      prompt:
-        `座位 ${request.seat} 的玩家醉了或中了毒，能力本应告诉他：` +
-        `${JSON.stringify(request.truth)}。` +
-        `请编一条同形状、听起来合理且满足登记约束的假信息。`,
-      schema,
-      ...(form ? { form } : {}),
-      reference: { reason: 'malady', truth: JSON.parse(JSON.stringify(request.truth)) },
-    };
-    return gateway.open<FreeformQuestion<LearnQuery>, LearnQuery>({
-      kind: 'storyteller',
-      question,
-      id: nextDecisionId(),
-      parse: (answer) => schema.parse(answer),
     });
   }
 
@@ -232,11 +197,10 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     request: NightContextRequest,
     options: ContextOptions = {},
   ): NightContext {
-    return {
-      ...buildContextFor(request.owner, request.role, request.night, options),
+    if (request.role !== request.owner.role) throw new EngineContextError('night action role must match owner role');
+    return Object.assign(buildContextFor(request.owner, request.role, request.night, options), {
       nightNumber: request.nightNumber,
-      night: request.night,
-    };
+    });
   }
 
   function buildContextFor(
@@ -244,6 +208,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     role: RoleId,
     night: NightControl,
     options: ContextOptions,
+    binding?: { readonly statePath: readonly string[]; readonly parent: AbilityIdentity },
   ): PluginContext {
     const current = findPlayer(state, player.seat);
     if (!current) {
@@ -260,75 +225,86 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       throw new EngineContextError(`no plugin state for seat ${player.seat}`);
     }
 
-    const self: SelfPlayerRef = {
-      seat: current.seat,
-      alive: current.alive,
-      role,
-      team: plugin.team,
-      alignment: current.alignment,
-    };
+    const statePath = binding?.statePath ?? [];
+    const identity: AbilityIdentity = binding ? Object.freeze({
+      instanceId: `${binding.parent.instanceId}:simulated:${role}:${JSON.stringify(statePath)}` as AbilityInstanceId,
+      seat: current.seat, role,
+    }) : abilityIdentityFor(current, role);
+    const ability = Object.freeze({ instanceId: identity.instanceId, role, mode: binding ? 'simulated' as const : 'actual' as const });
+    function snapshot(present: Player): SelfPlayerRef {
+      const actual = registry.get(present.role);
+      if (!actual) throw new EngineContextError(`role ${present.role} of seat ${present.seat} is not registered`);
+      return Object.freeze({
+        seat: present.seat, alive: present.alive, role: present.role,
+        team: actual.team, alignment: present.alignment, status: Object.freeze(statusOf(present)),
+      });
+    }
+    const self = snapshot(current);
 
     function decideFor<TResult>(question: FreeformQuestion<TResult>): Promise<TResult>;
     function decideFor<TQuestion extends StorytellerQuestion>(question: TQuestion): Promise<StorytellerAnswer<TQuestion>>;
     function decideFor(question: StorytellerQuestion): Promise<unknown> {
-      return decide({ ...question, actorSeat: self.seat, roleId: self.role });
+      return decide({ ...question, actorSeat: self.seat, roleId: ability.role });
     }
     const storyteller: Storyteller = {
       decide: decideFor,
-      generatePlausibleLie: request => generatePlausibleLie(request, { actorSeat: self.seat, roleId: self.role }),
     };
 
     // 座位序即数组序；死人也留在里面，alive 是权威生死、不套登记谎。
-    const players: readonly PlayerRef[] = state.players.map((present) => ({
-      seat: present.seat,
-      alive: present.alive,
-    }));
 
-    // 一次能力结算一个 resolver：perceive 的应答缓存跟着上下文走，
-    // 同一次结算里 candidates 之后再 perceive 不重复问说书人。
-    const perceiveResolver = createPerceiveResolver(state, {
+    const identityResolver = createIdentityRegistrationResolver(state, {
       registry,
       buildContext: (target) => buildContext(target),
+      cacheRevision: () => effects.revision,
     });
 
-    const query: QueryContext = {
-      roles: async (team) =>
-        registry
-          .byTeam(team)
-          .filter((role) => !deps.scriptRoles || deps.scriptRoles.includes(role.id))
-          .map((role) => role.id),
-      perceive: (target, reading) => perceiveResolver(target, reading, self.seat),
-      truePerceive: (target) => truePerceive(target),
+    const registration: RegistrationContext = {
+      identity: (target, reading) => identityResolver(target, reading, self.seat),
       status: (target) => statusResolver(target, self.seat),
-      trueStatus: (target) => trueStatus(target),
       candidates: (filter: CandidateFilter = {}) =>
-        findCandidates(state, filter, self.seat, perceiveResolver),
+        findCandidates(state, filter, self.seat, identityResolver),
     };
 
-    const choose = createChooseContext(self, gateway, nextDecisionId);
-    const maladies = createMaladyActions(state, self);
+    const choose = createChooseContext({ ...self, role: ability.role }, gateway, nextDecisionId);
     const revival = createRevivalActions(state, {
       onRevived: (seat) => night.awaken({ seat, alive: true }),
     });
 
     const source =
-      options.ability ?? (`plugin:${self.seat}:${self.role}` as AbilityRef);
+      identity.instanceId as unknown as AbilityRef;
     const hostTags = options.tags ?? [];
 
     return {
-      self,
-      players,
-      query,
+      get self() { return snapshot(current); },
+      get players() { return Object.freeze(state.players.map(snapshot)); },
+      ability,
+      simulate: (simulatedRole, relativePath) => {
+        const fullPath = [...statePath, ...relativePath];
+        if (fullPath.some(segment => !segment || ['__proto__', 'constructor', 'prototype'].includes(segment))) {
+          throw new EngineContextError('invalid simulated state path');
+        }
+        return buildContextFor(current, simulatedRole, night, {
+          ...(options.tags ? { tags: options.tags } : {}),
+        }, { statePath: fullPath, parent: identity });
+      },
+      effects: Object.freeze({ get: effects.get }),
+      scriptRoles: Object.freeze(registry.all().filter(role => !deps.scriptRoles || deps.scriptRoles.includes(role.id)).map(role => Object.freeze({ id: role.id, team: role.team }))),
+      update: edit => effects.update(identity, pluginState, draft => {
+        const boundState = nestedState(draft.state, statePath, true);
+        const result = edit({ state: boundState, effects: draft.effects });
+        assertPluginState(boundState);
+        return result;
+      }),
+      registration,
       storyteller,
       random,
-      state: pluginState,
+      get state() { return readonlySnapshot(nestedState(pluginState, statePath)); },
       setup: { choices: state.setup.setupChoices?.get(self.seat) ?? {} },
       choose,
       night,
-      learn: async (info: LearnQuery, selection?: LearnOptions) => {
-        const delivered = selection?.question ? await storyteller.decide(selection.question) : info;
-        // 这里记的是“实际送达”的那条：状态修饰层替换 learn 后，假话会作为
-        // info 重新走进来，落账与送达天然一致（Logging.md §2.3）。
+      learn: async (info: LearnQuery) => {
+        const delivered = info;
+        // 角色显式选择输出或说书人裁定；记录实际送达的同一份载荷。
         appendLogEntry(state, {
           source: { actor: 'plugin', seat: self.seat },
           visibility: { scope: 'player', seat: self.seat },
@@ -365,13 +341,29 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       },
       revive: (target) => revival.revive(target),
       changeRole,
-      applyMalady: (target) => maladies.applyMalady(target),
-      releaseMalady: (target, handle) => maladies.releaseMalady(target, handle),
-      purify: (target, malady) => maladies.purify(target, malady),
+
     };
   }
 
   return { buildContext, buildNightContext };
+}
+
+/** Read a bound memory path without creating it; only transaction drafts use create. */
+function nestedState(root: PluginState, path: readonly string[], create = false): PluginState {
+  let current = root;
+  for (const key of path) {
+    const value = current[key];
+    if (value === undefined) {
+      const created: PluginState = {};
+      if (create) current[key] = created;
+      current = created;
+    } else if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      current = value as PluginState;
+    } else {
+      throw new EngineContextError(`simulated state path ${path.join('.')} must contain objects`);
+    }
+  }
+  return current;
 }
 
 function visibilityFor(scope: PluginLogScope, seat: number): LogVisibility {
@@ -389,9 +381,9 @@ async function findCandidates(
   state: GameState,
   filter: CandidateFilter,
   askerSeat: number,
-  perceive: (
+  identity: (
     target: PlayerRef,
-    reading: PerceiveReading,
+    reading: IdentityReading,
     askerSeat?: number | null,
   ) => Promise<{
     role: RoleId;
@@ -416,16 +408,16 @@ async function findCandidates(
       result.push(ref);
       continue;
     }
-    const identity = needsRole
-      ? await perceive(ref, 'role', askerSeat)
+    const roleIdentity = needsRole
+      ? await identity(ref, 'role', askerSeat)
       : undefined;
     const alignment = needsAlignment
-      ? (await perceive(ref, 'alignment', askerSeat)).alignment
+      ? (await identity(ref, 'alignment', askerSeat)).alignment
       : undefined;
-    if (filter.role !== undefined && identity?.role !== filter.role) {
+    if (filter.role !== undefined && roleIdentity?.role !== filter.role) {
       continue;
     }
-    if (filter.team !== undefined && identity?.team !== filter.team) {
+    if (filter.team !== undefined && roleIdentity?.team !== filter.team) {
       continue;
     }
     if (filter.alignment !== undefined && alignment !== filter.alignment) {
@@ -450,7 +442,7 @@ function createChooseContext(
       actorSeat: self.seat, roleId: self.role,
       type: 'choosePlayer',
       prompt,
-      candidates,
+      candidates: candidates.map(({ seat, alive }) => ({ seat, alive })),
       count,
     };
     return gateway.open<ChoosePlayerQuestion, readonly PlayerRef[]>({
@@ -458,7 +450,7 @@ function createChooseContext(
       ownerSeat: self.seat,
       id: nextDecisionId(),
       question,
-      parse: (answer) => parsePlayerChoices(answer, candidates, count),
+      parse: (answer) => parsePlayerChoices(answer, candidates.map(({ seat, alive }) => ({ seat, alive })), count),
     });
   }
 

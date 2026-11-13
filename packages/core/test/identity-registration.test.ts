@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Team } from '../src/domain/alignment.js';
 import type { Player } from '../src/domain/player.js';
-import { applyMalady } from '../src/domain/status.js';
+import { impair } from './effect-fixture.js';
 import {
-  createPerceiveResolver,
-  createTruePerceiveResolver,
-  PerceiveQueryError,
-} from '../src/perception/perceive-resolver.js';
-import type { PerceiveResolverDeps } from '../src/perception/perceive-resolver.js';
+  createIdentityRegistrationResolver,
+  IdentityRegistrationError,
+} from '../src/registration/identity-registration.js';
+import type { IdentityRegistrationResolverDeps } from '../src/registration/identity-registration.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
-import type { CharacterHooks, PerceiveQueryEvent } from '../src/plugin/hooks.js';
+import type { CharacterHooks, IdentityRegistrationEvent } from '../src/plugin/hooks.js';
 import type { PluginContext } from '../src/plugin/plugin-context.js';
 import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
 
@@ -29,7 +28,7 @@ function plugin(
 function makeDeps(
   plugins: readonly CharacterPlugin[],
   built: BuiltContext[] = [],
-): PerceiveResolverDeps {
+): IdentityRegistrationResolverDeps {
   const registry = makeRegistry(plugins);
   return {
     registry,
@@ -51,13 +50,19 @@ function makeDeps(
 
 const ref = (seat: number, alive = true) => ({ seat, alive });
 
-describe('perceive resolver', () => {
+describe('identity registration resolver', () => {
+  it('rejects an unoccupied seat for either identity reading', async () => {
+    const state = testState('night', 0, [testPlayer(1, { role: 'soldier' })]);
+    const resolver = createIdentityRegistrationResolver(state, makeDeps([plugin('soldier')]));
+    await expect(resolver(ref(9), 'role')).rejects.toBeInstanceOf(IdentityRegistrationError);
+    await expect(resolver(ref(9), 'alignment')).rejects.toBeInstanceOf(IdentityRegistrationError);
+  });
   it('passes the truth through when the plugin has no responder', async () => {
     const state = testState('night', 0, [
       testPlayer(1, { role: 'spy', alignment: 'evil' }),
     ]);
     const built: BuiltContext[] = [];
-    const resolver = createPerceiveResolver(
+    const resolver = createIdentityRegistrationResolver(
       state,
       makeDeps([plugin('spy', {}, 'minion')], built),
     );
@@ -73,11 +78,11 @@ describe('perceive resolver', () => {
 
   it('answers with the responder return value, not the truth', async () => {
     const state = testState('night', 0, [testPlayer(1, { role: 'recluse' })]);
-    let seen: PerceiveQueryEvent | undefined;
+    let seen: IdentityRegistrationEvent | undefined;
     const recluse = plugin(
       'recluse',
       {
-        onPerceiveQuery: (_ctx, event) => {
+        onIdentityRegistration: (_ctx, event) => {
           seen = event;
           return { ...event.truth, alignment: 'evil' };
         },
@@ -86,7 +91,7 @@ describe('perceive resolver', () => {
     );
 
     const built: BuiltContext[] = [];
-    const resolver = createPerceiveResolver(state, makeDeps([recluse], built));
+    const resolver = createIdentityRegistrationResolver(state, makeDeps([recluse], built));
 
     await expect(resolver(ref(1), 'role', 3)).resolves.toEqual({
       seat: 1,
@@ -118,11 +123,11 @@ describe('perceive resolver', () => {
 
   it('defaults the asker seat to null when the host queries on its own behalf', async () => {
     const state = testState('night', 0, [testPlayer(1, { role: 'recluse' })]);
-    let seen: PerceiveQueryEvent | undefined;
+    let seen: IdentityRegistrationEvent | undefined;
     const recluse = plugin(
       'recluse',
       {
-        onPerceiveQuery: (_ctx, event) => {
+        onIdentityRegistration: (_ctx, event) => {
           seen = event;
           return event.truth;
         },
@@ -130,20 +135,20 @@ describe('perceive resolver', () => {
       'outsider',
     );
 
-    const resolver = createPerceiveResolver(state, makeDeps([recluse]));
+    const resolver = createIdentityRegistrationResolver(state, makeDeps([recluse]));
     await resolver(ref(1), 'role');
 
     expect(seen?.askerSeat).toBeNull();
   });
 
-  it('does not call the responder when the subject is drunk or poisoned', async () => {
+  it('lets the trusted responder define registration while poisoned', async () => {
     const state = testState('night', 0, [testPlayer(1, { role: 'recluse' })]);
-    applyMalady(state.players[0]!, { applierSeat: 2, applierAlignment: 'evil' });
+    impair(state.players[0]!, 'poisoned');
     let called = false;
     const recluse = plugin(
       'recluse',
       {
-        onPerceiveQuery: (_ctx, event) => {
+        onIdentityRegistration: (_ctx, event) => {
           called = true;
           return { ...event.truth, alignment: 'evil' };
         },
@@ -152,16 +157,16 @@ describe('perceive resolver', () => {
     );
 
     const built: BuiltContext[] = [];
-    const resolver = createPerceiveResolver(state, makeDeps([recluse], built));
+    const resolver = createIdentityRegistrationResolver(state, makeDeps([recluse], built));
 
     await expect(resolver(ref(1), 'role')).resolves.toEqual({
       seat: 1,
       role: 'recluse',
       team: 'outsider',
-      alignment: 'good',
+      alignment: 'evil',
     });
-    expect(called).toBe(false);
-    expect(built).toHaveLength(0);
+    expect(called).toBe(true);
+    expect(built).toHaveLength(1);
   });
 
   it('still calls the responder for a dead subject', async () => {
@@ -172,7 +177,7 @@ describe('perceive resolver', () => {
     const recluse = plugin(
       'recluse',
       {
-        onPerceiveQuery: (_ctx, event) => {
+        onIdentityRegistration: (_ctx, event) => {
           called = true;
           return { ...event.truth, alignment: 'evil' };
         },
@@ -181,7 +186,7 @@ describe('perceive resolver', () => {
     );
 
     const built: BuiltContext[] = [];
-    const resolver = createPerceiveResolver(state, makeDeps([recluse], built));
+    const resolver = createIdentityRegistrationResolver(state, makeDeps([recluse], built));
 
     await expect(resolver(ref(1, false), 'role')).resolves.toMatchObject({
       seat: 1,
@@ -199,7 +204,7 @@ describe('perceive resolver', () => {
     const spy = plugin(
       'spy',
       {
-        onPerceiveQuery: (_ctx, event) => ({
+        onIdentityRegistration: (_ctx, event) => ({
           ...event.truth,
           team: 'townsfolk',
           alignment: 'good',
@@ -208,7 +213,7 @@ describe('perceive resolver', () => {
       'minion',
     );
 
-    const resolver = createPerceiveResolver(state, makeDeps([spy]));
+    const resolver = createIdentityRegistrationResolver(state, makeDeps([spy]));
     await expect(resolver(ref(1), 'role')).resolves.toEqual({
       seat: 1,
       role: 'spy',
@@ -221,7 +226,7 @@ describe('perceive resolver', () => {
     const state = testState('night', 0, [
       testPlayer(1, { role: 'spy', alignment: 'evil' }),
     ]);
-    const resolver = createPerceiveResolver(
+    const resolver = createIdentityRegistrationResolver(
       state,
       makeDeps([plugin('spy', {}, 'minion')]),
     );
@@ -237,7 +242,7 @@ describe('perceive resolver', () => {
     const recluse = plugin(
       'recluse',
       {
-        onPerceiveQuery: (_ctx, event) => {
+        onIdentityRegistration: (_ctx, event) => {
           calls += 1;
           return { ...event.truth, alignment: 'evil' };
         },
@@ -245,7 +250,7 @@ describe('perceive resolver', () => {
       'outsider',
     );
 
-    const resolver = createPerceiveResolver(state, makeDeps([recluse]));
+    const resolver = createIdentityRegistrationResolver(state, makeDeps([recluse]));
 
     const first = await resolver(ref(1), 'role', 2);
     const second = await resolver(ref(1), 'role', 2);
@@ -259,12 +264,12 @@ describe('perceive resolver', () => {
 
   it('caches role and alignment readings separately', async () => {
     const state = testState('night', 0, [testPlayer(1, { role: 'recluse' })]);
-    const readings: PerceiveQueryEvent['reading'][] = [];
+    const readings: IdentityRegistrationEvent['reading'][] = [];
     let calls = 0;
     const recluse = plugin(
       'recluse',
       {
-        onPerceiveQuery: (_ctx, event) => {
+        onIdentityRegistration: (_ctx, event) => {
           calls += 1;
           readings.push(event.reading);
           return event.reading === 'alignment'
@@ -275,7 +280,7 @@ describe('perceive resolver', () => {
       'outsider',
     );
 
-    const resolver = createPerceiveResolver(
+    const resolver = createIdentityRegistrationResolver(
       state,
       makeDeps([recluse, plugin('imp', {}, 'demon')]),
     );
@@ -303,7 +308,7 @@ describe('perceive resolver', () => {
     const recluse = plugin(
       'recluse',
       {
-        onPerceiveQuery: (_ctx, event) => {
+        onIdentityRegistration: (_ctx, event) => {
           calls += 1;
           if (calls === 1) {
             throw new Error('storyteller unavailable');
@@ -314,7 +319,7 @@ describe('perceive resolver', () => {
       'outsider',
     );
 
-    const resolver = createPerceiveResolver(state, makeDeps([recluse]));
+    const resolver = createIdentityRegistrationResolver(state, makeDeps([recluse]));
 
     await expect(resolver(ref(1), 'role')).rejects.toThrow('storyteller unavailable');
     await expect(resolver(ref(1), 'role')).resolves.toMatchObject({ seat: 1 });
@@ -326,13 +331,13 @@ describe('perceive resolver', () => {
     const recluse = plugin(
       'recluse',
       {
-        onPerceiveQuery: (_ctx, event) => ({ ...event.truth, seat: 2 }),
+        onIdentityRegistration: (_ctx, event) => ({ ...event.truth, seat: 2 }),
       },
       'outsider',
     );
 
-    const resolver = createPerceiveResolver(state, makeDeps([recluse]));
-    await expect(resolver(ref(1), 'role')).rejects.toBeInstanceOf(PerceiveQueryError);
+    const resolver = createIdentityRegistrationResolver(state, makeDeps([recluse]));
+    await expect(resolver(ref(1), 'role')).rejects.toBeInstanceOf(IdentityRegistrationError);
   });
 
   it('rejects an answer with an unregistered role', async () => {
@@ -340,70 +345,14 @@ describe('perceive resolver', () => {
     const recluse = plugin(
       'recluse',
       {
-        onPerceiveQuery: (_ctx, event) => ({ ...event.truth, role: 'ghost' }),
+        onIdentityRegistration: (_ctx, event) => ({ ...event.truth, role: 'ghost' }),
       },
       'outsider',
     );
 
-    const resolver = createPerceiveResolver(state, makeDeps([recluse]));
-    await expect(resolver(ref(1), 'role')).rejects.toBeInstanceOf(PerceiveQueryError);
+    const resolver = createIdentityRegistrationResolver(state, makeDeps([recluse]));
+    await expect(resolver(ref(1), 'role')).rejects.toBeInstanceOf(IdentityRegistrationError);
   });
 
-  it('throws PerceiveQueryError for a seat no player occupies', async () => {
-    const state = testState('night', 0, [testPlayer(1)]);
-    const registry = makeRegistry([plugin('washerwoman')]);
-    const resolver = createPerceiveResolver(state, makeDeps([plugin('washerwoman')]));
-    const truePerceive = createTruePerceiveResolver(state, registry);
 
-    await expect(resolver(ref(9), 'role')).rejects.toBeInstanceOf(PerceiveQueryError);
-    await expect(truePerceive(ref(9))).rejects.toBeInstanceOf(PerceiveQueryError);
-  });
-});
-
-describe('truePerceive resolver', () => {
-  it('returns the authoritative truth even when the responder would lie', async () => {
-    const state = testState('night', 0, [testPlayer(1, { role: 'recluse' })]);
-    const recluse = plugin(
-      'recluse',
-      {
-        onPerceiveQuery: (_ctx, event) => ({ ...event.truth, alignment: 'evil' }),
-      },
-      'outsider',
-    );
-
-    const built: BuiltContext[] = [];
-    const registered = createPerceiveResolver(state, makeDeps([recluse], built));
-    const truePerceive = createTruePerceiveResolver(state, makeRegistry([recluse]));
-
-    await expect(registered(ref(1), 'role')).resolves.toMatchObject({ alignment: 'evil' });
-    await expect(truePerceive(ref(1))).resolves.toEqual({
-      seat: 1,
-      role: 'recluse',
-      team: 'outsider',
-      alignment: 'good',
-    });
-    expect(built).toHaveLength(1); // 只有登记那条路会拼上下文
-  });
-
-  it('ignores the responder and reads the state fresh', async () => {
-    const state = testState('night', 0, [testPlayer(1, { role: 'recluse' })]);
-    const recluse = plugin(
-      'recluse',
-      {
-        onPerceiveQuery: () => ({
-          seat: 1,
-          role: 'recluse',
-          team: 'outsider',
-          alignment: 'evil',
-        }),
-      },
-      'outsider',
-    );
-
-    const truePerceive = createTruePerceiveResolver(state, makeRegistry([recluse]));
-
-    await expect(truePerceive(ref(1))).resolves.toMatchObject({ alignment: 'good' });
-    state.players[0]!.alignment = 'evil';
-    await expect(truePerceive(ref(1))).resolves.toMatchObject({ alignment: 'evil' });
-  });
 });

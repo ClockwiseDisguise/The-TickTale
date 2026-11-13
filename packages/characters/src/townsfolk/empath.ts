@@ -1,3 +1,4 @@
+import { learnInformation } from '../ability/ability.js';
 import type { LearnQuery, NightContext, PlayerRef } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 
@@ -44,10 +45,10 @@ export function livingNeighbors(
 async function learnEvilNeighborCount(ctx: NightContext): Promise<void> {
   let count = 0;
   for (const neighbor of livingNeighbors(ctx.players, ctx.self.seat)) {
-    const seen = await ctx.query.perceive(neighbor, 'alignment');
+    const seen = await ctx.registration.identity(neighbor, 'alignment');
     if (seen.alignment === 'evil') count += 1;
   }
-  await ctx.learn({ type: 'evilNeighborCount', count });
+  await learnInformation(ctx, { type: 'evilNeighborCount', count });
 }
 
 /** 共情者：每个夜晚得知左右两名存活邻居中有几名邪恶玩家。 */

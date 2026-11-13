@@ -1,3 +1,4 @@
+import { learnInformation } from '../ability/ability.js';
 import type { Alignment, LearnQuery, NightContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 
@@ -26,9 +27,9 @@ export function countAdjacentEvilPairs(
 async function learnEvilNeighborPairs(ctx: NightContext): Promise<void> {
   const alignments: Alignment[] = [];
   for (const player of ctx.players) {
-    alignments.push((await ctx.query.perceive(player, 'alignment')).alignment);
+    alignments.push((await ctx.registration.identity(player, 'alignment')).alignment);
   }
-  await ctx.learn({
+  await learnInformation(ctx, {
     type: 'evilNeighborPairs',
     count: countAdjacentEvilPairs(alignments),
   });

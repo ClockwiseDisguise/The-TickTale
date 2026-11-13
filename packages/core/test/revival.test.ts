@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyDeath } from '../src/death/stages/apply-death.js';
 import { UNLIMITED_VOTES } from '../src/domain/player.js';
 import { runNight } from '../src/night/night-pipeline.js';
-import type { PlayerRef } from '../src/perception/player-ref.js';
+import type { PlayerRef } from '../src/domain/player-ref.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import { applyRevival } from '../src/revival/apply-revival.js';
 import { createRevivalActions, RevivalError } from '../src/revival/revival-actions.js';

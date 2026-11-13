@@ -161,7 +161,7 @@ assertGameSetup(input, registry); // 失败抛 GameSetupError，携带全部 iss
 | 罂粟种植者 | CharacterSkills.md:222 | 互认抑制/死亡后互认由插件实现 |
 | 圣徒 | CharacterSkills.md:230 | 常规运行时；正文无额外开局配置约束 |
 | 落难少女 | CharacterSkills.md:233 | 在场通报由插件送达 |
-| 解谜大师 | CharacterSkills.md:239 | 醉酒目标与持续病层由插件管理 |
+| 解谜大师 | CharacterSkills.md:239 | 醉酒目标与持续状态效果由插件管理 |
 | 管家 | CharacterSkills.md:245 | 常规运行时；正文无额外开局配置约束 |
 | 魔像 | CharacterSkills.md:250 | 常规运行时；正文无额外开局配置约束 |
 | 酒鬼 | CharacterSkills.md:256 | 真实外来者；认知镇民由插件/送达方维护 |

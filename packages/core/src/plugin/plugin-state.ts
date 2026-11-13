@@ -13,3 +13,19 @@ export interface PluginState {
   usesRemaining?: Record<string, number>;
   [key: string]: unknown;
 }
+
+/** Recursive immutable snapshot of JSON-compatible private memory. */
+export type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
+export function readonlySnapshot<T>(value: T): DeepReadonly<T> {
+  const visited = new WeakSet<object>();
+  function freeze(item: unknown): void {
+    if (item !== null && typeof item === 'object' && !visited.has(item)) {
+      visited.add(item);
+      for (const child of Object.values(item)) freeze(child);
+      Object.freeze(item);
+    }
+  }
+  const result = structuredClone(value);
+  freeze(result);
+  return result as DeepReadonly<T>;
+}

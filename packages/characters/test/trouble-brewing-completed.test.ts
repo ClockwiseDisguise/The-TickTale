@@ -18,6 +18,7 @@ import {
   type Team,
 } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
+import { fixtureAbility, fixturePlayer, memorySnapshot, memoryUpdate } from './effect-fixture.js';
 import {
   createCharacterRegistry,
   mayor,
@@ -42,6 +43,7 @@ function base(
     state?: Record<string, unknown>;
   } = {},
 ): PluginContext {
+  const memory = overrides.state ?? {};
   return {
     self: {
       seat: overrides.seat ?? 1,
@@ -49,17 +51,13 @@ function base(
       role,
       team: overrides.team ?? 'townsfolk',
       alignment: overrides.alignment ?? 'good',
+      status: { alive: overrides.alive ?? true, drunk: false, poisoned: false },
     },
-    players: overrides.players ?? [ref(1), ref(2), ref(3)],
-    state: overrides.state ?? {},
-    query: {
-      truePerceive: async (player: PlayerRef) => ({
-        seat: player.seat,
-        role: 'soldier',
-        team: 'townsfolk',
-        alignment: 'good' as const,
-      }),
-    },
+    players: (overrides.players ?? [ref(1), ref(2), ref(3)]).map(player => fixturePlayer({ ...player, role: 'soldier' })),
+    get state() { return memorySnapshot(memory); },
+    update: memoryUpdate(memory),
+    ability: fixtureAbility(role),
+    scriptRoles: [],
   } as unknown as PluginContext;
 }
 
@@ -78,8 +76,8 @@ describe('贞洁者', () => {
     const state: Record<string, unknown> = {};
     const ctx = {
       ...base('virgin', { state }),
-      query: {
-        perceive: async () => ({
+      registration: {
+        identity: async () => ({
           seat: 2,
           role: 'soldier',
           team: 'townsfolk',
@@ -99,8 +97,8 @@ describe('贞洁者', () => {
     const state: Record<string, unknown> = {};
     const ctx = {
       ...base('virgin', { state }),
-      query: {
-        perceive: async () => ({
+      registration: {
+        identity: async () => ({
           seat: 2,
           role: 'spy',
           team: 'minion',
@@ -122,8 +120,8 @@ describe('贞洁者', () => {
     const state: Record<string, unknown> = { usesRemaining: { virgin: 0 } };
     const ctx = {
       ...base('virgin', { state }),
-      query: {
-        perceive: async () => ({
+      registration: {
+        identity: async () => ({
           seat: 2,
           role: 'soldier',
           team: 'townsfolk',
@@ -149,8 +147,8 @@ describe('猎手', () => {
   ): PluginContext {
     return {
       ...base('slayer', { state }),
-      query: {
-        perceive: async () => ({
+      registration: {
+        identity: async () => ({
           seat: 2,
           role: team === 'demon' ? 'imp' : 'poisoner',
           team,
@@ -232,14 +230,12 @@ describe('镇长', () => {
   it('旅行者不占人头：三名非旅行者存活即可获胜', async () => {
     const ctx = {
       ...base('mayor', { players: [ref(1), ref(2), ref(3), ref(4)] }),
-      query: {
-        truePerceive: async (player: PlayerRef) => ({
-          seat: player.seat,
-          role: player.seat === 4 ? 'thief' : 'soldier',
-          team: player.seat === 4 ? 'traveler' : 'townsfolk',
+      players: [1, 2, 3, 4].map(seat => fixturePlayer({
+          seat,
+          role: seat === 4 ? 'thief' : 'soldier',
+          team: seat === 4 ? 'traveler' : 'townsfolk',
           alignment: 'good' as const,
-        }),
-      },
+        })),
     } as unknown as PluginContext;
 
     expect(await mayor.hooks.winCondition!(ctx, winEvent)).toEqual({
@@ -360,14 +356,14 @@ describe('镇长', () => {
 });
 
 describe('陌客与间谍的登记', () => {
-  function perceiveEvent(
+  function registrationEvent(
     reading: 'role' | 'alignment',
     truth: {
       role: RoleId;
       team: Team;
       alignment: 'good' | 'evil';
     },
-  ): Parameters<NonNullable<typeof recluse.hooks.onPerceiveQuery>>[1] {
+  ): Parameters<NonNullable<typeof recluse.hooks.onIdentityRegistration>>[1] {
     return {
       askerSeat: 2,
       reading,
@@ -390,7 +386,7 @@ describe('陌客与间谍的登记', () => {
     return {
       ...base(role, { team, alignment }),
       storyteller,
-      query: { roles: async (wanted: Team) => roleIds(wanted) },
+      scriptRoles: (['townsfolk', 'outsider', 'minion', 'demon'] as const).flatMap(team => roleIds(team).map(id => ({ id, team }))),
     } as unknown as PluginContext;
   }
 
@@ -416,9 +412,9 @@ describe('陌客与间谍的登记', () => {
     const { storyteller, questions } = answers({ role: 'imp', team: 'demon' });
     const ctx = registrationContext('recluse', 'outsider', 'good', storyteller);
 
-    const seen = await recluse.hooks.onPerceiveQuery!(
+    const seen = await recluse.hooks.onIdentityRegistration!(
       ctx,
-      perceiveEvent('role', { role: 'recluse', team: 'outsider', alignment: 'good' }),
+      registrationEvent('role', { role: 'recluse', team: 'outsider', alignment: 'good' }),
     );
 
     expect(seen).toEqual({
@@ -447,9 +443,9 @@ describe('陌客与间谍的登记', () => {
     });
     const ctx = registrationContext('recluse', 'outsider', 'good', storyteller);
 
-    const seen = await recluse.hooks.onPerceiveQuery!(
+    const seen = await recluse.hooks.onIdentityRegistration!(
       ctx,
-      perceiveEvent('role', { role: 'recluse', team: 'outsider', alignment: 'good' }),
+      registrationEvent('role', { role: 'recluse', team: 'outsider', alignment: 'good' }),
     );
 
     expect(seen).toEqual({
@@ -468,9 +464,9 @@ describe('陌客与间谍的登记', () => {
     );
     const ctx = registrationContext('recluse', 'outsider', 'good', storyteller);
 
-    const seen = await recluse.hooks.onPerceiveQuery!(
+    const seen = await recluse.hooks.onIdentityRegistration!(
       ctx,
-      perceiveEvent('role', { role: 'recluse', team: 'outsider', alignment: 'good' }),
+      registrationEvent('role', { role: 'recluse', team: 'outsider', alignment: 'good' }),
     );
 
     expect(seen).toEqual({
@@ -488,9 +484,9 @@ describe('陌客与间谍的登记', () => {
     const { storyteller, questions } = answers({ alignment: 'evil' });
     const ctx = registrationContext('recluse', 'outsider', 'good', storyteller);
 
-    const seen = await recluse.hooks.onPerceiveQuery!(
+    const seen = await recluse.hooks.onIdentityRegistration!(
       ctx,
-      perceiveEvent('alignment', {
+      registrationEvent('alignment', {
         role: 'recluse',
         team: 'outsider',
         alignment: 'good',
@@ -522,9 +518,9 @@ describe('陌客与间谍的登记', () => {
     });
     const ctx = registrationContext('recluse', 'outsider', 'good', storyteller);
 
-    const seen = await recluse.hooks.onPerceiveQuery!(
+    const seen = await recluse.hooks.onIdentityRegistration!(
       ctx,
-      perceiveEvent('alignment', {
+      registrationEvent('alignment', {
         role: 'recluse',
         team: 'outsider',
         alignment: 'good',
@@ -546,9 +542,9 @@ describe('陌客与间谍的登记', () => {
     });
     const ctx = registrationContext('spy', 'minion', 'evil', storyteller);
 
-    const seen = await spy.hooks.onPerceiveQuery!(
+    const seen = await spy.hooks.onIdentityRegistration!(
       ctx,
-      perceiveEvent('role', { role: 'spy', team: 'minion', alignment: 'evil' }),
+      registrationEvent('role', { role: 'spy', team: 'minion', alignment: 'evil' }),
     );
 
     expect(seen).toEqual({
@@ -570,9 +566,9 @@ describe('陌客与间谍的登记', () => {
     );
     const ctx = registrationContext('spy', 'minion', 'evil', storyteller);
 
-    const seen = await spy.hooks.onPerceiveQuery!(
+    const seen = await spy.hooks.onIdentityRegistration!(
       ctx,
-      perceiveEvent('role', { role: 'spy', team: 'minion', alignment: 'evil' }),
+      registrationEvent('role', { role: 'spy', team: 'minion', alignment: 'evil' }),
     );
 
     expect(seen).toEqual({
@@ -590,9 +586,9 @@ describe('陌客与间谍的登记', () => {
     const { storyteller, questions } = answers({ alignment: 'good' });
     const ctx = registrationContext('spy', 'minion', 'evil', storyteller);
 
-    const seen = await spy.hooks.onPerceiveQuery!(
+    const seen = await spy.hooks.onIdentityRegistration!(
       ctx,
-      perceiveEvent('alignment', { role: 'spy', team: 'minion', alignment: 'evil' }),
+      registrationEvent('alignment', { role: 'spy', team: 'minion', alignment: 'evil' }),
     );
 
     expect(seen).toEqual({
@@ -621,19 +617,14 @@ describe('间谍的魔典', () => {
         alignment: 'evil',
         players: [ref(1), ref(2, false)],
       }),
-      query: {
-        truePerceive: async (player: PlayerRef) => ({
-          seat: player.seat,
-          role: player.seat === 1 ? 'spy' : 'imp',
-          team: player.seat === 1 ? 'minion' : 'demon',
+      players: [1, 2].map(seat => fixturePlayer({
+          seat,
+          role: seat === 1 ? 'spy' : 'imp',
+          team: seat === 1 ? 'minion' : 'demon',
           alignment: 'evil' as const,
-        }),
-        trueStatus: async (player: PlayerRef) => ({
-          alive: player.seat === 1,
-          drunk: player.seat === 2,
-          poisoned: false,
-        }),
-      },
+          alive: seat === 1,
+          status: { alive: seat === 1, drunk: seat === 2, poisoned: false },
+        })),
       learn: async (info: LearnQuery) => {
         learned.push(info);
       },
@@ -696,14 +687,10 @@ describe('红唇女郎', () => {
         alignment: 'evil',
         players,
       }),
-      query: {
-        truePerceive: async () => ({
-          seat: 6,
-          role: deadRole.role,
-          team: deadRole.team,
-          alignment: 'evil' as const,
-        }),
-      },
+      players: players.map(player => fixturePlayer({ ...player,
+        role: player.seat === 6 ? deadRole.role : player.seat === 5 ? 'scarlet-woman' : 'soldier',
+        team: player.seat === 6 ? deadRole.team as Team : player.seat === 5 ? 'minion' : 'townsfolk',
+      })),
       changeRole: async (target: PlayerRef, role: RoleId) => {
         changes.push({ seat: target.seat, role });
       },
@@ -731,14 +718,11 @@ describe('红唇女郎', () => {
     const players = [ref(1), ref(2), ref(5), ref(8), ref(6, false)];
     const ctx = {
       ...successionContext(players, { role: 'imp', team: 'demon' }, changes),
-      query: {
-        truePerceive: async (player: PlayerRef) => ({
-          seat: player.seat,
+      players: players.map(player => fixturePlayer({ ...player,
           role: player.seat === 6 ? 'imp' : player.seat === 8 ? 'thief' : 'soldier',
           team: player.seat === 6 ? 'demon' : player.seat === 8 ? 'traveler' : 'townsfolk',
           alignment: 'good' as const,
-        }),
-      },
+        })),
     } as unknown as PluginContext;
 
     await scarletWoman.hooks.onOtherDeath!(ctx, death(6));

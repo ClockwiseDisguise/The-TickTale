@@ -1,3 +1,4 @@
+import { impaired, playerRef } from '../ability/ability.js';
 import type {
   DeathIntent,
   NightContext,
@@ -17,15 +18,17 @@ function monkRecord(ctx: PluginContext): MonkRecord | undefined {
 
 /**
  * 除自己以外的玩家都可以选，死者也算——角色文本不限制目标存活；选一个
- * 不会挨刀的人等于浪费今晚的保护。醉/毒时照常选人、照常记录，但
- * `passive` 不会被询问，保护自然不生效。
+ * 不会挨刀的人等于浪费今晚的保护。醉/毒时照常选人，
+ * 本插件不建立保护记录，并在被动钩子里显式检查拥有者状态。
  */
 async function chooseWard(ctx: NightContext): Promise<void> {
   const target = await ctx.choose.player({
     prompt: '僧侣：选择一名除你以外的玩家，当晚恶魔的负面能力对他无效',
-    candidates: ctx.players.filter((player) => player.seat !== ctx.self.seat),
+    candidates: ctx.players.filter((player) => player.seat !== ctx.self.seat).map(playerRef),
   });
-  ctx.state.monk = { target } satisfies MonkRecord;
+  await ctx.update(draft => { delete draft.state.monk; });
+  if (impaired(ctx)) return;
+  await ctx.update(draft => { draft.state.monk = { target } satisfies MonkRecord; });
 }
 
 /**
@@ -33,6 +36,7 @@ async function chooseWard(ctx: NightContext): Promise<void> {
  * 生效。刺客式穿透仍由死亡管道在仲裁阶段无视本免疫。
  */
 function shield(ctx: PluginContext, intent: DeathIntent): boolean {
+  if (impaired(ctx)) return false;
   const record = monkRecord(ctx);
   return (
     record !== undefined &&
@@ -42,7 +46,7 @@ function shield(ctx: PluginContext, intent: DeathIntent): boolean {
 }
 
 async function clearWard(ctx: PluginContext): Promise<void> {
-  delete ctx.state.monk;
+  await ctx.update(draft => { delete draft.state.monk; });
 }
 
 /**

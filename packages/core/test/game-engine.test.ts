@@ -147,7 +147,7 @@ describe('game engine', () => {
     ]);
     expect(state.players.every((entry) => entry.alive && entry.votes === UNLIMITED_VOTES)).toBe(true);
     expect(JSON.parse(JSON.stringify(state)).players[0].votes).toBe(UNLIMITED_VOTES);
-    expect(state.players.every((entry) => entry.status.layers.length === 0)).toBe(true);
+    expect(state.players.every((entry) => entry.status.effects.length === 0)).toBe(true);
     expect(state.setup).toEqual({ spectatorVisibility: 'storyteller' });
     expect(state.phase).toBe('night');
     expect(state.dayNumber).toBe(0);

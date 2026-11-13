@@ -1,6 +1,6 @@
-import type { PlayerRef } from '../perception/player-ref.js';
-import type { LearnQuery } from '../plugin/plugin-context.js';
-import type { PairInformationForm, QuestionSchema } from './decision-point.js';
+import type { PlayerRef } from '@ticktale/core';
+import type { LearnQuery } from '@ticktale/core';
+import type { PairInformationForm, QuestionSchema } from '@ticktale/core';
 import { FakeInfoError, validateFakeInfo } from './fake-info.js';
 
 /** 前后端共用表单只包含数据；此校验器始终留在服务端。 */

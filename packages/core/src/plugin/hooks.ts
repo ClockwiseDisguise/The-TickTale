@@ -4,11 +4,29 @@ import type { Phase } from '../domain/phase.js';
 import type { RoleId } from '../domain/role.js';
 import type { PlayerStatus } from '../domain/status.js';
 import type { NightContext } from '../night/night-context.js';
-import type { PerceivedPlayer, PlayerRef, TruePlayer } from '../perception/player-ref.js';
-import type { PerceiveReading } from '../perception/query-context.js';
+import type { PlayerRef } from '../domain/player-ref.js';
+import type { IdentityReading, RegisteredIdentity } from '../registration/registration-context.js';
 import type { PlayerKnownIdentity } from '../view/player-view.js';
-import type { PluginContext, SelfPlayerRef } from './plugin-context.js';
-import type { PluginState } from './plugin-state.js';
+import type { PluginAbility, PluginContext, PluginPlayer, SelfPlayerRef } from './plugin-context.js';
+import type { DeepReadonly, PluginState } from './plugin-state.js';
+import type { EffectId } from '../status/status-effects.js';
+
+export interface StatusChangedEvent {
+  readonly player: PlayerRef;
+  readonly before: PlayerStatus;
+  readonly after: PlayerStatus;
+  /** Includes provenance changes that leave the aggregate status unchanged. */
+  readonly changedEffects: readonly EffectId[];
+}
+
+export type StatusChangedTrigger = (ctx: PluginContext, event: StatusChangedEvent) => void | Promise<void>;
+
+export interface NightResolveEvent {
+  readonly nightNumber: number;
+  readonly wake: 'completed' | 'suppressed' | 'none';
+}
+
+export type NightResolveTrigger = (ctx: NightContext, event: NightResolveEvent) => void | Promise<void>;
 
 export interface NominationEvent {
   readonly nominator: PlayerRef;
@@ -21,8 +39,8 @@ export interface NominationEvent {
  * `immediateExecution` 表示"立刻处决该玩家，跳过投票并关闭当日提名"
  * （贞洁者）；白天仍由说书人的 `endDay` 收尾。
  * 插件只表达规则，不自己 `kill`：处决结算、`execution` 事件、公开死亡公告
- * 与胜负检查都由宿主按标准处决流程完成。拥有者醉/毒时总线会丢弃该请求
- * （静默能力不生效），插件仍然完成了"首次已发生"的记账。
+ * 与胜负检查都由宿主按标准处决流程完成。可信插件自行检查醉毒与模拟模式，
+ * 并在能力失效时完成"首次已发生"的记账。
  */
 export interface NominationResponse {
   readonly immediateExecution?: PlayerRef;
@@ -110,15 +128,7 @@ export interface DawnEvent {}
 /** `onDusk` 的事件载荷，同 `DawnEvent`。 */
 export interface DuskEvent {}
 
-/**
- * 插件能看到的死亡通知。
- *
- * `sourceSeat` 是发起这次死亡的能力主人；引擎/说书人直接下刀（含处决）
- * 为 null。只给座位，不给角色/阵营 —— 那些走 `query.truePerceive`。
- *
- * `phase` 是死亡发生时的阶段，供"如果你在夜晚死亡"一类能力区分场景
- * （守鸦人、贤者）；处决与白天说书人下刀都不会记成夜晚。
- */
+
 export interface DeathEvent {
   readonly player: PlayerRef;
   readonly tags: readonly DeathTag[];
@@ -131,14 +141,13 @@ export interface DeathEvent {
  *
  * 真实状态是宿主自己算好再交给应答者的：第一方插件代码是可信的，可以看真相
  * （Architecture.md §8）。而发起查询的那个能力看到的，是这个应答者返回的
- * 结果 —— 不是真相。
+ * 登记结果；真实快照仍可从 ctx.self / ctx.players 读取。
  */
-export interface StatusQueryEvent {
+export interface StatusRegistrationEvent {
   /**
    * 是谁问的。宿主自己问（开局配置、投影之类）时是 null。
    *
-   * 故意只给座位号：应答者可以区别对待不同的询问者，但没法顺着它读出
-   * 询问者的角色。
+   * 事件只携带座位号；可信应答者可从 ctx.players 读取询问者的真实身份。
    */
   readonly askerSeat: number | null;
 
@@ -146,39 +155,21 @@ export interface StatusQueryEvent {
   readonly truth: PlayerStatus;
 }
 
-/**
- * 回答"关于我自己的状态查询" —— 别人来问，自己来问（`query.status(ctx.self)`
- * 也走这条路；真相通道 `query.trueStatus` 不走）。
- *
- * 跑的时候用的是被查玩家自己的上下文（`ctx.self` 就是本人，插件状态按座位
- * 一份，Architecture.md §11-2），由引擎像建夜晚上下文那样建出来。
- *
- * 这个钩子可以不写：不写就原样返回真相。
- *
- * 被问玩家自己醉/毒时宿主不会调用它，而是直接把真相当答案 —— 登记能力
- * 不生效（醉僵王不再登记成活人）。连上下文都不建，免得失效的应答者去开
- * 决策点（Architecture.md §7）。
- *
- * 返回值是整体替换，不是打补丁 —— 像僵王那种登记，死了也要回答
- * `{ ...truth, alive: true }`，而不是只改 alive 一个字段。
- */
-export type StatusQueryResponder = (
+
+export type StatusRegistrationResponder = (
   ctx: PluginContext,
-  event: StatusQueryEvent,
+  event: StatusRegistrationEvent,
 ) => PlayerStatus | Promise<PlayerStatus>;
 
 /**
  * 转到"被查玩家自己的角色插件"手上的角色/阵营查询。
  *
- * 与 `StatusQueryEvent` 对称：宿主先把真相算好交进来，插件决定这次查询
+ * 与 `StatusRegistrationEvent` 对称：宿主先把真相算好交进来，插件决定这次查询
  * 看到什么。需要说书人裁定时，插件自己经 `ctx.storyteller.decide` 开
  * `RegisterPlayerQuestion`，再把答案补成完整快照返回。
  */
-export interface PerceiveQueryEvent {
-  /**
-   * 是谁问的；宿主自己问（投影、初始化之类）时是 null。
-   * 只给座位：要按询问者的角色分支，插件可以自己经 `truePerceive` 查。
-   */
+export interface IdentityRegistrationEvent {
+
   readonly askerSeat: number | null;
 
   /**
@@ -188,10 +179,10 @@ export interface PerceiveQueryEvent {
    * 分开裁定的——查阵营时只问"善良还是邪恶"，查角色时只问"陌客/某爪牙/
    * 某恶魔"，同一次能力里两面互不牵连。
    */
-  readonly reading: PerceiveReading;
+  readonly reading: IdentityReading;
 
   /** 被查玩家的权威真相，直接从游戏状态与注册表里取。 */
-  readonly truth: TruePlayer;
+  readonly truth: RegisteredIdentity;
 }
 
 /**
@@ -201,29 +192,27 @@ export interface PerceiveQueryEvent {
  * 读 `role` 时决定角色与队伍，读 `alignment` 时决定阵营；另一面应保持
  * `truth`。消费方直接读对应字段，不要从 `role` 反推队伍。
  *
- * 这个钩子可以不写：不写就原样透传真相。被查玩家自己醉/毒时宿主不会
- * 调用它，直接返回真相（登记能力不生效，Architecture.md §7）；死了照常
- * 调用——间谍/陌客死后仍可能被当作别的角色。
+ * 这个钩子可以不写：不写就透传真相。醉毒时也被询问，由角色判断是否登记。
+ * 死者照常应答——间谍/陌客死后仍可能被当作别的角色。
  */
-export type PerceiveQueryResponder = (
+export type IdentityRegistrationResponder = (
   ctx: PluginContext,
-  event: PerceiveQueryEvent,
-) => PerceivedPlayer | Promise<PerceivedPlayer>;
+  event: IdentityRegistrationEvent,
+) => RegisteredIdentity | Promise<RegisteredIdentity>;
 
 export type NightAction = (ctx: NightContext) => Promise<void>;
 
 /**
  * 夜晚排期视图：宿主在当晚动作开跑前交给"排期钩子"的那份快照。
  *
- * 排期不是能力效果，**不经过状态修饰层**——酒鬼即使永久醉酒，也要每夜按
- * 伪装角色被排进夜晚表。视图只够决定"补插什么行动、排在哪个时段"，不提供
- * `learn` / `kill` 一类能力动词；补出来的行动仍以排期者自己的身份运行，
- * 照常套状态层（吐给玩家的信息仍是假话）。
+ * 排期只决定补插什么行动与时段，不提供 learn / kill 等操作。
+ * 补插行动仍归排期者；酒鬼以显式 simulated 模式转发伪装角色。
  */
 export interface NightScheduleView {
   readonly self: SelfPlayerRef;
-  readonly players: readonly PlayerRef[];
-  readonly state: PluginState;
+  readonly players: readonly PluginPlayer[];
+  readonly state: DeepReadonly<PluginState>;
+  readonly ability: PluginAbility;
   readonly nightNumber: number;
 }
 
@@ -250,8 +239,8 @@ export type DayListener<TEvent> = (
  * 与 `passive.deathImmunity` 的分工：后者是纯判词（阶段 1 询问所有存活
  * 玩家，不得有副作用）；带副作用的代死/转嫁走这里，因此保护天然优先——
  * 已有保护时它不会被询问。`pierce` 意图也不会被询问（"即使有任何原因不死
- * 也照样死"）。拥有者醉/毒时不询问，且只允许开说书人决策：它只有说书人
- * 可见，跳过不得成为玩家可观察的泄漏通道。
+ * 也照样死"）。醉毒时仍提供真实上下文，可信角色自行决定是否转嫁；需要
+ * 裁定时由角色打开说书人决策。
  */
 export type WillDeathTrigger = (
   ctx: PluginContext,
@@ -349,8 +338,8 @@ export interface WinCheckEvent {
  *   声明方负责在下次判定时给出结论。
  *
  * 宿主按座位序询问**所有**已注册角色，含死者 —— 胜负条件常常正是"我死了"
- * 触发的，死者的插件要靠自己的 `ctx.state` 判断是否成立。拥有者醉/毒时不
- * 询问（判词类静默能力不生效，Architecture.md §7）。
+ * 触发的，死者的插件要靠自己的 `ctx.state` 判断是否成立。醉毒时也询问，
+ * 由可信角色自行决定是否给出判词（Architecture.md §7）。
  */
 export type WinConditionEvaluator = (
   ctx: PluginContext,
@@ -368,9 +357,7 @@ export interface PassiveModifier {
    * 照常询问。带副作用的代死/转嫁（如镇长）写 `hooks.onWillDeath`——它在
    * 仲裁之后、只对死者本人询问，保护因此天然优先。
    *
-   * 拥有者醉/毒时宿主不会询问，视为没有这条被动 —— 这是不需要玩家选择的
-   * 静默能力，按规则直接不生效（茶艺师不保护、僧侣/旅店老板的保护也不
-   * 生效，Architecture.md §7）。不询问也不建上下文。
+   * 醉毒或模拟模式下仍提供真实上下文；角色自行决定保护是否生效。
    */
   deathImmunity?(
     ctx: PluginContext,
@@ -384,7 +371,7 @@ export interface PassiveModifier {
    * 管家把主人没投时自己的票改成 0；"投票算作负数"的技能把目标改成 -1。
    * 返回 true 表示整项提名无效（军团式"只有邪恶玩家投票"），引擎会把
    * 总票数归零、结论记 `rejected`。与 `deathImmunity` 同属静默判词：宿主
-   * 按座位序串行询问还活着的角色，拥有者醉/毒时直接跳过、不建上下文；
+   * 按座位序串行询问还活着的角色，醉毒或模拟能力由角色自己判断；
    * 先被问的插件改过的票数，后被问的插件读到的是改后的值
    * （Architecture.md §5 / §7）。
    */
@@ -395,6 +382,8 @@ export interface PassiveModifier {
 }
 
 export interface CharacterHooks {
+  readonly onStatusChanged?: StatusChangedTrigger;
+  readonly onNightResolve?: NightResolveTrigger;
   /** 发牌时跑一次，在首夜调度之前；返回值就是该座位送达的认知身份。 */
   readonly onSetup?: SetupTrigger;
   readonly onFirstNight?: NightAction;
@@ -402,15 +391,14 @@ export interface CharacterHooks {
   /**
    * 每夜开跑前由宿主询问一次：返回本夜要额外补插的行动（可以没有）。
    *
-   * 运行在状态修饰层之外，因为它回答的是"谁本夜该被唤醒"而不是能力效果；
-   * 补插的行动本身仍以排期者身份、照常套状态层运行。酒鬼靠它每夜按伪装
-   * 角色的行动值补插 `onFirstNight` / `onNight`。
+   * 它回答谁本夜该被唤醒。补插行动以排期者身份运行，酒鬼显式使用
+   * simulated 模式，按伪装角色行动值转发 onFirstNight / onNight。
    */
   readonly onNightSchedule?: NightSchedulePlanner;
   /**
    * 死亡已通过阻止与仲裁、即将落实时由宿主询问死者自己（不是全场存活
    * 玩家）。返回 true 表示死亡已被替代/处理掉，`ctx.kill` 提交的替死意图
-   * 会作为本次结算的连锁记录。醉/毒拥有者不询问，`pierce` 意图不询问。
+   * 会作为本次结算的连锁记录。醉毒或模拟能力由角色判断，`pierce` 意图不询问。
    *
    * 纯保护的判词不要写在这里：那种走 `passive.deathImmunity`，由阶段 1
    * 询问所有存活玩家且不得有副作用——保护因此先于本钩子生效。
@@ -476,7 +464,7 @@ export interface CharacterHooks {
    * 这是登记层在状态上的对应物（Architecture.md §8）：别人读到的是这个插件
    * 给出的答案，而不是记录里存的真相。
    */
-  readonly onStatusQuery?: StatusQueryResponder;
+  readonly onStatusRegistration?: StatusRegistrationResponder;
 
   /**
    * 回答别人对我方角色/阵营发起的查询；不写就是"真相直通"。
@@ -484,7 +472,7 @@ export interface CharacterHooks {
    * 这是登记层在角色/阵营上的出口（Architecture.md §8）：间谍/陌客
    * 一类的"可能被当作"由被查者自己的插件决定，需要裁定就问说书人。
    */
-  readonly onPerceiveQuery?: PerceiveQueryResponder;
+  readonly onIdentityRegistration?: IdentityRegistrationResponder;
 
   /** 胜负判定：基础规则先给结论，这里可以确认、改写或推迟（见上方类型注释）。 */
   readonly winCondition?: WinConditionEvaluator;

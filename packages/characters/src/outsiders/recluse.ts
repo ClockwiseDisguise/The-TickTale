@@ -1,6 +1,6 @@
-import type { PerceiveQueryEvent, PerceivedPlayer, PluginContext } from '@ticktale/core';
+import type { IdentityRegistrationEvent, RegisteredIdentity, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { registerAsRole } from '../register-as-role.js';
+import { registerAsRole } from '../ability/register-as-role.js';
 
 /**
  * 陌客的登记按查询面分开裁定：
@@ -14,8 +14,8 @@ import { registerAsRole } from '../register-as-role.js';
  */
 async function registerAsEvil(
   ctx: PluginContext,
-  event: PerceiveQueryEvent,
-): Promise<PerceivedPlayer> {
+  event: IdentityRegistrationEvent,
+): Promise<RegisteredIdentity> {
   return registerAsRole(ctx, event, {
     prompt: '陌客这次被当作什么角色？',
     rolePrompt: '陌客具体被当作哪名爪牙或恶魔？',
@@ -29,6 +29,6 @@ async function registerAsEvil(
 export const recluse = defineCharacter('recluse', '陌客', {
   team: 'outsider',
   hooks: {
-    onPerceiveQuery: registerAsEvil,
+    onIdentityRegistration: registerAsEvil,
   },
 });

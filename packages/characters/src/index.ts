@@ -13,12 +13,12 @@ export {
 } from './registry.js';
 export {
   learnTwoPlayersOneRole,
-} from './first-night-info.js';
+} from './ability/first-night-info.js';
 export type {
   FirstNightAbsentInfo,
   LearnTwoPlayersOneRoleOptions,
   TwoPlayersOneRoleInfo,
-} from './first-night-info.js';
+} from './ability/first-night-info.js';
 export { baron } from './minions/baron.js';
 export { imp } from './demons/imp.js';
 export { poisoner } from './minions/poisoner.js';
@@ -65,3 +65,5 @@ export type {
 } from './townsfolk/undertaker.js';
 export { virgin } from './townsfolk/virgin.js';
 export { washerwoman } from './townsfolk/washerwoman.js';
+
+export { pukka } from './demons/pukka.js';

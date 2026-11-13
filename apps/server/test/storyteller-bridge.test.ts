@@ -26,7 +26,7 @@ describe('server storyteller bridge', () => {
       type: 'freeform', prompt: '假信息', schema: { parse: (value: unknown) => value }, reference: { reason: 'malady' },
     } })).toEqual({ type: 'info', count: 1 });
     expect(provider.decided).toHaveLength(1);
-    expect(provider.lieRequests).toHaveLength(0);
+    expect(provider.decided[0]).toMatchObject({ type: 'freeform', reference: { reason: 'malady' } });
   });
   it('rejects player or unknown questions at the bridge boundary', async () => {
     const decide = createStorytellerBridge(createStubStoryteller({ answers: ['good'] }));

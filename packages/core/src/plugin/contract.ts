@@ -18,6 +18,8 @@ const FUNCTION_HOOKS: readonly string[] = [
   'onNight',
   'onNightSchedule',
   'onWillDeath',
+  'onNightResolve',
+  'onStatusChanged',
   'onDeath',
   'onAbilityLost',
   'onOtherDeath',
@@ -27,8 +29,8 @@ const FUNCTION_HOOKS: readonly string[] = [
   'onVoteResult',
   'onDawn',
   'onDusk',
-  'onStatusQuery',
-  'onPerceiveQuery',
+  'onStatusRegistration',
+  'onIdentityRegistration',
   'winCondition',
 ];
 
@@ -336,6 +338,11 @@ function validateScheduling(
         `${hook} requires ${orderField}; otherwise this character never runs on that night`,
       );
     }
+  }
+
+  if (typeof plugin.hooks.onNightResolve === 'function' && plugin.order === undefined && plugin.firstNightOrder === undefined) {
+    add(issues, `${path}.hooks.onNightResolve`, 'unscheduled-hook',
+      'onNightResolve requires order or firstNightOrder; otherwise this character never resolves');
   }
 
   // 反过来是允许的：只有时段、没有钩子的角色是存在的。酒鬼的首夜时段只是

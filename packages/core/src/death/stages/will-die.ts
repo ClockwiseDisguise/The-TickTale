@@ -1,6 +1,5 @@
 import type { GameState } from '../../domain/game-state.js';
 import type { Player } from '../../domain/player.js';
-import { hasAnyMalady } from '../../domain/status.js';
 import type { DeathIntent } from '../death-intent.js';
 import type { PreventedDeath } from '../death-outcome.js';
 import type { DeathResolverDeps } from '../death-resolver.js';
@@ -14,7 +13,7 @@ import type { DeathResolverDeps } from '../death-resolver.js';
  * 处理掉，由调用方记入 `preventedBy`；替死意图经 `ctx.kill` 提交，作为本次
  * 结算的连锁递归走完整管道。
  *
- * 醉/毒的拥有者不被询问：与阶段 1 同一条静默判词规则，不建上下文。
+ * 可信角色总是收到真实上下文，自行判断醉毒或模拟能力是否生效。
  */
 export async function runWillDeath(
   state: GameState,
@@ -23,7 +22,7 @@ export async function runWillDeath(
   target: Player,
 ): Promise<PreventedDeath | null> {
   const hook = deps.registry.get(target.role)?.hooks.onWillDeath;
-  if (!hook || hasAnyMalady(target)) {
+  if (!hook) {
     return null;
   }
 

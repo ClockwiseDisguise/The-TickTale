@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DeathIntent } from '../src/death/death-intent.js';
 import type { DeathResolver } from '../src/death/death-resolver.js';
-import type { AbilityRef } from '../src/death/death-intent.js';
 import type { Team } from '../src/domain/alignment.js';
 import type { GameState } from '../src/domain/game-state.js';
 import type { DecisionId } from '../src/domain/ids.js';
@@ -11,15 +10,14 @@ import { createContextFactory, EngineContextError } from '../src/engine/context.
 import type { ContextFactory } from '../src/engine/context.js';
 import type { NightControl } from '../src/night/night-control.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
-import type { CharacterHooks, PerceiveQueryEvent, StatusQueryEvent } from '../src/plugin/hooks.js';
+import type { CharacterHooks, IdentityRegistrationEvent, StatusRegistrationEvent } from '../src/plugin/hooks.js';
 import type { PluginState } from '../src/plugin/plugin-state.js';
 import { createDecisionGateway, DecisionGatewayError } from '../src/ports/decision-gateway.js';
 import type { DecisionGateway } from '../src/ports/decision-gateway.js';
 import type { RandomSource } from '../src/ports/random-source.js';
-import type { RegistrationOption } from '../src/perception/query-context.js';
+import type { RegistrationOption } from '../src/registration/registration-context.js';
 import { RoleChangeError } from '../src/rules/role-change.js';
 import { createStubDecisionGateway } from '../src/testing/stub-decision-gateway.js';
-import { MaladyReleaseError } from '../src/status/malady-actions.js';
 import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
 
 const random: RandomSource = {
@@ -109,11 +107,15 @@ describe('context factory identity', () => {
       role: 'washerwoman',
       team: 'townsfolk',
       alignment: 'good',
+      status: { alive: true, drunk: false, poisoned: false },
     });
-    expect(context.players).toEqual([ref(1), ref(2)]);
+    expect(context.players).toEqual([
+      context.self,
+      { seat: 2, alive: true, role: 'imp', team: 'demon', alignment: 'evil', status: { alive: true, drunk: false, poisoned: false } },
+    ]);
   });
 
-  it('re-reads authority by seat and snapshots players per context', () => {
+  it('re-reads authority by seat and returns immutable snapshots on each read', () => {
     const { state, factory } = setup(
       [
         testPlayer(1, { role: 'washerwoman' }),
@@ -126,14 +128,16 @@ describe('context factory identity', () => {
     const context = factory.buildContext(stale);
     expect(context.self.alive).toBe(true);
 
+    const snapshot = context.players;
     state.players[1]!.alive = false;
-    expect(context.players[1]).toEqual(ref(2, true));
+    expect(snapshot[1]).toMatchObject(ref(2, true));
+    expect(context.players[1]).toMatchObject(ref(2, false));
 
     const fresh = factory.buildContext(state.players[0]!);
-    expect(fresh.players[1]).toEqual(ref(2, false));
+    expect(fresh.players[1]).toMatchObject(ref(2, false));
   });
 
-  it('shares one PluginState container per seat across contexts', () => {
+  it('reads detached snapshots from shared per-seat memory', () => {
     const { state, factory, pluginStates } = setup(
       [testPlayer(1, { role: 'washerwoman' })],
       [washerwoman, imp],
@@ -143,14 +147,15 @@ describe('context factory identity', () => {
     const second = factory.buildContext(state.players[0]!);
     const night = factory.buildNightContext({
       owner: state.players[0]!,
-      role: 'imp',
+      role: 'washerwoman',
       nightNumber: 2,
-      night: { insert: () => {}, suppress: () => {}, awaken: () => {} },
+      night: { insert: () => {}, suppress: () => {}, suppressWake: () => {}, awaken: () => {} },
     });
 
-    expect(first.state).toBe(pluginStates.get(1));
-    expect(second.state).toBe(first.state);
-    expect(night.state).toBe(first.state);
+    expect(first.state).toEqual(pluginStates.get(1));
+    expect(first.state).not.toBe(pluginStates.get(1));
+    expect(second.state).toEqual(first.state);
+    expect(night.state).toEqual(first.state);
   });
 
   it('rejects unknown seats, unregistered roles and missing plugin state', () => {
@@ -240,11 +245,10 @@ describe('context factory kill / revive', () => {
 
     const hostTagged = factory.buildContext(state.players[0]!, {
       tags: ['demon-ability'],
-      ability: 'imp:1' as AbilityRef,
     });
     await hostTagged.kill(ref(2), { tags: ['demon-ability', 'pierce'] });
     expect(intents[3]).toMatchObject({
-      source: 'imp:1',
+      source: hostTagged.ability.instanceId,
       sourceSeat: 1,
       tags: ['demon-ability', 'pierce'],
     });
@@ -261,6 +265,7 @@ describe('context factory kill / revive', () => {
     const control: NightControl = {
       insert: vi.fn(),
       suppress: vi.fn(),
+      suppressWake: vi.fn(),
       awaken: vi.fn(),
     };
     const context = factory.buildNightContext({
@@ -330,36 +335,12 @@ describe('context factory changeRole', () => {
   });
 });
 
-describe('context factory malady actions', () => {
-  it('applies layers as self and releases only its own layers', async () => {
-    const { state, factory } = setup(
-      [testPlayer(1, { role: 'washerwoman' }), testPlayer(2, { role: 'imp', alignment: 'evil' })],
-      [washerwoman, imp],
-    );
-    const context = factory.buildContext(state.players[0]!);
+describe('context factory registration', () => {
 
-    const layer = await context.applyMalady(ref(2));
-    expect(layer).toEqual({ applierSeat: 1, applierAlignment: 'good' });
-    expect(state.players[1]!.status.layers).toContain(layer);
-
-    await expect(
-      context.releaseMalady(ref(2), { applierSeat: 3, applierAlignment: 'evil' }),
-    ).rejects.toBeInstanceOf(MaladyReleaseError);
-
-    await context.releaseMalady(ref(2), layer);
-    expect(state.players[1]!.status.layers).toEqual([]);
-
-    await context.applyMalady(ref(2));
-    await context.purify(ref(2));
-    expect(state.players[1]!.status.layers).toEqual([]);
-  });
-});
-
-describe('context factory query wiring', () => {
   it('routes status through the target plugin with self as asker', async () => {
-    let seen: StatusQueryEvent | undefined;
+    let seen: StatusRegistrationEvent | undefined;
     const observed = plugin('zombuul', 'demon', {
-      onStatusQuery: (_ctx, event) => {
+      onStatusRegistration: (_ctx, event) => {
         seen = event;
         return { ...event.truth, alive: true };
       },
@@ -374,7 +355,7 @@ describe('context factory query wiring', () => {
 
     const context = factory.buildContext(state.players[0]!);
 
-    await expect(context.query.status(ref(2, false))).resolves.toEqual({
+    await expect(context.registration.status(ref(2, false))).resolves.toEqual({
       alive: true,
       drunk: false,
       poisoned: false,
@@ -383,7 +364,7 @@ describe('context factory query wiring', () => {
       askerSeat: 1,
       truth: { alive: false, drunk: false, poisoned: false },
     });
-    await expect(context.query.trueStatus(ref(2, false))).resolves.toEqual({
+    await expect(Promise.resolve(context.players[1]!.status)).resolves.toEqual({
       alive: false,
       drunk: false,
       poisoned: false,
@@ -392,9 +373,9 @@ describe('context factory query wiring', () => {
 
   it('routes perceive through the target plugin and caches per context', async () => {
     let calls = 0;
-    let seen: PerceiveQueryEvent | undefined;
+    let seen: IdentityRegistrationEvent | undefined;
     const lyingSpy = plugin('spy', 'minion', {
-      onPerceiveQuery: (_ctx, event) => {
+      onIdentityRegistration: (_ctx, event) => {
         calls += 1;
         seen = event;
         return { seat: event.truth.seat, role: 'imp', team: 'demon', alignment: 'evil' };
@@ -406,13 +387,13 @@ describe('context factory query wiring', () => {
     );
     const context = factory.buildContext(state.players[0]!);
 
-    await expect(context.query.perceive(ref(2), 'role')).resolves.toEqual({
+    await expect(context.registration.identity(ref(2), 'role')).resolves.toEqual({
       seat: 2,
       role: 'imp',
       team: 'demon',
       alignment: 'evil',
     });
-    await context.query.perceive(ref(2), 'role');
+    await context.registration.identity(ref(2), 'role');
     expect(calls).toBe(1);
     expect(seen).toEqual({
       askerSeat: 1,
@@ -420,7 +401,7 @@ describe('context factory query wiring', () => {
       truth: { seat: 2, role: 'spy', team: 'minion', alignment: 'evil' },
     });
 
-    await expect(context.query.truePerceive(ref(2))).resolves.toEqual({
+    await expect(Promise.resolve({ seat: 2, role: context.players[1]!.role, team: context.players[1]!.team, alignment: context.players[1]!.alignment })).resolves.toEqual({
       seat: 2,
       role: 'spy',
       team: 'minion',
@@ -428,13 +409,13 @@ describe('context factory query wiring', () => {
     });
 
     const next = factory.buildContext(state.players[0]!);
-    await next.query.perceive(ref(2), 'role');
+    await next.registration.identity(ref(2), 'role');
     expect(calls).toBe(2);
   });
 
   it('filters candidates by registered role/team/alignment, death and exclusions', async () => {
     const maskedSpy = plugin('spy', 'minion', {
-      onPerceiveQuery: (_ctx, event) => ({
+      onIdentityRegistration: (_ctx, event) => ({
         ...event.truth,
         alignment: 'good',
       }),
@@ -450,20 +431,20 @@ describe('context factory query wiring', () => {
     );
     const context = factory.buildContext(state.players[0]!);
 
-    await expect(context.query.candidates()).resolves.toEqual([ref(1), ref(2), ref(4)]);
-    await expect(context.query.candidates({ includeDead: true })).resolves.toEqual([
+    await expect(context.registration.candidates()).resolves.toEqual([ref(1), ref(2), ref(4)]);
+    await expect(context.registration.candidates({ includeDead: true })).resolves.toEqual([
       ref(1),
       ref(2),
       ref(3, false),
       ref(4),
     ]);
-    await expect(context.query.candidates({ alignment: 'evil' })).resolves.toEqual([ref(2)]);
+    await expect(context.registration.candidates({ alignment: 'evil' })).resolves.toEqual([ref(2)]);
     await expect(
-      context.query.candidates({ alignment: 'evil', includeDead: true }),
+      context.registration.candidates({ alignment: 'evil', includeDead: true }),
     ).resolves.toEqual([ref(2), ref(3, false)]);
-    await expect(context.query.candidates({ team: 'townsfolk' })).resolves.toEqual([ref(1)]);
-    await expect(context.query.candidates({ role: 'imp' })).resolves.toEqual([ref(2)]);
-    await expect(context.query.candidates({ exclude: [2] })).resolves.toEqual([ref(1), ref(4)]);
+    await expect(context.registration.candidates({ team: 'townsfolk' })).resolves.toEqual([ref(1)]);
+    await expect(context.registration.candidates({ role: 'imp' })).resolves.toEqual([ref(2)]);
+    await expect(context.registration.candidates({ exclude: [2] })).resolves.toEqual([ref(1), ref(4)]);
   });
 
   it('lists registered roles by team and limits them to the current script', async () => {
@@ -473,10 +454,10 @@ describe('context factory query wiring', () => {
     );
     const context = factory.buildContext(state.players[0]!);
 
-    await expect(context.query.roles('townsfolk')).resolves.toEqual(['washerwoman']);
-    await expect(context.query.roles('minion')).resolves.toEqual(['spy']);
-    await expect(context.query.roles('demon')).resolves.toEqual(['imp']);
-    await expect(context.query.roles('outsider')).resolves.toEqual([]);
+    expect(context.scriptRoles.filter(role => role.team === 'townsfolk').map(role => role.id)).toEqual(['washerwoman']);
+    expect(context.scriptRoles.filter(role => role.team === 'minion').map(role => role.id)).toEqual(['spy']);
+    expect(context.scriptRoles.filter(role => role.team === 'demon').map(role => role.id)).toEqual(['imp']);
+    expect(context.scriptRoles.filter(role => role.team === 'outsider').map(role => role.id)).toEqual([]);
 
     const scripted = setup(
       [testPlayer(1, { role: 'washerwoman' }), testPlayer(2, { role: 'imp', alignment: 'evil' })],
@@ -486,8 +467,24 @@ describe('context factory query wiring', () => {
     );
     const scriptedContext = scripted.factory.buildContext(scripted.state.players[0]!);
 
-    await expect(scriptedContext.query.roles('minion')).resolves.toEqual([]);
-    await expect(scriptedContext.query.roles('demon')).resolves.toEqual(['imp']);
+    expect(scriptedContext.scriptRoles.filter(role => role.team === 'minion').map(role => role.id)).toEqual([]);
+    expect(scriptedContext.scriptRoles.filter(role => role.team === 'demon').map(role => role.id)).toEqual(['imp']);
+  });
+
+  it('uses independent role and alignment readings when filtering both dimensions', async () => {
+    const readings: string[] = [];
+    const masked = plugin('spy', 'minion', { onIdentityRegistration(_ctx, event) {
+      readings.push(event.reading);
+      return event.reading === 'role'
+        ? { ...event.truth, role: 'imp', team: 'demon' }
+        : { ...event.truth, alignment: 'good' };
+    } });
+    const { state, factory } = setup([testPlayer(1, { role: 'spy', alignment: 'evil' })], [masked, imp]);
+    const context = factory.buildContext(state.players[0]!);
+    await expect(context.registration.candidates({ team: 'demon', alignment: 'good' })).resolves.toEqual([ref(1)]);
+    expect(readings).toEqual(['role', 'alignment']);
+    await expect(context.registration.candidates({ role: 'imp', alignment: 'good' })).resolves.toEqual([ref(1)]);
+    expect(readings).toEqual(['role', 'alignment']);
   });
 });
 
@@ -689,28 +686,7 @@ describe('context factory storyteller wiring', () => {
     await expect(superset).resolves.toEqual({ alignment: 'evil' });
   });
 
-  it('opens plausible lies as freeform decisions gated by validateFakeInfo', async () => {
-    const { state, factory, gateway } = setup(
-      [testPlayer(1, { role: 'washerwoman' })],
-      [washerwoman],
-    );
-    const context = factory.buildContext(state.players[0]!);
 
-    const pending = context.storyteller.generatePlausibleLie({
-      seat: 1,
-      truth: { type: 'character', role: 'washerwoman' },
-    });
-    const decision = gateway.pending()[0]!;
-    expect(decision.kind).toBe('storyteller');
-    expect(decision.question).toMatchObject({ type: 'freeform' });
-
-    expect(() => gateway.answer(decision.id, null)).toThrow(DecisionGatewayError);
-    gateway.answer(decision.id, { type: 'character', role: 'imp' });
-    await expect(pending).resolves.toEqual({ type: 'character', role: 'imp' });
-  });
-});
-
-describe('context factory decision ids', () => {
   it('issues stable per-game ids instead of relying on the gateway counter', async () => {
     const players = [testPlayer(1, { role: 'washerwoman' })];
     const first = setup(players, [washerwoman]);
@@ -741,7 +717,7 @@ describe('context factory decision ids', () => {
 });
 
 describe('context factory night context', () => {
-  it('adds nightNumber and the real NightControl, keeping the entry role', () => {
+  it('adds nightNumber and the real NightControl, keeping the actual ability role', () => {
     const { state, factory, pluginStates } = setup(
       [
         testPlayer(1, { role: 'washerwoman' }),
@@ -752,12 +728,13 @@ describe('context factory night context', () => {
     const control: NightControl = {
       insert: vi.fn(),
       suppress: vi.fn(),
+      suppressWake: vi.fn(),
       awaken: vi.fn(),
     };
 
     const night = factory.buildNightContext({
       owner: state.players[0]!,
-      role: 'imp',
+      role: 'washerwoman',
       nightNumber: 3,
       night: control,
     });
@@ -765,13 +742,15 @@ describe('context factory night context', () => {
     expect(night.self).toEqual({
       seat: 1,
       alive: true,
-      role: 'imp',
-      team: 'demon',
+      role: 'washerwoman',
+      team: 'townsfolk',
       alignment: 'good',
+      status: { alive: true, drunk: false, poisoned: false },
     });
+    expect(night.ability.role).toBe('washerwoman');
     expect(night.nightNumber).toBe(3);
     expect(night.night).toBe(control);
-    expect(night.state).toBe(pluginStates.get(1));
+    expect(night.state).toEqual(pluginStates.get(1));
   });
 
   it('gives non-night contexts a no-op NightControl', () => {

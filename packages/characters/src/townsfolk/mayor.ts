@@ -7,7 +7,8 @@ import type {
   WinCheckEvent,
 } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { countLivingPlayers } from '../living-players.js';
+import { countLivingPlayers } from '../ability/living-players.js';
+import { impaired, playerRef } from '../ability/ability.js';
 
 interface MayorRecord {
   readonly executedToday: boolean;
@@ -21,7 +22,7 @@ async function markExecution(
   ctx: PluginContext,
   _event: ExecutionEvent,
 ): Promise<void> {
-  ctx.state.mayor = { executedToday: true } satisfies MayorRecord;
+  await ctx.update(draft => { draft.state.mayor = { executedToday: true } satisfies MayorRecord; });
 }
 
 /**
@@ -29,7 +30,7 @@ async function markExecution(
  * 自己的键。两种入口都可能先后到达，清理幂等。
  */
 async function clearRecord(ctx: PluginContext): Promise<void> {
-  delete ctx.state.mayor;
+  await ctx.update(draft => { delete draft.state.mayor; });
 }
 
 /**
@@ -45,7 +46,7 @@ async function redirectDeath(
   intent: DeathIntent,
   phase: Phase,
 ): Promise<boolean> {
-  if (phase !== 'night') return false;
+  if (phase !== 'night' || impaired(ctx)) return false;
 
   const candidates = ctx.players.filter(
     (player) => player.alive && player.seat !== ctx.self.seat,
@@ -55,7 +56,7 @@ async function redirectDeath(
   const [replacement] = await ctx.storyteller.decide({
     type: 'choosePlayer',
     prompt: '镇长将在夜晚死亡：选择一名其他存活玩家代替他死亡（可不选）',
-    candidates,
+    candidates: candidates.map(playerRef),
     count: { min: 0, max: 1 },
   });
   if (!replacement) return false;
@@ -75,10 +76,10 @@ async function mayorWin(
   ctx: PluginContext,
   event: WinCheckEvent,
 ): Promise<GameVerdict | null> {
-  if (event.trigger !== 'dusk' || !ctx.self.alive) return null;
+  if (event.trigger !== 'dusk' || !ctx.self.alive || impaired(ctx)) return null;
   if (mayorRecord(ctx)?.executedToday) return null;
   // 旅行者不占人头：官方只数非旅行者。
-  if ((await countLivingPlayers(ctx)) !== 3) return null;
+  if (countLivingPlayers(ctx) !== 3) return null;
   return { winner: ctx.self.alignment, reason: 'mayor-three-alive' };
 }
 
