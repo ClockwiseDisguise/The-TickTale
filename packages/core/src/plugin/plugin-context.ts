@@ -119,6 +119,8 @@ export interface PluginContext<S extends PluginState = PluginState> {
    * Commit private memory and effects atomically with a synchronous callback.
    * The outermost update waits for reactions. Within a status reaction, a nested
    * update commits immediately and its notifications queue until the observer returns.
+   * Harmful effects retain trusted ability provenance and are checked against
+   * synchronous passive protection before activation and after the edit.
    */
   update(edit: (draft: PluginUpdateDraft<S>) => void): Promise<void>;
   /** Explicit registration queries; truthful reads use self and players. */

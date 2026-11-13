@@ -18,11 +18,22 @@ export interface EffectSuspension {
   readonly reason: string;
 }
 
+export type EffectTag = 'demon-ability';
+
+/** Non-death harmful effect, with provenance supplied by the host ability. */
+export interface EffectIntent {
+  readonly target: PlayerRef;
+  readonly kind: Malady;
+  readonly source: AbilityIdentity;
+  readonly tags: readonly EffectTag[];
+}
+
 export interface StatusEffect {
   readonly id: EffectId;
   readonly kind: Malady;
   readonly target: number;
   readonly source: AbilityIdentity & { readonly key?: string };
+  readonly tags: readonly EffectTag[];
   readonly state: 'active' | 'suspended' | 'ended';
   readonly suspensions: readonly EffectSuspension[];
 }

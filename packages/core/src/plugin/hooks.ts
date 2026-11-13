@@ -9,7 +9,7 @@ import type { IdentityReading, RegisteredIdentity } from '../registration/regist
 import type { PlayerKnownIdentity } from '../view/player-view.js';
 import type { PluginAbility, PluginContext, PluginPlayer, SelfPlayerRef } from './plugin-context.js';
 import type { DeepReadonly, PluginState } from './plugin-state.js';
-import type { EffectId } from '../status/status-effects.js';
+import type { EffectId, EffectIntent } from '../status/status-effects.js';
 
 export interface StatusChangedEvent {
   readonly player: PlayerRef;
@@ -347,6 +347,9 @@ export type WinConditionEvaluator = (
 ) => GameVerdict | 'defer' | null | Promise<GameVerdict | 'defer' | null>;
 
 export interface PassiveModifier {
+  /** Synchronous, side-effect-free protection against non-death harmful effects. */
+  effectImmunity?(ctx: PluginContext, intent: EffectIntent): boolean;
+
   /**
    * 返回 true，就是"这次杀不掉他"。
    *

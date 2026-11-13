@@ -152,6 +152,19 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         after: Object.freeze(statusOf(target)),
       }));
     }
+  }, {
+    tagsFor: source => registry.get(source.role)?.team === 'demon' ? ['demon-ability'] : [],
+    immune: intent => {
+      for (const protector of [...state.players].sort((a, b) => a.seat - b.seat)) {
+        if (!protector.alive) continue;
+        const predicate = registry.get(protector.role)?.hooks.passive?.effectImmunity;
+        if (!predicate) continue;
+        const result = predicate(buildContext(protector), intent);
+        if (typeof result !== 'boolean') throw new EngineContextError('effect immunity must return a synchronous boolean');
+        if (result) return true;
+      }
+      return false;
+    },
   });
   const statusResolver = createStatusRegistrationResolver(state, {
     registry,

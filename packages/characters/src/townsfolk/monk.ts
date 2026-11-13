@@ -1,6 +1,7 @@
 import { impaired, playerRef } from '../ability/ability.js';
 import type {
   DeathIntent,
+  EffectIntent,
   NightContext,
   PlayerRef,
   PluginContext,
@@ -32,10 +33,10 @@ async function chooseWard(ctx: NightContext): Promise<void> {
 }
 
 /**
- * 只挡恶魔能力的死亡意图：处决与说书人下刀不带 `demon-ability`，照常
+ * 只挡恶魔能力的死亡意图与负面效果：处决与说书人下刀不带 `demon-ability`，照常
  * 生效。刺客式穿透仍由死亡管道在仲裁阶段无视本免疫。
  */
-function shield(ctx: PluginContext, intent: DeathIntent): boolean {
+function shield(ctx: PluginContext, intent: DeathIntent | EffectIntent): boolean {
   if (impaired(ctx)) return false;
   const record = monkRecord(ctx);
   return (
@@ -64,6 +65,7 @@ export const monk = defineCharacter('monk', '僧侣', {
     onDawn: clearWard,
     onAbilityLost: clearWard,
     passive: {
+      effectImmunity: shield,
       deathImmunity: shield,
     },
   },

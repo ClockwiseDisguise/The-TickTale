@@ -7,7 +7,7 @@ import type { PlayerStatus } from '../domain/status.js';
 import { assertPluginState } from '../plugin/contract.js';
 import type { StatusChangedEvent } from '../plugin/hooks.js';
 import type { PluginState } from '../plugin/plugin-state.js';
-import type { AbilityIdentity, AbilityInstanceId, EffectDraft, EffectId, PluginUpdateDraft, StatusEffect, SuspensionReason } from './status-effects.js';
+import type { AbilityIdentity, AbilityInstanceId, EffectDraft, EffectId, EffectIntent, EffectTag, PluginUpdateDraft, StatusEffect, SuspensionReason } from './status-effects.js';
 
 export class EffectUpdateError extends Error {
   constructor(message: string) { super(message); this.name = 'EffectUpdateError'; }
@@ -27,7 +27,7 @@ export function abilityIdentityFor(player: Player, role: RoleId = player.role): 
 }
 
 function frozenEffect(effect: StatusEffect): StatusEffect {
-  return Object.freeze({ ...effect, source: Object.freeze({ ...effect.source }), suspensions: Object.freeze(effect.suspensions.map(reason => Object.freeze({ ...reason }))) });
+  return Object.freeze({ ...effect, tags: Object.freeze([...effect.tags]), source: Object.freeze({ ...effect.source }), suspensions: Object.freeze(effect.suspensions.map(reason => Object.freeze({ ...reason }))) });
 }
 
 function sameStatus(first: PlayerStatus, second: PlayerStatus): boolean {
@@ -44,6 +44,10 @@ export interface EffectRuntime {
 export function createEffectRuntime(
   game: GameState,
   notify: (event: StatusChangedEvent) => Promise<void>,
+  protection: {
+    readonly immune: (intent: EffectIntent) => boolean;
+    readonly tagsFor: (source: AbilityIdentity) => readonly EffectTag[];
+  } = { immune: () => false, tagsFor: () => [] },
 ): EffectRuntime {
   let sequence = Math.max(0, ...game.players.flatMap(player => (player.status.effects).map(effect => Number(effect.id.split(':').at(-1)) || 0)));
   let draining = false;
@@ -51,8 +55,22 @@ export function createEffectRuntime(
   let editing = false;
   const pending = new Map<number, { before: PlayerStatus; changed: Set<EffectId> }>();
 
+  function immune(effect: StatusEffect): boolean {
+    const target = findPlayer(game, effect.target)!;
+    return protection.immune(Object.freeze({
+      target: Object.freeze({ seat: target.seat, alive: target.alive }),
+      kind: effect.kind,
+      source: Object.freeze({ ...effect.source }),
+      tags: Object.freeze([...effect.tags]),
+    }));
+  }
+
   function records(): Map<EffectId, StatusEffect> {
-    return new Map(game.players.flatMap(player => (player.status.effects).map(effect => [effect.id, effect] as const)));
+    return new Map(game.players.flatMap(player => player.status.effects.map(effect => [
+      effect.id,
+      // Saved games predating provenance tags still carry the original role.
+      effect.tags === undefined ? frozenEffect({ ...effect, tags: protection.tagsFor(effect.source) }) : effect,
+    ] as const)));
   }
 
   function snapshot(): ReadonlyMap<number, PlayerStatus> {
@@ -127,7 +145,9 @@ export function createEffectRuntime(
           if (input.kind !== 'drunk' && input.kind !== 'poisoned') throw new EffectUpdateError('invalid status effect kind');
           if (input.key !== undefined && !input.key.trim()) throw new EffectUpdateError('effect key must not be empty');
           const id = `effect:${++draftSequence}` as EffectId;
-          draftRecords.set(id, frozenEffect({ id, target, kind: input.kind, state: 'active', suspensions: [], source: { ...source, ...(input.key === undefined ? {} : { key: input.key }) } }));
+          let effect = frozenEffect({ id, target, kind: input.kind, state: 'active', suspensions: [], source: { ...source, ...(input.key === undefined ? {} : { key: input.key }) }, tags: protection.tagsFor(source) });
+          if (immune(effect)) effect = frozenEffect({ ...effect, state: 'ended' });
+          draftRecords.set(id, effect);
           return id;
         },
         suspend(id, input) {
@@ -138,7 +158,8 @@ export function createEffectRuntime(
           const reason = reasonFor(input);
           change(id, effect => {
             const suspensions = effect.suspensions.filter(item => item.by !== reason.by || item.reason !== reason.reason);
-            return suspensions.length === effect.suspensions.length ? effect : frozenEffect({ ...effect, state: suspensions.length ? 'suspended' : 'active', suspensions });
+            if (suspensions.length === effect.suspensions.length) return effect;
+            return frozenEffect({ ...effect, state: suspensions.length ? 'suspended' : immune(effect) ? 'ended' : 'active', suspensions });
           });
         },
         end(id) { change(id, effect => frozenEffect({ ...effect, state: 'ended' })); },
@@ -163,6 +184,39 @@ export function createEffectRuntime(
         assertPluginState(draftState);
       } finally { editing = false; open = false; }
 
+      // Preserve the established memory container, without reusing a draft that
+      // plugin code can retain. Stage the transaction for pure predicates: wards read the new
+      // private memory and status, with no observer seeing an intermediate state.
+      const priorState = structuredClone(state);
+      const priorEffects = game.players.map(player => player.status.effects);
+      const committedState = structuredClone(draftState);
+      const replaceState = (next: PluginState) => {
+        for (const key of Object.keys(state)) delete state[key];
+        Object.assign(state, next);
+      };
+      const stageEffects = () => {
+        for (const player of game.players) {
+          player.status.effects = [...draftRecords.values()].filter(effect => effect.target === player.seat);
+        }
+      };
+      replaceState(committedState);
+      stageEffects();
+      editing = true;
+      try {
+        // Ending is terminal. Each pass removes effects, so restored protectors
+        // can protect other wards without suspension/immunity oscillation.
+        for (;;) {
+          const blocked = [...draftRecords.values()].filter(effect => effect.state !== 'ended' && immune(effect));
+          if (!blocked.length) break;
+          for (const effect of blocked) draftRecords.set(effect.id, frozenEffect({ ...effect, state: 'ended' }));
+          stageEffects();
+        }
+      } catch (error) {
+        replaceState(priorState);
+        game.players.forEach((player, index) => { player.status.effects = priorEffects[index]!; });
+        throw error;
+      } finally { editing = false; }
+
       const changed = new Map<number, Set<EffectId>>();
       for (const [id, effect] of draftRecords) {
         const prior = original.get(id);
@@ -174,14 +228,7 @@ export function createEffectRuntime(
         const ids = changed.get(effect.target) ?? new Set<EffectId>();
         ids.add(id); changed.set(effect.target, ids);
       }
-      // Preserve the established state container, but never reuse the draft that
-      // plugin code can retain after the transaction.
-      const committedState = structuredClone(draftState);
-      for (const key of Object.keys(state)) delete state[key];
-      Object.assign(state, committedState);
-      for (const player of game.players) {
-        player.status.effects = [...draftRecords.values()].filter(effect => effect.target === player.seat);
-      }
+      stageEffects();
       sequence = draftSequence;
       revision++;
       enqueue(before, changed);

@@ -26,6 +26,69 @@ function harness(hooks: CharacterHooks = {}, otherHooks: CharacterHooks = {}, ga
 }
 
 describe('trusted status effects', () => {
+  it('restores trusted provenance for persisted effects predating effect tags', async () => {
+    const { ctx, state, factory } = harness({}, { passive: { effectImmunity(context, intent) {
+      return context.state.protected === true && intent.tags.includes('demon-ability');
+    } } });
+    let id!: EffectId;
+    await ctx.update(draft => { id = draft.effects.create({ target: 2, kind: 'poisoned' }); });
+    const persisted = JSON.parse(JSON.stringify(state.players[1]!.status.effects[0]));
+    delete persisted.tags;
+    state.players[1]!.status.effects = [persisted];
+    expect(ctx.effects.get(id)?.tags).toEqual(['demon-ability']);
+    await factory.buildContext(state.players[1]!).update(draft => { draft.state.protected = true; });
+    expect(ctx.effects.get(id)?.state).toBe('ended');
+    expect(statusOf(state.players[1]!).poisoned).toBe(false);
+  });
+
+  it('blocks harmful effects synchronously with immutable trusted source provenance', async () => {
+    const { ctx, state } = harness({}, { passive: { effectImmunity(context, intent) {
+      expect(context.self.status.poisoned).toBe(false);
+      expect(Object.isFrozen(intent)).toBe(true);
+      expect(Object.isFrozen(intent.tags)).toBe(true);
+      expect(Object.isFrozen(intent.source)).toBe(true);
+      expect(intent.source).toMatchObject({ seat: 1, role: 'source', instanceId: ctx.ability.instanceId });
+      return intent.target.seat === 2 && intent.tags.includes('demon-ability');
+    } } });
+    let id!: EffectId;
+    await ctx.update(draft => {
+      id = draft.effects.create({ target: 2, kind: 'drunk' });
+      expect(draft.effects.get(id)?.state).toBe('ended');
+    });
+    expect(ctx.effects.get(id)?.state).toBe('ended');
+    expect(statusOf(state.players[1]!).drunk).toBe(false);
+    await ctx.update(draft => draft.effects.resume(id, { reason: 'anything' }));
+    expect(ctx.effects.get(id)?.state).toBe('ended');
+  });
+
+  it('retains original demon provenance after role change when a suspension resumes', async () => {
+    const { ctx, state, factory } = harness({}, { passive: { effectImmunity(context, intent) {
+      return context.state.protected === true && intent.tags.includes('demon-ability');
+    } } });
+    let id!: EffectId;
+    await ctx.update(draft => { id = draft.effects.create({ target: 2, kind: 'poisoned' }); });
+    await ctx.update(draft => draft.effects.suspend(id, { reason: 'source-impaired' }));
+    state.players[0]!.role = 'target';
+    await factory.buildContext(state.players[1]!).update(draft => { draft.state.protected = true; });
+    await factory.buildContext(state.players[0]!).update(draft => draft.effects.resume(id, { by: ctx.ability.instanceId, reason: 'source-impaired' }));
+    expect(ctx.effects.get(id)?.state).toBe('ended');
+    expect(statusOf(state.players[1]!).poisoned).toBe(false);
+  });
+
+  it('rolls back private memory and staged effects if protection evaluation fails', async () => {
+    const { ctx, state } = harness({ passive: { effectImmunity(context) {
+      if (context.state.fail) throw new Error('invalid protection');
+      return false;
+    } } });
+    await expect(ctx.update(draft => {
+      draft.state.fail = true;
+      draft.effects.create({ target: 2, kind: 'poisoned' });
+    })).rejects.toThrow('invalid protection');
+    expect(ctx.state).toEqual({});
+    expect(state.players[1]!.status.effects).toEqual([]);
+    expect(statusOf(state.players[1]!).poisoned).toBe(false);
+  });
+
   it('preserves IDs through independent suspension reasons and terminal end', async () => {
     const { ctx, state } = harness();
     let id!: EffectId;

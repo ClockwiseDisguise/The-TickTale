@@ -36,7 +36,7 @@ const FUNCTION_HOOKS: readonly string[] = [
 
 const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];
 
-const PASSIVE_HOOKS: readonly string[] = ['deathImmunity', 'voteSettlement'];
+const PASSIVE_HOOKS: readonly string[] = ['deathImmunity', 'effectImmunity', 'voteSettlement'];
 
 const CHARACTER_FIELDS: readonly string[] = [
   'id',

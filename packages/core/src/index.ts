@@ -175,6 +175,7 @@ export type { EffectRuntime } from './status/effect-runtime.js';
 export type {
   EffectId, AbilityInstanceId, AbilityIdentity, StatusEffect, EffectSuspension,
   CreateStatusEffect, SuspensionReason, EffectReader, EffectDraft, PluginUpdateDraft,
+  EffectIntent, EffectTag,
 } from './status/status-effects.js';
 
 export type { IdGenerator } from './ports/id-generator.js';

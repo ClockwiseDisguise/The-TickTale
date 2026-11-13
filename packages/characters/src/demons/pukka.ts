@@ -34,9 +34,11 @@ async function chooseTarget(ctx: NightContext): Promise<void> {
     const effectId = draft.effects.create({
       target: target.seat, kind: 'poisoned', key: 'pukka-poison',
     });
-    current.poisonings.push({
-      effectId, target: target.seat, dueNight: ctx.nightNumber + 1, settling: false,
-    });
+    if (draft.effects.get(effectId)?.state === 'active') {
+      current.poisonings.push({
+        effectId, target: target.seat, dueNight: ctx.nightNumber + 1, settling: false,
+      });
+    }
   });
 }
 
