@@ -28,22 +28,24 @@ export function RuleWikiArticle({ article }: { article: RuleArticle }) {
       <h2>{article.title}</h2>
       <p className="muted">整理自社区钟楼百科 · 原文更新于 {article.updated}</p>
     </header>
-    {headings.length > 0 && <nav className="wiki-toc" aria-label="本页目录">
-      <span className="wiki-toc__title">本页目录</span>
-      {headings.map(heading => <button key={heading.id} type="button" data-level={heading.level}
-        onClick={() => document.getElementById(heading.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-        {heading.text}
-      </button>)}
-    </nav>}
-    <div className="wiki-article__body">
-      {article.blocks.map((block, index) => {
-        if (block.kind === 'heading') {
-          const Tag = block.level === 2 ? 'h3' : 'h4';
-          return <Tag key={index} id={headingId(article.id, index)}>{block.text}</Tag>;
-        }
-        if (block.kind === 'list') return <RuleList key={index} block={block} />;
-        return <p key={index} className={block.indent ? 'wiki-article__note' : undefined}><InlineText text={block.text} /></p>;
-      })}
+    <div className="wiki-article__layout">
+      <div className="wiki-article__body">
+        {article.blocks.map((block, index) => {
+          if (block.kind === 'heading') {
+            const Tag = block.level === 2 ? 'h3' : 'h4';
+            return <Tag key={index} id={headingId(article.id, index)}>{block.text}</Tag>;
+          }
+          if (block.kind === 'list') return <RuleList key={index} block={block} />;
+          return <p key={index} className={block.indent ? 'wiki-article__note' : undefined}><InlineText text={block.text} /></p>;
+        })}
+      </div>
+      {headings.length > 0 && <nav className="wiki-toc" aria-label="本页目录">
+        <span className="wiki-toc__title">本页目录</span>
+        {headings.map(heading => <button key={heading.id} type="button" data-level={heading.level}
+          onClick={() => document.getElementById(heading.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          {heading.text}
+        </button>)}
+      </nav>}
     </div>
     <footer className="wiki-footer wiki-role-source">
       <p>规则内容整理自社区维护的钟楼百科，内容权利归原作者所有；本站与其无隶属关系。实际主持时请以说书人的现场裁定为准。</p>

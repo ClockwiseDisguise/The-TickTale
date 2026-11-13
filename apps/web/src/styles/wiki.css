@@ -43,10 +43,12 @@
 .wiki-tabs::-webkit-scrollbar { display: none; }
 .wiki-tabs > button { flex: 0 0 auto; white-space: nowrap; }
 .wiki-tabs > button span { font-size: .75rem; color: var(--subtle); font-variant-numeric: tabular-nums; }
-.wiki-article { max-width: 860px; margin: 0 auto; }
+.wiki-article { margin: 0; }
 .wiki-article__header h2 { margin: 0 0 6px; font-size: 1.35rem; color: var(--gold-bright); }
 .wiki-article__header p { margin: 0 0 18px; font-size: .875rem; }
-.wiki-toc { display: grid; gap: 5px; margin: 0 0 28px; padding: 14px 18px; border: 1px solid color-mix(in srgb, var(--line) 55%, transparent); border-radius: 8px; background: var(--surface-soft); }
+.wiki-article__layout { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 48px; align-items: start; justify-content: space-between; }
+.wiki-article__body { max-width: 820px; }
+.wiki-toc { position: sticky; top: 132px; display: grid; gap: 5px; margin: 0; padding: 14px 18px; max-height: calc(100vh - 168px); overflow-y: auto; border: 1px solid color-mix(in srgb, var(--line) 55%, transparent); border-radius: 8px; background: var(--surface-soft); }
 .wiki-toc__title { margin-bottom: 4px; font-size: .75rem; letter-spacing: .08em; color: var(--subtle); }
 .wiki-toc button { justify-self: start; padding: 2px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: .9rem; line-height: 1.6; text-align: left; }
 .wiki-toc button:hover { color: var(--gold-bright); }
@@ -65,6 +67,10 @@
 .wiki-role-source { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .wiki-role-source p { max-width: 640px; }
 .wiki-role-source .button { flex: 0 0 auto; }
+@media (max-width: 900px) {
+  .wiki-article__layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .wiki-toc { position: static; order: -1; max-height: none; }
+}
 @media (max-width: 767px) {
   .wiki-heading { margin: 16px 0 22px; }
   .wiki-tabs { margin-bottom: 18px; }
