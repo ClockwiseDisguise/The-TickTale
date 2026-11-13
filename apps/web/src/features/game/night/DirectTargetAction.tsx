@@ -18,7 +18,7 @@ export function DirectTargetAction({ action, snapshot, begin, send, host, now }:
     {(host || snapshot.myRole?.roleId !== role?.id) && <div className="section-heading"><h3>{role?.name}{host ? ` · ${actor ? `${actor.number}号 · ` : ''}${actor?.name}` : ''}</h3></div>}
     {(host || snapshot.myRole?.roleId !== role?.id) && <p className="ability-description">{role?.text}</p>}
     {action.trigger && <p className="muted">{action.trigger}</p>}
-    {action.deadline && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} label="本次行动剩余" />}
+    {action.deadline && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label="本次行动剩余" />}
     {draft.notice && <p role="status">{draft.notice}</p>}
     {canChoose ? <>
       {action.status === 'delegated' && <p className="muted">行动已超时，当前由说书人托管选择。</p>}

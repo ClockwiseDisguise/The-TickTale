@@ -29,9 +29,9 @@ export function SeatPortrait({ seat, role, avatars = true }: { seat: Seat; role?
     : <UserRound className="seat-avatar-default" aria-hidden="true" />;
   return role ? <RoleIcon role={role} size={60} /> : seat.playerId ? <span className="seat-monogram">{seat.name?.slice(0, 1)}</span> : <span className="seat-empty-number">{seat.number.toString().padStart(2, '0')}</span>;
 }
-export function Clock({ deadline, now, paused, label }: { deadline?: number; now: number; paused?: boolean; label?: string }) {
+export function Clock({ deadline, now, paused, disconnected, label }: { deadline?: number; now: number; paused?: boolean; disconnected?: boolean; label?: string }) {
   const seconds = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
-  return <div className={`game-clock ${seconds !== null && seconds <= 10 ? 'game-clock--urgent' : ''}`}><span>{label ?? '剩余时间'}</span><strong>{paused ? '连接中断，等待同步' : seconds === null ? '— : —' : `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`}</strong></div>;
+  return <div className={`game-clock ${seconds !== null && seconds <= 10 ? 'game-clock--urgent' : ''}`}><span>{label ?? '剩余时间'}</span><strong>{disconnected ? '连接中断，等待同步' : paused ? '已暂停，等待声明裁定' : seconds === null ? '— : —' : `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`}</strong></div>;
 }
 export const phaseLabel = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' ? '准备阶段' : snapshot.phase === 'night' ? `第 ${snapshot.round} 夜` : snapshot.phase === 'finished' ? '对局结算' : `第 ${snapshot.round} 天`;
 function roomMembersOf(snapshot: RoomSnapshot): RoomMember[] {
@@ -162,7 +162,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
       {snapshot.grimoire?.state === 'viewing' && snapshot.grimoire.players && <p role="status">魔典查看中 · 只读</p>}
       <div className="table-status__identity"><h2><span className="table-status__phase">{phaseLabel(snapshot)}</span><span className="table-status__separator" aria-hidden="true">·</span><span className="table-status__script" title={snapshot.script?.name ?? '等待剧本选择'}>{snapshot.script?.name ?? '等待剧本选择'}</span></h2>
       </div>
-      <Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} />
+      <Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} />
     </div>
     {mobileList && nomination && <p className="seat-list-nomination">{snapshot.seats.find(seat => seat.id === nomination.actorId)?.number} 号提名 {snapshot.seats.find(seat => seat.id === nomination.targetId)?.number} 号{votingId ? ` · 当前轮到 ${snapshot.seats.find(seat => seat.id === votingId)?.number} 号投票` : ''}</p>}
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位圆环">

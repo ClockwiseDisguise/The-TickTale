@@ -80,7 +80,7 @@ export const votingSchema = z.strictObject({
   threshold: z.number().int().nonnegative().optional(),
   id: z.string().max(200), nominator: seatSchema, nominee: seatSchema,
   order: z.array(seatSchema).max(20), cursor: z.number().int().min(0).max(20), deadline: timestampSchema,
-  ballots: z.array(z.strictObject({ seat: seatSchema, raised: z.boolean(), counted: z.boolean().optional() })).max(20),
+  ballots: z.array(z.strictObject({ seat: seatSchema, raised: z.boolean(), useDeadVote: z.boolean().optional(), counted: z.boolean().optional() })).max(20),
 }).refine(vote => vote.cursor <= vote.order.length
   && new Set(vote.order).size === vote.order.length
   && new Set(vote.ballots.map(ballot => ballot.seat)).size === vote.ballots.length
@@ -96,6 +96,7 @@ export const gameSchema = z.strictObject({
   declarationResult: declarationSchema.extend({ text: z.string().max(100) }).optional(),
   executedToday: z.boolean().optional(), dayPreview: z.array(z.string().max(500)).optional(),
   grimoire: grimoireSchema.optional(),
+  grimoireCompleted: z.literal(true).optional(),
   storytellerControl: z.strictObject({
     mode: z.enum(['human', 'automated']), version: z.number().int().nonnegative(),
     available: z.boolean(), status: z.enum(['idle', 'waiting', 'failed']),

@@ -30,6 +30,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
   });
   return gameSchema.parse({
     ...(snapshot.grimoire ? { grimoire: snapshot.grimoire } : {}),
+    ...(snapshot.grimoireCompleted ? { grimoireCompleted: true } : {}),
     ...(snapshot.storytellerControl ? { storytellerControl: snapshot.storytellerControl } : {}),
     id: view.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy,
     ...(snapshot.operation ? { operation: snapshot.operation } : {}),

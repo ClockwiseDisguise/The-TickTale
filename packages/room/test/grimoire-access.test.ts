@@ -65,7 +65,7 @@ describe('temporary Spy authorization',()=>{
   if(boundary==='night') game.state.dayNumber++;
   if(boundary==='ended') game.state.status='ended';
   if(boundary==='membership') game.syncMembers([{accountId:'replacement' as AccountId,seat:1}]);
-  if(boundary==='action') game.abandon(decision.id,true);
+  if(boundary==='action') { game.abandon(decision.id,true); expect(game.snapshot({kind:'player',seat:1},owner).grimoireCompleted).toBe(true); }
   expect(game.snapshot({kind:'player',seat:1},owner).grimoire).toBeUndefined();
   expect(()=>game.grimoireOperation('open',id,{kind:'player',seat:1},owner)).toThrow();
   await night.catch(()=>{}); game.close();
@@ -127,4 +127,41 @@ describe('temporary Spy authorization',()=>{
    expect(game.state.log.entries.filter(e=>e.type==='learn' && e.data.type==='grimoire')).toEqual([]);
   } finally { game.close(); }
  });
+});
+
+it.each([false,true])('retains only owner completion through reconnect and clears it at lifecycle boundaries (impaired=%s)',async impaired=>{
+ const {game,night}=await setup({impaired});
+ try {
+ await expect.poll(()=>game.pending.length).toBe(1);const decision=game.pending[0]!;
+ const form=(decision.question as {form:import('@ticktale/core').GrimoireForm}).form;
+ game.answer(decision.id,{confirmed:true,...(impaired?{players:form.players}:{})},true);
+ const id=game.snapshot({kind:'player',seat:1},owner).grimoire!.id!;
+ game.grimoireOperation('open',id,{kind:'player',seat:1},owner);game.grimoireOperation('close',id,{kind:'player',seat:1},owner);
+ game.grimoireOperation('finish',id,{kind:'player',seat:1},owner);await night;
+ expect(game.snapshot({kind:'player',seat:1},owner)).toMatchObject({grimoireCompleted:true});
+ expect(game.snapshot({kind:'player',seat:1},owner).grimoire).toBeUndefined();
+ expect(game.snapshot({kind:'player',seat:1},'replacement' as AccountId).grimoireCompleted).toBeUndefined();
+ expect(game.snapshot({kind:'storyteller'}).grimoireCompleted).toBeUndefined();
+ expect(game.state.log.entries.filter(e=>e.type==='grimoireDisplay').map(e=>e.data.event)).toEqual(['authorized','opened','collapsed','ended']);
+ game.state.dayNumber++;expect(game.snapshot({kind:'player',seat:1},owner).grimoireCompleted).toBeUndefined();
+ } finally {game.close();}
+});
+
+it.each(['death','role','day','night','ended','membership','incarnation','discard'] as const)('clears completed display on %s',async boundary=>{
+ const {game,night}=await setup();
+ try {
+ await expect.poll(()=>game.pending.length).toBe(1);game.answer(game.pending[0]!.id,{confirmed:true},true);
+ const id=game.snapshot({kind:'player',seat:1},owner).grimoire!.id!;
+ game.grimoireOperation('finish',id,{kind:'storyteller'});await night;
+ expect(game.snapshot({kind:'player',seat:1},owner).grimoireCompleted).toBe(true);
+ if(boundary==='death') game.state.players[0]!.alive=false;
+ if(boundary==='role') game.state.players[0]!.role='washerwoman';
+ if(boundary==='day') game.state.phase='day';
+ if(boundary==='night') game.state.dayNumber++;
+ if(boundary==='ended') game.state.status='ended';
+ if(boundary==='membership') game.syncMembers([{accountId:'replacement' as AccountId,seat:1}]);
+ if(boundary==='incarnation') game.state.players[0]!.status.ability!.incarnation++;
+ if(boundary==='discard') game.close();
+ expect(game.snapshot({kind:'player',seat:1},owner).grimoireCompleted).toBeUndefined();
+ } finally {game.close();}
 });

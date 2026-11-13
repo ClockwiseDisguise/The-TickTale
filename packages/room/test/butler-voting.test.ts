@@ -70,7 +70,10 @@ it('projects the private gate only to the living owner, never to master, other p
     expect(game.snapshot(viewer)).not.toHaveProperty('butlerVote');
   }
   expect(game.snapshot({ kind: 'player', seat: 2 }).actions).toEqual([]);
-  expect(game.snapshot(owner).voting).toEqual(game.snapshot({ kind: 'player', seat: 2 }).voting);
+  const publicVote = (viewer: Parameters<typeof game.snapshot>[0]) => { const vote = game.snapshot(viewer).voting!; return { ...vote, ballots: vote.ballots.map(({ useDeadVote: _, ...ballot }) => ballot) }; };
+  expect(publicVote(owner)).toEqual(publicVote({ kind: 'player', seat: 2 }));
+  expect(game.snapshot(owner).voting!.ballots.filter(ballot => ballot.useDeadVote !== undefined).map(ballot => ballot.seat)).toEqual([1]);
+  expect(game.snapshot(storyteller).voting!.ballots.every(ballot => ballot.useDeadVote === undefined)).toBe(true);
   finish(current.id); await current.operation; game.close();
 });
 

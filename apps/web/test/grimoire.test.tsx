@@ -78,3 +78,17 @@ it('retains storyteller finish and continue-wait controls after automated approv
  fireEvent.click(screen.getByRole('button',{name:'结束展示'}));
  expect(send.mock.calls.map(call=>call[0].type)).toEqual(['grimoireWait','grimoireFinish']);
 });
+
+it('shows ended Spy display after reconnect without restoring secret rows, then resets for the next action',async()=>{
+ render(<GameRoom room={{...room,viewer:'player',profile:{...room.profile,id:'p1'}}} onLeave={()=>{}} onProfile={()=>{}}/>);
+ const ended=projection(undefined); ended.game!.grimoireCompleted=true;
+ await act(async()=>{transport.status('connected');transport.receive(ended);});
+ expect(screen.getByText('本夜魔典展示已结束，等待黎明。')).toBeTruthy();
+ expect(screen.queryByRole('button',{name:'查看魔典'})).toBeNull();
+ await act(async()=>{transport.status('disconnected');transport.status('connected');transport.receive(ended);});
+ expect(screen.getByText('本夜魔典展示已结束，等待黎明。')).toBeTruthy();
+ expect(screen.queryByRole('button',{name:/7号，玩家7，小恶魔/})).toBeNull();
+ await act(async()=>transport.receive(projection('awaiting')));
+ expect(screen.queryByText('本夜魔典展示已结束，等待黎明。')).toBeNull();
+ expect((screen.getByRole('button',{name:'查看魔典'}) as HTMLButtonElement).disabled).toBe(true);
+});

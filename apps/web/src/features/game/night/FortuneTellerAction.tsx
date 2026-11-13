@@ -19,7 +19,7 @@ export function FortuneTellerAction(props: { action: NightAction; snapshot: Room
   const ready = players.length === 2 && new Set(players).size === 2 && players.every(id => action.eligiblePlayers.includes(id));
   return <section className={`action-card fortune-teller-action${delegated ? ' action-card--delegated' : ''}`}>
     {needsRoleContext && <><div className="section-heading"><h3>占卜师{host ? ` · ${actor?.name}` : ''}</h3></div><p className="ability-description">{roleById(action.roleId)?.text}</p></>}
-    {action.deadline && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} label="本次行动剩余" />}
+    {action.deadline && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label="本次行动剩余" />}
     {draft.notice && <p role="status">{draft.notice}</p>}
     {canChoose ? <div className="game-stack">
       {delegated && <p className="muted">行动已超时，当前由说书人托管选择。</p>}

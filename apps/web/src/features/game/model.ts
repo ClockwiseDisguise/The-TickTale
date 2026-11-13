@@ -20,6 +20,7 @@ export interface GameSnapshot {
   pendingDeclaration?: GameDto['pendingDeclaration']; declarationResult?: GameDto['declarationResult'];
   executedToday?: boolean; dayPreview?: string[]; voteThreshold?: number;
   grimoire?: GameDto['grimoire'];
+  grimoireCompleted?: true;
   canRandomize?: boolean;
   distribution?: ConfigurationDto['distribution'];
   setupIssues?: ConfigurationDto['setupIssues'];

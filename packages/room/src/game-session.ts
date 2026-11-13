@@ -36,7 +36,7 @@ export interface SessionVotingView {
   readonly order: readonly number[];
   readonly cursor: number;
   readonly deadline: number;
-  readonly ballots: readonly { readonly seat: number; readonly raised: boolean; readonly counted?: boolean }[];
+  readonly ballots: readonly { readonly seat: number; readonly raised: boolean; readonly useDeadVote?: boolean; readonly counted?: boolean }[];
 }
 export interface PublicDeclaration { readonly actor: number; readonly ability: 'slayer'; readonly target: number; readonly intentId: string }
 export interface GameSessionSnapshot {
@@ -44,6 +44,7 @@ export interface GameSessionSnapshot {
   readonly pendingDeclaration?: PublicDeclaration;
   readonly declarationResult?: PublicDeclaration & { readonly text: string };
   readonly grimoire?: GrimoireView;
+  readonly grimoireCompleted?: true;
   readonly actions: readonly RoleActionSummary[];
   readonly gameId: GameId;
   readonly storytellerControl?: StorytellerControlView;
@@ -650,6 +651,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const policy = seat === null ? undefined : butlerVote(seat);
       return {
         ...(display ? { grimoire: display } : {}),
+        ...(grimoire.completed(viewer, actorId) ? { grimoireCompleted: true as const } : {}),
         ...(isStoryteller ? { storytellerControl: control.view } : {}),
         ...(pendingDeclaration ? { pendingDeclaration } : {}),
         ...(declarationResult ? { declarationResult } : {}),
@@ -658,7 +660,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
           .map(entry => String(entry.data.intentId)) } : {}),
         gameId: deps.gameId, lifecycle, busy, ...(operation ? { operation } : {}), view,
         logHead: streamOf(viewer).length, decisions, actions: actionState.project(isStoryteller, seat),
-        voting: voting ? { ...voting, order: [...voting.order], ballots: voting.order.map(seat => ({ seat, raised: hands.get(seat)?.raised ?? false, ...(hands.get(seat)?.counted === undefined ? {} : { counted: hands.get(seat)!.counted }) })) } : null,
+        voting: voting ? { ...voting, order: [...voting.order], ballots: voting.order.map(ballotSeat => ({ seat: ballotSeat, raised: hands.get(ballotSeat)?.raised ?? false, ...(seat === ballotSeat ? { useDeadVote: hands.get(ballotSeat)?.useDeadVote ?? false } : {}), ...(hands.get(ballotSeat)?.counted === undefined ? {} : { counted: hands.get(ballotSeat)!.counted }) })) } : null,
         ...(seat !== null && ['slayer', 'virgin'].includes(knowledge.get(seat)?.role ?? '') ? { knownAbilityRemaining: knownDayUses.has(seat) ? 0 : 1 } : {}),
         executedToday: engine.state.dayState.executedToday,
         ...(isStoryteller ? { dayPreview: dayPreview() } : {}),

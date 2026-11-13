@@ -157,6 +157,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   function logFor(entry: LogDto, game: GameDto): GameLog {
     const data = entry.data;
     const text: Record<string, string> = {
+      grimoireDisplay: ({ authorized: '魔典展示已获批准，等待主动查看。', opened: '已打开魔典。', collapsed: '已收起魔典，可在授权期间再次查看。', ended: '本次魔典展示已结束。' } as Record<string, string>)[String(data.event)] ?? '魔典展示状态已更新。',
       dawn: '天亮了，进入白天。', dusk: '夜幕降临。',
       deathAnnounced: `${name(Number(data.seat))}死亡。`, revivalAnnounced: `${name(Number(data.seat))}复活。`,
       death: `${name(Number(data.seat))}死亡（夜晚裁定）。`,
@@ -227,11 +228,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     const nomination = voting ? {
       actorId: String(voting.nominator), targetId: String(voting.nominee), order: voting.order.map(String), cursor: voting.cursor,
       votes: Object.fromEntries(voting.ballots.filter(ballot => ballot.counted !== undefined).map(ballot => [String(ballot.seat), !!ballot.counted])),
-      hands: Object.fromEntries(voting.ballots.map(ballot => [String(ballot.seat), { raised: ballot.raised, useDeadVote: gamePlayers.find(player => player.seat === ballot.seat)?.alive === false && ballot.raised }])),
+      hands: Object.fromEntries(voting.ballots.map(ballot => [String(ballot.seat), { raised: ballot.raised, useDeadVote: ballot.useDeadVote === true }])),
     } : pendingNomination ? { actorId: String(pendingNomination.nominator), targetId: String(pendingNomination.nominee), order: [], cursor: 0, votes: {} } : undefined;
     const networkError = error ?? game?.error ?? (connectionState === 'connected' ? logError : undefined);
     const snapshot: GameSnapshot = {
       grimoire: connectionState === 'connected' ? game?.grimoire : undefined,
+      grimoireCompleted: connectionState === 'connected' ? game?.grimoireCompleted : undefined,
       gameId: game?.id, completedDeclarationIntents: game?.self?.completedDeclarationIntents, pendingDeclaration: game?.pendingDeclaration, declarationResult: game?.declarationResult,
       dayPreview: isHost ? game?.dayPreview : undefined, executedToday: game?.executedToday, voteThreshold: game?.voting?.threshold,
       lifecycle: game?.lifecycle,

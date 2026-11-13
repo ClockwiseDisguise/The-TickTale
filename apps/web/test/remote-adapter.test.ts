@@ -573,3 +573,15 @@ it('restores owner declaration completions across reconnect independently of the
  transport.receive({...data,game:{...data.game!,id:'next-game',self:{...data.game!.self!,completedDeclarationIntents:[]}}});
  expect(adapter.getSnapshot().completedDeclarationIntents).toEqual([]); adapter.dispose?.();
 });
+
+it.each([false,true])('gives private grimoire facts readable own-log and dawn-summary labels (player=%s)',async player=>{
+ const adapter=start(player);const data=live([],player);
+ const events=['authorized','opened','collapsed','ended'];
+ serveLogs(events.map((event,i)=>({seq:i+1,day:0,phase:'night' as const,type:'grimoireDisplay',recipientSeat:1,sourceSeat:1,sourceRoleId:'spy',data:{event}})));
+ data.game!.logHead=4;transport.receive(data);
+ await vi.waitFor(()=>expect(adapter.getSnapshot().logs).toHaveLength(4));
+ expect(adapter.getSnapshot().logs.map(log=>log.text)).toEqual(['魔典展示已获批准，等待主动查看。','已打开魔典。','已收起魔典，可在授权期间再次查看。','本次魔典展示已结束。']);
+ expect(adapter.getSnapshot().logs.every(log=>!log.public && log.type==='裁定')).toBe(true);
+ if(player) expect(adapter.getSnapshot().ownLogs).toHaveLength(4);
+ adapter.dispose?.();
+});
