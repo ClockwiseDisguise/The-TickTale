@@ -9,10 +9,26 @@ export const wikiTitle = (role: Pick<Role, 'id' | 'name'>) => WIKI_TITLE_ALIASES
 
 export const wikiUrl = (role: Pick<Role, 'id' | 'name'>) => `${WIKI_ORIGIN}/index.php?title=${encodeURIComponent(wikiTitle(role))}`;
 
+export type WikiTab = 'roles' | 'rules' | 'details';
+
 export const wikiRoleHash = (roleId: string) => `#wiki/${encodeURIComponent(roleId)}`;
+
+export const wikiTabHash = (tab: WikiTab) => tab === 'roles' ? '#wiki' : `#wiki/${tab}`;
+
+export function wikiTabFromHash(hash = location.hash): WikiTab | null {
+  const match = /^#wiki\/([^?]+)/.exec(hash);
+  if (!match?.[1]) return null;
+  try {
+    const id = decodeURIComponent(match[1]);
+    return id === 'rules' || id === 'details' ? id : null;
+  } catch { return null; }
+}
 
 export function wikiRoleIdFromHash(hash = location.hash): string | null {
   const match = /^#wiki\/([^?]+)/.exec(hash);
   if (!match?.[1]) return null;
-  try { return decodeURIComponent(match[1]); } catch { return null; }
+  try {
+    const id = decodeURIComponent(match[1]);
+    return id === 'rules' || id === 'details' ? null : id;
+  } catch { return null; }
 }

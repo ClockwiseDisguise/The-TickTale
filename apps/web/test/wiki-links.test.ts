@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ROLES, roleById } from '../src/features/game/catalog';
 import { ROLE_WIKI_DETAILS } from '../src/features/wiki/roleWikiDetails';
-import { WIKI_ORIGIN, WIKI_TITLE_ALIASES, wikiTitle, wikiUrl } from '../src/features/wiki/wikiLinks';
+import { WIKI_ORIGIN, WIKI_TITLE_ALIASES, wikiRoleHash, wikiRoleIdFromHash, wikiTabFromHash, wikiTabHash, wikiTitle, wikiUrl } from '../src/features/wiki/wikiLinks';
 
 const avatarDir = fileURLToPath(new URL('../../../public/char-avatar/', import.meta.url));
 
@@ -21,6 +21,19 @@ describe('wiki links', () => {
 
   it('keeps every alias key attached to a real role', () => {
     for (const id of Object.keys(WIKI_TITLE_ALIASES)) expect(roleById(id), id).toBeTruthy();
+  });
+
+  it('reserves tab hashes while keeping role deep links', () => {
+    expect(wikiTabFromHash('#wiki/rules')).toBe('rules');
+    expect(wikiTabFromHash('#wiki/details')).toBe('details');
+    expect(wikiTabFromHash('#wiki/Washerwoman')).toBeNull();
+    expect(wikiRoleIdFromHash('#wiki/rules')).toBeNull();
+    expect(wikiRoleIdFromHash('#wiki/details')).toBeNull();
+    expect(wikiRoleIdFromHash('#wiki/Washerwoman')).toBe('Washerwoman');
+    expect(wikiTabHash('roles')).toBe('#wiki');
+    expect(wikiTabHash('rules')).toBe('#wiki/rules');
+    expect(wikiTabHash('details')).toBe('#wiki/details');
+    expect(wikiRoleHash('Washerwoman')).toBe('#wiki/Washerwoman');
   });
 
   it('produces unique Chinese-title urls for all roles instead of slugifying ids', () => {

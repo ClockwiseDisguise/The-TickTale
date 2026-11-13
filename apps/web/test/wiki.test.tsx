@@ -76,6 +76,31 @@ it('opens a role detail page with rules, tips and a safe external link', () => {
   expect(location.hash).toBe('#wiki');
 });
 
+it('switches between role index, rule summary and important details tabs', () => {
+  openWiki();
+  expect(screen.getByRole('tablist').className).toContain('profile-tabs');
+  fireEvent.click(screen.getByRole('tab', { name: '规则概要' }));
+  expect(screen.getByRole('heading', { name: '规则概要' })).toBeTruthy();
+  expect(screen.getByText(/召集你的玩家/)).toBeTruthy();
+  expect(screen.queryByText(/规则书中没有提及/)).toBeNull();
+  expect(location.hash).toBe('#wiki/rules');
+  fireEvent.click(screen.getByRole('tab', { name: '重要细节' }));
+  expect(screen.getByRole('heading', { name: '重要细节' })).toBeTruthy();
+  expect(screen.getByText(/规则书中没有提及/)).toBeTruthy();
+  expect(location.hash).toBe('#wiki/details');
+  fireEvent.click(screen.getByRole('tab', { name: /角色索引/ }));
+  expect(screen.getByRole('heading', { name: '钟楼百科' })).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(72);
+  expect(location.hash).toBe('#wiki');
+});
+
+it('restores a rule tab from a url hash', () => {
+  history.replaceState({}, '', '#wiki/details');
+  openWiki();
+  expect(screen.getByRole('heading', { name: '重要细节' })).toBeTruthy();
+  expect(location.hash).toBe('#wiki/details');
+});
+
 it('restores a role detail from a url hash', () => {
   history.replaceState({}, '', '#wiki/Washerwoman');
   openWiki();
