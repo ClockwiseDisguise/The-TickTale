@@ -1,0 +1,13 @@
+{
+  "name": "ticktale-isolated-room-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node run.mjs",
+    "test": "node run.mjs test",
+    "test:browser": "node run.mjs browser-test"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.0"
+  }
+}
