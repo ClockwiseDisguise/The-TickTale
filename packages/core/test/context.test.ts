@@ -1,3 +1,5 @@
+import {journalEntriesFor} from '../src/journal/index.js';
+import type {EffectId} from '../src/status/status-effects.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { DeathIntent } from '../src/death/death-intent.js';
 import type { DeathResolver } from '../src/death/death-resolver.js';
@@ -174,52 +176,91 @@ describe('context factory identity', () => {
   });
 });
 
-describe('context factory log wiring', () => {
-  it('records learn as a player(self) entry with the delivered payload', async () => {
-    const { state, factory } = setup(
-      [testPlayer(1, { role: 'washerwoman' })],
-      [washerwoman],
-    );
-    const context = factory.buildContext(state.players[0]!);
+describe('context factory journal wiring', () => {
+ it('records delivered information for its recipient and correlates accepted choices', async () => {
+   const {state,factory}=setup([testPlayer(1,{role:'washerwoman'}),testPlayer(2,{role:'imp'})],[washerwoman,imp],createStubDecisionGateway([[2]]));
+   const context=factory.buildContext(state.players[0]!);
+   await context.action.run('investigate',async()=>{
+     await context.choose.player({prompt:'pick',candidates:[ref(2)]});
+     await context.informPlayer(ref(2),{type:'noMinions'});
+     context.action.resolve({outcome:'effective'});
+   });
+   expect(state.journal.entries.map(e=>e.event.type)).toEqual(['action.started','choice.made','information.received','action.resolved']);
+   expect(new Set(state.journal.entries.map(e=>e.actionId)).size).toBe(1);
+   expect(state.journal.entries[2]).toMatchObject({audience:{kind:'seat',seat:2},event:{recipientSeat:2,actualMessage:{type:'noMinions'}}});
+   expect(context.action.id).toBeUndefined();
+ });
+ it('restores action scope on errors without recording pass or resolution', async()=>{
+   const {state,factory}=setup([testPlayer(1,{role:'washerwoman'})],[washerwoman]);
+   const context=factory.buildContext(state.players[0]!);
+   await expect(context.action.run('failed',async()=>{throw new Error('broken');})).rejects.toThrow('broken');
+   expect(context.action.id).toBeUndefined();
+   expect(state.journal.entries.map(e=>e.event.type)).toEqual(['action.started']);
+ });
+});
 
-    await context.learn({ type: 'character', seat: 2, role: 'imp' });
-
-    expect(state.log.entries).toEqual([
-      {
-        seq: 1,
-        day: 0,
-        phase: 'night',
-        source: { actor: 'plugin', seat: 1, roleId: 'washerwoman' },
-        visibility: { scope: 'player', seat: 1 },
-        type: 'learn',
-        data: { type: 'character', seat: 2, role: 'imp' },
-      },
-    ]);
+describe('journal effect lifecycle',()=>{
+ it('records layer lifecycle and only actual aggregate changes with original action causality',async()=>{
+  const {state,factory}=setup([testPlayer(1,{role:'washerwoman'})],[washerwoman]);
+  const ctx=factory.buildContext(state.players[0]!);
+  let first!:EffectId;let second!:EffectId;let origin!:string;
+  await ctx.action.run('poison',async()=>{
+   origin=ctx.action.id!;
+   await ctx.update(d=>{first=d.effects.create({target:1,kind:'poisoned'});second=d.effects.create({target:1,kind:'poisoned'});});
   });
+  await ctx.update(d=>d.effects.suspend(first,{reason:'test'}));
+  await ctx.update(d=>d.effects.end(second));
+  await ctx.update(d=>d.effects.resume(first,{reason:'test'}));
+  await ctx.update(d=>d.effects.end(first));
+  expect(state.journal.entries.filter(e=>e.event.type==='status.changed').map(e=>e.event)).toEqual([
+   {type:'status.changed',seat:1,before:{drunk:false,poisoned:false},after:{drunk:false,poisoned:true}},
+   {type:'status.changed',seat:1,before:{drunk:false,poisoned:true},after:{drunk:false,poisoned:false}},
+   {type:'status.changed',seat:1,before:{drunk:false,poisoned:false},after:{drunk:false,poisoned:true}},
+   {type:'status.changed',seat:1,before:{drunk:false,poisoned:true},after:{drunk:false,poisoned:false}},
+  ]);
+  const effects=state.journal.entries.filter(e=>e.event.type==='effect.changed');
+  expect(effects).toHaveLength(6);
+  expect(effects.every(e=>e.event.type==='effect.changed'&&e.event.originActionId===origin)).toBe(true);
+  expect(journalEntriesFor(state.journal,{kind:'player',seat:1})).toEqual([]);
+  const length=state.journal.entries.length;
+  await ctx.update(()=>{});
+  await expect(ctx.update(()=>{throw new Error('cancel');})).rejects.toThrow('cancel');
+  expect(state.journal.entries).toHaveLength(length);
+ });
+ it('keeps established protection private to truth even though the choice is known',async()=>{
+  const {state,factory}=setup([testPlayer(1,{role:'washerwoman'})],[washerwoman]);
+  const ctx=factory.buildContext(state.players[0]!);
+  ctx.action.state({key:'protection',targetSeat:1,state:'active'});
+  expect(state.journal.entries[0]).toMatchObject({audience:{kind:'truth'},event:{type:'privateState.changed',targetSeat:1}});
+  expect(journalEntriesFor(state.journal,{kind:'player',seat:1})).toEqual([]);
+ });
+});
 
-  it('maps plugin log scopes onto log visibility', async () => {
-    const { state, factory } = setup(
-      [testPlayer(1, { role: 'washerwoman' })],
-      [washerwoman],
-    );
-    const context = factory.buildContext(state.players[0]!);
-
-    await context.log({ type: 'note', value: 1 });
-    await context.log({ type: 'shot', target: 2 }, 'public');
-    await context.log({ type: 'hint' }, 'storyteller');
-
-    expect(state.log.entries.map((entry) => entry.visibility)).toEqual([
-      { scope: 'player', seat: 1 },
-      { scope: 'public' },
-      { scope: 'storyteller' },
-    ]);
-    expect(state.log.entries.map((entry) => entry.type)).toEqual([
-      'note',
-      'shot',
-      'hint',
-    ]);
-    expect(state.log.entries[0]?.source).toEqual({ actor: 'plugin', seat: 1 });
-  });
+it('correlates host facts with current action while preserving earlier effect origin',async()=>{
+ const registering=plugin('spy','minion',{
+  onIdentityRegistration:async(_ctx,event)=>({...event.truth,role:'imp',team:'demon',alignment:'evil'}),
+  onStatusRegistration:async(_ctx,event)=>({...event.truth,drunk:true}),
+ });
+ const {state,factory}=setup([testPlayer(1,{role:'washerwoman'}),testPlayer(2,{role:'spy',alive:false})],[washerwoman,registering,imp],createStubDecisionGateway([[2]]));
+ const ctx=factory.buildContext(state.players[0]!);
+ let effect!:EffectId;let origin!:string;
+ await ctx.action.run('create',async()=>{origin=ctx.action.id!;await ctx.update(d=>{effect=d.effects.create({target:1,kind:'poisoned'});});});
+ const offset=state.journal.entries.length;
+ let current!:string;
+ await ctx.action.run('later',async()=>{
+  current=ctx.action.id!;
+  await ctx.choose.player({prompt:'pick',candidates:[ref(2,false)]});
+  await ctx.update(d=>d.effects.end(effect));
+  await ctx.registration.identity(ref(2,false),'role');
+  await ctx.registration.status(ref(2,false));
+  await ctx.changeRole(ref(2,false),'imp');
+  await ctx.revive(ref(2,false));
+ });
+ const facts=state.journal.entries.slice(offset);
+ expect(facts.map(e=>e.event.type)).toEqual(['action.started','choice.made','effect.changed','status.changed','registration.resolved','registration.resolved','identity.changed','life.changed']);
+ expect(facts.every(e=>e.actionId===current)).toBe(true);
+ expect(current).not.toBe(origin);
+ expect(facts[2]).toMatchObject({actionId:current,event:{type:'effect.changed',state:'ended',originActionId:origin}});
 });
 
 describe('context factory kill / revive', () => {
@@ -279,7 +320,7 @@ describe('context factory kill / revive', () => {
 
     expect(state.players[1]!.alive).toBe(true);
     expect(control.awaken).toHaveBeenCalledWith(ref(2));
-    expect(state.log.entries.some((entry) => entry.type === 'revival')).toBe(true);
+    expect(state.journal.entries.some((entry) => entry.event.type === 'life.changed')).toBe(true);
   });
 });
 
@@ -616,6 +657,7 @@ describe('context factory storyteller wiring', () => {
     });
     gateway.answer(gateway.pending()[0]!.id, 'ok');
     await expect(pending).resolves.toBe('ok');
+    expect(state.journal.entries.at(-1)).toMatchObject({audience:{kind:'truth'},event:{type:'ruling.made',rule:'freeform',answer:'ok'}});
   });
 
   it('validates registration answers against the allowed shapes and registry', async () => {

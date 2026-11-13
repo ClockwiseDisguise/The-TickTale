@@ -1,3 +1,4 @@
+import {recordGameEvent} from '../journal/index.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import type { GameVerdict, WinCheckTrigger } from '../plugin/hooks.js';
@@ -87,6 +88,7 @@ export async function evaluateWinCondition(
       return { deferred: true, verdict: null };
     }
     if (verdict !== null) {
+      recordGameEvent(state,{audience:{kind:'truth'},actorSeat:player.seat,event:{type:'rule.applied',abilityKey:'winCondition',role:player.role,rule:verdict.reason,winner:verdict.winner}});
       current = verdict;
     }
   }

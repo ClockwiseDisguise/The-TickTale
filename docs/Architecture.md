@@ -1,6 +1,6 @@
 # The TickTale · 架构设计草案
 
-> 当前运行边界（2026-11-06）：以 [Runtime.md](Runtime.md) 与 [通信指南](CommunicationAndStorytellerDevelopment.md) 为准。只有一个服务端、RoomManager / GameSession 与协议 v4。本文保留规则设计及演进过程；涉及事件持久化、待决策重放和进程重启恢复的段落是目标约束，当前尚未实现。按座位保存插件状态仅指本局内存归属，不表示已写入持久存储。
+> 当前运行边界（2026-11-13）：以 [Runtime.md](Runtime.md) 与 [通信指南](CommunicationAndStorytellerDevelopment.md) 为准。只有一个服务端、RoomManager / GameSession 与协议 v5。本文保留规则设计及演进过程；涉及事件持久化、待决策重放和进程重启恢复的段落是目标约束，当前尚未实现。按座位保存插件状态仅指本局内存归属，不表示已写入持久存储。
 
 > 当前插件契约（2026-11-13）：已完成可信插件架构清理，不提供旧查询、旧病层或直接写状态的兼容入口。取舍、具体用例及保留机制见 [TrustedPluginArchitecture.md](TrustedPluginArchitecture.md)。TaskLog 是历史记录，不能作为当前 API 指南。
 
@@ -121,7 +121,7 @@ interface CharacterPlugin {
 ### 关键约束
 
 - **规则交互通过 ctx 完成**。执行器不硬编码具体角色规则；酒鬼等转发角色可以显式调用伪装插件，并使用宿主提供的模拟上下文。
-- **可信插件直接读真相**。ctx.self / ctx.players 提供真实快照；角色文本需要登记语义时显式调用 ctx.registration。秘密只可通过经过裁剪的 choose、learn、tell 与投影交付玩家。
+- **可信插件直接读真相**。ctx.self / ctx.players 提供真实快照；角色文本需要登记语义时显式调用 ctx.registration。秘密只可通过经过裁剪的 choose、inform、informPlayer 与投影交付玩家。
 - **能力分两类**：
   - **询问式**（占卜师得知信息、洗衣妇得知玩家）→ 挂在 `onNight` / `onFirstNight`
   - **修饰式**（士兵使恶魔能力无效、茶艺师保护邻居）→ 挂在 `passive`，由死亡结算管道等执行器询问，插件自行判断醉毒
@@ -149,7 +149,7 @@ export const washerwoman = defineCharacter('washerwoman', '洗衣妇', {
 });
 ```
 
-真实实现把这段流程抽成 `learnTwoPlayersOneRole`（`packages/characters/src/ability/first-night-info.ts`），洗衣妇 / 图书管理员 / 调查员共用，差异只在候选队伍与"没有该队伍"时的信息形状。角色助手构造组合表单与 schema，由通用 storyteller.decide 裁定后调用 learn 送达。`defineCharacter` 在声明处过契约校验，并登记 id ↔ 中文名目录，供 `CharacterSkills.md` 行动顺序表的镜像测试使用。
+真实实现把这段流程抽成 `learnTwoPlayersOneRole`（`packages/characters/src/ability/first-night-info.ts`），洗衣妇 / 图书管理员 / 调查员共用，差异只在候选队伍与"没有该队伍"时的信息形状。角色助手构造组合表单与 schema，由通用 storyteller.decide 裁定后调用 ctx.inform 送达。`defineCharacter` 在声明处过契约校验，并登记 id ↔ 中文名目录，供 `CharacterSkills.md` 行动顺序表的镜像测试使用。
 
 ```ts
 // 士兵：恶魔的负面能力对我无效
@@ -310,14 +310,14 @@ const slayer: CharacterPlugin = {
 - **受众与顺序**：分发开始那一刻还活着的玩家快照，按座位序逐个询问；记录活读，被前面钩子带走的成员照常收到事件（上下文照实读出 `alive: false`）—— 与死亡管道阶段 4 同一条受众规则（他响应的事发生时他还在场，就该听到）。"只对活着的角色分发"（含 `onDawn` / `onDusk`）一律按分发开始那一刻计。角色未注册或未声明匹配钩子的成员直接跳过，不为它建上下文。
 - **订阅表就是注册表**：没有独立的订阅 API —— 分发时按成员当前角色现场查表，插件在 `hooks.onNomination` 等处声明即视为订阅；草图中 `on()` 的"注册时自动挂接"由此落地为查表。总线内部不存一晚独有的状态，一局一个实例复用到终局。
 - **上下文接缝**：白天、夜晚与死亡执行器共享真实上下文工厂，总线只管分发，角色自己处理醉毒。
-- **公开条目随分发落账**（Logging.md §2.3）：`nomination { nominator, nominee }`、`publicClaim { seat, claim }`、`execution { seat }`、`voteResult { nominee, votes, result, tied, invalidated, adjustments }` 四类公开事件在分发**前**追加 public 条目 —— 事件先发生，钩子响应里写的条目按时间序排在它后面；逐票 `vote { voter, nominee, inFavor: true }` 没有插件钩子，由 `voting.ts` 在指针定格时直接落账。载荷只装座位号与声明原文（写侧纪律），角色 / 阵营不进条目。`publicClaim` 的 `claim` 原样落账，`roleGuess` 的 `target` 因此是 `PlayerRef`（带 `alive`），与网络命令 DTO 只收座位号不同；协议侧用 `publicClaimLogDataSchema` 单独建模日志载荷。`dawn` / `dusk` 不落条目：昼夜切换的公开条目是阶段状态机（game-loop）的记录点，它才知道确切的切换时刻，入夜 / 天亮的 day / phase 戳才盖得对。
+- **公开事实随实际发生记录**（[Logging.md](./Logging.md)）：白天总线记录 public.claim、nomination.made、execution.resolved、vote.settled；投票模块记录每个有资格座位的 vote.cast（赞成/未赞成及幽灵票消耗）。公开声明的猜测目标只含座位引用，不携带当前身份或状态。昼夜切换由 game-loop 记录 phase.changed；机制改票与规则来源另记 truth 裁定，公开状态仍在会话提交边界发布。
 - **计票结算是静默判词**：`settleVotes(draft)` 按座位序**串行**询问声明了 `passive.voteSettlement` 的存活角色；拥有者醉毒时仍被询问，由插件决定是否产生判词。`draft.ballots` 是逐票可变的在账名单，`votes` 默认 1；插件直接改写自己关心的票数（管家把主人的缺席折算成自己的 0，负数票能力把目标改成 -1），返回 true 则整项提名作废。询问有先后：先被问的插件改过的票数，后被问的读到的是改后的值。所有人问完才由投票模块统一重算总票数 —— 总票数因此可为负、也可能突破座位数，协议记录只要求安全整数。
 - **逐票权重直接改写**：结算钩子不返回权重增量，而是拿到可变 `VoteBallot[]` 就地修改 `votes`。这样"这票算 0"与"这票算 -1"是同一个动作，不需要在默认 +1 上做减法，避免"负数票"被误算成"默认票减一"（实际是从 +1 改成 -1，净变化 -2）。引擎在结算后校验每张票与总票数都是安全整数，否则抛 `VotingError`。
 - **错误上抛**：钩子按座位序串行 `await`，抛错原样上抛、后面的成员不再被询问 —— 与夜晚管线同一约定，房间层当命令错误报出去。
 - **公开声明入口**：`day/public-claim.ts` 的 `submitPublicClaim(state, { player, claim }, { bus })` 只做宿主侧结构校验（座位存在、声明者存活、`roleGuess` 的目标座位存在），然后 emit。core **不核对**声明角色与玩家真实角色 —— 真假声明在公开条目与事件上完全一致，只有说书人能从真实角色看出声明无效（DemandDesign/05 §3.3.2）。
 - **总线只分发、不裁断**：提名是否合法、处决要不要走死亡结算、投票流程都归宿主命令层。这块已落在 `day/` 树的四个模块里：`nomination.ts`（校验 → emit 提名 → 跑投票 → 落记录）、`voting.ts`（指针计票）、`execution.ts`（处决结算）、`public-claim.ts`（公开声明入口）；它们把事实落定、emit 事件，总线忠实转发。白天控制器（`day-controller.ts`）仍归 game-loop，core 不做。
 
-刻意未包含：`dayEnd` 事件类型（白天收尾由 game-loop 的阶段迁移承担，没有钩子消费；逐票与计票结论已由 `vote` / `voteResult` 承载）；白天控制器（`day-controller.ts`，昼夜切换时机归 game-loop）。
+刻意未包含：`dayEnd` 事件类型（白天收尾由 game-loop 的阶段迁移承担，没有钩子消费；逐票与计票结论已由内部 voteResult 事件及 journal 的 vote.cast/vote.settled 承载）；白天控制器（`day-controller.ts`，昼夜切换时机归 game-loop）。
 
 ### 投票流程（已实现，`voting.ts` / `execution.ts`）
 
@@ -325,11 +325,11 @@ const slayer: CharacterPlugin = {
 
 - **提名**：`day/nomination.ts` 的 `nominate(state, { nominator, nominee }, { bus, gateway })` 是一个命令：先校验（发起者存活；每人每天只能**发起**一次 / 只能**被提名**一次；被提名者可以是任何人——包括发起者自己与死者），再 emit `nomination`，然后当场开票，最后才把记录写进 `dayState.nominations`。投票挂起期间房间队列拒绝其他写命令，"同一时间只有一项提名" 由此结构性成立。提名的总次数上限不在这里卡 —— 何时结束提名阶段归宿主命令 / UI。`endNominations` 也不在 core 留"提名已结束"状态：上限未到之前 `nominate` 一直合法，`endNominations` 只是说书人推进白天流程的信号（2026-10-30 拍板）。**处决一旦发生，今天的提名即全部关闭**（`dayState.executedToday`，见下条），但白天不收尾：白天真正收尾仍是说书人的 `endDay` —— 结算处决、分发 `onDusk`、跑 `dusk` 检查点后置 `dayEnded`，此后白天命令关闭，等说书人用 `enterNight` 开夜。
 - **指针计票**：指针从**被提名者的下一位**座位起（被提名者最后投票），按座位序顺时针扫**完整一圈**、不早停——即使赞成票已过门槛也走完全场，再统一判定。实现为**投票开始时一次性为全部有资格座位开立玩家决策点**（`kind: 'vote'`、`ownerSeat`、稳定 id `${gameId}:day${n}:n${seq}:vote:${seat}`），`DecisionGateway` 挂起、答案按 `decisionId` 旁路注入，与夜晚 `ctx.choose` 同一条等待管道。**没有弃票这个动作，也没有弃票这个状态**——座位只有"投了"与"没投"两态：正面答案只接受 `'inFavor'`，"没投"由房间层在指针到达时 `abandon` 决策点表达、core 逐座捕获为没投；超时无需任何注入。投了之后、指针转到该座位之前可**撤销**，撤销后仍可再投，指针到达前两态自由翻转、到达时定格当下状态。core 只见指针经过时定格的投票状态，不见时钟。
-- **可见性：投了即时可见，指针经过定格**：玩家投出赞成票的瞬间，其他人就看到"他投了"，撤销同样即时可见；没投票的座位对外只有一个状态——"没投"，不存在也不需要区分"还没决定"与"决定弃票"。指针经过前可投、可撤、可再投，指针经过即**定格**——此后不可再改，定格时在账的票逐条公开落账（Logging.md 开放问题 4 的逐票公开，条目 `vote { voter, nominee, inFavor: true }`，顺序即指针顺序），被撤销的票未被定格、不落条目。一圈走完后追加一条 `voteResult { nominee, votes, result, tied, invalidated, adjustments }` 公开条目。定格前的实时投票状态是进行中投票的会话状态，经投影实时广播，投票结束即消散；日志与复盘事件流只留定格后的逐票条目。翻转过程与操作顺序对 core 不可见，确定性不受影响。
+- **可见性：投了即时可见，指针经过定格**：指针经过前可举手、撤销和重投，实时手势属于会话状态；指针经过后不可改。每个有资格座位定格时记录公开 vote.cast，区分赞成、未赞成及幽灵票消耗；结算后追加 vote.settled，含实际总票、门槛、平票、作废和结论。机制改票来源仅写 truth rule.applied。公开送达仍服从提交边界，完整契约见 Logging.md。
 - **死人票**：死者保留投票权。每个座位**一次死亡获得一张一次性死人票**：**票被计数时消耗**——指针经过定格、票在账上才算计数，撤销发生在定格之前、未被计数不消耗（若定为"投出即消耗"，投了再撤会把死人票白烧掉，撤销对死者就没有意义）。票数落权威 `Player.votes` 记录：开局 `UNLIMITED_VOTES`（99999，活人想投就投），死亡管道落实死亡时置 1，`voting.ts` 在票被计数时扣减（哨兵不参与扣减，活人投票天然不消耗）。复活把 `votes` 翻回 `UNLIMITED_VOTES`，与 `alive` 对称翻转（§6"复活只改生死"指角色、阵营与醉毒效果），死人票的授予只发生在死亡管道一处——复活后再死重新置 1，"复活可重置"由此自动成立。指针扫过每个座位，但只为有资格者建决策点：存活玩家一律询问；死者仅当死人票未消耗（`votes > 0`）时询问，已消耗者没有投票入口，定格即"没投"。官方"终局三人群死人可投票"的特例由一次性死人票规则取代。
 - **计票与门槛**：转完整一圈后统一判定——赞成票**大于或等于存活玩家数的一半（向上取整）**，且**严格多于今日此前的最高票**即通过；分母只数投票开始时还活着的玩家，死人票不改变门槛。此前最高票从 `DayState.nominations` 的 `votes` 字段取（`NominationRecord` 因此保留票数，而不只是结论）。**平票**（达到门槛但等于此前最高票）时本次记 `rejected`、并清空 `pendingExecution`——双方都不处决，后面的提名要**超过**这个平票数才能重新挂上待处决项。平票作废此前通过项时只清待处决项，不回写历史记录里的结论。
-- **逐票与结论交给插件**：每张定格在账的赞成票直接落公开 `vote` 条目（没有逐票插件钩子），一圈走完后先把可变 `ballots` 交给 `passive.voteSettlement` 结算，再重算总票数、门槛与平票，最后 emit `voteResult`（`onVoteResult`，携带按指针顺序的只读 `ballots` 与 `invalidated`）。结算钩子可把某张票改成 0（管家：主人没投）或 -1（负数票能力）；任一人返回 true 则整项作废，票数归零、结论记 `rejected`、`tied` 为 false。公开条目 `voteResult` 额外带 `adjustments`（所有 `votes !== 1` 的票），让复盘能从逐票 +1 的条目还原最终票数；归零的票数进 `dayState.nominations` 后不会挡住后续提名。死人票在定格时已消耗，即使被结算改成 0 / -1 也不退还。需要"谁投过票"的角色在 `onVoteResult` 里读 `ballots` 记账；钩子抛错按总线约定上抛。
-- **处决**：`day/execution.ts` 的 `settleExecution(state, { bus, deathResolver })` 读 `dayState.pendingExecution`，向死亡结算管道提交 `kill(target, { tags: ['execution'], sourceSeat: null })`，阻止与仲裁（和平主义者、魔鬼代言人）照走五阶段，所以**处决 ≠ 必然死亡**。死亡管道跑完、待处决项清空后 emit `execution`（圣徒等已在 `onDeath` / `onExecution` 记账），再为每一个真正死掉的人（含连锁）补一条公开 `deathAnnounced { seat }`。没有待处决项时返回 null、不 emit；"今日无人被处决"的公告归宿主命令层，`endDay` 是这条公告对应的命令时机（core 不代写公告）。**处决一旦结算就置 `dayState.executedToday`**：无论被处决者最终是否死亡，今天的提名都到此为止（包括贞洁者这类提名现场的立即处决）；白天本身不随着处决自动结束，`onDusk` / `dusk` 检查点 / `dayEnded` 仍由说书人的 `endDay` 手动推进（2026-11-12 拍板）。每天最多处决一人（官方默认）。
+- **逐票与结论交给插件**：每个有资格座位定格时直接落公开 `vote.cast` 条目（没有逐票插件钩子），一圈走完后先把可变 `ballots` 交给 `passive.voteSettlement` 结算，再重算总票数、门槛与平票，最后 emit `voteResult`（`onVoteResult`，携带按指针顺序的只读 `ballots` 与 `invalidated`）。结算钩子可把某张票改成 0（管家：主人没投）或 -1（负数票能力）；任一人返回 true 则整项作废，票数归零、结论记 `rejected`、`tied` 为 false。公开 journal 的 vote.settled 保存最终结论，具体改票来源及前后票数记 truth rule.applied；归零的票数进 `dayState.nominations` 后不会挡住后续提名。死人票在定格时已消耗，即使被结算改成 0 / -1 也不退还。需要"谁投过票"的角色在 `onVoteResult` 里读 `ballots` 记账；钩子抛错按总线约定上抛。
+- **处决**：`day/execution.ts` 的 `settleExecution(state, { bus, deathResolver })` 读 `dayState.pendingExecution`，向死亡结算管道提交 `kill(target, { tags: ['execution'], sourceSeat: null })`，阻止与仲裁（和平主义者、魔鬼代言人）照走五阶段，所以**处决 ≠ 必然死亡**。死亡管道跑完、待处决项清空后 emit `execution`（圣徒等已在 `onDeath` / `onExecution` 记账），再为每一个真正死掉的人（含连锁）补一条公开 `life.announced { seat, alive: false }`。没有待处决项时返回 null、不 emit；"今日无人被处决"的公告归宿主命令层，`endDay` 是这条公告对应的命令时机（core 不代写公告）。**处决一旦结算就置 `dayState.executedToday`**：无论被处决者最终是否死亡，今天的提名都到此为止（包括贞洁者这类提名现场的立即处决）；白天本身不随着处决自动结束，`onDusk` / `dusk` 检查点 / `dayEnded` 仍由说书人的 `endDay` 手动推进（2026-11-12 拍板）。每天最多处决一人（官方默认）。
 
 ### 为什么不用中间件
 
@@ -431,7 +431,7 @@ interface DeathOutcome {
 
 ### 复活（已实现）
 
-复活**不走五阶段管道**：没有可阻止、可仲裁的阶段，也没有连锁，所以 core 只提供一次权威翻面（`core/revival/`）。`ctx.revive(target)` 按座位号现读权威记录——目标已死就把 `Player.alive` 翻回 `true`，并追加一条 storyteller 日志 `revival { seat }`；目标本来就活着则是彻底空操作（不记日志、不回调），与 `kill` 对已死者的空操作对称。`PlayerRef` 的 `alive` 快照不参与判断。
+复活**不走五阶段管道**：没有可阻止、可仲裁的阶段，也没有连锁，所以 core 只提供一次权威翻面（`core/revival/`）。`ctx.revive(target)` 按座位号现读权威记录——目标已死就把 `Player.alive` 翻回 `true`，并追加一条 truth 的 `life.changed { seat, alive: true }`；目标本来就活着则是彻底空操作（不记日志、不回调），；kill 对已死者仍记录 noChange 的死亡结算事实。`PlayerRef` 的 `alive` 快照不参与判断。
 
 复活只改生死：角色、阵营与醉毒效果原样保留（死亡时该清的层已由施加方在 `onAbilityLost` 里清过），复活者之后可以再次死亡。唯一跟着 `alive` 一起翻转的是可用票数（§5"死人票"）：复活把 `Player.votes` 翻回 `UNLIMITED_VOTES` —— 活人票数无限，再死时由死亡管道重新置 1。谁有资格复活、目标是不是镇民这类条件由调用方插件自己判断（信任模型与 `kill` 一致）。
 
@@ -526,7 +526,7 @@ await ctx.update(draft => {
 |---|---|
 | `ctx.self` / `ctx.players` | 新鲜真实角色、阵营、生死和状态快照 |
 | `ctx.registration.identity/status/candidates` | 显式请求登记语义，由被查者插件应答 |
-| `choose` / `learn` / `tell` / view 投影 | 玩家输出，必须显式裁剪 |
+| `choose` / `inform` / `informPlayer` / view 投影 | 玩家输出，必须显式裁剪 |
 
 身份登记由被查者自己的 `onIdentityRegistration` 决定（如陌客、间谍），状态登记由 `onStatusRegistration` 决定（如 Zombuul）。`IdentityRegistrationEvent` / `IdentityRegistrationResponder` 和 `StatusRegistrationEvent` / `StatusRegistrationResponder` 分别表达两种应答。身份应答者拿到真实上下文与 `{ askerSeat, reading, truth }`，状态应答者使用 `{ askerSeat, truth }`；身份返回 `RegisteredIdentity { seat, role, team, alignment }`，状态返回 `PlayerStatus`。醉毒时是否登记由角色代码判断。未写应答者则透传真相。死亡不自动禁止登记。查询者醉毒也不让宿主篡改内部答案，角色在最终信息生成处处理失效。
 
@@ -536,9 +536,9 @@ await ctx.update(draft => {
 
 ### 对外数据边界
 
-内部 PluginPlayer 含秘密字段；玩家候选、送达的信息和投影视图不能因接口扩展而意外携带这些字段。choose 候选以 `{ seat, alive }` 等公开引用重建，信息助手显式构造 LearnQuery；禁止直接展开真实快照作为信息载荷。玩家自己的已获知身份来自 onSetup/onDealt 的知识快照，不从真实 self 自动补全。
+内部 PluginPlayer 含秘密字段；玩家候选、送达的信息和投影视图不能因接口扩展而意外携带这些字段。choose 候选以 `{ seat, alive }` 等公开引用重建，信息助手显式构造 GameInformation；禁止直接展开真实快照作为信息载荷。玩家自己的已获知身份来自 onSetup/onDealt 的知识快照，不从真实 self 自动补全。
 
-假信息由可信角色或 characters 信息助手主动请求说书人生成并校验形状，再经真实 `learn` 送达。core 记录实际送达内容；内部登记查询、真实击杀结果、效果 ID 都不作为假信息生成的替代品。
+假信息由可信角色或 characters 信息助手主动请求说书人生成并校验形状，再经真实 `ctx.inform` 送达。core 记录实际送达内容；内部登记查询、真实击杀结果、效果 ID 都不作为假信息生成的替代品。
 
 ---
 
@@ -586,23 +586,23 @@ type StorytellerQuestion<T> =
 
 `decide()` 可能等待人类说书人数分钟，因此 `GameEngine.dispatch()` 返回 Promise：它在决策点挂起，房间的串行命令队列等待它完成。答案由 `DecisionGateway` 按 `decisionId` 旁路注入并 resolve 对应的决策，不能重新进入同一条命令队列，否则队列与决策会互相等待。旁路只负责唤醒挂起的 `dispatch()`，不直接修改游戏状态；等待期间该房间拒绝其他写命令（已拍板 2026-11-01）：房间层在命令入队前读取待决策，非空即以 `decision-pending` 拒绝，避免写命令排队到决策结束后悄悄执行。
 
-待决策由房间层在挂起时持久化，答案作为裁定结果写入事件日志。引擎只在命令完成时提交领域事件；如果进程在等待期间退出，未完成的命令不会留下半成品状态，重启后按事件日志确定性重放，再次到达同一决策点。
+当前待决策与对局事件都保存在内存，答案按实际采纳结果写入统一 journal。命令提交边界控制公开状态；已接受选择和实际收件允许临时送达。服务进程重启会丢失这些状态，尚无持久化待决策或确定性重放。
 
 ### 运行时语义（已实现）
 
 等待管道落在 `core/ports/decision-gateway.ts`：`createDecisionGateway({ onOpened, onSettled })` 返回一局一个的 `DecisionGateway`，内存态登记表，没有 I/O、没有时钟、不碰 `GameState`。说书人决策（`ctx.storyteller.decide`）、玩家选择（`ctx.choose`）、投票决策点全走同一个开立形状 —— 与"投票与 `ctx.choose` 同一条等待管道"的拍板一致：
 
-- **挂起（引擎侧）**：`open({ kind, question, ownerSeat?, id?, parse })` 登记一条决策并返回 Promise。`kind` 是决策族标签（通信层照它路由决策界面，首个取值 `'storyteller'`，投票决策点随后落地）；`ownerSeat` 标注玩家决策点归属的座位（§15 约束 9 决策以座位号为键），缺省即说书人决策；`question` 原样透传，网关不解释。挂起时刻同步触发 `onOpened` —— 房间层在这里持久化待决策（§15 约束 8）；回调抛错则决策点不挂起、原样上抛。
+- **挂起（引擎侧）**：`open({ kind, question, ownerSeat?, id?, parse })` 登记一条决策并返回 Promise。`kind` 是决策族标签（通信层照它路由决策界面，首个取值 `'storyteller'`，投票决策点随后落地）；`ownerSeat` 标注玩家决策点归属的座位（§15 约束 9 决策以座位号为键），缺省即说书人决策；`question` 原样透传，网关不解释。挂起时刻同步触发 `onOpened` —— 房间层在这里发布内存待决策快照；回调抛错则决策点不挂起、原样上抛。
 - **答案门槛**：`parse` 是注入答案的唯一关口 —— 抛错即打回（决策点保持挂起，可重新注入），返回值才 resolve 给挂起方，引擎拿到的是收窄/规范化后的答案而非原始载荷。自由格式问题直接挂 `question.schema.parse`。
 - **注入（通信层）**：`answer(decisionId, answer)` 是旁路唯一入口：查无此决策（含已了结的二次注入）抛错让它刷新，合格答案 resolve 挂起的 Promise、唤醒 `dispatch()`。注入不经命令队列、不写任何状态 —— 状态由被唤醒的命令继续跑完后自己提交。
-- **放弃与收场**：`abandon(id)` 让挂起方以"已放弃"拒绝——说书人路径任其上抛（命令失败、不提交事件），投票路径逐座捕获 = 定格"没投"、超时无需注入（§5 投票拍板）；对不存在的决策幂等。`close()` 放弃全部未决并封网关（此后 `open()` 一律抛错），对局中止时收场。
-- **决策 id**：缺省由网关按开立顺序发 `dec<n>`（一局内确定）；调用方可自带稳定 id —— 进程重启后重放再次开立同一决策点，持久化的待决策靠它重新对上（§15 约束 8）；已了结的 id 即死，重放重新开立同一 id 合法。
+- **放弃与收场**：`abandon(id)` 让挂起方以"已放弃"拒绝——说书人路径任其上抛（命令失败、不提交事件），投票路径只捕获明确放弃并定格"没投"，网关关闭/其他错误继续上抛；超时无需注入（§5 投票拍板）；对不存在的决策幂等。`close()` 以网关关闭错误拒绝全部未决并封网关（此后 `open()` 一律抛错），对局中止时收场。
+- **决策 id**：缺省由网关按开立顺序发 `dec<n>`（一局内确定）；调用方可自带稳定 id；当前登记与答案只在本进程存活，不提供重启后对账。
 - **待决策清单**：`pending()` 返回开立顺序的快照；通信层照它路由、重绘决策界面与断线重连恢复，并按 `ownerSeat` 与决策族做查看者鉴权裁剪 —— `question` 可能携带只有说书人该看的内容（登记裁定暴露真角色一类），core 不做投影过滤，与"只有投影可以离开服务端"同一纪律。协议信封据此联动校验 `kind` 与 `ownerSeat`：`storyteller` 不带座位，`choose` / `vote` 必须带归属座位。
 - **应答归属（已拍板 2026-11-01）**：玩家只能回答或放弃属于自己的决策；说书人是例外 —— 玩家掉线且暂时无法重连时，说书人可代为回答或放弃，事后告知本人。房间层没有在线状态，何时把代操作入口交给说书人、如何事后告知，都是通信层的职责；房间层只按 `storytellerId` 与 `ownerSeat` 鉴权（`decision-not-owner`）。
 
 刻意未包含：`ctx.storyteller.decide` / `ctx.choose` 到 `DecisionRequest` 的翻译（引擎拼 `PluginContext` 时接线，形状见下「引擎接线」）；投票决策点的批量开立（随 `voting.ts`）；待决策的持久化与重启对账（房间层职责，随 room 包落地）。
 
-**说书人端口**：`Storyteller` 的唯一定义处在 `core/ports/storyteller.ts`，只提供通用 `decide(question)`；core 不含人类 / AI / 脚本适配器，也不定义信息真假策略。characters 的 `ability/ability.ts` 负责清醒时的显式信息裁定及醉毒/模拟时的假信息问题，`validation/fake-info.ts` 与 `validation/pair-information.ts` 提供相应校验。问题经同一等待管道返回后，角色调用 `learn(info)` 送达。
+**说书人端口**：`Storyteller` 的唯一定义处在 `core/ports/storyteller.ts`，只提供通用 `decide(question)`；core 不含人类 / AI / 脚本适配器，也不定义信息真假策略。characters 的 `ability/ability.ts` 负责清醒时的显式信息裁定及醉毒/模拟时的假信息问题，`validation/fake-info.ts` 与 `validation/pair-information.ts` 提供相应校验。问题经同一等待管道返回后，角色调用 `ctx.inform(info)` 送达。
 
 ### 引擎接线：唯一的上下文工厂（已落地）
 
@@ -612,35 +612,24 @@ type StorytellerQuestion<T> =
 - **`registration`**：`identity` / `status` 分别接 `createIdentityRegistrationResolver` / `createStatusRegistrationResolver`，以 `self.seat` 作为 `askerSeat`（宿主自查为 `null`）。身份应答按上下文与权威版本缓存，`candidates` 后再查同一身份不重复开裁定；事务或相关权威变化使旧缓存失效。候选按**登记后**的 role / team / alignment 过滤，`exclude` 按座位、`includeDead` 缺省为 false，输出保持座位序。真实条件直接读取 self / players。
 - **`choose`**：`gateway.open({ kind: 'choose', ownerSeat: self.seat, question, parse })`；问题形状复用 `storyteller/decision-point.ts` 的 `ChoosePlayerQuestion` / `ChooseRoleQuestion`，`parse` 校验座位在候选内、数量在范围内；候选重新裁剪为公开引用，问题元数据绑定 ability.role。
 - **`storyteller`**：通用 `decide` 开 `kind: 'storyteller'`（不带 `ownerSeat`），自由格式答案由问题自带 schema 校验，与 `choose` 共用等待管道。
-- **`learn`**：只负责把**实际送达**的 `LearnQuery` 追加为 player(self) 条目并交给事件 / 投影层（Logging.md §2）。它直接记录角色明确送达的内容；若角色生成假话，记录的也是这条实际送达信息。
-- **`log`**：`appendLogEntry`；`self` 映成 `{ scope: 'player', seat: self.seat }`，`public` / `storyteller` 原样。
+- **信息送达与行动**：ctx.inform / ctx.informPlayer 只记录实际送达的严格 GameInformation；收件事实绑定实际 recipientSeat 与当时 displayRole。ctx.action.run 建立当前行动，resolve/rule/state 记录机制结果、裁定或私有状态（后两者为 truth），不是任意载荷写入口。选择由宿主记录；详见 [Logging.md](./Logging.md)。
 - **`kill`**：`deathResolver.submit`，默认 `sourceSeat = self.seat`，标签为宿主注入的行动者标签与插件 `KillOptions.tags` 的并集；插件显式给 `sourceSeat` 时覆盖（代死）。`revive` 接 `createRevivalActions`，夜晚把 `onRevived` 接到 `NightControl.awaken`。
 - **状态效果**：`effects.get` 只读；创建、暂停、恢复、结束与净化统一在 `update` 的 `draft.effects` 上提交。
 - **`changeRole`**：先按注册表校验新角色（未注册抛 `RoleChangeError`，不改任何状态），再走 `changePlayerRole`——旧角色 `onAbilityLost({ reason: 'roleChange' })` → 改写 `Player.role` 并推进能力 incarnation → 回调 `onRoleChanged`。引擎把回调接到**当前夜**的 `NightScheduler.rescheduleAfterRoleChange`（主循环跑夜时登记，夜外为空操作）。
 - **`state`**：按座位保留私有记账，换角色沿用其数据（§11-2）。每次读取返回递归只读、脱离权威数据的 `DeepReadonly` 快照；包括嵌套数组在内的所有写入必须通过 `ctx.update`。
 - **`scriptRoles`**：宿主从已注入的注册表提取剧本角色的只读 `{ id, team }[]`。characters 据此限制假信息候选；core 不内置角色信息策略，也不把候选扩到剧本外。
-- **决策 id**：工厂为每条决策生成局内稳定 id（不以网关自增计数为准），重启重放才能与持久化的待决策重新对上（§15 约束 8）。
+- **决策 id**：工厂为每条决策生成局内稳定 id（不以网关自增计数为准）；当前没有待决策持久化或重启重放。
 - **`night`**：只有夜晚由调度器注入真正的 `NightControl`；白天 / 死亡 / 换角入口不持有当晚的表，工厂给空操作实现，插件在那些钩子里调它是无事发生。
 
 ### 举例
 
 ```ts
-// 将军：每个夜晚得知说书人认为哪个阵营更有优势
-const general: CharacterPlugin = {
-  id: 'general',
-  team: 'townsfolk',
-  order: 304,
-  hooks: {
-    onNight: async (ctx) => {
-      const advantage = await ctx.storyteller.decide<'good' | 'evil' | 'balanced'>({
-        type: 'freeform',
-        prompt: '你认为当前哪个阵营更有优势？',
-        schema: z.enum(['good', 'evil', 'balanced']),
-      });
-      await ctx.learn({ type: 'alignmentAdvantage', advantage });
-    },
-  },
-};
+// 已注册厨师的信息行动：实际 0 也必须送达，真相计算参照只进 truth。
+await ctx.action.run('information', async () => {
+  const actualMessage = { type: 'evilNeighborPairs', count: 0 } as const;
+  await ctx.inform(actualMessage);
+  ctx.action.resolve({ outcome: 'effective', referenceMessage: actualMessage });
+});
 ```
 
 ### 开局配置校验（已实现）
@@ -663,10 +652,10 @@ const general: CharacterPlugin = {
 
 1. **首批命令面**：`enterDay`、`endDay`、`enterNight`、`nominate`、`endNominations`、`publicClaim`、`storytellerKill`、`forceEnd`，加门面入口 `start()`。命令在 `command.ts` 收窄成 `Command` 联合（操作者 + 载荷），`dispatch()` 返回 `Promise<CommandResult>`；纯查询与聊天不进命令面。投票不单设命令：指针计票由 `voting.ts` 在提名后为整圈座位一次性开立决策点完成（§5）。
 2. **阶段只由说书人命令推进**：`start()` 初始化 → 发牌 → 跑完首夜；发牌环节按座位序跑各角色的 `onSetup`，收集认知身份后经 `onDealt` 回调交给宿主，再进入首夜行动 —— 角色分发与伪装裁定都不拖到夜晚。之后 `enterDay`（夜晚结算 → `dawn` 检查点 → `onDawn` 分发 → 白天）、`endDay`（处决结算 → `execution` 检查点 → `onDusk` → `dusk` 检查点 → 置 `dayEnded`）与 `enterNight`（迁移 → 公开 `dusk` 条目 → 跑夜）是唯一的昼夜切换入口。`endDay` 与 `enterNight` 之间的窗口留给说书人准备入夜，期间白天命令关闭、阶段仍是白天。阶段机只校验迁移合法与不变量（`nightNumber = dayNumber + 1`、首夜 = `phase === 'night'` 且 `dayNumber === 0`），不替说书人决定时机。
-3. **白天运行状态进 `GameState.dayState`**：当天已发起 / 已被提名的座位、提名记录与计票、待处决项都是权威状态，不放在引擎实例内存里 —— 重启重放后白天进度不丢。`GameState` 同时补齐 `status` / `verdict`（第 4 条）与开局设置快照（`game-options.ts`）。
-4. **终局行为**：`GameState.status: 'running' | 'ended'` 与 `verdict`；任一检查点拿到结论即写入、`sealLog`、`gateway.close()`，此后 `dispatch()` 拒绝一切后续写命令（宿主仍可读状态快照）。`forceEnd` 不是判定检查点：说书人是最终裁定者，载荷必填 `{ winner, reason }`，引擎不跑插件链，直接写入结论后走同一条终局流程。
+3. **白天运行状态进 `GameState.dayState`**：当天已发起 / 已被提名的座位、提名记录与计票、待处决项都是同一份 GameState 中的权威状态，跨命令在当前服务进程内保留，不另放在执行器私有字段中。当前未持久化对局，重启会丢失白天进度；持久化和重放属于未来工作。`GameState` 同时补齐 `status` / `verdict`（第 4 条）与开局设置快照（`game-options.ts`）。
+4. **终局行为**：`GameState.status: 'running' | 'ended'` 与 `verdict`；任一检查点拿到结论即写入、`revealJournal`、`gateway.close()`，此后 `dispatch()` 拒绝一切后续写命令（宿主仍可读状态快照）。`forceEnd` 不是判定检查点：说书人是最终裁定者，载荷必填 `{ winner, reason }`，引擎不跑插件链，直接写入结论后走同一条终局流程。
 5. **本阶段不做领域事件流与引擎 `view()` 门面**：`dispatch()` 只返回 `CommandResult`（本次写入的日志 `seq`、检查点结论等），`events/` 仍留到下一阶段。独立的 `core/view/projector.ts` 已提前落地，宿主可对已提交的 `GameState` 调用 `projectGameView`，不用等引擎门面；原始真相快照仍不得直接发给客户端。日志与决策 id 已按稳定戳记，事件流落地后从同一批写点派生，重放路径不变。
-6. **首夜爪牙 / 恶魔互认由恶魔的首夜行动实现**：引擎不内置"首夜通报爪牙名单"的调度步骤；恶魔插件在 `hooks.onFirstNight` 里自行询问说书人并用 `ctx.learn` 送达，引擎只负责把首夜与其他夜晚一样跑起来。原提案的引擎内置调度在拍板时被这一条取代。
+6. **首夜爪牙 / 恶魔互认由恶魔的首夜行动实现**：引擎不内置"首夜通报爪牙名单"的调度步骤；恶魔插件在 `hooks.onFirstNight` 里自行询问说书人并用 `ctx.inform` 送达，引擎只负责把首夜与其他夜晚一样跑起来。原提案的引擎内置调度在拍板时被这一条取代。
 
 ### 阶段机（已落地）
 
@@ -694,12 +683,12 @@ const general: CharacterPlugin = {
 `engine/game-loop.ts` 的 `createGameLoop({ state, registry, gateway, deathResolver, contexts })` 把命令要跑的结算按检查点顺序串起来。阶段机只管迁移，循环负责迁移前后的事；`GameState` 始终是唯一写入对象，循环不存跨命令状态。
 
 - **入口**：`start()` 只在第 0 天夜晚跑首夜；`enterDay()` / `endDay()` / `enterNight()` 是昼夜切换入口；`nominate()` / `endNominations()` / `publicClaim()` / `storytellerKill()` / `forceEnd()` 与命令一一对应。夜晚构建器在角色属于 `demon` 团队时自动给上下文补 `tags: ['demon-ability']`，插件不必重复声明。
-- **进白天**：`dawn` 检查点 → 迁移（`dayNumber + 1`）→ 公开 `dawn` 条目 → 把公开生死对齐到真相（夜里未公告的死亡补 `deathAnnounced`，复活补 `revivalAnnounced`）→ 分发 `onDawn`。黎明检查点直接终局时不迁移、不分发，但收场仍会补齐公开生死。
+- **进白天**：`dawn` 检查点 → 迁移（`dayNumber + 1`）→ 公开 `phase.changed` 条目（stage 为 dawn） → 把公开生死对齐到真相（夜里未公告的生死变化补 `life.announced`）→ 分发 `onDawn`。黎明检查点直接终局时不迁移、不分发，但收场仍会补齐公开生死。
 - **结束白天**：有待处决项时先 `settleExecution`（死亡管道 → `execution` 事件 → 处决与连锁的公开死亡公告），再跑 `execution` 检查点；然后分发 `onDusk`、跑 `dusk` 检查点；通过后置 `dayState.dayEnded` 并停在白天，等说书人准备入夜。任一检查点终局，后面的阶段、事件与夜晚全部不再执行。
 - **开夜**：`dayEnded` 必须为真（`assertCanEnterNight` 兜底），然后迁移、公开 `dusk` 条目并跑夜。同一天重复 `endDay` 被循环拒绝；未收尾就 `enterNight` 被阶段机拒绝。
 - **`endNominations` 只是信号**：不落状态、不结算待处决项；处决统一在 `endDay` 结算，晚点提名仍然合法（§5）。
-- **检查点**：`baseWinVerdict` 起头、`evaluateWinCondition` 按座位链式询问；结论写入 `status` / `verdict`、补齐公开生死、`sealLog`、`gateway.close()`。`forceEnd` 不跑插件链，载荷即结论。
-- **公开生死对齐**：从完整日志重放 `public/deathAnnounced` 与 `public/revivalAnnounced`（开局全活），只补真相与桌面标记的差；幂等，重复调用安全。终局收场必须在对齐之后再封卷 —— 封卷只放宽日志可见性，不会替未公告的死亡补座位标记。
+- **检查点**：`baseWinVerdict` 起头、`evaluateWinCondition` 按座位链式询问；结论写入 `status` / `verdict`、补齐公开生死、`revealJournal`、`gateway.close()`。`forceEnd` 不跑插件链，载荷即结论。
+- **公开生死对齐**：从完整日志重放 公开 `life.announced` 的 alive 值（开局全活），只补真相与桌面标记的差；幂等，重复调用安全。终局收场必须在对齐之后再封卷 —— 封卷只放宽日志可见性，不会替未公告的死亡补座位标记。
 - **错误契约**：循环自身的守卫（终局、玩家命令不在白天、座位不存在）抛 `GameLoopError`；昼夜迁移的方向与不变量仍由 `phase-machine.ts` 抛 `PhaseTransitionError`；`day/`、`death/` 模块与插件的错误原样上抛，由房间层统一按命令错误处理。循环不为了"统一类型"包下游错误，以免丢掉错误身份。
 - **返回**：`GameLoopResult { ended, verdict, checkpoints }` 镜像终局状态并按顺序记下本次检查点；`nominate` 直接返回 `NominationOutcome`（提名没有胜负检查点）。
 - **`CommandResult` 与 `dispatch()`**：命令校验与调用顺序由 `game-engine.ts` 落地，见下「引擎门面（已落地）」。
@@ -728,13 +717,13 @@ const general: CharacterPlugin = {
 
 `projectGameView(state, viewer, options?)` 是同步纯函数，不执行登记钩子、不创建决策，也不改真相。查看者由已认证宿主构造：`{ kind: 'storyteller' }`、`{ kind: 'player', seat }`、`{ kind: 'spectator' }`；不存在的玩家座位或无效查看者抛 `GameProjectionError`。旁观者只按开局 `setup.spectatorVisibility` 选择公开或说书人数据，不能自报 `fullTruth`。全真相旁观者拿到 `kind: 'storyteller'` 的数据形状，该字段不授予房间操作权限。
 
-- **公共部分**：局号、昼夜/天数、终局状态/结论、座位、已完成的 `dayState`（含提名定格后的赞成票数）与 `logHead`（该查看者已送达的可见日志条数，不携带日志内容）。公共座位不带真实身份、病状态或真实剩余票数。开局座位按存活初始化，公开生死可由完整日志里的 `public/deathAnnounced`、`public/revivalAnnounced`（载荷均为 `{ seat }`）重放，也可由宿主在提交边界增量维护的 `publicAlive` 表直接给出；未公告的真实死亡、复活不会提前改变桌面标记。日志不能截断到某个 seq 后再交给投影器，否则会丢失公开生死的历史。
-- **玩家部分**：公共部分加 `self`。身份取 `options.playerKnowledge: ReadonlyMap<number, PlayerKnownIdentity>` 中本人座位，未提供为 `null`；既不回退到真实角色/阵营，也不用登记层的答案冒充认知身份。宿主须在发牌、告知换角等送达点维护并持久化这份知识快照；酒鬼/疯子等的认知规则由送达方决定。引擎在发牌结束、首夜开始前经 `GameEngineDeps.onDealt` 交付全部座位的身份（普通角色 = 真实角色与阵营，认知覆盖角色 = `onSetup` 的返回值），房间层与 CLI 都只从这里更新快照；发牌尚未完成时快照为空，投影为 `null`，同样不回退真相。普通醉毒不改变已送达身份。
+- **公共部分**：core 的 projectGameView 输出局号、昼夜/天数、终局状态/结论、座位、已完成 dayState，以及按查看者授权的 journal 数组；withJournal:false 时该数组为空。journalHead/journalEpoch 由 room 的网络快照提供，不是 core 投影字段，网络快照不带日志内容。公开座位不带真实身份、病状态或真实剩余票数。公开生死由 life.announced 重放，或在提交边界维护 publicAlive；未公告的实际死亡/复活不会提前改桌面标记。
+- **玩家部分**：公共部分加 `self`。身份取 `options.playerKnowledge: ReadonlyMap<number, PlayerKnownIdentity>` 中本人座位，未提供为 `null`；既不回退到真实角色/阵营，也不用登记层的答案冒充认知身份。宿主在发牌、告知换角等实际送达点维护本进程内的知识快照，当前不持久化，重启恢复属于未来工作；酒鬼/疯子等的认知规则由送达方决定。引擎在发牌结束、首夜开始前经 `GameEngineDeps.onDealt` 交付全部座位的身份（普通角色 = 真实角色与阵营，认知覆盖角色 = `onSetup` 的返回值），宿主据此初始化认知；此后房间与前端只按实际交付的 information.received 中 channel 为 setup 且 actualMessage.type 为 identity 的消息更新，不从真相 identity.changed 或历史 displayRole 推断。ability 通道的 identity 假信息照常保存并展示，不用于更新认知身份。发牌尚未完成时快照为空，投影为 `null`，同样不回退真相。普通醉毒不改变已送达身份。
 - **说书人部分**：每座的真实生死、角色、阵营、剩余票与 `statusOf` 推导的醉毒标记；无限票在视图中编码为 `'unlimited'`（权威状态用 99999 哨兵代替 `Infinity`，整份 `GameState` 因此可原样 JSON 序列化）。不套登记规则。
 
-所有固定字段按白名单构造，返回容器与日志载荷深复制，快照与权威状态互不影响；日志载荷在类型层被限定为 JSON 值（core 的 `LogData`，与 protocol 的 `z.json()` 对齐），因此既能安全深复制，也能原样交给协议校验；可见性仍由写侧纪律保证。`projectGameView` 支持 `withLog: false` 跳过日志投影，也接受 `publicAlive` 直接查增量维护的公开生死表；`afterSeq` 仍只裁剪本地输出日志，不影响公开生死。封卷沿用日志全员放行规则，不自动改变座位视图的字段或 `kind`；`visibility` 是写侧来源标签，封卷后客户端不得再据此过滤日志。封卷后网络快照只报新的 `logHead`，客户端保留旧条目、把送达位置归零后从 0 重拉，按 `seq` 去重补齐此前不可见的私密历史。
+所有固定字段按白名单构造，投影与权威数据分离；日志复用 core/journal 的严格事件 schema 与不可变历史。projectGameView 支持 withJournal:false，并接受已提交 publicAlive 表。core afterSeq 针对授权序号过滤；网络使用送达 afterOffset。终局揭示切换 epoch，客户端清空旧流从零重拉，不跨 epoch 合并 ID。权限、元数据重编号与提交白名单详见 [Logging.md](./Logging.md)。
 
-当前 protocol 使用统一 v4 游戏、房间与准备 DTO。唯一 `RoomManager` 管理 `GameSession`、配置和生命周期，server 统一 HTTP/Cookie/WS，实时投票与浏览器重连已接通。服务端按查看者发布已提交状态快照（日志只报 `logHead`，内容经 `session.log` 按 `afterOffset` 分页拉取，服务端固定每页 500 条），并通过明确出口发送已送达私密信息和授权待决策；不发送命令中的其他临时真相。对局、待决策持久化与服务进程重启恢复仍未实现。历史落地过程见 `TaskLog/2026-10-31.md` 与 `TaskLog/2026-11-01.md`。
+当前 protocol 使用统一 v5 游戏、房间与准备契约。唯一 RoomManager 管理 GameSession、配置和生命周期，server 统一 HTTP/Cookie/WS。快照只有 journalHead/journalEpoch；内容经 session.journal 分页读取，最多 500 条及 262144 字节页面 JSON，直接复用 JournalEntry。授权选择与实际信息允许临时送达，工作中的公开事实与机制真相等待提交。对局和待决策持久化及重启恢复仍未实现。
 
 ---
 
@@ -764,7 +753,7 @@ const general: CharacterPlugin = {
 判定顺序与边界：
 
 1. `baseWinVerdict` 现算当前局面作为 `base`，`evaluateWinCondition` 再按座位序链式询问。
-2. 拿到结论 → 终局：`sealLog`、封 `DecisionGateway`、发结束事件；后续阶段与事件不再执行。
+2. 拿到结论 → 终局：`revealJournal`、封 `DecisionGateway`、发结束事件；后续阶段与事件不再执行。
 3. 返回 `'defer'` → 本次不结束，命令剩余流程照走，到下一个检查点再问一次。
 4. 纯查询、聊天、只写日志的命令不询问；新开局也不询问（人数下限归开局校验）。
 5. **夜晚中途不询问**：整夜动作跑完后在 `dawn` 判一次，与官方“黎明结算”节奏一致，也避免恶魔中途死亡让剩余夜间行动被掐断。
@@ -789,7 +778,7 @@ const general: CharacterPlugin = {
 
 5. **自定义角色**：行动顺序表里注明"奇数行动值是自定义角色"。插件注册表是否支持热加载？自定义角色的 `order` 如何与官方角色协调？
 
-6. **网络同步（已拍板 2026-10-31，当前实现更新 2026-11-08）**：服务器权威，客户端不做预测；只有按查看者裁剪的投影离开服务端。人类决策经 `DecisionGateway` 挂起并按 decisionId 旁路作答，房间、投票与待决策共用唯一会话。REST 大厅与 WS 对局使用同一 Cookie 身份。房间采用六位房号与密钥、摘要校验及冷却，已有成员凭有效会话恢复同一存活房间时免密钥。每个账号同时只能属于一个未结束（`lobby` / `playing`）房间；创建或加入第二间返回 `active-room`，已结束（`finished`）的房间不占名额；解散后的房间不再有记录。`GET /api/rooms/mine`（协议 `room.mine`）返回账号当前未结束房间，供跨设备大厅恢复入口；多间并存的历史数据取最近加入的一间。浏览器重连经 `session.get` 取状态快照（日志只报 `logHead`），再按 `session.log` 的 `afterOffset` 分页补齐日志；待决策持久化、事件重放和服务进程重启恢复仍是后续目标（ProjectStructure §15-8），不能由当前内存 Promise 恢复。
+6. **网络同步（已拍板 2026-10-31，当前实现更新 2026-11-08）**：服务器权威，客户端不做预测；只有按查看者裁剪的投影离开服务端。人类决策经 `DecisionGateway` 挂起并按 decisionId 旁路作答，房间、投票与待决策共用唯一会话。REST 大厅与 WS 对局使用同一 Cookie 身份。房间采用六位房号与密钥、摘要校验及冷却，已有成员凭有效会话恢复同一存活房间时免密钥。每个账号同时只能属于一个未结束（`lobby` / `playing`）房间；创建或加入第二间返回 `active-room`，已结束（`finished`）的房间不占名额；解散后的房间不再有记录。`GET /api/rooms/mine`（协议 `room.mine`）返回账号当前未结束房间，供跨设备大厅恢复入口；多间并存的历史数据取最近加入的一间。浏览器重连经 `session.get` 取状态快照（日志只报 `journalHead/journalEpoch`），再按 `session.journal` 的 `afterOffset` 和 `epoch` 分页补齐日志；待决策持久化、事件重放和服务进程重启恢复仍是后续目标（ProjectStructure §15-8），不能由当前内存 Promise 恢复。
 
 7. **复盘与日志**：游戏结束后是否需要展示"真相时间线"？如果需要，角色生成的假信息与其真实参照都要被记录。
 
@@ -815,7 +804,7 @@ const general: CharacterPlugin = {
 | `CharacterSkills.md` 章节 | 对应架构层 |
 |---|---|
 | 首个夜晚·你会得知 | 插件 `hooks.onFirstNight` |
-| 每个夜晚·你会得知 | 插件 `hooks.onNight` + `ctx.learn` |
+| 每个夜晚·你会得知 | 插件 `hooks.onNight` + `ctx.inform` |
 | 每个夜晚·你要选择 | 插件 `hooks.onNight` + `ctx.choose` |
 | 限次能力 | 插件状态 `usesRemaining` |
 | 被动触发 | 插件 `hooks.passive` |

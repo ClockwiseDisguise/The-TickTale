@@ -15,7 +15,7 @@ HTTP / WS 联机链路、人类与 AI 说书人接入的分阶段开发说明见
 - **服务端是唯一可信边界**：客户端永远拿不到隐藏真相，服务端只下发按查看者裁剪后的投影。
 - **每个房间只有一个写入者**：房间与对局的所有变更都经过串行命令队列，避免并发写状态。
 - **对局历史的长期目标是事件溯源**：当前尚无持久对局历史或重放服务；账号持久化不保存对局执行栈。
-- **前端只认识 `protocol`**：Web 端不得导入 `core` 或任何真相模型。
+- **前端使用授权后的共享契约**：Web 通过 `protocol` 通信，并直接复用 `core/journal` 从 core 主出口导出的类型、schema 与分类常量；不得导入引擎实现或读取服务器权威真相状态。
 - **人类说书人、AI 说书人、脚本说书人共享同一接口**：接口定义在 `core`，实现放在 `storyteller`。
 
 技术栈假设：TypeScript、Node 22、pnpm、React + Vite、Fastify 或 Hono、`ws`、Zod、PostgreSQL + Drizzle、Redis、Vitest。这些都可以替换，不影响目录边界。
@@ -73,7 +73,7 @@ packages/core/
 │  │  ├─ phase-machine.ts          # 阶段迁移与不变量（已落地）：enterDayPhase / enterNightPhase 校验合法位置并推进 phase + dayNumber、清空 dayState；入夜前要求处决已结算且 dayEnded；不跑结算 / 钩子 / 日志
 │  │  ├─ command.ts                # 命令面（已落地）：八条写命令的操作者 + 载荷联合、终局 / 权限 / 阶段与白天收尾 / 座位引用校验；dispatch 在 game-engine
 │  │  ├─ game-options.ts           # 开局设置（已落地）：GameOptions / StartGameRequest / 初始阵营默认值；座位可显式覆盖阵营
-│  │  └─ context.ts                # 生产版 PluginContext 工厂（Architecture.md §9「引擎接线」）：choose / storyteller / learn / kill / revive / changeRole / registration / log / 效果事务 / 稳定决策 id / 按座位只读 state
+│  │  └─ context.ts                # 生产版 PluginContext 工厂（Architecture.md §9「引擎接线」）：choose / storyteller / inform / informPlayer / action / kill / revive / changeRole / registration / 效果事务 / 稳定决策 id / 按座位只读 state
 │  │
 │  ├─ domain/
 │  │  ├─ ids.ts                    # 品牌类型 AccountId / RoomId / GameId；局内身份即座位号（不设 PlayerId），AccountId 为跨包共享词汇，映射在大厅
@@ -90,7 +90,7 @@ packages/core/
 │  ├─ plugin/                      # 角色插件机制
 │  │  ├─ character-plugin.ts       # CharacterPlugin 接口
 │  │  ├─ hooks.ts                  # SetupTrigger（发牌）、NightAction、DeathTrigger、AbilityLostTrigger、DayListener 等
-│  │  ├─ plugin-context.ts         # ctx：真实 self/players、registration、scriptRoles、learn / choose / kill / night；state 为 DeepReadonly 分离快照，写入经 update
+│  │  ├─ plugin-context.ts         # ctx：真实 self/players、registration、scriptRoles、inform / informPlayer / action / choose / kill / night；state 为 DeepReadonly 分离快照，写入经 update
 │  │  ├─ plugin-registry.ts        # 注册表，按 id / 阵营 / 行动值查找
 │  │  ├─ plugin-state.ts           # 按座位保留的角色私有记账及 DeepReadonly 类型（换角色沿用，所有写入经 update）
 │  │  └─ contract.ts               # 插件声明的运行时校验
@@ -109,7 +109,7 @@ packages/core/
 │  │  ├─ day-bus.ts                # 白天事件总线（已落地）：emit 按座位序分发到存活玩家的日间钩子，dawn/dusk 同机制；提名/声明/处决的公开条目随分发落账
 │  │  ├─ nomination.ts             # 提名宿主入口（已落地）：校验（存活 / 不自提 / 每日发起与受提各一次 / 当日已处决则关闭）→ emit nomination → 跑投票 → 落 NominationRecord 与 pendingExecution；平票清空待处决项
 │  │  ├─ voting.ts                 # 指针计票（已落地）：从被提名者下一位起顺时针扫满一圈（被提名者最后）、一次性死人票、投了可撤（无弃票态）；决策点 kind='vote'、稳定 id，逐票与结果公开落账
-│  │  ├─ execution.ts              # 处决结算（已落地）：pendingExecution 交死亡管道（tags: ['execution']）→ emit execution → 公开 deathAnnounced
+│  │  ├─ execution.ts              # 处决结算（已落地）：pendingExecution 交死亡管道（tags: ['execution']）→ emit execution → 公开 life.announced
 │  │  └─ public-claim.ts           # 公开声明入口（已落地）：结构校验后 emit publicClaim，不核对真实角色
 │  │
 │  ├─ death/                       # 对应 Architecture.md 第 6 节
@@ -127,7 +127,7 @@ packages/core/
 │  │
 │  ├─ revival/                     # 对应 Architecture.md 第 6 节"复活"：死亡真值的反向操作
 │  │  ├─ apply-revival.ts          # 翻转 Player.alive（活人不可再复活，其余身份字段不动）
-│  │  └─ revival-actions.ts        # 插件面 revive：按座位读权威记录、落实翻面、记 revival 日志、onRevived 回调（夜晚接 awaken）
+│  │  └─ revival-actions.ts        # 插件面 revive：按座位读权威记录、落实翻面、记 life.changed 事实、onRevived 回调（夜晚接 awaken）
 │  │
 │  ├─ status/                      # 对应 Architecture.md 第 7 节
 │  │  ├─ status-effects.ts         # EffectId / AbilityInstanceId / 来源、暂停原因、事务草稿
@@ -152,10 +152,8 @@ packages/core/
 │  │  ├─ traveler.ts
 │  │  └─ game-end.ts
 │  │
-│  ├─ log/                         # 对局行动日志（Logging.md §2）：GameState.log 的模型与查看面
-│  │  ├─ log-entry.ts              # GameLogEntry / LogVisibility（公开条目写侧纪律）/ LogSource（刻意不带角色）
-│  │  ├─ game-log.ts              # GameLog 聚合：appendLogEntry 盖 seq / day / phase 戳（唯一写入口）、sealLog 封卷
-│  │  └─ log-view.ts              # LogViewer + visibleLogEntries：按查看者过滤 / afterSeq 增量 / 封卷全员放行
+│  ├─ journal/                     # 唯一对局事件契约；当前内存实现，详见 Logging.md
+│  │  └─ index.ts                 # 严格事件/信息 schema、派生类型、prepareGameEvents/recordGameEvent、权限查询与安全元数据投影
 │  │
 │  ├─ view/                        # 信息隔离边界（首轮已落地，独立于引擎门面；见 Architecture.md §9「独立视图投影」）
 │  │  ├─ public-view.ts            # 公共座位/白天进度/局面；生死只来自公开公告
@@ -196,8 +194,8 @@ packages/core/
    ├─ death-resolver.test.ts       # 五阶段 / 阶段 4 事件顺序 / DeathEvent 的夜晚与白天 phase / 连锁死亡与来源继承
    ├─ revival.test.ts             # 翻面 / 日志 / 空操作 / 二次死亡 / 夜晚复活补排
    ├─ decision-gateway.test.ts    # 挂起 / 门槛打回 / 旁路注入 / 放弃 / 封网关 / 自带 decisionId
-   ├─ game-log.test.ts            # 追加单测：seq 单调、day/phase 快照、封卷
-   ├─ log-view.test.ts            # 过滤矩阵：说书人 / 玩家 / 旁观者两态 / 封卷 / afterSeq
+   ├─ journal.test.ts             # 严格校验、不可变历史、大小与受众约束
+   ├─ journal-view.test.ts        # 权限矩阵、揭示与 afterSeq；projection/host-regressions 补隐私与真实宿主因果
    ├─ trusted-effects.test.ts       # 真实上下文、效果身份/重叠/暂停/终态、原子更新、通知时序/循环、模拟来源及候选投影
    ├─ night-resolution.test.ts      # 同槽独立结算、压夜醒保结算、真实操作、角色/生死/incarnation 失效
    ├─ malady-enforcement.test.ts    # 宿主真实操作与角色清理责任
@@ -211,7 +209,7 @@ packages/core/
    └─ win-condition.test.ts
 ```
 
-关键约束：`core` 可以依赖 Zod 来描述说书人问题的 schema，但不能依赖任何其他 workspace 包。
+关键约束：`core` 使用已锁定版本的 Zod 运行依赖来定义唯一的严格 journal schema，并提供说书人问题的 schema 契约；不依赖其他 workspace 包或 I/O 设施。
 
 醉酒/中毒共享效果运行时，但 kind 显式记录为 drunk 或 poisoned，不由来源阵营推断。每个效果具有稳定 ID、来源能力 incarnation、独立暂停原因与 ended 终态；domain/status.ts 只推导实际状态。不保留病层或按施加者阵营推断种类的替代入口（Architecture.md §7）。
 
@@ -236,7 +234,7 @@ packages/characters/
 │  ├─ outsiders/                   # 已落地：drunk.ts（发牌时挑伪装镇民并送达身份；首夜施加永久醉酒；onNightSchedule 每夜按伪装角色的行动值补插行动）/ butler.ts（每夜选主人，计票结算时主人没投则自己的票记 0）/ recluse.ts（查阵营/查角色分别裁定，死后仍应答）/ saint.ts（死于处决时阵营落败）
 │  ├─ minions/                     # 已落地：poisoner.ts（创建真实毒效果，onDusk / onAbilityLost 按 ID 结束）/ baron.ts（只声明 +2 外来者配比）/ spy.ts（每夜查看魔典；被当作具体镇民/外来者）/ scarlet-woman.ts（恶魔死亡且存活人数足够时接任）
 │  ├─ demons/
-│  │  ├─ first-night.ts             # 恶魔首夜互认与伪装知识，共用真实 tell 出口
+│  │  ├─ first-night.ts             # 恶魔首夜互认与伪装知识，共用真实 inform / informPlayer 出口
 │  │  ├─ imp.ts                     # 其他夜晚选人击杀；自杀接任
 │  │  └─ pukka.ts                   # 首夜14补插互认，112选择施毒；其余夜158选择后结算旧毒
 │  ├─ travelers/
@@ -313,13 +311,13 @@ packages/protocol/
    └─ schema.test.ts
 ```
 
-`protocol` 不依赖 `core`。领域对象到网络 DTO 的映射放在服务端。
+`protocol` 运行时依赖 `core`，直接复用 core 的 canonical journal schema 和派生类型，不复制事件载荷契约。服务端仍负责将领域状态按查看者权限投影、映射为网络 DTO；共享 schema 不授予客户端访问权威状态的能力。
 
-**账号与大厅首轮（已实现）**：`@ticktale/protocol` 仅依赖 Zod，schema 与推导出的请求/DTO 类型统一从主出口提供。所有网络对象使用严格字段白名单：请求不接受客户端提供的 actor/account 身份；响应拒绝密码摘要、原始令牌、内部状态、房间黑名单与角色真相。账号输入只做类型、长度与字段检查，规范化/密码强度仍由 accounts 负责；登录 JSON 只返回 profile 与 expiresAt，令牌由 HTTP 宿主写 Cookie。图形验证码契约在 `rest/auth.ts`：登录与注册都带 `captchaId` / `captcha`，挑战响应为 `{ id, image, expiresAt }`，明文只留在服务端。
+**账号与大厅首轮（已实现）**：`@ticktale/protocol` 依赖 Zod 与 `@ticktale/core`，schema 与推导出的请求/DTO 类型统一从主出口提供。所有网络对象使用严格字段白名单：请求不接受客户端提供的 actor/account 身份；响应拒绝密码摘要、原始令牌、内部状态、房间黑名单与角色真相。账号输入只做类型、长度与字段检查，规范化/密码强度仍由 accounts 负责；登录 JSON 只返回 profile 与 expiresAt，令牌由 HTTP 宿主写 Cookie。图形验证码契约在 `rest/auth.ts`：登录与注册都带 `captchaId` / `captcha`，挑战响应为 `{ id, image, expiresAt }`，明文只留在服务端。
 
 大厅契约覆盖创建、列表、读取、加入/离开、入座/离座、分配/移出座位、房主/说书人转让、踢出/拉黑/解封、旁观可见性与关闭。创建请求必须携带 4–16 位可见 ASCII `roomKey`；加入请求携带六位 `roomId`，`roomKey` 可选——非成员缺钥由房间域拒绝，已是成员的重连只凭房号恢复。密钥只存在于请求体，响应、事件和房间快照都不含摘要。房号在协议层统一为 `^\d{6}$`，服务端生成值限定 100000–999999。座位容量 1–20、总成员上限 2–64；房间状态为 `lobby | playing | finished | closed`；已解散房间不保留记录，`closed` 只作为关闭/离开/强制解散响应的投影状态（允许已清空成员）。公开快照校验成员与座位唯一、座位范围、容量、时间顺序，以及仓库中房间的房主/说书人必须在场且说书人未入座。成员可携带可选的 Data URL 头像 `avatar`，沿用账号头像格式与 2.8M 字符上限。`packages/room` 领域已覆盖 `lobby | playing | finished | closed`，配置、开局与对局会话已落地（见 §6）。
 
-消息信封版本为 `PROTOCOL_VERSION = 2`（2026-10-31 由 1 提升）：request 带 requestId/type/payload，response 按 requestId 关联成功结果或稳定错误，event 带 roomId/sequence 与载荷（`room.updated` 为公开快照，`game.updated` 为查看者投影，`game.decision.pending` 为决策问题），ack 确认房间消息序号；事件序号由通信层分配，不等同于房间存储版本。对局只发投影：`game.command` 承载引擎的八条写命令，`game.decision.answer` / `game.decision.abandon` 按 decisionId 旁路注入，`game.updated` 下发按查看者裁剪的 `public / player / storyteller` 整份视图（封卷后日志对全员放行，`visibility` 仅作写侧来源标签，客户端不得二次过滤），`game.decision.pending` 只发给有权查看者；`room.start` 同时返回房间状态与首份对局投影。`gameVerdict.reason` 与 `forceEnd.reason` 共用 128 码点上限，插件自定的原因码由宿主在映射时归一到该上限。v1 客户端不兼容 v2 信封，需同版本发布；当前没有线上 WS 客户端，无需数据迁移。复盘的网络契约仍未定义。
+消息信封版本为 PROTOCOL_VERSION = 5，使用统一账号、房间、准备和游戏契约。session.get/session.updated 发布已授权状态及 journalHead/journalEpoch；session.journal 请求 {roomId,afterOffset,epoch}，返回共享 JournalEntry 页面，固定最多 500 条、262144 字节。epoch 不同时返回当前权限第一页；客户端清空旧流，不跨权限代次合并。decision.answer/decision.abandon 按 decisionId 旁路处理。协议细节见 [通信指南](./CommunicationAndStorytellerDevelopment.md)，完整日志规则见 [Logging.md](./Logging.md)。
 
 ## 6. `packages/room`：房间管理器
 
@@ -743,12 +741,12 @@ apps/web/
 └─ test/
 ```
 
-重要约束：前端只导入 `@ticktale/protocol` 与 `@ticktale/ui`，不得导入 `core`、`characters`、`room` 或 `history` 的内部实现。
+重要约束：前端可导入 `@ticktale/protocol`、`@ticktale/ui` 与 `@ticktale/core` 的公开 journal 共享契约，不得导入 `core`、`characters`、`room` 或 `history` 的内部实现。
 
 ## 13. 依赖方向
 
 ```text
-web ───────────────→ protocol, ui
+web ───────────────→ protocol, core（journal 共享契约）, ui
 
 server ────────────→ 所有包（仅组合根可以依赖全部）
 
@@ -807,7 +805,7 @@ core 在 dispatch() 内挂起，等待 DecisionGateway
 5. `dist/` 应从版本库移除并加入 `.gitignore`。
 6. 测试与源码同包放置；规则判例放在 `core/src/testing/rule-cases`。
 7. 角色文件是独立插件，行动值（order / firstNightOrder）由插件自己声明；`CharacterSkills.md`「行动顺序」表是跨角色的全局参照，与插件声明的一致性由 `characters` 包的镜像测试强制（名称、槽位数值逐项比对），而不是写死在执行器里。
-8. 人类说书人的决策可能跨越数分钟甚至进程重启：待决策由房间层在挂起时持久化，答案按 `decisionId` 旁路注入并只唤醒原 `dispatch()`，不直接写状态；未完成的命令不提交领域事件，重启后按事件日志确定性重放。本阶段先以 `dispatch()` 返回的 `CommandResult` 与权威状态快照替代领域事件（`events/` 未落地，见 Architecture.md §9「引擎命令面与阶段推进」第 5 条）；日志与决策 id 已按稳定戳记，事件流补齐后沿用同一批写点。
+8. 人类说书人的决策可跨越数分钟，在当前进程内按 decisionId 旁路注入并唤醒原 dispatch。当前待决策、房间、对局和 journal 都在内存，不具备重启重放。命令边界控制公开状态，实际收件与已接受选择可临时送达，详见 Logging.md；稳定 ID 不能替代持久化。
 9. 座位序是能力语义的一部分（共情者数邻居、`choose` 候选按座位序）：对局开始后座位冻结，调整座位只发生在大厅；房主 / 说书人 / 旁观者是房间角色，不进入 `core`——引擎只接收座位表与开局设置（含旁观者可见性）。座位号即局内身份：开局后**永不重排**，事件 / 决策 / 跨层引用一律以座位号为键；中途的人事变化（顶替、离开）只体现为房间层 account↔seat 绑定的变更，core 不感知；将来若旅行者需在圈中入座，以新增座位号 + 圈序结构表达邻接，绝不重排既有座位号。
 
 ## 16. CI 与质量门禁
@@ -848,7 +846,7 @@ main 推送（合并后）：
 
 `apps/server` 现已成为组合根：HTTP 账号与房间接口、内存 persistence 适配器、角色目录、会话注册和 DTO 映射；`packages/communication` 承担 WS 升级、认证、信封校验、requestId 去重、逐查看者推送和全量快照恢复。`packages/room/src/game-session.ts` 是引擎和决策网关的拥有者，复用唯一房间队列；房间状态扩展为 `lobby | starting | in-game | finished | closed`。新网络 DTO 位于 `protocol/src/dto/live.ts`，Web 在线入口位于 `features/live`，不导入领域实现。
 
-已送达的 `learn/tell` 私密信息可在同一夜后续决策挂起时送达收件人；会话只把这些明确的私密出口叠加到最近提交的投影中，临时死亡、醉毒和其他真相不会随之发布。投票手势、指针与期限属于会话旁路；引擎只接收指针经过时的赞成或放弃。处决由新 `execute` 命令单独结算，入夜另行下达。
+已送达的 `information.received` 及已接受的 `choice.made/choice.passed` 可在同一夜后续决策挂起时送达收件人；会话只把这些明确的 seat 受众事实叠加到最近提交的投影中，临时死亡、醉毒和其他真相不会随之发布。投票手势、指针与期限属于会话旁路；引擎只接收指针经过时的赞成或放弃。处决由新 `execute` 命令单独结算，入夜另行下达。
 
 该次交付为单进程内存联机原型，支持浏览器重连，没有服务进程重启恢复、领域事件持久化或多节点租约。原实施指南已合并至 [当前运行指南](Runtime.md)；后续统一存储保存账号，不改变对局仍为进程内状态的限制。
 

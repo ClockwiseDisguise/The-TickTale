@@ -60,10 +60,7 @@ function makeLoop(state: GameState, plugins: readonly CharacterPlugin[]): LoopHa
       random: {} as RandomSource,
       choose: {} as ChooseContext,
       setup: { choices: {} },
-      tell: async () => {},
       night: {} as NightControl,
-      learn: async () => {},
-      log: async () => {},
       kill: async (target, options) =>
         deathResolver.submit({
           target,
@@ -148,7 +145,7 @@ describe('game loop', () => {
     expect(ended.checkpoints).toEqual([{ trigger: 'dusk', deferred: false, verdict: null }]);
     expect(state.dayState.dayEnded).toBe(true);
     expect(dusk).toEqual([3, 4, 5]);
-    expect(state.log.entries.filter((entry) => entry.type === 'execution')).toHaveLength(1);
+    expect(state.journal.entries.filter((entry) => entry.event.type === 'execution.resolved')).toHaveLength(1);
   });
 
   it('rejects independent execution after the day has ended', async () => {
@@ -222,12 +219,12 @@ describe('game loop', () => {
     });
     expect(state).toMatchObject({ phase: 'day', dayNumber: 2 });
     expect(dawned).toEqual([1, 3, 4]);
-    expect(state.log.entries.map((entry) => [entry.type, entry.visibility.scope])).toEqual([
-      ['dawn', 'public'],
-      ['deathAnnounced', 'public'],
+    expect(state.journal.entries.map((entry) => [entry.event.type, entry.audience.kind])).toEqual([
+      ['phase.changed', 'public'],
+      ['life.announced', 'public'],
     ]);
-    expect(state.log.entries[0]).toMatchObject({ day: 2, phase: 'day' });
-    expect(state.log.entries[1]!.data).toEqual({ seat: 2 });
+    expect(state.journal.entries[0]).toMatchObject({ day: 2, phase: 'day' });
+    expect(state.journal.entries[1]!.event).toEqual({type:'life.announced',seat:2,alive:false});
   });
 
   it('ends at dawn without entering daytime but still announces the night death', async () => {
@@ -257,11 +254,11 @@ describe('game loop', () => {
       },
     ]);
     expect(state).toMatchObject({ phase: 'night', dayNumber: 1, status: 'ended' });
-    expect(state.log.sealed).toBe(true);
+    expect(state.journal.revealed).toBe(true);
     expect(h.gateway.closed).toBe(true);
     expect(dawned).toEqual([]);
-    expect(state.log.entries.map((entry) => entry.type)).toEqual(['deathAnnounced']);
-    expect(state.log.entries[0]!.data).toEqual({ seat: 1 });
+    expect(state.journal.entries.map((entry) => entry.event.type)).toEqual(['life.announced','game.ended']);
+    expect(state.journal.entries[0]!.event).toEqual({type:'life.announced',seat:1,alive:false});
   });
 
   it('ends the day with execution and dusk, then opens the night on a later command', async () => {
@@ -306,10 +303,11 @@ describe('game loop', () => {
     expect(state.dayState.pendingExecution).toBeNull();
     expect(dusk).toEqual([3, 4]);
     expect(nightActors).toEqual([]);
-    expect(state.log.entries.map((entry) => [entry.type, entry.visibility.scope])).toEqual([
-      ['death', 'storyteller'],
-      ['execution', 'public'],
-      ['deathAnnounced', 'public'],
+    expect(state.journal.entries.map((entry) => [entry.event.type, entry.audience.kind])).toEqual([
+      ['life.changed', 'truth'],
+      ['death.resolved','truth'],
+      ['execution.resolved', 'public'],
+      ['life.announced', 'public'],
     ]);
 
     const result = await h.loop.enterNight();
@@ -317,13 +315,14 @@ describe('game loop', () => {
     expect(result).toEqual({ ended: false, verdict: null, checkpoints: [] });
     expect(state).toMatchObject({ phase: 'night', dayNumber: 2 });
     expect(nightActors).toEqual([3, 4]);
-    expect(state.log.entries.map((entry) => [entry.type, entry.visibility.scope])).toEqual([
-      ['death', 'storyteller'],
-      ['execution', 'public'],
-      ['deathAnnounced', 'public'],
-      ['dusk', 'public'],
+    expect(state.journal.entries.map((entry) => [entry.event.type, entry.audience.kind])).toEqual([
+      ['life.changed', 'truth'],
+      ['death.resolved','truth'],
+      ['execution.resolved', 'public'],
+      ['life.announced', 'public'],
+      ['phase.changed', 'public'],
     ]);
-    expect(state.log.entries[3]!).toMatchObject({ day: 2, phase: 'night' });
+    expect(state.journal.entries[4]!).toMatchObject({ day: 2, phase: 'night' });
   });
 
   it('ends at the execution checkpoint and skips dusk and the night', async () => {
@@ -358,10 +357,12 @@ describe('game loop', () => {
     expect(state).toMatchObject({ phase: 'day', dayNumber: 1, status: 'ended' });
     expect(state.dayState.dayEnded).toBe(false);
     expect(dusk).toEqual([]);
-    expect(state.log.entries.map((entry) => entry.type)).toEqual([
-      'death',
-      'execution',
-      'deathAnnounced',
+    expect(state.journal.entries.map((entry) => entry.event.type)).toEqual([
+      'life.changed',
+      'death.resolved',
+      'execution.resolved',
+      'life.announced',
+      'game.ended',
     ]);
   });
 
@@ -397,7 +398,7 @@ describe('game loop', () => {
     expect(result).toEqual({ ended: false, verdict: null, checkpoints: [] });
     expect(state).toMatchObject({ phase: 'night', dayNumber: 3 });
     expect(nightActors).toEqual([2, 3, 4]);
-    expect(state.log.entries.map((entry) => entry.type)).toEqual(['dusk']);
+    expect(state.journal.entries.map((entry) => entry.event.type)).toEqual(['phase.changed']);
   });
 
   it('ends at the dusk checkpoint before entering night', async () => {
@@ -432,7 +433,7 @@ describe('game loop', () => {
     });
     expect(state).toMatchObject({ phase: 'day', dayNumber: 4, status: 'ended' });
     expect(dusk).toEqual([1, 2, 3, 4]);
-    expect(state.log.entries).toEqual([]);
+    expect(state.journal.entries.map(e=>e.event.type)).toEqual(['rule.applied','rule.applied','rule.applied','rule.applied','game.ended']);
     expect(h.gateway.closed).toBe(true);
   });
 
@@ -442,7 +443,7 @@ describe('game loop', () => {
 
     await expect(h.loop.enterNight()).rejects.toThrow(PhaseTransitionError);
     expect(state.phase).toBe('day');
-    expect(state.log.entries).toEqual([]);
+    expect(state.journal.entries).toEqual([]);
   });
 
   it('refuses to end the day twice', async () => {
@@ -481,10 +482,11 @@ describe('game loop', () => {
       checkpoints: [{ trigger: 'publicClaim', deferred: false, verdict: null }],
     });
     expect(state.players[2]!.alive).toBe(false);
-    expect(state.log.entries.map((entry) => [entry.type, entry.visibility.scope])).toEqual([
-      ['publicClaim', 'public'],
-      ['death', 'storyteller'],
-      ['deathAnnounced', 'public'],
+    expect(state.journal.entries.map((entry) => [entry.event.type, entry.audience.kind])).toEqual([
+      ['public.claim', 'public'],
+      ['life.changed', 'truth'],
+      ['death.resolved','truth'],
+      ['life.announced', 'public'],
     ]);
   });
 
@@ -508,9 +510,18 @@ describe('game loop', () => {
       checkpoints: [{ trigger: 'death', deferred: false, verdict: null }],
     });
     expect(state.players[1]!.alive).toBe(false);
-    expect(state.log.entries.map((entry) => [entry.type, entry.visibility.scope, entry.data])).toEqual([
-      ['death', 'storyteller', { seat: 2, tags: ['pierce'], sourceSeat: null }],
-      ['deathAnnounced', 'public', { seat: 2 }],
+    expect(state.journal.entries.map((entry) => [entry.event.type, entry.audience.kind, entry.event])).toEqual([
+      ['life.changed','truth',{type:'life.changed',seat:2,alive:false}],
+      ['death.resolved', 'truth', {
+        type: 'death.resolved', seat: 2, outcome: 'killed', tags: ['pierce'], sourceSeat: null,
+        bypassedPreventions: [
+          { seat: 1, role: 'immortal' },
+          { seat: 2, role: 'immortal' },
+          { seat: 3, role: 'immortal' },
+          { seat: 4, role: 'immortal' },
+        ],
+      }],
+      ['life.announced','public',{type:'life.announced',seat:2,alive:false}],
     ]);
   });
 
@@ -580,12 +591,13 @@ describe('game loop', () => {
     expect(state.dayState.nominations).toEqual([]);
     expect(h.gateway.pending()).toEqual([]);
     expect(
-      state.log.entries.map((entry) => [entry.type, entry.visibility.scope]),
+      state.journal.entries.map((entry) => [entry.event.type, entry.audience.kind]),
     ).toEqual([
-      ['nomination', 'public'],
-      ['death', 'storyteller'],
-      ['execution', 'public'],
-      ['deathAnnounced', 'public'],
+      ['nomination.made', 'public'],
+      ['life.changed', 'truth'],
+      ['death.resolved','truth'],
+      ['execution.resolved', 'public'],
+      ['life.announced', 'public'],
     ]);
 
     // 处决一旦发生，今天的其余提名一律关闭。
@@ -652,7 +664,7 @@ describe('game loop', () => {
       status: 'ended',
       verdict: { winner: 'evil', reason: 'storyteller says so' },
     });
-    expect(state.log.sealed).toBe(true);
+    expect(state.journal.revealed).toBe(true);
     expect(h.gateway.closed).toBe(true);
     expect(asked).toBe(0);
   });

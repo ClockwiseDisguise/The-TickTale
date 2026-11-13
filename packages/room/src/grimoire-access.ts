@@ -16,7 +16,7 @@ export function createGrimoireAccess(deps: {
   state(): GameState; now(): number; duration(): number; changed(): void;
   pending(id: DecisionId): boolean;
   perceivedRole(seat: number): string | undefined;
-  log(seat: number, event: string): void;
+  log(seat: number, event: 'authorized' | 'opened' | 'collapsed' | 'ended'): void;
 }) {
   let members: readonly Member[] = [];
   let active: { decisionId: DecisionId; gameId: string; night: number; role: string; incarnation: number | undefined;

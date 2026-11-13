@@ -1,7 +1,7 @@
 import type { GameStatus, NominationRecord } from '../domain/game-state.js';
 import type { GameId } from '../domain/ids.js';
 import type { Phase } from '../domain/phase.js';
-import type { GameLogEntry } from '../log/log-entry.js';
+import type { JournalEntry } from '../journal/index.js';
 import type { GameVerdict } from '../plugin/hooks.js';
 
 /** 桌面已经公开的座位信息；alive 不代表服务端当前真实生死。 */
@@ -25,7 +25,7 @@ export interface GameViewFields {
   readonly status: GameStatus;
   readonly verdict: GameVerdict | null;
   readonly dayState: PublicDayView;
-  readonly log: readonly GameLogEntry[];
+  readonly journal: readonly JournalEntry[];
 }
 
 export interface PublicGameView extends GameViewFields {

@@ -1,6 +1,6 @@
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
-import { appendLogEntry } from '../log/game-log.js';
+import { recordGameEvent } from '../journal/index.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import { applyRevival } from './apply-revival.js';
 
@@ -13,6 +13,7 @@ export class RevivalError extends Error {
 }
 
 export interface RevivalActionOptions {
+  readonly getActionId?: () => string | undefined;
   /**
    * 真正完成复活后回调，参数是座位号；目标本来就活着时不回调。
    *
@@ -54,12 +55,8 @@ export function createRevivalActions(
       if (!applyRevival(player)) {
         return;
       }
-      appendLogEntry(state, {
-        source: { actor: 'engine' },
-        visibility: { scope: 'storyteller' },
-        type: 'revival',
-        data: { seat: player.seat },
-      });
+      const actionId = options.getActionId?.();
+      recordGameEvent(state, { ...(actionId ? {actionId} : {}), audience: {kind:'truth'}, event: {type:'life.changed',seat:player.seat,alive:true} });
       options.onRevived?.(player.seat);
     },
   };

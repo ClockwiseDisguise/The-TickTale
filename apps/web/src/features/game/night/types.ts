@@ -16,6 +16,7 @@ export interface NightInformation {
   sourceLabel?: string;
   recognition?: { demonId: string; minionIds: string[] };
   round: number;
+  phaseLabel?: string;
   playerIds: string[];
   roleId?: string;
   roleIds?: string[];

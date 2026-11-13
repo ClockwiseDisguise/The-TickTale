@@ -1,0 +1,358 @@
+import { z } from 'zod';
+export const MAX_JOURNAL_ENTRY_BYTES = 65_536;
+const boundedArray = <T extends z.ZodType>(item: T) => z.array(item).max(1000);
+const seat = z.number().int().positive().max(1000);
+const role = z.string().max(4096).min(1);
+const ref = z.strictObject({
+    seat
+});
+const team = z.enum([
+    'townsfolk', 'outsider', 'minion', 'demon', 'traveler', 'fabled'
+]);
+const alignment = z.enum([
+    'good', 'evil'
+]);
+const status = z.strictObject({
+    drunk: z.boolean(), poisoned: z.boolean(), alive: z.boolean().optional()
+});
+const identity = z.strictObject({
+    role, team, alignment
+});
+export const gameInformationSchema = z.discriminatedUnion('type', [
+    z.strictObject({type:z.literal('identity'),role,alignment}),
+    z.strictObject({
+        type: z.literal('evilNeighborPairs'), count: z.number().int().nonnegative()
+    }),
+    z.strictObject({
+        type: z.literal('evilNeighborCount'), count: z.number().int().nonnegative()
+    }),
+    z.strictObject({
+        type: z.literal('twoPlayersOneRole'), players: z.tuple([
+            ref, ref
+        ]), role
+    }),
+    z.strictObject({
+        type: z.literal('demonAmongTwo'), players: z.tuple([
+            ref, ref
+        ]), yes: z.boolean()
+    }),
+    z.strictObject({
+        type: z.literal('playerRole'), player: ref, role
+    }),
+    z.strictObject({
+        type: z.literal('executedRole'), player: ref, role
+    }),
+    z.strictObject({
+        type: z.literal('noTownsfolk')
+    }), z.strictObject({
+        type: z.literal('noOutsiders')
+    }),
+    z.strictObject({
+        type: z.literal('noMinions')
+    }), z.strictObject({
+        type: z.literal('noExecutionToday')
+    }),
+    z.strictObject({
+        type: z.literal('evilRecognition'), demon: ref, minions: boundedArray(ref)
+    }),
+    z.strictObject({
+        type: z.literal('demonBluffs'), bluffs: boundedArray(role)
+    }),
+]);
+export type GameInformation = z.infer<typeof gameInformationSchema>;
+export const journalAudienceSchema = z.discriminatedUnion('kind', [
+    z.strictObject({
+        kind: z.literal('public')
+    }), z.strictObject({
+        kind: z.literal('seat'), seat
+    }), z.strictObject({
+        kind: z.literal('truth')
+    })
+]);
+export type JournalAudience = z.infer<typeof journalAudienceSchema>;
+export const journalCategorySchema = z.enum([
+    'process', 'publicAction', 'ability', 'state', 'ruling'
+]);
+export type JournalCategory = z.infer<typeof journalCategorySchema>;
+const ability = {
+    abilityKey: z.string().max(4096).min(1), role
+};
+export const journalEventSchema = z.discriminatedUnion('type', [
+    z.strictObject({
+        type: z.literal('game.started')
+    }),
+    z.strictObject({
+        type: z.literal('game.ended'), winner: alignment, reason: z.string().max(4096)
+    }),
+    z.strictObject({
+        type: z.literal('phase.changed'), phase: z.enum([
+            'night', 'day'
+        ]), stage: z.enum([
+            'dawn', 'dusk', 'night', 'day'
+        ]).optional()
+    }),
+    z.strictObject({
+        type: z.literal('public.claim'), seat, claim: z.discriminatedUnion('type', [
+            z.strictObject({ type: z.literal('slayer'), target: seat, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) }),
+            z.strictObject({
+                type: z.literal('statement'), text: z.string().max(4096)
+            }), z.strictObject({
+                type: z.literal('roleGuess'), guesses: boundedArray(z.strictObject({
+                    target: ref, role
+                }))
+            }), z.strictObject({
+                type: z.literal('custom'), tag: z.string().max(4096), text: z.string().max(4096).optional()
+            })
+        ])
+    }),
+    z.strictObject({ type: z.literal('declaration.resolved'), actor: seat, ability: z.literal('slayer'), target: seat, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), died: z.boolean() }),
+    z.strictObject({ type: z.literal('grimoire.display'), recipientSeat: seat, state: z.enum(['authorized', 'opened', 'collapsed', 'ended']) }),
+    z.strictObject({
+        type: z.literal('nomination.made'), nominator: seat, nominee: seat
+    }),
+    z.strictObject({
+        type: z.literal('vote.cast'), voter: seat, nominee: seat, inFavor: z.boolean(), deadVoteConsumed: z.boolean()
+    }),
+    z.strictObject({
+        type: z.literal('vote.settled'), nominator: seat, nominee: seat, votes: z.number().int(), threshold: z.number().int(), tied: z.boolean(), invalidated: z.boolean(), result: z.enum([
+            'passed', 'rejected'
+        ])
+    }),
+    z.strictObject({
+        type: z.literal('execution.resolved'), seat, died: z.boolean()
+    }),
+    z.strictObject({
+        type: z.literal('choice.made'), chooserSeat: seat, displayRole: role, choiceKind: z.enum([
+            'player', 'role'
+        ]), selection: z.union([
+            z.strictObject({
+                seats: boundedArray(seat)
+            }), z.strictObject({
+                role
+            })
+        ])
+    }),
+    z.strictObject({
+        type: z.literal('choice.passed'), chooserSeat: seat, displayRole: role, choiceKind: z.enum([
+            'player', 'role'
+        ])
+    }),
+    z.strictObject({
+        type: z.literal('information.received'), recipientSeat: seat, displayRole: role.optional(), channel: z.enum([
+            'ability', 'setup'
+        ]), actualMessage: gameInformationSchema
+    }),
+    z.strictObject({
+        type: z.literal('action.started'), ...ability, sourceRole: role.optional(), mode: z.enum([
+            'actual', 'simulated'
+        ]), parentActionId: z.string().max(4096).optional()
+    }),
+    z.strictObject({
+        type: z.literal('action.resolved'), ...ability, outcome: z.enum([
+            'effective', 'ineffective', 'noChange', 'passed', 'scheduled'
+        ]), referenceMessage: gameInformationSchema.optional(), consideredSeats: boundedArray(seat).optional(), reason: z.string().max(4096).optional(), targetSeat: seat.optional(), originActionId: z.string().max(4096).optional()
+    }),
+    z.strictObject({
+        type: z.literal('death.resolved'),
+        bypassedPreventions: boundedArray(z.strictObject({ seat, role })).optional(),
+        seat, outcome: z.enum([
+            'killed', 'prevented', 'noChange'
+        ]), preventedBy: boundedArray(z.strictObject({
+            seat, role
+        })).optional(), sourceSeat: seat.nullable(), tags: boundedArray(z.string().max(4096)), originActionId: z.string().max(4096).optional()
+    }),
+    z.strictObject({
+        type: z.literal('life.changed'), seat, alive: z.boolean()
+    }),
+    z.strictObject({
+        type: z.literal('life.announced'), seat, alive: z.boolean()
+    }),
+    z.strictObject({
+        type: z.literal('effect.changed'), effectId: z.string().max(4096), targetSeat: seat, kind: z.enum([
+            'drunk', 'poisoned'
+        ]), state: z.enum([
+            'active', 'suspended', 'ended'
+        ]), sourceSeat: seat, role, key: z.string().max(4096).optional(), originActionId: z.string().max(4096).optional()
+    }),
+    z.strictObject({
+        type: z.literal('status.changed'), seat, before: status, after: status
+    }),
+    z.strictObject({
+        type: z.literal('privateState.changed'), ownerSeat: seat, role, key: z.enum([
+            'protection', 'master'
+        ]), targetSeat: seat, state: z.enum([
+            'active', 'ended'
+        ])
+    }),
+    z.strictObject({
+        type: z.literal('identity.changed'), seat, before: role, after: role
+    }),
+    z.strictObject({
+        type: z.literal('ruling.made'), ...ability, rule: z.string().max(4096), targetSeat: seat.optional(), selectedRole: role.optional(), answer: z.union([
+            z.string().max(4096), z.number(), z.boolean(), boundedArray(seat).max(1000), boundedArray(role).max(1000), gameInformationSchema, z.strictObject({
+                role: role.optional(), team: team.optional(), alignment: alignment.optional()
+            })
+        ]).optional()
+    }),
+    z.strictObject({
+        type: z.literal('registration.resolved'), seat, askerSeat: seat.nullable(), reading: z.enum([
+            'role', 'alignment', 'status'
+        ]), before: z.union([
+            identity, status
+        ]), after: z.union([
+            identity, status
+        ])
+    }),
+    z.strictObject({
+        type: z.literal('setup.applied'), ...ability, countDelta: z.number().int().optional(), rule: z.string().max(4096), targetSeat: seat.optional(), selectedRole: role.optional()
+    }),
+    z.strictObject({
+        type: z.literal('rule.applied'), ...ability, rule: z.string().max(4096), targetSeat: seat.optional(), votesBefore: z.number().int().optional(), votesAfter: z.number().int().optional(), winner: alignment.optional()
+    }),
+]);
+export type JournalEvent = z.infer<typeof journalEventSchema>;
+const categories: Record<JournalEvent['type'], JournalCategory> = {
+    'game.started': 'process', 'game.ended': 'process', 'phase.changed': 'process',
+    'declaration.resolved': 'publicAction', 'grimoire.display': 'ability', 'public.claim': 'publicAction', 'nomination.made': 'publicAction', 'vote.cast': 'publicAction', 'vote.settled': 'publicAction', 'execution.resolved': 'publicAction',
+    'choice.made': 'ability', 'choice.passed': 'ability', 'information.received': 'ability', 'action.started': 'ability', 'action.resolved': 'ability', 'death.resolved': 'ability',
+    'life.changed': 'state', 'life.announced': 'state', 'effect.changed': 'state', 'status.changed': 'state', 'identity.changed': 'state', 'privateState.changed': 'state',
+    'ruling.made': 'ruling', 'registration.resolved': 'ruling', 'setup.applied': 'ruling', 'rule.applied': 'ruling',
+};
+export const JOURNAL_CATEGORIES = journalCategorySchema.options;
+export function journalCategory(event: JournalEvent): JournalCategory {
+    return categories[event.type];
+}
+const publicTypes = new Set([
+    'declaration.resolved', 'game.started', 'game.ended', 'phase.changed', 'public.claim', 'nomination.made', 'vote.cast', 'vote.settled', 'execution.resolved', 'life.announced'
+]);
+export const journalEntrySchema = z.strictObject({
+    id: z.string().max(4096).min(1), seq: z.number().int().positive(), day: z.number().int().nonnegative(), phase: z.enum([
+        'night', 'day'
+    ]), category: journalCategorySchema, audience: journalAudienceSchema, actorSeat: seat.optional(), actionId: z.string().max(4096).optional(), event: journalEventSchema
+}).superRefine((entry, ctx) => {
+    if (entry.category !== journalCategory(entry.event))
+        ctx.addIssue({
+            code: 'custom', message: 'event category mismatch'
+        });
+    if (new TextEncoder().encode(JSON.stringify(entry)).byteLength > MAX_JOURNAL_ENTRY_BYTES)
+        ctx.addIssue({
+            code: 'custom', message: `journal entry exceeds ${MAX_JOURNAL_ENTRY_BYTES} bytes`
+        });
+    const event = entry.event;
+    if (publicTypes.has(event.type)) {
+        if (entry.audience.kind !== 'public')
+            ctx.addIssue({
+                code: 'custom', message: 'public fact requires public audience'
+            });
+    }
+    else if (event.type === 'grimoire.display' || event.type === 'information.received' || event.type === 'choice.made' || event.type === 'choice.passed') {
+        const recipient = event.type === 'information.received' || event.type === 'grimoire.display' ? event.recipientSeat : event.chooserSeat;
+        if (entry.audience.kind !== 'seat' || entry.audience.seat !== recipient)
+            ctx.addIssue({
+                code: 'custom', message: 'recipient audience mismatch'
+            });
+    }
+    else if (entry.audience.kind !== 'truth')
+        ctx.addIssue({
+            code: 'custom', message: 'mechanical truth requires truth audience'
+        });
+});
+export type JournalEntry = z.infer<typeof journalEntrySchema>;
+export const gameJournalSchema = z.strictObject({
+    entries: z.array(journalEntrySchema), revealed: z.boolean()
+});
+export type GameJournal = z.infer<typeof gameJournalSchema>;
+export type JournalInput = Pick<JournalEntry, 'audience' | 'event' | 'actorSeat' | 'actionId'>;
+export type JournalViewer = {
+    kind: 'storyteller';
+} | {
+    kind: 'player';
+    seat: number;
+} | {
+    kind: 'spectator';
+    fullTruth: boolean;
+};
+export interface JournalQueryOptions {
+    afterSeq?: number;
+}
+function freeze<T>(value: T): T {
+    if (value && typeof value === 'object') {
+        Object.values(value).forEach(freeze);
+        Object.freeze(value);
+    }
+    return value;
+}
+export interface JournalState {
+    gameId: string;
+    dayNumber: number;
+    phase: 'night' | 'day';
+    journal: GameJournal;
+}
+/** Validate and freeze a complete synchronous batch without mutating authority. */
+export function prepareGameEvents(state: JournalState, inputs: readonly JournalInput[]): JournalEntry[] {
+    const previous = state.journal.entries.at(-1)?.seq ?? 0;
+    return inputs.map((input, index) => {
+        const seq = previous + index + 1;
+        return freeze(journalEntrySchema.parse({
+            ...input,
+            id: `${state.gameId}:j${seq}`,
+            seq,
+            day: state.dayNumber,
+            phase: state.phase,
+            category: journalCategory(input.event),
+        }));
+    });
+}
+export function recordGameEvent(state: JournalState, input: JournalInput): JournalEntry {
+    const entry = prepareGameEvents(state, [input])[0]!;
+    state.journal.entries.push(entry);
+    return entry;
+}
+export function revealJournal(journal: GameJournal): void {
+    journal.revealed = true;
+}
+export function copyJournalEntry(entry: JournalEntry): JournalEntry {
+    return journalEntrySchema.parse(entry);
+}
+/** Creates the same canonical entry shape with opaque viewer-local identity. */
+export function projectJournalEntry(entry: JournalEntry, delivery: {
+    seq: number;
+    actionId?: string;
+}): JournalEntry {
+    const { actionId: _rawAction, ...copy } = copyJournalEntry(entry);
+    return journalEntrySchema.parse({
+        ...copy, id: `j${delivery.seq}`, seq: delivery.seq, ...(delivery.actionId ? {
+            actionId: delivery.actionId
+        } : {})
+    });
+}
+export function journalEntriesFor(journal: GameJournal, viewer: JournalViewer, options: JournalQueryOptions = {}): readonly JournalEntry[] {
+    const truth = journal.revealed || viewer.kind === 'storyteller' || (viewer.kind === 'spectator' && viewer.fullTruth);
+    if (truth)
+        return journal.entries.filter(e => e.seq > (options.afterSeq ?? 0)).map(copyJournalEntry);
+    const visible = journal.entries.filter(e => e.audience.kind === 'public' || (viewer.kind === 'player' && e.audience.kind === 'seat' && e.audience.seat === viewer.seat));
+    const actions = new Map<string, string>();
+    return visible.map((entry, index) => {
+        if (entry.actionId && !actions.has(entry.actionId))
+            actions.set(entry.actionId, `a${actions.size + 1}`);
+        return projectJournalEntry(entry, {
+            seq: index + 1, ...(entry.actionId ? {
+                actionId: actions.get(entry.actionId)!
+            } : {})
+        });
+    }).filter(e => e.seq > (options.afterSeq ?? 0));
+}
+export function resolveJournalViewer(viewer: {
+    kind: 'storyteller';
+} | {
+    kind: 'player';
+    seat: number;
+} | {
+    kind: 'spectator';
+}, setup: {
+    spectatorVisibility: 'public' | 'storyteller';
+}): JournalViewer {
+    return viewer.kind === 'spectator' ? {
+        ...viewer, fullTruth: setup.spectatorVisibility === 'storyteller'
+    } : viewer;
+}

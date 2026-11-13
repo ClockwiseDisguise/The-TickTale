@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { GameSessionSnapshot } from '@ticktale/room';
 import { mapGameSnapshot } from '../src/view-mapper.js';
 function map(question: unknown, kind = 'storyteller') {
- return mapGameSnapshot({gameId:'typed',lifecycle:'starting',busy:true,logHead:0,decisions:[{decision:{id:'d1',kind,...(kind==='choose'?{ownerSeat:1}:{}),question},canAnswer:true}]} as unknown as GameSessionSnapshot)!.decisions[0]!;
+ return mapGameSnapshot({gameId:'typed',lifecycle:'starting',busy:true,journalHead:0,journalEpoch:'game:seat1',decisions:[{decision:{id:'d1',kind,...(kind==='choose'?{ownerSeat:1}:{}),question},canAnswer:true}]} as unknown as GameSessionSnapshot)!.decisions[0]!;
 }
 it('preserves bounded information, fixed target and exact legal registration alternatives',()=>{
  const form={type:'information',shape:'role',field:'role',editable:true,targets:[2],roles:['imp','empath'],value:{type:'playerRole',player:{seat:2,alive:true},role:'empath'}};

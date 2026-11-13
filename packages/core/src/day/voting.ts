@@ -5,9 +5,9 @@ import type { DecisionId } from '../domain/ids.js';
 import { UNLIMITED_VOTES } from '../domain/player.js';
 import type { Player } from '../domain/player.js';
 import type { PlayerRef } from '../domain/player-ref.js';
-import { appendLogEntry } from '../log/game-log.js';
+import { recordGameEvent } from '../journal/index.js';
 import type { VoteBallot, VoteDraft, VoteResultEvent, VoteTally } from '../plugin/hooks.js';
-import { DecisionGatewayError } from '../ports/decision-gateway.js';
+import { DecisionAbandonedError } from '../ports/decision-gateway.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 
 /** 投票流程自身的错误：被提名人不存在，或座位表对不上。 */
@@ -163,35 +163,33 @@ export async function runVoting(
   const ballots: VoteBallot[] = [];
   deps.interruption?.begin();
   try {
-    for (const entry of opened) {
-      try {
-        await (deps.interruption?.wait(entry.settled) ?? entry.settled);
-        if (state.status === 'ended') break;
-      } catch (error) {
-        if (error instanceof DecisionGatewayError) {
-          // 房间层在指针到达时放弃 = 定格"没投"，不落条目。
-          continue;
-        }
-        throw error;
+  for (const entry of opened) {
+    try {
+      await (deps.interruption?.wait(entry.settled) ?? entry.settled);
+      if (state.status === 'ended') break;
+    } catch (error) {
+      if (state.status === 'ended') break;
+      if (error instanceof DecisionAbandonedError) {
+        recordGameEvent(state,{audience:{kind:'public'},event:{type:'vote.cast',voter:entry.seat,nominee:nominee.seat,inFavor:false,deadVoteConsumed:false}});
+        continue;
       }
-
-      const voter = findPlayer(state, entry.seat);
-      if (!voter) {
-        throw new VotingError(`no player occupies seat ${entry.seat}`);
-      }
-      if (entry.sealed.debit) {
-        // 拍板：票被计数时才消耗，撤销发生在定格之前、不烧票。
-        voter.votes -= 1;
-      }
-      const voterRef = entry.sealed.voter!;
-      ballots.push({ voter: voterRef, votes: 1 });
-      appendLogEntry(state, {
-        source: { actor: 'engine' },
-        visibility: { scope: 'public' },
-        type: 'vote',
-        data: { voter: voterRef.seat, nominee: nominee.seat, inFavor: true },
-      });
+      for (const pending of opened) { void pending.settled.catch(() => {}); deps.gateway.abandon(pending.id); }
+      await Promise.allSettled(opened.map(pending => pending.settled));
+      throw error;
     }
+
+    const voter = findPlayer(state, entry.seat);
+    if (!voter) {
+      throw new VotingError(`no player occupies seat ${entry.seat}`);
+    }
+    if (entry.sealed.debit) {
+      // 拍板：票被计数时才消耗，撤销发生在定格之前、不烧票。
+      voter.votes -= 1;
+    }
+    const voterRef = entry.sealed.voter!;
+    ballots.push({ voter: voterRef, votes: 1 });
+    recordGameEvent(state, {audience:{kind:'public'},event:{type:'vote.cast',voter:voterRef.seat,nominee:nominee.seat,inFavor:true,deadVoteConsumed:entry.sealed.debit}});
+  }
 
   } finally { deps.interruption?.end(); }
   if (state.status === 'ended') return { nominee: nominee.seat, votes: 0, threshold, result: 'rejected', tied: false, invalidated: false };

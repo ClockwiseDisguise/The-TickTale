@@ -60,9 +60,7 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
     // 日志分页每条都是新请求，缓存只会堆到上限；在进入缓存逻辑前直接执行。
     // 绕过的是缓存：同一 requestId 重放会重新执行，也不做指纹校验（读请求，重放无副作用）；
     // 鉴权与 180/60s 限流仍在调用方照常生效。
-    // Capability snapshots and operations must revalidate on every replay. Never
-    // cache a secret snapshot or an accepted response for an expired grant.
-    if (request.type === 'session.log' || request.type === 'session.get' || request.type.startsWith('grimoire.')) return execute(actor, request);
+    if (request.type === 'session.journal' || request.type === 'session.get' || request.type.startsWith('grimoire.')) return execute(actor, request);
     const key = `${actor.id}:${request.requestId}`;
     const fingerprint = canonical({ type: request.type, payload: request.payload });
     const previous = cache.get(key);

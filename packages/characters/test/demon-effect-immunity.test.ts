@@ -22,7 +22,7 @@ function harness(answers: readonly number[], gateway?: DecisionGateway) {
     setup: { spectatorVisibility: 'public' }, phase: 'night', dayNumber: 1,
     status: 'running', verdict: null,
     dayState: { nominations: [], pendingExecution: null, executedToday: false, dayEnded: false },
-    log: { entries: [], sealed: false },
+    journal: { entries: [], revealed: false },
   };
   const registry = createCharacterRegistry([pukka, monk, soldier, poisoner,
     { id: 'ward', team: 'townsfolk', hooks: {} },

@@ -14,7 +14,7 @@ import { isStorytellerCommand } from './game-command.js';
 import type { RoomGameCommand, RoomCommandResult } from './game-command.js';
 import type { FinishedGame, FinishedGamePlayer } from './game-outcome.js';
 import { createGameSession } from './game-session.js';
-import type { GameLogView, GameSession, GameSessionSnapshot } from './game-session.js';
+import type { GameJournalPage, GameSession, GameSessionSnapshot } from './game-session.js';
 import {
   actorSnapshot, assertGeneratedGameId, assertGeneratedRoomCode, assertIdentifier, assertRoomCode, isRoomKey, leaveSeat,
   normalizeRoomKey, normalizeTitle, readRoomTime, requireHost, requireMember, requireRemovable, requireStoryteller,
@@ -160,7 +160,7 @@ export interface RoomManager {
    * 按查看者权限拉取一页对局日志。`afterOffset` 是送达顺序里的位置下标，
    * 不是 seq；`limit` 由宿主固定，客户端不能传。鉴权与成员校验同快照。
    */
-  getGameLog(roomId: RoomId, actorId: AccountId, afterOffset: number, limit: number): Promise<GameLogView>;
+  getGameJournal(roomId: RoomId, actorId: AccountId, afterOffset: number, epoch: string, limit: number): Promise<GameJournalPage>;
   setVote(roomId: RoomId, actorId: AccountId, voteId: string, raised: boolean, useDeadVote: boolean): Promise<void>;
   advanceVote(roomId: RoomId, actorId: AccountId, voteId: string): Promise<void>;
   setStorytellerMode(roomId: RoomId, actorId: AccountId, mode: StorytellerMode): Promise<void>;
@@ -999,9 +999,9 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       const snapshot = session.snapshot(gameViewer(room, member, actorId), actorId);
       return { ...snapshot, busy: writers.has(id) || snapshot.busy };
     },
-    async getGameLog(id, actorId, afterOffset, limit) {
+    async getGameJournal(id, actorId, afterOffset, epoch, limit) {
       const { room, member, session } = await loadSession(id, actorId);
-      return session.logView(gameViewer(room, member, actorId), { afterOffset, limit });
+      return session.journalPage(gameViewer(room, member, actorId), { afterOffset, epoch, limit });
     },
     async setVote(id, actorId, voteId, raised, useDeadVote) {
       const { room, member, session } = await loadSession(id, actorId);

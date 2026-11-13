@@ -42,7 +42,7 @@ describe('game session', () => {
     const registry = createTestRegistry();
     registry.register({ id: 'librarian', team: 'townsfolk', hooks: { onDeath: async ctx => {
       const chosen = await ctx.choose.player({ prompt: 'private choice', candidates: ctx.players });
-      await ctx.learn({ type: 'playerRole', player: chosen, role: 'imp' });
+      await ctx.inform({ type: 'playerRole', player: { seat: chosen.seat }, role: 'imp' });
     } } });
     registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: { onFirstNight: async ctx => { await ctx.kill(ctx.players[1]!); } } });
     const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom() });
@@ -56,7 +56,7 @@ describe('game session', () => {
   it('delivers a changed identity while preserving earlier own action labels', async () => {
     const registry = createTestRegistry();
     registry.register({ id: 'washerwoman', team: 'townsfolk', firstNightOrder: 1, hooks: { onFirstNight: async ctx => {
-      await ctx.choose.player({ prompt: 'choose', candidates: ctx.players }); await ctx.changeRole(ctx.self, 'monk');
+      await ctx.choose.player({ prompt: 'choose', candidates: ctx.players }); await ctx.changeRole(ctx.self, 'monk'); await ctx.informPlayer(ctx.self, { type: 'identity', role: 'monk', alignment: 'good' });
     } } });
     const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom() });
     await game.start(request()); const night = game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
@@ -92,9 +92,9 @@ describe('game session', () => {
     registry.register({ id: 'washerwoman', team: 'townsfolk', firstNightOrder: 1, hooks: {
       onFirstNight: async ctx => {
         await ctx.kill(ctx.players[2]!);
-        await ctx.simulate('monk', ['test']).learn({ type: 'playerRole', player: { seat: 3, alive: false }, role: 'investigator' });
-        await ctx.learn({ type: 'demonAmongTwo', players: [{ seat: 3, alive: false }, { seat: 4, alive: true }], yes: false });
-        await ctx.tell(ctx.players[1]!, { type: 'evilRecognition', demon: { seat: 5, alive: true }, minions: [{ seat: 4, alive: true }] });
+        await ctx.simulate('monk', ['test']).inform({ type: 'playerRole', player: { seat: 3 }, role: 'investigator' });
+        await ctx.inform({ type: 'demonAmongTwo', players: [{ seat: 3 }, { seat: 4 }], yes: false });
+        await ctx.informPlayer(ctx.players[1]!, { type: 'evilRecognition', demon: { seat: 5 }, minions: [{ seat: 4 }] });
         await ctx.choose.player({ prompt: 'hold night', candidates: ctx.players });
       },
     } });
@@ -102,13 +102,13 @@ describe('game session', () => {
     await game.start(request());
     const night = game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
     await expect.poll(() => game.pending.length).toBe(1);
-    const learns = game.logView({ kind: 'player', seat: 1 }, { afterOffset: 0, limit: 100 }).entries.filter(entry => entry.type === 'learn');
-    expect(JSON.stringify(learns.map(entry => entry.data))).not.toContain('alive');
-    expect(learns[0]!.source).toMatchObject({ roleId: 'monk' });
+    const learns = game.journalPage({ kind: 'player', seat: 1 }, { afterOffset: 0, epoch: 'initial', limit: 100 }).entries.filter(entry => entry.event.type === 'information.received' && entry.event.channel === 'ability');
+    expect(JSON.stringify(learns.map(entry => entry.event))).not.toContain('alive');
+    expect(learns[0]!.event).toMatchObject({ displayRole: 'monk' });
     game.rememberIdentity(1, { role: 'imp', alignment: 'evil' });
-    expect(game.logView({ kind: 'player', seat: 1 }, { afterOffset: 0, limit: 100 }).entries.find(entry => entry.type === 'learn')!.source).toMatchObject({ roleId: 'monk' });
-    expect(game.logView({ kind: 'player', seat: 2 }, { afterOffset: 0, limit: 100 }).entries.find(entry => entry.type === 'learn')!.source).not.toHaveProperty('roleId');
-    expect(game.logView({ kind: 'storyteller' }, { afterOffset: 0, limit: 100 }).entries.find(entry => entry.type === 'learn')!.data).toMatchObject({ player: { alive: false } });
+    expect(game.journalPage({ kind: 'player', seat: 1 }, { afterOffset: 0, epoch: 'initial', limit: 100 }).entries.find(entry => entry.event.type === 'information.received' && entry.event.channel === 'ability')!.event).toMatchObject({ displayRole: 'monk' });
+    expect(game.journalPage({ kind: 'player', seat: 2 }, { afterOffset: 0, epoch: 'initial', limit: 100 }).entries.find(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type === 'evilRecognition')!.event).not.toHaveProperty('displayRole');
+    expect(game.journalPage({ kind: 'storyteller' }, { afterOffset: 0, epoch: 'initial', limit: 100 }).entries.find(entry => entry.event.type === 'information.received' && entry.event.channel === 'ability')!.event).toMatchObject({ actualMessage: { player: { seat: 3 } } });
     expect(game.snapshot({ kind: 'player', seat: 1 }).view!.players[2]!.alive).toBe(true);
     game.answer(game.pending[0]!.id, [2]); await night; game.close();
   });

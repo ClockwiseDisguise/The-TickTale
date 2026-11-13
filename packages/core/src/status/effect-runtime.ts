@@ -1,3 +1,4 @@
+import {prepareGameEvents, type JournalInput} from '../journal/index.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
@@ -44,6 +45,7 @@ export interface EffectRuntime {
 export function createEffectRuntime(
   game: GameState,
   notify: (event: StatusChangedEvent) => Promise<void>,
+  getActionId?: () => string | undefined,
   protection: {
     readonly immune: (intent: EffectIntent) => boolean;
     readonly tagsFor: (source: AbilityIdentity) => readonly EffectTag[];
@@ -217,6 +219,9 @@ export function createEffectRuntime(
         throw error;
       } finally { editing = false; }
 
+      // Restore authority before validating: failed journal batches must leave no staged state.
+      replaceState(priorState);
+      game.players.forEach((player, index) => { player.status.effects = priorEffects[index]!; });
       const changed = new Map<number, Set<EffectId>>();
       for (const [id, effect] of draftRecords) {
         const prior = original.get(id);
@@ -228,9 +233,45 @@ export function createEffectRuntime(
         const ids = changed.get(effect.target) ?? new Set<EffectId>();
         ids.add(id); changed.set(effect.target, ids);
       }
-      stageEffects();
+      // Build every fact against draft authority and validate the whole batch first.
+      const actionId = getActionId?.();
+      const metadata = {audience: {kind: 'truth'} as const, ...(actionId ? {actionId} : {})};
+      const facts: JournalInput[] = [];
+      for (const [seat, ids] of changed) {
+        for (const id of ids) {
+          const effect = draftRecords.get(id)!;
+          facts.push({...metadata, event: {
+            type: 'effect.changed', effectId: id, targetSeat: seat,
+            kind: effect.kind, state: effect.state,
+            sourceSeat: effect.source.seat, role: effect.source.role,
+            ...(effect.source.originActionId ? {originActionId: effect.source.originActionId} : {}),
+            ...(effect.source.key ? {key: effect.source.key} : {}),
+          }});
+        }
+        const player = findPlayer(game, seat)!;
+        const prior = before.get(seat)!;
+        const after = statusOf({...player, status: {
+          ...player.status,
+          effects: [...draftRecords.values()].filter(effect => effect.target === seat),
+        }});
+        if (prior.drunk !== after.drunk || prior.poisoned !== after.poisoned) {
+          facts.push({...metadata, event: {
+            type: 'status.changed', seat,
+            before: {drunk: prior.drunk, poisoned: prior.poisoned},
+            after: {drunk: after.drunk, poisoned: after.poisoned},
+          }});
+        }
+      }
+      const prepared = prepareGameEvents(game, facts);
+      // Commit state and all prepared facts synchronously, before notifying observers.
+      for (const key of Object.keys(state)) delete state[key];
+      Object.assign(state, committedState);
+      for (const player of game.players) {
+        player.status.effects = [...draftRecords.values()].filter(effect => effect.target === player.seat);
+      }
       sequence = draftSequence;
       revision++;
+      game.journal.entries.push(...prepared);
       enqueue(before, changed);
       await drain();
     },

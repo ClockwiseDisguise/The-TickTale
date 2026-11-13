@@ -147,7 +147,7 @@ describe('room preparation and game start', () => {
     registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: {
       onFirstNight: async ctx => {
         await ctx.kill({ seat: 2, alive: true });
-        await ctx.tell({ seat: 1, alive: true }, { type: 'private-test', marker: 'delivered' });
+        await ctx.informPlayer({ seat: 1, alive: true }, { type: 'evilNeighborCount', count: 0 });
         await ctx.storyteller.decide({ type: 'freeform', prompt: 'Continue?', schema: { parse: String } });
       },
     } });
@@ -159,9 +159,9 @@ describe('room preparation and game start', () => {
     const pending = await waitForPendingDecision(manager, roomId, host.accountId);
     const player = await manager.getGameSnapshot(roomId, bob.accountId);
     expect(player.view).toMatchObject({ players: expect.arrayContaining([expect.objectContaining({ seat: 2, alive: true })]) });
-    const delivered = await manager.getGameLog(roomId, bob.accountId, 0, 500);
-    expect(JSON.stringify(delivered.entries)).toContain('delivered');
-    expect(delivered.head).toBe(player.logHead);
+    const delivered = await manager.getGameJournal(roomId, bob.accountId, 0, player.journalEpoch, 500);
+    expect(JSON.stringify(delivered.entries)).toContain('evilNeighborCount');
+    expect(delivered.head).toBe(player.journalHead);
     const spectator = await manager.getGameSnapshot(roomId, watcher.accountId);
     expect(spectator.decisions).toEqual([]);
     expect(spectator.view).toMatchObject({ players: expect.arrayContaining([expect.objectContaining({ seat: 2, alive: true })]) });

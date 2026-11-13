@@ -29,7 +29,7 @@ describe('execution settlement', () => {
     await expect(
       settleExecution(state, { bus: kit.bus, deathResolver: kit.deathResolver }),
     ).resolves.toBeNull();
-    expect(state.log.entries).toEqual([]);
+    expect(state.journal.entries).toEqual([]);
   });
 
   it('kills the pending nominee through the death pipeline, emits execution, then announces the death', async () => {
@@ -56,10 +56,11 @@ describe('execution settlement', () => {
     ]);
 
     // 死亡管道先记说书人条目，随后是公开的处决与死亡宣布。
-    expect(state.log.entries.map((entry) => [entry.type, entry.visibility.scope, entry.data])).toEqual([
-      ['death', 'storyteller', { seat: 2, tags: ['execution'], sourceSeat: null }],
-      ['execution', 'public', { seat: 2 }],
-      ['deathAnnounced', 'public', { seat: 2 }],
+    expect(state.journal.entries.map((entry) => [entry.event.type, entry.audience.kind, entry.event])).toEqual([
+      ['life.changed','truth',{type:'life.changed',seat:2,alive:false}],
+      ['death.resolved','truth',{type:'death.resolved',seat:2,outcome:'killed',tags:['execution'],sourceSeat:null}],
+      ['execution.resolved', 'public', {type:'execution.resolved', seat: 2,died:true }],
+      ['life.announced', 'public', {type:'life.announced', seat: 2,alive:false }],
     ]);
   });
 
@@ -93,7 +94,7 @@ describe('execution settlement', () => {
     expect(received).toEqual([
       { type: 'execution', player: { seat: 2, alive: true } },
     ]);
-    expect(state.log.entries.map((entry) => entry.type)).toEqual(['execution']);
+    expect(state.journal.entries.map((entry) => entry.event.type)).toEqual(['death.resolved','execution.resolved']);
   });
 
   it('announces chain deaths caused by the executed role', async () => {
@@ -124,9 +125,9 @@ describe('execution settlement', () => {
     expect(state.players[3]!.alive).toBe(false);
     expect(settlement!.outcome.actuallyDied.map((death) => death.seat)).toEqual([2, 4]);
     expect(
-      state.log.entries
-        .filter((entry) => entry.type === 'deathAnnounced')
-        .map((entry) => entry.data),
+      state.journal.entries
+        .filter((entry) => entry.event.type === 'life.announced')
+        .map((entry) => entry.event.type === 'life.announced' ? {seat:entry.event.seat}:null),
     ).toEqual([{ seat: 2 }, { seat: 4 }]);
   });
 
@@ -139,4 +140,15 @@ describe('execution settlement', () => {
       settleExecution(state, { bus: kit.bus, deathResolver: kit.deathResolver }),
     ).rejects.toThrow(ExecutionError);
   });
+  it('records no execution death or life announcement when the nominee was already dead',async()=>{
+    const state=testState('day',1,[testPlayer(1),testPlayer(2,{alive:false,votes:1})]);
+    state.dayState.pendingExecution=2;
+    const kit=makeDayKit(state,[]);
+    expect(await settleExecution(state,{bus:kit.bus,deathResolver:kit.deathResolver})).toMatchObject({seat:2,died:false});
+    expect(state.journal.entries.map(e=>e.event)).toEqual([
+      {type:'death.resolved',seat:2,outcome:'noChange',sourceSeat:null,tags:['execution']},
+      {type:'execution.resolved',seat:2,died:false},
+    ]);
+  });
+
 });

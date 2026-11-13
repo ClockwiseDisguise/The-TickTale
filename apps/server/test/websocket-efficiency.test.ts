@@ -53,27 +53,63 @@ async function fixture() {
 it('rejects log pagination for non-members', async () => {
   const { application, host, roomId } = await fixture();
   const outsider = { ...host, id: 'outsider', username: 'outsider', displayName: 'Outsider' };
-  await expect(application.request(outsider, request('session.log', roomId, { afterOffset: 0 })))
+  await expect(application.request(outsider, request('session.journal', roomId, { afterOffset: 0, epoch: 'bootstrap' })))
     .rejects.toMatchObject({ code: 'not-member' });
 });
 
-it('re-executes session.log requests instead of replaying a cached response', async () => {
-  const { application, roomId, socket, messages } = await fixture();
+it('re-executes session.journal requests instead of replaying a cached response', async () => {
+  const { application, roomId, socket, messages, send, snapshot, drain } = await fixture();
+  expect((await send(request('session.get', roomId))).ok).toBe(true);
+  await drain();
+  snapshot.mockClear();
+  messages.length = 0;
   let head = 0;
   const requestSpy = vi.spyOn(application, 'request').mockImplementation(async (_actor, command) => {
-    if (command.type !== 'session.log') throw new Error(`unexpected ${command.type}`);
+    if (command.type !== 'session.journal') throw new Error(`unexpected ${command.type}`);
     head += 1;
-    return { entries: [], head, hasMore: false };
+    return { entries: [], head, epoch: 'bootstrap', hasMore: false };
   });
   const responses = () => messages.filter(message => message.kind === 'response' && message.requestId === 'log-poll');
-  socket.send(JSON.stringify(request('session.log', roomId, { afterOffset: 0 }, 'log-poll')));
+  socket.send(JSON.stringify(request('session.journal', roomId, { afterOffset: 0, epoch: 'bootstrap' }, 'log-poll')));
   await vi.waitFor(() => expect(responses()).toHaveLength(1));
   // 同一个 requestId 重放也重新执行：日志是读请求，既不该命中缓存，也不该因 payload 变化被判为 invalid-request。
-  socket.send(JSON.stringify(request('session.log', roomId, { afterOffset: 5 }, 'log-poll')));
+  socket.send(JSON.stringify(request('session.journal', roomId, { afterOffset: 5, epoch: 'bootstrap' }, 'log-poll')));
   await vi.waitFor(() => expect(responses()).toHaveLength(2));
   expect(responses()[0]).toMatchObject({ version: PROTOCOL_VERSION, kind: 'response', ok: true, result: { entries: [], head: 1, hasMore: false } });
   expect(responses()[1]).toMatchObject({ ok: true, result: { entries: [], head: 2, hasMore: false } });
-  expect(requestSpy.mock.calls.filter(([, command]) => command.type === 'session.log')).toHaveLength(2);
+  expect(requestSpy.mock.calls.filter(([, command]) => command.type === 'session.journal')).toHaveLength(2);
+  await drain();
+  expect(snapshot).not.toHaveBeenCalled();
+  expect(messages.filter(message => message.kind === 'event')).toEqual([]);
+});
+
+it('hard rejects version four journal requests before application execution', async () => {
+  const { application, roomId, socket, messages } = await fixture();
+  const execute = vi.spyOn(application, 'request');
+  socket.send(JSON.stringify({ ...request('session.journal', roomId, { afterOffset: 0, epoch: 'bootstrap' }, 'old-version'), version: 4 }));
+  await vi.waitFor(() => expect(messages).toContainEqual(expect.objectContaining({ kind: 'response', requestId: 'old-version', ok: false, error: expect.objectContaining({ code: 'invalid-request' }) })));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it('rechecks authentication for journal reads on established sockets', async () => {
+  const { application, roomId, socket } = await fixture();
+  application.resolveSession = async () => undefined;
+  const execute = vi.spyOn(application, 'request');
+  const closed = once(socket, 'close');
+  socket.send(JSON.stringify(request('session.journal', roomId, { afterOffset: 0, epoch: 'bootstrap' })));
+  expect((await closed)[0]).toBe(1008);
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it('keeps journal reads inside the existing socket rate limit', async () => {
+  const { application, roomId, socket } = await fixture();
+  const execute = vi.spyOn(application, 'request').mockResolvedValue({ entries: [], head: 0, epoch: 'bootstrap', hasMore: false });
+  const closed = once(socket, 'close');
+  for (let index = 0; index <= 180; index++) socket.send(JSON.stringify(request('session.journal', roomId, { afterOffset: 0, epoch: 'bootstrap' }, `poll-${index}`)));
+  const [code, reason] = await closed;
+  expect(code).toBe(1008);
+  expect(reason.toString()).toBe('Too many requests');
+  expect(execute.mock.calls.length).toBeLessThanOrEqual(180);
 });
 
 it('still replays a cached response for a reused non-log request id', async () => {

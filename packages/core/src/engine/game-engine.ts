@@ -1,3 +1,4 @@
+import {recordGameEvent} from '../journal/index.js';
 import type { NominationResolution } from '../day/nomination.js';
 import { createDeathResolver } from '../death/death-resolver.js';
 import type { DeathResolver } from '../death/death-resolver.js';
@@ -35,7 +36,7 @@ export class GameEngineError extends Error {
 }
 
 /** 一次命令新增日志条目的 seq 区间；命令没有写日志时为 null。 */
-export interface CommandLogRange {
+export interface CommandJournalRange {
   readonly from: number;
   readonly to: number;
 }
@@ -56,7 +57,7 @@ export interface CommandResult {
    * `endNominations`）为 null；终局命令也可能补写公开生死公告，因此区间
    * 不一定为空。范围按 `seq` 闭区间给出，宿主可直接拿去投影增量日志。
    */
-  readonly logSeq: CommandLogRange | null;
+  readonly journalSeq: CommandJournalRange | null;
   /** 仅 `nominate` 有：这次提名的完整结果（可能被立即处决打断）。 */
   readonly nomination?: NominationResolution;
 }
@@ -154,6 +155,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     }
 
     const created = createInitialState(request, registry);
+    recordGameEvent(created,{audience:{kind:'public'},event:{type:'game.started'}});
     const pluginStates = new Map<number, PluginState>(
       created.players.map((player) => [player.seat, {}]),
     );
@@ -204,6 +206,12 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     try {
       const identities = await dealIdentities(created, registry, contexts.buildContext);
       deps.onDealt?.(identities);
+      for (const [recipientSeat, identity] of identities) {
+        recordGameEvent(created, {
+          audience: {kind:'seat',seat:recipientSeat},
+          event: {type:'information.received',recipientSeat,displayRole:identity.role,channel:'setup',actualMessage:{type:'identity',role:identity.role,alignment:identity.alignment}},
+        });
+      }
       if (deps.deferFirstNight) {
         lifecycle = 'ready';
         return snapshot(created, []);
@@ -230,7 +238,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       throw new GameEngineError('roles are dealt; the storyteller must enter the first night');
     }
 
-    const before = started.state.log.entries.length;
+    const before = started.state.journal.entries.length;
     let result: GameLoopResult;
     let nomination: NominationResolution | undefined;
 
@@ -303,7 +311,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       ended: result.ended,
       verdict: result.verdict,
       checkpoints: result.checkpoints,
-      logSeq: appendedRange(started.state, before),
+      journalSeq: appendedRange(started.state, before),
       ...(nomination ? { nomination } : {}),
     };
   };
@@ -318,9 +326,9 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       const started = requireRunning();
       assertCommand(started.state, command);
       if (command.claim.type !== 'slayer') throw new GameEngineError('only Slayer declarations can interrupt voting');
-      const before = started.state.log.entries.length;
+      const before = started.state.journal.entries.length;
       const result = await started.loop.interruptPublicClaim({ player: command.actor.seat, claim: command.claim });
-      return { type: 'publicClaim', ...result, logSeq: appendedRange(started.state, before) };
+      return { type: 'publicClaim', ...result, journalSeq: appendedRange(started.state, before) };
     },
     dispatch,
   };
@@ -402,7 +410,7 @@ function createInitialState(
     status: 'running',
     verdict: null,
     dayState: { nominations: [], pendingExecution: null, executedToday: false, dayEnded: false },
-    log: { entries: [], sealed: false },
+    journal: { entries: [], revealed: false },
   };
 }
 
@@ -421,8 +429,8 @@ function snapshot(
  * 从追加前的条目数截出本次命令写入的 seq 区间。`seq` 由日志层连续盖戳，
  * 但这里按实际条目取首尾，不假设起始值。
  */
-function appendedRange(state: GameState, before: number): CommandLogRange | null {
-  const entries = state.log.entries;
+function appendedRange(state: GameState, before: number): CommandJournalRange | null {
+  const entries = state.journal.entries;
   if (entries.length === before) {
     return null;
   }

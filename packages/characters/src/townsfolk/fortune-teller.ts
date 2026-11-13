@@ -1,103 +1,96 @@
-import { learnInformation, playerRef } from '../ability/ability.js';
-import type {
-  LearnQuery,
-  NightContext,
-  PlayerRef,
-  PluginContext,
-} from '@ticktale/core';
+import { learnInformation, playerRef, informationRef } from '../ability/ability.js';
+import type { GameInformation, NightContext, PlayerRef, PluginContext, } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-
 /** 占卜师选定干扰项时写给说书人的行动记录。 */
-export const FORTUNE_TELLER_RED_HERRING_LOG_TYPE = 'fortuneTellerRedHerring';
-
 /** 占卜师看到的信息：所选的两人中是否有恶魔。 */
-export interface DemonAmongTwoInfo extends LearnQuery {
-  readonly type: 'demonAmongTwo';
-  readonly players: readonly [PlayerRef, PlayerRef];
-  readonly yes: boolean;
-}
-
+export type DemonAmongTwoInfo = Extract<GameInformation, {
+  type: 'demonAmongTwo';
+}>;
 interface FortuneTellerRecord {
   /** 只有这一个座位会被占卜师视为恶魔，且不影响其他角色的查询。 */
   readonly redHerringSeat: number;
 }
-
 function fortuneTellerRecord(ctx: PluginContext): FortuneTellerRecord | undefined {
   return ctx.state.fortuneTeller as FortuneTellerRecord | undefined;
 }
-
 /**
- * 首次占卜前定下干扰项：一名真实善良的玩家，此后对占卜师始终登记为恶魔。
- *
- * 干扰项是查询者自己的规则，只在本插件判定"有没有恶魔"时生效，不注册到
- * 感知层。由同一个占卜行动在玩家选人前选一次，局中换角也沿用该入口。
- * 酒鬼补插的假占卜师行动 `ctx.self.role` 仍是酒鬼，
- * 不会凭空造出一个真实的干扰项。
- */
+* 首次占卜前定下干扰项：一名真实善良的玩家，此后对占卜师始终登记为恶魔。
+*
+* 干扰项是查询者自己的规则，只在本插件判定"有没有恶魔"时生效，不注册到
+* 感知层。由同一个占卜行动在玩家选人前选一次，局中换角也沿用该入口。
+* 酒鬼补插的假占卜师行动 `ctx.self.role` 仍是酒鬼，
+* 不会凭空造出一个真实的干扰项。
+*/
 async function ensureRedHerring(ctx: PluginContext): Promise<void> {
   if (fortuneTellerRecord(ctx) || ctx.ability.mode === 'simulated') {
     return;
   }
-
   const candidates: PlayerRef[] = [];
   for (const player of ctx.players) {
-    if (!player.alive) continue;
+    if (!player.alive)
+      continue;
     const truth = player;
-    if (truth.alignment === 'good') candidates.push(playerRef(player));
+    if (truth.alignment === 'good')
+      candidates.push(playerRef(player));
   }
-  if (candidates.length === 0) return;
-
+  if (candidates.length === 0)
+    return;
   const [picked] = await ctx.storyteller.decide({
     type: 'choosePlayer',
     prompt: '占卜师：选择一名善良玩家作为干扰项（他会始终被你视为恶魔）',
     candidates,
-    count: { min: 1, max: 1 },
+    count: {
+      min: 1, max: 1
+    },
   });
   if (!picked) {
     throw new Error('占卜师：说书人没有选出干扰项');
   }
-
-  await ctx.update(draft => { draft.state.fortuneTeller = { redHerringSeat: picked.seat } satisfies FortuneTellerRecord; });
-  await ctx.log(
-    { type: FORTUNE_TELLER_RED_HERRING_LOG_TYPE, seat: picked.seat },
-    'storyteller',
-  );
-}
-
-/**
- * 每夜选两名玩家，得知其中是否有恶魔。恶魔按登记后的队伍判断（陌客可以
- * 被当作恶魔），干扰项则按首次行动前选定的座位直接算作恶魔。
- */
-async function divine(ctx: NightContext): Promise<void> {
-  await ensureRedHerring(ctx);
-
-  const picked = await ctx.choose.players({
-    prompt: '占卜师：选择两名玩家，你会得知他们之中是否有恶魔',
-    candidates: ctx.players.map(playerRef),
-    count: 2,
+  await ctx.update(draft => {
+    draft.state.fortuneTeller = {
+      redHerringSeat: picked.seat
+    } satisfies FortuneTellerRecord;
   });
-  const [first, second] = picked;
-  if (!first || !second) {
-    throw new Error('占卜师：必须选择两名玩家');
-  }
-
-  const redHerringSeat = fortuneTellerRecord(ctx)?.redHerringSeat;
-  let yes = false;
-  for (const player of [first, second]) {
-    if (player.seat === redHerringSeat) {
-      yes = true;
-      break;
-    }
-    const seen = await ctx.registration.identity(player, 'role');
-    if (seen.team === 'demon') {
-      yes = true;
-      break;
-    }
-  }
-
-  await learnInformation(ctx, { type: 'demonAmongTwo', players: [first, second], yes });
+  ctx.action.rule({
+    type: 'setup.applied', rule: 'redHerring', targetSeat: picked.seat
+  });
 }
-
+/**
+* 每夜选两名玩家，得知其中是否有恶魔。恶魔按登记后的队伍判断（陌客可以
+* 被当作恶魔），干扰项则按首次行动前选定的座位直接算作恶魔。
+*/
+async function divine(ctx: NightContext): Promise<void> {
+  return ctx.action.run('divination', async () => {
+    await ensureRedHerring(ctx);
+    const picked = await ctx.choose.players({
+      prompt: '占卜师：选择两名玩家，你会得知他们之中是否有恶魔',
+      candidates: ctx.players.map(playerRef),
+      count: 2,
+    });
+    const [first, second] = picked;
+    if (!first || !second) {
+      throw new Error('占卜师：必须选择两名玩家');
+    }
+    const redHerringSeat = fortuneTellerRecord(ctx)?.redHerringSeat;
+    let yes = false;
+    for (const player of [first, second]) {
+      if (player.seat === redHerringSeat) {
+        yes = true;
+        break;
+      }
+      const seen = await ctx.registration.identity(player, 'role');
+      if (seen.team === 'demon') {
+        yes = true;
+        break;
+      }
+    }
+    await learnInformation(ctx, {
+      type: 'demonAmongTwo', players: [informationRef(first), informationRef(second)], yes
+    }, {
+      consideredSeats: [first.seat, second.seat]
+    });
+  });
+}
 /** 占卜师：每夜选两名玩家，得知他们之中是否有恶魔；始终有一名善良干扰项。 */
 export const fortuneTeller = defineCharacter('fortuneteller', '占卜师', {
   team: 'townsfolk',

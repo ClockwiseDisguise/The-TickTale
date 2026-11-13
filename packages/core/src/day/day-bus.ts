@@ -1,8 +1,8 @@
 import { alivePlayers } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
-import { appendLogEntry } from '../log/game-log.js';
-import type { LogEntryInput } from '../log/game-log.js';
+import { recordGameEvent } from '../journal/index.js';
+import type { JournalInput } from '../journal/index.js';
 import type {
   DawnEvent,
   DuskEvent,
@@ -69,7 +69,7 @@ export interface DayBus {
    * 那一刻计。
    *
    * 公开事件（`dawn` / `dusk` 除外）在分发前先落一条公开日志条目（见
-   * `logEntryFor`）；
+   * `journalInputFor`）；
    * `dawn` / `dusk` 不落。钩子按座位序串行 `await`，抛错原样上抛、后面的
    * 成员不再被询问 —— 与夜晚管线同一约定，房间层当命令错误报出去。
    *
@@ -81,7 +81,7 @@ export interface DayBus {
    * 总线只分发、不裁断：提名是否合法、处决要不要走死亡结算，都归宿主
    * 命令层 —— 它把事实落定、把事件 emit 过来，总线忠实转发。
    */
-  emit(event: DayEvent): Promise<DayEmitResult>;
+  emit(event: DayEvent, facts?: {executionDied: boolean}): Promise<DayEmitResult>;
 
   /**
    * 计票结算：按座位序询问所有声明了 `passive.voteSettlement` 的存活角色，
@@ -101,10 +101,10 @@ export interface DayBus {
  * 任何一晚独有的状态，受众每次分发现读，跨整个白天复用同一个实例。
  */
 export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
-  const emit = async (event: DayEvent): Promise<DayEmitResult> => {
-    const entry = logEntryFor(event);
+  const emit = async (event: DayEvent, facts?: {executionDied: boolean}): Promise<DayEmitResult> => {
+    const entry = journalInputFor(event, facts);
     if (entry) {
-      appendLogEntry(state, entry);
+      recordGameEvent(state, entry);
     }
 
     // 受众在循环开始时一次取齐（alivePlayers 返回新数组）：分发中途的
@@ -185,9 +185,28 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
         continue;
       }
       const ctx = await deps.buildContext(player);
+      const before = draft.ballots.map(ballot => ballot.votes);
       if (await rule(ctx, draft)) {
         invalidated = true;
+        recordGameEvent(state, {
+          audience: {kind: 'truth'}, actorSeat: player.seat,
+          event: {
+            type: 'rule.applied', abilityKey: 'voteSettlement', role: player.role,
+            rule: 'nominationInvalidated', targetSeat: draft.nominee.seat,
+          },
+        });
       }
+      draft.ballots.forEach((ballot, index) => {
+        if (ballot.votes === before[index] || !Number.isSafeInteger(ballot.votes)) return;
+        recordGameEvent(state, {
+          audience: {kind: 'truth'}, actorSeat: player.seat,
+          event: {
+            type: 'rule.applied', abilityKey: 'voteSettlement', role: player.role,
+            rule: 'ballotAdjusted', targetSeat: ballot.voter.seat,
+            votesBefore: before[index]!, votesAfter: ballot.votes,
+          },
+        });
+      });
     }
     return invalidated;
   };
@@ -206,45 +225,33 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
  * `dawn` / `dusk` 不落条目：昼夜切换的公开条目是阶段状态机（game-loop）的
  * 记录点 —— 它才知道确切的切换时刻，入夜 / 天亮的 day / phase 戳才盖得对。
  */
-function logEntryFor(event: DayEvent): LogEntryInput | undefined {
+function journalInputFor(event: DayEvent, facts?: {executionDied: boolean}): JournalInput | undefined {
+  const audience = {kind: 'public'} as const;
   switch (event.type) {
     case 'nomination':
-      return {
-        source: { actor: 'engine' },
-        visibility: { scope: 'public' },
-        type: 'nomination',
-        data: { nominator: event.nominator.seat, nominee: event.nominee.seat },
-      };
+      return {audience, event: {
+        type: 'nomination.made', nominator: event.nominator.seat, nominee: event.nominee.seat,
+      }};
     case 'execution':
-      return {
-        source: { actor: 'engine' },
-        visibility: { scope: 'public' },
-        type: 'execution',
-        data: { seat: event.player.seat },
-      };
+      if (!facts) throw new Error('execution requires an actual death outcome');
+      return {audience, event: {
+        type: 'execution.resolved', seat: event.player.seat, died: facts.executionDied,
+      }};
     case 'voteResult':
-      return {
-        source: { actor: 'engine' },
-        visibility: { scope: 'public' },
-        type: 'voteResult',
-        data: {
-          nominee: event.nominee.seat,
-          votes: event.votes,
-          result: event.result,
-          tied: event.tied,
-          invalidated: event.invalidated,
-          adjustments: event.ballots
-            .filter((ballot) => ballot.votes !== 1)
-            .map((ballot) => ({ voter: ballot.voter.seat, votes: ballot.votes })),
-        },
-      };
+      return {audience, event: {
+        type: 'vote.settled', nominator: event.nominator.seat, nominee: event.nominee.seat,
+        votes: event.votes, threshold: event.threshold, result: event.result,
+        tied: event.tied, invalidated: event.invalidated,
+      }};
     case 'publicClaim':
-      return {
-        source: { actor: 'engine' },
-        visibility: { scope: 'public' },
-        type: 'publicClaim',
-        data: { seat: event.player.seat, claim: event.claim },
-      };
+      return {audience, event: {
+        type: 'public.claim', seat: event.player.seat,
+        claim: event.claim.type === 'roleGuess'
+          ? {type: 'roleGuess', guesses: event.claim.guesses.map(guess => ({
+            target: {seat: guess.target.seat}, role: guess.role,
+          }))}
+          : event.claim,
+      }};
     case 'dawn':
     case 'dusk':
       return undefined;

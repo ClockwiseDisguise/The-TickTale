@@ -70,10 +70,12 @@ describe('pointer voting', () => {
     kit.gateway.abandon(pending[0]!.id);
 
     await expect(result).resolves.toMatchObject({ votes: 2, result: 'passed' });
-    expect(state.log.entries.map((entry) => [entry.type, entry.data])).toEqual([
-      ['vote', { voter: 1, nominee: 2, inFavor: true }],
-      ['vote', { voter: 2, nominee: 2, inFavor: true }],
-      ['voteResult', { nominee: 2, votes: 2, result: 'passed', tied: false, invalidated: false, adjustments: [] }],
+    expect(state.journal.entries.map(e=>e.event)).toEqual([
+      {type:'vote.cast',voter:3,nominee:2,inFavor:false,deadVoteConsumed:false},
+      {type:'vote.cast',voter:4,nominee:2,inFavor:false,deadVoteConsumed:false},
+      {type:'vote.cast',voter:1,nominee:2,inFavor:true,deadVoteConsumed:false},
+      {type:'vote.cast',voter:2,nominee:2,inFavor:true,deadVoteConsumed:false},
+      {type:'vote.settled',nominator:1,nominee:2,votes:2,threshold:2,result:'passed',tied:false,invalidated:false},
     ]);
   });
 
@@ -145,10 +147,7 @@ describe('pointer voting', () => {
       tied: true,
       invalidated: false,
     });
-    expect(state.log.entries.at(-1)).toMatchObject({
-      type: 'voteResult',
-      data: { nominee: 4, votes: 2, result: 'rejected', tied: true },
-    });
+    expect(state.journal.entries.at(-1)?.event).toMatchObject({type:'vote.settled', nominee: 4, votes: 2, result: 'rejected', tied: true });
   });
 
   it('passes only when the tally strictly beats the best prior tally', async () => {
@@ -294,16 +293,13 @@ describe('pointer voting', () => {
       [1, 1],
       [2, 1],
     ]);
-    expect(state.log.entries.at(-1)).toMatchObject({
-      type: 'voteResult',
-      data: {
+    expect(state.journal.entries.at(-1)?.event).toMatchObject({
+      type: 'vote.settled',
         nominee: 3,
         votes: 0,
         result: 'rejected',
         tied: false,
         invalidated: true,
-        adjustments: [],
-      },
     });
   });
 
@@ -348,17 +344,15 @@ describe('pointer voting', () => {
       tied: false,
       invalidated: false,
     });
-    expect(state.log.entries.at(-1)).toMatchObject({
-      type: 'voteResult',
-      data: {
+    expect(state.journal.entries.at(-1)?.event).toMatchObject({type:'vote.settled',
         nominee: 3,
         votes: 1,
         result: 'rejected',
         tied: false,
         invalidated: false,
-        adjustments: [{ voter: 1, votes: 0 }],
-      },
     });
+    expect(state.journal.entries.filter(e=>e.event.type==='rule.applied')).toEqual(expect.arrayContaining([expect.objectContaining({audience:{kind:'truth'},event:expect.objectContaining({rule:'ballotAdjusted',targetSeat:1,votesAfter:0})})]));
+
   });
 
   it('lets a settlement hook turn a ballot negative', async () => {
@@ -398,10 +392,9 @@ describe('pointer voting', () => {
       tied: false,
       invalidated: false,
     });
-    expect(state.log.entries.at(-1)).toMatchObject({
-      type: 'voteResult',
-      data: { votes: 1, result: 'rejected', adjustments: [{ voter: 4, votes: -1 }] },
-    });
+    expect(state.journal.entries.at(-1)?.event).toMatchObject({
+      type: 'vote.settled', votes: 1, result: 'rejected'});
+    expect(state.journal.entries.filter(e=>e.event.type==='rule.applied')).toEqual(expect.arrayContaining([expect.objectContaining({audience:{kind:'truth'},event:expect.objectContaining({targetSeat:4,votesAfter:-1})})]));
   });
 
   it('lets an impaired trusted plugin decide how to settle votes', async () => {
@@ -504,10 +497,9 @@ describe('pointer voting', () => {
       tied: false,
       invalidated: false,
     });
-    expect(state.log.entries.at(-1)).toMatchObject({
-      type: 'voteResult',
-      data: { votes: -1, result: 'rejected', adjustments: [{ voter: 1, votes: -1 }] },
-    });
+    expect(state.journal.entries.at(-1)?.event).toMatchObject({
+      type: 'vote.settled', votes: -1, result: 'rejected'});
+    expect(state.journal.entries.filter(e=>e.event.type==='rule.applied')).toEqual(expect.arrayContaining([expect.objectContaining({audience:{kind:'truth'},event:expect.objectContaining({targetSeat:1,votesAfter:-1})})]));
   });
 
   it('keeps a dead voter flagged in the vote log and the final ballots', async () => {
@@ -535,20 +527,13 @@ describe('pointer voting', () => {
     castVotes(kit.gateway, pending, [1]);
     await result;
 
-    expect(state.log.entries.map((entry) => [entry.type, entry.data])).toEqual([
-      ['vote', { voter: 1, nominee: 3, inFavor: true }],
-      [
-        'voteResult',
-        {
-          nominee: 3,
-          votes: 1,
-          result: 'rejected',
-          tied: false,
-          invalidated: false,
-          adjustments: [],
-        },
-      ],
+    expect(state.journal.entries.filter(e=>e.event.type==='vote.cast').map(e=>e.event)).toEqual([
+      {type:'vote.cast',voter:4,nominee:3,inFavor:false,deadVoteConsumed:false},
+      {type:'vote.cast',voter:1,nominee:3,inFavor:true,deadVoteConsumed:true},
+      {type:'vote.cast',voter:2,nominee:3,inFavor:false,deadVoteConsumed:false},
+      {type:'vote.cast',voter:3,nominee:3,inFavor:false,deadVoteConsumed:false},
     ]);
+    expect(state.journal.entries.at(-1)?.event).toMatchObject({type:'vote.settled',nominee:3,votes:1,result:'rejected',tied:false,invalidated:false});
     expect(results[0]!.ballots).toEqual([{ voter: { seat: 1, alive: false }, votes: 1 }]);
   });
 
@@ -698,4 +683,14 @@ describe('pointer voting', () => {
     expect(results[0]!.nominator).toEqual({ seat: 1, alive: true });
     expect(results[0]!.nominee).toEqual({ seat: 2, alive: false });
   });
+  it('propagates gateway shutdown without inventing abstentions',async()=>{
+    const state=testState('day',1,players(1,2,3,4));
+    const kit=makeDayKit(state,[]);
+    const pending=runVoting(state,{nominator:1,nominee:2},{gateway:kit.gateway,bus:kit.bus});
+    await waitForDecisions(kit.gateway,4);
+    kit.gateway.close();
+    await expect(pending).rejects.toThrow('gateway closed');
+    expect(state.journal.entries).toEqual([]);
+  });
+
 });

@@ -64,7 +64,7 @@ it('executes the Virgin nominator at acceptance, clears the old candidate and ne
   expect(game.state.dayState.nominations).toHaveLength(1);
   expect(game.snapshot(st)).toMatchObject({ dayStage: 'complete', voting: null });
   expect(game.snapshot(st)).not.toHaveProperty('phaseDeadline');
-  expect(game.state.log.entries.some(e => e.type === 'voteResult')).toBe(false);
+  expect(game.state.journal.entries.some(e => e.event.type === 'vote.settled')).toBe(false);
   game.close();
 });
 it('projects Saint/Mayor previews privately using actual execution rather than completed-day flags', async () => {
@@ -156,7 +156,7 @@ it('terminates an interrupted vote cleanly when Slayer ends the game without wri
   expect(game.state.status).toBe('ended'); expect(game.pending).toEqual([]);
   expect(game.snapshot(st).voting).toBeNull();
   expect(game.state.dayState.nominations).toEqual([]);
-  expect(game.state.log.entries.some(e => e.type === 'voteResult')).toBe(false); game.close();
+  expect(game.state.journal.entries.some(e => e.event.type === 'vote.settled')).toBe(false); game.close();
 });
 
 it('rejects malformed Slayer targets before recording any known or real use', async () => {

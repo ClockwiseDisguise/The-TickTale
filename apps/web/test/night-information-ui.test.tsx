@@ -5,7 +5,8 @@ import { ActionCard } from '../src/features/game/ActionCard';
 import { playerSnapshot, pairAction, targetAction } from './fixtures/snapshots';
 import { ReceivedNightInformation } from '../src/features/game/night/NightInformation';
 import type { BeginSelection } from '../src/features/game/StaticPanels';
-import type { NightAction } from '../src/features/game/model';
+import type { Command, NightAction } from '../src/features/game/model';
+import { gameInformationSchema, type GameInformation } from '@ticktale/core';
 
 afterEach(() => { cleanup(); sessionStorage.clear(); });
 const snapshot = playerSnapshot;
@@ -52,10 +53,11 @@ it('groups evil players separately from bluff roles in a single receipt', () => 
   expect(screen.queryByText('恶魔：玩家7；爪牙：玩家6。')).toBeNull();
 });
 
-it.each<{role:string;truth:Record<string,number|boolean>;value:number|boolean}>([{role:'Empath',truth:{count:0},value:0},{role:'Fortuneteller',truth:{yes:false},value:false}])('requires explicit confirmation of $role zero/false answers',({role,truth,value})=>{
- const item:NightAction={...targetAction(role),stage:'decision',decision:{...targetAction(role).decision!,type:'freeform',kind:'storyteller',reference:{truth}}};const send=vi.fn(()=>true);
+it.each<{role:string;truth:GameInformation;value:number|boolean}>([{role:'Empath',truth:{type:'evilNeighborCount',count:0},value:0},{role:'Fortuneteller',truth:{type:'demonAmongTwo',players:[{seat:2},{seat:3}],yes:false},value:false}])('requires explicit confirmation of $role zero/false answers',({role,truth,value})=>{
+ const item:NightAction={...targetAction(role),stage:'decision',decision:{...targetAction(role).decision!,type:'freeform',kind:'storyteller',reference:{truth}}};const send=vi.fn((_command:Command)=>true);
  render(<ActionCard action={item} snapshot={snapshot()} host begin={()=>{}} send={send} now={0}/>);
  const submit=screen.getByRole('button',{name:'发送信息'}) as HTMLButtonElement;expect(submit.disabled).toBe(true);expect(send).not.toHaveBeenCalled();
  if(typeof value==='number')fireEvent.change(screen.getByLabelText('告知数量'),{target:{value:'0'}});else fireEvent.click(screen.getByRole('button',{name:'否'}));
  fireEvent.click(submit);expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:truth});
+ expect(gameInformationSchema.parse(send.mock.calls[0]![0].answer)).toEqual(truth);
 });

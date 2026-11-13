@@ -1,14 +1,4 @@
-import type {
-  DeathEvent,
-  EffectId,
-  NightContext,
-  PluginState,
-  NightSchedulePlan,
-  NightScheduleView,
-  PluginContext,
-  RoleId,
-  SetupCandidateView,
-} from '@ticktale/core';
+import type { DeathEvent, EffectId, NightContext, PluginState, NightSchedulePlan, NightScheduleView, PluginContext, RoleId, SetupCandidateView, } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
 import { chef } from '../townsfolk/chef.js';
 import { empath } from '../townsfolk/empath.js';
@@ -23,26 +13,21 @@ import { soldier } from '../townsfolk/soldier.js';
 import { undertaker } from '../townsfolk/undertaker.js';
 import { virgin } from '../townsfolk/virgin.js';
 import { washerwoman } from '../townsfolk/washerwoman.js';
-
 /**
- * 说书人选定伪装后写下的日志类型。发牌阶段 `onSetup` 的返回值才是身份送达
- * 通道，这条日志只作说书人可见的行动记录（插件读不到宿主的认知快照）。
- */
-export const DRUNK_DISGUISE_LOG_TYPE = 'drunkDisguise';
-
+* 说书人选定伪装后写下的日志类型。发牌阶段 `onSetup` 的返回值才是身份送达
+* 通道，这条日志只作说书人可见的行动记录（插件读不到宿主的认知快照）。
+*/
 const DRUNK_DISGUISE_PROMPT = '酒鬼：选择他自以为是的镇民角色（优先不在场的镇民）';
-
 interface DrunkRecord {
   readonly disguise: RoleId;
   /** 首夜行动里才施加；发牌时玩家还没开始行动。 */
   effectId?: EffectId;
   simulatedState?: PluginState;
 }
-
 /**
- * 酒鬼能冒充的镇民。当前已落地的镇民都在这里；新增镇民时要同步补上，
- * 否则说书人无法把他当作「不在场镇民」的伪装。
- */
+* 酒鬼能冒充的镇民。当前已落地的镇民都在这里；新增镇民时要同步补上，
+* 否则说书人无法把他当作「不在场镇民」的伪装。
+*/
 const TOWNSFOLK = [
   washerwoman,
   librarian,
@@ -58,91 +43,95 @@ const TOWNSFOLK = [
   slayer,
   mayor,
 ] as const;
-
 /**
- * 酒鬼能冒充的镇民 id。大厅候选与发牌时复查共用同一份规则：优先不在场的
- * 已实现镇民；全都在场时退回全部。
- */
-export function drunkDisguiseCandidates(
-  view: Pick<SetupCandidateView, 'seats'>,
-): readonly RoleId[] {
+* 酒鬼能冒充的镇民 id。大厅候选与发牌时复查共用同一份规则：优先不在场的
+* 已实现镇民；全都在场时退回全部。
+*/
+export function drunkDisguiseCandidates(view: Pick<SetupCandidateView, 'seats'>): readonly RoleId[] {
   const inPlay = new Set(view.seats.map((seat) => seat.role));
   const notInPlay = TOWNSFOLK.filter((plugin) => !inPlay.has(plugin.id));
   const pool = notInPlay.length > 0 ? notInPlay : TOWNSFOLK;
   return pool.map((plugin) => plugin.id);
 }
-
 function drunkRecord(ctx: PluginContext): DrunkRecord | undefined {
   return ctx.state.drunk as DrunkRecord | undefined;
 }
-
 /** 伪装角色的插件；伪装 id 不在池里（理论上不该发生）时返回 undefined。 */
 function disguisePlugin(record: DrunkRecord | undefined) {
   return record
     ? TOWNSFOLK.find((plugin) => plugin.id === record.disguise)
     : undefined;
 }
-
 /** Role loss ends the effect and simulated memory, retaining the identity already learned. */
 async function releaseDrunk(ctx: PluginContext): Promise<void> {
   const previous = drunkRecord(ctx);
-  if (!previous || (!previous.effectId && !previous.simulatedState)) return;
+  if (!previous || (!previous.effectId && !previous.simulatedState))
+    return;
   await ctx.update(draft => {
     const record = draft.state.drunk as DrunkRecord;
-    if (record.effectId) draft.effects.end(record.effectId);
+    if (record.effectId)
+      draft.effects.end(record.effectId);
     delete record.effectId;
     delete record.simulatedState;
   });
 }
-
 /** Reacquiring Drunk rebinds the permanent effect at the next scheduled action. */
 async function ensureDrunkenness(ctx: PluginContext): Promise<void> {
   const record = drunkRecord(ctx);
-  if (!record) throw new Error('酒鬼在发牌阶段没有选定伪装');
+  if (!record)
+    throw new Error('酒鬼在发牌阶段没有选定伪装');
   const effect = record.effectId ? ctx.effects.get(record.effectId) : undefined;
-  if (effect && effect.state !== 'ended') return;
-  await ctx.update(draft => {
-    const current = draft.state.drunk as DrunkRecord;
-    current.effectId = draft.effects.create({ target: ctx.self.seat, kind: 'drunk', key: 'drunk-identity' });
+  if (effect && effect.state !== 'ended')
+    return;
+  return ctx.action.run('identityEffect', async () => {
+    await ctx.update(draft => {
+      const current = draft.state.drunk as DrunkRecord;
+      current.effectId = draft.effects.create({
+        target: ctx.self.seat, kind: 'drunk', key: 'drunk-identity'
+      });
+    });
+    ctx.action.resolve({
+      outcome: 'effective', targetSeat: ctx.self.seat
+    });
   });
 }
-
 function scheduleDisguise(view: NightScheduleView): readonly NightSchedulePlan[] {
   const record = view.state.drunk as DrunkRecord | undefined;
   if (!record) {
     throw new Error('酒鬼在发牌阶段没有选定伪装');
   }
-
   const disguise = disguisePlugin(record);
-  if (!disguise) return [];
-
+  if (!disguise)
+    return [];
   const firstNight = view.nightNumber === 1;
   const action = firstNight ? disguise.hooks.onFirstNight : disguise.hooks.onNight;
   const order = firstNight ? disguise.firstNightOrder : disguise.order;
   const instanceId = view.ability.instanceId;
-
-  return [{ order: order ?? 0, action: async ctx => {
-    const current = drunkRecord(ctx);
-    if (!current || ctx.self.role !== 'drunk' || !ctx.self.alive || ctx.ability.instanceId !== instanceId) return;
-    await ensureDrunkenness(ctx);
-    if (!action || ctx.self.role !== 'drunk' || !ctx.self.alive || ctx.ability.instanceId !== instanceId) return;
-    const simulated = ctx.simulate(current.disguise, ['drunk', 'simulatedState']);
-    await action(Object.assign(simulated, { nightNumber: ctx.nightNumber }) as NightContext);
-  } }];
+  return [{
+      order: order ?? 0, action: async (ctx) => {
+        const current = drunkRecord(ctx);
+        if (!current || ctx.self.role !== 'drunk' || !ctx.self.alive || ctx.ability.instanceId !== instanceId)
+          return;
+        await ensureDrunkenness(ctx);
+        if (!action || ctx.self.role !== 'drunk' || !ctx.self.alive || ctx.ability.instanceId !== instanceId)
+          return;
+        const simulated = ctx.simulate(current.disguise, ['drunk', 'simulatedState']);
+        await action(Object.assign(simulated, {
+          nightNumber: ctx.nightNumber
+        }) as NightContext);
+      }
+    }];
 }
-
-
 async function disguisedDeath(ctx: PluginContext, event: DeathEvent): Promise<void> {
   const record = drunkRecord(ctx);
-  if (record) await disguisePlugin(record)?.hooks.onDeath?.(ctx.simulate(record.disguise, ['drunk', 'simulatedState']), event);
+  if (record)
+    await disguisePlugin(record)?.hooks.onDeath?.(ctx.simulate(record.disguise, ['drunk', 'simulatedState']), event);
 }
-
 async function disguisedOtherDeath(ctx: PluginContext, event: DeathEvent): Promise<void> {
   const record = drunkRecord(ctx);
-  if (record) await disguisePlugin(record)?.hooks.onOtherDeath?.(ctx.simulate(record.disguise, ['drunk', 'simulatedState']), event);
+  if (record)
+    await disguisePlugin(record)?.hooks.onOtherDeath?.(ctx.simulate(record.disguise, ['drunk', 'simulatedState']), event);
 }
-
-
 export const drunk = defineCharacter('drunk', '酒鬼', {
   team: 'outsider',
   firstNightOrder: 0,
@@ -161,60 +150,71 @@ export const drunk = defineCharacter('drunk', '酒鬼', {
       // 一局只选一次；重放/重复发牌沿用同一个伪装。
       const existing = drunkRecord(ctx);
       if (existing) {
-        return { role: existing.disguise, alignment: ctx.self.alignment };
+        return {
+          role: existing.disguise, alignment: ctx.self.alignment
+        };
       }
-
-      const seats: { seat: number; role: RoleId }[] = [];
-      for (const player of ctx.players) {
-        seats.push({ seat: player.seat, role: player.role });
-      }
-      const candidates = drunkDisguiseCandidates({ seats });
-      const preset = ctx.setup.choices.disguise;
-      if (preset !== undefined && !candidates.includes(preset)) {
-        throw new Error(`酒鬼的预选伪装 ${preset} 不在当前候选镇民之中`);
-      }
-
-      let disguise = preset;
-      if (disguise === undefined) {
-        const pool = candidates.map(
-          (id) => TOWNSFOLK.find((plugin) => plugin.id === id)!,
-        );
-        const chosen = await ctx.storyteller.decide({
-          type: 'chooseRole',
-          prompt: DRUNK_DISGUISE_PROMPT,
-          candidates: pool.map((plugin) => ({
-            id: plugin.id,
-            name: characterName(plugin.id) ?? plugin.id,
-            team: plugin.team,
-          })),
-        });
-        if (!candidates.includes(chosen.id)) {
-          throw new Error(`酒鬼的伪装 ${chosen.id} 不在候选镇民之中`);
+      return ctx.action.run('setup', async () => {
+        const seats: {
+          seat: number;
+          role: RoleId;
+        }[] = [];
+        for (const player of ctx.players) {
+          seats.push({
+            seat: player.seat, role: player.role
+          });
         }
-        disguise = chosen.id;
-      }
-
-      await ctx.update(draft => { draft.state.drunk = { disguise } satisfies DrunkRecord; });
-      await ctx.log(
-        { type: DRUNK_DISGUISE_LOG_TYPE, role: disguise },
-        'storyteller',
-      );
-      return { role: disguise, alignment: ctx.self.alignment };
+        const candidates = drunkDisguiseCandidates({
+          seats
+        });
+        const preset = ctx.setup.choices.disguise;
+        if (preset !== undefined && !candidates.includes(preset)) {
+          throw new Error(`酒鬼的预选伪装 ${preset} 不在当前候选镇民之中`);
+        }
+        let disguise = preset;
+        if (disguise === undefined) {
+          const pool = candidates.map((id) => TOWNSFOLK.find((plugin) => plugin.id === id)!);
+          const chosen = await ctx.storyteller.decide({
+            type: 'chooseRole',
+            prompt: DRUNK_DISGUISE_PROMPT,
+            candidates: pool.map((plugin) => ({
+              id: plugin.id,
+              name: characterName(plugin.id) ?? plugin.id,
+              team: plugin.team,
+            })),
+          });
+          if (!candidates.includes(chosen.id)) {
+            throw new Error(`酒鬼的伪装 ${chosen.id} 不在候选镇民之中`);
+          }
+          disguise = chosen.id;
+        }
+        await ctx.update(draft => {
+          draft.state.drunk = {
+            disguise
+          } satisfies DrunkRecord;
+        });
+        ctx.action.rule({
+          type: 'setup.applied', rule: 'disguise', selectedRole: disguise
+        });
+        ctx.action.resolve({
+          outcome: 'effective'
+        });
+        return {
+          role: disguise, alignment: ctx.self.alignment
+        };
+      });
     },
-
     onNightSchedule: scheduleDisguise,
-
     onDeath: disguisedDeath,
-
     onOtherDeath: disguisedOtherDeath,
-
     onFirstNight: ensureDrunkenness,
-
     onAbilityLost: async (ctx, event) => {
       // 死亡不解除醉酒：酒鬼永远醉，换掉角色才不再是酒鬼。
       const record = drunkRecord(ctx);
-      if (record) await disguisePlugin(record)?.hooks.onAbilityLost?.(ctx.simulate(record.disguise, ['drunk', 'simulatedState']), event);
-      if (event.reason === 'roleChange') await releaseDrunk(ctx);
+      if (record)
+        await disguisePlugin(record)?.hooks.onAbilityLost?.(ctx.simulate(record.disguise, ['drunk', 'simulatedState']), event);
+      if (event.reason === 'roleChange')
+        await releaseDrunk(ctx);
     },
   },
 });

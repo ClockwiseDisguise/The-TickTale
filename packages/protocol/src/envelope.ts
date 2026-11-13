@@ -12,7 +12,7 @@ import {
 } from './dto/friend.js';
 import { identifierSchema, sequenceSchema } from './schemas/common.js';
 import { PROTOCOL_VERSION } from './version.js';
-import { acceptedSchema, logViewSchema, requestPayloadSchemas, snapshotSchema } from './dto/game.js';
+import { acceptedSchema, journalPageSchema, requestPayloadSchemas, snapshotSchema } from './dto/game.js';
 
 const base = { version: z.literal(PROTOCOL_VERSION) };
 const request = { ...base, kind: z.literal('request'), requestId: identifierSchema };
@@ -55,7 +55,7 @@ export const clientRequestSchema = z.discriminatedUnion('type', [
   roomCommand('room.setRoleChoice', preparationRequestSchemas['room.setRoleChoice']),
   roomCommand('room.randomizeRoles', preparationRequestSchemas['room.randomizeRoles']),
   roomCommand('session.get', requestPayloadSchemas['session.get']),
-  roomCommand('session.log', requestPayloadSchemas['session.log']),
+  roomCommand('session.journal', requestPayloadSchemas['session.journal']),
   roomCommand('storyteller.control', requestPayloadSchemas['storyteller.control']),
   roomCommand('game.start', requestPayloadSchemas['game.start']),
   roomCommand('game.command', requestPayloadSchemas['game.command']),
@@ -70,7 +70,7 @@ export const clientMessageSchema = z.union([clientRequestSchema, ackSchema]);
 
 /** requestId 关联请求；具体请求与结果的对应关系由宿主路由保持。 */
 export const serverResponseSchema = z.discriminatedUnion('ok', [
-  z.strictObject({ ...base, kind: z.literal('response'), requestId: identifierSchema, ok: z.literal(true), result: z.union([roomViewSchema, activeRoomResponseSchema, listRoomsResponseSchema, snapshotSchema, logViewSchema, configurationSchema, setupSchema, acceptedSchema]) }),
+  z.strictObject({ ...base, kind: z.literal('response'), requestId: identifierSchema, ok: z.literal(true), result: z.union([roomViewSchema, activeRoomResponseSchema, listRoomsResponseSchema, snapshotSchema, journalPageSchema, configurationSchema, setupSchema, acceptedSchema]) }),
   z.strictObject({ ...base, kind: z.literal('response'), requestId: identifierSchema, ok: z.literal(false), error: apiErrorSchema }),
 ]);
 

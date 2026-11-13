@@ -1,10 +1,10 @@
 import { nominateForTest, nominateInRoomForTest } from '../../../packages/room/test/day-test-helpers.js';
 import { expect, it } from 'vitest';
 import type { AccountId, RoleId, RoomId } from '@ticktale/core';
-import { LOG_PAGE_SIZE } from '@ticktale/protocol';
+import { JOURNAL_PAGE_SIZE } from '@ticktale/protocol';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager } from '@ticktale/room';
 import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher, TEST_SCRIPT } from '../../../packages/room/test/test-kit.js';
-import { mapGameSnapshot, mapLogView } from '../src/view-mapper.js';
+import { mapGameSnapshot, mapJournalPage } from '../src/view-mapper.js';
 import { createGameSession } from '@ticktale/room';
 import type { GameId } from '@ticktale/core';
 import { butler, ravenkeeper } from '@ticktale/characters';
@@ -50,15 +50,15 @@ it('projects real Ravenkeeper night receipts without leaking nested unannounced 
   expect(session.pending[0]!.ownerSeat).toBe(1);
   session.answer(session.pending[0]!.id,[3]);
   await expect.poll(()=>session.pending[0]?.kind).toBe('storyteller');
-  session.answer(session.pending[0]!.id,{type:'playerRole',player:{seat:3,alive:false},role:'investigator'},true);
+  session.answer(session.pending[0]!.id,{type:'playerRole',player:{seat:3},role:'investigator'},true);
   await expect.poll(()=>session.pending[0]?.ownerSeat).toBe(5);
   const player = mapGameSnapshot(session.snapshot({kind:'player',seat:1}))!;
-  const log = mapLogView(session.logView({kind:'player',seat:1},{afterOffset:0,limit:100}));
+  const log = mapJournalPage(session.journalPage({kind:'player',seat:1},{afterOffset:0,epoch:'initial',limit:100}));
   expect(player.players[0]!.alive).toBe(true); expect(player.players[2]!.alive).toBe(true);
-  expect(log.entries.find(entry=>entry.type==='learn')).toMatchObject({sourceRoleId:'ravenkeeper',recipientSeat:1,data:{type:'playerRole',player:{seat:3},role:'investigator'}});
-  expect(JSON.stringify(log.entries.filter(entry=>entry.type==='learn'))).not.toContain('alive');
-  const truth = mapLogView(session.logView({kind:'storyteller'},{afterOffset:0,limit:100}));
-  expect(truth.entries.find(entry=>entry.type==='learn')!.data).toMatchObject({player:{seat:3,alive:false}});
+  expect(log.entries.find(entry=>entry.event.type==='information.received' && entry.event.channel==='ability')).toMatchObject({event:{displayRole:'ravenkeeper',recipientSeat:1,actualMessage:{type:'playerRole',player:{seat:3},role:'investigator'}}});
+  expect(JSON.stringify(log.entries.filter(entry=>entry.event.type==='information.received' && entry.event.channel==='ability'))).not.toContain('alive');
+  const truth = mapJournalPage(session.journalPage({kind:'storyteller'},{afterOffset:0,epoch:'initial',limit:100}));
+  expect(truth.entries.find(entry=>entry.event.type==='information.received' && entry.event.channel==='ability')!.event).toMatchObject({actualMessage:{player:{seat:3}}});
   expect(mapGameSnapshot(session.snapshot({kind:'player',seat:2}))!.actions).toEqual([]);
   session.answer(session.pending[0]!.id,[2]);await night;session.close();
 });
@@ -105,11 +105,12 @@ it('projects a real negative vote settlement to storyteller and player snapshots
       expect(committed.view?.dayState.nominations).toEqual([{ nominator: 1, nominee: 2, votes: -1, result: 'rejected' }]);
       const projected = mapGameSnapshot(committed)!;
       expect(projected.nominations).toEqual([{ nominator: 1, nominee: 2, votes: -1, result: 'rejected' }]);
-      expect(projected.logHead).toBeGreaterThan(0);
-      // 快照不再携带日志；条目通过 session.log 的送达顺序分页拉取。
+      expect(projected.journalHead).toBeGreaterThan(0);
+      // 快照不再携带日志；条目通过 session.journal 的送达顺序分页拉取。
       expect(projected).not.toHaveProperty('log');
-      const log = mapLogView(await manager.getGameLog(room.id, actor, 0, LOG_PAGE_SIZE));
-      expect(log.entries).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'voteResult', data: expect.objectContaining({ votes: -1, result: 'rejected' }) })]));
+      expect(projected).not.toHaveProperty('journal');
+      const log = mapJournalPage(await manager.getGameJournal(room.id, actor, 0, projected.journalEpoch, JOURNAL_PAGE_SIZE));
+      expect(log.entries).toEqual(expect.arrayContaining([expect.objectContaining({ event: expect.objectContaining({ type: 'vote.settled', votes: -1, result: 'rejected' }) })]));
     }
   } finally { manager.dispose(); }
 });

@@ -38,7 +38,7 @@ describe('trusted character impairment boundary', () => {
     const h = harness({ async onFirstNight(ctx) {
       const target = await ctx.choose.player({ prompt: 'pick', candidates: ctx.players.filter(player => player.seat !== ctx.self.seat) });
       observations.push(ctx.self.status, ctx.players[0]!.status, { seat: ctx.self.seat, role: ctx.self.role, team: ctx.self.team, alignment: ctx.self.alignment });
-      await ctx.learn({ type: 'explicit-result', poisoned: ctx.self.status.poisoned });
+      await ctx.inform({ type: 'evilNeighborCount', count: ctx.self.status.poisoned ? 1 : 0 });
       observations.push(await ctx.kill(target));
     } }, [[2]]);
     await runNight(h.state, { registry: h.registry, buildContext: request => h.factory.buildNightContext(request) });
@@ -49,7 +49,7 @@ describe('trusted character impairment boundary', () => {
     ]);
     expect(observations[3]).toMatchObject({ actuallyDied: [{ seat: 2, alive: false }] });
     expect(h.players[1]!.alive).toBe(false);
-    expect(h.state.log.entries.find(entry => entry.type === 'learn')?.data).toEqual({ type: 'explicit-result', poisoned: true });
+    expect(h.state.journal.entries.find(entry => entry.event.type === 'information.received')?.event).toMatchObject({actualMessage:{ type: 'evilNeighborCount', count: 1 }});
   });
 
   it('lets a character consume impaired choices and explicitly suppress its effect', async () => {

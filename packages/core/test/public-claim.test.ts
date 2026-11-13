@@ -36,17 +36,7 @@ describe('public claim', () => {
     expect(received).toEqual([
       { type: 'publicClaim', player: { seat: 1, alive: true }, claim },
     ]);
-    expect(state.log.entries).toEqual([
-      {
-        seq: 1,
-        day: 2,
-        phase: 'day',
-        visibility: { scope: 'public' },
-        source: { actor: 'engine' },
-        type: 'publicClaim',
-        data: { seat: 1, claim },
-      },
-    ]);
+    expect(state.journal.entries).toMatchObject([{seq:1,day:2,phase:'day',audience:{kind:'public'},event:{type:'public.claim',seat:1,claim:{type:'roleGuess',guesses:[{target:{seat:2},role:'imp'}]}}}]);
   });
 
   it('does not check whether the claim matches the real role: the public record is deliberately uniform', async () => {
@@ -68,9 +58,8 @@ describe('public claim', () => {
     expect(received).toEqual([
       { type: 'publicClaim', player: { seat: 1, alive: true }, claim },
     ]);
-    expect(state.log.entries[0]).toMatchObject({
-      type: 'publicClaim',
-      data: { seat: 1, claim },
+    expect(state.journal.entries[0]).toMatchObject({
+      event:{type: 'public.claim',seat: 1, claim},
     });
   });
 
@@ -88,7 +77,7 @@ describe('public claim', () => {
     await expect(
       submitPublicClaim(state, { player: 9, claim }, { bus: kit.bus }),
     ).rejects.toThrow('no player occupies seat 9');
-    expect(state.log.entries).toEqual([]);
+    expect(state.journal.entries).toEqual([]);
   });
 
   it('rejects a role guess aimed at a seat that does not exist', async () => {
@@ -108,6 +97,6 @@ describe('public claim', () => {
         { bus: kit.bus },
       ),
     ).rejects.toThrow('no player occupies seat 9');
-    expect(state.log.entries).toEqual([]);
+    expect(state.journal.entries).toEqual([]);
   });
 });

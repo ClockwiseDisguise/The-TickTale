@@ -58,9 +58,6 @@ function deathHarness(state: GameState, plugins: readonly CharacterPlugin[]): De
       choose: {} as ChooseContext,
       night: {} as NightControl,
       setup: { choices: {} },
-      tell: async () => {},
-      learn: async () => {},
-      log: async () => {},
       kill: async (target, options) =>
         resolver.submit({
           target,
@@ -94,17 +91,7 @@ describe('death resolver', () => {
     // 一次死亡获得一张一次性死人票（Architecture.md §5）。
     expect(state.players[0]!.votes).toBe(1);
     // Logging.md §2.3：落实死亡即追加一条说书人条目（带机制 tags）。
-    expect(state.log.entries).toEqual([
-      {
-        seq: 1,
-        day: 0,
-        phase: 'night',
-        visibility: { scope: 'storyteller' },
-        source: { actor: 'engine' },
-        type: 'death',
-        data: { seat: 1, tags: ['demon-ability'], sourceSeat: null },
-      },
-    ]);
+    expect(state.journal.entries).toMatchObject([{seq:1,day:0,phase:'night',audience:{kind:'truth'},event:{type:'life.changed',seat:1,alive:false}},{seq:2,audience:{kind:'truth'},event:{type:'death.resolved',seat:1,outcome:'killed',tags:['demon-ability'],sourceSeat:null}}]);
   });
 
   it('lets the target’s own passive block the death', async () => {
@@ -620,22 +607,21 @@ describe('death resolver', () => {
     ]);
     const { resolver } = deathHarness(state, [soldier, b]);
 
-    // 被阻止的意图不落实死亡，也不落条目。
+    // 被阻止的意图记录真实裁定，但不改变生死。
     await resolver.submit(intent(2, ['demon-ability']));
-    expect(state.log.entries).toEqual([]);
-
-    // 连锁逐条：主意图与连锁死亡按时间序各一条，tags 取各自意图的。
+    expect(state.journal.entries.map(e=>e.event)).toEqual([{type:'death.resolved',seat:2,outcome:'prevented',tags:['demon-ability'],sourceSeat:null,preventedBy:[{seat:2,role:'soldier'}]}]);
     await resolver.submit(intent(1));
-
-    expect(state.log.entries.map((entry) => [entry.seq, entry.type, entry.data])).toEqual([
-      [1, 'death', { seat: 1, tags: [], sourceSeat: null }],
-      [2, 'death', { seat: 4, tags: ['pierce'], sourceSeat: 3 }],
+    expect(state.journal.entries.map(e=>e.event)).toEqual([
+      {type:'death.resolved',seat:2,outcome:'prevented',tags:['demon-ability'],sourceSeat:null,preventedBy:[{seat:2,role:'soldier'}]},
+      {type:'life.changed',seat:1,alive:false},
+      {type:'life.changed',seat:4,alive:false},
+      {type:'death.resolved',seat:4,outcome:'killed',tags:['pierce'],sourceSeat:3},
+      {type:'death.resolved',seat:1,outcome:'killed',tags:[],sourceSeat:null},
     ]);
     expect(
-      state.log.entries.every(
+      state.journal.entries.every(
         (entry) =>
-          entry.visibility.scope === 'storyteller' &&
-          entry.source.actor === 'engine' &&
+          entry.audience.kind === 'truth' &&
           entry.day === 0 &&
           entry.phase === 'night',
       ),

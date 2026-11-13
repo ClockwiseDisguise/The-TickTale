@@ -3,10 +3,10 @@ import { createPasswordHasher } from '@ticktale/accounts';
 import { createOfficialRegistry } from '@ticktale/characters';
 import { publicError, type AccountEvent, type Application, type OperationFailure } from '@ticktale/communication';
 import type { AccountId, CharacterRegistry, DecisionGateway, DecisionId, GameId, RandomSource, RoleId, RoomId, Storyteller } from '@ticktale/core';
-import { accountProfileSchema, activeRoomResponseSchema, LOG_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type SnapshotDto } from '@ticktale/protocol';
+import { accountProfileSchema, activeRoomResponseSchema, JOURNAL_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type SnapshotDto } from '@ticktale/protocol';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type RoomGameCommand, type RoomView } from '@ticktale/room';
 import { readCookie } from './http/cookies.js';
-import { mapGameSnapshot, mapLogView } from './view-mapper.js';
+import { mapGameSnapshot, mapJournalPage } from './view-mapper.js';
 import { roleCatalogue } from './roles.js';
 import { createRandomSource } from './random.js';
 import { createStorytellerBridge } from './application/services/storyteller-bridge.js';
@@ -92,7 +92,7 @@ export function createApplication(services: AccountServices, cookieName: string,
       let result: RoomView;
       switch (request.type) {
         case 'session.get': return application.snapshot(actor, request.payload.roomId);
-        case 'session.log': return mapLogView(await manager.getGameLog(id, aid, request.payload.afterOffset, LOG_PAGE_SIZE));
+        case 'session.journal': return mapJournalPage(await manager.getGameJournal(id, aid, request.payload.afterOffset, request.payload.epoch, JOURNAL_PAGE_SIZE));
         case 'room.list': return manager.list(aid, request.payload);
         case 'room.mine': return activeRoomResponseSchema.parse({ activeRoom: await manager.active(aid) });
         case 'room.get': return roomViewSchema.parse(await manager.get(id, aid));

@@ -27,7 +27,7 @@ it('gives a fake/dead declaration the same private confirmation and public cerem
   game.answer(game.pending[0]!.id, { confirmed: true }, true);
   await pending;
   await game.dispatch(claim, actor);
-  expect(game.state.log.entries.filter(e => e.type === 'publicClaim')).toHaveLength(1);
+  expect(game.state.journal.entries.filter(e => e.event.type === 'public.claim')).toHaveLength(1);
   expect(game.snapshot({ kind: 'player', seat: 2 }).declarationResult).toMatchObject({ text: '没有发生任何事' });
   expect(game.snapshot({ kind: 'storyteller' }).actions).toEqual([]);
   game.close();
@@ -52,7 +52,7 @@ it('interrupts the original voting owner and resumes its cursor, deadline and ba
   for (let i = 0; i < 5; i++) game.advanceVote(before.id);
   await ballot;
   expect(game.state.dayState.nominations[0]!.votes).toBe(1);
-  expect(game.state.log.entries.filter(e => e.type === 'vote')).toHaveLength(1);
+  expect(game.state.journal.entries.filter(e => e.event.type === 'vote.cast' && e.event.inFavor)).toHaveLength(1);
   game.close();
 });
 

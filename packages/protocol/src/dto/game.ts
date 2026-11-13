@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { journalEntrySchema, MAX_JOURNAL_ENTRY_BYTES } from '@ticktale/core';
 import { nominationRecordSchema, publicClaimCommandSchema } from './game-shared.js';
 import { accountProfileSchema } from './account.js';
 import { roomViewSchema, seatSchema } from './room.js';
 import { setupSchema, configurationSchema, startConfigurationSchema } from './preparation.js';
-import { identifierSchema, roomCodeSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
+import { identifierSchema, roomCodeSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 
 export const roleSchema = z.strictObject({
   id: identifierSchema, name: z.string().min(1).max(40), enabled: z.boolean(),
@@ -61,21 +62,16 @@ export const playerSchema = z.strictObject({
   alignment: z.enum(['good', 'evil']).optional(), drunk: z.boolean().optional(), poisoned: z.boolean().optional(),
   deadVoteAvailable: z.boolean().optional(),
 });
-export const logSchema = z.strictObject({
-  seq: sequenceSchema, day: z.number().int().nonnegative(), phase: z.enum(['day', 'night']),
-  type: z.string().max(80), data: z.record(z.string(), z.json()),
-  sourceSeat: seatSchema.optional(),
-  recipientSeat: seatSchema.optional(),
-  // Immutable recipient-authorized source label captured at delivery.
-  sourceRoleId: identifierSchema.optional(),
-});
-/** 服务端固定页大小；客户端只能通过 `afterOffset` 翻页，不能指定页大小。 */
-export const LOG_PAGE_SIZE = 500;
-/** 一页日志。`head` 是已送达总条数；页内 seq 只保证唯一，可能不递增。 */
-export const logViewSchema = z.strictObject({
-  entries: z.array(logSchema).max(LOG_PAGE_SIZE), head: z.number().int().nonnegative(), hasMore: z.boolean(),
-}).refine(view => view.head >= view.entries.length, 'log page exceeds its head')
-  .refine(view => new Set(view.entries.map(entry => entry.seq)).size === view.entries.length, 'duplicate log sequence');
+export const JOURNAL_PAGE_SIZE = 500;
+export const JOURNAL_PAGE_BYTES = MAX_JOURNAL_ENTRY_BYTES * 4;
+export const journalEpochSchema = z.string().min(1).max(200);
+export const journalPageSchema = z.strictObject({
+  entries: z.array(journalEntrySchema).max(JOURNAL_PAGE_SIZE),
+  head: z.number().int().nonnegative(), epoch: journalEpochSchema, hasMore: z.boolean(),
+}).refine(page => page.head >= page.entries.length, 'journal page exceeds its head')
+  .refine(page => new Set(page.entries.map(entry => entry.id)).size === page.entries.length
+    && new Set(page.entries.map(entry => entry.seq)).size === page.entries.length, 'duplicate journal entry or sequence')
+  .refine(page => new TextEncoder().encode(JSON.stringify(page)).byteLength <= JOURNAL_PAGE_BYTES, 'journal page exceeds byte budget');
 export const votingSchema = z.strictObject({
   threshold: z.number().int().nonnegative().optional(),
   id: z.string().max(200), nominator: seatSchema, nominee: seatSchema,
@@ -111,7 +107,7 @@ export const gameSchema = z.strictObject({
   self: z.strictObject({ completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().min(0).max(1).optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
   butlerVote: z.strictObject({ master: seatSchema.nullable(), unlocked: z.boolean() }).optional(),
   actions: z.array(roleActionSchema).default([]),
-  logHead: z.number().int().nonnegative(), decisions: z.array(decisionSchema).max(30), voting: votingSchema.nullable(),
+  journalHead: z.number().int().nonnegative(), journalEpoch: journalEpochSchema, decisions: z.array(decisionSchema).max(30), voting: votingSchema.nullable(),
   nominations: z.array(nominationRecordSchema).max(20),
   pendingExecution: seatSchema.nullable(), executionResolved: z.boolean(),
   verdict: z.strictObject({ winner: z.enum(['good', 'evil']), reason: visibleTextSchema(128) }).nullable(),
@@ -159,7 +155,7 @@ export const requestPayloadSchemas = {
   'grimoire.wait': z.strictObject({ roomId: roomCodeSchema, grantId: identifierSchema }),
   'storyteller.control': z.strictObject({ roomId: roomCodeSchema, mode: z.enum(['human', 'automated']) }),
   'session.get': z.strictObject({ roomId: roomCodeSchema }),
-  'session.log': z.strictObject({ roomId: roomCodeSchema, afterOffset: z.number().int().nonnegative() }),
+  'session.journal': z.strictObject({ roomId: roomCodeSchema, afterOffset: z.number().int().nonnegative(), epoch: journalEpochSchema }),
   'game.start': z.strictObject({ roomId: roomCodeSchema, configuration: startConfigurationSchema.optional() }),
   'game.command': z.strictObject({ roomId: roomCodeSchema, command: gameActionSchema }),
   'decision.answer': z.strictObject({ roomId: roomCodeSchema, decisionId: z.string().min(1).max(200), answer: z.json() }),
@@ -172,8 +168,7 @@ export const authStateSchema = z.strictObject({ profile: accountProfileSchema })
 export type RoleDto = z.infer<typeof roleSchema>;
 export type DecisionDto = z.infer<typeof decisionSchema>;
 export type PlayerDto = z.infer<typeof playerSchema>;
-export type LogDto = z.infer<typeof logSchema>;
-export type LogViewDto = z.infer<typeof logViewSchema>;
+export type JournalPageDto = z.infer<typeof journalPageSchema>;
 export type VotingDto = z.infer<typeof votingSchema>;
 export type GameDto = z.infer<typeof gameSchema>;
 export type SnapshotDto = z.infer<typeof snapshotSchema>;

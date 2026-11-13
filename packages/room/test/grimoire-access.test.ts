@@ -124,7 +124,7 @@ describe('temporary Spy authorization',()=>{
    game.grimoireOperation('finish',ready.id!,{kind:'player',seat:1},owner); await night;
    expect(game.snapshot({kind:'player',seat:1},owner).grimoire).toBeUndefined();
    expect(()=>game.grimoireOperation('open',ready.id!,{kind:'player',seat:1},owner)).toThrow();
-   expect(game.state.log.entries.filter(e=>e.type==='learn' && e.data.type==='grimoire')).toEqual([]);
+   expect(game.state.journal.entries.filter(e=>JSON.stringify(e).includes('\"players\"'))).toEqual([]);
   } finally { game.close(); }
  });
 });
@@ -142,7 +142,7 @@ it.each([false,true])('retains only owner completion through reconnect and clear
  expect(game.snapshot({kind:'player',seat:1},owner).grimoire).toBeUndefined();
  expect(game.snapshot({kind:'player',seat:1},'replacement' as AccountId).grimoireCompleted).toBeUndefined();
  expect(game.snapshot({kind:'storyteller'}).grimoireCompleted).toBeUndefined();
- expect(game.state.log.entries.filter(e=>e.type==='grimoireDisplay').map(e=>e.data.event)).toEqual(['authorized','opened','collapsed','ended']);
+ expect(game.state.journal.entries.filter(e=>e.event.type==='grimoire.display').map(e=>e.event.type==='grimoire.display' ? e.event.state : '')).toEqual(['authorized','opened','collapsed','ended']);
  game.state.dayNumber++;expect(game.snapshot({kind:'player',seat:1},owner).grimoireCompleted).toBeUndefined();
  } finally {game.close();}
 });

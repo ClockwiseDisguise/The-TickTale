@@ -1,3 +1,4 @@
+import {recordGameEvent} from '../journal/index.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
@@ -29,6 +30,7 @@ export interface RoleChangeDeps {
 }
 
 export interface RoleChangeOptions {
+  readonly getActionId?: () => string | undefined;
   /**
    * 新角色写进 `Player.role` 之后回调。夜晚里宿主把它接到
    * `NightScheduler.rescheduleAfterRoleChange`：旧角色那条待跑的动作此时
@@ -80,6 +82,8 @@ export async function changePlayerRole(
   }
 
   player.role = nextRole;
+  const actionId = options.getActionId?.();
+      recordGameEvent(state,{...(actionId ? {actionId} : {}),audience:{kind:'truth'},event:{type:'identity.changed',seat,before:previousRole,after:nextRole}});
   advanceAbilityInstance(player);
   options.onRoleChanged?.(player.seat, previousRole, nextRole);
 }

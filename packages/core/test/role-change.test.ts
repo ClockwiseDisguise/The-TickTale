@@ -48,9 +48,6 @@ function contextBuilder(state: GameState): {
         suppressWake: () => {},
         awaken: () => {},
       },
-      tell: async () => {},
-      learn: async () => {},
-      log: async () => {},
       kill: async () => {
         throw new Error('kill is not wired in this fixture');
       },

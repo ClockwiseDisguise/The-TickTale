@@ -11,8 +11,9 @@ import type { DecisionId } from '../domain/ids.js';
 import type { Player } from '../domain/player.js';
 import type { Role, RoleId } from '../domain/role.js';
 import { statusOf } from '../domain/status.js';
-import { appendLogEntry } from '../log/game-log.js';
-import type { LogVisibility } from '../log/log-entry.js';
+import { recordGameEvent } from '../journal/index.js';
+import {gameInformationSchema, journalEventSchema} from '../journal/index.js';
+import type { GameInformation, JournalEvent } from '../journal/index.js';
 import type { NightContext } from '../night/night-context.js';
 import type { NightControl } from '../night/night-control.js';
 import type { NightContextRequest } from '../night/night-pipeline.js';
@@ -33,10 +34,8 @@ import type {
   ChoosePlayersOptions,
   ChooseRoleOptions,
   KillOptions,
-  LearnQuery,
+  ActionContext,
   PluginContext,
-  PluginLogPayload,
-  PluginLogScope,
   SelfPlayerRef,
 } from '../plugin/plugin-context.js';
 import { readonlySnapshot, type PluginState } from '../plugin/plugin-state.js';
@@ -142,6 +141,8 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
   const { state, registry, gateway, random, deathResolver, pluginStates, onRoleChanged } = deps;
 
   let decisionSeq = 0;
+  let actionSeq = state.journal.entries.length;
+  let activeAction: {id:string;key:string} | undefined;
   const nextDecisionId = (): DecisionId => `${state.gameId}:d${++decisionSeq}` as DecisionId;
 
   function effectImmune(intent: EffectIntent): boolean {
@@ -156,6 +157,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     return false;
   }
 
+  const getActionId = () => activeAction?.id;
   const effects = createEffectRuntime(state, async event => {
     for (const observer of [...state.players].sort((a, b) => a.seat - b.seat)) {
       const hook = registry.get(observer.role)?.hooks.onStatusChanged;
@@ -167,12 +169,13 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         after: Object.freeze(statusOf(target)),
       }));
     }
-  }, {
+  }, getActionId, {
     tagsFor: source => registry.get(source.role)?.team === 'demon' ? ['demon-ability'] : [],
     immune: effectImmune,
   });
   const statusResolver = createStatusRegistrationResolver(state, {
     registry,
+    getActionId,
     buildContext: (player) => buildContext(player),
   });
 
@@ -207,7 +210,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       { registry, buildContext: (player) => buildContext(player) },
       target.seat,
       nextRole,
-      { onRoleChanged },
+      { onRoleChanged, getActionId },
     );
   }
 
@@ -261,8 +264,18 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
 
     function decideFor<TResult>(question: FreeformQuestion<TResult>): Promise<TResult>;
     function decideFor<TQuestion extends StorytellerQuestion>(question: TQuestion): Promise<StorytellerAnswer<TQuestion>>;
-    function decideFor(question: StorytellerQuestion): Promise<unknown> {
-      return decide({ ...question, actorSeat: self.seat, roleId: ability.role });
+    async function decideFor(question: StorytellerQuestion): Promise<unknown> {
+      const answer = await decide({ ...question, actorSeat: self.seat, roleId: ability.role });
+      // Prepared Spy rows are capability data, never durable facts. Confirmations carry no payload.
+      if (question.type === 'freeform' && question.form?.type === 'grimoire') return answer;
+      const recorded = question.type === 'freeform' && question.form?.type === 'confirmation' ? true : question.type === 'choosePlayer'
+        ? (answer as readonly PlayerRef[]).map(player => player.seat)
+        : question.type === 'chooseRole' ? (answer as Role).id : answer;
+      emitTruth(journalEventSchema.parse({
+        type: 'ruling.made', abilityKey: activeAction?.key ?? 'decision',
+        role: ability.role, rule: question.type, answer: recorded,
+      }));
+      return answer;
     }
     const storyteller: Storyteller = {
       decide: decideFor,
@@ -272,6 +285,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
 
     const identityResolver = createIdentityRegistrationResolver(state, {
       registry,
+      getActionId,
       buildContext: (target) => buildContext(target),
       cacheRevision: () => effects.revision,
     });
@@ -283,8 +297,84 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         findCandidates(state, filter, self.seat, identityResolver),
     };
 
-    const choose = createChooseContext({ ...self, role: ability.role }, gateway, nextDecisionId);
+    const emitTruth = (event: JournalEvent) => recordGameEvent(state, {
+      audience: {kind: 'truth'},
+      actorSeat: self.seat,
+      ...(activeAction ? {actionId: activeAction.id} : {}),
+      event,
+    });
+    const action: ActionContext = {
+      get id() { return activeAction?.id; },
+      async run(key, operation, runOptions) {
+        const parent = activeAction;
+        const parentActionId = runOptions?.parentActionId ?? parent?.id;
+        activeAction = {id: `${state.gameId}:a${++actionSeq}`, key};
+        try {
+          emitTruth({
+            type: 'action.started',
+            abilityKey: key,
+            role: ability.role,
+            sourceRole: current.role,
+            mode: ability.mode,
+            ...(parentActionId ? {parentActionId} : {}),
+          });
+          return await operation();
+        } finally {
+          activeAction = parent;
+        }
+      },
+      resolve(result) {
+        emitTruth({
+          type: 'action.resolved',
+          abilityKey: activeAction?.key ?? 'passive',
+          role: ability.role,
+          ...result,
+        });
+      },
+      state(change) {
+        emitTruth({
+          type: 'privateState.changed',
+          ownerSeat: self.seat,
+          role: ability.role,
+          ...change,
+        });
+      },
+      rule(rule) {
+        emitTruth({...rule, abilityKey: activeAction?.key ?? 'passive', role: ability.role});
+      },
+    };
+    function deliver(recipientSeat: number, info: GameInformation, channel: 'ability' | 'setup'): void {
+      if (!findPlayer(state, recipientSeat)) {
+        throw new EngineContextError(`no player occupies seat ${recipientSeat}`);
+      }
+      recordGameEvent(state, {
+        audience: {kind: 'seat', seat: recipientSeat},
+        ...(activeAction ? {actionId: activeAction.id} : {}),
+        event: {
+          type: 'information.received',
+          recipientSeat,
+          ...(recipientSeat === self.seat ? {displayRole: ability.role} : {}),
+          channel,
+          actualMessage: gameInformationSchema.parse(info),
+        },
+      });
+    }
+    const choose = createChooseContext(
+      {...self, role: ability.role}, gateway, nextDecisionId,
+      (choiceKind, selection) => {
+        const choice = {chooserSeat: self.seat, displayRole: ability.role, choiceKind};
+        recordGameEvent(state, {
+          audience: {kind: 'seat', seat: self.seat},
+          actorSeat: self.seat,
+          ...(activeAction ? {actionId: activeAction.id} : {}),
+          event: selection
+            ? {type: 'choice.made', ...choice, selection}
+            : {type: 'choice.passed', ...choice},
+        });
+      },
+    );
     const revival = createRevivalActions(state, {
+      getActionId,
       onRevived: (seat) => night.awaken({ seat, alive: true }),
     });
 
@@ -324,7 +414,10 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         },
       }),
       scriptRoles: Object.freeze(registry.all().filter(role => !deps.scriptRoles || deps.scriptRoles.includes(role.id)).map(role => Object.freeze({ id: role.id, team: role.team }))),
-      update: edit => effects.update(identity, pluginState, draft => {
+      update: edit => effects.update({
+        ...identity,
+        ...(activeAction ? {originActionId: activeAction.id} : {}),
+      }, pluginState, draft => {
         const boundState = nestedState(draft.state, statePath, true);
         const result = edit({ state: boundState, effects: draft.effects });
         assertPluginState(boundState);
@@ -337,38 +430,17 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       setup: { choices: state.setup.setupChoices?.get(self.seat) ?? {} },
       choose,
       night,
-      learn: async (info: LearnQuery) => {
-        const delivered = info;
-        // 角色显式选择输出或说书人裁定；记录实际送达的同一份载荷。
-        appendLogEntry(state, {
-          source: { actor: 'plugin', seat: self.seat, roleId: ability.role },
-          visibility: { scope: 'player', seat: self.seat },
-          type: 'learn',
-          data: delivered,
-        });
-      },
-      tell: async (target: PlayerRef, info: LearnQuery) => {
-        if (!findPlayer(state, target.seat)) throw new EngineContextError(`no player occupies seat ${target.seat}`);
-        appendLogEntry(state, {
-          source: { actor: 'plugin', seat: self.seat, ...(target.seat === self.seat ? { roleId: ability.role } : {}) },
-          visibility: { scope: 'player', seat: target.seat },
-          type: 'learn', data: info,
-        });
-      },
-      log: async (payload: PluginLogPayload, scope: PluginLogScope = 'self') => {
-        appendLogEntry(state, {
-          source: { actor: 'plugin', seat: self.seat },
-          visibility: visibilityFor(scope, self.seat),
-          type: payload.type,
-          data: payload,
-        });
-      },
+      action,
+      inform: async (info: GameInformation) => deliver(self.seat, info, 'ability'),
+      informPlayer: async (target: PlayerRef, info: GameInformation) => deliver(target.seat, info, 'setup'),
       kill: async (target: PlayerRef, killOptions?: KillOptions): Promise<DeathOutcome> => {
         const tags = [
           ...new Set<DeathTag>([...hostTags, ...(killOptions?.tags ?? [])]),
         ];
         return deathResolver.submit({
           target,
+          ...(activeAction ? {actionId:activeAction.id}:{}),
+          ...(killOptions?.originActionId ? {originActionId:killOptions.originActionId}:{}),
           source,
           sourceSeat: killOptions?.sourceSeat ?? self.seat,
           tags,
@@ -399,17 +471,6 @@ function nestedState(root: PluginState, path: readonly string[], create = false)
     }
   }
   return current;
-}
-
-function visibilityFor(scope: PluginLogScope, seat: number): LogVisibility {
-  switch (scope) {
-    case 'self':
-      return { scope: 'player', seat };
-    case 'public':
-      return { scope: 'public' };
-    case 'storyteller':
-      return { scope: 'storyteller' };
-  }
 }
 
 async function findCandidates(
@@ -467,6 +528,7 @@ function createChooseContext(
   self: SelfPlayerRef,
   gateway: DecisionGateway,
   nextDecisionId: () => DecisionId,
+  record: (kind:'player'|'role',selection:{seats:number[]}|{role:string}|undefined)=>void,
 ): ChooseContext {
   async function openPlayerChoice(
     prompt: string,
@@ -480,13 +542,15 @@ function createChooseContext(
       candidates: candidates.map(({ seat, alive }) => ({ seat, alive })),
       count,
     };
-    return gateway.open<ChoosePlayerQuestion, readonly PlayerRef[]>({
+    const picked = await gateway.open<ChoosePlayerQuestion, readonly PlayerRef[]>({
       kind: 'choose',
       ownerSeat: self.seat,
       id: nextDecisionId(),
       question,
       parse: (answer) => parsePlayerChoices(answer, candidates.map(({ seat, alive }) => ({ seat, alive })), count),
     });
+    record('player',picked.length ? {seats:picked.map(p=>p.seat)}:undefined);
+    return picked;
   }
 
   function choosePlayer(
@@ -531,7 +595,7 @@ function createChooseContext(
       prompt: options.prompt,
       candidates: options.candidates,
     };
-    return gateway.open<ChooseRoleQuestion, Role | undefined>({
+    const picked = await gateway.open<ChooseRoleQuestion, Role | undefined>({
       kind: 'choose',
       ownerSeat: self.seat,
       id: nextDecisionId(),
@@ -546,6 +610,8 @@ function createChooseContext(
         return canonicalRole(answer, options.candidates);
       },
     });
+    record('role',picked ? {role:picked.id}:undefined);
+    return picked;
   }
 
   return { player: choosePlayer, players: choosePlayers, role: chooseRole };

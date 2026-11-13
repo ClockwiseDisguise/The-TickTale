@@ -90,12 +90,13 @@ describe('nomination', () => {
     ]);
     expect(state.dayState.pendingExecution).toBe(2);
     // 提名条目先落账，逐票条目与结果跟在后面。
-    expect(state.log.entries.map((entry) => entry.type)).toEqual([
-      'nomination',
-      'vote',
-      'vote',
-      'vote',
-      'voteResult',
+    expect(state.journal.entries.map((entry) => entry.event.type)).toEqual([
+      'nomination.made',
+      'vote.cast',
+      'vote.cast',
+      'vote.cast',
+      'vote.cast',
+      'vote.settled',
     ]);
   });
 
@@ -137,7 +138,7 @@ describe('nomination', () => {
     expect(kit.gateway.pending()).toEqual([]);
     expect(state.dayState.nominations).toEqual([]);
     expect(state.dayState.pendingExecution).toBeNull();
-    expect(state.log.entries.map((entry) => entry.type)).toEqual(['nomination']);
+    expect(state.journal.entries.map((entry) => entry.event.type)).toEqual(['nomination.made']);
   });
 
   it('closes nominations once an execution has happened today', () => {

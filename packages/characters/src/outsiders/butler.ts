@@ -1,28 +1,52 @@
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
-import type { NightContext, PlayerRef } from '@ticktale/core';
+import type { NightContext, PlayerRef, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-
 interface ButlerRecord {
   /** 实际生效的主人；玩家已知选择另存于房间行动记录。 */
   readonly master: PlayerRef;
 }
-
-/**
- * 每夜（含首夜）选择除自己以外的主人，也可选死亡玩家。
- * 房间按玩家已知选择执行每轮首次有效举手门槛，和这里的实际生效记录分离。
- */
-async function chooseMaster(ctx: NightContext): Promise<void> {
-  const master = await ctx.choose.player({
-    prompt: '管家：选择一名除你以外的玩家，明天每轮投票等他首次有效举手后，你才能举手',
-    candidates: ctx.players.filter((player) => player.seat !== ctx.self.seat).map(playerRef),
-  });
-  await confirmAction(ctx, { action: 'master', targets: [master.seat], impaired: impaired(ctx) });
-  await ctx.update(draft => { delete draft.state.butler; });
-  if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) return;
-  await ctx.update(draft => { draft.state.butler = { master } satisfies ButlerRecord; });
+function butlerRecord(ctx: PluginContext): ButlerRecord | undefined {
+  return ctx.state.butler as ButlerRecord | undefined;
 }
-
-/** 管家：每夜选主人；房间投票策略在主人首次有效举手后锁存本轮解锁。 */
+/**
+* 管家每个夜晚（含首夜）选一名除自己以外的玩家，明天白天只有他投票时
+* 管家才能投票。目标可以是死人——角色文本不限制存活；选一个不会投票的
+* 主人等于自愿放弃明天的票。
+*/
+async function chooseMaster(ctx: NightContext): Promise<void> {
+  return ctx.action.run('master', async () => {
+    const master = await ctx.choose.player({
+      prompt: '管家：选择一名除你以外的玩家，明天白天只有他投票时你才能投票',
+      candidates: ctx.players.filter((player) => player.seat !== ctx.self.seat).map(playerRef),
+    });
+    await confirmAction(ctx, { action: 'master', targets: [master.seat], impaired: impaired(ctx) });
+    const previous = butlerRecord(ctx);
+    await ctx.update(draft => {
+      delete draft.state.butler;
+    });
+    if (previous)
+      ctx.action.state({
+        key: 'master', targetSeat: previous.master.seat, state: 'ended'
+      });
+    if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
+      ctx.action.resolve({
+        outcome: 'ineffective', reason: 'impaired', targetSeat: master.seat
+      });
+      return;
+    }
+    await ctx.update(draft => {
+      draft.state.butler = {
+        master
+      } satisfies ButlerRecord;
+    });
+    ctx.action.state({
+      key: 'master', targetSeat: master.seat, state: 'active'
+    });
+    ctx.action.resolve({
+      outcome: 'effective', targetSeat: master.seat
+    });
+  });
+}
 export const butler = defineCharacter('butler', '管家', {
   team: 'outsider',
   firstNightOrder: 252,
@@ -34,7 +58,14 @@ export const butler = defineCharacter('butler', '管家', {
       // 死亡不摘记录：复活后能力仍在，原主人限制继续有效；换掉角色才不该
       // 把旧主人的记录留给下一次当上管家的时候。
       if (event.reason === 'roleChange') {
-        await ctx.update(draft => { delete draft.state.butler; });
+        const previous = butlerRecord(ctx);
+        await ctx.update(draft => {
+          delete draft.state.butler;
+        });
+        if (previous)
+          ctx.action.state({
+            key: 'master', targetSeat: previous.master.seat, state: 'ended'
+          });
       }
     },
   },

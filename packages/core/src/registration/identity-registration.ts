@@ -1,3 +1,4 @@
+import {recordGameEvent} from '../journal/index.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
@@ -17,6 +18,7 @@ export class IdentityRegistrationError extends Error {
 }
 
 export interface IdentityRegistrationResolverDeps {
+  readonly getActionId?: () => string | undefined;
   readonly registry: CharacterRegistry;
   /** Private-memory transactions may change registration without changing status. */
   readonly cacheRevision?: () => number;
@@ -66,7 +68,11 @@ export function createIdentityRegistrationResolver(
       return cached;
     }
 
-    const pending = askResponder(player, truth, respond, reading, askerSeat, deps).catch(
+    const pending = askResponder(player, truth, respond, reading, askerSeat, deps).then(answer => {
+      const actionId = deps.getActionId?.();
+      recordGameEvent(state,{...(actionId ? {actionId} : {}),audience:{kind:'truth'},event:{type:'registration.resolved',seat:player.seat,askerSeat,reading,before:{role:truth.role,team:truth.team,alignment:truth.alignment},after:{role:answer.role,team:answer.team,alignment:answer.alignment}}});
+      return answer;
+    }).catch(
       (error: unknown) => {
         answers.delete(key);
         throw error;

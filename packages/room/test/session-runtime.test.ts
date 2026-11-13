@@ -125,9 +125,9 @@ it('reconciles an older completed declaration to its owner after reconnect and a
     expect(restored.declarationResult).toMatchObject({ actor: 2, intentId: 'missed-result' });
     expect(restored.completedDeclarationIntents).toEqual(['missed-result']);
     expect((await manager.getGameSnapshot(roomId, 'p3' as AccountId)).completedDeclarationIntents).toEqual([]);
-    const head = restored.logHead;
+    const head = restored.journalHead;
     await manager.dispatch(roomId, PLAYER, claim).completed;
-    expect((await manager.getGameSnapshot(roomId, PLAYER)).logHead).toBe(head);
+    expect((await manager.getGameSnapshot(roomId, PLAYER)).journalHead).toBe(head);
     expect(await manager.pendingDecisions(roomId, HOST)).toEqual([]);
   } finally { manager.dispose(); }
 });

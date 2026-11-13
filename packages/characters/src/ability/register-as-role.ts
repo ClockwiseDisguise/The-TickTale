@@ -1,16 +1,6 @@
-import type {
-  Alignment,
-  IdentityRegistrationEvent,
-  RegisteredIdentity,
-  PluginContext,
-  RegistrationOption,
-  Role,
-  RoleId,
-  Team,
-} from '@ticktale/core';
+import type { Alignment, IdentityRegistrationEvent, RegisteredIdentity, PluginContext, RegistrationOption, Role, RoleId, Team, } from '@ticktale/core';
 import { characterName } from '../define-character.js';
 import { impaired } from './ability.js';
-
 export interface RegisterAsRoleOptions {
   /** 角色查询的主问题：这次被当作什么角色？ */
   readonly prompt: string;
@@ -23,53 +13,48 @@ export interface RegisterAsRoleOptions {
   /** 阵营查询可登记成的另一阵营。 */
   readonly alignment: Alignment;
 }
-
 /**
- * 间谍 / 陌客共用的登记流程。
- *
- * 登记按查询面分开裁定，对应两条独立的规则口径：
- *
- * - 查阵营（`reading: 'alignment'`）：说书人只决定善良/邪恶，角色与队伍
- *   保持真相。菜单只有"真相 + 另一阵营"两项。
- * - 查角色/队伍（`reading: 'role'`）：说书人决定这次被当作谁——真相角色，
- *   或 `options.teams` 里的某个具体角色（陌客：爪牙/恶魔；间谍：镇民/
- *   外来者）。阵营保持真相，不参与这次裁定。
- *
- * 两条路径各自独立：同一次能力里先查阵营再查角色，可以是"邪恶的陌客"
- * 与"被当作小恶魔"两个互不相干的结果。说书人只答了队伍时，再开一个
- * `chooseRole` 让他从该队伍里点名具体角色。
- */
-export async function registerAsRole(
-  ctx: PluginContext,
-  event: IdentityRegistrationEvent,
-  options: RegisterAsRoleOptions,
-): Promise<RegisteredIdentity> {
-  if (impaired(ctx)) return event.truth;
+* 间谍 / 陌客共用的登记流程。
+*
+* 登记按查询面分开裁定，对应两条独立的规则口径：
+*
+* - 查阵营（`reading: 'alignment'`）：说书人只决定善良/邪恶，角色与队伍
+*   保持真相。菜单只有"真相 + 另一阵营"两项。
+* - 查角色/队伍（`reading: 'role'`）：说书人决定这次被当作谁——真相角色，
+*   或 `options.teams` 里的某个具体角色（陌客：爪牙/恶魔；间谍：镇民/
+*   外来者）。阵营保持真相，不参与这次裁定。
+*
+* 两条路径各自独立：同一次能力里先查阵营再查角色，可以是"邪恶的陌客"
+* 与"被当作小恶魔"两个互不相干的结果。说书人只答了队伍时，再开一个
+* `chooseRole` 让他从该队伍里点名具体角色。
+*/
+export async function registerAsRole(ctx: PluginContext, event: IdentityRegistrationEvent, options: RegisterAsRoleOptions): Promise<RegisteredIdentity> {
+  if (impaired(ctx))
+    return event.truth;
   return event.reading === 'alignment'
     ? registerAlignment(ctx, event, options)
     : registerCharacter(ctx, event, options);
 }
-
-async function registerAlignment(
-  ctx: PluginContext,
-  event: IdentityRegistrationEvent,
-  options: RegisterAsRoleOptions,
-): Promise<RegisteredIdentity> {
+async function registerAlignment(ctx: PluginContext, event: IdentityRegistrationEvent, options: RegisterAsRoleOptions): Promise<RegisteredIdentity> {
   const truth = event.truth;
   const allowed: RegistrationOption[] = [
-    { role: truth.role, team: truth.team, alignment: truth.alignment },
+    {
+      role: truth.role, team: truth.team, alignment: truth.alignment
+    },
     ...(options.alignment === truth.alignment
       ? []
-      : [{ role: truth.role, team: truth.team, alignment: options.alignment }]),
+      : [{
+          role: truth.role, team: truth.team, alignment: options.alignment
+        }]),
   ];
-
   const chosen = await ctx.storyteller.decide({
     type: 'registerPlayer',
     prompt: options.alignmentPrompt,
-    player: { seat: ctx.self.seat, alive: ctx.self.alive },
+    player: {
+      seat: ctx.self.seat, alive: ctx.self.alive
+    },
     allowed,
   });
-
   return {
     seat: truth.seat,
     role: truth.role,
@@ -77,35 +62,32 @@ async function registerAlignment(
     alignment: chosen.alignment ?? truth.alignment,
   };
 }
-
-async function registerCharacter(
-  ctx: PluginContext,
-  event: IdentityRegistrationEvent,
-  options: RegisterAsRoleOptions,
-): Promise<RegisteredIdentity> {
+async function registerCharacter(ctx: PluginContext, event: IdentityRegistrationEvent, options: RegisterAsRoleOptions): Promise<RegisteredIdentity> {
   const truth = event.truth;
   const rolesByTeam = new Map<Team, readonly RoleId[]>();
   const teamByRole = new Map<RoleId, Team>();
   for (const team of options.teams) {
     const roles = ctx.scriptRoles.filter(role => role.team === team).map(role => role.id);
     rolesByTeam.set(team, roles);
-    for (const role of roles) teamByRole.set(role, team);
+    for (const role of roles)
+      teamByRole.set(role, team);
   }
-
   const allowed: RegistrationOption[] = [
-    { role: truth.role, team: truth.team },
-    ...options.teams.flatMap((team) =>
-      (rolesByTeam.get(team) ?? []).map((role) => ({ role, team })),
-    ),
+    {
+      role: truth.role, team: truth.team
+    },
+    ...options.teams.flatMap((team) => (rolesByTeam.get(team) ?? []).map((role) => ({
+      role, team
+    }))),
   ];
-
   const chosen = await ctx.storyteller.decide({
     type: 'registerPlayer',
     prompt: options.prompt,
-    player: { seat: ctx.self.seat, alive: ctx.self.alive },
+    player: {
+      seat: ctx.self.seat, alive: ctx.self.alive
+    },
     allowed,
   });
-
   if (chosen.role !== undefined) {
     return {
       seat: truth.seat,
@@ -114,12 +96,12 @@ async function registerCharacter(
       alignment: truth.alignment,
     };
   }
-
   // 只答了队伍时，只在该队伍里追问具体角色。队伍没变就是保留真相。
   if (chosen.team === undefined || chosen.team === truth.team) {
-    return { ...truth };
+    return {
+      ...truth
+    };
   }
-
   const candidates: Role[] = (rolesByTeam.get(chosen.team) ?? []).map((role) => ({
     id: role,
     name: characterName(role) ?? role,
@@ -130,7 +112,6 @@ async function registerCharacter(
     prompt: options.rolePrompt,
     candidates,
   });
-
   return {
     seat: truth.seat,
     role: picked.id,

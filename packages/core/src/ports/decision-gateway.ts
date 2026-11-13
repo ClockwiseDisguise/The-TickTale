@@ -73,6 +73,9 @@ export interface DecisionGatewayDeps {
  * 旁路不经命令队列、不碰游戏状态 —— 状态由被唤醒的命令继续跑完后自己提交；
  * 等待期间该房间拒绝其他写命令，那是房间队列的职责，网关管不着也不管。
  */
+/** Explicit abstention/cancellation by the host, distinct from transport shutdown. */
+export class DecisionAbandonedError extends DecisionGatewayError {}
+
 export interface DecisionGateway {
   /** 封网关后不再接受新决策点；对已挂起者的拒绝在 `close()` 时一次性发出。 */
   readonly closed: boolean;
@@ -194,7 +197,7 @@ export function createDecisionGateway(deps: DecisionGatewayDeps = {}): DecisionG
       const entry = pending.get(id);
       if (!entry) return;
       pending.delete(id);
-      entry.fail(new DecisionGatewayError(`decision ${id} was abandoned`));
+      entry.fail(new DecisionAbandonedError(`decision ${id} was abandoned`));
       deps.onSettled?.(id);
     },
 
