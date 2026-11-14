@@ -1005,7 +1005,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       });
     },
     dispatch(id, actorId, command) {
-      if (command.type !== 'publicClaim' || command.claim.type !== 'slayer') return dispatchOwned(id, actorId, command);
+      if (command.type !== 'publicClaim' && command.type !== 'reviewDeclaration') return dispatchOwned(id, actorId, command);
       // Authentication and mailbox admission do not acquire a second engine writer.
       // The active ballot operation owns execution, persistence and terminal cleanup.
       let accept!: (value: { gameId: GameId }) => void;
@@ -1016,10 +1016,18 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         const actor = gameActor(room, actorId, command.type);
         const session = sessions.get(id);
         if (!session || disposed) throw new RoomError('invalid-game', 'session unavailable');
+        if (command.type === 'reviewDeclaration') {
+          assertRoomAction(room, 'game');
+          // Review settles a suspended declaration without acquiring its engine writer.
+          session.validate(command, actor);
+          const result = session.dispatch(command, actor, actorId);
+          accept({ gameId: session.gameId });
+          return result;
+        }
         const replay = session.declarationReplay(command, actor);
         if (replay) { accept({ gameId: session.gameId }); return replay; }
         assertRoomAction(room, 'game');
-        if (session.canInterruptDeclaration) {
+        if (command.claim.type === 'slayer' && session.canInterruptDeclaration) {
           const result = session.interruptDeclaration(command, actor);
           accept({ gameId: session.gameId });
           return result;

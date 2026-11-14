@@ -1208,7 +1208,7 @@ describe('room preparation and game start', () => {
       .rejects.toMatchObject({ code: 'decision-closed' });
   });
 
-  it('lets the storyteller answer for a player who cannot answer', async () => {
+  it('keeps a player choice with its owner until a timeout is established', async () => {
     const gateway = createDecisionGateway();
     const { manager, roomId } = await prepare({
       presets: START_ROLES,
@@ -1223,24 +1223,17 @@ describe('room preparation and game start', () => {
       parse: (answer: unknown) => String(answer),
     });
     nightChoice.catch(() => undefined);
-    const vote = gateway.open({
-      kind: 'vote',
-      question: { prompt: '投票' },
-      ownerSeat: 3,
-      parse: (answer: unknown) => String(answer),
-    });
-    vote.catch(() => undefined);
-
-    // 其他入座玩家仍不能操作别人的决策；说书人可代答、代放弃（掉线兜底）。
     await expect(manager.answerDecision(roomId, charlie.accountId, 'dec1' as DecisionId, 'x'))
       .rejects.toMatchObject({ code: 'decision-not-owner' });
-    await expect(manager.abandonDecision(roomId, charlie.accountId, 'dec2' as DecisionId))
+    await expect(manager.abandonDecision(roomId, charlie.accountId, 'dec1' as DecisionId))
       .rejects.toMatchObject({ code: 'decision-not-owner' });
-
-    await manager.answerDecision(roomId, host.accountId, 'dec1' as DecisionId, '爱丽丝');
+    await expect(manager.answerDecision(roomId, host.accountId, 'dec1' as DecisionId, '爱丽丝'))
+      .rejects.toMatchObject({ code: 'forbidden' });
+    await expect(manager.abandonDecision(roomId, host.accountId, 'dec1' as DecisionId))
+      .rejects.toMatchObject({ code: 'forbidden' });
+    expect((await manager.getGameSnapshot(roomId, host.accountId)).decisions[0]!.canAnswer).toBe(false);
+    await manager.answerDecision(roomId, bob.accountId, 'dec1' as DecisionId, '爱丽丝');
     await expect(nightChoice).resolves.toBe('爱丽丝');
-    await manager.abandonDecision(roomId, host.accountId, 'dec2' as DecisionId);
-    await expect(vote).rejects.toThrow('abandoned');
     expect(gateway.pending()).toEqual([]);
   });
 

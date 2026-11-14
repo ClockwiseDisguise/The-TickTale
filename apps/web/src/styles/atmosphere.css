@@ -211,17 +211,27 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .seat-monogram { color: #1b4255; }
 .game-seat--dead { background: #acb8b0; opacity: .7; }
 .game-seat--me { border-color: #ffe3a6; box-shadow: 0 0 12px 3px #ffd080aa; }
-.seat-ring .game-seat--eligible:not(:disabled):not(.game-seat--selected) {
+:is(.seat-ring, .round-options) .game-seat--eligible:not(:disabled):not(.game-seat--selected) {
   background: #e5fff5;
   border-color: #a0ffe7;
   box-shadow: 0 0 7px 2px #8cffe6d9, 0 0 20px 5px #52dfc6a6, 0 5px 12px #031a2660;
+}
+.information-card.selection-choice .game-seat--empty {
+  background: var(--surface-soft);
+  border-color: #a9bfbf;
+  box-shadow: none;
 }
 .seat-ring .seat-position:is(:hover, :has(:focus-visible)) > .game-seat:not(:disabled):not(.game-seat--selected) {
   background: #fffbe9;
   border-color: #fff9df;
   box-shadow: 0 0 8px 2px #fff4bfed, 0 0 24px 5px #ffd263c4, 0 10px 18px #031a2680;
 }
-.seat-ring .game-seat--selected:not(:disabled) {
+.round-options .game-seat--eligible:not(:disabled):not(.game-seat--selected):is(:hover, :focus-visible) {
+  background: #fffbe9;
+  border-color: #fff9df;
+  box-shadow: 0 0 8px 2px #fff4bfed, 0 0 24px 5px #ffd263c4, 0 10px 18px #031a2680;
+}
+:is(.seat-ring, .round-options) .game-seat--selected:not(:disabled) {
   border-color: #cfad68;
   box-shadow: 0 4px 8px #06182333;
 }
@@ -256,6 +266,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .selection-banner small { color: var(--muted); }
 .selection-banner .button { color: var(--text); border-color: #71878a; }
 .selection-banner .button:hover { background: var(--surface-hover); }
+.selection-banner .button--primary:hover:not(:disabled) { background: var(--accent); }
 
 /* Related information is subdued; selected and active work is unmistakable. */
 .script-info__heading p, .script-distribution, .night-order > div,
@@ -429,6 +440,26 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .selection-banner--compact :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
 .selection-banner--compact > span > strong:only-child { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .selection-banner--compact .button { flex-shrink: 0; min-height: 32px; padding: 4px 9px; }
+
+.game-box--selecting .game-tabs button:disabled { opacity: .45; }
+.game-box--selecting .selection-banner > span { flex: 1; }
+:is(.game-box--selecting, .round-options) .game-seat--selected,
+.information-card.selection-choice .selection-choice__slot--selected .information-token {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+.game-box--selecting .script-role--selected::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--gold-bright);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.game-box--selecting :is(.seat-choice-hint, .seat-selected, .script-role--selected > svg) { display: none; }
+@media (max-width: 600px) {
+  .game-box--selecting .role-group__roles .script-role--selected .script-role__identity { padding-right: 0; }
+}
 
 
 /* Each drawer keeps its small, live summary beside the navigation. */

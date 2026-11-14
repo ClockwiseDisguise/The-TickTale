@@ -25,6 +25,8 @@ export function GrimoirePreparation({ decision, snapshot, send, begin }: { decis
   const form = decision.grimoire!;
   const [players, setPlayers] = useState(() => form.players.map(row => ({ ...row })));
   const blocked = remoteWriteBlocked(snapshot) || !decision.canAnswer;
+  const validRoles = players.every(row => form.roles.includes(row.role) &&
+    (row.role === 'drunk' ? row.perceivedRole !== null && form.perceivedRoles.includes(row.perceivedRole) : row.perceivedRole === null));
   const edit = (seat: number, patch: Partial<typeof players[number]>) => setPlayers(rows => rows.map(row => row.seat === seat ? { ...row, ...patch } : row));
   return <section className="action-card game-stack"><h3>{decision.prompt}</h3>
     <p>{form.editable ? '玩家醉酒或中毒。编辑本次展示副本，确认后内容保持不变。' : '展示当前真实魔典；授权期间同步最新状态。'}</p>
@@ -36,7 +38,7 @@ export function GrimoirePreparation({ decision, snapshot, send, begin }: { decis
       <label className="field"><span>阵营</span><select aria-label={`${row.seat}号阵营`} value={row.alignment} onChange={event => edit(row.seat, { alignment: event.target.value as 'good' | 'evil' })}><option value="good">善良</option><option value="evil">邪恶</option></select></label>
       <div className="button-row">{(['alive', 'drunk', 'poisoned', 'deadVoteAvailable'] as const).map(key => <label key={key}><input type="checkbox" aria-label={`${row.seat}号${{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}`} checked={row[key]} onChange={event => edit(row.seat, { [key]: event.target.checked })}/>{{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}</label>)}</div>
     </fieldset>)}</div>
-    <button className="button button--primary" disabled={blocked} onClick={() => send({ type: 'answer', actionId: decision.id, answer: { confirmed: true, ...(form.editable ? { players } : {}) } })}>确认展示</button>
+    <button className="button button--primary" disabled={blocked || (form.editable && !validRoles)} onClick={() => send({ type: 'answer', actionId: decision.id, answer: { confirmed: true, ...(form.editable ? { players } : {}) } })}>确认展示</button>
   </section>;
 }
 

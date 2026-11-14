@@ -1,13 +1,27 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import type { GameInformation, JournalEntry } from '@ticktale/core';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import { informationReceipt, ownInformationEntries } from '../../src/features/game/journal/journalRendering';
 import { journalEntry } from '../fixtures/journal';
-import { playerSnapshot, room } from '../fixtures/snapshots';
+import { playerSnapshot, room, targetAction } from '../fixtures/snapshots';
 
 afterEach(cleanup);
+
+it.each(['night', 'day'] as const)('omits the Fortune Teller submitted-choice history during %s while keeping received information', phase => {
+  render(<MyRolePanel room={{ ...room, viewer: 'player' }} snapshot={playerSnapshot({
+    phase, round: 2, myRole: { roleId: 'Fortuneteller', faction: 'good' },
+    actionHistory: [{ ...targetAction(), stage: 'complete', status: 'done', round: 1, targets: ['s2', 's3'] }],
+    nightInformation: [{ id: 'fortune-result', channel: 'ability', messageType: 'demonAmongTwo', sourceRoleId: 'Fortuneteller', round: 1, playerIds: ['s2', 's3'], value: false, text: '2号与3号中没有恶魔。' }],
+  })} send={() => true} begin={() => {}} now={0} />);
+  expect(screen.queryByRole('heading', { name: '已提交选择' })).toBeNull();
+  expect(screen.getByRole('region', { name: '占卜师信息' })).toBeTruthy();
+  expect(screen.queryByText('2号与3号中没有恶魔。')).toBeNull();
+  expect(screen.getByText('否')).toBeTruthy();
+  expect(screen.getByText('玩家2')).toBeTruthy();
+  expect(screen.getByText('玩家3')).toBeTruthy();
+});
 
 function show(roleId: string, entries: JournalEntry[], round = 1) {
   const information = ownInformationEntries(entries, 1).map(entry => informationReceipt(entry, 'receipt-status'));
@@ -33,7 +47,7 @@ it.each([
   const operation = show(roleId!, [entry]);
   expect(operation.textContent).not.toContain('本夜信息已送达');
   expect(operation.textContent).toContain(waiting);
-  expect(within(screen.getByRole('region', { name: '收到的信息' })).getByText(/你的角色是/)).toBeTruthy();
+  expect(screen.queryByRole('region', { name: '收到的信息' })).toBeNull();
   expect(document.querySelector('.game-timeline')?.textContent).toContain('你的角色是');
 });
 

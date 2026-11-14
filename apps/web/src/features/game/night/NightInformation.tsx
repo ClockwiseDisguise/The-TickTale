@@ -1,42 +1,82 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Modal } from '../../../shared/ui/Modal';
 import { roleById } from '../../../shared/roles/catalog';
+import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import type { Seat } from '../model';
 import type { NightInformation } from './types';
 import { CharacterToken, PlayerToken } from '../selection/SelectionTokens';
+import { SeatLabels } from '../seats/SeatLabels';
 
-function ValueToken({ value }: { value: number | boolean }) {
-  return <span className="information-token information-token--value game-seat" aria-hidden="true">{typeof value === 'boolean' ? value ? '是' : '否' : value}</span>;
+function ValueToken({ value }: { value?: number | boolean }) {
+  return <span className={`information-token information-token--value game-seat${value === undefined ? ' game-seat--empty information-token--pending' : ''}`}>{value === undefined ? '待选择' : typeof value === 'boolean' ? value ? '是' : '否' : value}</span>;
+}
+
+export function InformationCard({ label, children, description, className = '' }: { label: string; children?: ReactNode; description?: string; className?: string }) {
+  return <section className={`information-card ${className}`} aria-label={label}>
+    {children && <div className="information-card__items" role="list">{children}</div>}
+    {description && <p className="information-card__description">{description}</p>}
+  </section>;
+}
+
+export function ChoiceResultCard({ playerIds, roleIds, seats, label = '已提交选择', value, awaitingValue = false }: {
+  playerIds: readonly string[]; roleIds: readonly string[]; seats: Seat[]; label?: string; value?: number | boolean; awaitingValue?: boolean;
+}) {
+  if (!playerIds.length && !roleIds.length && value === undefined && !awaitingValue) return null;
+  return <InformationCard label={label}>
+    {playerIds.map(id => <InformationPlayer key={id} id={id} seats={seats} />)}
+    {roleIds.map(id => <div key={id} className="information-card__item" role="listitem">
+      <CharacterToken roleId={id} /><span className="information-card__label">{roleById(id)?.name ?? id}</span>
+    </div>)}
+    {(awaitingValue || value !== undefined) && <div className="information-card__item" role="listitem"><ValueToken value={value} /></div>}
+  </InformationCard>;
+}
+
+function InformationPlayer({ id, seats, roleLabel }: { id: string; seats: Seat[]; roleLabel?: string }) {
+  const seat = seats.find(item => item.id === id);
+  return <div className="information-card__item" role="listitem">
+    <PlayerToken seat={seat} showRevealedRole={false} />
+    {seat ? <SeatLabels seat={seat} roleLabel={roleLabel} /> : <div className="seat-labels">
+      <span className="seat-name">{id}号</span>{roleLabel && <span className="seat-role">{roleLabel}</span>}
+    </div>}
+  </div>;
+}
+
+export function DemonBluffsCard({ roleIds }: { roleIds: readonly string[] }) {
+  if (!roleIds.length) return null;
+  return <InformationCard label="恶魔伪装">{roleIds.map(roleId => <div className="information-card__item" role="listitem" key={roleId}>
+    <CharacterToken roleId={roleId} />
+    <span className="information-card__label">{roleById(roleId)?.name ?? roleId}</span>
+  </div>)}</InformationCard>;
 }
 
 export function ReceivedNightInformation({ information, seats }: { information: NightInformation[]; seats: Seat[] }) {
-  if (!information.length) return null;
-  return <section className="game-section night-information" aria-label="收到的信息" tabIndex={-1}><h3>收到的信息</h3>{[...information].reverse().map(info => <article className="night-information__receipt" key={info.id}>
+  const receipts = information.filter(info => info.messageType !== 'identity');
+  if (!receipts.length) return null;
+  return <section className="game-section night-information" aria-label="收到的信息" tabIndex={-1}><h3>收到的信息</h3>{receipts.reverse().map(info => <article className="night-information__receipt" key={info.id}>
     <p className="muted">{info.phaseLabel ?? `第 ${info.round} 夜`} · {info.sourceLabel ?? roleById(info.sourceRoleId)?.name ?? info.sourceRoleId}</p>
-    <InformationContent info={info} seats={seats} />
+    <InformationContent info={info} seats={seats} showDescription={info.sourceRoleId !== 'Empath' && info.sourceRoleId !== 'Fortuneteller'} />
   </article>)}</section>;
 }
 
 /** 决策预览与玩家回执共用同一份分组信息，避免头像、阵营和伪装混排。 */
-export function InformationContent({ info, seats }: { info: NightInformation; seats: Seat[] }) {
-  const player = (id: string) => {
-    const seat = seats.find(item => item.id === id);
-    return <div className="information-slot" key={id}><PlayerToken seat={seat} showRevealedRole={false} /><span>{seat ? `${seat.number}号 · ${seat.name}` : `${id}号`}</span></div>;
-  };
+export function InformationContent({ info, seats, showDescription = true }: { info: NightInformation; seats: Seat[]; showDescription?: boolean }) {
+  const hasTokens = !info.empty && (info.playerIds.length > 0 || !!info.roleId || info.value !== undefined);
+  const label = info.sourceLabel ?? `${roleById(info.sourceRoleId)?.name ?? '夜晚'}信息`;
+  const description = showDescription ? info.text : undefined;
   return <>
-    {info.recognition && <div className="game-stack">{[
+    {info.recognition && <InformationCard label="邪恶互认">{[
       { label: '恶魔', ids: info.recognition.demonId ? [info.recognition.demonId] : [] },
       { label: '爪牙', ids: info.recognition.minionIds },
-    ].map(group => <section key={group.label} aria-label={group.label}><h4>{group.label}</h4>{group.ids.length ? <div className="information-tokens">{group.ids.map(player)}</div> : <p className="muted">无</p>}</section>)}</div>}
-    {!info.empty && (info.playerIds.length > 0 || info.roleId || info.roleIds?.length || info.value !== undefined) && <>
-      {!!info.roleIds?.length && <h4>伪装角色</h4>}
-      <div className="information-tokens" style={{ gridTemplateColumns: `repeat(${Math.min(3, info.playerIds.length + (info.roleId ? 1 : 0) + (info.roleIds?.length ?? 0) + (info.value !== undefined ? 1 : 0)) || 1}, minmax(0, 1fr))` }}>
-        {info.playerIds.map(player)}
-        {[...(info.roleId ? [info.roleId] : []), ...(info.roleIds ?? [])].map(roleId => <div className="information-slot" key={roleId}><CharacterToken roleId={roleId} /><span>{roleById(roleId)?.name}</span></div>)}
-        {info.value !== undefined && <div className="information-slot"><ValueToken value={info.value} /></div>}
-      </div>
-    </>}
-    {info.text && !info.recognition && <p className="information-result">{info.text}</p>}
+    ].flatMap(group => group.ids.map(id => <InformationPlayer key={id} id={id} seats={seats} roleLabel={group.label} />))}</InformationCard>}
+    {!info.recognition && !(info.messageType === 'demonBluffs' && info.roleIds?.length) && (hasTokens || description) &&
+      <InformationCard label={label} description={description}>
+        {hasTokens && <>
+          {info.playerIds.map(id => <InformationPlayer key={id} id={id} seats={seats} />)}
+          {info.roleId && <div className="information-card__item" role="listitem"><CharacterToken roleId={info.roleId} /><span className="information-card__label">{roleById(info.roleId)?.name ?? info.roleId}</span></div>}
+          {info.value !== undefined && <div className="information-card__item" role="listitem"><ValueToken value={info.value} /></div>}
+        </>}
+      </InformationCard>}
+    {!info.empty && !!info.roleIds?.length && <><h4>伪装角色</h4><DemonBluffsCard roleIds={info.roleIds} /></>}
   </>;
 }
 
@@ -51,9 +91,9 @@ export function NightInformationNotice({ information, storageKey, blocked, onVie
     try { sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* In-memory acknowledgement remains available. */ }
   }
   const identity = pending.messageType === 'identity';
-  const roleName = roleById(pending.roleId)?.name ?? pending.roleId;
-  const message = identity
-    ? `${roleName ? `您的角色是${roleName}` : '您的角色已分发'}，请前往「我的角色」查看角色详情。`
-    : '说书人已向您发送夜晚信息，请前往「我的角色」查看。';
-  return <Modal title={identity ? '角色已分发' : '您已获得信息'} onClose={dismiss} footer={<button className="button button--primary" onClick={() => { dismiss(); onView(); }}>去查看</button>}><p>{message}</p></Modal>;
+  const role = roleById(pending.roleId);
+  return <Modal title={identity ? '你的身份是' : '您已获得信息'} onClose={dismiss} footer={<button className="button button--primary" onClick={() => { dismiss(); onView(); }}>去查看</button>}>
+    {identity ? <div className="identity-notice"><RoleIcon role={role} size={96} /><strong>{role?.name ?? pending.roleId}</strong></div>
+      : <p>说书人已向您发送夜晚信息，请前往「我的角色」查看。</p>}
+  </Modal>;
 }

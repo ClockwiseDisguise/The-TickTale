@@ -1,4 +1,4 @@
-import { nominateInRoomForTest } from './day-test-helpers.js';
+import { nominateInRoomForTest, reviewDeclarationInRoomForTest } from './day-test-helpers.js';
 import type { AccountId, RoomId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -96,6 +96,8 @@ it('serializes authenticated duplicate declarations inside the original room bal
     await duplicate.accepted;
     await expect(manager.dispatch(roomId, 'p2' as AccountId, { type: 'publicClaim', claim: { ...claim.claim, intentId: 'other' } }).completed).rejects.toThrow();
     await expect(manager.dispatch(roomId, HOST, { type: 'forceEnd', winner: 'good', reason: 'busy' }).completed).rejects.toThrow();
+    await reviewDeclarationInRoomForTest(manager, roomId, HOST);
+    await expect.poll(async () => (await manager.pendingDecisions(roomId, HOST)).some(p => p.kind === 'storyteller')).toBe(true);
     const question = (await manager.pendingDecisions(roomId, HOST)).find(p => p.kind === 'storyteller')!;
     await manager.answerDecision(roomId, HOST, question.id, { confirmed: true });
     await shot.completed; await duplicate.completed;
@@ -115,6 +117,7 @@ it('reconciles an older completed declaration to its owner after reconnect and a
     const claim = { type: 'publicClaim' as const, claim: { type: 'slayer' as const, target: 5, intentId: 'missed-result' } };
     for (const actor of [PLAYER, 'p2' as AccountId]) {
       const work = manager.dispatch(roomId, actor, claim); await work.accepted;
+      await reviewDeclarationInRoomForTest(manager, roomId, HOST);
       await expect.poll(async () => (await manager.pendingDecisions(roomId, HOST)).length).toBe(1);
       // The first actor receives no snapshots while the ceremony completes.
       const question = (await manager.pendingDecisions(roomId, HOST))[0]!;

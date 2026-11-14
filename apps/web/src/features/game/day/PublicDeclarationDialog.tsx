@@ -1,0 +1,60 @@
+import type { ReactNode } from 'react';
+import { Modal } from '../../../shared/ui/Modal';
+import { isStoryteller, remoteWriteBlocked, type NightAction, type RoomSnapshot } from '../model';
+import { ActionCard } from '../night/ActionCard';
+import { InformationCard } from '../night/NightInformation';
+import type { SendCommand } from '../panels/types';
+import { CharacterToken } from '../selection/SelectionTokens';
+import type { BeginSelection } from '../selection/types';
+import './public-declaration.css';
+
+type Props = {
+  snapshot: RoomSnapshot;
+  declaration: NonNullable<RoomSnapshot['pendingDeclaration']>;
+  result?: RoomSnapshot['declarationResult'];
+  storytellerAction?: NightAction;
+  send: SendCommand;
+  begin: BeginSelection;
+  now: number;
+  onContinue(): void;
+  interrupted?: boolean;
+  picker?: ReactNode;
+  error?: string;
+  onAdjudicate?(): void;
+};
+
+export function PublicDeclarationDialog({ snapshot, declaration, result, storytellerAction, send, begin, now, onContinue, interrupted, picker, error, onAdjudicate }: Props) {
+  const seatName = (number: number) => snapshot.seats.find(seat => seat.number === number)?.name || `${number}号玩家`;
+  const resolved = result?.actor === declaration.actor && result.intentId === declaration.intentId
+    && result.target === declaration.target && result.ability === declaration.ability;
+  const ended = resolved || interrupted;
+  const deathSeat = result?.text.match(/^座位 (\d+) 死亡$/);
+  const resultText = deathSeat ? `${seatName(Number(deathSeat[1]))}死亡。` : result?.text;
+  const host = isStoryteller(snapshot);
+  const picking = host && Boolean(picker);
+  return <Modal title="发生公开声明！" dismissible={false} onClose={() => {}}
+    footer={ended && !picking && <button type="button" className="button button--primary" onClick={onContinue}>继续</button>}>
+    <div className="public-declaration">
+      <div className="public-declaration__summary" hidden={picking && !ended}>
+        <p>玩家 <strong>{seatName(declaration.actor)}</strong> 声明他是</p>
+        <InformationCard label="声明的角色"><div className="information-card__item" role="listitem">
+          <CharacterToken roleId="Slayer" /><span className="information-card__label">猎手</span>
+        </div></InformationCard>
+        <p>声明目标为 <strong>{seatName(declaration.target)}</strong>。</p>
+      </div>
+      {resolved ? <p className="game-callout" role="status">{resultText}</p>
+        : interrupted ? <p className="game-callout" role="status">本次声明已中断。</p>
+        : host && storytellerAction ? <>
+          <div hidden={picking}>
+            <ActionCard key={storytellerAction.id} action={storytellerAction} snapshot={snapshot} host send={send} begin={begin} now={now} />
+          </div>
+          {picking && <div className="public-declaration__picker game-box--selecting">{picker}</div>}
+        </> : <p className="muted" role="status">{host ? '正在等待服务器更新裁定...' : '正在等待说书人决策...'}</p>}
+      {snapshot.network.connection !== 'connected' && <p role="status">连接中断，正在重连。恢复后同步裁定结果。</p>}
+      {(error || snapshot.network.error) && <p role="alert">{error || snapshot.network.error}</p>}
+      {!ended && !host && onAdjudicate && <button type="button" className="button button--secondary" onClick={onAdjudicate}>前往说书人裁定</button>}
+      {!ended && host && snapshot.storytellerControl?.mode === 'automated' && <button type="button" className="button button--secondary"
+        disabled={remoteWriteBlocked(snapshot)} onClick={() => send({ type: 'control', yes: false })}>切换人工处理</button>}
+    </div>
+  </Modal>;
+}

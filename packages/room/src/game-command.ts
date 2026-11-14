@@ -17,12 +17,13 @@ export type RoomGameCommand =
   | { readonly type: 'enterNight' }
   | { readonly type: 'nominate'; readonly nominee: number }
   | { readonly type: 'endNominations' }
-  | { readonly type: 'publicClaim'; readonly claim: PublicClaim }
+  | { readonly type: 'publicClaim'; readonly claim: PublicClaim; readonly intentId?: string }
+  | { readonly type: 'reviewDeclaration'; readonly id: string; readonly actor: number; readonly day: number; readonly allow: boolean }
   | { readonly type: 'storytellerKill'; readonly target: number }
   | { readonly type: 'forceEnd'; readonly winner: Alignment; readonly reason: string };
 
 const STORYTELLER_COMMANDS: ReadonlySet<string> = new Set([
-  'execute', 'nominations', 'startVote', 'lastCall', 'extend', 'enterDay', 'endDay', 'enterNight', 'endNominations', 'storytellerKill', 'forceEnd',
+  'execute', 'nominations', 'startVote', 'lastCall', 'extend', 'enterDay', 'endDay', 'enterNight', 'endNominations', 'storytellerKill', 'forceEnd', 'reviewDeclaration',
 ]);
 
 export function isStorytellerCommand(type: string): boolean {
@@ -85,4 +86,5 @@ export function toEngineCommand(action: RoomGameCommand, actor: CommandActor): C
 }
 
 /** A staged control signal is distinct from completed engine work. */
-export type RoomCommandResult = CommandResult | { readonly type: 'nominations' | 'lastCall' | 'extend' | 'endNominations' | 'nominate'; readonly accepted: true };
+export type RoomCommandResult = CommandResult | { readonly type: 'nominations' | 'lastCall' | 'extend' | 'endNominations' | 'nominate' | 'reviewDeclaration'; readonly accepted: true }
+  | { readonly type: 'publicClaim'; readonly accepted: true; readonly allowed: false };

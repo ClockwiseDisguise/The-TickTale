@@ -6,13 +6,17 @@ import { hostSnapshot, playerSnapshot, targetAction } from '../fixtures/snapshot
 import type { BeginSelection } from '../../src/features/game/selection/types';
 afterEach(cleanup);
 it('keeps the storyteller waiting for a player-owned choice',()=>{render(<ActionCard action={targetAction('Fortuneteller',false)} snapshot={hostSnapshot()} host begin={()=>{}} send={()=>true} now={0}/>);expect(screen.queryByRole('button',{name:'确认选择'})).toBeNull();expect(screen.getByText(/等待.*选择两名玩家/)).toBeTruthy();});
-it('preserves the first slot while choosing the second and submits only after explicit confirmation',()=>{
+it('keeps both picker selections for the final action confirmation',()=>{
  let selection:Parameters<BeginSelection>[0]|undefined;const send=vi.fn(()=>true);
  render(<ActionCard action={targetAction()} snapshot={playerSnapshot()} host={false} begin={value=>{selection=value;}} send={send} now={0}/>);
- fireEvent.click(screen.getByRole('button',{name:'选择第 1 名玩家'}));act(()=>selection!.complete(['s1']));
- expect((screen.getByRole('button',{name:'确认选择'}) as HTMLButtonElement).disabled).toBe(true);
- fireEvent.click(screen.getByRole('button',{name:'选择第 2 名玩家'}));expect(selection?.eligible).toEqual(['s2','s3']);act(()=>selection!.complete(['s2']));
- expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认选择'}));
- expect(send).toHaveBeenCalledWith({type:'submitAction',actionId:'target-1',ids:['s1','s2'],roleIds:[]});
+ fireEvent.click(screen.getByRole('button',{name:'选择 2 名玩家'}));
+ expect(selection).toMatchObject({count:2,eligible:['s1','s2','s3']});
+ expect(send).not.toHaveBeenCalled();
+ act(()=>selection!.complete(['s1','s2']));
+ expect(send).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'确认选择'}));
+ expect(send).toHaveBeenCalledExactlyOnceWith({type:'submitAction',actionId:'target-1',ids:['s1','s2'],roleIds:[]});
+ expect(screen.getByRole('region',{name:'已提交选择'}).textContent).toMatch(/玩家1.*玩家2/);
+ expect(screen.queryByRole('button',{name:'选择 2 名玩家'})).toBeNull();
 });
-it('allows an explicitly authorized storyteller choice without impersonation',()=>{render(<ActionCard action={targetAction()} snapshot={hostSnapshot()} host begin={()=>{}} send={()=>true} now={0}/>);expect(screen.getByRole('button',{name:'选择第 1 名玩家'})).toBeTruthy();expect(screen.getByRole('button',{name:'选择第 2 名玩家'})).toBeTruthy();});
+it('allows an explicitly authorized storyteller choice without impersonation',()=>{render(<ActionCard action={targetAction()} snapshot={hostSnapshot()} host begin={()=>{}} send={()=>true} now={0}/>);expect(screen.getByRole('button',{name:'选择 2 名玩家'})).toBeTruthy();});

@@ -1,119 +1,107 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { ActionCard } from '../../src/features/game/night/ActionCard';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { PlayerSelection, RoleSelection } from '../../src/features/game/selection/SelectionChoices';
 import type { BeginSelection } from '../../src/features/game/selection/types';
-import { playerSnapshot, targetAction } from '../fixtures/snapshots';
+import { playerSnapshot } from '../fixtures/snapshots';
+import { StrictMode, useState } from 'react';
 
 afterEach(cleanup);
 
-it.each(['Fortuneteller', 'Imp'])('%s selects and replaces individual slots without duplicating another target', role => {
-  let request: Parameters<BeginSelection>[0] | undefined;
-  const send = vi.fn(() => true);
-  render(<ActionCard action={targetAction(role)} snapshot={playerSnapshot()} host={false} begin={value => { request = value; }} send={send} now={0} />);
-  const first = screen.getByRole('button', { name: '选择第 1 名玩家' });
-  const second = screen.getByRole('button', { name: '选择第 2 名玩家' });
-  const confirm = screen.getByRole('button', { name: '确认选择' }) as HTMLButtonElement;
-
-  fireEvent.click(second);
-  expect(request).toMatchObject({ kind: 'players', count: 1, eligible: ['s1', 's2', 's3'] });
-  act(() => request!.complete(['s2']));
-  expect(second.textContent).toContain('2号 · 玩家2');
-  expect(first.querySelector('.game-seat--empty')).toBeTruthy();
-  expect(confirm.disabled).toBe(true);
-
-  fireEvent.click(first);
-  expect(request?.eligible).toEqual(['s1', 's3']);
-  act(() => request!.complete(['s2']));
-  expect(first.querySelector('.game-seat--empty')).toBeTruthy();
-  act(() => request!.complete(['s3']));
-  expect(first.textContent).toContain('3号 · 玩家3');
-  expect(second.textContent).toContain('2号 · 玩家2');
-  expect(confirm.disabled).toBe(false);
-
-  fireEvent.click(second);
-  expect(request?.eligible).toEqual(['s1', 's2']);
-  act(() => request!.complete(['s1']));
-  expect(first.textContent).toContain('3号 · 玩家3');
-  expect(second.textContent).toContain('1号 · 玩家1');
-  expect(send).not.toHaveBeenCalled();
-  fireEvent.click(confirm);
-  expect(send).toHaveBeenCalledWith({ type: 'submitAction', actionId: 'target-1', ids: ['s3', 's1'], ...(role === 'Fortuneteller' ? { roleIds: [] } : {}) });
+it('opens one picker with existing targets and returns the complete replacement in pick order', () => {
+  let request!: Parameters<BeginSelection>[0];
+  const onChange = vi.fn();
+  render(<PlayerSelection snapshot={playerSnapshot()} begin={value => { request = value; }}
+    count={2} label="选择 2 名玩家" eligible={['s1', 's2', 's3']} selected={['s2', 's1']} onChange={onChange} />);
+  const trigger = screen.getByRole('button', { name: '选择 2 名玩家', description: /2号 · 玩家2.*1号 · 玩家1/ });
+  expect(trigger.classList.contains('information-card')).toBe(true);
+  expect(trigger.querySelectorAll('.information-card__items .information-card__item .information-token')).toHaveLength(2);
+  expect(trigger.querySelector('button')).toBeNull();
+  fireEvent.click(trigger);
+  expect(request).toMatchObject({ kind: 'players', count: 2, initialSelected: ['s2', 's1'], eligible: ['s1', 's2', 's3'] });
+  for (const invalid of [['s1'], ['s2', 's2'], ['s2', 'stale'], ['s1', 's2', 's3']]) request.complete(invalid);
+  expect(onChange).not.toHaveBeenCalled();
+  request.complete(['s3', 's2']);
+  expect(onChange).toHaveBeenCalledExactlyOnceWith(['s3', 's2']);
 });
 
-it.each(['Fortuneteller', 'Imp'])('%s clears a revoked target without moving the other slot', role => {
-  let request: Parameters<BeginSelection>[0] | undefined;
-  const send = vi.fn(() => true);
-  const action = { ...targetAction(role), targets: ['s1', 's2'] };
-  const props = { action, snapshot: playerSnapshot(), host: false, begin: (value: Parameters<BeginSelection>[0]) => { request = value; }, send, now: 0 };
-  const view = render(<ActionCard {...props} />);
-  view.rerender(<ActionCard {...props} action={{ ...action, eligiblePlayers: ['s2', 's3'] }} />);
-  const first = screen.getByRole('button', { name: '选择第 1 名玩家' });
-  const second = screen.getByRole('button', { name: '选择第 2 名玩家' });
-  expect(first.querySelector('.game-seat--empty')).toBeTruthy();
-  expect(second.textContent).toContain('2号 · 玩家2');
-  expect((screen.getByRole('button', { name: '确认选择' }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(first);
-  expect(request?.eligible).toEqual(['s3']);
-  act(() => request!.complete(['s3']));
-  expect(second.textContent).toContain('2号 · 玩家2');
+it('fills the sole required player once, revises a revoked pick, and leaves the final action to its owner', () => {
+  const change = vi.fn();
+  const begin = vi.fn();
+  function Form({ eligible, disabled, min = 1 }: { eligible: string[]; disabled?: boolean; min?: number }) {
+    const [selected, setSelected] = useState<string[]>([]);
+    return <PlayerSelection snapshot={playerSnapshot()} count={1} min={min} label="目标" begin={begin}
+      eligible={eligible} disabled={disabled} selected={selected} onChange={ids => { change(ids); setSelected(ids); }} />;
+  }
+  const view = render(<StrictMode><Form eligible={['s2']} disabled /></StrictMode>);
+  expect(change).not.toHaveBeenCalled();
+  view.rerender(<StrictMode><Form eligible={['s2']} min={0} /></StrictMode>);
+  expect(change).not.toHaveBeenCalled();
+  view.rerender(<StrictMode><Form eligible={['s2','s2']} /></StrictMode>);
+  expect(change).toHaveBeenCalledExactlyOnceWith(['s2']);
+  expect(screen.getByRole('button', { name: '目标' }).textContent).toContain('2号 · 玩家2');
+  view.rerender(<StrictMode><Form eligible={['s3']} /></StrictMode>);
+  expect(change.mock.calls.map(([ids]) => ids)).toEqual([['s2'], ['s3']]);
+  view.rerender(<StrictMode><Form eligible={['s1', 's2']} /></StrictMode>);
+  expect(change.mock.calls.map(([ids]) => ids)).toEqual([['s2'], ['s3'], []]);
+  expect(screen.getByRole('button', { name: '目标' }).querySelector('.game-seat--empty')).toBeTruthy();
+  expect(begin).not.toHaveBeenCalled();
 });
 
-it('merges a delayed slot choice with the latest sibling and rejects a sibling duplicate', () => {
-  let request: Parameters<BeginSelection>[0] | undefined;
-  render(<ActionCard action={targetAction()} snapshot={playerSnapshot()} host={false} begin={value => { request = value; }} send={() => true} now={0} />);
-  const first = screen.getByRole('button', { name: '选择第 1 名玩家' });
-  const second = screen.getByRole('button', { name: '选择第 2 名玩家' });
-  fireEvent.click(first);
-  const earlier = request!;
-  fireEvent.click(second);
-  act(() => request!.complete(['s2']));
-  act(() => earlier.complete(['s2']));
-  expect(first.querySelector('.game-seat--empty')).toBeTruthy();
-  act(() => earlier.complete(['s3']));
-  expect(first.textContent).toContain('3号 · 玩家3');
-  expect(second.textContent).toContain('2号 · 玩家2');
+it('auto-fills the single required role by its original ID once even if the parent has not echoed it', () => {
+  const onChange = vi.fn();
+  const props = { snapshot: playerSnapshot(), label: '角色', begin: vi.fn(), onChange };
+  const view = render(<StrictMode><RoleSelection {...props} eligible={['imp']} /></StrictMode>);
+  view.rerender(<StrictMode><RoleSelection {...props} eligible={['imp']} /></StrictMode>);
+  expect(onChange).toHaveBeenCalledExactlyOnceWith(['imp']);
+  expect(screen.getByRole('button', { name: '角色' }).querySelector('.information-card__item .role-icon')).toBeTruthy();
+  view.rerender(<StrictMode><RoleSelection {...props} eligible={['librarian']} disabled /></StrictMode>);
+  expect(onChange).toHaveBeenCalledTimes(1);
 });
 
-it('submits a variable-size target list without leaking empty slots', () => {
-  let request: Parameters<BeginSelection>[0] | undefined;
-  const send = vi.fn(() => true);
-  const action = { ...targetAction('Imp'), targetCount: 3, decision: { ...targetAction().decision!, min: 2, max: 3 } };
-  render(<ActionCard action={action} snapshot={playerSnapshot()} host={false} begin={value => { request = value; }} send={send} now={0} />);
-  fireEvent.click(screen.getByRole('button', { name: '选择第 3 名玩家' }));
-  act(() => request!.complete(['s3']));
-  expect((screen.getByRole('button', { name: '确认选择' }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: '选择第 2 名玩家' }));
-  expect(request?.eligible).toEqual(['s1', 's2']);
-  act(() => request!.complete(['s2']));
-  fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
-  expect(send).toHaveBeenCalledWith({ type: 'submitAction', actionId: action.id, ids: ['s2', 's3'] });
+it('checks a pending selection against the latest permission, bounds, decision and candidates', () => {
+  let request!: Parameters<BeginSelection>[0];
+  const onChange = vi.fn();
+  const props = { snapshot: playerSnapshot(), begin: (value: Parameters<BeginSelection>[0]) => { request = value; },
+    count: 3, min: 1, decisionId: 'old', label: '玩家', eligible: ['s1', 's2', 's3'], selected: ['', 's2'], onChange };
+  const view = render(<PlayerSelection {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: '玩家' }));
+  expect(request).toMatchObject({ count: 3, min: 1, initialSelected: ['s2'] });
+  view.rerender(<PlayerSelection {...props} eligible={['s2', 's3']} />);
+  request.complete(['s1']);
+  view.rerender(<PlayerSelection {...props} min={2} />);
+  request.complete(['s2']);
+  view.rerender(<PlayerSelection {...props} disabled />);
+  request.complete(['s2']);
+  view.rerender(<PlayerSelection {...props} decisionId="new" />);
+  request.complete(['s2']);
+  expect(onChange).not.toHaveBeenCalled();
+  view.rerender(<PlayerSelection {...props} />);
+  request.complete(['s3']);
+  expect(onChange).toHaveBeenCalledExactlyOnceWith(['s3']);
 });
 
-it('drops targets from removed slots when the decision maximum shrinks', () => {
-  let request: Parameters<BeginSelection>[0] | undefined;
-  const send = vi.fn(() => true);
-  const action = { ...targetAction('Imp'), targetCount: 3, targets: ['s1', 's2', 's3'], decision: { ...targetAction().decision!, min: 2, max: 3 } };
-  const props = { action, snapshot: playerSnapshot(), host: false, begin: (value: Parameters<BeginSelection>[0]) => { request = value; }, send, now: 0 };
-  const view = render(<ActionCard {...props} />);
-  view.rerender(<ActionCard {...props} action={{ ...action, targetCount: 2, decision: { ...action.decision, max: 2 } }} />);
-  fireEvent.click(screen.getByRole('button', { name: '选择第 1 名玩家' }));
-  expect(request?.eligible).toEqual(['s1', 's3']);
-  fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
-  expect(send).toHaveBeenCalledWith({ type: 'submitAction', actionId: action.id, ids: ['s1', 's2'] });
+it('allows an authorized empty selection even with no remaining candidates', () => {
+  let request!: Parameters<BeginSelection>[0];
+  const onChange = vi.fn();
+  render(<PlayerSelection snapshot={playerSnapshot()} begin={value => { request = value; }}
+    count={1} min={0} label="选择玩家" eligible={[]} onChange={onChange} />);
+  fireEvent.click(screen.getByRole('button', { name: '选择玩家' }));
+  request.complete([]);
+  expect(onChange).toHaveBeenCalledExactlyOnceWith([]);
 });
 
-it('clears only the chosen slot and frees that player for another slot', () => {
-  let request: Parameters<BeginSelection>[0] | undefined;
-  const send = vi.fn(() => true);
-  const action = { ...targetAction('Imp'), targetCount: 3, targets: ['s1', 's2', 's3'], decision: { ...targetAction().decision!, min: 2, max: 3 } };
-  render(<ActionCard action={action} snapshot={playerSnapshot()} host={false} begin={value => { request = value; }} send={send} now={0} />);
-  fireEvent.click(screen.getByRole('button', { name: '清除第 3 名玩家' }));
-  expect(screen.getByRole('button', { name: '选择第 1 名玩家' }).textContent).toContain('1号 · 玩家1');
-  expect(screen.getByRole('button', { name: '选择第 2 名玩家' }).textContent).toContain('2号 · 玩家2');
-  expect(screen.getByRole('button', { name: '选择第 3 名玩家' }).querySelector('.game-seat--empty')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '选择第 1 名玩家' }));
-  expect(request?.eligible).toEqual(['s1', 's3']);
-  fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
-  expect(send).toHaveBeenCalledWith({ type: 'submitAction', actionId: action.id, ids: ['s1', 's2'] });
+it('reopens role choices by icon and returns only currently eligible original role IDs', () => {
+  let request!: Parameters<BeginSelection>[0];
+  const onChange = vi.fn();
+  const props = { snapshot: playerSnapshot(), begin: (value: Parameters<BeginSelection>[0]) => { request = value; },
+    count: 2, min: 1, label: '选择角色', eligible: ['washerwoman', 'imp'], selected: ['imp'], onChange };
+  const view = render(<RoleSelection {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: '选择角色' }));
+  expect(request).toMatchObject({ kind: 'roles', count: 2, min: 1, initialSelected: ['Imp'], eligible: ['Washerwoman', 'Imp'] });
+  view.rerender(<RoleSelection {...props} eligible={['imp']} />);
+  request.complete(['Washerwoman', 'Imp']);
+  expect(onChange).not.toHaveBeenCalled();
+  request.complete(['Imp']);
+  expect(onChange).toHaveBeenCalledExactlyOnceWith(['imp']);
 });

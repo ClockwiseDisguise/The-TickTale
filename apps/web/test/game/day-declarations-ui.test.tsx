@@ -28,6 +28,20 @@ it('offers the identical Slayer ceremony to a dead bluffing player and retains i
   fireEvent.click(screen.getByRole('button', { name: '重试同一声明' }));
   expect(send.mock.calls.at(-1)![0]).toEqual(first);
 });
+it('requires the selected Slayer target to still occupy a seat at submission', () => {
+  const snapshot = playerSnapshot({ phase: 'day', dayStage: 'nominations' });
+  let request!: Parameters<BeginSelection>[0]; const send = vi.fn(() => true);
+  const props = { room, send, now: 0, begin: (value: typeof request) => { request = value; } };
+  const view = render(<DeclarationPanel {...props} snapshot={snapshot} />);
+  fireEvent.click(screen.getByRole('button', { name: '以猎手身份发动声明' }));
+  fireEvent.click(screen.getByRole('button', { name: '猎手声明目标' }));
+  act(() => request.complete(['s2']));
+  view.rerender(<DeclarationPanel {...props} snapshot={{ ...snapshot, seats: snapshot.seats.map(seat => seat.id === 's2' ? { ...seat, playerId: undefined } : seat) }} />);
+  const submit = screen.getByRole('button', { name: '确认公开声明' }) as HTMLButtonElement;
+  expect(submit.disabled).toBe(true);
+  fireEvent.click(submit);
+  expect(send).not.toHaveBeenCalled();
+});
 it('shows acceptance without a ballot and distinguishes an actual execution from a completed day', () => {
   const snapshot = { ...voteSnapshot(), dayStage: 'accepting' as const };
   const props = { snapshot, room, send: () => true, begin() {}, now: 0 };

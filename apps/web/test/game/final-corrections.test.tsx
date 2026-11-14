@@ -30,6 +30,8 @@ it.each([false,true])('requires explicit ghost consent after real Slayer death a
  await expect.poll(()=>game.snapshot(st).voting?.order.length).toBe(5);
  const vote=game.snapshot(st).voting!; game.setVote(5,vote.id,true,false);
  const hit=game.interruptDeclaration({type:'publicClaim',claim:{type:'slayer',target:5,intentId:'unsealed-death'}},{kind:'player',seat:1});
+ await expect.poll(()=>game.snapshot(st).pendingDeclarationReview?.id).toBe('unsealed-death');
+ await game.dispatch({type:'reviewDeclaration',id:'unsealed-death',actor:1,day:1,allow:true},st);
  await expect.poll(()=>game.pending.some(p=>p.kind==='storyteller')).toBe(true);
  game.answer(game.pending.find(p=>p.kind==='storyteller')!.id,{confirmed:true},true); await hit;
  transport.request.mockImplementation((request: import('@ticktale/protocol').ClientRequest) => Promise.resolve(

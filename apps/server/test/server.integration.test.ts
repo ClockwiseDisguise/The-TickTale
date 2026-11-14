@@ -483,8 +483,24 @@ describe('minimal real HTTP + WebSocket game', () => {
     expect(vote.game!.voting!.order).toEqual([1, 2, 3, 4, 5]);
     const voteId = vote.game!.voting!.id;
     for (const peer of players) expect((await peer.request('vote.set', { roomId: room.id, voteId, raised: true, useDeadVote: true })).ok).toBe(true);
+    const beforeReview = await players[1]!.logs(room.id);
     const ceremony = { type: 'publicClaim' as const, claim: { type: 'slayer' as const, target: 5, intentId: 'wire-dead-bluff' } };
     expect((await players[0]!.request('game.command', { roomId: room.id, command: ceremony })).ok).toBe(true);
+    const reviewing = await host.snapshot(snapshot => snapshot.game?.pendingDeclarationReview?.claim.type === 'slayer', 'private declaration review');
+    const review = reviewing.game!.pendingDeclarationReview!;
+    expect(review).toMatchObject({ actor: 1, day: 2, claim: ceremony.claim });
+    expect(reviewing.game!.pendingDeclaration).toBeUndefined();
+    expect(reviewing.game!.decisions).toEqual([]);
+    const authorReview = await players[0]!.snapshot(snapshot => snapshot.game?.pendingDeclarationReview?.id === review.id);
+    expect(authorReview.game!.pendingDeclarationReview).toEqual(review);
+    expect(authorReview.game!.self!.declarationUsedToday).toBe(true);
+    expect((await players[1]!.request('session.get', { roomId: room.id })).ok).toBe(true);
+    expect(players[1]!.latest!.game!.pendingDeclarationReview).toBeUndefined();
+    expect(players[1]!.latest!.game!.pendingDeclaration).toBeUndefined();
+    expect(players[1]!.latest!.game!.declarationResult).toBeUndefined();
+    expect(await players[1]!.logs(room.id)).toEqual(beforeReview);
+    expect((await players[0]!.request('game.command', { roomId: room.id, command: { type: 'reviewDeclaration', id: review.id, actor: review.actor, day: review.day, allow: true } })).ok).toBe(false);
+    expect((await host.request('game.command', { roomId: room.id, command: { type: 'reviewDeclaration', id: review.id, actor: review.actor, day: review.day, allow: true } })).ok).toBe(true);
     const held = await host.snapshot(snapshot => snapshot.game?.pendingDeclaration?.intentId === 'wire-dead-bluff' && !!snapshot.game.decisions.length, 'public declaration');
     const publicHeld = await players[1]!.snapshot(snapshot => snapshot.game?.pendingDeclaration?.intentId === 'wire-dead-bluff');
     expect(publicHeld.game!.decisions).toEqual([]);
@@ -503,6 +519,29 @@ describe('minimal real HTTP + WebSocket game', () => {
     const consumed = await players[0]!.request('session.get', { roomId: room.id });
     expect(consumed.ok && 'game' in consumed.result && consumed.result.game?.players[0]!.deadVoteAvailable).toBe(false);
     expect((await players[0]!.request('vote.set', { roomId: room.id, voteId, raised: true, useDeadVote: true })).ok).toBe(false);
+    const beforeBlocked = await players[2]!.logs(room.id);
+    const blockedStatement = { type: 'publicClaim' as const, intentId: 'wire-blocked-statement', claim: { type: 'statement' as const, text: '这条声明不能公开' } };
+    expect((await players[1]!.request('game.command', { roomId: room.id, command: blockedStatement })).ok).toBe(true);
+    const blockReview = await host.snapshot(snapshot => snapshot.game?.pendingDeclarationReview?.actor === 2, 'statement review');
+    const blockedId = blockReview.game!.pendingDeclarationReview!.id;
+    expect(blockReview.game!.pendingDeclarationReview!.claim).toEqual(blockedStatement.claim);
+    await players[1]!.snapshot(snapshot => snapshot.game?.pendingDeclarationReview?.id === blockedId);
+    expect((await host.request('game.command', { roomId: room.id, command: { type: 'reviewDeclaration', id: blockedId, actor: 2, day: 2, allow: false } })).ok).toBe(true);
+    const blocked = await players[1]!.snapshot(snapshot => snapshot.game?.declarationReviewResult?.id === blockedId, 'blocked declaration result');
+    expect(blocked.game!.declarationReviewResult).toEqual({ id: blockedId, actor: 2, day: 2, allowed: false });
+    expect(blocked.game!.pendingDeclarationReview).toBeUndefined();
+    expect(blocked.game!.self!.declarationUsedToday).toBe(true);
+    expect((await players[2]!.request('session.get', { roomId: room.id })).ok).toBe(true);
+    expect(players[2]!.latest!.game!.pendingDeclarationReview).toBeUndefined();
+    expect(players[2]!.latest!.game!.declarationReviewResult).toBeUndefined();
+    expect(await players[2]!.logs(room.id)).toEqual(beforeBlocked);
+    expect((await players[1]!.request('game.command', { roomId: room.id, command: { type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'wire-after-block' } } })).ok).toBe(false);
+    players[1]!.close(); players[1] = await connect(2);
+    expect(players[1]!.latest!.game!.self!.declarationUsedToday).toBe(true);
+    expect(players[1]!.latest!.game!.declarationReviewResult).toEqual(blocked.game!.declarationReviewResult);
+    expect((await players[1]!.request('game.command', { roomId: room.id, command: blockedStatement })).ok).toBe(true);
+    expect((await players[1]!.request('game.command', { roomId: room.id, command: { type: 'publicClaim', intentId: 'wire-after-reconnect', claim: { type: 'custom', tag: 'another-claim', text: '重新连接后再试' } } })).ok).toBe(false);
+    expect(await players[2]!.logs(room.id)).toEqual(beforeBlocked);
     expect((await host.request('game.command', { roomId: room.id, command: { type: 'endNominations' } })).ok).toBe(true);
     expect((await host.request('game.command', { roomId: room.id, command: { type: 'execute' } })).ok).toBe(true);
     const ended = await players[0]!.snapshot(snapshot => snapshot.game?.lifecycle === 'ended' && snapshot.room.status === 'finished', 'good victory');
@@ -691,6 +730,11 @@ it('waits after dealing and keeps red-herring selection directly before the play
     const answer = decision.type === 'confirmation' ? { confirmed: true } : decision.type === 'information' ? decision.information!.value : decision.type === 'recognition' ? true : decision.type === 'bluffs' ? decision.roles.slice(0, 3)
       : decision.ownerSeat === 4 ? [4] : decision.ownerSeat === 1 ? [2, 5] : [2];
     const owner = decision.ownerSeat === undefined ? host : peers[decision.ownerSeat]!;
+    if (decision.ownerSeat !== undefined) {
+      expect(decision.canAnswer).toBe(false);
+      expect(await host.request('decision.answer', { roomId, decisionId: decision.id, answer })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+      expect(await host.request('decision.abandon', { roomId, decisionId: decision.id })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    }
     expect((await owner.request('decision.answer', { roomId, decisionId: decision.id, answer })).ok).toBe(true);
     await host.snapshot(s => !s.game?.decisions.some(item => item.id === decision.id));
   }

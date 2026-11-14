@@ -1,4 +1,4 @@
-import { nominateForTest, confirmNominationForTest } from './day-test-helpers.js';
+import { nominateForTest, confirmNominationForTest, reviewDeclarationForTest } from './day-test-helpers.js';
 import { type GameId, type RoomId } from '@ticktale/core';
 import { expect, it } from 'vitest';
 import { slayer, virgin, scarletWoman, recluse, spy, drunk } from '../../characters/src/index.js';
@@ -19,6 +19,7 @@ async function setup(roles = ['slayer', 'virgin', 'monk', 'scarlet-woman', 'imp'
 }
 async function shot(game: Awaited<ReturnType<typeof setup>>, target: number, id: string, actor = 1) {
   const work = game.dispatch({ type: 'publicClaim', claim: { type: 'slayer', target, intentId: id } }, { kind: 'player', seat: actor });
+  await reviewDeclarationForTest(game);
   await expect.poll(() => game.pending[0]?.kind).toBe('storyteller');
   game.answer(game.pending[0]!.id, { confirmed: true }, true);
   await work;
@@ -29,6 +30,8 @@ it('resolves real Slayer death through Scarlet Woman succession before checking 
   expect(game.state.players[4]!.alive).toBe(false);
   expect(game.state.players[3]!.role).toBe('imp');
   expect(game.state.status).toBe('running');
+  await game.dispatch({ type: 'enterNight' }, st);
+  await game.dispatch({ type: 'enterDay' }, st);
   await shot(game, 4, 'spent');
   expect(game.state.players[3]!.alive).toBe(true);
   expect(game.snapshot({ kind: 'player', seat: 2 }).declarationResult!.text).toBe('没有发生任何事');
@@ -42,6 +45,8 @@ it.each(['miss', 'dead-target', 'impaired', 'dead-actor'] as const)('spends only
   expect(game.snapshot({ kind: 'player', seat: 2 }).declarationResult!.text).toBe('没有发生任何事');
   if (kind === 'dead-actor') game.state.players[0]!.alive = true;
   if (kind === 'impaired') game.state.players[0]!.status.effects = [];
+  await game.dispatch({ type: 'enterNight' }, st);
+  await game.dispatch({ type: 'enterDay' }, st);
   await shot(game, 5, 'next');
   expect(game.state.players[4]!.alive).toBe(kind !== 'dead-actor');
   game.close();
@@ -117,6 +122,7 @@ it.each(['slayer', 'virgin'] as const)('keeps Drunk perceived %s day interaction
 it('allows Recluse demon registration to die without triggering Scarlet Woman succession', async () => {
   const game = await setup(['slayer', 'virgin', 'monk', 'recluse', 'scarlet-woman', 'imp']);
   const work = game.dispatch({ type: 'publicClaim', claim: { type: 'slayer', target: 4, intentId: 'registered-hit' } }, { kind: 'player', seat: 1 });
+  await reviewDeclarationForTest(game);
   await expect.poll(() => game.pending.length).toBe(1);
   game.answer(game.pending[0]!.id, { confirmed: true }, true);
   await expect.poll(() => (game.pending[0]?.question as { type?: string })?.type).toBe('registerPlayer');
@@ -165,6 +171,7 @@ it('terminates an interrupted vote cleanly when Slayer ends the game without wri
   const ballot = game.dispatch({ type: 'startVote' }, st);
   await expect.poll(() => game.snapshot(st).voting?.order.length).toBe(5);
   const hit = game.interruptDeclaration({ type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'winning-shot' } }, { kind: 'player', seat: 1 });
+  await reviewDeclarationForTest(game);
   await expect.poll(() => game.pending.some(p => p.kind === 'storyteller')).toBe(true);
   game.answer(game.pending.find(p => p.kind === 'storyteller')!.id, { confirmed: true }, true);
   await hit; await ballot;
@@ -202,6 +209,7 @@ it('freezes the vote-start threshold across a real Slayer death and keeps alread
   game.setVote(4, id, true, false); game.advanceVote(id);
   game.setVote(1, id, true, false);
   const hit = game.interruptDeclaration({ type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'threshold' } }, { kind: 'player', seat: 1 });
+  await reviewDeclarationForTest(game);
   await expect.poll(() => game.pending.some(p => p.kind === 'storyteller')).toBe(true);
   game.answer(game.pending.find(p => p.kind === 'storyteller')!.id, { confirmed: true }, true); await hit;
   expect(game.snapshot(st).voting).toMatchObject({ cursor: 1, threshold: 3 });
@@ -212,8 +220,14 @@ it('freezes the vote-start threshold across a real Slayer death and keeps alread
 });
 it('generic role guesses do not fire or spend Slayer', async () => {
   const game = await setup();
-  await game.dispatch({ type: 'publicClaim', claim: { type: 'roleGuess', guesses: [{ target: { seat: 5, alive: true }, role: 'imp' }] } }, { kind: 'player', seat: 1 });
+  const guess = game.dispatch({ type: 'publicClaim', claim: { type: 'roleGuess', guesses: [{ target: { seat: 5, alive: true }, role: 'imp' }] } }, { kind: 'player', seat: 1 });
+  await reviewDeclarationForTest(game);
+  await guess;
   expect(game.state.players[4]!.alive).toBe(true);
+  expect(game.snapshot({ kind: 'player', seat: 1 }).knownAbilityRemaining).toBe(1);
+  expect(game.snapshot({ kind: 'player', seat: 1 }).declarationUsedToday).toBe(true);
+  await game.dispatch({ type: 'enterNight' }, st);
+  await game.dispatch({ type: 'enterDay' }, st);
   await shot(game, 5, 'explicit-shot'); expect(game.state.players[4]!.alive).toBe(false); game.close();
 });
 
@@ -228,6 +242,7 @@ it('preserves a newly dead voter ghost vote when its living ballot was sealed ju
   game.setVote(5, id, true, false); game.advanceVote(id);
   // No await: queue the death before the original writer accounts this sealed ballot.
   const hit = game.interruptDeclaration({ type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'sealed-living-voter' } }, { kind: 'player', seat: 1 });
+  await reviewDeclarationForTest(game);
   await expect.poll(() => game.pending.some(p => p.kind === 'storyteller')).toBe(true);
   game.answer(game.pending.find(p => p.kind === 'storyteller')!.id, { confirmed: true }, true);
   await hit;

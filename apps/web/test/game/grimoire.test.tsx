@@ -74,9 +74,13 @@ it('edits prepared seats with typed controls and preserves the decision draft th
  fireEvent.click(screen.getByRole('button',{name:'1号酒鬼认知角色'}));
  expect(request?.eligible).toEqual(['Washerwoman','Librarian']);
  act(()=>request!.complete(['Librarian']));
+ expect(send).not.toHaveBeenCalled();
+ rerender(<GrimoirePreparation decision={{ ...decision, grimoire: { ...decision.grimoire!, perceivedRoles: ['washerwoman'] } }} snapshot={snapshot} send={send} begin={begin}/>);
+ expect(screen.getByRole('button',{name:'1号酒鬼认知角色'}).textContent).toContain('洗衣妇');
+ expect(send).not.toHaveBeenCalled();
  fireEvent.click(screen.getByLabelText('1号死亡票可用'));
  fireEvent.click(screen.getByRole('button',{name:'确认展示'}));
- expect(send).toHaveBeenCalledWith({type:'answer',actionId:'prepare-spy',answer:{confirmed:true,players:[{seat:1,role:'drunk',alignment:'good',alive:true,drunk:false,poisoned:false,perceivedRole:'librarian',deadVoteAvailable:false}]}});
+ expect(send).toHaveBeenCalledWith({type:'answer',actionId:'prepare-spy',answer:{confirmed:true,players:[{seat:1,role:'drunk',alignment:'good',alive:true,drunk:false,poisoned:false,perceivedRole:'washerwoman',deadVoteAvailable:false}]}});
 });
 it('retains storyteller finish and continue-wait controls after automated approval',()=>{
  const send=vi.fn();render(<GrimoireControls snapshot={hostSnapshot({grimoire:{state:'ready',id:'grant-one',actorSeat:4,deadline:10}})} send={send} now={20}/>);

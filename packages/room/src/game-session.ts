@@ -4,7 +4,7 @@ import {
   type AccountId, type CharacterRegistry, type CommandActor,
   type DecisionGateway, type DecisionId, type GameEngine, type GameId, type JournalEntry,
   type GameLoopResult, type GameProjectionOptions, type GameState, type GameView, type GameViewer,
-  type PendingDecision, type PlayerKnownIdentity, type RandomSource, type RoomId, type StartGameRequest,
+  type PendingDecision, type PlayerKnownIdentity, type PublicClaim, type RandomSource, type RoomId, type StartGameRequest,
 } from '@ticktale/core';
 import type { GrimoireForm } from '@ticktale/core';
 import { createGrimoireAccess, type GrimoireView, type GrimoireOperation } from './grimoire-access.js';
@@ -30,7 +30,12 @@ export interface SessionVotingView {
   readonly ballots: readonly { readonly seat: number; readonly raised: boolean; readonly useDeadVote?: boolean; readonly counted?: boolean }[];
 }
 export interface PublicDeclaration { readonly actor: number; readonly ability: 'slayer'; readonly target: number; readonly intentId: string }
+export interface DeclarationReview { readonly id: string; readonly actor: number; readonly day: number; readonly claim: PublicClaim }
+export type DeclarationReviewResult = Omit<DeclarationReview, 'claim'> & { readonly allowed: boolean };
 export interface GameSessionSnapshot {
+  readonly pendingDeclarationReview?: DeclarationReview;
+  readonly declarationReviewResult?: DeclarationReviewResult;
+  readonly declarationUsedToday?: boolean;
   readonly completedDeclarationIntents?: readonly string[];
   readonly pendingDeclaration?: PublicDeclaration;
   readonly declarationResult?: PublicDeclaration & { readonly text: string };
@@ -150,7 +155,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   let noticeQueued = false;
   let pendingDeclaration: PublicDeclaration | undefined;
   let declarationResult: (PublicDeclaration & { text: string }) | undefined;
-  const declarationIntents = new Map<string, { target: number; promise: Promise<RoomCommandResult> }>();
+  let pendingDeclarationReview: DeclarationReview | undefined;
+  let declarationInProgress = false;
+  let settleDeclarationReview: ((allowed: boolean) => void) | undefined;
+  const declarationReviewResults = new Map<number, DeclarationReviewResult>();
+  let lastDeclarationReviewResult: DeclarationReviewResult | undefined;
+  const declarationDays = new Map<number, number>();
+  const declarationIntents = new Map<string, { signature: string; completed: boolean; intentId: string; actor: number; promise: Promise<RoomCommandResult> }>();
   let nomination: { nominator: number; nominee: number } | null = null;
   let voteCounter = 0;
   let voting: { threshold: number; id: string; nominator: number; nominee: number; order: number[]; cursor: number; deadline: number } | null = null;
@@ -159,6 +170,16 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const voteDecisions = new Map<number, DecisionId>();
   const choiceDeadlines = new Map<DecisionId, number>();
   const delegatedChoices = new Set<DecisionId>();
+  function isChoiceDelegated(id: DecisionId): boolean {
+    const deadline = choiceDeadlines.get(id);
+    return deadline !== undefined && now() >= deadline;
+  }
+  function assertChoiceController(decision: PendingDecision | undefined, storyteller: boolean): void {
+    if (decision?.ownerSeat === undefined || decision.kind === 'vote') return;
+    const delegated = isChoiceDelegated(decision.id);
+    if (storyteller && !delegated) throw new RoomError('forbidden', '玩家尚未超时，请等待玩家完成选择');
+    if (!storyteller && delegated) throw new RoomError('forbidden', '操作已超时，请等待说书人代为处理');
+  }
   const knownDayUses = new Set<number>();
   const knowledge = new Map<number, PlayerKnownIdentity>(deps.knowledge ?? []);
   const actionState = createRoleInteractionState(seat => knowledge.get(seat)?.role);
@@ -436,7 +457,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   }
 
   function requireVote(voteId: string) {
-    if (pendingDeclaration) throw new RoomError('game-busy', '公开声明处理中，投票已暂停');
+    if (declarationInProgress) throw new RoomError('game-busy', '公开声明处理中，投票已暂停');
     if (disposed || !voting || voting.id !== voteId || lifecycle !== 'running') throw new RoomError('stale-vote', '投票已结束或已切换，请刷新当前状态');
     return voting;
   }
@@ -466,6 +487,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
 
   function validate(command: RoomGameCommand, actor: CommandActor): void {
     if (disposed || lifecycle === 'failed') throw new RoomError('invalid-game', 'session cannot continue');
+    if (command.type === 'reviewDeclaration') {
+      if (actor.kind !== 'storyteller') throw new RoomError('forbidden', '只有说书人可以审核声明');
+      if (typeof command.allow !== 'boolean' || !pendingDeclarationReview || pendingDeclarationReview.id !== command.id
+        || pendingDeclarationReview.actor !== command.actor || pendingDeclarationReview.day !== command.day || !settleDeclarationReview) throw new RoomError('invalid-game', '该声明审核已结束或已过期');
+      return;
+    }
+    if (declarationInProgress) throw new RoomError('game-busy', '请先完成当前声明');
     if (busy) throw new RoomError('game-busy', '请先完成当前行动或投票');
     if (['nominations', 'startVote', 'lastCall', 'extend', 'endNominations'].includes(command.type)) {
       if (actor.kind !== 'storyteller') throw new RoomError('forbidden', 'only the storyteller may control the day');
@@ -480,6 +508,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     }
     const authenticated = toEngineCommand(command, actor);
     assertCommand(engine.state, authenticated);
+    if (command.type === 'publicClaim') validateDeclaration(command, actor);
     if (lifecycle === 'ready' && command.type !== 'enterNight' && command.type !== 'forceEnd') {
       throw new RoomError('wrong-phase', '角色已分发，请先由说书人进入首夜');
     }
@@ -490,42 +519,90 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     if (dayStage === 'debate' && command.type !== 'forceEnd' && !(command.type === 'publicClaim' && command.claim.type === 'slayer')) throw new RoomError('game-busy', '请先完成当前提名');
     if (command.type === 'execute' && (executionResolved || dayStage !== 'execution')) throw new RoomError('invalid-game', '请先结束提名，再结算今天的处决');
   }
+  function declarationId(command: Extract<RoomGameCommand, { type: 'publicClaim' }>, actor: CommandActor): string {
+    return command.claim.type === 'slayer' ? command.claim.intentId : command.intentId ?? `declaration-${engine.state.dayNumber}-${actor.kind === 'player' ? actor.seat : 0}`;
+  }
+  function normalizedClaim(claim: PublicClaim): PublicClaim {
+    if (claim.type !== 'roleGuess') return structuredClone(claim);
+    return { ...claim, guesses: claim.guesses.map(guess => {
+      // Network claims carry seat numbers; plugins receive current player references.
+      const seat = typeof guess.target === 'number' ? guess.target : guess.target.seat;
+      const player = engine.state.players.find(player => player.seat === seat);
+      if (!player) throw new RoomError('invalid-game', '声明目标不存在');
+      return { role: guess.role, target: { seat, alive: player.alive } };
+    }) };
+  }
+  function claimSignature(claim: PublicClaim): string {
+    return JSON.stringify(claim.type === 'roleGuess' ? { ...claim, guesses: claim.guesses.map(guess => ({ role: guess.role, target: typeof guess.target === 'number' ? guess.target : guess.target.seat })) } : claim);
+  }
+  function validateDeclaration(command: Extract<RoomGameCommand, { type: 'publicClaim' }>, actor: CommandActor): void {
+    if (actor.kind !== 'player') throw new RoomError('forbidden', '只有入座玩家可以提交声明');
+    if (declarationDays.get(actor.seat) === engine.state.dayNumber) throw new RoomError('invalid-game', '每位玩家每个白天只能提交一次声明');
+    if (['accepting', 'execution', 'complete'].includes(dayStage) || executionResolved) throw new RoomError('wrong-phase', '当前阶段不能提交声明');
+    const id = declarationId(command, actor);
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw new RoomError('invalid-game', '声明标识无效');
+    if (command.claim.type !== 'slayer' && !engine.state.players.find(player => player.seat === actor.seat)?.alive) throw new RoomError('invalid-game', '死亡玩家不能发表普通声明');
+    normalizedClaim(command.claim);
+  }
   function declarationReplay(command: RoomGameCommand, actor: CommandActor): Promise<RoomCommandResult> | undefined {
-    if (command.type !== 'publicClaim' || command.claim.type !== 'slayer' || actor.kind !== 'player') return;
-    const old = declarationIntents.get(actor.seat + ':' + command.claim.intentId);
-    if (old && old.target !== command.claim.target) throw new RoomError('invalid-game', '声明标识已用于其他目标');
+    if (command.type !== 'publicClaim' || actor.kind !== 'player') return;
+    const old = declarationIntents.get(actor.seat + ':' + declarationId(command, actor));
+    if (old && old.signature !== claimSignature(command.claim)) throw new RoomError('invalid-game', '声明标识已用于其他内容');
     return old?.promise;
   }
   function declare(command: Extract<RoomGameCommand, { type: 'publicClaim' }>, actor: CommandActor, action: () => Promise<RoomCommandResult>): Promise<RoomCommandResult> {
-    if (command.claim.type !== 'slayer' || actor.kind !== 'player') throw new RoomError('invalid-game', 'invalid declaration');
-    const claim = command.claim;
+    if (actor.kind !== 'player') throw new RoomError('invalid-game', 'invalid declaration');
+    const claim = normalizedClaim(command.claim);
+    const intentId = declarationId(command, actor);
+    const review: DeclarationReview = { id: intentId, actor: actor.seat, day: engine.state.dayNumber, claim };
     const pauseAt = now();
     const phaseRemaining = phaseDeadline === undefined ? undefined : Math.max(0, phaseDeadline - pauseAt);
     const voteRemaining = voting ? Math.max(0, voting.deadline - pauseAt) : undefined;
-    if (knowledge.get(actor.seat)?.role === 'slayer' && engine.state.players.find(player => player.seat === actor.seat)?.alive) knownDayUses.add(actor.seat);
-    pendingDeclaration = { actor: actor.seat, ability: 'slayer', target: claim.target, intentId: claim.intentId };
+    declarationDays.set(actor.seat, engine.state.dayNumber);
+    declarationInProgress = true;
+    pendingDeclarationReview = review;
     phaseDeadline = undefined; changed();
-    const promise = action().then(result => {
+    const verdict = new Promise<boolean>(resolve => { settleDeclarationReview = resolve; });
+    const promise: Promise<RoomCommandResult> = verdict.then(async allowed => {
+      if (disposed) throw new RoomError('invalid-game', 'session was closed');
+      pendingDeclarationReview = undefined;
+      const result = { id: review.id, actor: review.actor, day: review.day, allowed };
+      declarationReviewResults.set(actor.seat, result); lastDeclarationReviewResult = result;
+      if (!allowed) return { type: 'publicClaim', accepted: true, allowed: false } as const;
+      if (claim.type === 'slayer') {
+        if (knowledge.get(actor.seat)?.role === 'slayer' && engine.state.players.find(player => player.seat === actor.seat)?.alive) knownDayUses.add(actor.seat);
+        pendingDeclaration = { actor: actor.seat, ability: 'slayer', target: claim.target, intentId };
+      }
+      changed();
+      return action();
+    }).then(result => {
       checkpoint();
-      const entry = engine.state.journal.entries.findLast(entry => entry.event.type === 'declaration.resolved' && entry.event.actor === actor.seat && entry.event.intentId === claim.intentId);
-      declarationResult = { ...pendingDeclaration!, text: entry?.event.type === 'declaration.resolved' && entry.event.died ? '座位 ' + claim.target + ' 死亡' : '没有发生任何事' };
+      const intent = declarationIntents.get(actor.seat + ':' + intentId);
+      if (intent) intent.completed = true;
+      if (pendingDeclaration && claim.type === 'slayer') {
+        const entry = engine.state.journal.entries.findLast(entry => entry.event.type === 'declaration.resolved' && entry.event.actor === actor.seat && entry.event.intentId === intentId);
+        declarationResult = { ...pendingDeclaration, text: entry?.event.type === 'declaration.resolved' && entry.event.died ? '座位 ' + claim.target + ' 死亡' : '没有发生任何事' };
+      }
       return result;
     }).finally(() => {
       pendingDeclaration = undefined;
-      if (lifecycle !== 'ended' && !disposed) {
+      pendingDeclarationReview = undefined; settleDeclarationReview = undefined;
+      declarationInProgress = false;
+      if (lifecycle === 'running' && !disposed) {
         if (phaseRemaining !== undefined) phaseDeadline = now() + phaseRemaining;
         if (voting && voteRemaining !== undefined) voting.deadline = now() + voteRemaining;
       }
       changed();
     });
-    declarationIntents.set(actor.seat + ':' + claim.intentId, { target: claim.target, promise });
+    declarationIntents.set(actor.seat + ':' + intentId, { signature: claimSignature(claim), actor: actor.seat, intentId, completed: false, promise });
     return promise;
   }
   function interruptDeclaration(command: RoomGameCommand, actor: CommandActor): Promise<RoomCommandResult> {
     const replay = declarationReplay(command, actor); if (replay) return replay;
-    if (disposed || !voting || voting.cursor >= voting.order.length || lifecycle !== 'running' || operation !== 'startVote' || !engine.canInterruptDay || pendingDeclaration || command.type !== 'publicClaim' || command.claim.type !== 'slayer') throw new RoomError('game-busy', '请先完成当前行动');
+    if (disposed || !voting || voting.cursor >= voting.order.length || lifecycle !== 'running' || operation !== 'startVote' || !engine.canInterruptDay || declarationInProgress || command.type !== 'publicClaim' || command.claim.type !== 'slayer') throw new RoomError('game-busy', '请先完成当前行动');
     const authenticated = toEngineCommand(command, actor);
     assertCommand(engine.state, authenticated);
+    validateDeclaration(command, actor);
     if (authenticated.type !== 'publicClaim') throw new RoomError('invalid-game', 'invalid declaration');
     return declare(command, actor, () => engine.interruptPublicClaim(authenticated));
   }
@@ -558,6 +635,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     get times() { return { ...times }; },
     setTime(key, value) {
       assertTime(key, value);
+      if (declarationInProgress) throw new RoomError('game-busy', '请先完成当前声明');
       if (disposed || lifecycle === 'ended' || lifecycle === 'failed' || lifecycle === 'starting') throw new RoomError('wrong-phase', '当前不能修改时间配置');
       const day = engine.state.phase === 'day';
       if (!(lifecycle === 'ready' && !busy) && key !== 'night' && !(day && (
@@ -572,8 +650,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     get pending() { return gateway.pending(); },
     get closed() { return disposed || gateway.closed; },
     get lifecycle() { return lifecycle; },
-    get busy() { return busy; },
-    get canInterruptDeclaration() { return !!voting && voting.cursor < voting.order.length && operation === 'startVote' && engine.canInterruptDay && !pendingDeclaration; },
+    get busy() { return busy || declarationInProgress; },
+    get canInterruptDeclaration() { return !!voting && voting.cursor < voting.order.length && operation === 'startVote' && engine.canInterruptDay && !declarationInProgress; },
     declarationReplay,
     interruptDeclaration,
     async start(request, actorId) {
@@ -585,8 +663,14 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     async dispatch(command, actor, actorId) {
       const replay = declarationReplay(command, actor); if (replay) return replay;
       validate(command, actor);
-      if (command.type === 'publicClaim' && command.claim.type === 'slayer') {
-        const authenticated = toEngineCommand(command, actor);
+      if (command.type === 'reviewDeclaration') {
+        const resolve = settleDeclarationReview!;
+        settleDeclarationReview = undefined;
+        resolve(command.allow);
+        return { type: 'reviewDeclaration', accepted: true };
+      }
+      if (command.type === 'publicClaim') {
+        const authenticated = toEngineCommand({ ...command, claim: normalizedClaim(command.claim) }, actor);
         return declare(command, actor, () => run(actorId, 'publicClaim', () => engine.dispatch(authenticated)));
       }
       if (command.type === 'nominate') {
@@ -618,15 +702,14 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     },
     answer(id, answer, storyteller = false) {
       const decision = gateway.pending().find(candidate => candidate.id === id);
-      const deadline = choiceDeadlines.get(id);
-      if (!storyteller && deadline !== undefined && now() >= deadline) throw new RoomError('forbidden', '操作已超时，请等待说书人代为处理');
       if (decision?.kind === 'vote' && voting) throw new RoomError('forbidden', '投票请通过举手操作，指针经过时统一定票');
+      assertChoiceController(decision, storyteller);
       if (decision?.ownerSeat === undefined && control.view.mode !== 'human') throw new RoomError('forbidden', '说书人决策正在自动执行');
       gateway.answer(id, answer);
     },
     abandon(id, storyteller = false) {
-      const deadline = choiceDeadlines.get(id);
-      if (!storyteller && deadline !== undefined && now() >= deadline) throw new RoomError('forbidden', '操作已超时，请等待说书人代为处理');
+      const decision = gateway.pending().find(candidate => candidate.id === id);
+      assertChoiceController(decision, storyteller);
       if (voting && [...voteDecisions.values()].includes(id)) {
         const seat = voting.order[voting.cursor];
         if (!storyteller || seat === undefined || voteDecisions.get(seat) !== id) throw new RoomError('forbidden', '投票请通过指针统一定票');
@@ -662,8 +745,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       grimoire.validate();
       for (const [id, deadline] of choiceDeadlines) if (now() >= deadline && !delegatedChoices.has(id)) { delegatedChoices.add(id); changed(); }
       control.pump();
-      if (!pendingDeclaration && voting && lifecycle === 'running' && voting.cursor < voting.order.length && now() >= voting.deadline) { settleCurrent(voting.id); return; }
-      if (busy || !hasStarted || lifecycle !== 'running' || engine.state.phase !== 'day' || phaseDeadline === undefined || now() < phaseDeadline) return;
+      if (!declarationInProgress && voting && lifecycle === 'running' && voting.cursor < voting.order.length && now() >= voting.deadline) { settleCurrent(voting.id); return; }
+      if (busy || declarationInProgress || !hasStarted || lifecycle !== 'running' || engine.state.phase !== 'day' || phaseDeadline === undefined || now() < phaseDeadline) return;
       if (dayStage === 'debate') return 'startVote';
       if (dayStage === 'chat') { dayStage = 'nominations'; phaseDeadline = now() + times.nomination * 1000; }
       else if (dayStage === 'nominations') { dayStage = 'execution'; phaseDeadline = undefined; }
@@ -683,8 +766,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         decision: !isStoryteller && seat !== null && decision.question && typeof decision.question === 'object'
           ? { ...decision, question: { ...decision.question, roleId: knowledge.get(seat)?.role } }
           : decision,
-        canAnswer: isStoryteller ? (decision.ownerSeat !== undefined || control.view.mode === 'human') : seat === decision.ownerSeat && !(choiceDeadlines.has(decision.id) && now() >= choiceDeadlines.get(decision.id)!),
-        ...(choiceDeadlines.has(decision.id) ? { deadline: choiceDeadlines.get(decision.id)!, delegated: now() >= choiceDeadlines.get(decision.id)! } : {}),
+        canAnswer: isStoryteller
+          ? decision.ownerSeat === undefined ? control.view.mode === 'human' : isChoiceDelegated(decision.id)
+          : seat === decision.ownerSeat && !isChoiceDelegated(decision.id),
+        ...(choiceDeadlines.has(decision.id) ? { deadline: choiceDeadlines.get(decision.id)!, delegated: isChoiceDelegated(decision.id) } : {}),
       }));
       const own = seat === null ? undefined : baseline?.players.find(player => player.seat === seat);
       const policy = seat === null ? undefined : butlerVote(seat);
@@ -692,12 +777,16 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         ...(display ? { grimoire: display } : {}),
         ...(grimoire.completed(viewer, actorId) ? { grimoireCompleted: true as const } : {}),
         ...(isStoryteller ? { storytellerControl: control.view } : {}),
+        ...(pendingDeclarationReview && (isStoryteller || seat === pendingDeclarationReview.actor) ? { pendingDeclarationReview: structuredClone(pendingDeclarationReview) } : {}),
+        ...(() => {
+          const result = isStoryteller ? lastDeclarationReviewResult : seat === null ? undefined : declarationReviewResults.get(seat);
+          return result?.day === engine.state.dayNumber ? { declarationReviewResult: { ...result } } : {};
+        })(),
         ...(pendingDeclaration ? { pendingDeclaration } : {}),
         ...(declarationResult ? { declarationResult } : {}),
-        ...(seat !== null ? { completedDeclarationIntents: engine.state.journal.entries
-          .filter(entry => entry.event.type === 'declaration.resolved' && entry.event.actor === seat)
-          .map(entry => entry.event.type === 'declaration.resolved' ? entry.event.intentId : '') } : {}),
-        gameId: deps.gameId, lifecycle, busy, ...(operation ? { operation } : {}), view,
+        ...(seat !== null ? { declarationUsedToday: declarationDays.get(seat) === engine.state.dayNumber,
+          completedDeclarationIntents: [...declarationIntents.values()].filter(intent => intent.actor === seat && intent.completed).map(intent => intent.intentId) } : {}),
+        gameId: deps.gameId, lifecycle, busy: busy || declarationInProgress, ...(operation ? { operation } : {}), view,
         journalHead: streamOf(viewer).length, journalEpoch: epochOf(viewer), decisions, actions: actionState.project(isStoryteller, seat),
         ...(seat !== null && ['slayer', 'virgin'].includes(knowledge.get(seat)?.role ?? '') ? { knownAbilityRemaining: knownDayUses.has(seat) ? 0 : 1 } : {}),
         executedToday: engine.state.dayState.executedToday,
@@ -753,6 +842,6 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     knownIdentity: seat => knowledge.get(seat),
     chatSend: (sender, channel, body) => chat.send(sender, channel, body),
     chatHistory: (viewerId, channel, options) => chat.history(viewerId, channel, options),
-    close() { disposed = true; chat.clear(); control.dispose(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
+    close() { disposed = true; settleDeclarationReview?.(false); chat.clear(); control.dispose(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
   };
 }

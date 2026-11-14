@@ -140,7 +140,8 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'abandon': { const decision = current(command); return send({ type: 'decision.abandon', payload: { roomId: room.id, decisionId: decision.id } }, decision.id); }
       case 'control': requireHost(); return send({ type: 'storyteller.control', payload: { roomId: room.id, mode: command.yes ? 'automated' : 'human' } });
       case 'slayerClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'slayer', target: Number(command.id), intentId: command.intentId! } });
-      case 'publicClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'statement', text: command.text ?? '' } });
+      case 'publicClaim': return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'statement', text: command.text ?? '' } });
+      case 'reviewDeclaration': requireHost(); return gameCommand({ type: 'reviewDeclaration', id: command.id ?? '', actor: numberSeat(command.actorId), day: command.value!, allow: command.yes === true });
       case 'storytellerKill': requireHost(); return gameCommand({ type: 'storytellerKill', target: numberSeat(command.id) });
       case 'sit': return send({ type: 'room.sit', payload: { roomId: room.id, seat: numberSeat(command.id) } });
       case 'stand': return send({ type: 'room.stand', payload: { roomId: room.id } });
@@ -182,6 +183,13 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         const draft = drafts.information[decision.id] ??= emptyInformation(); const choices = informationChoice(decision, drafts, uiRole);
         if (command.key === 'none') { if (command.yes && !decision.allowNone) throw new Error('后端不允许无人信息'); draft.none = !!command.yes; if (draft.none) { draft.players = [null, null]; draft.roleId = null; } }
         else if (command.key === 'role') { if (command.id && !choices.eligibleRoles.includes(command.id)) throw new Error('角色不在后端提供的组合内'); draft.roleId = command.id || null; draft.none = false; }
+        else if (command.key === 'players') {
+          const ids = command.ids;
+          const allowedPair = ids?.length === 2 && ids[0] !== ids[1] && choices.eligiblePairs.some(pair => ids.every(id => pair.includes(id)));
+          if (!ids || (ids.length > 0 && !allowedPair)) throw new Error('玩家不在后端提供的组合内');
+          draft.players = [ids[0] ?? null, ids[1] ?? null];
+          draft.none = false;
+        }
         else if (command.key === 'player1' || command.key === 'player2') { const slot = command.key === 'player1' ? 0 : 1; if (command.id && !choices.eligiblePlayers[slot].includes(command.id)) throw new Error('玩家不在后端提供的组合内'); draft.players[slot] = command.id || null; draft.none = false; }
         else throw new Error('无效的信息选择'); publish(); return;
       }
@@ -190,7 +198,8 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (decision.type === 'bluffs') {
           requireHost(); const roles = (command.roleIds ?? []).map(backendRole);
           if (roles.length !== decision.max || unique(roles).length !== roles.length || !roles.every(role => decision.roles.includes(role))) throw new Error('请选择后端提供的三个不同伪装角色');
-          drafts.bluffs[decision.id] = roles; publish(); return;
+          drafts.bluffs[decision.id] = roles;
+          return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles } }, decision.id);
         }
         if (decision.type === 'choosePlayer') {
           const ids = (command.ids ?? []).map(numberSeat);

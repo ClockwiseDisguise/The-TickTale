@@ -20,7 +20,7 @@ function hostSnapshot(): StorytellerSnapshot {
   return { ...fixtureHost(), viewer: 'storyteller', network, secretSeats: [], queue: [],  };
 }
 function information(): NightAction {
-  return { id: 'server-information', actorId: 's1', roleId: 'Washerwoman', mode: 'M1', stage: 'decision', status: 'active', canAnswer: true, targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [], decision: { ...pairAction().decision!, id: 'server-information' }, informationChoice: { players: ['s2', 's4'], roleId: 'Librarian', eligiblePlayers: [['s2'], ['s4']], eligibleRoles: ['Librarian'], ready: true } };
+  return { id: 'server-information', actorId: 's1', roleId: 'Washerwoman', mode: 'M1', stage: 'decision', status: 'active', canAnswer: true, targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [], decision: { ...pairAction().decision!, id: 'server-information' }, informationChoice: { players: ['s2', 's4'], roleId: 'Librarian', eligiblePlayers: [['s2'], ['s4']], eligiblePairs: [['s2', 's4']], eligibleRoles: ['Librarian'], ready: true } };
 }
 beforeEach(() => {
   sessionStorage.clear(); mocks.network.mockReset(); mocks.notify.mockReset();
@@ -39,8 +39,12 @@ it('uses the server preset candidates instead of offering duplicate or full-cate
   fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
   expect((screen.getByRole('button', { name: /^小恶魔：/ }) as HTMLButtonElement).disabled).toBe(false);
   expect(screen.queryByRole('button', { name: /^洗衣妇：/ })).toBeNull();
-  act(() => store.replace(fixtureHost({ phase: 'setup', presetCandidates: [{ seat: 1, roles: ['Librarian'] }] })));
   fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/ }));
+  expect(screen.getByText(/待确定 1 \/ 1/)).toBeTruthy();
+  act(() => store.replace(fixtureHost({ phase: 'setup', presetCandidates: [{ seat: 1, roles: ['Librarian'] }] })));
+  const confirm = screen.getByRole('button', { name: '确定' }) as HTMLButtonElement;
+  expect(confirm.disabled).toBe(true);
+  fireEvent.click(confirm);
   expect(store.commands).toEqual([]);
 });
 
@@ -52,6 +56,25 @@ it('revalidates the open distribution review after another room update', () => {
   act(() => store.replace({ ...initial, checklist: [{ text: '玩家已全部入座', done: false }] }));
   expect((screen.getByRole('button', { name: '确认分发' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: '确认分发' }));
+  expect(store.commands).toEqual([]);
+});
+
+it.each([
+  { name: 'the selected role is removed', candidates: [{ seat: 1, roles: ['Librarian'] }] },
+  { name: 'the seat is no longer eligible for presets', candidates: [] },
+])('invalidates the confirmed preset before submission when $name', ({ candidates }) => {
+  const initial = fixtureHost({ phase: 'setup', presetCandidates: [{ seat: 1, roles: ['Imp'] }] });
+  const store = snapshotStore(initial);
+  mocks.network.mockReturnValue(store.adapter);
+  render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
+  fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/ }));
+  fireEvent.click(screen.getByRole('button', { name: '确定' }));
+  const panel = within(screen.getByRole('region', { name: '角色与对局操作' }));
+  expect((panel.getByRole('button', { name: '提交' }) as HTMLButtonElement).disabled).toBe(false);
+  act(() => store.replace({ ...initial, presetCandidates: candidates }));
+  const submit = panel.queryByRole<HTMLButtonElement>('button', { name: '提交' });
+  expect(submit === null || submit.disabled).toBe(true);
   expect(store.commands).toEqual([]);
 });
 
@@ -76,12 +99,22 @@ it('mounts the original remote workbench tabs, queue and three-token card with l
   for (const name of ['对局状态', '房间成员', '剧本信息', '对局设置', '能力决策', '全局日志', '聊天室']) expect(screen.getByRole('tab', { name })).toBeTruthy();
   fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
   expect(screen.getByText('夜晚行动队列')).toBeTruthy();
-  expect(document.querySelectorAll('.pair-information-action .information-slot')).toHaveLength(3);
-  fireEvent.click(screen.getByRole('button', { name: /选择第一名玩家/ }));
+  fireEvent.click(screen.getByRole('button', { name: '选择 2 名玩家' }));
+  expect(screen.getByText(/待确定 2 \/ 2/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
-  expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'selectInformation', actionId: 'server-information', key: 'player1', id: 's2' }));
+  expect((screen.getByRole('button', { name: '确定' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
+  expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'selectInformation' }));
+  fireEvent.click(screen.getByRole('button', { name: '确定' }));
+  expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'selectInformation', actionId: 'server-information', key: 'players', ids: expect.arrayContaining(['s2', 's4']) }));
+  expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'resolve' }));
   expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: '发送信息' }));
+  expect(dispatch).toHaveBeenCalledWith({ type: 'resolve', actionId: 'server-information' });
+  const submitted = screen.getByRole('region', { name: '已提交信息' });
+  expect(within(submitted).getAllByRole('listitem')).toHaveLength(3);
+  expect(within(submitted).getByText('图书管理员')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '发送信息' })).toBeNull();
   expect(mocks.notify).not.toHaveBeenCalledWith('信息已发送', 'success');
   await act(async () => { resolve!(); });
   expect(mocks.notify).toHaveBeenCalledWith('信息已发送', 'success');
@@ -140,6 +173,10 @@ it('lets the storyteller arrange and unseat members from the room members tab', 
   expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByText('为「迟到玩家」选择座位')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /^3号，空座位/ }));
+  expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'assignSeat' }));
+  fireEvent.click(screen.getByRole('button', { name: '确定' }));
+  expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'assignSeat' }));
+  fireEvent.click(within(screen.getByRole('region', { name: '角色与对局操作' })).getByRole('button', { name: '提交' }));
   expect(dispatch).toHaveBeenCalledWith({ type: 'assignSeat', id: 'late', value: 3 });
   expect(screen.getByRole('tab', { name: '房间成员' }).getAttribute('aria-selected')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: '将玩家2移出座位' }));

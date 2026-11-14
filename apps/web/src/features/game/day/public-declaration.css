@@ -1,0 +1,35 @@
+.public-declaration {
+  display: grid;
+  gap: 16px;
+}
+
+.public-declaration__summary {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.public-declaration__summary .information-card {
+  margin-block: 10px;
+}
+
+.public-declaration__role {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.public-declaration__text {
+  white-space: pre-wrap;
+  text-align: start;
+}
+
+.public-declaration__picker {
+  min-width: 0;
+}
+
+.public-declaration__picker .seat-ring-viewport {
+  min-height: min(440px, 58dvh);
+}
+.public-declaration__picker .game-box__heading { position: relative; }
+.public-declaration__picker .selection-banner { position: relative; top: auto; }
+.public-declaration__picker .game-box__content { max-height: 58dvh; overflow: auto; }

@@ -2,9 +2,30 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ChevronRight, Hand, Moon } from 'lucide-react';
 import type { AskConfirm, PanelProps } from '../panels/types';
-import { isStoryteller, remoteWriteBlocked } from '../model';
+import { isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import { Clock } from '../panels/Clock';
 import { PlayerSelection } from '../selection/SelectionChoices';
+
+function nominationCandidates(snapshot: RoomSnapshot) {
+  const me = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
+  if (snapshot.viewer !== 'player' || snapshot.phase !== 'day' || snapshot.dayStage !== 'nominations' || !me?.alive || snapshot.nominators.includes(me.id)) return [];
+  return snapshot.seats.filter(seat => seat.playerId && !snapshot.nominated.includes(seat.id)).map(seat => seat.id);
+}
+
+function NominationForm({ snapshot, begin, send }: Pick<PanelProps, 'snapshot' | 'begin' | 'send'>) {
+  const [target, setTarget] = useState('');
+  const eligible = nominationCandidates(snapshot);
+  const selected = eligible.includes(target) ? target : '';
+  const blocked = snapshot.paused || remoteWriteBlocked(snapshot);
+  useEffect(() => { if (target && !selected) setTarget(current => current === target ? '' : current); }, [target, selected]);
+  return <>
+    <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} currentCandidates={nominationCandidates} selected={selected ? [selected] : []}
+      label="选择要提名的玩家" disabled={blocked} onChange={([id]) => setTarget(id ?? '')} />
+    <button className="button button--primary" disabled={blocked || !selected} onClick={() => {
+      if (selected && send({ type: 'nominate', id: selected })) setTarget('');
+    }}>发起提名</button>
+  </>;
+}
 
 export function VotingPanel({ snapshot, send, begin, now, confirm }: PanelProps & { confirm?: AskConfirm }) {
   const [deadVote, setDeadVote] = useState(false);
@@ -25,7 +46,6 @@ export function VotingPanel({ snapshot, send, begin, now, confirm }: PanelProps 
   const butlerVote = snapshot.butlerVote;
   const deathConsent = deadVote || !!hand?.useDeadVote;
   const candidate = snapshot.seats.find(seat => seat.id === snapshot.candidateId);
-  const enabled = player && !writeBlocked && stage === 'nominations' && me?.alive && !snapshot.nominators.includes(me.id);
   const names = (id?: string) => { const seat = snapshot.seats.find(item => item.id === id); return seat ? `${seat.number}号 ${seat.name ?? ''}` : '—'; };
   const votes = nomination ? Object.values(nomination.votes).filter(Boolean).length : result?.votes;
   const voters = nomination?.order.length || snapshot.seats.filter(seat => seat.playerId).length;
@@ -41,7 +61,7 @@ export function VotingPanel({ snapshot, send, begin, now, confirm }: PanelProps 
   let controls: ReactNode = <span className="voting-action-placeholder">{stage === 'vote' ? '倒计时结束后自动确认，指针移至下一位' : '暂无需要你执行的操作'}</span>;
   if (player && stage === 'nominations') {
     note = !me ? '请先入座。' : !me.alive ? '死亡玩家不能发起提名，仍可使用剩余死亡票。' : snapshot.nominators.includes(me.id) ? '你今天已发起过提名，请等待其他玩家。' : '每人每天只能发起一次提名，同一玩家只能被提名一次。';
-    controls = <PlayerSelection snapshot={snapshot} begin={begin} eligible={snapshot.seats.filter(seat => seat.playerId && !snapshot.nominated.includes(seat.id)).map(seat => seat.id)} label="发起提名" title="选择要提名的玩家" disabled={!enabled} onChange={ids => send({ type: 'nominate', id: ids[0] })} />;
+    controls = <NominationForm key={`${snapshot.round}:${snapshot.selfSeatId}`} snapshot={snapshot} begin={begin} send={send} />;
   } else if (player && stage === 'vote') {
     note = confirmed ? `你的结果已确认：${raised ? '举手，计 1 票' : '未举手，不计票'}，本轮不可再修改。` : !me ? '请先入座。' : !me.alive ? <label className="checkbox-row"><input type="checkbox" checked={deathConsent} disabled={!canVote || me.deadVoteUsed} onChange={event => { const checked = event.target.checked; if (!checked && raised && !send({ type: 'vote', yes: false })) return; setDeadVote(checked); }} />{me.deadVoteUsed ? '死亡票已使用，本轮无法举手' : '使用死亡票（确认举手时消耗）'}</label> : `${raised ? '已举手' : '未举手'} · ${myTurn ? '倒计时结束前仍可调整。' : '可提前举手，确认前可随时放下。'}`;
     if (!confirmed && butlerVote) note = butlerVote.unlocked ? '宿主已举手，本轮已解锁；确认前可举手或放下。' : butlerVote.master === null ? '尚未选择宿主，请等待说书人处理夜间选择。' : `等待宿主 ${names(butlerVote.master)} 首次举手。`;

@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
 /** Shared title mask: its height follows the heading without covering the seat ring. */
-export function PanelBanner({ title, detail, actionLabel, actionIcon, onAction, contentRef, measurementKey, label, compact = false, exiting = false, onExited }: {
-  title: string; detail?: ReactNode; actionLabel: string; actionIcon?: ReactNode; onAction(): void;
+export function PanelBanner({ title, detail, actionLabel, actionIcon, extraAction, onAction, contentRef, measurementKey, label, compact = false, exiting = false, onExited }: {
+  title: string; detail?: ReactNode; actionLabel: string; actionIcon?: ReactNode; extraAction?: ReactNode; onAction(): void;
   contentRef: RefObject<HTMLDivElement | null>; measurementKey?: string; label?: string; compact?: boolean; exiting?: boolean; onExited?(): void;
 }) {
   const [height, setHeight] = useState(compact ? 44 : 76);
@@ -33,5 +33,6 @@ export function PanelBanner({ title, detail, actionLabel, actionIcon, onAction, 
   return <div className={`selection-banner${compact ? ' selection-banner--compact' : ''}${exiting ? ' selection-banner--exiting' : ''}`} role="status" aria-label={label} aria-hidden={exiting || undefined} style={compact ? { height, minHeight: height } : { minHeight: height }} onAnimationEnd={event => { if (exiting && event.target === event.currentTarget) exitCallback.current?.(); }}>
     <span><strong title={title}>{title}</strong>{detail && <small>{detail}</small>}</span>
     <button className="button button--ghost" disabled={exiting} tabIndex={exiting ? -1 : undefined} onClick={onAction}>{actionIcon}{actionLabel}</button>
+    {extraAction}
   </div>;
 }

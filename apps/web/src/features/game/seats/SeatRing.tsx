@@ -6,9 +6,10 @@ import { NominationDisplay } from '../day/NominationDisplay';
 import { isStoryteller, type RoomSnapshot, type Seat, type SecretSeat } from '../model';
 import { Clock } from '../panels/Clock';
 import { phaseLabel } from '../room/phaseLabel';
-import type { Selection } from '../selection/types';
+import { canPick, type Selection } from '../selection/types';
 import { circularSeatLayout } from './seatLayout';
 import { SeatPortrait } from './SeatPortrait';
+import { SeatLabels } from './SeatLabels';
 import { seatListActive, type SeatView } from './seatView';
 import { visibleSeatRole } from './visibleSeatRole';
 
@@ -50,7 +51,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
     <div className="seat-ring" style={ringStyle}>
       <NominationDisplay snapshot={snapshot} layout={layout} />
       {snapshot.seats.map((seat, index) => {
-        const choosing = selection?.kind === 'players'; const eligible = !choosing || selection.eligible.includes(seat.id); const selected = selection?.selected.includes(seat.id);
+        const choosing = selection?.kind === 'players'; const eligible = !choosing || canPick(selection, seat.id); const selected = selection?.selected.includes(seat.id);
         const authorized = snapshot.grimoire?.players?.find(item => item.seat === seat.number);
         const secret: SecretSeat | undefined = host ? snapshot.secretSeats.find(item => item.id === seat.id)
           : authorized ? { id: seat.id, trueFaction: authorized.alignment, perceivedRole: seat.perceivedReveal, drunk: authorized.drunk, poisoned: authorized.poisoned } : undefined;
@@ -63,7 +64,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
         const confirmed = !!ballots && Object.hasOwn(ballots, seat.id);
         const raised = confirmed ? ballots![seat.id] : nomination?.hands?.[seat.id]?.raised;
         return <div key={seat.id} className="seat-position" style={{ left: layout.positions[index]!.x, top: layout.positions[index]!.y }}>
-          <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected ? 'game-seat--selected' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''} ${nomination?.actorId === seat.id || snapshot.pendingDeclaration?.actor === seat.number ? 'game-seat--nominator' : ''} ${nomination?.targetId === seat.id || snapshot.pendingDeclaration?.target === seat.number ? 'game-seat--nominee' : ''}`} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${role ? `，${role.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}>
+          <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected ? 'game-seat--selected' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''} ${nomination?.actorId === seat.id || snapshot.pendingDeclaration?.actor === seat.number ? 'game-seat--nominator' : ''} ${nomination?.targetId === seat.id || snapshot.pendingDeclaration?.target === seat.number ? 'game-seat--nominee' : ''}`} aria-pressed={choosing ? selected : undefined} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${role ? `，${role.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}>
             <SeatPortrait seat={seat} role={role} avatars={avatars} />
             {!seat.online && <WifiOff className="seat-disconnected" size={15} />}
             {(confirmed || raised) && <span className={`seat-vote${raised ? '' : ' seat-vote--no'}`} role="img" aria-label={confirmed ? raised ? '已确认：举手' : '已确认：未举手' : '已举手，尚未确认'}><img src={`/grimoire/vote-${raised ? 'yes' : 'no'}.svg`} alt="" draggable={false} /></span>}
@@ -74,10 +75,9 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
             <span className={`game-seat seat-drunk-role__portrait${perceivedRole ? '' : ' game-seat--empty'}`} aria-hidden="true">{perceivedRole ? <RoleIcon role={perceivedRole} size={36} /> : <Armchair size={21} />}</span>
             <span className="seat-drunk-role__name" id={`drunk-role-${seat.id}`}>{perceivedRole?.name ?? '待设置'}</span>
           </DrunkMarker>}
-          <div className="seat-labels" style={{ left: layout.positions[index]!.labelX - layout.positions[index]!.x + layout.seatSize / 2, top: layout.positions[index]!.labelY - layout.positions[index]!.y + layout.seatSize / 2 }}>
-            <button className="seat-name" title={`${seat.number}号 · ${seat.name ?? '空座位'}${me ? '（我）' : ''}`} onClick={() => choosing ? eligible && onChoose(seat.id) : onManage(seat)} disabled={disabled}><span className="seat-name__number">{seat.number.toString().padStart(2, '0')}</span><span className="seat-name__text">{seat.name ?? '空座位'}</span>{me && <em>(我)</em>}</button>
-            {role && <span className={`seat-role seat-role--${role.category}`} title={role.name}>{role.name}{authorized ? ` · ${authorized.alignment === 'good' ? '善良' : '邪恶'}` : ''}</span>}
-          </div>
+          <SeatLabels seat={seat} role={role} alignment={role ? authorized?.alignment : undefined} me={me} disabled={disabled}
+            onClick={() => choosing ? eligible && onChoose(seat.id) : onManage(seat)}
+            style={{ left: layout.positions[index]!.labelX - layout.positions[index]!.x + layout.seatSize / 2, top: layout.positions[index]!.labelY - layout.positions[index]!.y + layout.seatSize / 2 }} />
           {secret && (secret.drunk || secret.poisoned || secret.madness) && <span className="seat-status-tags">
             {secret.poisoned && <span className="seat-status-tag seat-status-tag--poisoned" role="img" aria-label="中毒" title="中毒">毒</span>}
             {secret.drunk && <span className="seat-status-tag" role="img" aria-label="醉酒" title="醉酒">醉</span>}

@@ -1,0 +1,154 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { GameRoom } from '../../src/features/game/GameRoom';
+import type { RoomSnapshot } from '../../src/features/game/model';
+import { hostSnapshot, playerSnapshot, room, snapshotStore, targetAction } from '../fixtures/snapshots';
+import { journalEntry } from '../fixtures/journal';
+
+const first = { actor: 2, target: 3, ability: 'slayer' as const, intentId: 'first-claim' };
+const second = { actor: 4, target: 5, ability: 'slayer' as const, intentId: 'second-claim' };
+const resolved = { ...first, text: '没有发生任何事' };
+const publicTitle = '发生公开声明！';
+const adjudicate = '确认本次声明并公布结果';
+const day = playerSnapshot({ phase: 'day', gameId: 'declaration-game' });
+
+beforeEach(() => {
+  sessionStorage.clear();
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+function openRoom(initial: RoomSnapshot) {
+  const store = snapshotStore(initial);
+  const props = { room: { ...room, viewer: initial.viewer }, adapterFactory: () => store.adapter, onLeave() {}, onProfile() {} };
+  const mount = () => render(<GameRoom {...props} />);
+  const view = mount();
+  return { ...store, view, mount, update: (next: RoomSnapshot) => act(() => store.replace(next)) };
+}
+function dialog() { return screen.getByRole('dialog', { name: publicTitle }); }
+function canContinue() {
+  const button = within(dialog()).queryByRole<HTMLButtonElement>('button', { name: '继续' });
+  return !!button && !button.disabled;
+}
+function next() { fireEvent.click(within(dialog()).getByRole('button', { name: '继续' })); }
+
+it('locks every player in the public claim until the matching result arrives and the player continues', () => {
+  const state = { ...day, seats: day.seats.map(seat => seat.number === first.actor ? { ...seat, name: '阿青', revealedRole: 'Imp' } : seat) };
+  const game = openRoom(state);
+  const staticTab = screen.getByRole<HTMLButtonElement>('tab', { name: '剧本信息' });
+  const actionTab = screen.getByRole<HTMLButtonElement>('tab', { name: '全局日志' });
+  game.update({ ...state, paused: true, pendingDeclaration: first });
+  expect(dialog().textContent).toMatch(/玩家\s*阿青\s*声明他是/);
+  expect(dialog().querySelector('.game-seat img[src$="/Slayer.webp"]')).toBeTruthy();
+  expect(dialog().textContent).not.toMatch(/真实角色|小恶魔|剩余次数/);
+  expect(dialog().querySelector('img[src$="/Imp.webp"]')).toBeNull();
+  expect(within(dialog()).queryByRole('button', { name: adjudicate })).toBeNull();
+  expect(within(dialog()).queryByRole('button', { name: '关闭弹窗' })).toBeNull();
+  expect(canContinue()).toBe(false);
+  expect(fireEvent(dialog(), new Event('cancel', { cancelable: true }))).toBe(false);
+  fireEvent.click(dialog(), { clientX: -10, clientY: -10 });
+  expect(dialog()).toBeTruthy();
+  for (const tab of [staticTab, actionTab]) {
+    expect(tab.disabled || !!tab.closest('[inert]')).toBe(true);
+  }
+  game.update({ ...state, pendingDeclaration: first, declarationResult: { ...resolved, actor: 4 } });
+  expect(canContinue()).toBe(false);
+  game.update({ ...state, pendingDeclaration: first, declarationResult: { ...resolved, intentId: 'another-claim' } });
+  expect(canContinue()).toBe(false);
+  game.update({ ...state, journal: [] });
+  expect(canContinue()).toBe(false);
+  game.update({ ...state, declarationResult: resolved });
+  expect(within(dialog()).getByText(/没有发生任何事/)).toBeTruthy();
+  expect(canContinue()).toBe(true);
+});
+
+it('shows a missed result, remembers acknowledgement on refresh and opens the next distinct claim', () => {
+  const ended = { ...day, declarationResult: resolved };
+  const game = openRoom(ended);
+  expect(within(dialog()).getByText(/没有发生任何事/)).toBeTruthy();
+  next();
+  expect(screen.queryByRole('dialog', { name: publicTitle })).toBeNull();
+  game.update({ ...day, pendingDeclaration: first });
+  expect(screen.queryByRole('dialog', { name: publicTitle })).toBeNull();
+  game.update({ ...ended, journal: [] });
+  expect(screen.queryByRole('dialog', { name: publicTitle })).toBeNull();
+  game.view.unmount();
+  game.mount();
+  expect(screen.queryByRole('dialog', { name: publicTitle })).toBeNull();
+  game.update({ ...ended, pendingDeclaration: { ...second, intentId: first.intentId } });
+  expect(dialog().textContent).toContain('玩家4');
+  expect(canContinue()).toBe(false);
+});
+
+it('queues consecutive declarations and keeps their results attached to the correct actor', () => {
+  const game = openRoom({ ...day, pendingDeclaration: first });
+  game.update({ ...day, declarationResult: resolved, pendingDeclaration: second });
+  game.update({ ...day, declarationResult: { ...second, text: '5号玩家死亡' } });
+  expect(dialog().textContent).toContain('玩家2');
+  expect(dialog().textContent).toContain(resolved.text);
+  expect(dialog().textContent).not.toContain('5号玩家死亡');
+  next();
+  expect(dialog().textContent).toContain('玩家4');
+  expect(dialog().textContent).toContain('5号玩家死亡');
+  next();
+  expect(screen.queryByRole('dialog', { name: publicTitle })).toBeNull();
+  const tab = screen.getByRole('tab', { name: '剧本信息' });
+  fireEvent.click(tab);
+  expect(tab.getAttribute('aria-selected')).toBe('true');
+});
+
+it('keeps acknowledgement private to the viewer when simulation identities share session storage', () => {
+  const state = { ...day, declarationResult: resolved };
+  const game = openRoom(state);
+  next();
+  game.view.unmount();
+  const otherRoom = { ...room, viewer: 'player' as const, profile: { ...room.profile, id: 'other-player' } };
+  const other = snapshotStore({ ...state, selfSeatId: 's4' });
+  render(<GameRoom room={otherRoom} adapterFactory={() => other.adapter} onLeave={() => {}} onProfile={() => {}} />);
+  expect(dialog().textContent).toContain(resolved.text);
+  next();
+  expect(screen.queryByRole('dialog', { name: publicTitle })).toBeNull();
+});
+
+it('recovers a missed result from the public journal when a newer result overtakes it', () => {
+  const game = openRoom({ ...day, pendingDeclaration: first });
+  game.update({ ...day, declarationResult: { ...second, text: '5号玩家死亡' } });
+  expect(canContinue()).toBe(false);
+  game.update({ ...day, declarationResult: { ...second, text: '5号玩家死亡' }, journal: [
+    journalEntry(1, { type: 'declaration.resolved', ...first, died: false }, { phase: 'day' }),
+  ] });
+  expect(dialog().textContent).toContain(resolved.text);
+  next();
+  expect(dialog().textContent).toContain('5号玩家死亡');
+});
+
+it('lets the storyteller retry a failed ruling inside the locked dialog and waits for the published result', async () => {
+  const base = targetAction('Slayer');
+  const action = { ...base, id: 'ruling', stage: 'decision' as const, actorId: 's2',
+    decision: { ...base.decision!, id: 'ruling', roleId: 'slayer', actorSeat: first.actor, ownerSeat: undefined,
+      kind: 'storyteller' as const, type: 'confirmation' as const, reference: {
+        ability: 'slayer', actor: first.actor, target: first.target, role: 'imp', remaining: 0, alive: true,
+      } } };
+  const state = hostSnapshot({ phase: 'day', paused: true, gameId: day.gameId, pendingDeclaration: first, queue: [action] });
+  const game = openRoom(state);
+  const send = vi.spyOn(game.adapter, 'dispatch').mockImplementationOnce(() => {
+    game.replace({ ...state, network: { ...state.network, error: '裁定发送失败' } });
+    return Promise.reject(new Error('裁定发送失败'));
+  }).mockResolvedValue(undefined);
+  fireEvent.click(within(dialog()).getByRole('button', { name: adjudicate }));
+  await act(async () => {});
+  await waitFor(() => expect(within(dialog()).getByRole<HTMLButtonElement>('button', { name: adjudicate }).disabled).toBe(false));
+  expect(canContinue()).toBe(false);
+  fireEvent.click(within(dialog()).getByRole('button', { name: adjudicate }));
+  await waitFor(() => expect(send.mock.calls.filter(([command]) => command.type === 'answer')).toEqual([
+    [{ type: 'answer', actionId: 'ruling', answer: { confirmed: true } }],
+    [{ type: 'answer', actionId: 'ruling', answer: { confirmed: true } }],
+  ]));
+  expect(canContinue()).toBe(false);
+  game.update({ ...state, paused: false, pendingDeclaration: undefined, declarationResult: resolved, queue: [] });
+  next();
+  expect(screen.queryByRole('dialog', { name: publicTitle })).toBeNull();
+});

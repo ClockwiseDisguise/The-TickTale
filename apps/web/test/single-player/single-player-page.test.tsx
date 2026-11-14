@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { networkSnapshot, profile } from '../fixtures/snapshots';
-import type { SimulationOperation, SimulationState } from '@ticktale/protocol';
+import type { DecisionDto, GameDto, SimulationOperation, SimulationState } from '@ticktale/protocol';
 import { SinglePlayerPage } from '../../src/features/single-player/SinglePlayerPage';
 
 let state: SimulationState;
@@ -31,6 +31,29 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('opens mobile controls and closes them after changing identity while preserving room drafts', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  render(<SinglePlayerPage onLeave={() => {}} />);
+  const toggle = await screen.findByRole('button', { name: '打开侧边控制栏' });
+  const count = await screen.findByRole('spinbutton', { name: '座位人数' });
+  await waitFor(() => expect((count as HTMLInputElement).disabled).toBe(false));
+  fireEvent.change(count, { target: { value: '9' } });
+  toggle.focus();
+  fireEvent.click(toggle);
+  const controls = screen.getByRole('dialog', { name: '单人模拟控制' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.keyDown(controls, { key: 'Escape' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(toggle);
+  fireEvent.click(toggle);
+  fireEvent.click(screen.getByRole('button', { name: /切换到玩家1/ }));
+  await waitFor(() => expect(operations).toContainEqual({ type: 'snapshot', actorId: 'p1' }));
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(toggle);
+  fireEvent.click(screen.getByRole('button', { name: /切换到说书人/ }));
+  expect((screen.getByRole('spinbutton', { name: '座位人数' }) as HTMLInputElement).value).toBe('9');
+});
+
 it('authenticates the real owner, keeps local room drafts across identities, and advances explicitly', async () => {
   render(<SinglePlayerPage onLeave={() => {}} />);
   await screen.findByRole('button', { name: '真实账号，个人菜单' });
@@ -57,6 +80,74 @@ it('restores the selected identity and jumps to the task panel', async () => {
   fireEvent.click(screen.getByRole('button', { name: '玩家1 待投票' }));
   await waitFor(() => expect(screen.getByRole('tab', { name: '提名投票' }).getAttribute('aria-selected')).toBe('true'));
   expect(sessionStorage.getItem('ticktale.single-player.actor:real-owner:simulation-one')).toBe('p1');
+});
+
+it('switches from the locked player declaration to the simulation storyteller and submits under the host identity', async () => {
+  sessionStorage.setItem('ticktale.single-player.actor:real-owner:simulation-one', 'p1');
+  const claim = { actor: 1, target: 2, ability: 'slayer' as const, intentId: 'sim-shot' };
+  const decision: DecisionDto = { id: 'shot-question', kind: 'storyteller', type: 'confirmation', canAnswer: true, prompt: '确认本次声明并公布结果',
+    actorSeat: 1, roleId: 'slayer', reference: { ability: 'slayer', actor: 1, target: 2 }, candidates: [], roles: [], min: 1, max: 1, pairs: [], allowNone: false };
+  const game: GameDto = { id: 'sim-game', lifecycle: 'running', busy: true, phase: 'day', dayNumber: 1, pendingDeclaration: claim,
+    players: Array.from({ length: 7 }, (_, i) => ({ seat: i + 1, alive: true })), actions: [], journalHead: 0, journalEpoch: 'game', decisions: [decision],
+    voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null };
+  state = { ...state, snapshot: { ...state.snapshot, game }, tasks: [{ id: decision.id, actorId: 'host', panel: 'decisions', label: decision.prompt }] };
+  const original = fetch;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input !== '/api/single-player/simulation-one') return original(input, init);
+    const operation = JSON.parse(String(init?.body)) as SimulationOperation;
+    operations.push(operation);
+    if (operation.type === 'request' && operation.request.type === 'decision.answer' && operation.actorId === 'host') {
+      state = { ...state, tasks: [], snapshot: { ...state.snapshot, game: { ...game, busy: false, decisions: [], pendingDeclaration: undefined,
+        declarationResult: { ...claim, text: '没有发生任何事' } } } };
+    }
+    const projection = 'actorId' in operation && operation.actorId === 'p1' ? { ...state, snapshot: { ...state.snapshot, game: { ...state.snapshot.game!, decisions: [], self: { seat: 1, role: 'slayer', alignment: 'good' } } } } : state;
+    return json({ state: projection, result: { accepted: true } });
+  });
+  render(<SinglePlayerPage onLeave={() => {}} />);
+  const playerDialog = await screen.findByRole('dialog', { name: '发生公开声明！' });
+  expect(within(playerDialog).queryByRole('button', { name: decision.prompt })).toBeNull();
+  fireEvent.click(within(playerDialog).getByRole('button', { name: '前往说书人裁定' }));
+  const hostDialog = await screen.findByRole('dialog', { name: '发生公开声明！' });
+  const hostButton = await within(hostDialog).findByRole('button', { name: decision.prompt });
+  await waitFor(() => expect((hostButton as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.getByRole('tab', { name: '能力决策' }).getAttribute('aria-selected')).toBe('true');
+  fireEvent.click(hostButton);
+  await waitFor(() => expect(operations).toContainEqual(expect.objectContaining({ actorId: 'host', type: 'request',
+    request: expect.objectContaining({ type: 'decision.answer', payload: expect.objectContaining({ decisionId: decision.id, answer: { confirmed: true } }) }) })));
+  expect(await within(hostDialog).findByText('没有发生任何事')).toBeTruthy();
+  fireEvent.click(within(hostDialog).getByRole('button', { name: '继续' }));
+  expect(screen.queryByRole('dialog', { name: '发生公开声明！' })).toBeNull();
+});
+
+it('lets the submitting player hand a private declaration review to the simulation storyteller', async () => {
+  sessionStorage.setItem('ticktale.single-player.actor:real-owner:simulation-one', 'p1');
+  const review = { id: 'sim-review', actor: 1, day: 1, claim: { type: 'statement' as const, text: '等待说书人审核的声明' } };
+  const game: GameDto = { id: 'sim-game', lifecycle: 'running', busy: true, phase: 'day', dayNumber: 1, pendingDeclarationReview: review,
+    players: Array.from({ length: 7 }, (_, i) => ({ seat: i + 1, alive: true })), actions: [], journalHead: 0, journalEpoch: 'game', decisions: [],
+    voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null };
+  state = { ...state, snapshot: { ...state.snapshot, game }, tasks: [{ id: 'review-task', actorId: 'host', panel: 'decisions', label: '审核公开声明' }] };
+  const original = fetch;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input !== '/api/single-player/simulation-one') return original(input, init);
+    const operation = JSON.parse(String(init?.body)) as SimulationOperation;
+    operations.push(operation);
+    if (operation.type === 'request' && operation.actorId === 'host' && operation.request.type === 'game.command') {
+      state = { ...state, tasks: [], snapshot: { ...state.snapshot, game: { ...game, busy: false, pendingDeclarationReview: undefined } } };
+    }
+    const projection = 'actorId' in operation && operation.actorId === 'p1' ? { ...state, snapshot: { ...state.snapshot, game: { ...state.snapshot.game!, self: { seat: 1, role: 'slayer', alignment: 'good' } } } } : state;
+    return json({ state: projection, result: { accepted: true } });
+  });
+  render(<SinglePlayerPage onLeave={() => {}} />);
+  const playerDialog = await screen.findByRole('dialog', { name: '公开声明审核' });
+  fireEvent.click(await within(playerDialog).findByRole('button', { name: '前往说书人审核' }));
+  const hostDialog = await screen.findByRole('dialog', { name: '公开声明审核' });
+  const allow = await within(hostDialog).findByRole('button', { name: '允许' });
+  await waitFor(() => expect((allow as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(allow);
+  await waitFor(() => expect(operations).toContainEqual(expect.objectContaining({ actorId: 'host', type: 'request', request: expect.objectContaining({
+    type: 'game.command', payload: expect.objectContaining({ command: { type: 'reviewDeclaration', id: review.id, actor: review.actor, day: review.day, allow: true } }),
+  }) })));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: '公开声明审核' })).toBeNull());
 });
 
 it('polls only the current identity after multiple identities have been visited', async () => {

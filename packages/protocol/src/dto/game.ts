@@ -87,7 +87,11 @@ export const roleActionSchema = z.strictObject({
   targets: z.array(seatSchema).max(20), roleTargets: z.array(identifierSchema).max(40), results: z.array(z.json()).optional(),
 });
 const declarationSchema = z.strictObject({ actor: seatSchema, ability: z.literal('slayer'), target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) });
+const declarationReviewSchema = z.strictObject({ id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actor: seatSchema, day: z.number().int().positive(), claim: publicClaimCommandSchema });
+const declarationReviewResultSchema = declarationReviewSchema.omit({ claim: true }).extend({ allowed: z.boolean() });
 export const gameSchema = z.strictObject({
+  pendingDeclarationReview: declarationReviewSchema.optional(),
+  declarationReviewResult: declarationReviewResultSchema.optional(),
   pendingDeclaration: declarationSchema.optional(),
   declarationResult: declarationSchema.extend({ text: z.string().max(100) }).optional(),
   executedToday: z.boolean().optional(), dayPreview: z.array(z.string().max(500)).optional(),
@@ -104,7 +108,7 @@ export const gameSchema = z.strictObject({
   pendingNomination: z.strictObject({ nominator: seatSchema, nominee: seatSchema }).optional(),
   phaseDeadline: timestampSchema.optional(),
   players: z.array(playerSchema).max(20),
-  self: z.strictObject({ completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().min(0).max(1).optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
+  self: z.strictObject({ declarationUsedToday: z.boolean().optional(), completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().min(0).max(1).optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
   butlerVote: z.strictObject({ master: seatSchema.nullable(), unlocked: z.boolean() }).optional(),
   actions: z.array(roleActionSchema).default([]),
   journalHead: z.number().int().nonnegative(), journalEpoch: journalEpochSchema, decisions: z.array(decisionSchema).max(30), voting: votingSchema.nullable(),
@@ -136,7 +140,8 @@ export const snapshotSchema = z.strictObject({
 export const gameActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('enterDay') }),
   z.strictObject({ type: z.literal('endDay') }),
-  z.strictObject({ type: z.literal('publicClaim'), claim: publicClaimCommandSchema }),
+  z.strictObject({ type: z.literal('publicClaim'), claim: publicClaimCommandSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).optional() }),
+  z.strictObject({ type: z.literal('reviewDeclaration'), id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actor: seatSchema, day: z.number().int().positive(), allow: z.boolean() }),
   z.strictObject({ type: z.literal('storytellerKill'), target: seatSchema }),
   z.strictObject({ type: z.literal('enterNight') }),
   z.strictObject({ type: z.literal('execute') }),

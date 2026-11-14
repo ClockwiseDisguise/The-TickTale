@@ -16,11 +16,161 @@ async function day() {
 }
 const claim = { type: 'publicClaim' as const, claim: { type: 'slayer' as const, target: 5, intentId: 'intent-one' } };
 const actor = { kind: 'player' as const, seat: 1 };
+const host = { kind: 'storyteller' } as const;
+async function review(game: ReturnType<typeof createGameSession>, allow = true) {
+  await expect.poll(() => game.snapshot(host).pendingDeclarationReview?.id).toBeTruthy();
+  const pending = game.snapshot(host).pendingDeclarationReview!;
+  return game.dispatch({ type: 'reviewDeclaration', id: pending.id, actor: pending.actor, day: pending.day, allow }, host);
+}
+
+it('keeps a declaration private until the authenticated storyteller allows it', async () => {
+  const { game } = await day();
+  const work = game.dispatch(claim, actor);
+  const pending = { id: 'intent-one', actor: 1, day: 1, claim: claim.claim };
+  expect(game.snapshot(host).pendingDeclarationReview).toEqual(pending);
+  expect(game.snapshot(actor).pendingDeclarationReview).toEqual(pending);
+  expect(game.snapshot(actor).declarationUsedToday).toBe(true);
+  expect(game.snapshot({ kind: 'player', seat: 2 }).pendingDeclarationReview).toBeUndefined();
+  expect(game.snapshot({ kind: 'spectator' }).pendingDeclarationReview).toBeUndefined();
+  expect(game.snapshot({ kind: 'player', seat: 2 }).declarationUsedToday).toBe(false);
+  expect(game.snapshot(host).pendingDeclaration).toBeUndefined();
+  expect(game.pending).toEqual([]);
+  expect(game.state.journal.entries.some(entry => entry.event.type === 'public.claim')).toBe(false);
+  await expect(game.dispatch({ type: 'reviewDeclaration', id: 'intent-one', actor: 1, day: 1, allow: true }, actor)).rejects.toThrow();
+  await expect(game.dispatch({ type: 'reviewDeclaration', id: 'stale', actor: 1, day: 1, allow: true }, host)).rejects.toThrow();
+  await expect(game.dispatch({ type: 'enterNight' }, host)).rejects.toThrow();
+  await review(game);
+  await expect.poll(() => game.pending.length).toBe(1);
+  expect(game.snapshot({ kind: 'player', seat: 2 }).pendingDeclaration).toMatchObject({ intentId: 'intent-one' });
+  game.answer(game.pending[0]!.id, { confirmed: true }, true);
+  await work;
+  await expect(game.dispatch({ type: 'reviewDeclaration', id: 'intent-one', actor: 1, day: 1, allow: false }, host)).rejects.toThrow();
+  game.close();
+});
+
+it('rejects stale host review responses when another actor reuses the same declaration intent ID', async () => {
+  const { game } = await day();
+  try {
+    const first = game.dispatch({ type: 'publicClaim', intentId: 'shared-intent', claim: { type: 'statement', text: '第一位玩家的声明' } }, actor);
+    const firstReview = game.snapshot(host).pendingDeclarationReview!;
+    const staleApproval = { type: 'reviewDeclaration', id: firstReview.id, actor: firstReview.actor, day: firstReview.day, allow: true } as const;
+    await review(game, false); await first;
+    const second = game.dispatch({ type: 'publicClaim', intentId: 'shared-intent', claim: { type: 'statement', text: '第二位玩家的私密声明' } }, { kind: 'player', seat: 2 });
+    const secondReview = game.snapshot(host).pendingDeclarationReview!;
+    expect(secondReview).toMatchObject({ id: firstReview.id, actor: 2, day: 1 });
+    await expect(game.dispatch(staleApproval, host)).rejects.toThrow();
+    for (const fields of [
+      { actor: undefined, day: 1 },
+      { actor: 2, day: undefined },
+      { actor: 0, day: 1 },
+      { actor: 2, day: 0 },
+      { actor: 2, day: 2 },
+    ]) {
+      const malformed = { type: 'reviewDeclaration', id: secondReview.id, ...fields, allow: true } as unknown as Parameters<typeof game.dispatch>[0];
+      await expect(game.dispatch(malformed, host)).rejects.toThrow();
+    }
+    expect(game.snapshot(host).pendingDeclarationReview).toEqual(secondReview);
+    expect(game.state.journal.entries.some(entry => entry.event.type === 'public.claim')).toBe(false);
+    await review(game, false); await second;
+  } finally { game.close(); }
+});
+
+it('holds declaration admission until a rejected review has finished its cleanup', async () => {
+  const { game } = await day();
+  try {
+    const first = game.dispatch({ type: 'publicClaim', intentId: 'first-review', claim: { type: 'statement', text: '第一条声明' } }, actor);
+    const pending = game.snapshot(host).pendingDeclarationReview!;
+    await game.dispatch({ type: 'reviewDeclaration', id: pending.id, actor: pending.actor, day: pending.day, allow: false }, host);
+    // The review response resolves before the original declaration finalizer runs.
+    const nextCommand = { type: 'publicClaim', intentId: 'next-review', claim: { type: 'statement', text: '下一位玩家的声明' } } as const;
+    const nextActor = { kind: 'player', seat: 2 } as const;
+    const overlapping = game.dispatch(nextCommand, nextActor);
+    void overlapping.catch(() => undefined);
+    expect(game.snapshot(host).pendingDeclarationReview?.actor).not.toBe(2);
+    await first;
+    await expect(overlapping).rejects.toThrow();
+    expect(game.snapshot(nextActor).declarationUsedToday).toBe(false);
+    const retry = game.dispatch(nextCommand, nextActor);
+    await review(game, false); await retry;
+    expect(game.snapshot(nextActor)).toMatchObject({ declarationUsedToday: true, declarationReviewResult: { id: 'next-review', actor: 2, allowed: false } });
+  } finally { game.close(); }
+});
+
+it('blocks publication and ability use while consuming the daily chance even when intercepted', async () => {
+  const { game, elapse } = await day();
+  game.rememberIdentity(1, { role: 'slayer', alignment: 'good' });
+  const before = game.snapshot(host).phaseDeadline!;
+  const work = game.dispatch(claim, actor);
+  expect(game.snapshot(actor).knownAbilityRemaining).toBe(1);
+  expect(() => game.setTime('chat', 60)).toThrow();
+  elapse(50000); game.tick();
+  expect(game.snapshot(host).dayStage).toBe('chat');
+  await review(game, false);
+  await expect(work).resolves.toMatchObject({ allowed: false });
+  expect(game.snapshot(host).phaseDeadline).toBe(before + 50000);
+  expect(game.snapshot(actor)).toMatchObject({ declarationUsedToday: true, declarationReviewResult: { id: 'intent-one', allowed: false }, knownAbilityRemaining: 1, busy: false });
+  expect(game.snapshot({ kind: 'player', seat: 2 }).declarationReviewResult).toBeUndefined();
+  expect(game.snapshot(host).pendingDeclaration).toBeUndefined();
+  expect(game.state.journal.entries.some(entry => entry.event.type === 'public.claim' || entry.event.type === 'declaration.resolved')).toBe(false);
+  expect(game.pending).toEqual([]);
+  await game.dispatch(claim, actor);
+  expect(game.snapshot(host).pendingDeclarationReview).toBeUndefined();
+  expect(game.snapshot(actor).completedDeclarationIntents).toContain('intent-one');
+  await expect(game.dispatch({ type: 'publicClaim', intentId: 'second', claim: { type: 'statement', text: '第二次声明' } }, actor)).rejects.toThrow('每个白天只能提交一次声明');
+  await expect(game.dispatch({ ...claim, claim: { ...claim.claim, target: 4 } }, actor)).rejects.toThrow();
+  game.close();
+});
+
+it('releases a declaration waiting for review when the session closes', async () => {
+  const { game } = await day();
+  const work = game.dispatch(claim, actor);
+  const failure = expect(work).rejects.toThrow('session was closed');
+  game.close();
+  await failure;
+  expect(game.snapshot(host).pendingDeclarationReview).toBeUndefined();
+});
+
+it.each([
+  { type: 'statement', text: '我是洗衣妇' },
+  { type: 'custom', tag: 'goblin', text: '公开声明' },
+  { type: 'roleGuess', guesses: [{ target: { seat: 5, alive: true }, role: 'imp' }] },
+] as const)('requires the same review and shared daily limit for $type', async claim => {
+  const { game } = await day();
+  const command = { type: 'publicClaim', intentId: 'ordinary', claim } as const;
+  const work = game.dispatch(command, actor);
+  expect(game.snapshot(host).pendingDeclarationReview?.claim).toEqual(claim);
+  expect(game.state.journal.entries.some(entry => entry.event.type === 'public.claim')).toBe(false);
+  await review(game); await work;
+  expect(game.state.journal.entries.filter(entry => entry.event.type === 'public.claim')).toHaveLength(1);
+  await game.dispatch(command, actor);
+  expect(game.state.journal.entries.filter(entry => entry.event.type === 'public.claim')).toHaveLength(1);
+  await expect(game.dispatch({ type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'shot' } }, actor)).rejects.toThrow('每个白天只能提交一次声明');
+  const other = game.dispatch({ type: 'publicClaim', intentId: 'another', claim: { type: 'statement', text: '另一个玩家' } }, { kind: 'player', seat: 2 });
+  await review(game, false); await other;
+  game.close();
+});
+
+it('restores one chance on the next day without replaying yesterday\'s rejected declaration', async () => {
+  const { game } = await day();
+  const work = game.dispatch(claim, actor);
+  await review(game, false); await work;
+  await game.dispatch({ type: 'enterNight' }, host);
+  await game.dispatch({ type: 'enterDay' }, host);
+  expect(game.snapshot(actor).declarationUsedToday).toBe(false);
+  expect(game.snapshot(actor).declarationReviewResult).toBeUndefined();
+  await game.dispatch(claim, actor);
+  expect(game.snapshot(actor).declarationUsedToday).toBe(false);
+  const next = game.dispatch({ type: 'publicClaim', intentId: 'next-day', claim: { type: 'statement', text: '新的一天' } }, actor);
+  await review(game); await next;
+  expect(game.snapshot(actor).declarationUsedToday).toBe(true);
+  game.close();
+});
 
 it('gives a fake/dead declaration the same private confirmation and public ceremony, replaying one intent once', async () => {
   const { game } = await day();
   game.state.players[0]!.alive = false;
   const pending = game.dispatch(claim, actor);
+  await review(game);
   await expect.poll(() => game.pending.length).toBe(1);
   expect(game.snapshot({ kind: 'player', seat: 2 }).pendingDeclaration).toEqual({ actor: 1, ability: 'slayer', target: 5, intentId: 'intent-one' });
   expect(game.snapshot({ kind: 'player', seat: 2 }).decisions).toEqual([]);
@@ -42,6 +192,7 @@ it('interrupts the original voting owner and resumes its cursor, deadline and ba
   const before = game.snapshot({ kind: 'storyteller' }).voting!;
   game.setVote(before.order[0]!, before.id, true, false);
   const declaration = game.interruptDeclaration(claim, actor);
+  await review(game);
   await expect.poll(() => game.pending.some(p => p.kind === 'storyteller')).toBe(true);
   elapse(60000); game.tick();
   expect(game.snapshot({ kind: 'storyteller' }).voting!.cursor).toBe(0);
@@ -62,6 +213,7 @@ it('preserves debate remaining time while a declaration waits', async () => {
   await nominateForTest(game, { type: 'nominate', nominee: 2 }, actor);
   const before = game.snapshot({ kind: 'storyteller' }).phaseDeadline!;
   const ceremony = game.dispatch(claim, actor);
+  await review(game);
   await expect.poll(() => game.pending.length).toBe(1);
   elapse(50000); game.tick();
   expect(game.snapshot({ kind: 'storyteller' }).dayStage).toBe('debate');
@@ -78,6 +230,7 @@ it('releases every ballot and intent if an interrupted confirmation is abandoned
   await expect.poll(() => game.snapshot({ kind: 'storyteller' }).voting?.order.length).toBe(5);
   const ceremony = game.interruptDeclaration(claim, actor);
   const ceremonyFailure = expect(ceremony).rejects.toThrow();
+  await review(game);
   await expect.poll(() => game.pending.some(p => p.kind === 'storyteller')).toBe(true);
   game.abandon(game.pending.find(p => p.kind === 'storyteller')!.id, true);
   await ceremonyFailure; await ballotFailure;

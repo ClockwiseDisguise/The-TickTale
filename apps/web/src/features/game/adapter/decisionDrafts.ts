@@ -15,15 +15,17 @@ export function informationChoice(decision: DecisionDto, drafts: DecisionDrafts,
   const draft = drafts.information[decision.id] ?? emptyInformation();
   const pairs = decision.pairs.map(pair => ({ first: String(pair.first), second: String(pair.second), roles: pair.roles.map(uiRole) }));
   const matchesPlayers = (pair: typeof pairs[number], selected: readonly (string | null)[]) => selected.every(id => id === null || pair.first === id || pair.second === id);
+  const matchingRole = pairs.filter(pair => !draft.roleId || pair.roles.includes(draft.roleId));
+  const eligiblePairs: InformationChoice['eligiblePairs'] = matchingRole.map(pair => [pair.first, pair.second]);
   const eligible = (slot: 0 | 1): string[] => {
     const other = draft.players[slot === 0 ? 1 : 0];
-    return [...new Set(pairs.filter(pair => matchesPlayers(pair, [other]) && (!draft.roleId || pair.roles.includes(draft.roleId)))
+    return [...new Set(matchingRole.filter(pair => matchesPlayers(pair, [other]))
       .flatMap(pair => [pair.first, pair.second]).filter(id => id !== other))];
   };
   const eligibleRoles = [...new Set(pairs.filter(pair => matchesPlayers(pair, draft.players)).flatMap(pair => pair.roles))];
   const ready = draft.none ? decision.allowNone : !!draft.players[0] && !!draft.players[1] && draft.players[0] !== draft.players[1] && !!draft.roleId
     && pairs.some(pair => matchesPlayers(pair, draft.players) && pair.roles.includes(draft.roleId!));
-  return { players: [...draft.players], roleId: draft.roleId, eligiblePlayers: [eligible(0), eligible(1)], eligibleRoles, ready, allowNone: decision.allowNone, noneSelected: draft.none };
+  return { players: [...draft.players], roleId: draft.roleId, eligiblePlayers: [eligible(0), eligible(1)], eligiblePairs, eligibleRoles, ready, allowNone: decision.allowNone, noneSelected: draft.none };
 }
 
 /** Keep still-authorized picks, including incomplete bluff drafts, for the same decision. */

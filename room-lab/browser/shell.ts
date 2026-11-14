@@ -5,13 +5,14 @@ import './shell.css';
 const root = document.getElementById('lab')!;
 const roomId = root.dataset.roomId!;
 const hostId = root.dataset.hostId!;
-root.innerHTML = `<aside class="lab-sidebar" aria-label="联调身份">
-  <header><span class="lab-eyebrow">THE TICKTALE / LOCAL</span><h1>房间联调</h1><p>一个窗口，多个真实身份。</p></header>
+root.innerHTML = `<button type="button" class="lab-backdrop" aria-label="关闭侧边控制栏" tabindex="-1" hidden></button>
+<aside id="lab-sidebar" class="lab-sidebar" aria-label="联调身份">
+  <header><h1>房间联调</h1><button type="button" class="lab-sidebar-close" aria-label="关闭侧边控制栏"><span aria-hidden="true"></span></button><p>一个窗口，多个真实身份。</p></header>
   <div class="lab-connection" role="status">正在连接测试服务…</div>
   <nav class="lab-actors" aria-label="切换说书人和玩家"></nav>
   <footer><div class="lab-occupancy"></div><p>增加座位后自动入座。<br>技能、确认与投票由你操作。</p><span class="lab-isolation">独立账号 · 独立数据库</span></footer>
 </aside><main class="lab-main">
-  <div class="lab-toolbar"><div><span class="lab-current">说书人</span><span class="lab-room">房间 ${roomId}</span></div><div class="lab-tools"><button type="button" class="lab-refresh">刷新当前客户端</button><a class="lab-open" target="_blank" rel="noopener">单独打开 ↗</a></div></div>
+  <div class="lab-toolbar"><div class="lab-toolbar-identity"><button type="button" class="lab-sidebar-toggle" aria-label="打开侧边控制栏" aria-controls="lab-sidebar" aria-expanded="false"><span aria-hidden="true"></span><span aria-hidden="true"></span></button><span class="lab-current">说书人</span><span class="lab-room">房间 ${roomId}</span></div><div class="lab-tools"><button type="button" class="lab-refresh">刷新当前客户端</button><a class="lab-open" target="_blank" rel="noopener">单独打开 ↗</a></div></div>
   <p class="lab-error" role="alert" hidden></p>
   <div class="lab-frames"><p class="lab-placeholder">正在载入原房间界面…</p></div>
 </main>`;
@@ -20,9 +21,60 @@ const frames = root.querySelector<HTMLElement>('.lab-frames')!;
 const errorLine = root.querySelector<HTMLElement>('.lab-error')!;
 const currentLabel = root.querySelector<HTMLElement>('.lab-current')!;
 const external = root.querySelector<HTMLAnchorElement>('.lab-open')!;
+const sidebar = root.querySelector<HTMLElement>('.lab-sidebar')!;
+const main = root.querySelector<HTMLElement>('.lab-main')!;
+const sidebarToggle = root.querySelector<HTMLButtonElement>('.lab-sidebar-toggle')!;
+const sidebarClose = root.querySelector<HTMLButtonElement>('.lab-sidebar-close')!;
+const backdrop = root.querySelector<HTMLButtonElement>('.lab-backdrop')!;
+const mobile = window.matchMedia('(max-width: 760px)');
 const clients = new Map<string, HTMLIFrameElement>();
 let active = hostId;
 let latest: SnapshotDto | undefined;
+function setSidebarOpen(open: boolean) {
+  const wasOpen = root.dataset.sidebarOpen === 'true';
+  const expanded = mobile.matches && open;
+  root.dataset.sidebarOpen = String(expanded);
+  sidebarToggle.setAttribute('aria-expanded', String(expanded));
+  sidebarToggle.setAttribute('aria-label', expanded ? '关闭侧边控制栏' : '打开侧边控制栏');
+  sidebar.inert = mobile.matches && !expanded;
+  main.inert = expanded;
+  backdrop.hidden = !expanded;
+  if (expanded) {
+    sidebar.setAttribute('role', 'dialog');
+    sidebar.setAttribute('aria-modal', 'true');
+    sidebarClose.focus({ preventScroll: true });
+  } else {
+    sidebar.removeAttribute('role');
+    sidebar.removeAttribute('aria-modal');
+    if (wasOpen) {
+      const target = mobile.matches ? sidebarToggle : nav.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+      target?.focus({ preventScroll: true });
+    }
+  }
+}
+sidebarToggle.onclick = () => setSidebarOpen(root.dataset.sidebarOpen !== 'true');
+sidebarClose.onclick = backdrop.onclick = () => setSidebarOpen(false);
+mobile.addEventListener('change', () => setSidebarOpen(false));
+sidebar.addEventListener('keydown', event => {
+  if (root.dataset.sidebarOpen !== 'true') return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    setSidebarOpen(false);
+  }
+  if (event.key === 'Tab') {
+    const buttons = sidebar.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
+});
+setSidebarOpen(false);
 function actorUrl(id: string) { return `${location.protocol}//${id}.${location.host}/`; }
 function select(id: string) {
   active = id;
@@ -66,7 +118,7 @@ function update(snapshot: SnapshotDto) {
     const state = document.createElement('small');
     state.textContent = member.accountId === room.storytellerId ? '主持本场' : member.seat === null ? '未入座' : `${member.seat} 号座位`;
     detail.append(name, state); button.append(marker, detail);
-    button.onclick = () => select(member.accountId);
+    button.onclick = () => { select(member.accountId); setSidebarOpen(false); };
     return button;
   });
   const focusedId = (document.activeElement as HTMLElement | null)?.dataset.actorId;

@@ -171,6 +171,11 @@ describe('single player runtime', () => {
       const responsible = decision.ownerSeat === undefined ? sim.hostId : sim.actors.find(candidate => candidate.seat === decision.ownerSeat)!.id;
       expect(sim.tasks.find(task => task.id === decision.id)).toMatchObject({ actorId: responsible });
       if (decision.ownerSeat !== undefined) {
+        expect(decision.canAnswer).toBe(false);
+        await expect(run(sim.hostId, 'decision.answer', { decisionId: decision.id, answer: [2] })).rejects.toMatchObject({ code: 'forbidden' });
+        await expect(run(sim.hostId, 'decision.abandon', { decisionId: decision.id })).rejects.toMatchObject({ code: 'forbidden' });
+        const playerView = state(await service.operate(owner, sim.id, { type: 'snapshot', actorId: responsible }));
+        expect(playerView.snapshot.game?.decisions[0]).toMatchObject({ id: decision.id, canAnswer: true, delegated: false });
         const clock = sim.clockNow;
         sim = state(await service.operate(owner, sim.id, { type: 'advance', seconds: 20 }));
         expect(sim.clockNow).toBe(clock + 20_000);
@@ -187,6 +192,11 @@ describe('single player runtime', () => {
     await expect.poll(async () => state(await service.mine(owner)).snapshot.game?.busy).toBe(false);
     sim = state(await run(sim.hostId, 'game.command', { command: { type: 'enterDay' } }));
     await expect.poll(async () => state(await service.mine(owner)).snapshot.game?.dayStage).toBe('chat');
+    const pendingReview = state(await run(player.id, 'game.command', { command: { type: 'publicClaim', intentId: 'simulation-review', claim: { type: 'statement', text: '请说书人审核' } } }));
+    expect(pendingReview.snapshot.game?.pendingDeclarationReview?.id).toBe('simulation-review');
+    expect(pendingReview.tasks).toContainEqual(expect.objectContaining({ actorId: sim.hostId, panel: 'decisions', label: expect.stringContaining('审核公开声明') }));
+    sim = state(await run(sim.hostId, 'game.command', { command: { type: 'reviewDeclaration', id: 'simulation-review', actor: 1, day: 1, allow: false } }));
+    expect(sim.tasks.some(task => task.label.includes('审核公开声明'))).toBe(false);
     const before = state(await service.mine(owner));
     sim = state(await service.operate(owner, sim.id, { type: 'advance', seconds: 60 }));
     expect(sim.snapshot.game?.dayStage).toBe('nominations');

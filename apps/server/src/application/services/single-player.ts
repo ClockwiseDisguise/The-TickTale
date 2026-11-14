@@ -109,7 +109,7 @@ export function createSinglePlayerService(options: { createRuntime: (now: () => 
     // Stop at an interaction so manual decisions never hold the owner's queue open.
     for (let attempt = 0; attempt < 32; attempt++) {
       const game = view.game;
-      if (!game?.busy || game.decisions.length > 0 || game.grimoire || (game.voting && game.voting.deadline > sim.clockNow)) return view;
+      if (!game?.busy || game.decisions.length > 0 || game.pendingDeclarationReview || game.grimoire || (game.voting && game.voting.deadline > sim.clockNow)) return view;
       await new Promise<void>(resolve => setImmediate(resolve));
       view = await read(sim, actorId);
     }
@@ -130,6 +130,13 @@ export function createSinglePlayerService(options: { createRuntime: (now: () => 
         label: label(ownerId, decision.prompt),
         panel: ownerId === sim.hostId ? 'decisions' : 'role',
       };
+    });
+    const review = hostView.game?.pendingDeclarationReview;
+    if (review) tasks.unshift({
+      id: `declaration-review-${review.actor}-${review.id}`,
+      actorId: sim.hostId,
+      label: label(sim.hostId, '审核公开声明'),
+      panel: 'decisions',
     });
     const voting = hostView.game?.voting;
     const votingSeat = voting?.order[voting.cursor];

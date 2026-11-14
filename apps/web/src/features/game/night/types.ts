@@ -5,6 +5,7 @@ export interface InformationChoice {
   players: [string | null, string | null];
   roleId: string | null;
   eligiblePlayers: [string[], string[]];
+  eligiblePairs: [string, string][];
   eligibleRoles: string[];
   ready: boolean;
   allowNone?: boolean;

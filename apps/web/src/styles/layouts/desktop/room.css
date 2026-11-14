@@ -17,7 +17,7 @@
 @media (max-width: 1050px) {
   .room-entry-layout { gap: 45px; margin-top: 55px; }
 }
-.game-workspace { max-width:1600px; padding:18px 32px 0; }
+.game-workspace { max-width:none; padding:18px 12px 0; }
 .room-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
 .room-heading__identity, .room-heading__meta { display:flex; align-items:center; gap:12px; }
 .room-heading__title { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; }
@@ -101,11 +101,11 @@
 .game-app progress { overflow:hidden; }
 .game-app .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; white-space:nowrap; }
 @media (min-width:1500px) {
-  .game-workspace { padding-inline:36px; }
+  .game-workspace { padding-inline:12px; }
   .game-columns { grid-template-columns:minmax(0,1.5fr) minmax(450px,1fr); }
 }
 @media (max-width:1150px) {
-  .game-workspace { padding:18px 22px 0; }
+  .game-workspace { padding:18px 12px 0; }
   .game-columns { gap:18px; grid-template-columns:minmax(0,1.2fr) minmax(370px,1fr); }
   .game-panel-body { padding:20px; }
   .game-tabs--dynamic>button { font-size:0.8125rem; }
@@ -168,14 +168,16 @@
 .role-group__roles .script-role__text { grid-column: 1 / -1; }
 .role-group__roles .script-role > svg { position: absolute; top: 14px; right: 14px; }
 .game-workspace { padding-bottom: 12px; }
-.game-app { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
+html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
+.game-app { display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; }
 .game-app .app-header { flex-shrink: 0; }
 .game-workspace { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; margin: 0 auto; }
 .room-heading { flex-shrink: 0; }
-.game-columns { flex: 1; min-height: 0; align-items: stretch; }
+.game-columns { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
 .game-box { display: flex; flex-direction: column; min-height: 0; }
 .game-tabs, .game-box__heading { flex-shrink: 0; }
 .game-box__content { flex: 1; height: auto; min-height: 0; }
+.game-box__content:has(> .table-view) { overflow: hidden; }
 .game-app .chat-panel { height: 100%; min-height: 0; }
 .game-app .chat-content { min-height: 0; }
 .game-app .chat-messages { min-height: 0; max-height: none; }

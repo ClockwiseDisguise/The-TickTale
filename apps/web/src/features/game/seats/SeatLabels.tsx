@@ -1,0 +1,30 @@
+import type { CSSProperties } from 'react';
+import type { Role } from '../../../shared/roles/catalog';
+import type { Faction, Seat } from '../model';
+
+export function SeatLabels({ seat, role, roleLabel, alignment, me = false, disabled = false, onClick, style }: {
+  seat: Pick<Seat, 'number' | 'name'>;
+  role?: Role;
+  roleLabel?: string;
+  alignment?: Faction;
+  me?: boolean;
+  disabled?: boolean;
+  onClick?(): void;
+  style?: CSSProperties;
+}) {
+  const title = `${seat.number}号 · ${seat.name ?? '空座位'}${me ? '（我）' : ''}`;
+  const name = <>
+    <span className="seat-name__number">{seat.number.toString().padStart(2, '0')}</span>
+    <span className="seat-name__text">{seat.name ?? '空座位'}</span>
+    {me && <em>(我)</em>}
+  </>;
+  const displayedRole = role?.name ?? roleLabel;
+  return <div className="seat-labels" style={style}>
+    {onClick
+      ? <button className="seat-name" title={title} onClick={onClick} disabled={disabled}>{name}</button>
+      : <span className="seat-name" title={title}>{name}</span>}
+    {displayedRole && <span className={`seat-role seat-role--${role?.category ?? 'unknown'}`} title={displayedRole}>
+      {displayedRole}{alignment ? ` · ${alignment === 'good' ? '善良' : '邪恶'}` : ''}
+    </span>}
+  </div>;
+}

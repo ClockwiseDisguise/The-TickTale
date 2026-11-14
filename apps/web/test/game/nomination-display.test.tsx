@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { SeatRing } from '../../src/features/game/seats/SeatRing';
 import { NominationDisplay } from '../../src/features/game/day/NominationDisplay';
 import { VotingPanel } from '../../src/features/game/day/VotingPanel';
@@ -15,10 +15,12 @@ it('allows a fourth eligible nomination with five living players after three com
  const send=vi.fn(()=>true);let selection:Parameters<BeginSelection>[0]|undefined;
  render(<VotingPanel snapshot={snapshot} room={room} now={1000} begin={value=>{selection=value;}} send={send}/>);
  const nominate=screen.getByRole('button',{name:'发起提名'}) as HTMLButtonElement;
- expect(nominate.disabled).toBe(false);
- fireEvent.click(nominate);
+ expect(nominate.disabled).toBe(true);
+ fireEvent.click(screen.getByRole('button',{name:'选择要提名的玩家'}));
  expect(selection).toMatchObject({kind:'players',eligible:['s4','s5']});
- selection!.complete(['s4']);
+ act(()=>selection!.complete(['s4']));
+ expect(send).not.toHaveBeenCalled();
+ fireEvent.click(nominate);
  expect(send).toHaveBeenCalledWith({type:'nominate',id:'s4'});
  expect(screen.getByText('今日提名 3 次')).toBeTruthy();
  expect(screen.queryByText(/今日提名次数已用完/)).toBeNull();
@@ -35,6 +37,31 @@ it.each(['already nominated','dead','paused','disconnected'] as const)('keeps th
  if(reason==='disconnected') snapshot.network.connection='disconnected';
  render(<VotingPanel snapshot={snapshot} room={room} now={1000} begin={()=>{}} send={()=>true}/>);
  expect((screen.getByRole('button',{name:'发起提名'}) as HTMLButtonElement).disabled).toBe(true);
+});
+it('discards a nomination draft if the player was nominated while reviewing the choice', () => {
+ const snapshot=playerSnapshot({phase:'day',dayStage:'nominations'});
+ let selection!:Parameters<BeginSelection>[0]; const send=vi.fn(()=>true);
+ const props={room,now:0,begin:(value:typeof selection)=>{selection=value;},send};
+ const view=render(<VotingPanel {...props} snapshot={snapshot}/>);
+ fireEvent.click(screen.getByRole('button',{name:'选择要提名的玩家'}));
+ act(()=>selection.complete(['s2']));
+ view.rerender(<VotingPanel {...props} snapshot={{...snapshot,nominated:['s2']}}/>);
+ const submit=screen.getByRole('button',{name:'发起提名'}) as HTMLButtonElement;
+ expect(submit.disabled).toBe(true);
+ fireEvent.click(submit);
+ expect(send).not.toHaveBeenCalled();
+});
+it('submits the new sole nominee after the previous draft became ineligible', () => {
+ const snapshot = playerSnapshot({ phase: 'day', dayStage: 'nominations', nominated: ['s1','s4','s5','s6','s7'] });
+ let selection!: Parameters<BeginSelection>[0]; const send=vi.fn(()=>true);
+ const props={room,now:0,begin:(value:typeof selection)=>{selection=value;},send};
+ const view=render(<VotingPanel {...props} snapshot={snapshot}/>);
+ fireEvent.click(screen.getByRole('button',{name:'选择要提名的玩家'}));
+ act(()=>selection.complete(['s2']));
+ view.rerender(<VotingPanel {...props} snapshot={{ ...snapshot, nominated: [...snapshot.nominated,'s2'] }}/>);
+ expect(send).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'发起提名'}));
+ expect(send).toHaveBeenCalledExactlyOnceWith({type:'nominate',id:'s3'});
 });
 it.each(['player','storyteller'] as const)('keeps public details in the sidebar and the table visual-only for %s',viewer=>{
  const initial={...voteSnapshot(),viewer};const props={room,now:1000,begin(){},send:()=>true};

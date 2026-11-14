@@ -48,6 +48,11 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
     phase: view.phase, dayNumber: view.dayNumber,
     dayStage: snapshot.dayStage,
     pendingDeclaration: snapshot.pendingDeclaration, declarationResult: snapshot.declarationResult,
+    ...(snapshot.pendingDeclarationReview ? { pendingDeclarationReview: { ...snapshot.pendingDeclarationReview,
+      claim: snapshot.pendingDeclarationReview.claim.type === 'roleGuess'
+        ? { ...snapshot.pendingDeclarationReview.claim, guesses: snapshot.pendingDeclarationReview.claim.guesses.map(guess => ({ role: guess.role, target: guess.target.seat })) }
+        : snapshot.pendingDeclarationReview.claim } } : {}),
+    ...(snapshot.declarationReviewResult ? { declarationReviewResult: snapshot.declarationReviewResult } : {}),
     executedToday: snapshot.executedToday, dayPreview: snapshot.dayPreview,
     ...(snapshot.pendingNomination ? { pendingNomination: snapshot.pendingNomination } : {}),
     ...(snapshot.phaseDeadline ? { phaseDeadline: snapshot.phaseDeadline } : {}),
@@ -63,7 +68,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
           ? { deadVoteAvailable: snapshot.deadVoteAvailable } : {}),
       };
     }),
-    ...(view.kind === 'player' ? { self: { completedDeclarationIntents: snapshot.completedDeclarationIntents ? [...snapshot.completedDeclarationIntents] : undefined, remaining: snapshot.knownAbilityRemaining, seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
+    ...(view.kind === 'player' ? { self: { declarationUsedToday: snapshot.declarationUsedToday, completedDeclarationIntents: snapshot.completedDeclarationIntents ? [...snapshot.completedDeclarationIntents] : undefined, remaining: snapshot.knownAbilityRemaining, seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
     ...(view.kind === 'player' && view.self.identity?.role === 'butler' && snapshot.voting
       && view.players.find(player => player.seat === view.self.seat)?.alive && snapshot.butlerVote
       ? { butlerVote: snapshot.butlerVote } : {}),

@@ -3,11 +3,26 @@ import { TIME_FIELDS } from '@ticktale/protocol';
 import { Check, ChevronRight, Dices, Moon } from 'lucide-react';
 import { SCRIPTS, scriptById } from '../../../shared/roles/catalog';
 import { Field } from '../../../shared/ui/Field';
-import { isStoryteller, remoteWriteBlocked, type Faction } from '../model';
+import { isStoryteller, remoteWriteBlocked, type Faction, type RoomSnapshot } from '../model';
 import type { AskConfirm, PanelProps, SendCommand } from '../panels/types';
 import { RoleSelection } from '../selection/SelectionChoices';
 import { FirstNightControl } from './FirstNightControl';
 import { AllocationCounts, SetupIssues, readyToDistribute } from './SetupFeedback';
+
+function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapshot' | 'begin' | 'send'> & { choice: RoomSnapshot['setupChoices'][number] }) {
+  const [draft, setDraft] = useState('');
+  const value = choice.candidates.includes(draft) ? draft : choice.value;
+  const blocked = remoteWriteBlocked(snapshot);
+  useEffect(() => { if (draft && !choice.candidates.includes(draft)) setDraft(current => current === draft ? '' : current); }, [draft, choice.candidates]);
+  return <div>
+    <RoleSelection snapshot={snapshot} begin={begin} eligible={choice.candidates} selected={value ? [value] : []}
+      currentCandidates={state => isStoryteller(state) && state.phase === 'setup' && !state.rolesDealt
+        ? state.setupChoices.find(item => item.seat === choice.seat && item.id === choice.id)?.candidates ?? [] : []}
+      label={`${choice.seat}号 · ${choice.prompt}`} disabled={blocked} onChange={([id]) => setDraft(id ?? '')} />
+    <button type="button" className="button button--secondary" aria-label={`保存设置选项 · ${choice.seat}号 ${choice.prompt}`}
+      disabled={blocked || !value || value === choice.value} onClick={() => send({ type: 'roleChoice', id: String(choice.seat), key: choice.id, text: value })}>保存设置选项</button>
+  </div>;
+}
 
 export function SettingsPanel({ snapshot, send, begin, confirm, distribute }: PanelProps & { confirm: AskConfirm; distribute(): void }) {
   const [forcedWinner, setForcedWinner] = useState<Faction>('good');
@@ -28,7 +43,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute }: Pa
     <section className="game-section"><div className="section-heading"><h3>座位与角色</h3><span className="muted">{snapshot.seats.length} / {seatMax} 个座位</span></div>
       <div className="button-row"><SeatCountField count={snapshot.seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} /><button className="button button--secondary" disabled={writeBlocked || locked || !snapshot.scriptId || snapshot.canRandomize === false} onClick={() => send({ type: 'randomize' })}><Dices size={16} />随机预设角色</button></div>
       <AllocationCounts snapshot={snapshot} />
-      {!locked && snapshot.setupChoices.filter(choice => !(choice.id === 'disguise' && snapshot.secretSeats.find(seat => snapshot.seats.find(item => item.id === seat.id)?.number === choice.seat)?.presetRole === 'Drunk')).map(choice => <RoleSelection key={`${choice.seat}:${choice.id}`} snapshot={snapshot} begin={begin} eligible={choice.candidates} selected={choice.value ? [choice.value] : []} label={`${choice.seat}号 · ${choice.prompt}`} disabled={writeBlocked} onChange={ids => send({ type: 'roleChoice', id: String(choice.seat), key: choice.id, text: ids[0] })} />)}
+      {!locked && snapshot.setupChoices.filter(choice => !(choice.id === 'disguise' && snapshot.secretSeats.find(seat => snapshot.seats.find(item => item.id === seat.id)?.number === choice.seat)?.presetRole === 'Drunk')).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}:${choice.value ?? ''}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
     </section>
     <section className="game-section"><div className="section-heading"><h3>时间配置</h3><span className="muted">{locked ? '自动保存' : '分发时生效'}</span></div><div className="time-fields">{TIME_FIELDS.map(field => {
       const disabled = writeBlocked || ended || snapshot.lifecycle === 'starting' || (snapshot.phase !== 'setup' && field.key !== 'night' && !(snapshot.phase === 'day' && (

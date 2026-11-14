@@ -1,12 +1,33 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { BeginSelection } from '../../src/features/game/selection/types';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { SettingsPanel } from '../../src/features/game/preparation/SettingsPanel';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { hostSnapshot, pairAction, room } from '../fixtures/snapshots';
 
 afterEach(cleanup);
+
+it('holds each custom setup role as a draft until saved and drops revoked choices', () => {
+  const choice = { seat: 1, id: 'setup', prompt: '开局角色', candidates: ['Librarian', 'Imp'], value: 'Librarian' };
+  const snapshot = hostSnapshot({ phase: 'setup', setupChoices: [choice] });
+  const send = vi.fn(() => true);
+  let request!: Parameters<BeginSelection>[0];
+  const props = { room, send, begin: (value: typeof request) => { request = value; }, confirm: vi.fn(), distribute: vi.fn(), now: 0 };
+  const view = render(<SettingsPanel {...props} snapshot={snapshot} />);
+  const trigger = screen.getByRole('button', { name: '1号 · 开局角色' });
+  fireEvent.click(trigger);
+  act(() => request.complete(['Imp']));
+  expect(send).not.toHaveBeenCalled();
+  expect(trigger.textContent).toContain('小恶魔');
+  const save = screen.getByRole('button', { name: /保存设置选项/ }) as HTMLButtonElement;
+  fireEvent.click(save);
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'roleChoice', id: '1', key: 'setup', text: 'Imp' });
+  view.rerender(<SettingsPanel {...props} snapshot={{ ...snapshot, setupChoices: [{ ...choice, candidates: ['Librarian'] }] }} />);
+  expect(save.disabled).toBe(true);
+  expect(trigger.textContent).toContain('图书管理员');
+});
 
 it('requires an explicitly selected script even if an outdated checklist is complete', () => {
   const snapshot = hostSnapshot({ phase: 'setup', script: null, scriptId: '' });
@@ -78,7 +99,7 @@ it('keeps a generic deal-time decision actionable without offering first night e
   const snapshot = hostSnapshot({ phase: 'setup', rolesDealt: true, lifecycle: 'starting', queue: [pairAction()] });
   const props = { snapshot, room, send: () => true, begin: () => {}, now: 0, confirm: () => {} };
   render(<DecisionsPanel {...props} />);
-  expect(screen.getByRole('button', { name: '选择第一名玩家' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '选择 2 名玩家' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /进入首夜/ })).toBeNull();
   cleanup();
   render(<SettingsPanel {...props} distribute={() => {}} />);

@@ -62,8 +62,11 @@ it.each([
   // Public player projections supply no target identity; only the private learn payload does.
   expect(snapshot.game!.players.every(player => player.role === undefined)).toBe(true);
   const information = await open(snapshot);
-  expect(within(information).getByText('2号 · 玩家2')).toBeTruthy();
-  expect(within(information).getByText(roleName)).toBeTruthy();
+  const [player, learnedRole] = within(information).getAllByRole('listitem');
+  expect(within(player!).getByText('玩家2')).toBeTruthy();
+  expect(within(player!).getByText('02')).toBeTruthy();
+  expect(player!.querySelector('.role-icon')).toBeNull();
+  expect(within(learnedRole!).getByText(roleName)).toBeTruthy();
   expect(within(information).getByText(text)).toBeTruthy();
   expect(information.querySelectorAll('.information-token')).toHaveLength(2);
   if (sourceRole === 'ravenkeeper') expect(screen.getByRole('button', { name: /^1号，.*，死亡$/ })).toBeTruthy();
@@ -77,7 +80,7 @@ it.each([
 it('renders noExecutionToday as an explicit empty receipt and log without fabricated role tokens', async () => {
   const information = await open(projected('undertaker', { type: 'noExecutionToday' }));
   expect(within(information).getByText('今天没有玩家死于处决。')).toBeTruthy();
-  expect(information.querySelector('.information-tokens')).toBeNull();
+  expect(within(information).queryByRole('list')).toBeNull();
   expect(document.querySelector('.game-timeline')?.textContent).toContain('今天没有玩家死于处决。');
   fireEvent.click(screen.getByRole('tab', { name: '全局日志' }));
   expect(screen.getByRole('tabpanel', { name: '全局日志' }).textContent).toContain('今天没有玩家死于处决。');

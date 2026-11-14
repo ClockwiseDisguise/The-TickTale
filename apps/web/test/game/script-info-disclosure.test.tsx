@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ScriptInfo } from '../../src/features/game/room/ScriptInfo';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { hostSnapshot, snapshotStore } from '../fixtures/snapshots';
@@ -41,11 +41,12 @@ it('keeps role content mounted for the exit transition while removing it from na
   expect(document.getElementById(contentId!)?.hasAttribute('inert')).toBe(false);
 });
 
-it('collapses unavailable categories once per selection and preserves manual expansion across updates and tabs', () => {
+it('keeps manually expanded groups in the locked script tab until the role is confirmed or cancelled', () => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-  vi.spyOn(network,'createRemoteAdapter').mockReturnValue(snapshotStore(hostSnapshot({phase:'setup',secretSeats:[{id:'s1',presetRole:'Drunk',trueFaction:'good',drunk:false,poisoned:false}],setupChoices:[{seat:1,id:'disguise',prompt:'选择认知角色',candidates:['Washerwoman','Librarian']}]})).adapter);
+  const store = snapshotStore(hostSnapshot({phase:'setup',secretSeats:[{id:'s1',presetRole:'Drunk',trueFaction:'good',drunk:false,poisoned:false}],setupChoices:[{seat:1,id:'disguise',prompt:'选择认知角色',candidates:['Washerwoman','Librarian']}]}));
+  vi.spyOn(network,'createRemoteAdapter').mockReturnValue(store.adapter);
   render(<GameRoom room={{ ...room, viewer: 'storyteller', mode: 'created' }} onLeave={() => {}} onProfile={() => {}} />);
   fireEvent.click(screen.getByRole('button', { name: '设置1号酒鬼认知角色' }));
   expect(screen.getByRole('button', { name: /^镇民/ }).getAttribute('aria-expanded')).toBe('true');
@@ -54,14 +55,20 @@ it('collapses unavailable categories once per selection and preserves manual exp
   expect((screen.getByRole('button', { name: /^小恶魔：/ }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByRole('button', { name: /^恶魔/ }).getAttribute('aria-expanded')).toBe('true');
   fireEvent.click(screen.getByRole('tab', { name: '对局状态' }));
-  fireEvent.click(screen.getByRole('tab', { name: '剧本信息' }));
+  expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('button', { name: /^恶魔/ }).getAttribute('aria-expanded')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: '取消' }));
   fireEvent.click(screen.getByRole('tab', { name: '对局状态' }));
   fireEvent.click(screen.getByRole('button', { name: '设置1号酒鬼认知角色' }));
   expect(screen.getByRole('button', { name: /^恶魔/ }).getAttribute('aria-expanded')).toBe('false');
   fireEvent.click(screen.getByRole('button', { name: /^洗衣妇：/ }));
+  fireEvent.click(screen.getByRole('button', { name: '确定' }));
   expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
+  expect(store.commands).toEqual([]);
+  const review = screen.getByRole('region', { name: '角色与对局操作' });
+  expect(review.textContent).toContain('洗衣妇');
+  fireEvent.click(within(review).getByRole('button', { name: '提交' }));
+  expect(store.commands).toEqual([{ type: 'roleChoice', id: 's1', key: 'disguise', text: 'Washerwoman' }]);
 });
 
 it('keeps the last toggle authoritative and preserves role-selection permissions after reopening', () => {

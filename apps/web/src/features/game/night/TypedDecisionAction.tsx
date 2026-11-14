@@ -2,26 +2,56 @@ import type { BeginSelection } from '../selection/types';
 import { useEffect, useState } from 'react';
 import type { DecisionDto } from '@ticktale/protocol';
 import type { Command, RoomSnapshot } from '../model';
-import { remoteWriteBlocked } from '../model';
+import { useActionSubmission } from './useActionDraft';
 import type { SendCommand } from '../panels/types';
 import { nightActionName } from './actionNames';
 import type { NightAction } from '../model';
+import { RoundOptions } from './RoundOptions';
+import { ChoiceResultCard } from './NightInformation';
 import { RoleSelection } from '../selection/SelectionChoices';
 
 const teamNames: Record<string, string> = {townsfolk:'镇民',outsider:'外来者',minion:'爪牙',demon:'恶魔',traveler:'旅行者',fabled:'传奇'};
 function roleName(snapshot: RoomSnapshot, id: string) { return snapshot.roles.find(role => role.id === id || role.icon === id)?.name ?? id; }
 function seatName(snapshot: RoomSnapshot, seat: number) { const player = snapshot.seats.find(player => player.number === seat); return `${seat}号${player ? ` · ${player.name}` : ''}`; }
 
+type InformationForm = NonNullable<DecisionDto['information']>;
+
+function informationValues(form: InformationForm): (number | boolean | string)[] {
+  switch (form.shape) {
+    case 'number':
+      return form.editable ? Array.from({ length: form.max - form.min + 1 }, (_, index) => form.min + index)
+        : typeof form.value.count === 'number' ? [form.value.count] : [];
+    case 'boolean':
+      return form.editable ? [true, false] : typeof form.value.yes === 'boolean' ? [form.value.yes] : [];
+    case 'role':
+      return form.editable ? form.roles : typeof form.value.role === 'string' ? [form.value.role] : [];
+    case 'none':
+      return [];
+  }
+}
+
 /** Bounded, storyteller-only answers. Payload targets always come from the server. */
 export function TypedDecisionAction({ action, snapshot, send, begin }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection }) {
   const [selection, setSelection] = useState<string | number | boolean>();
   const [notice, setNotice] = useState('');
   const decision = action.decision!;
-  const blocked = remoteWriteBlocked(snapshot) || action.canAnswer === false || decision.canAnswer === false;
-  const submit = (answer: Command['answer']) => send({ type:'answer',actionId:action.id,answer });
+  const submission = useActionSubmission(action, snapshot);
+  const blocked = submission.blocked;
+  const submit = (answer: Command['answer']) => submission.submit(() => send({ type:'answer',actionId:action.id,answer }));
   const form = decision.information;
-  const valid = selection === undefined || (action.canAnswer !== false && (form?.shape === 'role' ? typeof selection === 'string' && form.roles.includes(selection) : form?.shape === 'number' ? typeof selection === 'number' && selection >= form.min && selection <= form.max : typeof selection === 'boolean'));
-  useEffect(() => { if (!valid) { setSelection(undefined); setNotice('可选范围已更新，已清除失效的选择。'); } }, [valid]);
+  const values = form ? informationValues(form) : [];
+  const allowed = action.canAnswer !== false && decision.canAnswer !== false;
+  const valid = allowed && selection !== undefined && values.includes(selection);
+  const selected = form && !form.editable ? values[0] : valid ? selection : undefined;
+  const resultPreview = form && ((form.shape === 'number' && form.value.type === 'evilNeighborCount') ||
+    (form.shape === 'boolean' && form.value.type === 'demonAmongTwo'));
+  const displayValues = resultPreview ? form.shape === 'number' ? [0, 1, 2] : [true, false] : values;
+  useEffect(() => {
+    if (selection !== undefined && !valid) {
+      setSelection(current => current === selection ? undefined : current);
+      setNotice('可选范围已更新，已清除失效的选择。');
+    }
+  }, [selection, valid]);
   return <section className="action-card game-stack">
     <h3>{nightActionName(action)}</h3>
     {notice && <p role="status">{notice}</p>}
@@ -29,18 +59,29 @@ export function TypedDecisionAction({ action, snapshot, send, begin }: { action:
     {decision.type === 'confirmation' ? <Confirmation decision={decision} snapshot={snapshot} blocked={blocked} submit={submit} />
       : decision.type === 'registerPlayer' && decision.registration ? <>
         <p>本次查询：{seatName(snapshot, decision.registration.player)}</p>
-        <RegistrationChoice registration={decision.registration} snapshot={snapshot} begin={begin} decisionId={action.id} blocked={blocked} submit={submit} />
+        {allowed && <RegistrationChoice registration={decision.registration} snapshot={snapshot} begin={begin} decisionId={action.id} blocked={blocked} submit={submit} />}
       </> : form ? <>
-        {form.targets.length > 0 && <p>本次目标：{form.targets.map(seat => seatName(snapshot, seat)).join('、')}</p>}
+        {!resultPreview && form.targets.length > 0 && <p>本次目标：{form.targets.map(seat => seatName(snapshot, seat)).join('、')}</p>}
         {form.editable && form.shape !== 'none' ? <>
           <p className="muted">真实结果：{form.shape === 'boolean' ? form.value.yes ? '是' : '否' : form.shape === 'role' ? roleName(snapshot,String(form.value.role)) : String(form.value.count)}</p>
           <p className="game-callout">该玩家醉酒或中毒。请选择本次告知的结果，也可以保留真实结果。</p>
-          {form.shape === 'role' ? <RoleSelection snapshot={snapshot} begin={begin} eligible={form.roles} selected={typeof selection === 'string' ? [selection] : []} label="选择告知角色" decisionId={action.id} disabled={blocked} onChange={ids => setSelection(ids[0])} /> : <div className="button-row" role="group" aria-label="告知结果">
-            {(form.shape === 'number' ? Array.from({length:form.max-form.min+1},(_,index)=>index+form.min) : [true,false]).map(value =>
-              <button key={String(value)} className="button button--secondary" disabled={blocked} aria-pressed={selection===value} onClick={()=>setSelection(value)}>{typeof value==='boolean' ? value?'是':'否' : typeof value==='string' ? roleName(snapshot,value) : value}</button>)}
-          </div>}
-        </> : <p className="game-callout">{form.shape === 'none' ? '今天没有玩家死于处决。' : form.shape === 'boolean' ? form.value.yes ? '是' : '否' : form.shape === 'role' ? roleName(snapshot,String(form.value.role)) : String(form.value.count)}</p>}
-        <button className="button button--primary" disabled={blocked || (form.editable && form.shape !== 'none' && (selection === undefined || !valid))} onClick={() => submit(form.editable && form.shape !== 'none' ? {...form.value,[form.field]:selection!} : form.value)}>发送信息</button>
+        </> : null}
+        {form.shape === 'none' ? <p className="game-callout">今天没有玩家死于处决。</p>
+          : form.shape === 'role' && form.editable ? <RoleSelection snapshot={snapshot} begin={begin} eligible={form.roles}
+            selected={typeof selected === 'string' ? [selected] : []} label="选择告知角色" decisionId={action.id}
+            disabled={blocked} onChange={([role]) => setSelection(role)} />
+          : <RoundOptions label="告知结果" compact={!!resultPreview} options={displayValues.map(value => ({
+            id: String(value),
+            label: typeof value === 'boolean' ? value ? '是' : '否' : typeof value === 'string' ? roleName(snapshot, value) : String(value),
+            roleId: typeof value === 'string' ? snapshot.roles.find(role => role.id === value || role.icon === value)?.icon ?? value : undefined,
+            disabled: !values.includes(value),
+          }))} selected={selected === undefined ? undefined : String(selected)} disabled={blocked || (!resultPreview && !form.editable)}
+            onChange={id => setSelection(values.find(value => String(value) === id))} />}
+        {resultPreview && <ChoiceResultCard label="待发送的信息" seats={snapshot.seats} roleIds={[]}
+          playerIds={form.targets.map(number => snapshot.seats.find(seat => seat.number === number)?.id ?? String(number))}
+          value={typeof selected === 'boolean' || typeof selected === 'number' ? selected : undefined} awaitingValue={selected === undefined} />}
+        <button className="button button--primary" disabled={blocked || (form.shape !== 'none' && selected === undefined)}
+          onClick={() => submit(form.editable && form.shape !== 'none' && selected !== undefined ? { ...form.value, [form.field]: selected } : form.value)}>发送信息</button>
       </> : <p role="status">正在等待可用的表单…</p>}
   </section>;
 }
@@ -50,7 +91,7 @@ function RegistrationChoice({ registration, snapshot, begin, decisionId, blocked
   decisionId: string; blocked: boolean; submit: (answer: Command['answer']) => unknown;
 }) {
   const [selectedRole, setSelectedRole] = useState<string>();
-  const [selectedIndex, setSelectedIndex] = useState<number>();
+  const [selectedOption, setSelectedOption] = useState<typeof registration.allowed[number]>();
   const allowed = registration.allowed;
   const roles = [...new Set(allowed.flatMap(option => option.role ? [option.role] : []))];
   const label = (option: typeof allowed[number]) => [option.role && roleName(snapshot,option.role),option.team && teamNames[option.team],option.alignment && (option.alignment === 'good' ? '善良' : '邪恶')].filter(Boolean).join(' · ');
@@ -61,17 +102,17 @@ function RegistrationChoice({ registration, snapshot, begin, decisionId, blocked
       <div className="button-row" role="group" aria-label="可用登记结果">{allowed.map((option,index)=><button key={index} className="button button--secondary" disabled={blocked} onClick={()=>submit(option)}>{alignmentOnly ? option.alignment === 'good' ? '善良' : '邪恶' : label(option)}</button>)}</div>
     </>;
   }
-  const matches = allowed.map((option,index)=>({option,index})).filter(({option})=>option.role === selectedRole);
-  const selected = selectedIndex === undefined ? undefined : matches.find(({index})=>index===selectedIndex)?.option;
+  const matches = allowed.filter(option => option.role === selectedRole);
+  const selected = matches.length === 1 ? matches[0] : matches.find(option =>
+    selectedOption && option.role === selectedOption.role && option.team === selectedOption.team && option.alignment === selectedOption.alignment);
   return <>
-    <RoleSelection snapshot={snapshot} begin={begin} eligible={roles} selected={selectedRole ? [selectedRole] : []} label="选择登记角色" decisionId={decisionId} disabled={blocked} onChange={ids => {
+    <RoleSelection snapshot={snapshot} begin={begin} eligible={roles} selected={selectedRole && roles.includes(selectedRole) ? [selectedRole] : []} label="选择登记角色" decisionId={decisionId} disabled={blocked} onChange={ids => {
       const id = ids[0];
       setSelectedRole(id);
-      const indices=allowed.flatMap((option,index)=>option.role===id?[index]:[]);
-      setSelectedIndex(indices.length===1?indices[0]:undefined);
+      setSelectedOption(undefined);
     }} />
-    {matches.length===1 && <p>登记结果：{label(matches[0]!.option)}</p>}
-    {matches.length>1 && <div className="button-row" role="group" aria-label="可用登记结果">{matches.map(({option,index})=><button key={index} className="button button--secondary" disabled={blocked} aria-pressed={selectedIndex===index} onClick={()=>setSelectedIndex(index)}>{label(option)}</button>)}</div>}
+    {matches.length===1 && <p>登记结果：{label(matches[0]!)}</p>}
+    {matches.length>1 && <div className="button-row" role="group" aria-label="可用登记结果">{matches.map((option,index)=><button key={index} className="button button--secondary" disabled={blocked} aria-pressed={selected===option} onClick={()=>setSelectedOption(option)}>{label(option)}</button>)}</div>}
     <button className="button button--primary" disabled={blocked || !selected} onClick={()=>selected && submit(selected)}>确认登记</button>
   </>;
 }

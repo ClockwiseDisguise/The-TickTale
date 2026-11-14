@@ -105,13 +105,15 @@ export function projectSnapshot({
     stage: 'complete', status: summary.state === 'queued' ? 'waiting' : summary.state === 'skipped' ? 'skipped' : ['choosing','running','submitted'].includes(summary.state) ? 'active' : 'done',
     targets: summary.targets.map(String), roleTargets: summary.roleTargets.map(uiRole), targetCount: 0, roleCount: 0,
     eligiblePlayers: [], eligibleRoles: [], canAnswer: false, round: summary.night,
-    result: summary.state === 'submitted' ? '选择已记录，等待处理。' : summary.state === 'queued' ? '等待行动' : '行动已结束。',
+    result: summary.state === 'received' ? '本夜信息已送达。' : summary.state === 'submitted' ? '选择已记录，等待处理。' : summary.state === 'queued' ? '等待行动' : '行动已结束。',
   }));
   const placed = new Set<string>();
   const queue = history.filter(action => action.round === round).flatMap(action => {
     const pending = action.status === 'active' ? pendingActions.filter(pending => pending.actorId === action.actorId) : [];
     pending.forEach(item => placed.add(item.id));
-    return pending.length ? pending : [action];
+    if (pending.length) return pending;
+    // First-night Drunk setup and scheduling are internal; keep real decisions above.
+    return action.round === 1 && action.roleId === uiRole('drunk') ? [] : [action];
   });
   queue.push(...pendingActions.filter(action => !placed.has(action.id)));
   const voting = game?.voting;
@@ -126,6 +128,8 @@ export function projectSnapshot({
     grimoire: connectionState === 'connected' ? game?.grimoire : undefined,
     grimoireCompleted: connectionState === 'connected' ? game?.grimoireCompleted : undefined,
     gameId: game?.id, completedDeclarationIntents: game?.self?.completedDeclarationIntents, pendingDeclaration: game?.pendingDeclaration, declarationResult: game?.declarationResult,
+    pendingDeclarationReview: game?.pendingDeclarationReview, declarationReviewResult: game?.declarationReviewResult,
+    declarationUsedToday: game?.self?.declarationUsedToday,
     dayPreview: isStoryteller ? game?.dayPreview : undefined, executedToday: game?.executedToday, voteThreshold: game?.voting?.threshold,
     lifecycle: game?.lifecycle,
     rolesDealt: !!game,

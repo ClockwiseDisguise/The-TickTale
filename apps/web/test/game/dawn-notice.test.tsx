@@ -40,7 +40,7 @@ it('keeps an unacknowledged dawn notice when switching static tabs', () => {
   open();
   fireEvent.click(screen.getByRole('tab', { name: '剧本信息' }));
   expect(notice().textContent).toContain('昨夜，无人死亡。');
-  expect(screen.queryByText(/已选择 0 \/ 0/)).toBeNull();
+  expect(within(notice()).queryByRole('button', { name: '确定' })).toBeNull();
   fireEvent.click(within(notice()).getByRole('button', { name: '知道了' }));
   fireEvent.click(screen.getByRole('tab', { name: '对局状态' }));
   expect(screen.queryByRole('status', { name: '黎明公告' })).toBeNull();
@@ -59,5 +59,21 @@ it('announces another peaceful dawn even when its text matches the acknowledged 
 
 it('keeps the dawn notice pending while a real nomination selection takes precedence',async()=>{
  const store=snapshotStore(playerSnapshot({phase:'day',dayStage:'nominations',eventNotice:'昨夜，无人死亡。'}));vi.spyOn(network,'createRemoteAdapter').mockReturnValue(store.adapter);
- render(<GameRoom room={{...room,viewer:'player'}} onLeave={()=>{}} onProfile={()=>{}}/>);expect(notice()).toBeTruthy();fireEvent.click(screen.getByRole('tab',{name:'提名投票'}));fireEvent.click(screen.getByRole('button',{name:'发起提名'}));expect(screen.queryByRole('status',{name:'黎明公告'})).toBeNull();expect(screen.getByText('已选择 0 / 1 · 点击高亮项')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'取消'}));await waitFor(()=>expect(notice()).toBeTruthy());expect(store.commands.filter(c=>c.type!=='tick')).toEqual([]);
+ render(<GameRoom room={{...room,viewer:'player'}} onLeave={()=>{}} onProfile={()=>{}}/>);
+ expect(notice()).toBeTruthy();
+ fireEvent.click(screen.getByRole('tab',{name:'提名投票'}));
+ const votePanel = within(screen.getByRole('tabpanel',{name:'提名投票'}));
+ fireEvent.click(votePanel.getByRole('button',{name:'选择要提名的玩家'}));
+ expect(screen.queryByRole('status',{name:'黎明公告'})).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:/^2号，/}));
+ expect(screen.getByText(/待确定 1 \/ 1/)).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'取消'}));
+ await waitFor(()=>expect(notice()).toBeTruthy());
+ expect(store.commands.filter(c=>c.type!=='tick')).toEqual([]);
+ fireEvent.click(votePanel.getByRole('button',{name:'选择要提名的玩家'}));
+ fireEvent.click(screen.getByRole('button',{name:/^2号，/}));
+ fireEvent.click(screen.getByRole('button',{name:'确定'}));
+ expect(store.commands.filter(c=>c.type!=='tick')).toEqual([]);
+ fireEvent.click(votePanel.getByRole('button',{name:'发起提名'}));
+ expect(store.commands.filter(c=>c.type!=='tick')).toEqual([{type:'nominate',id:'s2'}]);
 });

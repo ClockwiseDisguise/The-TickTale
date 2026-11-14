@@ -1,4 +1,4 @@
-import { nominateForTest } from './day-test-helpers.js';
+import { nominateForTest, reviewDeclarationForTest } from './day-test-helpers.js';
 import { expect, it } from 'vitest';
 import { statusOf, type GameId, type RoomId } from '@ticktale/core';
 import { butler } from '../../characters/src/index.js';
@@ -154,6 +154,7 @@ it('keeps the master first-raise latch and counted ballot across a serialized Sl
   game.setVote(2, current.id, true, false); game.setVote(2, current.id, false, false);
   game.setVote(1, current.id, true, false); game.advanceVote(current.id);
   const declaration = game.interruptDeclaration({ type: 'publicClaim', claim: { type: 'slayer', target: 6, intentId: 'butler-pause' } }, { kind: 'player', seat: 3 });
+  await reviewDeclarationForTest(game);
   await expect.poll(() => game.pending.some(p => p.kind === 'storyteller')).toBe(true);
   expect(game.snapshot(owner).butlerVote).toEqual({ master: 2, unlocked: true });
   expect(game.snapshot(owner).voting).toMatchObject({ cursor: 1, threshold: 3 });
