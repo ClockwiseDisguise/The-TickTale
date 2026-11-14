@@ -3,6 +3,8 @@ import type { DecisionDto } from '@ticktale/protocol';
 import type { RoomSnapshot } from './model';
 import { isStoryteller, remoteWriteBlocked } from './model';
 import type { SendCommand } from './ActionCard';
+import type { BeginSelection } from './StaticPanels';
+import { RoleSelection } from './SelectionChoices';
 
 export function GrimoireControls({ snapshot, send, now }: { snapshot: RoomSnapshot; send: SendCommand; now: number }) {
   const display = snapshot.grimoire;
@@ -19,7 +21,7 @@ export function GrimoireControls({ snapshot, send, now }: { snapshot: RoomSnapsh
 }
 
 /** One decision-local draft, discarded when the approval card unmounts. */
-export function GrimoirePreparation({ decision, snapshot, send }: { decision: DecisionDto; snapshot: RoomSnapshot; send: SendCommand }) {
+export function GrimoirePreparation({ decision, snapshot, send, begin }: { decision: DecisionDto; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection }) {
   const form = decision.grimoire!;
   const [players, setPlayers] = useState(() => form.players.map(row => ({ ...row })));
   const blocked = remoteWriteBlocked(snapshot) || !decision.canAnswer;
@@ -27,8 +29,10 @@ export function GrimoirePreparation({ decision, snapshot, send }: { decision: De
   return <section className="action-card game-stack"><h3>{decision.prompt}</h3>
     <p>{form.editable ? '玩家醉酒或中毒。编辑本次展示副本，确认后内容保持不变。' : '展示当前真实魔典；授权期间同步最新状态。'}</p>
     <div className="game-stack">{players.map(row => <fieldset key={row.seat} className="game-section" disabled={blocked || !form.editable}><legend>{row.seat} 号</legend>
-      <label className="field"><span>角色</span><select aria-label={`${row.seat}号角色`} value={row.role} onChange={event => edit(row.seat, { role: event.target.value, perceivedRole: event.target.value === 'drunk' ? row.perceivedRole ?? form.perceivedRoles[0] ?? null : null })}>{form.roles.map(id => <option key={id} value={id}>{snapshot.roles.find(role => role.id === id)?.name ?? id}</option>)}</select></label>
-      {row.role === 'drunk' && <label className="field"><span>酒鬼认知角色</span><select aria-label={`${row.seat}号酒鬼认知角色`} value={row.perceivedRole ?? ''} onChange={event => edit(row.seat, { perceivedRole: event.target.value })}><option value="" disabled>请选择镇民角色</option>{form.perceivedRoles.map(id => <option key={id} value={id}>{snapshot.roles.find(role => role.id === id)?.name ?? id}</option>)}</select></label>}
+      <div className="information-tokens grimoire-role-choices">
+        <RoleSelection snapshot={snapshot} begin={begin} eligible={form.roles} selected={[row.role]} label={`${row.seat}号角色`} decisionId={decision.id} roleField="role" disabled={blocked || !form.editable} onChange={ids => { if (ids[0]) edit(row.seat, { role: ids[0], perceivedRole: ids[0] === 'drunk' ? row.perceivedRole ?? form.perceivedRoles[0] ?? null : null }); }} />
+        {row.role === 'drunk' && <RoleSelection snapshot={snapshot} begin={begin} eligible={form.perceivedRoles} selected={row.perceivedRole ? [row.perceivedRole] : []} label={`${row.seat}号酒鬼认知角色`} decisionId={decision.id} roleField="perceivedRole" disabled={blocked || !form.editable} onChange={ids => { if (ids[0]) edit(row.seat, { perceivedRole: ids[0] }); }} />}
+      </div>
       <label className="field"><span>阵营</span><select aria-label={`${row.seat}号阵营`} value={row.alignment} onChange={event => edit(row.seat, { alignment: event.target.value as 'good' | 'evil' })}><option value="good">善良</option><option value="evil">邪恶</option></select></label>
       <div className="button-row">{(['alive', 'drunk', 'poisoned', 'deadVoteAvailable'] as const).map(key => <label key={key}><input type="checkbox" aria-label={`${row.seat}号${{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}`} checked={row[key]} onChange={event => edit(row.seat, { [key]: event.target.checked })}/>{{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}</label>)}</div>
     </fieldset>)}</div>

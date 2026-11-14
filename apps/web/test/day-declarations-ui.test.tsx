@@ -1,17 +1,23 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { BeginSelection } from '../src/features/game/StaticPanels';
 import { DeclarationPanel, DecisionsPanel, VotingPanel } from '../src/features/game/GamePanels';
 import { voteSnapshot, playerSnapshot, hostSnapshot, targetAction, room } from './fixtures/snapshots';
 afterEach(() => { cleanup(); sessionStorage.clear(); });
 it('offers the identical Slayer ceremony to a dead bluffing player and retains its retry identity', () => {
   const snapshot = playerSnapshot({ phase: 'day', dayStage: 'vote' }); snapshot.seats[0]!.alive = false;
   const send = vi.fn((_command: import('../src/features/game/model').Command) => true);
-  const props = { snapshot, room, send, begin() {}, now: 0 };
+  let request: Parameters<BeginSelection>[0] | undefined;
+  const props = { snapshot, room, send, begin(value: Parameters<BeginSelection>[0]) { request = value; }, now: 0 };
   const view = render(<DeclarationPanel {...props} />);
   expect((screen.getByRole('button', { name: '以猎手身份发动声明' }) as HTMLButtonElement).disabled).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: '以猎手身份发动声明' }));
-  fireEvent.change(screen.getByLabelText('猎手声明目标'), { target: { value: snapshot.seats[1]!.id } });
+  const target = screen.getByRole('button', { name: '猎手声明目标' });
+  expect(target.querySelector('.game-seat--empty')).toBeTruthy();
+  fireEvent.click(target);
+  expect(request).toMatchObject({ kind: 'players', count: 1, eligible: snapshot.seats.map(seat => seat.id) });
+  act(() => request!.complete([snapshot.seats[1]!.id]));
   expect(send).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: '确认公开声明' }));
   const first = send.mock.calls[0]![0];

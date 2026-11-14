@@ -6,16 +6,10 @@ import { remoteWriteBlocked } from './model';
 import type { SendCommand } from './ActionCard';
 import { nightActionName } from './night/actionNames';
 import type { NightAction } from './model';
+import { RoleSelection } from './SelectionChoices';
 
 const teamNames: Record<string, string> = {townsfolk:'镇民',outsider:'外来者',minion:'爪牙',demon:'恶魔',traveler:'旅行者',fabled:'传奇'};
 function roleName(snapshot: RoomSnapshot, id: string) { return snapshot.roles.find(role => role.id === id || role.icon === id)?.name ?? id; }
-function roleIcon(snapshot: RoomSnapshot, id: string) { return snapshot.roles.find(role => role.id === id || role.icon === id)?.icon ?? id; }
-function chooseRole(begin: BeginSelection, snapshot: RoomSnapshot, roles: readonly string[], title: string, complete: (id: string) => void) {
-  begin({ kind: 'roles', count: 1, eligible: [...new Set(roles.map(id => roleIcon(snapshot, id)))], title, complete: ids => {
-    const role = roles.find(id => roleIcon(snapshot, id) === ids[0]);
-    if (role) complete(role);
-  } });
-}
 function seatName(snapshot: RoomSnapshot, seat: number) { const player = snapshot.seats.find(player => player.number === seat); return `${seat}号${player ? ` · ${player.name}` : ''}`; }
 
 /** Bounded, storyteller-only answers. Payload targets always come from the server. */
@@ -35,13 +29,13 @@ export function TypedDecisionAction({ action, snapshot, send, begin }: { action:
     {decision.type === 'confirmation' ? <Confirmation decision={decision} snapshot={snapshot} blocked={blocked} submit={submit} />
       : decision.type === 'registerPlayer' && decision.registration ? <>
         <p>本次查询：{seatName(snapshot, decision.registration.player)}</p>
-        <RegistrationChoice registration={decision.registration} snapshot={snapshot} begin={begin} blocked={blocked} submit={submit} />
+        <RegistrationChoice registration={decision.registration} snapshot={snapshot} begin={begin} decisionId={action.id} blocked={blocked} submit={submit} />
       </> : form ? <>
         {form.targets.length > 0 && <p>本次目标：{form.targets.map(seat => seatName(snapshot, seat)).join('、')}</p>}
         {form.editable && form.shape !== 'none' ? <>
           <p className="muted">真实结果：{form.shape === 'boolean' ? form.value.yes ? '是' : '否' : form.shape === 'role' ? roleName(snapshot,String(form.value.role)) : String(form.value.count)}</p>
           <p className="game-callout">该玩家醉酒或中毒。请选择本次告知的结果，也可以保留真实结果。</p>
-          {form.shape === 'role' ? <button className="selection-slot" disabled={blocked} aria-label="选择告知角色，在左侧剧本中选择" onClick={()=>chooseRole(begin,snapshot,form.roles,'选择告知角色',setSelection)}>{typeof selection === 'string' ? roleName(snapshot,selection) : '选择告知角色'} · 在左侧剧本中选择</button> : <div className="button-row" role="group" aria-label="告知结果">
+          {form.shape === 'role' ? <RoleSelection snapshot={snapshot} begin={begin} eligible={form.roles} selected={typeof selection === 'string' ? [selection] : []} label="选择告知角色" decisionId={action.id} disabled={blocked} onChange={ids => setSelection(ids[0])} /> : <div className="button-row" role="group" aria-label="告知结果">
             {(form.shape === 'number' ? Array.from({length:form.max-form.min+1},(_,index)=>index+form.min) : [true,false]).map(value =>
               <button key={String(value)} className="button button--secondary" disabled={blocked} aria-pressed={selection===value} onClick={()=>setSelection(value)}>{typeof value==='boolean' ? value?'是':'否' : typeof value==='string' ? roleName(snapshot,value) : value}</button>)}
           </div>}
@@ -51,9 +45,9 @@ export function TypedDecisionAction({ action, snapshot, send, begin }: { action:
   </section>;
 }
 
-function RegistrationChoice({ registration, snapshot, begin, blocked, submit }: {
+function RegistrationChoice({ registration, snapshot, begin, decisionId, blocked, submit }: {
   registration: NonNullable<DecisionDto['registration']>; snapshot: RoomSnapshot; begin: BeginSelection;
-  blocked: boolean; submit: (answer: Command['answer']) => unknown;
+  decisionId: string; blocked: boolean; submit: (answer: Command['answer']) => unknown;
 }) {
   const [selectedRole, setSelectedRole] = useState<string>();
   const [selectedIndex, setSelectedIndex] = useState<number>();
@@ -70,11 +64,12 @@ function RegistrationChoice({ registration, snapshot, begin, blocked, submit }: 
   const matches = allowed.map((option,index)=>({option,index})).filter(({option})=>option.role === selectedRole);
   const selected = selectedIndex === undefined ? undefined : matches.find(({index})=>index===selectedIndex)?.option;
   return <>
-    <button className="selection-slot" disabled={blocked} aria-label="选择登记角色，在左侧剧本中选择" onClick={()=>chooseRole(begin,snapshot,roles,'选择登记角色',id=>{
+    <RoleSelection snapshot={snapshot} begin={begin} eligible={roles} selected={selectedRole ? [selectedRole] : []} label="选择登记角色" decisionId={decisionId} disabled={blocked} onChange={ids => {
+      const id = ids[0];
       setSelectedRole(id);
       const indices=allowed.flatMap((option,index)=>option.role===id?[index]:[]);
       setSelectedIndex(indices.length===1?indices[0]:undefined);
-    })}>{selectedRole ? roleName(snapshot,selectedRole) : '选择登记角色'} · 在左侧剧本中选择</button>
+    }} />
     {matches.length===1 && <p>登记结果：{label(matches[0]!.option)}</p>}
     {matches.length>1 && <div className="button-row" role="group" aria-label="可用登记结果">{matches.map(({option,index})=><button key={index} className="button button--secondary" disabled={blocked} aria-pressed={selectedIndex===index} onClick={()=>setSelectedIndex(index)}>{label(option)}</button>)}</div>}
     <button className="button button--primary" disabled={blocked || !selected} onClick={()=>selected && submit(selected)}>确认登记</button>

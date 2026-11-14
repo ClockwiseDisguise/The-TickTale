@@ -586,7 +586,7 @@ it('returns an invalid same-ID bluff preview to selection while preserving valid
  expect(action(adapter)).toMatchObject({stage:'choose',roleTargets:['Chef','Empath'],draftNotice:expect.stringMatching(/可选范围已更新/)});
  const props={room,snapshot:adapter.getSnapshot(),send:(command:Parameters<typeof adapter.dispatch>[0])=>{void adapter.dispatch(command);return true;},begin:(request:{complete:(ids:string[])=>void})=>request.complete(['Chef','Empath','Monk']),now:0,confirm:()=>{}};
  render(createElement(DecisionsPanel,props));expect(screen.getByRole('status').textContent).toMatch(/可选范围已更新/);
- const picker=screen.getByRole('button',{name:'厨师、共情者'});
+ const picker=screen.getByRole('button',{name:'选择 3 个角色',description:/厨师.*共情者/});
  expect(screen.queryByRole('button',{name:'发送信息'})).toBeNull();
  fireEvent.click(picker);fireEvent.click(screen.getByRole('button',{name:'确认选择'}));expect(action(adapter).stage).toBe('decision');
  transport.receive(live([{type:'bluffs',canAnswer:false,roles:['chef','empath','monk'],min:3,max:3,pairs:[]}]));

@@ -6,6 +6,7 @@ import { PairInformationAction } from './night/PairInformationAction';
 import { DirectTargetAction } from './night/DirectTargetAction';
 import { FortuneTellerAction } from './night/FortuneTellerAction';
 import { CharacterToken } from './night/InformationTokens';
+import { PlayerSelection, RoleSelection } from './SelectionChoices';
 import { nightActionName } from './night/actionNames';
 import { InformationContent } from './night/NightInformation';
 import { roleById } from './catalog';
@@ -15,9 +16,10 @@ import { Clock } from './StaticPanels';
 export type SendCommand = (command: Command, message?: string) => boolean;
 type Props = { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: number };
 function ChoiceCard({ action, snapshot, begin, send, now }: Props) {
-  const playerDraft = useActionDraft(action, snapshot, action.eligiblePlayers);
+  const playerDraft = useActionDraft(action, snapshot, action.eligiblePlayers, action.targets, action.decision?.type === 'choosePlayer' ? action.decision.max : 0);
   const roleDraft = useActionDraft(action, snapshot, action.eligibleRoles, action.roleTargets);
   const players = playerDraft.picks, roles = roleDraft.picks;
+  const chosenPlayers = players.filter(Boolean);
   const setPlayers = playerDraft.choose, setRoles = roleDraft.choose;
   const [raw, setRaw] = useState('');
   const [error, setError] = useState('');
@@ -34,11 +36,10 @@ function ChoiceCard({ action, snapshot, begin, send, now }: Props) {
     {action.status === 'delegated' && <p className="muted">行动已超时，当前由说书人托管选择。</p>}
     {decision?.type === 'recognition' ? <><InformationContent info={{ id: action.id, channel: 'setup', messageType: 'evilRecognition', sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: '', recognition: { demonId: String((reference.demon as { seat?: number })?.seat ?? ''), minionIds: Array.isArray(reference.minions) ? reference.minions.map(player => String((player as { seat: number }).seat)) : [] } }} seats={snapshot.seats} /><button className="button button--primary" disabled={blocked} onClick={() => submit(true)}>发送信息</button></> : action.roleId === '__bluffs' && action.stage === 'decision' ? <><div className="information-tokens">{action.roleTargets.map(id => <CharacterToken key={id} roleId={id} />)}</div><button className="button button--primary" disabled={blocked} onClick={() => send({ type: 'resolve', actionId: action.id })}>发送信息</button></> : decision?.type === 'choosePlayer' ? <>
       {decision.min === 0 && <button className="button button--secondary" disabled={blocked} onClick={() => send({ type: 'submitAction', actionId: action.id, ids: [] })}>不替死</button>}
-      <div className="button-row">{action.eligiblePlayers.map(id => <button key={id} className="button button--secondary" aria-pressed={players.includes(id)} disabled={blocked || (!players.includes(id) && players.length >= decision.max)} onClick={() => setPlayers(players.includes(id) ? players.filter(value => value !== id) : [...players, id])}>{id}号 · {snapshot.seats.find(seat => seat.id === id)?.name}</button>)}</div>
-      <button className="selection-slot" disabled={blocked} onClick={() => begin({ kind: 'players', count: decision.max, eligible: action.eligiblePlayers, title: decision.prompt, complete: setPlayers })}>从圆桌选择 {decision.max} 名玩家</button>
-      <button className="button button--primary" disabled={blocked || players.length < decision.min || players.length > decision.max} onClick={() => send({ type: 'submitAction', actionId: action.id, ids: players })}>确认选择</button>
+      <PlayerSelection snapshot={snapshot} begin={begin} eligible={action.eligiblePlayers} selected={players} count={decision.max} label={`选择 ${decision.max} 名玩家`} title={decision.prompt} decisionId={action.id} disabled={blocked} onChange={setPlayers} />
+      <button className="button button--primary" disabled={blocked || chosenPlayers.length < decision.min || chosenPlayers.length > decision.max} onClick={() => send({ type: 'submitAction', actionId: action.id, ids: chosenPlayers })}>确认选择</button>
     </> : decision?.type === 'chooseRole' || decision?.type === 'bluffs' ? <>
-      <button className="selection-slot" disabled={blocked} onClick={() => begin({ kind: 'roles', count: decision.max, eligible: action.eligibleRoles, title: `选择 ${decision.max} 个角色`, complete: setRoles })}>{roles.length ? roles.map(id => roleById(id)?.name ?? id).join('、') : `选择 ${decision.max} 个角色`}</button>
+      <RoleSelection snapshot={snapshot} begin={begin} eligible={action.eligibleRoles} selected={roles} count={decision.max} label={`选择 ${decision.max} 个角色`} decisionId={action.id} disabled={blocked} onChange={setRoles} />
       <button className="button button--primary" disabled={blocked || roles.length < decision.min || roles.length > decision.max} onClick={() => send({ type: 'submitAction', actionId: action.id, roleIds: roles })}>确认选择</button>
     </> : decision?.type === 'chooseAlignment' ? <div className="button-row"><button disabled={blocked} className="button button--secondary" onClick={() => submit('good')}>善良</button><button disabled={blocked} className="button button--secondary" onClick={() => submit('evil')}>邪恶</button></div> : typeof truth.count === 'number' ? <>
       <label className="field"><span>告知数量</span><input type="number" value={numericAnswer} onChange={event=>setNumericAnswer(event.target.value)} /></label><button className="button button--primary" disabled={blocked || numericAnswer === '' || !Number.isInteger(Number(numericAnswer))} onClick={()=>submit({...truth,count:Number(numericAnswer)})}>发送信息</button>
@@ -57,7 +58,7 @@ export function ActionCard(props: Props) {
     {props.action.roleTargets.length > 0 && <p>已选择角色：{props.action.roleTargets.map(id => roleById(id)?.name ?? id).join('、')}</p>}
   </section>;
   const decision = props.action.decision;
-  if (decision?.type === 'grimoire' && decision.grimoire) return <GrimoirePreparation key={decision.id} decision={decision} snapshot={props.snapshot} send={props.send} />;
+  if (decision?.type === 'grimoire' && decision.grimoire) return <GrimoirePreparation key={decision.id} decision={decision} snapshot={props.snapshot} send={props.send} begin={props.begin} />;
   if (decision && ['information', 'confirmation', 'registerPlayer'].includes(decision.type)) return <TypedDecisionAction key={decision.id} {...props} />;
   if (decision?.type === 'pairInformation' || props.action.informationChoice) return <PairInformationAction {...props} />;
   if (decision?.type === 'choosePlayer' && decision.min === decision.max && decision.max === 1 && decision.kind !== 'storyteller') return <DirectTargetAction {...props} />;

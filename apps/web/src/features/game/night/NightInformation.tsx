@@ -46,5 +46,10 @@ export function NightInformationNotice({ information, storageKey, blocked, onVie
     const next = [...seen, pending!.id]; setSeen(next);
     try { sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* In-memory acknowledgement remains available. */ }
   }
-  return <Modal title="您已获得信息" onClose={dismiss} footer={<button className="button button--primary" onClick={() => { dismiss(); onView(); }}>去查看</button>}><p>说书人已向您发送夜晚信息，请前往「我的角色」查看。</p></Modal>;
+  const identity = pending.messageType === 'identity';
+  const roleName = roleById(pending.roleId)?.name ?? pending.roleId;
+  const message = identity
+    ? `${roleName ? `您的角色是${roleName}` : '您的角色已分发'}，请前往「我的角色」查看角色详情。`
+    : '说书人已向您发送夜晚信息，请前往「我的角色」查看。';
+  return <Modal title={identity ? '角色已分发' : '您已获得信息'} onClose={dismiss} footer={<button className="button button--primary" onClick={() => { dismiss(); onView(); }}>去查看</button>}><p>{message}</p></Modal>;
 }

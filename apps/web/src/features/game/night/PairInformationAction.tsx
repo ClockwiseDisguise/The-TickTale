@@ -4,23 +4,13 @@ import type { NightAction, RoomSnapshot } from '../model';
 import { remoteWriteBlocked } from '../model';
 import type { BeginSelection } from '../StaticPanels';
 import type { SendCommand } from '../ActionCard';
-import { visibleSeatRole } from '../StaticPanels';
-import { CharacterToken, PlayerToken } from './InformationTokens';
+import { PlayerSelection, RoleSelection } from '../SelectionChoices';
 
 export function PairInformationAction({ action, snapshot, host, begin, send }: { action: NightAction; snapshot: RoomSnapshot; host: boolean; begin: BeginSelection; send: SendCommand; }) {
   const blocked = remoteWriteBlocked(snapshot) || snapshot.paused || action.canAnswer === false;
   const choice = action.informationChoice;
   const role = roleById(action.roleId);
   const actor = snapshot.seats.find(seat => seat.id === action.actorId);
-  const choose = (slot: 0 | 1 | 2) => {
-    if (!choice || blocked || choice.noneSelected) return;
-    begin({
-      kind: slot === 2 ? 'roles' : 'players', count: 1,
-      eligible: slot === 2 ? choice.eligibleRoles : choice.eligiblePlayers[slot],
-      title: slot === 2 ? `选择告知${role?.name}的角色` : `选择第${slot === 0 ? '一' : '二'}名玩家`,
-      complete: ids => { send({ type: 'selectInformation', actionId: action.id, key: slot === 2 ? 'role' : slot === 0 ? 'player1' : 'player2', id: ids[0] }); },
-    });
-  };
   return <section className="action-card pair-information-action">
     {action.draftNotice && <p role="status">{action.draftNotice}</p>}
     {(host || snapshot.myRole?.roleId !== action.roleId) && <div className="section-heading"><h3>{role?.name}{host && ` · ${actor ? `${actor.number}号 · ` : ''}${actor?.name ?? '玩家'}`}</h3></div>}
@@ -33,16 +23,12 @@ export function PairInformationAction({ action, snapshot, host, begin, send }: {
             const seat = snapshot.seats.find(item => item.id === choice.players[index]);
             const label = `选择第${index === 0 ? '一' : '二'}名玩家`;
             return <div className="information-slot" key={index}>
-              <button className="information-choice" aria-label={seat ? `${label}，当前：${seat.number}号 ${seat.name}` : label} onClick={() => choose(index)} disabled={blocked || choice.noneSelected || !choice.eligiblePlayers[index].length}>
-                <PlayerToken seat={seat} role={seat ? visibleSeatRole(snapshot, seat) : undefined} /><span>{seat ? `${seat.number}号 · ${seat.name}` : `第${index === 0 ? '一' : '二'}名玩家`}</span>
-              </button>
+              <PlayerSelection snapshot={snapshot} begin={begin} eligible={choice.eligiblePlayers[index].filter(id => id !== choice.players[index === 0 ? 1 : 0])} selected={choice.players[index] ? [choice.players[index]!] : []} label={seat ? `${label}，当前：${seat.number}号 ${seat.name}` : label} title={label} decisionId={action.id} disabled={blocked || choice.noneSelected} onChange={ids => send({ type: 'selectInformation', actionId: action.id, key: index === 0 ? 'player1' : 'player2', id: ids[0] })} />
               {seat && <button className="information-clear" disabled={blocked} aria-label={`清除第${index === 0 ? '一' : '二'}名玩家`} onClick={() => send({ type: 'selectInformation', actionId: action.id, key: index === 0 ? 'player1' : 'player2', id: '' })}>清除</button>}
             </div>;
           })}
           <div className="information-slot">
-            <button className="information-choice" aria-label={choice.roleId ? `选择角色，当前：${roleById(choice.roleId)?.name}` : '选择角色'} onClick={() => choose(2)} disabled={blocked || choice.noneSelected || !choice.eligibleRoles.length}>
-              <CharacterToken roleId={choice.roleId} /><span>{roleById(choice.roleId ?? undefined)?.name ?? (action.roleId === 'Librarian' ? '外来者角色' : action.roleId === 'Investigator' ? '爪牙角色' : '镇民角色')}</span>
-            </button>
+            <RoleSelection snapshot={snapshot} begin={begin} eligible={choice.eligibleRoles} selected={choice.roleId ? [choice.roleId] : []} label={choice.roleId ? `选择角色，当前：${roleById(choice.roleId)?.name}` : '选择角色'} title={`选择告知${role?.name}的角色`} decisionId={action.id} disabled={blocked || choice.noneSelected} onChange={ids => send({ type: 'selectInformation', actionId: action.id, key: 'role', id: ids[0] })} />
             {choice.roleId && <button className="information-clear" disabled={blocked} aria-label="清除角色" onClick={() => send({ type: 'selectInformation', actionId: action.id, key: 'role', id: '' })}>清除</button>}
           </div>
         </div>

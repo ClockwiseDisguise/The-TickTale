@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Field } from '../../shared/ui';
 import type { PanelProps } from './GamePanels';
 import { remoteWriteBlocked } from './model';
+import { PlayerSelection } from './SelectionChoices';
 
 /** Only a public retry token is cached; never identity, ability uses or effects. */
 export function DeclarationPanel(props: PanelProps) {
@@ -10,7 +11,7 @@ export function DeclarationPanel(props: PanelProps) {
   return <DeclarationForm key={key} {...props} storageKey={key} />;
 }
 
-function DeclarationForm({ snapshot, send, storageKey: key }: PanelProps & { storageKey: string }) {
+function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps & { storageKey: string }) {
   const [retry, setRetry] = useState<{ id: string; intentId: string } | null>(() => {
     try { const value = JSON.parse(sessionStorage.getItem(key) ?? 'null'); return typeof value?.id === 'string' && typeof value?.intentId === 'string' ? value : null; } catch { return null; }
   });
@@ -33,7 +34,7 @@ function DeclarationForm({ snapshot, send, storageKey: key }: PanelProps & { sto
     <p className="muted">所有已入座玩家均可声明猎手能力。声明者、目标和结果将向全体公开。</p>
     {retry ? <><p role="status">这次声明等待服务器确认。重连后可用同一声明继续，不会重复发动。</p><button className="button button--primary" disabled={blocked} onClick={() => submit()}>重试同一声明</button></> : !choosing ?
       <button className="button button--primary" disabled={blocked} onClick={() => setChoosing(true)}>以猎手身份发动声明</button> : <>
-        <Field label="猎手声明目标"><select value={target} disabled={blocked} onChange={event => setTarget(event.target.value)}><option value="">请选择一名玩家</option>{snapshot.seats.filter(seat => seat.playerId).map(seat => <option key={seat.id} value={seat.id}>{seat.number}号 · {seat.name}{seat.alive ? '' : '（已死亡）'}</option>)}</select></Field>
+        <PlayerSelection snapshot={snapshot} begin={begin} eligible={snapshot.seats.filter(seat => seat.playerId).map(seat => seat.id)} selected={target ? [target] : []} label="猎手声明目标" disabled={blocked} onChange={ids => setTarget(ids[0] ?? '')} />
         {targetName && <p role="status">将公开声明你对 {targetName.number}号 {targetName.name} 使用猎手能力。</p>}
         <div className="button-row"><button className="button button--primary" disabled={blocked || !target} onClick={() => submit()}>确认公开声明</button><button className="button button--secondary" onClick={() => { setChoosing(false); setTarget(''); }}>取消</button></div>
       </>}

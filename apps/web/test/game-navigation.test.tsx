@@ -18,13 +18,13 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-it('revalidates a partial picker on server candidate changes and closes revoked decision permission',async()=>{
+it('revalidates a slot picker on server candidate changes and closes revoked decision permission',async()=>{
  const action=targetAction();const store=snapshotStore(playerSnapshot({myAction:action,myRole:{roleId:'Fortuneteller',faction:'good'}}));vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
  render(<GameRoom room={{...room,viewer:'player'}} onLeave={()=>{}} onProfile={()=>{}}/>);
- const trigger=screen.getByRole('button',{name:/选择 2 名玩家在左侧/});trigger.focus();fireEvent.click(trigger);
- fireEvent.click(screen.getByRole('button',{name:'1号，玩家1'}));
+ const trigger=screen.getByRole('button',{name:'选择第 1 名玩家'});trigger.focus();fireEvent.click(trigger);
  act(()=>store.replace(playerSnapshot({myAction:{...action,eligiblePlayers:['s2','s3']},myRole:{roleId:'Fortuneteller',faction:'good'}})));
- expect(screen.getByText('已选择 0 / 2 · 点击高亮项')).toBeTruthy();
+ expect(screen.getByText('已选择 0 / 1 · 点击高亮项')).toBeTruthy();
+ expect((screen.getByRole('button',{name:'1号，玩家1，不可选择'}) as HTMLButtonElement).disabled).toBe(true);
  expect(await screen.findByText(/可选范围已更新/)).toBeTruthy();
  act(()=>store.replace(playerSnapshot({myAction:{...action,canAnswer:false},myRole:{roleId:'Fortuneteller',faction:'good'}})));
  expect(screen.queryByRole('button',{name:'取消'})).toBeNull();
@@ -39,13 +39,13 @@ it('places display settings after the room status and retains the avatar choice 
   expect(screen.getByRole('region', { name: '对局静态展示' }).querySelector('[aria-label="座位显示设置"]')).toBeNull();
   fireEvent.click(trigger);
   const toggle = screen.getByRole('switch', { name: '显示玩家头像' });
-  expect(toggle.getAttribute('aria-checked')).toBe('true');
-  expect(screen.getByRole('button', { name: /^1号，/ }).querySelector('.seat-avatar-default')).not.toBeNull();
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  expect(screen.getByRole('button', { name: /^1号，/ }).querySelector('.seat-avatar-default')).toBeNull();
   fireEvent.click(toggle);
   fireEvent.click(screen.getByRole('tab', { name: '剧本信息' }));
   fireEvent.click(screen.getByRole('tab', { name: '对局状态' }));
-  expect(screen.getByRole('switch', { name: '显示玩家头像' }).getAttribute('aria-checked')).toBe('false');
-  expect(screen.getByRole('button', { name: /^1号，/ }).querySelector('.seat-avatar-default')).toBeNull();
+  expect(screen.getByRole('switch', { name: '显示玩家头像' }).getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByRole('button', { name: /^1号，/ }).querySelector('.seat-avatar-default')).not.toBeNull();
 });
 
 it('returns to the seat table immediately after a storyteller presets a role', async () => {
@@ -64,10 +64,10 @@ it('returns to the seat table immediately after a storyteller presets a role', a
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: '对局静态展示' })));
 });
 
-it('keeps a partial multi-selection open, then restores the original tab and action focus', async () => {
+it('returns each slot to its original tab and focus while retaining the other target', async () => {
   render(<GameRoom room={{ ...room, viewer: 'player', mode: 'joined' }} onLeave={() => {}} onProfile={() => {}} />);
   fireEvent.click(screen.getByRole('tab', { name: '剧本信息' }));
-  const trigger = screen.getByRole('button', { name: /选择 2 名玩家在左侧座位圆环中选择/ });
+  const trigger = screen.getByRole('button', { name: '选择第 1 名玩家' });
   const originalContent = screen.getByRole('tabpanel', { name: '剧本信息' });
   const actionContent = screen.getByRole('tabpanel', { name: '我的角色' });
   originalContent.scrollTop = 230;
@@ -75,12 +75,17 @@ it('keeps a partial multi-selection open, then restores the original tab and act
   trigger.focus();
   fireEvent.click(trigger);
   fireEvent.click(screen.getByRole('button', { name: '1号，玩家1' }));
-  expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByText('已选择 1 / 2 · 点击高亮项')).toBeTruthy();
+  expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  const second = screen.getByRole('button', { name: '选择第 2 名玩家' });
+  second.focus();
+  fireEvent.click(second);
+  expect((screen.getByRole('button', { name: '1号，玩家1，不可选择' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: '2号，玩家2' }));
   expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByRole('button', { name: /1号 玩家1、2号 玩家2/ })).toBeTruthy();
-  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  expect(trigger.textContent).toContain('1号 · 玩家1');
+  expect(second.textContent).toContain('2号 · 玩家2');
+  await waitFor(() => expect(document.activeElement).toBe(second));
   expect(originalContent.scrollTop).toBe(230);
   expect(actionContent.scrollTop).toBe(140);
 });
@@ -88,9 +93,8 @@ it('keeps a partial multi-selection open, then restores the original tab and act
 it.each(['players', 'roles'] as const)('fits the title mask and animates it out for an unfinished %s selection', async kind => {
   render(<GameRoom room={kind === 'players' ? { ...room, viewer: 'player', mode: 'joined' } : room} onLeave={() => {}} onProfile={() => {}} />);
   if (kind === 'players') {
-    fireEvent.click(screen.getByRole('button', { name: /选择 2 名玩家在左侧座位圆环中选择/ }));
-    fireEvent.click(screen.getByRole('button', { name: '2号，玩家2' }));
-    expect(screen.getByText('已选择 1 / 2 · 点击高亮项')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '选择第 1 名玩家' }));
+    expect(screen.getByText('已选择 0 / 1 · 点击高亮项')).toBeTruthy();
   } else {
       fireEvent.click(screen.getByRole('button', { name: '1号，玩家1' }));
   }
@@ -103,7 +107,7 @@ it.each(['players', 'roles'] as const)('fits the title mask and animates it out 
   const closingBanner = document.querySelector('.selection-banner--exiting');
   expect(closingBanner).toBeTruthy();
   if (kind === 'players') {
-    expect(screen.getByRole('button', { name: /选择 2 名玩家在左侧座位圆环中选择 · 0\/2/ })).toBeTruthy();
+    expect(screen.getByRole('group', { name: '选择 2 名玩家' }).querySelectorAll('.game-seat--empty')).toHaveLength(2);
     expect(document.querySelector('.game-seat--selected')).toBeNull();
   } else expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
   await waitFor(() => expect(document.querySelector('.selection-banner')).toBeNull());

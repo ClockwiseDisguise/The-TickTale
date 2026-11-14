@@ -29,7 +29,7 @@ it('uses the supplied pre-deal red-herring candidate and requires explicit confi
  let request:Parameters<BeginSelection>[0]|undefined;const send=vi.fn(()=>true);
  render(<ActionCard action={item} snapshot={snapshot()} host begin={value=>{request=value;}} send={send} now={0}/>);
  expect((screen.getByRole('button',{name:'确认选择'}) as HTMLButtonElement).disabled).toBe(true);
- fireEvent.click(screen.getByRole('button',{name:'从圆桌选择 1 名玩家'}));expect(request?.eligible).toEqual(['s2']);expect(send).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'选择 1 名玩家'}));expect(request?.eligible).toEqual(['s2']);expect(send).not.toHaveBeenCalled();
 });
 
 it('renders delivered zero, false and a single role without losing falsy information', () => {

@@ -66,7 +66,7 @@ function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemove
   useEffect(() => { if (snapshot.grimoire?.state === 'viewing') setStaticTab('status'); }, [snapshot.grimoire?.state]);
   const [dynamicTab, setDynamicTab] = useState(room.viewer === 'storyteller' ? 'settings' : 'role');
   const appliedFocus = useRef<number | undefined>(undefined);
-  const [avatars, setAvatars] = useState(true);
+  const [avatars, setAvatars] = useState(() => snapshot.viewer !== 'storyteller');
   const [seatView, setSeatView] = useState<'circle' | 'list' | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [selectionNotice, setSelectionNotice] = useState('');
@@ -119,8 +119,7 @@ function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemove
     }
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     selectionOrigin.current ??= { staticTab, dynamicTab, staticScroll: staticContent.current?.scrollTop ?? 0, dynamicScroll: dynamicContent.current?.scrollTop ?? 0, x: window.scrollX, y: window.scrollY, trigger, panel: originPanel ?? (staticPanel.current?.contains(trigger) ? 'static' : 'dynamic') };
-    const action = host ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : snapshot.myAction;
-    setSelection({ ...request, ...(action?.decision && !request.presetSeat ? { decisionId: action.id } : {}), selected: [] }); setStaticTab(request.kind === 'players' ? 'status' : 'script');
+    setSelection({ ...request, selected: [] }); setStaticTab(request.kind === 'players' ? 'status' : 'script');
     cancelAnimationFrame(navigationFrame.current ?? 0);
     navigationFrame.current = requestAnimationFrame(() => {
       if (staticContent.current) staticContent.current.scrollTop = 0;
@@ -209,7 +208,9 @@ function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemove
     if (!action || action.id !== selection.decisionId || action.canAnswer === false || snapshot.network.connection !== 'connected') {
       cancelSelection(); setSelectionNotice('当前行动权限已更新，请查看最新行动。'); return;
     }
-    const allowed = selection.kind === 'players' ? action.eligiblePlayers : action.eligibleRoles.length ? action.eligibleRoles
+    const allowed = selection.kind === 'players' ? action.eligiblePlayers
+      : action.decision?.grimoire ? (selection.roleField === 'perceivedRole' ? action.decision.grimoire.perceivedRoles : action.decision.grimoire.roles).map(id => snapshot.roles.find(role => role.id === id)?.icon ?? id)
+      : action.eligibleRoles.length ? action.eligibleRoles
       : action.decision?.information?.shape === 'role' ? action.decision.information.roles.map(id => snapshot.roles.find(role => role.id === id)?.icon ?? id)
       : action.decision?.registration?.allowed.flatMap(option => option.role ? [snapshot.roles.find(role => role.id === option.role)?.icon ?? option.role] : []) ?? [];
     const eligible = selection.eligible.filter(id => allowed.includes(id));

@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { snapshotSchema, type SnapshotDto } from '@ticktale/protocol';
 import { GameRoom } from '../src/features/game/GameRoom';
 import { GrimoirePreparation, GrimoireControls, grimoireTable } from '../src/features/game/GrimoirePanel';
-import { SeatRing } from '../src/features/game/StaticPanels';
+import { SeatRing, type BeginSelection } from '../src/features/game/StaticPanels';
 import { networkSnapshot, room, hostSnapshot, playerSnapshot } from './fixtures/snapshots';
 const transport=vi.hoisted(()=>({receive:(_snapshot:SnapshotDto)=>{},status:(_status:'connected'|'disconnected')=>{},request:vi.fn()}));
 vi.mock('../src/shared/network',()=>({Connection:class {constructor(_room:string,receive:typeof transport.receive,status:typeof transport.status){transport.receive=receive;transport.status=status;} request=transport.request;dispose=vi.fn();}}));
@@ -58,15 +58,21 @@ it('edits prepared seats with typed controls and preserves the decision draft th
  const snapshot=hostSnapshot(); const send=vi.fn();
  const decision:import('@ticktale/protocol').DecisionDto={id:'prepare-spy',kind:'storyteller',type:'grimoire',prompt:'向 4 号展示魔典',actorSeat:4,roleId:'spy',canAnswer:true,candidates:[],min:1,max:1,roles:[],pairs:[],allowNone:false,
   grimoire:{type:'grimoire',editable:true,roles:['washerwoman','imp','drunk'],perceivedRoles:['washerwoman','librarian'],players:[{seat:1,role:'imp',alignment:'evil',alive:false,drunk:true,poisoned:true,perceivedRole:null,deadVoteAvailable:true}]}};
- const {rerender}=render(<GrimoirePreparation decision={decision} snapshot={snapshot} send={send}/>);
- fireEvent.change(screen.getByLabelText('1号角色'),{target:{value:'washerwoman'}});
+ let request: Parameters<BeginSelection>[0] | undefined;
+ const begin: BeginSelection = value => { request = value; };
+ const {rerender}=render(<GrimoirePreparation decision={decision} snapshot={snapshot} send={send} begin={begin}/>);
+ fireEvent.click(screen.getByRole('button',{name:'1号角色'}));
+ expect(request).toMatchObject({kind:'roles',count:1,eligible:['Washerwoman','Imp','Drunk']});
+ act(()=>request!.complete(['Washerwoman']));
  fireEvent.change(screen.getByLabelText('1号阵营'),{target:{value:'good'}});
  fireEvent.click(screen.getByLabelText('1号存活'));fireEvent.click(screen.getByLabelText('1号醉酒'));fireEvent.click(screen.getByLabelText('1号中毒'));
- rerender(<GrimoirePreparation decision={{...decision}} snapshot={{...snapshot}} send={send}/>);
- expect((screen.getByLabelText('1号角色') as HTMLSelectElement).value).toBe('washerwoman');
+ rerender(<GrimoirePreparation decision={{...decision}} snapshot={{...snapshot}} send={send} begin={begin}/>);
+ expect(screen.getByRole('button',{name:'1号角色'}).textContent).toContain('洗衣妇');
  expect(document.querySelector('textarea')).toBeNull();
- fireEvent.change(screen.getByLabelText('1号角色'),{target:{value:'drunk'}});
- fireEvent.change(screen.getByLabelText('1号酒鬼认知角色'),{target:{value:'librarian'}});
+ fireEvent.click(screen.getByRole('button',{name:'1号角色'}));act(()=>request!.complete(['Drunk']));
+ fireEvent.click(screen.getByRole('button',{name:'1号酒鬼认知角色'}));
+ expect(request?.eligible).toEqual(['Washerwoman','Librarian']);
+ act(()=>request!.complete(['Librarian']));
  fireEvent.click(screen.getByLabelText('1号死亡票可用'));
  fireEvent.click(screen.getByRole('button',{name:'确认展示'}));
  expect(send).toHaveBeenCalledWith({type:'answer',actionId:'prepare-spy',answer:{confirmed:true,players:[{seat:1,role:'drunk',alignment:'good',alive:true,drunk:false,poisoned:false,perceivedRole:'librarian',deadVoteAvailable:false}]}});

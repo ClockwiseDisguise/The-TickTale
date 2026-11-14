@@ -30,6 +30,16 @@ function renderRing(count = 7) {
 
 function drunkGame() { const snapshot=hostSnapshot(); snapshot.secretSeats[0]={id:'s1',trueRole:'Drunk',perceivedRole:'Washerwoman',trueFaction:'good',drunk:true,poisoned:false}; return snapshot; }
 
+it('uses the circle while picking a player and restores the saved list layout afterward', () => {
+  const props = { snapshot: hostSnapshot(), seatView: 'list' as const, onChoose() {}, onSeat() {}, onManage() {}, now: 0 };
+  const selection = { kind: 'players' as const, count: 1, eligible: ['s2'], selected: [], title: '选择玩家', complete() {} };
+  const view = render(<SeatRing {...props} selection={selection} />);
+  expect(view.container.querySelector('.table-view--mobile-list')).toBeNull();
+  expect(view.container.querySelectorAll('.game-seat--eligible')).toHaveLength(1);
+  view.rerender(<SeatRing {...props} selection={null} />);
+  expect(view.container.querySelector('.table-view--mobile-list')).toBeTruthy();
+});
+
 it('offers a compact mobile list for a crowded table and preserves seat actions when switching', () => {
   const snapshot = hostSnapshot();
   snapshot.seats = Array.from({ length: 15 }, (_, index) => ({
