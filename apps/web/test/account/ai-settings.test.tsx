@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { AiModelEntrySummaryDto, UpdateAiSettingsRequest } from '@ticktale/protocol';
+import type { AiModelEntrySummaryDto, TestAiSettingsRequest, UpdateAiSettingsRequest } from '@ticktale/protocol';
 import { AiSettings } from '../../src/features/account/AiSettings';
 
 const presets = [
@@ -19,12 +19,17 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function apiFetcher({ initial = [savedEntry], update }: {
+function apiFetcher({ initial = [savedEntry], update, test }: {
   initial?: AiModelEntrySummaryDto[];
   update?: (input: UpdateAiSettingsRequest) => Response | Promise<Response> | undefined;
+  test?: (input: TestAiSettingsRequest) => Response | Promise<Response> | undefined;
 } = {}) {
   return vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/ai-presets') return Response.json({ presets });
+    if (path === '/api/accounts/me/ai-settings/test' && init?.method === 'POST') {
+      const input = JSON.parse(String(init.body)) as TestAiSettingsRequest;
+      return await test?.(input) ?? Response.json({ ok: true, latencyMs: 42 });
+    }
     if (path === '/api/accounts/me/ai-settings' && init?.method === 'PUT') {
       const input = JSON.parse(String(init.body)) as UpdateAiSettingsRequest;
       const custom = await update?.(input);
@@ -113,6 +118,50 @@ it('marks an unavailable preset and requires both a replacement and a new key', 
   fireEvent.change(screen.getByLabelText(/^API Key/), { target: { value: 'replacement-secret' } });
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
   await screen.findByText('AI 设置已保存，API Key 输入已清空。');
+});
+
+it('tests a saved entry with the stored key and reports round-trip latency', async () => {
+  const request = apiFetcher();
+  await open(request);
+  fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+  expect(await screen.findByText('连接成功，耗时 42 ms。')).toBeTruthy();
+
+  const call = request.mock.calls.find(([path, init]) => path === '/api/accounts/me/ai-settings/test' && init?.method === 'POST');
+  expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+    id: 'entry_existing', presetId: 'preset_one', model: 'deepseek-chat', apiKey: '',
+  });
+
+  fireEvent.change(screen.getByLabelText(/^模型名/), { target: { value: 'deepseek-v3' } });
+  expect(screen.queryByText('连接成功，耗时 42 ms。')).toBeNull();
+});
+
+it('tests an unsaved draft with a newly entered key before saving', async () => {
+  const request = apiFetcher();
+  await open(request);
+  fireEvent.click(screen.getByRole('button', { name: '添加模型' }));
+  fireEvent.change(screen.getAllByLabelText(/^模型名/)[1]!, { target: { value: ' qwen-local ' } });
+  fireEvent.click(screen.getAllByRole('button', { name: '测试连接' })[1]!);
+  expect(await screen.findByText('测试前请填写 API Key')).toBeTruthy();
+  expect(request.mock.calls.some(([path]) => path === '/api/accounts/me/ai-settings/test')).toBe(false);
+
+  fireEvent.change(screen.getAllByLabelText(/^API Key/)[1]!, { target: { value: ' draft-secret ' } });
+  fireEvent.click(screen.getAllByRole('button', { name: '测试连接' })[1]!);
+  await screen.findByText('连接成功，耗时 42 ms。');
+
+  const call = request.mock.calls.find(([path, init]) => path === '/api/accounts/me/ai-settings/test' && init?.method === 'POST');
+  expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+    presetId: 'preset_one', model: 'qwen-local', apiKey: 'draft-secret',
+  });
+});
+
+it('maps model service failures to user-facing messages', async () => {
+  const request = apiFetcher({ test: () => Response.json({ ok: false, reason: 'http', status: 401 }) });
+  await open(request);
+  fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+  expect(await screen.findByText('API Key 无效或无权访问该模型。')).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText(/^API Key/), { target: { value: 'replacement-secret' } });
+  expect(screen.queryByText('API Key 无效或无权访问该模型。')).toBeNull();
 });
 
 it('clears all entries and saved keys only after confirmation', async () => {

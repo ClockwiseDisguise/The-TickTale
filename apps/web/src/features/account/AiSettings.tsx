@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Bot, LoaderCircle, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bot, LoaderCircle, PlugZap, Plus, Trash2 } from 'lucide-react';
 import {
   MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH,
-  type AiModelEntrySummaryDto, type AiPresetDto,
+  type AiModelEntrySummaryDto, type AiPresetDto, type AiSettingsTestFailure,
 } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
-import { clearAiSettings, getAiSettings, listAvailableAiPresets, updateAiSettings } from './remoteTransport';
+import { clearAiSettings, getAiSettings, listAvailableAiPresets, testAiSettings, updateAiSettings } from './remoteTransport';
+
+interface TestResult {
+  readonly ok: boolean;
+  readonly message: string;
+}
 
 interface DraftEntry {
   readonly localKey: string;
@@ -34,6 +39,25 @@ function requiresKey(entry: DraftEntry) {
   return !entry.hasKey || entry.presetId !== entry.savedPresetId;
 }
 
+type EntryField = 'presetId' | 'model' | 'apiKey';
+
+/** 保存与连通性检测共用同一套字段规则，只按调用场景替换缺失 key 的提示语。 */
+function entryErrors(entry: DraftEntry, presets: readonly AiPresetDto[], missingKeyMessage: string) {
+  const errors: { field: EntryField; message: string }[] = [];
+  if (!presets.some(preset => preset.id === entry.presetId)) {
+    errors.push({ field: 'presetId', message: '请选择可用的 baseUrl 预设' });
+  }
+  if (!entry.model.trim()) errors.push({ field: 'model', message: '请输入模型名' });
+  else if (entry.model.trim().length > MAX_AI_MODEL_LENGTH) {
+    errors.push({ field: 'model', message: `模型名不能超过 ${MAX_AI_MODEL_LENGTH} 个字符` });
+  }
+  if (requiresKey(entry) && !entry.apiKey.trim()) errors.push({ field: 'apiKey', message: missingKeyMessage });
+  else if (entry.apiKey.trim().length > MAX_AI_API_KEY_LENGTH) {
+    errors.push({ field: 'apiKey', message: `API Key 不能超过 ${MAX_AI_API_KEY_LENGTH} 个字符` });
+  }
+  return errors;
+}
+
 function loadErrorMessage(error: unknown) {
   if (error instanceof HttpFailure && error.code === 'ai-settings-unavailable') return '服务端尚未启用 AI 配置，请联系管理员。';
   if (error instanceof HttpFailure && error.code === 'ai-settings-unreadable') return '已保存的 AI 配置无法读取，请联系管理员或稍后重试。';
@@ -49,6 +73,28 @@ function saveErrorMessage(error: unknown) {
   return 'AI 设置未能保存，请重试。';
 }
 
+function testFailureMessage(reason: AiSettingsTestFailure, status?: number) {
+  if (reason === 'timeout') return '连接超时，请检查服务地址或稍后重试。';
+  if (reason === 'network') return '无法连接到模型服务，请检查地址与网络。';
+  if (reason === 'invalid-response') return '模型服务已响应，但返回内容不符合预期。';
+  if (reason === 'http') {
+    if (status === 401 || status === 403) return 'API Key 无效或无权访问该模型。';
+    if (status === 404) return '请求地址不存在，请检查 baseUrl 预设。';
+    if (status === 429) return '模型服务限流，请稍后重试。';
+    return `模型服务返回 HTTP ${status ?? '错误'}。`;
+  }
+  return '配置不完整，请检查模型名与 API Key。';
+}
+
+function testErrorMessage(error: unknown) {
+  if (!(error instanceof HttpFailure)) return '连通性检测失败，请检查网络后重试。';
+  if (error.code === 'ai-settings-unavailable') return '服务端尚未启用 AI 配置，请联系管理员。';
+  if (error.code === 'ai-settings-unreadable') return '已保存的 AI 配置无法读取，请联系管理员或稍后重试。';
+  if (error.code === 'invalid-ai-settings') return '配置不完整，请检查模型名、baseUrl 预设和 API Key。';
+  if (error.status === 429) return '操作过于频繁，请稍后重试。';
+  return '连通性检测失败，请检查网络后重试。';
+}
+
 export function AiSettings() {
   const [presets, setPresets] = useState<AiPresetDto[]>([]);
   const [entries, setEntries] = useState<DraftEntry[] | null>(null);
@@ -60,8 +106,11 @@ export function AiSettings() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [testingKey, setTestingKey] = useState<string | null>(null);
+  const [testResults, setTestResults] = useState<Record<string, TestResult>>({});
   const writing = useRef(false);
   const draftSequence = useRef(0);
+  const testSequence = useRef(0);
   const nextLocalKey = () => `model-${++draftSequence.current}`;
 
   useEffect(() => {
@@ -71,6 +120,9 @@ export function AiSettings() {
     setSaveError('');
     setActionError('');
     setNotice('');
+    setTestingKey(null);
+    setTestResults({});
+    testSequence.current += 1;
     void Promise.all([listAvailableAiPresets(), getAiSettings()]).then(([presetData, settings]) => {
       if (!active) return;
       setPresets(presetData.presets);
@@ -81,11 +133,22 @@ export function AiSettings() {
     return () => { active = false; };
   }, [revision]);
 
+  function clearTestResult(localKey: string) {
+    testSequence.current += 1;
+    setTestResults(current => {
+      if (!(localKey in current)) return current;
+      const next = { ...current };
+      delete next[localKey];
+      return next;
+    });
+  }
+
   function changeEntry(localKey: string, patch: Partial<DraftEntry>) {
     setEntries(current => current?.map(entry => entry.localKey === localKey ? { ...entry, ...patch } : entry) ?? null);
     setErrors({});
     setSaveError('');
     setNotice('');
+    clearTestResult(localKey);
   }
 
   function addEntry() {
@@ -104,6 +167,7 @@ export function AiSettings() {
     setErrors({});
     setSaveError('');
     setNotice('');
+    clearTestResult(localKey);
   }
 
   function moveEntry(index: number, offset: number) {
@@ -116,17 +180,45 @@ export function AiSettings() {
     setNotice('');
   }
 
+  async function testEntry(entry: DraftEntry) {
+    if (testingKey !== null || writing.current) return;
+    const localKey = entry.localKey;
+    const result = (next: TestResult) => setTestResults(current => ({ ...current, [localKey]: next }));
+    const issue = entryErrors(entry, presets, '测试前请填写 API Key')[0];
+    if (issue) {
+      result({ ok: false, message: issue.message });
+      return;
+    }
+
+    setTestingKey(localKey);
+    clearTestResult(localKey);
+    const token = testSequence.current;
+    try {
+      const response = await testAiSettings({
+        ...(entry.id ? { id: entry.id } : {}),
+        presetId: entry.presetId,
+        model: entry.model.trim(),
+        apiKey: entry.apiKey.trim(),
+      });
+      if (token !== testSequence.current) return;
+      result(response.ok
+        ? { ok: true, message: `连接成功，耗时 ${response.latencyMs} ms。` }
+        : { ok: false, message: testFailureMessage(response.reason, response.status) });
+    } catch (error) {
+      if (token !== testSequence.current) return;
+      result({ ok: false, message: testErrorMessage(error) });
+    } finally {
+      setTestingKey(null);
+    }
+  }
+
   async function save() {
     if (!entries || entries.length === 0 || writing.current) return;
     const nextErrors: Record<string, string> = {};
     for (const entry of entries) {
-      if (!presets.some(preset => preset.id === entry.presetId)) {
-        nextErrors[`${entry.localKey}.presetId`] = '请选择可用的 baseUrl 预设';
+      for (const issue of entryErrors(entry, presets, '新增条目或更换预设后必须填写 API Key')) {
+        nextErrors[`${entry.localKey}.${issue.field}`] = issue.message;
       }
-      if (!entry.model.trim()) nextErrors[`${entry.localKey}.model`] = '请输入模型名';
-      else if (entry.model.trim().length > MAX_AI_MODEL_LENGTH) nextErrors[`${entry.localKey}.model`] = `模型名不能超过 ${MAX_AI_MODEL_LENGTH} 个字符`;
-      if (requiresKey(entry) && !entry.apiKey.trim()) nextErrors[`${entry.localKey}.apiKey`] = '新增条目或更换预设后必须填写 API Key';
-      else if (entry.apiKey.trim().length > MAX_AI_API_KEY_LENGTH) nextErrors[`${entry.localKey}.apiKey`] = `API Key 不能超过 ${MAX_AI_API_KEY_LENGTH} 个字符`;
     }
     setErrors(nextErrors);
     setSaveError('');
@@ -143,6 +235,8 @@ export function AiSettings() {
         apiKey: entry.apiKey.trim(),
       })) });
       setEntries(settings.entries.map(entry => fromSummary(entry, nextLocalKey())));
+      setTestResults({});
+      testSequence.current += 1;
       setNotice('AI 设置已保存，API Key 输入已清空。');
     } catch (error) {
       setSaveError(saveErrorMessage(error));
@@ -161,6 +255,8 @@ export function AiSettings() {
     try {
       await clearAiSettings();
       setEntries([]);
+      setTestResults({});
+      testSequence.current += 1;
       setConfirmClear(false);
       setNotice('AI 设置与已保存的 API Key 已清空。');
     } catch (error) {
@@ -188,6 +284,7 @@ export function AiSettings() {
           const usingSavedPreset = entry.presetId === entry.savedPresetId;
           const unavailable = usingSavedPreset && !entry.available;
           const baseUrl = unavailable ? null : preset?.baseUrl ?? entry.baseUrl;
+          const testResult = testResults[entry.localKey];
           return <li key={entry.localKey} className="ai-model-entry" aria-label={`模型 ${index + 1}`}>
             <div className="ai-model-entry__heading">
               <strong>模型 {index + 1}</strong>
@@ -199,7 +296,7 @@ export function AiSettings() {
               </div>
             </div>
             <div className="ai-model-entry__fields">
-              <Field label="baseUrl 预设" error={errors[`${entry.localKey}.presetId`]} hint="地址由管理员维护，账号只能选择，不能直接修改。">
+              <Field label="baseUrl 预设" error={errors[`${entry.localKey}.presetId`]} hint="地址由管理员维护，如需新增请联系管理员。">
                 <select value={entry.presetId} disabled={busy} onChange={event => changeEntry(entry.localKey, { presetId: event.target.value })}>
                   {!preset && <option value={entry.presetId}>当前预设不可用（{entry.presetId}）</option>}
                   {presets.map(option => <option key={option.id} value={option.id}>{option.name} — {option.baseUrl}</option>)}
@@ -212,6 +309,13 @@ export function AiSettings() {
               <Field label="API Key" error={errors[`${entry.localKey}.apiKey`]} hint={requiresKey(entry) ? '新增条目、更换预设或密钥失效后必须重新填写。' : '已保存，留空不修改；填写新值则替换。'}>
                 <PasswordInput value={entry.apiKey} disabled={busy} maxLength={MAX_AI_API_KEY_LENGTH} autoComplete="new-password" spellCheck={false} placeholder={requiresKey(entry) ? '输入 API Key' : '留空以沿用已保存的 Key'} onChange={event => changeEntry(entry.localKey, { apiKey: event.target.value })} />
               </Field>
+            </div>
+            <div className="ai-model-entry__test">
+              <button type="button" className="button button--secondary button--small" disabled={busy || testingKey !== null} onClick={() => void testEntry(entry)}>
+                {testingKey === entry.localKey ? <LoaderCircle className="spin" size={14} /> : <PlugZap size={14} />}
+                {testingKey === entry.localKey ? '正在检测…' : '测试连接'}
+              </button>
+              {testResult && <span className={testResult.ok ? 'ai-test-result ai-test-result--ok' : 'ai-test-result ai-test-result--error'} role={testResult.ok ? 'status' : 'alert'}>{testResult.message}</span>}
             </div>
             {unavailable && <p className="form-error">此预设已禁用或删除，该条目暂时不会参与调用。</p>}
           </li>;

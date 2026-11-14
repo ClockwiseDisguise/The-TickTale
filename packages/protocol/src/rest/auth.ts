@@ -51,6 +51,25 @@ export const updateAiSettingsRequestSchema = z.strictObject({
   }, 'entry ids must be unique'),
 });
 export const deleteAiSettingsResponseSchema = z.strictObject({ ok: z.literal(true) });
+
+/** 检测当前草稿：已保存条目可省略 key（沿用同 id 且预设未变的旧 key）。 */
+export const testAiSettingsRequestSchema = z.strictObject({
+  id: z.string().regex(AI_ENTRY_ID_PATTERN).optional(),
+  presetId: aiPresetIdInput,
+  model: aiModelInput,
+  apiKey: aiApiKeyInput,
+});
+export const aiSettingsTestFailureSchema = z.enum([
+  'invalid-request', 'timeout', 'network', 'http', 'invalid-response',
+]);
+export const aiSettingsTestResponseSchema = z.discriminatedUnion('ok', [
+  z.strictObject({ ok: z.literal(true), latencyMs: z.number().int().nonnegative() }),
+  z.strictObject({
+    ok: z.literal(false),
+    reason: aiSettingsTestFailureSchema,
+    status: z.number().int().min(100).max(599).optional(),
+  }),
+]);
 export const registerResponseSchema = accountProfileSchema;
 export const currentAccountResponseSchema = accountProfileSchema;
 /** 原始令牌由 HTTP 宿主写入安全 Cookie，JSON 响应只带资料与过期时间。 */
@@ -71,6 +90,9 @@ export type UpdateDisplayNameRequest = z.infer<typeof updateDisplayNameRequestSc
 export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>;
 export type UpdateRecordsVisibilityRequest = z.infer<typeof updateRecordsVisibilityRequestSchema>;
 export type UpdateAiSettingsRequest = z.infer<typeof updateAiSettingsRequestSchema>;
+export type TestAiSettingsRequest = z.infer<typeof testAiSettingsRequestSchema>;
+export type AiSettingsTestResponse = z.infer<typeof aiSettingsTestResponseSchema>;
+export type AiSettingsTestFailure = z.infer<typeof aiSettingsTestFailureSchema>;
 
 export const registrationModeSchema = z.enum(['disabled', 'invite', 'open']);
 export const publicConfigSchema = z.strictObject({

@@ -14,8 +14,6 @@ function ownPage() {
 it('loads real history, persists a favorite, and calculates rates without inventing zero-game rates', async () => {
   let saved = false;
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === '/api/ai-presets') return Response.json({ presets: [] });
-    if (path === '/api/accounts/me/ai-settings') return Response.json({ entries: [], updatedAt: null });
     if (path.endsWith('/favorite')) { saved = init?.method === 'PUT'; return Response.json({ ok: true }); }
     if (path.endsWith('/stats')) return Response.json(stats);
     return Response.json({ recent: [{ ...entry, favorited: saved }], favorites: saved ? [{ ...entry, favorited: true }] : [] });
@@ -34,9 +32,7 @@ it('loads real history, persists a favorite, and calculates rates without invent
 });
 it('shows a retryable history error and recovers', async () => {
   let fail = true;
-  const fetcher = vi.fn(async (path: string) => {
-    if (path === '/api/ai-presets') return Response.json({ presets: [] });
-    if (path === '/api/accounts/me/ai-settings') return Response.json({ entries: [], updatedAt: null });
+  const fetcher = vi.fn(async () => {
     if (fail) { fail = false; return Response.json({ error: { message: '网络暂不可用' } }, { status: 503 }); }
     return Response.json({ recent: [], favorites: [] });
   });

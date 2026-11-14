@@ -138,7 +138,7 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
   return <div className="single-player-app" data-controls-open={controlsOpen}>
     <div className="single-player-header" inert={controlsOpen}>
       <button ref={controlsToggle} type="button" className="single-player-controls-toggle" aria-label={controlsOpen ? '关闭侧边控制栏' : '打开侧边控制栏'} aria-controls={controlsId} aria-expanded={controlsOpen} onClick={() => setControlsOpen(true)}><span aria-hidden="true" /><span aria-hidden="true" /></button>
-      <AppHeader profile={owner} onHome={onLeave} onProfile={() => { location.hash = 'profile'; }} onFriends={() => { location.hash = 'friends'; }} onLogout={() => setLogoutOpen(true)} />
+      <AppHeader profile={owner} onHome={onLeave} onProfile={() => { location.hash = 'profile'; }} onSettings={() => { location.hash = 'settings'; }} onFriends={() => { location.hash = 'friends'; }} onLogout={() => setLogoutOpen(true)} />
     </div>
     <div className="single-player-layout">
       {controlsOpen && <button type="button" className="single-player-controls-backdrop" aria-label="关闭侧边控制栏" tabIndex={-1} onClick={() => setControlsOpen(false)} />}

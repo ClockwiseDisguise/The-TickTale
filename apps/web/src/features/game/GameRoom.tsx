@@ -45,7 +45,7 @@ import { PlayerProfileModal } from '../account/PlayerProfileModal';
 import { AllocationCounts, SetupIssues, readyToDistribute } from './preparation/SetupFeedback';
 
 type Props = {
-  room: RoomEntry; onLeave(): void; onProfile(): void; onFriends?(): void; onLogout?(): void; onRemoved?(reason: RemovalReason): void;
+  room: RoomEntry; onLeave(): void; onProfile(): void; onSettings?(): void; onFriends?(): void; onLogout?(): void; onRemoved?(reason: RemovalReason): void;
   adapterFactory?: typeof createRemoteAdapter;
   now?: () => number;
   active?: boolean;
@@ -88,7 +88,7 @@ function setupReview(draft: SetupSelection | null, snapshot: RoomSnapshot) {
     command: {type: 'preset', id: seat.id, text: draft.role} satisfies Command };
 }
 
-function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemoved, adapterFactory = createRemoteAdapter, now: clock = Date.now, active = true, hideHeader = false, roomManagement = true, focusPanel, onDeclarationAdjudicate }: Props) {
+function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogout, onRemoved, adapterFactory = createRemoteAdapter, now: clock = Date.now, active = true, hideHeader = false, roomManagement = true, focusPanel, onDeclarationAdjudicate }: Props) {
   const panelId = useId();
   const departure = useRef<'idle' | 'pending' | 'done'>('idle');
   function finishDeparture() {
@@ -387,7 +387,8 @@ function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemove
   const goToFriends = onFriends ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onFriends(); else confirm('前往好友页面', '服务器对局会保留，可从好友页返回房间。', onFriends); } : undefined;
   const common = { room: viewRoom, snapshot, send, begin, now };
   const content = dynamicTab === 'settlement' && snapshot.phase === 'finished' ? <SettlementPanel snapshot={snapshot} send={send} confirm={confirm} leave={leave} /> : dynamicTab === 'settings' ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)} /> : dynamicTab === 'decisions' ? snapshot.phase === 'finished' ? <EmptyState title="本局已结束" description="能力决策已归档，请前往全局日志复盘。" /> : <DecisionsPanel {...common} confirm={confirm} /> : dynamicTab === 'logs' ? <LogsPanel snapshot={snapshot} /> : dynamicTab === 'chat' ? <ChatPanel {...common} /> : dynamicTab === 'declaration' ? <DeclarationPanel {...common} /> : dynamicTab === 'vote' ? <VotingPanel {...common} /> : <MyRolePanel {...common} />;
-  return <div className="game-app" data-phase={snapshot.phase} data-sky={sky}><GameSky />{!hideHeader && active && <div inert={publicDeclarationOpen}><AppHeader profile={room.profile} onHome={leave} onFriends={goToFriends} onProfile={() => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onProfile(); else confirm('前往个人主页', '服务器对局会保留，可从大厅重新进入。', onProfile); }} onLogout={logout} /></div>}
+  const goToSettings = onSettings ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onSettings(); else confirm('前往设置', '服务器对局会保留，可从大厅重新进入。', onSettings); } : undefined;
+  return <div className="game-app" data-phase={snapshot.phase} data-sky={sky}><GameSky />{!hideHeader && active && <div inert={publicDeclarationOpen}><AppHeader profile={room.profile} onHome={leave} onFriends={goToFriends} onProfile={() => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onProfile(); else confirm('前往个人主页', '服务器对局会保留，可从大厅重新进入。', onProfile); }} onSettings={goToSettings} onLogout={logout} /></div>}
     <main className="game-workspace" inert={publicDeclarationOpen}><div className="room-heading"><div className="room-heading__identity"><button className="icon-button" aria-label="返回大厅" onClick={leave}><ArrowLeft size={18} /></button><div className="room-heading__title"><h1>{room.title}</h1><span className="room-heading__status"><span className={`room-status${(snapshot.network.connection !== 'connected') ? ' room-status--offline' : ''}`} role="status" title="重连后恢复服务器的最新状态。"><i aria-hidden="true" />{snapshot.network.connection === 'connected' ? '已连接服务器' : snapshot.network.connection === 'connecting' ? '连接服务器中' : '连接中断，正在重连'}</span><SeatDisplaySettings avatars={avatars} onAvatarsChange={setAvatars} seatView={seatView} seatCount={snapshot.seats.length} onSeatViewChange={setSeatView} /></span></div></div><div className="room-heading__meta"><button className="room-code" title="复制房间号" onClick={() => { void navigator.clipboard.writeText(room.id).then(() => notify('房间号已复制', 'success')).catch(() => notify(`房间号：${room.id}`, 'info')); }}>#{room.id}<Copy size={13} /></button><span className={`identity-badge identity-badge--${viewRoom.viewer}`}>{host ? <Shield size={14} /> : viewRoom.viewer === 'spectator' ? <Eye size={14} /> : <Moon size={14} />}{host ? '说书人' : viewRoom.viewer === 'spectator' ? '观众' : '玩家'}</span></div></div>
 
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>

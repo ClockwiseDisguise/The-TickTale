@@ -154,12 +154,23 @@
 .ai-base-url > span { color: var(--muted); }
 .ai-base-url code { min-height: 42px; padding: 10px 11px; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 5px; background: #0d1421; color: var(--gold-bright); font-size: 0.75rem; line-height: 1.6; }
 .ai-model-entry > .form-error { margin: 13px 0 0; font-size: 0.8125rem; }
+.ai-model-entry__test { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 13px; }
+.ai-test-result { font-size: 0.8125rem; line-height: 1.5; }
+.ai-test-result--ok { color: var(--success); }
+.ai-test-result--error { color: var(--danger); }
 .ai-settings__footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .ai-settings__footer > span { color: var(--subtle); font-size: 0.75rem; }
 .ai-settings__footer .button-row { display: flex; gap: 10px; }
 .profile-security { display: flex; justify-content: space-between; padding-top: 20px; margin-top: 24px; border-top: 1px solid var(--line); font-size: 0.875rem; }
 .profile-security > span { display: flex; align-items: center; gap: .5rem; color: var(--muted); }
 .profile-security .text-button { font-size: 0.875rem; }
+.settings-panel { padding: 28px 32px; }
+.settings-panel .profile-privacy { margin-top: 0; padding-top: 0; border-top: 0; }
+.settings-panel .ai-settings { margin-top: 24px; padding-top: 20px; }
+.settings-panel .ai-settings .section-heading { align-items: center; margin-bottom: 16px; }
+.settings-panel .ai-settings .section-heading h2 { gap: .5rem; color: var(--muted); font-family: inherit; font-size: 0.875rem; font-weight: 400; }
+.settings-panel .ai-settings .section-heading h2 svg { width: 16px; height: 16px; color: var(--muted); }
+.settings-panel .ai-settings .section-heading p { font-size: 0.8125rem; }
 .profile-data-source { display: flex; justify-content: space-between; align-items: center; gap: 15px; color: var(--subtle); font-size: 0.875rem; margin-bottom: 18px; }
 .profile-data-source > button { font-size: 0.875rem; flex-shrink: 0; }
 .match-table-wrap { overflow-x: auto; }
@@ -220,6 +231,7 @@
   .profile-heading { display: block; margin-top: 20px; } .profile-heading h1 { font-size: 1.6875rem; } .profile-heading p { font-size: 0.875rem; } .profile-heading > .button { margin-top: 18px; }
   .profile-tabs { gap: 20px; justify-content: space-between; } .profile-tabs > button { gap: .4rem; font-size: 0.875rem; }
   .profile-info-layout { grid-template-columns: 1fr; gap: 22px; } .profile-avatar-card { padding: 26px; } .profile-details { padding: 22px; } .profile-data > div { grid-template-columns: 68px 1fr; font-size: 0.875rem; gap: .8rem; }
+  .settings-panel { padding: 22px; }
   .stat-overview { grid-template-columns: 1fr 1fr; gap: 13px; } .stat-card { padding: 18px; } .stat-card > strong { font-size: 1.9375rem; }
   .role-stat-panel { padding: 20px 17px; } .role-stat-panel .section-heading { display: block; } .role-stat-panel .section-heading > span { display: block; margin-top: 7px; }
   .match-table th, .match-table td { padding: 13px 11px; font-size: 0.875rem; } .win-rate__track { width: 50px; } .win-rate { gap: 10px; font-size: 0.8125rem; }
