@@ -133,7 +133,31 @@
 .player-profile h3 { margin: 6px 0 0; font-family: var(--font-display); font-size: 1.25rem; }
 .player-profile__joined { margin: 10px 0 0; color: var(--subtle); font-size: 0.8125rem; }
 .player-profile__state { display: flex; align-items: center; justify-content: center; gap: .5rem; color: var(--muted); }
-.profile-security { display: flex; justify-content: space-between; padding-top: 20px; margin-top: 0; border-top: 1px solid var(--line); font-size: 0.875rem; }
+.ai-settings { margin-top: 8px; padding-top: 24px; border-top: 1px solid var(--line); }
+.ai-settings .section-heading { align-items: flex-start; gap: 16px; }
+.ai-settings .section-heading h2 { display: flex; align-items: center; gap: 8px; }
+.ai-settings .section-heading h2 svg { color: var(--gold); }
+.ai-settings .section-heading > .button { flex-shrink: 0; }
+.ai-settings__privacy { margin: 16px 0; padding: 11px 13px; border: 1px solid #6d624e66; border-radius: 6px; background: #c7a56a08; color: var(--muted); font-size: 0.8125rem; line-height: 1.7; }
+.ai-settings__form { display: grid; gap: 16px; }
+.ai-model-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.ai-model-entry { padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: #11182755; }
+.ai-model-entry__heading { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
+.ai-model-entry__heading > strong { font-size: 0.875rem; font-weight: 500; }
+.ai-model-entry__actions { display: flex; gap: 2px; margin-left: auto; }
+.ai-key-status { padding: 2px 7px; border: 1px solid #52765e66; border-radius: 4px; color: #9bc3a5; background: #35533d26; font-size: 0.75rem; }
+.ai-key-status--missing { border-color: #8c795b66; color: var(--gold-bright); background: #c7a56a0d; }
+.ai-model-entry__fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 13px 16px; }
+.ai-model-entry__fields .field__label, .ai-base-url > span { font-size: 0.8125rem; }
+.ai-model-entry__fields .field__hint { line-height: 1.5; }
+.ai-base-url { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.ai-base-url > span { color: var(--muted); }
+.ai-base-url code { min-height: 42px; padding: 10px 11px; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 5px; background: #0d1421; color: var(--gold-bright); font-size: 0.75rem; line-height: 1.6; }
+.ai-model-entry > .form-error { margin: 13px 0 0; font-size: 0.8125rem; }
+.ai-settings__footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ai-settings__footer > span { color: var(--subtle); font-size: 0.75rem; }
+.ai-settings__footer .button-row { display: flex; gap: 10px; }
+.profile-security { display: flex; justify-content: space-between; padding-top: 20px; margin-top: 24px; border-top: 1px solid var(--line); font-size: 0.875rem; }
 .profile-security > span { display: flex; align-items: center; gap: .5rem; color: var(--muted); }
 .profile-security .text-button { font-size: 0.875rem; }
 .profile-data-source { display: flex; justify-content: space-between; align-items: center; gap: 15px; color: var(--subtle); font-size: 0.875rem; margin-bottom: 18px; }
@@ -200,5 +224,11 @@
   .role-stat-panel { padding: 20px 17px; } .role-stat-panel .section-heading { display: block; } .role-stat-panel .section-heading > span { display: block; margin-top: 7px; }
   .match-table th, .match-table td { padding: 13px 11px; font-size: 0.875rem; } .win-rate__track { width: 50px; } .win-rate { gap: 10px; font-size: 0.8125rem; }
   .profile-data-source { align-items: flex-start; font-size: 0.8125rem; } .profile-data-source > span { max-width: 26ch; } .profile-data-source > button { font-size: 0.8125rem; }
+}
+@media (max-width: 767px) {
+  .ai-settings .section-heading { flex-wrap: wrap; }
+  .ai-model-entry__fields { grid-template-columns: 1fr; }
+  .ai-settings__footer { align-items: flex-start; flex-direction: column; }
+  .ai-settings__footer .button-row { width: 100%; flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .spin, .account-skeleton > span { animation: none; } }

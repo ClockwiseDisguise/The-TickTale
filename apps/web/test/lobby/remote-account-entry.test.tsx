@@ -138,6 +138,8 @@ it('shows the remote account profile, edits the nickname, and loads history/stat
     if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
     if (path === `/api/accounts/${profile.id}/games`) return Response.json({ recent: [], favorites: [] });
     if (path === `/api/accounts/${profile.id}/stats`) return Response.json({ total: { games: 0, wins: 0 }, byAlignment: { good: { games: 0, wins: 0 }, evil: { games: 0, wins: 0 } }, byRole: [] });
+    if (path === '/api/ai-presets') return Response.json({ presets: [] });
+    if (path === '/api/accounts/me/ai-settings') return Response.json({ entries: [], updatedAt: null });
     if (path === '/api/accounts/me') {
       expect(init?.method).toBe('PATCH');
       expect(JSON.parse(String(init?.body))).toEqual({ displayName: '新玩家2' });

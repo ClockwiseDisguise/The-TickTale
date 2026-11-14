@@ -14,6 +14,8 @@ function ownPage() {
 it('loads real history, persists a favorite, and calculates rates without inventing zero-game rates', async () => {
   let saved = false;
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/ai-presets') return Response.json({ presets: [] });
+    if (path === '/api/accounts/me/ai-settings') return Response.json({ entries: [], updatedAt: null });
     if (path.endsWith('/favorite')) { saved = init?.method === 'PUT'; return Response.json({ ok: true }); }
     if (path.endsWith('/stats')) return Response.json(stats);
     return Response.json({ recent: [{ ...entry, favorited: saved }], favorites: saved ? [{ ...entry, favorited: true }] : [] });
@@ -31,11 +33,16 @@ it('loads real history, persists a favorite, and calculates rates without invent
   expect(screen.getByLabelText('邪恶阵营胜率').textContent).toContain('—');
 });
 it('shows a retryable history error and recovers', async () => {
-  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ error: { message: '网络暂不可用' } }, { status: 503 }))
-    .mockImplementation(async () => Response.json({ recent: [], favorites: [] }));
+  let fail = true;
+  const fetcher = vi.fn(async (path: string) => {
+    if (path === '/api/ai-presets') return Response.json({ presets: [] });
+    if (path === '/api/accounts/me/ai-settings') return Response.json({ entries: [], updatedAt: null });
+    if (fail) { fail = false; return Response.json({ error: { message: '网络暂不可用' } }, { status: 503 }); }
+    return Response.json({ recent: [], favorites: [] });
+  });
   vi.stubGlobal('fetch', fetcher);
   ownPage(); fireEvent.click(screen.getByRole('tab', { name: '对局回顾' }));
-  await screen.findByRole('alert');
+  await screen.findByText('暂时无法读取战绩，请稍后重试。');
   fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
   await screen.findByText('还没有对局记录');
 });
