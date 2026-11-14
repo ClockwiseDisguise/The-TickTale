@@ -170,23 +170,26 @@ interface AiModelEntry {
 
 | 方法 | 路径 | 行为 |
 | --- | --- | --- |
-| GET | `/api/ai-presets` | 返回管理员维护且未归档的 `{ id, name, baseUrl }` 列表，账号只能从中选择 |
-| GET | `/api/accounts/me/ai-settings` | 返回 `{ entries: [{ id, presetId, baseUrl, model, hasKey }], updatedAt }`，**永不返回 key** |
+| GET | `/api/ai-presets` | 返回管理员维护且未禁用的 `{ id, name, baseUrl }` 列表，账号只能从中选择 |
+| GET | `/api/accounts/me/ai-settings` | 返回 `{ entries: [{ id, presetId, baseUrl, model, hasKey, available }], updatedAt }`，**永不返回 key**；不可用预设对应条目的 `available=false`、`baseUrl=null`，整份配置仍可读 |
 | PUT | `/api/accounts/me/ai-settings` | 保存排序后的条目；条目引用 `presetId`，`apiKey` 省略或留空表示沿用旧 key（仅 `presetId` 未变时），换预设后旧 key 自动失效，新增条目必须带 key |
 | DELETE | `/api/accounts/me/ai-settings` | 清空全部配置 |
-| GET/POST | `/api/admin/ai-presets` | 管理员列出（含归档）或创建预设 |
-| PATCH/DELETE | `/api/admin/ai-presets/:id` | 管理员修改或归档预设；归档后仍可修正地址（不解除归档），归档不影响既有账号配置解析；地址变化递增 `revision`，账号条目保留但 `hasKey=false` |
+| GET/POST | `/api/admin/ai-presets` | 管理员列出（含禁用）或创建预设 |
+| PATCH | `/api/admin/ai-presets/:id` | 管理员修改预设；禁用后仍可修正地址（不解除禁用标记）；地址变化递增 `revision`，账号条目保留但 `hasKey=false` |
+| DELETE | `/api/admin/ai-presets/:id` | 物理删除预设记录与地址；引用它的账号条目保留，但因预设缺失而标记为不可用且不可恢复 |
+| POST | `/api/admin/ai-presets/:id/disable` | 禁用预设：记录 `disabledAt`，不再可选；引用它的账号条目保留但标记为不可用，同账号其他条目不受影响；可重新启用 |
+| POST | `/api/admin/ai-presets/:id/enable` | 启用预设：清除 `disabledAt`，修订号未变时既有配置与已保存 key 恢复可用 |
 | POST | `/api/admin/ai-presets/:id/cleanup` | 地址不变，仅递增 `revision` 并清理引用该预设的账号旧 key；预设仍可选 |
-| POST | `/api/admin/ai-presets/:id/invalidate` | 管理员强制失效预设：自动归档并记录 `invalidatedAt`，既有账号配置立即不可解析 |
 
-- 请求/响应使用严格 schema；账号请求不接受地址字段，`presetId` 必须存在且未归档（既有条目可继续保留已归档预设），`model` 1–100 字符，key 最长 512 字符，最多 5 条。条目保存预设的 `revision`；地址变化或管理员清理后修订号不一致，旧 key 不再返回，避免把它发往新的服务商。管理员预设地址可指向本机/内网，但必须是不含凭据、查询串与片段的绝对地址；明文 `http` 仅限回环/私网 IP、`localhost` 与内网域名，公网主机必须使用 `https`；元数据/链路本地地址仍拒绝。
+- 请求/响应使用严格 schema；账号请求不接受地址字段，`presetId` 必须存在且未禁用，`model` 1–100 字符，key 最长 512 字符，最多 5 条。条目保存预设的 `revision`；地址变化或管理员清理后修订号不一致，旧 key 不再返回，避免把它发往新的服务商。预设被物理删除后，账号侧按预设缺失把该条目判为不可用。管理员预设地址可指向本机/内网，但必须是不含凭据、查询串与片段的绝对地址；明文 `http` 仅限回环/私网 IP、`localhost` 与内网域名，公网主机必须使用 `https`；元数据/链路本地地址仍拒绝。
 - 使用账号级限流（`TICKTALE_AI_SETTINGS_RATE_LIMIT`，默认 20 次/分钟）与独立的 32 KB body limit（`TICKTALE_AI_SETTINGS_BODY_LIMIT_BYTES`）；响应沿用 `Cache-Control: no-store`。
 - 错误码新增 `invalid-ai-settings` / `ai-settings-unavailable` / `ai-settings-unreadable` / `invalid-ai-preset` / `ai-preset-not-found` / `ai-preset-limit-reached`，分别映射到 400 / 503 / 409 / 400 / 404 / 409。
 - 管理端不得读取或展示 key；账号停用/删除后配置不可再被 provider 读取。
 
 ### 4.4 前端设置页
 
-- 在 `apps/web/src/features/account/ProfilePage.tsx` 增加“AI 说书人”区块：
+- 管理员预设管理已实现于 `apps/web/src/features/admin/AiPresets.tsx`（新增、编辑、禁用/启用、删除；`cleanup` 暂无界面入口），账号侧的模型条目配置界面尚未接入。
+- 计划在 `apps/web/src/features/account/ProfilePage.tsx` 增加“AI 说书人”区块：
   - 条目列表：预设（只读地址）、模型名、密钥（密码框，已保存时显示“已保存，留空不修改”）、上移/下移、删除；切换预设后密钥框必须提示重新填写，保存响应中该条 `hasKey=false` 即表示旧 key 已失效；
   - “添加模型”按钮，预设选项来自 `GET /api/ai-presets`；
   - 保存按钮调用独立 transport 方法，不复用 `updateProfile` 的单字段分支；
@@ -205,7 +208,7 @@ interface AiModelEntry {
 
 ### 4.6 模型调用与回退
 
-- 使用 OpenAI 兼容 `POST {baseUrl}/chat/completions`，`Authorization: Bearer <key>`，要求返回 JSON。
+- 使用 OpenAI 兼容接口，请求直接发往预设中的完整地址（例如 `POST https://api.deepseek.com/chat/completions`），`Authorization: Bearer <key>`，要求返回 JSON。
 - 每条条目独立设置超时（建议 8–15 秒）；按条目顺序尝试：
   - 网络错误、超时、HTTP 非 2xx：尝试下一条；
   - 外部取消：立即终止，不再尝试剩余条目；

@@ -66,10 +66,10 @@ const provider = createLlmStoryteller({
 });
 ```
 
-- 请求发往 `POST {baseUrl}/chat/completions`，请求体为 JSON mode：`stream: false`、`response_format: { type: 'json_object' }`；`temperature` 默认 0.7（可配置，0–2），`max_tokens` 默认 1024。`thinking` 是供应商扩展字段，默认不发送；面向支持该开关的供应商可传 `thinking: 'enabled' | 'disabled'`。
+- 请求直接发往预设中的完整接口地址（例如 `POST https://api.deepseek.com/chat/completions`），请求体为 JSON mode：`stream: false`、`response_format: { type: 'json_object' }`；`temperature` 默认 0.7（可配置，0–2），`max_tokens` 默认 1024。`thinking` 是供应商扩展字段，默认不发送；面向支持该开关的供应商可传 `thinking: 'enabled' | 'disabled'`。
 - 大剧本的魔典类问题可能超过默认 `max_tokens`，会以 invalid-json 触发纠错并最终失败；按剧本规模调高 `maxTokens`。
 - 按凭据顺序回退。单条请求默认 15 秒超时，单次裁决总预算默认 30 秒；网络错误、超时与 HTTP 非 2xx 换下一条，外部取消立即终止。
 - 模型输出无法解析或不符合问题形状时，同一条目只纠错一次；仍失败再换下一条。凭据读取失败抛 `reason: 'unavailable'`，全部条目失败抛 `'failed'` 或 `'timeout'`，外部取消抛 `'cancelled'`，无可用条目抛 `'no-credentials'`；`LlmStorytellerError` 同时带 `attempts`（尝试的条目数）与 `requests`（实际出站请求数，含纠错）。由控制面按失败暂停自动主持。
 - 返回前把答案收敛到 `Storyteller` 端口承诺的形状：`choosePlayer` 返回 candidates 中的 `PlayerRef`，`chooseRole` 返回 candidates 中的 `Role`，`freeform` 返回 `schema.parse` 的结果；领域校验与再次规范化仍由引擎网关负责。
 
-低层调用可直接使用 `requestChatCompletion({ baseUrl, apiKey, model, messages })`；调用方必须只传入由管理员预设解析出的地址，该函数本身只校验 http(s) 形式，不做来源或地址安全分类。宿主应按出站策略注入 `fetch`（先解析并固定连接地址、关闭或逐跳校验重定向）；`ChatFetchInit` 是自定义结构，不能直接把 `globalThis.fetch` 赋给 `fetch`，需要包一层。不要记录请求体、模型输出或密钥。
+低层调用可直接使用 `requestChatCompletion({ baseUrl, apiKey, model, messages })`，其中 `baseUrl` 是完整接口地址；调用方必须只传入由管理员预设解析出的地址，该函数本身只校验 http(s) 形式，不做来源或地址安全分类。宿主应按出站策略注入 `fetch`（先解析并固定连接地址、关闭或逐跳校验重定向）；`ChatFetchInit` 是自定义结构，不能直接把 `globalThis.fetch` 赋给 `fetch`，需要包一层。不要记录请求体、模型输出或密钥。

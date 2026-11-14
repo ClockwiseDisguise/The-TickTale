@@ -15,7 +15,7 @@ export async function handleAiSettingsRoutes(
   if (method === 'GET' && path === '/api/ai-presets') {
     const profile = await authenticate(req, deps);
     guardRateLimitKey(limiter, `ai-settings:${profile.id}`);
-    // 只暴露可选项；归档预设仅供既有账号配置解析，不再出现在选择列表。
+    // 只暴露可选项；禁用或删除的预设不返回，引用它的账号条目由 accounts 标记为不可用。
     const presets = (await deps.aiPresets.listAvailable())
       .map(({ id, name, baseUrl }) => ({ id, name, baseUrl }));
     sendJson(res, 200, aiPresetListResponseSchema.parse({ presets }));

@@ -5,11 +5,11 @@ import { createPgliteTestDatabase } from '../src/testing/index.js';
 
 const primary: AiPresetRecord = {
   id: 'primary', name: 'Primary', baseUrl: 'https://api.example.com/v1', revision: 1,
-  createdAt: 1000, updatedAt: 1000, archivedAt: null, invalidatedAt: null,
+  createdAt: 1000, updatedAt: 1000, disabledAt: null,
 };
 const local: AiPresetRecord = {
   id: 'local', name: 'Local', baseUrl: 'http://127.0.0.1:11434/v1', revision: 1,
-  createdAt: 2000, updatedAt: 2000, archivedAt: null, invalidatedAt: null,
+  createdAt: 2000, updatedAt: 2000, disabledAt: null,
 };
 
 describe('PostgreSQL AI preset repository', () => {
@@ -18,7 +18,7 @@ describe('PostgreSQL AI preset repository', () => {
   beforeEach(async () => { await database.client.exec('TRUNCATE TABLE ai_presets'); });
   afterAll(async () => { await database?.client.close(); });
 
-  it('inserts, reads and lists active or archived presets in creation order', async () => {
+  it('inserts, reads, lists and physically deletes presets in creation order', async () => {
     const repository = createPostgresAiPresetRepository(database.db);
     await repository.insert(local);
     await repository.insert(primary);
@@ -38,19 +38,20 @@ describe('PostgreSQL AI preset repository', () => {
       name: 'Primary v2', baseUrl: 'https://api.example.com/v2', revision: 2, updatedAt: 3000,
     });
 
-    await repository.update({ ...local, archivedAt: 4000, updatedAt: 4000 });
+    await repository.update({ ...local, disabledAt: 4000, updatedAt: 4000 });
     const updatedPrimary = {
       ...primary, name: 'Primary v2', baseUrl: 'https://api.example.com/v2', revision: 2, updatedAt: 3000,
     };
     expect(await repository.list(false)).toEqual([updatedPrimary]);
     expect(await repository.list(true)).toHaveLength(2);
-    expect(await repository.find(local.id)).toMatchObject({ archivedAt: 4000 });
+    expect(await repository.find(local.id)).toMatchObject({ disabledAt: 4000 });
 
-    // 失效条目自动归档后既不出现在可选列表，也不影响管理员列表。
-    await repository.update({ ...local, invalidatedAt: 5000, archivedAt: 4000, updatedAt: 5000 });
+    // 删除是物理删除：管理员列表与查找都不再返回该记录。
+    await repository.delete(local.id);
     expect(await repository.list(false)).toEqual([updatedPrimary]);
-    expect(await repository.list(true)).toHaveLength(2);
-    expect(await repository.find(local.id)).toMatchObject({ invalidatedAt: 5000 });
+    expect(await repository.list(true)).toEqual([updatedPrimary]);
+    expect(await repository.find(local.id)).toBeUndefined();
+    await expect(repository.delete('missing')).resolves.toBeUndefined();
   });
 
   it('rejects duplicate ids and leaves missing rows unchanged', async () => {
@@ -73,11 +74,7 @@ describe('PostgreSQL AI preset repository', () => {
     await expect(repository.insert({ ...primary, revision: 0 })).rejects.toThrow();
     await expect(repository.insert({ ...primary, revision: Number.MAX_SAFE_INTEGER + 1 })).rejects.toThrow();
     await expect(repository.insert({ ...primary, updatedAt: 999 })).rejects.toThrow();
-    await expect(repository.insert({ ...primary, archivedAt: 999 })).rejects.toThrow();
-    // 失效必然发生在归档之后。
-    await expect(repository.insert({ ...primary, invalidatedAt: 2000 })).rejects.toThrow();
-    await expect(repository.insert({ ...primary, archivedAt: 2000, invalidatedAt: 1999 })).rejects.toThrow();
-    await expect(repository.insert({ ...primary, archivedAt: 2000, invalidatedAt: 3000, updatedAt: 3000 }))
-      .resolves.toBeUndefined();
+    await expect(repository.insert({ ...primary, disabledAt: 999 })).rejects.toThrow();
+    await expect(repository.insert({ ...primary, disabledAt: 2000, updatedAt: 2000 })).resolves.toBeUndefined();
   });
 });

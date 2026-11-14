@@ -18,7 +18,7 @@ function preset(
   overrides: Partial<AiPresetRecord> = {},
 ): AiPresetRecord {
   return {
-    id, name: id, baseUrl, revision: 1, createdAt: 1, updatedAt: 1, archivedAt: null, invalidatedAt: null, ...overrides,
+    id, name: id, baseUrl, revision: 1, createdAt: 1, updatedAt: 1, disabledAt: null, ...overrides,
   };
 }
 
@@ -42,10 +42,9 @@ function createRepository() {
 function createPresetRepository(initial: readonly AiPresetRecord[] = []) {
   const rows = new Map(initial.map((entry) => [entry.id, entry]));
   const repository: AiPresetRepository = {
-    async list(includeArchived) {
+    async list(includeDisabled) {
       return [...rows.values()]
-        .filter((entry) => includeArchived
-          || (entry.archivedAt === null && entry.invalidatedAt === null))
+        .filter((entry) => includeDisabled || entry.disabledAt === null)
         .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
         .map((entry) => ({ ...entry }));
     },
@@ -58,6 +57,9 @@ function createPresetRepository(initial: readonly AiPresetRecord[] = []) {
     },
     async update(entry) {
       rows.set(entry.id, { ...entry });
+    },
+    async delete(id) {
+      rows.delete(id);
     },
   };
   return { repository, rows };
@@ -120,7 +122,7 @@ describe('AI settings service', () => {
     }]);
     expect(saved).toEqual({
       entries: [{
-        id: 'entry-1', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true,
+        id: 'entry-1', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true, available: true,
       }],
       updatedAt: 2_000,
     });
@@ -149,7 +151,7 @@ describe('AI settings service', () => {
       id: 'one', presetId: 'backup', model: 'b',
     }]);
     expect(invalidated.entries).toEqual([{
-      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', hasKey: false,
+      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', hasKey: false, available: true,
     }]);
     expect(await service.credentials(alice)).toEqual([{
       id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: '',
@@ -174,13 +176,13 @@ describe('AI settings service', () => {
       id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v2', model: 'a', apiKey: '',
     }]);
     expect(await service.get(alice)).toMatchObject({
-      entries: [{ id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v2', hasKey: false }],
+      entries: [{ id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v2', hasKey: false, available: true }],
     });
 
     // 沿用旧条目但显式填写新 key 后恢复。
     const refreshed = await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'a', apiKey: 'new-key' }]);
     expect(refreshed.entries).toEqual([{
-      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v2', model: 'a', hasKey: true,
+      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v2', model: 'a', hasKey: true, available: true,
     }]);
     expect((await service.credentials(alice))[0]?.apiKey).toBe('new-key');
   });
@@ -198,7 +200,7 @@ describe('AI settings service', () => {
     }]);
   });
 
-  it('requires an existing preset, allows archived presets only for existing entries', async () => {
+  it('marks entries whose preset is disabled instead of failing the whole configuration', async () => {
     const presets = createPresetRepository(defaultPresets());
     const { repository } = createRepository();
     const { service } = createService(repository, presets.repository);
@@ -206,35 +208,56 @@ describe('AI settings service', () => {
     await expect(service.update(alice, [{ presetId: 'missing', model: 'm', apiKey: 'k' }]))
       .rejects.toMatchObject({ code: 'invalid-ai-settings' });
 
-    await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'm', apiKey: 'k' }]);
-    presets.rows.set('primary', { ...presets.rows.get('primary')!, archivedAt: 5, updatedAt: 5 });
+    await service.update(alice, [
+      { id: 'one', presetId: 'primary', model: 'm', apiKey: 'k' },
+      { id: 'two', presetId: 'backup', model: 'b', apiKey: 'k2' },
+    ]);
+    const primary = presets.rows.get('primary')!;
+    presets.rows.set('primary', { ...primary, disabledAt: 5, updatedAt: 5 });
 
-    // 既有条目仍可保留已归档预设，避免管理员归档导致配置立即失效。
+    // 禁用只影响引用该预设的条目：配置整体照常可读，其他条目仍可用。
+    expect((await service.get(alice)).entries).toEqual([
+      { id: 'one', presetId: 'primary', baseUrl: null, model: 'm', hasKey: true, available: false },
+      { id: 'two', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', hasKey: true, available: true },
+    ]);
+    expect(await service.credentials(alice)).toEqual([{
+      id: 'two', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: 'k2',
+    }]);
+    // 存量条目在禁用期间不能沿用旧 key 保存，新条目也不能引用禁用预设。
+    await expect(service.update(alice, [{ id: 'one', presetId: 'primary', model: 'm2', apiKey: '' }]))
+      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
+    await expect(service.update(alice, [{ id: 'three', presetId: 'primary', model: 'm', apiKey: 'k' }]))
+      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
+
+    // 重新启用后修订号未变，既有 key 恢复可用。
+    presets.rows.set('primary', { ...primary, disabledAt: null, updatedAt: 6 });
+    expect(await service.get(alice)).toMatchObject({
+      entries: [
+        { id: 'one', baseUrl: 'https://api.example.com/v1', hasKey: true, available: true },
+        { id: 'two', available: true },
+      ],
+    });
     const kept = await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'm2', apiKey: '' }]);
     expect(kept.entries).toEqual([{
-      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'm2', hasKey: true,
+      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'm2', hasKey: true, available: true,
     }]);
-    // 新条目不能选择已归档预设。
-    await expect(service.update(alice, [{
-      id: 'one', presetId: 'primary', model: 'm2', apiKey: 'k',
-    }, { id: 'two', presetId: 'primary', model: 'm', apiKey: 'k' }]))
-      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
   });
 
-  it('treats invalidated presets as unusable for stored and new entries', async () => {
+  it('marks entries whose preset was deleted as unavailable without hiding the rest', async () => {
     const presets = createPresetRepository(defaultPresets());
     const { repository } = createRepository();
     const { service } = createService(repository, presets.repository);
 
     await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'm', apiKey: 'k' }]);
-    presets.rows.set('primary', {
-      ...presets.rows.get('primary')!, archivedAt: 5, invalidatedAt: 5, updatedAt: 5,
-    });
+    // 管理员物理删除预设后，条目保存的 presetRevision 已无对应预设。
+    presets.rows.delete('primary');
 
-    // 存量配置立即不可读取，provider 也拿不到凭据。
-    await expect(service.get(alice)).rejects.toMatchObject({ code: 'ai-settings-unreadable' });
-    await expect(service.credentials(alice)).rejects.toMatchObject({ code: 'ai-settings-unreadable' });
-    // 即使重新填写 key，也不允许继续引用失效预设。
+    // 条目保留并标记不可用，整份配置不再因此报错；provider 也不会拿到该条目。
+    expect((await service.get(alice)).entries).toEqual([{
+      id: 'one', presetId: 'primary', baseUrl: null, model: 'm', hasKey: true, available: false,
+    }]);
+    expect(await service.credentials(alice)).toEqual([]);
+    // 即使重新填写 key，也不允许继续引用已删除的预设。
     await expect(service.update(alice, [{
       id: 'one', presetId: 'primary', model: 'm', apiKey: 'new-key',
     }])).rejects.toMatchObject({ code: 'invalid-ai-settings' });
@@ -244,11 +267,11 @@ describe('AI settings service', () => {
       id: 'one', presetId: 'backup', model: 'm', apiKey: 'new-key',
     }]);
     expect(recovered.entries).toEqual([{
-      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'm', hasKey: true,
+      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'm', hasKey: true, available: true,
     }]);
   });
 
-  it('rejects entries whose preset URL is no longer safe and unknown preset ids in stored payloads', async () => {
+  it('marks entries with unsafe or missing presets as unavailable instead of unreadable', async () => {
     const presets = createPresetRepository([
       ...defaultPresets(),
       preset('unsafe', 'https://169.254.169.254/latest'),
@@ -266,7 +289,9 @@ describe('AI settings service', () => {
       }])),
       updatedAt: 1,
     });
-    await expect(service.get(alice)).rejects.toMatchObject({ code: 'ai-settings-unreadable' });
+    expect((await service.get(alice)).entries).toEqual([{
+      id: 'one', presetId: 'unsafe', baseUrl: null, model: 'm', hasKey: true, available: false,
+    }]);
 
     await repository.upsert({
       accountId: alice,
@@ -275,7 +300,10 @@ describe('AI settings service', () => {
       }])),
       updatedAt: 1,
     });
-    await expect(service.credentials(alice)).rejects.toMatchObject({ code: 'ai-settings-unreadable' });
+    expect((await service.get(alice)).entries).toEqual([{
+      id: 'one', presetId: 'gone', baseUrl: null, model: 'm', hasKey: true, available: false,
+    }]);
+    expect(await service.credentials(alice)).toEqual([]);
   });
 
   it('requires a key for new entries and rejects duplicate ids and invalid preset ids', async () => {
@@ -311,7 +339,7 @@ describe('AI settings service', () => {
     const { service } = createService(repository);
     const saved = await service.update(alice, [{ presetId: 'local', model: 'm', apiKey: 'k' }]);
     expect(saved.entries[0]).toMatchObject({
-      presetId: 'local', baseUrl: 'http://127.0.0.1:11434/v1', hasKey: true,
+      presetId: 'local', baseUrl: 'http://127.0.0.1:11434/v1', hasKey: true, available: true,
     });
   });
 
@@ -381,7 +409,7 @@ describe('AI settings service', () => {
       id: 'one', presetId: 'backup', model: 'b', apiKey: 'new-key',
     }]);
     expect(recovered.entries).toEqual([{
-      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', hasKey: true,
+      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', hasKey: true, available: true,
     }]);
     expect(await rotated.credentials(alice)).toEqual([{
       id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: 'new-key',

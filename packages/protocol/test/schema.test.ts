@@ -262,10 +262,18 @@ describe('AI settings contracts', () => {
     const response = {
       entries: [{
         id: 'primary', presetId: 'preset-1', baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true,
+        available: true,
       }],
       updatedAt: null,
     };
     expect(protocol.aiSettingsResponseSchema.parse(response)).toEqual(response);
+    // 预设不可用的条目仍随配置返回，只是 baseUrl 为空。
+    expect(protocol.aiSettingsResponseSchema.parse({
+      entries: [{
+        id: 'primary', presetId: 'preset-1', baseUrl: null, model: 'model-a', hasKey: true, available: false,
+      }],
+      updatedAt: null,
+    })).toMatchObject({ entries: [{ available: false, baseUrl: null }] });
     expect(protocol.deleteAiSettingsResponseSchema.parse({ ok: true })).toEqual({ ok: true });
   });
 
@@ -290,7 +298,7 @@ describe('AI settings contracts', () => {
     expect(protocol.aiSettingsResponseSchema.safeParse({
       entries: [{
         id: 'primary', presetId: 'preset-1', baseUrl: 'https://api.example.com/v1', model: 'model-a',
-        hasKey: true, apiKey: 'leak',
+        hasKey: true, available: true, apiKey: 'leak',
       }],
       updatedAt: 1000,
     }).success).toBe(false);
@@ -334,13 +342,13 @@ describe('AI settings contracts', () => {
     expect(protocol.updateAiPresetRequestSchema.safeParse({}).success).toBe(false);
     expect(protocol.updateAiPresetRequestSchema.parse({ name: 'Renamed' })).toEqual({ name: 'Renamed' });
     const adminPreset = {
-      ...preset, revision: 1, createdAt: 1000, updatedAt: 1000, archivedAt: null, invalidatedAt: null,
+      ...preset, revision: 1, createdAt: 1000, updatedAt: 1000, disabledAt: null,
     };
     expect(protocol.adminAiPresetSchema.parse(adminPreset)).toEqual(adminPreset);
     expect(protocol.adminAiPresetSchema.safeParse({ ...adminPreset, revision: 0 }).success).toBe(false);
     expect(protocol.adminAiPresetSchema.safeParse({ ...adminPreset, revision: 1.5 }).success).toBe(false);
-    expect(protocol.adminAiPresetSchema.parse({ ...adminPreset, archivedAt: 2000, invalidatedAt: 3000 }))
-      .toMatchObject({ invalidatedAt: 3000 });
+    expect(protocol.adminAiPresetSchema.parse({ ...adminPreset, disabledAt: 2000 }))
+      .toMatchObject({ disabledAt: 2000 });
     expect(protocol.adminAiPresetListResponseSchema.parse({ presets: [adminPreset] })).toEqual({ presets: [adminPreset] });
     expect(protocol.aiPresetResponseSchema.parse({ preset: adminPreset })).toEqual({ preset: adminPreset });
     expect(protocol.deleteAiPresetResponseSchema.parse({ ok: true })).toEqual({ ok: true });

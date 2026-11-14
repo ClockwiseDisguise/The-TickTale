@@ -26,7 +26,7 @@ export const updateRecordsVisibilityRequestSchema = z.strictObject({ recordsVisi
 /** 控制符与格式符（零宽、方向标记等）会导致出站请求头或模型名不可见地变形。 */
 const controlOrFormat = /[\p{Cc}\p{Cf}]/u;
 
-/** 账号配置只能引用管理员预设；地址是否存在、是否归档由 accounts 裁定。 */
+/** 账号配置只能引用管理员预设；地址是否有效、预设是否被禁用或删除由 accounts 裁定。 */
 const aiPresetIdInput = z.string().regex(AI_PRESET_ID_PATTERN);
 /** 首尾空白由 accounts 去掉；这里提前拒绝成空白或含控制/格式字符的值。 */
 const aiModelInput = z.string().max(MAX_AI_MODEL_LENGTH).refine((value) => {

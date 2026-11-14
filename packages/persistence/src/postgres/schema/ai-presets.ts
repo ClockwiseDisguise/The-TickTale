@@ -10,10 +10,8 @@ export const aiPresets = pgTable('ai_presets', {
   revision: bigint('revision', { mode: 'number' }).notNull(),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
   updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
-  /** 非空表示已归档：既有账号配置仍可解析，但不再出现在可选列表。 */
-  archivedAt: bigint('archived_at', { mode: 'number' }),
-  /** 非空表示强制失效：预设必然已归档，既有账号配置也不可再解析。 */
-  invalidatedAt: bigint('invalidated_at', { mode: 'number' }),
+  /** 非空表示已禁用：不再出现在可选列表，重新启用后清空。 */
+  disabledAt: bigint('disabled_at', { mode: 'number' }),
 }, (table) => [
   check('ai_presets_id_format', sql`${table.id} ~ '^[A-Za-z0-9_-]{1,64}$'`),
   check('ai_presets_name_length', sql`char_length(${table.name}) between 1 and 60`),
@@ -22,11 +20,7 @@ export const aiPresets = pgTable('ai_presets', {
   check('ai_presets_created_at_safe', sql`${table.createdAt} between 0 and 9007199254740991`),
   check('ai_presets_updated_at_safe', sql`${table.updatedAt} between ${table.createdAt} and 9007199254740991`),
   check(
-    'ai_presets_archived_at_safe',
-    sql`${table.archivedAt} is null or ${table.archivedAt} between ${table.createdAt} and 9007199254740991`,
-  ),
-  check(
-    'ai_presets_invalidated_at_safe',
-    sql`${table.invalidatedAt} is null or (${table.archivedAt} is not null and ${table.invalidatedAt} between ${table.archivedAt} and 9007199254740991)`,
+    'ai_presets_disabled_at_safe',
+    sql`${table.disabledAt} is null or ${table.disabledAt} between ${table.createdAt} and 9007199254740991`,
   ),
 ]);

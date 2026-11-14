@@ -119,10 +119,10 @@ describe('account AI settings HTTP API', () => {
     expect(put.status).toBe(200);
     const savedText = await put.text();
     expect(savedText).not.toContain('sk-secret');
-    const saved = JSON.parse(savedText) as { entries: { id: string; presetId: string; baseUrl: string; model: string; hasKey: boolean }[]; updatedAt: number };
+    const saved = JSON.parse(savedText) as { entries: { id: string; presetId: string; baseUrl: string; model: string; hasKey: boolean; available: boolean }[]; updatedAt: number };
     expect(saved.entries).toEqual([
-      { id: 'primary', presetId: primary.id, baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true },
-      { id: 'backup', presetId: backup.id, baseUrl: 'https://backup.example.com/v1', model: 'model-b', hasKey: true },
+      { id: 'primary', presetId: primary.id, baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true, available: true },
+      { id: 'backup', presetId: backup.id, baseUrl: 'https://backup.example.com/v1', model: 'model-b', hasKey: true, available: true },
     ]);
     expect(saved.updatedAt).toBeGreaterThan(0);
 
@@ -133,7 +133,7 @@ describe('account AI settings HTTP API', () => {
     expect(changed.status).toBe(200);
     expect(await changed.json()).toMatchObject({
       entries: [{
-        id: 'primary', presetId: primary.id, baseUrl: 'https://api.example.com/v1', model: 'model-a-v2', hasKey: true,
+        id: 'primary', presetId: primary.id, baseUrl: 'https://api.example.com/v1', model: 'model-a-v2', hasKey: true, available: true,
       }],
     });
     expect(await server.services.aiSettings.credentials(id as AccountId)).toEqual([{
@@ -151,7 +151,7 @@ describe('account AI settings HTTP API', () => {
     expect(endpointChanged.status).toBe(200);
     expect(await endpointChanged.json()).toMatchObject({
       entries: [{
-        id: 'primary', presetId: backup.id, baseUrl: 'https://backup.example.com/v1', model: 'model-a-v2', hasKey: false,
+        id: 'primary', presetId: backup.id, baseUrl: 'https://backup.example.com/v1', model: 'model-a-v2', hasKey: false, available: true,
       }],
     });
     expect(await server.services.aiSettings.credentials(id as AccountId)).toEqual([{
@@ -260,7 +260,7 @@ describe('account AI settings HTTP API', () => {
     const presets = createInMemoryAiPresetRepository();
     await presets.insert({
       id: 'primary', name: 'Primary', baseUrl: 'https://api.example.com/v1', revision: 1,
-      createdAt: 1, updatedAt: 1, archivedAt: null, invalidatedAt: null,
+      createdAt: 1, updatedAt: 1, disabledAt: null,
     });
     const services = httpServices({
       aiSettingsRepository: repository,
@@ -303,10 +303,10 @@ describe('account AI settings HTTP API', () => {
     });
     expect(replaced.status).toBe(200);
     expect(await replaced.json()).toMatchObject({
-      entries: [{ id: 'primary', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-b', hasKey: true }],
+      entries: [{ id: 'primary', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-b', hasKey: true, available: true }],
     });
     expect(await (await request(base, cookie, 'GET')).json()).toMatchObject({
-      entries: [{ id: 'primary', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-b', hasKey: true }],
+      entries: [{ id: 'primary', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-b', hasKey: true, available: true }],
     });
   });
 });

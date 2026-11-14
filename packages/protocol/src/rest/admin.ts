@@ -42,15 +42,14 @@ export const adminAccountResponseSchema = z.strictObject({
   account: adminAccountSchema,
 });
 
-/** 管理端预设投影：归档或失效条目保留，供管理员查看与审计。 */
+/** 管理端预设投影：包含已禁用条目，供管理员启用或修改。 */
 export const adminAiPresetSchema = aiPresetSchema.extend({
   /** 地址修订号：baseUrl 变更或清理凭据时递增，账号侧据此丢弃旧 key。 */
   revision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
-  archivedAt: timestampSchema.nullable(),
-  /** 非空表示强制失效，既有账号配置已不可解析。 */
-  invalidatedAt: timestampSchema.nullable(),
+  /** 非空表示已禁用：不再可选，既有配置暂时不可解析；清空后恢复。 */
+  disabledAt: timestampSchema.nullable(),
 });
 
 /** 网络层只校验体积与 http(s) 绝对地址形状；私网/本机、明文 http 是否放行与元数据拦截由 accounts 裁定。 */

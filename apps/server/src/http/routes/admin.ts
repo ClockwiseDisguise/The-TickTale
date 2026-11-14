@@ -41,7 +41,8 @@ const ACCOUNT_PASSWORD_RESET = /^\/api\/admin\/accounts\/([^/]+)\/reset-password
 const ROOM_ACTIONS = /^\/api\/admin\/rooms\/([^/]+)\/close$/;
 const INVITATION_REVOKE = /^\/api\/admin\/invitations\/([^/]+)\/revoke$/;
 const AI_PRESET_ACTIONS = /^\/api\/admin\/ai-presets\/([^/]+)$/;
-const AI_PRESET_INVALIDATE = /^\/api\/admin\/ai-presets\/([^/]+)\/invalidate$/;
+const AI_PRESET_DISABLE = /^\/api\/admin\/ai-presets\/([^/]+)\/disable$/;
+const AI_PRESET_ENABLE = /^\/api\/admin\/ai-presets\/([^/]+)\/enable$/;
 const AI_PRESET_CLEANUP = /^\/api\/admin\/ai-presets\/([^/]+)\/cleanup$/;
 
 /** 返回 true 表示已处理；false 交给宿主继续匹配并最终 404。 */
@@ -147,12 +148,22 @@ export async function handleAdminRoutes(
     return true;
   }
 
-  const aiPresetInvalidateMatch = AI_PRESET_INVALIDATE.exec(path);
-  if (aiPresetInvalidateMatch && method === 'POST') {
+  const aiPresetDisableMatch = AI_PRESET_DISABLE.exec(path);
+  if (aiPresetDisableMatch && method === 'POST') {
     const actor = await requireAdmin(req, deps);
     guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const preset = await deps.aiPresets.invalidate(pathIdentifier(aiPresetInvalidateMatch[1]!));
-    logAction(deps.logger, actor.id, 'ai-preset.invalidate', preset.id);
+    const preset = await deps.aiPresets.disable(pathIdentifier(aiPresetDisableMatch[1]!));
+    logAction(deps.logger, actor.id, 'ai-preset.disable', preset.id);
+    sendJson(res, 200, aiPresetResponseSchema.parse({ preset }));
+    return true;
+  }
+
+  const aiPresetEnableMatch = AI_PRESET_ENABLE.exec(path);
+  if (aiPresetEnableMatch && method === 'POST') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const preset = await deps.aiPresets.enable(pathIdentifier(aiPresetEnableMatch[1]!));
+    logAction(deps.logger, actor.id, 'ai-preset.enable', preset.id);
     sendJson(res, 200, aiPresetResponseSchema.parse({ preset }));
     return true;
   }
@@ -186,8 +197,8 @@ export async function handleAdminRoutes(
   if (aiPresetMatch && method === 'DELETE') {
     const actor = await requireAdmin(req, deps);
     guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const preset = await deps.aiPresets.archive(pathIdentifier(aiPresetMatch[1]!));
-    logAction(deps.logger, actor.id, 'ai-preset.archive', preset.id);
+    const preset = await deps.aiPresets.delete(pathIdentifier(aiPresetMatch[1]!));
+    logAction(deps.logger, actor.id, 'ai-preset.delete', preset.id);
     sendJson(res, 200, deleteAiPresetResponseSchema.parse({ ok: true }));
     return true;
   }

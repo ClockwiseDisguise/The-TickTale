@@ -1,5 +1,5 @@
-import { adminAccountListResponseSchema, adminAccountResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema, invitationCodeListResponseSchema, invitationCodeResponseSchema } from '@ticktale/protocol';
-import type { AdminAccountListRequest, AdminRoomListRequest, InvitationCodeListRequest, CreateInvitationCodeRequest } from '@ticktale/protocol';
+import { adminAccountListResponseSchema, adminAccountResponseSchema, adminAiPresetListResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema, aiPresetResponseSchema, deleteAiPresetResponseSchema, invitationCodeListResponseSchema, invitationCodeResponseSchema } from '@ticktale/protocol';
+import type { AdminAccountListRequest, AdminRoomListRequest, InvitationCodeListRequest, CreateAiPresetRequest, CreateInvitationCodeRequest, UpdateAiPresetRequest } from '@ticktale/protocol';
 import { http } from '../../shared/network';
 
 function query(input: AdminAccountListRequest | AdminRoomListRequest | InvitationCodeListRequest) {
@@ -11,6 +11,12 @@ export const updateAccountStatus = async (id: string, status: 'active' | 'disabl
 export const updateAccountEmail = async (id: string, email: string) => adminAccountResponseSchema.parse(await http(`/admin/accounts/${encodeURIComponent(id)}/email`, { email }, 'PATCH'));
 export const resetAccountPassword = async (id: string, password: string) => adminAccountResponseSchema.parse(await http(`/admin/accounts/${encodeURIComponent(id)}/reset-password`, { password }));
 export const closeRoom = async (id: string) => adminRoomResponseSchema.parse(await http(`/admin/rooms/${encodeURIComponent(id)}/close`, {}));
+export const listAiPresets = async () => adminAiPresetListResponseSchema.parse(await http('/admin/ai-presets'));
+export const createAiPreset = async (input: CreateAiPresetRequest) => aiPresetResponseSchema.parse(await http('/admin/ai-presets', input));
+export const updateAiPreset = async (id: string, input: UpdateAiPresetRequest) => aiPresetResponseSchema.parse(await http(`/admin/ai-presets/${encodeURIComponent(id)}`, input, 'PATCH'));
+export const deleteAiPreset = async (id: string) => deleteAiPresetResponseSchema.parse(await http(`/admin/ai-presets/${encodeURIComponent(id)}`, undefined, 'DELETE'));
+export const disableAiPreset = async (id: string) => aiPresetResponseSchema.parse(await http(`/admin/ai-presets/${encodeURIComponent(id)}/disable`, {}));
+export const enableAiPreset = async (id: string) => aiPresetResponseSchema.parse(await http(`/admin/ai-presets/${encodeURIComponent(id)}/enable`, {}));
 export const listInvitationCodes = async (input: InvitationCodeListRequest) => invitationCodeListResponseSchema.parse(await http(`/admin/invitations?${query(input)}`));
 export const createInvitationCode = async (input: CreateInvitationCodeRequest) => invitationCodeResponseSchema.parse(await http('/admin/invitations', input));
 export const revokeInvitationCode = async (id: string) => invitationCodeResponseSchema.parse(await http(`/admin/invitations/${encodeURIComponent(id)}/revoke`, {}));

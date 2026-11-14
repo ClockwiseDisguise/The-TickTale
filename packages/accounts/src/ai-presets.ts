@@ -32,13 +32,13 @@ export interface AiPresetServiceDeps {
 }
 
 export interface AiPresetService {
-  /** 管理端列表，包含已归档与已失效条目。 */
+  /** 管理端列表，包含已禁用条目。 */
   list(): Promise<readonly AiPreset[]>;
-  /** 账号配置页可选的条目；已归档或已失效预设不再出现在这里。 */
+  /** 账号配置页可选的条目；已禁用预设不再出现在这里。 */
   listAvailable(): Promise<readonly AiPreset[]>;
   create(input: AiPresetInput): Promise<AiPreset>;
   /**
-   * 归档或失效条目也可修改；修改不会清除标记。地址变更会递增修订号，
+   * 禁用条目也可修改；修改不会清除禁用标记。地址变更会递增修订号，
    * 既有账号条目保留但在读取时清理旧 key，避免把它发送到新地址。
    */
   update(id: string, input: AiPresetUpdateInput): Promise<AiPreset>;
@@ -47,13 +47,18 @@ export interface AiPresetService {
    * 在下次读取时清空旧 key；预设本身保持可选用。
    */
   cleanup(id: string): Promise<AiPreset>;
-  /** 删除采用归档语义：既有账号配置继续可解析，但不能再被新配置选中。 */
-  archive(id: string): Promise<AiPreset>;
   /**
-   * 强制失效：预设自动归档，既有账号配置立即不可解析，
-   * 需要账号重新选择预设并填写 key；标记不可由更新清除，重复失效幂等。
+   * 禁用：预设不再出现在可选列表，引用它的账号条目被标记为不可用，
+   * 但不影响同账号其他条目；已保存的 key 保留，启用后修订号不变即可恢复。
    */
-  invalidate(id: string): Promise<AiPreset>;
+  disable(id: string): Promise<AiPreset>;
+  /** 启用：清除禁用标记；重复启用幂等。 */
+  enable(id: string): Promise<AiPreset>;
+  /**
+   * 删除：物理删除预设记录并返回删除前快照；引用它的账号条目因预设缺失
+   * 标记为不可用，且无法恢复。重复删除返回 ai-preset-not-found。
+   */
+  delete(id: string): Promise<AiPreset>;
 }
 
 export function createAiPresetService(deps: AiPresetServiceDeps): AiPresetService {
@@ -85,8 +90,7 @@ export function createAiPresetService(deps: AiPresetServiceDeps): AiPresetServic
         revision: 1,
         createdAt: now,
         updatedAt: now,
-        archivedAt: null,
-        invalidatedAt: null,
+        disabledAt: null,
       };
       await deps.repository.insert(record);
       return record;
@@ -95,7 +99,7 @@ export function createAiPresetService(deps: AiPresetServiceDeps): AiPresetServic
     async update(id, input) {
       if (input.name === undefined && input.baseUrl === undefined) throw invalidPreset();
       const current = await requirePreset(id);
-      // 归档或失效后仍允许修正名称与地址，但标记原样保留，避免条目借修改重新回到账号可选列表或恢复可用。
+      // 禁用后仍允许修正名称与地址，但禁用标记原样保留，避免条目借修改重新回到账号可选列表。
       const baseUrl = input.baseUrl === undefined ? current.baseUrl : normalizeBaseUrl(input.baseUrl);
       const record: AiPresetRecord = {
         ...current,
@@ -121,27 +125,27 @@ export function createAiPresetService(deps: AiPresetServiceDeps): AiPresetServic
       return record;
     },
 
-    async archive(id) {
+    async disable(id) {
       const current = await requirePreset(id);
-      if (current.archivedAt !== null) return current;
+      if (current.disabledAt !== null) return current;
       const now = deps.now();
-      const record: AiPresetRecord = { ...current, archivedAt: now, updatedAt: now };
+      const record: AiPresetRecord = { ...current, disabledAt: now, updatedAt: now };
       await deps.repository.update(record);
       return record;
     },
 
-    async invalidate(id) {
+    async enable(id) {
       const current = await requirePreset(id);
-      if (current.invalidatedAt !== null) return current;
-      const now = deps.now();
-      const record: AiPresetRecord = {
-        ...current,
-        archivedAt: current.archivedAt ?? now,
-        invalidatedAt: now,
-        updatedAt: now,
-      };
+      if (current.disabledAt === null) return current;
+      const record: AiPresetRecord = { ...current, disabledAt: null, updatedAt: deps.now() };
       await deps.repository.update(record);
       return record;
+    },
+
+    async delete(id) {
+      const current = await requirePreset(id);
+      await deps.repository.delete(id);
+      return current;
     },
   };
 }

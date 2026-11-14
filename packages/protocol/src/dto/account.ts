@@ -73,10 +73,12 @@ export const aiPresetListResponseSchema = z.strictObject({
 export const aiModelEntrySummarySchema = z.strictObject({
   id: z.string().regex(AI_ENTRY_ID_PATTERN),
   presetId: z.string().regex(AI_PRESET_ID_PATTERN),
-  /** 由预设解析出的当前地址，便于前端展示。 */
-  baseUrl: z.string().min(1).max(MAX_AI_BASE_URL_LENGTH),
+  /** 由预设解析出的当前地址；预设不可用时为 null，其余条目不受影响。 */
+  baseUrl: z.string().min(1).max(MAX_AI_BASE_URL_LENGTH).nullable(),
   model: z.string().min(1).max(MAX_AI_MODEL_LENGTH),
   hasKey: z.boolean(),
+  /** 仅表示该条引用的预设是否可用；整份配置仍可正常读取。 */
+  available: z.boolean(),
 });
 export const aiSettingsResponseSchema = z.strictObject({
   entries: z.array(aiModelEntrySummarySchema).max(MAX_AI_MODEL_ENTRIES),

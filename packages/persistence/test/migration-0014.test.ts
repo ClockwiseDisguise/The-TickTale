@@ -71,7 +71,7 @@ describe('0014 AI presets migration', () => {
     await expect(insert("'ok','Name','https://api.example.com/v1',9007199254740992,1000,1000,NULL,NULL")).rejects.toThrow();
     await expect(insert("'ok','Name','https://api.example.com/v1',1,1000,999,NULL,NULL")).rejects.toThrow();
     await expect(insert("'ok','Name','https://api.example.com/v1',1,1000,1000,999,NULL")).rejects.toThrow();
-    // 失效必须有归档时间，且不能早于归档。
+    // 失效必须有归档时间，且失效时间不能早于归档时间。
     await expect(insert("'ok','Name','https://api.example.com/v1',1,1000,2000,NULL,2000")).rejects.toThrow();
     await expect(insert("'ok','Name','https://api.example.com/v1',1,1000,2000,2000,1999")).rejects.toThrow();
     await expect(insert("'ok','Name','https://api.example.com/v1',1,1000,2000,2000,2000")).resolves.toBeDefined();
