@@ -8,7 +8,7 @@ import { createTestServer, captchaInput, PASSWORD, ROOM_KEY } from './server-fix
 import { type JournalEntry, createDecisionGateway } from '@ticktale/core';
 import { createOfficialRegistry, fortuneTeller } from '@ticktale/characters';
 import { createScriptedStoryteller } from '@ticktale/storyteller';
-import { standardScript } from '../src/roles.js';
+import { standardScript } from '../src/application/roles.js';
 
 class BrowserPeer {
   readonly events = new EventEmitter();

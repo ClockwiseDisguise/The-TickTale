@@ -32,7 +32,7 @@ AI 说书人负责“局内裁决和节奏推进”，不负责大厅配置与�
 | `packages/storyteller/src/scripted/scripted-storyteller.ts` | 脚本 provider，可作为 LLM provider 的实现范本 |
 | `apps/server/src/application/services/storyteller-bridge.ts` | 把挂起决策转给 provider；`freeform` 做预检后交回网关再校验 |
 | `packages/room/src/storyteller-control.ts` | 自动/人工切换、控制权版本、`idle` / `waiting` / `failed` |
-| `apps/server/src/application.ts:149` | 每 250 ms 调用 `manager.tick()` |
+| `apps/server/src/application/create-application.ts` | 每 250 ms 调用 `manager.tick()` |
 | `packages/room/src/game-session.ts:359-369` | 已有投票指针、辩论→投票、公聊→提名、提名→处决的倒计时逻辑 |
 | `packages/room/src/room-manager.ts:893-905` | tick 返回值目前只支持 `'startVote'` |
 | `apps/web/src/features/game/GamePanels.tsx:101` | 已有“切换自动/人工处理”按钮 |
@@ -224,8 +224,8 @@ interface AiModelEntry {
 | protocol | `packages/protocol/src/dto/account.ts`、`rest/auth.ts` | AI 配置 DTO 与严格请求 schema |
 | protocol | `packages/protocol/src/dto/game.ts`、`dto/preparation.ts` | `ready` 命令、`dayConsent` 快照、`execution` / `nightfall` 时间字段 |
 | server | `apps/server/src/config/env.ts` | `TICKTALE_AI_CREDENTIAL_KEY`、默认超时/条目上限 |
-| server | `apps/server/src/http/index.ts` | AI 配置 GET/PUT/DELETE |
-| server | `apps/server/src/application.ts`、`composition/*` | 注入 AI 配置服务；provider 工厂改为可 await |
+| server | `apps/server/src/http/routes/ai-settings.ts` | AI 配置 GET/PUT/DELETE |
+| server | `apps/server/src/application/create-application.ts`、`composition/*` | 注入 AI 配置服务；provider 工厂改为可 await |
 | room | `packages/room/src/storyteller-control.ts` | 失败切回 human；可选 `lastError` |
 | room | `packages/room/src/game-session.ts` | tick 返回命令联合；夜晚自动黎明；处决/入夜倒计时；`ready` 命令；初始 `automated` 模式参数 |
 | room | `packages/room/src/room-manager.ts` | tick 派发 `execute` / `enterNight` / `enterDay`；自动命令失败暂停；provider 工厂 await |

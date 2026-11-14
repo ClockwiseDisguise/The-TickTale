@@ -5,14 +5,14 @@ import { publicError, type AccountEvent, type Application, type ChatEvent, type 
 import type { AccountId, CharacterRegistry, DecisionGateway, DecisionId, GameId, RandomSource, RoleId, RoomId, Storyteller } from '@ticktale/core';
 import { accountProfileSchema, activeRoomResponseSchema, CHAT_PAGE_SIZE, JOURNAL_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type SnapshotDto } from '@ticktale/protocol';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type ChatChannelInput, type RoomGameCommand, type RoomView } from '@ticktale/room';
-import { readCookie } from './http/cookies.js';
+import { readCookie } from '../http/cookies.js';
 import { mapChatEntry, mapChatPage, mapGameSnapshot, mapJournalPage } from './view-mapper.js';
 import { roleCatalogue } from './roles.js';
 import { createRandomSource } from './random.js';
-import { createStorytellerBridge } from './application/services/storyteller-bridge.js';
-import { createFriendInvitationService } from './application/services/friend-invitations.js';
-import type { AccountServices } from './composition/services.js';
-import { consoleLogger, type Logger } from './logger.js';
+import { createStorytellerBridge } from './services/storyteller-bridge.js';
+import { createFriendInvitationService } from './services/friend-invitations.js';
+import type { AccountServices } from '../composition/services.js';
+import { consoleLogger, type Logger } from '../logger.js';
 
 export interface ApplicationOptions {
   readonly now?: () => number;

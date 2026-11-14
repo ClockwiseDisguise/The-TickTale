@@ -5,8 +5,8 @@ import {
   createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createHttpHandler } from '../src/http/index.js';
-import type { HttpConfig } from '../src/http/index.js';
+import { createHttpHandler } from '../src/http/handler.js';
+import type { HttpConfig } from '../src/http/dependencies.js';
 import { CAPTCHA_TTL_MS, createCaptchaService } from '../src/captcha/captcha-service.js';
 import type { CaptchaService, CaptchaServiceOptions } from '../src/captcha/captcha-service.js';
 import { createAccountServices } from '../src/composition/services.js';

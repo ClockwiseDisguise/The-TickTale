@@ -8,9 +8,9 @@
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --fileParallelism=false",
-    "account:create": "tsx src/account-create.ts",
-    "account:disable": "tsx src/account-disable.ts",
-    "account:role": "tsx src/account-role.ts"
+    "account:create": "tsx src/cli/account-create.ts",
+    "account:disable": "tsx src/cli/account-disable.ts",
+    "account:role": "tsx src/cli/account-role.ts"
   },
   "dependencies": {
     "@ticktale/accounts": "workspace:*",

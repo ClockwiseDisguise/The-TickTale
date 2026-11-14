@@ -13,9 +13,9 @@ Web → HTTP / WebSocket → server application → RoomManager → GameSession 
 | 模块 | 当前入口与职责 |
 | --- | --- |
 | 组合根 | `apps/server/src/server.ts` 的异步 `createServer(options)`；`main.ts` 监听并处理退出 |
-| HTTP | `apps/server/src/http/index.ts`；生产和 handler 测试共用路由、Cookie、校验、限流与错误映射 |
+| HTTP | `apps/server/src/http/handler.ts`；生产和 handler 测试共用路由、Cookie、校验、限流与错误映射 |
 | WS | `packages/communication/src/ws.ts`；认证、严格信封、请求去重、订阅和按连接推送 |
-| 应用端口 | `apps/server/src/application.ts`；转交 RoomManager，不另存 games map 或直接构造游戏 |
+| 应用端口 | `apps/server/src/application/create-application.ts`；转交 RoomManager，不另存 games map 或直接构造游戏 |
 | 房间与对局 | `packages/room/src/room-manager.ts`、`game-session.ts`；准备、权限、唯一命令队列、生命周期与投票旁路 |
 | 领域与协议 | core 不依赖网络；server 的 `view-mapper.ts` 把领域投影转为 protocol 的白名单 DTO |
 | Web | `features/account/remoteTransport.ts`、`shared/network.ts`、`features/game/remoteAdapter.ts`；一个真实服务路径，不导入核心引擎 |

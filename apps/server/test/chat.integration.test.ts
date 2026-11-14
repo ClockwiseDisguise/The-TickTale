@@ -8,7 +8,7 @@ import {
   type AccountProfileDto, type ChatMessageEventDto, type ChatViewDto, type ClientRequest, type ServerMessage, type ServerResponse,
 } from '@ticktale/protocol';
 import { createOfficialRegistry } from '@ticktale/characters';
-import { standardScript } from '../src/roles.js';
+import { standardScript } from '../src/application/roles.js';
 import { captchaInput, createTestServer, PASSWORD, ROOM_KEY } from './server-fixture.js';
 
 const USERNAMES = ['traveler', 'player1', 'player2', 'player3', 'player4', 'player5', 'observer'] as const;

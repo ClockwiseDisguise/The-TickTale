@@ -1,7 +1,7 @@
 import type { AccountProfile, AccountRole, AdminAccountProfile, RegistrationInput } from '@ticktale/accounts';
-import { createAccountContainer } from './composition/container.js';
-import type { ServerConfig } from './config/env.js';
-import { consoleLogger, type Logger } from './logger.js';
+import { createAccountContainer } from '../composition/container.js';
+import type { ServerConfig } from '../config/env.js';
+import { consoleLogger, type Logger } from '../logger.js';
 
 function requirePersistentStorage(config: ServerConfig, operation: 'creation' | 'disable' | 'role change'): void {
   if (config.storage === 'memory' || (config.storage === 'pglite' && (!config.dataDir || config.dataDir.startsWith('memory:')))) {

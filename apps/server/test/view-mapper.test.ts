@@ -4,7 +4,7 @@ import type { AccountId, RoleId, RoomId } from '@ticktale/core';
 import { JOURNAL_PAGE_SIZE } from '@ticktale/protocol';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager } from '@ticktale/room';
 import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher, TEST_SCRIPT } from '../../../packages/room/test/test-kit.js';
-import { mapChatPage, mapGameSnapshot, mapJournalPage } from '../src/view-mapper.js';
+import { mapChatPage, mapGameSnapshot, mapJournalPage } from '../src/application/view-mapper.js';
 import { createGameSession } from '@ticktale/room';
 import type { GameId } from '@ticktale/core';
 import { butler, ravenkeeper } from '@ticktale/characters';

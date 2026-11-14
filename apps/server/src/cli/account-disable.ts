@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { publicError } from '@ticktale/communication';
 import { disableAccount } from './administrator.js';
-import { readServerConfig } from './config/env.js';
+import { readServerConfig } from '../config/env.js';
 
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: { username: { type: 'string' } }, strict: true });

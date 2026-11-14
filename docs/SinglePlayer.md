@@ -53,8 +53,8 @@ pnpm build
 ## 文件分工
 
 - [共享契约](../packages/protocol/src/rest/single-player.ts) 定义模拟操作和状态，复用原请求与快照 schema。
-- [服务端会话](../apps/server/src/single-player/service.ts) 负责所有权、虚拟身份、命令队列、自动入座、手动时钟、重开和清理。
-- [服务端路由](../apps/server/src/single-player/routes.ts) 接入原 HTTP 身份验证、请求体解析与响应处理。
+- [服务端会话](../apps/server/src/application/services/single-player.ts) 负责所有权、虚拟身份、命令队列、自动入座、手动时钟、重开和清理。
+- [服务端路由](../apps/server/src/http/routes/single-player.ts) 接入原 HTTP 身份验证、请求体解析与响应处理。
 - [Web 功能目录](../apps/web/src/features/single-player/) 提供大厅进入后的模拟界面与原房间适配器的传输实现。
 
 现有文件的接入集中在服务器组合根、HTTP 路由、应用运行时的时钟与战绩选项，以及前端大厅、路由和房间适配器注入点。

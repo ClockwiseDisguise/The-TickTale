@@ -8,11 +8,11 @@ import {
   createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
-import { createApplication, type ApplicationOptions } from '../src/application.js';
+import { createApplication, type ApplicationOptions } from '../src/application/create-application.js';
 import { createOfficialRegistry } from '@ticktale/characters';
 import type { AccountId, RoleId } from '@ticktale/core';
 import { createAccountServices } from '../src/composition/services.js';
-import { createSinglePlayerService } from '../src/single-player/service.js';
+import { createSinglePlayerService } from '../src/application/services/single-player.js';
 
 const owner: AccountProfileDto = {
   id: 'owner', username: 'owner', displayName: 'Owner', email: 'owner@test.invalid', avatar: null,

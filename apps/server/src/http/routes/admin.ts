@@ -1,4 +1,3 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
   AccountAdministrationService, AccountService, AiPresetService, InvitationCodeService,
 } from '@ticktale/accounts';
@@ -19,12 +18,12 @@ import type {
   InvitationCodeListRequest, ResetAccountPasswordRequest, UpdateAccountEmailRequest, UpdateAccountStatusRequest,
   UpdateAiPresetRequest,
 } from '@ticktale/protocol';
-import type { Logger } from '../logger.js';
-import { readJsonBody } from './body.js';
-import { guardRateLimitKey, parseBody, pathIdentifier, requireAdmin, sendJson } from './context.js';
-import type { SessionAuthDeps } from './context.js';
-import { HttpError } from './errors.js';
-import type { RateLimiter } from './rate-limit.js';
+import { consoleLogger, type Logger } from '../../logger.js';
+import { readJsonBody } from '../body.js';
+import { guardRateLimitKey, parseBody, pathIdentifier, requireAdmin, sendJson } from '../context.js';
+import type { RouteRequest, SessionAuthDeps } from '../context.js';
+import { HttpError } from '../errors.js';
+import type { RateLimiter } from '../rate-limit.js';
 
 export interface AdminHttpDeps extends SessionAuthDeps {
   readonly accounts: AccountService;
@@ -46,16 +45,12 @@ const AI_PRESET_INVALIDATE = /^\/api\/admin\/ai-presets\/([^/]+)\/invalidate$/;
 const AI_PRESET_CLEANUP = /^\/api\/admin\/ai-presets\/([^/]+)\/cleanup$/;
 
 /** 返回 true 表示已处理；false 交给宿主继续匹配并最终 404。 */
-export async function handleAdminRoutes(args: {
-  readonly req: IncomingMessage;
-  readonly res: ServerResponse;
-  readonly method: string;
-  readonly path: string;
-  readonly url: URL;
-  readonly deps: AdminHttpDeps;
-  readonly limiter: RateLimiter;
-}): Promise<boolean> {
-  const { req, res, method, path, url, deps, limiter } = args;
+export async function handleAdminRoutes(
+  { req, res, method, path, url }: RouteRequest,
+  deps: AdminHttpDeps,
+  limiter: RateLimiter,
+): Promise<boolean> {
+  if (!path.startsWith('/api/admin/')) return false;
 
   if (method === 'GET' && path === '/api/admin/accounts') {
     const actor = await requireAdmin(req, deps);
@@ -269,7 +264,7 @@ function queryObject(url: URL, numericKeys: readonly string[]): Record<string, u
 }
 
 function logAction(logger: Logger | undefined, actorId: AccountId, action: string, targetId: string): void {
-  logger?.info(`admin action ${JSON.stringify({ actorId, action, targetId })}`);
+  (logger ?? consoleLogger).info(`admin action ${JSON.stringify({ actorId, action, targetId })}`);
 }
 
 async function invitationProfiles<T extends { createdBy: AccountId; usedBy?: AccountId | null }>(

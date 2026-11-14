@@ -10,7 +10,7 @@ import {
   createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, type AccountProfileDto, type ClientRequest, type ServerMessage, type ServerResponse } from '@ticktale/protocol';
-import { createApplication } from '../src/application.js';
+import { createApplication } from '../src/application/create-application.js';
 import { createAccountServices } from '../src/composition/services.js';
 
 const cleanup: (() => void | Promise<void>)[] = [];

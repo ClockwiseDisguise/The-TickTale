@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createAccountServices } from '../src/composition/services.js';
 import type { AccountServices } from '../src/composition/services.js';
 import { createCaptchaService } from '../src/captcha/captcha-service.js';
-import { createHttpHandler } from '../src/http/index.js';
+import { createHttpHandler } from '../src/http/handler.js';
 import type { Logger } from '../src/logger.js';
 import { captchaInput, createTestServer, PASSWORD } from './server-fixture.js';
 

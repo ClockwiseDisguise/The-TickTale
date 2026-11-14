@@ -1,12 +1,12 @@
 import { createServer as createNodeServer, type Server } from 'node:http';
 import { mountWebSocket } from '@ticktale/communication';
-import { createApplication, type ApplicationOptions } from './application.js';
+import { createApplication, type ApplicationOptions } from './application/create-application.js';
 import { createCaptchaService, type CaptchaService } from './captcha/captcha-service.js';
 import { createAccountContainer, type AccountContainer } from './composition/container.js';
 import { readServerConfig, type ServerConfig } from './config/env.js';
-import { createHttpHandler } from './http/index.js';
+import { createHttpHandler } from './http/handler.js';
 import { consoleLogger, type Logger } from './logger.js';
-import { createSinglePlayerService } from './single-player/service.js';
+import { createSinglePlayerService } from './application/services/single-player.js';
 
 export interface ServerOptions extends ApplicationOptions {
   readonly config?: ServerConfig;

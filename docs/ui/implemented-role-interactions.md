@@ -444,7 +444,7 @@ stateDiagram-v2
 | 角色与规则 | `packages/characters/src/ability` 及本轮 23 个角色插件 | 信息形状与范围、管家新规则、负面效果保护、间谍展示、猎手声明、贞洁者触发、登记与接任，保留真实生命周期 |
 | 核心 | `packages/core/src/day`、`status`、`view`、`plugin` | 投票策略所需事实、保护适用入口、授权数据投影；具体边界以实现时最小改动为准 |
 | 房间 | `packages/room/src/game-session.ts` | 举手锁存、魔典授权、提名受理、白天声明处理边界、期限和托管、行动摘要与重连快照 |
-| 协议与映射 | `packages/protocol/src/dto/game.ts`、`apps/server/src/view-mapper.ts` | 结构化表单、本人投票策略、稳定展示来源及严格校验 |
+| 协议与映射 | `packages/protocol/src/dto/game.ts`、`apps/server/src/application/view-mapper.ts` | 结构化表单、本人投票策略、稳定展示来源及严格校验 |
 | 适配器 | `apps/web/src/features/game/remoteAdapter.ts` | 纯映射服务端事实，修复声明正文与历史来源渲染 |
 | 交互组件 | `ActionCard.tsx`、`night/*`、`VotingPanel.tsx`、`GamePanels.tsx` | 角色常态、受限数字/角色表单、提交回执、管家禁用原因和解锁状态 |
 

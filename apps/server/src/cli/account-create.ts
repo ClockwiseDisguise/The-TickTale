@@ -2,7 +2,7 @@ import { emitKeypressEvents } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { publicError } from '@ticktale/communication';
 import { createAdministrator } from './administrator.js';
-import { readServerConfig } from './config/env.js';
+import { readServerConfig } from '../config/env.js';
 
 async function maskedPassword(): Promise<string> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('Set TICKTALE_ACCOUNT_PASSWORD for noninteractive account creation.');
