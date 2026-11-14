@@ -47,7 +47,7 @@ pnpm dev
 
 ### AI 模型配置
 
-每个账号可通过 `GET` / `PUT` / `DELETE /api/accounts/me/ai-settings` 保存最多 5 条 OpenAI 兼容模型条目（`presetId`、`model`、`apiKey`，顺序即回退顺序）。请求中的地址不再是账号输入，只能引用管理员维护的预设；已登录账号通过 `GET /api/ai-presets` 获取可选项。管理员通过 `GET` / `POST /api/admin/ai-presets`、`PATCH` / `DELETE /api/admin/ai-presets/:id` 与 `POST /api/admin/ai-presets/:id/invalidate` 管理预设，删除采用归档语义，`invalidate` 强制失效；`POST /api/admin/ai-presets/:id/cleanup` 在地址不变时强制清理账号侧旧 key。当前只实现配置的加密存储与校验，模型调用和自动主持尚未接入，Web 也还没有配置界面。
+每个账号可通过 `GET` / `PUT` / `DELETE /api/accounts/me/ai-settings` 保存最多 5 条 OpenAI 兼容模型条目（`presetId`、`model`、`apiKey`，顺序即回退顺序）。请求中的地址不再是账号输入，只能引用管理员维护的预设；已登录账号通过 `GET /api/ai-presets` 获取可选项。管理员通过 `GET` / `POST /api/admin/ai-presets`、`PATCH` / `DELETE /api/admin/ai-presets/:id` 与 `POST /api/admin/ai-presets/:id/invalidate` 管理预设，删除采用归档语义，`invalidate` 强制失效；`POST /api/admin/ai-presets/:id/cleanup` 在地址不变时强制清理账号侧旧 key。配置的加密存储、校验与 OpenAI 兼容模型调用 provider 已实现；服务端尚未按对局自动注入 provider，自动主持与 Web 配置界面也未接入。
 
 接口要求账号已登录，并按账号应用固定窗口限流。启用前必须设置主密钥；未设置时读取与保存返回 `503 ai-settings-unavailable`，不会退化为明文保存；`DELETE` 不需要解密，仍可清空配置以便恢复：
 

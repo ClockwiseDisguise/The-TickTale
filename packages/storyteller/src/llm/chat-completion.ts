@@ -1,0 +1,193 @@
+import type { PromptMessage } from './prompts/prompt.js';
+
+export const DEFAULT_CHAT_TIMEOUT_MS = 15_000;
+export const DEFAULT_CHAT_MAX_TOKENS = 1_024;
+/** 裁决需要一定变化，固定 0 会让谎言与选择高度重复。 */
+export const DEFAULT_CHAT_TEMPERATURE = 0.7;
+
+/** 本包不依赖 Node 类型；这里只声明 fetch 与取消信号用到的结构。 */
+export interface AbortSignalLike {
+  readonly aborted: boolean;
+  addEventListener?(type: 'abort', listener: () => void, options?: { readonly once?: boolean }): void;
+  removeEventListener?(type: 'abort', listener: () => void): void;
+}
+
+export interface ChatHttpResponse {
+  readonly ok: boolean;
+  readonly status: number;
+  json(): Promise<unknown>;
+}
+
+export interface ChatFetchInit {
+  readonly method: 'POST';
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: string;
+  readonly signal: AbortSignalLike;
+}
+
+export type ChatFetch = (url: string, init: ChatFetchInit) => Promise<ChatHttpResponse>;
+
+export type ChatCompletionFailure =
+  | 'invalid-request'
+  | 'timeout'
+  | 'aborted'
+  | 'network'
+  | 'http'
+  | 'invalid-response';
+
+/** 供应商扩展字段；仅部分 OpenAI 兼容服务支持。 */
+export type ChatThinkingMode = 'enabled' | 'disabled';
+
+export class ChatCompletionError extends Error {
+  readonly reason: ChatCompletionFailure;
+  readonly status?: number;
+
+  constructor(reason: ChatCompletionFailure, message: string, status?: number, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause });
+    this.name = 'ChatCompletionError';
+    this.reason = reason;
+    if (status !== undefined) this.status = status;
+  }
+}
+
+export interface ChatCompletionRequest {
+  /** 管理员预设的 OpenAI 兼容 API 根地址，例如 https://api.deepseek.com。 */
+  readonly baseUrl: string;
+  readonly apiKey: string;
+  readonly model: string;
+  readonly messages: readonly PromptMessage[];
+  readonly maxTokens?: number;
+  readonly temperature?: number;
+  /** 省略时不发送该字段，保持对未知参数敏感的端点兼容。 */
+  readonly thinking?: ChatThinkingMode;
+  readonly timeoutMs?: number;
+  readonly signal?: AbortSignalLike;
+  /** 测试或宿主可注入受出站策略约束的实现。 */
+  readonly fetch?: ChatFetch;
+}
+
+interface TimerApi {
+  setTimeout(handler: () => void, timeout: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
+interface AbortControllerLike {
+  readonly signal: AbortSignalLike;
+  abort(): void;
+}
+
+type AbortControllerConstructor = new () => AbortControllerLike;
+
+const runtime = globalThis as unknown as TimerApi & {
+  fetch?: ChatFetch;
+  AbortController?: AbortControllerConstructor;
+};
+
+/**
+ * 调用 OpenAI 兼容的 chat/completions，要求模型返回 JSON 对象。
+ * baseUrl 由管理员预设解析后传入；本函数不做地址安全分类，宿主不得把用户输入直接接到这里。
+ */
+export async function requestChatCompletion(request: ChatCompletionRequest): Promise<string> {
+  const url = completionsUrl(request.baseUrl);
+  const maxTokens = request.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS;
+  if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) {
+    throw new ChatCompletionError('invalid-request', 'maxTokens 必须是正整数');
+  }
+  const temperature = request.temperature ?? DEFAULT_CHAT_TEMPERATURE;
+  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) {
+    throw new ChatCompletionError('invalid-request', 'temperature 必须在 0 到 2 之间');
+  }
+  const timeoutMs = request.timeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS;
+  if (!Number.isFinite(timeoutMs) || timeoutMs < 1) {
+    throw new ChatCompletionError('invalid-request', 'timeoutMs 必须是正数');
+  }
+  if (!request.apiKey) throw new ChatCompletionError('invalid-request', '缺少 API key');
+  if (!request.model) throw new ChatCompletionError('invalid-request', '缺少模型名');
+
+  const fetchImpl = request.fetch ?? runtime.fetch;
+  if (!fetchImpl) throw new ChatCompletionError('network', '当前运行时不支持 fetch');
+  const Controller = runtime.AbortController;
+  if (!Controller) throw new ChatCompletionError('network', '当前运行时不支持 AbortController');
+
+  const controller = new Controller();
+  let timedOut = false;
+  const timer = runtime.setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+  const external = request.signal;
+  const abort = () => controller.abort();
+  if (external?.aborted) abort();
+  else external?.addEventListener?.('abort', abort, { once: true });
+
+  try {
+    let response: ChatHttpResponse;
+    try {
+      response = await fetchImpl(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${request.apiKey}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          model: request.model,
+          messages: request.messages,
+          max_tokens: maxTokens,
+          temperature,
+          ...(request.thinking === undefined ? {} : { thinking: { type: request.thinking } }),
+          stream: false,
+          response_format: { type: 'json_object' },
+        }),
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (timedOut) throw new ChatCompletionError('timeout', '模型服务请求超时');
+      if (external?.aborted) throw new ChatCompletionError('aborted', '模型服务请求已取消');
+      throw new ChatCompletionError('network', '模型服务请求失败', undefined, error);
+    }
+
+    if (!response.ok) {
+      // 不读取或回显上游正文，避免把服务商返回的敏感内容带进日志或错误。
+      throw new ChatCompletionError('http', `模型服务返回 HTTP ${response.status}`, response.status);
+    }
+
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      // 读 body 阶段也可能因超时或外部取消而中断，不能一律归类为响应格式错误。
+      if (timedOut) throw new ChatCompletionError('timeout', '模型服务请求超时');
+      if (external?.aborted) throw new ChatCompletionError('aborted', '模型服务请求已取消');
+      throw new ChatCompletionError('invalid-response', '模型服务返回的不是合法 JSON');
+    }
+    return readContent(payload);
+  } finally {
+    runtime.clearTimeout(timer);
+    external?.removeEventListener?.('abort', abort);
+  }
+}
+
+function completionsUrl(baseUrl: string): string {
+  const trimmed = baseUrl.trim();
+  if (!/^https?:\/\/[^/]/i.test(trimmed)) {
+    throw new ChatCompletionError('invalid-request', '模型地址必须是 http(s) 绝对地址');
+  }
+  return `${trimmed.replace(/\/+$/, '')}/chat/completions`;
+}
+
+function readContent(payload: unknown): string {
+  if (payload === null || typeof payload !== 'object') {
+    throw new ChatCompletionError('invalid-response', '模型服务返回结构不正确');
+  }
+  const choices = (payload as { readonly choices?: unknown }).choices;
+  if (!Array.isArray(choices) || choices.length === 0) {
+    throw new ChatCompletionError('invalid-response', '模型服务没有返回候选结果');
+  }
+  const message = (choices[0] as { readonly message?: unknown } | undefined)?.message;
+  if (message === null || typeof message !== 'object') {
+    throw new ChatCompletionError('invalid-response', '模型服务没有返回消息内容');
+  }
+  const content = (message as { readonly content?: unknown }).content;
+  if (typeof content !== 'string' || content.trim().length === 0) {
+    throw new ChatCompletionError('invalid-response', '模型服务返回了空消息');
+  }
+  return content;
+}

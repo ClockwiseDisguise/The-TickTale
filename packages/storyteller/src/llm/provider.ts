@@ -1,0 +1,318 @@
+import type {
+  RegistrationOption,
+  Storyteller,
+  StorytellerDecider,
+  StorytellerQuestion,
+} from '@ticktale/core';
+import {
+  ChatCompletionError,
+  DEFAULT_CHAT_MAX_TOKENS,
+  DEFAULT_CHAT_TIMEOUT_MS,
+  requestChatCompletion,
+  type AbortSignalLike,
+  type ChatFetch,
+  type ChatThinkingMode,
+} from './chat-completion.js';
+import type { StorytellerPromptContext } from './prompts/context.js';
+import { parseStorytellerResponse, StorytellerResponseError } from './prompts/envelope.js';
+import { buildStorytellerPrompt, buildStorytellerRepairPrompt } from './prompts/prompt.js';
+
+/** 与 accounts 的 AiModelEntry 结构兼容；baseUrl 来自管理员预设。 */
+export interface LlmModelCredential {
+  readonly baseUrl: string;
+  readonly model: string;
+  readonly apiKey: string;
+}
+
+export interface LlmStorytellerOptions {
+  /** 每次裁决重新读取，账号改完 key/模型后无需重开对局。 */
+  readonly loadCredentials: () => Promise<readonly LlmModelCredential[]>;
+  readonly timeoutMs?: number;
+  /** 单次裁决所有条目的总预算，避免整桌等待过久。 */
+  readonly totalBudgetMs?: number;
+  readonly maxTokens?: number;
+  /** 默认 0.7；说书人裁决需要一定变化，可按模型表现调整。 */
+  readonly temperature?: number;
+  /** 可选的对局上下文；传函数时每次裁决重新求值，便于跟随阶段变化。 */
+  readonly context?: StorytellerPromptContext | (() => StorytellerPromptContext | undefined);
+  /** 供应商扩展字段；省略时不发送，避免端点拒绝未知参数。 */
+  readonly thinking?: ChatThinkingMode;
+  readonly signal?: AbortSignalLike;
+  /** 测试或宿主可注入受出站策略约束的实现。 */
+  readonly fetch?: ChatFetch;
+  readonly now?: () => number;
+}
+
+export const DEFAULT_LLM_TOTAL_BUDGET_MS = 30_000;
+
+export type LlmStorytellerFailure = 'cancelled' | 'timeout' | 'no-credentials' | 'unavailable' | 'failed';
+
+export class LlmStorytellerError extends Error {
+  readonly reason: LlmStorytellerFailure;
+  /** 实际尝试过的凭据条目数。 */
+  readonly attempts: number;
+  /** 实际发出的 HTTP 请求数，含纠错请求。 */
+  readonly requests: number;
+
+  constructor(
+    reason: LlmStorytellerFailure,
+    message: string,
+    attempts: number,
+    requests: number,
+    cause?: unknown,
+  ) {
+    super(message, cause === undefined ? undefined : { cause });
+    this.name = 'LlmStorytellerError';
+    this.reason = reason;
+    this.attempts = attempts;
+    this.requests = requests;
+  }
+}
+
+/** 与 core 的 `Team` 联合类型保持一致，用于在纠错前拦截明显非法的登记队伍。 */
+const REGISTRATION_TEAMS = new Set<string>([
+  'townsfolk', 'outsider', 'minion', 'demon', 'traveler', 'fabled',
+]);
+
+/**
+ * OpenAI 兼容的说书人 provider：按配置顺序回退；同一条目解析或形状不符时
+ * 只纠错一次，仍失败就换下一条。返回前把答案收敛到 `Storyteller` 端口承诺的
+ * 形状（候选 PlayerRef / Role、schema 解析结果）；领域校验仍由引擎网关负责。
+ */
+export function createLlmStoryteller(options: LlmStorytellerOptions): Storyteller {
+  const now = options.now ?? Date.now;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS;
+  const totalBudgetMs = options.totalBudgetMs ?? DEFAULT_LLM_TOTAL_BUDGET_MS;
+  const maxTokens = options.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS;
+  assertPositive('timeoutMs', timeoutMs);
+  assertPositive('totalBudgetMs', totalBudgetMs);
+  if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) {
+    throw new RangeError('maxTokens 必须是正整数');
+  }
+  if (options.temperature !== undefined
+    && (!Number.isFinite(options.temperature) || options.temperature < 0 || options.temperature > 2)) {
+    throw new RangeError('temperature 必须在 0 到 2 之间');
+  }
+
+  async function decide(question: StorytellerQuestion): Promise<unknown> {
+    let attempts = 0;
+    let requests = 0;
+    const cancelled = () => new LlmStorytellerError('cancelled', 'AI 裁决已取消', attempts, requests);
+    if (options.signal?.aborted) throw cancelled();
+
+    let credentials: readonly LlmModelCredential[];
+    try {
+      credentials = (await options.loadCredentials())
+        .map((credential) => ({
+          baseUrl: credential.baseUrl.trim(),
+          model: credential.model.trim(),
+          apiKey: credential.apiKey.trim(),
+        }))
+        .filter((credential) => credential.baseUrl.length > 0
+          && credential.model.length > 0 && credential.apiKey.length > 0);
+    } catch (error) {
+      throw new LlmStorytellerError(
+        'unavailable', `AI 模型配置读取失败：${describe(error)}`, attempts, requests, error,
+      );
+    }
+    if (credentials.length === 0) {
+      throw new LlmStorytellerError('no-credentials', '没有可用的 AI 模型配置', attempts, requests);
+    }
+    if (options.signal?.aborted) throw cancelled();
+
+    let context: StorytellerPromptContext | undefined;
+    let prompt: ReturnType<typeof buildStorytellerPrompt>;
+    try {
+      context = typeof options.context === 'function' ? options.context() : options.context;
+      prompt = buildStorytellerPrompt(question, context);
+    } catch (error) {
+      throw new LlmStorytellerError(
+        'failed', `AI 裁决问题准备失败：${describe(error)}`, attempts, requests, error,
+      );
+    }
+    const deadline = now() + totalBudgetMs;
+    let lastError = '模型未返回结果';
+
+    for (const credential of credentials) {
+      if (options.signal?.aborted) throw cancelled();
+      const remaining = deadline - now();
+      if (remaining <= 0) break;
+      attempts += 1;
+      const attemptTimeout = Math.max(1, Math.min(timeoutMs, remaining));
+
+      let text: string;
+      try {
+        requests += 1;
+        text = await requestChatCompletion({
+          baseUrl: credential.baseUrl,
+          apiKey: credential.apiKey,
+          model: credential.model,
+          messages: prompt.messages,
+          maxTokens,
+          temperature: options.temperature,
+          ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
+          timeoutMs: attemptTimeout,
+          ...(options.signal ? { signal: options.signal } : {}),
+          ...(options.fetch ? { fetch: options.fetch } : {}),
+        });
+      } catch (error) {
+        if (isCancelled(error)) throw cancelled();
+        lastError = describe(error);
+        continue;
+      }
+
+      try {
+        return parseAndValidate(question, text);
+      } catch (error) {
+        lastError = describe(error);
+      }
+
+      if (options.signal?.aborted) throw cancelled();
+      const repairRemaining = deadline - now();
+      if (repairRemaining <= 0) break;
+      try {
+        requests += 1;
+        const repaired = await requestChatCompletion({
+          baseUrl: credential.baseUrl,
+          apiKey: credential.apiKey,
+          model: credential.model,
+          messages: buildStorytellerRepairPrompt(question, {
+            previous: text,
+            error: lastError,
+          }, context).messages,
+          maxTokens,
+          temperature: options.temperature,
+          ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
+          timeoutMs: Math.max(1, Math.min(timeoutMs, repairRemaining)),
+          ...(options.signal ? { signal: options.signal } : {}),
+          ...(options.fetch ? { fetch: options.fetch } : {}),
+        });
+        return parseAndValidate(question, repaired);
+      } catch (error) {
+        if (isCancelled(error)) throw cancelled();
+        lastError = describe(error);
+      }
+    }
+
+    if (now() >= deadline) {
+      throw new LlmStorytellerError('timeout', 'AI 裁决超时', attempts, requests);
+    }
+    throw new LlmStorytellerError('failed', `AI 裁决失败：${lastError}`, attempts, requests);
+  }
+
+  return { decide: decide as StorytellerDecider['decide'] };
+}
+
+function assertPositive(name: string, value: number): void {
+  if (!Number.isFinite(value) || value < 1) throw new RangeError(`${name} 必须是正数`);
+}
+
+function isCancelled(error: unknown): boolean {
+  return error instanceof ChatCompletionError && error.reason === 'aborted';
+}
+
+function parseAndValidate(question: StorytellerQuestion, text: string): unknown {
+  return normalizeAnswer(question, parseStorytellerResponse(text));
+}
+
+function describe(error: unknown): string {
+  if (error instanceof ChatCompletionError || error instanceof StorytellerResponseError) {
+    return error.message;
+  }
+  return error instanceof Error ? error.message : '未知错误';
+}
+
+/**
+ * 校验并把模型原始答案收敛到 `Storyteller` 端口承诺的形状：
+ * 座位与角色返回 candidates 中的对象，freeform 返回 schema.parse 的结果。
+ * 领域校验仍由引擎网关完成。
+ */
+function normalizeAnswer(question: StorytellerQuestion, answer: unknown): unknown {
+  switch (question.type) {
+    case 'choosePlayer': {
+      if (!Array.isArray(answer)) throw new Error('答案必须是候选座位数组');
+      if (answer.length < question.count.min || answer.length > question.count.max) {
+        throw new Error(`答案需要 ${question.count.min}–${question.count.max} 个座位`);
+      }
+      const picked = answer.map((entry) => {
+        const seat = typeof entry === 'number'
+          ? entry
+          : entry !== null && typeof entry === 'object' && 'seat' in entry
+            ? (entry as { readonly seat: unknown }).seat
+            : undefined;
+        if (typeof seat !== 'number' || !Number.isInteger(seat)) {
+          throw new Error('座位必须是整数编号');
+        }
+        const candidate = question.candidates.find((item) => item.seat === seat);
+        if (!candidate) throw new Error(`seat ${seat} 不在 candidates 中`);
+        return candidate;
+      });
+      if (new Set(picked.map((candidate) => candidate.seat)).size !== picked.length) {
+        throw new Error('座位不能重复');
+      }
+      return picked;
+    }
+    case 'chooseAlignment':
+      if (answer !== 'good' && answer !== 'evil') throw new Error('阵营只能是 good 或 evil');
+      return answer;
+    case 'chooseRole': {
+      const id = typeof answer === 'string'
+        ? answer
+        : answer !== null && typeof answer === 'object' && 'id' in answer
+          ? (answer as { readonly id: unknown }).id
+          : undefined;
+      const candidate = typeof id === 'string'
+        ? question.candidates.find((item) => item.id === id)
+        : undefined;
+      if (!candidate) throw new Error('角色必须是 candidates 中的 id');
+      return candidate;
+    }
+    case 'registerPlayer':
+      return normalizeRegistration(answer, question.allowed);
+    case 'freeform':
+      return question.schema.parse(answer);
+  }
+}
+
+function normalizeRegistration(
+  answer: unknown,
+  allowed: readonly RegistrationOption[],
+): RegistrationOption {
+  if (answer === null || typeof answer !== 'object' || Array.isArray(answer)) {
+    throw new Error('登记答案必须是对象');
+  }
+  const raw = answer as Record<string, unknown>;
+  const keys = Object.keys(raw);
+  if (keys.some((key) => key !== 'role' && key !== 'team' && key !== 'alignment')) {
+    throw new Error('登记答案只能包含 role/team/alignment');
+  }
+  const option: {
+    role?: RegistrationOption['role'];
+    team?: RegistrationOption['team'];
+    alignment?: RegistrationOption['alignment'];
+  } = {};
+  if ('role' in raw) {
+    if (typeof raw.role !== 'string') throw new Error('role 必须是字符串');
+    option.role = raw.role;
+  }
+  if ('team' in raw) {
+    if (typeof raw.team !== 'string' || !REGISTRATION_TEAMS.has(raw.team)) {
+      throw new Error('team 必须是合法的队伍');
+    }
+    option.team = raw.team as RegistrationOption['team'];
+  }
+  if ('alignment' in raw) {
+    if (raw.alignment !== 'good' && raw.alignment !== 'evil') {
+      throw new Error('alignment 只能是 good 或 evil');
+    }
+    option.alignment = raw.alignment;
+  }
+  if (allowed.length === 0) return option;
+  if (keys.length === 0) throw new Error('allowed 非空时不能返回空对象');
+  const matches = allowed.some((candidate) => {
+    const record = candidate as Record<string, unknown>;
+    return keys.every((key) => record[key] !== undefined && record[key] === raw[key]);
+  });
+  if (!matches) throw new Error('登记答案必须是 allowed 中某一条的逐维子集');
+  return option;
+}

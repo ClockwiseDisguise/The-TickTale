@@ -1,6 +1,6 @@
 # AI 说书人实施计划
 
-> 状态：方案已按 2026-11-09 补充。账号级模型配置（§4.1–§4.3 的服务端部分）与提示词系统已实现；真实模型 provider、自动节奏与前端配置页尚未开工。
+> 状态：方案已按 2026-11-09 补充。账号级模型配置（§4.1–§4.3 的服务端部分）、提示词系统与 OpenAI 兼容 provider（§4.6）已实现；服务端按对局自动注入 provider、自动节奏与前端配置页尚未开工。
 > 相关文档：[通信与说书人接入开发指南](CommunicationAndStorytellerDevelopment.md)、[Architecture.md §9 / §11](Architecture.md)、[Runtime.md](Runtime.md)。
 
 ## 1. 已确认范围
@@ -207,7 +207,8 @@ interface AiModelEntry {
 
 - 使用 OpenAI 兼容 `POST {baseUrl}/chat/completions`，`Authorization: Bearer <key>`，要求返回 JSON。
 - 每条条目独立设置超时（建议 8–15 秒）；按条目顺序尝试：
-  - 网络错误、超时、5xx、401/403：尝试下一条；
+  - 网络错误、超时、HTTP 非 2xx：尝试下一条；
+  - 外部取消：立即终止，不再尝试剩余条目；
   - 返回内容不是合法 JSON 或答案不满足问题形状：同一条目可纠正重试 1 次，再尝试下一条；
   - 所有条目失败：抛错，控制面暂停。
 - 单次决策设置总时间预算（建议 30 秒内），避免多条目叠加导致整桌等待过久。
