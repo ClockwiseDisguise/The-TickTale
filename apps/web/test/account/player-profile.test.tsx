@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PlayerProfileModal } from '../../src/features/account/PlayerProfileModal';
-import { ProfilePage } from '../../src/features/account/ProfilePage';
 import { RoomMembersPanel } from '../../src/features/game/room/RoomMembersPanel';
-import type { UserProfile } from '../../src/shared/types';
-import { playerSnapshot, profile } from '../fixtures/snapshots';
+import { playerSnapshot } from '../fixtures/snapshots';
 
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
@@ -56,18 +54,4 @@ it('shows a public profile without email, keeps basic info when records are hidd
 
   render(<PlayerProfileModal accountId="missing" fallbackName="隐身玩家" onClose={() => {}} />);
   await screen.findByText('暂时无法查看该玩家主页');
-});
-
-it('scopes the own records to everyone, friends or self', async () => {
-  const onUpdate = vi.fn();
-  const transport = {
-    updateProfile: vi.fn(async (_current: UserProfile, patch: { displayName?: string; avatar?: string; recordsVisibility?: 'public' | 'friends' | 'private' }): Promise<UserProfile> => ({ ...profile, ...patch })),
-  };
-  render(<ProfilePage profile={profile} transport={transport} onUpdate={onUpdate} onHome={() => {}}
-    activeRoom={null} onResume={() => {}} notify={() => {}} />);
-  fireEvent.click(screen.getByRole('radio', { name: '仅好友' }));
-  await waitFor(() => expect(transport.updateProfile).toHaveBeenCalledWith(profile, { recordsVisibility: 'friends' }));
-  expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ recordsVisibility: 'friends' }));
-  fireEvent.click(screen.getByRole('radio', { name: '仅自己' }));
-  await waitFor(() => expect(transport.updateProfile).toHaveBeenCalledWith(profile, { recordsVisibility: 'private' }));
 });

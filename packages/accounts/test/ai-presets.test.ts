@@ -5,10 +5,9 @@ import type { AiPresetRecord, AiPresetRepository } from '../src/index.js';
 function createRepository() {
   const rows = new Map<string, AiPresetRecord>();
   const repository: AiPresetRepository = {
-    async list(includeArchived) {
+    async list(includeDisabled) {
       return [...rows.values()]
-        .filter((entry) => includeArchived
-          || (entry.archivedAt === null && entry.invalidatedAt === null))
+        .filter((entry) => includeDisabled || entry.disabledAt === null)
         .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
         .map((entry) => ({ ...entry }));
     },
@@ -21,6 +20,9 @@ function createRepository() {
     },
     async update(entry) {
       rows.set(entry.id, { ...entry });
+    },
+    async delete(id) {
+      rows.delete(id);
     },
   };
   return { repository, rows };
@@ -44,7 +46,7 @@ describe('AI preset service', () => {
     const first = await service.create({ name: '  Primary  ', baseUrl: 'https://api.example.com/v1/' });
     expect(first).toEqual({
       id: 'preset-1', name: 'Primary', baseUrl: 'https://api.example.com/v1', revision: 1,
-      createdAt: 1_000, updatedAt: 1_000, archivedAt: null, invalidatedAt: null,
+      createdAt: 1_000, updatedAt: 1_000, disabledAt: null,
     });
 
     tick(2_000);
@@ -82,7 +84,7 @@ describe('AI preset service', () => {
     }
   });
 
-  it('updates a preset and archives it without dropping it from admin listings', async () => {
+  it('updates a preset, disables it reversibly and keeps it in admin listings', async () => {
     const { repository } = createRepository();
     const { service, tick } = createService(repository);
     await service.create({ name: 'Primary', baseUrl: 'https://api.example.com/v1' });
@@ -91,26 +93,36 @@ describe('AI preset service', () => {
     const updated = await service.update('preset-1', { name: 'Renamed', baseUrl: 'https://api2.example.com/v1' });
     expect(updated).toEqual({
       id: 'preset-1', name: 'Renamed', baseUrl: 'https://api2.example.com/v1', revision: 2,
-      createdAt: 1_000, updatedAt: 2_000, archivedAt: null, invalidatedAt: null,
+      createdAt: 1_000, updatedAt: 2_000, disabledAt: null,
     });
 
     tick(3_000);
-    const archived = await service.archive('preset-1');
-    expect(archived.archivedAt).toBe(3_000);
-    // 重复归档幂等。
-    expect(await service.archive('preset-1')).toEqual(archived);
+    const disabled = await service.disable('preset-1');
+    expect(disabled.disabledAt).toBe(3_000);
+    // 重复禁用幂等。
+    expect(await service.disable('preset-1')).toEqual(disabled);
     expect(await service.listAvailable()).toEqual([]);
-    expect(await service.list()).toEqual([archived]);
-    // 已归档条目仍可修正名称与地址，但不会因此解除归档。
+    expect(await service.list()).toEqual([disabled]);
+    // 已禁用条目仍可修正名称与地址，但不会因此自动启用。
     tick(4_000);
     const revised = await service.update('preset-1', {
       name: 'Revised', baseUrl: 'https://api3.example.com/v1',
     });
     expect(revised).toEqual({
       id: 'preset-1', name: 'Revised', baseUrl: 'https://api3.example.com/v1', revision: 3,
-      createdAt: 1_000, updatedAt: 4_000, archivedAt: 3_000, invalidatedAt: null,
+      createdAt: 1_000, updatedAt: 4_000, disabledAt: 3_000,
     });
     expect(await service.listAvailable()).toEqual([]);
+    // 启用清除禁用标记；修订号因地址变化而递增，旧 key 由账号侧清理。
+    tick(5_000);
+    const enabled = await service.enable('preset-1');
+    expect(enabled).toEqual({
+      id: 'preset-1', name: 'Revised', baseUrl: 'https://api3.example.com/v1', revision: 3,
+      createdAt: 1_000, updatedAt: 5_000, disabledAt: null,
+    });
+    expect(await service.listAvailable()).toEqual([enabled]);
+    // 重复启用幂等。
+    expect(await service.enable('preset-1')).toEqual(enabled);
   });
 
   it('increments the revision only when the address changes or credentials are cleaned up', async () => {
@@ -131,7 +143,7 @@ describe('AI preset service', () => {
     const cleaned = await service.cleanup('preset-1');
     expect(cleaned).toEqual({
       id: 'preset-1', name: 'Renamed', baseUrl: 'https://api.example.com/v1', revision: 2,
-      createdAt: 1_000, updatedAt: 3_000, archivedAt: null, invalidatedAt: null,
+      createdAt: 1_000, updatedAt: 3_000, disabledAt: null,
     });
     // 预设仍可选，重复清理继续递增。
     expect(await service.listAvailable()).toEqual([cleaned]);
@@ -139,42 +151,36 @@ describe('AI preset service', () => {
     await expect(service.cleanup('missing')).rejects.toMatchObject({ code: 'ai-preset-not-found' });
   });
 
-  it('force-invalidates presets and keeps them out of selection', async () => {
+  it('physically deletes presets and makes further operations return not found', async () => {
     const { repository } = createRepository();
     const { service, tick } = createService(repository);
     await service.create({ name: 'Primary', baseUrl: 'https://api.example.com/v1' });
 
     tick(2_000);
-    const invalidated = await service.invalidate('preset-1');
-    // 失效会自动归档，并保留归档时间。
-    expect(invalidated).toEqual({
+    // 返回删除前快照，但记录本身不会再被修改。
+    expect(await service.delete('preset-1')).toEqual({
       id: 'preset-1', name: 'Primary', baseUrl: 'https://api.example.com/v1', revision: 1,
-      createdAt: 1_000, updatedAt: 2_000, archivedAt: 2_000, invalidatedAt: 2_000,
+      createdAt: 1_000, updatedAt: 1_000, disabledAt: null,
     });
-    // 重复失效幂等。
-    expect(await service.invalidate('preset-1')).toEqual(invalidated);
+    expect(await repository.find('preset-1')).toBeUndefined();
+    expect(await service.list()).toEqual([]);
     expect(await service.listAvailable()).toEqual([]);
-    expect(await service.list()).toEqual([invalidated]);
-    // 编辑不会清除失效标记，条目仍不可选。
-    tick(3_000);
-    const edited = await service.update('preset-1', { baseUrl: 'https://api2.example.com/v1' });
-    expect(edited).toMatchObject({
-      baseUrl: 'https://api2.example.com/v1', archivedAt: 2_000, invalidatedAt: 2_000, updatedAt: 3_000,
-    });
-    expect(await service.listAvailable()).toEqual([]);
+    // 记录已不存在：重复删除、编辑与启用都按 not found 处理。
+    await expect(service.delete('preset-1')).rejects.toMatchObject({ code: 'ai-preset-not-found' });
+    await expect(service.update('preset-1', { name: 'x' })).rejects.toMatchObject({ code: 'ai-preset-not-found' });
+    await expect(service.enable('preset-1')).rejects.toMatchObject({ code: 'ai-preset-not-found' });
   });
 
-  it('keeps the original archive timestamp when invalidating an archived preset', async () => {
+  it('deleting a disabled preset removes the record', async () => {
     const { repository } = createRepository();
     const { service, tick } = createService(repository);
     await service.create({ name: 'Primary', baseUrl: 'https://api.example.com/v1' });
 
     tick(2_000);
-    await service.archive('preset-1');
+    await service.disable('preset-1');
     tick(3_000);
-    const invalidated = await service.invalidate('preset-1');
-    expect(invalidated.archivedAt).toBe(2_000);
-    expect(invalidated.invalidatedAt).toBe(3_000);
+    expect(await service.delete('preset-1')).toMatchObject({ disabledAt: 2_000, updatedAt: 2_000 });
+    expect(await service.list()).toEqual([]);
   });
 
   it('rejects missing presets and empty updates', async () => {
@@ -182,7 +188,11 @@ describe('AI preset service', () => {
     const { service } = createService(repository);
     await expect(service.update('missing', { name: 'x' }))
       .rejects.toMatchObject({ code: 'ai-preset-not-found' });
-    await expect(service.archive('missing'))
+    await expect(service.disable('missing'))
+      .rejects.toMatchObject({ code: 'ai-preset-not-found' });
+    await expect(service.enable('missing'))
+      .rejects.toMatchObject({ code: 'ai-preset-not-found' });
+    await expect(service.delete('missing'))
       .rejects.toMatchObject({ code: 'ai-preset-not-found' });
 
     await service.create({ name: 'Primary', baseUrl: 'https://api.example.com/v1' });
@@ -190,7 +200,7 @@ describe('AI preset service', () => {
       .rejects.toMatchObject({ code: 'invalid-ai-preset' });
   });
 
-  it('enforces the active preset limit and frees a slot after archiving', async () => {
+  it('enforces the active preset limit and frees a slot after disabling', async () => {
     const { repository } = createRepository();
     const { service } = createService(repository);
     for (let index = 0; index < MAX_AI_PRESETS; index += 1) {
@@ -199,7 +209,7 @@ describe('AI preset service', () => {
     await expect(service.create({ name: 'Extra', baseUrl: 'https://extra.example.com/v1' }))
       .rejects.toMatchObject({ code: 'ai-preset-limit-reached' });
 
-    await service.archive('preset-1');
+    await service.disable('preset-1');
     await expect(service.create({ name: 'Extra', baseUrl: 'https://extra.example.com/v1' }))
       .resolves.toMatchObject({ id: `preset-${MAX_AI_PRESETS + 1}` });
   });

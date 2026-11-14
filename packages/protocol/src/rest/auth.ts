@@ -26,7 +26,7 @@ export const updateRecordsVisibilityRequestSchema = z.strictObject({ recordsVisi
 /** 控制符与格式符（零宽、方向标记等）会导致出站请求头或模型名不可见地变形。 */
 const controlOrFormat = /[\p{Cc}\p{Cf}]/u;
 
-/** 账号配置只能引用管理员预设；地址是否存在、是否归档由 accounts 裁定。 */
+/** 账号配置只能引用管理员预设；地址是否有效、预设是否被禁用或删除由 accounts 裁定。 */
 const aiPresetIdInput = z.string().regex(AI_PRESET_ID_PATTERN);
 /** 首尾空白由 accounts 去掉；这里提前拒绝成空白或含控制/格式字符的值。 */
 const aiModelInput = z.string().max(MAX_AI_MODEL_LENGTH).refine((value) => {
@@ -51,6 +51,25 @@ export const updateAiSettingsRequestSchema = z.strictObject({
   }, 'entry ids must be unique'),
 });
 export const deleteAiSettingsResponseSchema = z.strictObject({ ok: z.literal(true) });
+
+/** 检测当前草稿：已保存条目可省略 key（沿用同 id 且预设未变的旧 key）。 */
+export const testAiSettingsRequestSchema = z.strictObject({
+  id: z.string().regex(AI_ENTRY_ID_PATTERN).optional(),
+  presetId: aiPresetIdInput,
+  model: aiModelInput,
+  apiKey: aiApiKeyInput,
+});
+export const aiSettingsTestFailureSchema = z.enum([
+  'invalid-request', 'timeout', 'network', 'http', 'invalid-response',
+]);
+export const aiSettingsTestResponseSchema = z.discriminatedUnion('ok', [
+  z.strictObject({ ok: z.literal(true), latencyMs: z.number().int().nonnegative() }),
+  z.strictObject({
+    ok: z.literal(false),
+    reason: aiSettingsTestFailureSchema,
+    status: z.number().int().min(100).max(599).optional(),
+  }),
+]);
 export const registerResponseSchema = accountProfileSchema;
 export const currentAccountResponseSchema = accountProfileSchema;
 /** 原始令牌由 HTTP 宿主写入安全 Cookie，JSON 响应只带资料与过期时间。 */
@@ -71,6 +90,9 @@ export type UpdateDisplayNameRequest = z.infer<typeof updateDisplayNameRequestSc
 export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>;
 export type UpdateRecordsVisibilityRequest = z.infer<typeof updateRecordsVisibilityRequestSchema>;
 export type UpdateAiSettingsRequest = z.infer<typeof updateAiSettingsRequestSchema>;
+export type TestAiSettingsRequest = z.infer<typeof testAiSettingsRequestSchema>;
+export type AiSettingsTestResponse = z.infer<typeof aiSettingsTestResponseSchema>;
+export type AiSettingsTestFailure = z.infer<typeof aiSettingsTestFailureSchema>;
 
 export const registrationModeSchema = z.enum(['disabled', 'invite', 'open']);
 export const publicConfigSchema = z.strictObject({

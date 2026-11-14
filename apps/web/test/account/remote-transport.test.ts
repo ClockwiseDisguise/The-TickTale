@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { checkRemoteRoom, createRemoteRoom, joinRemoteRoom } from '../../src/features/lobby/roomsApi';
-import { remoteLogin, remotePlayerProfile, remoteUpdateProfile } from '../../src/features/account/remoteTransport';
+import { clearAiSettings, getAiSettings, listAvailableAiPresets, remoteLogin, remotePlayerProfile, remoteUpdateProfile, updateAiSettings } from '../../src/features/account/remoteTransport';
 import { remoteProfile } from '../../src/shared/sessionApi';
 import { validProfile } from '../../src/shared/types';
 import type { RoomEntry } from '../../src/shared/types';
@@ -111,6 +111,30 @@ it('loads another player profile and toggles the visibility of your own', async 
   });
   expect(await remotePlayerProfile('missing-player')).toBeNull();
   expect(await remoteUpdateProfile(localProfile, { recordsVisibility: 'private' })).toMatchObject({ recordsVisibility: 'private' });
+});
+
+it('reads, updates and clears account AI settings through their dedicated endpoints', async () => {
+  const preset = { id: 'preset_one', name: '公共服务', baseUrl: 'https://api.example.com/v1/chat/completions' };
+  const settings = { entries: [{ id: 'entry_one', presetId: preset.id, baseUrl: preset.baseUrl, model: 'deepseek-chat', hasKey: true, available: true }], updatedAt: 1000 };
+  const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/ai-presets') return Response.json({ presets: [preset] });
+    if (path === '/api/accounts/me/ai-settings' && init?.method === 'PUT') {
+      expect(JSON.parse(String(init.body))).toEqual({ entries: [{ id: 'entry_one', presetId: preset.id, model: 'deepseek-chat', apiKey: '' }] });
+      return Response.json(settings);
+    }
+    if (path === '/api/accounts/me/ai-settings' && init?.method === 'DELETE') return Response.json({ ok: true });
+    if (path === '/api/accounts/me/ai-settings') return Response.json(settings);
+    throw new Error(`Unexpected endpoint ${path}`);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  expect(await listAvailableAiPresets()).toEqual({ presets: [preset] });
+  expect(await getAiSettings()).toEqual(settings);
+  expect(await updateAiSettings({ entries: [{ id: 'entry_one', presetId: preset.id, model: 'deepseek-chat', apiKey: '' }] })).toEqual(settings);
+  expect(await clearAiSettings()).toEqual({ ok: true });
+  expect(fetcher.mock.calls.map(([path, init]) => [path, init?.method ?? 'GET'])).toEqual([
+    ['/api/ai-presets', 'GET'], ['/api/accounts/me/ai-settings', 'GET'],
+    ['/api/accounts/me/ai-settings', 'PUT'], ['/api/accounts/me/ai-settings', 'DELETE'],
+  ]);
 });
 
 it('retains room-key cooldown codes and retry intervals',async()=>{vi.stubGlobal('fetch',vi.fn(async(path:string)=>path==='/api/auth/me'?new Response(JSON.stringify(profile)):new Response(JSON.stringify({error:{code:'join-cooldown',message:'请稍后再试',retryAfterMs:42000}}),{status:429})));await expect(joinRemoteRoom(localProfile,'123456','secret42')).rejects.toMatchObject({code:'join-cooldown',retryAfterMs:42000,status:429});});

@@ -34,9 +34,13 @@ export interface AiModelEntryInput {
 export interface AiModelEntrySummary {
   readonly id: string;
   readonly presetId: string;
-  readonly baseUrl: string;
+  /** 预设被禁用、删除或地址失效时为 null；其余条目不受影响。 */
+  readonly baseUrl: string | null;
   readonly model: string;
+  /** 已保存的 key 是否存在；预设不可用时 key 仍保留，启用后可恢复。 */
   readonly hasKey: boolean;
+  /** 仅标记本条目引用的预设是否可用，不影响整份配置读取。 */
+  readonly available: boolean;
 }
 
 export interface AiSettingsView {
@@ -55,12 +59,12 @@ export interface AiSettingsServiceDeps {
 }
 
 export interface AiSettingsService {
-  /** 返回脱敏配置；从未保存过时返回空列表与 null 时间。 */
+  /** 返回脱敏配置；不可用预设逐条标记，不会让整份配置读取失败。 */
   get(accountId: AccountId): Promise<AiSettingsView>;
   /** 按给定顺序整组覆盖；省略 apiKey 的已有条目仅在 presetId 未变时沿用旧 key。 */
   update(accountId: AccountId, entries: readonly AiModelEntryInput[]): Promise<AiSettingsView>;
   clear(accountId: AccountId): Promise<void>;
-  /** 供说书人 provider 读取完整凭据；apiKey 为空表示该条目等待重新填写，不可用于出站请求。 */
+  /** 供说书人 provider 读取完整凭据；不可用预设的条目会被跳过，apiKey 为空表示等待重新填写。 */
   credentials(accountId: AccountId): Promise<readonly AiModelEntry[]>;
 }
 
@@ -71,6 +75,12 @@ interface StoredEntry {
   readonly presetRevision: number;
   readonly model: string;
   readonly apiKey: string;
+}
+
+interface ResolvedEntry extends StoredEntry {
+  /** 预设不可用时为 null，条目的其余信息仍保留。 */
+  readonly baseUrl: string | null;
+  readonly available: boolean;
 }
 
 export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettingsService {
@@ -85,7 +95,7 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
     accountId: AccountId,
     record: AiSettingsRecord,
     presets: ReadonlyMap<string, AiPreset>,
-  ): readonly AiModelEntry[] {
+  ): readonly ResolvedEntry[] {
     let entries: readonly StoredEntry[];
     try {
       entries = parsePayload(cipher.decrypt(accountId, record.payload));
@@ -96,15 +106,19 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
     return entries.map((entry) => {
       const preset = presets.get(entry.presetId);
       const baseUrl = preset ? resolvePresetBaseUrl(preset) : undefined;
-      if (!preset || baseUrl === undefined) throw unreadable();
+      if (!preset || baseUrl === undefined) {
+        // 预设被禁用、删除或地址失效只影响这一条：保留条目与已存 key 并标记不可用，
+        // 不能让整份配置（包括其他可用条目）一起不可读。删除后预设查找失败，
+        // 该条目无法再解析出地址，直到用户改选其他预设。
+        return { ...entry, baseUrl: null, available: false };
+      }
       // 预设地址修订号变化后，旧 key 可能属于另一个服务商；这里清理它但保留条目，
       // 等待用户确认新地址后重新填写。
       return {
-        id: entry.id,
-        presetId: entry.presetId,
+        ...entry,
         baseUrl,
-        model: entry.model,
         apiKey: entry.presetRevision === preset.revision ? entry.apiKey : '',
+        available: true,
       };
     });
   }
@@ -124,7 +138,7 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
 
       const presets = await readPresets();
       const record = await deps.repository.find(accountId);
-      let existing: readonly AiModelEntry[] = [];
+      let existing: readonly ResolvedEntry[] = [];
       if (record) {
         try {
           existing = readEntries(cipher, accountId, record, presets);
@@ -144,9 +158,8 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
         const presetId = normalizePresetId(input.presetId);
         const preset = presets.get(presetId);
         const previous = previousById.get(id);
-        // 已归档预设只允许既有条目继续保留，不能再被新条目选中；强制失效的预设一律拒绝。
-        if (!preset || preset.invalidatedAt !== null
-          || (preset.archivedAt !== null && previous?.presetId !== presetId)) throw invalidSettings();
+        // 已禁用预设不可选；物理删除后预设缺失，同样不可引用。
+        if (!preset || preset.disabledAt !== null) throw invalidSettings();
         const baseUrl = resolvePresetBaseUrl(preset);
         if (baseUrl === undefined) throw invalidSettings();
         const apiKey = input.apiKey?.trim();
@@ -185,16 +198,26 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
       const cipher = requireCipher(deps.cipher);
       const record = await deps.repository.find(accountId);
       if (!record) return [];
-      return readEntries(cipher, accountId, record, await readPresets());
+      // 不可用预设的条目直接跳过，其余条目照常供 provider 使用。
+      return readEntries(cipher, accountId, record, await readPresets())
+        .flatMap((entry) => entry.available && entry.baseUrl !== null
+          ? [{
+            id: entry.id,
+            presetId: entry.presetId,
+            baseUrl: entry.baseUrl,
+            model: entry.model,
+            apiKey: entry.apiKey,
+          }]
+          : []);
     },
   };
 }
 
-function withBaseUrl(entry: StoredEntry, presets: ReadonlyMap<string, AiPreset>): AiModelEntry {
+function withBaseUrl(entry: StoredEntry, presets: ReadonlyMap<string, AiPreset>): ResolvedEntry {
   const preset = presets.get(entry.presetId);
   const baseUrl = preset ? resolvePresetBaseUrl(preset) : undefined;
   if (!baseUrl) throw invalidSettings();
-  return { ...entry, baseUrl };
+  return { ...entry, baseUrl, available: true };
 }
 
 function requireCipher(cipher: CredentialCipher | undefined): CredentialCipher {
@@ -203,8 +226,8 @@ function requireCipher(cipher: CredentialCipher | undefined): CredentialCipher {
 }
 
 function resolvePresetBaseUrl(preset: AiPreset): string | undefined {
-  // 失效预设不提供地址，读取与凭据解析随之失败，达到强制下线存量配置的效果。
-  if (preset.invalidatedAt !== null) return undefined;
+  // 禁用预设不提供地址；删除后预设缺失，引用它的条目同样标记为不可用。启用后恢复读取。
+  if (preset.disabledAt !== null) return undefined;
   try {
     return normalizeBaseUrl(preset.baseUrl);
   } catch {
@@ -220,13 +243,14 @@ function allInputsHaveKeys(inputs: readonly AiModelEntryInput[]): boolean {
   return inputs.every((input) => Boolean(input.apiKey?.trim()));
 }
 
-function summarize(entries: readonly AiModelEntry[]): readonly AiModelEntrySummary[] {
+function summarize(entries: readonly ResolvedEntry[]): readonly AiModelEntrySummary[] {
   return entries.map((entry) => ({
     id: entry.id,
     presetId: entry.presetId,
     baseUrl: entry.baseUrl,
     model: entry.model,
     hasKey: entry.apiKey.length > 0,
+    available: entry.available,
   }));
 }
 

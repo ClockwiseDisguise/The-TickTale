@@ -99,8 +99,8 @@ export interface AiSettingsRepository {
 }
 
 /**
- * 管理员维护的 API 地址预设；archivedAt 非空表示已从可选列表移除，
- * invalidatedAt 非空表示强制失效，既有账号配置也不可再解析。
+ * 管理员维护的 API 地址预设；disabledAt 非空表示已禁用（可重新启用）。
+ * 删除是物理删除，引用已删除预设的账号条目按缺失预设标记为不可用。
  */
 export interface AiPresetRecord {
   readonly id: string;
@@ -110,17 +110,18 @@ export interface AiPresetRecord {
   readonly revision: number;
   readonly createdAt: number;
   readonly updatedAt: number;
-  readonly archivedAt: number | null;
-  readonly invalidatedAt: number | null;
+  readonly disabledAt: number | null;
 }
 
 export interface AiPresetRepository {
-  /** 默认只返回可选条目（未归档且未失效）；includeArchived 供管理员列表与账号配置解析使用。 */
-  list(includeArchived: boolean): Promise<readonly AiPresetRecord[]>;
-  /** 归档条目仍需可解析，避免既有账号配置突然失效。 */
+  /** 默认只返回未禁用条目；includeDisabled 供管理员列表与账号配置解析使用。 */
+  list(includeDisabled: boolean): Promise<readonly AiPresetRecord[]>;
+  /** 管理员需要读取禁用条目以便启用或修改。 */
   find(id: string): Promise<AiPresetRecord | undefined>;
   insert(record: AiPresetRecord): Promise<void>;
   update(record: AiPresetRecord): Promise<void>;
+  /** 物理删除；删除不存在的条目是空操作。 */
+  delete(id: string): Promise<void>;
 }
 
 /**

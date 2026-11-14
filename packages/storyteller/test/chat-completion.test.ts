@@ -35,10 +35,10 @@ function content(value: string): ChatHttpResponse {
 }
 
 describe('OpenAI-compatible chat completion client', () => {
-  it('posts the configured body to {baseUrl}/chat/completions', async () => {
+  it('posts the configured body to the configured URL', async () => {
     const { fetch, calls } = recorder(content('{"answer":"good"}'));
     const result = await requestChatCompletion({
-      baseUrl: 'https://api.deepseek.com/',
+      baseUrl: 'https://api.deepseek.com/chat/completions',
       apiKey: 'test-key',
       model: 'deepseek-flash',
       messages: [{ role: 'user', content: 'Say hello.' }],
@@ -64,10 +64,10 @@ describe('OpenAI-compatible chat completion client', () => {
     });
   });
 
-  it('allows overriding temperature and keeps a base path such as /v1', async () => {
+  it('allows overriding temperature and sends to the exact configured URL', async () => {
     const { fetch, calls } = recorder(content('{"answer":true}'));
     await requestChatCompletion({
-      baseUrl: 'https://example.test/v1', apiKey: 'k', model: 'm', messages: [], temperature: 1.1, fetch,
+      baseUrl: 'https://example.test/v1/chat/completions', apiKey: 'k', model: 'm', messages: [], temperature: 1.1, fetch,
     });
     expect(calls[0]!.url).toBe('https://example.test/v1/chat/completions');
     expect(JSON.parse(calls[0]!.init.body).temperature).toBe(1.1);

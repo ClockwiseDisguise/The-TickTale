@@ -9,7 +9,7 @@ Official originals in `寒蝉锦书宋Pro_v1.7/`:
 - `ChillJinshuSongTextMedium.otf` — Text Medium / 500, controls and emphasis.
 License: SIL Open Font License 1.1, reproduced in `OFL-ChillJinshuSong.txt`.
 
-The WOFF2 subsets retain the original outlines. Modified internal families are renamed **TickTale Display** (Heavy) and **TickTale Text** (Regular/Medium) to respect the reserved upstream font name. Copyright and license records remain in each file.
+The WOFF2 subsets retain the original outlines, with one local correction: ChillJinshuSong Heavy v1.700 draws 员 (U+5458) with its bottom-right 点 truncated — the stroke stops at y=-2 and the last 20 units float as a separate sliver at (757..777, -73..-51), which reads as a damaged corner at UI sizes. `subset-display-font.py` rebuilds that tail after 贝/负 in the same face before subsetting; it only applies while the broken outline matches the upstream one verbatim, so a fixed upstream release passes through unchanged. Modified internal families are renamed **TickTale Display** (Heavy) and **TickTale Text** (Regular/Medium) to respect the reserved upstream font name. Copyright and license records remain in each file.
 
 `scripts/assets/subset-display-font.py` generates subsets and their CSS declarations. Heavy uses `fonts.css`; Text Regular and Medium use `fonts-text-400.css` and `fonts-text-500.css`. The title subset contains recurring headings; each Text UI subset contains the interface copy, avoiding many initial font requests. Remaining GB2312 and application characters are split by Unicode block. Uncommon characters fall back to system Songti/SimSun. All font requests are local.
 

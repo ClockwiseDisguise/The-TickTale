@@ -31,7 +31,7 @@ function routedRoom(): RoomEntry | null { return location.hash.startsWith('#room
 function routedSinglePlayer() { return /^#single-player(?:\/|$)/.test(location.hash); }
 function hubPage(): HubPage {
   const page = location.hash.slice(1).split('?')[0]?.split('/')[0];
-  return page === 'friends' || page === 'profile' || page === 'wiki' ? page : 'lobby';
+  return page === 'friends' || page === 'profile' || page === 'settings' || page === 'wiki' ? page : 'lobby';
 }
 
 function revealRoom(update: () => void) {
@@ -204,6 +204,9 @@ export function App({ roomHeadingControl }: AppProps = {}) {
     }} onProfile={() => {
       history.pushState({ accountPage: 'profile' }, '', '#profile');
       setRoom(null); setPreparedRoom(null); setPage('profile'); window.scrollTo(0, 0);
+    }} onSettings={() => {
+      history.pushState({ accountPage: 'settings' }, '', '#settings');
+      setRoom(null); setPreparedRoom(null); setPage('settings'); window.scrollTo(0, 0);
     }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={() => { entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null); setSinglePlayer(true); history.pushState({ surface: 'single-player' }, '', '#single-player'); window.scrollTo(0, 0); }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
   </Suspense>{entering && <div className="room-entry-progress" role="status">正在进入房间…</div>}{toast}
     {removalNotice && <Modal title={removalNotice === 'kicked' ? '你已被移出房间' : '房间已解散'} onClose={() => setRemovalNotice(null)}

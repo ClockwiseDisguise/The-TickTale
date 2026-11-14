@@ -47,7 +47,7 @@ pnpm dev
 
 ### AI 模型配置
 
-每个账号可通过 `GET` / `PUT` / `DELETE /api/accounts/me/ai-settings` 保存最多 5 条 OpenAI 兼容模型条目（`presetId`、`model`、`apiKey`，顺序即回退顺序）。请求中的地址不再是账号输入，只能引用管理员维护的预设；已登录账号通过 `GET /api/ai-presets` 获取可选项。管理员通过 `GET` / `POST /api/admin/ai-presets`、`PATCH` / `DELETE /api/admin/ai-presets/:id` 与 `POST /api/admin/ai-presets/:id/invalidate` 管理预设，删除采用归档语义，`invalidate` 强制失效；`POST /api/admin/ai-presets/:id/cleanup` 在地址不变时强制清理账号侧旧 key。配置的加密存储、校验与 OpenAI 兼容模型调用 provider 已实现；服务端尚未按对局自动注入 provider，自动主持与 Web 配置界面也未接入。
+每个账号可通过 `GET` / `PUT` / `DELETE /api/accounts/me/ai-settings` 保存最多 5 条 OpenAI 兼容模型条目（`presetId`、`model`、`apiKey`，顺序即回退顺序）。请求中的地址不再是账号输入，只能引用管理员维护的预设；已登录账号通过 `GET /api/ai-presets` 获取可选项。管理员通过 `GET` / `POST /api/admin/ai-presets`、`PATCH` / `DELETE /api/admin/ai-presets/:id` 与 `POST /api/admin/ai-presets/:id/disable`、`/enable` 管理预设：删除为物理删除且引用它的条目立即不可用，禁用可重新启用；`POST /api/admin/ai-presets/:id/cleanup` 在地址不变时强制清理账号侧旧 key。配置的加密存储、校验、OpenAI 兼容模型调用 provider 与后台「AI 预设」管理界面已实现；服务端尚未按对局自动注入 provider，自动主持与账号侧 Web 配置界面也未接入。
 
 接口要求账号已登录，并按账号应用固定窗口限流。启用前必须设置主密钥；未设置时读取与保存返回 `503 ai-settings-unavailable`，不会退化为明文保存；`DELETE` 不需要解密，仍可清空配置以便恢复：
 
@@ -65,9 +65,9 @@ pnpm dev
 
 API key 使用 AES-256-GCM 加密，账号 id 作为 AAD，响应只返回 `hasKey` 布尔值。更换或丢失主密钥后旧密文无法解密，读取和更新返回 `409 ai-settings-unreadable`；此时需先清空配置，或整组重新填写全部 key 覆盖。配置写入 `account_ai_settings`，预设写入 `ai_presets`（PGlite/PostgreSQL）；`memory` 适配器同样只存密文，但随进程退出丢失。
 
-预设地址可指向本机或内网模型（如本地 Ollama），但必须是不含凭据、查询串或片段的绝对地址；明文 `http` 仅限回环/私网 IP、`localhost` 与内网域名（如单标签主机名或 `.local`/`.internal`/`.lan`/`.home.arpa`/`.corp`），公网主机必须使用 `https`。云元数据与链路本地地址始终拒绝。预设名称为 1–60 个可见字符，活跃预设最多 50 条，超限返回 `409 ai-preset-limit-reached`。归档预设不再出现在账号可选列表中，但既有条目仍可继续解析并保持可用；把已归档预设用于新条目返回 `400 invalid-ai-settings`。已归档预设仍可由管理员修改名称或地址，修改不会解除归档。每个预设带一个从 1 开始的地址修订号 `revision`：地址实际变化时递增，账号条目保存时记录当时的值；修订号不一致时，既有条目保留但读取到的 `hasKey=false`，旧 key 不再返回，避免把它发给新的模型提供商。需要在不改地址的情况下强制账号重新填写凭据时，管理员可调用 `POST /api/admin/ai-presets/:id/cleanup`，预设保持可选用、地址不变，仅递增修订号。需要强制下线存量配置时，管理员可调用 `POST /api/admin/ai-presets/:id/invalidate`：预设自动归档且记录 `invalidatedAt`，引用它的账号读取配置与凭据立即返回 `409 ai-settings-unreadable`，必须改选其他预设并重新填写 key 才能恢复；编辑不会清除失效标记。
+预设地址可指向本机或内网模型（如本地 Ollama），但必须是不含凭据、查询串或片段的绝对地址；明文 `http` 仅限回环/私网 IP、`localhost` 与内网域名（如单标签主机名或 `.local`/`.internal`/`.lan`/`.home.arpa`/`.corp`），公网主机必须使用 `https`。云元数据与链路本地地址始终拒绝。预设名称为 1–60 个可见字符，活跃预设最多 50 条，超限返回 `409 ai-preset-limit-reached`。禁用预设不再出现在账号可选列表中，引用它的既有条目保留但标记为 `available=false`（`baseUrl=null`）且不参与 provider 调用；已保存的 key 保留，地址未变更时重新启用后即可恢复。删除是物理删除，预设记录与地址从数据库移除，引用它的条目因预设缺失而标记为不可用，且不可恢复。同账号其他条目与整份配置的读取不受影响。禁用期间把预设用于新条目返回 `400 invalid-ai-settings`。禁用预设仍可由管理员修改名称或地址，修改不会解除禁用标记。每个预设带一个从 1 开始的地址修订号 `revision`：地址实际变化时递增，账号条目保存时记录当时的值；修订号不一致时，既有条目保留但读取到的 `hasKey=false`，旧 key 不再返回，避免把它发给新的模型提供商。需要在不改地址的情况下强制账号重新填写凭据时，管理员可调用 `POST /api/admin/ai-presets/:id/cleanup`，预设保持可选用、地址不变，仅递增修订号。需要暂时下线单个预设时，管理员可调用 `POST /api/admin/ai-presets/:id/disable`：预设记录 `disabledAt`，引用它的条目标记为不可用，配置本身仍可读取；再调用 `POST /api/admin/ai-presets/:id/enable` 清除标记后，修订号未变即可恢复。需要永久删除时使用 `DELETE /api/admin/ai-presets/:id`：记录被物理删除，引用它的条目不可用且不可恢复，重复删除返回 404。
 
-账号配置只接受已存在的 `presetId`；条目非法或重复 id 返回 `400 invalid-ai-settings`。省略或留空的 `apiKey` 仅在 `presetId` 未变时沿用同 id 的旧 key，更换预设后旧 key 自动失效（响应中该条 `hasKey=false`），新增条目必须提供 key。响应中的 `baseUrl` 由当前预设解析，管理员修改预设地址后账号侧自动生效；若地址修订号随之变化，该条 `hasKey` 变为 `false`，需重新填写 key。管理员清理凭据（`cleanup`）采用相同机制。
+账号配置只接受已存在的 `presetId`；条目非法或重复 id 返回 `400 invalid-ai-settings`。省略或留空的 `apiKey` 仅在 `presetId` 未变时沿用同 id 的旧 key，更换预设后旧 key 自动失效（响应中该条 `hasKey=false`），新增条目必须提供 key。响应中的 `baseUrl` 由当前预设解析，管理员修改预设地址后账号侧自动生效；若地址修订号随之变化，该条 `hasKey` 变为 `false`，需重新填写 key。预设被禁用、删除或地址失效时，只有该条 `available=false` 且 `baseUrl=null`（`hasKey` 仍表示已保存 key），其余条目与整份配置仍正常返回；`ai-settings-unreadable` 只用于密文无法解密或载荷损坏。管理员清理凭据（`cleanup`）采用相同机制。
 
 ## 账号与房间
 
@@ -103,6 +103,17 @@ pnpm dev
 注册只接受 `invitationCode` 邀请码，链接自动填入同一字段。管理页统一使用 `/api/admin/invitations` 读写记录，已移除的管理和检查接口返回 404。
 
 登录和开放后的注册均需 `/api/auth/captcha` 发出的图片挑战。验证码不在响应中提供明文，五分钟有效且只能使用一次，错误提交也消耗挑战；注册后重新登录需新验证码。注册不自动登录，也不发送验证邮件。Cookie 是身份依据，浏览器缓存的导航与准备草稿不能授予身份或成员权限；换浏览器登录可能替换旧会话。
+
+### AI 预设管理
+
+管理员登录后，从头像菜单进入「后台管理 → AI 预设」，维护可与 OpenAI Chat Completions 兼容的模型服务。预设包含名称与完整接口地址 `baseUrl`；地址规则（禁止凭据/查询串/片段、明文 `http` 仅限内网）与修订号 `revision` 见上文「AI 模型配置」。界面支持新增、编辑、禁用/启用与删除：
+
+- 编辑只修改名称与地址（已禁用预设仍可编辑）；保存地址变化会递增 `revision`，引用该预设的账号条目保留但旧 key 失效，需要账号重新填写。
+- 禁用后预设不再出现在账号可选列表，引用它的条目变为不可用；地址未变更时重新启用即可恢复。
+- 删除为物理删除，记录与地址不再保留，引用它的条目立即不可用且不能恢复。
+- `POST /api/admin/ai-presets/:id/cleanup`（地址不变，仅递增 `revision` 强制账号重填 key）目前只有接口，界面未提供入口。
+
+账号侧的模型条目配置界面尚未实现；后台只管理预设，不读取或展示任何账号的 key。
 
 创建房间必须设置 4–16 位无空白的可见 ASCII 密钥；新成员以六位房号和密钥加入。服务端保存密钥摘要并执行错误次数与冷却限制，前端显示返回的重试期限。已有成员在同一存活房间中恢复连接可免密钥，仍需有效账号会话与成员资格。密钥不是固定公共值，也不写入浏览器房间缓存。
 

@@ -9,6 +9,7 @@ import { readAuthorizedRoom, readSessionProfile, browserStorage, saveSession, SE
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { AuthForm } from '../../features/account/AuthForms';
 import { ProfilePage } from '../../features/account/ProfilePage';
+import { SettingsPage } from '../../features/account/SettingsPage';
 import { FriendsPage } from '../../features/friends/FriendsPage';
 import { IdentityPage, LobbyHome, RoomForm } from '../../features/lobby/LobbyPages';
 import { remoteLogout, remoteUpdateProfile } from '../../features/account/remoteTransport';
@@ -19,9 +20,9 @@ import '../../styles/account.css';
 
 const WikiPage = lazy(() => import('../../features/wiki/WikiPage').then(module => ({ default: module.WikiPage })));
 const AdminPage = lazy(() => import('../../features/admin/AdminPage').then(module => ({ default: module.AdminPage })));
-export type AccountPage = 'login' | 'register' | 'lobby' | 'identity' | 'create' | 'join' | 'profile' | 'friends' | 'admin' | 'wiki';
-const pages: AccountPage[] = ['login', 'register', 'lobby', 'identity', 'create', 'join', 'profile', 'friends', 'admin', 'wiki'];
-const protectedPages: AccountPage[] = ['lobby', 'identity', 'create', 'join', 'profile', 'friends', 'admin', 'wiki'];
+export type AccountPage = 'login' | 'register' | 'lobby' | 'identity' | 'create' | 'join' | 'profile' | 'settings' | 'friends' | 'admin' | 'wiki';
+const pages: AccountPage[] = ['login', 'register', 'lobby', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'admin', 'wiki'];
+const protectedPages: AccountPage[] = ['lobby', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'admin', 'wiki'];
 function hashPage(): AccountPage | undefined { const candidate = location.hash.slice(1).split('?')[0]?.split('/')[0] as AccountPage; return pages.includes(candidate) ? candidate : undefined; }
 function pageHash(target: AccountPage, requestedWikiHash?: string | null): string {
   const raw = location.hash.slice(1);
@@ -36,7 +37,7 @@ function hashInvitationCode(): string | null {
   return hashPage() === 'register' ? new URLSearchParams(location.hash.slice(location.hash.indexOf('?') + 1)).get('code') : null;
 }
 
-export type HubPage = Extract<AccountPage, 'lobby' | 'profile' | 'friends' | 'wiki'>;
+export type HubPage = Extract<AccountPage, 'lobby' | 'profile' | 'settings' | 'friends' | 'wiki'>;
 export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnterSinglePlayer, initialPage }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; onEnterSinglePlayer?(): void; initialPage?: HubPage }) {
   const [profile, setProfile] = useState<UserProfile | null>(readSessionProfile);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -138,7 +139,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
 
   if (checkingSession) return <main className="account-main"><p role="status">正在确认登录状态…</p></main>;
   return <div className="account-shell">
-    {profile && <AppHeader profile={profile} onHome={() => navigate('lobby')} onProfile={() => navigate('profile')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onLogout={() => setLogoutStep(1)} />}
+    {profile && <AppHeader profile={profile} onHome={() => navigate('lobby')} onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onLogout={() => setLogoutStep(1)} />}
     {page === 'login' || page === 'register' ? <AuthForm key={`${page}:${invitationCode ?? ''}`} registration={page === 'register'} invitationCode={invitationCode} onLogin={login} onNavigate={navigate} notify={notify} /> : profile ? <>
       {page === 'lobby' && <LobbyHome profile={profile} onNavigate={navigate} onEnterSinglePlayer={onEnterSinglePlayer} activeRoom={activeRoom} onResume={resume} notify={notify} />}
       {page === 'admin' && <Suspense fallback={<p className="records-message" role="status">正在读取后台…</p>}><AdminPage profile={profile} onHome={() => navigate('lobby')} /></Suspense>}
@@ -147,6 +148,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
       {page === 'wiki' && <Suspense fallback={<p className="records-message" role="status">正在读取钟楼百科…</p>}><WikiPage onHome={() => navigate('lobby')} /></Suspense>}
       {(page === 'create' || page === 'join') && <RoomForm key={page} creating={page === 'create'} profile={profile} onNavigate={navigate} onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />}
       {page === 'profile' && <ProfilePage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={() => navigate('lobby')} activeRoom={activeRoom} onResume={resume} notify={notify} />}
+      {page === 'settings' && <SettingsPage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={() => navigate('lobby')} notify={notify} />}
     </> : null}
     {resumePrompt && activeRoom && <Modal title="你的故事还未结束" onClose={() => { setResumePrompt(false); navigate('lobby'); }} footer={<><button type="button" className="button button--ghost" onClick={() => { setResumePrompt(false); setPage('lobby'); }}>留在大厅</button><button type="button" className="button button--primary" onClick={resume}>返回对局<ArrowRight size={16} /></button></>}><p>您有一个未结束的对局，是否返回？</p><p className="muted">{activeRoom.title} · 房间 {activeRoom.id}</p><p className="muted">返回大厅会保留成员身份，重新进入时恢复服务器中的对局。</p></Modal>}
     {logoutStep > 0 && <Modal title={logoutStep === 2 ? '确认离开未结束的对局？' : '确认退出登录？'} onClose={() => setLogoutStep(0)} footer={<><button type="button" className="button button--ghost" onClick={() => setLogoutStep(0)}>取消</button><button type="button" className="button button--danger" onClick={() => activeRoom && logoutStep === 1 ? setLogoutStep(2) : logout()}><LogOut size={16} />确认</button></>}><p>{logoutStep === 2 ? '您正在游戏中，离开将视为断线。确认离开？' : '退出后，你可以随时重新登录钟楼。'}</p></Modal>}

@@ -34,8 +34,8 @@ async function login(server: { base: string; captcha: ReturnType<typeof createCa
   return { cookie: response.headers.getSetCookie()[0]!.split(';')[0]!, id: body.profile.id };
 }
 
-function request(base: string, cookie: string, method: string, body?: unknown): Promise<Response> {
-  return fetch(`${base}/api/accounts/me/ai-settings`, {
+function request(base: string, cookie: string, method: string, body?: unknown, path = '/api/accounts/me/ai-settings'): Promise<Response> {
+  return fetch(`${base}${path}`, {
     method,
     headers: {
       ...(cookie ? { cookie } : {}),
@@ -50,6 +50,26 @@ async function start(server: Server): Promise<string> {
   await once(server, 'listening');
   cleanup.push(() => new Promise<void>((resolve) => { server.closeAllConnections(); server.close(() => resolve()); }));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+interface UpstreamRequest {
+  readonly authorization: string;
+  readonly body: string;
+}
+
+/** 本地 OpenAI 兼容端点：既验证出站请求，也避免测试访问真实第三方服务。 */
+async function startUpstream(status: number, body: unknown): Promise<{ base: string; requests: UpstreamRequest[] }> {
+  const requests: UpstreamRequest[] = [];
+  const server = createServer((req, res) => {
+    let payload = '';
+    req.on('data', (chunk) => { payload += chunk; });
+    req.on('end', () => {
+      requests.push({ authorization: req.headers.authorization ?? '', body: payload });
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(body));
+    });
+  });
+  return { base: await start(server), requests };
 }
 
 async function createPreset(
@@ -119,10 +139,10 @@ describe('account AI settings HTTP API', () => {
     expect(put.status).toBe(200);
     const savedText = await put.text();
     expect(savedText).not.toContain('sk-secret');
-    const saved = JSON.parse(savedText) as { entries: { id: string; presetId: string; baseUrl: string; model: string; hasKey: boolean }[]; updatedAt: number };
+    const saved = JSON.parse(savedText) as { entries: { id: string; presetId: string; baseUrl: string; model: string; hasKey: boolean; available: boolean }[]; updatedAt: number };
     expect(saved.entries).toEqual([
-      { id: 'primary', presetId: primary.id, baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true },
-      { id: 'backup', presetId: backup.id, baseUrl: 'https://backup.example.com/v1', model: 'model-b', hasKey: true },
+      { id: 'primary', presetId: primary.id, baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true, available: true },
+      { id: 'backup', presetId: backup.id, baseUrl: 'https://backup.example.com/v1', model: 'model-b', hasKey: true, available: true },
     ]);
     expect(saved.updatedAt).toBeGreaterThan(0);
 
@@ -133,7 +153,7 @@ describe('account AI settings HTTP API', () => {
     expect(changed.status).toBe(200);
     expect(await changed.json()).toMatchObject({
       entries: [{
-        id: 'primary', presetId: primary.id, baseUrl: 'https://api.example.com/v1', model: 'model-a-v2', hasKey: true,
+        id: 'primary', presetId: primary.id, baseUrl: 'https://api.example.com/v1', model: 'model-a-v2', hasKey: true, available: true,
       }],
     });
     expect(await server.services.aiSettings.credentials(id as AccountId)).toEqual([{
@@ -151,7 +171,7 @@ describe('account AI settings HTTP API', () => {
     expect(endpointChanged.status).toBe(200);
     expect(await endpointChanged.json()).toMatchObject({
       entries: [{
-        id: 'primary', presetId: backup.id, baseUrl: 'https://backup.example.com/v1', model: 'model-a-v2', hasKey: false,
+        id: 'primary', presetId: backup.id, baseUrl: 'https://backup.example.com/v1', model: 'model-a-v2', hasKey: false, available: true,
       }],
     });
     expect(await server.services.aiSettings.credentials(id as AccountId)).toEqual([{
@@ -230,6 +250,9 @@ describe('account AI settings HTTP API', () => {
     expect((await fetch(`${base}/api/accounts/me/ai-settings`, {
       method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}',
     })).status).toBe(401);
+    expect((await fetch(`${base}/api/accounts/me/ai-settings/test`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+    })).status).toBe(401);
   });
 
   it('returns 503 when no credential key is configured without logging an error', async () => {
@@ -260,7 +283,7 @@ describe('account AI settings HTTP API', () => {
     const presets = createInMemoryAiPresetRepository();
     await presets.insert({
       id: 'primary', name: 'Primary', baseUrl: 'https://api.example.com/v1', revision: 1,
-      createdAt: 1, updatedAt: 1, archivedAt: null, invalidatedAt: null,
+      createdAt: 1, updatedAt: 1, disabledAt: null,
     });
     const services = httpServices({
       aiSettingsRepository: repository,
@@ -303,10 +326,83 @@ describe('account AI settings HTTP API', () => {
     });
     expect(replaced.status).toBe(200);
     expect(await replaced.json()).toMatchObject({
-      entries: [{ id: 'primary', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-b', hasKey: true }],
+      entries: [{ id: 'primary', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-b', hasKey: true, available: true }],
     });
     expect(await (await request(base, cookie, 'GET')).json()).toMatchObject({
-      entries: [{ id: 'primary', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-b', hasKey: true }],
+      entries: [{ id: 'primary', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-b', hasKey: true, available: true }],
     });
+  });
+
+  it('tests a saved entry with its stored key without echoing it', async () => {
+    const upstream = await startUpstream(200, { choices: [{ message: { content: '{"ok":true}' } }] });
+    const server = await createTestServer();
+    const base = await start(server);
+    const { cookie } = await login({ base, captcha: server.captcha });
+    const preset = await createPreset(server.services, 'Local', `${upstream.base}/v1/chat/completions`);
+    await request(base, cookie, 'PUT', {
+      entries: [{ id: 'primary', presetId: preset.id, model: 'model-a', apiKey: 'sk-saved' }],
+    });
+
+    const response = await request(base, cookie, 'POST', {
+      id: 'primary', presetId: preset.id, model: 'model-a', apiKey: '',
+    }, '/api/accounts/me/ai-settings/test');
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(JSON.parse(text)).toMatchObject({ ok: true });
+    expect(text).not.toContain('sk-saved');
+    expect(upstream.requests).toHaveLength(1);
+    expect(upstream.requests[0]!.authorization).toBe('Bearer sk-saved');
+    expect(JSON.parse(upstream.requests[0]!.body)).toMatchObject({ model: 'model-a', max_tokens: 256 });
+  });
+
+  it('tests an unsaved draft with its new key and leaves settings untouched', async () => {
+    const upstream = await startUpstream(200, { choices: [{ message: { content: '{"ok":true}' } }] });
+    const server = await createTestServer();
+    const base = await start(server);
+    const { cookie } = await login({ base, captcha: server.captcha });
+    const preset = await createPreset(server.services, 'Local', `${upstream.base}/v1/chat/completions`);
+
+    const response = await request(base, cookie, 'POST', {
+      presetId: preset.id, model: 'model-b', apiKey: 'sk-draft',
+    }, '/api/accounts/me/ai-settings/test');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true });
+    expect(upstream.requests[0]!.authorization).toBe('Bearer sk-draft');
+    expect(await (await request(base, cookie, 'GET')).json()).toEqual({ entries: [], updatedAt: null });
+  });
+
+  it('reports upstream failures without leaking the response body', async () => {
+    const upstream = await startUpstream(401, { error: { message: 'upstream-secret-detail' } });
+    const server = await createTestServer();
+    const base = await start(server);
+    const { cookie } = await login({ base, captcha: server.captcha });
+    const preset = await createPreset(server.services, 'Local', `${upstream.base}/v1/chat/completions`);
+
+    const response = await request(base, cookie, 'POST', {
+      presetId: preset.id, model: 'model-b', apiKey: 'sk-draft',
+    }, '/api/accounts/me/ai-settings/test');
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(JSON.parse(text)).toEqual({ ok: false, reason: 'http', status: 401 });
+    expect(text).not.toContain('upstream-secret-detail');
+  });
+
+  it('refuses to test without a key or with an unavailable preset', async () => {
+    const server = await createTestServer();
+    const base = await start(server);
+    const { cookie } = await login({ base, captcha: server.captcha });
+    const preset = await createPreset(server.services, 'Primary', 'https://api.example.com/v1');
+
+    const missingKey = await request(base, cookie, 'POST', {
+      presetId: preset.id, model: 'model-a',
+    }, '/api/accounts/me/ai-settings/test');
+    expect(missingKey.status).toBe(400);
+    expect((await missingKey.json() as ErrorBody).error.code).toBe('invalid-ai-settings');
+
+    const missingPreset = await request(base, cookie, 'POST', {
+      presetId: 'missing', model: 'model-a', apiKey: 'sk-draft',
+    }, '/api/accounts/me/ai-settings/test');
+    expect(missingPreset.status).toBe(400);
+    expect((await missingPreset.json() as ErrorBody).error.code).toBe('invalid-ai-settings');
   });
 });

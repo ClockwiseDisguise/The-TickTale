@@ -1,6 +1,7 @@
 import {
-  accountProfileSchema, loginResponseSchema, publicAccountProfileResponseSchema,
-  type PublicAccountProfileDto, type RegistrationMode,
+  accountProfileSchema, aiPresetListResponseSchema, aiSettingsResponseSchema, aiSettingsTestResponseSchema,
+  deleteAiSettingsResponseSchema, loginResponseSchema, publicAccountProfileResponseSchema,
+  type PublicAccountProfileDto, type RegistrationMode, type TestAiSettingsRequest, type UpdateAiSettingsRequest,
 } from '@ticktale/protocol';
 import type { PublicPlayerProfile, PublicUserProfile, RecordsVisibility, UserProfile } from '../../shared/types';
 import { http, HttpFailure } from '../../shared/network';
@@ -45,6 +46,12 @@ export async function remoteUpdateProfile(profile: UserProfile, patch: { display
   if (next.id !== profile.id) throw new HttpFailure('登录账号已变化，请重新登录', 401);
   return next;
 }
+export const listAvailableAiPresets = async () => aiPresetListResponseSchema.parse(await http('/ai-presets'));
+export const getAiSettings = async () => aiSettingsResponseSchema.parse(await http('/accounts/me/ai-settings'));
+export const updateAiSettings = async (input: UpdateAiSettingsRequest) => aiSettingsResponseSchema.parse(await http('/accounts/me/ai-settings', input, 'PUT'));
+export const testAiSettings = async (input: TestAiSettingsRequest) => aiSettingsTestResponseSchema.parse(await http('/accounts/me/ai-settings/test', input, 'POST'));
+export const clearAiSettings = async () => deleteAiSettingsResponseSchema.parse(await http('/accounts/me/ai-settings', undefined, 'DELETE'));
+
 export async function remoteLogin(username: string, password: string, captchaId: string, captcha: string): Promise<UserProfile> {
   const browserId = browserScopedId();
   const grant = loginResponseSchema.parse(await http('/auth/login', {

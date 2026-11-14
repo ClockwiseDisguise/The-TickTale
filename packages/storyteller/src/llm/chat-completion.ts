@@ -51,7 +51,7 @@ export class ChatCompletionError extends Error {
 }
 
 export interface ChatCompletionRequest {
-  /** 管理员预设的 OpenAI 兼容 API 根地址，例如 https://api.deepseek.com。 */
+  /** 管理员预设的 OpenAI 兼容接口完整地址，例如 https://api.deepseek.com/chat/completions。 */
   readonly baseUrl: string;
   readonly apiKey: string;
   readonly model: string;
@@ -85,7 +85,8 @@ const runtime = globalThis as unknown as TimerApi & {
 
 /**
  * 调用 OpenAI 兼容的 chat/completions，要求模型返回 JSON 对象。
- * baseUrl 由管理员预设解析后传入；本函数不做地址安全分类，宿主不得把用户输入直接接到这里。
+ * baseUrl 是管理员预设的完整接口地址，请求直接发往该地址；
+ * 本函数不做地址安全分类，宿主不得把用户输入直接接到这里。
  */
 export async function requestChatCompletion(request: ChatCompletionRequest): Promise<string> {
   const url = completionsUrl(request.baseUrl);
@@ -170,7 +171,7 @@ function completionsUrl(baseUrl: string): string {
   if (!/^https?:\/\/[^/]/i.test(trimmed)) {
     throw new ChatCompletionError('invalid-request', '模型地址必须是 http(s) 绝对地址');
   }
-  return `${trimmed.replace(/\/+$/, '')}/chat/completions`;
+  return trimmed;
 }
 
 function readContent(payload: unknown): string {

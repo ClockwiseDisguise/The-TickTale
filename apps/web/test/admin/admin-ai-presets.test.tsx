@@ -1,0 +1,279 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { AdminAiPresetDto } from '@ticktale/protocol';
+import { AdminPage } from '../../src/features/admin/AdminPage';
+import { profile } from '../fixtures/snapshots';
+
+const preset: AdminAiPresetDto = {
+  id: 'preset_one', name: '公共模型', baseUrl: 'https://api.example.com/v1', revision: 1,
+  createdAt: 1000, updatedAt: 1000, disabledAt: null,
+};
+
+beforeEach(() => {
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+async function open(fetcher: ReturnType<typeof vi.fn>) {
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={() => {}} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 预设' }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/admin/ai-presets', expect.anything()));
+}
+
+function fetcher(handlePresets: (path: string, init?: RequestInit) => Promise<Response>) {
+  return vi.fn(async (path: string, init?: RequestInit) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    if (path.startsWith('/api/admin/ai-presets')) return handlePresets(path, init);
+    throw new Error(`Unexpected request: ${path}`);
+  });
+}
+
+function fillForm(name: string, baseUrl: string) {
+  fireEvent.change(screen.getByLabelText(/^预设名称/), { target: { value: name } });
+  fireEvent.change(screen.getByLabelText(/^baseUrl/), { target: { value: baseUrl } });
+}
+
+it('lists preset addresses and statuses without loading rooms', async () => {
+  const request = fetcher(async () => Response.json({ presets: [
+    preset,
+    { ...preset, id: 'preset_disabled', name: '停用服务', disabledAt: 2000 },
+  ] }));
+  await open(request);
+  expect(await screen.findByText('公共模型')).toBeTruthy();
+  expect(screen.getAllByText('https://api.example.com/v1')).toHaveLength(2);
+  expect(screen.getByText('可用')).toBeTruthy();
+  expect(screen.getByText('已禁用')).toBeTruthy();
+  expect(request.mock.calls.some(([path]) => String(path).startsWith('/api/admin/rooms'))).toBe(false);
+});
+
+it('creates a preset with trimmed name and baseUrl then refreshes the list', async () => {
+  let rows: typeof preset[] = [];
+  const created = { ...preset, name: '新建服务', baseUrl: 'https://api.example.com/v1' };
+  const request = fetcher(async (_path, init) => {
+    if (init?.method === 'POST') {
+      rows = [created];
+      return Response.json({ preset: created }, { status: 201 });
+    }
+    return Response.json({ presets: rows });
+  });
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '新增预设' }));
+  expect(await screen.findByText('还没有 AI 预设')).toBeTruthy();
+  fillForm('  新建服务  ', '  https://api.example.com/v1/  ');
+  fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
+  await screen.findByText('https://api.example.com/v1');
+  expect(request).toHaveBeenCalledWith('/api/admin/ai-presets', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ name: '新建服务', baseUrl: 'https://api.example.com/v1/' }),
+  }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('status').textContent).toContain('已创建');
+});
+
+it('edits only name and baseUrl and warns about saved credential invalidation', async () => {
+  let rows = [preset];
+  const updated = { ...preset, name: '内网模型', baseUrl: 'http://127.0.0.1:11434/v1', revision: 2, updatedAt: 2000 };
+  const request = fetcher(async (_path, init) => {
+    if (init?.method === 'PATCH') {
+      rows = [updated];
+      return Response.json({ preset: updated });
+    }
+    return Response.json({ presets: rows });
+  });
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '编辑配置' }));
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByText(/已保存密钥将失效/)).toBeTruthy();
+  expect((within(dialog).getByLabelText(/^预设名称/) as HTMLInputElement).value).toBe('公共模型');
+  fillForm('内网模型', 'http://127.0.0.1:11434/v1');
+  fireEvent.click(within(dialog).getByRole('button', { name: '保存预设' }));
+  await screen.findByText('http://127.0.0.1:11434/v1');
+  expect(request).toHaveBeenCalledWith('/api/admin/ai-presets/preset_one', expect.objectContaining({
+    method: 'PATCH', body: JSON.stringify({ name: '内网模型', baseUrl: 'http://127.0.0.1:11434/v1' }),
+  }));
+  expect(screen.getByText('地址修订：v2')).toBeTruthy();
+});
+
+it('deletes a preset after confirmation and removes it from the list', async () => {
+  let rows = [preset];
+  const request = fetcher(async (_path, init) => {
+    if (init?.method === 'DELETE') {
+      rows = [];
+      return Response.json({ ok: true });
+    }
+    return Response.json({ presets: rows });
+  });
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '删除预设' }));
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByText(/引用它的账号配置将立即无法继续使用/)).toBeTruthy();
+  expect(within(dialog).getByText(/彻底删除/)).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: '确认删除' }));
+  expect(await screen.findByText('还没有 AI 预设')).toBeTruthy();
+  expect(request).toHaveBeenCalledWith('/api/admin/ai-presets/preset_one', expect.objectContaining({ method: 'DELETE' }));
+  expect(screen.getByRole('status').textContent).toContain('已删除');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByRole('button', { name: '编辑配置' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '禁用预设' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '启用预设' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '删除预设' })).toBeNull();
+});
+
+it('disables a preset after confirmation and offers to re-enable it', async () => {
+  let rows = [preset];
+  const request = fetcher(async (path, init) => {
+    if (init?.method === 'POST' && String(path).endsWith('/disable')) {
+      rows = [{ ...preset, disabledAt: 2000, updatedAt: 2000 }];
+      return Response.json({ preset: rows[0] });
+    }
+    return Response.json({ presets: rows });
+  });
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '禁用预设' }));
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByText(/已保存的密钥不会丢失/)).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: '确认禁用' }));
+  expect(await screen.findByText('已禁用')).toBeTruthy();
+  expect(request).toHaveBeenCalledWith('/api/admin/ai-presets/preset_one/disable', expect.objectContaining({ method: 'POST' }));
+  expect(screen.getByRole('status').textContent).toContain('已禁用');
+  expect(screen.getByRole('button', { name: '启用预设' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '删除预设' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '禁用预设' })).toBeNull();
+});
+
+it('re-enables a disabled preset and restores it to the available list', async () => {
+  let rows: AdminAiPresetDto[] = [{ ...preset, disabledAt: 2000, updatedAt: 2000 }];
+  const request = fetcher(async (path, init) => {
+    if (init?.method === 'POST' && String(path).endsWith('/enable')) {
+      rows = [preset];
+      return Response.json({ preset });
+    }
+    return Response.json({ presets: rows });
+  });
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '启用预设' }));
+  expect(await screen.findByText('可用')).toBeTruthy();
+  expect(request).toHaveBeenCalledWith('/api/admin/ai-presets/preset_one/enable', expect.objectContaining({ method: 'POST' }));
+  expect(screen.getByRole('status').textContent).toContain('已启用');
+  expect(screen.getByRole('button', { name: '禁用预设' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '启用预设' })).toBeNull();
+});
+
+it('keeps the confirmation open when the preset no longer exists', async () => {
+  const request = fetcher(async (_path, init) => init?.method === 'DELETE'
+    ? Response.json({ error: { code: 'ai-preset-not-found', message: 'not found' } }, { status: 404 })
+    : Response.json({ presets: [preset] }));
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '删除预设' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认删除' }));
+  expect(await screen.findByText('该预设已不存在，请关闭弹窗并刷新列表。')).toBeTruthy();
+  expect(screen.getByRole('dialog')).toBeTruthy();
+});
+
+it('clears a stale action error when the editor reopens', async () => {
+  const request = fetcher(async (_path, init) => init?.method === 'DELETE'
+    ? Response.json({ error: { code: 'ai-preset-not-found', message: 'not found' } }, { status: 404 })
+    : Response.json({ presets: [preset] }));
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '删除预设' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认删除' }));
+  await screen.findByText('该预设已不存在，请关闭弹窗并刷新列表。');
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '取消' }));
+  expect(screen.getByText('该预设已不存在，请关闭弹窗并刷新列表。')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '新增预设' }));
+  expect(screen.queryByText('该预设已不存在，请关闭弹窗并刷新列表。')).toBeNull();
+});
+
+it('clears a stale action error after the list is refreshed', async () => {
+  const request = fetcher(async (_path, init) => init?.method === 'DELETE'
+    ? Response.json({ error: { code: 'ai-preset-not-found', message: 'not found' } }, { status: 404 })
+    : Response.json({ presets: [preset] }));
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '删除预设' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认删除' }));
+  await screen.findByText('该预设已不存在，请关闭弹窗并刷新列表。');
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '取消' }));
+  expect(screen.getByText('该预设已不存在，请关闭弹窗并刷新列表。')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: '刷新列表' }));
+  await waitFor(() => expect(screen.queryByText('该预设已不存在，请关闭弹窗并刷新列表。')).toBeNull());
+  await waitFor(() => expect(request.mock.calls.filter(([path]) => path === '/api/admin/ai-presets')).toHaveLength(2));
+});
+
+it('rejects malformed baseUrl values before sending a write request', async () => {
+  const request = fetcher(async () => Response.json({ presets: [] }));
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '新增预设' }));
+  fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
+  expect(await screen.findByText('请输入预设名称')).toBeTruthy();
+  expect(screen.getByText('请输入 baseUrl')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/^预设名称/), { target: { value: '测试服务' } });
+  for (const [value, message] of [
+    ['not-a-url', '请输入有效的 HTTP(S) 绝对地址'],
+    ['ftp://example.com/v1', 'baseUrl 仅支持 HTTP(S) 地址'],
+    ['https://user:secret@example.com/v1', 'baseUrl 不能包含凭据、查询参数或片段'],
+    ['https://example.com/v1?key=secret', 'baseUrl 不能包含凭据、查询参数或片段'],
+    ['https://example.com/v1#fragment', 'baseUrl 不能包含凭据、查询参数或片段'],
+  ] as const) {
+    fireEvent.change(screen.getByLabelText(/^baseUrl/), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
+    expect(await screen.findByText(message)).toBeTruthy();
+  }
+  expect(request.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+});
+
+it('keeps the editor intact after a server validation failure and allows retry', async () => {
+  let fail = true;
+  const request = fetcher(async (_path, init) => {
+    if (init?.method === 'POST') {
+      if (fail) return Response.json({ error: { code: 'invalid-ai-preset', message: 'invalid' } }, { status: 400 });
+      return Response.json({ preset }, { status: 201 });
+    }
+    return Response.json({ presets: fail ? [] : [preset] });
+  });
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '新增预设' }));
+  fillForm('公共模型', 'http://192.0.2.1/v1');
+  fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
+  expect(await screen.findByText(/公网服务须使用 HTTPS/)).toBeTruthy();
+  expect((screen.getByLabelText(/^baseUrl/) as HTMLInputElement).value).toBe('http://192.0.2.1/v1');
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  fail = false;
+  fireEvent.change(screen.getByLabelText(/^baseUrl/), { target: { value: 'https://api.example.com/v1' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
+  await screen.findByText('地址修订：v1');
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('retries a failed list load', async () => {
+  let fail = true;
+  const request = fetcher(async () => {
+    if (fail) return Response.json({}, { status: 503 });
+    return Response.json({ presets: [preset] });
+  });
+  await open(request);
+  await screen.findByRole('button', { name: '重新加载' });
+  fail = false;
+  fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
+  expect(await screen.findByText('公共模型')).toBeTruthy();
+});
+
+it('prevents duplicate writes while saving', async () => {
+  let release!: () => void;
+  const pending = new Promise<Response>(resolve => { release = () => resolve(Response.json({ preset }, { status: 201 })); });
+  const request = fetcher(async (_path, init) => {
+    if (init?.method === 'POST') return pending;
+    return Response.json({ presets: [preset] });
+  });
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '新增预设' }));
+  fillForm('公共模型', 'https://api.example.com/v1');
+  const save = screen.getByRole('button', { name: '保存预设' });
+  fireEvent.click(save);
+  fireEvent.click(save);
+  expect(request.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
+  await act(async () => { release(); });
+  await screen.findByText('地址修订：v1');
+});
