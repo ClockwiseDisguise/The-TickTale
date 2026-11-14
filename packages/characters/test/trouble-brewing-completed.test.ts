@@ -1,5 +1,5 @@
 import { fixtureJournal } from './effect-fixture.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createGameEngine, type ChooseRoleQuestion, type DeathEvent, type DeathIntent, type GameId, type GameInformation, type NightContext, type PlayerRef, type PluginContext, type PublicClaimEvent, type RandomSource, type RegisterPlayerQuestion, type RoleId, type StartGameRequest, type StorytellerQuestion, type Team, } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
 import { fixtureAbility, fixturePlayer, memorySnapshot, memoryUpdate } from './effect-fixture.js';
@@ -218,6 +218,23 @@ describe('镇长', () => {
       reason: 'mayor-three-alive',
     });
   });
+  it('只有满足获胜条件才发起审核，确认前不返回胜利判定', async () => {
+    let approve!: () => void;
+    const decide = vi.fn(() => new Promise<{ confirmed: true }>(resolve => { approve = () => resolve({ confirmed: true }); }));
+    const ctx = { ...base('mayor'), storyteller: { decide } } as unknown as PluginContext;
+    let settled = false;
+    const result = mayor.hooks.winCondition!(ctx, winEvent);
+    void Promise.resolve(result).then(() => { settled = true; });
+    expect(decide).toHaveBeenCalledWith(expect.objectContaining({ form: { type: 'confirmation' }, reference: expect.objectContaining({ action: 'mayor-victory', winner: 'good' }) }));
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    approve();
+    await expect(result).resolves.toEqual({ winner: 'good', reason: 'mayor-three-alive' });
+    const inactive = base('mayor', { players: [ref(1), ref(2), ref(3), ref(4)] });
+    const quiet = vi.spyOn(inactive.storyteller, 'decide');
+    expect(await mayor.hooks.winCondition!(inactive, winEvent)).toBeNull();
+    expect(quiet).not.toHaveBeenCalled();
+  });
   it('旅行者不占人头：三名非旅行者存活即可获胜', async () => {
     const ctx = {
       ...base('mayor', {
@@ -251,11 +268,13 @@ describe('镇长', () => {
       alive: false,
       players: [ref(1, false), ref(2), ref(3), ref(4)],
     });
+    const quiet = [executed, atDeath, dead].map(ctx => vi.spyOn(ctx.storyteller, 'decide'));
     expect(await mayor.hooks.winCondition!(executed, winEvent)).toBeNull();
     expect(await mayor.hooks.winCondition!(atDeath, {
       trigger: 'death', current: null
     })).toBeNull();
     expect(await mayor.hooks.winCondition!(dead, winEvent)).toBeNull();
+    for (const decide of quiet) expect(decide).not.toHaveBeenCalled();
   });
   it('夜间将死时让说书人挑替死者，死亡仍归因于原来源', async () => {
     const kills: {

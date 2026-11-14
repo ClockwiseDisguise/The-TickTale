@@ -1,78 +1,82 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import * as network from '../../src/features/game/adapter/createRemoteAdapter';
-import { hostSnapshot, playerSnapshot, snapshotStore } from '../fixtures/snapshots';
+import { hostSnapshot, snapshotStore } from '../fixtures/snapshots';
 import type { RoomEntry } from '../../src/shared/types';
 
 const room: RoomEntry = { id: 'dawn-notice', title: '黎明公告', viewer: 'storyteller', mode: 'created', profile: { id: 'dawn-host', username: 'host', displayName: '说书人', email: '', createdAt: 1 } };
+const dawn = () => hostSnapshot({ phase: 'day', dawn: { day: 1, deathIds: [] } });
 beforeEach(() => {
-  sessionStorage.clear();
+  sessionStorage.clear(); vi.useFakeTimers();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-function open() { vi.spyOn(network,'createRemoteAdapter').mockReturnValue(snapshotStore(hostSnapshot({phase:'day',eventNotice:'昨夜，无人死亡。'})).adapter); return render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />); }
-function notice() { return within(screen.getByRole('region', { name: '对局静态展示' })).getByRole('status', { name: '黎明公告' }); }
-
-it.each([46, 120])('fits the dawn mask to a %i px title without the old minimum height', async height => {
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function(this: HTMLElement) {
-    return { top: 0, bottom: this.classList.contains('table-status') ? height : 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON() {} };
-  });
-  open();
-  await waitFor(() => expect(notice().style.height).toBe(`${height + 2}px`));
-  expect(notice().classList.contains('selection-banner--compact')).toBe(true);
-});
-
-it('shows dawn results inside the table overlay with a right-side acknowledgement', async () => {
-  open();
-  const banner = notice();
-  expect(banner.textContent).toContain('昨夜，无人死亡。');
-  expect(within(banner).queryByRole('button', { name: '取消' })).toBeNull();
-  fireEvent.click(within(banner).getByRole('button', { name: '知道了' }));
-  expect(screen.queryByRole('status', { name: '黎明公告' })).toBeNull();
-  await waitFor(() => expect(banner.isConnected).toBe(false));
-});
-
-it('keeps an unacknowledged dawn notice when switching static tabs', () => {
-  open();
-  fireEvent.click(screen.getByRole('tab', { name: '剧本信息' }));
-  expect(notice().textContent).toContain('昨夜，无人死亡。');
-  expect(within(notice()).queryByRole('button', { name: '确定' })).toBeNull();
-  fireEvent.click(within(notice()).getByRole('button', { name: '知道了' }));
-  fireEvent.click(screen.getByRole('tab', { name: '对局状态' }));
-  expect(screen.queryByRole('status', { name: '黎明公告' })).toBeNull();
-});
-
-it('announces another peaceful dawn even when its text matches the acknowledged night', async () => {
-  const store = snapshotStore(hostSnapshot({phase:'day',eventNotice:'昨夜，无人死亡。'}));
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+function open(snapshot = dawn(), active = true) {
+  const store = snapshotStore(snapshot);
   vi.spyOn(network, 'createRemoteAdapter').mockReturnValue(store.adapter);
-  render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
-  fireEvent.click(within(notice()).getByRole('button', { name: '知道了' }));
-  await waitFor(() => expect(screen.queryByRole('status', { name: '黎明公告' })).toBeNull());
-  act(() => { store.replace(hostSnapshot({phase:'day',round:2,eventNotice:'昨夜，无人死亡。'}));
-  });
-  expect(notice().textContent).toContain('昨夜，无人死亡。');
+  const props = { room, active, onLeave() {}, onProfile() {} };
+  return { store, props, view: render(<GameRoom {...props} />) };
+}
+const settleSky = () => act(() => { vi.advanceTimersByTime(800); });
+it('waits until the day transition ends, then shows the no-death dialog with confirm and close', () => {
+  open();
+  act(() => { vi.advanceTimersByTime(799); });
+  expect(screen.queryByRole('dialog', { name: '天亮了' })).toBeNull();
+  act(() => { vi.advanceTimersByTime(1); });
+  const dialog = screen.getByRole('dialog', { name: '天亮了' });
+  expect(within(dialog).getByText('昨夜无人死亡')).toBeTruthy();
+  expect(within(dialog).getByRole('button', { name: '关闭弹窗' })).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: '确认' }));
+  expect(screen.queryByRole('dialog', { name: '天亮了' })).toBeNull();
 });
-
-it('keeps the dawn notice pending while a real nomination selection takes precedence',async()=>{
- const store=snapshotStore(playerSnapshot({phase:'day',dayStage:'nominations',eventNotice:'昨夜，无人死亡。'}));vi.spyOn(network,'createRemoteAdapter').mockReturnValue(store.adapter);
- render(<GameRoom room={{...room,viewer:'player'}} onLeave={()=>{}} onProfile={()=>{}}/>);
- expect(notice()).toBeTruthy();
- fireEvent.click(screen.getByRole('tab',{name:'提名投票'}));
- const votePanel = within(screen.getByRole('tabpanel',{name:'提名投票'}));
- fireEvent.click(votePanel.getByRole('button',{name:'选择要提名的玩家'}));
- expect(screen.queryByRole('status',{name:'黎明公告'})).toBeNull();
- fireEvent.click(screen.getByRole('button',{name:/^2号，/}));
- expect(votePanel.getByRole('button',{name:'选择要提名的玩家'}).textContent).toContain('2号 · 玩家2');
- fireEvent.click(screen.getByRole('button',{name:'取消'}));
- await waitFor(()=>expect(notice()).toBeTruthy());
- expect(store.commands.filter(c=>c.type!=='tick')).toEqual([]);
- fireEvent.click(votePanel.getByRole('button',{name:'选择要提名的玩家'}));
- fireEvent.click(screen.getByRole('button',{name:/^2号，/}));
- expect(store.commands.filter(c=>c.type!=='tick')).toEqual([]);
- fireEvent.click(votePanel.getByRole('button',{name:'发起提名'}));
- expect(store.commands.filter(c=>c.type!=='tick')).toEqual([{type:'nominate',id:'s2'}]);
+it('shows only announced dead players as circular portraits without revealing roles', () => {
+  const snapshot = dawn(); snapshot.dawn!.deathIds = ['s2'];
+  snapshot.seats[1]!.alive = false; snapshot.seats[1]!.revealedRole = 'Imp';
+  open(snapshot); settleSky();
+  const dialog = screen.getByRole('dialog', { name: '天亮了' });
+  expect(within(dialog).getByText('昨夜死亡的玩家是')).toBeTruthy();
+  expect(within(dialog).getByText('2号 · 玩家2')).toBeTruthy();
+  expect(dialog.querySelectorAll('.information-token')).toHaveLength(1);
+  expect(dialog.querySelector('.role-icon')).toBeNull();
+  expect(dialog.textContent).not.toContain('小恶魔');
+});
+it('remembers closing the announcement and shows the next day even when nobody dies again', () => {
+  const game = open(); settleSky();
+  fireEvent.click(within(screen.getByRole('dialog', { name: '天亮了' })).getByRole('button', { name: '关闭弹窗' }));
+  game.view.unmount();
+  open(); settleSky();
+  expect(screen.queryByRole('dialog', { name: '天亮了' })).toBeNull();
+  cleanup();
+  open(hostSnapshot({ phase: 'day', round: 2, dawn: { day: 2, deathIds: [] } })); settleSky();
+  expect(screen.getByRole('dialog', { name: '天亮了' })).toBeTruthy();
+});
+it('does not open an announcement for an inactive simulation identity', () => {
+  const game = open(dawn(), false); settleSky();
+  expect(screen.queryByRole('dialog', { name: '天亮了' })).toBeNull();
+  game.view.rerender(<GameRoom {...game.props} active />); settleSky();
+  expect(screen.getByRole('dialog', { name: '天亮了' })).toBeTruthy();
+});
+it('waits for another dialog to close before presenting the dawn announcement', async () => {
+  const other = document.createElement('dialog'); other.open = true; document.body.append(other);
+  open(); settleSky();
+  expect(screen.queryByRole('dialog', { name: '天亮了' })).toBeNull();
+  await act(async () => { other.remove(); await Promise.resolve(); });
+  expect(screen.getByRole('dialog', { name: '天亮了' })).toBeTruthy();
+});
+it('ignores a previous day announcement while it is night', () => {
+  open(hostSnapshot({ phase: 'night', round: 2, dawn: { day: 1, deathIds: ['s2'] } })); settleSky();
+  expect(screen.queryByRole('dialog', { name: '天亮了' })).toBeNull();
+});
+it('respects reduced motion and presents the announcement without the sky animation delay', () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('prefers-reduced-motion'), addEventListener() {}, removeEventListener() {} }));
+  open();
+  act(() => { vi.advanceTimersByTime(0); });
+  expect(screen.getByRole('dialog', { name: '天亮了' })).toBeTruthy();
 });

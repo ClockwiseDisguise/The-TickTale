@@ -1,7 +1,7 @@
 import type { DeathIntent, ExecutionEvent, GameVerdict, Phase, PluginContext, WinCheckEvent, } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { countLivingPlayers } from '../ability/living-players.js';
-import { impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 interface MayorRecord {
   readonly executedToday: boolean;
 }
@@ -67,6 +67,7 @@ async function redirectDeath(ctx: PluginContext, intent: DeathIntent, phase: Pha
 /**
 * 触发时机是黄昏：白天已经收尾，存活人数与"今天有没有处决"都尘埃落定。
 * 死者不满足"你的阵营获胜"的前提，能力已随死亡失效，直接不表态。
+* 条件满足后先请求说书人确认，再返回胜利判词。
 */
 async function mayorWin(ctx: PluginContext, event: WinCheckEvent): Promise<GameVerdict | null> {
   if (event.trigger !== 'dusk' || !ctx.self.alive || impaired(ctx))
@@ -76,6 +77,7 @@ async function mayorWin(ctx: PluginContext, event: WinCheckEvent): Promise<GameV
   // 旅行者不占人头：官方只数非旅行者。
   if (countLivingPlayers(ctx) !== 3)
     return null;
+  await confirmAction(ctx, { action: 'mayor-victory', targets: [ctx.self.seat], winner: ctx.self.alignment }, '镇长获胜条件已触发，请确认宣布游戏胜利');
   return {
     winner: ctx.self.alignment, reason: 'mayor-three-alive'
   };

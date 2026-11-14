@@ -1,5 +1,5 @@
 import { PROTOCOL_VERSION, serverMessageSchema } from '@ticktale/protocol';
-import type { ClientRequest, RemovalReason, SnapshotDto } from '@ticktale/protocol';
+import type { ChatMessagePayloadDto, ClientRequest, RemovalReason, SnapshotDto } from '@ticktale/protocol';
 
 export class HttpFailure extends Error {
   constructor(message: string, readonly status: number, readonly code?: string, readonly retryAfterMs?: number) { super(message); }
@@ -51,7 +51,8 @@ export class Connection {
   constructor(private readonly roomId: string, private readonly onSnapshot: (snapshot: SnapshotDto) => void,
     private readonly onStatus: (status: 'connecting' | 'connected' | 'disconnected') => void,
     private readonly onError: (message: string) => void,
-    private readonly onRemoved?: (reason: RemovalReason) => void) { this.connect(); }
+    private readonly onRemoved?: (reason: RemovalReason) => void,
+    private readonly onChat?: (message: ChatMessagePayloadDto) => void) { this.connect(); }
 
   private connect() {
     if (this.disposed) return;
@@ -101,6 +102,7 @@ export class Connection {
         }
         if (message.type === 'room.removed') { this.onRemoved?.(message.reason); this.dispose(); return; }
         socket.send(JSON.stringify({ version: PROTOCOL_VERSION, kind: 'ack', roomId: this.roomId, sequence: message.sequence }));
+        if (message.type === 'chat.message') { this.onChat?.(message.payload); return; }
         if (message.type === 'session.updated' && message.sequence > this.sequence) {
           this.sequence = message.sequence; this.onSnapshot(message.payload);
         }

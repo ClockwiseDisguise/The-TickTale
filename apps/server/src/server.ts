@@ -29,8 +29,9 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   try {
     runtime = createApplication(container, config.cookieName, { ...options, logger });
     singlePlayer = createSinglePlayerService({
+      now: options.now ?? Date.now,
       createRuntime: now => createApplication(container, config.cookieName, {
-        ...options, logger, now, manualClock: true, recordGame: false,
+        ...options, logger, now, manualClock: false, recordGame: false,
       }),
     });
     const handler = createHttpHandler({ ...config, ...container, application: runtime.application,

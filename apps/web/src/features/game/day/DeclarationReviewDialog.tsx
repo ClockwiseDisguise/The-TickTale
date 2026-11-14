@@ -3,6 +3,7 @@ import { Modal } from '../../../shared/ui/Modal';
 import { isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import { CharacterToken } from '../selection/SelectionTokens';
+import { declarationOwner } from './useDeclarationReview';
 import './public-declaration.css';
 
 type Props = {
@@ -34,7 +35,7 @@ export function DeclarationReviewDialog({ snapshot, review, outcome, send, error
         <button type="button" className="button button--primary" disabled={blocked} onClick={() => answer(true)}>允许</button></> : undefined}>
     <div className="public-declaration">
       {review && <div className="public-declaration__summary">
-        <p><strong>{seatName(review.actor)}</strong> 提交了公开声明。</p>
+        <p><strong>{declarationOwner(snapshot, review.actor) ? '你' : seatName(review.actor)}</strong>提交了公开声明。</p>
         {claim?.type === 'slayer' ? <><div className="public-declaration__role"><CharacterToken roleId="Slayer" /><strong>猎手</strong></div><p>声明对 <strong>{seatName(claim.target)}</strong> 使用猎手能力。</p></>
           : claim?.type === 'statement' ? <p className="game-callout public-declaration__text">{claim.text}</p>
           : claim?.type === 'roleGuess' ? <div>{claim.guesses.map((guess, index) => <p key={index}>{seatName(Number(guess.target))}：{snapshot.roles.find(role => role.id === guess.role)?.name ?? guess.role}</p>)}</div>
@@ -43,7 +44,6 @@ export function DeclarationReviewDialog({ snapshot, review, outcome, send, error
       <p role="status" className={outcome ? 'game-callout' : 'muted'}>{outcome
         ? outcome.allowed ? '本次声明已获说书人允许，已向全体公开。' : '本次声明已被说书人拦截，不会向其他玩家公开。'
         : host ? submitted ? '审核已发送，等待服务器确认。' : '允许后才会向全体公开。' : '正在等待说书人审核，审核通过后才会向全体公开。'}</p>
-      <p className="muted">每日仅可提交一次公开声明；提交即消耗今日机会，拦截后也不返还。</p>
       {!host && review && onAdjudicate && <button type="button" className="button button--secondary" onClick={onAdjudicate}>前往说书人审核</button>}
       {snapshot.network.connection !== 'connected' && <p role="status">连接中断，正在重连。恢复后同步审核结果。</p>}
       {(error || snapshot.network.error) && <p role="alert">{error || snapshot.network.error}</p>}

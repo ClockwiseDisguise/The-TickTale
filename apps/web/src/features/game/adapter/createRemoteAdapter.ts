@@ -1,7 +1,8 @@
 import type { GameActionDto, DecisionDto, JournalPageDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
 import { createPreparationDraft } from '../preparation/draft';
 import { clearPreparationCache, readPreparationCache, writePreparationCache } from '../preparation/cache';
-import { TIME_FIELDS } from '@ticktale/protocol';
+import { TIME_FIELDS, chatViewSchema, type ChatMessagePayloadDto } from '@ticktale/protocol';
+import type { RoomChat } from '../chat/transport';
 import type { RoomEntry } from '../../../shared/types';
 import { Connection, type Request } from '../../../shared/network';
 import { SCRIPTS } from '../../../shared/roles/catalog';
@@ -34,6 +35,26 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   let connection: RemoteConnection | undefined;
   const submitted = new Set<string>();
   const listeners = new Set<() => void>();
+  const chatListeners = new Set<(event: ChatMessagePayloadDto) => void>();
+  const channelFor = (peer: string | null) => peer === null
+    ? { channel: 'public' as const } : { channel: 'direct' as const, peerAccountId: peer };
+  const chat: RoomChat = {
+    async history(peer, afterOffset) {
+      requireConnected();
+      return chatViewSchema.parse(await connection!.request({
+        type: 'chat.history', payload: { roomId: room.id, ...channelFor(peer), afterOffset },
+      }));
+    },
+    async send(peer, body) {
+      requireConnected();
+      if (!latest?.game) throw new Error('对局尚未开始');
+      await connection!.request({ type: 'chat.send', payload: { roomId: room.id, ...channelFor(peer), body } });
+    },
+    subscribe(listener) {
+      chatListeners.add(listener);
+      return () => { chatListeners.delete(listener); };
+    },
+  };
   const drafts: DecisionDrafts = { information: {}, bluffs: {}, notices: {} };
   const journal = createJournalSync(
     room.profile.id,
@@ -278,6 +299,8 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       if (latest) clearPreparationCache(latest, room.profile.id);
       dispose();
       onRemoved(reason);
+    }, event => {
+      if (!disposed && latest?.game?.id === event.gameId) chatListeners.forEach(listener => listener(event));
     });
   }
 
@@ -288,10 +311,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     clearGrimoire();
     snapshot = { ...snapshot, grimoire: undefined, grimoireCompleted: undefined, journal: [], nightInformation: [] };
     connection?.dispose();
+    chatListeners.clear();
     listeners.clear();
   }
 
   return {
+    chat,
     getSnapshot: () => snapshot,
     dispatch,
     subscribe(listener) {

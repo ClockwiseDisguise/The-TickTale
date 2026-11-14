@@ -12,7 +12,7 @@ root.innerHTML = `<button type="button" class="lab-backdrop" aria-label="关闭�
   <nav class="lab-actors" aria-label="切换说书人和玩家"></nav>
   <footer><div class="lab-occupancy"></div><p>增加座位后自动入座。<br>技能、确认与投票由你操作。</p><span class="lab-isolation">独立账号 · 独立数据库</span></footer>
 </aside><main class="lab-main">
-  <div class="lab-toolbar"><div class="lab-toolbar-identity"><button type="button" class="lab-sidebar-toggle" aria-label="打开侧边控制栏" aria-controls="lab-sidebar" aria-expanded="false"><span aria-hidden="true"></span><span aria-hidden="true"></span></button><span class="lab-current">说书人</span><span class="lab-room">房间 ${roomId}</span></div><div class="lab-tools"><button type="button" class="lab-refresh">刷新当前客户端</button><a class="lab-open" target="_blank" rel="noopener">单独打开 ↗</a></div></div>
+  <div class="lab-toolbar"><div class="lab-toolbar-identity"><span class="lab-current">说书人</span><span class="lab-room">房间 ${roomId}</span></div><div class="lab-tools"><button type="button" class="lab-refresh">刷新当前客户端</button><a class="lab-open" target="_blank" rel="noopener">单独打开 ↗</a></div></div>
   <p class="lab-error" role="alert" hidden></p>
   <div class="lab-frames"><p class="lab-placeholder">正在载入原房间界面…</p></div>
 </main>`;
@@ -23,22 +23,30 @@ const currentLabel = root.querySelector<HTMLElement>('.lab-current')!;
 const external = root.querySelector<HTMLAnchorElement>('.lab-open')!;
 const sidebar = root.querySelector<HTMLElement>('.lab-sidebar')!;
 const main = root.querySelector<HTMLElement>('.lab-main')!;
-const sidebarToggle = root.querySelector<HTMLButtonElement>('.lab-sidebar-toggle')!;
 const sidebarClose = root.querySelector<HTMLButtonElement>('.lab-sidebar-close')!;
 const backdrop = root.querySelector<HTMLButtonElement>('.lab-backdrop')!;
-const mobile = window.matchMedia('(max-width: 760px)');
+const mobile = window.matchMedia('(max-width: 900px)');
 const clients = new Map<string, HTMLIFrameElement>();
 let active = hostId;
 let latest: SnapshotDto | undefined;
+function publishControls(focus = false) {
+  const frame = clients.get(active);
+  if (frame) frame.contentWindow?.postMessage({ type: 'ticktale-lab:state', compact: mobile.matches, expanded: root.dataset.sidebarOpen === 'true', focus }, new URL(frame.src).origin);
+}
+window.addEventListener('message', event => {
+  const frame = clients.get(active);
+  if (!frame || event.source !== frame.contentWindow || event.origin !== new URL(frame.src).origin) return;
+  if (event.data?.type === 'ticktale-lab:ready') publishControls();
+  if (event.data?.type === 'ticktale-lab:open-sidebar') setSidebarOpen(true);
+});
 function setSidebarOpen(open: boolean) {
   const wasOpen = root.dataset.sidebarOpen === 'true';
   const expanded = mobile.matches && open;
   root.dataset.sidebarOpen = String(expanded);
-  sidebarToggle.setAttribute('aria-expanded', String(expanded));
-  sidebarToggle.setAttribute('aria-label', expanded ? '关闭侧边控制栏' : '打开侧边控制栏');
   sidebar.inert = mobile.matches && !expanded;
   main.inert = expanded;
   backdrop.hidden = !expanded;
+  publishControls(wasOpen && !expanded);
   if (expanded) {
     sidebar.setAttribute('role', 'dialog');
     sidebar.setAttribute('aria-modal', 'true');
@@ -47,12 +55,11 @@ function setSidebarOpen(open: boolean) {
     sidebar.removeAttribute('role');
     sidebar.removeAttribute('aria-modal');
     if (wasOpen) {
-      const target = mobile.matches ? sidebarToggle : nav.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+      const target = mobile.matches ? null : nav.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
       target?.focus({ preventScroll: true });
     }
   }
 }
-sidebarToggle.onclick = () => setSidebarOpen(root.dataset.sidebarOpen !== 'true');
 sidebarClose.onclick = backdrop.onclick = () => setSidebarOpen(false);
 mobile.addEventListener('change', () => setSidebarOpen(false));
 sidebar.addEventListener('keydown', event => {
@@ -85,6 +92,7 @@ function select(id: string) {
   const member = latest?.room.members.find(member => member.accountId === active);
   currentLabel.textContent = member?.displayName ?? '说书人';
   external.href = actorUrl(active);
+  publishControls();
 }
 function update(snapshot: SnapshotDto) {
   latest = snapshot;
@@ -103,6 +111,7 @@ function update(snapshot: SnapshotDto) {
     frame.title = `${member.displayName}的原房间界面`;
     frame.dataset.actorId = member.accountId;
     frame.src = actorUrl(member.accountId);
+    frame.onload = () => { if (member.accountId === active) publishControls(); };
     frame.hidden = member.accountId !== active;
     clients.set(member.accountId, frame); frames.append(frame);
   }

@@ -158,7 +158,25 @@ it.each([
 });
 it('does not present the generic preview remaining field as a Virgin ability for another actual role',()=>{
  open({type:'confirmation',reference:{action:'accept-nomination',targets:[1,2],nomineeRole:'drunk',remaining:1,alive:true,drunk:true,poisoned:false}});
- expect(screen.getByText(/被提名者真实角色/).textContent).not.toContain('真实剩余次数');
+ expect(screen.queryByText(/被提名者真实角色/)).toBeNull();
+ expect(screen.queryByText(/真实剩余次数/)).toBeNull();
+});
+
+it.each([
+ { title: '猎手公开声明', reference: { ability: 'slayer', role: 'mayor', alive: false, remaining: 0, target: 2 } },
+ { title: '受理提名', reference: { action: 'accept-nomination', nomineeRole: 'mayor', alive: true, targets: [1, 2] } },
+] as { title: string; reference: NonNullable<DecisionDto['reference']> }[])('keeps unrelated Mayor details out of $title', ({ title, reference }) => {
+ const item = targetAction('Mayor');
+ item.decision = { ...item.decision!, kind: 'storyteller', ownerSeat: undefined, roleId: 'mayor', type: 'confirmation', reference };
+ const { container } = render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={() => {}} send={() => true} now={0} />);
+ expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+ expect(container.textContent).not.toMatch(/镇长|mayor|Mayor/);
+});
+
+it('confirms and announces a triggered Mayor victory', () => {
+ const { send, item } = open({ type: 'confirmation', reference: { action: 'mayor-victory', winner: 'good', targets: [1] } });
+ fireEvent.click(screen.getByRole('button', { name: '确认并宣布游戏胜利' }));
+ expect(send).toHaveBeenCalledWith({ type: 'answer', actionId: item.id, answer: { confirmed: true } });
 });
 
 it('impaired role information edits only the role while retaining the fixed queried player',()=>{

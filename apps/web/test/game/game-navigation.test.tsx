@@ -123,35 +123,32 @@ it('places display settings after the room status and retains the avatar choice 
   expect(screen.getByRole('button', { name: /^1号，/ }).querySelector('.seat-avatar-default')).not.toBeNull();
 });
 
-it('replaces or removes a single role draft and presets only the right-panel submission', async () => {
+it('presets a role on selection and immediately returns to the seat view', async () => {
   const store=snapshotStore(hostSnapshot({phase:'setup',secretSeats:[]}));vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
   render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
   const seat = screen.getByRole('button', { name: '1号，玩家1' });
   seat.focus();
   fireEvent.click(seat);
   expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
-  const librarian = screen.getByRole('button', { name: /^图书管理员：/ });
-  const washerwoman = screen.getByRole('button', { name: /^洗衣妇：/ });
-  fireEvent.click(washerwoman);
-  fireEvent.click(librarian);
-  const review = screen.getByRole('region', { name: '角色与对局操作' });
-  expect(review.textContent).toContain('图书管理员');
-  fireEvent.click(librarian);
-  const clearedSubmit = within(review).queryByRole<HTMLButtonElement>('button', { name: '提交' });
-  expect(clearedSubmit === null || clearedSubmit.disabled).toBe(true);
-  fireEvent.click(washerwoman);
-  fireEvent.click(librarian);
-  expect(store.commands).toEqual([]);
-  expect(screen.queryByRole('button', { name: '确定' })).toBeNull();
-  expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
-  expect(review.textContent).toContain('图书管理员');
-  fireEvent.click(within(review).getByRole('button', { name: '提交' }));
+  fireEvent.click(screen.getByRole('button', { name: /^图书管理员：/ }));
   expect(store.commands).toEqual([{type:'preset',id:'s1',text:'Librarian'}]);
   expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.queryByRole('region', { name: '待提交的选择' })).toBeNull();
   expect(screen.getByRole('button',{name:'1号，玩家1'})).toBeTruthy();
   act(()=>store.replace(hostSnapshot({phase:'setup',secretSeats:[{id:'s1',trueRole:'Librarian',perceivedRole:'Librarian',trueFaction:'good',drunk:false,poisoned:false}]})));
   expect(screen.getByRole('button',{name:'1号，玩家1，图书管理员'})).toBeTruthy();
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: '对局静态展示' })));
+});
+
+it('returns immediately when choosing the existing preset again', () => {
+  const snapshot=hostSnapshot({phase:'setup'});
+  snapshot.secretSeats[0]!.presetRole='Librarian';
+  const store=snapshotStore(snapshot);vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
+  render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
+  fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^图书管理员：/ }));
+  expect(store.commands).toEqual([{type:'preset',id:'s1',text:'Librarian'}]);
+  expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
 });
 
 it('keeps selecting targets in the locked tab until the action panel submits and restores the tab', async () => {
@@ -201,7 +198,6 @@ it.each(['players', 'roles'] as const)('fits the title mask and animates it out 
     expect(screen.getByRole('button', { name: '选择 2 名玩家' }).textContent).toContain('1号 · 玩家1');
   } else {
     fireEvent.click(screen.getByRole('button', { name: '1号，玩家1' }));
-    fireEvent.click(screen.getByRole('button', { name: /^图书管理员：/ }));
   }
   const prompt = screen.getByRole('button', { name: '取消' }).closest<HTMLElement>('.selection-banner')!;
   expect(prompt.classList.contains('selection-banner--inline')).toBe(false);

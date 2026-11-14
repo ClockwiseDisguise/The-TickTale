@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { ChatEntryDto, ChatMessagePayloadDto } from '@ticktale/protocol';
+import { ChatPanel } from '../../src/features/game/panels/ChatPanel';
+import { hostSnapshot, room } from '../fixtures/snapshots';
+
+afterEach(cleanup);
+const gameId = 'game-1';
+const snapshot = hostSnapshot({ gameId });
+const sender = { accountId: 'p1', displayName: '玩家1' };
+const entry = (seq: number, body: string): ChatEntryDto => ({ seq, at: 1000, sender, body });
+function fixture() {
+  const listeners = new Set<(event: ChatMessagePayloadDto) => void>();
+  const chat = {
+    history: vi.fn(async (peer: string | null, _offset: number) => ({
+      gameId, ...(peer ? { channel: 'direct' as const, peerAccountId: peer } : { channel: 'public' as const }),
+      entries: [] as ChatEntryDto[], head: 0, hasMore: false,
+    })),
+    send: vi.fn(async (_peer: string | null, _body: string) => {}),
+    subscribe(listener: (event: ChatMessagePayloadDto) => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+  };
+  return { chat, push: (event: ChatMessagePayloadDto) => act(() => listeners.forEach(fn => fn(event))) };
+}
+
+it('merges push received during history, scopes private messages and recovers the active channel on reconnect', async () => {
+  const { chat, push } = fixture();
+  let finish!: (page: Awaited<ReturnType<typeof chat.history>>) => void;
+  chat.history.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const props = { room, snapshot, chat, now: 1000 };
+  const view = render(<ChatPanel {...props} />);
+  expect(chat.history).toHaveBeenCalledWith(null, 0);
+  push({ gameId, channel: 'public', entry: entry(2, '第二条公聊') });
+  await act(async () => { finish({ gameId, channel: 'public', entries: [entry(1, '第一条公聊'), entry(2, '第二条公聊')], head: 2, hasMore: false }); });
+  expect(screen.getAllByText('第二条公聊')).toHaveLength(1);
+  expect(screen.getByText('第一条公聊')).toBeTruthy();
+  push({ gameId, channel: 'direct', entry: { ...entry(1, '私聊内容'), recipient: { accountId: 'host', displayName: '主持' } } });
+  expect(screen.queryByText('私聊内容')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /玩家1/ }));
+  await waitFor(() => expect(chat.history).toHaveBeenCalledWith('p1', 0));
+  expect(screen.queryByText('第一条公聊')).toBeNull();
+  view.rerender(<ChatPanel {...props} snapshot={{ ...snapshot, network: { ...snapshot.network, connection: 'disconnected' } }} />);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '发送' }).disabled).toBe(true);
+  const privateEntry = { ...entry(1, '掉线期间'), recipient: { accountId: 'host', displayName: '主持' } };
+  chat.history.mockResolvedValueOnce({ gameId, channel: 'direct', peerAccountId: 'p1', entries: [privateEntry], head: 1, hasMore: false });
+  view.rerender(<ChatPanel {...props} />);
+  expect(await screen.findByText('掉线期间')).toBeTruthy();
+});
+
+it('opens the latest page of a long conversation and prepends earlier messages without duplicates', async () => {
+  const { chat } = fixture();
+  const all = Array.from({ length: 204 }, (_, i) => entry(i + 1, '发言 ' + (i + 1)));
+  chat.history.mockImplementation(async (_peer, offset) => ({
+    gameId, channel: 'public', entries: all.slice(offset, offset + 100), head: 204, hasMore: offset + 100 < 204,
+  }));
+  render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
+  expect(await screen.findByText('发言 204')).toBeTruthy();
+  expect(screen.queryByText('发言 104')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '查看更早消息' }));
+  expect(await screen.findByText('发言 104')).toBeTruthy();
+  expect(screen.getAllByText('发言 105')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: '查看更早消息' }));
+  expect(await screen.findByText('发言 1')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '查看更早消息' })).toBeNull();
+});
+
+it('keeps a rejected direct draft out of public chat and sends the normalized text to the selected peer', async () => {
+  const { chat } = fixture();
+  chat.send.mockRejectedValueOnce(new Error('操作过于频繁，请稍后再试'));
+  render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
+  fireEvent.click(screen.getByRole('button', { name: /玩家2/ }));
+  const input = screen.getByRole<HTMLInputElement>('textbox');
+  fireEvent.change(input, { target: { value: '  你好  ' } });
+  const send = screen.getByRole<HTMLButtonElement>('button', { name: '发送' });
+  await waitFor(() => expect(send.disabled).toBe(false));
+  fireEvent.click(send);
+  expect(await screen.findByText('操作过于频繁，请稍后再试')).toBeTruthy();
+  expect(input.value).toBe('  你好  ');
+  expect(chat.send).toHaveBeenCalledWith('p2', '你好');
+  fireEvent.click(screen.getByRole('button', { name: /大群聊/ }));
+  expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('');
+  fireEvent.click(screen.getByRole('button', { name: /玩家2/ }));
+  expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('  你好  ');
+});

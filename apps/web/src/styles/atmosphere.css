@@ -443,8 +443,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 
 .game-box--selecting .game-tabs button:disabled { opacity: .45; }
 .game-box--selecting .selection-banner > span { flex: 1; }
-:is(.game-box--selecting, .round-options) .game-seat--selected,
-.information-card.selection-choice .selection-choice__slot--selected .information-token {
+:is(.game-box--selecting, .round-options) .game-seat--selected {
   outline: 2px solid var(--gold-bright);
   outline-offset: 2px;
 }

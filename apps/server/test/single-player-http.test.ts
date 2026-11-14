@@ -5,7 +5,8 @@ import { PROTOCOL_VERSION, currentAccountResponseSchema, publicAccountProfileRes
 import { captchaInput, createTestServer, PASSWORD } from './server-fixture.js';
 
 it('mounts authenticated simulation routes without creating public rooms or virtual accounts', async () => {
-  const server = await createTestServer();
+  const now = Date.now();
+  const server = await createTestServer({ now: () => now });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   async function login(username: string) {

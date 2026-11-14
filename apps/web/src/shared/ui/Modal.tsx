@@ -1,19 +1,21 @@
-import { useEffect, useId, useRef } from 'react';
+import { useLayoutEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { animateModalExit } from './modalExit';
 
 export function Modal({ title, onClose, children, footer, dismissible = true }: {
   title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; dismissible?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     const previousFocus = document.activeElement;
     if (dialog && !dialog.open) dialog.showModal();
     return () => {
+      if (dialog) animateModalExit(dialog);
       dialog?.close();
-      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
     };
   }, []);
   return <dialog ref={dialogRef} className="modal" aria-labelledby={titleId}

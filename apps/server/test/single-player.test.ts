@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   PROTOCOL_VERSION, clientRequestSchema, simulationResponseSchema,
   type AccountProfileDto, type ClientRequest, type SimulationResponse,
@@ -20,15 +20,15 @@ const owner: AccountProfileDto = {
 };
 const other: AccountProfileDto = { ...owner, id: 'other', username: 'other' };
 const cleanup: (() => void)[] = [];
-afterEach(() => { for (const dispose of cleanup.splice(0)) dispose(); });
+afterEach(() => { for (const dispose of cleanup.splice(0)) dispose(); vi.useRealTimers(); });
 
-function fixture(options: ApplicationOptions = {}) {
+function fixture(options: ApplicationOptions = {}, liveNow?: () => number) {
   const services = createAccountServices(
     createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository() },
   );
-  const service = createSinglePlayerService({ createRuntime: now => createApplication(services, 'session', { ...options, now, manualClock: true, recordGame: false }) });
+  const service = createSinglePlayerService({ now: liveNow, createRuntime: now => createApplication(services, 'session', { ...options, now, manualClock: !liveNow, recordGame: false }) });
   cleanup.push(() => service.dispose());
   return Object.assign(service, { stats: services.gameStats });
 }
@@ -148,6 +148,35 @@ describe('single player runtime', () => {
     expect(state(await service.mine(owner)).id).toBe(replacement.id);
     service.dispose();
     await expect(service.create(owner)).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('expires live day deadlines without advance requests or client-driven time', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let wallNow = 1_000_000;
+    const service = fixture({}, () => wallNow);
+    const { sim: initial, run } = await prepare(service, ['slayer', 'soldier', 'mayor', 'scarlet-woman', 'imp']);
+    let sim = state(await run(initial.hostId, 'game.command', { command: { type: 'enterNight' } }));
+    for (let step = 0; step < 8 && sim.snapshot.game?.decisions.length; step++) {
+      const decision = sim.snapshot.game.decisions[0]!;
+      sim = state(await run(sim.hostId, 'decision.answer', { decisionId: decision.id,
+        answer: decision.type === 'bluffs' ? decision.roles.slice(0, 3) : true }));
+    }
+    sim = state(await run(sim.hostId, 'game.command', { command: { type: 'enterDay' } }));
+    expect(sim.snapshot.game?.dayStage).toBe('chat');
+    expect(sim.snapshot.game?.phaseDeadline).toBe(1_060_000);
+    wallNow += 59_000;
+    await vi.advanceTimersByTimeAsync(250);
+    const tabs = await Promise.all([service.mine(owner), service.mine(owner)]);
+    for (const tab of tabs) {
+      expect(state(tab).clockNow).toBe(1_059_000);
+      expect(state(tab).snapshot.game?.dayStage).toBe('chat');
+    }
+    wallNow += 1000;
+    await vi.advanceTimersByTimeAsync(250);
+    sim = state(await service.mine(owner));
+    expect(sim.clockNow).toBe(1_060_000);
+    expect(sim.snapshot.game?.dayStage).toBe('nominations');
+    expect(sim.snapshot.game?.phaseDeadline).toBe(1_070_000);
   });
 
   it('keeps original player secrets, routes manual decisions to their actors, and advances actual day deadlines', async () => {

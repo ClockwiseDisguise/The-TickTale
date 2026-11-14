@@ -23,10 +23,11 @@
   .entry-steps { margin-top: 25px; gap: 23px; font-size: 0.8125rem; }
   .room-entry-form { padding: 24px; }
 }
-html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
-.game-app { display:flex; flex-direction:column; height:100dvh; min-height:0; overflow:hidden; }
+html:has(.game-app) { overflow-x: clip; overflow-y: auto; overscroll-behavior-y: auto; }
+html:has(.game-app):has(dialog[open]) { overflow: hidden; }
+.game-app { display:flex; flex-direction:column; height:auto; min-height:100dvh; overflow:visible; }
 .game-app .app-header, .room-heading, .game-callout, .game-tabs, .game-box__heading { flex-shrink:0; }
-.game-workspace { display:flex; flex-direction:column; flex:1; width:100%; max-width:none; min-height:0; margin:0; }
+.game-workspace { display:flex; flex-direction:column; flex:none; width:100%; max-width:none; min-height:0; margin:0; }
 .room-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
 .room-heading__identity, .room-heading__meta { display:flex; align-items:center; gap:12px; }
 .room-heading__title { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; }
@@ -34,7 +35,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .game-app .eyebrow { font-size:0.75rem; letter-spacing:.2em; }
 .room-code { display:flex; align-items:center; gap:6px; padding:5px 9px; font-size:0.875rem; }
 .identity-badge { display:inline-flex; align-items:center; gap:7px; padding:6px 10px; font-size:0.8125rem; }
-.game-columns { display:grid; flex:1; min-height:0; grid-template-rows:minmax(0,1.25fr) minmax(0,1fr); align-items:stretch; }
+.game-columns { display:grid; flex:none; min-height:0; grid-template-rows:auto auto; align-items:start; }
 .game-box { display:flex; flex-direction:column; min-width:0; min-height:0; }
 .game-tabs { display:flex; align-items:end; min-height:45px; }
 .game-tabs>button { display:flex; align-items:center; justify-content:center; gap:8px; position:relative; padding:14px 22px 13px; font-size:0.9375rem; white-space:nowrap; }
@@ -42,7 +43,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .game-tabs>button.is-active:after { position:absolute; height:1px; bottom:-1px; left:0; right:0; }
 .game-tabs--dynamic { display:grid; align-items:stretch; gap:0; padding-inline:0; }
 .game-tabs--dynamic>button { min-width:0; white-space:normal; overflow-wrap:anywhere; gap:3px; padding:14px 4px; }
-.game-box__content { overflow-x:hidden; overflow-y:auto; }
+.game-box__content { overflow:visible; }
 .game-panel-body>.game-panel-body { padding:0; }
 .game-stack { display:flex; flex-direction:column; gap:16px; }
 .game-app h2 { font-size:1.5rem; margin:0; letter-spacing:.04em; }
@@ -258,7 +259,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .game-workspace { padding: 12px 8px max(8px, env(safe-area-inset-bottom)); }
 .game-columns { gap: 18px; }
 .game-box { scroll-margin-top: 64px; }
-.game-box__content { flex: 1; height: auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: auto; }
+.game-box__content { flex: none; height: auto; min-height: 0; max-height: none; overflow: visible; overscroll-behavior: auto; scrollbar-gutter: auto; }
 .game-app .chat-panel, .game-app .chat-content, .game-app .chat-messages { height: auto; min-height: 0; max-height: none; }
 .game-app .chat-messages, .game-app .game-log-list { overflow: visible; overscroll-behavior: auto; }
 .game-app .voting-history-scroll { height: auto; max-height: none; overflow: visible; overscroll-behavior: auto; }
@@ -324,5 +325,19 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   .game-app[data-sky] .room-heading__title { gap: 3px 6px; }
 }
 @media (min-width: 601px) and (max-height: 600px) {
-  .game-columns { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .game-columns { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
 }
+
+.game-app .room-chat.chat-panel { flex-direction: column; height: auto; }
+.game-box__content:has(> .room-chat) { overflow: visible; }
+@media (orientation: portrait) {
+  .game-columns:has(.room-chat) { grid-template-rows: auto auto; }
+}
+.game-app .room-chat .chat-channels { width: auto; flex-direction: row; align-items: stretch; overflow-x: auto; padding: 5px 8px; border: 0; border-bottom: 1px solid var(--line); }
+.room-chat .chat-channels button { flex: none; max-width: 10rem; padding: 5px 10px; }
+.room-chat .chat-channels button:first-child { margin: 0; }
+.room-chat .chat-channels button.is-active { box-shadow: inset 0 -2px var(--gold); }
+.game-app .room-chat .chat-content { min-height: 0; }
+.game-app .room-chat .chat-messages { min-height: 0; overflow-y: visible; overscroll-behavior: auto; }
+.room-chat .chat-heading { flex-direction: row; align-items: center; padding: 5px 12px; }
+.chat-compose__row input { font-size: 1rem; }

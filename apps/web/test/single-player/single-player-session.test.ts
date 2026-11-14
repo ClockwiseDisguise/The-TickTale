@@ -43,9 +43,31 @@ describe('single-player identity transport', () => {
     session.dispose();
   });
 
-  it('advances only by the explicit requested duration and carries the current identity', async () => {
+  it('interpolates elapsed client time and recalibrates from authoritative snapshots', async () => {
+    let clientNow = 20_000;
+    const old = deferred(); const latest = deferred(); let calls = 0;
+    const session = new SimulationSession(state(), (_id, operation) => operation.type === 'restart'
+      ? Promise.resolve({ state: state('simulation-two') })
+      : ++calls === 1 ? old.promise : latest.promise, 'host', () => clientNow);
+    clientNow += 750;
+    expect(session.now()).toBe(1_750);
+    const first = session.refresh('host');
+    const second = session.refresh('player');
+    latest.resolve({ state: state('simulation-one', 'player', 3_000) }); await second;
+    expect(session.now()).toBe(3_000);
+    clientNow += 500;
+    old.resolve({ state: state('simulation-one', 'host', 2_000) }); await first;
+    expect(session.now()).toBe(3_500);
+    await session.restart();
+    expect(session.now()).toBe(1_000);
+    clientNow += 250;
+    expect(session.now()).toBe(1_250);
+    session.dispose();
+  });
+
+  it('forwards the explicit requested duration and carries the current identity', async () => {
     const operations: SimulationOperation[] = [];
-    const session = new SimulationSession(state(), async (_id, operation) => { operations.push(operation); return { state: state('simulation-one', 'player', 6_000) }; });
+    const session = new SimulationSession(state(), async (_id, operation) => { operations.push(operation); return { state: state('simulation-one', 'player', 6_000) }; }, 'host', () => 0);
     session.selectActor('player');
     expect(session.now()).toBe(1_000);
     await session.advance(5);

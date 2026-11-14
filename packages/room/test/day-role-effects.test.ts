@@ -1,13 +1,13 @@
 import { nominateForTest, confirmNominationForTest, reviewDeclarationForTest } from './day-test-helpers.js';
 import { type GameId, type RoomId } from '@ticktale/core';
 import { expect, it } from 'vitest';
-import { slayer, virgin, scarletWoman, recluse, spy, drunk } from '../../characters/src/index.js';
+import { slayer, virgin, scarletWoman, recluse, spy, drunk, mayor } from '../../characters/src/index.js';
 import { createGameSession } from '../src/index.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
 const st = { kind: 'storyteller' } as const;
 async function setup(roles = ['slayer', 'virgin', 'monk', 'scarlet-woman', 'imp'], poisoned = 0, disguise?: 'slayer' | 'virgin') {
   const registry = createTestRegistry();
-  for (const role of [slayer, virgin, scarletWoman, recluse, spy, drunk]) registry.register(role);
+  for (const role of [slayer, virgin, scarletWoman, recluse, spy, drunk, mayor]) registry.register(role);
   registry.register({ ...spy, hooks: { onIdentityRegistration: spy.hooks.onIdentityRegistration } });
   if (poisoned) registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: { onFirstNight: ctx => ctx.update(draft => { draft.effects.create({ target: poisoned, kind: 'poisoned' }); }) } });
   const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'roles' as GameId, registry, random: createTestRandom() });
@@ -87,7 +87,7 @@ it.each([false, true])('preserves an unused dead Virgin opportunity (Drunk disgu
   expect(game.state.journal.entries.some(entry => entry.event.type === 'rule.applied' && entry.event.rule === 'abilityConsumed')).toBe(false);
   game.close();
 });
-it('projects Saint/Mayor previews privately using actual execution rather than completed-day flags', async () => {
+it('keeps Saint previews private and omits passive Mayor reminders', async () => {
   const game = await setup();
   game.state.players[0]!.role = 'saint';
   game.state.players[1]!.role = 'mayor';
@@ -96,9 +96,37 @@ it('projects Saint/Mayor previews privately using actual execution rather than c
   expect(game.snapshot(st).dayPreview!.join(' ')).toContain('实际死亡');
   expect(game.snapshot({ kind: 'player', seat: 3 })).not.toHaveProperty('dayPreview');
   game.state.dayState.pendingExecution = null;
-  await game.dispatch({ type: 'endDay' }, st);
   expect(game.snapshot(st).executedToday).toBe(false);
-  expect(game.snapshot(st).dayPreview!.join(' ')).toContain('今日无人被处决');
+  expect(game.snapshot(st).dayPreview).toEqual([]);
+  game.close();
+});
+
+it('waits for storyteller confirmation before announcing a triggered Mayor victory', async () => {
+  const game = await setup(['mayor', 'monk', 'librarian', 'poisoner', 'imp']);
+  game.state.players[1]!.alive = false; game.state.players[2]!.alive = false;
+  expect(game.snapshot(st).dayPreview).toEqual([]);
+  const work = game.dispatch({ type: 'endDay' }, st);
+  await expect.poll(() => game.pending.length).toBe(1);
+  expect(game.pending[0]).toMatchObject({ kind: 'storyteller', question: { form: { type: 'confirmation' }, reference: { action: 'mayor-victory' } } });
+  expect(game.state.status).toBe('running');
+  expect(game.state.verdict).toBeNull();
+  game.answer(game.pending[0]!.id, { confirmed: true }, true);
+  await work;
+  expect(game.state.verdict).toMatchObject({ winner: 'good', reason: 'mayor-three-alive' });
+  game.close();
+});
+
+it('publishes each dawn death list without including earlier daytime deaths', async () => {
+  const game = await setup();
+  expect(game.snapshot(st).dawn).toEqual({ day: 1, deaths: [] });
+  await game.dispatch({ type: 'storytellerKill', target: 2 }, st);
+  expect(game.snapshot(st).dawn).toEqual({ day: 1, deaths: [] });
+  await game.dispatch({ type: 'endDay' }, st);
+  await game.dispatch({ type: 'enterNight' }, st);
+  await game.dispatch({ type: 'storytellerKill', target: 3 }, st);
+  await game.dispatch({ type: 'enterDay' }, st);
+  expect(game.snapshot(st).dawn).toEqual({ day: 2, deaths: [3] });
+  expect(game.snapshot({ kind: 'player', seat: 4 }).dawn).toEqual({ day: 2, deaths: [3] });
   game.close();
 });
 

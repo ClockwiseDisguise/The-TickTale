@@ -39,6 +39,24 @@ const cases: Array<[JournalEvent, string]> = [
 it.each(cases)('renders canonical $0.type with meaningful fact text', (event, expected) => {
   expect(renderJournalEntry(journalEntry(1, event))).toContain(expected);
 });
+it.each(['setup', 'ability'] as const)('names the received identity once in a %s receipt', channel => {
+  const entry = journalEntry(1, { type: 'information.received', recipientSeat: 2, channel,
+    displayRole: 'librarian', actualMessage: { type: 'identity', role: 'librarian', alignment: 'good' },
+  });
+  const text = renderJournalEntry(entry);
+  expect(text.match(/图书管理员/g)).toHaveLength(1);
+  expect(text).toContain('2号');
+  expect(text).toContain('善良');
+  expect(text).toContain(channel === 'setup' ? '设置' : '能力');
+});
+it('keeps a distinct historical role alongside the newly delivered identity', () => {
+  const entry = journalEntry(1, { type: 'information.received', recipientSeat: 2, channel: 'setup',
+    displayRole: 'scarlet-woman', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' },
+  });
+  const text = renderJournalEntry(entry);
+  expect(text).toContain('当时角色：红唇女郎');
+  expect(text).toContain('你的角色是小恶魔，阵营为邪恶');
+});
 it('covers every current event discriminant without a generic state-update fallback', async () => {
   const { journalEventSchema } = await import('@ticktale/core');
   expect(cases.map(([event]) => event.type).sort()).toEqual(journalEventSchema.options.map(schema => schema.shape.type.value).sort());

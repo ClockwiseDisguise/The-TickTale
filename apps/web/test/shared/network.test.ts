@@ -84,6 +84,20 @@ it('rejects pending requests on disconnect, re-subscribes with a full snapshot, 
   connection.dispose();
 });
 
+it('acknowledges chat events without advancing the snapshot sequence', () => {
+  FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
+  const onChat = vi.fn(), onSnapshot = vi.fn();
+  const connection = new Connection('731204', onSnapshot, vi.fn(), vi.fn(), undefined, onChat);
+  const socket = FakeSocket.instances[0]!;
+  const payload = { channel: 'public', gameId: 'game', entry: { seq: 1, at: 1000, sender: { accountId: 'p1', displayName: '玩家' }, body: '大家好' } };
+  socket.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'chat.message', roomId: '731204', sequence: 5, payload });
+  expect(onChat).toHaveBeenCalledWith(payload);
+  expect(socket.sent.map(value => JSON.parse(value))).toContainEqual({ version: PROTOCOL_VERSION, kind: 'ack', roomId: '731204', sequence: 5 });
+  socket.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'session.updated', roomId: '731204', sequence: 4, payload: snapshot });
+  expect(onSnapshot).toHaveBeenCalledWith(snapshot);
+  connection.dispose();
+});
+
 it('reports membership removal instead of leaving the kicked client on a stale room', async () => {
   FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
   const removed = vi.fn();

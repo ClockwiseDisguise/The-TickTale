@@ -95,6 +95,7 @@ export const gameSchema = z.strictObject({
   pendingDeclaration: declarationSchema.optional(),
   declarationResult: declarationSchema.extend({ text: z.string().max(100) }).optional(),
   executedToday: z.boolean().optional(), dayPreview: z.array(z.string().max(500)).optional(),
+  dawn: z.strictObject({ day: z.number().int().positive(), deaths: z.array(seatSchema).max(20) }).optional(),
   grimoire: grimoireSchema.optional(),
   grimoireCompleted: z.literal(true).optional(),
   storytellerControl: z.strictObject({

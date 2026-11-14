@@ -17,14 +17,16 @@ export class SimulationSession {
   private ticket = 0;
   private appliedTicket = 0;
   private disposed = false;
+  private clockReceivedAt: number;
 
-  constructor(state: SimulationState, private readonly execute: Execute, selectedActorId = state.hostId) {
+  constructor(state: SimulationState, private readonly execute: Execute, selectedActorId = state.hostId, private readonly clientNow: () => number = Date.now) {
+    this.clockReceivedAt = clientNow();
     this.view = { state, selectedActorId: state.actors.some(actor => actor.id === selectedActorId) ? selectedActorId : state.hostId, restarting: false, error: '' };
     this.snapshots.set(state.hostId, state.snapshot);
   }
   getSnapshot = (): SimulationView => this.view;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
-  now = () => this.view.state.clockNow;
+  now = () => this.view.state.clockNow + Math.max(0, this.clientNow() - this.clockReceivedAt);
   private publish(patch: Partial<SimulationView>) {
     if (this.disposed) return;
     this.view = { ...this.view, ...patch };
@@ -60,6 +62,7 @@ export class SimulationSession {
     }
     if (ticket >= this.appliedTicket) {
       this.appliedTicket = ticket;
+      this.clockReceivedAt = this.clientNow();
       const selectedActorId = state.actors.some(actor => actor.id === this.view.selectedActorId) ? this.view.selectedActorId : state.hostId;
       this.publish({ state, selectedActorId, error: '' });
     }
@@ -87,6 +90,7 @@ export class SimulationSession {
       if (!state) throw new Error('模拟未能重新创建，请重试');
       this.snapshots.clear(); this.actorTickets.clear(); this.appliedTicket = 0;
       this.snapshots.set(state.hostId, state.snapshot);
+      this.clockReceivedAt = this.clientNow();
       this.publish({ state, selectedActorId: state.hostId, restarting: false });
     } catch (error) {
       if (!this.disposed && generation === this.generation) this.publish({ restarting: false, error: error instanceof Error ? error.message : '重新开始失败，请重试' });

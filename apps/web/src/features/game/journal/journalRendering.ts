@@ -101,7 +101,14 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'execution.resolved': return `${name(event.seat)}被处决，${event.died ? '死亡' : '未死亡'}。`;
     case 'choice.made': return `${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）选择${'seats' in event.selection ? event.selection.seats.map(name).join('、') || '无玩家' : journalRoleName(event.selection.role)}。`;
     case 'choice.passed': return `${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）放弃选择${event.choiceKind === 'player' ? '玩家' : '角色'}。`;
-    case 'information.received': return `${name(event.recipientSeat)}收到信息（${event.displayRole ? `当时角色：${journalRoleName(event.displayRole)}` : '当时角色未知'}；${event.channel === 'setup' ? '设置' : '能力'}）：${renderInformation(event.actualMessage, name)}`;
+    case 'information.received': {
+      const channel = event.channel === 'setup' ? '设置' : '能力';
+      const role = event.displayRole ? journalRoleName(event.displayRole) : undefined;
+      const context = event.actualMessage.type === 'identity' && role === journalRoleName(event.actualMessage.role)
+        ? channel
+        : `${role ? `当时角色：${role}` : '当时角色未知'}；${channel}`;
+      return `${name(event.recipientSeat)}收到信息（${context}）：${renderInformation(event.actualMessage, name)}`;
+    }
     case 'action.started': return `${ability(event)}开始（${event.mode === 'simulated' ? '模拟行动' : '实际行动'}${event.sourceRole ? `；来源角色：${journalRoleName(event.sourceRole)}` : ''}）${event.parentActionId ? `；父行动：${event.parentActionId}` : ''}。`;
     case 'action.resolved': return `${ability(event)}：${outcomes[event.outcome]}${target(event)}${event.reason === undefined ? '' : `；原因：${reasonNames[event.reason] ?? event.reason}`}${event.consideredSeats ? `；判定座位：${event.consideredSeats.map(name).join('、') || '无'}` : ''}${event.referenceMessage ? `；机制参考：${renderInformation(event.referenceMessage, name)}` : ''}${event.originActionId ? `；来源行动：${event.originActionId}` : ''}。`;
     case 'death.resolved': return `${name(event.seat)}死亡结算：${event.outcome === 'killed' ? '死亡' : event.outcome === 'prevented' ? '被阻止' : '无变化'}；来源：${event.sourceSeat === null ? '无来源玩家' : name(event.sourceSeat)}${event.tags.length ? `；标签：${event.tags.join('、')}` : ''}${event.preventedBy?.length ? `；保护：${event.preventedBy.map(p => `${name(p.seat)}的${journalRoleName(p.role)}`).join('、')}` : ''}${event.bypassedPreventions?.length ? `；穿透保护：${event.bypassedPreventions.map(p => `${name(p.seat)}的${journalRoleName(p.role)}`).join('、')}` : ''}${event.originActionId ? `；来源行动：${event.originActionId}` : ''}。`;

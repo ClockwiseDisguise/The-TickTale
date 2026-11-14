@@ -39,6 +39,7 @@ it('keeps the author waiting, acknowledges a block across refresh, and preserves
   const state = playerSnapshot({ phase: 'day', gameId: 'review-game', pendingDeclarationReview: review, declarationUsedToday: true });
   const game = openRoom(state);
   const waiting = screen.getByRole('dialog', { name: title });
+  expect(waiting.textContent).toContain('你提交了公开声明。');
   expect(waiting.textContent).toContain('等待说书人审核');
   expect(within(waiting).queryByRole('button', { name: '允许' })).toBeNull();
   expect(within(waiting).queryByRole('button', { name: '继续' })).toBeNull();
@@ -49,9 +50,7 @@ it('keeps the author waiting, acknowledges a block across refresh, and preserves
   game.view.unmount(); game.mount();
   expect(screen.queryByRole('dialog', { name: title })).toBeNull();
   fireEvent.click(screen.getByRole('tab', { name: '公开声明' }));
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: '以猎手身份发动声明' }).disabled).toBe(true);
-  fireEvent.change(screen.getByRole('textbox', { name: '声明内容' }), { target: { value: '另一则声明' } });
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: '发表声明' }).disabled).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '公开声明角色' }).disabled).toBe(true);
 });
 
 it('lets the author acknowledge approved text while another player never sees private review details', () => {
@@ -110,16 +109,15 @@ it('unlocks an unconfirmed storyteller review after reconnecting to the same aut
   expect(game.commands).toHaveLength(2);
 });
 
-it('locks both declaration types behind the same retry and keeps a text retry stable after refresh', () => {
+it('preserves a previously submitted text retry after the text editor is removed', () => {
   const snapshot = playerSnapshot({ phase: 'day', gameId: 'retry-review' });
   const send = vi.fn((_command: Command) => true);
   const props = { snapshot, room, send, begin() {}, now: 0 };
+  sessionStorage.setItem(`slayer:retry-review:${snapshot.selfSeatId}`, JSON.stringify({ type: 'statement', text: '我的公开声明', intentId: 'legacy-text', day: snapshot.round }));
   const view = render(<DeclarationPanel {...props} />);
-  fireEvent.change(screen.getByRole('textbox', { name: '声明内容' }), { target: { value: '我的公开声明' } });
-  fireEvent.click(screen.getByRole('button', { name: '发表声明' }));
+  fireEvent.click(screen.getByRole('button', { name: '重试同一声明' }));
   expect(send.mock.calls[0]?.[0]).toMatchObject({ type: 'publicClaim', text: '我的公开声明', intentId: expect.any(String) });
-  expect(screen.queryByRole('button', { name: '以猎手身份发动声明' })).toBeNull();
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: '发表声明' }).disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: '公开声明角色' })).toBeNull();
   const command = send.mock.calls[0]![0];
   view.unmount(); render(<DeclarationPanel {...props} />);
   fireEvent.click(screen.getByRole('button', { name: '重试同一声明' }));
@@ -129,11 +127,10 @@ it('locks both declaration types behind the same retry and keeps a text retry st
 it('drops a previous day retry and enables a fresh daily chance', () => {
   const snapshot = playerSnapshot({ phase: 'day', gameId: 'daily-review' });
   const props = { snapshot, room, send: vi.fn(() => true), begin() {}, now: 0 };
+  sessionStorage.setItem(`slayer:daily-review:${snapshot.selfSeatId}`, JSON.stringify({ type: 'slayer', id: 's2', intentId: 'day-one', day: snapshot.round }));
   const view = render(<DeclarationPanel {...props} />);
-  fireEvent.change(screen.getByRole('textbox', { name: '声明内容' }), { target: { value: '第一天声明' } });
-  fireEvent.click(screen.getByRole('button', { name: '发表声明' }));
   expect(screen.getByRole('button', { name: '重试同一声明' })).toBeTruthy();
   view.rerender(<DeclarationPanel {...props} snapshot={{ ...snapshot, round: 2, declarationUsedToday: false }} />);
   expect(screen.queryByRole('button', { name: '重试同一声明' })).toBeNull();
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: '以猎手身份发动声明' }).disabled).toBe(false);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '公开声明角色' }).disabled).toBe(false);
 });

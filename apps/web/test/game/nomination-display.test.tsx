@@ -22,12 +22,24 @@ it('allows a fourth eligible nomination with five living players after three com
  expect(send).not.toHaveBeenCalled();
  fireEvent.click(nominate);
  expect(send).toHaveBeenCalledWith({type:'nominate',id:'s4'});
- expect(screen.getByText('今日提名 3 次')).toBeTruthy();
+ expect(screen.getByLabelText('当前提名次数').textContent).toBe('第 3 次');
+ expect(screen.getByLabelText('总提名次数').textContent).toBe('5 次');
  expect(screen.queryByText(/今日提名次数已用完/)).toBeNull();
- expect(screen.getByText('最低票数').parentElement?.textContent).toBe('最低票数3 票');
+ expect(screen.getByText('待处决最低票数').parentElement?.textContent).toBe('待处决最低票数3 票');
  const history=screen.getByRole('region',{name:'今日投票记录'});
  expect(history.querySelectorAll('small')[0]?.textContent).toBe('非唯一最高票');
  expect(history.querySelectorAll('small')[2]?.textContent).toBe('票数不足');
+});
+it.each([
+ { name: 'an active nomination', snapshot: voteSnapshot(), current: 1, total: 7 },
+ { name: 'an active nomination already present in the history', snapshot: voteSnapshot({ nominators: ['s2'], nominated: ['s7'] }), current: 1, total: 7 },
+ { name: 'a dead player who already nominated', snapshot: playerSnapshot({ phase: 'day', dayStage: 'nominations', nominators: ['s1'], nominated: ['s2'], seats: playerSnapshot().seats.map(seat => ({ ...seat, alive: seat.id !== 's1' })) }), current: 1, total: 7 },
+ { name: 'a dead player with an unused nomination', snapshot: playerSnapshot({ phase: 'day', dayStage: 'nominations', nominators: ['s1'], nominated: ['s2'], seats: playerSnapshot().seats.map(seat => ({ ...seat, alive: seat.id !== 's3' })) }), current: 1, total: 6 },
+ { name: 'a new day', snapshot: playerSnapshot({ phase: 'day', dayStage: 'chat', round: 2 }), current: 0, total: 7 },
+])('shows the daily total rather than remaining rounds for $name', ({ snapshot, current, total }) => {
+ render(<VotingPanel snapshot={snapshot} room={room} now={1000} begin={() => {}} send={() => true} />);
+ expect(screen.getByLabelText('当前提名次数').textContent).toBe(`第 ${current} 次`);
+ expect(screen.getByLabelText('总提名次数').textContent).toBe(`${total} 次`);
 });
 it.each(['already nominated','dead','paused','disconnected'] as const)('keeps the nomination guard for %s',reason=>{
  const snapshot=playerSnapshot({phase:'day',dayStage:'nominations'});

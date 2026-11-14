@@ -13,8 +13,10 @@ it('offers the identical Slayer ceremony to a dead bluffing player and retains i
   let request: Parameters<BeginSelection>[0] | undefined;
   const props = { snapshot, room, send, begin(value: Parameters<BeginSelection>[0]) { request = value; }, now: 0 };
   const view = render(<DeclarationPanel {...props} />);
-  expect((screen.getByRole('button', { name: '以猎手身份发动声明' }) as HTMLButtonElement).disabled).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: '以猎手身份发动声明' }));
+  expect(screen.queryByRole('button', { name: '猎手声明目标' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '公开声明角色' }));
+  expect(request).toMatchObject({ kind: 'roles', eligible: ['Slayer'], initialSelected: [] });
+  act(() => request!.complete(['Slayer']));
   const target = screen.getByRole('button', { name: '猎手声明目标' });
   expect(target.querySelector('.game-seat--empty')).toBeTruthy();
   fireEvent.click(target);
@@ -33,13 +35,31 @@ it('requires the selected Slayer target to still occupy a seat at submission', (
   let request!: Parameters<BeginSelection>[0]; const send = vi.fn(() => true);
   const props = { room, send, now: 0, begin: (value: typeof request) => { request = value; } };
   const view = render(<DeclarationPanel {...props} snapshot={snapshot} />);
-  fireEvent.click(screen.getByRole('button', { name: '以猎手身份发动声明' }));
+  fireEvent.click(screen.getByRole('button', { name: '公开声明角色' }));
+  act(() => request.complete(['Slayer']));
   fireEvent.click(screen.getByRole('button', { name: '猎手声明目标' }));
   act(() => request.complete(['s2']));
   view.rerender(<DeclarationPanel {...props} snapshot={{ ...snapshot, seats: snapshot.seats.map(seat => seat.id === 's2' ? { ...seat, playerId: undefined } : seat) }} />);
   const submit = screen.getByRole('button', { name: '确认公开声明' }) as HTMLButtonElement;
   expect(submit.disabled).toBe(true);
   fireEvent.click(submit);
+  expect(send).not.toHaveBeenCalled();
+});
+it('clears role-dependent targets and restores them when cancelling a role edit', () => {
+  const snapshot = playerSnapshot({ phase: 'day', dayStage: 'nominations' });
+  let request!: Parameters<BeginSelection>[0];
+  const send = vi.fn(() => true);
+  render(<DeclarationPanel snapshot={snapshot} room={room} send={send} begin={value => { request = value; }} now={0} />);
+  fireEvent.click(screen.getByRole('button', { name: '公开声明角色' }));
+  act(() => request.complete(['Slayer']));
+  fireEvent.click(screen.getByRole('button', { name: '猎手声明目标' }));
+  act(() => request.complete(['s2']));
+  fireEvent.click(screen.getByRole('button', { name: '公开声明角色' }));
+  act(() => request.complete([]));
+  expect(screen.queryByRole('button', { name: '猎手声明目标' })).toBeNull();
+  act(() => request.cancel!());
+  expect(screen.getByRole('button', { name: '猎手声明目标' }).textContent).toContain('2号 · 玩家2');
+  expect((screen.getByRole('button', { name: '确认公开声明' }) as HTMLButtonElement).disabled).toBe(false);
   expect(send).not.toHaveBeenCalled();
 });
 it('shows acceptance without a ballot and distinguishes an actual execution from a completed day', () => {
@@ -72,7 +92,7 @@ it('clears a reconnect retry from its own authoritative completion even after an
   view.unmount();
   render(<DeclarationPanel {...props} snapshot={{ ...snapshot, declarationResult: { actor: 2, ability: 'slayer', target: 3, intentId: 'new-intent', text: '没有发生任何事' }, completedDeclarationIntents: ['old-intent'] }} />);
   expect(screen.queryByRole('button', { name: '重试同一声明' })).toBeNull();
-  expect(screen.getByRole('button', { name: '以猎手身份发动声明' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '公开声明角色' })).toBeTruthy();
   expect(sessionStorage.getItem(key)).toBeNull();
   expect(props.send).not.toHaveBeenCalled();
 });

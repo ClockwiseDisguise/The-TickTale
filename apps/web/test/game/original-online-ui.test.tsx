@@ -40,13 +40,8 @@ it('uses the server preset candidates instead of offering duplicate or full-cate
   expect((screen.getByRole('button', { name: /^小恶魔：/ }) as HTMLButtonElement).disabled).toBe(false);
   expect(screen.queryByRole('button', { name: /^洗衣妇：/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/ }));
-  const panel = within(screen.getByRole('region', { name: '角色与对局操作' }));
-  expect(panel.getByRole<HTMLButtonElement>('button', { name: '提交' }).disabled).toBe(false);
-  act(() => store.replace(fixtureHost({ phase: 'setup', presetCandidates: [{ seat: 1, roles: ['Librarian'] }] })));
-  const submit = panel.queryByRole<HTMLButtonElement>('button', { name: '提交' });
-  expect(submit === null || submit.disabled).toBe(true);
-  if (submit) fireEvent.click(submit);
-  expect(store.commands).toEqual([]);
+  expect(store.commands).toEqual([{ type: 'preset', id: 's1', text: 'Imp' }]);
+  expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
 });
 
 it('revalidates the open distribution review after another room update', () => {
@@ -63,18 +58,16 @@ it('revalidates the open distribution review after another room update', () => {
 it.each([
   { name: 'the selected role is removed', candidates: [{ seat: 1, roles: ['Librarian'] }] },
   { name: 'the seat is no longer eligible for presets', candidates: [] },
-])('invalidates the confirmed preset before submission when $name', ({ candidates }) => {
+])('blocks a preset selection when $name', ({ candidates }) => {
   const initial = fixtureHost({ phase: 'setup', presetCandidates: [{ seat: 1, roles: ['Imp'] }] });
   const store = snapshotStore(initial);
   mocks.network.mockReturnValue(store.adapter);
   render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
   fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
-  fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/ }));
-  const panel = within(screen.getByRole('region', { name: '角色与对局操作' }));
-  expect((panel.getByRole('button', { name: '提交' }) as HTMLButtonElement).disabled).toBe(false);
   act(() => store.replace({ ...initial, presetCandidates: candidates }));
-  const submit = panel.queryByRole<HTMLButtonElement>('button', { name: '提交' });
-  expect(submit === null || submit.disabled).toBe(true);
+  const revoked = screen.queryByRole<HTMLButtonElement>('button', { name: /^小恶魔：/ });
+  expect(revoked === null || revoked.disabled).toBe(true);
+  if (revoked) fireEvent.click(revoked);
   expect(store.commands).toEqual([]);
 });
 

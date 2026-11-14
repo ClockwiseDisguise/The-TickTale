@@ -35,11 +35,6 @@
 .single-player-private{display:block;margin-top:12px;font-size:.65rem;color:var(--muted)}
 .single-player-controls h2{display:flex;align-items:center;gap:7px;font-size:.85rem;font-weight:600;margin:0 0 12px;color:var(--text)}
 .single-player-controls h2>span{margin-left:auto;font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
-.single-player-controls h2 small{display:flex;align-items:center;gap:3px;margin-left:auto;color:#a7c5dc;font-size:.66rem;font-weight:400}
-.single-player-clock{padding:16px 0;border-top:1px solid #354053;border-bottom:1px solid #354053}
-.single-player-time-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:12px 0 8px}
-.single-player-time-buttons .button{padding:7px 3px;min-width:0;min-height:35px;font-size:.75rem}
-.single-player-clock output{font-size:.67rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .single-player-actor-list{display:grid;gap:4px;max-height:375px;overflow:auto;padding-right:3px}
 .single-player-actor{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text);padding:9px 8px;min-height:49px;cursor:pointer}
 .single-player-actor:hover{background:#ffffff06}
@@ -81,14 +76,15 @@
   }
 }
 @media (max-width: 900px) {
-  .single-player-layout { grid-template-columns: minmax(0, 1fr); }
-  .single-player-header .app-header { padding-left: calc(64px + env(safe-area-inset-left)); }
+  .single-player-app { height: auto; min-height: 100dvh; overflow: visible; }
+  .single-player-layout { display: block; }
+  .single-player-stage { display: block; overflow: visible; }
+  .single-player-identity-panel .game-app { height: auto; min-height: 0; overflow: visible; }
+  html:has(.single-player-app[data-controls-open="true"]) { overflow: hidden; }
+  .single-player-controls-toggle + .icon-button { display: none; }
   .single-player-controls-toggle {
-    position: absolute;
-    top: env(safe-area-inset-top);
-    left: max(8px, env(safe-area-inset-left));
-    z-index: 41;
     display: flex;
+    flex-shrink: 0;
     flex-direction: column;
     align-items: center;
     justify-content: center;
@@ -130,10 +126,10 @@
     padding: 0;
     border: 0;
     background: #050c20a6;
+    touch-action: none;
   }
   .single-player-heading .back-link { margin-bottom: 16px; }
   .single-player-heading h1 { font-size: 1.5rem; }
-  .single-player-time-buttons .button { min-height: 44px; }
   .single-player-stage .game-workspace { padding-inline: 8px; }
   .single-player-error { flex-shrink: 0; margin: 8px; }
 }

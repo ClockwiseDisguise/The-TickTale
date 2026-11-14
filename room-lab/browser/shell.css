@@ -37,8 +37,8 @@ h1 { font-size: 23px; margin: 10px 0 8px; font-weight: 600; }
 .lab-frames iframe[hidden] { display: none; }
 .lab-placeholder { margin: 32px; color: #b8bfd0; }
 .lab-error { color: #ffb0ba; background: #3a2431; border-bottom: 1px solid #963e4d; margin: 0; padding: 12px 20px; line-height: 1.6; }
-.lab-sidebar-toggle, .lab-sidebar-close, .lab-backdrop { display: none; }
-@media (max-width: 760px) {
+.lab-sidebar-close, .lab-backdrop { display: none; }
+@media (max-width: 900px) {
   #lab { grid-template-columns: minmax(0, 1fr); }
   .lab-sidebar {
     position: fixed;
@@ -53,9 +53,7 @@ h1 { font-size: 23px; margin: 10px 0 8px; font-weight: 600; }
   #lab[data-sidebar-open="true"] .lab-sidebar { transform: translateX(0); visibility: visible; }
   .lab-sidebar header { padding-right: 56px; }
   .lab-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 10; width: 100%; height: 100%; padding: 0; border: 0; background: #050c20a6; }
-  .lab-sidebar-toggle, .lab-sidebar-close { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; padding: 0; border: 1px solid #536078; border-radius: 6px; color: #edcf95; background: transparent; }
-  .lab-sidebar-toggle { flex-direction: column; gap: 6px; }
-  .lab-sidebar-toggle span { width: 20px; height: 2px; background: currentColor; border-radius: 1px; }
+  .lab-sidebar-close { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; padding: 0; border: 1px solid #536078; border-radius: 6px; color: #edcf95; background: transparent; }
   .lab-sidebar-close { position: absolute; top: 19px; right: 8px; border: 0; }
   .lab-sidebar-close span { position: relative; width: 20px; height: 20px; }
   .lab-sidebar-close span::before, .lab-sidebar-close span::after { content: ''; position: absolute; top: 9px; left: 0; width: 20px; height: 2px; background: currentColor; transform: rotate(45deg); }

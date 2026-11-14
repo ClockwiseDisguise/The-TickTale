@@ -140,13 +140,14 @@ describe('trusted characters own impairment', () => {
     await expect(mayor.hooks.winCondition!(h.owner(), {
       trigger: 'dusk', current: null
     })).resolves.toBeNull();
+    expect(h.questions).toEqual([]);
     await mayor.hooks.onDawn!(h.owner(), {});
     await expect(mayor.hooks.winCondition!(h.owner(), {
       trigger: 'dusk', current: null
     })).resolves.toEqual({
       winner: 'good', reason: 'mayor-three-alive'
     });
-    expect(h.questions).toEqual([]);
+    expect(h.questions).toEqual([expect.objectContaining({ form: { type: 'confirmation' }, reference: expect.objectContaining({ action: 'mayor-victory' }) })]);
   });
   it('impaired Spy explicitly requests a fake grimoire while keeping truthful player snapshots', async () => {
     const lie = { confirmed: true, players: [1,2,3,4,5].map(seat => ({ seat, role: 'controller', alignment: 'good', alive: true, drunk: false, poisoned: false, perceivedRole: null, deadVoteAvailable: true })) };

@@ -34,7 +34,9 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstub
 it('opens mobile controls and closes them after changing identity while preserving room drafts', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   render(<SinglePlayerPage onLeave={() => {}} />);
-  const toggle = await screen.findByRole('button', { name: '打开侧边控制栏' });
+  let toggle = await screen.findByRole('button', { name: '打开侧边控制栏' });
+  expect(toggle.closest('.room-heading__identity')).not.toBeNull();
+  expect(toggle.closest('.single-player-header')).toBeNull();
   const count = await screen.findByRole('spinbutton', { name: '座位人数' });
   await waitFor(() => expect((count as HTMLInputElement).disabled).toBe(false));
   fireEvent.change(count, { target: { value: '9' } });
@@ -48,13 +50,14 @@ it('opens mobile controls and closes them after changing identity while preservi
   fireEvent.click(toggle);
   fireEvent.click(screen.getByRole('button', { name: /切换到玩家1/ }));
   await waitFor(() => expect(operations).toContainEqual({ type: 'snapshot', actorId: 'p1' }));
+  toggle = screen.getByRole('button', { name: '打开侧边控制栏' });
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   fireEvent.click(toggle);
   fireEvent.click(screen.getByRole('button', { name: /切换到说书人/ }));
   expect((screen.getByRole('spinbutton', { name: '座位人数' }) as HTMLInputElement).value).toBe('9');
 });
 
-it('authenticates the real owner, keeps local room drafts across identities, and advances explicitly', async () => {
+it('authenticates the real owner and keeps local room drafts across identities', async () => {
   render(<SinglePlayerPage onLeave={() => {}} />);
   await screen.findByRole('button', { name: '真实账号，个人菜单' });
   const count = await screen.findByRole('spinbutton', { name: '座位人数' });
@@ -64,8 +67,6 @@ it('authenticates the real owner, keeps local room drafts across identities, and
   await waitFor(() => expect(operations.some(operation => operation.type === 'snapshot' && operation.actorId === 'p1')).toBe(true));
   fireEvent.click(screen.getByRole('button', { name: /切换到说书人/ }));
   expect((screen.getByRole('spinbutton', { name: '座位人数' }) as HTMLInputElement).value).toBe('9');
-  fireEvent.click(screen.getByRole('button', { name: '+5 秒' }));
-  await waitFor(() => expect(operations).toContainEqual({ type: 'advance', seconds: 5, actorId: 'host' }));
   expect(reads[0]).toBe('/api/auth/me');
   expect(reads.filter(path => path === '/api/friends/pending-count')).toHaveLength(1);
   expect(location.hash).toBe('#single-player/simulation-one');

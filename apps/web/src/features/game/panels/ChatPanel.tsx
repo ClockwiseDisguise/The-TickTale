@@ -1,7 +1,150 @@
-import { MessageCircle } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronUp, LockKeyhole, MessageCircle, MessagesSquare, SendHorizontal } from 'lucide-react';
+import { CHAT_MESSAGE_MAX_CODE_POINTS, chatSendRequestSchema } from '@ticktale/protocol';
+import { Avatar } from '../../../shared/ui/Avatar';
 import { EmptyState } from '../../../shared/ui/EmptyState';
+import { chatPeer, type RoomChat } from '../chat/transport';
+import { useChatHistory } from '../chat/useChatHistory';
+import { roomMembersOf } from '../room/roomMembers';
 import type { PanelProps } from './types';
+import { Clock } from './Clock';
+import '../chat/chat.css';
 
-export function ChatPanel(_props: PanelProps) {
-  return <div className="game-panel-body"><EmptyState title="聊天暂不可用" description="当前服务尚未提供聊天，请使用同伴约定的语音方式交流。" icon={<MessageCircle size={26} />} /></div>;
+type ChatProps = Pick<PanelProps, 'room' | 'snapshot' | 'now'> & { chat?: RoomChat };
+const timeFormat = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+export function ChatPanel({ chat, snapshot, room, now }: ChatProps) {
+  if (!snapshot.gameId || !chat) return <div className="game-panel-body">
+    <EmptyState title="对局聊天室" icon={<MessagesSquare size={26} />} description={snapshot.network.connection !== 'connected'
+      ? '正在等待房间连接。' : '开始对局后，可在这里向全房间发言，或与一位成员私聊。'} />
+  </div>;
+  return <RoomConversations key={JSON.stringify([room.id, room.profile.id, snapshot.gameId])}
+    {...{ chat, snapshot, room, now }} gameId={snapshot.gameId} />;
+}
+
+type LiveProps = ChatProps & { chat: RoomChat; gameId: string };
+function RoomConversations(props: LiveProps) {
+  const { room, snapshot, chat, gameId } = props;
+  const [peer, selectPeer] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState(new Map<string | null, string>());
+  const [known, setKnown] = useState(new Map<string, string>());
+  const [unread, setUnread] = useState(new Set<string | null>());
+  const members = roomMembersOf(snapshot).filter(member => member.id !== room.profile.id);
+  const member = members.find(candidate => candidate.id === peer);
+  const title = peer === null ? '大群聊' : member?.name ?? known.get(peer) ?? '已离开的成员';
+  useEffect(() => chat.subscribe(event => {
+    if (event.gameId !== gameId) return;
+    const partner = chatPeer(event, room.profile.id);
+    if (partner === undefined) return;
+    if (partner) setKnown(previous => new Map(previous).set(partner.accountId, partner.displayName));
+    const channel = partner?.accountId ?? null;
+    if (channel !== peer && event.entry.sender.accountId !== room.profile.id) setUnread(previous => new Set(previous).add(channel));
+  }), [chat, gameId, room.profile.id, peer]);
+
+  function open(id: string | null, name?: string) {
+    if (id !== null && name) setKnown(previous => new Map(previous).set(id, name));
+    selectPeer(id);
+    setUnread(previous => { const next = new Set(previous); next.delete(id); return next; });
+  }
+  const marker = (id: string | null) => unread.has(id) ? <span className="chat-unread" aria-label="有新消息" /> : null;
+  return <div className="chat-panel room-chat">
+    <nav className="chat-channels" aria-label="聊天频道">
+      <button type="button" className={peer === null ? 'is-active' : ''} aria-pressed={peer === null} onClick={() => open(null)}>
+        <MessagesSquare size={18} /><span>大群聊</span>{marker(null)}
+      </button>
+      {members.map(person => <button key={person.id} type="button" title={person.name}
+        className={peer === person.id ? 'is-active' : ''} aria-pressed={peer === person.id} onClick={() => open(person.id, person.name)}>
+        <Avatar size={26} profile={{ displayName: person.name, avatar: person.avatar }} />
+        <span className="chat-contact"><span>{person.name}</span><small>{person.storyteller ? '说书人' : person.seat === null ? '观众' : person.seat + '号座'}</small></span>
+        {marker(person.id)}
+      </button>)}
+      {[...known].filter(([id]) => !members.some(person => person.id === id)).map(([id, name]) =>
+        <button key={id} type="button" aria-pressed={peer === id} className={peer === id ? 'is-active' : ''} onClick={() => open(id)}>
+          <LockKeyhole size={16} /><span className="chat-contact"><span>{name}</span><small>已离开</small></span>{marker(id)}
+        </button>)}
+    </nav>
+    <Conversation key={peer === null ? 'public' : 'direct:' + peer} {...props} peer={peer} title={title}
+      departed={peer !== null && !member} draft={drafts.get(peer) ?? ''}
+      edit={value => setDrafts(previous => new Map(previous).set(peer, value))}
+      sent={original => setDrafts(previous => {
+        if (previous.get(peer) !== original) return previous;
+        const next = new Map(previous); next.delete(peer); return next;
+      })} />
+  </div>;
+}
+
+function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed, draft, edit, sent }: LiveProps & {
+  peer: string | null; title: string; departed: boolean; draft: string; edit(value: string): void; sent(original: string): void;
+}) {
+  const connected = snapshot.network.connection === 'connected';
+  const history = useChatHistory(chat, gameId, room.profile.id, peer, connected);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
+  const sendingRef = useRef(false);
+  const list = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const anchor = useRef<{ height: number; top: number; seq: number } | null>(null);
+  const body = draft.trim().normalize('NFC');
+  const length = [...body].length;
+  const valid = chatSendRequestSchema.safeParse({ roomId: room.id, ...(peer === null ? { channel: 'public' } : { channel: 'direct', peerAccountId: peer }), body }).success;
+  const blocked = !connected || departed || sending || !valid || !!history.error || (history.loading && !history.entries.length);
+  const destination = peer === null ? '大群聊' : title;
+  useLayoutEffect(() => {
+    const element = list.current;
+    if (!element) return;
+    const previous = anchor.current;
+    if (previous && (history.entries[0]?.seq ?? 0) < previous.seq) {
+      element.scrollTop = previous.top + element.scrollHeight - previous.height;
+      anchor.current = null;
+    } else if (!previous && follow.current) element.scrollTop = element.scrollHeight;
+  }, [history.entries]);
+  async function submit() {
+    if (blocked || sendingRef.current) return;
+    sendingRef.current = true; setSending(true); setSendError('');
+    try {
+      await chat.send(peer, body);
+      sent(draft); follow.current = true;
+      history.refresh();
+    } catch (cause) {
+      setSendError(cause instanceof Error ? cause.message : '发送失败，请重试');
+    } finally { sendingRef.current = false; setSending(false); }
+  }
+  return <section className="chat-content" aria-label={destination + '聊天记录'}>
+    <header className="chat-heading"><div>
+      <h3>{peer === null ? <MessagesSquare size={17} /> : <LockKeyhole size={16} />}{title}</h3>
+      <small>{peer === null ? '全体房间成员可见' : departed ? '对方已离开房间，可回看记录' : '仅你与对方可见'}</small>
+    </div>{snapshot.phase === 'day' && snapshot.dayStage === 'chat' && <Clock label="公聊剩余" deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={!connected} />}</header>
+    <div ref={list} className="chat-messages" onScroll={event => {
+      const el = event.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 36;
+    }}>
+      {(history.entries[0]?.seq ?? 0) > 1 && <button className="text-button chat-older" type="button" disabled={!connected || history.loading}
+        onClick={() => { if (list.current) anchor.current = { top: list.current.scrollTop, height: list.current.scrollHeight, seq: history.entries[0]!.seq }; history.older(); }}>
+        <ChevronUp size={14} />查看更早消息</button>}
+      {history.loading && <p role="status" className="chat-status">正在读取消息…</p>}
+      {history.error && <div role="alert" className="chat-status">{history.error} <button className="text-button" type="button" disabled={!connected} onClick={history.refresh}>重新加载</button></div>}
+      {!history.entries.length && !history.loading && !history.error && connected && <EmptyState icon={<MessageCircle size={24} />}
+        title={peer === null ? '还没有人发言' : '暂无私聊记录'} description={departed ? undefined : peer === null ? '在下方写下第一条公聊消息。' : '在下方向对方发送消息。'} />}
+      <div role="log" aria-label="消息" aria-live="polite" aria-relevant="additions">{history.entries.map(entry => {
+        const mine = entry.sender.accountId === room.profile.id;
+        const date = new Date(entry.at);
+        return <div key={entry.seq} className={'chat-message' + (mine ? ' chat-message--mine' : '')}>
+          <small>{entry.sender.displayName}{mine && '（我）'} <time dateTime={date.toISOString()} title={date.toLocaleString('zh-CN')}>{timeFormat.format(date)}</time></small>
+          <p>{entry.body}</p>
+        </div>;
+      })}</div>
+    </div>
+    <form className="chat-compose" onSubmit={event => { event.preventDefault(); void submit(); }}>
+      <div className="chat-compose__row"><input aria-label={'发给' + destination} placeholder={peer === null ? '向全房间发言…' : '发送私聊消息…'}
+        value={draft} disabled={departed} onChange={event => { edit(event.target.value); setSendError(''); }}
+        onKeyDown={event => {
+          if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+          event.preventDefault();
+          void submit();
+        }} />
+        <button type="submit" className="button button--primary" disabled={blocked}><SendHorizontal size={16} />{sending ? '发送中' : '发送'}</button></div>
+      <div className="chat-compose__feedback"><span role={sendError ? 'alert' : 'status'}>{sendError || (!connected ? '连接已断开，重连后可发送' :
+        length > CHAT_MESSAGE_MAX_CODE_POINTS ? '消息超过字数上限' : length && !valid ? '消息含有不支持的字符' : '')}</span>
+        <small>{length} / {CHAT_MESSAGE_MAX_CODE_POINTS}</small></div>
+    </form>
+  </section>;
 }

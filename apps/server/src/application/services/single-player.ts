@@ -22,6 +22,7 @@ interface Simulation {
   roomId: string;
   roomKey: string;
   clockNow: number;
+  startedAt: number;
   profiles: Map<string, AccountProfileDto>;
   runtime: SinglePlayerRuntime;
   seenSeats: Set<string>;
@@ -39,10 +40,17 @@ const blockedRequests = new Set<ClientRequest['type']>([
   'room.kick', 'room.ban', 'room.unban', 'room.transferHost', 'room.transferStoryteller',
 ]);
 
-export function createSinglePlayerService(options: { createRuntime: (now: () => number) => SinglePlayerRuntime }) {
+export function createSinglePlayerService(options: {
+  createRuntime: (now: () => number) => SinglePlayerRuntime;
+  /** Omit for a deterministic manual clock; live runtimes must also enable their tick interval. */
+  now?: () => number;
+}) {
   const owners = new Map<string, OwnerSlot>();
   const runtimes = new Set<SinglePlayerRuntime>();
   let disposed = false;
+  function clock(sim: Simulation) {
+    return sim.clockNow + (options.now ? options.now() - sim.startedAt : 0);
+  }
   function assertOpen() {
     if (disposed) throw new SinglePlayerError(503, 'invalid-game');
   }
@@ -66,7 +74,7 @@ export function createSinglePlayerService(options: { createRuntime: (now: () => 
     const id = randomUUID();
     const actor: AccountProfileDto = {
       id, username: `sim_${id.replaceAll('-', '').slice(0, 24)}`, displayName: name,
-      email: `${id}@simulation.invalid`, avatar: null, createdAt: sim.clockNow, recordsVisibility: 'private', role: 'user',
+      email: `${id}@simulation.invalid`, avatar: null, createdAt: clock(sim), recordsVisibility: 'private', role: 'user',
     };
     sim.profiles.set(id, actor);
     return actor;
@@ -109,7 +117,7 @@ export function createSinglePlayerService(options: { createRuntime: (now: () => 
     // Stop at an interaction so manual decisions never hold the owner's queue open.
     for (let attempt = 0; attempt < 32; attempt++) {
       const game = view.game;
-      if (!game?.busy || game.decisions.length > 0 || game.pendingDeclarationReview || game.grimoire || (game.voting && game.voting.deadline > sim.clockNow)) return view;
+      if (!game?.busy || game.decisions.length > 0 || game.pendingDeclarationReview || game.grimoire || (game.voting && game.voting.deadline > clock(sim))) return view;
       await new Promise<void>(resolve => setImmediate(resolve));
       view = await read(sim, actorId);
     }
@@ -156,7 +164,7 @@ export function createSinglePlayerService(options: { createRuntime: (now: () => 
       panel: 'role',
     });
     return {
-      id: sim.id, hostId: sim.hostId, clockNow: sim.clockNow,
+      id: sim.id, hostId: sim.hostId, clockNow: clock(sim),
       actors: view.room.members.map(member => ({
         id: member.accountId, name: member.displayName, seat: member.seat,
         storyteller: member.accountId === view.room.storytellerId,
@@ -187,11 +195,12 @@ export function createSinglePlayerService(options: { createRuntime: (now: () => 
     }
   }
   async function initialize(): Promise<Simulation> {
+    const startedAt = options.now?.() ?? Date.now();
     const sim: Simulation = {
-      id: randomUUID(), hostId: '', roomId: '', roomKey: randomUUID().slice(0, 16), clockNow: Date.now(),
+      id: randomUUID(), hostId: '', roomId: '', roomKey: randomUUID().slice(0, 16), clockNow: startedAt, startedAt,
       profiles: new Map(), seenSeats: new Set(), reusable: new Set(), runtime: undefined!, unsubscribeFailure: () => undefined,
     };
-    sim.runtime = options.createRuntime(() => sim.clockNow);
+    sim.runtime = options.createRuntime(() => clock(sim));
     runtimes.add(sim.runtime);
     try {
       sim.unsubscribeFailure = sim.runtime.application.subscribeFailures(failure => {

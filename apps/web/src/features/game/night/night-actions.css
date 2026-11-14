@@ -112,6 +112,27 @@
 .information-card .seat-name { max-width: 100%; margin: 0; font-size: .875rem; }
 .information-card .seat-name > span { font-size: inherit; }
 .information-card .seat-role { margin: 0; font-size: .8125rem; color: var(--danger); }
+.pair-information-action { container-type: inline-size; }
+.pair-information-action .information-tokens { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: stretch; }
+.pair-information-action .information-slot { display: grid; grid-template-rows: minmax(0, 1fr) 28px; align-items: stretch; justify-items: stretch; }
+.pair-information-action .information-slot--pair { grid-column: auto; }
+.pair-information-action .selection-choice {
+  --selection-token-size: 72px;
+  --selection-label-size: .875rem;
+  --selection-items-gap: 16px;
+  max-width: none;
+  padding: 24px 12px;
+}
+.pair-information-action .selection-choice .information-card__items { flex-wrap: nowrap; gap: var(--selection-items-gap); }
+.pair-information-action .selection-choice .information-card__item { flex: 1 1 0; max-width: 112px; gap: 8px; }
+.pair-information-action .selection-choice .information-token { --information-token-size: var(--selection-token-size); }
+.pair-information-action .selection-choice .information-card__label { font-size: var(--selection-label-size); line-height: 1.5; }
+@container (max-width: 420px) {
+  .pair-information-action .selection-choice { --selection-token-size: 56px; --selection-items-gap: 12px; padding: 16px 8px; }
+}
+@container (max-width: 280px) {
+  .pair-information-action .selection-choice { --selection-token-size: 48px; --selection-label-size: .8125rem; --selection-items-gap: 8px; padding: 12px 6px; }
+}
 @container (max-width: 340px) {
   .information-card__items { gap: 20px 16px; }
   .information-card__item { flex-basis: min(88px, calc((100cqi - 32px) / 3)); }

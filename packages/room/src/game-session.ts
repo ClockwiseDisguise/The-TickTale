@@ -55,6 +55,7 @@ export interface GameSessionSnapshot {
   readonly knownAbilityRemaining?: number;
   readonly executedToday?: boolean;
   readonly dayPreview?: readonly string[];
+  readonly dawn?: { readonly day: number; readonly deaths: readonly number[] };
   readonly executionResolved: boolean;
   readonly dayStage: SessionDayStage;
   readonly pendingNomination?: { readonly nominator: number; readonly nominee: number };
@@ -163,6 +164,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const declarationDays = new Map<number, number>();
   const declarationIntents = new Map<string, { signature: string; completed: boolean; intentId: string; actor: number; promise: Promise<RoomCommandResult> }>();
   let nomination: { nominator: number; nominee: number } | null = null;
+  let dawn: GameSessionSnapshot['dawn'];
   let voteCounter = 0;
   let voting: { threshold: number; id: string; nominator: number; nominee: number; order: number[]; cursor: number; deadline: number } | null = null;
   const hands = new Map<number, { raised: boolean; useDeadVote: boolean; counted?: boolean }>();
@@ -413,11 +415,17 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     if (actorId) errors.delete(actorId);
     changed();
     let before: string | null = null;
+    let journalHead = 0;
     let failed = false;
-    try { before = JSON.stringify(engine.state); } catch { /* Not initialized yet. */ }
+    try { before = JSON.stringify(engine.state); journalHead = engine.state.journal.entries.at(-1)?.seq ?? 0; } catch { /* Not initialized yet. */ }
     try {
       const result = await action();
       if (disposed) throw new RoomError('invalid-game', 'session was closed');
+      if (name === 'enterDay') {
+        const announcement = engine.state.journal.entries.findLast(entry => entry.seq > journalHead && entry.event.type === 'phase.changed' && entry.event.stage === 'dawn');
+        if (announcement) dawn = { day: engine.state.dayNumber, deaths: [...new Set(engine.state.journal.entries.flatMap(entry =>
+          entry.seq > announcement.seq && entry.event.type === 'life.announced' && !entry.event.alive ? [entry.event.seat] : []))] };
+      }
       if (name === 'enterNight') actionState.complete(engine.state.dayNumber + 1);
       checkpoint();
       const interrupted = name === 'startVote' && !!result && typeof result === 'object'
@@ -615,13 +623,6 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       previews.push('圣徒 ' + target.seat + '号：真实阵营为' + (target.alignment === 'good' ? '善良' : '邪恶') + '；' +
         (status.drunk || status.poisoned ? '能力受醉毒影响，本次不会触发圣徒落败。' : '若因处决实际死亡且能力有效，其真实阵营落败；处决未死不会触发。'));
     }
-    for (const mayor of engine.state.players.filter(player => player.role === 'mayor')) {
-      const status = statusOf(mayor);
-      const living = engine.state.players.filter(player => player.alive && deps.registry.get(player.role)?.team !== 'traveler').length;
-      const executed = engine.state.dayState.executedToday;
-      const eligible = mayor.alive && !status.drunk && !status.poisoned && living === 3 && !executed && engine.state.dayState.pendingExecution === null;
-      previews.push('镇长 ' + mayor.seat + '号：' + (mayor.alive ? '存活' : '已死亡') + '，' + (status.drunk || status.poisoned ? '醉毒失效' : '未受醉毒影响') + '；存活非旅行者 ' + living + ' 人；' + (executed ? '今日已发生处决（即使未死）' : '今日无人被处决') + '。' + (eligible ? '若收尾时条件不变，' + (mayor.alignment === 'good' ? '善良' : '邪恶') + '阵营获胜。' : '当前不满足镇长黄昏获胜条件。'));
-    }
     return previews;
   }
   function projectedState(): GameState | null {
@@ -791,6 +792,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         ...(seat !== null && ['slayer', 'virgin'].includes(knowledge.get(seat)?.role ?? '') ? { knownAbilityRemaining: knownDayUses.has(seat) ? 0 : 1 } : {}),
         executedToday: engine.state.dayState.executedToday,
         ...(isStoryteller ? { dayPreview: dayPreview() } : {}),
+        ...(engine.state.phase === 'day' && dawn ? { dawn } : {}),
         voting: voting ? { ...voting, order: [...voting.order], ballots: voting.order.map(ballotSeat => ({ seat: ballotSeat, raised: hands.get(ballotSeat)?.raised ?? false, ...(seat === ballotSeat ? { useDeadVote: hands.get(ballotSeat)?.useDeadVote ?? false } : {}), ...(hands.get(ballotSeat)?.counted === undefined ? {} : { counted: hands.get(ballotSeat)!.counted }) })) } : null,
         executionResolved, dayStage,
         ...(policy ? { butlerVote: policy } : {}),
