@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { LoaderCircle, UserRound } from 'lucide-react';
-import { Avatar, EmptyState, Modal } from '../../shared/ui';
+import { Avatar } from '../../shared/ui/Avatar';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { Modal } from '../../shared/ui/Modal';
 import type { PublicUserProfile } from '../../shared/types';
 import { remotePlayerProfile } from './remoteTransport';
 import { MotionTabs } from '../../shared/motion';

@@ -596,7 +596,27 @@ packages/testing/src/{harness,fixtures,test-containers}
 
 ## 11. `apps/server`：组合根
 
-当前文件为 `src/{main,server,application,view-mapper,account-create,account-disable,account-role,administrator,logger,roles}.ts`、`src/http/{index,context,admin,body,cookies,errors,rate-limit}.ts`、`src/config/env.ts`、`src/composition/{container,services}.ts` 及 captcha 模块。`main.ts` 是产品入口，`account-create.ts` / `account-disable.ts` / `account-role.ts` 是离线账号命令；以下分目录树为长期规划。
+当前工作目录如下。
+
+```text
+apps/server/
+├─ src/
+│  ├─ main.ts、server.ts、logger.ts
+│  ├─ config/env.ts
+│  ├─ composition/          # 存储连接与账号服务装配
+│  ├─ http/
+│  │  ├─ handler.ts         # 公共响应头、跨域策略、路由分发和错误映射
+│  │  ├─ dependencies.ts、context.ts、body.ts、cookies.ts、errors.ts、rate-limit.ts
+│  │  └─ routes/            # system、auth、accounts、ai-settings、friends、rooms、admin、single-player
+│  ├─ application/
+│  │  ├─ create-application.ts、view-mapper.ts、roles.ts、random.ts
+│  │  └─ services/          # 好友邀请、说书人适配、单人模拟
+│  ├─ captcha/
+│  └─ cli/                  # account:create、account:disable、account:role 及共用操作
+└─ test/
+```
+
+以下目录树记录长期规划。
 
 ```text
 apps/server/
@@ -678,6 +698,26 @@ apps/server/
 - **运行**：根目录 `pnpm dev` 启动 Web 和唯一后端；`pnpm dev:server` 或 `pnpm --filter @ticktale/server start` 使用同一 `main.ts`。首次运行先按 Runtime 创建账号。默认后端 8787；脚本不自动读取 `.env`。
 
 ## 12. `apps/web`：前端
+
+当前实现以功能目录组织。
+
+```text
+apps/web/
+├─ src/
+│  ├─ main.tsx
+│  ├─ app/                 # App.tsx 与 shell/ 下的大厅、顶栏
+│  ├─ features/
+│  │  ├─ account/、lobby/、friends/、admin/、wiki/、single-player/
+│  │  └─ game/             # 多人与单人共用的 GameRoom.tsx、model.ts
+│  │     ├─ adapter/、room/、seats/、selection/
+│  │     └─ preparation/、night/、day/、journal/、panels/
+│  ├─ shared/              # ui/、roles/、会话和网络
+│  └─ styles/              # 全局主题与 layouts/{desktop,mobile}
+└─ test/                   # 按功能归组，fixtures/ 存放共享样本
+```
+
+Vite 从仓库根目录的 `public/` 加载静态资源。以下目录树记录长期规划。
+
 
 ```text
 apps/web/
@@ -908,7 +948,7 @@ main 推送（合并后）：
 
 **改动**
 
-- **终局回调**：`RoomManagerDeps.onGameFinished` 在房间提交 `finished`、发出通知之后触发，携带 `gameId`、胜方、原因、结束时间与每名入座玩家的 `(accountId, seat, role, alignment, won)`。角色与阵营取 `session.state.players` 的真实值（酒鬼的伪装身份不进入统计），胜负按终局阵营判定；座位只用于把引擎玩家关联回房间成员，不进入统计。配置了回调时，`status = 'ended'` 却没有 `verdict` 的终局抛 `invalid-game`。宿主在 `apps/server/src/application.ts` 把回调组装为账号战绩写入。
+- **终局回调**：`RoomManagerDeps.onGameFinished` 在房间提交 `finished`、发出通知之后触发，携带 `gameId`、胜方、原因、结束时间与每名入座玩家的 `(accountId, seat, role, alignment, won)`。角色与阵营取 `session.state.players` 的真实值（酒鬼的伪装身份不进入统计），胜负按终局阵营判定；座位只用于把引擎玩家关联回房间成员，不进入统计。配置了回调时，`status = 'ended'` 却没有 `verdict` 的终局抛 `invalid-game`。宿主在 `apps/server/src/application/create-application.ts` 把回调组装为账号战绩写入。
 - **账号域**：`packages/accounts/src/stats/game-stats.ts` 新增 `GameStatsService` / `GameStatsRepository` 端口；仓库只负责存取与分组，空维度补 0 与 `byRole` 排序归服务层，接口只返回原始计数（`games` / `wins`），胜率由前端换算。`AccountService.getPublicProfile` 按账号 id 返回主页视图。
 - **持久化**：迁移 `0006_amusing_shadow_king` 新增 `account_game_results`，主键 `(account_id, game_id)`；PostgreSQL 实现以 `ON CONFLICT DO NOTHING` 幂等写入，内存实现按同一键去重。跨局聚合、重复写、空账号补 0 由同一组断言同时覆盖两种实现。
 - **协议与接口**：`packages/protocol/src/dto/stats.ts` 新增 `accountStatsSchema`（严格对象，只有 `games` / `wins` 计数）；`GET /api/accounts/:accountId/stats` 需登录，目标账号的可见范围决定他人能否读取（`friends` 需好友关系，`private` 仅本人），查无账号返回 `404`。前端接入列为 `docs/FrontendTodoList.md` 的待办。
@@ -948,4 +988,4 @@ core 不再对插件上下文施加醉毒拦截。self/players 提供实时真�
 
 night.suppressWake 保留同槽 onNightResolve，夜醒之后重读生死、角色与 incarnation；插入动作保持插入者身份。ctx.simulate(role, statePath) 绑定模拟角色的元数据、效果来源与独立嵌套记账；酒鬼显式运行 simulated 能力，普卡以真实毒效果实现跨夜暂停、恢复与结算，详见 Architecture.md §4 / §7。
 
-角色目录由 apps/server/src/roles.ts 合并 troubleBrewingCatalogue 与已注册的镇民、外来者、爪牙和恶魔角色；非 TB 注册角色（如普卡）通过 characterName 获得显示名，未登记中文名时退回 id。目录启用状态取 registry.has，不把未实现的官方角色自动标为可用。
+角色目录由 apps/server/src/application/roles.ts 合并 troubleBrewingCatalogue 与已注册的镇民、外来者、爪牙和恶魔角色；非 TB 注册角色（如普卡）通过 characterName 获得显示名，未登记中文名时退回 id。目录启用状态取 registry.has，不把未实现的官方角色自动标为可用。

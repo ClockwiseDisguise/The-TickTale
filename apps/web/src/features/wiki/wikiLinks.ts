@@ -1,4 +1,4 @@
-import type { Role } from '../game/catalog';
+import type { Role } from '../../shared/roles/catalog';
 
 export const WIKI_ORIGIN = 'https://clocktower-wiki.gstonegames.com';
 

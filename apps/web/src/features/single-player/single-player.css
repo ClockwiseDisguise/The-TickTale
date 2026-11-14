@@ -1,0 +1,48 @@
+.single-player-app{min-height:100vh;background:#111827;color:var(--text)}
+.single-player-layout{display:grid;grid-template-columns:248px minmax(0,1fr);max-width:1840px;margin:auto;align-items:start}
+.single-player-controls{padding:22px 20px 28px;border-right:1px solid #354053;display:flex;flex-direction:column;gap:24px;min-height:calc(100dvh - 78px)}
+.single-player-heading .back-link{margin-bottom:24px;font-size:.8rem}
+.single-player-heading .eyebrow{color:var(--gold);font-size:.66rem;letter-spacing:.14em;margin:0 0 5px}
+.single-player-heading h1{font-family:var(--font-display);font-size:1.75rem;line-height:1.3;margin:0 0 10px}
+.single-player-heading>p:last-of-type,.single-player-controls section>p{font-size:.78rem;line-height:1.75;color:var(--muted);margin:0}
+.single-player-private{display:block;margin-top:12px;font-size:.65rem;color:var(--muted)}
+.single-player-controls h2{display:flex;align-items:center;gap:7px;font-size:.85rem;font-weight:600;margin:0 0 12px;color:var(--text)}
+.single-player-controls h2>span{margin-left:auto;font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.single-player-controls h2 small{display:flex;align-items:center;gap:3px;margin-left:auto;color:#a7c5dc;font-size:.66rem;font-weight:400}
+.single-player-clock{padding:16px 0;border-top:1px solid #354053;border-bottom:1px solid #354053}
+.single-player-time-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:12px 0 8px}
+.single-player-time-buttons .button{padding:7px 3px;min-width:0;min-height:35px;font-size:.75rem}
+.single-player-clock output{font-size:.67rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.single-player-actor-list{display:grid;gap:4px;max-height:375px;overflow:auto;padding-right:3px}
+.single-player-actor{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text);padding:9px 8px;min-height:49px;cursor:pointer}
+.single-player-actor:hover{background:#ffffff06}
+.single-player-actor.is-selected{border-color:#c7a56a66;background:#c7a56a10}
+.single-player-seat{display:grid;place-items:center;flex-shrink:0;width:28px;height:28px;border:1px solid #475569;border-radius:50%;font-size:.75rem;font-variant-numeric:tabular-nums;color:#b5c2d3}
+.single-player-seat.is-storyteller{border-radius:5px;border-color:#c7a56a66;color:var(--gold)}
+.single-player-actor-name{display:flex;flex-direction:column;gap:4px;min-width:0}
+.single-player-actor-name strong{font-size:.78rem;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.single-player-actor-name small{font-size:.65rem;color:var(--muted)}
+.single-player-pending-count{display:grid;place-items:center;flex-shrink:0;margin-left:auto;min-width:18px;height:18px;padding:0 4px;background:#c7a56a24;border-radius:4px;font-size:.67rem;color:var(--gold)}
+.single-player-tasks ul{list-style:none;display:grid;gap:5px;padding:0;margin:0;max-height:300px;overflow:auto}
+.single-player-tasks li button{display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;border-left:2px solid #c7a56a55;background:#c7a56a08;color:var(--text);text-align:left;width:100%;padding:10px;font-size:.76rem;line-height:1.6;cursor:pointer}
+.single-player-tasks li button:hover{background:#c7a56a15}
+.single-player-tasks li button svg{flex-shrink:0;color:var(--gold)}
+.single-player-restart{margin-top:auto;justify-content:flex-start;color:var(--muted);font-size:.8rem}
+.single-player-stage{min-width:0}
+.single-player-identity-panel .game-app{position:relative;isolation:isolate}
+.single-player-identity-panel .game-sky{position:absolute}
+.single-player-stage .game-workspace{padding:22px 24px 24px;max-width:none}
+.single-player-stage .game-columns{gap:16px}
+.single-player-stage .game-box{min-width:0}
+.single-player-identity-panel[hidden]{display:none}
+.single-player-stage .member-roster__profile{display:none}
+.single-player-error{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:16px 24px 0;padding:12px 16px;border:1px solid #a75d5d77;background:#a75d5d14;color:#f2c9c9;font-size:.85rem}
+.single-player-loading{display:grid;justify-items:center;gap:14px;max-width:560px;margin:12vh auto;padding:36px 24px;text-align:center}
+.single-player-loading>svg{color:var(--gold)}
+.single-player-loading h1{font-family:var(--font-display);margin:0}
+.single-player-loading p,.single-player-restarting{color:var(--muted)}
+.single-player-restarting{padding:36px}
+.single-player-controls button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media(min-width:901px) and (max-width:1250px){.single-player-layout{grid-template-columns:218px minmax(0,1fr)}.single-player-controls{padding-inline:14px}.single-player-stage .game-workspace{padding-inline:16px}.single-player-stage .game-columns{grid-template-columns:1fr}.single-player-stage .game-box{height:600px;max-height:none}.single-player-stage .game-columns{height:auto}.single-player-stage .game-box--static{height:620px}}
+@media(max-width:900px){.single-player-layout{display:flex;flex-direction:column}.single-player-controls{width:100%;min-height:0;padding:20px 18px;border-right:0;border-bottom:1px solid #354053;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}.single-player-heading{grid-column:1/-1}.single-player-heading .back-link{margin-bottom:16px}.single-player-heading h1{font-size:1.5rem}.single-player-heading>p:last-of-type{display:none}.single-player-private{margin-top:6px}.single-player-clock{padding:0;border:0}.single-player-identities{grid-column:1/-1;grid-row:3}.single-player-actor-list{display:flex;overflow-x:auto;max-height:none;padding:0 0 4px;gap:7px}.single-player-actor{flex:0 0 142px;width:142px;padding:9px 7px;border-color:#354053}.single-player-tasks ul{max-height:160px}.single-player-restart{grid-column:1/-1;margin:0;padding:6px 0}.single-player-stage{width:100%}.single-player-stage .game-workspace{padding:20px 16px 28px}.single-player-error{margin:16px}.single-player-controls h2{font-size:.8rem}.single-player-tasks li button{padding:8px;font-size:.72rem}}
+@media(max-width:420px){.single-player-controls{gap:18px 14px;padding-inline:14px}.single-player-time-buttons{gap:3px}.single-player-time-buttons .button{font-size:.68rem}.single-player-clock h2{flex-wrap:wrap}.single-player-clock h2 small{margin-left:0}.single-player-stage .game-workspace{padding-inline:12px}}

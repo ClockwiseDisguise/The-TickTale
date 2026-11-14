@@ -1,17 +1,16 @@
 import { useActionDraft } from './useActionDraft';
 import { Check, Moon } from 'lucide-react';
-import type { SendCommand } from '../ActionCard';
-import { roleById } from '../catalog';
+import type { SendCommand } from '../panels/types';
+import { roleById } from '../../../shared/roles/catalog';
 import type { NightAction, RoomSnapshot } from '../model';
-import { Clock, visibleSeatRole } from '../StaticPanels';
-import type { BeginSelection } from '../StaticPanels';
-import { PlayerToken } from './InformationTokens';
+import { Clock } from '../panels/Clock';
+import type { BeginSelection } from '../selection/types';
+import { PlayerSelection } from '../selection/SelectionChoices';
 
 export function DirectTargetAction({ action, snapshot, begin, send, host, now }: { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: number }) {
   const draft = useActionDraft(action, snapshot, action.eligiblePlayers, action.targets);
   const targetId = draft.picks[0];
   const actor = snapshot.seats.find(item => item.id === action.actorId);
-  const target = snapshot.seats.find(item => item.id === targetId);
   const role = roleById(action.roleId);
   const canChoose = action.stage === 'choose' && action.canAnswer !== false && (!host || action.canAnswer === true || action.status === 'delegated');
   return <section className="action-card direct-target-action">
@@ -23,9 +22,7 @@ export function DirectTargetAction({ action, snapshot, begin, send, host, now }:
     {canChoose ? <>
       {action.status === 'delegated' && <p className="muted">行动已超时，当前由说书人托管选择。</p>}
       <div className="information-tokens information-tokens--single"><div className="information-slot">
-        <button className="information-choice" aria-label="选择一名玩家" disabled={draft.blocked} onClick={() => begin({ kind: 'players', count: 1, eligible: action.eligiblePlayers, title: `为${role?.name}选择一名玩家`, complete: draft.choose })}>
-          <PlayerToken seat={target} role={target ? visibleSeatRole(snapshot, target) : undefined} /><span>{target ? `${target.number}号 · ${target.name}` : '选择一名玩家'}</span>
-        </button>
+        <PlayerSelection snapshot={snapshot} begin={begin} eligible={action.eligiblePlayers} selected={draft.picks} label="选择一名玩家" title={`为${role?.name}选择一名玩家`} decisionId={action.id} disabled={draft.blocked} onChange={draft.choose} />
         {targetId && <button className="information-clear" disabled={snapshot.paused} onClick={() => draft.choose([])}>清除</button>}
       </div></div>
       <button className="button button--primary button--wide" disabled={draft.blocked || !targetId || !action.eligiblePlayers.includes(targetId)} onClick={() => draft.submit(() => send({ type: 'submitAction', actionId: action.id, ids: [targetId!], roleIds: [] }, '选择已提交'))}><Check size={16} />提交选择</button>

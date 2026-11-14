@@ -1,13 +1,17 @@
 import { useState } from 'react';
-import { Modal } from '../../../shared/ui';
-import { roleById } from '../catalog';
+import { Modal } from '../../../shared/ui/Modal';
+import { roleById } from '../../../shared/roles/catalog';
 import type { Seat } from '../model';
 import type { NightInformation } from './types';
-import { CharacterToken, PlayerToken, ValueToken } from './InformationTokens';
+import { CharacterToken, PlayerToken } from '../selection/SelectionTokens';
+
+function ValueToken({ value }: { value: number | boolean }) {
+  return <span className="information-token information-token--value game-seat" aria-hidden="true">{typeof value === 'boolean' ? value ? '是' : '否' : value}</span>;
+}
 
 export function ReceivedNightInformation({ information, seats }: { information: NightInformation[]; seats: Seat[] }) {
   if (!information.length) return null;
-  return <section className="game-section night-information" id="night-information" aria-label="收到的信息" tabIndex={-1}><h3>收到的信息</h3>{[...information].reverse().map(info => <article className="night-information__receipt" key={info.id}>
+  return <section className="game-section night-information" aria-label="收到的信息" tabIndex={-1}><h3>收到的信息</h3>{[...information].reverse().map(info => <article className="night-information__receipt" key={info.id}>
     <p className="muted">{info.phaseLabel ?? `第 ${info.round} 夜`} · {info.sourceLabel ?? roleById(info.sourceRoleId)?.name ?? info.sourceRoleId}</p>
     <InformationContent info={info} seats={seats} />
   </article>)}</section>;
@@ -46,5 +50,10 @@ export function NightInformationNotice({ information, storageKey, blocked, onVie
     const next = [...seen, pending!.id]; setSeen(next);
     try { sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* In-memory acknowledgement remains available. */ }
   }
-  return <Modal title="您已获得信息" onClose={dismiss} footer={<button className="button button--primary" onClick={() => { dismiss(); onView(); }}>去查看</button>}><p>说书人已向您发送夜晚信息，请前往「我的角色」查看。</p></Modal>;
+  const identity = pending.messageType === 'identity';
+  const roleName = roleById(pending.roleId)?.name ?? pending.roleId;
+  const message = identity
+    ? `${roleName ? `您的角色是${roleName}` : '您的角色已分发'}，请前往「我的角色」查看角色详情。`
+    : '说书人已向您发送夜晚信息，请前往「我的角色」查看。';
+  return <Modal title={identity ? '角色已分发' : '您已获得信息'} onClose={dismiss} footer={<button className="button button--primary" onClick={() => { dismiss(); onView(); }}>去查看</button>}><p>{message}</p></Modal>;
 }

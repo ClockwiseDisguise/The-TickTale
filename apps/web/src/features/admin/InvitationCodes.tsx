@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, Copy, LoaderCircle, Plus } from 'lucide-react';
 import type { CreateInvitationCodeRequest, InvitationCodeDto, InvitationCodeListResponse } from '@ticktale/protocol';
-import { EmptyState, Field, Modal } from '../../shared/ui';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { Field } from '../../shared/ui/Field';
+import { Modal } from '../../shared/ui/Modal';
 import { HttpFailure } from '../../shared/network';
 import { createInvitationCode, listInvitationCodes, revokeInvitationCode } from './remoteTransport';
 import { InvitationTimestamp as Timestamp, invitationPerson } from './InvitationDetails';

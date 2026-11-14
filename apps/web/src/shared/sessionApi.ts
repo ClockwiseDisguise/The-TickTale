@@ -1,0 +1,15 @@
+import { accountProfileSchema, type AccountProfileDto } from '@ticktale/protocol';
+import { http } from './network';
+import type { UserProfile } from './types';
+
+export function remoteProfile(profile: AccountProfileDto): UserProfile {
+  return {
+    id: profile.id, username: profile.username, displayName: profile.displayName,
+    email: profile.email, avatar: profile.avatar ?? undefined, createdAt: profile.createdAt,
+    recordsVisibility: profile.recordsVisibility, role: profile.role,
+  };
+}
+
+export async function remoteCurrentProfile(silent = false): Promise<UserProfile> {
+  return remoteProfile(accountProfileSchema.parse(await http('/auth/me', undefined, 'GET', !silent)));
+}

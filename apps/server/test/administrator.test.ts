@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import * as administrator from '../src/administrator.js';
+import * as administrator from '../src/cli/administrator.js';
 import { readServerConfig } from '../src/config/env.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -28,7 +28,7 @@ describe('administrator provisioning', () => {
     const password = 'CorrectHorseBatteryStaple1';
     const require = createRequire(import.meta.url);
     try {
-      const result = await promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/account-create.ts', import.meta.url)), '--username', 'operator', '--email', 'operator@qq.com', '--display-name', 'Operator'], {
+      const result = await promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/cli/account-create.ts', import.meta.url)), '--username', 'operator', '--email', 'operator@qq.com', '--display-name', 'Operator'], {
         env: { ...process.env, TICKTALE_STORAGE: 'pglite', TICKTALE_PGLITE_DATA_DIR: dataDir, TICKTALE_ACCOUNT_PASSWORD: password },
         windowsHide: true,
       });
@@ -55,10 +55,10 @@ describe('administrator provisioning', () => {
     const require = createRequire(import.meta.url);
     const env = { ...process.env, TICKTALE_STORAGE: 'pglite', TICKTALE_PGLITE_DATA_DIR: dataDir };
     try {
-      await promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/account-create.ts', import.meta.url)), '--username', 'operator', '--email', 'operator@qq.com', '--display-name', 'Operator'], {
+      await promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/cli/account-create.ts', import.meta.url)), '--username', 'operator', '--email', 'operator@qq.com', '--display-name', 'Operator'], {
         env: { ...env, TICKTALE_ACCOUNT_PASSWORD: password }, windowsHide: true,
       });
-      const disabled = await promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/account-disable.ts', import.meta.url)), '--username', 'operator'], {
+      const disabled = await promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/cli/account-disable.ts', import.meta.url)), '--username', 'operator'], {
         env, windowsHide: true,
       });
       expect(disabled.stdout).toContain('Account disabled: operator');
@@ -97,15 +97,15 @@ describe('account role provisioning', () => {
       return response.headers.get('set-cookie')!.split(';')[0]!;
     };
     try {
-      await promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/account-create.ts', import.meta.url)), '--username', 'operator', '--email', 'operator@qq.com', '--display-name', 'Operator'], {
+      await promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/cli/account-create.ts', import.meta.url)), '--username', 'operator', '--email', 'operator@qq.com', '--display-name', 'Operator'], {
         env: { ...env, TICKTALE_ACCOUNT_PASSWORD: password }, windowsHide: true,
       });
-      const roleChange = await promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/account-role.ts', import.meta.url)), '--username', 'operator', '--role', 'admin'], {
+      const roleChange = await promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/cli/account-role.ts', import.meta.url)), '--username', 'operator', '--role', 'admin'], {
         env, windowsHide: true,
       });
       expect(roleChange.stdout).toContain('Account role updated: operator -> admin');
 
-      await expect(promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/account-role.ts', import.meta.url)), '--username', 'operator', '--role', 'owner'], {
+      await expect(promisify(execFile)(process.execPath, [require.resolve('tsx/cli'), fileURLToPath(new URL('../src/cli/account-role.ts', import.meta.url)), '--username', 'operator', '--role', 'owner'], {
         env, windowsHide: true,
       })).rejects.toMatchObject({ code: 1 });
 

@@ -1,33 +1,58 @@
-import { GameSky, useSkyPhase } from './GameSky';
-import { grimoireTable } from './GrimoirePanel';
+import { GameSky, useSkyPhase } from './room/GameSky';
+import { grimoireTable } from './panels/GrimoirePanel';
 import { NightInformationNotice } from './night/NightInformation';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, BookOpen, Check, Copy, Eye, Moon, Shield, Trophy, UserRound, Users } from 'lucide-react';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
 import type { RoomEntry } from '../../shared/types';
 import type { RemovalReason } from '@ticktale/protocol';
 import { browserStorage } from '../../shared/session';
-import { AppHeader, EmptyState, Modal, useToast } from '../../shared/ui';
+import { AppHeader } from '../../app/shell/AppHeader';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { Modal } from '../../shared/ui/Modal';
+import { useToast } from '../../shared/ui/useToast';
 import { MotionTabs, usePanelMotion } from '../../shared/motion';
-import { createRemoteAdapter } from './remoteAdapter';
-import { CATEGORY_NAMES, roleById } from './catalog';
+import { createRemoteAdapter } from './adapter/createRemoteAdapter';
+import { CATEGORY_NAMES, roleById } from '../../shared/roles/catalog';
 import type { Category } from './model';
 import type { Command, GameAdapter, RoomMember, Seat } from './model';
 import { isStoryteller, remoteWriteBlocked } from './model';
-import { PanelBanner } from './PanelBanner';
-import { RoleIcon } from './RoleIcon';
-import { RoomMembersPanel, ScriptInfo, SeatDisplaySettings, SeatRing, SelectionBanner, StaticSummary } from './StaticPanels';
-import type { Selection } from './StaticPanels';
-import { ChatPanel, DeclarationPanel, DecisionsPanel, LogsPanel, MyRolePanel, SettingsPanel, SettlementPanel, VotingPanel } from './GamePanels';
+import { PanelBanner } from './panels/PanelBanner';
+import { RoleIcon } from '../../shared/roles/RoleIcon';
+import { RoomMembersPanel } from './room/RoomMembersPanel';
+import { ScriptInfo } from './room/ScriptInfo';
+import { SeatDisplaySettings } from './seats/SeatDisplaySettings';
+import { SeatRing } from './seats/SeatRing';
+import { SelectionBanner } from './selection/SelectionBanner';
+import { StaticSummary } from './room/StaticSummary';
+import type { SeatView } from './seats/seatView';
+import type { Selection } from './selection/types';
+import { ChatPanel } from './panels/ChatPanel';
+import { DeclarationPanel } from './day/DeclarationPanel';
+import { DecisionsPanel } from './panels/DecisionsPanel';
+import { LogsPanel } from './journal/LogsPanel';
+import { MyRolePanel } from './panels/MyRolePanel';
+import { SettingsPanel } from './preparation/SettingsPanel';
+import { SettlementPanel } from './panels/SettlementPanel';
+import { VotingPanel } from './day/VotingPanel';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
-import { AllocationCounts, SetupIssues, readyToDistribute } from './SetupFeedback';
+import { AllocationCounts, SetupIssues, readyToDistribute } from './preparation/SetupFeedback';
 
-type Props = { room: RoomEntry; onLeave(): void; onProfile(): void; onFriends?(): void; onLogout?(): void; onRemoved?(reason: RemovalReason): void };
+type Props = {
+  room: RoomEntry; onLeave(): void; onProfile(): void; onFriends?(): void; onLogout?(): void; onRemoved?(reason: RemovalReason): void;
+  adapterFactory?: typeof createRemoteAdapter;
+  now?: () => number;
+  active?: boolean;
+  hideHeader?: boolean;
+  roomManagement?: boolean;
+  focusPanel?: { key: number; tab: 'decisions' | 'role' | 'vote' };
+};
 export function GameRoom(props: Props) {
   return <GameWorkspace {...props} />;
 }
 
-function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemoved }: Props) {
+function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemoved, adapterFactory = createRemoteAdapter, now: clock = Date.now, active = true, hideHeader = false, roomManagement = true, focusPanel }: Props) {
+  const panelId = useId();
   const departure = useRef<'idle' | 'pending' | 'done'>('idle');
   function finishDeparture() {
     if (departure.current === 'done') return;
@@ -36,11 +61,11 @@ function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemove
     browserStorage()?.removeItem(ACTIVE_ROOM_KEY);
     onLeave();
   }
-  const adapter: GameAdapter = useMemo(() => createRemoteAdapter(room, reason => {
+  const adapter: GameAdapter = useMemo(() => adapterFactory(room, reason => {
     // 主动离开也会让服务端推送移除事件；此时返回大厅即可，不提示“被移出”。
     if (departure.current !== 'idle') { finishDeparture(); return; }
     (onRemoved ?? onLeave)(reason);
-  }), [room.id, room.viewer, room.profile.id]);
+  }), [room.id, room.viewer, room.profile.id, adapterFactory]);
   const adapterLease = useRef<{ adapter: GameAdapter; active: boolean } | null>(null);
   useEffect(() => {
     const lease = adapterLease.current?.adapter === adapter ? adapterLease.current : { adapter, active: false };
@@ -52,12 +77,13 @@ function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemove
   const tableSnapshot = grimoireTable(snapshot);
   const phaseSky = useSkyPhase(snapshot.phase);
   const sky = phaseSky;
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(clock);
   const [staticTab, setStaticTab] = useState<'status' | 'script' | 'members'>('status');
   useEffect(() => { if (snapshot.grimoire?.state === 'viewing') setStaticTab('status'); }, [snapshot.grimoire?.state]);
   const [dynamicTab, setDynamicTab] = useState(room.viewer === 'storyteller' ? 'settings' : 'role');
-  const [avatars, setAvatars] = useState(true);
-  const [seatView, setSeatView] = useState<'circle' | 'list' | null>(null);
+  const appliedFocus = useRef<number | undefined>(undefined);
+  const [avatars, setAvatars] = useState(() => snapshot.viewer !== 'storyteller');
+  const [seatView, setSeatView] = useState<SeatView | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [selectionNotice, setSelectionNotice] = useState('');
   const [collapsedRoleGroups, setCollapsedRoleGroups] = useState<Category[]>([]);
@@ -109,8 +135,7 @@ function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemove
     }
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     selectionOrigin.current ??= { staticTab, dynamicTab, staticScroll: staticContent.current?.scrollTop ?? 0, dynamicScroll: dynamicContent.current?.scrollTop ?? 0, x: window.scrollX, y: window.scrollY, trigger, panel: originPanel ?? (staticPanel.current?.contains(trigger) ? 'static' : 'dynamic') };
-    const action = host ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : snapshot.myAction;
-    setSelection({ ...request, ...(action?.decision && !request.presetSeat ? { decisionId: action.id } : {}), selected: [] }); setStaticTab(request.kind === 'players' ? 'status' : 'script');
+    setSelection({ ...request, selected: [] }); setStaticTab(request.kind === 'players' ? 'status' : 'script');
     cancelAnimationFrame(navigationFrame.current ?? 0);
     navigationFrame.current = requestAnimationFrame(() => {
       if (staticContent.current) staticContent.current.scrollTop = 0;
@@ -199,7 +224,9 @@ function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemove
     if (!action || action.id !== selection.decisionId || action.canAnswer === false || snapshot.network.connection !== 'connected') {
       cancelSelection(); setSelectionNotice('当前行动权限已更新，请查看最新行动。'); return;
     }
-    const allowed = selection.kind === 'players' ? action.eligiblePlayers : action.eligibleRoles.length ? action.eligibleRoles
+    const allowed = selection.kind === 'players' ? action.eligiblePlayers
+      : action.decision?.grimoire ? (selection.roleField === 'perceivedRole' ? action.decision.grimoire.perceivedRoles : action.decision.grimoire.roles).map(id => snapshot.roles.find(role => role.id === id)?.icon ?? id)
+      : action.eligibleRoles.length ? action.eligibleRoles
       : action.decision?.information?.shape === 'role' ? action.decision.information.roles.map(id => snapshot.roles.find(role => role.id === id)?.icon ?? id)
       : action.decision?.registration?.allowed.flatMap(option => option.role ? [snapshot.roles.find(role => role.id === option.role)?.icon ?? option.role] : []) ?? [];
     const eligible = selection.eligible.filter(id => allowed.includes(id));
@@ -212,19 +239,25 @@ function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemove
     if (!snapshot.presetCandidates) return;
     setSelection(current => current?.presetSeat ? { ...current, eligible: snapshot.presetCandidates!.find(item => item.seat === current.presetSeat)?.roles ?? [] } : current);
   }, [snapshot.presetCandidates]);
-  useEffect(() => { const timer = setInterval(() => { setNow(Date.now()); try { const result = adapter.dispatch({ type: 'tick' }); if (result) void result.catch(() => {}); } catch { /* A stale timer cannot mutate a completed session. */ } }, 500); return () => clearInterval(timer); }, [adapter]);
+  useEffect(() => { if (!active) return; setNow(clock()); const timer = setInterval(() => { setNow(clock()); try { const result = adapter.dispatch({ type: 'tick' }); if (result) void result.catch(() => {}); } catch { /* A stale timer cannot mutate a completed session. */ } }, 500); return () => clearInterval(timer); }, [adapter, active, clock]);
+  useEffect(() => { if (active) setNow(clock()); }, [snapshot, active, clock]);
   useEffect(() => {
     if (previousPhase.current !== snapshot.phase) { setSelection(null); setClosingSelection(null); selectionOrigin.current = null; cancelAnimationFrame(navigationFrame.current ?? 0); if (snapshot.phase === 'night') setDynamicTab(host ? 'decisions' : 'role'); if (snapshot.phase === 'day') setDynamicTab(host ? 'settings' : 'vote'); if (snapshot.phase === 'setup') setDynamicTab(host ? 'settings' : 'role'); if (snapshot.phase === 'finished') setDynamicTab('settlement'); }
     if (previousDay.current !== snapshot.dayStage && snapshot.phase === 'day' && ['nominations', 'debate', 'vote', 'execution'].includes(snapshot.dayStage)) setDynamicTab(host ? 'decisions' : 'vote');
     previousPhase.current = snapshot.phase; previousDay.current = snapshot.dayStage;
   }, [snapshot.phase, snapshot.dayStage, host]);
   useEffect(() => {
+    if (!active || !focusPanel || snapshot.network.connection !== 'connected' || appliedFocus.current === focusPanel.key) return;
+    appliedFocus.current = focusPanel.key;
+    setDynamicTab(focusPanel.tab);
+  }, [active, focusPanel?.key, snapshot.network.connection]);
+  useEffect(() => {
     if (!snapshot.rolesDealt) return;
     setManagedSeat(null); setDistributionOpen(false); setConfirmation(null);
     setSelection(null); setClosingSelection(null); selectionOrigin.current = null;
     cancelAnimationFrame(navigationFrame.current ?? 0);
   }, [snapshot.rolesDealt]);
-  useEffect(() => { if (snapshot.phase !== 'finished' || !snapshot.resultAt) return; const timer = setTimeout(() => setResultSeen(snapshot.resultAt), Math.max(0, 30000 - (Date.now() - snapshot.resultAt))); return () => clearTimeout(timer); }, [snapshot.phase, snapshot.resultAt]);
+  useEffect(() => { if (!active || snapshot.phase !== 'finished' || !snapshot.resultAt) return; const remaining = 30000 - (clock() - snapshot.resultAt); if (remaining <= 0) { setResultSeen(snapshot.resultAt); return; } if (clock !== Date.now) return; const timer = setTimeout(() => setResultSeen(snapshot.resultAt), remaining); return () => clearTimeout(timer); }, [active, snapshot.phase, snapshot.resultAt, clock, now]);
 
   const bannerSelection = selection ?? closingSelection;
   const noticeId = `${snapshot.startedAt}:${snapshot.round}:${snapshot.eventNotice ?? ''}`;
@@ -234,24 +267,24 @@ function GameWorkspace({ room, onLeave, onProfile, onFriends, onLogout, onRemove
   const goToFriends = onFriends ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onFriends(); else confirm('前往好友页面', '服务器对局会保留，可从好友页返回房间。', onFriends); } : undefined;
   const common = { room: viewRoom, snapshot, send, begin, now };
   const content = dynamicTab === 'settlement' && snapshot.phase === 'finished' ? <SettlementPanel snapshot={snapshot} send={send} confirm={confirm} leave={leave} /> : dynamicTab === 'settings' ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)} /> : dynamicTab === 'decisions' ? snapshot.phase === 'finished' ? <EmptyState title="本局已结束" description="能力决策已归档，请前往全局日志复盘。" /> : <DecisionsPanel {...common} confirm={confirm} /> : dynamicTab === 'logs' ? <LogsPanel snapshot={snapshot} /> : dynamicTab === 'chat' ? <ChatPanel {...common} /> : dynamicTab === 'declaration' ? <DeclarationPanel {...common} /> : dynamicTab === 'vote' ? <VotingPanel {...common} /> : <MyRolePanel {...common} />;
-  return <div className="game-app" data-phase={snapshot.phase} data-sky={sky}><GameSky /><AppHeader profile={room.profile} onHome={leave} onFriends={goToFriends} onProfile={() => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onProfile(); else confirm('前往个人主页', '服务器对局会保留，可从大厅重新进入。', onProfile); }} onLogout={logout} />
+  return <div className="game-app" data-phase={snapshot.phase} data-sky={sky}><GameSky />{!hideHeader && active && <AppHeader profile={room.profile} onHome={leave} onFriends={goToFriends} onProfile={() => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onProfile(); else confirm('前往个人主页', '服务器对局会保留，可从大厅重新进入。', onProfile); }} onLogout={logout} />}
     <main className="game-workspace"><div className="room-heading"><div className="room-heading__identity"><button className="icon-button" aria-label="返回大厅" onClick={leave}><ArrowLeft size={18} /></button><div className="room-heading__title"><h1>{room.title}</h1><span className="room-heading__status"><span className={`room-status${(snapshot.network.connection !== 'connected') ? ' room-status--offline' : ''}`} role="status" title="重连后恢复服务器的最新状态。"><i aria-hidden="true" />{snapshot.network.connection === 'connected' ? '已连接服务器' : snapshot.network.connection === 'connecting' ? '连接服务器中' : '连接中断，正在重连'}</span><SeatDisplaySettings avatars={avatars} onAvatarsChange={setAvatars} seatView={seatView} seatCount={snapshot.seats.length} onSeatViewChange={setSeatView} /></span></div></div><div className="room-heading__meta"><button className="room-code" title="复制房间号" onClick={() => { void navigator.clipboard.writeText(room.id).then(() => notify('房间号已复制', 'success')).catch(() => notify(`房间号：${room.id}`, 'info')); }}>#{room.id}<Copy size={13} /></button><span className={`identity-badge identity-badge--${viewRoom.viewer}`}>{host ? <Shield size={14} /> : viewRoom.viewer === 'spectator' ? <Eye size={14} /> : <Moon size={14} />}{host ? '说书人' : viewRoom.viewer === 'spectator' ? '观众' : '玩家'}</span></div></div>
       {snapshot.pendingDeclaration ? <p className="game-callout" role="status">{snapshot.pendingDeclaration.actor}号声明使用猎手能力，目标为 {snapshot.pendingDeclaration.target}号；等待说书人处理。</p> : snapshot.declarationResult ? <p className="game-callout" role="status">猎手声明结果：{snapshot.declarationResult.text}</p> : null}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
-        <section ref={staticPanel} className={`game-box game-box--static ${selection ? 'game-box--selecting' : ''}`} tabIndex={-1} aria-label="对局静态展示"><div className="game-box__heading"><MotionTabs activeKey={staticTab} className="game-tabs" label="对局展示"><button role="tab" aria-selected={staticTab === 'status'} aria-controls="static-panel" id="tab-status" onClick={() => setStaticTab('status')} className={staticTab === 'status' ? 'is-active' : ''}><Users size={16} />对局状态</button><button role="tab" aria-selected={staticTab === 'members'} aria-controls="static-panel" id="tab-members" onClick={() => setStaticTab('members')} className={staticTab === 'members' ? 'is-active' : ''}><UserRound size={16} />房间成员</button><button role="tab" aria-selected={staticTab === 'script'} aria-controls="static-panel" id="tab-script" onClick={() => setStaticTab('script')} className={staticTab === 'script' ? 'is-active' : ''}><BookOpen size={16} />剧本信息</button></MotionTabs><StaticSummary snapshot={tableSnapshot} tab={staticTab} />{bannerSelection ? <SelectionBanner key={staticTab} contentRef={staticContent} selection={bannerSelection} cancel={cancelSelection} exiting={!selection} onExited={() => setClosingSelection(null)} /> : showDawnNotice && <PanelBanner key={staticTab + noticeId} label="黎明公告" compact title={snapshot.eventNotice!} actionLabel="知道了" contentRef={staticContent} onAction={() => setClosingNoticeId(noticeId)} exiting={closingNoticeId === noticeId} onExited={() => { setNoticeSeen(noticeId); setClosingNoticeId(undefined); }} />}</div><div ref={staticContent} id="static-panel" role="tabpanel" aria-labelledby={`tab-${staticTab}`} className="game-box__content">{staticTab === 'status' ? <SeatRing snapshot={tableSnapshot} avatars={avatars} seatView={seatView} selection={selection} onChoose={choose} onSeat={seatClick} onDrunkRole={chooseDrunkRole} onManage={seat => preparing || snapshot.phase === 'finished' ? setManagedSeat(seat) : undefined} now={now} /> : staticTab === 'members' ? <RoomMembersPanel snapshot={snapshot} canArrange={host && preparing} canKick={roomHost && preparing} canDisband={roomHost && (preparing || snapshot.phase === 'finished')} canLeave={preparing && !roomHost && !host} busy={remoteWriteBlocked(snapshot)} onArrange={arrangeMember} onUnseat={unseatMember} onKick={kickMember} onDisband={disbandRoom} onLeaveRoom={leaveMembership} onViewProfile={setViewedMember} onInvite={preparing ? goToFriends : undefined} /> : <ScriptInfo snapshot={snapshot} selection={selection} choose={choose} collapsedCategories={collapsedRoleGroups} onToggleCategory={category => setCollapsedRoleGroups(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category])} />}</div></section>
-        <section ref={dynamicPanel} className="game-box game-box--dynamic" tabIndex={-1} aria-label="角色与对局操作"><MotionTabs activeKey={dynamicTab} className="game-tabs game-tabs--dynamic" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} label="对局操作">{tabs.map(tab => <button key={tab.id} role="tab" id={`tab-${tab.id}`} aria-selected={dynamicTab === tab.id} aria-controls="dynamic-panel" className={dynamicTab === tab.id ? 'is-active' : ''} onClick={() => setDynamicTab(tab.id)}>{tab.name}</button>)}</MotionTabs><div ref={dynamicContent} className="game-box__content" id="dynamic-panel" role="tabpanel" aria-labelledby={`tab-${dynamicTab}`}>{content}</div></section>
+        <section ref={staticPanel} className={`game-box game-box--static ${selection ? 'game-box--selecting' : ''}`} tabIndex={-1} aria-label="对局静态展示"><div className="game-box__heading"><MotionTabs activeKey={staticTab} className="game-tabs" label="对局展示"><button role="tab" aria-selected={staticTab === 'status'} aria-controls={`${panelId}-static`} id={`${panelId}-tab-status`} onClick={() => setStaticTab('status')} className={staticTab === 'status' ? 'is-active' : ''}><Users size={16} />对局状态</button><button role="tab" aria-selected={staticTab === 'members'} aria-controls={`${panelId}-static`} id={`${panelId}-tab-members`} onClick={() => setStaticTab('members')} className={staticTab === 'members' ? 'is-active' : ''}><UserRound size={16} />房间成员</button><button role="tab" aria-selected={staticTab === 'script'} aria-controls={`${panelId}-static`} id={`${panelId}-tab-script`} onClick={() => setStaticTab('script')} className={staticTab === 'script' ? 'is-active' : ''}><BookOpen size={16} />剧本信息</button></MotionTabs><StaticSummary snapshot={tableSnapshot} tab={staticTab} />{bannerSelection ? <SelectionBanner key={staticTab} contentRef={staticContent} selection={bannerSelection} cancel={cancelSelection} exiting={!selection} onExited={() => setClosingSelection(null)} /> : showDawnNotice && <PanelBanner key={staticTab + noticeId} label="黎明公告" compact title={snapshot.eventNotice!} actionLabel="知道了" contentRef={staticContent} onAction={() => setClosingNoticeId(noticeId)} exiting={closingNoticeId === noticeId} onExited={() => { setNoticeSeen(noticeId); setClosingNoticeId(undefined); }} />}</div><div ref={staticContent} id={`${panelId}-static`} role="tabpanel" aria-labelledby={`${panelId}-tab-${staticTab}`} className="game-box__content">{staticTab === 'status' ? <SeatRing snapshot={tableSnapshot} avatars={avatars} seatView={seatView} selection={selection} onChoose={choose} onSeat={seatClick} onDrunkRole={chooseDrunkRole} onManage={seat => preparing || snapshot.phase === 'finished' ? setManagedSeat(seat) : undefined} now={now} /> : staticTab === 'members' ? <RoomMembersPanel snapshot={snapshot} canArrange={host && preparing} canKick={roomManagement && roomHost && preparing} canDisband={roomManagement && roomHost && (preparing || snapshot.phase === 'finished')} canLeave={roomManagement && preparing && !roomHost && !host} busy={remoteWriteBlocked(snapshot)} onArrange={arrangeMember} onUnseat={unseatMember} onKick={kickMember} onDisband={disbandRoom} onLeaveRoom={leaveMembership} onViewProfile={member => { if (roomManagement) setViewedMember(member); }} onInvite={roomManagement && preparing ? goToFriends : undefined} /> : <ScriptInfo snapshot={snapshot} selection={selection} choose={choose} collapsedCategories={collapsedRoleGroups} onToggleCategory={category => setCollapsedRoleGroups(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category])} />}</div></section>
+        <section ref={dynamicPanel} className="game-box game-box--dynamic" tabIndex={-1} aria-label="角色与对局操作"><MotionTabs activeKey={dynamicTab} className="game-tabs game-tabs--dynamic" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} label="对局操作">{tabs.map(tab => <button key={tab.id} role="tab" id={`${panelId}-tab-${tab.id}`} aria-selected={dynamicTab === tab.id} aria-controls={`${panelId}-dynamic`} className={dynamicTab === tab.id ? 'is-active' : ''} onClick={() => setDynamicTab(tab.id)}>{tab.name}</button>)}</MotionTabs><div ref={dynamicContent} className="game-box__content" id={`${panelId}-dynamic`} role="tabpanel" aria-labelledby={`${panelId}-tab-${dynamicTab}`}>{content}</div></section>
       </div>
     </main>
-    {viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id} information={snapshot.nightInformation ?? []} storageKey={'ticktale.information-seen:' + room.id + ':' + room.profile.id} blocked={!!confirmation || distributionOpen || !!managedSeat} onView={() => {
+    {active && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id} information={snapshot.nightInformation ?? []} storageKey={'ticktale.information-seen:' + room.id + ':' + room.profile.id} blocked={!!confirmation || distributionOpen || !!managedSeat} onView={() => {
       setSelection(null); selectionOrigin.current = null; setDynamicTab('role');
       cancelAnimationFrame(navigationFrame.current ?? 0);
-      navigationFrame.current = requestAnimationFrame(() => { const target = document.getElementById('night-information'); target?.scrollIntoView({ behavior: 'instant', block: 'center' }); target?.focus({ preventScroll: true }); });
+      navigationFrame.current = requestAnimationFrame(() => { const target = dynamicPanel.current?.querySelector<HTMLElement>('.night-information'); target?.scrollIntoView({ behavior: 'instant', block: 'center' }); target?.focus({ preventScroll: true }); });
     }} />}
-    {confirmation && <Modal title={confirmation.title} onClose={() => setConfirmation(null)} footer={<><button className="button button--secondary" onClick={() => setConfirmation(null)}>取消</button><button className="button button--primary" onClick={() => { const action = confirmation.action; setConfirmation(null); action(); }}>确认</button></>}><p>{confirmation.body}</p></Modal>}
-    {distributionOpen && host && preparing && <Modal title="确认分发角色" onClose={() => setDistributionOpen(false)} footer={<><button className="button button--secondary" onClick={() => setDistributionOpen(false)}>返回修改</button><button className="button button--primary" disabled={remoteWriteBlocked(snapshot) || !readyToDistribute(snapshot)} onClick={() => { if (readyToDistribute(snapshot)) send({ type: 'distribute' }, '分发请求已提交'); }}>确认分发</button></>}><p>核对角色预设。分发后座位结构将锁定，玩家只会收到自己的认知角色。</p><AllocationCounts snapshot={snapshot} /><SetupIssues snapshot={snapshot} />{!readyToDistribute(snapshot) && <p className="form-error" role="status">房间准备状态已变化，请返回修改后重新核对。</p>}<div className="distribution-review">{snapshot.seats.map(seat => { const secret = snapshot.secretSeats.find(item => item.id === seat.id); const role = roleById(secret?.presetRole); return <div key={seat.id}><span>{seat.number}号</span><strong>{seat.name}</strong><RoleIcon role={role} size={32} /><span>{role?.name ?? '未分配'}{secret?.presetPerceivedRole && <small className="drunk-perception">认知：{roleById(secret.presetPerceivedRole)?.name}</small>}</span></div>; })}</div></Modal>}
-    {viewedMember && <PlayerProfileModal accountId={viewedMember.id} fallbackName={viewedMember.name} onClose={() => setViewedMember(null)} />}
-    {managedSeat && <Modal title={`${managedSeat.number}号 · ${managedSeat.name ?? '空座位'}`} onClose={() => setManagedSeat(null)}><div className="game-stack">{snapshot.phase === 'setup' ? host ? <><button className="button button--secondary" onClick={() => preset(managedSeat)}>选择 / 更换预设角色</button><button className="button button--ghost" onClick={() => { send({ type: 'preset', id: managedSeat.id, text: '' }); setManagedSeat(null); }}>清除角色预设</button>{!managedSeat.playerId && !!snapshot.roomMembers?.some(member => member.seat === null && !member.storyteller) && <div className="game-stack"><p className="muted">选择一名未落座成员坐到 {managedSeat.number} 号座位：</p>{snapshot.roomMembers.filter(member => member.seat === null && !member.storyteller).map(member => <button key={member.id} type="button" className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={remoteWriteBlocked(snapshot)} onClick={() => { send({ type: 'assignSeat', id: member.id, value: managedSeat.number }, `已将 ${member.name} 安排到 ${managedSeat.number} 号座位`); setManagedSeat(null); }}>安排「{member.name}」入座</button>)}</div>}{managedSeat.playerId && <button className="button button--secondary" onClick={() => { const target = managedSeat; setManagedSeat(null); confirm('移出座位', `确认将 ${target.name} 移出座位？玩家仍留在房间。`, () => send({ type: 'removePlayer', id: target.id })); }}>将玩家移出座位</button>}<button className="button button--danger" disabled={remoteWriteBlocked(snapshot) || snapshot.seats.length <= 5} onClick={() => { const target = managedSeat; setManagedSeat(null); confirm('移除座位', `确认${target.playerId ? '移出玩家并' : ''}移除 ${target.number} 号座位？仅清除该座位的预设，其余预设随编号调整并保留。`, () => send({ type: 'removeSeat', id: target.id })); }}>移除{managedSeat.playerId ? '玩家及' : ''}座位</button></> : managedSeat.id === snapshot.selfSeatId ? <button className="button button--secondary" onClick={() => { send({ type: 'stand' }); setManagedSeat(null); }}>离开座位</button> : <p className="muted">{managedSeat.playerId ? '这个座位已有玩家。' : '点击圆形座位即可落座。'}</p> : <><div className="revealed-role"><RoleIcon role={roleById(managedSeat.revealedRole)} size={90} /><h3>{roleById(managedSeat.revealedRole)?.name}</h3><p>{managedSeat.revealedFaction === 'good' ? '善良' : '邪恶'}阵营 · {managedSeat.alive ? '存活' : '死亡'}</p>{managedSeat.perceivedReveal && <p>自以为：{roleById(managedSeat.perceivedReveal)?.name}</p>}</div><p>{roleById(managedSeat.revealedRole)?.text}</p></>}</div></Modal>}
-    {snapshot.phase === 'finished' && snapshot.resultAt !== resultSeen && <Modal title="故事落幕" dismissible={false} onClose={() => undefined} footer={<button className="button button--primary" onClick={() => { setResultSeen(snapshot.resultAt); setDynamicTab('settlement'); }}>查看结算<Check size={16} /></button>}><div className={`game-result game-result--${snapshot.winner}`}><Trophy size={52} strokeWidth={1} /><h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜！</h2><p>{snapshot.winnerReason}</p>{snapshot.selfSeatId && <p>你的阵营：{snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.revealedFaction === 'good' ? '善良' : '邪恶'} · {snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.revealedFaction === snapshot.winner ? '获胜' : '落败'}</p>}</div></Modal>}
+    {active && confirmation && <Modal title={confirmation.title} onClose={() => setConfirmation(null)} footer={<><button className="button button--secondary" onClick={() => setConfirmation(null)}>取消</button><button className="button button--primary" onClick={() => { const action = confirmation.action; setConfirmation(null); action(); }}>确认</button></>}><p>{confirmation.body}</p></Modal>}
+    {active && distributionOpen && host && preparing && <Modal title="确认分发角色" onClose={() => setDistributionOpen(false)} footer={<><button className="button button--secondary" onClick={() => setDistributionOpen(false)}>返回修改</button><button className="button button--primary" disabled={remoteWriteBlocked(snapshot) || !readyToDistribute(snapshot)} onClick={() => { if (readyToDistribute(snapshot)) send({ type: 'distribute' }, '分发请求已提交'); }}>确认分发</button></>}><p>核对角色预设。分发后座位结构将锁定，玩家只会收到自己的认知角色。</p><AllocationCounts snapshot={snapshot} /><SetupIssues snapshot={snapshot} />{!readyToDistribute(snapshot) && <p className="form-error" role="status">房间准备状态已变化，请返回修改后重新核对。</p>}<div className="distribution-review">{snapshot.seats.map(seat => { const secret = snapshot.secretSeats.find(item => item.id === seat.id); const role = roleById(secret?.presetRole); return <div key={seat.id}><span>{seat.number}号</span><strong>{seat.name}</strong><RoleIcon role={role} size={32} /><span>{role?.name ?? '未分配'}{secret?.presetPerceivedRole && <small className="drunk-perception">认知：{roleById(secret.presetPerceivedRole)?.name}</small>}</span></div>; })}</div></Modal>}
+    {active && viewedMember && <PlayerProfileModal accountId={viewedMember.id} fallbackName={viewedMember.name} onClose={() => setViewedMember(null)} />}
+    {active && managedSeat && <Modal title={`${managedSeat.number}号 · ${managedSeat.name ?? '空座位'}`} onClose={() => setManagedSeat(null)}><div className="game-stack">{snapshot.phase === 'setup' ? host ? <><button className="button button--secondary" onClick={() => preset(managedSeat)}>选择 / 更换预设角色</button><button className="button button--ghost" onClick={() => { send({ type: 'preset', id: managedSeat.id, text: '' }); setManagedSeat(null); }}>清除角色预设</button>{!managedSeat.playerId && !!snapshot.roomMembers?.some(member => member.seat === null && !member.storyteller) && <div className="game-stack"><p className="muted">选择一名未落座成员坐到 {managedSeat.number} 号座位：</p>{snapshot.roomMembers.filter(member => member.seat === null && !member.storyteller).map(member => <button key={member.id} type="button" className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={remoteWriteBlocked(snapshot)} onClick={() => { send({ type: 'assignSeat', id: member.id, value: managedSeat.number }, `已将 ${member.name} 安排到 ${managedSeat.number} 号座位`); setManagedSeat(null); }}>安排「{member.name}」入座</button>)}</div>}{managedSeat.playerId && <button className="button button--secondary" onClick={() => { const target = managedSeat; setManagedSeat(null); confirm('移出座位', `确认将 ${target.name} 移出座位？玩家仍留在房间。`, () => send({ type: 'removePlayer', id: target.id })); }}>将玩家移出座位</button>}<button className="button button--danger" disabled={remoteWriteBlocked(snapshot) || snapshot.seats.length <= 5} onClick={() => { const target = managedSeat; setManagedSeat(null); confirm('移除座位', `确认${target.playerId ? '移出玩家并' : ''}移除 ${target.number} 号座位？仅清除该座位的预设，其余预设随编号调整并保留。`, () => send({ type: 'removeSeat', id: target.id })); }}>移除{managedSeat.playerId ? '玩家及' : ''}座位</button></> : managedSeat.id === snapshot.selfSeatId ? <button className="button button--secondary" onClick={() => { send({ type: 'stand' }); setManagedSeat(null); }}>离开座位</button> : <p className="muted">{managedSeat.playerId ? '这个座位已有玩家。' : '点击圆形座位即可落座。'}</p> : <><div className="revealed-role"><RoleIcon role={roleById(managedSeat.revealedRole)} size={90} /><h3>{roleById(managedSeat.revealedRole)?.name}</h3><p>{managedSeat.revealedFaction === 'good' ? '善良' : '邪恶'}阵营 · {managedSeat.alive ? '存活' : '死亡'}</p>{managedSeat.perceivedReveal && <p>自以为：{roleById(managedSeat.perceivedReveal)?.name}</p>}</div><p>{roleById(managedSeat.revealedRole)?.text}</p></>}</div></Modal>}
+    {active && snapshot.phase === 'finished' && snapshot.resultAt !== resultSeen && <Modal title="故事落幕" dismissible={false} onClose={() => undefined} footer={<button className="button button--primary" onClick={() => { setResultSeen(snapshot.resultAt); setDynamicTab('settlement'); }}>查看结算<Check size={16} /></button>}><div className={`game-result game-result--${snapshot.winner}`}><Trophy size={52} strokeWidth={1} /><h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜！</h2><p>{snapshot.winnerReason}</p>{snapshot.selfSeatId && <p>你的阵营：{snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.revealedFaction === 'good' ? '善良' : '邪恶'} · {snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.revealedFaction === snapshot.winner ? '获胜' : '落败'}</p>}</div></Modal>}
     {(snapshot.network.busy || snapshot.network.error || commandError) && <div className="remote-game-notice" role={snapshot.network.error || commandError ? 'alert' : 'status'}>{snapshot.network.error || commandError || '操作已发送，等待服务器回应…'}</div>}
     {selectionNotice && <p className="remote-game-notice" role="status">{selectionNotice}</p>}
     {toast}

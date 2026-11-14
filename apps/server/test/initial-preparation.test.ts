@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, type AccountProfileDto, type RoomViewDto } from '@ticktale/protocol';
-import { createApplication } from '../src/application.js';
+import { createApplication } from '../src/application/create-application.js';
 import { createAccountServices } from '../src/composition/services.js';
 
 it('creates five empty seats without choosing a script or allowing distribution', async () => {

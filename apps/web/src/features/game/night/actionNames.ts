@@ -1,4 +1,4 @@
-import { roleById } from '../catalog';
+import { roleById } from '../../../shared/roles/catalog';
 import type { NightAction } from '../model';
 
 export const DIRECT_TARGET_ROLES = ['Monk', 'Butler', 'Poisoner'];

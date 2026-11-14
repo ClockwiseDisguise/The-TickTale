@@ -1,0 +1,292 @@
+import type { GameActionDto, DecisionDto, JournalPageDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
+import { createPreparationDraft } from '../preparation/draft';
+import { clearPreparationCache, readPreparationCache, writePreparationCache } from '../preparation/cache';
+import { TIME_FIELDS } from '@ticktale/protocol';
+import type { RoomEntry } from '../../../shared/types';
+import { Connection, type Request } from '../../../shared/network';
+import { SCRIPTS } from '../../../shared/roles/catalog';
+import type { Command, GameAdapter } from '../model';
+import { emptyInformation, informationChoice, reconcileDrafts, type DecisionDrafts } from './decisionDrafts';
+import { createJournalSync } from './journalSync';
+import { projectSnapshot } from './projectSnapshot';
+
+type DecisionAnswer = Extract<Request, { type: 'decision.answer' }>['payload']['answer'];
+const unique = <T,>(items: readonly T[]): T[] => [...new Set(items)];
+const numberSeat = (id: string | undefined): number => {
+  const seat = Number(id);
+  if (!id || !Number.isSafeInteger(seat) || seat < 1 || String(seat) !== id) throw new Error('请选择当前房间中的座位');
+  return seat;
+};
+
+export type RemoteConnection = Pick<Connection, 'request' | 'dispose'>;
+export type RemoteConnectionFactory = (...args: ConstructorParameters<typeof Connection>) => RemoteConnection;
+export interface RemoteAdapterOptions { connectionFactory?: RemoteConnectionFactory; now?: () => number }
+
+/** Combines viewer-projected network state with storyteller-only local preparation. */
+export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: RemovalReason) => void = () => {}, options: RemoteAdapterOptions = {}): GameAdapter {
+  const now = options.now ?? Date.now;
+  let latest: SnapshotDto | undefined;
+  let preparation: ReturnType<typeof createPreparationDraft> | undefined;
+  let connectionState: 'connecting' | 'connected' | 'disconnected' = 'connecting';
+  let error: string | undefined;
+  let inFlight = 0;
+  let disposed = false;
+  let connection: RemoteConnection | undefined;
+  const submitted = new Set<string>();
+  const listeners = new Set<() => void>();
+  const drafts: DecisionDrafts = { information: {}, bluffs: {}, notices: {} };
+  const journal = createJournalSync(
+    room.profile.id,
+    (afterOffset, epoch) => connection!.request({
+      type: 'session.journal',
+      payload: { roomId: room.id, afterOffset, epoch },
+    }) as Promise<JournalPageDto>,
+    () => connectionState === 'connected' && !!connection,
+    publish,
+  );
+
+  const host = () => latest ? latest.room.storytellerId === room.profile.id : room.viewer === 'storyteller';
+  const roomHost = () => latest ? latest.room.hostId === room.profile.id : false;
+  const selfSeat = () => latest?.game?.self?.seat ?? latest?.room.members.find(member => member.accountId === room.profile.id)?.seat ?? undefined;
+  const uiRole = (id: string | undefined): string => {
+    if (!id) return '';
+    return latest?.roles.find(role => role.id === id)?.icon
+      ?? ({ 'fortune-teller': 'Fortuneteller', 'scarlet-woman': 'Scarletwoman' } as Record<string, string>)[id]
+      ?? id.charAt(0).toUpperCase() + id.slice(1);
+  };
+  const backendRole = (id: string): string => {
+    const candidates = unique([...(latest?.roles.map(role => role.id) ?? []), ...(latest?.game?.decisions.flatMap(decision => decision.roles) ?? [])]);
+    return candidates.find(role => role === id || uiRole(role) === id || role.replaceAll('-', '').toLowerCase() === id.toLowerCase()) ?? id;
+  };
+
+  function project() {
+    return projectSnapshot({
+      latest, room, local: preparation?.inspect(), isStoryteller: host(), selfSeat: selfSeat(), uiRole,
+      drafts, submitted, journal: journal.view(), connectionState, busy: inFlight > 0, error, now,
+    });
+  }
+
+  let snapshot = project();
+  function publish() {
+    if (disposed) return;
+    if (preparation && latest) writePreparationCache(latest, room.profile.id, preparation.read());
+    snapshot = project();
+    listeners.forEach(listener => listener());
+  }
+  function requireConnected() {
+    if (disposed || connectionState !== 'connected' || !latest) throw new Error('尚未连接房间，请等待恢复最新状态');
+  }
+  function requireHost() { if (!host()) throw new Error('此操作仅说书人可用'); }
+  function requireSetup() { requireHost(); if (latest?.game) throw new Error('角色已经分发，配置已锁定'); }
+  function current(command: Command): DecisionDto {
+    const decisions = latest?.game?.decisions ?? [];
+    const found = command.actionId ? decisions.find(decision => decision.id === command.actionId) : decisions[0];
+    if (!found) throw new Error('该行动已过期，请查看当前行动');
+    if (!found.canAnswer || submitted.has(found.id)) throw new Error('请等待该玩家完成选择，或等待服务器确认');
+    return found;
+  }
+  function send(request: Request, decisionId?: string): Promise<void> {
+    requireConnected();
+    inFlight++; error = undefined;
+    if (decisionId) submitted.add(decisionId);
+    publish();
+    const beforeRequest = latest;
+    return connection!.request(request).then(result => {
+      if (request.type === 'session.get' && latest === beforeRequest) receiveSnapshot(result as SnapshotDto);
+    }).catch(cause => {
+      if (decisionId) submitted.delete(decisionId);
+      error = cause instanceof Error ? cause.message : '操作失败，请核对最新状态后重试';
+      throw cause;
+    }).finally(() => { inFlight--; publish(); });
+  }
+  const gameCommand = (command: GameActionDto) => send({ type: 'game.command', payload: { roomId: room.id, command } });
+
+  function dispatch(command: Command): void | Promise<void> {
+    if (command.type === 'tick') return;
+    requireConnected();
+    switch (command.type) {
+      case 'grimoireOpen': case 'grimoireClose': case 'grimoireFinish': case 'grimoireWait': {
+        if (!command.id || command.id !== latest?.game?.grimoire?.id) throw new Error('魔典授权已失效');
+        const type = ({ grimoireOpen: 'grimoire.open', grimoireClose: 'grimoire.close', grimoireFinish: 'grimoire.finish', grimoireWait: 'grimoire.wait' } as const)[command.type];
+        return send({ type, payload: { roomId: room.id, grantId: command.id } });
+      }
+      case 'time': {
+        requireHost(); const field = TIME_FIELDS.find(field => field.key === command.key);
+        if (!field || command.value === undefined || !Number.isInteger(command.value) || command.value < field.min || command.value > field.max) throw new Error('时间超出允许范围');
+        if (!latest!.game) { requireSetup(); preparation!.time(field.key, command.value); publish(); return; }
+        return send({ type: 'room.setTime', payload: { roomId: room.id, key: field.key, value: command.value } });
+      }
+      case 'script': {
+        requireSetup(); const selected = SCRIPTS.find(script => script.id === command.id);
+        if (!selected) throw new Error('请选择可用剧本');
+        const roles = latest!.roles.filter(role => role.enabled && selected.roles.includes(uiRole(role.id))).map(role => role.id);
+        if (!roles.length) throw new Error('此剧本尚无已启用角色');
+        preparation!.script({ id: selected.id, name: selected.name, roles, minPlayers: 5, maxPlayers: 15 }); publish(); return;
+      }
+      case 'preset': requireSetup(); preparation!.preset(numberSeat(command.id), command.text ? backendRole(command.text) : undefined); publish(); return;
+      case 'roleChoice': requireSetup(); if (command.key && command.text) preparation!.choice(numberSeat(command.id), command.key, backendRole(command.text)); publish(); return;
+      case 'randomize': requireSetup(); preparation!.randomize(); publish(); return;
+      case 'addSeat': requireSetup(); return send({ type: 'room.addSeat', payload: { roomId: room.id } });
+      case 'setSeatCount': {
+        requireSetup();
+        const seatCount = command.value;
+        if (seatCount === undefined || !Number.isInteger(seatCount)) throw new Error('请填写有效的座位人数');
+        return send({ type: 'room.setSeatCount', payload: { roomId: room.id, seatCount } });
+      }
+      case 'removeSeat': requireSetup(); return send({ type: 'room.removeSeat', payload: { roomId: room.id, seat: numberSeat(command.id) } });
+      case 'distribute': requireSetup(); return send({ type: 'game.start', payload: { roomId: room.id, configuration: preparation!.submission() } });
+      case 'refresh': return send({ type: 'session.get', payload: { roomId: room.id } });
+      case 'answer': { const decision = current(command); if (command.answer === undefined) throw new Error('请填写答复'); return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: command.answer } }, decision.id); }
+      case 'abandon': { const decision = current(command); return send({ type: 'decision.abandon', payload: { roomId: room.id, decisionId: decision.id } }, decision.id); }
+      case 'control': requireHost(); return send({ type: 'storyteller.control', payload: { roomId: room.id, mode: command.yes ? 'automated' : 'human' } });
+      case 'slayerClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'slayer', target: Number(command.id), intentId: command.intentId! } });
+      case 'publicClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'statement', text: command.text ?? '' } });
+      case 'storytellerKill': requireHost(); return gameCommand({ type: 'storytellerKill', target: numberSeat(command.id) });
+      case 'sit': return send({ type: 'room.sit', payload: { roomId: room.id, seat: numberSeat(command.id) } });
+      case 'stand': return send({ type: 'room.stand', payload: { roomId: room.id } });
+      case 'assignSeat': {
+        requireSetup();
+        if (!command.id) throw new Error('请选择要入座的成员');
+        return send({ type: 'room.assignSeat', payload: { roomId: room.id, targetId: command.id, seat: numberSeat(String(command.value)) } });
+      }
+      case 'removePlayer': {
+        requireSetup(); const target = snapshot.seats.find(seat => seat.id === command.id)?.playerId;
+        if (!target) throw new Error('该座位尚无玩家'); return send({ type: 'room.removeFromSeat', payload: { roomId: room.id, targetId: target } });
+      }
+      case 'kick': {
+        if (!roomHost()) throw new Error('仅房主可以移出成员');
+        if (latest!.game) throw new Error('对局开始后不能移出成员');
+        if (!command.id) throw new Error('请选择要移出的成员');
+        if (command.id === room.profile.id) throw new Error('不能移出自己');
+        return send({ type: 'room.kick', payload: { roomId: room.id, targetId: command.id } });
+      }
+      case 'leave': {
+        if (latest!.room.status !== 'lobby')
+          throw new Error(latest!.room.status === 'playing'
+                          ? '对局进行中不能离开房间；可以先返回大厅，对局结束后由房主解散房间'
+                          : '对局已结束，房间将在超时后自动解散，或由房主解散');
+        const roles = [roomHost() ? '房主' : '', host() ? '说书人' : ''].filter(Boolean);
+        if (roles.length) throw new Error(`请先转让${roles.join('与')}身份再离开房间`);
+        return send({ type: 'room.leave', payload: { roomId: room.id } });
+      }
+      case 'close': {
+        if (!roomHost()) throw new Error('仅房主可以解散房间');
+        const game = latest!.game;
+        if (latest!.room.status === 'playing' && game && game.lifecycle !== 'ended' && game.lifecycle !== 'failed') {
+          throw new Error('请在对局结束后再解散房间');
+        }
+        return send({ type: 'room.close', payload: { roomId: room.id } });
+      }
+      case 'selectInformation': {
+        requireHost(); const decision = current(command); if (decision.type !== 'pairInformation') throw new Error('此行动不是组合信息');
+        const draft = drafts.information[decision.id] ??= emptyInformation(); const choices = informationChoice(decision, drafts, uiRole);
+        if (command.key === 'none') { if (command.yes && !decision.allowNone) throw new Error('后端不允许无人信息'); draft.none = !!command.yes; if (draft.none) { draft.players = [null, null]; draft.roleId = null; } }
+        else if (command.key === 'role') { if (command.id && !choices.eligibleRoles.includes(command.id)) throw new Error('角色不在后端提供的组合内'); draft.roleId = command.id || null; draft.none = false; }
+        else if (command.key === 'player1' || command.key === 'player2') { const slot = command.key === 'player1' ? 0 : 1; if (command.id && !choices.eligiblePlayers[slot].includes(command.id)) throw new Error('玩家不在后端提供的组合内'); draft.players[slot] = command.id || null; draft.none = false; }
+        else throw new Error('无效的信息选择'); publish(); return;
+      }
+      case 'submitAction': {
+        const decision = current(command);
+        if (decision.type === 'bluffs') {
+          requireHost(); const roles = (command.roleIds ?? []).map(backendRole);
+          if (roles.length !== decision.max || unique(roles).length !== roles.length || !roles.every(role => decision.roles.includes(role))) throw new Error('请选择后端提供的三个不同伪装角色');
+          drafts.bluffs[decision.id] = roles; publish(); return;
+        }
+        if (decision.type === 'choosePlayer') {
+          const ids = (command.ids ?? []).map(numberSeat);
+          if (ids.length < decision.min || ids.length > decision.max || unique(ids).length !== ids.length || !ids.every(id => decision.candidates.includes(id))) throw new Error('请选择后端提供的目标玩家');
+          return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: ids } }, decision.id);
+        }
+        if (decision.type === 'chooseRole') {
+          const roles = (command.roleIds ?? []).map(backendRole); if (roles.length !== 1 || !decision.roles.includes(roles[0]!)) throw new Error('请选择后端提供的角色');
+          return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles[0]! } }, decision.id);
+        }
+        throw new Error('请使用当前行动的组合选择');
+      }
+      case 'resolve': {
+        requireHost(); const decision = current(command);
+        if (decision.type === 'bluffs') { const roles = drafts.bluffs[decision.id]; if (!roles || roles.length !== decision.max || !roles.every(role => decision.roles.includes(role))) throw new Error('请先确认三个有效伪装'); return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles } }, decision.id); }
+        if (decision.type !== 'pairInformation') throw new Error('当前行动需要其拥有者直接提交选择');
+        const choice = informationChoice(decision, drafts, uiRole); if (!choice.ready) throw new Error('请完成后端允许的两名玩家与角色组合');
+        if (choice.noneSelected && !decision.noneType) throw new Error('后端尚未提供无人信息的答案类型');
+        const answer: DecisionAnswer = choice.noneSelected ? { type: decision.noneType! } : { type: 'twoPlayersOneRole', players: choice.players.map(id => ({ seat: numberSeat(id!) })), role: backendRole(choice.roleId!) };
+        return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer } }, decision.id);
+      }
+      case 'nominate': if (command.actorId && command.actorId !== String(selfSeat())) throw new Error('只能以自己的座位提名'); return gameCommand({ type: 'nominate', nominee: numberSeat(command.id) });
+      case 'vote': {
+        const vote = latest!.game?.voting; const seat = selfSeat();
+        if (!vote || seat === undefined || host() || (command.actionId && command.actionId !== vote.id) || (command.voterId && command.voterId !== String(seat)) || (command.voteTargetId && command.voteTargetId !== String(vote.nominee))) throw new Error('本轮投票或投票身份已失效');
+        const index = vote.order.indexOf(seat); if (index < vote.cursor || index < 0 || (index === vote.cursor && now() >= vote.deadline)) throw new Error('指针已经过你的座位或计票已截止');
+        return send({ type: 'vote.set', payload: { roomId: room.id, voteId: vote.id, raised: command.yes === true, useDeadVote: command.useDeadVote === true } });
+      }
+      case 'advanceVote': { requireHost(); const vote = latest!.game?.voting; if (!vote || command.actionId && command.actionId !== vote.id) throw new Error('本轮投票已失效'); return send({ type: 'vote.advance', payload: { roomId: room.id, voteId: vote.id } }); }
+      case 'dawn': requireHost(); return gameCommand({ type: 'enterDay' });
+      case 'night': requireHost(); return gameCommand({ type: 'enterNight' });
+      case 'execute': requireHost(); if (command.yes === false && latest!.game?.pendingExecution !== null) throw new Error('在线处决的死亡结果由后端规则结算'); return gameCommand({ type: 'execute' });
+      case 'nominations': case 'startVote': case 'endNominations': case 'lastCall': case 'extend': requireHost(); return gameCommand({ type: command.type });
+      case 'forceFinish': requireHost(); return gameCommand({ type: 'forceEnd', winner: command.faction ?? 'good', reason: command.text?.trim() || '说书人手动结束对局' });
+      default: throw new Error('此操作尚未连接在线后端，请使用当前可用的对局操作');
+    }
+  }
+
+  function receiveSnapshot(next: SnapshotDto) {
+    if (disposed) return;
+    if (!next.game && next.room.storytellerId === room.profile.id) {
+      if (!preparation) preparation = createPreparationDraft(next, readPreparationCache(next, room.profile.id));
+      else preparation.sync(next);
+    } else { preparation = undefined; clearPreparationCache(next, room.profile.id); }
+    latest = next;
+    journal.receiveSnapshot(next);
+    for (const id of submitted) if (!next.game?.decisions.some(decision => decision.id === id)) submitted.delete(id);
+    reconcileDrafts(next.game?.decisions ?? [], drafts, uiRole);
+    publish();
+    journal.pull();
+  }
+
+  function clearGrimoire() {
+    if (latest?.game) latest = { ...latest, game: { ...latest.game, grimoire: undefined, grimoireCompleted: undefined } };
+  }
+
+  function connect() {
+    const factory = options.connectionFactory ?? ((...args: ConstructorParameters<typeof Connection>) => new Connection(...args));
+    connection = factory(room.id, receiveSnapshot, status => {
+      if (disposed) return;
+      connectionState = status;
+      if (status !== 'connected') {
+        journal.disconnect();
+        clearGrimoire();
+      }
+      publish();
+      if (status === 'connected') journal.pull();
+    }, message => {
+      error = message;
+      publish();
+    }, reason => {
+      if (latest) clearPreparationCache(latest, room.profile.id);
+      dispose();
+      onRemoved(reason);
+    });
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    journal.dispose();
+    clearGrimoire();
+    snapshot = { ...snapshot, grimoire: undefined, grimoireCompleted: undefined, journal: [], nightInformation: [] };
+    connection?.dispose();
+    listeners.clear();
+  }
+
+  return {
+    getSnapshot: () => snapshot,
+    dispatch,
+    subscribe(listener) {
+      listeners.add(listener);
+      if (!connection && !disposed) connect();
+      return () => listeners.delete(listener);
+    },
+    clear: dispose,
+    dispose,
+  };
+}

@@ -1,9 +1,9 @@
 import type { RoomEntry } from '../../shared/types';
 import type { InformationChoice, NightInformation } from './night/types';
-import type { Mode } from './catalog';
+export type { Category } from '../../shared/roles/catalog';
 import type { ConfigurationDto, DecisionDto, GameDto, RoleDto, ScriptDto } from '@ticktale/protocol';
 import type { JournalEntry } from '@ticktale/core';
-export type Category = 'townsfolk' | 'outsider' | 'minion' | 'demon';
+type Mode = 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6' | 'M7';
 export type Phase = 'setup' | 'night' | 'day' | 'finished';
 export type DayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
 export type Faction = 'good' | 'evil';

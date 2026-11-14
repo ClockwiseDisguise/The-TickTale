@@ -1,4 +1,5 @@
-import { remoteActiveRoom, remoteCurrentProfile } from '../../apps/web/src/features/account/remoteTransport';
+import { remoteActiveRoom } from '../../apps/web/src/features/lobby/roomsApi';
+import { remoteCurrentProfile } from '../../apps/web/src/shared/sessionApi';
 import { saveSession } from '../../apps/web/src/shared/session';
 import { ACTIVE_ROOM_KEY } from '../../apps/web/src/shared/types';
 

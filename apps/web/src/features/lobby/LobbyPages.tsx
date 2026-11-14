@@ -2,16 +2,19 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Copy, DoorOpen, Feather, KeyRound, LoaderCircle, Moon, Search, ShieldCheck, Sparkles, Users, VenetianMask } from 'lucide-react';
 import type { RoomEntry, UserProfile } from '../../shared/types';
-import { Field, Modal } from '../../shared/ui';
+import { Field } from '../../shared/ui/Field';
+import { Modal } from '../../shared/ui/Modal';
 import { HttpFailure } from '../../shared/network';
-import { PasswordInput, useCountdown } from '../account/AuthForms';
-import type { AccountPage, Notify } from '../account/AuthForms';
+import { PasswordInput } from '../../shared/ui/PasswordInput';
+import type { Notify } from '../../shared/ui/useToast';
+import { useCountdown } from './useCountdown';
 import { joinFailureState, validateRoomCode, validateRoomKey, validateRoomTitle } from './validation';
-import { createRemoteRoom, joinRemoteRoom } from '../account/remoteTransport';
+import { createRemoteRoom, joinRemoteRoom } from './roomsApi';
 
-export function LobbyHome({ profile, onNavigate, activeRoom, onResume, notify }: { profile: UserProfile; onNavigate: (page: AccountPage) => void; activeRoom: RoomEntry | null; onResume: () => void; notify: Notify }) {
+export function LobbyHome({ profile, onNavigate, activeRoom, onResume, onEnterSinglePlayer, notify }: { profile: UserProfile; onNavigate: (page: 'identity' | 'wiki') => void; activeRoom: RoomEntry | null; onResume: () => void; onEnterSinglePlayer?(): void; notify: Notify }) {
   return <main className="account-main lobby-page"><div className="lobby-hero"><div className="lobby-hero__copy"><p className="lobby-welcome">欢迎回来，{profile.displayName}</p><h1>每一次钟响，<br />都是新故事的开端。</h1><p className="muted">找到你的座位。让谎言与真相，在今夜相遇。</p></div><div className="lobby-hero__art" aria-hidden="true"><img src="/art/clocktower-poster.webp" alt="" /></div></div>
     {activeRoom && <div className="resume-banner"><ClockIcon /><div><strong>你的故事还没有结束</strong><p>{activeRoom.title} · 房间 {activeRoom.id}</p></div><button type="button" className="button button--secondary" onClick={onResume}>返回房间<ArrowRight size={16} /></button></div>}
+    {onEnterSinglePlayer && <div className="resume-banner"><BookOpen size={23} className="gold" /><div><strong>单人模拟</strong><p>一人切换所有身份，自由演练完整对局，不计入战绩。</p></div><button type="button" className="button button--secondary" onClick={onEnterSinglePlayer}>进入模拟<ArrowRight size={16} /></button></div>}
     <div className="lobby-card-heading"><span>选择你的下一步</span></div>
     <div className="lobby-cards"><button type="button" className="entry-card entry-card--start" aria-label="开始游戏，创建或加入一局血染钟楼对局" onClick={() => onNavigate('identity')}><div className="entry-card__icon"><VenetianMask size={50} strokeWidth={1.15} /></div><h2>开始游戏</h2><p>创建或加入一局血染钟楼对局</p><span className="entry-card__footer">故事即将开场<ArrowRight size={20} /></span></button>
       <button type="button" className="entry-card" aria-label="自定义剧本，用配套角色技能自定义可用剧本" onClick={() => notify('功能开发中，敬请期待')}><div className="entry-card__icon"><BookOpen size={47} strokeWidth={1.15} /><Feather className="entry-card__accent" size={25} /></div><h2>自定义剧本</h2><p>用配套角色技能自定义可用剧本</p><span className="entry-card__footer">即将开放<ArrowRight size={20} /></span></button>
@@ -20,11 +23,11 @@ export function LobbyHome({ profile, onNavigate, activeRoom, onResume, notify }:
   </main>;
 }
 function ClockIcon() { return <Moon size={23} className="gold" />; }
-export function IdentityPage({ onNavigate }: { onNavigate: (page: AccountPage) => void }) {
+export function IdentityPage({ onNavigate }: { onNavigate: (page: 'lobby' | 'create' | 'join') => void }) {
   return <main className="account-main identity-page"><button type="button" className="back-link" onClick={() => onNavigate('lobby')}><ArrowLeft size={16} />返回大厅</button><div className="center-heading"><h1>今夜，你将以何种身份入座？</h1><p>无论书写故事，还是置身其中，都有属于你的舞台。</p></div><div className="identity-cards"><button type="button" className="identity-card identity-card--storyteller" onClick={() => onNavigate('create')} aria-label="选择说书人，创建房间主持游戏"><div className="identity-card__art"><BookOpen size={83} strokeWidth={.85} /><span className="identity-orbit" /></div><h2>说书人</h2><p>创建房间，主持一局游戏</p><ul><li>掌管魔典与角色分配</li><li>引导每一个夜晚与白天</li><li>为小镇编织一场精彩故事</li></ul><span className="identity-card__action">执笔这个故事<ArrowRight size={20} /></span></button><button type="button" className="identity-card identity-card--player" onClick={() => onNavigate('join')} aria-label="选择玩家，加入已有房间参与游戏"><div className="identity-card__art"><VenetianMask size={83} strokeWidth={.85} /><span className="identity-orbit" /></div><h2>玩家</h2><p>加入已有房间，参与游戏</p><ul><li>扮演属于你的秘密角色</li><li>在对话与推理中追寻真相</li><li>和你的阵营一起走向胜利</li></ul><span className="identity-card__action">走入这座小镇<ArrowRight size={20} /></span></button></div><p className="identity-note"><ShieldCheck size={15} />身份可在进入房间前重新选择，点击卡片即可继续。</p></main>;
 }
 
-export function RoomForm({ creating, profile, onNavigate, onEnterRoom, onResume, onRefreshActiveRoom, activeRoom, notify }: { creating: boolean; profile: UserProfile; onNavigate: (page: AccountPage) => void; onEnterRoom: (room: RoomEntry) => void; onResume: () => void; onRefreshActiveRoom?: () => Promise<RoomEntry | null>; activeRoom?: RoomEntry | null; notify: Notify }) {
+export function RoomForm({ creating, profile, onNavigate, onEnterRoom, onResume, onRefreshActiveRoom, activeRoom, notify }: { creating: boolean; profile: UserProfile; onNavigate: (page: 'identity') => void; onEnterRoom: (room: RoomEntry) => void; onResume: () => void; onRefreshActiveRoom?: () => Promise<RoomEntry | null>; activeRoom?: RoomEntry | null; notify: Notify }) {
   const [values, setValues] = useState({ title: '', code: '', key: '' });
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createHttpHandler } from '../src/http/index.js';
+import { createHttpHandler } from '../src/http/handler.js';
 import { createCaptchaService } from '../src/captcha/captcha-service.js';
 import { createAccountContainer } from '../src/composition/container.js';
 import { readServerConfig } from '../src/config/env.js';

@@ -6,6 +6,14 @@ import { readCookie } from './cookies.js';
 import { HttpError } from './errors.js';
 import type { RateLimiter } from './rate-limit.js';
 
+export interface RouteRequest {
+  readonly req: IncomingMessage;
+  readonly res: ServerResponse;
+  readonly method: string;
+  readonly path: string;
+  readonly url: URL;
+}
+
 export interface SessionAuthDeps {
   readonly cookieName: string;
   readonly sessions: SessionService;

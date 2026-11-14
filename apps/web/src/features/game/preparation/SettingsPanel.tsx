@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react';
+import { TIME_FIELDS } from '@ticktale/protocol';
+import { Check, ChevronRight, Dices, Moon } from 'lucide-react';
+import { SCRIPTS, scriptById } from '../../../shared/roles/catalog';
+import { Field } from '../../../shared/ui/Field';
+import { isStoryteller, remoteWriteBlocked, type Faction } from '../model';
+import type { AskConfirm, PanelProps, SendCommand } from '../panels/types';
+import { RoleSelection } from '../selection/SelectionChoices';
+import { FirstNightControl } from './FirstNightControl';
+import { AllocationCounts, SetupIssues, readyToDistribute } from './SetupFeedback';
+
+export function SettingsPanel({ snapshot, send, begin, confirm, distribute }: PanelProps & { confirm: AskConfirm; distribute(): void }) {
+  const [forcedWinner, setForcedWinner] = useState<Faction>('good');
+  if (!isStoryteller(snapshot)) return null;
+  const locked = snapshot.phase !== 'setup' || !!snapshot.rolesDealt; const ended = snapshot.phase === 'finished';
+  const writeBlocked = remoteWriteBlocked(snapshot);
+  const hasPresets = snapshot.secretSeats.some(seat => seat.presetRole);
+  const selectedScriptId = scriptById(snapshot.scriptId)?.id;
+  const seatMin = snapshot.script?.minPlayers ?? 5;
+  const seatMax = snapshot.script?.maxPlayers ?? 15;
+  // 缩小座位不能裁掉已入座的玩家，输入框下限随最高已坐座位抬高。
+  const occupiedSeats = snapshot.seats.flatMap(seat => seat.playerId ? [seat.number] : []);
+  const seatFloor = Math.max(seatMin, ...occupiedSeats);
+  const changeScript = (id: string) => { const action = () => send({ type: 'script', id }); if (hasPresets) confirm('更换剧本', '更换剧本将清空所有已预设角色，是否继续？', action); else action(); };
+  return <div className="game-panel-body game-stack settings-panel">
+    <h2 className="sr-only">对局设置</h2>
+    <section className="game-section"><div className="section-heading"><h3>选择剧本</h3>{locked && <span className="pill">本局已锁定</span>}</div><div className="script-choices">{SCRIPTS.map(script => <button key={script.id} className={`script-choice ${selectedScriptId === script.id ? 'is-selected' : ''}`} disabled={locked || writeBlocked || !snapshot.roles.some(role => role.enabled && script.roles.includes(role.icon))} onClick={() => changeScript(script.id)}><img src={script.icon} alt="" /><strong>{script.name}</strong><small>{selectedScriptId === script.id ? '当前剧本' : '选择剧本'}</small></button>)}</div></section>
+    <section className="game-section"><div className="section-heading"><h3>座位与角色</h3><span className="muted">{snapshot.seats.length} / {seatMax} 个座位</span></div>
+      <div className="button-row"><SeatCountField count={snapshot.seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} /><button className="button button--secondary" disabled={writeBlocked || locked || !snapshot.scriptId || snapshot.canRandomize === false} onClick={() => send({ type: 'randomize' })}><Dices size={16} />随机预设角色</button></div>
+      <AllocationCounts snapshot={snapshot} />
+      {!locked && snapshot.setupChoices.filter(choice => !(choice.id === 'disguise' && snapshot.secretSeats.find(seat => snapshot.seats.find(item => item.id === seat.id)?.number === choice.seat)?.presetRole === 'Drunk')).map(choice => <RoleSelection key={`${choice.seat}:${choice.id}`} snapshot={snapshot} begin={begin} eligible={choice.candidates} selected={choice.value ? [choice.value] : []} label={`${choice.seat}号 · ${choice.prompt}`} disabled={writeBlocked} onChange={ids => send({ type: 'roleChoice', id: String(choice.seat), key: choice.id, text: ids[0] })} />)}
+    </section>
+    <section className="game-section"><div className="section-heading"><h3>时间配置</h3><span className="muted">{locked ? '自动保存' : '分发时生效'}</span></div><div className="time-fields">{TIME_FIELDS.map(field => {
+      const disabled = writeBlocked || ended || snapshot.lifecycle === 'starting' || (snapshot.phase !== 'setup' && field.key !== 'night' && !(snapshot.phase === 'day' && (
+        field.key === 'chat' && snapshot.dayStage === 'chat' || field.key === 'vote' && snapshot.dayStage !== 'vote' ||
+        (field.key === 'nomination' || field.key === 'debate') && snapshot.dayStage === 'chat'
+      )));
+      return <TimeField key={field.key} field={field} value={snapshot.times[field.key]} disabled={disabled} send={send} />;
+    })}</div></section>
+    {!locked && <section className="setup-readiness"><h3>开场检查</h3><SetupIssues snapshot={snapshot} /><ul>{snapshot.checklist.map(item => <li key={item.text} className={item.done ? 'complete' : ''}><span>{item.done ? <Check size={13} /> : <span />}</span>{item.text}</li>)}</ul><button className="button button--primary button--wide" disabled={writeBlocked || !readyToDistribute(snapshot)} onClick={distribute}>核对并分发角色<ChevronRight size={17} /></button><p className="muted">确认后私密分发角色，入夜时机由说书人决定。</p></section>}
+    {snapshot.phase === 'setup' && snapshot.rolesDealt && <FirstNightControl snapshot={snapshot} send={send} />}
+    {snapshot.phase === 'day' && <section className="game-section"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => confirm('结束公聊', '确认结束公聊，进入提名阶段？', () => send({ type: 'nominations' }))}>结束公聊，进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => confirm('结束提名', '确认结束今日全部提名并进入处决裁定？', () => send({ type: 'endNominations' }))}>结束提名阶段</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />进入夜晚</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}
+    {locked && !ended && <details className="game-section"><summary>异常结束对局</summary><p className="muted">选择裁定胜方后结束；由服务器记录本局结算。</p><div className="button-row"><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'good'} onChange={() => setForcedWinner('good')} />善良</label><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'evil'} onChange={() => setForcedWinner('evil')} />邪恶</label></div><button className="button button--danger" disabled={writeBlocked} onClick={() => confirm('强制结束游戏', `仅用于异常情况。结束对局并记录${forcedWinner === 'good' ? '善良' : '邪恶'}阵营获胜，是否继续？`, () => send({ type: 'forceFinish', faction: forcedWinner, text: '说书人手动结束对局' }))}>强制结束本局</button></details>}
+  </div>;
+}
+
+function TimeField({ field, value, disabled, send }: { field: typeof TIME_FIELDS[number]; value: number; disabled: boolean; send: SendCommand }) {
+  const [draft, setDraft] = useState(String(value));
+  const [error, setError] = useState('');
+  useEffect(() => { setDraft(String(value)); setError(''); }, [value]);
+  const commit = () => {
+    if (disabled) return;
+    const next = Number(draft);
+    if (!Number.isInteger(next) || next < field.min || next > field.max) { setError(`请输入 ${field.min}–${field.max} 之间的整数`); return; }
+    setError('');
+    if (next !== value) send({ type: 'time', key: field.key, value: next });
+    setDraft(String(value));
+  };
+  return <Field label={field.label} error={error} hint={`${field.min}–${field.max} 秒`}><input aria-label={field.label} type="number" min={field.min} max={field.max} step={1} value={draft} disabled={disabled} onChange={event => setDraft(event.target.value)} onBlur={commit} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} /></Field>;
+}
+
+/** 人数编辑保留在本地，只有确认或回车才提交。 */
+function SeatCountField({ count, min, max, disabled, send }: { count: number; min: number; max: number; disabled: boolean; send: SendCommand }) {
+  const [draft, setDraft] = useState(String(count));
+  useEffect(() => setDraft(String(count)), [count]);
+  const next = Number(draft);
+  const canCommit = !disabled && Number.isInteger(next) && next !== count && next >= min && next <= max;
+  const commit = () => {
+    if (canCommit) send({ type: 'setSeatCount', value: next });
+  };
+  return <div className="seat-count-control"><label className="field seat-count-field"><span>座位人数</span><input type="number" inputMode="numeric" min={min} max={max} step={1} value={draft} disabled={disabled} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} /></label><button type="button" className="button button--secondary" aria-label="确认座位人数" disabled={!canCommit} onClick={commit}>确认</button></div>;
+}

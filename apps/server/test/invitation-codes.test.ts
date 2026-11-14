@@ -5,7 +5,8 @@ import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, crea
 import { afterEach, describe, expect, it } from 'vitest';
 import { createCaptchaService } from '../src/captcha/captcha-service.js';
 import { createAccountServices } from '../src/composition/services.js';
-import { createHttpHandler, type HttpConfig } from '../src/http/index.js';
+import { createHttpHandler } from '../src/http/handler.js';
+import type { HttpConfig } from '../src/http/dependencies.js';
 
 const PASSWORD = 'CorrectHorseBatteryStaple1';
 const ADMIN_PATH = '/api/admin/registration-invitations';

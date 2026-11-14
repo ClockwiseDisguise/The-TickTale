@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { FriendSearchResultDto, PublicAccountProfileDto } from '@ticktale/protocol';
 import { ArrowLeft, Check, DoorOpen, Inbox, LoaderCircle, RefreshCw, Search, UserPlus, Users } from 'lucide-react';
-import { Avatar, EmptyState, Field, Modal } from '../../shared/ui';
+import { Avatar } from '../../shared/ui/Avatar';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { Field } from '../../shared/ui/Field';
+import { Modal } from '../../shared/ui/Modal';
 import { MotionTabs } from '../../shared/motion';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
 import { friendsApi, friendsChanged } from './remoteTransport';
-import '../../styles/friends.css';
+import './friends.css';
 
 type Tab = 'friends' | 'requests' | 'search' | 'invitations';
 type Snapshot = { list: Awaited<ReturnType<typeof friendsApi.list>>; requests: Awaited<ReturnType<typeof friendsApi.requests>>; invitations: Awaited<ReturnType<typeof friendsApi.invitations>> };

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createOfficialRegistry } from '@ticktale/characters';
-import { roleCatalogue, standardScript } from '../src/roles.js';
+import { roleCatalogue, standardScript } from '../src/application/roles.js';
 
 it('exposes every implemented role under the same canonical ID used by setup and runtime', () => {
   const registry = createOfficialRegistry();
