@@ -21,7 +21,7 @@ function NominationForm({ snapshot, begin, send }: Pick<PanelProps, 'snapshot' |
   return <>
     <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} currentCandidates={nominationCandidates} selected={selected ? [selected] : []}
       label="选择要提名的玩家" disabled={blocked} onChange={([id]) => setTarget(id ?? '')} />
-    <button className="button button--primary" disabled={blocked || !selected} onClick={() => {
+    <button className="button button--primary voting-action-wide" disabled={blocked || !selected} onClick={() => {
       if (selected && send({ type: 'nominate', id: selected })) setTarget('');
     }}>发起提名</button>
   </>;
