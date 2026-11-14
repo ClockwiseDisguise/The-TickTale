@@ -6,6 +6,7 @@ import { createAccountContainer, type AccountContainer } from './composition/con
 import { readServerConfig, type ServerConfig } from './config/env.js';
 import { createHttpHandler } from './http/index.js';
 import { consoleLogger, type Logger } from './logger.js';
+import { createSinglePlayerService } from './single-player/service.js';
 
 export interface ServerOptions extends ApplicationOptions {
   readonly config?: ServerConfig;
@@ -24,19 +25,25 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   let runtime: ReturnType<typeof createApplication> | undefined;
   let unmount: (() => void) | undefined;
   let server: ApplicationServer | undefined;
+  let singlePlayer: ReturnType<typeof createSinglePlayerService> | undefined;
   try {
     runtime = createApplication(container, config.cookieName, { ...options, logger });
+    singlePlayer = createSinglePlayerService({
+      createRuntime: now => createApplication(container, config.cookieName, {
+        ...options, logger, now, manualClock: true, recordGame: false,
+      }),
+    });
     const handler = createHttpHandler({ ...config, ...container, application: runtime.application,
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
-      captcha: options.captcha ?? createCaptchaService({ now: options.now }), logger });
+      captcha: options.captcha ?? createCaptchaService({ now: options.now }), logger, singlePlayer });
     server = createNodeServer(handler) as ApplicationServer;
     server.requestTimeout = 15_000;
     server.headersTimeout = 10_000;
     unmount = mountWebSocket(server, runtime.application, { allowedOrigins: config.corsOrigins, now: options.now });
   } catch (error) {
     const errors: unknown[] = [error];
-    for (const cleanup of [() => unmount?.(), () => runtime?.dispose(), () => container.close()]) {
+    for (const cleanup of [() => unmount?.(), () => singlePlayer?.dispose(), () => runtime?.dispose(), () => container.close()]) {
       try { await cleanup(); } catch (failure) { errors.push(failure); }
     }
     throw errors.length === 1 ? error : new AggregateError(errors, 'Server initialization failed');
@@ -47,7 +54,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   active.shutdown = () => closing ??= (async () => {
     const errors: unknown[] = [];
     // Detach transport first so no cleanup-triggered room notification sends new work.
-    for (const cleanup of [() => unmount?.(), () => runtime?.dispose(),
+    for (const cleanup of [() => unmount?.(), () => singlePlayer?.dispose(), () => runtime?.dispose(),
       () => new Promise<void>((resolve, reject) => {
         active.closeAllConnections();
         nodeClose(error => error && (!('code' in error) || error.code !== 'ERR_SERVER_NOT_RUNNING') ? reject(error) : resolve());

@@ -21,6 +21,9 @@ export interface ApplicationOptions {
   readonly registry?: CharacterRegistry;
   readonly createGateway?: () => DecisionGateway;
   readonly logger?: Logger;
+  /** Isolated simulation hosts own their clock and do not record ranked results. */
+  readonly manualClock?: boolean;
+  readonly recordGame?: boolean;
 }
 export function createApplication(services: AccountServices, cookieName: string, options: ApplicationOptions = {}) {
   const now = options.now ?? Date.now;
@@ -54,7 +57,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     }),
     decideStoryteller: id => { const provider = options.storyteller?.(id); return provider ? createStorytellerBridge(provider) : undefined; },
     // 战绩是终局提交后的副作用：写入失败只留日志，不能让已结束的对局命令报错。
-    onGameFinished: async result => {
+    onGameFinished: options.recordGame === false ? undefined : async result => {
       try {
         await services.gameStats.recordGame({
           gameId: result.gameId,
@@ -177,12 +180,12 @@ export function createApplication(services: AccountServices, cookieName: string,
       return roomViewSchema.parse(result);
     },
   };
-  const timer = setInterval(() => manager.tick(), 250);
+  const timer = options.manualClock ? undefined : setInterval(() => manager.tick(), 250);
   // 终局回收按分钟级 TTL 设计，不跟随 250ms 的对局 tick。
-  const reclaimTimer = setInterval(() => { void manager.reclaimFinishedRooms(); }, 900_000);
-  timer.unref();
-  reclaimTimer.unref();
-  return { application, invitations, publishAccountEvent, roomAdministration: manager.administration, dispose() {
+  const reclaimTimer = options.manualClock ? undefined : setInterval(() => { void manager.reclaimFinishedRooms(); }, 900_000);
+  timer?.unref();
+  reclaimTimer?.unref();
+  return { application, invitations, publishAccountEvent, roomAdministration: manager.administration, tick: () => manager.tick(), dispose() {
     if (disposed) return;
     disposed = true; clearInterval(timer); clearInterval(reclaimTimer); listeners.clear(); failures.clear(); accountEvents.clear(); chatEvents.clear(); manager.dispose();
   } };

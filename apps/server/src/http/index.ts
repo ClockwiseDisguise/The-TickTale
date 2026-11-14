@@ -40,6 +40,8 @@ import { authenticate, guardRateLimit, guardRateLimitKey, parseBody, pathIdentif
 import { HttpError } from './errors.js';
 import { createRateLimiter } from './rate-limit.js';
 import type { RateLimiter } from './rate-limit.js';
+import { handleSinglePlayerRoute } from '../single-player/routes.js';
+import type { createSinglePlayerService } from '../single-player/service.js';
 
 export interface HttpConfig {
   readonly registrationMode: RegistrationMode;
@@ -58,6 +60,7 @@ export interface HttpConfig {
 
 export interface HttpDependencies extends HttpConfig {
   readonly application?: Application;
+  readonly singlePlayer?: ReturnType<typeof createSinglePlayerService>;
   readonly accounts: AccountService;
   readonly sessions: SessionService;
   readonly friends: FriendsService;
@@ -125,6 +128,7 @@ async function handle(
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
     if (method !== 'GET' && !sameOrigin(req, deps.corsOrigins)) throw new HttpError(403, 'forbidden', 'origin is not allowed');
+    if (await handleSinglePlayerRoute(req, res, path, deps)) return;
     if (method === 'GET' && path === '/api/config') {
       sendJson(res, 200, publicConfigSchema.parse({
         registrationMode: deps.registrationMode,

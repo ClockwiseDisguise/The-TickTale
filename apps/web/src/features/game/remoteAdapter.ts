@@ -26,15 +26,20 @@ const numberSeat = (id: string | undefined): number => {
   return seat;
 };
 
+export type RemoteConnection = Pick<Connection, 'request' | 'dispose'>;
+export type RemoteConnectionFactory = (...args: ConstructorParameters<typeof Connection>) => RemoteConnection;
+export interface RemoteAdapterOptions { connectionFactory?: RemoteConnectionFactory; now?: () => number }
+
 /** Combines viewer-projected network state with storyteller-only local preparation. */
-export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: RemovalReason) => void = () => {}): GameAdapter {
+export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: RemovalReason) => void = () => {}, options: RemoteAdapterOptions = {}): GameAdapter {
+  const now = options.now ?? Date.now;
   let latest: SnapshotDto | undefined;
   let preparation: ReturnType<typeof createPreparationDraft> | undefined;
   let connectionState: 'connecting' | 'connected' | 'disconnected' = 'connecting';
   let error: string | undefined;
   let inFlight = 0;
   let disposed = false;
-  let connection: Connection | undefined;
+  let connection: RemoteConnection | undefined;
   const submitted = new Set<string>();
   const listeners = new Set<() => void>();
   const draftNotices: Record<string, string> = {};
@@ -197,7 +202,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       } : {}),
       viewer, phase, dayStage: game?.dayStage ?? (voting ? 'vote' : game?.executionResolved ? 'complete' : 'chat'), round, scriptId: setup?.script?.id ?? '', script: setup?.script ? { ...setup.script, roles: setup.script.roles.map(uiRole) } : null, roles: latest?.roles ?? [],
       seats, selfSeatId: selfSeat() === undefined ? undefined : String(selfSeat()), times: setup?.times ?? { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
-      deadline: voting?.deadline ?? game?.phaseDeadline, paused: !!game?.pendingDeclaration, startedAt: latest?.room.createdAt ?? Date.now(),
+      deadline: voting?.deadline ?? game?.phaseDeadline, paused: !!game?.pendingDeclaration, startedAt: latest?.room.createdAt ?? now(),
       checklist: Object.entries(setup?.readiness ?? {}).map(([key, done]) => ({ text: ({ scriptSelected: '已选择剧本', seatCountInRange: '座位数符合剧本范围', allSeatsOccupied: '玩家已全部入座', allSeatsPreset: '角色已全部预设', assignmentValid: '角色配置与设置选项有效', canStart: '准备完成，可以分发' } as Record<string,string>)[key] ?? key, done })),
       setupChoices: configuration?.rolePresets.flatMap(preset => preset.requirements.map(requirement => ({ ...requirement, seat: preset.seat, candidates: requirement.candidates.map(uiRole), value: requirement.value ? uiRole(requirement.value) : undefined }))) ?? [],
       ...(viewer === 'player' && game?.self?.role ? { myRole: { remaining: game.self.remaining, roleId: uiRole(game.self.role), faction: game.self.alignment ?? 'good' } } : {}),
@@ -368,7 +373,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'vote': {
         const vote = latest!.game?.voting; const seat = selfSeat();
         if (!vote || seat === undefined || host() || (command.actionId && command.actionId !== vote.id) || (command.voterId && command.voterId !== String(seat)) || (command.voteTargetId && command.voteTargetId !== String(vote.nominee))) throw new Error('本轮投票或投票身份已失效');
-        const index = vote.order.indexOf(seat); if (index < vote.cursor || index < 0 || (index === vote.cursor && Date.now() >= vote.deadline)) throw new Error('指针已经过你的座位或计票已截止');
+        const index = vote.order.indexOf(seat); if (index < vote.cursor || index < 0 || (index === vote.cursor && now() >= vote.deadline)) throw new Error('指针已经过你的座位或计票已截止');
         return send({ type: 'vote.set', payload: { roomId: room.id, voteId: vote.id, raised: command.yes === true, useDeadVote: command.useDeadVote === true } });
       }
       case 'advanceVote': { requireHost(); const vote = latest!.game?.voting; if (!vote || command.actionId && command.actionId !== vote.id) throw new Error('本轮投票已失效'); return send({ type: 'vote.advance', payload: { roomId: room.id, voteId: vote.id } }); }
@@ -522,7 +527,8 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     pullJournal();
   }
   function connect() {
-    connection = new Connection(room.id, receiveSnapshot,
+    const factory = options.connectionFactory ?? ((...args: ConstructorParameters<typeof Connection>) => new Connection(...args));
+    connection = factory(room.id, receiveSnapshot,
       status => { if (!disposed) { if (status !== 'connected') { clearJournalRetry(); if (latest?.game) latest = { ...latest, game: { ...latest.game, grimoire: undefined, grimoireCompleted: undefined } }; } connectionState = status; publish(); if (status === 'connected') pullJournal(); } }, message => { error = message; publish(); }, reason => { if (latest) clearPreparationCache(latest, room.profile.id); dispose(); onRemoved(reason); });
   }
   const dispose = () => { if (disposed) return; resetJournal(''); if (latest?.game) latest = { ...latest, game: { ...latest.game, grimoire: undefined, grimoireCompleted: undefined } }; snapshot = { ...snapshot, grimoire: undefined, grimoireCompleted: undefined, journal: [], nightInformation: [] }; disposed = true; connection?.dispose(); listeners.clear(); };

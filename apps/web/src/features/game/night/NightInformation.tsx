@@ -7,7 +7,7 @@ import { CharacterToken, PlayerToken, ValueToken } from './InformationTokens';
 
 export function ReceivedNightInformation({ information, seats }: { information: NightInformation[]; seats: Seat[] }) {
   if (!information.length) return null;
-  return <section className="game-section night-information" id="night-information" aria-label="收到的信息" tabIndex={-1}><h3>收到的信息</h3>{[...information].reverse().map(info => <article className="night-information__receipt" key={info.id}>
+  return <section className="game-section night-information" aria-label="收到的信息" tabIndex={-1}><h3>收到的信息</h3>{[...information].reverse().map(info => <article className="night-information__receipt" key={info.id}>
     <p className="muted">{info.phaseLabel ?? `第 ${info.round} 夜`} · {info.sourceLabel ?? roleById(info.sourceRoleId)?.name ?? info.sourceRoleId}</p>
     <InformationContent info={info} seats={seats} />
   </article>)}</section>;
