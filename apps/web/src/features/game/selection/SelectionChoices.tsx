@@ -20,12 +20,13 @@ type ChoiceProps = {
   decisionId?: string;
   roleField?: 'role' | 'perceivedRole';
   disabled?: boolean;
+  onCancel?(): void;
   onChange(ids: string[]): void;
 };
 
 function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, allowedGroups, currentCandidates,
-  label, title = label, decisionId, roleField, disabled = false, onChange, renderToken
-}: Omit<ChoiceProps, 'snapshot'> & { kind: Selection['kind']; renderToken(id: string | undefined, index: number): ReactNode }) {
+  label, title = label, decisionId, roleField, disabled = false, onChange, onCancel, connected, renderToken
+}: Omit<ChoiceProps, 'snapshot'> & { kind: Selection['kind']; connected: boolean; renderToken(id: string | undefined, index: number): ReactNode }) {
   const descriptionId = useId();
   const candidates = [...new Set(eligible)].filter(id => !allowedGroups || allowedGroups.some(group => group.includes(id)));
   const valid: string[] = [];
@@ -35,8 +36,8 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
   }
   const picks = !disabled && count === 1 && min === 1 && candidates.length === 1 ? candidates : valid;
   const request = { kind, count, min, eligible: candidates, title, decisionId, roleField, allowedGroups, currentCandidates };
-  const latest = useRef({ request, disabled, onChange, picks });
-  latest.current = { request, disabled, onChange, picks };
+  const latest = useRef({ request, disabled, onChange, picks, connected });
+  latest.current = { request, disabled, onChange, picks, connected };
   const previous = selected.filter(Boolean);
   const needsUpdate = !disabled && (previous.length !== picks.length || previous.some((id, index) => id !== picks[index]));
   const updateKey = needsUpdate ? JSON.stringify([decisionId, roleField, kind, previous, picks]) : undefined;
@@ -49,13 +50,22 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
   }, [updateKey]);
 
   function choose() {
+    const initial = [...picks];
+    const restore = onCancel;
     begin({
       ...request,
       initialSelected: picks,
+      currentSelection: () => ({ selected: [...latest.current.picks], disabled: latest.current.disabled }),
       complete(ids) {
         const current = latest.current;
         if (current.disabled || current.request.decisionId !== decisionId) return;
-        if (selectionReady({ ...current.request, selected: ids })) current.onChange(ids);
+        if (selectionReady({ ...current.request, min: 0, selected: ids })) current.onChange(ids);
+      },
+      cancel() {
+        const current = latest.current;
+        if (current.request.decisionId !== decisionId || current.request.roleField !== roleField) return;
+        if (restore) restore();
+        else if (!current.disabled || !current.connected) current.onChange(initial.filter(id => current.request.eligible.includes(id)));
       },
     });
   }
@@ -70,7 +80,7 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
 }
 
 export function PlayerSelection({ snapshot, selected = [], count = 1, label, ...props }: ChoiceProps) {
-  return <Choice {...props} kind="players" count={count} selected={selected} label={label}
+  return <Choice {...props} kind="players" count={count} selected={selected} label={label} connected={snapshot.network.connection === 'connected'}
     renderToken={(id, index) => {
       const seat = snapshot.seats.find(seat => seat.id === id);
       return <>
@@ -84,7 +94,7 @@ export function PlayerSelection({ snapshot, selected = [], count = 1, label, ...
 export function RoleSelection({ snapshot, eligible, selected = [], count = 1, label, onChange, currentCandidates, ...props }: ChoiceProps) {
   const icon = (id: string) => snapshot.roles.find(role => role.id === id || role.icon === id)?.icon ?? id;
   const originals = new Map(eligible.map(id => [icon(id), id]));
-  return <Choice {...props} kind="roles" count={count} label={label} selected={selected.map(icon)} eligible={[...originals.keys()]}
+  return <Choice {...props} kind="roles" count={count} label={label} selected={selected.map(icon)} eligible={[...originals.keys()]} connected={snapshot.network.connection === 'connected'}
     currentCandidates={currentCandidates && (state => currentCandidates(state).map(id => state.roles.find(role => role.id === id)?.icon ?? id))}
     onChange={ids => onChange(ids.map(id => originals.get(id)!))}
     renderToken={(id, index) => {

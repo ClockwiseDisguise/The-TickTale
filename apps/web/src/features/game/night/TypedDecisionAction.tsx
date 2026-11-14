@@ -106,7 +106,8 @@ function RegistrationChoice({ registration, snapshot, begin, decisionId, blocked
   const selected = matches.length === 1 ? matches[0] : matches.find(option =>
     selectedOption && option.role === selectedOption.role && option.team === selectedOption.team && option.alignment === selectedOption.alignment);
   return <>
-    <RoleSelection snapshot={snapshot} begin={begin} eligible={roles} selected={selectedRole && roles.includes(selectedRole) ? [selectedRole] : []} label="选择登记角色" decisionId={decisionId} disabled={blocked} onChange={ids => {
+    <RoleSelection snapshot={snapshot} begin={begin} eligible={roles} selected={selectedRole && roles.includes(selectedRole) ? [selectedRole] : []} label="选择登记角色" decisionId={decisionId} disabled={blocked}
+      onCancel={() => { setSelectedRole(selectedRole); setSelectedOption(selectedOption); }} onChange={ids => {
       const id = ids[0];
       setSelectedRole(id);
       setSelectedOption(undefined);

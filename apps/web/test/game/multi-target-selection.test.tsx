@@ -8,7 +8,7 @@ import { StrictMode, useState } from 'react';
 
 afterEach(cleanup);
 
-it('opens one picker with existing targets and returns the complete replacement in pick order', () => {
+it('streams partial and empty drafts in pick order while rejecting malformed replacements', () => {
   let request!: Parameters<BeginSelection>[0];
   const onChange = vi.fn();
   render(<PlayerSelection snapshot={playerSnapshot()} begin={value => { request = value; }}
@@ -19,10 +19,12 @@ it('opens one picker with existing targets and returns the complete replacement 
   expect(trigger.querySelector('button')).toBeNull();
   fireEvent.click(trigger);
   expect(request).toMatchObject({ kind: 'players', count: 2, initialSelected: ['s2', 's1'], eligible: ['s1', 's2', 's3'] });
-  for (const invalid of [['s1'], ['s2', 's2'], ['s2', 'stale'], ['s1', 's2', 's3']]) request.complete(invalid);
+  for (const invalid of [['s2', 's2'], ['s2', 'stale'], ['s1', 's2', 's3']]) request.complete(invalid);
   expect(onChange).not.toHaveBeenCalled();
+  request.complete(['s1']);
+  request.complete([]);
   request.complete(['s3', 's2']);
-  expect(onChange).toHaveBeenCalledExactlyOnceWith(['s3', 's2']);
+  expect(onChange.mock.calls.map(([ids]) => ids)).toEqual([['s1'], [], ['s3', 's2']]);
 });
 
 it('fills the sole required player once, revises a revoked pick, and leaves the final action to its owner', () => {
@@ -59,7 +61,7 @@ it('auto-fills the single required role by its original ID once even if the pare
   expect(onChange).toHaveBeenCalledTimes(1);
 });
 
-it('checks a pending selection against the latest permission, bounds, decision and candidates', () => {
+it('checks a live selection against the latest permission, maximum, decision and candidates', () => {
   let request!: Parameters<BeginSelection>[0];
   const onChange = vi.fn();
   const props = { snapshot: playerSnapshot(), begin: (value: Parameters<BeginSelection>[0]) => { request = value; },
@@ -69,8 +71,8 @@ it('checks a pending selection against the latest permission, bounds, decision a
   expect(request).toMatchObject({ count: 3, min: 1, initialSelected: ['s2'] });
   view.rerender(<PlayerSelection {...props} eligible={['s2', 's3']} />);
   request.complete(['s1']);
-  view.rerender(<PlayerSelection {...props} min={2} />);
-  request.complete(['s2']);
+  view.rerender(<PlayerSelection {...props} count={1} min={1} />);
+  request.complete(['s2', 's3']);
   view.rerender(<PlayerSelection {...props} disabled />);
   request.complete(['s2']);
   view.rerender(<PlayerSelection {...props} decisionId="new" />);
@@ -79,6 +81,17 @@ it('checks a pending selection against the latest permission, bounds, decision a
   view.rerender(<PlayerSelection {...props} />);
   request.complete(['s3']);
   expect(onChange).toHaveBeenCalledExactlyOnceWith(['s3']);
+});
+
+it('restores the draft from the current editing session when the picker is cancelled', () => {
+  let request!: Parameters<BeginSelection>[0];
+  const restore = vi.fn();
+  render(<PlayerSelection snapshot={playerSnapshot()} begin={value => { request = value; }}
+    count={2} label="玩家" eligible={['s1', 's2', 's3']} selected={['s1', 's2']} onChange={() => {}} onCancel={restore} />);
+  fireEvent.click(screen.getByRole('button', { name: '玩家' }));
+  request.complete(['s3']);
+  request.cancel!();
+  expect(restore).toHaveBeenCalledOnce();
 });
 
 it('allows an authorized empty selection even with no remaining candidates', () => {

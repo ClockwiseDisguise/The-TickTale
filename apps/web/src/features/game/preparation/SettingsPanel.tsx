@@ -10,15 +10,15 @@ import { FirstNightControl } from './FirstNightControl';
 import { AllocationCounts, SetupIssues, readyToDistribute } from './SetupFeedback';
 
 function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapshot' | 'begin' | 'send'> & { choice: RoomSnapshot['setupChoices'][number] }) {
-  const [draft, setDraft] = useState('');
-  const value = choice.candidates.includes(draft) ? draft : choice.value;
+  const [draft, setDraft] = useState<string>();
+  const value = draft === undefined ? choice.value : choice.candidates.includes(draft) ? draft : '';
   const blocked = remoteWriteBlocked(snapshot);
-  useEffect(() => { if (draft && !choice.candidates.includes(draft)) setDraft(current => current === draft ? '' : current); }, [draft, choice.candidates]);
+  useEffect(() => { if (draft && !choice.candidates.includes(draft)) setDraft(current => current === draft ? undefined : current); }, [draft, choice.candidates]);
   return <div>
     <RoleSelection snapshot={snapshot} begin={begin} eligible={choice.candidates} selected={value ? [value] : []}
       currentCandidates={state => isStoryteller(state) && state.phase === 'setup' && !state.rolesDealt
         ? state.setupChoices.find(item => item.seat === choice.seat && item.id === choice.id)?.candidates ?? [] : []}
-      label={`${choice.seat}号 · ${choice.prompt}`} disabled={blocked} onChange={([id]) => setDraft(id ?? '')} />
+      label={`${choice.seat}号 · ${choice.prompt}`} disabled={blocked} onChange={([id]) => setDraft(id ?? '')} onCancel={() => setDraft(draft)} />
     <button type="button" className="button button--secondary" aria-label={`保存设置选项 · ${choice.seat}号 ${choice.prompt}`}
       disabled={blocked || !value || value === choice.value} onClick={() => send({ type: 'roleChoice', id: String(choice.seat), key: choice.id, text: value })}>保存设置选项</button>
   </div>;

@@ -76,7 +76,7 @@ export function InformationContent({ info, seats, showDescription = true }: { in
           {info.value !== undefined && <div className="information-card__item" role="listitem"><ValueToken value={info.value} /></div>}
         </>}
       </InformationCard>}
-    {!info.empty && !!info.roleIds?.length && <><h4>伪装角色</h4><DemonBluffsCard roleIds={info.roleIds} /></>}
+    {!info.empty && !!info.roleIds?.length && <DemonBluffsCard roleIds={info.roleIds} />}
   </>;
 }
 

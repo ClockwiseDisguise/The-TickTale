@@ -95,7 +95,8 @@ it('shows evil seat portraits, names and recognition types in a card', () => {
   expect(within(members[1]!).getByText('爪牙')).toBeTruthy();
   expect(within(card).queryByText('小恶魔')).toBeNull();
   expect(within(card).queryByText('投毒者')).toBeNull();
-  expect(screen.getByRole('heading', { name: '伪装角色' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: '恶魔伪装' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: '伪装角色' })).toBeNull();
   expect(screen.queryByText('恶魔：玩家7；爪牙：玩家6。')).toBeNull();
 });
 
@@ -105,6 +106,8 @@ it.each([{ roleIds: ['Chef'] }, { roleIds: ['Chef', 'Empath'] }, { roleIds: ['Ch
     round: 1, playerIds: [], roleIds, text: '恶魔伪装信息原文。',
   }]} />);
   const card = screen.getByRole('region', { name: '恶魔伪装' });
+  expect(screen.getByText('第 1 夜 · 恶魔伪装')).toBeTruthy();
+  expect(screen.queryByRole('heading', { level: 4 })).toBeNull();
   const items = within(card).getAllByRole('listitem');
   expect(items).toHaveLength(roleIds.length);
   expect(within(card).getByText('厨师')).toBeTruthy();

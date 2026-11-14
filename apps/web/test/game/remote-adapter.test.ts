@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
@@ -20,7 +20,8 @@ vi.mock('../../src/shared/network', () => ({ Connection: class {
   dispose = transport.dispose;
 } }));
 import { createRemoteAdapter } from '../../src/features/game/adapter/createRemoteAdapter';
-afterEach(cleanup);
+import { GameRoom } from '../../src/features/game/GameRoom';
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const room: RoomEntry = { id:'remote-room',title:'真实房间',viewer:'storyteller',mode:'created',profile:{id:'host',username:'host',displayName:'说书人',email:'',createdAt:1} };
 const roles = ['washerwoman','librarian','investigator','poisoner','imp'].map(id=>({id,name:id,icon:id[0]!.toUpperCase()+id.slice(1),team:id==='imp'?'demon':id==='poisoner'?'minion':'townsfolk',enabled:true}));
@@ -214,12 +215,120 @@ it('atomically replaces pair drafts in either order and checks compatibility wit
   setPlayers(['1', '2']);
   adapter.dispatch({ type: 'selectInformation', actionId: 'd1', key: 'role', id: 'Librarian' });
   expect(action(adapter).informationChoice?.eligiblePairs).toEqual([['1', '2'], ['3', '4']]);
-  for (const invalid of [['2', '3'], ['3', '5'], ['4', '4'], ['3']]) expect(() => setPlayers(invalid)).toThrow();
+  for (const invalid of [['2', '3'], ['3', '5'], ['4', '4'], ['1', '2', '3']]) expect(() => setPlayers(invalid)).toThrow();
   expect(action(adapter).informationChoice).toMatchObject({ players: ['1', '2'], roleId: 'Librarian', ready: true });
   setPlayers(['4', '3']);
   expect(action(adapter).informationChoice).toMatchObject({ players: ['4', '3'], roleId: 'Librarian', ready: true });
   setPlayers([]);
   expect(action(adapter).informationChoice).toMatchObject({ players: [null, null], roleId: 'Librarian', ready: false });
+});
+
+it('previews partial pair drafts locally and sends no answer until the complete pair is submitted', async () => {
+  const adapter = start();
+  transport.receive(live([{}]));
+  transport.request.mockClear();
+  adapter.dispatch({ type: 'selectInformation', actionId: 'd1', key: 'players', ids: ['2'] });
+  expect(action(adapter).informationChoice).toMatchObject({ players: ['2', null], ready: false });
+  expect(() => adapter.dispatch({ type: 'resolve', actionId: 'd1' })).toThrow();
+  adapter.dispatch({ type: 'selectInformation', actionId: 'd1', key: 'players', ids: [] });
+  expect(action(adapter).informationChoice).toMatchObject({ players: [null, null], ready: false });
+  adapter.dispatch({ type: 'selectInformation', actionId: 'd1', key: 'players', ids: ['2', '4'] });
+  adapter.dispatch({ type: 'selectInformation', actionId: 'd1', key: 'role', id: 'Librarian' });
+  expect(action(adapter).informationChoice?.ready).toBe(true);
+  expect(transport.request).not.toHaveBeenCalled();
+  await adapter.dispatch({ type: 'resolve', actionId: 'd1' });
+  expect(transport.request).toHaveBeenCalledExactlyOnceWith({ type: 'decision.answer', payload: {
+    roomId: room.id, decisionId: 'd1', answer: { type: 'twoPlayersOneRole', players: [{ seat: 2 }, { seat: 4 }], role: 'librarian' },
+  } });
+  adapter.dispose?.();
+});
+
+it('switches between live player and role fields, rolls back only the cancelled field, and sends one final answer', () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+  const adapter = start();
+  transport.receive(live([{ pairs: [{ first: 2, second: 4, roles: ['librarian', 'investigator'] }] }]));
+  transport.request.mockClear();
+  render(createElement(GameRoom, { room, adapterFactory: () => adapter, onLeave() {}, onProfile() {} }));
+  fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
+  const panel = within(screen.getByRole('tabpanel', { name: '能力决策' }));
+  const playerChoice = panel.getByRole('button', { name: '选择 2 名玩家' });
+  fireEvent.click(playerChoice);
+  fireEvent.click(screen.getByRole('button', { name: /^2号，玩家2/ }));
+  expect(playerChoice.textContent).toContain('2号 · 玩家2');
+  expect(panel.getByRole<HTMLButtonElement>('button', { name: '发送信息' }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /^4号，玩家4/ }));
+  fireEvent.click(panel.getByRole('button', { name: '选择角色' }));
+  expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: /^图书管理员：/ }));
+  expect(playerChoice.textContent).toMatch(/2号 · 玩家2.*4号 · 玩家4/);
+  expect(panel.getByRole('button', { name: /选择角色/ }).textContent).toContain('librarian');
+  fireEvent.click(playerChoice);
+  fireEvent.click(screen.getByRole('button', { name: /^4号，玩家4/ }));
+  expect(playerChoice.querySelectorAll('.game-seat--empty')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: '取消' }));
+  expect(playerChoice.textContent).toMatch(/2号 · 玩家2.*4号 · 玩家4/);
+  expect(panel.getByRole('button', { name: /选择角色/ }).textContent).toContain('librarian');
+  fireEvent.click(panel.getByRole('button', { name: /选择角色/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^调查员：/ }));
+  expect(panel.getByRole('button', { name: /选择角色/ }).textContent).toContain('investigator');
+  fireEvent.click(screen.getByRole('button', { name: '取消' }));
+  expect(panel.getByRole('button', { name: /选择角色/ }).textContent).toContain('librarian');
+  expect(playerChoice.textContent).toMatch(/2号 · 玩家2.*4号 · 玩家4/);
+  expect(transport.request).not.toHaveBeenCalled();
+  fireEvent.click(playerChoice);
+  fireEvent.click(panel.getByRole('button', { name: '发送信息' }));
+  expect(screen.queryByRole('button', { name: '取消' })).toBeNull();
+  expect(transport.request).toHaveBeenCalledExactlyOnceWith({ type: 'decision.answer', payload: {
+    roomId: room.id, decisionId: 'd1', answer: { type: 'twoPlayersOneRole', players: [{ seat: 2 }, { seat: 4 }], role: 'librarian' },
+  } });
+  vi.unstubAllGlobals();
+});
+
+it('reflects pair clear controls in the open seat picker without resurrecting a cleared player', () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+  const adapter = start();
+  transport.receive(live([{ allowNone: true, pairs: [{ first: 2, second: 4, roles: ['librarian', 'investigator'] }] }]));
+  render(createElement(GameRoom, { room, adapterFactory: () => adapter, onLeave() {}, onProfile() {} }));
+  fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
+  const panel = within(screen.getByRole('tabpanel', { name: '能力决策' }));
+  const choice = panel.getByRole('button', { name: '选择 2 名玩家' });
+  fireEvent.click(choice);
+  fireEvent.click(screen.getByRole('button', { name: /^2号，玩家2/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^4号，玩家4/ }));
+  fireEvent.click(panel.getByRole('button', { name: '清除玩家选择' }));
+  expect(choice.querySelectorAll('.game-seat--empty')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: /^2号，玩家2/ }).getAttribute('aria-pressed')).toBe('false');
+  expect(screen.getByRole('button', { name: /^4号，玩家4/ }).getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(screen.getByRole('button', { name: /^2号，玩家2/ }));
+  expect(choice.textContent).toContain('2号 · 玩家2');
+  expect(choice.textContent).not.toContain('4号 · 玩家4');
+  expect(choice.querySelectorAll('.game-seat--empty')).toHaveLength(1);
+  fireEvent.click(panel.getByRole('button', { name: '没有镇民在场' }));
+  expect(screen.queryByRole('button', { name: '取消' })).toBeNull();
+  expect(action(adapter).informationChoice?.noneSelected).toBe(true);
+  expect(transport.request).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'decision.answer' }));
+});
+
+it('restores the previous pair draft when disconnect cancels an active picker', () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+  const adapter = start();
+  transport.receive(live([{ pairs: [{ first: 2, second: 4, roles: ['librarian', 'investigator'] }] }]));
+  adapter.dispatch({ type: 'selectInformation', actionId: 'd1', key: 'players', ids: ['2'] });
+  render(createElement(GameRoom, { room, adapterFactory: () => adapter, onLeave() {}, onProfile() {} }));
+  fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
+  const choice = screen.getByRole('button', { name: '选择 2 名玩家' });
+  fireEvent.click(choice);
+  fireEvent.click(screen.getByRole('button', { name: /^4号，玩家4/ }));
+  expect(choice.textContent).toContain('4号 · 玩家4');
+  act(() => transport.status('disconnected'));
+  expect(screen.queryByRole('button', { name: '取消' })).toBeNull();
+  expect(choice.textContent).toContain('2号 · 玩家2');
+  expect(choice.textContent).not.toContain('4号 · 玩家4');
+  expect(action(adapter).informationChoice?.players).toEqual(['2', null]);
+  expect(transport.request).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'decision.answer' }));
 });
 
 it('keeps player choices owned, preserves private information receipts, and never sends ticks', async()=>{

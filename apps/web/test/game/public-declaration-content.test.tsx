@@ -61,8 +61,7 @@ it('preserves the storyteller action draft when a follow-up picker opens inside 
   expect(request!.initialSelected).toEqual(['s2']);
   view.rerender(<PublicDeclarationDialog {...props} picker={<button>取消改选</button>} />);
   expect(within(dialog).getByRole('button', {name:'取消改选'})).toBeTruthy();
-  expect(within(dialog).queryByRole('button', {name:'确认选择'})).toBeNull();
-  view.rerender(<PublicDeclarationDialog {...props} />);
+  expect(within(dialog).getByRole('button', {name:'确认选择'})).toBeTruthy();
   expect(props.send).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole('button', {name:'确认选择'}));
   expect(props.send).toHaveBeenCalledExactlyOnceWith({ type:'submitAction', actionId:base.id, ids:['s2'] });

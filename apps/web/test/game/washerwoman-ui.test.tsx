@@ -43,6 +43,19 @@ it('selects both players from one authorized pair and sends the information afte
 it('keeps a compatible first player and offers newly authorized partners while the picker is open', () => {
   const action = pairAction();
   const store = snapshotStore(hostSnapshot({ queue: [action] }));
+  const dispatch = store.adapter.dispatch;
+  vi.spyOn(store.adapter, 'dispatch').mockImplementation(command => {
+    dispatch(command);
+    if (command.type !== 'selectInformation') return;
+    const snapshot = store.adapter.getSnapshot();
+    if (!('queue' in snapshot)) return;
+    const current = snapshot.queue[0]!;
+    const choice = current.informationChoice!;
+    store.replace({ ...snapshot, queue: [{ ...current, informationChoice: { ...choice,
+      ...(command.key === 'players' ? { players: [command.ids?.[0] ?? null, command.ids?.[1] ?? null] as [string | null, string | null] }
+        : command.key === 'role' ? { roleId: command.id ?? null } : {}),
+    } }] });
+  });
   vi.spyOn(network, 'createRemoteAdapter').mockReturnValue(store.adapter);
   render(<GameRoom room={{ ...room, viewer: 'storyteller' }} onLeave={() => {}} onProfile={() => {}} />);
   fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
@@ -50,17 +63,19 @@ it('keeps a compatible first player and offers newly authorized partners while t
   const seat = (number: number) => screen.getByRole('button', { name: new RegExp('^' + number + '号，') }) as HTMLButtonElement;
   fireEvent.click(seat(2));
   fireEvent.click(seat(4));
-  expect((screen.getByRole('button', { name: '确定' }) as HTMLButtonElement).disabled).toBe(false);
+  expect(store.commands).toContainEqual({ type: 'selectInformation', actionId: action.id, key: 'players', ids: ['s2', 's4'] });
 
-  const updated: NightAction = { ...action, informationChoice: { ...action.informationChoice!, eligiblePairs: [['s2', 's3'], ['s4', 's5']] } };
+  const snapshot = store.adapter.getSnapshot();
+  const current = 'queue' in snapshot ? snapshot.queue[0]! : action;
+  const updated: NightAction = { ...current, informationChoice: { ...current.informationChoice!, eligiblePairs: [['s2', 's3'], ['s4', 's5']] } };
   act(() => store.replace(hostSnapshot({ queue: [updated] })));
   expect(seat(2).getAttribute('aria-pressed')).toBe('true');
   expect(seat(4).disabled).toBe(true);
-  expect((screen.getByRole('button', { name: '确定' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: '确定' })).toBeNull();
   expect(seat(3).disabled).toBe(false);
   fireEvent.click(seat(3));
-  fireEvent.click(screen.getByRole('button', { name: '确定' }));
   expect(store.commands).toContainEqual({ type: 'selectInformation', actionId: action.id, key: 'players', ids: ['s2', 's3'] });
+  expect(store.commands.filter(command => command.type !== 'selectInformation' && command.type !== 'tick')).toEqual([]);
 });
 
 it('notifies from another tab, navigates to My Role, and retains the receipt after acknowledgement and remount', async () => {

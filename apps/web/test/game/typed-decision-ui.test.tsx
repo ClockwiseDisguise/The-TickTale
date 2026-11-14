@@ -143,7 +143,7 @@ it('waits for the ruling when the chosen role has multiple permitted registratio
 it('Mayor can explicitly choose no redirect without selecting a target',()=>{
  const {send,item,selection}=open({type:'choosePlayer',min:0,max:1,candidates:[2]});fireEvent.click(screen.getByRole('button',{name:'选择 1 名玩家'}));
  const confirm = screen.getByRole('button',{name:'确认选择'}) as HTMLButtonElement;
- expect(confirm.disabled).toBe(true);expect(selection()).toMatchObject({min:0,count:1});
+ expect(confirm.disabled).toBe(false);expect(selection()).toMatchObject({min:0,count:1});
  act(()=>selection()!.complete([]));expect(screen.getByRole('status').textContent).toContain('不指定玩家');
  expect(send).not.toHaveBeenCalled();fireEvent.click(confirm);expect(send).toHaveBeenCalledWith({type:'submitAction',actionId:item.id,ids:[]});
 });

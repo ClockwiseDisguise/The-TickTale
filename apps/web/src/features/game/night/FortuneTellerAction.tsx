@@ -22,7 +22,7 @@ export function FortuneTellerAction(props: { action: NightAction; snapshot: Room
     {draft.notice && <p role="status">{draft.notice}</p>}
     {draft.submittedPicks ? <><ChoiceResultCard playerIds={draft.submittedPicks} roleIds={[]} seats={snapshot.seats} /><p role="status">选择已提交，等待处理。</p></> : canChoose ? <div className="game-stack">
       {delegated && <p className="muted">行动已超时，当前由说书人托管选择。</p>}
-      <PlayerSelection snapshot={snapshot} begin={begin} eligible={action.eligiblePlayers} selected={players} count={2} label="选择 2 名玩家" decisionId={action.id} disabled={draft.blocked} onChange={draft.choose} />
+      <PlayerSelection snapshot={snapshot} begin={begin} eligible={action.eligiblePlayers} selected={players} count={2} label="选择 2 名玩家" decisionId={action.id} disabled={draft.blocked} onChange={draft.choose} onCancel={draft.restore} />
       <button className="button button--primary button--wide" disabled={draft.blocked || players.length !== 2} onClick={() => draft.submit(() => send({ type: 'submitAction', actionId: action.id, ids: players, roleIds: [] }))}><Check size={16} />确认选择</button>
     </div> : <div className="game-waiting"><Moon size={24} /><p>{delegated ? '行动已超时，由说书人托管选择。' : `等待${actor?.name ?? '占卜师玩家'}选择两名玩家…`}</p></div>}
   </section>;

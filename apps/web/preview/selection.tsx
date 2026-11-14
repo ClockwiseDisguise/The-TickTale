@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SeatRing } from '../src/features/game/seats/SeatRing';
 import { ScriptInfo } from '../src/features/game/room/ScriptInfo';
+import { ChoiceResultCard } from '../src/features/game/night/NightInformation';
 import type { Selection } from '../src/features/game/selection/types';
 import { hostSnapshot } from '../test/fixtures/snapshots';
 import '../src/styles/base.css';
@@ -34,23 +35,39 @@ function Preview() {
   const [answers, setAnswers] = useState<Record<number, string[]>>({});
   const [submitted, setSubmitted] = useState<Record<number, string[]>>({});
   const [draft, setDraft] = useState<string[] | null>([]);
+  const [initialPicks, setInitialPicks] = useState<string[] | undefined>();
   const [fullHint, setFullHint] = useState(false);
   const active = draft !== null;
-  const ready = draft?.length === scene.count;
+  const picks = answers[sceneIndex] ?? [];
+  const ready = picks.length === scene.count;
   const selection: Selection | null = draft && { ...scene, title: scene.label, selected: draft, complete: noop };
   function start(index: number) {
     setScene(index);
     setTab(scenes[index]!.kind);
+    setInitialPicks(answers[index]);
     setDraft(answers[index] ?? []);
+    setFullHint(false);
+  }
+  function cancel() {
+    setAnswers(previous => {
+      const next = { ...previous };
+      if (initialPicks) next[sceneIndex] = initialPicks;
+      else delete next[sceneIndex];
+      return next;
+    });
+    setDraft(null);
     setFullHint(false);
   }
   function pick(id: string) {
     if (!draft || !scene.eligible.includes(id)) return;
     setFullHint(false);
-    if (draft.includes(id)) setDraft(draft.filter(value => value !== id));
-    else if (scene.count === 1) setDraft([id]);
-    else if (draft.length < scene.count) setDraft([...draft, id]);
-    else setFullHint(true);
+    let next: string[];
+    if (draft.includes(id)) next = draft.filter(value => value !== id);
+    else if (scene.count === 1) next = [id];
+    else if (draft.length < scene.count) next = [...draft, id];
+    else { setFullHint(true); return; }
+    setDraft(next);
+    setAnswers(previous => ({ ...previous, [sceneIndex]: next }));
   }
   const numbers = (draft ?? []).map((id, index) => {
     const seat = snapshot.seats.find(seat => seat.id === id);
@@ -62,7 +79,7 @@ function Preview() {
     <header><h1>选择交互体验</h1>
       <div className="preview-controls">
         <label>体验场景<select value={sceneIndex} onChange={e => start(Number(e.target.value))}>{scenes.map((item, i) => <option key={item.label} value={i}>{item.label}</option>)}</select></label>
-        <label>待确定样式<select value={style} onChange={e => setStyle(e.target.value)}>
+        <label>已选样式<select value={style} onChange={e => setStyle(e.target.value)}>
           <option value="solid">实线轮廓</option><option value="number">编号角标</option><option value="names">顶部名单</option>
         </select></label>
       </div>
@@ -72,12 +89,10 @@ function Preview() {
         {(['players','roles'] as const).map(kind => <button key={kind} role="tab" aria-selected={tab === kind} className={tab === kind ? 'is-active' : ''} disabled={active && tab !== kind} onClick={() => setTab(kind)}>{kind === 'players' ? '对局状态' : '剧本信息'}</button>)}
       </div>
       <div className="preview-banner">
-        <div aria-live="polite"><strong>{active || !answers[sceneIndex] ? scene.label : '已确定'}</strong><small>{active ? '待确定 ' + draft.length + ' / ' + scene.count : answers[sceneIndex]?.map(name).join('、') || '尚未选择'}
+        <div aria-live="polite"><strong>{active || !picks.length ? scene.label : '已选择'}</strong><small>{active ? '已选 ' + draft.length + ' / ' + scene.count : picks.map(name).join('、') || '尚未选择'}
         {active && style === 'names' && draft.length > 0 && ' · ' + draft.map(name).join('、')}
-        {active && fullHint && style !== 'solid' && ' · 再点一个待确定项可将它移除'}</small></div>
-        {active ? <><button className="button button--ghost" onClick={() => setDraft(null)}>取消</button><button className="button button--primary" disabled={!ready} onClick={() => {
-          if (ready) { setAnswers({ ...answers, [sceneIndex]: draft }); setDraft(null); }
-        }}>确定</button></> : <button className="button button--primary" onClick={() => start(sceneIndex)}>重新选择</button>}
+        {active && fullHint && style !== 'solid' && ' · 再点一个已选项可将它移除'}</small></div>
+        {active ? <button className="button button--ghost" onClick={cancel}>取消</button> : <button className="button button--primary" onClick={() => start(sceneIndex)}>重新选择</button>}
       </div>
       <div className="preview-content" role="tabpanel">
         {tab === 'players' ? <SeatRing snapshot={snapshot} selection={selection} onChoose={pick} onSeat={noop} onManage={noop} now={0} />
@@ -86,9 +101,11 @@ function Preview() {
     </section>
       <aside className="preview-review">
         <h2>选择结果</h2>
-        <p aria-live="polite">{answers[sceneIndex]?.map(name).join('、') || '尚未确定'}</p>
-        <button className="button button--primary" disabled={active || !answers[sceneIndex] || submitted[sceneIndex] === answers[sceneIndex]}
-          onClick={() => setSubmitted({ ...submitted, [sceneIndex]: answers[sceneIndex]! })}>
+        <div className="preview-review__result" aria-live="polite">{picks.length
+          ? <ChoiceResultCard playerIds={scene.kind === 'players' ? picks : []} roleIds={scene.kind === 'roles' ? picks : []} seats={snapshot.seats} label="当前选择" />
+          : <p>尚未选择</p>}</div>
+        <button className="button button--primary" disabled={!ready || submitted[sceneIndex] === answers[sceneIndex]}
+          onClick={() => { setSubmitted({ ...submitted, [sceneIndex]: answers[sceneIndex]! }); setDraft(null); }}>
           {answers[sceneIndex] && submitted[sceneIndex] === answers[sceneIndex] ? '已提交' : '提交'}
         </button>
       </aside>

@@ -45,7 +45,7 @@ export function PublicDeclarationDialog({ snapshot, declaration, result, storyte
       {resolved ? <p className="game-callout" role="status">{resultText}</p>
         : interrupted ? <p className="game-callout" role="status">本次声明已中断。</p>
         : host && storytellerAction ? <>
-          <div hidden={picking}>
+          <div>
             <ActionCard key={storytellerAction.id} action={storytellerAction} snapshot={snapshot} host send={send} begin={begin} now={now} />
           </div>
           {picking && <div className="public-declaration__picker game-box--selecting">{picker}</div>}

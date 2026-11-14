@@ -103,7 +103,11 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
 
   function dispatch(command: Command): void | Promise<void> {
     if (command.type === 'tick') return;
-    requireConnected();
+    // Pair selections only edit a local draft, including rollback after a disconnect.
+    // Final writes still pass through send(), which requires a live connection.
+    if (command.type === 'selectInformation') {
+      if (disposed || !latest) throw new Error('尚无可编辑的房间草稿');
+    } else requireConnected();
     switch (command.type) {
       case 'grimoireOpen': case 'grimoireClose': case 'grimoireFinish': case 'grimoireWait': {
         if (!command.id || command.id !== latest?.game?.grimoire?.id) throw new Error('魔典授权已失效');
@@ -185,7 +189,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         else if (command.key === 'role') { if (command.id && !choices.eligibleRoles.includes(command.id)) throw new Error('角色不在后端提供的组合内'); draft.roleId = command.id || null; draft.none = false; }
         else if (command.key === 'players') {
           const ids = command.ids;
-          const allowedPair = ids?.length === 2 && ids[0] !== ids[1] && choices.eligiblePairs.some(pair => ids.every(id => pair.includes(id)));
+          const allowedPair = ids && ids.length <= 2 && unique(ids).length === ids.length && choices.eligiblePairs.some(pair => ids.every(id => pair.includes(id)));
           if (!ids || (ids.length > 0 && !allowedPair)) throw new Error('玩家不在后端提供的组合内');
           draft.players = [ids[0] ?? null, ids[1] ?? null];
           draft.none = false;

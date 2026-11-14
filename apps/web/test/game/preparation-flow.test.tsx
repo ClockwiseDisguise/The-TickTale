@@ -9,6 +9,23 @@ import { hostSnapshot, pairAction, room } from '../fixtures/snapshots';
 
 afterEach(cleanup);
 
+it('clears a saved setup role in the live draft and restores it on cancellation', () => {
+  const choice = { seat: 1, id: 'setup', prompt: '开局角色', candidates: ['Librarian', 'Imp'], value: 'Librarian' };
+  const send = vi.fn(() => true);
+  let request!: Parameters<BeginSelection>[0];
+  render(<SettingsPanel snapshot={hostSnapshot({ phase: 'setup', setupChoices: [choice] })} room={room} send={send}
+    begin={value => { request = value; }} now={0} confirm={() => {}} distribute={() => {}} />);
+  const trigger = screen.getByRole('button', { name: '1号 · 开局角色' });
+  fireEvent.click(trigger);
+  act(() => request.complete([]));
+  expect(trigger.querySelector('.game-seat--empty')).toBeTruthy();
+  expect(trigger.textContent).not.toContain('图书管理员');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: /保存设置选项/ }).disabled).toBe(true);
+  act(() => request.cancel!());
+  expect(trigger.textContent).toContain('图书管理员');
+  expect(send).not.toHaveBeenCalled();
+});
+
 it('holds each custom setup role as a draft until saved and drops revoked choices', () => {
   const choice = { seat: 1, id: 'setup', prompt: '开局角色', candidates: ['Librarian', 'Imp'], value: 'Librarian' };
   const snapshot = hostSnapshot({ phase: 'setup', setupChoices: [choice] });

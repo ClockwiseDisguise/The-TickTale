@@ -36,10 +36,14 @@
 .preview-review { width: 160px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .preview-review h2 { font-size: 1rem; }
 .preview-review p { margin: 8px 0; }
+.preview-review .information-card { margin-block: 12px; padding: 12px 4px; }
+.preview-review .information-card__items { gap: 16px 8px; }
+.preview-review .information-card .information-token { --information-token-size: 56px; }
 @media (max-width: 600px) {
   .preview-workspace { flex-direction: column; }
   .preview-review { display: flex; gap: 8px; align-items: center; width: 100%; padding: 6px 10px; }
-  .preview-review p { flex: 1; }
+  .preview-review__result { flex: 1; min-width: 0; }
+  .preview-review .information-card { margin-block: 0; }
 }
 .preview-content .table-view { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .preview-content .seat-ring-viewport { flex: 1; min-height: 0; }

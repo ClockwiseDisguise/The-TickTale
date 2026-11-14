@@ -32,8 +32,12 @@ export function GrimoirePreparation({ decision, snapshot, send, begin }: { decis
     <p>{form.editable ? '玩家醉酒或中毒。编辑本次展示副本，确认后内容保持不变。' : '展示当前真实魔典；授权期间同步最新状态。'}</p>
     <div className="game-stack">{players.map(row => <fieldset key={row.seat} className="game-section" disabled={blocked || !form.editable}><legend>{row.seat} 号</legend>
       <div className="information-tokens grimoire-role-choices">
-        <RoleSelection snapshot={snapshot} begin={begin} eligible={form.roles} selected={[row.role]} label={`${row.seat}号角色`} decisionId={decision.id} roleField="role" disabled={blocked || !form.editable} onChange={ids => { if (ids[0]) edit(row.seat, { role: ids[0], perceivedRole: ids[0] === 'drunk' ? row.perceivedRole ?? form.perceivedRoles[0] ?? null : null }); }} />
-        {row.role === 'drunk' && <RoleSelection snapshot={snapshot} begin={begin} eligible={form.perceivedRoles} selected={row.perceivedRole ? [row.perceivedRole] : []} label={`${row.seat}号酒鬼认知角色`} decisionId={decision.id} roleField="perceivedRole" disabled={blocked || !form.editable} onChange={ids => { if (ids[0]) edit(row.seat, { perceivedRole: ids[0] }); }} />}
+        <RoleSelection snapshot={snapshot} begin={begin} eligible={form.roles} selected={row.role ? [row.role] : []} label={`${row.seat}号角色`} decisionId={decision.id} roleField="role" disabled={blocked || !form.editable}
+          onCancel={() => edit(row.seat, { role: row.role, perceivedRole: row.perceivedRole })}
+          onChange={ids => edit(row.seat, { role: ids[0] ?? '', perceivedRole: ids[0] === 'drunk' ? row.perceivedRole ?? form.perceivedRoles[0] ?? null : null })} />
+        {row.role === 'drunk' && <RoleSelection snapshot={snapshot} begin={begin} eligible={form.perceivedRoles} selected={row.perceivedRole ? [row.perceivedRole] : []} label={`${row.seat}号酒鬼认知角色`} decisionId={decision.id} roleField="perceivedRole" disabled={blocked || !form.editable}
+          onCancel={() => edit(row.seat, { perceivedRole: row.perceivedRole })}
+          onChange={ids => edit(row.seat, { perceivedRole: ids[0] ?? null })} />}
       </div>
       <label className="field"><span>阵营</span><select aria-label={`${row.seat}号阵营`} value={row.alignment} onChange={event => edit(row.seat, { alignment: event.target.value as 'good' | 'evil' })}><option value="good">善良</option><option value="evil">邪恶</option></select></label>
       <div className="button-row">{(['alive', 'drunk', 'poisoned', 'deadVoteAvailable'] as const).map(key => <label key={key}><input type="checkbox" aria-label={`${row.seat}号${{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}`} checked={row[key]} onChange={event => edit(row.seat, { [key]: event.target.checked })}/>{{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}</label>)}</div>

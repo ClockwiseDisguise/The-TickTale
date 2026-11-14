@@ -18,18 +18,89 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+it('keeps the sole required player synchronized between the picker and the auto-filled draft', () => {
+  const base = targetAction('Poisoner');
+  const action = { ...base, targetCount: 1, eligiblePlayers: ['s2'], decision: { ...base.decision!, min: 1, max: 1, candidates: [2] } };
+  const store = snapshotStore(playerSnapshot({ myAction: action }));
+  vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
+  render(<GameRoom room={{ ...room, viewer: 'player' }} onLeave={() => {}} onProfile={() => {}} />);
+  const choice = screen.getByRole('button', { name: '选择一名玩家' });
+  fireEvent.click(choice);
+  fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
+  expect(choice.textContent).toContain('2号 · 玩家2');
+  expect(screen.getByRole('button', { name: /^2号，/ }).getAttribute('aria-pressed')).toBe('true');
+  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
+});
+
+it('restores the pre-edit local draft when cancellation happens while disconnected', () => {
+  const action = { ...targetAction(), targets: ['s1'] };
+  const initial = playerSnapshot({ myAction: action });
+  const store = snapshotStore(initial);
+  vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
+  render(<GameRoom room={{ ...room, viewer: 'player' }} onLeave={() => {}} onProfile={() => {}} />);
+  const choice = screen.getByRole('button', { name: '选择 2 名玩家' });
+  fireEvent.click(choice);
+  fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
+  expect(choice.textContent).toContain('2号 · 玩家2');
+  act(() => store.replace({ ...initial, network: { ...initial.network, connection: 'disconnected' } }));
+  expect(screen.queryByRole('button', { name: '取消' })).toBeNull();
+  expect(choice.textContent).toContain('1号 · 玩家1');
+  expect(choice.textContent).not.toContain('2号 · 玩家2');
+  expect(choice.querySelectorAll('.game-seat--empty')).toHaveLength(1);
+  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
+});
+
+it('closes the seat picker when the storyteller confirms a death ruling', () => {
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+  const store = snapshotStore(hostSnapshot());
+  vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
+  render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
+  fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
+  fireEvent.click(screen.getByText('说书人裁定死亡'));
+  fireEvent.click(screen.getByRole('button', { name: '选择裁定死亡的玩家' }));
+  fireEvent.click(screen.getByRole('button', { name: /^3号，/ }));
+  fireEvent.click(screen.getByRole('button', { name: '裁定死亡' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认' }));
+  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([{ type: 'storytellerKill', id: 's3' }]);
+  expect(screen.queryByRole('button', { name: '取消' })).toBeNull();
+});
+
+it('updates the action draft on every seat click and submits only from the right panel', () => {
+  const store = snapshotStore(playerSnapshot({ myRole: { roleId: 'Fortuneteller', faction: 'good' }, myAction: targetAction() }));
+  vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
+  render(<GameRoom room={{ ...room, viewer: 'player', mode: 'joined' }} onLeave={() => {}} onProfile={() => {}} />);
+  const choice = screen.getByRole('button', { name: '选择 2 名玩家' });
+  const submit = within(screen.getByRole('tabpanel', { name: '我的角色' })).getByRole<HTMLButtonElement>('button', { name: '确认选择' });
+  fireEvent.click(choice);
+  fireEvent.click(screen.getByRole('button', { name: '1号，玩家1' }));
+  expect(choice.textContent).toContain('1号 · 玩家1');
+  expect(choice.querySelectorAll('.game-seat--empty')).toHaveLength(1);
+  expect(submit.disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: '确定' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '2号，玩家2' }));
+  expect(choice.textContent).toContain('2号 · 玩家2');
+  expect(submit.disabled).toBe(false);
+  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
+  fireEvent.click(submit);
+  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([
+    { type: 'submitAction', actionId: 'target-1', ids: ['s1', 's2'], roleIds: [] },
+  ]);
+  expect(screen.queryByRole('button', { name: '取消' })).toBeNull();
+});
+
 it('removes stale draft targets and closes a picker when decision permission is revoked',async()=>{
  const action=targetAction();const store=snapshotStore(playerSnapshot({myAction:action,myRole:{roleId:'Fortuneteller',faction:'good'}}));vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
  render(<GameRoom room={{...room,viewer:'player'}} onLeave={()=>{}} onProfile={()=>{}}/>);
  fireEvent.click(screen.getByRole('button',{name:'选择 2 名玩家'}));
  fireEvent.click(screen.getByRole('button',{name:/^1号，/}));
  fireEvent.click(screen.getByRole('button',{name:/^2号，/}));
- expect(screen.getByText(/待确定 2 \/ 2/)).toBeTruthy();
+ expect(screen.getByRole('button',{name:'选择 2 名玩家'}).textContent).toMatch(/1号 · 玩家1.*2号 · 玩家2/);
  act(()=>store.replace(playerSnapshot({myAction:{...action,eligiblePlayers:['s2','s3']},myRole:{roleId:'Fortuneteller',faction:'good'}})));
- expect(screen.getByText(/待确定 1 \/ 2/)).toBeTruthy();
- expect((screen.getByRole('button',{name:'确定'}) as HTMLButtonElement).disabled).toBe(true);
+ expect(screen.getByRole('button',{name:'选择 2 名玩家'}).textContent).not.toContain('1号 · 玩家1');
+ expect((screen.getByRole('button',{name:'确认选择'}) as HTMLButtonElement).disabled).toBe(true);
  expect((screen.getByRole('button',{name:'1号，玩家1，不可选择'}) as HTMLButtonElement).disabled).toBe(true);
- expect(await screen.findByText(/可选范围已更新/)).toBeTruthy();
+ expect(await within(screen.getByRole('tabpanel',{name:'我的角色'})).findByText(/可选范围已更新/)).toBeTruthy();
  act(()=>store.replace(playerSnapshot({myAction:{...action,canAnswer:false},myRole:{roleId:'Fortuneteller',faction:'good'}})));
  expect(screen.queryByRole('button',{name:'取消'})).toBeNull();
  expect(store.commands.filter(command=>command.type!=='tick')).toEqual([]);
@@ -52,7 +123,7 @@ it('places display settings after the room status and retains the avatar choice 
   expect(screen.getByRole('button', { name: /^1号，/ }).querySelector('.seat-avatar-default')).not.toBeNull();
 });
 
-it('replaces or removes a single role draft and presets only the confirmed role', async () => {
+it('replaces or removes a single role draft and presets only the right-panel submission', async () => {
   const store=snapshotStore(hostSnapshot({phase:'setup',secretSeats:[]}));vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
   render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
   const seat = screen.getByRole('button', { name: '1号，玩家1' });
@@ -63,26 +134,27 @@ it('replaces or removes a single role draft and presets only the confirmed role'
   const washerwoman = screen.getByRole('button', { name: /^洗衣妇：/ });
   fireEvent.click(washerwoman);
   fireEvent.click(librarian);
-  expect(screen.getByText(/待确定 1 \/ 1/)).toBeTruthy();
+  const review = screen.getByRole('region', { name: '角色与对局操作' });
+  expect(review.textContent).toContain('图书管理员');
   fireEvent.click(librarian);
-  expect((screen.getByRole('button', { name: '确定' }) as HTMLButtonElement).disabled).toBe(true);
+  const clearedSubmit = within(review).queryByRole<HTMLButtonElement>('button', { name: '提交' });
+  expect(clearedSubmit === null || clearedSubmit.disabled).toBe(true);
   fireEvent.click(washerwoman);
   fireEvent.click(librarian);
   expect(store.commands).toEqual([]);
-  fireEvent.click(screen.getByRole('button', { name: '确定' }));
-  expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
-  expect(store.commands).toEqual([]);
-  const review = screen.getByRole('region', { name: '角色与对局操作' });
+  expect(screen.queryByRole('button', { name: '确定' })).toBeNull();
+  expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
   expect(review.textContent).toContain('图书管理员');
   fireEvent.click(within(review).getByRole('button', { name: '提交' }));
   expect(store.commands).toEqual([{type:'preset',id:'s1',text:'Librarian'}]);
+  expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('button',{name:'1号，玩家1'})).toBeTruthy();
   act(()=>store.replace(hostSnapshot({phase:'setup',secretSeats:[{id:'s1',trueRole:'Librarian',perceivedRole:'Librarian',trueFaction:'good',drunk:false,poisoned:false}]})));
   expect(screen.getByRole('button',{name:'1号，玩家1，图书管理员'})).toBeTruthy();
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: '对局静态展示' })));
 });
 
-it('restores the tab with two confirmed targets and submits them only from the action panel', async () => {
+it('keeps selecting targets in the locked tab until the action panel submits and restores the tab', async () => {
   const store = snapshotStore(playerSnapshot({ myRole: { roleId: 'Fortuneteller', faction: 'good' }, myAction: targetAction() }));
   vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
   render(<GameRoom room={{ ...room, viewer: 'player', mode: 'joined' }} onLeave={() => {}} onProfile={() => {}} />);
@@ -101,24 +173,24 @@ it('restores the tab with two confirmed targets and submits them only from the a
   }
   const first = screen.getByRole('button', { name: '1号，玩家1' });
   fireEvent.click(first);
-  const confirm = screen.getByRole('button', { name: '确定' }) as HTMLButtonElement;
-  expect(confirm.disabled).toBe(true);
+  const submit = within(actionContent).getByRole<HTMLButtonElement>('button', { name: '确认选择' });
+  expect(submit.disabled).toBe(true);
+  expect(trigger.textContent).toContain('1号 · 玩家1');
   fireEvent.click(screen.getByRole('button', { name: '2号，玩家2' }));
   fireEvent.click(first);
-  expect(confirm.disabled).toBe(true);
+  expect(submit.disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: '3号，玩家3' }));
-  expect(confirm.disabled).toBe(false);
-  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
-  fireEvent.click(confirm);
+  expect(submit.disabled).toBe(false);
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
   expect(trigger.textContent).toContain('2号 · 玩家2');
   expect(trigger.textContent).toContain('3号 · 玩家3');
-  expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
-  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
   expect(originalContent.scrollTop).toBe(230);
   expect(actionContent.scrollTop).toBe(140);
-  fireEvent.click(within(actionContent).getByRole('button', { name: '确认选择' }));
+  fireEvent.click(submit);
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([{ type: 'submitAction', actionId: 'target-1', ids: ['s2', 's3'], roleIds: [] }]);
+  expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: '角色与对局操作' })));
 });
 
 it.each(['players', 'roles'] as const)('fits the title mask and animates it out for an unfinished %s selection', async kind => {
@@ -126,7 +198,7 @@ it.each(['players', 'roles'] as const)('fits the title mask and animates it out 
   if (kind === 'players') {
     fireEvent.click(screen.getByRole('button', { name: '选择 2 名玩家' }));
     fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
-    expect(screen.getByText(/待确定 1 \/ 2/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '选择 2 名玩家' }).textContent).toContain('1号 · 玩家1');
   } else {
     fireEvent.click(screen.getByRole('button', { name: '1号，玩家1' }));
     fireEvent.click(screen.getByRole('button', { name: /^图书管理员：/ }));
@@ -166,13 +238,11 @@ it('preserves a prior bluff draft on cancel and submits only the three confirmed
   fireEvent.click(screen.getByRole('button', { name: /^图书管理员：/ }));
   fireEvent.click(screen.getByRole('button', { name: '取消' }));
   fireEvent.click(trigger);
-  expect(screen.getByText(/待确定 1 \/ 3/)).toBeTruthy();
+  expect(trigger.textContent).toContain('洗衣妇');
+  expect(trigger.textContent).not.toContain('图书管理员');
   fireEvent.click(screen.getByRole('button', { name: /^图书管理员：/ }));
   fireEvent.click(screen.getByRole('button', { name: /^调查员：/ }));
   fireEvent.click(screen.getByRole('button', { name: /^共情者：/ }));
-  expect(screen.getByText(/待确定 3 \/ 3/)).toBeTruthy();
-  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
-  fireEvent.click(screen.getByRole('button', { name: '确定' }));
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
   expect(trigger.textContent).toMatch(/洗衣妇.*图书管理员.*调查员/);
   fireEvent.click(within(screen.getByRole('tabpanel', { name: '能力决策' })).getByRole('button', { name: '确认选择' }));
@@ -193,10 +263,11 @@ it.each(['information','registration'] as const)('holds the typed %s role answer
  expect((screen.getByRole('button',{name:/^图书管理员：/}) as HTMLButtonElement).disabled).toBe(true);
  fireEvent.click(screen.getByRole('button',{name:/^小恶魔：/}));
  expect(store.commands.filter(command=>command.type!=='tick')).toEqual([]);
- fireEvent.click(screen.getByRole('button',{name:'确定'}));
- expect(screen.getByRole('tab',{name:'对局状态'}).getAttribute('aria-selected')).toBe('true');
+ expect(trigger.textContent).toContain('小恶魔');
+ expect(screen.getByRole('tab',{name:'剧本信息'}).getAttribute('aria-selected')).toBe('true');
  expect(screen.getByRole('tab',{name:'能力决策'}).getAttribute('aria-selected')).toBe('true');
  expect(store.commands.filter(command=>command.type!=='tick')).toEqual([]);
  fireEvent.click(within(screen.getByRole('tabpanel',{name:'能力决策'})).getByRole('button',{name:kind === 'information' ? '发送信息' : '确认登记'}));
+ expect(screen.queryByRole('button',{name:'取消'})).toBeNull();
  expect(store.commands.filter(command=>command.type!=='tick')).toEqual([{type:'answer',actionId:action.id,answer:kind==='information'?{...value,role:'imp'}:allowed[0]}]);
 });

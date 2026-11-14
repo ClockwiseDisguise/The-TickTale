@@ -152,3 +152,27 @@ it('lets the storyteller retry a failed ruling inside the locked dialog and wait
   next();
   expect(screen.queryByRole('dialog', { name: publicTitle })).toBeNull();
 });
+
+it('keeps the final ruling control available while selecting a role inside the public dialog', () => {
+  const base = targetAction('Mayor');
+  const action = { ...base, id: 'role-ruling', actorId: 's2', stage: 'choose' as const,
+    eligibleRoles: ['Librarian', 'Imp'], eligiblePlayers: [], roleCount: 1, targetCount: 0,
+    decision: { ...base.decision!, id: 'role-ruling', kind: 'storyteller' as const, type: 'chooseRole' as const,
+      actorSeat: first.actor, ownerSeat: undefined, min: 1, max: 1, roles: ['librarian', 'imp'], candidates: [] } };
+  const game = openRoom(hostSnapshot({ phase: 'day', paused: true, gameId: day.gameId, pendingDeclaration: first, queue: [action] }));
+  const choice = within(dialog()).getByRole('button', { name: '选择 1 个角色' });
+  fireEvent.click(choice);
+  const submit = within(dialog()).getByRole<HTMLButtonElement>('button', { name: '确认选择' });
+  expect(submit.disabled).toBe(true);
+  expect(within(dialog()).queryByRole('button', { name: '确定' })).toBeNull();
+  fireEvent.click(within(dialog()).getByRole('button', { name: /^小恶魔：/ }));
+  expect(choice.textContent).toContain('小恶魔');
+  expect(submit.disabled).toBe(false);
+  expect(game.commands.filter(command => command.type !== 'tick')).toEqual([]);
+  fireEvent.click(submit);
+  expect(game.commands.filter(command => command.type !== 'tick')).toEqual([
+    { type: 'submitAction', actionId: 'role-ruling', roleIds: ['Imp'] },
+  ]);
+  expect(within(dialog()).queryByRole('button', { name: '取消' })).toBeNull();
+  expect(canContinue()).toBe(false);
+});

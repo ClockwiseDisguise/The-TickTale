@@ -66,13 +66,12 @@ it('keeps the dawn notice pending while a real nomination selection takes preced
  fireEvent.click(votePanel.getByRole('button',{name:'选择要提名的玩家'}));
  expect(screen.queryByRole('status',{name:'黎明公告'})).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:/^2号，/}));
- expect(screen.getByText(/待确定 1 \/ 1/)).toBeTruthy();
+ expect(votePanel.getByRole('button',{name:'选择要提名的玩家'}).textContent).toContain('2号 · 玩家2');
  fireEvent.click(screen.getByRole('button',{name:'取消'}));
  await waitFor(()=>expect(notice()).toBeTruthy());
  expect(store.commands.filter(c=>c.type!=='tick')).toEqual([]);
  fireEvent.click(votePanel.getByRole('button',{name:'选择要提名的玩家'}));
  fireEvent.click(screen.getByRole('button',{name:/^2号，/}));
- fireEvent.click(screen.getByRole('button',{name:'确定'}));
  expect(store.commands.filter(c=>c.type!=='tick')).toEqual([]);
  fireEvent.click(votePanel.getByRole('button',{name:'发起提名'}));
  expect(store.commands.filter(c=>c.type!=='tick')).toEqual([{type:'nominate',id:'s2'}]);

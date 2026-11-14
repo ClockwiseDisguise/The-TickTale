@@ -28,7 +28,7 @@ export function useActionSubmission(action: NightAction, snapshot: RoomSnapshot)
   return { blocked, submit, submitted };
 }
 
-/** Retain confirmed picks while waiting for the server and allow retries after a failed send. */
+/** Keep live draft picks local until final submission, including retry and cancellation state. */
 export function useActionDraft(action: NightAction, snapshot: RoomSnapshot, eligible: string[], initial: string[] = [], max = Infinity) {
   const [draft, setDraft] = useState<string[] | undefined>(initial.length ? initial : undefined);
   const [notice, setNotice] = useState('');
@@ -49,6 +49,12 @@ export function useActionDraft(action: NightAction, snapshot: RoomSnapshot, elig
     setNotice('');
   }
 
-  return { picks, choose, submit, blocked, notice, hasChoice: draft !== undefined && !removed,
+  function restore() {
+    if (blocked) return;
+    setDraft(draft);
+    setNotice(notice);
+  }
+
+  return { picks, choose, restore, submit, blocked, notice, hasChoice: draft !== undefined && !removed,
     submittedPicks: submitted && action.decision?.canAnswer !== false ? draft : undefined };
 }

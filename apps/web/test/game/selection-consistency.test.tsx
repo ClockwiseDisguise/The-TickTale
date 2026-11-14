@@ -9,6 +9,20 @@ import { hostSnapshot, pairAction, playerSnapshot, room, targetAction } from '..
 
 afterEach(cleanup);
 
+it('lets an optional empty choice submit from the action panel when no candidates remain', () => {
+  const base = targetAction();
+  const action: NightAction = { ...base, eligiblePlayers: [], targets: [], decision: {
+    ...base.decision!, type: 'choosePlayer', kind: 'storyteller', min: 0, max: 1, candidates: [],
+  } };
+  const send = vi.fn(() => true);
+  render(<ActionCard action={action} snapshot={hostSnapshot()} host begin={() => {}} send={send} now={0} />);
+  const submit = screen.getByRole<HTMLButtonElement>('button', { name: '确认选择' });
+  expect(send).not.toHaveBeenCalled();
+  expect(submit.disabled).toBe(false);
+  fireEvent.click(submit);
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, ids: [] });
+});
+
 it.each([
   { type: 'choosePlayer' as const, kind: 'players', label: '选择 1 名玩家', picks: ['s2'], emptyCount: 1 },
   { type: 'chooseRole' as const, kind: 'roles', label: '选择 2 个角色', picks: ['Librarian', 'Imp'], emptyCount: 2 },
