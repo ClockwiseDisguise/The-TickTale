@@ -1,11 +1,11 @@
 import { useActionDraft } from './useActionDraft';
 import { Check, Moon } from 'lucide-react';
-import type { SendCommand } from '../ActionCard';
-import { roleById } from '../catalog';
+import type { SendCommand } from '../panels/types';
+import { roleById } from '../../../shared/roles/catalog';
 import type { NightAction, RoomSnapshot } from '../model';
-import { Clock } from '../StaticPanels';
-import type { BeginSelection } from '../StaticPanels';
-import { PlayerSelection } from '../SelectionChoices';
+import { Clock } from '../panels/Clock';
+import type { BeginSelection } from '../selection/types';
+import { PlayerSelection } from '../selection/SelectionChoices';
 
 export function FortuneTellerAction(props: { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: number }) {
   const { action, snapshot, begin, send, host, now } = props;

@@ -1,35 +1,14 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent, InputHTMLAttributes, ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import type { FormEvent, ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, LoaderCircle } from 'lucide-react';
 import type { RegistrationMode } from '@ticktale/protocol';
-import { Field } from '../../shared/ui';
+import { Field } from '../../shared/ui/Field';
+import { PasswordInput } from '../../shared/ui/PasswordInput';
+import type { Notify } from '../../shared/ui/useToast';
 import { takeAuthNotice } from '../../shared/authNotice';
 import type { UserProfile } from '../../shared/types';
 import { getCapabilities, getCaptcha, remoteLogin, remoteRegister, type Captcha } from './remoteTransport';
 
-export type AccountPage = 'login' | 'register' | 'lobby' | 'identity' | 'create' | 'join' | 'profile' | 'friends' | 'admin' | 'wiki';
-export type Notify = (message: string, tone?: 'success' | 'error' | 'info') => void;
-export function useCountdown(until: number): number {
-  const [, refresh] = useState(0);
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const schedule = () => {
-      const remainingMs = until - Date.now();
-      if (remainingMs <= 0) return;
-      timer = setTimeout(() => { refresh(value => value + 1); schedule(); }, remainingMs % 1000 || 1000);
-    };
-    schedule();
-    return () => clearTimeout(timer);
-  }, [until]);
-  // A new server deadline must use this render's clock, not the previous tick.
-  return Math.max(0, Math.ceil((until - Date.now()) / 1000));
-}
-export function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
-  const [visible, setVisible] = useState(false);
-  return <span className="password-input"><input {...props} type={visible ? 'text' : 'password'} />
-    <button type="button" className="icon-button" aria-label={visible ? '隐藏密码' : '显示密码'} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
-  </span>;
-}
 function AuthFrame({ children, registration = false }: { children: ReactNode; registration?: boolean }) {
   return <main className={'auth-scene' + (registration ? ' auth-scene--register' : '')}>
     <aside className="auth-illustration" aria-label="血染钟楼的故事">
@@ -45,7 +24,7 @@ function AuthFrame({ children, registration = false }: { children: ReactNode; re
 export function AuthForm({ registration, invitationCode = null, onLogin, onNavigate, notify }: {
   registration: boolean; onLogin: (profile: UserProfile) => void;
   invitationCode?: string | null;
-  onNavigate: (page: AccountPage) => void; notify: Notify;
+  onNavigate: (page: 'login' | 'register') => void; notify: Notify;
 }) {
   const [values, setValues] = useState({ username: '', email: '', displayName: '', password: '', confirmation: '', invitationCode: invitationCode ?? '', captcha: '' });
   const [busy, setBusy] = useState(false);

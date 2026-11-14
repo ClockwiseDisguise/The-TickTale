@@ -1,10 +1,10 @@
 import { Moon, Send } from 'lucide-react';
-import { roleById } from '../catalog';
+import { roleById } from '../../../shared/roles/catalog';
 import type { NightAction, RoomSnapshot } from '../model';
 import { remoteWriteBlocked } from '../model';
-import type { BeginSelection } from '../StaticPanels';
-import type { SendCommand } from '../ActionCard';
-import { PlayerSelection, RoleSelection } from '../SelectionChoices';
+import type { BeginSelection } from '../selection/types';
+import type { SendCommand } from '../panels/types';
+import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 
 export function PairInformationAction({ action, snapshot, host, begin, send }: { action: NightAction; snapshot: RoomSnapshot; host: boolean; begin: BeginSelection; send: SendCommand; }) {
   const blocked = remoteWriteBlocked(snapshot) || snapshot.paused || action.canAnswer === false;

@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, LoaderCircle, Search, Shield } from 'lucide-react';
 import type { AdminAccountDto, AdminRoomDto } from '@ticktale/protocol';
-import { Avatar, EmptyState, Field, Modal } from '../../shared/ui';
+import { Avatar } from '../../shared/ui/Avatar';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { Field } from '../../shared/ui/Field';
+import { Modal } from '../../shared/ui/Modal';
 import { MotionTabs, preservePanelViewport } from '../../shared/motion';
 import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
 import { closeRoom, listAccounts, listRooms, resetAccountPassword, updateAccountEmail, updateAccountStatus } from './remoteTransport';
 import { InvitationCodes } from './InvitationCodes';
-import '../../styles/admin.css';
+import './admin.css';
 
 const PAGE_SIZE = 20;
 const roomStatus: Record<AdminRoomDto['status'], string> = { lobby: '准备中', playing: '进行中', finished: '已结束', closed: '已关闭' };

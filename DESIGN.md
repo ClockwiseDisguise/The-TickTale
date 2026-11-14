@@ -98,7 +98,7 @@ components:
 
 墨蓝工作台承托玩家座位、角色图标和阶段操作；旧金突出身份、选择与重点，暗红用于主要动作及危险语境。用户确认的钟楼主题以现有角色图、钟楼版画和 Dumbledor 品牌字体呈现。
 
-这是已实现界面的记录，依据 `apps/web/src/styles/{base,account,game,atmosphere,fonts}.css`、共享组件及最终桌面/手机截图；具体页面方向见 `docs/ui/frontend.md`。文档记录可复用事实，不把当前样式中的每个特例变成新规范。图像来源清单见 `.impeccable/asset-provenance.json`。
+这是已实现界面的记录，依据 `apps/web/src/styles/{base,account,atmosphere,fonts}.css`、`apps/web/src/features/game/game.css`、共享组件及最终桌面/手机截图；具体页面方向见 `docs/ui/frontend.md`。文档记录可复用事实，不把当前样式中的每个特例变成新规范。图像来源清单见 `.impeccable/asset-provenance.json`。
 
 **Key Characteristics:**
 - 深色分层表面与细描边。

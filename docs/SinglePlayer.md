@@ -29,7 +29,7 @@ pnpm dev
 
 ```powershell
 pnpm --filter @ticktale/server exec vitest run test/single-player.test.ts test/single-player-http.test.ts --fileParallelism=false
-pnpm --filter @ticktale/web exec vitest run test/single-player-page.test.tsx test/single-player-session.test.ts test/single-player-room-hooks.test.tsx
+pnpm --filter @ticktale/web exec vitest run test/single-player/
 pnpm typecheck
 pnpm test:web
 pnpm test:server

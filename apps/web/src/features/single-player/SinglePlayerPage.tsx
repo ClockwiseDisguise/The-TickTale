@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ArrowLeft, ArrowRight, BookOpen, Clock3, ListTodo, RotateCcw, Snowflake, Users } from 'lucide-react';
 import { simulationResponseSchema, type SimulationOperation, type SimulationState } from '@ticktale/protocol';
 import { GameRoom } from '../game/GameRoom';
-import { createRemoteAdapter } from '../game/remoteAdapter';
-import { remoteCurrentProfile, remoteLogout } from '../account/remoteTransport';
+import { createRemoteAdapter } from '../game/adapter/createRemoteAdapter';
+import { remoteLogout } from '../account/remoteTransport';
+import { remoteCurrentProfile } from '../../shared/sessionApi';
 import { http } from '../../shared/network';
 import { saveSession, SESSION_KEY } from '../../shared/session';
-import { AppHeader, Modal } from '../../shared/ui';
+import { AppHeader } from '../../app/shell/AppHeader';
+import { Modal } from '../../shared/ui/Modal';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { SimulationSession } from './session';
 import './single-player.css';

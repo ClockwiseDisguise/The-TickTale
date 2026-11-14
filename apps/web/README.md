@@ -28,13 +28,15 @@ pnpm build
 
 ## 工作台与边界
 
-- `features/account/remoteTransport.ts`：唯一账号及房间 HTTP 服务。
+- `app/shell/` 组合账号、大厅、好友等页面，顶栏也在这里接入好友提醒。
+- `features/account/remoteTransport.ts` 负责账号操作，`features/lobby/roomsApi.ts` 负责创建、加入和恢复房间，`shared/sessionApi.ts` 读取当前会话资料。
 - `features/account/recordsTransport.ts` 与 `Records.tsx`：自己的和有权查看的玩家历史对局、收藏与胜率统计。
 - `features/admin/`：仅管理员可访问的账号搜索、状态变更及房间管理，沿用后端 `/api/admin` 鉴权。
 - `features/friends/remoteTransport.ts`：好友、申请和邀请 HTTP 契约校验；`FriendsPage` 展示列表与操作反馈。
 - `shared/network.ts`：协议 v3 连接、请求、重连、ACK、会话错误及成员移除。
-- `features/game/remoteAdapter.ts`：将授权后的服务器 DTO 映射到现有工作台；不导入核心规则引擎。
-- `GameRoom`、`StaticPanels`、`GamePanels`、`night/`：座位环、跨面板选择、准备、私密信息、决策及白天投票界面。
+- `features/game/adapter/createRemoteAdapter.ts`：将授权后的服务器 DTO 映射到现有工作台；不导入核心规则引擎。
+- `features/game/GameRoom.tsx` 组合多人房间与单人模式共用的工作台。座位和选择分别在 `seats/`、`selection/`，准备、夜间和白天交互分别在 `preparation/`、`night/`、`day/`。房间信息、日志与其他独立面板分别在 `room/`、`journal/`、`panels/`。
+- `shared/roles/` 提供对局、百科和战绩所用的角色目录与图标。`test/` 按功能组织，共用快照留在 `test/fixtures/`。
 - `test/fixtures`：显式 DTO 与展示快照，仅供组件测试；测试交互容器只记录命令和接收指定快照。
 
 准备阶段的座位数、剧本、就绪清单来自公共 `setup`；角色预设与通用配置候选仅在获授权的 `configuration` 中展示。增删座位、切换剧本、预设/清空/随机角色及配置要求均发送服务端命令。开场只提交房间 ID，等待服务器接受；首夜发牌前的排队决策也可操作。可选角色和能力以服务端注册角色与候选列表为准，静态角色美术或说明不代表能力已实现。
@@ -51,7 +53,7 @@ pnpm build
 
 ## 视觉与交互
 
-主题位于 `styles/atmosphere.css`；本地字体来源与授权见 `public/fonts/README.md`。双面板、座位头像选项、死亡标记、跨面板选择后焦点/滚动恢复、黎明通知和减少动态效果支持保留。`shared/motion.tsx` 和 `shared/feedback.ts` 提供过渡与可降级反馈。
+功能样式随页面或面板归档，例如 `features/game/night/night-actions.css`。全局主题位于 `styles/atmosphere.css`；本地字体来源与授权见 `public/fonts/README.md`。双面板、座位头像选项、死亡标记、跨面板选择后焦点/滚动恢复、黎明通知和减少动态效果支持保留。`shared/motion.tsx` 和 `shared/feedback.ts` 提供过渡与可降级反馈。
 
 `styles/mobile.css` 收拢手机端的顶栏、字号和间距，输入框保留 16px。900px 及以下内容面板改为整页滚动，投票历史也随页面展开，避免短面板或滚动边界阻断手势。600px 及以下提供圆桌/座位列表切换，10 座起默认列表，座位头像保持 48px；桌面继续使用环形座位与独立面板滚动。原生确认弹窗保留独立滚动与焦点约束。
 

@@ -35,7 +35,7 @@ AI 说书人负责“局内裁决和节奏推进”，不负责大厅配置与�
 | `apps/server/src/application/create-application.ts` | 每 250 ms 调用 `manager.tick()` |
 | `packages/room/src/game-session.ts:359-369` | 已有投票指针、辩论→投票、公聊→提名、提名→处决的倒计时逻辑 |
 | `packages/room/src/room-manager.ts:893-905` | tick 返回值目前只支持 `'startVote'` |
-| `apps/web/src/features/game/GamePanels.tsx:101` | 已有“切换自动/人工处理”按钮 |
+| `apps/web/src/features/game/panels/DecisionsPanel.tsx` | 已有“切换自动/人工处理”按钮 |
 
 结论：**不改 core 引擎**，改动集中在 `packages/storyteller`、`packages/room`、`packages/accounts`、`packages/persistence`、`packages/protocol`、`apps/server` 和 `apps/web`。
 
@@ -231,7 +231,7 @@ interface AiModelEntry {
 | room | `packages/room/src/room-manager.ts` | tick 派发 `execute` / `enterNight` / `enterDay`；自动命令失败暂停；provider 工厂 await |
 | room | `packages/room/src/timing.ts`、`preparation.ts`、`room.ts` | 新时间字段；纯随机开局 |
 | web | `apps/web/src/features/account/ProfilePage.tsx`、`remoteTransport.ts`、`shared/types.ts` | AI 配置表单与接口 |
-| web | `apps/web/src/features/game/GamePanels.tsx`、`VotingPanel.tsx`、`remoteAdapter.ts`、`model.ts` | 同意按钮、倒计时/暂停/重试文案、`dayConsent` |
+| web | `apps/web/src/features/game/panels/DecisionsPanel.tsx`、`day/VotingPanel.tsx`、`adapter/createRemoteAdapter.ts`、`model.ts` | 同意按钮、倒计时/暂停/重试文案、`dayConsent` |
 | docs | `docs/CommunicationAndStorytellerDevelopment.md`、`Architecture.md` | 实现后更新“尚无真实模型”等表述 |
 
 ## 6. 安全与隐私

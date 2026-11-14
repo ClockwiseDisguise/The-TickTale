@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Search } from 'lucide-react';
-import { CATEGORY_NAMES, ROLES, roleById } from '../game/catalog';
-import type { Category } from '../game/model';
-import { RoleIcon } from '../game/RoleIcon';
-import { EmptyState, Field } from '../../shared/ui';
+import { CATEGORY_NAMES, ROLES, roleById } from '../../shared/roles/catalog';
+import type { Category } from '../../shared/roles/catalog';
+import { RoleIcon } from '../../shared/roles/RoleIcon';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { Field } from '../../shared/ui/Field';
 import { MotionTabs } from '../../shared/motion';
 import { RoleWikiPage } from './RoleWikiPage';
 import { RuleWikiArticle } from './RuleWikiArticle';
 import { RULE_ARTICLES } from './ruleWikiContent';
 import { wikiRoleHash, wikiRoleIdFromHash, wikiTabFromHash, wikiTabHash } from './wikiLinks';
 import type { WikiTab } from './wikiLinks';
-import '../../styles/wiki.css';
+import './wiki.css';
 
 const normalize = (value: string) => value.normalize('NFC').toLowerCase().replace(/[\s·・-]/g, '');
 const categories = Object.keys(CATEGORY_NAMES) as Category[];

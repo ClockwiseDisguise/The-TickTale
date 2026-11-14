@@ -699,6 +699,26 @@ apps/server/
 
 ## 12. `apps/web`：前端
 
+当前实现以功能目录组织。
+
+```text
+apps/web/
+├─ src/
+│  ├─ main.tsx
+│  ├─ app/                 # App.tsx 与 shell/ 下的大厅、顶栏
+│  ├─ features/
+│  │  ├─ account/、lobby/、friends/、admin/、wiki/、single-player/
+│  │  └─ game/             # 多人与单人共用的 GameRoom.tsx、model.ts
+│  │     ├─ adapter/、room/、seats/、selection/
+│  │     └─ preparation/、night/、day/、journal/、panels/
+│  ├─ shared/              # ui/、roles/、会话和网络
+│  └─ styles/              # 全局主题与 layouts/{desktop,mobile}
+└─ test/                   # 按功能归组，fixtures/ 存放共享样本
+```
+
+Vite 从仓库根目录的 `public/` 加载静态资源。以下目录树记录长期规划。
+
+
 ```text
 apps/web/
 ├─ public/                         # 从根目录 public/ 迁入

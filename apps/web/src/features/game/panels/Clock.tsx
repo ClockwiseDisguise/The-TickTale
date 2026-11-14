@@ -1,0 +1,4 @@
+export function Clock({ deadline, now, paused, disconnected, label }: { deadline?: number; now: number; paused?: boolean; disconnected?: boolean; label?: string }) {
+  const seconds = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
+  return <div className={`game-clock ${seconds !== null && seconds <= 10 ? 'game-clock--urgent' : ''}`}><span>{label ?? '剩余时间'}</span><strong>{disconnected ? '连接中断，等待同步' : paused ? '已暂停，等待声明裁定' : seconds === null ? '— : —' : `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`}</strong></div>;
+}

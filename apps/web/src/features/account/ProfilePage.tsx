@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Camera, Check, EyeOff, FileClock, IdCard, ImagePlus, LoaderCircle, Pencil, KeyRound, Trophy, UserRound } from 'lucide-react';
 import { MotionTabs, preservePanelViewport, usePanelMotion } from '../../shared/motion';
-import { Avatar, Field, Modal } from '../../shared/ui';
+import { Avatar } from '../../shared/ui/Avatar';
+import { Field } from '../../shared/ui/Field';
+import { Modal } from '../../shared/ui/Modal';
 import type { RecordsVisibility, RoomEntry, UserProfile } from '../../shared/types';
-import type { Notify } from './AuthForms';
+import type { Notify } from '../../shared/ui/useToast';
 import { GameHistory, GameStats } from './Records';
 import { AVATAR_SIZE, encodeAvatar } from './avatarImage';
 import { maskEmail, validateAvatar, validateDisplayName } from './validation';

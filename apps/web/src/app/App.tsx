@@ -6,13 +6,15 @@ import { readAuthorizedRoom, readSessionProfile, SESSION_KEY } from '../shared/s
 import type { RoomEntry } from '../shared/types';
 import { installInteractionFeedback } from '../shared/feedback';
 import { setAuthNotice } from '../shared/authNotice';
-import { Modal, useToast } from '../shared/ui';
-import { checkRemoteRoom, remoteLogout } from '../features/account/remoteTransport';
+import { Modal } from '../shared/ui/Modal';
+import { useToast } from '../shared/ui/useToast';
+import { remoteLogout } from '../features/account/remoteTransport';
+import { checkRemoteRoom } from '../features/lobby/roomsApi';
 import { HttpFailure, setUnauthorizedHandler } from '../shared/network';
 import type { RemovalReason } from '@ticktale/protocol';
-import type { HubPage } from '../features/account/AccountLobby';
+import type { HubPage } from './shell/AccountLobby';
 
-const AccountLobby = lazy(() => import('../features/account/AccountLobby').then(module => ({ default: module.AccountLobby })));
+const AccountLobby = lazy(() => import('./shell/AccountLobby').then(module => ({ default: module.AccountLobby })));
 const SinglePlayerPage = lazy(() => import('../features/single-player/SinglePlayerPage').then(module => ({ default: module.SinglePlayerPage })));
 const loadGameRoom = () => import('../features/game/GameRoom');
 const GameRoom = lazy(() => loadGameRoom().then(module => ({ default: module.GameRoom })));

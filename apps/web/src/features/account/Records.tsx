@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { FileClock, LoaderCircle, Star, Trophy } from 'lucide-react';
 import type { GameStatsCountDto } from '@ticktale/protocol';
-import { EmptyState } from '../../shared/ui';
+import { EmptyState } from '../../shared/ui/EmptyState';
 import { HttpFailure } from '../../shared/network';
-import { ROLES } from '../game/catalog';
+import { ROLES } from '../../shared/roles/catalog';
 import { loadHistory, loadStats, setFavorite } from './recordsTransport';
-import '../../styles/records.css';
+import './records.css';
 
 type Resource<T> = { status: 'loading' } | { status: 'ready'; data: T } | { status: 'error'; error: unknown };
 function useRecords<T>(accountId: string, loader: (id: string) => Promise<T>) {

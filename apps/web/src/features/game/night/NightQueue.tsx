@@ -1,6 +1,6 @@
-import { roleById } from '../catalog';
+import { roleById } from '../../../shared/roles/catalog';
 import type { StorytellerSnapshot } from '../model';
-import { RoleIcon } from '../RoleIcon';
+import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { DIRECT_TARGET_ROLES, nightActionName } from './actionNames';
 
 export function NightQueue({ snapshot }: { snapshot: StorytellerSnapshot }) {

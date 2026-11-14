@@ -1,5 +1,5 @@
 import { PROTOCOL_VERSION, type SimulationOperation, type SimulationResponse, type SimulationState, type SnapshotDto } from '@ticktale/protocol';
-import type { RemoteConnectionFactory } from '../game/remoteAdapter';
+import type { RemoteConnectionFactory } from '../game/adapter/createRemoteAdapter';
 
 type Execute = (id: string, operation: SimulationOperation) => Promise<SimulationResponse>;
 type Observer = { snapshot: (snapshot: SnapshotDto) => void; status: (status: 'connecting' | 'connected' | 'disconnected') => void };

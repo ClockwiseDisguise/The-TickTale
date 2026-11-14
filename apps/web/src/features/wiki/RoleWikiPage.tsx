@@ -1,7 +1,7 @@
 import { ArrowLeft, ExternalLink, Home } from 'lucide-react';
-import { CATEGORY_NAMES, SCRIPTS } from '../game/catalog';
-import type { Role } from '../game/catalog';
-import { RoleIcon } from '../game/RoleIcon';
+import { CATEGORY_NAMES, SCRIPTS } from '../../shared/roles/catalog';
+import type { Role } from '../../shared/roles/catalog';
+import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { ROLE_WIKI_DETAILS } from './roleWikiDetails';
 import type { RoleWikiBlock } from './roleWikiDetails';
 import { wikiUrl } from './wikiLinks';

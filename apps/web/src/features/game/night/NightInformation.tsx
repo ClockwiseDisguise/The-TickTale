@@ -1,9 +1,13 @@
 import { useState } from 'react';
-import { Modal } from '../../../shared/ui';
-import { roleById } from '../catalog';
+import { Modal } from '../../../shared/ui/Modal';
+import { roleById } from '../../../shared/roles/catalog';
 import type { Seat } from '../model';
 import type { NightInformation } from './types';
-import { CharacterToken, PlayerToken, ValueToken } from './InformationTokens';
+import { CharacterToken, PlayerToken } from '../selection/SelectionTokens';
+
+function ValueToken({ value }: { value: number | boolean }) {
+  return <span className="information-token information-token--value game-seat" aria-hidden="true">{typeof value === 'boolean' ? value ? '是' : '否' : value}</span>;
+}
 
 export function ReceivedNightInformation({ information, seats }: { information: NightInformation[]; seats: Seat[] }) {
   if (!information.length) return null;

@@ -9,7 +9,7 @@
 | 创建／加入房间、房间工作台与面板 | `desktop/room.css` | `mobile/room.css` |
 | 座位、姓名标签、计时与显示设置 | `desktop/seats.css` | `mobile/seats.css` |
 
-修改尺寸、列数、留白、字号、定位或滚动时，直接修改对应界面和设备文件。不要在 `account.css`、`game.css`、`atmosphere.css` 或 `mobile.css` 末尾追加这些界面的布局补丁。
+修改尺寸、列数、留白、字号、定位或滚动时，直接修改对应界面和设备文件。不要在 `account.css`、`features/game/game.css`、`atmosphere.css` 或 `mobile.css` 末尾追加这些界面的布局补丁。
 
 颜色、字体家族、材质和交互状态继续由共享主题维护；顶栏、弹窗、输入控件等通用组件也保留共享样式。React 组件、账号验证、房间传输和座位操作共用同一份业务逻辑。
 
