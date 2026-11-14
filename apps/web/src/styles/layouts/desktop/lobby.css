@@ -74,7 +74,7 @@
 .lobby-hero__copy { padding: 36px 40px; width: 64%; }
 .lobby-welcome { margin: 0; }
 .lobby-hero h1 { font-size: clamp(2rem, 3.2vw, 3rem); line-height: 1.45; margin-block: 14px 20px; }
-.lobby-hero .muted { max-width: 33ch; }
+.lobby-hero .muted { max-width: 35ch; }
 .lobby-hero__art { inset: 0; width: 100%; height: 100%; }
 .lobby-hero__art > img { inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 68% 48%; max-width: 100%; }
 .lobby-hero__art::after { position: absolute; inset: 0; }

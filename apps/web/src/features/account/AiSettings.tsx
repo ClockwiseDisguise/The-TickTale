@@ -299,12 +299,12 @@ export function AiSettings() {
               <Field label="baseUrl 预设" error={errors[`${entry.localKey}.presetId`]} hint="地址由管理员维护，如需新增请联系管理员。">
                 <select value={entry.presetId} disabled={busy} onChange={event => changeEntry(entry.localKey, { presetId: event.target.value })}>
                   {!preset && <option value={entry.presetId}>当前预设不可用（{entry.presetId}）</option>}
-                  {presets.map(option => <option key={option.id} value={option.id}>{option.name} — {option.baseUrl}</option>)}
+                  {presets.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
                 </select>
               </Field>
               <div className="ai-base-url"><span>请求地址</span><code>{baseUrl ?? '预设已禁用或删除，请重新选择'}</code></div>
-              <Field label="模型名" error={errors[`${entry.localKey}.model`]} hint="例如 deepseek-chat，最多 100 个字符。">
-                <input value={entry.model} disabled={busy} maxLength={MAX_AI_MODEL_LENGTH} autoComplete="off" spellCheck={false} placeholder="deepseek-chat" onChange={event => changeEntry(entry.localKey, { model: event.target.value })} />
+              <Field label="模型名" error={errors[`${entry.localKey}.model`]} hint="例如 deepseek-flash，最多 100 个字符。">
+                <input value={entry.model} disabled={busy} maxLength={MAX_AI_MODEL_LENGTH} autoComplete="off" spellCheck={false} placeholder="deepseek-flash" onChange={event => changeEntry(entry.localKey, { model: event.target.value })} />
               </Field>
               <Field label="API Key" error={errors[`${entry.localKey}.apiKey`]} hint={requiresKey(entry) ? '新增条目、更换预设或密钥失效后必须重新填写。' : '已保存，留空不修改；填写新值则替换。'}>
                 <PasswordInput value={entry.apiKey} disabled={busy} maxLength={MAX_AI_API_KEY_LENGTH} autoComplete="new-password" spellCheck={false} placeholder={requiresKey(entry) ? '输入 API Key' : '留空以沿用已保存的 Key'} onChange={event => changeEntry(entry.localKey, { apiKey: event.target.value })} />

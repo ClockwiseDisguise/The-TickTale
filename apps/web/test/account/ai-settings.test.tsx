@@ -59,7 +59,7 @@ async function open(fetcher: ReturnType<typeof vi.fn>, empty = false) {
 it('loads selectable baseUrl presets and saved settings without exposing the key', async () => {
   await open(apiFetcher());
   expect((screen.getByLabelText(/^baseUrl 预设/) as HTMLSelectElement).value).toBe('preset_one');
-  expect(screen.getByRole('option', { name: `内网服务 — ${presets[1]!.baseUrl}` })).toBeTruthy();
+  expect(screen.getByRole('option', { name: presets[1]!.name })).toBeTruthy();
   expect(screen.getByText(presets[0]!.baseUrl)).toBeTruthy();
   expect((screen.getByLabelText(/^API Key/) as HTMLInputElement).value).toBe('');
   expect(screen.getByText('已保存，留空不修改；填写新值则替换。')).toBeTruthy();
