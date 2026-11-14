@@ -1,0 +1,527 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  BluffsForm,
+  FreeformQuestion,
+  GrimoireForm,
+  InformationForm,
+  PairInformationForm,
+  QuestionForm,
+  StorytellerQuestion,
+} from '@ticktale/core';
+import {
+  buildStorytellerPrompt,
+  buildStorytellerRepairPrompt,
+  MAX_REPAIR_ERROR_CHARS,
+  MAX_REPAIR_PREVIOUS_CHARS,
+  parseAnswerEnvelope,
+  parseStorytellerResponse,
+  projectQuestion,
+  renderAnswerContract,
+  STORYTELLER_PROMPT_VERSION,
+  STORYTELLER_SYSTEM_PROMPT,
+  StorytellerResponseError,
+} from '../src/index.js';
+
+const answerSchema = { parse: (value: unknown) => value };
+
+function freeform(
+  form?: QuestionForm,
+  reference?: FreeformQuestion<unknown>['reference'],
+): StorytellerQuestion {
+  return {
+    type: 'freeform',
+    prompt: '测试决策',
+    ...(form === undefined ? {} : { form }),
+    ...(reference === undefined ? {} : { reference }),
+    schema: answerSchema,
+  };
+}
+
+function answerOf(contract: { readonly example: string }): unknown {
+  return parseStorytellerResponse(contract.example);
+}
+
+function promptText(prompt: { readonly messages: readonly { readonly content: string }[] }): string {
+  return prompt.messages.map((message) => message.content).join('\n\n');
+}
+
+function expectReason(run: () => unknown, reason: StorytellerResponseError['reason']): void {
+  try {
+    run();
+  } catch (error) {
+    expect(error).toBeInstanceOf(StorytellerResponseError);
+    expect((error as StorytellerResponseError).reason).toBe(reason);
+    return;
+  }
+  throw new Error('expected the parser to throw');
+}
+
+function hasLoneSurrogate(text: string): boolean {
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code >= 0xd800 && code <= 0xdfff) return true;
+  }
+  return false;
+}
+
+const fixedInfo: InformationForm = {
+  type: 'information',
+  editable: false,
+  targets: [1],
+  value: { type: 'evilNeighborCount', count: 1 },
+  shape: 'none',
+};
+
+const numberInfo: InformationForm = {
+  type: 'information',
+  editable: true,
+  targets: [1],
+  value: { type: 'evilNeighborCount', count: 1 },
+  shape: 'number',
+  field: 'count',
+  min: 0,
+  max: 2,
+};
+
+const booleanInfo: InformationForm = {
+  type: 'information',
+  editable: true,
+  targets: [1],
+  value: { type: 'demonAmongTwo', players: [{ seat: 1 }, { seat: 2 }], yes: false },
+  shape: 'boolean',
+  field: 'yes',
+};
+
+const roleInfo: InformationForm = {
+  type: 'information',
+  editable: true,
+  targets: [1],
+  value: { type: 'playerRole', player: { seat: 1 }, role: 'baron' },
+  shape: 'role',
+  field: 'role',
+  roles: ['imp', 'baron'],
+};
+
+const pairForm: PairInformationForm = {
+  type: 'pairInformation',
+  pairs: [{ first: 1, second: 2, roles: ['washerwoman', 'librarian'] }],
+  allowNone: false,
+};
+
+const noneForm: PairInformationForm = {
+  type: 'pairInformation',
+  pairs: [],
+  allowNone: true,
+  noneType: 'noTownsfolk',
+};
+
+const bluffsForm: BluffsForm = {
+  type: 'bluffs',
+  roles: [
+    { id: 'washerwoman', name: '洗衣妇', team: 'townsfolk' },
+    { id: 'librarian', name: '图书管理员', team: 'townsfolk' },
+    { id: 'investigator', name: '调查员', team: 'townsfolk' },
+  ],
+  count: 3,
+};
+
+const recognitionForm: QuestionForm = {
+  type: 'recognition',
+  audience: 'minions',
+  demon: { seat: 1, alive: true },
+  minions: [{ seat: 2, alive: true }],
+};
+
+const confirmationForm: QuestionForm = { type: 'confirmation' };
+
+const grimoireForm: GrimoireForm = {
+  type: 'grimoire',
+  editable: true,
+  players: [
+    {
+      seat: 1,
+      role: 'drunk',
+      alignment: 'good',
+      alive: true,
+      drunk: true,
+      poisoned: false,
+      perceivedRole: null,
+      deadVoteAvailable: true,
+    },
+    {
+      seat: 2,
+      role: 'imp',
+      alignment: 'evil',
+      alive: true,
+      drunk: false,
+      poisoned: false,
+      perceivedRole: null,
+      deadVoteAvailable: true,
+    },
+  ],
+  roles: ['drunk', 'imp'],
+  perceivedRoles: ['washerwoman'],
+};
+
+const allForms: readonly QuestionForm[] = [
+  fixedInfo,
+  numberInfo,
+  pairForm,
+  bluffsForm,
+  recognitionForm,
+  confirmationForm,
+  grimoireForm,
+];
+
+describe('storyteller prompt projection', () => {
+  it('projects typed questions without schemas or mutation', () => {
+    const question: StorytellerQuestion = {
+      type: 'choosePlayer',
+      prompt: '选择一名玩家',
+      roleId: 'imp',
+      actorSeat: 1,
+      candidates: [{ seat: 1, alive: true }, { seat: 2, alive: false }],
+      count: { min: 1, max: 1 },
+    };
+    const before = JSON.stringify(question);
+
+    const projected = projectQuestion(question);
+    expect(JSON.stringify(projected)).not.toContain('schema');
+    expect(JSON.stringify(question)).toBe(before);
+    expect(projected.context).toBeUndefined();
+    expect(projected.question).toMatchObject({
+      type: 'choosePlayer',
+      prompt: '选择一名玩家',
+      roleId: 'imp',
+      actorSeat: 1,
+      candidates: [{ seat: 1, alive: true }, { seat: 2, alive: false }],
+      count: { min: 1, max: 1 },
+    });
+  });
+
+  it('keeps freeform references but never serializes the schema', () => {
+    const reference = { reason: 'malady', truth: { type: 'evilNeighborCount', count: 1 } };
+    const before = JSON.stringify(reference);
+
+    const projected = projectQuestion(freeform(undefined, reference));
+    expect(JSON.stringify(projected)).not.toContain('schema');
+    expect(projected.question.reference).toEqual(reference);
+    expect(projected.question.reference).not.toBe(reference);
+    expect(JSON.stringify(reference)).toBe(before);
+  });
+
+  it('whitelists every supported form', () => {
+    for (const form of allForms) {
+      const projected = projectQuestion(freeform(form));
+      expect(projected.question.form).toMatchObject({ type: form.type });
+      expect(JSON.stringify(projected)).not.toContain('schema');
+    }
+  });
+
+  it('projects optional context through the same whitelist', () => {
+    const projected = projectQuestion(freeform(), {
+      phase: 'night',
+      night: 2,
+      players: [{
+        seat: 1,
+        role: 'imp',
+        alignment: 'evil',
+        alive: true,
+        drunk: false,
+        poisoned: false,
+        perceivedRole: null,
+        deadVoteAvailable: true,
+      }],
+      scriptRoles: [{ id: 'imp', name: '小恶魔', team: 'demon' }],
+      publicFacts: ['2 号玩家被处决'],
+    });
+    expect(projected.context).toMatchObject({
+      phase: 'night',
+      night: 2,
+      publicFacts: ['2 号玩家被处决'],
+    });
+    expect(projected.context?.players).toEqual([{
+      seat: 1,
+      role: 'imp',
+      alignment: 'evil',
+      alive: true,
+      drunk: false,
+      poisoned: false,
+      perceivedRole: null,
+      deadVoteAvailable: true,
+    }]);
+  });
+});
+
+describe('storyteller answer contracts', () => {
+  it('renders typed contracts with executable envelopes', () => {
+    const player: StorytellerQuestion = {
+      type: 'choosePlayer',
+      prompt: '选择一名玩家',
+      candidates: [{ seat: 2, alive: true }, { seat: 3, alive: true }],
+      count: { min: 1, max: 1 },
+    };
+    expect(answerOf(renderAnswerContract(player))).toEqual([2]);
+
+    const optionalPlayer: StorytellerQuestion = {
+      ...player,
+      count: { min: 0, max: 1 },
+    };
+    expect(answerOf(renderAnswerContract(optionalPlayer))).toEqual([]);
+
+    expect(answerOf(renderAnswerContract({ type: 'chooseAlignment', prompt: '阵营' }))).toBe('good');
+
+    const role: StorytellerQuestion = {
+      type: 'chooseRole',
+      prompt: '角色',
+      candidates: [{ id: 'imp', name: '小恶魔', team: 'demon' }],
+    };
+    expect(answerOf(renderAnswerContract(role))).toBe('imp');
+
+    const registration: StorytellerQuestion = {
+      type: 'registerPlayer',
+      prompt: '登记',
+      player: { seat: 1, alive: true },
+      allowed: [
+        { role: 'spy', team: 'minion', alignment: 'evil' },
+        { role: 'washerwoman', team: 'townsfolk', alignment: 'good' },
+      ],
+    };
+    expect(answerOf(renderAnswerContract(registration))).toEqual({
+      role: 'spy',
+      team: 'minion',
+      alignment: 'evil',
+    });
+
+    const unrestricted: StorytellerQuestion = {
+      type: 'registerPlayer',
+      prompt: '登记',
+      player: { seat: 1, alive: true },
+      allowed: [],
+    };
+    expect(answerOf(renderAnswerContract(unrestricted))).toEqual({});
+  });
+
+  it('renders information contracts with the full value and editable field', () => {
+    expect(answerOf(renderAnswerContract(freeform(fixedInfo)))).toEqual({
+      type: 'evilNeighborCount',
+      count: 1,
+    });
+
+    const number = renderAnswerContract(freeform(numberInfo));
+    expect(number.instructions).toContain('不要只返回数字');
+    expect(answerOf(number)).toEqual({ type: 'evilNeighborCount', count: 1 });
+
+    const boolean = renderAnswerContract(freeform(booleanInfo));
+    expect(boolean.instructions).toContain('不要只返回布尔值');
+    expect(answerOf(boolean)).toEqual({
+      type: 'demonAmongTwo',
+      players: [{ seat: 1 }, { seat: 2 }],
+      yes: false,
+    });
+
+    const role = renderAnswerContract(freeform(roleInfo));
+    expect(role.instructions).toContain('不要只返回角色 id');
+    expect(answerOf(role)).toEqual({
+      type: 'playerRole',
+      player: { seat: 1 },
+      role: 'baron',
+    });
+  });
+
+  it('renders pair, bluff, recognition and confirmation contracts', () => {
+    expect(answerOf(renderAnswerContract(freeform(pairForm)))).toEqual({
+      type: 'twoPlayersOneRole',
+      players: [{ seat: 1 }, { seat: 2 }],
+      role: 'washerwoman',
+    });
+
+    const none = renderAnswerContract(freeform(noneForm));
+    expect(none.instructions).toContain('noTownsfolk');
+    expect(answerOf(none)).toEqual({ type: 'noTownsfolk' });
+
+    expect(answerOf(renderAnswerContract(freeform(bluffsForm)))).toEqual([
+      'washerwoman',
+      'librarian',
+      'investigator',
+    ]);
+
+    const recognition = renderAnswerContract(freeform(recognitionForm));
+    expect(recognition.instructions).toContain('true');
+    expect(answerOf(recognition)).toBe(true);
+
+    expect(answerOf(renderAnswerContract(freeform(confirmationForm)))).toEqual({ confirmed: true });
+  });
+
+  it('renders locked and editable grimoire contracts', () => {
+    const locked = { ...grimoireForm, editable: false };
+    const lockedContract = renderAnswerContract(freeform(locked));
+    expect(lockedContract.instructions).toContain('不得包含 players');
+    expect(answerOf(lockedContract)).toEqual({ confirmed: true });
+
+    const editable = renderAnswerContract(freeform(grimoireForm));
+    expect(answerOf(editable)).toEqual({
+      confirmed: true,
+      players: [
+        {
+          seat: 1,
+          role: 'drunk',
+          alignment: 'good',
+          alive: true,
+          drunk: true,
+          poisoned: false,
+          perceivedRole: 'washerwoman',
+          deadVoteAvailable: true,
+        },
+        {
+          seat: 2,
+          role: 'imp',
+          alignment: 'evil',
+          alive: true,
+          drunk: false,
+          poisoned: false,
+          perceivedRole: null,
+          deadVoteAvailable: true,
+        },
+      ],
+    });
+  });
+
+  it('rejects unsatisfiable forms instead of rendering an illegal example', () => {
+    expect(() => renderAnswerContract(freeform({ ...pairForm, pairs: [], allowNone: false })))
+      .toThrow(/no legal answer/);
+    expect(() => renderAnswerContract(freeform({ ...pairForm, pairs: [], allowNone: true, noneType: undefined })))
+      .toThrow(/no legal answer/);
+
+    const noDrunkSeats: GrimoireForm = {
+      ...grimoireForm,
+      players: grimoireForm.players.filter((row) => row.role !== 'drunk'),
+      perceivedRoles: [],
+    };
+    expect(answerOf(renderAnswerContract(freeform(noDrunkSeats)))).toEqual({
+      confirmed: true,
+      players: [{
+        seat: 2,
+        role: 'imp',
+        alignment: 'evil',
+        alive: true,
+        drunk: false,
+        poisoned: false,
+        perceivedRole: null,
+        deadVoteAvailable: true,
+      }],
+    });
+    expect(() => renderAnswerContract(freeform({ ...grimoireForm, perceivedRoles: [] })))
+      .toThrow(/no legal answer/);
+  });
+
+  it('uses a generic contract for freeform questions without a form', () => {
+    const contract = renderAnswerContract(freeform(undefined, { reason: 'malady', truth: 1 }));
+    expect(contract.instructions).toContain('reference');
+    expect(contract.example).toContain('answer');
+    expect(answerOf(contract)).toBe('<按 prompt 要求返回 JSON 值>');
+  });
+});
+
+describe('storyteller prompt assembly', () => {
+  it('builds a versioned system and user prompt', () => {
+    const prompt = buildStorytellerPrompt(freeform(numberInfo));
+    expect(prompt.version).toBe(STORYTELLER_PROMPT_VERSION);
+    expect(prompt.messages[0]).toEqual({ role: 'system', content: STORYTELLER_SYSTEM_PROMPT });
+    expect(prompt.messages[1]?.role).toBe('user');
+
+    const text = promptText(prompt);
+    expect(text).toContain('【当前决策】');
+    expect(text).toContain('【回答契约】');
+    expect(text).toContain('"answer"');
+    expect(text).not.toContain('【游戏上下文】');
+    expect(text).not.toContain('schema');
+  });
+
+  it('adds optional game context without exposing functions', () => {
+    const text = promptText(buildStorytellerPrompt(freeform(numberInfo), {
+      phase: 'day',
+      day: 2,
+      publicFacts: ['1 号玩家被提名'],
+    }));
+    expect(text).toContain('【游戏上下文】');
+    expect(text).toContain('"phase": "day"');
+    expect(text).toContain('1 号玩家被提名');
+  });
+
+  it('builds a bounded repair prompt that repeats the contract', () => {
+    const prompt = buildStorytellerRepairPrompt(freeform(confirmationForm), {
+      previous: 'not json',
+      error: 'invalid-json',
+    });
+    expect(prompt.messages.map((message) => message.role)).toEqual(['system', 'user', 'assistant', 'user']);
+    expect(prompt.messages[2]?.content).toBe('not json');
+    expect(prompt.messages[3]?.content).toContain('invalid-json');
+    expect(prompt.messages[3]?.content).toContain('【回答契约】');
+    expect(promptText(prompt)).not.toContain('schema');
+  });
+
+  it('keeps both ends of an oversized previous answer without splitting code points', () => {
+    const previous = 'HEAD' + 'x'.repeat(MAX_REPAIR_PREVIOUS_CHARS) + 'TAIL';
+    const long = buildStorytellerRepairPrompt(freeform(confirmationForm), {
+      previous,
+      error: 'invalid-json',
+    });
+    const content = long.messages[2]?.content ?? '';
+    expect(content.startsWith('HEAD')).toBe(true);
+    expect(content.endsWith('TAIL')).toBe(true);
+    expect(content).toContain('中段已截断');
+    expect(content.length).toBeLessThanOrEqual(MAX_REPAIR_PREVIOUS_CHARS);
+
+    const emoji = '😀'.repeat(MAX_REPAIR_PREVIOUS_CHARS);
+    const unicode = buildStorytellerRepairPrompt(freeform(confirmationForm), {
+      previous: emoji,
+      error: 'invalid-json',
+    });
+    const unicodeContent = unicode.messages[2]?.content ?? '';
+    expect(unicodeContent.length).toBeLessThanOrEqual(MAX_REPAIR_PREVIOUS_CHARS);
+    expect(hasLoneSurrogate(unicodeContent)).toBe(false);
+  });
+
+  it('caps the repair error text and handles empty output', () => {
+    const error = 'E'.repeat(MAX_REPAIR_ERROR_CHARS + 100);
+    const long = buildStorytellerRepairPrompt(freeform(confirmationForm), {
+      previous: 'not json',
+      error,
+    });
+    const text = long.messages[3]?.content ?? '';
+    expect(text).not.toContain(error);
+    expect(text).toContain('中段已截断');
+
+    const empty = buildStorytellerRepairPrompt(freeform(confirmationForm), {
+      previous: '   ',
+      error: '   ',
+    });
+    expect(empty.messages[2]?.content).toBe('（空）');
+    expect(empty.messages[3]?.content).toContain('（未提供）');
+  });
+
+  it('is deterministic for the same question and context', () => {
+    expect(buildStorytellerPrompt(freeform(numberInfo))).toEqual(buildStorytellerPrompt(freeform(numberInfo)));
+  });
+});
+
+describe('storyteller answer envelope', () => {
+  it('returns the raw answer without validating it', () => {
+    expect(parseStorytellerResponse('{"answer":1}')).toBe(1);
+    expect(parseStorytellerResponse('```json\n{"answer":1}\n```')).toBe(1);
+    expect(parseStorytellerResponse('\uFEFF{"answer":false}')).toBe(false);
+    expect(parseStorytellerResponse('{"answer":0}')).toBe(0);
+    expect(parseStorytellerResponse('{"answer":null}')).toBeNull();
+    expect(parseAnswerEnvelope({ answer: { confirmed: true } })).toEqual({ confirmed: true });
+  });
+
+  it('rejects invalid envelopes and prose', () => {
+    expectReason(() => parseStorytellerResponse(''), 'empty');
+    expectReason(() => parseStorytellerResponse('not json'), 'invalid-json');
+    expectReason(() => parseStorytellerResponse('prose {"answer":1}'), 'invalid-json');
+    expectReason(() => parseStorytellerResponse('[]'), 'not-object');
+    expectReason(() => parseStorytellerResponse('{"value":1}'), 'missing-answer');
+    expectReason(() => parseAnswerEnvelope(null), 'not-object');
+  });
+});

@@ -1,6 +1,6 @@
 # AI 说书人实施计划
 
-> 状态：方案已按 2026-11-09 补充。账号级模型配置（§4.1–§4.3 的服务端部分）已实现；真实模型 provider、自动节奏与前端配置页尚未开工。
+> 状态：方案已按 2026-11-09 补充。账号级模型配置（§4.1–§4.3 的服务端部分）与提示词系统已实现；真实模型 provider、自动节奏与前端配置页尚未开工。
 > 相关文档：[通信与说书人接入开发指南](CommunicationAndStorytellerDevelopment.md)、[Architecture.md §9 / §11](Architecture.md)、[Runtime.md](Runtime.md)。
 
 ## 1. 已确认范围

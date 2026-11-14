@@ -30,3 +30,26 @@ const storyteller = createScriptedStoryteller({
 使用现有已认证 WS 连接发送。改为 `human` 可接管；每次新操作使用唯一 requestId。模式切换时控制权版本递增，旧任务结果失效。脚本错误使监督者可见状态变为 failed，原决策保留，需切回 human 处理。自动执行仅回答说书人决策，不替玩家行动，也不自动推进昼夜。
 
 角色包根据能力规则构造假信息的 freeform 问题和 schema，经引擎待决策链路交给桥调用 `decide`。脚本以普通 freeform 步骤回答；引擎负责送达角色最终提交的信息。
+
+## 提示词系统
+
+`src/llm/prompts` 提供真实模型 provider 所需的消息生成与输出解析，本身不发起网络请求：
+
+```ts
+import {
+  buildStorytellerPrompt,
+  buildStorytellerRepairPrompt,
+  parseStorytellerResponse,
+} from '@ticktale/storyteller';
+
+const prompt = buildStorytellerPrompt(question, optionalContext);
+// prompt.messages 可直接用于 OpenAI 兼容的 chat/completions
+
+const answer = parseStorytellerResponse(modelText); // 只取出 answer 原值
+```
+
+- 模型只应返回 `{"answer": ...}`。`parseStorytellerResponse` 允许一个完整代码围栏，但拒绝前后散文；它不做领域校验或规范化，freeform 的 schema 与其余答案仍由原网关最终裁定。
+- `buildStorytellerRepairPrompt(question, { previous, error })` 在解析或约束失败后生成一次纠错请求，复用原题、上次输出和回答契约；上次输出超过 4000 字符、错误文本超过 500 字符时保留头尾截断，不会截掉末尾的 JSON 主体。
+- `projectQuestion` 只投影可序列化字段，不会把 `schema`、函数或引擎对象发给模型；`reference` 和 `form.value` 会做 JSON 深拷贝。
+- `StorytellerPromptContext` 是可选的游戏上下文（阶段、夜晚/白天、座位真相、剧本角色、公开事实），由调用方提供；当前 server 尚未接线。
+- 提示词包含说书人可见的角色真相，这是功能必需；接入 provider 时必须按账号配置、出站地址与日志脱敏规则处理，不能记录 prompt、答案或密钥。
