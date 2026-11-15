@@ -165,7 +165,7 @@
 .profile-security > span { display: flex; align-items: center; gap: .5rem; color: var(--muted); }
 .profile-security .text-button { font-size: 0.875rem; }
 .settings-panel { padding: 28px 32px; }
-.settings-panel .profile-privacy { margin-top: 0; padding-top: 0; border-top: 0; }
+.settings-panel .profile-privacy { margin-top: 0; padding: 0; border-top: 0; }
 .settings-panel .ai-settings { margin-top: 24px; padding-top: 20px; }
 .settings-panel .ai-settings .section-heading { align-items: center; margin-bottom: 16px; }
 .settings-panel .ai-settings .section-heading h2 { gap: .5rem; color: var(--muted); font-family: inherit; font-size: 0.875rem; font-weight: 400; }
@@ -231,7 +231,7 @@
   .profile-heading { display: block; margin-top: 20px; } .profile-heading h1 { font-size: 1.6875rem; } .profile-heading p { font-size: 0.875rem; } .profile-heading > .button { margin-top: 18px; }
   .profile-tabs { gap: 20px; justify-content: space-between; } .profile-tabs > button { gap: .4rem; font-size: 0.875rem; }
   .profile-info-layout { grid-template-columns: 1fr; gap: 22px; } .profile-avatar-card { padding: 26px; } .profile-details { padding: 22px; } .profile-data > div { grid-template-columns: 68px 1fr; font-size: 0.875rem; gap: .8rem; }
-  .settings-panel { padding: 22px; }
+  .settings-panel { padding: 16px; }
   .stat-overview { grid-template-columns: 1fr 1fr; gap: 13px; } .stat-card { padding: 18px; } .stat-card > strong { font-size: 1.9375rem; }
   .role-stat-panel { padding: 20px 17px; } .role-stat-panel .section-heading { display: block; } .role-stat-panel .section-heading > span { display: block; margin-top: 7px; }
   .match-table th, .match-table td { padding: 13px 11px; font-size: 0.875rem; } .win-rate__track { width: 50px; } .win-rate { gap: 10px; font-size: 0.8125rem; }

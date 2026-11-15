@@ -111,7 +111,9 @@ export const journalEventSchema = z.discriminatedUnion('type', [
         type: z.literal('nomination.made'), nominator: seat, nominee: seat
     }),
     z.strictObject({
-        type: z.literal('vote.cast'), voter: seat, nominee: seat, inFavor: z.boolean(), deadVoteConsumed: z.boolean()
+        type: z.literal('vote.cast'), nominee: seat, casts: boundedArray(z.strictObject({
+            voter: seat, inFavor: z.boolean(), deadVoteConsumed: z.boolean()
+        }))
     }),
     z.strictObject({
         type: z.literal('vote.settled'), nominator: seat, nominee: seat, votes: z.number().int(), threshold: z.number().int(), tied: z.boolean(), invalidated: z.boolean(), result: z.enum([

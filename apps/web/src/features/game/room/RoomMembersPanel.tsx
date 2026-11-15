@@ -8,18 +8,18 @@ export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, ca
   onViewProfile(member: RoomMember): void; onInvite?(): void;
 }) {
   const members = [...roomMembersOf(snapshot)].sort((a, b) => a.seat === null ? b.seat === null ? 0 : -1 : b.seat === null ? 1 : a.seat - b.seat);
-  const heading = <div className="section-heading member-roster__heading">
-    <p className="muted">{canArrange || canKick ? '说书人可安排成员入座或移出座位，房主可将成员移出房间。' : '房间内的全部成员。'}</p>
-    {onInvite && <button type="button" className="button button--secondary" onClick={onInvite}><UserPlus size={16} />邀请好友入房</button>}
-  </div>;
-  if (!members.length) return <div className="game-panel-body"><div className="game-stack">{heading}<div className="game-empty"><UserRound size={36} /><h3>房间里还没有成员</h3><p>成员加入后会显示在这里。</p></div></div></div>;
   const interactive = canArrange || canKick;
+  const inviteMember = onInvite ? members.find(member => member.host) ?? members.find(member => member.storyteller) : undefined;
+  const inviteButton = onInvite && <button type="button" className="button button--secondary" onClick={onInvite}><UserPlus size={16} />邀请好友</button>;
+  const heading = onInvite && !inviteMember ? <div className="section-heading member-roster__heading">{inviteButton}</div> : null;
+  if (!members.length) return <div className="game-panel-body"><div className="game-stack">{heading}<div className="game-empty"><UserRound size={36} /><h3>房间里还没有成员</h3><p>成员加入后会显示在这里。</p></div></div></div>;
   return <div className="game-panel-body"><div className="game-stack">
     {heading}
     <ul className="member-roster">
       {members.map(member => {
         const canSeat = canArrange && !member.storyteller;
         const canRemove = canKick && !member.self && !member.host && !member.storyteller;
+        const showInvite = onInvite && inviteMember?.id === member.id;
         return <li key={member.id} className={member.self ? 'member-roster__row--self' : undefined}>
           <div className="member-roster__identity">
             <span className="member-roster__name">{member.name}{member.self && <em>（我）</em>}</span>
@@ -30,7 +30,8 @@ export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, ca
               {!member.self && <button type="button" className="text-button member-roster__profile" onClick={() => onViewProfile(member)}>个人主页</button>}
             </span>
           </div>
-          {interactive && (canSeat || canRemove) && <div className="member-roster__actions">
+          {((interactive && (canSeat || canRemove)) || showInvite) && <div className="member-roster__actions">
+            {showInvite && inviteButton}
             {canSeat && (member.seat === null
               ? <button type="button" className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={busy} onClick={() => onArrange(member)}>安排入座</button>
               : <button type="button" className="button button--secondary" aria-label={`将${member.name}移出座位`} disabled={busy} onClick={() => onUnseat(member)}>移出座位</button>)}

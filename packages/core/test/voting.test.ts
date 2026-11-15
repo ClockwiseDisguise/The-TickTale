@@ -71,10 +71,12 @@ describe('pointer voting', () => {
 
     await expect(result).resolves.toMatchObject({ votes: 2, result: 'passed' });
     expect(state.journal.entries.map(e=>e.event)).toEqual([
-      {type:'vote.cast',voter:3,nominee:2,inFavor:false,deadVoteConsumed:false},
-      {type:'vote.cast',voter:4,nominee:2,inFavor:false,deadVoteConsumed:false},
-      {type:'vote.cast',voter:1,nominee:2,inFavor:true,deadVoteConsumed:false},
-      {type:'vote.cast',voter:2,nominee:2,inFavor:true,deadVoteConsumed:false},
+      {type:'vote.cast',nominee:2,casts:[
+        {voter:3,inFavor:false,deadVoteConsumed:false},
+        {voter:4,inFavor:false,deadVoteConsumed:false},
+        {voter:1,inFavor:true,deadVoteConsumed:false},
+        {voter:2,inFavor:true,deadVoteConsumed:false},
+      ]},
       {type:'vote.settled',nominator:1,nominee:2,votes:2,threshold:2,result:'passed',tied:false,invalidated:false},
     ]);
   });
@@ -528,10 +530,12 @@ describe('pointer voting', () => {
     await result;
 
     expect(state.journal.entries.filter(e=>e.event.type==='vote.cast').map(e=>e.event)).toEqual([
-      {type:'vote.cast',voter:4,nominee:3,inFavor:false,deadVoteConsumed:false},
-      {type:'vote.cast',voter:1,nominee:3,inFavor:true,deadVoteConsumed:true},
-      {type:'vote.cast',voter:2,nominee:3,inFavor:false,deadVoteConsumed:false},
-      {type:'vote.cast',voter:3,nominee:3,inFavor:false,deadVoteConsumed:false},
+      {type:'vote.cast',nominee:3,casts:[
+        {voter:4,inFavor:false,deadVoteConsumed:false},
+        {voter:1,inFavor:true,deadVoteConsumed:true},
+        {voter:2,inFavor:false,deadVoteConsumed:false},
+        {voter:3,inFavor:false,deadVoteConsumed:false},
+      ]},
     ]);
     expect(state.journal.entries.at(-1)?.event).toMatchObject({type:'vote.settled',nominee:3,votes:1,result:'rejected',tied:false,invalidated:false});
     expect(results[0]!.ballots).toEqual([{ voter: { seat: 1, alive: false }, votes: 1 }]);

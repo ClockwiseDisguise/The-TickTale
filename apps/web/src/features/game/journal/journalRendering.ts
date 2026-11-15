@@ -41,6 +41,18 @@ const teamNames = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙'
 const faction = (value: 'good' | 'evil') => value === 'good' ? '善良' : '邪恶';
 const defaultName = (seat: number) => `${seat}号`;
 const unreachable = (value: never): never => { throw new Error(`未覆盖的事件：${JSON.stringify(value)}`); };
+type VoteCast = Extract<JournalEvent, { type: 'vote.cast' }>['casts'][number];
+function renderVoteCasts(casts: readonly VoteCast[], nominee: number, name: (seat: number) => string): string {
+  const label = (cast: VoteCast) => `${name(cast.voter)}${cast.deadVoteConsumed ? '（消耗亡者票）' : ''}`;
+  const inFavor: string[] = [];
+  const against: string[] = [];
+  for (const cast of casts) (cast.inFavor ? inFavor : against).push(label(cast));
+  const groups = [
+    inFavor.length ? `举手赞成 ${inFavor.join('、')}` : '',
+    against.length ? `未举手赞成 ${against.join('、')}` : '',
+  ].filter(Boolean);
+  return `处决${name(nominee)}：${groups.join('；') || '无人投票'}。`;
+}
 export function journalRoleId(id: string): string { return ROLES.find(role => role.id.toLowerCase() === id.replaceAll('-', '').toLowerCase())?.id ?? id; }
 export function journalRoleName(id: string): string { return ROLES.find(role => role.id === journalRoleId(id))?.name ?? id; }
 export function journalPhase(entry: JournalEntry): string { return `第 ${entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day)} ${entry.phase === 'night' ? '夜' : '天'}`; }
@@ -96,7 +108,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
       return `${name(event.seat)}公开声明：${text}。`;
     }
     case 'nomination.made': return `${name(event.nominator)}提名${name(event.nominee)}。`;
-    case 'vote.cast': return `${name(event.voter)}${event.inFavor ? '举手赞成' : '未举手赞成'}处决${name(event.nominee)}${event.deadVoteConsumed ? '，消耗亡者票' : ''}。`;
+    case 'vote.cast': return renderVoteCasts(event.casts, event.nominee, name);
     case 'vote.settled': return `${name(event.nominator)}提名${name(event.nominee)}：${event.votes}票，门槛 ${event.threshold} 票；${event.invalidated ? '本次提名作废' : event.tied ? '平票' : event.result === 'passed' ? '通过' : '未通过'}。`;
     case 'execution.resolved': return `${name(event.seat)}被处决，${event.died ? '死亡' : '未死亡'}。`;
     case 'choice.made': return `${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）选择${'seats' in event.selection ? event.selection.seats.map(name).join('、') || '无玩家' : journalRoleName(event.selection.role)}。`;

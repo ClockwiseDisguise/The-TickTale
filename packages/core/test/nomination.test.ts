@@ -89,12 +89,9 @@ describe('nomination', () => {
       { nominator: 1, nominee: 2, votes: 3, result: 'passed' },
     ]);
     expect(state.dayState.pendingExecution).toBe(2);
-    // 提名条目先落账，逐票条目与结果跟在后面。
+    // 提名条目先落账，结算时的汇总举手与结果跟在后面。
     expect(state.journal.entries.map((entry) => entry.event.type)).toEqual([
       'nomination.made',
-      'vote.cast',
-      'vote.cast',
-      'vote.cast',
       'vote.cast',
       'vote.settled',
     ]);

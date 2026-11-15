@@ -141,7 +141,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
   return <div className="account-shell">
     {profile && <AppHeader profile={profile} onHome={() => navigate('lobby')} onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onLogout={() => setLogoutStep(1)} />}
     {page === 'login' || page === 'register' ? <AuthForm key={`${page}:${invitationCode ?? ''}`} registration={page === 'register'} invitationCode={invitationCode} onLogin={login} onNavigate={navigate} notify={notify} /> : profile ? <>
-      {page === 'lobby' && <LobbyHome profile={profile} onNavigate={navigate} onEnterSinglePlayer={onEnterSinglePlayer} activeRoom={activeRoom} onResume={resume} notify={notify} />}
+      {page === 'lobby' && <LobbyHome profile={profile} onNavigate={navigate} onEnterSinglePlayer={onEnterSinglePlayer} activeRoom={activeRoom} onResume={resume} />}
       {page === 'admin' && <Suspense fallback={<p className="records-message" role="status">正在读取后台…</p>}><AdminPage profile={profile} onHome={() => navigate('lobby')} /></Suspense>}
       {page === 'identity' && <IdentityPage onNavigate={navigate} />}
       {page === 'friends' && <FriendsPage key={profile.id} profile={profile} activeRoom={activeRoom} onHome={() => navigate('lobby')} onResume={resume} onEnterRoom={enterRoom} />}

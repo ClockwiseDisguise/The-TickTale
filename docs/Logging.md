@@ -39,7 +39,7 @@
 
 类别是事实用途，不是权限。状态变化中的 `life.announced` 公开，角色行动中的 `death.resolved` 等机制事实为 truth；收件/选择事实属于实际玩家，而行动开始和机制结果为 truth。
 
-公开声明的角色猜测目标只存座位引用；结构化 Slayer 声明保存 target/intentId，declaration.resolved 只保存 actor/ability/target/intentId/died，不暴露真实身份、醉毒或消耗原因。同一声明意图幂等，真假猎手共用说书确认仪式。公开逐票记录赞成与未赞成、是否消耗幽灵票。结算记录实际票数（允许带符号）、门槛、平票、作废和通过/拒绝。改票来源另记 truth 裁定。处决记录 `died`，处决已死玩家不会伪造一次死亡。
+公开声明的角色猜测目标只存座位引用；结构化 Slayer 声明保存 target/intentId，declaration.resolved 只保存 actor/ability/target/intentId/died，不暴露真实身份、醉毒或消耗原因。同一声明意图幂等，真假猎手共用说书确认仪式。公开投票在结算时汇总为一条 `vote.cast`：按指针顺序记录每个有资格座位的赞成/未赞成及是否消耗幽灵票，界面再按立场分组展示，不再逐座成条；被声明打断时打断事件先落账，汇总条目仍在结算时追加。结算记录实际票数（允许带符号）、门槛、平票、作废和通过/拒绝。改票来源另记 truth 裁定。处决记录 `died`，处决已死玩家不会伪造一次死亡。
 
 死亡结果区分 killed/prevented/noChange，保留 sourceSeat、tags、实际生效的 preventedBy，以及说书人穿透时已有正向候选的 bypassedPreventions；防护来源只给 truth。实际翻面为 `life.changed`，桌面公告为独立的 `life.announced`。效果记录创建、暂停、恢复、结束等实际层变化，聚合醉毒状态仅在聚合值变化时记录。没有变化、失败的事务不制造事实。
 

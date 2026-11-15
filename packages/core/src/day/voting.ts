@@ -28,6 +28,9 @@ export class VotingError extends Error {
  */
 export type VoteAnswer = 'inFavor';
 
+/** 结算时汇总进同一条公开 `vote.cast` 的单座举手记录。 */
+type VoteCastRecord = { readonly voter: number; readonly inFavor: boolean; readonly deadVoteConsumed: boolean };
+
 /**
  * 投票决策点的问题形状。通信层按 `kind: 'vote'` + `ownerSeat` 路由给
  * 对应座位；`nominee` 是这次投票要处决的人。
@@ -77,20 +80,20 @@ export interface VotingDeps {
  * 房间层把该座位的答案定格（注入 `'inFavor'`，或放弃 / 超时 = 没投）。
  *
  * core 不见时钟、也不见投了又撤的翻转过程：房间层只在指针到达时注入
- * 定格结果，撤销与重投都发生在注入之前。定格在账的赞成票逐条公开落账，
- * 并按拍板在此刻消耗死者那张一次性票（`UNLIMITED_VOTES` 哨兵不参与扣减，
- * 活人天然不消耗）。门槛的分母只数投票开始时还活着的人，死人票不改变
- * 门槛。
+ * 定格结果，撤销与重投都发生在注入之前。每座定格结果先收集在本地，结算
+ * 时汇总为一条公开 `vote.cast`；赞成票并按拍板在此刻消耗死者那张一次性票
+ * （`UNLIMITED_VOTES` 哨兵不参与扣减，活人天然不消耗）。门槛的分母只数
+ * 投票开始时还活着的人，死人票不改变门槛。
  *
  * 结果按今日此前的提名记录统一判定：票数达到门槛、且严格高于此前最高票
  * 才算通过；与此前最高票相同即平票，当日待处决项清空（由调用方落实）。
  * 返回值只报结论，不改 `dayState`、不裁断谁被处决 —— 记录与待处决项由
  * `nomination.ts` 在命令提交时落定。
  *
- * 每张定格在账的赞成票在定格时直接落一条公开 `vote` 条目；扫完一圈后
- * 把逐票 `ballots` 交给 `settleVotes`，插件可直接改写每张票的
+ * 扫完一圈后把逐票 `ballots` 交给 `settleVotes`，插件可直接改写每张票的
  * `votes`（默认 1）并决定整项提名是否无效。引擎按改后的票数重新求和
- * （每张票与总和都必须是安全整数），再算门槛、平票与结论，最后 emit
+ * （每张票与总和都必须是安全整数），再算门槛、平票与结论，随后落一条汇总
+ * 公开 `vote.cast`（按指针顺序列出每座的举手与亡者票消耗），最后 emit
  * `voteResult`（含 `invalidated` 与逐票票数）。事件载荷里的提名者 /
  * 被提名者生死在分发时现取 —— 前面的钩子可能在投票或结算中带走他们。
  * 漏掉的票数不会因为改票而退回死人票 —— 定格时已经消耗。
@@ -161,6 +164,7 @@ export async function runVoting(
 
   for (const entry of opened) void entry.settled.catch(() => undefined);
   const ballots: VoteBallot[] = [];
+  const casts: VoteCastRecord[] = [];
   deps.interruption?.begin();
   try {
   for (const entry of opened) {
@@ -170,7 +174,7 @@ export async function runVoting(
     } catch (error) {
       if (state.status === 'ended') break;
       if (error instanceof DecisionAbandonedError) {
-        recordGameEvent(state,{audience:{kind:'public'},event:{type:'vote.cast',voter:entry.seat,nominee:nominee.seat,inFavor:false,deadVoteConsumed:false}});
+        casts.push({ voter: entry.seat, inFavor: false, deadVoteConsumed: false });
         continue;
       }
       for (const pending of opened) { void pending.settled.catch(() => {}); deps.gateway.abandon(pending.id); }
@@ -188,7 +192,7 @@ export async function runVoting(
     }
     const voterRef = entry.sealed.voter!;
     ballots.push({ voter: voterRef, votes: 1 });
-    recordGameEvent(state, {audience:{kind:'public'},event:{type:'vote.cast',voter:voterRef.seat,nominee:nominee.seat,inFavor:true,deadVoteConsumed:entry.sealed.debit}});
+    casts.push({ voter: voterRef.seat, inFavor: true, deadVoteConsumed: entry.sealed.debit });
   }
 
   } finally { deps.interruption?.end(); }
@@ -232,6 +236,7 @@ export async function runVoting(
   };
   const event: VoteResultEvent = { ...tally, invalidated };
 
+  recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'vote.cast', nominee: nominee.seat, casts } });
   await deps.bus.emit({ type: 'voteResult', ...event });
 
   return {

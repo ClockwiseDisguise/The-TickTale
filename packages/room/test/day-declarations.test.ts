@@ -203,7 +203,11 @@ it('interrupts the original voting owner and resumes its cursor, deadline and ba
   for (let i = 0; i < 5; i++) game.advanceVote(before.id);
   await ballot;
   expect(game.state.dayState.nominations[0]!.votes).toBe(1);
-  expect(game.state.journal.entries.filter(e => e.event.type === 'vote.cast' && e.event.inFavor)).toHaveLength(1);
+  const voteLogs = game.state.journal.entries.filter(e => e.event.type === 'vote.cast');
+  expect(voteLogs).toHaveLength(1);
+  const casts = voteLogs[0]!.event.type === 'vote.cast' ? voteLogs[0]!.event.casts : [];
+  expect(casts).toHaveLength(5);
+  expect(casts.filter(cast => cast.inFavor)).toHaveLength(1);
   game.close();
 });
 

@@ -146,7 +146,7 @@ describe('projectGameView', () => {
     expect(after.players[1]).toEqual({ seat: 2, alive: false });
     expect(after.dayState.pendingExecution).toBeNull();
     expect(after.journal.map((entry) => entry.event.type)).toEqual([
-      'nomination.made', 'vote.cast', 'vote.cast', 'vote.cast', 'vote.settled', 'execution.resolved', 'life.announced',
+      'nomination.made', 'vote.cast', 'vote.settled', 'execution.resolved', 'life.announced',
     ]);
     expect(before.players[1]).toEqual({ seat: 2, alive: true });
     expect(before.dayState.pendingExecution).toBe(2);

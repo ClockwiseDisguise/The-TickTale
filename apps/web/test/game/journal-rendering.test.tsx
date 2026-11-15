@@ -16,7 +16,7 @@ const cases: Array<[JournalEvent, string]> = [
   [{ type: 'phase.changed', phase: 'day', stage: 'dawn' }, '天亮'],
   [{ type: 'public.claim', seat: 1, claim: { type: 'roleGuess', guesses: [{ target: { seat: 2 }, role: 'imp' }] } }, '2号是小恶魔'],
   [{ type: 'nomination.made', nominator: 1, nominee: 2 }, '1号提名2号'],
-  [{ type: 'vote.cast', voter: 1, nominee: 2, inFavor: false, deadVoteConsumed: false }, '未举手赞成'],
+  [{ type: 'vote.cast', nominee: 2, casts: [{ voter: 1, inFavor: false, deadVoteConsumed: false }] }, '未举手赞成'],
   [{ type: 'vote.settled', nominator: 1, nominee: 2, votes: 0, threshold: 3, tied: false, invalidated: false, result: 'rejected' }, '0票，门槛 3 票；未通过'],
   [{ type: 'execution.resolved', seat: 2, died: false }, '未死亡'],
   [{ type: 'choice.made', chooserSeat: 1, displayRole: 'poisoner', choiceKind: 'player', selection: { seats: [2] } }, '当时角色：投毒者'],
@@ -38,6 +38,26 @@ const cases: Array<[JournalEvent, string]> = [
 ];
 it.each(cases)('renders canonical $0.type with meaningful fact text', (event, expected) => {
   expect(renderJournalEntry(journalEntry(1, event))).toContain(expected);
+});
+it('renders all hands in one line grouped by stance and marks consumed ghost votes', () => {
+  const entry = journalEntry(1, { type: 'vote.cast', nominee: 4, casts: [
+    { voter: 2, inFavor: false, deadVoteConsumed: false },
+    { voter: 1, inFavor: true, deadVoteConsumed: true },
+    { voter: 3, inFavor: true, deadVoteConsumed: false },
+  ] });
+  expect(renderJournalEntry(entry)).toBe('处决4号：举手赞成 1号（消耗亡者票）、3号；未举手赞成 2号。');
+});
+it('omits the empty stance group for a unanimous ballot', () => {
+  const inFavor = journalEntry(1, { type: 'vote.cast', nominee: 2, casts: [
+    { voter: 1, inFavor: true, deadVoteConsumed: false },
+    { voter: 3, inFavor: true, deadVoteConsumed: false },
+  ] });
+  const against = journalEntry(2, { type: 'vote.cast', nominee: 2, casts: [
+    { voter: 1, inFavor: false, deadVoteConsumed: false },
+    { voter: 3, inFavor: false, deadVoteConsumed: false },
+  ] });
+  expect(renderJournalEntry(inFavor)).toBe('处决2号：举手赞成 1号、3号。');
+  expect(renderJournalEntry(against)).toBe('处决2号：未举手赞成 1号、3号。');
 });
 it.each(['setup', 'ability'] as const)('names the received identity once in a %s receipt', channel => {
   const entry = journalEntry(1, { type: 'information.received', recipientSeat: 2, channel,

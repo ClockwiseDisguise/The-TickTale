@@ -310,14 +310,14 @@ const slayer: CharacterPlugin = {
 - **受众与顺序**：分发开始那一刻还活着的玩家快照，按座位序逐个询问；记录活读，被前面钩子带走的成员照常收到事件（上下文照实读出 `alive: false`）—— 与死亡管道阶段 4 同一条受众规则（他响应的事发生时他还在场，就该听到）。"只对活着的角色分发"（含 `onDawn` / `onDusk`）一律按分发开始那一刻计。角色未注册或未声明匹配钩子的成员直接跳过，不为它建上下文。
 - **订阅表就是注册表**：没有独立的订阅 API —— 分发时按成员当前角色现场查表，插件在 `hooks.onNomination` 等处声明即视为订阅；草图中 `on()` 的"注册时自动挂接"由此落地为查表。总线内部不存一晚独有的状态，一局一个实例复用到终局。
 - **上下文接缝**：白天、夜晚与死亡执行器共享真实上下文工厂，总线只管分发，角色自己处理醉毒。
-- **公开事实随实际发生记录**（[Logging.md](./Logging.md)）：白天总线记录 public.claim、nomination.made、execution.resolved、vote.settled；投票模块记录每个有资格座位的 vote.cast（赞成/未赞成及幽灵票消耗）。公开声明的猜测目标只含座位引用，不携带当前身份或状态。昼夜切换由 game-loop 记录 phase.changed；机制改票与规则来源另记 truth 裁定，公开状态仍在会话提交边界发布。
+- **公开事实随实际发生记录**（[Logging.md](./Logging.md)）：白天总线记录 public.claim、nomination.made、execution.resolved、vote.settled；投票模块在结算时记录一条汇总 vote.cast（按指针顺序记录各座的赞成/未赞成及幽灵票消耗，界面按立场分组展示）。公开声明的猜测目标只含座位引用，不携带当前身份或状态。昼夜切换由 game-loop 记录 phase.changed；机制改票与规则来源另记 truth 裁定，公开状态仍在会话提交边界发布。
 - **计票结算是静默判词**：`settleVotes(draft)` 按座位序**串行**询问声明了 `passive.voteSettlement` 的存活角色；拥有者醉毒时仍被询问，由插件决定是否产生判词。`draft.ballots` 是逐票可变的在账名单，`votes` 默认 1；插件直接改写自己关心的票数（管家把主人的缺席折算成自己的 0，负数票能力把目标改成 -1），返回 true 则整项提名作废。询问有先后：先被问的插件改过的票数，后被问的读到的是改后的值。所有人问完才由投票模块统一重算总票数 —— 总票数因此可为负、也可能突破座位数，协议记录只要求安全整数。
 - **逐票权重直接改写**：结算钩子不返回权重增量，而是拿到可变 `VoteBallot[]` 就地修改 `votes`。这样"这票算 0"与"这票算 -1"是同一个动作，不需要在默认 +1 上做减法，避免"负数票"被误算成"默认票减一"（实际是从 +1 改成 -1，净变化 -2）。引擎在结算后校验每张票与总票数都是安全整数，否则抛 `VotingError`。
 - **错误上抛**：钩子按座位序串行 `await`，抛错原样上抛、后面的成员不再被询问 —— 与夜晚管线同一约定，房间层当命令错误报出去。
 - **公开声明入口**：`day/public-claim.ts` 的 `submitPublicClaim(state, { player, claim }, { bus })` 只做宿主侧结构校验（座位存在、声明者存活、`roleGuess` 的目标座位存在），然后 emit。core **不核对**声明角色与玩家真实角色 —— 真假声明在公开条目与事件上完全一致，只有说书人能从真实角色看出声明无效（DemandDesign/05 §3.3.2）。
 - **总线只分发、不裁断**：提名是否合法、处决要不要走死亡结算、投票流程都归宿主命令层。这块已落在 `day/` 树的四个模块里：`nomination.ts`（校验 → emit 提名 → 跑投票 → 落记录）、`voting.ts`（指针计票）、`execution.ts`（处决结算）、`public-claim.ts`（公开声明入口）；它们把事实落定、emit 事件，总线忠实转发。白天控制器（`day-controller.ts`）仍归 game-loop，core 不做。
 
-刻意未包含：`dayEnd` 事件类型（白天收尾由 game-loop 的阶段迁移承担，没有钩子消费；逐票与计票结论已由内部 voteResult 事件及 journal 的 vote.cast/vote.settled 承载）；白天控制器（`day-controller.ts`，昼夜切换时机归 game-loop）。
+刻意未包含：`dayEnd` 事件类型（白天收尾由 game-loop 的阶段迁移承担，没有钩子消费；举手明细与计票结论已由内部 voteResult 事件及 journal 的 vote.cast/vote.settled 承载）；白天控制器（`day-controller.ts`，昼夜切换时机归 game-loop）。
 
 ### 投票流程（已实现，`voting.ts` / `execution.ts`）
 
@@ -325,10 +325,10 @@ const slayer: CharacterPlugin = {
 
 - **提名**：`day/nomination.ts` 的 `nominate(state, { nominator, nominee }, { bus, gateway })` 是一个命令：先校验（发起者存活；每人每天只能**发起**一次 / 只能**被提名**一次；被提名者可以是任何人——包括发起者自己与死者），再 emit `nomination`，然后当场开票，最后才把记录写进 `dayState.nominations`。投票挂起期间房间队列拒绝其他写命令，"同一时间只有一项提名" 由此结构性成立。提名的总次数上限不在这里卡 —— 何时结束提名阶段归宿主命令 / UI。`endNominations` 也不在 core 留"提名已结束"状态：上限未到之前 `nominate` 一直合法，`endNominations` 只是说书人推进白天流程的信号（2026-10-30 拍板）。**处决一旦发生，今天的提名即全部关闭**（`dayState.executedToday`，见下条），但白天不收尾：白天真正收尾仍是说书人的 `endDay` —— 结算处决、分发 `onDusk`、跑 `dusk` 检查点后置 `dayEnded`，此后白天命令关闭，等说书人用 `enterNight` 开夜。
 - **指针计票**：指针从**被提名者的下一位**座位起（被提名者最后投票），按座位序顺时针扫**完整一圈**、不早停——即使赞成票已过门槛也走完全场，再统一判定。实现为**投票开始时一次性为全部有资格座位开立玩家决策点**（`kind: 'vote'`、`ownerSeat`、稳定 id `${gameId}:day${n}:n${seq}:vote:${seat}`），`DecisionGateway` 挂起、答案按 `decisionId` 旁路注入，与夜晚 `ctx.choose` 同一条等待管道。**没有弃票这个动作，也没有弃票这个状态**——座位只有"投了"与"没投"两态：正面答案只接受 `'inFavor'`，"没投"由房间层在指针到达时 `abandon` 决策点表达、core 逐座捕获为没投；超时无需任何注入。投了之后、指针转到该座位之前可**撤销**，撤销后仍可再投，指针到达前两态自由翻转、到达时定格当下状态。core 只见指针经过时定格的投票状态，不见时钟。
-- **可见性：投了即时可见，指针经过定格**：指针经过前可举手、撤销和重投，实时手势属于会话状态；指针经过后不可改。每个有资格座位定格时记录公开 vote.cast，区分赞成、未赞成及幽灵票消耗；结算后追加 vote.settled，含实际总票、门槛、平票、作废和结论。机制改票来源仅写 truth rule.applied。公开送达仍服从提交边界，完整契约见 Logging.md。
+- **可见性：投了即时可见，指针经过定格**：指针经过前可举手、撤销和重投，实时手势属于会话状态；指针经过后不可改。结算时记录一条汇总公开 vote.cast，按指针顺序记录各座赞成、未赞成及幽灵票消耗；随后追加 vote.settled，含实际总票、门槛、平票、作废和结论。机制改票来源仅写 truth rule.applied。公开送达仍服从提交边界，完整契约见 Logging.md。
 - **死人票**：死者保留投票权。每个座位**一次死亡获得一张一次性死人票**：**票被计数时消耗**——指针经过定格、票在账上才算计数，撤销发生在定格之前、未被计数不消耗（若定为"投出即消耗"，投了再撤会把死人票白烧掉，撤销对死者就没有意义）。票数落权威 `Player.votes` 记录：开局 `UNLIMITED_VOTES`（99999，活人想投就投），死亡管道落实死亡时置 1，`voting.ts` 在票被计数时扣减（哨兵不参与扣减，活人投票天然不消耗）。复活把 `votes` 翻回 `UNLIMITED_VOTES`，与 `alive` 对称翻转（§6"复活只改生死"指角色、阵营与醉毒效果），死人票的授予只发生在死亡管道一处——复活后再死重新置 1，"复活可重置"由此自动成立。指针扫过每个座位，但只为有资格者建决策点：存活玩家一律询问；死者仅当死人票未消耗（`votes > 0`）时询问，已消耗者没有投票入口，定格即"没投"。官方"终局三人群死人可投票"的特例由一次性死人票规则取代。
 - **计票与门槛**：转完整一圈后统一判定——赞成票**大于或等于存活玩家数的一半（向上取整）**，且**严格多于今日此前的最高票**即通过；分母只数投票开始时还活着的玩家，死人票不改变门槛。此前最高票从 `DayState.nominations` 的 `votes` 字段取（`NominationRecord` 因此保留票数，而不只是结论）。**平票**（达到门槛但等于此前最高票）时本次记 `rejected`、并清空 `pendingExecution`——双方都不处决，后面的提名要**超过**这个平票数才能重新挂上待处决项。平票作废此前通过项时只清待处决项，不回写历史记录里的结论。
-- **逐票与结论交给插件**：每个有资格座位定格时直接落公开 `vote.cast` 条目（没有逐票插件钩子），一圈走完后先把可变 `ballots` 交给 `passive.voteSettlement` 结算，再重算总票数、门槛与平票，最后 emit `voteResult`（`onVoteResult`，携带按指针顺序的只读 `ballots` 与 `invalidated`）。结算钩子可把某张票改成 0（管家：主人没投）或 -1（负数票能力）；任一人返回 true 则整项作废，票数归零、结论记 `rejected`、`tied` 为 false。公开 journal 的 vote.settled 保存最终结论，具体改票来源及前后票数记 truth rule.applied；归零的票数进 `dayState.nominations` 后不会挡住后续提名。死人票在定格时已消耗，即使被结算改成 0 / -1 也不退还。需要"谁投过票"的角色在 `onVoteResult` 里读 `ballots` 记账；钩子抛错按总线约定上抛。
+- **逐票与结论交给插件**：一圈走完后先把可变 `ballots` 交给 `passive.voteSettlement` 结算，再重算总票数、门槛与平票，落一条汇总公开 `vote.cast` 条目（没有逐票插件钩子），最后 emit `voteResult`（`onVoteResult`，携带按指针顺序的只读 `ballots` 与 `invalidated`）。结算钩子可把某张票改成 0（管家：主人没投）或 -1（负数票能力）；任一人返回 true 则整项作废，票数归零、结论记 `rejected`、`tied` 为 false。公开 journal 的 vote.settled 保存最终结论，具体改票来源及前后票数记 truth rule.applied；归零的票数进 `dayState.nominations` 后不会挡住后续提名。死人票在定格时已消耗，即使被结算改成 0 / -1 也不退还。需要"谁投过票"的角色在 `onVoteResult` 里读 `ballots` 记账；钩子抛错按总线约定上抛。
 - **处决**：`day/execution.ts` 的 `settleExecution(state, { bus, deathResolver })` 读 `dayState.pendingExecution`，向死亡结算管道提交 `kill(target, { tags: ['execution'], sourceSeat: null })`，阻止与仲裁（和平主义者、魔鬼代言人）照走五阶段，所以**处决 ≠ 必然死亡**。死亡管道跑完、待处决项清空后 emit `execution`（圣徒等已在 `onDeath` / `onExecution` 记账），再为每一个真正死掉的人（含连锁）补一条公开 `life.announced { seat, alive: false }`。没有待处决项时返回 null、不 emit；"今日无人被处决"的公告归宿主命令层，`endDay` 是这条公告对应的命令时机（core 不代写公告）。**处决一旦结算就置 `dayState.executedToday`**：无论被处决者最终是否死亡，今天的提名都到此为止（包括贞洁者这类提名现场的立即处决）；白天本身不随着处决自动结束，`onDusk` / `dusk` 检查点 / `dayEnded` 仍由说书人的 `endDay` 手动推进（2026-11-12 拍板）。每天最多处决一人（官方默认）。
 
 ### 为什么不用中间件
@@ -812,7 +812,7 @@ await ctx.action.run('information', async () => {
 | 夜间代死（镇长） | 插件 `hooks.onWillDeath` + 死亡管道阶段 2.5（保护优先、pierce 不询问） |
 | 处决落败（圣徒） | 插件 `hooks.onDeath`（只认 `execution` 标签）+ `hooks.winCondition` + `execution` 检查点 |
 | 公开触发能力 | 插件 `hooks.onPublicClaim` + 白天事件总线 |
-| 逐票与计票事件（卖花女孩等） | 插件 `hooks.onVoteResult` + 白天事件总线；逐票记录由投票模块直接落公开日志 |
+| 逐票与计票事件（卖花女孩等） | 插件 `hooks.onVoteResult` + 白天事件总线；举手汇总由投票模块在结算时落公开日志 |
 | 计票作废（军团） | 插件 `hooks.passive.voteSettlement` + `DayBus.settleVotes` |
 | 死亡触发能力 | 插件 `hooks.onDeath` + 死亡结算管道阶段 4 |
 | 能力失效收尾（死亡 / 换角色） | 插件 `hooks.onAbilityLost` + 死亡管道阶段 4 / `rules/role-change.ts` |

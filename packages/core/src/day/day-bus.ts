@@ -220,8 +220,8 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
  * 登记裁定不进条目。条目在分发**前**追加：事件本身先发生，各钩子在响应里
  * 写的条目按时间序排在它后面。
  *
- * `voteResult` 由投票模块在计票完成时 emit；逐票条目由 `voting.ts` 在指针
- * 定格时直接落账（没有逐票插件钩子），公开口径沿用 Architecture.md §5。
+ * `voteResult` 由投票模块在计票完成时 emit；汇总投票条目由 `voting.ts` 在
+ * 结算时直接落账（没有逐票插件钩子），公开口径沿用 Architecture.md §5。
  * `dawn` / `dusk` 不落条目：昼夜切换的公开条目是阶段状态机（game-loop）的
  * 记录点 —— 它才知道确切的切换时刻，入夜 / 天亮的 day / phase 戳才盖得对。
  */
