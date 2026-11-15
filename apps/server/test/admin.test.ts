@@ -104,6 +104,57 @@ describe('admin HTTP API', () => {
     expect(page.accounts.find((account) => account.username === 'traveler')?.role).toBe('admin');
   });
 
+  it('reports server metrics to administrators only', async () => {
+    const server = await startServer();
+    expect((await request(server, '/api/admin/status')).status).toBe(401);
+
+    const user = await login(server, 'traveler');
+    expect((await request(server, '/api/admin/status', { cookie: user })).status).toBe(403);
+
+    await promote(server, 'traveler');
+    const response = await request(server, '/api/admin/status', { cookie: user });
+    expect(response.status).toBe(200);
+    const { status } = await response.json() as { status: {
+      startedAt: number; uptimeSeconds: number; nodeVersion: string; pid: number; storage: string;
+      cpu: { cores: number; load1: number; load5: number; load15: number; processUserMs: number; processSystemMs: number; averagePercent: number };
+      memory: { processRssBytes: number; heapUsedBytes: number; heapTotalBytes: number; externalBytes: number; systemTotalBytes: number; systemFreeBytes: number };
+      disk: { totalBytes: number; freeBytes: number; availableBytes: number } | null;
+      network: { interfaces: Array<{
+        name: string; internal: boolean; up: boolean | null; mac: string | null;
+        addresses: Array<{ family: string; address: string; cidr: string | null }>;
+        receivedBytes: number | null; sentBytes: number | null;
+        receiveErrors: number | null; transmitErrors: number | null;
+      }> };
+    } };
+    expect(status.storage).toBe('memory');
+    expect(status.uptimeSeconds).toBeGreaterThanOrEqual(0);
+    expect(status.startedAt).toBeLessThanOrEqual(Date.now());
+    expect(status.nodeVersion).toBe(process.version);
+    expect(status.pid).toBe(process.pid);
+    expect(status.cpu.cores).toBeGreaterThan(0);
+    expect(status.cpu.load1).toBeGreaterThanOrEqual(0);
+    expect(status.cpu.averagePercent).toBeGreaterThanOrEqual(0);
+    expect(status.memory.processRssBytes).toBeGreaterThan(0);
+    expect(status.memory.heapTotalBytes).toBeGreaterThan(0);
+    expect(status.memory.systemTotalBytes).toBeGreaterThan(0);
+    expect(status.memory.systemFreeBytes).toBeLessThanOrEqual(status.memory.systemTotalBytes);
+    expect(status.disk).not.toBeNull();
+    if (status.disk) {
+      expect(status.disk.totalBytes).toBeGreaterThan(0);
+      expect(status.disk.availableBytes).toBeLessThanOrEqual(status.disk.totalBytes);
+      expect(status.disk.freeBytes).toBeGreaterThanOrEqual(status.disk.availableBytes);
+    }
+    expect(status.network.interfaces.length).toBeGreaterThan(0);
+    expect(status.network.interfaces.some(iface => iface.internal)).toBe(true);
+    for (const iface of status.network.interfaces) {
+      expect(iface.name).not.toBe('');
+      expect(iface.addresses.length).toBeLessThanOrEqual(16);
+      if (iface.receivedBytes !== null) expect(iface.receivedBytes).toBeGreaterThanOrEqual(0);
+      if (iface.sentBytes !== null) expect(iface.sentBytes).toBeGreaterThanOrEqual(0);
+    }
+    expect(JSON.stringify(status)).not.toContain('password');
+  });
+
   it('lists accounts with filters and never exposes the password hash', async () => {
     const server = await startServer();
     await promote(server, 'traveler');

@@ -42,7 +42,39 @@
 .invitation-config > .button { grid-column: 2; grid-row: 2; }
 .invitation-config-description { grid-column: 1; grid-row: 1; margin: 0; }
 .invitation-config--permanent > .button { grid-row: 1; }
+.status-toolbar { display: flex; align-items: start; justify-content: space-between; gap: 20px; }
+.status-toolbar h2 { margin: 0; }
+.status-toolbar p { margin: 8px 0 0; max-width: 65ch; text-wrap: pretty; }
+.status-toolbar > .button { flex-shrink: 0; }
+.status-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.status-card { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: color-mix(in srgb, var(--surface-raised) 24%, transparent); }
+.status-card--wide { grid-column: 1 / -1; }
+.status-card--wide dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 28px; }
+.status-card header { display: flex; align-items: center; gap: 8px; color: var(--gold); }
+.status-card h3 { margin: 0; font-size: 1rem; }
+.status-card dl { display: grid; gap: 10px; margin: 14px 0 0; }
+.status-card dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.status-card dt { color: var(--subtle); font-size: .8125rem; }
+.status-card dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.status-hint { margin: 12px 0 0; color: var(--subtle); font-size: .8125rem; }
+.status-meter { height: 6px; margin-top: 14px; border-radius: 999px; background: color-mix(in srgb, var(--line) 45%, transparent); overflow: hidden; }
+.status-meter > span { display: block; height: 100%; background: var(--gold); border-radius: inherit; }
+.status-network-list { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.status-network-list > li { display: grid; grid-template-columns: minmax(110px, .8fr) minmax(0, 1.4fr) max-content; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.status-network-list > li:last-child { border-bottom: 0; }
+.status-network-identity { display: flex; align-items: baseline; gap: 8px; }
+.status-network-identity > span { color: var(--subtle); font-size: .8125rem; }
+.status-network-addresses { display: flex; flex-wrap: wrap; gap: 6px 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.status-network-addresses > span { font-size: .875rem; }
+.status-network-traffic { display: flex; gap: 14px; color: var(--subtle); font-size: .8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.status-network-errors { color: var(--danger); }
 @media (max-width: 600px) {
+  .status-toolbar { flex-direction: column; align-items: stretch; }
+  .status-toolbar > .button { align-self: flex-start; }
+  .status-grid { grid-template-columns: minmax(0, 1fr); }
+  .status-card--wide dl { grid-template-columns: minmax(0, 1fr); }
+  .status-network-list > li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .status-network-traffic { flex-wrap: wrap; }
   .admin-body { padding: 14px; }
   .admin-filters { flex-wrap: wrap; gap: 10px; }
   .admin-filters > .field:first-child { flex-basis: 100%; }

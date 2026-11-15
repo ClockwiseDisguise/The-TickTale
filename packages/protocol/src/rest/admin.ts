@@ -164,6 +164,62 @@ export const adminRoomResponseSchema = z.strictObject({
   room: adminRoomSchema,
 });
 
+/** 后台服务器指标：只暴露进程与宿主机的聚合读数，不含路径、环境变量或连接明细。 */
+export const adminServerStatusSchema = z.strictObject({
+  startedAt: timestampSchema,
+  uptimeSeconds: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  nodeVersion: z.string().min(1).max(32),
+  pid: z.number().int().positive().max(4_194_304),
+  storage: z.enum(['memory', 'pglite', 'database']),
+  cpu: z.strictObject({
+    cores: z.number().int().positive().max(4096),
+    load1: z.number().nonnegative(),
+    load5: z.number().nonnegative(),
+    load15: z.number().nonnegative(),
+    processUserMs: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+    processSystemMs: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+    /** 进程自启动以来的平均占用，多核机器上可超过 100%。 */
+    averagePercent: z.number().nonnegative(),
+  }),
+  memory: z.strictObject({
+    processRssBytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+    heapUsedBytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+    heapTotalBytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+    externalBytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+    systemTotalBytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+    systemFreeBytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  }),
+  /** 服务工作目录所在文件系统；读取失败时为 null。 */
+  disk: z.strictObject({
+    totalBytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+    freeBytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+    availableBytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  }).nullable(),
+  network: z.strictObject({
+    interfaces: z.array(z.strictObject({
+      name: z.string().min(1).max(64),
+      internal: z.boolean(),
+      /** 操作系统报告的接口启用状态；无法读取时为 null。 */
+      up: z.boolean().nullable(),
+      mac: z.string().max(32).nullable(),
+      addresses: z.array(z.strictObject({
+        family: z.enum(['IPv4', 'IPv6']),
+        address: z.string().min(1).max(64),
+        cidr: z.string().max(96).nullable(),
+      })).max(16),
+      /** 接口累计流量与错误计数；仅 Linux 可读，其余平台为 null。 */
+      receivedBytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
+      sentBytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
+      receiveErrors: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
+      transmitErrors: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
+    })).max(32),
+  }),
+});
+
+export const adminServerStatusResponseSchema = z.strictObject({
+  status: adminServerStatusSchema,
+});
+
 export type AdminAccountDto = z.infer<typeof adminAccountSchema>;
 export type AdminAccountListRequest = z.infer<typeof adminAccountListRequestSchema>;
 export type AdminAccountListResponse = z.infer<typeof adminAccountListResponseSchema>;
@@ -171,6 +227,8 @@ export type UpdateAccountStatusRequest = z.infer<typeof updateAccountStatusReque
 export type UpdateAccountEmailRequest = z.infer<typeof updateAccountEmailRequestSchema>;
 export type ResetAccountPasswordRequest = z.infer<typeof resetAccountPasswordRequestSchema>;
 export type AdminRoomDto = z.infer<typeof adminRoomSchema>;
+export type AdminServerStatusDto = z.infer<typeof adminServerStatusSchema>;
+export type AdminServerStatusResponse = z.infer<typeof adminServerStatusResponseSchema>;
 export type AdminRoomListRequest = z.infer<typeof adminRoomListRequestSchema>;
 export type AdminRoomListResponse = z.infer<typeof adminRoomListResponseSchema>;
 export type AdminAiPresetDto = z.infer<typeof adminAiPresetSchema>;

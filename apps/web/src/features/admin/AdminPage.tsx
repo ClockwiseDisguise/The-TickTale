@@ -12,10 +12,16 @@ import { PlayerProfileModal } from '../account/PlayerProfileModal';
 import { closeRoom, listAccounts, listRooms, resetAccountPassword, updateAccountEmail, updateAccountStatus } from './remoteTransport';
 import { InvitationCodes } from './InvitationCodes';
 import { AiPresets } from './AiPresets';
+import { ServerStatus } from './ServerStatus';
 import './admin.css';
 
 const PAGE_SIZE = 20;
 const roomStatus: Record<AdminRoomDto['status'], string> = { lobby: '准备中', playing: '进行中', finished: '已结束', closed: '已关闭' };
+const ADMIN_TABS = ['accounts', 'rooms', 'invitations', 'aiPresets', 'status'] as const;
+type AdminTab = typeof ADMIN_TABS[number];
+const ADMIN_TAB_LABELS: Record<AdminTab, string> = {
+  accounts: '账号管理', rooms: '房间管理', invitations: '邀请注册', aiPresets: 'AI 预设', status: '服务器状态',
+};
 type Action =
   | { kind: 'account'; account: AdminAccountDto }
   | { kind: 'room'; room: AdminRoomDto }
@@ -29,7 +35,7 @@ export function AdminPage({ profile, onHome }: { profile: UserProfile; onHome():
   return <AdminWorkspace key={profile.id} profile={profile} onHome={onHome} />;
 }
 function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): void }) {
-  const [tab, setTab] = useState<'accounts' | 'rooms' | 'invitations' | 'aiPresets'>('accounts');
+  const [tab, setTab] = useState<AdminTab>('accounts');
   const panel = useRef<HTMLElement>(null);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
@@ -63,7 +69,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     return () => { active = false; };
   }, [tab, query, status, offset, revision]);
   function confirm(next: Action) { setActionError(''); setFieldError(''); setConfirmError(''); setAction(next); }
-  function changeTab(next: typeof tab) {
+  function changeTab(next: AdminTab) {
     if (next !== tab) preservePanelViewport(panel.current);
     setTab(next); setStatus(''); setOffset(0); setNotice('');
   }
@@ -109,10 +115,10 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   const busyText = action?.kind === 'email' ? '正在保存…' : action?.kind === 'password' ? '正在重置…' : '正在处理…';
   return <main className="account-main admin-page">
     <button className="back-link" type="button" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>
-    <div className="profile-heading"><div><h1>后台管理</h1><p className="muted">管理账号、房间、注册邀请与 AI 服务。</p></div><span className="admin-identity"><Shield size={16} />{profile.displayName}</span></div>
-    <MotionTabs className="profile-tabs" activeKey={tab} label="后台管理模块">{(['accounts', 'rooms', 'invitations', 'aiPresets'] as const).map(id => <button key={id} type="button" id={`admin-tab-${id}`} role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => changeTab(id)}>{id === 'accounts' ? '账号管理' : id === 'rooms' ? '房间管理' : id === 'invitations' ? '邀请注册' : 'AI 预设'}</button>)}</MotionTabs>
+    <div className="profile-heading"><div><h1>后台管理</h1><p className="muted">管理账号、房间、注册邀请、AI 服务与服务器状态。</p></div><span className="admin-identity"><Shield size={16} />{profile.displayName}</span></div>
+    <MotionTabs className="profile-tabs" activeKey={tab} label="后台管理模块">{ADMIN_TABS.map(id => <button key={id} type="button" id={`admin-tab-${id}`} role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => changeTab(id)}>{ADMIN_TAB_LABELS[id]}</button>)}</MotionTabs>
     <section ref={panel} className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`}>
-      {tab === 'invitations' ? <InvitationCodes /> : tab === 'aiPresets' ? <AiPresets /> : <>
+      {tab === 'invitations' ? <InvitationCodes /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'status' ? <ServerStatus /> : <>
       <form className="admin-filters" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setOffset(0); setRevision(value => value + 1); }}>
         {tab === 'accounts' && <Field label="搜索账号"><div className="admin-search"><input type="search" maxLength={64} placeholder="用户名、昵称或邮箱" value={search} onChange={event => setSearch(event.target.value)} /><button type="submit" className="button button--secondary" aria-label="搜索账号"><Search size={17} /></button></div></Field>}
         <Field label="状态筛选"><select value={status} onChange={event => { setStatus(event.target.value); setOffset(0); }}><option value="">全部状态</option>{tab === 'accounts' ? <><option value="active">正常</option><option value="disabled">已停用</option></> : Object.entries(roomStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>

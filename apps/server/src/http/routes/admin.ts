@@ -6,6 +6,7 @@ import type { RoomAdministration } from '@ticktale/room';
 import {
   adminAccountListRequestSchema, adminAccountListResponseSchema, adminAccountResponseSchema,
   adminAiPresetListResponseSchema, adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
+  adminServerStatusResponseSchema,
   aiPresetResponseSchema,
   createAiPresetRequestSchema, createInvitationCodeRequestSchema, deleteAiPresetResponseSchema,
   invitationCodeListRequestSchema, invitationCodeListResponseSchema,
@@ -24,8 +25,10 @@ import { guardRateLimitKey, parseBody, pathIdentifier, requireAdmin, sendJson } 
 import type { RouteRequest, SessionAuthDeps } from '../context.js';
 import { HttpError } from '../errors.js';
 import type { RateLimiter } from '../rate-limit.js';
+import { readServerStatus } from '../server-status.js';
 
 export interface AdminHttpDeps extends SessionAuthDeps {
+  readonly storage: 'memory' | 'pglite' | 'database';
   readonly accounts: AccountService;
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
@@ -52,6 +55,13 @@ export async function handleAdminRoutes(
   limiter: RateLimiter,
 ): Promise<boolean> {
   if (!path.startsWith('/api/admin/')) return false;
+
+  if (method === 'GET' && path === '/api/admin/status') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    sendJson(res, 200, adminServerStatusResponseSchema.parse({ status: readServerStatus(deps.storage) }));
+    return true;
+  }
 
   if (method === 'GET' && path === '/api/admin/accounts') {
     const actor = await requireAdmin(req, deps);

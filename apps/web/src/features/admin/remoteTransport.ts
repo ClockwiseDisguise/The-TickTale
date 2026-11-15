@@ -1,10 +1,11 @@
-import { adminAccountListResponseSchema, adminAccountResponseSchema, adminAiPresetListResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema, aiPresetResponseSchema, deleteAiPresetResponseSchema, invitationCodeListResponseSchema, invitationCodeResponseSchema } from '@ticktale/protocol';
+import { adminAccountListResponseSchema, adminAccountResponseSchema, adminAiPresetListResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema, adminServerStatusResponseSchema, aiPresetResponseSchema, deleteAiPresetResponseSchema, invitationCodeListResponseSchema, invitationCodeResponseSchema } from '@ticktale/protocol';
 import type { AdminAccountListRequest, AdminRoomListRequest, InvitationCodeListRequest, CreateAiPresetRequest, CreateInvitationCodeRequest, UpdateAiPresetRequest } from '@ticktale/protocol';
 import { http } from '../../shared/network';
 
 function query(input: AdminAccountListRequest | AdminRoomListRequest | InvitationCodeListRequest) {
   return new URLSearchParams(Object.entries(input).filter(([, value]) => value !== undefined && value !== '').map(([key, value]) => [key, String(value)])).toString();
 }
+export const getServerStatus = async () => adminServerStatusResponseSchema.parse(await http('/admin/status')).status;
 export const listAccounts = async (input: AdminAccountListRequest) => adminAccountListResponseSchema.parse(await http(`/admin/accounts?${query(input)}`));
 export const listRooms = async (input: AdminRoomListRequest) => adminRoomListResponseSchema.parse(await http(`/admin/rooms?${query(input)}`));
 export const updateAccountStatus = async (id: string, status: 'active' | 'disabled') => adminAccountResponseSchema.parse(await http(`/admin/accounts/${encodeURIComponent(id)}/status`, { status }, 'PATCH'));

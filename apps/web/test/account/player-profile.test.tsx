@@ -26,7 +26,7 @@ it('opens the friends page from the room roster to invite players', () => {
   render(<RoomMembersPanel snapshot={playerSnapshot()} canArrange={false} canKick={false} canDisband={false}
     canLeave={false} busy={false} onArrange={() => {}} onUnseat={() => {}} onKick={() => {}}
     onDisband={() => {}} onLeaveRoom={() => {}} onViewProfile={() => {}} onInvite={invite} />);
-  fireEvent.click(screen.getByRole('button', { name: '邀请好友入房' }));
+  fireEvent.click(screen.getByRole('button', { name: '邀请好友' }));
   expect(invite).toHaveBeenCalledTimes(1);
 });
 
