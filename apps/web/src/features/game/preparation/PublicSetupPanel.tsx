@@ -4,14 +4,17 @@ import { SCRIPTS } from '../../../shared/roles/catalog';
 import { Field } from '../../../shared/ui/Field';
 import type { RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
+import { DeliveryDelayField } from './DeliveryDelayField';
 
 export function PublicSetupPanel({ snapshot, send }: { snapshot: RoomSnapshot; send: SendCommand }) {
   const [seatCount, setSeatCount] = useState(snapshot.seats.length);
+  const [delayDirty, setDelayDirty] = useState(false);
   const disabled = snapshot.network.connection !== 'connected' || snapshot.network.busy;
   const failed = snapshot.storytellerControl?.status === 'failed';
   return <div className="game-panel-body"><section className="game-stack" aria-label="AI 主持与公开设置">
     <h2>AI 说书人{failed ? ' · 主持暂停' : ''}</h2>
     {failed && <p role="status">模型处理失败，原行动仍保留。{snapshot.isRoomHost && <button className="button button--secondary" disabled={disabled} onClick={() => send({ type: 'retryStoryteller' })}>重试 AI 主持</button>}</p>}
+    <p>裁决结果随机延迟 {snapshot.deliveryDelay.minSeconds}–{snapshot.deliveryDelay.maxSeconds} 秒</p>
     {snapshot.isRoomHost && snapshot.phase === 'setup' && !snapshot.rolesDealt && <>
       <Field label="剧本"><select aria-label="公开剧本" value={snapshot.scriptId} disabled={disabled} onChange={event => send({ type: 'script', id: event.target.value })}>
         <option value="">请选择剧本</option>
@@ -24,7 +27,8 @@ export function PublicSetupPanel({ snapshot, send }: { snapshot: RoomSnapshot; s
         if (value !== snapshot.times[field.key]) send({ type: 'time', key: field.key, value });
       }} disabled={disabled} /></Field>)}
       <p>已入座 {snapshot.seats.filter(seat => seat.playerId).length}/{snapshot.seats.length}。开始后随机分发角色。</p>
-      <button className="button button--primary" disabled={disabled || !snapshot.canStartGame} onClick={() => send({ type: 'distribute' })}>开始对局</button>
+      <DeliveryDelayField value={snapshot.deliveryDelay} disabled={disabled} send={send} onDirty={setDelayDirty} />
+      <button className="button button--primary" disabled={disabled || delayDirty || !snapshot.canStartGame} onClick={() => send({ type: 'distribute' })}>开始对局</button>
     </>}
   </section></div>;
 }

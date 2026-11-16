@@ -15,6 +15,8 @@ interface Action extends Omit<RoleActionSummary, 'state' | 'targets' | 'roleTarg
   perceivedRole: string; visible: boolean; decisionIds: string[];
   order: number;
   identityRevision: number;
+  playerId?: string;
+  playerState?: RoleActionSummary['state'];
 }
 
 /** Session-local, observational ledger. Choices never assert effect success. */
@@ -23,6 +25,7 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
   const identityRevisions = new Map<number, number>();
   const pendingChoices: { action: Action; kind: 'player' | 'role' }[] = [];
   const journalActions = new Map<string, Action>();
+  const playerActionSeq = new Map<number, number>();
   let deliveredSeq = 0;
   let next = 0;
   function progress(event: NightProgress) {
@@ -46,7 +49,14 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
       actions.set(id, action);
     }
     if (!action.decisionIds.includes(decision.id)) action.decisionIds.push(decision.id);
-    if (decision.ownerSeat !== undefined) { action.visible = true; action.state = 'choosing'; }
+    if (decision.ownerSeat !== undefined) {
+      if (!action.playerId) {
+        const sequence = (playerActionSeq.get(seat) ?? 0) + 1;
+        playerActionSeq.set(seat, sequence);
+        action.playerId = `role-action:${seat}:${sequence}`;
+      }
+      action.visible = true; action.state = 'choosing'; action.playerState = 'choosing';
+    }
   }
   function answered(decision: PendingDecision, answer: unknown) {
     const action = [...actions.values()].find(action => action.decisionIds.includes(decision.id));
@@ -61,6 +71,7 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
         pendingChoices.push({ action, kind: 'role' });
       }
       action.state = 'submitted';
+      action.playerState = 'submitted';
     } else {
       const question = decision.question as { form?: { type?: string } };
       if (question.form && ['confirmation', 'information', 'pairInformation', 'recognition', 'bluffs'].includes(question.form.type ?? '')) {
@@ -84,20 +95,25 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
       if (event.type === 'choice.made' && entry.actionId) journalActions.set(`${entry.actionId}:${event.chooserSeat}`, action);
     } else if (event.type === 'information.received' && event.channel === 'ability' && entry.actionId) {
       const action = journalActions.get(`${entry.actionId}:${event.recipientSeat}`);
-      if (action && action.state === 'submitted' && action.roleId === event.displayRole
+      if (action && action.playerState === 'submitted' && action.roleId === event.displayRole
         && action.night === entry.day + 1 && entry.audience.seat === action.actorSeat
-        && action.identityRevision === (identityRevisions.get(action.actorSeat) ?? 0)) action.state = 'received';
+        && action.identityRevision === (identityRevisions.get(action.actorSeat) ?? 0)) {
+        action.state = 'received'; action.playerState = 'received';
+      }
     }
   }
   function complete(night: number) {
-    for (const action of actions.values()) if (action.night === night && !['skipped', 'queued'].includes(action.state)) action.state = 'completed';
+    for (const action of actions.values()) if (action.night === night) {
+      if (!['skipped', 'queued'].includes(action.state)) action.state = 'completed';
+      if (action.visible) action.playerState = 'completed';
+    }
   }
   function project(storyteller: boolean, seat: number | null): RoleActionSummary[] {
     return [...actions.values()].filter(action => storyteller || (action.actorSeat === seat && action.visible))
       .sort((a, b) => a.night - b.night || a.order - b.order)
-      .map(action => ({ id: action.id, night: action.night, actorSeat: action.actorSeat,
+      .map(action => ({ id: storyteller ? action.id : action.playerId!, night: action.night, actorSeat: action.actorSeat,
         roleId: storyteller ? action.roleId : action.perceivedRole,
-        state: !storyteller && action.state === 'skipped' ? 'completed' : action.state,
+        state: storyteller ? action.state : action.playerState!,
         targets: [...action.targets], roleTargets: [...action.roleTargets],
         ...(storyteller && action.results.length ? { results: structuredClone(action.results) } : {}),
       }));

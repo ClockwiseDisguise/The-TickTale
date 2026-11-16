@@ -33,6 +33,9 @@ async function fixture() {
   runtime.application.resolveSession = async () => player;
   const project = runtime.application.snapshot;
   const snapshot = vi.spyOn(runtime.application, 'snapshot');
+  let changeListener: ((roomId: string) => void) | undefined;
+  const subscribe = runtime.application.subscribe.bind(runtime.application);
+  runtime.application.subscribe = listener => { changeListener = listener; return subscribe(listener); };
   let chatListener: ((event: ChatEvent) => void) | undefined;
   const subscribeChatEvents = runtime.application.subscribeChatEvents.bind(runtime.application);
   runtime.application.subscribeChatEvents = listener => { chatListener = listener; return subscribeChatEvents(listener); };
@@ -52,8 +55,58 @@ async function fixture() {
   };
   const drain = async () => { const pong = once(socket, 'pong'); socket.ping(); await pong; };
   const emitChat = (event: ChatEvent) => chatListener?.(event);
-  return { ...runtime, host, player, roomId: room.id, snapshot, project, socket, messages, send, drain, emitChat };
+  const emitChange = () => changeListener?.(room.id);
+  return { ...runtime, host, player, roomId: room.id, snapshot, project, socket, messages, send, drain, emitChat, emitChange,
+    url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}/ws` };
 }
+
+it('suppresses unchanged private progress immediately after session.get and does not expose it through sequence gaps', async () => {
+  const { application, player, roomId, snapshot, project, messages, send, drain, emitChange } = await fixture();
+  let time = 0;
+  snapshot.mockImplementation(async (actor, id) => ({ ...await project(actor, id), serverTime: ++time }));
+  expect((await send(request('session.get', roomId))).ok).toBe(true);
+  messages.length = 0;
+  for (let index = 0; index < 3; index++) { emitChange(); await drain(); }
+  expect(messages.filter(message => message.kind === 'event')).toEqual([]);
+  await application.request(player, request('room.sit', roomId, { seat: 1 }));
+  await vi.waitFor(() => expect(messages.some(message => message.kind === 'event')).toBe(true));
+  expect(messages.filter(message => message.kind === 'event')).toEqual([
+    expect.objectContaining({ type: 'session.updated', sequence: 1 }),
+  ]);
+  emitChange(); await drain();
+  await application.request(player, request('room.stand', roomId));
+  await vi.waitFor(() => expect(messages.filter(message => message.kind === 'event')).toHaveLength(2));
+  expect(messages.filter(message => message.kind === 'event')[1]).toMatchObject({ sequence: 2 });
+});
+
+it('uses socket-local sequences so another connection cannot change the visible event count', async () => {
+  const { roomId, messages, send, url, application, player } = await fixture();
+  await send(request('session.get', roomId));
+  const second = new WebSocket(url);
+  cleanup.push(() => second.terminate());
+  const other: ServerMessage[] = [];
+  second.on('message', data => other.push(JSON.parse(data.toString()) as ServerMessage));
+  await once(second, 'open');
+  second.send(JSON.stringify(request('room.get', roomId)));
+  await vi.waitFor(() => expect(other.some(message => message.kind === 'event')).toBe(true));
+  await application.request(player, request('room.sit', roomId, { seat: 1 }));
+  await vi.waitFor(() => expect(messages.some(message => message.kind === 'event')).toBe(true));
+  expect(messages.filter(message => message.kind === 'event')[0]).toMatchObject({ type: 'session.updated', sequence: 1 });
+  expect(other.filter(message => message.kind === 'event')[0]).toMatchObject({ type: 'session.updated', sequence: 1 });
+});
+
+it('does not emit private-only progress while the first session.get response is still in flight', async () => {
+  const { roomId, snapshot, project, messages, send, drain, emitChange } = await fixture();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  snapshot.mockImplementationOnce(async (actor, id) => { const result = await project(actor, id); await gate; return result; });
+  const initial = send(request('session.get', roomId));
+  await vi.waitFor(() => expect(snapshot).toHaveBeenCalledTimes(1));
+  emitChange();
+  await vi.waitFor(() => expect(snapshot).toHaveBeenCalledTimes(2));
+  release(); await initial; await drain();
+  expect(messages.filter(message => message.kind === 'event')).toEqual([]);
+});
 
 it('rejects log pagination for non-members', async () => {
   const { application, host, roomId } = await fixture();

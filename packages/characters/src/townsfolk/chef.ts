@@ -22,7 +22,7 @@ async function learnEvilNeighborPairs(ctx: NightContext): Promise<void> {
   return ctx.action.run('information', async () => {
     const alignments: Alignment[] = [];
     for (const player of ctx.players) {
-      alignments.push((await ctx.registration.identity(player, 'alignment')).alignment);
+      alignments.push((await ctx.registration.identity(player, 'alignment', 'evilPairCount')).alignment);
     }
     await learnInformation(ctx, {
       type: 'evilNeighborPairs',

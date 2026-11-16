@@ -15,6 +15,7 @@ type Member = { readonly accountId: AccountId; readonly seat: number | null };
 export function createGrimoireAccess(deps: {
   state(): GameState; now(): number; duration(): number; changed(): void;
   pending(id: DecisionId): boolean;
+  waitForPublication?(id: DecisionId): Promise<void> | undefined;
   perceivedRole(seat: number): string | undefined;
   log(seat: number, event: 'authorized' | 'opened' | 'collapsed' | 'ended'): void;
 }) {
@@ -68,16 +69,27 @@ export function createGrimoireAccess(deps: {
     },
     approve(id: DecisionId, answer: unknown): boolean {
       validate(); if (!active || active.decisionId !== id) return false;
-      if (active.id) throw new RoomError('forbidden', '本次展示已经确认');
+      if (active.answer !== undefined) throw new RoomError('forbidden', '本次展示已经确认');
       let parsed: { players?: readonly GrimoireSeat[] };
       try { parsed = active.parse(answer) as typeof parsed; }
       catch { throw new RoomError('invalid-decision-answer', '请检查本次展示内容'); }
       active.answer = parsed; active.mode = active.form.editable ? 'prepared' : 'live';
       if (active.mode === 'prepared') active.prepared = structuredClone(parsed.players!);
-      active.id = globalThis.crypto.randomUUID(); active.deadline = deps.now() + deps.duration();
-      deps.log(active.seat, 'authorized'); deps.changed(); return true;
+      const accepted = active;
+      const release = () => {
+        validate();
+        if (active !== accepted || !deps.pending(id)) return;
+        active.id = globalThis.crypto.randomUUID();
+        active.deadline = deps.now() + deps.duration();
+        deps.log(active.seat, 'authorized');
+        deps.changed();
+      };
+      const publication = deps.waitForPublication?.(id);
+      if (publication) void publication.then(release, () => { if (active === accepted) end(); });
+      else release();
+      return true;
     },
-    approved(id: DecisionId) { validate(); return active?.decisionId === id && !!active.id; },
+    approved(id: DecisionId) { validate(); return active?.decisionId === id && active.answer !== undefined; },
     operation(operation: GrimoireOperation, id: string, viewer: GameViewer, account?: AccountId) {
       validate();
       if (!active?.id || active.id !== id) throw new RoomError('forbidden', '魔典授权已失效');

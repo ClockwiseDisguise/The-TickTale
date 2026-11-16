@@ -52,6 +52,24 @@ const playerChoice: StorytellerQuestion = {
 };
 
 describe('LLM storyteller provider', () => {
+  it('answers explicit fixed forms without credentials, context or HTTP at the package entry point', async () => {
+    const forbidden = () => { throw new Error('fixed answer performed an external read'); };
+    const metrics: unknown[] = [];
+    const provider = createLlmStoryteller({ loadCredentials: forbidden, context: forbidden, fetch: forbidden,
+      now: () => 10, onCall: metric => metrics.push(metric) });
+    const question: StorytellerQuestion = { type: 'freeform', prompt: 'confirm', form: { type: 'confirmation' },
+      schema: { parse: value => value } };
+    await expect(provider.decide(question)).resolves.toEqual({ confirmed: true });
+    expect(metrics).toEqual([{ route: 'fixed', questionType: 'freeform', outcome: 'success', attempts: 0,
+      requests: 0, inputChars: 0, durationMs: 0 }]);
+  });
+
+  it('honors cancellation before returning a fixed answer', async () => {
+    const provider = createLlmStoryteller({ loadCredentials: async () => [], signal: { aborted: true } });
+    await expect(provider.decide({ type: 'freeform', prompt: 'confirm', form: { type: 'confirmation' },
+      schema: { parse: value => value } })).rejects.toMatchObject({ reason: 'cancelled', requests: 0 });
+  });
+
   it('sends the storyteller prompt and returns the parsed answer', async () => {
     const { fetch, calls } = recorder(completion('{"answer":"evil"}'));
     const provider = createLlmStoryteller({ loadCredentials: async () => credentials, fetch });
@@ -76,6 +94,38 @@ describe('LLM storyteller provider', () => {
     await expect(provider.decide(alignment)).resolves.toBe('evil');
     expect(calls[0]!.messages[1]!.content).toContain('"phase": "night"');
     expect(calls[0]!.thinking).toEqual({ type: 'disabled' });
+  });
+
+  it('captures per-question context before credential waits and reuses it after external mutation', async () => {
+    const context = { day: 1, publicFacts: ['before'] };
+    const calls: Call[] = [];
+    const provider = createLlmStoryteller({
+      loadCredentials: async () => { context.day = 9; context.publicFacts[0] = 'during credential wait'; return credentials; },
+      context: received => { expect(received).toBe(alignment); return context; },
+      fetch: async (_url, init) => {
+        calls.push(JSON.parse(init.body) as Call);
+        context.day = 99; context.publicFacts[0] = 'during request';
+        return completion(calls.length === 1 ? 'broken' : '{"answer":"good"}');
+      },
+    });
+    await expect(provider.decide(alignment)).resolves.toBe('good');
+    expect(calls[0]!.messages[1]!.content).toContain('"day": 1');
+    expect(calls[1]!.messages[1]!.content).toBe(calls[0]!.messages[1]!.content);
+  });
+
+  it('reports only sanitized numeric call metrics for repair success and credential failure', async () => {
+    const metrics: unknown[] = [];
+    const { fetch } = recorder(completion('broken'), completion('{"answer":"good"}'));
+    const provider = createLlmStoryteller({ loadCredentials: async () => credentials, fetch,
+      onCall: metric => { metrics.push(metric); }, now: () => 100 });
+    await provider.decide(alignment);
+    const empty = createLlmStoryteller({ loadCredentials: async () => [], onCall: metric => { metrics.push(metric); }, now: () => 100 });
+    await expect(empty.decide(alignment)).rejects.toMatchObject({ reason: 'no-credentials' });
+    expect(metrics).toEqual([
+      { route: 'model', questionType: 'chooseAlignment', outcome: 'success', attempts: 1, requests: 2, durationMs: 0, inputChars: expect.any(Number) },
+      { route: 'model', questionType: 'chooseAlignment', outcome: 'no-credentials', attempts: 0, requests: 0, durationMs: 0, inputChars: expect.any(Number) },
+    ]);
+    expect(JSON.stringify(metrics)).not.toContain('key-');
   });
 
   it('repairs an unparsable answer once before falling back', async () => {

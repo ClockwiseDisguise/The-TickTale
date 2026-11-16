@@ -46,7 +46,7 @@ export {
 export type { Malady, PlayerStatus, StatusState } from './domain/status.js';
 export { hasAnyMalady, hasMalady, statusOf } from './domain/status.js';
 export type { PlayerRef } from './domain/player-ref.js';
-export type { IdentityReading, RegisteredIdentity, RegistrationContext, RegistrationOption, CandidateFilter } from './registration/registration-context.js';
+export type { IdentityReading, RegisteredIdentity, RegistrationContext, RegistrationOption, CandidateFilter, RegistrationPurpose, RegistrationQuery } from './registration/registration-context.js';
 export { createIdentityRegistrationResolver, IdentityRegistrationError } from './registration/identity-registration.js';
 export type { IdentityRegistrationResolver, IdentityRegistrationResolverDeps } from './registration/identity-registration.js';
 
@@ -333,5 +333,6 @@ export type {
   GameEngineDeps,
 } from './engine/game-engine.js';
 export type { GrimoireForm, GrimoireSeat } from './storyteller/decision-point.js';
+export type { PendingStorytellerInformation, StorytellerContextSnapshot } from './storyteller/context-snapshot.js';
 
 export * from './journal/index.js';

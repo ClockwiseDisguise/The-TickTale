@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { readServerConfig } from '../src/config/env.js';
 
 describe('server configuration', () => {
+  it('ignores retired process-wide delivery settings', () => {
+    const env = { TICKTALE_AI_DELIVERY_FIRST_WINDOW_MS: '7000', TICKTALE_AI_DELIVERY_INTERVAL_MS: '1500',
+      TICKTALE_AI_DELIVERY_MIN_DELAY_MS: '10000', TICKTALE_AI_DELIVERY_MAX_DELAY_MS: '30000' };
+    expect(readServerConfig(env)).toEqual(readServerConfig({}));
+    expect(readServerConfig({ ...env, TICKTALE_AI_DELIVERY_INTERVAL_MS: undefined,
+      TICKTALE_AI_DELIVERY_MAX_DELAY_MS: '9999' })).toEqual(readServerConfig({}));
+  });
   it('defaults to persistent local storage and disabled registration', () => {
     expect(readServerConfig({})).toEqual({
       storage: 'pglite',

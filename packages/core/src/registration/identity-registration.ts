@@ -4,7 +4,7 @@ import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import { statusOf } from '../domain/status.js';
-import type { IdentityReading, RegisteredIdentity } from './registration-context.js';
+import type { IdentityReading, RegisteredIdentity, RegistrationQuery } from './registration-context.js';
 import type { IdentityRegistrationResponder } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
@@ -35,6 +35,7 @@ export type IdentityRegistrationResolver = (
   target: PlayerRef,
   reading: IdentityReading,
   askerSeat?: number | null,
+  query?: RegistrationQuery,
 ) => Promise<RegisteredIdentity>;
 
 export function createIdentityRegistrationResolver(
@@ -43,7 +44,9 @@ export function createIdentityRegistrationResolver(
 ): IdentityRegistrationResolver {
   const answers = new Map<string, Promise<RegisteredIdentity>>();
 
-  return async (target, reading, askerSeat = null) => {
+  return async (target, reading, askerSeat = null, query) => {
+    // Capture the originating action before awaiting a responder or follow-up.
+    const actionId = query?.actionId ?? deps.getActionId?.();
     const player = findOccupied(state, target);
     const truth = truthOf(player, deps.registry);
 
@@ -62,15 +65,14 @@ export function createIdentityRegistrationResolver(
         statusOf(present),
       ]),
     ]);
-    const key = `${askerSeat ?? 'host'}:${player.seat}:${reading}:${authority}`;
+    const key = JSON.stringify([askerSeat, player.seat, reading, actionId, query, authority]);
     const cached = answers.get(key);
     if (cached) {
       return cached;
     }
 
-    const pending = askResponder(player, truth, respond, reading, askerSeat, deps).then(answer => {
-      const actionId = deps.getActionId?.();
-      recordGameEvent(state,{...(actionId ? {actionId} : {}),audience:{kind:'truth'},event:{type:'registration.resolved',seat:player.seat,askerSeat,reading,before:{role:truth.role,team:truth.team,alignment:truth.alignment},after:{role:answer.role,team:answer.team,alignment:answer.alignment}}});
+    const pending = askResponder(player, truth, respond, reading, askerSeat, deps, query).then(answer => {
+      recordGameEvent(state,{...(actionId ? {actionId} : {}),audience:{kind:'truth'},event:{type:'registration.resolved',seat:player.seat,askerSeat,reading,...(query ? {query} : {}),before:{role:truth.role,team:truth.team,alignment:truth.alignment},after:{role:answer.role,team:answer.team,alignment:answer.alignment}}});
       return answer;
     }).catch(
       (error: unknown) => {
@@ -90,9 +92,10 @@ async function askResponder(
   reading: IdentityReading,
   askerSeat: number | null,
   deps: IdentityRegistrationResolverDeps,
+  query?: RegistrationQuery,
 ): Promise<RegisteredIdentity> {
   const context = await deps.buildContext(player);
-  const answer = await respond(context, { askerSeat, reading, truth });
+  const answer = await respond(context, { askerSeat, reading, truth, ...(query ? {query} : {}) });
   return validateAnswer(player, answer, deps.registry);
 }
 

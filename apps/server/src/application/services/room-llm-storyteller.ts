@@ -1,21 +1,31 @@
-import type { AccountId, GameView } from '@ticktale/core';
-import { createLlmStoryteller } from '@ticktale/llm';
+import type { AccountId, Storyteller, StorytellerQuestion } from '@ticktale/core';
+import { buildStorytellerContext, createLlmStoryteller,
+  type LlmStorytellerOptions, type StorytellerPromptContext } from '@ticktale/llm';
+import type { StorytellerContextSnapshot } from '@ticktale/room';
 import type { AccountServices } from '../../composition/services.js';
 
-export function createRoomLlmStoryteller(services: AccountServices, ownerId: AccountId, getView?: () => GameView | null) {
+export interface RoomLlmStorytellerOptions extends Pick<LlmStorytellerOptions, 'fetch' | 'onCall' | 'now'> {
+  readonly services: AccountServices;
+  readonly ownerId: AccountId;
+  readonly getSnapshot: (question: StorytellerQuestion) => StorytellerContextSnapshot | undefined;
+}
+
+export function createRoomLlmStoryteller(options: RoomLlmStorytellerOptions): Storyteller {
+  // A failed retry of the same open question must keep its original evidence.
+  const contexts = new WeakMap<StorytellerQuestion, StorytellerPromptContext>();
   return createLlmStoryteller({
-    loadCredentials: () => services.aiSettings.credentials(ownerId),
-    context: () => {
-      const view = getView?.();
-      if (view?.kind !== 'storyteller') return;
-      return {
-        phase: view.phase, day: view.dayNumber, night: view.dayNumber + 1,
-        players: view.players.map(player => ({
-          seat: player.seat, role: player.role, alignment: player.alignment, alive: player.alive,
-          drunk: player.status.drunk, poisoned: player.status.poisoned, perceivedRole: null,
-          deadVoteAvailable: player.votes === 'unlimited' || player.votes > 0,
-        })),
-      };
+    fetch: options.fetch,
+    onCall: options.onCall,
+    now: options.now,
+    loadCredentials: () => options.services.aiSettings.credentials(options.ownerId),
+    context: question => {
+      const existing = contexts.get(question);
+      if (existing) return existing;
+      const snapshot = options.getSnapshot(question);
+      if (!snapshot) throw new Error('主持工作快照不可用');
+      const context = structuredClone(buildStorytellerContext(snapshot, question));
+      contexts.set(question, context);
+      return context;
     },
   });
 }

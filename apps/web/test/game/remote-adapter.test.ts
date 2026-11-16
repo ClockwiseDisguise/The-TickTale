@@ -62,6 +62,21 @@ it('lets the host choose AI hosting and start as a player without submitting a r
 });
 function action(adapter: ReturnType<typeof start>) { const snapshot=adapter.getSnapshot(); return isStoryteller(snapshot)?snapshot.queue.find(item=>item.status==='active')!:snapshot.myAction!; }
 
+it('persists delivery delay through the public command and retains it outside private preparation', async () => {
+  const adapter = start();
+  const data = live();
+  data.game = null;
+  data.room.status = 'lobby';
+  transport.receive(data);
+  await adapter.dispatch({ type: 'deliveryDelay', minSeconds: 10, maxSeconds: 30 });
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.setDeliveryDelay',
+    payload: { roomId: room.id, minSeconds: 10, maxSeconds: 30 } });
+  transport.receive({ ...data, setup: { ...data.setup, deliveryDelay: { minSeconds: 10, maxSeconds: 30 } } });
+  expect(adapter.getSnapshot().deliveryDelay).toEqual({ minSeconds: 10, maxSeconds: 30 });
+  expect(() => adapter.dispatch({ type: 'deliveryDelay', minSeconds: 30, maxSeconds: 10 })).toThrow('随机延迟');
+  adapter.dispose?.();
+});
+
 it('retries a failed AI host with one dedicated request while keeping its owner a player', async () => {
   const adapter = start();
   const data = live([], true);

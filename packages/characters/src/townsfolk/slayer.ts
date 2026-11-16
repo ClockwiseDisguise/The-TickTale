@@ -38,7 +38,7 @@ async function shootOnClaim(ctx: PluginContext, event: PublicClaimEvent): Promis
       });
       return;
     }
-    const target = await ctx.registration.identity(guess.target, 'role');
+    const target = await ctx.registration.identity(guess.target, 'role', 'slayerShot');
     if (target.team === 'demon') {
       const result = await ctx.kill(guess.target);
       ctx.action.resolve({

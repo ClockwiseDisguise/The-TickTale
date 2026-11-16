@@ -40,12 +40,12 @@ export async function learnTwoPlayersOneRole(ctx: NightContext, options: LearnTw
     // 洗衣妇因此可以展示自己；图书管理员 / 调查员本人是镇民，不会成为角色持有者，
     // 但仍可能作为两名玩家之一被展示。
     const targets = await ctx.registration.candidates({
-      team: options.team
+      team: options.team, purpose: 'firstNightInformation'
     });
     const players = await ctx.registration.candidates({});
     const registered = new Map<number, RoleId>();
     for (const target of targets)
-      registered.set(target.seat, (await ctx.registration.identity(target, 'role')).role);
+      registered.set(target.seat, (await ctx.registration.identity(target, 'role', 'firstNightInformation')).role);
     const pairs: PairInformationForm['pairs'][number][] = [];
     for (let first = 0; first < players.length; first++) {
       for (let second = first + 1; second < players.length; second++) {

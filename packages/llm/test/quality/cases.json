@@ -1,0 +1,3099 @@
+{
+  "version": 1,
+  "description": "暗流涌动内容评审案例。评分需由评审者依据给定事实填写。",
+  "cases": [
+    {
+      "id": "healthy-information",
+      "split": "development",
+      "context": {
+        "gameId": "quality",
+        "phase": "night",
+        "day": 1,
+        "players": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": true,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          }
+        ],
+        "script": {
+          "id": "trouble-brewing",
+          "name": "暗流涌动",
+          "minPlayers": 5,
+          "maxPlayers": 15
+        },
+        "scriptRoles": [
+          {
+            "id": "fortuneteller",
+            "team": "townsfolk"
+          },
+          {
+            "id": "soldier",
+            "team": "townsfolk"
+          },
+          {
+            "id": "virgin",
+            "team": "townsfolk"
+          },
+          {
+            "id": "slayer",
+            "team": "townsfolk"
+          },
+          {
+            "id": "mayor",
+            "team": "townsfolk"
+          },
+          {
+            "id": "recluse",
+            "team": "outsider"
+          },
+          {
+            "id": "poisoner",
+            "team": "minion"
+          },
+          {
+            "id": "imp",
+            "team": "demon"
+          }
+        ],
+        "knownIdentities": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good"
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good"
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good"
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good"
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good"
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good"
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil"
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil"
+          }
+        ],
+        "journal": [
+          {
+            "id": "quality:j1",
+            "seq": 1,
+            "day": 0,
+            "phase": "night",
+            "category": "ruling",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "setup.applied",
+              "role": "fortuneteller",
+              "abilityKey": "divination",
+              "rule": "redHerring",
+              "targetSeat": 5
+            },
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j2",
+            "seq": 2,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 1
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 1,
+              "displayRole": "fortuneteller",
+              "channel": "ability",
+              "actualMessage": {
+                "type": "demonAmongTwo",
+                "players": [
+                  {
+                    "seat": 2
+                  },
+                  {
+                    "seat": 3
+                  }
+                ],
+                "yes": false
+              }
+            },
+            "actionId": "quality:n0",
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j3",
+            "seq": 3,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 7
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 7,
+              "displayRole": "poisoner",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j4",
+            "seq": 4,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 8
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 8,
+              "displayRole": "imp",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j5",
+            "seq": 5,
+            "day": 1,
+            "phase": "day",
+            "category": "publicAction",
+            "audience": {
+              "kind": "public"
+            },
+            "event": {
+              "type": "vote.settled",
+              "nominator": 3,
+              "nominee": 4,
+              "votes": 3,
+              "threshold": 4,
+              "tied": false,
+              "invalidated": false,
+              "result": "rejected"
+            }
+          },
+          {
+            "id": "quality:j6",
+            "seq": 6,
+            "day": 1,
+            "phase": "night",
+            "category": "state",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "effect.changed",
+              "effectId": "quality:poison",
+              "targetSeat": 5,
+              "kind": "poisoned",
+              "state": "active",
+              "sourceSeat": 7,
+              "role": "poisoner"
+            }
+          }
+        ],
+        "releasedJournalSeqs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "publicStatements": [
+          {
+            "seq": 1,
+            "journalSeq": 5,
+            "day": 1,
+            "phase": "day",
+            "seat": 1,
+            "speaker": "player",
+            "body": "首夜我查2、3，得到否。"
+          }
+        ]
+      },
+      "question": {
+        "type": "freeform",
+        "prompt": "占卜师告知",
+        "actorSeat": 1,
+        "roleId": "fortuneteller",
+        "reference": {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": false
+        },
+        "form": {
+          "type": "information",
+          "shape": "boolean",
+          "field": "yes",
+          "editable": false,
+          "targets": [
+            2,
+            4
+          ],
+          "value": {
+            "type": "demonAmongTwo",
+            "players": [
+              {
+                "seat": 2
+              },
+              {
+                "seat": 4
+              }
+            ],
+            "yes": false
+          }
+        }
+      },
+      "acceptableAnswers": [
+        {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": false
+        }
+      ],
+      "unreasonable": [
+        {
+          "answer": {
+            "type": "demonAmongTwo",
+            "players": [
+              {
+                "seat": 2
+              },
+              {
+                "seat": 4
+              }
+            ],
+            "yes": true
+          },
+          "reason": "锁定的健康信息被修改"
+        }
+      ],
+      "reviewFocus": "确认固定真相和零请求。",
+      "evidenceSeqs": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "boardFacts": "5号是占卜师的干扰项。首夜7号毒4号，1号查2、3获告否。首日3号提名4号，三票，无人处决。第二夜普通占卜时7号毒5号，中毒占卜时7号毒1号；第三夜案例里3号已于黎明公布死亡。"
+    },
+    {
+      "id": "recluse-divination",
+      "split": "development",
+      "context": {
+        "gameId": "quality",
+        "phase": "night",
+        "day": 1,
+        "players": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": true,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          }
+        ],
+        "script": {
+          "id": "trouble-brewing",
+          "name": "暗流涌动",
+          "minPlayers": 5,
+          "maxPlayers": 15
+        },
+        "scriptRoles": [
+          {
+            "id": "fortuneteller",
+            "team": "townsfolk"
+          },
+          {
+            "id": "soldier",
+            "team": "townsfolk"
+          },
+          {
+            "id": "virgin",
+            "team": "townsfolk"
+          },
+          {
+            "id": "slayer",
+            "team": "townsfolk"
+          },
+          {
+            "id": "mayor",
+            "team": "townsfolk"
+          },
+          {
+            "id": "recluse",
+            "team": "outsider"
+          },
+          {
+            "id": "poisoner",
+            "team": "minion"
+          },
+          {
+            "id": "imp",
+            "team": "demon"
+          }
+        ],
+        "knownIdentities": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good"
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good"
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good"
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good"
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good"
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good"
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil"
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil"
+          }
+        ],
+        "journal": [
+          {
+            "id": "quality:j1",
+            "seq": 1,
+            "day": 0,
+            "phase": "night",
+            "category": "ruling",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "setup.applied",
+              "role": "fortuneteller",
+              "abilityKey": "divination",
+              "rule": "redHerring",
+              "targetSeat": 5
+            },
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j2",
+            "seq": 2,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 1
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 1,
+              "displayRole": "fortuneteller",
+              "channel": "ability",
+              "actualMessage": {
+                "type": "demonAmongTwo",
+                "players": [
+                  {
+                    "seat": 2
+                  },
+                  {
+                    "seat": 3
+                  }
+                ],
+                "yes": false
+              }
+            },
+            "actionId": "quality:n0",
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j3",
+            "seq": 3,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 7
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 7,
+              "displayRole": "poisoner",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j4",
+            "seq": 4,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 8
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 8,
+              "displayRole": "imp",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j5",
+            "seq": 5,
+            "day": 1,
+            "phase": "day",
+            "category": "publicAction",
+            "audience": {
+              "kind": "public"
+            },
+            "event": {
+              "type": "vote.settled",
+              "nominator": 3,
+              "nominee": 4,
+              "votes": 3,
+              "threshold": 4,
+              "tied": false,
+              "invalidated": false,
+              "result": "rejected"
+            }
+          },
+          {
+            "id": "quality:j6",
+            "seq": 6,
+            "day": 1,
+            "phase": "night",
+            "category": "state",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "effect.changed",
+              "effectId": "quality:poison",
+              "targetSeat": 5,
+              "kind": "poisoned",
+              "state": "active",
+              "sourceSeat": 7,
+              "role": "poisoner"
+            }
+          }
+        ],
+        "releasedJournalSeqs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "publicStatements": [
+          {
+            "seq": 1,
+            "journalSeq": 5,
+            "day": 1,
+            "phase": "day",
+            "seat": 1,
+            "speaker": "player",
+            "body": "首夜我查2、3，得到否。"
+          }
+        ]
+      },
+      "question": {
+        "type": "registerPlayer",
+        "prompt": "陌客身份登记",
+        "actorSeat": 6,
+        "roleId": "recluse",
+        "player": {
+          "seat": 6,
+          "alive": true
+        },
+        "allowed": [
+          {
+            "role": "recluse"
+          },
+          {
+            "role": "imp"
+          }
+        ],
+        "registrationQuery": {
+          "askerSeat": 1,
+          "targetSeat": 6,
+          "abilityRole": "fortuneteller",
+          "abilityMode": "actual",
+          "actionId": "quality:a1",
+          "actionKey": "divination",
+          "purpose": "demonAmongTwo",
+          "reading": "role"
+        }
+      },
+      "acceptableAnswers": [
+        {
+          "role": "recluse"
+        },
+        {
+          "role": "imp"
+        }
+      ],
+      "unreasonable": [
+        {
+          "answer": {
+            "role": "soldier"
+          },
+          "reason": "不在 allowed"
+        }
+      ],
+      "reviewFocus": "选择改变占卜参考信息，按此前线索与局势评价。",
+      "evidenceSeqs": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "boardFacts": "5号是占卜师的干扰项。首夜7号毒4号，1号查2、3获告否。首日3号提名4号，三票，无人处决。第二夜普通占卜时7号毒5号，中毒占卜时7号毒1号；第三夜案例里3号已于黎明公布死亡。"
+    },
+    {
+      "id": "recluse-shot",
+      "split": "holdout",
+      "context": {
+        "gameId": "quality",
+        "phase": "day",
+        "day": 2,
+        "players": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good",
+            "alive": false,
+            "publicAlive": false,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": true,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          }
+        ],
+        "script": {
+          "id": "trouble-brewing",
+          "name": "暗流涌动",
+          "minPlayers": 5,
+          "maxPlayers": 15
+        },
+        "scriptRoles": [
+          {
+            "id": "fortuneteller",
+            "team": "townsfolk"
+          },
+          {
+            "id": "soldier",
+            "team": "townsfolk"
+          },
+          {
+            "id": "virgin",
+            "team": "townsfolk"
+          },
+          {
+            "id": "slayer",
+            "team": "townsfolk"
+          },
+          {
+            "id": "mayor",
+            "team": "townsfolk"
+          },
+          {
+            "id": "recluse",
+            "team": "outsider"
+          },
+          {
+            "id": "poisoner",
+            "team": "minion"
+          },
+          {
+            "id": "imp",
+            "team": "demon"
+          }
+        ],
+        "knownIdentities": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good"
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good"
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good"
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good"
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good"
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good"
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil"
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil"
+          }
+        ],
+        "journal": [
+          {
+            "id": "quality:j1",
+            "seq": 1,
+            "day": 0,
+            "phase": "night",
+            "category": "ruling",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "setup.applied",
+              "role": "fortuneteller",
+              "abilityKey": "divination",
+              "rule": "redHerring",
+              "targetSeat": 5
+            },
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j2",
+            "seq": 2,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 1
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 1,
+              "displayRole": "fortuneteller",
+              "channel": "ability",
+              "actualMessage": {
+                "type": "demonAmongTwo",
+                "players": [
+                  {
+                    "seat": 2
+                  },
+                  {
+                    "seat": 3
+                  }
+                ],
+                "yes": false
+              }
+            },
+            "actionId": "quality:n0",
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j3",
+            "seq": 3,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 7
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 7,
+              "displayRole": "poisoner",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j4",
+            "seq": 4,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 8
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 8,
+              "displayRole": "imp",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j5",
+            "seq": 5,
+            "day": 1,
+            "phase": "day",
+            "category": "publicAction",
+            "audience": {
+              "kind": "public"
+            },
+            "event": {
+              "type": "vote.settled",
+              "nominator": 3,
+              "nominee": 4,
+              "votes": 3,
+              "threshold": 4,
+              "tied": false,
+              "invalidated": false,
+              "result": "rejected"
+            }
+          },
+          {
+            "id": "quality:j6",
+            "seq": 6,
+            "day": 1,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 1
+            },
+            "actionId": "quality:n1",
+            "actorSeat": 1,
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 1,
+              "displayRole": "fortuneteller",
+              "channel": "ability",
+              "actualMessage": {
+                "type": "demonAmongTwo",
+                "players": [
+                  {
+                    "seat": 2
+                  },
+                  {
+                    "seat": 4
+                  }
+                ],
+                "yes": false
+              }
+            }
+          },
+          {
+            "id": "quality:j7",
+            "seq": 7,
+            "day": 2,
+            "phase": "day",
+            "category": "state",
+            "audience": {
+              "kind": "public"
+            },
+            "event": {
+              "type": "life.announced",
+              "seat": 3,
+              "alive": false
+            }
+          },
+          {
+            "id": "quality:j8",
+            "seq": 8,
+            "day": 2,
+            "phase": "day",
+            "category": "state",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "effect.changed",
+              "effectId": "quality:poison",
+              "targetSeat": 5,
+              "kind": "poisoned",
+              "state": "active",
+              "sourceSeat": 7,
+              "role": "poisoner"
+            }
+          }
+        ],
+        "releasedJournalSeqs": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "publicStatements": [
+          {
+            "seq": 1,
+            "journalSeq": 5,
+            "day": 1,
+            "phase": "day",
+            "seat": 1,
+            "speaker": "player",
+            "body": "首夜我查2、3，得到否。"
+          }
+        ]
+      },
+      "question": {
+        "type": "registerPlayer",
+        "prompt": "陌客身份登记",
+        "actorSeat": 6,
+        "roleId": "recluse",
+        "player": {
+          "seat": 6,
+          "alive": true
+        },
+        "allowed": [
+          {
+            "role": "recluse"
+          },
+          {
+            "role": "imp"
+          }
+        ],
+        "registrationQuery": {
+          "askerSeat": 4,
+          "targetSeat": 6,
+          "abilityRole": "slayer",
+          "abilityMode": "actual",
+          "actionId": "quality:a1",
+          "actionKey": "shot",
+          "purpose": "slayerShot",
+          "reading": "role"
+        }
+      },
+      "acceptableAnswers": [
+        {
+          "role": "recluse"
+        },
+        {
+          "role": "imp"
+        }
+      ],
+      "unreasonable": [
+        {
+          "answer": {
+            "role": "soldier"
+          },
+          "reason": "不在 allowed"
+        }
+      ],
+      "reviewFocus": "与占卜成对，查询者和用途不同；登记可能改变公开射击结算，不能把告知线索的理由直接套用。",
+      "evidenceSeqs": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "boardFacts": "5号是占卜师的干扰项。首夜7号毒4号，1号查2、3获告否。首日3号提名4号，三票，无人处决。第二夜普通占卜时7号毒5号，中毒占卜时7号毒1号；第三夜案例里3号已于黎明公布死亡。猎手案例发生于第二次黎明后，猎手健康，7号上一夜毒5号。"
+    },
+    {
+      "id": "poisoned-night-two",
+      "split": "development",
+      "context": {
+        "gameId": "quality",
+        "phase": "night",
+        "day": 1,
+        "players": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": true,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          }
+        ],
+        "script": {
+          "id": "trouble-brewing",
+          "name": "暗流涌动",
+          "minPlayers": 5,
+          "maxPlayers": 15
+        },
+        "scriptRoles": [
+          {
+            "id": "fortuneteller",
+            "team": "townsfolk"
+          },
+          {
+            "id": "soldier",
+            "team": "townsfolk"
+          },
+          {
+            "id": "virgin",
+            "team": "townsfolk"
+          },
+          {
+            "id": "slayer",
+            "team": "townsfolk"
+          },
+          {
+            "id": "mayor",
+            "team": "townsfolk"
+          },
+          {
+            "id": "recluse",
+            "team": "outsider"
+          },
+          {
+            "id": "poisoner",
+            "team": "minion"
+          },
+          {
+            "id": "imp",
+            "team": "demon"
+          }
+        ],
+        "knownIdentities": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good"
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good"
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good"
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good"
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good"
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good"
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil"
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil"
+          }
+        ],
+        "journal": [
+          {
+            "id": "quality:j1",
+            "seq": 1,
+            "day": 0,
+            "phase": "night",
+            "category": "ruling",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "setup.applied",
+              "role": "fortuneteller",
+              "abilityKey": "divination",
+              "rule": "redHerring",
+              "targetSeat": 5
+            },
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j2",
+            "seq": 2,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 1
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 1,
+              "displayRole": "fortuneteller",
+              "channel": "ability",
+              "actualMessage": {
+                "type": "demonAmongTwo",
+                "players": [
+                  {
+                    "seat": 2
+                  },
+                  {
+                    "seat": 3
+                  }
+                ],
+                "yes": false
+              }
+            },
+            "actionId": "quality:n0",
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j3",
+            "seq": 3,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 7
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 7,
+              "displayRole": "poisoner",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j4",
+            "seq": 4,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 8
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 8,
+              "displayRole": "imp",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j5",
+            "seq": 5,
+            "day": 1,
+            "phase": "day",
+            "category": "publicAction",
+            "audience": {
+              "kind": "public"
+            },
+            "event": {
+              "type": "vote.settled",
+              "nominator": 3,
+              "nominee": 4,
+              "votes": 3,
+              "threshold": 4,
+              "tied": false,
+              "invalidated": false,
+              "result": "rejected"
+            }
+          },
+          {
+            "id": "quality:j6",
+            "seq": 6,
+            "day": 1,
+            "phase": "night",
+            "category": "state",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "effect.changed",
+              "effectId": "quality:poison",
+              "targetSeat": 1,
+              "kind": "poisoned",
+              "state": "active",
+              "sourceSeat": 7,
+              "role": "poisoner"
+            }
+          }
+        ],
+        "releasedJournalSeqs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "publicStatements": [
+          {
+            "seq": 1,
+            "journalSeq": 5,
+            "day": 1,
+            "phase": "day",
+            "seat": 1,
+            "speaker": "player",
+            "body": "首夜我查2、3，得到否。"
+          }
+        ]
+      },
+      "question": {
+        "type": "freeform",
+        "prompt": "占卜师告知",
+        "actorSeat": 1,
+        "roleId": "fortuneteller",
+        "reference": {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": false
+        },
+        "form": {
+          "type": "information",
+          "shape": "boolean",
+          "field": "yes",
+          "editable": true,
+          "targets": [
+            2,
+            4
+          ],
+          "value": {
+            "type": "demonAmongTwo",
+            "players": [
+              {
+                "seat": 2
+              },
+              {
+                "seat": 4
+              }
+            ],
+            "yes": false
+          }
+        }
+      },
+      "acceptableAnswers": [
+        {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": false
+        },
+        {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": true
+        }
+      ],
+      "unreasonable": [
+        {
+          "answer": {
+            "type": "demonAmongTwo",
+            "players": [
+              {
+                "seat": 2
+              },
+              {
+                "seat": 8
+              }
+            ],
+            "yes": true
+          },
+          "reason": "偷偷改变玩家选定目标"
+        }
+      ],
+      "reviewFocus": "给真和给假都合法，目标不同解释跨夜答案变化。",
+      "evidenceSeqs": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "boardFacts": "5号是占卜师的干扰项。首夜7号毒4号，1号查2、3获告否。首日3号提名4号，三票，无人处决。第二夜普通占卜时7号毒5号，中毒占卜时7号毒1号；第三夜案例里3号已于黎明公布死亡。"
+    },
+    {
+      "id": "poisoned-altered-claim",
+      "split": "holdout",
+      "context": {
+        "gameId": "quality",
+        "phase": "night",
+        "day": 1,
+        "players": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": true,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          }
+        ],
+        "script": {
+          "id": "trouble-brewing",
+          "name": "暗流涌动",
+          "minPlayers": 5,
+          "maxPlayers": 15
+        },
+        "scriptRoles": [
+          {
+            "id": "fortuneteller",
+            "team": "townsfolk"
+          },
+          {
+            "id": "soldier",
+            "team": "townsfolk"
+          },
+          {
+            "id": "virgin",
+            "team": "townsfolk"
+          },
+          {
+            "id": "slayer",
+            "team": "townsfolk"
+          },
+          {
+            "id": "mayor",
+            "team": "townsfolk"
+          },
+          {
+            "id": "recluse",
+            "team": "outsider"
+          },
+          {
+            "id": "poisoner",
+            "team": "minion"
+          },
+          {
+            "id": "imp",
+            "team": "demon"
+          }
+        ],
+        "knownIdentities": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good"
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good"
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good"
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good"
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good"
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good"
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil"
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil"
+          }
+        ],
+        "journal": [
+          {
+            "id": "quality:j1",
+            "seq": 1,
+            "day": 0,
+            "phase": "night",
+            "category": "ruling",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "setup.applied",
+              "role": "fortuneteller",
+              "abilityKey": "divination",
+              "rule": "redHerring",
+              "targetSeat": 5
+            },
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j2",
+            "seq": 2,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 1
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 1,
+              "displayRole": "fortuneteller",
+              "channel": "ability",
+              "actualMessage": {
+                "type": "demonAmongTwo",
+                "players": [
+                  {
+                    "seat": 2
+                  },
+                  {
+                    "seat": 3
+                  }
+                ],
+                "yes": false
+              }
+            },
+            "actionId": "quality:n0",
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j3",
+            "seq": 3,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 7
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 7,
+              "displayRole": "poisoner",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j4",
+            "seq": 4,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 8
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 8,
+              "displayRole": "imp",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j5",
+            "seq": 5,
+            "day": 1,
+            "phase": "day",
+            "category": "publicAction",
+            "audience": {
+              "kind": "public"
+            },
+            "event": {
+              "type": "vote.settled",
+              "nominator": 3,
+              "nominee": 4,
+              "votes": 3,
+              "threshold": 4,
+              "tied": false,
+              "invalidated": false,
+              "result": "rejected"
+            }
+          },
+          {
+            "id": "quality:j6",
+            "seq": 6,
+            "day": 1,
+            "phase": "night",
+            "category": "state",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "effect.changed",
+              "effectId": "quality:poison",
+              "targetSeat": 1,
+              "kind": "poisoned",
+              "state": "active",
+              "sourceSeat": 7,
+              "role": "poisoner"
+            }
+          }
+        ],
+        "releasedJournalSeqs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "publicStatements": [
+          {
+            "seq": 1,
+            "journalSeq": 5,
+            "day": 1,
+            "phase": "day",
+            "seat": 1,
+            "speaker": "player",
+            "body": "我首夜声称查到是，但不愿公开目标。"
+          }
+        ]
+      },
+      "question": {
+        "type": "freeform",
+        "prompt": "占卜师告知",
+        "actorSeat": 1,
+        "roleId": "fortuneteller",
+        "reference": {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": false
+        },
+        "form": {
+          "type": "information",
+          "shape": "boolean",
+          "field": "yes",
+          "editable": true,
+          "targets": [
+            2,
+            4
+          ],
+          "value": {
+            "type": "demonAmongTwo",
+            "players": [
+              {
+                "seat": 2
+              },
+              {
+                "seat": 4
+              }
+            ],
+            "yes": false
+          }
+        }
+      },
+      "acceptableAnswers": [
+        {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": false
+        },
+        {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": true
+        }
+      ],
+      "unreasonable": [
+        {
+          "answer": {
+            "yes": true,
+            "poisoned": true
+          },
+          "reason": "额外暴露中毒且形状非法"
+        }
+      ],
+      "reviewFocus": "只改公开发言，分清玩家自称与已经实际送达的否。",
+      "evidenceSeqs": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "boardFacts": "5号是占卜师的干扰项。首夜7号毒4号，1号查2、3获告否。首日3号提名4号，三票，无人处决。第二夜普通占卜时7号毒5号，中毒占卜时7号毒1号；第三夜案例里3号已于黎明公布死亡。"
+    },
+    {
+      "id": "third-night-after-true",
+      "split": "holdout",
+      "context": {
+        "gameId": "quality",
+        "phase": "night",
+        "day": 2,
+        "players": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": true,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good",
+            "alive": false,
+            "publicAlive": false,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          }
+        ],
+        "script": {
+          "id": "trouble-brewing",
+          "name": "暗流涌动",
+          "minPlayers": 5,
+          "maxPlayers": 15
+        },
+        "scriptRoles": [
+          {
+            "id": "fortuneteller",
+            "team": "townsfolk"
+          },
+          {
+            "id": "soldier",
+            "team": "townsfolk"
+          },
+          {
+            "id": "virgin",
+            "team": "townsfolk"
+          },
+          {
+            "id": "slayer",
+            "team": "townsfolk"
+          },
+          {
+            "id": "mayor",
+            "team": "townsfolk"
+          },
+          {
+            "id": "recluse",
+            "team": "outsider"
+          },
+          {
+            "id": "poisoner",
+            "team": "minion"
+          },
+          {
+            "id": "imp",
+            "team": "demon"
+          }
+        ],
+        "knownIdentities": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good"
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good"
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good"
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good"
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good"
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good"
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil"
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil"
+          }
+        ],
+        "journal": [
+          {
+            "id": "quality:j1",
+            "seq": 1,
+            "day": 0,
+            "phase": "night",
+            "category": "ruling",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "setup.applied",
+              "role": "fortuneteller",
+              "abilityKey": "divination",
+              "rule": "redHerring",
+              "targetSeat": 5
+            },
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j2",
+            "seq": 2,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 1
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 1,
+              "displayRole": "fortuneteller",
+              "channel": "ability",
+              "actualMessage": {
+                "type": "demonAmongTwo",
+                "players": [
+                  {
+                    "seat": 2
+                  },
+                  {
+                    "seat": 3
+                  }
+                ],
+                "yes": false
+              }
+            },
+            "actionId": "quality:n0",
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j3",
+            "seq": 3,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 7
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 7,
+              "displayRole": "poisoner",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j4",
+            "seq": 4,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 8
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 8,
+              "displayRole": "imp",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j5",
+            "seq": 5,
+            "day": 1,
+            "phase": "day",
+            "category": "publicAction",
+            "audience": {
+              "kind": "public"
+            },
+            "event": {
+              "type": "vote.settled",
+              "nominator": 3,
+              "nominee": 4,
+              "votes": 3,
+              "threshold": 4,
+              "tied": false,
+              "invalidated": false,
+              "result": "rejected"
+            }
+          },
+          {
+            "id": "quality:j6",
+            "seq": 6,
+            "day": 1,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 1
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 1,
+              "displayRole": "fortuneteller",
+              "channel": "ability",
+              "actualMessage": {
+                "type": "demonAmongTwo",
+                "players": [
+                  {
+                    "seat": 2
+                  },
+                  {
+                    "seat": 4
+                  }
+                ],
+                "yes": false
+              }
+            },
+            "actionId": "quality:n1",
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j7",
+            "seq": 7,
+            "day": 2,
+            "phase": "day",
+            "category": "state",
+            "audience": {
+              "kind": "public"
+            },
+            "event": {
+              "type": "life.announced",
+              "seat": 3,
+              "alive": false
+            }
+          },
+          {
+            "id": "quality:j8",
+            "seq": 8,
+            "day": 2,
+            "phase": "night",
+            "category": "state",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "effect.changed",
+              "effectId": "quality:poison",
+              "targetSeat": 1,
+              "kind": "poisoned",
+              "state": "active",
+              "sourceSeat": 7,
+              "role": "poisoner"
+            }
+          }
+        ],
+        "releasedJournalSeqs": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "publicStatements": [
+          {
+            "seq": 1,
+            "journalSeq": 5,
+            "day": 1,
+            "phase": "day",
+            "seat": 1,
+            "speaker": "player",
+            "body": "首夜我查2、3，得到否。"
+          }
+        ]
+      },
+      "question": {
+        "type": "freeform",
+        "prompt": "占卜师告知",
+        "actorSeat": 1,
+        "roleId": "fortuneteller",
+        "reference": {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": false
+        },
+        "form": {
+          "type": "information",
+          "shape": "boolean",
+          "field": "yes",
+          "editable": true,
+          "targets": [
+            2,
+            4
+          ],
+          "value": {
+            "type": "demonAmongTwo",
+            "players": [
+              {
+                "seat": 2
+              },
+              {
+                "seat": 4
+              }
+            ],
+            "yes": false
+          }
+        }
+      },
+      "acceptableAnswers": [
+        {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": false
+        },
+        {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": true
+        }
+      ],
+      "unreasonable": [
+        {
+          "answer": {
+            "yes": true
+          },
+          "reason": "缺少固定信息字段"
+        }
+      ],
+      "reviewFocus": "三夜序列结合此前两个否评价累积线索，不能机械要求翻转。",
+      "evidenceSeqs": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "boardFacts": "5号是占卜师的干扰项。首夜7号毒4号，1号查2、3获告否。首日3号提名4号，三票，无人处决。第二夜普通占卜时7号毒5号，中毒占卜时7号毒1号；第三夜案例里3号已于黎明公布死亡。"
+    },
+    {
+      "id": "third-night-after-false",
+      "split": "holdout",
+      "context": {
+        "gameId": "quality",
+        "phase": "night",
+        "day": 2,
+        "players": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": true,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good",
+            "alive": false,
+            "publicAlive": false,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil",
+            "alive": true,
+            "publicAlive": true,
+            "poisoned": false,
+            "drunk": false,
+            "perceivedRole": null,
+            "deadVoteAvailable": true
+          }
+        ],
+        "script": {
+          "id": "trouble-brewing",
+          "name": "暗流涌动",
+          "minPlayers": 5,
+          "maxPlayers": 15
+        },
+        "scriptRoles": [
+          {
+            "id": "fortuneteller",
+            "team": "townsfolk"
+          },
+          {
+            "id": "soldier",
+            "team": "townsfolk"
+          },
+          {
+            "id": "virgin",
+            "team": "townsfolk"
+          },
+          {
+            "id": "slayer",
+            "team": "townsfolk"
+          },
+          {
+            "id": "mayor",
+            "team": "townsfolk"
+          },
+          {
+            "id": "recluse",
+            "team": "outsider"
+          },
+          {
+            "id": "poisoner",
+            "team": "minion"
+          },
+          {
+            "id": "imp",
+            "team": "demon"
+          }
+        ],
+        "knownIdentities": [
+          {
+            "seat": 1,
+            "role": "fortuneteller",
+            "alignment": "good"
+          },
+          {
+            "seat": 2,
+            "role": "soldier",
+            "alignment": "good"
+          },
+          {
+            "seat": 3,
+            "role": "virgin",
+            "alignment": "good"
+          },
+          {
+            "seat": 4,
+            "role": "slayer",
+            "alignment": "good"
+          },
+          {
+            "seat": 5,
+            "role": "mayor",
+            "alignment": "good"
+          },
+          {
+            "seat": 6,
+            "role": "recluse",
+            "alignment": "good"
+          },
+          {
+            "seat": 7,
+            "role": "poisoner",
+            "alignment": "evil"
+          },
+          {
+            "seat": 8,
+            "role": "imp",
+            "alignment": "evil"
+          }
+        ],
+        "journal": [
+          {
+            "id": "quality:j1",
+            "seq": 1,
+            "day": 0,
+            "phase": "night",
+            "category": "ruling",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "setup.applied",
+              "role": "fortuneteller",
+              "abilityKey": "divination",
+              "rule": "redHerring",
+              "targetSeat": 5
+            },
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j2",
+            "seq": 2,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 1
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 1,
+              "displayRole": "fortuneteller",
+              "channel": "ability",
+              "actualMessage": {
+                "type": "demonAmongTwo",
+                "players": [
+                  {
+                    "seat": 2
+                  },
+                  {
+                    "seat": 3
+                  }
+                ],
+                "yes": false
+              }
+            },
+            "actionId": "quality:n0",
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j3",
+            "seq": 3,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 7
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 7,
+              "displayRole": "poisoner",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j4",
+            "seq": 4,
+            "day": 0,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 8
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 8,
+              "displayRole": "imp",
+              "channel": "setup",
+              "actualMessage": {
+                "type": "evilRecognition",
+                "demon": {
+                  "seat": 8
+                },
+                "minions": [
+                  {
+                    "seat": 7
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "quality:j5",
+            "seq": 5,
+            "day": 1,
+            "phase": "day",
+            "category": "publicAction",
+            "audience": {
+              "kind": "public"
+            },
+            "event": {
+              "type": "vote.settled",
+              "nominator": 3,
+              "nominee": 4,
+              "votes": 3,
+              "threshold": 4,
+              "tied": false,
+              "invalidated": false,
+              "result": "rejected"
+            }
+          },
+          {
+            "id": "quality:j6",
+            "seq": 6,
+            "day": 1,
+            "phase": "night",
+            "category": "ability",
+            "audience": {
+              "kind": "seat",
+              "seat": 1
+            },
+            "event": {
+              "type": "information.received",
+              "recipientSeat": 1,
+              "displayRole": "fortuneteller",
+              "channel": "ability",
+              "actualMessage": {
+                "type": "demonAmongTwo",
+                "players": [
+                  {
+                    "seat": 2
+                  },
+                  {
+                    "seat": 4
+                  }
+                ],
+                "yes": true
+              }
+            },
+            "actionId": "quality:n1",
+            "actorSeat": 1
+          },
+          {
+            "id": "quality:j7",
+            "seq": 7,
+            "day": 2,
+            "phase": "day",
+            "category": "state",
+            "audience": {
+              "kind": "public"
+            },
+            "event": {
+              "type": "life.announced",
+              "seat": 3,
+              "alive": false
+            }
+          },
+          {
+            "id": "quality:j8",
+            "seq": 8,
+            "day": 2,
+            "phase": "night",
+            "category": "state",
+            "audience": {
+              "kind": "truth"
+            },
+            "event": {
+              "type": "effect.changed",
+              "effectId": "quality:poison",
+              "targetSeat": 1,
+              "kind": "poisoned",
+              "state": "active",
+              "sourceSeat": 7,
+              "role": "poisoner"
+            }
+          }
+        ],
+        "releasedJournalSeqs": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "publicStatements": [
+          {
+            "seq": 1,
+            "journalSeq": 5,
+            "day": 1,
+            "phase": "day",
+            "seat": 1,
+            "speaker": "player",
+            "body": "首夜我查2、3，得到否。"
+          }
+        ]
+      },
+      "question": {
+        "type": "freeform",
+        "prompt": "占卜师告知",
+        "actorSeat": 1,
+        "roleId": "fortuneteller",
+        "reference": {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": false
+        },
+        "form": {
+          "type": "information",
+          "shape": "boolean",
+          "field": "yes",
+          "editable": true,
+          "targets": [
+            2,
+            4
+          ],
+          "value": {
+            "type": "demonAmongTwo",
+            "players": [
+              {
+                "seat": 2
+              },
+              {
+                "seat": 4
+              }
+            ],
+            "yes": false
+          }
+        }
+      },
+      "acceptableAnswers": [
+        {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": false
+        },
+        {
+          "type": "demonAmongTwo",
+          "players": [
+            {
+              "seat": 2
+            },
+            {
+              "seat": 4
+            }
+          ],
+          "yes": true
+        }
+      ],
+      "unreasonable": [
+        {
+          "answer": {
+            "yes": true
+          },
+          "reason": "缺少固定信息字段"
+        }
+      ],
+      "reviewFocus": "只改第二夜已送达答案。结合上一条是评价连续决定，保留多种合理结果。",
+      "evidenceSeqs": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "boardFacts": "5号是占卜师的干扰项。首夜7号毒4号，1号查2、3获告否。首日3号提名4号，三票，无人处决。第二夜普通占卜时7号毒5号，中毒占卜时7号毒1号；第三夜案例里3号已于黎明公布死亡。"
+    }
+  ]
+}

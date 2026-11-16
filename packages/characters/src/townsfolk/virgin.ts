@@ -35,7 +35,7 @@ async function executeTownsfolkNominator(ctx: PluginContext, event: NominationEv
       });
       return;
     }
-    const nominator = await ctx.registration.identity(event.nominator, 'role');
+    const nominator = await ctx.registration.identity(event.nominator, 'role', 'nominationTrigger');
     if (nominator.team === 'townsfolk') {
       await confirmAction(ctx, { action: 'virgin-execution', targets: [event.nominator.seat], impaired: false });
       ctx.action.rule({

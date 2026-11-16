@@ -20,6 +20,42 @@ function submitted() {
   return ledger;
 }
 
+it('keeps player action IDs independent of hidden progress and other seats', () => {
+  const baseline = createRoleInteractionState(() => 'ravenkeeper');
+  baseline.opened(choice(), 2);
+  const variant = createRoleInteractionState(() => 'ravenkeeper');
+  variant.opened({id: 'hidden' as DecisionId, kind: 'storyteller', question: {actorSeat: 2, roleId: 'recluse'}}, 2);
+  variant.opened({...choice('other'), ownerSeat: 3}, 2);
+  variant.opened(choice(), 2);
+  expect(variant.project(false, 1)).toEqual(baseline.project(false, 1));
+});
+
+it('holds the submitted receipt through internal completion until released information or public completion', () => {
+  const ledger = createRoleInteractionState(() => 'ravenkeeper');
+  ledger.progress({id: 'internal:9', night: 2, actorSeat: 1, roleId: 'ravenkeeper', state: 'running', order: 100});
+  ledger.opened(choice(), 2);
+  ledger.answered(choice(), [2]);
+  ledger.delivered(acceptedChoice);
+  const submittedView = ledger.project(false, 1);
+  ledger.progress({id: 'internal:9', night: 2, actorSeat: 1, roleId: 'ravenkeeper', state: 'completed', order: 100});
+  expect(ledger.project(true, null)[0]?.state).toBe('completed');
+  expect(ledger.project(false, 1)).toEqual(submittedView);
+  ledger.delivered(receipt);
+  expect(ledger.project(false, 1)[0]?.state).toBe('received');
+  ledger.complete(2);
+  expect(ledger.project(false, 1)[0]?.state).toBe('completed');
+});
+
+it('completes every visible receipt at the public phase boundary even if the internal action was skipped', () => {
+  const ledger = createRoleInteractionState(() => 'ravenkeeper');
+  ledger.progress({id: 'internal:9', night: 2, actorSeat: 1, roleId: 'ravenkeeper', state: 'running', order: 100});
+  ledger.opened(choice(), 2);
+  ledger.answered(choice(), [2]);
+  ledger.progress({id: 'internal:9', night: 2, actorSeat: 1, roleId: 'ravenkeeper', state: 'skipped', order: 100});
+  ledger.complete(2);
+  expect(ledger.project(false, 1)[0]?.state).toBe('completed');
+});
+
 it.each([
   ['another action', { actionId: 'other-action' }],
   ['another recipient', { audience: { kind: 'seat', seat: 2 }, event: { ...receipt.event, recipientSeat: 2 } }],

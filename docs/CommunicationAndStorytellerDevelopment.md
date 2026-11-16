@@ -1,6 +1,6 @@
 # 通信与说书人接入开发指南
 
-当前运行方式以 [Runtime.md](Runtime.md) 为准。本指南对应统一运行时与协议 v6；旧双宿主接线方案已被取代，历史记录保留在 `docs/TaskLog/`。
+当前运行方式以 [Runtime.md](Runtime.md) 为准。本指南对应统一运行时与协议 v7；旧双宿主接线方案已被取代，历史记录保留在 `docs/TaskLog/`。
 
 ## 唯一权威链路
 
@@ -58,10 +58,10 @@ const request: ClientRequest = {
 房间内聊天只在对局会话存在时可读写（`game.start` 之前返回 `game-not-started`，结算后仍可继续）：
 
 - `chat.send` 请求为 `{ roomId, channel: 'public', body }` 或 `{ roomId, channel: 'direct', peerAccountId, body }`，成功只返回 `{ accepted: true }`，不返回新建条目，也不写入快照。`body` 走可见文本规则：1–300 个码点、单行、NFC、禁控制符。私聊对端必须是当前房间成员（否则 `forbidden`），且不能是自己（`invalid-request`）。
-- `chat.history` 按频道分页：公聊 `{ roomId, channel: 'public', afterOffset }`，私聊 `{ roomId, channel: 'direct', peerAccountId, afterOffset }`；响应为 `{ gameId, entries, head, hasMore }`，私聊另带 `peerAccountId`。页大小由服务端固定为 100 条，客户端只能传 `afterOffset`，翻页方式与 `session.log` 相同。`afterOffset` 是频道内位置下标，频道内 `seq` 从 1 严格递增。该读请求同样绕过请求缓存，但仍计入鉴权、成员校验与限流。
+- `chat.history` 按频道分页：公聊 `{ roomId, channel: 'public', afterOffset }`，私聊 `{ roomId, channel: 'direct', peerAccountId, afterOffset }`；响应为 `{ gameId, entries, head, hasMore }`，私聊另带 `peerAccountId`。页大小由服务端固定为 100 条，客户端只能传 `afterOffset`，翻页方式与 `session.journal` 相同。`afterOffset` 是频道内位置下标，频道内 `seq` 从 1 严格递增。该读请求同样绕过请求缓存，但仍计入鉴权、成员校验与限流。
 - 私聊线程按参与者账号对存储且与方向无关，查看者只能读取自己参与的线程；对端离开房间后仍可回看历史，但不能继续发送。
 - `chat.message` 事件为 `{ roomId, sequence, payload: { gameId, channel, entry } }`，事件 `sequence` 属于房间级事件序，`entry.seq` 才是频道序号。公聊只投递给当前房间成员（观众可收发），私聊只投递给该对参与者；`entry.recipient` 仅私聊携带。
-- 推送按连接启用：连接必须先成功执行过一次同一房间的 `chat.history`，之后才会收到该房间的 `chat.message`。这是为了兼容不认识该事件的旧客户端；历史读取失败则不会启用，被踢出、房间移除或会话失效后停止投递，需要重新读历史恢复。
+- 推送按连接启用：连接必须先成功执行过一次同一房间的 `chat.history`，之后才会收到该房间的 `chat.message`。成功读取历史后建立该连接的聊天订阅；历史读取失败则不会启用，被踢出、房间移除或会话失效后停止投递，需要重新读历史恢复。
 - 每账号跨连接限流 30 条/60 秒（超出返回 `rate-limited`），单局所有频道合计最多 20000 条，耗尽后拒写。聊天仅存于内存，随对局会话和房间一并丢弃，不做持久化或重放。
 
 `{ accepted: true }` 表示受理，不能当作命令已完成。接收 `session.updated` 获取实际进度；首夜发牌前也可能已有 `starting` 对局和待决策，不能因为玩家表为空而隐藏答案入口。普通写命令串行，答案、投票和控制权切换通过受控旁路解除等待，避免排在被挂起命令之后。

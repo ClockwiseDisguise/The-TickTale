@@ -142,6 +142,13 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         return send({ type: 'room.chooseStoryteller', payload: { roomId: room.id, kind: command.key } });
       }
       case 'retryStoryteller': return send({ type: 'storyteller.retry', payload: { roomId: room.id } });
+      case 'deliveryDelay': {
+        requirePublicSetup();
+        const { minSeconds, maxSeconds } = command;
+        if (minSeconds === undefined || maxSeconds === undefined || minSeconds < 0 || minSeconds > maxSeconds
+          || ![minSeconds, maxSeconds].every(value => Number.isSafeInteger(value) && Number.isSafeInteger(value * 1000))) throw new Error('请输入合法的随机延迟范围');
+        return send({ type: 'room.setDeliveryDelay', payload: { roomId: room.id, minSeconds, maxSeconds } });
+      }
       case 'grimoireOpen': case 'grimoireClose': case 'grimoireFinish': case 'grimoireWait': {
         if (!command.id || command.id !== latest?.game?.grimoire?.id) throw new Error('魔典授权已失效');
         const type = ({ grimoireOpen: 'grimoire.open', grimoireClose: 'grimoire.close', grimoireFinish: 'grimoire.finish', grimoireWait: 'grimoire.wait' } as const)[command.type];

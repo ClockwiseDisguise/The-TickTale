@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { parseTypedDecisionInput, typedDecisionInputHint } from './decision-input.js';
+import { assertDeliveryDelay, createDeliveryClock } from '../../room/src/delivery-clock.js';
 import { createInterface } from 'node:readline/promises';
 import type { Interface as ReadlineInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
@@ -259,6 +260,9 @@ function renderView(view: GameView): string {
   return lines.join('\n');
 }
 function createRepl(seed: number) {
+  let delivery = createDeliveryClock({ minSeconds: 0, maxSeconds: 0 }, Date.now);
+  let published: GameState | undefined;
+  const recognitionBatches = new Set<string>();
   const gateway = createDecisionGateway({
     onOpened: (decision) => {
       console.log(`\n[决策 ${decision.id}] ${describeDecision(decision)}`);
@@ -275,6 +279,16 @@ function createRepl(seed: number) {
     random: seededRandom(seed),
     onDealt: (identities) => {
       dealt = identities;
+      published = structuredClone(engine.state);
+    },
+    beforeInformation: async (seat, message, actionId) => {
+      const batch = message.type === 'evilRecognition' && actionId
+        ? JSON.stringify([engine.state.gameId, 'recognition', actionId, seat === message.demon.seat ? 'demon' : 'minions']) : undefined;
+      if (batch && recognitionBatches.has(batch)) return;
+      const batchId = batch ?? JSON.stringify([engine.state.gameId, 'information', actionId ?? 'command',
+        engine.state.journal.entries.at(-1)?.seq ?? 0, seat, message]);
+      await delivery.wait(batchId);
+      if (batch) recognitionBatches.add(batch);
     },
   });
   let inFlight: Promise<unknown> | null = null;
@@ -300,7 +314,18 @@ function createRepl(seed: number) {
     });
   };
   const dispatch = (command: Command): void => {
-    launch(command.type, () => engine.dispatch(command), (result) => {
+    launch(command.type, async () => {
+      const head = engine.state.journal.entries.length;
+      const result = await engine.dispatch(command);
+      const publishesResult = ['publicClaim', 'nominate', 'execute', 'enterDay', 'endDay', 'storytellerKill'].includes(command.type)
+        || result.ended && command.type !== 'forceEnd';
+      if (publishesResult && engine.state.journal.entries.slice(head).some(entry => entry.audience.kind === 'public')) {
+        await delivery.wait(JSON.stringify([engine.state.gameId, 'public', command.type, head,
+          engine.state.journal.entries.at(-1)?.seq ?? 0]));
+      }
+      published = structuredClone(engine.state);
+      return result;
+    }, (result) => {
       const outcome = result as {
         ended: boolean;
         checkpoints: readonly unknown[];
@@ -372,8 +397,26 @@ function createRepl(seed: number) {
           : ({
             kind: 'player', seat: Number(target)
           } as const);
+      if (viewer.kind !== 'storyteller' && published) {
+        const head = published.journal.entries.at(-1)?.seq ?? 0;
+        state = { ...published, journal: { ...published.journal, entries: [
+          ...published.journal.entries,
+          ...state.journal.entries.filter(entry => entry.seq > head && entry.audience.kind === 'seat'),
+        ] } };
+      }
+      const publicAlive = new Map(state.players.map(player => [player.seat, true]));
+      for (const entry of state.journal.entries) {
+        if (entry.event.type === 'life.announced') publicAlive.set(entry.event.seat, entry.event.alive);
+      }
+      const playerKnowledge = new Map(dealt);
+      for (const entry of state.journal.entries) {
+        if (entry.event.type === 'information.received' && entry.event.actualMessage.type === 'identity') {
+          const { role, alignment } = entry.event.actualMessage;
+          playerKnowledge.set(entry.event.recipientSeat, { role, alignment });
+        }
+      }
       console.log(renderView(projectGameView(state, viewer, {
-        playerKnowledge: dealt
+        playerKnowledge, publicAlive,
       })));
     }
     catch (error) {
@@ -404,11 +447,24 @@ function createRepl(seed: number) {
     const rl = createInterface({
       input: stdin, output: stdout
     });
+    let deliveryTick: ReturnType<typeof setInterval> | undefined;
     try {
       const seats = await selectSeats(rl, supportedPlayerCounts());
       if (!seats) {
         console.log('已取消开局。');
         return;
+      }
+      for (;;) {
+        const raw = (await rl.question('裁决结果随机延迟（秒），输入 最短 最长 [0 0]：')).trim();
+        const values = raw ? raw.split(/\s+/).map(Number) : [0, 0];
+        try {
+          if (values.length !== 2) throw new Error('请输入两个非负整数秒数');
+          const delay = { minSeconds: values[0]!, maxSeconds: values[1]! };
+          assertDeliveryDelay(delay);
+          delivery = createDeliveryClock(delay, Date.now);
+          if (delay.maxSeconds > 0) deliveryTick = setInterval(() => delivery.tick(), 25);
+          break;
+        } catch (error) { console.log(messageOf(error)); }
       }
       console.log(`座位：${seats
         .map((seat) => `${seat.seat}=${roleLabel(seat.role)}`)
@@ -418,6 +474,7 @@ function createRepl(seed: number) {
       }
       console.log('开始发牌；输入 help 查看命令。\n');
       launch('start', () => engine.start(startRequest(seed, seats)), () => {
+        published = structuredClone(engine.state);
         console.log('首夜结束，对局进行中。');
         show('st');
         check(engine.state);
@@ -579,6 +636,9 @@ function createRepl(seed: number) {
       }
     }
     finally {
+      if (deliveryTick) clearInterval(deliveryTick);
+      delivery.close();
+      gateway.close();
       rl.close();
     }
   };

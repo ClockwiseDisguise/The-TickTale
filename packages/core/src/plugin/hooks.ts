@@ -5,7 +5,7 @@ import type { RoleId } from '../domain/role.js';
 import type { PlayerStatus } from '../domain/status.js';
 import type { NightContext } from '../night/night-context.js';
 import type { PlayerRef } from '../domain/player-ref.js';
-import type { IdentityReading, RegisteredIdentity } from '../registration/registration-context.js';
+import type { IdentityReading, RegisteredIdentity, RegistrationQuery } from '../registration/registration-context.js';
 import type { PlayerKnownIdentity } from '../view/player-view.js';
 import type { PluginAbility, PluginContext, PluginPlayer, SelfPlayerRef } from './plugin-context.js';
 import type { DeepReadonly, PluginState } from './plugin-state.js';
@@ -170,6 +170,8 @@ export type StatusRegistrationResponder = (
  * `RegisterPlayerQuestion`，再把答案补成完整快照返回。
  */
 export interface IdentityRegistrationEvent {
+
+  readonly query?: RegistrationQuery;
 
   readonly askerSeat: number | null;
 

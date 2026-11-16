@@ -1,9 +1,8 @@
 import type {
   AccountId, CharacterRegistry, CommandActor, DecisionGateway, DecisionId,
   GameId, GameProjectionOptions, GameView, GameViewer, PendingDecision, RandomSource,
-  RoomId,
+  RoomId, StorytellerContextSnapshot, Team,
 } from '@ticktale/core';
-import { projectGameView } from '@ticktale/core';
 import { createRoomCommandQueue } from './command-queue.js';
 import type { RoomCommandQueue } from './command-queue.js';
 import { roomAdminSummary } from './administration.js';
@@ -15,6 +14,7 @@ import { isStorytellerCommand } from './game-command.js';
 import type { RoomGameCommand, RoomCommandResult } from './game-command.js';
 import type { FinishedGame, FinishedGamePlayer } from './game-outcome.js';
 import { createGameSession } from './game-session.js';
+import { assertDeliveryDelay, DEFAULT_DELIVERY_DELAY, type DeliveryDelay } from './delivery-clock.js';
 import type { GameJournalPage, GameSession, GameSessionSnapshot } from './game-session.js';
 import type { ChatChannel, ChatEntry, ChatPage } from './chat-log.js';
 import {
@@ -100,6 +100,7 @@ export interface RoomManagerDeps {
   readonly queue?: RoomCommandQueue;
   /** 开局校验与角色分发的角色目录；房间域不自己维护官方清单。 */
   readonly registry: CharacterRegistry;
+  readonly roleMetadata?: (id: string) => { readonly name?: string; readonly team?: Team } | undefined;
   /** 角色洗牌与其它随机选择的端口；核心层与房间层都不读全局随机源。 */
   readonly random: RandomSource;
   /** 每局一个新的对局 id。 */
@@ -112,7 +113,8 @@ export interface RoomManagerDeps {
   /** 聊天写入后的推送回调；不参与房间快照通知。 */
   readonly onChat?: (event: RoomChatEvent) => void;
   readonly aiAvailable?: (ownerId: AccountId) => Promise<boolean>;
-  readonly decideStoryteller?: (roomId: RoomId, ownerId?: AccountId, view?: () => GameView | null) => ((decision: PendingDecision) => Promise<unknown>) | undefined;
+  readonly deliveryRandom?: () => number;
+  readonly decideStoryteller?: (roomId: RoomId, ownerId: AccountId | undefined, snapshot: () => StorytellerContextSnapshot) => ((decision: PendingDecision) => Promise<unknown>) | undefined;
   /**
    * 终局战绩落库。房间状态已经提交为 finished 后才调用；重复结束同一局
    * 由宿主按 gameId 幂等处理。回调失败会作为本次操作失败上报。
@@ -159,6 +161,7 @@ export interface RoomManager {
   /** 说书人专用配置快照：准备进度加逐座角色预设、选择器与待办选择。 */
   getConfiguration(roomId: RoomId, actorId: AccountId): Promise<RoomConfigurationView>;
   setTime(roomId: RoomId, actorId: AccountId, key: TimeKey, value: number): Promise<RoomView>;
+  setDeliveryDelay(roomId: RoomId, actorId: AccountId, delay: DeliveryDelay): Promise<RoomView>;
   setScript(roomId: RoomId, actorId: AccountId, script: RoomScript): Promise<RoomView>;
   addSeat(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
   removeSeat(roomId: RoomId, actorId: AccountId, seat: number): Promise<RoomView>;
@@ -583,7 +586,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
             id, title, status: 'lobby', hostId: owner.accountId,
             storyteller: { kind: 'pending' },
             seatCount, seatIds: Array.from({ length: seatCount }, (_, i) => `seat-${i + 1}`), memberLimit, spectatorVisibility: 'public', keyHash,
-            script: null, rolePresets: [],
+            script: null, rolePresets: [], deliveryDelay: { ...DEFAULT_DELIVERY_DELAY },
             members: [{ ...owner, seat: null, joinedAt: now }], bannedAccountIds: [],
             version: 0, createdAt: now, updatedAt: now,
           };
@@ -807,6 +810,13 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       requireStoryteller(room, actorId);
       return roomConfigurationView({ ...room, times: sessions.get(id)?.times ?? room.times }, deps.registry);
     },
+    setDeliveryDelay: (id, actorId, delay) => change(id, room => {
+      requirePreparationController(room, actorId);
+      assertDeliveryDelay(delay);
+      if (room.deliveryDelay.minSeconds === delay.minSeconds && room.deliveryDelay.maxSeconds === delay.maxSeconds) return false;
+      room.deliveryDelay = { ...delay };
+      return true;
+    }),
     async setTime(id, actorId, key, value) {
       assertTime(key, value);
       const room = await find(id);
@@ -903,18 +913,20 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
 
         const session = createGameSession({
           members: prepared.members,
+          storytellerAccountId: current.storyteller.kind === 'human' ? current.storyteller.accountId : undefined,
           times: { ...DEFAULT_TIMES, ...prepared.times },
           roomId: id,
           gameId,
-          registry: deps.registry,
+          registry: deps.registry, roleMetadata: deps.roleMetadata,
           random: deps.random,
           gateway: deps.createGateway?.(),
           now: deps.now,
           onChange: () => notify(id),
           automatedHost: current.storyteller.kind === 'ai',
+          deliveryDelay: { ...prepared.deliveryDelay }, deliveryRandom: deps.deliveryRandom,
+          script: { id: script.id, name: script.name, minPlayers: script.minPlayers, maxPlayers: script.maxPlayers },
           // Decisions need the current working state; client snapshots retain the committed baseline.
-          decideStoryteller: deps.decideStoryteller?.(id, current.aiOwnerId,
-            () => projectGameView(session.state, { kind: 'storyteller' }, { withJournal: false })),
+          decideStoryteller: deps.decideStoryteller?.(id, current.aiOwnerId, () => session.getStorytellerContext()),
         });
 
         const playing = cloneRoom(prepared);

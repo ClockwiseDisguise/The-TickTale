@@ -197,7 +197,14 @@ export const journalEventSchema = z.discriminatedUnion('type', [
         ]).optional()
     }),
     z.strictObject({
-        type: z.literal('registration.resolved'), seat, askerSeat: seat.nullable(), reading: z.enum([
+        type: z.literal('registration.resolved'), seat, askerSeat: seat.nullable(),
+        query: z.strictObject({
+            askerSeat: seat.nullable(), abilityRole: role.optional(), abilityInstanceId: z.string().max(4096).optional(),
+            abilityMode: z.enum(['actual', 'simulated']).optional(), actionId: z.string().max(4096).optional(),
+            actionKey: z.string().max(4096).optional(), purpose: z.enum(['demonAmongTwo', 'slayerShot', 'firstNightInformation',
+                'evilPairCount', 'evilNeighborCount', 'nominationTrigger', 'executedRole', 'selectedRole']).optional(),
+            targetSeat: seat, reading: z.enum(['role', 'alignment']),
+        }).optional(), reading: z.enum([
             'role', 'alignment', 'status'
         ]), before: z.union([
             identity, status

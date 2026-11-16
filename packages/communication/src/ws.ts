@@ -1,6 +1,6 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
-import { clientMessageSchema, PROTOCOL_VERSION, serverMessageSchema, type AccountProfileDto, type ClientRequest, type ServerResponse } from '@ticktale/protocol';
+import { clientMessageSchema, PROTOCOL_VERSION, serverMessageSchema, type AccountProfileDto, type ClientRequest, type ServerResponse, type SnapshotDto } from '@ticktale/protocol';
 import { publicError } from './errors.js';
 import type { Application } from './ports.js';
 
@@ -11,7 +11,13 @@ export interface WebSocketOptions {
   readonly now?: () => number;
 }
 
-interface RoomSubscription { pending: number; confirmed: boolean }
+interface RoomSubscription {
+  pending: number;
+  confirmed: boolean;
+  fingerprint?: string;
+  revision: number;
+  deferred?: true;
+}
 /** 传输层只保证信封字段符合协议；`result` 的具体形状由 `send()` 的 schema 校验兜底。 */
 type ResponseEnvelope = Omit<Extract<ServerResponse, { ok: true }>, 'result'> & { readonly result: unknown };
 type FailureEnvelope = Extract<ServerResponse, { ok: false }>;
@@ -33,10 +39,9 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   const now = options.now ?? Date.now;
   const ttl = options.requestTtlMs ?? 10 * 60_000;
   const cache = new Map<string, { fingerprint: string; expires: number; response: Promise<WireResponse> }>();
-  const connections = new Set<{ socket: WebSocket; request: IncomingMessage; accountId: string; rooms: Map<string, RoomSubscription>; chatRooms: Set<string>; chatDelivery: Promise<void>; dirty: Set<string>; refreshing: boolean }>();
+  const connections = new Set<{ socket: WebSocket; request: IncomingMessage; accountId: string; rooms: Map<string, RoomSubscription>; sequences: Map<string, number>; chatRooms: Set<string>; chatDelivery: Promise<void>; dirty: Set<string>; refreshing: boolean }>();
   /** 建连鉴权已解析出账号；账号级推送先按它过滤，避免对全部连接做会话解析。 */
   const owners = new WeakMap<IncomingMessage, string>();
-  const sequences = new Map<string, number>();
   let disposed = false;
 
   function send(socket: WebSocket, value: unknown): void {
@@ -48,6 +53,20 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   }
   function failure(requestId: string, error: unknown): FailureEnvelope {
     return { version: PROTOCOL_VERSION, kind: 'response', requestId, ok: false, error: publicError(error) };
+  }
+  function nextSequence(connection: typeof connections extends Set<infer T> ? T : never, roomId: string): number {
+    const sequence = (connection.sequences.get(roomId) ?? 0) + 1;
+    connection.sequences.set(roomId, sequence);
+    return sequence;
+  }
+  function pushSnapshot(connection: typeof connections extends Set<infer T> ? T : never, roomId: string,
+    subscription: RoomSubscription, snapshot: SnapshotDto): void {
+    const fingerprint = snapshotFingerprint(snapshot);
+    if (subscription.fingerprint === fingerprint) return;
+    subscription.fingerprint = fingerprint;
+    subscription.revision++;
+    send(connection.socket, { version: PROTOCOL_VERSION, kind: 'event', type: 'session.updated', roomId,
+      sequence: nextSequence(connection, roomId), payload: snapshot });
   }
   function execute(actor: AccountProfileDto, request: ClientRequest): Promise<WireResponse> {
     return Promise.resolve().then(() => app.request(actor, request)).then(
@@ -91,17 +110,19 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
         if (!actor) { connection.socket.close(1008, 'Authentication expired'); return; }
         try {
           const snapshot = await app.snapshot(actor, roomId);
-          const sequence = (sequences.get(roomId) ?? 0) + 1;
-          sequences.set(roomId, sequence);
-          send(connection.socket, { version: PROTOCOL_VERSION, kind: 'event', type: 'session.updated', roomId, sequence, payload: snapshot });
+          const subscription = connection.rooms.get(roomId);
+          if (!subscription) continue;
+          // Wait for the initial full read to establish this viewer's baseline. The
+          // projection still runs now, so a genuine change during restoration is retained.
+          if (!subscription.confirmed && subscription.pending > 0) subscription.deferred = true;
+          else pushSnapshot(connection, roomId, subscription, snapshot);
         } catch (error) {
           const code = publicError(error).code;
           if (code === 'not-member' || code === 'room-not-found' || code === 'room-closed') {
             connection.rooms.delete(roomId);
             // 推送能力绑定本次成员身份：被踢/房间移除后必须重新读历史才能恢复聊天推送。
             connection.chatRooms.delete(roomId);
-            const sequence = (sequences.get(roomId) ?? 0) + 1;
-            sequences.set(roomId, sequence);
+            const sequence = nextSequence(connection, roomId);
             const reason = code === 'not-member' ? 'kicked' : 'closed';
             send(connection.socket, { version: PROTOCOL_VERSION, kind: 'event', type: 'room.removed', roomId, sequence, reason });
           }
@@ -153,8 +174,7 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
         const actor = await app.resolveSession(connection.request.headers.cookie);
         if (!actor) { connection.socket.close(1008, 'Authentication expired'); return; }
         if (actor.id !== connection.accountId) return;
-        const sequence = (sequences.get(chat.roomId) ?? 0) + 1;
-        sequences.set(chat.roomId, sequence);
+        const sequence = nextSequence(connection, chat.roomId);
         send(connection.socket, {
           version: PROTOCOL_VERSION, kind: 'event', type: 'chat.message',
           roomId: chat.roomId, sequence,
@@ -178,7 +198,7 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   wss.on('connection', (socket, request) => {
     const accountId = owners.get(request);
     if (!accountId) { socket.close(1008, 'Authentication expired'); return; }
-    const connection = { socket, request, accountId, rooms: new Map<string, RoomSubscription>(), chatRooms: new Set<string>(), chatDelivery: Promise.resolve(), dirty: new Set<string>(), refreshing: false };
+    const connection = { socket, request, accountId, rooms: new Map<string, RoomSubscription>(), sequences: new Map<string, number>(), chatRooms: new Set<string>(), chatDelivery: Promise.resolve(), dirty: new Set<string>(), refreshing: false };
     connections.add(connection);
     let windowStart = now();
     let messages = 0;
@@ -204,7 +224,8 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
           ? parsed.data.payload.roomId : undefined;
         const chatRoom = parsed.data.type === 'chat.history' ? parsed.data.payload.roomId : undefined;
         const subscription = subscriptionRoom
-          ? connection.rooms.get(subscriptionRoom) ?? { pending: 0, confirmed: false } : undefined;
+          ? connection.rooms.get(subscriptionRoom) ?? { pending: 0, confirmed: false, revision: 0 } : undefined;
+        const readRevision = subscription?.revision;
         // Subscribe before reading so changes during projection cannot fall into a gap.
         // Both the read and every push independently enforce current membership.
         if (subscriptionRoom && subscription) {
@@ -227,6 +248,18 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
             }
           } else {
             subscription.confirmed = true;
+            if (parsed.data.type === 'session.get' && subscription.revision === readRevision) {
+              // A push that overtook this read owns the newer baseline; a late read
+              // must never replace it and cause a duplicate hidden-progress frame.
+              subscription.fingerprint = snapshotFingerprint(response.result as SnapshotDto);
+            }
+            if (subscription.deferred) {
+              delete subscription.deferred;
+              // Reproject after the initial response: overlapping reads may already
+              // have delivered a snapshot newer than the deferred projection.
+              connection.dirty.add(subscriptionRoom);
+              void refresh(connection);
+            }
             if (parsed.data.type === 'room.get') {
               // session.get already returned the full snapshot; room.get still needs one.
               connection.dirty.add(subscriptionRoom);
@@ -248,6 +281,11 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
     for (const { socket } of connections) socket.terminate();
     wss.close(); cache.clear(); connections.clear();
   };
+}
+
+function snapshotFingerprint(snapshot: SnapshotDto): string {
+  const { serverTime: _serverTime, ...visible } = snapshot;
+  return canonical(visible);
 }
 
 function canonical(value: unknown): string {

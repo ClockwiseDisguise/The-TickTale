@@ -440,4 +440,3 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     {!publicDeclarationOpen && toast}
   </div>;
 }
-
