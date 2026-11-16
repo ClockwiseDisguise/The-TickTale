@@ -1,8 +1,9 @@
 import type {
   AccountId, CharacterRegistry, CommandActor, DecisionGateway, DecisionId,
   GameId, GameProjectionOptions, GameView, GameViewer, PendingDecision, RandomSource,
-  RoleId, RoomId,
+  RoomId,
 } from '@ticktale/core';
+import { projectGameView } from '@ticktale/core';
 import { createRoomCommandQueue } from './command-queue.js';
 import type { RoomCommandQueue } from './command-queue.js';
 import { roomAdminSummary } from './administration.js';
@@ -18,13 +19,13 @@ import type { GameJournalPage, GameSession, GameSessionSnapshot } from './game-s
 import type { ChatChannel, ChatEntry, ChatPage } from './chat-log.js';
 import {
   actorSnapshot, assertGeneratedGameId, assertGeneratedRoomCode, assertIdentifier, assertRoomCode, isRoomKey, leaveSeat,
-  normalizeRoomKey, normalizeTitle, readRoomTime, requireHost, requireMember, requireRemovable, requireStoryteller,
+  normalizeRoomKey, normalizeTitle, readRoomTime, isHumanStoryteller, requirePreparationController, requireHost, requireMember, requireRemovable, requireStoryteller,
   takeSeat,
 } from './lobby.js';
 import type { JoinThrottle, RoomKeyHasher, RoomRepository } from './ports.js';
 import {
-  evaluateRequirementCandidates, normalizeScript, pruneRoleChoices, randomRolePresets, roomConfigurationView,
-  roomSetupView, sameScript, setupCandidateView, startSeats,
+  normalizeScript, randomRolePresets, roomConfigurationView,
+  roomSetupView, sameScript, startSeats,
 } from './preparation.js';
 import { cloneRoom, roomSeatIds, roomSummary, roomView } from './room.js';
 import type {
@@ -110,7 +111,8 @@ export interface RoomManagerDeps {
   readonly onChange?: (roomId: RoomId) => void;
   /** 聊天写入后的推送回调；不参与房间快照通知。 */
   readonly onChat?: (event: RoomChatEvent) => void;
-  readonly decideStoryteller?: (roomId: RoomId) => ((decision: PendingDecision) => Promise<unknown>) | undefined;
+  readonly aiAvailable?: (ownerId: AccountId) => Promise<boolean>;
+  readonly decideStoryteller?: (roomId: RoomId, ownerId?: AccountId, view?: () => GameView | null) => ((decision: PendingDecision) => Promise<unknown>) | undefined;
   /**
    * 终局战绩落库。房间状态已经提交为 finished 后才调用；重复结束同一局
    * 由宿主按 gameId 幂等处理。回调失败会作为本次操作失败上报。
@@ -120,6 +122,8 @@ export interface RoomManagerDeps {
 
 export interface RoomManager {
   grimoireOperation(roomId: RoomId, actorId: AccountId, operation: GrimoireOperation, grantId: string): Promise<void>;
+  chooseStoryteller(roomId: RoomId, actorId: AccountId, kind: 'human' | 'ai'): Promise<RoomView>;
+  retryStoryteller(roomId: RoomId, actorId: AccountId): Promise<void>;
   create(actor: RoomActor, input: CreateRoomInput): Promise<RoomView>;
   list(viewerId: AccountId, input?: ListRoomsInput): Promise<readonly RoomSummary[]>;
   /** 账号当前所在的未结束房间（大厅或进行中）；多间并存时取最近加入的一间。 */
@@ -160,13 +164,6 @@ export interface RoomManager {
   removeSeat(roomId: RoomId, actorId: AccountId, seat: number): Promise<RoomView>;
   /** 直接设定座位数；缩小座位不得裁掉已入座的玩家。 */
   setSeatCount(roomId: RoomId, actorId: AccountId, seatCount: number): Promise<RoomView>;
-  presetRole(roomId: RoomId, actorId: AccountId, seat: number, role: RoleId): Promise<RoomView>;
-  clearRolePreset(roomId: RoomId, actorId: AccountId, seat: number): Promise<RoomView>;
-  /** 设置某座角色声明的准备期选择；候选由插件声明，房间只做归属与范围校验。 */
-  setRoleChoice(
-    roomId: RoomId, actorId: AccountId, seat: number, requirementId: string, value: RoleId,
-  ): Promise<RoomView>;
-  randomizeRoles(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
 
   /** accepted 在配置校验与 playing CAS 后兑现；completed 等首夜及终局持久化完成。 */
   startGame(roomId: RoomId, actorId: AccountId, configuration?: RoomStartConfiguration): RoomOperation<StartGameResult>;
@@ -361,7 +358,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     room: Room,
     member: ReturnType<typeof requireMember>,
     actorId: AccountId,
-  ): GameViewer => room.storytellerId === actorId
+  ): GameViewer => isHumanStoryteller(room, actorId)
     ? { kind: 'storyteller' as const }
     : member.seat === null ? { kind: 'spectator' as const } : { kind: 'player' as const, seat: member.seat };
   /**
@@ -398,7 +395,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     decision: PendingDecision,
     actorId: AccountId,
   ): void => {
-    const owned = room.storytellerId === actorId
+    const owned = isHumanStoryteller(room, actorId)
       || (member.seat !== null && decision.ownerSeat === member.seat);
     if (!owned) throw new RoomError('decision-not-owner', 'this decision belongs to another participant');
   };
@@ -488,7 +485,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
   const gameActor = (room: Room, actorId: AccountId, type: RoomGameCommand['type']): CommandActor => {
     const member = requireMember(room, actorId);
     if (isStorytellerCommand(type)) {
-      if (room.storytellerId !== actorId) {
+      if (!isHumanStoryteller(room, actorId)) {
         throw new RoomError('forbidden', 'only the storyteller may perform this action');
       }
       return { kind: 'storyteller' };
@@ -496,7 +493,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     if (type !== 'nominate' && type !== 'publicClaim') {
       throw new RoomError('invalid-game-command', `unknown game command: ${String(type)}`);
     }
-    if (room.storytellerId === actorId || member.seat === null) {
+    if (isHumanStoryteller(room, actorId) || member.seat === null) {
       throw new RoomError('forbidden', 'only a seated player may perform this action');
     }
     return { kind: 'player', seat: member.seat };
@@ -583,7 +580,8 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           assertGeneratedRoomCode(id);
           const now = readRoomTime(deps.now);
           const room: Room = {
-            id, title, status: 'lobby', hostId: owner.accountId, storytellerId: owner.accountId,
+            id, title, status: 'lobby', hostId: owner.accountId,
+            storyteller: { kind: 'pending' },
             seatCount, seatIds: Array.from({ length: seatCount }, (_, i) => `seat-${i + 1}`), memberLimit, spectatorVisibility: 'public', keyHash,
             script: null, rolePresets: [],
             members: [{ ...owner, seat: null, joinedAt: now }], bannedAccountIds: [],
@@ -701,7 +699,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         return 'discard';
       }
       if (room.hostId === actorId) throw new RoomError('must-transfer-host', 'transfer host authority before leaving');
-      if (room.storytellerId === actorId) throw new RoomError('must-transfer-storyteller', 'transfer storyteller authority before leaving');
+      if (isHumanStoryteller(room, actorId)) throw new RoomError('must-transfer-storyteller', 'transfer storyteller authority before leaving');
       room.members = room.members.filter((member) => member.accountId !== actorId);
       return true;
     }),
@@ -715,19 +713,45 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       requireStoryteller(room, actorId);
       return leaveSeat(room, targetId);
     }),
-    transferHost: (id, actorId, targetId) => change(id, (room) => {
+    transferHost: (id, actorId, targetId) => changeIn(async roomId => {
+      const room = await find(roomId);
+      assertRoomAction(room, 'read');
+      return room;
+    }, id, (room) => {
       requireHost(room, actorId);
       requireMember(room, targetId);
       if (room.hostId === targetId) return false;
       room.hostId = targetId;
       return true;
     }),
+    async chooseStoryteller(id, actorId, kind) {
+      if (kind !== 'human' && kind !== 'ai') throw new RoomError('invalid-configuration', 'invalid storyteller kind');
+      const current = await loadLobby(id);
+      requireHost(current, actorId);
+      if (current.storyteller.kind === kind) return roomView(current);
+      if (current.storyteller.kind !== 'pending') throw new RoomError('role-conflict', 'storyteller already selected');
+      if (kind === 'ai' && !await deps.aiAvailable?.(actorId)) throw new RoomError('ai-model-unavailable', '请先在账号设置中配置可用模型');
+      return change(id, room => {
+        requireHost(room, actorId);
+        if (room.storyteller.kind === kind) return false;
+        if (room.storyteller.kind !== 'pending') throw new RoomError('role-conflict', 'storyteller already selected');
+        room.storyteller = kind === 'ai' ? { kind: 'ai' } : { kind: 'human', accountId: actorId };
+        if (kind === 'ai') { room.aiOwnerId = actorId; takeSeat(room, actorId, 1); }
+        return true;
+      });
+    },
+    async retryStoryteller(id, actorId) {
+      const { room, session } = await loadSession(id, actorId);
+      requireHost(room, actorId);
+      if (room.storyteller.kind !== 'ai') throw new RoomError('forbidden', 'AI hosting required');
+      session.retryStoryteller();
+    },
     transferStoryteller: (id, actorId, targetId) => change(id, (room) => {
       requireStoryteller(room, actorId);
       const target = requireMember(room, targetId);
       if (target.seat !== null) throw new RoomError('role-conflict', 'leave the player seat before becoming storyteller');
-      if (room.storytellerId === targetId) return false;
-      room.storytellerId = targetId;
+      if (isHumanStoryteller(room, targetId)) return false;
+      room.storyteller = { kind: 'human', accountId: targetId };
       return true;
     }),
     kick: (id, actorId, targetId) => change(id, (room) => {
@@ -786,9 +810,9 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     async setTime(id, actorId, key, value) {
       assertTime(key, value);
       const room = await find(id);
-      requireStoryteller(room, actorId);
+      requirePreparationController(room, actorId);
       if (room.status === 'lobby') return change(id, draft => {
-        requireStoryteller(draft, actorId);
+        requirePreparationController(draft, actorId);
         draft.times = { ...DEFAULT_TIMES, ...draft.times, [key]: value };
         return true;
       });
@@ -798,7 +822,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       return roomView(current);
     },
     setScript: (id, actorId, script) => change(id, (room) => {
-      requireStoryteller(room, actorId);
+      requirePreparationController(room, actorId);
       const next = normalizeScript(script);
       if (sameScript(room.script, next)) return false;
       room.script = next;
@@ -806,7 +830,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       return true;
     }),
     addSeat: (id, actorId) => change(id, (room) => {
-      requireStoryteller(room, actorId);
+      requirePreparationController(room, actorId);
       const { max } = seatRange(room);
       if (room.seatCount >= max) {
         throw new RoomError('invalid-player-count', `seat count cannot exceed ${max}`);
@@ -816,7 +840,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       return true;
     }),
     removeSeat: (id, actorId, seat) => change(id, (room) => {
-      requireStoryteller(room, actorId);
+      requirePreparationController(room, actorId);
       if (!Number.isInteger(seat) || seat < 1 || seat > room.seatCount) {
         throw new RoomError('invalid-seat', 'seat is outside this room');
       }
@@ -831,14 +855,10 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         if (member.seat === seat) member.seat = null;
         else if (member.seat > seat) member.seat -= 1;
       }
-      room.rolePresets = room.rolePresets.flatMap((preset) => preset.seat === seat
-        ? []
-        : [{ ...preset, seat: preset.seat > seat ? preset.seat - 1 : preset.seat }]);
-      pruneRoleChoices(room, deps.registry);
       return true;
     }),
     setSeatCount: (id, actorId, seatCount) => change(id, (room) => {
-      requireStoryteller(room, actorId);
+      requirePreparationController(room, actorId);
       const { min, max } = seatRange(room);
       if (!Number.isInteger(seatCount) || seatCount < min || seatCount > max) {
         throw new RoomError('invalid-player-count', `seat count must be between ${min} and ${max}`);
@@ -853,87 +873,15 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       const previousIds = roomSeatIds(room);
       room.seatIds = Array.from({ length: seatCount }, (_, i) => previousIds[i] ?? `seat-${room.version + 1}-${i + 1}`);
       room.seatCount = seatCount;
-      if (room.rolePresets.some((preset) => preset.seat > seatCount)) {
-        room.rolePresets = room.rolePresets.filter((preset) => preset.seat <= seatCount);
-        pruneRoleChoices(room, deps.registry);
-      }
-      return true;
-    }),
-    presetRole: (id, actorId, seat, role) => change(id, (room) => {
-      requireStoryteller(room, actorId);
-      if (!Number.isInteger(seat) || seat < 1 || seat > room.seatCount) {
-        throw new RoomError('invalid-seat', 'seat is outside this room');
-      }
-      const script = room.script;
-      if (!script) throw new RoomError('invalid-game-setup', 'select a script before presetting roles');
-      if (!script.roles.includes(role)) {
-        throw new RoomError('invalid-role-assignment', `role ${String(role)} is not part of the selected script`);
-      }
-      if (!deps.registry.has(role)) {
-        throw new RoomError('invalid-role-assignment', `role ${String(role)} is not registered`);
-      }
-      if (room.rolePresets.some((preset) => preset.seat !== seat && preset.role === role)) {
-        throw new RoomError('invalid-role-assignment', `role ${String(role)} is already preset for another seat`);
-      }
-      const existing = room.rolePresets.find((preset) => preset.seat === seat);
-      if (existing?.role === role) return false;
-      room.rolePresets = [
-        ...room.rolePresets.filter((preset) => preset.seat !== seat),
-        { seat, role },
-      ].sort((left, right) => left.seat - right.seat);
-      pruneRoleChoices(room, deps.registry);
-      return true;
-    }),
-    clearRolePreset: (id, actorId, seat) => change(id, (room) => {
-      requireStoryteller(room, actorId);
-      if (!Number.isInteger(seat) || seat < 1 || seat > room.seatCount) {
-        throw new RoomError('invalid-seat', 'seat is outside this room');
-      }
-      const remaining = room.rolePresets.filter((preset) => preset.seat !== seat);
-      if (remaining.length === room.rolePresets.length) return false;
-      room.rolePresets = remaining;
-      pruneRoleChoices(room, deps.registry);
-      return true;
-    }),
-    setRoleChoice: (id, actorId, seat, requirementId, value) => change(id, (room) => {
-      requireStoryteller(room, actorId);
-      if (!Number.isInteger(seat) || seat < 1 || seat > room.seatCount) {
-        throw new RoomError('invalid-seat', 'seat is outside this room');
-      }
-      const preset = room.rolePresets.find((candidate) => candidate.seat === seat);
-      if (!preset) throw new RoomError('invalid-role-assignment', `seat ${seat} has no role preset`);
-      const requirement = deps.registry.get(preset.role)?.setup?.requirements
-        ?.find((candidate) => candidate.id === requirementId);
-      if (!requirement) {
-        throw new RoomError('invalid-role-assignment', `role ${preset.role} has no requirement ${String(requirementId)}`);
-      }
-      const candidates = evaluateRequirementCandidates(
-        requirement, setupCandidateView(room, deps.registry),
-      );
-      if (!candidates.includes(value)) {
-        throw new RoomError('invalid-role-assignment', `${String(value)} is not a candidate for ${requirementId}`);
-      }
-      if (preset.choices?.[requirementId] === value) return false;
-      room.rolePresets = room.rolePresets.map((candidate) => candidate.seat === seat
-        ? {
-          seat: candidate.seat,
-          role: candidate.role,
-          choices: { ...(candidate.choices ?? {}), [requirementId]: value },
-        }
-        : candidate);
-      return true;
-    }),
-    randomizeRoles: (id, actorId) => change(id, (room) => {
-      requireStoryteller(room, actorId);
-      room.rolePresets = randomRolePresets(room, deps.registry, deps.random);
-      pruneRoleChoices(room, deps.registry);
       return true;
     }),
 
     startGame(id, actorId, configuration) {
       return operate(id, async accept => {
         const current = await loadLobby(id);
-        requireStoryteller(current, actorId);
+        requirePreparationController(current, actorId);
+        if (current.storyteller.kind === 'human' && !configuration) throw new RoomError('invalid-game-setup', 'human hosting requires a complete configuration');
+        if (current.storyteller.kind === 'ai' && configuration) throw new RoomError('forbidden', 'AI room configuration is server-generated');
         if (sessions.has(id)) throw new RoomError('game-already-started', 'a game session already exists for this room');
         const prepared = cloneRoom(current);
         if (configuration) {
@@ -948,6 +896,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           }
           prepared.rolePresets = presets.map(preset => ({ ...preset, ...(preset.choices ? { choices: { ...preset.choices } } : {}) }));
         }
+        if (current.storyteller.kind === 'ai') prepared.rolePresets = randomRolePresets(prepared, deps.registry, deps.random);
         const { script, seats, setupChoices } = startSeats(prepared, deps.registry);
         const gameId = deps.gameId();
         assertGeneratedGameId(gameId);
@@ -962,7 +911,10 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           gateway: deps.createGateway?.(),
           now: deps.now,
           onChange: () => notify(id),
-          decideStoryteller: deps.decideStoryteller?.(id),
+          automatedHost: current.storyteller.kind === 'ai',
+          // Decisions need the current working state; client snapshots retain the committed baseline.
+          decideStoryteller: deps.decideStoryteller?.(id, current.aiOwnerId,
+            () => projectGameView(session.state, { kind: 'storyteller' }, { withJournal: false })),
         });
 
         const playing = cloneRoom(prepared);
@@ -1075,7 +1027,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     },
     async setVote(id, actorId, voteId, raised, useDeadVote) {
       const { room, member, session } = await loadSession(id, actorId);
-      if (member.seat === null || room.storytellerId === actorId) throw new RoomError('forbidden', 'only seated players can vote');
+      if (member.seat === null || isHumanStoryteller(room, actorId)) throw new RoomError('forbidden', 'only seated players can vote');
       session.setVote(member.seat, voteId, raised, useDeadVote);
     },
     async advanceVote(id, actorId, voteId) {
@@ -1093,9 +1045,22 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         if (command && !writers.has(id)) {
           // The storyteller identity is reloaded, then admission and authorization
           // are rechecked through the same public writer as an HTTP command.
-          void find(id).then(room => {
-            if (!disposed && sessions.get(id) === session && !writers.has(id)) return manager.dispatch(id, room.storytellerId, { type: command }).completed;
-          }).catch(() => undefined);
+          void find(id).then(async room => {
+            if (disposed || sessions.get(id) !== session || writers.has(id)) return;
+            if (room.storyteller.kind === 'ai') {
+              const operation = operate(id, async accept => {
+                const latest = await find(id);
+                if (latest.storyteller.kind !== 'ai' || sessions.get(id) !== session) throw new RoomError('invalid-game', 'session changed before automatic command');
+                session.validate({ type: command }, { kind: 'storyteller' });
+                accept(session.gameId);
+                await session.dispatch({ type: command }, { kind: 'storyteller' });
+                if (session.state.status === 'ended') await finishRoom(id, session);
+              });
+              await operation.completed;
+              return;
+            }
+            if (room.storyteller.kind === 'human') await manager.dispatch(id, room.storyteller.accountId, { type: command }).completed;
+          }).catch(() => { session.pauseAutomation(); });
         }
       }
     },
@@ -1128,7 +1093,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     },
     async pendingDecisions(id, actorId) {
       const { room, member, session } = await loadSession(id, actorId);
-      if (room.storytellerId === actorId) return session.pending;
+      if (isHumanStoryteller(room, actorId)) return session.pending;
       if (member.seat === null) return [];
       return session.pending.filter((decision) => decision.ownerSeat === member.seat);
     },
@@ -1141,7 +1106,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       }
       assertDecisionOwner(room, member, decision, actorId);
       try {
-        session.answer(decisionId, answer, room.storytellerId === actorId);
+        session.answer(decisionId, answer, isHumanStoryteller(room, actorId));
       } catch (cause) {
         throw toRoomDecisionError(cause);
       }
@@ -1152,7 +1117,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       // 放弃是幂等清理：已了结或不存在都当成功，重复清理不报错。
       if (!decision) return;
       assertDecisionOwner(room, member, decision, actorId);
-      session.abandon(decisionId, room.storytellerId === actorId);
+      session.abandon(decisionId, isHumanStoryteller(room, actorId));
     },
   };
   return Object.assign(manager, { administration });

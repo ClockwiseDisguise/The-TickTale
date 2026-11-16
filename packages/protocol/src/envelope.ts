@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { apiErrorSchema } from './errors.js';
 import { roomViewSchema } from './dto/room.js';
 import {
-  activeRoomResponseSchema, assignSeatRequestSchema, createRoomRequestSchema, joinRoomRequestSchema, preparationRequestSchemas, listRoomsRequestSchema, listRoomsResponseSchema,
+  chooseStorytellerRequestSchema, activeRoomResponseSchema, assignSeatRequestSchema, createRoomRequestSchema, joinRoomRequestSchema, preparationRequestSchemas, listRoomsRequestSchema, listRoomsResponseSchema,
   memberRequestSchema, mineRoomRequestSchema, roomRequestSchema, setVisibilityRequestSchema, sitRequestSchema,
 } from './rest/rooms.js';
 import { setupSchema, configurationSchema } from './dto/preparation.js';
@@ -23,6 +23,8 @@ function roomCommand<TType extends string, TPayload extends z.ZodType>(type: TTy
 }
 
 export const clientRequestSchema = z.discriminatedUnion('type', [
+  roomCommand('room.chooseStoryteller', chooseStorytellerRequestSchema),
+  roomCommand('storyteller.retry', roomRequestSchema),
   roomCommand('grimoire.open', requestPayloadSchemas['grimoire.open']),
   roomCommand('grimoire.close', requestPayloadSchemas['grimoire.close']),
   roomCommand('grimoire.finish', requestPayloadSchemas['grimoire.finish']),
@@ -51,10 +53,6 @@ export const clientRequestSchema = z.discriminatedUnion('type', [
   roomCommand('room.setSeatCount', preparationRequestSchemas['room.setSeatCount']),
   roomCommand('room.setTime', preparationRequestSchemas['room.setTime']),
   roomCommand('room.removeSeat', preparationRequestSchemas['room.removeSeat']),
-  roomCommand('room.presetRole', preparationRequestSchemas['room.presetRole']),
-  roomCommand('room.clearRolePreset', preparationRequestSchemas['room.clearRolePreset']),
-  roomCommand('room.setRoleChoice', preparationRequestSchemas['room.setRoleChoice']),
-  roomCommand('room.randomizeRoles', preparationRequestSchemas['room.randomizeRoles']),
   roomCommand('session.get', requestPayloadSchemas['session.get']),
   roomCommand('session.journal', requestPayloadSchemas['session.journal']),
   roomCommand('storyteller.control', requestPayloadSchemas['storyteller.control']),

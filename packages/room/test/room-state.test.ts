@@ -11,7 +11,7 @@ function roomIn(status: RoomState): Room {
     title: '状态机',
     status,
     hostId: 'host' as AccountId,
-    storytellerId: 'host' as AccountId,
+    storyteller: { kind: 'human', accountId: 'host' as AccountId },
     seatCount: 5,
     memberLimit: 32,
     spectatorVisibility: 'public',

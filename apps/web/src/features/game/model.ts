@@ -16,6 +16,9 @@ export interface VoteResult { actorId?: string; targetId: string; votes: number;
 export interface SelfRole { roleId: string; abilityRoleId?: string; faction: Faction; remaining?: number; evilInfo?: string[] }
 export interface RoomMember { id: string; name: string; avatar?: string; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
 export interface GameSnapshot {
+  storytellerKind?: 'pending' | 'human' | 'ai';
+  isRoomHost?: boolean;
+  canStartGame?: boolean;
   gameId?: string;
   completedDeclarationIntents?: readonly string[];
   pendingDeclaration?: GameDto['pendingDeclaration']; declarationResult?: GameDto['declarationResult'];
@@ -48,6 +51,6 @@ export interface GameSnapshot {
 export interface StorytellerSnapshot extends GameSnapshot { viewer: 'storyteller'; secretSeats: SecretSeat[]; queue: NightAction[]; }
 export type RoomSnapshot = GameSnapshot | StorytellerSnapshot;
 export const isStoryteller = (snapshot: RoomSnapshot): snapshot is StorytellerSnapshot => snapshot.viewer === 'storyteller' && 'secretSeats' in snapshot;
-export interface Command { intentId?: string; type: 'reviewDeclaration' | 'slayerClaim' | 'grimoireOpen' | 'grimoireClose' | 'grimoireFinish' | 'grimoireWait' | 'time' | 'script' | 'preset' | 'roleChoice' | 'randomize' | 'addSeat' | 'setSeatCount' | 'removeSeat' | 'distribute' | 'sit' | 'stand' | 'assignSeat' | 'removePlayer' | 'kick' | 'leave' | 'close' | 'selectInformation' | 'submitAction' | 'resolve' | 'tick' | 'nominate' | 'vote' | 'advanceVote' | 'dawn' | 'night' | 'execute' | 'nominations' | 'startVote' | 'endNominations' | 'lastCall' | 'extend' | 'forceFinish' | 'refresh' | 'answer' | 'abandon' | 'control' | 'publicClaim' | 'storytellerKill'; answer?: Extract<import('../../shared/network').Request, { type: 'decision.answer' }>['payload']['answer']; id?: string; actorId?: string; actionId?: string; voterId?: string; voteTargetId?: string; ids?: string[]; roleIds?: string[]; text?: string; text2?: string; yes?: boolean; useDeadVote?: boolean; value?: number; key?: string; now?: number; faction?: Faction }
+export interface Command { intentId?: string; type: 'transferHost' | 'chooseStoryteller' | 'retryStoryteller' | 'reviewDeclaration' | 'slayerClaim' | 'grimoireOpen' | 'grimoireClose' | 'grimoireFinish' | 'grimoireWait' | 'time' | 'script' | 'preset' | 'roleChoice' | 'randomize' | 'addSeat' | 'setSeatCount' | 'removeSeat' | 'distribute' | 'sit' | 'stand' | 'assignSeat' | 'removePlayer' | 'kick' | 'leave' | 'close' | 'selectInformation' | 'submitAction' | 'resolve' | 'tick' | 'nominate' | 'vote' | 'advanceVote' | 'dawn' | 'night' | 'execute' | 'nominations' | 'startVote' | 'endNominations' | 'lastCall' | 'extend' | 'forceFinish' | 'refresh' | 'answer' | 'abandon' | 'control' | 'publicClaim' | 'storytellerKill'; answer?: Extract<import('../../shared/network').Request, { type: 'decision.answer' }>['payload']['answer']; id?: string; actorId?: string; actionId?: string; voterId?: string; voteTargetId?: string; ids?: string[]; roleIds?: string[]; text?: string; text2?: string; yes?: boolean; useDeadVote?: boolean; value?: number; key?: string; now?: number; faction?: Faction }
 export interface GameAdapter { chat?: RoomChat; getSnapshot(): RoomSnapshot; dispatch(command: Command): void | Promise<void>; subscribe(listener: () => void): () => void; clear(): void; dispose?(): void }
 export const remoteWriteBlocked = (snapshot: RoomSnapshot) => (snapshot.network.connection !== 'connected' || snapshot.network.busy);

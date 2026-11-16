@@ -97,13 +97,14 @@ function select(id: string) {
 function update(snapshot: SnapshotDto) {
   latest = snapshot;
   const room = snapshot.room;
+  const humanStorytellerId = room.storyteller.kind === 'human' ? room.storyteller.accountId : undefined;
   errorLine.hidden = true;
-  const members = [...room.members].sort((a, b) => a.accountId === room.storytellerId ? -1 : b.accountId === room.storytellerId ? 1 : (a.seat ?? 99) - (b.seat ?? 99));
+  const members = [...room.members].sort((a, b) => a.accountId === humanStorytellerId ? -1 : b.accountId === humanStorytellerId ? 1 : (a.seat ?? 99) - (b.seat ?? 99));
   const existing = new Set(members.map(member => member.accountId));
   for (const [id, frame] of clients) {
     if (!existing.has(id)) { frame.remove(); clients.delete(id); }
   }
-  if (!existing.has(active)) active = room.storytellerId;
+  if (!existing.has(active)) active = humanStorytellerId ?? room.hostId;
   // Preserve the actual room clients across every snapshot and identity switch.
   for (const member of members) {
     if (clients.has(member.accountId)) continue;
@@ -121,11 +122,11 @@ function update(snapshot: SnapshotDto) {
     button.type = 'button'; button.dataset.actorId = member.accountId;
     button.setAttribute('aria-pressed', String(member.accountId === active));
     const marker = document.createElement('span'); marker.className = 'lab-marker';
-    marker.textContent = member.accountId === room.storytellerId ? '书' : member.seat === null ? '旁' : String(member.seat).padStart(2, '0');
+    marker.textContent = member.accountId === humanStorytellerId ? '书' : member.seat === null ? '旁' : String(member.seat).padStart(2, '0');
     const detail = document.createElement('span'); detail.className = 'lab-actor-detail';
     const name = document.createElement('strong'); name.textContent = member.displayName;
     const state = document.createElement('small');
-    state.textContent = member.accountId === room.storytellerId ? '主持本场' : member.seat === null ? '未入座' : `${member.seat} 号座位`;
+    state.textContent = member.accountId === humanStorytellerId ? '主持本场' : member.seat === null ? '未入座' : `${member.seat} 号座位`;
     detail.append(name, state); button.append(marker, detail);
     button.onclick = () => { select(member.accountId); setSidebarOpen(false); };
     return button;

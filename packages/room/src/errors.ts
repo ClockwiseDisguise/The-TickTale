@@ -1,4 +1,5 @@
 export type RoomErrorCode =
+  | 'ai-model-unavailable'
   | 'invalid-room' | 'room-not-found' | 'room-closed' | 'room-started' | 'game-ended'
   | 'not-member' | 'room-full' | 'forbidden' | 'banned' | 'active-room' | 'invalid-seat' | 'seat-occupied'
   | 'role-conflict' | 'must-transfer-host' | 'must-transfer-storyteller' | 'version-conflict'

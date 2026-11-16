@@ -153,6 +153,10 @@ export function roomReadiness(room: Room, registry: CharacterRegistry): RoomStar
   const seatCountInRange = script !== null
     && room.seatCount >= script.minPlayers && room.seatCount <= script.maxPlayers;
   const allSeatsOccupied = seats.every((seat) => occupied.has(seat));
+  if (room.storyteller.kind === 'ai') return {
+    scriptSelected, seatCountInRange, allSeatsOccupied, allSeatsPreset: true, assignmentValid: true,
+    canStart: scriptSelected && seatCountInRange && allSeatsOccupied,
+  };
   const allSeatsPreset = seats.every((seat) => presets.has(seat));
   const complete = script !== null && seatCountInRange && allSeatsPreset;
   const assignment: SetupSeat[] = seats.map((seat) => ({ seat, role: presets.get(seat)! }));
@@ -234,28 +238,7 @@ export function roomConfigurationView(room: Room, registry: CharacterRegistry): 
   };
 }
 
-/**
- * 清理失效的准备期选择：未声明的键、以及已不在当前候选里的值。只删除、
- * 不替换 —— 说书人需要重新选择，而不是被悄悄换成一个相近答案。
- */
-export function pruneRoleChoices(room: Room, registry: CharacterRegistry): void {
-  const view = setupCandidateView(room, registry);
-  room.rolePresets = room.rolePresets.map((preset) => {
-    const requirements = requirementsOf(preset.role, registry);
-    const choices: Record<string, RoleId> = {};
-    for (const requirement of requirements) {
-      const value = preset.choices?.[requirement.id];
-      if (value !== undefined && evaluateRequirementCandidates(requirement, view).includes(value)) {
-        choices[requirement.id] = value;
-      }
-    }
-    return Object.keys(choices).length > 0
-      ? { seat: preset.seat, role: preset.role, choices }
-      : { seat: preset.seat, role: preset.role };
-  });
-}
-
-/** Compatibility API. The web editor uses the same pure generator locally. */
+/** Generates the complete server-owned setup for AI hosting. */
 export function randomRolePresets(room: Room, registry: CharacterRegistry, random: RandomSource): RoomRolePreset[] {
   if (!room.script) throw new RoomError('invalid-game-setup', 'select a script before distributing roles');
   if (room.seatCount < room.script.minPlayers || room.seatCount > room.script.maxPlayers) {

@@ -1,3 +1,4 @@
+import { createHumanRoom } from './test-kit.js';
 import type {
   AccountId, CharacterPlugin, CharacterRegistry, RandomSource, RoleId, RoomId,
 } from '@ticktale/core';
@@ -8,7 +9,7 @@ import {
 import type {
   Room, RoomActor, RoomManagerDeps, RoomRolePreset, RoomScript,
 } from '../src/index.js';
-import { startSeats } from '../src/preparation.js';
+import { startSeats, randomRolePresets, roomConfigurationView } from '../src/preparation.js';
 import {
   createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher,
 } from './test-kit.js';
@@ -115,240 +116,92 @@ interface PrepareOptions {
 }
 
 async function prepare(options: PrepareOptions = {}) {
-  const deps = { registry: choiceRegistry(), ...options.deps };
-  const { manager } = kit(deps);
-  const room = await manager.create(host, { title: '准备间', roomKey: KEY, seatCount: 6 });
+  const { manager, registry } = kit({ registry: choiceRegistry(), ...options.deps });
+  const room = await createHumanRoom(manager, host, { title: '准备间', roomKey: KEY, seatCount: 6 });
   for (const [index, player] of players.entries()) {
     await manager.join(room.id, player, KEY);
     await manager.sit(room.id, player.accountId, index + 1);
   }
-  await manager.setScript(room.id, host.accountId, options.script ?? CHOICE_SCRIPT);
-  for (const [index, role] of (options.presets ?? DEFAULT_ROLES).entries()) {
-    await manager.presetRole(room.id, host.accountId, index + 1, role);
-  }
-  return { manager, roomId: room.id };
+  const script = options.script ?? CHOICE_SCRIPT;
+  await manager.setScript(room.id, host.accountId, script);
+  const configuration = { seatCount: 6, script, times: (await manager.getSetup(room.id, host.accountId)).times,
+    rolePresets: (options.presets ?? DEFAULT_ROLES).map((role, i) => ({ seat: i + 1, role, choices: {} as Record<string, RoleId> })) };
+  return { manager, registry, roomId: room.id, configuration };
 }
 
-function isAdjacent(left: number, right: number, seatCount: number): boolean {
+function isAdjacent(left: number, right: number, count: number) {
   const distance = Math.abs(left - right);
-  return distance === 1 || distance === seatCount - 1;
+  return distance === 1 || distance === count - 1;
 }
 
-describe('room setup choices', () => {
-  it('keeps pending choices in the storyteller configuration only', async () => {
-    const { manager, roomId } = await prepare();
-
-    const setup = await manager.getSetup(roomId, players[0]!.accountId);
-    expect(setup.readiness).toEqual({
-      scriptSelected: true,
-      seatCountInRange: true,
-      allSeatsOccupied: true,
-      allSeatsPreset: true,
-      assignmentValid: true,
-      canStart: false,
-    });
-    expect(JSON.stringify(setup)).not.toContain('disguise');
-
-    const configuration = await manager.getConfiguration(roomId, host.accountId);
-    expect(configuration.pendingChoices).toEqual([
-      { seat: 1, requirementId: 'disguise', prompt: PROMPT },
-    ]);
-    expect(configuration.rolePresets[0]).toEqual({
-      seat: 1,
-      role: 'drunk',
-      requirements: [{ id: 'disguise', prompt: PROMPT, candidates: ['monk'] }],
-    });
+describe('final setup configuration', () => {
+  it('submits a complete choice through the engine and keeps it out of player views', async () => {
+    const { manager, roomId, configuration } = await prepare();
+    try {
+      configuration.rolePresets[0]!.choices.disguise = 'monk' as RoleId;
+      await manager.startGame(roomId, host.accountId, configuration).completed;
+      const player = await manager.getGameView(roomId, players[0]!.accountId);
+      expect(player.kind).toBe('player');
+      if (player.kind !== 'player') throw new Error('wrong view');
+      expect(player.self.identity).toEqual({ role: 'monk', alignment: 'good' });
+      expect(JSON.stringify(player)).not.toContain('"disguise"');
+      const truth = await manager.getGameView(roomId, host.accountId);
+      expect(truth.players[0]).toMatchObject({ role: 'drunk' });
+      expect(await manager.getSetup(roomId, players[0]!.accountId)).not.toHaveProperty('rolePresets');
+    } finally { manager.dispose(); }
   });
 
-  it('validates setRoleChoice and unlocks the start checklist', async () => {
-    const { manager, roomId } = await prepare();
-
-    await expect(manager.setRoleChoice(
-      roomId, players[0]!.accountId, 1, 'disguise', 'monk',
-    )).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(manager.setRoleChoice(roomId, host.accountId, 0, 'disguise', 'monk'))
-      .rejects.toMatchObject({ code: 'invalid-seat' });
-    await expect(manager.setRoleChoice(roomId, host.accountId, 7, 'disguise', 'monk'))
-      .rejects.toMatchObject({ code: 'invalid-seat' });
-    await expect(manager.setRoleChoice(roomId, host.accountId, 2, 'disguise', 'monk'))
-      .rejects.toMatchObject({ code: 'invalid-role-assignment' });
-    await expect(manager.setRoleChoice(roomId, host.accountId, 1, 'unknown', 'monk'))
-      .rejects.toMatchObject({ code: 'invalid-role-assignment' });
-    await expect(manager.setRoleChoice(roomId, host.accountId, 1, 'disguise', 'washerwoman'))
-      .rejects.toMatchObject({ code: 'invalid-role-assignment' });
-
-    const first = await manager.setRoleChoice(roomId, host.accountId, 1, 'disguise', 'monk');
-    const idempotent = await manager.setRoleChoice(roomId, host.accountId, 1, 'disguise', 'monk');
-    expect(idempotent.version).toBe(first.version);
-
-    const configuration = await manager.getConfiguration(roomId, host.accountId);
-    expect(configuration.rolePresets[0]?.choices).toEqual({ disguise: 'monk' });
-    expect(configuration.pendingChoices).toEqual([]);
-    expect(configuration.readiness.canStart).toBe(true);
+  it('rejects incomplete and invalid choices without committing a local draft', async () => {
+    const { manager, roomId, configuration } = await prepare();
+    try {
+      const before = await manager.getConfiguration(roomId, host.accountId);
+      for (const choices of [{} as Record<string, RoleId>, { disguise: 'washerwoman' }, { other: 'monk' }]) {
+        await expect(manager.startGame(roomId, host.accountId, { ...configuration, rolePresets: configuration.rolePresets.map((row, i) => i ? row : { ...row, choices }) }).completed).rejects.toMatchObject({ code: 'invalid-game-setup' });
+        expect(await manager.getConfiguration(roomId, host.accountId)).toEqual(before);
+      }
+      await expect(manager.getConfiguration(roomId, players[0]!.accountId)).rejects.toMatchObject({ code: 'forbidden' });
+    } finally { manager.dispose(); }
   });
 
-  it('passes the choice through the engine and keeps it out of public views', async () => {
-    const { manager, roomId } = await prepare();
-    await manager.setRoleChoice(roomId, host.accountId, 1, 'disguise', 'monk');
-
-    const result = await manager.startGame(roomId, host.accountId).completed;
-    expect(result.room.status).toBe('playing');
-
-    const playerView = await manager.getGameView(roomId, players[0]!.accountId);
-    expect(playerView.kind).toBe('player');
-    if (playerView.kind !== 'player') throw new Error('unreachable');
-    expect(playerView.self.identity).toEqual({ role: 'monk', alignment: 'good' });
-
-    const storytellerView = await manager.getGameView(roomId, host.accountId);
-    if (storytellerView.kind !== 'storyteller') throw new Error('unreachable');
-    expect(storytellerView.players.find((player) => player.seat === 1)?.role).toBe('drunk');
-    expect(JSON.stringify(playerView)).not.toContain('"disguise"');
-  });
-
-  it('refuses to start while a declared choice is missing', async () => {
-    const { manager, roomId } = await prepare();
-
-    await expect(manager.startGame(roomId, host.accountId).completed)
-      .rejects.toMatchObject({ code: 'invalid-game-setup' });
-    expect((await manager.get(roomId, host.accountId)).status).toBe('lobby');
-  });
-
-  it('prunes choices that its role no longer declares or that fell out of the candidates', async () => {
-    const { manager, roomId } = await prepare();
-    await manager.setRoleChoice(roomId, host.accountId, 1, 'disguise', 'monk');
-
-    // 把 monk 换进在场座位：monk 不再是酒鬼的候选，旧选择必须清掉。
-    await manager.presetRole(roomId, host.accountId, 4, 'monk');
-    const configuration = await manager.getConfiguration(roomId, host.accountId);
-    const preset = configuration.rolePresets.find((candidate) => candidate.seat === 1);
-    expect(preset?.choices).toBeUndefined();
-    expect(preset?.requirements[0]?.value).toBeUndefined();
-    expect(configuration.pendingChoices).toEqual([
-      { seat: 1, requirementId: 'disguise', prompt: PROMPT },
-    ]);
-
-    await manager.setRoleChoice(roomId, host.accountId, 1, 'disguise', 'investigator');
-    await manager.presetRole(roomId, host.accountId, 1, 'investigator');
-    const afterRoleChange = await manager.getConfiguration(roomId, host.accountId);
-    expect(afterRoleChange.rolePresets.find((candidate) => candidate.seat === 1)?.choices)
-      .toBeUndefined();
-  });
-
-  it('rejects missing, out-of-range and undeclared choices at the start gate', () => {
+  it('validates declared choices at the final start gate', () => {
     const registry = choiceRegistry();
     const room = craftRoom({ seat: 1, role: 'drunk' as RoleId });
-    const replaceDrunk = (preset: RoomRolePreset): void => {
-      room.rolePresets = [
-        preset,
-        ...room.rolePresets.filter((candidate) => candidate.seat !== 1),
-      ];
-    };
     expect(() => startSeats(room, registry)).toThrow(/explicit choice/);
-
-    replaceDrunk({ seat: 1, role: 'drunk' as RoleId, choices: { disguise: 'washerwoman' } });
+    room.rolePresets[0] = { ...room.rolePresets[0]!, choices: { disguise: 'washerwoman' as RoleId } };
     expect(() => startSeats(room, registry)).toThrow(/outside the declared candidates/);
-
-    replaceDrunk({ seat: 1, role: 'drunk' as RoleId, choices: { other: 'monk' } });
+    room.rolePresets[0] = { ...room.rolePresets[0]!, choices: { other: 'monk' as RoleId } };
     expect(() => startSeats(room, registry)).toThrow(/not declared/);
   });
 
-  it('fills random choices and keeps retrying until seating rules hold', async () => {
-    const { manager, roomId } = await prepare({ script: NEIGHBOR_SCRIPT, presets: [] });
-    await manager.randomizeRoles(roomId, host.accountId);
-
-    const configuration = await manager.getConfiguration(roomId, host.accountId);
-    const drunkPreset = configuration.rolePresets.find((preset) => preset.role === 'drunk');
+  it('generates valid random choices and neighboring demon/minion seats for AI setup', () => {
+    const room = { ...craftRoom({ seat: 1, role: 'drunk' as RoleId }), script: NEIGHBOR_SCRIPT };
+    const roles = randomRolePresets(room, choiceRegistry(), createTestRandom(7));
+    const drunkPreset = roles.find(p => p.role === 'drunk');
     expect(drunkPreset?.choices?.disguise).toBeDefined();
-    expect(configuration.pendingChoices).toEqual([]);
-    expect(configuration.readiness.canStart).toBe(true);
-
-    const marionettePreset = configuration.rolePresets.find((preset) => preset.role === 'marionette');
-    const impPreset = configuration.rolePresets.find((preset) => preset.role === 'imp');
-    expect(marionettePreset).toBeDefined();
-    expect(impPreset).toBeDefined();
-    expect(isAdjacent(marionettePreset!.seat, impPreset!.seat, 6)).toBe(true);
+    const minion = roles.find(p => p.role === 'marionette')!;
+    const demon = roles.find(p => p.role === 'imp')!;
+    expect(isAdjacent(minion.seat, demon.seat, 6)).toBe(true);
+    expect(() => startSeats({ ...room, rolePresets: roles }, choiceRegistry())).not.toThrow();
   });
 
-  it('rejects without saving an invalid preset when seating retries run out', async () => {
-    // Fix roles by identity: generator draw order is deliberately not part of the contract.
-    const stuck: RandomSource = {
-      next: () => 0,
-      int: (minInclusive) => minInclusive,
-      pick: (items) => items[0]!,
-      shuffle: (items) => {
-        if (items.length !== 6) return items;
-        const ordinary = items.filter(item => String(item) !== 'marionette' && String(item) !== 'imp');
-        return [items.find(item => String(item) === 'marionette')!, ordinary[0]!, ordinary[1]!, items.find(item => String(item) === 'imp')!, ordinary[2]!, ordinary[3]!];
-      },
-    };
-    const { manager, roomId } = await prepare({
-      script: NEIGHBOR_SCRIPT,
-      presets: [],
-      deps: { random: stuck },
-    });
-
-    await expect(manager.randomizeRoles(roomId, host.accountId))
-      .rejects.toMatchObject({ code: 'invalid-game-setup' });
-    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual([]);
+  it('fails random generation when the random source cannot satisfy seating constraints', () => {
+    const random: RandomSource = { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => {
+      if (items.length !== 6) return items;
+      const other = items.filter(item => String(item) !== 'marionette' && String(item) !== 'imp');
+      return [items.find(item => String(item) === 'marionette')!, other[0]!, other[1]!, items.find(item => String(item) === 'imp')!, other[2]!, other[3]!];
+    } };
+    const room = { ...craftRoom({ seat: 1, role: 'drunk' as RoleId }), script: NEIGHBOR_SCRIPT };
+    expect(() => randomRolePresets(room, choiceRegistry(), random)).toThrow();
   });
 
-  it('keeps the lobby readable when a candidate function throws', async () => {
-    const boom: CharacterPlugin = {
-      id: 'boom' as RoleId,
-      team: 'outsider',
-      hooks: {},
-      setup: {
-        requirements: [
-          {
-            id: 'x',
-            kind: 'role',
-            prompt: '坏候选',
-            candidates: () => { throw new Error('boom'); },
-          },
-        ],
-      },
-    };
-    const { registry, script, presets } = brokenKit(boom);
-    const { manager, roomId } = await prepare({ script, presets, deps: { registry } });
-
-    const setup = await manager.getSetup(roomId, players[0]!.accountId);
-    expect(setup.readiness.assignmentValid).toBe(true);
-    expect(setup.readiness.canStart).toBe(false);
-
-    const configuration = await manager.getConfiguration(roomId, host.accountId);
-    expect(configuration.rolePresets[0]?.requirements).toEqual([
-      { id: 'x', prompt: '坏候选', candidates: [] },
-    ]);
-    expect(configuration.pendingChoices).toEqual([
-      { seat: 1, requirementId: 'x', prompt: '坏候选' },
-    ]);
-
-    await expect(manager.setRoleChoice(roomId, host.accountId, 1, 'x', 'monk'))
-      .rejects.toMatchObject({ code: 'invalid-role-assignment' });
-    await expect(manager.startGame(roomId, host.accountId).completed)
-      .rejects.toMatchObject({ code: 'invalid-game-setup' });
-  });
-
-  it('treats a malformed requirements declaration as empty instead of crashing', async () => {
-    const malformed: CharacterPlugin = {
-      id: 'malformed' as RoleId,
-      team: 'outsider',
-      hooks: {},
-      setup: { requirements: 'nope' } as unknown as CharacterPlugin['setup'],
-    };
-    const { registry, script, presets } = brokenKit(malformed);
-    const { manager, roomId } = await prepare({ script, presets, deps: { registry } });
-
-    const setup = await manager.getSetup(roomId, players[0]!.accountId);
-    expect(setup.readiness.assignmentValid).toBe(false);
-    expect(setup.readiness.canStart).toBe(false);
-
-    const configuration = await manager.getConfiguration(roomId, host.accountId);
-    expect(configuration.rolePresets[0]?.requirements).toEqual([]);
-    expect(configuration.pendingChoices).toEqual([]);
-
-    await expect(manager.startGame(roomId, host.accountId).completed)
-      .rejects.toMatchObject({ code: 'invalid-game-setup' });
+  it('keeps a malformed candidate declaration readable and rejects its final configuration', () => {
+    const plugin: CharacterPlugin = { id: 'boom', team: 'outsider', hooks: {}, setup: {
+      requirements: [{ id: 'x', kind: 'role', prompt: '坏候选', candidates: () => { throw new Error('boom'); } }],
+    } };
+    const { registry, script, presets } = brokenKit(plugin);
+    const room = { ...craftRoom({ seat: 1, role: plugin.id }), script, rolePresets: presets.map((role, i) => ({ seat: i + 1, role })) };
+    expect(roomConfigurationView(room, registry).rolePresets[0]?.requirements).toEqual([{ id: 'x', prompt: '坏候选', candidates: [] }]);
+    expect(() => startSeats(room, registry)).toThrow();
   });
 });
 
@@ -381,7 +234,7 @@ function craftRoom(drunkPreset: RoomRolePreset): Room {
     title: '准备间',
     status: 'lobby',
     hostId: host.accountId,
-    storytellerId: host.accountId,
+    storyteller: { kind: 'human', accountId: host.accountId },
     seatCount: 6,
     memberLimit: 32,
     spectatorVisibility: 'public',

@@ -8,7 +8,7 @@ const profile = {
   avatar: null, createdAt: 1000, recordsVisibility: 'public', role: 'user',
 };
 const room = {
-  id: '123456', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storytellerId: 'account-1',
+  id: '123456', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storyteller: { kind: 'human', accountId: 'account-1' },
   seatCount: 2, memberLimit: 4, spectatorVisibility: 'public', version: 0, createdAt: 1000, updatedAt: 1000,
   members: [
     { accountId: 'account-1', displayName: '爱丽丝', seat: null, joinedAt: 1000 },
@@ -132,8 +132,8 @@ describe('lobby contracts', () => {
   it.each([
     { members: [room.members[0], room.members[0]] },
     { members: [room.members[0], room.members[1], { accountId: 'account-3', displayName: '查理', seat: 1, joinedAt: 1000 }] },
-    { storytellerId: 'missing' },
-    { storytellerId: 'account-2' },
+    { storyteller: { kind: 'human', accountId: 'missing' } },
+    { storyteller: { kind: 'human', accountId: 'account-2' } },
     { members: [room.members[0], { ...room.members[1], seat: 3 }] },
     { updatedAt: 999 },
     { memberLimit: 1 },
@@ -373,7 +373,7 @@ describe('game error codes', () => {
 describe('admin contracts', () => {
   const adminRoom = {
     id: '123456', title: '今晚的钟楼', status: 'playing', hostId: 'account-1', hostDisplayName: '爱丽丝',
-    storytellerId: 'account-2', storytellerDisplayName: '鲍勃', seatCount: 5, memberLimit: 20,
+    storyteller: { kind: 'human', accountId: 'account-2' }, storytellerDisplayName: '鲍勃', seatCount: 5, memberLimit: 20,
     spectatorVisibility: 'public', memberCount: 5, occupiedSeats: 5, hasActiveGame: true,
     script: { id: 'trouble-brewing', name: '暗流涌动' }, version: 3, createdAt: 1000, updatedAt: 2000,
   };

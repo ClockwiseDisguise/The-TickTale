@@ -131,6 +131,7 @@ export async function startRuntime({ storage = 'pglite' } = {}) {
     host = await createActor('说书人');
     const room = roomViewSchema.parse(await host.client.request('room.create', { title: '本地房间联调', roomKey, seatCount: 5, memberLimit: 64 }));
     roomId = room.id;
+    await host.client.request('room.chooseStoryteller', { roomId, kind: 'human' });
     host.client.listeners.add(event => {
       if (event.type === 'session.updated' && event.roomId === roomId && event.payload.room.status === 'lobby'
         && event.payload.room.seatIds?.some(id => !seenSeats.has(id))) void reconcile().catch(() => {});

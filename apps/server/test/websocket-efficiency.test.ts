@@ -27,6 +27,7 @@ async function fixture() {
   const room = await runtime.application.request(host, {
     version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type: 'room.create', payload: { title: 'Room', roomKey: 'Night-26', seatCount: 5 },
   }) as { id: string };
+  await runtime.application.request(host, request('room.chooseStoryteller', room.id, { kind: 'human' }));
   await runtime.application.request(player, request('room.join', room.id, { roomKey: 'Night-26' }));
   // Only transport authentication is substituted; room commands/projections use the real application.
   runtime.application.resolveSession = async () => player;

@@ -1,3 +1,4 @@
+import { isHumanStoryteller } from '../../../shared/roomIdentity';
 import type { JournalEntry } from '@ticktale/core';
 import type { JournalPageDto, SnapshotDto } from '@ticktale/protocol';
 
@@ -30,7 +31,7 @@ export function createJournalSync(accountId: string, readPage: ReadPage, isConne
 
   function journalScopeOf(next: SnapshotDto): string {
     if (!next.game) return '';
-    if (next.room.storytellerId === accountId) return next.game.id + ':truth';
+    if (isHumanStoryteller(next.room, accountId)) return next.game.id + ':truth';
     const member = next.room.members.find(candidate => candidate.accountId === accountId);
     return member?.seat !== null && member?.seat !== undefined
       ? next.game.id + ':seat' + member.seat

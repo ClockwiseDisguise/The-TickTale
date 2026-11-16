@@ -14,7 +14,8 @@ it('creates five empty seats without choosing a script or allowing distribution'
     expect(snapshot.room.seatCount).toBe(5);
     expect(snapshot.setup.script).toBeNull();
     expect(snapshot.setup.readiness).toMatchObject({ scriptSelected: false, canStart: false });
-    expect(snapshot.configuration?.rolePresets).toEqual([]);
+    expect(snapshot.room.storyteller).toEqual({ kind: 'pending' });
+    expect(snapshot.configuration).toBeUndefined();
     await expect(runtime.application.request(host, { version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type: 'game.start', payload: { roomId: room.id } })).rejects.toBeTruthy();
   } finally { runtime.dispose(); }
 });

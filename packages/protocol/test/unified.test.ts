@@ -28,14 +28,19 @@ describe('canonical transport', () => {
     expect(loginRequestSchema.safeParse({ username: 'person', password: 'password', captchaId: 'challenge', captcha: 'ABCDE', browserId: 'browser-123456789' }).success).toBe(true);
     expect(loginRequestSchema.safeParse({ username: 'person', password: 'password', browserId: 'browser-123456789' }).success).toBe(false);
   });
-  it('accepts a bounded complete draft on final distribution and supports legacy preparation commands', () => {
+  it('accepts complete final distribution and rejects removed preparation commands', () => {
     const request = { version: PROTOCOL_VERSION, kind: 'request', requestId: 'request-1', type: 'game.start', payload: { roomId: '100001' } };
     expect(clientRequestSchema.safeParse(request).success).toBe(true);
     const configuration = { seatCount: 5, script: { id: 'tb', name: '暗流涌动', roles: ['imp'], minPlayers: 5, maxPlayers: 15 }, times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 }, rolePresets: [{ seat: 1, role: 'imp' }] };
     expect(clientRequestSchema.safeParse({ ...request, payload: { roomId: '100001', configuration } }).success).toBe(true);
     expect(clientRequestSchema.safeParse({ ...request, payload: { roomId: '100001', configuration: { ...configuration, times: { ...configuration.times, chat: 1 } } } }).success).toBe(false);
     expect(clientRequestSchema.safeParse({ ...request, payload: { ...request.payload, seats: [] } }).success).toBe(false);
-    expect(clientRequestSchema.safeParse({ ...request, type: 'room.presetRole', payload: { roomId: '100001', seat: 1, role: 'imp' } }).success).toBe(true);
+    for (const [type, payload] of [
+      ['room.presetRole', { roomId: '100001', seat: 1, role: 'imp' }],
+      ['room.clearRolePreset', { roomId: '100001', seat: 1 }],
+      ['room.setRoleChoice', { roomId: '100001', seat: 1, requirementId: 'disguise', value: 'soldier' }],
+      ['room.randomizeRoles', { roomId: '100001' }],
+    ]) expect(clientRequestSchema.safeParse({ ...request, type, payload }).success).toBe(false);
   });
   it('pages journals by offset while keeping the page size server-owned', () => {
     const base = { version: PROTOCOL_VERSION, kind: 'request', requestId: 'log-1', type: 'session.journal' };

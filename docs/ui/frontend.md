@@ -34,7 +34,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## 协议边界
 
-`@ticktale/protocol` v5 统一账号、验证码、准备、房间与游戏契约。HTTP/Cookie 和 WebSocket 使用同一个服务端及 RoomManager，角色候选、就绪状态、私密信息、投票与阶段期限均以授权服务器快照为准。对局快照只带 journalHead/journalEpoch，内容由 session.journal 按 afterOffset 和 epoch 分页读取，直接保存 core 的 JournalEntry。按送达顺序追加及 ID 去重，不按原 seq 重排；权限、game 或 epoch 变化立即清空旧流从零读取，揭示不跨 epoch 合并。完整契约见 [Logging.md](../Logging.md)。
+`@ticktale/protocol` v6 统一账号、验证码、准备、房间与游戏契约。HTTP/Cookie 和 WebSocket 使用同一个服务端及 RoomManager，角色候选、就绪状态、私密信息、投票与阶段期限均以授权服务器快照为准。对局快照只带 journalHead/journalEpoch，内容由 session.journal 按 afterOffset 和 epoch 分页读取，直接保存 core 的 JournalEntry。按送达顺序追加及 ID 去重，不按原 seq 重排；权限、game 或 epoch 变化立即清空旧流从零读取，揭示不跨 epoch 合并。完整契约见 [Logging.md](../Logging.md)。
 
 浏览器不导入 `core` 或测试夹具，不模拟账号、分配规则或游戏效果。战绩/统计后端已提供 `GET /api/accounts/:accountId/stats`、`GET /api/accounts/:accountId/games` 与收藏切换接口（前端接入待完成），聊天、邮件验证及未注册角色能力仍没有对应服务；静态美术不代表规则已实现。头像裁剪/图片预览、Vite preview、Live2D 资产保留，不构成业务模式。前端测试只记录命令并接收指定快照。
 

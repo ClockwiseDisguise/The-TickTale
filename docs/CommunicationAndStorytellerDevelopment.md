@@ -1,6 +1,6 @@
 # 通信与说书人接入开发指南
 
-当前运行方式以 [Runtime.md](Runtime.md) 为准。本指南对应统一运行时与协议 v5；旧双宿主接线方案已被取代，历史记录保留在 `docs/TaskLog/`。
+当前运行方式以 [Runtime.md](Runtime.md) 为准。本指南对应统一运行时与协议 v6；旧双宿主接线方案已被取代，历史记录保留在 `docs/TaskLog/`。
 
 ## 唯一权威链路
 
@@ -51,7 +51,7 @@ const request: ClientRequest = {
 };
 ```
 
-`session.get` 建立/恢复订阅并返回当前授权状态快照（不含日志内容，只带 `journalHead/journalEpoch`）。公共 `setup` 与仅说书人可见的 `configuration` 均由同一管理器生成；准备变更使用 `room.setScript`、座位/预设命令及 `room.setRoleChoice`。`game.start` 只收 `{ roomId }`，不收浏览器的最终角色指派。`game.command`、`decision.answer`、`decision.abandon`、`vote.set`、`vote.advance` 使用协议主出口定义的严格载荷。
+`session.get` 建立/恢复订阅并返回当前授权状态快照（不含日志内容，只带 `journalHead/journalEpoch`）。公共 `setup` 与仅真人说书人可见的 `configuration` 均由同一管理器生成。所有房间先处于 `storyteller.kind = pending`，由房主通过 `room.chooseStoryteller` 显式选择真人或 AI。房间职务只使用必填的 `storyteller` 判定。真人角色预设及准备期选择保存在浏览器本地草稿，开局必须一次提交 `game.start { roomId, configuration: { seatCount, script, rolePresets, times } }`；服务器校验后原子提交。AI 房仅接受房主的 `game.start { roomId }`，角色由服务器随机生成；公开设置通过 `room.setScript`、座位与 `room.setTime` 命令管理。分步角色预设和准备期选择命令已删除。AI 失败保留原问题，当前房主通过独立的 `storyteller.retry { roomId }` 重试。`game.command`、`decision.answer`、`decision.abandon`、`vote.set`、`vote.advance` 使用协议主出口定义的严格载荷。
 
 推荐先读 [Logging.md](./Logging.md) 的完整送达契约。session.journal 请求 { roomId, afterOffset, epoch }，响应 { entries: JournalEntry[], head, epoch, hasMore }；条目直接复用 core schema。服务端每页最多 500 条及 262144 UTF-8 字节页面 JSON，客户端不能传 limit。下一页 offset 加 entries.length，按 hasMore 继续；offset 是送达位置，不是原 seq，truth 页内原 seq 可倒序。game、权限或 epoch 变化立即清空缓存从零读；响应 epoch 不同视为新流第一页，跨代次不合并 ID。普通流的 seq/id/actionId 为查看者局部安全映射。读取绕过响应缓存，但仍鉴权和限流，不建立订阅或广播。
 
@@ -131,9 +131,9 @@ const request: ClientRequest = {
 
 ## 说书人适配器
 
-`createServer({ storyteller: roomId => provider })` 为每局注入独立的 core `Storyteller` 实现，模型实现从 `@ticktale/llm` 导入，用法见 [LLM 接入说明](../packages/llm/README.md)。默认人类模式；配置 provider 后，获授权的监督者可发送 `storyteller.control`，`mode` 为 `automated` 或 `human`。没有 provider 时自动模式不可用。监督者沿用本局绑定的人类说书人，不能把房主权限当作读取真相或接管对局的依据。
+`createServer({ storyteller: roomId => provider })` 为每局注入独立的 core `Storyteller` 实现，模型实现从 `@ticktale/llm` 导入，用法见 [LLM 接入说明](../packages/llm/README.md)。真人房默认人工裁决；AI 房从创建者的账号配置实例化 LLM 适配器并自动主持。真人房配置 provider 后，获授权的监督者可发送 `storyteller.control`，`mode` 为 `automated` 或 `human`。没有 provider 时自动模式不可用。监督者沿用本局绑定的人类说书人，不能把房主权限当作读取真相或接管对局的依据。
 
-`game.storytellerControl` 的 mode/version/available/status 仅对说书人可见。切换递增控制权版本，旧任务迟到结果失效；失败保留原待决策，可切回 human 作答。自动裁决只处理引擎提出的说书人问题。OpenAI 兼容模型 provider（超时、按条目回退与一次纠错）已实现，但服务端尚未按对局自动注入 provider，自动主持仍不可用。账号设置页可保存模型并测试连通性，检测与 AI 说书人使用同一套 [LLM 客户端](../packages/llm/README.md)。所需环境变量见 [Runtime.md](Runtime.md#ai-模型配置)，完整实现计划见 [AIStorytellerPlan.md](AIStorytellerPlan.md)。
+`game.storytellerControl` 的 mode/version/available/status 仅对说书人可见。切换递增控制权版本，旧任务迟到结果失效；失败保留原待决策，可切回 human 作答。自动裁决只处理引擎提出的说书人问题。AI 主持房间已接通账号模型、随机发牌、裁决与阶段推进，运行规则见 Runtime 的“房主与说书人”。账号设置页可保存模型并测试连通性，检测与 AI 说书人使用同一套 [LLM 客户端](../packages/llm/README.md)。所需环境变量见 [Runtime.md](Runtime.md#ai-模型配置)，完整实现计划见 [AIStorytellerPlan.md](AIStorytellerPlan.md)。
 
 继续开发适配器时保留这些边界：
 
@@ -151,4 +151,4 @@ const request: ClientRequest = {
 
 真实多人整局覆盖在 `apps/server/test/server.integration.test.ts`，涵盖 HTTP/WS、权限、首夜、玩家决策、投票与终局；协议测试在 `packages/protocol/test`，房间队列/生命周期在 `packages/room/test`，脚本裁决在 `apps/server/test/scripted-storyteller.test.ts`，真实模型适配器与裁决桥的连接由 `apps/server/test/storyteller-bridge.test.ts` 使用模拟响应验证。前端测试记录命令并接收显式快照，不复制领域规则。
 
-浏览器重连与服务重启恢复是不同验收项。当前所有房间和游戏均为进程内状态；若后续实现恢复，需要补齐命令、领域事件、随机结果、已接受答案与确定性重放。只保存 pending 列表无法恢复 Promise 或执行栈。事件溯源、多节点租约、开局自动绑定模型与自动阶段主持属于后续工作，不是现有能力承诺。
+浏览器重连与服务重启恢复是不同验收项。当前所有房间和游戏均为进程内状态；若后续实现恢复，需要补齐命令、领域事件、随机结果、已接受答案与确定性重放。只保存 pending 列表无法恢复 Promise 或执行栈。事件溯源、多节点租约、跨节点自动主持属于后续工作，不是现有能力承诺。

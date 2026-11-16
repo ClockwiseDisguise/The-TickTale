@@ -10,6 +10,12 @@ import { createOfficialRegistry, fortuneTeller } from '@ticktale/characters';
 import { createScriptedStoryteller } from './scripted-storyteller.js';
 import { standardScript } from '../src/application/roles.js';
 
+function testSetup(roles: readonly string[] = ['fortuneteller', 'soldier', 'empath', 'poisoner', 'imp']) {
+  return { seatCount: 5, script: standardScript(createOfficialRegistry()),
+    times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
+    rolePresets: roles.map((role, i) => ({ seat: i + 1, role })) };
+}
+
 class BrowserPeer {
   readonly events = new EventEmitter();
   readonly pending = new Map<string, (response: ServerResponse) => void>();
@@ -166,6 +172,7 @@ describe('minimal real HTTP + WebSocket game', () => {
       await once(socket, 'open');
       const peer = new BrowserPeer(socket); peers.push(peer);
       expect((await peer.request('session.get', { roomId })).ok).toBe(true);
+      if (peers.length === 1) expect((await peer.request('room.chooseStoryteller', { roomId, kind: 'human' })).ok).toBe(true);
       if (peers.length > 1) expect((await peer.request('room.sit', { roomId, seat: peers.length - 1 })).ok).toBe(true);
     }
     const host = peers[0]!;
@@ -375,6 +382,7 @@ describe('minimal real HTTP + WebSocket game', () => {
       return peer;
     };
     let host = await connect(0);
+    expect((await host.request('room.chooseStoryteller', { roomId: room.id, kind: 'human' })).ok).toBe(true);
     expect((await host.request('room.setScript', { roomId: room.id, script: standardScript(createOfficialRegistry()) })).ok).toBe(true);
     const players: BrowserPeer[] = [];
     for (let index = 1; index < 6; index++) {
@@ -382,22 +390,22 @@ describe('minimal real HTTP + WebSocket game', () => {
       expect((await peer.request('room.sit', { roomId: room.id, seat: index })).ok).toBe(true);
     }
     const seats = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, index) => ({ seat: index + 1, role }));
-    for (const seat of seats) expect((await host.request('room.presetRole', { roomId: room.id, ...seat })).ok).toBe(true);
+
     const startId = 'start-once';
-    expect((await players[0]!.request('game.start', { roomId: room.id })).ok).toBe(false);
-    expect((await host.request('game.start', { roomId: room.id }, startId)).ok).toBe(true);
+    expect((await players[0]!.request('game.start', { roomId: room.id, configuration: testSetup(seats.map(seat => seat.role)) })).ok).toBe(false);
+    expect((await host.request('game.start', { roomId: room.id, configuration: testSetup(seats.map(seat => seat.role)) }, startId)).ok).toBe(true);
     const dealt = await host.snapshot(snapshot => snapshot.game?.lifecycle === 'ready' && !snapshot.game.busy);
     expect(dealt.game!.decisions).toEqual([]);
     expect((await host.request('game.command', { roomId: room.id, command: { type: 'enterNight' } })).ok).toBe(true);
     const starting = await host.snapshot(snapshot => !!snapshot.game?.decisions.length, 'first-night decision');
     expect(starting.room.status).toBe('playing');
-    expect((await host.request('game.start', { roomId: room.id })).ok).toBe(false); // a fresh id must reject before the blocked room queue
+    expect((await host.request('game.start', { roomId: room.id, configuration: testSetup(seats.map(seat => seat.role)) })).ok).toBe(false); // a fresh id must reject before the blocked room queue
     expect((await host.request('room.stand', { roomId: room.id })).ok).toBe(false); // rejects immediately while engine writer waits
     const pendingId = starting.game!.decisions[0]!.id;
     host.close();
     host = await connect(0);
     expect((await host.snapshot(snapshot => snapshot.game?.decisions.some(decision => decision.id === pendingId) === true)).game!.decisions).not.toHaveLength(0);
-    expect((await host.request('game.start', { roomId: room.id }, startId)).ok).toBe(true);
+    expect((await host.request('game.start', { roomId: room.id, configuration: testSetup(seats.map(seat => seat.role)) }, startId)).ok).toBe(true);
     const reused = await host.request('game.command', { roomId: room.id, command: { type: 'enterDay' } }, startId);
     expect(reused.ok).toBe(false);
     if (!reused.ok) expect(reused.error.code).toBe('invalid-request');
@@ -598,15 +606,14 @@ it('keeps an ended game finished when stats persistence fails', async () => {
     await once(socket, 'open');
     const peer = new BrowserPeer(socket); peers.push(peer);
     expect((await peer.request('session.get', { roomId })).ok).toBe(true);
+    if (peers.length === 1) expect((await peer.request('room.chooseStoryteller', { roomId, kind: 'human' })).ok).toBe(true);
     if (peers.length > 1) expect((await peer.request('room.sit', { roomId, seat: peers.length - 1 })).ok).toBe(true);
   }
   const host = peers[0]!;
   const players = peers.slice(1);
   expect((await host.request('room.setScript', { roomId, script: standardScript(createOfficialRegistry()) })).ok).toBe(true);
-  for (const [index, role] of ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].entries()) {
-    expect((await host.request('room.presetRole', { roomId, seat: index + 1, role })).ok).toBe(true);
-  }
-  expect((await host.request('game.start', { roomId })).ok).toBe(true);
+
+  expect((await host.request('game.start', { roomId, configuration: testSetup(['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp']) })).ok).toBe(true);
 
   await host.snapshot(snapshot => snapshot.game?.lifecycle === 'ready' && !snapshot.game.busy);
   expect((await host.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(true);
@@ -669,11 +676,12 @@ async function preparedRoom(options: Parameters<typeof createTestServer>[0] = {}
     const socket = new WebSocket(origin.replace('http:', 'ws:') + '/ws', { headers: { Cookie: cookie, Origin: origin } });
     await once(socket, 'open'); const peer = new BrowserPeer(socket); peers.push(peer);
     expect((await peer.request('session.get', { roomId })).ok).toBe(true);
+    if (peers.length === 1) expect((await peer.request('room.chooseStoryteller', { roomId, kind: 'human' })).ok).toBe(true);
     if (peers.length > 1 && peers.length <= 6) expect((await peer.request('room.sit', { roomId, seat: peers.length - 1 })).ok).toBe(true);
   }
   const host = peers[0]!;
   expect((await host.request('room.setScript', { roomId, script: standardScript(createOfficialRegistry()) })).ok).toBe(true);
-  for (const [index, role] of ['fortuneteller', 'soldier', 'empath', 'poisoner', 'imp'].entries()) expect((await host.request('room.presetRole', { roomId, seat: index + 1, role })).ok).toBe(true);
+
   expect((await host.request('room.setVisibility', { roomId, visibility: 'storyteller' })).ok).toBe(true);
   return { server, origin, peers, host, roomId, cookies, stop };
 }
@@ -691,7 +699,7 @@ it('pushes the journal head after accepted choice and actual information while t
     await new Promise<void>(resolve => { release = resolve; });
   } } });
   const { peers, host, roomId } = await preparedRoom({ registry });
-  expect((await host.request('game.start', { roomId })).ok).toBe(true);
+  expect((await host.request('game.start', { roomId, configuration: testSetup() })).ok).toBe(true);
   await host.snapshot(s => s.game?.lifecycle === 'ready' && !s.game.busy);
   expect((await host.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(true);
   const owner = peers[5]!;
@@ -713,7 +721,7 @@ it('pushes the journal head after accepted choice and actual information while t
 
 it('waits after dealing and keeps red-herring selection directly before the player fortune-teller choice', async () => {
   const { peers, host, roomId } = await preparedRoom();
-  expect((await host.request('game.start', { roomId })).ok).toBe(true);
+  expect((await host.request('game.start', { roomId, configuration: testSetup() })).ok).toBe(true);
   const ready = await host.snapshot(s => s.game?.lifecycle === 'ready' && !s.game.busy);
   expect(ready.game!.decisions).toEqual([]);
   expect((await host.logs(roomId)).some(entry => entry.event.type === 'ruling.made' && entry.event.rule === 'redHerring')).toBe(false);
@@ -753,8 +761,8 @@ it('projects and answers a real onSetup decision before dealing without leaking 
   } } });
   const { peers, host, roomId } = await preparedRoom({ registry });
   const ready = await host.request('session.get', { roomId });
-  expect(ready.ok && 'game' in ready.result && ready.result.setup.readiness.canStart).toBe(true);
-  expect((await host.request('game.start', { roomId })).ok).toBe(true);
+  expect(ready.ok && 'game' in ready.result && ready.result.setup.readiness.canStart).toBe(false);
+  expect((await host.request('game.start', { roomId, configuration: testSetup() })).ok).toBe(true);
   const starting = await host.snapshot(s => s.game?.decisions[0]?.type === 'choosePlayer');
   expect(starting.game).toMatchObject({ lifecycle: 'starting', players: [], journalHead: 0 });
   expect(starting.game).not.toHaveProperty('log');
@@ -780,10 +788,11 @@ it('projects and answers a real onSetup decision before dealing without leaking 
 it('rechecks preparation reads on replay after configuration and storyteller authority change', async () => {
   const { host, peers, roomId } = await preparedRoom();
   const before = await host.request('room.getConfiguration', { roomId }, 'configuration-read');
-  expect(before.ok && 'rolePresets' in before.result && before.result.rolePresets).toHaveLength(5);
-  expect((await host.request('room.clearRolePreset', { roomId, seat: 1 })).ok).toBe(true);
+  expect(before.ok && 'rolePresets' in before.result && before.result.rolePresets).toHaveLength(0);
+  expect((await host.request('room.setTime', { roomId, key: 'chat', value: 180 })).ok).toBe(true);
   const after = await host.request('room.getConfiguration', { roomId }, 'configuration-read');
-  expect(after.ok && 'rolePresets' in after.result && after.result.rolePresets).toHaveLength(4);
+  expect(after.ok && 'rolePresets' in after.result && after.result.rolePresets).toHaveLength(0);
+  expect(after.ok && 'times' in after.result && after.result.times?.chat).toBe(180);
   const observer = peers[6]!;
   const current = await observer.request('session.get', { roomId });
   if (!current.ok || !('room' in current.result)) throw new Error('snapshot missing');
@@ -800,7 +809,7 @@ it('delivers accepted startup failure only to its actor after rollback removes t
     throw new Error('private storage detail must never escape');
   } } });
   const { host, peers, roomId } = await preparedRoom({ registry });
-  expect((await host.request('game.start', { roomId }, 'accepted-start')).ok).toBe(true);
+  expect((await host.request('game.start', { roomId, configuration: testSetup() }, 'accepted-start')).ok).toBe(true);
   const starting = await host.snapshot(s => s.game?.decisions[0]?.type === 'choosePlayer');
   const decision = starting.game!.decisions[0]!;
   expect((await host.request('decision.answer', { roomId, decisionId: decision.id, answer: [{ seat: decision.candidates[0] }] })).ok).toBe(true);
@@ -817,7 +826,7 @@ it('closes transport and storage once even when manager gateway disposal throws'
   let gatewayCloses = 0, storageCloses = 0;
   const { server, host, roomId, stop, peers } = await preparedRoom({ createGateway: () => ({ ...gateway, get closed() { return gateway.closed; }, close() { if (gateway.closed) return; gatewayCloses++; gateway.close(); throw new Error('gateway cleanup failed'); } }) });
   server.container.close = async () => { storageCloses++; throw new Error('storage cleanup failed'); };
-  expect((await host.request('game.start', { roomId })).ok).toBe(true);
+  expect((await host.request('game.start', { roomId, configuration: testSetup() })).ok).toBe(true);
   await host.snapshot(s => s.game?.lifecycle === 'ready' && !s.game.busy);
   expect((await host.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(true);
   await host.snapshot(s => !!s.game?.decisions.length);

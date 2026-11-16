@@ -13,16 +13,26 @@ export function requireHost(room: Room, actorId: AccountId): void {
   if (room.hostId !== actorId) throw new RoomError('forbidden', 'only the host may perform this action');
 }
 
+export function isHumanStoryteller(room: Pick<Room, 'storyteller'>, accountId: AccountId): boolean {
+  return room.storyteller.kind === 'human' && room.storyteller.accountId === accountId;
+}
+
 export function requireStoryteller(room: Room, actorId: AccountId): void {
   requireMember(room, actorId);
-  if (room.storytellerId !== actorId) throw new RoomError('forbidden', 'only the storyteller may perform this action');
+  if (!isHumanStoryteller(room, actorId)) throw new RoomError('forbidden', 'only the storyteller may perform this action');
+}
+
+export function requirePreparationController(room: Room, actorId: AccountId): void {
+  if (room.storyteller.kind === 'ai') requireHost(room, actorId);
+  else requireStoryteller(room, actorId);
 }
 
 /** 入座/移动共用规则：空座位才能去，说书人永远不占玩家位。 */
 export function takeSeat(room: Room, id: AccountId, seat: number): boolean {
   const member = requireMember(room, id);
+  if (room.storyteller.kind === 'pending') throw new RoomError('role-conflict', 'choose a storyteller before taking seats');
   if (!Number.isInteger(seat) || seat < 1 || seat > room.seatCount) throw new RoomError('invalid-seat', 'seat is outside this room');
-  if (room.storytellerId === id) throw new RoomError('role-conflict', 'storyteller cannot take a player seat');
+  if (isHumanStoryteller(room, id)) throw new RoomError('role-conflict', 'storyteller cannot take a player seat');
   if (member.seat === seat) return false;
   if (room.members.some((candidate) => candidate.seat === seat)) throw new RoomError('seat-occupied', 'seat is already occupied');
   member.seat = seat;
@@ -38,7 +48,7 @@ export function leaveSeat(room: Room, id: AccountId): boolean {
 
 /** 踢出/拉黑不能绕过职务转让；房主本人离开走 leave 的明确规则。 */
 export function requireRemovable(room: Room, targetId: AccountId): void {
-  if (targetId === room.hostId || targetId === room.storytellerId) {
+  if (targetId === room.hostId || isHumanStoryteller(room, targetId)) {
     throw new RoomError('role-conflict', 'transfer host or storyteller authority before removal');
   }
 }

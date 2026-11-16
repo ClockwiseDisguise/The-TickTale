@@ -1,3 +1,4 @@
+import { isHumanStoryteller } from '../../../shared/roomIdentity';
 import type { ConfigurationDto, DecisionDto, GameDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../../../shared/types';
 import { informationReceipt, ownInformationEntries, renderJournalEntry } from '../journal/journalRendering';
@@ -30,7 +31,7 @@ export function projectSnapshot({
   const roomMembers: RoomMember[] = (latest?.room.members ?? []).map(member => ({
     id: member.accountId, name: member.displayName, avatar: member.avatar, seat: member.seat,
     host: member.accountId === latest!.room.hostId,
-    storyteller: member.accountId === latest!.room.storytellerId,
+    storyteller: isHumanStoryteller(latest!.room, member.accountId),
     self: member.accountId === room.profile.id,
   }));
   const name = (id: string | number | undefined): string => {
@@ -156,6 +157,9 @@ export function projectSnapshot({
     winner: game?.verdict?.winner, winnerReason: game?.verdict ? ({ 'saint-executed': '圣徒因处决死亡，其阵营落败', 'mayor-three-alive': '镇长在三人存活且无人被处决的黄昏获胜', 'all-demons-dead': '所有恶魔均已死亡', 'two-players-left': '仅剩两名玩家存活' } as Record<string, string>)[game.verdict.reason] ?? game.verdict.reason : undefined,
     ...(game?.lifecycle === 'ended' ? { resultAt: latest?.serverTime } : {}),
     roomMembers,
+    storytellerKind: latest?.room.storyteller.kind,
+    isRoomHost: latest?.room.hostId === room.profile.id,
+    canStartGame: latest?.setup.readiness.canStart,
     eventNotice: game?.phase === 'day' ? (() => { const dawn = journal.entries.findLast(entry => entry.event.type === 'phase.changed' && entry.event.stage === 'dawn'); return dawn ? renderJournalEntry(dawn, name) : undefined; })() : undefined,
     storytellerControl: game?.storytellerControl,
     network: { connection: connectionState, busy, ...(networkError ? { error: networkError } : {}), enabledRoleIds: latest?.roles.filter(role => role.enabled).map(role => uiRole(role.id)) ?? [] },

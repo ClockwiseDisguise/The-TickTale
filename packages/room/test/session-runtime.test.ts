@@ -1,3 +1,4 @@
+import { createHumanRoom, setTestPreset, startTestGame } from './test-kit.js';
 import { nominateInRoomForTest, reviewDeclarationInRoomForTest } from './day-test-helpers.js';
 import type { AccountId, RoomId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
@@ -26,7 +27,7 @@ async function setup(onDusk = () => {}) {
     roomId: () => '100001' as RoomId, gameId: createTestGameIds(), now: () => 1000,
     keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle(),
   });
-  let room = await manager.create({ accountId: HOST, displayName: '主持' }, {
+  let room = await createHumanRoom(manager, { accountId: HOST, displayName: '主持' }, {
     title: '实时会话', roomKey: 'Night-26', seatCount: 5,
   });
   for (let seat = 1; seat <= 5; seat++) {
@@ -35,8 +36,8 @@ async function setup(onDusk = () => {}) {
     room = await manager.sit(room.id, accountId, seat);
   }
   await manager.setScript(room.id, HOST, { id: 'custom', name: 'Custom', roles: [...ROLES], minPlayers: 5, maxPlayers: 5 });
-  for (const [index, role] of ROLES.entries()) await manager.presetRole(room.id, HOST, index + 1, role);
-  await manager.startGame(room.id, HOST).completed;
+  for (const [index, role] of ROLES.entries()) await setTestPreset(manager, room.id, index + 1, role);
+  await startTestGame(manager, room.id, HOST).completed;
   return { manager, roomId: room.id };
 }
 

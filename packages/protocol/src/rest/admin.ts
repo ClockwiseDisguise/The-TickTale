@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storytellerSchema } from '../dto/room.js';
 import {
   accountProfileSchema, accountStatusSchema, aiPresetSchema, MAX_AI_BASE_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH,
   publicAccountProfileSchema,
@@ -132,7 +133,7 @@ export const adminRoomSchema = z.strictObject({
   status: roomStateSchema,
   hostId: identifierSchema,
   hostDisplayName: visibleTextSchema(24).nullable(),
-  storytellerId: identifierSchema,
+  storyteller: storytellerSchema,
   storytellerDisplayName: visibleTextSchema(24).nullable(),
   seatCount: seatSchema,
   memberLimit: memberLimitSchema,

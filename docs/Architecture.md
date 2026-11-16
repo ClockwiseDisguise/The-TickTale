@@ -1,6 +1,6 @@
 # The TickTale · 架构设计草案
 
-> 当前运行边界（2026-11-13）：以 [Runtime.md](Runtime.md) 与 [通信指南](CommunicationAndStorytellerDevelopment.md) 为准。只有一个服务端、RoomManager / GameSession 与协议 v5。本文保留规则设计及演进过程；涉及事件持久化、待决策重放和进程重启恢复的段落是目标约束，当前尚未实现。按座位保存插件状态仅指本局内存归属，不表示已写入持久存储。
+> 当前运行边界（2026-11-13）：以 [Runtime.md](Runtime.md) 与 [通信指南](CommunicationAndStorytellerDevelopment.md) 为准。只有一个服务端、RoomManager / GameSession 与协议 v6。本文保留规则设计及演进过程；涉及事件持久化、待决策重放和进程重启恢复的段落是目标约束，当前尚未实现。按座位保存插件状态仅指本局内存归属，不表示已写入持久存储。
 
 > 当前插件契约（2026-11-13）：已完成可信插件架构清理，不提供旧查询、旧病层或直接写状态的兼容入口。取舍、具体用例及保留机制见 [TrustedPluginArchitecture.md](TrustedPluginArchitecture.md)。TaskLog 是历史记录，不能作为当前 API 指南。
 
@@ -598,7 +598,7 @@ type StorytellerQuestion<T> =
 - **放弃与收场**：`abandon(id)` 让挂起方以"已放弃"拒绝——说书人路径任其上抛（命令失败、不提交事件），投票路径只捕获明确放弃并定格"没投"，网关关闭/其他错误继续上抛；超时无需注入（§5 投票拍板）；对不存在的决策幂等。`close()` 以网关关闭错误拒绝全部未决并封网关（此后 `open()` 一律抛错），对局中止时收场。
 - **决策 id**：缺省由网关按开立顺序发 `dec<n>`（一局内确定）；调用方可自带稳定 id；当前登记与答案只在本进程存活，不提供重启后对账。
 - **待决策清单**：`pending()` 返回开立顺序的快照；通信层照它路由、重绘决策界面与断线重连恢复，并按 `ownerSeat` 与决策族做查看者鉴权裁剪 —— `question` 可能携带只有说书人该看的内容（登记裁定暴露真角色一类），core 不做投影过滤，与"只有投影可以离开服务端"同一纪律。协议信封据此联动校验 `kind` 与 `ownerSeat`：`storyteller` 不带座位，`choose` / `vote` 必须带归属座位。
-- **应答归属（已拍板 2026-11-01）**：玩家只能回答或放弃属于自己的决策；说书人是例外 —— 玩家掉线且暂时无法重连时，说书人可代为回答或放弃，事后告知本人。房间层没有在线状态，何时把代操作入口交给说书人、如何事后告知，都是通信层的职责；房间层只按 `storytellerId` 与 `ownerSeat` 鉴权（`decision-not-owner`）。
+- **应答归属（已拍板 2026-11-01）**：玩家只能回答或放弃属于自己的决策；说书人是例外 —— 玩家掉线且暂时无法重连时，说书人可代为回答或放弃，事后告知本人。房间层没有在线状态，何时把代操作入口交给说书人、如何事后告知，都是通信层的职责；房间层只按 `storyteller.kind === 'human'` 时的 `accountId` 与 `ownerSeat` 鉴权；AI 房间不开放说书人代答（`decision-not-owner`）。
 
 刻意未包含：`ctx.storyteller.decide` / `ctx.choose` 到 `DecisionRequest` 的翻译（引擎拼 `PluginContext` 时接线，形状见下「引擎接线」）；投票决策点的批量开立（随 `voting.ts`）；待决策的持久化与重启对账（房间层职责，随 room 包落地）。
 
@@ -642,9 +642,9 @@ await ctx.action.run('information', async () => {
 
 ### 准备期值选择（已拍板 2026-11-01，已落地）
 
-准备期选择分成两条契约：`setup.rules` 继续只描述完整座位表上的结构约束（配比、邻座）；`setup.requirements` 描述需要说书人给出的值（例如酒鬼的 `disguise`），候选由插件同步纯函数声明，不读 `PluginContext`、不产生决策。房间层把值按座位存进 `rolePresets[].choices`，逐座写入走 `setRoleChoice`，换角色或候选变化后由 `pruneRoleChoices` 只删不改（换剧本清空全部角色预设；增减座位保留仍存在座位上的预设，删座丢弃被删座位的预设并前移其后预设）；说书人配置视图新增 `pendingChoices`，公开 readiness 只给布尔聚合——`assignmentValid` 只判座位表与结构规则，选择是否齐全只体现在 `canStart`，提示词不会进玩家可见面——未填齐不允许开局。随机分发在抽好配比后自动补齐候选，并按注入的 `RandomSource` 对整份座位表有上限重试（64 次），`demon-neighbor` 一类座位约束不再表现为偶发失败。
+准备期选择分成两条契约：setup.rules 只描述完整座位表上的结构约束（配比、邻座）；setup.requirements 描述说书人提供的值（例如酒鬼的 disguise），候选由插件同步纯函数声明，不读 PluginContext、不产生决策。真人选择保存在前端 preparation 草稿，换角色、候选或座位变化时在本地重算；正式开局把完整 rolePresets[].choices 一次交给房间层校验并派生 setupChoices。服务端分步编辑与裁剪接口已删除。AI 房随机生成完整角色和 choices，再通过同一开局校验；玩家公开投影不包含这些选择。随机生成对完整座位表做有上限重试，邻座约束失败不会生成一份可提交的无效配置。
 
-开局时房间把 `setupChoices` 一并提交；引擎在 `createInitialState` 前把缺值、越界值、未声明键与空候选当作启动错误拒绝，`GameSetup.setupChoices` 保存快照，`PluginContext.setup.choices` 只注入本座选择，投影不携带 choices。`setupChoices` 缺省时内核跳过这段校验，酒鬼 `onSetup` 回退到发牌阶段向说书人 `chooseRole` —— CLI 手玩因此保持原行为。结构规则仍只在完整座位表上判，单座 `presetRole` 不跑邻座检查；`GameView` 不泄露准备期选择。
+开局时房间把 `setupChoices` 一并提交；引擎在 `createInitialState` 前把缺值、越界值、未声明键与空候选当作启动错误拒绝，`GameSetup.setupChoices` 保存快照，`PluginContext.setup.choices` 只注入本座选择，投影不携带 choices。`setupChoices` 缺省时内核跳过这段校验，酒鬼 `onSetup` 回退到发牌阶段向说书人 `chooseRole` —— CLI 手玩因此保持原行为。结构规则在完整座位表上判断，真人本地草稿和 AI 服务器随机配置均在最终开局时校验；`GameView` 不泄露准备期选择。
 
 ### 引擎命令面与阶段推进（已拍板 2026-10-29，已落地）
 
@@ -723,7 +723,7 @@ await ctx.action.run('information', async () => {
 
 所有固定字段按白名单构造，投影与权威数据分离；日志复用 core/journal 的严格事件 schema 与不可变历史。projectGameView 支持 withJournal:false，并接受已提交 publicAlive 表。core afterSeq 针对授权序号过滤；网络使用送达 afterOffset。终局揭示切换 epoch，客户端清空旧流从零重拉，不跨 epoch 合并 ID。权限、元数据重编号与提交白名单详见 [Logging.md](./Logging.md)。
 
-当前 protocol 使用统一 v5 游戏、房间与准备契约。唯一 RoomManager 管理 GameSession、配置和生命周期，server 统一 HTTP/Cookie/WS。快照只有 journalHead/journalEpoch；内容经 session.journal 分页读取，最多 500 条及 262144 字节页面 JSON，直接复用 JournalEntry。授权选择与实际信息允许临时送达，工作中的公开事实与机制真相等待提交。对局和待决策持久化及重启恢复仍未实现。
+当前 protocol 使用统一 v6 游戏、房间与准备契约。唯一 RoomManager 管理 GameSession、配置和生命周期，server 统一 HTTP/Cookie/WS。快照只有 journalHead/journalEpoch；内容经 session.journal 分页读取，最多 500 条及 262144 字节页面 JSON，直接复用 JournalEntry。授权选择与实际信息允许临时送达，工作中的公开事实与机制真相等待提交。对局和待决策持久化及重启恢复仍未实现。
 
 ---
 
@@ -768,7 +768,7 @@ await ctx.action.run('information', async () => {
 
 ## 11. 开放问题
 
-1. **说书人 AI 的实现（方案已拍板 2026-11-09；账号级模型配置与 OpenAI 兼容 provider 已实现，服务端自动注入与自动主持未实现）**：AI 只回答局内说书人决策，不接管大厅配座（开局角色与开局选项纯随机）和玩家行动；白天多数玩家同意后进入提名，投票、处决、入夜与夜晚结束按倒计时自动推进；模型走 OpenAI 兼容接口，API key、地址与多模型由说书人账号保存，所有模型失败时暂停并允许人工接管或稍后重试。账号级配置的加密存储、HTTP 接口与 OpenAI 兼容 provider 已落地，环境变量见 [Runtime.md](Runtime.md#ai-模型配置)；实现计划与待确认项见 [AIStorytellerPlan.md](AIStorytellerPlan.md)。剩余问题：生成"合理的谎言"需要多强的模型；是否预生成谎言库；假信息是否需要事后可复盘；掉线玩家的能力选择是否允许 AI 代选。
+1. **说书人 AI 的实现（2026-11-16）**：账号配置、共用 LLM 客户端、裁决桥、待选建房、AI 玩家房主、随机开局和自动阶段推进已接通。身份统一使用 storyteller；失败保留原问题，由当前 AI 房主通过独立 storyteller.retry 重试。玩家行动和聊天仍由本人完成。当前公聊使用倒计时，多数同意进入提名、风格化叙事与 AI 玩家为后续范围；见 [AIStorytellerPlan.md](AIStorytellerPlan.md) 与 [Runtime.md](Runtime.md)。
 
 2. **状态持久化（已拍板 2026-10-29）**：限次能力与角色私有状态由宿主按座位持有一份 `PluginState`（一局一份），换角色后沿用同一份，不随角色替换重开；旧角色应在 `onAbilityLost` 里清掉自己的键（清理要求幂等）。插件本身是无状态的声明对象，注册表里共享，"插件实例"不按玩家复制。
 

@@ -1,6 +1,7 @@
+import { createHumanRoom, setTestPreset, startTestGame } from './test-kit.js';
 import { nominateInRoomForTest } from './day-test-helpers.js';
 import type {
-  AccountId, DecisionGateway, DecisionId, PendingDecision, RoleId, RoomId,
+  AccountId, DecisionGateway, DecisionId, GameView, PendingDecision, RoleId, RoomId,
 } from '@ticktale/core';
 import { createDecisionGateway } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
@@ -63,7 +64,7 @@ interface PrepareOptions {
 async function prepare(options: PrepareOptions = {}) {
   const { manager } = kit(options.deps);
   const players = options.players ?? FIVE;
-  const room = await manager.create(host, {
+  const room = await createHumanRoom(manager, host, {
     title: '准备间',
     roomKey: KEY,
     seatCount: options.seatCount ?? players.length,
@@ -76,7 +77,7 @@ async function prepare(options: PrepareOptions = {}) {
   const script = options.script === undefined ? TEST_SCRIPT : options.script;
   if (script) await manager.setScript(room.id, host.accountId, script);
   for (const [index, role] of (options.presets ?? []).entries()) {
-    await manager.presetRole(room.id, host.accountId, index + 1, role);
+    await setTestPreset(manager, room.id, index + 1, role);
   }
   return { manager, roomId: room.id };
 }
@@ -108,13 +109,61 @@ async function promptly<T>(operation: Promise<T>): Promise<T> {
 }
 
 describe('room preparation and game start', () => {
+  it('gives the model current night state while client snapshots retain the committed baseline', async () => {
+    const registry = createTestRegistry();
+    registry.register({ id: 'poisoner', team: 'minion', firstNightOrder: 1, hooks: {
+      onFirstNight: async ctx => { await ctx.update(draft => { draft.effects.create({ target: 1, kind: 'poisoned' }); }); },
+    } });
+    registry.register({ id: 'imp', team: 'demon', firstNightOrder: 2, hooks: {
+      onFirstNight: async ctx => { await ctx.storyteller.decide({ type: 'chooseAlignment', prompt: '当前夜间裁决' }); },
+    } });
+    let observed: GameView | null | undefined;
+    let release!: () => void;
+    const answer = new Promise<void>(resolve => { release = resolve; });
+    const { manager, roomId } = await prepare({ presets: START_ROLES, deps: {
+      registry,
+      decideStoryteller: (_id, _owner, getView) => async () => {
+        observed = getView?.();
+        await answer;
+        return 'good';
+      },
+    } });
+    await startTestGame(manager, roomId, host.accountId).completed;
+    await manager.setStorytellerMode(roomId, host.accountId, 'automated');
+    const night = manager.dispatch(roomId, host.accountId, { type: 'enterNight' });
+    try {
+      await waitForPendingDecision(manager, roomId, host.accountId);
+      manager.tick();
+      await expect.poll(() => observed).toBeTruthy();
+      expect(observed).toMatchObject({ kind: 'storyteller', phase: 'night' });
+      if (observed?.kind !== 'storyteller') throw new Error('storyteller context missing');
+      expect(observed.players.find(player => player.seat === 1)?.status.poisoned).toBe(true);
+      const client = await manager.getGameSnapshot(roomId, host.accountId);
+      expect(client.view?.kind === 'storyteller' && client.view.players[0]!.status.poisoned).toBe(false);
+    } finally {
+      release();
+      await night.completed;
+      manager.dispose();
+    }
+  });
+
+  it('requires a complete final configuration for human hosting without changing the lobby on rejection', async () => {
+    const { manager, roomId } = await prepare({ presets: START_ROLES });
+    const before = await manager.get(roomId, host.accountId);
+    await expect(manager.startGame(roomId, host.accountId).completed).rejects.toMatchObject({ code: 'invalid-game-setup' });
+    expect(await manager.get(roomId, host.accountId)).toEqual(before);
+    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual([]);
+    await expect(startTestGame(manager, roomId, host.accountId).completed).resolves.toHaveProperty('gameId');
+    manager.dispose();
+  });
+
   it('exposes an accepted manager snapshot while first night waits and only authorized answers complete it', async () => {
     const registry = createTestRegistry();
     registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: {
       onFirstNight: async ctx => { await ctx.storyteller.decide({ type: 'freeform', prompt: 'Continue?', schema: { parse: String } }); },
     } });
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry } });
-    const dealt = await manager.startGame(roomId, host.accountId).completed;
+    const dealt = await startTestGame(manager, roomId, host.accountId).completed;
     expect(await manager.getGameSnapshot(roomId, host.accountId)).toMatchObject({ lifecycle: 'ready', busy: false, decisions: [] });
     const operation = manager.dispatch(roomId, host.accountId, { type: 'enterNight' });
     expect(operation.accepted).toBeInstanceOf(Promise);
@@ -131,7 +180,7 @@ describe('room preparation and game start', () => {
 
   it('reserves writer admission before the first asynchronous lookup', async () => {
     const { manager, roomId } = await prepare({ presets: START_ROLES });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
     const first = manager.dispatch(roomId, host.accountId, { type: 'enterDay' });
     const competing = manager.dispatch(roomId, host.accountId, { type: 'enterDay' });
@@ -153,7 +202,7 @@ describe('room preparation and game start', () => {
     } });
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry } });
     await manager.setVisibility(roomId, host.accountId, 'storyteller');
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     const operation = manager.dispatch(roomId, host.accountId, { type: 'enterNight' });
     await operation.accepted;
     const pending = await waitForPendingDecision(manager, roomId, host.accountId);
@@ -176,7 +225,7 @@ describe('room preparation and game start', () => {
 
   it('uses the selected six-player setup in the sole runtime', async () => {
     const { manager, roomId } = await prepare({ players: [...FIVE, grace], presets: SIX_ROLES, script: { ...TEST_SCRIPT, minPlayers: 6, maxPlayers: 6 } });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     const snapshot = await manager.getGameSnapshot(roomId, host.accountId);
     expect(snapshot.view?.players).toHaveLength(6);
     expect(snapshot.view).toMatchObject({ players: expect.arrayContaining([expect.objectContaining({ seat: 4, role: 'butler' })]) });
@@ -194,7 +243,7 @@ describe('room preparation and game start', () => {
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry, createGateway: () => gateway,
       decideStoryteller: () => () => new Promise(resolve => { answers.push(resolve); }),
     } });
-    const operation = manager.startGame(roomId, host.accountId);
+    const operation = startTestGame(manager, roomId, host.accountId);
     const accepted = await operation.accepted;
     await waitForPendingDecision(manager, roomId, host.accountId);
     expect(await manager.getGameSnapshot(roomId, bob.accountId)).toMatchObject({ gameId: accepted.gameId, view: null, decisions: [] });
@@ -225,7 +274,7 @@ describe('room preparation and game start', () => {
       repository: { ...repository, save: async (room, version) => rejectStart ? false : repository.save(room, version) },
     } });
     rejectStart = true;
-    const operation = manager.startGame(roomId, host.accountId);
+    const operation = startTestGame(manager, roomId, host.accountId);
     await expect(operation.accepted).rejects.toMatchObject({ code: 'version-conflict' });
     await expect(operation.completed).rejects.toMatchObject({ code: 'version-conflict' });
     expect(gateway.closed).toBe(true);
@@ -238,7 +287,7 @@ describe('room preparation and game start', () => {
     } });
     const injected = createDecisionGateway({ onOpened: () => { throw new Error('persist-open failed'); } });
     const other = await prepare({ presets: START_ROLES, deps: { registry, createGateway: () => injected } });
-    const accepted = other.manager.startGame(other.roomId, host.accountId);
+    const accepted = startTestGame(other.manager, other.roomId, host.accountId);
     await accepted.accepted;
     await expect(accepted.completed).rejects.toThrow('persist-open failed');
     expect(injected.closed).toBe(true);
@@ -252,7 +301,7 @@ describe('room preparation and game start', () => {
       onDusk: async ctx => { await ctx.kill({ seat: 2, alive: true }); throw new Error('dusk exploded'); },
     } });
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry } });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed;
     const ending = manager.dispatch(roomId, host.accountId, { type: 'endDay' });
@@ -266,7 +315,7 @@ describe('room preparation and game start', () => {
   it('seals real-time ballots at the pointer, requires dead-vote consent and permits controlled storyteller abstention', async () => {
     const clock = { now: 1000 };
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { now: () => clock.now } });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'storytellerKill', target: 3 }).completed;
@@ -305,7 +354,7 @@ describe('room preparation and game start', () => {
   it('schedules debate expiry through the manager writer and lets the vote clock finish it', async () => {
     const clock = { now: 1000 };
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { now: () => clock.now } });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed;
     clock.now += 300_000; manager.tick();
@@ -327,7 +376,7 @@ describe('room preparation and game start', () => {
       onOpened: (decision) => { if (decision.kind === 'vote') throw new Error('vote open failed'); },
     });
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { createGateway: () => gateway } });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'nominations' }).completed;
@@ -353,7 +402,7 @@ describe('room preparation and game start', () => {
     const source = createDecisionGateway();
     const gateway: DecisionGateway = { ...source, get closed() { return source.closed; }, close() { source.close(); throw new Error('cleanup failed'); } };
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry, createGateway: () => gateway } });
-    const operation = manager.startGame(roomId, host.accountId);
+    const operation = startTestGame(manager, roomId, host.accountId);
     await operation.accepted;
     await expect(operation.completed).rejects.toThrow('original start failure');
     expect((await manager.get(roomId, host.accountId)).status).toBe('lobby');
@@ -383,19 +432,19 @@ describe('room preparation and game start', () => {
     const seatings = [FIVE, SECOND_FIVE];
     for (let index = 0; index < 2; index++) {
       const owner = hosts[index]!;
-      const room = await manager.create(owner, { title: 'Shutdown test', roomKey: KEY, seatCount: 5 });
+      const room = await createHumanRoom(manager, owner, { title: 'Shutdown test', roomKey: KEY, seatCount: 5 });
       roomIds.push(room.id);
       for (const [seat, player] of seatings[index]!.entries()) {
         await manager.join(room.id, player, KEY);
         await manager.sit(room.id, player.accountId, seat + 1);
       }
       await manager.setScript(room.id, owner.accountId, TEST_SCRIPT);
-      for (const [seat, role] of START_ROLES.entries()) await manager.presetRole(room.id, owner.accountId, seat + 1, role);
+      for (const [seat, role] of START_ROLES.entries()) await setTestPreset(manager, room.id, seat + 1, role);
     }
-    const first = manager.startGame(roomIds[0]!, host.accountId);
+    const first = startTestGame(manager, roomIds[0]!, host.accountId);
     await first.accepted;
     await waitForPendingDecision(manager, roomIds[0]!, host.accountId);
-    const second = manager.startGame(roomIds[1]!, secondHost.accountId);
+    const second = startTestGame(manager, roomIds[1]!, secondHost.accountId);
     await second.accepted;
     await waitForPendingDecision(manager, roomIds[1]!, secondHost.accountId);
     await manager.setStorytellerMode(roomIds[1]!, secondHost.accountId, 'automated');
@@ -428,7 +477,7 @@ describe('room preparation and game start', () => {
         return repository.save(room, version);
       } },
     } });
-    const starting = manager.startGame(roomId, host.accountId);
+    const starting = startTestGame(manager, roomId, host.accountId);
     await expect.poll(() => savingPlaying).toBe(true);
     manager.dispose();
     releaseSave();
@@ -445,7 +494,7 @@ describe('room preparation and game start', () => {
       onFirstNight: async ctx => { await ctx.storyteller.decide({ type: 'freeform', prompt: 'Continue?', schema: { parse: String } }); },
     } });
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry } });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     const firstNight = manager.dispatch(roomId, host.accountId, { type: 'enterNight' });
     await firstNight.accepted;
     const pending = await waitForPendingDecision(manager, roomId, host.accountId);
@@ -480,13 +529,12 @@ describe('room preparation and game start', () => {
         return repository.save(room, version);
       },
     } } });
-    const start = manager.startGame(roomId, host.accountId);
+    const start = startTestGame(manager, roomId, host.accountId);
     await expect.poll(() => saving).toBe(true);
     try {
       expect((await manager.get(roomId, host.accountId)).status).toBe('lobby');
       await Promise.all([
         manager.stand(roomId, bob.accountId),
-        manager.presetRole(roomId, host.accountId, 1, 'monk'),
         manager.leave(roomId, bob.accountId),
         manager.join(roomId, grace, KEY),
         manager.close(roomId, host.accountId),
@@ -510,9 +558,9 @@ describe('room preparation and game start', () => {
         scriptSelected: true,
         seatCountInRange: true,
         allSeatsOccupied: true,
-        allSeatsPreset: true,
-        assignmentValid: true,
-        canStart: true,
+        allSeatsPreset: false,
+        assignmentValid: false,
+        canStart: false,
       },
     });
     expect(Object.keys(setup)).toEqual(['times', 'script', 'seatCount', 'readiness']);
@@ -521,70 +569,16 @@ describe('room preparation and game start', () => {
       .rejects.toMatchObject({ code: 'forbidden' });
     const configuration = await manager.getConfiguration(roomId, host.accountId);
     expect(configuration.pendingChoices).toEqual([]);
-    expect(configuration.rolePresets).toEqual(
-      START_ROLES.map((role, index) => ({
-        seat: index + 1,
-        role,
-        requirements: [],
-      })),
-    );
+    expect(configuration.rolePresets).toEqual([]);
 
     const view = await manager.get(roomId, bob.accountId);
     expect(Object.keys(view)).not.toContain('script');
     expect(Object.keys(view)).not.toContain('rolePresets');
   });
 
-  it('validates presets and drops them when the script changes', async () => {
-    const { manager, roomId } = await prepare();
 
-    await expect(manager.presetRole(roomId, bob.accountId, 1, 'washerwoman'))
-      .rejects.toMatchObject({ code: 'forbidden' });
-    await expect(manager.presetRole(roomId, host.accountId, 0, 'washerwoman'))
-      .rejects.toMatchObject({ code: 'invalid-seat' });
-    await expect(manager.presetRole(roomId, host.accountId, 1, 'mayor'))
-      .rejects.toMatchObject({ code: 'invalid-role-assignment' });
-    await expect(manager.presetRole(roomId, host.accountId, 6, 'washerwoman'))
-      .rejects.toMatchObject({ code: 'invalid-seat' });
 
-    const first = await manager.presetRole(roomId, host.accountId, 1, 'washerwoman');
-    const idempotent = await manager.presetRole(roomId, host.accountId, 1, 'washerwoman');
-    expect(idempotent.version).toBe(first.version);
-    await expect(manager.presetRole(roomId, host.accountId, 2, 'washerwoman'))
-      .rejects.toMatchObject({ code: 'invalid-role-assignment' });
-
-    await manager.presetRole(roomId, host.accountId, 1, 'librarian');
-    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets)
-      .toEqual([{ seat: 1, role: 'librarian', requirements: [] }]);
-    await manager.clearRolePreset(roomId, host.accountId, 1);
-    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual([]);
-
-    await manager.presetRole(roomId, host.accountId, 1, 'washerwoman');
-    const other: RoomScript = { ...TEST_SCRIPT, id: 'other-script', name: '另一个剧本' };
-    await manager.setScript(roomId, host.accountId, other);
-    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual([]);
-    const beforeSame = await manager.get(roomId, host.accountId);
-    expect(await manager.setScript(roomId, host.accountId, other)).toEqual(beforeSame);
-
-    for (const script of [
-      { ...TEST_SCRIPT, roles: [] },
-      { ...TEST_SCRIPT, roles: ['washerwoman', 'washerwoman'] },
-      { ...TEST_SCRIPT, minPlayers: 7, maxPlayers: 5 },
-      { ...TEST_SCRIPT, maxPlayers: 21 },
-      { ...TEST_SCRIPT, id: ' ' },
-    ]) {
-      await expect(manager.setScript(roomId, host.accountId, script))
-        .rejects.toMatchObject({ code: 'invalid-script' });
-    }
-
-    const unregistered = await prepare({
-      script: { ...TEST_SCRIPT, roles: [...START_ROLES, 'unknown-role'] },
-    });
-    await expect(unregistered.manager.presetRole(
-      unregistered.roomId, host.accountId, 5, 'unknown-role',
-    )).rejects.toMatchObject({ code: 'invalid-role-assignment' });
-  });
-
-  it('adds and removes seats while keeping presets on surviving seats', async () => {
+  it('adds and removes seats without persisting a client draft', async () => {
     const { manager, roomId } = await prepare({
       seatCount: 6,
       players: [...FIVE, grace],
@@ -595,8 +589,7 @@ describe('room preparation and game start', () => {
 
     const added = await manager.addSeat(roomId, host.accountId);
     expect(added.seatCount).toBe(7);
-    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets.map(({ seat, role }) => ({ seat, role })))
-      .toEqual(SIX_ROLES.map((role, index) => ({ seat: index + 1, role })));
+    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual([]);
 
     const removed = await manager.removeSeat(roomId, host.accountId, 3);
     expect(removed.seatCount).toBe(6);
@@ -605,14 +598,7 @@ describe('room preparation and game start', () => {
     expect(removed.members.find((member) => member.accountId === frank.accountId)?.seat).toBe(4);
     expect(removed.members.find((member) => member.accountId === grace.accountId)?.seat).toBe(5);
     // 被删除座位上的预设消失，其后预设随座位前移；其余预设保持原样。
-    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets.map(({ seat, role }) => ({ seat, role })))
-      .toEqual([
-        { seat: 1, role: 'washerwoman' },
-        { seat: 2, role: 'librarian' },
-        { seat: 3, role: 'butler' },
-        { seat: 4, role: 'poisoner' },
-        { seat: 5, role: 'imp' },
-      ]);
+    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual([]);
 
     await expect(manager.removeSeat(roomId, host.accountId, 7))
       .rejects.toMatchObject({ code: 'invalid-seat' });
@@ -632,7 +618,7 @@ describe('room preparation and game start', () => {
       .rejects.toMatchObject({ code: 'invalid-player-count' });
   });
 
-  it('sets the seat count without dropping presets on surviving seats', async () => {
+  it('sets the seat count while protecting occupied seats', async () => {
     const { manager, roomId } = await prepare({
       seatCount: 7,
       players: [...FIVE, grace],
@@ -647,8 +633,7 @@ describe('room preparation and game start', () => {
 
     const shrunk = await manager.setSeatCount(roomId, host.accountId, 6);
     expect(shrunk.seatCount).toBe(6);
-    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets.map(({ seat, role }) => ({ seat, role })))
-      .toEqual(SIX_ROLES.map((role, index) => ({ seat: index + 1, role })));
+    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual([]);
 
     // 6 号仍有人入座，不能再缩到 5；也不需要静默把玩家退回旁观。
     await expect(manager.setSeatCount(roomId, host.accountId, 5))
@@ -656,71 +641,40 @@ describe('room preparation and game start', () => {
 
     const expanded = await manager.setSeatCount(roomId, host.accountId, 7);
     expect(expanded.seatCount).toBe(7);
-    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toHaveLength(6);
+    expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual([]);
 
     const capped = await prepare({ seatCount: 5, script: { ...TEST_SCRIPT, maxPlayers: 5 } });
     await expect(capped.manager.setSeatCount(capped.roomId, host.accountId, 6))
       .rejects.toMatchObject({ code: 'invalid-player-count' });
   });
 
-  it('distributes the base composition and replaces manual presets', async () => {
-    const { manager, roomId } = await prepare({ presets: ['washerwoman'] });
-    await expect(manager.randomizeRoles(roomId, bob.accountId))
-      .rejects.toMatchObject({ code: 'forbidden' });
 
-    await manager.randomizeRoles(roomId, host.accountId);
-    const configuration = await manager.getConfiguration(roomId, host.accountId);
-    expect(configuration.rolePresets.map((preset) => preset.seat)).toEqual([1, 2, 3, 4, 5]);
-    const roles = configuration.rolePresets.map((preset) => preset.role);
-    expect(new Set(roles).size).toBe(5);
-    const registry = createTestRegistry();
-    const teams = roles.map((role) => registry.get(role)!.team);
-    expect(teams.filter((team) => team === 'townsfolk')).toHaveLength(3);
-    expect(teams.filter((team) => team === 'outsider')).toHaveLength(0);
-    expect(teams.filter((team) => team === 'minion')).toHaveLength(1);
-    expect(teams.filter((team) => team === 'demon')).toHaveLength(1);
-    expect(configuration.readiness.canStart).toBe(true);
-
-    const unscripted = await prepare({ script: null });
-    await expect(unscripted.manager.randomizeRoles(unscripted.roomId, host.accountId))
-      .rejects.toMatchObject({ code: 'invalid-game-setup' });
-
-    const narrow = await prepare({ script: { ...TEST_SCRIPT, minPlayers: 7 } });
-    await expect(narrow.manager.randomizeRoles(narrow.roomId, host.accountId))
-      .rejects.toMatchObject({ code: 'invalid-player-count' });
-
-    const thin = await prepare({
-      script: { ...TEST_SCRIPT, roles: ['washerwoman', 'poisoner', 'imp'] },
-    });
-    await expect(thin.manager.randomizeRoles(thin.roomId, host.accountId))
-      .rejects.toMatchObject({ code: 'invalid-game-setup' });
-  });
 
   it('reports distinct blocking conditions and starts once the room is fixed', async () => {
     const noScript = await prepare({ script: null });
-    await expect(noScript.manager.startGame(noScript.roomId, host.accountId).completed)
+    await expect(startTestGame(noScript.manager, noScript.roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'invalid-game-setup' });
 
-    const tooFew = await prepare({ script: { ...TEST_SCRIPT, minPlayers: 7 } });
-    await expect(tooFew.manager.startGame(tooFew.roomId, host.accountId).completed)
+    const tooFew = await prepare({ script: { ...TEST_SCRIPT, minPlayers: 7 }, presets: START_ROLES });
+    await expect(startTestGame(tooFew.manager, tooFew.roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'invalid-player-count' });
 
     const empty = await prepare({
       seatCount: 5,
       players: FIVE.slice(0, 4),
-      presets: START_ROLES.slice(0, 4),
+      presets: START_ROLES,
     });
-    await expect(empty.manager.startGame(empty.roomId, host.accountId).completed)
+    await expect(startTestGame(empty.manager, empty.roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'unfilled-seats' });
 
     const unpreset = await prepare();
-    await expect(unpreset.manager.startGame(unpreset.roomId, host.accountId).completed)
+    await expect(startTestGame(unpreset.manager, unpreset.roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'invalid-role-assignment' });
 
     const badComposition = await prepare({
       presets: ['washerwoman', 'librarian', 'investigator', 'monk', 'imp'],
     });
-    await expect(badComposition.manager.startGame(badComposition.roomId, host.accountId).completed)
+    await expect(startTestGame(badComposition.manager, badComposition.roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'invalid-game-setup' });
 
     const rooms = [noScript, tooFew, empty, unpreset, badComposition];
@@ -729,20 +683,20 @@ describe('room preparation and game start', () => {
     }
 
     const guarded = await prepare({ presets: START_ROLES });
-    await expect(guarded.manager.startGame(guarded.roomId, bob.accountId).completed)
+    await expect(startTestGame(guarded.manager, guarded.roomId, bob.accountId).completed)
       .rejects.toMatchObject({ code: 'forbidden' });
     expect((await guarded.manager.get(guarded.roomId, host.accountId)).status).toBe('lobby');
 
     for (const [index, role] of START_ROLES.entries()) {
-      await unpreset.manager.presetRole(unpreset.roomId, host.accountId, index + 1, role);
+      await setTestPreset(unpreset.manager, unpreset.roomId, index + 1, role);
     }
-    const retried = await unpreset.manager.startGame(unpreset.roomId, host.accountId).completed;
+    const retried = await startTestGame(unpreset.manager, unpreset.roomId, host.accountId).completed;
     expect(retried.room.status).toBe('playing');
   });
 
   it('locks the room into playing, projects by viewer and finishes when the game ends', async () => {
     const { manager, roomId } = await prepare({ presets: START_ROLES });
-    const started = await manager.startGame(roomId, host.accountId).completed;
+    const started = await startTestGame(manager, roomId, host.accountId).completed;
     expect(started.room.status).toBe('playing');
     expect(started.gameId).toBe('game-1');
 
@@ -798,7 +752,7 @@ describe('room preparation and game start', () => {
     expect((await manager.get(roomId, host.accountId)).status).toBe('finished');
     await expect(manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed)
       .rejects.toMatchObject({ code: 'game-ended' });
-    await expect(manager.startGame(roomId, host.accountId).completed)
+    await expect(startTestGame(manager, roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'game-ended' });
     expect(await manager.list(bob.accountId)).toEqual([]);
   });
@@ -809,7 +763,7 @@ describe('room preparation and game start', () => {
       presets: START_ROLES,
       deps: { onGameFinished: result => { finished.push(result); } },
     });
-    const started = await manager.startGame(roomId, host.accountId).completed;
+    const started = await startTestGame(manager, roomId, host.accountId).completed;
     await manager.dispatch(roomId, host.accountId, {
       type: 'forceEnd', winner: 'good', reason: '测试终局',
     }).completed;
@@ -841,7 +795,7 @@ describe('room preparation and game start', () => {
         },
       },
     });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
 
     await expect(manager.dispatch(roomId, host.accountId, {
       type: 'forceEnd', winner: 'good', reason: '测试终局',
@@ -861,7 +815,7 @@ describe('room preparation and game start', () => {
     const { manager, roomId } = await prepare({ presets: START_ROLES });
     await expect(manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed)
       .rejects.toMatchObject({ code: 'game-not-started' });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
 
     await expect(manager.dispatch(roomId, bob.accountId, { type: 'enterDay' }).completed)
@@ -884,7 +838,7 @@ describe('room preparation and game start', () => {
       presets: START_ROLES,
       deps: { createGateway: () => gateway },
     });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
 
     const storytellerDecision = gateway.open({
       kind: 'storyteller',
@@ -929,7 +883,7 @@ describe('room preparation and game start', () => {
       presets: START_ROLES,
       deps: { createGateway: () => gateway },
     });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
 
     const decision = gateway.open({
@@ -969,7 +923,7 @@ describe('room preparation and game start', () => {
     });
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry } });
 
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     const firstNight = manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
     const pending = await waitForPendingDecision(manager, roomId, host.accountId);
     expect(pending).toHaveLength(1);
@@ -999,7 +953,7 @@ describe('room preparation and game start', () => {
     });
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry } });
 
-    await expect(manager.startGame(roomId, host.accountId).completed).rejects.toThrow('role setup exploded');
+    await expect(startTestGame(manager, roomId, host.accountId).completed).rejects.toThrow('role setup exploded');
     expect((await manager.get(roomId, host.accountId)).status).toBe('lobby');
     expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual(
       START_ROLES.map((role, index) => ({
@@ -1014,7 +968,7 @@ describe('room preparation and game start', () => {
       .rejects.toMatchObject({ code: 'game-not-started' });
 
     fail = false;
-    const retried = await manager.startGame(roomId, host.accountId).completed;
+    const retried = await startTestGame(manager, roomId, host.accountId).completed;
     expect(retried.room.status).toBe('playing');
     expect(retried.gameId).toBe('game-2');
   });
@@ -1036,7 +990,7 @@ describe('room preparation and game start', () => {
       },
     };
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry, createGateway: () => gateway } });
-    const dealt = await manager.startGame(roomId, host.accountId).completed;
+    const dealt = await startTestGame(manager, roomId, host.accountId).completed;
     const ready = await manager.getGameSnapshot(roomId, bob.accountId);
     expect(ready).toMatchObject({
       gameId: dealt.gameId, lifecycle: 'ready', busy: false,
@@ -1054,7 +1008,7 @@ describe('room preparation and game start', () => {
     expect(gateway.closed).toBe(true);
     await expect(manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed)
       .rejects.toMatchObject({ code: 'invalid-game' });
-    await expect(manager.startGame(roomId, host.accountId).completed)
+    await expect(startTestGame(manager, roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'room-started' });
     expect((await manager.close(roomId, host.accountId)).status).toBe('closed');
     manager.dispose();
@@ -1085,7 +1039,7 @@ describe('room preparation and game start', () => {
     });
 
     savesUntilFailure = 2; // 开局提交成功，初始化失败后的回滚提交失败
-    await expect(manager.startGame(roomId, host.accountId).completed).rejects.toThrow('role setup exploded');
+    await expect(startTestGame(manager, roomId, host.accountId).completed).rejects.toThrow('role setup exploded');
 
     expect((await manager.get(roomId, host.accountId)).status).toBe('playing');
     await expect(manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed)
@@ -1111,7 +1065,7 @@ describe('room preparation and game start', () => {
       },
     };
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { repository: failing } });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
 
     savesUntilFailure = 1; // 终局提交失败：引擎已结束，房间停在 playing，会话仍在进程内
     await expect(manager.dispatch(roomId, host.accountId, {
@@ -1130,7 +1084,7 @@ describe('room preparation and game start', () => {
 
   it('maps core command failures onto protocol room codes', async () => {
     const { manager, roomId } = await prepare({ presets: START_ROLES });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
 
     await expect(manager.dispatch(roomId, host.accountId, { type: 'endDay' }).completed)
@@ -1164,7 +1118,7 @@ describe('room preparation and game start', () => {
       presets: START_ROLES,
       deps: { createGateway: () => gateway },
     });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
 
     const storytellerDecision = gateway.open({
       kind: 'storyteller',
@@ -1214,7 +1168,7 @@ describe('room preparation and game start', () => {
       presets: START_ROLES,
       deps: { createGateway: () => gateway },
     });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
 
     const nightChoice = gateway.open({
       kind: 'choose',
@@ -1246,7 +1200,7 @@ describe('room preparation and game start', () => {
 
   it('closes a finished room and reclaims its in-process session', async () => {
     const { manager, roomId } = await prepare({ presets: START_ROLES });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
 
     await expect(manager.close(roomId, host.accountId))
       .rejects.toMatchObject({ code: 'room-started' });
@@ -1273,7 +1227,7 @@ describe('room preparation and game start', () => {
       presets: START_ROLES,
       deps: { now: () => clock.time, finishedRoomTtlMs: ttl },
     });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     clock.time = 2000;
     await manager.dispatch(roomId, host.accountId, {
       type: 'forceEnd', winner: 'good', reason: '测试终局',
@@ -1298,12 +1252,12 @@ describe('room preparation and game start', () => {
       presets: START_ROLES,
       deps: { now: () => clock.time, finishedRoomTtlMs: ttl },
     });
-    await manager.startGame(roomId, host.accountId).completed;
+    await startTestGame(manager, roomId, host.accountId).completed;
     clock.time = 2000;
     await manager.dispatch(roomId, host.accountId, {
       type: 'forceEnd', winner: 'good', reason: '测试终局',
     }).completed;
-    const lobby = await manager.create(secondHost, { title: '大厅', roomKey: KEY });
+    const lobby = await createHumanRoom(manager, secondHost, { title: '大厅', roomKey: KEY });
 
     clock.time = 2000 + ttl;
     await manager.reclaimFinishedRooms();
@@ -1330,7 +1284,7 @@ describe('room preparation and game start', () => {
       presets: START_ROLES,
       deps: { repository, now: () => clock.time, finishedRoomTtlMs: ttl },
     });
-    await first.manager.startGame(first.roomId, host.accountId).completed;
+    await startTestGame(first.manager, first.roomId, host.accountId).completed;
     clock.time = 2000;
     await first.manager.dispatch(first.roomId, host.accountId, {
       type: 'forceEnd', winner: 'good', reason: '测试终局',

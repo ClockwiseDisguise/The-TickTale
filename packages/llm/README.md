@@ -22,7 +22,7 @@ const answer = parseStorytellerResponse(modelText); // 只取出 answer 原值
 - 模型只应返回 `{"answer": ...}`。`parseStorytellerResponse` 允许一个完整代码围栏，但拒绝前后散文；它不做领域校验或规范化，freeform 的 schema 与其余答案仍由原网关最终裁定。
 - `buildStorytellerRepairPrompt(question, { previous, error })` 在解析或约束失败后生成一次纠错请求，复用原题、上次输出和回答契约；上次输出超过 4000 字符、错误文本超过 500 字符时保留头尾截断，不会截掉末尾的 JSON 主体。
 - `projectQuestion` 只投影可序列化字段，不会把 `schema`、函数或引擎对象发给模型；`reference` 和 `form.value` 会做 JSON 深拷贝。
-- `StorytellerPromptContext` 是可选的游戏上下文（阶段、夜晚/白天、座位真相、剧本角色、公开事实），由调用方提供；`createLlmStoryteller` 可通过 `context` 选项注入静态对象或每次裁决求值的函数，server 尚未接线。
+- `StorytellerPromptContext` 是可选的游戏上下文（阶段、夜晚/白天、座位真相、剧本角色、公开事实），由调用方提供；`createLlmStoryteller` 可通过 `context` 选项注入静态对象或每次裁决求值的函数。AI 房间通过服务端的 room-llm-storyteller 工厂提供当前引擎工作状态的只读说书人投影，包含同一夜前序行动已改变的状态；客户端快照仍使用已提交基线。
 - 提示词包含说书人可见的角色真相，这是功能必需；接入 provider 时必须按账号配置、出站地址与日志脱敏规则处理，不能记录 prompt、答案或密钥。
 
 ## 模型调用
@@ -33,7 +33,7 @@ const answer = parseStorytellerResponse(modelText); // 只取出 answer 原值
 import { createLlmStoryteller } from '@ticktale/llm';
 
 const provider = createLlmStoryteller({
-  loadCredentials: () => aiSettings.credentials(storytellerId),
+  loadCredentials: () => aiSettings.credentials(configurationOwnerId),
 });
 ```
 

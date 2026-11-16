@@ -17,10 +17,7 @@ async function fixture() {
     random: createTestRandom(),
     gameId: createTestGameIds(),
   });
-  const view = await manager.create(
-    { accountId: 'host' as AccountId, displayName: '房主' },
-    { title: '房间', roomKey: ROOM_KEY },
-  );
+  const view = await manager.create({ accountId: 'host' as AccountId, displayName: '房主' }, { title: '房间', roomKey: ROOM_KEY });
   return (await source.find(view.id))!;
 }
 

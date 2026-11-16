@@ -1,3 +1,4 @@
+import { createHumanRoom, setTestPreset, startTestGame } from '../../../packages/room/test/test-kit.js';
 import { describe, expect, it } from 'vitest';
 import { createOfficialRegistry } from '@ticktale/characters';
 import { createRoomCommandQueue, createRoomManager, createInMemoryRoomRepository, createInMemoryJoinThrottle } from '@ticktale/room';
@@ -12,7 +13,7 @@ async function setup(decide?: (decision: PendingDecision) => Promise<unknown>) {
     roomId: () => '100001' as RoomId, now: () => 1000, keys: createTestRoomKeyHasher(),
     joinThrottle: createInMemoryJoinThrottle(), registry, random, gameId: () => 'game' as GameId, decideStoryteller: () => decide });
   const host = 'host' as AccountId;
-  let room = await manager.create({ accountId: host, displayName: '主持' }, { title: '裁决测试', roomKey: 'Night-26', seatCount: 5 });
+  let room = await createHumanRoom(manager, { accountId: host, displayName: '主持' }, { title: '裁决测试', roomKey: 'Night-26', seatCount: 5 });
   for (let seat = 1; seat <= 5; seat++) {
     const id = `p${seat}` as AccountId;
     await manager.join(room.id, { accountId: id, displayName: id }, 'Night-26');
@@ -20,8 +21,8 @@ async function setup(decide?: (decision: PendingDecision) => Promise<unknown>) {
   }
   const roles = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
   await manager.setScript(room.id, host, { id: 'test', name: 'test', roles: registry.all().map(role => role.id), minPlayers: 5, maxPlayers: 15 });
-  for (const [i, role] of roles.entries()) await manager.presetRole(room.id, host, i + 1, role as import('@ticktale/core').RoleId);
-  await manager.startGame(room.id, host).completed;
+  for (const [i, role] of roles.entries()) await setTestPreset(manager, room.id, i + 1, role as import('@ticktale/core').RoleId);
+  await startTestGame(manager, room.id, host).completed;
   await manager.dispatch(room.id, host, { type: 'enterNight' }).accepted;
   for (let index = 0; index < 2; index++) {
     await expect.poll(async () => (await manager.getGameSnapshot(room.id, host)).decisions.length).toBe(1);

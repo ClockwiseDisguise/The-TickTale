@@ -3,6 +3,10 @@ import type { GameTimes } from './timing.js';
 
 export type SpectatorVisibility = 'public' | 'storyteller';
 export type RoomState = 'lobby' | 'playing' | 'finished' | 'closed';
+export type RoomStoryteller =
+  | { readonly kind: 'pending' }
+  | { readonly kind: 'human'; readonly accountId: AccountId }
+  | { readonly kind: 'ai' };
 
 /**
  * 房间选定的剧本。`id` / `name` 供展示，`roles` 与人数范围原样交给 core
@@ -110,7 +114,9 @@ export interface Room {
   readonly title: string;
   status: RoomState;
   hostId: AccountId;
-  storytellerId: AccountId;
+  storyteller: RoomStoryteller;
+  /** Private billing/configuration owner, independent of subsequent host transfers. */
+  aiOwnerId?: AccountId;
   seatCount: number;
   /** 按当前座位编号排序的稳定标识；旧房间在首次调整时补齐。 */
   seatIds?: string[];
@@ -132,7 +138,7 @@ export interface RoomView {
   readonly title: string;
   readonly status: RoomState;
   readonly hostId: AccountId;
-  readonly storytellerId: AccountId;
+  readonly storyteller: RoomStoryteller;
   readonly seatCount: number;
   readonly seatIds?: readonly string[];
   readonly memberLimit: number;
@@ -162,6 +168,7 @@ export function roomSeatIds(room: Room): string[] {
 export function cloneRoom(room: Room): Room {
   return {
     ...room,
+    storyteller: { ...room.storyteller },
     ...(room.seatIds ? { seatIds: [...room.seatIds] } : {}),
     ...(room.times ? { times: { ...room.times } } : {}),
     script: room.script ? { ...room.script, roles: [...room.script.roles] } : null,
@@ -177,7 +184,8 @@ export function cloneRoom(room: Room): Room {
 /** 逐字段投影；将来 Room/RoomMember 加私有属性时，也不会沿对象展开流入网络。 */
 export function roomView(room: Room): RoomView {
   return {
-    id: room.id, title: room.title, status: room.status, hostId: room.hostId, storytellerId: room.storytellerId,
+    id: room.id, title: room.title, status: room.status, hostId: room.hostId,
+    storyteller: { ...room.storyteller },
     seatCount: room.seatCount, seatIds: roomSeatIds(room), memberLimit: room.memberLimit, spectatorVisibility: room.spectatorVisibility,
     members: room.members.map((member) => ({
       accountId: member.accountId, displayName: member.displayName, seat: member.seat, joinedAt: member.joinedAt,

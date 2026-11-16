@@ -1,30 +1,33 @@
 # 游戏工作台实现说明
 
-工作台保留原有双面板和角色素材，仅由 `adapter/createRemoteAdapter.ts` 接入服务端协议 v5。浏览器不计算真实角色、分配比例、效果、死亡或胜负，也不持久化业务快照。
+工作台保留原有双面板和角色素材，仅由 `adapter/createRemoteAdapter.ts` 接入服务端协议 v6。浏览器复用 core 纯规则编辑真人开局草稿；运行中的效果、死亡与胜负以服务端授权投影为准。
 
 ## 状态与命令
 
 `shared/network.ts` 管理 Cookie WebSocket、关联请求、序列 ACK、连接退避和完整快照恢复。旧 socket、已销毁订阅及落后序列不能更新界面。`operation.failed` 在序列分支前处理：显示关联请求错误，再获取当前快照。`room.removed` 和恢复时的成员资格拒绝都会销毁连接，并通过 App 清除房间导航缓存；有效账号保持登录。1008 关闭后用 `/auth/me` 确认是否是会话替换。
 
-`adapter/projectSnapshot.ts` 从服务端快照读取 `SnapshotDto` 的公开房间、服务端角色目录、`setup`、私有 `configuration` 和按观察者过滤的 `game`。`adapter/journalSync.ts` 按当前观察者权限同步日志，`adapter/decisionDrafts.ts` 校验待决策草稿。连接状态始终存在。准备角色和配置不保存在浏览器；收到下一份快照才更新可见业务状态。开场请求仅含 roomId。
+`adapter/projectSnapshot.ts` 从服务端快照读取 `SnapshotDto` 的公开房间、服务端角色目录、`setup`、私有 `configuration` 和按观察者过滤的 `game`。`adapter/journalSync.ts` 按当前观察者权限同步日志，`adapter/decisionDrafts.ts` 校验待决策草稿。连接状态始终存在。真人准备草稿由 preparation 模块本地管理并按房间和账号保存到标签页 sessionStorage，分发时一次提交完整 configuration。AI 房仅提交 roomId，由服务端随机生成角色。职务只从必填的 storyteller 推导。
 
 | 工作台操作 | 服务端请求 |
 | --- | --- |
-| 剧本、座位、角色预设 | room.setScript / addSeat / setSeatCount / removeSeat / presetRole / clearRolePreset / randomizeRoles |
-| 角色配置要求 | room.setRoleChoice（requirementId 和服务端候选值） |
+| 身份选择 | room.chooseStoryteller；所有建房入口先进入 pending |
+| 公开剧本、座位 | room.setScript / addSeat / setSeatCount / removeSeat |
+| 真人角色预设与随机配置 | 本地 preparation 草稿，随 game.start.configuration 提交 |
+| 真人角色配置要求 | 本地规则候选与 choices，随完整开局配置提交 |
 | 时间配置 | room.setTime（night / chat / nomination / debate / vote，整数秒） |
 | 开场、刷新 | game.start / session.get |
 | 选择、信息确认 | decision.answer（决策 ID 和明确答复） |
-| 放弃、控制交接 | decision.abandon / storyteller.control |
+| 放弃、真人处理模式 | decision.abandon / storyteller.control |
+| AI 失败重试 | storyteller.retry；仅当前 AI 房主可操作 |
 | 落座、离座、房主管理 | room.sit / stand / assignSeat / removeFromSeat / kick / leave |
 | 声明、说书人处死 | game.command publicClaim / storytellerKill |
 | 白天提名、投票和阶段 | game.command 对应动作；服务端维护期限和结果 |
 
-公共准备区显示座位数、时间配置和服务端就绪清单；说书人才看到角色配比、逐座候选、具体校验问题与设置选项。`configuration.distribution / presetCandidates / setupIssues` 由房间层复用 core 的配置规则计算，前端不维护第二份配比规则。男爵等设置能力按候选加入后的角色集合计算目标，允许先选设置角色、再修正其他座位。剧本信息默认展示服务器剧本的已注册角色；若当前决策授权了剧本外候选，也必须可以选择。已有美术目录不扩大服务端能力范围。
+公共准备区显示座位数、时间配置和服务端就绪清单；说书人才看到角色配比、逐座候选、具体校验问题与设置选项。真人草稿的配比、候选与设置问题由前端复用 core 的纯配置规则计算，服务端在开局时再次校验。男爵等设置能力按候选加入后的角色集合计算目标，允许先选设置角色、再修正其他座位。剧本信息默认展示服务器剧本的已注册角色；若当前决策授权了剧本外候选，也必须可以选择。已有美术目录不扩大服务端能力范围。
 
-分发确认弹窗始终按最新就绪清单禁用提交；收到 `rolesDealt` 后关闭并锁定预设。`game.start` 只分发身份，停在 `ready`；说书人点击进入首夜后才执行夜晚队列。分发期间的设置决策留在能力面板，不借用分发核对弹窗。
+分发确认弹窗始终按最新就绪清单禁用提交；收到 `rolesDealt` 后关闭并锁定预设。`game.start` 只分发身份，停在 `ready`；真人说书人点击进入首夜后才执行夜晚队列；AI 房在宽限期后自动进入首夜。分发期间的设置决策留在能力面板，不借用分发核对弹窗。
 
-五项时间以服务端 `setup.times` 为准：准备期保存到房间，进行中保存到会话并同步所有观察者。白天公聊修改立即重新计时，其余期限在下一次进入对应阶段时生效。夜晚玩家选择的期限随决策下发，刷新不重置；超时后服务端拒绝玩家的迟到提交，保留说书人代处理权限，不替玩家随机选目标。
+五项时间以服务端 `setup.times` 为准：准备期保存到房间，进行中保存到会话并同步所有观察者。白天公聊修改立即重新计时，其余期限在下一次进入对应阶段时生效。夜晚玩家选择的期限随决策下发，刷新不重置；真人主持时超时后拒绝迟到提交并允许说书人代处理；AI 房玩家选择不自动超时，掉线等待本人重连。
 
 ## 界面分工
 

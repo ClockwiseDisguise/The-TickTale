@@ -2,10 +2,10 @@ import { UserPlus, UserRound } from 'lucide-react';
 import type { RoomMember, RoomSnapshot } from '../model';
 import { roomMembersOf } from './roomMembers';
 
-export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite }: {
+export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost }: {
   snapshot: RoomSnapshot; canArrange: boolean; canKick: boolean; canDisband: boolean; canLeave: boolean; busy: boolean;
   onArrange(member: RoomMember): void; onUnseat(member: RoomMember): void; onKick(member: RoomMember): void; onDisband(): void; onLeaveRoom(): void;
-  onViewProfile(member: RoomMember): void; onInvite?(): void;
+  onViewProfile(member: RoomMember): void; onInvite?(): void; onTransferHost?(member: RoomMember): void;
 }) {
   const members = [...roomMembersOf(snapshot)].sort((a, b) => a.seat === null ? b.seat === null ? 0 : -1 : b.seat === null ? 1 : a.seat - b.seat);
   const interactive = canArrange || canKick;
@@ -16,6 +16,7 @@ export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, ca
   return <div className="game-panel-body"><div className="game-stack">
     {heading}
     <ul className="member-roster">
+      {snapshot.storytellerKind === 'ai' && <li><div className="member-roster__identity"><span className="member-roster__name">AI 说书人</span><span className="muted">主持本局，不占玩家座位</span></div></li>}
       {members.map(member => {
         const canSeat = canArrange && !member.storyteller;
         const canRemove = canKick && !member.self && !member.host && !member.storyteller;
@@ -30,7 +31,8 @@ export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, ca
               {!member.self && <button type="button" className="text-button member-roster__profile" onClick={() => onViewProfile(member)}>个人主页</button>}
             </span>
           </div>
-          {((interactive && (canSeat || canRemove)) || showInvite) && <div className="member-roster__actions">
+          {((interactive && (canSeat || canRemove)) || showInvite || onTransferHost && !member.self) && <div className="member-roster__actions">
+            {onTransferHost && !member.self && <button type="button" className="button button--secondary" disabled={busy} onClick={() => onTransferHost(member)}>转让房主</button>}
             {showInvite && inviteButton}
             {canSeat && (member.seat === null
               ? <button type="button" className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={busy} onClick={() => onArrange(member)}>安排入座</button>

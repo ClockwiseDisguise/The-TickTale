@@ -167,7 +167,7 @@ export function createSinglePlayerService(options: {
       id: sim.id, hostId: sim.hostId, clockNow: clock(sim),
       actors: view.room.members.map(member => ({
         id: member.accountId, name: member.displayName, seat: member.seat,
-        storyteller: member.accountId === view.room.storytellerId,
+        storyteller: view.room.storyteller.kind === 'human' && member.accountId === view.room.storyteller.accountId,
       })),
       snapshot: view, tasks,
     };
@@ -210,6 +210,7 @@ export function createSinglePlayerService(options: {
       sim.hostId = host.id;
       const room = await send(sim, host, 'room.create', { title: '单人模拟', roomKey: sim.roomKey, seatCount: 5, memberLimit: 64 }) as SnapshotDto['room'];
       sim.roomId = room.id;
+      await send(sim, host, 'room.chooseStoryteller', { roomId: room.id, kind: 'human' });
       await fillNewSeats(sim);
       return sim;
     } catch (error) {

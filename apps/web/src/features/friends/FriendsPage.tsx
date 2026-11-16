@@ -1,3 +1,4 @@
+import { isHumanStoryteller } from '../../shared/roomIdentity';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { FriendSearchResultDto, PublicAccountProfileDto } from '@ticktale/protocol';
@@ -169,7 +170,7 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
                 const { room } = await friendsApi.acceptInvitation(invitation.id);
                 const member = room.members.find(item => item.accountId === profile.id);
                 if (!member || room.status === 'closed') throw new Error('房间已关闭或成员状态已变化，请刷新后重试。');
-                onEnterRoom({ id: room.id, title: room.title, profile, mode: 'joined', viewer: room.storytellerId === profile.id ? 'storyteller' : member.seat === null ? 'spectator' : 'player' });
+                onEnterRoom({ id: room.id, title: room.title, profile, mode: 'joined', viewer: isHumanStoryteller(room, profile.id) ? 'storyteller' : member.seat === null ? 'spectator' : 'player' });
               }, '已接受邀请')}>接受邀请并入房</button>
             </Person>)}</ul> : <EmptyState icon={<DoorOpen size={32} />} title="暂无对局邀请" description="好友邀你同玩时，邀请会显示在这里；过期邀请会自动移除。" />}
             <h2 className="friends-section-title">已发出的邀请</h2>

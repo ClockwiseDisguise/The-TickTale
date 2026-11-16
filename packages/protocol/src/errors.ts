@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 /** 对外稳定码；底层异常、SQL、堆栈和存储载荷不作为 details 穿透。 */
 export const apiErrorCodeSchema = z.enum([
+  'ai-model-unavailable',
   'registration-disabled', 'game-busy', 'invalid-game', 'invalid-decision', 'stale-vote',
   'invalid-request', 'unauthenticated', 'forbidden', 'rate-limited', 'internal-error',
   'invalid-username', 'invalid-email', 'invalid-display-name', 'invalid-password', 'invalid-avatar', 'username-taken', 'email-taken',

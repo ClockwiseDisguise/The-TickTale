@@ -20,6 +20,7 @@ export const joinRoomRequestSchema = z.strictObject({
   roomKey: roomKeySchema.optional(),
 });
 export const roomRequestSchema = z.strictObject({ roomId: roomCodeSchema });
+export const chooseStorytellerRequestSchema = z.strictObject({ roomId: roomCodeSchema, kind: z.enum(['human', 'ai']) });
 /** 查询当前账号所在的未结束房间；没有房间时返回 null。 */
 export const mineRoomRequestSchema = z.strictObject({});
 export const sitRequestSchema = z.strictObject({ roomId: roomCodeSchema, seat: seatSchema });
@@ -55,8 +56,4 @@ export const preparationRequestSchemas = {
   'room.addSeat': roomRequestSchema,
   'room.setSeatCount': z.strictObject({ roomId: roomCodeSchema, seatCount: seatSchema }),
   'room.removeSeat': sitRequestSchema,
-  'room.presetRole': z.strictObject({ roomId: roomCodeSchema, seat: seatSchema, role: identifierSchema }),
-  'room.clearRolePreset': sitRequestSchema,
-  'room.setRoleChoice': z.strictObject({ roomId: roomCodeSchema, seat: seatSchema, requirementId: identifierSchema, value: identifierSchema }),
-  'room.randomizeRoles': roomRequestSchema,
 } as const;

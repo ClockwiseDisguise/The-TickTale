@@ -9,6 +9,7 @@ import {
 import type { GrimoireForm } from '@ticktale/core';
 import { createGrimoireAccess, type GrimoireView, type GrimoireOperation } from './grimoire-access.js';
 import { createRoleInteractionState, type RoleActionSummary } from './role-interaction-state.js';
+import { nextAutomaticCommand, type AutomaticCommand } from './automated-host.js';
 import { RoomError } from './errors.js';
 import { assertTime, DEFAULT_TIMES, type GameTimes, type TimeKey } from './timing.js';
 import { toEngineCommand, type RoomCommandResult, type RoomGameCommand } from './game-command.js';
@@ -84,6 +85,7 @@ export interface GameJournalPage {
 }
 
 export interface GameSessionDeps {
+  readonly automatedHost?: boolean;
   readonly members?: readonly { readonly accountId: AccountId; readonly seat: number | null }[];
   readonly times?: GameTimes;
   readonly roomId: RoomId;
@@ -122,7 +124,9 @@ export interface GameSession {
   setVote(seat: number, voteId: string, raised: boolean, useDeadVote: boolean): void;
   advanceVote(voteId: string): void;
   setStorytellerMode(mode: StorytellerMode): void;
-  tick(): 'startVote' | undefined;
+  retryStoryteller(): void;
+  tick(): AutomaticCommand | undefined;
+  pauseAutomation(): void;
   snapshot(viewer: GameViewer, actorId?: AccountId): GameSessionSnapshot;
   /** 该查看者已送达的可见日志条数；O(1)，直接取对应送达流长度。 */
   journalHead(viewer: GameViewer): number;
@@ -173,6 +177,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const choiceDeadlines = new Map<DecisionId, number>();
   const delegatedChoices = new Set<DecisionId>();
   function isChoiceDelegated(id: DecisionId): boolean {
+    if (deps.automatedHost) return false;
     const deadline = choiceDeadlines.get(id);
     return deadline !== undefined && now() >= deadline;
   }
@@ -348,7 +353,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   grimoire.syncMembers(deps.members ?? []);
   const observeOpened = () => {
     for (const decision of source.pending()) {
-      if (decision.kind === 'choose' && decision.ownerSeat !== undefined && engine.state.phase === 'night' && !choiceDeadlines.has(decision.id)) {
+      if (!deps.automatedHost && decision.kind === 'choose' && decision.ownerSeat !== undefined && engine.state.phase === 'night' && !choiceDeadlines.has(decision.id)) {
         choiceDeadlines.set(decision.id, now() + times.night * 1000);
       }
       if (decision.kind === 'vote' && decision.ownerSeat !== undefined && nomination) {
@@ -408,6 +413,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const control = createStorytellerControl({ ...gateway,
     pending: () => gateway.pending().filter(decision => !grimoire.approved(decision.id)),
   }, deps.decideStoryteller, changed);
+  if (deps.automatedHost) control.setMode('automated');
+  let automaticDeadline: { command: AutomaticCommand; at: number } | undefined;
 
   async function run<T>(actorId: AccountId | undefined, name: string, action: () => Promise<T>): Promise<T> {
     if (busy) throw new RoomError('game-busy', '请先完成当前行动或投票');
@@ -571,6 +578,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     pendingDeclarationReview = review;
     phaseDeadline = undefined; changed();
     const verdict = new Promise<boolean>(resolve => { settleDeclarationReview = resolve; });
+    if (deps.automatedHost) settleDeclarationReview?.(true);
     const promise: Promise<RoomCommandResult> = verdict.then(async allowed => {
       if (disposed) throw new RoomError('invalid-game', 'session was closed');
       pendingDeclarationReview = undefined;
@@ -741,11 +749,27 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (disposed) throw new RoomError('invalid-game', 'session is closed');
       try { control.setMode(mode); } catch { throw new RoomError('invalid-configuration', '说书人执行模式不可用'); }
     },
+    pauseAutomation() { control.fail(); },
+    retryStoryteller() {
+      if (disposed) throw new RoomError('invalid-game', 'session is closed');
+      try { control.retry(); } catch { throw new RoomError('invalid-configuration', '没有失败的 AI 裁决可供重试'); }
+    },
     tick() {
       if (disposed) return;
       grimoire.validate();
-      for (const [id, deadline] of choiceDeadlines) if (now() >= deadline && !delegatedChoices.has(id)) { delegatedChoices.add(id); changed(); }
+      for (const [id, deadline] of choiceDeadlines) if (!deps.automatedHost && now() >= deadline && !delegatedChoices.has(id)) { delegatedChoices.add(id); changed(); }
       control.pump();
+      if (deps.automatedHost) {
+        const ready = control.view.status !== 'failed' && control.view.mode === 'automated'
+          && !busy && !declarationInProgress && gateway.pending().length === 0;
+        const next = ready ? nextAutomaticCommand(lifecycle, engine.state.phase, dayStage) : undefined;
+        if (!next) automaticDeadline = undefined;
+        else {
+          if (automaticDeadline?.command !== next) automaticDeadline = { command: next, at: now() + (next === 'execute' ? 15_000 : 2_000) };
+          if (now() >= automaticDeadline.at) return next;
+        }
+        if (control.view.status === 'failed') return;
+      }
       if (!declarationInProgress && voting && lifecycle === 'running' && voting.cursor < voting.order.length && now() >= voting.deadline) { settleCurrent(voting.id); return; }
       if (busy || declarationInProgress || !hasStarted || lifecycle !== 'running' || engine.state.phase !== 'day' || phaseDeadline === undefined || now() < phaseDeadline) return;
       if (dayStage === 'debate') return 'startVote';
@@ -777,7 +801,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       return {
         ...(display ? { grimoire: display } : {}),
         ...(grimoire.completed(viewer, actorId) ? { grimoireCompleted: true as const } : {}),
-        ...(isStoryteller ? { storytellerControl: control.view } : {}),
+        ...(isStoryteller || deps.automatedHost ? { storytellerControl: control.view } : {}),
         ...(pendingDeclarationReview && (isStoryteller || seat === pendingDeclarationReview.actor) ? { pendingDeclarationReview: structuredClone(pendingDeclarationReview) } : {}),
         ...(() => {
           const result = isStoryteller ? lastDeclarationReviewResult : seat === null ? undefined : declarationReviewResults.get(seat);

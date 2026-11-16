@@ -27,13 +27,22 @@ export function createStorytellerControl(gateway: DecisionGateway,
       if (mode === next) return;
       mode = next; version++; failed = false; attempted.clear(); active.clear(); changed();
     },
+    fail() { version++; failed = true; active.clear(); changed(); },
+    retry() {
+      if (disposed || mode !== 'automated' || !decide || !failed) throw new Error('No failed automated decision to retry');
+      version++;
+      failed = false;
+      attempted.clear();
+      active.clear();
+      changed();
+    },
     pump() {
-      if (disposed || mode !== 'automated' || !decide) return;
+      if (disposed || failed || mode !== 'automated' || !decide) return;
       for (const decision of gateway.pending().filter(eligible)) {
         if (attempted.has(decision.id)) continue;
         attempted.add(decision.id); active.add(decision.id);
         const generation = version;
-        const current = () => !disposed && generation === version && mode === 'automated'
+        const current = () => !disposed && !failed && generation === version && mode === 'automated'
           && gateway.pending().some(pending => pending.id === decision.id && eligible(pending));
         void Promise.resolve().then(async () => {
           if (!current()) return;

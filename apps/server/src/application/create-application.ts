@@ -10,6 +10,7 @@ import { mapChatEntry, mapChatPage, mapGameSnapshot, mapJournalPage } from './vi
 import { roleCatalogue } from './roles.js';
 import { createRandomSource } from './random.js';
 import { createStorytellerBridge } from './services/storyteller-bridge.js';
+import { createRoomLlmStoryteller } from './services/room-llm-storyteller.js';
 import { createFriendInvitationService } from './services/friend-invitations.js';
 import type { AccountServices } from '../composition/services.js';
 import { consoleLogger, type Logger } from '../logger.js';
@@ -55,7 +56,11 @@ export function createApplication(services: AccountServices, cookieName: string,
       recipients: event.recipients,
       entry: mapChatEntry(event.entry),
     }),
-    decideStoryteller: id => { const provider = options.storyteller?.(id); return provider ? createStorytellerBridge(provider) : undefined; },
+    aiAvailable: async ownerId => (await services.aiSettings.credentials(ownerId)).length > 0,
+    decideStoryteller: (id, ownerId, view) => {
+      const provider = options.storyteller?.(id) ?? (ownerId ? createRoomLlmStoryteller(services, ownerId, view) : undefined);
+      return provider ? createStorytellerBridge(provider) : undefined;
+    },
     // 战绩是终局提交后的副作用：写入失败只留日志，不能让已结束的对局命令报错。
     onGameFinished: options.recordGame === false ? undefined : async result => {
       try {
@@ -89,7 +94,7 @@ export function createApplication(services: AccountServices, cookieName: string,
       const rid = id as RoomId, aid = actor.id as AccountId;
       const room = await manager.get(rid, aid);
       const setup = setupSchema.parse(await manager.getSetup(rid, aid));
-      const configuration = room.storytellerId === aid ? configurationSchema.parse(await manager.getConfiguration(rid, aid)) : undefined;
+      const configuration = room.storyteller.kind === 'human' && room.storyteller.accountId === aid ? configurationSchema.parse(await manager.getConfiguration(rid, aid)) : undefined;
       let game = null;
       if (room.status === 'playing' || room.status === 'finished') {
         try { game = mapGameSnapshot(await manager.getGameSnapshot(rid, aid)); }
@@ -107,6 +112,8 @@ export function createApplication(services: AccountServices, cookieName: string,
       const roomActor = { accountId: aid, displayName: actor.displayName, ...(actor.avatar ? { avatar: actor.avatar } : {}) };
       let result: RoomView;
       switch (request.type) {
+        case 'room.chooseStoryteller': return manager.chooseStoryteller(id, aid, request.payload.kind);
+        case 'storyteller.retry': await manager.retryStoryteller(id, aid); return { accepted: true };
         case 'session.get': return application.snapshot(actor, request.payload.roomId);
         case 'session.journal': return mapJournalPage(await manager.getGameJournal(id, aid, request.payload.afterOffset, request.payload.epoch, JOURNAL_PAGE_SIZE));
         case 'room.list': return manager.list(aid, request.payload);
@@ -134,10 +141,6 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'room.setSeatCount': result = await manager.setSeatCount(id, aid, request.payload.seatCount); break;
         case 'room.setTime': result = await manager.setTime(id, aid, request.payload.key, request.payload.value); break;
         case 'room.removeSeat': result = await manager.removeSeat(id, aid, request.payload.seat); break;
-        case 'room.presetRole': result = await manager.presetRole(id, aid, request.payload.seat, request.payload.role as RoleId); break;
-        case 'room.clearRolePreset': result = await manager.clearRolePreset(id, aid, request.payload.seat); break;
-        case 'room.setRoleChoice': result = await manager.setRoleChoice(id, aid, request.payload.seat, request.payload.requirementId, request.payload.value as RoleId); break;
-        case 'room.randomizeRoles': result = await manager.randomizeRoles(id, aid); break;
         case 'game.start':
         case 'game.command': {
           const receipt = request.type === 'game.start' ? manager.startGame(id, aid, request.payload.configuration) : manager.dispatch(id, aid, request.payload.command as RoomGameCommand);

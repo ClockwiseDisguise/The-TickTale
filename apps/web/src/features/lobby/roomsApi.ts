@@ -1,3 +1,4 @@
+import { isHumanStoryteller } from '../../shared/roomIdentity';
 import { activeRoomResponseSchema, roomViewSchema, type RoomViewDto } from '@ticktale/protocol';
 import { http, HttpFailure } from '../../shared/network';
 import { remoteCurrentProfile } from '../../shared/sessionApi';
@@ -6,7 +7,7 @@ import type { RoomEntry, UserProfile } from '../../shared/types';
 function roomEntry(room: RoomViewDto, profile: UserProfile, mode: 'created' | 'joined'): RoomEntry {
   const member = room.members.find(candidate => candidate.accountId === profile.id);
   if (!member) throw new HttpFailure('你已不在房间中', 403, 'not-member');
-  const viewer = room.storytellerId === profile.id ? 'storyteller' : member.seat === null ? 'spectator' : 'player';
+  const viewer = isHumanStoryteller(room, profile.id) ? 'storyteller' : member.seat === null ? 'spectator' : 'player';
   return { id: room.id, title: room.title, viewer, profile, mode };
 }
 

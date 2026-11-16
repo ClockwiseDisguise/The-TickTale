@@ -109,6 +109,7 @@ async function boot() {
     }
     const peer = await connect(origin, cookie);
     expect((await peer.request('session.get', { roomId })).ok).toBe(true);
+    if (username === 'traveler') expect((await peer.request('room.chooseStoryteller', { roomId, kind: 'human' })).ok).toBe(true);
     peers.set(username, { cookie, accountId: profile.id, peer });
     if (username.startsWith('player')) {
       expect((await peer.request('room.sit', { roomId, seat: Number(username.slice(-1)) })).ok).toBe(true);

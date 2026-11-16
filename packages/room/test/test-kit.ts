@@ -1,7 +1,8 @@
+import { RoomError } from '../src/index.js';
 import type {
-  CharacterPlugin, CharacterRegistry, GameId, RandomSource, RoleId, Team,
+  AccountId, CharacterPlugin, CharacterRegistry, GameId, RandomSource, RoleId, RoomId, Team,
 } from '@ticktale/core';
-import type { RoomKeyHasher, RoomScript } from '../src/index.js';
+import type { CreateRoomInput, RoomActor, RoomKeyHasher, RoomManager, RoomOperation, RoomRolePreset, RoomScript, RoomStartConfiguration, StartGameResult } from '../src/index.js';
 
 /**
  * 单元测试只验证凭证语义；Argon2id 参数由宿主注入的真实实现负责。
@@ -85,3 +86,34 @@ export const TEST_SCRIPT: RoomScript = {
   minPlayers: 5,
   maxPlayers: 15,
 };
+
+/** Exercise the explicit hosting selection used by human-room test fixtures. */
+export async function createHumanRoom(manager: RoomManager, actor: RoomActor, input: CreateRoomInput) {
+  const room = await manager.create(actor, input);
+  return manager.chooseStoryteller(room.id, actor.accountId, 'human');
+}
+
+const testDrafts = new WeakMap<RoomManager, Map<RoomId, RoomRolePreset[]>>();
+
+/** Local test draft; configuration reaches the runtime only through startGame. */
+export function setTestPreset(manager: RoomManager, roomId: RoomId, seat: number, role: RoleId) {
+  let rooms = testDrafts.get(manager);
+  if (!rooms) { rooms = new Map(); testDrafts.set(manager, rooms); }
+  const presets = rooms.get(roomId) ?? [];
+  rooms.set(roomId, [...presets.filter(preset => preset.seat !== seat), { seat, role }]);
+}
+
+export function startTestGame(manager: RoomManager, roomId: RoomId, actorId: AccountId, configuration?: RoomStartConfiguration): RoomOperation<StartGameResult> {
+  const operation = manager.getSetup(roomId, actorId).then(setup => {
+    if (!setup.script) throw new RoomError('invalid-game-setup', 'select a script');
+    return manager.startGame(roomId, actorId, configuration ?? {
+      seatCount: setup.seatCount, script: setup.script, times: setup.times,
+      rolePresets: testDrafts.get(manager)?.get(roomId) ?? [],
+    });
+  });
+  const accepted = operation.then(value => value.accepted);
+  const completed = operation.then(value => value.completed);
+  void accepted.catch(() => {});
+  void completed.catch(() => {});
+  return { accepted, completed };
+}

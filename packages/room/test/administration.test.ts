@@ -1,3 +1,4 @@
+import { createHumanRoom, setTestPreset, startTestGame } from './test-kit.js';
 import type { AccountId, RoleId, RoomId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -37,14 +38,14 @@ async function prepareRoom(manager: ReturnType<typeof kit>['manager'], label: st
   const players: readonly RoomActor[] = Array.from({ length: 5 }, (_, index) => ({
     accountId: `${label}-p${index + 1}` as AccountId, displayName: `${label}玩家${index + 1}`,
   }));
-  const room = await manager.create(roomHost, { title: `后台房间-${label}`, roomKey: KEY, seatCount: players.length });
+  const room = await createHumanRoom(manager, roomHost, { title: `后台房间-${label}`, roomKey: KEY, seatCount: players.length });
   for (const [index, player] of players.entries()) {
     await manager.join(room.id, player, KEY);
     await manager.sit(room.id, player.accountId, index + 1);
   }
   await manager.setScript(room.id, roomHost.accountId, TEST_SCRIPT);
   for (const [index, role] of ROLES.entries()) {
-    await manager.presetRole(room.id, roomHost.accountId, index + 1, role);
+    await setTestPreset(manager, room.id, index + 1, role);
   }
   return { roomId: room.id, roomHost };
 }
@@ -57,19 +58,19 @@ async function prepared(deps: Partial<RoomManagerDeps> = {}, label = 'a') {
 describe('room administration', () => {
   it('lists surviving rooms with display names and never leaks the key hash', async () => {
     const { manager, clock, administration } = kit();
-    const lobby = await manager.create(host, { title: '大厅房间', roomKey: KEY });
+    const lobby = await createHumanRoom(manager, host, { title: '大厅房间', roomKey: KEY });
 
     clock.time = 2000;
     const playing = await prepareRoom(manager, 'play');
-    await manager.startGame(playing.roomId, playing.roomHost.accountId).completed;
+    await startTestGame(manager, playing.roomId, playing.roomHost.accountId).completed;
     clock.time = 3000;
     const finished = await prepareRoom(manager, 'finish');
-    await manager.startGame(finished.roomId, finished.roomHost.accountId).completed;
+    await startTestGame(manager, finished.roomId, finished.roomHost.accountId).completed;
     await manager.dispatch(finished.roomId, finished.roomHost.accountId, {
       type: 'forceEnd', winner: 'good', reason: '后台测试',
     }).completed;
     clock.time = 4000;
-    const closed = await manager.create({ accountId: 'closer' as AccountId, displayName: '关房者' }, { title: '已关房间', roomKey: KEY });
+    const closed = await createHumanRoom(manager, { accountId: 'closer' as AccountId, displayName: '关房者' }, { title: '已关房间', roomKey: KEY });
     await manager.close(closed.id, 'closer' as AccountId);
 
     const all = await administration.listAll();
@@ -81,7 +82,7 @@ describe('room administration', () => {
     const lobbyView = all.rooms.find((room) => room.id === lobby.id)!;
     expect(lobbyView).toMatchObject({
       title: '大厅房间', hostId: 'host', hostDisplayName: '房主',
-      storytellerId: 'host', storytellerDisplayName: '房主',
+      storyteller: { kind: 'human', accountId: 'host' }, storytellerDisplayName: '房主',
       memberCount: 1, occupiedSeats: 0, hasActiveGame: false, script: null,
     });
     expect(lobbyView).not.toHaveProperty('keyHash');
@@ -106,11 +107,11 @@ describe('room administration', () => {
 
   it('force-closes a lobby and removes it from the repository', async () => {
     const { manager, administration } = kit();
-    const room = await manager.create(host, { title: '房间', roomKey: KEY });
+    const room = await createHumanRoom(manager, host, { title: '房间', roomKey: KEY });
     await manager.join(room.id, { accountId: 'guest' as AccountId, displayName: '客人' }, KEY);
 
     const closed = await administration.forceClose(room.id);
-    expect(closed).toMatchObject({ id: room.id, status: 'closed', memberCount: 0, occupiedSeats: 0, hasActiveGame: false, version: 1 });
+    expect(closed).toMatchObject({ id: room.id, status: 'closed', memberCount: 0, occupiedSeats: 0, hasActiveGame: false, version: room.version + 1 });
     await expect(manager.join(room.id, { accountId: 'other' as AccountId, displayName: '他人' }, KEY))
       .rejects.toMatchObject({ code: 'room-not-found' });
     await expect(administration.forceClose(room.id)).rejects.toMatchObject({ code: 'room-not-found' });
@@ -120,7 +121,7 @@ describe('room administration', () => {
 
   it('closes a playing room through the reclaim transition and drops its session', async () => {
     const { manager, administration, roomId, roomHost } = await prepared();
-    await manager.startGame(roomId, roomHost.accountId).completed;
+    await startTestGame(manager, roomId, roomHost.accountId).completed;
     const closed = await administration.forceClose(roomId);
     expect(closed).toMatchObject({ status: 'closed', memberCount: 0, hasActiveGame: false });
     await expect(manager.get(roomId, roomHost.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
@@ -138,7 +139,7 @@ describe('room administration', () => {
       },
     });
     const { manager, administration, roomId, roomHost } = await prepared({ registry });
-    await manager.startGame(roomId, roomHost.accountId).completed;
+    await startTestGame(manager, roomId, roomHost.accountId).completed;
     const firstNight = manager.dispatch(roomId, roomHost.accountId, { type: 'enterNight' });
     await firstNight.accepted;
 

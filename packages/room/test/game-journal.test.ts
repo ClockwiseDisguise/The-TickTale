@@ -1,3 +1,4 @@
+import { createHumanRoom, setTestPreset, startTestGame } from './test-kit.js';
 import { prepareGameEvents, projectJournalEntry, recordGameEvent } from '@ticktale/core';
 import { JOURNAL_PAGE_BYTES, journalPageSchema } from '@ticktale/protocol';
 import type { AccountId, GameId, GameViewer, NightContext, RoleId, RoomId } from '@ticktale/core';
@@ -364,14 +365,14 @@ describe('canonical journal delivery', () => {
     const host = 'host' as AccountId;
     const player = (seat: number) => `player-${seat}` as AccountId;
     try {
-      const room = await manager.create({ accountId: host, displayName: 'Host' }, { title: '日志鉴权', roomKey: 'Night-26', seatCount: 5 });
+      const room = await createHumanRoom(manager, { accountId: host, displayName: 'Host' }, { title: '日志鉴权', roomKey: 'Night-26', seatCount: 5 });
       await manager.setScript(room.id, host, TEST_SCRIPT);
       for (const [index, role] of ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].entries()) {
         await manager.join(room.id, { accountId: player(index + 1), displayName: `Player ${index + 1}` }, 'Night-26');
         await manager.sit(room.id, player(index + 1), index + 1);
-        await manager.presetRole(room.id, host, index + 1, role as RoleId);
+        await setTestPreset(manager, room.id, index + 1, role as RoleId);
       }
-      await manager.startGame(room.id, host).completed;
+      await startTestGame(manager, room.id, host).completed;
       await manager.dispatch(room.id, host, { type: 'enterNight' }).completed;
       await manager.dispatch(room.id, host, { type: 'enterDay' }).completed;
 

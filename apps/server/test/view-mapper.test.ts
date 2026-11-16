@@ -1,3 +1,4 @@
+import { createHumanRoom, setTestPreset, startTestGame } from '../../../packages/room/test/test-kit.js';
 import { nominateForTest, nominateInRoomForTest, reviewDeclarationForTest } from '../../../packages/room/test/day-test-helpers.js';
 import { expect, it } from 'vitest';
 import type { AccountId, RoleId, RoomId } from '@ticktale/core';
@@ -78,15 +79,15 @@ it('projects a real negative vote settlement to storyteller and player snapshots
   const host = 'host' as AccountId;
   const player = (seat: number) => `player-${seat}` as AccountId;
   try {
-    const room = await manager.create({ accountId: host, displayName: 'Host' }, { title: 'Signed tally', roomKey: 'Night-26', seatCount: 5 });
+    const room = await createHumanRoom(manager, { accountId: host, displayName: 'Host' }, { title: 'Signed tally', roomKey: 'Night-26', seatCount: 5 });
     await manager.setScript(room.id, host, TEST_SCRIPT);
     for (const [index, role] of ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].entries()) {
       const seat = index + 1;
       await manager.join(room.id, { accountId: player(seat), displayName: `Player ${seat}` }, 'Night-26');
       await manager.sit(room.id, player(seat), seat);
-      await manager.presetRole(room.id, host, seat, role as RoleId);
+      await setTestPreset(manager, room.id, seat, role as RoleId);
     }
-    await manager.startGame(room.id, host).completed;
+    await startTestGame(manager, room.id, host).completed;
     await manager.dispatch(room.id, host, { type: 'enterNight' }).completed;
     await manager.dispatch(room.id, host, { type: 'enterDay' }).completed;
     await manager.dispatch(room.id, host, { type: 'nominations' }).completed;

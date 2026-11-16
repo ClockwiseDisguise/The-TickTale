@@ -27,7 +27,7 @@ const room: RoomEntry = { id:'remote-room',title:'真实房间',viewer:'storytel
 const roles = ['washerwoman','librarian','investigator','poisoner','imp'].map(id=>({id,name:id,icon:id[0]!.toUpperCase()+id.slice(1),team:id==='imp'?'demon':id==='poisoner'?'minion':'townsfolk',enabled:true}));
 function live(decisions: Partial<DecisionDto>[] = [], player = false): SnapshotDto {
   return {
-    room:{id:room.id,title:room.title,status:'playing',hostId:'host',storytellerId:'host',seatCount:5,memberLimit:12,version:1,createdAt:1,updatedAt:1,spectatorVisibility:'public',members:[{accountId:'host',displayName:'说书人',seat:null,joinedAt:1},...roles.map((_role,i)=>({accountId:`p${i+1}`,displayName:`玩家${i+1}`,seat:i+1,joinedAt:1}))]},
+    room:{id:room.id,title:room.title,status:'playing',hostId:'host',storyteller: { kind: 'human', accountId: 'host' },seatCount:5,memberLimit:12,version:1,createdAt:1,updatedAt:1,spectatorVisibility:'public',members:[{accountId:'host',displayName:'说书人',seat:null,joinedAt:1},...roles.map((_role,i)=>({accountId:`p${i+1}`,displayName:`玩家${i+1}`,seat:i+1,joinedAt:1}))]},
     roles,serverTime:1000,setup,configuration:{...setup,rolePresets:[],pendingChoices:[]},
     game:{actions:[],id:'game',lifecycle:'running',busy:true,phase:'night',dayNumber:0,players:roles.map((role,i)=>({seat:i+1,alive:true,...(!player?{role:role.id,alignment:i<3?'good':'evil'}:{})})),...(player?{self:{seat:1,role:'washerwoman',alignment:'good'}}:{}),journalHead:0,journalEpoch:player?'game:seat1':'game:truth',decisions:decisions.map(decision=>({id:'d1',kind:'storyteller',type:'pairInformation',prompt:'组合信息',canAnswer:true,candidates:[2,3,4],roles:['librarian','investigator'],min:1,max:1,pairs:[{first:2,second:4,roles:['librarian']},{first:3,second:4,roles:['investigator']}],allowNone:false,actorSeat:1,roleId:'washerwoman',...decision})),voting:null,nominations:[],pendingExecution:null,executionResolved:false,verdict:null},
   } as SnapshotDto;
@@ -39,7 +39,44 @@ function start(player=false) {
   transport.status('connected');
   return adapter;
 }
+
+it('lets the host choose AI hosting and start as a player without submitting a role configuration', async () => {
+  const adapter = start();
+  const pending = live();
+  pending.game = null;
+  pending.room.status = 'lobby';
+  pending.room.storyteller = { kind: 'pending' };
+  pending.configuration = undefined;
+  transport.receive(pending);
+  expect(adapter.getSnapshot()).toMatchObject({ storytellerKind: 'pending', isRoomHost: true });
+  await adapter.dispatch({ type: 'chooseStoryteller', key: 'ai' });
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.chooseStoryteller', payload: { roomId: room.id, kind: 'ai' } });
+  const chosen = { ...pending, room: { ...pending.room, storyteller: { kind: 'ai' as const }, members: [{ accountId: 'host', displayName: '房主', seat: 1, joinedAt: 1 }] } };
+  transport.receive(chosen);
+  expect(adapter.getSnapshot()).toMatchObject({ viewer: 'player', selfSeatId: '1', storytellerKind: 'ai' });
+  expect(adapter.getSnapshot()).not.toHaveProperty('secretSeats');
+  expect(() => adapter.dispatch({ type: 'preset', id: '1', text: 'Imp' })).toThrow('说书人');
+  await adapter.dispatch({ type: 'distribute' });
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'game.start', payload: { roomId: room.id } });
+  adapter.dispose?.();
+});
 function action(adapter: ReturnType<typeof start>) { const snapshot=adapter.getSnapshot(); return isStoryteller(snapshot)?snapshot.queue.find(item=>item.status==='active')!:snapshot.myAction!; }
+
+it('retries a failed AI host with one dedicated request while keeping its owner a player', async () => {
+  const adapter = start();
+  const data = live([], true);
+  data.room.storyteller = { kind: 'ai' };
+  data.room.members = [{ accountId: 'host', displayName: '房主', seat: 1, joinedAt: 1 }];
+  data.configuration = undefined;
+  data.game!.storytellerControl = { mode: 'automated', status: 'failed', version: 1, available: true };
+  transport.receive(data);
+  transport.request.mockClear();
+  await adapter.dispatch({ type: 'retryStoryteller' });
+  expect(transport.request).toHaveBeenCalledExactlyOnceWith({ type: 'storyteller.retry', payload: { roomId: room.id } });
+  expect(adapter.getSnapshot()).toMatchObject({ viewer: 'player', storytellerKind: 'ai' });
+  adapter.dispose?.();
+});
+
 function serveJournal(entries: JournalEntry[], head = entries.length) {
   transport.request.mockImplementation((request: { type: string; payload?: { afterOffset?: number; epoch?: string } }) => {
     if (request.type !== 'session.journal') return Promise.resolve({ accepted: true });
@@ -450,7 +487,7 @@ it('lets a member leave the lobby but blocks hosts, storytellers and active game
   expect(transport.request).toHaveBeenLastCalledWith({type:'room.leave',payload:{roomId:room.id}});
   const host=start(); transport.receive(lobby);
   expect(()=>host.dispatch({type:'leave'})).toThrow('请先转让房主与说书人身份再离开房间');
-  transport.receive({...lobby,room:{...lobby.room,hostId:'someone',storytellerId:'host'}});
+  transport.receive({...lobby,room:{...lobby.room,hostId:'someone',storyteller: { kind: 'human', accountId: 'host' }}});
   expect(()=>host.dispatch({type:'leave'})).toThrow('请先转让说书人身份再离开房间');
   const member=start(true); transport.receive(live([],true));
   expect(()=>member.dispatch({type:'leave'})).toThrow('对局进行中不能离开房间');

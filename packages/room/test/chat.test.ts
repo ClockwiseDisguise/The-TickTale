@@ -1,3 +1,4 @@
+import { createHumanRoom, setTestPreset, startTestGame } from './test-kit.js';
 import type { AccountId, RoomId } from '@ticktale/core';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -24,7 +25,7 @@ async function setup(options: { finishedRoomTtlMs?: number } = {}) {
     onChange, onChat: event => events.push(event),
     ...(options.finishedRoomTtlMs === undefined ? {} : { finishedRoomTtlMs: options.finishedRoomTtlMs }),
   });
-  let room = await manager.create({ accountId: HOST, displayName: '主持' }, {
+  let room = await createHumanRoom(manager, { accountId: HOST, displayName: '主持' }, {
     title: '聊天', roomKey: 'Night-26', seatCount: 5,
   });
   await manager.join(room.id, { accountId: SPECTATOR, displayName: '观众' }, 'Night-26');
@@ -34,12 +35,12 @@ async function setup(options: { finishedRoomTtlMs?: number } = {}) {
     room = await manager.sit(room.id, accountId, seat);
   }
   await manager.setScript(room.id, HOST, { id: 'custom', name: 'Custom', roles: [...ROLES], minPlayers: 5, maxPlayers: 5 });
-  for (const [index, role] of ROLES.entries()) await manager.presetRole(room.id, HOST, index + 1, role);
+  for (const [index, role] of ROLES.entries()) await setTestPreset(manager, room.id, index + 1, role);
   return { manager, roomId: room.id, events, onChange, clock };
 }
 
 async function start(fixture: Awaited<ReturnType<typeof setup>>) {
-  await fixture.manager.startGame(fixture.roomId, HOST).completed;
+  await startTestGame(fixture.manager, fixture.roomId, HOST).completed;
   fixture.onChange.mockClear();
   fixture.events.length = 0;
 }
@@ -52,7 +53,7 @@ describe('room manager chat', () => {
       keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle(),
     });
     try {
-      const room = await manager.create({ accountId: HOST, displayName: '主持' }, {
+      const room = await createHumanRoom(manager, { accountId: HOST, displayName: '主持' }, {
         title: '大厅', roomKey: 'Night-26', seatCount: 5,
       });
       await manager.join(room.id, { accountId: player(1), displayName: 'p1' }, 'Night-26');

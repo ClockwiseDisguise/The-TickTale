@@ -17,13 +17,19 @@ export const roomMemberSchema = z.strictObject({
   avatar: avatarUrlSchema.optional(),
 });
 
+export const storytellerSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('pending') }),
+  z.strictObject({ kind: z.literal('human'), accountId: identifierSchema }),
+  z.strictObject({ kind: z.literal('ai') }),
+]);
+
 /** 大厅与对局状态的公开投影；真实角色、游戏真相和房间黑名单均不在网络投影内。 */
 export const roomViewSchema = z.strictObject({
   id: roomCodeSchema,
   title: visibleTextSchema(64),
   status: roomStateSchema,
   hostId: identifierSchema,
-  storytellerId: identifierSchema,
+  storyteller: storytellerSchema,
   seatCount: seatSchema,
   seatIds: seatIdsSchema.optional(),
   memberLimit: memberLimitSchema,
@@ -35,13 +41,16 @@ export const roomViewSchema = z.strictObject({
 }).superRefine((room, ctx) => {
   const ids = new Set(room.members.map((member) => member.accountId));
   const seats = room.members.flatMap((member) => member.seat === null ? [] : [member.seat]);
-  const storyteller = room.members.find((member) => member.accountId === room.storytellerId);
+  const humanId = room.storyteller.kind === 'human' ? room.storyteller.accountId : null;
+  const storyteller = room.members.find(member => member.accountId === humanId);
   if (ids.size !== room.members.length || new Set(seats).size !== seats.length
     || (room.seatIds && room.seatIds.length !== room.seatCount)
     || seats.some((seat) => seat > room.seatCount) || room.members.length > room.memberLimit
     || room.updatedAt < room.createdAt
     || room.members.some((member) => member.joinedAt < room.createdAt || member.joinedAt > room.updatedAt)
-    || (room.status !== 'closed' && (!ids.has(room.hostId) || !storyteller || storyteller.seat !== null))) {
+    || (room.storyteller.kind === 'pending' && room.status !== 'lobby' && room.status !== 'closed')
+    || (room.status !== 'closed' && (!ids.has(room.hostId)
+      || (room.storyteller.kind === 'human' && (!storyteller || storyteller.seat !== null))))) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent room snapshot' });
   }
 });
@@ -55,7 +64,7 @@ export const roomSummarySchema = z.strictObject({
   seatCount: seatSchema,
   createdAt: timestampSchema,
 }).refine((room) => room.memberCount <= room.memberLimit
-  && room.occupiedSeats <= room.seatCount && room.occupiedSeats < room.memberCount, 'inconsistent room summary');
+  && room.occupiedSeats <= room.seatCount && room.occupiedSeats <= room.memberCount, 'inconsistent room summary');
 
 export type RoomMemberDto = z.infer<typeof roomMemberSchema>;
 export type RoomViewDto = z.infer<typeof roomViewSchema>;

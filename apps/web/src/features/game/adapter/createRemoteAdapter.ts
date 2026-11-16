@@ -1,3 +1,4 @@
+import { isHumanStoryteller } from '../../../shared/roomIdentity';
 import type { GameActionDto, DecisionDto, JournalPageDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
 import { createPreparationDraft } from '../preparation/draft';
 import { clearPreparationCache, readPreparationCache, writePreparationCache } from '../preparation/cache';
@@ -66,7 +67,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     publish,
   );
 
-  const host = () => latest ? latest.room.storytellerId === room.profile.id : room.viewer === 'storyteller';
+  const host = () => !!latest && isHumanStoryteller(latest.room, room.profile.id);
   const roomHost = () => latest ? latest.room.hostId === room.profile.id : false;
   const selfSeat = () => latest?.game?.self?.seat ?? latest?.room.members.find(member => member.accountId === room.profile.id)?.seat ?? undefined;
   const uiRole = (id: string | undefined): string => {
@@ -97,8 +98,10 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   function requireConnected() {
     if (disposed || connectionState !== 'connected' || !latest) throw new Error('尚未连接房间，请等待恢复最新状态');
   }
-  function requireHost() { if (!host()) throw new Error('此操作仅说书人可用'); }
-  function requireSetup() { requireHost(); if (latest?.game) throw new Error('角色已经分发，配置已锁定'); }
+  function requireStoryteller() { if (!host()) throw new Error('此操作仅说书人可用'); }
+  const aiHost = () => roomHost() && latest?.room.storyteller.kind === 'ai';
+  function requirePublicSetup() { if (!host() && !aiHost()) throw new Error('此操作仅房主或说书人可用'); if (latest?.game) throw new Error('对局已开始'); }
+  function requireSetup() { requireStoryteller(); if (latest?.game) throw new Error('角色已经分发，配置已锁定'); }
   function current(command: Command): DecisionDto {
     const decisions = latest?.game?.decisions ?? [];
     const found = command.actionId ? decisions.find(decision => decision.id === command.actionId) : decisions[0];
@@ -130,22 +133,33 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       if (disposed || !latest) throw new Error('尚无可编辑的房间草稿');
     } else requireConnected();
     switch (command.type) {
+      case 'transferHost': {
+        if (!roomHost() || !command.id) throw new Error('仅房主可以转让房主身份');
+        return send({ type: 'room.transferHost', payload: { roomId: room.id, targetId: command.id } });
+      }
+      case 'chooseStoryteller': {
+        if (!roomHost() || (command.key !== 'human' && command.key !== 'ai')) throw new Error('仅房主可以选择说书人');
+        return send({ type: 'room.chooseStoryteller', payload: { roomId: room.id, kind: command.key } });
+      }
+      case 'retryStoryteller': return send({ type: 'storyteller.retry', payload: { roomId: room.id } });
       case 'grimoireOpen': case 'grimoireClose': case 'grimoireFinish': case 'grimoireWait': {
         if (!command.id || command.id !== latest?.game?.grimoire?.id) throw new Error('魔典授权已失效');
         const type = ({ grimoireOpen: 'grimoire.open', grimoireClose: 'grimoire.close', grimoireFinish: 'grimoire.finish', grimoireWait: 'grimoire.wait' } as const)[command.type];
         return send({ type, payload: { roomId: room.id, grantId: command.id } });
       }
       case 'time': {
-        requireHost(); const field = TIME_FIELDS.find(field => field.key === command.key);
+        if (!host() && !aiHost()) throw new Error('此操作仅房主或说书人可用'); const field = TIME_FIELDS.find(field => field.key === command.key);
         if (!field || command.value === undefined || !Number.isInteger(command.value) || command.value < field.min || command.value > field.max) throw new Error('时间超出允许范围');
+        if (!latest!.game && aiHost()) return send({ type: 'room.setTime', payload: { roomId: room.id, key: field.key, value: command.value } });
         if (!latest!.game) { requireSetup(); preparation!.time(field.key, command.value); publish(); return; }
         return send({ type: 'room.setTime', payload: { roomId: room.id, key: field.key, value: command.value } });
       }
       case 'script': {
-        requireSetup(); const selected = SCRIPTS.find(script => script.id === command.id);
+        requirePublicSetup(); const selected = SCRIPTS.find(script => script.id === command.id);
         if (!selected) throw new Error('请选择可用剧本');
         const roles = latest!.roles.filter(role => role.enabled && selected.roles.includes(uiRole(role.id))).map(role => role.id);
         if (!roles.length) throw new Error('此剧本尚无已启用角色');
+        if (aiHost()) return send({ type: 'room.setScript', payload: { roomId: room.id, script: { id: selected.id, name: selected.name, roles, minPlayers: 5, maxPlayers: 15 } } });
         preparation!.script({ id: selected.id, name: selected.name, roles, minPlayers: 5, maxPlayers: 15 }); publish(); return;
       }
       case 'preset': requireSetup(); preparation!.preset(numberSeat(command.id), command.text ? backendRole(command.text) : undefined); publish(); return;
@@ -153,21 +167,21 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'randomize': requireSetup(); preparation!.randomize(); publish(); return;
       case 'addSeat': requireSetup(); return send({ type: 'room.addSeat', payload: { roomId: room.id } });
       case 'setSeatCount': {
-        requireSetup();
+        requirePublicSetup();
         const seatCount = command.value;
         if (seatCount === undefined || !Number.isInteger(seatCount)) throw new Error('请填写有效的座位人数');
         return send({ type: 'room.setSeatCount', payload: { roomId: room.id, seatCount } });
       }
       case 'removeSeat': requireSetup(); return send({ type: 'room.removeSeat', payload: { roomId: room.id, seat: numberSeat(command.id) } });
-      case 'distribute': requireSetup(); return send({ type: 'game.start', payload: { roomId: room.id, configuration: preparation!.submission() } });
+      case 'distribute': if (aiHost()) return send({ type: 'game.start', payload: { roomId: room.id } }); requireSetup(); return send({ type: 'game.start', payload: { roomId: room.id, configuration: preparation!.submission() } });
       case 'refresh': return send({ type: 'session.get', payload: { roomId: room.id } });
       case 'answer': { const decision = current(command); if (command.answer === undefined) throw new Error('请填写答复'); return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: command.answer } }, decision.id); }
       case 'abandon': { const decision = current(command); return send({ type: 'decision.abandon', payload: { roomId: room.id, decisionId: decision.id } }, decision.id); }
-      case 'control': requireHost(); return send({ type: 'storyteller.control', payload: { roomId: room.id, mode: command.yes ? 'automated' : 'human' } });
+      case 'control': requireStoryteller(); return send({ type: 'storyteller.control', payload: { roomId: room.id, mode: command.yes ? 'automated' : 'human' } });
       case 'slayerClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'slayer', target: Number(command.id), intentId: command.intentId! } });
       case 'publicClaim': return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'statement', text: command.text ?? '' } });
-      case 'reviewDeclaration': requireHost(); return gameCommand({ type: 'reviewDeclaration', id: command.id ?? '', actor: numberSeat(command.actorId), day: command.value!, allow: command.yes === true });
-      case 'storytellerKill': requireHost(); return gameCommand({ type: 'storytellerKill', target: numberSeat(command.id) });
+      case 'reviewDeclaration': requireStoryteller(); return gameCommand({ type: 'reviewDeclaration', id: command.id ?? '', actor: numberSeat(command.actorId), day: command.value!, allow: command.yes === true });
+      case 'storytellerKill': requireStoryteller(); return gameCommand({ type: 'storytellerKill', target: numberSeat(command.id) });
       case 'sit': return send({ type: 'room.sit', payload: { roomId: room.id, seat: numberSeat(command.id) } });
       case 'stand': return send({ type: 'room.stand', payload: { roomId: room.id } });
       case 'assignSeat': {
@@ -204,7 +218,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         return send({ type: 'room.close', payload: { roomId: room.id } });
       }
       case 'selectInformation': {
-        requireHost(); const decision = current(command); if (decision.type !== 'pairInformation') throw new Error('此行动不是组合信息');
+        requireStoryteller(); const decision = current(command); if (decision.type !== 'pairInformation') throw new Error('此行动不是组合信息');
         const draft = drafts.information[decision.id] ??= emptyInformation(); const choices = informationChoice(decision, drafts, uiRole);
         if (command.key === 'none') { if (command.yes && !decision.allowNone) throw new Error('后端不允许无人信息'); draft.none = !!command.yes; if (draft.none) { draft.players = [null, null]; draft.roleId = null; } }
         else if (command.key === 'role') { if (command.id && !choices.eligibleRoles.includes(command.id)) throw new Error('角色不在后端提供的组合内'); draft.roleId = command.id || null; draft.none = false; }
@@ -221,7 +235,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'submitAction': {
         const decision = current(command);
         if (decision.type === 'bluffs') {
-          requireHost(); const roles = (command.roleIds ?? []).map(backendRole);
+          requireStoryteller(); const roles = (command.roleIds ?? []).map(backendRole);
           if (roles.length !== decision.max || unique(roles).length !== roles.length || !roles.every(role => decision.roles.includes(role))) throw new Error('请选择后端提供的三个不同伪装角色');
           drafts.bluffs[decision.id] = roles;
           return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles } }, decision.id);
@@ -238,7 +252,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         throw new Error('请使用当前行动的组合选择');
       }
       case 'resolve': {
-        requireHost(); const decision = current(command);
+        requireStoryteller(); const decision = current(command);
         if (decision.type === 'bluffs') { const roles = drafts.bluffs[decision.id]; if (!roles || roles.length !== decision.max || !roles.every(role => decision.roles.includes(role))) throw new Error('请先确认三个有效伪装'); return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles } }, decision.id); }
         if (decision.type !== 'pairInformation') throw new Error('当前行动需要其拥有者直接提交选择');
         const choice = informationChoice(decision, drafts, uiRole); if (!choice.ready) throw new Error('请完成后端允许的两名玩家与角色组合');
@@ -253,19 +267,19 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         const index = vote.order.indexOf(seat); if (index < vote.cursor || index < 0 || (index === vote.cursor && now() >= vote.deadline)) throw new Error('指针已经过你的座位或计票已截止');
         return send({ type: 'vote.set', payload: { roomId: room.id, voteId: vote.id, raised: command.yes === true, useDeadVote: command.useDeadVote === true } });
       }
-      case 'advanceVote': { requireHost(); const vote = latest!.game?.voting; if (!vote || command.actionId && command.actionId !== vote.id) throw new Error('本轮投票已失效'); return send({ type: 'vote.advance', payload: { roomId: room.id, voteId: vote.id } }); }
-      case 'dawn': requireHost(); return gameCommand({ type: 'enterDay' });
-      case 'night': requireHost(); return gameCommand({ type: 'enterNight' });
-      case 'execute': requireHost(); if (command.yes === false && latest!.game?.pendingExecution !== null) throw new Error('在线处决的死亡结果由后端规则结算'); return gameCommand({ type: 'execute' });
-      case 'nominations': case 'startVote': case 'endNominations': case 'lastCall': case 'extend': requireHost(); return gameCommand({ type: command.type });
-      case 'forceFinish': requireHost(); return gameCommand({ type: 'forceEnd', winner: command.faction ?? 'good', reason: command.text?.trim() || '说书人手动结束对局' });
+      case 'advanceVote': { requireStoryteller(); const vote = latest!.game?.voting; if (!vote || command.actionId && command.actionId !== vote.id) throw new Error('本轮投票已失效'); return send({ type: 'vote.advance', payload: { roomId: room.id, voteId: vote.id } }); }
+      case 'dawn': requireStoryteller(); return gameCommand({ type: 'enterDay' });
+      case 'night': requireStoryteller(); return gameCommand({ type: 'enterNight' });
+      case 'execute': requireStoryteller(); if (command.yes === false && latest!.game?.pendingExecution !== null) throw new Error('在线处决的死亡结果由后端规则结算'); return gameCommand({ type: 'execute' });
+      case 'nominations': case 'startVote': case 'endNominations': case 'lastCall': case 'extend': requireStoryteller(); return gameCommand({ type: command.type });
+      case 'forceFinish': requireStoryteller(); return gameCommand({ type: 'forceEnd', winner: command.faction ?? 'good', reason: command.text?.trim() || '说书人手动结束对局' });
       default: throw new Error('此操作尚未连接在线后端，请使用当前可用的对局操作');
     }
   }
 
   function receiveSnapshot(next: SnapshotDto) {
     if (disposed) return;
-    if (!next.game && next.room.storytellerId === room.profile.id) {
+    if (!next.game && isHumanStoryteller(next.room, room.profile.id)) {
       if (!preparation) preparation = createPreparationDraft(next, readPreparationCache(next, room.profile.id));
       else preparation.sync(next);
     } else { preparation = undefined; clearPreparationCache(next, room.profile.id); }

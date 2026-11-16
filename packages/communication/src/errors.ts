@@ -1,6 +1,7 @@
 import { apiErrorCodeSchema, type ApiError, type ApiErrorCode } from '@ticktale/protocol';
 
 const messages: Partial<Record<ApiErrorCode, string>> = {
+  'ai-model-unavailable': '请先在账号设置中配置可用的 AI 模型',
   'registration-disabled': '公开注册未开放，请向管理员获取邀请链接',
   'wrong-room-key': '房间密钥不正确', 'join-cooldown': '尝试过于频繁，请稍后重试',
   'captcha-invalid': '验证码错误', 'captcha-expired': '验证码已过期',

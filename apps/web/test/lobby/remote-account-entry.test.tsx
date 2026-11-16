@@ -9,7 +9,7 @@ import { App } from '../../src/app/App';
 vi.mock('../../src/features/game/GameRoom', () => ({ GameRoom: ({ room, onLeave, onRemoved }: { room: RoomEntry; onLeave: () => void; onRemoved: (reason: 'kicked' | 'closed') => void }) => <main><h1>原对局页面 · {room.viewer}</h1><button onClick={onLeave}>返回大厅</button><button onClick={() => onRemoved('kicked')}>成员移除事件</button><button onClick={() => onRemoved('closed')}>房间解散事件</button></main> }));
 const profile = { id: 'demo-player2', username: 'player2', email: 'player2@demo.invalid', displayName: '玩家2', avatar: null, createdAt: 1, recordsVisibility: 'public', role: 'user' };
 const room = {
-  id: '123456', title: '原界面联机', status: 'lobby', hostId: 'demo-traveler', storytellerId: 'demo-traveler',
+  id: '123456', title: '原界面联机', status: 'lobby', hostId: 'demo-traveler', storyteller: { kind: 'human', accountId: 'demo-traveler' },
   seatCount: 5, memberLimit: 12, spectatorVisibility: 'public', version: 1, createdAt: 1, updatedAt: 1,
   members: [{ accountId: 'demo-traveler', displayName: '旅人', seat: null, joinedAt: 1 }, { accountId: profile.id, displayName: profile.displayName, seat: 2, joinedAt: 1 }],
 };
@@ -34,7 +34,7 @@ it('uses captcha login, closed registration and room keys in the original accoun
  });vi.stubGlobal('fetch',fetcher);render(<App/>);
  await screen.findByRole('heading',{name:'欢迎回到钟楼'}, { timeout: 5000 });expect(document.querySelector('.auth-illustration')).toBeTruthy();expect(screen.queryByText('立即注册')).toBeNull();expect(screen.getByText(/注册暂未开放/)).toBeTruthy();
  fireEvent.change(screen.getByLabelText(/^用户名/),{target:{value:'player2'}});fireEvent.change(screen.getByLabelText(/^密码/),{target:{value:'explicit password'}});fireEvent.change(screen.getByLabelText('验证码'),{target:{value:'ABCD'}});fireEvent.click(screen.getByRole('button',{name:'登录钟楼'}));
- await screen.findByText('欢迎回来，玩家2', undefined, { timeout: 5000 });fireEvent.click(screen.getByRole('button',{name:'开始游戏，创建或加入一局血染钟楼对局'}));fireEvent.click(screen.getByRole('button',{name:'选择玩家，加入已有房间参与游戏'}));
+ await screen.findByText('欢迎回来，玩家2', undefined, { timeout: 5000 });fireEvent.click(screen.getByRole('button',{name:'开始游戏，创建或加入一局血染钟楼对局'}));fireEvent.click(screen.getByRole('button',{name:'加入房间'}));
  fireEvent.change(screen.getByPlaceholderText('输入 6 位房间 ID'),{target:{value:'123456'}});fireEvent.change(screen.getByLabelText(/^房间密钥/),{target:{value:'secret42'}});fireEvent.click(screen.getByRole('button',{name:'加入房间'}));await screen.findByRole('heading',{name:'原对局页面 · player'});
  expect(JSON.parse(sessionStorage.getItem(ACTIVE_ROOM_KEY)!)).not.toHaveProperty('roomKey');fireEvent.click(screen.getByRole('button',{name:'返回大厅'}));await screen.findByRole('button',{name:'返回房间'});
 });
@@ -72,7 +72,7 @@ it('returns to login with a visible notice when the next request finds the accou
   render(<App />);
   await screen.findByText('欢迎回来，玩家2');
   fireEvent.click(screen.getByRole('button', { name: '开始游戏，创建或加入一局血染钟楼对局' }));
-  fireEvent.click(await screen.findByRole('button', { name: '选择玩家，加入已有房间参与游戏' }));
+  fireEvent.click(await screen.findByRole('button', { name: '加入房间' }));
   fireEvent.change(await screen.findByPlaceholderText('输入 6 位房间 ID'), { target: { value: '123456' } });
   fireEvent.change(screen.getByLabelText(/^房间密钥/), { target: { value: 'secret42' } });
   // Expire the session for the join submission, after navigation has finished validating it.
