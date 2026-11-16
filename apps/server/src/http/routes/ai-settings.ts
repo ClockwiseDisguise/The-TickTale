@@ -1,18 +1,15 @@
 import { AccountError } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
+import { ChatCompletionError, testModelConnection } from '@ticktale/llm/client';
 import {
   aiPresetListResponseSchema, aiSettingsResponseSchema, aiSettingsTestResponseSchema,
   deleteAiSettingsResponseSchema, testAiSettingsRequestSchema, updateAiSettingsRequestSchema,
   type AiSettingsTestResponse, type TestAiSettingsRequest, type UpdateAiSettingsRequest,
 } from '@ticktale/protocol';
-import { ChatCompletionError, requestChatCompletion } from '@ticktale/storyteller';
 import { readJsonBody } from '../body.js';
 import { authenticate, guardRateLimitKey, parseBody, sendJson, type RouteRequest } from '../context.js';
 import type { HttpDependencies } from '../dependencies.js';
 import type { RateLimiter } from '../rate-limit.js';
-
-const CONNECTION_TEST_TIMEOUT_MS = 10_000;
-const CONNECTION_TEST_MAX_TOKENS = 256;
 
 export async function handleAiSettingsRoutes(
   { req, res, method, path }: RouteRequest,
@@ -81,18 +78,7 @@ async function testConnection(
 
   const startedAt = Date.now();
   try {
-    await requestChatCompletion({
-      baseUrl: preset.baseUrl,
-      apiKey,
-      model: input.model.trim(),
-      messages: [
-        { role: 'system', content: '这是一个模型连通性检测请求。' },
-        { role: 'user', content: '请只返回 JSON 对象：{"ok":true}' },
-      ],
-      maxTokens: CONNECTION_TEST_MAX_TOKENS,
-      temperature: 0,
-      timeoutMs: CONNECTION_TEST_TIMEOUT_MS,
-    });
+    await testModelConnection({ baseUrl: preset.baseUrl, apiKey, model: input.model.trim() });
     return { ok: true, latencyMs: Date.now() - startedAt };
   } catch (error) {
     if (!(error instanceof ChatCompletionError)) throw error;

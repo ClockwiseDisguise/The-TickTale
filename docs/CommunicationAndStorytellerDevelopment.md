@@ -19,7 +19,7 @@ Web → HTTP / WebSocket → server application → RoomManager → GameSession 
 | 房间与对局 | `packages/room/src/room-manager.ts`、`game-session.ts`；准备、权限、唯一命令队列、生命周期与投票旁路 |
 | 领域与协议 | core 不依赖网络；server 的 `view-mapper.ts` 把领域投影转为 protocol 的白名单 DTO |
 | Web | `features/account/remoteTransport.ts`、`features/lobby/roomsApi.ts`、`shared/network.ts`、`features/game/adapter/createRemoteAdapter.ts`；一个真实服务路径，不导入核心引擎 |
-| 自动裁决 | `packages/storyteller` 脚本实现与 server 决策桥；每局通过组合根注入 provider |
+| 自动裁决 | 服务端裁决桥把本局的待决问题交给 `@ticktale/llm` 提供的模型适配器 |
 
 一个账号容器同时供 HTTP 和 WS 使用。`shutdown()` 负责网关、房间管理器/计时器、HTTP 连接与存储清理，即使某个清理步骤失败也继续尝试其余步骤。存储适配器不改变权限、房间行为或网络协议。
 
@@ -131,9 +131,9 @@ const request: ClientRequest = {
 
 ## 说书人适配器
 
-`createServer({ storyteller: roomId => provider })` 为每局注入独立的 core `Storyteller` 实现，示例见 [storyteller README](../packages/storyteller/README.md)。默认人类模式；配置 provider 后，获授权的监督者可发送 `storyteller.control`，`mode` 为 `automated` 或 `human`。没有 provider 时自动模式不可用。监督者沿用本局绑定的人类说书人，不能把房主权限当作读取真相或接管对局的依据。
+`createServer({ storyteller: roomId => provider })` 为每局注入独立的 core `Storyteller` 实现，模型实现从 `@ticktale/llm` 导入，用法见 [LLM 接入说明](../packages/llm/README.md)。默认人类模式；配置 provider 后，获授权的监督者可发送 `storyteller.control`，`mode` 为 `automated` 或 `human`。没有 provider 时自动模式不可用。监督者沿用本局绑定的人类说书人，不能把房主权限当作读取真相或接管对局的依据。
 
-`game.storytellerControl` 的 mode/version/available/status 仅对说书人可见。切换递增控制权版本，旧任务迟到结果失效；失败保留原待决策，可切回 human 作答。脚本自动回答说书人决策，不替玩家行动，也不自动推进昼夜。OpenAI 兼容模型 provider（超时、按条目回退与一次纠错）已实现，但服务端尚未按对局自动注入 provider，自动主持仍不可用。账号级模型配置与后台「AI 预设」管理已实现，账号侧 Web 配置界面尚未接入；所需环境变量见 [Runtime.md](Runtime.md#ai-模型配置)，完整实现计划见 [AIStorytellerPlan.md](AIStorytellerPlan.md)。
+`game.storytellerControl` 的 mode/version/available/status 仅对说书人可见。切换递增控制权版本，旧任务迟到结果失效；失败保留原待决策，可切回 human 作答。自动裁决只处理引擎提出的说书人问题。OpenAI 兼容模型 provider（超时、按条目回退与一次纠错）已实现，但服务端尚未按对局自动注入 provider，自动主持仍不可用。账号设置页可保存模型并测试连通性，检测与 AI 说书人使用同一套 [LLM 客户端](../packages/llm/README.md)。所需环境变量见 [Runtime.md](Runtime.md#ai-模型配置)，完整实现计划见 [AIStorytellerPlan.md](AIStorytellerPlan.md)。
 
 继续开发适配器时保留这些边界：
 
@@ -147,8 +147,8 @@ const request: ClientRequest = {
 
 ## 验证与后续边界
 
-受影响包可分别运行 `pnpm --filter @ticktale/protocol test`、`pnpm --filter @ticktale/room test`、`pnpm --filter @ticktale/storyteller test`、`pnpm test:server`、`pnpm test:web`；交付时运行 `pnpm typecheck`、`pnpm test`、`pnpm build`。
+受影响包可分别运行 `pnpm --filter @ticktale/protocol test`、`pnpm --filter @ticktale/room test`、`pnpm --filter @ticktale/llm test`、`pnpm test:server`、`pnpm test:web`；交付时运行 `pnpm typecheck`、`pnpm test`、`pnpm build`。
 
-真实多人整局覆盖在 `apps/server/test/server.integration.test.ts`，涵盖 HTTP/WS、权限、首夜、玩家决策、投票与终局；协议测试在 `packages/protocol/test`，房间队列/生命周期在 `packages/room/test`，脚本裁决在 `packages/storyteller/test`。前端测试记录命令并接收显式快照，不复制领域规则。
+真实多人整局覆盖在 `apps/server/test/server.integration.test.ts`，涵盖 HTTP/WS、权限、首夜、玩家决策、投票与终局；协议测试在 `packages/protocol/test`，房间队列/生命周期在 `packages/room/test`，脚本裁决在 `apps/server/test/scripted-storyteller.test.ts`，真实模型适配器与裁决桥的连接由 `apps/server/test/storyteller-bridge.test.ts` 使用模拟响应验证。前端测试记录命令并接收显式快照，不复制领域规则。
 
-浏览器重连与服务重启恢复是不同验收项。当前所有房间和游戏均为进程内状态；若后续实现恢复，需要补齐命令、领域事件、随机结果、已接受答案与确定性重放。只保存 pending 列表无法恢复 Promise 或执行栈。事件溯源、多节点租约、真实模型与自动阶段主持属于后续工作，不是现有能力承诺。
+浏览器重连与服务重启恢复是不同验收项。当前所有房间和游戏均为进程内状态；若后续实现恢复，需要补齐命令、领域事件、随机结果、已接受答案与确定性重放。只保存 pending 列表无法恢复 Promise 或执行栈。事件溯源、多节点租约、开局自动绑定模型与自动阶段主持属于后续工作，不是现有能力承诺。

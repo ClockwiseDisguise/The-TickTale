@@ -12,17 +12,11 @@ import {
   type AbortSignalLike,
   type ChatFetch,
   type ChatThinkingMode,
-} from './chat-completion.js';
+  type LlmModelCredential,
+} from '../client/chat-completion.js';
 import type { StorytellerPromptContext } from './prompts/context.js';
 import { parseStorytellerResponse, StorytellerResponseError } from './prompts/envelope.js';
 import { buildStorytellerPrompt, buildStorytellerRepairPrompt } from './prompts/prompt.js';
-
-/** 与 accounts 的 AiModelEntry 结构兼容；baseUrl 来自管理员预设。 */
-export interface LlmModelCredential {
-  readonly baseUrl: string;
-  readonly model: string;
-  readonly apiKey: string;
-}
 
 export interface LlmStorytellerOptions {
   /** 每次裁决重新读取，账号改完 key/模型后无需重开对局。 */

@@ -1,46 +1,17 @@
-# 说书人适配器
+# LLM 客户端与 AI 说书人
 
-本包依赖 `core`，实现其 `Storyteller` 接口。当前提供脚本适配器与 OpenAI 兼容模型 provider；服务端默认仍未自动注入模型 provider。不要从浏览器导入本包。运行与存储边界见 [Runtime.md](../../docs/Runtime.md)。
-
-```ts
-import { createScriptedStoryteller } from '@ticktale/storyteller';
-
-const storyteller = createScriptedStoryteller({
-  steps: [
-    { type: 'chooseAlignment', answer: 'good' },
-    { type: 'freeform', answer: { type: 'empathCount', count: 1 } },
-  ],
-});
-```
-
-每个实例拥有一份独立脚本。`steps` 按调用顺序消费，问题类型或可选 `roleId` 不匹配时拒绝且不消费；脚本耗尽明确失败。`answer` 可以是值，也可以是接收 `StorytellerQuestion` 的同步函数。freeform 答案先通过问题自己的 schema，其余答案由引擎原网关规范化和校验。所有裁定统一通过 `decide`，信息内容的约束由调用方提供。
-
-服务端组合根通过异步 `createServer({ storyteller: roomId => createScriptedStoryteller(...) })` 注入每局实例（从 `@ticktale/server` 导入）。监督者在开局后发送协议 v3 请求：
-
-```json
-{
-  "version": 3,
-  "kind": "request",
-  "requestId": "enable-automation-1",
-  "type": "storyteller.control",
-  "payload": { "roomId": "实际房号", "mode": "automated" }
-}
-```
-
-使用现有已认证 WS 连接发送。改为 `human` 可接管；每次新操作使用唯一 requestId。模式切换时控制权版本递增，旧任务结果失效。脚本错误使监督者可见状态变为 failed，原决策保留，需切回 human 处理。自动执行仅回答说书人决策，不替玩家行动，也不自动推进昼夜。
-
-角色包根据能力规则构造假信息的 freeform 问题和 schema，经引擎待决策链路交给桥调用 `decide`。脚本以普通 freeform 步骤回答；引擎负责送达角色最终提交的信息。
+`@ticktale/llm/client` 提供 OpenAI 兼容的服务端客户端。`@ticktale/llm` 导出同一客户端以及使用它的 AI 说书人、提示词工具和类型。
 
 ## 提示词系统
 
-`src/llm/prompts` 提供真实模型 provider 所需的消息生成与输出解析，本身不发起网络请求：
+`src/storyteller/prompts` 提供真实模型 provider 所需的消息生成与输出解析，本身不发起网络请求：
 
 ```ts
 import {
   buildStorytellerPrompt,
   buildStorytellerRepairPrompt,
   parseStorytellerResponse,
-} from '@ticktale/storyteller';
+} from '@ticktale/llm';
 
 const prompt = buildStorytellerPrompt(question, optionalContext);
 // prompt.messages 可直接用于 OpenAI 兼容的 chat/completions
@@ -59,7 +30,7 @@ const answer = parseStorytellerResponse(modelText); // 只取出 answer 原值
 `createLlmStoryteller` 把提示词、模型请求、回退与纠错串成 core 的 `Storyteller`。凭据每次裁决重新读取，`baseUrl` 来自管理员维护的预设，账号只能选择预设：
 
 ```ts
-import { createLlmStoryteller } from '@ticktale/storyteller';
+import { createLlmStoryteller } from '@ticktale/llm';
 
 const provider = createLlmStoryteller({
   loadCredentials: () => aiSettings.credentials(storytellerId),
@@ -72,4 +43,4 @@ const provider = createLlmStoryteller({
 - 模型输出无法解析或不符合问题形状时，同一条目只纠错一次；仍失败再换下一条。凭据读取失败抛 `reason: 'unavailable'`，全部条目失败抛 `'failed'` 或 `'timeout'`，外部取消抛 `'cancelled'`，无可用条目抛 `'no-credentials'`；`LlmStorytellerError` 同时带 `attempts`（尝试的条目数）与 `requests`（实际出站请求数，含纠错）。由控制面按失败暂停自动主持。
 - 返回前把答案收敛到 `Storyteller` 端口承诺的形状：`choosePlayer` 返回 candidates 中的 `PlayerRef`，`chooseRole` 返回 candidates 中的 `Role`，`freeform` 返回 `schema.parse` 的结果；领域校验与再次规范化仍由引擎网关负责。
 
-低层调用可直接使用 `requestChatCompletion({ baseUrl, apiKey, model, messages })`，其中 `baseUrl` 是完整接口地址；调用方必须只传入由管理员预设解析出的地址，该函数本身只校验 http(s) 形式，不做来源或地址安全分类。宿主应按出站策略注入 `fetch`（先解析并固定连接地址、关闭或逐跳校验重定向）；`ChatFetchInit` 是自定义结构，不能直接把 `globalThis.fetch` 赋给 `fetch`，需要包一层。不要记录请求体、模型输出或密钥。
+账号设置使用 `@ticktale/llm/client` 的 `testModelConnection({ baseUrl, apiKey, model })` 检查配置。检测与说书人共用 `requestChatCompletion`，其中 `baseUrl` 是完整接口地址；调用方必须只传入由管理员预设解析出的地址，该函数本身只校验 http(s) 形式，不做来源或地址安全分类。宿主应按出站策略注入 `fetch`（先解析并固定连接地址、关闭或逐跳校验重定向）；`ChatFetchInit` 是自定义结构，不能直接把 `globalThis.fetch` 赋给 `fetch`，需要包一层。不要记录请求体、模型输出或密钥。

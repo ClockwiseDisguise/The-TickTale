@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createScriptedStoryteller } from '../src/index.js';
+import { createScriptedStoryteller } from './scripted-storyteller.js';
 
 describe('scripted storyteller', () => {
   it('matches questions before consuming a step and fails clearly when exhausted', async () => {

@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   ChatCompletionError,
   requestChatCompletion,
+  testModelConnection,
   type ChatFetch,
   type ChatFetchInit,
   type ChatHttpResponse,
-} from '../src/index.js';
+} from '@ticktale/llm/client';
 
 interface Call {
   readonly url: string;
@@ -35,6 +36,18 @@ function content(value: string): ChatHttpResponse {
 }
 
 describe('OpenAI-compatible chat completion client', () => {
+  it('checks connectivity with a single short request and discards the response text', async () => {
+    const { fetch, calls } = recorder(content('model output'));
+    await expect(testModelConnection({
+      baseUrl: 'https://example.test/chat/completions', apiKey: 'test-key', model: 'test-model', fetch,
+    })).resolves.toBeUndefined();
+
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(calls[0]!.init.body)).toMatchObject({
+      model: 'test-model', max_tokens: 256, temperature: 0, response_format: { type: 'json_object' },
+    });
+  });
+
   it('posts the configured body to the configured URL', async () => {
     const { fetch, calls } = recorder(content('{"answer":"good"}'));
     const result = await requestChatCompletion({

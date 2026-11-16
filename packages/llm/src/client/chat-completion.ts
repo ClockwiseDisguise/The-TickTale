@@ -1,4 +1,7 @@
-import type { PromptMessage } from './prompts/prompt.js';
+export interface PromptMessage {
+  readonly role: 'system' | 'user' | 'assistant';
+  readonly content: string;
+}
 
 export const DEFAULT_CHAT_TIMEOUT_MS = 15_000;
 export const DEFAULT_CHAT_MAX_TOKENS = 1_024;
@@ -50,11 +53,14 @@ export class ChatCompletionError extends Error {
   }
 }
 
-export interface ChatCompletionRequest {
+export interface LlmModelCredential {
   /** 管理员预设的 OpenAI 兼容接口完整地址，例如 https://api.deepseek.com/chat/completions。 */
   readonly baseUrl: string;
   readonly apiKey: string;
   readonly model: string;
+}
+
+export interface ChatCompletionRequest extends LlmModelCredential {
   readonly messages: readonly PromptMessage[];
   readonly maxTokens?: number;
   readonly temperature?: number;

@@ -7,7 +7,7 @@ import { PROTOCOL_VERSION, clientRequestSchema, serverMessageSchema, type Client
 import { createTestServer, captchaInput, PASSWORD, ROOM_KEY } from './server-fixture.js';
 import { type JournalEntry, createDecisionGateway } from '@ticktale/core';
 import { createOfficialRegistry, fortuneTeller } from '@ticktale/characters';
-import { createScriptedStoryteller } from '@ticktale/storyteller';
+import { createScriptedStoryteller } from './scripted-storyteller.js';
 import { standardScript } from '../src/application/roles.js';
 
 class BrowserPeer {

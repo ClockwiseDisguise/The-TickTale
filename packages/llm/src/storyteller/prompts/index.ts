@@ -5,6 +5,6 @@ export type { StorytellerResponseFailureReason } from './envelope.js';
 export { parseAnswerEnvelope, parseStorytellerResponse, StorytellerResponseError } from './envelope.js';
 export type { ProjectedStorytellerInput } from './projection.js';
 export { projectQuestion } from './projection.js';
-export type { PromptMessage, StorytellerPrompt } from './prompt.js';
+export type { StorytellerPrompt } from './prompt.js';
 export { buildStorytellerPrompt, buildStorytellerRepairPrompt, MAX_REPAIR_ERROR_CHARS, MAX_REPAIR_PREVIOUS_CHARS } from './prompt.js';
 export { STORYTELLER_PROMPT_VERSION, STORYTELLER_SYSTEM_PROMPT } from './system.js';

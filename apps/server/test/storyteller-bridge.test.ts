@@ -1,19 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { createStubStoryteller } from '@ticktale/core/testing';
-import type { DecisionId } from '@ticktale/core';
+import { createDecisionGateway, type DecisionId } from '@ticktale/core';
+import { createLlmStoryteller } from '@ticktale/llm';
 import { createStorytellerBridge } from '../src/application/services/storyteller-bridge.js';
-import { createDecisionGateway } from '@ticktale/core';
-import { createScriptedStoryteller } from '@ticktale/storyteller';
 
 describe('server storyteller bridge', () => {
-  it('lets the original gateway normalize a transforming freeform answer exactly once', async () => {
+  it('lets the original gateway normalize the LLM’s freeform answer exactly once', async () => {
     const schema = { parse(value: unknown) {
       if (typeof value !== 'string') throw new Error('expected raw string');
       return Number(value);
     } };
     const gateway = createDecisionGateway();
     const result = gateway.open({ kind: 'storyteller', question: { type: 'freeform', prompt: '数字', schema }, parse: schema.parse });
-    const decide = createStorytellerBridge(createScriptedStoryteller({ steps: [{ type: 'freeform', answer: '42' }] }));
+    const provider = createLlmStoryteller({
+      loadCredentials: async () => [{ baseUrl: 'https://model.test/chat/completions', model: 'test', apiKey: 'test' }],
+      fetch: async () => ({
+        ok: true, status: 200,
+        json: async () => ({ choices: [{ message: { content: '{"answer":"42"}' } }] }),
+      }),
+    });
+    const decide = createStorytellerBridge(provider);
     const decision = gateway.pending()[0]!;
     const answer = await decide(decision);
     expect(() => gateway.answer(decision.id, answer)).not.toThrow();

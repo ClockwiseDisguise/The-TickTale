@@ -562,7 +562,7 @@ await ctx.update(draft => {
 这些不能硬编码在插件里。插件通过 `ctx.storyteller.decide(question)` 显式让出控制权：
 
 ```ts
-// 唯一定义处：core/ports/storyteller.ts（实现在 packages/storyteller，core 不含实现）
+// 接口由 core/ports/storyteller.ts 定义，LLM 实现在 packages/llm/src/storyteller。
 interface Storyteller extends StorytellerDecider {}
 // 只提供通用 decide(question)；角色信息策略构造问题、表单与答案 schema。
 

@@ -1,13 +1,9 @@
 import type { StorytellerQuestion } from '@ticktale/core';
+import type { PromptMessage } from '../../client/chat-completion.js';
 import { renderAnswerContract } from './contract.js';
 import type { StorytellerPromptContext } from './context.js';
 import { projectQuestion } from './projection.js';
 import { STORYTELLER_PROMPT_VERSION, STORYTELLER_SYSTEM_PROMPT } from './system.js';
-
-export interface PromptMessage {
-  readonly role: 'system' | 'user' | 'assistant';
-  readonly content: string;
-}
 
 export interface StorytellerPrompt {
   readonly version: number;

@@ -17,10 +17,10 @@
     "@ticktale/characters": "workspace:*",
     "@ticktale/communication": "workspace:*",
     "@ticktale/core": "workspace:*",
+    "@ticktale/llm": "workspace:*",
     "@ticktale/persistence": "workspace:*",
     "@ticktale/protocol": "workspace:*",
-    "@ticktale/room": "workspace:*",
-    "@ticktale/storyteller": "workspace:*"
+    "@ticktale/room": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.7.2",

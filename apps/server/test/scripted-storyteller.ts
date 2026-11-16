@@ -10,7 +10,7 @@ export interface ScriptedStorytellerOptions {
   readonly steps: readonly StorytellerStep[];
 }
 
-/** Each instance owns one script; the composition root creates one per game. */
+/** Test fixture that consumes a fresh sequence of answers for each instance. */
 export function createScriptedStoryteller(options: ScriptedStorytellerOptions): Storyteller {
   const steps = [...options.steps];
   return {

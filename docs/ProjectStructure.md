@@ -16,13 +16,13 @@ HTTP / WS 联机链路、人类与 AI 说书人接入的分阶段开发说明见
 - **每个房间只有一个写入者**：房间与对局的所有变更都经过串行命令队列，避免并发写状态。
 - **对局历史的长期目标是事件溯源**：当前尚无持久对局历史或重放服务；账号持久化不保存对局执行栈。
 - **前端使用授权后的共享契约**：Web 通过 `protocol` 通信，并直接复用 `core/journal` 从 core 主出口导出的类型、schema 与分类常量；不得导入引擎实现或读取服务器权威真相状态。
-- **人类说书人、AI 说书人、脚本说书人共享同一接口**：接口定义在 `core`，实现放在 `storyteller`。
+- **说书人裁决**通过 core 的 `Storyteller.decide()` 接口接入。模型适配器在 `packages/llm`，脚本说书人供服务端测试使用。
 
 技术栈假设：TypeScript、Node 22、pnpm、React + Vite、Fastify 或 Hono、`ws`、Zod、PostgreSQL + Drizzle、Redis、Vitest。这些都可以替换，不影响目录边界。
 
 ## 2. 顶层结构
 
-当前实际运行链路为 `apps/web → protocol → server application → RoomManager → GameSession → core`（网络经 communication 注入端口）。组合根 `server.ts` 共用一个账号容器、HTTP 路由和 WS 网关；`main.ts` 是唯一产品入口。当前包为 accounts、characters、communication、core、persistence、protocol、room、storyteller 与 web/server 应用。下图是目标结构，不是当前文件清单。
+当前实际运行链路为 `apps/web → protocol → server application → RoomManager → GameSession → core`（网络经 communication 注入端口）。组合根 `server.ts` 共用一个账号容器、HTTP 路由和 WS 网关；`main.ts` 是唯一产品入口。当前包为 accounts、characters、communication、core、llm、persistence、protocol、room 与 web/server 应用。下图是目标结构，不是当前文件清单。
 
 ```text
 The-TickTale/
@@ -39,7 +39,7 @@ The-TickTale/
 │  ├─ accounts/                # 身份、认证、资料、会话
 │  ├─ history/                 # 对局记录、时间线、复盘、统计
 │  ├─ communication/           # WebSocket 网关、频道、在线状态、可靠性
-│  ├─ storyteller/             # 人类 / AI / 脚本说书人适配器
+│  ├─ llm/                     # 模型客户端、提示词与 AI 说书人
 │  ├─ persistence/             # PostgreSQL、Redis 适配器与迁移
 │  ├─ ui/                      # 共享设计系统与基础组件
 │  ├─ config/                  # 共享 tsconfig / eslint / vitest 预设
@@ -524,29 +524,21 @@ packages/communication/
 
 通信层负责传输与扇出，不承担规则。WS 升级、消息路由、命令分发全部在本包内完成；`apps/server` 不再设 WS handler，只在组合根把应用服务（commands / queries）绑定到 `ports.ts` 的接口上。隐藏信息绝不进入公共频道，服务端按查看者分别发送消息。
 
-## 10. `packages/storyteller`、`persistence`、`ui`、`config`、`testing`
+## 10. `packages/llm`、`persistence`、`ui`、`config`、`testing`
 
-**2026-11-01 首轮落地**：`packages/storyteller/src/scripted/scripted-storyteller.ts` 已实现可匹配问题类型与来源角色的脚本裁决器，覆盖 `Storyteller` 接口；AI 与独立人类适配器仍属下述目录规划。`server/application/services/storyteller-bridge.ts` 将已有 pending 问题交给适配器，`room/storyteller-control.ts` 管理执行模式与版本，结果仍由原 `DecisionGateway` 校验和恢复。监督者可通过协议 v2 的 `storyteller.control` 请求切换 human / automated；不重新进入房间写队列，不对外提供内部 AI 身份。
+`apps/server/src/application/services/storyteller-bridge.ts` 将待裁决问题交给实现 `Storyteller.decide()` 的适配器。`packages/room/src/storyteller-control.ts` 管理控制权，原 `DecisionGateway` 校验答案并恢复对局。服务端测试用 `apps/server/test/scripted-storyteller.ts` 提供预设答案。
 
 ```text
-packages/storyteller/
+packages/llm/
 ├─ src/
-│  ├─ human/
-│  │  ├─ human-storyteller.ts
-│  │  └─ decision-queue.ts         # 待决策队列、超时、断线恢复
-│  ├─ ai/
-│  │  ├─ llm-storyteller.ts
-│  │  ├─ prompts/decide.ts
-│  │  ├─ prompts/plausible-lie.ts
-│  │  └─ validators.ts             # 模型输出必须满足 schema
-│  ├─ scripted/
-│  │  └─ scripted-storyteller.ts
-│  └─ lie/
-│     └─ plausible-lie.ts
+│  ├─ client/                     # 模型请求与连通性检测
+│  └─ storyteller/
+│     ├─ provider.ts              # 实现 core 的 Storyteller 接口
+│     └─ prompts/                 # 题目投影、提示词、答案格式
 └─ test/
 ```
 
-人类 / AI / 脚本三种实现都只放在这个包里，各自实现 `core/ports/storyteller.ts` 的 `Storyteller` 接口；`core/storyteller` 只包含决策点类型与 schema，不含任何实现。
+接口在 `packages/core/src/ports/storyteller.ts`，问题和答案类型在 `packages/core/src/storyteller/`。
 
 ```text
 packages/persistence/
@@ -794,7 +786,7 @@ server ────────────→ 所有包（仅组合根可以依
 communication ─────→ protocol
 room ──────────────→ core
 history ───────────→ core
-storyteller ───────→ core
+llm ───────────────→ core
 characters ────────→ core
 game-scripts ──────→ characters, core
 
@@ -920,7 +912,7 @@ main 推送（合并后）：
 | 死亡结算管道 | `core/death` |
 | 真实状态效果、原子更新与通知；角色自行实现醉毒 | `core/status` + `characters` |
 | 显式游戏登记 | `core/registration` + 说书人决策；真值直接读 self / players |
-| 说书人决策点 | `core/storyteller` + `packages/storyteller` |
+| 说书人决策点 | `packages/core/src/storyteller` + `packages/llm/src/storyteller` |
 | 行动顺序表 | `docs/CharacterSkills.md`「行动顺序」表 ↔ 插件声明（`characters` 镜像测试） |
 | 角色设置调整 | 插件 `setup` 元数据 + `core/rules/setup.ts` |
 | 复盘与真相时间线 | `packages/history` |

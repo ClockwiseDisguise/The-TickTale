@@ -22,6 +22,9 @@ importers:
       '@ticktale/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@ticktale/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
       '@ticktale/persistence':
         specifier: workspace:*
         version: link:../../packages/persistence
@@ -31,9 +34,6 @@ importers:
       '@ticktale/room':
         specifier: workspace:*
         version: link:../../packages/room
-      '@ticktale/storyteller':
-        specifier: workspace:*
-        version: link:../../packages/storyteller
     devDependencies:
       '@types/node':
         specifier: ^24.7.2
@@ -167,6 +167,19 @@ importers:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@24.19.2)(jsdom@30.1.3)(tsx@4.23.15)
 
+  packages/llm:
+    dependencies:
+      '@ticktale/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@24.19.2)(jsdom@30.1.3)(tsx@4.23.15)
+
   packages/persistence:
     dependencies:
       '@electric-sql/pglite':
@@ -229,19 +242,6 @@ importers:
       '@ticktale/protocol':
         specifier: workspace:*
         version: link:../protocol
-      typescript:
-        specifier: ^5.9.2
-        version: 5.9.3
-      vitest:
-        specifier: ^3.2.4
-        version: 3.2.7(@types/node@24.19.2)(jsdom@30.1.3)(tsx@4.23.15)
-
-  packages/storyteller:
-    dependencies:
-      '@ticktale/core':
-        specifier: workspace:*
-        version: link:../core
-    devDependencies:
       typescript:
         specifier: ^5.9.2
         version: 5.9.3

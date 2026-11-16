@@ -1,6 +1,6 @@
 # AI 说书人实施计划
 
-> 状态：方案已按 2026-11-09 补充。账号级模型配置（§4.1–§4.3 的服务端部分）、提示词系统与 OpenAI 兼容 provider（§4.6）已实现；服务端按对局自动注入 provider、自动节奏与前端配置页尚未开工。
+> 状态：方案已按 2026-11-09 补充。账号级模型配置（§4.1–§4.3 的服务端部分）、提示词系统与 OpenAI 兼容 provider（§4.6）已实现；账号设置页已接入模型配置与连通性测试。开局自动注入 provider 与自动节奏仍待接入。
 > 相关文档：[通信与说书人接入开发指南](CommunicationAndStorytellerDevelopment.md)、[Architecture.md §9 / §11](Architecture.md)、[Runtime.md](Runtime.md)。
 
 ## 1. 已确认范围
@@ -24,12 +24,12 @@ AI 说书人负责“局内裁决和节奏推进”，不负责大厅配置与�
 
 ## 2. 现状与结论
 
-决策链路、控制面和前端开关已经存在，缺的是真实模型 provider 与自动节奏：
+决策链路、模型适配器和前端开关已经存在。开局自动绑定账号模型与自动节奏仍待接入。
 
 | 位置 | 现状 |
 | --- | --- |
 | `packages/core/src/ports/storyteller.ts` | 通用 `Storyteller.decide(question)`；角色侧信息助手构造真假信息问题 |
-| `packages/storyteller/src/scripted/scripted-storyteller.ts` | 脚本 provider，可作为 LLM provider 的实现范本 |
+| `apps/server/test/scripted-storyteller.ts` | 服务端测试使用的脚本说书人 |
 | `apps/server/src/application/services/storyteller-bridge.ts` | 把挂起决策转给 provider；`freeform` 做预检后交回网关再校验 |
 | `packages/room/src/storyteller-control.ts` | 自动/人工切换、控制权版本、`idle` / `waiting` / `failed` |
 | `apps/server/src/application/create-application.ts` | 每 250 ms 调用 `manager.tick()` |
@@ -37,7 +37,7 @@ AI 说书人负责“局内裁决和节奏推进”，不负责大厅配置与�
 | `packages/room/src/room-manager.ts:893-905` | tick 返回值目前只支持 `'startVote'` |
 | `apps/web/src/features/game/panels/DecisionsPanel.tsx` | 已有“切换自动/人工处理”按钮 |
 
-结论：**不改 core 引擎**，改动集中在 `packages/storyteller`、`packages/room`、`packages/accounts`、`packages/persistence`、`packages/protocol`、`apps/server` 和 `apps/web`。
+改动集中在 `packages/llm`、`packages/room`、`packages/accounts`、`packages/persistence`、`packages/protocol`、`apps/server` 和 `apps/web`。
 
 ## 3. 自动流程设计
 
@@ -221,8 +221,8 @@ interface AiModelEntry {
 
 | 层 | 文件 | 变更 |
 | --- | --- | --- |
-| storyteller | `packages/storyteller/src/llm/*` | 新增 LLM provider、prompt、回退、超时、答案自检 |
-| storyteller | `packages/storyteller/src/index.ts` | 导出工厂 |
+| llm | `packages/llm/src/client/`、`packages/llm/src/storyteller/` | 共用模型客户端、说书人提示词、回退、超时与答案自检 |
+| llm | `packages/llm/src/index.ts` | 导出模型客户端和 AI 说书人工厂 |
 | accounts | `packages/accounts/src/ai-settings.ts`、`ports.ts`、`index.ts` | 配置服务、加密端口、仓库端口 |
 | persistence | `packages/persistence/src/memory/*`、`postgres/*`、`migrations/0011_*` | 新表、迁移、测试 |
 | protocol | `packages/protocol/src/dto/account.ts`、`rest/auth.ts` | AI 配置 DTO 与严格请求 schema |
@@ -282,7 +282,7 @@ interface AiModelEntry {
 
 1. `feat(accounts/persistence): store per-account AI model settings with encryption`
 2. `feat(server): expose AI settings API and redact credentials`
-3. `feat(storyteller): add OpenAI-compatible provider with fallback and timeout`
+3. `feat(llm): add OpenAI-compatible provider with fallback and timeout`
 4. `feat(server): inject per-game provider and default automated mode`
 5. `feat(room): pause automation on failure with manual takeover and retry`
 6. `feat(room/protocol): auto dawn, execution and nightfall countdowns`
