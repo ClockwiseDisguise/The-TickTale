@@ -141,6 +141,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (!roomHost() || (command.key !== 'human' && command.key !== 'ai')) throw new Error('仅房主可以选择说书人');
         return send({ type: 'room.chooseStoryteller', payload: { roomId: room.id, kind: command.key } });
       }
+      case 'transferStoryteller': {
+        if (!roomHost() && !host()) throw new Error('仅房主或说书人可以转让说书人');
+        if (latest?.game) throw new Error('对局开始后不能更换说书人');
+        if (!command.id) throw new Error('请选择要接任说书人的成员');
+        return send({ type: 'room.transferStoryteller', payload: { roomId: room.id, targetId: command.id } });
+      }
       case 'retryStoryteller': return send({ type: 'storyteller.retry', payload: { roomId: room.id } });
       case 'grimoireOpen': case 'grimoireClose': case 'grimoireFinish': case 'grimoireWait': {
         if (!command.id || command.id !== latest?.game?.grimoire?.id) throw new Error('魔典授权已失效');

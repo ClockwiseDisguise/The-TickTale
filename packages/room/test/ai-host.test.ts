@@ -22,7 +22,7 @@ function kit(available = true, overrides: Partial<RoomManagerDeps> = {}) {
   return { manager, advance: async (ms: number) => { manager.tick(); now += ms; manager.tick(); await flush(); }, flush };
 }
 
-it('binds AI and seats the player host atomically, with an idempotent choice and no human storyteller', async () => {
+it('binds AI hosting to the host without auto-seating, and lets the host switch back and forth', async () => {
   const { manager } = kit();
   const room = await manager.create(host, { title: 'AI 房间', roomKey: 'test-key' });
   expect(room.storyteller).toEqual({ kind: 'pending' });
@@ -33,11 +33,33 @@ it('binds AI and seats the player host atomically, with an idempotent choice and
   ]);
   expect(chosen.storyteller).toEqual({ kind: 'ai' });
   expect(chosen.members).toHaveLength(1);
-  expect(chosen.members[0]?.seat).toBe(1);
+  expect(chosen.members[0]?.seat).toBeNull();
   expect(duplicate.version).toBe(chosen.version);
   await expect(manager.getConfiguration(room.id, host.accountId)).rejects.toMatchObject({ code: 'forbidden' });
   expect(manager).not.toHaveProperty('presetRole');
-  await expect(manager.chooseStoryteller(room.id, host.accountId, 'human')).rejects.toMatchObject({ code: 'role-conflict' });
+  expect((await manager.sit(room.id, host.accountId, 1)).members[0]?.seat).toBe(1);
+  const human = await manager.chooseStoryteller(room.id, host.accountId, 'human');
+  expect(human.storyteller).toEqual({ kind: 'human', accountId: host.accountId });
+  expect(human.members[0]?.seat).toBeNull();
+  const again = await manager.chooseStoryteller(room.id, host.accountId, 'ai');
+  expect(again.storyteller).toEqual({ kind: 'ai' });
+  expect(again.members[0]?.seat).toBeNull();
+});
+
+it('lets the host hand storyteller authority to a seated member and take it back', async () => {
+  const { manager } = kit();
+  const room = await manager.create(host, { title: '转让说书人', roomKey: 'test-key' });
+  await manager.chooseStoryteller(room.id, host.accountId, 'ai');
+  await manager.sit(room.id, host.accountId, 1);
+  await manager.join(room.id, { accountId: 'bob' as AccountId, displayName: '鲍勃' }, 'test-key');
+  await manager.sit(room.id, 'bob' as AccountId, 2);
+  const transferred = await manager.transferStoryteller(room.id, host.accountId, 'bob' as AccountId);
+  expect(transferred.storyteller).toEqual({ kind: 'human', accountId: 'bob' });
+  expect(transferred.members.find(member => member.accountId === 'bob')?.seat).toBeNull();
+  expect(transferred.members.find(member => member.accountId === host.accountId)?.seat).toBe(1);
+  const back = await manager.chooseStoryteller(room.id, host.accountId, 'human');
+  expect(back.storyteller).toEqual({ kind: 'human', accountId: host.accountId });
+  expect(back.members.find(member => member.accountId === host.accountId)?.seat).toBeNull();
 });
 
 it('preserves the original AI question after failure and lets the player host retry without reading it', async () => {
@@ -63,6 +85,7 @@ it('preserves the original AI question after failure and lets the player host re
   });
   const room = await manager.create(host, { title: '失败重试', roomKey: 'test-key' });
   await manager.chooseStoryteller(room.id, host.accountId, 'ai');
+  await manager.sit(room.id, host.accountId, 1);
   await manager.setScript(room.id, host.accountId, TEST_SCRIPT);
   for (let seat = 2; seat <= 5; seat++) {
     const player = { accountId: `p${seat}` as AccountId, displayName: `玩家${seat}` };
@@ -105,6 +128,7 @@ it('randomly deals in an AI room and automatically completes night, day, executi
   const { manager, advance, flush } = kit();
   const room = await manager.create(host, { title: 'AI 完整流程', roomKey: 'test-key' });
   await manager.chooseStoryteller(room.id, host.accountId, 'ai');
+  await manager.sit(room.id, host.accountId, 1);
   await manager.setScript(room.id, host.accountId, TEST_SCRIPT);
   for (let seat = 2; seat <= 5; seat++) {
     const player = { accountId: `p${seat}` as AccountId, displayName: `玩家${seat}` };

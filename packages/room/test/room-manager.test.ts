@@ -22,6 +22,7 @@ function kit() {
     repository, now: () => clock.time, roomId: () => String(++nextId) as RoomId,
     keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle(),
     registry: createTestRegistry(), random: createTestRandom(), gameId: createTestGameIds(),
+    aiAvailable: async () => true,
   };
   return { repository, clock, deps, manager: createRoomManager(deps) };
 }
@@ -453,18 +454,34 @@ describe('seats and authority', () => {
     expect((await manager.setVisibility(room.id, bob.accountId, 'storyteller')).spectatorVisibility).toBe('storyteller');
   });
 
-  it('requires the recipient of storyteller authority to leave their seat first', async () => {
+  it('lets a seated player become storyteller by vacating their seat', async () => {
     const { manager } = kit();
     const room = await createHumanRoom(manager, host, { title: '房间', roomKey: KEY });
     await manager.join(room.id, bob, KEY);
     await manager.sit(room.id, bob.accountId, 1);
-    await expect(manager.transferStoryteller(room.id, host.accountId, bob.accountId)).rejects.toMatchObject({ code: 'role-conflict' });
-    await manager.stand(room.id, bob.accountId);
-    await manager.transferStoryteller(room.id, host.accountId, bob.accountId);
+    const transferred = await manager.transferStoryteller(room.id, host.accountId, bob.accountId);
+    expect(transferred.storyteller).toEqual({ kind: 'human', accountId: bob.accountId });
+    expect(transferred.members.find(member => member.accountId === bob.accountId)?.seat).toBeNull();
     const seatedHost = await manager.sit(room.id, host.accountId, 1);
     expect(seatedHost.hostId).toBe(host.accountId);
     expect(seatedHost.storyteller).toEqual({ kind: 'human', accountId: bob.accountId });
     expect(roomViewSchema.safeParse(seatedHost).success).toBe(true);
+  });
+
+  it('lets the host reclaim storyteller authority from a member or AI', async () => {
+    const { manager } = kit();
+    const room = await createHumanRoom(manager, host, { title: '房间', roomKey: KEY });
+    await manager.join(room.id, bob, KEY);
+    await manager.transferStoryteller(room.id, host.accountId, bob.accountId);
+    await expect(manager.chooseStoryteller(room.id, bob.accountId, 'human')).rejects.toMatchObject({ code: 'forbidden' });
+    const back = await manager.chooseStoryteller(room.id, host.accountId, 'human');
+    expect(back.storyteller).toEqual({ kind: 'human', accountId: host.accountId });
+    const ai = await manager.chooseStoryteller(room.id, host.accountId, 'ai');
+    expect(ai.storyteller).toEqual({ kind: 'ai' });
+    expect(ai.members.find(member => member.accountId === host.accountId)?.seat).toBeNull();
+    const human = await manager.chooseStoryteller(room.id, host.accountId, 'human');
+    expect(human.storyteller).toEqual({ kind: 'human', accountId: host.accountId });
+    expect(human.members.find(member => member.accountId === host.accountId)?.seat).toBeNull();
   });
 
   it.each([0, -1, 1.5, 3, NaN])('rejects invalid seats without changing the snapshot: %j', async (seat) => {

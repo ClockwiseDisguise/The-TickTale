@@ -43,6 +43,7 @@ it('connects an AI room to the saved model through the LLM package while the own
   const room = await request(owner, 'room.create', { title: 'AI 对局', roomKey: 'test-key' }) as RoomViewDto;
   const roomId = room.id;
   await request(owner, 'room.chooseStoryteller', { roomId, kind: 'ai' });
+  await request(owner, 'room.sit', { roomId, seat: 1 });
   await request(owner, 'room.setScript', { roomId, script: standardScript(createOfficialRegistry()) });
   const players = [owner];
   for (let seat = 2; seat <= 5; seat++) {

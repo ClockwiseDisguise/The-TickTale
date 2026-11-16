@@ -22,7 +22,7 @@ export function StorytellerChoice({ snapshot, send, settings }: { snapshot: Room
         <button type="button" aria-label="使用 AI 说书人" className="identity-card identity-card--player" disabled={blocked} onClick={() => send({ type: 'chooseStoryteller', key: 'ai' })}>
           <div className="identity-card__art" aria-hidden="true"><Bot size={83} strokeWidth={.85} /></div>
           <h2>使用 AI 说书人</h2>
-          <p>AI 负责裁决与推进，你作为玩家自动入座。</p>
+          <p>AI 负责裁决与推进，选择后可自行入座或观战。</p>
           <span className="identity-card__action">以玩家身份准备<ArrowRight size={20} /></span>
         </button>
       </div>

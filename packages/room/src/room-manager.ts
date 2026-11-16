@@ -51,6 +51,13 @@ function seatRange(room: Room): { readonly min: number; readonly max: number } {
   };
 }
 
+/** 房主重复提交同一说书人选择时保持幂等；换人/换模式则继续提交变更。 */
+function sameStoryteller(room: Room, kind: 'human' | 'ai', actorId: AccountId): boolean {
+  if (room.storyteller.kind === 'pending') return false;
+  if (room.storyteller.kind === 'ai') return kind === 'ai';
+  return kind === 'human' && room.storyteller.accountId === actorId;
+}
+
 export interface CreateRoomInput {
   readonly title: string;
   readonly roomKey: string;
@@ -728,15 +735,20 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       if (kind !== 'human' && kind !== 'ai') throw new RoomError('invalid-configuration', 'invalid storyteller kind');
       const current = await loadLobby(id);
       requireHost(current, actorId);
-      if (current.storyteller.kind === kind) return roomView(current);
-      if (current.storyteller.kind !== 'pending') throw new RoomError('role-conflict', 'storyteller already selected');
+      if (sameStoryteller(current, kind, actorId)) return roomView(current);
       if (kind === 'ai' && !await deps.aiAvailable?.(actorId)) throw new RoomError('ai-model-unavailable', '请先在账号设置中配置可用模型');
       return change(id, room => {
         requireHost(room, actorId);
-        if (room.storyteller.kind === kind) return false;
-        if (room.storyteller.kind !== 'pending') throw new RoomError('role-conflict', 'storyteller already selected');
-        room.storyteller = kind === 'ai' ? { kind: 'ai' } : { kind: 'human', accountId: actorId };
-        if (kind === 'ai') { room.aiOwnerId = actorId; takeSeat(room, actorId, 1); }
+        if (sameStoryteller(room, kind, actorId)) return false;
+        if (kind === 'ai') {
+          room.storyteller = { kind: 'ai' };
+          // AI 主持使用选择 AI 时的账号模型配置，不随后续房主转让变化。
+          room.aiOwnerId = actorId;
+        } else {
+          room.storyteller = { kind: 'human', accountId: actorId };
+          // 接任人类说书人时让出玩家座位。
+          requireMember(room, actorId).seat = null;
+        }
         return true;
       });
     },
@@ -747,10 +759,13 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       session.retryStoryteller();
     },
     transferStoryteller: (id, actorId, targetId) => change(id, (room) => {
-      requireStoryteller(room, actorId);
+      requireMember(room, actorId);
+      // 房主可以在准备期随时收回或转交；现任人类说书人仍可把身份让给别人。
+      if (room.hostId !== actorId) requireStoryteller(room, actorId);
       const target = requireMember(room, targetId);
-      if (target.seat !== null) throw new RoomError('role-conflict', 'leave the player seat before becoming storyteller');
       if (isHumanStoryteller(room, targetId)) return false;
+      // 玩家可以直接被设为说书人，原座位让出给其他玩家。
+      target.seat = null;
       room.storyteller = { kind: 'human', accountId: targetId };
       return true;
     }),

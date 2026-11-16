@@ -62,6 +62,29 @@ it('lets the host choose AI hosting and start as a player without submitting a r
 });
 function action(adapter: ReturnType<typeof start>) { const snapshot=adapter.getSnapshot(); return isStoryteller(snapshot)?snapshot.queue.find(item=>item.status==='active')!:snapshot.myAction!; }
 
+it('lets the host hand storyteller authority to a member, AI, and take it back during preparation', async () => {
+  const adapter = start();
+  const pending = live();
+  pending.game = null;
+  pending.room.status = 'lobby';
+  pending.configuration = undefined;
+  pending.room.storyteller = { kind: 'human', accountId: 'host' };
+  pending.room.members = [
+    { accountId: 'host', displayName: '房主', seat: null, joinedAt: 1 },
+    { accountId: 'p1', displayName: '玩家1', seat: 1, joinedAt: 1 },
+  ];
+  transport.receive(pending);
+  await adapter.dispatch({ type: 'transferStoryteller', id: 'p1' });
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.transferStoryteller', payload: { roomId: room.id, targetId: 'p1' } });
+  await adapter.dispatch({ type: 'chooseStoryteller', key: 'ai' });
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.chooseStoryteller', payload: { roomId: room.id, kind: 'ai' } });
+  await adapter.dispatch({ type: 'chooseStoryteller', key: 'human' });
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.chooseStoryteller', payload: { roomId: room.id, kind: 'human' } });
+  transport.receive({ ...pending, game: live().game });
+  expect(() => adapter.dispatch({ type: 'transferStoryteller', id: 'p1' })).toThrow('对局开始后不能更换说书人');
+  adapter.dispose?.();
+});
+
 it('retries a failed AI host with one dedicated request while keeping its owner a player', async () => {
   const adapter = start();
   const data = live([], true);
