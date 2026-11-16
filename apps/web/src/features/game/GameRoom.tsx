@@ -142,9 +142,15 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const selectionOrigin = useRef<{ staticTab: 'status' | 'script' | 'members'; dynamicTab: string; staticScroll: number; dynamicScroll: number; x: number; y: number; trigger: HTMLElement | null; panel: 'static' | 'dynamic' } | null>(null);
   const { notify, toast } = useToast();
   const host = isStoryteller(snapshot);
+  const tabs = host ? [{ id: 'settings', name: '对局设置' }, { id: 'decisions', name: '能力决策' }, { id: 'logs', name: '全局日志' }, { id: 'chat', name: '聊天室' }] : [{ id: 'role', name: '我的角色' }, { id: 'logs', name: '全局日志' }, { id: 'chat', name: '聊天室' }, { id: 'declaration', name: '公开声明' }, { id: 'vote', name: '提名投票' }];
+  if (snapshot.storytellerKind === 'ai') tabs.unshift({ id: 'settings', name: snapshot.storytellerControl?.status === 'failed' ? 'AI 暂停' : 'AI 主持' });
+  if (snapshot.phase === 'finished') tabs.unshift({ id: 'settlement', name: '本局结算' });
+  const visibleDynamicTab = tabs.some(tab => tab.id === dynamicTab);
   useEffect(() => {
     if ((snapshot.storytellerKind === 'human' && host) || (snapshot.storytellerKind === 'ai' && snapshot.isRoomHost)) setDynamicTab('settings');
   }, [snapshot.storytellerKind, snapshot.isRoomHost, host]);
+  // 身份变化后原页签可能不再存在（如失去说书人身份后 settings 页签消失），切回当前身份可见的页签，避免右栏空白。
+  useEffect(() => { if (!visibleDynamicTab) setDynamicTab(host ? 'settings' : 'role'); }, [visibleDynamicTab, host]);
   const declarationAction = host && snapshot.pendingDeclaration && publicDeclaration &&
     snapshot.pendingDeclaration.actor === publicDeclaration.declaration.actor && snapshot.pendingDeclaration.intentId === publicDeclaration.declaration.intentId
     ? snapshot.queue.find(action => action.decision && ['active', 'delegated'].includes(action.status)) : undefined;
@@ -160,8 +166,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const canManageStoryteller = preparing && (roomHost || host);
   // AI 模式下由「AI 主持」面板收回；成员面板只处理真人说书人交接。
   const canTakeStoryteller = preparing && roomHost && snapshot.storytellerKind === 'human' && !host;
-  // 房主本人是说书人时，交给 AI 的入口在「对局设置」面板，避免同屏重复。
-  const canUseAiStoryteller = preparing && roomHost && snapshot.storytellerKind !== 'ai' && !host;
+  // 房主兼任说书人时也要保留成员面板入口；「对局设置」同屏保留同一操作，方便说书人直接切换。
+  const canUseAiStoryteller = preparing && roomHost && snapshot.storytellerKind !== 'ai';
   const [commandError, setCommandError] = useState('');
   const pendingWrite = useRef(false);
   const localCommands = new Set(['selectInformation', 'tick']);
@@ -394,9 +400,6 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   }, [active, publicDeclarationOpen, snapshot.phase, snapshot.resultAt, clock]);
 
   const bannerSelection = selection ?? closingSelection;
-  const tabs = host ? [{ id: 'settings', name: '对局设置' }, { id: 'decisions', name: '能力决策' }, { id: 'logs', name: '全局日志' }, { id: 'chat', name: '聊天室' }] : [{ id: 'role', name: '我的角色' }, { id: 'logs', name: '全局日志' }, { id: 'chat', name: '聊天室' }, { id: 'declaration', name: '公开声明' }, { id: 'vote', name: '提名投票' }];
-  if (snapshot.storytellerKind === 'ai') tabs.unshift({ id: 'settings', name: snapshot.storytellerControl?.status === 'failed' ? 'AI 暂停' : 'AI 主持' });
-  if (snapshot.phase === 'finished') tabs.unshift({ id: 'settlement', name: '本局结算' });
   const goToFriends = onFriends ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onFriends(); else confirm('前往好友页面', '服务器对局会保留，可从好友页返回房间。', onFriends); } : undefined;
   const goToSettings = onSettings ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onSettings(); else confirm('前往设置', '服务器对局会保留，可从大厅重新进入。', onSettings); } : undefined;
   const common = { room: viewRoom, snapshot, send, begin, now };

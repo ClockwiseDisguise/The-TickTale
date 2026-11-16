@@ -121,6 +121,7 @@
   display:flex;
   align-items:center;
   justify-content:space-between;
+  flex-wrap:wrap;
   gap:12px;
   padding:12px 0;
   border-bottom:1px solid var(--line)
@@ -161,8 +162,14 @@
 }
 .member-roster__actions{
   display:flex;
+  flex-wrap:wrap;
+  justify-content:flex-end;
   gap:8px;
-  flex-shrink:0
+  min-width:0;
+  margin-left:auto
+}
+.member-roster__actions .button{
+  white-space:nowrap
 }
 .game-app h2,.game-app h3,.game-app h4{
   font-family:var(--font-display);

@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { RoomMembersPanel } from '../../src/features/game/room/RoomMembersPanel';
+import { GameRoom } from '../../src/features/game/GameRoom';
 import type { RoomMember } from '../../src/features/game/model';
-import { hostSnapshot } from '../fixtures/snapshots';
+import { hostSnapshot, room, snapshotStore } from '../fixtures/snapshots';
 
-afterEach(cleanup);
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const members: RoomMember[] = [
   { id: 'host', name: '房主', seat: null, host: true, storyteller: true, self: true },
@@ -27,6 +34,15 @@ it('offers member transfer and AI hosting controls during preparation', () => {
   fireEvent.click(screen.getByRole('button', { name: '交给 AI 说书人' }));
   expect(onAi).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: '由我主持' })).toBeNull();
+});
+
+it('keeps the AI handover entry for a room host who is also the storyteller', () => {
+  const store = snapshotStore(hostSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'human', isRoomHost: true, roomMembers: members }));
+  render(<GameRoom room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} />);
+  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  const panel = screen.getByRole('tabpanel', { name: '房间成员' });
+  fireEvent.click(within(panel).getByRole('button', { name: '交给 AI 说书人' }));
+  expect(screen.getByRole('dialog', { name: '交给 AI 说书人' })).toBeTruthy();
 });
 
 it('lets the host reclaim storyteller authority from AI', () => {

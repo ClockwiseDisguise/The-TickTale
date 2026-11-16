@@ -13,7 +13,7 @@ export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, ca
   const interactive = canArrange || canKick;
   const storytellerActions = canTransferStoryteller || canTakeStoryteller || canUseAiStoryteller;
   const storytellerHostControls = canTakeStoryteller || canUseAiStoryteller;
-  const inviteMember = onInvite ? members.find(member => member.host) ?? members.find(member => member.storyteller) : undefined;
+  const inviteMember = onInvite ? members.find(member => member.self) : undefined;
   const inviteButton = onInvite && <button type="button" className="button button--secondary" onClick={onInvite}><UserPlus size={16} />邀请好友</button>;
   const heading = onInvite && !inviteMember ? <div className="section-heading member-roster__heading">{inviteButton}</div> : null;
   if (!members.length) return <div className="game-panel-body"><div className="game-stack">{heading}<div className="game-empty"><UserRound size={36} /><h3>房间里还没有成员</h3><p>成员加入后会显示在这里。</p></div></div></div>;
