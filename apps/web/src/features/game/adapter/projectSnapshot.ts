@@ -126,6 +126,7 @@ export function projectSnapshot({
   } : pendingNomination ? { actorId: String(pendingNomination.nominator), targetId: String(pendingNomination.nominee), order: [], cursor: 0, votes: {} } : undefined;
   const networkError = error ?? game?.error ?? (connectionState === 'connected' ? journal.error : undefined);
   const snapshot: GameSnapshot = {
+    deliveryDelay: latest?.setup.deliveryDelay ?? { minSeconds: 0, maxSeconds: 0 },
     grimoire: connectionState === 'connected' ? game?.grimoire : undefined,
     grimoireCompleted: connectionState === 'connected' ? game?.grimoireCompleted : undefined,
     gameId: game?.id, completedDeclarationIntents: game?.self?.completedDeclarationIntents, pendingDeclaration: game?.pendingDeclaration, declarationResult: game?.declarationResult,

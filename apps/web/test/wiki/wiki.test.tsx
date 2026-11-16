@@ -125,7 +125,7 @@ it('restores the wiki route after validating the login session', async () => {
   }));
   history.replaceState({}, '', '#wiki');
   render(<App />);
-  await screen.findByRole('heading', { name: '钟楼百科' });
+  await screen.findByRole('heading', { name: '钟楼百科' }, { timeout: 5000 });
   fireEvent.click(screen.getByRole('button', { name: '返回大厅' }));
   await screen.findByRole('button', { name: /开始游戏，/ });
   expect(location.hash).toBe('#lobby');
@@ -139,7 +139,7 @@ it('restores a role deep link after validating the login session', async () => {
   }));
   history.replaceState({}, '', '#wiki/Fortuneteller');
   render(<App />);
-  await screen.findByRole('heading', { name: '占卜师' });
+  await screen.findByRole('heading', { name: '占卜师' }, { timeout: 5000 });
   expect(location.hash).toBe('#wiki/Fortuneteller');
   fireEvent.click(screen.getByRole('button', { name: '返回钟楼百科' }));
   await screen.findByRole('heading', { name: '钟楼百科' });

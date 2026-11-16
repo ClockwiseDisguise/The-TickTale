@@ -49,6 +49,7 @@ async function registerAlignment(ctx: PluginContext, event: IdentityRegistration
   ];
   const chosen = await ctx.storyteller.decide({
     type: 'registerPlayer',
+    ...(event.query ? {registrationQuery: event.query} : {}),
     prompt: options.alignmentPrompt,
     player: {
       seat: ctx.self.seat, alive: ctx.self.alive
@@ -82,6 +83,7 @@ async function registerCharacter(ctx: PluginContext, event: IdentityRegistration
   ];
   const chosen = await ctx.storyteller.decide({
     type: 'registerPlayer',
+    ...(event.query ? {registrationQuery: event.query} : {}),
     prompt: options.prompt,
     player: {
       seat: ctx.self.seat, alive: ctx.self.alive
@@ -109,6 +111,7 @@ async function registerCharacter(ctx: PluginContext, event: IdentityRegistration
   }));
   const picked = await ctx.storyteller.decide({
     type: 'chooseRole',
+    ...(event.query ? {registrationQuery: event.query} : {}),
     prompt: options.rolePrompt,
     candidates,
   });

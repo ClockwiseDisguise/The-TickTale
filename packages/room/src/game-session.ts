@@ -4,9 +4,11 @@ import {
   type AccountId, type CharacterRegistry, type CommandActor,
   type DecisionGateway, type DecisionId, type GameEngine, type GameId, type JournalEntry,
   type GameLoopResult, type GameProjectionOptions, type GameState, type GameView, type GameViewer,
-  type PendingDecision, type PlayerKnownIdentity, type PublicClaim, type RandomSource, type RoomId, type StartGameRequest,
+  type Team, type PendingDecision, type PlayerKnownIdentity, type PublicClaim, type RandomSource, type RoomId, type StartGameRequest,
 } from '@ticktale/core';
-import type { GrimoireForm } from '@ticktale/core';
+import type { GrimoireForm, PendingStorytellerInformation } from '@ticktale/core';
+import { createDeliveryClock, DEFAULT_DELIVERY_DELAY, type DeliveryDelay } from './delivery-clock.js';
+import type { StorytellerContextSnapshot } from '@ticktale/core';
 import { createGrimoireAccess, type GrimoireView, type GrimoireOperation } from './grimoire-access.js';
 import { createRoleInteractionState, type RoleActionSummary } from './role-interaction-state.js';
 import { nextAutomaticCommand, type AutomaticCommand } from './automated-host.js';
@@ -85,6 +87,11 @@ export interface GameJournalPage {
 }
 
 export interface GameSessionDeps {
+  readonly deliveryDelay?: DeliveryDelay;
+  readonly script?: StorytellerContextSnapshot['script'];
+  readonly roleMetadata?: (id: string) => { readonly name?: string; readonly team?: Team } | undefined;
+  readonly storytellerAccountId?: AccountId;
+  readonly deliveryRandom?: () => number;
   readonly automatedHost?: boolean;
   readonly members?: readonly { readonly accountId: AccountId; readonly seat: number | null }[];
   readonly times?: GameTimes;
@@ -101,6 +108,7 @@ export interface GameSessionDeps {
 }
 /** Internal session: the manager owns admission, authentication, queue and persistence. */
 export interface GameSession {
+  getStorytellerContext(): StorytellerContextSnapshot;
   syncMembers(members: readonly { readonly accountId: AccountId; readonly seat: number | null }[]): void;
   grimoireOperation(operation: GrimoireOperation, id: string, viewer: GameViewer, actorId?: AccountId): void;
   readonly times: GameTimes;
@@ -143,6 +151,10 @@ export interface GameSession {
 
 export function createGameSession(deps: GameSessionDeps): GameSession {
   const now = deps.now ?? (() => 0);
+  const delivery = createDeliveryClock(deps.deliveryDelay ?? DEFAULT_DELIVERY_DELAY, now, deps.deliveryRandom);
+  let members = [...(deps.members ?? [])];
+  const publicStatements: NonNullable<StorytellerContextSnapshot['publicStatements']>[number][] = [];
+  let scriptRoles: StorytellerContextSnapshot['scriptRoles'] = [];
   const chat = createChatLog({ gameId: deps.gameId, now });
   const times = { ...DEFAULT_TIMES, ...deps.times };
   const duration = () => deps.voteDurationMs ?? times.vote * 1000;
@@ -162,6 +174,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   let declarationResult: (PublicDeclaration & { text: string }) | undefined;
   let pendingDeclarationReview: DeclarationReview | undefined;
   let declarationInProgress = false;
+  let ballotDeclaration: Promise<RoomCommandResult> | undefined;
   let settleDeclarationReview: ((allowed: boolean) => void) | undefined;
   const declarationReviewResults = new Map<number, DeclarationReviewResult>();
   let lastDeclarationReviewResult: DeclarationReviewResult | undefined;
@@ -342,11 +355,25 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const checkpoint = () => {
     const committed = commitBaseline(engine.state);
     lifecycle = committed.status === 'ended' ? 'ended' : operation === 'start' ? 'ready' : 'running';
+    if (lifecycle === 'ended') delivery.close();
   };
+
+  function publicationId(...source: readonly unknown[]): string {
+    return JSON.stringify([deps.gameId, ...source]);
+  }
+  function publicResultId(name: string, previousSeq: number): string {
+    return publicationId('public', name, previousSeq, engine.state.journal.entries.at(-1)?.seq ?? 0);
+  }
 
   const source = deps.gateway ?? createDecisionGateway();
   const grimoire = createGrimoireAccess({ state: () => engine.state, now, duration: () => times.night * 1000, changed,
     pending: id => source.pending().some(decision => decision.id === id),
+    waitForPublication: (id: DecisionId) => {
+      const released = delivery.wait(publicationId('grimoire', id));
+      // Preserve synchronous authorization for the disabled range while still
+      // registering it through the shared publication operation.
+      return (deps.deliveryDelay?.maxSeconds ?? 0) > 0 ? released : undefined;
+    },
     perceivedRole: seat => knowledge.get(seat)?.role,
     log: (seat, state) => recordGameEvent(engine.state, { audience: { kind: 'seat', seat }, event: { type: 'grimoire.display', recipientSeat: seat, state } }),
   });
@@ -396,10 +423,36 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       changed();
     },
     abandon(id) { if (grimoire.approved(id)) grimoire.end(); else source.abandon(id); changed(); },
-    close() { grimoire.discard(); source.close(); changed(); },
+    close() { pendingInformation.clear(); grimoire.discard(); source.close(); changed(); },
   };
+  const pendingInformation = new Map<string, PendingStorytellerInformation>();
   engine = createGameEngine({
     deferFirstNight: true,
+    beforeInformation: async (seat, message, actionId) => {
+      const recognition = message.type === 'evilRecognition' && actionId
+        ? publicationId('recognition', actionId, seat === message.demon.seat ? 'demon' : 'minions') : undefined;
+      // The journal cursor distinguishes repeated messages inside one action.
+      // Recognition instead shares one publication across its whole audience.
+      const batchId = recognition ?? publicationId('information', actionId ?? operation,
+        engine.state.journal.entries.at(-1)?.seq ?? 0, seat, message);
+      const recipients = recognition && message.type === 'evilRecognition'
+        ? seat === message.demon.seat ? [seat] : message.minions.map(player => player.seat) : [seat];
+      // Receipts are appended only after publication; keep the validated result
+      // in the host read model while the recipient is waiting.
+      const actualMessage = structuredClone(message);
+      function freeze(value: unknown): void {
+        if (value !== null && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); }
+      }
+      freeze(actualMessage);
+      for (const recipientSeat of recipients) pendingInformation.set(publicationId(batchId, recipientSeat), Object.freeze({
+        recipientSeat, day: engine.state.dayNumber, phase: engine.state.phase, delivery: 'pending', actualMessage,
+        ...(actionId ? { actionId } : {}) }));
+      try {
+        await delivery.wait(batchId);
+        if (disposed) throw new RoomError('invalid-game', 'session was closed');
+      }
+      finally { for (const recipientSeat of recipients) pendingInformation.delete(publicationId(batchId, recipientSeat)); }
+    },
     onNightProgress: progress => { actionState.progress(progress); changed(); },
     registry: deps.registry, gateway, random: deps.random,
     onDealt: identities => {
@@ -427,6 +480,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     try { before = JSON.stringify(engine.state); journalHead = engine.state.journal.entries.at(-1)?.seq ?? 0; } catch { /* Not initialized yet. */ }
     try {
       const result = await action();
+      // A winning shot closes the engine ballot before its public result is due.
+      // The original ballot writer and the declaration share one publication.
+      if (name === 'startVote' && ballotDeclaration) await ballotDeclaration;
+      if (['publicClaim', 'nominate', 'execute', 'enterDay', 'endDay', 'storytellerKill'].includes(name)) await delivery.wait(publicResultId(name, journalHead));
+      if (name === 'enterNight' && engine.state.status === 'ended') await delivery.wait(publicResultId(name, journalHead));
       if (disposed) throw new RoomError('invalid-game', 'session was closed');
       if (name === 'enterDay') {
         const announcement = engine.state.journal.entries.findLast(entry => entry.seq > journalHead && entry.event.type === 'phase.changed' && entry.event.stage === 'dawn');
@@ -439,7 +497,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         && 'nomination' in result
         && (result as { nomination?: { interrupted?: boolean } }).nomination?.interrupted === true;
       if (name === 'execute' || name === 'endDay' || interrupted || (name === 'nominate' && engine.state.dayState.executedToday)) { executionResolved = true; dayStage = 'complete'; phaseDeadline = undefined; }
-      if (name === 'enterDay') { executionResolved = false; dayStage = 'chat'; phaseDeadline = now() + times.chat * 1000; }
+      if (name === 'enterDay') {
+        executionResolved = false;
+        dayStage = 'chat';
+        phaseDeadline = now() + times.chat * 1000;
+      }
       if (name === 'nominate') {
         if (engine.state.dayState.executedToday) nomination = null;
         else { dayStage = 'debate'; phaseDeadline = now() + times.debate * 1000; }
@@ -453,7 +515,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       let mutated = false;
       try { mutated = before !== JSON.stringify(engine.state); } catch { /* No mutation before initialization. */ }
       if (name === 'start' || mutated || (name === 'enterNight' && lifecycle === 'ready')) {
-        lifecycle = 'failed'; control.dispose();
+        lifecycle = 'failed'; control.dispose(); delivery.close();
         try { gateway.close(); } catch { /* Preserve the operation failure. */ }
       }
       throw cause;
@@ -477,7 +539,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     return voting;
   }
   function butlerVote(seat: number): GameSessionSnapshot['butlerVote'] {
-    if (!voting || knowledge.get(seat)?.role !== 'butler' || !engine.state.players.find(player => player.seat === seat)?.alive) return;
+    if (!voting || knowledge.get(seat)?.role !== 'butler' || publicAlive.get(seat) !== true) return;
     const master = actionState.knownTarget(seat, 'butler') ?? null;
     return { master, unlocked: master !== null && (firstRaises.get(voting.id)?.has(master) ?? false) };
   }
@@ -583,14 +645,20 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (disposed) throw new RoomError('invalid-game', 'session was closed');
       pendingDeclarationReview = undefined;
       const result = { id: review.id, actor: review.actor, day: review.day, allowed };
-      declarationReviewResults.set(actor.seat, result); lastDeclarationReviewResult = result;
-      if (!allowed) return { type: 'publicClaim', accepted: true, allowed: false } as const;
+      if (!allowed) {
+        await delivery.wait(publicationId('declaration-review', review.day, review.actor, review.id, 'declined'));
+        if (disposed) throw new RoomError('invalid-game', 'session was closed');
+        declarationReviewResults.set(actor.seat, result); lastDeclarationReviewResult = result;
+        return { type: 'publicClaim', accepted: true, allowed: false } as const;
+      }
       if (claim.type === 'slayer') {
         if (knowledge.get(actor.seat)?.role === 'slayer' && engine.state.players.find(player => player.seat === actor.seat)?.alive) knownDayUses.add(actor.seat);
         pendingDeclaration = { actor: actor.seat, ability: 'slayer', target: claim.target, intentId };
       }
       changed();
-      return action();
+      const outcome = await action();
+      declarationReviewResults.set(actor.seat, result); lastDeclarationReviewResult = result;
+      return outcome;
     }).then(result => {
       checkpoint();
       const intent = declarationIntents.get(actor.seat + ':' + intentId);
@@ -620,7 +688,16 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     assertCommand(engine.state, authenticated);
     validateDeclaration(command, actor);
     if (authenticated.type !== 'publicClaim') throw new RoomError('invalid-game', 'invalid declaration');
-    return declare(command, actor, () => engine.interruptPublicClaim(authenticated));
+    const declaration = declare(command, actor, async () => {
+      const journalHead = engine.state.journal.entries.at(-1)?.seq ?? 0;
+      const result = await engine.interruptPublicClaim(authenticated);
+      await delivery.wait(publicResultId('publicClaim', journalHead));
+      return result;
+    });
+    ballotDeclaration = declaration;
+    const clear = () => { if (ballotDeclaration === declaration) ballotDeclaration = undefined; };
+    void declaration.then(clear, clear);
+    return declaration;
   }
   function dayPreview(): string[] {
     if (engine.state.phase !== 'day') return [];
@@ -638,7 +715,22 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     return baseline ? { ...baseline, journal: { ...baseline.journal, entries: [...new Map([...baseline.journal.entries, ...provisionalDeliveries.values()].map(entry => [entry.seq, entry])).values()].sort((a, b) => a.seq - b.seq) } } : null;
   }
   return {
-    syncMembers: grimoire.syncMembers,
+    getStorytellerContext() {
+      captureDeliveries();
+      const state = engine.state;
+      return {
+        gameId: state.gameId, phase: state.phase, day: state.dayNumber, scriptRoles,
+        script: { ...deps.script },
+        knownIdentities: [...knowledge].map(([seat, identity]) => ({ seat, ...identity })),
+        publicStatements: publicStatements.map(statement => ({ ...statement })),
+        players: grimoire.truthfulPlayers().map(row => ({ ...row, publicAlive: publicAlive.get(row.seat) ?? true })),
+        journal: [...state.journal.entries], releasedJournalSeqs: [...fullStream],
+        pendingInformation: Object.freeze([...pendingInformation.values()]),
+        ...(nomination ? { pendingNomination: { ...nomination } } : {}),
+        pendingExecution: state.dayState.pendingExecution,
+      };
+    },
+    syncMembers(next) { members = next.map(member => ({ ...member })); grimoire.syncMembers(next); },
     grimoireOperation: grimoire.operation,
     roomId: deps.roomId, gameId: deps.gameId,
     get times() { return { ...times }; },
@@ -657,7 +749,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     },
     get state() { return engine.state; },
     get pending() { return gateway.pending(); },
-    get closed() { return disposed || gateway.closed; },
+    get closed() {
+      const publishing = (busy || declarationInProgress) && lifecycle !== 'ended' && lifecycle !== 'failed';
+      return disposed || (gateway.closed && !publishing);
+    },
     get lifecycle() { return lifecycle; },
     get busy() { return busy || declarationInProgress; },
     get canInterruptDeclaration() { return !!voting && voting.cursor < voting.order.length && operation === 'startVote' && engine.canInterruptDay && !declarationInProgress; },
@@ -666,6 +761,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     async start(request, actorId) {
       if (hasStarted || disposed) throw new Error('game has already started');
       hasStarted = true;
+      scriptRoles = request.script.roles.map(id => {
+        const metadata = deps.roleMetadata?.(id);
+        return { id, ...metadata, team: metadata?.team ?? deps.registry.get(id)?.team };
+      });
       return run(actorId, 'start', () => engine.start(request));
     },
     validate,
@@ -756,6 +855,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     },
     tick() {
       if (disposed) return;
+      delivery.tick();
       grimoire.validate();
       for (const [id, deadline] of choiceDeadlines) if (!deps.automatedHost && now() >= deadline && !delegatedChoices.has(id)) { delegatedChoices.add(id); changed(); }
       control.pump();
@@ -765,7 +865,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         const next = ready ? nextAutomaticCommand(lifecycle, engine.state.phase, dayStage) : undefined;
         if (!next) automaticDeadline = undefined;
         else {
-          if (automaticDeadline?.command !== next) automaticDeadline = { command: next, at: now() + (next === 'execute' ? 15_000 : 2_000) };
+          if (automaticDeadline?.command !== next) {
+            const grace = next === 'execute' ? 15_000 : 2_000;
+            automaticDeadline = { command: next, at: now() + grace };
+          }
           if (now() >= automaticDeadline.at) return next;
         }
         if (control.view.status === 'failed') return;
@@ -801,7 +904,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       return {
         ...(display ? { grimoire: display } : {}),
         ...(grimoire.completed(viewer, actorId) ? { grimoireCompleted: true as const } : {}),
-        ...(isStoryteller || deps.automatedHost ? { storytellerControl: control.view } : {}),
+        ...(isStoryteller || deps.automatedHost ? { storytellerControl: {
+          ...control.view, status: !isStoryteller && control.view.status === 'waiting' ? 'idle' : control.view.status,
+        } } : {}),
         ...(pendingDeclarationReview && (isStoryteller || seat === pendingDeclarationReview.actor) ? { pendingDeclarationReview: structuredClone(pendingDeclarationReview) } : {}),
         ...(() => {
           const result = isStoryteller ? lastDeclarationReviewResult : seat === null ? undefined : declarationReviewResults.get(seat);
@@ -814,7 +919,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         gameId: deps.gameId, lifecycle, busy: busy || declarationInProgress, ...(operation ? { operation } : {}), view,
         journalHead: streamOf(viewer).length, journalEpoch: epochOf(viewer), decisions, actions: actionState.project(isStoryteller, seat),
         ...(seat !== null && ['slayer', 'virgin'].includes(knowledge.get(seat)?.role ?? '') ? { knownAbilityRemaining: knownDayUses.has(seat) ? 0 : 1 } : {}),
-        executedToday: engine.state.dayState.executedToday,
+        executedToday: isStoryteller ? engine.state.dayState.executedToday : baseline?.dayState.executedToday ?? false,
         ...(isStoryteller ? { dayPreview: dayPreview() } : {}),
         ...(engine.state.phase === 'day' && dawn ? { dawn } : {}),
         voting: voting ? { ...voting, order: [...voting.order], ballots: voting.order.map(ballotSeat => ({ seat: ballotSeat, raised: hands.get(ballotSeat)?.raised ?? false, ...(seat === ballotSeat ? { useDeadVote: hands.get(ballotSeat)?.useDeadVote ?? false } : {}), ...(hands.get(ballotSeat)?.counted === undefined ? {} : { counted: hands.get(ballotSeat)!.counted }) })) } : null,
@@ -822,7 +927,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         ...(policy ? { butlerVote: policy } : {}),
         ...(nomination ? { pendingNomination: { ...nomination } } : {}),
         ...(phaseDeadline ? { phaseDeadline } : {}),
-        ...(own ? { deadVoteAvailable: !own.alive && own.votes > 0 } : {}),
+        ...(own ? { deadVoteAvailable: publicAlive.get(own.seat) === false && own.votes > 0 } : {}),
         ...(lifecycle === 'ended' && baseline ? { revealedIdentities: baseline.players.map(player => ({ seat: player.seat, role: player.role, alignment: player.alignment })) } : {}),
         ...(actorId && errors.has(actorId) ? { error: errors.get(actorId)! } : {}),
       };
@@ -862,12 +967,22 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     project(viewer, options = {}) {
       const state = projectedState();
       if (!state) throw new RoomError('game-not-started', 'identities have not been dealt');
-      return projectGameView(state, viewer, { ...options, playerKnowledge: knowledge });
+      return projectGameView(state, viewer, { ...options, playerKnowledge: knowledge, publicAlive });
     },
     rememberIdentity(seat, identity) { rememberIdentity(seat, identity); },
     knownIdentity: seat => knowledge.get(seat),
-    chatSend: (sender, channel, body) => chat.send(sender, channel, body),
+    chatSend: (sender, channel, body) => {
+      const entry = chat.send(sender, channel, body);
+      if (channel.kind === 'public') {
+        const seat = members.find(member => member.accountId === sender.accountId)?.seat ?? null;
+        publicStatements.push({ seq: entry.seq, journalSeq: engine.state.journal.entries.at(-1)?.seq ?? 0,
+          day: engine.state.dayNumber, phase: engine.state.phase, seat,
+          speaker: seat !== null ? 'player' : sender.accountId === deps.storytellerAccountId ? 'storyteller' : 'spectator',
+          body: entry.body });
+      }
+      return entry;
+    },
     chatHistory: (viewerId, channel, options) => chat.history(viewerId, channel, options),
-    close() { disposed = true; settleDeclarationReview?.(false); chat.clear(); control.dispose(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
+    close() { disposed = true; pendingInformation.clear(); publicStatements.length = 0; settleDeclarationReview?.(false); chat.clear(); control.dispose(); delivery.close(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
   };
 }

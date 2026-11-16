@@ -3,13 +3,12 @@ import { createHumanRoom, startTestGame, setTestPreset } from './test-kit.js';
 import { nominateInRoomForTest } from './day-test-helpers.js';
 import { describe, expect, it } from 'vitest';
 import type { AccountId, RoomId } from '@ticktale/core';
-import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager } from '../src/index.js';
+import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type RoomRepository } from '../src/index.js';
 import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher } from './test-kit.js';
 
-async function setup() {
+async function setup(repository: RoomRepository = createInMemoryRoomRepository()) {
   const registry = createTestRegistry();
   registry.register({ id: 'baron', team: 'minion', hooks: {}, setup: { outsiderDelta: 2 } });
-  const repository = createInMemoryRoomRepository();
   const manager = createRoomManager({ registry, repository, random: createTestRandom(),
     roomId: () => '100001' as RoomId, gameId: createTestGameIds(), now: () => 1000,
     keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle() });
@@ -77,4 +76,98 @@ describe('preparation contract used by the original UI', () => {
       expect((await manager.getGameSnapshot(id, host)).phaseDeadline).toBe(26000);
     } finally { manager.dispose(); }
   });
+});
+
+it('freezes the complete save admitted before start and rejects a save after start takes the writer', async () => {
+  const repository = createInMemoryRoomRepository();
+  let saved!: () => void;
+  let continueSave!: () => void;
+  let hold = false;
+  const saving = new Promise<void>(resolve => { saved = resolve; });
+  const release = new Promise<void>(resolve => { continueSave = resolve; });
+  const { manager, host, id } = await setup({ ...repository, save: async (room, version) => {
+    if (hold) { hold = false; saved(); await release; }
+    return repository.save(room, version);
+  } });
+  try {
+    const draft = await manager.getConfiguration(id, host);
+    const configuration = { seatCount: 5, script: draft.script!, times: draft.times,
+      rolePresets: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, i) => ({ seat: i + 1, role })) };
+    hold = true;
+    const save = manager.setDeliveryDelay(id, host, { minSeconds: 5, maxSeconds: 15 });
+    await saving;
+    const start = manager.startGame(id, host, configuration);
+    await expect(manager.setDeliveryDelay(id, host, { minSeconds: 20, maxSeconds: 30 })).rejects.toMatchObject({ code: 'game-busy' });
+    continueSave();
+    await save;
+    await start.completed;
+    expect((await manager.getSetup(id, host)).deliveryDelay).toEqual({ minSeconds: 5, maxSeconds: 15 });
+    await expect(manager.setDeliveryDelay(id, host, { minSeconds: 0, maxSeconds: 0 })).rejects.toThrow();
+  } finally { continueSave(); manager.dispose(); }
+});
+
+it('restores the successfully saved range when an admitted game start fails', async () => {
+  const { manager, host, id, registry } = await setup();
+  try {
+    await manager.setDeliveryDelay(id, host, { minSeconds: 5, maxSeconds: 5 });
+    registry.register({ id: 'washerwoman', team: 'townsfolk', hooks: { onSetup: async () => { throw new Error('setup failed'); } } });
+    for (const [i, role] of ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].entries()) await setTestPreset(manager, id, i + 1, role);
+    await expect(startTestGame(manager, id, host).completed).rejects.toThrow('setup failed');
+    expect((await manager.get(id, host)).status).toBe('lobby');
+    expect((await manager.getSetup(id, host)).deliveryDelay).toEqual({ minSeconds: 5, maxSeconds: 5 });
+    await manager.setDeliveryDelay(id, host, { minSeconds: 0, maxSeconds: 0 });
+    expect((await manager.getSetup(id, host)).deliveryDelay).toEqual({ minSeconds: 0, maxSeconds: 0 });
+  } finally { manager.dispose(); }
+});
+
+it('keeps two rooms ranges and publications independent', async () => {
+  const registry = createTestRegistry();
+  const repository = createInMemoryRoomRepository();
+  let nextRoom = 100000;
+  let now = 1000;
+  const manager = createRoomManager({ registry, repository, random: createTestRandom(),
+    roomId: () => String(++nextRoom) as RoomId, gameId: createTestGameIds(), now: () => now,
+    keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle() });
+  const rooms: { id: RoomId; host: AccountId }[] = [];
+  try {
+    for (const index of [0, 1]) {
+      const host = `host-${index}` as AccountId;
+      const room = await createHumanRoom(manager, { accountId: host, displayName: host }, { title: '独立范围', roomKey: 'Night-26', seatCount: 5 });
+      rooms.push({ id: room.id, host });
+      for (let seat = 1; seat <= 5; seat++) {
+        const accountId = `p-${index}-${seat}` as AccountId;
+        await manager.join(room.id, { accountId, displayName: accountId }, 'Night-26');
+        await manager.sit(room.id, accountId, seat);
+      }
+      await manager.setScript(room.id, host, { id: 'test', name: '测试', roles: registry.all().map(role => role.id), minPlayers: 5, maxPlayers: 5 });
+      for (const [i, role] of ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].entries()) await setTestPreset(manager, room.id, i + 1, role);
+      await manager.setDeliveryDelay(room.id, host, { minSeconds: index * 5, maxSeconds: index * 5 });
+      await startTestGame(manager, room.id, host).completed;
+      await manager.dispatch(room.id, host, { type: 'enterNight' }).completed;
+    }
+    const [immediate, delayed] = rooms as [typeof rooms[number], typeof rooms[number]];
+    expect((await manager.getSetup(immediate.id, immediate.host)).deliveryDelay).toEqual({ minSeconds: 0, maxSeconds: 0 });
+    expect((await manager.getSetup(delayed.id, delayed.host)).deliveryDelay).toEqual({ minSeconds: 5, maxSeconds: 5 });
+    const waiting = manager.dispatch(delayed.id, delayed.host, { type: 'enterDay' });
+    await waiting.accepted;
+    await manager.dispatch(immediate.id, immediate.host, { type: 'enterDay' }).completed;
+    expect((await manager.getGameSnapshot(immediate.id, immediate.host)).view?.phase).toBe('day');
+    expect((await manager.getGameSnapshot(delayed.id, delayed.host)).view?.phase).toBe('night');
+    now += 100_000; manager.tick(); await waiting.completed;
+    expect((await manager.getGameSnapshot(delayed.id, delayed.host)).view?.phase).toBe('day');
+  } finally { manager.dispose(); }
+});
+
+it('saves the whole delivery range publicly and freezes it at start', async () => {
+ const {manager,host,id}=await setup();
+ try {
+  await manager.setDeliveryDelay(id,host,{minSeconds:10,maxSeconds:30});
+  await expect(manager.setDeliveryDelay(id,'p1' as AccountId,{minSeconds:0,maxSeconds:0})).rejects.toThrow();
+  await expect(manager.setDeliveryDelay(id,host,{minSeconds:30,maxSeconds:10})).rejects.toThrow();
+  expect((await manager.getSetup(id,'p1' as AccountId)).deliveryDelay).toEqual({minSeconds:10,maxSeconds:30});
+  for(const [i,role] of ['washerwoman','librarian','investigator','poisoner','imp'].entries()) await setTestPreset(manager,id,i+1,role);
+  await startTestGame(manager,id,host).completed;
+  await expect(manager.setDeliveryDelay(id,host,{minSeconds:0,maxSeconds:0})).rejects.toThrow();
+  expect((await manager.getConfiguration(id,host)).deliveryDelay).toEqual({minSeconds:10,maxSeconds:30});
+ }finally{manager.dispose();}
 });

@@ -14,7 +14,7 @@ describe('single-player identity transport', () => {
     const connection = session.connectionFactory('host')('123456', () => {}, () => {}, () => {});
     session.selectActor('player');
     const result = await connection.request({ type: 'session.journal', payload: { roomId: '123456', afterOffset: 0, epoch: 'truth' } });
-    expect(operations[0]).toMatchObject({ type: 'request', actorId: 'host', request: { kind: 'request', version: 6, requestId: expect.any(String), type: 'session.journal' } });
+    expect(operations[0]).toMatchObject({ type: 'request', actorId: 'host', request: { kind: 'request', version: 7, requestId: expect.any(String), type: 'session.journal' } });
     expect(result).toEqual({ entries: ['private journal'] });
     session.dispose();
   });

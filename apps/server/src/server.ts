@@ -27,11 +27,12 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   let server: ApplicationServer | undefined;
   let singlePlayer: ReturnType<typeof createSinglePlayerService> | undefined;
   try {
-    runtime = createApplication(container, config.cookieName, { ...options, logger });
+    const appOptions = { ...options, logger };
+    runtime = createApplication(container, config.cookieName, appOptions);
     singlePlayer = createSinglePlayerService({
       now: options.now ?? Date.now,
       createRuntime: now => createApplication(container, config.cookieName, {
-        ...options, logger, now, manualClock: false, recordGame: false,
+        ...appOptions, now, manualClock: false, recordGame: false,
       }),
     });
     const handler = createHttpHandler({ ...config, ...container, application: runtime.application,

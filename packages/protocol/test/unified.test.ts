@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { clientRequestSchema, loginRequestSchema, PROTOCOL_VERSION, gameSchema, decisionSchema, setupSchema, configurationSchema, operationFailedEventSchema, nominationRecordSchema, journalPageSchema, JOURNAL_PAGE_SIZE } from '../src/index.js';
 
 describe('canonical transport', () => {
+  it('updates a complete delay range and rejects partial or invalid ranges', () => {
+    const request = { version: PROTOCOL_VERSION, kind: 'request', requestId: 'delay', type: 'room.setDeliveryDelay',
+      payload: { roomId: '100001', minSeconds: 10, maxSeconds: 30 } };
+    expect(clientRequestSchema.safeParse(request).success).toBe(true);
+    expect(clientRequestSchema.safeParse({ ...request, payload: { roomId: '100001', minSeconds: 0, maxSeconds: 0 } }).success).toBe(true);
+    for (const payload of [
+      { minSeconds: 10 }, { maxSeconds: 30 }, { minSeconds: 30, maxSeconds: 10 },
+      { minSeconds: -1, maxSeconds: 10 }, { minSeconds: 0.5, maxSeconds: 10 },
+      { minSeconds: 0, maxSeconds: Number.MAX_SAFE_INTEGER }, { minSeconds: 0, maxSeconds: 0, aiOnly: true },
+    ]) expect(clientRequestSchema.safeParse({ ...request, payload: { roomId: '100001', ...payload } }).success).toBe(false);
+  });
   it('accepts only a living Butler owner private vote policy with a valid known master', () => {
     const game = { id: 'game', lifecycle: 'running', busy: true, phase: 'day', dayNumber: 1,
       players: [{ seat: 1, alive: true }, { seat: 2, alive: true }], self: { seat: 1, role: 'butler', alignment: 'good' },
@@ -71,7 +82,7 @@ describe('canonical transport', () => {
     expect(decisionSchema.safeParse({ ...decision, kind: 'secret' }).success).toBe(false);
   });
   it('strictly whitelists preparation and asynchronous errors', () => {
-    const setup = { script: null, seatCount: 5, readiness: { scriptSelected: false, seatCountInRange: false, allSeatsOccupied: false, allSeatsPreset: false, assignmentValid: false, canStart: false } };
+    const setup = { script: null, seatCount: 5, deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, readiness: { scriptSelected: false, seatCountInRange: false, allSeatsOccupied: false, allSeatsPreset: false, assignmentValid: false, canStart: false } };
     expect(setupSchema.parse(setup)).toEqual(setup);
     for (const secret of [{ keyHash: 'secret' }, { rolePresets: [] }, { pendingChoices: [] }, { setupChoices: {} }]) expect(setupSchema.safeParse({ ...setup, ...secret }).success).toBe(false);
     const configuration = { ...setup, rolePresets: [{ seat: 1, role: 'drunk', choices: { disguise: 'soldier' }, requirements: [{ id: 'disguise', prompt: 'Disguise', candidates: ['soldier'], value: 'soldier' }] }], pendingChoices: [] };

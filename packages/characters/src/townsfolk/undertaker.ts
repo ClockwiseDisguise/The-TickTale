@@ -45,7 +45,7 @@ async function learnExecutedRole(ctx: NightContext): Promise<void> {
     if (!player) {
       throw new Error(`送葬者：座位表里没有 ${record.seat}`);
     }
-    const seen = await ctx.registration.identity(player, 'role');
+    const seen = await ctx.registration.identity(player, 'role', 'executedRole');
     await learnInformation(ctx, {
       type: 'executedRole', player: informationRef(player), role: seen.role
     }, {

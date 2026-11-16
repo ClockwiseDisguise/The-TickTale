@@ -87,6 +87,7 @@ function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed
   const body = draft.trim().normalize('NFC');
   const length = [...body].length;
   const valid = chatSendRequestSchema.safeParse({ roomId: room.id, ...(peer === null ? { channel: 'public' } : { channel: 'direct', peerAccountId: peer }), body }).success;
+
   const blocked = !connected || departed || sending || !valid || !!history.error || (history.loading && !history.entries.length);
   const destination = peer === null ? '大群聊' : title;
   useLayoutEffect(() => {
@@ -113,7 +114,7 @@ function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed
     <header className="chat-heading"><div>
       <h3>{peer === null ? <MessagesSquare size={17} /> : <LockKeyhole size={16} />}{title}</h3>
       <small>{peer === null ? '全体房间成员可见' : departed ? '对方已离开房间，可回看记录' : '仅你与对方可见'}</small>
-    </div>{snapshot.phase === 'day' && snapshot.dayStage === 'chat' && <Clock label="公聊剩余" deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={!connected} />}</header>
+    </div>{snapshot.phase === 'day' && snapshot.dayStage === 'chat' && <Clock label={'公聊剩余'} deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={!connected} />}</header>
     <div ref={list} className="chat-messages" onScroll={event => {
       const el = event.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 36;
     }}>

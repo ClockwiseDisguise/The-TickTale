@@ -7,6 +7,7 @@ import type { Room, RoomAction, RoomState } from '../src/index.js';
 
 function roomIn(status: RoomState): Room {
   return {
+    deliveryDelay: { minSeconds: 0, maxSeconds: 0 },
     id: '100001' as RoomId,
     title: '状态机',
     status,

@@ -439,6 +439,8 @@ describe('context factory registration', () => {
     expect(seen).toEqual({
       askerSeat: 1,
       reading: 'role',
+      query: {askerSeat: 1, targetSeat: 2, reading: 'role', abilityRole: 'washerwoman',
+        abilityInstanceId: 'ability:1:washerwoman:1', abilityMode: 'actual'},
       truth: { seat: 2, role: 'spy', team: 'minion', alignment: 'evil' },
     });
 
@@ -530,6 +532,27 @@ describe('context factory registration', () => {
 });
 
 describe('context factory choose wiring', () => {
+  it('assigns player choice IDs independently of hidden decisions and other players', async () => {
+    async function ownId(hidden: boolean) {
+      const {state, factory, gateway} = setup([
+        testPlayer(1, {role: 'washerwoman'}), testPlayer(2, {role: 'imp'}),
+      ], [washerwoman, imp]);
+      if (hidden) {
+        const hostQuestion = factory.buildContext(state.players[1]!).storyteller.decide({type: 'chooseAlignment', prompt: 'hidden'});
+        gateway.answer(gateway.pending()[0]!.id, 'good');
+        await hostQuestion;
+        const otherChoice = factory.buildContext(state.players[1]!).choose.player({prompt: 'other', candidates: [ref(1)]});
+        gateway.answer(gateway.pending()[0]!.id, [1]);
+        await otherChoice;
+      }
+      const choice = factory.buildContext(state.players[0]!).choose.player({prompt: 'own', candidates: [ref(2)]});
+      const id = gateway.pending()[0]!.id;
+      gateway.answer(id, [2]);
+      await choice;
+      return id;
+    }
+    expect(await ownId(true)).toBe(await ownId(false));
+  });
   it('opens a choose decision owned by self and validates the picked seats', async () => {
     const { state, factory, gateway } = setup(
       [testPlayer(1, { role: 'washerwoman' }), testPlayer(2, { role: 'imp', alignment: 'evil' })],

@@ -44,11 +44,13 @@ export function createApplication(services: AccountServices, cookieName: string,
     if (disposed) return;
     for (const listener of chatEvents) { try { listener(event); } catch {} }
   };
+  const catalogue = new Map(roleCatalogue(registry).map(role => [role.id, { name: role.name, team: role.team }]));
   const manager = createRoomManager({ repository: createInMemoryRoomRepository(),
     roomId: () => String(randomInt(100000, 1_000_000)) as RoomId, now,
-    keys: createPasswordHasher(), joinThrottle: createInMemoryJoinThrottle(), registry,
+    keys: createPasswordHasher(), joinThrottle: createInMemoryJoinThrottle(), registry, roleMetadata: id => catalogue.get(id),
     random: options.random ?? createRandomSource(), gameId: () => randomUUID() as GameId,
     onChange: notify, createGateway: options.createGateway,
+    deliveryRandom: () => randomInt(0x100000000) / 0x100000000,
     onChat: event => publishChat({
       roomId: event.roomId,
       gameId: event.gameId,
@@ -57,8 +59,8 @@ export function createApplication(services: AccountServices, cookieName: string,
       entry: mapChatEntry(event.entry),
     }),
     aiAvailable: async ownerId => (await services.aiSettings.credentials(ownerId)).length > 0,
-    decideStoryteller: (id, ownerId, view) => {
-      const provider = options.storyteller?.(id) ?? (ownerId ? createRoomLlmStoryteller(services, ownerId, view) : undefined);
+    decideStoryteller: (id, ownerId, getSnapshot) => {
+      const provider = options.storyteller?.(id) ?? (ownerId ? createRoomLlmStoryteller({ services, ownerId, getSnapshot }) : undefined);
       return provider ? createStorytellerBridge(provider) : undefined;
     },
     // 战绩是终局提交后的副作用：写入失败只留日志，不能让已结束的对局命令报错。
@@ -139,6 +141,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'room.setScript': result = await manager.setScript(id, aid, { ...request.payload.script, roles: request.payload.script.roles as RoleId[] }); break;
         case 'room.addSeat': result = await manager.addSeat(id, aid); break;
         case 'room.setSeatCount': result = await manager.setSeatCount(id, aid, request.payload.seatCount); break;
+        case 'room.setDeliveryDelay': result = await manager.setDeliveryDelay(id, aid, { minSeconds: request.payload.minSeconds, maxSeconds: request.payload.maxSeconds }); break;
         case 'room.setTime': result = await manager.setTime(id, aid, request.payload.key, request.payload.value); break;
         case 'room.removeSeat': result = await manager.removeSeat(id, aid, request.payload.seat); break;
         case 'game.start':

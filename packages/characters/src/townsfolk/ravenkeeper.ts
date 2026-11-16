@@ -20,7 +20,7 @@ async function learnRoleOnNightDeath(ctx: PluginContext, event: DeathEvent): Pro
       prompt: '守鸦人：选择一名玩家，你会得知他的角色',
       candidates: ctx.players.map(playerRef),
     });
-    const seen = await ctx.registration.identity(target, 'role');
+    const seen = await ctx.registration.identity(target, 'role', 'selectedRole');
     await learnInformation(ctx, {
       type: 'playerRole', player: informationRef(target), role: seen.role
     }, {

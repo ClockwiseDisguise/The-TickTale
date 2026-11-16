@@ -1,7 +1,7 @@
 import { createHumanRoom, setTestPreset, startTestGame } from './test-kit.js';
 import { nominateInRoomForTest } from './day-test-helpers.js';
 import type {
-  AccountId, DecisionGateway, DecisionId, GameView, PendingDecision, RoleId, RoomId,
+  AccountId, DecisionGateway, DecisionId, PendingDecision, RoleId, RoomId, StorytellerContextSnapshot,
 } from '@ticktale/core';
 import { createDecisionGateway } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
@@ -117,13 +117,13 @@ describe('room preparation and game start', () => {
     registry.register({ id: 'imp', team: 'demon', firstNightOrder: 2, hooks: {
       onFirstNight: async ctx => { await ctx.storyteller.decide({ type: 'chooseAlignment', prompt: '当前夜间裁决' }); },
     } });
-    let observed: GameView | null | undefined;
+    let observed: StorytellerContextSnapshot | undefined;
     let release!: () => void;
     const answer = new Promise<void>(resolve => { release = resolve; });
     const { manager, roomId } = await prepare({ presets: START_ROLES, deps: {
       registry,
-      decideStoryteller: (_id, _owner, getView) => async () => {
-        observed = getView?.();
+      decideStoryteller: (_id, _owner, getSnapshot) => async () => {
+        observed = getSnapshot();
         await answer;
         return 'good';
       },
@@ -135,9 +135,9 @@ describe('room preparation and game start', () => {
       await waitForPendingDecision(manager, roomId, host.accountId);
       manager.tick();
       await expect.poll(() => observed).toBeTruthy();
-      expect(observed).toMatchObject({ kind: 'storyteller', phase: 'night' });
-      if (observed?.kind !== 'storyteller') throw new Error('storyteller context missing');
-      expect(observed.players.find(player => player.seat === 1)?.status.poisoned).toBe(true);
+      expect(observed).toMatchObject({ phase: 'night' });
+      if (!observed) throw new Error('storyteller context missing');
+      expect(observed.players.find(player => player.seat === 1)?.poisoned).toBe(true);
       const client = await manager.getGameSnapshot(roomId, host.accountId);
       expect(client.view?.kind === 'storyteller' && client.view.players[0]!.status.poisoned).toBe(false);
     } finally {
@@ -552,6 +552,7 @@ describe('room preparation and game start', () => {
     const setup = await manager.getSetup(roomId, bob.accountId);
     expect(setup).toEqual({
       times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
+      deliveryDelay: { minSeconds: 0, maxSeconds: 0 },
       script: TEST_SCRIPT,
       seatCount: 5,
       readiness: {
@@ -563,7 +564,7 @@ describe('room preparation and game start', () => {
         canStart: false,
       },
     });
-    expect(Object.keys(setup)).toEqual(['times', 'script', 'seatCount', 'readiness']);
+    expect(Object.keys(setup)).toEqual(['times', 'deliveryDelay', 'script', 'seatCount', 'readiness']);
 
     await expect(manager.getConfiguration(roomId, bob.accountId))
       .rejects.toMatchObject({ code: 'forbidden' });

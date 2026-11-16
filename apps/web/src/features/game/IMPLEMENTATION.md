@@ -1,8 +1,10 @@
 # 游戏工作台实现说明
 
-工作台保留原有双面板和角色素材，仅由 `adapter/createRemoteAdapter.ts` 接入服务端协议 v6。浏览器复用 core 纯规则编辑真人开局草稿；运行中的效果、死亡与胜负以服务端授权投影为准。
+工作台保留原有双面板和角色素材，仅由 `adapter/createRemoteAdapter.ts` 接入服务端协议 v7。浏览器复用 core 纯规则编辑真人开局草稿；运行中的效果、死亡与胜负以服务端授权投影为准。
 
 ## 状态与命令
+
+准备面板共用随机延迟区间编辑器。两端一次保存，未保存的输入会阻止开局。区间显示与恢复读取公开 `setup.deliveryDelay`，不会写入私有角色草稿。对局运行时，结果可读性由服务端的放行状态决定。
 
 `shared/network.ts` 管理 Cookie WebSocket、关联请求、序列 ACK、连接退避和完整快照恢复。旧 socket、已销毁订阅及落后序列不能更新界面。`operation.failed` 在序列分支前处理：显示关联请求错误，再获取当前快照。`room.removed` 和恢复时的成员资格拒绝都会销毁连接，并通过 App 清除房间导航缓存；有效账号保持登录。1008 关闭后用 `/auth/me` 确认是否是会话替换。
 
@@ -15,6 +17,7 @@
 | 真人角色预设与随机配置 | 本地 preparation 草稿，随 game.start.configuration 提交 |
 | 真人角色配置要求 | 本地规则候选与 choices，随完整开局配置提交 |
 | 时间配置 | room.setTime（night / chat / nomination / debate / vote，整数秒） |
+| 裁决结果随机延迟 | room.setDeliveryDelay（准备期原子保存 minSeconds / maxSeconds，秒） |
 | 开场、刷新 | game.start / session.get |
 | 选择、信息确认 | decision.answer（决策 ID 和明确答复） |
 | 放弃、真人处理模式 | decision.abandon / storyteller.control |

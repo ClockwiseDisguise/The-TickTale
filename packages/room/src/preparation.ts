@@ -188,6 +188,7 @@ export function roomReadiness(room: Room, registry: CharacterRegistry): RoomStar
 export function roomSetupView(room: Room, registry: CharacterRegistry): RoomSetupView {
   return {
     times: { ...DEFAULT_TIMES, ...room.times },
+    deliveryDelay: { ...room.deliveryDelay },
     script: room.script ? { ...room.script, roles: [...room.script.roles] } : null,
     seatCount: room.seatCount,
     readiness: roomReadiness(room, registry),

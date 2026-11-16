@@ -230,6 +230,7 @@ function craftRoom(drunkPreset: RoomRolePreset): Room {
     { seat: 6, role: 'imp' as RoleId },
   ];
   return {
+    deliveryDelay: { minSeconds: 0, maxSeconds: 0 },
     id: '100001' as RoomId,
     title: '准备间',
     status: 'lobby',

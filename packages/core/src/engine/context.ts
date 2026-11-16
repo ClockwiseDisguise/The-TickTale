@@ -26,6 +26,8 @@ import type {
   IdentityReading,
   RegistrationContext,
   RegistrationOption,
+  RegistrationPurpose,
+  RegistrationQuery,
 } from '../registration/registration-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type {
@@ -78,6 +80,8 @@ export interface ContextOptions {
 }
 
 export interface ContextFactoryDeps {
+  /** Called with the validated message, before any player-visible receipt exists. */
+  readonly beforeInformation?: (seat: number, message: GameInformation, actionId?: string) => Promise<void>;
   readonly state: GameState;
   readonly registry: CharacterRegistry;
   /** 一局一个的决策等待管道：`choose` / `decide` / 假信息都从这里开点。 */
@@ -144,6 +148,12 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
   let actionSeq = state.journal.entries.length;
   let activeAction: {id:string;key:string} | undefined;
   const nextDecisionId = (): DecisionId => `${state.gameId}:d${++decisionSeq}` as DecisionId;
+  const playerChoiceSeq = new Map<number, number>();
+  const nextPlayerChoiceId = (seat: number): DecisionId => {
+    const sequence = (playerChoiceSeq.get(seat) ?? 0) + 1;
+    playerChoiceSeq.set(seat, sequence);
+    return `${state.gameId}:choice:${seat}:${sequence}` as DecisionId;
+  };
 
   function effectImmune(intent: EffectIntent): boolean {
     for (const protector of [...state.players].sort((a, b) => a.seat - b.seat)) {
@@ -290,11 +300,20 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       cacheRevision: () => effects.revision,
     });
 
+    const readIdentity = (target: PlayerRef, reading: IdentityReading, purpose?: RegistrationPurpose) => {
+      const query: RegistrationQuery = Object.freeze({
+        askerSeat: self.seat, abilityRole: ability.role, abilityInstanceId: ability.instanceId,
+        abilityMode: ability.mode, targetSeat: target.seat, reading,
+        ...(activeAction ? {actionId: activeAction.id, actionKey: activeAction.key} : {}),
+        ...(purpose ? {purpose} : {}),
+      });
+      return identityResolver(target, reading, self.seat, query);
+    };
     const registration: RegistrationContext = {
-      identity: (target, reading) => identityResolver(target, reading, self.seat),
+      identity: readIdentity,
       status: (target) => statusResolver(target, self.seat),
       candidates: (filter: CandidateFilter = {}) =>
-        findCandidates(state, filter, self.seat, identityResolver),
+        findCandidates(state, filter, readIdentity),
     };
 
     const emitTruth = (event: JournalEvent) => recordGameEvent(state, {
@@ -343,24 +362,27 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         emitTruth({...rule, abilityKey: activeAction?.key ?? 'passive', role: ability.role});
       },
     };
-    function deliver(recipientSeat: number, info: GameInformation, channel: 'ability' | 'setup'): void {
+    async function deliver(recipientSeat: number, info: GameInformation, channel: 'ability' | 'setup'): Promise<void> {
       if (!findPlayer(state, recipientSeat)) {
         throw new EngineContextError(`no player occupies seat ${recipientSeat}`);
       }
+      const actualMessage = gameInformationSchema.parse(info);
+      const actionId = activeAction?.id;
+      if (deps.beforeInformation) await deps.beforeInformation(recipientSeat, actualMessage, actionId);
       recordGameEvent(state, {
         audience: {kind: 'seat', seat: recipientSeat},
-        ...(activeAction ? {actionId: activeAction.id} : {}),
+        ...(actionId ? {actionId} : {}),
         event: {
           type: 'information.received',
           recipientSeat,
           ...(recipientSeat === self.seat ? {displayRole: ability.role} : {}),
           channel,
-          actualMessage: gameInformationSchema.parse(info),
+          actualMessage,
         },
       });
     }
     const choose = createChooseContext(
-      {...self, role: ability.role}, gateway, nextDecisionId,
+      {...self, role: ability.role}, gateway, () => nextPlayerChoiceId(self.seat),
       (choiceKind, selection) => {
         const choice = {chooserSeat: self.seat, displayRole: ability.role, choiceKind};
         recordGameEvent(state, {
@@ -476,11 +498,10 @@ function nestedState(root: PluginState, path: readonly string[], create = false)
 async function findCandidates(
   state: GameState,
   filter: CandidateFilter,
-  askerSeat: number,
   identity: (
     target: PlayerRef,
     reading: IdentityReading,
-    askerSeat?: number | null,
+    purpose?: RegistrationPurpose,
   ) => Promise<{
     role: RoleId;
     team: Team;
@@ -505,10 +526,10 @@ async function findCandidates(
       continue;
     }
     const roleIdentity = needsRole
-      ? await identity(ref, 'role', askerSeat)
+      ? await identity(ref, 'role', filter.purpose)
       : undefined;
     const alignment = needsAlignment
-      ? (await identity(ref, 'alignment', askerSeat)).alignment
+      ? (await identity(ref, 'alignment', filter.purpose)).alignment
       : undefined;
     if (filter.role !== undefined && roleIdentity?.role !== filter.role) {
       continue;

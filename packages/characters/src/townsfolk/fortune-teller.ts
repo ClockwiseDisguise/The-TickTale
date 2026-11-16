@@ -78,7 +78,7 @@ async function divine(ctx: NightContext): Promise<void> {
         yes = true;
         break;
       }
-      const seen = await ctx.registration.identity(player, 'role');
+      const seen = await ctx.registration.identity(player, 'role', 'demonAmongTwo');
       if (seen.team === 'demon') {
         yes = true;
         break;

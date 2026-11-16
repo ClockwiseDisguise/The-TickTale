@@ -16,7 +16,7 @@ import { assertValidSetup } from '../rules/setup.js';
 import { assertCommand } from './command.js';
 import type { Command, CommandType } from './command.js';
 import { createContextFactory } from './context.js';
-import type { ContextFactory } from './context.js';
+import type { ContextFactory, ContextFactoryDeps } from './context.js';
 import type { StartGameRequest } from './game-options.js';
 import { initialAlignment } from './game-options.js';
 import { createGameLoop } from './game-loop.js';
@@ -63,6 +63,7 @@ export interface CommandResult {
 }
 
 export interface GameEngineDeps {
+  readonly beforeInformation?: ContextFactoryDeps['beforeInformation'];
   readonly onIdentityChanged?: (seat: number, identity: PlayerKnownIdentity) => void;
   readonly onNightProgress?: (progress: NightProgress) => void;
   /** 在线房间分发后等说书人的 enterNight；CLI 可继续一次跑完首夜。 */
@@ -178,6 +179,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       random,
       deathResolver,
       pluginStates,
+      beforeInformation: deps.beforeInformation,
       scriptRoles: request.script.roles,
       onRoleChanged: (seat) => {
         const player = created.players.find(player => player.seat === seat)!;

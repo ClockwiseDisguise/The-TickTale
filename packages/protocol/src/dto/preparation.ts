@@ -13,6 +13,11 @@ export const gameTimesSchema = z.strictObject({
   night: z.number().int().min(15).max(120), chat: z.number().int().min(60).max(600),
   nomination: z.number().int().min(10).max(120), debate: z.number().int().min(15).max(180), vote: z.number().int().min(5).max(30),
 });
+export const deliveryDelaySchema = z.strictObject({
+  minSeconds: z.number().int().nonnegative().max(Math.floor(Number.MAX_SAFE_INTEGER / 1000)),
+  maxSeconds: z.number().int().nonnegative().max(Math.floor(Number.MAX_SAFE_INTEGER / 1000)),
+}).refine(value => value.minSeconds <= value.maxSeconds, 'minimum delay exceeds maximum');
+export type DeliveryDelayDto = z.infer<typeof deliveryDelaySchema>;
 const compositionSchema = z.strictObject({ townsfolk: z.number().int().nonnegative(), outsider: z.number().int().nonnegative(), minion: z.number().int().nonnegative(), demon: z.number().int().nonnegative() });
 export const setupIssueSchema = z.object({ code: z.string().max(80), message: z.string().max(2000), seat: seatSchema.optional(), role: identifierSchema.optional(), team: z.string().optional(), expected: z.number().optional(), actual: z.number().optional() });
 export const scriptSchema = z.strictObject({
@@ -20,6 +25,7 @@ export const scriptSchema = z.strictObject({
   minPlayers: seatSchema, maxPlayers: seatSchema,
 });
 export const setupSchema = z.strictObject({
+  deliveryDelay: deliveryDelaySchema,
   times: gameTimesSchema.optional(),
   script: scriptSchema.nullable(), seatCount: seatSchema,
   readiness: z.strictObject({ scriptSelected: z.boolean(), seatCountInRange: z.boolean(), allSeatsOccupied: z.boolean(), allSeatsPreset: z.boolean(), assignmentValid: z.boolean(), canStart: z.boolean() }),

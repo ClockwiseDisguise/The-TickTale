@@ -1,6 +1,8 @@
 export type { AnswerContract } from './contract.js';
 export { renderAnswerContract } from './contract.js';
-export type { PromptScriptRole, StorytellerPromptContext } from './context.js';
+export type { PromptScriptRole, StorytellerPromptContext, StorytellerContextSnapshot } from './context.js';
+export { buildStorytellerContext } from './context.js';
+export type { PromptHistory, PromptHistoryEntry } from './history.js';
 export type { StorytellerResponseFailureReason } from './envelope.js';
 export { parseAnswerEnvelope, parseStorytellerResponse, StorytellerResponseError } from './envelope.js';
 export type { ProjectedStorytellerInput } from './projection.js';

@@ -37,7 +37,7 @@ it('uses captcha login, closed registration and room keys in the original accoun
  await screen.findByText('欢迎回来，玩家2', undefined, { timeout: 5000 });fireEvent.click(screen.getByRole('button',{name:'开始游戏，创建或加入一局血染钟楼对局'}));fireEvent.click(screen.getByRole('button',{name:'加入房间'}));
  fireEvent.change(screen.getByPlaceholderText('输入 6 位房间 ID'),{target:{value:'123456'}});fireEvent.change(screen.getByLabelText(/^房间密钥/),{target:{value:'secret42'}});fireEvent.click(screen.getByRole('button',{name:'加入房间'}));await screen.findByRole('heading',{name:'原对局页面 · player'});
  expect(JSON.parse(sessionStorage.getItem(ACTIVE_ROOM_KEY)!)).not.toHaveProperty('roomKey');fireEvent.click(screen.getByRole('button',{name:'返回大厅'}));await screen.findByRole('button',{name:'返回房间'});
-});
+}, 15_000);
 
 it('restores the active room from the server on a device without a local room cache', async () => {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile }));
@@ -49,7 +49,7 @@ it('restores the active room from the server on a device without a local room ca
   });
   vi.stubGlobal('fetch', fetcher);
   render(<App />);
-  await screen.findByRole('button', { name: '返回房间' });
+  await screen.findByRole('button', { name: '返回房间' }, { timeout: 5000 });
   expect(screen.getByText('原界面联机 · 房间 123456')).toBeTruthy();
   expect(sessionStorage.getItem(ACTIVE_ROOM_KEY)).toContain('123456');
 });

@@ -85,6 +85,21 @@ it('lets the host hand storyteller authority to a member, AI, and take it back d
   adapter.dispose?.();
 });
 
+it('persists delivery delay through the public command and retains it outside private preparation', async () => {
+  const adapter = start();
+  const data = live();
+  data.game = null;
+  data.room.status = 'lobby';
+  transport.receive(data);
+  await adapter.dispatch({ type: 'deliveryDelay', minSeconds: 10, maxSeconds: 30 });
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.setDeliveryDelay',
+    payload: { roomId: room.id, minSeconds: 10, maxSeconds: 30 } });
+  transport.receive({ ...data, setup: { ...data.setup, deliveryDelay: { minSeconds: 10, maxSeconds: 30 } } });
+  expect(adapter.getSnapshot().deliveryDelay).toEqual({ minSeconds: 10, maxSeconds: 30 });
+  expect(() => adapter.dispatch({ type: 'deliveryDelay', minSeconds: 30, maxSeconds: 10 })).toThrow('随机延迟');
+  adapter.dispose?.();
+});
+
 it('retries a failed AI host with one dedicated request while keeping its owner a player', async () => {
   const adapter = start();
   const data = live([], true);

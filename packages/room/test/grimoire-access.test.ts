@@ -4,7 +4,7 @@ import { createGameSession } from '../src/game-session.js';
 import { spy } from '../../characters/src/minions/spy.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
 const owner = 'p1' as AccountId;
-async function setup(options: { impaired?: boolean; automated?: boolean; seatFields?: boolean } = {}) {
+async function setup(options: { impaired?: boolean; automated?: boolean; seatFields?: boolean; delayed?: boolean } = {}) {
  let now=1000; let approvals=0;
  const registry = createTestRegistry(); registry.register(spy);
  registry.register({id:'drunk',team:'outsider',hooks:{}});
@@ -13,11 +13,11 @@ async function setup(options: { impaired?: boolean; automated?: boolean; seatFie
    await spy.hooks.onFirstNight!(ctx);
  } } });
  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'spy-game' as GameId, registry, random: createTestRandom(), members: [{ accountId: owner, seat: 1 }],
-   now:()=>now, decideStoryteller: options.automated ? async () => { approvals++; return {confirmed:true}; } : undefined });
+   deliveryDelay: options.delayed ? {minSeconds:10,maxSeconds:10} : undefined, now:()=>now, decideStoryteller: options.automated ? async () => { approvals++; return {confirmed:true}; } : undefined });
  await game.start({ gameId: 'spy-game' as GameId, script: { roles: ['spy','washerwoman','librarian','investigator','imp','drunk'], minPlayers: 5, maxPlayers: 5 }, seats: ['spy','washerwoman','librarian','investigator','imp'].map((role,i)=>({seat:i+1,role})), options: { spectatorVisibility:'public' } });
  if(options.seatFields){game.state.players[1]!.role='drunk';game.state.players[1]!.alive=false;game.state.players[1]!.votes=0;game.rememberIdentity(2,{role:'monk',alignment:'good'});}
  const night = game.dispatch({type:'enterNight'},{kind:'storyteller'}); void night.catch(()=>{});
- return { game, night, advance:()=>{now+=100000;}, approvals:()=>approvals };
+ return { game, night, advance:()=>{now+=100000;game.tick();}, approvals:()=>approvals };
 }
 describe('temporary Spy authorization',()=>{
  it.each([false,true])('preserves Drunk disguise and consumed death vote in the live/prepared display (prepared=%s)',async impaired=>{
@@ -193,4 +193,20 @@ it.each([false, true])('delivers only recipient lifecycle facts during an unfini
   expect(JSON.stringify(revealed)).not.toContain('"players"');
   expect(JSON.stringify(revealed)).not.toContain('perceivedRole');
  } finally {game.close();}
+});
+
+it.each([false,true])('publishes a confirmed Spy authorization through the shared queue (automated=%s)', async automated => {
+ const {game,night,advance}=await setup({automated,delayed:true});
+ try {
+  await expect.poll(()=>game.pending.length).toBe(1);
+  if(automated) game.setStorytellerMode('automated');
+  else game.answer(game.pending[0]!.id,{confirmed:true},true);
+  await expect.poll(()=>game.snapshot({kind:'storyteller'}).decisions.length).toBe(0);
+  expect(game.snapshot({kind:'player',seat:1},owner).grimoire?.id).toBeUndefined();
+  advance();
+  await expect.poll(()=>game.snapshot({kind:'player',seat:1},owner).grimoire?.state).toBe('ready');
+  const grant=game.snapshot({kind:'player',seat:1},owner).grimoire!;
+  game.grimoireOperation('finish',grant.id!,{kind:'player',seat:1},owner);
+  await night;
+ }finally{game.close();await night.catch(()=>{});}
 });

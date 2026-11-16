@@ -12,6 +12,7 @@ export interface StorytellerPrompt {
 
 export const MAX_REPAIR_PREVIOUS_CHARS = 4000;
 export const MAX_REPAIR_ERROR_CHARS = 500;
+export const MAX_STORYTELLER_PROMPT_CHARS = 64_000;
 
 const TRUNCATION_MARKER = '\n…（中段已截断）\n';
 
@@ -44,13 +45,55 @@ function renderQuestionBlock(question: StorytellerQuestion, context?: Storytelle
   const projected = projectQuestion(question, context);
   const contract = renderAnswerContract(question);
   const sections: string[] = [];
-  if (projected.context !== undefined) {
-    sections.push(`【游戏上下文】\n${JSON.stringify(projected.context, null, 2)}`);
-  }
   sections.push(`【当前决策】\n${JSON.stringify(projected.question, null, 2)}`);
   sections.push(`【回答契约】\n${contract.instructions}\n示例信封：\n${contract.example}`);
   sections.push('【输出】\n只输出一个 JSON 对象，且顶层只有 "answer" 字段。不要输出 Markdown、代码围栏、解释或思考过程。');
+  // Reserve the same room in ordinary requests so a repair retains identical evidence.
+  const repairReserve = MAX_REPAIR_PREVIOUS_CHARS + MAX_REPAIR_ERROR_CHARS
+    + contract.instructions.length + contract.example.length + 1000;
+  const budget = MAX_STORYTELLER_PROMPT_CHARS - STORYTELLER_SYSTEM_PROMPT.length
+    - repairReserve - sections.join('\n\n').length - 20;
+  if (budget < 0) throw new Error('当前题目与回答契约超出提示词预算');
+  if (projected.context !== undefined) {
+    sections.unshift(`【游戏上下文】\n${fitContext(projected.context, budget)}`);
+  }
   return sections.join('\n\n');
+}
+
+function fitContext(context: Record<string, unknown>, budget: number): string {
+  const history = context.history as {entries: unknown[]; days: unknown[]; coverage: {includedEvents: number; omittedEvents: number; truncated: boolean}} | undefined;
+  const statements = context.publicStatements as {entries: unknown[]; coverage: {included: number; omitted: number}} | undefined;
+  const evidenceCoverage = context.evidenceCoverage as Record<string, {included: number; omitted: number}> | undefined;
+  const optional = [
+    {key: 'publicFacts', entries: context.publicFacts as unknown[] | undefined},
+    {key: 'publicStatements', entries: statements?.entries},
+    {key: 'history.days', entries: history?.days},
+    {key: 'history.entries', entries: history?.entries},
+    {key: 'pastOutcomes', entries: context.pastOutcomes as unknown[] | undefined},
+  ];
+  const omitted: Record<string, number> = {};
+  let text = JSON.stringify(context, null, 2);
+  for (const section of optional) {
+    while (text.length > budget && section.entries?.length) {
+      section.entries.shift();
+      omitted[section.key] = (omitted[section.key] ?? 0) + 1;
+      if (section.key === 'history.entries' && history) {
+        history.coverage.includedEvents -= 1;
+        history.coverage.omittedEvents += 1;
+        history.coverage.truncated = true;
+      }
+      if (section.key === 'publicStatements' && statements) {
+        statements.coverage.included -= 1;
+        statements.coverage.omitted += 1;
+      }
+      const coverage = evidenceCoverage?.[section.key];
+      if (coverage) { coverage.included -= 1; coverage.omitted += 1; }
+      context.omittedForPrompt = omitted;
+      text = JSON.stringify(context, null, 2);
+    }
+  }
+  if (text.length > budget) throw new Error('当前局面和必要主持状态超出提示词预算');
+  return text;
 }
 
 /** 构建一次普通裁决请求；后续 provider 直接把这些消息发给模型即可。 */

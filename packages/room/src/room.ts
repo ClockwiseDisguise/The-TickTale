@@ -1,5 +1,6 @@
 import type { AccountId, RoleId, RoomId, SetupComposition, SetupIssue } from '@ticktale/core';
 import type { GameTimes } from './timing.js';
+import type { DeliveryDelay } from './delivery-clock.js';
 
 export type SpectatorVisibility = 'public' | 'storyteller';
 export type RoomState = 'lobby' | 'playing' | 'finished' | 'closed';
@@ -74,6 +75,7 @@ export interface RoomStartReadiness {
 
 /** 所有成员可见的准备快照：剧本是公开信息，角色预设与待办选择不在其中。 */
 export interface RoomSetupView {
+  readonly deliveryDelay: DeliveryDelay;
   readonly times: GameTimes;
   readonly script: RoomScript | null;
   readonly seatCount: number;
@@ -109,6 +111,7 @@ export interface RoomMember extends RoomActor {
  * 开局后座位、剧本与预设一起冻结，房间只再迁移到 `finished`。
  */
 export interface Room {
+  deliveryDelay: DeliveryDelay;
   times?: GameTimes;
   readonly id: RoomId;
   readonly title: string;
@@ -171,6 +174,7 @@ export function cloneRoom(room: Room): Room {
     storyteller: { ...room.storyteller },
     ...(room.seatIds ? { seatIds: [...room.seatIds] } : {}),
     ...(room.times ? { times: { ...room.times } } : {}),
+    deliveryDelay: { ...room.deliveryDelay },
     script: room.script ? { ...room.script, roles: [...room.script.roles] } : null,
     rolePresets: room.rolePresets.map((preset) => ({
       ...preset,

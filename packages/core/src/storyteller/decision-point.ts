@@ -2,7 +2,7 @@ import type { Alignment } from '../domain/alignment.js';
 import type { Role, RoleId } from '../domain/role.js';
 import type { JsonValue } from '../domain/json.js';
 export type { JsonValue } from '../domain/json.js';
-import type { RegistrationOption } from '../registration/registration-context.js';
+import type { RegistrationOption, RegistrationQuery } from '../registration/registration-context.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 
 export interface QuestionSchema<TResult> { // 自定义问题的答案校验器：只要有 parse(value) 返回 TResult 就行（Zod 也符合）
@@ -17,6 +17,8 @@ export interface PlayerCountRange {
 
 /** 展示来源，不参与决策授权；宿主从上下文身份填入。 */
 export interface QuestionSource {
+  /** Original ability read; actorSeat/roleId still describe the responding plugin. */
+  readonly registrationQuery?: RegistrationQuery;
   readonly actorSeat?: number;
   readonly roleId?: RoleId;
 }

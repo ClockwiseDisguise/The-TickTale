@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
-import { PROTOCOL_VERSION, type AccountProfileDto, type RoomViewDto } from '@ticktale/protocol';
+import { PROTOCOL_VERSION, clientRequestSchema, type AccountProfileDto, type RoomViewDto } from '@ticktale/protocol';
 import { createApplication } from '../src/application/create-application.js';
 import { createAccountServices } from '../src/composition/services.js';
 
@@ -13,9 +13,21 @@ it('creates five empty seats without choosing a script or allowing distribution'
     const snapshot = await runtime.application.snapshot(host, room.id);
     expect(snapshot.room.seatCount).toBe(5);
     expect(snapshot.setup.script).toBeNull();
+    expect(snapshot.setup.deliveryDelay).toEqual({ minSeconds: 0, maxSeconds: 0 });
     expect(snapshot.setup.readiness).toMatchObject({ scriptSelected: false, canStart: false });
     expect(snapshot.room.storyteller).toEqual({ kind: 'pending' });
     expect(snapshot.configuration).toBeUndefined();
+    const request = (type: string, payload: unknown, actor = host) => runtime.application.request(actor,
+      clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type, payload }));
+    await request('room.chooseStoryteller', { roomId: room.id, kind: 'human' });
+    await request('room.setDeliveryDelay', { roomId: room.id, minSeconds: 10, maxSeconds: 30 });
+    const saved = await runtime.application.snapshot(host, room.id);
+    expect(saved.setup.deliveryDelay).toEqual({ minSeconds: 10, maxSeconds: 30 });
+    expect(saved.configuration?.deliveryDelay).toEqual({ minSeconds: 10, maxSeconds: 30 });
+    await expect(request('room.setDeliveryDelay', { roomId: room.id, minSeconds: 0, maxSeconds: 0 },
+      { ...host, id: 'outsider' })).rejects.toMatchObject({ code: 'not-member' });
+    await request('room.setDeliveryDelay', { roomId: room.id, minSeconds: 0, maxSeconds: 0 });
+    expect((await runtime.application.snapshot(host, room.id)).setup.deliveryDelay).toEqual({ minSeconds: 0, maxSeconds: 0 });
     await expect(runtime.application.request(host, { version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type: 'game.start', payload: { roomId: room.id } })).rejects.toBeTruthy();
   } finally { runtime.dispose(); }
 });

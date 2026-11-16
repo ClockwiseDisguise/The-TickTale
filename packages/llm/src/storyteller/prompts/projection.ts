@@ -9,10 +9,11 @@ import type {
   PlayerRef,
   QuestionForm,
   RegistrationOption,
+  RegistrationQuery,
   Role,
   StorytellerQuestion,
 } from '@ticktale/core';
-import type { PromptScriptRole, StorytellerPromptContext } from './context.js';
+import { projectPromptContext, type StorytellerPromptContext } from './context.js';
 
 type RecognitionForm = Extract<QuestionForm, { type: 'recognition' }>;
 
@@ -133,9 +134,37 @@ function projectForm(form: QuestionForm): Record<string, unknown> {
 }
 
 function projectSource(question: StorytellerQuestion): Record<string, unknown> {
+  const purpose = question.registrationQuery?.purpose;
   return {
     ...(question.roleId === undefined ? {} : { roleId: question.roleId }),
     ...(question.actorSeat === undefined ? {} : { actorSeat: question.actorSeat }),
+    ...(question.registrationQuery === undefined ? {} : {registrationQuery: projectRegistrationQuery(question.registrationQuery)}),
+    ...(purpose === undefined ? {} : {registrationConsequence: REGISTRATION_CONSEQUENCES[purpose]}),
+  };
+}
+
+const REGISTRATION_CONSEQUENCES: Record<NonNullable<RegistrationQuery['purpose']>, string> = {
+  demonAmongTwo: '占卜师读取两名目标中是否有登记为恶魔者，结合干扰项形成本次信息。',
+  slayerShot: '猎手对目标的公开射击，恶魔登记可能影响命中结算；具体效果由引擎结合能力状态决定。',
+  firstNightInformation: '影响首夜角色信息的候选、配对或最终告知。',
+  evilPairCount: '影响邪恶相邻配对数量的参考信息。',
+  evilNeighborCount: '影响查询者存活邻座中的邪恶数量参考信息。',
+  nominationTrigger: '可能影响提名触发条件和后续公开结算。',
+  executedRole: '影响向查验者告知的被处决者身份。',
+  selectedRole: '影响向查验者告知的所选目标身份。',
+};
+
+function projectRegistrationQuery(query: RegistrationQuery): Record<string, unknown> {
+  return {
+    askerSeat: query.askerSeat,
+    targetSeat: query.targetSeat,
+    reading: query.reading,
+    ...(query.abilityRole === undefined ? {} : {abilityRole: query.abilityRole}),
+    ...(query.abilityInstanceId === undefined ? {} : {abilityInstanceId: query.abilityInstanceId}),
+    ...(query.abilityMode === undefined ? {} : {abilityMode: query.abilityMode}),
+    ...(query.actionId === undefined ? {} : {actionId: query.actionId}),
+    ...(query.actionKey === undefined ? {} : {actionKey: query.actionKey}),
+    ...(query.purpose === undefined ? {} : {purpose: query.purpose}),
   };
 }
 
@@ -178,32 +207,12 @@ function projectQuestionBody(question: StorytellerQuestion): Record<string, unkn
   }
 }
 
-function projectScriptRole(role: PromptScriptRole): Record<string, unknown> {
-  return {
-    id: role.id,
-    ...(role.name === undefined ? {} : { name: role.name }),
-    ...(role.team === undefined ? {} : { team: role.team }),
-  };
-}
-
-function projectContext(context?: StorytellerPromptContext): Record<string, unknown> | undefined {
-  if (!context) return undefined;
-  const data: Record<string, unknown> = {};
-  if (context.phase !== undefined) data.phase = context.phase;
-  if (context.night !== undefined) data.night = context.night;
-  if (context.day !== undefined) data.day = context.day;
-  if (context.players !== undefined) data.players = context.players.map(projectGrimoireSeat);
-  if (context.scriptRoles !== undefined) data.scriptRoles = context.scriptRoles.map(projectScriptRole);
-  if (context.publicFacts !== undefined) data.publicFacts = [...context.publicFacts];
-  return Object.keys(data).length === 0 ? undefined : data;
-}
-
 /** 只投影题目和上下文的可序列化字段；schema、函数和未知字段不会进入提示词。 */
 export function projectQuestion(
   question: StorytellerQuestion,
   context?: StorytellerPromptContext,
 ): ProjectedStorytellerInput {
-  const projectedContext = projectContext(context);
+  const projectedContext = projectPromptContext(context);
   return {
     ...(projectedContext === undefined ? {} : { context: projectedContext }),
     question: projectQuestionBody(question),

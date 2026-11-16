@@ -17,6 +17,7 @@ import {
 import type { StorytellerPromptContext } from './prompts/context.js';
 import { parseStorytellerResponse, StorytellerResponseError } from './prompts/envelope.js';
 import { buildStorytellerPrompt, buildStorytellerRepairPrompt } from './prompts/prompt.js';
+import { resolveFixedStorytellerAnswer } from './fixed-answer.js';
 
 export interface LlmStorytellerOptions {
   /** 每次裁决重新读取，账号改完 key/模型后无需重开对局。 */
@@ -28,18 +29,30 @@ export interface LlmStorytellerOptions {
   /** 默认 0.7；说书人裁决需要一定变化，可按模型表现调整。 */
   readonly temperature?: number;
   /** 可选的对局上下文；传函数时每次裁决重新求值，便于跟随阶段变化。 */
-  readonly context?: StorytellerPromptContext | (() => StorytellerPromptContext | undefined);
+  readonly context?: StorytellerPromptContext | ((question: StorytellerQuestion) => StorytellerPromptContext | undefined);
   /** 供应商扩展字段；省略时不发送，避免端点拒绝未知参数。 */
   readonly thinking?: ChatThinkingMode;
   readonly signal?: AbortSignalLike;
   /** 测试或宿主可注入受出站策略约束的实现。 */
   readonly fetch?: ChatFetch;
   readonly now?: () => number;
+  /** Sanitized per-decision counters. Observer failures never affect adjudication. */
+  readonly onCall?: (metrics: LlmStorytellerCallMetrics) => void;
 }
 
 export const DEFAULT_LLM_TOTAL_BUDGET_MS = 30_000;
 
 export type LlmStorytellerFailure = 'cancelled' | 'timeout' | 'no-credentials' | 'unavailable' | 'failed';
+
+export interface LlmStorytellerCallMetrics {
+  readonly route: 'model' | 'fixed';
+  readonly questionType: StorytellerQuestion['type'];
+  readonly outcome: 'success' | LlmStorytellerFailure;
+  readonly attempts: number;
+  readonly requests: number;
+  readonly durationMs: number;
+  readonly inputChars: number;
+}
 
 export class LlmStorytellerError extends Error {
   readonly reason: LlmStorytellerFailure;
@@ -91,8 +104,31 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
   async function decide(question: StorytellerQuestion): Promise<unknown> {
     let attempts = 0;
     let requests = 0;
+    let inputChars = 0;
+    const started = now();
+    let outcome: LlmStorytellerCallMetrics['outcome'] = 'success';
+    let route: LlmStorytellerCallMetrics['route'] = 'model';
+    try {
     const cancelled = () => new LlmStorytellerError('cancelled', 'AI 裁决已取消', attempts, requests);
     if (options.signal?.aborted) throw cancelled();
+
+    const fixed = resolveFixedStorytellerAnswer(question);
+    if (fixed) {
+      route = 'fixed';
+      return fixed.answer;
+    }
+
+    let context: StorytellerPromptContext | undefined;
+    let prompt: ReturnType<typeof buildStorytellerPrompt>;
+    try {
+      const liveContext = typeof options.context === 'function' ? options.context(question) : options.context;
+      context = liveContext === undefined ? undefined : freezeContext(structuredClone(liveContext));
+      prompt = buildStorytellerPrompt(question, context);
+    } catch (error) {
+      throw new LlmStorytellerError(
+        'failed', `AI 裁决问题准备失败：${describe(error)}`, attempts, requests, error,
+      );
+    }
 
     let credentials: readonly LlmModelCredential[];
     try {
@@ -114,16 +150,6 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
     }
     if (options.signal?.aborted) throw cancelled();
 
-    let context: StorytellerPromptContext | undefined;
-    let prompt: ReturnType<typeof buildStorytellerPrompt>;
-    try {
-      context = typeof options.context === 'function' ? options.context() : options.context;
-      prompt = buildStorytellerPrompt(question, context);
-    } catch (error) {
-      throw new LlmStorytellerError(
-        'failed', `AI 裁决问题准备失败：${describe(error)}`, attempts, requests, error,
-      );
-    }
     const deadline = now() + totalBudgetMs;
     let lastError = '模型未返回结果';
 
@@ -137,6 +163,7 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
       let text: string;
       try {
         requests += 1;
+        inputChars += prompt.messages.reduce((sum, message) => sum + message.content.length, 0);
         text = await requestChatCompletion({
           baseUrl: credential.baseUrl,
           apiKey: credential.apiKey,
@@ -166,14 +193,13 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
       if (repairRemaining <= 0) break;
       try {
         requests += 1;
+        const repairPrompt = buildStorytellerRepairPrompt(question, { previous: text, error: lastError }, context);
+        inputChars += repairPrompt.messages.reduce((sum, message) => sum + message.content.length, 0);
         const repaired = await requestChatCompletion({
           baseUrl: credential.baseUrl,
           apiKey: credential.apiKey,
           model: credential.model,
-          messages: buildStorytellerRepairPrompt(question, {
-            previous: text,
-            error: lastError,
-          }, context).messages,
+          messages: repairPrompt.messages,
           maxTokens,
           temperature: options.temperature,
           ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
@@ -192,9 +218,26 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
       throw new LlmStorytellerError('timeout', 'AI 裁决超时', attempts, requests);
     }
     throw new LlmStorytellerError('failed', `AI 裁决失败：${lastError}`, attempts, requests);
+    } catch (error) {
+      outcome = error instanceof LlmStorytellerError ? error.reason : 'failed';
+      throw error;
+    } finally {
+      try {
+        options.onCall?.({ route, questionType: question.type, outcome, attempts, requests,
+          durationMs: Math.max(0, now() - started), inputChars });
+      } catch { /* Telemetry must not alter a validated answer or mask the original failure. */ }
+    }
   }
 
   return { decide: decide as StorytellerDecider['decide'] };
+}
+
+function freezeContext<T>(value: T): T {
+  if (value !== null && typeof value === 'object') {
+    Object.values(value).forEach(freezeContext);
+    Object.freeze(value);
+  }
+  return value;
 }
 
 function assertPositive(name: string, value: number): void {

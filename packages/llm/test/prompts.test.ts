@@ -24,6 +24,44 @@ import {
 
 const answerSchema = { parse: (value: unknown) => value };
 
+it('explains the queried consequence without changing the allowed registration choices', () => {
+  const base = {type: 'registerPlayer' as const, prompt: '登记', player: {seat: 3, alive: true}, allowed: [{role: 'imp'}]};
+  const query = {askerSeat: 2, targetSeat: 3, reading: 'role' as const};
+  const divination = projectQuestion({...base, registrationQuery: {...query, purpose: 'demonAmongTwo'}});
+  const shot = projectQuestion({...base, registrationQuery: {...query, purpose: 'slayerShot'}});
+  expect(divination.question.registrationConsequence).toContain('两名目标');
+  expect(shot.question.registrationConsequence).toContain('射击');
+  expect(shot.question.allowed).toEqual([{role: 'imp'}]);
+});
+
+it('bounds the full normal and repair prompt while keeping the question contract intact', () => {
+  const question: StorytellerQuestion = {type: 'chooseAlignment', prompt: '保持当前题'};
+  const context = { publicFacts: Array.from({length: 300}, (_, i) => `${i} ${'很长的公开记录'.repeat(200)}`) };
+  const prompt = buildStorytellerPrompt(question, context);
+  expect(prompt.messages.reduce((sum, message) => sum + message.content.length, 0)).toBeLessThanOrEqual(64_000);
+  expect(prompt.messages[1]!.content).toContain('保持当前题');
+  expect(prompt.messages[1]!.content).toContain('good');
+  expect(prompt.messages[1]!.content).toContain('omitted');
+  const repair = buildStorytellerRepairPrompt(question, {previous: 'x'.repeat(9000), error: 'x'.repeat(9000)}, context);
+  expect(repair.messages.reduce((sum, message) => sum + message.content.length, 0)).toBeLessThanOrEqual(64_000);
+  expect(repair.messages[1]!.content).toBe(prompt.messages[1]!.content);
+});
+
+it('projects registration source on the main question and role follow-up with a field whitelist', () => {
+  const query = {askerSeat: 2, abilityRole: 'fortuneteller', abilityInstanceId: 'seat2:ft', abilityMode: 'simulated' as const,
+    actionId: 'game:a1', actionKey: 'divination', purpose: 'demonAmongTwo' as const, targetSeat: 3, reading: 'role' as const};
+  for (const question of [
+    {type: 'registerPlayer', prompt: '登记', player: {seat: 3, alive: true}, allowed: [{role: 'imp'}]},
+    {type: 'chooseRole', prompt: '角色追问', candidates: [{id: 'imp', name: '小恶魔', team: 'demon'}]},
+  ] as const) {
+    const projected = projectQuestion({...question, actorSeat: 3, roleId: 'recluse', registrationQuery: {
+      ...query, secretUnknown: 'must be stripped',
+    }} as unknown as StorytellerQuestion);
+    expect(projected.question).toMatchObject({actorSeat: 3, roleId: 'recluse', registrationQuery: query});
+    expect(projected.question.registrationQuery).toEqual(query);
+  }
+});
+
 function freeform(
   form?: QuestionForm,
   reference?: FreeformQuestion<unknown>['reference'],

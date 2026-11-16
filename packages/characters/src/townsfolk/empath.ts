@@ -35,7 +35,7 @@ async function learnEvilNeighborCount(ctx: NightContext): Promise<void> {
   return ctx.action.run('information', async () => {
     let count = 0;
     for (const neighbor of livingNeighbors(ctx.players, ctx.self.seat)) {
-      const seen = await ctx.registration.identity(neighbor, 'alignment');
+      const seen = await ctx.registration.identity(neighbor, 'alignment', 'evilNeighborCount');
       if (seen.alignment === 'evil')
         count += 1;
     }
