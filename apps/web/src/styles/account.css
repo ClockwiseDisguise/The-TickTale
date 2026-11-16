@@ -69,7 +69,8 @@
 .center-heading p { color: var(--muted); }
 .identity-card { border: 1px solid #59505b; border-radius: 10px; background: #1d2637; transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
 .identity-card--storyteller { background: #272431; border-color: #71515e; }
-.identity-card:hover { border-color: var(--gold); box-shadow: 0 12px 30px #060b1866; }
+.identity-card:hover:where(:not(:disabled)) { border-color: var(--gold); box-shadow: 0 12px 30px #060b1866; }
+.identity-card:disabled { opacity: .6; cursor: not-allowed; }
 .identity-card__art { color:var(--gold); }
 .identity-card--player .identity-card__art { color:var(--muted); }
 .identity-orbit { border: 1px solid #9d827744; border-radius: 50%; }
@@ -84,10 +85,12 @@
 .room-entry-copy > p { color: var(--muted); }
 .room-entry-emblem { color: #8a796459; }
 .entry-steps { list-style: none; color:var(--muted); }
-.entry-steps > li > :first-child { border: 1px solid #546074; border-radius: 50%; }
+.entry-steps__marker { border: 1px solid #546074; border-radius: 50%; }
 .entry-steps > .is-complete { color:var(--muted); }
 .entry-steps > .is-current { color: var(--gold-bright); }
-.entry-steps > .is-current > :first-child { border-color: var(--gold); }
+.entry-steps > .is-current > .entry-steps__marker { border-color: var(--gold); }
+.storyteller-choice-note { color: var(--subtle); }
+.storyteller-choice-error { color: var(--danger); }
 .room-entry-form__header { border-bottom: 1px solid var(--line); }
 .room-entry-form__header > svg { color: var(--gold); }
 .room-entry-form__header h2 { font-family: var(--font-display); font-weight: 500; }
