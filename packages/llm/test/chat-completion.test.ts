@@ -87,6 +87,32 @@ describe('OpenAI-compatible chat completion client', () => {
     expect(JSON.parse(calls[0]!.init.body)).not.toHaveProperty('thinking');
   });
 
+  it.each(['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-pro'])('receives a final answer from official %s without spending the short output budget on reasoning', async model => {
+    await expect(requestChatCompletion({
+      baseUrl: 'https://api.deepseek.com/v1/chat/completions', apiKey: 'test-key', model, messages: [],
+      fetch: async (_url, init) => {
+        const body = JSON.parse(init.body);
+        const nonThinking = body.thinking?.type === 'disabled';
+        return { ok: true, status: 200, json: async () => ({ choices: [{ finish_reason: nonThinking ? 'stop' : 'length',
+          message: { content: nonThinking ? '{"answer":true}' : '', reasoning_content: nonThinking ? undefined : 'reasoning consumed the token budget' } }] }) };
+      },
+    })).resolves.toBe('{"answer":true}');
+  });
+
+  it('keeps explicit thinking choices and omits vendor defaults on other endpoints', async () => {
+    for (const input of [
+      { baseUrl: 'https://api.deepseek.com/chat/completions', thinking: 'enabled' as const },
+      { baseUrl: 'https://example.test/chat/completions' },
+      { baseUrl: 'https://api.deepseek.com.example.test/chat/completions' },
+    ]) {
+      const { fetch, calls } = recorder(content('{"answer":true}'));
+      await requestChatCompletion({ ...input, model: 'deepseek-flash', apiKey: 'test-key', messages: [], fetch });
+      const body = JSON.parse(calls[0]!.init.body);
+      if (input.thinking) expect(body.thinking).toEqual({ type: 'enabled' });
+      else expect(body).not.toHaveProperty('thinking');
+    }
+  });
+
   it('reports HTTP failures without exposing the upstream body', async () => {
     const { fetch } = recorder({
       ok: false,

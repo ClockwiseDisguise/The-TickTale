@@ -96,6 +96,14 @@ const runtime = globalThis as unknown as TimerApi & {
  */
 export async function requestChatCompletion(request: ChatCompletionRequest): Promise<string> {
   const url = completionsUrl(request.baseUrl);
+  // Official DeepSeek V4 models default to reasoning, which can consume the
+  // whole short JSON answer budget before producing any final content.
+  // Keep unknown endpoints free of vendor extensions and honor explicit choices.
+  const thinking = request.thinking ?? (
+    /^https:\/\/api\.deepseek\.com(?::443)?(?:\/|$)/i.test(url)
+      && ['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-pro'].includes(request.model.trim())
+      ? 'disabled' : undefined
+  );
   const maxTokens = request.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS;
   if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) {
     throw new ChatCompletionError('invalid-request', 'maxTokens 必须是正整数');
@@ -139,7 +147,7 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
           messages: request.messages,
           max_tokens: maxTokens,
           temperature,
-          ...(request.thinking === undefined ? {} : { thinking: { type: request.thinking } }),
+          ...(thinking === undefined ? {} : { thinking: { type: thinking } }),
           stream: false,
           response_format: { type: 'json_object' },
         }),

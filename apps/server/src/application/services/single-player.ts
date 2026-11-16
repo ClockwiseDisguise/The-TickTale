@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Application, OperationFailure } from '@ticktale/communication';
 import {
-  PROTOCOL_VERSION, clientRequestSchema, simulationOperationSchema,
+  PROTOCOL_VERSION, clientRequestSchema, simulationCreateSchema, simulationOperationSchema,
   type AccountProfileDto, type ApiErrorCode, type ClientRequest, type SimulationOperation,
-  type SimulationResponse, type SimulationState, type SnapshotDto,
+  type SimulationMode, type SimulationResponse, type SimulationState, type SnapshotDto,
 } from '@ticktale/protocol';
 
 export interface SinglePlayerRuntime {
@@ -18,6 +18,7 @@ export class SinglePlayerError extends Error {
 }
 interface Simulation {
   id: string;
+  mode: SimulationMode;
   hostId: string;
   roomId: string;
   roomKey: string;
@@ -32,12 +33,13 @@ interface Simulation {
 }
 interface OwnerSlot {
   tail: Promise<void>;
-  simulation?: Simulation;
+  simulations: Map<SimulationMode, Simulation>;
 }
 
 const blockedRequests = new Set<ClientRequest['type']>([
   'room.create', 'room.list', 'room.mine', 'room.join', 'room.leave', 'room.close',
   'room.kick', 'room.ban', 'room.unban', 'room.transferHost', 'room.transferStoryteller',
+  'room.chooseStoryteller',
 ]);
 
 export function createSinglePlayerService(options: {
@@ -59,7 +61,7 @@ export function createSinglePlayerService(options: {
     if (disposed) return Promise.reject(new SinglePlayerError(503, 'invalid-game'));
     let slot = owners.get(owner.id);
     if (!slot) {
-      slot = { tail: Promise.resolve() };
+      slot = { tail: Promise.resolve(), simulations: new Map() };
       owners.set(owner.id, slot);
     }
     const current = slot;
@@ -129,7 +131,13 @@ export function createSinglePlayerService(options: {
     const view = actorId === sim.hostId ? hostView : await read(sim, actorId);
     const memberAt = (seat: number) => hostView.room.members.find(member => member.seat === seat);
     const label = (id: string, text: string) => `${actor(sim, id).displayName} · ${text}`.slice(0, 200);
-    const tasks: SimulationState['tasks'] = (hostView.game?.decisions ?? []).map(decision => {
+    // An AI room's manager has no storyteller privileges. Collect user-controlled
+    // interactions through each player's authorized projection instead.
+    const interactionViews = sim.mode === 'ai-storyteller' && hostView.game
+      ? await Promise.all(hostView.room.members.filter(member => member.seat !== null).map(member => read(sim, member.accountId)))
+      : [hostView];
+    const decisions = [...new Map(interactionViews.flatMap(view => view.game?.decisions ?? []).map(decision => [decision.id, decision])).values()];
+    const tasks: SimulationState['tasks'] = decisions.map(decision => {
       const ownerId = decision.ownerSeat === undefined || decision.delegated ? sim.hostId
         : memberAt(decision.ownerSeat)?.accountId ?? sim.hostId;
       return {
@@ -155,7 +163,7 @@ export function createSinglePlayerService(options: {
       label: label(voter.accountId, '确认本次投票选择'),
       panel: 'vote',
     });
-    const grimoire = hostView.game?.grimoire;
+    const grimoire = interactionViews.map(view => view.game?.grimoire).find(grimoire => grimoire?.id);
     const grimoireOwner = grimoire?.id ? memberAt(grimoire.actorSeat) : undefined;
     if (grimoire?.id && grimoireOwner) tasks.push({
       id: `grimoire-${grimoire.id}`,
@@ -164,7 +172,7 @@ export function createSinglePlayerService(options: {
       panel: 'role',
     });
     return {
-      id: sim.id, hostId: sim.hostId, clockNow: clock(sim),
+      id: sim.id, mode: sim.mode, hostId: sim.hostId, clockNow: clock(sim),
       actors: view.room.members.map(member => ({
         id: member.accountId, name: member.displayName, seat: member.seat,
         storyteller: view.room.storyteller.kind === 'human' && member.accountId === view.room.storyteller.accountId,
@@ -194,10 +202,10 @@ export function createSinglePlayerService(options: {
       sim.seenSeats.add(seatId);
     }
   }
-  async function initialize(): Promise<Simulation> {
+  async function initialize(owner: AccountProfileDto, mode: SimulationMode): Promise<Simulation> {
     const startedAt = options.now?.() ?? Date.now();
     const sim: Simulation = {
-      id: randomUUID(), hostId: '', roomId: '', roomKey: randomUUID().slice(0, 16), clockNow: startedAt, startedAt,
+      id: randomUUID(), mode, hostId: '', roomId: '', roomKey: randomUUID().slice(0, 16), clockNow: startedAt, startedAt,
       profiles: new Map(), seenSeats: new Set(), reusable: new Set(), runtime: undefined!, unsubscribeFailure: () => undefined,
     };
     sim.runtime = options.createRuntime(() => clock(sim));
@@ -206,11 +214,14 @@ export function createSinglePlayerService(options: {
       sim.unsubscribeFailure = sim.runtime.application.subscribeFailures(failure => {
         if (!disposed && failure.roomId === sim.roomId && sim.profiles.has(failure.actorId)) sim.failure = failure;
       });
-      const host = profile(sim, '说书人');
+      // Bind AI hosting to the authenticated account's saved credentials. This
+      // member manages the isolated room and cannot read storyteller truth.
+      const host = mode === 'ai-storyteller' ? { ...owner, displayName: '房主管理' } : profile(sim, '说书人');
+      sim.profiles.set(host.id, host);
       sim.hostId = host.id;
-      const room = await send(sim, host, 'room.create', { title: '单人模拟', roomKey: sim.roomKey, seatCount: 5, memberLimit: 64 }) as SnapshotDto['room'];
+      const room = await send(sim, host, 'room.create', { title: mode === 'ai-storyteller' ? 'AI说书 · 单人模拟' : '单人模拟', roomKey: sim.roomKey, seatCount: 5, memberLimit: 64 }) as SnapshotDto['room'];
       sim.roomId = room.id;
-      await send(sim, host, 'room.chooseStoryteller', { roomId: room.id, kind: 'human' });
+      await send(sim, host, 'room.chooseStoryteller', { roomId: room.id, kind: mode === 'ai-storyteller' ? 'ai' : 'human' });
       await fillNewSeats(sim);
       return sim;
     } catch (error) {
@@ -219,29 +230,36 @@ export function createSinglePlayerService(options: {
     }
   }
   return {
-    mine(owner: AccountProfileDto): Promise<SimulationResponse> {
-      return queue(owner, async slot => ({ state: slot.simulation ? await snapshot(slot.simulation) : null }));
-    },
-    create(owner: AccountProfileDto): Promise<SimulationResponse> {
+    mine(owner: AccountProfileDto, mode: SimulationMode = 'manual'): Promise<SimulationResponse> {
       return queue(owner, async slot => {
-        slot.simulation ??= await initialize();
-        return { state: await snapshot(slot.simulation) };
+        const sim = slot.simulations.get(mode);
+        return { state: sim ? await snapshot(sim) : null };
+      });
+    },
+    create(owner: AccountProfileDto, input: { mode?: SimulationMode } = {}): Promise<SimulationResponse> {
+      return queue(owner, async slot => {
+        const parsed = simulationCreateSchema.safeParse(input);
+        if (!parsed.success) throw new SinglePlayerError(400, 'invalid-request');
+        const mode = parsed.data.mode;
+        const sim = slot.simulations.get(mode) ?? await initialize(owner, mode);
+        slot.simulations.set(mode, sim);
+        return { state: await snapshot(sim) };
       });
     },
     operate(owner: AccountProfileDto, id: string, input: SimulationOperation): Promise<SimulationResponse> { return queue(owner, async slot => {
-      const sim = slot.simulation;
+      const sim = [...slot.simulations.values()].find(sim => sim.id === id);
       if (!sim || sim.id !== id) {
-        const foreign = [...owners.entries()].some(([ownerId, entry]) => ownerId !== owner.id && entry.simulation?.id === id);
+        const foreign = [...owners.entries()].some(([ownerId, entry]) => ownerId !== owner.id && [...entry.simulations.values()].some(sim => sim.id === id));
         throw new SinglePlayerError(foreign ? 403 : 404, foreign ? 'forbidden' : 'room-not-found');
       }
       const parsed = simulationOperationSchema.safeParse(input);
       if (!parsed.success) throw new SinglePlayerError(400, 'invalid-request');
       const operation = parsed.data;
       if (operation.type === 'restart') {
-        slot.simulation = undefined;
+        const replacement = await initialize(owner, sim.mode);
+        slot.simulations.set(sim.mode, replacement);
         destroy(sim);
-        slot.simulation = await initialize();
-        return { state: await snapshot(slot.simulation) };
+        return { state: await snapshot(replacement) };
       }
       if (operation.type === 'snapshot') return { state: await snapshot(sim, operation.actorId) };
       if (operation.type === 'advance') {

@@ -11,13 +11,13 @@ let reads: string[];
 const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
 beforeEach(() => {
   sessionStorage.clear(); history.replaceState({}, '', '#single-player');
-  state = { id: 'simulation-one', hostId: 'host', clockNow: 1_000, actors: [{ id: 'host', name: '说书人', seat: null, storyteller: true }, ...Array.from({ length: 7 }, (_, i) => ({ id: `p${i + 1}`, name: `玩家${i + 1}`, seat: i + 1, storyteller: false }))], snapshot: networkSnapshot(), tasks: [{ id: 'p1:vote', actorId: 'p1', label: '玩家1 待投票', panel: 'vote' }] };
+  state = { id: 'simulation-one', mode: 'manual', hostId: 'host', clockNow: 1_000, actors: [{ id: 'host', name: '说书人', seat: null, storyteller: true }, ...Array.from({ length: 7 }, (_, i) => ({ id: `p${i + 1}`, name: `玩家${i + 1}`, seat: i + 1, storyteller: false }))], snapshot: networkSnapshot(), tasks: [{ id: 'p1:vote', actorId: 'p1', label: '玩家1 待投票', panel: 'vote' }] };
   operations = []; reads = [];
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     reads.push(input);
     if (input === '/api/auth/me') return json({ ...profile, id: 'real-owner', displayName: '真实账号', avatar: null });
     if (input === '/api/friends/pending-count') return json({ requests: 0, invitations: 0 });
-    if (input === '/api/single-player') return json({ state });
+    if (input === '/api/single-player' || input === '/api/single-player?mode=ai-storyteller') return json({ state });
     const operation = JSON.parse(String(init!.body)) as SimulationOperation;
     operations.push(operation);
     if (operation.type === 'advance') state = { ...state, clockNow: state.clockNow + operation.seconds * 1_000 };
@@ -30,6 +30,33 @@ beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it('opens AI mode with room management and player switching, without a human storyteller entry', async () => {
+  state = { ...state, mode: 'ai-storyteller', actors: state.actors.map(actor => actor.id === 'host' ? { ...actor, name: '房主管理', storyteller: false } : actor),
+    snapshot: { ...state.snapshot, configuration: undefined, room: { ...state.snapshot.room, storyteller: { kind: 'ai' } } } };
+  render(<SinglePlayerPage mode="ai-storyteller" onLeave={() => {}} />);
+  await screen.findByRole('heading', { name: 'AI说书' });
+  expect(reads).toContain('/api/single-player?mode=ai-storyteller');
+  expect(screen.getByRole('button', { name: /切换到房主管理/ })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /切换到说书人/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: '收回说书人，由我主持' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /切换到玩家1/ }));
+  await waitFor(() => expect(operations).toContainEqual({ type: 'snapshot', actorId: 'p1' }));
+  expect(location.hash).toBe('#single-player/ai-storyteller/simulation-one');
+});
+
+it('offers account settings when AI mode has no configured model', async () => {
+  const original = globalThis.fetch;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input === '/api/single-player?mode=ai-storyteller') return json({ state: null });
+    if (input === '/api/single-player' && init?.method === 'POST') return new Response(JSON.stringify({ error: { code: 'ai-model-unavailable', message: '请先配置 AI 模型' } }), { status: 400 });
+    return original(input, init);
+  });
+  render(<SinglePlayerPage mode="ai-storyteller" onLeave={() => {}} />);
+  expect(await screen.findByRole('alert')).toHaveProperty('textContent', '请先配置 AI 模型');
+  fireEvent.click(screen.getByRole('button', { name: '配置 AI 模型' }));
+  expect(location.hash).toBe('#settings');
+});
 
 it('opens mobile controls and closes them after changing identity while preserving room drafts', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));

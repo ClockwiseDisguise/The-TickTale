@@ -1,4 +1,4 @@
-import { accountProfileSchema, simulationCreateSchema, simulationOperationSchema, simulationResponseSchema } from '@ticktale/protocol';
+import { accountProfileSchema, simulationCreateSchema, simulationModeSchema, simulationOperationSchema, simulationResponseSchema } from '@ticktale/protocol';
 import { authenticate, parseBody, pathIdentifier, sendJson } from '../context.js';
 import type { RouteRequest, SessionAuthDeps } from '../context.js';
 import { readJsonBody } from '../body.js';
@@ -10,17 +10,18 @@ interface RouteDeps extends SessionAuthDeps {
   readonly bodyLimitBytes: number;
 }
 
-export async function handleSinglePlayerRoutes({ req, res, path }: RouteRequest, deps: RouteDeps): Promise<boolean> {
+export async function handleSinglePlayerRoutes({ req, res, path, url }: RouteRequest, deps: RouteDeps): Promise<boolean> {
   if (path !== '/api/single-player' && !path.startsWith('/api/single-player/')) return false;
   if (!deps.singlePlayer) throw new HttpError(404, 'room-not-found', 'simulation is unavailable');
   const owner = accountProfileSchema.parse(await authenticate(req, deps));
   let response;
   try {
     if (path === '/api/single-player' && req.method === 'GET') {
-      response = await deps.singlePlayer.mine(owner);
+      const mode = parseBody(simulationModeSchema, url.searchParams.get('mode') ?? 'manual');
+      response = await deps.singlePlayer.mine(owner, mode);
     } else if (path === '/api/single-player' && req.method === 'POST') {
-      parseBody(simulationCreateSchema, await readJsonBody(req, deps.bodyLimitBytes));
-      response = await deps.singlePlayer.create(owner);
+      const input = parseBody(simulationCreateSchema, await readJsonBody(req, deps.bodyLimitBytes));
+      response = await deps.singlePlayer.create(owner, input);
     } else if (req.method === 'POST' && /^\/api\/single-player\/[^/]+$/.test(path)) {
       const id = pathIdentifier(path.slice('/api/single-player/'.length));
       const operation = parseBody(simulationOperationSchema, await readJsonBody(req, deps.bodyLimitBytes));

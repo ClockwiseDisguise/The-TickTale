@@ -6,9 +6,12 @@ import { identifierSchema } from '../schemas/common.js';
 export const simulationActorSchema = z.strictObject({
   id: identifierSchema, name: z.string().min(1).max(24), seat: z.number().int().min(1).max(20).nullable(), storyteller: z.boolean(),
 });
-export const simulationCreateSchema = z.strictObject({});
+export const simulationModeSchema = z.enum(['manual', 'ai-storyteller']);
+export type SimulationMode = z.infer<typeof simulationModeSchema>;
+export const simulationCreateSchema = z.strictObject({ mode: simulationModeSchema.default('manual') });
 export const simulationStateSchema = z.strictObject({
   id: identifierSchema,
+  mode: simulationModeSchema.default('manual'),
   hostId: identifierSchema,
   actors: z.array(simulationActorSchema).max(64),
   snapshot: snapshotSchema,

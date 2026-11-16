@@ -3,7 +3,7 @@ import type { SimulationOperation, SimulationResponse, SimulationState, Snapshot
 import { SimulationSession } from '../../src/features/single-player/session';
 
 function state(id = 'simulation-one', viewer = 'host', clockNow = 1_000): SimulationState {
-  return { id, hostId: 'host', clockNow, actors: [{ id: 'host', name: '说书人', seat: null, storyteller: true }, { id: 'player', name: '玩家', seat: 1, storyteller: false }], tasks: [], snapshot: { serverTime: clockNow, room: { id: '123456' }, game: { self: { role: viewer } } } as SnapshotDto };
+  return { id, mode: 'manual', hostId: 'host', clockNow, actors: [{ id: 'host', name: '说书人', seat: null, storyteller: true }, { id: 'player', name: '玩家', seat: 1, storyteller: false }], tasks: [], snapshot: { serverTime: clockNow, room: { id: '123456' }, game: { self: { role: viewer } } } as SnapshotDto };
 }
 function deferred() { let resolve!: (value: SimulationResponse) => void; const promise = new Promise<SimulationResponse>(done => { resolve = done; }); return { promise, resolve }; }
 
