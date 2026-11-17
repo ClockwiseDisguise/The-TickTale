@@ -9,6 +9,7 @@ export const soloGameOperationSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('snapshot'), afterChat }),
   z.strictObject({ type: z.literal('request'), request: clientRequestSchema, afterChat }),
   z.strictObject({ type: z.literal('restart') }),
+  z.strictObject({ type: z.literal('typing'), channel: z.literal('public') }),
 ]);
 export const soloGameStateSchema = z.strictObject({
   id: identifierSchema,

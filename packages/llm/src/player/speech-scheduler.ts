@@ -40,6 +40,7 @@ export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOption
   const publicCooldown = new Map<string, number>();
   const directCooldown = new Map<string, number>();
   let publicReadyAt = 0;
+  let typingQuietUntil = 0;
   let sequence = 0;
   let disposed = false;
 
@@ -119,6 +120,7 @@ export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOption
       seen.set(eventKey, id);
       return id;
     },
+    noteHumanTyping() { if (!disposed) typingQuietUntil = now() + 5000; },
     noteHumanMessage(message) {
       if (disposed) return;
       const sender = text(message.senderId, 200);
@@ -145,6 +147,7 @@ export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOption
         at = integer(now(), 0);
         if (at >= job.expiresAt) { remove(job, true); continue; }
         if (!state || phaseKey(state) !== job.phaseKey) { remove(job, true); continue; }
+        if (job.opportunity.kind === 'public' && job.trigger !== 'defense' && at < typingQuietUntil) continue;
         if (job.revision !== undefined && job.revision !== state.revision) {
           reset(job, true);
           job.notBefore = Math.max(job.notBefore, at + sample(timing.delaysMs[job.trigger]));

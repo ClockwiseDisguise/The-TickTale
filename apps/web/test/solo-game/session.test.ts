@@ -113,3 +113,36 @@ describe('solo game transport', () => {
     expect(events).toEqual([]);
   });
 });
+
+it('throttles typing without blocking refresh or consuming response chat cursors', async () => {
+  let now = 0; const operations: SoloGameOperation[] = [];
+  const pending = deferred();
+  const session = new SoloGameSession(state(), async (_id, operation) => {
+    operations.push(operation);
+    return operation.type === 'typing' ? pending.promise : { state: state() };
+  }, () => now);
+  session.notePublicTyping(); session.notePublicTyping();
+  now = 2999; session.notePublicTyping();
+  await session.refresh();
+  expect(operations).toEqual([{ type: 'typing', channel: 'public' }, { type: 'snapshot', afterChat: 0 }]);
+  now = 3000; session.notePublicTyping();
+  expect(operations.filter(op => op.type === 'typing')).toHaveLength(2);
+  pending.resolve({ state: state('solo-one', 99, [message(99)]) });
+  await Promise.resolve();
+  expect(session.getSnapshot().state.chatCursor).toBe(0);
+  session.dispose(); now = 6000; session.notePublicTyping();
+  expect(operations.filter(op => op.type === 'typing')).toHaveLength(2);
+});
+it('silently tolerates typing failures and resets throttling on restart', async () => {
+  const operations: SoloGameOperation[] = [];
+  const session = new SoloGameSession(state(), async (_id, operation) => {
+    operations.push(operation);
+    if (operation.type === 'typing') throw new Error('typing lost');
+    return { state: state('solo-two') };
+  }, () => 0);
+  session.notePublicTyping(); await Promise.resolve();
+  expect(session.getSnapshot().error).toBe('');
+  await session.restart(); session.notePublicTyping(); await Promise.resolve();
+  expect(operations.filter(op => op.type === 'typing')).toHaveLength(2);
+  expect(session.getSnapshot().error).toBe('');
+});

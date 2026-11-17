@@ -45,8 +45,8 @@ export type PlayerSpeechOpportunity = OpportunityBase & (
 );
 export type PlayerSpeechIntent =
   | { readonly kind: 'silent' }
-  | { readonly kind: 'public'; readonly body: string }
-  | { readonly kind: 'direct'; readonly peerId: string; readonly body: string };
+  | { readonly kind: 'public'; readonly body: string; readonly followUps?: readonly string[] }
+  | { readonly kind: 'direct'; readonly peerId: string; readonly body: string; readonly followUps?: readonly string[] };
 
 interface QuestionBase { readonly id: string; readonly prompt: string }
 interface OptionalChoice { readonly allowSkip?: boolean }

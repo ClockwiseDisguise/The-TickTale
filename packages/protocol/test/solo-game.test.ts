@@ -9,3 +9,8 @@ it('accepts a fixed-player request and rejects simulation impersonation and manu
   expect(soloGameOperationSchema.safeParse({ type: 'snapshot', actorId: 'another-seat' }).success).toBe(false);
   expect(soloGameOperationSchema.safeParse({ type: 'advance', seconds: 60 }).success).toBe(false);
 });
+
+it('accepts only public typing without draft data', () => {
+ expect(soloGameOperationSchema.safeParse({type: 'typing', channel: 'public'}).success).toBe(true);
+ for (const extra of [{body:'draft'}, {draft:'secret'}, {actorId:'other'}, {channel:'direct'}]) expect(soloGameOperationSchema.safeParse({type:'typing', channel:'public', ...extra}).success).toBe(false);
+});

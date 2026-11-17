@@ -23,6 +23,16 @@ it('authenticates the independent solo route, keeps the fixed identity and leave
     const { state } = await created.json() as { state: { id: string; playerId: string; snapshot: { room: { members: { accountId: string; seat: number | null }[] } } } };
     expect(state.playerId).toBe(owner.id);
     expect(state.snapshot.room.members.find(member => member.accountId === owner.id)?.seat).toBe(1);
+    const typingPayload = JSON.stringify({ type: 'typing', channel: 'public' });
+    const typing = await fetch(`${origin}/api/solo-games/${state.id}`, { method: 'POST', headers, body: typingPayload });
+    expect(typing.status).toBe(200);
+    expect(await typing.json()).toEqual({ state: null, result: { accepted: true } });
+    expect((await fetch(`${origin}/api/solo-games/${state.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: typingPayload })).status).toBe(401);
+    const foreignLogin = await fetch(`${origin}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'player1', password: PASSWORD, ...captchaInput(server) }) });
+    const foreignCookie = foreignLogin.headers.get('set-cookie')!.split(';')[0]!;
+    expect((await fetch(`${origin}/api/solo-games/${state.id}`, { method: 'POST', headers: { ...headers, Cookie: foreignCookie }, body: typingPayload })).status).toBe(403);
+    expect((await fetch(`${origin}/api/solo-games/${state.id}`, { method: 'POST', headers, body: JSON.stringify({ type: 'typing', channel: 'public', body: 'draft' }) })).status).toBe(400);
     const bad = await fetch(`${origin}/api/solo-games/${state.id}`, { method: 'POST', headers, body: JSON.stringify({ type: 'snapshot', actorId: 'bot' }) });
     expect(bad.status).toBe(400);
     expect((await fetch(`${origin}/api/solo-games/${state.id}`, { method: 'POST', headers: { ...headers, Origin: 'https://evil.example' }, body: '{"type":"snapshot"}' })).status).toBe(403);

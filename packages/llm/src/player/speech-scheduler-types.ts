@@ -49,6 +49,7 @@ export interface PlayerSpeechSchedulerOptions {
 }
 export interface PlayerSpeechScheduler {
   schedule(request: PlayerSpeechRequest): string;
+  noteHumanTyping(): void;
   noteHumanMessage(message: { readonly senderId: string; readonly recipientId?: string }): void;
   /** Starts eligible generation and returns ready intents once. Cooldowns start at release. */
   tick(): readonly ScheduledPlayerSpeech[];

@@ -24,6 +24,7 @@ export function createSoloGameUsage(soloId: string, report?: (summary: SoloGameU
   const controller = new AbortController();
   const buckets = new Map<string, UsageBucket>();
   const speech = { opportunities: 0, silent: 0, expired: 0, delivered: 0 };
+  let deliveredGroups = 0;
   let pending = 0;
   let reason: SoloGameUsageSummary['reason'] | undefined;
   let emitted = false;
@@ -44,7 +45,7 @@ export function createSoloGameUsage(soloId: string, report?: (summary: SoloGameU
       unknownUsageRequests: totals.requests - totals.receipts, pendingRequests: pending,
       coverage: totals.requests ? totals.receipts / totals.requests : 1,
       buckets: [...buckets.values()].map(bucket => ({ ...bucket })), speech: { ...speech },
-      deliveredGroups: speech.delivered, deliveredBubbles: speech.delivered };
+      deliveredGroups, deliveredBubbles: speech.delivered };
     try { report?.(summary); } catch { /* Diagnostics cannot interrupt game shutdown. */ }
   }
   const onRequest: ModelRequestObserver = info => {
@@ -73,7 +74,11 @@ export function createSoloGameUsage(soloId: string, report?: (summary: SoloGameU
   return {
     onRequest,
     signal: controller.signal,
-    noteSpeech(event: keyof typeof speech) { if (!emitted) speech[event]++; },
+    noteSpeech(event: keyof typeof speech | 'delivered-group') {
+      if (emitted) return;
+      if (event === 'delivered-group') deliveredGroups++;
+      else speech[event]++;
+    },
     finish(value: SoloGameUsageSummary['reason']) {
       if (reason) return;
       reason = value;

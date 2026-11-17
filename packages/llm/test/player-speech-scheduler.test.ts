@@ -258,3 +258,15 @@ describe('player speech scheduling', () => {
     expect(failures).toEqual([{ id: expect.any(String), playerId: 'p2', reason: 'invalid-result' }]);
   });
 });
+it('holds ordinary drafts for typing without resetting, while defense proceeds', async () => {
+  const f = fixture({ delaysMs: { opening: [0, 0], defense: [0, 0] }, publicGapMs: [0, 0] });
+  f.schedule(); f.scheduler.tick(); f.calls[0]!.resolve(publicIntent); await settle();
+  f.scheduler.noteHumanTyping();
+  f.schedule('p3', 'defense', 'defense'); f.scheduler.tick();
+  expect(f.calls.map(call => call.playerId)).toEqual(['p2', 'p3']);
+  f.calls[1]!.resolve(publicIntent); await settle();
+  expect(f.scheduler.tick().map(row => row.result.playerId)).toEqual(['p3']);
+  f.setTime(4999); expect(f.scheduler.tick()).toEqual([]);
+  f.setTime(5000); expect(f.scheduler.tick().map(row => row.result.playerId)).toEqual(['p2']);
+  expect(f.calls).toHaveLength(2); expect(f.discarded).toEqual([]);
+});

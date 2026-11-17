@@ -16,7 +16,7 @@ export interface RoomAiPlayersOptions {
   readonly random?: () => number;
   readonly timing?: PlayerSpeechTiming;
   readonly onFailure?: (message: string) => void;
-  readonly onSpeech?: (event: 'opportunities' | 'silent' | 'expired' | 'delivered') => void;
+  readonly onSpeech?: (event: 'opportunities' | 'silent' | 'expired' | 'delivered' | 'delivered-group') => void;
 }
 interface Plan {
   readonly key: string;
@@ -65,11 +65,64 @@ const publicWindow = (game: GameDto) => game.phase === 'day' && ['chat', 'nomina
 const acknowledgement = /^(?:[嗯哦噢哈]+|好[的吧]?|行|收到了?|明白了?|谢谢|ok)?[\p{P}\p{S}\s]*$/iu;
 
 /** A host-owned controller that learns and acts exclusively through each seat's player API. */
-export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Promise<void>; dispose(): void } {
+export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Promise<void>; noteHumanTyping(): void; dispose(): void } {
   const now = options.now ?? Date.now;
   const random = options.random ?? Math.random;
   const seats = new Map<string, Seat>(options.players.map(profile => [profile.id, { profile, revision: 0, offset: 0, entries: [], chat: new Map(), grimoire: new Map(), completed: new Set(), spoken: new Set(), incoming: [], lastPublicTurn: 0 }]));
   let publicTurn: PublicTurn | undefined;
+  interface DeliveryGroup {
+    initialRevision: string;
+    id: string;
+    seat: Seat;
+    phase: string;
+    nomination: string;
+    expiresAt: number;
+    peerId?: string;
+    trigger: PlayerSpeechTrigger;
+    bodies: readonly string[];
+    nextIndex: number;
+    nextAt: number;
+    replyDepth: number;
+  }
+  const groups = new Map<string, DeliveryGroup>();
+  const metadata = new Map<string, { opportunityId: string; playerId: string; expiresAt: number; phase: string; nomination: string; replyDepth: number }>();
+  let pendingQuestion: { seat: Seat; sourceId: string; phase: string; nomination: string; expiresAt: number } | undefined;
+  let typingQuietUntil = 0;
+  const nominationKey = (game: GameDto) => JSON.stringify([game.pendingNomination, game.voting?.id, game.nominations.length]);
+  function cancelGroup(group: DeliveryGroup, discarded = true) {
+    if (!groups.delete(group.id)) return;
+    if (discarded) noteSpeech('expired');
+    if (publicTurn?.jobId === group.id) { publicTurn = undefined; deferAmbient(); }
+  }
+  function completeGroup(group: DeliveryGroup) {
+    cancelGroup(group, false);
+    if (group.peerId || group.replyDepth || pendingQuestion) return;
+    const target = directedQuestion(group.bodies, group.seat);
+    if (target) pendingQuestion = { seat: target, sourceId: group.id, phase: group.phase, nomination: group.nomination, expiresAt: group.expiresAt };
+  }
+  function directedQuestion(bodies: readonly string[], sender: Seat): Seat | undefined {
+    const body = bodies.join(' ');
+    if (!/[？?]|(?:吗|么|呢)[。！!]?$/u.test(body) || /[\r\n]/u.test(body)) return;
+    const snapshot = sender.snapshot;
+    if (!running(snapshot)) return;
+    const mentions = (text: string) => snapshot.room.members.filter(member => {
+      const seatPattern = new RegExp(`(^|[^0-9])${member.seat}\\s*号(?![0-9])`, 'u');
+      const escaped = member.displayName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const namePattern = new RegExp(`(^|[\\s，,。！？!?：:、@])${escaped}(?=$|[\\s，,。！？!?：:、])`, 'u');
+      return seatPattern.test(text) || namePattern.test(text);
+    });
+    const mentioned = mentions(body);
+    if (mentioned.length !== 1) return;
+    const questionSentences = bodies.flatMap(bubble => bubble.split(/(?<=[。！？!?；;])/u)).filter(sentence => /[？?]|(?:吗|么|呢)[。！!]?$/u.test(sentence));
+    const member = mentioned[0]!;
+    const escapedName = member.displayName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const address = `(?:${member.seat}\\s*号|${escapedName})`;
+    const vocative = new RegExp(`^\\s*@?${address}(?=\\s*[,，:：、]|\\s*(?:你|呢|吗|么|[？?]))`, 'u');
+    const explicitMention = new RegExp(`@${address}(?=$|[\\s，,。！？!?：:、])`, 'u');
+    if (!questionSentences.some(sentence => vocative.test(sentence) || explicitMention.test(sentence))) return;
+    const target = seats.get(mentioned[0]!.accountId);
+    return target !== sender && target && running(target.snapshot) && publicWindow(target.snapshot.game) ? target : undefined;
+  }
   let turnNumber = 0;
   let ambientDay: number | undefined;
   let ambientAttempts = 0;
@@ -80,7 +133,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
   let gameId: string | undefined;
   const queuedChat: ChatEvent[] = [];
   function report(message: string) { try { options.onFailure?.(message); } catch { /* Observers cannot stop a room. */ } }
-  function noteSpeech(event: 'opportunities' | 'silent' | 'expired' | 'delivered') { try { options.onSpeech?.(event); } catch { /* Metrics cannot alter play. */ } }
+  function noteSpeech(event: 'opportunities' | 'silent' | 'expired' | 'delivered' | 'delivered-group') { try { options.onSpeech?.(event); } catch { /* Metrics cannot alter play. */ } }
   async function send(seat: Seat, type: ClientRequest['type'], payload: Record<string, unknown>) {
     if (disposed) return;
     return options.application.request(seat.profile, clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', requestId: randomUUID(), type, payload: { roomId: options.roomId, ...payload } }));
@@ -88,6 +141,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
   function abort(seat: Seat) { const job = seat.job; seat.job = undefined; job?.controller.abort(); }
   function resetGame(id: string) {
     scheduler?.dispose(); gameId = id;
+    groups.clear(); metadata.clear(); pendingQuestion = undefined; typingQuietUntil = 0;
     publicTurn = undefined; turnNumber = 0; ambientDay = undefined;
     for (const seat of seats.values()) {
       abort(seat); seat.epoch = undefined; seat.offset = 0; seat.entries = [];
@@ -113,6 +167,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
         return result;
       } },
       getState: id => seats.get(id)?.state, onDiscard: () => noteSpeech('expired'), onFailure: failure => {
+        metadata.delete(failure.id);
         if (publicTurn?.jobId === failure.id) publicTurn = undefined;
         report(`AI 发言未完成 (${failure.reason})`);
       } });
@@ -182,6 +237,9 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     if (!readyRecipients.length) return event;
     const sender = event.entry.sender.accountId, recipient = event.entry.recipient?.accountId;
     const human = !seats.has(sender);
+    if (human && event.channel === 'public') pendingQuestion = undefined;
+    if (pendingQuestion?.seat.profile.id === sender && event.channel === 'public') pendingQuestion = undefined;
+    for (const group of groups.values()) if (group.seat.profile.id !== sender && (event.channel === 'public' ? !group.peerId : group.peerId === sender && group.seat.profile.id === recipient)) cancelGroup(group);
     if (human) scheduler?.noteHumanMessage({ senderId: sender, ...(recipient ? { recipientId: recipient } : {}) });
     for (const recipientId of readyRecipients) {
       const seat = seats.get(recipientId);
@@ -358,17 +416,18 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     await send(seat, 'grimoire.finish', { grantId: grant.id });
   }
   function deferAmbient() { nextAmbientAt = now() + 25_000 + Math.floor(random() * 20_001); }
-  function schedule(seat: Seat, id: string, trigger: PlayerSpeechTrigger, opportunity: PlayerSpeechOpportunity) {
+  function schedule(seat: Seat, id: string, trigger: PlayerSpeechTrigger, opportunity: PlayerSpeechOpportunity, replyDepth = 0) {
     if (!scheduler || !seat.state || seat.spoken.has(id) || !running(seat.snapshot)) return;
     const game = seat.snapshot.game;
     if (opportunity.kind === 'public' && !publicWindow(game)) return;
     const expiresAt = game.phaseDeadline ?? (game.voting ? game.voting.deadline + game.voting.order.length * (seat.snapshot.setup.times?.vote ?? 5) * 1000 : now() + 20_000);
     if (expiresAt <= now()) return;
     const jobId = scheduler.schedule({ playerId: seat.profile.id, opportunity, trigger, expiresAt });
+    metadata.set(jobId, { opportunityId: id, playerId: seat.profile.id, expiresAt, phase: phaseKey(game), nomination: nominationKey(game), replyDepth });
     noteSpeech('opportunities');
     seat.spoken.add(id);
     if (opportunity.kind === 'public') {
-      if (publicTurn) scheduler.cancel(publicTurn.jobId);
+      if (publicTurn) { scheduler.cancel(publicTurn.jobId); metadata.delete(publicTurn.jobId); const old = groups.get(publicTurn.jobId); if (old) cancelGroup(old); }
       publicTurn = { jobId, opportunityId: id, seat, trigger, phase: phaseKey(game), expiresAt };
       seat.lastPublicTurn = ++turnNumber;
       deferAmbient();
@@ -409,7 +468,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     if (publicTurn) {
       const turn = publicTurn, snapshot = turn.seat.snapshot;
       if (!turn.seat.state || !running(snapshot) || phaseKey(snapshot.game) !== turn.phase || now() >= turn.expiresAt) {
-        scheduler?.cancel(turn.jobId); publicTurn = undefined;
+        scheduler?.cancel(turn.jobId); metadata.delete(turn.jobId); publicTurn = undefined;
       }
     }
     if (defense) {
@@ -430,7 +489,15 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
       }
       return;
     }
-    if (publicTurn || !available.length || now() < nextAmbientAt || ambientAttempts >= 5) return;
+    if (pendingQuestion && !publicTurn) {
+      const pending = pendingQuestion; pendingQuestion = undefined;
+      const snapshot = pending.seat.snapshot;
+      if (!running(snapshot) || phaseKey(snapshot.game) !== pending.phase || nominationKey(snapshot.game) !== pending.nomination || now() >= pending.expiresAt) return;
+      const id = `answer:${pending.sourceId}`;
+      schedule(pending.seat, id, 'mentioned', { id, kind: 'public', reason: '回应刚才公开向你提出的具体问题。' }, 1);
+      return;
+    }
+    if (now() < typingQuietUntil || publicTurn || !available.length || now() < nextAmbientAt || ambientAttempts >= 5) return;
     const seat = chooseSpeaker(available)!;
     const trigger = ambientAttempts === 0 ? 'opening' : 'proactive';
     const id = `${trigger}:${day}:${++ambientAttempts}`;
@@ -475,22 +542,45 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
         if (plan && !seat.completed.has(plan.key)) { start(seat, plan); if (plan.kind === 'nomination') nominationActive = true; }
       }
     }
+    for (const [id, meta] of metadata) if (now() >= meta.expiresAt) metadata.delete(id);
     speech();
+    const deliveries = [...groups.values()];
     for (const ready of scheduler?.tick() ?? []) {
-      if (publicTurn?.jobId === ready.id) { publicTurn = undefined; deferAmbient(); }
-      const seat = seats.get(ready.result.playerId);
-      if (!seat?.state) continue;
-      const previousPhase = seat.snapshot?.game && phaseKey(seat.snapshot.game);
+      const seat = seats.get(ready.result.playerId), meta = metadata.get(ready.id);
+      metadata.delete(ready.id);
+      if (!seat?.state || !meta) continue;
       try {
         await refresh(seat);
-        if (disposed || !running(seat.snapshot) || !seat.state || seat.state.revision !== ready.revision || phaseKey(seat.snapshot.game) !== previousPhase) { noteSpeech('expired'); continue; }
+        if (disposed || !running(seat.snapshot) || !seat.state || seat.state.revision !== ready.revision || phaseKey(seat.snapshot.game) !== meta.phase) {
+          if (publicTurn?.jobId === ready.id) publicTurn = undefined;
+          noteSpeech('expired'); continue;
+        }
         const intent = ready.result.intent;
-        await send(seat, 'chat.send', intent.kind === 'public' ? { channel: 'public', body: intent.body } : { channel: 'direct', peerAccountId: intent.peerId, body: intent.body });
-        noteSpeech('delivered');
-      } catch { report('AI 玩家发言未被当前对局接受'); }
+        const group: DeliveryGroup = { initialRevision: ready.revision, id: ready.id, seat, ...meta, trigger: ready.trigger, bodies: [intent.body, ...(intent.followUps ?? [])], nextIndex: 0, nextAt: now(), ...(intent.kind === 'direct' ? { peerId: intent.peerId } : {}) };
+        groups.set(group.id, group); deliveries.push(group);
+      } catch { if (publicTurn?.jobId === ready.id) publicTurn = undefined; report('AI 玩家发言未被当前对局接受'); }
+    }
+    for (const group of deliveries) {
+      if (groups.get(group.id) !== group) continue;
+      const seat = group.seat;
+      if (!running(seat.snapshot) || phaseKey(seat.snapshot.game) !== group.phase || nominationKey(seat.snapshot.game) !== group.nomination || now() >= Math.min(group.expiresAt, seat.snapshot.game.phaseDeadline ?? group.expiresAt)) { cancelGroup(group); continue; }
+      if (now() < group.nextAt || (!group.peerId && group.trigger !== 'defense' && now() < typingQuietUntil)) continue;
+      try {
+        await refresh(seat);
+        if (disposed || groups.get(group.id) !== group || !running(seat.snapshot) || phaseKey(seat.snapshot.game) !== group.phase || nominationKey(seat.snapshot.game) !== group.nomination || now() >= Math.min(group.expiresAt, seat.snapshot.game.phaseDeadline ?? group.expiresAt)) { cancelGroup(group); continue; }
+        if (!group.nextIndex && seat.state?.revision !== group.initialRevision) { cancelGroup(group); continue; }
+        if (!group.peerId && group.trigger !== 'defense' && now() < typingQuietUntil) continue;
+        const index = group.nextIndex++;
+        await send(seat, 'chat.send', group.peerId ? { channel: 'direct', peerAccountId: group.peerId, body: group.bodies[index]! } : { channel: 'public', body: group.bodies[index]! });
+        if (disposed) continue;
+        noteSpeech('delivered'); if (!index) noteSpeech('delivered-group');
+        group.nextAt = now() + 2000 + Math.floor(random() * 2001);
+        if (groups.get(group.id) === group && group.nextIndex >= group.bodies.length) completeGroup(group);
+      } catch { cancelGroup(group); report('AI 玩家发言未被当前对局接受'); }
     }
   }
   return {
+    noteHumanTyping() { if (!disposed) { typingQuietUntil = now() + 5000; scheduler?.noteHumanTyping(); } },
     tick() {
       if (disposed) return Promise.resolve();
       if (ticking) return ticking;
@@ -499,7 +589,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     dispose() {
       if (disposed) return;
       disposed = true; unsubscribeChat(); scheduler?.dispose();
-      queuedChat.length = 0;
+      queuedChat.length = 0; groups.clear(); metadata.clear(); pendingQuestion = undefined;
       for (const seat of seats.values()) { abort(seat); seat.state = undefined; seat.incoming.length = 0; }
     },
   };

@@ -202,6 +202,10 @@ export function createSoloGameService(options: SoloGameOptions) {
           close(game, 'restart');
           return { state: await state(replacement) };
         }
+        if (operation.type === 'typing') {
+          game.ai?.noteHumanTyping();
+          return { state: null, result: { accepted: true } };
+        }
         if (operation.type === 'snapshot') return { state: await state(game, operation.afterChat) };
         if (operation.afterChat !== undefined && operation.afterChat > game.chat.length) throw new SoloGameError(400, 'invalid-request');
         const request = operation.request;

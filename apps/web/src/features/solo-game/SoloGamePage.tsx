@@ -98,7 +98,7 @@ function SoloGameWorkspace({ session, owner, onLeave, onReconnect }: { session: 
     {(error || localError) && <div className="solo-game-error" role="alert"><span>{error || localError}</span>{needsModel
       ? <button type="button" className="text-button" onClick={() => { location.hash = 'settings'; }}>配置 AI 模型</button>
       : <button type="button" className="text-button" onClick={onReconnect}>重试连接</button>}</div>}
-    <GameRoom key={state.id} room={room} adapterFactory={adapterFactory} now={session.now} hideHeader roomManagement={false} allowSeatChanges={false} onLeave={onLeave} onProfile={() => { location.hash = 'profile'; }} />
+    <GameRoom key={state.id} room={room} adapterFactory={adapterFactory} now={session.now} onPublicTyping={session.notePublicTyping} hideHeader roomManagement={false} allowSeatChanges={false} onLeave={onLeave} onProfile={() => { location.hash = 'profile'; }} />
     {restartOpen && <Modal title="重新开始单人对局？" onClose={() => setRestartOpen(false)} footer={<>
       <button type="button" className="button button--ghost" onClick={() => setRestartOpen(false)}>取消</button>
       <button type="button" className="button button--danger" onClick={() => void restart()}>确认重新开始</button>

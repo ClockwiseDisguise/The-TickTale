@@ -19,6 +19,7 @@ export class SoloGameSession {
   private appliedTicket = 0;
   private disposed = false;
   private clockReceivedAt: number;
+  private lastPublicTypingAt = -Infinity;
 
   constructor(state: SoloGameState, private readonly execute: Execute, private readonly clientNow: () => number = Date.now) {
     this.view = { state, restarting: false, error: '', needsModel: false };
@@ -71,6 +72,16 @@ export class SoloGameSession {
       this.observers.forEach(observer => observer.chat?.(event));
     }
   }
+  /** Best-effort activity only: never apply its response projection or advance chat cursors. */
+  notePublicTyping = (): void => {
+    if (this.disposed || this.view.restarting) return;
+    const now = this.clientNow();
+    if (now - this.lastPublicTypingAt < 3_000) return;
+    this.lastPublicTypingAt = now;
+    try {
+      void this.execute(this.view.state.id, { type: 'typing', channel: 'public' }).catch(() => {});
+    } catch { /* A lost activity signal expires naturally on the server. */ }
+  };
   refresh(): Promise<void> {
     if (this.refreshPromise) return this.refreshPromise;
     const promise = this.operation({ type: 'snapshot', afterChat: this.view.state.chatCursor }).then(() => {}).finally(() => {
@@ -90,6 +101,7 @@ export class SoloGameSession {
       if (this.disposed || generation !== this.generation) return;
       if (!state) throw new Error('单人对局未能重新创建，请重试');
       this.observers.clear(); this.delivered.clear(); this.appliedTicket = 0;
+      this.lastPublicTypingAt = -Infinity;
       state.chatEvents.forEach(event => this.delivered.add(chatKey(event)));
       this.clockReceivedAt = this.clientNow();
       this.publish({ state, restarting: false });

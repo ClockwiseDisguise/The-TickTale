@@ -114,6 +114,21 @@ it('requires saved model credentials before creating the AI-hosted game', async 
   expect((await f.service.mine(owner)).state).toBeNull();
 });
 
+it('accepts owner public typing without returning or consuming chat state', async () => {
+  const f = await fixture(); const state = (await f.service.create(owner)).state!;
+  const before = (await f.service.mine(owner)).state!;
+  const response = await f.service.operate(owner, state.id, { type: 'typing', channel: 'public' });
+  expect(response).toEqual({ state: null, result: { accepted: true } });
+  const after = (await f.service.mine(owner)).state!;
+  expect(after.chatCursor).toBe(before.chatCursor);
+  expect(after.chatEvents).toEqual(before.chatEvents);
+  const foreign = { ...owner, id: 'foreign' };
+  await expect(f.service.operate(foreign, state.id, { type: 'typing', channel: 'public' })).rejects.toMatchObject({ code: 'forbidden' });
+  await expect(f.service.operate(owner, state.id, { type: 'typing', channel: 'public', body: 'private draft' } as never)).rejects.toMatchObject({ code: 'invalid-request' });
+  await f.service.operate(owner, state.id, { type: 'restart' });
+  await expect(f.service.operate(owner, state.id, { type: 'typing', channel: 'public' })).rejects.toMatchObject({ code: 'room-not-found' });
+});
+
 it('resizes only the AI roster and validates chat cursors before admitting writes', async () => {
   const f = await fixture(); let state = (await f.service.create(owner)).state!;
   state = (await f.run(state, 'room.setSeatCount', { seatCount: 7 })).state!;
@@ -165,6 +180,10 @@ it('lets the human play only their seat while model-driven bots reach natural se
       if (decision.type === 'choosePlayer') await f.run(state, 'decision.answer', { decisionId: decision.id, answer: decision.candidates.slice(0, decision.min) });
     }
     if (game.phase === 'day' && !spoke) {
+      await f.service.operate(owner, state.id, { type: 'typing', channel: 'public' });
+      for (let tick = 0; tick < 4; tick++) await f.step();
+      const duringTyping = (await f.service.mine(owner)).state!;
+      expect(duringTyping.chatEvents.filter(event => event.entry.sender.accountId !== owner.id)).toHaveLength(0);
       privatePeer = state.snapshot.room.members.find(member => member.seat === 2)!.accountId;
       await f.run(state, 'chat.send', { channel: 'public', body: '我的公开线索需要核对。' });
       await f.run(state, 'chat.send', { channel: 'direct', peerAccountId: privatePeer, body: '仅二号看见的私密线索甲' });

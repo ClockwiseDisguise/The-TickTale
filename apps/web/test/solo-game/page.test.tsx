@@ -109,3 +109,16 @@ it('polls the current game every second without creating more polling owners', a
   await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
   expect(operations.slice(before).filter(operation => operation.type === 'snapshot')).toEqual(Array.from({ length: 3 }, () => ({ type: 'snapshot', afterChat: 0 })));
 });
+
+it('wires public draft activity through the solo page without transmitting its text', async () => {
+  state.snapshot.game = { id: 'game-one', lifecycle: 'running', busy: false, phase: 'day', dayNumber: 1,
+    players: [{ seat: 1, alive: true }], actions: [], decisions: [], journalHead: 0, journalEpoch: 'game-one',
+    voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
+    self: { seat: 1, role: 'empath', alignment: 'good' } };
+  render(<SoloGamePage onLeave={() => {}} />);
+  fireEvent.click(await screen.findByRole('tab', { name: '聊天室' }));
+  fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'unpublished secret draft' } });
+  await waitFor(() => expect(operations).toContainEqual({ type: 'typing', channel: 'public' }));
+  expect(JSON.stringify(operations)).not.toContain('unpublished secret draft');
+  expect(operations.filter(op => op.type === 'typing')).toHaveLength(1);
+});

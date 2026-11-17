@@ -418,3 +418,113 @@ it('replies privately to a human at night without turning bot conversations into
   f.advance(2000); await f.pump(4);
   expect(f.submissions.filter(row => row.request.type === 'chat.send')).toHaveLength(1);
 });
+it('delivers grouped bubbles once with spacing and holds tails while the human types', async () => {
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => result(context, opportunity.id, { kind: 'public', body: '第一句', followUps: ['第二句', '第三句'] }) });
+  await f.day();
+  const bubbles = () => f.submissions.filter(row => row.request.type === 'chat.send');
+  expect(bubbles()).toHaveLength(1);
+  f.controller.noteHumanTyping(); f.advance(3000); await f.pump(3);
+  expect(bubbles()).toHaveLength(1);
+  f.advance(2000); await Promise.all([f.controller.tick(), f.controller.tick()]);
+  expect(bubbles()).toHaveLength(2);
+  f.advance(2000); await f.pump(3);
+  expect(bubbles()).toHaveLength(3);
+});
+
+it('cancels unsent group tails when the human speaks', async () => {
+  let calls = 0;
+  const contexts: PlayerContext[] = [];
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => { calls++; contexts.push(context); return result(context, opportunity.id, calls === 1 ? { kind: 'public', body: '第一句', followUps: ['旧尾句'] } : { kind: 'silent' }); } });
+  await f.day();
+  await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'public', body: '先等等' });
+  f.advance(10000); await f.pump(4);
+  expect(f.submissions.filter(row => row.request.type === 'chat.send')).toHaveLength(1);
+  expect(contexts.some(context => context.chat?.some(message => message.body === '第一句'))).toBe(true);
+  expect(contexts.every(context => context.chat?.every(message => message.body !== '旧尾句'))).toBe(true);
+});
+
+it('hands one public question to its addressee only after the final bubble and stops at one answer', async () => {
+  const calls: string[] = [];
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => {
+    calls.push(context.playerId);
+    return result(context, opportunity.id, context.playerId === 'bot2' ? { kind: 'public', body: '我有个问题', followUps: ['3 号，你昨晚知道什么？'] } : { kind: 'public', body: '2 号，你怎么看？' });
+  } });
+  await f.day(); expect(calls).toEqual(['bot2']);
+  f.advance(2000); await f.pump(); expect(calls).toEqual(['bot2']);
+  await f.pump(3); expect(calls).toEqual(['bot2', 'bot3']);
+  f.advance(5000); await f.pump(4); expect(calls).toEqual(['bot2', 'bot3']);
+});
+
+it.each(['3 号、4 号，你们知道什么？', '13 号，你知道什么？', '3 号，我先说完。', '有人相信3号吗？', '谁能解释3号的发言？'])('does not route an ambiguous or non-question AI message: %s', async body => {
+  const calls: string[] = [];
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => { calls.push(context.playerId); return result(context, opportunity.id, { kind: 'public', body }); } });
+  await f.day(); f.advance(5000); await f.pump(4);
+  expect(calls).toEqual(['bot2']);
+});
+
+it('drops old tails at a stage change', async () => {
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => result(context, opportunity.id, { kind: 'public', body: '第一句', followUps: ['旧尾句'] }) });
+  await f.day(); await f.command('nominations'); f.advance(2000); await f.pump();
+  expect(f.submissions.filter(row => row.request.type === 'chat.send')).toHaveLength(1);
+});
+it('drops the rest of a group after an uncertain send failure without retrying', async () => {
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => result(context, opportunity.id, { kind: 'public', body: '第一句', followUps: ['不得重试'] }) });
+  const original = f.application.request;
+  f.application.request = async (actor, request) => {
+    const value = await original(actor, request);
+    if (request.type === 'chat.send') throw new Error('unknown delivery result');
+    return value;
+  };
+  await f.day(); f.advance(10000); await f.pump(5);
+  expect(f.submissions.filter(row => row.request.type === 'chat.send')).toHaveLength(1);
+});
+
+it('routes a display name followed by Chinese punctuation to exactly one respondent', async () => {
+  const calls: string[] = [];
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => {
+    calls.push(context.playerId); return result(context, opportunity.id, context.playerId === 'bot2' ? { kind: 'public', body: 'bot3，你昨晚知道什么？' } : { kind: 'silent' });
+  } });
+  await f.day(); await f.pump(4); expect(calls).toEqual(['bot2', 'bot3']);
+});
+
+it('cancels remaining bubbles on disposal even when repeatedly ticked', async () => {
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => result(context, opportunity.id, { kind: 'public', body: '第一句', followUps: ['旧尾句'] }) });
+  await f.day(); f.controller.dispose(); f.advance(10000); await f.pump(4);
+  expect(f.submissions.filter(row => row.request.type === 'chat.send')).toHaveLength(1);
+});
+it('does not attach a general question to a declarative mention in a different sentence', async () => {
+  const calls: string[] = [];
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => { calls.push(context.playerId); return result(context, opportunity.id, { kind: 'public', body: '3号已经退水。', followUps: ['还有人想说话吗？'] }); } });
+  await f.day(); f.advance(2000); await f.pump(5); expect(calls).toEqual(['bot2']);
+});
+it.each(['typing', 'message'] as const)('rechecks %s arriving during the final first-bubble refresh', async kind => {
+  let generated = false, reads = 0;
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => {
+    if (generated) return result(context, opportunity.id, { kind: 'silent' });
+    generated = true; return result(context, opportunity.id, { kind: 'public', body: '旧草稿' });
+  } });
+  const snapshot = f.application.snapshot;
+  f.application.snapshot = async (actor, roomId) => {
+    const value = await snapshot(actor, roomId);
+    if (generated && actor.id === 'bot2' && ++reads === 4) {
+      if (kind === 'typing') f.controller.noteHumanTyping();
+      else await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'public', body: '新证据' });
+    }
+    return value;
+  };
+  await f.day();
+  expect(reads).toBeGreaterThanOrEqual(4);
+  expect(f.submissions.filter(row => row.request.type === 'chat.send')).toHaveLength(0);
+  if (kind === 'typing') { f.advance(5000); await f.pump(); expect(f.submissions.filter(row => row.request.type === 'chat.send')).toHaveLength(1); }
+});
+it('honors a shortened deadline without requiring a stage change', async () => {
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => result(context, opportunity.id, { kind: 'public', body: '第一句', followUps: ['过期尾句'] }) });
+  await f.day();
+  const snapshot = f.application.snapshot;
+  f.application.snapshot = async (actor, roomId) => {
+    const value = await snapshot(actor, roomId);
+    return value.game ? { ...value, game: { ...value.game, phaseDeadline: 1000001 } } : value;
+  };
+  f.advance(2000); await f.controller.tick();
+  expect(f.submissions.filter(row => row.request.type === 'chat.send')).toHaveLength(1);
+});

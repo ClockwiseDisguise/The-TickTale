@@ -4,6 +4,17 @@ import { createSoloGameUsage, type SoloGameUsageSummary } from '../src/applicati
 afterEach(() => vi.useRealTimers());
 
 describe('solo game request accounting', () => {
+  it('distinguishes one delivered generation from its two visible bubbles', () => {
+    const summaries: SoloGameUsageSummary[] = [];
+    const usage = createSoloGameUsage('group-one', summary => summaries.push(summary));
+    usage.noteSpeech('opportunities');
+    usage.noteSpeech('delivered-group');
+    usage.noteSpeech('delivered');
+    usage.noteSpeech('delivered');
+    usage.finish('finished');
+    expect(summaries[0]).toMatchObject({ requests: 0, deliveredGroups: 1, deliveredBubbles: 2,
+      speech: { opportunities: 1, delivered: 2 } });
+  });
   it('counts repair requests and missing receipts without double counting a closed game', () => {
     const summaries: unknown[] = [];
     const usage = createSoloGameUsage('solo-one', value => summaries.push(value));

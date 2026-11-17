@@ -2,6 +2,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ChatEntryDto, ChatMessagePayloadDto } from '@ticktale/protocol';
+import { GameRoom } from '../../src/features/game/GameRoom';
+import { snapshotStore } from '../fixtures/snapshots';
 import { ChatPanel } from '../../src/features/game/panels/ChatPanel';
 import { hostSnapshot, room } from '../fixtures/snapshots';
 
@@ -84,4 +86,41 @@ it('keeps a rejected direct draft out of public chat and sends the normalized te
   expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('');
   fireEvent.click(screen.getByRole('button', { name: /玩家2/ }));
   expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('  你好  ');
+});
+
+it('signals nonempty public edits including composition but never private drafts', async () => {
+  const { chat } = fixture(); const typing = vi.fn();
+  render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} onPublicTyping={typing} />);
+  let input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: 'first' } });
+  fireEvent.compositionStart(input);
+  fireEvent.change(input, { target: { value: 'composing' } });
+  fireEvent.compositionEnd(input);
+  fireEvent.change(input, { target: { value: '' } });
+  fireEvent.change(input, { target: { value: 'new' } });
+  expect(typing).toHaveBeenCalledTimes(3);
+  expect(typing.mock.calls.every(args => args.length === 0)).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /玩家2/ }));
+  input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: 'private' } });
+  expect(typing).toHaveBeenCalledTimes(3);
+  await act(async () => {});
+});
+
+it('keeps multiplayer public editing local without an optional typing callback', async () => {
+  const { chat } = fixture();
+  const store = snapshotStore(snapshot);
+  store.adapter.chat = chat;
+  const traffic: unknown[] = [];
+  vi.stubGlobal('fetch', (...args: unknown[]) => { traffic.push(args); return Promise.reject(new Error('unexpected traffic')); });
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  try {
+    render(<GameRoom room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} />);
+    fireEvent.click(screen.getByRole('tab', { name: '聊天室' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'local public draft' } });
+    await act(async () => {});
+    expect(traffic).toEqual([]);
+    expect(chat.send).not.toHaveBeenCalled();
+    expect(store.commands).toEqual([]);
+  } finally { vi.unstubAllGlobals(); }
 });

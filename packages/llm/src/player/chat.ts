@@ -19,24 +19,38 @@ export function prepareSpeech(context: PlayerContext, opportunity: PlayerSpeechO
 export function parseSpeech(answer: unknown, opportunity: PlayerSpeechOpportunity): PlayerSpeechIntent {
   const row = object(answer);
   if (row.kind === 'silent') { keys(row, ['kind']); return { kind: 'silent' }; }
-  const body = text(row.body, 600);
-  if (body !== body.trim() || body !== body.normalize('NFC') || [...body].length > 300 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(body)) {
-    throw new Error('正文必须是 1–300 个码点的单行 NFC 可见文本');
+  const body = speechText(row.body);
+  let followUps: string[] | undefined;
+  if (Object.hasOwn(row, 'followUps')) {
+    if (!Array.isArray(row.followUps) || row.followUps.length > 2) throw new Error('followUps 必须是至多两项的文本数组');
+    followUps = row.followUps.map(speechText);
   }
+  if ([body, ...(followUps ?? [])].reduce((total, bubble) => total + [...bubble].length, 0) > 300) {
+    throw new Error('整组发言不能超过 300 个码点');
+  }
+  const batch = { body, ...(followUps === undefined ? {} : { followUps }) };
   if (opportunity.kind === 'public' && row.kind === 'public') {
-    keys(row, ['kind', 'body']); return { kind: 'public', body };
+    keys(row, ['kind', 'body', 'followUps']); return { kind: 'public', ...batch };
   }
   if (opportunity.kind !== 'public' && row.kind === 'direct') {
-    keys(row, ['kind', 'peerId', 'body']);
+    keys(row, ['kind', 'peerId', 'body', 'followUps']);
     const peerId = member(row.peerId, opportunity.kind === 'reply' ? [opportunity.peerId] : opportunity.peerIds);
-    return { kind: 'direct', peerId, body };
+    return { kind: 'direct', peerId, ...batch };
   }
   throw new Error('发言频道或收件人不在本次允许范围');
 }
 
+function speechText(value: unknown): string {
+  const body = text(value, 600);
+  if (body !== body.trim() || body !== body.normalize('NFC') || [...body].length > 300 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(body)) {
+    throw new Error('每段必须是 1–300 个码点的单行 NFC 可见文本');
+  }
+  return body;
+}
+
 export function speechContract(opportunity: PlayerSpeechOpportunity) {
   const silent = { kind: 'silent' };
-  if (opportunity.kind === 'public') return { alternatives: [{ kind: 'public', body: '一条公聊' }, silent] };
-  return { alternatives: [{ kind: 'direct', peerId: opportunity.kind === 'reply' ? opportunity.peerId : opportunity.peerIds[0], body: '一条私聊' }, silent],
+  if (opportunity.kind === 'public') return { alternatives: [{ kind: 'public', body: '一条公聊', followUps: [] }, silent] };
+  return { alternatives: [{ kind: 'direct', peerId: opportunity.kind === 'reply' ? opportunity.peerId : opportunity.peerIds[0], body: '一条私聊', followUps: [] }, silent],
     peerIds: opportunity.kind === 'reply' ? [opportunity.peerId] : opportunity.peerIds };
 }

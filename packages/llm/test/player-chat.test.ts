@@ -3,6 +3,52 @@ import { createLlmPlayer } from '../src/index.js';
 import { completion, context, credentials, model } from './player-fixtures.js';
 
 describe('player chat', () => {
+  it.each([
+    { kind: 'public', body: '我先退水', followUps: ['我是圣徒。', '刚才想吃夜刀。'] },
+    { kind: 'direct', peerId: 'p1', body: '对', followUps: [] },
+    { kind: 'direct', peerId: 'p1', body: '😀'.repeat(100), followUps: ['😀'.repeat(200)] },
+  ])('keeps an entire short-message batch in one generation %#', async answer => {
+    const fake = model(answer);
+    const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch });
+    const opportunity = answer.kind === 'public'
+      ? { id: 'batch', kind: 'public' as const, reason: '辩护' }
+      : { id: 'batch', kind: 'reply' as const, peerId: 'p1', reason: '回复' };
+    expect((await player.speak(context(), opportunity)).intent).toEqual(answer);
+    expect(fake.calls).toHaveLength(1);
+  });
+
+  it.each([
+    null, '一句话', {}, [1], ['', '有效'], [' '], [' 两端空白'], ['两行\n文本'],
+    ['隐藏\u200b文字'], ['控制\u0000文字'], ['e\u0301'], ['一', '二', '三'],
+    ['😀'.repeat(300)], ['a'.repeat(301)],
+  ])('repairs an invalid follow-up batch without losing its replacement %#', async followUps => {
+    const fixed = { kind: 'public', body: '我先退水', followUps: ['我是圣徒。'] };
+    const fake = model({ kind: 'public', body: '对', followUps }, fixed);
+    const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch });
+    expect((await player.speak(context(), { id: 'repair-batch', kind: 'public', reason: '辩护' })).intent).toEqual(fixed);
+    expect(fake.calls).toHaveLength(2);
+  });
+
+  it('repairs a batch addressed to the wrong recipient', async () => {
+    const fixed = { kind: 'direct', peerId: 'p1', body: '对', followUps: ['我来核对。'] };
+    const fake = model({ ...fixed, peerId: 'p3' }, fixed);
+    const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch });
+    expect((await player.speak(context(), { id: 'recipient', kind: 'reply', peerId: 'p1', reason: '回复' })).intent).toEqual(fixed);
+    expect(fake.calls).toHaveLength(2);
+  });
+
+  it('offers an optional batch shape in the default contract in one generation', async () => {
+    let requests = 0;
+    const player = createLlmPlayer({ loadCredentials: credentials, fetch: async (_url, input) => {
+      requests++;
+      const request = JSON.parse(input.body);
+      return completion(JSON.parse(request.messages[1].content).responseExample.answer);
+    } });
+    expect((await player.speak(context(), { id: 'contract', kind: 'public', reason: '补充' })).intent)
+      .toEqual({ kind: 'public', body: '一条公聊', followUps: [] });
+    expect(requests).toBe(1);
+  });
+
   it('repairs a bare-text answer using the explicit object envelope supplied to the model', async () => {
     let requests = 0;
     const player = createLlmPlayer({ loadCredentials: credentials, fetch: async (_url, input) => {
@@ -13,7 +59,7 @@ describe('player chat', () => {
       return completion(contract.responseExample.answer);
     } });
     expect((await player.speak(context(), { id: 'format', kind: 'public', reason: '分享线索' })).intent)
-      .toEqual({ kind: 'public', body: '一条公聊' });
+      .toEqual({ kind: 'public', body: '一条公聊', followUps: [] });
     expect(requests).toBe(2);
   });
   it('returns a host-bound public message and accepts silence', async () => {
