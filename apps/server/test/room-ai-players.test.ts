@@ -260,6 +260,31 @@ it('serializes nominations and prepares legal votes for future pointer seats', a
   expect(f.submissions.filter(row => row.request.type === 'vote.set')).toHaveLength(4);
 });
 
+it.each(['before-decision', 'before-count', 'after-count'] as const)('captures a withdrawal %s against the current single-decision ballot', async timing => {
+  const seen: PlayerContext[] = [];
+  const withdrawal = '我是圣徒，刚才跳调查员是想吃夜刀';
+  const f = await fixture({ ...silent, decide: async (context, question) => {
+    if (question.kind !== 'vote' || context.seat !== 3) return silent.decide(context, question);
+    seen.push(context);
+    return result(context, question.id, { kind: 'vote', raised: !context.chat?.some(message => message.body === withdrawal), useDeadVote: false });
+  } });
+  await f.day(); await f.command('nominations'); await f.pump(5); await f.hostQuestions(); await f.pump(3);
+  const sendWithdrawal = () => f.send(f.humans[4]!, 'chat.send', { roomId: f.roomId, channel: 'public', body: withdrawal });
+  if (timing === 'before-decision') await sendWithdrawal();
+  await f.command('startVote'); await f.pump(5);
+  if (timing === 'before-count') { await sendWithdrawal(); await f.pump(3); }
+  if (timing === 'after-count') {
+    for (let step = 0; step < 3; step++) { f.advance(5001); await f.pump(2); }
+    const game = (await f.application.snapshot(f.host, f.roomId)).game!;
+    expect(game.voting!.ballots.find(ballot => ballot.seat === 3)?.counted).toBe(true);
+    await sendWithdrawal(); await f.pump(3);
+  }
+  expect(seen).toHaveLength(1);
+  expect(seen[0]!.chat?.some(message => message.body === withdrawal)).toBe(timing === 'before-decision');
+  const game = (await f.application.snapshot(f.host, f.roomId)).game!;
+  expect(game.voting!.ballots.find(ballot => ballot.seat === 3)?.raised).toBe(timing !== 'before-decision');
+});
+
 it('gives the nominee the floor while other seats are addressed during their defense', async () => {
   const calls: { playerId: string; stage?: string }[] = [];
   const f = await fixture({ ...silent, speak: (context, opportunity) => {
