@@ -47,7 +47,7 @@ export interface GameSnapshot {
   myRole?: SelfRole; myAction?: NightAction; journal: JournalEntry[];
   nomination?: Nomination; voteResults: VoteResult[]; nominated: string[]; nominators: string[]; candidateId: string | null;
   butlerVote?: { master: string | null; unlocked: boolean };
-  winner?: Faction; winnerReason?: string; resultAt?: number; eventNotice?: string;
+  winner?: Faction; winnerReason?: string; eventNotice?: string;
 }
 export interface StorytellerSnapshot extends GameSnapshot { viewer: 'storyteller'; secretSeats: SecretSeat[]; queue: NightAction[]; }
 export type RoomSnapshot = GameSnapshot | StorytellerSnapshot;

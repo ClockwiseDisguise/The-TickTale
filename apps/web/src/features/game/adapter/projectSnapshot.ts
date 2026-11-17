@@ -156,7 +156,6 @@ export function projectSnapshot({
     nominated: game?.nominations.map(item => String(item.nominee)) ?? [], nominators: game?.nominations.map(item => String(item.nominator)) ?? [],
     candidateId: game?.pendingExecution === null || game?.pendingExecution === undefined ? null : String(game.pendingExecution),
     winner: game?.verdict?.winner, winnerReason: game?.verdict ? ({ 'saint-executed': '圣徒因处决死亡，其阵营落败', 'mayor-three-alive': '镇长在三人存活且无人被处决的黄昏获胜', 'all-demons-dead': '所有恶魔均已死亡', 'two-players-left': '仅剩两名玩家存活' } as Record<string, string>)[game.verdict.reason] ?? game.verdict.reason : undefined,
-    ...(game?.lifecycle === 'ended' ? { resultAt: latest?.serverTime } : {}),
     roomMembers,
     storytellerKind: latest?.room.storyteller.kind,
     isRoomHost: latest?.room.hostId === room.profile.id,

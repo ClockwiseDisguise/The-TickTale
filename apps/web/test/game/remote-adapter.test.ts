@@ -40,6 +40,60 @@ function start(player=false) {
   return adapter;
 }
 
+function receiveResult(gameId: string, serverTime: number) {
+  const next = live();
+  next.room.status = 'finished';
+  next.serverTime = serverTime;
+  next.game = { ...next.game!, id: gameId, journalEpoch: gameId + ':truth', lifecycle: 'ended', busy: false,
+    verdict: { winner: 'good', reason: 'all-demons-dead' } };
+  act(() => transport.receive(next));
+}
+
+function openResultRoom(now?: () => number) {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+  const view = render(createElement(GameRoom, { room, now, onLeave() {}, onProfile() {} }));
+  act(() => transport.status('connected'));
+  return view;
+}
+
+it('keeps an acknowledged settlement closed across snapshots and re-entry, then announces the next game', () => {
+  const view = openResultRoom();
+  receiveResult('first-game', 1000);
+  fireEvent.click(screen.getByRole('button', { name: '查看结算' }));
+  expect(screen.getByRole('tabpanel', { name: '本局结算' })).toBeTruthy();
+  receiveResult('first-game', 2000);
+  expect(screen.queryByRole('dialog', { name: '故事落幕' })).toBeNull();
+
+  view.unmount();
+  openResultRoom();
+  receiveResult('first-game', 3000);
+  expect(screen.queryByRole('dialog', { name: '故事落幕' })).toBeNull();
+  expect(screen.getByRole('tabpanel', { name: '本局结算' })).toBeTruthy();
+  receiveResult('next-game', 3000);
+  expect(screen.getByRole('dialog', { name: '故事落幕' })).toBeTruthy();
+});
+
+it('opens settlement after 30 seconds even when a solo game polls for new snapshots', () => {
+  vi.useFakeTimers();
+  try {
+    openResultRoom(() => Date.now());
+    receiveResult('solo-game', 1000);
+    act(() => vi.advanceTimersByTime(20000));
+    receiveResult('solo-game', 21000);
+    act(() => vi.advanceTimersByTime(9999));
+    expect(screen.getByRole('dialog', { name: '故事落幕' })).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.queryByRole('dialog', { name: '故事落幕' })).toBeNull();
+    expect(screen.getByRole('tabpanel', { name: '本局结算' })).toBeTruthy();
+    receiveResult('solo-game', 32000);
+    expect(screen.queryByRole('dialog', { name: '故事落幕' })).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it.each(['human', 'ai'] as const)('keeps the room workspace hidden until the first snapshot and a confirmed %s storyteller choice', async kind => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   const adapter = createRemoteAdapter({ ...room, viewer: 'spectator' });
