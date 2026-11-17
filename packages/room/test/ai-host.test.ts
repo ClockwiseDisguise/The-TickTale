@@ -151,6 +151,10 @@ it('randomly deals in an AI room and automatically completes night, day, executi
   await advance(15_001);
   await flush();
   expect((await read()).dayStage).toBe('complete');
+  // 处决后的收尾给月之子留 15 秒公开声明窗口：2 秒内不自动入夜。
   await advance(2_001);
+  expect((await read()).view?.phase).toBe('day');
+  expect((await read()).dayStage).toBe('complete');
+  await advance(13_001);
   expect((await read()).view?.phase).toBe('night');
 });

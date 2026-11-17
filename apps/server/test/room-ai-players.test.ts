@@ -226,6 +226,20 @@ it('confirms a dead bot vote through its own account and never invents another s
   expect(f.submissions.filter(row => row.request.type === 'vote.set' && row.actor === 'bot3')).toHaveLength(1);
 });
 
+it('offers a dead Moonchild its public choice only on the first day after death', async () => {
+  let offers = 0;
+  const f = await fixture({ ...silent, decide: (context, question, options) => {
+    if (question.kind === 'ability' && question.id === 'moonchild') { offers++; return new Promise<never>(() => {}); }
+    return silent.decide(context, question, options);
+  } }, ['soldier', 'moonchild', 'recluse', 'baron', 'imp']);
+  await f.day();
+  await f.command('storytellerKill', { target: 2 });
+  await f.pump(3);
+  expect(offers).toBe(1);
+  await f.day();
+  expect(offers).toBe(1);
+});
+
 it('prefers living night targets during model failure so a demon cannot repeatedly choose a corpse', async () => {
   const f = await fixture({ ...silent, decide: async (context, question) => {
     if (question.kind === 'choosePlayers') throw new Error('offline');

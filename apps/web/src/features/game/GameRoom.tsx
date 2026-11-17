@@ -181,7 +181,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     const active = isStoryteller(snapshot) ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : snapshot.myAction;
     const bounded = { ...command, ...(['selectInformation', 'submitAction', 'resolve'].includes(command.type) ? { actionId: command.actionId ?? active?.id } : {}), ...(['vote'].includes(command.type) ? { voterId: command.voterId ?? (snapshot.selfSeatId), voteTargetId: command.voteTargetId ?? snapshot.nomination?.targetId } : {}) };
     const result = adapter.dispatch(bounded);
-    if (selection && ['submitAction', 'answer', 'resolve', 'nominate', 'slayerClaim', 'storytellerKill', 'preset', 'roleChoice', 'assignSeat'].includes(command.type)) finishSelection();
+    if (selection && ['submitAction', 'answer', 'resolve', 'nominate', 'slayerClaim', 'moonchildClaim', 'storytellerKill', 'preset', 'roleChoice', 'assignSeat'].includes(command.type)) finishSelection();
     if (result && typeof result.then === 'function') {
       pendingWrite.current = true;
       void result.then(() => { onSuccess?.(); if (message) notify(message, 'success'); if (command.type === 'distribute') setDistributionOpen(false); })

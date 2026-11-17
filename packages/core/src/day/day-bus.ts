@@ -65,8 +65,9 @@ export interface DayBus {
    * 声明了与事件匹配的钩子，才为它建上下文并调用。受众取快照、记录活读
    * —— 被前面的钩子带走的成员照常收到事件（他响应的事发生时他还在场，
    * 与死亡管道阶段 4 同一条受众规则），上下文照实读出 `alive: false`。
-   * 这条规则对 `dawn` / `dusk` 一视同仁："只对活着的角色分发"按分发开始
-   * 那一刻计。
+   * `dawn` / `dusk` / `publicClaim` 还额外覆盖声明了 `actsWhileDead` 的
+   * 死者（月之子）—— 死者的公开声明要送回它自己；其余事件只对分发
+   * 开始那一刻活着的角色分发。
    *
    * 公开事件（`dawn` / `dusk` 除外）在分发前先落一条公开日志条目（见
    * `journalInputFor`）；
@@ -108,8 +109,14 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
     }
 
     // 受众在循环开始时一次取齐（alivePlayers 返回新数组）：分发中途的
-    // 生死变化不再改变这次的受众。
-    for (const player of alivePlayers(state)) {
+    // 生死变化不再改变这次的受众。`dawn` / `dusk` / `publicClaim` 另外覆盖
+    // 声明了 `actsWhileDead` 的死者 —— 月之子在死后第一个白天公开选择，
+    // 这条公开声明必须送回它自己才能落定。
+    const audience = event.type === 'dawn' || event.type === 'dusk' || event.type === 'publicClaim'
+      ? state.players.filter(player => player.alive
+        || deps.registry.get(player.role)?.actsWhileDead === true)
+      : alivePlayers(state);
+    for (const player of audience) {
       const hooks = deps.registry.get(player.role)?.hooks;
       if (!hooks) {
         continue;

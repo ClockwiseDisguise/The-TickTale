@@ -69,7 +69,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
           ? { deadVoteAvailable: snapshot.deadVoteAvailable } : {}),
       };
     }),
-    ...(view.kind === 'player' ? { self: { declarationUsedToday: snapshot.declarationUsedToday, completedDeclarationIntents: snapshot.completedDeclarationIntents ? [...snapshot.completedDeclarationIntents] : undefined, remaining: snapshot.knownAbilityRemaining, seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
+    ...(view.kind === 'player' ? { self: { usedDeclarationsToday: snapshot.usedDeclarationsToday ? [...snapshot.usedDeclarationsToday] : undefined, completedDeclarationIntents: snapshot.completedDeclarationIntents ? [...snapshot.completedDeclarationIntents] : undefined, remaining: snapshot.knownAbilityRemaining, seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
     ...(view.kind === 'player' && view.self.identity?.role === 'butler' && snapshot.voting
       && view.players.find(player => player.seat === view.self.seat)?.alive && snapshot.butlerVote
       ? { butlerVote: snapshot.butlerVote } : {}),

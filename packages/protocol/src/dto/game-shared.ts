@@ -13,6 +13,7 @@ export const nominationRecordSchema = z.strictObject({
 function publicClaimShape(target: z.ZodType) {
   return z.discriminatedUnion('type', [
     z.strictObject({ type: z.literal('slayer'), target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) }),
+    z.strictObject({ type: z.literal('moonchild'), target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) }),
     z.strictObject({ type: z.literal('statement'), text: visibleTextSchema(512) }),
     z.strictObject({
       type: z.literal('roleGuess'),

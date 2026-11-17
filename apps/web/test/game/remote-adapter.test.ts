@@ -227,11 +227,11 @@ it('routes declaration review votes and statement retry identities to the author
 
 it('projects owner review state and the consumed daily declaration chance across reconnect', () => {
   const adapter = start(true); const snapshot = live([], true);
-  snapshot.game!.self!.declarationUsedToday = true;
+  snapshot.game!.self!.usedDeclarationsToday = ['statement'];
   snapshot.game!.pendingDeclarationReview = { id: 'private-review', actor: 1, day: 1, claim: { type: 'statement', text: '等待审核' } };
   snapshot.game!.declarationReviewResult = { id: 'previous-review', actor: 1, day: 0, allowed: false };
   transport.status('disconnected'); transport.status('connected'); transport.receive(snapshot);
-  expect(adapter.getSnapshot()).toMatchObject({ declarationUsedToday: true, pendingDeclarationReview: { id: 'private-review', claim: { text: '等待审核' } }, declarationReviewResult: { id: 'previous-review', allowed: false } });
+  expect(adapter.getSnapshot()).toMatchObject({ usedDeclarationsToday: ['statement'], pendingDeclarationReview: { id: 'private-review', claim: { text: '等待审核' } }, declarationReviewResult: { id: 'previous-review', allowed: false } });
   adapter.dispose?.();
 });
 

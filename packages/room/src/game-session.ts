@@ -32,13 +32,14 @@ export interface SessionVotingView {
   readonly deadline: number;
   readonly ballots: readonly { readonly seat: number; readonly raised: boolean; readonly useDeadVote?: boolean; readonly counted?: boolean }[];
 }
-export interface PublicDeclaration { readonly actor: number; readonly ability: 'slayer'; readonly target: number; readonly intentId: string }
+export interface PublicDeclaration { readonly actor: number; readonly ability: 'slayer' | 'moonchild'; readonly target: number; readonly intentId: string }
 export interface DeclarationReview { readonly id: string; readonly actor: number; readonly day: number; readonly claim: PublicClaim }
 export type DeclarationReviewResult = Omit<DeclarationReview, 'claim'> & { readonly allowed: boolean };
 export interface GameSessionSnapshot {
   readonly pendingDeclarationReview?: DeclarationReview;
   readonly declarationReviewResult?: DeclarationReviewResult;
-  readonly declarationUsedToday?: boolean;
+  /** 今天已用掉的声明角色类型（`slayer` / `moonchild` 等，按声明类型区分）。 */
+  readonly usedDeclarationsToday?: readonly string[];
   readonly completedDeclarationIntents?: readonly string[];
   readonly pendingDeclaration?: PublicDeclaration;
   readonly declarationResult?: PublicDeclaration & { readonly text: string };
@@ -178,7 +179,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   let settleDeclarationReview: ((allowed: boolean) => void) | undefined;
   const declarationReviewResults = new Map<number, DeclarationReviewResult>();
   let lastDeclarationReviewResult: DeclarationReviewResult | undefined;
-  const declarationDays = new Map<number, number>();
+  const declarationUses = new Map<string, number>();
   const declarationIntents = new Map<string, { signature: string; completed: boolean; intentId: string; actor: number; promise: Promise<RoomCommandResult> }>();
   let nomination: { nominator: number; nominee: number } | null = null;
   let dawn: GameSessionSnapshot['dawn'];
@@ -597,7 +598,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     if (command.type === 'execute' && (executionResolved || dayStage !== 'execution')) throw new RoomError('invalid-game', '请先结束提名，再结算今天的处决');
   }
   function declarationId(command: Extract<RoomGameCommand, { type: 'publicClaim' }>, actor: CommandActor): string {
-    return command.claim.type === 'slayer' ? command.claim.intentId : command.intentId ?? `declaration-${engine.state.dayNumber}-${actor.kind === 'player' ? actor.seat : 0}`;
+    return command.claim.type === 'slayer' || command.claim.type === 'moonchild'
+      ? command.claim.intentId
+      : command.intentId ?? `declaration-${engine.state.dayNumber}-${actor.kind === 'player' ? actor.seat : 0}-${declarationLabel(command.claim).replace(/[^A-Za-z0-9_-]/g, '-')}`;
   }
   function normalizedClaim(claim: PublicClaim): PublicClaim {
     if (claim.type !== 'roleGuess') return structuredClone(claim);
@@ -612,13 +615,29 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   function claimSignature(claim: PublicClaim): string {
     return JSON.stringify(claim.type === 'roleGuess' ? { ...claim, guesses: claim.guesses.map(guess => ({ role: guess.role, target: typeof guess.target === 'number' ? guess.target : guess.target.seat })) } : claim);
   }
+  /** 每种声明角色各占一个每日额度；所有自定义声明共用一个额度。 */
+  function declarationKey(claim: PublicClaim): string {
+    return claim.type;
+  }
+  /** 默认声明标识按内容细分；自定义声明带上 tag，避免不同声明共用标识。 */
+  function declarationLabel(claim: PublicClaim): string {
+    return claim.type === 'custom' ? `custom-${claim.tag}` : claim.type;
+  }
+  function declarationUseKey(seat: number, claim: PublicClaim): string {
+    return `${seat}:${declarationKey(claim)}`;
+  }
   function validateDeclaration(command: Extract<RoomGameCommand, { type: 'publicClaim' }>, actor: CommandActor): void {
     if (actor.kind !== 'player') throw new RoomError('forbidden', '只有入座玩家可以提交声明');
-    if (declarationDays.get(actor.seat) === engine.state.dayNumber) throw new RoomError('invalid-game', '每位玩家每个白天只能提交一次声明');
-    if (['accepting', 'execution', 'complete'].includes(dayStage) || executionResolved) throw new RoomError('wrong-phase', '当前阶段不能提交声明');
+    if (declarationUses.get(declarationUseKey(actor.seat, command.claim)) === engine.state.dayNumber) throw new RoomError('invalid-game', '每个角色类型每个白天只能提交一次声明');
+    // 月之子在身份结算后仍需在白天结束前完成公开选择，因此处决结束、白天收尾
+    // 之前的 complete 阶段对它开放；仍在收票或已收尾的日子不开放。
+    const stageBlocked = command.claim.type === 'moonchild'
+      ? dayStage === 'accepting' || dayStage === 'vote'
+      : ['accepting', 'execution', 'complete'].includes(dayStage) || executionResolved;
+    if (stageBlocked) throw new RoomError('wrong-phase', '当前阶段不能提交声明');
     const id = declarationId(command, actor);
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw new RoomError('invalid-game', '声明标识无效');
-    if (command.claim.type !== 'slayer' && !engine.state.players.find(player => player.seat === actor.seat)?.alive) throw new RoomError('invalid-game', '死亡玩家不能发表普通声明');
+    if (command.claim.type !== 'slayer' && command.claim.type !== 'moonchild' && !engine.state.players.find(player => player.seat === actor.seat)?.alive) throw new RoomError('invalid-game', '死亡玩家不能发表普通声明');
     normalizedClaim(command.claim);
   }
   function declarationReplay(command: RoomGameCommand, actor: CommandActor): Promise<RoomCommandResult> | undefined {
@@ -635,7 +654,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     const pauseAt = now();
     const phaseRemaining = phaseDeadline === undefined ? undefined : Math.max(0, phaseDeadline - pauseAt);
     const voteRemaining = voting ? Math.max(0, voting.deadline - pauseAt) : undefined;
-    declarationDays.set(actor.seat, engine.state.dayNumber);
+    declarationUses.set(declarationUseKey(actor.seat, claim), engine.state.dayNumber);
     declarationInProgress = true;
     pendingDeclarationReview = review;
     phaseDeadline = undefined; changed();
@@ -653,7 +672,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
       if (claim.type === 'slayer') {
         if (knowledge.get(actor.seat)?.role === 'slayer' && engine.state.players.find(player => player.seat === actor.seat)?.alive) knownDayUses.add(actor.seat);
-        pendingDeclaration = { actor: actor.seat, ability: 'slayer', target: claim.target, intentId };
+      }
+      if (claim.type === 'slayer' || claim.type === 'moonchild') {
+        pendingDeclaration = { actor: actor.seat, ability: claim.type, target: claim.target, intentId };
       }
       changed();
       const outcome = await action();
@@ -666,6 +687,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (pendingDeclaration && claim.type === 'slayer') {
         const entry = engine.state.journal.entries.findLast(entry => entry.event.type === 'declaration.resolved' && entry.event.actor === actor.seat && entry.event.intentId === intentId);
         declarationResult = { ...pendingDeclaration, text: entry?.event.type === 'declaration.resolved' && entry.event.died ? '座位 ' + claim.target + ' 死亡' : '没有发生任何事' };
+      } else if (pendingDeclaration && claim.type === 'moonchild') {
+        declarationResult = { ...pendingDeclaration, text: '已公开选择座位 ' + claim.target };
       }
       return result;
     }).finally(() => {
@@ -866,7 +889,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         if (!next) automaticDeadline = undefined;
         else {
           if (automaticDeadline?.command !== next) {
-            const grace = next === 'execute' ? 15_000 : 2_000;
+            // complete → enterNight 临时留 15 秒给处决后的月之子公开声明；完整修复见 TaskLog 2026-11-17。
+            const grace = next === 'execute' || (next === 'enterNight' && dayStage === 'complete') ? 15_000 : 2_000;
             automaticDeadline = { command: next, at: now() + grace };
           }
           if (now() >= automaticDeadline.at) return next;
@@ -914,7 +938,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         })(),
         ...(pendingDeclaration ? { pendingDeclaration } : {}),
         ...(declarationResult ? { declarationResult } : {}),
-        ...(seat !== null ? { declarationUsedToday: declarationDays.get(seat) === engine.state.dayNumber,
+        ...(seat !== null ? { usedDeclarationsToday: [...declarationUses.entries()]
+          .filter(([key, day]) => day === engine.state.dayNumber && key.startsWith(`${seat}:`))
+          .map(([key]) => key.slice(String(seat).length + 1)),
           completedDeclarationIntents: [...declarationIntents.values()].filter(intent => intent.actor === seat && intent.completed).map(intent => intent.intentId) } : {}),
         gameId: deps.gameId, lifecycle, busy: busy || declarationInProgress, ...(operation ? { operation } : {}), view,
         journalHead: streamOf(viewer).length, journalEpoch: epochOf(viewer), decisions, actions: actionState.project(isStoryteller, seat),

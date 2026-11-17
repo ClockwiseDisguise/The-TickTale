@@ -7,8 +7,10 @@ import { scarletWoman } from './minions/scarlet-woman.js';
 import { spy } from './minions/spy.js';
 import { butler } from './outsiders/butler.js';
 import { drunk } from './outsiders/drunk.js';
+import { moonchild } from './outsiders/moonchild.js';
 import { recluse } from './outsiders/recluse.js';
 import { saint } from './outsiders/saint.js';
+import { tinker } from './outsiders/tinker.js';
 import { chef } from './townsfolk/chef.js';
 import { clockmaker } from './townsfolk/clockmaker.js';
 import { empath } from './townsfolk/empath.js';
@@ -70,6 +72,8 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   butler,
   recluse,
   saint,
+  tinker,
+  moonchild,
   baron,
   poisoner,
   spy,

@@ -108,6 +108,7 @@ export interface VoteResultEvent extends VoteTally {
 
 export type PublicClaim =
   | { readonly type: 'slayer'; readonly target: number; readonly intentId: string }
+  | { readonly type: 'moonchild'; readonly target: number; readonly intentId: string }
   | { readonly type: 'statement'; readonly text: string } // 仅文字陈述，然后将该陈述公开给所有人
   | { // 猜测场上玩家对应的角色，比如猎手开枪、爪牙猜落难少女、杂耍艺人
       readonly type: 'roleGuess';
@@ -452,15 +453,19 @@ export interface CharacterHooks {
   readonly onVoteResult?: DayListener<VoteResultEvent>;
 
   /**
-   * 进入白天的时候跑。宿主分发，只对还活着的角色调 —— 死人没有要摘的层
-   * （他死时已经在 `onAbilityLost` 里清理过了；永久性病层例外，死亡时保留）。"我的病活到黎明"这类时限
-   * 就在这里摘层。
+   * 进入白天的时候跑。宿主默认只对还活着的角色调 —— 死人没有要摘的层
+   * （他死时已经在 `onAbilityLost` 里清理过了；永久性病层例外，死亡时保留）。
+   * "我的病活到黎明"这类时限就在这里摘层。声明了 `actsWhileDead` 的角色
+   * 死后照常收到，用于"死亡后的第一个白天才能行动"一类能力（月之子）。
+   * 同为 `actsWhileDead` 的死者也会收到公开声明（`onPublicClaim`），
+   * 这样死者的公开选择才能送回它自己。
    */
   readonly onDawn?: DayListener<DawnEvent>;
 
   /**
    * 进入夜晚的时候跑。白天的顺序是处决结算完才入夜，所以它在处决之后、
-   * 夜晚调度之前。分发规则同 `onDawn`：只对活着的角色。
+   * 夜晚调度之前。分发规则同 `onDawn`：默认为活着的角色，`actsWhileDead`
+   * 的死者同样收到。
    */
   readonly onDusk?: DayListener<DuskEvent>;
 

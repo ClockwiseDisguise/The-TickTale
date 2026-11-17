@@ -238,7 +238,7 @@ export function assertCommand(state: GameState, command: Command): void {
     case 'endNominations':
       return;
     case 'publicClaim':
-      if (command.claim.type === 'slayer') {
+      if (command.claim.type === 'slayer' || command.claim.type === 'moonchild') {
         assertSeat(state, command.claim.target, 'target');
         if (typeof command.claim.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(command.claim.intentId)) throw new CommandError('a stable declaration intentId is required');
       }

@@ -131,7 +131,7 @@ export function projectSnapshot({
     grimoireCompleted: connectionState === 'connected' ? game?.grimoireCompleted : undefined,
     gameId: game?.id, completedDeclarationIntents: game?.self?.completedDeclarationIntents, pendingDeclaration: game?.pendingDeclaration, declarationResult: game?.declarationResult,
     pendingDeclarationReview: game?.pendingDeclarationReview, declarationReviewResult: game?.declarationReviewResult,
-    declarationUsedToday: game?.self?.declarationUsedToday,
+    usedDeclarationsToday: game?.self?.usedDeclarationsToday,
     dayPreview: isStoryteller ? game?.dayPreview : undefined, executedToday: game?.executedToday, voteThreshold: game?.voting?.threshold,
     dawn: game?.dawn ? { day: game.dawn.day, deathIds: game.dawn.deaths.map(String) } : undefined,
     lifecycle: game?.lifecycle,

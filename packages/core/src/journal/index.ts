@@ -100,6 +100,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
     z.strictObject({
         type: z.literal('public.claim'), seat, claim: z.discriminatedUnion('type', [
             z.strictObject({ type: z.literal('slayer'), target: seat, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) }),
+            z.strictObject({ type: z.literal('moonchild'), target: seat, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) }),
             z.strictObject({
                 type: z.literal('statement'), text: z.string().max(4096)
             }), z.strictObject({

@@ -362,6 +362,16 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       await submitPublicClaim(state, request, { bus });
       const died = wasAlive && !findPlayer(state, claim.target)!.alive;
       recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'declaration.resolved', actor: request.player, ability: 'slayer', target: claim.target, intentId: claim.intentId, died } });
+    } else if (claim.type === 'moonchild') {
+      if (!findPlayer(state, claim.target) || typeof claim.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(claim.intentId)) throw new GameLoopError('invalid Moonchild declaration');
+      const previous = state.journal.entries.find(entry => entry.event.type === 'public.claim'
+        && entry.event.seat === request.player
+        && entry.event.claim.type === 'moonchild'
+        && entry.event.claim.intentId === claim.intentId);
+      if (previous) return result();
+      // 月之子的选择当场公开，但死亡留到夜晚 218 结算；这里不替插件判断真假，
+      // 只把公开事实分发出去，由角色插件认出自己的窗口。
+      await submitPublicClaim(state, request, { bus });
     } else await submitPublicClaim(state, request, { bus });
     const checkpoints = [await checkpoint('publicClaim')];
     announcePublicLifecycle();

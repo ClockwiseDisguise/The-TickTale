@@ -140,31 +140,51 @@ describe('day bus', () => {
     expect(state.players[0]!.alive).toBe(true);
   });
 
-  it('dispatches dawn and dusk to the living only, without log entries', async () => {
-    const seen: Array<{ hook: string; event: unknown }> = [];
-    const earlyBird = plugin('early-bird', {
-      onDawn: async (_ctx, event) => {
-        seen.push({ hook: 'dawn', event });
-      },
-      onDusk: async (_ctx, event) => {
-        seen.push({ hook: 'dusk', event });
-      },
-    });
+  it('dispatches dawn and dusk to the living, plus dead roles that act while dead, without log entries', async () => {
+    const seen: Array<{ hook: string; seat: number; alive: boolean; event: unknown }> = [];
+    const listen = (hook: string) => async (ctx: PluginContext, event: unknown) => {
+      seen.push({ hook, seat: ctx.self.seat, alive: ctx.self.alive, event });
+    };
+    const earlyBird = plugin('early-bird', { onDawn: listen('dawn'), onDusk: listen('dusk') });
+    const nightOwl = { ...plugin('night-owl', { onDawn: listen('dawn'), onDusk: listen('dusk') }), actsWhileDead: true };
     const state = testState('day', 2, [
       testPlayer(1, { role: 'early-bird' }),
       testPlayer(2, { role: 'early-bird', alive: false }),
+      testPlayer(3, { role: 'night-owl', alive: false }),
     ]);
-    const { bus } = dayHarness(state, [earlyBird]);
+    const { bus } = dayHarness(state, [earlyBird, nightOwl]);
 
     await bus.emit({ type: 'dawn' });
     await bus.emit({ type: 'dusk' });
 
     expect(seen).toEqual([
-      { hook: 'dawn', event: { type: 'dawn' } },
-      { hook: 'dusk', event: { type: 'dusk' } },
+      { hook: 'dawn', seat: 1, alive: true, event: { type: 'dawn' } },
+      { hook: 'dawn', seat: 3, alive: false, event: { type: 'dawn' } },
+      { hook: 'dusk', seat: 1, alive: true, event: { type: 'dusk' } },
+      { hook: 'dusk', seat: 3, alive: false, event: { type: 'dusk' } },
     ]);
     // 昼夜切换不落条目：那是阶段状态机（game-loop）的记录点。
     expect(state.journal.entries).toEqual([]);
+  });
+
+  it('delivers public claims to dead roles that act while dead, but not to other dead players', async () => {
+    const heard: number[] = [];
+    const listener = plugin('listener', {
+      onPublicClaim: async (ctx) => {
+        heard.push(ctx.self.seat);
+      },
+    });
+    const moonchild = { ...plugin('moonchild', { onPublicClaim: listener.hooks.onPublicClaim }), actsWhileDead: true };
+    const state = testState('day', 2, [
+      testPlayer(1, { role: 'listener' }),
+      testPlayer(2, { role: 'moonchild', alive: false }),
+      testPlayer(3, { role: 'listener', alive: false }),
+    ]);
+    const { bus } = dayHarness(state, [listener, moonchild]);
+
+    await bus.emit({ type: 'publicClaim', player: { seat: 2, alive: false }, claim: { type: 'moonchild', target: 1, intentId: 'public-choice' } });
+
+    expect(heard).toEqual([1, 2]);
   });
 
   it('snapshots the audience: a member killed mid-dispatch still hears the event', async () => {

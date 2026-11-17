@@ -1,0 +1,135 @@
+import type { DeathEvent, NightContext, PluginContext, PublicClaimEvent } from '@ticktale/core';
+import { impaired } from '../ability/ability.js';
+import { defineCharacter } from '../define-character.js';
+
+interface MoonchildRecord {
+  /** 选择窗口已开放（白天死亡当场开放，夜间死亡留到死后的第一个黎明）。 */
+  readonly offered?: true;
+  /** 选择已落定；`targetSeat` 只在目标善良时记录。 */
+  readonly resolved?: true;
+  readonly targetSeat?: number;
+}
+
+function moonchildRecord(ctx: PluginContext): MoonchildRecord | undefined {
+  return ctx.state.moonchild as MoonchildRecord | undefined;
+}
+
+async function writeRecord(ctx: PluginContext, record: MoonchildRecord | undefined): Promise<void> {
+  await ctx.update(draft => {
+    if (record) draft.state.moonchild = record;
+    else delete draft.state.moonchild;
+  });
+}
+
+async function deathKill(ctx: PluginContext, targetSeat: number): Promise<void> {
+  const target = ctx.players.find(player => player.seat === targetSeat);
+  if (!target?.alive) {
+    ctx.action.resolve({
+      outcome: 'noChange', targetSeat
+    });
+    return;
+  }
+  const result = await ctx.kill(target);
+  ctx.action.resolve({
+    outcome: result.actuallyDied.some(player => player.seat === targetSeat) ? 'effective' : 'noChange',
+    targetSeat,
+  });
+}
+
+/** 只开放入口，不等待答案：玩家在白天通过公开声明页公开选择。 */
+async function openChoice(ctx: PluginContext): Promise<void> {
+  const record = moonchildRecord(ctx);
+  if (!record || record.offered || record.resolved) return;
+  await writeRecord(ctx, { offered: true });
+}
+
+/**
+ * 认出本人发出的月之子公开声明。窗口未开、已经选过、目标已死或舞台已经
+ * 关闭时都按公开表演处理：声明照常留在公共日志里，但不产生真实效果。
+ */
+async function chooseOnClaim(ctx: PluginContext, event: PublicClaimEvent): Promise<void> {
+  if (event.player.seat !== ctx.self.seat) return;
+  const claim = event.claim;
+  if (claim.type !== 'moonchild') return;
+  const record = moonchildRecord(ctx);
+  if (!record?.offered || record.resolved) return;
+  const target = ctx.players.find(player => player.seat === claim.target);
+  if (!target?.alive) return;
+  const good = (await ctx.registration.identity(target, 'alignment')).alignment === 'good';
+  const current = moonchildRecord(ctx);
+  if (!current?.offered || current.resolved) return;
+  await writeRecord(ctx, {
+    offered: true,
+    resolved: true,
+    ...(good ? { targetSeat: target.seat } : {}),
+  });
+}
+
+/**
+ * 死亡时只记账；白天死亡当场开放选择，夜间死亡留到死后的第一个黎明。
+ */
+async function recordDeath(ctx: PluginContext, event: DeathEvent): Promise<void> {
+  await writeRecord(ctx, undefined);
+  if (impaired(ctx)) return;
+  await writeRecord(ctx, {});
+  if (event.phase === 'day') await openChoice(ctx);
+}
+
+/** 夜间死亡后的第一个黎明：把待选择打开。 */
+async function offerOnDawn(ctx: PluginContext): Promise<void> {
+  const record = moonchildRecord(ctx);
+  if (!record || record.offered || record.resolved) return;
+  await openChoice(ctx);
+}
+
+/** 白天结束时仍未作答：默认选择自己（通常没有效果，因为他已经死了）。 */
+async function defaultToSelf(ctx: PluginContext): Promise<void> {
+  const record = moonchildRecord(ctx);
+  if (!record?.offered || record.resolved) return;
+  const good = ctx.self.alignment === 'good';
+  return ctx.action.run('deathDefault', async () => {
+    await writeRecord(ctx, {
+      offered: true,
+      resolved: true,
+      ...(good ? { targetSeat: ctx.self.seat } : {}),
+    });
+    ctx.action.resolve({
+      outcome: good ? 'scheduled' : 'noChange',
+      targetSeat: ctx.self.seat,
+    });
+  });
+}
+
+/** 选择落定后的夜晚 218 时段结算；没有待结算的刀时保持空唤醒。 */
+async function killPending(ctx: NightContext): Promise<void> {
+  const record = moonchildRecord(ctx);
+  if (!record?.resolved) return;
+  const targetSeat = record.targetSeat;
+  await writeRecord(ctx, undefined);
+  if (targetSeat === undefined) return;
+  return ctx.action.run('deathKill', async () => {
+    await deathKill(ctx, targetSeat);
+  });
+}
+
+/** 月之子：当你得知自己死亡时，公开选择一名存活玩家；夜间死亡则留到死后的第一个白天。 */
+export const moonchild = defineCharacter('moonchild', '月之子', {
+  team: 'outsider',
+  order: 218,
+  actsWhileDead: true,
+  hooks: {
+    onDeath: recordDeath,
+    onDawn: offerOnDawn,
+    onDusk: defaultToSelf,
+    onNight: killPending,
+    onPublicClaim: chooseOnClaim,
+    onAbilityLost: async (ctx, event) => {
+      // 死亡不清掉待结算的刀；只有换角色才让旧能力失效。
+      if (event.reason !== 'roleChange')
+        return;
+      if (!moonchildRecord(ctx))
+        return;
+      await writeRecord(ctx, undefined);
+    },
+  },
+});

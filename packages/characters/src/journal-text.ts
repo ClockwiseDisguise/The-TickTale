@@ -70,7 +70,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'phase.changed': return event.stage === 'dawn' ? '天亮了，进入白天。' : event.stage === 'dusk' ? '夜幕降临。' : `进入${event.phase === 'night' ? '夜晚' : '白天'}。`;
     case 'public.claim': {
       const claim = event.claim;
-      const text = claim.type === 'slayer' ? `使用猎手能力，目标为${name(claim.target)}` : claim.type === 'statement' ? claim.text : claim.type === 'custom' ? `${claim.tag}${claim.text === undefined ? '' : `：${claim.text}`}` : claim.guesses.map(g => `${name(g.target.seat)}是${journalRoleName(g.role)}`).join('；');
+      const text = claim.type === 'slayer' ? `使用猎手能力，目标为${name(claim.target)}` : claim.type === 'moonchild' ? `公开选择${name(claim.target)}` : claim.type === 'statement' ? claim.text : claim.type === 'custom' ? `${claim.tag}${claim.text === undefined ? '' : `：${claim.text}`}` : claim.guesses.map(g => `${name(g.target.seat)}是${journalRoleName(g.role)}`).join('；');
       return `${name(event.seat)}公开声明：${text}。`;
     }
     case 'nomination.made': return `${name(event.nominator)}提名${name(event.nominee)}。`;

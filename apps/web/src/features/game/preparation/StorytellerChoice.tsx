@@ -9,7 +9,7 @@ export function StorytellerChoice({ snapshot, send, settings }: { snapshot: Room
     <div className="center-heading">
       {snapshot.isRoomHost && <RoomEntrySteps flow="create" current="storyteller" />}
       <h1>{snapshot.isRoomHost ? '选择本局说书人' : '等待房主选择说书人'}</h1>
-      <p>{snapshot.isRoomHost ? '房间已创建，选择由谁主持，再进入准备阶段。' : '房主正在选择自己说书或 AI 主持，选择完成后即可入座。'}</p>
+      <p>{snapshot.isRoomHost ? '房间已创建，选择由谁主持，开局前随时可以更改。' : '房主正在选择自己说书或 AI 主持，选择完成后即可入座。'}</p>
     </div>
     {snapshot.isRoomHost && <>
       <div className="identity-cards">

@@ -86,7 +86,7 @@ export const roleActionSchema = z.strictObject({
   state: z.enum(['queued', 'running', 'completed', 'skipped', 'choosing', 'submitted', 'received']),
   targets: z.array(seatSchema).max(20), roleTargets: z.array(identifierSchema).max(40), results: z.array(z.json()).optional(),
 });
-const declarationSchema = z.strictObject({ actor: seatSchema, ability: z.literal('slayer'), target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) });
+const declarationSchema = z.strictObject({ actor: seatSchema, ability: z.enum(['slayer', 'moonchild']), target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) });
 const declarationReviewSchema = z.strictObject({ id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actor: seatSchema, day: z.number().int().positive(), claim: publicClaimCommandSchema });
 const declarationReviewResultSchema = declarationReviewSchema.omit({ claim: true }).extend({ allowed: z.boolean() });
 export const gameSchema = z.strictObject({
@@ -109,7 +109,7 @@ export const gameSchema = z.strictObject({
   pendingNomination: z.strictObject({ nominator: seatSchema, nominee: seatSchema }).optional(),
   phaseDeadline: timestampSchema.optional(),
   players: z.array(playerSchema).max(20),
-  self: z.strictObject({ declarationUsedToday: z.boolean().optional(), completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().min(0).max(1).optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
+  self: z.strictObject({ usedDeclarationsToday: z.array(z.string().min(1).max(100)).optional(), completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().min(0).max(1).optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
   butlerVote: z.strictObject({ master: seatSchema.nullable(), unlocked: z.boolean() }).optional(),
   actions: z.array(roleActionSchema).default([]),
   journalHead: z.number().int().nonnegative(), journalEpoch: journalEpochSchema, decisions: z.array(decisionSchema).max(30), voting: votingSchema.nullable(),

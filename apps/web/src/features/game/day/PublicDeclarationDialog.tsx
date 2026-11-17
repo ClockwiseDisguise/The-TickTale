@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { roleById } from '../../../shared/roles/catalog';
 import { Modal } from '../../../shared/ui/Modal';
 import { isStoryteller, remoteWriteBlocked, type NightAction, type RoomSnapshot } from '../model';
 import { ActionCard } from '../night/ActionCard';
@@ -32,15 +33,17 @@ export function PublicDeclarationDialog({ snapshot, declaration, result, storyte
   const resultText = deathSeat ? `${seatName(Number(deathSeat[1]))}死亡。` : result?.text;
   const host = isStoryteller(snapshot);
   const picking = host && Boolean(picker);
+  const roleId = declaration.ability === 'moonchild' ? 'Moonchild' : 'Slayer';
+  const roleName = roleById(roleId)?.name ?? (declaration.ability === 'moonchild' ? '月之子' : '猎手');
   return <Modal title="发生公开声明！" dismissible={false} onClose={() => {}}
     footer={ended && !picking && <button type="button" className="button button--primary" onClick={onContinue}>继续</button>}>
     <div className="public-declaration">
       <div className="public-declaration__summary" hidden={picking && !ended}>
         <p>玩家 <strong>{seatName(declaration.actor)}</strong> 声明他是</p>
         <InformationCard label="声明的角色"><div className="information-card__item" role="listitem">
-          <CharacterToken roleId="Slayer" /><span className="information-card__label">猎手</span>
+          <CharacterToken roleId={roleId} /><span className="information-card__label">{roleName}</span>
         </div></InformationCard>
-        <p>声明目标为 <strong>{seatName(declaration.target)}</strong>。</p>
+        <p>{declaration.ability === 'moonchild' ? '公开选择' : '声明目标为'} <strong>{seatName(declaration.target)}</strong>。</p>
       </div>
       {resolved ? <p className="game-callout" role="status">{resultText}</p>
         : interrupted ? <p className="game-callout" role="status">本次声明已中断。</p>

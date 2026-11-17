@@ -192,6 +192,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'abandon': { const decision = current(command); return send({ type: 'decision.abandon', payload: { roomId: room.id, decisionId: decision.id } }, decision.id); }
       case 'control': requireStoryteller(); return send({ type: 'storyteller.control', payload: { roomId: room.id, mode: command.yes ? 'automated' : 'human' } });
       case 'slayerClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'slayer', target: Number(command.id), intentId: command.intentId! } });
+      case 'moonchildClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'moonchild', target: Number(command.id), intentId: command.intentId! } });
       case 'publicClaim': return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'statement', text: command.text ?? '' } });
       case 'reviewDeclaration': requireStoryteller(); return gameCommand({ type: 'reviewDeclaration', id: command.id ?? '', actor: numberSeat(command.actorId), day: command.value!, allow: command.yes === true });
       case 'storytellerKill': requireStoryteller(); return gameCommand({ type: 'storytellerKill', target: numberSeat(command.id) });

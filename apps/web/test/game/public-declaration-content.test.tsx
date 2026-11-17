@@ -31,6 +31,17 @@ it('uses the public target nickname in the announced death result', () => {
   expect(screen.getByRole('button',{name:'继续'})).toBeTruthy();
 });
 
+it('announces a Moonchild public choice with its own role and wording', () => {
+  const choice = { ...declaration, ability: 'moonchild' as const, intentId: 'moon-choice' };
+  render(<PublicDeclarationDialog snapshot={playerSnapshot()} declaration={choice}
+    result={{ ...choice, text: '已公开选择座位 3' }} send={() => true} begin={() => {}} now={0} onContinue={() => {}} />);
+  const dialog = screen.getByRole('dialog', { name: '发生公开声明！' });
+  expect(dialog.textContent).toMatch(/公开选择/);
+  expect(dialog.querySelector('.game-seat img[src$="/Moonchild.webp"]')).toBeTruthy();
+  expect(dialog.textContent).not.toMatch(/猎手/);
+  expect(screen.getByRole('status').textContent).toBe('已公开选择座位 3');
+});
+
 it('omits private picker and ruling content for all non-storytellers and recognizes an interrupted declaration', () => {
   const props = { snapshot:playerSnapshot(), declaration, storytellerAction:targetAction('Imp'),
     picker:<button>私密裁定选项</button>, send:vi.fn(() => true), begin:vi.fn(), now:0, onContinue:vi.fn() };

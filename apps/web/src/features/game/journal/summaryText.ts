@@ -100,6 +100,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
       const actor = subject(event.seat, undefined, reader);
       switch (claim.type) {
         case 'slayer': return `${actor}声明以猎手身份向${seatName(claim.target)}开枪。`;
+        case 'moonchild': return `${actor}公开选择${seatName(claim.target)}。`;
         case 'statement': return `${actor}声明「${claim.text}」。`;
         case 'roleGuess': return `${actor}猜测，${claim.guesses.map(guess => `${seatName(guess.target.seat)}是${journalRoleName(guess.role)}`).join('，')}。`;
         case 'custom': return `${actor}声明「${claim.tag}」${claim.text === undefined ? '' : `并称「${claim.text}」`}。`;

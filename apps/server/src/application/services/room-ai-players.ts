@@ -198,17 +198,34 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     const key = `nominate:${game.dayNumber}:${game.nominations.length}`;
     return { kind: 'nomination', key, phase: phaseKey(game), deadlineAt: game.phaseDeadline ?? now() + 10_000, question: { id: key, kind: 'nominate', prompt: '可以提名一名尚未被提名的玩家，也可以跳过本次提名机会。', candidates } };
   }
-  function abilityPlan(snapshot: SnapshotDto): Plan | undefined {
+  /** 今天刚死：夜死看黎明公告，白天死（处决、猎手）看当天公开的死亡公告。 */
+  function diedToday(seat: Seat, seatNumber: number): boolean {
+    const game = seat.snapshot?.game;
+    if (!game) return false;
+    if (game.dawn?.day === game.dayNumber && game.dawn.deaths.includes(seatNumber)) return true;
+    return seat.entries.some(entry => entry.day === game.dayNumber
+      && entry.event.type === 'life.announced' && entry.event.seat === seatNumber && !entry.event.alive);
+  }
+  function abilityPlan(seat: Seat): Plan | undefined {
+    const snapshot = seat.snapshot;
     if (!running(snapshot)) return;
     const game = snapshot.game, self = game.self;
-    if (!optionalWindow(game) || !['chat', 'nominations'].includes(game.dayStage ?? '') || self.role !== 'slayer' || self.remaining !== 1 || self.declarationUsedToday || !game.players.find(player => player.seat === self.seat)?.alive) return;
-    const key = `slayer:${game.dayNumber}`;
-    return { kind: 'ability', key, phase: phaseKey(game), deadlineAt: game.phaseDeadline ?? now() + 30_000, question: { id: key, kind: 'ability', allowSkip: true, prompt: '是否公开发动猎手能力？可以选择目标，或保留能力。', options: game.players.filter(player => player.alive && player.seat !== self.seat).map(player => ({ id: `slayer-${player.seat}`, description: `公开向 ${player.seat} 号玩家射击。` })) } };
+    if (!optionalWindow(game)) return;
+    const alive = game.players.find(player => player.seat === self.seat)?.alive === true;
+    if (self.role === 'slayer') {
+      if (!['chat', 'nominations'].includes(game.dayStage ?? '') || self.remaining !== 1 || !alive || self.usedDeclarationsToday?.includes('slayer')) return;
+      const key = `slayer:${game.dayNumber}`;
+      return { kind: 'ability', key, phase: phaseKey(game), deadlineAt: game.phaseDeadline ?? now() + 30_000, question: { id: key, kind: 'ability', allowSkip: true, prompt: '是否公开发动猎手能力？可以选择目标，或保留能力。', options: game.players.filter(player => player.alive && player.seat !== self.seat).map(player => ({ id: `slayer-${player.seat}`, description: `公开向 ${player.seat} 号玩家射击。` })) } };
+    }
+    // 死亡后的月之子只在死后的第一个白天公开选择；处决结算后仍可作答。
+    if (self.role !== 'moonchild' || alive || !diedToday(seat, self.seat) || self.usedDeclarationsToday?.includes('moonchild') || !['chat', 'nominations', 'execution', 'complete'].includes(game.dayStage ?? '')) return;
+    const key = 'moonchild';
+    return { kind: 'ability', key, phase: phaseKey(game), deadlineAt: game.phaseDeadline ?? now() + 30_000, question: { id: key, kind: 'ability', allowSkip: true, prompt: '你已死亡。是否公开选择一名存活玩家？若他善良，他会在当晚死亡；也可以跳过本次选择。', options: game.players.filter(player => player.alive).map(player => ({ id: `moonchild-${player.seat}`, description: `公开选择 ${player.seat} 号玩家。` })) } };
   }
   function latestPlan(seat: Seat, kind: Plan['kind']) {
     const snapshot = seat.snapshot;
     if (!snapshot) return;
-    return kind === 'choice' ? choicePlan(snapshot) : kind === 'vote' ? votePlan(snapshot) : kind === 'nomination' ? nominationPlan(snapshot) : abilityPlan(snapshot);
+    return kind === 'choice' ? choicePlan(snapshot) : kind === 'vote' ? votePlan(snapshot) : kind === 'nomination' ? nominationPlan(snapshot) : abilityPlan(seat);
   }
   function samePlan(left: Plan, right: Plan | undefined) {
     return !!right && left.key === right.key && left.phase === right.phase && JSON.stringify(left.question) === JSON.stringify(right.question);
@@ -266,7 +283,11 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
       else if (intent.kind === 'chooseAlignment') await send(seat, 'decision.answer', { decisionId: job.plan.question.id, answer: intent.alignment });
       else if (intent.kind === 'vote') await send(seat, 'vote.set', { voteId: seat.snapshot!.game!.voting!.id, raised: intent.raised, useDeadVote: intent.useDeadVote });
       else if (intent.kind === 'nominate') await send(seat, 'game.command', { command: { type: 'nominate', nominee: intent.targetSeat } });
-      else if (intent.kind === 'ability') await send(seat, 'game.command', { command: { type: 'publicClaim', claim: { type: 'slayer', target: Number(intent.optionId.slice(7)), intentId: randomUUID() } } });
+      else if (intent.kind === 'ability') {
+        const type = intent.optionId.startsWith('moonchild-') ? 'moonchild' : 'slayer';
+        const target = Number(intent.optionId.slice(intent.optionId.indexOf('-') + 1));
+        await send(seat, 'game.command', { command: { type: 'publicClaim', claim: { type, target, intentId: randomUUID() } } });
+      }
       seat.completed.add(job.plan.key);
     } catch { report('AI 玩家行动未被当前对局接受，将在有效窗口重新检查'); }
     finally { if (seat.job === job) abort(seat); }
@@ -359,7 +380,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     for (const seat of seats.values()) {
       if (!running(seat.snapshot) || !seat.state) continue;
       if (!seat.job) {
-        let plan = choicePlan(seat.snapshot) ?? votePlan(seat.snapshot) ?? abilityPlan(seat.snapshot);
+        let plan = choicePlan(seat.snapshot) ?? votePlan(seat.snapshot) ?? abilityPlan(seat);
         if (plan && seat.completed.has(plan.key)) plan = undefined;
         if (!plan && !nominationActive) { plan = nominationPlan(seat.snapshot); if (plan && seat.completed.has(plan.key)) plan = undefined; }
         if (plan && !seat.completed.has(plan.key)) { start(seat, plan); if (plan.kind === 'nomination') nominationActive = true; }

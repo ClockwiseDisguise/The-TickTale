@@ -114,6 +114,6 @@ function related(entry: PromptHistoryEntry, seats: ReadonlySet<number>, question
     && (seats.has(event.nominator) || seats.has(event.nominee))) return true;
   if (event.type === 'vote.cast' && (seats.has(event.nominee) || event.casts.some(cast => seats.has(cast.voter)))) return true;
   if (event.type === 'declaration.resolved' && (seats.has(event.actor) || seats.has(event.target))) return true;
-  if (event.type === 'public.claim' && event.claim.type === 'slayer' && seats.has(event.claim.target)) return true;
+  if (event.type === 'public.claim' && (event.claim.type === 'slayer' || event.claim.type === 'moonchild') && seats.has(event.claim.target)) return true;
   return 'role' in event && event.role === question.roleId;
 }

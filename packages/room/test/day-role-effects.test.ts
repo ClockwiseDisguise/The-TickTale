@@ -253,7 +253,7 @@ it('generic role guesses do not fire or spend Slayer', async () => {
   await guess;
   expect(game.state.players[4]!.alive).toBe(true);
   expect(game.snapshot({ kind: 'player', seat: 1 }).knownAbilityRemaining).toBe(1);
-  expect(game.snapshot({ kind: 'player', seat: 1 }).declarationUsedToday).toBe(true);
+  expect(game.snapshot({ kind: 'player', seat: 1 }).usedDeclarationsToday).toEqual(['roleGuess']);
   await game.dispatch({ type: 'enterNight' }, st);
   await game.dispatch({ type: 'enterDay' }, st);
   await shot(game, 5, 'explicit-shot'); expect(game.state.players[4]!.alive).toBe(false); game.close();

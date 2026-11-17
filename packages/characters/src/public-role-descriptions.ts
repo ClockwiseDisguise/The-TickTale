@@ -49,7 +49,7 @@ export const publicRoleDescriptions: readonly RoleDescription[] = [
   role('Pacifist', '和平主义者', 'townsfolk', '被处决的善良玩家可能不会死亡。'),
   role('Fool', '弄臣', 'townsfolk', '第一次你将要死亡时，你不会死亡。'),
   role('Tinker', '修补匠', 'outsider', '你随时可能死亡。'),
-  role('Moonchild', '月之子', 'outsider', '当你得知自己死亡时，公开选择一名存活玩家：如果他是善良的，他在当晚死亡。'),
+  role('Moonchild', '月之子', 'outsider', '当你得知自己死亡时，公开选择一名存活玩家（若你死于夜晚，则在下一个白天选择）：如果他是善良的，他在当晚死亡。请及时通过「公开声明」提交，白天结束时仍未选择则默认选择自己。'),
   role('Goon', '莽夫', 'outsider', '每个夜晚，第一个使用能力选择你的玩家醉酒直到下个黄昏；你的阵营转变为他的阵营。'),
   role('Lunatic', '疯子', 'outsider', '你以为你是一个恶魔，但其实你不是。恶魔知道你是谁和你每晚的选择。'),
   role('Godfather', '教父', 'minion', '在你的首个夜晚，你会得知有哪些外来者在场。如果今天有外来者死亡，你在当晚选择一名玩家：他死亡。[-1 或 +1 外来者]'),

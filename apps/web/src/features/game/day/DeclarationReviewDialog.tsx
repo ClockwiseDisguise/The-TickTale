@@ -37,6 +37,7 @@ export function DeclarationReviewDialog({ snapshot, review, outcome, send, error
       {review && <div className="public-declaration__summary">
         <p><strong>{declarationOwner(snapshot, review.actor) ? '你' : seatName(review.actor)}</strong>提交了公开声明。</p>
         {claim?.type === 'slayer' ? <><div className="public-declaration__role"><CharacterToken roleId="Slayer" /><strong>猎手</strong></div><p>声明对 <strong>{seatName(claim.target)}</strong> 使用猎手能力。</p></>
+          : claim?.type === 'moonchild' ? <><div className="public-declaration__role"><CharacterToken roleId="Moonchild" /><strong>月之子</strong></div><p>公开选择 <strong>{seatName(claim.target)}</strong>。</p></>
           : claim?.type === 'statement' ? <p className="game-callout public-declaration__text">{claim.text}</p>
           : claim?.type === 'roleGuess' ? <div>{claim.guesses.map((guess, index) => <p key={index}>{seatName(Number(guess.target))}：{snapshot.roles.find(role => role.id === guess.role)?.name ?? guess.role}</p>)}</div>
           : claim?.type === 'custom' ? <p className="game-callout public-declaration__text">{claim.tag}{claim.text ? `：${claim.text}` : ''}</p> : null}

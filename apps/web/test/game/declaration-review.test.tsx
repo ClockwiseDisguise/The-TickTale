@@ -36,7 +36,7 @@ it.each([true, false])('lets the storyteller allow or block the current private 
 });
 
 it('keeps the author waiting, acknowledges a block across refresh, and preserves the used daily chance', () => {
-  const state = playerSnapshot({ phase: 'day', gameId: 'review-game', pendingDeclarationReview: review, declarationUsedToday: true });
+  const state = playerSnapshot({ phase: 'day', gameId: 'review-game', pendingDeclarationReview: review, usedDeclarationsToday: ['slayer', 'statement'] });
   const game = openRoom(state);
   const waiting = screen.getByRole('dialog', { name: title });
   expect(waiting.textContent).toContain('你提交了公开声明。');
@@ -113,7 +113,7 @@ it('preserves a previously submitted text retry after the text editor is removed
   const snapshot = playerSnapshot({ phase: 'day', gameId: 'retry-review' });
   const send = vi.fn((_command: Command) => true);
   const props = { snapshot, room, send, begin() {}, now: 0 };
-  sessionStorage.setItem(`slayer:retry-review:${snapshot.selfSeatId}`, JSON.stringify({ type: 'statement', text: '我的公开声明', intentId: 'legacy-text', day: snapshot.round }));
+  sessionStorage.setItem(`declaration:retry-review:${snapshot.selfSeatId}`, JSON.stringify({ type: 'statement', text: '我的公开声明', intentId: 'legacy-text', day: snapshot.round }));
   const view = render(<DeclarationPanel {...props} />);
   fireEvent.click(screen.getByRole('button', { name: '重试同一声明' }));
   expect(send.mock.calls[0]?.[0]).toMatchObject({ type: 'publicClaim', text: '我的公开声明', intentId: expect.any(String) });
@@ -127,10 +127,10 @@ it('preserves a previously submitted text retry after the text editor is removed
 it('drops a previous day retry and enables a fresh daily chance', () => {
   const snapshot = playerSnapshot({ phase: 'day', gameId: 'daily-review' });
   const props = { snapshot, room, send: vi.fn(() => true), begin() {}, now: 0 };
-  sessionStorage.setItem(`slayer:daily-review:${snapshot.selfSeatId}`, JSON.stringify({ type: 'slayer', id: 's2', intentId: 'day-one', day: snapshot.round }));
+  sessionStorage.setItem(`declaration:daily-review:${snapshot.selfSeatId}`, JSON.stringify({ type: 'slayer', id: 's2', intentId: 'day-one', day: snapshot.round }));
   const view = render(<DeclarationPanel {...props} />);
   expect(screen.getByRole('button', { name: '重试同一声明' })).toBeTruthy();
-  view.rerender(<DeclarationPanel {...props} snapshot={{ ...snapshot, round: 2, declarationUsedToday: false }} />);
+  view.rerender(<DeclarationPanel {...props} snapshot={{ ...snapshot, round: 2, usedDeclarationsToday: [] }} />);
   expect(screen.queryByRole('button', { name: '重试同一声明' })).toBeNull();
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '公开声明角色' }).disabled).toBe(false);
 });
