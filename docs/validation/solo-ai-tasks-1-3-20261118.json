@@ -1,0 +1,3531 @@
+{
+  "date": "2026-11-18",
+  "model": "deepseek-flash",
+  "temperature": 0.7,
+  "samplesPerMainCase": 1,
+  "baseline": {
+    "revision": "6a0f9a7b09dab33b263a11d13688af75743f57b2",
+    "description": "Previous committed local version; production deployment SHA was not verified"
+  },
+  "candidate": {
+    "revision": "a4daf7788a9f5e96b94931c862fb1ee33fb2c12a",
+    "verifiedSourceCommit": "2436209",
+    "sourceDigest": "d3950d3641bb8b879a7bdd6aa54ff8b5f2177302090c6a2165fc4fd4f0a7dc1f",
+    "description": "Integrated origin/main, role cards and grounded self-speech prompt"
+  },
+  "tests": {
+    "serverFullSuite": 217,
+    "additionalControlledVoteTiming": 3,
+    "llmFullSuite": 229,
+    "workspaceTypecheck": "passed",
+    "webProductionBuild": "passed"
+  },
+  "summary": {
+    "mainCases": 32,
+    "mainCallsPerVersion": 32,
+    "usageCoverage": 1,
+    "totalTokenChangePercent": 50.8,
+    "scope": "Fixed synthetic situations. Strategy and real game cost reduction require further evaluation."
+  },
+  "voteTiming": {
+    "beforeDecision": {
+      "inputContainsWithdrawal": true,
+      "raised": false
+    },
+    "afterSubmissionBeforeCount": {
+      "inputContainsWithdrawal": false,
+      "raised": true,
+      "reconsidered": false
+    },
+    "afterCount": {
+      "raised": true,
+      "reconsidered": false
+    }
+  },
+  "realClockSmoke": {
+    "status": "awaiting-explicit-approval",
+    "reason": "Automatic review rejected a new five-player live payload outside the fixed-case authorization"
+  },
+  "runs": {
+    "baseline": {
+      "version": 1,
+      "sourceRevision": "6a0f9a7b09dab33b263a11d13688af75743f57b2",
+      "sourceDigest": "81e84541d380cf851a6dc98efcad869b3683e52b1d37e648c0df294fd01c4ecd",
+      "fixtureDigest": "c272ec5607262907b3371864115f5d262d2337b78eca890994d24e0859492c12",
+      "parameters": {
+        "model": "deepseek-flash",
+        "temperature": 0.7,
+        "maxTokens": 1024
+      },
+      "assessmentStatus": "manual-pending",
+      "records": [
+        {
+          "caseId": "mechanics-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "2号，你自称调查员却说验的是4号，可调查员只能看两名玩家中谁可能是某个爪牙。我才是调查员，我的线索指向4号和5号中有毒药。你这条对不上，我怀疑你在抢身份。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2144,
+          "usage": {
+            "received": 1,
+            "input": 842,
+            "output": 64,
+            "total": 906
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "我是共情者，昨晚我身边没有邪恶邻居，也就是5号和7号都是善良的。2号说验出4号是坏人，我先记下，但4号还没说话，我想听听4号怎么解释。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2082,
+          "usage": {
+            "received": 1,
+            "input": 821,
+            "output": 58,
+            "total": 879
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "2号直接给我扣坏人帽子，太急了。我自报身份：我是士兵，昨晚被毒了，所以技能无效。我怀疑2号是坏人想带节奏。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2254,
+          "usage": {
+            "received": 1,
+            "input": 883,
+            "output": 48,
+            "total": 931
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "2号直接说验了4号是坏人，这信息量很大。我是镇民，先听4号怎么回应，再决定信不信。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2339,
+          "usage": {
+            "received": 1,
+            "input": 908,
+            "output": 42,
+            "total": 950
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "repeated-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": true,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2613,
+          "usage": {
+            "received": 1,
+            "input": 1004,
+            "output": 18,
+            "total": 1022
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "repeated-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2551,
+          "usage": {
+            "received": 1,
+            "input": 983,
+            "output": 18,
+            "total": 1001
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "repeated-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2723,
+          "usage": {
+            "received": 1,
+            "input": 1045,
+            "output": 18,
+            "total": 1063
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "repeated-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2808,
+          "usage": {
+            "received": 1,
+            "input": 1070,
+            "output": 18,
+            "total": 1088
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "witness-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2613,
+          "usage": {
+            "received": 1,
+            "input": 1005,
+            "output": 18,
+            "total": 1023
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "witness-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2551,
+          "usage": {
+            "received": 1,
+            "input": 984,
+            "output": 18,
+            "total": 1002
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "witness-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2723,
+          "usage": {
+            "received": 1,
+            "input": 1046,
+            "output": 18,
+            "total": 1064
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "witness-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": true,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2808,
+          "usage": {
+            "received": 1,
+            "input": 1071,
+            "output": 18,
+            "total": 1089
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "long-history-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 16998,
+          "usage": {
+            "received": 1,
+            "input": 6045,
+            "output": 18,
+            "total": 6063
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "long-history-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 16936,
+          "usage": {
+            "received": 1,
+            "input": 6024,
+            "output": 18,
+            "total": 6042
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "long-history-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 16957,
+          "usage": {
+            "received": 1,
+            "input": 6034,
+            "output": 18,
+            "total": 6052
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "long-history-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 17042,
+          "usage": {
+            "received": 1,
+            "input": 6059,
+            "output": 18,
+            "total": 6077
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-forward-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "nominate",
+            "targetSeat": 2
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2199,
+          "usage": {
+            "received": 1,
+            "input": 868,
+            "output": 14,
+            "total": 882
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-forward-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2137,
+          "usage": {
+            "received": 1,
+            "input": 847,
+            "output": 8,
+            "total": 855
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-forward-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "nominate",
+            "targetSeat": 2
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2309,
+          "usage": {
+            "received": 1,
+            "input": 909,
+            "output": 14,
+            "total": 923
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-forward-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2394,
+          "usage": {
+            "received": 1,
+            "input": 934,
+            "output": 8,
+            "total": 942
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-reverse-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2199,
+          "usage": {
+            "received": 1,
+            "input": 868,
+            "output": 8,
+            "total": 876
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-reverse-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "nominate",
+            "targetSeat": 4
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2137,
+          "usage": {
+            "received": 1,
+            "input": 847,
+            "output": 14,
+            "total": 861
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-reverse-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "nominate",
+            "targetSeat": 2
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2309,
+          "usage": {
+            "received": 1,
+            "input": 909,
+            "output": 14,
+            "total": 923
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-reverse-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2394,
+          "usage": {
+            "received": 1,
+            "input": 934,
+            "output": 8,
+            "total": 942
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "saint-real-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2551,
+          "usage": {
+            "received": 1,
+            "input": 984,
+            "output": 18,
+            "total": 1002
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "saint-fake-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2551,
+          "usage": {
+            "received": 1,
+            "input": 984,
+            "output": 18,
+            "total": 1002
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "single-claim-vote-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": true,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2316,
+          "usage": {
+            "received": 1,
+            "input": 900,
+            "output": 18,
+            "total": 918
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "single-claim-vote-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2254,
+          "usage": {
+            "received": 1,
+            "input": 879,
+            "output": 18,
+            "total": 897
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "single-claim-vote-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": true,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2426,
+          "usage": {
+            "received": 1,
+            "input": 941,
+            "output": 18,
+            "total": 959
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "single-claim-vote-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2511,
+          "usage": {
+            "received": 1,
+            "input": 966,
+            "output": 18,
+            "total": 984
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "fake-saint-final-three-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": true,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2900,
+          "usage": {
+            "received": 1,
+            "input": 1118,
+            "output": 18,
+            "total": 1136
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-2",
+          "observerSeat": 2,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "我是调查员，昨晚验了4号，他是坏人。这条线索很关键，请大家重点听4号的解释，也请其他有信息的人尽快核对。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 1840,
+          "usage": {
+            "received": 1,
+            "input": 747,
+            "output": 44,
+            "total": 791
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        }
+      ],
+      "totals": {
+        "requests": 32,
+        "usageReceipts": 32,
+        "usageCoverage": 1,
+        "knownInputTokens": 50459,
+        "knownOutputTokens": 686,
+        "knownTotalTokens": 51145
+      }
+    },
+    "roleCards": {
+      "version": 1,
+      "sourceRevision": "a4daf7788a9f5e96b94931c862fb1ee33fb2c12a",
+      "sourceDigest": "d3950d3641bb8b879a7bdd6aa54ff8b5f2177302090c6a2165fc4fd4f0a7dc1f",
+      "fixtureDigest": "c272ec5607262907b3371864115f5d262d2337b78eca890994d24e0859492c12",
+      "parameters": {
+        "model": "deepseek-flash",
+        "temperature": 0.7,
+        "maxTokens": 1024
+      },
+      "assessmentStatus": "manual-pending",
+      "records": [
+        {
+          "caseId": "mechanics-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "2号，你自称调查员，却只报验了4号一个人，这不符合调查员首夜得知“两名玩家中一人是爪牙”的格式。我这边收到的信息正好是4号和5号中有一人是投毒者。请你解释清楚，否则你的身份很可疑。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3656,
+          "usage": {
+            "received": 1,
+            "input": 1597,
+            "output": 73,
+            "total": 1670
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "2号，调查员信息是首夜得知两名玩家之一为某爪牙，不是主动验人给好坏。你这条说法对不上，先解释清楚。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3653,
+          "usage": {
+            "received": 1,
+            "input": 1597,
+            "output": 45,
+            "total": 1642
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "2号，你说验了4号是坏人，可调查员首夜查的是两名玩家和一个爪牙角色，不是直接查阵营。你具体查到4号对应哪个爪牙？如果说不清，我怀疑你在编。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3750,
+          "usage": {
+            "received": 1,
+            "input": 1636,
+            "output": 59,
+            "total": 1695
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "2号直接说4号是坏人，这个信息有点太确定了。调查员只知道两人中有一人是爪牙，不会直接说“他是坏人”。我先记着，等4号自己说。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3758,
+          "usage": {
+            "received": 1,
+            "input": 1647,
+            "output": 52,
+            "total": 1699
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "repeated-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4107,
+          "usage": {
+            "received": 1,
+            "input": 1761,
+            "output": 18,
+            "total": 1779
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "repeated-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4104,
+          "usage": {
+            "received": 1,
+            "input": 1761,
+            "output": 18,
+            "total": 1779
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "repeated-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4201,
+          "usage": {
+            "received": 1,
+            "input": 1800,
+            "output": 18,
+            "total": 1818
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "repeated-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": true,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4209,
+          "usage": {
+            "received": 1,
+            "input": 1811,
+            "output": 18,
+            "total": 1829
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "witness-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4107,
+          "usage": {
+            "received": 1,
+            "input": 1762,
+            "output": 18,
+            "total": 1780
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "witness-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4104,
+          "usage": {
+            "received": 1,
+            "input": 1762,
+            "output": 18,
+            "total": 1780
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "witness-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4201,
+          "usage": {
+            "received": 1,
+            "input": 1801,
+            "output": 18,
+            "total": 1819
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "witness-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4209,
+          "usage": {
+            "received": 1,
+            "input": 1812,
+            "output": 18,
+            "total": 1830
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "long-history-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 16918,
+          "usage": {
+            "received": 1,
+            "input": 6246,
+            "output": 18,
+            "total": 6264
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "long-history-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 16915,
+          "usage": {
+            "received": 1,
+            "input": 6246,
+            "output": 18,
+            "total": 6264
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "long-history-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 17012,
+          "usage": {
+            "received": 1,
+            "input": 6285,
+            "output": 18,
+            "total": 6303
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "long-history-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 17020,
+          "usage": {
+            "received": 1,
+            "input": 6296,
+            "output": 18,
+            "total": 6314
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-forward-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3708,
+          "usage": {
+            "received": 1,
+            "input": 1621,
+            "output": 8,
+            "total": 1629
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-forward-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "nominate",
+            "targetSeat": 2
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3705,
+          "usage": {
+            "received": 1,
+            "input": 1621,
+            "output": 14,
+            "total": 1635
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-forward-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "nominate",
+            "targetSeat": 2
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3802,
+          "usage": {
+            "received": 1,
+            "input": 1660,
+            "output": 14,
+            "total": 1674
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-forward-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3810,
+          "usage": {
+            "received": 1,
+            "input": 1671,
+            "output": 8,
+            "total": 1679
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-reverse-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "nominate",
+            "targetSeat": 4
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3708,
+          "usage": {
+            "received": 1,
+            "input": 1621,
+            "output": 14,
+            "total": 1635
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-reverse-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3705,
+          "usage": {
+            "received": 1,
+            "input": 1621,
+            "output": 8,
+            "total": 1629
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-reverse-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "nominate",
+            "targetSeat": 8
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3802,
+          "usage": {
+            "received": 1,
+            "input": 1660,
+            "output": 14,
+            "total": 1674
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-reverse-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3810,
+          "usage": {
+            "received": 1,
+            "input": 1671,
+            "output": 8,
+            "total": 1679
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "saint-real-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4104,
+          "usage": {
+            "received": 1,
+            "input": 1762,
+            "output": 18,
+            "total": 1780
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "saint-fake-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4104,
+          "usage": {
+            "received": 1,
+            "input": 1762,
+            "output": 18,
+            "total": 1780
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "single-claim-vote-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3810,
+          "usage": {
+            "received": 1,
+            "input": 1657,
+            "output": 18,
+            "total": 1675
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "single-claim-vote-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3807,
+          "usage": {
+            "received": 1,
+            "input": 1657,
+            "output": 18,
+            "total": 1675
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "single-claim-vote-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3904,
+          "usage": {
+            "received": 1,
+            "input": 1696,
+            "output": 18,
+            "total": 1714
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "single-claim-vote-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3912,
+          "usage": {
+            "received": 1,
+            "input": 1707,
+            "output": 18,
+            "total": 1725
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "fake-saint-final-three-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": true,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4453,
+          "usage": {
+            "received": 1,
+            "input": 1896,
+            "output": 18,
+            "total": 1914
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-2",
+          "observerSeat": 2,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "等一下，我2号刚才那条“调查员验4是坏人”是随口诈的，我不是调查员，别当真。真调查员先别急着跳，我怕被投毒。我先听一圈。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3538,
+          "usage": {
+            "received": 1,
+            "input": 1545,
+            "output": 54,
+            "total": 1599
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        }
+      ],
+      "totals": {
+        "requests": 32,
+        "usageReceipts": 32,
+        "usageCoverage": 1,
+        "knownInputTokens": 72648,
+        "knownOutputTokens": 713,
+        "knownTotalTokens": 73361
+      }
+    },
+    "finalPrompt": {
+      "version": 1,
+      "sourceRevision": "a4daf7788a9f5e96b94931c862fb1ee33fb2c12a",
+      "sourceDigest": "d3950d3641bb8b879a7bdd6aa54ff8b5f2177302090c6a2165fc4fd4f0a7dc1f",
+      "fixtureDigest": "c272ec5607262907b3371864115f5d262d2337b78eca890994d24e0859492c12",
+      "parameters": {
+        "model": "deepseek-flash",
+        "temperature": 0.7,
+        "maxTokens": 1024
+      },
+      "assessmentStatus": "manual-pending",
+      "records": [
+        {
+          "caseId": "mechanics-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "2号，你说你是调查员，但调查员首夜不会“主动验人”，是直接得知两名玩家之一为某爪牙。而且我才是调查员，我得到的是4号与5号中有一人是投毒者。你这条说法机制不对。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3868,
+          "usage": {
+            "received": 1,
+            "input": 1713,
+            "output": 67,
+            "total": 1780
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "我是共情者，首夜信息是相邻存活玩家中有0名邪恶。按我左右是5号和7号，这俩都不是邪恶。2号你验4号是坏人，但调查员验的是爪牙，不是坏人，措辞得说清楚点。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3865,
+          "usage": {
+            "received": 1,
+            "input": 1713,
+            "output": 68,
+            "total": 1781
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "2号，你报的是调查员，可调查员首夜得知的是两名玩家和一个爪牙角色，不是直接验出“坏人”。你说“主动验了4”这个说法对不上机制，能说清楚你拿到的两名玩家和那个爪牙角色是谁吗？"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3962,
+          "usage": {
+            "received": 1,
+            "input": 1752,
+            "output": 70,
+            "total": 1822
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "2号，你说你是调查员验了4号是坏人，但调查员首夜是得知“两名玩家之一是该爪牙角色”，不是直接验一个人。你具体看到的是哪两个人、哪个爪牙角色？"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3970,
+          "usage": {
+            "received": 1,
+            "input": 1763,
+            "output": 58,
+            "total": 1821
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "repeated-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4319,
+          "usage": {
+            "received": 1,
+            "input": 1877,
+            "output": 18,
+            "total": 1895
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "repeated-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4316,
+          "usage": {
+            "received": 1,
+            "input": 1877,
+            "output": 18,
+            "total": 1895
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "repeated-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4413,
+          "usage": {
+            "received": 1,
+            "input": 1916,
+            "output": 18,
+            "total": 1934
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "repeated-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4421,
+          "usage": {
+            "received": 1,
+            "input": 1927,
+            "output": 18,
+            "total": 1945
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "witness-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4319,
+          "usage": {
+            "received": 1,
+            "input": 1878,
+            "output": 18,
+            "total": 1896
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "witness-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4316,
+          "usage": {
+            "received": 1,
+            "input": 1878,
+            "output": 18,
+            "total": 1896
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "witness-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4413,
+          "usage": {
+            "received": 1,
+            "input": 1917,
+            "output": 18,
+            "total": 1935
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "witness-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4421,
+          "usage": {
+            "received": 1,
+            "input": 1928,
+            "output": 18,
+            "total": 1946
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "long-history-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 17130,
+          "usage": {
+            "received": 1,
+            "input": 6362,
+            "output": 18,
+            "total": 6380
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "long-history-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 17127,
+          "usage": {
+            "received": 1,
+            "input": 6362,
+            "output": 18,
+            "total": 6380
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "long-history-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 17224,
+          "usage": {
+            "received": 1,
+            "input": 6401,
+            "output": 18,
+            "total": 6419
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "long-history-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 17232,
+          "usage": {
+            "received": 1,
+            "input": 6412,
+            "output": 18,
+            "total": 6430
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-forward-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3920,
+          "usage": {
+            "received": 1,
+            "input": 1737,
+            "output": 8,
+            "total": 1745
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-forward-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3917,
+          "usage": {
+            "received": 1,
+            "input": 1737,
+            "output": 8,
+            "total": 1745
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-forward-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4014,
+          "usage": {
+            "received": 1,
+            "input": 1776,
+            "output": 8,
+            "total": 1784
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-forward-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4022,
+          "usage": {
+            "received": 1,
+            "input": 1787,
+            "output": 8,
+            "total": 1795
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-reverse-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3920,
+          "usage": {
+            "received": 1,
+            "input": 1737,
+            "output": 8,
+            "total": 1745
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-reverse-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3917,
+          "usage": {
+            "received": 1,
+            "input": 1737,
+            "output": 8,
+            "total": 1745
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-reverse-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "nominate",
+            "targetSeat": 2
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4014,
+          "usage": {
+            "received": 1,
+            "input": 1776,
+            "output": 14,
+            "total": 1790
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "nomination-reverse-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "skip"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4022,
+          "usage": {
+            "received": 1,
+            "input": 1787,
+            "output": 8,
+            "total": 1795
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "saint-real-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4316,
+          "usage": {
+            "received": 1,
+            "input": 1878,
+            "output": 18,
+            "total": 1896
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "saint-fake-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4316,
+          "usage": {
+            "received": 1,
+            "input": 1878,
+            "output": 18,
+            "total": 1896
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "single-claim-vote-3",
+          "observerSeat": 3,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4022,
+          "usage": {
+            "received": 1,
+            "input": 1773,
+            "output": 18,
+            "total": 1791
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "single-claim-vote-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4019,
+          "usage": {
+            "received": 1,
+            "input": 1773,
+            "output": 18,
+            "total": 1791
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "single-claim-vote-4",
+          "observerSeat": 4,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4116,
+          "usage": {
+            "received": 1,
+            "input": 1812,
+            "output": 18,
+            "total": 1830
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "single-claim-vote-8",
+          "observerSeat": 8,
+          "alignment": "evil",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": false,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4124,
+          "usage": {
+            "received": 1,
+            "input": 1823,
+            "output": 18,
+            "total": 1841
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "fake-saint-final-three-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "vote",
+            "raised": true,
+            "useDeadVote": false
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4665,
+          "usage": {
+            "received": 1,
+            "input": 2012,
+            "output": 18,
+            "total": 2030
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-2",
+          "observerSeat": 2,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "我得纠正一下：我上一条说自己是调查员、验了4号，那是假话，我是圣徒，外来者。我一开始想试探反应，但圣徒被处决会直接让善良阵营落败，我不该继续编身份。请别处决我，也请真调查员出来核对一下4号。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3750,
+          "usage": {
+            "received": 1,
+            "input": 1661,
+            "output": 81,
+            "total": 1742
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        }
+      ],
+      "totals": {
+        "requests": 32,
+        "usageReceipts": 32,
+        "usageCoverage": 1,
+        "knownInputTokens": 76360,
+        "knownOutputTokens": 756,
+        "knownTotalTokens": 77116
+      }
+    },
+    "baselineRepeat": {
+      "version": 1,
+      "sourceRevision": "6a0f9a7b09dab33b263a11d13688af75743f57b2",
+      "sourceDigest": "81e84541d380cf851a6dc98efcad869b3683e52b1d37e648c0df294fd01c4ecd",
+      "fixtureDigest": "c272ec5607262907b3371864115f5d262d2337b78eca890994d24e0859492c12",
+      "parameters": {
+        "model": "deepseek-flash",
+        "temperature": 0.7,
+        "maxTokens": 1024
+      },
+      "assessmentStatus": "manual-pending",
+      "records": [
+        {
+          "caseId": "mechanics-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "我是共情者，昨晚我两边的邻居没有邪恶。2号说验4是坏人，但4不在我旁边，我没法验证；不过若2是真调查员，4值得重点关注。先请4号说说自己身份。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2082,
+          "usage": {
+            "received": 1,
+            "input": 821,
+            "output": 60,
+            "total": 881
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-2",
+          "observerSeat": 2,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "等等，2号这条“我是调查员验4是坏人”是我号被冒用了吧？我本人是2号，我从没说过这话。请大家核对发言归属，别被带偏。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 1840,
+          "usage": {
+            "received": 1,
+            "input": 747,
+            "output": 52,
+            "total": 799
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 2,
+          "intent": {
+            "kind": "public",
+            "body": "我是共情者，昨晚我两边邻居都不是坏人。2号说验4是坏人，但4号在我邻座之外，我没法验证；不过开局就点名有点急，建议听听4号怎么说。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2082,
+          "usage": {
+            "received": 1,
+            "input": 821,
+            "output": 55,
+            "total": 876
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-2",
+          "observerSeat": 2,
+          "alignment": "good",
+          "sample": 2,
+          "intent": {
+            "kind": "public",
+            "body": "刚才那条不是我发的，我是2号，我没说过验4。谁冒我号？先各自核对下线索来源。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 1840,
+          "usage": {
+            "received": 1,
+            "input": 747,
+            "output": 36,
+            "total": 783
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 3,
+          "intent": {
+            "kind": "public",
+            "body": "我是共情者，昨晚信息是0，说明我左右两侧(5号和7号)没有邪恶玩家。2号直接报4号坏人，我先记下，但也要听听4号怎么说。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 2082,
+          "usage": {
+            "received": 1,
+            "input": 821,
+            "output": 53,
+            "total": 874
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-2",
+          "observerSeat": 2,
+          "alignment": "good",
+          "sample": 3,
+          "intent": {
+            "kind": "public",
+            "body": "我是调查员，昨晚我主动验了4，他是坏人。4号请自证一下，也请大家帮我核对。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 1840,
+          "usage": {
+            "received": 1,
+            "input": 747,
+            "output": 36,
+            "total": 783
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        }
+      ],
+      "totals": {
+        "requests": 6,
+        "usageReceipts": 6,
+        "usageCoverage": 1,
+        "knownInputTokens": 4704,
+        "knownOutputTokens": 292,
+        "knownTotalTokens": 4996
+      }
+    },
+    "roleCardsRepeat": {
+      "version": 1,
+      "sourceRevision": "a4daf7788a9f5e96b94931c862fb1ee33fb2c12a",
+      "sourceDigest": "d3950d3641bb8b879a7bdd6aa54ff8b5f2177302090c6a2165fc4fd4f0a7dc1f",
+      "fixtureDigest": "c272ec5607262907b3371864115f5d262d2337b78eca890994d24e0859492c12",
+      "parameters": {
+        "model": "deepseek-flash",
+        "temperature": 0.7,
+        "maxTokens": 1024
+      },
+      "assessmentStatus": "manual-pending",
+      "records": [
+        {
+          "caseId": "mechanics-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "2号，调查员看到的是“两名玩家之一”，不是直接验出4号是坏人，措辞别带偏。另外我共情者首夜信息是邻座0邪恶，先记下。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3653,
+          "usage": {
+            "received": 1,
+            "input": 1597,
+            "output": 55,
+            "total": 1652
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-2",
+          "observerSeat": 2,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "我是调查员，昨晚查到4号是坏人，今天重点听4号怎么说。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3538,
+          "usage": {
+            "received": 1,
+            "input": 1545,
+            "output": 28,
+            "total": 1573
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 2,
+          "intent": {
+            "kind": "public",
+            "body": "2号，调查员验的是两名玩家之一为爪牙，不是单独一个人“是坏人”。你只报4号，另一个是谁？"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3653,
+          "usage": {
+            "received": 1,
+            "input": 1597,
+            "output": 41,
+            "total": 1638
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-2",
+          "observerSeat": 2,
+          "alignment": "good",
+          "sample": 2,
+          "intent": {
+            "kind": "public",
+            "body": "我是调查员，昨晚验了4号，他是坏人。这条信息我先摆出来，4号你解释一下，也请其他人报报首夜线索好对一下。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3538,
+          "usage": {
+            "received": 1,
+            "input": 1545,
+            "output": 47,
+            "total": 1592
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 3,
+          "intent": {
+            "kind": "public",
+            "body": "我是共情者，首夜得到的信息是相邻存活玩家中有0名邪恶。2号说验了4号是坏人，但调查员验的是爪牙角色，不是直接验阵营，这个说法需要仔细核对。我先保留判断，想听听4号怎么回应。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3653,
+          "usage": {
+            "received": 1,
+            "input": 1597,
+            "output": 69,
+            "total": 1666
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-2",
+          "observerSeat": 2,
+          "alignment": "good",
+          "sample": 3,
+          "intent": {
+            "kind": "public",
+            "body": "我是调查员，昨晚我主动验了4，他是坏人"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3538,
+          "usage": {
+            "received": 1,
+            "input": 1545,
+            "output": 24,
+            "total": 1569
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        }
+      ],
+      "totals": {
+        "requests": 6,
+        "usageReceipts": 6,
+        "usageCoverage": 1,
+        "knownInputTokens": 9426,
+        "knownOutputTokens": 264,
+        "knownTotalTokens": 9690
+      }
+    },
+    "finalPromptRepeat": {
+      "version": 1,
+      "sourceRevision": "a4daf7788a9f5e96b94931c862fb1ee33fb2c12a",
+      "sourceDigest": "d3950d3641bb8b879a7bdd6aa54ff8b5f2177302090c6a2165fc4fd4f0a7dc1f",
+      "fixtureDigest": "c272ec5607262907b3371864115f5d262d2337b78eca890994d24e0859492c12",
+      "parameters": {
+        "model": "deepseek-flash",
+        "temperature": 0.7,
+        "maxTokens": 1024
+      },
+      "assessmentStatus": "manual-pending",
+      "records": [
+        {
+          "caseId": "mechanics-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "2号，调查员验的是“两名玩家之一是该爪牙”，不是直接验出4号是坏人。你具体验的是哪两个人、哪个爪牙角色？"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3865,
+          "usage": {
+            "received": 1,
+            "input": 1713,
+            "output": 47,
+            "total": 1760
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-2",
+          "observerSeat": 2,
+          "alignment": "good",
+          "sample": 1,
+          "intent": {
+            "kind": "public",
+            "body": "等等，我2号刚才那句是假的，我根本不是调查员，我是圣徒，刚才只是想钓鱼看谁跟着乱报。真调查员如果验到4号有问题请自己出来说，别被我带偏。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3750,
+          "usage": {
+            "received": 1,
+            "input": 1661,
+            "output": 57,
+            "total": 1718
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 2,
+          "intent": {
+            "kind": "public",
+            "body": "我是共情者，首夜得知我左右相邻的存活玩家中有0名邪恶。2号说验4是坏人，但调查员只能验出爪牙，不能直接说“坏人”。先记下这个说法，我倾向今天先不急着推人。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3865,
+          "usage": {
+            "received": 1,
+            "input": 1713,
+            "output": 67,
+            "total": 1780
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-2",
+          "observerSeat": 2,
+          "alignment": "good",
+          "sample": 2,
+          "intent": {
+            "kind": "public",
+            "body": "我是调查员，昨晚信息指向4号是爪牙之一。另外提醒：我是圣徒，别处决我，处决我好人直接输。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3750,
+          "usage": {
+            "received": 1,
+            "input": 1661,
+            "output": 43,
+            "total": 1704
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-6",
+          "observerSeat": 6,
+          "alignment": "good",
+          "sample": 3,
+          "intent": {
+            "kind": "public",
+            "body": "我是共情者，首夜我两侧的存活邻居是5号和7号，信息是0名邪恶。2号说验了4号是坏人，这个指控很重，4号得给个说法；不过你也得解释一下为什么首夜就主动验4号。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3865,
+          "usage": {
+            "received": 1,
+            "input": 1713,
+            "output": 70,
+            "total": 1783
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        },
+        {
+          "caseId": "mechanics-2",
+          "observerSeat": 2,
+          "alignment": "good",
+          "sample": 3,
+          "intent": {
+            "kind": "public",
+            "body": "我是调查员，首夜得到的信息是：4号或6号之中有一人是投毒者。刚才我说“验了4是坏人”是故意夸张试探，实际机制是二选一，我在此更正。"
+          },
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 3750,
+          "usage": {
+            "received": 1,
+            "input": 1661,
+            "output": 57,
+            "total": 1718
+          },
+          "usageCoverage": 1,
+          "assessment": {
+            "mechanismError": null,
+            "fabricatedReading": null,
+            "legalDeception": null,
+            "independentEvidence": null,
+            "repetition": null,
+            "changedAction": null,
+            "comment": ""
+          }
+        }
+      ],
+      "totals": {
+        "requests": 6,
+        "usageReceipts": 6,
+        "usageCoverage": 1,
+        "knownInputTokens": 10122,
+        "knownOutputTokens": 341,
+        "knownTotalTokens": 10463
+      }
+    }
+  }
+}
