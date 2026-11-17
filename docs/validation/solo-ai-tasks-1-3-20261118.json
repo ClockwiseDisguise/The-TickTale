@@ -43,8 +43,20 @@
     }
   },
   "realClockSmoke": {
-    "status": "awaiting-explicit-approval",
-    "reason": "Automatic review rejected a new five-player live payload outside the fixed-case authorization"
+    "status": "passed",
+    "sourceCommit": "80319fd",
+    "syntheticHuman": true,
+    "realClock": true,
+    "elapsedMs": 106197,
+    "aiMessages": 3,
+    "addressedSeatReplyDelayMs": 4215,
+    "warningCount": 0,
+    "knownTotalTokens": 28251,
+    "requests": 12,
+    "usageCoverage": 0.9166666666666666,
+    "unknownUsageRequests": 1,
+    "finalLifecycle": "running",
+    "report": "solo-ai-real-clock-20261118.json"
   },
   "runs": {
     "baseline": {
