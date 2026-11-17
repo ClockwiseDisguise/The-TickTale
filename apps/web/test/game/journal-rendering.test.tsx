@@ -4,6 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import type { GameInformation, JournalEvent } from '@ticktale/core';
 import { journalEntry } from '../fixtures/journal';
 import { informationReceipt, journalPhase, ownInformationEntries, personalJournalEntries, renderInformation, renderJournalEntry } from '../../src/features/game/journal/journalRendering';
+import { compactEntry } from '../../src/features/game/journal/summaryText';
 import { ReceivedNightInformation } from '../../src/features/game/night/NightInformation';
 import { playerSnapshot } from '../fixtures/snapshots';
 
@@ -38,6 +39,11 @@ const cases: Array<[JournalEvent, string]> = [
 ];
 it.each(cases)('renders canonical $0.type with meaningful fact text', (event, expected) => {
   expect(renderJournalEntry(journalEntry(1, event))).toContain(expected);
+});
+it.each(cases)('summarizes $0.type without exposing internal action/effect identifiers', event => {
+  const text = compactEntry(journalEntry(1, event, { actionId: 'opaque-internal-action' }), {});
+  expect(text).toMatch(/[\u4e00-\u9fff]/u);
+  expect(text).not.toMatch(/opaque-internal-action|父行动|来源行动|效果 e1|undefined/);
 });
 it('renders all hands in one line grouped by stance and marks consumed ghost votes', () => {
   const entry = journalEntry(1, { type: 'vote.cast', nominee: 4, casts: [
@@ -136,7 +142,7 @@ it('keeps personal receipt/choice ownership after reveal even when someone else 
     journalEntry(6, { type: 'action.started', role: 'chef', abilityKey: 'information', mode: 'actual' }, { actorSeat: 1 }),
   ];
   expect(ownInformationEntries(entries, 1).map(entry => entry.id)).toEqual(['j1']);
-  expect(personalJournalEntries(entries, 1).map(entry => entry.id)).toEqual(['j1', 'j4', 'j6']);
+  expect(personalJournalEntries(entries, 1).map(entry => entry.id)).toEqual(['j1', 'j4']);
   expect(personalJournalEntries(entries, undefined)).toEqual([]);
 });
 it('renders historical cards with actual zero/false values and no revealed target identity substitution', () => {

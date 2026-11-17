@@ -3,7 +3,7 @@ import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { JournalList } from '../journal/JournalList';
-import { personalJournalEntries } from '../journal/journalRendering';
+import { journalRoleId, personalJournalEntries } from '../journal/journalRendering';
 import { ActionCard } from '../night/ActionCard';
 import { ChoiceResultCard, ReceivedNightInformation } from '../night/NightInformation';
 import { roleIdle } from '../night/roleIdle';
@@ -15,8 +15,11 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   if (room.viewer === 'spectator' && snapshot.phase !== 'setup') return <EmptyState title="观众席" description="你可以查看公开对局状态、剧本与公开事件。角色和技能内容对观众保密。" icon={<BookOpen />} />;
   if (!role) return <div className="game-panel-body"><EmptyState title="角色尚未分发" description={snapshot.selfSeatId ? '你已落座。等待说书人完成配置并分发角色。' : '选择左侧一个空座位，加入即将开始的故事。'} icon={<Moon size={38} />} /></div>;
   const action = snapshot.myAction;
+  const selfSeat = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number;
+  const personalEntries = personalJournalEntries(snapshot.journal, selfSeat);
   const displayedActionId = snapshot.phase === 'night' && !snapshot.grimoire && action?.stage === 'complete' ? action.id : undefined;
-  const history = snapshot.actionHistory?.filter(entry => entry.roleId !== 'Fortuneteller' && entry.id !== displayedActionId && (entry.targets.length || entry.roleTargets.length)) ?? [];
+  const history = snapshot.actionHistory?.filter(entry => entry.roleId !== 'Fortuneteller' && entry.id !== displayedActionId && (entry.targets.length || entry.roleTargets.length) &&
+    !personalEntries.some(item => item.event.type === 'choice.made' && journalRoleId(item.event.displayRole) === journalRoleId(entry.roleId) && item.day + 1 === entry.round)) ?? [];
   return <div className="game-panel-body"><div className="my-role-heading"><RoleIcon role={role} size={94} /><div><h2>{role.name}</h2><span className={`faction-label faction-label--${snapshot.myRole?.faction}`}>{snapshot.myRole?.faction === 'good' ? '善良阵营' : '邪恶阵营'} · {CATEGORY_NAMES[role.category]}</span></div></div>
     <section className="game-section"><h3>你的能力</h3><p className="ability-description">{role.text}</p>{snapshot.myRole?.abilityRoleId && <div className="game-callout"><span>已获得{roleById(snapshot.myRole.abilityRoleId)?.name}的能力：{roleById(snapshot.myRole.abilityRoleId)?.text}</span></div>}{snapshot.myRole?.remaining !== undefined && <p className="remaining-uses">剩余次数 <strong>{snapshot.myRole.remaining}</strong></p>}</section>
     <section className="game-section"><h3>技能操作</h3>{snapshot.phase === 'night' ? snapshot.grimoire ? <GrimoireControls snapshot={snapshot} send={send} now={now} /> : action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} /> : <div className="game-waiting"><Moon size={29} /><p>{snapshot.grimoireCompleted ? '本夜魔典展示已结束，等待黎明。' : snapshot.nightInformation?.some(info => info.channel === 'ability' && info.round === snapshot.round && info.sourceRoleId === role.id) ? '本夜信息已送达，可在下方回看。' : roleIdle(role.id, snapshot.round, snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive)}</p></div> : <p className="muted">{snapshot.phase === 'finished' ? '本局已结束，技能操作已冻结。' : '夜晚技能将在轮到你的行动时开启。'}</p>}
@@ -28,7 +31,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
         <ChoiceResultCard playerIds={action.targets} roleIds={action.roleTargets} seats={snapshot.seats} />
       </article>)}
     </section>}
-    <ReceivedNightInformation information={snapshot.nightInformation ?? []} seats={snapshot.seats} />
-    <section className="game-section"><h3>能力日志</h3><JournalList entries={personalJournalEntries(snapshot.journal, snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number)} seats={snapshot.seats} /></section>
+    <section className="game-section"><h3>能力日志</h3><JournalList entries={personalEntries} seats={snapshot.seats} reader={{ selfSeat }} /></section>
+    {!!snapshot.nightInformation?.some(info => info.messageType !== 'identity') && <details className="game-section journal-information-cards"><summary>信息卡片</summary><ReceivedNightInformation information={snapshot.nightInformation} seats={snapshot.seats} /></details>}
   </div>;
 }

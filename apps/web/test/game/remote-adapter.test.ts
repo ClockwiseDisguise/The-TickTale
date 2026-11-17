@@ -235,7 +235,7 @@ it('projects owner review state and the consumed daily declaration chance across
   adapter.dispose?.();
 });
 
-it('keeps revealed receipts and personal actions scoped to their recipient or actor', async () => {
+it('keeps personal history limited to private receipts after reveal', async () => {
   const adapter = start(true); const snapshot = live([], true);
   snapshot.game!.lifecycle = 'ended'; snapshot.game!.busy = false; snapshot.game!.journalEpoch = 'game:revealed';
   snapshot.game!.verdict = { winner: 'good', reason: 'finished' };
@@ -250,7 +250,7 @@ it('keeps revealed receipts and personal actions scoped to their recipient or ac
   await vi.waitFor(() => expect(adapter.getSnapshot().journal).toHaveLength(4));
   expect(adapter.getSnapshot().nightInformation?.map(item => item.id)).toEqual(['game:revealed:j1']);
   expect(adapter.getSnapshot().nightInformation?.[0]?.sourceRoleId).toBe('');
-  expect(personalJournalEntries(adapter.getSnapshot().journal, 1).map(item => item.id)).toEqual(['j1', 'j4']);
+  expect(personalJournalEntries(adapter.getSnapshot().journal, 1).map(item => item.id)).toEqual(['j1']);
   expect(adapter.getSnapshot().journal[3]?.audience.kind).toBe('public');
   expect(adapter.getSnapshot().journal[0]).not.toHaveProperty('time');
   adapter.dispose?.();
