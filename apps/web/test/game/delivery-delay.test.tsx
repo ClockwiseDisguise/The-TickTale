@@ -27,7 +27,7 @@ it('saves the delay range atomically and requires saving it before distribution'
 
 it('uses the same range editor for AI hosting and rejects a reversed range', () => {
   const send = vi.fn(() => true);
-  render(<PublicSetupPanel send={send} confirm={vi.fn()} snapshot={playerSnapshot({ phase: 'setup', isRoomHost: true, canStartGame: true,
+  render(<PublicSetupPanel send={send} snapshot={playerSnapshot({ phase: 'setup', isRoomHost: true, canStartGame: true,
     deliveryDelay: { minSeconds: 0, maxSeconds: 0 } })} />);
   fireEvent.change(screen.getByRole('spinbutton', { name: '最短延迟（秒）' }), { target: { value: '30' } });
   fireEvent.change(screen.getByRole('spinbutton', { name: '最长延迟（秒）' }), { target: { value: '10' } });
