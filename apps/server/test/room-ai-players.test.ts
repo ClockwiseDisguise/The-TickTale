@@ -1,0 +1,279 @@
+import { afterEach, expect, it } from 'vitest';
+import { createCredentialCipher } from '@ticktale/accounts';
+import type { Application } from '@ticktale/communication';
+import type { AccountId, RandomSource, Storyteller, StorytellerQuestion } from '@ticktale/core';
+import type { LlmPlayer, PlayerCallOptions, PlayerContext, PlayerDecisionIntent, PlayerQuestion, PlayerSpeechIntent, PlayerSpeechOpportunity, PlayerSpeechTiming } from '@ticktale/llm';
+import { createLlmPlayer, resolveFixedStorytellerAnswer } from '@ticktale/llm';
+import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { PROTOCOL_VERSION, clientRequestSchema, type AccountProfileDto, type ClientRequest, type RoomViewDto } from '@ticktale/protocol';
+import { createApplication } from '../src/application/create-application.js';
+import { createRoomAiPlayers } from '../src/application/services/room-ai-players.js';
+import { createAccountServices } from '../src/composition/services.js';
+
+const cleanup: (() => void)[] = [];
+afterEach(() => { for (const dispose of cleanup.splice(0)) dispose(); });
+const random: RandomSource = { next: () => 0, int: min => min, pick: rows => rows[0]!, shuffle: rows => [...rows] };
+const profile = (id: string): AccountProfileDto => ({ id, username: id, displayName: id, email: `${id}@test.invalid`, avatar: null, createdAt: 1, recordsVisibility: 'private', role: 'user' });
+const timing: PlayerSpeechTiming = { delaysMs: { opening: [0, 0], proactive: [0, 0], mentioned: [0, 0], reply: [0, 0], defense: [0, 0] }, publicGapMs: [0, 0], publicCooldownMs: [0, 0], directCooldownMs: [0, 0], humanPauseMs: 2000 };
+const result = <T>(context: PlayerContext, id: string, intent: T) => ({ gameId: context.gameId, playerId: context.playerId, requestId: id, intent });
+function intent(question: PlayerQuestion): PlayerDecisionIntent {
+  switch (question.kind) {
+    case 'choosePlayers': return { kind: question.kind, seats: question.candidates.slice(0, question.min) };
+    case 'chooseRole': return { kind: question.kind, roleId: question.candidates[0]! };
+    case 'chooseAlignment': return { kind: question.kind, alignment: question.candidates[0]! };
+    case 'nominate': return { kind: question.kind, targetSeat: question.candidates.at(-1)! };
+    case 'vote': return { kind: question.kind, raised: question.canRaise, useDeadVote: question.canRaise && question.isDead };
+    case 'ability': return { kind: 'skip' };
+    case 'confirm': return { kind: 'confirm' };
+  }
+}
+const silent: LlmPlayer = { speak: async (context, opportunity) => result(context, opportunity.id, { kind: 'silent' }), decide: async (context, question) => result(context, question.id, intent(question)) };
+async function fixture(player: LlmPlayer = silent, roles = ['soldier', 'mayor', 'slayer', 'poisoner', 'imp'], automated = false) {
+  let clock = 1_000_000;
+  const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)) });
+  if (automated) {
+    const preset = await services.aiPresets.create({ name: 'Test', baseUrl: 'https://test.invalid/chat/completions' });
+    await services.aiSettings.update('host' as AccountId, [{ id: 'test', presetId: preset.id, apiKey: 'test', model: 'test' }]);
+  }
+  const runtime = createApplication(services, 'session', { now: () => clock, random, manualClock: true, recordGame: false,
+    storyteller: automated ? () => ({ decide: (async (question: StorytellerQuestion) => {
+      const fixed = resolveFixedStorytellerAnswer(question); if (fixed) return fixed.answer;
+      if (question.type === 'freeform' && question.form?.type === 'bluffs') return question.form.roles.slice(0, question.form.count).map(role => role.id);
+      throw new Error('Unexpected storyteller question');
+    }) as Storyteller['decide'] }) : undefined });
+  cleanup.push(() => runtime.dispose());
+  const host = profile('host'), humans = [profile('human'), ...[2, 3, 4, 5].map(seat => profile(`bot${seat}`))];
+  const send = (actor: AccountProfileDto, type: ClientRequest['type'], payload: unknown) => runtime.application.request(actor, clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type, payload }));
+  const room = await send(host, 'room.create', { title: 'AI seats', roomKey: 'Night-26' }) as RoomViewDto;
+  const roomId = room.id;
+  await send(host, 'room.chooseStoryteller', { roomId, kind: automated ? 'ai' : 'human' });
+  for (const [index, actor] of humans.entries()) {
+    await send(actor, 'room.join', { roomId, roomKey: 'Night-26' });
+    await send(actor, 'room.sit', { roomId, seat: index + 1 });
+  }
+  const script = { id: 'test', name: 'Test', roles: [...new Set([...roles, 'chef', 'empath', 'washerwoman'])], minPlayers: 5, maxPlayers: 15 };
+  if (automated) {
+    await send(host, 'room.setScript', { roomId, script });
+    await send(host, 'game.start', { roomId });
+  } else await send(host, 'game.start', { roomId, configuration: { seatCount: 5, script, times: { night: 15, chat: 60, nomination: 10, debate: 15, vote: 5 }, rolePresets: roles.map((role, index) => ({ seat: index + 1, role })) } });
+  for (let step = 0; step < 10 && (await runtime.application.snapshot(host, roomId)).game?.lifecycle !== 'ready'; step++) await new Promise<void>(resolve => setImmediate(resolve));
+  const submissions: { actor: string; request: ClientRequest }[] = [];
+  const application: Application = { ...runtime.application, request: async (actor, request) => { submissions.push({ actor: actor.id, request }); return runtime.application.request(actor, request); } };
+  const controller = createRoomAiPlayers({ application, roomId, players: humans.slice(1), player, now: () => clock, random: () => 0, timing });
+  cleanup.push(() => controller.dispose());
+  const command = (type: string, extra = {}) => send(host, 'game.command', { roomId, command: { type, ...extra } });
+  async function pump(count = 1) { for (let index = 0; index < count; index++) { runtime.tick(); await controller.tick(); await new Promise<void>(resolve => setImmediate(resolve)); } }
+  async function hostQuestions() {
+    const snapshot = await runtime.application.snapshot(host, roomId);
+    for (const decision of snapshot.game?.decisions ?? []) {
+      if (decision.kind !== 'storyteller') continue;
+      const answer = decision.type === 'bluffs' ? decision.roles.slice(0, 3) : decision.type === 'information' ? decision.information?.value : ['confirmation', 'grimoire'].includes(decision.type) ? { confirmed: true } : true;
+      await send(host, 'decision.answer', { roomId, decisionId: decision.id, answer });
+    }
+  }
+  async function day() {
+    await command('enterNight');
+    for (let step = 0; step < 40; step++) { await hostQuestions(); await pump(); }
+    expect((await runtime.application.snapshot(host, roomId)).game?.busy).toBe(false);
+    await command('enterDay'); await pump(4);
+  }
+  return { runtime, application, controller, humans, host, roomId, send, command, pump, hostQuestions, day, submissions, advance: (ms: number) => { clock += ms; } };
+}
+
+it('answers a bot night choice with a deterministic legal fallback from its authorized context', async () => {
+  const contexts: PlayerContext[] = [];
+  const f = await fixture({ ...silent, decide: async (context, question) => { contexts.push(context); if (question.kind === 'choosePlayers') throw new Error('offline'); return result(context, question.id, intent(question)); } });
+  await f.command('enterNight');
+  for (let step = 0; step < 25; step++) { await f.hostQuestions(); await f.pump(); }
+  const bot = f.humans[3]!;
+  const snapshot = await f.application.snapshot(bot, f.roomId);
+  expect(snapshot.game?.actions.find(action => action.actorSeat === 4)?.targets).toEqual([1]);
+  expect(contexts.find(context => context.playerId === bot.id)?.self.role).toBe('poisoner');
+  expect(contexts.every(context => context.information?.every(row => row.playerId === context.playerId))).toBe(true);
+  expect(JSON.stringify(contexts)).not.toContain('"drunk"');
+  expect(f.submissions.filter(row => row.request.type === 'decision.answer').map(row => row.actor)).toEqual(['bot4']);
+});
+
+it('keeps ticks responsive and aborts an obsolete decision before a late provider resolves', async () => {
+  let resolveChoice: (() => void) | undefined;
+  let signal: PlayerCallOptions['signal'];
+  const f = await fixture({ ...silent, decide: (context, question, options) => {
+    if (question.kind !== 'choosePlayers') return silent.decide(context, question, options);
+    signal = options?.signal;
+    return new Promise(resolve => { resolveChoice = () => resolve(result(context, question.id, intent(question))); });
+  } });
+  await f.command('enterNight');
+  for (let step = 0; step < 25 && !resolveChoice; step++) { await f.hostQuestions(); await f.pump(); }
+  expect(resolveChoice).toBeTypeOf('function');
+  await f.controller.tick(); // the unresolved model must never hold the controller tick open
+  f.controller.dispose();
+  expect(signal?.aborted).toBe(true);
+  resolveChoice!(); await f.pump(3);
+  expect(f.submissions.some(row => row.request.type === 'decision.answer')).toBe(false);
+});
+
+it('cancels a night answer after its actual decision delegates and ignores a late result', async () => {
+  let late: (() => void) | undefined;
+  let signal: PlayerCallOptions['signal'];
+  const f = await fixture({ ...silent, decide: (context, question, options) => {
+    if (question.kind !== 'choosePlayers') return silent.decide(context, question, options);
+    signal = options?.signal;
+    return new Promise(resolve => { late = () => resolve(result(context, question.id, intent(question))); });
+  } });
+  await f.command('enterNight');
+  for (let step = 0; step < 25 && !late; step++) { await f.hostQuestions(); await f.pump(); }
+  expect(late).toBeTypeOf('function');
+  f.advance(15_000); await f.pump();
+  expect(signal?.aborted).toBe(true);
+  const decision = (await f.application.snapshot(f.host, f.roomId)).game!.decisions.find(row => row.kind === 'choose')!;
+  expect(decision.delegated).toBe(true);
+  late!(); await f.pump(2);
+  expect(f.submissions.some(row => row.request.type === 'decision.answer')).toBe(false);
+});
+
+it('discards public drafts when the day stage changes before the provider finishes', async () => {
+  const drafts: (() => void)[] = [];
+  const f = await fixture({ ...silent, speak: (context, opportunity) => new Promise(resolve => {
+    drafts.push(() => resolve(result(context, opportunity.id, { kind: 'public', body: 'expired opening' })));
+  }) });
+  await f.day();
+  expect(drafts.length).toBeGreaterThan(0);
+  await f.command('nominations'); await f.pump();
+  drafts.forEach(resolve => resolve()); await f.pump(3);
+  expect(f.submissions.some(row => row.request.type === 'chat.send')).toBe(false);
+});
+
+it('routes private chat to recipients and debounces human replies without changing another seat context', async () => {
+  const calls: { context: PlayerContext; opportunity: PlayerSpeechOpportunity; signal: PlayerCallOptions['signal']; resolve: (intent: PlayerSpeechIntent) => void }[] = [];
+  const f = await fixture({ ...silent, speak: (context, opportunity, options) => new Promise(resolve => { calls.push({ context, opportunity, signal: options?.signal, resolve: intent => resolve(result(context, opportunity.id, intent)) }); }) });
+  await f.day();
+  const otherOpening = calls.find(call => call.context.playerId === 'bot3' && call.opportunity.kind === 'public')!;
+  expect(otherOpening).toBeDefined();
+  await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'direct', peerAccountId: 'bot2', body: 'secret-only-bot2' });
+  await f.pump();
+  expect(otherOpening.signal?.aborted).toBe(false);
+  expect(calls.some(call => call.opportunity.kind === 'reply')).toBe(false);
+  f.advance(2000); await f.pump();
+  const reply = calls.find(call => call.context.playerId === 'bot2' && call.opportunity.kind === 'reply')!;
+  expect(reply.context.chat?.some(row => row.body === 'secret-only-bot2')).toBe(true);
+  expect(calls.filter(call => call.context.playerId !== 'bot2').every(call => !JSON.stringify(call.context).includes('secret-only-bot2'))).toBe(true);
+  reply.resolve({ kind: 'direct', peerId: 'human', body: 'private response' }); await f.pump(3);
+  const sent = f.submissions.filter(row => row.request.type === 'chat.send');
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ actor: 'bot2', request: { payload: { channel: 'direct', peerAccountId: 'human', body: 'private response' } } });
+});
+
+it('serializes nominations and prepares legal votes for future pointer seats', async () => {
+  const f = await fixture(); await f.day(); await f.command('nominations'); await f.pump(5);
+  const nominated = await f.application.snapshot(f.host, f.roomId);
+  expect(nominated.game?.pendingNomination).toEqual({ nominator: 2, nominee: 5 });
+  expect(f.submissions.filter(row => row.request.type === 'game.command' && row.request.payload.command.type === 'nominate')).toHaveLength(1);
+  await f.hostQuestions(); await f.pump(3);
+  await f.command('startVote'); await f.pump(5);
+  const voting = (await f.application.snapshot(f.host, f.roomId)).game?.voting;
+  expect(voting).not.toBeNull();
+  expect(voting?.ballots.filter(row => row.seat !== 1).every(row => row.raised)).toBe(true);
+  expect(f.submissions.filter(row => row.request.type === 'vote.set')).toHaveLength(4);
+});
+
+it('supplies a context accepted by the actual LLM provider before submitting its validated night answer', async () => {
+  let requests = 0;
+  const model = createLlmPlayer({ now: () => 1_000_000, loadCredentials: async () => [{ baseUrl: 'https://model.invalid/chat/completions', apiKey: 'test', model: 'test' }],
+    fetch: async (_url, input) => {
+      requests++;
+      const prompt = JSON.parse(input.body).messages[1].content as string;
+      const envelope = JSON.parse(prompt.slice(prompt.indexOf('{')));
+      const question = envelope.task as PlayerQuestion;
+      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify({ answer: intent(question) }) } }] }) };
+    } });
+  const f = await fixture(model); await f.command('enterNight');
+  for (let step = 0; step < 25; step++) { await f.hostQuestions(); await f.pump(); }
+  expect(requests).toBeGreaterThan(0);
+  expect((await f.application.snapshot(f.humans[3]!, f.roomId)).game?.actions[0]?.targets).toEqual([1]);
+});
+
+it('reconsiders a Butler ballot only after the authorized master gate unlocks', async () => {
+  const f = await fixture(silent, ['soldier', 'butler', 'recluse', 'baron', 'imp']);
+  await f.day(); await f.command('nominations'); await f.pump(4); await f.hostQuestions(); await f.pump(3);
+  await f.command('startVote'); await f.pump(4);
+  let game = (await f.application.snapshot(f.humans[1]!, f.roomId)).game!;
+  expect(game.butlerVote).toEqual({ master: 1, unlocked: false });
+  expect(game.voting?.ballots.find(ballot => ballot.seat === 2)?.raised).toBe(false);
+  await f.send(f.humans[0]!, 'vote.set', { roomId: f.roomId, voteId: game.voting!.id, raised: true, useDeadVote: false });
+  await f.pump(4);
+  game = (await f.application.snapshot(f.humans[1]!, f.roomId)).game!;
+  expect(game.butlerVote?.unlocked).toBe(true);
+  expect(game.voting?.ballots.find(ballot => ballot.seat === 2)?.raised).toBe(true);
+});
+
+it('opens a Spy grant, remembers only its authorized display, and finishes without blocking night', async () => {
+  const calls: PlayerContext[] = [];
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => { calls.push(context); return result(context, opportunity.id, { kind: 'silent' }); } }, ['soldier', 'mayor', 'slayer', 'spy', 'imp']);
+  await f.day();
+  const commands = f.submissions.filter(row => row.request.type.startsWith('grimoire.'));
+  expect(commands.map(row => [row.actor, row.request.type])).toEqual([['bot4', 'grimoire.open'], ['bot4', 'grimoire.finish']]);
+  expect(calls.find(context => context.playerId === 'bot4')?.information?.some(row => row.text.includes('grimoire.displayed') && row.text.includes('"role":"imp"'))).toBe(true);
+  expect(calls.filter(context => context.playerId !== 'bot4').every(context => !JSON.stringify(context.information).includes('grimoire.displayed'))).toBe(true);
+});
+
+it('confirms a dead bot vote through its own account and never invents another seat consent', async () => {
+  const f = await fixture(); await f.day();
+  await f.command('storytellerKill', { target: 3 }); await f.pump(3);
+  await f.command('nominations'); await f.pump(4); await f.hostQuestions(); await f.pump(3);
+  await f.command('startVote'); await f.pump(4);
+  const vote = (await f.application.snapshot(f.humans[2]!, f.roomId)).game!.voting!;
+  expect(vote.ballots.find(ballot => ballot.seat === 3)).toMatchObject({ raised: true, useDeadVote: true });
+  expect(f.submissions.filter(row => row.request.type === 'vote.set' && row.actor === 'bot3')).toHaveLength(1);
+});
+
+it('prefers living night targets during model failure so a demon cannot repeatedly choose a corpse', async () => {
+  const f = await fixture({ ...silent, decide: async (context, question) => {
+    if (question.kind === 'choosePlayers') throw new Error('offline');
+    return silent.decide(context, question);
+  } });
+  await f.day(); await f.command('storytellerKill', { target: 1 }); await f.pump(3);
+  await f.command('enterNight');
+  for (let step = 0; step < 30; step++) { await f.hostQuestions(); await f.pump(); }
+  const game = (await f.application.snapshot(f.humans[4]!, f.roomId)).game!;
+  expect(game.actions.find(action => action.actorSeat === 5 && action.night === 2)?.targets).toEqual([2]);
+});
+
+it('uses a legal fallback after a nonresponsive night model reaches its original budget', async () => {
+  const calls: { signal: PlayerCallOptions['signal']; resolve: () => void }[] = [];
+  const f = await fixture({ ...silent, decide: (context, question, options) => {
+    if (question.kind !== 'choosePlayers') return silent.decide(context, question, options);
+    return new Promise(resolve => { calls.push({ signal: options?.signal, resolve: () => resolve(result(context, question.id, intent(question))) }); });
+  } }, undefined, true);
+  await f.pump(); f.advance(2000); await f.pump(5);
+  expect(calls).toHaveLength(1);
+  f.advance(30_000); await f.pump(8);
+  expect(calls[0]!.signal?.aborted).toBe(true);
+  expect(calls).toHaveLength(1);
+  expect((await f.application.snapshot(f.humans[3]!, f.roomId)).game?.actions[0]?.targets).toEqual([1]);
+  calls[0]!.resolve(); await f.pump(3);
+  expect(f.submissions.filter(row => row.request.type === 'decision.answer')).toHaveLength(1);
+});
+
+it('remembers recipient-authorized messages arriving before the first controller tick', async () => {
+  const calls: PlayerContext[] = [];
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => { calls.push(context); return result(context, opportunity.id, { kind: 'silent' }); } });
+  await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'direct', peerAccountId: 'bot2', body: 'early private for two' });
+  await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'public', body: 'early public for everyone' });
+  await f.day(); f.advance(2000); await f.pump(3);
+  expect(calls.some(context => context.playerId === 'bot2' && context.chat?.some(row => row.body === 'early private for two'))).toBe(true);
+  expect(calls.every(context => context.playerId === 'bot2' || !JSON.stringify(context).includes('early private for two'))).toBe(true);
+  expect(calls.some(context => context.playerId === 'bot3' && context.chat?.some(row => row.body === 'early public for everyone'))).toBe(true);
+});
+
+it('replies privately to a human at night without turning bot conversations into reply loops', async () => {
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => result(context, opportunity.id,
+    opportunity.kind === 'reply' ? { kind: 'direct', peerId: opportunity.peerId, body: 'night private response' } : { kind: 'silent' }) });
+  await f.command('enterNight');
+  for (let step = 0; step < 25; step++) { await f.hostQuestions(); await f.pump(); }
+  await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'direct', peerAccountId: 'bot2', body: 'night question' });
+  f.advance(2000); await f.pump(4);
+  expect(f.submissions.filter(row => row.request.type === 'chat.send')).toMatchObject([{ actor: 'bot2', request: { payload: { channel: 'direct', peerAccountId: 'human', body: 'night private response' } } }]);
+  await f.send(f.humans[2]!, 'chat.send', { roomId: f.roomId, channel: 'direct', peerAccountId: 'bot2', body: 'another bot private message' });
+  f.advance(2000); await f.pump(4);
+  expect(f.submissions.filter(row => row.request.type === 'chat.send')).toHaveLength(1);
+});

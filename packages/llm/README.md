@@ -1,6 +1,150 @@
-# LLM 客户端与 AI 说书人
+# LLM 客户端、AI 说书人与 AI 玩家
 
-`@ticktale/llm/client` 提供 OpenAI 兼容的服务端客户端。`@ticktale/llm` 导出同一客户端以及使用它的 AI 说书人、提示词工具和类型。
+`@ticktale/llm/client` 提供 OpenAI 兼容的服务端客户端。`@ticktale/llm` 导出同一客户端以及使用它的 AI 说书人、AI 玩家、提示词工具和类型。
+
+## AI 玩家
+
+`createLlmPlayer(options)` 提供独立的 `speak` 与 `decide`。同一实例可供多个座位并发调用，每次输入显式携带该座位的信息。调用方按对局和玩家保存已发生的经历，并将需要的历史随下一次调用传入。接口定义位于 [player/types.ts](src/player/types.ts)，设计见 [AIPlayerPlan.md](AIPlayerPlan.md)。
+
+```ts
+import { createLlmPlayer, type PlayerContext } from '@ticktale/llm';
+
+const player = createLlmPlayer({
+  loadCredentials: async () => [{
+    baseUrl: 'https://model.example/chat/completions',
+    apiKey: 'YOUR_SERVER_SIDE_KEY',
+    model: 'YOUR_MODEL',
+  }],
+});
+
+const context: PlayerContext = {
+  gameId: 'game-1', playerId: 'p2', seat: 2,
+  day: 1, phase: 'day', stage: 'chat',
+  self: { role: 'empath', alignment: 'good' },
+  players: [
+    { id: 'p1', seat: 1, name: '玩家一', alive: true },
+    { id: 'p2', seat: 2, name: '玩家二', alive: true },
+    { id: 'p3', seat: 3, name: '玩家三', alive: true },
+  ],
+  scriptRoles: [{ id: 'empath', name: '共情者', ability: '每夜得知相邻存活玩家中邪恶玩家的数量。' }],
+  information: [{ id: 'night-1', playerId: 'p2', day: 1, phase: 'night', text: '你得知数字 1。' }],
+  publicFacts: [{ id: 'dawn-1', day: 1, phase: 'day', text: '首夜无人死亡。' }],
+  actions: [],
+  chat: [{ gameId: 'game-1', seq: 1, day: 1, phase: 'day', senderId: 'p1', recipientId: 'p2', body: '你有线索吗？' }],
+};
+
+const speech = await player.speak(context, {
+  id: 'speech-1', kind: 'public', reason: '白天分享线索',
+});
+const reply = await player.speak(context, {
+  id: 'reply-1', kind: 'reply', peerId: 'p1', reason: '回复玩家一的私聊',
+});
+const decision = await player.decide(context, {
+  id: 'nomination-1', kind: 'nominate', prompt: '是否提名一位玩家？', candidates: [1, 3],
+});
+
+// Each result binds the host's identity and request id to a validated intent.
+// { gameId: 'game-1', playerId: 'p2', requestId: 'nomination-1',
+//   intent: { kind: 'nominate', targetSeat: 3 } }
+```
+
+发言机会支持 `public`、指定对象的 `reply` 和携带 `peerIds` 的主动 `direct`。输出为 `silent`、`public { body }` 或 `direct { peerId, body }`。正文按单行 NFC 可见文本校验，长度为 1–300 个 Unicode 码点。回复机会只接受原私聊对象，主动私聊只接受提供的成员。
+
+| 行动问题的 kind | 必需的约束 | intent 字段 |
+| --- | --- | --- |
+| `choosePlayers` | `candidates`、`min`、`max` | `seats` |
+| `chooseRole` | 角色 ID `candidates` | `roleId` |
+| `chooseAlignment` | `good` 或 `evil` 的 `candidates` | `alignment` |
+| `nominate` | 合法座号 `candidates` | `targetSeat`，也可返回 `skip` |
+| `vote` | `nominator`、`nominee`、`canRaise`、`isDead`、`deadVoteAvailable` | `raised`、`useDeadVote` |
+| `ability` | `options` 中的 `id`、`description` | `optionId`，宿主将选项映射到具体能力操作 |
+| `confirm` | 本次确认的 `prompt` | `kind: 'confirm'`，直接确认并节省模型请求 |
+
+所有行动问题带 `id` 和 `prompt`。选人、角色、阵营和能力问题可显式设置 `allowSkip: true`。投票中死亡玩家举手需要同时确认使用尚未消耗的死亡票；`canRaise: false` 可表达管家暂不能举手等状态。模型回答通过 `{"answer": intent}` 信封解析，额外字段、重复目标和候选范围外答案会被拒绝。
+
+宿主对输入信息完成授权，再交给 provider 按字段白名单投影。`self` 使用本人的认知身份，`information` 和 `actions` 按 `playerId` 筛选。`publicFacts` 由宿主提供已公开的事实；私密能力展示可以写入本人的 `information`。聊天仅保留同局公聊和本人参与的私聊，并标为 `unverified-player-claim`。`seq` 属于频道，去重键含对局、会话双方和序号。各历史数组按经历顺序排列，重复消息的内容采用最后一份。成员 ID 用于聊天对象，座号用于规则目标。
+
+上下文默认上限为 16000 字符，可用 `contextMaxChars` 调整。必要身份、座次与剧本说明超限会返回 `invalid-request`；历史超限时依次移除较早的聊天、行动、公开事实和私人信息，并用 `historyTruncated` 告知模型存在省略。返回的意图由宿主在确认发送或行动完成后写入经历，下一次调用再传入。
+
+调用复用现有 JSON mode 模型客户端。`timeoutMs` 默认 15000，`totalBudgetMs` 默认 30000，`maxTokens` 默认 1024，可配置 `temperature`、`thinking`、`fetch` 和 `now`。凭据按顺序回退，每条凭据对格式或答案约束错误纠正一次。每次调用的第三参数可传 `{ signal, deadlineAt }`，其中 `deadlineAt` 是与 `now()` 使用同一时钟的绝对毫秒数。凭据读取、网络调用和纠错共享总预算，取消与超时会终止等待并阻止迟到结果成功返回。
+
+失败抛出 `LlmPlayerError`，包含 `reason`、`attempts` 与 `requests`。`reason` 为 `invalid-request`、`cancelled`、`timeout`、`no-credentials`、`unavailable` 或 `failed`。`onCall` 只提供调用类型、结果类别、模型或固定回答路径、计数、耗时与输入字符数，回调异常不影响结果。模型端点和出站控制沿用下文的客户端约定。宿主接入时负责当前状态复核、消息发送、命令执行和行为调度。
+
+包级回归使用可注入的模型响应，覆盖会话隔离、连续经历、合法动作、纠错、模型回退与时限。
+
+```powershell
+pnpm --filter @ticktale/llm test
+pnpm --filter @ticktale/llm typecheck
+```
+
+## 发言调度
+
+`createPlayerSpeechScheduler()` 为一场对局管理发言机会。宿主提供每名玩家当前可见的 `context` 和对应的 `revision`，周期性调用 `tick()`。调度器提前调用 `speak` 生成回复，在等待、冷却和真人停顿条件满足后，通过 `tick()` 一次性交付可发送的意图。模型耗时与等待时间并行计算。
+
+| 参数 | 默认值（毫秒） | 生效范围 |
+| --- | --- | --- |
+| `delaysMs.opening`、`delaysMs.proactive` | `[3000, 8000]` | 开场、主动分享或主动私聊 |
+| `delaysMs.mentioned`、`delaysMs.reply`、`delaysMs.defense` | `[2000, 6000]` | 被点名、私聊回复、提名辩护 |
+| `publicGapMs` | `[2000, 4000]` | 全场相邻两条 AI 公聊 |
+| `publicCooldownMs` | `[10000, 20000]` | 同一玩家连续公聊 |
+| `directCooldownMs` | `[2000, 6000]` | 同一对成员的私聊 |
+| `humanPauseMs` | `2000` | 同一频道内最近一次真人消息后的等待 |
+
+区间两端均包含在随机采样范围内，允许配置为 `[0, 0]`。每个机会在入队时采样等待时间，发送意图交付时采样下一次冷却。同一机会因上下文更新而重新生成时，会从更新被检测到的时刻重新采样等待时间。`priority` 可覆盖触发类型的优先级，数值越小越优先；默认依次为 `defense`、`reply`、`mentioned`、`opening`、`proactive`。优先级相同的机会依入队顺序处理，各机会仍须满足自己的时间限制。
+
+下面沿用上面的 `player` 与 `context`。
+
+```ts
+import { createPlayerSpeechScheduler } from '@ticktale/llm';
+
+let visibleState = { context, revision: '1' };
+const scheduler = createPlayerSpeechScheduler({
+  gameId: context.gameId,
+  player,
+  getState: playerId => playerId === visibleState.context.playerId ? visibleState : undefined,
+  timing: {
+    delaysMs: { opening: [3000, 8000], reply: [2000, 6000] },
+    publicGapMs: [2000, 4000],
+    publicCooldownMs: [10000, 20000],
+    directCooldownMs: [2000, 6000],
+    humanPauseMs: 2000,
+  },
+});
+
+const id = scheduler.schedule({
+  playerId: context.playerId,
+  opportunity: { id: 'opening-1', kind: 'public', reason: '白天开场分享线索' },
+  trigger: 'opening',
+  expiresAt: Date.now() + 30_000,
+});
+
+// Called periodically by the host. The first tick starts generation.
+// A later tick releases each eligible intent once.
+const ready = scheduler.tick();
+for (const speech of ready) {
+  // speech.result contains gameId, playerId, requestId and intent.
+  // The host checks speech.revision, then sends through its authorized chat API.
+}
+
+// After updating the player's visible conversation, debounce the human message.
+visibleState = { context: { ...context, chat: [...context.chat!, {
+  gameId: context.gameId, seq: 1, day: 1, phase: 'day', senderId: 'p1', body: '我再补充一句。',
+}] }, revision: '2' };
+scheduler.noteHumanMessage({ senderId: 'p1' });
+
+// A private message pauses only that pair's pending conversation.
+scheduler.noteHumanMessage({ senderId: 'p1', recipientId: 'p2' });
+scheduler.cancel(id);
+scheduler.dispose();
+```
+
+`getState` 返回的版本与对应玩家获得的新信息同步更新。版本应只跟随该玩家有权读取的变化，确保第三方私聊不会改变无关玩家的发言节奏。准备中的回复、包括沉默结果，在每次 `tick()` 时重新核对版本；同阶段的新版本会触发重新生成。昼夜、天数、细分阶段发生变化或 `getState` 返回 `undefined` 时，旧机会被取消。对局结束时调用 `dispose()`，当前模型请求随之取消，迟到结果被忽略。
+
+`noteHumanMessage` 会使受影响频道中的草稿失效，连续调用将等待窗口延长到最后一条真人消息之后。公聊与各对成员的私聊分别计算停顿和间隔。宿主根据点名、私聊对象和辩护角色安排相关玩家的机会；AI 自身的消息由宿主按实际交流需要产生后续机会。
+
+每个机会必须有未来的 `expiresAt`。该时限也传入 `speak` 的 `deadlineAt`，超时的机会会在 `tick()` 中清理。相同玩家与机会 ID 的重复提交返回原调度 ID。同一玩家的新公聊机会会替换尚未交付的旧公聊；指定单一对象的主动私聊与私聊回复共享替换位置，候选多个对象的主动私聊按候选集合合并。模型失败后 `onFailure` 报告 `model-failed`，结果身份或发言契约不合法时报告 `invalid-result`，状态读取异常时报告 `state-unavailable`。失败事件只携带调度 ID、玩家 ID 和类别，其他玩家可继续发言。需要重试时由宿主用新的机会 ID 提交。
+
+冷却从调度器交付意图时开始计算，宿主承担实际发送与最终状态复核。`now` 与 `random` 可注入，便于使用逻辑时钟和确定性随机源进行测试。`tick()` 的调用频率决定交付精度。
 
 ## 提示词系统
 

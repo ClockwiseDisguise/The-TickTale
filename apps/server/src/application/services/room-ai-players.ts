@@ -1,0 +1,394 @@
+import { randomUUID } from 'node:crypto';
+import type { Application, ChatEvent } from '@ticktale/communication';
+import type { JournalEntry } from '@ticktale/core';
+import { createPlayerSpeechScheduler, type LlmPlayer, type PlayerChatMessage, type PlayerContext, type PlayerDecisionIntent, type PlayerObservation, type PlayerQuestion, type PlayerResult, type PlayerSpeechOpportunity, type PlayerSpeechScheduler, type PlayerSpeechState, type PlayerSpeechTiming, type PlayerSpeechTrigger } from '@ticktale/llm';
+import { PROTOCOL_VERSION, clientRequestSchema, journalPageSchema, type AccountProfileDto, type ClientRequest, type GameDto, type SnapshotDto } from '@ticktale/protocol';
+
+export interface RoomAiPlayersOptions {
+  readonly application: Application;
+  readonly roomId: string;
+  /** AI accounts only. The application still authorizes every individual command. */
+  readonly players: readonly AccountProfileDto[];
+  readonly player: LlmPlayer;
+  readonly now?: () => number;
+  readonly random?: () => number;
+  readonly timing?: PlayerSpeechTiming;
+  readonly onFailure?: (message: string) => void;
+}
+interface Plan {
+  readonly key: string;
+  readonly phase: string;
+  readonly question: PlayerQuestion;
+  readonly deadlineAt: number;
+  readonly kind: 'choice' | 'vote' | 'nomination' | 'ability';
+}
+interface Job {
+  readonly plan: Plan;
+  readonly controller: AbortController;
+  result?: PlayerDecisionIntent;
+  expiredFallback?: boolean;
+}
+interface Seat {
+  readonly profile: AccountProfileDto;
+  snapshot?: SnapshotDto;
+  state?: PlayerSpeechState;
+  fingerprint?: string;
+  revision: number;
+  epoch?: string;
+  offset: number;
+  entries: JournalEntry[];
+  readonly chat: Map<string, PlayerChatMessage>;
+  readonly grimoire: Map<string, PlayerObservation>;
+  readonly completed: Set<string>;
+  readonly spoken: Set<string>;
+  readonly incoming: ChatEvent[];
+  nextProactiveAt?: number;
+  job?: Job;
+}
+const phaseKey = (game: GameDto) => JSON.stringify([game.id, game.lifecycle, game.dayNumber, game.phase, game.dayStage ?? null]);
+const running = (snapshot: SnapshotDto | undefined): snapshot is SnapshotDto & { game: GameDto & { self: NonNullable<GameDto['self']> } } =>
+  snapshot?.room.status === 'playing' && !!snapshot.game?.self && (snapshot.game.lifecycle === 'running'
+    || (snapshot.game.lifecycle === 'ready' && snapshot.game.busy && snapshot.game.operation === 'enterNight'));
+const optionalWindow = (game: GameDto) => game.phase === 'day' && !game.busy && !game.pendingNomination && !game.voting && !game.pendingDeclaration && !game.pendingDeclarationReview;
+
+/** A host-owned controller that learns and acts exclusively through each seat's player API. */
+export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Promise<void>; dispose(): void } {
+  const now = options.now ?? Date.now;
+  const seats = new Map<string, Seat>(options.players.map(profile => [profile.id, { profile, revision: 0, offset: 0, entries: [], chat: new Map(), grimoire: new Map(), completed: new Set(), spoken: new Set(), incoming: [] }]));
+  let disposed = false;
+  let ticking: Promise<void> | undefined;
+  let scheduler: PlayerSpeechScheduler | undefined;
+  let gameId: string | undefined;
+  const queuedChat: ChatEvent[] = [];
+  function report(message: string) { try { options.onFailure?.(message); } catch { /* Observers cannot stop a room. */ } }
+  async function send(seat: Seat, type: ClientRequest['type'], payload: Record<string, unknown>) {
+    if (disposed) return;
+    return options.application.request(seat.profile, clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', requestId: randomUUID(), type, payload: { roomId: options.roomId, ...payload } }));
+  }
+  function abort(seat: Seat) { const job = seat.job; seat.job = undefined; job?.controller.abort(); }
+  function resetGame(id: string) {
+    scheduler?.dispose(); gameId = id;
+    for (const seat of seats.values()) {
+      abort(seat); seat.epoch = undefined; seat.offset = 0; seat.entries = [];
+      seat.chat.clear(); seat.grimoire.clear(); seat.completed.clear(); seat.spoken.clear(); seat.incoming.length = 0;
+      seat.state = undefined; seat.fingerprint = undefined; seat.nextProactiveAt = undefined;
+    }
+    scheduler = createPlayerSpeechScheduler({ gameId: id, player: options.player, now, random: options.random, timing: options.timing,
+      getState: id => seats.get(id)?.state, onFailure: failure => report(`AI 发言未完成 (${failure.reason})`) });
+  }
+  function context(seat: Seat) {
+    const snapshot = seat.snapshot;
+    if (!running(snapshot)) { seat.state = undefined; return; }
+    const game = snapshot.game, self = game.self;
+    const facts: NonNullable<PlayerContext['publicFacts']>[number][] = [];
+    const information: PlayerObservation[] = [...seat.grimoire.values()];
+    const actions: PlayerObservation[] = [];
+    for (const entry of seat.entries) {
+      const row = { id: entry.id, day: entry.day, phase: entry.phase, text: JSON.stringify(entry.event) };
+      if (entry.audience.kind === 'public') facts.push(row);
+      else if (entry.audience.kind === 'seat' && entry.audience.seat === self.seat) {
+        if (entry.event.type === 'choice.made' || entry.event.type === 'choice.passed') actions.push({ ...row, playerId: seat.profile.id });
+        else information.push({ ...row, playerId: seat.profile.id });
+      }
+    }
+    // These values are public in the player snapshot, including the current visible ballot hands.
+    facts.push({ id: 'current-day', day: game.dayNumber, phase: game.phase, text: JSON.stringify({ nominations: game.nominations, pendingNomination: game.pendingNomination, pendingExecution: game.pendingExecution,
+      voting: game.voting ? { nominator: game.voting.nominator, nominee: game.voting.nominee, ballots: game.voting.ballots.map(ballot => ({ seat: ballot.seat, raised: ballot.raised, counted: ballot.counted })) } : null }) });
+    for (const action of game.actions) {
+      if (action.actorSeat !== self.seat || !['submitted', 'completed', 'received'].includes(action.state)) continue;
+      actions.push({ id: `action:${action.id}`, playerId: seat.profile.id, day: action.night, phase: 'night', text: JSON.stringify({ role: action.roleId, state: action.state, targets: action.targets, roles: action.roleTargets, results: action.results }) });
+    }
+    const input: PlayerContext = { gameId: game.id, playerId: seat.profile.id, seat: self.seat, day: game.dayNumber, phase: game.phase,
+      ...(game.dayStage ? { stage: game.dayStage } : {}), self: { role: self.role, alignment: self.alignment },
+      players: game.players.flatMap(player => {
+        const member = snapshot.room.members.find(member => member.seat === player.seat);
+        return member ? [{ id: member.accountId, seat: player.seat, name: member.displayName, alive: player.alive }] : [];
+      }),
+      publicFacts: facts, information, actions, chat: [...seat.chat.values()].filter(message => message.gameId === game.id) };
+    const fingerprint = JSON.stringify(input);
+    if (fingerprint !== seat.fingerprint) { seat.fingerprint = fingerprint; seat.revision++; }
+    seat.state = { context: input, revision: String(seat.revision) };
+  }
+  async function read(seat: Seat): Promise<SnapshotDto | undefined> {
+    if (disposed) return;
+    const snapshot = await options.application.snapshot(seat.profile, options.roomId);
+    if (disposed) return;
+    seat.snapshot = snapshot;
+    return snapshot;
+  }
+  async function refresh(seat: Seat) {
+    const snapshot = await read(seat);
+    if (!snapshot?.game || disposed) { abort(seat); seat.state = undefined; return; }
+    const game = snapshot.game;
+    if (seat.epoch !== game.journalEpoch) { seat.epoch = game.journalEpoch; seat.offset = 0; seat.entries = []; }
+    // Offset is the seat stream position, not the global journal seq. A stale epoch restarts that stream.
+    while (seat.offset < game.journalHead && !disposed) {
+      const page = journalPageSchema.parse(await send(seat, 'session.journal', { afterOffset: seat.offset, epoch: seat.epoch }));
+      if (disposed) return;
+      if (page.epoch !== seat.epoch) { seat.epoch = page.epoch; seat.offset = 0; seat.entries = []; }
+      seat.entries.push(...page.entries); seat.offset += page.entries.length;
+      if (!page.hasMore || !page.entries.length) break;
+    }
+    context(seat);
+  }
+  function routeChat(event: ChatEvent): ChatEvent | undefined {
+    if (event.gameId !== gameId) return event;
+    const recipients = event.recipients.filter(id => seats.has(id));
+    const readyRecipients = recipients.filter(id => { const seat = seats.get(id)!; return running(seat.snapshot) && seat.snapshot.game.id === event.gameId; });
+    if (!readyRecipients.length) return event;
+    const sender = event.entry.sender.accountId, recipient = event.entry.recipient?.accountId;
+    const human = !seats.has(sender);
+    if (human) scheduler?.noteHumanMessage({ senderId: sender, ...(recipient ? { recipientId: recipient } : {}) });
+    for (const recipientId of readyRecipients) {
+      const seat = seats.get(recipientId);
+      if (!seat || !running(seat.snapshot) || seat.snapshot.game.id !== event.gameId) continue;
+      if (event.channel === 'direct' && sender !== recipientId && recipient !== recipientId) continue;
+      const key = JSON.stringify([event.gameId, event.channel === 'public' ? 'public' : [sender, recipient].sort(), event.entry.seq]);
+      const game = seat.snapshot.game;
+      seat.chat.set(key, { gameId: event.gameId, seq: event.entry.seq, day: game.dayNumber, phase: game.phase, senderId: sender,
+        ...(recipient ? { recipientId: recipient } : {}), body: event.entry.body });
+      // Bot messages are remembered, but never recursively trigger another bot's reply.
+      if (human) seat.incoming.push(event);
+      context(seat);
+    }
+    const waiting = recipients.filter(id => !readyRecipients.includes(id));
+    return waiting.length ? { ...event, recipients: waiting } : undefined;
+  }
+  const unsubscribeChat = options.application.subscribeChatEvents(event => {
+    if (disposed || event.roomId !== options.roomId || !event.recipients.some(id => seats.has(id))) return;
+    const pending = routeChat(event);
+    if (pending) queuedChat.push(pending);
+  });
+
+  function choicePlan(snapshot: SnapshotDto): Plan | undefined {
+    if (!running(snapshot)) return;
+    const game = snapshot.game;
+    const decision = game.decisions.find(decision => decision.kind === 'choose' && decision.canAnswer && !decision.delegated && decision.ownerSeat === game.self.seat);
+    if (!decision) return;
+    const base = { id: decision.id, prompt: decision.prompt };
+    let question: PlayerQuestion;
+    if (decision.type === 'choosePlayer') question = { ...base, kind: 'choosePlayers', candidates: decision.candidates, min: decision.min, max: decision.max };
+    else if (decision.type === 'chooseRole') question = { ...base, kind: 'chooseRole', candidates: decision.roles };
+    else if (decision.type === 'chooseAlignment') question = { ...base, kind: 'chooseAlignment', candidates: ['good', 'evil'] };
+    else return;
+    return { kind: 'choice', key: `choice:${decision.id}`, phase: phaseKey(game), question, deadlineAt: decision.deadline ?? now() + 30_000 };
+  }
+  function votePlan(snapshot: SnapshotDto): Plan | undefined {
+    if (!running(snapshot)) return;
+    const game = snapshot.game, voting = game.voting, self = game.self;
+    if (!voting || game.phase !== 'day' || game.pendingDeclaration || game.pendingDeclarationReview) return;
+    const index = voting.order.indexOf(self.seat), own = game.players.find(player => player.seat === self.seat);
+    if (index < voting.cursor || index < 0 || !own) return;
+    const deadlineAt = voting.deadline + (index - voting.cursor) * (snapshot.setup.times?.vote ?? 5) * 1000;
+    if (now() >= deadlineAt) return;
+    const deadVoteAvailable = own.deadVoteAvailable === true;
+    const canRaise = (own.alive || deadVoteAvailable) && game.butlerVote?.unlocked !== false;
+    // A locked Butler may abstain early and reconsider once its own authorized gate changes.
+    const key = `vote:${voting.id}:${canRaise ? 'unlocked' : 'locked'}`;
+    return { kind: 'vote', key, phase: phaseKey(game), deadlineAt,
+      question: { id: key, kind: 'vote', prompt: '根据已知线索决定是否赞成处决。亡者举手必须确认使用死亡票。', nominator: voting.nominator, nominee: voting.nominee,
+        canRaise, isDead: !own.alive, deadVoteAvailable } };
+  }
+  function nominationPlan(snapshot: SnapshotDto): Plan | undefined {
+    if (!running(snapshot)) return;
+    const game = snapshot.game, self = game.self;
+    if (!optionalWindow(game) || game.dayStage !== 'nominations' || game.executionResolved || game.executedToday || !game.players.find(player => player.seat === self.seat)?.alive || game.nominations.some(nomination => nomination.nominator === self.seat)) return;
+    const candidates = game.players.filter(player => !game.nominations.some(nomination => nomination.nominee === player.seat)).map(player => player.seat);
+    if (!candidates.length) return;
+    const key = `nominate:${game.dayNumber}:${game.nominations.length}`;
+    return { kind: 'nomination', key, phase: phaseKey(game), deadlineAt: game.phaseDeadline ?? now() + 10_000, question: { id: key, kind: 'nominate', prompt: '可以提名一名尚未被提名的玩家，也可以跳过本次提名机会。', candidates } };
+  }
+  function abilityPlan(snapshot: SnapshotDto): Plan | undefined {
+    if (!running(snapshot)) return;
+    const game = snapshot.game, self = game.self;
+    if (!optionalWindow(game) || !['chat', 'nominations'].includes(game.dayStage ?? '') || self.role !== 'slayer' || self.remaining !== 1 || self.declarationUsedToday || !game.players.find(player => player.seat === self.seat)?.alive) return;
+    const key = `slayer:${game.dayNumber}`;
+    return { kind: 'ability', key, phase: phaseKey(game), deadlineAt: game.phaseDeadline ?? now() + 30_000, question: { id: key, kind: 'ability', allowSkip: true, prompt: '是否公开发动猎手能力？可以选择目标，或保留能力。', options: game.players.filter(player => player.alive && player.seat !== self.seat).map(player => ({ id: `slayer-${player.seat}`, description: `公开向 ${player.seat} 号玩家射击。` })) } };
+  }
+  function latestPlan(seat: Seat, kind: Plan['kind']) {
+    const snapshot = seat.snapshot;
+    if (!snapshot) return;
+    return kind === 'choice' ? choicePlan(snapshot) : kind === 'vote' ? votePlan(snapshot) : kind === 'nomination' ? nominationPlan(snapshot) : abilityPlan(snapshot);
+  }
+  function samePlan(left: Plan, right: Plan | undefined) {
+    return !!right && left.key === right.key && left.phase === right.phase && JSON.stringify(left.question) === JSON.stringify(right.question);
+  }
+  function fallback(question: PlayerQuestion, input: PlayerContext): PlayerDecisionIntent {
+    if (question.kind === 'choosePlayers') {
+      const alive = new Set(input.players.filter(player => player.alive).map(player => player.seat));
+      const candidates = [...question.candidates].sort((left, right) => {
+        const rank = (seat: number) => (input.self.role === 'imp' && seat === input.seat ? 2 : alive.has(seat) ? 0 : 1);
+        return rank(left) - rank(right);
+      });
+      return { kind: 'choosePlayers', seats: candidates.slice(0, question.min) };
+    }
+    if (question.kind === 'chooseRole' && question.candidates.length) return { kind: 'chooseRole', roleId: question.candidates[0]! };
+    if (question.kind === 'chooseAlignment') return { kind: 'chooseAlignment', alignment: question.candidates[0] ?? 'good' };
+    if (question.kind === 'vote') return { kind: 'vote', raised: false, useDeadVote: false };
+    return { kind: 'skip' };
+  }
+  function validIntent(intent: PlayerDecisionIntent, question: PlayerQuestion): boolean {
+    if (!intent || typeof intent !== 'object') return false;
+    if (intent.kind === 'skip') return question.kind === 'nominate' || ('allowSkip' in question && question.allowSkip === true);
+    if (question.kind === 'choosePlayers' && intent.kind === 'choosePlayers') return Array.isArray(intent.seats) && new Set(intent.seats).size === intent.seats.length && intent.seats.length >= question.min && intent.seats.length <= question.max && intent.seats.every(seat => question.candidates.includes(seat));
+    if (question.kind === 'chooseRole' && intent.kind === 'chooseRole') return question.candidates.includes(intent.roleId);
+    if (question.kind === 'chooseAlignment' && intent.kind === 'chooseAlignment') return question.candidates.includes(intent.alignment);
+    if (question.kind === 'nominate' && intent.kind === 'nominate') return question.candidates.includes(intent.targetSeat);
+    if (question.kind === 'ability' && intent.kind === 'ability') return question.options.some(option => option.id === intent.optionId);
+    if (question.kind === 'vote' && intent.kind === 'vote') return typeof intent.raised === 'boolean' && typeof intent.useDeadVote === 'boolean' && (!intent.raised || question.canRaise) && (!intent.useDeadVote || (intent.raised && question.isDead && question.deadVoteAvailable)) && (!intent.raised || !question.isDead || intent.useDeadVote);
+    return false;
+  }
+  function start(seat: Seat, plan: Plan) {
+    if (!seat.state || now() >= plan.deadlineAt) return;
+    const input = seat.state.context;
+    const job: Job = { plan, controller: new AbortController() }; seat.job = job;
+    const active = () => !disposed && seat.job === job && !job.controller.signal.aborted;
+    const failed = () => { if (active()) { job.result = fallback(plan.question, input); report('AI 玩家决策未完成，已采用合法默认行动'); } };
+    try {
+      void Promise.resolve(options.player.decide(input, plan.question, { signal: job.controller.signal, deadlineAt: plan.deadlineAt })).then((result: PlayerResult<PlayerDecisionIntent>) => {
+        if (!active()) return;
+        try {
+          if (result.gameId !== input.gameId || result.playerId !== seat.profile.id || result.requestId !== plan.question.id || !validIntent(result.intent, plan.question)) { failed(); return; }
+          job.result = result.intent;
+        } catch { failed(); }
+      }, failed);
+    } catch { failed(); }
+  }
+  async function commit(seat: Seat) {
+    const job = seat.job;
+    if (!job?.result) return;
+    await read(seat);
+    if (disposed || seat.job !== job || !samePlan(job.plan, latestPlan(seat, job.plan.kind)) || (!job.expiredFallback && now() >= job.plan.deadlineAt)) { abort(seat); return; }
+    const intent = job.result;
+    try {
+      if (intent.kind === 'choosePlayers') await send(seat, 'decision.answer', { decisionId: job.plan.question.id, answer: [...intent.seats] });
+      else if (intent.kind === 'chooseRole') await send(seat, 'decision.answer', { decisionId: job.plan.question.id, answer: intent.roleId });
+      else if (intent.kind === 'chooseAlignment') await send(seat, 'decision.answer', { decisionId: job.plan.question.id, answer: intent.alignment });
+      else if (intent.kind === 'vote') await send(seat, 'vote.set', { voteId: seat.snapshot!.game!.voting!.id, raised: intent.raised, useDeadVote: intent.useDeadVote });
+      else if (intent.kind === 'nominate') await send(seat, 'game.command', { command: { type: 'nominate', nominee: intent.targetSeat } });
+      else if (intent.kind === 'ability') await send(seat, 'game.command', { command: { type: 'publicClaim', claim: { type: 'slayer', target: Number(intent.optionId.slice(7)), intentId: randomUUID() } } });
+      seat.completed.add(job.plan.key);
+    } catch { report('AI 玩家行动未被当前对局接受，将在有效窗口重新检查'); }
+    finally { if (seat.job === job) abort(seat); }
+  }
+  async function grimoire(seat: Seat) {
+    let snapshot = seat.snapshot;
+    if (!running(snapshot)) return;
+    let grant = snapshot.game.grimoire;
+    if (!grant?.id || grant.actorSeat !== snapshot.game.self.seat || grant.state === 'awaiting') return;
+    // Opening and finishing are capabilities; refresh immediately before exercising either.
+    snapshot = await read(seat);
+    if (!running(snapshot) || snapshot.game.grimoire?.id !== grant.id) return;
+    grant = snapshot.game.grimoire;
+    if (grant.state === 'ready') {
+      await send(seat, 'grimoire.open', { grantId: grant.id });
+      snapshot = await read(seat);
+      if (!running(snapshot) || snapshot.game.grimoire?.id !== grant.id) return;
+      grant = snapshot.game.grimoire;
+    }
+    if (grant?.state !== 'viewing' || !grant.players) return;
+    seat.grimoire.set(grant.id!, { id: `grimoire:${grant.id}`, playerId: seat.profile.id, day: snapshot.game.dayNumber, phase: snapshot.game.phase,
+      text: JSON.stringify({ type: 'grimoire.displayed', players: grant.players }) });
+    context(seat);
+    await send(seat, 'grimoire.finish', { grantId: grant.id });
+  }
+  function schedule(seat: Seat, id: string, trigger: PlayerSpeechTrigger, opportunity: PlayerSpeechOpportunity) {
+    if (!scheduler || !seat.state || seat.spoken.has(id) || !running(seat.snapshot)) return;
+    const game = seat.snapshot.game;
+    if (opportunity.kind === 'public' && (game.phase !== 'day' || !['chat', 'nominations', 'debate', 'vote'].includes(game.dayStage ?? ''))) return;
+    const expiresAt = game.phaseDeadline ?? (game.voting ? game.voting.deadline + game.voting.order.length * (seat.snapshot.setup.times?.vote ?? 5) * 1000 : now() + 20_000);
+    if (expiresAt <= now()) return;
+    scheduler.schedule({ playerId: seat.profile.id, opportunity, trigger, expiresAt }); seat.spoken.add(id);
+  }
+  function speech(seat: Seat) {
+    if (!running(seat.snapshot) || !seat.state) return;
+    const game = seat.snapshot.game;
+    for (const event of seat.incoming.splice(0)) {
+      const id = `message:${game.dayNumber}:${event.channel}:${event.entry.sender.accountId}:${event.entry.seq}`;
+      if (event.channel === 'direct' && event.entry.recipient?.accountId === seat.profile.id) schedule(seat, id, 'reply', { id, kind: 'reply', peerId: event.entry.sender.accountId, reason: '回复刚收到的私聊。' });
+      else if (event.channel === 'public') {
+        const name = seat.profile.displayName, number = String(game.self.seat);
+        if (event.entry.body.includes(name) || new RegExp(`(^|[^0-9])${number}\\s*号`).test(event.entry.body)) schedule(seat, id, 'mentioned', { id, kind: 'public', reason: '回应公共讨论中对自己的点名。' });
+      }
+    }
+    if (game.pendingNomination?.nominee === game.self.seat || game.voting?.nominee === game.self.seat) {
+      const id = `defense:${game.dayNumber}:${game.pendingNomination?.nominator ?? game.voting?.id}`;
+      schedule(seat, id, 'defense', { id, kind: 'public', reason: '你被提名了，请回应提名并说明观点。' });
+    } else if (game.dayStage === 'chat') {
+      const opening = `opening:${game.dayNumber}`;
+      if (!seat.spoken.has(opening)) {
+        schedule(seat, opening, 'opening', { id: opening, kind: 'public', reason: '白天开始，分享你愿意公开的线索和判断。' });
+        seat.nextProactiveAt = now() + 20_000;
+      } else if (now() >= (seat.nextProactiveAt ?? Infinity)) {
+        const id = `proactive:${game.dayNumber}:${Math.floor(now() / 20_000)}`;
+        schedule(seat, id, 'proactive', { id, kind: 'public', reason: '根据最新公共讨论补充你的观点，也可以保持沉默。' });
+        seat.nextProactiveAt = now() + 20_000;
+      }
+    }
+  }
+  async function run() {
+    if (disposed) return;
+    // Detect a new game using an authorized player snapshot before resetting game-scoped memory.
+    const first = seats.values().next().value as Seat | undefined;
+    if (!first) return;
+    try { const snapshot = await read(first); if (snapshot?.game && snapshot.game.id !== gameId) resetGame(snapshot.game.id); }
+    catch { report('AI 玩家快照暂不可用'); return; }
+    if (disposed) return;
+    await Promise.all([...seats.values()].map(async seat => { try { await refresh(seat); } catch { abort(seat); seat.state = undefined; report('AI 玩家认知暂不可用'); } }));
+    if (disposed) return;
+    for (const event of queuedChat.splice(0)) {
+      if (event.gameId !== gameId) continue;
+      const pending = routeChat(event);
+      if (pending) queuedChat.push(pending);
+    }
+    let nominationCommitted = false;
+    for (const seat of seats.values()) {
+      if (!running(seat.snapshot)) { abort(seat); continue; }
+      const job = seat.job;
+      if (job && !samePlan(job.plan, latestPlan(seat, job.plan.kind))) abort(seat);
+      else if (job && now() >= job.plan.deadlineAt && !job.expiredFallback) {
+        if (job.plan.kind === 'choice' && seat.state) {
+          job.controller.abort(); job.result = fallback(job.plan.question, seat.state.context); job.expiredFallback = true;
+          report('AI 玩家决策超时，已采用合法默认行动');
+        } else abort(seat);
+      }
+      try { await grimoire(seat); if (seat.job?.plan.kind === 'nomination' && seat.job.result) nominationCommitted = true; await commit(seat); }
+      catch { report('AI 玩家行动暂不可用'); }
+    }
+    let nominationActive = nominationCommitted || [...seats.values()].some(seat => seat.job?.plan.kind === 'nomination');
+    for (const seat of seats.values()) {
+      if (!running(seat.snapshot) || !seat.state) continue;
+      if (!seat.job) {
+        let plan = choicePlan(seat.snapshot) ?? votePlan(seat.snapshot) ?? abilityPlan(seat.snapshot);
+        if (plan && seat.completed.has(plan.key)) plan = undefined;
+        if (!plan && !nominationActive) { plan = nominationPlan(seat.snapshot); if (plan && seat.completed.has(plan.key)) plan = undefined; }
+        if (plan && !seat.completed.has(plan.key)) { start(seat, plan); if (plan.kind === 'nomination') nominationActive = true; }
+      }
+      speech(seat);
+    }
+    for (const ready of scheduler?.tick() ?? []) {
+      const seat = seats.get(ready.result.playerId);
+      if (!seat?.state) continue;
+      const previousPhase = seat.snapshot?.game && phaseKey(seat.snapshot.game);
+      try {
+        await refresh(seat);
+        if (disposed || !running(seat.snapshot) || !seat.state || seat.state.revision !== ready.revision || phaseKey(seat.snapshot.game) !== previousPhase) continue;
+        const intent = ready.result.intent;
+        await send(seat, 'chat.send', intent.kind === 'public' ? { channel: 'public', body: intent.body } : { channel: 'direct', peerAccountId: intent.peerId, body: intent.body });
+      } catch { report('AI 玩家发言未被当前对局接受'); }
+    }
+  }
+  return {
+    tick() {
+      if (disposed) return Promise.resolve();
+      if (ticking) return ticking;
+      ticking = run().finally(() => { ticking = undefined; }); return ticking;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true; unsubscribeChat(); scheduler?.dispose();
+      queuedChat.length = 0;
+      for (const seat of seats.values()) { abort(seat); seat.state = undefined; seat.incoming.length = 0; }
+    },
+  };
+}

@@ -1,0 +1,87 @@
+import type { AbortSignalLike } from '../client/chat-completion.js';
+
+export type PlayerPhase = 'setup' | 'night' | 'day';
+export interface PlayerFact {
+  readonly id: string;
+  readonly day: number;
+  readonly phase: PlayerPhase;
+  readonly text: string;
+}
+export interface PlayerObservation extends PlayerFact { readonly playerId: string }
+export interface PlayerChatMessage {
+  readonly gameId: string;
+  readonly seq: number;
+  readonly day: number;
+  readonly phase: PlayerPhase;
+  readonly senderId: string;
+  /** Omit for public chat. Private chat must include the current player. */
+  readonly recipientId?: string;
+  readonly body: string;
+}
+
+/** The host supplies already-authorized observations, including perceived identity. */
+export interface PlayerContext {
+  readonly gameId: string;
+  readonly playerId: string;
+  readonly seat: number;
+  readonly day: number;
+  readonly phase: PlayerPhase;
+  readonly stage?: string;
+  readonly self: { readonly role: string | null; readonly alignment: 'good' | 'evil' | null };
+  readonly players: readonly { readonly id: string; readonly seat: number; readonly name: string; readonly alive: boolean }[];
+  readonly scriptRoles?: readonly { readonly id: string; readonly name: string; readonly ability: string }[];
+  readonly publicFacts?: readonly PlayerFact[];
+  readonly information?: readonly PlayerObservation[];
+  /** Only committed actions, never unsent drafts. */
+  readonly actions?: readonly PlayerObservation[];
+  readonly chat?: readonly PlayerChatMessage[];
+}
+
+interface OpportunityBase { readonly id: string; readonly reason: string }
+export type PlayerSpeechOpportunity = OpportunityBase & (
+  | { readonly kind: 'public' }
+  | { readonly kind: 'reply'; readonly peerId: string }
+  | { readonly kind: 'direct'; readonly peerIds: readonly string[] }
+);
+export type PlayerSpeechIntent =
+  | { readonly kind: 'silent' }
+  | { readonly kind: 'public'; readonly body: string }
+  | { readonly kind: 'direct'; readonly peerId: string; readonly body: string };
+
+interface QuestionBase { readonly id: string; readonly prompt: string }
+interface OptionalChoice { readonly allowSkip?: boolean }
+export type PlayerQuestion = QuestionBase & (
+  | (OptionalChoice & { readonly kind: 'choosePlayers'; readonly candidates: readonly number[]; readonly min: number; readonly max: number })
+  | (OptionalChoice & { readonly kind: 'chooseRole'; readonly candidates: readonly string[] })
+  | (OptionalChoice & { readonly kind: 'chooseAlignment'; readonly candidates: readonly ('good' | 'evil')[] })
+  | { readonly kind: 'nominate'; readonly candidates: readonly number[] }
+  | { readonly kind: 'vote'; readonly nominator: number; readonly nominee: number; readonly canRaise: boolean;
+      readonly isDead: boolean; readonly deadVoteAvailable: boolean }
+  | (OptionalChoice & { readonly kind: 'ability'; readonly options: readonly { readonly id: string; readonly description: string }[] })
+  | { readonly kind: 'confirm' }
+);
+export type PlayerDecisionIntent =
+  | { readonly kind: 'choosePlayers'; readonly seats: readonly number[] }
+  | { readonly kind: 'chooseRole'; readonly roleId: string }
+  | { readonly kind: 'chooseAlignment'; readonly alignment: 'good' | 'evil' }
+  | { readonly kind: 'nominate'; readonly targetSeat: number }
+  | { readonly kind: 'vote'; readonly raised: boolean; readonly useDeadVote: boolean }
+  | { readonly kind: 'ability'; readonly optionId: string }
+  | { readonly kind: 'confirm' }
+  | { readonly kind: 'skip' };
+
+export interface PlayerResult<T> {
+  readonly gameId: string;
+  readonly playerId: string;
+  readonly requestId: string;
+  readonly intent: T;
+}
+export interface PlayerCallOptions {
+  readonly signal?: AbortSignalLike;
+  /** Absolute milliseconds in the same clock as the provider's now(). */
+  readonly deadlineAt?: number;
+}
+export interface LlmPlayer {
+  speak(context: PlayerContext, opportunity: PlayerSpeechOpportunity, options?: PlayerCallOptions): Promise<PlayerResult<PlayerSpeechIntent>>;
+  decide(context: PlayerContext, question: PlayerQuestion, options?: PlayerCallOptions): Promise<PlayerResult<PlayerDecisionIntent>>;
+}

@@ -3,3 +3,8 @@ export { resolveFixedStorytellerAnswer } from './storyteller/fixed-answer.js';
 export type { LlmStorytellerCallMetrics, LlmStorytellerFailure, LlmStorytellerOptions } from './storyteller/provider.js';
 export { createLlmStoryteller, DEFAULT_LLM_TOTAL_BUDGET_MS, LlmStorytellerError } from './storyteller/provider.js';
 export * from './storyteller/prompts/index.js';
+export * from './player/types.js';
+export { createLlmPlayer, LlmPlayerError } from './player/provider.js';
+export type { LlmPlayerOptions, LlmPlayerFailure, LlmPlayerCallMetrics } from './player/provider.js';
+export { createPlayerSpeechScheduler } from './player/speech-scheduler.js';
+export * from './player/speech-scheduler-types.js';

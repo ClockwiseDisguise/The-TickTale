@@ -7,6 +7,9 @@ import { readServerConfig, type ServerConfig } from './config/env.js';
 import { createHttpHandler } from './http/handler.js';
 import { consoleLogger, type Logger } from './logger.js';
 import { createSinglePlayerService } from './application/services/single-player.js';
+import { createSoloGameService } from './application/services/solo-game.js';
+import { createLlmPlayer } from '@ticktale/llm';
+import type { AccountId } from '@ticktale/core';
 
 export interface ServerOptions extends ApplicationOptions {
   readonly config?: ServerConfig;
@@ -26,6 +29,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   let unmount: (() => void) | undefined;
   let server: ApplicationServer | undefined;
   let singlePlayer: ReturnType<typeof createSinglePlayerService> | undefined;
+  let soloGame: ReturnType<typeof createSoloGameService> | undefined;
   try {
     const appOptions = { ...options, logger };
     runtime = createApplication(container, config.cookieName, appOptions);
@@ -35,17 +39,23 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
         ...appOptions, now, manualClock: false, recordGame: false,
       }),
     });
+    soloGame = createSoloGameService({
+      now: options.now ?? Date.now,
+      createRuntime: now => createApplication(container, config.cookieName, { ...appOptions, now, manualClock: true, recordGame: false }),
+      createPlayer: (owner, now) => createLlmPlayer({ loadCredentials: () => container.aiSettings.credentials(owner.id as AccountId), now }),
+      onFailure: message => logger.warn(message),
+    });
     const handler = createHttpHandler({ ...config, ...container, application: runtime.application,
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
-      captcha: options.captcha ?? createCaptchaService({ now: options.now }), logger, singlePlayer });
+      captcha: options.captcha ?? createCaptchaService({ now: options.now }), logger, singlePlayer, soloGame });
     server = createNodeServer(handler) as ApplicationServer;
     server.requestTimeout = 15_000;
     server.headersTimeout = 10_000;
     unmount = mountWebSocket(server, runtime.application, { allowedOrigins: config.corsOrigins, now: options.now });
   } catch (error) {
     const errors: unknown[] = [error];
-    for (const cleanup of [() => unmount?.(), () => singlePlayer?.dispose(), () => runtime?.dispose(), () => container.close()]) {
+    for (const cleanup of [() => unmount?.(), () => soloGame?.dispose(), () => singlePlayer?.dispose(), () => runtime?.dispose(), () => container.close()]) {
       try { await cleanup(); } catch (failure) { errors.push(failure); }
     }
     throw errors.length === 1 ? error : new AggregateError(errors, 'Server initialization failed');
@@ -56,7 +66,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   active.shutdown = () => closing ??= (async () => {
     const errors: unknown[] = [];
     // Detach transport first so no cleanup-triggered room notification sends new work.
-    for (const cleanup of [() => unmount?.(), () => singlePlayer?.dispose(), () => runtime?.dispose(),
+    for (const cleanup of [() => unmount?.(), () => soloGame?.dispose(), () => singlePlayer?.dispose(), () => runtime?.dispose(),
       () => new Promise<void>((resolve, reject) => {
         active.closeAllConnections();
         nodeClose(error => error && (!('code' in error) || error.code !== 'ERR_SERVER_NOT_RUNNING') ? reject(error) : resolve());

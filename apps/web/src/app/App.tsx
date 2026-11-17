@@ -16,6 +16,7 @@ import type { HubPage } from './shell/AccountLobby';
 
 const AccountLobby = lazy(() => import('./shell/AccountLobby').then(module => ({ default: module.AccountLobby })));
 const SinglePlayerPage = lazy(() => import('../features/single-player/SinglePlayerPage').then(module => ({ default: module.SinglePlayerPage })));
+const SoloGamePage = lazy(() => import('../features/solo-game/SoloGamePage').then(module => ({ default: module.SoloGamePage })));
 const loadGameRoom = () => import('../features/game/GameRoom');
 const GameRoom = lazy(() => loadGameRoom().then(module => ({ default: module.GameRoom })));
 const preloadGameRoom = () => { void loadGameRoom().catch(() => { /* Entering the room offers retry if loading fails. */ }); };
@@ -32,9 +33,12 @@ function routedSinglePlayer(): SimulationMode | null {
   if (!/^#single-player(?:\/|$)/.test(location.hash)) return null;
   return location.hash.split('/')[1] === 'ai-storyteller' ? 'ai-storyteller' : 'manual';
 }
+function routedSoloGame(): string | null {
+  return /^#solo-game(?:\/|$)/.test(location.hash) ? location.hash.slice('#solo-game'.length) : null;
+}
 function hubPage(): HubPage {
   const page = location.hash.slice(1).split('?')[0]?.split('/')[0];
-  return page === 'friends' || page === 'profile' || page === 'settings' || page === 'wiki' || page === 'simulation-modes' ? page : 'lobby';
+  return page === 'friends' || page === 'profile' || page === 'settings' || page === 'wiki' || page === 'simulation-modes' || page === 'game-modes' ? page : 'lobby';
 }
 
 function revealRoom(update: () => void) {
@@ -96,6 +100,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
   useEffect(installInteractionFeedback, []);
   const [room, setRoom] = useState<RoomEntry | null>(routedRoom);
   const [singlePlayer, setSinglePlayer] = useState(routedSinglePlayer);
+  const [soloGame, setSoloGame] = useState(routedSoloGame);
   const [preparedRoom, setPreparedRoom] = useState<PreparedRoom | null>(null);
   const [entering, setEntering] = useState(false);
   const entrySequence = useRef(0);
@@ -111,7 +116,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       const channel = new BroadcastChannel('ticktale-auth');
       channel.postMessage('session-replaced'); channel.close();
     }
-    setRoom(null); setSinglePlayer(null); setPreparedRoom(null); setPage('lobby'); setSessionEpoch(value => value + 1);
+    setRoom(null); setSinglePlayer(null); setSoloGame(null); setPreparedRoom(null); setPage('lobby'); setSessionEpoch(value => value + 1);
     setRemovalNotice(null);
     history.replaceState({ accountPage: 'login' }, '', '#login');
     document.title = 'The TickTale · 血染钟楼';
@@ -130,6 +135,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       const nextRoom = routedRoom();
       setRoom(nextRoom);
       setSinglePlayer(routedSinglePlayer());
+      setSoloGame(routedSoloGame());
       setPage(hubPage());
       document.title = nextRoom ? `${nextRoom.title} · The TickTale` : 'The TickTale · 血染钟楼';
     };
@@ -138,10 +144,10 @@ export function App({ roomHeadingControl }: AppProps = {}) {
     return () => { window.removeEventListener('popstate', navigate); window.removeEventListener('hashchange', navigate); };
   }, []);
   useEffect(() => {
-    if (!room && !singlePlayer) return;
+    if (!room && !singlePlayer && soloGame === null) return;
     const endSession = () => {
       try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* Storage may be disabled. */ }
-      setRoom(null); setSinglePlayer(null); setPreparedRoom(null); setPage('lobby');
+      setRoom(null); setSinglePlayer(null); setSoloGame(null); setPreparedRoom(null); setPage('lobby');
       history.replaceState({ accountPage: 'login' }, '', '#login');
       document.title = 'The TickTale · 血染钟楼';
     };
@@ -151,7 +157,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       else if (event.data === 'session-replaced') { setAuthNotice('账号已在其他地方登录，请重新登录'); endSession(); }
     };
     return () => { channel?.close(); };
-  }, [room?.profile.id, singlePlayer]);
+  }, [room?.profile.id, singlePlayer, soloGame]);
   async function enterRoom(nextRoom: RoomEntry) {
     const sequence = ++entrySequence.current;
     const origin = location.hash;
@@ -165,7 +171,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
         const authorized = checked.room ?? nextRoom;
         try { sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify(authorized)); } catch { /* Current view still works without persistence. */ }
         setPreparedRoom({ key: roomKey(authorized), status: checked.status, View: module.GameRoom });
-        setRoom(authorized); setSinglePlayer(null); setEntering(false);
+        setRoom(authorized); setSinglePlayer(null); setSoloGame(null); setEntering(false);
         history.pushState({ surface: 'game' }, '', `#room/${encodeURIComponent(authorized.id)}`);
         document.title = `${authorized.title} · The TickTale`;
         window.scrollTo(0, 0);
@@ -177,6 +183,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
   async function leaveRoom() {
     setRoom(null);
     setSinglePlayer(null);
+    setSoloGame(null);
     setPreparedRoom(null);
     setPage('lobby');
     setRemovalNotice(null);
@@ -194,14 +201,14 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       channel.postMessage('logout'); channel.close();
     }
     history.replaceState({ accountPage: 'login' }, '', '#login');
-    setRoom(null); setSinglePlayer(null); setPreparedRoom(null); setPage('lobby');
+    setRoom(null); setSinglePlayer(null); setSoloGame(null); setPreparedRoom(null); setPage('lobby');
     setRemovalNotice(null);
     document.title = 'The TickTale · 血染钟楼';
     window.scrollTo(0, 0);
   }
   const RoomView = preparedRoom?.View ?? GameRoom;
   return <ErrorBoundary><Suspense fallback={<LoadingScreen />}>
-    {singlePlayer ? <SinglePlayerPage key={singlePlayer} mode={singlePlayer} onLeave={() => void leaveRoom()} /> : room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} roomHeadingControl={roomHeadingControl} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); setRemovalNotice(reason); }} onLogout={() => void logout()} onFriends={() => {
+    {soloGame !== null ? <SoloGamePage key={soloGame} onLeave={() => void leaveRoom()} /> : singlePlayer ? <SinglePlayerPage key={singlePlayer} mode={singlePlayer} onLeave={() => void leaveRoom()} /> : room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} roomHeadingControl={roomHeadingControl} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); setRemovalNotice(reason); }} onLogout={() => void logout()} onFriends={() => {
       history.pushState({ accountPage: 'friends' }, '', '#friends');
       setRoom(null); setPreparedRoom(null); setPage('friends'); window.scrollTo(0, 0);
     }} onProfile={() => {
@@ -210,7 +217,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
     }} onSettings={() => {
       history.pushState({ accountPage: 'settings' }, '', '#settings');
       setRoom(null); setPreparedRoom(null); setPage('settings'); window.scrollTo(0, 0);
-    }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={mode => { entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null); setSinglePlayer(mode); history.pushState({ surface: 'single-player' }, '', mode === 'ai-storyteller' ? '#single-player/ai-storyteller' : '#single-player'); window.scrollTo(0, 0); }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
+    }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSoloGame={() => { entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null); setSinglePlayer(null); setSoloGame(''); history.pushState({ surface: 'solo-game' }, '', '#solo-game'); window.scrollTo(0, 0); }} onEnterSinglePlayer={mode => { entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null); setSoloGame(null); setSinglePlayer(mode); history.pushState({ surface: 'single-player' }, '', mode === 'ai-storyteller' ? '#single-player/ai-storyteller' : '#single-player'); window.scrollTo(0, 0); }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
   </Suspense>{entering && <div className="room-entry-progress" role="status">正在进入房间…</div>}{toast}
     {removalNotice && <Modal title={removalNotice === 'kicked' ? '你已被移出房间' : '房间已解散'} onClose={() => setRemovalNotice(null)}
       footer={<button className="button button--primary" onClick={() => setRemovalNotice(null)}>知道了</button>}>

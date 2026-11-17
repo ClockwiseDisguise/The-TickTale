@@ -5,7 +5,7 @@ import { roomMembersOf } from './roomMembers';
 export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller }: {
   snapshot: RoomSnapshot; canArrange: boolean; canKick: boolean; canDisband: boolean; canLeave: boolean; busy: boolean;
   onArrange(member: RoomMember): void; onUnseat(member: RoomMember): void; onKick(member: RoomMember): void; onDisband(): void; onLeaveRoom(): void;
-  onViewProfile(member: RoomMember): void; onInvite?(): void; onTransferHost?(member: RoomMember): void;
+  onViewProfile?(member: RoomMember): void; onInvite?(): void; onTransferHost?(member: RoomMember): void;
   canTransferStoryteller?: boolean; canTakeStoryteller?: boolean; canUseAiStoryteller?: boolean;
   onTransferStoryteller?(member: RoomMember): void; onTakeStoryteller?(): void; onUseAiStoryteller?(): void;
 }) {
@@ -33,7 +33,7 @@ export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, ca
               {member.host && <span className="pill">房主</span>}
               {member.storyteller && <span className="pill">说书人</span>}
               <span className="muted">{member.seat === null ? '未落座' : `${member.seat} 号座位`}</span>
-              {!member.self && <button type="button" className="text-button member-roster__profile" onClick={() => onViewProfile(member)}>个人主页</button>}
+              {!member.self && onViewProfile && <button type="button" className="text-button member-roster__profile" onClick={() => onViewProfile(member)}>个人主页</button>}
             </span>
           </div>
           {((interactive && (canSeat || canRemove)) || showInvite || canTransfer || onTransferHost && !member.self) && <div className="member-roster__actions">

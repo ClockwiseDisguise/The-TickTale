@@ -40,6 +40,44 @@ function start(player=false) {
   return adapter;
 }
 
+it.each(['human', 'ai'] as const)('keeps the room workspace hidden until the first snapshot and a confirmed %s storyteller choice', async kind => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const adapter = createRemoteAdapter({ ...room, viewer: 'spectator' });
+  render(createElement(GameRoom, { room: { ...room, viewer: 'spectator' }, adapterFactory: () => adapter, onLeave() {}, onProfile() {} }));
+  expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
+  expect(screen.getByRole('status').textContent).toContain('正在同步房间状态');
+  act(() => transport.status('connected'));
+  expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
+  const pending = live();
+  pending.game = null;
+  pending.room.status = 'lobby';
+  pending.room.storyteller = { kind: 'pending' };
+  pending.configuration = undefined;
+  act(() => transport.receive(pending));
+  expect(screen.getByRole('heading', { name: '选择本局说书人' })).toBeTruthy();
+  expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: kind === 'ai' ? '使用 AI 说书人' : '我来说书' })); });
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.chooseStoryteller', payload: { roomId: room.id, kind } });
+  expect(screen.getByRole('heading', { name: '选择本局说书人' })).toBeTruthy();
+  expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
+  const chosen = structuredClone(pending);
+  chosen.room.storyteller = kind === 'ai' ? { kind: 'ai' } : { kind: 'human', accountId: 'host' };
+  if (kind === 'ai') chosen.room.members[0]!.seat = 1;
+  else chosen.configuration = { ...chosen.setup, rolePresets: [], pendingChoices: [] };
+  act(() => transport.receive(chosen));
+  expect(screen.queryByRole('heading', { name: '选择本局说书人' })).toBeNull();
+  expect(screen.getByRole('region', { name: '对局静态展示' })).toBeTruthy();
+});
+
+it('keeps an initial disconnected room in recovery instead of showing a fake workspace', () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const adapter = createRemoteAdapter(room);
+  render(createElement(GameRoom, { room, adapterFactory: () => adapter, onLeave() {}, onProfile() {} }));
+  act(() => transport.status('disconnected'));
+  expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
+  expect(screen.getByRole('status').textContent).toContain('正在重新连接');
+});
+
 it('lets the host choose AI hosting and start as a player without submitting a role configuration', async () => {
   const adapter = start();
   const pending = live();

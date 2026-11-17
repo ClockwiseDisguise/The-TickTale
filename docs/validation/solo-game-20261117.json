@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-17",
+  "scenario": "One human seat, four AI players, AI storyteller",
+  "model": "deepseek-flash",
+  "storage": "temporary in-memory accounts and game runtime",
+  "clock": "host-controlled logical clock; real model requests use the production provider",
+  "roles": ["washerwoman", "chef", "empath", "poisoner", "imp"],
+  "completed": true,
+  "forcedEnd": false,
+  "verdict": { "winner": "evil", "reason": "two-players-left" },
+  "finalDay": 3,
+  "aiNominations": 4,
+  "settledVoteRounds": 4,
+  "humanVotedRounds": 2,
+  "aiMessagesVisibleToHuman": 41,
+  "modelRequestsIncludingStorytellerAndRepair": 135,
+  "playerModelOutcomes": { "decide/success": 32, "speak/success": 95, "speak/cancelled": 4 },
+  "fallbackOrFailureWarnings": 0,
+  "regression": {
+    "serverFullSuite": 201,
+    "latestServerFeatureTests": 19,
+    "webFullSuite": 639,
+    "protocolFullSuite": 121,
+    "llmFullSuite": 216,
+    "typescript": "passed for server, web, protocol and llm",
+    "webProductionBuild": "passed; existing dependency annotation warnings"
+  }
+}
