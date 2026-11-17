@@ -14,9 +14,8 @@ async function openGrimoire(ctx: NightContext): Promise<void> {
     alignment: player.alignment, alive: player.alive, drunk: player.status.drunk, poisoned: player.status.poisoned,
     perceivedRole: null, deadVoteAvailable: true }));
   const roles = ctx.scriptRoles.map(role => role.id);
-  // Empty placement yields Drunk's existing supported catalogue; a legitimate
-  // disguise can be outside a custom script and must still be displayable.
-  const perceivedRoles = drunkDisguiseCandidates({ seats: [] });
+  // 酒鬼的伪装现在限定在剧本内的镇民，魔典里的 perceivedRole 也按同一份候选校验。
+  const perceivedRoles = drunkDisguiseCandidates({ seats: [], scriptRoles: roles });
   await ctx.storyteller.decide({ type: 'freeform', prompt: '向 ' + ctx.self.seat + ' 号展示魔典',
     form: { type: 'grimoire', editable, players, roles, perceivedRoles },
     schema: { parse(value: unknown) {

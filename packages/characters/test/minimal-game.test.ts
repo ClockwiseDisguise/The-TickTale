@@ -20,7 +20,7 @@ function startRequest(): StartGameRequest {
   return {
     gameId: 'minimal-game' as GameId,
     script: {
-      roles: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'],
+      roles: ['washerwoman', 'librarian', 'investigator', 'chef', 'empath', 'fortuneteller', 'poisoner', 'imp'],
       minPlayers: 5,
       maxPlayers: 5,
     },

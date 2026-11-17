@@ -46,8 +46,17 @@ export async function learnInformation(ctx: PluginContext, truth: GameInformatio
     const editable = impaired(ctx);
     const targets = 'player' in truth ? [truth.player.seat] : 'players' in truth ? truth.players.map(player => player.seat) : [];
     const base = { type: 'information' as const, editable, targets, value: truth };
-    const form: InformationForm = truth.type === 'evilNeighborCount' || truth.type === 'evilNeighborPairs'
-      ? { ...base, shape: 'number', field: 'count', min: 0, max: truth.type === 'evilNeighborCount' ? 2 : ctx.players.length }
+    const form: InformationForm = truth.type === 'evilNeighborCount' || truth.type === 'evilNeighborPairs' ||
+      truth.type === 'demonMinionDistance' || truth.type === 'deadEvilCount'
+      ? {
+          ...base,
+          shape: 'number',
+          field: 'count',
+          min: 0,
+          max: truth.type === 'evilNeighborCount' ? 2
+            : truth.type === 'demonMinionDistance' ? Math.floor(ctx.players.length / 2)
+              : ctx.players.length,
+        }
       : truth.type === 'demonAmongTwo' ? { ...base, shape: 'boolean', field: 'yes' }
       : truth.type === 'playerRole' || truth.type === 'executedRole' ? { ...base, shape: 'role', field: 'role', roles: editable ? ctx.scriptRoles.map(role => role.id) : [truth.role] }
       : { ...base, shape: 'none' };

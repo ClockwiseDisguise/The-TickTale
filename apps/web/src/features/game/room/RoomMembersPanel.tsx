@@ -50,7 +50,7 @@ export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, ca
     </ul>
     {storytellerActions && <section className="game-section">
       <h3>说书人身份</h3>
-      <p className="muted">准备阶段可以把说书人交给其他成员{storytellerHostControls ? '或 AI' : ''}；对局开始后锁定。</p>
+      <p className="muted">{snapshot.storytellerKind === 'ai' ? '准备阶段可以收回说书人由你主持，或交给其他成员；对局开始后锁定。' : `准备阶段可以把说书人交给其他成员${storytellerHostControls ? '或 AI' : ''}；对局开始后锁定。`}</p>
       {storytellerHostControls && <div className="button-row">
         {canTakeStoryteller && <button type="button" className="button button--secondary" disabled={busy} onClick={onTakeStoryteller}>由我主持</button>}
         {canUseAiStoryteller && <button type="button" className="button button--secondary" disabled={busy} onClick={onUseAiStoryteller}>交给 AI 说书人</button>}

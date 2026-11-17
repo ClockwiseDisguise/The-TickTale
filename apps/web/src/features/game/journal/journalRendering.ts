@@ -64,6 +64,8 @@ export function renderInformation(message: GameInformation, name = defaultName):
     case 'identity': return `你的角色是${journalRoleName(message.role)}，阵营为${faction(message.alignment)}。`;
     case 'evilNeighborPairs': return `相邻邪恶玩家有 ${message.count} 对。`;
     case 'evilNeighborCount': return `相邻存活玩家中有 ${message.count} 名邪恶玩家。`;
+    case 'demonMinionDistance': return `恶魔与最近的爪牙距离为 ${message.count}。`;
+    case 'deadEvilCount': return `死亡玩家中有 ${message.count} 名邪恶玩家。`;
     case 'twoPlayersOneRole': return `${message.players.map(p => name(p.seat)).join('与')}中有一人是${journalRoleName(message.role)}。`;
     case 'demonAmongTwo': return `${message.players.map(p => name(p.seat)).join('与')}中${message.yes ? '有' : '没有'}恶魔。`;
     case 'playerRole': return `${name(message.player.seat)}的角色是${journalRoleName(message.role)}。`;
@@ -161,7 +163,7 @@ export function informationReceipt(entry: JournalEntry & { event: Extract<Journa
   const base: NightInformation = { id: `${epoch}:${entry.id}`, channel, messageType: message.type, sourceRoleId: displayRole ? journalRoleId(displayRole) : '', sourceLabel: displayRole ? undefined : '当时角色未知', round: entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day), phaseLabel: journalPhase(entry), playerIds: [], text: renderInformation(message, name) };
   switch (message.type) {
     case 'identity': return { ...base, roleId: journalRoleId(message.role) };
-    case 'evilNeighborPairs': case 'evilNeighborCount': return { ...base, value: message.count };
+    case 'evilNeighborPairs': case 'evilNeighborCount': case 'demonMinionDistance': case 'deadEvilCount': return { ...base, value: message.count };
     case 'twoPlayersOneRole': return { ...base, playerIds: message.players.map(p => String(p.seat)), roleId: journalRoleId(message.role) };
     case 'demonAmongTwo': return { ...base, playerIds: message.players.map(p => String(p.seat)), value: message.yes };
     case 'playerRole': case 'executedRole': return { ...base, playerIds: [String(message.player.seat)], roleId: journalRoleId(message.role) };

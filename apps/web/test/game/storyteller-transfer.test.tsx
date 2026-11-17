@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { RoomMembersPanel } from '../../src/features/game/room/RoomMembersPanel';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import type { RoomMember } from '../../src/features/game/model';
-import { hostSnapshot, room, snapshotStore } from '../fixtures/snapshots';
+import { hostSnapshot, playerSnapshot, room, snapshotStore } from '../fixtures/snapshots';
 
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
@@ -54,4 +54,14 @@ it('lets the host reclaim storyteller authority from AI', () => {
   fireEvent.click(screen.getByRole('button', { name: '由我主持' }));
   expect(onTake).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: '交给 AI 说书人' })).toBeNull();
+});
+
+it('offers the reclaim entry in the members panel after handing hosting to AI', () => {
+  const store = snapshotStore(playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true,
+    roomMembers: [{ id: 'host', name: '房主', seat: 1, host: true, storyteller: false, self: true }] }));
+  render(<GameRoom room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} />);
+  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  const panel = screen.getByRole('tabpanel', { name: '房间成员' });
+  fireEvent.click(within(panel).getByRole('button', { name: '由我主持' }));
+  expect(screen.getByRole('dialog', { name: '收回说书人' })).toBeTruthy();
 });

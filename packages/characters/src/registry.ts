@@ -10,12 +10,15 @@ import { drunk } from './outsiders/drunk.js';
 import { recluse } from './outsiders/recluse.js';
 import { saint } from './outsiders/saint.js';
 import { chef } from './townsfolk/chef.js';
+import { clockmaker } from './townsfolk/clockmaker.js';
 import { empath } from './townsfolk/empath.js';
 import { fortuneTeller } from './townsfolk/fortune-teller.js';
+import { grandmother } from './townsfolk/grandmother.js';
 import { investigator } from './townsfolk/investigator.js';
 import { librarian } from './townsfolk/librarian.js';
 import { mayor } from './townsfolk/mayor.js';
 import { monk } from './townsfolk/monk.js';
+import { oracle } from './townsfolk/oracle.js';
 import { ravenkeeper } from './townsfolk/ravenkeeper.js';
 import { slayer } from './townsfolk/slayer.js';
 import { soldier } from './townsfolk/soldier.js';
@@ -51,10 +54,13 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   librarian,
   investigator,
   chef,
+  clockmaker,
   empath,
   fortuneTeller,
+  grandmother,
   undertaker,
   monk,
+  oracle,
   ravenkeeper,
   virgin,
   slayer,

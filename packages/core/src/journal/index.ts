@@ -27,6 +27,12 @@ export const gameInformationSchema = z.discriminatedUnion('type', [
         type: z.literal('evilNeighborCount'), count: z.number().int().nonnegative()
     }),
     z.strictObject({
+        type: z.literal('demonMinionDistance'), count: z.number().int().nonnegative()
+    }),
+    z.strictObject({
+        type: z.literal('deadEvilCount'), count: z.number().int().nonnegative()
+    }),
+    z.strictObject({
         type: z.literal('twoPlayersOneRole'), players: z.tuple([
             ref, ref
         ]), role

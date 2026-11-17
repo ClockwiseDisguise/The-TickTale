@@ -112,6 +112,7 @@ it.each([
 const messages: Array<[GameInformation, string]> = [
   [{ type: 'identity', role: 'imp', alignment: 'evil' }, '小恶魔，阵营为邪恶'],
   [{ type: 'evilNeighborPairs', count: 0 }, '0 对'], [{ type: 'evilNeighborCount', count: 0 }, '0 名'],
+  [{ type: 'demonMinionDistance', count: 0 }, '距离为 0'], [{ type: 'deadEvilCount', count: 0 }, '0 名邪恶玩家'],
   [{ type: 'twoPlayersOneRole', players: [{ seat: 2 }, { seat: 3 }], role: 'monk' }, '僧侣'],
   [{ type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 3 }], yes: false }, '没有恶魔'],
   [{ type: 'playerRole', player: { seat: 2 }, role: 'spy' }, '间谍'], [{ type: 'executedRole', player: { seat: 2 }, role: 'saint' }, '圣徒'],

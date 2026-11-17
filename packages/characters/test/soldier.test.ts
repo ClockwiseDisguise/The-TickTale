@@ -49,7 +49,7 @@ function request(): StartGameRequest {
   return {
     gameId: 'soldier' as GameId,
     script: {
-      roles: ['washerwoman', 'librarian', 'soldier', 'poisoner', 'imp'],
+      roles: ['washerwoman', 'librarian', 'soldier', 'chef', 'empath', 'fortuneteller', 'poisoner', 'imp'],
       minPlayers: 5,
       maxPlayers: 5,
     },

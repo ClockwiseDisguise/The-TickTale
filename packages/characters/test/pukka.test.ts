@@ -26,6 +26,8 @@ function harness(answers: readonly number[], extras: readonly CharacterPlugin[] 
   };
   const plugins: CharacterPlugin[] = [pukka, ...players.slice(1).map(player => ({
       id: player.role, team: 'townsfolk' as const, hooks: {},
+    })), ...['washerwoman', 'chef', 'empath'].map(id => ({
+      id, team: 'townsfolk' as const, hooks: {},
     }))];
   const registry = createCharacterRegistry(plugins);
   for (const plugin of extras)

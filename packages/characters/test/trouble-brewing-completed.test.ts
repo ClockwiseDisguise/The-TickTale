@@ -739,7 +739,7 @@ describe('红唇女郎经引擎接班', () => {
     return {
       gameId: 'scarlet-succession' as GameId,
       script: {
-        roles: ['soldier', 'virgin', 'slayer', 'saint', 'scarlet-woman', 'imp'],
+        roles: ['soldier', 'virgin', 'slayer', 'saint', 'chef', 'empath', 'fortuneteller', 'scarlet-woman', 'imp'],
         minPlayers: 6,
         maxPlayers: 6,
       },

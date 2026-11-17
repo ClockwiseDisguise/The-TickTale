@@ -4,7 +4,7 @@ import { createOfficialRegistry } from '../src/index.js';
 const request: StartGameRequest = {
   gameId: 'demo-decisions' as GameId,
   script: {
-    roles: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'], minPlayers: 5, maxPlayers: 5
+    roles: ['washerwoman', 'librarian', 'investigator', 'chef', 'empath', 'fortuneteller', 'poisoner', 'imp'], minPlayers: 5, maxPlayers: 5
   },
   seats: [
     {
@@ -67,6 +67,7 @@ describe('demo declarative decisions', () => {
       }
     });
     expect(() => gateway.answer(bluffs.id, ['washerwoman', 'chef', 'empath'])).toThrow();
+    expect(() => gateway.answer(bluffs.id, ['butler', 'chef', 'empath'])).toThrow();
     expect(() => gateway.answer(bluffs.id, ['chef', 'chef', 'empath'])).toThrow();
     gateway.answer(bluffs.id, ['chef', 'empath', 'fortuneteller']);
     const poison = await wait();
@@ -91,7 +92,7 @@ describe('demo declarative decisions', () => {
         }[];
       };
     };
-    expect(pairQuestion.form.pairs.find(pair => pair.first === 4 && pair.second === 5)?.roles).toEqual(['washerwoman', 'librarian', 'investigator']);
+    expect(pairQuestion.form.pairs.find(pair => pair.first === 4 && pair.second === 5)?.roles).toEqual(['washerwoman', 'librarian', 'investigator', 'chef', 'empath', 'fortuneteller']);
     expect(() => gateway.answer(fake.id, {
       type: 'twoPlayersOneRole', players: [{
           seat: 1

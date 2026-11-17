@@ -3,10 +3,10 @@ import { TIME_FIELDS } from '@ticktale/protocol';
 import { SCRIPTS } from '../../../shared/roles/catalog';
 import { Field } from '../../../shared/ui/Field';
 import type { RoomSnapshot } from '../model';
-import type { AskConfirm, SendCommand } from '../panels/types';
+import type { SendCommand } from '../panels/types';
 import { DeliveryDelayField } from './DeliveryDelayField';
 
-export function PublicSetupPanel({ snapshot, send, confirm, allowStorytellerChange = true }: { snapshot: RoomSnapshot; send: SendCommand; confirm: AskConfirm; allowStorytellerChange?: boolean }) {
+export function PublicSetupPanel({ snapshot, send }: { snapshot: RoomSnapshot; send: SendCommand }) {
   const [seatCount, setSeatCount] = useState(snapshot.seats.length);
   const [delayDirty, setDelayDirty] = useState(false);
   const disabled = snapshot.network.connection !== 'connected' || snapshot.network.busy;
@@ -29,7 +29,6 @@ export function PublicSetupPanel({ snapshot, send, confirm, allowStorytellerChan
       <p>已入座 {snapshot.seats.filter(seat => seat.playerId).length}/{snapshot.seats.length}。开始后随机分发角色。AI 使用选择 AI 时的账号模型配置。</p>
       <DeliveryDelayField value={snapshot.deliveryDelay} disabled={disabled} send={send} onDirty={setDelayDirty} />
       <button className="button button--primary" disabled={disabled || delayDirty || !snapshot.canStartGame} onClick={() => send({ type: 'distribute' })}>开始对局</button>
-      {allowStorytellerChange && <button className="button button--secondary" disabled={disabled} onClick={() => confirm('收回说书人', '收回后由你主持本局，AI 主持将停止。是否继续？', () => send({ type: 'chooseStoryteller', key: 'human' }, '你已收回说书人身份'))}>收回说书人，由我主持</button>}
     </>}
   </section></div>;
 }

@@ -30,6 +30,7 @@ function makeHarness(options: {
   ])[];
   readonly selfSeat: number;
   readonly disguise: RoleId;
+  readonly scriptRoles?: readonly RoleId[];
   readonly choices?: Readonly<Record<string, RoleId>>;
 }): Harness {
   const roles = new Map(options.roles);
@@ -71,6 +72,10 @@ function makeHarness(options: {
         seat, alive: true, role, team
       });
     }),
+    scriptRoles: (options.scriptRoles ?? officialCharacters.map((plugin) => plugin.id))
+      .map((id) => ({
+        id, team: teamOf(id)
+      })),
     get state() {
       return memorySnapshot(state);
     },
@@ -172,6 +177,9 @@ describe('酒鬼', () => {
       'virgin',
       'slayer',
       'mayor',
+      'clockmaker',
+      'grandmother',
+      'oracle',
     ]);
     expect(harness.state.drunk).toMatchObject({
       disguise: 'investigator'
@@ -223,6 +231,56 @@ describe('酒鬼', () => {
     expect(harness.decided).toEqual([]);
     expect(harness.state.drunk).toBeUndefined();
   });
+  it('候选只取剧本内的已实现镇民', () => {
+    const scriptRoles = ['drunk', 'washerwoman', 'empath', 'imp'] as RoleId[];
+    expect(drunkDisguiseCandidates({
+      seats: [{ seat: 1, role: 'drunk' }],
+      scriptRoles,
+    })).toEqual(['washerwoman', 'empath']);
+    expect(drunkDisguiseCandidates({
+      seats: [{ seat: 1, role: 'drunk' }, { seat: 2, role: 'washerwoman' }],
+      scriptRoles,
+    })).toEqual(['empath']);
+    // 剧本内镇民都在场时也只退回剧本内的镇民，不会跑出剧本。
+    expect(drunkDisguiseCandidates({
+      seats: [
+        { seat: 1, role: 'drunk' },
+        { seat: 2, role: 'washerwoman' },
+        { seat: 3, role: 'empath' },
+      ],
+      scriptRoles,
+    })).toEqual(['washerwoman', 'empath']);
+  });
+  it('说书人只在剧本内的镇民中选伪装', async () => {
+    const harness = makeHarness({
+      selfSeat: 1,
+      roles: [[1, 'drunk'], [2, 'washerwoman'], [3, 'imp']],
+      disguise: 'empath',
+      scriptRoles: ['drunk', 'washerwoman', 'empath', 'imp'],
+    });
+    const known = await drunk.hooks.onSetup!(harness.ctx);
+    expect(known).toEqual({
+      role: 'empath', alignment: 'good'
+    });
+    expect(harness.decided[0]?.candidates?.map((role) => role.id)).toEqual(['empath']);
+    expect(harness.state.drunk).toMatchObject({
+      disguise: 'empath'
+    });
+  });
+  it('剧本外的预选伪装会被拒绝', async () => {
+    const harness = makeHarness({
+      selfSeat: 1,
+      roles: [[1, 'drunk'], [2, 'washerwoman'], [3, 'imp']],
+      disguise: 'investigator',
+      scriptRoles: ['drunk', 'washerwoman', 'imp'],
+      choices: {
+        disguise: 'investigator'
+      },
+    });
+    await expect(drunk.hooks.onSetup!(harness.ctx)).rejects.toThrow('不在当前候选镇民之中');
+    expect(harness.decided).toEqual([]);
+    expect(harness.state.drunk).toBeUndefined();
+  });
   it('候选规则与声明一致：优先不在场镇民，全在场时退回全部', () => {
     expect(drunkDisguiseCandidates({
       seats: [{
@@ -230,6 +288,7 @@ describe('酒鬼', () => {
         }, {
           seat: 2, role: 'washerwoman'
         }],
+      scriptRoles: officialCharacters.map((plugin) => plugin.id),
     })).toEqual([
       'librarian',
       'investigator',
@@ -243,6 +302,9 @@ describe('酒鬼', () => {
       'virgin',
       'slayer',
       'mayor',
+      'clockmaker',
+      'grandmother',
+      'oracle',
     ]);
     const allInPlay = [
       'washerwoman',
@@ -258,11 +320,15 @@ describe('酒鬼', () => {
       'virgin',
       'slayer',
       'mayor',
+      'clockmaker',
+      'grandmother',
+      'oracle',
     ].map((role, index) => ({
       seat: index + 2, role: role as RoleId
     }));
     expect(drunkDisguiseCandidates({
-      seats: allInPlay
+      seats: allInPlay,
+      scriptRoles: officialCharacters.map((plugin) => plugin.id),
     })).toEqual([
       'washerwoman',
       'librarian',
@@ -277,6 +343,9 @@ describe('酒鬼', () => {
       'virgin',
       'slayer',
       'mayor',
+      'clockmaker',
+      'grandmother',
+      'oracle',
     ]);
   });
   it('首夜给自己施加醉酒，并按伪装角色的首夜行动值补插行动', async () => {
@@ -357,6 +426,9 @@ describe('酒鬼', () => {
         [14, 'virgin'],
         [15, 'slayer'],
         [16, 'mayor'],
+        [17, 'clockmaker'],
+        [18, 'grandmother'],
+        [19, 'oracle'],
       ],
       disguise: 'librarian',
     });
@@ -377,6 +449,9 @@ describe('酒鬼', () => {
       'virgin',
       'slayer',
       'mayor',
+      'clockmaker',
+      'grandmother',
+      'oracle',
     ]);
     expect(harness.state.drunk).toMatchObject({
       disguise: 'librarian'

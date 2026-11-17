@@ -1,6 +1,6 @@
 import type { NightContext, PlayerRef } from '@ticktale/core';
 import { playerRef } from '../ability/ability.js';
-import { troubleBrewingCatalogue } from '../trouble-brewing-catalogue.js';
+import { characterName } from '../define-character.js';
 /** Team recognition and bluff knowledge remain available even when the Demon is impaired. */
 export async function learnDemonSetup(ctx: NightContext): Promise<void> {
   return ctx.action.run('recognition', async () => {
@@ -40,7 +40,11 @@ export async function learnDemonSetup(ctx: NightContext): Promise<void> {
         });
       }
     }
-    const roles = troubleBrewingCatalogue.filter(role => (role.team === 'townsfolk' || role.team === 'outsider') && !inPlay.has(role.id));
+    const roles = ctx.scriptRoles
+      .filter(role => (role.team === 'townsfolk' || role.team === 'outsider') && !inPlay.has(role.id))
+      .map(role => ({
+        id: role.id, name: characterName(role.id) ?? role.id, team: role.team
+      }));
     const bluffs = await ctx.storyteller.decide({
       type: 'freeform',
       prompt: '恶魔首夜：选择三个不在场的善良角色作为伪装',

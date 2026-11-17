@@ -1,12 +1,15 @@
 import type { DeathEvent, EffectId, NightContext, PluginState, NightSchedulePlan, NightScheduleView, PluginContext, RoleId, SetupCandidateView, } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
 import { chef } from '../townsfolk/chef.js';
+import { clockmaker } from '../townsfolk/clockmaker.js';
 import { empath } from '../townsfolk/empath.js';
 import { fortuneTeller } from '../townsfolk/fortune-teller.js';
+import { grandmother } from '../townsfolk/grandmother.js';
 import { investigator } from '../townsfolk/investigator.js';
 import { librarian } from '../townsfolk/librarian.js';
 import { mayor } from '../townsfolk/mayor.js';
 import { monk } from '../townsfolk/monk.js';
+import { oracle } from '../townsfolk/oracle.js';
 import { ravenkeeper } from '../townsfolk/ravenkeeper.js';
 import { slayer } from '../townsfolk/slayer.js';
 import { soldier } from '../townsfolk/soldier.js';
@@ -26,7 +29,7 @@ interface DrunkRecord {
 }
 /**
 * 酒鬼能冒充的镇民。当前已落地的镇民都在这里；新增镇民时要同步补上，
-* 否则说书人无法把他当作「不在场镇民」的伪装。
+* 否则说书人无法把他当作「不在场镇民」的伪装。实际候选还要再按剧本过滤。
 */
 const TOWNSFOLK = [
   washerwoman,
@@ -42,15 +45,22 @@ const TOWNSFOLK = [
   virgin,
   slayer,
   mayor,
+  clockmaker,
+  grandmother,
+  oracle,
 ] as const;
 /**
-* 酒鬼能冒充的镇民 id。大厅候选与发牌时复查共用同一份规则：优先不在场的
-* 已实现镇民；全都在场时退回全部。
+* 酒鬼能冒充的镇民 id。大厅候选与发牌时复查共用同一份规则：先限定在剧本内
+* 的已实现镇民，再优先不在场者；全都在场时退回剧本内的全部镇民。
 */
-export function drunkDisguiseCandidates(view: Pick<SetupCandidateView, 'seats'>): readonly RoleId[] {
+export function drunkDisguiseCandidates(
+  view: Pick<SetupCandidateView, 'seats' | 'scriptRoles'>,
+): readonly RoleId[] {
+  const script = new Set(view.scriptRoles);
+  const available = TOWNSFOLK.filter((plugin) => script.has(plugin.id));
   const inPlay = new Set(view.seats.map((seat) => seat.role));
-  const notInPlay = TOWNSFOLK.filter((plugin) => !inPlay.has(plugin.id));
-  const pool = notInPlay.length > 0 ? notInPlay : TOWNSFOLK;
+  const notInPlay = available.filter((plugin) => !inPlay.has(plugin.id));
+  const pool = notInPlay.length > 0 ? notInPlay : available;
   return pool.map((plugin) => plugin.id);
 }
 function drunkRecord(ctx: PluginContext): DrunkRecord | undefined {
@@ -165,7 +175,7 @@ export const drunk = defineCharacter('drunk', '酒鬼', {
           });
         }
         const candidates = drunkDisguiseCandidates({
-          seats
+          seats, scriptRoles: ctx.scriptRoles.map((role) => role.id)
         });
         const preset = ctx.setup.choices.disguise;
         if (preset !== undefined && !candidates.includes(preset)) {
