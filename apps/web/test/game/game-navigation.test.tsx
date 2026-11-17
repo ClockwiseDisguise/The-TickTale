@@ -151,6 +151,19 @@ it('returns immediately when choosing the existing preset again', () => {
   expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
 });
 
+it('switches a player to the role tab when a death choice arrives during the day', () => {
+  const base = targetAction('Moonchild');
+  const action = { ...base, targetCount: 1, eligiblePlayers: ['s2'], decision: { ...base.decision!, prompt: '月之子：公开选择一名存活玩家', min: 1, max: 1, candidates: [2] } };
+  const initial = playerSnapshot({ phase: 'day', dayStage: 'vote', myRole: { roleId: 'Moonchild', faction: 'good' }, myAction: undefined });
+  const store = snapshotStore(initial);
+  vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
+  render(<GameRoom room={{ ...room, viewer: 'player', mode: 'joined' }} onLeave={() => {}} onProfile={() => {}} />);
+  fireEvent.click(screen.getByRole('tab', { name: '全局日志' }));
+  expect(screen.getByRole('tab', { name: '全局日志' }).getAttribute('aria-selected')).toBe('true');
+  act(() => store.replace({ ...initial, myAction: action }));
+  expect(screen.getByRole('tab', { name: '我的角色' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('button', { name: '选择一名玩家' })).toBeTruthy();
+});
 it('keeps selecting targets in the locked tab until the action panel submits and restores the tab', async () => {
   const store = snapshotStore(playerSnapshot({ myRole: { roleId: 'Fortuneteller', faction: 'good' }, myAction: targetAction() }));
   vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);

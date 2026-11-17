@@ -144,6 +144,46 @@ describe('game session', () => {
     await night;
     game.close();
   });
+  it('gives a day-time death choice the choice timer and hands it to the storyteller after expiry', async () => {
+    let now = 1000;
+    const registry = createTestRegistry();
+    registry.register({ id: 'moonchild', team: 'townsfolk', hooks: { onDeath: async ctx => {
+      await ctx.choose.player({ prompt: '公开选择一名存活玩家', candidates: ctx.players.filter(player => player.alive) });
+    } } });
+    const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom(), now: () => now,
+      times: { night: 20, chat: 90, nomination: 20, debate: 25, vote: 10 } });
+    await game.start({
+      gameId: GAME,
+      script: { roles: ['moonchild', 'librarian', 'investigator', 'poisoner', 'imp'], minPlayers: 5, maxPlayers: 5 },
+      seats: [
+        { seat: 1, role: 'moonchild' },
+        { seat: 2, role: 'librarian' },
+        { seat: 3, role: 'investigator' },
+        { seat: 4, role: 'poisoner' },
+        { seat: 5, role: 'imp' },
+      ],
+      options: { spectatorVisibility: 'public' },
+    });
+    await game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+    await game.dispatch({ type: 'enterDay' }, { kind: 'storyteller' });
+    await game.dispatch({ type: 'nominations' }, { kind: 'storyteller' });
+    await game.dispatch({ type: 'endNominations' }, { kind: 'storyteller' });
+    game.state.dayState.pendingExecution = 1;
+    const execution = game.dispatch({ type: 'execute' }, { kind: 'storyteller' });
+    await expect.poll(() => game.pending.length).toBe(1);
+    const id = game.pending[0]!.id;
+    expect(game.snapshot({ kind: 'player', seat: 1 }).decisions[0]).toMatchObject({ deadline: 21000, canAnswer: true });
+    expect(game.snapshot({ kind: 'storyteller' }).decisions[0]).toMatchObject({ canAnswer: false, delegated: false });
+    now = 21000;
+    game.tick();
+    expect(game.snapshot({ kind: 'player', seat: 1 }).decisions[0]).toMatchObject({ canAnswer: false, delegated: true });
+    expect(game.snapshot({ kind: 'storyteller' }).decisions[0]).toMatchObject({ canAnswer: true, delegated: true });
+    expect(() => game.answer(id, [2])).toThrow();
+    game.answer(id, [2], true);
+    await execution;
+    expect(game.state.players[0]!.alive).toBe(false);
+    game.close();
+  });
   it('projects player-owned choices with the dealt identity and keeps the true source for the storyteller', async () => {
     const registry = createTestRegistry();
     registry.register({ id: 'washerwoman', team: 'townsfolk', firstNightOrder: 1, hooks: {

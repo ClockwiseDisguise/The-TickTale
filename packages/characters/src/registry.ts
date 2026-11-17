@@ -5,10 +5,15 @@ import { baron } from './minions/baron.js';
 import { poisoner } from './minions/poisoner.js';
 import { scarletWoman } from './minions/scarlet-woman.js';
 import { spy } from './minions/spy.js';
+import { acrobat } from './outsiders/acrobat.js';
 import { butler } from './outsiders/butler.js';
 import { drunk } from './outsiders/drunk.js';
+import { heretic } from './outsiders/heretic.js';
+import { klutz } from './outsiders/klutz.js';
+import { moonchild } from './outsiders/moonchild.js';
 import { recluse } from './outsiders/recluse.js';
 import { saint } from './outsiders/saint.js';
+import { sweetheart } from './outsiders/sweetheart.js';
 import { chef } from './townsfolk/chef.js';
 import { clockmaker } from './townsfolk/clockmaker.js';
 import { empath } from './townsfolk/empath.js';
@@ -70,6 +75,11 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   butler,
   recluse,
   saint,
+  moonchild,
+  klutz,
+  sweetheart,
+  acrobat,
+  heretic,
   baron,
   poisoner,
   spy,

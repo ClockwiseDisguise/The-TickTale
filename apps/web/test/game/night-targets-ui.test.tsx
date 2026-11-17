@@ -37,6 +37,17 @@ it.each(['Soldier','Saint','Baron','Recluse','Mayor','Scarletwoman','Virgin','Sl
  expect(screen.queryByText('轮到你时，技能操作会在这里开启。')).toBeNull();
  expect(screen.getByRole('heading',{name:'技能操作'}).parentElement!.textContent).not.toMatch(/夜深了，请等待/);
 });
+it('offers a death-triggered day choice and shows the delegated handoff after timeout',()=>{
+ const base=targetAction('Moonchild');
+ const action={...base,targetCount:1,eligiblePlayers:['s2'],decision:{...base.decision!,prompt:'月之子：公开选择一名存活玩家',min:1,max:1,candidates:[2]}};
+ const day={phase:'day' as const,dayStage:'execution' as const,myRole:{roleId:'Moonchild',faction:'good' as const},myAction:action};
+ const props={room:{...room,viewer:'player' as const},snapshot:playerSnapshot(day),send:()=>true,begin:()=>{},now:0};
+ const view=render(<MyRolePanel {...props}/>);
+ expect(screen.getByRole('button',{name:'选择一名玩家'})).toBeTruthy();
+ expect(screen.queryByText('夜晚技能将在轮到你的行动时开启。')).toBeNull();
+ view.rerender(<MyRolePanel {...props} snapshot={playerSnapshot({...day,myAction:{...action,status:'delegated',canAnswer:false}})}/>);
+ expect(screen.getByText('行动已超时，由说书人托管选择。')).toBeTruthy();
+});
 it('shows submitted server targets and roles once while waiting and keeps them in history after daybreak',()=>{
  const current={...targetAction('Monk'),stage:'complete' as const,status:'active' as const,round:1,targets:['s2'],roleTargets:['Chef'],canAnswer:false,result:'选择已记录，等待处理。'};
  const seats=playerSnapshot().seats.map(seat=>({...seat,revealedRole:'Imp'}));

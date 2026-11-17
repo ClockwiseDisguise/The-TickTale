@@ -133,7 +133,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const [managedSeat, setManagedSeat] = useState<Seat | null>(null);
   const [viewedMember, setViewedMember] = useState<RoomMember | null>(null);
   const [resultSeen, setResultSeen] = useState<number>();
-  const staticPanel = useRef<HTMLElement>(null); const dynamicPanel = useRef<HTMLElement>(null); const previousPhase = useRef(snapshot.phase); const previousDay = useRef(snapshot.dayStage);
+  const staticPanel = useRef<HTMLElement>(null); const dynamicPanel = useRef<HTMLElement>(null); const previousPhase = useRef(snapshot.phase); const previousDay = useRef(snapshot.dayStage); const previousDecision = useRef<string | undefined>(undefined);
   const staticContent = useRef<HTMLDivElement>(null); const dynamicContent = useRef<HTMLDivElement>(null);
   const publicSelectionContent = useRef<HTMLDivElement>(null);
   usePanelMotion(staticContent, staticTab);
@@ -383,6 +383,12 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     if (previousDay.current !== snapshot.dayStage && snapshot.phase === 'day' && ['nominations', 'debate', 'vote', 'execution'].includes(snapshot.dayStage)) setDynamicTab(host ? 'decisions' : 'vote');
     previousPhase.current = snapshot.phase; previousDay.current = snapshot.dayStage;
   }, [snapshot.phase, snapshot.dayStage, host]);
+  useEffect(() => {
+    const id = snapshot.myAction?.decision?.id;
+    if (previousDecision.current === id) return;
+    previousDecision.current = id;
+    if (id && !host && snapshot.phase !== 'finished') setDynamicTab('role');
+  }, [snapshot.myAction?.decision?.id, snapshot.phase, host]);
   useEffect(() => {
     if (!active || !focusPanel || snapshot.network.connection !== 'connected' || appliedFocus.current === focusPanel.key) return;
     appliedFocus.current = focusPanel.key;

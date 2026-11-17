@@ -380,7 +380,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   grimoire.syncMembers(deps.members ?? []);
   const observeOpened = () => {
     for (const decision of source.pending()) {
-      if (!deps.automatedHost && decision.kind === 'choose' && decision.ownerSeat !== undefined && engine.state.phase === 'night' && !choiceDeadlines.has(decision.id)) {
+      if (!deps.automatedHost && decision.kind === 'choose' && decision.ownerSeat !== undefined && !choiceDeadlines.has(decision.id)) {
+        // Death-triggered choices (Moonchild, Klutz) surface during the day and share the night choice timer.
         choiceDeadlines.set(decision.id, now() + times.night * 1000);
       }
       if (decision.kind === 'vote' && decision.ownerSeat !== undefined && nomination) {
