@@ -48,7 +48,9 @@ const decision = await player.decide(context, {
 //   intent: { kind: 'nominate', targetSeat: 3 } }
 ```
 
-发言机会支持 `public`、指定对象的 `reply` 和携带 `peerIds` 的主动 `direct`。输出为 `silent`、`public { body }` 或 `direct { peerId, body }`。正文按单行 NFC 可见文本校验，长度为 1–300 个 Unicode 码点。回复机会只接受原私聊对象，主动私聊只接受提供的成员。
+发言机会支持 `public`、指定对象的 `reply` 和携带 `peerIds` 的主动 `direct`。输出为 `silent`、`public { body, followUps? }` 或 `direct { peerId, body, followUps? }`。`body` 是首条消息，`followUps` 最多两条，一次生成共 1–3 个气泡；旧的仅 `body` 输出保持兼容。每条按单行 NFC 可见文本校验，长度为 1–300 个 Unicode 码点，整组合计不超过 300 码点。提示建议普通气泡 8–35 字，允许简短回答与较长辩护。回复机会只接受原私聊对象，主动私聊只接受提供的成员。
+
+单人局宿主逐条调用正常聊天入口，组内间隔 2–4 秒。公聊组占有话轮直到完成或取消；真人同频道插话、阶段或提名变化、到期及发送失败会取消未发尾句。只有实际送达的气泡进入座位上下文，用量摘要分别计发言组和气泡数。已送达的明确单人公开问题可触发一次定向 AI 回答，回答不会继续触发自动接话；AI 之间不主动私聊。
 
 | 行动问题的 kind | 必需的约束 | intent 字段 |
 | --- | --- | --- |
@@ -134,6 +136,9 @@ scheduler.noteHumanMessage({ senderId: 'p1' });
 
 // A private message pauses only that pair's pending conversation.
 scheduler.noteHumanMessage({ senderId: 'p1', recipientId: 'p2' });
+// A public typing signal holds ordinary public work for five seconds.
+// Renew at most once every three seconds; do not include the draft text.
+scheduler.noteHumanTyping();
 scheduler.cancel(id);
 scheduler.dispose();
 ```
@@ -141,6 +146,8 @@ scheduler.dispose();
 `getState` 返回的版本与对应玩家获得的新信息同步更新。版本应只跟随该玩家有权读取的变化，确保第三方私聊不会改变无关玩家的发言节奏。准备中的回复、包括沉默结果，在每次 `tick()` 时重新核对版本；同阶段的新版本会触发重新生成。昼夜、天数、细分阶段发生变化或 `getState` 返回 `undefined` 时，旧机会被取消。对局结束时调用 `dispose()`，当前模型请求随之取消，迟到结果被忽略。
 
 `noteHumanMessage` 会使受影响频道中的草稿失效，连续调用将等待窗口延长到最后一条真人消息之后。公聊与各对成员的私聊分别计算停顿和间隔。宿主根据点名、私聊对象和辩护角色安排相关玩家的机会；AI 自身的消息由宿主按实际交流需要产生后续机会。
+
+`noteHumanTyping()` 使用调度器时钟，把普通公聊的启动和交付暂缓 5 秒；再次调用续期。辩护和原有截止时间优先，私聊不受影响。单人宿主同时暂停已生成组的未发公聊气泡；输入信号本身不取消尾句，实际公聊插话才取消。客户端信号仅含 `{ type: 'typing', channel: 'public' }`，草稿内容留在本机。
 
 每个机会必须有未来的 `expiresAt`。该时限也传入 `speak` 的 `deadlineAt`，超时的机会会在 `tick()` 中清理。相同玩家与机会 ID 的重复提交返回原调度 ID。同一玩家的新公聊机会会替换尚未交付的旧公聊；指定单一对象的主动私聊与私聊回复共享替换位置，候选多个对象的主动私聊按候选集合合并。模型失败后 `onFailure` 报告 `model-failed`，结果身份或发言契约不合法时报告 `invalid-result`，状态读取异常时报告 `state-unavailable`。失败事件只携带调度 ID、玩家 ID 和类别，其他玩家可继续发言。需要重试时由宿主用新的机会 ID 提交。
 
