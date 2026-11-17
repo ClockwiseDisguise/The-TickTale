@@ -139,12 +139,14 @@ describe('OpenAI-compatible chat completion client', () => {
   });
 
   it('aborts the request when the timeout expires', async () => {
+    const receipts: unknown[] = [];
     const fetch: ChatFetch = (_url, init) => new Promise((_resolve, reject) => {
       init.signal.addEventListener?.('abort', () => reject(new Error('aborted')));
     });
     await expect(requestChatCompletion({
-      baseUrl: 'https://api.deepseek.com', apiKey: 'k', model: 'm', messages: [], timeoutMs: 5, fetch,
+      baseUrl: 'https://api.deepseek.com', apiKey: 'k', model: 'm', messages: [], timeoutMs: 5, fetch, onRequestFinished: receipt => receipts.push(receipt),
     })).rejects.toMatchObject({ reason: 'timeout' });
+    expect(receipts).toEqual([{ usage: null, durationMs: expect.any(Number) }]);
   });
 
   it('classifies a timeout while reading the body as timeout, not invalid-response', async () => {
@@ -174,4 +176,35 @@ describe('OpenAI-compatible chat completion client', () => {
       baseUrl: 'https://api.deepseek.com', apiKey: 'k', model: 'm', messages: [], temperature: 2.1, fetch,
     })).rejects.toMatchObject({ reason: 'invalid-request' });
   });
+});
+
+it('observes usage before rejecting invalid content and isolates observer failures', async () => {
+  const events: unknown[] = [];
+  await expect(requestChatCompletion({ baseUrl: 'https://example.test', apiKey: 'key', model: 'm', messages: [],
+    onRequestStarted: () => { events.push('start'); throw new Error('observer'); },
+    onRequestFinished: receipt => { events.push(receipt); throw new Error('observer'); },
+    fetch: async () => { events.push('fetch'); return { ok: true, status: 200,
+      json: async () => ({ usage: { prompt_tokens: 120, completion_tokens: 8 }, choices: [] }) }; },
+  })).rejects.toMatchObject({ reason: 'invalid-response' });
+  expect(events).toEqual(['start', 'fetch', { usage: { inputTokens: 120, outputTokens: 8 }, durationMs: expect.any(Number) }]);
+});
+
+it.each([undefined, { prompt_tokens: -1, completion_tokens: 8 }, { prompt_tokens: 1.2, completion_tokens: 8 },
+  { prompt_tokens: '120', completion_tokens: 8 }, { prompt_tokens: 120 }])('reports malformed usage as unknown %#', async usage => {
+  const receipts: unknown[] = [];
+  await requestChatCompletion({ baseUrl: 'https://example.test', apiKey: 'key', model: 'm', messages: [],
+    onRequestFinished: receipt => receipts.push(receipt), fetch: async () => ({ ok: true, status: 200,
+      json: async () => ({ usage, choices: [{ message: { content: 'answer' } }] }) }) });
+  expect(receipts).toEqual([{ usage: null, durationMs: expect.any(Number) }]);
+});
+
+it('accepts zero token counts and reports network failure once', async () => {
+  const receipts: unknown[] = [];
+  const request = { baseUrl: 'https://example.test', apiKey: 'key', model: 'm', messages: [],
+    onRequestFinished: (receipt: unknown) => receipts.push(receipt) };
+  await requestChatCompletion({ ...request, fetch: async () => ({ ok: true, status: 200,
+    json: async () => ({ usage: { prompt_tokens: 0, completion_tokens: 0 }, choices: [{ message: { content: 'ok' } }] }) }) });
+  await expect(requestChatCompletion({ ...request, fetch: async () => { throw new Error('network'); } })).rejects.toMatchObject({ reason: 'network' });
+  expect(receipts).toEqual([{ usage: { inputTokens: 0, outputTokens: 0 }, durationMs: expect.any(Number) },
+    { usage: null, durationMs: expect.any(Number) }]);
 });

@@ -6,6 +6,8 @@ import type {
 } from '@ticktale/core';
 import {
   ChatCompletionError,
+  observeModelRequest,
+  type ModelRequestObserver,
   DEFAULT_CHAT_MAX_TOKENS,
   DEFAULT_CHAT_TIMEOUT_MS,
   requestChatCompletion,
@@ -20,6 +22,7 @@ import { buildStorytellerPrompt, buildStorytellerRepairPrompt } from './prompts/
 import { resolveFixedStorytellerAnswer } from './fixed-answer.js';
 
 export interface LlmStorytellerOptions {
+  readonly onRequest?: ModelRequestObserver;
   /** 每次裁决重新读取，账号改完 key/模型后无需重开对局。 */
   readonly loadCredentials: () => Promise<readonly LlmModelCredential[]>;
   readonly timeoutMs?: number;
@@ -165,6 +168,7 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
         requests += 1;
         inputChars += prompt.messages.reduce((sum, message) => sum + message.content.length, 0);
         text = await requestChatCompletion({
+          ...observeModelRequest(options.onRequest, { model: credential.model, task: 'storyteller', attempt: attempts > 1 ? 'fallback' : 'initial' }),
           baseUrl: credential.baseUrl,
           apiKey: credential.apiKey,
           model: credential.model,
@@ -196,6 +200,7 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
         const repairPrompt = buildStorytellerRepairPrompt(question, { previous: text, error: lastError }, context);
         inputChars += repairPrompt.messages.reduce((sum, message) => sum + message.content.length, 0);
         const repaired = await requestChatCompletion({
+          ...observeModelRequest(options.onRequest, { model: credential.model, task: 'storyteller', attempt: 'repair' }),
           baseUrl: credential.baseUrl,
           apiKey: credential.apiKey,
           model: credential.model,

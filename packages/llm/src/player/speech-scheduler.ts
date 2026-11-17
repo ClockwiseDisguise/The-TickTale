@@ -50,14 +50,18 @@ export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOption
     text(state.revision, 200);
     return state;
   }
-  function reset(job: Job) {
+  function reset(job: Job, discardDraft = false) {
+    if (discardDraft && (job.controller || job.intent)) { try { options.onDiscard?.(); } catch { /* Observers cannot alter the queue. */ } }
     const controller = job.controller;
     job.controller = undefined;
     job.intent = undefined;
     job.revision = undefined;
     controller?.abort();
   }
-  function remove(job: Job) { jobs.delete(job.id); reset(job); }
+  function remove(job: Job, discarded = false) {
+    jobs.delete(job.id); reset(job);
+    if (discarded) { try { options.onDiscard?.(); } catch { /* Observers cannot alter the queue. */ } }
+  }
   function fail(job: Job, reason: PlayerSpeechFailure['reason']) {
     remove(job);
     try { options.onFailure?.({ id: job.id, playerId: job.playerId, reason }); }
@@ -108,7 +112,7 @@ export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOption
       const slot = JSON.stringify([playerId, conversation]);
       const notBefore = at + sample(timing.delaysMs[request.trigger]);
       // A newer opportunity replaces an unsent message in the same conversation.
-      for (const old of jobs.values()) if (old.slot === slot) remove(old);
+      for (const old of jobs.values()) if (old.slot === slot) remove(old, true);
       const order = ++sequence;
       const id = `speech-${order}`;
       jobs.set(id, { id, playerId, opportunity, trigger: request.trigger, expiresAt, phaseKey: phaseKey(state), slot, order, notBefore });
@@ -125,7 +129,7 @@ export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOption
         channel = directChannel(sender, recipient);
       }
       quietUntil.set(channel, integer(now(), 0) + timing.humanPauseMs);
-      for (const job of jobs.values()) if (channels(job).includes(channel)) reset(job);
+      for (const job of jobs.values()) if (channels(job).includes(channel)) reset(job, true);
     },
     tick() {
       if (disposed) return [];
@@ -134,15 +138,15 @@ export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOption
       for (const job of ordered) {
         if (jobs.get(job.id) !== job) continue;
         let at = integer(now(), 0);
-        if (at >= job.expiresAt) { remove(job); continue; }
+        if (at >= job.expiresAt) { remove(job, true); continue; }
         let state: PlayerSpeechState | undefined;
         try { state = readState(job.playerId); }
         catch { fail(job, 'state-unavailable'); continue; }
         at = integer(now(), 0);
-        if (at >= job.expiresAt) { remove(job); continue; }
-        if (!state || phaseKey(state) !== job.phaseKey) { remove(job); continue; }
+        if (at >= job.expiresAt) { remove(job, true); continue; }
+        if (!state || phaseKey(state) !== job.phaseKey) { remove(job, true); continue; }
         if (job.revision !== undefined && job.revision !== state.revision) {
-          reset(job);
+          reset(job, true);
           job.notBefore = Math.max(job.notBefore, at + sample(timing.delaysMs[job.trigger]));
         }
         if (channels(job).some(channel => at < (quietUntil.get(channel) ?? 0))) continue;
@@ -169,12 +173,12 @@ export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOption
     cancel(id) {
       const job = jobs.get(id);
       if (!job) return false;
-      remove(job);
+      remove(job, true);
       return true;
     },
     dispose() {
       disposed = true;
-      for (const job of jobs.values()) remove(job);
+      for (const job of jobs.values()) remove(job, true);
       seen.clear(); quietUntil.clear(); publicCooldown.clear(); directCooldown.clear();
     },
   };

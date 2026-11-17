@@ -1,4 +1,4 @@
-import { requestChatCompletion, DEFAULT_CHAT_MAX_TOKENS, DEFAULT_CHAT_TIMEOUT_MS,
+import { observeModelRequest, type ModelRequestObserver, type RequestTask, requestChatCompletion, DEFAULT_CHAT_MAX_TOKENS, DEFAULT_CHAT_TIMEOUT_MS,
   type AbortSignalLike, type ChatFetch, type ChatThinkingMode, type LlmModelCredential, type PromptMessage } from '../client/chat-completion.js';
 import { projectPlayerContext } from './context.js';
 import { parseSpeech, prepareSpeech, speechContract } from './chat.js';
@@ -18,6 +18,7 @@ export interface LlmPlayerCallMetrics {
   readonly inputChars: number;
 }
 export interface LlmPlayerOptions {
+  readonly onRequest?: ModelRequestObserver;
   readonly loadCredentials: () => Promise<readonly LlmModelCredential[]>;
   readonly timeoutMs?: number;
   readonly totalBudgetMs?: number;
@@ -63,7 +64,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
     throw new RangeError('temperature 必须在 0–2 之间');
   }
 
-  async function invoke<T>(callType: 'speak' | 'decide', input: PlayerContext, call: PlayerCallOptions,
+  async function invoke<T>(callType: 'speak' | 'decide', requestTask: RequestTask, input: PlayerContext, call: PlayerCallOptions,
     prepare: (context: PlayerContext) => Prepared<T>): Promise<PlayerResult<T>> {
     const started = now();
     let attempts = 0, requests = 0, inputChars = 0;
@@ -118,7 +119,9 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
                 try {
                   requests++;
                   inputChars += messages.reduce((sum, message) => sum + message.content.length, 0);
-                  raw = await requestChatCompletion({ ...credential, messages, maxTokens, temperature: options.temperature,
+                  raw = await requestChatCompletion({ ...credential, messages,
+                    ...observeModelRequest(options.onRequest, { model: credential.model, task: requestTask,
+                      attempt: turn > 0 ? 'repair' : attempts > 1 ? 'fallback' : 'initial' }), maxTokens, temperature: options.temperature,
                     thinking: options.thinking, timeoutMs: Math.max(1, Math.min(timeoutMs, deadline - now())),
                     signal: controller.signal, fetch: options.fetch });
                 } catch { active(controller.signal); break; }
@@ -158,11 +161,11 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
   }
 
   return {
-    speak: (context, opportunity, call = {}) => invoke('speak', context, call, projected => {
+    speak: (context, opportunity, call = {}) => invoke('speak', opportunity.kind === 'reply' ? 'human-private-chat' : opportunity.kind === 'direct' ? 'ai-private-chat' : 'public-chat', context, call, projected => {
       const task = prepareSpeech(projected, opportunity);
       return { task, contract: speechContract(task), parse: answer => parseSpeech(answer, task) };
     }),
-    decide: (context, question, call = {}) => invoke('decide', context, call, () => {
+    decide: (context, question, call = {}) => invoke('decide', question.kind === 'nominate' ? 'nomination' : question.kind === 'vote' ? 'vote' : 'ability', context, call, () => {
       const task = prepareQuestion(question);
       return { task, contract: decisionContract(task),
         parse: answer => parseDecision(answer, task), ...(task.kind === 'confirm' ? { fixed: { kind: 'confirm' as const } } : {}) };

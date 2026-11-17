@@ -9,16 +9,17 @@ function fixture(timing: PlayerSpeechTiming = {}, random: () => number = () => 0
   const calls: { playerId: string; opportunity: PlayerSpeechOpportunity; deadlineAt?: number; aborted(): boolean;
     resolve(intent: PlayerSpeechIntent): void; reject(error: unknown): void }[] = [];
   const failures: unknown[] = [];
+  const discarded: number[] = [];
   const speak: LlmPlayer['speak'] = (input, opportunity, options) => new Promise((resolve, reject) => {
     calls.push({ playerId: input.playerId, opportunity, deadlineAt: options?.deadlineAt, aborted: () => options?.signal?.aborted ?? false,
       resolve: intent => resolve({ gameId: input.gameId, playerId: input.playerId, requestId: opportunity.id, intent }), reject });
   });
   const scheduler = createPlayerSpeechScheduler({ gameId: 'game-one', player: { speak }, getState: id => states.get(id),
-    now: () => clock, random, timing, onFailure: failure => failures.push(failure) });
+    now: () => clock, random, timing, onFailure: failure => failures.push(failure), onDiscard: () => discarded.push(clock) });
   const schedule = (playerId = 'p2', id = 'opening', trigger: 'opening' | 'proactive' | 'mentioned' | 'reply' | 'defense' = 'opening',
     opportunity: PlayerSpeechOpportunity = { id, kind: 'public', reason: '分享线索' }, expiresAt = 60_000) =>
     scheduler.schedule({ playerId, opportunity, trigger, expiresAt });
-  return { scheduler, schedule, calls, states, failures, setTime: (now: number) => { clock = now; } };
+  return { scheduler, schedule, calls, states, failures, discarded, setTime: (now: number) => { clock = now; } };
 }
 
 async function settle() { await Promise.resolve(); await Promise.resolve(); }
@@ -73,6 +74,7 @@ describe('player speech scheduling', () => {
     f.schedule('p2', 'mention', 'mentioned'); f.scheduler.tick();
     f.setTime(100); f.scheduler.noteHumanMessage({ senderId: 'p1' });
     expect(f.calls[0]!.aborted()).toBe(true);
+    expect(f.discarded).toEqual([100]);
     f.states.set('p2', { ...f.states.get('p2')!, revision: '2' });
     f.setTime(1000); f.scheduler.noteHumanMessage({ senderId: 'p1' });
     f.calls[0]!.resolve(publicIntent); await settle();

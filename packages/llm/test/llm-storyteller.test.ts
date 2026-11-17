@@ -55,7 +55,7 @@ describe('LLM storyteller provider', () => {
   it('answers explicit fixed forms without credentials, context or HTTP at the package entry point', async () => {
     const forbidden = () => { throw new Error('fixed answer performed an external read'); };
     const metrics: unknown[] = [];
-    const provider = createLlmStoryteller({ loadCredentials: forbidden, context: forbidden, fetch: forbidden,
+    const provider = createLlmStoryteller({ loadCredentials: forbidden, context: forbidden, fetch: forbidden, onRequest: forbidden,
       now: () => 10, onCall: metric => metrics.push(metric) });
     const question: StorytellerQuestion = { type: 'freeform', prompt: 'confirm', form: { type: 'confirmation' },
       schema: { parse: value => value } };
@@ -335,4 +335,19 @@ describe('LLM storyteller provider', () => {
     expect(() => createLlmStoryteller({ loadCredentials: async () => credentials, temperature: 2.5 }))
       .toThrow(RangeError);
   });
+});
+
+it('observes storyteller repairs and fallback without changing adjudication', async () => {
+  const infos: unknown[] = [], receipts: unknown[] = [];
+  let index = 0;
+  const provider = createLlmStoryteller({ loadCredentials: async () => credentials,
+    onRequest: info => { infos.push(info); return receipt => { receipts.push(receipt); throw new Error('observer'); }; },
+    fetch: async () => { index++; return completion(index < 3 ? 'invalid' : '{"answer":"good"}'); } });
+  await expect(provider.decide(alignment)).resolves.toBe('good');
+  expect(infos).toEqual([
+    { model: 'deepseek-flash', task: 'storyteller', attempt: 'initial' },
+    { model: 'deepseek-flash', task: 'storyteller', attempt: 'repair' },
+    { model: 'backup', task: 'storyteller', attempt: 'fallback' },
+  ]);
+  expect(receipts).toEqual(Array.from({ length: 3 }, () => ({ usage: null, durationMs: expect.any(Number) })));
 });

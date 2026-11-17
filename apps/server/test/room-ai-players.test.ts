@@ -28,7 +28,7 @@ function intent(question: PlayerQuestion): PlayerDecisionIntent {
   }
 }
 const silent: LlmPlayer = { speak: async (context, opportunity) => result(context, opportunity.id, { kind: 'silent' }), decide: async (context, question) => result(context, question.id, intent(question)) };
-async function fixture(player: LlmPlayer = silent, roles = ['soldier', 'mayor', 'slayer', 'poisoner', 'imp'], automated = false) {
+async function fixture(player: LlmPlayer = silent, roles = ['soldier', 'mayor', 'slayer', 'poisoner', 'imp'], automated = false, chatSeconds = 60) {
   let clock = 1_000_000;
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)) });
   if (automated) {
@@ -55,7 +55,7 @@ async function fixture(player: LlmPlayer = silent, roles = ['soldier', 'mayor', 
   if (automated) {
     await send(host, 'room.setScript', { roomId, script });
     await send(host, 'game.start', { roomId });
-  } else await send(host, 'game.start', { roomId, configuration: { seatCount: 5, script, times: { night: 15, chat: 60, nomination: 10, debate: 15, vote: 5 }, rolePresets: roles.map((role, index) => ({ seat: index + 1, role })) } });
+  } else await send(host, 'game.start', { roomId, configuration: { seatCount: 5, script, times: { night: 15, chat: chatSeconds, nomination: 10, debate: 15, vote: 5 }, rolePresets: roles.map((role, index) => ({ seat: index + 1, role })) } });
   for (let step = 0; step < 10 && (await runtime.application.snapshot(host, roomId)).game?.lifecycle !== 'ready'; step++) await new Promise<void>(resolve => setImmediate(resolve));
   const submissions: { actor: string; request: ClientRequest }[] = [];
   const application: Application = { ...runtime.application, request: async (actor, request) => { submissions.push({ actor: actor.id, request }); return runtime.application.request(actor, request); } };
@@ -143,24 +143,108 @@ it('discards public drafts when the day stage changes before the provider finish
   expect(f.submissions.some(row => row.request.type === 'chat.send')).toBe(false);
 });
 
+it('shares spaced, bounded opening and later turns around a quiet table', async () => {
+  const calls: string[] = [];
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => {
+    calls.push(context.playerId);
+    return result(context, opportunity.id, { kind: 'public', body: '我想听听其他人的线索。' });
+  } }, undefined, false, 300);
+  await f.day();
+  expect(calls).toHaveLength(1);
+  f.advance(20_000); await f.pump(4);
+  expect(calls).toHaveLength(1);
+  for (let step = 0; step < 6; step++) { f.advance(45_000); await f.pump(4); }
+  expect(new Set(calls.slice(0, 4)).size).toBe(4);
+  expect(calls.length).toBeLessThanOrEqual(5);
+  expect(f.submissions.filter(row => row.request.type === 'chat.send')).toHaveLength(calls.length);
+});
+
+it('coalesces human public messages, choosing one mentioned seat or a single listener for an open question', async () => {
+  const calls: PlayerContext[] = [];
+  const f = await fixture({ ...silent, speak: async (context, opportunity) => {
+    calls.push(context);
+    return result(context, opportunity.id, { kind: 'public', body: '我先说一下。' });
+  } });
+  await f.day(); calls.length = 0;
+  const publicChat = (body: string) => f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'public', body });
+  await publicChat('有人愿意分享昨晚的线索吗？');
+  await publicChat('可以先说你看到什么。');
+  await f.pump(); expect(calls).toHaveLength(0);
+  f.advance(2000); await f.pump(3);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]!.chat?.at(-1)?.body).toBe('可以先说你看到什么。');
+  calls.length = 0;
+  await publicChat('3号、4号有收到消息吗？');
+  await publicChat('4号先说吧。');
+  await f.pump();
+  await publicChat('我还想听听理由。');
+  f.advance(2000); await f.pump(3);
+  expect(calls.map(context => context.playerId)).toEqual(['bot4']);
+  calls.length = 0;
+  await publicChat('嗯嗯');
+  f.advance(2000); await f.pump(3);
+  expect(calls).toHaveLength(0);
+});
+
+it('discards an obsolete ambient draft without repeated model calls and keeps a slow human response ahead of ambient turns', async () => {
+  const calls: { playerId: string; signal: PlayerCallOptions['signal']; finish(): void }[] = [];
+  const f = await fixture({ ...silent, speak: (context, opportunity, options) => new Promise(resolve => {
+    calls.push({ playerId: context.playerId, signal: options?.signal, finish: () => resolve(result(context, opportunity.id, { kind: 'public', body: '我怀疑他的说法。' })) });
+  }) }, undefined, false, 300);
+  await f.day();
+  const initial = calls.length;
+  for (let step = 0; step < 3; step++) {
+    await f.send(f.humans[3]!, 'chat.send', { roomId: f.roomId, channel: 'public', body: `新的公开信息 ${step}` });
+    await f.pump();
+  }
+  expect(calls).toHaveLength(initial);
+  expect(calls[0]!.signal?.aborted).toBe(true);
+  await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'public', body: '2号，你为什么怀疑他？' });
+  f.advance(2000); await f.pump(3);
+  expect(calls.at(-1)?.playerId).toBe('bot2');
+  f.advance(45_000); await f.pump(3);
+  expect(calls).toHaveLength(initial + 1);
+  expect(calls.at(-1)?.signal?.aborted).toBe(false);
+  calls.at(-1)!.finish(); await f.pump(4);
+  expect(calls).toHaveLength(initial + 1);
+});
+
 it('routes private chat to recipients and debounces human replies without changing another seat context', async () => {
   const calls: { context: PlayerContext; opportunity: PlayerSpeechOpportunity; signal: PlayerCallOptions['signal']; resolve: (intent: PlayerSpeechIntent) => void }[] = [];
   const f = await fixture({ ...silent, speak: (context, opportunity, options) => new Promise(resolve => { calls.push({ context, opportunity, signal: options?.signal, resolve: intent => resolve(result(context, opportunity.id, intent)) }); }) });
   await f.day();
-  const otherOpening = calls.find(call => call.context.playerId === 'bot3' && call.opportunity.kind === 'public')!;
+  const otherOpening = calls.find(call => call.context.playerId === 'bot2' && call.opportunity.kind === 'public')!;
   expect(otherOpening).toBeDefined();
-  await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'direct', peerAccountId: 'bot2', body: 'secret-only-bot2' });
+  await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'direct', peerAccountId: 'bot3', body: 'secret-only-bot3' });
   await f.pump();
   expect(otherOpening.signal?.aborted).toBe(false);
   expect(calls.some(call => call.opportunity.kind === 'reply')).toBe(false);
   f.advance(2000); await f.pump();
-  const reply = calls.find(call => call.context.playerId === 'bot2' && call.opportunity.kind === 'reply')!;
-  expect(reply.context.chat?.some(row => row.body === 'secret-only-bot2')).toBe(true);
-  expect(calls.filter(call => call.context.playerId !== 'bot2').every(call => !JSON.stringify(call.context).includes('secret-only-bot2'))).toBe(true);
+  const reply = calls.find(call => call.context.playerId === 'bot3' && call.opportunity.kind === 'reply')!;
+  expect(reply.context.chat?.some(row => row.body === 'secret-only-bot3')).toBe(true);
+  expect(calls.filter(call => call.context.playerId !== 'bot3').every(call => !JSON.stringify(call.context).includes('secret-only-bot3'))).toBe(true);
   reply.resolve({ kind: 'direct', peerId: 'human', body: 'private response' }); await f.pump(3);
   const sent = f.submissions.filter(row => row.request.type === 'chat.send');
   expect(sent).toHaveLength(1);
-  expect(sent[0]).toMatchObject({ actor: 'bot2', request: { payload: { channel: 'direct', peerAccountId: 'human', body: 'private response' } } });
+  expect(sent[0]).toMatchObject({ actor: 'bot3', request: { payload: { channel: 'direct', peerAccountId: 'human', body: 'private response' } } });
+});
+
+it('bounds private reply regeneration when unrelated public messages keep changing its context', async () => {
+  const calls: string[] = [];
+  const f = await fixture({ ...silent, speak: (context, opportunity) => {
+    if (opportunity.kind !== 'reply') return silent.speak(context, opportunity);
+    calls.push(opportunity.id);
+    return new Promise(() => {});
+  } });
+  await f.day();
+  await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'direct', peerAccountId: 'bot3', body: '你昨晚看到了什么？' });
+  f.advance(2000); await f.pump(3);
+  for (let step = 0; step < 4; step++) {
+    await f.send(f.humans[3]!, 'chat.send', { roomId: f.roomId, channel: 'public', body: `新的发言 ${step}` });
+    await f.pump(3);
+  }
+  expect(calls).toHaveLength(2);
+  expect(new Set(calls).size).toBe(1);
 });
 
 it('serializes nominations and prepares legal votes for future pointer seats', async () => {
@@ -174,6 +258,20 @@ it('serializes nominations and prepares legal votes for future pointer seats', a
   expect(voting).not.toBeNull();
   expect(voting?.ballots.filter(row => row.seat !== 1).every(row => row.raised)).toBe(true);
   expect(f.submissions.filter(row => row.request.type === 'vote.set')).toHaveLength(4);
+});
+
+it('gives the nominee the floor while other seats are addressed during their defense', async () => {
+  const calls: { playerId: string; stage?: string }[] = [];
+  const f = await fixture({ ...silent, speak: (context, opportunity) => {
+    calls.push({ playerId: context.playerId, stage: context.stage });
+    if (context.stage === 'debate') return new Promise(() => {});
+    return silent.speak(context, opportunity);
+  } });
+  await f.day(); await f.command('nominations'); await f.pump(5); await f.hostQuestions(); await f.pump(3);
+  expect(calls.filter(call => call.stage === 'debate').map(call => call.playerId)).toEqual(['bot5']);
+  await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'public', body: '3号，同意提名吗？' });
+  f.advance(2000); await f.pump(3);
+  expect(calls.filter(call => call.stage === 'debate').map(call => call.playerId)).toEqual(['bot5', 'bot5']);
 });
 
 it('supplies a context accepted by the actual LLM provider before submitting its validated night answer', async () => {
@@ -210,6 +308,8 @@ it('opens a Spy grant, remembers only its authorized display, and finishes witho
   const calls: PlayerContext[] = [];
   const f = await fixture({ ...silent, speak: async (context, opportunity) => { calls.push(context); return result(context, opportunity.id, { kind: 'silent' }); } }, ['soldier', 'mayor', 'slayer', 'spy', 'imp']);
   await f.day();
+  await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'public', body: '4号，你怎么看？' });
+  f.advance(2000); await f.pump(3);
   const commands = f.submissions.filter(row => row.request.type.startsWith('grimoire.'));
   expect(commands.map(row => [row.actor, row.request.type])).toEqual([['bot4', 'grimoire.open'], ['bot4', 'grimoire.finish']]);
   expect(calls.find(context => context.playerId === 'bot4')?.information?.some(row => row.text.includes('grimoire.displayed') && row.text.includes('"role":"imp"'))).toBe(true);
@@ -274,6 +374,8 @@ it('remembers recipient-authorized messages arriving before the first controller
   await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'direct', peerAccountId: 'bot2', body: 'early private for two' });
   await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'public', body: 'early public for everyone' });
   await f.day(); f.advance(2000); await f.pump(3);
+  await f.send(f.humans[0]!, 'chat.send', { roomId: f.roomId, channel: 'public', body: '3号，你之前看到了什么？' });
+  f.advance(2000); await f.pump(3);
   expect(calls.some(context => context.playerId === 'bot2' && context.chat?.some(row => row.body === 'early private for two'))).toBe(true);
   expect(calls.every(context => context.playerId === 'bot2' || !JSON.stringify(context).includes('early private for two'))).toBe(true);
   expect(calls.some(context => context.playerId === 'bot3' && context.chat?.some(row => row.body === 'early public for everyone'))).toBe(true);

@@ -44,6 +44,8 @@ export interface PlayerSpeechSchedulerOptions {
   /** Must return a finite value in [0, 1). */
   readonly random?: () => number;
   readonly onFailure?: (failure: PlayerSpeechFailure) => void;
+  /** An unsent opportunity expired, was cancelled, or was superseded. */
+  readonly onDiscard?: () => void;
 }
 export interface PlayerSpeechScheduler {
   schedule(request: PlayerSpeechRequest): string;

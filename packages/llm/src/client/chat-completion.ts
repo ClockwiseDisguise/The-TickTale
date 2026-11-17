@@ -1,3 +1,21 @@
+export interface RequestUsage { readonly inputTokens: number; readonly outputTokens: number }
+export interface RequestReceipt { readonly usage: RequestUsage | null; readonly durationMs: number }
+export type RequestTask = 'public-chat' | 'human-private-chat' | 'ai-private-chat' | 'ability' | 'nomination' | 'vote' | 'storyteller';
+export type RequestAttempt = 'initial' | 'repair' | 'fallback';
+export interface ModelRequestInfo { readonly model: string; readonly task: RequestTask; readonly attempt: RequestAttempt }
+export type ModelRequestObserver = (info: ModelRequestInfo) => (receipt: RequestReceipt) => void;
+
+/** Each invocation owns its completion callback, including concurrent requests. */
+export function observeModelRequest(observer: ModelRequestObserver | undefined, info: ModelRequestInfo): {
+  onRequestStarted: () => void; onRequestFinished: (receipt: RequestReceipt) => void;
+} {
+  let finished: ((receipt: RequestReceipt) => void) | undefined;
+  return {
+    onRequestStarted: () => { finished = observer?.(info); },
+    onRequestFinished: receipt => { finished?.(receipt); },
+  };
+}
+
 export interface PromptMessage {
   readonly role: 'system' | 'user' | 'assistant';
   readonly content: string;
@@ -61,6 +79,8 @@ export interface LlmModelCredential {
 }
 
 export interface ChatCompletionRequest extends LlmModelCredential {
+  readonly onRequestStarted?: () => void;
+  readonly onRequestFinished?: (receipt: RequestReceipt) => void;
   readonly messages: readonly PromptMessage[];
   readonly maxTokens?: number;
   readonly temperature?: number;
@@ -132,10 +152,12 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
   if (external?.aborted) abort();
   else external?.addEventListener?.('abort', abort, { once: true });
 
+  let started: number | undefined;
+  let usage: RequestUsage | null = null;
   try {
     let response: ChatHttpResponse;
     try {
-      response = await fetchImpl(url, {
+      const init: ChatFetchInit = {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${request.apiKey}`,
@@ -152,7 +174,10 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
           response_format: { type: 'json_object' },
         }),
         signal: controller.signal,
-      });
+      };
+      started = Date.now();
+      try { request.onRequestStarted?.(); } catch { /* Telemetry cannot change requests. */ }
+      response = await fetchImpl(url, init);
     } catch (error) {
       if (timedOut) throw new ChatCompletionError('timeout', '模型服务请求超时');
       if (external?.aborted) throw new ChatCompletionError('aborted', '模型服务请求已取消');
@@ -173,8 +198,13 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
       if (external?.aborted) throw new ChatCompletionError('aborted', '模型服务请求已取消');
       throw new ChatCompletionError('invalid-response', '模型服务返回的不是合法 JSON');
     }
+    usage = readUsage(payload);
     return readContent(payload);
   } finally {
+    if (started !== undefined) {
+      try { request.onRequestFinished?.({ usage, durationMs: Math.max(0, Date.now() - started) }); }
+      catch { /* Telemetry cannot mask the result or original error. */ }
+    }
     runtime.clearTimeout(timer);
     external?.removeEventListener?.('abort', abort);
   }
@@ -205,4 +235,14 @@ function readContent(payload: unknown): string {
     throw new ChatCompletionError('invalid-response', '模型服务返回了空消息');
   }
   return content;
+}
+
+function readUsage(payload: unknown): RequestUsage | null {
+  if (payload === null || typeof payload !== 'object') return null;
+  const usage = (payload as { usage?: unknown }).usage;
+  if (usage === null || typeof usage !== 'object') return null;
+  const { prompt_tokens: inputTokens, completion_tokens: outputTokens } = usage as Record<string, unknown>;
+  if (typeof inputTokens !== 'number' || !Number.isSafeInteger(inputTokens) || inputTokens < 0
+    || typeof outputTokens !== 'number' || !Number.isSafeInteger(outputTokens) || outputTokens < 0) return null;
+  return { inputTokens, outputTokens };
 }

@@ -11,6 +11,7 @@ import { roleCatalogue } from './roles.js';
 import { createRandomSource } from './random.js';
 import { createStorytellerBridge } from './services/storyteller-bridge.js';
 import { createRoomLlmStoryteller } from './services/room-llm-storyteller.js';
+import type { ModelRequestObserver, AbortSignalLike } from '@ticktale/llm';
 import { createFriendInvitationService } from './services/friend-invitations.js';
 import type { AccountServices } from '../composition/services.js';
 import { consoleLogger, type Logger } from '../logger.js';
@@ -25,6 +26,8 @@ export interface ApplicationOptions {
   /** Isolated simulation hosts own their clock and do not record ranked results. */
   readonly manualClock?: boolean;
   readonly recordGame?: boolean;
+  readonly onModelRequest?: ModelRequestObserver;
+  readonly storytellerSignal?: AbortSignalLike;
 }
 export function createApplication(services: AccountServices, cookieName: string, options: ApplicationOptions = {}) {
   const now = options.now ?? Date.now;
@@ -60,7 +63,8 @@ export function createApplication(services: AccountServices, cookieName: string,
     }),
     aiAvailable: async ownerId => (await services.aiSettings.credentials(ownerId)).length > 0,
     decideStoryteller: (id, ownerId, getSnapshot) => {
-      const provider = options.storyteller?.(id) ?? (ownerId ? createRoomLlmStoryteller({ services, ownerId, getSnapshot }) : undefined);
+      const provider = options.storyteller?.(id) ?? (ownerId ? createRoomLlmStoryteller({ services, ownerId, getSnapshot,
+        onRequest: options.onModelRequest, signal: options.storytellerSignal }) : undefined);
       return provider ? createStorytellerBridge(provider) : undefined;
     },
     // 战绩是终局提交后的副作用：写入失败只留日志，不能让已结束的对局命令报错。

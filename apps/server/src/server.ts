@@ -41,8 +41,10 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     });
     soloGame = createSoloGameService({
       now: options.now ?? Date.now,
-      createRuntime: now => createApplication(container, config.cookieName, { ...appOptions, now, manualClock: true, recordGame: false }),
-      createPlayer: (owner, now) => createLlmPlayer({ loadCredentials: () => container.aiSettings.credentials(owner.id as AccountId), now }),
+      createRuntime: (now, usage) => createApplication(container, config.cookieName, { ...appOptions, now, manualClock: true, recordGame: false,
+        onModelRequest: usage?.onRequest, storytellerSignal: usage?.signal }),
+      createPlayer: (owner, now, usage) => createLlmPlayer({ loadCredentials: () => container.aiSettings.credentials(owner.id as AccountId), now, onRequest: usage?.onRequest }),
+      onUsage: summary => logger.info(`solo game usage ${JSON.stringify(summary)}`),
       onFailure: message => logger.warn(message),
     });
     const handler = createHttpHandler({ ...config, ...container, application: runtime.application,

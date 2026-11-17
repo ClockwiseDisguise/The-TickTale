@@ -6,11 +6,13 @@ import { PROTOCOL_VERSION, clientRequestSchema, soloGameOperationSchema,
   type AccountProfileDto, type ApiErrorCode, type ChatMessagePayloadDto, type ClientRequest,
   type SoloGameOperation, type SoloGameResponse, type SoloGameState, type SnapshotDto } from '@ticktale/protocol';
 import { createRoomAiPlayers } from './room-ai-players.js';
+import { createSoloGameUsage, type SoloGameUsage, type SoloGameUsageSummary } from './solo-game-usage.js';
 
 export interface SoloGameRuntime { application: Application; tick(): void; dispose(): void }
 export interface SoloGameOptions {
-  readonly createRuntime: (now: () => number) => SoloGameRuntime;
-  readonly createPlayer: (owner: AccountProfileDto, now: () => number) => LlmPlayer;
+  readonly createRuntime: (now: () => number, usage?: SoloGameUsage) => SoloGameRuntime;
+  readonly createPlayer: (owner: AccountProfileDto, now: () => number, usage?: SoloGameUsage) => LlmPlayer;
+  readonly onUsage?: (summary: SoloGameUsageSummary) => void;
   readonly now?: () => number;
   readonly manualClock?: boolean;
   readonly random?: () => number;
@@ -32,6 +34,8 @@ interface Game {
   ai?: ReturnType<typeof createRoomAiPlayers>;
   failure?: OperationFailure;
   closed: boolean;
+  usage: SoloGameUsage;
+  started: boolean;
 }
 interface Slot { tail: Promise<void>; game?: Game }
 const allowed = new Set<ClientRequest['type']>([
@@ -57,7 +61,7 @@ export function createSoloGameService(options: SoloGameOptions) {
     slot.tail = task.then(() => undefined, () => undefined);
     return task;
   }
-  function close(game: Game) {
+  function close(game: Game, reason: 'restart' | 'shutdown' = 'shutdown') {
     if (game.closed) return;
     game.closed = true;
     games.delete(game);
@@ -66,6 +70,7 @@ export function createSoloGameService(options: SoloGameOptions) {
       try { cleanup(); } catch (error) { errors.push(error); }
     }
     game.chat.length = 0;
+    if (game.started) game.usage.finish(reason);
     if (errors.length) throw new AggregateError(errors, 'solo game cleanup failed');
   }
   async function send(game: Game, actor: AccountProfileDto, type: ClientRequest['type'], payload: unknown) {
@@ -88,6 +93,7 @@ export function createSoloGameService(options: SoloGameOptions) {
     const view = await game.runtime.application.snapshot(game.owner, game.roomId);
     assertOpen();
     if (game.closed) throw new SoloGameError(404, 'room-not-found');
+    if (view.game?.lifecycle === 'ended') { game.ai?.dispose(); game.usage.finish('finished'); }
     return view;
   }
   async function state(game: Game, afterChat = 0): Promise<SoloGameState> {
@@ -125,8 +131,10 @@ export function createSoloGameService(options: SoloGameOptions) {
     } finally { if (!game.closed && !disposed) await fill(game); }
   }
   async function initialize(owner: AccountProfileDto): Promise<Game> {
-    const game: Game = { id: randomUUID(), roomId: '', roomKey: randomUUID().slice(0, 16), owner,
-      profiles: new Map([[owner.id, owner]]), runtime: options.createRuntime(now), chat: [], unsubscribe: [], closed: false };
+    const id = randomUUID();
+    const usage = createSoloGameUsage(id, options.onUsage);
+    const game: Game = { id, roomId: '', roomKey: randomUUID().slice(0, 16), owner, usage, started: false,
+      profiles: new Map([[owner.id, owner]]), runtime: options.createRuntime(now, usage), chat: [], unsubscribe: [], closed: false };
     games.add(game);
     try {
       game.unsubscribe.push(game.runtime.application.subscribeChatEvents(event => {
@@ -155,7 +163,13 @@ export function createSoloGameService(options: SoloGameOptions) {
     try {
       await Promise.all([...owners.values()].flatMap(slot => slot.game ? [slot.game] : []).map(async game => {
         if (game.closed) return;
-        try { game.runtime.tick(); await game.ai?.tick(); }
+        try {
+          game.runtime.tick(); await game.ai?.tick();
+          if (game.started && !game.closed) {
+            const view = await game.runtime.application.snapshot(game.owner, game.roomId);
+            if (view.game?.lifecycle === 'ended') { game.ai?.dispose(); game.usage.finish('finished'); }
+          }
+        }
         catch { if (!game.closed && !disposed) options.onFailure?.('单人对局推进暂时失败，将在下次时钟重试'); }
       }));
     } finally { pumping = false; }
@@ -185,7 +199,7 @@ export function createSoloGameService(options: SoloGameOptions) {
         if (operation.type === 'restart') {
           const replacement = await initialize(owner);
           slot.game = replacement;
-          close(game);
+          close(game, 'restart');
           return { state: await state(replacement) };
         }
         if (operation.type === 'snapshot') return { state: await state(game, operation.afterChat) };
@@ -199,10 +213,12 @@ export function createSoloGameService(options: SoloGameOptions) {
           return { state: await state(game, operation.afterChat), result: { accepted: true } };
         }
         const result = await game.runtime.application.request(game.owner, request);
+        if (request.type === 'game.start') game.started = true;
         assertOpen();
         if (request.type === 'game.start' && !game.ai) game.ai = createRoomAiPlayers({
           application: game.runtime.application, roomId: game.roomId, players: [...game.profiles.values()].filter(profile => profile.id !== owner.id),
-          player: options.createPlayer(owner, now), now, random: options.random, timing: options.timing, onFailure: options.onFailure,
+          player: options.createPlayer(owner, now, game.usage), now, random: options.random, timing: options.timing, onFailure: options.onFailure,
+          onSpeech: event => game.usage.noteSpeech(event),
         });
         return { state: await state(game, operation.afterChat), result };
       });

@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { journalPhase, renderJournalEntry } from '@ticktale/characters/journal-text';
 import type { Application, ChatEvent } from '@ticktale/communication';
 import type { JournalEntry } from '@ticktale/core';
 import { createPlayerSpeechScheduler, type LlmPlayer, type PlayerChatMessage, type PlayerContext, type PlayerDecisionIntent, type PlayerObservation, type PlayerQuestion, type PlayerResult, type PlayerSpeechOpportunity, type PlayerSpeechScheduler, type PlayerSpeechState, type PlayerSpeechTiming, type PlayerSpeechTrigger } from '@ticktale/llm';
 import { PROTOCOL_VERSION, clientRequestSchema, journalPageSchema, type AccountProfileDto, type ClientRequest, type GameDto, type SnapshotDto } from '@ticktale/protocol';
+import { committedAction, knownSeatResources, playerScriptRoles, publicDaySummary } from './room-ai-player-reference.js';
 
 export interface RoomAiPlayersOptions {
   readonly application: Application;
@@ -14,6 +16,7 @@ export interface RoomAiPlayersOptions {
   readonly random?: () => number;
   readonly timing?: PlayerSpeechTiming;
   readonly onFailure?: (message: string) => void;
+  readonly onSpeech?: (event: 'opportunities' | 'silent' | 'expired' | 'delivered') => void;
 }
 interface Plan {
   readonly key: string;
@@ -42,25 +45,42 @@ interface Seat {
   readonly completed: Set<string>;
   readonly spoken: Set<string>;
   readonly incoming: ChatEvent[];
-  nextProactiveAt?: number;
+  lastPublicTurn: number;
   job?: Job;
+}
+interface PublicTurn {
+  readonly jobId: string;
+  readonly opportunityId: string;
+  readonly trigger: PlayerSpeechTrigger;
+  readonly seat: Seat;
+  readonly phase: string;
+  readonly expiresAt: number;
 }
 const phaseKey = (game: GameDto) => JSON.stringify([game.id, game.lifecycle, game.dayNumber, game.phase, game.dayStage ?? null]);
 const running = (snapshot: SnapshotDto | undefined): snapshot is SnapshotDto & { game: GameDto & { self: NonNullable<GameDto['self']> } } =>
   snapshot?.room.status === 'playing' && !!snapshot.game?.self && (snapshot.game.lifecycle === 'running'
     || (snapshot.game.lifecycle === 'ready' && snapshot.game.busy && snapshot.game.operation === 'enterNight'));
 const optionalWindow = (game: GameDto) => game.phase === 'day' && !game.busy && !game.pendingNomination && !game.voting && !game.pendingDeclaration && !game.pendingDeclarationReview;
+const publicWindow = (game: GameDto) => game.phase === 'day' && ['chat', 'nominations', 'debate', 'vote'].includes(game.dayStage ?? '');
+const acknowledgement = /^(?:[嗯哦噢哈]+|好[的吧]?|行|收到了?|明白了?|谢谢|ok)?[\p{P}\p{S}\s]*$/iu;
 
 /** A host-owned controller that learns and acts exclusively through each seat's player API. */
 export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Promise<void>; dispose(): void } {
   const now = options.now ?? Date.now;
-  const seats = new Map<string, Seat>(options.players.map(profile => [profile.id, { profile, revision: 0, offset: 0, entries: [], chat: new Map(), grimoire: new Map(), completed: new Set(), spoken: new Set(), incoming: [] }]));
+  const random = options.random ?? Math.random;
+  const seats = new Map<string, Seat>(options.players.map(profile => [profile.id, { profile, revision: 0, offset: 0, entries: [], chat: new Map(), grimoire: new Map(), completed: new Set(), spoken: new Set(), incoming: [], lastPublicTurn: 0 }]));
+  let publicTurn: PublicTurn | undefined;
+  let turnNumber = 0;
+  let ambientDay: number | undefined;
+  let ambientAttempts = 0;
+  let nextAmbientAt = 0;
   let disposed = false;
   let ticking: Promise<void> | undefined;
   let scheduler: PlayerSpeechScheduler | undefined;
   let gameId: string | undefined;
   const queuedChat: ChatEvent[] = [];
   function report(message: string) { try { options.onFailure?.(message); } catch { /* Observers cannot stop a room. */ } }
+  function noteSpeech(event: 'opportunities' | 'silent' | 'expired' | 'delivered') { try { options.onSpeech?.(event); } catch { /* Metrics cannot alter play. */ } }
   async function send(seat: Seat, type: ClientRequest['type'], payload: Record<string, unknown>) {
     if (disposed) return;
     return options.application.request(seat.profile, clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', requestId: randomUUID(), type, payload: { roomId: options.roomId, ...payload } }));
@@ -68,13 +88,34 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
   function abort(seat: Seat) { const job = seat.job; seat.job = undefined; job?.controller.abort(); }
   function resetGame(id: string) {
     scheduler?.dispose(); gameId = id;
+    publicTurn = undefined; turnNumber = 0; ambientDay = undefined;
     for (const seat of seats.values()) {
       abort(seat); seat.epoch = undefined; seat.offset = 0; seat.entries = [];
       seat.chat.clear(); seat.grimoire.clear(); seat.completed.clear(); seat.spoken.clear(); seat.incoming.length = 0;
-      seat.state = undefined; seat.fingerprint = undefined; seat.nextProactiveAt = undefined;
+      seat.state = undefined; seat.fingerprint = undefined; seat.lastPublicTurn = 0;
     }
-    scheduler = createPlayerSpeechScheduler({ gameId: id, player: options.player, now, random: options.random, timing: options.timing,
-      getState: id => seats.get(id)?.state, onFailure: failure => report(`AI 发言未完成 (${failure.reason})`) });
+    // The scheduler retains the same opportunity when it discards a stale draft.
+    const attempts = new WeakMap<PlayerSpeechOpportunity, number>();
+    scheduler = createPlayerSpeechScheduler({ gameId: id, now, random, timing: options.timing,
+      player: { async speak(input, opportunity, call) {
+        const turn = publicTurn?.opportunityId === opportunity.id ? publicTurn : undefined;
+        const limit = opportunity.kind === 'public' && (!turn || turn.trigger === 'opening' || turn.trigger === 'proactive') ? 1 : 2;
+        const count = attempts.get(opportunity) ?? 0;
+        if (count >= limit) {
+          if (turn) publicTurn = undefined;
+          noteSpeech('silent');
+          return { gameId: input.gameId, playerId: input.playerId, requestId: opportunity.id, intent: { kind: 'silent' } };
+        }
+        attempts.set(opportunity, count + 1);
+        const result = await options.player.speak(input, opportunity, call);
+        if (result.intent.kind === 'silent') noteSpeech('silent');
+        if (result.intent.kind === 'silent' && turn === publicTurn && !call?.signal?.aborted) publicTurn = undefined;
+        return result;
+      } },
+      getState: id => seats.get(id)?.state, onDiscard: () => noteSpeech('expired'), onFailure: failure => {
+        if (publicTurn?.jobId === failure.id) publicTurn = undefined;
+        report(`AI 发言未完成 (${failure.reason})`);
+      } });
   }
   function context(seat: Seat) {
     const snapshot = seat.snapshot;
@@ -84,22 +125,25 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     const information: PlayerObservation[] = [...seat.grimoire.values()];
     const actions: PlayerObservation[] = [];
     for (const entry of seat.entries) {
-      const row = { id: entry.id, day: entry.day, phase: entry.phase, text: JSON.stringify(entry.event) };
+      if (entry.audience.kind === 'truth' || (entry.audience.kind === 'seat' && entry.audience.seat !== self.seat)) continue;
+      const row = { id: entry.id, day: entry.day, phase: entry.phase, text: `${journalPhase(entry)}，${renderJournalEntry(entry)}` };
       if (entry.audience.kind === 'public') facts.push(row);
-      else if (entry.audience.kind === 'seat' && entry.audience.seat === self.seat) {
+      else {
         if (entry.event.type === 'choice.made' || entry.event.type === 'choice.passed') actions.push({ ...row, playerId: seat.profile.id });
         else information.push({ ...row, playerId: seat.profile.id });
       }
     }
-    // These values are public in the player snapshot, including the current visible ballot hands.
-    facts.push({ id: 'current-day', day: game.dayNumber, phase: game.phase, text: JSON.stringify({ nominations: game.nominations, pendingNomination: game.pendingNomination, pendingExecution: game.pendingExecution,
-      voting: game.voting ? { nominator: game.voting.nominator, nominee: game.voting.nominee, ballots: game.voting.ballots.map(ballot => ({ seat: ballot.seat, raised: ballot.raised, counted: ballot.counted })) } : null }) });
+    if (game.phase === 'day') facts.push({ id: 'current-day', day: game.dayNumber, phase: game.phase, text: publicDaySummary(game) });
+    const resources = knownSeatResources(game, self);
+    if (resources) information.push({ id: 'own-resources', day: game.dayNumber, phase: game.phase, playerId: seat.profile.id, text: resources });
     for (const action of game.actions) {
-      if (action.actorSeat !== self.seat || !['submitted', 'completed', 'received'].includes(action.state)) continue;
-      actions.push({ id: `action:${action.id}`, playerId: seat.profile.id, day: action.night, phase: 'night', text: JSON.stringify({ role: action.roleId, state: action.state, targets: action.targets, roles: action.roleTargets, results: action.results }) });
+      if (action.actorSeat !== self.seat || !['submitted', 'completed', 'received'].includes(action.state)
+        || (!action.targets.length && !action.roleTargets.length)) continue;
+      actions.push({ id: `action:${action.id}`, playerId: seat.profile.id, day: action.night - 1, phase: 'night', text: committedAction(action) });
     }
     const input: PlayerContext = { gameId: game.id, playerId: seat.profile.id, seat: self.seat, day: game.dayNumber, phase: game.phase,
       ...(game.dayStage ? { stage: game.dayStage } : {}), self: { role: self.role, alignment: self.alignment },
+      scriptRoles: playerScriptRoles(snapshot, self.role),
       players: game.players.flatMap(player => {
         const member = snapshot.room.members.find(member => member.seat === player.seat);
         return member ? [{ id: member.accountId, seat: player.seat, name: member.displayName, alive: player.alive }] : [];
@@ -313,39 +357,84 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     context(seat);
     await send(seat, 'grimoire.finish', { grantId: grant.id });
   }
+  function deferAmbient() { nextAmbientAt = now() + 25_000 + Math.floor(random() * 20_001); }
   function schedule(seat: Seat, id: string, trigger: PlayerSpeechTrigger, opportunity: PlayerSpeechOpportunity) {
     if (!scheduler || !seat.state || seat.spoken.has(id) || !running(seat.snapshot)) return;
     const game = seat.snapshot.game;
-    if (opportunity.kind === 'public' && (game.phase !== 'day' || !['chat', 'nominations', 'debate', 'vote'].includes(game.dayStage ?? ''))) return;
+    if (opportunity.kind === 'public' && !publicWindow(game)) return;
     const expiresAt = game.phaseDeadline ?? (game.voting ? game.voting.deadline + game.voting.order.length * (seat.snapshot.setup.times?.vote ?? 5) * 1000 : now() + 20_000);
     if (expiresAt <= now()) return;
-    scheduler.schedule({ playerId: seat.profile.id, opportunity, trigger, expiresAt }); seat.spoken.add(id);
+    const jobId = scheduler.schedule({ playerId: seat.profile.id, opportunity, trigger, expiresAt });
+    noteSpeech('opportunities');
+    seat.spoken.add(id);
+    if (opportunity.kind === 'public') {
+      if (publicTurn) scheduler.cancel(publicTurn.jobId);
+      publicTurn = { jobId, opportunityId: id, seat, trigger, phase: phaseKey(game), expiresAt };
+      seat.lastPublicTurn = ++turnNumber;
+      deferAmbient();
+    }
   }
-  function speech(seat: Seat) {
-    if (!running(seat.snapshot) || !seat.state) return;
-    const game = seat.snapshot.game;
-    for (const event of seat.incoming.splice(0)) {
-      const id = `message:${game.dayNumber}:${event.channel}:${event.entry.sender.accountId}:${event.entry.seq}`;
-      if (event.channel === 'direct' && event.entry.recipient?.accountId === seat.profile.id) schedule(seat, id, 'reply', { id, kind: 'reply', peerId: event.entry.sender.accountId, reason: '回复刚收到的私聊。' });
-      else if (event.channel === 'public') {
-        const name = seat.profile.displayName, number = String(game.self.seat);
-        if (event.entry.body.includes(name) || new RegExp(`(^|[^0-9])${number}\\s*号`).test(event.entry.body)) schedule(seat, id, 'mentioned', { id, kind: 'public', reason: '回应公共讨论中对自己的点名。' });
+  function chooseSpeaker(candidates: readonly Seat[]) {
+    const earliest = Math.min(...candidates.map(seat => seat.lastPublicTurn));
+    const pool = candidates.filter(seat => seat.lastPublicTurn === earliest);
+    return pool[Math.floor(random() * pool.length)];
+  }
+  function speech() {
+    const available: Seat[] = [];
+    const publicMessages = new Map<number, { event: ChatEvent; listeners: Seat[]; mentioned: Seat[] }>();
+    let defense: { seat: Seat; id: string } | undefined;
+    for (const seat of seats.values()) {
+      if (!running(seat.snapshot) || !seat.state) continue;
+      const game = seat.snapshot.game;
+      if (game.dayStage === 'chat' && optionalWindow(game)) available.push(seat);
+      const nomination = game.pendingNomination ?? game.voting;
+      if (nomination?.nominee === game.self.seat && ['debate', 'vote'].includes(game.dayStage ?? '')) {
+        const id = `defense:${game.dayNumber}:${nomination.nominator}:${nomination.nominee}`;
+        if (!seat.spoken.has(id)) defense = { seat, id };
+      }
+      for (const event of seat.incoming.splice(0)) {
+        if (event.channel === 'direct') {
+          const id = `direct:${game.dayNumber}:${event.entry.sender.accountId}:${event.entry.seq}`;
+          if (event.entry.recipient?.accountId === seat.profile.id) schedule(seat, id, 'reply', { id, kind: 'reply', peerId: event.entry.sender.accountId, reason: '回复刚收到的私聊。' });
+        } else if (publicWindow(game)) {
+          const message = publicMessages.get(event.entry.seq) ?? { event, listeners: [], mentioned: [] };
+          message.listeners.push(seat);
+          if (event.entry.body.includes(seat.profile.displayName) || new RegExp(`(^|[^0-9])${game.self.seat}\\s*号`).test(event.entry.body)) message.mentioned.push(seat);
+          publicMessages.set(event.entry.seq, message);
+        }
       }
     }
-    if (game.pendingNomination?.nominee === game.self.seat || game.voting?.nominee === game.self.seat) {
-      const id = `defense:${game.dayNumber}:${game.pendingNomination?.nominator ?? game.voting?.id}`;
-      schedule(seat, id, 'defense', { id, kind: 'public', reason: '你被提名了，请回应提名并说明观点。' });
-    } else if (game.dayStage === 'chat') {
-      const opening = `opening:${game.dayNumber}`;
-      if (!seat.spoken.has(opening)) {
-        schedule(seat, opening, 'opening', { id: opening, kind: 'public', reason: '白天开始，分享你愿意公开的线索和判断。' });
-        seat.nextProactiveAt = now() + 20_000;
-      } else if (now() >= (seat.nextProactiveAt ?? Infinity)) {
-        const id = `proactive:${game.dayNumber}:${Math.floor(now() / 20_000)}`;
-        schedule(seat, id, 'proactive', { id, kind: 'public', reason: '根据最新公共讨论补充你的观点，也可以保持沉默。' });
-        seat.nextProactiveAt = now() + 20_000;
+    const day = available[0]?.snapshot?.game?.dayNumber;
+    if (day !== undefined && day !== ambientDay) { ambientDay = day; ambientAttempts = 0; nextAmbientAt = now(); }
+    if (publicTurn) {
+      const turn = publicTurn, snapshot = turn.seat.snapshot;
+      if (!turn.seat.state || !running(snapshot) || phaseKey(snapshot.game) !== turn.phase || now() >= turn.expiresAt) {
+        scheduler?.cancel(turn.jobId); publicTurn = undefined;
       }
     }
+    if (defense) {
+      const { seat, id } = defense;
+      schedule(seat, id, 'defense', { id, kind: 'public', reason: '你被提名了，请回应这次提名。' });
+      return;
+    }
+    if (publicTurn?.trigger === 'defense') return;
+    const messages = [...publicMessages.values()].sort((a, b) => b.event.entry.seq - a.event.entry.seq);
+    const latest = messages.find(message => message.mentioned.length || !acknowledgement.test(message.event.entry.body.trim()));
+    if (latest) {
+      const addressed = messages.find(message => message.mentioned.length)?.mentioned;
+      const previous = publicTurn?.trigger === 'mentioned' && latest.listeners.includes(publicTurn.seat) ? publicTurn.seat : undefined;
+      const seat = addressed ? chooseSpeaker(addressed) : previous ?? chooseSpeaker(latest.listeners);
+      if (seat) {
+        const id = `public:${latest.event.entry.seq}`;
+        schedule(seat, id, 'mentioned', { id, kind: 'public', reason: addressed ? '桌上有人点到你，请接着对方的话说。' : '桌上有人刚开口；有话可接就回应，没有可以听着。' });
+      }
+      return;
+    }
+    if (publicTurn || !available.length || now() < nextAmbientAt || ambientAttempts >= 5) return;
+    const seat = chooseSpeaker(available)!;
+    const trigger = ambientAttempts === 0 ? 'opening' : 'proactive';
+    const id = `${trigger}:${day}:${++ambientAttempts}`;
+    schedule(seat, id, trigger, { id, kind: 'public', reason: trigger === 'opening' ? '白天开始，有想聊的线索就开口，也可以先听。' : '有新线索或具体问题可以补一句，没什么要补充就保持沉默。' });
   }
   async function run() {
     if (disposed) return;
@@ -385,17 +474,19 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
         if (!plan && !nominationActive) { plan = nominationPlan(seat.snapshot); if (plan && seat.completed.has(plan.key)) plan = undefined; }
         if (plan && !seat.completed.has(plan.key)) { start(seat, plan); if (plan.kind === 'nomination') nominationActive = true; }
       }
-      speech(seat);
     }
+    speech();
     for (const ready of scheduler?.tick() ?? []) {
+      if (publicTurn?.jobId === ready.id) { publicTurn = undefined; deferAmbient(); }
       const seat = seats.get(ready.result.playerId);
       if (!seat?.state) continue;
       const previousPhase = seat.snapshot?.game && phaseKey(seat.snapshot.game);
       try {
         await refresh(seat);
-        if (disposed || !running(seat.snapshot) || !seat.state || seat.state.revision !== ready.revision || phaseKey(seat.snapshot.game) !== previousPhase) continue;
+        if (disposed || !running(seat.snapshot) || !seat.state || seat.state.revision !== ready.revision || phaseKey(seat.snapshot.game) !== previousPhase) { noteSpeech('expired'); continue; }
         const intent = ready.result.intent;
         await send(seat, 'chat.send', intent.kind === 'public' ? { channel: 'public', body: intent.body } : { channel: 'direct', peerAccountId: intent.peerId, body: intent.body });
+        noteSpeech('delivered');
       } catch { report('AI 玩家发言未被当前对局接受'); }
     }
   }

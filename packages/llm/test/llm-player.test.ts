@@ -111,3 +111,38 @@ describe('LLM player provider', () => {
     expect(fake.calls[5]!.messages[1]!.content).not.toContain('私聊说三四有恶魔');
   });
 });
+
+it('observes initial, repair and fallback physical requests with independent receipts', async () => {
+  const events: unknown[] = [];
+  let count = 0;
+  const player = createLlmPlayer({ loadCredentials: async () => [...await credentials(), { ...(await credentials())[0]!, model: 'backup' }],
+    onRequest: info => { events.push(info); return receipt => { events.push(receipt); }; },
+    fetch: async () => {
+      count++;
+      if (count === 3) throw new Error('network');
+      return { ok: true, status: 200, json: async () => ({ usage: { prompt_tokens: count === 1 ? 120 : 150,
+        completion_tokens: count === 1 ? 8 : 10 }, choices: [{ message: { content: 'invalid json' } }] }) };
+    } });
+  await expect(player.speak(context(), opportunity)).rejects.toMatchObject({ reason: 'failed' });
+  expect(events).toEqual([
+    { model: 'test-model', task: 'public-chat', attempt: 'initial' }, { usage: { inputTokens: 120, outputTokens: 8 }, durationMs: expect.any(Number) },
+    { model: 'test-model', task: 'public-chat', attempt: 'repair' }, { usage: { inputTokens: 150, outputTokens: 10 }, durationMs: expect.any(Number) },
+    { model: 'backup', task: 'public-chat', attempt: 'fallback' }, { usage: null, durationMs: expect.any(Number) },
+  ]);
+});
+
+it('classifies private replies, direct opportunities and decisions while fixed answers make no requests', async () => {
+  const tasks: string[] = [];
+  const fake = model({ kind: 'silent' }, { kind: 'silent' }, { kind: 'skip' },
+    { kind: 'vote', raised: false, useDeadVote: false }, { kind: 'chooseAlignment', alignment: 'good' });
+  const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch,
+    onRequest: info => { tasks.push(info.task); return () => {}; } });
+  await player.speak(context(), { id: 'reply', kind: 'reply', peerId: 'p1', reason: 'reply' });
+  await player.speak(context(), { id: 'direct', kind: 'direct', peerIds: ['p3'], reason: 'direct' });
+  await player.decide(context(), { id: 'n', kind: 'nominate', prompt: 'nominate', candidates: [3] });
+  await player.decide(context(), { id: 'v', kind: 'vote', prompt: 'vote', nominator: 1, nominee: 3,
+    canRaise: true, isDead: false, deadVoteAvailable: false });
+  await player.decide(context(), { id: 'a', kind: 'chooseAlignment', prompt: 'choose', candidates: ['good', 'evil'] });
+  await player.decide(context(), { id: 'fixed', kind: 'confirm', prompt: 'confirm' });
+  expect(tasks).toEqual(['human-private-chat', 'ai-private-chat', 'nomination', 'vote', 'ability']);
+});

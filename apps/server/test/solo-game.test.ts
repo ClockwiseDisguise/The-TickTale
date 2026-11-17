@@ -9,6 +9,8 @@ import { PROTOCOL_VERSION, clientRequestSchema, type AccountProfileDto, type Cli
 import { createAccountServices } from '../src/composition/services.js';
 import { createApplication } from '../src/application/create-application.js';
 import { createSoloGameService } from '../src/application/services/solo-game.js';
+import type { SoloGameUsageSummary } from '../src/application/services/solo-game-usage.js';
+import type { OperationFailure } from '@ticktale/communication';
 
 const owner: AccountProfileDto = { id: 'owner', username: 'owner', displayName: '真人', email: 'owner@example.com', avatar: null,
   createdAt: 0, recordsVisibility: 'private', role: 'user' };
@@ -18,6 +20,8 @@ const random: RandomSource = { next: () => 0, int: min => min, pick: items => it
 
 async function fixture(configured = true) {
   let clock = Date.now();
+  const usageSummaries: SoloGameUsageSummary[] = [];
+  let failureListener: ((failure: OperationFailure) => void) | undefined;
   const contexts: PlayerContext[] = [];
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 60000,
@@ -42,11 +46,18 @@ async function fixture(configured = true) {
       else if (task.kind === 'ability') answer = { kind: 'skip' };
       else answer = contract.alternatives[0];
     } else answer = JSON.parse(prompt.split('示例信封：\n')[1]!.split('\n')[0]!).answer;
-    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify({ answer }) } }] }) };
+    return { ok: true, status: 200, json: async () => ({ usage: { prompt_tokens: 10, completion_tokens: 2 }, choices: [{ message: { content: JSON.stringify({ answer }) } }] }) };
   });
   const service = createSoloGameService({ now: () => clock, manualClock: true,
-    createRuntime: now => createApplication(services, 'session', { now, random, manualClock: true, recordGame: false }),
-    createPlayer: (_account, now) => createLlmPlayer({ loadCredentials: () => services.aiSettings.credentials(owner.id as AccountId), now }),
+    createRuntime: (now, usage) => {
+      const runtime = createApplication(services, 'session', { now, random, manualClock: true, recordGame: false,
+        onModelRequest: usage?.onRequest, storytellerSignal: usage?.signal });
+      const subscribe = runtime.application.subscribeFailures;
+      runtime.application.subscribeFailures = listener => { failureListener = listener; return subscribe(listener); };
+      return runtime;
+    },
+    createPlayer: (_account, now, usage) => createLlmPlayer({ loadCredentials: () => services.aiSettings.credentials(owner.id as AccountId), now, onRequest: usage?.onRequest }),
+    onUsage: summary => usageSummaries.push(summary),
     random: () => 0,
     timing: { delaysMs: { opening: [0, 0], proactive: [0, 0], mentioned: [0, 0], reply: [0, 0], defense: [0, 0] },
       publicGapMs: [0, 0], publicCooldownMs: [0, 0], directCooldownMs: [0, 0], humanPauseMs: 0 },
@@ -57,8 +68,26 @@ async function fixture(configured = true) {
       type, payload: { roomId: state.snapshot.room.id, ...payload } }),
   });
   const step = async () => { clock += 1000; await service.tick(); await new Promise<void>(resolve => setImmediate(resolve)); };
-  return { service, services, contexts, run, step };
+  return { service, services, contexts, run, step, usageSummaries, injectFailure: (failure: OperationFailure) => failureListener?.(failure) };
 }
+
+it('keeps owner operation failures available while usage checks the lifecycle in background', async () => {
+  const f = await fixture(); const state = (await f.service.create(owner)).state!;
+  await f.run(state, 'game.start');
+  f.injectFailure({ actorId: owner.id, roomId: state.snapshot.room.id, requestId: 'late-failure',
+    error: { code: 'invalid-game', message: 'test async operation failed' } });
+  await f.step();
+  await expect(f.service.mine(owner)).rejects.toMatchObject({ code: 'invalid-game' });
+});
+
+it('does not report a game that never passed start validation', async () => {
+  const f = await fixture(); const state = (await f.service.create(owner)).state!;
+  await expect(f.run(state, 'game.start', { configuration: { seatCount: 5, script: state.snapshot.setup.script,
+    times: { night: 45, chat: 60, nomination: 10, debate: 15, vote: 5 },
+    rolePresets: ['chef', 'empath', 'soldier', 'poisoner', 'imp'].map((role, index) => ({ seat: index + 1, role })) } })).rejects.toBeDefined();
+  await f.service.operate(owner, state.id, { type: 'restart' });
+  expect(f.usageSummaries).toHaveLength(0);
+});
 
 it('creates one owned fixed-seat game and rejects simulation identities and privileged commands', async () => {
   const f = await fixture(); const state = (await f.service.create(owner)).state!;
@@ -150,6 +179,15 @@ it('lets the human play only their seat while model-driven bots reach natural se
   }
   expect(state.snapshot.game?.verdict, JSON.stringify({ game: state.snapshot.game, calls: f.contexts.length })).toEqual({ winner: 'good', reason: 'all-demons-dead' });
   expect(reachedDayTwo).toBe(true); expect(votes.size).toBeGreaterThan(0);
+  await f.service.mine(owner);
+  expect(f.usageSummaries).toHaveLength(1);
+  expect(f.usageSummaries[0]).toMatchObject({ reason: 'finished', coverage: 1 });
+  expect(f.usageSummaries[0]!.requests).toBeGreaterThan(0);
+  expect(f.usageSummaries[0]!.buckets.some(row => row.task === 'storyteller')).toBe(true);
+  expect(f.usageSummaries[0]!.buckets.some(row => row.task === 'vote')).toBe(true);
+  expect(f.usageSummaries[0]!.inputTokens).toBe(f.usageSummaries[0]!.requests * 10);
+  await f.service.operate(owner, state.id, { type: 'restart' });
+  expect(f.usageSummaries).toHaveLength(1);
   expect(f.contexts.some(context => context.playerId === privatePeer && JSON.stringify(context).includes('仅二号看见的私密线索甲'))).toBe(true);
   expect(f.contexts.filter(context => context.playerId !== privatePeer).every(context => !JSON.stringify(context).includes('仅二号看见的私密线索甲'))).toBe(true);
   expect(state.chatEvents.some(event => event.entry.sender.accountId !== owner.id)).toBe(true);
