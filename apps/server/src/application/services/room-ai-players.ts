@@ -43,6 +43,7 @@ interface VoteState {
   readonly id: string;
   accepted?: Extract<PlayerDecisionIntent, { kind: 'vote' }>;
   lastAttempt?: VoteAttempt;
+  awaitingPauseCheck?: VoteAttempt;
   interruptedAttempt?: VoteAttempt;
   firstNewWitness?: string;
   usedReview: boolean;
@@ -247,9 +248,17 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
   }
   async function read(seat: Seat): Promise<SnapshotDto | undefined> {
     if (disposed) return;
+    const awaitingAtStart = seat.vote?.awaitingPauseCheck;
     const snapshot = await options.application.snapshot(seat.profile, options.roomId);
     if (disposed) return;
     seat.snapshot = snapshot;
+    const state = seat.vote;
+    const awaiting = state?.awaitingPauseCheck;
+    if (state && awaiting) {
+      if (voteWritesPaused(snapshot.game)) rememberInterruptedVote(seat, awaiting);
+      // An already pending read may have captured its snapshot before the evidence arrived.
+      else if (awaitingAtStart === awaiting) state.awaitingPauseCheck = undefined;
+    }
     return snapshot;
   }
   async function refresh(seat: Seat, recheckSnapshot = false) {
@@ -395,13 +404,16 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     if (!attempt || state?.id !== attempt.plan.voteId) return;
     if (newVoteEvidence(state, attempt, currentVoteEvidence(seat, attempt.plan)).length) {
       if (voteWritesPaused(seat.snapshot?.game)) rememberInterruptedVote(seat, attempt);
+      else if (!attempt.review && state.interruptedAttempt !== attempt) state.awaitingPauseCheck = attempt;
       abort(seat);
     }
   }
   function rememberInterruptedVote(seat: Seat, attempt: VoteAttempt) {
     const state = seat.vote;
-    if (!attempt.review && state?.lastAttempt === attempt && state.id === seat.snapshot?.game?.voting?.id)
+    if (!attempt.review && state?.lastAttempt === attempt && state.id === seat.snapshot?.game?.voting?.id) {
       state.interruptedAttempt = attempt;
+      state.awaitingPauseCheck = undefined;
+    }
   }
   function holdingPausedVote(seat: Seat, job: Job) {
     return !!job.vote && seat.vote?.interruptedAttempt === job.vote && voteWritesPaused(seat.snapshot?.game) && now() < job.plan.deadlineAt;
@@ -452,6 +464,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     const input = seat.state.context;
     if (vote && seat.vote) {
       seat.vote.lastAttempt = vote;
+      seat.vote.awaitingPauseCheck = undefined;
       seat.vote.interruptedAttempt = undefined;
       if (vote.review) seat.vote.usedReview = true;
     }
@@ -523,6 +536,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     finally {
       if (!retryAfterPause) {
         if (job.vote && seat.vote?.interruptedAttempt === job.vote) seat.vote.interruptedAttempt = undefined;
+        if (job.vote && seat.vote?.awaitingPauseCheck === job.vote) seat.vote.awaitingPauseCheck = undefined;
         if (seat.job === job) abort(seat);
       }
     }
@@ -676,8 +690,9 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
         let plan = choicePlan(seat.snapshot) ?? votePlan(seat.snapshot) ?? abilityPlan(seat);
         if (plan?.kind === 'vote') {
           const offer = voteOffer(seat, plan);
-          if (!offer) continue;
-          if (!offer.review && !seat.vote?.interruptedAttempt) { start(seat, plan, offer); continue; }
+          const state = seat.vote;
+          if (!offer && !state?.awaitingPauseCheck) continue;
+          if (offer && !offer.review && !state?.interruptedAttempt && !state?.awaitingPauseCheck) { start(seat, plan, offer); continue; }
           try {
             await refresh(seat, true);
             if (disposed || !seat.snapshot) continue;

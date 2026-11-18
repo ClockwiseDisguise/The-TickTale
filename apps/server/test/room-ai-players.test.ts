@@ -467,6 +467,101 @@ it('reoffers an interrupted initial decision when the same vote resumes after a 
   expect((await f.application.snapshot(f.host, f.roomId)).game?.voting?.ballots.find(row => row.seat === 3)?.raised).toBe(false);
 });
 
+it.each([
+  { ballot: 'initial', refresh: 'before' }, { ballot: 'initial', refresh: 'after' },
+  { ballot: 'Butler eligibility', refresh: 'before' }, { ballot: 'Butler eligibility', refresh: 'after' },
+  { ballot: 'Butler eligibility', refresh: 'during an older read before' },
+] as const)('resumes $ballot after testimony $refresh the first paused snapshot', async ({ ballot, refresh }) => {
+  const butler = ballot === 'Butler eligibility', seat = butler ? 2 : 3;
+  const pendingCall = butler ? 3 : 1;
+  const seen: PlayerContext[] = [];
+  let finishObsolete!: () => void, obsoleteSignal: PlayerCallOptions['signal'];
+  const f = await fixture({ ...silent, decide(context, question, options) {
+    if (question.kind !== 'vote' || context.seat !== seat) return silent.decide(context, question);
+    seen.push(context);
+    if (seen.length === pendingCall) {
+      obsoleteSignal = options?.signal;
+      return new Promise(resolve => { finishObsolete = () => resolve(result(context, question.id, abstain)); });
+    }
+    return !butler && seen.length === 3 ? Promise.resolve(result(context, question.id, abstain)) : silent.decide(context, question);
+  } }, butler ? ['soldier', 'butler', 'recluse', 'baron', 'imp'] : undefined);
+  await prepareVote(f); await f.command('startVote'); await f.pump(4);
+  const current = async () => (await f.application.snapshot(f.humans[seat - 1]!, f.roomId)).game!.voting!;
+  if (butler) {
+    await publicChat(f, 5, withdrawal); await f.pump(3);
+    await f.send(f.humans[0]!, 'vote.set', { roomId: f.roomId, voteId: (await current()).id, raised: true, useDeadVote: false });
+    await f.pump(3);
+  }
+  expect(seen).toHaveLength(pendingCall);
+  const before = await current();
+  const openDeclaration = () => f.send(f.humans[3]!, 'game.command', { roomId: f.roomId, command: { type: 'publicClaim',
+    claim: { type: 'slayer', target: 5, intentId: 'pause-generation' } } });
+  const testimony = '我看到5号是恶魔。';
+  if (refresh === 'during an older read before') {
+    const snapshot = f.application.snapshot;
+    let sent = false;
+    f.application.snapshot = async (actor, roomId) => {
+      const captured = await snapshot(actor, roomId);
+      if (actor.id === `bot${seat}` && !sent) {
+        sent = true;
+        await openDeclaration();
+        await publicChat(f, 1, testimony);
+      }
+      return captured;
+    };
+    await f.controller.tick();
+  } else {
+    await openDeclaration();
+    if (refresh === 'after') await f.controller.tick();
+    await publicChat(f, 1, testimony);
+  }
+  expect((await current()).writePaused).toBe(true);
+  expect(obsoleteSignal?.aborted).toBe(true);
+  finishObsolete(); await f.pump(3);
+  expect(seen).toHaveLength(pendingCall);
+  expect((await current()).ballots.find(row => row.seat === seat)?.raised).toBe(false);
+  await f.command('reviewDeclaration', { id: 'pause-generation', actor: 4, day: 1, allow: false });
+  await f.pump(4);
+  const resumed = await current();
+  expect(resumed).toMatchObject({ id: before.id, cursor: before.cursor, deadline: before.deadline });
+  expect(resumed.ballots.find(row => row.seat === seat)?.raised).toBe(true);
+  expect(seen).toHaveLength(pendingCall + 1);
+  expect(seen.at(-1)!.chat?.some(row => row.body === testimony)).toBe(true);
+  await publicChat(f, 5, butler ? '我撤回调查员身份，我是圣徒。' : withdrawal); await f.pump(4);
+  expect(seen).toHaveLength(pendingCall + (butler ? 1 : 2));
+  expect((await current()).ballots.find(row => row.seat === seat)?.raised).toBe(butler);
+});
+
+it('resumes a held current ballot after the old displayed deadline passes', async () => {
+  let calls = 0, initialSignal: PlayerCallOptions['signal'];
+  const f = await fixture({ ...silent, decide(context, question, options) {
+    if (question.kind === 'vote' && context.seat === 3 && ++calls === 1) {
+      initialSignal = options?.signal;
+      return new Promise(() => {});
+    }
+    return silent.decide(context, question);
+  } });
+  await prepareVote(f); await f.command('startVote'); await f.pump(4);
+  const current = async () => (await f.application.snapshot(f.humans[2]!, f.roomId)).game!.voting!;
+  const voting = await current();
+  const cursor = voting.order.indexOf(3);
+  for (let step = voting.cursor; step < cursor; step++) await f.send(f.host, 'vote.advance', { roomId: f.roomId, voteId: voting.id });
+  const before = await current();
+  await f.send(f.humans[3]!, 'game.command', { roomId: f.roomId, command: { type: 'publicClaim',
+    claim: { type: 'slayer', target: 5, intentId: 'pause-current-seat' } } });
+  expect((await current()).writePaused).toBe(true);
+  f.advance(5001);
+  expect(await current()).toMatchObject({ writePaused: true, id: before.id, cursor, deadline: before.deadline });
+  await f.pump(3);
+  expect(initialSignal?.aborted).toBe(true);
+  expect(calls).toBe(1);
+  await f.command('reviewDeclaration', { id: 'pause-current-seat', actor: 4, day: 1, allow: false });
+  await f.pump(4);
+  expect(await current()).toMatchObject({ id: before.id, cursor, deadline: before.deadline + 5001 });
+  expect((await current()).ballots.find(row => row.seat === 3)?.raised).toBe(true);
+  expect(calls).toBe(2);
+});
+
 it.each(['initial', 'initial budget expiry', 'initial with new evidence', 'initial with concurrent evidence', 'eligibility', 'eligibility with new evidence', 'chat review'] as const)('handles declaration rejection during %s ballot dispatch', async attempt => {
   const eligibility = attempt.startsWith('eligibility'), initial = attempt.startsWith('initial');
   const concurrentEvidence = attempt === 'initial with concurrent evidence';
@@ -677,6 +772,11 @@ it.each(['directly', 'after a declaration pause', 'during new firsthand testimon
     await publicChat(f, 1, witness);
     expect(unlockSignal?.aborted).toBe(true);
     finishUnlock!(); await f.pump(4);
+    await f.send(f.humans[3]!, 'game.command', { roomId: f.roomId, command: { type: 'publicClaim',
+      claim: { type: 'slayer', target: 5, intentId: 'pause-after-stale' } } });
+    await f.pump(3);
+    await f.command('reviewDeclaration', { id: 'pause-after-stale', actor: 4, day: 1, allow: false });
+    await f.pump(4);
   }
   if (timing === 'after a declaration pause') {
     const declaration = f.send(f.humans[1]!, 'game.command', { roomId: f.roomId, command: { type: 'publicClaim',

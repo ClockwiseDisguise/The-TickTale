@@ -928,8 +928,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const own = seat === null ? undefined : baseline?.players.find(player => player.seat === seat);
       const policy = seat === null ? undefined : butlerVote(seat);
       const voteIndex = seat === null ? -1 : (voting?.order.indexOf(seat) ?? -1);
-      const writePaused = declarationInProgress && lifecycle === 'running' && voting && voteIndex >= voting.cursor
-        && (voteIndex > voting.cursor || now() < voting.deadline);
+      const writePaused = declarationInProgress && lifecycle === 'running' && voting && voteIndex >= voting.cursor;
       return {
         ...(display ? { grimoire: display } : {}),
         ...(grimoire.completed(viewer, actorId) ? { grimoireCompleted: true as const } : {}),
