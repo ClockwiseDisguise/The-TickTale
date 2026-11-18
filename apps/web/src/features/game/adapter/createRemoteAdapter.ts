@@ -337,7 +337,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     disposed = true;
     journal.dispose();
     clearGrimoire();
-    snapshot = { ...snapshot, grimoire: undefined, grimoireCompleted: undefined, journal: [], nightInformation: [] };
+    snapshot = { ...snapshot, grimoire: undefined, grimoireCompleted: undefined, journal: [], journalStatus: { loading: false }, nightInformation: [] };
     connection?.dispose();
     chatListeners.clear();
     listeners.clear();

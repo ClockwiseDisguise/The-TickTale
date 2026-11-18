@@ -1,0 +1,59 @@
+import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core';
+
+function informationSeats(message: GameInformation): number[] {
+  switch (message.type) {
+    case 'twoPlayersOneRole': case 'demonAmongTwo': return message.players.map(player => player.seat);
+    case 'playerRole': case 'executedRole': return [message.player.seat];
+    case 'evilRecognition': return [message.demon.seat, ...message.minions.map(player => player.seat)];
+    default: return [];
+  }
+}
+
+function eventSeats(event: JournalEvent): number[] {
+  switch (event.type) {
+    case 'public.claim': {
+      const claim = event.claim;
+      const targets = 'target' in claim ? [claim.target]
+        : claim.type === 'roleGuess' ? claim.guesses.map(guess => guess.target.seat) : [];
+      return [event.seat, ...targets];
+    }
+    case 'declaration.resolved': return [event.actor, event.target];
+    case 'nomination.made': case 'vote.settled': return [event.nominator, event.nominee];
+    case 'vote.cast': return [event.nominee, ...event.casts.map(cast => cast.voter)];
+    case 'information.received': return [event.recipientSeat, ...informationSeats(event.actualMessage)];
+    case 'grimoire.display': return [event.recipientSeat];
+    case 'choice.made': return [event.chooserSeat, ...('seats' in event.selection ? event.selection.seats : [])];
+    case 'choice.passed': return [event.chooserSeat];
+    case 'action.resolved': return [
+      ...(event.targetSeat === undefined ? [] : [event.targetSeat]),
+      ...(event.consideredSeats ?? []),
+      ...(event.referenceMessage ? informationSeats(event.referenceMessage) : []),
+    ];
+    case 'death.resolved': return [
+      event.seat,
+      ...(event.sourceSeat === null ? [] : [event.sourceSeat]),
+      ...(event.preventedBy ?? []).map(player => player.seat),
+      ...(event.bypassedPreventions ?? []).map(player => player.seat),
+    ];
+    case 'execution.resolved': case 'life.changed': case 'life.announced': case 'status.changed': case 'identity.changed': return [event.seat];
+    case 'effect.changed': return [event.sourceSeat, event.targetSeat];
+    case 'privateState.changed': return [event.ownerSeat, event.targetSeat];
+    case 'registration.resolved': return [event.seat, ...(event.askerSeat === null ? [] : [event.askerSeat])];
+    case 'ruling.made': {
+      const answer = event.answer;
+      const targets = Array.isArray(answer) ? answer.filter((value): value is number => typeof value === 'number')
+        : answer && typeof answer === 'object' && 'type' in answer ? informationSeats(answer) : [];
+      return [...(event.targetSeat === undefined ? [] : [event.targetSeat]), ...targets];
+    }
+    case 'setup.applied': case 'rule.applied': return event.targetSeat === undefined ? [] : [event.targetSeat];
+    case 'game.started': case 'game.ended': case 'phase.changed': case 'action.started': return [];
+  }
+}
+
+/** Use recorded seat references, retaining every fact in a combined action summary. */
+export function journalSeats(entries: readonly JournalEntry[]): number[] {
+  return [...new Set(entries.flatMap(entry => [
+    ...(entry.actorSeat === undefined ? [] : [entry.actorSeat]),
+    ...eventSeats(entry.event),
+  ]))].sort((a, b) => a - b);
+}

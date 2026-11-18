@@ -84,6 +84,7 @@ export function projectSnapshot({
     return { id: String(number), number, playerId: member?.accountId, name: member?.displayName, avatar: member?.avatar, online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
       deadVoteUsed: player?.alive === false && player.deadVoteAvailable === false,
       ...(game?.lifecycle === 'ended' && player?.role ? { revealedRole: uiRole(player.role), revealedFaction: player.alignment } : {}),
+      ...(game?.lifecycle === 'ended' && player?.role === 'drunk' ? { perceivedReveal: uiRole(historicalDisplayRole(number)) || undefined } : {}),
     };
   });
   const phase = !game ? 'setup' : game.lifecycle === 'ended' ? 'finished' : game.operation === 'enterNight' ? 'night' : game.lifecycle === 'ready' || game.lifecycle === 'starting' ? 'setup' : game.phase;
@@ -150,7 +151,7 @@ export function projectSnapshot({
     ...(viewer === 'player' && game?.self?.role ? { myRole: { remaining: game.self.remaining, roleId: uiRole(game.self.role), faction: game.self.alignment ?? 'good' } } : {}),
     myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === String(selfSeat)) ?? history.findLast(action => action.actorId === String(selfSeat) && action.round === round) : undefined,
     actionHistory: viewer === 'player' ? history : undefined,
-    nightInformation: information, journal: journal.entries, nomination,
+    nightInformation: information, journal: journal.entries, journalStatus: { loading: journal.loading ?? false, error: journal.error }, nomination,
     ...(viewer === 'player' && game?.butlerVote ? { butlerVote: { master: game.butlerVote.master === null ? null : String(game.butlerVote.master), unlocked: game.butlerVote.unlocked } } : {}),
     voteResults: game?.nominations.map(item => ({ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes })) ?? [],
     nominated: game?.nominations.map(item => String(item.nominee)) ?? [], nominators: game?.nominations.map(item => String(item.nominator)) ?? [],

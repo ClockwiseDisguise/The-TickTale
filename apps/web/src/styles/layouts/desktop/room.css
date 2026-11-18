@@ -1,4 +1,25 @@
 /* Desktop room layout. Loaded only by layouts/index.css. */
+.settlement-review { display:flex; flex-direction:column; gap:20px; }
+.settlement-review .settlement-heading { flex-direction:row; gap:14px; padding:4px 0 0; text-align:left; }
+.settlement-review .settlement-heading>svg { flex-shrink:0; }
+.settlement-review .settlement-heading h2 { font-size:1.5rem; }
+.settlement-review .settlement-heading p { margin-top:5px; }
+.settlement-context { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px 16px; font-size:.875rem; }
+.settlement-history__heading h3 { font-size:1.125rem; }
+.settlement-history__heading p { font-size:.875rem; margin:6px 0 0; }
+.settlement-player { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding-top:20px; }
+.settlement-player__identity { flex:1; min-width:130px; }
+.settlement-player h3 { font-size:1.125rem; }
+.settlement-player p { margin:4px 0 0; font-size:.875rem; }
+.settlement-player>.text-button { margin-left:auto; min-height:44px; font-size:.875rem; }
+.settlement-toolbar { display:flex; align-items:center; gap:12px; margin:18px 0 12px; font-size:.875rem; }
+.settlement-toolbar>label { flex-shrink:0; white-space:nowrap; }
+.settlement-toolbar select { padding:9px 12px; min-height:44px; min-width:160px; }
+.settlement-related { padding:8px 12px; margin:0 0 12px; border-radius:6px; font-size:.875rem; }
+.settlement-footer { padding-top:16px; }
+.settlement-review .journal-row-content { padding:8px 12px; border-radius:6px; }
+.settlement-review .journal-row { gap:4px; padding-bottom:10px; }
+.journal-locate { min-height:44px; padding:8px 0; font-size:.8125rem; }
 .room-entry-page { padding-top: 27px; padding-bottom: 50px; }
 .room-entry-layout { max-width: 980px; margin: 70px auto 50px; display: grid; grid-template-columns: 1fr 1fr; gap: 85px; align-items: start; }
 .room-entry-copy h1 { font-size: 2rem; line-height: 1.6; margin: 15px 0 19px; }
@@ -172,6 +193,7 @@
 .game-workspace { padding-bottom: 12px; }
 html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .game-app { display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; }
+.solo-game-app .game-sky { position: absolute; }
 .game-app .app-header { flex-shrink: 0; }
 .game-workspace { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; margin: 0 auto; }
 .room-heading { flex-shrink: 0; }

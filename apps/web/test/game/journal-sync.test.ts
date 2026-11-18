@@ -32,6 +32,27 @@ function pending() {
 beforeEach(() => { sessionStorage.clear(); transport.request.mockReset(); });
 afterEach(() => { adapters.splice(0).forEach(adapter => adapter.dispose?.()); vi.useRealTimers(); });
 
+it('reloads the revealed epoch with progress and reconstructs Drunk perception from the recorded identity receipt', async () => {
+  const requests = pending();
+  const adapter = start();
+  transport.receive(state());
+  requests[0]!.resolve({ entries: [entry(1)], epoch: 'game:seat1', head: 1, hasMore: false });
+  await vi.waitFor(() => expect(adapter.getSnapshot().journal).toHaveLength(1));
+  const ended = state('game:revealed', 2);
+  ended.game = { ...ended.game!, lifecycle: 'ended', players: [{ seat: 1, alive: true, role: 'drunk', alignment: 'good' }], verdict: { winner: 'good', reason: 'all-demons-dead' } };
+  transport.receive(ended);
+  expect(adapter.getSnapshot().journal).toEqual([]);
+  expect(adapter.getSnapshot().journalStatus?.loading).toBe(true);
+  expect(requests[1]).toMatchObject({ afterOffset: 0, epoch: 'game:revealed' });
+  requests[1]!.resolve({ entries: [journalEntry(4, { type: 'information.received', recipientSeat: 1, channel: 'setup', displayRole: 'empath', actualMessage: { type: 'identity', role: 'empath', alignment: 'good' } })], epoch: 'game:revealed', head: 2, hasMore: true });
+  await vi.waitFor(() => expect(requests).toHaveLength(3));
+  expect(adapter.getSnapshot().seats[0]).toMatchObject({ revealedRole: 'Drunk', perceivedReveal: 'Empath' });
+  expect(adapter.getSnapshot().journalStatus?.loading).toBe(true);
+  requests[2]!.resolve({ entries: [journalEntry(9, { type: 'game.ended', winner: 'good', reason: 'all-demons-dead' })], epoch: 'game:revealed', head: 2, hasMore: false });
+  await vi.waitFor(() => expect(adapter.getSnapshot().journalStatus?.loading).toBe(false));
+  expect(adapter.getSnapshot().journal.map(entry => entry.seq)).toEqual([4, 9]);
+});
+
 it('uses the sole v5 request and preserves append-only delivery order rather than raw seq order', async () => {
   const requests = pending(); const adapter = start(); transport.receive(state('game:truth', 3));
   expect(requests.map(({ afterOffset, epoch }) => ({ afterOffset, epoch }))).toEqual([{ afterOffset: 0, epoch: 'game:truth' }]);
