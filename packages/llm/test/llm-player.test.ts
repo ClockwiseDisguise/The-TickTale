@@ -5,6 +5,70 @@ import { completion, context, credentials, model } from './player-fixtures.js';
 afterEach(() => vi.useRealTimers());
 const opportunity = { id: 's', kind: 'public', reason: '白天开场' } as const;
 
+it('retains the original accusation, the latest defense and their source anchors before filling a long vote history', async () => {
+  const message = (seq: number, senderId: string, body: string) => ({ gameId: 'game-one', day: 1, phase: 'day' as const, seq, senderId, body });
+  const first = '我是调查员，我查到4号是坏人。', last = '我退水，我是圣徒。';
+  const chat = [message(1, 'p3', first), ...Array.from({ length: 160 }, (_, i) =>
+    message(i + 2, 'p1', '我在听，稍后再说。'.repeat(9))), message(162, 'p3', last)];
+  const known = { ...context(), chat, scriptRoles: [...context().scriptRoles!,
+    { id: 'investigator', name: '调查员', ability: '调查员的完整公开能力' }, { id: 'saint', name: '圣徒', ability: '圣徒的完整公开能力' },
+    { id: 'hidden', name: '其他角色', ability: '无关能力正文' }] };
+  const fake = model({ kind: 'vote', raised: false, useDeadVote: false });
+  await createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch }).decide(known, {
+    id: 'v', kind: 'vote', prompt: '投票', nominee: 3, nominator: 1, isDead: false, deadVoteAvailable: false, canRaise: true });
+  const projected = JSON.parse(fake.calls[0]!.messages[1]!.content).context;
+  expect(projected.historyTruncated).toBe(true);
+  expect(projected.chat.at(-1).id).toBe('chat:["game-one","public",162]');
+  expect(JSON.stringify(projected).length).toBeLessThanOrEqual(16_000);
+  const claims = projected.viewpoint?.evidence as { id: string; sourceIds: string[]; text: string }[] | undefined;
+  for (const body of [first, last]) {
+    const item = claims?.find(row => row.text.includes(body));
+    expect(item?.sourceIds).toEqual([expect.any(String)]);
+    expect(item!.id).toBe(item!.sourceIds[0]);
+  }
+  expect(projected.scriptRoles.map((row: { id: string }) => row.id)).toEqual(['empath', 'investigator', 'saint', 'hidden']);
+  expect(JSON.stringify(projected.scriptRoles)).toMatch(/调查员的完整公开能力.*圣徒的完整公开能力/);
+  expect(JSON.stringify(projected.scriptRoles)).not.toContain('无关能力正文');
+  expect(projected.viewpoint.evidence.find((item: { text: string }) => item.text.includes(first)).interpretation).toBe('unverified-player-claim');
+});
+
+it('loads the current task role, a public cover card and the perceived role without using private truth as a search term', async () => {
+  const input = { ...context(), self: { role: 'empath', alignment: 'evil' as const },
+    scriptRoles: [...context().scriptRoles!, { id: 'chef', name: '厨师', ability: '镇民。厨师能力' },
+      { id: 'saint', name: '圣徒', ability: '外来者。圣徒能力' }, { id: 'spy', name: '间谍', ability: '爪牙。间谍能力' }],
+    information: [{ id: 'authorized', playerId: 'p2', phase: 'night' as const, day: 0, text: '间谍' }],
+    viewpoint: { evidence: [{ id: 'stranger', kind: 'claim' as const, sourceIds: ['stranger'], text: '他座私聊' }], position: '他座私聊' } };
+  const fake = model({ kind: 'silent' }, { kind: 'chooseRole', roleId: 'saint' });
+  const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch });
+  await player.speak(input, { ...opportunity, reason: '准备发言', kind: 'public' });
+  await player.decide(input, { id: 'choose', kind: 'chooseRole', prompt: '选角色', candidates: ['saint'] });
+  const [speech, decision] = fake.calls.map(call => JSON.parse(call.messages[1]!.content).context);
+  expect(speech.scriptRoles.filter((row: { ability?: string }) => row.ability).length).toBeGreaterThanOrEqual(2);
+  expect(JSON.stringify(decision.scriptRoles)).toContain('圣徒能力');
+  expect(JSON.stringify(speech.scriptRoles)).not.toContain('间谍能力');
+  expect(JSON.stringify(decision)).not.toContain('他座私聊');
+});
+
+it('repairs a newly invented claim for an unprovided role card while allowing discussion of a public role name', async () => {
+  const input = { ...context(), scriptRoles: [...context().scriptRoles!,
+    { id: 'chef', name: '厨师', ability: '镇民。完整说明' }, { id: 'saint', name: '圣徒', ability: '外来者。完整说明' }] };
+  const fake = model({ kind: 'public', body: '我是圣徒。' }, { kind: 'public', body: '有人提到圣徒吗？' });
+  const result = await createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch }).speak(input, opportunity);
+  expect(result.intent).toEqual({ kind: 'public', body: '有人提到圣徒吗？' });
+});
+
+it('clips long delivered materials with their journal IDs and fails if the task itself exhausts the budget', async () => {
+  const input = { ...context(), information: [{ id: 'journal-88', playerId: 'p2', day: 0, phase: 'night' as const,
+    text: '正式收到的长材料'.repeat(1000) }] };
+  const fake = model({ kind: 'silent' });
+  const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch, contextMaxChars: 2400 });
+  await player.speak(input, opportunity);
+  const projected = JSON.parse(fake.calls[0]!.messages[1]!.content).context;
+  expect(projected.historyTruncated).toBe(true);
+  expect(projected.information[0]).toMatchObject({ id: 'journal-88', text: expect.stringMatching(/正式收到.*…$/u) });
+  await expect(player.speak(input, { ...opportunity, reason: '必须保留'.repeat(600) })).rejects.toMatchObject({ reason: 'invalid-request', requests: 0 });
+});
+
 describe('LLM player provider', () => {
   it('falls back after one failed repair and reports sanitized counters', async () => {
     const fake = model({ kind: 'public', body: '错误\n格式' }, { kind: 'nominate', targetSeat: 3 }, { kind: 'silent' });

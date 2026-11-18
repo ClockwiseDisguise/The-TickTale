@@ -6,6 +6,8 @@ export interface PlayerFact {
   readonly day: number;
   readonly phase: PlayerPhase;
   readonly text: string;
+  /** Only for a delivered formal player declaration. */
+  readonly claimantSeat?: number;
 }
 export interface PlayerObservation extends PlayerFact { readonly playerId: string }
 export interface PlayerChatMessage {
@@ -17,6 +19,20 @@ export interface PlayerChatMessage {
   /** Omit for public chat. Private chat must include the current player. */
   readonly recipientId?: string;
   readonly body: string;
+}
+
+export interface EvidenceItem {
+  readonly id: string;
+  readonly kind: 'reading' | 'public-event' | 'claim' | 'action';
+  /** Original source IDs. An unresolved attributed quotation has no verified original. */
+  readonly sourceIds: readonly string[];
+  readonly text: string;
+  readonly speakerId?: string;
+  readonly interpretation?: 'unverified-player-claim';
+}
+export interface SeatViewpoint {
+  readonly evidence: readonly EvidenceItem[];
+  readonly position?: string;
 }
 
 /** The host supplies already-authorized observations, including perceived identity. */
@@ -35,6 +51,8 @@ export interface PlayerContext {
   /** Only committed actions, never unsent drafts. */
   readonly actions?: readonly PlayerObservation[];
   readonly chat?: readonly PlayerChatMessage[];
+  /** Derived from delivered history. The provider independently reconstructs it from authorized rows. */
+  readonly viewpoint?: SeatViewpoint;
 }
 
 interface OpportunityBase { readonly id: string; readonly reason: string }
@@ -69,6 +87,8 @@ export type PlayerDecisionIntent =
   | { readonly kind: 'ability'; readonly optionId: string }
   | { readonly kind: 'confirm' }
   | { readonly kind: 'skip' };
+
+export type PlayerTask = PlayerQuestion | PlayerSpeechOpportunity;
 
 export interface PlayerResult<T> {
   readonly gameId: string;

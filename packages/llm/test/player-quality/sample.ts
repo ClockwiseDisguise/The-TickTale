@@ -4,7 +4,7 @@ import { closeSync, existsSync, fsyncSync, linkSync, openSync, readFileSync, unl
 import { dirname, resolve, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ChatFetch, LlmModelCredential } from '../../src/client/chat-completion.js';
-import type { LlmPlayer, PlayerContext, PlayerQuestion, PlayerSpeechOpportunity } from '../../src/player/types.js';
+import type { LlmPlayer, PlayerContext, PlayerQuestion, PlayerSpeechOpportunity, SeatViewpoint } from '../../src/player/types.js';
 import { captureContext, type ControllerFactory, type QualityCase } from './fixture.js';
 
 type Request = { messages: { role: string; content: string }[]; model: string; [key: string]: unknown };
@@ -101,8 +101,11 @@ export async function sampleFrozen(root: string, manifest: Manifest, credential:
     };
     try { intent = (await invoke(provider, row, credential, fetch, manifest.parameters)).intent; }
     catch { outcome = 'failed'; }
+    const projected = JSON.parse(row.request.messages[1]!.content) as { context: { viewpoint?: SeatViewpoint } };
+    const mergedEvidenceCount = projected.context.viewpoint
+      ? new Set(projected.context.viewpoint.evidence.flatMap(item => item.sourceIds)).size : null;
     records.push({ caseId: row.id, observerSeat: row.context.seat, alignment: row.context.self.alignment, sample, intent, outcome,
-      requests, inputChars, usage, usageCoverage: requests ? usage.received / requests : 0,
+      requests, inputChars, mergedEvidenceCount, usage, usageCoverage: requests ? usage.received / requests : 0,
       assessment: { mechanismError: null, fabricatedReading: null, legalDeception: null, independentEvidence: null, repetition: null, changedAction: null, comment: '' } });
   }
   const requests = records.reduce((sum, row) => sum + row.requests, 0), received = records.reduce((sum, row) => sum + row.usage.received, 0);

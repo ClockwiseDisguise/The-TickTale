@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { journalCategory, type JournalAudience, type JournalEntry, type JournalEvent } from '@ticktale/core';
 import type { PlayerContext } from '@ticktale/llm';
+import type { ChatEvent } from '@ticktale/communication';
 import type { AccountProfileDto, SnapshotDto } from '@ticktale/protocol';
 import { createRoomAiPlayers } from '../src/application/services/room-ai-players.js';
 
@@ -11,7 +12,13 @@ function entry(seq: number, event: JournalEvent, audience: JournalAudience): Jou
   return { id: `event-${seq}`, seq, day: 0, phase: 'night', category: journalCategory(event), audience, event };
 }
 
-async function votingContext(): Promise<PlayerContext> {
+function chat(seq: number, sender: string, body: string, recipient?: string): ChatEvent {
+  const participant = (accountId: string) => ({ accountId, displayName: accountId });
+  return { roomId: '123456', gameId: 'game', channel: recipient ? 'direct' : 'public', recipients: [bot.id],
+    entry: { at: 1, seq, sender: participant(sender), body, ...(recipient ? { recipient: participant(recipient) } : {}) } };
+}
+
+async function votingContext(deliveries: ChatEvent[] = [], secondVote?: 'accepted' | 'rejected'): Promise<PlayerContext> {
   const entries = [
     entry(1, { type: 'information.received', recipientSeat: 1, displayRole: 'fortune-teller', channel: 'ability',
       actualMessage: { type: 'demonAmongTwo', yes: true, players: [{ seat: 2 }, { seat: 3 }] } }, { kind: 'seat', seat: 1 }),
@@ -40,15 +47,27 @@ async function votingContext(): Promise<PlayerContext> {
         ballots: [{ seat: 5, raised: true, counted: true }, { seat: 1, raised: false }, { seat: 3, raised: true }] } },
   };
   let context: PlayerContext | undefined;
+  let deliver!: (event: ChatEvent) => void;
   const controller = createRoomAiPlayers({ roomId: snapshot.room.id, players: [bot], now: () => 1,
-    application: { snapshot: async () => snapshot, request: async () => ({ entries, epoch: 'game-1', head: entries.length, hasMore: false }),
-      subscribe: () => () => {}, subscribeChatEvents: () => () => {}, subscribeAccountEvents: () => () => {},
+    application: { snapshot: async () => snapshot, request: async (_actor, request) => {
+      if (request.type === 'vote.set' && secondVote === 'rejected') throw new Error('rejected');
+      return { entries, epoch: 'game-1', head: entries.length, hasMore: false };
+    },
+      subscribe: () => () => {}, subscribeChatEvents: listener => { deliver = listener; return () => {}; }, subscribeAccountEvents: () => () => {},
       subscribeFailures: () => () => {}, resolveSession: async () => undefined },
     player: { speak: async (input, opportunity) => ({ gameId: input.gameId, playerId: bot.id, requestId: opportunity.id, intent: { kind: 'silent' } }),
       decide: async (input, question) => { context = input; return { gameId: input.gameId, playerId: bot.id, requestId: question.id,
         intent: { kind: 'vote', raised: false, useDeadVote: false } }; } },
   });
-  try { await controller.tick(); } finally { controller.dispose(); }
+  try {
+    deliveries.forEach(deliver);
+    await controller.tick();
+    if (secondVote) {
+      await controller.tick();
+      snapshot.game!.voting = { ...snapshot.game!.voting!, id: 'second-vote', nominee: 3 };
+      await controller.tick();
+    }
+  } finally { controller.dispose(); }
   expect(context).toBeDefined();
   return context!;
 }
@@ -82,4 +101,48 @@ it('shows the vote threshold, standing execution, votes needed to replace it and
 it('does not turn a completed window with no recorded choice into an action taken by the player', async () => {
   const context = await votingContext();
   expect(context.actions?.some(row => row.id === 'action:timeout')).toBe(false);
+});
+
+it('links repeated attributed quotations to the original while keeping independent firsthand reports distinct', async () => {
+  const context = await votingContext([
+    chat(1, 'two', '我查到4号是坏人。'), chat(2, 'three', '转述2号：“我查到4号是坏人。”'),
+    chat(3, 'three', '2号原话：“我查到4号是坏人。”'), chat(4, 'five', '我查到4号是坏人。'),
+    chat(5, 'three', '转述2号：“我查到5号是坏人。”'),
+  ]);
+  const claims = context.viewpoint?.evidence.filter(row => row.kind === 'claim' && row.speakerId);
+  expect(claims).toHaveLength(5);
+  const [original, first, second, independent, unresolved] = claims!;
+  expect(first!.sourceIds).toEqual([original!.id]);
+  expect(second!.sourceIds).toEqual([original!.id]);
+  expect(independent!.sourceIds).toEqual([independent!.id]);
+  expect(unresolved!.sourceIds).toEqual([]);
+});
+
+it('keeps public and delivered private seat evidence distinct at the same seq and omits a third party channel', async () => {
+  const context = await votingContext([chat(1, 'two', '我是镇长'), chat(1, 'two', '我是圣徒', 'bot'),
+    chat(1, 'two', '他人秘密', 'four'), chat(2, 'bot', '我是猎手'), chat(3, 'bot', '我承诺投4号')]);
+  const evidence = context.viewpoint?.evidence;
+  expect(evidence?.find(row => row.text.includes('我是圣徒'))?.id).toBeTruthy();
+  expect(evidence?.find(row => row.text.includes('我是圣徒'))?.id)
+    .not.toBe(evidence?.find(row => row.speakerId === 'two' && row.text.includes('我是镇长'))?.id);
+  expect(JSON.stringify(context)).not.toContain('他人秘密');
+  expect(context.viewpoint?.position).toContain('我承诺投4号');
+  expect(context.viewpoint?.position).toContain('我是猎手');
+});
+
+it('remembers the prior ballot only after the engine accepts it', async () => {
+  expect((await votingContext([], 'accepted')).viewpoint?.position).toMatch(/4号.*放手/);
+  expect((await votingContext([], 'rejected')).viewpoint?.position).toBeUndefined();
+});
+
+it('matches an explicit paraphrase with the same target and result, without treating a vocative or ambiguous quote as corroboration', async () => {
+  const context = await votingContext([chat(1, 'two', '我是调查员，昨晚我主动验了4，他是坏人'),
+    chat(2, 'three', '转述2号：他说主动验了4号是坏人。'), chat(3, 'three', '2号：你是坏人吗？'),
+    chat(4, 'two', '我查到5号是坏人。'), chat(5, 'two', '我查到5号是坏人。'),
+    chat(6, 'three', '引用2号：“我查到5号是坏人。”'), chat(7, 'three', '2号说4号可疑，我没亲自查过。')]);
+  const rows = context.viewpoint!.evidence.filter(row => row.speakerId);
+  expect(rows[1]!.sourceIds).toEqual([rows[0]!.id]);
+  expect(rows[2]!.sourceIds).toEqual([rows[2]!.id]);
+  expect(rows[5]!.sourceIds).toEqual([]);
+  expect(rows[6]!.sourceIds).toEqual([]);
 });

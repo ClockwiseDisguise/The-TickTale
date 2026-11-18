@@ -5,7 +5,7 @@ import { parseSpeech, prepareSpeech, speechContract } from './chat.js';
 import { decisionContract, parseDecision, prepareQuestion } from './decision.js';
 import { buildPlayerPrompt, buildPlayerRepairPrompt, type PlayerAnswerContract } from './prompts.js';
 import { keys, object } from './validation.js';
-import type { LlmPlayer, PlayerCallOptions, PlayerContext, PlayerResult } from './types.js';
+import type { LlmPlayer, PlayerCallOptions, PlayerContext, PlayerResult, PlayerTask } from './types.js';
 
 export type LlmPlayerFailure = 'invalid-request' | 'cancelled' | 'timeout' | 'no-credentials' | 'unavailable' | 'failed';
 export interface LlmPlayerCallMetrics {
@@ -38,9 +38,9 @@ export class LlmPlayerError extends Error {
 }
 
 interface Prepared<T> {
-  readonly task: { readonly id: string };
+  readonly task: PlayerTask;
   readonly contract: PlayerAnswerContract;
-  readonly parse: (answer: unknown) => T;
+  readonly parse: (answer: unknown, context: ReturnType<typeof projectPlayerContext>) => T;
   readonly fixed?: T;
 }
 interface Controller { readonly signal: AbortSignalLike; abort(): void }
@@ -65,7 +65,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
   }
 
   async function invoke<T>(callType: 'speak' | 'decide', requestTask: RequestTask, input: PlayerContext, call: PlayerCallOptions,
-    prepare: (context: PlayerContext) => Prepared<T>): Promise<PlayerResult<T>> {
+    prepare: () => Prepared<T>): Promise<PlayerResult<T>> {
     const started = now();
     let attempts = 0, requests = 0, inputChars = 0;
     let outcome: LlmPlayerCallMetrics['outcome'] = 'success';
@@ -78,8 +78,9 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       if (now() >= deadline) throw error('timeout');
       let context: ReturnType<typeof projectPlayerContext>, prepared: Prepared<T>;
       try {
-        context = projectPlayerContext(input, contextMaxChars);
-        prepared = prepare(context);
+        const validated = prepare();
+        context = projectPlayerContext(input, contextMaxChars, validated.task);
+        prepared = validated;
       } catch { throw error('invalid-request'); }
       const active = (signal?: AbortSignalLike) => {
         if (call.signal?.aborted) throw error('cancelled');
@@ -130,7 +131,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
                   const envelope = object(JSON.parse(raw.trim().replace(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/i, '$1')));
                   keys(envelope, ['answer']);
                   if (!Object.hasOwn(envelope, 'answer')) throw new Error('缺少 answer');
-                  const intent = prepared.parse(envelope.answer);
+                  const intent = prepared.parse(envelope.answer, context);
                   active(controller.signal);
                   return result(intent);
                 } catch (failure) {
@@ -161,9 +162,9 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
   }
 
   return {
-    speak: (context, opportunity, call = {}) => invoke('speak', opportunity.kind === 'reply' ? 'human-private-chat' : opportunity.kind === 'direct' ? 'ai-private-chat' : 'public-chat', context, call, projected => {
-      const task = prepareSpeech(projected, opportunity);
-      return { task, contract: speechContract(task), parse: answer => parseSpeech(answer, task) };
+    speak: (context, opportunity, call = {}) => invoke('speak', opportunity.kind === 'reply' ? 'human-private-chat' : opportunity.kind === 'direct' ? 'ai-private-chat' : 'public-chat', context, call, () => {
+      const task = prepareSpeech(context, opportunity);
+      return { task, contract: speechContract(task), parse: (answer, projected) => parseSpeech(answer, task, projected.scriptRoles) };
     }),
     decide: (context, question, call = {}) => invoke('decide', question.kind === 'nominate' ? 'nomination' : question.kind === 'vote' ? 'vote' : 'ability', context, call, () => {
       const task = prepareQuestion(question);

@@ -1,7 +1,7 @@
 import type { PlayerContext, PlayerSpeechIntent, PlayerSpeechOpportunity } from './types.js';
 import { keys, member, object, text, unique } from './validation.js';
 
-export function prepareSpeech(context: PlayerContext, opportunity: PlayerSpeechOpportunity) {
+export function prepareSpeech(context: Pick<PlayerContext, 'players' | 'playerId'>, opportunity: PlayerSpeechOpportunity) {
   const base = { id: text(opportunity.id, 200), reason: text(opportunity.reason) };
   const peers = context.players.map(player => player.id).filter(id => id !== context.playerId);
   switch (opportunity.kind) {
@@ -16,7 +16,8 @@ export function prepareSpeech(context: PlayerContext, opportunity: PlayerSpeechO
   }
 }
 
-export function parseSpeech(answer: unknown, opportunity: PlayerSpeechOpportunity): PlayerSpeechIntent {
+export function parseSpeech(answer: unknown, opportunity: PlayerSpeechOpportunity,
+  roles: readonly { name: string; ability?: string }[] = []): PlayerSpeechIntent {
   const row = object(answer);
   if (row.kind === 'silent') { keys(row, ['kind']); return { kind: 'silent' }; }
   const body = speechText(row.body);
@@ -29,6 +30,12 @@ export function parseSpeech(answer: unknown, opportunity: PlayerSpeechOpportunit
     throw new Error('整组发言不能超过 300 个码点');
   }
   const batch = { body, ...(followUps === undefined ? {} : { followUps }) };
+  // A catalogue name alone cannot support a new affirmative first-person role claim.
+  for (const bubble of [body, ...(followUps ?? [])]) {
+    for (const match of bubble.matchAll(/(?:^|[。！!，,；;]\s*)我(?:是|跳)([^，,。！？!?；;\s]+)(?=$|[，,。！!；;])/gu)) {
+      if (roles.some(role => role.name === match[1] && role.ability === undefined)) throw new Error('自称角色需要本次提供的公开能力卡');
+    }
+  }
   if (opportunity.kind === 'public' && row.kind === 'public') {
     keys(row, ['kind', 'body', 'followUps']); return { kind: 'public', ...batch };
   }

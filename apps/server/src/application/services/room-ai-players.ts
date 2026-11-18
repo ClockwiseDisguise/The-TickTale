@@ -5,6 +5,7 @@ import type { JournalEntry } from '@ticktale/core';
 import { createPlayerSpeechScheduler, type LlmPlayer, type PlayerChatMessage, type PlayerContext, type PlayerDecisionIntent, type PlayerObservation, type PlayerQuestion, type PlayerResult, type PlayerSpeechOpportunity, type PlayerSpeechScheduler, type PlayerSpeechState, type PlayerSpeechTiming, type PlayerSpeechTrigger } from '@ticktale/llm';
 import { PROTOCOL_VERSION, clientRequestSchema, journalPageSchema, type AccountProfileDto, type ClientRequest, type GameDto, type SnapshotDto } from '@ticktale/protocol';
 import { committedAction, knownSeatResources, playerScriptRoles, publicDaySummary } from './room-ai-player-reference.js';
+import { buildSeatViewpoint, playerChatId } from '@ticktale/llm';
 
 export interface RoomAiPlayersOptions {
   readonly application: Application;
@@ -42,6 +43,7 @@ interface Seat {
   entries: JournalEntry[];
   readonly chat: Map<string, PlayerChatMessage>;
   readonly grimoire: Map<string, PlayerObservation>;
+  readonly ballots: Map<string, PlayerObservation>;
   readonly completed: Set<string>;
   readonly spoken: Set<string>;
   readonly incoming: ChatEvent[];
@@ -68,7 +70,7 @@ const acknowledgement = /^(?:[嗯哦噢哈]+|好[的吧]?|行|收到了?|明白�
 export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Promise<void>; noteHumanTyping(): void; dispose(): void } {
   const now = options.now ?? Date.now;
   const random = options.random ?? Math.random;
-  const seats = new Map<string, Seat>(options.players.map(profile => [profile.id, { profile, revision: 0, offset: 0, entries: [], chat: new Map(), grimoire: new Map(), completed: new Set(), spoken: new Set(), incoming: [], lastPublicTurn: 0 }]));
+  const seats = new Map<string, Seat>(options.players.map(profile => [profile.id, { profile, revision: 0, offset: 0, entries: [], chat: new Map(), grimoire: new Map(), ballots: new Map(), completed: new Set(), spoken: new Set(), incoming: [], lastPublicTurn: 0 }]));
   let publicTurn: PublicTurn | undefined;
   interface DeliveryGroup {
     initialRevision: string;
@@ -145,7 +147,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     publicTurn = undefined; turnNumber = 0; ambientDay = undefined;
     for (const seat of seats.values()) {
       abort(seat); seat.epoch = undefined; seat.offset = 0; seat.entries = [];
-      seat.chat.clear(); seat.grimoire.clear(); seat.completed.clear(); seat.spoken.clear(); seat.incoming.length = 0;
+      seat.chat.clear(); seat.grimoire.clear(); seat.ballots.clear(); seat.completed.clear(); seat.spoken.clear(); seat.incoming.length = 0;
       seat.state = undefined; seat.fingerprint = undefined; seat.lastPublicTurn = 0;
     }
     // The scheduler retains the same opportunity when it discards a stale draft.
@@ -178,11 +180,11 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     const game = snapshot.game, self = game.self;
     const facts: NonNullable<PlayerContext['publicFacts']>[number][] = [];
     const information: PlayerObservation[] = [...seat.grimoire.values()];
-    const actions: PlayerObservation[] = [];
+    const actions: PlayerObservation[] = [...seat.ballots.values()];
     for (const entry of seat.entries) {
       if (entry.audience.kind === 'truth' || (entry.audience.kind === 'seat' && entry.audience.seat !== self.seat)) continue;
       const row = { id: entry.id, day: entry.day, phase: entry.phase, text: `${journalPhase(entry)}，${renderJournalEntry(entry)}` };
-      if (entry.audience.kind === 'public') facts.push(row);
+      if (entry.audience.kind === 'public') facts.push(entry.event.type === 'public.claim' ? { ...row, claimantSeat: entry.event.seat } : row);
       else {
         if (entry.event.type === 'choice.made' || entry.event.type === 'choice.passed') actions.push({ ...row, playerId: seat.profile.id });
         else information.push({ ...row, playerId: seat.profile.id });
@@ -206,7 +208,9 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
       publicFacts: facts, information, actions, chat: [...seat.chat.values()].filter(message => message.gameId === game.id) };
     const fingerprint = JSON.stringify(input);
     if (fingerprint !== seat.fingerprint) { seat.fingerprint = fingerprint; seat.revision++; }
-    seat.state = { context: input, revision: String(seat.revision) };
+    if (seat.state?.revision !== String(seat.revision)) {
+      seat.state = { context: { ...input, viewpoint: buildSeatViewpoint(input) }, revision: String(seat.revision) };
+    }
   }
   async function read(seat: Seat): Promise<SnapshotDto | undefined> {
     if (disposed) return;
@@ -245,10 +249,10 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
       const seat = seats.get(recipientId);
       if (!seat || !running(seat.snapshot) || seat.snapshot.game.id !== event.gameId) continue;
       if (event.channel === 'direct' && sender !== recipientId && recipient !== recipientId) continue;
-      const key = JSON.stringify([event.gameId, event.channel === 'public' ? 'public' : [sender, recipient].sort(), event.entry.seq]);
       const game = seat.snapshot.game;
-      seat.chat.set(key, { gameId: event.gameId, seq: event.entry.seq, day: game.dayNumber, phase: game.phase, senderId: sender,
-        ...(recipient ? { recipientId: recipient } : {}), body: event.entry.body });
+      const message = { gameId: event.gameId, seq: event.entry.seq, day: game.dayNumber, phase: game.phase, senderId: sender,
+        ...(recipient ? { recipientId: recipient } : {}), body: event.entry.body };
+      seat.chat.set(playerChatId(message), message);
       // Bot messages are remembered, but never recursively trigger another bot's reply.
       if (human) seat.incoming.push(event);
       context(seat);
@@ -383,7 +387,12 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
       if (intent.kind === 'choosePlayers') await send(seat, 'decision.answer', { decisionId: job.plan.question.id, answer: [...intent.seats] });
       else if (intent.kind === 'chooseRole') await send(seat, 'decision.answer', { decisionId: job.plan.question.id, answer: intent.roleId });
       else if (intent.kind === 'chooseAlignment') await send(seat, 'decision.answer', { decisionId: job.plan.question.id, answer: intent.alignment });
-      else if (intent.kind === 'vote') await send(seat, 'vote.set', { voteId: seat.snapshot!.game!.voting!.id, raised: intent.raised, useDeadVote: intent.useDeadVote });
+      else if (intent.kind === 'vote' && job.plan.question.kind === 'vote') {
+        const game = seat.snapshot!.game!, voteId = game.voting!.id;
+        await send(seat, 'vote.set', { voteId, raised: intent.raised, useDeadVote: intent.useDeadVote });
+        if (!disposed && gameId === game.id) seat.ballots.set(voteId, { id: `vote:${voteId}`, playerId: seat.profile.id,
+          day: game.dayNumber, phase: 'day', text: `第${game.dayNumber}天，对${job.plan.question.nominee}号的提名已提交${intent.raised ? '举手' : '放手'}。` });
+      }
       else if (intent.kind === 'nominate') await send(seat, 'game.command', { command: { type: 'nominate', nominee: intent.targetSeat } });
       else if (intent.kind === 'ability') {
         const type = intent.optionId.startsWith('moonchild-') ? 'moonchild' : 'slayer';

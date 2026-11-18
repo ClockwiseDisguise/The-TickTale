@@ -54,6 +54,7 @@ describe('player quality evidence', () => {
     });
     expect(report.records[0]!.intent).toEqual({ kind: 'silent' });
     expect(report.records[0]!.requests).toBe(2);
+    expect(report.records[0]!.mergedEvidenceCount).toBeGreaterThan(0);
     expect(report.records[0]!.usage).toEqual({ received: 1, input: 10, output: 2, total: 12 });
     expect(JSON.stringify(report)).not.toMatch(/do-not-write|unit.invalid/);
     await expect(sampleFrozen(root, { ...small, sourceRevision: 'stale' }, { model: 'synthetic', baseUrl: 'https://unit.invalid', apiKey: 'x' }, async () => { throw new Error('must not call'); })).rejects.toThrow(/source/);
