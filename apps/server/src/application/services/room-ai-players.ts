@@ -38,6 +38,7 @@ interface VoteAttempt {
   readonly evidenceIds: ReadonlySet<string>;
   readonly evidence: readonly VoteEvidence[];
   readonly review: boolean;
+  readonly focusEvidenceIds: readonly string[];
 }
 interface VoteState {
   readonly id: string;
@@ -64,6 +65,7 @@ interface Seat {
   epoch?: string;
   offset: number;
   entries: JournalEntry[];
+  readonly statementChatCounts: Map<string, number>;
   readonly chat: Map<string, PlayerChatMessage>;
   readonly grimoire: Map<string, PlayerObservation>;
   readonly ballots: Map<string, PlayerObservation>;
@@ -95,7 +97,7 @@ const acknowledgement = /^(?:[嗯哦噢哈]+|好[的吧]?|行|收到了?|明白�
 export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Promise<void>; noteHumanTyping(): void; dispose(): void } {
   const now = options.now ?? Date.now;
   const random = options.random ?? Math.random;
-  const seats = new Map<string, Seat>(options.players.map(profile => [profile.id, { profile, revision: 0, offset: 0, entries: [], chat: new Map(), grimoire: new Map(), ballots: new Map(), completed: new Set(), spoken: new Set(), incoming: [], lastPublicTurn: 0 }]));
+  const seats = new Map<string, Seat>(options.players.map(profile => [profile.id, { profile, revision: 0, offset: 0, entries: [], statementChatCounts: new Map(), chat: new Map(), grimoire: new Map(), ballots: new Map(), completed: new Set(), spoken: new Set(), incoming: [], lastPublicTurn: 0 }]));
   let publicTurn: PublicTurn | undefined;
   interface DeliveryGroup {
     initialRevision: string;
@@ -216,7 +218,10 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
         if (entry.event.type === 'public.claim') {
           const claimantSeat = entry.event.seat;
           const speaker = snapshot.room.members.find(member => member.seat === claimantSeat);
-          facts.push({ ...row, claimantSeat, ...(speaker ? { speakerId: speaker.accountId } : {}), interpretation: 'unverified-player-claim' });
+          const claim = entry.event.claim;
+          const body = claim.type === 'statement' || claim.type === 'custom' ? claim.text : undefined;
+          facts.push({ ...row, claimantSeat, ...(body === undefined ? {} : { statementBody: body, observedChatCount: seat.statementChatCounts.get(row.id) }),
+            ...(speaker ? { speakerId: speaker.accountId } : {}), interpretation: 'unverified-player-claim' });
         } else facts.push(row);
       }
       else {
@@ -266,13 +271,16 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     for (;;) {
       if (!snapshot?.game || disposed) { abort(seat); seat.state = undefined; return; }
       const game = snapshot.game;
-      if (seat.epoch !== game.journalEpoch) { seat.epoch = game.journalEpoch; seat.offset = 0; seat.entries = []; }
+      if (seat.epoch !== game.journalEpoch) { seat.epoch = game.journalEpoch; seat.offset = 0; seat.entries = []; seat.statementChatCounts.clear(); }
       const needsJournal = seat.offset < game.journalHead;
       // Offset is the seat stream position, not the global journal seq. A stale epoch restarts that stream.
       while (seat.offset < game.journalHead && !disposed) {
         const page = journalPageSchema.parse(await send(seat, 'session.journal', { afterOffset: seat.offset, epoch: seat.epoch }));
         if (disposed) return;
-        if (page.epoch !== seat.epoch) { seat.epoch = page.epoch; seat.offset = 0; seat.entries = []; }
+        if (page.epoch !== seat.epoch) { seat.epoch = page.epoch; seat.offset = 0; seat.entries = []; seat.statementChatCounts.clear(); }
+        for (const entry of page.entries) {
+          if (entry.event.type === 'public.claim') seat.statementChatCounts.set(entry.id, seat.chat.size);
+        }
         seat.entries.push(...page.entries); seat.offset += page.entries.length;
         if (!page.hasMore || !page.entries.length) break;
       }
@@ -429,10 +437,20 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     const review = previous !== undefined && previous !== state.interruptedAttempt && samePlan(previous.plan, plan);
     if (review && state.usedReview) return;
     const evidence = currentVoteEvidence(seat, plan);
-    if (review && !newVoteEvidence(state, previous, evidence).length) return;
+    const triggers = review ? newVoteEvidence(state, previous, evidence) : evidence;
+    if (review && !triggers.length) return;
     if (evidence.some(item => item.pending)) return;
     const evidenceIds = new Set(seat.state?.context.viewpoint?.evidence.map(item => item.id));
-    return { plan, evidence, evidenceIds, review };
+    const defense = evidence.findLast(item => item.kind === 'withdrawal');
+    const witness = triggers.find(item => item.sourceKey === state.firstNewWitness) ?? triggers.find(item => item.kind === 'witness');
+    const selected = review ? [...triggers, defense] : [defense, witness];
+    const focusEvidenceIds = new Set(selected.flatMap(item => item ? [item.id] : []));
+    const triggerGroups = new Set([...focusEvidenceIds].map(id => groupByMessage.get(id)).filter(id => id !== undefined));
+    if (triggerGroups.size) for (const id of evidenceIds) {
+      const group = groupByMessage.get(id);
+      if (group !== undefined && triggerGroups.has(group)) focusEvidenceIds.add(id);
+    }
+    return { plan, evidence, evidenceIds, review, focusEvidenceIds: [...focusEvidenceIds] };
   }
   function fallback(question: PlayerQuestion, input: PlayerContext): PlayerDecisionIntent {
     if (question.kind === 'choosePlayers') {
@@ -481,7 +499,8 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
       report('AI 玩家决策未完成，已采用合法默认行动');
     };
     try {
-      void Promise.resolve(options.player.decide(input, plan.question, { signal: job.controller.signal, deadlineAt: plan.deadlineAt })).then((result: PlayerResult<PlayerDecisionIntent>) => {
+      const question = vote?.focusEvidenceIds.length ? { ...vote.plan.question, focusEvidenceIds: vote.focusEvidenceIds } : plan.question;
+      void Promise.resolve(options.player.decide(input, question, { signal: job.controller.signal, deadlineAt: plan.deadlineAt })).then((result: PlayerResult<PlayerDecisionIntent>) => {
         if (!active()) return;
         try {
           if (result.gameId !== input.gameId || result.playerId !== seat.profile.id || result.requestId !== plan.question.id || !validIntent(result.intent, plan.question)) { failed(); return; }

@@ -23,7 +23,8 @@ export function prepareQuestion(question: PlayerQuestion): PlayerQuestion {
     }
     case 'nominate': return { ...base, kind: question.kind, candidates: unique(question.candidates).map(seat => integer(seat)) };
     case 'vote': return { ...base, kind: question.kind, nominator: integer(question.nominator), nominee: integer(question.nominee),
-      canRaise: boolean(question.canRaise), isDead: boolean(question.isDead), deadVoteAvailable: boolean(question.deadVoteAvailable) };
+      canRaise: boolean(question.canRaise), isDead: boolean(question.isDead), deadVoteAvailable: boolean(question.deadVoteAvailable),
+      ...(question.focusEvidenceIds === undefined ? {} : { focusEvidenceIds: unique(question.focusEvidenceIds).map(id => text(id, Infinity)) }) };
     case 'ability': {
       const options = question.options.map(option => ({ id: text(option.id, 200), description: text(option.description) }));
       unique(options.map(option => option.id));

@@ -44,7 +44,11 @@ export function projectPlayerContext(input: PlayerContext, maxChars: number, tas
       const projected = fact(row, !!task);
       if (projected.claimantSeat === undefined) return [row.id, projected] as const;
       const speaker = players.find(player => player.seat === projected.claimantSeat);
-      return [row.id, { ...projected, ...(speaker ? { speakerId: speaker.id } : {}), interpretation: 'unverified-player-claim' as const }] as const;
+      const statement = row.statementBody;
+      if (statement !== undefined && (typeof statement !== 'string' || !row.text.includes(statement))) throw new Error('声明正文与公开日志不一致');
+      return [row.id, { ...projected, ...(statement === undefined ? {} : { statementBody: statement }),
+        ...(statement !== undefined && row.observedChatCount !== undefined ? { observedChatCount: integer(row.observedChatCount, 0) } : {}),
+        ...(speaker ? { speakerId: speaker.id } : {}), interpretation: 'unverified-player-claim' as const }] as const;
     })).values()],
     actions: observations(input.actions ?? [], playerId, !!task), chat: [...messages.values()], historyTruncated: false,
   };

@@ -9,6 +9,35 @@ const message = (seq: number, senderId: string, body: string) => ({ gameId: 'gam
 const project = (input: PlayerContext, budget = 16000, task: PlayerTask = vote) =>
   JSON.parse(JSON.stringify(projectPlayerContext(input, budget, task)));
 
+it.each(['missing', 'third-party', 'wrong-game', 'duplicate', 'insufficient-budget'])('rejects %s essential vote evidence before transport', async reason => {
+  const row = { ...message(1, 'p3', '提名前他已私下向我报过圣徒。' + '谨慎。'.repeat(80)),
+    ...(reason === 'third-party' ? { recipientId: 'p4' } : {}), ...(reason === 'wrong-game' ? { gameId: 'other' } : {}) };
+  const id = reason === 'missing' ? 'invented' : reason === 'third-party' ? 'chat:["game-one",["p3","p4"],1]'
+    : reason === 'wrong-game' ? 'chat:["other","public",1]' : 'chat:["game-one","public",1]';
+  const input = { ...context(), chat: [row], viewpoint: { evidence: [{ id, kind: 'claim' as const, sourceIds: [id], text: '外部推断' }] } };
+  const fake = model({ kind: 'vote', raised: false, useDeadVote: false });
+  const focus = { ...vote, focusEvidenceIds: reason === 'duplicate' ? [id, id] : [id] };
+  const budget = JSON.stringify(project({ ...context(), information: [], publicFacts: [] })).length + JSON.stringify(focus).length + 220;
+  const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch, contextMaxChars: reason === 'insufficient-budget' ? budget : 16000 });
+  await expect(player.decide(input, focus)).rejects.toMatchObject({ reason: 'invalid-request', requests: 0 });
+  expect(fake.calls).toHaveLength(0);
+});
+
+it('includes the complete testimony and its visible quoted source before filling an already crowded vote prompt', async () => {
+  const original = '我昨晚查到4号是坏人。', witness = '我亲自验到4号是坏人。转述3号：“我昨晚查到4号是坏人。”';
+  const input = { ...context(), chat: [message(1, 'p3', original), message(2, 'p4', witness)],
+    publicFacts: Array.from({ length: 60 }, (_, i) => ({ id: `event-${i}`, day: 1, phase: 'day' as const, text: '公开事件。'.repeat(80) })) };
+  const fake = model({ kind: 'vote', raised: false, useDeadVote: false });
+  const id = 'chat:["game-one","public",2]', source = 'chat:["game-one","public",1]';
+  await createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch, contextMaxChars: 2400 }).decide(input, { ...vote, focusEvidenceIds: [id] });
+  const request = JSON.parse(fake.calls[0]!.messages[1]!.content);
+  expect(request.context.viewpoint.evidence).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id, sourceIds: [id, source], text: expect.stringContaining(witness) }),
+    expect.objectContaining({ id: source, sourceIds: [source], text: expect.stringContaining(original) }),
+  ]));
+  expect(JSON.stringify(request.context).length + JSON.stringify(request.task).length).toBeLessThanOrEqual(2400);
+});
+
 it('projects matched and unresolved hearsay in recent chat, with two independent firsthand accounts', () => {
   const input = { ...context(), chat: [message(1, 'p2', '昨夜得到0。'), message(2, 'p3', '引用2号：“昨夜得到0。”'),
     message(3, 'p3', '我听2号说4号是坏人。'), message(4, 'p4', '昨夜得到0。')] };

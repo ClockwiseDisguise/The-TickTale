@@ -49,14 +49,58 @@ export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
     evidence.push({ id, kind, text, sourceIds, ...(speakerId === undefined ? {} : { speakerId }),
       ...(kind === 'claim' ? { interpretation: 'unverified-player-claim' as const } : {}) });
   }
+  type Turn = { id: string; body: string; text: string; author?: number; speakerId?: string;
+    period: number; chatCount?: number; formal: boolean };
+  const turns: Turn[] = [];
+  const periodOf = (row: Pick<PlayerChatMessage, 'day' | 'phase'>) => row.day * 3 + { setup: 0, day: 1, night: 2 }[row.phase];
+  const originals = new Map<string, Set<Turn>>();
+  function appendClaim(turn: Turn) {
+    const { id, body, text, author, speakerId } = turn;
+    const words = speakerText(body);
+    const report = reportedSource(body, words);
+    const authored = authoredParts(body, report);
+    const roleClaims = authored.filter(part => claimedRoleNames(part, input.scriptRoles ?? []).length > 0);
+    const authoredWords = report ? authored.map(part => speakerText(part)) : [words];
+    const ownClauses = report ? authoredWords.flatMap(part => [...part.matchAll(firstPersonEvidence)]
+      .map(match => match[0].replace(/^[，,。！？!?；;]\s*/u, ''))) : [];
+    const hasOwnSource = !report || ownClauses.length > 0 || roleClaims.length > 0;
+    const sources = hasOwnSource ? [id] : [];
+    if (report?.key) {
+      // Across streams in the same phase, both rows need a known delivery order.
+      const matches = [...originals.get(report.key) ?? []].filter(origin => origin.period < turn.period ||
+        origin.formal === turn.formal || (origin.chatCount !== undefined && turn.chatCount !== undefined));
+      if (matches.length === 1) sources.push(matches[0]!.id);
+    }
+    if (hasOwnSource && author !== undefined) {
+      // A leading role declaration can precede an entire dated reading.
+      const reported = body.replace(/^我是[^，,。；;]{1,16}[，,](?=昨晚我(?:主动)?(?:验|查|看到|得到|得知))/u, '');
+      for (const statement of new Set(report ? [...roleClaims, ...ownClauses] : [body, reported])) {
+        const normalized = quotationKey(statement);
+        if (!normalized) continue;
+        const key = JSON.stringify([author, normalized]);
+        const matches = originals.get(key) ?? new Set<Turn>();
+        matches.add(turn); originals.set(key, matches);
+      }
+    }
+    append(id, 'claim', text, speakerId, sources);
+    if (speakerId === input.playerId && hasOwnSource) {
+      if (roleClaims.length || authoredWords.some(part => retraction.test(part))) ownClaim = text;
+      if (authoredWords.some(part => commitment.test(part))) promise = text;
+    }
+  }
   for (const row of input.information ?? []) {
     if (row.playerId === input.playerId && row.id !== 'own-resources') append(row.id, 'reading', row.text);
   }
   for (const row of input.publicFacts ?? []) {
     if (row.id === 'current-day') continue;
     const speaker = input.players.find(player => player.seat === row.claimantSeat);
-    append(row.id, row.claimantSeat === undefined ? 'public-event' : 'claim', row.text, speaker?.id);
-    if (row.claimantSeat === input.seat) ownClaim = row.text;
+    if (row.claimantSeat !== undefined && row.statementBody !== undefined) {
+      turns.push({ id: row.id, body: row.statementBody, text: row.text, author: speaker?.seat, speakerId: speaker?.id,
+        period: periodOf(row), formal: true, chatCount: row.observedChatCount });
+    } else {
+      append(row.id, row.claimantSeat === undefined ? 'public-event' : 'claim', row.text, speaker?.id);
+      if (row.claimantSeat === input.seat) ownClaim = row.text;
+    }
   }
   for (const row of input.actions ?? []) {
     if (row.playerId !== input.playerId) continue;
@@ -64,44 +108,22 @@ export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
     if (row.id.startsWith('vote:')) ballot = row.text;
   }
   const speakers = new Map(input.players.map(row => [row.id, row.seat]));
-  const originals = new Map<string, Set<string>>();
   const visible = new Map<string, PlayerChatMessage>();
   for (const row of input.chat ?? []) {
     if (row.gameId === input.gameId && (row.recipientId === undefined || row.senderId === input.playerId || row.recipientId === input.playerId))
       visible.set(playerChatId(row), row);
   }
+  let chatCount = 0;
   for (const [id, row] of visible) {
     const author = speakers.get(row.senderId);
-    const words = speakerText(row.body);
-    const report = reportedSource(row.body, words);
-    const authored = authoredParts(row.body, report);
-    const roleClaims = authored.filter(part => claimedRoleNames(part, input.scriptRoles ?? []).length > 0);
-    const authoredWords = report ? authored.map(part => speakerText(part)) : [words];
-    const ownClauses = report ? authoredWords.flatMap(part => [...part.matchAll(firstPersonEvidence)]
-      .map(match => match[0].replace(/^[，,。！？!?；;]\s*/u, ''))) : [];
-    const hasOwnSource = !report || ownClauses.length > 0 || roleClaims.length > 0;
-    const sources = hasOwnSource ? [id] : [];
-    const cited = report?.key ? originals.get(report.key) : undefined;
-    if (cited?.size === 1) sources.push(...cited);
-    if (hasOwnSource && author !== undefined) {
-      // A leading role declaration can precede an entire dated reading.
-      const reported = row.body.replace(/^我是[^，,。；;]{1,16}[，,](?=昨晚我(?:主动)?(?:验|查|看到|得到|得知))/u, '');
-      for (const statement of new Set(report ? [...roleClaims, ...ownClauses] : [row.body, reported])) {
-        const body = quotationKey(statement);
-        if (!body) continue;
-        const key = JSON.stringify([author, body]);
-        const ids = originals.get(key) ?? new Set<string>();
-        ids.add(id); originals.set(key, ids);
-      }
-    }
     const channel = row.recipientId === undefined ? '公聊' : `私聊给${speakers.get(row.recipientId) ?? row.recipientId}号`;
     const text = `${author === undefined ? row.senderId : `${author}号`}（${channel}）：${row.body}`;
-    append(id, 'claim', text, row.senderId, sources);
-    if (row.senderId === input.playerId && hasOwnSource) {
-      if (roleClaims.length || authoredWords.some(part => retraction.test(part))) ownClaim = text;
-      if (authoredWords.some(part => commitment.test(part))) promise = text;
-    }
+    turns.push({ id, body: row.body, text, author, speakerId: row.senderId, period: periodOf(row), formal: false, chatCount: ++chatCount });
   }
+  // The host records how many chats this seat had seen when a statement arrived.
+  // At an equal count, the chat precedes the formal statement and journal order breaks any remaining tie.
+  turns.sort((a, b) => a.period - b.period || (a.chatCount ?? Infinity) - (b.chatCount ?? Infinity) || Number(a.formal) - Number(b.formal));
+  turns.forEach(appendClaim);
   const position = [...new Set([ownClaim, promise, ballot].filter(Boolean))].join('\n');
   return { evidence, ...(position ? { position } : {}) };
 }

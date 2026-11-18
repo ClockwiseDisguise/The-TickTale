@@ -8,6 +8,10 @@ export interface PlayerFact {
   readonly text: string;
   /** Only for a delivered formal player declaration. */
   readonly claimantSeat?: number;
+  /** Delivered body, before journal rendering. Used to attribute a statement, omitted from the prompt. */
+  readonly statementBody?: string;
+  /** Number of distinct seat-visible chat rows already delivered at receipt of this journal statement. */
+  readonly observedChatCount?: number;
   readonly speakerId?: string;
   readonly interpretation?: 'unverified-player-claim';
 }
@@ -76,7 +80,7 @@ export type PlayerQuestion = QuestionBase & (
   | (OptionalChoice & { readonly kind: 'chooseAlignment'; readonly candidates: readonly ('good' | 'evil')[] })
   | { readonly kind: 'nominate'; readonly candidates: readonly number[] }
   | { readonly kind: 'vote'; readonly nominator: number; readonly nominee: number; readonly canRaise: boolean;
-      readonly isDead: boolean; readonly deadVoteAvailable: boolean }
+      readonly isDead: boolean; readonly deadVoteAvailable: boolean; readonly focusEvidenceIds?: readonly string[] }
   | (OptionalChoice & { readonly kind: 'ability'; readonly options: readonly { readonly id: string; readonly description: string }[] })
   | { readonly kind: 'confirm' }
 );

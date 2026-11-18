@@ -45,16 +45,6 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
   let available = maxChars - JSON.stringify(task).length - JSON.stringify(result).length;
   if (available < 0) throw new Error('必要玩家信息超出上下文预算');
   let truncated = false;
-  if (memory.position) {
-    const parts = memory.position.split('\n');
-    const limit = Math.floor(Math.min(500, available - 20) / parts.length);
-    if (limit > 0) {
-      const position = parts.map(part => clip(part, limit)).join('\n');
-      const cost = JSON.stringify({ position }).length - 1;
-      if (cost <= available) { viewpoint.position = position; available -= cost; }
-    }
-    truncated = viewpoint.position !== memory.position;
-  }
   function includeRole(index: number) {
     const card = result.scriptRoles[index]!;
     if (card.ruleStatus !== 'omitted') return;
@@ -81,11 +71,6 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
     truncated ||= value !== row[key];
     return true;
   }
-  for (const row of input.information.filter(row => row.id === 'own-resources'))
-    if (!addText(result.information, row, 1000, 'text')) truncated = true;
-  for (const row of input.publicFacts.filter(row => row.id === 'current-day'))
-    if (!addText(result.publicFacts, row, 1400, 'text')) truncated = true;
-
   const claims = memory.evidence.filter(row => row.kind === 'claim' && (disputeStatement.test(row.text) || row.sourceIds[0] !== row.id));
   const isNominee = (item: EvidenceItem) => task.kind === 'vote' && item.speakerId !== undefined
     && input.players.some(player => player.id === item.speakerId && player.seat === task.nominee);
@@ -115,7 +100,7 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
   const pinned = [accused[0], defense, ...withdrawals, dispute[0], dispute.at(-1)].filter((item): item is EvidenceItem => item !== undefined);
   const index = new Map(memory.evidence.map(row => [row.id, row]));
   const retained = new Set<string>();
-  function retain(item: EvidenceItem) {
+  function retain(item: EvidenceItem, required = false) {
     if (retained.has(item.id)) return;
     // Plan the complete set before spending its budget: an accusation travels with its withdrawal and a relay with its originals.
     const batch = new Map([[item.id, item]]);
@@ -123,8 +108,16 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
       for (const id of [...row.sourceIds, counterpart.get(row.id)]) {
         if (id === undefined || retained.has(id) || batch.has(id)) continue;
         const linked = index.get(id);
-        if (linked) batch.set(id, linked);
+        if (!linked) throw new Error('证据缺少可见来源');
+        batch.set(id, linked);
       }
+    }
+    if (required) {
+      for (const row of batch.values()) {
+        if (!add(viewpoint.evidence, row)) throw new Error('必要玩家信息超出上下文预算');
+        retained.add(row.id);
+      }
+      return;
     }
     let overhead = viewpoint.evidence.length ? 0 : -1;
     for (const row of batch.values()) overhead += JSON.stringify({ ...row, text: '' }).length + 1;
@@ -137,7 +130,26 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
       truncated ||= text !== row.text;
     }
   }
-  pinned.forEach(retain);
+  for (const id of task.kind === 'vote' ? task.focusEvidenceIds ?? [] : []) {
+    const item = index.get(id);
+    if (item?.kind !== 'claim') throw new Error('缺少本席可见的投票复核证词');
+    retain(item, true);
+  }
+  if (memory.position) {
+    const parts = memory.position.split('\n');
+    const limit = Math.floor(Math.min(500, available - 20) / parts.length);
+    if (limit > 0) {
+      const position = parts.map(part => clip(part, limit)).join('\n');
+      const cost = JSON.stringify({ position }).length - 1;
+      if (cost <= available) { viewpoint.position = position; available -= cost; }
+    }
+    truncated = viewpoint.position !== memory.position;
+  }
+  for (const row of input.information.filter(row => row.id === 'own-resources'))
+    if (!addText(result.information, row, 1000, 'text')) truncated = true;
+  for (const row of input.publicFacts.filter(row => row.id === 'current-day'))
+    if (!addText(result.publicFacts, row, 1400, 'text')) truncated = true;
+  for (const item of pinned) retain(item);
   if (defense && retained.has(defense.id)) includeMentionedRoles(defense.text);
   for (const item of viewpoint.evidence) includeMentionedRoles(item.text);
   if ('reason' in task) {
@@ -150,7 +162,14 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
     for (const row of [...source].reverse()) {
       if (selected.has(row.id)) continue;
       if (counterpart.has(row.id) && !retained.has(row.id)) { truncated = true; continue; }
-      if (!addText(target as PlayerFact[], row, 1000, 'text')) { truncated = true; break; }
+      const { statementBody, observedChatCount: _observedChatCount, ...fact } = row;
+      const item = statementBody === undefined ? undefined : index.get(row.id);
+      if (item) {
+        for (const id of item.sourceIds) if (id !== item.id) retain(index.get(id)!);
+        if (item.sourceIds.some(id => id !== item.id && !retained.has(id))) { truncated = true; continue; }
+      }
+      const projected = item ? { ...fact, sourceIds: item.sourceIds } : fact;
+      if (!addText(target as PlayerFact[], projected, 1000, 'text')) { truncated = true; break; }
       if (row.claimantSeat !== undefined) includeMentionedRoles(target.at(-1)!.text);
     }
     target.reverse();

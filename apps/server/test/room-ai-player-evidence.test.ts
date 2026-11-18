@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { journalCategory, type JournalAudience, type JournalEntry, type JournalEvent } from '@ticktale/core';
-import type { PlayerContext } from '@ticktale/llm';
+import { createLlmPlayer, type LlmPlayer, type PlayerContext, type PlayerQuestion } from '@ticktale/llm';
 import type { ChatEvent } from '@ticktale/communication';
 import type { AccountProfileDto, SnapshotDto } from '@ticktale/protocol';
 import { createRoomAiPlayers } from '../src/application/services/room-ai-players.js';
@@ -18,7 +18,7 @@ function chat(seq: number, sender: string, body: string, recipient?: string): Ch
     entry: { at: 1, seq, sender: participant(sender), body, ...(recipient ? { recipient: participant(recipient) } : {}) } };
 }
 
-async function votingContext(deliveries: ChatEvent[] = [], secondVote?: 'accepted' | 'rejected'): Promise<PlayerContext> {
+function votingRoom(player: LlmPlayer, extraEntries: JournalEntry[] = [], size = 5, rejectVote = false) {
   const entries = [
     entry(1, { type: 'information.received', recipientSeat: 1, displayRole: 'fortune-teller', channel: 'ability',
       actualMessage: { type: 'demonAmongTwo', yes: true, players: [{ seat: 2 }, { seat: 3 }] } }, { kind: 'seat', seat: 1 }),
@@ -26,13 +26,14 @@ async function votingContext(deliveries: ChatEvent[] = [], secondVote?: 'accepte
     entry(3, { type: 'information.received', recipientSeat: 2, channel: 'ability',
       actualMessage: { type: 'demonBluffs', bluffs: ['other-seat-secret'] } }, { kind: 'seat', seat: 2 }),
     entry(4, { type: 'identity.changed', seat: 1, before: 'hidden-role', after: 'drunk' }, { kind: 'truth' }),
+    ...extraEntries,
   ];
-  const members = [bot.id, 'two', 'three', 'four', 'five'].map((accountId, index) =>
+  const members = [bot.id, 'two', 'three', 'four', 'five', ...Array.from({ length: size - 5 }, (_, i) => `player-${i + 6}`)].map((accountId, index) =>
     ({ accountId, displayName: accountId, seat: index + 1, joinedAt: 1 }));
   const snapshot: SnapshotDto = {
     serverTime: 1, room: { id: '123456', title: 'test', status: 'playing', hostId: 'two', storyteller: { kind: 'ai' },
-      seatCount: 5, memberLimit: 12, spectatorVisibility: 'public', members, version: 1, createdAt: 1, updatedAt: 1 },
-    setup: { deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, seatCount: 5,
+      seatCount: size, memberLimit: size + 1, spectatorVisibility: 'public', members, version: 1, createdAt: 1, updatedAt: 1 },
+    setup: { deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, seatCount: size,
       script: { id: 'test', name: '测试', minPlayers: 5, maxPlayers: 15, roles: ['fortune-teller', 'scarlet-woman', 'imp'] },
       readiness: { scriptSelected: true, seatCountInRange: true, allSeatsOccupied: true, allSeatsPreset: true, assignmentValid: true, canStart: false } },
     roles: [], game: { id: 'game', lifecycle: 'running', busy: false, phase: 'day', dayNumber: 1, dayStage: 'vote',
@@ -43,22 +44,30 @@ async function votingContext(deliveries: ChatEvent[] = [], secondVote?: 'accepte
         { id: 'timeout', actorSeat: 1, night: 2, roleId: 'fortune-teller', state: 'completed', targets: [], roleTargets: [] }],
       verdict: null, executionResolved: false, pendingExecution: 2,
       nominations: [{ nominator: 3, nominee: 2, votes: 3, result: 'passed' }],
-      voting: { id: 'vote', order: [5, 1, 2, 3, 4], cursor: 1, nominator: 2, nominee: 4, deadline: 10000, threshold: 2,
+      voting: { id: 'vote', order: [5, 1, 2, 3, 4, ...members.slice(5).map(row => row.seat)], cursor: 1, nominator: 2, nominee: 4, deadline: 10000, threshold: 2,
         ballots: [{ seat: 5, raised: true, counted: true }, { seat: 1, raised: false }, { seat: 3, raised: true }] } },
   };
-  let context: PlayerContext | undefined;
   let deliver!: (event: ChatEvent) => void;
   const controller = createRoomAiPlayers({ roomId: snapshot.room.id, players: [bot], now: () => 1,
     application: { snapshot: async () => snapshot, request: async (_actor, request) => {
-      if (request.type === 'vote.set' && secondVote === 'rejected') throw new Error('rejected');
-      return { entries, epoch: 'game-1', head: entries.length, hasMore: false };
+      if (request.type === 'vote.set' && rejectVote) throw new Error('rejected');
+      return { entries: request.type === 'session.journal' ? entries.slice(request.payload.afterOffset) : [], epoch: 'game-1', head: entries.length, hasMore: false };
     },
       subscribe: () => () => {}, subscribeChatEvents: listener => { deliver = listener; return () => {}; }, subscribeAccountEvents: () => () => {},
       subscribeFailures: () => () => {}, resolveSession: async () => undefined },
-    player: { speak: async (input, opportunity) => ({ gameId: input.gameId, playerId: bot.id, requestId: opportunity.id, intent: { kind: 'silent' } }),
-      decide: async (input, question) => { context = input; return { gameId: input.gameId, playerId: bot.id, requestId: question.id,
-        intent: { kind: 'vote', raised: false, useDeadVote: false } }; } },
+    player,
   });
+  function publish(row: JournalEntry) { entries.push(row); snapshot.game!.journalHead = entries.length; }
+  return { controller, snapshot, deliver, publish };
+}
+
+async function votingContext(deliveries: ChatEvent[] = [], secondVote?: 'accepted' | 'rejected'): Promise<PlayerContext> {
+  let context: PlayerContext | undefined;
+  const { controller, snapshot, deliver } = votingRoom({
+    speak: async (input, opportunity) => ({ gameId: input.gameId, playerId: bot.id, requestId: opportunity.id, intent: { kind: 'silent' } }),
+    decide: async (input, question) => { context = input; return { gameId: input.gameId, playerId: bot.id, requestId: question.id,
+      intent: { kind: 'vote', raised: false, useDeadVote: false } }; },
+  }, [], 5, secondVote === 'rejected');
   try {
     deliveries.forEach(deliver);
     await controller.tick();
@@ -71,6 +80,78 @@ async function votingContext(deliveries: ChatEvent[] = [], secondVote?: 'accepte
   expect(context).toBeDefined();
   return context!;
 }
+
+function captureVotes() {
+  const votes: { context: PlayerContext; task: PlayerQuestion }[] = [];
+  const player = createLlmPlayer({ now: () => 1, loadCredentials: async () => [{ baseUrl: 'https://model.invalid', apiKey: 'test', model: 'test' }],
+    fetch: async (_url, init) => {
+      const payload = JSON.parse(JSON.parse(init.body).messages[1].content);
+      const voting = payload.task.kind === 'vote';
+      if (voting) votes.push(payload);
+      const answer = voting ? { kind: 'vote', raised: false, useDeadVote: false } : { kind: 'silent' };
+      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify({ answer }) } }] }) };
+    } });
+  return { votes, player };
+}
+
+const dayEntry = (seq: number, event: JournalEvent): JournalEntry =>
+  ({ ...entry(seq, event, { kind: 'public' }), phase: 'day', day: 1 });
+
+it.each(['public', 'absent', 'third-party private', 'later public'])('attributes a formal relay using the seat’s %s original in the outgoing vote', async channel => {
+  const { votes, player } = captureVotes();
+  const formal = (seq: number, text: string) => dayEntry(seq, { type: 'public.claim', seat: 1, claim: { type: 'statement', text } });
+  const { controller, deliver, publish, snapshot } = votingRoom(player, [formal(5, '我是占卜师。')]);
+  try {
+    await controller.tick();
+    if (channel === 'public' || channel === 'third-party private') deliver(chat(1, 'five', '4号是坏人。', channel === 'public' ? undefined : 'two'));
+    publish(formal(6, '转述5号：“4号是坏人。”'));
+    await controller.tick();
+    if (channel === 'later public') deliver(chat(1, 'five', '4号是坏人。'));
+    snapshot.game!.voting = { ...snapshot.game!.voting!, id: 'next-vote' };
+    await controller.tick();
+    const input = votes.at(-1)!.context;
+    const original = 'chat:["game","public",1]';
+    const expected = { id: 'event-6', speakerId: 'bot', interpretation: 'unverified-player-claim', sourceIds: channel === 'public' ? [original] : [] };
+    expect(input.viewpoint!.evidence.find(row => row.id === 'event-6')).toMatchObject(expected);
+    expect(input.publicFacts!.find(row => row.id === 'event-6')).toMatchObject(expected);
+    expect(JSON.stringify(input)).not.toMatch(/statementBody|observedChatCount/);
+    expect(input.viewpoint!.position).toContain('我是占卜师');
+    expect(input.viewpoint!.position).not.toContain('转述');
+    if (channel === 'public') expect(input.viewpoint!.evidence.find(row => row.id === original)).toMatchObject({ speakerId: 'five', sourceIds: [original] });
+    else if (channel !== 'later public') expect(input.chat).toHaveLength(0);
+  } finally { controller.dispose(); }
+});
+
+it.each(['initial', 'review'])('delivers the %s witness despite 50 prior nominations in a 15-seat game', async attempt => {
+  const { votes, player } = captureVotes();
+  const history = Array.from({ length: 50 }, (_, index) => {
+    const seq = 5 + index * 3, nominator = 1 + index % 15, nominee = 1 + (index + 1) % 15;
+    const casts = Array.from({ length: 15 }, (_, i) => ({ voter: i + 1, inFavor: i < 8, deadVoteConsumed: false }));
+    return [dayEntry(seq, { type: 'nomination.made', nominator, nominee }), dayEntry(seq + 1, { type: 'vote.cast', nominee, casts }),
+      dayEntry(seq + 2, { type: 'vote.settled', nominator, nominee, votes: 8, threshold: 8, result: 'passed', tied: false, invalidated: false })];
+  }).flat();
+  const { controller, deliver } = votingRoom(player, history, 15);
+  try {
+    const witness = '提名前他已私下向我报过圣徒。';
+    deliver(chat(1, 'four', '我先退水，我是圣徒。'));
+    if (attempt === 'review') { await controller.tick(); await controller.tick(); }
+    deliver(chat(2, 'two', witness));
+    await controller.tick(); await controller.tick();
+    if (attempt === 'review') {
+      deliver(chat(3, 'five', '我可以作证，4号向我报过圣徒。'));
+      await controller.tick();
+    }
+    expect(votes).toHaveLength(attempt === 'initial' ? 1 : 2);
+    const { context, task } = votes.at(-1)!;
+    expect(context.players).toHaveLength(15);
+    const id = 'chat:["game","public",2]';
+    expect(context.viewpoint!.evidence.find(row => row.id === id)).toMatchObject({
+      text: expect.stringContaining(witness), speakerId: 'two', sourceIds: [id], interpretation: 'unverified-player-claim',
+    });
+    expect(context.viewpoint!.evidence.find(row => row.speakerId === 'four')?.text).toContain('我先退水，我是圣徒。');
+    expect(JSON.stringify(context).length + JSON.stringify(task).length).toBeLessThanOrEqual(16_000);
+  } finally { controller.dispose(); }
+});
 
 it('gives the perceived role and other script possibilities their public ability text', async () => {
   const context = await votingContext();
