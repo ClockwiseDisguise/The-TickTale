@@ -392,6 +392,15 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     if (!attempt || state?.id !== attempt.plan.voteId || (!attempt.review && state.usedReview)) return;
     if (newVoteEvidence(state, attempt, currentVoteEvidence(seat, attempt.plan)).length) abort(seat);
   }
+  function discardInvalidPlan(seat: Seat, job: Job) {
+    const state = seat.vote, game = seat.snapshot?.game;
+    if (job.vote && !job.vote.review && state && !state.accepted && state.lastAttempt === job.vote
+      && game?.voting?.id === state.id && (game.pendingDeclaration || game.pendingDeclarationReview)) {
+      // A temporary engine pause interrupted this initial decision before the seat could submit it.
+      state.lastAttempt = undefined;
+    }
+    abort(seat);
+  }
   function voteOffer(seat: Seat, plan: VotePlan): VoteAttempt | undefined {
     const state = seat.vote;
     if (!state || state.id !== plan.voteId) return;
@@ -464,7 +473,8 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     if (job.vote) await refresh(seat, true);
     else await read(seat);
     if (disposed || seat.job !== job) return;
-    if (!samePlan(job.plan, latestPlan(seat, job.plan.kind)) || (!job.expiredFallback && now() >= job.plan.deadlineAt)) { abort(seat); return; }
+    if (!samePlan(job.plan, latestPlan(seat, job.plan.kind))) { discardInvalidPlan(seat, job); return; }
+    if (!job.expiredFallback && now() >= job.plan.deadlineAt) { abort(seat); return; }
     invalidateStaleVote(seat);
     if (seat.job !== job) return;
     const intent = job.result;
@@ -628,7 +638,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
       if (seat.vote?.id !== voteId) seat.vote = voteId === undefined ? undefined : { id: voteId, usedReview: false };
       invalidateStaleVote(seat);
       const job = seat.job;
-      if (job && !samePlan(job.plan, latestPlan(seat, job.plan.kind))) abort(seat);
+      if (job && !samePlan(job.plan, latestPlan(seat, job.plan.kind))) discardInvalidPlan(seat, job);
       else if (job && now() >= job.plan.deadlineAt && !job.expiredFallback) {
         if (job.plan.kind === 'choice' && seat.state) {
           job.controller.abort(); job.result = fallback(job.plan.question, seat.state.context); job.expiredFallback = true;

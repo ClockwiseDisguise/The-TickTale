@@ -426,6 +426,32 @@ it.each(['failure', 'timeout', 'counted', 'shortened deadline', 'declaration pau
   expect(ballot?.counted === true).toBe(ending === 'counted');
 });
 
+it('reoffers an interrupted initial decision when the same vote resumes after a declaration', async () => {
+  let calls = 0, signal: PlayerCallOptions['signal'];
+  const f = await fixture({ ...silent, decide(context, question, options) {
+    if (question.kind === 'vote' && context.seat === 3) {
+      if (++calls === 1) { signal = options?.signal; return new Promise(() => {}); }
+      if (context.chat?.some(row => row.body === withdrawal)) return Promise.resolve(result(context, question.id, abstain));
+    }
+    return silent.decide(context, question);
+  } });
+  await prepareVote(f); await f.command('startVote'); await f.pump(4);
+  const voteId = (await f.application.snapshot(f.host, f.roomId)).game!.voting!.id;
+  const declaration = f.send(f.humans[2]!, 'game.command', { roomId: f.roomId, command: { type: 'publicClaim',
+    claim: { type: 'slayer', target: 4, intentId: 'pause-initial' } } });
+  await f.pump(3);
+  expect(signal?.aborted).toBe(true);
+  expect(calls).toBe(1);
+  await f.command('reviewDeclaration', { id: 'pause-initial', actor: 3, day: 1, allow: false });
+  await declaration; await f.pump(4);
+  const resumed = (await f.application.snapshot(f.host, f.roomId)).game!.voting!;
+  expect(resumed.id).toBe(voteId);
+  expect(resumed.ballots.find(row => row.seat === 3)?.raised).toBe(true);
+  await publicChat(f, 5, withdrawal); await f.pump(4);
+  expect(calls).toBe(3);
+  expect((await f.application.snapshot(f.host, f.roomId)).game?.voting?.ballots.find(row => row.seat === 3)?.raised).toBe(false);
+});
+
 it.each(['completed', 'canceled', 'initial pending'] as const)('reviews an AI defense using only delivered bubbles when %s', async outcome => {
   const seen: PlayerContext[] = [];
   let resolveInitial!: () => void, initialSignal: PlayerCallOptions['signal'];
