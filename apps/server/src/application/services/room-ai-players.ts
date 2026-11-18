@@ -394,9 +394,9 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
   }
   function discardInvalidPlan(seat: Seat, job: Job) {
     const state = seat.vote, game = seat.snapshot?.game;
-    if (job.vote && !job.vote.review && state && !state.accepted && state.lastAttempt === job.vote
+    if (job.vote && !job.vote.review && state?.lastAttempt === job.vote
       && game?.voting?.id === state.id && (game.pendingDeclaration || game.pendingDeclarationReview)) {
-      // A temporary engine pause interrupted this initial decision before the seat could submit it.
+      // The interrupted initial or eligibility decision has yet to make a submission.
       state.lastAttempt = undefined;
     }
     abort(seat);

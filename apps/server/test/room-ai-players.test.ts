@@ -556,10 +556,13 @@ it('supplies a context accepted by the actual LLM provider before submitting its
   expect((await f.application.snapshot(f.humans[3]!, f.roomId)).game?.actions[0]?.targets).toEqual([1]);
 });
 
-it('reconsiders Butler eligibility when the authorized master gate unlocks after a chat review', async () => {
+it.each(['directly', 'after a declaration pause'] as const)('applies the Butler gate unlock %s even with the chat review spent', async timing => {
   const canRaise: boolean[] = [];
-  const f = await fixture({ ...silent, async decide(context, question) {
-    if (context.seat === 2 && question.kind === 'vote') canRaise.push(question.canRaise);
+  const f = await fixture({ ...silent, decide(context, question) {
+    if (context.seat === 2 && question.kind === 'vote') {
+      canRaise.push(question.canRaise);
+      if (timing === 'after a declaration pause' && question.canRaise && canRaise.length === 3) return new Promise(() => {});
+    }
     return silent.decide(context, question);
   } }, ['soldier', 'butler', 'recluse', 'baron', 'imp']);
   await f.day(); await f.command('nominations'); await f.pump(4); await f.hostQuestions(); await f.pump(3);
@@ -571,10 +574,21 @@ it('reconsiders Butler eligibility when the authorized master gate unlocks after
   expect(canRaise).toEqual([false, false]);
   await f.send(f.humans[0]!, 'vote.set', { roomId: f.roomId, voteId: game.voting!.id, raised: true, useDeadVote: false });
   await f.pump(4);
+  if (timing === 'after a declaration pause') {
+    const declaration = f.send(f.humans[1]!, 'game.command', { roomId: f.roomId, command: { type: 'publicClaim',
+      claim: { type: 'slayer', target: 4, intentId: 'pause-butler' } } });
+    await f.pump(3);
+    const paused = (await f.application.snapshot(f.humans[1]!, f.roomId)).game!;
+    expect(paused.pendingDeclarationReview?.id).toBe('pause-butler');
+    expect(paused.voting?.ballots.find(ballot => ballot.seat === 2)?.raised).toBe(false);
+    await f.command('reviewDeclaration', { id: 'pause-butler', actor: 2, day: 1, allow: false });
+    await declaration; await f.pump(4);
+    await publicChat(f, 1, witness); await f.pump(4);
+  }
   game = (await f.application.snapshot(f.humans[1]!, f.roomId)).game!;
   expect(game.butlerVote?.unlocked).toBe(true);
   expect(game.voting?.ballots.find(ballot => ballot.seat === 2)?.raised).toBe(true);
-  expect(canRaise).toEqual([false, false, true]);
+  expect(canRaise).toEqual(timing === 'directly' ? [false, false, true] : [false, false, true, true]);
 });
 
 it('opens a Spy grant, remembers only its authorized display, and finishes without blocking night', async () => {
