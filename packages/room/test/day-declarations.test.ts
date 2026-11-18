@@ -284,6 +284,29 @@ it('interrupts the original voting owner and resumes its cursor, deadline and ba
   game.close();
 });
 
+it('shows only seats with open ballots that writes are paused during private declaration review', async () => {
+  const { game } = await day();
+  await game.dispatch({ type: 'nominations' }, host);
+  await nominateForTest(game, { type: 'nominate', nominee: 2 }, actor);
+  const ballot = game.dispatch({ type: 'startVote' }, host);
+  await expect.poll(() => game.snapshot(host).voting?.order.length).toBe(5);
+  const before = game.snapshot(host).voting!;
+  game.advanceVote(before.id);
+  const voter = { kind: 'player', seat: before.order[1]! } as const;
+  const counted = { kind: 'player', seat: before.order[0]! } as const;
+  expect(game.snapshot(voter).voting).not.toHaveProperty('writePaused');
+  const declaration = game.interruptDeclaration(claim, actor);
+  expect(game.snapshot(voter).voting).toHaveProperty('writePaused', true);
+  if (voter.seat !== actor.seat) expect(game.snapshot(voter).pendingDeclarationReview).toBeUndefined();
+  for (const viewer of [counted, host, { kind: 'spectator' }] as const) {
+    expect(game.snapshot(viewer).voting).not.toHaveProperty('writePaused');
+  }
+  await review(game, false); await declaration;
+  expect(game.snapshot(voter).voting).not.toHaveProperty('writePaused');
+  for (let index = 1; index < before.order.length; index++) game.advanceVote(before.id);
+  await ballot; game.close();
+});
+
 it('preserves debate remaining time while a declaration waits', async () => {
   const { game, elapse } = await day();
   await game.dispatch({ type: 'nominations' }, { kind: 'storyteller' });

@@ -30,6 +30,8 @@ export interface SessionVotingView {
   readonly order: readonly number[];
   readonly cursor: number;
   readonly deadline: number;
+  /** The viewer's open ballot cannot be written while the engine is paused. */
+  readonly writePaused?: true;
   readonly ballots: readonly { readonly seat: number; readonly raised: boolean; readonly useDeadVote?: boolean; readonly counted?: boolean }[];
 }
 export interface PublicDeclaration { readonly actor: number; readonly ability: 'slayer' | 'moonchild'; readonly target: number; readonly intentId: string }
@@ -925,6 +927,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }));
       const own = seat === null ? undefined : baseline?.players.find(player => player.seat === seat);
       const policy = seat === null ? undefined : butlerVote(seat);
+      const voteIndex = seat === null ? -1 : (voting?.order.indexOf(seat) ?? -1);
+      const writePaused = declarationInProgress && lifecycle === 'running' && voting && voteIndex >= voting.cursor
+        && (voteIndex > voting.cursor || now() < voting.deadline);
       return {
         ...(display ? { grimoire: display } : {}),
         ...(grimoire.completed(viewer, actorId) ? { grimoireCompleted: true as const } : {}),
@@ -948,7 +953,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         executedToday: isStoryteller ? engine.state.dayState.executedToday : baseline?.dayState.executedToday ?? false,
         ...(isStoryteller ? { dayPreview: dayPreview() } : {}),
         ...(engine.state.phase === 'day' && dawn ? { dawn } : {}),
-        voting: voting ? { ...voting, order: [...voting.order], ballots: voting.order.map(ballotSeat => ({ seat: ballotSeat, raised: hands.get(ballotSeat)?.raised ?? false, ...(seat === ballotSeat ? { useDeadVote: hands.get(ballotSeat)?.useDeadVote ?? false } : {}), ...(hands.get(ballotSeat)?.counted === undefined ? {} : { counted: hands.get(ballotSeat)!.counted }) })) } : null,
+        voting: voting ? { ...voting, ...(writePaused ? { writePaused: true as const } : {}), order: [...voting.order], ballots: voting.order.map(ballotSeat => ({ seat: ballotSeat, raised: hands.get(ballotSeat)?.raised ?? false, ...(seat === ballotSeat ? { useDeadVote: hands.get(ballotSeat)?.useDeadVote ?? false } : {}), ...(hands.get(ballotSeat)?.counted === undefined ? {} : { counted: hands.get(ballotSeat)!.counted }) })) } : null,
         executionResolved, dayStage,
         ...(policy ? { butlerVote: policy } : {}),
         ...(nomination ? { pendingNomination: { ...nomination } } : {}),

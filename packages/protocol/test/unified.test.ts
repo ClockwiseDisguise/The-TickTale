@@ -35,6 +35,18 @@ describe('canonical transport', () => {
       expect(clientRequestSchema.safeParse({ ...request, payload: { roomId: '100001', ...payload } }).success).toBe(false);
     }
   });
+  it('accepts legacy voting snapshots and an anonymous pause only for an open player ballot', () => {
+    const voting = { id: 'vote', nominator: 1, nominee: 2, order: [1, 2], cursor: 0, deadline: 1000, ballots: [] };
+    const game = { id: 'game', lifecycle: 'running', busy: true, phase: 'day', dayNumber: 1, dayStage: 'vote',
+      players: [{ seat: 1, alive: true }, { seat: 2, alive: true }], self: { seat: 1, role: 'monk', alignment: 'good' },
+      journalHead: 0, journalEpoch: 'game:seat1', decisions: [], voting, nominations: [], pendingExecution: null, executionResolved: false, verdict: null };
+    expect(gameSchema.parse(game).voting).toEqual(voting);
+    const paused = { ...game, voting: { ...voting, writePaused: true } };
+    expect(gameSchema.parse(paused).voting).toEqual(paused.voting);
+    expect(gameSchema.safeParse({ ...paused, self: undefined }).success).toBe(false);
+    expect(gameSchema.safeParse({ ...paused, voting: { ...paused.voting, cursor: 1 } }).success).toBe(false);
+    expect(gameSchema.safeParse({ ...paused, voting: { ...paused.voting, writePaused: { actor: 2 } } }).success).toBe(false);
+  });
   it('combines required captcha with optional browser identity', () => {
     expect(loginRequestSchema.safeParse({ username: 'person', password: 'password', captchaId: 'challenge', captcha: 'ABCDE', browserId: 'browser-123456789' }).success).toBe(true);
     expect(loginRequestSchema.safeParse({ username: 'person', password: 'password', browserId: 'browser-123456789' }).success).toBe(false);

@@ -43,6 +43,7 @@ interface VoteState {
   readonly id: string;
   accepted?: Extract<PlayerDecisionIntent, { kind: 'vote' }>;
   lastAttempt?: VoteAttempt;
+  interruptedAttempt?: VoteAttempt;
   firstNewWitness?: string;
   usedReview: boolean;
 }
@@ -52,7 +53,6 @@ interface Job {
   readonly vote?: VoteAttempt;
   result?: PlayerDecisionIntent;
   expiredFallback?: boolean;
-  pausedVoteDispatch?: boolean;
 }
 interface Seat {
   readonly profile: AccountProfileDto;
@@ -87,6 +87,7 @@ const running = (snapshot: SnapshotDto | undefined): snapshot is SnapshotDto & {
     || (snapshot.game.lifecycle === 'ready' && snapshot.game.busy && snapshot.game.operation === 'enterNight'));
 const optionalWindow = (game: GameDto) => game.phase === 'day' && !game.busy && !game.pendingNomination && !game.voting && !game.pendingDeclaration && !game.pendingDeclarationReview;
 const publicWindow = (game: GameDto) => game.phase === 'day' && ['chat', 'nominations', 'debate', 'vote'].includes(game.dayStage ?? '');
+const voteWritesPaused = (game: GameDto | null | undefined) => !!(game?.voting?.writePaused || game?.pendingDeclaration || game?.pendingDeclarationReview);
 const acknowledgement = /^(?:[嗯哦噢哈]+|好[的吧]?|行|收到了?|明白了?|谢谢|ok)?[\p{P}\p{S}\s]*$/iu;
 
 /** A host-owned controller that learns and acts exclusively through each seat's player API. */
@@ -324,7 +325,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
   function votePlan(snapshot: SnapshotDto): VotePlan | undefined {
     if (!running(snapshot)) return;
     const game = snapshot.game, voting = game.voting, self = game.self;
-    if (!voting || game.phase !== 'day' || game.dayStage !== 'vote' || game.pendingDeclaration || game.pendingDeclarationReview) return;
+    if (!voting || game.phase !== 'day' || game.dayStage !== 'vote' || voteWritesPaused(game)) return;
     const index = voting.order.indexOf(self.seat), own = game.players.find(player => player.seat === self.seat);
     if (index < voting.cursor || index < 0 || !own) return;
     const deadlineAt = voting.deadline + (index - voting.cursor) * (snapshot.setup.times?.vote ?? 5) * 1000;
@@ -392,22 +393,28 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
   function invalidateStaleVote(seat: Seat) {
     const attempt = seat.job?.vote, state = seat.vote;
     if (!attempt || state?.id !== attempt.plan.voteId) return;
-    if (newVoteEvidence(state, attempt, currentVoteEvidence(seat, attempt.plan)).length) abort(seat);
+    if (newVoteEvidence(state, attempt, currentVoteEvidence(seat, attempt.plan)).length) {
+      if (voteWritesPaused(seat.snapshot?.game)) rememberInterruptedVote(seat, attempt);
+      abort(seat);
+    }
+  }
+  function rememberInterruptedVote(seat: Seat, attempt: VoteAttempt) {
+    const state = seat.vote;
+    if (!attempt.review && state?.lastAttempt === attempt && state.id === seat.snapshot?.game?.voting?.id)
+      state.interruptedAttempt = attempt;
+  }
+  function holdingPausedVote(seat: Seat, job: Job) {
+    return !!job.vote && seat.vote?.interruptedAttempt === job.vote && voteWritesPaused(seat.snapshot?.game) && now() < job.plan.deadlineAt;
   }
   function discardInvalidPlan(seat: Seat, job: Job) {
-    const state = seat.vote, game = seat.snapshot?.game;
-    if (job.vote && !job.vote.review && state?.lastAttempt === job.vote
-      && game?.voting?.id === state.id && (job.pausedVoteDispatch || game.pendingDeclaration || game.pendingDeclarationReview)) {
-      // The interrupted initial or eligibility decision has yet to make a submission.
-      state.lastAttempt = undefined;
-    }
+    if (job.vote && voteWritesPaused(seat.snapshot?.game)) rememberInterruptedVote(seat, job.vote);
     abort(seat);
   }
   function voteOffer(seat: Seat, plan: VotePlan): VoteAttempt | undefined {
     const state = seat.vote;
     if (!state || state.id !== plan.voteId) return;
     const previous = state.lastAttempt;
-    const review = previous !== undefined && samePlan(previous.plan, plan);
+    const review = previous !== undefined && previous !== state.interruptedAttempt && samePlan(previous.plan, plan);
     if (review && state.usedReview) return;
     const evidence = currentVoteEvidence(seat, plan);
     if (review && !newVoteEvidence(state, previous, evidence).length) return;
@@ -445,6 +452,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     const input = seat.state.context;
     if (vote && seat.vote) {
       seat.vote.lastAttempt = vote;
+      seat.vote.interruptedAttempt = undefined;
       if (vote.review) seat.vote.usedReview = true;
     }
     const job: Job = { plan, controller: new AbortController(), vote }; seat.job = job;
@@ -475,10 +483,10 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     if (job.vote) await refresh(seat, true);
     else await read(seat);
     if (disposed || seat.job !== job) return;
+    invalidateStaleVote(seat);
+    if (seat.job !== job || holdingPausedVote(seat, job)) return;
     if (!samePlan(job.plan, latestPlan(seat, job.plan.kind))) { discardInvalidPlan(seat, job); return; }
     if (!job.expiredFallback && now() >= job.plan.deadlineAt) { discardInvalidPlan(seat, job); return; }
-    invalidateStaleVote(seat);
-    if (seat.job !== job) return;
     const intent = job.result;
     let retryAfterPause = false;
     try {
@@ -507,12 +515,17 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     } catch (error) {
       if (job.vote && !job.vote.review && error instanceof RoomError && error.code === 'game-busy') {
         // A declaration may pause the engine before its review is visible to this seat.
-        job.pausedVoteDispatch = true;
+        rememberInterruptedVote(seat, job.vote);
         retryAfterPause = true;
       } else if (job.vote?.review) report('AI 玩家投票复核结果未被当前对局接受，保留此前投票状态');
       else report('AI 玩家行动未被当前对局接受');
     }
-    finally { if (seat.job === job && !retryAfterPause) abort(seat); }
+    finally {
+      if (!retryAfterPause) {
+        if (job.vote && seat.vote?.interruptedAttempt === job.vote) seat.vote.interruptedAttempt = undefined;
+        if (seat.job === job) abort(seat);
+      }
+    }
   }
   async function grimoire(seat: Seat) {
     let snapshot = seat.snapshot;
@@ -645,14 +658,15 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
       if (seat.vote?.id !== voteId) seat.vote = voteId === undefined ? undefined : { id: voteId, usedReview: false };
       invalidateStaleVote(seat);
       const job = seat.job;
-      if (job && !samePlan(job.plan, latestPlan(seat, job.plan.kind))) discardInvalidPlan(seat, job);
-      else if (job && now() >= job.plan.deadlineAt && !job.expiredFallback) {
+      const held = job && holdingPausedVote(seat, job);
+      if (job && !held && !samePlan(job.plan, latestPlan(seat, job.plan.kind))) discardInvalidPlan(seat, job);
+      else if (job && !held && now() >= job.plan.deadlineAt && !job.expiredFallback) {
         if (job.plan.kind === 'choice' && seat.state) {
           job.controller.abort(); job.result = fallback(job.plan.question, seat.state.context); job.expiredFallback = true;
           report('AI 玩家决策超时，已采用合法默认行动');
         } else discardInvalidPlan(seat, job);
       }
-      try { await grimoire(seat); if (seat.job?.plan.kind === 'nomination' && seat.job.result) nominationCommitted = true; await commit(seat); }
+      try { await grimoire(seat); if (seat.job?.plan.kind === 'nomination' && seat.job.result) nominationCommitted = true; if (!held) await commit(seat); }
       catch { report('AI 玩家行动暂不可用'); }
     }
     let nominationActive = nominationCommitted || [...seats.values()].some(seat => seat.job?.plan.kind === 'nomination');
@@ -663,7 +677,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
         if (plan?.kind === 'vote') {
           const offer = voteOffer(seat, plan);
           if (!offer) continue;
-          if (!offer.review) { start(seat, plan, offer); continue; }
+          if (!offer.review && !seat.vote?.interruptedAttempt) { start(seat, plan, offer); continue; }
           try {
             await refresh(seat, true);
             if (disposed || !seat.snapshot) continue;

@@ -76,6 +76,7 @@ export const votingSchema = z.strictObject({
   threshold: z.number().int().nonnegative().optional(),
   id: z.string().max(200), nominator: seatSchema, nominee: seatSchema,
   order: z.array(seatSchema).max(20), cursor: z.number().int().min(0).max(20), deadline: timestampSchema,
+  writePaused: z.literal(true).optional(),
   ballots: z.array(z.strictObject({ seat: seatSchema, raised: z.boolean(), useDeadVote: z.boolean().optional(), counted: z.boolean().optional() })).max(20),
 }).refine(vote => vote.cursor <= vote.order.length
   && new Set(vote.order).size === vote.order.length
@@ -120,6 +121,10 @@ export const gameSchema = z.strictObject({
 }).superRefine((game, ctx) => {
   const seats = new Set(game.players.map(player => player.seat));
   const hasNominationSeats = (nomination: { nominator: number; nominee: number }) => seats.has(nomination.nominator) && seats.has(nomination.nominee);
+  if (game.voting?.writePaused && (game.phase !== 'day' || game.lifecycle !== 'running'
+    || !game.self || game.voting.order.indexOf(game.self.seat) < game.voting.cursor)) {
+    ctx.addIssue({ code: 'custom', message: 'inconsistent private ballot availability' });
+  }
   if (game.butlerVote && (!game.voting || game.phase !== 'day' || game.self?.role !== 'butler'
     || !game.players.find(player => player.seat === game.self?.seat)?.alive
     || (game.butlerVote.master === null ? game.butlerVote.unlocked : !seats.has(game.butlerVote.master) || game.butlerVote.master === game.self?.seat))) {

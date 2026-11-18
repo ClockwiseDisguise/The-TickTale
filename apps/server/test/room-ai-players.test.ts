@@ -467,21 +467,25 @@ it('reoffers an interrupted initial decision when the same vote resumes after a 
   expect((await f.application.snapshot(f.host, f.roomId)).game?.voting?.ballots.find(row => row.seat === 3)?.raised).toBe(false);
 });
 
-it.each(['initial', 'initial budget expiry', 'eligibility', 'chat review'] as const)('handles declaration rejection during %s ballot dispatch', async attempt => {
-  const seat = attempt === 'eligibility' ? 2 : 3;
-  const initial = attempt === 'initial' || attempt === 'initial budget expiry';
-  let calls = 0;
+it.each(['initial', 'initial budget expiry', 'initial with new evidence', 'initial with concurrent evidence', 'eligibility', 'eligibility with new evidence', 'chat review'] as const)('handles declaration rejection during %s ballot dispatch', async attempt => {
+  const eligibility = attempt.startsWith('eligibility'), initial = attempt.startsWith('initial');
+  const concurrentEvidence = attempt === 'initial with concurrent evidence';
+  const evidenceDuringPause = concurrentEvidence || attempt.endsWith('new evidence');
+  const newTestimony = '我看到5号是恶魔。';
+  const seat = eligibility ? 2 : 3;
+  const seen: PlayerContext[] = [];
   const f = await fixture({ ...silent, async decide(context, question) {
     if (context.seat === seat && question.kind === 'vote') {
-      calls++;
-      if (attempt === 'chat review' && calls === 2) return result(context, question.id, abstain);
+      seen.push(context);
+      if ((attempt === 'chat review' && seen.length === 2) || (initial && evidenceDuringPause && seen.length === 3))
+        return result(context, question.id, abstain);
     }
     return silent.decide(context, question);
-  } }, attempt === 'eligibility' ? ['soldier', 'butler', 'recluse', 'baron', 'imp'] : undefined);
+  } }, eligibility ? ['soldier', 'butler', 'recluse', 'baron', 'imp'] : undefined);
   await prepareVote(f);
   if (!initial) {
     await f.command('startVote'); await f.pump(4);
-    if (attempt === 'eligibility') { await publicChat(f, 5, withdrawal); await f.pump(4); }
+    if (eligibility) { await publicChat(f, 5, withdrawal); await f.pump(4); }
   }
   let declaration: Promise<unknown> | undefined;
   let accepted = 0;
@@ -496,13 +500,14 @@ it.each(['initial', 'initial budget expiry', 'eligibility', 'chat review'] as co
         if ((await f.application.snapshot(f.host, f.roomId)).game?.pendingDeclarationReview) break;
         await new Promise<void>(resolve => setImmediate(resolve));
       }
+      if (concurrentEvidence) await publicChat(f, 1, newTestimony);
     }
     try { const result = await request(actor, command); accepted++; return result; }
     catch (error) { rejected.push(error); throw error; }
   };
   if (initial) await f.command('startVote');
   if (attempt === 'chat review') await publicChat(f, 5, withdrawal);
-  if (attempt === 'eligibility') {
+  if (eligibility) {
     const voteId = (await f.application.snapshot(f.host, f.roomId)).game!.voting!.id;
     await f.send(f.humans[0]!, 'vote.set', { roomId: f.roomId, voteId, raised: true, useDeadVote: false });
   }
@@ -512,17 +517,34 @@ it.each(['initial', 'initial budget expiry', 'eligibility', 'chat review'] as co
   expect(paused.pendingDeclarationReview?.id).toBe('pause-dispatch');
   expect(rejected[0]).toMatchObject({ code: 'game-busy' });
   expect(await currentHand()).toBe(attempt === 'chat review');
-  const callsBeforeResume = initial ? 1 : attempt === 'eligibility' ? 3 : 2;
-  expect(calls).toBe(callsBeforeResume);
-  if (attempt === 'initial budget expiry') { f.advance(15_001); await f.pump(3); expect(calls).toBe(callsBeforeResume); }
+  const callsBeforeResume = initial ? 1 : eligibility ? 3 : 2;
+  expect(seen).toHaveLength(callsBeforeResume);
+  if (attempt === 'initial budget expiry') { f.advance(15_001); await f.pump(3); }
+  if (evidenceDuringPause && !concurrentEvidence) { await publicChat(f, 1, newTestimony); await f.pump(4); }
+  expect(seen).toHaveLength(callsBeforeResume);
+  const voterSnapshot = (await f.application.snapshot(f.humans[seat - 1]!, f.roomId)).game!;
+  expect(voterSnapshot.pendingDeclarationReview).toBeUndefined();
+  expect(voterSnapshot.voting?.writePaused).toBe(true);
+  expect(paused.voting?.writePaused).toBeUndefined();
   expect(accepted).toBe(0);
+  expect(rejected).toHaveLength(1);
   await f.command('reviewDeclaration', { id: 'pause-dispatch', actor: 4, day: 1, allow: false });
   await declaration; await f.pump(5);
-  expect((await f.application.snapshot(f.host, f.roomId)).game?.voting?.id).toBe(paused.voting?.id);
+  const resumed = (await f.application.snapshot(f.humans[seat - 1]!, f.roomId)).game!.voting;
+  expect(resumed?.id).toBe(paused.voting?.id);
+  expect(resumed?.writePaused).toBeUndefined();
+  if (evidenceDuringPause) expect(resumed?.deadline).toBe(paused.voting?.deadline);
   expect(await currentHand()).toBe(true);
   expect(accepted).toBe(attempt === 'chat review' ? 0 : 1);
-  expect(calls).toBe(callsBeforeResume + (attempt === 'initial budget expiry' ? 1 : 0));
-  if (!initial) { await publicChat(f, 1, witness); await f.pump(4); expect(calls).toBe(callsBeforeResume); }
+  const callsAfterResume = callsBeforeResume + (evidenceDuringPause || attempt === 'initial budget expiry' ? 1 : 0);
+  expect(seen).toHaveLength(callsAfterResume);
+  if (evidenceDuringPause) expect(seen.at(-1)?.chat?.some(row => row.body === newTestimony)).toBe(true);
+  if (!initial) { await publicChat(f, 1, witness); await f.pump(4); expect(seen).toHaveLength(callsAfterResume); }
+  if (initial && evidenceDuringPause) {
+    await publicChat(f, 5, withdrawal); await f.pump(4);
+    expect(seen).toHaveLength(callsAfterResume + 1);
+    expect(await currentHand()).toBe(false);
+  }
 });
 
 it.each(['completed', 'canceled', 'initial pending'] as const)('reviews an AI defense using only delivered bubbles when %s', async outcome => {
