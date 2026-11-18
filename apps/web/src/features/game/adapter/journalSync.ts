@@ -5,6 +5,7 @@ import type { JournalPageDto, SnapshotDto } from '@ticktale/protocol';
 export interface JournalView {
   entries: JournalEntry[];
   epoch: string;
+  loading?: boolean;
   error?: string;
 }
 
@@ -129,7 +130,7 @@ export function createJournalSync(accountId: string, readPage: ReadPage, isConne
   }
 
   return {
-    view: (): JournalView => ({ entries: journalEntries, epoch: journalEpoch, error: journalError }),
+    view: (): JournalView => ({ entries: journalEntries, epoch: journalEpoch, loading: !!journalEpoch && (journalDirty || journalHead > journalOffset), error: journalError }),
     receiveSnapshot,
     pull: pullJournal,
     disconnect: clearJournalRetry,

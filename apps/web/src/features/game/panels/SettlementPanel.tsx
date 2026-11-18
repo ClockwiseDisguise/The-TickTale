@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { Check, Trophy } from 'lucide-react';
+import type { JournalEntry } from '@ticktale/core';
 import { Modal } from '../../../shared/ui/Modal';
+import { roleById } from '../../../shared/roles/catalog';
+import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { JournalList } from '../journal/JournalList';
+import { journalPhase } from '../journal/journalRendering';
+import { journalSeats } from '../journal/journalSeats';
 import type { RoomSnapshot } from '../model';
 import type { AskConfirm, SendCommand } from './types';
 
@@ -35,6 +40,62 @@ export function SettlementNotice({ storageKey, snapshot, active, onViewSettlemen
   </Modal>;
 }
 
-export function SettlementPanel({ snapshot, leave }: { snapshot: RoomSnapshot; send: SendCommand; confirm: AskConfirm; leave(): void }) {
-  return <div className="game-panel-body game-stack"><div className={`settlement-heading settlement-heading--${snapshot.winner}`}><Trophy size={44} strokeWidth={1} /><h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜</h2><p>{snapshot.winnerReason}</p></div><div className="settlement-stats"><span>剧本<strong>{snapshot.script?.name}</strong></span><span>回合<strong>{snapshot.round} 夜</strong></span></div><button className="button button--secondary" onClick={leave}>返回大厅</button><section className="game-section"><h3>关键事件</h3><JournalList entries={snapshot.journal.filter(entry => entry.audience.kind === 'public')} seats={snapshot.seats} /></section></div>;
+export function SettlementPanel({ snapshot, leave, selectedSeatId, selectedEntryIds = [], onClearSeat, onSelectEntries }: {
+  snapshot: RoomSnapshot; send: SendCommand; confirm: AskConfirm; leave(): void;
+  selectedSeatId?: string; selectedEntryIds?: readonly string[];
+  onClearSeat?(): void; onSelectEntries?(entries: readonly JournalEntry[]): void;
+}) {
+  const phaseId = useId();
+  const [phaseFilter, setPhaseFilter] = useState(selectedSeatId ? 'all' : 'latest');
+  const seat = snapshot.seats.find(item => item.id === selectedSeatId);
+  const role = roleById(seat?.revealedRole);
+  const perceivedRole = roleById(seat?.perceivedReveal);
+  const phases = [...new Set(snapshot.journal.map(journalPhase))];
+  const phase = phaseFilter === 'latest' ? phases.at(-1) : phaseFilter;
+  const selectedEntries = snapshot.journal.filter(entry => selectedEntryIds.includes(entry.id));
+  const related = journalSeats(selectedEntries);
+  const includeEntry = (entry: JournalEntry) => (!seat || journalSeats([entry]).includes(seat.number))
+    && (phase === 'all' || journalPhase(entry) === phase);
+  const self = snapshot.seats.find(item => item.id === snapshot.selfSeatId);
+  const lastLife = seat && snapshot.journal.findLast(entry => {
+    const event = entry.event;
+    return ('seat' in event && event.seat === seat.number) && (
+      (event.type === 'life.changed' || event.type === 'life.announced') && event.alive === seat.alive
+      || event.type === 'death.resolved' && event.outcome === 'killed' && !seat.alive
+      || event.type === 'execution.resolved' && event.died && !seat.alive);
+  });
+
+  return <div className="game-panel-body settlement-review">
+    <header className={`settlement-heading settlement-heading--${snapshot.winner}`}>
+      <Trophy size={30} strokeWidth={1.25} aria-hidden="true" />
+      <div><h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜</h2><p>{snapshot.winnerReason}</p></div>
+    </header>
+    <div className="settlement-context"><span>{snapshot.script?.name} · 共 {snapshot.round} 夜</span>
+      {self?.revealedFaction && <span>你{self.revealedFaction === snapshot.winner ? '获胜了' : '落败了'}</span>}
+    </div>
+
+    <section className="settlement-history" aria-label="终局回顾">
+      {seat ? <div className="settlement-player">
+        <RoleIcon role={role} size={64} />
+        <div className="settlement-player__identity"><h3>{seat.number}号 · {seat.name ?? '玩家'}</h3>
+          <p>{role?.name ?? '身份未揭晓'}{seat.revealedFaction && ` · ${seat.revealedFaction === 'good' ? '善良' : '邪恶'}`} · {seat.alive ? '存活' : `${lastLife ? journalPhase(lastLife) : ''}死亡`}</p>
+          {perceivedRole && perceivedRole.id !== role?.id && <p className="settlement-perception">自以为是{perceivedRole.name}</p>}
+        </div>
+        <button type="button" className="text-button" onClick={onClearSeat}>查看全局回顾</button>
+      </div> : <div className="settlement-history__heading"><h3>全局回顾</h3><p>点击圆桌上的玩家，查看与他有关的经历。</p></div>}
+
+      <div className="settlement-toolbar"><label htmlFor={phaseId}>昼夜</label>
+        <select id={phaseId} value={phaseFilter} onChange={event => setPhaseFilter(event.target.value)}>
+          <option value="latest">终局时刻</option><option value="all">全部昼夜</option>
+          {phases.map(label => <option key={label} value={label}>{label}</option>)}
+        </select>
+      </div>
+      {selectedEntries.length > 0 && <p className="settlement-related" role="status">{related.length ? `圆桌已标出 ${related.map(number => `${number}号`).join('、')}` : '本事件没有直接关联的座位'}</p>}
+      {snapshot.journalStatus?.error && <p className="form-error" role="alert">回顾记录同步失败。{snapshot.journalStatus.error}</p>}
+      {snapshot.journalStatus?.loading && !snapshot.journalStatus.error && <p className="muted" role="status">正在同步回顾记录…</p>}
+      <JournalList entries={snapshot.journal} seats={snapshot.seats} reader={{ storyteller: true }}
+        includeEntry={includeEntry} selectedEntryId={selectedEntryIds[0]} onSelectEntries={onSelectEntries} />
+    </section>
+    <footer className="settlement-footer"><button className="button button--secondary" onClick={leave}>返回大厅</button></footer>
+  </div>;
 }

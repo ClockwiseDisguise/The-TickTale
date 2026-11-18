@@ -864,6 +864,11 @@
   text-align:left
 }
 .journal-row-content{flex:1;min-width:0}
+.journal-locate{border:0;background:transparent;color:var(--gold);cursor:pointer;font:inherit;text-decoration:underline;text-underline-offset:4px}
+.journal-locate:hover{color:var(--text)}
+.journal-locate:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.journal-row--selected .journal-row-content{background:var(--surface-raised)}
+.journal-row--selected .timeline-dot{background:var(--gold)}
 .game-timeline .journal-summary{margin:0;color:var(--text);line-height:1.75}
 .journal-details{margin-top:4px;font-size:0.75rem}
 .journal-details>summary,.journal-information-cards>summary{
@@ -1222,6 +1227,28 @@
 }
 .settlement-heading--evil{
   color:var(--danger)
+}
+.settlement-context,.settlement-history__heading p,.settlement-player p,.settlement-related{color:var(--muted)}
+.settlement-player .settlement-perception{color:var(--gold)}
+.settlement-toolbar select{background:var(--surface-soft);border:1px solid var(--line);border-radius:6px;color:var(--text);font:inherit;cursor:pointer}
+.settlement-toolbar select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.settlement-player,.settlement-footer{border-block-start:1px solid var(--line)}
+.settlement-player__identity{overflow-wrap:anywhere}
+.settlement-related{border:1px solid var(--line)}
+.settlement-table-result{color:var(--gold);pointer-events:none;text-align:center}
+.settlement-table-result--evil{color:var(--danger)}
+.settlement-table-result span{color:var(--muted)}
+.game-seat--review-related{outline:2px solid var(--gold);outline-offset:5px}
+.game-seat--review-related::after{border-color:var(--gold)}
+.table-view--finished .game-seat--dead .role-icon{opacity:.85}
+.table-view--finished .game-seat--dead{filter:none}
+.table-view--finished .seat-position>.game-seat{animation:settlement-reveal 360ms cubic-bezier(.16,1,.3,1)}
+@keyframes settlement-reveal{
+  from{opacity:.5;transform:rotateY(-65deg)}
+  to{transform:rotateY(0deg)}
+}
+@media(prefers-reduced-motion:reduce){
+  .table-view--finished .seat-position>.game-seat{animation:none}
 }
 .settlement-stats{
   display:grid;

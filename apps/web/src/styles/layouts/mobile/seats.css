@@ -1,4 +1,12 @@
 /* Compact browser seats layout. Loaded only by layouts/index.css. */
+.settlement-table-result { position:absolute; transform:translate(-50%,-50%); display:flex; align-items:center; flex-direction:column; gap:6px; max-width:35%; }
+.settlement-table-result strong { font-family:var(--font-display); font-size:1.125rem; font-weight:900; white-space:nowrap; }
+.settlement-table-result span { font-size:.8125rem; }
+.settlement-table-result>svg { width:22px; height:22px; }
+.table-view--finished:not(.table-view--mobile-list) .seat-ring-viewport { height:min(100vw,500px); }
+@media (max-width:600px) {
+  .table-view--mobile-list .settlement-table-result { display:none; }
+}
 .profile-privacy .table-avatar-switch { flex-shrink: 0; }
 .table-status { display:flex; justify-content:space-between; }
 .table-status p { font-size:0.875rem; margin:4px 0 0; }

@@ -45,6 +45,7 @@ export interface GameSnapshot {
   times: Record<'night' | 'chat' | 'nomination' | 'debate' | 'vote', number>; deadline?: number; paused: boolean; startedAt: number;
   checklist: { text: string; done: boolean }[];
   myRole?: SelfRole; myAction?: NightAction; journal: JournalEntry[];
+  journalStatus?: { loading: boolean; error?: string };
   nomination?: Nomination; voteResults: VoteResult[]; nominated: string[]; nominators: string[]; candidateId: string | null;
   butlerVote?: { master: string | null; unlocked: boolean };
   winner?: Faction; winnerReason?: string; eventNotice?: string;
