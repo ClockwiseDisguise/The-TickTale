@@ -12,6 +12,7 @@ const withdrawal = /(?:^|[，,。！!；;]\s*)(?:我(?:现在|先|正式|决定)
 const falseClaimExplanation = /(?:我是|我跳)圣徒[^？?]*(?:刚才|之前)(?:我)?(?:假跳|跳)[^？?]*(?:挡刀|吃夜刀)/u;
 const firsthand = /(?:我(?:亲眼|亲耳|亲自|确实)?(?:见到|看到|听见|听到|查到|验到|可以作证)|(?:向|对|跟)我(?:报过|报了|报|说过|说了|亮过|承认过)|我可以旁证)/u;
 const testimony = /(?:报过|报了|亮过|圣徒|调查员|退水|收回|撤回|假跳|挡刀|夜刀|恶魔|邪恶|善良|坏人|好人|验到|查到|旁证|作证)/u;
+const numberedSeat = /\d+\s*号/u;
 
 export function voteEvidence(input: PlayerContext, nominee: number, journal: readonly JournalEntry[],
   groupByMessage: ReadonlyMap<string, string>, groupPending: (groupId: string) => boolean): readonly VoteEvidence[] {
@@ -38,8 +39,9 @@ export function voteEvidence(input: PlayerContext, nominee: number, journal: rea
   for (const row of rows) {
     const assertion = row.words.split(/(?<=[。！？!?；;])/u).filter(part => !/[？?]$/u.test(part)).join('');
     const defends = row.speakerId === nomineeId && (withdrawal.test(assertion) || falseClaimExplanation.test(assertion));
-    const corroborates = row.speakerId !== nomineeId && assertion.split(/[，,。！!；;]/u).some(part => firsthand.test(part) && testimony.test(part))
-      && (seatMention.test(assertion) || (nomineeClaimsSaint && /(?:他|她)[^。；;]*圣徒/u.test(assertion)));
+    const corroborates = row.speakerId !== nomineeId && assertion.split(/[，,。！!；;]/u).some(part =>
+      firsthand.test(part) && testimony.test(part)
+      && (seatMention.test(part) || (nomineeClaimsSaint && !numberedSeat.test(part) && /[他她].*圣徒/u.test(part))));
     if (!defends && !corroborates) continue;
     const content = JSON.stringify([row.speakerId, assertion.replace(/[\p{P}\s]/gu, '')]);
     if (seen.has(content)) continue;

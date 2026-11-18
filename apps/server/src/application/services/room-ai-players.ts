@@ -4,6 +4,7 @@ import type { Application, ChatEvent } from '@ticktale/communication';
 import type { JournalEntry } from '@ticktale/core';
 import { createPlayerSpeechScheduler, type LlmPlayer, type PlayerChatMessage, type PlayerContext, type PlayerDecisionIntent, type PlayerObservation, type PlayerQuestion, type PlayerResult, type PlayerSpeechOpportunity, type PlayerSpeechScheduler, type PlayerSpeechState, type PlayerSpeechTiming, type PlayerSpeechTrigger } from '@ticktale/llm';
 import { PROTOCOL_VERSION, clientRequestSchema, journalPageSchema, type AccountProfileDto, type ClientRequest, type GameDto, type SnapshotDto } from '@ticktale/protocol';
+import { RoomError } from '@ticktale/room';
 import { committedAction, knownSeatResources, playerScriptRoles, publicDaySummary } from './room-ai-player-reference.js';
 import { voteEvidence, type VoteEvidence } from './room-ai-vote-evidence.js';
 import { buildSeatViewpoint, playerChatId } from '@ticktale/llm';
@@ -51,6 +52,7 @@ interface Job {
   readonly vote?: VoteAttempt;
   result?: PlayerDecisionIntent;
   expiredFallback?: boolean;
+  pausedVoteDispatch?: boolean;
 }
 interface Seat {
   readonly profile: AccountProfileDto;
@@ -389,13 +391,13 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
   }
   function invalidateStaleVote(seat: Seat) {
     const attempt = seat.job?.vote, state = seat.vote;
-    if (!attempt || state?.id !== attempt.plan.voteId || (!attempt.review && state.usedReview)) return;
+    if (!attempt || state?.id !== attempt.plan.voteId) return;
     if (newVoteEvidence(state, attempt, currentVoteEvidence(seat, attempt.plan)).length) abort(seat);
   }
   function discardInvalidPlan(seat: Seat, job: Job) {
     const state = seat.vote, game = seat.snapshot?.game;
     if (job.vote && !job.vote.review && state?.lastAttempt === job.vote
-      && game?.voting?.id === state.id && (game.pendingDeclaration || game.pendingDeclarationReview)) {
+      && game?.voting?.id === state.id && (job.pausedVoteDispatch || game.pendingDeclaration || game.pendingDeclarationReview)) {
       // The interrupted initial or eligibility decision has yet to make a submission.
       state.lastAttempt = undefined;
     }
@@ -474,10 +476,11 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     else await read(seat);
     if (disposed || seat.job !== job) return;
     if (!samePlan(job.plan, latestPlan(seat, job.plan.kind))) { discardInvalidPlan(seat, job); return; }
-    if (!job.expiredFallback && now() >= job.plan.deadlineAt) { abort(seat); return; }
+    if (!job.expiredFallback && now() >= job.plan.deadlineAt) { discardInvalidPlan(seat, job); return; }
     invalidateStaleVote(seat);
     if (seat.job !== job) return;
     const intent = job.result;
+    let retryAfterPause = false;
     try {
       if (intent.kind === 'choosePlayers') await send(seat, 'decision.answer', { decisionId: job.plan.question.id, answer: [...intent.seats] });
       else if (intent.kind === 'chooseRole') await send(seat, 'decision.answer', { decisionId: job.plan.question.id, answer: intent.roleId });
@@ -501,11 +504,15 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
         await send(seat, 'game.command', { command: { type: 'publicClaim', claim: { type, target, intentId: randomUUID() } } });
       }
       if (!job.vote) seat.completed.add(job.plan.key);
-    } catch {
-      if (job.vote?.review) report('AI 玩家投票复核结果未被当前对局接受，保留此前投票状态');
+    } catch (error) {
+      if (job.vote && !job.vote.review && error instanceof RoomError && error.code === 'game-busy') {
+        // A declaration may pause the engine before its review is visible to this seat.
+        job.pausedVoteDispatch = true;
+        retryAfterPause = true;
+      } else if (job.vote?.review) report('AI 玩家投票复核结果未被当前对局接受，保留此前投票状态');
       else report('AI 玩家行动未被当前对局接受');
     }
-    finally { if (seat.job === job) abort(seat); }
+    finally { if (seat.job === job && !retryAfterPause) abort(seat); }
   }
   async function grimoire(seat: Seat) {
     let snapshot = seat.snapshot;
@@ -643,7 +650,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
         if (job.plan.kind === 'choice' && seat.state) {
           job.controller.abort(); job.result = fallback(job.plan.question, seat.state.context); job.expiredFallback = true;
           report('AI 玩家决策超时，已采用合法默认行动');
-        } else abort(seat);
+        } else discardInvalidPlan(seat, job);
       }
       try { await grimoire(seat); if (seat.job?.plan.kind === 'nomination' && seat.job.result) nominationCommitted = true; await commit(seat); }
       catch { report('AI 玩家行动暂不可用'); }
