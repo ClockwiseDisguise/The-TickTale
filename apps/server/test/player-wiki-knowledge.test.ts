@@ -58,6 +58,17 @@ describe('player Wiki knowledge', () => {
     expect(options).toMatchObject({ credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' });
   });
 
+  it.each([
+    ['inside the item', '<h2>对抗洗衣妇</h2><p>只属于对抗章节。</p>'],
+    ['inside a nested list', '<ul><li><h2>对抗洗衣妇</h2><p>只属于对抗章节。</p></li></ul>'],
+  ])('stops at the next H2 %s', async (_name, boundary) => {
+    const service = createPlayerWikiKnowledge({ fetch: async () => page(`
+      <h2>伪装成洗衣妇</h2>
+      <ul><li>伪装建议。${boundary}也只属于对抗章节。</li><li>另一个对抗项目。</li></ul>`) });
+
+    await expect(service.load([bluff('Washerwoman')], call())).resolves.toMatchObject([advice('Washerwoman', '伪装建议。')]);
+  });
+
   it('ignores unknown roles and applies a four-query limit to valid unique advice', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>();
     const service = createPlayerWikiKnowledge({ fetch });
@@ -160,6 +171,37 @@ describe('player Wiki knowledge', () => {
     await vi.advanceTimersByTimeAsync(1_200);
     await expect(loaded).resolves.toEqual([]);
     expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    service.dispose();
+  });
+
+  it('keeps timed-out source requests in their slots until their fetches settle', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const first = defer<Response>();
+    const second = defer<Response>();
+    const third = defer<Response>();
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+      .mockReturnValueOnce(third.promise);
+    const service = createPlayerWikiKnowledge({ fetch });
+    const earlier = service.load([bluff('Washerwoman'), bluff('Librarian')], call());
+    await vi.advanceTimersByTimeAsync(100);
+    const queued = service.load([bluff('Chef')], call());
+    const shared = service.load([bluff('Washerwoman')], call());
+
+    await vi.advanceTimersByTimeAsync(1_100);
+    await expect(earlier).resolves.toEqual([]);
+    await expect(shared).resolves.toEqual([]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls.every(([, init]) => init?.signal?.aborted)).toBe(true);
+
+    first.resolve(page(section('伪装成洗衣妇', '超过来源时限。')));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    third.resolve(page(section('伪装成厨师', '可用的伪装建议。')));
+    await expect(queued).resolves.toMatchObject([advice('Chef', '可用的伪装建议。')]);
+    second.resolve(page(section('伪装成图书管理员', '超过来源时限。')));
     service.dispose();
   });
 

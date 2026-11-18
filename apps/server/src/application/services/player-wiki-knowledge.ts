@@ -73,9 +73,10 @@ function* descendants(root: HtmlNode, skipChildren?: (node: HtmlElement) => bool
   }
 }
 
-function plainText(node: HtmlElement, excludeNestedLists = false): string {
+function plainText(node: HtmlElement, sectionNodes?: ReadonlySet<HtmlNode>): string {
   const parts: string[] = [];
-  for (const child of descendants(node, el => excludeNestedLists && ['ul', 'ol'].includes(el.tagName))) {
+  for (const child of descendants(node, el => node.tagName === 'li' && ['ul', 'ol'].includes(el.tagName))) {
+    if (sectionNodes && !sectionNodes.has(child)) break;
     if ('value' in child) parts.push(child.value);
     if (element(child) && (child.tagName === 'br' || child.tagName === 'p')) parts.push(' ');
   }
@@ -98,20 +99,23 @@ function insideListItem(node: HtmlElement): boolean {
 function bluffParagraphs(html: string, anchor: string): string[] {
   const fragment = parseFragment(html);
   const content = [...descendants(fragment)].find(node => element(node) && hasClass(node, 'mw-parser-output')) ?? fragment;
-  const paragraphs: string[] = [];
+  const sectionNodes = new Set<HtmlNode>();
+  const blocks: HtmlElement[] = [];
   let inSection = false;
   for (const node of descendants(content, el => el.tagName === 'h1' || el.tagName === 'h2')) {
-    if (!element(node)) continue;
-    if (node.tagName === 'h1' || node.tagName === 'h2') {
+    if (element(node) && (node.tagName === 'h1' || node.tagName === 'h2')) {
       if (inSection) break;
       inSection = node.tagName === 'h2' && matchesHeading(node, anchor);
+      continue;
     }
-    if (inSection && (node.tagName === 'li' || (node.tagName === 'p' && !insideListItem(node)))) {
-      const paragraph = plainText(node, node.tagName === 'li');
-      if (paragraph) paragraphs.push(paragraph);
+    if (!inSection) continue;
+    sectionNodes.add(node);
+    if (element(node) && (node.tagName === 'li' || (node.tagName === 'p' && !insideListItem(node)))) {
+      blocks.push(node);
     }
   }
-  return paragraphs;
+  // A list item can contain the next H2, including inside a nested list.
+  return blocks.map(node => plainText(node, sectionNodes)).filter(Boolean);
 }
 
 async function readWikiJson(response: Response, signal: AbortSignal): Promise<unknown> {
@@ -182,7 +186,10 @@ export function createPlayerWikiKnowledge(options: Options = {}): {
       request.controller = controller;
       active++;
       const timer = setTimeout(() => controller.abort(), timeoutMs);
-      const abort = () => finish(null);
+      const abort = () => {
+        clearTimeout(timer);
+        answer(null);
+      };
       controller.signal.addEventListener('abort', abort, { once: true });
       void fetchBluff(fetchPage, request, controller.signal).then(finish, () => finish(null));
 
@@ -191,11 +198,16 @@ export function createPlayerWikiKnowledge(options: Options = {}): {
         clearTimeout(timer);
         controller.signal.removeEventListener('abort', abort);
         pending.delete(request.id);
+        // A fetch can take additional time to settle after receiving its abort signal.
         active--;
+        if (!controller.signal.aborted) answer(content);
+        drain();
+      }
+
+      function answer(content: AdviceContent | null): void {
         if (!disposed) cache.set(request.id, { content, expiresAt: now() + (content ? ttlMs : FAILURE_TTL_MS) });
         for (const listener of request.listeners) listener(content);
         request.listeners.clear();
-        drain();
       }
     }
   }
@@ -234,6 +246,7 @@ export function createPlayerWikiKnowledge(options: Options = {}): {
         if (cached.content) results[index] = { ...row, ...cached.content };
         continue;
       }
+      if (pending.get(role.id)?.controller?.signal.aborted) continue;
       remote.push({ query: row, index, page: { id: role.id, title: wikiTitle(role), anchor, url } });
     }
 
