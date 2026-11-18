@@ -26,6 +26,15 @@ function clip(value: string, limit: number) {
   return value.slice(0, end) + '…';
 }
 
+function fitText(text: string, displayLimit: number, jsonRoom: number) {
+  let value = clip(text, Math.min(displayLimit, jsonRoom));
+  while (JSON.stringify(value).length - 2 > jsonRoom) {
+    if (value.length <= 1) return '…';
+    value = clip(value, Math.floor(value.length / 2));
+  }
+  return value;
+}
+
 /** Core state and rules are mandatory. Fill the remaining JSON budget from source-anchored rows. */
 export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, maxChars: number) {
   const memory = buildSeatViewpoint(input);
@@ -66,14 +75,9 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
   }
   function addText<K extends 'text' | 'body', T extends Record<K, string>>(section: T[], row: T, limit: number, key: K) {
     const overhead = JSON.stringify({ ...row, [key]: '' }).length + (section.length ? 1 : 0);
-    const size = Math.min(limit, available - overhead);
-    if (size < 1) return false;
-    let value = clip(row[key], size);
-    // JSON escaping may consume more than one character per displayed character.
-    while (!add(section, { ...row, [key]: value })) {
-      if (value.length <= 1) return false;
-      value = clip(value, Math.floor(value.length / 2));
-    }
+    if (available - overhead < 1) return false;
+    const value = fitText(row[key], limit, available - overhead);
+    if (!add(section, { ...row, [key]: value })) return false;
     truncated ||= value !== row[key];
     return true;
   }
@@ -90,29 +94,48 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
   const accused = nomineeMention ? dispute.filter(row => isNominee(row) || nomineeMention.test(row.text)) : dispute;
   const defense = [...memory.evidence].reverse().find(row => row.kind === 'claim' && row.sourceIds[0] === row.id
     && (task.kind !== 'vote' || isNominee(row)) && /退水|撤回|辩护|澄清|收回/u.test(row.text));
-  const priorAccusations = new Map<string, EvidenceItem>();
-  let withdrawn: readonly EvidenceItem[] = [];
+  const priorAccusations = new Map<string, EvidenceItem[]>();
+  const counterpart = new Map<string, string>();
+  const withdrawals: EvidenceItem[] = [];
   for (const item of accused) {
     if (!nomineeMention?.test(item.text) || !item.speakerId || isNominee(item)) continue;
     if (/收回|撤回|撤销/u.test(item.text)) {
       const prior = priorAccusations.get(item.speakerId);
-      if (prior) withdrawn = [prior, item];
+      if (!prior?.length) continue;
+      for (const accusation of prior) counterpart.set(accusation.id, item.id);
+      counterpart.set(item.id, prior[0]!.id);
+      withdrawals.push(item);
+      priorAccusations.delete(item.speakerId);
     } else if (/指控|怀疑|坏人|邪恶|恶魔/u.test(item.text)) {
-      priorAccusations.set(item.speakerId, item);
+      const prior = priorAccusations.get(item.speakerId) ?? [];
+      prior.push(item);
+      priorAccusations.set(item.speakerId, prior);
     }
   }
-  const pinned = [accused[0], defense, ...withdrawn, dispute[0], dispute.at(-1)].filter((item): item is EvidenceItem => item !== undefined);
+  const pinned = [accused[0], defense, ...withdrawals, dispute[0], dispute.at(-1)].filter((item): item is EvidenceItem => item !== undefined);
   const index = new Map(memory.evidence.map(row => [row.id, row]));
   const retained = new Set<string>();
   function retain(item: EvidenceItem) {
     if (retained.has(item.id)) return;
-    for (const id of item.sourceIds) {
-      if (id === item.id || retained.has(id)) continue;
-      const original = index.get(id);
-      if (original) retain(original);
-      if (!retained.has(id)) return;
+    // Plan the complete set before spending its budget: an accusation travels with its withdrawal and a relay with its originals.
+    const batch = new Map([[item.id, item]]);
+    for (const row of batch.values()) {
+      for (const id of [...row.sourceIds, counterpart.get(row.id)]) {
+        if (id === undefined || retained.has(id) || batch.has(id)) continue;
+        const linked = index.get(id);
+        if (linked) batch.set(id, linked);
+      }
     }
-    if (addText(viewpoint.evidence, item, 750, 'text')) retained.add(item.id);
+    let overhead = viewpoint.evidence.length ? 0 : -1;
+    for (const row of batch.values()) overhead += JSON.stringify({ ...row, text: '' }).length + 1;
+    const share = Math.floor((available - overhead) / batch.size);
+    if (share < 1) return;
+    for (const row of batch.values()) {
+      const text = fitText(row.text, 750, share);
+      add(viewpoint.evidence, { ...row, text });
+      retained.add(row.id);
+      truncated ||= text !== row.text;
+    }
   }
   pinned.forEach(retain);
   if (defense && retained.has(defense.id)) includeMentionedRoles(defense.text);
@@ -126,6 +149,7 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
     const selected = new Set(target.map(row => row.id));
     for (const row of [...source].reverse()) {
       if (selected.has(row.id)) continue;
+      if (counterpart.has(row.id) && !retained.has(row.id)) { truncated = true; continue; }
       if (!addText(target as PlayerFact[], row, 1000, 'text')) { truncated = true; break; }
       if (row.claimantSeat !== undefined) includeMentionedRoles(target.at(-1)!.text);
     }
@@ -140,6 +164,7 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
   }
   for (let i = input.chat.length - 1; i >= 0; i--) {
     const row = input.chat[i]!, id = playerChatId(row), item = index.get(id)!;
+    if (counterpart.has(id) && !retained.has(id)) { truncated = true; continue; }
     const cited = item.sourceIds.filter(source => source !== id);
     for (const original of cited) if (!retained.has(original)) retain(index.get(original)!);
     if (cited.some(original => !retained.has(original))) { truncated = true; continue; }

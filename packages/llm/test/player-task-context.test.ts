@@ -39,6 +39,14 @@ it('uses the same attribution for 表示 and 刚才说, preserving independent o
   expect(project(input).chat[5].sourceIds).toEqual([id(5), id(0)]);
 });
 
+it('retains question uncertainty in both quoted and unquoted attribution before matching a source', () => {
+  const input = { ...context(), chat: [message(1, 'p2', '4号是坏人。'), message(2, 'p3', '2号说：4号是坏人？'),
+    message(3, 'p3', '2号说：“4号是坏人？”'), message(4, 'p2', '4号是坏人？'),
+    message(5, 'p3', '2号说：4号是坏人？'), message(6, 'p3', '2号说：“4号是坏人？”'), message(7, 'p3', '2号说：4号是坏人。')] };
+  const rows = buildSeatViewpoint(input).evidence.filter(row => row.speakerId);
+  expect(rows.slice(1).map(row => row.sourceIds)).toEqual([[], [], [rows[3]!.id], [rows[3]!.id], [rows[3]!.id], [rows[0]!.id]]);
+});
+
 it('pins the original accuser’s explicit retraction together with a nominee’s clarification comparing accounts', () => {
   const input = { ...context(), chat: [message(1, 'p1', '我怀疑3号被查到是坏人。'),
     message(2, 'p1', '我收回对3号的指控。'), message(3, 'p3', '我澄清一下，昨夜没有醒，和2号说的一样。'),
@@ -46,6 +54,21 @@ it('pins the original accuser’s explicit retraction together with a nominee’
   const p = project(input);
   for (const seq of [1, 2, 3]) expect(p.viewpoint.evidence).toContainEqual(expect.objectContaining({ id: `chat:["game-one","public",${seq}]` }));
   expect(p.historyTruncated).toBe(true);
+});
+
+it('keeps each prioritized accuser’s withdrawal with their own accusation as further accusers retract', () => {
+  const chat = [message(1, 'p1', '我怀疑3号被查到是坏人。'), message(2, 'p1', '我收回对3号的指控。'),
+    message(3, 'p3', '我澄清一下，昨夜没有醒。'), message(4, 'p2', '我怀疑3号是坏人。'),
+    message(5, 'p2', '我撤回对3号的指控。'), message(6, 'p5', '我怀疑3号是恶魔。'), message(7, 'p5', '我撤回对3号的指控。'),
+    ...Array.from({ length: 100 }, (_, i) => message(i + 8, 'p4', '我怀疑5号没说清。' + '仍要讨论。'.repeat(30)))];
+  const projectedIds = (budget: number): Set<string> => new Set(project({ ...context(), chat }, budget).viewpoint.evidence.map((row: { id: string }) => row.id));
+  const ids = projectedIds(16000);
+  const id = (seq: number) => `chat:["game-one","public",${seq}]`;
+  for (const seq of [1, 2, 3, 4, 5, 6, 7]) expect(ids.has(id(seq))).toBe(true);
+  for (const budget of [1200, 1600, 2200]) {
+    const tight = projectedIds(budget);
+    for (const [accusation, withdrawal] of [[1, 2], [4, 5], [6, 7]] as const) expect(tight.has(id(accusation))).toBe(tight.has(id(withdrawal)));
+  }
 });
 
 it('keeps task and defense cards while old all-script mentions stay optional under the budget', () => {
@@ -92,6 +115,16 @@ it('uses the same affirmative forms for delivered own position and ignores a quo
   const input = { ...context(), scriptRoles: catalogue, chat: [
     message(1, 'p2', '听明白了吗？我其实是“圣徒”。'), message(2, 'p2', '3号刚才说：“我其实是厨师。”')] };
   expect(buildSeatViewpoint(input).position).toContain('我其实是“圣徒”');
+});
+
+it('preserves an affirmative own role claim and its independently quoted source while ignoring a purely relayed role claim', () => {
+  const input = { ...context(), scriptRoles: catalogue, chat: [message(1, 'p3', '4号是坏人。'), message(2, 'p2', '我是“圣徒”。3号刚才说4号是坏人。'),
+    message(3, 'p3', '我其实是厨师。'), message(4, 'p2', '3号说：“我其实是厨师。”')] };
+  const memory = buildSeatViewpoint(input);
+  const claims = memory.evidence.filter(row => row.speakerId);
+  expect(claims[1]!.sourceIds).toEqual([claims[1]!.id, claims[0]!.id]);
+  expect(claims[3]!.sourceIds).toEqual([claims[2]!.id]);
+  expect(memory.position).toContain('我是“圣徒”');
 });
 
 it('chooses a documented cover and lets the perceived custom role describe its missing public explanation', async () => {
