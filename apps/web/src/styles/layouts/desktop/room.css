@@ -193,6 +193,7 @@
 .game-workspace { padding-bottom: 12px; }
 html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .game-app { display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; }
+.solo-game-app .game-sky { position: absolute; }
 .game-app .app-header { flex-shrink: 0; }
 .game-workspace { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; margin: 0 auto; }
 .room-heading { flex-shrink: 0; }
