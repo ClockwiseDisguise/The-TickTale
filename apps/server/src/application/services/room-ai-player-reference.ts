@@ -1,5 +1,5 @@
 import { journalRoleName } from '@ticktale/characters/journal-text';
-import { publicRoleDescription, roleCategoryNames } from '@ticktale/characters/reference';
+import { publicRoleDescription, publicRoleMechanic, roleCategoryNames } from '@ticktale/characters/reference';
 import type { GameDto, SnapshotDto } from '@ticktale/protocol';
 
 const seats = (values: readonly number[]) => values.map(value => `${value}号`).join('、') || '无';
@@ -10,7 +10,10 @@ export function playerScriptRoles(snapshot: SnapshotDto, perceivedRole: string |
   if (perceivedRole) ids.add(perceivedRole);
   return [...ids].map(id => {
     const role = publicRoleDescription(id);
-    if (role) return { id, name: role.name, ability: `${roleCategoryNames[role.category]}。${role.text.replaceAll('夜晚*', '夜晚（首夜除外）')}` };
+    if (role) {
+      const mechanics = publicRoleMechanic(id);
+      return { id, name: role.name, ...(mechanics && { mechanics }), ability: `${roleCategoryNames[role.category]}。${role.text.replaceAll('夜晚*', '夜晚（首夜除外）')}` };
+    }
     const custom = snapshot.roles.find(role => role.id === id);
     return { id, name: custom?.name ?? id, ability: `${custom ? roleCategoryNames[custom.team] + '。' : ''}暂无公开能力说明。`, missingPublicAbility: true };
   });

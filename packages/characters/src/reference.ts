@@ -2,6 +2,30 @@ import type { GameInformation } from '@ticktale/core';
 import { publicRoleDescription } from './public-role-descriptions.js';
 
 export { publicRoleDescription, publicRoleDescriptions, roleCategoryNames, type Category } from './public-role-descriptions.js';
+
+const roleMechanics = {
+  Washerwoman: 'first-night-pair-townsfolk',
+  Librarian: 'first-night-pair-outsider',
+  Investigator: 'first-night-pair-minion',
+  Chef: 'first-night-count',
+  Clockmaker: 'first-night-count',
+  Grandmother: 'first-night-single-role',
+  Empath: 'living-neighbor-count',
+  Fortuneteller: 'two-player-demon',
+  Undertaker: 'executed-role',
+  Ravenkeeper: 'night-death-role',
+  Saint: 'execution-loss',
+} as const;
+
+export type PublicRoleMechanic = typeof roleMechanics[keyof typeof roleMechanics];
+
+/** A known role's public ability can constrain how a player reports using it. */
+export function publicRoleMechanic(id: string): PublicRoleMechanic | undefined {
+  const role = publicRoleDescription(id);
+  const mechanics: Readonly<Partial<Record<string, PublicRoleMechanic>>> = roleMechanics;
+  return role ? mechanics[role.id] : undefined;
+}
+
 const roleName = (id: string) => publicRoleDescription(id)?.name ?? id;
 const faction = (value: 'good' | 'evil') => value === 'good' ? '善良' : '邪恶';
 const defaultName = (seat: number) => `${seat}号`;

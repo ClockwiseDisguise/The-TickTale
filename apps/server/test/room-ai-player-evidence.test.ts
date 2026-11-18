@@ -157,7 +157,7 @@ it('gives the perceived role and other script possibilities their public ability
   const context = await votingContext();
   expect(context.self).toEqual({ role: 'fortune-teller', alignment: 'good' });
   expect(context.scriptRoles?.map(row => row.id)).toEqual(['fortune-teller', 'scarlet-woman', 'imp']);
-  expect(context.scriptRoles).toContainEqual({ id: 'fortune-teller', name: '占卜师', ability: expect.stringMatching(/善良玩家.*视为恶魔/) });
+  expect(context.scriptRoles).toContainEqual({ id: 'fortune-teller', name: '占卜师', mechanics: 'two-player-demon', ability: expect.stringMatching(/善良玩家.*视为恶魔/) });
   expect(context.scriptRoles).toContainEqual({ id: 'scarlet-woman', name: '红唇女郎', ability: expect.stringContaining('五名') });
 });
 
