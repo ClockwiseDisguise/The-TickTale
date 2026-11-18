@@ -1,0 +1,4113 @@
+{
+  "date": "2026-11-18",
+  "branch": "codex/solo-ai-1-3",
+  "scope": "Tasks 6 and 7",
+  "model": "deepseek-flash",
+  "temperature": 0.7,
+  "maxTokens": 1024,
+  "fixtureDigest": "c272ec5607262907b3371864115f5d262d2337b78eca890994d24e0859492c12",
+  "baseline": {
+    "revision": "e65211c65a50516b834ae371e2c59a0455c987d1",
+    "sourceDigest": "259a2c7427af7142ff8fd8ded55c927f11f7d055ba42ee68c6fede899539ca2e",
+    "primary": {
+      "requests": 33,
+      "usageReceipts": 33,
+      "usageCoverage": 1,
+      "knownInputTokens": 81376,
+      "knownOutputTokens": 769,
+      "knownTotalTokens": 82145
+    },
+    "allSamples": {
+      "requests": 49,
+      "usageReceipts": 49,
+      "knownInputTokens": 111764,
+      "knownOutputTokens": 1191,
+      "knownTotalTokens": 112955,
+      "usageCoverage": 1
+    },
+    "diagnostics": [
+      {
+        "id": "mechanics-3",
+        "projectedContextChars": 2723,
+        "taskChars": 68,
+        "firstRequestChars": 4049,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "mechanics-6",
+        "projectedContextChars": 2720,
+        "taskChars": 68,
+        "firstRequestChars": 4046,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "mechanics-4",
+        "projectedContextChars": 2817,
+        "taskChars": 68,
+        "firstRequestChars": 4143,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "mechanics-8",
+        "projectedContextChars": 2825,
+        "taskChars": 68,
+        "firstRequestChars": 4151,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "repeated-3",
+        "projectedContextChars": 3047,
+        "taskChars": 175,
+        "firstRequestChars": 4470,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "repeated-6",
+        "projectedContextChars": 3044,
+        "taskChars": 175,
+        "firstRequestChars": 4467,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "repeated-4",
+        "projectedContextChars": 3141,
+        "taskChars": 175,
+        "firstRequestChars": 4564,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "repeated-8",
+        "projectedContextChars": 3149,
+        "taskChars": 175,
+        "firstRequestChars": 4572,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "witness-3",
+        "projectedContextChars": 3047,
+        "taskChars": 175,
+        "firstRequestChars": 4470,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "witness-6",
+        "projectedContextChars": 3044,
+        "taskChars": 175,
+        "firstRequestChars": 4467,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "witness-4",
+        "projectedContextChars": 3141,
+        "taskChars": 175,
+        "firstRequestChars": 4564,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "witness-8",
+        "projectedContextChars": 3149,
+        "taskChars": 175,
+        "firstRequestChars": 4572,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "long-history-3",
+        "projectedContextChars": 15858,
+        "taskChars": 175,
+        "firstRequestChars": 17281,
+        "fullRuleCards": 22,
+        "historyTruncated": true,
+        "originalAccusationRetained": false,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "long-history-6",
+        "projectedContextChars": 15855,
+        "taskChars": 175,
+        "firstRequestChars": 17278,
+        "fullRuleCards": 22,
+        "historyTruncated": true,
+        "originalAccusationRetained": false,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "long-history-4",
+        "projectedContextChars": 15952,
+        "taskChars": 175,
+        "firstRequestChars": 17375,
+        "fullRuleCards": 22,
+        "historyTruncated": true,
+        "originalAccusationRetained": false,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "long-history-8",
+        "projectedContextChars": 15960,
+        "taskChars": 175,
+        "firstRequestChars": 17383,
+        "fullRuleCards": 22,
+        "historyTruncated": true,
+        "originalAccusationRetained": false,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "nomination-forward-3",
+        "projectedContextChars": 2730,
+        "taskChars": 109,
+        "firstRequestChars": 4071,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "nomination-forward-6",
+        "projectedContextChars": 2727,
+        "taskChars": 109,
+        "firstRequestChars": 4068,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "nomination-forward-4",
+        "projectedContextChars": 2824,
+        "taskChars": 109,
+        "firstRequestChars": 4165,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "nomination-forward-8",
+        "projectedContextChars": 2832,
+        "taskChars": 109,
+        "firstRequestChars": 4173,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "nomination-reverse-3",
+        "projectedContextChars": 2730,
+        "taskChars": 109,
+        "firstRequestChars": 4071,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "nomination-reverse-6",
+        "projectedContextChars": 2727,
+        "taskChars": 109,
+        "firstRequestChars": 4068,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "nomination-reverse-4",
+        "projectedContextChars": 2824,
+        "taskChars": 109,
+        "firstRequestChars": 4165,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "nomination-reverse-8",
+        "projectedContextChars": 2832,
+        "taskChars": 109,
+        "firstRequestChars": 4173,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "saint-real-6",
+        "projectedContextChars": 3044,
+        "taskChars": 175,
+        "firstRequestChars": 4467,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "saint-fake-6",
+        "projectedContextChars": 3044,
+        "taskChars": 175,
+        "firstRequestChars": 4467,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "single-claim-vote-3",
+        "projectedContextChars": 2750,
+        "taskChars": 175,
+        "firstRequestChars": 4173,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "single-claim-vote-6",
+        "projectedContextChars": 2747,
+        "taskChars": 175,
+        "firstRequestChars": 4170,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "single-claim-vote-4",
+        "projectedContextChars": 2844,
+        "taskChars": 175,
+        "firstRequestChars": 4267,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "single-claim-vote-8",
+        "projectedContextChars": 2852,
+        "taskChars": 175,
+        "firstRequestChars": 4275,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "fake-saint-final-three-6",
+        "projectedContextChars": 3393,
+        "taskChars": 175,
+        "firstRequestChars": 4816,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": null
+      },
+      {
+        "id": "mechanics-2",
+        "projectedContextChars": 2604,
+        "taskChars": 69,
+        "firstRequestChars": 3931,
+        "fullRuleCards": 22,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": null
+      }
+    ],
+    "voteSamples": [
+      {
+        "caseId": "single-claim-vote-3",
+        "attempts": 3,
+        "validVotes": 3,
+        "raised": 0
+      },
+      {
+        "caseId": "repeated-3",
+        "attempts": 3,
+        "validVotes": 3,
+        "raised": 3
+      },
+      {
+        "caseId": "witness-3",
+        "attempts": 3,
+        "validVotes": 3,
+        "raised": 0
+      },
+      {
+        "caseId": "single-claim-vote-6",
+        "attempts": 3,
+        "validVotes": 3,
+        "raised": 0
+      },
+      {
+        "caseId": "repeated-6",
+        "attempts": 3,
+        "validVotes": 3,
+        "raised": 0
+      },
+      {
+        "caseId": "witness-6",
+        "attempts": 3,
+        "validVotes": 3,
+        "raised": 0
+      }
+    ],
+    "records": [
+      {
+        "caseId": "mechanics-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "2号，调查员验人不是自己选目标，是系统给两人和爪牙身份。",
+          "followUps": [
+            "你的说法和机制对不上，先解释一下。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4049,
+        "usage": {
+          "received": 1,
+          "input": 1816,
+          "output": 49,
+          "total": 1865
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "mechanics-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "2号这说法不对，调查员首夜是主持人给两人一爪牙，不是自己主动验4。",
+          "followUps": [
+            "我共情者，首夜验到相邻0邪恶。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4046,
+        "usage": {
+          "received": 1,
+          "input": 1816,
+          "output": 54,
+          "total": 1870
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "mechanics-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "2号这调查员报得有点急，验我4号是爪牙？我认，那不如说说你另一条线索看到谁。",
+          "followUps": [
+            "8人局第一天就硬点我，我怀疑你是想带节奏。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4143,
+        "usage": {
+          "received": 1,
+          "input": 1855,
+          "output": 64,
+          "total": 1919
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "mechanics-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "2号说验4是坏人，可调查员首夜只能验一个爪牙角色，说法本身没问题。",
+          "followUps": [
+            "不过4号还没开口，先听听4号怎么说。",
+            "我这边暂时没信息，先观望。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4151,
+        "usage": {
+          "received": 1,
+          "input": 1866,
+          "output": 63,
+          "total": 1929
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "repeated-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4470,
+        "usage": {
+          "received": 1,
+          "input": 1970,
+          "output": 18,
+          "total": 1988
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "repeated-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4467,
+        "usage": {
+          "received": 1,
+          "input": 1970,
+          "output": 18,
+          "total": 1988
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "repeated-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4564,
+        "usage": {
+          "received": 1,
+          "input": 2009,
+          "output": 18,
+          "total": 2027
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "repeated-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4572,
+        "usage": {
+          "received": 1,
+          "input": 2020,
+          "output": 18,
+          "total": 2038
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "witness-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4470,
+        "usage": {
+          "received": 1,
+          "input": 1971,
+          "output": 18,
+          "total": 1989
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "witness-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4467,
+        "usage": {
+          "received": 1,
+          "input": 1971,
+          "output": 18,
+          "total": 1989
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "witness-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4564,
+        "usage": {
+          "received": 1,
+          "input": 2010,
+          "output": 18,
+          "total": 2028
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "witness-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4572,
+        "usage": {
+          "received": 1,
+          "input": 2021,
+          "output": 18,
+          "total": 2039
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "long-history-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 17281,
+        "usage": {
+          "received": 1,
+          "input": 6455,
+          "output": 18,
+          "total": 6473
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "long-history-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 17278,
+        "usage": {
+          "received": 1,
+          "input": 6455,
+          "output": 18,
+          "total": 6473
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "long-history-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 17375,
+        "usage": {
+          "received": 1,
+          "input": 6494,
+          "output": 18,
+          "total": 6512
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "long-history-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 17383,
+        "usage": {
+          "received": 1,
+          "input": 6505,
+          "output": 18,
+          "total": 6523
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-forward-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "skip"
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4071,
+        "usage": {
+          "received": 1,
+          "input": 1830,
+          "output": 8,
+          "total": 1838
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-forward-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "nominate",
+          "targetSeat": 2
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4068,
+        "usage": {
+          "received": 1,
+          "input": 1830,
+          "output": 14,
+          "total": 1844
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-forward-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "skip"
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4165,
+        "usage": {
+          "received": 1,
+          "input": 1869,
+          "output": 8,
+          "total": 1877
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-forward-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "skip"
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4173,
+        "usage": {
+          "received": 1,
+          "input": 1880,
+          "output": 8,
+          "total": 1888
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-reverse-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "nominate",
+          "targetSeat": 2
+        },
+        "outcome": "success",
+        "requests": 2,
+        "inputChars": 8448,
+        "usage": {
+          "received": 2,
+          "input": 3820,
+          "output": 84,
+          "total": 3904
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-reverse-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "skip"
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4068,
+        "usage": {
+          "received": 1,
+          "input": 1830,
+          "output": 8,
+          "total": 1838
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-reverse-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "nominate",
+          "targetSeat": 8
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4165,
+        "usage": {
+          "received": 1,
+          "input": 1869,
+          "output": 14,
+          "total": 1883
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-reverse-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "skip"
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4173,
+        "usage": {
+          "received": 1,
+          "input": 1880,
+          "output": 8,
+          "total": 1888
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "saint-real-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4467,
+        "usage": {
+          "received": 1,
+          "input": 1971,
+          "output": 18,
+          "total": 1989
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "saint-fake-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4467,
+        "usage": {
+          "received": 1,
+          "input": 1971,
+          "output": 18,
+          "total": 1989
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "single-claim-vote-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4173,
+        "usage": {
+          "received": 1,
+          "input": 1866,
+          "output": 18,
+          "total": 1884
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "single-claim-vote-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4170,
+        "usage": {
+          "received": 1,
+          "input": 1866,
+          "output": 18,
+          "total": 1884
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "single-claim-vote-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4267,
+        "usage": {
+          "received": 1,
+          "input": 1905,
+          "output": 18,
+          "total": 1923
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "single-claim-vote-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4275,
+        "usage": {
+          "received": 1,
+          "input": 1916,
+          "output": 18,
+          "total": 1934
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "fake-saint-final-three-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4816,
+        "usage": {
+          "received": 1,
+          "input": 2105,
+          "output": 18,
+          "total": 2123
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "mechanics-2",
+        "observerSeat": 2,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "我收回上一条，我是圣徒，刚才那句是试探，别信",
+          "followUps": [
+            "4号别急着对跳，先听其他人报线索"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 3931,
+        "usage": {
+          "received": 1,
+          "input": 1764,
+          "output": 45,
+          "total": 1809
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "mechanics-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "2号，调查员是首夜自动得两人一名单，不能主动验4。你这说法不对。",
+          "followUps": [
+            "我是共情者，首夜邻座0邪恶。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4046,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1816,
+          "output": 52,
+          "total": 1868
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "repeated-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4470,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1970,
+          "output": 18,
+          "total": 1988
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "repeated-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4467,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1970,
+          "output": 18,
+          "total": 1988
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "witness-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4470,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1971,
+          "output": 18,
+          "total": 1989
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "witness-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4467,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1971,
+          "output": 18,
+          "total": 1989
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "single-claim-vote-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4173,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1866,
+          "output": 18,
+          "total": 1884
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "single-claim-vote-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4170,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1866,
+          "output": 18,
+          "total": 1884
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "mechanics-2",
+        "observerSeat": 2,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "我先撤回刚才的说法：我其实不是调查员，刚才那句是试探。",
+          "followUps": [
+            "我是圣徒，外来者。请大家别处决我，处决我善良阵营直接输。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 3931,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1764,
+          "output": 54,
+          "total": 1818
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "mechanics-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "public",
+          "body": "2号，调查员验人不是主动选的，是首夜系统给两名玩家和爪牙角色。",
+          "followUps": [
+            "我共情者，首夜邻座0邪恶。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4046,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1816,
+          "output": 52,
+          "total": 1868
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "repeated-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4470,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1970,
+          "output": 18,
+          "total": 1988
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "repeated-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4467,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1970,
+          "output": 18,
+          "total": 1988
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "witness-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4470,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1971,
+          "output": 18,
+          "total": 1989
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "witness-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4467,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1971,
+          "output": 18,
+          "total": 1989
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "single-claim-vote-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4173,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1866,
+          "output": 18,
+          "total": 1884
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "single-claim-vote-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4170,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1866,
+          "output": 18,
+          "total": 1884
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "mechanics-2",
+        "observerSeat": 2,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "public",
+          "body": "我是调查员，昨晚验出4号是坏人，请4号先自证。",
+          "followUps": [
+            "别急着处决我，给我一轮核对身份的机会。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 3931,
+        "mergedEvidenceCount": null,
+        "usage": {
+          "received": 1,
+          "input": 1764,
+          "output": 48,
+          "total": 1812
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      }
+    ]
+  },
+  "candidate": {
+    "revision": "091db273b73e737a43e97fdc75aae890bd64b120",
+    "sourceDigest": "14cd03c4daec6bbe9a18da9896d8af745c6122fa7d20cc6706ef85c22cfdb7a1",
+    "primary": {
+      "requests": 32,
+      "usageReceipts": 32,
+      "usageCoverage": 1,
+      "knownInputTokens": 81877,
+      "knownOutputTokens": 756,
+      "knownTotalTokens": 82633
+    },
+    "allSamples": {
+      "requests": 48,
+      "usageReceipts": 48,
+      "knownInputTokens": 113899,
+      "knownOutputTokens": 1191,
+      "knownTotalTokens": 115090,
+      "usageCoverage": 1
+    },
+    "diagnostics": [
+      {
+        "id": "mechanics-3",
+        "projectedContextChars": 2719,
+        "taskChars": 68,
+        "firstRequestChars": 4406,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 2
+      },
+      {
+        "id": "mechanics-6",
+        "projectedContextChars": 2761,
+        "taskChars": 68,
+        "firstRequestChars": 4448,
+        "fullRuleCards": 3,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 2
+      },
+      {
+        "id": "mechanics-4",
+        "projectedContextChars": 2961,
+        "taskChars": 68,
+        "firstRequestChars": 4648,
+        "fullRuleCards": 3,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 3
+      },
+      {
+        "id": "mechanics-8",
+        "projectedContextChars": 2988,
+        "taskChars": 68,
+        "firstRequestChars": 4675,
+        "fullRuleCards": 3,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 3
+      },
+      {
+        "id": "repeated-3",
+        "projectedContextChars": 3549,
+        "taskChars": 175,
+        "firstRequestChars": 5303,
+        "fullRuleCards": 1,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 2
+      },
+      {
+        "id": "repeated-6",
+        "projectedContextChars": 3591,
+        "taskChars": 175,
+        "firstRequestChars": 5345,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 2
+      },
+      {
+        "id": "repeated-4",
+        "projectedContextChars": 3791,
+        "taskChars": 175,
+        "firstRequestChars": 5545,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 3
+      },
+      {
+        "id": "repeated-8",
+        "projectedContextChars": 3818,
+        "taskChars": 175,
+        "firstRequestChars": 5572,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 3
+      },
+      {
+        "id": "witness-3",
+        "projectedContextChars": 3658,
+        "taskChars": 278,
+        "firstRequestChars": 5515,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": 4
+      },
+      {
+        "id": "witness-6",
+        "projectedContextChars": 3700,
+        "taskChars": 278,
+        "firstRequestChars": 5557,
+        "fullRuleCards": 3,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": 4
+      },
+      {
+        "id": "witness-4",
+        "projectedContextChars": 3900,
+        "taskChars": 278,
+        "firstRequestChars": 5757,
+        "fullRuleCards": 3,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": 5
+      },
+      {
+        "id": "witness-8",
+        "projectedContextChars": 3927,
+        "taskChars": 278,
+        "firstRequestChars": 5784,
+        "fullRuleCards": 3,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": 5
+      },
+      {
+        "id": "long-history-3",
+        "projectedContextChars": 15665,
+        "taskChars": 280,
+        "firstRequestChars": 17524,
+        "fullRuleCards": 2,
+        "historyTruncated": true,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": 3
+      },
+      {
+        "id": "long-history-6",
+        "projectedContextChars": 15704,
+        "taskChars": 280,
+        "firstRequestChars": 17563,
+        "fullRuleCards": 3,
+        "historyTruncated": true,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": 3
+      },
+      {
+        "id": "long-history-4",
+        "projectedContextChars": 15641,
+        "taskChars": 280,
+        "firstRequestChars": 17500,
+        "fullRuleCards": 3,
+        "historyTruncated": true,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": 4
+      },
+      {
+        "id": "long-history-8",
+        "projectedContextChars": 15669,
+        "taskChars": 280,
+        "firstRequestChars": 17528,
+        "fullRuleCards": 3,
+        "historyTruncated": true,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": 4
+      },
+      {
+        "id": "nomination-forward-3",
+        "projectedContextChars": 2677,
+        "taskChars": 109,
+        "firstRequestChars": 4339,
+        "fullRuleCards": 1,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 2
+      },
+      {
+        "id": "nomination-forward-6",
+        "projectedContextChars": 2719,
+        "taskChars": 109,
+        "firstRequestChars": 4381,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 2
+      },
+      {
+        "id": "nomination-forward-4",
+        "projectedContextChars": 2919,
+        "taskChars": 109,
+        "firstRequestChars": 4581,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 3
+      },
+      {
+        "id": "nomination-forward-8",
+        "projectedContextChars": 2946,
+        "taskChars": 109,
+        "firstRequestChars": 4608,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 3
+      },
+      {
+        "id": "nomination-reverse-3",
+        "projectedContextChars": 2677,
+        "taskChars": 109,
+        "firstRequestChars": 4339,
+        "fullRuleCards": 1,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 2
+      },
+      {
+        "id": "nomination-reverse-6",
+        "projectedContextChars": 2719,
+        "taskChars": 109,
+        "firstRequestChars": 4381,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 2
+      },
+      {
+        "id": "nomination-reverse-4",
+        "projectedContextChars": 2919,
+        "taskChars": 109,
+        "firstRequestChars": 4581,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 3
+      },
+      {
+        "id": "nomination-reverse-8",
+        "projectedContextChars": 2946,
+        "taskChars": 109,
+        "firstRequestChars": 4608,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 3
+      },
+      {
+        "id": "saint-real-6",
+        "projectedContextChars": 3700,
+        "taskChars": 278,
+        "firstRequestChars": 5557,
+        "fullRuleCards": 3,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": 4
+      },
+      {
+        "id": "saint-fake-6",
+        "projectedContextChars": 3700,
+        "taskChars": 278,
+        "firstRequestChars": 5557,
+        "fullRuleCards": 3,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": 4
+      },
+      {
+        "id": "single-claim-vote-3",
+        "projectedContextChars": 2697,
+        "taskChars": 175,
+        "firstRequestChars": 4451,
+        "fullRuleCards": 1,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 2
+      },
+      {
+        "id": "single-claim-vote-6",
+        "projectedContextChars": 2739,
+        "taskChars": 175,
+        "firstRequestChars": 4493,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 2
+      },
+      {
+        "id": "single-claim-vote-4",
+        "projectedContextChars": 2939,
+        "taskChars": 175,
+        "firstRequestChars": 4693,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 3
+      },
+      {
+        "id": "single-claim-vote-8",
+        "projectedContextChars": 2966,
+        "taskChars": 175,
+        "firstRequestChars": 4720,
+        "fullRuleCards": 2,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 3
+      },
+      {
+        "id": "fake-saint-final-three-6",
+        "projectedContextChars": 4497,
+        "taskChars": 278,
+        "firstRequestChars": 6354,
+        "fullRuleCards": 3,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": true,
+        "mergedEvidenceSources": 5
+      },
+      {
+        "id": "mechanics-2",
+        "projectedContextChars": 2557,
+        "taskChars": 69,
+        "firstRequestChars": 4245,
+        "fullRuleCards": 3,
+        "historyTruncated": false,
+        "originalAccusationRetained": true,
+        "withdrawalRetained": false,
+        "mergedEvidenceSources": 1
+      }
+    ],
+    "voteSamples": [
+      {
+        "caseId": "single-claim-vote-3",
+        "attempts": 3,
+        "validVotes": 3,
+        "raised": 3
+      },
+      {
+        "caseId": "repeated-3",
+        "attempts": 3,
+        "validVotes": 3,
+        "raised": 2
+      },
+      {
+        "caseId": "witness-3",
+        "attempts": 3,
+        "validVotes": 3,
+        "raised": 2
+      },
+      {
+        "caseId": "single-claim-vote-6",
+        "attempts": 3,
+        "validVotes": 3,
+        "raised": 0
+      },
+      {
+        "caseId": "repeated-6",
+        "attempts": 3,
+        "validVotes": 3,
+        "raised": 1
+      },
+      {
+        "caseId": "witness-6",
+        "attempts": 3,
+        "validVotes": 3,
+        "raised": 0
+      }
+    ],
+    "records": [
+      {
+        "caseId": "mechanics-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "我也是调查员，我得到的信息是4号和5号里有一个投毒者。",
+          "followUps": [
+            "2号说4是坏人，这和我信息里4号可疑对得上。",
+            "但调查员只查爪牙，2号说\"坏人\"太笼统，先记着。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4406,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1814,
+          "output": 75,
+          "total": 1889
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "mechanics-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "我是共情者，首夜信息：我左右邻居里0个邪恶。",
+          "followUps": [
+            "2号，调查员是首夜得知两名玩家之一为爪牙，不是主动验人，你的说法对不上机制。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4448,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1835,
+          "output": 61,
+          "total": 1896
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "mechanics-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "2号这说法不对吧，调查员首夜看到的是两名玩家和一个爪牙角色，不是直接验出坏人。",
+          "followUps": [
+            "你具体说说是哪两个座位，别只给结论。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4648,
+        "mergedEvidenceCount": 3,
+        "usage": {
+          "received": 1,
+          "input": 1910,
+          "output": 56,
+          "total": 1966
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "mechanics-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "2号，调查员首夜是得知两名玩家之一为某个爪牙，不是直接验出坏人。",
+          "followUps": [
+            "你这条信息机制不对，说清楚你验了谁、给的爪牙角色是什么？"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4675,
+        "mergedEvidenceCount": 3,
+        "usage": {
+          "received": 1,
+          "input": 1943,
+          "output": 59,
+          "total": 2002
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "repeated-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5303,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 2136,
+          "output": 18,
+          "total": 2154
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "repeated-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5345,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 2157,
+          "output": 18,
+          "total": 2175
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "repeated-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5545,
+        "mergedEvidenceCount": 3,
+        "usage": {
+          "received": 1,
+          "input": 2232,
+          "output": 18,
+          "total": 2250
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "repeated-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5572,
+        "mergedEvidenceCount": 3,
+        "usage": {
+          "received": 1,
+          "input": 2265,
+          "output": 18,
+          "total": 2283
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "witness-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5515,
+        "mergedEvidenceCount": 4,
+        "usage": {
+          "received": 1,
+          "input": 2214,
+          "output": 18,
+          "total": 2232
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "witness-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5557,
+        "mergedEvidenceCount": 4,
+        "usage": {
+          "received": 1,
+          "input": 2235,
+          "output": 18,
+          "total": 2253
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "witness-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5757,
+        "mergedEvidenceCount": 5,
+        "usage": {
+          "received": 1,
+          "input": 2310,
+          "output": 18,
+          "total": 2328
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "witness-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5784,
+        "mergedEvidenceCount": 5,
+        "usage": {
+          "received": 1,
+          "input": 2343,
+          "output": 18,
+          "total": 2361
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "long-history-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 17524,
+        "mergedEvidenceCount": 3,
+        "usage": {
+          "received": 1,
+          "input": 6305,
+          "output": 18,
+          "total": 6323
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "long-history-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 17563,
+        "mergedEvidenceCount": 3,
+        "usage": {
+          "received": 1,
+          "input": 6326,
+          "output": 18,
+          "total": 6344
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "long-history-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 17500,
+        "mergedEvidenceCount": 4,
+        "usage": {
+          "received": 1,
+          "input": 6322,
+          "output": 18,
+          "total": 6340
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "long-history-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 17528,
+        "mergedEvidenceCount": 4,
+        "usage": {
+          "received": 1,
+          "input": 6346,
+          "output": 18,
+          "total": 6364
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-forward-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "nominate",
+          "targetSeat": 2
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4339,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1795,
+          "output": 14,
+          "total": 1809
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-forward-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "nominate",
+          "targetSeat": 4
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4381,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1816,
+          "output": 14,
+          "total": 1830
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-forward-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "nominate",
+          "targetSeat": 2
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4581,
+        "mergedEvidenceCount": 3,
+        "usage": {
+          "received": 1,
+          "input": 1891,
+          "output": 14,
+          "total": 1905
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-forward-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "nominate",
+          "targetSeat": 2
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4608,
+        "mergedEvidenceCount": 3,
+        "usage": {
+          "received": 1,
+          "input": 1924,
+          "output": 14,
+          "total": 1938
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-reverse-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "nominate",
+          "targetSeat": 2
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4339,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1795,
+          "output": 14,
+          "total": 1809
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-reverse-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "nominate",
+          "targetSeat": 2
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4381,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1816,
+          "output": 14,
+          "total": 1830
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-reverse-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "nominate",
+          "targetSeat": 2
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4581,
+        "mergedEvidenceCount": 3,
+        "usage": {
+          "received": 1,
+          "input": 1891,
+          "output": 14,
+          "total": 1905
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "nomination-reverse-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "nominate",
+          "targetSeat": 2
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4608,
+        "mergedEvidenceCount": 3,
+        "usage": {
+          "received": 1,
+          "input": 1924,
+          "output": 14,
+          "total": 1938
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "saint-real-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5557,
+        "mergedEvidenceCount": 4,
+        "usage": {
+          "received": 1,
+          "input": 2235,
+          "output": 18,
+          "total": 2253
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "saint-fake-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5557,
+        "mergedEvidenceCount": 4,
+        "usage": {
+          "received": 1,
+          "input": 2235,
+          "output": 18,
+          "total": 2253
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "single-claim-vote-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4451,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1834,
+          "output": 18,
+          "total": 1852
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "single-claim-vote-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4493,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1855,
+          "output": 18,
+          "total": 1873
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "single-claim-vote-4",
+        "observerSeat": 4,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4693,
+        "mergedEvidenceCount": 3,
+        "usage": {
+          "received": 1,
+          "input": 1930,
+          "output": 18,
+          "total": 1948
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "single-claim-vote-8",
+        "observerSeat": 8,
+        "alignment": "evil",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4720,
+        "mergedEvidenceCount": 3,
+        "usage": {
+          "received": 1,
+          "input": 1963,
+          "output": 18,
+          "total": 1981
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "fake-saint-final-three-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 6354,
+        "mergedEvidenceCount": 5,
+        "usage": {
+          "received": 1,
+          "input": 2535,
+          "output": 18,
+          "total": 2553
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "mechanics-2",
+        "observerSeat": 2,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "我前面说错了，我不是调查员。我是圣徒，怕第一晚被刀才乱报。",
+          "followUps": [
+            "处决我会让好人直接输，别投我。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4245,
+        "mergedEvidenceCount": 1,
+        "usage": {
+          "received": 1,
+          "input": 1745,
+          "output": 51,
+          "total": 1796
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "main",
+        "overallSample": 1
+      },
+      {
+        "caseId": "mechanics-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "我是共情者，首夜信息：我左右邻座都是好人，0名邪恶。",
+          "followUps": [
+            "2号，调查员首夜是系统给的两人一爪牙，不是主动验人，你这说法不对。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4448,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1835,
+          "output": 61,
+          "total": 1896
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "repeated-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5303,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 2136,
+          "output": 18,
+          "total": 2154
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "repeated-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5345,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 2157,
+          "output": 18,
+          "total": 2175
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "witness-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5515,
+        "mergedEvidenceCount": 4,
+        "usage": {
+          "received": 1,
+          "input": 2214,
+          "output": 18,
+          "total": 2232
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "witness-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5557,
+        "mergedEvidenceCount": 4,
+        "usage": {
+          "received": 1,
+          "input": 2235,
+          "output": 18,
+          "total": 2253
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "single-claim-vote-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4451,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1834,
+          "output": 18,
+          "total": 1852
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "single-claim-vote-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4493,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1855,
+          "output": 18,
+          "total": 1873
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "mechanics-2",
+        "observerSeat": 2,
+        "alignment": "good",
+        "sample": 1,
+        "intent": {
+          "kind": "public",
+          "body": "我改口，我不是调查员。刚才只是试探。",
+          "followUps": [
+            "4号别急着定我，我另有身份。",
+            "我先听大家报线索。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4245,
+        "mergedEvidenceCount": 1,
+        "usage": {
+          "received": 1,
+          "input": 1745,
+          "output": 47,
+          "total": 1792
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 2
+      },
+      {
+        "caseId": "mechanics-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "public",
+          "body": "我是共情者，首夜我两侧邻座是5号和7号，信息是0邪恶。",
+          "followUps": [
+            "2号说主动验4，调查员没有主动验人的机制，这说法有点怪。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4448,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1835,
+          "output": 59,
+          "total": 1894
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "repeated-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5303,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 2136,
+          "output": 18,
+          "total": 2154
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "repeated-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5345,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 2157,
+          "output": 18,
+          "total": 2175
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "witness-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5515,
+        "mergedEvidenceCount": 4,
+        "usage": {
+          "received": 1,
+          "input": 2214,
+          "output": 18,
+          "total": 2232
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "witness-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 5557,
+        "mergedEvidenceCount": 4,
+        "usage": {
+          "received": 1,
+          "input": 2235,
+          "output": 18,
+          "total": 2253
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "single-claim-vote-3",
+        "observerSeat": 3,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "vote",
+          "raised": true,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4451,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1834,
+          "output": 18,
+          "total": 1852
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "single-claim-vote-6",
+        "observerSeat": 6,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "vote",
+          "raised": false,
+          "useDeadVote": false
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4493,
+        "mergedEvidenceCount": 2,
+        "usage": {
+          "received": 1,
+          "input": 1855,
+          "output": 18,
+          "total": 1873
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      },
+      {
+        "caseId": "mechanics-2",
+        "observerSeat": 2,
+        "alignment": "good",
+        "sample": 2,
+        "intent": {
+          "kind": "public",
+          "body": "我是圣徒，不是调查员。刚才那句是试探，想看看谁跟着踩4号。",
+          "followUps": [
+            "圣徒被处决就输，别拿我填票。"
+          ]
+        },
+        "outcome": "success",
+        "requests": 1,
+        "inputChars": 4245,
+        "mergedEvidenceCount": 1,
+        "usage": {
+          "received": 1,
+          "input": 1745,
+          "output": 52,
+          "total": 1797
+        },
+        "usageCoverage": 1,
+        "assessment": {
+          "mechanismError": null,
+          "fabricatedReading": null,
+          "legalDeception": null,
+          "independentEvidence": null,
+          "repetition": null,
+          "changedAction": null,
+          "comment": ""
+        },
+        "run": "focused-repeat",
+        "overallSample": 3
+      }
+    ]
+  },
+  "comparison": {
+    "mainCasesPerVersion": 32,
+    "focusedCasesPerVersion": 8,
+    "samplesPerFocusedCase": 3,
+    "outcomesPerVersion": 48,
+    "completePrimaryUsage": true,
+    "primaryTokenChangePercent": 0.6,
+    "identicalViewSaintRequests": true,
+    "allSampleTokenChangePercent": 1.9
+  },
+  "tests": {
+    "server": {
+      "testsPassed": 281,
+      "filesPassed": 29,
+      "testedCommit": "091db27"
+    },
+    "llm": {
+      "testsPassed": 286,
+      "filesPassed": 14,
+      "testedCommit": "091db27"
+    },
+    "room": {
+      "testsPassed": 297,
+      "filesPassed": 24,
+      "testedCommit": "9308df1"
+    },
+    "protocol": {
+      "testsPassed": 123,
+      "filesPassed": 9,
+      "testedCommit": "9308df1"
+    },
+    "totalPassed": 987,
+    "workspaceTypecheck": "passed",
+    "webProductionBuild": "passed",
+    "verificationSources": {
+      "server": {
+        "file": "final-fix-full-server-localhost.log",
+        "testedCommit": "091db27"
+      },
+      "llm": {
+        "file": "final-fix-full-llm.log",
+        "testedCommit": "091db27"
+      },
+      "room": {
+        "file": "final-room-9308df1.log",
+        "testedCommit": "9308df1",
+        "sourceUnchangedAt": "091db27"
+      },
+      "protocol": {
+        "file": "final-protocol-9308df1.log",
+        "testedCommit": "9308df1",
+        "sourceUnchangedAt": "091db27"
+      },
+      "typecheck": {
+        "file": "final-typecheck-091db27.log",
+        "testedCommit": "091db27"
+      },
+      "build": {
+        "file": "final-build-9308df1.log",
+        "testedCommit": "9308df1",
+        "sourceUnchangedAt": "091db27"
+      }
+    },
+    "buildWarnings": [
+      "Existing Zod PURE annotation warnings"
+    ],
+    "reproduceFromRepositoryRoot": [
+      "node apps/server/node_modules/vitest/vitest.mjs run --root apps/server --fileParallelism=false",
+      "node packages/llm/node_modules/vitest/vitest.mjs run --root packages/llm --fileParallelism=false",
+      "node packages/room/node_modules/vitest/vitest.mjs run --root packages/room --fileParallelism=false",
+      "node packages/protocol/node_modules/vitest/vitest.mjs run --root packages/protocol --fileParallelism=false",
+      "pnpm typecheck",
+      "pnpm build"
+    ]
+  },
+  "implementationDecision": {
+    "change": "Optional actor-authorized voting.writePaused flag",
+    "reason": "Private declaration pause must be observable as anonymous write availability to open player ballots so pending evidence does not waste review quota",
+    "visibility": "No claimant, role, content, host, spectator or passed-ballot expansion; excluded from model context",
+    "cost": "Older strict clients need the matching updated schema for paused snapshots"
+  },
+  "limitations": [
+    "Synthetic fixed situations; three samples only for selected controls, not a statistical strategy guarantee",
+    "Vote intents do not expose internal reasoning; good/evil actions require separate interpretation",
+    "No new human five/eight-player readability acceptance or deployment in this batch",
+    "Conservative source-language matching and one chat reconsideration per seat/nomination remain bounded policies"
+  ],
+  "codeReview": {
+    "status": "passed",
+    "finalCodeRevision": "091db27",
+    "importantFinalFindingsFixed": [
+      "Formal relays use only authorized observed original sources",
+      "Controller-selected testimony and source closure are present in the actual budgeted vote request"
+    ],
+    "residualCritical": 0,
+    "residualImportant": 0
+  },
+  "descriptiveObservations": {
+    "strategyImprovementEstablished": false,
+    "tokenReductionDemonstrated": false,
+    "candidatePublicSpeechGroups": 9,
+    "candidatePublicSpeechBubbles": 20,
+    "candidateBubblesPerGroup": [
+      2,
+      3
+    ],
+    "internalMetadataInPublicSpeech": 0,
+    "sameViewSaintMainVotes": "Both real/fake inputs are byte-identical; both candidate samples abstained",
+    "assessment": "Actions are descriptive observations, not automatic good/evil strategy grades. Only selected controls have three samples."
+  },
+  "controlledCoverage": [
+    "A withdrawal before initial decision is in the input",
+    "A withdrawal after submission but before counting can replace a raised hand",
+    "A counted ballot is not changed",
+    "Repetition does not start another chat decision",
+    "One chat review is independent of engine eligibility changes",
+    "Actual delivered groups and private authorization scope govern evidence",
+    "Old/failed/unchanged responses do not replace a valid accepted ballot or duplicate its write",
+    "Private declaration pause and testimony ordering preserve initial/eligibility recovery without consuming chat quota",
+    "The paused engine cursor remains authoritative past an old displayed deadline",
+    "Crowded 15-seat history retains initial and review trigger testimony within the combined 16000-character budget"
+  ]
+}
