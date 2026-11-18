@@ -260,16 +260,26 @@ it('serializes nominations and prepares legal votes for future pointer seats', a
   expect(f.submissions.filter(row => row.request.type === 'vote.set')).toHaveLength(4);
 });
 
-it.each(['before-decision', 'before-count', 'after-count'] as const)('captures a withdrawal %s against the current single-decision ballot', async timing => {
+const withdrawal = '我退水，我是圣徒，刚才跳调查员是想吃夜刀。';
+const witness = '提名前他已私下向我报过圣徒。';
+const abstain = { kind: 'vote', raised: false, useDeadVote: false } as const;
+
+async function prepareVote(f: Awaited<ReturnType<typeof fixture>>) {
+  await f.day(); await f.command('nominations'); await f.pump(5); await f.hostQuestions(); await f.pump(3);
+}
+
+const publicChat = (f: Awaited<ReturnType<typeof fixture>>, seat: number, body: string) =>
+  f.send(f.humans[seat - 1]!, 'chat.send', { roomId: f.roomId, channel: 'public', body });
+
+it.each(['before-decision', 'before-count', 'after-count'] as const)('applies an observed withdrawal %s while its ballot is still mutable', async timing => {
   const seen: PlayerContext[] = [];
-  const withdrawal = '我是圣徒，刚才跳调查员是想吃夜刀';
   const f = await fixture({ ...silent, decide: async (context, question) => {
     if (question.kind !== 'vote' || context.seat !== 3) return silent.decide(context, question);
     seen.push(context);
     return result(context, question.id, { kind: 'vote', raised: !context.chat?.some(message => message.body === withdrawal), useDeadVote: false });
   } });
-  await f.day(); await f.command('nominations'); await f.pump(5); await f.hostQuestions(); await f.pump(3);
-  const sendWithdrawal = () => f.send(f.humans[4]!, 'chat.send', { roomId: f.roomId, channel: 'public', body: withdrawal });
+  await prepareVote(f);
+  const sendWithdrawal = () => publicChat(f, 5, withdrawal);
   if (timing === 'before-decision') await sendWithdrawal();
   await f.command('startVote'); await f.pump(5);
   if (timing === 'before-count') { await sendWithdrawal(); await f.pump(3); }
@@ -279,10 +289,215 @@ it.each(['before-decision', 'before-count', 'after-count'] as const)('captures a
     expect(game.voting!.ballots.find(ballot => ballot.seat === 3)?.counted).toBe(true);
     await sendWithdrawal(); await f.pump(3);
   }
-  expect(seen).toHaveLength(1);
+  expect(seen).toHaveLength(timing === 'before-count' ? 2 : 1);
   expect(seen[0]!.chat?.some(message => message.body === withdrawal)).toBe(timing === 'before-decision');
+  if (timing === 'before-count') {
+    expect(seen[1]!.chat?.some(message => message.body === withdrawal)).toBe(true);
+    for (let step = 0; step < 3; step++) { f.advance(5001); await f.pump(2); }
+  }
   const game = (await f.application.snapshot(f.host, f.roomId)).game!;
-  expect(game.voting!.ballots.find(ballot => ballot.seat === 3)?.raised).toBe(timing !== 'before-decision');
+  const ballot = game.voting!.ballots.find(ballot => ballot.seat === 3);
+  expect(ballot?.raised).toBe(timing === 'after-count');
+  expect(ballot?.counted).toBe(timing === 'before-decision' ? undefined : timing === 'after-count');
+});
+
+it('uses one review for new independent testimony and avoids a redundant submission', async () => {
+  const seen: PlayerContext[] = [];
+  const f = await fixture({ ...silent, async decide(context, question) {
+    if (question.kind === 'vote' && context.seat === 3) seen.push(context);
+    return silent.decide(context, question);
+  } });
+  await prepareVote(f);
+  await publicChat(f, 2, '我是调查员，昨晚我主动验了4号是坏人。');
+  await publicChat(f, 5, withdrawal);
+  await f.command('startVote'); await f.pump(4);
+  await publicChat(f, 1, '转述2号：他说主动验了4号是坏人。');
+  await publicChat(f, 4, '我也是转述2号的原话，没有独立信息。');
+  await publicChat(f, 5, withdrawal);
+  await publicChat(f, 2, '我也同意5号，先听他说完。');
+  await publicChat(f, 4, '我看到5号上线了。');
+  await publicChat(f, 4, '转述2号：“我看到5号是恶魔。”；我看到5号上线了。');
+  await f.pump(4);
+  expect(seen).toHaveLength(1);
+  await publicChat(f, 1, witness); await f.pump(4);
+  expect(seen).toHaveLength(2);
+  expect(seen[1]!.viewpoint?.evidence).toEqual(expect.arrayContaining([
+    expect.objectContaining({ text: expect.stringContaining(witness), speakerId: 'human', interpretation: 'unverified-player-claim' }),
+  ]));
+  await publicChat(f, 5, '我撤回调查员身份，我是圣徒。'); await f.pump(4);
+  expect(seen).toHaveLength(2);
+  expect(f.submissions.filter(row => row.actor === 'bot3' && row.request.type === 'vote.set')).toHaveLength(1);
+  expect((await f.application.snapshot(f.host, f.roomId)).game?.voting?.ballots.find(row => row.seat === 3)?.raised).toBe(true);
+});
+
+it.each(['initial pending', 'review pending', 'commit refresh'] as const)('discards a ballot generated from old evidence during %s', async when => {
+  const calls: { context: PlayerContext; resolve(): void; signal: PlayerCallOptions['signal'] }[] = [];
+  const f = await fixture({ ...silent, decide(context, question, options) {
+    if (question.kind !== 'vote' || context.seat !== 3) return silent.decide(context, question);
+    return new Promise(resolve => calls.push({ context, signal: options?.signal, resolve: () => resolve(result(context, question.id,
+      calls.length === 1 ? intent(question) : abstain)) }));
+  } });
+  const submissions = () => f.submissions.filter(row => row.actor === 'bot3' && row.request.type === 'vote.set');
+  await prepareVote(f); await f.command('startVote'); await f.pump(3);
+  expect(calls).toHaveLength(1);
+  if (when === 'review pending') {
+    calls[0]!.resolve(); await f.pump(2);
+    expect(submissions()).toHaveLength(1);
+    await publicChat(f, 5, withdrawal); await f.pump(2);
+    expect(calls).toHaveLength(2);
+    await publicChat(f, 1, witness);
+    calls[1]!.resolve(); await f.pump(4);
+    expect(calls[1]!.signal?.aborted).toBe(true);
+    expect(calls).toHaveLength(2);
+    expect(submissions()).toHaveLength(1);
+    expect((await f.application.snapshot(f.host, f.roomId)).game?.voting?.ballots.find(row => row.seat === 3)?.raised).toBe(true);
+    return;
+  }
+  if (when === 'commit refresh') {
+    const snapshot = f.application.snapshot;
+    let reads = 0;
+    f.application.snapshot = async (actor, roomId) => {
+      const value = await snapshot(actor, roomId);
+      if (actor.id === 'bot3' && ++reads === 2) await publicChat(f, 5, withdrawal);
+      return value;
+    };
+  } else await publicChat(f, 5, withdrawal);
+  calls[0]!.resolve(); await f.pump(3);
+  expect(calls).toHaveLength(2);
+  expect(calls[1]!.context.chat?.some(row => row.body === withdrawal)).toBe(true);
+  expect(submissions()).toHaveLength(0);
+  calls[1]!.resolve(); await f.pump(3);
+  expect(submissions()).toHaveLength(1);
+  expect((await f.application.snapshot(f.host, f.roomId)).game?.voting?.ballots.find(row => row.seat === 3)?.raised).toBe(false);
+});
+
+it.each(['failure', 'timeout', 'counted', 'shortened deadline', 'declaration pause'] as const)('keeps the accepted ballot after a review ends in %s', async ending => {
+  let calls = 0, finish!: () => void, signal: PlayerCallOptions['signal'];
+  const f = await fixture({ ...silent, decide(context, question, options) {
+    if (question.kind !== 'vote' || context.seat !== 3 || ++calls === 1) return silent.decide(context, question);
+    signal = options?.signal;
+    if (ending === 'failure') return Promise.reject(new Error('offline'));
+    return new Promise(resolve => { finish = () => resolve(result(context, question.id, abstain)); });
+  } });
+  await prepareVote(f); await f.command('startVote'); await f.pump(4);
+  await publicChat(f, 5, withdrawal); await f.pump(3);
+  expect(calls).toBe(2);
+  if (ending === 'timeout') { f.advance(15_000); await f.controller.tick(); finish(); }
+  if (ending === 'counted') {
+    const voteId = (await f.application.snapshot(f.host, f.roomId)).game!.voting!.id;
+    for (let step = 0; step < 3; step++) await f.send(f.host, 'vote.advance', { roomId: f.roomId, voteId });
+    finish();
+  }
+  let declaration: Promise<unknown> | undefined;
+  if (ending === 'shortened deadline' || ending === 'declaration pause') {
+    const snapshot = f.application.snapshot;
+    const vote = (await snapshot(f.host, f.roomId)).game!.voting!;
+    await f.send(f.host, 'vote.advance', { roomId: f.roomId, voteId: vote.id });
+    await f.send(f.host, 'vote.advance', { roomId: f.roomId, voteId: vote.id });
+    let reads = 0;
+    f.application.snapshot = async (actor, roomId) => {
+      if (actor.id === 'bot3' && ++reads === 2) {
+        if (ending === 'shortened deadline') f.advance(5000);
+        else {
+          declaration = f.send(f.humans[2]!, 'game.command', { roomId, command: { type: 'publicClaim',
+            claim: { type: 'slayer', target: 4, intentId: 'pending' } } });
+          for (let attempt = 0; attempt < 8; attempt++) {
+            if ((await snapshot(actor, roomId)).game?.pendingDeclarationReview) break;
+            await new Promise<void>(resolve => setImmediate(resolve));
+          }
+        }
+      }
+      return snapshot(actor, roomId);
+    };
+    finish();
+  }
+  await f.controller.tick();
+  if (declaration) {
+    await f.command('reviewDeclaration', { id: 'pending', actor: 3, day: 1, allow: false });
+    await declaration;
+    await publicChat(f, 1, witness);
+  }
+  if (ending !== 'shortened deadline') await f.pump(4);
+  expect(signal?.aborted).toBe(true);
+  expect(calls).toBe(2);
+  expect(f.submissions.filter(row => row.actor === 'bot3' && row.request.type === 'vote.set')).toHaveLength(1);
+  const ballot = (await f.application.snapshot(f.host, f.roomId)).game?.voting?.ballots.find(row => row.seat === 3);
+  expect(ballot?.raised).toBe(true);
+  expect(ballot?.counted === true).toBe(ending === 'counted');
+});
+
+it.each(['completed', 'canceled', 'initial pending'] as const)('reviews an AI defense using only delivered bubbles when %s', async outcome => {
+  const seen: PlayerContext[] = [];
+  let resolveInitial!: () => void, initialSignal: PlayerCallOptions['signal'];
+  const f = await fixture({ ...silent, decide(context, question, options) {
+    if (question.kind === 'vote' && context.seat === 3) {
+      seen.push(context);
+      if (outcome === 'initial pending' && seen.length === 1) {
+        initialSignal = options?.signal;
+        return new Promise(resolve => { resolveInitial = () => resolve(result(context, question.id, intent(question))); });
+      }
+    }
+    return silent.decide(context, question);
+  }, async speak(context, opportunity) {
+    if (context.seat === 5 && context.stage === 'vote' && opportunity.kind === 'public' && opportunity.id.startsWith('public:'))
+      return result(context, opportunity.id, { kind: 'public', body: '我先退水', followUps: ['我是圣徒'] });
+    return silent.speak(context, opportunity);
+  } });
+  await prepareVote(f); await f.command('startVote'); await f.pump(4);
+  await publicChat(f, 1, '5号，你认真的？');
+  f.advance(2000); await f.pump(4);
+  const delivered = () => f.submissions.filter(row => row.actor === 'bot5' && row.request.type === 'chat.send');
+  expect(delivered()).toHaveLength(1);
+  expect(seen).toHaveLength(1);
+  if (outcome === 'initial pending') {
+    expect(initialSignal?.aborted).toBe(true);
+    resolveInitial(); await f.pump(2);
+    expect(f.submissions.filter(row => row.actor === 'bot3' && row.request.type === 'vote.set')).toHaveLength(0);
+  }
+  if (outcome === 'canceled') await publicChat(f, 1, '我听到了。');
+  else f.advance(2000);
+  await f.pump(4);
+  expect(seen).toHaveLength(2);
+  expect(seen[1]!.chat?.filter(row => row.senderId === 'bot5').map(row => row.body)).toEqual(
+    outcome === 'canceled' ? ['我先退水'] : ['我先退水', '我是圣徒']);
+  expect(delivered()).toHaveLength(outcome === 'canceled' ? 1 : 2);
+});
+
+it.each(['saint', 'imp'])('reviews a private withdrawal only for its recipient even when the nominee is %s', async role => {
+  const seen: string[] = [];
+  const roles = role === 'saint' ? ['recluse', 'mayor', 'imp', 'baron', 'saint'] : undefined;
+  const f = await fixture({ ...silent, async decide(context, question) {
+    if (question.kind === 'vote' && context.chat?.some(row => row.body === withdrawal)) {
+      seen.push(context.playerId);
+      return result(context, question.id, abstain);
+    }
+    return silent.decide(context, question);
+  } }, roles);
+  await prepareVote(f); await f.command('startVote'); await f.pump(4);
+  await f.send(f.humans[4]!, 'chat.send', { roomId: f.roomId, channel: 'direct', peerAccountId: 'bot3', body: withdrawal });
+  await f.pump(4);
+  expect(seen).toEqual(['bot3']);
+  const ballots = (await f.application.snapshot(f.host, f.roomId)).game!.voting!.ballots;
+  expect(ballots.find(row => row.seat === 3)?.raised).toBe(false);
+  expect(ballots.find(row => row.seat === 4)?.raised).toBe(true);
+});
+
+it('allows a new review for the same seat on a different vote', async () => {
+  const seen: string[] = [];
+  const f = await fixture({ ...silent, async decide(context, question) {
+    if (question.kind === 'vote' && context.seat === 3) seen.push(question.id);
+    return silent.decide(context, question);
+  } });
+  await prepareVote(f); await f.command('startVote'); await f.pump(4);
+  await publicChat(f, 5, withdrawal); await f.pump(4);
+  const first = (await f.application.snapshot(f.host, f.roomId)).game!.voting!;
+  for (const _seat of first.order) await f.send(f.host, 'vote.advance', { roomId: f.roomId, voteId: first.id });
+  await f.pump(5); await f.hostQuestions(); await f.pump(3);
+  await f.command('startVote'); await f.pump(4);
+  const second = (await f.application.snapshot(f.host, f.roomId)).game!.voting!;
+  expect(second.id).not.toBe(first.id);
+  await publicChat(f, second.nominee, '我收回刚才的调查员身份。'); await f.pump(4);
+  expect(seen).toEqual([`vote:${first.id}:unlocked`, `vote:${first.id}:unlocked`, `vote:${second.id}:unlocked`, `vote:${second.id}:unlocked`]);
 });
 
 it('gives the nominee the floor while other seats are addressed during their defense', async () => {
@@ -315,18 +530,25 @@ it('supplies a context accepted by the actual LLM provider before submitting its
   expect((await f.application.snapshot(f.humans[3]!, f.roomId)).game?.actions[0]?.targets).toEqual([1]);
 });
 
-it('reconsiders a Butler ballot only after the authorized master gate unlocks', async () => {
-  const f = await fixture(silent, ['soldier', 'butler', 'recluse', 'baron', 'imp']);
+it('reconsiders Butler eligibility when the authorized master gate unlocks after a chat review', async () => {
+  const canRaise: boolean[] = [];
+  const f = await fixture({ ...silent, async decide(context, question) {
+    if (context.seat === 2 && question.kind === 'vote') canRaise.push(question.canRaise);
+    return silent.decide(context, question);
+  } }, ['soldier', 'butler', 'recluse', 'baron', 'imp']);
   await f.day(); await f.command('nominations'); await f.pump(4); await f.hostQuestions(); await f.pump(3);
   await f.command('startVote'); await f.pump(4);
   let game = (await f.application.snapshot(f.humans[1]!, f.roomId)).game!;
   expect(game.butlerVote).toEqual({ master: 1, unlocked: false });
   expect(game.voting?.ballots.find(ballot => ballot.seat === 2)?.raised).toBe(false);
+  await publicChat(f, 5, withdrawal); await f.pump(4);
+  expect(canRaise).toEqual([false, false]);
   await f.send(f.humans[0]!, 'vote.set', { roomId: f.roomId, voteId: game.voting!.id, raised: true, useDeadVote: false });
   await f.pump(4);
   game = (await f.application.snapshot(f.humans[1]!, f.roomId)).game!;
   expect(game.butlerVote?.unlocked).toBe(true);
   expect(game.voting?.ballots.find(ballot => ballot.seat === 2)?.raised).toBe(true);
+  expect(canRaise).toEqual([false, false, true]);
 });
 
 it('opens a Spy grant, remembers only its authorized display, and finishes without blocking night', async () => {

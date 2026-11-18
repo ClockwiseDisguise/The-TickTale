@@ -62,4 +62,33 @@ describe('player decisions', () => {
     const contract = JSON.parse(fake.calls[0]!.messages[1]!.content).contract;
     expect(contract.alternatives).toEqual([{ kind: 'skip' }]);
   });
+
+  it.each([
+    [{ id: 'nom', kind: 'nominate', prompt: '是否提名', candidates: [3, 4] }, { kind: 'nominate', targetSeat: 4 }],
+    [{ id: 'ability', kind: 'ability', prompt: '是否开枪', options: [{ id: 'shot-a', description: '甲' }, { id: 'shot-b', description: '乙' }], allowSkip: true }, { kind: 'ability', optionId: 'shot-b' }],
+  ] as const)('parses either candidate order without privileging a candidate in the format guide %#', async (question, answer) => {
+    const reversed = question.kind === 'nominate' ? { ...question, candidates: [...question.candidates].reverse() }
+      : { ...question, options: [...question.options].reverse() };
+    const fake = model(answer);
+    const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch });
+    for (const task of [question, reversed]) expect((await player.decide(context(), task)).intent).toEqual(answer);
+    const prompts = fake.calls.map(call => JSON.parse(call.messages[1]!.content));
+    expect(prompts.map(prompt => prompt.task)).toEqual([question, reversed]);
+    expect(prompts[0]!.contract).toEqual(prompts[1]!.contract);
+    for (const prompt of prompts) expect(prompt.responseExample).toBeUndefined();
+  });
+
+  it.each([false, true])('describes both legal ballot shapes and validates each (dead=%s)', async isDead => {
+    const raise = { kind: 'vote', raised: true, useDeadVote: isDead };
+    const lower = { kind: 'vote', raised: false, useDeadVote: false };
+    const fake = model(raise, lower);
+    const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch });
+    const task = { id: 'v', kind: 'vote', prompt: '是否处决', nominator: 1, nominee: 3, canRaise: true, isDead, deadVoteAvailable: isDead } as const;
+    expect((await player.decide(context(), task)).intent).toEqual(raise);
+    expect((await player.decide(context(), task)).intent).toEqual(lower);
+    const prompt = JSON.parse(fake.calls[0]!.messages[1]!.content);
+    expect(prompt.contract.alternatives).toHaveLength(2);
+    expect(prompt.contract.alternatives).toEqual(expect.arrayContaining([raise, lower]));
+    expect(prompt.responseExample).toBeUndefined();
+  });
 });

@@ -64,21 +64,25 @@ export function parseDecision(answer: unknown, question: PlayerQuestion): Player
   }
 }
 
-function decisionExample(question: PlayerQuestion) {
+function decisionShape(question: Exclude<PlayerQuestion, { kind: 'vote' }>) {
   switch (question.kind) {
-    case 'choosePlayers': return { kind: question.kind, seats: question.candidates.slice(0, question.min) };
-    case 'chooseRole': return question.candidates.length ? { kind: question.kind, roleId: question.candidates[0] } : undefined;
-    case 'chooseAlignment': return question.candidates.length ? { kind: question.kind, alignment: question.candidates[0] } : undefined;
-    case 'nominate': return question.candidates.length ? { kind: question.kind, targetSeat: question.candidates[0] } : undefined;
-    case 'vote': return { kind: question.kind, raised: false, useDeadVote: false };
-    case 'ability': return question.options.length ? { kind: question.kind, optionId: question.options[0]!.id } : undefined;
+    case 'choosePlayers': return { kind: question.kind, seats: 'task.candidates 中不重复的整数数组，长度在 task.min 和 task.max 之间' };
+    case 'chooseRole': return question.candidates.length ? { kind: question.kind, roleId: 'task.candidates 中的角色 ID 字符串' } : undefined;
+    case 'chooseAlignment': return question.candidates.length ? { kind: question.kind, alignment: 'task.candidates 中的阵营字符串' } : undefined;
+    case 'nominate': return question.candidates.length ? { kind: question.kind, targetSeat: 'task.candidates 中的整数座位号' } : undefined;
+    case 'ability': return question.options.length ? { kind: question.kind, optionId: 'task.options 中的 id 字符串' } : undefined;
     case 'confirm': return { kind: question.kind };
   }
 }
 
 export function decisionContract(question: PlayerQuestion) {
-  const example = decisionExample(question);
-  const alternatives: unknown[] = example === undefined ? [] : [example];
+  if (question.kind === 'vote') {
+    const lower = { kind: 'vote', raised: false, useDeadVote: false };
+    const raise = { kind: 'vote', raised: true, useDeadVote: question.isDead };
+    return { alternatives: question.canRaise && (!question.isDead || question.deadVoteAvailable) ? [raise, lower] : [lower] };
+  }
+  const shape = decisionShape(question);
+  const alternatives: unknown[] = shape === undefined ? [] : [shape];
   if (question.kind === 'nominate' || ('allowSkip' in question && question.allowSkip === true)) alternatives.push({ kind: 'skip' });
   return { alternatives };
 }

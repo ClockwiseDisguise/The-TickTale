@@ -29,6 +29,15 @@ function reportedSource(body: string, words: string) {
     }
   }
 }
+function authoredParts(body: string, report: ReturnType<typeof reportedSource>) {
+  return report ? [body.slice(0, report.at), body.slice(report.end)] : [body];
+}
+
+/** The speaker's language outside attributed passages and embedded quotations. */
+export function ownPlayerClaimText(body: string) {
+  return authoredParts(body, reportedSource(body, speakerText(body))).map(part => speakerText(part)).join('；');
+}
+
 const firstPersonEvidence = /(?:^|[，,。！？!?；;]\s*)我(?:(?:亲自|亲眼|昨晚|昨夜|首夜|当晚|自己|真的|确实|也|实际))*(?:验到|验出|查到|查出|得知|得到|看到|澄清|辩护|退水|收回|撤回)[^，,。！？!?；;]*/gu;
 export const disputeStatement = /退水|撤回|收回|调查员|我是|我跳|我查|我验|我昨晚|我亲眼|我得到|我得知|我看到|怀疑|指控|坏人|有恶魔|邪恶|不是恶魔|转述|复述|原话|旁证/u;
 
@@ -65,7 +74,7 @@ export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
     const author = speakers.get(row.senderId);
     const words = speakerText(row.body);
     const report = reportedSource(row.body, words);
-    const authored = report ? [row.body.slice(0, report.at), row.body.slice(report.end)] : [row.body];
+    const authored = authoredParts(row.body, report);
     const roleClaims = authored.filter(part => claimedRoleNames(part, input.scriptRoles ?? []).length > 0);
     const authoredWords = report ? authored.map(part => speakerText(part)) : [words];
     const ownClauses = report ? authoredWords.flatMap(part => [...part.matchAll(firstPersonEvidence)]

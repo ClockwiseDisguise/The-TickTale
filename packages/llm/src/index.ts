@@ -4,7 +4,7 @@ export type { LlmStorytellerCallMetrics, LlmStorytellerFailure, LlmStorytellerOp
 export { createLlmStoryteller, DEFAULT_LLM_TOTAL_BUDGET_MS, LlmStorytellerError } from './storyteller/provider.js';
 export * from './storyteller/prompts/index.js';
 export * from './player/types.js';
-export { buildSeatViewpoint, playerChatId } from './player/evidence.js';
+export { buildSeatViewpoint, ownPlayerClaimText, playerChatId } from './player/evidence.js';
 export { createLlmPlayer, LlmPlayerError } from './player/provider.js';
 export type { LlmPlayerOptions, LlmPlayerFailure, LlmPlayerCallMetrics } from './player/provider.js';
 export { createPlayerSpeechScheduler } from './player/speech-scheduler.js';

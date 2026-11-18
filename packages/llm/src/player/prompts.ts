@@ -1,4 +1,5 @@
 import type { PromptMessage } from '../client/chat-completion.js';
+import type { PlayerTask } from './types.js';
 
 const system = `你正在扮演一名中文血染钟楼玩家。根据自己的认知角色、阵营和已知线索争取阵营获胜。
 善良玩家推理、交换和核对线索；邪恶玩家可伪装角色、编造说辞、配合已知同伴。
@@ -14,7 +15,7 @@ historyTruncated 为 true 时，部分历史因长度限制被省略，不要将
 发言应自然、简洁，一次生成 1–3 条短消息，也可以保持沉默。body 是第一条，可选 followUps 数组放后续至多两条；一条足够时省略 followUps 或用空数组，不要凑句。
 每条表达一个意思，通常以 8–35 个字为目标，短答“对”也有效。每条须为 1–300 个 Unicode 码点的单行 NFC 可见文本，整组总计不得超过 300 个码点。
 只输出顶层仅有 answer 字段的 JSON 对象。answer 必须是一个含 kind 的 JSON 对象。
-从 contract.alternatives 选择一种答案形状，按 task 填写实际值。responseExample 给出了完整的外层信封。
+从 contract.alternatives 选择一种合法形状，按 task 填写实际值。字段值的文字说明描述允许的类型和来源，须替换为 task 中的合法值。若提供了 responseExample，可用它核对发言格式。
 例如公聊返回 {"answer":{"kind":"public","body":"我先退水","followUps":["我是圣徒。刚才想吃夜刀。"]}}，沉默返回 {"answer":{"kind":"silent"}}。
 跳过可选提名返回 {"answer":{"kind":"skip"}}。每次只返回一个意图对象。
 聊天只表达言论。提名、投票或能力行动需要本次 task 明确允许。返回字段必须与示例形状一致。
@@ -22,12 +23,12 @@ historyTruncated 为 true 时，部分历史因长度限制被省略，不要将
 
 export interface PlayerAnswerContract { readonly alternatives: readonly unknown[] }
 
-export function buildPlayerPrompt(context: unknown, task: unknown, contract: PlayerAnswerContract): readonly PromptMessage[] {
+export function buildPlayerPrompt(context: unknown, task: PlayerTask, contract: PlayerAnswerContract): readonly PromptMessage[] {
   return [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify({ context, task, contract,
-    responseExample: { answer: contract.alternatives[0] } }) }];
+    ...('reason' in task ? { responseExample: { answer: contract.alternatives[0] } } : {}) }) }];
 }
 
 export function buildPlayerRepairPrompt(messages: readonly PromptMessage[], previous: string, error: string): readonly PromptMessage[] {
   return [...messages, { role: 'assistant', content: previous.slice(0, 4000) },
-    { role: 'user', content: `上次答案不符合契约。错误：${error.slice(0, 300)}。请依据原 task 和 contract 修正，按 responseExample 的信封结构输出。answer 必须是含 kind 字段的意图对象，第一条发言放在该对象的 body 字段，后续至多两条放在可选 followUps 数组。修正时保留整组有效内容并遵守总长度预算。只返回一个完整 JSON 对象。` }];
+    { role: 'user', content: `上次答案不符合契约。错误：${error.slice(0, 300)}。请依据原 task 和 contract 修正，只输出顶层仅有 answer 的 JSON 对象。answer 必须是含 kind 字段的意图对象。若是发言，第一条放在 body 字段，后续至多两条放在可选 followUps 数组，保留整组有效内容并遵守总长度预算。` }];
 }

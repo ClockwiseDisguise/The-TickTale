@@ -35,7 +35,7 @@ async function fixture(configured = true) {
     const prompt = (JSON.parse(input.body).messages as { content: string }[])[1]!.content;
     let answer: unknown;
     if (prompt.startsWith('{')) {
-      const { context, task, contract } = JSON.parse(prompt);
+      const { context, task } = JSON.parse(prompt);
       contexts.push(context);
       if ('reason' in task) answer = task.kind === 'public' ? { kind: 'public', body: '我想核对大家的线索。' }
         : { kind: 'direct', peerId: task.peerId ?? task.peerIds[0], body: '收到，我们结合公开信息判断。' };
@@ -44,7 +44,10 @@ async function fixture(configured = true) {
       else if (task.kind === 'vote') answer = { kind: 'vote', raised: task.canRaise && (!task.isDead || task.deadVoteAvailable),
         useDeadVote: task.canRaise && task.isDead && task.deadVoteAvailable };
       else if (task.kind === 'ability') answer = { kind: 'skip' };
-      else answer = contract.alternatives[0];
+      else if (task.kind === 'choosePlayers') answer = { kind: 'choosePlayers', seats: task.candidates.slice(0, task.min) };
+      else if (task.kind === 'chooseRole') answer = { kind: 'chooseRole', roleId: task.candidates[0] };
+      else if (task.kind === 'chooseAlignment') answer = { kind: 'chooseAlignment', alignment: task.candidates[0] };
+      else throw new Error(`Unexpected player task ${task.kind}`);
     } else answer = JSON.parse(prompt.split('示例信封：\n')[1]!.split('\n')[0]!).answer;
     return { ok: true, status: 200, json: async () => ({ usage: { prompt_tokens: 10, completion_tokens: 2 }, choices: [{ message: { content: JSON.stringify({ answer }) } }] }) };
   });
