@@ -27,6 +27,18 @@ it('keeps an explicitly unnamed hearsay source unresolved without reclassifying 
   expect(claims.map(row => row.sourceIds)).toEqual([[], [claims[1]!.id]]);
 });
 
+it('keeps every sentence in an unnamed quotation out of the relay speaker’s evidence and position', () => {
+  const input = { ...context(), scriptRoles: catalogue, chat: [message(1, 'p2', '我听小李说：“4号是坏人。我是圣徒。”')] };
+  const memory = buildSeatViewpoint(input);
+  expect(memory.evidence.find(row => row.speakerId === 'p2')!.sourceIds).toEqual([]);
+  expect(memory.position).toBeUndefined();
+
+  const mixed = buildSeatViewpoint({ ...input, chat: [message(1, 'p2', '我听小李说：“4号是坏人。我是圣徒。”我是「厨师」。')] });
+  const own = mixed.evidence.find(row => row.speakerId === 'p2')!;
+  expect(own.sourceIds).toEqual([own.id]);
+  expect(mixed.position).toContain('我是「厨师」');
+});
+
 it('uses the same attribution for 表示 and 刚才说, preserving independent observations in mixed statements', () => {
   const input = { ...context(), chat: [message(1, 'p2', '4号是坏人。'), message(2, 'p3', '2号表示4号是坏人。'),
     message(3, 'p3', '2号刚才说4号是坏人。'), message(4, 'p4', '我亲自验到4号是坏人，和2号说的一样。'),
@@ -45,6 +57,12 @@ it('retains question uncertainty in both quoted and unquoted attribution before 
     message(5, 'p3', '2号说：4号是坏人？'), message(6, 'p3', '2号说：“4号是坏人？”'), message(7, 'p3', '2号说：4号是坏人。')] };
   const rows = buildSeatViewpoint(input).evidence.filter(row => row.speakerId);
   expect(rows.slice(1).map(row => row.sourceIds)).toEqual([[], [], [rows[3]!.id], [rows[3]!.id], [rows[3]!.id], [rows[0]!.id]]);
+});
+
+it('matches an unquoted assertion ending at a semicolon before the speaker’s response', () => {
+  const input = { ...context(), chat: [message(1, 'p3', '4号是坏人。'), message(2, 'p2', '3号说：4号是坏人；我同意。')] };
+  const rows = buildSeatViewpoint(input).evidence.filter(row => row.speakerId);
+  expect(rows[1]!.sourceIds).toEqual([rows[0]!.id]);
 });
 
 it('pins the original accuser’s explicit retraction together with a nominee’s clarification comparing accounts', () => {
