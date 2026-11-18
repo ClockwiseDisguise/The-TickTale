@@ -109,7 +109,7 @@ it('links repeated attributed quotations to the original while keeping independe
     chat(3, 'three', '2号原话：“我查到4号是坏人。”'), chat(4, 'five', '我查到4号是坏人。'),
     chat(5, 'three', '转述2号：“我查到5号是坏人。”'),
   ]);
-  const claims = context.viewpoint?.evidence.filter(row => row.kind === 'claim' && row.speakerId);
+  const claims = context.viewpoint?.evidence.filter(row => row.id.startsWith('chat:'));
   expect(claims).toHaveLength(5);
   const [original, first, second, independent, unresolved] = claims!;
   expect(first!.sourceIds).toEqual([original!.id]);
@@ -140,7 +140,7 @@ it('matches an explicit paraphrase with the same target and result, without trea
     chat(2, 'three', '转述2号：他说主动验了4号是坏人。'), chat(3, 'three', '2号：你是坏人吗？'),
     chat(4, 'two', '我查到5号是坏人。'), chat(5, 'two', '我查到5号是坏人。'),
     chat(6, 'three', '引用2号：“我查到5号是坏人。”'), chat(7, 'three', '2号说4号可疑，我没亲自查过。')]);
-  const rows = context.viewpoint!.evidence.filter(row => row.speakerId);
+  const rows = context.viewpoint!.evidence.filter(row => row.id.startsWith('chat:'));
   expect(rows[1]!.sourceIds).toEqual([rows[0]!.id]);
   expect(rows[2]!.sourceIds).toEqual([rows[2]!.id]);
   expect(rows[5]!.sourceIds).toEqual([]);

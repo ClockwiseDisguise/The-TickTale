@@ -10,10 +10,16 @@ function quotationKey(body: string) {
   return body.trim().replace(/^[“「"]|[”」"]$/gu, '').replace(/[。！!，,\s]/gu, '')
     .replace(/^(?:他说|她说)/u, '').replace(/^昨晚我/u, '').replace(/(\d+)号/gu, '$1').replace(/(\d+)他是/gu, '$1是');
 }
-const attribution = /^(?:(?:我(?:也)?(?:是)?|据)?(?:转述|复述|引用|听)\s*(\d+)\s*号(?:的原话|原话|说)?|(\d+)\s*号(?:的原话|原话|说过|说|所说))\s*[：:“「"]/u;
+const attribution = /(?:(?:转述|复述|引用|听(?:到)?)\s*(\d+)\s*号(?:的原话|原话|说过|说)?|(\d+)\s*号(?:的原话|原话|说过|说|所说))\s*[：:，,]?\s*/u;
 const selfClaim = /(?:^|[，,。！!\s])我(?:是|跳|退水|收回|撤回)/u;
 const commitment = /(?:^|[，,。！!\s])我(?:承诺|保证|会投|要投|不投|支持|反对)/u;
-const reportedSpeech = /^(?:(?:我(?:也)?(?:是)?)?(?:转述|复述|引用|听说)|(?:据|听)?\d+号(?:刚才)?(?:说|的原话|的说法))/u;
+function reportsOtherSpeech(body: string) {
+  const markers = /转述|复述|引用|听说|(?:听|据)[^，,。；;！？!?]{1,28}?(?:说|的消息)|告诉我|跟我说|\d+\s*号(?:刚才)?(?:说|的?原话|的说法)/gu;
+  for (const match of body.matchAll(markers)) {
+    if (!/(?:不是|并非|没有|并未|并不)(?:在)?$/u.test(body.slice(0, match.index))) return true;
+  }
+  return false;
+}
 export const disputeStatement = /退水|撤回|收回|调查员|我是|我跳|我查|我验|我昨晚|我亲眼|我得到|我得知|我看到|怀疑|指控|坏人|有恶魔|邪恶|不是恶魔|转述|复述|原话|旁证/u;
 
 /** Build from seat-visible raw events, never from a passed-in derived viewpoint. */
@@ -29,7 +35,8 @@ export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
   }
   for (const row of input.publicFacts ?? []) {
     if (row.id === 'current-day') continue;
-    append(row.id, row.claimantSeat === undefined ? 'public-event' : 'claim', row.text);
+    const speaker = input.players.find(player => player.seat === row.claimantSeat);
+    append(row.id, row.claimantSeat === undefined ? 'public-event' : 'claim', row.text, speaker?.id);
     if (row.claimantSeat === input.seat) ownClaim = row.text;
   }
   for (const row of input.actions ?? []) {
@@ -46,11 +53,11 @@ export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
   }
   for (const [id, row] of visible) {
     const author = speakers.get(row.senderId);
-    const quoted = attribution.exec(row.body);
-    const relay = !!quoted || reportedSpeech.test(row.body);
+    const relay = reportsOtherSpeech(row.body);
     let sources: readonly string[] = [id];
     if (relay) {
-      const cited = quoted && originals.get(JSON.stringify([Number(quoted[1] ?? quoted[2]), quotationKey(row.body.slice(quoted[0].length))]));
+      const quoted = attribution.exec(row.body);
+      const cited = quoted && originals.get(JSON.stringify([Number(quoted[1] ?? quoted[2]), quotationKey(row.body.slice(quoted.index + quoted[0].length))]));
       sources = cited?.size === 1 ? [...cited] : [];
     } else if (author !== undefined) {
       // A leading role declaration can precede an entire dated reading.

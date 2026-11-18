@@ -12,7 +12,7 @@ export function playerScriptRoles(snapshot: SnapshotDto, perceivedRole: string |
     const role = publicRoleDescription(id);
     if (role) return { id, name: role.name, ability: `${roleCategoryNames[role.category]}。${role.text.replaceAll('夜晚*', '夜晚（首夜除外）')}` };
     const custom = snapshot.roles.find(role => role.id === id);
-    return { id, name: custom?.name ?? id, ability: `${custom ? roleCategoryNames[custom.team] + '。' : ''}暂无公开能力说明。` };
+    return { id, name: custom?.name ?? id, ability: `${custom ? roleCategoryNames[custom.team] + '。' : ''}暂无公开能力说明。`, missingPublicAbility: true };
   });
 }
 

@@ -17,7 +17,8 @@ export function prepareSpeech(context: Pick<PlayerContext, 'players' | 'playerId
 }
 
 export function parseSpeech(answer: unknown, opportunity: PlayerSpeechOpportunity,
-  roles: readonly { name: string; ability?: string }[] = []): PlayerSpeechIntent {
+  roles: readonly { id: string; name: string; ability?: string; ruleStatus?: 'omitted' | 'missing' | 'full' }[] = [],
+  perceivedRole?: string | null): PlayerSpeechIntent {
   const row = object(answer);
   if (row.kind === 'silent') { keys(row, ['kind']); return { kind: 'silent' }; }
   const body = speechText(row.body);
@@ -32,8 +33,10 @@ export function parseSpeech(answer: unknown, opportunity: PlayerSpeechOpportunit
   const batch = { body, ...(followUps === undefined ? {} : { followUps }) };
   // A catalogue name alone cannot support a new affirmative first-person role claim.
   for (const bubble of [body, ...(followUps ?? [])]) {
-    for (const match of bubble.matchAll(/(?:^|[。！!，,；;]\s*)我(?:是|跳)([^，,。！？!?；;\s]+)(?=$|[，,。！!；;])/gu)) {
-      if (roles.some(role => role.name === match[1] && role.ability === undefined)) throw new Error('自称角色需要本次提供的公开能力卡');
+    const ownWords = bubble.replace(/“[^”]*”|「[^」]*」|"[^"]*"/gu, '');
+    for (const match of ownWords.matchAll(/(?:^|[。！!，,；;]\s*)我(?:其实|真的|现在|本来|就|才)?(?:是|跳(?:一个|个)?)([^，,。！？!?；;\s]+?)(?:啊|呀|呢|啦|哦)?(?=$|[，,。！!；;])/gu)) {
+      const role = roles.find(role => role.name === match[1]);
+      if (role && role.id !== perceivedRole && (!role.ability || role.ruleStatus === 'missing')) throw new Error('自称角色需要本次提供的公开能力卡');
     }
   }
   if (opportunity.kind === 'public' && row.kind === 'public') {

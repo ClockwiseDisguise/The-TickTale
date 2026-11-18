@@ -184,7 +184,13 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions): { tick(): Pr
     for (const entry of seat.entries) {
       if (entry.audience.kind === 'truth' || (entry.audience.kind === 'seat' && entry.audience.seat !== self.seat)) continue;
       const row = { id: entry.id, day: entry.day, phase: entry.phase, text: `${journalPhase(entry)}，${renderJournalEntry(entry)}` };
-      if (entry.audience.kind === 'public') facts.push(entry.event.type === 'public.claim' ? { ...row, claimantSeat: entry.event.seat } : row);
+      if (entry.audience.kind === 'public') {
+        if (entry.event.type === 'public.claim') {
+          const claimantSeat = entry.event.seat;
+          const speaker = snapshot.room.members.find(member => member.seat === claimantSeat);
+          facts.push({ ...row, claimantSeat, ...(speaker ? { speakerId: speaker.accountId } : {}), interpretation: 'unverified-player-claim' });
+        } else facts.push(row);
+      }
       else {
         if (entry.event.type === 'choice.made' || entry.event.type === 'choice.passed') actions.push({ ...row, playerId: seat.profile.id });
         else information.push({ ...row, playerId: seat.profile.id });

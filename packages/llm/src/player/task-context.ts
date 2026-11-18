@@ -1,4 +1,4 @@
-import { buildSeatViewpoint, disputeStatement } from './evidence.js';
+import { buildSeatViewpoint, disputeStatement, playerChatId } from './evidence.js';
 import type { EvidenceItem, PlayerChatMessage, PlayerContext, PlayerFact, PlayerObservation, PlayerTask } from './types.js';
 
 type AuthorizedContext = PlayerContext & {
@@ -9,17 +9,15 @@ type AuthorizedContext = PlayerContext & {
   chat: (PlayerChatMessage & { interpretation: string })[];
 };
 
-function roleCards(input: AuthorizedContext, task: PlayerTask) {
+interface RoleCard { id: string; name: string; ruleStatus: 'full' | 'omitted' | 'missing'; ability?: string }
+function requiredCards(input: AuthorizedContext, task: PlayerTask): RoleCard[] {
   const candidates = new Set(task.kind === 'chooseRole' ? task.candidates : []);
-  const taskText = 'prompt' in task ? task.prompt : task.reason;
-  const terms = [taskText,
-    ...(task.kind === 'ability' ? task.options.map(row => row.description) : []),
-    ...input.chat.map(row => row.body), ...input.publicFacts.filter(row => row.claimantSeat !== undefined).map(row => row.text)].join('\n');
-  // Select one initial cover from the public script, independent of assignments and private information.
-  const cover = 'reason' in task
-    ? input.scriptRoles.find(row => row.id !== input.self.role && /^(镇民|外来者)。/u.test(row.ability)) : undefined;
-  return input.scriptRoles.map(row => row.id === input.self.role || row === cover || candidates.has(row.id) || terms.includes(row.name)
-    || taskText.includes(row.id) ? row : { id: row.id, name: row.name });
+  const taskText = ['prompt' in task ? task.prompt : task.reason, ...(task.kind === 'ability' ? task.options.map(row => row.description) : [])].join('\n');
+  return input.scriptRoles.map(({ id, name, ability, missingPublicAbility }) => {
+    if (missingPublicAbility || /^(?:[^。]+。)?暂无公开能力说明。?$/u.test(ability)) return { id, name, ruleStatus: 'missing' };
+    if (id === input.self.role || candidates.has(id) || taskText.includes(name) || taskText.includes(id)) return { id, name, ruleStatus: 'full', ability };
+    return { id, name, ruleStatus: 'omitted' };
+  });
 }
 
 function clip(value: string, limit: number) {
@@ -31,43 +29,66 @@ function clip(value: string, limit: number) {
 /** Core state and rules are mandatory. Fill the remaining JSON budget from source-anchored rows. */
 export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, maxChars: number) {
   const memory = buildSeatViewpoint(input);
-  const viewpoint = { evidence: [] as EvidenceItem[], ...(memory.position ? { position: clip(memory.position, 500) } : {}) };
-  const result = { ...input, scriptRoles: roleCards(input, task), viewpoint,
+  const viewpoint: { evidence: EvidenceItem[]; position?: string } = { evidence: [] };
+  const result = { ...input, scriptRoles: requiredCards(input, task), viewpoint,
     information: [] as PlayerObservation[], publicFacts: [] as PlayerFact[], actions: [] as PlayerObservation[],
-    chat: [] as AuthorizedContext['chat'], historyTruncated: false };
+    chat: [] as (AuthorizedContext['chat'][number] & { sourceIds: readonly string[] })[], historyTruncated: false };
   let available = maxChars - JSON.stringify(task).length - JSON.stringify(result).length;
   if (available < 0) throw new Error('必要玩家信息超出上下文预算');
-  let truncated = viewpoint.position !== memory.position;
+  let truncated = false;
+  if (memory.position) {
+    const parts = memory.position.split('\n');
+    const limit = Math.floor(Math.min(500, available - 20) / parts.length);
+    if (limit > 0) {
+      const position = parts.map(part => clip(part, limit)).join('\n');
+      const cost = JSON.stringify({ position }).length - 1;
+      if (cost <= available) { viewpoint.position = position; available -= cost; }
+    }
+    truncated = viewpoint.position !== memory.position;
+  }
+  function includeRole(index: number) {
+    const card = result.scriptRoles[index]!;
+    if (card.ruleStatus !== 'omitted') return;
+    const full = { ...card, ruleStatus: 'full' as const, ability: input.scriptRoles[index]!.ability };
+    const cost = JSON.stringify(full).length - JSON.stringify(card).length;
+    if (cost > available) return;
+    result.scriptRoles[index] = full;
+    available -= cost;
+  }
+  function includeMentionedRoles(text: string) {
+    result.scriptRoles.forEach((role, index) => { if (text.includes(role.name)) includeRole(index); });
+  }
   function add<T>(section: T[], row: T) {
     const cost = JSON.stringify(row).length + (section.length ? 1 : 0);
     if (cost > available) return false;
     section.push(row); available -= cost;
     return true;
   }
-  function addText<T extends { readonly text: string }>(section: T[], row: T, limit: number) {
-    const overhead = JSON.stringify({ ...row, text: '' }).length + (section.length ? 1 : 0);
+  function addText<K extends 'text' | 'body', T extends Record<K, string>>(section: T[], row: T, limit: number, key: K) {
+    const overhead = JSON.stringify({ ...row, [key]: '' }).length + (section.length ? 1 : 0);
     const size = Math.min(limit, available - overhead);
     if (size < 1) return false;
-    let value = clip(row.text, size);
+    let value = clip(row[key], size);
     // JSON escaping may consume more than one character per displayed character.
-    while (!add(section, { ...row, text: value })) {
+    while (!add(section, { ...row, [key]: value })) {
       if (value.length <= 1) return false;
       value = clip(value, Math.floor(value.length / 2));
     }
-    truncated ||= value !== row.text;
+    truncated ||= value !== row[key];
     return true;
   }
   for (const row of input.information.filter(row => row.id === 'own-resources'))
-    if (!addText(result.information, row, 1000)) truncated = true;
+    if (!addText(result.information, row, 1000, 'text')) truncated = true;
   for (const row of input.publicFacts.filter(row => row.id === 'current-day'))
-    if (!addText(result.publicFacts, row, 1400)) truncated = true;
+    if (!addText(result.publicFacts, row, 1400, 'text')) truncated = true;
 
-  const claims = memory.evidence.filter(row => row.kind === 'claim' && disputeStatement.test(row.text));
+  const claims = memory.evidence.filter(row => row.kind === 'claim' && (disputeStatement.test(row.text) || row.sourceIds[0] !== row.id));
   const isNominee = (item: EvidenceItem) => task.kind === 'vote' && item.speakerId !== undefined
     && input.players.some(player => player.id === item.speakerId && player.seat === task.nominee);
   const dispute = claims.filter(row => row.sourceIds[0] === row.id);
   const accused = task.kind === 'vote' ? dispute.filter(row => isNominee(row) || new RegExp(`(?:^|[^0-9])${task.nominee}号`, 'u').test(row.text)) : dispute;
-  const defense = [...accused].reverse().find(row => /退水|撤回|辩护|澄清|收回/u.test(row.text));
+  const defense = [...memory.evidence].reverse().find(row => row.kind === 'claim' && row.sourceIds[0] === row.id
+    && (task.kind !== 'vote' || isNominee(row)) && /退水|撤回|辩护|澄清|收回/u.test(row.text));
   const pinned = [accused[0], defense, dispute[0], dispute.at(-1)].filter((item): item is EvidenceItem => item !== undefined);
   const index = new Map(memory.evidence.map(row => [row.id, row]));
   const retained = new Set<string>();
@@ -79,15 +100,22 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
       if (original) retain(original);
       if (!retained.has(id)) return;
     }
-    if (addText(viewpoint.evidence, item, 750)) retained.add(item.id);
+    if (addText(viewpoint.evidence, item, 750, 'text')) retained.add(item.id);
   }
   pinned.forEach(retain);
+  if (defense && retained.has(defense.id)) includeMentionedRoles(defense.text);
+  for (const item of viewpoint.evidence) includeMentionedRoles(item.text);
+  if ('reason' in task) {
+    const cover = input.scriptRoles.findIndex((row, i) => result.scriptRoles[i]!.ruleStatus !== 'missing' && row.id !== input.self.role && /^(镇民|外来者)。/u.test(row.ability));
+    if (cover >= 0) includeRole(cover);
+  }
   for (const [source, target] of [[input.information, result.information], [input.actions, result.actions],
     [input.publicFacts, result.publicFacts]] as const) {
     const selected = new Set(target.map(row => row.id));
     for (const row of [...source].reverse()) {
       if (selected.has(row.id)) continue;
-      if (!addText(target as PlayerFact[], row, 1000)) { truncated = true; break; }
+      if (!addText(target as PlayerFact[], row, 1000, 'text')) { truncated = true; break; }
+      if (row.claimantSeat !== undefined) includeMentionedRoles(target.at(-1)!.text);
     }
     target.reverse();
   }
@@ -96,14 +124,22 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
   for (const item of [...claims].reverse()) {
     if (available < conversationReserve) break;
     retain(item);
+    if (retained.has(item.id)) includeMentionedRoles(item.text);
   }
   for (let i = input.chat.length - 1; i >= 0; i--) {
-    if (!add(result.chat, input.chat[i]!)) { truncated = true; break; }
+    const row = input.chat[i]!, id = playerChatId(row), item = index.get(id)!;
+    const original = item.sourceIds[0];
+    if (original && original !== id && !retained.has(original)) {
+      retain(index.get(original)!);
+      if (!retained.has(original)) { truncated = true; continue; }
+    }
+    if (!addText(result.chat, { ...row, sourceIds: item.sourceIds }, 600, 'body')) { truncated = true; break; }
+    includeMentionedRoles(result.chat.at(-1)!.body);
   }
   result.chat.reverse();
   // Formal rows already have source IDs in their native sections. Index those that still fit.
   for (const item of memory.evidence) {
-    if (!item.speakerId && available > 0) retain(item);
+    if (!item.id.startsWith('chat:') && available > 0) retain(item);
   }
   result.historyTruncated = truncated;
   return result;

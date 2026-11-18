@@ -164,7 +164,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
   return {
     speak: (context, opportunity, call = {}) => invoke('speak', opportunity.kind === 'reply' ? 'human-private-chat' : opportunity.kind === 'direct' ? 'ai-private-chat' : 'public-chat', context, call, () => {
       const task = prepareSpeech(context, opportunity);
-      return { task, contract: speechContract(task), parse: (answer, projected) => parseSpeech(answer, task, projected.scriptRoles) };
+      return { task, contract: speechContract(task), parse: (answer, projected) => parseSpeech(answer, task, projected.scriptRoles, projected.self.role) };
     }),
     decide: (context, question, call = {}) => invoke('decide', question.kind === 'nominate' ? 'nomination' : question.kind === 'vote' ? 'vote' : 'ability', context, call, () => {
       const task = prepareQuestion(question);

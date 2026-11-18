@@ -8,6 +8,8 @@ export interface PlayerFact {
   readonly text: string;
   /** Only for a delivered formal player declaration. */
   readonly claimantSeat?: number;
+  readonly speakerId?: string;
+  readonly interpretation?: 'unverified-player-claim';
 }
 export interface PlayerObservation extends PlayerFact { readonly playerId: string }
 export interface PlayerChatMessage {
@@ -45,7 +47,7 @@ export interface PlayerContext {
   readonly stage?: string;
   readonly self: { readonly role: string | null; readonly alignment: 'good' | 'evil' | null };
   readonly players: readonly { readonly id: string; readonly seat: number; readonly name: string; readonly alive: boolean }[];
-  readonly scriptRoles?: readonly { readonly id: string; readonly name: string; readonly ability: string }[];
+  readonly scriptRoles?: readonly { readonly id: string; readonly name: string; readonly ability: string; readonly missingPublicAbility?: boolean }[];
   readonly publicFacts?: readonly PlayerFact[];
   readonly information?: readonly PlayerObservation[];
   /** Only committed actions, never unsent drafts. */

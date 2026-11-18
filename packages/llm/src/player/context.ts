@@ -37,9 +37,15 @@ export function projectPlayerContext(input: PlayerContext, maxChars: number, tas
     ...(input.stage === undefined ? {} : { stage: text(input.stage, 100) }),
     self: { role: input.self.role === null ? null : text(input.self.role, 100), alignment: member(input.self.alignment, ['good', 'evil', null] as const) },
     players,
-    scriptRoles: (input.scriptRoles ?? []).map(row => ({ id: text(row.id, 100), name: text(row.name, 100), ability: text(row.ability) })),
+    scriptRoles: (input.scriptRoles ?? []).map(row => ({ id: text(row.id, 100), name: text(row.name, 100), ability: text(row.ability),
+      ...(task && row.missingPublicAbility === true ? { missingPublicAbility: true } : {}) })),
     information: observations(input.information ?? [], playerId, !!task),
-    publicFacts: [...new Map((input.publicFacts ?? []).map(row => [row.id, fact(row, !!task)])).values()],
+    publicFacts: [...new Map((input.publicFacts ?? []).map(row => {
+      const projected = fact(row, !!task);
+      if (projected.claimantSeat === undefined) return [row.id, projected] as const;
+      const speaker = players.find(player => player.seat === projected.claimantSeat);
+      return [row.id, { ...projected, ...(speaker ? { speakerId: speaker.id } : {}), interpretation: 'unverified-player-claim' as const }] as const;
+    })).values()],
     actions: observations(input.actions ?? [], playerId, !!task), chat: [...messages.values()], historyTruncated: false,
   };
   if (task) return projectTaskContext(context, task, maxChars);
