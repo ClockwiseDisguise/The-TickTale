@@ -12,6 +12,7 @@ export const CHAT_GAME_ENTRY_BUDGET = 20_000;
 export interface ChatParticipant {
   readonly accountId: AccountId;
   readonly displayName: string;
+  readonly avatar?: string;
 }
 
 export type ChatChannel =
@@ -127,9 +128,9 @@ export function createChatLog(deps: ChatLogDeps): ChatLog {
       const entry: ChatEntry = {
         seq: entries.length + 1,
         at,
-        sender: { accountId: sender.accountId, displayName: sender.displayName },
+        sender: { accountId: sender.accountId, displayName: sender.displayName, ...(sender.avatar ? { avatar: sender.avatar } : {}) },
         ...(channel.kind === 'direct'
-          ? { recipient: { accountId: channel.peer.accountId, displayName: channel.peer.displayName } }
+          ? { recipient: { accountId: channel.peer.accountId, displayName: channel.peer.displayName, ...(channel.peer.avatar ? { avatar: channel.peer.avatar } : {}) } }
           : {}),
         body: text,
       };

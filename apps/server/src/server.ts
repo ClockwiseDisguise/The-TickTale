@@ -35,8 +35,8 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     runtime = createApplication(container, config.cookieName, appOptions);
     singlePlayer = createSinglePlayerService({
       now: options.now ?? Date.now,
-      createRuntime: now => createApplication(container, config.cookieName, {
-        ...appOptions, now, manualClock: false, recordGame: false,
+      createRuntime: (now, progression) => createApplication(container, config.cookieName, {
+        ...appOptions, ...progression, now, manualClock: false, recordGame: false,
       }),
     });
     soloGame = createSoloGameService({

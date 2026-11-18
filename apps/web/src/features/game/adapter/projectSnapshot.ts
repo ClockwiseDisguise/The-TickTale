@@ -14,6 +14,7 @@ interface ProjectionInput {
   room: RoomEntry;
   local: (ConfigurationDto & { canRandomize: boolean }) | undefined;
   isStoryteller: boolean;
+  isAiPlayer?: (accountId: string) => boolean;
   selfSeat: number | undefined;
   uiRole: (id: string | undefined) => string;
   drafts: DecisionDrafts;
@@ -26,10 +27,11 @@ interface ProjectionInput {
 }
 
 export function projectSnapshot({
-  latest, room, local, isStoryteller, selfSeat, uiRole, drafts, submitted, journal, connectionState, busy, error, now,
+  latest, room, local, isStoryteller, isAiPlayer, selfSeat, uiRole, drafts, submitted, journal, connectionState, busy, error, now,
 }: ProjectionInput): RoomSnapshot {
   const roomMembers: RoomMember[] = (latest?.room.members ?? []).map(member => ({
     id: member.accountId, name: member.displayName, avatar: member.avatar, seat: member.seat,
+    aiControlled: isAiPlayer?.(member.accountId),
     host: member.accountId === latest!.room.hostId,
     storyteller: isHumanStoryteller(latest!.room, member.accountId),
     self: member.accountId === room.profile.id,
@@ -127,6 +129,7 @@ export function projectSnapshot({
   } : pendingNomination ? { actorId: String(pendingNomination.nominator), targetId: String(pendingNomination.nominee), order: [], cursor: 0, votes: {} } : undefined;
   const networkError = error ?? game?.error ?? (connectionState === 'connected' ? journal.error : undefined);
   const snapshot: GameSnapshot = {
+    manualProgression: game?.manualProgression,
     deliveryDelay: latest?.setup.deliveryDelay ?? { minSeconds: 0, maxSeconds: 0 },
     grimoire: connectionState === 'connected' ? game?.grimoire : undefined,
     grimoireCompleted: connectionState === 'connected' ? game?.grimoireCompleted : undefined,
@@ -145,7 +148,7 @@ export function projectSnapshot({
     } : {}),
     viewer, phase, dayStage: game?.dayStage ?? (voting ? 'vote' : game?.executionResolved ? 'complete' : 'chat'), round, scriptId: setup?.script?.id ?? '', script: setup?.script ? { ...setup.script, roles: setup.script.roles.map(uiRole) } : null, roles: latest?.roles ?? [],
     seats, selfSeatId: selfSeat === undefined ? undefined : String(selfSeat), times: setup?.times ?? { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
-    deadline: voting?.deadline ?? game?.phaseDeadline, paused: !!game?.pendingDeclaration, startedAt: latest?.room.createdAt ?? now(),
+    deadline: game?.manualProgression ? undefined : voting?.deadline ?? game?.phaseDeadline, paused: !!game?.pendingDeclaration, startedAt: latest?.room.createdAt ?? now(),
     checklist: Object.entries(setup?.readiness ?? {}).map(([key, done]) => ({ text: ({ scriptSelected: '已选择剧本', seatCountInRange: '座位数符合剧本范围', allSeatsOccupied: '玩家已全部入座', allSeatsPreset: '角色已全部预设', assignmentValid: '角色配置与设置选项有效', canStart: '准备完成，可以分发' } as Record<string,string>)[key] ?? key, done })),
     setupChoices: configuration?.rolePresets.flatMap(preset => preset.requirements.map(requirement => ({ ...requirement, seat: preset.seat, candidates: requirement.candidates.map(uiRole), value: requirement.value ? uiRole(requirement.value) : undefined }))) ?? [],
     ...(viewer === 'player' && game?.self?.role ? { myRole: { remaining: game.self.remaining, roleId: uiRole(game.self.role), faction: game.self.alignment ?? 'good' } } : {}),

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { identifierSchema, roomCodeSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
+import { avatarUrlSchema } from './account.js';
 
 /** 单条聊天正文上限；与房间成员名一样走可见文本规则（单行、NFC、禁控制符）。 */
 export const CHAT_MESSAGE_MAX_CODE_POINTS = 300;
@@ -9,6 +10,7 @@ export const CHAT_PAGE_SIZE = 100;
 export const chatParticipantSchema = z.strictObject({
   accountId: identifierSchema,
   displayName: visibleTextSchema(24),
+  avatar: avatarUrlSchema.optional(),
 });
 
 /** 请求侧频道：direct 必须带对端，public 不允许携带，结构上禁止读取他人线程。 */

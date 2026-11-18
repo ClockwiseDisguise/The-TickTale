@@ -31,6 +31,14 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('executes a progress task directly while leaving ordinary identity tasks as navigation', async () => {
+  state = { ...state, tasks: [{ id: 'manual-next-seat', actorId: 'host', label: '确认 1 号投票并推进', action: 'progress', panel: 'vote' }] };
+  render(<SinglePlayerPage onLeave={() => {}} />);
+  fireEvent.click(await screen.findByRole('button', { name: '确认 1 号投票并推进' }));
+  await waitFor(() => expect(operations).toContainEqual({ type: 'progress', taskId: 'manual-next-seat', actorId: 'host' }));
+  expect(operations.some(operation => operation.type === 'advance')).toBe(false);
+});
+
 it('opens AI mode with room management and player switching, without a human storyteller entry', async () => {
   state = { ...state, mode: 'ai-storyteller', actors: state.actors.map(actor => actor.id === 'host' ? { ...actor, name: '房主管理', storyteller: false } : actor),
     snapshot: { ...state.snapshot, configuration: undefined, room: { ...state.snapshot.room, storyteller: { kind: 'ai' } } } };

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronUp, LockKeyhole, MessageCircle, MessagesSquare, SendHorizontal } from 'lucide-react';
 import { CHAT_MESSAGE_MAX_CODE_POINTS, chatSendRequestSchema } from '@ticktale/protocol';
-import { Avatar } from '../../../shared/ui/Avatar';
+import { ChatAvatar } from '../chat/ChatAvatar';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { chatPeer, type RoomChat } from '../chat/transport';
 import { useChatHistory } from '../chat/useChatHistory';
@@ -54,7 +54,7 @@ function RoomConversations(props: LiveProps) {
       </button>
       {members.map(person => <button key={person.id} type="button" title={person.name}
         className={peer === person.id ? 'is-active' : ''} aria-pressed={peer === person.id} onClick={() => open(person.id, person.name)}>
-        <Avatar size={26} profile={{ displayName: person.name, avatar: person.avatar }} />
+        <ChatAvatar size={26} {...person} />
         <span className="chat-contact"><span>{person.name}</span><small>{person.storyteller ? '说书人' : person.seat === null ? '观众' : person.seat + '号座'}</small></span>
         {marker(person.id)}
       </button>)}
@@ -77,6 +77,7 @@ function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed
   peer: string | null; title: string; departed: boolean; draft: string; edit(value: string): void; sent(original: string): void;
 }) {
   const connected = snapshot.network.connection === 'connected';
+  const members = roomMembersOf(snapshot);
   const history = useChatHistory(chat, gameId, room.profile.id, peer, connected);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
@@ -114,7 +115,7 @@ function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed
     <header className="chat-heading"><div>
       <h3>{peer === null ? <MessagesSquare size={17} /> : <LockKeyhole size={16} />}{title}</h3>
       <small>{peer === null ? '全体房间成员可见' : departed ? '对方已离开房间，可回看记录' : '仅你与对方可见'}</small>
-    </div>{snapshot.phase === 'day' && snapshot.dayStage === 'chat' && <Clock label={'公聊剩余'} deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={!connected} />}</header>
+    </div>{snapshot.phase === 'day' && snapshot.dayStage === 'chat' && !snapshot.manualProgression && <Clock label={'公聊剩余'} deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={!connected} />}</header>
     <div ref={list} className="chat-messages" onScroll={event => {
       const el = event.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 36;
     }}>
@@ -127,10 +128,15 @@ function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed
         title={peer === null ? '还没有人发言' : '暂无私聊记录'} description={departed ? undefined : peer === null ? '在下方写下第一条公聊消息。' : '在下方向对方发送消息。'} />}
       <div role="log" aria-label="消息" aria-live="polite" aria-relevant="additions">{history.entries.map(entry => {
         const mine = entry.sender.accountId === room.profile.id;
+        const member = members.find(person => person.id === entry.sender.accountId);
         const date = new Date(entry.at);
         return <div key={entry.seq} className={'chat-message' + (mine ? ' chat-message--mine' : '')}>
-          <small>{entry.sender.displayName}{mine && '（我）'} <time dateTime={date.toISOString()} title={date.toLocaleString('zh-CN')}>{timeFormat.format(date)}</time></small>
-          <p>{entry.body}</p>
+          <ChatAvatar name={entry.sender.displayName} seat={member?.seat} aiControlled={member?.aiControlled}
+            avatar={member?.avatar ?? (mine ? room.profile.avatar : undefined) ?? entry.sender.avatar} />
+          <div className="chat-message__body">
+            <small>{entry.sender.displayName}{mine && '（我）'} <time dateTime={date.toISOString()} title={date.toLocaleString('zh-CN')}>{timeFormat.format(date)}</time></small>
+            <p>{entry.body}</p>
+          </div>
         </div>;
       })}</div>
     </div>

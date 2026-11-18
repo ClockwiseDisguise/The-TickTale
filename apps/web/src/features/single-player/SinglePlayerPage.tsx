@@ -65,6 +65,7 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
   const [restartOpen, setRestartOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [localError, setLocalError] = useState('');
+  const [progressing, setProgressing] = useState(false);
   const [compact, setCompact] = useState(() => window.matchMedia?.('(max-width: 900px)').matches ?? false);
   const [controlsOpen, setControlsOpen] = useState(false);
   const controlsId = useId();
@@ -136,6 +137,13 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
     setControlsOpen(false);
     if (task) setFocus({ actorId, key: ++focusSequence.current, panel });
   }
+  async function progress(taskId: string) {
+    if (progressing) return;
+    setProgressing(true);
+    setControlsOpen(false);
+    try { await session.progress(taskId); } catch { /* The session exposes the operation error. */ }
+    finally { setProgressing(false); }
+  }
   async function restart() {
     setRestartOpen(false); setLocalError('');
     try { await session.restart(); } catch (failure) { setLocalError(failure instanceof Error ? failure.message : '重新开始失败，请重试'); }
@@ -168,7 +176,7 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
           const pending = state.tasks.filter(task => task.actorId === actor.id).length;
           return <button key={actor.id} className={`single-player-actor${actor.id === selectedActorId ? ' is-selected' : ''}`} aria-label={`切换到${actor.name}${pending ? `，${pending} 项待办` : ''}`} aria-pressed={actor.id === selectedActorId} onClick={() => select(actor.id)} disabled={restarting}><span className={`single-player-seat${actor.storyteller ? ' is-storyteller' : ''}`}>{actor.storyteller ? <BookOpen size={16} /> : actor.seat ?? '·'}</span><span className="single-player-actor-name"><strong>{actor.name}</strong><small>{actor.storyteller ? '说书人视角' : actor.id === state.hostId ? '房主管理视角' : actor.seat === null ? '观众视角' : `${actor.seat} 号玩家视角`}</small></span>{pending > 0 && <span className="single-player-pending-count" aria-label={`${pending} 项待办`}>{pending}</span>}</button>;
         })}</div></section>
-        <section className="single-player-tasks" aria-labelledby="simulation-tasks-heading"><h2 id="simulation-tasks-heading"><ListTodo size={16} />待办<span>{state.tasks.length}</span></h2>{state.tasks.length ? <ul>{state.tasks.map(task => <li key={task.id}><button onClick={() => select(task.actorId, true, task.panel)} disabled={restarting}><span>{task.label}</span><ArrowRight size={14} /></button></li>)}</ul> : <p>暂无待办。可以分发角色，或继续推进当前阶段。</p>}</section>
+        <section className="single-player-tasks" aria-labelledby="simulation-tasks-heading" aria-busy={progressing}><h2 id="simulation-tasks-heading"><ListTodo size={16} />待办<span>{state.tasks.length}</span></h2>{state.tasks.length ? <ul>{state.tasks.map(task => <li key={task.id}><button onClick={() => task.action === 'progress' ? void progress(task.id) : select(task.actorId, true, task.panel)} disabled={restarting || progressing}><span>{task.label}</span><ArrowRight size={14} /></button></li>)}</ul> : <p>暂无待办。可以分发角色，或继续推进当前阶段。</p>}</section>
         <button className="button button--ghost single-player-restart" disabled={restarting} onClick={() => setRestartOpen(true)}><RotateCcw size={15} />{restarting ? '正在重新开始…' : '重新开始'}</button>
       </aside>
       <div className="single-player-stage" aria-label={`当前身份：${currentActor?.name ?? '说书人'}`} inert={controlsOpen}>

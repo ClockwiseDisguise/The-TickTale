@@ -78,6 +78,10 @@ export class SimulationSession {
     const actorId = this.view.selectedActorId;
     await this.operation({ type: 'advance', seconds, actorId }, actorId);
   }
+  async progress(taskId: string) {
+    const actorId = this.view.selectedActorId;
+    await this.operation({ type: 'progress', taskId, actorId }, actorId);
+  }
   async restart() {
     if (this.disposed || this.view.restarting) return;
     const id = this.view.state.id;

@@ -46,7 +46,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
       {snapshot.grimoire?.state === 'viewing' && snapshot.grimoire.players && <p role="status">魔典查看中 · 只读</p>}
       <div className="table-status__identity"><h2><span className="table-status__phase">{phaseLabel(snapshot)}</span><span className="table-status__separator" aria-hidden="true">·</span><span className="table-status__script" title={snapshot.script?.name ?? '等待剧本选择'}>{snapshot.script?.name ?? '等待剧本选择'}</span></h2>
       </div>
-      {snapshot.phase !== 'finished' && <Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} />}
+      {snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} />}
     </div>
     {mobileList && nomination && <p className="seat-list-nomination">{snapshot.seats.find(seat => seat.id === nomination.actorId)?.number} 号提名 {snapshot.seats.find(seat => seat.id === nomination.targetId)?.number} 号{votingId ? ` · 当前轮到 ${snapshot.seats.find(seat => seat.id === votingId)?.number} 号投票` : ''}</p>}
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位圆环">

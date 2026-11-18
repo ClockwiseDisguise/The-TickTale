@@ -25,7 +25,7 @@ async function fixture(configured = true) {
     const preset = await services.aiPresets.create({ name: '测试模型', baseUrl: 'https://model.example.com/chat/completions' });
     await services.aiSettings.update(owner.id as AccountId, [{ id: 'main', presetId: preset.id, model: 'test', apiKey: 'test-key' }]);
   }
-  const service = createSinglePlayerService({ createRuntime: now => createApplication(services, 'session', { now, random, manualClock: true, recordGame: false }) });
+  const service = createSinglePlayerService({ createRuntime: (now, progression) => createApplication(services, 'session', { ...progression, now, random, manualClock: true, recordGame: false }) });
   cleanup.push(() => service.dispose());
   return { service, services };
 }
@@ -76,8 +76,11 @@ it('lets the saved model host while collecting player actions without exposing s
     type: 'request', actorId, request: command(type, { roomId: sim.snapshot.room.id, ...payload }),
   });
   await run(sim.hostId, 'room.setScript', { script: { id: 'test', name: '测试', roles: ['soldier', 'mayor', 'slayer', 'chef', 'empath', 'washerwoman', 'poisoner', 'imp'], minPlayers: 5, maxPlayers: 15 } });
-  await run(sim.hostId, 'game.start');
-  await service.operate(owner, sim.id, { type: 'advance', seconds: 3 });
+  sim = (await run(sim.hostId, 'game.start')).state!;
+  sim = (await service.operate(owner, sim.id, { type: 'advance', seconds: 30 })).state!;
+  expect(sim.snapshot.game?.lifecycle).toBe('ready');
+  const firstNight = sim.tasks.find(task => task.action === 'progress')!;
+  sim = (await service.operate(owner, sim.id, { type: 'progress', taskId: firstNight.id })).state!;
   await vi.waitFor(async () => {
     sim = (await service.mine(owner, 'ai-storyteller')).state!;
     expect(sim.tasks.some(task => task.actorId !== sim.hostId)).toBe(true);
@@ -94,8 +97,13 @@ it('lets the saved model host while collecting player actions without exposing s
   expect(action.type).toBe('choosePlayer');
   await run(task.actorId, 'decision.answer', { decisionId: action.id, answer: [action.candidates[0]] });
   await vi.waitFor(async () => {
-    sim = (await service.operate(owner, sim.id, { type: 'advance', seconds: 3 })).state!;
-    expect(sim.snapshot.game?.phase).toBe('day');
+    sim = (await service.operate(owner, sim.id, { type: 'advance', seconds: 30 })).state!;
+    expect(sim.tasks.find(task => task.action === 'progress')?.label).toContain('进入白天');
   });
-  expect(sim.tasks).toHaveLength(0);
+  expect(sim.snapshot.game?.phase).toBe('night');
+  sim = (await service.operate(owner, sim.id, { type: 'progress', taskId: sim.tasks.find(task => task.action === 'progress')!.id })).state!;
+  expect(sim.snapshot.game?.phase).toBe('day');
+  expect(sim.snapshot.game?.dayStage).toBe('chat');
+  expect(sim.snapshot.game?.players.every(player => player.role === undefined)).toBe(true);
+  await expect(run(sim.hostId, 'game.command', { command: { type: 'storytellerKill', target: 1 } })).rejects.toMatchObject({ code: 'forbidden' });
 });

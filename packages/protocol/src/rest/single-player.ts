@@ -16,12 +16,13 @@ export const simulationStateSchema = z.strictObject({
   actors: z.array(simulationActorSchema).max(64),
   snapshot: snapshotSchema,
   clockNow: z.number().int().nonnegative(),
-  tasks: z.array(z.strictObject({ id: z.string().min(1).max(200), actorId: identifierSchema, label: z.string().max(200), panel: z.enum(['role', 'decisions', 'vote']).optional() })).max(100),
+  tasks: z.array(z.strictObject({ id: z.string().min(1).max(200), actorId: identifierSchema, label: z.string().max(200), panel: z.enum(['role', 'decisions', 'vote']).optional(), action: z.literal('progress').optional() })).max(100),
 });
 export const simulationOperationSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('snapshot'), actorId: identifierSchema.optional() }),
   z.strictObject({ type: z.literal('request'), actorId: identifierSchema, request: clientRequestSchema }),
   z.strictObject({ type: z.literal('advance'), seconds: z.number().int().min(1).max(600), actorId: identifierSchema.optional() }),
+  z.strictObject({ type: z.literal('progress'), taskId: z.string().min(1).max(200), actorId: identifierSchema.optional() }),
   z.strictObject({ type: z.literal('restart') }),
 ]);
 export const simulationResponseSchema = z.strictObject({ state: simulationStateSchema.nullable(), result: z.unknown().optional() });

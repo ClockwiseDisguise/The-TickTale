@@ -10,6 +10,14 @@
 .room-chat .chat-heading h3 svg { flex: none; color: var(--gold-bright); }
 .room-chat .chat-heading .game-clock { flex: none; }
 .room-chat .chat-message time, .chat-compose__feedback small { font-variant-numeric: tabular-nums; }
+.room-chat .chat-message { flex-direction: row; align-items: flex-start; gap: 8px; }
+.room-chat .chat-message > .avatar { flex: none; }
+.room-chat .chat-message--mine { flex-direction: row-reverse; }
+.chat-message__body { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: calc(100% - 40px); }
+.room-chat .chat-message--mine .chat-message__body { align-items: flex-end; }
+.room-chat .chat-message__body small { overflow-wrap: anywhere; }
+.room-chat .chat-message__body p { max-width: 100%; }
+.room-chat .chat-avatar--seat { font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .room-chat .chat-compose { display: block; }
 .chat-compose__row, .chat-compose__feedback { display: flex; align-items: center; gap: 8px; }
 .chat-compose__row input { min-width: 0; flex: 1; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-soft); color: var(--text); font: inherit; }

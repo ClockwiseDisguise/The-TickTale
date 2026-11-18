@@ -88,7 +88,9 @@ function SoloGameWorkspace({ session, owner, onLeave, onReconnect }: { session: 
     setLogoutOpen(false);
   }
   const room = useMemo<RoomEntry>(() => ({ id: state.snapshot.room.id, title: '单人对局', viewer: 'player', profile: owner, mode: 'created' }), [state.id, state.snapshot.room.id, owner]);
-  const adapterFactory = useCallback<typeof createRemoteAdapter>((entry, onRemoved) => createRemoteAdapter(entry, onRemoved, { connectionFactory: session.connectionFactory(), now: session.now }), [session, state.id]);
+  const adapterFactory = useCallback<typeof createRemoteAdapter>((entry, onRemoved) => createRemoteAdapter(entry, onRemoved, {
+    connectionFactory: session.connectionFactory(), now: session.now, isAiPlayer: id => id !== state.playerId,
+  }), [session, state.id, state.playerId]);
   return <div className="solo-game-app">
     <AppHeader profile={owner} onHome={onLeave} onProfile={() => { location.hash = 'profile'; }} onSettings={() => { location.hash = 'settings'; }} onFriends={() => { location.hash = 'friends'; }} onLogout={() => setLogoutOpen(true)} />
     <div className="solo-game-toolbar">

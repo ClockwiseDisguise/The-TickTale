@@ -6,6 +6,7 @@ import type { Seat } from '../model';
 import type { NightInformation } from './types';
 import { CharacterToken, PlayerToken } from '../selection/SelectionTokens';
 import { SeatLabels } from '../seats/SeatLabels';
+import { RoleName } from '../text/GameText';
 
 function ValueToken({ value }: { value?: number | boolean }) {
   return <span className={`information-token information-token--value game-seat${value === undefined ? ' game-seat--empty information-token--pending' : ''}`}>{value === undefined ? '待选择' : typeof value === 'boolean' ? value ? '是' : '否' : value}</span>;
@@ -25,7 +26,7 @@ export function ChoiceResultCard({ playerIds, roleIds, seats, label = '已提交
   return <InformationCard label={label}>
     {playerIds.map(id => <InformationPlayer key={id} id={id} seats={seats} />)}
     {roleIds.map(id => <div key={id} className="information-card__item" role="listitem">
-      <CharacterToken roleId={id} /><span className="information-card__label">{roleById(id)?.name ?? id}</span>
+      <CharacterToken roleId={id} /><span className="information-card__label"><RoleName id={id} fallback={id} /></span>
     </div>)}
     {(awaitingValue || value !== undefined) && <div className="information-card__item" role="listitem"><ValueToken value={value} /></div>}
   </InformationCard>;
@@ -45,7 +46,7 @@ export function DemonBluffsCard({ roleIds }: { roleIds: readonly string[] }) {
   if (!roleIds.length) return null;
   return <InformationCard label="恶魔伪装">{roleIds.map(roleId => <div className="information-card__item" role="listitem" key={roleId}>
     <CharacterToken roleId={roleId} />
-    <span className="information-card__label">{roleById(roleId)?.name ?? roleId}</span>
+    <span className="information-card__label"><RoleName id={roleId} fallback={roleId} /></span>
   </div>)}</InformationCard>;
 }
 
@@ -53,7 +54,7 @@ export function ReceivedNightInformation({ information, seats }: { information: 
   const receipts = information.filter(info => info.messageType !== 'identity');
   if (!receipts.length) return null;
   return <section className="game-section night-information" aria-label="收到的信息" tabIndex={-1}><h3>收到的信息</h3>{receipts.reverse().map(info => <article className="night-information__receipt" key={info.id}>
-    <p className="muted">{info.phaseLabel ?? `第 ${info.round} 夜`} · {info.sourceLabel ?? roleById(info.sourceRoleId)?.name ?? info.sourceRoleId}</p>
+    <p className="muted">{info.phaseLabel ?? `第 ${info.round} 夜`} · {info.sourceLabel ?? <RoleName id={info.sourceRoleId} fallback={info.sourceRoleId} />}</p>
     <InformationContent info={info} seats={seats} showDescription={info.sourceRoleId !== 'Empath' && info.sourceRoleId !== 'Fortuneteller'} />
   </article>)}</section>;
 }
@@ -72,7 +73,7 @@ export function InformationContent({ info, seats, showDescription = true }: { in
       <InformationCard label={label} description={description}>
         {hasTokens && <>
           {info.playerIds.map(id => <InformationPlayer key={id} id={id} seats={seats} />)}
-          {info.roleId && <div className="information-card__item" role="listitem"><CharacterToken roleId={info.roleId} /><span className="information-card__label">{roleById(info.roleId)?.name ?? info.roleId}</span></div>}
+          {info.roleId && <div className="information-card__item" role="listitem"><CharacterToken roleId={info.roleId} /><span className="information-card__label"><RoleName id={info.roleId} fallback={info.roleId} /></span></div>}
           {info.value !== undefined && <div className="information-card__item" role="listitem"><ValueToken value={info.value} /></div>}
         </>}
       </InformationCard>}
@@ -93,7 +94,7 @@ export function NightInformationNotice({ information, storageKey, blocked, onVie
   const identity = pending.messageType === 'identity';
   const role = roleById(pending.roleId);
   return <Modal title={identity ? '你的身份是' : '您已获得信息'} onClose={dismiss} footer={<button className="button button--primary" onClick={() => { dismiss(); onView(); }}>去查看</button>}>
-    {identity ? <div className="identity-notice"><RoleIcon role={role} size={96} /><strong>{role?.name ?? pending.roleId}</strong></div>
+    {identity ? <div className="identity-notice"><RoleIcon role={role} size={96} /><strong><RoleName id={pending.roleId} fallback={pending.roleId} /></strong></div>
       : <p>说书人已向您发送夜晚信息，请前往「我的角色」查看。</p>}
   </Modal>;
 }

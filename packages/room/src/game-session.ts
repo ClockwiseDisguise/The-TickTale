@@ -38,6 +38,7 @@ export interface PublicDeclaration { readonly actor: number; readonly ability: '
 export interface DeclarationReview { readonly id: string; readonly actor: number; readonly day: number; readonly claim: PublicClaim }
 export type DeclarationReviewResult = Omit<DeclarationReview, 'claim'> & { readonly allowed: boolean };
 export interface GameSessionSnapshot {
+  readonly manualProgression?: true;
   readonly pendingDeclarationReview?: DeclarationReview;
   readonly declarationReviewResult?: DeclarationReviewResult;
   /** 今天已用掉的声明角色类型（`slayer` / `moonchild` 等，按声明类型区分）。 */
@@ -90,6 +91,8 @@ export interface GameJournalPage {
 }
 
 export interface GameSessionDeps {
+  /** Simulations keep choices and phase changes under explicit user control. */
+  readonly manualProgression?: boolean;
   readonly deliveryDelay?: DeliveryDelay;
   readonly script?: StorytellerContextSnapshot['script'];
   readonly roleMetadata?: (id: string) => { readonly name?: string; readonly team?: Team } | undefined;
@@ -383,7 +386,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   grimoire.syncMembers(deps.members ?? []);
   const observeOpened = () => {
     for (const decision of source.pending()) {
-      if (!deps.automatedHost && decision.kind === 'choose' && decision.ownerSeat !== undefined && engine.state.phase === 'night' && !choiceDeadlines.has(decision.id)) {
+      if (!deps.manualProgression && !deps.automatedHost && decision.kind === 'choose' && decision.ownerSeat !== undefined && engine.state.phase === 'night' && !choiceDeadlines.has(decision.id)) {
         choiceDeadlines.set(decision.id, now() + times.night * 1000);
       }
       if (decision.kind === 'vote' && decision.ownerSeat !== undefined && nomination) {
@@ -859,7 +862,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const current = requireVote(voteId);
       const index = current.order.indexOf(seat);
       if (index < current.cursor || index < 0) throw new RoomError('stale-vote', '指针已经过你的座位或你没有可用票');
-      if (index === current.cursor && now() >= current.deadline) {
+      if (!deps.manualProgression && index === current.cursor && now() >= current.deadline) {
         settleCurrent(voteId); throw new RoomError('stale-vote', '本座位计票时间已到');
       }
       const player = engine.state.players.find(candidate => candidate.seat === seat)!;
@@ -884,6 +887,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       grimoire.validate();
       for (const [id, deadline] of choiceDeadlines) if (!deps.automatedHost && now() >= deadline && !delegatedChoices.has(id)) { delegatedChoices.add(id); changed(); }
       control.pump();
+      if (deps.manualProgression) return;
       if (deps.automatedHost) {
         const ready = control.view.status !== 'failed' && control.view.mode === 'automated'
           && !busy && !declarationInProgress && gateway.pending().length === 0;
@@ -930,6 +934,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const voteIndex = seat === null ? -1 : (voting?.order.indexOf(seat) ?? -1);
       const writePaused = declarationInProgress && lifecycle === 'running' && voting && voteIndex >= voting.cursor;
       return {
+        ...(deps.manualProgression ? { manualProgression: true as const } : {}),
         ...(display ? { grimoire: display } : {}),
         ...(grimoire.completed(viewer, actorId) ? { grimoireCompleted: true as const } : {}),
         ...(isStoryteller || deps.automatedHost ? { storytellerControl: {
@@ -956,7 +961,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         executionResolved, dayStage,
         ...(policy ? { butlerVote: policy } : {}),
         ...(nomination ? { pendingNomination: { ...nomination } } : {}),
-        ...(phaseDeadline ? { phaseDeadline } : {}),
+        ...(!deps.manualProgression && phaseDeadline ? { phaseDeadline } : {}),
         ...(own ? { deadVoteAvailable: publicAlive.get(own.seat) === false && own.votes > 0 } : {}),
         ...(lifecycle === 'ended' && baseline ? { revealedIdentities: baseline.players.map(player => ({ seat: player.seat, role: player.role, alignment: player.alignment })) } : {}),
         ...(actorId && errors.has(actorId) ? { error: errors.get(actorId)! } : {}),

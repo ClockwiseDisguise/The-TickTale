@@ -52,12 +52,12 @@ it('shows submitted server targets and roles once while waiting and keeps them i
  expect(screen.getByRole('status').textContent).toBe('选择已记录，等待处理。');
  expect(screen.queryByText(/保护成功/)).toBeNull();
  view.rerender(<MyRolePanel {...props} snapshot={{...snapshot,phase:'day'}}/>);
- expect(screen.getByText(/第 1 夜 · 僧侣/)).toBeTruthy();
+ expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 1 夜 · 僧侣');
  expect(within(screen.getByRole('region',{name:'已提交选择'})).getAllByRole('listitem')).toHaveLength(2);
 });
 it('retains earlier choices under their original source when the known role changes',()=>{
  render(<MyRolePanel room={{...room,viewer:'player'}} snapshot={playerSnapshot({round:2,myRole:{roleId:'Imp',faction:'evil'},actionHistory:[{...targetAction('Monk'),round:1,stage:'complete',status:'done',targets:['s2'],canAnswer:false}]})} send={()=>true} begin={()=>{}} now={0}/>);
- expect(screen.getByText('第 1 夜 · 僧侣')).toBeTruthy();
+ expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 1 夜 · 僧侣');
  expect(within(screen.getByRole('region',{name:'已提交选择'})).getByText('玩家2')).toBeTruthy();
 });
 it('acknowledges received first-night information instead of promising another turn',()=>{

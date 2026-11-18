@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Check, ChevronDown, CircleHelp } from 'lucide-react';
 import { CATEGORY_NAMES, roleById, scriptById, type Role } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
+import { RoleName } from '../text/GameText';
 import type { Category, RoomSnapshot } from '../model';
 import { canPick, type Selection } from '../selection/types';
 
@@ -18,7 +19,7 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
   const card = (role: Role) => {
     const selecting = selection?.kind === 'roles'; const eligible = !selecting || canPick(selection, role.id); const selected = selection?.selected.includes(role.id);
     return <button key={role.id} className={`script-role ${selecting && eligible ? 'script-role--eligible' : ''} ${selected ? 'script-role--selected' : ''}`} aria-pressed={selecting ? selected : undefined} disabled={!eligible} onClick={() => selecting && choose(role.id)} aria-label={`${role.name}：${role.text}${selecting ? eligible ? '，可选择' : '，不可选' : ''}`}>
-      <RoleIcon role={role} /><span className="script-role__identity"><strong>{role.name}</strong><small>{CATEGORY_NAMES[role.category]}</small></span><span className="script-role__text">{role.text}</span>{selected && <Check size={18} />}
+      <RoleIcon role={role} /><span className="script-role__identity"><strong><RoleName id={role.id} fallback={role.name} /></strong><small>{CATEGORY_NAMES[role.category]}</small></span><span className="script-role__text">{role.text}</span>{selected && <Check size={18} />}
     </button>;
   };
   const artwork = scriptById(script.id)?.icon;

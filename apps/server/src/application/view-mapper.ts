@@ -9,9 +9,9 @@ export function mapChatEntry(entry: ChatEntry): ChatEntryDto {
   return {
     seq: entry.seq,
     at: entry.at,
-    sender: { accountId: entry.sender.accountId, displayName: entry.sender.displayName },
+    sender: { accountId: entry.sender.accountId, displayName: entry.sender.displayName, ...(entry.sender.avatar ? { avatar: entry.sender.avatar } : {}) },
     ...(entry.recipient
-      ? { recipient: { accountId: entry.recipient.accountId, displayName: entry.recipient.displayName } }
+      ? { recipient: { accountId: entry.recipient.accountId, displayName: entry.recipient.displayName, ...(entry.recipient.avatar ? { avatar: entry.recipient.avatar } : {}) } }
       : {}),
     body: entry.body,
   };
@@ -34,12 +34,14 @@ export function mapChatPage(
 export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
   const view = snapshot.view;
   if (!view) return gameSchema.parse({
+    manualProgression: snapshot.manualProgression,
     id: snapshot.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy, operation: snapshot.operation,
     storytellerControl: snapshot.storytellerControl, phase: 'night', dayNumber: 0,
     actions: snapshot.actions, players: [], journalHead: snapshot.journalHead, journalEpoch: snapshot.journalEpoch, decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
     voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
   });
   return gameSchema.parse({
+    manualProgression: snapshot.manualProgression,
     ...(snapshot.grimoire ? { grimoire: snapshot.grimoire } : {}),
     ...(snapshot.grimoireCompleted ? { grimoireCompleted: true } : {}),
     ...(snapshot.storytellerControl ? { storytellerControl: snapshot.storytellerControl } : {}),

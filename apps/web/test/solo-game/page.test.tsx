@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { SoloGameOperation, SoloGameState } from '@ticktale/protocol';
 import { SoloGamePage } from '../../src/features/solo-game/SoloGamePage';
 import { App } from '../../src/app/App';
@@ -121,4 +121,28 @@ it('wires public draft activity through the solo page without transmitting its t
   await waitFor(() => expect(operations).toContainEqual({ type: 'typing', channel: 'public' }));
   expect(JSON.stringify(operations)).not.toContain('unpublished secret draft');
   expect(operations.filter(op => op.type === 'typing')).toHaveLength(1);
+});
+
+it('identifies solo opponents as AI for chat avatars independently of their nicknames', async () => {
+  const opponent = state.snapshot.room.members.find(member => member.accountId === 'p2')!;
+  opponent.displayName = '钟楼信使';
+  opponent.avatar = '/api/avatars/p2/0123456789abcdef.png';
+  state.snapshot.game = { id: 'game-one', lifecycle: 'running', busy: false, phase: 'day', dayStage: 'chat', dayNumber: 1,
+    players: state.snapshot.room.members.map(member => ({ seat: member.seat!, alive: true })), actions: [], decisions: [], journalHead: 0,
+    journalEpoch: 'game-one', voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
+    self: { seat: 1, role: 'empath', alignment: 'good' } };
+  const original = fetch;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input.startsWith('/api/solo-games/') && init?.body) {
+      const operation = JSON.parse(String(init.body)) as SoloGameOperation;
+      if (operation.type === 'request' && operation.request.type === 'chat.history') return json({ state, result: { gameId: 'game-one', channel: 'public', entries: [], head: 0, hasMore: false } });
+      if (operation.type === 'request' && operation.request.type === 'session.journal') return json({ state, result: { entries: [], nextOffset: 0, hasMore: false, epoch: 'game-one' } });
+    }
+    return original(input, init);
+  });
+  render(<SoloGamePage onLeave={() => {}} />);
+  fireEvent.click(await screen.findByRole('tab', { name: '聊天室' }));
+  const contact = within(await screen.findByRole('navigation', { name: '聊天频道' })).getByRole('button', { name: /钟楼信使/ });
+  expect(contact.querySelector('.avatar')?.textContent).toBe('2');
+  expect(contact.querySelector('img')).toBeNull();
 });

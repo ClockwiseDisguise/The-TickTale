@@ -40,6 +40,38 @@ function start(player=false) {
   return adapter;
 }
 
+it('marks AI members only from the explicit solo-game identity callback', () => {
+  const next = live([], true);
+  next.room.members[1]!.displayName = 'AI 玩家1';
+  next.room.members[2]!.displayName = '普通昵称';
+  const ordinary = start(true);
+  transport.receive(next);
+  expect(ordinary.getSnapshot().roomMembers?.find(member => member.id === 'p1')?.aiControlled).not.toBe(true);
+  ordinary.dispose?.();
+  const solo = createRemoteAdapter({ ...room, profile: { ...room.profile, id: 'p1' } }, () => {}, { isAiPlayer: id => id !== 'p1' });
+  solo.subscribe(() => {});
+  transport.status('connected'); transport.receive(next);
+  expect(solo.getSnapshot().roomMembers?.find(member => member.id === 'p1')?.aiControlled).toBe(false);
+  expect(solo.getSnapshot().roomMembers?.find(member => member.id === 'p2')?.aiControlled).toBe(true);
+  solo.dispose?.();
+});
+
+it('sends a simulation hand after the nominal vote deadline without settling the seat', async () => {
+  const adapter = start(true);
+  const next = live([], true);
+  next.game = { ...next.game!, manualProgression: true, phase: 'day', dayStage: 'vote', voting: {
+    id: 'vote', nominator: 2, nominee: 3, order: [1, 2, 3, 4, 5], cursor: 0, deadline: 1, threshold: 3,
+    ballots: [1, 2, 3, 4, 5].map(seat => ({ seat, raised: false })),
+  } };
+  transport.receive(next);
+  expect(adapter.getSnapshot().manualProgression).toBe(true);
+  expect(adapter.getSnapshot().deadline).toBeUndefined();
+  await adapter.dispatch({ type: 'vote', yes: true });
+  expect(transport.request).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'vote.set', payload: { roomId: room.id, voteId: 'vote', raised: true, useDeadVote: false } }));
+  expect(adapter.getSnapshot().nomination?.cursor).toBe(0);
+  adapter.dispose?.();
+});
+
 function receiveResult(gameId: string, serverTime: number) {
   const next = live();
   next.room.status = 'finished';
@@ -968,7 +1000,7 @@ it('keeps a submitted network choice in one result card while awaiting its effec
   data.game!.phase = 'day'; data.game!.dayNumber = 1;
   transport.receive(data);
   view.rerender(panel());
-  expect(screen.getByText('第 1 夜 · 守鸦人')).toBeTruthy();
+  expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 1 夜 · 守鸦人');
   expect(screen.getByRole('region', { name: '已提交选择' }).textContent).toContain('玩家3');
   adapter.dispose?.();
 });

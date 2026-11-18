@@ -25,6 +25,7 @@ export interface ApplicationOptions {
   readonly logger?: Logger;
   /** Isolated simulation hosts own their clock and do not record ranked results. */
   readonly manualClock?: boolean;
+  readonly manualProgression?: boolean;
   readonly recordGame?: boolean;
   readonly onModelRequest?: ModelRequestObserver;
   readonly storytellerSignal?: AbortSignalLike;
@@ -49,6 +50,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   };
   const catalogue = new Map(roleCatalogue(registry).map(role => [role.id, { name: role.name, team: role.team }]));
   const manager = createRoomManager({ repository: createInMemoryRoomRepository(),
+    manualProgression: options.manualProgression,
     roomId: () => String(randomInt(100000, 1_000_000)) as RoomId, now,
     keys: createPasswordHasher(), joinThrottle: createInMemoryJoinThrottle(), registry, roleMetadata: id => catalogue.get(id),
     random: options.random ?? createRandomSource(), gameId: () => randomUUID() as GameId,

@@ -28,7 +28,7 @@ function fixture(options: ApplicationOptions = {}, liveNow?: () => number) {
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository() },
   );
-  const service = createSinglePlayerService({ now: liveNow, createRuntime: now => createApplication(services, 'session', { ...options, now, manualClock: !liveNow, recordGame: false }) });
+  const service = createSinglePlayerService({ now: liveNow, createRuntime: (now, progression) => createApplication(services, 'session', { ...options, ...progression, now, manualClock: !liveNow, recordGame: false }) });
   cleanup.push(() => service.dispose());
   return Object.assign(service, { stats: services.gameStats });
 }
@@ -150,7 +150,7 @@ describe('single player runtime', () => {
     await expect(service.create(owner)).rejects.toMatchObject({ status: 503 });
   });
 
-  it('expires live day deadlines without advance requests or client-driven time', async () => {
+  it('keeps a live simulation on the current stage until its progress task is clicked', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let wallNow = 1_000_000;
     const service = fixture({}, () => wallNow);
@@ -163,7 +163,8 @@ describe('single player runtime', () => {
     }
     sim = state(await run(sim.hostId, 'game.command', { command: { type: 'enterDay' } }));
     expect(sim.snapshot.game?.dayStage).toBe('chat');
-    expect(sim.snapshot.game?.phaseDeadline).toBe(1_060_000);
+    expect(sim.snapshot.game?.manualProgression).toBe(true);
+    expect(sim.snapshot.game?.phaseDeadline).toBeUndefined();
     wallNow += 59_000;
     await vi.advanceTimersByTimeAsync(250);
     const tabs = await Promise.all([service.mine(owner), service.mine(owner)]);
@@ -175,11 +176,15 @@ describe('single player runtime', () => {
     await vi.advanceTimersByTimeAsync(250);
     sim = state(await service.mine(owner));
     expect(sim.clockNow).toBe(1_060_000);
+    expect(sim.snapshot.game?.dayStage).toBe('chat');
+    const task = sim.tasks.find(task => task.action === 'progress')!;
+    expect(task).toMatchObject({ actorId: sim.hostId, label: expect.stringContaining('进入提名') });
+    sim = state(await service.operate(owner, sim.id, { type: 'progress', taskId: task.id }));
     expect(sim.snapshot.game?.dayStage).toBe('nominations');
-    expect(sim.snapshot.game?.phaseDeadline).toBe(1_070_000);
+    await expect(service.operate(owner, sim.id, { type: 'progress', taskId: task.id })).rejects.toMatchObject({ code: 'invalid-game' });
   });
 
-  it('keeps original player secrets, routes manual decisions to their actors, and advances actual day deadlines', async () => {
+  it('keeps player decisions and every voting seat under manual control as time advances', async () => {
     const service = fixture();
     const prepared = await prepare(service);
     let sim = prepared.sim;
@@ -204,19 +209,20 @@ describe('single player runtime', () => {
         await expect(run(sim.hostId, 'decision.answer', { decisionId: decision.id, answer: [2] })).rejects.toMatchObject({ code: 'forbidden' });
         await expect(run(sim.hostId, 'decision.abandon', { decisionId: decision.id })).rejects.toMatchObject({ code: 'forbidden' });
         const playerView = state(await service.operate(owner, sim.id, { type: 'snapshot', actorId: responsible }));
-        expect(playerView.snapshot.game?.decisions[0]).toMatchObject({ id: decision.id, canAnswer: true, delegated: false });
+        expect(playerView.snapshot.game?.decisions[0]).toMatchObject({ id: decision.id, canAnswer: true });
+        expect(playerView.snapshot.game?.decisions[0]?.delegated).not.toBe(true);
         const clock = sim.clockNow;
         sim = state(await service.operate(owner, sim.id, { type: 'advance', seconds: 20 }));
         expect(sim.clockNow).toBe(clock + 20_000);
         expect(sim.snapshot.game?.decisions[0]?.id).toBe(decision.id);
-        expect(sim.snapshot.game?.decisions[0]?.delegated).toBe(true);
-        expect(sim.tasks.find(task => task.id === decision.id)).toMatchObject({ actorId: sim.hostId, panel: 'decisions' });
+        expect(sim.snapshot.game?.decisions[0]?.delegated).not.toBe(true);
+        expect(sim.tasks.find(task => task.id === decision.id)).toMatchObject({ actorId: responsible, panel: 'role' });
         const foreign = sim.actors.find(candidate => candidate.seat === 1)!;
         await expect(run(foreign.id, 'decision.answer', { decisionId: decision.id, answer: [2] })).rejects.toMatchObject({ code: 'decision-not-owner' });
       }
       const answer = decision.type === 'choosePlayer' ? [2] : decision.type === 'bluffs' ? decision.roles.slice(0, 3)
         : decision.type === 'confirmation' ? { confirmed: true } : true;
-      sim = state(await run(decision.ownerSeat === undefined ? responsible : sim.hostId, 'decision.answer', { decisionId: decision.id, answer }));
+      sim = state(await run(responsible, 'decision.answer', { decisionId: decision.id, answer }));
     }
     await expect.poll(async () => state(await service.mine(owner)).snapshot.game?.busy).toBe(false);
     sim = state(await run(sim.hostId, 'game.command', { command: { type: 'enterDay' } }));
@@ -226,30 +232,50 @@ describe('single player runtime', () => {
     expect(pendingReview.tasks).toContainEqual(expect.objectContaining({ actorId: sim.hostId, panel: 'decisions', label: expect.stringContaining('审核公开声明') }));
     sim = state(await run(sim.hostId, 'game.command', { command: { type: 'reviewDeclaration', id: 'simulation-review', actor: 1, day: 1, allow: false } }));
     expect(sim.tasks.some(task => task.label.includes('审核公开声明'))).toBe(false);
-    const before = state(await service.mine(owner));
     sim = state(await service.operate(owner, sim.id, { type: 'advance', seconds: 60 }));
-    expect(sim.snapshot.game?.dayStage).toBe('nominations');
-    expect(sim.snapshot.game?.phaseDeadline).toBe(before.clockNow + 70_000);
+    expect(sim.snapshot.game?.dayStage).toBe('chat');
+    sim = state(await run(sim.hostId, 'game.command', { command: { type: 'nominations' } }));
     sim = state(await run(player.id, 'game.command', { command: { type: 'nominate', nominee: 2 } }));
     sim = state(await service.mine(owner));
     const acceptance = sim.snapshot.game!.decisions[0]!;
     sim = state(await run(sim.hostId, 'decision.answer', { decisionId: acceptance.id, answer: { confirmed: true } }));
     expect(sim.snapshot.game?.dayStage).toBe('debate');
     sim = state(await service.operate(owner, sim.id, { type: 'advance', seconds: 15 }));
+    expect(sim.snapshot.game?.dayStage).toBe('debate');
+    sim = state(await run(sim.hostId, 'game.command', { command: { type: 'startVote' } }));
     expect(sim.snapshot.game?.dayStage).toBe('vote');
     const voting = sim.snapshot.game!.voting!;
     const cursorActor = sim.actors.find(candidate => candidate.seat === voting.order[0])!;
     expect(sim.tasks.find(task => task.panel === 'vote')).toMatchObject({ actorId: cursorActor.id });
+    const pausedTask = sim.tasks.find(task => task.action === 'progress')!;
+    sim = state(await run(player.id, 'game.command', { command: { type: 'publicClaim', claim: { type: 'slayer', target: 3, intentId: 'paused-ballot' } } }));
+    expect(sim.snapshot.game?.pendingDeclarationReview?.id).toBe('paused-ballot');
+    expect(sim.tasks.some(task => task.action === 'progress')).toBe(false);
+    await expect(service.operate(owner, sim.id, { type: 'progress', taskId: pausedTask.id })).rejects.toMatchObject({ code: 'invalid-game' });
+    sim = state(await run(sim.hostId, 'game.command', { command: { type: 'reviewDeclaration', id: 'paused-ballot', actor: 1, day: 1, allow: false } }));
+    expect(sim.snapshot.game?.voting?.cursor).toBe(0);
+    expect(sim.tasks.find(task => task.action === 'progress')?.id).toBe(pausedTask.id);
     for (const actor of sim.actors.filter(candidate => candidate.seat !== null)) {
       await run(actor.id, 'vote.set', { voteId: voting.id, raised: true, useDeadVote: false });
     }
     sim = state(await service.operate(owner, sim.id, { type: 'advance', seconds: 5 }));
+    expect(sim.snapshot.game?.voting?.cursor).toBe(0);
+    await run(cursorActor.id, 'vote.set', { voteId: voting.id, raised: false, useDeadVote: false });
+    await run(cursorActor.id, 'vote.set', { voteId: voting.id, raised: true, useDeadVote: false });
+    const progress = () => sim.tasks.find(task => task.action === 'progress')!;
+    sim = state(await service.operate(owner, sim.id, { type: 'progress', taskId: progress().id }));
     expect(sim.snapshot.game?.voting?.cursor).toBe(1);
     expect(sim.tasks.find(task => task.panel === 'vote')?.actorId).toBe(sim.actors.find(candidate => candidate.seat === voting.order[1])!.id);
     sim = state(await service.operate(owner, sim.id, { type: 'advance', seconds: 20 }));
+    expect(sim.snapshot.game?.voting?.cursor).toBe(1);
+    for (let seat = 1; seat < voting.order.length; seat++) {
+      sim = state(await service.operate(owner, sim.id, { type: 'progress', taskId: progress().id }));
+    }
     expect(sim.snapshot.game?.voting).toBeNull();
     expect(sim.snapshot.game?.pendingExecution).toBe(2);
     sim = state(await service.operate(owner, sim.id, { type: 'advance', seconds: 10 }));
+    expect(sim.snapshot.game?.dayStage).toBe('nominations');
+    sim = state(await service.operate(owner, sim.id, { type: 'progress', taskId: progress().id }));
     expect(sim.snapshot.game?.dayStage).toBe('execution');
     const journal = await run(player.id, 'session.journal', { afterOffset: 0, epoch: privateView.snapshot.game!.journalEpoch });
     expect(journal.result).toMatchObject({ hasMore: false });
@@ -295,7 +321,7 @@ describe('single player runtime', () => {
     await expect(run(outsider.id, 'grimoire.open', { grantId })).rejects.toMatchObject({ code: 'forbidden' });
     sim = state(await run(spy.id, 'grimoire.finish', { grantId }));
     expect(sim.snapshot.game?.grimoire).toBeUndefined();
-    expect(sim.tasks).toHaveLength(0);
+    expect(sim.tasks).toContainEqual(expect.objectContaining({ action: 'progress', label: expect.stringContaining('进入白天') }));
   });
 
   it('disposes an in-flight initializer once and rejects queued work during shutdown', async () => {

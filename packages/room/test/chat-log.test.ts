@@ -26,6 +26,19 @@ function fixture(options: { maxEntries?: number; clock?: { value: number } } = {
 }
 
 describe('chat log', () => {
+  it('retains sender and recipient avatar snapshots after their profiles change', () => {
+    const { log } = fixture();
+    const sender = { ...alice, avatar: '/api/avatars/alice/0123456789abcdef.png' };
+    const recipient = { ...bob, avatar: '/api/avatars/bob/fedcba9876543210.webp' };
+    const sent = log.send(sender, { kind: 'direct', peer: recipient }, 'hello');
+    sender.avatar = '/api/avatars/alice/fedcba9876543210.png';
+    expect(sent.sender.avatar).toBe('/api/avatars/alice/0123456789abcdef.png');
+    expect(log.history(alice.accountId, toBob, { afterOffset: 0, limit: 10 }).entries[0]).toMatchObject({
+      sender: { avatar: '/api/avatars/alice/0123456789abcdef.png' },
+      recipient: { avatar: '/api/avatars/bob/fedcba9876543210.webp' },
+    });
+  });
+
   it('pages a public channel by append offset', () => {
     const { log } = fixture();
     for (let index = 1; index <= 5; index += 1) log.send(alice, PUBLIC, `message ${index}`);

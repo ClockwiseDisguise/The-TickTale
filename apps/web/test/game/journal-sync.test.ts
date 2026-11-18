@@ -32,6 +32,30 @@ function pending() {
 beforeEach(() => { sessionStorage.clear(); transport.request.mockReset(); });
 afterEach(() => { adapters.splice(0).forEach(adapter => adapter.dispose?.()); vi.useRealTimers(); });
 
+it('appends a changed identity without replacing earlier personal logs or their recorded roles', async () => {
+  const requests = pending();
+  const adapter = start();
+  const before = state('game:seat1', 2);
+  before.game!.self = { seat: 1, role: 'scarlet-woman', alignment: 'evil' };
+  const initial = journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'setup', displayRole: 'scarlet-woman', actualMessage: { type: 'identity', role: 'scarlet-woman', alignment: 'evil' } });
+  const recognition = journalEntry(2, { type: 'information.received', recipientSeat: 1, channel: 'setup', displayRole: 'scarlet-woman', actualMessage: { type: 'evilRecognition', demon: { seat: 5 }, minions: [{ seat: 1 }] } });
+  transport.receive(before);
+  requests[0]!.resolve({ entries: [initial, recognition], epoch: 'game:seat1', head: 2, hasMore: false });
+  await vi.waitFor(() => expect(adapter.getSnapshot().journal).toHaveLength(2));
+  const after = state('game:seat1', 3);
+  after.game!.self = { seat: 1, role: 'imp', alignment: 'evil' };
+  transport.receive(after);
+  await vi.waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests[1]!.afterOffset).toBe(2);
+  const changed = journalEntry(3, { type: 'information.received', recipientSeat: 1, channel: 'setup', displayRole: 'scarlet-woman', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }, { day: 1, phase: 'day' });
+  requests[1]!.resolve({ entries: [changed], epoch: 'game:seat1', head: 3, hasMore: false });
+  await vi.waitFor(() => expect(adapter.getSnapshot().journal).toEqual([initial, recognition, changed]));
+  expect(adapter.getSnapshot().myRole?.roleId).toBe('Imp');
+  expect(adapter.getSnapshot().nightInformation?.map(info => [info.sourceRoleId, info.roleId])).toEqual([
+    ['Scarletwoman', 'Scarletwoman'], ['Scarletwoman', undefined], ['Scarletwoman', 'Imp'],
+  ]);
+});
+
 it('reloads the revealed epoch with progress and reconstructs Drunk perception from the recorded identity receipt', async () => {
   const requests = pending();
   const adapter = start();

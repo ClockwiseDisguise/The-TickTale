@@ -42,7 +42,8 @@ it('renders delivered zero, false and a single role without losing falsy informa
     { id: 'b', channel: 'ability', messageType: 'demonAmongTwo', sourceRoleId: 'Fortuneteller', round: 1, playerIds: ['s2', 's3'], value: false, text: '否，没有被视为恶魔的玩家。' },
     { id: 'c', channel: 'ability', messageType: 'executedRole', sourceRoleId: 'Undertaker', round: 2, playerIds: [], roleId: 'Empath', text: '今天死于处决的角色是共情者。' },
   ]} />);
-  expect(screen.getByText('0')).toBeTruthy(); expect(screen.getByText('否')).toBeTruthy(); expect(screen.getByText('共情者')).toBeTruthy();
+  expect(screen.getByText('0')).toBeTruthy(); expect(screen.getByText('否')).toBeTruthy();
+  expect([...document.querySelectorAll('.information-card__label')].map(label => label.textContent)).toContain('共情者');
   expect(screen.queryByText('你的角色是共情者，阵营为善良。')).toBeNull();
   expect(screen.queryByText('邪恶邻居数量：0。')).toBeNull();
   expect(screen.queryByText('否，没有被视为恶魔的玩家。')).toBeNull();

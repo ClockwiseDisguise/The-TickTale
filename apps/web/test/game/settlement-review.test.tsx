@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { journalSeats } from '../../src/features/game/journal/journalSeats';
-import { journalEntry } from '../fixtures/journal';
+import { journalEntry, journalSummaryTexts } from '../fixtures/journal';
 import { playerSnapshot, room, snapshotStore } from '../fixtures/snapshots';
 
 beforeEach(() => {
@@ -65,22 +65,22 @@ it('opens a revealed player history from the real room table, keeping full actio
   fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
   const panel = screen.getByRole('tabpanel', { name: '本局结算' });
   expect(within(panel).getByText('自以为是共情者')).toBeTruthy();
-  expect(within(panel).getByText(/模拟行动/)).toBeTruthy();
+  expect(journalSummaryTexts(panel).some(text => text.includes('酒鬼以共情者身份得知'))).toBe(true);
   expect(within(panel).queryByText(/4票/)).toBeNull();
   expect(screen.getByRole('button', { name: /^1号，/ }).getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(within(panel).getByRole('button', { name: '查看全局回顾' }));
-  expect(within(panel).getByText(/4票/, { selector: '.journal-summary' })).toBeTruthy();
+  expect(journalSummaryTexts(panel).some(text => text.includes('4票'))).toBe(true);
 });
 
-it('locates a combined nomination and ballot row on the table and preserves raw vote details', () => {
+it('locates every seat in a combined nomination and ballot summary without a details control', () => {
   openRoom();
   const panel = screen.getByRole('tabpanel', { name: '本局结算' });
   fireEvent.click(within(panel).getByRole('button', { name: /在圆桌上查看.*4票/ }));
   for (const seat of [2, 3, 4, 7]) {
     expect(screen.getByRole('button', { name: new RegExp(`^${seat}号，`) }).classList.contains('game-seat--review-related')).toBe(true);
   }
-  fireEvent.click(within(panel).getByText('查看明细（3）'));
-  expect(within(panel).getByText(/消耗亡者票/)).toBeTruthy();
+  expect(within(panel).queryByText(/查看明细/)).toBeNull();
+  expect(journalSummaryTexts(panel).some(text => text.includes('4票'))).toBe(true);
 });
 
 it('clears review selection for a new game and follows newly delivered reveal history', () => {
@@ -93,5 +93,5 @@ it('clears review selection for a new game and follows newly delivered reveal hi
   fireEvent.click(screen.getByRole('button', { name: /查看结算|揭晓圆桌/ }));
   expect(screen.queryByRole('button', { name: '查看全局回顾' })).toBeNull();
   act(() => store.replace({ ...next, journal: finished().journal }));
-  expect(screen.getByText(/4票/, { selector: '.journal-summary' })).toBeTruthy();
+  expect(journalSummaryTexts().some(text => text.includes('4票'))).toBe(true);
 });

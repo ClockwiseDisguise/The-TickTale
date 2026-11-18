@@ -14,7 +14,7 @@ const CHAT_PAGE = 100;
 
 const player = (seat: number) => `p${seat}` as AccountId;
 
-async function setup(options: { finishedRoomTtlMs?: number } = {}) {
+async function setup(options: { finishedRoomTtlMs?: number; playerAvatar?: string } = {}) {
   const clock = { value: 1000 };
   const events: RoomChatEvent[] = [];
   const onChange = vi.fn();
@@ -31,7 +31,7 @@ async function setup(options: { finishedRoomTtlMs?: number } = {}) {
   await manager.join(room.id, { accountId: SPECTATOR, displayName: '观众' }, 'Night-26');
   for (let seat = 1; seat <= 5; seat += 1) {
     const accountId = player(seat);
-    await manager.join(room.id, { accountId, displayName: accountId }, 'Night-26');
+    await manager.join(room.id, { accountId, displayName: accountId, ...(seat === 1 && options.playerAvatar ? { avatar: options.playerAvatar } : {}) }, 'Night-26');
     room = await manager.sit(room.id, accountId, seat);
   }
   await manager.setScript(room.id, HOST, { id: 'custom', name: 'Custom', roles: [...ROLES], minPlayers: 5, maxPlayers: 5 });
@@ -46,6 +46,21 @@ async function start(fixture: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('room manager chat', () => {
+  it('records the authenticated member avatar in chat history and push events', async () => {
+    const avatar = '/api/avatars/p1/0123456789abcdef.png';
+    const fixture = await setup({ playerAvatar: avatar });
+    const { manager, roomId } = fixture;
+    try {
+      await start(fixture);
+      await manager.chatSend(roomId, player(1), { kind: 'public' }, 'hello');
+      expect(fixture.events[0]?.entry.sender.avatar).toBe(avatar);
+      const page = await manager.getChatHistory(roomId, HOST, { kind: 'public' }, 0, CHAT_PAGE);
+      expect(page.entries[0]?.sender.avatar).toBe(avatar);
+      await manager.chatSend(roomId, player(2), { kind: 'direct', peerAccountId: player(1) }, 'hello again');
+      expect(fixture.events[1]?.entry.recipient?.avatar).toBe(avatar);
+    } finally { manager.dispose(); }
+  });
+
   it('rejects chat before a game session exists', async () => {
     const manager = createRoomManager({
       repository: createInMemoryRoomRepository(), registry: createTestRegistry(), random: createTestRandom(),

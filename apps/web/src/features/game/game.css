@@ -1,7 +1,16 @@
 .game-app{
   background:#111827;
-  color:var(--text)
+  color:var(--text);
+  --game-good-text:#a6d5ff;
+  --game-evil-text:#ffb0bd;
+  --game-secondary-text:#b8c9d9
 }
+.game-text--good{color:var(--game-good-text,#a6d5ff)}
+.game-text--evil{color:var(--game-evil-text,#ffb0bd)}
+.game-text--seat,.game-text--quantity{color:var(--gold);font-weight:500;font-variant-numeric:tabular-nums}
+.game-text--warning{color:var(--warning)}
+.game-text--positive{color:var(--success)}
+.game-text--muted{color:var(--game-secondary-text,#b8c9d9)}
 .room-status{
   display:inline-flex;
   align-items:center;
@@ -837,17 +846,6 @@
   margin:7px 0 0;
   overflow-wrap:anywhere
 }
-.journal-full-toggle{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  width:fit-content;
-  min-height:36px;
-  color:var(--muted);
-  font-size:0.8125rem;
-  cursor:pointer
-}
-.journal-full-toggle input{accent-color:var(--gold)}
 .game-app .journal-phase{
   margin:22px 0 12px;
   color:var(--gold);
@@ -870,22 +868,17 @@
 .journal-row--selected .journal-row-content{background:var(--surface-raised)}
 .journal-row--selected .timeline-dot{background:var(--gold)}
 .game-timeline .journal-summary{margin:0;color:var(--text);line-height:1.75}
-.journal-details{margin-top:4px;font-size:0.75rem}
-.journal-details>summary,.journal-information-cards>summary{
+.journal-information-cards>summary{
   width:fit-content;
   min-height:32px;
   padding:4px 0;
   color:var(--muted);
   cursor:pointer
 }
-.journal-details>summary:focus-visible,.journal-information-cards>summary:focus-visible{
+.journal-information-cards>summary:focus-visible{
   outline:2px solid var(--gold);
   outline-offset:3px
 }
-.journal-fact{padding:8px 0}
-.journal-fact+.journal-fact{border-top:1px solid var(--line)}
-.journal-fact .log-meta{flex-wrap:wrap;gap:4px 12px;overflow-wrap:anywhere}
-.journal-fact .log-meta>span{min-width:0}
 .dawn-review .journal-view{text-align:left}
 .empty-log{
   font-size:0.875rem;

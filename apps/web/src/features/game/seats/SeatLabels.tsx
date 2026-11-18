@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Role } from '../../../shared/roles/catalog';
 import type { Faction, Seat } from '../model';
+import { GameText } from '../text/GameText';
 
 export function SeatLabels({ seat, role, roleLabel, alignment, me = false, disabled = false, onClick, style }: {
   seat: Pick<Seat, 'number' | 'name'>;
@@ -24,7 +25,7 @@ export function SeatLabels({ seat, role, roleLabel, alignment, me = false, disab
       ? <button className="seat-name" title={title} onClick={onClick} disabled={disabled}>{name}</button>
       : <span className="seat-name" title={title}>{name}</span>}
     {displayedRole && <span className={`seat-role seat-role--${role?.category ?? 'unknown'}`} title={displayedRole}>
-      {displayedRole}{alignment ? ` · ${alignment === 'good' ? '善良' : '邪恶'}` : ''}
+      <GameText text={displayedRole} />{alignment && <> · <span className={`game-text game-text--${alignment}`}>{alignment === 'good' ? '善良' : '邪恶'}</span></>}
     </span>}
   </div>;
 }

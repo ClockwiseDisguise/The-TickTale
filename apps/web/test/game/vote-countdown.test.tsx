@@ -4,6 +4,14 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { VotingPanel } from '../../src/features/game/day/VotingPanel';
 import { voteSnapshot, room } from '../fixtures/snapshots';
 afterEach(cleanup);
+it('keeps simulation ballots editable past the configured deadline and explains manual settlement', () => {
+ const send = vi.fn(() => true);
+ render(<VotingPanel snapshot={{ ...state(), manualProgression: true }} room={room} send={send} begin={() => {}} now={20000} />);
+ expect(screen.queryByText('00:00')).toBeNull();
+ expect(screen.getByText(/待办.*确认.*推进/)).toBeTruthy();
+ fireEvent.click(screen.getByRole('button', { name: '举手' }));
+ expect(send).toHaveBeenCalledWith({ type: 'vote', yes: true, useDeadVote: false });
+});
 function state(){return {...voteSnapshot(),viewer:'player' as const,selfSeatId:'s1'};}
 it.each(['chat', 'nominations', 'accepting', 'debate', 'execution', 'complete'] as const)('keeps ballot buttons disabled during %s', stage => {
  const snapshot = { ...state(), dayStage: stage, nomination: undefined };
@@ -18,6 +26,21 @@ it.each(['chat', 'nominations', 'accepting', 'debate', 'execution', 'complete'] 
 });
 it('counts down from the supplied deadline without locally settling a vote',()=>{const snapshot=state();const send=vi.fn(()=>true);const props={snapshot,room,send,begin(){}};const view=render(<VotingPanel {...props} now={7000}/>);expect(screen.getByText('00:03')).toBeTruthy();view.rerender(<VotingPanel {...props} now={10000}/>);expect(send).not.toHaveBeenCalled();expect(snapshot.nomination!.cursor).toBe(0);expect((screen.getByRole('button',{name:'举手'}) as HTMLButtonElement).disabled).toBe(true);});
 it('lets a future voter change hands without advancing the cursor',()=>{const snapshot={...state(),selfSeatId:'s3'};const send=vi.fn(()=>true);render(<VotingPanel snapshot={snapshot} room={room} send={send} begin={()=>{}} now={9000}/>);fireEvent.click(screen.getByRole('button',{name:'举手'}));fireEvent.click(screen.getByRole('button',{name:'放下'}));expect(send.mock.calls).toEqual([[{type:'vote',yes:true,useDeadVote:false}],[{type:'vote',yes:false}]]);expect(snapshot.nomination!.cursor).toBe(0);});
+it('reopens living ballot controls for later nominations even after the player has nominated and voted today', () => {
+ const snapshot = { ...state(), nominators: ['s1'], nominated: ['s7'], voteResults: [{ targetId: 's7', votes: 4 }],
+  nomination: { ...state().nomination!, actorId: 's1', cursor: 1, votes: { s1: true } } };
+ const props = { room, send: vi.fn(() => true), begin() {}, now: 9000 };
+ const view = render(<VotingPanel {...props} snapshot={snapshot} />);
+ expect((screen.getByRole('button', { name: '举手' }) as HTMLButtonElement).disabled).toBe(true);
+ view.rerender(<VotingPanel {...props} snapshot={{ ...snapshot, nomination: {
+  ...snapshot.nomination, actorId: 's3', targetId: 's6', cursor: 0, votes: {}, hands: {},
+ } }} />);
+ const raise = screen.getByRole('button', { name: '举手' }) as HTMLButtonElement;
+ expect(raise.disabled).toBe(false);
+ expect(raise.getAttribute('aria-pressed')).toBe('false');
+ fireEvent.click(raise);
+ expect(props.send).toHaveBeenLastCalledWith({ type: 'vote', yes: true, useDeadVote: false });
+});
 it('requires death-vote consent and withdraws the hand when consent is revoked',()=>{const snapshot=state();snapshot.seats[0]!.alive=false;const send=vi.fn(()=>true);const props={room,send,begin(){},now:9000};const view=render(<VotingPanel {...props} snapshot={snapshot}/>);expect((screen.getByRole('button',{name:'举手'}) as HTMLButtonElement).disabled).toBe(true);fireEvent.click(screen.getByRole('checkbox'));fireEvent.click(screen.getByRole('button',{name:'举手'}));expect(send).toHaveBeenLastCalledWith({type:'vote',yes:true,useDeadVote:true});view.rerender(<VotingPanel {...props} snapshot={{...snapshot,nomination:{...snapshot.nomination!,hands:{s1:{raised:true,useDeadVote:true}}}}}/>);fireEvent.click(screen.getByRole('checkbox'));expect(send).toHaveBeenLastCalledWith({type:'vote',yes:false});});
 it('locks confirmed ballots and disconnected controls',()=>{const snapshot={...state(),nomination:{...state().nomination!,cursor:1,votes:{s1:false}}};const props={room,send:()=>true,begin(){},now:9000};const view=render(<VotingPanel {...props} snapshot={snapshot}/>);expect((screen.getByRole('button',{name:'举手'}) as HTMLButtonElement).disabled).toBe(true);view.rerender(<VotingPanel {...props} snapshot={{...state(),network:{...snapshot.network,connection:'disconnected'}}}/>);expect((screen.getByRole('button',{name:'放下'}) as HTMLButtonElement).disabled).toBe(true);});
 

@@ -91,6 +91,7 @@ const declarationSchema = z.strictObject({ actor: seatSchema, ability: z.enum(['
 const declarationReviewSchema = z.strictObject({ id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actor: seatSchema, day: z.number().int().positive(), claim: publicClaimCommandSchema });
 const declarationReviewResultSchema = declarationReviewSchema.omit({ claim: true }).extend({ allowed: z.boolean() });
 export const gameSchema = z.strictObject({
+  manualProgression: z.literal(true).optional(),
   pendingDeclarationReview: declarationReviewSchema.optional(),
   declarationReviewResult: declarationReviewResultSchema.optional(),
   pendingDeclaration: declarationSchema.optional(),

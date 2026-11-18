@@ -22,7 +22,7 @@ const numberSeat = (id: string | undefined): number => {
 
 export type RemoteConnection = Pick<Connection, 'request' | 'dispose'>;
 export type RemoteConnectionFactory = (...args: ConstructorParameters<typeof Connection>) => RemoteConnection;
-export interface RemoteAdapterOptions { connectionFactory?: RemoteConnectionFactory; now?: () => number }
+export interface RemoteAdapterOptions { connectionFactory?: RemoteConnectionFactory; now?: () => number; isAiPlayer?: (accountId: string) => boolean }
 
 /** Combines viewer-projected network state with storyteller-only local preparation. */
 export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: RemovalReason) => void = () => {}, options: RemoteAdapterOptions = {}): GameAdapter {
@@ -84,6 +84,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   function project() {
     return projectSnapshot({
       latest, room, local: preparation?.inspect(), isStoryteller: host(), selfSeat: selfSeat(), uiRole,
+      isAiPlayer: options.isAiPlayer,
       drafts, submitted, journal: journal.view(), connectionState, busy: inFlight > 0, error, now,
     });
   }
@@ -278,7 +279,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'vote': {
         const vote = latest!.game?.voting; const seat = selfSeat();
         if (!vote || seat === undefined || host() || (command.actionId && command.actionId !== vote.id) || (command.voterId && command.voterId !== String(seat)) || (command.voteTargetId && command.voteTargetId !== String(vote.nominee))) throw new Error('本轮投票或投票身份已失效');
-        const index = vote.order.indexOf(seat); if (index < vote.cursor || index < 0 || (index === vote.cursor && now() >= vote.deadline)) throw new Error('指针已经过你的座位或计票已截止');
+        const index = vote.order.indexOf(seat); if (index < vote.cursor || index < 0 || (!latest!.game?.manualProgression && index === vote.cursor && now() >= vote.deadline)) throw new Error('指针已经过你的座位或计票已截止');
         return send({ type: 'vote.set', payload: { roomId: room.id, voteId: vote.id, raised: command.yes === true, useDeadVote: command.useDeadVote === true } });
       }
       case 'advanceVote': { requireStoryteller(); const vote = latest!.game?.voting; if (!vote || command.actionId && command.actionId !== vote.id) throw new Error('本轮投票已失效'); return send({ type: 'vote.advance', payload: { roomId: room.id, voteId: vote.id } }); }

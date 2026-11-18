@@ -1,12 +1,13 @@
-import { Fragment, useState } from 'react';
+import { Fragment } from 'react';
 import type { JournalCategory, JournalEntry } from '@ticktale/core';
 import type { Seat } from '../model';
-import { JOURNAL_CATEGORY_NAMES, JOURNAL_EVENT_NAMES, journalAudience, journalPhase, renderJournalEntry } from './journalRendering';
+import { journalPhase } from './journalRendering';
 import { summarizeJournal } from './journalSummary';
 import type { JournalReader } from './summaryText';
 import { journalSeats } from './journalSeats';
+import { GameText } from '../text/GameText';
 
-export function JournalList({ entries, seats, reader = {}, history = entries, filter = 'all', includeEntry, selectedEntryId, onSelectEntries }: {
+export function JournalList({ entries, reader = {}, history = entries, filter = 'all', includeEntry, selectedEntryId, onSelectEntries }: {
   entries: JournalEntry[];
   seats: Seat[];
   reader?: JournalReader;
@@ -16,24 +17,10 @@ export function JournalList({ entries, seats, reader = {}, history = entries, fi
   selectedEntryId?: string;
   onSelectEntries?: (entries: readonly JournalEntry[]) => void;
 }) {
-  const [full, setFull] = useState(false);
   if (!entries.length) return <p className="empty-log">暂无记录</p>;
-  const name = (number: number) => {
-    const seat = seats.find(seat => seat.number === number);
-    return `${number}号${seat?.name ? ` ${seat.name}` : ''}`;
-  };
-  const summaries = summarizeJournal(entries, reader, history).filter(row =>
+  const visible = summarizeJournal(entries, reader, history).filter(row =>
     (filter === 'all' || row.categories.includes(filter)) && (!includeEntry || row.entries.some(includeEntry)));
-  const visible = full
-    ? entries.filter(entry => (filter === 'all' || entry.category === filter) && (!includeEntry || includeEntry(entry)))
-      .map(entry => ({ id: entry.id, entries: [entry], text: renderJournalEntry(entry, name) }))
-    : summaries;
-  const details = (entry: JournalEntry) => <div className="journal-fact" key={entry.id}>
-    <span className="log-meta"><b>{JOURNAL_EVENT_NAMES[entry.event.type]}</b><span>{JOURNAL_CATEGORY_NAMES[entry.category]}</span><span>{journalAudience(entry)}</span>{entry.actionId && <span>行动 {entry.actionId}</span>}</span>
-    <p>{renderJournalEntry(entry, name)}</p>
-  </div>;
   return <div className="journal-view">
-    <label className="journal-full-toggle"><input type="checkbox" checked={full} onChange={event => setFull(event.target.checked)} />完整记录</label>
     {!visible.length ? <p className="empty-log">{includeEntry ? '暂无符合条件的记录' : '此分类暂无记录'}</p> : <div className="game-timeline">{visible.map((row, index) => {
       const entry = row.entries[0]!;
       const previous = visible[index - 1]?.entries[0];
@@ -43,10 +30,7 @@ export function JournalList({ entries, seats, reader = {}, history = entries, fi
         <article className={`journal-row${row.entries.some(item => item.id === selectedEntryId) ? ' journal-row--selected' : ''}`}>
           <span className="timeline-dot" aria-hidden="true" />
           <div className="journal-row-content">
-            {full ? details(entry) : <>
-              <p className="journal-summary">{row.text}</p>
-              <details className="journal-details"><summary>查看明细{row.entries.length > 1 ? `（${row.entries.length}）` : ''}</summary>{row.entries.map(details)}</details>
-            </>}
+            <p className="journal-summary"><GameText text={row.text} /></p>
             {onSelectEntries && journalSeats(row.entries).length > 0 && <button type="button" className="journal-locate" aria-label={`在圆桌上查看：${row.text}`}
               aria-pressed={row.entries.some(item => item.id === selectedEntryId)} onClick={() => onSelectEntries(row.entries)}>查看相关座位</button>}
           </div>

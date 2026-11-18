@@ -154,8 +154,8 @@ it('renders historical cards with actual zero/false values and no revealed targe
   render(<ReceivedNightInformation information={ownInformationEntries(entries, 1).map(entry => informationReceipt(entry, 'game:revealed'))} seats={seats} />);
   expect(screen.getByText('0', { selector: '.information-token' })).toBeTruthy();
   expect(screen.getByText('否', { selector: '.information-token' })).toBeTruthy();
-  expect(screen.getByText('第 1 夜 · 厨师')).toBeTruthy();
-  expect(screen.getByText('第 2 天 · 占卜师')).toBeTruthy();
+  expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 1 夜 · 厨师');
+  expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 2 天 · 占卜师');
   expect(document.querySelectorAll('.role-icon')).toHaveLength(0);
   expect(journalPhase(entries[1]!)).toBe('第 2 天');
 });

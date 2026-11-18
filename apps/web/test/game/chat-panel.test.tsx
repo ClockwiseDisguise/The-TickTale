@@ -124,3 +124,54 @@ it('keeps multiplayer public editing local without an optional typing callback',
     expect(store.commands).toEqual([]);
   } finally { vi.unstubAllGlobals(); }
 });
+
+it('shows current player avatars beside public and direct messages, including the viewer avatar', async () => {
+  const { chat } = fixture();
+  const playerAvatar = '/api/avatars/p1/0123456789abcdef.png';
+  const selfAvatar = '/api/avatars/host/fedcba9876543210.webp';
+  const messages = [entry(1, '来自玩家的消息'), { ...entry(2, '我发送的消息'), sender: { accountId: room.profile.id, displayName: room.profile.displayName } }];
+  chat.history.mockImplementation(async peer => ({ gameId, ...(peer ? { channel: 'direct' as const, peerAccountId: peer } : { channel: 'public' as const }),
+    entries: peer ? messages.map(message => ({ ...message, recipient: message.sender.accountId === room.profile.id ? sender : { accountId: room.profile.id, displayName: room.profile.displayName } })) : messages,
+    head: 2, hasMore: false }));
+  const withAvatars = hostSnapshot({ gameId, seats: snapshot.seats.map(seat => ({ ...seat, ...(seat.playerId === 'p1' ? { avatar: playerAvatar } : {}) })) });
+  render(<ChatPanel room={{ ...room, profile: { ...room.profile, avatar: selfAvatar } }} snapshot={withAvatars} chat={chat} now={1000} />);
+  const playerMessage = await screen.findByText('来自玩家的消息');
+  expect(playerMessage.closest('.chat-message')?.querySelector('img')?.getAttribute('src')).toBe(playerAvatar);
+  expect(screen.getByText('我发送的消息').closest('.chat-message')?.querySelector('img')?.getAttribute('src')).toBe(selfAvatar);
+  expect(screen.getByRole('button', { name: /玩家1/ }).querySelector('img')?.getAttribute('src')).toBe(playerAvatar);
+  fireEvent.click(screen.getByRole('button', { name: /玩家1/ }));
+  expect((await screen.findByText('来自玩家的消息')).closest('.chat-message')?.querySelector('img')?.getAttribute('src')).toBe(playerAvatar);
+});
+
+it('uses complete seat numbers for explicitly controlled AI and keeps human avatars even with AI-like names', async () => {
+  const { chat } = fixture();
+  const humanAvatar = '/api/avatars/p1/0123456789abcdef.png';
+  const members = [
+    { id: 'p1', name: 'AI 玩家1', avatar: humanAvatar, seat: 1, aiControlled: false, host: false, storyteller: false, self: false },
+    { id: 'p10', name: '钟楼旅人', avatar: '/api/avatars/p10/0123456789abcdef.png', seat: 10, aiControlled: true, host: false, storyteller: false, self: false },
+  ];
+  chat.history.mockResolvedValue({ gameId, channel: 'public', entries: [
+    { ...entry(1, '真人消息'), sender: { accountId: 'p1', displayName: 'AI 玩家1' } },
+    { ...entry(2, '十号消息'), sender: { accountId: 'p10', displayName: '钟楼旅人' } },
+  ], head: 2, hasMore: false });
+  render(<ChatPanel room={room} snapshot={hostSnapshot({ gameId, roomMembers: members })} chat={chat} now={1000} />);
+  const botMessage = (await screen.findByText('十号消息')).closest('.chat-message')!;
+  expect(botMessage.querySelector('.avatar')?.textContent).toBe('10');
+  expect(botMessage.querySelector('img')).toBeNull();
+  expect(screen.getByRole('button', { name: /钟楼旅人/ }).querySelector('.avatar')?.textContent).toBe('10');
+  expect(screen.getByText('真人消息').closest('.chat-message')?.querySelector('img')?.getAttribute('src')).toBe(humanAvatar);
+});
+
+it('preserves a departed sender avatar from history and falls back to initials when it fails', async () => {
+  const { chat } = fixture();
+  const avatar = '/api/avatars/departed/0123456789abcdef.png';
+  chat.history.mockResolvedValue({ gameId, channel: 'public', entries: [
+    { ...entry(1, '离开前的消息'), sender: { accountId: 'departed', displayName: '旧友', avatar } },
+  ], head: 1, hasMore: false });
+  render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
+  const message = (await screen.findByText('离开前的消息')).closest('.chat-message')!;
+  const image = message.querySelector('img');
+  expect(image?.getAttribute('src')).toBe(avatar);
+  fireEvent.error(image!);
+  expect(message.querySelector('.avatar')?.textContent).toBe('旧');
+});

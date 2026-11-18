@@ -43,7 +43,7 @@ const blockedRequests = new Set<ClientRequest['type']>([
 ]);
 
 export function createSinglePlayerService(options: {
-  createRuntime: (now: () => number) => SinglePlayerRuntime;
+  createRuntime: (now: () => number, options: { manualProgression: true }) => SinglePlayerRuntime;
   /** Omit for a deterministic manual clock; live runtimes must also enable their tick interval. */
   now?: () => number;
 }) {
@@ -113,13 +113,38 @@ export function createSinglePlayerService(options: {
     checkFailure(sim);
     return view;
   }
+  function progression(sim: Simulation, view: SnapshotDto) {
+    const game = view.game;
+    if (!game?.manualProgression || game.lifecycle === 'ended' || game.lifecycle === 'failed' || game.storytellerControl?.status === 'failed'
+      || game.pendingDeclarationReview || game.pendingDeclaration) return;
+    const vote = game.voting;
+    if (vote && vote.cursor < vote.order.length) return {
+      task: { id: `progress:${vote.id}:${vote.cursor}`, actorId: sim.hostId, label: `确认 ${vote.order[vote.cursor]} 号投票并推进`, panel: 'vote' as const, action: 'progress' as const },
+      type: 'vote.advance' as const, payload: { roomId: sim.roomId, voteId: vote.id },
+    };
+    if (game.busy || game.decisions.length || game.grimoire) return;
+    const next = game.lifecycle === 'ready' ? { type: 'enterNight', label: '进入首夜' } as const
+      : game.phase === 'night' ? { type: 'enterDay', label: '确认结算，进入白天' } as const
+      : ({
+        chat: { type: 'nominations', label: '结束公聊，进入提名' },
+        nominations: { type: 'endNominations', label: '结束提名，进入处决裁定' },
+        debate: { type: 'startVote', label: '结束对话，进入投票' },
+        execution: { type: 'execute', label: '结算今日处决' },
+        complete: { type: 'enterNight', label: '进入夜晚' },
+      } as const)[game.dayStage as 'chat' | 'nominations' | 'debate' | 'execution' | 'complete'];
+    if (!next) return;
+    return {
+      task: { id: `progress:${game.id}:${game.dayNumber}:${game.phase}:${game.lifecycle}:${game.dayStage}:${game.nominations.length}:${game.pendingNomination?.nominator ?? ''}:${game.pendingNomination?.nominee ?? ''}`, actorId: sim.hostId, label: next.label, panel: 'decisions' as const, action: 'progress' as const },
+      type: 'game.command' as const, payload: { roomId: sim.roomId, command: { type: next.type } },
+    };
+  }
   async function settle(sim: Simulation, actorId = sim.hostId): Promise<SnapshotDto> {
     let view = await read(sim, actorId);
     // Writers may finish in microtasks after the application acknowledges admission.
     // Stop at an interaction so manual decisions never hold the owner's queue open.
     for (let attempt = 0; attempt < 32; attempt++) {
       const game = view.game;
-      if (!game?.busy || game.decisions.length > 0 || game.pendingDeclarationReview || game.grimoire || (game.voting && game.voting.deadline > clock(sim))) return view;
+      if (!game?.busy || game.decisions.length > 0 || game.pendingDeclarationReview || game.grimoire || (game.voting && (game.manualProgression || game.voting.deadline > clock(sim)))) return view;
       await new Promise<void>(resolve => setImmediate(resolve));
       view = await read(sim, actorId);
     }
@@ -171,6 +196,8 @@ export function createSinglePlayerService(options: {
       label: label(grimoireOwner.accountId, grimoire.state === 'viewing' ? '完成本次魔典查看' : '查看已授权魔典'),
       panel: 'role',
     });
+    const progress = progression(sim, hostView);
+    if (progress) tasks.push(progress.task);
     return {
       id: sim.id, mode: sim.mode, hostId: sim.hostId, clockNow: clock(sim),
       actors: view.room.members.map(member => ({
@@ -208,7 +235,7 @@ export function createSinglePlayerService(options: {
       id: randomUUID(), mode, hostId: '', roomId: '', roomKey: randomUUID().slice(0, 16), clockNow: startedAt, startedAt,
       profiles: new Map(), seenSeats: new Set(), reusable: new Set(), runtime: undefined!, unsubscribeFailure: () => undefined,
     };
-    sim.runtime = options.createRuntime(() => clock(sim));
+    sim.runtime = options.createRuntime(() => clock(sim), { manualProgression: true });
     runtimes.add(sim.runtime);
     try {
       sim.unsubscribeFailure = sim.runtime.application.subscribeFailures(failure => {
@@ -262,6 +289,13 @@ export function createSinglePlayerService(options: {
         return { state: await snapshot(replacement) };
       }
       if (operation.type === 'snapshot') return { state: await snapshot(sim, operation.actorId) };
+      if (operation.type === 'progress') {
+        actor(sim, operation.actorId);
+        const progress = progression(sim, await settle(sim));
+        if (!progress || progress.task.id !== operation.taskId) throw new SinglePlayerError(400, 'invalid-game');
+        await send(sim, actor(sim), progress.type, progress.payload);
+        return { state: await snapshot(sim, operation.actorId) };
+      }
       if (operation.type === 'advance') {
         actor(sim, operation.actorId);
         for (let second = 0; second < operation.seconds; second++) {

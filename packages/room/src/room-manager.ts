@@ -96,6 +96,7 @@ export interface RoomChatEvent {
 }
 
 export interface RoomManagerDeps {
+  readonly manualProgression?: boolean;
   readonly repository: RoomRepository;
   readonly roomId: () => RoomId;
   readonly now: () => number;
@@ -389,7 +390,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     if (!peer && requirePeer) throw new RoomError('forbidden', 'chat peer is not in this room');
     return {
       kind: 'direct',
-      peer: { accountId: input.peerAccountId, displayName: peer?.displayName ?? '' },
+      peer: { accountId: input.peerAccountId, displayName: peer?.displayName ?? '', ...(peer?.avatar ? { avatar: peer.avatar } : {}) },
     };
   };
   const findDecision = (session: GameSession, decisionId: DecisionId): PendingDecision | undefined =>
@@ -495,7 +496,9 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
   const gameActor = (room: Room, actorId: AccountId, type: RoomGameCommand['type']): CommandActor => {
     const member = requireMember(room, actorId);
     if (isStorytellerCommand(type)) {
-      if (!isHumanStoryteller(room, actorId)) {
+      const simulationHost = deps.manualProgression && room.hostId === actorId &&
+        ['enterNight', 'enterDay', 'nominations', 'startVote', 'endNominations', 'execute'].includes(type);
+      if (!isHumanStoryteller(room, actorId) && !simulationHost) {
         throw new RoomError('forbidden', 'only the storyteller may perform this action');
       }
       return { kind: 'storyteller' };
@@ -938,6 +941,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           now: deps.now,
           onChange: () => notify(id),
           automatedHost: current.storyteller.kind === 'ai',
+          manualProgression: deps.manualProgression,
           deliveryDelay: { ...prepared.deliveryDelay }, deliveryRandom: deps.deliveryRandom,
           script: { id: script.id, name: script.name, minPlayers: script.minPlayers, maxPlayers: script.maxPlayers },
           // Decisions need the current working state; client snapshots retain the committed baseline.
@@ -1036,7 +1040,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       const { room, member, session } = await loadSession(id, actorId);
       const resolved = chatChannel(room, member, channel, true);
       const entry = session.chatSend(
-        { accountId: member.accountId, displayName: member.displayName },
+        { accountId: member.accountId, displayName: member.displayName, ...(member.avatar ? { avatar: member.avatar } : {}) },
         resolved,
         body,
       );
@@ -1059,7 +1063,8 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     },
     async advanceVote(id, actorId, voteId) {
       const { room, session } = await loadSession(id, actorId);
-      requireStoryteller(room, actorId); session.advanceVote(voteId);
+      if (!deps.manualProgression || room.hostId !== actorId) requireStoryteller(room, actorId);
+      session.advanceVote(voteId);
     },
     async setStorytellerMode(id, actorId, mode) {
       const { room, session } = await loadSession(id, actorId);

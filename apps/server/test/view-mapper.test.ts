@@ -206,3 +206,16 @@ it('projects public and direct chat pages without adding private fields', () => 
   });
   expect(publicView).not.toHaveProperty('peerAccountId');
 });
+
+it('carries historical chat avatars through the protocol projection', () => {
+  const view = mapChatPage({
+    gameId: 'game-1' as GameId, entries: [{ seq: 1, at: 1000, body: 'hello',
+      sender: { accountId: 'alice' as AccountId, displayName: 'Alice', avatar: '/api/avatars/alice/0123456789abcdef.png' },
+      recipient: { accountId: 'bob' as AccountId, displayName: 'Bob', avatar: '/api/avatars/bob/fedcba9876543210.webp' },
+    }], head: 1, hasMore: false,
+  }, { channel: 'direct', peerAccountId: 'bob' });
+  expect(view.entries[0]).toMatchObject({
+    sender: { avatar: '/api/avatars/alice/0123456789abcdef.png' },
+    recipient: { avatar: '/api/avatars/bob/fedcba9876543210.webp' },
+  });
+});
