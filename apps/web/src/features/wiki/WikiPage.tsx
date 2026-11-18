@@ -9,7 +9,7 @@ import { MotionTabs } from '../../shared/motion';
 import { RoleWikiPage } from './RoleWikiPage';
 import { RuleWikiArticle } from './RuleWikiArticle';
 import { RULE_ARTICLES } from './ruleWikiContent';
-import { wikiRoleHash, wikiRoleIdFromHash, wikiTabFromHash, wikiTabHash } from './wikiLinks';
+import { wikiRoleHash, wikiRoleIdFromHash, wikiRoleSectionFromHash, wikiTabFromHash, wikiTabHash } from './wikiLinks';
 import type { WikiTab } from './wikiLinks';
 import './wiki.css';
 
@@ -21,6 +21,7 @@ export function WikiPage({ onHome }: { onHome(): void }) {
   const [category, setCategory] = useState<Category | 'all'>('all');
   const [tab, setTab] = useState<WikiTab>(() => wikiTabFromHash() ?? 'roles');
   const [selectedId, setSelectedId] = useState<string | null>(() => wikiRoleIdFromHash());
+  const [roleSection, setRoleSection] = useState(() => wikiRoleSectionFromHash());
   const filtered = useMemo(() => {
     const needle = normalize(query);
     return ROLES.filter(role => (category === 'all' || role.category === category)
@@ -36,6 +37,7 @@ export function WikiPage({ onHome }: { onHome(): void }) {
   useEffect(() => {
     const sync = () => {
       setSelectedId(wikiRoleIdFromHash());
+      setRoleSection(wikiRoleSectionFromHash());
       setTab(wikiTabFromHash() ?? 'roles');
       window.scrollTo({ top: 0, behavior: 'instant' });
     };
@@ -51,6 +53,7 @@ export function WikiPage({ onHome }: { onHome(): void }) {
     history.pushState({ accountPage: 'wiki', roleId }, '', wikiRoleHash(roleId));
     setTab('roles');
     setSelectedId(roleId);
+    setRoleSection(null);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
@@ -68,7 +71,7 @@ export function WikiPage({ onHome }: { onHome(): void }) {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  if (selectedRole) return <RoleWikiPage role={selectedRole} onBack={backToIndex} onHome={onHome} />;
+  if (selectedRole) return <RoleWikiPage key={selectedRole.id} role={selectedRole} section={roleSection} onBack={backToIndex} onHome={onHome} />;
 
   return <main className="account-main wiki-page">
     <button type="button" className="back-link" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>

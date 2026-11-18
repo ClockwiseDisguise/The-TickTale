@@ -91,3 +91,38 @@
 @media (max-width: 540px) {
   .wiki-article__body h3, .wiki-article__body h4 { scroll-margin-top: 112px; }
 }
+
+.wiki-role-meta { margin: 0 0 6px; color: var(--gold-bright); font-size: .8125rem; }
+.wiki-role-layout { display: grid; grid-template-columns: minmax(0, 1fr) 168px; gap: 40px; align-items: start; margin-top: 34px; }
+.wiki-role-reading { grid-column: 1; grid-row: 1; min-width: 0; }
+.wiki-role-reading > .wiki-section:first-child { margin-top: 0; }
+.wiki-role-reading li { padding-left: 3px; }
+.wiki-role-reading ul { gap: 14px; }
+.wiki-role-contents { grid-column: 2; grid-row: 1; position: sticky; top: 84px; display: grid; gap: 4px; padding: 4px 0 4px 18px; border-left: 1px solid var(--line); }
+.wiki-role-contents > p { margin: 0 0 8px; color: var(--subtle); font-size: .8125rem; }
+.wiki-role-contents > a { display: grid; gap: 3px; padding: 9px 0; color: var(--text); text-decoration: none; }
+.wiki-role-contents > a:hover { color: var(--gold-bright); }
+.wiki-role-contents small { color: var(--muted); font-size: .75rem; line-height: 1.6; }
+.wiki-role-contents > a:focus-visible, .wiki-section-source:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 4px; border-radius: 2px; }
+.wiki-section-heading { display: flex; align-items: baseline; gap: 12px; margin: 0 0 14px; }
+.wiki-section-heading h2 { flex: 1; margin: 0; scroll-margin-top: 88px; }
+.wiki-section-heading h2:focus { outline: none; }
+.wiki-section-source { display: inline-flex; align-items: center; gap: 4px; padding: 5px 0; color: var(--gold-bright); font-size: .8125rem; white-space: nowrap; text-underline-offset: .2em; }
+.wiki-official-advice a { color: var(--gold-bright); text-underline-offset: .2em; }
+.wiki-official-advice li > ul, .wiki-official-advice li > ol { margin-block: 10px; }
+.wiki-source-error { color: var(--muted); }
+.wiki-source-error .button { margin-top: 6px; }
+@media (max-width: 900px) {
+  .wiki-role-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .wiki-role-contents { grid-column: 1; grid-row: auto; position: static; display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 14px 0; border-left: 0; border-block: 1px solid var(--line); }
+  .wiki-role-contents > p { flex-basis: 100%; margin-bottom: 0; }
+  .wiki-role-contents > a { min-height: 44px; padding: 4px 0; }
+  .wiki-role-reading { grid-column: 1; grid-row: auto; }
+}
+@media (max-width: 600px) {
+  .wiki-role-layout { margin-top: 26px; }
+  .wiki-role-contents { gap: 8px 20px; }
+  .wiki-role-contents small { display: none; }
+  .wiki-section-heading h2 { scroll-margin-top: calc(64px + env(safe-area-inset-top)); }
+  .wiki-role-reading ul { padding-left: 1.1em; }
+}

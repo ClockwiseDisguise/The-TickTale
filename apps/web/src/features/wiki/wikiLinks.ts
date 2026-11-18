@@ -10,8 +10,12 @@ export const wikiTitle = (role: Pick<Role, 'id' | 'name'>) => WIKI_TITLE_ALIASES
 export const wikiUrl = (role: Pick<Role, 'id' | 'name'>) => `${WIKI_ORIGIN}/index.php?title=${encodeURIComponent(wikiTitle(role))}`;
 
 export type WikiTab = 'roles' | 'rules' | 'details';
+export type WikiRoleSection = 'rules' | 'play' | 'bluff' | 'counter';
+const roleSections: readonly string[] = ['rules', 'play', 'bluff', 'counter'];
 
-export const wikiRoleHash = (roleId: string) => `#wiki/${encodeURIComponent(roleId)}`;
+export const wikiSectionUrl = (role: Pick<Role, 'id' | 'name'>, anchor: string) => `${wikiUrl(role)}#${encodeURIComponent(anchor)}`;
+
+export const wikiRoleHash = (roleId: string, section?: WikiRoleSection) => `#wiki/${encodeURIComponent(roleId)}${section ? `?section=${section}` : ''}`;
 
 export const wikiTabHash = (tab: WikiTab) => tab === 'roles' ? '#wiki' : `#wiki/${tab}`;
 
@@ -31,4 +35,10 @@ export function wikiRoleIdFromHash(hash = location.hash): string | null {
     const id = decodeURIComponent(match[1]);
     return id === 'rules' || id === 'details' ? null : id;
   } catch { return null; }
+}
+
+export function wikiRoleSectionFromHash(hash = location.hash): WikiRoleSection | null {
+  if (!wikiRoleIdFromHash(hash)) return null;
+  const section = new URLSearchParams(hash.split('?')[1] ?? '').get('section');
+  return section && roleSections.includes(section) ? section as WikiRoleSection : null;
 }

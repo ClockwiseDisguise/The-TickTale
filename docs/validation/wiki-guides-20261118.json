@@ -1,0 +1,558 @@
+{
+  "date": "2026-11-18",
+  "baseRevision": "31a8aa8",
+  "scope": "Wiki classification and source-original reading UI; no AI integration",
+  "sourceOrigin": "https://clocktower-wiki.gstonegames.com",
+  "roles": 72,
+  "playAdviceRoles": 72,
+  "bluffAdviceRoles": 51,
+  "counterAdviceRoles": 21,
+  "baselineRulesAndPlayPreserved": true,
+  "sourceOriginals": {
+    "mode": "Anonymous browser request; no committed new article prose",
+    "corsVerified": true,
+    "sourceRevisionsAndAnchorsRecorded": true,
+    "wordingMatches": 72,
+    "totalGuideCharacters": 49213,
+    "rolesWithNestedLists": 6,
+    "cacheMs": 300000,
+    "timeoutMs": 12000,
+    "credentials": "omit",
+    "referrerPolicy": "no-referrer",
+    "fallback": "Source link and explicit retry"
+  },
+  "tests": {
+    "wiki": 32,
+    "fullWeb": 729,
+    "buildIncludesTypecheck": "passed"
+  },
+  "review": {
+    "criticalOpen": 0,
+    "importantOpen": 0,
+    "selflinksPreservedAsText": 430,
+    "genuineLinksPreserved": 476
+  },
+  "visual": {
+    "localFixtureOnly": true,
+    "desktopContents": "sticky sidebar",
+    "mobileViewport": {
+      "width": 390,
+      "height": 844
+    },
+    "mobileContents": "above article",
+    "horizontalOverflow": false,
+    "deepLinkFocusPassed": true,
+    "liveBluffAndCounterRequestsVerified": true
+  },
+  "reproduce": [
+    "pnpm --filter @ticktale/web exec vitest run test/wiki",
+    "pnpm --filter @ticktale/web test",
+    "pnpm build"
+  ],
+  "sourceTextReceipts": [
+    {
+      "id": "Washerwoman",
+      "revisionId": 2953,
+      "anchor": "伪装成洗衣妇",
+      "characters": 601,
+      "sha256": "0c3cdfee1bc27e6b9d8e2a22a371ed556f409799d3b2895ab210fa49f8b590ff"
+    },
+    {
+      "id": "Librarian",
+      "revisionId": 6235,
+      "anchor": "伪装成图书管理员",
+      "characters": 514,
+      "sha256": "0a1ae4c6edd4cf8ba90b270a845ce7e21be156dfa9d2df8812975c90221f6493"
+    },
+    {
+      "id": "Investigator",
+      "revisionId": 6197,
+      "anchor": "伪装成调查员",
+      "characters": 738,
+      "sha256": "1a6c6323a006d0bf04b7fa74342ac79db046db29a21e2e23ae56ba21cc0dce8b"
+    },
+    {
+      "id": "Chef",
+      "revisionId": 2956,
+      "anchor": "伪装成厨师",
+      "characters": 436,
+      "sha256": "7fc80dbb22e45be6efa5b3f1e97d133161461aec902fb1a68db33597197e8d0b"
+    },
+    {
+      "id": "Empath",
+      "revisionId": 2957,
+      "anchor": "伪装成共情者",
+      "characters": 594,
+      "sha256": "0e9cdd9e98f0cb9c306a623615ee273050d980b25c0f70631d4b6e4debc5d140"
+    },
+    {
+      "id": "Fortuneteller",
+      "revisionId": 4355,
+      "anchor": "伪装成占卜师",
+      "characters": 928,
+      "sha256": "ed327f2fea42947222a5e8e1f53f6b7ef00fcaa62841e5c0f92ee333d9d20dc8"
+    },
+    {
+      "id": "Undertaker",
+      "revisionId": 6236,
+      "anchor": "伪装成送葬者",
+      "characters": 589,
+      "sha256": "c4994e5cb8cdc1fd3c5121e4cd73946f5087c4cf3fe4c416c53015f1f1f2a185"
+    },
+    {
+      "id": "Monk",
+      "revisionId": 6470,
+      "anchor": "伪装成僧侣",
+      "characters": 536,
+      "sha256": "ebd38d81745594dd8cbdc4e0059a8644a32bf3999ec0b2b8aadd834952e1e51d"
+    },
+    {
+      "id": "Ravenkeeper",
+      "revisionId": 4870,
+      "anchor": "伪装成守鸦人",
+      "characters": 877,
+      "sha256": "61bc38abcb52314e71afaf98b81898dbd0b7b216a27d89ef124e4e8d766f75dd"
+    },
+    {
+      "id": "Virgin",
+      "revisionId": 4018,
+      "anchor": "伪装成贞洁者",
+      "characters": 753,
+      "sha256": "b4710a37db48951feee21c17f1fdd26f9576bae1cab842ea7bd6fe84f4cfed41"
+    },
+    {
+      "id": "Slayer",
+      "revisionId": 6237,
+      "anchor": "伪装成猎手",
+      "characters": 549,
+      "sha256": "8dc4dc498096bd6996d1e17776093afe4a1c7279e3570a26f1ea9b7866ec8ca7"
+    },
+    {
+      "id": "Soldier",
+      "revisionId": 6469,
+      "anchor": "伪装成士兵",
+      "characters": 486,
+      "sha256": "ef618d49bb904368c7d6948e2e553057bb167a79c190f1b0a3c6719b157c9ba4"
+    },
+    {
+      "id": "Mayor",
+      "revisionId": 6239,
+      "anchor": "伪装成镇长",
+      "characters": 586,
+      "sha256": "1c36e009504a737285f3d67d3a75d2f18ef0a76d46c7d5f49eff51ebf631d3d1"
+    },
+    {
+      "id": "Butler",
+      "revisionId": 6063,
+      "anchor": "伪装成管家",
+      "characters": 531,
+      "sha256": "0f814523820d9c3bf6c6655748f576f4f5d0423a21967e2670939675167033b0"
+    },
+    {
+      "id": "Drunk",
+      "revisionId": 6550,
+      "anchor": "伪装成酒鬼",
+      "characters": 860,
+      "sha256": "d7dab6a897a6b328ba32d1e299aa50355f9c09681150c64a547a614fa5608685"
+    },
+    {
+      "id": "Recluse",
+      "revisionId": 6246,
+      "anchor": "伪装成陌客",
+      "characters": 488,
+      "sha256": "a082bc8a7df7922895296d1802da5021640b08a4f1e88167ad3b00a9f4c68878"
+    },
+    {
+      "id": "Saint",
+      "revisionId": 4886,
+      "anchor": "伪装成圣徒",
+      "characters": 681,
+      "sha256": "287651e62d7ce24e202fd9b82f8469c3add871c789206c6ced3168103aa66adc"
+    },
+    {
+      "id": "Poisoner",
+      "revisionId": 5857,
+      "anchor": "对抗投毒者",
+      "characters": 691,
+      "sha256": "5603818f115e906b8c8172461979107f97cacf01482c935fa83f05c2f6cf5309"
+    },
+    {
+      "id": "Spy",
+      "revisionId": 6248,
+      "anchor": "对抗间谍",
+      "characters": 527,
+      "sha256": "a0c0116859fcc1730737daaa979b6b30821b7d6af958d325979bfcf4fb490062"
+    },
+    {
+      "id": "Scarletwoman",
+      "revisionId": 6413,
+      "anchor": "对抗红唇女郎",
+      "characters": 823,
+      "sha256": "21ed7aefa8ff4325b9d56747117da2706e298eae15df44c4f491b1052039facc"
+    },
+    {
+      "id": "Baron",
+      "revisionId": 6143,
+      "anchor": "对抗男爵",
+      "characters": 624,
+      "sha256": "2c61f7ac885f460e5db3a578b924dfe3741cd37a85a66c066e67b702dec4db7c"
+    },
+    {
+      "id": "Imp",
+      "revisionId": 6230,
+      "anchor": "对抗小恶魔",
+      "characters": 1485,
+      "sha256": "5d80c243db7fd03d72088ff15bae20dbd05bf905ee1c1275ef448c5a23e31eca"
+    },
+    {
+      "id": "Grandmother",
+      "revisionId": 6162,
+      "anchor": "伪装成祖母",
+      "characters": 483,
+      "sha256": "c0457ba1a153e8518e97bb175e2843cd5c41007cc16d0e408ecca452799044cd"
+    },
+    {
+      "id": "Sailor",
+      "revisionId": 6479,
+      "anchor": "伪装成水手",
+      "characters": 338,
+      "sha256": "dfb6d922cc8786d5d497fb22a5635fccd4f993cda352a47283cfeadb8327c83f"
+    },
+    {
+      "id": "Chambermaid",
+      "revisionId": 4776,
+      "anchor": "伪装成侍女",
+      "characters": 633,
+      "sha256": "8ca80078b4355535e96aa09a1b5ff21b79b2afb7839088e2c0bd884eaf3e8551"
+    },
+    {
+      "id": "Exorcist",
+      "revisionId": 6223,
+      "anchor": "伪装成驱魔人",
+      "characters": 886,
+      "sha256": "947dd734520baf86229386ce319dfc48be2e4dee5417fbbb9763e210ea0805dd"
+    },
+    {
+      "id": "Innkeeper",
+      "revisionId": 6163,
+      "anchor": "伪装成旅店老板",
+      "characters": 617,
+      "sha256": "14d3b59cb6299b57e3466c6e0f10a3418fca4b6d55a56ab8d789467bc8272d28"
+    },
+    {
+      "id": "Gambler",
+      "revisionId": 6359,
+      "anchor": "伪装成赌徒",
+      "characters": 469,
+      "sha256": "0f078a88edbaecd0d06d82a56e2453ec61de5865f0e5cc4f0f36f2a6507b1ba6"
+    },
+    {
+      "id": "Gossip",
+      "revisionId": 3537,
+      "anchor": "伪装成造谣者",
+      "characters": 638,
+      "sha256": "a9fa4f9acf2466912961981cc2e5626344e6a54f6c6741c7a65e8896804e09e9"
+    },
+    {
+      "id": "Courtier",
+      "revisionId": 6195,
+      "anchor": "伪装成侍臣",
+      "characters": 704,
+      "sha256": "9c7aaa94e677f9efdb48a5c332f8edf9bd3c5207f676ca753b63b3279a67a060"
+    },
+    {
+      "id": "Professor",
+      "revisionId": 5030,
+      "anchor": "伪装成教授",
+      "characters": 599,
+      "sha256": "ba3c931773772c93592083700c6634012ce3a62d0e689e57979aa934a81612e2"
+    },
+    {
+      "id": "Minstrel",
+      "revisionId": 5429,
+      "anchor": "伪装成吟游诗人",
+      "characters": 519,
+      "sha256": "26cb5710154c96620266732d8122f1bb35b050ebb971d26c2f3f147de9b8bb86"
+    },
+    {
+      "id": "Tealady",
+      "revisionId": 2997,
+      "anchor": "伪装成茶艺师",
+      "characters": 555,
+      "sha256": "90325bbff71f79e9f52ca53823b303c351c3629db2b03c0131fef202fc9a424d"
+    },
+    {
+      "id": "Pacifist",
+      "revisionId": 4893,
+      "anchor": "伪装成和平主义者",
+      "characters": 438,
+      "sha256": "d07096116b218430efb6d392ec6fdfc973d589871e2a99b02aca33fb679e2049"
+    },
+    {
+      "id": "Fool",
+      "revisionId": 5306,
+      "anchor": "伪装成弄臣",
+      "characters": 527,
+      "sha256": "06a95320275e079037773e52be567dda8b9d27ff1afab7093b2fbb59dc105365"
+    },
+    {
+      "id": "Tinker",
+      "revisionId": 3000,
+      "anchor": "伪装成修补匠",
+      "characters": 482,
+      "sha256": "e00bd4cb99c5de4a4a872a1b84877373b4e74b2f7263aba1bd827535f87a611e"
+    },
+    {
+      "id": "Moonchild",
+      "revisionId": 6560,
+      "anchor": "伪装成月之子",
+      "characters": 579,
+      "sha256": "1f4566618ef0c8658ef78c7e888742cc143520cf6e949a27f9e6b59b71c90f4b"
+    },
+    {
+      "id": "Goon",
+      "revisionId": 6559,
+      "anchor": "伪装成莽夫",
+      "characters": 637,
+      "sha256": "f9d38aef36caa57d32dc8c44693be4a20e7e29b4051a78c11da93bf2cb5f1ad5"
+    },
+    {
+      "id": "Lunatic",
+      "revisionId": 6548,
+      "anchor": "伪装成疯子",
+      "characters": 749,
+      "sha256": "94d3a86e74d84cee844fa18769e8577073d0d588cbfc2ad664c7a7ad74e52b7e"
+    },
+    {
+      "id": "Godfather",
+      "revisionId": 6176,
+      "anchor": "对抗教父",
+      "characters": 469,
+      "sha256": "f87f7f2c689caf6015060e18886541fb6ed19422ca3aed5ac53a9d9d7d317e8c"
+    },
+    {
+      "id": "Devilsadvocate",
+      "revisionId": 4894,
+      "anchor": "对抗魔鬼代言人",
+      "characters": 510,
+      "sha256": "86d932642db3e36ccdaf8416f108e2dc67aad21458aa09cc6c0ad38d111e5f08"
+    },
+    {
+      "id": "Assassin",
+      "revisionId": 3006,
+      "anchor": "对抗刺客",
+      "characters": 180,
+      "sha256": "bcc76524cb7741d1e54652b9cef39f5dad7ef1b5e10b6dc843d20f891d56db52"
+    },
+    {
+      "id": "Mastermind",
+      "revisionId": 6133,
+      "anchor": "对抗主谋",
+      "characters": 462,
+      "sha256": "d12ff49615ec03ab267e3a4c2ad5786dff11ca47f9de4bf13fb12d0828107389"
+    },
+    {
+      "id": "Zombuul",
+      "revisionId": 5599,
+      "anchor": "对抗僵怖",
+      "characters": 357,
+      "sha256": "ffe6ec94d0b5be5b544615efe3701af3811723e22a44363eb0ad93487db6af53"
+    },
+    {
+      "id": "Pukka",
+      "revisionId": 6450,
+      "anchor": "对抗普卡",
+      "characters": 676,
+      "sha256": "4e8a7339712a47775bf02c54d83419992bbc2c4b0fd19163c89c27dbfd154388"
+    },
+    {
+      "id": "Shabaloth",
+      "revisionId": 5027,
+      "anchor": "对抗沙巴洛斯",
+      "characters": 515,
+      "sha256": "a0c477d9ee6c4a8fc84b70b9224c81d2f6c54a017bdcc6e0c8e8026558c9ab39"
+    },
+    {
+      "id": "Po",
+      "revisionId": 5414,
+      "anchor": "对抗珀",
+      "characters": 449,
+      "sha256": "fcc1030d0939e8d306bbb22507df56bd593b7f62eeb444e12100b5997f28aa0b"
+    },
+    {
+      "id": "Clockmaker",
+      "revisionId": 6181,
+      "anchor": "伪装成钟表匠",
+      "characters": 773,
+      "sha256": "0572ec522ccf6c28fdc9ae844347cdab83820c073f2efe952aa5f054af4d29fe"
+    },
+    {
+      "id": "Dreamer",
+      "revisionId": 3046,
+      "anchor": "伪装成筑梦师",
+      "characters": 893,
+      "sha256": "e3a7e55a0af2f2a3a2e6883e35716447eafbd884cec5662b6054be4e3905fe28"
+    },
+    {
+      "id": "SnakeCharmer",
+      "revisionId": 6410,
+      "anchor": "伪装成舞蛇人",
+      "characters": 849,
+      "sha256": "2fedeb413d357b31c972a0dec10dbfe7e89506b347422968f6a40cfa5fcf4dd1"
+    },
+    {
+      "id": "Philosopher",
+      "revisionId": 5125,
+      "anchor": "伪装成哲学家",
+      "characters": 929,
+      "sha256": "31fce590150803bd0d919c8795730f1d25ba8061134bb5a5ddf4bb42bff4dee9"
+    },
+    {
+      "id": "Savant",
+      "revisionId": 5128,
+      "anchor": "伪装成博学者",
+      "characters": 1032,
+      "sha256": "28802991512f4460bcd78ff6cf436c363cacdd0e2171c1d4156f00ceda627495"
+    },
+    {
+      "id": "Artist",
+      "revisionId": 5126,
+      "anchor": "伪装成艺术家",
+      "characters": 531,
+      "sha256": "b8b830957debdfd6fbc6c0b4ba12934f53272ac90a8a95dd284d26a8f4a2fcff"
+    },
+    {
+      "id": "Juggler",
+      "revisionId": 5407,
+      "anchor": "伪装成杂耍艺人",
+      "characters": 950,
+      "sha256": "82de6ce178077503b9d484de4aeaee41106ae57e6bac591cf1c7e76c48da6e83"
+    },
+    {
+      "id": "Flowergirl",
+      "revisionId": 4890,
+      "anchor": "伪装成卖花女孩",
+      "characters": 817,
+      "sha256": "b9009fe8123a0eb0c1209845d75ef3cbbdd8df802a7cba4e2cc58acd437ecf40"
+    },
+    {
+      "id": "Sage",
+      "revisionId": 6157,
+      "anchor": "伪装成贤者",
+      "characters": 454,
+      "sha256": "0bddd8bc1851c0dd4f9476c48be644a78c2a5a4e5b78e2d9224d9250569de7d7"
+    },
+    {
+      "id": "Mathematician",
+      "revisionId": 6442,
+      "anchor": "伪装成数学家",
+      "characters": 859,
+      "sha256": "b959e04a0489026823fc29d259c7a8d3806084ad138618f22e42fef244ed759d"
+    },
+    {
+      "id": "Towncrier",
+      "revisionId": 4969,
+      "anchor": "伪装成城镇公告员",
+      "characters": 616,
+      "sha256": "9490cec4f041545d66e875577b2322f9ed4f0b88adee30ae480da784f0f6c472"
+    },
+    {
+      "id": "Oracle",
+      "revisionId": 3768,
+      "anchor": "伪装成神谕者",
+      "characters": 688,
+      "sha256": "d1d09248cbb3781b5be8461efefde00d5703d4a4725edd34aef6b55dd3573dad"
+    },
+    {
+      "id": "Seamstress",
+      "revisionId": 5160,
+      "anchor": "伪装成女裁缝",
+      "characters": 705,
+      "sha256": "aa9b4cb2dfa696dd8584d6c5b8606ca4f9b95b0d0f3cadf820a4f784efecee1b"
+    },
+    {
+      "id": "Sweetheart",
+      "revisionId": 3059,
+      "anchor": "伪装成心上人",
+      "characters": 544,
+      "sha256": "f703b99f31c5bb65a97ddcc7de875e072653dd01d844d39cb066df7ca6852316"
+    },
+    {
+      "id": "Barber",
+      "revisionId": 5874,
+      "anchor": "伪装成理发师",
+      "characters": 345,
+      "sha256": "d64d19ff17f6eb5ea5ac7f0debe315618a3bc2a573909fe53de01ced3b0bc77c"
+    },
+    {
+      "id": "Klutz",
+      "revisionId": 5106,
+      "anchor": "伪装成呆瓜",
+      "characters": 1118,
+      "sha256": "6a609cc80a3c39fc59e1cd847295ba4c6f05f16382a446c313a21fc65fab872b"
+    },
+    {
+      "id": "Mutant",
+      "revisionId": 4970,
+      "anchor": "伪装成畸形秀演员",
+      "characters": 660,
+      "sha256": "1c164ee4ece7ad494002bc7624eb2087c3ec8b29603f4c98df41980c540b4d27"
+    },
+    {
+      "id": "Witch",
+      "revisionId": 4971,
+      "anchor": "对抗女巫",
+      "characters": 731,
+      "sha256": "5a59ebcbb9592e251c43c0be88a47033980a489b013f32c19f5f95a34915e3fc"
+    },
+    {
+      "id": "Cerenovus",
+      "revisionId": 4198,
+      "anchor": "对抗洗脑师",
+      "characters": 1431,
+      "sha256": "55e276b3ab7e85dddf3fa89f4f18ab583c9ab80ec8fb991636c4ad808422fe5e"
+    },
+    {
+      "id": "Pithag",
+      "revisionId": 6212,
+      "anchor": "对抗麻脸巫婆",
+      "characters": 915,
+      "sha256": "578db7c9d3c1320c41630c9253fe6f589df3ad3615a92b5d5f122ce6e5868dd6"
+    },
+    {
+      "id": "Eviltwin",
+      "revisionId": 6145,
+      "anchor": "对抗镜像双子",
+      "characters": 1255,
+      "sha256": "a559733df7036e0833b8f18cbcff8e38165cc851d922c92c19b135df4e4f02bb"
+    },
+    {
+      "id": "Fanggu",
+      "revisionId": 6554,
+      "anchor": "对抗方古",
+      "characters": 546,
+      "sha256": "13f0bc7c39e506c57ba3b389790e43202eb7119a05e1cdb583b61f792ee5f282"
+    },
+    {
+      "id": "Vigormortis",
+      "revisionId": 6134,
+      "anchor": "对抗亡骨魔",
+      "characters": 1183,
+      "sha256": "96c363c5868831dd4bd374ce1481ad2211a884c96693fa6c915375744c3dbd18"
+    },
+    {
+      "id": "Nodashii",
+      "revisionId": 5652,
+      "anchor": "对抗诺-达鲺",
+      "characters": 643,
+      "sha256": "6ff98d1d0d9fd4ddf950d8108f35764eef8744b43bb194e328aab92cc2165a71"
+    },
+    {
+      "id": "Vortox",
+      "revisionId": 6198,
+      "anchor": "对抗涡流",
+      "characters": 1378,
+      "sha256": "b8b1d2dcde0f2d06f42590b89d03835903b3b3fada5191b581353b650161af9a"
+    }
+  ]
+}

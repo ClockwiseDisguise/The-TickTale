@@ -51,8 +51,8 @@ describe('wiki links', () => {
       const detail = ROLE_WIKI_DETAILS[role.id];
       expect(detail, role.id).toBeTruthy();
       if (!detail) continue;
-      expect(detail.rules.length + detail.tips.length, role.id).toBeGreaterThan(0);
-      for (const block of [...detail.rules, ...detail.tips]) {
+      expect(detail.rules.length + detail.playTips.length, role.id).toBeGreaterThan(0);
+      for (const block of [...detail.rules, ...detail.playTips]) {
         if (block.kind === 'list') expect(block.items.every(item => item.trim().length > 0), role.id).toBe(true);
         else expect(block.text.trim().length, role.id).toBeGreaterThan(0);
       }

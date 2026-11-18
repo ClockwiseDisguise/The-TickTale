@@ -9,6 +9,7 @@ const response = (value: unknown, status = 200) => new Response(JSON.stringify(v
 const cardName = /^查看.+的百科详情$/;
 
 beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('Offline wiki fixture'); }));
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
@@ -63,7 +64,7 @@ it('opens a role detail page with rules, tips and a safe external link', () => {
   fireEvent.click(screen.getByRole('button', { name: '查看占卜师的百科详情' }));
   expect(screen.getByRole('heading', { name: '占卜师' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: '规则细节' })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: '提示与技巧' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: '游玩建议' })).toBeTruthy();
   expect(screen.getByText(/每个夜晚，选择两名玩家/)).toBeTruthy();
   expect(screen.getByText(/得到"没有恶魔"的信息/)).toBeTruthy();
   const link = screen.getByRole('link', { name: /在社区 Wiki 查看/ });

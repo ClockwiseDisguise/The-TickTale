@@ -1,12 +1,20 @@
-// 角色规则细节与提示整理自钟楼百科（clocktower-wiki），内容权利归原作者所有。
-// 由角色页的「规则细节」「提示与技巧」两节结构化导出。
+// 规则细节与游玩建议沿用本站既有钟楼百科整理，内容权利归原作者所有。
+// 2026-11-18 核对全部 72 个来源页面，将 tips 明确为 playTips。
+// source.sections 按来源标题区分游玩、伪装与对抗；新增建议由浏览器直接读取原文，不以摘要替代。
 
 export type RoleWikiBlock =
   | { kind: 'p'; text: string }
   | { kind: 'heading'; text: string }
   | { kind: 'list'; items: string[] };
 
-export interface RoleWikiDetail { rules: RoleWikiBlock[]; tips: RoleWikiBlock[] }
+export interface RoleWikiDetail {
+  rules: RoleWikiBlock[];
+  playTips: RoleWikiBlock[];
+  source: {
+    revisionId: number;
+    sections: { rules?: string; play: string; bluff?: string; counter?: string };
+  };
+}
 
 export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
   "Washerwoman": {
@@ -20,7 +28,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -37,7 +45,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "当心间谍！他可能会被你错认作镇民。你所得知的调查员可能根本就不是调查员……"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 2953,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成洗衣妇"
+      }
+    }
   },
   "Librarian": {
     "rules": [
@@ -51,7 +67,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -66,7 +82,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "相反的，要求其他玩家对你表明自身意味着你能够相信他们，但不代表他们会相信你。在这种情况下，你可以试着去找一个平衡点，让你们两个的信息都看起来比较合理。例如，你可以给出一个可能在场的角色范围，然后让他们从这些角色中选自己是哪一个。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6235,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成图书管理员"
+      }
+    }
   },
   "Investigator": {
     "rules": [
@@ -81,7 +105,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -95,7 +119,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "尽管你能得知两名玩家其中一名是爪牙，但这并不表示另一名玩家一定是善良的。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6197,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成调查员"
+      }
+    }
   },
   "Chef": {
     "rules": [
@@ -107,7 +139,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -121,7 +153,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果这局游戏是汀西维尔模式（只有5-6位玩家的模式），恶魔和爪牙不会互相知道彼此是谁，并且会竭尽所能的去试图找到对方。故意给团队一个错误信息能够让邪恶阵营的玩家找错队友。例如，在你知道场上邪恶玩家不相邻的情况下，说场上邪恶玩家是邻座的。这样场上的恶魔就可能会一不小心向他的善良阵营邻座透露自己的恶魔角色，又或者爪牙可能不会投票将自己善良阵营的邻座处决，并偶然投票处决了恶魔。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 2956,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成厨师"
+      }
+    }
   },
   "Empath": {
     "rules": [
@@ -132,7 +172,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -149,7 +189,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "当心间谍！他们可能被你当作好人，导致你得到错误的数字。另外，陌客也可能被你当作邪恶，这将导致你会误以为自己坐在邪恶阵营玩家旁边。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 2957,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成共情者"
+      }
+    }
   },
   "Fortuneteller": {
     "rules": [
@@ -164,7 +212,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -178,7 +226,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "公开说自己是一个恶魔不是那么愿意攻击的角色，像圣徒，管家，士兵或守鸦人这类的角色能让你活得更久，这样你就有更多的时间来获取有用的信息了。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 4355,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成占卜师"
+      }
+    }
   },
   "Undertaker": {
     "rules": [
@@ -191,7 +247,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -208,7 +264,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你认为有送葬者在场，你可以通过某种方法测试一下。你可以撒谎说自己是某个其他角色，然后再让自己被处决。这样送葬者将会知道你的真实角色，并且能够告诉团队你到底是谁，因而证实他之前说的就是真话。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6236,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成送葬者"
+      }
+    }
   },
   "Monk": {
     "rules": [
@@ -222,7 +286,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -237,7 +301,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你成功保护了目标，就让他说自己是士兵。这样就会让恶魔认为这个目标没有再次攻击的必要了，同时又能让你自己再多隐藏一晚。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6470,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成僧侣"
+      }
+    }
   },
   "Ravenkeeper": {
     "rules": [
@@ -252,7 +324,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -268,7 +340,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你没有告诉任何人你是守鸦人，并且还活到了最后一天，那就很可能有间谍在场。如果你意识到这种情况，注意哪些人在窃窃私语。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 4870,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成守鸦人"
+      }
+    }
   },
   "Virgin": {
     "rules": [
@@ -280,7 +360,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -298,7 +378,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "当心间谍！这是唯一一个可以触发你能力的邪恶阵营角色，因为他可能会被当作镇民。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 4018,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成贞洁者"
+      }
+    }
   },
   "Slayer": {
     "rules": [
@@ -309,7 +397,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -324,7 +412,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "注意小恶魔可能会在整场游戏中变更玩家。如果你在游戏前期对爪牙使用能力，什么都不会发生，但是这名玩家在最后一天可能就是小恶魔。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6237,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成猎手"
+      }
+    }
   },
   "Soldier": {
     "rules": [
@@ -338,7 +434,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -351,7 +447,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你没有告诉任何人你是士兵，并且活到了最后一天，每天晚上都有人会死，那就很有可能有间谍在场，并且他一直在告诉恶魔要去杀谁。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6469,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成士兵"
+      }
+    }
   },
   "Mayor": {
     "rules": [
@@ -367,7 +471,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -378,7 +482,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你要尝试通过不发生处决来赢得胜利，首先要确定你不是酒鬼。在游戏中多听其他玩家的发言，并且验证哪些外来者是真的。如果你认为酒鬼在场，你就得找到他是谁，因为如果你是酒鬼的话，即便最后一天没有发生处决，邪恶阵营也会胜利。同样的，如果仅剩的两名玩家为小恶魔和投毒者，你就肯定是那个会中毒的目标了。在触发你的镇长特殊胜利能力前，确保投毒者已经死了。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6239,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成镇长"
+      }
+    }
   },
   "Butler": {
     "rules": [
@@ -394,7 +506,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -406,7 +518,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果其他玩家认为你是邪恶玩家，并且想要处决你，你通常能够通过承诺晚上去做他的管家来赢得他的信任。如果你让他今天不要提名你，并且答应在今晚选他做你的主人，对方经常是会同意并且让你保持存活的。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6063,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成管家"
+      }
+    }
   },
   "Drunk": {
     "rules": [
@@ -421,7 +541,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -433,7 +553,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "然而，要记住像猎手、僧侣、镇长这样的角色，如果他们的真实角色是酒鬼的话，是无法影响游戏的。比如一个酒鬼猎手是无法杀死任何玩家的，他们的能力总是会无效。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6550,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成酒鬼"
+      }
+    }
   },
   "Recluse": {
     "rules": [
@@ -447,7 +575,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -459,7 +587,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果其他玩家极其怀疑你，并且非常想处决你，在最后一天来临之前你最好坦然接受你的命运。你甚至可以给自己投出一票来确保自己被处决。如果大家认为你是邪恶的，死在最后一天之前至少能够确认你不是恶魔，并让善良阵营的注意力转移到其他玩家身上。死在倒数第二天也是安全的，但死在最后一天也就意味着你输了。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6246,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成陌客"
+      }
+    }
   },
   "Saint": {
     "rules": [
@@ -470,7 +606,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -480,7 +616,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "找出场上存在哪些外来者。如果本来应该有两名外来者在场，且只有你和陌客表露了自己是外来者，这种情况下即使你俩看起来都有点可疑，但善良阵营应该会相信你们都是善良玩家，因为外来者数量刚好能对得上。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 4886,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成圣徒"
+      }
+    }
   },
   "Poisoner": {
     "rules": [
@@ -491,7 +635,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -504,7 +648,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "在第一天晚上，如果你不知道毒谁，就毒那个坐在恶魔旁边的人。你知道谁是恶魔，如果这时刚好有个共情者坐在他旁边，你就能极大程度地干扰善良阵营得到的信息。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5857,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗投毒者"
+      }
+    }
   },
   "Spy": {
     "rules": [
@@ -532,7 +684,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -550,7 +702,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "你不需要在第一晚就记住整个魔典内容。因为你每个晚上都能看魔典，每晚记几个角色就行了。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6248,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗间谍"
+      }
+    }
   },
   "Scarletwoman": {
     "rules": [
@@ -568,7 +728,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -579,7 +739,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果恶魔玩得很好，并且似乎已经被善良阵营所信任，你就不需要使用自己的能力了。你可以扮演一个普通的爪牙角色在小镇之中传递错误信息，让善良玩家之间滋生猜忌，给大家带来麻烦，这个时候就忽略你的能力吧。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6413,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗红唇女郎"
+      }
+    }
   },
   "Baron": {
     "rules": [
@@ -591,7 +759,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -605,11 +773,19 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "还有一种选择，就是让恶魔在游戏前期杀死你——在游戏前期死亡的玩家通常被大家认为是善良角色，利用这一点你就可以四处搜集情报并反馈给邪恶阵营，同时还可以顺便散播一下谎言。虽然说这条策略对任何爪牙都实用，但男爵无疑是最适合的，因为你那牛X的能力早就已经开始生效了。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6143,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗男爵"
+      }
+    }
   },
   "Imp": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -626,7 +802,14 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你不想在夜晚杀死任何人，你可以选择一名已经死亡的玩家。这也可以帮你伪装成士兵或者僧侣，因为无人死亡的夜晚看起来就像是士兵或僧侣的能力生效了。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6230,
+      "sections": {
+        "play": "提示与技巧",
+        "counter": "对抗小恶魔"
+      }
+    }
   },
   "Grandmother": {
     "rules": [
@@ -639,7 +822,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -655,11 +838,19 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "向团队透露你是祖母，但不要说你的孙子是哪个玩家。比如你可以简单的说“我就是祖母，我知道镇上有个驱魔人”，或者类似的话。这让团队知道你是一个镇民角色，也让他们知道并期待一个驱魔人会在之后现身。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6162,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成祖母"
+      }
+    }
   },
   "Sailor": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -671,7 +862,14 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "你可以通过故意被处决来证明你就是那个水手。如果你没有醉酒，你就不会死。从这一点开始，如果团队确信你确实是水手，而不是简单地受到魔鬼代言人的保护，那么你应该能够活到最后一天，这使善良阵营的团队找到恶魔的机会大大增加。毕竟...他们知道恶魔不是你。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6479,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成水手"
+      }
+    }
   },
   "Chambermaid": {
     "rules": [
@@ -683,7 +881,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -695,7 +893,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "尽可能多的挑选玩家，撒下一张大网，获得整个城镇的大量信息。在黯月初升中，死亡可能随时降临，在与其他玩家和他们的信息/发言进行比较时，广泛的信息会让你的能力更有价值。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 4776,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成侍女"
+      }
+    }
   },
   "Exorcist": {
     "rules": [
@@ -709,7 +915,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -722,7 +928,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你已经公开以驱魔人的角色出场，你每天都可以有效地说服大家找出2个不是恶魔的玩家。如果有2名玩家特别可疑，你可以处决其中一人，并承诺为另一人驱魔。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6223,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成驱魔人"
+      }
+    }
   },
   "Innkeeper": {
     "rules": [
@@ -734,7 +948,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -745,11 +959,19 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你认为你至少辨别了2个邪恶的玩家，请同时选择他们！保护他们免于死亡并不理想，但这确实意味着他们中的一个会在那天晚上醉酒。如果你设法抓住了恶魔或像刺客或魔鬼代言人这样的强大爪牙，你就从源头上切断了邪恶的能力！但是，如果你选错了，那么大概率就是善良玩家醉酒了。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6163,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成旅店老板"
+      }
+    }
   },
   "Gambler": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -761,11 +983,18 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你不知道该猜谁，你可以猜自己。既然你肯定知道自己是赌徒，那么你的能力绝对不会在那天晚上杀死你，从而保证你的猜测不对自己的死负责。如果你怀疑自己可能在夜间被狡猾的恶魔或刺客盯上，这也很有用——如果你选择猜测自己并且仍然死亡，那你肯定是被邪恶势力盯上了！"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6359,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成赌徒"
+      }
+    }
   },
   "Gossip": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -783,7 +1012,14 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "“我的邻座是善良玩家。”"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 3537,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成造谣者"
+      }
+    }
   },
   "Courtier": {
     "rules": [
@@ -795,7 +1031,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -808,7 +1044,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你只是不确定要让谁醉酒，而且你又感觉自己要死了，一个有效的选择是简单地选择剧本中最致命的角色。无论这个角色是否在游戏中，你现在都可以完全确信这个角色根本不会影响你的游戏，让善良玩家可以排除那个角色进行推理。 （你问，黯月初升剧本中谁是最致命的角色？好吧，这取决于你！）"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6195,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成侍臣"
+      }
+    }
   },
   "Professor": {
     "rules": [
@@ -820,7 +1064,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -833,7 +1077,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "在选择复活谁时，请提前告诉玩家你打算做什么。这不仅为你不是沙巴洛斯的事实提供了可信度（因为说书人可以选择谁被反刍），而且这也意味着如果他们是一个出于任何原因以镇民角色虚张声势的外来者，他们可以提醒你。此外，如果有些玩家同意执行此计划，但是没有复活成功，那你可以怀疑他们是邪恶的。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5030,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成教授"
+      }
+    }
   },
   "Minstrel": {
     "rules": [
@@ -844,7 +1096,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -855,11 +1107,19 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果邪恶团队更精明一点，他们可能会更早地瞄准你，尤其是当爪牙有被处决的危险时。将你的角色隐藏几天可能会给邪恶玩家不小的打击，因为当爪牙被处决，所有人都无法正常行动时，他们才知道你阻止了他们，也暴露了爪牙。你的意外死亡也可能表明邪恶团队在保护被大家怀疑的爪牙。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5429,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成吟游诗人"
+      }
+    }
   },
   "Tealady": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -870,7 +1130,14 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "无论你使用哪种策略，每次邻居死亡时都可以切换策略，特别是如果你认为邻居是邪恶的时候。你的能力延伸到最接近的活着的玩家，所以每次你失去一个邻座玩家，你就会获得一个玩家阵营，而这一次你可能会有两个好邻居！但请注意——随着游戏的进行，你获得邪恶邻居的机会会越来越高。在最后的日子里，你可以优先假设你身边的人是邪恶的，除非你有强有力的证据证明他们是善良的。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 2997,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成茶艺师"
+      }
+    }
   },
   "Pacifist": {
     "rules": [
@@ -879,7 +1146,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         "text": "无"
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -891,11 +1158,19 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "魔鬼代言人是你最大的敌人——他能够模仿你的能力并在此之上保护他们的邪恶同伙。由于你的能力非常相似，和平主义者对于这个狡猾的爪牙来说是一个常用的伪装——如果你认为有他在场，请谨慎行事，并且让善良团队尽可能相信你。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 4893,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成和平主义者"
+      }
+    }
   },
   "Fool": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -909,11 +1184,18 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "你仍然可以通过其他方式得到保护——茶艺师、旅店老板、和平主义者甚至是魔鬼代言人也可以让你免于死亡。如果你幸运地在你自己的力量之上获得任何额外的保护，那就好好利用，嘲讽一下邪恶的队伍吧！这有什么关系呢？"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5306,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成弄臣"
+      }
+    }
   },
   "Tinker": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -924,7 +1206,14 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "不过说真的，对说书人好一点。大多数说书人会对新玩家宽容以待。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 3000,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成修补匠"
+      }
+    }
   },
   "Moonchild": {
     "rules": [
@@ -942,7 +1231,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -954,7 +1243,14 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果教父在场，他们将有机会在你死的同一晚杀死某人。如果你怀疑场上有教父，请注意这种额外的杀戮并相应地计划你的选择。另请注意，他们可能会选择欺骗你，让你相信你杀死了一名善良玩家，但实际上这是一个主动赴死的邪恶爪牙，在传播混乱的信息！"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6560,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成月之子"
+      }
+    }
   },
   "Goon": {
     "rules": [
@@ -966,7 +1262,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -977,7 +1273,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你在游戏快结束时是邪恶的，那么是时候散布一些混乱了（如果你还没有这样做的话！）。虽然你可以选择作为莽夫自称是善良阵营，但这并不是你唯一的选择——你可以随心所欲地虚张声势，制造混乱，甚至只是为了维持你善良的外表但实际上为邪恶。在这一点上尝试寻找其他邪恶的玩家也可能是一个好主意，从而你可以和其他邪恶玩家沟通合作。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6559,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成莽夫"
+      }
+    }
   },
   "Lunatic": {
     "rules": [
@@ -989,7 +1293,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1003,7 +1307,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果您认为自己是疯子，请尽快告诉团队。你越早停止意外地为邪恶的阵营效力，而开始为善良阵营效力，你就能越早将所有信息放在一起。当善良阵营认为你是疯子时，可以确定正确的外来者数量，并且可以逆转你之前放弃的任何虚假信息。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6548,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成疯子"
+      }
+    }
   },
   "Godfather": {
     "rules": [
@@ -1015,7 +1327,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1028,7 +1340,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "当你有机会杀戮时，你可以故意选择一个死去的玩家来掩盖你的额外杀戮，隐藏你的角色在游戏中的事实。如果您试图宣传没有教父在场，这将非常有用-善良团队通常会在他们意识到您在场时停止杀死外来者，并且这种方法会牢牢地将阴影笼罩在他们身上。延迟满足的致命杀戮在游戏后期可能会更令你激动！"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6176,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗教父"
+      }
+    }
   },
   "Devilsadvocate": {
     "rules": [
@@ -1037,7 +1357,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         "text": "无"
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1049,11 +1369,19 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "您可以使用您的能力来模仿防止处决的善良角色能力 - 例如，茶艺师、水手或和平主义者。在所有这些伪装中，和平主义者是最简单的伪装，因为它的能力是随机的，所以善良团队不能尝试通过连续两次处决同一个玩家来“测试”你——但如果你认为你可以侥幸逃脱，你的虚张声势会显得格外稳固！"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 4894,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗魔鬼代言人"
+      }
+    }
   },
   "Assassin": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1064,7 +1392,14 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你不知道要杀谁，或者如果你觉得特别棘手，你可以在晚上杀死自己（或杀死一个邪恶的玩家），让那个邪恶的玩家看起来像一个善良玩家。由于邪恶的玩家很少会在晚上死去，所以善良阵营通常会假设任何在晚上死去的玩家都是好的，相信该玩家的信息并将他们的信息作为假设。如果你在这个过程中削弱了一个善良玩家的能力，这会非常有害——例如，如果你知道旅店老板在晚上保护你，然后你自杀了，你不仅早上看起来没有问题，而且旅店老板也会以为他们确实在保护你。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 3006,
+      "sections": {
+        "play": "提示与技巧",
+        "counter": "对抗刺客"
+      }
+    }
   },
   "Mastermind": {
     "rules": [
@@ -1080,7 +1415,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1093,7 +1428,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果恶魔死于处决，那就尽你所能在那天晚上让一个玩家死亡。告诉刺客使用他们的能力。说服赌徒猜你的角色。协助造谣者做出真实的陈述。请求说书人杀死修补匠。如果玩家认为晚上的死亡是由恶魔造成的，那么他们明天再次处决的可能性就会大大增加。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6133,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗主谋"
+      }
+    }
   },
   "Zombuul": {
     "rules": [
@@ -1106,7 +1449,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1116,7 +1459,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "与其过早死去，不如决定做一个老练的生存者，活在人间，活得越久越好！以这种方式生存有几个优势——其中之一，你可以不断地虚张声势并提供新​​信息，从而误导善良阵营。你可以保证至少在死亡中幸存一次，所以你有一个plan b，以防万一大家怀疑你。最后，如果善良阵营开始怀疑你是游戏中的恶魔，你可以将他们的怀疑引向其他死者——如果他们对其他人执行一两次死刑，那你就可以逃过一两次死刑！"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5599,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗僵怖"
+      }
+    }
   },
   "Pukka": {
     "rules": [
@@ -1129,7 +1480,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1141,7 +1492,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "尽量掩饰普卡存在的事实。一旦善良阵营知道你在场，他们就可以开始回溯你的有毒信息，取消你所有的辛勤工作！虽然看起来声称僵怖在场似乎是显而易见的选择，但实际上在刺客或教父的帮助下模仿珀甚至沙巴洛斯更容易……或者只是伪装成一些勇于冒险的镇民。例如，如果你知道造谣者声明将在当晚造成死亡，那或许就是让你的爪牙采取行动的时候，创造一个模拟珀蓄力后的爆发杀戮。虽然他们最终可能会找到你，但等到他们这么做的时候......已经阻止不了你了。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6450,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗普卡"
+      }
+    }
   },
   "Shabaloth": {
     "rules": [
@@ -1152,7 +1511,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1165,11 +1524,19 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果善良阵营不知道你在游戏中，你可以通过说服他们在只有4名玩家存活时不要处决，然后在当晚杀死2名玩家并将活着的玩家数量意外减少到2人来获胜. 如果你有一个没用过能力且还活着的刺客小弟，或者当晚可以说服愚蠢的造谣者或赌徒使用能力，你甚至可以在有5或6名玩家还活着的情况下取得意外的胜利."
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5027,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗沙巴洛斯"
+      }
+    }
   },
   "Po": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1179,7 +1546,14 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "与刺客和教父（甚至是善良的玩家！）配合，以掩盖你休息的夜晚。如果在充能三杀的当晚发生死亡，善良的玩家通常会认为死亡是由于恶魔的攻击，而这种虚假信息会导致他们误入歧途，甚至可能让他们相信有善良玩家在撒谎，而实际上他们并没有。例如，如果你一晚上没有杀人（因为你正在准备第二天晚上的三杀），但是那天晚上，由于造谣者在白天发表了真实的公开声明而导致一名玩家死亡，那么善良阵营可能相信造谣者的说法是错误的，因为他们认为死亡是由于恶魔的袭击而不是造谣者。真的很麻烦对吧。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5414,
+      "sections": {
+        "play": "提示与技巧",
+        "counter": "对抗珀"
+      }
+    }
   },
   "Clockmaker": {
     "rules": [
@@ -1194,7 +1568,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1206,11 +1580,19 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "所有你即将面对的爪牙都有明显的表现，也就是说即使他们死了，也会有明显的现象。如果你注意到突然间没有人再因为女巫诅咒而死，被洗脑师洗脑，或者因为麻脸巫婆改变角色，那么很有可能你们已经处决了这些爪牙。弄清楚这些可以让你回推出谁会是恶魔！镜像双子是一个例外，因为你通常会在很早的时候就得知他们在场。这也意味着你可能在很早就确定（最多）四个有可能是恶魔的玩家。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6181,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成钟表匠"
+      }
+    }
   },
   "Dreamer": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1227,7 +1609,14 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果场上有一对镜像双子角色，不用去检查他们。你很可能会得到镜像双子中善良与邪恶的角色……这将毫无用处。有一个例外：你可以借此发现是否有涡流在场。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 3046,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成筑梦师"
+      }
+    }
   },
   "SnakeCharmer": {
     "rules": [
@@ -1238,7 +1627,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1252,7 +1641,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "那么如果你是恶魔但是变成了舞蛇人该怎么办？不必烦恼——你现在属于善良阵营，依然有着足够清晰的方式获得胜利。你有几个选择——立即告知大家你现在属于新的阵营，暴露你的爪牙，然后用你邪恶的能力来追捕新的恶魔吧……或者你也可以什么都不说直到几天后。如果这样，你的爪牙们仍然会相信你是恶魔然后去运用他们的能力寻找和对抗新的恶魔。同时在这期间你也可以悄悄的告诉一两个善良阵营的玩家让其成为你秘密找寻恶魔计划的伙伴。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6410,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成舞蛇人"
+      }
+    }
   },
   "Philosopher": {
     "rules": [
@@ -1264,7 +1661,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "p",
         "text": "1.钟表匠-由于钟表匠只在首个夜晚获得信息，所以你可以在后续的任何时候放心的选择钟表匠的能力。这不仅可以让你确认钟表匠的信息，而且如果在游戏后期获得这个信息可以更容易结合大家的信息来确认恶魔与爪牙之间的联系。"
@@ -1338,7 +1735,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "有时候，可以故意选择在场的角色。这确保了即使恶魔杀死了你们其中一个，你们依然可以获得对应角色的信息。这也意味着善良玩家更不愿意去处决你。例如，如果镜像双子在场，而你们担心城镇公告员无法活过当晚，你可以利用你的能力获取城镇公告员的能力。这样即使你死了，真正的城镇公告员也可以获得信息。这是双赢的。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5125,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成哲学家"
+      }
+    }
   },
   "Savant": {
     "rules": [
@@ -1350,7 +1755,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1366,7 +1771,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "你也可以在前期不去找说书人。这样会导致你获取更少的信息，但同时更容易存活。而你在当时获取的信息有可能会更有价值。在通常情况下，如果只有3、4、5名玩家存活时，你的信息会更有用，因为它会指向更少的玩家。例如，在12人存活时，得知两名玩家中有一个是爪牙是比较简单的，但是如果只有3个玩家存活，那就会变得非常简单。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5128,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成博学者"
+      }
+    }
   },
   "Artist": {
     "rules": [
@@ -1377,7 +1790,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1391,7 +1804,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "另一种发现涡流的方式是询问可以在游戏中验证的信息。例如问：恶魔是否在某三名玩家中（注意：这三名玩家最好不要离你太近，因为有可能有诺-达鲺影响到你）如果你得到\"是\"那么就处决那些人。如果游戏继续，那么你们就知道有涡流。如果你得到\"否\"，那么你就知道要么这三名玩家不是恶魔，要么其中一个可能就是涡流。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5126,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成艺术家"
+      }
+    }
   },
   "Juggler": {
     "rules": [
@@ -1404,7 +1825,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1419,7 +1840,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "不是所有人都想向你透露角色。这之中通常就会有邪恶玩家——在第一天要自信的进行伪装可能很艰难，尤其对于爪牙而言。然而外来者（特别是呆瓜）和像神谕者、城镇公告员等这类的角色也会不情愿过早暴露自己，以避免恶魔把他们当做目标。你可以去怀疑那些不愿意透露他们的人，但不要不假思索就判断他们一定是邪恶的。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5407,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成杂耍艺人"
+      }
+    }
   },
   "Flowergirl": {
     "rules": [
@@ -1428,7 +1857,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         "text": "无"
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1440,7 +1869,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "在罕见的情况下，你可以直接侦查到涡流是否在场。如果所有玩家投票了，但是你得知没有恶魔参与投票，那么涡流必然在场（这将是一个非常有用的信息），或者你中毒/醉酒了（这对大家而言也是非常有用的信息）"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 4890,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成卖花女孩"
+      }
+    }
   },
   "Sage": {
     "rules": [
@@ -1453,7 +1890,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1463,7 +1900,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你在夜晚死了但是没有获得信息，这也是个不错的消息！虽然你没有发现恶魔是谁，但是你知道了只有通过麻脸巫婆的方式导致你死亡才会使你没有得到信息，所以你可以将你确认的信息告诉大家。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6157,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成贤者"
+      }
+    }
   },
   "Mathematician": {
     "rules": [
@@ -1479,7 +1924,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1493,7 +1938,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "与其他镇民不同，数学家可以不必害怕站出来说明自己的角色。不仅仅因为你的信息要分享出来才最有用，而且即便你只能提供一晚上的信息也是相当有价值的。何况你对邪恶阵营的威胁相比卖花女孩与杂耍艺人等角色要小的多。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6442,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成数学家"
+      }
+    }
   },
   "Towncrier": {
     "rules": [
@@ -1502,7 +1955,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         "text": "无"
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1515,11 +1968,19 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你在游戏早期发现了一个爪牙，那么你们最好是把他处决了。而如果你是在游戏后期发现一个爪牙。那么你们可能考虑留着他而去处决其他人。毕竟，游戏的目标是找到恶魔并处决，而不是爪牙。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 4969,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成城镇公告员"
+      }
+    }
   },
   "Oracle": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1530,11 +1991,18 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "你可以随意一些，想要早些说明自己角色或晚些都可以，你会一整天都得到有用的信息，所以即便你只有第一天晚上的信息对善良阵营来说也是很有用的。你可以在你的死亡的基础上推断出两种情况——有亡骨魔受到了你的威胁，或者有某个邪恶玩家白天被处决了但恶魔不想让你知道。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 3768,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成神谕者"
+      }
+    }
   },
   "Seamstress": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1547,11 +2015,18 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "一般情况下，不要选择那些你的邻座玩家。如果你坐在诺-达鲺旁边，他们会使你中毒并且会非常赞同你的观点。通过选择离你更远的玩家，虽然你仍然可能因为中毒得到错误信息，但是至少你可以知道他们之中没有恶魔来搅局。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5160,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成女裁缝"
+      }
+    }
   },
   "Sweetheart": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1563,7 +2038,14 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果必要的话，尽可能活的更久一些。根据游戏的状况（例如还有谁活着），你所造成的醉酒可能会影响很小或者没有影响。例如，如果现在还活着的人是中毒的舞蛇人、杂耍艺人、呆瓜和你，那么现在你的死亡比起游戏早期死后可能干扰神谕者、城镇公告员这样的能力的角色更安全。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 3059,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成心上人"
+      }
+    }
   },
   "Barber": {
     "rules": [
@@ -1574,7 +2056,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1589,11 +2071,19 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "有些时候，你可以在理发师死后选择什么都不做。如果你没有好的角色决定去换，而且觉得目前的邪恶玩家的角色都还不错，你可以什么都不做。由于没有产生影响，这也会使你受益。要么会让理发师看起来在撒谎，要么让大家以为恶魔和爪牙之间交换了角色。不管怎么样，这些都是错误的信息，同样可以干扰善良队伍并分散他们的注意力。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5874,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成理发师"
+      }
+    }
   },
   "Klutz": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1605,11 +2095,18 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你死亡了，并且选择了一个玩家，而游戏并没有结束，你几乎可以肯定那名玩家是个善良的玩家。既然呆瓜不受涡流、诺-达鲺的影响，也可能不受心上人或者哲学家影响，那么你可以放心地假设你没有醉酒或者中毒。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5106,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成呆瓜"
+      }
+    }
   },
   "Mutant": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1620,11 +2117,18 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "小心说书人！他会观察你的表现，对他而言可以轻易处决你，并阻碍善良玩家去找到杀死恶魔。避免在说书人能听到的范围去表明自己的真实角色，但也要小心向那些可以的邪恶玩家透露自己的角色——他们可能会告诉说书人，并用这种方式杀死你。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 4970,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成畸形秀演员"
+      }
+    }
   },
   "Witch": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1636,7 +2140,14 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "隐藏你的角色以支持其他爪牙的角色伪装也是有必要的。当一个女巫的能力被触发时，镇民会十分明确本场存在的爪牙中有女巫（玩家提名，然后他立即死亡这是专属女巫的能力）。如果你的恶魔和爪牙伪装说自己是镜像双子，那么你的能力一旦被发动将可能破坏这种伪装，并使他们的谎言被戳穿。记住，你可以诅咒一个死去的玩家-这将在必要时隐藏你的能力。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 4971,
+      "sections": {
+        "play": "提示与技巧",
+        "counter": "对抗女巫"
+      }
+    }
   },
   "Cerenovus": {
     "rules": [
@@ -1647,7 +2158,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1665,7 +2176,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "这是一个又高级又有趣的技巧：说书人会决定玩家在进行疯狂时是否达到了疯狂表演的程度。这给新手玩家提供了一些容忍度，但是相反，对于熟悉游戏=并了解疯狂机制是如何运作的经验丰富的老玩家来说，难度也会增加。针对于后者这给了你一些更好的机会去看到一些复杂且真诚的疯狂表演，因为这是对他们的期望——这是非常有趣的且非常有效的！"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 4198,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗洗脑师"
+      }
+    }
   },
   "Pithag": {
     "rules": [
@@ -1693,7 +2212,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1709,7 +2228,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果一个邪恶玩家声称自己是洗脑师的受害者，或者他们声称镜像双子在场，那么可能会与一个善良玩家声称他们被麻脸巫婆发生冲突。如果游戏中只有麻脸巫婆在场，那么声称受到洗脑师影响是没有意义的。注意你的邪恶玩家，如果你想让他们的说法被相信，不要在晚上改造他们。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6212,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗麻脸巫婆"
+      }
+    }
   },
   "Eviltwin": {
     "rules": [
@@ -1725,7 +2252,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1741,7 +2268,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "除了以上的情况，还有一种方式，如果游戏中没有镜像双子，邪恶玩家可以虚张声势称自己为善良的镜像双子，并声称某个特定的善良玩家就是邪恶镜像双子。当然，这个玩家可能会无视你，也不会去解释他们是否为善良的镜像双子，所以要小心。然而，如果你伪装的很好，你可能会让那个玩家被处决，并让他们在剩下的比赛中看起来依然邪恶（也让你看起来依然善良）。在《梦殒春宵》中，要虚张声势地说游戏中有邪恶的镜像双子，可能需要真正的爪牙不要以明显的方式使用他们的能力。例如，如果游戏中只有一个爪牙，而你声称这个爪牙是一个邪恶的双胞胎，但一个玩家死于洗脑师的疯狂，那么每个人都会知道你在撒谎。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6145,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗镜像双子"
+      }
+    }
   },
   "Fanggu": {
     "rules": [
@@ -1752,7 +2287,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1765,7 +2300,15 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果你成为了新的方古，不要惊慌！你的首要任务是找到谁是你的邪恶阵营的队友——从前一晚死亡的方古开始，通过他再去找到爪牙。在那之后，杀戮就是你要做的事情。避免被善良阵营发现你是新的恶魔，然后为你的新的团队赢得胜利！"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6554,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗方古"
+      }
+    }
   },
   "Vigormortis": {
     "rules": [
@@ -1776,7 +2319,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1789,11 +2332,19 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "因为你的存在会使场上减少一个外来者，你知道这一点，所以把自己伪装成一个外来者是一个非常容易和有效的。更好的方式是告诉你的爪牙让他去伪装成外来者。死在夜里的爪牙通常会被认为是值得信赖的玩家，所以如果他们声称自己是呆瓜或者是心上人，那么他们会提供给善良阵营更多的错误信息，但是。假装自己是个贤者也是被杀害的爪牙可以伪装的绝佳选择。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6134,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗亡骨魔"
+      }
+    }
   },
   "Nodashii": {
     "rules": [],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1804,7 +2355,14 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "如果所有的邪恶阵营玩家都在传播假信息，那么有时候看起来像是涡流在游戏之中。提出场上实际存在的恶魔是涡流的依据会使场上其余好人玩家不信任自己的信息是正确的，而且那会使你起来像好人。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 5652,
+      "sections": {
+        "play": "提示与技巧",
+        "counter": "对抗诺-达鲺"
+      }
+    }
   },
   "Vortox": {
     "rules": [
@@ -1815,7 +2373,7 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
         ]
       }
     ],
-    "tips": [
+    "playTips": [
       {
         "kind": "list",
         "items": [
@@ -1827,6 +2385,14 @@ export const ROLE_WIKI_DETAILS: Record<string, RoleWikiDetail> = {
           "告诉你的爪牙你是哪个恶魔——他们也可能会收集角色的信息，知道你的能力在场上发挥作用是很重要的，因为他们可能会调整他们的伪装信息来使自己值得相信。"
         ]
       }
-    ]
+    ],
+    "source": {
+      "revisionId": 6198,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗涡流"
+      }
+    }
   }
 };
