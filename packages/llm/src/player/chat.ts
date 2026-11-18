@@ -1,5 +1,6 @@
 import type { PlayerContext, PlayerSpeechIntent, PlayerSpeechOpportunity } from './types.js';
 import { keys, member, object, text, unique } from './validation.js';
+import { claimedRoleNames } from './speech-text.js';
 
 export function prepareSpeech(context: Pick<PlayerContext, 'players' | 'playerId'>, opportunity: PlayerSpeechOpportunity) {
   const base = { id: text(opportunity.id, 200), reason: text(opportunity.reason) };
@@ -33,9 +34,8 @@ export function parseSpeech(answer: unknown, opportunity: PlayerSpeechOpportunit
   const batch = { body, ...(followUps === undefined ? {} : { followUps }) };
   // A catalogue name alone cannot support a new affirmative first-person role claim.
   for (const bubble of [body, ...(followUps ?? [])]) {
-    const ownWords = bubble.replace(/“[^”]*”|「[^」]*」|"[^"]*"/gu, '');
-    for (const match of ownWords.matchAll(/(?:^|[。！!，,；;]\s*)我(?:其实|真的|现在|本来|就|才)?(?:是|跳(?:一个|个)?)([^，,。！？!?；;\s]+?)(?:啊|呀|呢|啦|哦)?(?=$|[，,。！!；;])/gu)) {
-      const role = roles.find(role => role.name === match[1]);
+    for (const name of claimedRoleNames(bubble, roles)) {
+      const role = roles.find(role => role.name === name);
       if (role && role.id !== perceivedRole && (!role.ability || role.ruleStatus === 'missing')) throw new Error('自称角色需要本次提供的公开能力卡');
     }
   }

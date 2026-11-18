@@ -27,6 +27,27 @@ it('keeps an explicitly unnamed hearsay source unresolved without reclassifying 
   expect(claims.map(row => row.sourceIds)).toEqual([[], [claims[1]!.id]]);
 });
 
+it('uses the same attribution for 表示 and 刚才说, preserving independent observations in mixed statements', () => {
+  const input = { ...context(), chat: [message(1, 'p2', '4号是坏人。'), message(2, 'p3', '2号表示4号是坏人。'),
+    message(3, 'p3', '2号刚才说4号是坏人。'), message(4, 'p4', '我亲自验到4号是坏人，和2号说的一样。'),
+    message(5, 'p5', '我昨晚真的查到4号是坏人。我想引用投票规则。'),
+    message(6, 'p4', '我亲自验到4号是坏人。引用2号：“4号是坏人。”'),
+    message(7, 'p3', '2号说：“我亲自验到4号是坏人。”')] };
+  const rows = buildSeatViewpoint(input).evidence.filter(row => row.speakerId);
+  const id = (index: number) => rows[index]!.id;
+  expect(rows.map(row => row.sourceIds)).toEqual([[id(0)], [id(0)], [id(0)], [id(3)], [id(4)], [id(5), id(0)], []]);
+  expect(project(input).chat[5].sourceIds).toEqual([id(5), id(0)]);
+});
+
+it('pins the original accuser’s explicit retraction together with a nominee’s clarification comparing accounts', () => {
+  const input = { ...context(), chat: [message(1, 'p1', '我怀疑3号被查到是坏人。'),
+    message(2, 'p1', '我收回对3号的指控。'), message(3, 'p3', '我澄清一下，昨夜没有醒，和2号说的一样。'),
+    ...Array.from({ length: 100 }, (_, i) => message(i + 4, 'p4', '我怀疑5号没说清。' + '仍要讨论。'.repeat(30)))] };
+  const p = project(input);
+  for (const seq of [1, 2, 3]) expect(p.viewpoint.evidence).toContainEqual(expect.objectContaining({ id: `chat:["game-one","public",${seq}]` }));
+  expect(p.historyTruncated).toBe(true);
+});
+
 it('keeps task and defense cards while old all-script mentions stay optional under the budget', () => {
   const roles = Array.from({ length: 25 }, (_, i) => ({ id: `role-${i}`, name: `角【${i}】`, ability: '规则'.repeat(360) }));
   const discussion = roles.map((row, i) => message(i + 1, 'p1', `听说过${row.name}。`));
@@ -60,11 +81,17 @@ it('clips a recent chat body to the remaining JSON budget without dropping its s
 const custom = { id: 'custom', name: '自创身份', ability: '镇民。暂无公开能力说明。' };
 const catalogue = [...context().scriptRoles!, custom, { id: 'chef', name: '厨师', ability: '镇民。首夜得到数字。' },
   { id: 'saint', name: '圣徒', ability: '外来者。圣徒能力。' }];
-it.each(['我是圣徒啊。', '我其实是圣徒。', '我跳个圣徒。', '我是自创身份。'])('repairs an explicit new unsupported claim %s', async body => {
+it.each(['我是圣徒啊。', '我其实是圣徒。', '我跳个圣徒。', '我是自创身份。', '我是“圣徒”。', '我跳「圣徒」。', '听明白了吗？我其实是圣徒。'])('repairs an explicit new unsupported claim %s', async body => {
   const discussion = '3号说：“我其实是圣徒。”有人听到了吗？';
   const fake = model({ kind: 'public', body }, { kind: 'public', body: discussion });
   const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch });
   expect((await player.speak({ ...context(), scriptRoles: catalogue }, speech)).intent).toEqual({ kind: 'public', body: discussion });
+});
+
+it('uses the same affirmative forms for delivered own position and ignores a quoted claim actually made by a peer', () => {
+  const input = { ...context(), scriptRoles: catalogue, chat: [
+    message(1, 'p2', '听明白了吗？我其实是“圣徒”。'), message(2, 'p2', '3号刚才说：“我其实是厨师。”')] };
+  expect(buildSeatViewpoint(input).position).toContain('我其实是“圣徒”');
 });
 
 it('chooses a documented cover and lets the perceived custom role describe its missing public explanation', async () => {

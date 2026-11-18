@@ -1,4 +1,5 @@
 import type { EvidenceItem, PlayerChatMessage, PlayerContext, SeatViewpoint } from './types.js';
+import { claimedRoleNames, speakerText } from './speech-text.js';
 
 export function playerChatId(row: Pick<PlayerChatMessage, 'gameId' | 'senderId' | 'recipientId' | 'seq'>): string {
   const channel = row.recipientId === undefined ? 'public' : [row.senderId, row.recipientId].sort();
@@ -10,16 +11,25 @@ function quotationKey(body: string) {
   return body.trim().replace(/^[“「"]|[”」"]$/gu, '').replace(/[。！!，,\s]/gu, '')
     .replace(/^(?:他说|她说)/u, '').replace(/^昨晚我/u, '').replace(/(\d+)号/gu, '$1').replace(/(\d+)他是/gu, '$1是');
 }
-const attribution = /(?:(?:转述|复述|引用|听(?:到)?)\s*(\d+)\s*号(?:的原话|原话|说过|说)?|(\d+)\s*号(?:的原话|原话|说过|说|所说))\s*[：:，,]?\s*/u;
-const selfClaim = /(?:^|[，,。！!\s])我(?:是|跳|退水|收回|撤回)/u;
+const retraction = /(?:^|[，,。！？!?\s])我(?:退水|收回|撤回)/u;
 const commitment = /(?:^|[，,。！!\s])我(?:承诺|保证|会投|要投|不投|支持|反对)/u;
-function reportsOtherSpeech(body: string) {
-  const markers = /转述|复述|引用|听说|(?:听|据)[^，,。；;！？!?]{1,28}?(?:说|的消息)|告诉我|跟我说|\d+\s*号(?:刚才)?(?:说|的?原话|的说法)/gu;
-  for (const match of body.matchAll(markers)) {
-    if (!/(?:不是|并非|没有|并未|并不)(?:在)?$/u.test(body.slice(0, match.index))) return true;
+function reportedSource(body: string, words: string) {
+  // Match an attributed seat and its speech verb together, including ordinary unquoted reports.
+  const numbered = /(?:(?:转述|复述|引用|听(?:到)?|据)\s*(\d+)\s*号(?:刚才|之前)?(?:的?原话|说过|所说|说|表示)?|(\d+)\s*号(?:刚才|之前)?(?:的?原话|说过|所说|说|表示|的说法))/gu;
+  const denied = (at: number) => /(?:不是|并非|没有|并未|并不)(?:在)?$/u.test(words.slice(0, at));
+  for (const match of words.matchAll(numbered)) {
+    if (denied(match.index)) continue;
+    const tail = body.slice(match.index + match[0].length).replace(/^\s*[：:，,]?\s*/u, '');
+    const quoted = /^(?:“([^”]*)”|「([^」]*)」|"([^"]*)")/u.exec(tail);
+    const statement = quoted ? quoted.slice(1).find(part => part !== undefined)! : tail.split(/[。！？!?；;]/u)[0]!;
+    return { at: match.index, key: JSON.stringify([Number(match[1] ?? match[2]), quotationKey(statement)]) };
   }
-  return false;
+  const unnamed = /转述|复述|引用(?![^，,。；;！？!?]{0,6}规则)|听说|(?:听|据)[^，,。；;！？!?]{1,28}?(?:说|表示|的消息)|告诉我|跟我说/gu;
+  for (const match of words.matchAll(unnamed)) {
+    if (!denied(match.index)) return { at: match.index };
+  }
 }
+const firstPersonEvidence = /(?:^|[，,。！？!?；;]\s*)我(?:(?:亲自|亲眼|昨晚|昨夜|首夜|当晚|自己|真的|确实|也|实际))*(?:验到|验出|查到|查出|得知|得到|看到|澄清|辩护|退水|收回|撤回)[^，,。！？!?；;]*/gu;
 export const disputeStatement = /退水|撤回|收回|调查员|我是|我跳|我查|我验|我昨晚|我亲眼|我得到|我得知|我看到|怀疑|指控|坏人|有恶魔|邪恶|不是恶魔|转述|复述|原话|旁证/u;
 
 /** Build from seat-visible raw events, never from a passed-in derived viewpoint. */
@@ -53,16 +63,19 @@ export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
   }
   for (const [id, row] of visible) {
     const author = speakers.get(row.senderId);
-    const relay = reportsOtherSpeech(row.body);
-    let sources: readonly string[] = [id];
-    if (relay) {
-      const quoted = attribution.exec(row.body);
-      const cited = quoted && originals.get(JSON.stringify([Number(quoted[1] ?? quoted[2]), quotationKey(row.body.slice(quoted.index + quoted[0].length))]));
-      sources = cited?.size === 1 ? [...cited] : [];
-    } else if (author !== undefined) {
+    const words = speakerText(row.body);
+    const report = reportedSource(row.body, words);
+    // A first-person clause inside someone else's quotation is not the sender's own experience.
+    const ownClauses = report ? [...words.matchAll(firstPersonEvidence)].filter(match => match.index < report.at
+      || /[。！？!?；;”」"]/u.test(row.body.slice(report.at, match.index + 1))).map(match => match[0].replace(/^[，,。！？!?；;]\s*/u, '')) : [];
+    const hasOwnSource = !report || ownClauses.length > 0;
+    const sources = hasOwnSource ? [id] : [];
+    const cited = report?.key ? originals.get(report.key) : undefined;
+    if (cited?.size === 1) sources.push(...cited);
+    if (hasOwnSource && author !== undefined) {
       // A leading role declaration can precede an entire dated reading.
       const reported = row.body.replace(/^我是[^，,。；;]{1,16}[，,](?=昨晚我(?:主动)?(?:验|查|看到|得到|得知))/u, '');
-      for (const statement of new Set([row.body, reported])) {
+      for (const statement of new Set(report ? ownClauses : [row.body, reported])) {
         const body = quotationKey(statement);
         if (!body) continue;
         const key = JSON.stringify([author, body]);
@@ -73,9 +86,9 @@ export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
     const channel = row.recipientId === undefined ? '公聊' : `私聊给${speakers.get(row.recipientId) ?? row.recipientId}号`;
     const text = `${author === undefined ? row.senderId : `${author}号`}（${channel}）：${row.body}`;
     append(id, 'claim', text, row.senderId, sources);
-    if (row.senderId === input.playerId && !relay) {
-      if (selfClaim.test(row.body)) ownClaim = text;
-      if (commitment.test(row.body)) promise = text;
+    if (row.senderId === input.playerId && hasOwnSource) {
+      if (claimedRoleNames(row.body, input.scriptRoles ?? []).length || retraction.test(words)) ownClaim = text;
+      if (commitment.test(words)) promise = text;
     }
   }
   const position = [...new Set([ownClaim, promise, ballot].filter(Boolean))].join('\n');

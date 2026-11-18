@@ -86,10 +86,22 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
   const isNominee = (item: EvidenceItem) => task.kind === 'vote' && item.speakerId !== undefined
     && input.players.some(player => player.id === item.speakerId && player.seat === task.nominee);
   const dispute = claims.filter(row => row.sourceIds[0] === row.id);
-  const accused = task.kind === 'vote' ? dispute.filter(row => isNominee(row) || new RegExp(`(?:^|[^0-9])${task.nominee}号`, 'u').test(row.text)) : dispute;
+  const nomineeMention = task.kind === 'vote' ? new RegExp(`(?:^|[^0-9])${task.nominee}号`, 'u') : undefined;
+  const accused = nomineeMention ? dispute.filter(row => isNominee(row) || nomineeMention.test(row.text)) : dispute;
   const defense = [...memory.evidence].reverse().find(row => row.kind === 'claim' && row.sourceIds[0] === row.id
     && (task.kind !== 'vote' || isNominee(row)) && /退水|撤回|辩护|澄清|收回/u.test(row.text));
-  const pinned = [accused[0], defense, dispute[0], dispute.at(-1)].filter((item): item is EvidenceItem => item !== undefined);
+  const priorAccusations = new Map<string, EvidenceItem>();
+  let withdrawn: readonly EvidenceItem[] = [];
+  for (const item of accused) {
+    if (!nomineeMention?.test(item.text) || !item.speakerId || isNominee(item)) continue;
+    if (/收回|撤回|撤销/u.test(item.text)) {
+      const prior = priorAccusations.get(item.speakerId);
+      if (prior) withdrawn = [prior, item];
+    } else if (/指控|怀疑|坏人|邪恶|恶魔/u.test(item.text)) {
+      priorAccusations.set(item.speakerId, item);
+    }
+  }
+  const pinned = [accused[0], defense, ...withdrawn, dispute[0], dispute.at(-1)].filter((item): item is EvidenceItem => item !== undefined);
   const index = new Map(memory.evidence.map(row => [row.id, row]));
   const retained = new Set<string>();
   function retain(item: EvidenceItem) {
@@ -128,11 +140,9 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
   }
   for (let i = input.chat.length - 1; i >= 0; i--) {
     const row = input.chat[i]!, id = playerChatId(row), item = index.get(id)!;
-    const original = item.sourceIds[0];
-    if (original && original !== id && !retained.has(original)) {
-      retain(index.get(original)!);
-      if (!retained.has(original)) { truncated = true; continue; }
-    }
+    const cited = item.sourceIds.filter(source => source !== id);
+    for (const original of cited) if (!retained.has(original)) retain(index.get(original)!);
+    if (cited.some(original => !retained.has(original))) { truncated = true; continue; }
     if (!addText(result.chat, { ...row, sourceIds: item.sourceIds }, 600, 'body')) { truncated = true; break; }
     includeMentionedRoles(result.chat.at(-1)!.body);
   }
