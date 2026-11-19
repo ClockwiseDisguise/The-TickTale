@@ -41,7 +41,7 @@ it('locks every player in the public claim until the matching result arrives and
   const staticTab = screen.getByRole<HTMLButtonElement>('tab', { name: '剧本信息' });
   const actionTab = screen.getByRole<HTMLButtonElement>('tab', { name: '全局日志' });
   game.update({ ...state, paused: true, pendingDeclaration: first });
-  expect(dialog().textContent).toMatch(/玩家\s*阿青\s*声明他是/);
+  expect(dialog().textContent).toMatch(/玩家\s*2号 阿青\s*声明他是/);
   expect(dialog().querySelector('.game-seat img[src$="/Slayer.webp"]')).toBeTruthy();
   expect(dialog().textContent).not.toMatch(/真实角色|小恶魔|剩余次数/);
   expect(dialog().querySelector('img[src$="/Imp.webp"]')).toBeNull();

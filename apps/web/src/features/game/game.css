@@ -9,6 +9,9 @@
 .game-text--evil{color:var(--game-evil-text,#ffb0bd)}
 .game-text--seat,.game-text--quantity{color:var(--gold);font-weight:500;font-variant-numeric:tabular-nums}
 .game-text--warning{color:var(--warning)}
+.game-text--poisoned{color:var(--game-evil-text,#ffb0bd)}
+.game-text--drunk,.game-text--madness{color:var(--game-good-text,#a6d5ff)}
+.dawn-no-deaths{margin:1.5rem 0;padding:1rem 0;text-align:center;font-size:1.5rem;line-height:1.6;font-weight:500}
 .game-text--positive{color:var(--success)}
 .game-text--muted{color:var(--game-secondary-text,#b8c9d9)}
 .room-status{
@@ -855,10 +858,13 @@
   letter-spacing:0
 }
 .journal-phase:first-child{margin-top:0}
+.journal-phase-group + .journal-phase-group{margin-top:8px;border-top:1px solid var(--line);padding-top:4px}
+.journal-phase-group .game-timeline{padding-top:8px}
+.journal-phase-group .journal-row:last-child{padding-bottom:4px}
 .journal-row{
   display:flex;
   gap:12px;
-  padding:0 0 16px;
+  padding:0 0 12px;
   text-align:left
 }
 .journal-row-content{flex:1;min-width:0}
@@ -868,17 +874,6 @@
 .journal-row--selected .journal-row-content{background:var(--surface-raised)}
 .journal-row--selected .timeline-dot{background:var(--gold)}
 .game-timeline .journal-summary{margin:0;color:var(--text);line-height:1.75}
-.journal-information-cards>summary{
-  width:fit-content;
-  min-height:32px;
-  padding:4px 0;
-  color:var(--muted);
-  cursor:pointer
-}
-.journal-information-cards>summary:focus-visible{
-  outline:2px solid var(--gold);
-  outline-offset:3px
-}
 .dawn-review .journal-view{text-align:left}
 .empty-log{
   font-size:0.875rem;

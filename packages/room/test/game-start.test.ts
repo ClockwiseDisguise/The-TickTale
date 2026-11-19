@@ -109,7 +109,7 @@ async function promptly<T>(operation: Promise<T>): Promise<T> {
 }
 
 describe('room preparation and game start', () => {
-  it('gives the model current night state while client snapshots retain the committed baseline', async () => {
+  it('gives both model and human storyteller the poison already applied during the current night', async () => {
     const registry = createTestRegistry();
     registry.register({ id: 'poisoner', team: 'minion', firstNightOrder: 1, hooks: {
       onFirstNight: async ctx => { await ctx.update(draft => { draft.effects.create({ target: 1, kind: 'poisoned' }); }); },
@@ -139,7 +139,7 @@ describe('room preparation and game start', () => {
       if (!observed) throw new Error('storyteller context missing');
       expect(observed.players.find(player => player.seat === 1)?.poisoned).toBe(true);
       const client = await manager.getGameSnapshot(roomId, host.accountId);
-      expect(client.view?.kind === 'storyteller' && client.view.players[0]!.status.poisoned).toBe(false);
+      expect(client.view?.kind === 'storyteller' && client.view.players[0]!.status.poisoned).toBe(true);
     } finally {
       release();
       await night.completed;

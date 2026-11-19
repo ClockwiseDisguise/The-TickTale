@@ -12,6 +12,7 @@ import { SeatPortrait } from './SeatPortrait';
 import { SeatLabels } from './SeatLabels';
 import { seatListActive, type SeatView } from './seatView';
 import { visibleSeatRole } from './visibleSeatRole';
+import { playerName } from '../text/playerName';
 
 export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now, avatars = snapshot.viewer !== 'storyteller', seatView = null, review }: {
   snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onDrunkRole?(seat: Seat): void; now: number; avatars?: boolean; seatView?: SeatView | null;
@@ -40,6 +41,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
   const nomination = snapshot.phase === 'day' && ['debate', 'vote'].includes(snapshot.dayStage) ? snapshot.nomination : undefined;
   const ballots = nomination?.votes ?? (snapshot.phase === 'day' && snapshot.dayStage !== 'chat' ? snapshot.voteResults.at(-1)?.ballots : undefined);
   const votingId = snapshot.dayStage === 'vote' ? nomination?.order[nomination.cursor] : undefined;
+  const name = (id: string) => { const seat = snapshot.seats.find(seat => seat.id === id); return seat ? playerName(seat.number, seat.name) : '玩家'; };
   const center = layout.positions.reduce((point, seat) => ({ x: point.x + seat.x / layout.positions.length, y: point.y + seat.y / layout.positions.length }), { x: 0, y: 0 });
   return <div className={`table-view table-view--${snapshot.phase}${mobileList ? ' table-view--mobile-list' : ''}`}>
     <div className="table-status">
@@ -48,7 +50,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
       </div>
       {snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} />}
     </div>
-    {mobileList && nomination && <p className="seat-list-nomination">{snapshot.seats.find(seat => seat.id === nomination.actorId)?.number} 号提名 {snapshot.seats.find(seat => seat.id === nomination.targetId)?.number} 号{votingId ? ` · 当前轮到 ${snapshot.seats.find(seat => seat.id === votingId)?.number} 号投票` : ''}</p>}
+    {mobileList && nomination && <p className="seat-list-nomination">{name(nomination.actorId)}提名 {name(nomination.targetId)}{votingId ? ` · 当前轮到 ${name(votingId)}投票` : ''}</p>}
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位圆环">
     <div className="seat-ring" style={ringStyle}>
       <NominationDisplay snapshot={snapshot} layout={layout} />

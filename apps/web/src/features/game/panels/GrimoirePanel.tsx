@@ -5,6 +5,7 @@ import { isStoryteller, remoteWriteBlocked } from '../model';
 import type { SendCommand } from './types';
 import type { BeginSelection } from '../selection/types';
 import { RoleSelection } from '../selection/SelectionChoices';
+import { playerName } from '../text/playerName';
 
 export function GrimoireControls({ snapshot, send, now }: { snapshot: RoomSnapshot; send: SendCommand; now: number }) {
   const display = snapshot.grimoire;
@@ -12,7 +13,7 @@ export function GrimoireControls({ snapshot, send, now }: { snapshot: RoomSnapsh
   const host = isStoryteller(snapshot), blocked = remoteWriteBlocked(snapshot);
   const command = (type: 'grimoireOpen' | 'grimoireClose' | 'grimoireFinish' | 'grimoireWait') => send({ type, id: display.id });
   return <section className="game-section game-stack" aria-label="魔典展示">
-    <h3>{host ? `${display.actorSeat} 号 · 魔典展示` : '查看魔典'}</h3>
+    <h3>{host ? `${playerName(display.actorSeat, snapshot.seats.find(seat => seat.number === display.actorSeat)?.name)} · 魔典展示` : '查看魔典'}</h3>
     <p role="status">{display.state === 'awaiting' ? '等待说书人确认' : host ? '等待玩家查看完毕' : '说书人已准备好魔典'}</p>
     {!host && <button className="button button--primary" disabled={blocked || display.state === 'awaiting'} onClick={() => command(display.state === 'viewing' ? 'grimoireClose' : 'grimoireOpen')}>{display.state === 'viewing' ? '收起' : '查看魔典'}</button>}
     {display.id && <button className="button button--secondary" disabled={blocked} onClick={() => command('grimoireFinish')}>{host ? '结束展示' : '查看完毕'}</button>}

@@ -1,13 +1,140 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ProfilePage } from '../../src/features/account/ProfilePage';
 import { PlayerProfileModal } from '../../src/features/account/PlayerProfileModal';
+import { GameHistory, GameStats } from '../../src/features/account/Records';
 import { profile } from '../fixtures/snapshots';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const entry = { gameId: 'game-1', role: 'washerwoman', alignment: 'good', won: true, endedAt: 1730000000000, favorited: false };
 const stats = { total: { games: 4, wins: 3 }, byAlignment: { good: { games: 4, wins: 3 }, evil: { games: 0, wins: 0 } }, byRole: [{ role: 'washerwoman', games: 4, wins: 3 }] };
+function deferredResponse() {
+  let resolve!: (response: Response) => void;
+  const promise = new Promise<Response>(done => { resolve = done; });
+  return { promise, resolve };
+}
+const recordViews = [
+  { label: 'history', Component: GameHistory, refresh: '刷新记录', loading: '正在读取对局…', body: { recent: [entry], favorites: [] }, content: '.record-list' },
+  { label: 'stats', Component: GameStats, refresh: '刷新统计', loading: '正在读取统计…', body: stats, content: '.records-totals' },
+] as const;
+
+it.each(recordViews)('keeps the same $label content mounted during a refresh', async ({ Component, refresh, loading, body, content }) => {
+  const pending = deferredResponse();
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(body)).mockReturnValueOnce(pending.promise));
+  const view = render(<Component accountId="me" own />);
+  await screen.findByText('洗衣妇');
+  const existing = view.container.querySelector(content);
+  const button = screen.getByRole('button', { name: refresh });
+  fireEvent.click(button);
+  expect(view.container.querySelector(content)).toBe(existing);
+  expect(existing?.isConnected).toBe(true);
+  expect(screen.queryByText(loading)).toBeNull();
+  expect(view.container.querySelector('[aria-busy="true"]')).not.toBeNull();
+  expect((button as HTMLButtonElement).disabled).toBe(true);
+  const favorite = screen.queryByRole('button', { name: '收藏对局 game-1' });
+  if (favorite) expect((favorite as HTMLButtonElement).disabled).toBe(true);
+  await act(async () => { pending.resolve(Response.json(body)); });
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  expect(view.container.querySelector(content)).toBe(existing);
+});
+
+it.each(recordViews)('shows initial $label loading feedback until its first response', async ({ Component, loading, body }) => {
+  const pending = deferredResponse();
+  vi.stubGlobal('fetch', vi.fn(() => pending.promise));
+  render(<Component accountId="me" />);
+  expect(screen.getByRole('status').textContent).toContain(loading);
+  expect(screen.queryByText('还没有对局记录')).toBeNull();
+  expect(screen.queryByText('还没有胜率统计')).toBeNull();
+  await act(async () => { pending.resolve(Response.json(body)); });
+  await screen.findByText('洗衣妇');
+});
+
+it('keeps history mounted and blocks stale favorite actions until the favorite refresh completes', async () => {
+  const pending = deferredResponse();
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ recent: [entry], favorites: [] }))
+    .mockResolvedValueOnce(Response.json({ ok: true })).mockReturnValueOnce(pending.promise));
+  const view = render(<GameHistory accountId="me" own />);
+  const favorite = await screen.findByRole('button', { name: '收藏对局 game-1' });
+  const existing = view.container.querySelector('.record-list');
+  fireEvent.click(favorite);
+  await screen.findByText('已收藏对局');
+  expect(view.container.querySelector('.record-list')).toBe(existing);
+  expect(screen.queryByText('正在读取对局…')).toBeNull();
+  expect((favorite as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: '刷新记录' }) as HTMLButtonElement).disabled).toBe(true);
+  await act(async () => { pending.resolve(Response.json({ recent: [{ ...entry, favorited: true }], favorites: [{ ...entry, favorited: true }] })); });
+  await screen.findByRole('button', { name: '取消收藏对局 game-1' });
+  expect(view.container.querySelector('.record-list')).toBe(existing);
+});
+
+it('blocks stale favorite actions after a failed favorite refresh until a successful retry', async () => {
+  const pending = deferredResponse();
+  const retry = deferredResponse();
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ recent: [entry], favorites: [] }))
+    .mockResolvedValueOnce(Response.json({ ok: true })).mockReturnValueOnce(pending.promise).mockReturnValueOnce(retry.promise);
+  vi.stubGlobal('fetch', fetcher);
+  render(<GameHistory accountId="me" own />);
+  const favorite = await screen.findByRole('button', { name: '收藏对局 game-1' });
+  fireEvent.click(favorite);
+  await screen.findByText('已收藏对局');
+  await act(async () => { pending.resolve(Response.json({ error: { message: '服务暂不可用' } }, { status: 503 })); });
+  await screen.findByRole('alert');
+  expect((favorite as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(favorite);
+  expect(fetcher.mock.calls.filter(([path]) => String(path).endsWith('/favorite'))).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
+  expect((favorite as HTMLButtonElement).disabled).toBe(true);
+  await act(async () => { retry.resolve(Response.json({ recent: [{ ...entry, favorited: true }], favorites: [{ ...entry, favorited: true }] })); });
+  const updated = await screen.findByRole('button', { name: '取消收藏对局 game-1' });
+  expect((updated as HTMLButtonElement).disabled).toBe(false);
+});
+
+it.each(recordViews)('retains loaded $label on a temporary refresh failure and allows retry', async ({ Component, refresh, body, content }) => {
+  const pending = deferredResponse();
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(body)).mockReturnValueOnce(pending.promise)
+    .mockResolvedValueOnce(Response.json(body)));
+  const view = render(<Component accountId="other" />);
+  await screen.findByText('洗衣妇');
+  const existing = view.container.querySelector(content);
+  fireEvent.click(screen.getByRole('button', { name: refresh }));
+  await act(async () => { pending.resolve(Response.json({ error: { message: '服务暂不可用' } }, { status: 503 })); });
+  await screen.findByRole('alert');
+  expect(view.container.querySelector(content)).toBe(existing);
+  fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  expect(view.container.querySelector(content)).toBe(existing);
+});
+
+it.each(recordViews.flatMap(view => [403, 404].map(status => ({ ...view, status }))))('clears loaded $label after a $status refresh response', async ({ Component, refresh, body, content, status }) => {
+  const pending = deferredResponse();
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(body)).mockReturnValueOnce(pending.promise));
+  const view = render(<Component accountId="other" />);
+  await screen.findByText('洗衣妇');
+  fireEvent.click(screen.getByRole('button', { name: refresh }));
+  await act(async () => { pending.resolve(Response.json({ error: { message: '记录不可访问' } }, { status })); });
+  await screen.findByRole('alert');
+  expect(view.container.querySelector(content)).toBeNull();
+  expect(screen.queryByText('洗衣妇')).toBeNull();
+});
+
+it.each(recordViews)('hides the previous account’s $label immediately and ignores its late response', async ({ Component, refresh, body, loading, content }) => {
+  const oldRefresh = deferredResponse();
+  const nextAccount = deferredResponse();
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(body)).mockReturnValueOnce(oldRefresh.promise)
+    .mockReturnValueOnce(nextAccount.promise));
+  const view = render(<Component accountId="first" />);
+  await screen.findByText('洗衣妇');
+  fireEvent.click(screen.getByRole('button', { name: refresh }));
+  view.rerender(<Component accountId="second" />);
+  expect(view.container.querySelector(content)).toBeNull();
+  expect(screen.getByRole('status').textContent).toContain(loading);
+  const nextBody = 'recent' in body ? { recent: [], favorites: [] } : { total: { games: 0, wins: 0 }, byAlignment: { good: { games: 0, wins: 0 }, evil: { games: 0, wins: 0 } }, byRole: [] };
+  await act(async () => { nextAccount.resolve(Response.json(nextBody)); });
+  await screen.findByText('recent' in body ? '还没有对局记录' : '还没有胜率统计');
+  await act(async () => { oldRefresh.resolve(Response.json(body)); });
+  expect(screen.queryByText('洗衣妇')).toBeNull();
+});
 function ownPage() {
   return render(<ProfilePage profile={profile} transport={{ updateProfile: vi.fn() }} onUpdate={() => {}} onHome={() => {}} activeRoom={null} onResume={() => {}} notify={() => {}} />);
 }

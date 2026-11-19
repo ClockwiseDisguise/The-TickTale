@@ -7,15 +7,17 @@ export const WIKI_TITLE_ALIASES: Record<string, string> = { Eviltwin: '镜像双
 
 export const wikiTitle = (role: Pick<Role, 'id' | 'name'>) => WIKI_TITLE_ALIASES[role.id] ?? role.name;
 
-export const wikiUrl = (role: Pick<Role, 'id' | 'name'>) => `${WIKI_ORIGIN}/index.php?title=${encodeURIComponent(wikiTitle(role))}`;
+export const wikiSourceUrl = (role: Pick<Role, 'id' | 'name'>) => `${WIKI_ORIGIN}/index.php?title=${encodeURIComponent(wikiTitle(role))}`;
 
 export type WikiTab = 'roles' | 'rules' | 'details';
 export type WikiRoleSection = 'rules' | 'play' | 'bluff' | 'counter';
 const roleSections: readonly string[] = ['rules', 'play', 'bluff', 'counter'];
 
-export const wikiSectionUrl = (role: Pick<Role, 'id' | 'name'>, anchor: string) => `${wikiUrl(role)}#${encodeURIComponent(anchor)}`;
+export const wikiSectionUrl = (role: Pick<Role, 'id' | 'name'>, anchor: string) => `${wikiSourceUrl(role)}#${encodeURIComponent(anchor)}`;
 
 export const wikiRoleHash = (roleId: string, section?: WikiRoleSection) => `#wiki/${encodeURIComponent(roleId)}${section ? `?section=${section}` : ''}`;
+
+export const wikiUrl = (role: Pick<Role, 'id' | 'name'>) => wikiRoleHash(role.id);
 
 export const wikiTabHash = (tab: WikiTab) => tab === 'roles' ? '#wiki' : `#wiki/${tab}`;
 

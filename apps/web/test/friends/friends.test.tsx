@@ -33,6 +33,110 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const open = (onEnterRoom = vi.fn()) => render(<FriendsPage profile={profile} activeRoom={null} onHome={() => {}} onResume={() => {}} onEnterRoom={onEnterRoom} />);
+function deferredResponse() {
+  let resolve!: (response: Response) => void;
+  const promise = new Promise<Response>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+it.each(['manual', 'focus'] as const)('keeps the friend list mounted without inserting a loading row during a %s refresh', async trigger => {
+  friends = [{ profile: other, friendsSince: 2 }];
+  const view = open();
+  await screen.findByText('@nightowl');
+  const list = view.container.querySelector('.friend-list');
+  const panel = screen.getByRole('tabpanel');
+  const childCount = panel.childElementCount;
+  const pending = deferredResponse();
+  routes = path => path === '/api/friends' ? pending.promise : undefined;
+  if (trigger === 'manual') fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+  else fireEvent(window, new Event('focus'));
+  expect(panel.getAttribute('aria-busy')).toBe('true');
+  expect(view.container.querySelector('.friend-list')).toBe(list);
+  expect(panel.childElementCount).toBe(childCount);
+  expect(screen.queryByText('正在更新好友信息…')).toBeNull();
+  expect((screen.getByRole('button', { name: '刷新' }) as HTMLButtonElement).disabled).toBe(true);
+  await act(async () => { pending.resolve(response({ friends, total: friends.length, limit: 100 })); });
+  await waitFor(() => expect(panel.getAttribute('aria-busy')).toBe('false'));
+  expect(view.container.querySelector('.friend-list')).toBe(list);
+});
+
+it('shows initial friend loading feedback without a false empty list', async () => {
+  const pending = deferredResponse();
+  routes = path => path === '/api/friends' ? pending.promise : undefined;
+  open();
+  expect(screen.getByRole('status').textContent).toContain('正在更新好友信息…');
+  expect(screen.queryByText('还没有好友')).toBeNull();
+  await act(async () => { pending.resolve(response({ friends: [], total: 0, limit: 100 })); });
+  await screen.findByText('还没有好友');
+});
+
+it('retains the same search results without a loading row when repeating the same query', async () => {
+  routes = path => path.startsWith('/api/friends/search') ? response({ results: [{ profile: other, relation: 'none' }] }) : undefined;
+  const view = open(); await screen.findByText('还没有好友');
+  fireEvent.click(screen.getByRole('tab', { name: '添加好友' }));
+  fireEvent.change(screen.getByLabelText('用户名或昵称'), { target: { value: ' night ' } });
+  fireEvent.click(screen.getByRole('button', { name: '搜索玩家' }));
+  const add = await screen.findByRole('button', { name: '添加夜行客为好友' });
+  const list = view.container.querySelector('.friend-list');
+  const panel = screen.getByRole('tabpanel');
+  const childCount = panel.childElementCount;
+  const pending = deferredResponse();
+  routes = path => path.startsWith('/api/friends/search') ? pending.promise : undefined;
+  const search = screen.getByRole('button', { name: '搜索玩家' });
+  fireEvent.click(search);
+  expect(view.container.querySelector('.friend-list')).toBe(list);
+  expect(panel.childElementCount).toBe(childCount);
+  expect(screen.queryByText('正在寻找玩家…')).toBeNull();
+  expect((search as HTMLButtonElement).disabled).toBe(true);
+  expect((add as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(add);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await act(async () => { pending.resolve(response({ results: [{ profile: other, relation: 'none' }] })); });
+  await waitFor(() => expect((search as HTMLButtonElement).disabled).toBe(false));
+  expect(view.container.querySelector('.friend-list')).toBe(list);
+  expect((add as HTMLButtonElement).disabled).toBe(false);
+});
+
+it('clears repeated search results when the query changes and ignores the older response', async () => {
+  routes = path => path.startsWith('/api/friends/search') ? response({ results: [{ profile: other, relation: 'none' }] }) : undefined;
+  open(); await screen.findByText('还没有好友');
+  fireEvent.click(screen.getByRole('tab', { name: '添加好友' }));
+  fireEvent.change(screen.getByLabelText('用户名或昵称'), { target: { value: 'night' } });
+  fireEvent.click(screen.getByRole('button', { name: '搜索玩家' }));
+  await screen.findByText('@nightowl');
+  const pending = deferredResponse();
+  routes = path => path.startsWith('/api/friends/search') ? pending.promise : undefined;
+  fireEvent.click(screen.getByRole('button', { name: '搜索玩家' }));
+  fireEvent.change(screen.getByLabelText('用户名或昵称'), { target: { value: 'moon' } });
+  expect(screen.queryByText('@nightowl')).toBeNull();
+  await act(async () => { pending.resolve(response({ results: [{ profile: other, relation: 'none' }] })); });
+  expect(screen.queryByText('@nightowl')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '搜索玩家' }));
+  expect(screen.getByText('正在寻找玩家…')).toBeTruthy();
+});
+
+it('does not restore a revoked relation from a pending repeated search', async () => {
+  incoming = [request];
+  routes = path => path.startsWith('/api/friends/search') ? response({ results: [{ profile: other, relation: 'incoming' }] }) : undefined;
+  open(); await screen.findByText('还没有好友');
+  fireEvent.click(screen.getByRole('tab', { name: '添加好友' }));
+  fireEvent.change(screen.getByLabelText('用户名或昵称'), { target: { value: 'night' } });
+  fireEvent.click(screen.getByRole('button', { name: '搜索玩家' }));
+  await screen.findByRole('button', { name: '处理申请' });
+  const pending = deferredResponse();
+  routes = path => {
+    if (path.startsWith('/api/friends/search')) return pending.promise;
+    if (path.endsWith('/req1/decline')) { incoming = []; return response({ ok: true }); }
+  };
+  fireEvent.click(screen.getByRole('button', { name: '搜索玩家' }));
+  fireEvent.click(screen.getByRole('tab', { name: /好友申请/ }));
+  fireEvent.click(screen.getByRole('button', { name: '拒绝夜行客的申请' }));
+  await screen.findByText('没有待处理的申请');
+  await act(async () => { pending.resolve(response({ results: [{ profile: other, relation: 'incoming' }] })); });
+  fireEvent.click(screen.getByRole('tab', { name: '添加好友' }));
+  expect(screen.getByRole('button', { name: '添加夜行客为好友' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '处理申请' })).toBeNull();
+});
 
 it('searches the server, sends a trimmed request and prevents duplicate submission', async () => {
   routes = (path, init) => {

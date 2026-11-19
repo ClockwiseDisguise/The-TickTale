@@ -27,7 +27,7 @@ it('offers manual takeover when automatic storytelling stalls and never advances
 it('uses the public target nickname in the announced death result', () => {
   render(<PublicDeclarationDialog snapshot={playerSnapshot()} declaration={declaration}
     result={{...declaration,text:'座位 3 死亡'}} send={()=>true} begin={()=>{}} now={0} onContinue={()=>{}}/>);
-  expect(screen.getByRole('status').textContent).toBe('玩家3死亡。');
+  expect(screen.getByRole('status').textContent).toBe('3号 玩家3死亡。');
   expect(screen.getByRole('button',{name:'继续'})).toBeTruthy();
 });
 

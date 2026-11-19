@@ -41,7 +41,7 @@ it.each([
   expect(request).toMatchObject({ kind, count: emptyCount, eligible: kind === 'players' ? ['s2', 's3'] : ['Librarian', 'Imp'] });
   act(() => request!.complete(picks));
   expect(trigger.querySelectorAll('.game-seat--empty')).toHaveLength(0);
-  expect(screen.getByRole('button', { name: label, description: kind === 'players' ? /2号 · 玩家2/ : /图书管理员.*小恶魔/ })).toBe(trigger);
+  expect(screen.getByRole('button', { name: label, description: kind === 'players' ? /2号 玩家2/ : /图书管理员.*小恶魔/ })).toBe(trigger);
   expect(send).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, ...(kind === 'players' ? { ids: picks } : { roleIds: picks }) });
@@ -58,7 +58,7 @@ it('replaces a revoked confirmed draft with the new sole candidate and waits for
   const props = { snapshot: playerSnapshot(), host: false, begin: vi.fn(), send, now: 0 };
   const view = render(<ActionCard {...props} action={action} />);
   view.rerender(<ActionCard {...props} action={{ ...action, eligiblePlayers: ['s2'] }} />);
-  expect(screen.getByRole('button', { name: '选择一名玩家' }).textContent).toContain('2号 · 玩家2');
+  expect(screen.getByRole('button', { name: '选择一名玩家' }).textContent).toContain('2号 玩家2');
   expect(send).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: '提交选择' }));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, ids: ['s2'], roleIds: [] }, '选择已提交');

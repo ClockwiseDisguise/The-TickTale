@@ -42,7 +42,7 @@ it('shows only announced dead players as circular portraits without revealing ro
   open(snapshot); settleSky();
   const dialog = screen.getByRole('dialog', { name: '天亮了' });
   expect(within(dialog).getByText('昨夜死亡的玩家是')).toBeTruthy();
-  expect(within(dialog).getByText('2号 · 玩家2')).toBeTruthy();
+  expect(within(dialog).getByText('2号 玩家2')).toBeTruthy();
   expect(dialog.querySelectorAll('.information-token')).toHaveLength(1);
   expect(dialog.querySelector('.role-icon')).toBeNull();
   expect(dialog.textContent).not.toContain('小恶魔');

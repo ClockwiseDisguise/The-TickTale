@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { LoaderCircle, Plus } from 'lucide-react';
+import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
 import { MAX_AI_BASE_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH } from '@ticktale/protocol';
 import type { AdminAiPresetDto } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
@@ -62,6 +62,7 @@ function actionErrorMessage(error: unknown) {
 export function AiPresets() {
   const formId = useId();
   const [presets, setPresets] = useState<AdminAiPresetDto[] | null>(null);
+  const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -75,16 +76,39 @@ export function AiPresets() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
+  const loadSequence = useRef(0);
+  const permissionEpoch = useRef(0);
+
+  function clearForbiddenData(error: unknown) {
+    if (!(error instanceof HttpFailure) || error.status !== 403) return false;
+    loadSequence.current++;
+    permissionEpoch.current++;
+    setPresets(null);
+    setEditor(null);
+    setPending(null);
+    setNotice('');
+    setSaveError('');
+    setActionError('');
+    setLoadError(loadErrorMessage(error));
+    setLoading(false);
+    return true;
+  }
 
   useEffect(() => {
     let active = true;
-    setPresets(null);
+    const sequence = ++loadSequence.current;
+    setLoading(true);
     setLoadError('');
     setActionError('');
     void listAiPresets().then(data => {
-      if (active) setPresets(data.presets);
+      if (!active || sequence !== loadSequence.current) return;
+      setPresets(data.presets);
+      setLoading(false);
     }, error => {
-      if (active) setLoadError(loadErrorMessage(error));
+      if (!active || sequence !== loadSequence.current) return;
+      if (clearForbiddenData(error)) return;
+      setLoadError(loadErrorMessage(error));
+      setLoading(false);
     });
     return () => { active = false; };
   }, [revision]);
@@ -108,6 +132,7 @@ export function AiPresets() {
 
   async function runAction() {
     if (!pending || writing.current) return;
+    const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
     setActionError('');
@@ -115,15 +140,18 @@ export function AiPresets() {
     try {
       if (pending.kind === 'delete') {
         await deleteAiPreset(pending.preset.id);
+        if (epoch !== permissionEpoch.current) return;
         setNotice(`AI 预设「${pending.preset.name}」已删除，引用它的账号配置已失效。`);
       } else {
         const { preset } = await disableAiPreset(pending.preset.id);
+        if (epoch !== permissionEpoch.current) return;
         setNotice(`AI 预设「${preset.name}」已禁用，地址未变更时重新启用后既有配置可恢复。`);
       }
       setPending(null);
       setRevision(value => value + 1);
     } catch (error) {
-      setActionError(actionErrorMessage(error));
+      if (epoch !== permissionEpoch.current) return;
+      if (!clearForbiddenData(error)) setActionError(actionErrorMessage(error));
     } finally {
       writing.current = false;
       setBusy(false);
@@ -132,16 +160,19 @@ export function AiPresets() {
 
   async function enablePreset(preset: AdminAiPresetDto) {
     if (writing.current) return;
+    const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
     setActionError('');
     setNotice('');
     try {
       const updated = await enableAiPreset(preset.id);
+      if (epoch !== permissionEpoch.current) return;
       setNotice(`AI 预设「${updated.preset.name}」已启用；地址未变更的账号配置已恢复，地址已变更的条目需重新填写密钥。`);
       setRevision(value => value + 1);
     } catch (error) {
-      setActionError(actionErrorMessage(error));
+      if (epoch !== permissionEpoch.current) return;
+      if (!clearForbiddenData(error)) setActionError(actionErrorMessage(error));
     } finally {
       writing.current = false;
       setBusy(false);
@@ -159,6 +190,7 @@ export function AiPresets() {
     if (nextNameError || nextBaseUrlError) return;
 
     const input = { name: name.trim(), baseUrl: baseUrl.trim() };
+    const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
     setNotice('');
@@ -166,11 +198,13 @@ export function AiPresets() {
       const { preset } = editor.kind === 'create'
         ? await createAiPreset(input)
         : await updateAiPreset(editor.preset.id, input);
+      if (epoch !== permissionEpoch.current) return;
       setEditor(null);
       setNotice(`AI 预设「${preset.name}」已${editor.kind === 'create' ? '创建' : '更新'}。`);
       setRevision(value => value + 1);
     } catch (error) {
-      setSaveError(saveErrorMessage(error));
+      if (epoch !== permissionEpoch.current) return;
+      if (!clearForbiddenData(error)) setSaveError(saveErrorMessage(error));
     } finally {
       writing.current = false;
       setBusy(false);
@@ -181,7 +215,7 @@ export function AiPresets() {
     <div className="invitation-toolbar">
       <div><h2>AI 服务预设</h2><p className="muted">配置模型服务的名称与 baseUrl，供账号设置 AI 模型时选择。</p></div>
       <div className="admin-row-actions">
-        <button type="button" className="button button--ghost" disabled={busy || !presets && !loadError} onClick={() => setRevision(value => value + 1)}>刷新列表</button>
+        <button type="button" className="button button--ghost" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
         <button type="button" className="button button--primary" disabled={busy} onClick={() => openEditor({ kind: 'create' })}><Plus size={17} />新增预设</button>
       </div>
     </div>
@@ -191,14 +225,14 @@ export function AiPresets() {
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {presets && (presets.length === 0
       ? <EmptyState title="还没有 AI 预设" description="新增一个命名预设，供账号配置模型时使用。" />
-      : <ul className="admin-list" aria-label="AI 预设列表">{presets.map(preset => <li key={preset.id}>
+      : <ul className="admin-list" aria-label="AI 预设列表" aria-busy={loading}>{presets.map(preset => <li key={preset.id}>
         <div className="admin-row-main"><strong>{preset.name}<span className="admin-status">{presetStatus(preset)}</span></strong><span>{preset.baseUrl}</span><small>地址修订：v{preset.revision}</small></div>
         <div className="admin-row-actions">
-          <button type="button" className="button button--ghost" disabled={busy} onClick={() => openEditor({ kind: 'edit', preset })}>编辑配置</button>
+          <button type="button" className="button button--ghost" disabled={busy || loading || !!loadError} onClick={() => openEditor({ kind: 'edit', preset })}>编辑配置</button>
           {preset.disabledAt === null
-            ? <button type="button" className="button button--secondary" disabled={busy} onClick={() => openAction({ kind: 'disable', preset })}>禁用预设</button>
-            : <button type="button" className="button button--secondary" disabled={busy} onClick={() => void enablePreset(preset)}>启用预设</button>}
-          <button type="button" className="button button--danger" disabled={busy} onClick={() => openAction({ kind: 'delete', preset })}>删除预设</button>
+            ? <button type="button" className="button button--secondary" disabled={busy || loading || !!loadError} onClick={() => openAction({ kind: 'disable', preset })}>禁用预设</button>
+            : <button type="button" className="button button--secondary" disabled={busy || loading || !!loadError} onClick={() => void enablePreset(preset)}>启用预设</button>}
+          <button type="button" className="button button--danger" disabled={busy || loading || !!loadError} onClick={() => openAction({ kind: 'delete', preset })}>删除预设</button>
         </div>
       </li>)}</ul>)}
     {editor && <Modal

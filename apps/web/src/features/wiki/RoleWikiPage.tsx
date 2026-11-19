@@ -6,15 +6,20 @@ import type { Role } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { ROLE_WIKI_DETAILS } from './roleWikiDetails';
 import type { RoleWikiBlock } from './roleWikiDetails';
-import { wikiRoleHash, wikiSectionUrl, wikiUrl } from './wikiLinks';
+import { wikiRoleHash, wikiSectionUrl, wikiSourceUrl } from './wikiLinks';
 import type { WikiRoleSection } from './wikiLinks';
+import { WikiText } from './WikiText';
 
-function WikiBlocks({ blocks }: { blocks: RoleWikiBlock[] }) {
-  return <>{blocks.map((block, index) => {
-    if (block.kind === 'heading') return <h3 key={index}>{block.text}</h3>;
-    if (block.kind === 'list') return <ul key={index}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}</ul>;
-    return <p key={index}>{block.text}</p>;
-  })}</>;
+function WikiBlocks({ blocks, currentRoleId }: { blocks: RoleWikiBlock[]; currentRoleId: string }) {
+  return <>
+    {blocks.map((block, index) => {
+      if (block.kind === 'heading') return <h3 key={index}><WikiText text={block.text} currentRoleId={currentRoleId} /></h3>;
+      if (block.kind === 'list') return <ul key={index}>
+        {block.items.map((item, itemIndex) => <li key={itemIndex}><WikiText text={item} currentRoleId={currentRoleId} /></li>)}
+      </ul>;
+      return <p key={index}><WikiText text={block.text} currentRoleId={currentRoleId} /></p>;
+    })}
+  </>;
 }
 
 function focusSection(section: WikiRoleSection) {
@@ -51,7 +56,7 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
       <div className="wiki-role-hero__body">
         <p className="wiki-role-meta">{CATEGORY_NAMES[role.category]} · {scripts}</p>
         <h1>{role.name}</h1>
-        <p className="wiki-role-ability">{role.text}</p>
+        <p className="wiki-role-ability"><WikiText text={role.text} currentRoleId={role.id} /></p>
       </div>
     </header>
     <div className="wiki-role-layout">
@@ -68,13 +73,15 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
             {item.anchor && <a className="wiki-section-source" href={wikiSectionUrl(role, item.anchor)} target="_blank" rel="noopener noreferrer" aria-label={`查看${item.label}原文`}>原文<ExternalLink size={13} aria-hidden="true" /></a>}
           </div>
 
-          {item.official && item.anchor ? <OfficialWikiAdvice key={`${role.id}:${item.anchor}`} role={role} anchor={item.anchor} /> : item.blocks.length > 0 ? <WikiBlocks blocks={item.blocks} /> : <p className="muted">暂无单独整理的规则细节，请结合页首能力说明阅读。</p>}
+          {item.official && item.anchor ? <OfficialWikiAdvice key={`${role.id}:${item.anchor}`} role={role} anchor={item.anchor} /> : item.blocks.length > 0 ? <WikiBlocks blocks={item.blocks} currentRoleId={role.id} /> : <p className="muted">暂无单独整理的规则细节，请结合页首能力说明阅读。</p>}
         </section>)}
       </div>
     </div>
     <footer className="wiki-footer wiki-role-source">
       <p>规则细节与游玩建议沿用钟楼百科资料；伪装与对抗建议直接读取来源章节原文。能力文本以游戏内与官方资料为准。内容权利归原作者所有，本站与来源站点无隶属关系。</p>
-      <a className="button button--secondary" href={wikiUrl(role)} target="_blank" rel="noopener noreferrer">在社区 Wiki 查看<ExternalLink size={16} aria-hidden="true" /></a>
+      <a className="button button--secondary" href={wikiSourceUrl(role)} target="_blank" rel="noopener noreferrer">
+        查看社区 Wiki 原文<ExternalLink size={16} aria-hidden="true" />
+      </a>
     </footer>
   </main>;
 }

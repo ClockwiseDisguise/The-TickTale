@@ -1,3 +1,4 @@
+import { playerName } from '../text/playerName';
 import { Moon, Send } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
 import type { NightAction, RoomSnapshot } from '../model';
@@ -15,14 +16,14 @@ export function PairInformationAction({ action, snapshot, host, begin, send }: {
   const actor = snapshot.seats.find(seat => seat.id === action.actorId);
   const noneLabel = action.roleId === 'Librarian' ? '没有外来者在场' : action.roleId === 'Investigator' ? '没有爪牙在场' : '没有镇民在场';
   if (host && choice && submission.submitted) return <section className="action-card pair-information-action">
-    <h3>{role?.name}{actor && ` · ${actor.number}号 · ${actor.name}`}</h3>
+    <h3>{role?.name}{actor && ` · ${playerName(actor.number, actor.name)}`}</h3>
     {choice.noneSelected ? <InformationCard label="已提交信息" description={noneLabel} /> :
       <ChoiceResultCard playerIds={choice.players.filter((id): id is string => id !== null)} roleIds={choice.roleId ? [choice.roleId] : []} seats={snapshot.seats} label="已提交信息" />}
     <p role="status">信息已提交，等待处理。</p>
   </section>;
   return <section className="action-card pair-information-action">
     {action.draftNotice && <p role="status">{action.draftNotice}</p>}
-    {(host || snapshot.myRole?.roleId !== action.roleId) && <div className="section-heading"><h3>{role?.name}{host && ` · ${actor ? `${actor.number}号 · ` : ''}${actor?.name ?? '玩家'}`}</h3></div>}
+    {(host || snapshot.myRole?.roleId !== action.roleId) && <div className="section-heading"><h3>{role?.name}{host && ` · ${actor ? playerName(actor.number, actor.name) : '玩家'}`}</h3></div>}
     {host && action.stage === 'decision' ? <>
       <p className="ability-description">{role?.text}</p>
       {action.canAdjust && <p className="game-callout">该玩家醉酒或中毒，请按其认知角色选择本次告知的信息。</p>}

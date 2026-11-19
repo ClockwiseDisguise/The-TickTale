@@ -1,3 +1,4 @@
+import { playerName } from '../text/playerName';
 import { useActionDraft } from './useActionDraft';
 import { ChoiceResultCard } from './NightInformation';
 import { Check, Moon } from 'lucide-react';
@@ -14,7 +15,7 @@ export function DirectTargetAction({ action, snapshot, begin, send, host, now }:
   const role = roleById(action.roleId);
   const canChoose = action.stage === 'choose' && action.canAnswer !== false && (!host || action.canAnswer === true || action.status === 'delegated');
   return <section className="action-card direct-target-action">
-    {(host || snapshot.myRole?.roleId !== role?.id) && <div className="section-heading"><h3>{role?.name}{host ? ` · ${actor ? `${actor.number}号 · ` : ''}${actor?.name}` : ''}</h3></div>}
+    {(host || snapshot.myRole?.roleId !== role?.id) && <div className="section-heading"><h3>{role?.name}{host ? ` · ${actor ? playerName(actor.number, actor.name) : '玩家'}` : ''}</h3></div>}
     {(host || snapshot.myRole?.roleId !== role?.id) && <p className="ability-description">{role?.text}</p>}
     {action.trigger && <p className="muted">{action.trigger}</p>}
     {action.deadline && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label="本次行动剩余" />}

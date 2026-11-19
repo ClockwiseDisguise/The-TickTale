@@ -4,6 +4,54 @@ import { summarizeJournal } from '../../src/features/game/journal/journalSummary
 import { personalJournalEntries } from '../../src/features/game/journal/journalRendering';
 import { journalEntry } from '../fixtures/journal';
 
+it('collapses only initial identity receipts for the storyteller while retaining later identity changes and player receipts', () => {
+  const entries = [
+    journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'washerwoman', alignment: 'good' } }),
+    journalEntry(2, { type: 'information.received', recipientSeat: 2, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }),
+    journalEntry(3, { type: 'phase.changed', phase: 'night', stage: 'dusk' }),
+    journalEntry(4, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'monk', alignment: 'good' } }),
+  ];
+  const rows = summarizeJournal(entries, { storyteller: true });
+  expect(rows.map(row => row.text)).toEqual(['各玩家均已得知自己视角下的身份', '入夜了。', '1号收到的身份是僧侣，属于善良阵营。']);
+  expect(rows[0]!.entries).toHaveLength(2);
+  expect(summarizeJournal(entries.slice(0, 1), { selfSeat: 1 })[0]!.text).toContain('你的角色是洗衣妇');
+});
+
+it('retains evil recognition receipts without a redundant successful-action sentence', () => {
+  const action = { actorSeat: 5, actionId: 'recognition' };
+  const entries = [
+    journalEntry(1, { type: 'action.started', role: 'imp', abilityKey: 'recognition', mode: 'actual' }, action),
+    journalEntry(2, { type: 'information.received', recipientSeat: 4, channel: 'setup', actualMessage: { type: 'evilRecognition', demon: { seat: 5 }, minions: [{ seat: 4 }] } }, action),
+    journalEntry(3, { type: 'action.resolved', role: 'imp', abilityKey: 'recognition', outcome: 'effective' }, action),
+  ];
+  const rows = summarizeJournal(entries, { storyteller: true });
+  expect(rows.map(row => row.text).join('')).toContain('5号是恶魔');
+  expect(rows.map(row => row.text).join('')).not.toMatch(/邪恶互认已生效|开始邪恶互认/);
+  expect(rows.flatMap(row => row.entries)).toHaveLength(3);
+});
+
+it('still summarizes initial identities after a Drunk or Baron setup action', () => {
+  const entries = [
+    journalEntry(1, { type: 'game.started' }),
+    journalEntry(2, { type: 'action.started', role: 'drunk', abilityKey: 'setup', mode: 'actual' }, { actorSeat: 1, actionId: 'setup' }),
+    journalEntry(3, { type: 'action.resolved', role: 'drunk', abilityKey: 'setup', outcome: 'effective' }, { actorSeat: 1, actionId: 'setup' }),
+    journalEntry(4, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'washerwoman', alignment: 'good' } }),
+    journalEntry(5, { type: 'information.received', recipientSeat: 2, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }),
+  ];
+  const rows = summarizeJournal(entries, { storyteller: true });
+  expect(rows.at(-1)!.text).toBe('各玩家均已得知自己视角下的身份');
+  expect(rows.at(-1)!.entries).toHaveLength(2);
+  expect(rows.flatMap(row => row.entries)).toHaveLength(entries.length);
+  const firstNight = [...entries,
+    journalEntry(6, { type: 'identity.changed', seat: 1, before: 'drunk', after: 'imp' }),
+    journalEntry(7, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }),
+  ];
+  const later = summarizeJournal(firstNight, { storyteller: true });
+  expect(later.filter(row => row.text === '各玩家均已得知自己视角下的身份')).toHaveLength(1);
+  expect(later.at(-1)!.text).toContain('收到的身份是小恶魔');
+  expect(later.flatMap(row => row.entries)).toHaveLength(firstNight.length);
+});
+
 function divination(yes = false): JournalEntry[] {
   const action = { actorSeat: 5, actionId: 'divination' };
   return [

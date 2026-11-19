@@ -84,7 +84,9 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
     const normalized = query.normalize('NFC').trim();
     if (!normalized || normalized.length > 32 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(normalized)) { setSearchError('请输入 1–32 个可见字符的用户名或昵称。'); return; }
     const sequence = ++searchSequence.current;
-    setSearching(true); setSearchError(''); setResults(undefined); setSearchedQuery(normalized);
+    setSearching(true); setSearchError('');
+    if (normalized !== searchedQuery) setResults(undefined);
+    setSearchedQuery(normalized);
     try {
       const found = await friendsApi.search(normalized);
       if (alive.current && sequence === searchSequence.current) setResults(found.results.filter(result => result.profile.id !== profile.id));
@@ -128,7 +130,7 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
         {notice && <p className="friends-notice" role="status"><Check size={18} />{notice}</p>}
         {error && !confirm && <p className="inline-error" role="alert">{error}</p>}
         {loadError && <div className="friends-load-error" role="alert"><p>{loadError}</p><button className="button button--secondary" type="button" onClick={() => void refresh()} disabled={loading || busy}>重新加载</button></div>}
-        {loading && <p className="friends-loading" role="status"><LoaderCircle size={18} className="spin" />正在更新好友信息…</p>}
+        {loading && !data && <p className="friends-loading" role="status"><LoaderCircle size={18} className="spin" />正在更新好友信息…</p>}
         {data && <>
           {tab === 'friends' && <>
             <div className="friends-toolbar"><div><h2>我的好友</h2><p className="muted">{data.list.total} / {data.list.limit} 位好友</p></div><Field label="筛选好友"><input type="search" value={filter} placeholder="输入好友昵称或用户名" onChange={event => setFilter(event.target.value)} /></Field></div>
@@ -151,12 +153,12 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
             <h2>找到下一位同伴</h2><p className="muted">按用户名前缀或昵称搜索，最多显示 20 位玩家。</p>
             <form className="friends-search" onSubmit={event => { event.preventDefault(); void search(); }}><Field label="用户名或昵称"><input type="search" maxLength={32} value={query} placeholder="输入用户名或昵称" onChange={event => { searchSequence.current++; setSearching(false); setQuery(event.target.value); setResults(undefined); setSearchError(''); }} /></Field><button className="button button--primary" type="submit" disabled={disabled || searching || !query.trim()}>{searching ? <LoaderCircle size={17} className="spin" /> : <Search size={17} />}搜索玩家</button></form>
             {searchError && <p role="alert" className="inline-error">{searchError}</p>}
-            {searching && <p role="status">正在寻找玩家…</p>}
+            {searching && !results && <p role="status">正在寻找玩家…</p>}
             {results && <p className="friends-footnote" role="status">“{searchedQuery}” 的搜索结果 · {results.length} 位玩家</p>}
             {results?.length === 0 && <EmptyState title="没有找到这位玩家" description="检查拼写，或换一个昵称再试。" />}
             {!results && !searching && !searchError && <EmptyState icon={<Search size={32} />} title="从一个熟悉的名字开始" description="找到玩家后，可先查看主页，再发送申请。" />}
             {results && <ul className="friend-list">{results.map(result => <Person key={result.profile.id} profile={result.profile} onView={() => setViewed(result.profile)}>
-              {result.relation === 'none' ? <button className="button button--secondary" type="button" disabled={disabled || data.list.total >= data.list.limit || data.requests.outgoing.length >= data.requests.outgoingLimit} aria-label={`添加${result.profile.displayName}为好友`} onClick={() => ask('send', result.profile)}><UserPlus size={16} />添加好友</button> : result.relation === 'incoming' ? <button className="button button--secondary" type="button" onClick={() => changeTab('requests')}>处理申请</button> : <span className="friend-relation"><Check size={16} />{result.relation === 'friend' ? '已是好友' : '已申请'}</span>}
+              {result.relation === 'none' ? <button className="button button--secondary" type="button" disabled={disabled || searching || data.list.total >= data.list.limit || data.requests.outgoing.length >= data.requests.outgoingLimit} aria-label={`添加${result.profile.displayName}为好友`} onClick={() => ask('send', result.profile)}><UserPlus size={16} />添加好友</button> : result.relation === 'incoming' ? <button className="button button--secondary" type="button" onClick={() => changeTab('requests')}>处理申请</button> : <span className="friend-relation"><Check size={16} />{result.relation === 'friend' ? '已是好友' : '已申请'}</span>}
             </Person>)}</ul>}
             {data.list.total >= data.list.limit && <p className="inline-error">好友数量已达上限，请先整理好友列表。</p>}
             {data.requests.outgoing.length >= data.requests.outgoingLimit && <p className="inline-error">发出的申请已达上限，可在好友申请中撤回旧申请。</p>}

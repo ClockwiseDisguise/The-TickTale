@@ -1,17 +1,14 @@
 import { ExternalLink } from 'lucide-react';
 import type { RuleArticle, RuleBlock } from './ruleWikiContent';
 import { WIKI_ORIGIN } from './wikiLinks';
-
-function InlineText({ text }: { text: string }) {
-  return <>{text.split('**').map((part, index) => index % 2 === 1 ? <strong key={index}>{part}</strong> : part)}</>;
-}
+import { WikiText } from './WikiText';
 
 function RuleList({ block }: { block: Extract<RuleBlock, { kind: 'list' }> }) {
   const Tag = block.ordered ? 'ol' : 'ul';
   return <Tag className="wiki-article__list">
     {block.items.map((item, index) => <li key={index} style={item.depth > 0 ? { marginLeft: `${item.depth * 1.4}em` } : undefined}>
-      <InlineText text={item.text} />
-      {item.details?.map((detail, detailIndex) => <p key={detailIndex} className="wiki-article__detail"><InlineText text={detail} /></p>)}
+      <WikiText text={item.text} />
+      {item.details?.map((detail, detailIndex) => <p key={detailIndex} className="wiki-article__detail"><WikiText text={detail} /></p>)}
     </li>)}
   </Tag>;
 }
@@ -37,7 +34,7 @@ export function RuleWikiArticle({ article }: { article: RuleArticle }) {
             return <Tag key={index} id={headingId(article.id, index)}>{block.text}</Tag>;
           }
           if (block.kind === 'list') return <RuleList key={index} block={block} />;
-          return <p key={index} className={block.indent ? 'wiki-article__note' : undefined}><InlineText text={block.text} /></p>;
+          return <p key={index} className={block.indent ? 'wiki-article__note' : undefined}><WikiText text={block.text} /></p>;
         })}
       </div>
       {headings.length > 0 && <nav className="wiki-toc" aria-label="本页目录">

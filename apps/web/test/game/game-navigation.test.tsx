@@ -27,7 +27,7 @@ it('keeps the sole required player synchronized between the picker and the auto-
   const choice = screen.getByRole('button', { name: '选择一名玩家' });
   fireEvent.click(choice);
   fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
-  expect(choice.textContent).toContain('2号 · 玩家2');
+  expect(choice.textContent).toContain('2号 玩家2');
   expect(screen.getByRole('button', { name: /^2号，/ }).getAttribute('aria-pressed')).toBe('true');
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
 });
@@ -41,11 +41,11 @@ it('restores the pre-edit local draft when cancellation happens while disconnect
   const choice = screen.getByRole('button', { name: '选择 2 名玩家' });
   fireEvent.click(choice);
   fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
-  expect(choice.textContent).toContain('2号 · 玩家2');
+  expect(choice.textContent).toContain('2号 玩家2');
   act(() => store.replace({ ...initial, network: { ...initial.network, connection: 'disconnected' } }));
   expect(screen.queryByRole('button', { name: '取消' })).toBeNull();
-  expect(choice.textContent).toContain('1号 · 玩家1');
-  expect(choice.textContent).not.toContain('2号 · 玩家2');
+  expect(choice.textContent).toContain('1号 玩家1');
+  expect(choice.textContent).not.toContain('2号 玩家2');
   expect(choice.querySelectorAll('.game-seat--empty')).toHaveLength(1);
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
 });
@@ -74,12 +74,12 @@ it('updates the action draft on every seat click and submits only from the right
   const submit = within(screen.getByRole('tabpanel', { name: '我的角色' })).getByRole<HTMLButtonElement>('button', { name: '确认选择' });
   fireEvent.click(choice);
   fireEvent.click(screen.getByRole('button', { name: '1号，玩家1' }));
-  expect(choice.textContent).toContain('1号 · 玩家1');
+  expect(choice.textContent).toContain('1号 玩家1');
   expect(choice.querySelectorAll('.game-seat--empty')).toHaveLength(1);
   expect(submit.disabled).toBe(true);
   expect(screen.queryByRole('button', { name: '确定' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '2号，玩家2' }));
-  expect(choice.textContent).toContain('2号 · 玩家2');
+  expect(choice.textContent).toContain('2号 玩家2');
   expect(submit.disabled).toBe(false);
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
   fireEvent.click(submit);
@@ -95,9 +95,9 @@ it('removes stale draft targets and closes a picker when decision permission is 
  fireEvent.click(screen.getByRole('button',{name:'选择 2 名玩家'}));
  fireEvent.click(screen.getByRole('button',{name:/^1号，/}));
  fireEvent.click(screen.getByRole('button',{name:/^2号，/}));
- expect(screen.getByRole('button',{name:'选择 2 名玩家'}).textContent).toMatch(/1号 · 玩家1.*2号 · 玩家2/);
+ expect(screen.getByRole('button',{name:'选择 2 名玩家'}).textContent).toMatch(/1号 玩家1.*2号 玩家2/);
  act(()=>store.replace(playerSnapshot({myAction:{...action,eligiblePlayers:['s2','s3']},myRole:{roleId:'Fortuneteller',faction:'good'}})));
- expect(screen.getByRole('button',{name:'选择 2 名玩家'}).textContent).not.toContain('1号 · 玩家1');
+ expect(screen.getByRole('button',{name:'选择 2 名玩家'}).textContent).not.toContain('1号 玩家1');
  expect((screen.getByRole('button',{name:'确认选择'}) as HTMLButtonElement).disabled).toBe(true);
  expect((screen.getByRole('button',{name:'1号，玩家1，不可选择'}) as HTMLButtonElement).disabled).toBe(true);
  expect(await within(screen.getByRole('tabpanel',{name:'我的角色'})).findByText(/可选范围已更新/)).toBeTruthy();
@@ -172,15 +172,15 @@ it('keeps selecting targets in the locked tab until the action panel submits and
   fireEvent.click(first);
   const submit = within(actionContent).getByRole<HTMLButtonElement>('button', { name: '确认选择' });
   expect(submit.disabled).toBe(true);
-  expect(trigger.textContent).toContain('1号 · 玩家1');
+  expect(trigger.textContent).toContain('1号 玩家1');
   fireEvent.click(screen.getByRole('button', { name: '2号，玩家2' }));
   fireEvent.click(first);
   expect(submit.disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: '3号，玩家3' }));
   expect(submit.disabled).toBe(false);
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
-  expect(trigger.textContent).toContain('2号 · 玩家2');
-  expect(trigger.textContent).toContain('3号 · 玩家3');
+  expect(trigger.textContent).toContain('2号 玩家2');
+  expect(trigger.textContent).toContain('3号 玩家3');
   expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
   expect(originalContent.scrollTop).toBe(230);
   expect(actionContent.scrollTop).toBe(140);
@@ -195,7 +195,7 @@ it.each(['players', 'roles'] as const)('fits the title mask and animates it out 
   if (kind === 'players') {
     fireEvent.click(screen.getByRole('button', { name: '选择 2 名玩家' }));
     fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
-    expect(screen.getByRole('button', { name: '选择 2 名玩家' }).textContent).toContain('1号 · 玩家1');
+    expect(screen.getByRole('button', { name: '选择 2 名玩家' }).textContent).toContain('1号 玩家1');
   } else {
     fireEvent.click(screen.getByRole('button', { name: '1号，玩家1' }));
   }

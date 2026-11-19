@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ROLES, roleById, type Category } from '../../../shared/roles/catalog';
 
-type Tone = 'good' | 'evil' | 'seat' | 'quantity' | 'warning' | 'positive' | 'muted';
+type Tone = 'good' | 'evil' | 'seat' | 'quantity' | 'warning' | 'positive' | 'muted' | 'poisoned' | 'drunk' | 'madness';
 export const roleTone = (category?: Category): 'good' | 'evil' | undefined =>
   category === 'townsfolk' || category === 'outsider' ? 'good' : category === 'minion' || category === 'demon' ? 'evil' : undefined;
 
@@ -14,8 +14,9 @@ export function RoleName({ id, fallback = '身份未知' }: { id?: string; fallb
 const words = new Map<string, Tone>([
   ['善良阵营', 'good'], ['邪恶阵营', 'evil'], ['善良', 'good'], ['邪恶', 'evil'],
   ['镇民', 'good'], ['外来者', 'good'], ['恶魔', 'evil'], ['爪牙', 'evil'],
-  ['醉酒', 'warning'], ['中毒', 'warning'], ['未生效', 'warning'], ['失效', 'warning'],
+  ['醉酒', 'drunk'], ['中毒', 'poisoned'], ['疯狂', 'madness'], ['未生效', 'warning'], ['失效', 'warning'],
   ['未中毒', 'muted'], ['没有中毒', 'muted'], ['未醉酒', 'muted'], ['没有醉酒', 'muted'],
+  ['未疯狂', 'muted'], ['没有疯狂', 'muted'],
   ['未死亡', 'muted'], ['没有死亡', 'muted'], ['死亡', 'warning'], ['处决', 'warning'],
   ['复活', 'positive'], ['生效', 'positive'], ['获胜', 'positive'],
 ]);

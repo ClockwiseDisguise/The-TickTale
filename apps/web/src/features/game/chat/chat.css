@@ -21,9 +21,9 @@
 .room-chat .chat-compose { display: block; }
 .chat-compose__row, .chat-compose__feedback { display: flex; align-items: center; gap: 8px; }
 .chat-compose__row input { min-width: 0; flex: 1; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-soft); color: var(--text); font: inherit; }
-.chat-compose__row button { min-height: 44px; flex: none; }
+.chat-compose__row button { min-height: 44px; min-width: 7.5em; flex: none; justify-content: center; }
 .chat-compose__feedback { justify-content: space-between; min-height: 1.45rem; margin-top: 3px; font-size: .8125rem; color: var(--warning); }
 .chat-compose__feedback small, .chat-status { color: var(--muted); }
 .chat-compose__feedback small { white-space: nowrap; }
 .chat-status, .chat-older { font-size: .8125rem; }
-.room-chat .chat-older { display: flex; margin: 0 auto 14px; }
+.room-chat .chat-older { display: flex; justify-content: center; align-items: center; gap: 6px; min-width: 8.5em; min-height: 32px; margin: 0 auto 14px; }

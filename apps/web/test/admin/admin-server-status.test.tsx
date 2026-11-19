@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { AdminServerStatusDto } from '@ticktale/protocol';
 import { AdminPage } from '../../src/features/admin/AdminPage';
+import { ServerStatus } from '../../src/features/admin/ServerStatus';
 import { profile } from '../fixtures/snapshots';
 
 const status: AdminServerStatusDto = {
@@ -68,4 +69,58 @@ it('loads server metrics once per visit and refreshes on demand', async () => {
   fireEvent.click(screen.getByRole('button', { name: '刷新' }));
   await waitFor(() => expect(statusCalls()).toBe(2));
   expect(await screen.findByText('1 天 1 小时')).toBeTruthy();
+});
+
+it('keeps metric cards mounted while a refresh is pending', async () => {
+  let resolve!: (response: Response) => void;
+  const refresh = new Promise<Response>(complete => { resolve = complete; });
+  let reads = 0;
+  vi.stubGlobal('fetch', vi.fn(() => ++reads === 1 ? Promise.resolve(Response.json({ status })) : refresh));
+  render(<ServerStatus />);
+  expect(screen.getByText('正在读取服务器状态…')).toBeTruthy();
+  const metric = await screen.findByText('1 天 1 小时');
+  const card = metric.closest('article');
+
+  fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+  expect(screen.getByText('1 天 1 小时')).toBe(metric);
+  expect(screen.queryByText('正在读取服务器状态…')).toBeNull();
+  expect(screen.getByRole('button', { name: '刷新' }).getAttribute('aria-busy')).toBe('true');
+  expect((screen.getByRole('button', { name: '刷新' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+  expect(reads).toBe(2);
+
+  await act(async () => { resolve(Response.json({ status: { ...status, uptimeSeconds: 60 } })); });
+  expect((await screen.findByText('1 分钟')).closest('article')).toBe(card);
+  expect(screen.getByRole('button', { name: '刷新' }).getAttribute('aria-busy')).toBe('false');
+});
+
+it('clears retained server metrics after a forbidden refresh', async () => {
+  let resolve!: (response: Response) => void;
+  const refresh = new Promise<Response>(complete => { resolve = complete; });
+  let reads = 0;
+  vi.stubGlobal('fetch', vi.fn(() => ++reads === 1 ? Promise.resolve(Response.json({ status })) : refresh));
+  render(<ServerStatus />);
+  await screen.findByText('192.0.2.10');
+  fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+  await act(async () => { resolve(Response.json({ error: { code: 'forbidden', message: 'private-server-detail' } }, { status: 403 })); });
+  expect((await screen.findByRole('alert')).textContent).toContain('管理权限已失效');
+  expect(screen.queryByText('192.0.2.10')).toBeNull();
+  expect(screen.queryByText('private-server-detail')).toBeNull();
+});
+
+it('retains server metrics after a transient refresh failure and updates them on retry', async () => {
+  let resolve!: (response: Response) => void;
+  const refresh = new Promise<Response>(complete => { resolve = complete; });
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(Response.json({ status }))
+    .mockReturnValueOnce(refresh)
+    .mockResolvedValueOnce(Response.json({ status: { ...status, uptimeSeconds: 60 } })));
+  render(<ServerStatus />);
+  const card = (await screen.findByText('1 天 1 小时')).closest('article');
+  fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+  await act(async () => { resolve(Response.json({}, { status: 500 })); });
+  expect((await screen.findByRole('alert')).textContent).toContain('暂时无法读取服务器状态');
+  expect(screen.getByText('1 天 1 小时').closest('article')).toBe(card);
+  fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
+  expect((await screen.findByText('1 分钟')).closest('article')).toBe(card);
 });

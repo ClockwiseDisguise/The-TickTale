@@ -112,7 +112,7 @@ it('clears role-dependent targets and restores them when cancelling a role edit'
   act(() => request.complete([]));
   expect(screen.queryByRole('button', { name: '猎手声明目标' })).toBeNull();
   act(() => request.cancel!());
-  expect(screen.getByRole('button', { name: '猎手声明目标' }).textContent).toContain('2号 · 玩家2');
+  expect(screen.getByRole('button', { name: '猎手声明目标' }).textContent).toContain('2号 玩家2');
   expect((screen.getByRole('button', { name: '确认公开声明' }) as HTMLButtonElement).disabled).toBe(false);
   expect(send).not.toHaveBeenCalled();
 });

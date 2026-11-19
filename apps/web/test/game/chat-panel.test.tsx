@@ -28,6 +28,61 @@ function fixture() {
   return { chat, push: (event: ChatMessagePayloadDto) => act(() => listeners.forEach(fn => fn(event))) };
 }
 
+it.each([false, true])('silently synchronizes after sending without inserting a loading row (existing messages: %s)', async existing => {
+  const { chat, push } = fixture();
+  chat.history.mockResolvedValueOnce({ gameId, channel: 'public', entries: existing ? [entry(1, '已有消息')] : [], head: existing ? 1 : 0, hasMore: false });
+  render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
+  const original = existing ? await screen.findByText('已有消息') : await screen.findByRole('heading', { name: '还没有人发言' });
+  await waitFor(() => expect(screen.queryByText('正在读取消息…')).toBeNull());
+  let finish!: (page: Awaited<ReturnType<typeof chat.history>>) => void;
+  chat.history.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '新发送的消息' } });
+  fireEvent.click(screen.getByRole('button', { name: '发送' }));
+  await waitFor(() => expect(chat.history).toHaveBeenCalledTimes(2));
+  expect(screen.queryByText('正在读取消息…')).toBeNull();
+  expect(original.isConnected).toBe(true);
+  const message = { ...entry(existing ? 2 : 1, '新发送的消息'), sender: { accountId: room.profile.id, displayName: room.profile.displayName } };
+  push({ gameId, channel: 'public', entry: message });
+  await act(async () => { finish({ gameId, channel: 'public', entries: [message], head: message.seq, hasMore: false }); });
+  expect(screen.getAllByText('新发送的消息')).toHaveLength(1);
+});
+
+it('keeps messages mounted while reconnecting and loads an unvisited channel with initial feedback', async () => {
+  const { chat } = fixture();
+  chat.history.mockResolvedValueOnce({ gameId, channel: 'public', entries: [entry(1, '重连前的消息')], head: 1, hasMore: false });
+  const props = { room, snapshot, chat, now: 1000 };
+  const view = render(<ChatPanel {...props} />);
+  const original = await screen.findByText('重连前的消息');
+  view.rerender(<ChatPanel {...props} snapshot={{ ...snapshot, network: { ...snapshot.network, connection: 'disconnected' } }} />);
+  let finish!: (page: Awaited<ReturnType<typeof chat.history>>) => void;
+  chat.history.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  view.rerender(<ChatPanel {...props} />);
+  expect(original.isConnected).toBe(true);
+  expect(screen.queryByText('正在读取消息…')).toBeNull();
+  await act(async () => { finish({ gameId, channel: 'public', entries: [entry(1, '重连前的消息')], head: 1, hasMore: false }); });
+  chat.history.mockImplementationOnce(() => new Promise(() => {}));
+  fireEvent.click(screen.getByRole('button', { name: /玩家2/ }));
+  expect(screen.getByText('正在读取消息…')).toBeTruthy();
+  expect(screen.queryByText('重连前的消息')).toBeNull();
+});
+
+it('loads earlier messages through the existing control without inserting a status row', async () => {
+  const { chat } = fixture();
+  chat.history.mockResolvedValueOnce({ gameId, channel: 'public', entries: [entry(101, '最新一页')], head: 101, hasMore: false });
+  render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
+  const message = await screen.findByText('最新一页');
+  let finish!: (page: Awaited<ReturnType<typeof chat.history>>) => void;
+  chat.history.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const older = screen.getByRole('button', { name: '查看更早消息' });
+  fireEvent.click(older);
+  expect(screen.getByRole('button', { name: '正在读取…' })).toBe(older);
+  expect(screen.queryByText('正在读取消息…')).toBeNull();
+  expect(message.isConnected).toBe(true);
+  await act(async () => { finish({ gameId, channel: 'public', entries: [entry(1, '更早的发言')], head: 101, hasMore: true }); });
+  expect(screen.getByText('更早的发言')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '查看更早消息' })).toBeNull();
+});
+
 it('merges push received during history, scopes private messages and recovers the active channel on reconnect', async () => {
   const { chat, push } = fixture();
   let finish!: (page: Awaited<ReturnType<typeof chat.history>>) => void;

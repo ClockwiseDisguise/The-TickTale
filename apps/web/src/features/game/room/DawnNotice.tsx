@@ -3,6 +3,8 @@ import { Modal } from '../../../shared/ui/Modal';
 import type { RoomSnapshot, Seat } from '../model';
 import { InformationCard } from '../night/NightInformation';
 import { PlayerToken } from '../selection/SelectionTokens';
+import { GAME_COPY } from '../text/gameCopy';
+import { playerName } from '../text/playerName';
 
 function readSeen(key: string) {
   try { return sessionStorage.getItem(key); } catch { return null; }
@@ -46,14 +48,14 @@ export function useDawnNotice(snapshot: RoomSnapshot, viewerScope: string, activ
 }
 
 export function DawnDialog({ deathIds, seats, onClose }: { deathIds: readonly string[]; seats: Seat[]; onClose(): void }) {
-  return <Modal title="天亮了" onClose={onClose} footer={<button className="button button--primary" onClick={onClose}>确认</button>}>
-    {!deathIds.length ? <p>昨夜无人死亡</p> : <>
-      <p>昨夜死亡的玩家是</p>
-      <InformationCard label="昨夜死亡的玩家">{deathIds.map(id => {
+  return <Modal title={GAME_COPY.dawn.title} onClose={onClose} footer={<button className="button button--primary" onClick={onClose}>{GAME_COPY.dawn.confirm}</button>}>
+    {!deathIds.length ? <p className="dawn-no-deaths">{GAME_COPY.dawn.noDeaths}</p> : <>
+      <p>{GAME_COPY.dawn.deathsIntro}</p>
+      <InformationCard label={GAME_COPY.dawn.deathsLabel}>{deathIds.map(id => {
         const seat = seats.find(item => item.id === id);
         return <div className="information-card__item" role="listitem" key={id}>
           <PlayerToken seat={seat} showRevealedRole={false} avatars />
-          <span className="information-card__label">{seat ? `${seat.number}号 · ${seat.name ?? '玩家'}` : id}</span>
+          <span className="information-card__label">{seat ? playerName(seat.number, seat.name) : id}</span>
         </div>;
       })}</InformationCard>
     </>}

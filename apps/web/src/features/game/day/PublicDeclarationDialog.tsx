@@ -1,3 +1,4 @@
+import { playerName } from '../text/playerName';
 import type { ReactNode } from 'react';
 import { roleById } from '../../../shared/roles/catalog';
 import { Modal } from '../../../shared/ui/Modal';
@@ -25,7 +26,7 @@ type Props = {
 };
 
 export function PublicDeclarationDialog({ snapshot, declaration, result, storytellerAction, send, begin, now, onContinue, interrupted, picker, error, onAdjudicate }: Props) {
-  const seatName = (number: number) => snapshot.seats.find(seat => seat.number === number)?.name || `${number}号玩家`;
+  const seatName = (number: number) => playerName(number, snapshot.seats.find(seat => seat.number === number)?.name);
   const resolved = result?.actor === declaration.actor && result.intentId === declaration.intentId
     && result.target === declaration.target && result.ability === declaration.ability;
   const ended = resolved || interrupted;
