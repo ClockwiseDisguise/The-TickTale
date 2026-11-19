@@ -32,13 +32,37 @@ export async function loadSpeechAdvice(loader: PlayerRoleAdviceLoader, queries: 
   finally { runtime.clearTimeout(timer); signal.removeEventListener?.('abort', cancel); }
 }
 
+const closingMark: Readonly<Record<string, string>> = {
+  '（': '）', '(': ')', '“': '”', '「': '」', '『': '』', '‘': '’', '"': '"', "'": "'",
+};
+
+function* completeSentences(line: string) {
+  const closers: string[] = [];
+  let start = 0;
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i]!;
+    if (char === closers.at(-1)) closers.pop();
+    else if (closingMark[char]) closers.push(closingMark[char]!);
+    else if (/[）」』”’)]/u.test(char)) return;
+    else if (!closers.length && /[。！？!?]/u.test(char)) {
+      while (i + 1 < line.length && /[。！？!?]/u.test(line[i + 1]!)) i++;
+      yield line.slice(start, i + 1).trim();
+      start = i + 1;
+    }
+  }
+  // A standalone quotation can carry its own sentence-ending punctuation.
+  const tail = line.slice(start).trim();
+  if (!closers.length && /[。！？!?][”」』’"']$/u.test(tail)) yield tail;
+}
+
 function sentences(paragraphs: readonly string[]) {
   const output = new Set<string>();
   for (const paragraph of paragraphs) {
     const content = paragraph.replace(/^(?:如果|当|要|作为|以下)[^。！？!?\n]{0,100}?(?:以下|如下)(?:几点|建议|技巧|提示)?[：:]\s*/u, '');
-    for (const match of content.matchAll(/[^。！？!?\n]+(?:[。！？!?]+[”」』’]?|(?=\n|$))/gu)) {
-      const sentence = match[0].trim();
-      if (sentence.length <= 600 && /[。！？!?][”」』’]?$/u.test(sentence) && !/https?:\/\/|以下几点[：:]/iu.test(sentence)) output.add(sentence);
+    for (const line of content.split('\n')) {
+      for (const sentence of completeSentences(line)) {
+        if (sentence.length <= 600 && !/https?:\/\/|以下几点[：:]/iu.test(sentence)) output.add(sentence);
+      }
     }
   }
   return [...output];

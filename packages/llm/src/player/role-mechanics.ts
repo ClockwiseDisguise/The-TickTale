@@ -38,6 +38,11 @@ function conflictsWithReading(mechanic: PlayerRoleMechanic, clause: string, role
     case 'first-night-pair-townsfolk':
     case 'first-night-pair-outsider':
     case 'first-night-pair-minion': {
+      const alternative = /(?:查到|验到|查出|验出|得知|获知|看到|技能告诉我)(?:了)?\s*(\d+)号(?:玩家)?是(.+?)(?:或者|或是|或)(\d+)号(?:玩家)?是\2[。！!；;]?$/u.exec(clause);
+      if (alternative && seatCount === 2 && alternative[1] !== alternative[3]) {
+        const role = roles.find(card => card.name === alternative[2]);
+        if (role) return role.category !== undefined && role.category !== pairCategory[mechanic];
+      }
       if (direct) return true;
       if (!reading.test(clause)) return false;
       const claimed = /(?:中有|其中有|里有|中|里面有)(?:一(?:人|个|位)(?:人)?)是(.+)/u.exec(clause)?.[1];

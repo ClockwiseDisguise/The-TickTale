@@ -18,8 +18,20 @@ export function reportedPassage(tail: string) {
   return { length, statement: tail.slice(0, length) };
 }
 
-export function claimedRoleNames(body: string, roles: readonly { name: string }[]) {
+/** Preserve clause order and inspect the question tail before interpreting a role change. */
+export function* roleStatements(body: string, roles: readonly { name: string }[]) {
   const words = speakerText(body, roles);
-  const affirmation = /(?:^|[。！？!?，,；;]\s*)我(?:其实|真的|现在|本来|就|才)?(?:是|跳(?:一个|个)?)([^，,。！？!?；;\s]+?)(?:啊|呀|呢|啦|哦)?(?=$|[，,。！!；;])/gu;
-  return [...words.matchAll(affirmation)].map(match => match[1]!);
+  for (const [sentence] of words.matchAll(/[^。；;！？!?]+[。；;！？!?]?/gu)) {
+    const clauses = sentence.split(/[，,]/u).map(part => part.trim());
+    for (const [index, clause] of clauses.entries()) {
+      const next = clauses[index + 1] ?? '';
+      if (/[？?]$/u.test(clause) || (/[？?]$/u.test(sentence) && /^(?:还是|或者|或是|对吗|对吧|对不对|是吗|是吧|是不是)/u.test(next))) continue;
+      if (/^我(?:先)?(?:退水|撤回(?:身份|角色)声明|收回(?:身份|角色)声明)(?:了|吧)?[。；;！!]?$/u.test(clause)) {
+        yield null;
+        continue;
+      }
+      const claim = /^我(?:其实|真的|现在|本来|就|才)?(?:是|跳(?:一个|个)?)([^。；;！!\s]+?)(?:啊|呀|呢|啦|哦)?[。；;！!]?$/u.exec(clause);
+      if (claim) yield claim[1]!;
+    }
+  }
 }

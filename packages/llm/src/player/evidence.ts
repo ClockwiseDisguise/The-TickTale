@@ -1,6 +1,6 @@
 import type { EvidenceItem, PlayerChatMessage, PlayerContext, SeatViewpoint } from './types.js';
 import { distinctSpeechRoles } from './role-selection.js';
-import { claimedRoleNames, reportedPassage, speakerText } from './speech-text.js';
+import { roleStatements, reportedPassage, speakerText } from './speech-text.js';
 
 export function playerChatId(row: Pick<PlayerChatMessage, 'gameId' | 'senderId' | 'recipientId' | 'seq'>): string {
   const channel = row.recipientId === undefined ? 'public' : [row.senderId, row.recipientId].sort();
@@ -55,11 +55,12 @@ export function ownPlayerClaimText(body: string, roles: readonly { name: string 
 /** Undefined means no update, null means the speaker explicitly withdrew their role claim. */
 export function ownRoleChange(words: string, roles: readonly { name: string; id: string }[]) {
   let change: string | null | undefined;
-  for (const clause of words.match(/[^，,。；;！？!?]+[！？!?]?/gu) ?? []) {
-    if (/^\s*我(?:先)?(?:退水|撤回(?:身份|角色)声明|收回(?:身份|角色)声明)(?:了|吧)?[！!]?\s*$/u.test(clause)) change = null;
-    const name = claimedRoleNames(clause.trim(), roles)[0];
-    const role = roles.find(row => row.name === name);
-    if (role) change = role.id;
+  for (const name of roleStatements(words, roles)) {
+    if (name === null) change = null;
+    else {
+      const role = roles.find(row => row.name === name);
+      if (role) change = role.id;
+    }
   }
   return change;
 }
@@ -86,7 +87,7 @@ export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
     const { id, body, text, author, speakerId } = turn;
     const { authored, sourceKeys } = speechAttribution(body);
     const hasReports = sourceKeys.length > 0;
-    const roleClaims = authored.filter(part => claimedRoleNames(part, roles).length > 0);
+    const roleClaims = authored.filter(part => [...roleStatements(part, roles)].some(name => name !== null));
     const authoredWords = authored.map(part => speakerText(part));
     const ownClauses = hasReports ? authoredWords.flatMap(part => [...part.matchAll(firstPersonEvidence)]
       .map(match => match[0].replace(/^[，,。！？!?；;]\s*/u, ''))) : [];

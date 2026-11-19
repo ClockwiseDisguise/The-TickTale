@@ -230,3 +230,47 @@ it('cancels a waiting loader without sending a model request or committing its d
   expect(loadRoleAdvice.mock.calls[0]![1].signal.aborted).toBe(true);
   expect(fake.calls).toHaveLength(0);
 });
+
+it.each([
+  ['我是间谍，还是调查员？', false],
+  ['我是间谍。你是调查员吗？', true],
+] as const)('distinguishes a role question from a delivered declaration: %s', async (body, declares) => {
+  const fake = model({ kind: 'public', body }, { kind: 'public', body }, quiet);
+  const loadRoleAdvice = vi.fn<PlayerRoleAdviceLoader>(async () => []);
+  const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch, loadRoleAdvice });
+  expect((await player.speak(seat(), speech)).intent).toEqual({ kind: 'public', body });
+  expect(fake.calls).toHaveLength(declares ? 2 : 1);
+  expect(loadRoleAdvice.mock.calls.map(([queries]) => queries.length)).toEqual(declares ? [3, 1] : [3]);
+  const delivered = { ...seat(), chat: [said(body)] };
+  const next = model(quiet);
+  await createLlmPlayer({ loadCredentials: credentials, fetch: next.fetch }).speak(delivered, speech);
+  const c = JSON.parse(next.calls[0]!.messages[1]!.content).context;
+  expect(c.viewpoint.claimedRoleId).toBe(declares ? 'spy' : undefined);
+  if (!declares) expect(c.coverCandidateIds).toHaveLength(2);
+});
+
+it.each([
+  ['我首夜得知2号是间谍或者4号是间谍。', true],
+  ['我首夜得知2号是间谍。', false],
+  ['我首夜得知2号是士兵或者4号是士兵。', false],
+] as const)('checks paired Investigator alternatives under the delivered cover: %s', async (body, allowed) => {
+  const draft = { kind: 'public', body };
+  const fake = model(draft, quiet);
+  const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch });
+  expect((await player.speak({ ...seat(), chat: [said('我是调查员。')] }, speech)).intent).toEqual(allowed ? draft : quiet);
+  expect(fake.calls).toHaveLength(allowed ? 1 : 2);
+});
+
+// Complete source sentences from the Gossip and Imp play sections in role-wiki-details.ts.
+it.each([
+  '当你试图弄清楚某人是否因你的能力而死亡时，一个可能是真的或假的模糊声明（例如“恶魔昨天污蔑了一位善良玩家为邪恶的。”）对你没有帮助。',
+  '他们可能会质问这位玩家"如果你是真的占卜师，凭什么能活到现在？"，然后就将他处决。',
+  '一，如果有人因为你的能力而死，很难否认你是造谣者（前提是你可以追溯这名玩家的死亡是因为你的能力，而不是其他原因。但如果是沙巴洛斯或珀这样的多刀恶魔这在游戏中，这个方法会不太有效！）。',
+])('keeps a complete Wiki sentence across a nested example: %s', async sentence => {
+  const fake = model(quiet);
+  const loadRoleAdvice: PlayerRoleAdviceLoader = async ([first]) => [{ ...first!, paragraphs: [sentence] }];
+  await createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch, loadRoleAdvice }).speak(seat(), speech);
+  const { roleAdvice } = JSON.parse(fake.calls[0]!.messages[1]!.content).context;
+  expect(roleAdvice[0].paragraphs).toEqual([sentence]);
+  expect(JSON.stringify({ roleAdvice }).length).toBeLessThanOrEqual(600);
+});

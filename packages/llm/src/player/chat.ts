@@ -1,6 +1,6 @@
 import type { PlayerContext, PlayerSpeechIntent, PlayerSpeechOpportunity } from './types.js';
 import { keys, member, object, text, unique } from './validation.js';
-import { claimedRoleNames } from './speech-text.js';
+import { roleStatements } from './speech-text.js';
 import { ownPlayerClaimText, ownRoleChange } from './evidence.js';
 import { validateSkillReport, type SpeechRoleCard } from './role-mechanics.js';
 
@@ -49,7 +49,7 @@ export function parseSpeech(answer: unknown, opportunity: PlayerSpeechOpportunit
 
   const bubbles = [body, ...(followUps ?? [])].map(bubble => ownPlayerClaimText(bubble, roles));
   for (const words of bubbles) {
-    for (const name of claimedRoleNames(words, roles)) {
+    for (const name of roleStatements(words, roles)) {
       const role = roles.find(card => card.name === name);
       if (role?.ruleStatus === 'omitted') throw new MissingSpeechCardError(role.id);
       if (role && role.id !== perceivedRole && (!role.ability || role.ruleStatus === 'missing')) throw new Error('自称角色需要本次提供的公开能力卡');
