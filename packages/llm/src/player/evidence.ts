@@ -16,7 +16,7 @@ const commitment = /(?:^|[，,。！!\s])我(?:承诺|保证|会投|要投|不�
 function reportedSource(body: string, words: string) {
   // Match an attributed seat and its speech verb together, including ordinary unquoted reports.
   const numbered = /(?:(?:转述|复述|引用|听(?:到)?|据)\s*(\d+)\s*号(?:刚才|之前)?(?:的?原话|说过|所说|说|表示)?|(\d+)\s*号(?:刚才|之前)?(?:的?原话|说过|所说|说|表示|的说法))/gu;
-  const unnamed = /转述|复述|引用(?![^，,。；;！？!?]{0,6}规则)|听说|(?:听|据)[^，,。；;！？!?]{1,28}?(?:说|表示|的消息)|告诉我|跟我说/gu;
+  const unnamed = /转述|复述|引用(?![^，,。；;！？!?]{0,6}规则)|听说|(?:听|据)[^，,。；;！？!?]{1,28}?(?:说|表示|的消息)|(?<!我的技能|我的能力)告诉我|跟我说/gu;
   const denied = (match: RegExpExecArray) => /(?:不是|并非|没有|并未|并不)(?:在)?$/u.test(words.slice(0, match.index));
   for (const pattern of [numbered, unnamed]) {
     for (const match of words.matchAll(pattern)) {
@@ -34,8 +34,27 @@ function authoredParts(body: string, report: ReturnType<typeof reportedSource>) 
 }
 
 /** The speaker's language outside attributed passages and embedded quotations. */
-export function ownPlayerClaimText(body: string) {
-  return authoredParts(body, reportedSource(body, speakerText(body))).map(part => speakerText(part)).join('；');
+export function ownPlayerClaimText(body: string, roles: readonly { name: string }[] = []) {
+  const parts: string[] = [];
+  let tail = body;
+  for (let report = reportedSource(tail, speakerText(tail)); report; report = reportedSource(tail, speakerText(tail))) {
+    parts.push(speakerText(tail.slice(0, report.at), roles));
+    tail = tail.slice(report.end);
+  }
+  parts.push(speakerText(tail, roles));
+  return parts.join('；');
+}
+
+/** Undefined means no update, null means the speaker explicitly withdrew their role claim. */
+export function ownRoleChange(words: string, roles: readonly { name: string; id: string }[]) {
+  let change: string | null | undefined;
+  for (const clause of words.match(/[^，,。；;！？!?]+[！？?]?/gu) ?? []) {
+    if (/^\s*我(?:先)?(?:退水|撤回(?:身份|角色)声明|收回(?:身份|角色)声明)(?:了|吧)?\s*$/u.test(clause)) change = null;
+    const name = claimedRoleNames(clause.trim(), roles)[0];
+    const role = roles.find(row => row.name === name);
+    if (role) change = role.id;
+  }
+  return change;
 }
 
 const firstPersonEvidence = /(?:^|[，,。！？!?；;]\s*)我(?:(?:亲自|亲眼|昨晚|昨夜|首夜|当晚|自己|真的|确实|也|实际))*(?:验到|验出|查到|查出|得知|得到|看到|澄清|辩护|退水|收回|撤回)[^，,。！？!?；;]*/gu;
@@ -44,6 +63,7 @@ export const disputeStatement = /退水|撤回|收回|调查员|我是|我跳|�
 /** Build from seat-visible raw events, never from a passed-in derived viewpoint. */
 export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
   const evidence: EvidenceItem[] = [];
+  let claimedRoleId: string | undefined;
   let ownClaim: string | undefined, promise: string | undefined, ballot: string | undefined;
   function append(id: string, kind: EvidenceItem['kind'], text: string, speakerId?: string, sourceIds: readonly string[] = [id]) {
     evidence.push({ id, kind, text, sourceIds, ...(speakerId === undefined ? {} : { speakerId }),
@@ -84,6 +104,8 @@ export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
     }
     append(id, 'claim', text, speakerId, sources);
     if (speakerId === input.playerId && hasOwnSource) {
+      const roleChange = ownRoleChange(ownPlayerClaimText(body, input.scriptRoles), input.scriptRoles ?? []);
+      if (roleChange !== undefined) claimedRoleId = roleChange ?? undefined;
       if (roleClaims.length || authoredWords.some(part => retraction.test(part))) ownClaim = text;
       if (authoredWords.some(part => commitment.test(part))) promise = text;
     }
@@ -125,5 +147,5 @@ export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
   turns.sort((a, b) => a.period - b.period || (a.chatCount ?? Infinity) - (b.chatCount ?? Infinity) || Number(a.formal) - Number(b.formal));
   turns.forEach(appendClaim);
   const position = [...new Set([ownClaim, promise, ballot].filter(Boolean))].join('\n');
-  return { evidence, ...(position ? { position } : {}) };
+  return { evidence, ...(claimedRoleId === undefined ? {} : { claimedRoleId }), ...(position ? { position } : {}) };
 }

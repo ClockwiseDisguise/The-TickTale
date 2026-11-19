@@ -1,4 +1,7 @@
 import { buildSeatViewpoint, disputeStatement, playerChatId } from './evidence.js';
+import { hasPublicAbility, planSpeechRoles } from './role-selection.js';
+import { fitRoleAdvice } from './role-advice.js';
+import type { PlayerRoleAdvice } from './types.js';
 import type { EvidenceItem, PlayerChatMessage, PlayerContext, PlayerFact, PlayerObservation, PlayerTask } from './types.js';
 
 type AuthorizedContext = PlayerContext & {
@@ -10,11 +13,17 @@ type AuthorizedContext = PlayerContext & {
 };
 
 interface RoleCard { id: string; name: string; ruleStatus: 'full' | 'omitted' | 'missing'; ability?: string }
-function requiredCards(input: AuthorizedContext, task: PlayerTask): RoleCard[] {
-  const candidates = new Set(task.kind === 'chooseRole' ? task.candidates : []);
+export function prepareTaskKnowledge(input: AuthorizedContext, task: PlayerTask) {
+  const memory = buildSeatViewpoint(input);
+  return { memory, speech: 'reason' in task ? planSpeechRoles(input, memory.claimedRoleId) : undefined };
+}
+
+function requiredCards(input: AuthorizedContext, task: PlayerTask, speechRoles: readonly string[]): RoleCard[] {
+  const candidates = new Set(task.kind === 'chooseRole' ? task.candidates : speechRoles);
   const taskText = ['prompt' in task ? task.prompt : task.reason, ...(task.kind === 'ability' ? task.options.map(row => row.description) : [])].join('\n');
-  return input.scriptRoles.map(({ id, name, ability, missingPublicAbility }) => {
-    if (missingPublicAbility || /^(?:[^。]+。)?暂无公开能力说明。?$/u.test(ability)) return { id, name, ruleStatus: 'missing' };
+  return input.scriptRoles.map(role => {
+    const { id, name, ability } = role;
+    if (!hasPublicAbility(role)) return { id, name, ruleStatus: 'missing' };
     if (id === input.self.role || candidates.has(id) || taskText.includes(name) || taskText.includes(id)) return { id, name, ruleStatus: 'full', ability };
     return { id, name, ruleStatus: 'omitted' };
   });
@@ -36,23 +45,40 @@ function fitText(text: string, displayLimit: number, jsonRoom: number) {
 }
 
 /** Core state and rules are mandatory. Fill the remaining JSON budget from source-anchored rows. */
-export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, maxChars: number) {
-  const memory = buildSeatViewpoint(input);
-  const viewpoint: { evidence: EvidenceItem[]; position?: string } = { evidence: [] };
-  const result = { ...input, scriptRoles: requiredCards(input, task), viewpoint,
+export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, maxChars: number,
+  knowledge = prepareTaskKnowledge(input, task), advice: readonly PlayerRoleAdvice[] = [], forcedRoleId?: string) {
+  const { memory, speech } = knowledge;
+  const required: string[] = [];
+  if (speech && memory.claimedRoleId) required.push(memory.claimedRoleId);
+  if (forcedRoleId) required.push(forcedRoleId);
+  const viewpoint: { evidence: EvidenceItem[]; position?: string; claimedRoleId?: string } = { evidence: [],
+    ...(speech && memory.claimedRoleId ? { claimedRoleId: memory.claimedRoleId } : {}) };
+  const result = { ...input, scriptRoles: requiredCards(input, task, required), viewpoint,
+    coverCandidateIds: undefined as string[] | undefined,
+    roleAdvice: undefined as ReturnType<typeof fitRoleAdvice> | undefined,
     information: [] as PlayerObservation[], publicFacts: [] as PlayerFact[], actions: [] as PlayerObservation[],
     chat: [] as (AuthorizedContext['chat'][number] & { sourceIds: readonly string[] })[], historyTruncated: false };
   let available = maxChars - JSON.stringify(task).length - JSON.stringify(result).length;
   if (available < 0) throw new Error('必要玩家信息超出上下文预算');
   let truncated = false;
-  function includeRole(index: number) {
+  function includeRole(index: number, reserve = 0) {
     const card = result.scriptRoles[index]!;
     if (card.ruleStatus !== 'omitted') return;
     const full = { ...card, ruleStatus: 'full' as const, ability: input.scriptRoles[index]!.ability };
     const cost = JSON.stringify(full).length - JSON.stringify(card).length;
-    if (cost > available) return;
+    if (cost + reserve > available) return;
     result.scriptRoles[index] = full;
     available -= cost;
+  }
+  for (const id of speech?.coverCandidateIds ?? []) {
+    const index = result.scriptRoles.findIndex(role => role.id === id);
+    const labelCost = result.coverCandidateIds ? JSON.stringify(id).length + 1 : JSON.stringify({ coverCandidateIds: [id] }).length - 1;
+    if (labelCost > available) continue;
+    includeRole(index, labelCost);
+    if (result.scriptRoles[index]!.ruleStatus === 'full') {
+      (result.coverCandidateIds ??= []).push(id);
+      available -= labelCost;
+    }
   }
   function includeMentionedRoles(text: string) {
     result.scriptRoles.forEach((role, index) => { if (text.includes(role.name)) includeRole(index); });
@@ -152,9 +178,12 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
   for (const item of pinned) retain(item);
   if (defense && retained.has(defense.id)) includeMentionedRoles(defense.text);
   for (const item of viewpoint.evidence) includeMentionedRoles(item.text);
-  if ('reason' in task) {
-    const cover = input.scriptRoles.findIndex((row, i) => result.scriptRoles[i]!.ruleStatus !== 'missing' && row.id !== input.self.role && /^(镇民|外来者)。/u.test(row.ability));
-    if (cover >= 0) includeRole(cover);
+  if (speech && advice.length) {
+    const compact = fitRoleAdvice(advice.filter(row => result.scriptRoles.some(card => card.id === row.roleId && card.ruleStatus === 'full')), available);
+    if (compact.length) {
+      result.roleAdvice = compact;
+      available -= JSON.stringify({ roleAdvice: compact }).length - 1;
+    }
   }
   for (const [source, target] of [[input.information, result.information], [input.actions, result.actions],
     [input.publicFacts, result.publicFacts]] as const) {

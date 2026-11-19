@@ -1,11 +1,13 @@
 import { observeModelRequest, type ModelRequestObserver, type RequestTask, requestChatCompletion, DEFAULT_CHAT_MAX_TOKENS, DEFAULT_CHAT_TIMEOUT_MS,
   type AbortSignalLike, type ChatFetch, type ChatThinkingMode, type LlmModelCredential, type PromptMessage } from '../client/chat-completion.js';
-import { projectPlayerContext } from './context.js';
-import { parseSpeech, prepareSpeech, speechContract } from './chat.js';
+import { snapshotPlayerContext } from './context.js';
+import { prepareTaskKnowledge, projectTaskContext } from './task-context.js';
+import { loadSpeechAdvice } from './role-advice.js';
+import { MissingSpeechCardError, parseSpeech, prepareSpeech, speechContract } from './chat.js';
 import { decisionContract, parseDecision, prepareQuestion } from './decision.js';
 import { buildPlayerPrompt, buildPlayerRepairPrompt, type PlayerAnswerContract } from './prompts.js';
 import { keys, object } from './validation.js';
-import type { LlmPlayer, PlayerCallOptions, PlayerContext, PlayerResult, PlayerTask } from './types.js';
+import type { LlmPlayer, PlayerCallOptions, PlayerContext, PlayerRoleAdvice, PlayerRoleAdviceLoader, PlayerResult, PlayerTask } from './types.js';
 
 export type LlmPlayerFailure = 'invalid-request' | 'cancelled' | 'timeout' | 'no-credentials' | 'unavailable' | 'failed';
 export interface LlmPlayerCallMetrics {
@@ -19,6 +21,7 @@ export interface LlmPlayerCallMetrics {
 }
 export interface LlmPlayerOptions {
   readonly onRequest?: ModelRequestObserver;
+  readonly loadRoleAdvice?: PlayerRoleAdviceLoader;
   readonly loadCredentials: () => Promise<readonly LlmModelCredential[]>;
   readonly timeoutMs?: number;
   readonly totalBudgetMs?: number;
@@ -40,7 +43,7 @@ export class LlmPlayerError extends Error {
 interface Prepared<T> {
   readonly task: PlayerTask;
   readonly contract: PlayerAnswerContract;
-  readonly parse: (answer: unknown, context: ReturnType<typeof projectPlayerContext>) => T;
+  readonly parse: (answer: unknown, context: ReturnType<typeof projectTaskContext>, snapshot: ReturnType<typeof snapshotPlayerContext>) => T;
   readonly fixed?: T;
 }
 interface Controller { readonly signal: AbortSignalLike; abort(): void }
@@ -76,11 +79,15 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       if (call.deadlineAt !== undefined && !Number.isFinite(call.deadlineAt)) throw error('invalid-request');
       const deadline = Math.min(started + totalBudgetMs, call.deadlineAt ?? Infinity);
       if (now() >= deadline) throw error('timeout');
-      let context: ReturnType<typeof projectPlayerContext>, prepared: Prepared<T>;
+      let snapshot: ReturnType<typeof snapshotPlayerContext>, knowledge: ReturnType<typeof prepareTaskKnowledge>, prepared: Prepared<T>;
+      let advice: PlayerRoleAdvice[] = [], forcedRoleId: string | undefined;
+      const project = () => projectTaskContext(snapshot, prepared.task, Math.min(16_000, contextMaxChars), knowledge, advice, forcedRoleId);
+      let context: ReturnType<typeof project>;
       try {
-        const validated = prepare();
-        context = projectPlayerContext(input, contextMaxChars, validated.task);
-        prepared = validated;
+        prepared = prepare();
+        snapshot = snapshotPlayerContext(input);
+        knowledge = prepareTaskKnowledge(snapshot, prepared.task);
+        context = project();
       } catch { throw error('invalid-request'); }
       const active = (signal?: AbortSignalLike) => {
         if (call.signal?.aborted) throw error('cancelled');
@@ -89,7 +96,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       const result = (intent: T): PlayerResult<T> => ({ gameId: context.gameId, playerId: context.playerId, requestId: prepared.task.id, intent });
       active();
       if (prepared.fixed !== undefined) { route = 'fixed'; return result(prepared.fixed); }
-      const prompt = buildPlayerPrompt(context, prepared.task, prepared.contract);
+      const buildPrompt = () => buildPlayerPrompt(context, prepared.task, prepared.contract);
 
       // Guard the entire operation, including credential loading and injected fetches.
       // Cancellation also aborts the active request; late credentials cannot start work.
@@ -110,6 +117,13 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
             } catch { active(controller.signal); throw error('unavailable'); }
             active(controller.signal);
             if (!credentials.length) throw error('no-credentials');
+            if (knowledge.speech && options.loadRoleAdvice) {
+              const queries = knowledge.speech.queries.filter(q => q.kind === 'play' || q.roleId === knowledge.memory.claimedRoleId || context.coverCandidateIds?.includes(q.roleId));
+              advice = await loadSpeechAdvice(options.loadRoleAdvice, queries, controller.signal, deadline, now);
+              active(controller.signal);
+              if (advice.length) context = project();
+            }
+            let prompt = buildPrompt();
             for (const credential of credentials) {
               active(controller.signal);
               attempts++;
@@ -131,11 +145,21 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
                   const envelope = object(JSON.parse(raw.trim().replace(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/i, '$1')));
                   keys(envelope, ['answer']);
                   if (!Object.hasOwn(envelope, 'answer')) throw new Error('缺少 answer');
-                  const intent = prepared.parse(envelope.answer, context);
+                  const intent = prepared.parse(envelope.answer, context, snapshot);
                   active(controller.signal);
                   return result(intent);
                 } catch (failure) {
                   if (failure instanceof LlmPlayerError) throw failure;
+                  if (turn === 0 && failure instanceof MissingSpeechCardError && forcedRoleId === undefined) {
+                    forcedRoleId = failure.roleId;
+                    if (options.loadRoleAdvice) {
+                      const extra = await loadSpeechAdvice(options.loadRoleAdvice, [{ roleId: forcedRoleId, kind: 'bluff' }], controller.signal, deadline, now);
+                      active(controller.signal);
+                      advice = [...extra, ...advice];
+                    }
+                    context = project();
+                    prompt = buildPrompt();
+                  }
                   // Validation errors contain constraint names, never player content or credentials.
                   const message = failure instanceof SyntaxError ? '需要合法 JSON 对象' : failure instanceof Error ? failure.message : '答案不符合契约';
                   messages = buildPlayerRepairPrompt(prompt, raw, message);
@@ -164,7 +188,11 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
   return {
     speak: (context, opportunity, call = {}) => invoke('speak', opportunity.kind === 'reply' ? 'human-private-chat' : opportunity.kind === 'direct' ? 'ai-private-chat' : 'public-chat', context, call, () => {
       const task = prepareSpeech(context, opportunity);
-      return { task, contract: speechContract(task), parse: (answer, projected) => parseSpeech(answer, task, projected.scriptRoles, projected.self.role) };
+      return { task, contract: speechContract(task), parse: (answer, projected, snapshot) => {
+        const cards = projected.scriptRoles.map((card, i) => ({ ...card, mechanics: snapshot.scriptRoles[i]!.mechanics,
+          category: /^(镇民|外来者|爪牙|恶魔)。/u.exec(snapshot.scriptRoles[i]!.ability)?.[1] }));
+        return parseSpeech(answer, task, cards, projected.self.role, projected.viewpoint.claimedRoleId, projected.players.map(player => player.name));
+      } };
     }),
     decide: (context, question, call = {}) => invoke('decide', question.kind === 'nominate' ? 'nomination' : question.kind === 'vote' ? 'vote' : 'ability', context, call, () => {
       const task = prepareQuestion(question);

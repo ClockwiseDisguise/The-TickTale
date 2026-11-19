@@ -1,5 +1,18 @@
 import type { AbortSignalLike } from '../client/chat-completion.js';
 
+export const playerRoleMechanics = ['first-night-pair-townsfolk', 'first-night-pair-outsider', 'first-night-pair-minion',
+  'first-night-count', 'first-night-single-role', 'living-neighbor-count', 'two-player-demon', 'executed-role',
+  'night-death-role', 'execution-loss'] as const;
+export type PlayerRoleMechanic = typeof playerRoleMechanics[number];
+
+export interface PlayerRoleAdviceQuery { readonly roleId: string; readonly kind: 'play' | 'bluff' }
+export interface PlayerRoleAdvice extends PlayerRoleAdviceQuery {
+  readonly paragraphs: readonly string[];
+  readonly source?: { readonly url: string; readonly revisionId: number };
+}
+export type PlayerRoleAdviceLoader = (queries: readonly PlayerRoleAdviceQuery[], call: { signal: AbortSignalLike; deadlineAt: number }) =>
+  Promise<readonly PlayerRoleAdvice[]>;
+
 export type PlayerPhase = 'setup' | 'night' | 'day';
 export interface PlayerFact {
   readonly id: string;
@@ -39,6 +52,7 @@ export interface EvidenceItem {
 export interface SeatViewpoint {
   readonly evidence: readonly EvidenceItem[];
   readonly position?: string;
+  readonly claimedRoleId?: string;
 }
 
 /** The host supplies already-authorized observations, including perceived identity. */
@@ -51,7 +65,7 @@ export interface PlayerContext {
   readonly stage?: string;
   readonly self: { readonly role: string | null; readonly alignment: 'good' | 'evil' | null };
   readonly players: readonly { readonly id: string; readonly seat: number; readonly name: string; readonly alive: boolean }[];
-  readonly scriptRoles?: readonly { readonly id: string; readonly name: string; readonly ability: string; readonly missingPublicAbility?: boolean }[];
+  readonly scriptRoles?: readonly { readonly id: string; readonly name: string; readonly ability: string; readonly mechanics?: PlayerRoleMechanic; readonly missingPublicAbility?: boolean }[];
   readonly publicFacts?: readonly PlayerFact[];
   readonly information?: readonly PlayerObservation[];
   /** Only committed actions, never unsent drafts. */

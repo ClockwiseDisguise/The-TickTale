@@ -1,4 +1,5 @@
 import type { PlayerContext, PlayerFact, PlayerObservation, PlayerPhase, PlayerTask } from './types.js';
+import { playerRoleMechanics } from './types.js';
 import { playerChatId } from './evidence.js';
 import { projectTaskContext } from './task-context.js';
 import { boolean, integer, member, text, unique } from './validation.js';
@@ -13,7 +14,7 @@ function observations(rows: readonly PlayerObservation[], owner: string, taskAwa
 }
 
 /** Projection deliberately reconstructs every field, including nested rows. */
-export function projectPlayerContext(input: PlayerContext, maxChars: number, task?: PlayerTask) {
+export function snapshotPlayerContext(input: PlayerContext, taskAware = true) {
   const gameId = text(input.gameId, 200), playerId = text(input.playerId, 200);
   const players = input.players.map(row => ({ id: text(row.id, 200), seat: integer(row.seat), name: text(row.name, 100), alive: boolean(row.alive) }));
   unique(players.map(row => row.id));
@@ -29,7 +30,7 @@ export function projectPlayerContext(input: PlayerContext, maxChars: number, tas
       text(row.recipientId, 200);
     }
     const id = playerChatId(row);
-    messages.set(id, { ...(task ? { id } : {}), gameId, seq: integer(row.seq), day: integer(row.day, 0), phase: member(row.phase, phases), senderId,
+    messages.set(id, { ...(taskAware ? { id } : {}), gameId, seq: integer(row.seq), day: integer(row.day, 0), phase: member(row.phase, phases), senderId,
       ...(row.recipientId === undefined ? {} : { recipientId: row.recipientId }), body: text(row.body, 600), interpretation: 'unverified-player-claim' });
   }
   const context = {
@@ -38,10 +39,11 @@ export function projectPlayerContext(input: PlayerContext, maxChars: number, tas
     self: { role: input.self.role === null ? null : text(input.self.role, 100), alignment: member(input.self.alignment, ['good', 'evil', null] as const) },
     players,
     scriptRoles: (input.scriptRoles ?? []).map(row => ({ id: text(row.id, 100), name: text(row.name, 100), ability: text(row.ability),
-      ...(task && row.missingPublicAbility === true ? { missingPublicAbility: true } : {}) })),
-    information: observations(input.information ?? [], playerId, !!task),
+      ...(taskAware && row.mechanics !== undefined ? { mechanics: member(row.mechanics, playerRoleMechanics) } : {}),
+      ...(taskAware && row.missingPublicAbility === true ? { missingPublicAbility: true } : {}) })),
+    information: observations(input.information ?? [], playerId, taskAware),
     publicFacts: [...new Map((input.publicFacts ?? []).map(row => {
-      const projected = fact(row, !!task);
+      const projected = fact(row, taskAware);
       if (projected.claimantSeat === undefined) return [row.id, projected] as const;
       const speaker = players.find(player => player.seat === projected.claimantSeat);
       const statement = row.statementBody;
@@ -50,8 +52,13 @@ export function projectPlayerContext(input: PlayerContext, maxChars: number, tas
         ...(statement !== undefined && row.observedChatCount !== undefined ? { observedChatCount: integer(row.observedChatCount, 0) } : {}),
         ...(speaker ? { speakerId: speaker.id } : {}), interpretation: 'unverified-player-claim' as const }] as const;
     })).values()],
-    actions: observations(input.actions ?? [], playerId, !!task), chat: [...messages.values()], historyTruncated: false,
+    actions: observations(input.actions ?? [], playerId, taskAware), chat: [...messages.values()], historyTruncated: false,
   };
+  return context;
+}
+
+export function projectPlayerContext(input: PlayerContext, maxChars: number, task?: PlayerTask) {
+  const context = snapshotPlayerContext(input, !!task);
   if (task) return projectTaskContext(context, task, maxChars);
   // Preserve identity and rules, then private information, before older conversation.
   let chars = JSON.stringify(context).length;
