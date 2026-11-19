@@ -10,7 +10,7 @@ export interface SpeechRoleCard {
 }
 
 const ownReport = /^(?:(?:昨晚|昨夜|首夜|第一夜|每晚|每夜|第[二三四五六七八九2-9][晚夜])?我|(?:昨晚|昨夜|首夜|每晚|每夜)(?:主动|自行|自己|选|查|验|得到|得知))/u;
-const correctionOrDeduction = /口误|说错|撤回|退水|收回|澄清|更正|可能|推测|我猜|我怀疑|我觉得|也许|不确定|好像/u;
+const correctionOrDeduction = /(?:不是|没|并非)说|口误|说错|撤回|退水|收回|澄清|更正|可能|推测|我猜|我怀疑|我觉得|也许|不确定|好像/u;
 const deniedAction = /(?:不能|不会|并非|并不|没有|没|不是|从未|并未)(?:用(?:过)?(?:技能|能力))?(?:主动|自己|自行|得到|得知|查|验|选|每晚|每夜|夜死|夜里|被杀|输)/u;
 const socialAction = /私聊|当面|发言|聊天|核对说法|盘逻辑|找人核对/u;
 const choseTarget = /(?:主动|自行|自己)(?:用技能)?(?:查验|查|验)(?:了|过|的)?\s*\d+号|(?:选(?:择)?|点)(?:了|中|的是)?\s*\d+号[^，。]{0,25}(?:查|验|看身份)|(?:查验|验)(?:了)?\s*\d+号/u;
@@ -57,17 +57,38 @@ function conflictsWithReading(mechanic: PlayerRoleMechanic, clause: string, role
   }
 }
 
+const executionLoss = /^(?:如果|只要|要是)?我(?:只要|如果|要是)?(?:在)?(?:夜里|夜晚|夜间|晚上)?(?:被杀|死(?:亡|了)?|一死|被刀|吃刀|夜死)[，,\s]*(?:那|那么)?(?:善良(?:阵营)?|好人(?:阵营)?|我们)(?:就|都|一定|会)*(?:输|落败|失败)/u;
+
+// An immediate correction can qualify the preceding clause. A withdrawal naming a different accusation cannot.
+const correctsPrevious = /^(?:(?:我)?(?:刚才|先前)?(?:这|那)(?:句(?:话)?|个说法|一条)|刚才(?:的)?(?:说法|那句)|这(?:是|算)|那(?:是|算)|是(?:我)?(?:的)?(?:口误|误报))[^，。]{0,12}(?:口误|说错|错了|误报|收回|撤回)|^(?:是(?:我)?(?:的)?口误|我(?:收回|撤回)(?:刚才)?这句(?:话)?)[。！!]?$/u;
+
+function qualified(clause: string, next = '') {
+  return /[？?]$/u.test(clause) || correctionOrDeduction.test(clause) || correctsPrevious.test(next);
+}
+
 /** Apply only to a speaker's attributed words under an explicitly claimed role. */
 export function validateSkillReport(words: string, role: SpeechRoleCard, roles: readonly SpeechRoleCard[], names: readonly string[]) {
   if (!role.mechanics) return;
   for (const [sentence] of words.matchAll(/[^。；;！？!?]+[。；;！？!?]?/gu)) {
-    if (/[？?]$/u.test(sentence) || correctionOrDeduction.test(sentence)) continue;
-    if (role.mechanics === 'execution-loss' &&
-      /(?:^|[，,])\s*(?:如果|只要|要是)?我(?:只要|如果|要是)?(?:在)?(?:夜里|夜晚|夜间|晚上)?(?:被杀|死(?:亡|了)?|一死|被刀|吃刀|夜死)[，,\s]*(?:那|那么)?(?:善良(?:阵营)?|好人(?:阵营)?|我们)(?:就|都|一定|会)*(?:输|落败|失败)/u.test(sentence))
-      throw new Error('圣徒的落败条件是被处决，请核对触发时机或撤回该说法');
-    for (const clause of sentence.split(/[，,]/u)) {
-      if (ownReport.test(clause.trim()) && conflictsWithReading(role.mechanics, clause, roles, names))
-        throw new Error('本人技能报告与自称角色的公开能力不符，请核对选人、时机和信息范围，或撤回该报告');
+    const clauses = sentence.split(/[，,]/u).map(clause => clause.trim());
+    for (let i = 0; i < clauses.length; i++) {
+      const clause = clauses[i]!, next = clauses[i + 1] ?? '';
+      if (role.mechanics === 'execution-loss') {
+        const joined = !executionLoss.test(clause) && next !== '';
+        const condition = joined ? clause + '，' + next : clause;
+        if (executionLoss.test(condition) && !qualified(condition, clauses[i + (joined ? 2 : 1)]))
+          throw new Error('圣徒的落败条件是被处决，请核对触发时机或撤回该说法');
+        continue;
+      }
+      // A contrast can introduce a second affirmative predicate with the same first-person subject.
+      const predicates = clause.split(/(?:但是|但|然而|而是|不过|随后|然后|却)(?=我|昨[晚夜]|主动|自行|自己|选择|查验|得知|验了|查到)/u);
+      let own = predicates[0] === '' && ownReport.test(clauses[i - 1] ?? '');
+      for (const [index, predicate] of predicates.entries()) {
+        if (!predicate) continue;
+        own = ownReport.test(predicate) || (own && /^(?:主动|自行|自己|选择|查验|得知|验了|查到)/u.test(predicate));
+        if (own && !qualified(predicate, predicates[index + 1] ?? next) && conflictsWithReading(role.mechanics, predicate, roles, names))
+          throw new Error('本人技能报告与自称角色的公开能力不符，请核对选人、时机和信息范围，或撤回该报告');
+      }
     }
   }
 }

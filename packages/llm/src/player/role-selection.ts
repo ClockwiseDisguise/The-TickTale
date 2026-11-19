@@ -6,6 +6,19 @@ export function hasPublicAbility(role: Role) {
   return !role.missingPublicAbility && !/^(?:[^。]+。)?暂无公开能力说明。?$/u.test(role.ability);
 }
 
+/** The host may append the engine spelling of a catalogue role. Keep custom cards and IDs distinct. */
+export function distinctSpeechRoles<T extends Role>(roles: readonly T[], perceivedRole: string | null): T[] {
+  const cards = new Map<string, T>();
+  for (const role of roles) {
+    const key = hasPublicAbility(role)
+      ? JSON.stringify([role.id.replaceAll('-', '').toLowerCase(), role.name, role.ability, role.mechanics])
+      : JSON.stringify([role.id]);
+    const prior = cards.get(key);
+    if (!prior || role.id === perceivedRole || (prior.id !== perceivedRole && role.id < prior.id)) cards.set(key, role);
+  }
+  return [...cards.values()];
+}
+
 export interface SpeechRolePlan {
   readonly coverCandidateIds: readonly string[];
   readonly queries: readonly PlayerRoleAdviceQuery[];

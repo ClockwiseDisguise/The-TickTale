@@ -85,7 +85,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       let context: ReturnType<typeof project>;
       try {
         prepared = prepare();
-        snapshot = snapshotPlayerContext(input);
+        snapshot = snapshotPlayerContext(input, prepared.task);
         knowledge = prepareTaskKnowledge(snapshot, prepared.task);
         context = project();
       } catch { throw error('invalid-request'); }

@@ -1,5 +1,6 @@
 import type { PlayerContext, PlayerFact, PlayerObservation, PlayerPhase, PlayerTask } from './types.js';
 import { playerRoleMechanics } from './types.js';
+import { distinctSpeechRoles } from './role-selection.js';
 import { playerChatId } from './evidence.js';
 import { projectTaskContext } from './task-context.js';
 import { boolean, integer, member, text, unique } from './validation.js';
@@ -14,7 +15,8 @@ function observations(rows: readonly PlayerObservation[], owner: string, taskAwa
 }
 
 /** Projection deliberately reconstructs every field, including nested rows. */
-export function snapshotPlayerContext(input: PlayerContext, taskAware = true) {
+export function snapshotPlayerContext(input: PlayerContext, task?: PlayerTask) {
+  const taskAware = task !== undefined;
   const gameId = text(input.gameId, 200), playerId = text(input.playerId, 200);
   const players = input.players.map(row => ({ id: text(row.id, 200), seat: integer(row.seat), name: text(row.name, 100), alive: boolean(row.alive) }));
   unique(players.map(row => row.id));
@@ -54,11 +56,12 @@ export function snapshotPlayerContext(input: PlayerContext, taskAware = true) {
     })).values()],
     actions: observations(input.actions ?? [], playerId, taskAware), chat: [...messages.values()], historyTruncated: false,
   };
+  if (task && 'reason' in task) context.scriptRoles = distinctSpeechRoles(context.scriptRoles, context.self.role);
   return context;
 }
 
 export function projectPlayerContext(input: PlayerContext, maxChars: number, task?: PlayerTask) {
-  const context = snapshotPlayerContext(input, !!task);
+  const context = snapshotPlayerContext(input, task);
   if (task) return projectTaskContext(context, task, maxChars);
   // Preserve identity and rules, then private information, before older conversation.
   let chars = JSON.stringify(context).length;

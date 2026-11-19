@@ -64,6 +64,52 @@ it('reconstructs the latest delivered claim before trimming, including quoted ro
   expect(buildSeatViewpoint({ ...input, chat: [...chat, said('我退水。', 91)] }).claimedRoleId).toBeUndefined();
 });
 
+it.each(['！', '!', '。'])('reopens cover suggestions after an emphatic withdrawal %s while leaving questions unresolved', async punctuation => {
+  const input = { ...seat(), chat: [said('我是间谍。'), said('我退水' + punctuation, 2)] };
+  expect(buildSeatViewpoint({ ...input, chat: [input.chat[0]!, said('我退水？', 2)] }).claimedRoleId).toBe('spy');
+  const loadRoleAdvice = vi.fn<PlayerRoleAdviceLoader>(async () => []);
+  const fake = model(quiet);
+  await createLlmPlayer({ loadCredentials: credentials, loadRoleAdvice, fetch: fake.fetch }).speak(input, speech);
+  const c = JSON.parse(fake.calls[0]!.messages[1]!.content).context;
+  expect(c.viewpoint.claimedRoleId).toBeUndefined();
+  expect(c.coverCandidateIds).toHaveLength(2);
+});
+
+it('keeps all reports out of the speaker’s own claim and links each uniquely identifiable quoted source', async () => {
+  const input = { ...seat(), chat: [said('我在听。', 1, 'p3'), said('我是共情者。', 2, 'p4'),
+    said('听说，我是间谍。3号说：“我在听。”4号说：“我是共情者。”', 3)] };
+  const memory = buildSeatViewpoint(input);
+  expect(memory.claimedRoleId).toBeUndefined();
+  const claims = memory.evidence.filter(r => r.kind === 'claim');
+  expect(claims[2]!.sourceIds).toEqual([claims[0]!.id, claims[1]!.id]);
+  const body = '听说，我是间谍。3号说：“我在听。”';
+  const fake = model({ kind: 'public', body });
+  await createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch }).speak(input, speech);
+  expect(fake.calls).toHaveLength(1);
+});
+
+it.each([
+  ['Investigator', 'investigator', rows[1]], ['Fortuneteller', 'fortune-teller', rows[3]], ['Spy', 'spy', rows[6]],
+] as const)('resolves catalogue %s and perceived %s to the same known speech role', async (catalogue, engine, card) => {
+  const scriptRoles = [{ ...card, id: catalogue }, ...rows.filter(r => r.id !== card.id), { ...card, id: engine },
+    { id: 'FooBar', name: '自创甲', ability: '暂无公开能力说明。' }, { id: 'foo-bar', name: '自创乙', ability: '暂无公开能力说明。' }];
+  const input = { ...seat(), self: { role: engine, alignment: 'good' as const }, scriptRoles };
+  const body = '我是' + card.name + '。';
+  const loadRoleAdvice = vi.fn<PlayerRoleAdviceLoader>(async () => []);
+  const fake = model({ kind: 'public', body });
+  const player = createLlmPlayer({ loadCredentials: credentials, loadRoleAdvice, fetch: fake.fetch });
+  await player.speak(input, speech);
+  expect(fake.calls).toHaveLength(1);
+  const initial = JSON.parse(fake.calls[0]!.messages[1]!.content).context;
+  expect(initial.coverCandidateIds).not.toContain(catalogue);
+  expect(initial.scriptRoles.map((r: {id: string}) => r.id)).toEqual(expect.arrayContaining(['FooBar', 'foo-bar']));
+  const delivered = { ...input, chat: [said(body)] };
+  expect(buildSeatViewpoint(delivered).claimedRoleId).toBe(engine);
+  await player.speak(delivered, speech);
+  expect(fake.calls).toHaveLength(2);
+  expect(loadRoleAdvice.mock.calls[1]![0]).toEqual([{ roleId: engine, kind: 'play' }]);
+});
+
 it('loads an omitted card once for the existing repair and snapshots caller data before credentials and Wiki waits', async () => {
   const input = { ...seat(), scriptRoles: rows.map(r => ({ ...r, ability: r.ability as string })), chat: [said('我在听。')] };
   let name: string, id: string, ability: string;

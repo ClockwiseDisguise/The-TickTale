@@ -37,6 +37,16 @@ it.each([
   expect(await speak(role, '我是「' + role + '」。', [report])).toEqual({ intent: { kind: 'silent' }, calls: 2 });
 });
 
+it.each([
+  '昨晚我主动验了4号，我猜3号也有问题。',
+  '昨晚我主动验了4号，你们私聊了吗？',
+  '我昨晚没私聊但主动验了4号。', '我昨晚没私聊，但主动验了4号。',
+  '我收回对3号的指控，但我昨晚主动验了4号。',
+  '昨晚我主动验了4号，我收回对3号的指控。',
+])('checks an independent affirmative report despite a nearby qualifier: %s', async report => {
+  expect(await speak('调查员', report, undefined, true)).toEqual({ intent: { kind: 'silent' }, calls: 2 });
+});
+
 it('checks against the delivered cover even when a later standalone report omits a role', async () => {
   expect(await speak('调查员', '昨晚我主动验了4号，是坏人。', undefined, true)).toEqual({ intent: { kind: 'silent' }, calls: 2 });
 });
@@ -44,7 +54,9 @@ it('checks against the delivered cover even when a later standalone report omits
 it.each([
   ['调查员', '首夜我得知2号和4号中有一人是间谍。'], ['调查员', '3号说：“昨晚我主动验了4号，是坏人。”'],
   ['调查员', '3号说，昨晚我主动验了4号，是坏人。'], ['调查员', '调查员不能主动验人。'],
-  ['调查员', '我先前说主动验人是口误。'], ['调查员', '我主动找4号私聊核对。'],
+  ['调查员', '我先前说主动验人是口误。'], ['调查员', '昨晚我主动验了4号，那句是我的口误。'],
+  ['调查员', '我昨晚没有主动验4号，但3号主动验了4号。'], ['调查员', '我不是说昨晚我主动验了4号。'],
+  ['调查员', '听说，昨晚我主动验了4号。3号说：“我在听。”'], ['调查员', '我主动找4号私聊核对。'],
   ['调查员', '你觉得我昨晚主动选了4号验人吗？'], ['共情者', '我猜4号是圣徒。'],
   ['占卜师', '我昨晚查了2号和4号，里面有恶魔。'], ['守鸦人', '我夜里死了，查到4号是圣徒。'],
   ['圣徒', '如果我被处决，好人就会输。'], ['圣徒', '如果我夜死，好人不会输。'], ['圣徒', '我不是说只要我死，好人就输。'],
