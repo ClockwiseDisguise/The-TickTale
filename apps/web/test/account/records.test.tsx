@@ -135,6 +135,53 @@ it.each(recordViews)('hides the previous account’s $label immediately and igno
   await act(async () => { oldRefresh.resolve(Response.json(body)); });
   expect(screen.queryByText('洗衣妇')).toBeNull();
 });
+const gameDetail = { gameId: 'game-1', winner: 'good', endedAt: 1730000000000, players: [
+  { seat: 1, displayName: '阿明', role: 'washerwoman', alignment: 'good', won: true, alive: true },
+  { seat: 2, displayName: '小夜', role: 'imp', alignment: 'evil', won: false, alive: false },
+] };
+function stubDialog() {
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+}
+it('opens a history game detail and lists every participant', async () => {
+  stubDialog();
+  const fetcher = vi.fn(async (path: string) => path.endsWith('/games/game-1')
+    ? Response.json(gameDetail)
+    : Response.json({ recent: [entry], favorites: [] }));
+  vi.stubGlobal('fetch', fetcher);
+  render(<GameHistory accountId="me" own />);
+  fireEvent.click(await screen.findByRole('button', { name: '查看对局 game-1 详情' }));
+  await screen.findByText('小夜');
+  expect(fetcher).toHaveBeenCalledWith('/api/accounts/me/games/game-1', expect.objectContaining({ credentials: 'include' }));
+  expect(screen.getByText('善良阵营胜利')).toBeTruthy();
+  expect(screen.getByText('小恶魔')).toBeTruthy();
+  expect(screen.getByText('存活')).toBeTruthy();
+  expect(screen.getByText('出局')).toBeTruthy();
+});
+it('retries a failed game detail request', async () => {
+  stubDialog();
+  let fails = true;
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (!path.endsWith('/games/game-1')) return Response.json({ recent: [entry], favorites: [] });
+    if (fails) { fails = false; return Response.json({ error: { message: '服务暂不可用' } }, { status: 503 }); }
+    return Response.json(gameDetail);
+  }));
+  render(<GameHistory accountId="me" own />);
+  fireEvent.click(await screen.findByRole('button', { name: '查看对局 game-1 详情' }));
+  await screen.findByText('暂时无法读取对局详情，请稍后重试。');
+  fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
+  await screen.findByText('小夜');
+});
+it('explains when a game detail is no longer visible', async () => {
+  stubDialog();
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => path.endsWith('/games/game-1')
+    ? Response.json({ error: { code: 'game-record-not-found', message: 'game record not found' } }, { status: 404 })
+    : Response.json({ recent: [entry], favorites: [] })));
+  render(<GameHistory accountId="me" own />);
+  fireEvent.click(await screen.findByRole('button', { name: '查看对局 game-1 详情' }));
+  await screen.findByText('该对局记录不可见或已不在保留范围内。');
+  expect(screen.queryByRole('button', { name: '重新加载' })).toBeNull();
+});
 function ownPage() {
   return render(<ProfilePage profile={profile} transport={{ updateProfile: vi.fn() }} onUpdate={() => {}} onHome={() => {}} activeRoom={null} onResume={() => {}} notify={() => {}} />);
 }

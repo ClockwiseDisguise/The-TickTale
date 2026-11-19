@@ -9,6 +9,10 @@
 .record-list { margin: 8px 0 0; padding: 0; list-style: none; }
 .record-list > li { display: flex; align-items: center; gap: 20px; padding: 18px 0; border-bottom: 1px solid var(--line); }
 .record-list > li:last-child { border-bottom: 0; }
+.record-open { display: flex; align-items: center; gap: 20px; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
+.record-open:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 4px; }
+.record-open__chevron { flex: none; color: var(--subtle); }
+.record-open:is(:hover, :focus-visible) .record-open__chevron, .record-open:is(:hover, :focus-visible) .record-identity strong { color: var(--gold-bright); }
 .record-result { flex: none; font-size: 1.125rem; }
 .record-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; flex: 1; min-width: 0; }
 .record-identity time, .record-identity small { font-size: .8125rem; color: var(--subtle); }
@@ -22,6 +26,18 @@
 .records-role-table th, .records-role-table td { padding: 12px 8px; border-bottom: 1px solid var(--line); font-weight: 400; font-variant-numeric: tabular-nums; }
 .records-role-table thead { color: var(--subtle); }
 .records-role-table tr > :not(:first-child) { text-align: right; }
+.record-detail-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0 18px; }
+.record-detail-winner { padding: 3px 12px; border: 1px solid color-mix(in srgb, var(--success) 40%, transparent); border-radius: 5px; background: color-mix(in srgb, var(--success) 15%, transparent); color: var(--success); font-size: .9375rem; }
+.record-detail-winner--evil { border-color: color-mix(in srgb, var(--danger) 42%, transparent); background: color-mix(in srgb, var(--danger) 31%, transparent); color: var(--danger); }
+.record-detail-summary time, .record-detail-summary small { color: var(--subtle); font-size: .8125rem; }
+.record-detail-summary small { flex-basis: 100%; overflow-wrap: anywhere; }
+.record-detail-table-wrap { overflow-x: auto; }
+.record-detail-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .9375rem; }
+.record-detail-table th { padding: 10px 8px; border-bottom: 1px solid var(--line); color: var(--subtle); font-weight: 400; font-size: .8125rem; white-space: nowrap; }
+.record-detail-table td { padding: 10px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.record-detail-table tr:last-child td { border-bottom: 0; }
+.record-detail-role { display: inline-flex; align-items: center; gap: 8px; }
+.record-detail-dead .record-detail-player { color: var(--subtle); text-decoration: line-through; }
 .player-records { margin-top: 20px; }
 .player-records .records-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .player-records .record-identity time { flex-basis: 100%; }
@@ -31,6 +47,7 @@
   .records-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; padding-bottom: 16px; }
   .records-totals dd { font-size: 1.5rem; }
   .record-list > li { gap: 12px; padding-block: 14px; }
+  .record-open { gap: 12px; }
   .record-identity { gap: 4px 8px; }
   .record-identity time { flex-basis: 100%; }
   .player-records .records-history, .player-records .records-stats { padding: 10px; }
