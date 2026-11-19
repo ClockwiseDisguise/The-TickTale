@@ -1,6 +1,6 @@
 {
   "date": "2026-11-19",
-  "status": "implementation-verified; final broad review pending",
+  "status": "complete",
   "baseline": "4ebf8492171e711aa1c6e0f2517ac168a7fe635d",
   "branch": "codex/ai-wiki-knowledge",
   "source": {
@@ -33,28 +33,31 @@
       "tests": 32
     },
     "sourceTaskReview": "clean after fix round 1",
-    "llmTask": "review clean at1b3cdbf;363/363 whole-workspace run",
+    "llmTask": "373/373 final standalone LLM suite at7b1000c; types and diffcheck passed",
     "serverFactory": "review clean at5a2381d;5/5 targeted integration,317/317 server whole run",
-    "finalReview": "pending",
+    "finalReview": {
+      "base": "4ebf849",
+      "reviewHead": "fca726c",
+      "consolidatedFix": "f015cba",
+      "residualFix": "7b1000c",
+      "outcome": "All Important findings addressed and independently rechecked.",
+      "parked": 0
+    },
     "workspaceTests": {
-      "command": "pnpm test",
+      "command": "pnpm -r --workspace-concurrency=2 --if-present test",
+      "commit": "7b1000c",
       "exitCode": 0,
-      "passed": 2903,
+      "passed": 2913,
       "skipped": 1,
       "packages": [
         {
-          "package": "packages/accounts",
-          "passed": 159,
-          "skipped": 0
-        },
-        {
-          "package": "packages/protocol",
-          "passed": 124,
-          "skipped": 0
-        },
-        {
           "package": "packages/core",
           "passed": 513,
+          "skipped": 0
+        },
+        {
+          "package": "packages/accounts",
+          "passed": 159,
           "skipped": 0
         },
         {
@@ -63,19 +66,24 @@
           "skipped": 0
         },
         {
-          "package": "packages/room",
-          "passed": 301,
+          "package": "packages/protocol",
+          "passed": 124,
           "skipped": 0
         },
         {
           "package": "packages/llm",
-          "passed": 363,
+          "passed": 373,
           "skipped": 0
         },
         {
           "package": "packages/persistence",
           "passed": 109,
           "skipped": 1
+        },
+        {
+          "package": "packages/room",
+          "passed": 301,
+          "skipped": 0
         },
         {
           "package": "apps/web",
@@ -92,15 +100,22 @@
     },
     "workspaceTypes": {
       "command": "pnpm typecheck",
+      "commit": "7b1000c",
       "exitCode": 0,
       "packages": 10
     },
     "webBuild": {
       "command": "pnpm build",
+      "commit": "7b1000c",
       "exitCode": 0,
       "warnings": [
         "Rollup annotations in unchanged Zod dependency. Lockfile change only adds direct parse5 runtime entry."
       ]
+    },
+    "parallelRun": {
+      "command": "pnpm test concurrent with workspace typecheck and fixture export",
+      "commit": "f015cba",
+      "outcome": "One existing 5000ms quality-fixture timeout under oversubscription; standalone LLM373/373 passed. Final full run uses workspace-concurrency2, unchanged test thresholds."
     }
   },
   "baselineParity": {
@@ -117,18 +132,18 @@
       "packages/llm/src/client/chat-completion.ts": "52034ca6bb83f984ff0691578a26affa54294650b4f4bf091256bed15fb80e5f",
       "packages/llm/src/client/connection-test.ts": "d399efa162d94d836b5c11dbbfea168b85d709f2771a0cd355014908f5fb5bbb",
       "packages/llm/src/client/index.ts": "cb060bb81fb6a9ab6fa6b51dc5c76124d679a0818a155f4baff888208285a470",
-      "packages/llm/src/player/chat.ts": "a8e41d28279abf31a8c997ba68527929592a078f956605a4a4c1e5ef91d372ba",
+      "packages/llm/src/player/chat.ts": "4d885858fa94828b51a1e9a7d3d8c564c65bb00c720abbcbc08f38d089b4d943",
       "packages/llm/src/player/context.ts": "e80b34d5304038b3782b153d039d64228714fe279bb510b88725c9861551b123",
       "packages/llm/src/player/decision.ts": "d0b97f446b6ce17745dffca947f8a47e5f6b821e032ef50001eca979b1f743a9",
-      "packages/llm/src/player/evidence.ts": "1333dc695c0c9505a45d92f72d27a78e52858a27bb13a170d49cc61bfe7e36f1",
+      "packages/llm/src/player/evidence.ts": "551aea00e7a80ed7a3969b421b405d69f95dcec826110c67b8acd92b0d7e844a",
       "packages/llm/src/player/prompts.ts": "af2b4908a72fcce117a448c131c47a4279d3f0fa396e6df3e8ca58db735046c4",
       "packages/llm/src/player/provider.ts": "9118e0baa58ed419e74ce9a3ca18f628a61dc67328095008e2dd9d29259064be",
-      "packages/llm/src/player/role-advice.ts": "8c61ab56301840ae10fc87995145a16a8b6906f7569b712011fe9f9845668949",
-      "packages/llm/src/player/role-mechanics.ts": "84735a5cd23e50c88ea8627c637283dbf656450a89824d8465fba462171a3a16",
+      "packages/llm/src/player/role-advice.ts": "ac93c545fe36f862659c83f734d1f375db3abbda98b1090ed7288668bffc7716",
+      "packages/llm/src/player/role-mechanics.ts": "5a86ce065ea0aac3c83d8cc507f8049c34c8cde0f1ff1d0a165d080c7d0e3dc8",
       "packages/llm/src/player/role-selection.ts": "508cd7b0e065169d23afab36efc19cf5ead7fe0f7d4cdf3113f379429f120abf",
       "packages/llm/src/player/speech-scheduler-types.ts": "9e700077107494b85750aef549696c696aa9a6cd76946c85101be0eac0a79e57",
       "packages/llm/src/player/speech-scheduler.ts": "155b0ebd92cbed41baa44690c9a154c8d021a0ec1b25a3ba7c2ef22886dd6cf9",
-      "packages/llm/src/player/speech-text.ts": "1853f27932451551ed0fe654cd4f8212afe9dcd68c843258181ce1baa0e2c9fa",
+      "packages/llm/src/player/speech-text.ts": "f2097e7208b38a793a489290b0ce7cc51b6e4aac421b9a88f6f30ea89f3dfd16",
       "packages/llm/src/player/speech-timing.ts": "35d13bf9a743825bbf88dcb6634f25c27cda9ff5e9aa9e0b24525ea63278bc78",
       "packages/llm/src/player/task-context.ts": "080383c57c4c454337ac8eef32293226c6280bffb14b6b2b24eacec42fd0435e",
       "packages/llm/src/player/types.ts": "1874ea429ad471bd3db543cec534ca580410ae312208ba81f5d8268433902d97",
@@ -439,12 +454,44 @@
       }
     ],
     "conclusion": "新增发言知识有实际token开销；本次两版均无额外纠错调用，不能据五题单样本推断错误率、胜率或整局token下降。",
-    "providerCommit": "1b3cdbf"
+    "receiptsProviderCommit": "1b3cdbf",
+    "finalReplay": {
+      "commit": "7b1000c",
+      "sourceCode": {
+        "apps/server/src/application/services/player-wiki-knowledge.ts": "727f8739a2ad7b8aa8e2f651ced5e65907a12af9e06f57b5f0cd8da49f47a1e3",
+        "apps/server/src/application/services/room-ai-player-reference.ts": "33ac0096f48ee402a692c6ecea7909d88ad50bd12e5e0bafc7ed5bfe1089db0f",
+        "packages/characters/src/role-wiki-details.ts": "5e3e14e8f48a4f6489d5259e578cdfbe35a2af7a489695dfffd9ef3bb8f187e3",
+        "packages/llm/src/client/chat-completion.ts": "52034ca6bb83f984ff0691578a26affa54294650b4f4bf091256bed15fb80e5f",
+        "packages/llm/src/client/connection-test.ts": "d399efa162d94d836b5c11dbbfea168b85d709f2771a0cd355014908f5fb5bbb",
+        "packages/llm/src/client/index.ts": "cb060bb81fb6a9ab6fa6b51dc5c76124d679a0818a155f4baff888208285a470",
+        "packages/llm/src/player/chat.ts": "4d885858fa94828b51a1e9a7d3d8c564c65bb00c720abbcbc08f38d089b4d943",
+        "packages/llm/src/player/context.ts": "e80b34d5304038b3782b153d039d64228714fe279bb510b88725c9861551b123",
+        "packages/llm/src/player/decision.ts": "d0b97f446b6ce17745dffca947f8a47e5f6b821e032ef50001eca979b1f743a9",
+        "packages/llm/src/player/evidence.ts": "551aea00e7a80ed7a3969b421b405d69f95dcec826110c67b8acd92b0d7e844a",
+        "packages/llm/src/player/prompts.ts": "af2b4908a72fcce117a448c131c47a4279d3f0fa396e6df3e8ca58db735046c4",
+        "packages/llm/src/player/provider.ts": "9118e0baa58ed419e74ce9a3ca18f628a61dc67328095008e2dd9d29259064be",
+        "packages/llm/src/player/role-advice.ts": "ac93c545fe36f862659c83f734d1f375db3abbda98b1090ed7288668bffc7716",
+        "packages/llm/src/player/role-mechanics.ts": "5a86ce065ea0aac3c83d8cc507f8049c34c8cde0f1ff1d0a165d080c7d0e3dc8",
+        "packages/llm/src/player/role-selection.ts": "508cd7b0e065169d23afab36efc19cf5ead7fe0f7d4cdf3113f379429f120abf",
+        "packages/llm/src/player/speech-scheduler-types.ts": "9e700077107494b85750aef549696c696aa9a6cd76946c85101be0eac0a79e57",
+        "packages/llm/src/player/speech-scheduler.ts": "155b0ebd92cbed41baa44690c9a154c8d021a0ec1b25a3ba7c2ef22886dd6cf9",
+        "packages/llm/src/player/speech-text.ts": "f2097e7208b38a793a489290b0ce7cc51b6e4aac421b9a88f6f30ea89f3dfd16",
+        "packages/llm/src/player/speech-timing.ts": "35d13bf9a743825bbf88dcb6634f25c27cda9ff5e9aa9e0b24525ea63278bc78",
+        "packages/llm/src/player/task-context.ts": "080383c57c4c454337ac8eef32293226c6280bffb14b6b2b24eacec42fd0435e",
+        "packages/llm/src/player/types.ts": "1874ea429ad471bd3db543cec534ca580410ae312208ba81f5d8268433902d97",
+        "packages/llm/src/player/validation.ts": "661ab0925fa1cc323d7c842b1e730d249767fa0b50647b3daa163ba9b62935ec"
+      },
+      "successfulResponses": 10,
+      "reusedIdenticalPromptReceipts": 10,
+      "additionalPaidCalls": 0,
+      "networkDisabled": true
+    }
   },
   "limitations": [
     "Conservative natural-language mechanics coverage, not formal verification of all roles.",
     "No token savings claim without actual upstream receipts.",
     "Task 8 human full-game playtest remains deferred.",
     "No deployment in this batch."
-  ]
+  ],
+  "codeCommit": "7b1000c"
 }
