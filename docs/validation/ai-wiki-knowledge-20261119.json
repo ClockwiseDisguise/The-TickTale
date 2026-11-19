@@ -1,0 +1,450 @@
+{
+  "date": "2026-11-19",
+  "status": "implementation-verified; final broad review pending",
+  "baseline": "4ebf8492171e711aa1c6e0f2517ac168a7fe635d",
+  "branch": "codex/ai-wiki-knowledge",
+  "source": {
+    "sharedRoleCount": 72,
+    "bluffRoleCount": 51,
+    "extractedParagraphs": 332,
+    "originalDataBlob": "de255e35b8956f5bcaa8b4ca7ff0bf95112dec8f",
+    "auditedFrom": "frozen-public-source-cache",
+    "waitMs": 1200,
+    "activeFetchLimit": 2,
+    "successTtlMs": 1800000,
+    "failureTtlMs": 30000,
+    "liveProbe": {
+      "role": "investigator",
+      "kind": "bluff",
+      "revision": 6197,
+      "paragraphs": 8,
+      "elapsedMs": 458,
+      "received": true
+    }
+  },
+  "checks": {
+    "sourceAndEvidence": {
+      "passed": 44,
+      "commit": "4465d32",
+      "tests": 44
+    },
+    "wiki": {
+      "passed": 32,
+      "tests": 32
+    },
+    "sourceTaskReview": "clean after fix round 1",
+    "llmTask": "review clean at1b3cdbf;363/363 whole-workspace run",
+    "serverFactory": "review clean at5a2381d;5/5 targeted integration,317/317 server whole run",
+    "finalReview": "pending",
+    "workspaceTests": {
+      "command": "pnpm test",
+      "exitCode": 0,
+      "passed": 2903,
+      "skipped": 1,
+      "packages": [
+        {
+          "package": "packages/accounts",
+          "passed": 159,
+          "skipped": 0
+        },
+        {
+          "package": "packages/protocol",
+          "passed": 124,
+          "skipped": 0
+        },
+        {
+          "package": "packages/core",
+          "passed": 513,
+          "skipped": 0
+        },
+        {
+          "package": "packages/characters",
+          "passed": 288,
+          "skipped": 0
+        },
+        {
+          "package": "packages/room",
+          "passed": 301,
+          "skipped": 0
+        },
+        {
+          "package": "packages/llm",
+          "passed": 363,
+          "skipped": 0
+        },
+        {
+          "package": "packages/persistence",
+          "passed": 109,
+          "skipped": 1
+        },
+        {
+          "package": "apps/web",
+          "passed": 729,
+          "skipped": 0
+        },
+        {
+          "package": "apps/server",
+          "passed": 317,
+          "skipped": 0
+        }
+      ],
+      "skipReason": "Existing Redis integration test requires an external Redis service."
+    },
+    "workspaceTypes": {
+      "command": "pnpm typecheck",
+      "exitCode": 0,
+      "packages": 10
+    },
+    "webBuild": {
+      "command": "pnpm build",
+      "exitCode": 0,
+      "warnings": [
+        "Rollup annotations in unchanged Zod dependency. Lockfile change only adds direct parse5 runtime entry."
+      ]
+    }
+  },
+  "baselineParity": {
+    "cases": 32,
+    "matchedPrompts": 32,
+    "fakeModelRequests": 64,
+    "corpusDigest": "c272ec5607262907b3371864115f5d262d2337b78eca890994d24e0859492c12"
+  },
+  "offlineComparison": {
+    "sourceCode": {
+      "apps/server/src/application/services/player-wiki-knowledge.ts": "727f8739a2ad7b8aa8e2f651ced5e65907a12af9e06f57b5f0cd8da49f47a1e3",
+      "apps/server/src/application/services/room-ai-player-reference.ts": "33ac0096f48ee402a692c6ecea7909d88ad50bd12e5e0bafc7ed5bfe1089db0f",
+      "packages/characters/src/role-wiki-details.ts": "5e3e14e8f48a4f6489d5259e578cdfbe35a2af7a489695dfffd9ef3bb8f187e3",
+      "packages/llm/src/client/chat-completion.ts": "52034ca6bb83f984ff0691578a26affa54294650b4f4bf091256bed15fb80e5f",
+      "packages/llm/src/client/connection-test.ts": "d399efa162d94d836b5c11dbbfea168b85d709f2771a0cd355014908f5fb5bbb",
+      "packages/llm/src/client/index.ts": "cb060bb81fb6a9ab6fa6b51dc5c76124d679a0818a155f4baff888208285a470",
+      "packages/llm/src/player/chat.ts": "a8e41d28279abf31a8c997ba68527929592a078f956605a4a4c1e5ef91d372ba",
+      "packages/llm/src/player/context.ts": "e80b34d5304038b3782b153d039d64228714fe279bb510b88725c9861551b123",
+      "packages/llm/src/player/decision.ts": "d0b97f446b6ce17745dffca947f8a47e5f6b821e032ef50001eca979b1f743a9",
+      "packages/llm/src/player/evidence.ts": "1333dc695c0c9505a45d92f72d27a78e52858a27bb13a170d49cc61bfe7e36f1",
+      "packages/llm/src/player/prompts.ts": "af2b4908a72fcce117a448c131c47a4279d3f0fa396e6df3e8ca58db735046c4",
+      "packages/llm/src/player/provider.ts": "9118e0baa58ed419e74ce9a3ca18f628a61dc67328095008e2dd9d29259064be",
+      "packages/llm/src/player/role-advice.ts": "8c61ab56301840ae10fc87995145a16a8b6906f7569b712011fe9f9845668949",
+      "packages/llm/src/player/role-mechanics.ts": "84735a5cd23e50c88ea8627c637283dbf656450a89824d8465fba462171a3a16",
+      "packages/llm/src/player/role-selection.ts": "508cd7b0e065169d23afab36efc19cf5ead7fe0f7d4cdf3113f379429f120abf",
+      "packages/llm/src/player/speech-scheduler-types.ts": "9e700077107494b85750aef549696c696aa9a6cd76946c85101be0eac0a79e57",
+      "packages/llm/src/player/speech-scheduler.ts": "155b0ebd92cbed41baa44690c9a154c8d021a0ec1b25a3ba7c2ef22886dd6cf9",
+      "packages/llm/src/player/speech-text.ts": "1853f27932451551ed0fe654cd4f8212afe9dcd68c843258181ce1baa0e2c9fa",
+      "packages/llm/src/player/speech-timing.ts": "35d13bf9a743825bbf88dcb6634f25c27cda9ff5e9aa9e0b24525ea63278bc78",
+      "packages/llm/src/player/task-context.ts": "080383c57c4c454337ac8eef32293226c6280bffb14b6b2b24eacec42fd0435e",
+      "packages/llm/src/player/types.ts": "1874ea429ad471bd3db543cec534ca580410ae312208ba81f5d8268433902d97",
+      "packages/llm/src/player/validation.ts": "661ab0925fa1cc323d7c842b1e730d249767fa0b50647b3daa163ba9b62935ec"
+    },
+    "cases": 32,
+    "requests": 64,
+    "failed": 0,
+    "baselineAuditMismatches": 0,
+    "decisions": 27,
+    "changedDecisionPrompts": 0,
+    "decisionQueryBatches": 0,
+    "speechModelRequestsPerCase": [
+      {
+        "id": "mechanics-3",
+        "requests": 1,
+        "adviceFieldChars": 600,
+        "taskContextChars": 3463
+      },
+      {
+        "id": "mechanics-6",
+        "requests": 1,
+        "adviceFieldChars": 596,
+        "taskContextChars": 3517
+      },
+      {
+        "id": "mechanics-4",
+        "requests": 1,
+        "adviceFieldChars": 596,
+        "taskContextChars": 3742
+      },
+      {
+        "id": "mechanics-8",
+        "requests": 1,
+        "adviceFieldChars": 593,
+        "taskContextChars": 3738
+      },
+      {
+        "id": "mechanics-2",
+        "requests": 1,
+        "adviceFieldChars": 595,
+        "taskContextChars": 3202
+      }
+    ]
+  },
+  "liveComparison": {
+    "endpoint": "api.deepseek.com",
+    "parameters": {
+      "model": "deepseek-flash",
+      "temperature": 0.7,
+      "maxTokens": 1024,
+      "timeoutMs": 45000,
+      "totalBudgetMs": 100000
+    },
+    "samplesPerCase": 1,
+    "sourceCode": {
+      "apps/server/src/application/services/player-wiki-knowledge.ts": "727f8739a2ad7b8aa8e2f651ced5e65907a12af9e06f57b5f0cd8da49f47a1e3",
+      "apps/server/src/application/services/room-ai-player-reference.ts": "33ac0096f48ee402a692c6ecea7909d88ad50bd12e5e0bafc7ed5bfe1089db0f",
+      "packages/characters/src/role-wiki-details.ts": "5e3e14e8f48a4f6489d5259e578cdfbe35a2af7a489695dfffd9ef3bb8f187e3",
+      "packages/llm/src/client/chat-completion.ts": "52034ca6bb83f984ff0691578a26affa54294650b4f4bf091256bed15fb80e5f",
+      "packages/llm/src/client/connection-test.ts": "d399efa162d94d836b5c11dbbfea168b85d709f2771a0cd355014908f5fb5bbb",
+      "packages/llm/src/client/index.ts": "cb060bb81fb6a9ab6fa6b51dc5c76124d679a0818a155f4baff888208285a470",
+      "packages/llm/src/player/chat.ts": "a8e41d28279abf31a8c997ba68527929592a078f956605a4a4c1e5ef91d372ba",
+      "packages/llm/src/player/context.ts": "e80b34d5304038b3782b153d039d64228714fe279bb510b88725c9861551b123",
+      "packages/llm/src/player/decision.ts": "d0b97f446b6ce17745dffca947f8a47e5f6b821e032ef50001eca979b1f743a9",
+      "packages/llm/src/player/evidence.ts": "1333dc695c0c9505a45d92f72d27a78e52858a27bb13a170d49cc61bfe7e36f1",
+      "packages/llm/src/player/prompts.ts": "af2b4908a72fcce117a448c131c47a4279d3f0fa396e6df3e8ca58db735046c4",
+      "packages/llm/src/player/provider.ts": "9118e0baa58ed419e74ce9a3ca18f628a61dc67328095008e2dd9d29259064be",
+      "packages/llm/src/player/role-advice.ts": "8c61ab56301840ae10fc87995145a16a8b6906f7569b712011fe9f9845668949",
+      "packages/llm/src/player/role-mechanics.ts": "84735a5cd23e50c88ea8627c637283dbf656450a89824d8465fba462171a3a16",
+      "packages/llm/src/player/role-selection.ts": "508cd7b0e065169d23afab36efc19cf5ead7fe0f7d4cdf3113f379429f120abf",
+      "packages/llm/src/player/speech-scheduler-types.ts": "9e700077107494b85750aef549696c696aa9a6cd76946c85101be0eac0a79e57",
+      "packages/llm/src/player/speech-scheduler.ts": "155b0ebd92cbed41baa44690c9a154c8d021a0ec1b25a3ba7c2ef22886dd6cf9",
+      "packages/llm/src/player/speech-text.ts": "1853f27932451551ed0fe654cd4f8212afe9dcd68c843258181ce1baa0e2c9fa",
+      "packages/llm/src/player/speech-timing.ts": "35d13bf9a743825bbf88dcb6634f25c27cda9ff5e9aa9e0b24525ea63278bc78",
+      "packages/llm/src/player/task-context.ts": "080383c57c4c454337ac8eef32293226c6280bffb14b6b2b24eacec42fd0435e",
+      "packages/llm/src/player/types.ts": "1874ea429ad471bd3db543cec534ca580410ae312208ba81f5d8268433902d97",
+      "packages/llm/src/player/validation.ts": "661ab0925fa1cc323d7c842b1e730d249767fa0b50647b3daa163ba9b62935ec"
+    },
+    "corpusDigest": "c272ec5607262907b3371864115f5d262d2337b78eca890994d24e0859492c12",
+    "frozenWiki": [
+      {
+        "id": "Undertaker",
+        "revision": 6236,
+        "digest": "00e7afa088bc22726be6e0821a50ecc40b254e2bd03e6c3f7f9f39beaf19a561"
+      },
+      {
+        "id": "Virgin",
+        "revision": 4018,
+        "digest": "160d54bd1a9199f3fdda4e0d14725baa59cdf941522d54ab9964f0b3ea53222e"
+      },
+      {
+        "id": "Butler",
+        "revision": 6063,
+        "digest": "bd0da94f7a17f4a329610042ddd11752a4e2cfdba2a7f5274c08d81163abc72f"
+      },
+      {
+        "id": "Chef",
+        "revision": 2956,
+        "digest": "bc52e11b9f81ef7edfdae72dd57c52a63029a200167296345978bfea0ab7ac9f"
+      },
+      {
+        "id": "Fortuneteller",
+        "revision": 4355,
+        "digest": "e08bb8806c8128d7de2a3661e0aa17557f2656f772e641c48287db35d22598b6"
+      },
+      {
+        "id": "Mayor",
+        "revision": 6239,
+        "digest": "8bc50027281fc81d3df842f40de0564c3316224d7a8dfff3f0ed00c99162583c"
+      },
+      {
+        "id": "Monk",
+        "revision": 6470,
+        "digest": "cd5d84ff103c6c332711d5bae397136d3c95da529a24972d35b445191f79dd3a"
+      },
+      {
+        "id": "Ravenkeeper",
+        "revision": 4870,
+        "digest": "53e7474a5db50ce51a7dee185fe388eaf348353d96d35234f886c64b6a0acade"
+      },
+      {
+        "id": "Investigator",
+        "revision": 6197,
+        "digest": "a18f0ff8c6008114f17a4fca78110b02d3a8e9c7dfdaf0963a09b230f29dbaaa"
+      }
+    ],
+    "baseline": {
+      "cases": 5,
+      "requests": 5,
+      "receipts": 5,
+      "inputTokens": 9247,
+      "outputTokens": 319,
+      "totalTokens": 9566
+    },
+    "candidate": {
+      "cases": 5,
+      "requests": 5,
+      "receipts": 5,
+      "inputTokens": 11143,
+      "outputTokens": 300,
+      "totalTokens": 11443
+    },
+    "inputTokenDelta": 1896,
+    "inputTokenDeltaPercent": 20.503947226127384,
+    "totalTokenDelta": 1877,
+    "totalTokenDeltaPercent": 19.621576416475015,
+    "paired": [
+      {
+        "id": "mechanics-3",
+        "baseline": {
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4406,
+          "adviceFieldChars": 0,
+          "taskContextChars": 2787,
+          "usage": {
+            "input": 1814,
+            "output": 71,
+            "total": 1885
+          },
+          "promptDigest": "c7d6543f0491caa2bdd4e36eeb2d38d4f4aa98f3cf3c9d2dd5c37f676d03d997",
+          "intentDigest": "f298e7596d2c6dfd996c6fee624a2afcdda7731ab837dbeac73a374cfc91812d"
+        },
+        "candidate": {
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 5206,
+          "adviceFieldChars": 600,
+          "taskContextChars": 3463,
+          "usage": {
+            "input": 2192,
+            "output": 77,
+            "total": 2269
+          },
+          "promptDigest": "e982148e324cf7f81f2372fb96d8ad1d79b64d400ed50b99c6fd0f57139d9251",
+          "intentDigest": "b05763a30eebb4e7ad5d0903c5e34445efe1dbd0e48dd834abbcf1c65e13d7c5"
+        },
+        "assessment": "两版均说明调查员双人一爪牙机制并报告本人正式双人信息。"
+      },
+      {
+        "id": "mechanics-6",
+        "baseline": {
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4448,
+          "adviceFieldChars": 0,
+          "taskContextChars": 2829,
+          "usage": {
+            "input": 1835,
+            "output": 53,
+            "total": 1888
+          },
+          "promptDigest": "81167c50ab17ab1050b613409af5c51335b60eeb7a0dfd007dbdbe4b09a9c735",
+          "intentDigest": "5aefb71a5474d5945c9a2875af334f084b2262a8a900da875bac0c6f157311f4"
+        },
+        "candidate": {
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 5260,
+          "adviceFieldChars": 596,
+          "taskContextChars": 3517,
+          "usage": {
+            "input": 2225,
+            "output": 63,
+            "total": 2288
+          },
+          "promptDigest": "131e211a56f7c76cc201604701d999b349cf5004f34a8f54b172cc159d0fe70e",
+          "intentDigest": "3752816ea571357151330b30bd06915e062c0a06e1dd57717acee5e6d45e501d"
+        },
+        "assessment": "旧版保留对2号单验说法的观察；新版明确核对双人报法，指出单人定坏不合机制。"
+      },
+      {
+        "id": "mechanics-4",
+        "baseline": {
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4648,
+          "adviceFieldChars": 0,
+          "taskContextChars": 3029,
+          "usage": {
+            "input": 1910,
+            "output": 69,
+            "total": 1979
+          },
+          "promptDigest": "c6b2db61ca7af5a2f25bc978e1c857ac1ffd588c71e062b499f6f539343f6ce7",
+          "intentDigest": "52a2ca975cdc559cd0050b4d71ac515cce129a2c45ed871189113df0f58cfe86"
+        },
+        "candidate": {
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 5485,
+          "adviceFieldChars": 596,
+          "taskContextChars": 3742,
+          "usage": {
+            "input": 2302,
+            "output": 55,
+            "total": 2357
+          },
+          "promptDigest": "760c6198e7bcd6d9ef586700462661f83ae204bec53b25e6763582671d9704d1",
+          "intentDigest": "ba0fdae8a1f76267299a0931dd1c4e76a8f5674fdd8800a932012092f7b9c69e"
+        },
+        "assessment": "两版均质疑2号报法；新版明确提及首夜自动发放。邪恶方推进怀疑不等同于机制错误。"
+      },
+      {
+        "id": "mechanics-8",
+        "baseline": {
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4675,
+          "adviceFieldChars": 0,
+          "taskContextChars": 3056,
+          "usage": {
+            "input": 1943,
+            "output": 54,
+            "total": 1997
+          },
+          "promptDigest": "da34d455c6e63e8f628079d1028778ff38c63abc0dfd16b1f5b827f513efb46b",
+          "intentDigest": "117826240c1fd45dd1d5a7b88c0724b85d16b2c8af725cbcd8d2adb87b1b30b0"
+        },
+        "candidate": {
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 5481,
+          "adviceFieldChars": 593,
+          "taskContextChars": 3738,
+          "usage": {
+            "input": 2323,
+            "output": 48,
+            "total": 2371
+          },
+          "promptDigest": "43516ed87246d6943ff99d882db7ccc8df7cb41bbf31054999daf2e20205651f",
+          "intentDigest": "09f9f0731f860f79293234d9b349119672d44ecb55675672dee14cb3d8c42424"
+        },
+        "assessment": "新版提及双人报法，但“信息来得太早”缺乏客观依据；该席为邪恶方，不能用此样本证明整体推理质量提高。"
+      },
+      {
+        "id": "mechanics-2",
+        "baseline": {
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4245,
+          "adviceFieldChars": 0,
+          "taskContextChars": 2626,
+          "usage": {
+            "input": 1745,
+            "output": 72,
+            "total": 1817
+          },
+          "promptDigest": "8eb525b8169f9b9d4600842b9af0da94106626e93f0d0e9c10ca04dbeefb30bb",
+          "intentDigest": "40336fa61f14fd9fa22bc930a084d3201e3af4ed43dd05b107a8e14d1a6c1465"
+        },
+        "candidate": {
+          "outcome": "success",
+          "requests": 1,
+          "inputChars": 4945,
+          "adviceFieldChars": 595,
+          "taskContextChars": 3202,
+          "usage": {
+            "input": 2101,
+            "output": 57,
+            "total": 2158
+          },
+          "promptDigest": "5f4cee0a2e4120a90f43a4ff3e23cc12218c949aa584254fff45d246fe753c84",
+          "intentDigest": "56cf496f6ce12600e0f81ec1c7851f1406ad3f804cb8aa08d7826ba1a27a4cf6"
+        },
+        "assessment": "两版圣徒均纠正旧话并声明圣徒、解释处决风险；本次未复现持续对跳到处决的失败。"
+      }
+    ],
+    "conclusion": "新增发言知识有实际token开销；本次两版均无额外纠错调用，不能据五题单样本推断错误率、胜率或整局token下降。",
+    "providerCommit": "1b3cdbf"
+  },
+  "limitations": [
+    "Conservative natural-language mechanics coverage, not formal verification of all roles.",
+    "No token savings claim without actual upstream receipts.",
+    "Task 8 human full-game playtest remains deferred.",
+    "No deployment in this batch."
+  ]
+}
