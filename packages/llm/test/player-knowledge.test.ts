@@ -234,13 +234,15 @@ it('cancels a waiting loader without sending a model request or committing its d
 it.each([
   ['我是间谍，还是调查员？', false],
   ['我是间谍。你是调查员吗？', true],
+  ['我是间谍，是不是该你报身份了？', true],
+  ['我是间谍，是不是？', false],
 ] as const)('distinguishes a role question from a delivered declaration: %s', async (body, declares) => {
   const fake = model({ kind: 'public', body }, { kind: 'public', body }, quiet);
   const loadRoleAdvice = vi.fn<PlayerRoleAdviceLoader>(async () => []);
   const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch, loadRoleAdvice });
   expect((await player.speak(seat(), speech)).intent).toEqual({ kind: 'public', body });
-  expect(fake.calls).toHaveLength(declares ? 2 : 1);
-  expect(loadRoleAdvice.mock.calls.map(([queries]) => queries.length)).toEqual(declares ? [3, 1] : [3]);
+  expect.soft(fake.calls).toHaveLength(declares ? 2 : 1);
+  expect.soft(loadRoleAdvice.mock.calls.map(([queries]) => queries.length)).toEqual(declares ? [3, 1] : [3]);
   const delivered = { ...seat(), chat: [said(body)] };
   const next = model(quiet);
   await createLlmPlayer({ loadCredentials: credentials, fetch: next.fetch }).speak(delivered, speech);

@@ -25,7 +25,9 @@ export function* roleStatements(body: string, roles: readonly { name: string }[]
     const clauses = sentence.split(/[，,]/u).map(part => part.trim());
     for (const [index, clause] of clauses.entries()) {
       const next = clauses[index + 1] ?? '';
-      if (/[？?]$/u.test(clause) || (/[？?]$/u.test(sentence) && /^(?:还是|或者|或是|对吗|对吧|对不对|是吗|是吧|是不是)/u.test(next))) continue;
+      const alternative = /^(?:还是|或者|或是)(.+?)(?:呢|吗)?[？?]$/u.exec(next)?.[1];
+      if (/[？?]$/u.test(clause) || /^(?:对吗|对吧|对不对|是吗|是吧|是不是)[？?]$/u.test(next) ||
+        (alternative && roles.some(role => role.name === alternative))) continue;
       if (/^我(?:先)?(?:退水|撤回(?:身份|角色)声明|收回(?:身份|角色)声明)(?:了|吧)?[。；;！!]?$/u.test(clause)) {
         yield null;
         continue;
