@@ -1,7 +1,7 @@
 import { avatarExtension, type FriendsService, type PublicProfileView } from '@ticktale/accounts';
 import type { AccountId, GameId } from '@ticktale/core';
 import {
-  accountGamesResponseSchema, accountProfileSchema, accountStatsSchema, gameFavoriteResponseSchema,
+  accountGamesResponseSchema, accountProfileSchema, accountStatsSchema, gameDetailSchema, gameFavoriteResponseSchema,
   publicAccountProfileResponseSchema, updateAvatarRequestSchema, updateDisplayNameRequestSchema,
   updateRecordsVisibilityRequestSchema, type UpdateAvatarRequest, type UpdateDisplayNameRequest,
   type UpdateRecordsVisibilityRequest,
@@ -66,6 +66,21 @@ export async function handleAccountsRoutes(
       throw new HttpError(403, 'forbidden', 'games are hidden');
     }
     sendJson(res, 200, accountGamesResponseSchema.parse(await deps.gameStats.getHistory(target.profile.id)));
+    return true;
+  }
+
+  const detailMatch = /^\/api\/accounts\/([^/]+)\/games\/([^/]+)$/.exec(path);
+  if (method === 'GET' && detailMatch) {
+    const viewer = await authenticate(req, deps);
+    const targetId = pathIdentifier(detailMatch[1]!) as AccountId;
+    const gameId = pathIdentifier(detailMatch[2]!) as GameId;
+    const target = await deps.accounts.getPublicProfile(targetId);
+    if (!target) throw new HttpError(404, 'account-not-found', 'account not found');
+    if (await recordsHiddenFrom(deps.friends, viewer.id, target)) {
+      throw new HttpError(403, 'forbidden', 'games are hidden');
+    }
+    // 只有目标账号仍保留该局引用时才返回详情，避免借公开主页枚举任意对局。
+    sendJson(res, 200, gameDetailSchema.parse(await deps.gameStats.getDetail(target.profile.id, gameId)));
     return true;
   }
 

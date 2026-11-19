@@ -62,6 +62,6 @@ export { createFriendsService, FRIEND_SEARCH_LIMIT } from './friends/friends-ser
 export type { FriendsService, FriendsServiceDeps } from './friends/friends-service.js';
 export { createGameStatsService, MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from './stats/game-stats.js';
 export type {
-  AccountStats, GameHistory, GameHistoryEntry, GamePlayerResult, GameResult, GameStatsCount,
-  GameStatsRepository, GameStatsService, GameStatsSummary, SetFavoriteResult,
+  AccountStats, GameDetail, GameDetailPlayer, GameHistory, GameHistoryEntry, GamePlayerResult, GameResult,
+  GameStatsCount, GameStatsRepository, GameStatsService, GameStatsSummary, SetFavoriteResult,
 } from './stats/game-stats.js';

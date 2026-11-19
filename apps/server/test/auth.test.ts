@@ -524,7 +524,10 @@ describe('account HTTP API cross-origin access', () => {
       gameId: 'game-1' as GameId,
       winner: 'good',
       endedAt: 1_000,
-      players: [{ accountId: profile.id as AccountId, role: 'imp' as RoleId, alignment: 'evil', won: false }],
+      players: [{
+        accountId: profile.id as AccountId, seat: 1, displayName: '爱丽丝',
+        role: 'imp' as RoleId, alignment: 'evil', won: false, alive: true,
+      }],
     });
 
     const expected = {
@@ -580,7 +583,10 @@ describe('account HTTP API cross-origin access', () => {
       gameId: 'game-1' as GameId,
       winner: 'good',
       endedAt: 1_000,
-      players: [{ accountId: profile.id as AccountId, role: 'imp' as RoleId, alignment: 'evil', won: false }],
+      players: [{
+        accountId: profile.id as AccountId, seat: 1, displayName: '爱丽丝',
+        role: 'imp' as RoleId, alignment: 'evil', won: false, alive: true,
+      }],
     });
 
     const list = await fetch(`${server.base}/api/accounts/${profile.id}/games`, { headers: { cookie } });
@@ -619,7 +625,10 @@ describe('account HTTP API cross-origin access', () => {
         gameId: `limit-${index}` as GameId,
         winner: 'good',
         endedAt: 2_000 + index,
-        players: [{ accountId: profile.id as AccountId, role: 'washerwoman' as RoleId, alignment: 'good', won: true }],
+        players: [{
+          accountId: profile.id as AccountId, seat: 1, displayName: '爱丽丝',
+          role: 'washerwoman' as RoleId, alignment: 'good', won: true, alive: true,
+        }],
       });
       await server.services.gameStats.setFavorite(profile.id as AccountId, `limit-${index}` as GameId, true);
     }
@@ -627,11 +636,78 @@ describe('account HTTP API cross-origin access', () => {
       gameId: 'overflow' as GameId,
       winner: 'good',
       endedAt: 3_000,
-      players: [{ accountId: profile.id as AccountId, role: 'washerwoman' as RoleId, alignment: 'good', won: true }],
+      players: [{
+        accountId: profile.id as AccountId, seat: 1, displayName: '爱丽丝',
+        role: 'washerwoman' as RoleId, alignment: 'good', won: true, alive: true,
+      }],
     });
     const overflow = await favorite('PUT', 'overflow');
     expect(overflow.status).toBe(409);
     expect((await read<ErrorBody>(overflow)).error.code).toBe('favorite-limit-reached');
+  });
+
+  it('serves a game detail to viewers allowed to see the target records', async () => {
+    const server = await startServer();
+    await register(server);
+    const bob = await read<AccountBody>(await register(server, 'bob'));
+    const login = await submitLogin(server, 'alice', PASSWORD);
+    const cookie = sessionCookie(login);
+    const profile = (await read<LoginBody>(login)).profile;
+    const bobCookie = sessionCookie(await submitLogin(server, 'bob', PASSWORD));
+
+    await server.services.gameStats.recordGame({
+      gameId: 'game-1' as GameId,
+      winner: 'good',
+      endedAt: 1_000,
+      players: [
+        {
+          accountId: profile.id as AccountId, seat: 2, displayName: 'Alice',
+          role: 'imp' as RoleId, alignment: 'evil', won: false, alive: false,
+        },
+        {
+          accountId: bob.id as AccountId, seat: 1, displayName: 'Bob',
+          role: 'washerwoman' as RoleId, alignment: 'good', won: true, alive: true,
+        },
+      ],
+    });
+    await server.services.gameStats.recordGame({
+      gameId: 'game-2' as GameId,
+      winner: 'evil',
+      endedAt: 2_000,
+      players: [{
+        accountId: profile.id as AccountId, seat: 1, displayName: 'Alice',
+        role: 'imp' as RoleId, alignment: 'evil', won: true, alive: true,
+      }],
+    });
+
+    const detailUrl = (accountId: string, gameId: string) => `${server.base}/api/accounts/${accountId}/games/${gameId}`;
+    const detail = await fetch(detailUrl(profile.id, 'game-1'), { headers: { cookie: bobCookie } });
+    expect(detail.status).toBe(200);
+    expect(await read(detail)).toEqual({
+      gameId: 'game-1',
+      winner: 'good',
+      endedAt: 1_000,
+      players: [
+        { seat: 1, displayName: 'Bob', role: 'washerwoman', alignment: 'good', won: true, alive: true },
+        { seat: 2, displayName: 'Alice', role: 'imp', alignment: 'evil', won: false, alive: false },
+      ],
+    });
+
+    // 目标账号没有被该局引用时不能借公开主页读取；未知对局同样是 404。
+    expect((await fetch(detailUrl(bob.id, 'game-2'), { headers: { cookie: bobCookie } })).status).toBe(404);
+    expect((await fetch(detailUrl(profile.id, 'missing'), { headers: { cookie } })).status).toBe(404);
+    expect((await fetch(detailUrl(profile.id, 'game-1'))).status).toBe(401);
+    const malformed = await fetch(`${server.base}/api/accounts/${profile.id}/games/%E0%A4%A`, { headers: { cookie } });
+    expect(malformed.status).toBe(400);
+    expect((await read<ErrorBody>(malformed)).error.code).toBe('invalid-request');
+
+    await fetch(`${server.base}/api/accounts/me/records-visibility`, {
+      method: 'PATCH',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ recordsVisibility: 'private' }),
+    });
+    expect((await fetch(detailUrl(profile.id, 'game-1'), { headers: { cookie: bobCookie } })).status).toBe(403);
+    expect((await fetch(detailUrl(profile.id, 'game-1'), { headers: { cookie } })).status).toBe(200);
   });
 
   it('requires authentication for profile reads and writes', async () => {

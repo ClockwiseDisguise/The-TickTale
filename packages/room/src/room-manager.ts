@@ -466,9 +466,11 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         return member ? [{
           accountId: member.accountId,
           seat: player.seat,
+          displayName: member.displayName,
           role: player.role,
           alignment: player.alignment,
           won: player.alignment === verdict.winner,
+          alive: player.alive,
         }] : [];
       });
       await deps.onGameFinished({

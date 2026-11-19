@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { identifierSchema, timestampSchema } from '../schemas/common.js';
+import { identifierSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 
 export const gameAlignmentSchema = z.enum(['good', 'evil']);
 
@@ -38,6 +38,24 @@ export const accountGamesResponseSchema = z.strictObject({
   favorites: z.array(gameHistoryEntrySchema),
 });
 
+/** 终局详情的一名参与者；昵称是入房时的快照（终局写入），不含账号 id 或局内私密日志。 */
+export const gameDetailPlayerSchema = z.strictObject({
+  seat: z.number().int().positive(),
+  displayName: visibleTextSchema(24),
+  role: z.string().min(1).max(128),
+  alignment: gameAlignmentSchema,
+  won: z.boolean(),
+  alive: z.boolean(),
+});
+
+/** 对局详情按座位升序返回；目标账号必须仍保留该局引用才可读取。 */
+export const gameDetailSchema = z.strictObject({
+  gameId: identifierSchema,
+  winner: gameAlignmentSchema,
+  endedAt: timestampSchema,
+  players: z.array(gameDetailPlayerSchema),
+});
+
 export const gameFavoriteResponseSchema = z.strictObject({ ok: z.literal(true) });
 
 export type GameAlignmentDto = z.infer<typeof gameAlignmentSchema>;
@@ -46,3 +64,5 @@ export type RoleStatsDto = z.infer<typeof roleStatsSchema>;
 export type AccountStatsDto = z.infer<typeof accountStatsSchema>;
 export type GameHistoryEntryDto = z.infer<typeof gameHistoryEntrySchema>;
 export type AccountGamesResponseDto = z.infer<typeof accountGamesResponseSchema>;
+export type GameDetailPlayerDto = z.infer<typeof gameDetailPlayerSchema>;
+export type GameDetailDto = z.infer<typeof gameDetailSchema>;

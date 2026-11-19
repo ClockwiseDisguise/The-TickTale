@@ -4,9 +4,12 @@ import type { AccountId, Alignment, GameId, RoleId } from '@ticktale/core';
 export interface FinishedGamePlayer {
   readonly accountId: AccountId;
   readonly seat: number;
+  /** 终局写入的昵称快照，取自房间成员入房时的昵称；账号改名或停用后，历史对局详情仍显示当时的名字。 */
+  readonly displayName: string;
   readonly role: RoleId;
   readonly alignment: Alignment;
   readonly won: boolean;
+  readonly alive: boolean;
 }
 
 /** 房间层向宿主报告的一局最终结果。 */

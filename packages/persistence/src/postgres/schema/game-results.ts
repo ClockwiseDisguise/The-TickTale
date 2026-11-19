@@ -16,6 +16,28 @@ export const gameRecords = pgTable('game_records', {
 ]);
 
 /**
+ * 终局参与者快照。账号引用会被最近窗口裁剪，但详情仍要给出完整名单，
+ * 所以在共享对局记录上再存一份；随 game_records 一起回收。
+ */
+export const gameParticipants = pgTable('game_participants', {
+  gameId: text('game_id').$type<GameId>().notNull()
+    .references(() => gameRecords.gameId, { onDelete: 'cascade' }),
+  seat: integer('seat').notNull(),
+  accountId: text('account_id').$type<AccountId>().notNull(),
+  displayName: text('display_name').notNull(),
+  role: text('role').$type<RoleId>().notNull(),
+  alignment: text('alignment', { enum: ['good', 'evil'] }).$type<Alignment>().notNull(),
+  won: boolean('won').notNull(),
+  alive: boolean('alive').notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.gameId, table.seat] }),
+  check('game_participants_seat_positive', sql`${table.seat} > 0`),
+  check('game_participants_display_name_nonempty', sql`length(${table.displayName}) > 0`),
+  check('game_participants_role_nonempty', sql`length(${table.role}) > 0`),
+  check('game_participants_alignment_valid', sql`${table.alignment} in ('good', 'evil')`),
+]);
+
+/**
  * 账号对一局的引用与本人结果。主键 (account_id, game_id) 让终局落库可以
  * 安全重试：同一局重复结束只会保留第一次的身份与胜负，也保证每局每账号
  * 只有一个引用。favorited 只影响保留窗口，不改变记录归属。

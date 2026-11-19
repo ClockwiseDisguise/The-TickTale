@@ -1,10 +1,10 @@
 import type { AccountId, GameId } from '@ticktale/core';
 import type {
-  GameHistory, GameHistoryEntry, GameResult, GameStatsCount, GameStatsRepository, GameStatsSummary,
+  GameDetail, GameHistory, GameHistoryEntry, GameResult, GameStatsCount, GameStatsRepository, GameStatsSummary,
   SetFavoriteResult,
 } from '@ticktale/accounts';
 import { MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from '@ticktale/accounts';
-import { and, desc, eq, inArray, notExists, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, notExists, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import * as schema from '../schema/index.js';
 
@@ -21,6 +21,7 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
 ): GameStatsRepository {
   const records = schema.accountGameResults;
   const gameRecords = schema.gameRecords;
+  const participants = schema.gameParticipants;
   const statsTable = schema.accountStats;
   const roleTable = schema.accountRoleStats;
 
@@ -110,6 +111,17 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
           winner: result.winner,
           endedAt: result.endedAt,
         }).onConflictDoNothing();
+        // 快照与账号引用分开写：账号引用会被窗口裁剪，详情名单不能跟着缺人。
+        await tx.insert(participants).values(result.players.map(player => ({
+          gameId: result.gameId,
+          seat: player.seat,
+          accountId: player.accountId,
+          displayName: player.displayName,
+          role: player.role,
+          alignment: player.alignment,
+          won: player.won,
+          alive: player.alive,
+        }))).onConflictDoNothing();
         const inserted = await tx.insert(records).values(result.players.map(player => ({
           accountId: player.accountId,
           gameId: result.gameId,
@@ -163,6 +175,27 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
           .orderBy(...order),
       ]);
       return { recent: recent.map(entryOf), favorites: favorites.map(entryOf) };
+    },
+    async detail(accountId, gameId): Promise<GameDetail | undefined> {
+      const [ref] = await database.select({ one: sql`1` }).from(records)
+        .where(and(eq(records.accountId, accountId), eq(records.gameId, gameId))).limit(1);
+      if (!ref) return undefined;
+      const [[game], players] = await Promise.all([
+        database.select({ winner: gameRecords.winner, endedAt: gameRecords.endedAt }).from(gameRecords)
+          .where(eq(gameRecords.gameId, gameId)).limit(1),
+        database.select({
+          seat: participants.seat,
+          displayName: participants.displayName,
+          role: participants.role,
+          alignment: participants.alignment,
+          won: participants.won,
+          alive: participants.alive,
+        }).from(participants)
+          .where(eq(participants.gameId, gameId))
+          .orderBy(asc(participants.seat)),
+      ]);
+      if (!game) return undefined;
+      return { gameId, winner: game.winner, endedAt: game.endedAt, players };
     },
     async setFavorite(accountId, gameId, favorited): Promise<SetFavoriteResult> {
       return database.transaction(async (tx) => {

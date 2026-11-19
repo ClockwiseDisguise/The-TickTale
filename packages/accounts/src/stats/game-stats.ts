@@ -8,9 +8,12 @@ export const MAX_FAVORITE_GAMES = 20;
 /** 一局中某个账号的最终身份与结果；由房间层在终局时提供。 */
 export interface GamePlayerResult {
   readonly accountId: AccountId;
+  readonly seat: number;
+  readonly displayName: string;
   readonly role: RoleId;
   readonly alignment: Alignment;
   readonly won: boolean;
+  readonly alive: boolean;
 }
 
 /** 一局已结束的对局，只保留统计所需的字段。 */
@@ -56,6 +59,24 @@ export interface GameHistory {
   readonly favorites: readonly GameHistoryEntry[];
 }
 
+/** 对局详情中的一名参与者；昵称是入房时的快照（终局写入），不含账号 id 等身份信息。 */
+export interface GameDetailPlayer {
+  readonly seat: number;
+  readonly displayName: string;
+  readonly role: RoleId;
+  readonly alignment: Alignment;
+  readonly won: boolean;
+  readonly alive: boolean;
+}
+
+/** 终局公开结算信息；目标是账号仍保留该局引用时才可读取。 */
+export interface GameDetail {
+  readonly gameId: GameId;
+  readonly winner: Alignment;
+  readonly endedAt: number;
+  readonly players: readonly GameDetailPlayer[];
+}
+
 export type SetFavoriteResult = 'updated' | 'unchanged' | 'not-found' | 'limit-reached';
 
 /**
@@ -66,6 +87,8 @@ export interface GameStatsRepository {
   record(result: GameResult): Promise<void>;
   summary(accountId: AccountId): Promise<GameStatsSummary>;
   history(accountId: AccountId): Promise<GameHistory>;
+  /** 账号仍保留该局引用时返回终局快照；引用已滑出窗口或对局不存在时返回 undefined。 */
+  detail(accountId: AccountId, gameId: GameId): Promise<GameDetail | undefined>;
   setFavorite(accountId: AccountId, gameId: GameId, favorited: boolean): Promise<SetFavoriteResult>;
 }
 
@@ -73,6 +96,7 @@ export interface GameStatsService {
   recordGame(result: GameResult): Promise<void>;
   getStats(accountId: AccountId): Promise<AccountStats>;
   getHistory(accountId: AccountId): Promise<GameHistory>;
+  getDetail(accountId: AccountId, gameId: GameId): Promise<GameDetail>;
   setFavorite(accountId: AccountId, gameId: GameId, favorited: boolean): Promise<void>;
 }
 
@@ -92,6 +116,11 @@ export function createGameStatsService(repository: GameStatsRepository): GameSta
       };
     },
     getHistory: accountId => repository.history(accountId),
+    async getDetail(accountId, gameId) {
+      const detail = await repository.detail(accountId, gameId);
+      if (!detail) throw new AccountError('game-record-not-found', 'game record not found');
+      return detail;
+    },
     async setFavorite(accountId, gameId, favorited) {
       const result = await repository.setFavorite(accountId, gameId, favorited);
       if (result === 'not-found') throw new AccountError('game-record-not-found', 'game record not found');

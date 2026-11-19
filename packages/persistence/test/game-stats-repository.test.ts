@@ -7,7 +7,10 @@ import { createPgliteTestDatabase } from '../src/testing/index.js';
 
 const player = (
   accountId: string, role: string, alignment: Alignment, won: boolean,
-): GamePlayerResult => ({ accountId: accountId as AccountId, role: role as RoleId, alignment, won });
+  { seat = 1, displayName = accountId, alive = true }: { seat?: number; displayName?: string; alive?: boolean } = {},
+): GamePlayerResult => ({
+  accountId: accountId as AccountId, seat, displayName, role: role as RoleId, alignment, won, alive,
+});
 
 const game = (gameId: string, endedAt: number, players: readonly GamePlayerResult[]): GameResult => ({
   gameId: gameId as GameId,
@@ -19,12 +22,12 @@ const game = (gameId: string, endedAt: number, players: readonly GamePlayerResul
 const alice = 'account-1' as AccountId;
 const bob = 'account-2' as AccountId;
 const first = game('game-1', 1_001, [
-  player(alice, 'washerwoman', 'good', true),
-  player(bob, 'imp', 'evil', false),
+  player(alice, 'washerwoman', 'good', true, { seat: 1, displayName: '爱丽丝' }),
+  player(bob, 'imp', 'evil', false, { seat: 2, displayName: '鲍勃', alive: false }),
 ]);
 const second = game('game-2', 1_002, [
-  player(alice, 'poisoner', 'evil', false),
-  player(bob, 'librarian', 'good', true),
+  player(alice, 'poisoner', 'evil', false, { seat: 1, displayName: '爱丽丝' }),
+  player(bob, 'librarian', 'good', true, { seat: 2, displayName: '鲍勃' }),
 ]);
 
 async function expectAggregates(repository: GameStatsRepository) {
@@ -52,6 +55,20 @@ async function expectAggregates(repository: GameStatsRepository) {
     },
     byRole: [],
   });
+  // 详情按座位返回终局快照；重复落库不覆盖第一次的人员与存活状态。
+  expect(await stats.getDetail(alice, 'game-1' as GameId)).toEqual({
+    gameId: 'game-1',
+    winner: 'good',
+    endedAt: 1_001,
+    players: [
+      { seat: 1, displayName: '爱丽丝', role: 'washerwoman', alignment: 'good', won: true, alive: true },
+      { seat: 2, displayName: '鲍勃', role: 'imp', alignment: 'evil', won: false, alive: false },
+    ],
+  });
+  await expect(stats.getDetail('missing' as AccountId, 'game-1' as GameId))
+    .rejects.toMatchObject({ code: 'game-record-not-found' } satisfies Partial<AccountError>);
+  await expect(stats.getDetail(alice, 'missing' as GameId))
+    .rejects.toMatchObject({ code: 'game-record-not-found' } satisfies Partial<AccountError>);
 }
 
 /** 记录 21 局；账号的第一局应滑出最近窗口，但累计统计不回退。 */
@@ -68,6 +85,11 @@ async function expectWindow(repository: GameStatsRepository) {
   expect(history.favorites).toEqual([]);
   const stats = createGameStatsService(repository);
   expect((await stats.getStats(alice)).total).toEqual({ games: 21, wins: 11 });
+  // 引用滑出窗口后详情不可读，仍在窗口内的对局保留完整快照。
+  expect(await repository.detail(alice, 'recent-1' as GameId)).toBeUndefined();
+  expect(await repository.detail(alice, 'recent-21' as GameId)).toMatchObject({
+    players: [{ seat: 1, displayName: alice, role: 'washerwoman' }],
+  });
 }
 
 /** 收藏的旧局可以落在最近窗口之外；取消收藏后立即按窗口回收。 */
@@ -130,7 +152,7 @@ describe('PostgreSQL game stats repository', () => {
   let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
   beforeAll(async () => { database = await createPgliteTestDatabase(); }, 30_000);
   beforeEach(async () => {
-    await database.client.exec('TRUNCATE TABLE account_game_results, game_records, account_stats, account_role_stats');
+    await database.client.exec('TRUNCATE TABLE game_participants, account_game_results, game_records, account_stats, account_role_stats');
   });
   afterAll(async () => { await database?.client.close(); });
 
@@ -189,14 +211,23 @@ describe('PostgreSQL game stats repository', () => {
       ]));
     }
     expect(await countRecords('game-1')).toBe(1);
+    // Alice 的引用被裁掉后名单仍完整：详情由共享快照提供，不依赖她的引用。
+    expect(await repository.detail(bob, 'game-1' as GameId)).toMatchObject({
+      players: [
+        { seat: 1, displayName: '爱丽丝' },
+        { seat: 2, displayName: '鲍勃' },
+      ],
+    });
+    expect(await repository.detail(alice, 'game-1' as GameId)).toBeUndefined();
 
-    // Bob 的引用也被挤出后，共享记录才删除。
+    // Bob 的引用也被挤出后，共享记录与参与者快照一起删除。
     for (let index = 1; index <= 20; index += 1) {
       await repository.record(game(`bob-${index}`, 3_000 + index, [
         player(bob, 'washerwoman', 'good', true),
       ]));
     }
     expect(await countRecords('game-1')).toBe(0);
+    expect(await repository.detail(bob, 'game-1' as GameId)).toBeUndefined();
   });
 
   it('keeps a shared game record while any account still favorites it', async () => {

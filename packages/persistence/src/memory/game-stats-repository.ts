@@ -1,7 +1,7 @@
 import type { AccountId, Alignment, GameId, RoleId } from '@ticktale/core';
 import type {
-  GameHistory, GameHistoryEntry, GameResult, GameStatsCount, GameStatsRepository, GameStatsSummary,
-  SetFavoriteResult,
+  GameDetail, GameDetailPlayer, GameHistory, GameHistoryEntry, GameResult, GameStatsCount, GameStatsRepository,
+  GameStatsSummary, SetFavoriteResult,
 } from '@ticktale/accounts';
 import { MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from '@ticktale/accounts';
 
@@ -16,6 +16,8 @@ interface StoredGame {
   winner: Alignment;
   endedAt: number;
   refs: Set<AccountId>;
+  /** 终局参与者快照；不随账号引用裁剪，只在对局记录整体回收时丢弃。 */
+  players: readonly GameDetailPlayer[];
 }
 
 interface Totals {
@@ -96,7 +98,14 @@ export function createInMemoryGameStatsRepository(): GameStatsRepository {
     async record(result) {
       if (result.players.length === 0) return;
       if (!byGame.has(result.gameId)) {
-        byGame.set(result.gameId, { winner: result.winner, endedAt: result.endedAt, refs: new Set() });
+        byGame.set(result.gameId, {
+          winner: result.winner,
+          endedAt: result.endedAt,
+          refs: new Set(),
+          players: result.players.map(({ seat, displayName, role, alignment, won, alive }) => (
+            { seat, displayName, role, alignment, won, alive }
+          )).sort((left, right) => left.seat - right.seat),
+        });
       }
       const changed = new Set<AccountId>();
       for (const player of result.players) {
@@ -133,6 +142,12 @@ export function createInMemoryGameStatsRepository(): GameStatsRepository {
         recent: entries.slice(0, MAX_RECENT_GAMES),
         favorites: entries.filter(entry => entry.favorited),
       };
+    },
+    async detail(accountId, gameId): Promise<GameDetail | undefined> {
+      if (!byAccount.get(accountId)?.has(gameId)) return undefined;
+      const game = byGame.get(gameId);
+      if (!game) return undefined;
+      return { gameId, winner: game.winner, endedAt: game.endedAt, players: game.players };
     },
     async setFavorite(accountId, gameId, favorited): Promise<SetFavoriteResult> {
       const account = byAccount.get(accountId);
