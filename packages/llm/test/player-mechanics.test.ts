@@ -39,12 +39,19 @@ it.each([
 
 it.each([
   '昨晚我主动验了4号，我猜3号也有问题。',
-  '昨晚我主动验了4号，你们私聊了吗？',
   '我昨晚没私聊但主动验了4号。', '我昨晚没私聊，但主动验了4号。',
   '我收回对3号的指控，但我昨晚主动验了4号。',
   '昨晚我主动验了4号，我收回对3号的指控。',
 ])('checks an independent affirmative report despite a nearby qualifier: %s', async report => {
   expect(await speak('调查员', report, undefined, true)).toEqual({ intent: { kind: 'silent' }, calls: 2 });
+});
+
+it.each([
+  ['对吗？', 1], ['对不对？', 1], ['你们私聊了吗？', 2], ['你们的消息对吗？', 2],
+] as const)('distinguishes a confirmation tag from a separate question: %s', async (question, calls) => {
+  const body = '我昨晚主动验了4号，' + question;
+  const expected = calls === 1 ? { kind: 'public', body } : { kind: 'silent' };
+  expect(await speak('调查员', body, undefined, true)).toEqual({ intent: expected, calls });
 });
 
 it('checks against the delivered cover even when a later standalone report omits a role', async () => {

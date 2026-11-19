@@ -62,8 +62,10 @@ const executionLoss = /^(?:如果|只要|要是)?我(?:只要|如果|要是)?(?:
 // An immediate correction can qualify the preceding clause. A withdrawal naming a different accusation cannot.
 const correctsPrevious = /^(?:(?:我)?(?:刚才|先前)?(?:这|那)(?:句(?:话)?|个说法|一条)|刚才(?:的)?(?:说法|那句)|这(?:是|算)|那(?:是|算)|是(?:我)?(?:的)?(?:口误|误报))[^，。]{0,12}(?:口误|说错|错了|误报|收回|撤回)|^(?:是(?:我)?(?:的)?口误|我(?:收回|撤回)(?:刚才)?这句(?:话)?)[。！!]?$/u;
 
+const confirmationTag = /^(?:对吗|对吧|对不对|是吗|是吧|是不是)[？?]$/u;
+
 function qualified(clause: string, next = '') {
-  return /[？?]$/u.test(clause) || correctionOrDeduction.test(clause) || correctsPrevious.test(next);
+  return /[？?]$/u.test(clause) || correctionOrDeduction.test(clause) || correctsPrevious.test(next) || confirmationTag.test(next);
 }
 
 /** Apply only to a speaker's attributed words under an explicitly claimed role. */
