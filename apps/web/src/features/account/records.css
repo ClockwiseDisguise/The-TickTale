@@ -38,6 +38,9 @@
 .record-detail-table tr:last-child td { border-bottom: 0; }
 .record-detail-role { display: inline-flex; align-items: center; gap: 8px; }
 .record-detail-dead .record-detail-player { color: var(--subtle); text-decoration: line-through; }
+.record-detail-journal { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.record-detail-journal .journal-view { max-height: 46vh; overflow-y: auto; }
+.record-detail-journal > .button { justify-self: start; }
 .player-records { margin-top: 20px; }
 .player-records .records-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .player-records .record-identity time { flex-basis: 100%; }

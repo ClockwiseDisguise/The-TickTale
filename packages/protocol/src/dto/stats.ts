@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import {
+  JOURNAL_HISTORY_PAGE_BYTES, JOURNAL_HISTORY_PAGE_SIZE, journalEntryBytes, journalEntrySchema,
+} from '@ticktale/core';
 import { identifierSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 
 export const gameAlignmentSchema = z.enum(['good', 'evil']);
@@ -56,6 +59,16 @@ export const gameDetailSchema = z.strictObject({
   players: z.array(gameDetailPlayerSchema),
 });
 
+/** 对局回放的完整真相日志按 seq 游标分页；游标取上一页最后一条的 seq。 */
+export const gameJournalPageSchema = z.strictObject({
+  gameId: identifierSchema,
+  entries: z.array(journalEntrySchema).max(JOURNAL_HISTORY_PAGE_SIZE),
+  hasMore: z.boolean(),
+}).refine(page => page.entries.every((entry, index) => index === 0 || page.entries[index - 1]!.seq < entry.seq),
+  'journal entries must ascend by seq')
+  .refine(page => page.entries.reduce((total, entry) => total + journalEntryBytes(entry), 0) <= JOURNAL_HISTORY_PAGE_BYTES,
+    'journal page exceeds byte budget');
+
 export const gameFavoriteResponseSchema = z.strictObject({ ok: z.literal(true) });
 
 export type GameAlignmentDto = z.infer<typeof gameAlignmentSchema>;
@@ -66,3 +79,4 @@ export type GameHistoryEntryDto = z.infer<typeof gameHistoryEntrySchema>;
 export type AccountGamesResponseDto = z.infer<typeof accountGamesResponseSchema>;
 export type GameDetailPlayerDto = z.infer<typeof gameDetailPlayerSchema>;
 export type GameDetailDto = z.infer<typeof gameDetailSchema>;
+export type GameJournalPageDto = z.infer<typeof gameJournalPageSchema>;

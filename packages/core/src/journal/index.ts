@@ -1,5 +1,11 @@
 import { z } from 'zod';
 export const MAX_JOURNAL_ENTRY_BYTES = 65_536;
+/** 账号对局回放的日志分页；与对局内实时流的页大小相互独立。 */
+export const JOURNAL_HISTORY_PAGE_SIZE = 200;
+export const JOURNAL_HISTORY_PAGE_BYTES = MAX_JOURNAL_ENTRY_BYTES * 4;
+export function journalEntryBytes(entry: JournalEntry): number {
+    return new TextEncoder().encode(JSON.stringify(entry)).byteLength;
+}
 const boundedArray = <T extends z.ZodType>(item: T) => z.array(item).max(1000);
 const seat = z.number().int().positive().max(1000);
 const role = z.string().max(4096).min(1);
@@ -250,7 +256,7 @@ export const journalEntrySchema = z.strictObject({
         ctx.addIssue({
             code: 'custom', message: 'event category mismatch'
         });
-    if (new TextEncoder().encode(JSON.stringify(entry)).byteLength > MAX_JOURNAL_ENTRY_BYTES)
+    if (journalEntryBytes(entry) > MAX_JOURNAL_ENTRY_BYTES)
         ctx.addIssue({
             code: 'custom', message: `journal entry exceeds ${MAX_JOURNAL_ENTRY_BYTES} bytes`
         });

@@ -11,7 +11,7 @@ import { CAPTCHA_TTL_MS, createCaptchaService } from '../src/captcha/captcha-ser
 import type { CaptchaService, CaptchaServiceOptions } from '../src/captcha/captcha-service.js';
 import { createAccountServices } from '../src/composition/services.js';
 import type { AccountServices } from '../src/composition/services.js';
-import type { AccountId, GameId, RoleId } from '@ticktale/core';
+import type { AccountId, GameId, JournalEntry, RoleId } from '@ticktale/core';
 import type { Logger } from '../src/logger.js';
 
 const PASSWORD = 'CorrectHorseBatteryStaple1';
@@ -22,6 +22,11 @@ const PNG_AVATAR = `data:image/png;base64,${PNG_BYTES.toString('base64')}`;
 const JPEG_BYTES = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
 const JPEG_AVATAR = `data:image/jpeg;base64,${JPEG_BYTES.toString('base64')}`;
 const silentLogger: Logger = { info() {}, warn() {}, error() {} };
+
+const journalEntry = (gameId: string, seq: number): JournalEntry => ({
+  id: `${gameId}:j${seq}`, seq, day: 0, phase: 'day', category: 'process',
+  audience: { kind: 'public' }, event: { type: 'game.started' },
+} as JournalEntry);
 
 interface TestServer {
   readonly base: string;
@@ -60,6 +65,7 @@ async function startServer(
     friendsRateLimit: { max: 1_000, windowMs: 60_000 },
     adminRateLimit: { max: 1_000, windowMs: 60_000 },
     aiSettingsRateLimit: { max: 1_000, windowMs: 60_000 },
+    recordsRateLimit: { max: 1_000, windowMs: 60_000 },
     aiSettingsBodyLimitBytes: 32 * 1024,
     ...overrides,
     ...services,
@@ -524,6 +530,7 @@ describe('account HTTP API cross-origin access', () => {
       gameId: 'game-1' as GameId,
       winner: 'good',
       endedAt: 1_000,
+      journal: [],
       players: [{
         accountId: profile.id as AccountId, seat: 1, displayName: '爱丽丝',
         role: 'imp' as RoleId, alignment: 'evil', won: false, alive: true,
@@ -583,6 +590,7 @@ describe('account HTTP API cross-origin access', () => {
       gameId: 'game-1' as GameId,
       winner: 'good',
       endedAt: 1_000,
+      journal: [],
       players: [{
         accountId: profile.id as AccountId, seat: 1, displayName: '爱丽丝',
         role: 'imp' as RoleId, alignment: 'evil', won: false, alive: true,
@@ -625,6 +633,7 @@ describe('account HTTP API cross-origin access', () => {
         gameId: `limit-${index}` as GameId,
         winner: 'good',
         endedAt: 2_000 + index,
+        journal: [],
         players: [{
           accountId: profile.id as AccountId, seat: 1, displayName: '爱丽丝',
           role: 'washerwoman' as RoleId, alignment: 'good', won: true, alive: true,
@@ -636,6 +645,7 @@ describe('account HTTP API cross-origin access', () => {
       gameId: 'overflow' as GameId,
       winner: 'good',
       endedAt: 3_000,
+      journal: [],
       players: [{
         accountId: profile.id as AccountId, seat: 1, displayName: '爱丽丝',
         role: 'washerwoman' as RoleId, alignment: 'good', won: true, alive: true,
@@ -659,6 +669,7 @@ describe('account HTTP API cross-origin access', () => {
       gameId: 'game-1' as GameId,
       winner: 'good',
       endedAt: 1_000,
+      journal: [],
       players: [
         {
           accountId: profile.id as AccountId, seat: 2, displayName: 'Alice',
@@ -674,6 +685,7 @@ describe('account HTTP API cross-origin access', () => {
       gameId: 'game-2' as GameId,
       winner: 'evil',
       endedAt: 2_000,
+      journal: [],
       players: [{
         accountId: profile.id as AccountId, seat: 1, displayName: 'Alice',
         role: 'imp' as RoleId, alignment: 'evil', won: true, alive: true,
@@ -708,6 +720,102 @@ describe('account HTTP API cross-origin access', () => {
     });
     expect((await fetch(detailUrl(profile.id, 'game-1'), { headers: { cookie: bobCookie } })).status).toBe(403);
     expect((await fetch(detailUrl(profile.id, 'game-1'), { headers: { cookie } })).status).toBe(200);
+  });
+
+  it('serves the truth journal only to participants and pages by seq cursor', async () => {
+    const server = await startServer();
+    await register(server);
+    const bob = await read<AccountBody>(await register(server, 'bob'));
+    await register(server, 'carol');
+    const login = await submitLogin(server, 'alice', PASSWORD);
+    const cookie = sessionCookie(login);
+    const profile = (await read<LoginBody>(login)).profile;
+    const bobCookie = sessionCookie(await submitLogin(server, 'bob', PASSWORD));
+    const carolCookie = sessionCookie(await submitLogin(server, 'carol', PASSWORD));
+
+    await server.services.gameStats.recordGame({
+      gameId: 'game-journal' as GameId,
+      winner: 'good',
+      endedAt: 1_000,
+      journal: [journalEntry('game-journal', 1), journalEntry('game-journal', 2), journalEntry('game-journal', 3)],
+      players: [
+        {
+          accountId: profile.id as AccountId, seat: 1, displayName: 'Alice',
+          role: 'imp' as RoleId, alignment: 'evil', won: false, alive: true,
+        },
+        {
+          accountId: bob.id as AccountId, seat: 2, displayName: 'Bob',
+          role: 'washerwoman' as RoleId, alignment: 'good', won: true, alive: true,
+        },
+      ],
+    });
+
+    const journalUrl = (accountId: string, gameId: string, query = '') =>
+      `${server.base}/api/accounts/${accountId}/games/${gameId}/journal${query}`;
+    const page = await fetch(journalUrl(profile.id, 'game-journal', '?afterSeq=0'), { headers: { cookie: bobCookie } });
+    expect(page.status).toBe(200);
+    expect(await read(page)).toMatchObject({
+      gameId: 'game-journal',
+      entries: [{ seq: 1 }, { seq: 2 }, { seq: 3 }],
+      hasMore: false,
+    });
+    const tail = await fetch(journalUrl(profile.id, 'game-journal', '?afterSeq=2'), { headers: { cookie: bobCookie } });
+    expect((await read<{ entries: { seq: number }[] }>(tail)).entries.map(entry => entry.seq)).toEqual([3]);
+
+    // 游标只接受非负安全整数；缺省从 0 开始。
+    for (const cursor of ['abc', '-1', '1.5']) {
+      const invalid = await fetch(journalUrl(profile.id, 'game-journal', `?afterSeq=${cursor}`), { headers: { cookie: bobCookie } });
+      expect(invalid.status).toBe(400);
+      expect((await read<ErrorBody>(invalid)).error.code).toBe('invalid-request');
+    }
+
+    // 非参与者被拒；本人即使不校验参与者也可读。
+    const outsider = await fetch(journalUrl(profile.id, 'game-journal'), { headers: { cookie: carolCookie } });
+    expect(outsider.status).toBe(403);
+    expect((await read<ErrorBody>(outsider)).error.code).toBe('game-record-forbidden');
+    expect((await fetch(journalUrl(profile.id, 'game-journal'), { headers: { cookie } })).status).toBe(200);
+    expect((await fetch(journalUrl(profile.id, 'missing'), { headers: { cookie } })).status).toBe(404);
+    expect((await fetch(journalUrl(profile.id, 'game-journal'))).status).toBe(401);
+
+    // 可见性门禁先于参与者校验：private 时连入座玩家也被挡住。
+    await fetch(`${server.base}/api/accounts/me/records-visibility`, {
+      method: 'PATCH',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ recordsVisibility: 'private' }),
+    });
+    expect((await fetch(journalUrl(profile.id, 'game-journal'), { headers: { cookie: bobCookie } })).status).toBe(403);
+    expect((await fetch(journalUrl(profile.id, 'game-journal'), { headers: { cookie } })).status).toBe(200);
+  });
+
+  it('rate-limits record reads per viewer instead of per URL', async () => {
+    const server = await startServer({ recordsRateLimit: { max: 1, windowMs: 60_000 } });
+    await register(server);
+    const login = await submitLogin(server, 'alice', PASSWORD);
+    const cookie = sessionCookie(login);
+    const profile = (await read<LoginBody>(login)).profile;
+    await server.services.gameStats.recordGame({
+      gameId: 'game-limited' as GameId,
+      winner: 'good',
+      endedAt: 1_000,
+      journal: [],
+      players: [{
+        accountId: profile.id as AccountId, seat: 1, displayName: 'Alice',
+        role: 'imp' as RoleId, alignment: 'evil', won: false, alive: true,
+      }],
+    });
+
+    const journalUrl = (gameId: string) => `${server.base}/api/accounts/${profile.id}/games/${gameId}/journal`;
+    const statsUrl = `${server.base}/api/accounts/${profile.id}/stats`;
+    const gamesUrl = `${server.base}/api/accounts/${profile.id}/games`;
+    const detailUrl = `${server.base}/api/accounts/${profile.id}/games/game-limited`;
+    expect((await fetch(journalUrl('game-limited'), { headers: { cookie } })).status).toBe(200);
+    // 换对局 id 或换端点都落在同一查看者的桶里，不能靠改路径绕过。
+    for (const url of [journalUrl('another-game'), statsUrl, gamesUrl, detailUrl]) {
+      const limited = await fetch(url, { headers: { cookie } });
+      expect(limited.status).toBe(429);
+      expect(limited.headers.get('retry-after')).toBeTruthy();
+      expect((await read<ErrorBody>(limited)).error.code).toBe('rate-limited');
+    }
   });
 
   it('requires authentication for profile reads and writes', async () => {

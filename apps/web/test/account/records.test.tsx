@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { ProfilePage } from '../../src/features/account/ProfilePage';
 import { PlayerProfileModal } from '../../src/features/account/PlayerProfileModal';
 import { GameHistory, GameStats } from '../../src/features/account/Records';
+import { journalEntry, journalSummaryTexts } from '../fixtures/journal';
 import { profile } from '../fixtures/snapshots';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -182,6 +183,70 @@ it('explains when a game detail is no longer visible', async () => {
   await screen.findByText('该对局记录不可见或已不在保留范围内。');
   expect(screen.queryByRole('button', { name: '重新加载' })).toBeNull();
 });
+it('loads the action journal on demand and pages with the seq cursor', async () => {
+  stubDialog();
+  const pageOne = {
+    gameId: 'game-1',
+    entries: [
+      journalEntry(1, { type: 'game.started' }),
+      journalEntry(2, { type: 'phase.changed', phase: 'night', stage: 'night' }),
+    ],
+    hasMore: true,
+  };
+  const pageTwo = {
+    gameId: 'game-1',
+    entries: [journalEntry(3, { type: 'game.ended', winner: 'good', reason: '测试终局' })],
+    hasMore: false,
+  };
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.includes('/journal')) return Response.json(path.includes('afterSeq=2') ? pageTwo : pageOne);
+    if (path.endsWith('/games/game-1')) return Response.json(gameDetail);
+    return Response.json({ recent: [entry], favorites: [] });
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<GameHistory accountId="me" own />);
+  fireEvent.click(await screen.findByRole('button', { name: '查看对局 game-1 详情' }));
+  await screen.findByText('小夜');
+  // 懒加载：详情打开时不请求日志，展开后才拉首页。
+  expect(fetcher.mock.calls.filter(([path]) => String(path).includes('/journal'))).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: '查看行动日志' }));
+  await screen.findByText('对局开始。');
+  expect(fetcher).toHaveBeenCalledWith('/api/accounts/me/games/game-1/journal?afterSeq=0', expect.objectContaining({ credentials: 'include' }));
+  fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
+  await waitFor(() => expect(journalSummaryTexts().join('')).toContain('测试终局。善良阵营获胜。'));
+  expect(fetcher).toHaveBeenCalledWith('/api/accounts/me/games/game-1/journal?afterSeq=2', expect.objectContaining({ credentials: 'include' }));
+  expect(screen.queryByRole('button', { name: '加载更多' })).toBeNull();
+});
+
+it('explains when the action journal is restricted to participants', async () => {
+  stubDialog();
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path.includes('/journal')) return Response.json({ error: { code: 'game-record-forbidden', message: 'restricted' } }, { status: 403 });
+    if (path.endsWith('/games/game-1')) return Response.json(gameDetail);
+    return Response.json({ recent: [entry], favorites: [] });
+  }));
+  render(<GameHistory accountId="me" own />);
+  fireEvent.click(await screen.findByRole('button', { name: '查看对局 game-1 详情' }));
+  await screen.findByText('小夜');
+  fireEvent.click(screen.getByRole('button', { name: '查看行动日志' }));
+  await screen.findByText('仅对局参与者可查看行动日志。');
+  expect(screen.queryByRole('button', { name: '重新加载' })).toBeNull();
+});
+
+it('shows a placeholder for games archived without an action journal', async () => {
+  stubDialog();
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path.includes('/journal')) return Response.json({ gameId: 'game-1', entries: [], hasMore: false });
+    if (path.endsWith('/games/game-1')) return Response.json(gameDetail);
+    return Response.json({ recent: [entry], favorites: [] });
+  }));
+  render(<GameHistory accountId="me" own />);
+  fireEvent.click(await screen.findByRole('button', { name: '查看对局 game-1 详情' }));
+  await screen.findByText('小夜');
+  fireEvent.click(screen.getByRole('button', { name: '查看行动日志' }));
+  await screen.findByText('该对局没有可用的行动日志。');
+});
+
 function ownPage() {
   return render(<ProfilePage profile={profile} transport={{ updateProfile: vi.fn() }} onUpdate={() => {}} onHome={() => {}} activeRoom={null} onResume={() => {}} notify={() => {}} />);
 }

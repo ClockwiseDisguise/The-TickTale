@@ -79,6 +79,7 @@ export function createApplication(services: AccountServices, cookieName: string,
           players: result.players.map(({ accountId, seat, displayName, role, alignment, won, alive }) => (
             { accountId, seat, displayName, role, alignment, won, alive }
           )),
+          journal: result.journal,
         });
       } catch (error) {
         logger.error(`game stats write failed (game ${result.gameId})`, error);

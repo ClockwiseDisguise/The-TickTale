@@ -20,6 +20,7 @@ export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage
   const friendsLimiter = createRateLimiter(deps.friendsRateLimit);
   const adminLimiter = createRateLimiter(deps.adminRateLimit);
   const aiSettingsLimiter = createRateLimiter(deps.aiSettingsRateLimit);
+  const recordsLimiter = createRateLimiter(deps.recordsRateLimit);
   const logger = deps.logger ?? consoleLogger;
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -36,7 +37,7 @@ export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage
     if (await handleSinglePlayerRoutes(route, deps)) return;
     if (await handleSoloGameRoutes(route, deps)) return;
     if (await handleAuthRoutes(route, deps, authLimiter)) return;
-    if (await handleAccountsRoutes(route, deps, authLimiter)) return;
+    if (await handleAccountsRoutes(route, deps, authLimiter, recordsLimiter)) return;
     if (await handleAiSettingsRoutes(route, deps, aiSettingsLimiter)) return;
     if (await handleAdminRoutes(route, deps, adminLimiter)) return;
     if (await handleFriendsRoutes(route, deps, friendsLimiter)) return;
@@ -65,7 +66,7 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
     : safe.code === 'ai-settings-unavailable' ? 503
     : safe.code === 'ai-settings-unreadable' ? 409
     : ['unauthenticated', 'invalid-credentials', 'account-unavailable', 'session-replaced'].includes(safe.code) ? 401
-    : ['forbidden', 'not-member', 'banned', 'registration-disabled'].includes(safe.code) ? 403
+    : ['forbidden', 'game-record-forbidden', 'not-member', 'banned', 'registration-disabled'].includes(safe.code) ? 403
     : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found', 'game-record-not-found', 'ai-preset-not-found'].includes(safe.code) ? 404
     : ['rate-limited', 'join-cooldown'].includes(safe.code) ? 429
     : ['username-taken', 'email-taken', 'version-conflict', 'game-busy', 'active-room',

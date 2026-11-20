@@ -1,6 +1,6 @@
-import type { AccountId, Alignment, GameId, RoleId } from '@ticktale/core';
+import type { AccountId, Alignment, GameId, JournalEntry, RoleId } from '@ticktale/core';
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
 
 /**
  * 每局共享一份的终局记录。账号战绩只保存指向这里的引用，引用全部消失后
@@ -35,6 +35,22 @@ export const gameParticipants = pgTable('game_participants', {
   check('game_participants_display_name_nonempty', sql`length(${table.displayName}) > 0`),
   check('game_participants_role_nonempty', sql`length(${table.role}) > 0`),
   check('game_participants_alignment_valid', sql`${table.alignment} in ('good', 'evil')`),
+]);
+
+/**
+ * 终局封卷后的完整真相日志，每局每条一行。主键 (game_id, seq) 让回放按游标
+ * 直接做范围查询，不再把整局日志读入内存；行随共享对局记录一起回收。
+ * 条目保存的是引擎原始事件（含 audience），读取侧按查看者权限决定暴露。
+ */
+export const gameJournalEntries = pgTable('game_journal_entries', {
+  gameId: text('game_id').$type<GameId>().notNull()
+    .references(() => gameRecords.gameId, { onDelete: 'cascade' }),
+  seq: integer('seq').notNull(),
+  entry: jsonb('entry').$type<JournalEntry>().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.gameId, table.seq] }),
+  check('game_journal_entries_seq_positive', sql`${table.seq} > 0`),
+  check('game_journal_entries_entry_object', sql`jsonb_typeof(${table.entry}) = 'object'`),
 ]);
 
 /**

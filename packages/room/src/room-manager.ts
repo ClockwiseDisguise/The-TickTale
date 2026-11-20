@@ -479,6 +479,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         reason: verdict.reason,
         endedAt,
         players,
+        journal: [...session.state.journal.entries],
       });
     }
     return roomView(draft);

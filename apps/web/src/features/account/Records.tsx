@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, FileClock, LoaderCircle, Star, Trophy } from 'lucide-react';
+import type { JournalEntry } from '@ticktale/core';
 import type { GameDetailDto, GameStatsCountDto } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Modal } from '../../shared/ui/Modal';
 import { HttpFailure } from '../../shared/network';
 import { ROLES } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
-import { loadGameDetail, loadHistory, loadStats, setFavorite } from './recordsTransport';
+import { JournalList } from '../game/journal/JournalList';
+import type { Seat } from '../game/model';
+import { loadGameDetail, loadGameJournal, loadHistory, loadStats, setFavorite } from './recordsTransport';
 import './records.css';
 
 type Resource<T> = { accountId: string } & ({ status: 'loading' } | { status: 'ready'; data: T; refreshing: boolean; error?: unknown } | { status: 'error'; error: unknown });
@@ -102,6 +105,82 @@ export function GameHistory({ accountId, own = false }: { accountId: string; own
   </div>;
 }
 
+type JournalState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'ready'; entries: JournalEntry[]; hasMore: boolean; loadingMore: boolean; error?: unknown }
+  | { status: 'error'; error: unknown };
+
+const journalFailure = (error: unknown) => {
+  if (error instanceof HttpFailure && error.status === 403) return '仅对局参与者可查看行动日志。';
+  if (error instanceof HttpFailure && error.status === 404) return '该对局已不在保留范围内。';
+  return '暂时无法读取行动日志，请稍后重试。';
+};
+const journalRetryable = (error: unknown) => !(error instanceof HttpFailure) || (error.status !== 403 && error.status !== 404);
+
+/** 日志按需加载：展开时才请求首页，之后用最后一条 seq 继续翻页。 */
+function GameJournalSection({ accountId, gameId, players }: {
+  accountId: string; gameId: string; players: GameDetailDto['players'];
+}) {
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<JournalState>({ status: 'idle' });
+  const generation = useRef(0);
+  useEffect(() => {
+    generation.current += 1;
+    setOpen(false);
+    setState({ status: 'idle' });
+  }, [accountId, gameId]);
+  async function load(afterSeq: number) {
+    const current = generation.current += 1;
+    setState(previous => previous.status === 'ready'
+      ? { ...previous, loadingMore: true, error: undefined }
+      : { status: 'loading' });
+    try {
+      const page = await loadGameJournal(accountId, gameId, afterSeq);
+      if (generation.current !== current) return;
+      setState(previous => ({
+        status: 'ready',
+        entries: previous.status === 'ready' ? [...previous.entries, ...page.entries] : [...page.entries],
+        hasMore: page.hasMore,
+        loadingMore: false,
+      }));
+    } catch (error) {
+      if (generation.current !== current) return;
+      setState(previous => previous.status === 'ready'
+        ? { ...previous, loadingMore: false, error }
+        : { status: 'error', error });
+    }
+  }
+  const seats: Seat[] = players.map(player => ({
+    id: `seat-${player.seat}`, number: player.seat, name: player.displayName,
+    online: false, alive: player.alive, deadVoteUsed: false,
+  }));
+  const reader = { seatNames: new Map(players.map(player => [player.seat, player.displayName])) };
+  return <section className="record-detail-journal">
+    <button type="button" className="text-button" aria-expanded={open}
+      onClick={() => { setOpen(value => !value); if (!open && state.status === 'idle') void load(0); }}>
+      {open ? '收起行动日志' : '查看行动日志'}
+    </button>
+    {open && <>
+      {state.status === 'loading' && <p className="records-message" role="status"><LoaderCircle size={18} className="spin" />正在读取行动日志…</p>}
+      {state.status === 'error' && <div className="records-message" role="alert">
+        <p>{journalFailure(state.error)}</p>
+        {journalRetryable(state.error) && <button type="button" className="button button--secondary" onClick={() => void load(0)}>重新加载</button>}
+      </div>}
+      {state.status === 'ready' && <>
+        {state.entries.length
+          ? <JournalList entries={state.entries} seats={seats} reader={reader} history={state.entries} />
+          : <p className="records-message">该对局没有可用的行动日志。</p>}
+        {state.error !== undefined && <p className="form-error" role="alert">{journalFailure(state.error)}</p>}
+        {state.hasMore && <button type="button" className="button button--secondary" disabled={state.loadingMore}
+          onClick={() => void load(state.entries.at(-1)?.seq ?? 0)}>
+          {state.loadingMore ? <><LoaderCircle size={16} className="spin" />正在加载…</> : '加载更多'}
+        </button>}
+      </>}
+    </>}
+  </section>;
+}
+
 type DetailState = { status: 'loading' } | { status: 'ready'; data: GameDetailDto } | { status: 'error'; error: unknown };
 function GameDetailModal({ accountId, gameId, onClose }: { accountId: string; gameId: string; onClose(): void }) {
   const [state, setState] = useState<DetailState>({ status: 'loading' });
@@ -139,6 +218,7 @@ function GameDetailModal({ accountId, gameId, onClose }: { accountId: string; ga
           <td>{player.alive ? '存活' : '出局'}</td>
         </tr>)}</tbody>
       </table></div>
+      <GameJournalSection accountId={accountId} gameId={state.data.gameId} players={state.data.players} />
     </>}
   </Modal>;
 }

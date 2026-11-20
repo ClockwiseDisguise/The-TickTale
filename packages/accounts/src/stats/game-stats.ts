@@ -1,4 +1,6 @@
-import type { AccountId, Alignment, GameId, RoleId } from '@ticktale/core';
+import {
+  JOURNAL_HISTORY_PAGE_SIZE, type AccountId, type Alignment, type GameId, type JournalEntry, type RoleId,
+} from '@ticktale/core';
 import { AccountError } from '../errors.js';
 
 /** 每个账号按时间保留的最近对局数；收藏可额外留在这个窗口之外，但收藏本身另有上限。 */
@@ -16,12 +18,13 @@ export interface GamePlayerResult {
   readonly alive: boolean;
 }
 
-/** 一局已结束的对局，只保留统计所需的字段。 */
+/** 一局已结束的对局；日志是封卷后的完整真相，重复落库保留首次写入。 */
 export interface GameResult {
   readonly gameId: GameId;
   readonly winner: Alignment;
   readonly endedAt: number;
   readonly players: readonly GamePlayerResult[];
+  readonly journal: readonly JournalEntry[];
 }
 
 /** 原始计数；胜率由消费方按 wins / games 自行换算。 */
@@ -77,6 +80,19 @@ export interface GameDetail {
   readonly players: readonly GameDetailPlayer[];
 }
 
+/** 真相日志的一页；游标是上一页最后一条的 seq。 */
+export interface GameJournalPage {
+  readonly gameId: GameId;
+  readonly entries: readonly JournalEntry[];
+  readonly hasMore: boolean;
+}
+
+/** 仓库回答可见性：无本人引用、非参与者，或一页日志。 */
+export type GameJournalRead = 'not-found' | 'forbidden' | {
+  readonly entries: readonly JournalEntry[];
+  readonly hasMore: boolean;
+};
+
 export type SetFavoriteResult = 'updated' | 'unchanged' | 'not-found' | 'limit-reached';
 
 /**
@@ -89,6 +105,11 @@ export interface GameStatsRepository {
   history(accountId: AccountId): Promise<GameHistory>;
   /** 账号仍保留该局引用时返回终局快照；引用已滑出窗口或对局不存在时返回 undefined。 */
   detail(accountId: AccountId, gameId: GameId): Promise<GameDetail | undefined>;
+  /**
+   * 读取一页真相日志：owner 仍保留该局引用才可读，查看者须是该局入座玩家（owner 豁免，
+   * 兼容无参与者快照的旧局）。旧局没有日志时返回空页而不是 not-found。
+   */
+  journal(viewerId: AccountId, ownerId: AccountId, gameId: GameId, afterSeq: number, limit: number): Promise<GameJournalRead>;
   setFavorite(accountId: AccountId, gameId: GameId, favorited: boolean): Promise<SetFavoriteResult>;
 }
 
@@ -97,6 +118,7 @@ export interface GameStatsService {
   getStats(accountId: AccountId): Promise<AccountStats>;
   getHistory(accountId: AccountId): Promise<GameHistory>;
   getDetail(accountId: AccountId, gameId: GameId): Promise<GameDetail>;
+  getJournal(viewerId: AccountId, ownerId: AccountId, gameId: GameId, afterSeq: number): Promise<GameJournalPage>;
   setFavorite(accountId: AccountId, gameId: GameId, favorited: boolean): Promise<void>;
 }
 
@@ -120,6 +142,12 @@ export function createGameStatsService(repository: GameStatsRepository): GameSta
       const detail = await repository.detail(accountId, gameId);
       if (!detail) throw new AccountError('game-record-not-found', 'game record not found');
       return detail;
+    },
+    async getJournal(viewerId, ownerId, gameId, afterSeq) {
+      const result = await repository.journal(viewerId, ownerId, gameId, afterSeq, JOURNAL_HISTORY_PAGE_SIZE);
+      if (result === 'not-found') throw new AccountError('game-record-not-found', 'game record not found');
+      if (result === 'forbidden') throw new AccountError('game-record-forbidden', 'game journal is restricted to participants');
+      return { gameId, entries: result.entries, hasMore: result.hasMore };
     },
     async setFavorite(accountId, gameId, favorited) {
       const result = await repository.setFavorite(accountId, gameId, favorited);
