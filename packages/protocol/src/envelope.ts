@@ -54,6 +54,8 @@ export const clientRequestSchema = z.discriminatedUnion('type', [
   roomCommand('room.setTime', preparationRequestSchemas['room.setTime']),
   roomCommand('room.setDeliveryDelay', preparationRequestSchemas['room.setDeliveryDelay']),
   roomCommand('room.removeSeat', preparationRequestSchemas['room.removeSeat']),
+  roomCommand('room.fillAiSeats', preparationRequestSchemas['room.fillAiSeats']),
+  roomCommand('room.clearAiSeats', preparationRequestSchemas['room.clearAiSeats']),
   roomCommand('session.get', requestPayloadSchemas['session.get']),
   roomCommand('session.journal', requestPayloadSchemas['session.journal']),
   roomCommand('storyteller.control', requestPayloadSchemas['storyteller.control']),
@@ -65,6 +67,8 @@ export const clientRequestSchema = z.discriminatedUnion('type', [
   roomCommand('vote.advance', requestPayloadSchemas['vote.advance']),
   roomCommand('chat.send', chatSendRequestSchema),
   roomCommand('chat.history', chatHistoryRequestSchema),
+  /** 公聊输入信号：只带房号，服务端不落库、不广播，用于抑制 AI 主动发言。 */
+  roomCommand('chat.typing', roomRequestSchema),
 ]);
 
 export const ackSchema = z.strictObject({ ...base, kind: z.literal('ack'), roomId: identifierSchema, sequence: sequenceSchema });

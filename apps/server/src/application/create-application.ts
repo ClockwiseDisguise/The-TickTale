@@ -153,6 +153,10 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'room.setDeliveryDelay': result = await manager.setDeliveryDelay(id, aid, { minSeconds: request.payload.minSeconds, maxSeconds: request.payload.maxSeconds }); break;
         case 'room.setTime': result = await manager.setTime(id, aid, request.payload.key, request.payload.value); break;
         case 'room.removeSeat': result = await manager.removeSeat(id, aid, request.payload.seat); break;
+        case 'room.fillAiSeats':
+        case 'room.clearAiSeats':
+        case 'chat.typing':
+          throw { code: 'invalid-request' };
         case 'game.start':
         case 'game.command': {
           const receipt = request.type === 'game.start' ? manager.startGame(id, aid, request.payload.configuration) : manager.dispatch(id, aid, request.payload.command as RoomGameCommand);

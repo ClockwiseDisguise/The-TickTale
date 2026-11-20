@@ -29,6 +29,24 @@ it('creates rooms without client-supplied storyteller identity or hosting defaul
   }
 });
 
+it('projects AI seats and rejects AI members that are unseated or own the room', () => {
+  const ai = { accountId: 'ai_0123456789ab', displayName: 'AI 玩家 2号', seat: 2, joinedAt: 0, ai: true };
+  const aiRoom = { ...room, members: [...room.members, ai] };
+  expect(roomViewSchema.safeParse(aiRoom).success).toBe(true);
+  expect(roomViewSchema.safeParse({ ...aiRoom, members: [...room.members, { ...ai, seat: null }] }).success).toBe(false);
+  expect(roomViewSchema.safeParse({ ...aiRoom, hostId: ai.accountId }).success).toBe(false);
+  expect(roomViewSchema.safeParse({ ...aiRoom, members: [...room.members, { ...ai, ai: false }] }).success).toBe(false);
+});
+
+it('accepts the AI seat commands and the public typing signal with only a room id', () => {
+  const request = (type: string, payload: unknown) => ({ version: PROTOCOL_VERSION, kind: 'request', requestId: 'req-ai', type, payload });
+  for (const type of ['room.fillAiSeats', 'room.clearAiSeats', 'chat.typing']) {
+    expect(clientRequestSchema.safeParse(request(type, { roomId: room.id })).success).toBe(true);
+    expect(clientRequestSchema.safeParse(request(type, { roomId: room.id, channel: 'public' })).success).toBe(false);
+    expect(clientRequestSchema.safeParse(request(type, {})).success).toBe(false);
+  }
+});
+
 it('accepts a hosting selection without client-supplied system identity or credentials', () => {
   const request = { version: PROTOCOL_VERSION, kind: 'request', requestId: 'select', type: 'room.chooseStoryteller', payload: { roomId: room.id, kind: 'ai' } };
   expect(clientRequestSchema.safeParse(request).success).toBe(true);
