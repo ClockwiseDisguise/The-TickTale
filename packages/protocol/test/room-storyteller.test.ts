@@ -53,3 +53,19 @@ it('accepts a hosting selection without client-supplied system identity or crede
   expect(clientRequestSchema.safeParse({ ...request, payload: { ...request.payload, actor: 'ai' } }).success).toBe(false);
   expect(clientRequestSchema.safeParse({ ...request, payload: { ...request.payload, apiKey: 'secret' } }).success).toBe(false);
 });
+
+it('accepts only an explicit seat and room when adding one AI', () => {
+  const request = { version: PROTOCOL_VERSION, kind: 'request', requestId: 'one-ai', type: 'room.addAiAtSeat' };
+  expect(clientRequestSchema.safeParse({ ...request, payload: { roomId: room.id, seat: 3 } }).success).toBe(true);
+  for (const payload of [{ roomId: room.id }, { roomId: room.id, seat: 0 }, { roomId: room.id, seat: 2, actorId: 'owner' }]) {
+    expect(clientRequestSchema.safeParse({ ...request, payload }).success).toBe(false);
+  }
+});
+
+it('accepts a directed typing signal with exactly one recipient and no draft', () => {
+  const signal = (payload: object) => clientRequestSchema.safeParse({ version: PROTOCOL_VERSION, kind: 'request',
+    type: 'chat.typing', requestId: 'typed', payload: {roomId: room.id, ...payload} }).success;
+  expect(signal({channel: 'direct', peerAccountId: 'seat-b'})).toBe(true);
+  expect(signal({channel: 'direct'})).toBe(false);
+  expect(signal({channel: 'direct', peerAccountId: 'seat-b', draft:'secret'})).toBe(false);
+});

@@ -100,6 +100,8 @@ export interface RoomActor {
 }
 
 export interface RoomMember extends RoomActor {
+  /** Server-created player identity. Older members without the marker are human. */
+  readonly ai?: true;
   /** null 表示未占玩家座位；说书人必须保持 null。 */
   seat: number | null;
   readonly joinedAt: number;
@@ -194,6 +196,7 @@ export function roomView(room: Room): RoomView {
     members: room.members.map((member) => ({
       accountId: member.accountId, displayName: member.displayName, seat: member.seat, joinedAt: member.joinedAt,
       ...(member.avatar ? { avatar: member.avatar } : {}),
+      ...(member.ai === true ? { ai: true as const } : {}),
     })),
     version: room.version, createdAt: room.createdAt, updatedAt: room.updatedAt,
   };

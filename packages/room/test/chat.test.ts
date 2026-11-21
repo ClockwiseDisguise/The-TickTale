@@ -46,6 +46,17 @@ async function start(fixture: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('room manager chat', () => {
+  it('commits one operation per sender exactly once and keeps independent identical messages', async () => {
+    const f = await setup(); await start(f);
+    const send = (id: string, body: string) => f.manager.chatSend(f.roomId, player(1), { kind: 'public' }, body, id);
+    try {
+      await Promise.all([send('group-1-0', '我先不报'), send('group-1-0', '我先不报')]);
+      await expect(send('group-1-0', '我是圣徒')).rejects.toBeDefined();
+      await send('group-2-0', '我先不报');
+      expect(f.events.map(event => event.entry.body)).toEqual(['我先不报', '我先不报']);
+      expect(f.events.map(event => event.operationId)).toEqual(['group-1-0', 'group-2-0']);
+    } finally { f.manager.dispose(); }
+  });
   it('records the authenticated member avatar in chat history and push events', async () => {
     const avatar = '/api/avatars/p1/0123456789abcdef.png';
     const fixture = await setup({ playerAvatar: avatar });
