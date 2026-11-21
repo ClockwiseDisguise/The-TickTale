@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { access, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -28,14 +28,9 @@ async function digestTree(root, exclude) {
   return hash.digest('hex');
 }
 const manifestHash = async file => sha(JSON.stringify(JSON.parse(await readFile(file, 'utf8'))));
-async function describe(root, revision, web, expectedEntry) {
+async function describe(root, revision, web) {
   if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error('Expected full git revision');
-  const html = await readFile(join(web, 'index.html'), 'utf8');
-  const tags = (html.match(/<meta\b[^>]*>/giu) ?? []).filter(tag => /\sname=["']ticktale-shared-room-entry["']/iu.test(tag));
-  const entry = tags.length === 1 && /\scontent=["'](true|false)["']/u.exec(tags[0])?.[1];
-  if (!entry) throw new Error('Missing or ambiguous built entry mode');
-  const sharedRoomEntry = entry === 'true';
-  if (expectedEntry !== undefined && expectedEntry !== sharedRoomEntry) throw new Error('Built entry mode differs from the requested rollout');
+  await access(join(web, 'index.html'));
   const sources = [];
   for (const file of ['package.json', 'pnpm-lock.yaml', 'apps/server/package.json'])
     sources.push([file, await fileHash(join(root, file))]);
@@ -48,19 +43,19 @@ async function describe(root, revision, web, expectedEntry) {
     const path = 'packages/' + pkg + '/src';
     sources.push([path, await digestTree(join(root, path))]);
   }
-  return { revision, sharedRoomEntry, serverSha256: sha(JSON.stringify(sources)), webSha256: await digestTree(web, 'release.json'),
+  return { revision, serverSha256: sha(JSON.stringify(sources)), webSha256: await digestTree(web, 'release.json'),
     knowledgeSha256: await manifestHash(join(root, 'packages/characters/src/knowledge/manifest.json')),
     presetsSha256: await manifestHash(join(root, 'apps/server/src/ai-player/presets/manifest.json')) };
 }
-export async function stampRelease(root, revision, expectedEntry) {
-  const web = join(root, 'apps/web/dist'), result = await describe(root, revision, web, expectedEntry);
+export async function stampRelease(root, revision) {
+  const web = join(root, 'apps/web/dist'), result = await describe(root, revision, web);
   const text = JSON.stringify(result) + '\n';
   await writeFile(join(root, 'apps/server/release.json'), text);
   await writeFile(join(web, 'release.json'), text);
   return result;
 }
-export async function verifyRelease(root, revision, web = join(root, 'apps/web/dist'), expectedEntry) {
-  const expected = await describe(root, revision, web, expectedEntry);
+export async function verifyRelease(root, revision, web = join(root, 'apps/web/dist')) {
+  const expected = await describe(root, revision, web);
   for (const file of [join(root, 'apps/server/release.json'), join(web, 'release.json')]) {
     const observed = JSON.parse(await readFile(file, 'utf8'));
     if (!isDeepStrictEqual(expected, observed)) throw new Error('Release mismatch: ' + file);
@@ -70,13 +65,9 @@ export async function verifyRelease(root, revision, web = join(root, 'apps/web/d
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [action, revision, ...args] = process.argv.slice(2);
-  const choice = args.find(arg => arg.startsWith('--shared-room-entry='));
-  if (choice && !/^--shared-room-entry=(true|false)$/u.test(choice)) throw new Error('Invalid entry mode');
-  const expectedEntry = choice === undefined ? undefined : choice.endsWith('=true');
-  const paths = args.filter(arg => arg !== choice);
-  if (paths.length > (action === 'verify' ? 1 : 0) || args.length !== paths.length + Number(choice !== undefined)) throw new Error('Unexpected release arguments');
-  const [web] = paths;
+  if (args.length > (action === 'verify' ? 1 : 0)) throw new Error('Unexpected release arguments');
+  const [web] = args;
   const root = fileURLToPath(new URL('../', import.meta.url));
-  if (!['stamp', 'verify'].includes(action)) throw new Error('Usage: node scripts/ai-release.mjs stamp|verify <revision> [web-dist] [--shared-room-entry=true|false]');
-  console.log(JSON.stringify(await (action === 'stamp' ? stampRelease(root, revision, expectedEntry) : verifyRelease(root, revision, web, expectedEntry))));
+  if (!['stamp', 'verify'].includes(action)) throw new Error('Usage: node scripts/ai-release.mjs stamp|verify <revision> [web-dist]');
+  console.log(JSON.stringify(await (action === 'stamp' ? stampRelease(root, revision) : verifyRelease(root, revision, web))));
 }

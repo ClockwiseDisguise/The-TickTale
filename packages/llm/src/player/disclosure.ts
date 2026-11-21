@@ -29,10 +29,8 @@ function snapshotStrategy(input: PlayerStrategy, roles: NonNullable<PlayerContex
 }
 
 export function snapshotSpeechSettings(input: PlayerContext, roles: NonNullable<PlayerContext['scriptRoles']>): Pick<PlayerContext,
-  'speechContractVersion' | 'strategy' | 'speechStyle' | 'disclosedToAudience'> {
-  if (input.speechContractVersion === undefined || input.speechContractVersion === 1) return {};
-  member(input.speechContractVersion, [2]);
-  return { speechContractVersion: 2,
+  'strategy' | 'speechStyle' | 'disclosedToAudience'> {
+  return {
     ...(input.strategy === undefined ? {} : { strategy: snapshotStrategy(input.strategy, roles) }),
     ...(input.speechStyle === undefined ? {} : { speechStyle: text(input.speechStyle, 600) }),
     ...(input.disclosedToAudience === undefined ? {} : { disclosedToAudience: input.disclosedToAudience.map(mark => ({

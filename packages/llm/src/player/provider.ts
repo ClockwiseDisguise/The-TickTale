@@ -103,7 +103,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       active();
       if (prepared.fixed !== undefined) { route = 'fixed'; return result(prepared.fixed); }
       const contractForContext = (): PlayerAnswerContract => {
-        if (callType !== 'speak' || snapshot.speechContractVersion !== 2) return prepared.contract;
+        if (callType !== 'speak') return prepared.contract;
         const roleIds = [ ...(context.coverCandidateIds ?? []), context.strategy?.considerRoleId, context.viewpoint.claimedRoleId, forcedRoleId ]
           .filter((id): id is string => typeof id === 'string' && context.scriptRoles.some(card => card.id === id && card.ruleStatus === 'full'));
         return { ...prepared.contract, optionalMemo: optionalMemoContract(roleIds) };
@@ -238,10 +238,10 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
           category: /^(镇民|外来者|爪牙|恶魔)。/u.exec(snapshot.scriptRoles[i]!.ability)?.[1] }));
         const row = object(answer);
         const { memo, ...speech } = row;
-        const claimedRoleId = snapshot.speechContractVersion === 2 && task.kind === 'direct' && task.peerIds.length > 1 &&
+        const claimedRoleId = task.kind === 'direct' && task.peerIds.length > 1 &&
           typeof row.peerId === 'string' && task.peerIds.includes(row.peerId)
           ? buildSeatViewpoint(snapshot, row.peerId).claimedRoleId : projected.viewpoint.claimedRoleId;
-        const intent = parseSpeech(contract.optionalMemo ? speech : row, task, cards, projected.self.role, claimedRoleId, projected.players.map(player => player.name));
+        const intent = parseSpeech(speech, task, cards, projected.self.role, claimedRoleId, projected.players.map(player => player.name));
         if (!contract.optionalMemo || !Object.hasOwn(row, 'memo')) return { intent };
         const bubbleCount = intent.kind === 'silent' ? 0 : 1 + (intent.followUps?.length ?? 0);
         return { intent, memo: parseSpeechMemo(memo, contract.optionalMemo.considerRoleId, bubbleCount) };

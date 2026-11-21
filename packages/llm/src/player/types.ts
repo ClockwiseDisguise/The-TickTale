@@ -103,8 +103,6 @@ export interface PlayerContext {
   readonly chat?: readonly PlayerChatMessage[];
   /** Derived from delivered history. The provider independently reconstructs it from authorized rows. */
   readonly viewpoint?: SeatViewpoint;
-  /** Pinned by the host for this game. Absent retains the old strict speech response. */
-  readonly speechContractVersion?: 1 | 2;
   readonly speechStyle?: string;
   readonly strategy?: PlayerStrategy;
   /** Hints tied to delivered own speech. Text and audience are reconstructed from the source. */

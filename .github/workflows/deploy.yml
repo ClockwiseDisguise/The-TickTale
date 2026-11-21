@@ -2,15 +2,6 @@ name: deploy
 
 on:
   workflow_dispatch:
-    inputs:
-      shared_room_entry:
-        description: '新进入的玩家改用普通房间身份入口。关闭可恢复原大厅入口。'
-        type: boolean
-        default: false
-      stopped_legacy_maintenance:
-        description: '仅首次迁移。运维已确认所有旧局结束，旧服务已停机。'
-        type: boolean
-        default: false
 
 concurrency:
   group: deploy-production
@@ -20,7 +11,6 @@ permissions:
   contents: read
 
 env:
-  VITE_SHARED_ROOM_ENTRY: ${{ inputs.shared_room_entry && 'true' || 'false' }}
   SSH_OPTS: "-p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 -o ServerAliveInterval=15"
   REMOTE: "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}"
 
@@ -63,16 +53,16 @@ jobs:
       - name: 校验普通房间、排空与前后端配对
         run: |
           node --test scripts/ai-release.test.mjs
-          VITE_SHARED_ROOM_ENTRY=false pnpm --filter @ticktale/web exec vitest run test/solo-game/entry.test.tsx test/solo-game/page.test.tsx
-          node scripts/ai-release.mjs stamp "$GITHUB_SHA" "--shared-room-entry=$VITE_SHARED_ROOM_ENTRY"
+          pnpm --filter @ticktale/web exec vitest run test/lobby/game-entry.test.tsx test/lobby/remote-account-entry.test.tsx test/single-player/mode-entry.test.tsx
+          node scripts/ai-release.mjs stamp "$GITHUB_SHA"
           stage=$(mktemp -d "$RUNNER_TEMP/ticktale-release-XXXXXX")
           rsync -a --exclude '.git/' --exclude '.data/' --exclude '.env' --exclude '.env.*' "$GITHUB_WORKSPACE/" "$stage/"
           (cd "$RUNNER_TEMP" && node "$stage/apps/server/node_modules/vitest/vitest.mjs" run --root "$stage" \
             apps/server/test/release-drain.test.ts apps/server/test/player-presets.test.ts apps/server/test/room-ai-runtime.test.ts \
             apps/server/test/room-ai-delivery.test.ts apps/server/test/room-ai-matrix.test.ts \
             apps/server/test/room-ai-prompt-wiring.test.ts apps/server/test/saint-counterclaim.test.ts)
-          node "$stage/scripts/ai-release.mjs" verify "$GITHUB_SHA" "--shared-room-entry=$VITE_SHARED_ROOM_ENTRY"
-          node scripts/ai-release.mjs verify "$GITHUB_SHA" "--shared-room-entry=$VITE_SHARED_ROOM_ENTRY"
+          node "$stage/scripts/ai-release.mjs" verify "$GITHUB_SHA"
+          node scripts/ai-release.mjs verify "$GITHUB_SHA"
 
       # ================= 2. SSH 准备 =================
       - name: 配置 SSH
@@ -93,8 +83,6 @@ jobs:
 
       # A single runner trap covers prepare, both syncs and application startup.
       - name: 备份、同步与验收（失败恢复配对代码和数据库）
-        env:
-          STOPPED_LEGACY: ${{ inputs.stopped_legacy_maintenance }}
         run: |
           set -euo pipefail
           deployment_id="${{ github.run_id }}-${{ github.run_attempt }}"
@@ -170,14 +158,14 @@ jobs:
               test -d "$root/.data/ticktale"
             fi
             if [ -f "$state/was-running" ]; then
-              if [ -f "$state/prepared" ]; then
+              if [ -f "$state/prepared" ] && [ -f "$state/versioned" ]; then
                 previous=$(node -p 'require(process.argv[1]).revision' "$root/apps/server/release.json")
                 node "$root/scripts/ai-release.mjs" verify "$previous" "$web"
                 begin_verification
               fi
               sudo systemctl start ticktale
               health
-              if [ -f "$state/prepared" ]; then verify_running_pair true; fi
+              if [ -f "$state/prepared" ] && [ -f "$state/versioned" ]; then verify_running_pair true; fi
             fi
             open_admission
             finish_verification
@@ -190,13 +178,14 @@ jobs:
               avail=$(df --output=avail -k / | tail -1 | tr -d ' ')
               test "$avail" -ge 1048576
               service_state=$(sudo -n systemctl show --property=ActiveState --value ticktale)
-              if [ "$service_state" = active ]; then
-                release_status | node -e 'const r=JSON.parse(require("node:fs").readFileSync(0,"utf8")).release; if(r?.schema!==1 || !r.build?.revision) {console.error("旧服务缺少排空和版本证明，须先安排停机迁移。");process.exit(1)}'
+              case "$service_state" in active|inactive) ;; *) echo '服务状态异常' >&2; exit 1 ;; esac
+              versioned=false
+              if [ -e "$root/apps/server/release.json" ] || [ -e "$web/release.json" ]; then
                 previous=$(node -p 'require(process.argv[1]).revision' "$root/apps/server/release.json")
                 node "$root/scripts/ai-release.mjs" verify "$previous" "$web"
-              elif [ "$service_state" != inactive ] || [ "$3" != true ]; then
-                echo '缺少已运行的受监测版本或已确认停机的首次维护窗口。' >&2
-                exit 1
+                versioned=true
+              elif [ "$service_state" = active ]; then
+                release_status | node -e 'const h=JSON.parse(require("node:fs").readFileSync(0,"utf8")); if(h.ok!==true || h.release?.build)process.exit(1)'
               fi
               test ! -e "$state"
               test ! -e "$backup"
@@ -205,12 +194,13 @@ jobs:
               mkdir "$state"
               trap 'status=$?; if [ "$status" != 0 ]; then recover; fi' EXIT
               trap 'exit 1' HUP INT TERM
+              if [ "$versioned" = true ]; then touch "$state/versioned"; fi
               if [ "$service_state" = active ]; then touch "$state/was-running"; fi
               if [ ! -e "$drain" ]; then
                 touch "$state/owned-drain"
                 (set -C; printf '%s\n' "$id" > "$drain")
               fi
-              if [ "$service_state" = active ]; then
+              if [ "$service_state" = active ] && [ "$versioned" = true ]; then
                 wait_for_drain
                 verify_running_pair false
               fi
@@ -226,7 +216,7 @@ jobs:
               ;;
             apply)
               test -f "$state/prepared"
-              node "$root/scripts/ai-release.mjs" verify "$3" "$web" "--shared-room-entry=$4"
+              node "$root/scripts/ai-release.mjs" verify "$3" "$web"
               begin_verification
               sudo systemctl start ticktale
               health
@@ -243,13 +233,13 @@ jobs:
           DEPLOY
           recover=1
           trap 'status=$?; if [ "$recover" = 1 ]; then ssh $SSH_OPTS "$REMOTE" "bash $helper rollback $deployment_id" || { echo "自动恢复失败，请检查远程服务和本次配对快照"; exit 1; }; fi; exit "$status"' EXIT
-          ssh $SSH_OPTS "$REMOTE" "bash $helper prepare $deployment_id $STOPPED_LEGACY"
+          ssh $SSH_OPTS "$REMOTE" "bash $helper prepare $deployment_id"
           rsync -az --delete \
             --exclude '.git/' --exclude '.data/' --exclude '.env' --exclude '.env.*' \
             --exclude 'logs/' --exclude '*.log' --exclude '.github/' --exclude 'ticktale.prev/' \
             -e "ssh $SSH_OPTS" ./ "$REMOTE:/home/admin/ticktale/"
           rsync -az --delete -e "ssh $SSH_OPTS" apps/web/dist/ "$REMOTE:/srv/ticktale/apps/web/dist/"
-          ssh $SSH_OPTS "$REMOTE" "bash $helper apply $deployment_id $GITHUB_SHA $VITE_SHARED_ROOM_ENTRY"
+          ssh $SSH_OPTS "$REMOTE" "bash $helper apply $deployment_id $GITHUB_SHA"
           recover=0
 
       - name: 失败提示

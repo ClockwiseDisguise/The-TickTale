@@ -45,7 +45,7 @@ export function snapshotPlayerContext(input: PlayerContext, task?: PlayerTask) {
     scriptRoles: (input.scriptRoles ?? []).map(row => ({ id: text(row.id, 100), name: text(row.name, 100), ability: text(row.ability),
       ...(taskAware && row.mechanics !== undefined ? { mechanics: member(row.mechanics, playerRoleMechanics) } : {}),
       ...(taskAware && row.missingPublicAbility === true ? { missingPublicAbility: true } : {}) })),
-    information: observations(input.information ?? [], playerId, taskAware, task !== undefined && 'reason' in task && input.speechContractVersion === 2),
+    information: observations(input.information ?? [], playerId, taskAware, task !== undefined && 'reason' in task),
     publicFacts: [...new Map((input.publicFacts ?? []).map(row => {
       const projected = fact(row, taskAware);
       if (projected.claimantSeat === undefined) return [row.id, projected] as const;

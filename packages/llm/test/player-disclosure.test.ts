@@ -6,7 +6,7 @@ const speech = { kind: 'public', id: 's', reason: '有人向你提问。' } as c
 const vote = { kind: 'vote', id: 'v', prompt: '是否举手？', nominee: 1, nominator: 2,
   isDead: false, deadVoteAvailable: false, canRaise: true } as const;
 const silent = { kind: 'silent' };
-const seat = () => ({ ...context(), speechContractVersion: 2 as const, scriptRoles: [
+const seat = () => ({ ...context(), scriptRoles: [
   { id: 'empath', name: '共情者', ability: '镇民。每晚得知相邻存活玩家中邪恶玩家数量。' },
   { id: 'chef', name: '厨师', ability: '镇民。首夜得知相邻邪恶玩家对数。' },
 ] });
@@ -77,15 +77,16 @@ it.each([
   expect(fake.calls).toHaveLength(2);
 });
 
-it('preserves legacy and decision whitelists when a model volunteers a memo', async () => {
+it('accepts a private memo for speech without presets and rejects it on a decision', async () => {
   const action = { kind: 'vote', raised: false, useDeadVote: false };
-  const fake = model({ ...silent, memo: { considerRoleId: null } }, silent, { ...action, memo: {} }, action);
+  const fake = model({ ...silent, memo: { considerRoleId: null } }, { ...action, memo: {} }, action);
   const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch });
-  await player.speak(context(), speech);
+  const result = await player.speak(context(), speech);
+  expect(result.memo?.considerRoleId).toBeNull();
   await player.decide(seat(), vote);
-  expect(fake.calls).toHaveLength(4);
-  expect(JSON.parse(fake.calls[0]!.messages[1]!.content).contract).not.toHaveProperty('optionalMemo');
-  expect(fake.calls[3]!.messages.at(-1)!.content).not.toContain('followUps');
+  expect(fake.calls).toHaveLength(3);
+  expect(JSON.parse(fake.calls[0]!.messages[1]!.content).contract).toHaveProperty('optionalMemo');
+  expect(fake.calls[2]!.messages.at(-1)!.content).not.toContain('followUps');
 });
 
 it('rejects invalid strategy before transport and snapshots only supported preference keys', async () => {

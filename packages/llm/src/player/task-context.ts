@@ -19,10 +19,10 @@ export class PlayerContextBudgetError extends Error {
 
 interface RoleCard { id: string; name: string; ruleStatus: 'full' | 'base' | 'omitted' | 'missing'; ability?: string; rulePacket?: PlayerRulePacket }
 export function prepareTaskKnowledge(input: AuthorizedContext, task: PlayerTask) {
-  const currentAudience = input.speechContractVersion === 2 && 'reason' in task ? audienceForClaims(task) : undefined;
+  const currentAudience = 'reason' in task ? audienceForClaims(task) : undefined;
   const memory = buildSeatViewpoint(input, currentAudience);
   let askedRole: string | undefined;
-  if (input.speechContractVersion === 2 && 'reason' in task) {
+  if ('reason' in task) {
     const peer = task.kind === 'reply' ? task.peerId : undefined;
     const last = input.chat.findLast(row => row.day === input.day && row.phase === input.phase &&
       (task.kind === 'public' ? !row.recipientId && (task.sourceSeq === undefined || row.seq === task.sourceSeq) : !!peer && row.senderId === peer && row.recipientId === input.playerId));
@@ -69,8 +69,8 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
   if (knowledge.askedRole) required.push(knowledge.askedRole);
   const viewpoint: { evidence: EvidenceItem[]; position?: string; claimedRoleId?: string } = { evidence: [],
     ...(speech && memory.claimedRoleId ? { claimedRoleId: memory.claimedRoleId } : {}) };
-  const { speechContractVersion, strategy, speechStyle, disclosedToAudience: _marks, ...seat } = input;
-  const disclosures = speechContractVersion === 2 && 'reason' in task ? disclosedForSpeech(input, task) : undefined;
+  const { strategy, speechStyle, disclosedToAudience: _marks, ...seat } = input;
+  const disclosures = 'reason' in task ? disclosedForSpeech(input, task) : undefined;
   const result = { ...seat,
     ...(disclosures ? { strategy: strategy ?? { considerRoleId: null }, disclosedToAudience: [] as typeof disclosures } : {}),
     speechStyle: undefined as string | undefined, scriptRoles: requiredCards(input, task, required), viewpoint,
