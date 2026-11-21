@@ -1,15 +1,19 @@
 import type { AccountId, GameId } from '@ticktale/core';
 import type {
-  GameHistory, GameHistoryEntry, GameResult, GameStatsCount, GameStatsRepository, GameStatsSummary,
-  SetFavoriteResult,
+  GameDetail, GameHistory, GameHistoryEntry, GameJournalRead, GameResult, GameStatsCount, GameStatsRepository,
+  GameStatsSummary, SetFavoriteResult,
 } from '@ticktale/accounts';
 import { MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from '@ticktale/accounts';
-import { and, desc, eq, inArray, notExists, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, notExists, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import { journalPage, journalPageSize } from '../../journal-page.js';
 import * as schema from '../schema/index.js';
 
 type Database<TResult extends PgQueryResultHKT> = PgDatabase<TResult, typeof schema>;
 type Tx<TResult extends PgQueryResultHKT> = Parameters<Parameters<Database<TResult>['transaction']>[0]>[0];
+
+/** 单条日志上限 64KB，整局一次插入可能撑爆单条语句，按批写入。 */
+const JOURNAL_INSERT_BATCH = 500;
 
 /**
  * 共享对局记录 + 账号引用：game_records 每局一份，account_game_results 是
@@ -21,6 +25,8 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
 ): GameStatsRepository {
   const records = schema.accountGameResults;
   const gameRecords = schema.gameRecords;
+  const journalEntries = schema.gameJournalEntries;
+  const participants = schema.gameParticipants;
   const statsTable = schema.accountStats;
   const roleTable = schema.accountRoleStats;
 
@@ -110,6 +116,30 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
           winner: result.winner,
           endedAt: result.endedAt,
         }).onConflictDoNothing();
+        // 快照与账号引用分开写：账号引用会被窗口裁剪，详情名单不能跟着缺人。
+        await tx.insert(participants).values(result.players.map(player => ({
+          gameId: result.gameId,
+          seat: player.seat,
+          accountId: player.accountId,
+          displayName: player.displayName,
+          role: player.role,
+          alignment: player.alignment,
+          won: player.won,
+          alive: player.alive,
+        }))).onConflictDoNothing();
+        // 日志先于账号引用写入：重试时即便引用已存在，也能补上首次失败的日志；
+        // 整局保留首次写入的日志，已有任意条目时不再追加。
+        if (result.journal.length > 0) {
+          const [storedJournal] = await tx.select({ one: sql`1` }).from(journalEntries)
+            .where(eq(journalEntries.gameId, result.gameId)).limit(1);
+          if (!storedJournal) {
+            const rows = result.journal.map(entry => ({ gameId: result.gameId, seq: entry.seq, entry }));
+            for (let index = 0; index < rows.length; index += JOURNAL_INSERT_BATCH) {
+              await tx.insert(journalEntries).values(rows.slice(index, index + JOURNAL_INSERT_BATCH))
+                .onConflictDoNothing();
+            }
+          }
+        }
         const inserted = await tx.insert(records).values(result.players.map(player => ({
           accountId: player.accountId,
           gameId: result.gameId,
@@ -163,6 +193,43 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
           .orderBy(...order),
       ]);
       return { recent: recent.map(entryOf), favorites: favorites.map(entryOf) };
+    },
+    async detail(accountId, gameId): Promise<GameDetail | undefined> {
+      const [ref] = await database.select({ one: sql`1` }).from(records)
+        .where(and(eq(records.accountId, accountId), eq(records.gameId, gameId))).limit(1);
+      if (!ref) return undefined;
+      const [[game], players] = await Promise.all([
+        database.select({ winner: gameRecords.winner, endedAt: gameRecords.endedAt }).from(gameRecords)
+          .where(eq(gameRecords.gameId, gameId)).limit(1),
+        database.select({
+          seat: participants.seat,
+          displayName: participants.displayName,
+          role: participants.role,
+          alignment: participants.alignment,
+          won: participants.won,
+          alive: participants.alive,
+        }).from(participants)
+          .where(eq(participants.gameId, gameId))
+          .orderBy(asc(participants.seat)),
+      ]);
+      if (!game) return undefined;
+      return { gameId, winner: game.winner, endedAt: game.endedAt, players };
+    },
+    async journal(viewerId, ownerId, gameId, afterSeq, limit): Promise<GameJournalRead> {
+      const [ref] = await database.select({ one: sql`1` }).from(records)
+        .where(and(eq(records.accountId, ownerId), eq(records.gameId, gameId))).limit(1);
+      if (!ref) return 'not-found';
+      // 本人豁免参与者校验：兼容参与者快照表出现之前结束的旧局。
+      if (viewerId !== ownerId) {
+        const [participant] = await database.select({ one: sql`1` }).from(participants)
+          .where(and(eq(participants.gameId, gameId), eq(participants.accountId, viewerId))).limit(1);
+        if (!participant) return 'forbidden';
+      }
+      const rows = await database.select({ entry: journalEntries.entry }).from(journalEntries)
+        .where(and(eq(journalEntries.gameId, gameId), gt(journalEntries.seq, afterSeq)))
+        .orderBy(asc(journalEntries.seq))
+        .limit(journalPageSize(limit) + 1);
+      return journalPage(rows.map(row => row.entry), limit);
     },
     async setFavorite(accountId, gameId, favorited): Promise<SetFavoriteResult> {
       return database.transaction(async (tx) => {

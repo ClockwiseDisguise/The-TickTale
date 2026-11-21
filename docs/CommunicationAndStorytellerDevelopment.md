@@ -127,7 +127,7 @@ const request: ClientRequest = {
 }
 ```
 
-`recent` 是最近 20 条引用（含已收藏的局），按 `endedAt` 降序；`favorites` 只含 `favorited=true` 的引用，最多 20 条，可以落在 `recent` 窗口之外。账号只保留最近 20 条引用，引用全部消失的共享对局记录会被删除。收藏切换为 `PUT /api/accounts/me/games/:gameId/favorite` 与 `DELETE` 同一路径；满 20 条后继续收藏返回 `409 favorite-limit-reached`，引用不在保留范围内返回 `404 game-record-not-found`。当前仍不提供完整历史分页、对局详情或复盘。
+`recent` 是最近 20 条引用（含已收藏的局），按 `endedAt` 降序；`favorites` 只含 `favorited=true` 的引用，最多 20 条，可以落在 `recent` 窗口之外。账号只保留最近 20 条引用，引用全部消失的共享对局记录会被删除。收藏切换为 `PUT /api/accounts/me/games/:gameId/favorite` 与 `DELETE` 同一路径；满 20 条后继续收藏返回 `409 favorite-limit-reached`，引用不在保留范围内返回 `404 game-record-not-found`。单局详情由 `GET /api/accounts/:accountId/games/:gameId` 返回 `{ gameId, winner, endedAt, players }`，`players` 按座位升序，含入房时的昵称快照（终局写入）、角色、阵营、胜负与存活；沿用同一可见性门禁，目标账号已不保留该局引用时返回 `404 game-record-not-found`。详情不含局内私密能力日志；公开事件时间线尚未落库，完整历史分页与复盘仍不提供。
 
 ## 说书人适配器
 

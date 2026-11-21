@@ -1,6 +1,6 @@
-import type { AccountId, Alignment, GameId, RoleId } from '@ticktale/core';
+import type { AccountId, Alignment, GameId, JournalEntry, RoleId } from '@ticktale/core';
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
 
 /**
  * 每局共享一份的终局记录。账号战绩只保存指向这里的引用，引用全部消失后
@@ -13,6 +13,44 @@ export const gameRecords = pgTable('game_records', {
 }, (table) => [
   check('game_records_winner_valid', sql`${table.winner} in ('good', 'evil')`),
   check('game_records_ended_at_safe', sql`${table.endedAt} between 0 and 9007199254740991`),
+]);
+
+/**
+ * 终局参与者快照。账号引用会被最近窗口裁剪，但详情仍要给出完整名单，
+ * 所以在共享对局记录上再存一份；随 game_records 一起回收。
+ */
+export const gameParticipants = pgTable('game_participants', {
+  gameId: text('game_id').$type<GameId>().notNull()
+    .references(() => gameRecords.gameId, { onDelete: 'cascade' }),
+  seat: integer('seat').notNull(),
+  accountId: text('account_id').$type<AccountId>().notNull(),
+  displayName: text('display_name').notNull(),
+  role: text('role').$type<RoleId>().notNull(),
+  alignment: text('alignment', { enum: ['good', 'evil'] }).$type<Alignment>().notNull(),
+  won: boolean('won').notNull(),
+  alive: boolean('alive').notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.gameId, table.seat] }),
+  check('game_participants_seat_positive', sql`${table.seat} > 0`),
+  check('game_participants_display_name_nonempty', sql`length(${table.displayName}) > 0`),
+  check('game_participants_role_nonempty', sql`length(${table.role}) > 0`),
+  check('game_participants_alignment_valid', sql`${table.alignment} in ('good', 'evil')`),
+]);
+
+/**
+ * 终局封卷后的完整真相日志，每局每条一行。主键 (game_id, seq) 让回放按游标
+ * 直接做范围查询，不再把整局日志读入内存；行随共享对局记录一起回收。
+ * 条目保存的是引擎原始事件（含 audience），读取侧按查看者权限决定暴露。
+ */
+export const gameJournalEntries = pgTable('game_journal_entries', {
+  gameId: text('game_id').$type<GameId>().notNull()
+    .references(() => gameRecords.gameId, { onDelete: 'cascade' }),
+  seq: integer('seq').notNull(),
+  entry: jsonb('entry').$type<JournalEntry>().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.gameId, table.seq] }),
+  check('game_journal_entries_seq_positive', sql`${table.seq} > 0`),
+  check('game_journal_entries_entry_object', sql`jsonb_typeof(${table.entry}) = 'object'`),
 ]);
 
 /**

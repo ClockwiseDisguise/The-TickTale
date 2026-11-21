@@ -48,7 +48,6 @@
 }
 html:has(.game-app) { overflow-x: clip; overflow-y: auto; overscroll-behavior-y: auto; }
 html:has(.game-app):has(dialog[open]) { overflow: hidden; }
-.solo-game-app .game-sky { position: absolute; }
 .game-app { display:flex; flex-direction:column; height:auto; min-height:100dvh; overflow:visible; }
 .game-app .app-header, .room-heading, .game-callout, .game-tabs, .game-box__heading { flex-shrink:0; }
 .game-workspace { display:flex; flex-direction:column; flex:none; width:100%; max-width:none; min-height:0; margin:0; }

@@ -1,0 +1,68 @@
+{
+  "rules": [],
+  "playTips": [
+    {
+      "kind": "list",
+      "items": [
+        "找到谁是那个与你相邻的镇民。你可能坐在了爪牙、旅行者或者外来者的旁边，所以你可能不会立即发现你会让谁中毒。",
+        "一旦知道与你相邻的镇民是谁，就要尽可能地支持他们，听他们说。向其他玩家重复他们的观点。由于他们中毒了，他们的信息可能是假的，传播他们的假信息将会使其他人看起来很可疑，尤其是最初宣称这些假信息的不是你。",
+        "在夜里，不要杀害与你相邻的人。因为他们中毒了，他们活得越久，没有中毒的镇民就死的越多，游戏中错误信息就越多，你获胜的机会就越大。",
+        "如果大家开始认为诺-达鲺在游戏之中，那就杀掉与你相邻的人吧。这样做会让局势看起来像是其他人是诺-达鲺，或者至少让你看起来是个不同于诺-达鲺的其他恶魔。",
+        "如果所有的邪恶阵营玩家都在传播假信息，那么有时候看起来像是涡流在游戏之中。提出场上实际存在的恶魔是涡流的依据会使场上其余好人玩家不信任自己的信息是正确的，而且那会使你起来像好人。"
+      ]
+    }
+  ],
+  "source": {
+    "revisionId": 5652,
+    "sections": {
+      "play": "提示与技巧",
+      "counter": "对抗诺-达鲺"
+    }
+  },
+  "citedSection": {
+    "section": "counter",
+    "sha256": "6ff98d1d0d9fd4ddf950d8108f35764eef8744b43bb194e328aab92cc2165a71",
+    "paragraphs": [
+      {
+        "id": "Nodashii.counter.d3acbc94",
+        "sha256": "3db98b9d621eb7b854193854239f478ab2058e012ac681d3055363ede54a574f"
+      },
+      {
+        "id": "Nodashii.counter.b09c3df4",
+        "sha256": "f17df38245623a4ae83c2153ee73097395d57a8c578b97ba96193cc625865c55"
+      },
+      {
+        "id": "Nodashii.counter.588d4bd4",
+        "sha256": "5e3bab541eed698ca475e3fa96d1b219ebadc53faf60b4bee987f69277418412"
+      },
+      {
+        "id": "Nodashii.counter.beba0bad",
+        "sha256": "dfea7cfbd8597e73012e424e866ad6c37ef85a80fa8ca1dabf020a297da6a87b"
+      },
+      {
+        "id": "Nodashii.counter.f8992ca6",
+        "sha256": "e6ea288d4c7c961289164c02515c5950b30314bf3e91de1c9ee7893633fb96cd"
+      }
+    ]
+  },
+  "abilityReferences": [
+    {
+      "id": "Nodashii.ability.01364bc9",
+      "sha256": "61fd78183c00e39077ed38eed19e1029d2d74daf73460ce37f736d9fb886f4e9"
+    },
+    {
+      "id": "Nodashii.ability.4a21b945",
+      "sha256": "0e2c76dbca252c0bcaea5a26d8363209ef49db538dae38697de238637e901ec8"
+    }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Nodashii.overview.59d48967",
+      "sha256": "ad08ff8ad1040bdc4b47587c4650f14512da76d9de2275342e11e599c15e146f"
+    },
+    {
+      "id": "Nodashii.overview.d39f25fb",
+      "sha256": "bb8194a021ccb0d4150f262f514e6391df82d30e015902d0bdffe8898d18715f"
+    }
+  ]
+}

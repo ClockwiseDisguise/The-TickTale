@@ -103,3 +103,24 @@ it('creates and restores AI mode through authenticated HTTP with the owners save
     expect(await fetch(`${origin}/api/rooms`, { headers }).then(res => res.json())).toEqual([]);
   } finally { await server.shutdown(); }
 }, 30_000);
+
+it('returns route-not-found for retired game entry and operations even with a valid session', async () => {
+  const server = await createTestServer();
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
+  try {
+    const login = await fetch(origin + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'traveler', password: PASSWORD, ...captchaInput(server) }) });
+    expect(login.status).toBe(200);
+    const headers = { Cookie: login.headers.get('set-cookie')!.split(';')[0]!, 'Content-Type': 'application/json' };
+    const unavailable = origin + '/api/solo-games';
+    expect((await fetch(unavailable)).status).toBe(404);
+    expect((await fetch(unavailable, { headers })).status).toBe(404);
+    expect((await fetch(unavailable, { method: 'POST', headers, body: '{}' })).status).toBe(404);
+    const operation = await fetch(unavailable + '/old-id', { method: 'POST', headers, body: '{"type":"restart"}' });
+    expect(operation.status).toBe(404);
+    expect(await operation.json()).toMatchObject({ error: { code: 'invalid-request' } });
+    expect(await (await fetch(origin + '/api/rooms/mine', { headers })).json()).toEqual({ activeRoom: null });
+    expect(await (await fetch(origin + '/api/single-player', { headers })).json()).toEqual({ state: null });
+  } finally { await server.shutdown(); }
+});

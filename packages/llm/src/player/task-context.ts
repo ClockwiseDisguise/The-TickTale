@@ -1,4 +1,8 @@
 import { buildSeatViewpoint, disputeStatement, playerChatId } from './evidence.js';
+import { hasPublicAbility, planSpeechRoles } from './role-selection.js';
+import { audienceForClaims, disclosedForSpeech, fitSpeechStyle } from './disclosure.js';
+import { fitRoleAdvice } from './role-advice.js';
+import type { PlayerRoleAdvice, PlayerRulePacket } from './types.js';
 import type { EvidenceItem, PlayerChatMessage, PlayerContext, PlayerFact, PlayerObservation, PlayerTask } from './types.js';
 
 type AuthorizedContext = PlayerContext & {
@@ -9,12 +13,31 @@ type AuthorizedContext = PlayerContext & {
   chat: (PlayerChatMessage & { interpretation: string })[];
 };
 
-interface RoleCard { id: string; name: string; ruleStatus: 'full' | 'omitted' | 'missing'; ability?: string }
-function requiredCards(input: AuthorizedContext, task: PlayerTask): RoleCard[] {
-  const candidates = new Set(task.kind === 'chooseRole' ? task.candidates : []);
+export class PlayerContextBudgetError extends Error {
+  constructor() { super('必要玩家信息超出上下文预算'); }
+}
+
+interface RoleCard { id: string; name: string; ruleStatus: 'full' | 'base' | 'omitted' | 'missing'; ability?: string; rulePacket?: PlayerRulePacket }
+export function prepareTaskKnowledge(input: AuthorizedContext, task: PlayerTask) {
+  const currentAudience = 'reason' in task ? audienceForClaims(task) : undefined;
+  const memory = buildSeatViewpoint(input, currentAudience);
+  let askedRole: string | undefined;
+  if ('reason' in task) {
+    const peer = task.kind === 'reply' ? task.peerId : undefined;
+    const last = input.chat.findLast(row => row.day === input.day && row.phase === input.phase &&
+      (task.kind === 'public' ? !row.recipientId && (task.sourceSeq === undefined || row.seq === task.sourceSeq) : !!peer && row.senderId === peer && row.recipientId === input.playerId));
+    if (last && last.senderId !== input.playerId && /[?？]|请.{0,8}(?:说|解释|核对)/u.test(last.body))
+      askedRole = input.scriptRoles.find(role => last.body.includes(role.name) && hasPublicAbility(role))?.id;
+  }
+  return { memory, askedRole, speech: 'reason' in task ? planSpeechRoles(input, memory.claimedRoleId) : undefined };
+}
+
+function requiredCards(input: AuthorizedContext, task: PlayerTask, speechRoles: readonly string[]): RoleCard[] {
+  const candidates = new Set(task.kind === 'chooseRole' ? task.candidates : speechRoles);
   const taskText = ['prompt' in task ? task.prompt : task.reason, ...(task.kind === 'ability' ? task.options.map(row => row.description) : [])].join('\n');
-  return input.scriptRoles.map(({ id, name, ability, missingPublicAbility }) => {
-    if (missingPublicAbility || /^(?:[^。]+。)?暂无公开能力说明。?$/u.test(ability)) return { id, name, ruleStatus: 'missing' };
+  return input.scriptRoles.map(role => {
+    const { id, name, ability } = role;
+    if (!hasPublicAbility(role)) return { id, name, ruleStatus: 'missing' };
     if (id === input.self.role || candidates.has(id) || taskText.includes(name) || taskText.includes(id)) return { id, name, ruleStatus: 'full', ability };
     return { id, name, ruleStatus: 'omitted' };
   });
@@ -36,23 +59,64 @@ function fitText(text: string, displayLimit: number, jsonRoom: number) {
 }
 
 /** Core state and rules are mandatory. Fill the remaining JSON budget from source-anchored rows. */
-export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, maxChars: number) {
-  const memory = buildSeatViewpoint(input);
-  const viewpoint: { evidence: EvidenceItem[]; position?: string } = { evidence: [] };
-  const result = { ...input, scriptRoles: requiredCards(input, task), viewpoint,
+export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, maxChars: number,
+  knowledge = prepareTaskKnowledge(input, task), advice: readonly PlayerRoleAdvice[] = [], forcedRoleId?: string,
+  rules?: ReadonlyMap<string, PlayerRulePacket | undefined>) {
+  const { memory, speech } = knowledge;
+  const required: string[] = [];
+  if (speech && memory.claimedRoleId) required.push(memory.claimedRoleId);
+  if (forcedRoleId) required.push(forcedRoleId);
+  if (knowledge.askedRole) required.push(knowledge.askedRole);
+  const viewpoint: { evidence: EvidenceItem[]; position?: string; claimedRoleId?: string } = { evidence: [],
+    ...(speech && memory.claimedRoleId ? { claimedRoleId: memory.claimedRoleId } : {}) };
+  const { strategy, speechStyle, disclosedToAudience: _marks, ...seat } = input;
+  const disclosures = 'reason' in task ? disclosedForSpeech(input, task) : undefined;
+  const result = { ...seat,
+    ...(disclosures ? { strategy: strategy ?? { considerRoleId: null }, disclosedToAudience: [] as typeof disclosures } : {}),
+    speechStyle: undefined as string | undefined, scriptRoles: requiredCards(input, task, required), viewpoint,
+    coverCandidateIds: undefined as string[] | undefined,
+    roleAdvice: undefined as ReturnType<typeof fitRoleAdvice> | undefined,
     information: [] as PlayerObservation[], publicFacts: [] as PlayerFact[], actions: [] as PlayerObservation[],
     chat: [] as (AuthorizedContext['chat'][number] & { sourceIds: readonly string[] })[], historyTruncated: false };
   let available = maxChars - JSON.stringify(task).length - JSON.stringify(result).length;
-  if (available < 0) throw new Error('必要玩家信息超出上下文预算');
+  if (available < 0) throw new PlayerContextBudgetError();
   let truncated = false;
-  function includeRole(index: number) {
+  if (disclosures?.length && result.disclosedToAudience) {
+    // Pin the latest complete account of each kind for each eligible audience.
+    const latest = new Map<string, number>();
+    disclosures.forEach((row, index) => latest.set(JSON.stringify([row.peerId, row.kind]), index));
+    const selected = new Set(latest.values());
+    const cost = (index: number) => JSON.stringify(disclosures[index]).length + 1;
+    for (const index of selected) available -= cost(index);
+    available++; // The first item occupies no comma.
+    if (available < 0) throw new PlayerContextBudgetError();
+    let extra = Math.floor(available / 3);
+    for (let index = disclosures.length - 1; index >= 0; index--) {
+      if (selected.has(index)) continue;
+      const size = cost(index);
+      if (size > extra) { truncated = true; continue; }
+      selected.add(index); extra -= size; available -= size;
+    }
+    result.disclosedToAudience.push(...disclosures.filter((_row, index) => selected.has(index)));
+  }
+  function includeRole(index: number, reserve = 0) {
     const card = result.scriptRoles[index]!;
     if (card.ruleStatus !== 'omitted') return;
     const full = { ...card, ruleStatus: 'full' as const, ability: input.scriptRoles[index]!.ability };
     const cost = JSON.stringify(full).length - JSON.stringify(card).length;
-    if (cost > available) return;
+    if (cost + reserve > available) return;
     result.scriptRoles[index] = full;
     available -= cost;
+  }
+  for (const id of speech?.coverCandidateIds ?? []) {
+    const index = result.scriptRoles.findIndex(role => role.id === id);
+    const labelCost = result.coverCandidateIds ? JSON.stringify(id).length + 1 : JSON.stringify({ coverCandidateIds: [id] }).length - 1;
+    if (labelCost > available) continue;
+    includeRole(index, labelCost);
+    if (result.scriptRoles[index]!.ruleStatus === 'full') {
+      (result.coverCandidateIds ??= []).push(id);
+      available -= labelCost;
+    }
   }
   function includeMentionedRoles(text: string) {
     result.scriptRoles.forEach((role, index) => { if (text.includes(role.name)) includeRole(index); });
@@ -114,7 +178,7 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
     }
     if (required) {
       for (const row of batch.values()) {
-        if (!add(viewpoint.evidence, row)) throw new Error('必要玩家信息超出上下文预算');
+        if (!add(viewpoint.evidence, row)) throw new PlayerContextBudgetError();
         retained.add(row.id);
       }
       return;
@@ -135,6 +199,11 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
     if (item?.kind !== 'claim') throw new Error('缺少本席可见的投票复核证词');
     retain(item, true);
   }
+  if (task.kind === 'public' && task.sourceSeq !== undefined) {
+    const source = input.chat.find(row => !row.recipientId && row.seq === task.sourceSeq);
+    const item = source && index.get(playerChatId(source));
+    if (item) retain(item, true);
+  }
   if (memory.position) {
     const parts = memory.position.split('\n');
     const limit = Math.floor(Math.min(500, available - 20) / parts.length);
@@ -143,7 +212,7 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
       const cost = JSON.stringify({ position }).length - 1;
       if (cost <= available) { viewpoint.position = position; available -= cost; }
     }
-    truncated = viewpoint.position !== memory.position;
+    truncated ||= viewpoint.position !== memory.position;
   }
   for (const row of input.information.filter(row => row.id === 'own-resources'))
     if (!addText(result.information, row, 1000, 'text')) truncated = true;
@@ -152,9 +221,22 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
   for (const item of pinned) retain(item);
   if (defense && retained.has(defense.id)) includeMentionedRoles(defense.text);
   for (const item of viewpoint.evidence) includeMentionedRoles(item.text);
-  if ('reason' in task) {
-    const cover = input.scriptRoles.findIndex((row, i) => result.scriptRoles[i]!.ruleStatus !== 'missing' && row.id !== input.self.role && /^(镇民|外来者)。/u.test(row.ability));
-    if (cover >= 0) includeRole(cover);
+  if (rules) {
+    for (const [id, packet] of rules) {
+      const card = result.scriptRoles.find(r => r.id === id && r.ruleStatus === 'full');
+      if (!card || !packet) continue;
+      const extra = JSON.stringify({rulePacket:packet}).length - 1;
+      if (extra > available) continue;
+      card.rulePacket = packet;
+      available -= extra;
+    }
+  }
+  if (speech && advice.length) {
+    const compact = fitRoleAdvice(advice.filter(row => result.scriptRoles.some(card => card.id === row.roleId && card.ruleStatus === 'full')), available);
+    if (compact.length) {
+      result.roleAdvice = compact;
+      available -= JSON.stringify({ roleAdvice: compact }).length - 1;
+    }
   }
   for (const [source, target] of [[input.information, result.information], [input.actions, result.actions],
     [input.publicFacts, result.publicFacts]] as const) {
@@ -195,6 +277,10 @@ export function projectTaskContext(input: AuthorizedContext, task: PlayerTask, m
   for (const item of memory.evidence) {
     if (!item.id.startsWith('chat:') && available > 0) retain(item);
   }
+  if (speech && speechStyle) result.speechStyle = fitSpeechStyle(speechStyle, available);
   result.historyTruncated = truncated;
+  if (rules) {
+    for (const card of result.scriptRoles) if (card.ruleStatus === 'full' && !card.rulePacket) card.ruleStatus = 'base';
+  }
   return result;
 }

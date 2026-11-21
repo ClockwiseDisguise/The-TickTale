@@ -1,0 +1,227 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import type { AccountId, RoleId, RoomId } from '@ticktale/core';
+import {
+  createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager,
+  type FinishedGame, type RoomManagerDeps,
+} from '../src/index.js';
+import { DEFAULT_TIMES } from '../src/timing.js';
+import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher, TEST_SCRIPT } from './test-kit.js';
+
+const owner = { accountId: 'owner' as AccountId, displayName: '房主' };
+const guest = { accountId: 'guest' as AccountId, displayName: '玩家' };
+const stranger = 'stranger' as AccountId;
+const id = '123456' as RoomId;
+const configuration = {
+  script: TEST_SCRIPT, seatCount: 5, times: DEFAULT_TIMES,
+  rolePresets: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, i) => ({ seat: i + 1, role: role as RoleId })),
+};
+const managers: ReturnType<typeof createRoomManager>[] = [];
+afterEach(() => managers.splice(0).forEach(manager => manager.dispose()));
+
+async function lobby(options: { seats?: number; limit?: number; hosting?: 'ai' | 'human'; deps?: Partial<RoomManagerDeps> } = {}) {
+  let next = 0;
+  const manager = createRoomManager({
+    repository: createInMemoryRoomRepository(), roomId: () => id, gameId: createTestGameIds(),
+    now: () => 10, keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle(),
+    registry: createTestRegistry(), random: createTestRandom(), aiAvailable: async () => true,
+    aiMemberId: () => `bot-${++next}` as AccountId, ...options.deps,
+  });
+  managers.push(manager);
+  await manager.create(owner, { title: '共享房', roomKey: 'test-key', seatCount: options.seats ?? 5, memberLimit: options.limit ?? 10 });
+  await manager.chooseStoryteller(id, owner.accountId, options.hosting ?? 'human');
+  return manager;
+}
+
+it('fills and clears atomically and leaves seated humans and their version stable on a duplicate request', async () => {
+  const changed = vi.fn();
+  const manager = await lobby({ hosting: 'ai', deps: { onChange: changed } });
+  const before = await manager.sit(id, owner.accountId, 2);
+  changed.mockClear();
+  const [first, again] = await Promise.all([manager.fillAiSeats(id, owner.accountId), manager.fillAiSeats(id, owner.accountId)]);
+  expect(first.version).toBe(before.version + 1);
+  expect(again).toEqual(first);
+  expect(changed).toHaveBeenCalledTimes(1);
+  expect(first.members.filter(m => m.ai).map(m => m.seat)).toEqual([1, 3, 4, 5]);
+  expect(new Set(first.members.map(m => m.accountId)).size).toBe(5);
+  expect(first.members[0]).not.toHaveProperty('ai');
+  const cleared = await manager.clearAiSeats(id, owner.accountId);
+  expect(cleared.members).toEqual(before.members);
+  expect(await manager.clearAiSeats(id, owner.accountId)).toEqual(cleared);
+  expect(changed).toHaveBeenCalledTimes(2);
+});
+
+it('serializes a human and a bot competing for one seat and supports nonconsecutive AI seats', async () => {
+  const manager = await lobby();
+  await manager.joinByInvitation(id, guest);
+  await manager.addAiAtSeat(id, owner.accountId, 1);
+  await manager.addAiAtSeat(id, owner.accountId, 4);
+  const race = await Promise.allSettled([manager.sit(id, guest.accountId, 3), manager.addAiAtSeat(id, owner.accountId, 3)]);
+  expect(race.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+  expect(race.find(r => r.status === 'rejected')).toMatchObject({ reason: { code: 'seat-occupied' } });
+  const view = await manager.peek(id);
+  expect(view.members.filter(m => m.seat === 3)).toHaveLength(1);
+  expect(view.members.filter(m => m.ai).map(m => m.seat)).toEqual(expect.arrayContaining([1, 4]));
+  await expect(manager.addAiAtSeat(id, owner.accountId, 1)).rejects.toMatchObject({ code: 'seat-occupied' });
+  await expect(manager.sit(id, guest.accountId, 4)).rejects.toMatchObject({ code: 'seat-occupied' });
+  await expect(manager.addAiAtSeat(id, owner.accountId, 0)).rejects.toMatchObject({ code: 'invalid-seat' });
+});
+
+it('accounts for the spectator owner and independent storyteller before allocating a whole batch', async () => {
+  const changed = vi.fn();
+  const manager = await lobby({ limit: 6, deps: { onChange: changed } });
+  await manager.joinByInvitation(id, guest);
+  const before = await manager.transferStoryteller(id, owner.accountId, guest.accountId);
+  changed.mockClear();
+  await expect(manager.fillAiSeats(id, guest.accountId)).rejects.toMatchObject({ code: 'room-full' });
+  expect(await manager.peek(id)).toEqual(before);
+  expect(changed).not.toHaveBeenCalled();
+  await manager.addAiAtSeat(id, guest.accountId, 3);
+  await expect(manager.fillAiSeats(id, guest.accountId)).rejects.toMatchObject({ code: 'room-full' });
+  expect((await manager.peek(id)).members).toHaveLength(3);
+});
+
+it('authenticates the preparation controller before checking billing and checks the owner account', async () => {
+  const available = vi.fn(async () => false);
+  const manager = await lobby({ deps: { aiAvailable: available } });
+  await manager.joinByInvitation(id, guest);
+  const before = await manager.transferStoryteller(id, owner.accountId, guest.accountId);
+  await expect(manager.fillAiSeats(id, owner.accountId)).rejects.toMatchObject({ code: 'forbidden' });
+  await expect(manager.addAiAtSeat(id, stranger, 2)).rejects.toMatchObject({ code: 'not-member' });
+  expect(available).not.toHaveBeenCalled();
+  await expect(manager.addAiAtSeat(id, guest.accountId, 2)).rejects.toMatchObject({ code: 'ai-model-unavailable' });
+  expect(available).toHaveBeenCalledWith(owner.accountId);
+  expect(await manager.peek(id)).toEqual(before);
+});
+
+it('restricts virtual identities to their seat and lets the preparation controller remove one AI', async () => {
+  const manager = await lobby();
+  await manager.joinByInvitation(id, guest);
+  await manager.transferStoryteller(id, owner.accountId, guest.accountId);
+  const before = await manager.addAiAtSeat(id, guest.accountId, 3);
+  const bot = before.members.find(m => m.ai)!.accountId;
+  for (const action of [
+    () => manager.transferHost(id, owner.accountId, bot),
+    () => manager.transferStoryteller(id, owner.accountId, bot),
+    () => manager.assignSeat(id, guest.accountId, bot, 1),
+    () => manager.removeFromSeat(id, guest.accountId, bot),
+    () => manager.stand(id, bot),
+    () => manager.sit(id, bot, 1),
+    () => manager.ban(id, owner.accountId, bot),
+    () => manager.kick(id, owner.accountId, bot),
+    () => manager.joinByInvitation(id, { accountId: bot, displayName: '冒名' }),
+    () => manager.join(id, { accountId: bot, displayName: '冒名' }),
+  ]) await expect(action()).rejects.toMatchObject({ code: 'forbidden' });
+  expect(await manager.peek(id)).toEqual(before);
+  await expect(manager.kick(id, guest.accountId, owner.accountId)).rejects.toMatchObject({ code: 'forbidden' });
+  expect((await manager.kick(id, guest.accountId, bot)).members).toHaveLength(2);
+});
+
+it('removes clipped AI members, retains stable identities and refuses to clip a human', async () => {
+  const manager = await lobby({ seats: 7 });
+  await manager.joinByInvitation(id, guest);
+  await manager.sit(id, guest.accountId, 7);
+  const full = await manager.fillAiSeats(id, owner.accountId);
+  await expect(manager.setSeatCount(id, owner.accountId, 5)).rejects.toMatchObject({ code: 'invalid-player-count' });
+  expect(await manager.peek(id)).toEqual(full);
+  const removed = await manager.removeSeat(id, owner.accountId, 3);
+  expect(removed.members.find(m => m.accountId === full.members.find(m => m.seat === 3)!.accountId)).toBeUndefined();
+  expect(removed.members.find(m => m.seat === 3)!.accountId).toBe(full.members.find(m => m.seat === 4)!.accountId);
+  await manager.stand(id, guest.accountId);
+  await manager.addAiAtSeat(id, owner.accountId, 6);
+  const smaller = await manager.setSeatCount(id, owner.accountId, 5);
+  expect(smaller.members.filter(m => m.ai).map(m => m.seat)).toEqual([1, 2, 3, 4, 5]);
+});
+
+it('closes the lobby when the final human leaves a table of AI players', async () => {
+  const manager = await lobby({ limit: 6 });
+  expect((await manager.fillAiSeats(id, owner.accountId)).members).toHaveLength(6);
+  const closed = await manager.leave(id, owner.accountId);
+  expect(closed).toMatchObject({ status: 'closed', members: [] });
+  await expect(manager.peek(id)).rejects.toMatchObject({ code: 'room-not-found' });
+});
+
+it('rechecks the start owner and locks the game generation through finish and disposal', async () => {
+  let available: AccountId = owner.accountId;
+  const started = vi.fn(), ended = vi.fn(), disposed = vi.fn();
+  const outcomes: FinishedGame[] = [];
+  const manager = await lobby({ deps: {
+    aiAvailable: async account => available === account,
+    onGameStarted: started, onRoomEnded: ended, onRoomDisposed: disposed, onGameFinished: outcome => { outcomes.push(outcome); },
+  } });
+  await manager.joinByInvitation(id, guest);
+  await manager.sit(id, guest.accountId, 2);
+  await manager.fillAiSeats(id, owner.accountId);
+  await manager.transferHost(id, owner.accountId, guest.accountId);
+  await expect(manager.startGame(id, owner.accountId, configuration).completed).rejects.toMatchObject({ code: 'ai-model-unavailable' });
+  expect(started).not.toHaveBeenCalled();
+  available = guest.accountId;
+  const { gameId } = await manager.startGame(id, owner.accountId, configuration).completed;
+  await manager.transferHost(id, guest.accountId, owner.accountId);
+  expect(started).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 'playing', hostId: guest.accountId }), gameId);
+  for (const action of [
+    () => manager.fillAiSeats(id, owner.accountId), () => manager.clearAiSeats(id, owner.accountId),
+    () => manager.addAiAtSeat(id, owner.accountId, 1),
+  ]) await expect(action()).rejects.toMatchObject({ code: 'room-started' });
+  await manager.dispatch(id, owner.accountId, { type: 'forceEnd', winner: 'good', reason: '测试' }).completed;
+  expect(ended).toHaveBeenCalledExactlyOnceWith(id, gameId);
+  expect(outcomes[0]?.players.filter(p => p.ai).map(p => p.seat)).toEqual([1, 3, 4, 5]);
+  expect(outcomes[0]?.players.find(p => p.seat === 2)).not.toHaveProperty('ai');
+  await manager.close(id, owner.accountId);
+  expect(disposed).toHaveBeenCalledExactlyOnceWith(id, gameId);
+});
+
+it('rejects a revoked storyteller model independently of the new owner’s valid player model', async () => {
+  const revoked = new Set<AccountId>();
+  const manager = await lobby({ hosting: 'ai', deps: { aiAvailable: async who => !revoked.has(who) } });
+  await manager.joinByInvitation(id, guest);
+  await manager.setScript(id, owner.accountId, TEST_SCRIPT);
+  await manager.fillAiSeats(id, owner.accountId);
+  await manager.transferHost(id, owner.accountId, guest.accountId);
+  revoked.add(owner.accountId);
+  await expect(manager.startGame(id, guest.accountId).completed).rejects.toMatchObject({ code: 'ai-model-unavailable' });
+  expect((await manager.peek(id)).status).toBe('lobby');
+});
+
+
+it('rejects a snapshot that began in the lobby and completed after a new game attached', async () => {
+  const repository = createInMemoryRoomRepository();
+  const manager = await lobby({ deps: { repository } });
+  await manager.fillAiSeats(id, owner.accountId);
+  const previous = (await repository.find(id))!;
+  let resume!: () => void;
+  const gate = new Promise<void>(resolve => { resume = resolve; });
+  vi.spyOn(repository, 'find').mockImplementationOnce(async () => { await gate; return previous; });
+  const pending = manager.getGameSnapshot(id, owner.accountId);
+  const current = await manager.startGame(id, owner.accountId, configuration).completed;
+  resume();
+  await expect(pending).rejects.toMatchObject({ code: 'game-not-started' });
+  expect((await manager.getGameSnapshot(id, owner.accountId)).gameId).toBe(current.gameId);
+});
+
+it('disposes a failed start binding before retrying with a new game id and the current owner', async () => {
+  const started = vi.fn().mockImplementationOnce(() => { throw new Error('preset unavailable'); });
+  const disposed = vi.fn(), ended = vi.fn();
+  const manager = await lobby({ deps: { onGameStarted: started, onRoomDisposed: disposed, onRoomEnded: ended } });
+  await manager.joinByInvitation(id, guest);
+  await manager.fillAiSeats(id, owner.accountId);
+  const attempt = manager.startGame(id, owner.accountId, configuration);
+  await expect(attempt.accepted).rejects.toThrow('preset unavailable');
+  await expect(attempt.completed).rejects.toThrow('preset unavailable');
+  const failedGame = started.mock.calls[0]![1];
+  expect(disposed).toHaveBeenCalledExactlyOnceWith(id, failedGame);
+  expect(ended).not.toHaveBeenCalled();
+  await expect(manager.peek(id)).resolves.toMatchObject({ status: 'lobby' });
+  await manager.transferHost(id, owner.accountId, guest.accountId);
+  const current = await manager.startGame(id, owner.accountId, configuration).completed;
+  expect(current.gameId).not.toBe(failedGame);
+  expect(started).toHaveBeenLastCalledWith(expect.objectContaining({ hostId: guest.accountId }), current.gameId);
+  expect(disposed).toHaveBeenCalledTimes(1);
+});
+
+it('disables AI seat creation in isolated managers and rejects generated identity collisions atomically', async () => {
+  const isolated = await lobby({ deps: { aiMemberId: undefined } });
+  await expect(isolated.fillAiSeats(id, owner.accountId)).rejects.toMatchObject({ code: 'forbidden' });
+  const collisions = await lobby({ deps: { aiMemberId: () => 'bot' as AccountId } });
+  await expect(collisions.fillAiSeats(id, owner.accountId)).rejects.toMatchObject({ code: 'invalid-configuration' });
+  expect((await collisions.peek(id)).members).toHaveLength(1);
+});

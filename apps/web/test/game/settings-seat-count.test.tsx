@@ -39,6 +39,19 @@ it('keeps edits local until the seat count is explicitly confirmed', () => {
   expect(commands).toEqual([{ type: 'setSeatCount', value: 9 }]);
 });
 
+
+it('allows clipping virtual seats while preserving the highest occupied human seat', () => {
+  const commands: Command[] = [];
+  const base = hostSnapshot({ phase: 'setup' });
+  const last = base.seats[6]!;
+  mount({ ...base, roomMembers: [{ id: last.playerId!, seat: 7, name: 'AI', aiControlled: true, host: false, storyteller: false, self: false }] }, commands);
+  const input = screen.getByRole('spinbutton', { name: '座位人数' }) as HTMLInputElement;
+  expect(input.min).toBe('6');
+  fireEvent.change(input, { target: { value: '6' } });
+  fireEvent.click(screen.getByRole('button', { name: '确认座位人数' }));
+  expect(commands).toEqual([{ type: 'setSeatCount', value: 6 }]);
+});
+
 it('refuses to shrink below an occupied seat and keeps out-of-range input local', () => {
   const commands: Command[] = [];
   mount(hostSnapshot({ phase: 'setup' }), commands);

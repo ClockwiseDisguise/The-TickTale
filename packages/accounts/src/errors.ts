@@ -25,6 +25,7 @@ export type AccountErrorCode =
   | 'friend-request-limit-reached'
   | 'friend-request-not-found'
   | 'game-record-not-found'
+  | 'game-record-forbidden'
   | 'favorite-limit-reached'
   | 'invalid-ai-settings'
   | 'ai-settings-unavailable'

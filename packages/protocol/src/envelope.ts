@@ -54,6 +54,9 @@ export const clientRequestSchema = z.discriminatedUnion('type', [
   roomCommand('room.setTime', preparationRequestSchemas['room.setTime']),
   roomCommand('room.setDeliveryDelay', preparationRequestSchemas['room.setDeliveryDelay']),
   roomCommand('room.removeSeat', preparationRequestSchemas['room.removeSeat']),
+  roomCommand('room.addAiAtSeat', preparationRequestSchemas['room.addAiAtSeat']),
+  roomCommand('room.fillAiSeats', preparationRequestSchemas['room.fillAiSeats']),
+  roomCommand('room.clearAiSeats', preparationRequestSchemas['room.clearAiSeats']),
   roomCommand('session.get', requestPayloadSchemas['session.get']),
   roomCommand('session.journal', requestPayloadSchemas['session.journal']),
   roomCommand('storyteller.control', requestPayloadSchemas['storyteller.control']),
@@ -65,6 +68,8 @@ export const clientRequestSchema = z.discriminatedUnion('type', [
   roomCommand('vote.advance', requestPayloadSchemas['vote.advance']),
   roomCommand('chat.send', chatSendRequestSchema),
   roomCommand('chat.history', chatHistoryRequestSchema),
+  /** 输入信号不携带草稿。私聊仅在发送者与已校验的收件人之间生效。 */
+  roomCommand('chat.typing', z.union([roomRequestSchema, roomRequestSchema.extend({ channel: z.literal('direct'), peerAccountId: identifierSchema })])),
 ]);
 
 export const ackSchema = z.strictObject({ ...base, kind: z.literal('ack'), roomId: identifierSchema, sequence: sequenceSchema });

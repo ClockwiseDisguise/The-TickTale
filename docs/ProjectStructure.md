@@ -8,6 +8,12 @@
 
 HTTP / WS 联机链路、人类与 AI 说书人接入的分阶段开发说明见 [前后端通信与说书人接入开发指南](./CommunicationAndStorytellerDevelopment.md)。该指南区分当前实现与后续方案，沿用本文的分层和依赖约束。
 
+## AI 玩家在仓库中的位置
+
+服务器的玩家源码在 `apps/server/src/ai-player/runtime/`。普通房间按正式成员绑定模型、认知和取消信号，独立主持沿用房间的说书人接口。玩家控制器提交夜间、提名与投票命令，投递模块处理公私聊机会、打字暂停和逐条送达，记忆模块按正式收件人登记披露。运行清单及节奏、策略、口吻 JSON 位于同级 `presets/`。每个口吻可附零至两句例句。
+
+`packages/llm/src/player/` 包含提示词、可见信息投影和输出契约。角色资料从 `packages/characters/src/knowledge/` 发布，网页按需加载全版，玩家与主持读取短卡。单人和多人共用普通房间入口、局级时钟和账本，拟想对决保留自己的模拟器。实现和退役清单见 [AI 系统重构执行手册](AISystemRefactorRunbook.md)。
+
 ## 1. 设计原则
 
 - **先模块化单体，后按需拆分服务**：只有一个可部署的服务端，但包与包之间边界清晰；只有在扩容或团队协作需要时才拆成独立服务。
@@ -429,7 +435,7 @@ packages/accounts/
 - **密码**：`createPasswordHasher` 使用 Argon2id（v19、19 MiB、2 次迭代、并行度 1），随机盐交给库生成。查无用户名仍做一次密码散列；未知用户名、错误密码、账号停用统一为 `invalid-credentials`。损坏摘要、数据库不可用等基础设施错误原样上抛，不当作用户输错密码。
 - **会话**：`createSessionService` 提供 `create` / `resolve` / `revoke`。令牌用 32 字节密码学随机数生成，存储只持有 SHA-256 摘要；默认七天绝对过期，宿主可配置，读取不续期。到达过期时间即失效；读取存储结束后再检查时钟，I/O 跨过到期边界也不放行。退出只撤销当前令牌且幂等。每次解析都重读账号，账号停用/删除则当前会话失效并清理。
 - **管理**：`createAccountAdministrationService` 提供 `disable(accountId)` / `disableByUsername` / `enable` / `setRoleByUsername` / `list` / `updateEmail` / `resetPassword`，先把账号置为 disabled 时还会删除其收发双向的待处理好友申请；重复调用幂等，账号不存在抛 `account-not-found`。角色为 `user | admin`，注册默认 `user`，只能由运维命令 `pnpm account:role` 修改；`SessionService.resolve` 每次重读账号，角色变更在下一次请求生效。账号列表按 `createdAt DESC, id ASC` 分页，支持用户名/邮箱前缀与昵称包含筛选。`disable` 由 `pnpm account:disable` 与管理员 HTTP 接口共同调用；好友关系保留，仍按 `FriendList` 的既有口径计入 `total`。计数端点 `countIncomingRequests` 与申请列表共用同一可见性判断，停用账号不再产生红点。管理员可创建用于注册的邀请码。
-- **战绩**：`createGameStatsService` 提供 `recordGame` / `getStats` / `getHistory` / `setFavorite`。`GameStatsRepository` 按 `(accountId, gameId)` 幂等写入每名入座玩家的真实角色、终局阵营与胜负；每个账号只保留最近 20 条引用，收藏可额外留在窗口外；收藏最多 20 条（满额由服务层映射为 `favorite-limit-reached`），引用归零的共享对局记录由仓库删除。累计统计与对局引用分离：`account_stats` / `account_role_stats` 保存不会因窗口裁剪而回退的场次与胜场，服务层负责空维度补 0 与 `byRole` 排序，对外只返回 `games` / `wins` 计数。`AccountService.getPublicProfile` 按账号 id 返回主页视图，统计与对局列表接口共用可见性判断。
+- **战绩**：`createGameStatsService` 提供 `recordGame` / `getStats` / `getHistory` / `getDetail` / `setFavorite`。`GameStatsRepository` 按 `(accountId, gameId)` 幂等写入每名入座玩家的真实角色、终局阵营与胜负，并在共享记录下保存按座位排列的参与者快照（昵称、角色、阵营、胜负、存活）；每个账号只保留最近 20 条引用，收藏可额外留在窗口外；收藏最多 20 条（满额由服务层映射为 `favorite-limit-reached`），引用归零的共享对局记录连同参与者快照由仓库删除。`detail` 先校验账号仍持有该局引用，再读取快照，避免借公开主页枚举任意对局。累计统计与对局引用分离：`account_stats` / `account_role_stats` 保存不会因窗口裁剪而回退的场次与胜场，服务层负责空维度补 0 与 `byRole` 排序，对外只返回 `games` / `wins` 计数。`AccountService.getPublicProfile` 按账号 id 返回主页视图，统计与对局列表接口共用可见性判断。
 - **原子写入契约**：`AccountRepository.insert` 必须原子保证规范化用户名与邮箱唯一，冲突返回 `'username-taken'` / `'email-taken'`（两者同时冲突优先报用户名）、撞 id 或存储失败抛错；不能用先查再写代替唯一约束。`updateDisplayName` / `updateAvatar` / `updateRecordsVisibility` 只更新 active 账号的对应字段，`disable` 只改状态且幂等；都不能整条覆盖，以免抹掉并发的资料或状态变更。`FriendRepository.deleteRequestsFor` 必须在同一次写入中删除该账号收发的全部待处理申请。`SessionStore.insert` 原子判重摘要，重复不得覆盖旧会话。读写值均是快照，具体数据库/Redis 实现在 `persistence`。
 
 宿主组装示例（`repository` / `store` 由 persistence 适配器提供）：
@@ -982,3 +988,22 @@ core 不再对插件上下文施加醉毒拦截。self/players 提供实时真�
 night.suppressWake 保留同槽 onNightResolve，夜醒之后重读生死、角色与 incarnation；插入动作保持插入者身份。ctx.simulate(role, statePath) 绑定模拟角色的元数据、效果来源与独立嵌套记账；酒鬼显式运行 simulated 能力，普卡以真实毒效果实现跨夜暂停、恢复与结算，详见 Architecture.md §4 / §7。
 
 角色目录由 apps/server/src/application/roles.ts 合并 troubleBrewingCatalogue 与已注册的镇民、外来者、爪牙和恶魔角色；非 TB 注册角色（如普卡）通过 characterName 获得显示名，未登记中文名时退回 id。目录启用状态取 registry.has，不把未实现的官方角色自动标为可用。
+
+### 2026-11-19 对局详情
+
+**改动**
+
+- **表结构**：迁移 `0016_thin_hawkeye` 新增 `game_participants`，主键 `(game_id, seat)`，保存终局昵称、角色、阵营、胜负与存活快照；外键随 `game_records` `ON DELETE CASCADE`。
+- **房间层**：`FinishedGamePlayer` 增加 `displayName` 与 `alive`，终局回调随座位一并上报。
+- **仓库与服务**：`GameStatsRepository.detail(accountId, gameId)` 先校验账号仍持有该局引用，再按座位升序返回快照；服务层 `getDetail` 在缺失时映射为 `game-record-not-found`。
+- **接口**：`GET /api/accounts/:accountId/games/:gameId` 返回 `{ gameId, winner, endedAt, players }`，沿用统计/列表的三档可见性门禁；账号不存在返回 404，非参与者或引用已裁剪同样返回 404。
+
+**拍板**
+
+- 参与者快照独立于账号引用：某个账号的引用被最近窗口裁掉时，其他玩家看到的名单仍然完整。
+- 昵称存房间成员的快照（入房时的名字，终局写入）而不是读取时回查账号：历史对局反映当时的名字，账号改名或停用不影响详情。
+
+**已知限制**
+
+- 公开事件时间线目前只存在于进程内对局日志，终局房间回收后即丢失；详情暂不包含时间线，如需复盘需另行落库。
+- 详情不返回账号 id，前端只能按昵称与座位展示。

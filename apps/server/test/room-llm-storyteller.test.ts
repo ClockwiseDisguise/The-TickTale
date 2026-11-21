@@ -4,7 +4,7 @@ import type { StorytellerContextSnapshot } from '@ticktale/room';
 import type { LlmStorytellerCallMetrics } from '@ticktale/llm';
 import { createRoomLlmStoryteller } from '../src/application/services/room-llm-storyteller.js';
 import type { AccountServices } from '../src/composition/services.js';
-import { createSoloGameUsage } from '../src/application/services/solo-game-usage.js';
+import { createRoomGameUsage } from '../src/application/services/room-game-usage.js';
 
 const owner = 'owner' as AccountId;
 const question: StorytellerQuestion = { type: 'freeform', prompt: 'confirm', form: { type: 'confirmation' }, schema: { parse: value => value } };
@@ -13,10 +13,10 @@ describe('room LLM storyteller context and routing', () => {
   it('cancels pending credential loading before a restarted game can start a paid request', async () => {
     let release!: (value: { apiKey: string; baseUrl: string; model: string }[]) => void;
     const summaries: unknown[] = [];
-    const usage = createSoloGameUsage('restarted', value => summaries.push(value));
+    const usage = createRoomGameUsage('room', 'g', value => summaries.push(value));
     let requests = 0;
     const services = { aiSettings: { credentials: () => new Promise(resolve => { release = resolve; }) } } as unknown as AccountServices;
-    const provider = createRoomLlmStoryteller({ services, ownerId: owner, signal: usage.signal, onRequest: usage.onRequest,
+    const provider = createRoomLlmStoryteller({ services, ownerId: owner, signal: usage.signal, onRequest: usage.observe('storyteller', 0),
       getSnapshot: () => ({ gameId: 'g', phase: 'night', day: 0, players: [], scriptRoles: [], journal: [], releasedJournalSeqs: [] }),
       fetch: async () => { requests++; throw new Error('request should have been cancelled'); } });
     const pending = provider.decide({ type: 'freeform', prompt: '请选择恶魔伪装角色', schema: { parse: value => value } });
@@ -72,7 +72,7 @@ describe('room LLM storyteller context and routing', () => {
     const provider = createRoomLlmStoryteller({ services, ownerId: owner, getSnapshot: () => current,
       fetch: async (_url, init) => { bodies.push(init.body); return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '{"answer":"good"}' } }] }) }; },
     });
-    const discretionary: StorytellerQuestion = { type: 'chooseAlignment', prompt: 'choose', actorSeat: 2 };
+    const discretionary: StorytellerQuestion = { type: 'chooseAlignment', prompt: 'choose', actorSeat: 2, roleId: 'investigator' as NonNullable<StorytellerQuestion['roleId']> };
     await provider.decide(discretionary);
     (current as { day: number }).day = 7;
     await provider.decide(discretionary);
@@ -80,6 +80,10 @@ describe('room LLM storyteller context and routing', () => {
     expect(prompt).toContain('"day": 1');
     expect(prompt).toContain('"perceivedRole": "empath"');
     expect(prompt).toContain('"publicAlive": true');
+    expect(prompt).toContain('Investigator.rules');
+    expect(prompt).toContain('醉酒或中毒');
+    expect(prompt).not.toContain('Investigator.bluff');
+    expect(prompt).not.toContain('Empath.rules');
     expect(JSON.parse(bodies[1]!).messages[1].content).toBe(prompt);
     await provider.decide({ ...discretionary });
     expect(JSON.parse(bodies[2]!).messages[1].content).toContain('"day": 7');

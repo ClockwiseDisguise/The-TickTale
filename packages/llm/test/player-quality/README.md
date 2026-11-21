@@ -60,3 +60,10 @@ it does not require an immediate truthful claim.
 This corpus covers 32 prompts, not 20 independent mechanic questions. It does not
 prove statistical strategy improvement or seat-rotation invariance. Vote timing
 and post-count changes require the server's controlled-clock integration tests.
+
+
+## Independent first-response check
+
+The original 32 prompts are the design set. Eight new synthetic situations in `holdout.json` were frozen after player source revision `19490e7`. Their wording, observer, legal task and reviewer criteria are fixed before any model evaluation. Keep the two observer-equivalent cases together. Once their outputs influence tuning, record that fact and freeze new material for the next independent check.
+
+Add `--holdout` to the ordinary offline export command. To generate a matched pair, use the same harness and export separately against the historical checkout and the candidate. Use an unchanged manifest with the ordinary live command only after authorizing the destination, model and charge. For this corpus the sampler allows exactly one pass and one outbound request per case, with at most 640 output tokens per request. An invalid first answer remains failed and keeps its first-attempt usage. Each version can therefore send at most eight requests. The design-set sampler retains its repair tests.

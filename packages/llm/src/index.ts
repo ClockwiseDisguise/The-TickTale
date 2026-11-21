@@ -7,5 +7,7 @@ export * from './player/types.js';
 export { buildSeatViewpoint, ownPlayerClaimText, playerChatId } from './player/evidence.js';
 export { createLlmPlayer, LlmPlayerError } from './player/provider.js';
 export type { LlmPlayerOptions, LlmPlayerFailure, LlmPlayerCallMetrics } from './player/provider.js';
-export { createPlayerSpeechScheduler } from './player/speech-scheduler.js';
+export { parseSpeech, prepareSpeech } from './player/chat.js';
+export { speechTiming, sampleSpeechTime } from './player/speech-timing.js';
+export { integer as playerInteger, text as playerText } from './player/validation.js';
 export * from './player/speech-scheduler-types.js';

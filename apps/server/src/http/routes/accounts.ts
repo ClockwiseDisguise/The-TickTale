@@ -1,21 +1,24 @@
 import { avatarExtension, type FriendsService, type PublicProfileView } from '@ticktale/accounts';
 import type { AccountId, GameId } from '@ticktale/core';
 import {
-  accountGamesResponseSchema, accountProfileSchema, accountStatsSchema, gameFavoriteResponseSchema,
-  publicAccountProfileResponseSchema, updateAvatarRequestSchema, updateDisplayNameRequestSchema,
+  accountGamesResponseSchema, accountProfileSchema, accountStatsSchema, gameDetailSchema, gameFavoriteResponseSchema,
+  gameJournalPageSchema, publicAccountProfileResponseSchema, updateAvatarRequestSchema, updateDisplayNameRequestSchema,
   updateRecordsVisibilityRequestSchema, type UpdateAvatarRequest, type UpdateDisplayNameRequest,
   type UpdateRecordsVisibilityRequest,
 } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
-import { authenticate, guardRateLimit, parseBody, pathIdentifier, sendJson, type RouteRequest } from '../context.js';
+import {
+  authenticate, guardRateLimit, guardRateLimitKey, parseBody, pathIdentifier, sendJson, type RouteRequest,
+} from '../context.js';
 import { HttpError } from '../errors.js';
 import type { HttpDependencies } from '../dependencies.js';
 import type { RateLimiter } from '../rate-limit.js';
 
 export async function handleAccountsRoutes(
-  { req, res, method, path }: RouteRequest,
+  { req, res, method, path, url }: RouteRequest,
   deps: HttpDependencies,
   limiter: RateLimiter,
+  recordsLimiter: RateLimiter,
 ): Promise<boolean> {
   // 头像走独立资源：URL 内含内容版本，命中时长期缓存；换图后旧 URL 仍输出当前图，
   // 避免房间里缓存的旧成员投影变成破图。头像只对已登录账号开放，缓存也仅限私有。
@@ -45,6 +48,8 @@ export async function handleAccountsRoutes(
   const statsMatch = /^\/api\/accounts\/([^/]+)\/stats$/.exec(path);
   if (method === 'GET' && statsMatch) {
     const viewer = await authenticate(req, deps);
+    // 战绩读取按查看者共用一桶：代理后来源地址相同，原始路径又含账号/对局 id，两者都不适合做键。
+    guardRateLimitKey(recordsLimiter, `records:${viewer.id}`);
     const targetId = pathIdentifier(statsMatch[1]!) as AccountId;
     const target = await deps.accounts.getPublicProfile(targetId);
     if (!target) throw new HttpError(404, 'account-not-found', 'account not found');
@@ -59,6 +64,7 @@ export async function handleAccountsRoutes(
   const gamesMatch = /^\/api\/accounts\/([^/]+)\/games$/.exec(path);
   if (method === 'GET' && gamesMatch) {
     const viewer = await authenticate(req, deps);
+    guardRateLimitKey(recordsLimiter, `records:${viewer.id}`);
     const targetId = pathIdentifier(gamesMatch[1]!) as AccountId;
     const target = await deps.accounts.getPublicProfile(targetId);
     if (!target) throw new HttpError(404, 'account-not-found', 'account not found');
@@ -66,6 +72,40 @@ export async function handleAccountsRoutes(
       throw new HttpError(403, 'forbidden', 'games are hidden');
     }
     sendJson(res, 200, accountGamesResponseSchema.parse(await deps.gameStats.getHistory(target.profile.id)));
+    return true;
+  }
+
+  const journalMatch = /^\/api\/accounts\/([^/]+)\/games\/([^/]+)\/journal$/.exec(path);
+  if (method === 'GET' && journalMatch) {
+    const viewer = await authenticate(req, deps);
+    guardRateLimitKey(recordsLimiter, `records:${viewer.id}`);
+    const targetId = pathIdentifier(journalMatch[1]!) as AccountId;
+    const gameId = pathIdentifier(journalMatch[2]!) as GameId;
+    const target = await deps.accounts.getPublicProfile(targetId);
+    if (!target) throw new HttpError(404, 'account-not-found', 'account not found');
+    if (await recordsHiddenFrom(deps.friends, viewer.id, target)) {
+      throw new HttpError(403, 'forbidden', 'journal is hidden');
+    }
+    // 真相日志比名单更敏感：除账号仍保留引用外，还要求查看者入座过该局（仓库内校验）。
+    sendJson(res, 200, gameJournalPageSchema.parse(
+      await deps.gameStats.getJournal(viewer.id, target.profile.id, gameId, journalCursor(url)),
+    ));
+    return true;
+  }
+
+  const detailMatch = /^\/api\/accounts\/([^/]+)\/games\/([^/]+)$/.exec(path);
+  if (method === 'GET' && detailMatch) {
+    const viewer = await authenticate(req, deps);
+    guardRateLimitKey(recordsLimiter, `records:${viewer.id}`);
+    const targetId = pathIdentifier(detailMatch[1]!) as AccountId;
+    const gameId = pathIdentifier(detailMatch[2]!) as GameId;
+    const target = await deps.accounts.getPublicProfile(targetId);
+    if (!target) throw new HttpError(404, 'account-not-found', 'account not found');
+    if (await recordsHiddenFrom(deps.friends, viewer.id, target)) {
+      throw new HttpError(403, 'forbidden', 'games are hidden');
+    }
+    // 只有目标账号仍保留该局引用时才返回详情，避免借公开主页枚举任意对局。
+    sendJson(res, 200, gameDetailSchema.parse(await deps.gameStats.getDetail(target.profile.id, gameId)));
     return true;
   }
 
@@ -141,6 +181,15 @@ async function recordsHiddenFrom(
   if (target.profile.id === viewerId || target.recordsVisibility === 'public') return false;
   if (target.recordsVisibility === 'private') return true;
   return !(await friends.areFriends(viewerId, target.profile.id));
+}
+
+/** 日志游标只接受非负安全整数；缺省从 0 开始，其它形态按请求错误处理。 */
+function journalCursor(url: URL): number {
+  const raw = url.searchParams.get('afterSeq');
+  if (raw === null || raw === '') return 0;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 0) throw new HttpError(400, 'invalid-request', 'invalid journal cursor');
+  return value;
 }
 
 /** If-None-Match 是逗号分隔列表，可带 W/ 弱前缀；头像只按内容版本做弱比较。 */

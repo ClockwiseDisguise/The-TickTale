@@ -7,7 +7,8 @@ import { createLlmPlayer, resolveFixedStorytellerAnswer } from '@ticktale/llm';
 import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, clientRequestSchema, type AccountProfileDto, type ClientRequest, type RoomViewDto } from '@ticktale/protocol';
 import { createApplication } from '../src/application/create-application.js';
-import { createRoomAiPlayers } from '../src/application/services/room-ai-players.js';
+import { loadPlayerPresets } from '../src/ai-player/runtime/player-presets.js';
+import { createRoomAiPlayers } from '../src/ai-player/runtime/room-ai-players.js';
 import { createAccountServices } from '../src/composition/services.js';
 
 const cleanup: (() => void)[] = [];
@@ -28,7 +29,7 @@ function intent(question: PlayerQuestion): PlayerDecisionIntent {
   }
 }
 const silent: LlmPlayer = { speak: async (context, opportunity) => result(context, opportunity.id, { kind: 'silent' }), decide: async (context, question) => result(context, question.id, intent(question)) };
-async function fixture(player: LlmPlayer = silent, roles = ['soldier', 'mayor', 'slayer', 'poisoner', 'imp'], automated = false, chatSeconds = 60) {
+async function fixture(player: LlmPlayer = silent, roles = ['soldier', 'mayor', 'slayer', 'poisoner', 'imp'], automated = false, chatSeconds = 60, normalRoom = false) {
   let clock = 1_000_000;
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)) });
   if (automated) {
@@ -59,7 +60,8 @@ async function fixture(player: LlmPlayer = silent, roles = ['soldier', 'mayor', 
   for (let step = 0; step < 10 && (await runtime.application.snapshot(host, roomId)).game?.lifecycle !== 'ready'; step++) await new Promise<void>(resolve => setImmediate(resolve));
   const submissions: { actor: string; request: ClientRequest }[] = [];
   const application: Application = { ...runtime.application, request: async (actor, request) => { submissions.push({ actor: actor.id, request }); return runtime.application.request(actor, request); } };
-  const controller = createRoomAiPlayers({ application, roomId, players: humans.slice(1), player, now: () => clock, random: () => 0, timing });
+  const presets = normalRoom ? loadPlayerPresets().forGame((await runtime.application.snapshot(host, roomId)).game!.id, humans.slice(1).map(actor => actor.id)) : undefined;
+  const controller = createRoomAiPlayers({ application, roomId, players: humans.slice(1), player, now: () => clock, random: () => 0, timing, presets });
   cleanup.push(() => controller.dispose());
   const command = (type: string, extra = {}) => send(host, 'game.command', { roomId, command: { type, ...extra } });
   async function pump(count = 1) { for (let index = 0; index < count; index++) { runtime.tick(); await controller.tick(); await new Promise<void>(resolve => setImmediate(resolve)); } }
@@ -227,6 +229,23 @@ it('routes private chat to recipients and debounces human replies without changi
   const sent = f.submissions.filter(row => row.request.type === 'chat.send');
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ actor: 'bot3', request: { payload: { channel: 'direct', peerAccountId: 'human', body: 'private response' } } });
+});
+
+it('answers a private question from an unseated human host without giving the host a vote or a player seat', async () => {
+  const seen: PlayerContext[] = [];
+  const f = await fixture({ ...silent, speak: async (context, task) => {
+    if (task.kind !== 'reply') return result(context, task.id, {kind:'silent'});
+    seen.push(context);
+    return result(context, task.id, {kind:'direct', peerId:task.peerId, body:'收到，我自己核对。'});
+  } });
+  await f.day();
+  await f.send(f.host, 'chat.send', {roomId:f.roomId,channel:'direct',peerAccountId:'bot3',body:'你收到消息了吗？'});
+  f.advance(2000); await f.pump(4);
+  expect(seen).toHaveLength(1);
+  expect(seen[0]!.players.some(row => row.id === f.host.id)).toBe(false);
+  expect(f.submissions.filter(row => row.request.type === 'chat.send')).toMatchObject([
+    {actor:'bot3',request:{payload:{peerAccountId:f.host.id,channel:'direct'}}},
+  ]);
 });
 
 it('bounds private reply regeneration when unrelated public messages keep changing its context', async () => {
@@ -993,4 +1012,24 @@ it('honors a shortened deadline without requiring a stage change', async () => {
   };
   f.advance(2000); await f.controller.tick();
   expect(f.submissions.filter(row => row.request.type === 'chat.send')).toHaveLength(1);
+});
+
+
+it('preserves separate open questions from two humans while ignoring public agreement', async () => {
+  const questions: string[] = [];
+  const f = await fixture({ ...silent, async speak(context, opportunity) {
+    if (opportunity.id.startsWith('open-question:')) questions.push(opportunity.id);
+    return silent.speak(context, opportunity);
+  } }, undefined, false, 90, true);
+  await f.day();
+  const ask = (sender: AccountProfileDto, body: string) => f.send(sender, 'chat.send', {roomId: f.roomId, channel: 'public', body});
+  await ask(f.humans[0]!, '大家都说过了，我也同意这个判断。');
+  await f.pump(); f.advance(8000); await f.pump(3);
+  expect(questions).toHaveLength(0);
+  await ask(f.humans[0]!, '谁能说说当时收到的消息？');
+  await ask(f.host, '还有人能核对一下顺序吗？');
+  await f.pump();
+  for (let i = 0; i < 5; i++) { f.advance(3500); await f.pump(3); }
+  expect(questions).toHaveLength(2);
+  expect(new Set(questions).size).toBe(2);
 });

@@ -40,20 +40,103 @@ function start(player=false) {
   return adapter;
 }
 
-it('marks AI members only from the explicit solo-game identity callback', () => {
+it('projects server-marked AI membership independently of seat, nickname or disconnection', () => {
   const next = live([], true);
   next.room.members[1]!.displayName = 'AI 玩家1';
   next.room.members[2]!.displayName = '普通昵称';
-  const ordinary = start(true);
+  next.room.members[2]!.ai = true;
+  const adapter = start(true);
   transport.receive(next);
-  expect(ordinary.getSnapshot().roomMembers?.find(member => member.id === 'p1')?.aiControlled).not.toBe(true);
-  ordinary.dispose?.();
-  const solo = createRemoteAdapter({ ...room, profile: { ...room.profile, id: 'p1' } }, () => {}, { isAiPlayer: id => id !== 'p1' });
-  solo.subscribe(() => {});
-  transport.status('connected'); transport.receive(next);
-  expect(solo.getSnapshot().roomMembers?.find(member => member.id === 'p1')?.aiControlled).toBe(false);
-  expect(solo.getSnapshot().roomMembers?.find(member => member.id === 'p2')?.aiControlled).toBe(true);
-  solo.dispose?.();
+  transport.status('disconnected');
+  expect(adapter.getSnapshot().roomMembers?.find(member => member.id === 'p1')?.aiControlled).not.toBe(true);
+  expect(adapter.getSnapshot().roomMembers?.find(member => member.id === 'p2')?.aiControlled).toBe(true);
+  adapter.dispose?.();
+});
+
+it('throttles ordinary public typing without blocking chat or exposing failed activity as a game error', async () => {
+  let time = 0;
+  const adapter = createRemoteAdapter(room, () => {}, { now: () => time });
+  adapter.subscribe(() => {}); transport.status('connected');
+  const next = live();
+  transport.receive(next);
+  adapter.chat!.noteTyping!();
+  expect(transport.request).not.toHaveBeenCalled();
+  next.room.members[2]!.ai = true;
+  transport.receive(next);
+  const signal = { type: 'chat.typing', payload: { roomId: room.id } };
+  transport.request.mockRejectedValueOnce(new Error('activity dropped'));
+  adapter.chat!.noteTyping!();
+  expect(adapter.getSnapshot().network.busy).toBe(false);
+  time = 2999; adapter.chat!.noteTyping!();
+  await Promise.resolve();
+  expect(adapter.getSnapshot().network.error).toBeUndefined();
+  expect(transport.request.mock.calls).toEqual([[signal]]);
+  await adapter.chat!.send(null, '我在听');
+  time = 3000; adapter.chat!.noteTyping!();
+  expect(transport.request.mock.calls.filter(([request]) => request.type === 'chat.typing')).toHaveLength(2);
+  next.room.status = 'finished'; transport.receive(next);
+  time += 3000; adapter.chat!.noteTyping!();
+  next.room.status = 'playing'; transport.receive(next); transport.status('disconnected');
+  adapter.chat!.noteTyping!();
+  expect(transport.request.mock.calls.filter(([request]) => request.type === 'chat.typing')).toHaveLength(2);
+  adapter.dispose?.();
+});
+
+it('throttles private typing per AI peer independently of the public channel', () => {
+  const adapter = createRemoteAdapter(room, () => {}, { now: () => 1000 });
+  adapter.subscribe(() => {}); transport.status('connected');
+  const next = live();
+  const peer = next.room.members[2]!;
+  peer.ai = true;
+  transport.receive(next);
+  adapter.chat!.noteTyping!();
+  adapter.chat!.noteTyping!(peer.accountId);
+  adapter.chat!.noteTyping!(peer.accountId);
+  adapter.chat!.noteTyping!('unknown');
+  expect(transport.request.mock.calls.map(([request]) => request.payload)).toEqual([
+    { roomId: room.id }, { roomId: room.id, channel: 'direct', peerAccountId: peer.accountId },
+  ]);
+  adapter.dispose?.();
+});
+
+it('manages arbitrary AI seats from the ordinary room roster using preparation authority', async () => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+  const adapter = createRemoteAdapter(room);
+  render(createElement(GameRoom, { room, adapterFactory: () => adapter, onLeave() {}, onProfile() {} }));
+  act(() => transport.status('connected'));
+  const next = live();
+  next.game = null;
+  next.room.status = 'lobby';
+  next.room.hostId = 'p1';
+  next.room.members = next.room.members.slice(0, 3);
+  next.room.members[2]!.ai = true;
+  act(() => transport.receive(next));
+  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  const bot = within(screen.getByText('玩家2').closest('li')!);
+  expect(bot.getByText('AI')).toBeTruthy();
+  for (const name of ['个人主页', '转让房主', '转让说书人', '移出座位']) expect(bot.queryByRole('button', { name })).toBeNull();
+  expect(screen.queryByRole('button', { name: '将玩家1移出房间' })).toBeNull();
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: '用 AI 填满空座位' })));
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.fillAiSeats', payload: { roomId: room.id } });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: '清除全部 AI' })));
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.clearAiSeats', payload: { roomId: room.id } });
+  fireEvent.click(screen.getByRole('button', { name: '选择空座位添加 AI' }));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: '4号，空座位' })));
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.addAiAtSeat', payload: { roomId: room.id, seat: 4 } });
+  expect(screen.getByRole('tabpanel', { name: '房间成员' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /移除 AI.*玩家2/ }));
+  await act(async () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认' })));
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.kick', payload: { roomId: room.id, targetId: 'p2' } });
+  next.room.storyteller = { kind: 'ai' }; next.configuration = undefined;
+  act(() => transport.receive(next));
+  expect(screen.queryByRole('button', { name: '用 AI 填满空座位' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /移除 AI/ })).toBeNull();
+  expect(() => adapter.dispatch({ type: 'addAiAtSeat', id: '4' })).toThrow();
+  vi.restoreAllMocks();
 });
 
 it('sends a simulation hand after the nominal vote deadline without settling the seat', async () => {
@@ -107,19 +190,19 @@ it('keeps an acknowledged settlement closed across snapshots and re-entry, then 
   expect(screen.getByRole('dialog', { name: '故事落幕' })).toBeTruthy();
 });
 
-it('opens settlement after 30 seconds even when a solo game polls for new snapshots', () => {
+it('opens settlement after 30 seconds despite repeated snapshots for the same game', () => {
   vi.useFakeTimers();
   try {
     openResultRoom(() => Date.now());
-    receiveResult('solo-game', 1000);
+    receiveResult('settled-game', 1000);
     act(() => vi.advanceTimersByTime(20000));
-    receiveResult('solo-game', 21000);
+    receiveResult('settled-game', 21000);
     act(() => vi.advanceTimersByTime(9999));
     expect(screen.getByRole('dialog', { name: '故事落幕' })).toBeTruthy();
     act(() => vi.advanceTimersByTime(1));
     expect(screen.queryByRole('dialog', { name: '故事落幕' })).toBeNull();
     expect(screen.getByRole('tabpanel', { name: '本局结算' })).toBeTruthy();
-    receiveResult('solo-game', 32000);
+    receiveResult('settled-game', 32000);
     expect(screen.queryByRole('dialog', { name: '故事落幕' })).toBeNull();
   } finally {
     vi.useRealTimers();

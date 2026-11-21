@@ -1,0 +1,7 @@
+{
+  "id": "verify-first",
+  "preferences": {
+    "shareEarly": 0.25,
+    "verifyFirst": 0.8
+  }
+}

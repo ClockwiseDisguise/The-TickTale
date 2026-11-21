@@ -769,19 +769,25 @@ describe('room preparation and game start', () => {
       type: 'forceEnd', winner: 'good', reason: '测试终局',
     }).completed;
 
-    expect(finished).toEqual([{
+    expect(finished).toHaveLength(1);
+    const { journal, ...reported } = finished[0]!;
+    expect(reported).toEqual({
       gameId: started.gameId,
       winner: 'good',
       reason: '测试终局',
       endedAt: 1000,
       players: [
-        { accountId: bob.accountId, seat: 1, role: 'washerwoman', alignment: 'good', won: true },
-        { accountId: charlie.accountId, seat: 2, role: 'librarian', alignment: 'good', won: true },
-        { accountId: dave.accountId, seat: 3, role: 'investigator', alignment: 'good', won: true },
-        { accountId: eve.accountId, seat: 4, role: 'poisoner', alignment: 'evil', won: false },
-        { accountId: frank.accountId, seat: 5, role: 'imp', alignment: 'evil', won: false },
+        { accountId: bob.accountId, seat: 1, displayName: '鲍勃', role: 'washerwoman', alignment: 'good', won: true, alive: true },
+        { accountId: charlie.accountId, seat: 2, displayName: '查理', role: 'librarian', alignment: 'good', won: true, alive: true },
+        { accountId: dave.accountId, seat: 3, displayName: '戴夫', role: 'investigator', alignment: 'good', won: true, alive: true },
+        { accountId: eve.accountId, seat: 4, displayName: '伊芙', role: 'poisoner', alignment: 'evil', won: false, alive: true },
+        { accountId: frank.accountId, seat: 5, displayName: '弗兰克', role: 'imp', alignment: 'evil', won: false, alive: true },
       ],
-    }]);
+    });
+    // 终局日志以 game.ended 封卷，宿主据此落库后可离线复盘。
+    expect(journal.length).toBeGreaterThan(0);
+    expect(journal.at(-1)?.event).toEqual({ type: 'game.ended', winner: 'good', reason: '测试终局' });
+    expect(journal.every(entry => entry.seq > 0)).toBe(true);
   });
 
   it('keeps the room finished and does not retry when the completion callback rejects', async () => {
