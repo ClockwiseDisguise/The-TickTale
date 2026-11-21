@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { networkSnapshot, profile } from '../fixtures/snapshots';
 import type { DecisionDto, GameDto, SimulationOperation, SimulationState } from '@ticktale/protocol';
 import { SinglePlayerPage } from '../../src/features/single-player/SinglePlayerPage';
+import { App } from '../../src/app/App';
 
 let state: SimulationState;
 let operations: SimulationOperation[];
@@ -16,6 +17,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     reads.push(input);
     if (input === '/api/auth/me') return json({ ...profile, id: 'real-owner', displayName: '真实账号', avatar: null });
+    if (input === '/api/rooms/mine') return json({ activeRoom: null });
     if (input === '/api/friends/pending-count') return json({ requests: 0, invitations: 0 });
     if (input === '/api/single-player' || input === '/api/single-player?mode=ai-storyteller') return json({ state });
     const operation = JSON.parse(String(init!.body)) as SimulationOperation;
@@ -30,6 +32,23 @@ beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it('opens the manual simulator from the lobby, restores its route on refresh and returns to the lobby', async () => {
+  history.replaceState({}, '', '#lobby');
+  const first = render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: /单人模拟/ }));
+  fireEvent.click(screen.getByRole('button', { name: '自由模拟' }));
+  await screen.findByRole('button', { name: '切换到说书人' });
+  expect(location.hash).toBe('#single-player/simulation-one');
+  first.unmount();
+  render(<App />);
+  await screen.findByRole('button', { name: '切换到说书人' });
+  expect(location.hash).toBe('#single-player/simulation-one');
+  const controls = screen.getByRole('complementary', { name: '单人模拟控制' });
+  fireEvent.click(within(controls).getByRole('button', { name: '返回大厅' }));
+  expect(await screen.findByRole('button', { name: /开始游戏/ })).toBeTruthy();
+  expect(location.hash).toBe('#lobby');
+});
 
 it('executes a progress task directly while leaving ordinary identity tasks as navigation', async () => {
   state = { ...state, tasks: [{ id: 'manual-next-seat', actorId: 'host', label: '确认 1 号投票并推进', action: 'progress', panel: 'vote' }] };

@@ -190,19 +190,19 @@ it('keeps an acknowledged settlement closed across snapshots and re-entry, then 
   expect(screen.getByRole('dialog', { name: '故事落幕' })).toBeTruthy();
 });
 
-it('opens settlement after 30 seconds even when a solo game polls for new snapshots', () => {
+it('opens settlement after 30 seconds despite repeated snapshots for the same game', () => {
   vi.useFakeTimers();
   try {
     openResultRoom(() => Date.now());
-    receiveResult('solo-game', 1000);
+    receiveResult('settled-game', 1000);
     act(() => vi.advanceTimersByTime(20000));
-    receiveResult('solo-game', 21000);
+    receiveResult('settled-game', 21000);
     act(() => vi.advanceTimersByTime(9999));
     expect(screen.getByRole('dialog', { name: '故事落幕' })).toBeTruthy();
     act(() => vi.advanceTimersByTime(1));
     expect(screen.queryByRole('dialog', { name: '故事落幕' })).toBeNull();
     expect(screen.getByRole('tabpanel', { name: '本局结算' })).toBeTruthy();
-    receiveResult('solo-game', 32000);
+    receiveResult('settled-game', 32000);
     expect(screen.queryByRole('dialog', { name: '故事落幕' })).toBeNull();
   } finally {
     vi.useRealTimers();

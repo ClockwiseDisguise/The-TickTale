@@ -10,16 +10,16 @@ import type { PanelProps } from './types';
 import { Clock } from './Clock';
 import '../chat/chat.css';
 
-type ChatProps = Pick<PanelProps, 'room' | 'snapshot' | 'now'> & { chat?: RoomChat; onPublicTyping?: () => void };
+type ChatProps = Pick<PanelProps, 'room' | 'snapshot' | 'now'> & { chat?: RoomChat };
 const timeFormat = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
 
-export function ChatPanel({ chat, snapshot, room, now, onPublicTyping }: ChatProps) {
+export function ChatPanel({ chat, snapshot, room, now }: ChatProps) {
   if (!snapshot.gameId || !chat) return <div className="game-panel-body">
     <EmptyState title="对局聊天室" icon={<MessagesSquare size={26} />} description={snapshot.network.connection !== 'connected'
       ? '正在等待房间连接。' : '开始对局后，可在这里向全房间发言，或与一位成员私聊。'} />
   </div>;
   return <RoomConversations key={JSON.stringify([room.id, room.profile.id, snapshot.gameId])}
-    {...{ chat, snapshot, room, now, onPublicTyping }} gameId={snapshot.gameId} />;
+    {...{ chat, snapshot, room, now }} gameId={snapshot.gameId} />;
 }
 
 type LiveProps = ChatProps & { chat: RoomChat; gameId: string };
@@ -73,7 +73,7 @@ function RoomConversations(props: LiveProps) {
   </div>;
 }
 
-function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed, draft, edit, sent, onPublicTyping }: LiveProps & {
+function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed, draft, edit, sent }: LiveProps & {
   peer: string | null; title: string; departed: boolean; draft: string; edit(value: string): void; sent(original: string): void;
 }) {
   const connected = snapshot.network.connection === 'connected';
@@ -146,8 +146,7 @@ function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed
           edit(event.target.value);
           setSendError('');
           if (event.target.value.length === 0) return;
-          if (peer === null) onPublicTyping?.();
-          else chat.noteTyping?.(peer);
+          chat.noteTyping?.(peer ?? undefined);
         }}
         onKeyDown={event => {
           if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
