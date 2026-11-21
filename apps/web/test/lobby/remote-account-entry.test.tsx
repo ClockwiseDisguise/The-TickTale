@@ -23,6 +23,11 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });
 
 it('uses captcha login, closed registration and room keys in the original account layout', async () => {
+ const storage = new Map<string, string>();
+ vi.stubGlobal('localStorage', {
+   getItem: (key: string) => storage.get(key) ?? null,
+   setItem: (key: string, value: string) => { storage.set(key, value); },
+ });
  let authenticated=false;
  const fetcher=vi.fn(async(path:string,init?:RequestInit)=>{
   if(path==='/api/config') return new Response(JSON.stringify({registrationMode:'disabled'}));
