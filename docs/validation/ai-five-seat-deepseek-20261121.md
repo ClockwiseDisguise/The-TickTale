@@ -63,6 +63,6 @@ $wiki = Join-Path $env:TEMP 'ticktale-wiki-guides'
 
 旧版必须显式提供上述固定提交的检出和含 `manifest.json`、角色原始 JSON 响应的冻结 Wiki 目录。新版直接加载当前检出的普通房间。结果默认写入忽略目录 `artifacts/five-seat-comparison/`。逐次 POST 及其结果分别追加为一行，最终 JSON 包含判定与台账。旧版和新版有各自的输出文件。
 
-需要付费实测时，为对应命令另加 `--live --env-file $qualityFile`，其中 `$qualityFile` 为本机模型配置文件路径。工具只提取 `TICKTALE_QUALITY_BASE_URL`、`TICKTALE_QUALITY_MODEL` 和 `TICKTALE_QUALITY_API_KEY` 三项，只有正式模式读取它们。每个输出目录下每版正式局只能启动一次，需先完成同一版本的离线演练。可通过 `--output` 指定其他结果目录。工具现可在供应商返回相关字段时保留缓存 token 拆分。
+需要付费实测时，为对应命令另加 `--live --env-file $qualityFile`，其中 `$qualityFile` 为本机模型配置文件路径。工具只提取 `TICKTALE_QUALITY_BASE_URL`、`TICKTALE_QUALITY_MODEL` 和 `TICKTALE_QUALITY_API_KEY` 三项，只有正式模式读取它们。正式局的输出文件使用独占创建，每次复跑都保留上一局的原始结果。可通过 `--output` 指定其他结果目录。工具现可在供应商返回相关字段时保留缓存 token 拆分。
 
 [逐笔数据、分动作合计、源码指纹和逻辑时间线](ai-five-seat-deepseek-20261121.json)

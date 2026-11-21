@@ -72,8 +72,6 @@ if (!dry) {
     throw Error('Quality configuration mismatch.');
   key = env.TICKTALE_QUALITY_API_KEY;
   endpoint = url.href;
-  if (!existsSync(path.join(location, variant + '-dry.json')) || JSON.parse(readFileSync(path.join(location, variant + '-dry.json'), 'utf8')).status !== 'finished')
-    throw Error('Dry run required.');
 }
 writeFileSync(stem + '.jsonl', '', dry ? undefined : { flag: 'wx' });
 const harnessHash = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex');

@@ -12,7 +12,7 @@ HTTP / WS 联机链路、人类与 AI 说书人接入的分阶段开发说明见
 
 服务器的玩家源码在 `apps/server/src/ai-player/runtime/`。普通房间按正式成员绑定模型、认知和取消信号，独立主持沿用房间的说书人接口。玩家控制器提交夜间、提名与投票命令，投递模块处理公私聊机会、打字暂停和逐条送达，记忆模块按正式收件人登记披露。运行清单及节奏、策略、口吻 JSON 位于同级 `presets/`。每个口吻可附零至两句例句。
 
-`packages/llm/src/player/` 包含提示词、可见信息投影和输出契约。角色资料从 `packages/characters/src/knowledge/` 发布，网页按需加载全版，玩家与主持读取短卡。原有单人入口在迁移期间复用普通房间的运行时。发布和旧接口退出条件见 [AI 系统重构执行手册](AISystemRefactorRunbook.md)。
+`packages/llm/src/player/` 包含提示词、可见信息投影和输出契约。角色资料从 `packages/characters/src/knowledge/` 发布，网页按需加载全版，玩家与主持读取短卡。单人和多人共用普通房间入口、局级时钟和账本，拟想对决保留自己的模拟器。实现和退役清单见 [AI 系统重构执行手册](AISystemRefactorRunbook.md)。
 
 ## 1. 设计原则
 

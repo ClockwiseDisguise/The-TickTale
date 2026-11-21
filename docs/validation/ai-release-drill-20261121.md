@@ -2,7 +2,7 @@
 
 2026-11-21。本地使用合成账号、内存房间、临时 PGlite 数据库和脚本模型。演练包含真实的网页构建、文件哈希、HTTP 与 WebSocket 拦截、原生数票和关库恢复。GitHub 发布任务、远端主机和实际模型没有参与本次运行。
 
-## 实测
+## 迁移中间版本的历史演练
 
 | 检查 | 结果 |
 | --- | --- |
@@ -32,20 +32,18 @@
 ```sh
 node --test scripts/ai-release.test.mjs
 node apps/server/node_modules/vitest/vitest.mjs run apps/server/test/release-drain.test.ts apps/server/test/player-presets.test.ts apps/server/test/room-ai-runtime.test.ts apps/server/test/room-ai-delivery.test.ts apps/server/test/room-ai-matrix.test.ts apps/server/test/room-ai-prompt-wiring.test.ts apps/server/test/saint-counterclaim.test.ts
-pnpm --filter @ticktale/web exec vitest run test/solo-game/entry.test.tsx test/solo-game/page.test.tsx
+pnpm --filter @ticktale/web exec vitest run test/lobby/game-entry.test.tsx test/lobby/remote-account-entry.test.tsx test/single-player/mode-entry.test.tsx
 ```
 
-## 已配置的运维步骤
+## 当前版本的开发环境验收
 
-1. 在手动 [deploy 工作流](../../.github/workflows/deploy.yml) 选择目标提交和 `shared_room_entry`。初始默认关闭。开启为新访客提供普通房间入口；旧书签仍能恢复现存旧局。恢复原大厅选择时，用同一流程重新构建并选择关闭。两个开关状态均保留手动模拟器。
-2. 流水线从实际 HTML 读取入口选择，比较前端、服务端、知识和预设指纹，并保存服务器与网页两份 `release.json`。生产机启动前复算磁盘内容，并逐字核对公开站点提供的网页入口和印章。启动后用 `GET /api/health?release=1` 的 `release.build` 核对正在运行的构件。常规 `GET /api/health` 保持原响应。
-3. `prepare` 在运行中的版本放置 `.data/.release-drain`。从此普通房间、旧门面与模拟器均暂停开始新局。在玩局继续完成；旧门面接受由同一玩家恢复既有准备局及读取/操作。只有健康响应明确显示 `draining=true` 与 `drained=true`，流水线才会备份并停止服务。60 轮检查，每轮间隔 2 秒；未排空退出，先前人工放置的停收标记继续保留。较长维护窗口可提前放置该标记并监测三类活动数。
-4. 初次迁移旧部署若无法提供运行版本与排空证明，流程会在停止服务前退出。需要运维先安排并公告维护、确认旧会话结束、停止旧服务，再显式选择 `stopped_legacy_maintenance`。服务须处于 `inactive`。故障状态或正在运行的旧版本均无法通过该选项绕过检查。
-5. 停库完成后快照代码、静态资源与数据库。重启候选期间 `.data/.release-verify` 只允许健康读取，业务 HTTP 和新的实时连接返回 503。流水线核对健康、磁盘印章、网页和入口选择，先记为提交成功，再清除本次隔离标记。提交前故障时覆盖本次配对快照，检查数据库目录、构件和健康后恢复入场；首次迁移前本已停机的旧服务维持停机。提交后重试清理标记，正常开展业务后切回旧版本须重新排空用当前数据发布。
-6. 这套停库快照针对既有单实例宿主的 `.data/ticktale`。房间、未结束的模拟进度和旧门面保存在进程内。`legacyHandles` 包括准备或结束后仍可访问的旧门面，`active.legacy` 只统计进行中的局。维护期间应告知准备局用户在重启后重建准备状态。外置数据库或多实例上线前须有对应的写隔离、实例级汇总和恢复演练。
+提交 `a52c445` 的离线演练使用 Ubuntu、真实文件权限、互斥锁、rsync、tar 与构件哈希，服务管理和公开站点响应使用本地替身。验证健康旧实例直接替换、可监测实例排空、活动局超时、快照不被覆盖、单侧印记拒绝、候选失败恢复，以及最初停机且未建库的情况。网页入口 13/13，归档服务端七个文件 128/128。可在 Linux 仓库根运行 `bash scripts/ai-release-remote.test.sh` 复现。[脚本](../../scripts/ai-release-remote.test.sh)
 
-## 旧入口退役证据
+## 当前发布流程
 
-`/api/health?release=1` 返回进程开始时间、三类活动数、旧门面数、认证后的旧请求读/创建/操作计数和最后一次旧请求时间。部署排空快照及带印章进程的正常关闭记录也包含汇总。其字段不包含账号、房间、消息、凭据或请求正文。
+1. 手动选择提交并启动唯一的 [deploy 工作流](../../.github/workflows/deploy.yml)。网页只有普通房间入口。流水线计算服务器、网页、资料与预设指纹，写入两份版本印记。
+2. 已带印记的实例先验证正在运行的前后端配对，再停止接收新局，等待普通房间和模拟器结束。准备页和游戏状态保存在进程内。无印记实例若能报告活动对局，同样需要排空；仅能报告基本健康状态的旧开发实例可以直接快照替换。原服务须健康或已停机。
+3. 进行中的事务独占发布权。代码和网页独立复制到 `/home/admin/backup/ticktale-previous-release/{server,web}`，已停写的本地数据库单独备份为 `data-deploy-<id>.tgz`。新进程在验证期间只开放健康读取。工作流核对公开网页与印记、健康返回的运行版本、磁盘哈希，再恢复入场。
+4. 候选启动或配对检查失败时，恢复本次快照。先前运行中的服务恢复启动，原本停机的服务维持停机。可用 `bash /home/admin/.ticktale-deploy-<id>.sh rollback <id>` 重试恢复对应事务。外置数据库、多实例和实际远程部署需在其运行环境验证。根目录历史 ZIP 同步脚本不执行这套排空、配对与恢复检查；已带印记的主机应使用工作流发布。
 
-运维应按进程启动时间和构建印章保留支持期的汇总。比较同一进程的计数增量；跨正常重启用前一进程结束记录及下一进程的初始记录衔接。崩溃、采样空窗及首次接入前的使用情况须列为未知。完成公告的支持期后，只有所有实例的旧局归零、旧入口没有新增使用，同时普通入口和模拟器复核通过，才进入删除旧路由与协议的批次。当前缺少线上支持期记录、真实发布/回切回执及真人评价。
+本项目在开发期直接删除固定席位入口、旧协议和专用统计。当前版的文件及入口核查见[集成验收](ai-refactor-integration-20261121.md)。
