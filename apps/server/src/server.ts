@@ -31,8 +31,16 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   let singlePlayer: ReturnType<typeof createSinglePlayerService> | undefined;
   let soloGame: ReturnType<typeof createSoloGameService> | undefined;
   try {
-    const appOptions = { ...options, logger };
-    runtime = createApplication(container, config.cookieName, appOptions);
+    const { aiSeats, ...sharedOptions } = options;
+    const appOptions = { ...sharedOptions, logger };
+    // AI 座位只在主运行时启用；solo/single-player 的隔离运行时沿用 appOptions，不能继承它。
+    runtime = createApplication(container, config.cookieName, {
+      ...appOptions,
+      aiSeats: aiSeats ?? {
+        createPlayer: ownerId => createLlmPlayer({ loadCredentials: () => container.aiSettings.credentials(ownerId), now: options.now }),
+        onFailure: message => logger.warn(message),
+      },
+    });
     singlePlayer = createSinglePlayerService({
       now: options.now ?? Date.now,
       createRuntime: (now, progression) => createApplication(container, config.cookieName, {

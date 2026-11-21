@@ -13,7 +13,7 @@ MVP（阶段 1）只做共享房间 AI 补位，**暂不改入口、不删单人
 | 决策 | 默认假设 |
 | --- | --- |
 | 哪种房间可补 AI | 两种都允许：AI 主持房由房主补，真人主持房由说书人补（复用 `requirePreparationController`） |
-| 是否计入战绩 | 不计。任何一局含 AI 座位就整局不落库（含真人参与者），与 solo 一致 |
+| 是否计入战绩 | 不计入**仅 1 名真人玩家**参与的对局（典型的真人补 AI 房）；2 名及以上真人的对局即使有 AI 座位也正常记录 |
 | 谁的模型付费 | 开局时的房主（`startGame` 瞬间的 `hostId`）。开局前转让房主则跟着新房主；开局后转让不改变本局付费者 |
 | 真人加入后是否自动顶替 AI | 不自动。v1 由房主/说书人手动"移除 AI"或"清除全部 AI"后再入座 |
 
@@ -128,8 +128,8 @@ createRoomAiSeats({ application, createPlayer, now?, random?, onFailure? }): {
 **战绩口径**：
 
 - [game-outcome.ts:4](../packages/room/src/game-outcome.ts#L4) `FinishedGamePlayer` 增加 `ai?: true`；[room-manager.ts:507](../packages/room/src/room-manager.ts#L507) 从 `member.ai` 映射。
-- [create-application.ts:73](../apps/server/src/application/create-application.ts#L73) 的 `onGameFinished` 开头：`if (result.players.some(p => p.ai)) { logger.info(...); return; }`。
-- 结果：整局不写 `game_records`，所有参与者（含真人）都没有这条历史。这是 MVP 的显式取舍——现有表没有"ranked"列，只跳过统计但仍写历史需要改 schema + 历史接口，不做。
+- [create-application.ts:73](../apps/server/src/application/create-application.ts#L73) 的 `onGameFinished` 开头：按 `!player.ai` 统计真人玩家，少于 2 名时跳过落库并记日志。
+- 结果：仅 1 名真人的对局不写 `game_records`（AI 参与者与这名真人都不留历史）；2 名及以上真人的对局正常记录，AI 座位只占座、不进入账号统计。这是 MVP 的显式取舍——现有表没有"ranked"列，只跳过统计但仍写历史需要改 schema + 历史接口，不做。
 
 ### 4. 打字信号（chat.typing）
 
