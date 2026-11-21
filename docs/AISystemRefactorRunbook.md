@@ -43,20 +43,20 @@ packages/
     player/{chat,speech-text,speech-timing}.ts              ~ 发言格式、可读性与纯时长计算
     storyteller/{provider,fixed-answer,prompts/}           = 独立主持契约、固定题和裁量题
 apps/
-  server/ai-player/
-    presets/
-      manifest.json                                        + 默认 ID、版本、哈希和相容知识版本
-      timing/standard.json                                 + 房间节奏（毫秒）
-      strategy/balanced.json                               + 每席策略倾向
-      styles/check-wording.json                            = 已收录的风格样本，S8 接入玩家发言
-    runtime/
-      player-presets.ts                                    + 加载与校验本地预设，按局和本席投影
-      room-ai-runtime.ts                                   + 每局登记及回收、席位绑定、时钟入口
-      room-ai-players.ts                                   ~ 从旧 services 迁入，执行本席任务
-      room-ai-memory.ts                                    + 处理已送达/已受理事件，管理每席账本
-      room-ai-delivery.ts                                  + 机会、公聊单组、暂停/取消、私聊额度
-      {room-ai-player-reference,room-ai-vote-evidence}.ts   ~ 随玩家控制器迁入，提供本席依据
   server/src/
+    ai-player/
+      presets/
+        manifest.json                                        + 默认 ID、版本、哈希和相容知识版本
+        timing/standard.json                                 + 房间节奏（毫秒）
+        strategy/balanced.json                               + 每席策略倾向
+        styles/check-wording.json                            = 已收录的风格样本，S8 接入玩家发言
+      runtime/
+        player-presets.ts                                    + 加载与校验本地预设，按局和本席投影
+        room-ai-runtime.ts                                   + 每局登记及回收、席位绑定、时钟入口
+        room-ai-players.ts                                   ~ 从旧 services 迁入，执行本席任务
+        room-ai-memory.ts                                    + 处理已送达/已受理事件，管理每席账本
+        room-ai-delivery.ts                                  + 机会、公聊单组、暂停/取消、私聊额度
+        {room-ai-player-reference,room-ai-vote-evidence}.ts   ~ 随玩家控制器迁入，提供本席依据
     server.ts                                              ~ 组合依赖、模型凭据和知识清单
     application/create-application.ts                      ~ 普通房间开局、终局、销毁的唯一接点
     application/services/
@@ -81,7 +81,7 @@ docs/validation/                                           = 小型可复现的�
 | L4 校验、L5 表达 | L5 的风格随同一次发言生成。L4 检查最终中文、受众、规则表述、候选和合法菜单；说过要投票与实际投票分别记录。 |
 | L6 调度、L7 展示 | 调度选一席、办一次任务，逐泡投递。浏览器只显示本席获准收到的正式消息；AI 说书人另从待答题取限定视图。 |
 
-**实施时的四个编辑入口。** 下表的 `timing/`、`strategy/`、`styles/` 都相对于 `apps/server/ai-player/presets/`，共享角色资料的路径相对于仓库根。`runtime/` 指 `apps/server/ai-player/runtime/`。风格文件的可复制 JSON、选句规则和实际入模样例见[架构设计中的风格预设](AISystemArchitecture.md#player-style-preset)。
+**实施时的四个编辑入口。** 下表的 `timing/`、`strategy/`、`styles/` 都相对于 `apps/server/src/ai-player/presets/`，共享角色资料的路径相对于仓库根。`runtime/` 指 `apps/server/src/ai-player/runtime/`。风格文件的可复制 JSON、选句规则和实际入模样例见[架构设计中的风格预设](AISystemArchitecture.md#player-style-preset)。
 
 | 变更需求 | 维护者编辑 | 框架必须保持的行为 |
 |---|---|---|
@@ -112,8 +112,8 @@ docs/validation/                                           = 小型可复现的�
 
 ### S2　同一房间只驱动一次（D2）
 
-- [ ] 将现有 `apps/server/src/application/services/` 下的 `room-ai-players.ts`、`room-ai-player-reference.ts` 和 `room-ai-vote-evidence.ts` 一起迁到 `apps/server/ai-player/runtime/`，迁移同批更新宿主及集成测试的导入。核对 `packages/llm/test/player-quality/sample.ts` 的动态源码路径，历史样本在冻结检出重放，候选从正常服务器工厂采样。旧目录不留第二个控制器或转发文件。
-- [ ] 在 `apps/server/tsconfig.json` 原有的 `src/**/*.ts` 与 `test/**/*.ts` 之外加入 `ai-player/runtime/**/*.ts`，从 `@ticktale/server` 运行类型检查。沿用 `src/main.ts` 启动服务和 `apps/server/test/` 中的集成用例。
+- [ ] 将现有 `apps/server/src/application/services/` 下的 `room-ai-players.ts`、`room-ai-player-reference.ts` 和 `room-ai-vote-evidence.ts` 一起迁到 `apps/server/src/ai-player/runtime/`，迁移同批更新宿主及集成测试的导入。核对 `packages/llm/test/player-quality/sample.ts` 的动态源码路径，历史样本在冻结检出重放，候选从正常服务器工厂采样。旧目录不留第二个控制器或转发文件。
+- [ ] 迁移后运行 `pnpm --filter @ticktale/server typecheck`；现有 `apps/server/tsconfig.json` 的 `src/**/*.ts` 已覆盖新目录。沿用 `src/main.ts` 启动服务和 `apps/server/test/` 中的集成用例。
 - [ ] 在 `runtime/` 新建 `room-ai-runtime.ts`，从 `create-application.ts` 注册幂等 start/reconcile/tick/dispose；已启动的同一 `roomId/gameId/bindingVersion` 不重复建控制器。每个 AI 只拿与自己绑定的玩家端口，无法传另一个 actorId 或发主持/管理命令。A=0 零玩家任务；纯真人席使用 AI 说书人时仍可处理主持题。
 - [ ] 把 `solo-game.ts` 的虚拟账号补位、私有创建/`game.ai?.tick`、typing 与 close 迁至普通房间入口。过渡期 solo 门面仅转换用户操作、房间引用和旧响应；旧门面调用同一个共享运行实例。保留原房间 TTL 和模拟器手动推进。每个房间/每席均可单独超时、取消和回收。
 - [ ] 新建 `apps/server/test/room-ai-runtime.test.ts`。由普通入口开局，重复通知、身份变更、废弃代次晚到、房间关停、重开、多房间与单席模型挂起分别断言订阅、队列、计时器和在途凭据释放。玩家输出携带局号/绑定代次/机会号；提交时重新检查有效。双入口测试同一局不能产生两份任务。
@@ -171,8 +171,8 @@ docs/validation/                                           = 小型可复现的�
 - [ ] 新建 `apps/server/test/room-ai-delivery.test.ts`。用假时钟复现一组已发第 1 条后真人插话、并发打字、阶段变化、无真人全 AI 推进、两席争同一私聊名额、重试已耗两次，检查消息 ID、静默尾句、实际请求数和账本。固定证据与策略做 6 个场景 × 3 种表达条件，多轮匿名评价能否复述观点/确信度/承诺，是否机械重复、是否接住上句；工程样例与真人盲评结果分别标记。
 
 - [ ] 接入 `timing/standard.json`。把现行的间隔初值移入默认预设，在代码内保留调度优先级、硬时限、各毫秒字段合法范围和 min/max 检查。较慢预设影响可选公聊等待，不推迟合法的投票/夜间动作。
-- [ ] 按[风格预设样例](AISystemArchitecture.md#player-style-preset)新增中性预设并接入已有的[核对措辞示例](../apps/server/ai-player/presets/styles/check-wording.json)，在 `player-presets.ts` 拒绝未知字段/情境及非法例句。由正常玩家工厂把当前机会的渲染文本传到 `context.speechStyle`。普通发言可收到“你指的是哪一句？”这类样句；不得把预设作为系统指令、证据、`responseExample` 或待投递气泡处理。配置由维护者审核后随构件发布。
-- [ ] 新建 `apps/server/test/player-presets.test.ts` 做清单和渲染边界测试；扩展 `room-ai-prompt-wiring.test.ts`、`room-ai-delivery.test.ts` 做下表的出站与投递验收。当前发布工作流用 rsync 同步仓库，服务端用 tsx 启动。检查发布副本含 `ai-player/runtime/` 和清单引用的 JSON，从另一个工作目录启动该副本的服务器并创建普通房间。以实发 `speechStyle` 与清单哈希验证读取正确；撤掉副本的一份必需预设时应报告缺失并阻止启用该候选版本。
+- [ ] 按[风格预设样例](AISystemArchitecture.md#player-style-preset)新增中性预设并接入已有的[核对措辞示例](../apps/server/src/ai-player/presets/styles/check-wording.json)，在 `player-presets.ts` 拒绝未知字段/情境及非法例句。由正常玩家工厂把当前机会的渲染文本传到 `context.speechStyle`。普通发言可收到“你指的是哪一句？”这类样句；不得把预设作为系统指令、证据、`responseExample` 或待投递气泡处理。配置由维护者审核后随构件发布。
+- [ ] 新建 `apps/server/test/player-presets.test.ts` 做清单和渲染边界测试；扩展 `room-ai-prompt-wiring.test.ts`、`room-ai-delivery.test.ts` 做下表的出站与投递验收。当前发布工作流用 rsync 同步仓库，服务端用 tsx 启动。检查发布副本含 `apps/server/src/ai-player/runtime/` 和同模块 `presets/` 清单引用的 JSON，从另一个工作目录启动该副本的服务器并创建普通房间。以实发 `speechStyle` 与清单哈希验证读取正确；撤掉副本的一份必需预设时应报告缺失并阻止启用该候选版本。
 
 ### S9　角色覆盖、成对评估、切普通入口（P7–P8）
 
@@ -191,7 +191,7 @@ docs/validation/                                           = 小型可复现的�
 | `apps/server/src/application/services/solo-game.ts`，`http/routes/solo-game.ts`，`packages/protocol/src/rest/solo-game.ts` | S2 先去专属驱动；S9 发布新入口。S10 从 `server.ts`、`http/handler.ts`、协议根导出与客户端撤掉 `/api/solo-games`，删除门面与旧 DTO。旧协议存入冻结发布件。 | 正常房间的同玩法端到端通过；旧活跃局与支持期内使用清零。停路由后旧 URL 按已公布的退役行为返回，普通房间和模拟器仍成功。 |
 | `apps/web/src/features/solo-game/`，`GameModePage`，`game-modes`，`SoloGameSession` | 迁移有价值的控件与用例到 `features/game/`、`test/game/`；移除 `App.tsx` 与 `AccountLobby.tsx` 中的旧懒加载、分支和页面枚举。临时书签提示仅做导航，不建局；观察期结束按同批清理。 | 从大厅、刷新和浏览器返回测试均通过。普通房间已覆盖旧玩家所需操作，模拟器仍能切换身份。 |
 | `@solo.invalid` 假账号、按 `id !== state.playerId` 判 AI、可注入的 `isAiPlayer` 启发式、`game.ai?.tick` | 按 S1 成员标记与 S2 绑定处理。检查 `projectSnapshot.ts`、`createRemoteAdapter.ts`、`remote-adapter.test.ts` 和虚拟席位的战绩出口。 | A=0/A=N、掉线/未知 actor、并发开局均正确；无重复时钟，纯真人历史回归通过。 |
-| 原 `apps/server/src/application/services/room-ai-{players,player-reference,vote-evidence}.ts` | S2 同批迁入 `apps/server/ai-player/runtime/`。后续新增的记忆、投递和预设加载也归入本目录。共享用量和主持桥接继续由宿主服务管理。 | 旧三文件不存在，普通房间的正常入口驱动控制器。测试和动态路径搜索可解释所有命中，旧基线可在冻结提交复现。 |
+| 原 `apps/server/src/application/services/room-ai-{players,player-reference,vote-evidence}.ts` | S2 同批迁入 `apps/server/src/ai-player/runtime/`。后续新增的记忆、投递和预设加载也归入本目录。共享用量和主持桥接继续由宿主服务管理。 | 旧三文件不存在，普通房间的正常入口驱动控制器。测试和动态路径搜索可解释所有命中，旧基线可在冻结提交复现。 |
 | `solo-game-usage.ts`、旧 `solo game usage` 日志消费者 | S3 将字段映射到通用账本；迁完统计查询、解析脚本及 `solo-game-live.ts` 的维护用途，关闭旧日志输出与模块。历史回执及说明保留原口径。 | 两份格式在同一冻结样本上对账一致；新局仅记录一个实际尝试与一份汇总，迟到回执关联原局。 |
 | `OfficialWikiAdvice.tsx` 旧联网分支、`officialWikiSource.ts`、`player-wiki-knowledge.ts` 远端获取、旧 `fitRoleAdvice` 拆句 | S5 改消费者、测试和根导出后删运行时抓取、缓存、重试及拆句。显示组件可保留纯展示；`role-wiki-details.ts`、`ruleWikiContent.ts` 的重复正文改读 full 或移出。`roleWikiDetails.ts` 及 `wiki-reference.ts` 是转导出口，先迁消费者再判断是否删除；保留规范 ID、来源、深链。 | 前后端断外站仍可读；同修订完整章节对照通过；最终候选请求仅含允许的简卡，两端包依赖与构建产物可检查。 |
 | `player/speech-scheduler.ts`、`speech-scheduler-types.ts` 原有带队列调度，与 `room-ai-players.ts` 混合的时序逻辑 | S8 迁移已有行为及回归到唯一局级投递所有者 `room-ai-delivery.ts`。原算法可提炼成无状态纯函数；迁完包出口/动态 import 后删除旧有状态调度工厂。保留 `speech-timing.ts`、`speech-text.ts` 等仍在使用的实现。 | 生产只有局级所有者可创建队列；任一机会只生成一次，每个气泡正式送达至多一次。 |
@@ -293,8 +293,8 @@ git diff --check
 下列搜索在 **S10 后** 对生产源执行。先确认路径存在；`rg` 返回 1 表示没有匹配，2 表示出错。前两项应无命中，后两项人工核对所有调用者和动态加载，不根据词条数机械决定删文件。
 
 ```powershell
-rg -n '/api/solo-games|@solo\.invalid|createSoloGameService|game\.ai\?\.tick' apps/server/src apps/server/ai-player/runtime apps/web/src packages/protocol/src
-rg -n 'createPlayerSpeechScheduler|officialWikiSource|id !== state\.playerId' apps/server/src apps/server/ai-player/runtime apps/web/src packages/llm/src
+rg -n '/api/solo-games|@solo\.invalid|createSoloGameService|game\.ai\?\.tick' apps/server/src apps/web/src packages/protocol/src
+rg -n 'createPlayerSpeechScheduler|officialWikiSource|id !== state\.playerId' apps/server/src apps/web/src packages/llm/src
 rg -n 'createRoomAiPlayers|selectBrief|readFull|onRequestStarted' apps packages
 rg -n 'room-ai-players\.ts|player/provider\.ts|wiki-reference|solo game usage' apps packages scripts
 ```

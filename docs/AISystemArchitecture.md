@@ -104,7 +104,7 @@ flowchart TB
 **目标目录。** 编辑节奏、策略与风格时只需替换相应的 JSON 数据并发布。新增一种策略能力、授权事件或真实动作仍需修改代码与测试。
 
 ```text
-apps/server/ai-player/
+apps/server/src/ai-player/
   presets/                             维护者编辑的本地预设
     manifest.json                      版本、默认 ID、文件哈希、相容的知识版本
     timing/standard.json               房间节奏（毫秒）
@@ -124,7 +124,7 @@ packages/llm/src/player/prompts.ts
                                 组装任务、表达材料及契约
 ```
 
-`apps/server/ai-player/` 属于现有 `@ticktale/server`。普通房间在开局、关闭时调用其运行服务，玩家与主持共用的每局用量由宿主归集。Wiki 页面和 AI 都使用 `packages/characters` 的同版角色资料，最终提示与输出契约由 `packages/llm` 组装。目录中已收录[风格预设示例](../apps/server/ai-player/presets/styles/check-wording.json)，其余拟建模块随手册各阶段落地。
+`apps/server/src/ai-player/` 属于现有 `@ticktale/server`。普通房间在开局、关闭时调用其运行服务，玩家与主持共用的每局用量由宿主归集。Wiki 页面和 AI 都使用 `packages/characters` 的同版角色资料，最终提示与输出契约由 `packages/llm` 组装。目录中已收录[风格预设示例](../apps/server/src/ai-player/presets/styles/check-wording.json)，其余拟建模块随手册各阶段落地。
 
 开局锁定预设清单、知识与提示契约版本。房间选择节奏；每席的策略与风格可以分别指定，缺省时依稳定成员 ID 和各自独立的种子分配。换风格不会重抽策略或阵营。候选预设校验失败时保留上一份有效发布；无风格配置或本次没空间时直接用中性表达。新的预设只对新局生效，回滚同样按整套清单执行。操作步骤见[手册中的配置验收](AISystemRefactorRunbook.md#preset-acceptance)。
 
@@ -277,7 +277,7 @@ AI–AI 只有在存在明确目的时主动私聊，如提前留证、核对承
 
 #### 写一份带一两句例子的风格预设
 
-以下是[风格文件 check-wording.json](../apps/server/ai-player/presets/styles/check-wording.json)的完整示例。维护者直接写中文，`default` 描述基础口吻，`when` 给特定情境补一句提示，`examples` 可省略、留空、写一句或写两句。每个例子都是一条可以单独读懂的玩家发言。
+以下是[风格文件 check-wording.json](../apps/server/src/ai-player/presets/styles/check-wording.json)的完整示例。维护者直接写中文，`default` 描述基础口吻，`when` 给特定情境补一句提示，`examples` 可省略、留空、写一句或写两句。每个例子都是一条可以单独读懂的玩家发言。
 
 ```json
 {
