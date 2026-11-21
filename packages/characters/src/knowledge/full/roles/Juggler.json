@@ -72,5 +72,19 @@
       "id": "Juggler.ability.ad8800b0",
       "sha256": "2184cd4db38346ec23a999aa622a13bad1a2b7a9e383d50fafcd1fc58e6396e0"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Juggler.overview.7e700876",
+      "sha256": "ad270c702f6cc1705584a3bdda46f32afbb9aa1b899ef9f7cacc976ab189d3bf"
+    },
+    {
+      "id": "Juggler.overview.26a798aa",
+      "sha256": "5167dea053c669148e5710e2a8749dc75635124257aa0b2c701b6e4e4ddf2a08"
+    },
+    {
+      "id": "Juggler.overview.1c3ff486",
+      "sha256": "1b223bebe567f85e1c792db81c7fdda9efd66efa9e19761a3307bc3f497eb8ed"
+    }
   ]
 }

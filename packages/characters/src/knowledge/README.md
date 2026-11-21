@@ -12,7 +12,7 @@
 
 `brief/packets.json` 收录原创机制说明以及标明可选的策略。一次选择给出一个用途的完整段落，预算少一个字符也不拆分。角色能力中涉及的时机、选择方、目标数和结果按角色核对，适用的醉毒、登记与关键例外一起保留。特殊互动的更完整说明由原角色页提供。各条的 `paragraphRefs` 对应本地正文段落或固定修订的原文段落。跨角色引用保留其角色前缀。
 
-`source-checked` 记录本次由 Codex 对照来源的编辑核查。独立人工逐条签核仍待进行，清单另列其状态。更改措辞、引用、修订或条件后，维护者需要重新核对并更新对应的审核指纹。检查器独立校验关键角色条件、策略语气、出处和内容哈希。
+`source-checked` 记录本次由 Codex 对照来源的编辑核查。版本 wiki-2026-11-21.2 另经独立的 AI 复核，72 份官网固定修订均可读取。216 条卡的用途、修订链接、逐条断言指纹、来源段落和修正原因见 [复核记录](../../../../docs/validation/ai-semantic-cards-20261121.json)。角色简介的补充段落在角色文件的 overviewReferences 中仅保存标识和指纹。独立人工签核仍待进行。更改措辞、引用、修订或条件后，维护者需要重新核对并更新对应的审核指纹。检查器独立校验关键角色条件、策略语气、出处和内容哈希。
 
 在仓库根目录执行 `pnpm --filter @ticktale/characters wiki:verify` 重建并比对本地清单。执行 `pnpm --filter @ticktale/characters wiki:import SNAPSHOT_DIR` 可只读核验 72 个固定修订。每个输入文件以规范角色 ID 命名，如 `Investigator.json`，内容为来源站 `action=parse` 返回的 `parse.title`、`parse.revid` 和 `parse.text`。
 

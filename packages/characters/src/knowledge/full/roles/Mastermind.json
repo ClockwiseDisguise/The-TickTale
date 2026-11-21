@@ -65,5 +65,11 @@
       "id": "Mastermind.ability.8ce37c56",
       "sha256": "fb17361563884569013fbb217aa5f5d875f6c2d7ec93c045cd9c36a501ea9948"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Mastermind.overview.cec8c443",
+      "sha256": "9a5f74ae4a4faddd67059143e0c63b70f61b04ee118580f54a1a563ee4afa843"
+    }
   ]
 }

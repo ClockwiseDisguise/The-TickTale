@@ -126,5 +126,15 @@
       "id": "Philosopher.ability.f99f2b23",
       "sha256": "7f47de54a7b84f38552a4be0f854fd53c7ac11c53c419c71265e8b6475e380ef"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Philosopher.overview.f173f5ac",
+      "sha256": "1b999e4dd4127313127b357dbfaa1f7e4ef1e09adfb23727887a000f8d094ec0"
+    },
+    {
+      "id": "Philosopher.overview.0b358519",
+      "sha256": "7f20a6d49c151fb6cadc53308893d6f1f4c4460e2de51ef02f75eecc9eefe7d0"
+    }
   ]
 }

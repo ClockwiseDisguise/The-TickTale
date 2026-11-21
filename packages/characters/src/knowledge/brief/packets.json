@@ -51,9 +51,10 @@
     "id": "Investigator.play",
     "roleId": "Investigator",
     "purpose": "play",
-    "text": "可以首日公开两名候选，说明自己尚未分辨哪位对应爪牙。",
+    "text": "收到两名候选时，可以在首日公开两人和说书人展示的爪牙角色，提醒大家另一人也可能邪恶。",
     "paragraphRefs": [
-      "Investigator.play.5d055cba"
+      "Investigator.play.5d055cba",
+      "Investigator.play.78ad3e6e"
     ],
     "sourceRevision": 6197,
     "review": "source-checked",
@@ -63,7 +64,7 @@
     "id": "Investigator.bluff",
     "roleId": "Investigator",
     "purpose": "bluff",
-    "text": "可以指向两位善良玩家，并给出一个具体爪牙角色。",
+    "text": "伪装调查员时，可以声称说书人展示了两位实际善良的玩家和一个具体爪牙角色，让大家怀疑这两人。",
     "paragraphRefs": [
       "Investigator.bluff.f8bc8997"
     ],
@@ -75,7 +76,7 @@
     "id": "Investigator.rules",
     "roleId": "Investigator",
     "purpose": "rules",
-    "text": "在调查员的首个夜晚，通常得知两名玩家和一个特定爪牙角色，其中一人登记为该角色；不能从中确定是哪一人。醉酒或中毒时人选或角色可能失实。陌客可能登记为爪牙；唯一爪牙间谍可能登记为非爪牙，此时可能得知没有爪牙。中途成为调查员且已无爪牙时也可能得知没有爪牙。若涡流能力生效，镇民能力获得错误信息。",
+    "text": "在调查员的首个夜晚，从说书人处得知两名玩家和一个特定爪牙角色，其中一人登记为该角色。不能从中确定是哪一人，另一人也可能邪恶。醉酒或中毒时人选或角色可能失实。陌客可能登记为爪牙。唯一爪牙间谍可能登记为非爪牙，因而得知没有爪牙。中途成为调查员且已无爪牙时也会得知没有爪牙。涡流生效时，镇民能力得到错误信息。",
     "paragraphRefs": [
       "Investigator.ability.9b0a86ac",
       "Investigator.ability.adcd413f",
@@ -86,7 +87,10 @@
       "details.article.906d40f0",
       "Vortox.ability.56b94ea5",
       "Spy.ability.065f944f",
-      "Recluse.ability.f3f84989"
+      "Recluse.ability.f3f84989",
+      "Investigator.overview.960b143b",
+      "Investigator.overview.cf764e0c",
+      "Investigator.play.78ad3e6e"
     ],
     "sourceRevision": 6197,
     "review": "source-checked",
@@ -278,7 +282,7 @@
     "purpose": "bluff",
     "text": "可以让一次没有造成死亡的公开尝试为同伴作掩护。",
     "paragraphRefs": [
-      "Slayer.bluff.d47e00f5"
+      "Slayer.bluff.e2fff025"
     ],
     "sourceRevision": 6237,
     "review": "source-checked",
@@ -350,7 +354,7 @@
     "purpose": "bluff",
     "text": "可以借与一位受信任玩家保持一致的投票建立联系。",
     "paragraphRefs": [
-      "Butler.bluff.7e53d477"
+      "Butler.bluff.b5595fc0"
     ],
     "sourceRevision": 6063,
     "review": "source-checked",
@@ -374,7 +378,8 @@
     "purpose": "bluff",
     "text": "可以先扮演一个具体镇民，再说明自己何时开始怀疑真实身份。",
     "paragraphRefs": [
-      "Drunk.bluff.ab2bf308"
+      "Drunk.bluff.ab2bf308",
+      "Drunk.bluff.cf497b3b"
     ],
     "sourceRevision": 6550,
     "review": "source-checked",
@@ -408,7 +413,7 @@
     "id": "Saint.play",
     "roleId": "Saint",
     "purpose": "play",
-    "text": "面临提名时可以解释处决风险，让同桌有机会考虑其他目标。",
+    "text": "若你真是圣徒，面临提名时可以亮明身份，说明自己的能力在死于处决时会让己方落败，争取改处决其他人。",
     "paragraphRefs": [
       "Saint.play.126aa1c2"
     ],
@@ -420,7 +425,7 @@
     "id": "Saint.bluff",
     "roleId": "Saint",
     "purpose": "bluff",
-    "text": "可以提醒众人处决圣徒的风险，但应预期最后一天仍可能被处决。",
+    "text": "伪装圣徒时，可以利用大家担心处决真圣徒的心理求生。自称圣徒不会赋予这项能力，最后一天仍可能被处决。",
     "paragraphRefs": [
       "Saint.bluff.5240d1d1"
     ],
@@ -432,11 +437,13 @@
     "id": "Saint.rules",
     "roleId": "Saint",
     "purpose": "rules",
-    "text": "能力有效时，圣徒死于处决才会使其阵营落败。仅被提名、处决而未死或死于其他原因都不触发。醉酒或中毒会使该能力失效；若照看小怪宝而作为最后一名存活恶魔被处决，善良获胜。",
+    "text": "能力有效时，圣徒死于处决才会使其阵营落败。仅被提名、处决而未死或死于其他原因都不触发。醉酒或中毒会使该能力失效。若照看小怪宝而作为最后一名存活恶魔被处决，善良获胜。",
     "paragraphRefs": [
       "Saint.ability.ad59acab",
       "details.article.0d8f43b4",
-      "Saint.rules.c3d835bc"
+      "Saint.rules.c3d835bc",
+      "Saint.overview.4449cd72",
+      "Saint.overview.4f59df97"
     ],
     "sourceRevision": 4886,
     "review": "source-checked",
@@ -614,7 +621,7 @@
     "id": "Chambermaid.play",
     "roleId": "Chambermaid",
     "purpose": "play",
-    "text": "可以把夜间唤醒数与两人的说法核对，发现谎言后再询问原因。",
+    "text": "可以把得知的人数与两人的夜间说法核对。有出入时分别追问，先考虑醉毒和善良玩家隐瞒身份的可能。",
     "paragraphRefs": [
       "Chambermaid.play.3de61218"
     ],
@@ -686,7 +693,7 @@
     "id": "Gambler.play",
     "roleId": "Gambler",
     "purpose": "play",
-    "text": "可以通过猜测一位可信玩家的具体角色来验证自述。",
+    "text": "可以猜一位可信玩家自称的角色，再结合次日死亡和防护情况核对。赌徒不会直接得知自己猜对与否。",
     "paragraphRefs": [
       "Gambler.play.8c779727"
     ],
@@ -722,7 +729,7 @@
     "id": "Gossip.bluff",
     "roleId": "Gossip",
     "purpose": "bluff",
-    "text": "可以给出较难验证的公开声明，降低被别人用结果反推的机会。",
+    "text": "可以选一个即使被大家接受也提供不了多少线索的声明，降低别人用你的假造谣推进推理的机会。",
     "paragraphRefs": [
       "Gossip.bluff.975d17f7"
     ],
@@ -806,7 +813,7 @@
     "id": "Tealady.play",
     "roleId": "Tealady",
     "purpose": "play",
-    "text": "可以权衡公开身份能保护两邻座的好处与自己暴露的风险。",
+    "text": "两位存活邻座都善良时，可以向他们说明为何可能受保护。公开身份也会让邪恶方知道应先处理茶艺师。",
     "paragraphRefs": [
       "Tealady.play.ecd921a6"
     ],
@@ -818,7 +825,7 @@
     "id": "Tealady.bluff",
     "roleId": "Tealady",
     "purpose": "bluff",
-    "text": "可以借邻座处决能否存活引导讨论，留意其他防死能力。",
+    "text": "伪装茶艺师时，可以建议处决一位你认为善良的存活邻座，借大家想检验保护的心理影响投票。",
     "paragraphRefs": [
       "Tealady.bluff.4186c2c9"
     ],
@@ -914,7 +921,7 @@
     "id": "Moonchild.bluff",
     "roleId": "Moonchild",
     "purpose": "bluff",
-    "text": "可以解释处决自己还会令另一名善良玩家面临风险。",
+    "text": "伪装月之子时，可以声称若自己死于处决，就要公开选人，让大家担心一名善良玩家随后会死。",
     "paragraphRefs": [
       "Moonchild.bluff.4948ad29"
     ],
@@ -1058,7 +1065,7 @@
     "id": "Mastermind.counter",
     "roleId": "Mastermind",
     "purpose": "counter",
-    "text": "可以从其他爪牙留下的夜间死亡或处决存活线索，检验主谋在场的可能。",
+    "text": "可以先核对本局爪牙名额。若只有一个名额，额外夜死或处决未死等其他爪牙线索可用于质疑主谋在场。",
     "paragraphRefs": [
       "Mastermind.counter.3688e11e"
     ],
@@ -1370,7 +1377,7 @@
     "id": "Sage.bluff",
     "roleId": "Sage",
     "purpose": "bluff",
-    "text": "可以准备在死亡时给出的说法，并考虑这个伪装可能吸引袭击。",
+    "text": "伪装贤者时，可以在计划夜里死亡前准备两名假候选，死后声称其中一人是杀死自己的恶魔。",
     "paragraphRefs": [
       "Sage.bluff.7d157666"
     ],
@@ -1514,7 +1521,7 @@
     "id": "Barber.bluff",
     "roleId": "Barber",
     "purpose": "bluff",
-    "text": "可以先保密自己的角色，减少被恶魔选中的理由。",
+    "text": "伪装理发师时，可以先沉默或暂报别的角色，模仿真理发师不愿让恶魔知道身份的做法。",
     "paragraphRefs": [
       "Barber.bluff.a07df1ed"
     ],
@@ -1742,9 +1749,10 @@
     "id": "Vortox.play",
     "roleId": "Vortox",
     "purpose": "play",
-    "text": "可以利用同桌对当日处决与镇民错误信息的顾虑。",
+    "text": "模仿镇民报信息时，可以先听大家是否已经认定涡流在场，再决定怎样报出看似符合局势的信息。",
     "paragraphRefs": [
-      "Vortox.play.c055028b"
+      "Vortox.play.3a1eff6d",
+      "Vortox.play.908c4eef"
     ],
     "sourceRevision": 6198,
     "review": "source-checked",
@@ -1754,9 +1762,10 @@
     "id": "Vortox.counter",
     "roleId": "Vortox",
     "purpose": "counter",
-    "text": "可以在末日继续用公开信息比较候选人，避免因担心假信息而停止推理。",
+    "text": "可以把大家因镇民能力获得的线索放在一起检验。若涡流假设成立，再利用这些信息必错的条件缩小范围。",
     "paragraphRefs": [
-      "Vortox.counter.bf7c0498"
+      "Vortox.counter.0cbb15ed",
+      "Vortox.counter.eef5f85d"
     ],
     "sourceRevision": 6198,
     "review": "source-checked",
@@ -1766,7 +1775,7 @@
     "id": "Washerwoman.rules",
     "roleId": "Washerwoman",
     "purpose": "rules",
-    "text": "首夜得知两名玩家和一个特定镇民角色，其中一人登记为该角色；不告知是哪一位，也没有“场上无镇民”的读数。间谍可登记为镇民。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "text": "担任该角色的首个夜晚得知两名玩家和一个特定镇民角色，其中一人登记为该角色；不告知是哪一位，也没有“场上无镇民”的读数。间谍可登记为镇民。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
     "paragraphRefs": [
       "Washerwoman.ability.ce408e77",
       "Washerwoman.rules.4567f7dc",
@@ -1785,7 +1794,7 @@
     "id": "Librarian.rules",
     "roleId": "Librarian",
     "purpose": "rules",
-    "text": "首夜通常得知两名玩家和一个特定外来者角色，其中一人登记为该角色；也可能只得知没有外来者。唯一的外来者若为陌客，可能登记为非外来者；间谍也可登记为外来者。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "text": "担任该角色的首个夜晚通常得知两名玩家和一个特定外来者角色，其中一人登记为该角色；也可能只得知没有外来者。唯一的外来者若为陌客，可能登记为非外来者；间谍也可登记为外来者。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
     "paragraphRefs": [
       "Librarian.ability.8e1da324",
       "Librarian.ability.d3121d8f",
@@ -1806,7 +1815,7 @@
     "id": "Chef.rules",
     "roleId": "Chef",
     "purpose": "rules",
-    "text": "首夜得知围桌相邻的邪恶玩家共有几对。相邻三名邪恶玩家组成两对；计数不要求两人存活。登记可能改变某对的判定。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "text": "担任该角色的首个夜晚得知围桌相邻的邪恶玩家共有几对。相邻三名邪恶玩家组成两对；计数不要求两人存活。登记可能改变某对的判定。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
     "paragraphRefs": [
       "Chef.ability.011e0283",
       "Chef.rules.9325cc7f",
@@ -1842,7 +1851,7 @@
     "id": "Fortuneteller.rules",
     "roleId": "Fortuneteller",
     "purpose": "rules",
-    "text": "每夜选两名玩家，得知这次选择是否命中恶魔。一名善良干扰项也会被能力视作恶魔，陌客也可能登记为恶魔；肯定答案不指出是哪一人。以为自己是占卜师的酒鬼没有真实的干扰项。若涡流能力有效，仅选中干扰项且未选中恶魔时会得知“是”。醉酒或中毒时读数可能失实。",
+    "text": "每晚选两人，可选自己或死者。通常只得知是否选中恶魔，肯定答案不指明是谁。善良干扰项也被视为恶魔，若其转邪则改标另一名善良玩家。陌客可能登记为恶魔。以为自己是占卜师的酒鬼没有干扰项。醉毒时结果可能失实。若受涡流影响，按是否命中真实恶魔给出错误答案，只命中干扰项仍得“是”。",
     "paragraphRefs": [
       "Fortuneteller.ability.5a694dea",
       "Fortuneteller.ability.acfafcdb",
@@ -1853,7 +1862,8 @@
       "details.article.906d40f0",
       "Vortox.ability.56b94ea5",
       "Spy.ability.065f944f",
-      "Recluse.ability.f3f84989"
+      "Recluse.ability.f3f84989",
+      "Fortuneteller.overview.60ae1a3f"
     ],
     "sourceRevision": 4355,
     "review": "source-checked",
@@ -1918,14 +1928,16 @@
     "id": "Virgin.rules",
     "roleId": "Virgin",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。首次被提名时检查提名者；如果此人登记为镇民，立刻处决提名者。其他类型的首次提名也会用掉这次机会。处决与死亡分别结算；间谍可能登记为镇民。",
+    "text": "首次有人提名贞洁者时，若贞洁者能力有效且提名者登记为镇民，该提名者立刻被处决。即便提名者不是镇民，或贞洁者此时醉酒或中毒，首次机会也已用掉。间谍可能登记为镇民。被处决者若免死，当天的提名仍结束。",
     "paragraphRefs": [
       "Virgin.ability.58cdb5d6",
       "Virgin.ability.1272c002",
       "Virgin.rules.b4f35dd0",
       "details.article.0d8f43b4",
       "Spy.ability.065f944f",
-      "Recluse.ability.f3f84989"
+      "Recluse.ability.f3f84989",
+      "Virgin.overview.ff96686b",
+      "Virgin.overview.f1f1daef"
     ],
     "sourceRevision": 4018,
     "review": "source-checked",
@@ -1935,14 +1947,17 @@
     "id": "Slayer.rules",
     "roleId": "Slayer",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。每局一次，白天公开选择一名玩家。目标登记为恶魔时会因该能力死亡；未造成死亡不等于证明其阵营。陌客可能登记为恶魔，痢蛭的宿主有特殊互动。",
+    "text": "每局一次，白天公开选择一人。能力有效且存活目标登记为恶魔时，目标死亡，陌客也可能如此登记。没有死亡不能证明目标善良。醉毒时尝试仍耗去机会。与痢蛭同场时，选中其宿主会杀死宿主。",
     "paragraphRefs": [
       "Slayer.ability.e325fc25",
       "Slayer.ability.5e6c8bb3",
       "Slayer.rules.10be7eab",
       "details.article.0d8f43b4",
       "Spy.ability.065f944f",
-      "Recluse.ability.f3f84989"
+      "Recluse.ability.f3f84989",
+      "Slayer.overview.f2aba018",
+      "Slayer.overview.c2dfe88a",
+      "Slayer.overview.9537c8b5"
     ],
     "sourceRevision": 6237,
     "review": "source-checked",
@@ -1984,11 +1999,13 @@
     "id": "Butler.rules",
     "roleId": "Butler",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。每晚选择自己以外一人为主人。本站以次日各轮的有效举手为准：主人首次有效举手后本轮才解锁管家的票，之后放下不撤销已解锁资格。",
+    "text": "每晚选择自己以外的一名主人。次日的处决投票中，主人正举手或其票已经计入时，管家可以举手；主人在计票前放下手，管家也要放下。本站按每轮首次有效举手解锁，主人随后放手也保留管家该轮资格。",
     "paragraphRefs": [
       "Butler.ability.3c69d806",
       "Butler.ability.90d75a2a",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Butler.overview.dbfea4e3",
+      "Butler.overview.531864e0"
     ],
     "sourceRevision": 6063,
     "review": "source-checked",
@@ -2028,12 +2045,13 @@
     "id": "Poisoner.rules",
     "roleId": "Poisoner",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。每晚选择一名玩家，使其当夜及次日白天中毒，到下个黄昏结束。目标通常不知道中毒，能力失效，所得信息可能错误。",
+    "text": "每晚选一人，使其当夜和次日白天中毒，通常到下个黄昏结束。投毒者提前死亡会使毒提前解除。目标通常不知道中毒，能力失效，所得信息可能错误。",
     "paragraphRefs": [
       "Poisoner.ability.be0e5017",
       "Poisoner.ability.9c2d42de",
       "Poisoner.rules.811f23f1",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "details.article.8c20b088"
     ],
     "sourceRevision": 5857,
     "review": "source-checked",
@@ -2076,9 +2094,11 @@
     "id": "Baron.rules",
     "roleId": "Baron",
     "purpose": "rules",
-    "text": "开局设置增加两名外来者，通常以两名镇民换入；这是设置效果，开局后的死亡不会撤销已经完成的角色配置。",
+    "text": "开局放入两名额外外来者，替换两名镇民。开局设置完成后，男爵死亡不会改变已经放入的角色。",
     "paragraphRefs": [
-      "Baron.ability.89de3a16"
+      "Baron.ability.89de3a16",
+      "Baron.overview.475b276a",
+      "Baron.overview.5716f834"
     ],
     "sourceRevision": 6143,
     "review": "source-checked",
@@ -2088,11 +2108,12 @@
     "id": "Imp.rules",
     "roleId": "Imp",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。除首夜外每晚选择一人使其死亡。只有小恶魔确实因自己的这次选择自杀，才会让一名爪牙接任；被处决不是这种传递。",
+    "text": "能力有效时，除首夜外每夜选一人使其死亡。只有小恶魔因这次选择杀死自己，才由一名存活爪牙接任。新小恶魔当夜不再行动。死于处决不触发这项传递。",
     "paragraphRefs": [
       "Imp.ability.f0e0487a",
       "Imp.ability.a721f40b",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Imp.overview.d185460c"
     ],
     "sourceRevision": 6230,
     "review": "source-checked",
@@ -2102,7 +2123,7 @@
     "id": "Grandmother.rules",
     "roleId": "Grandmother",
     "purpose": "rules",
-    "text": "首夜得知一名善良玩家及其角色。恶魔杀死这位孙子时，祖母也会死亡；其他来源造成的死亡不触发此项通常效果。醉毒可使首夜展示的玩家或角色失实。若涡流能力生效，镇民能力获得错误信息。",
+    "text": "担任该角色的首个夜晚得知一名善良玩家及其角色。恶魔杀死这位孙子时，祖母也会死亡；其他来源造成的死亡不触发此项通常效果。醉毒可使首夜展示的玩家或角色失实。若涡流能力生效，镇民能力获得错误信息。",
     "paragraphRefs": [
       "Grandmother.ability.d586a578",
       "Grandmother.ability.4bf5e184",
@@ -2119,12 +2140,14 @@
     "id": "Sailor.rules",
     "roleId": "Sailor",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。每晚选择一名存活玩家。水手与目标中一人醉酒至下个黄昏；水手能力有效时不会死亡，若水手自己醉酒则防死失效。",
+    "text": "每晚选一名存活玩家同饮，说书人决定水手和目标哪一人醉酒至下个黄昏。选自己会使自己醉酒。水手能力有效时不会死亡，自己醉酒时失去这项保护。",
     "paragraphRefs": [
       "Sailor.ability.e62797ea",
       "Sailor.ability.daeb1548",
       "Sailor.ability.3b7b9992",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Sailor.overview.76f53c46",
+      "Sailor.overview.e531ca30"
     ],
     "sourceRevision": 6479,
     "review": "source-checked",
@@ -2134,13 +2157,15 @@
     "id": "Chambermaid.rules",
     "roleId": "Chambermaid",
     "purpose": "rules",
-    "text": "每夜选自己以外两名存活玩家，获知其中几人当夜因自身能力醒来。因他人能力或其他原因醒来不计；只得到人数。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "text": "每夜选自己以外两名存活玩家，得知其中几人当夜因自身能力醒来。被其他能力唤醒不计；醉毒者因自身能力醒来仍计入。侍女也会计入稍后才醒的数学家。侍女自己醉毒时读数可能失实，涡流生效时镇民信息错误。",
     "paragraphRefs": [
       "Chambermaid.ability.4c0dc322",
       "Chambermaid.ability.3879827e",
       "Chambermaid.rules.f0c14646",
       "details.article.906d40f0",
-      "Vortox.ability.56b94ea5"
+      "Vortox.ability.56b94ea5",
+      "Chambermaid.overview.6f9f4550",
+      "Chambermaid.overview.22582623"
     ],
     "sourceRevision": 4776,
     "review": "source-checked",
@@ -2165,11 +2190,14 @@
     "id": "Innkeeper.rules",
     "roleId": "Innkeeper",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。除首夜外每夜选两人，他们当晚得到防死保护，其中一人醉酒到下个黄昏。可穿透防死的能力仍按自身条款处理。",
+    "text": "除首夜外每夜选两人。能力有效时，两人当夜获得防死保护，说书人使其中一人醉酒到下个黄昏。若旅店老板选自己且自己醉酒，两人的保护都失效。刺客可以穿透这项保护。",
     "paragraphRefs": [
       "Innkeeper.ability.29fda2c0",
       "Innkeeper.ability.71a61f7f",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Innkeeper.overview.ef6f1956",
+      "Innkeeper.overview.744dfe56",
+      "Assassin.ability.81b34c49"
     ],
     "sourceRevision": 6163,
     "review": "source-checked",
@@ -2179,11 +2207,14 @@
     "id": "Gambler.rules",
     "roleId": "Gambler",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。除首夜外每夜选择一名玩家并猜一个具体角色，猜错会使赌徒死亡。是否能从自己的存活推出猜对，还取决于能力和防死效果。",
+    "text": "除首夜外每夜选一人并猜其具体角色，可以选自己或死者。猜错且能力有效时赌徒死亡。说书人不直接告知对错，存活也可能来自免死。",
     "paragraphRefs": [
       "Gambler.ability.f04d2b8a",
       "Gambler.ability.f561762b",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Gambler.overview.f7843b92",
+      "Gambler.overview.c96b1fb9",
+      "Gambler.overview.c7385c74"
     ],
     "sourceRevision": 6359,
     "review": "source-checked",
@@ -2279,11 +2310,13 @@
     "id": "Fool.rules",
     "roleId": "Fool",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。第一次将要死亡且防护有效时，弄臣免去这一次死亡。即将死亡与已经死亡不同；这不是每晚重置的保护。",
+    "text": "能力有效时，第一次真正将要死亡时才用去弄臣唯一的免死机会。若另一个能力已阻止这次死亡，弄臣仍保有自己的机会。弄臣不会获知谁保护了自己。",
     "paragraphRefs": [
       "Fool.ability.11b151f8",
       "Fool.ability.f4cb45f3",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Fool.overview.d35a56b1",
+      "Fool.overview.542dba69"
     ],
     "sourceRevision": 5306,
     "review": "source-checked",
@@ -2306,7 +2339,7 @@
     "id": "Moonchild.rules",
     "roleId": "Moonchild",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。得知自己死亡时，公开选一名存活玩家；若其善良，当晚死亡。本站白天死亡当日选择，夜死于下个白天选择；当日截止仍未选择默认选自己，选择公开而死亡在夜里结算。",
+    "text": "得知自己死亡后公开选一名存活玩家。按百科，能力触发后，以选择时的阵营判断目标是否善良，善良目标在当晚月之子清醒健康时受到击杀。本站按死亡时的醉毒决定是否开放真实选择：白天死亡当日选，夜死次日选。白天截止未选默认选自己，通常不会造成额外死亡。",
     "paragraphRefs": [
       "Moonchild.ability.4d1a7a1c",
       "Moonchild.ability.60fb4655",
@@ -2314,7 +2347,10 @@
       "Moonchild.rules.d9922cab",
       "Moonchild.rules.e6c54795",
       "Moonchild.rules.2abf2130",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Moonchild.overview.c38af812",
+      "Moonchild.overview.33d121ba",
+      "Moonchild.overview.7bb98c69"
     ],
     "sourceRevision": 6560,
     "review": "source-checked",
@@ -2339,12 +2375,15 @@
     "id": "Lunatic.rules",
     "roleId": "Lunatic",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。疯子自认为是恶魔，实际没有其自认恶魔的能力。真正的恶魔知道谁是疯子以及疯子每晚的选择；疯子的选择不会自行产生恶魔杀人效果。",
+    "text": "疯子以为自己是恶魔，却没有该恶魔的杀人能力。说书人可模拟恶魔夜间行动，首夜展示的爪牙或伪装可能失实。真正的恶魔得知疯子是谁，以及疯子的夜间选择。",
     "paragraphRefs": [
       "Lunatic.ability.40fff924",
       "Lunatic.ability.0c4f1a89",
       "Lunatic.ability.209785b3",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Lunatic.overview.6cdbe9c8",
+      "Lunatic.overview.7a2636b8",
+      "Lunatic.overview.caf4d9e9"
     ],
     "sourceRevision": 6548,
     "review": "source-checked",
@@ -2354,7 +2393,7 @@
     "id": "Godfather.rules",
     "roleId": "Godfather",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。设置时外来者数加一或减一。教父首夜得知在场外来者的角色名；如果当天白天有外来者死亡，当夜选一名玩家使其死亡。",
+    "text": "以下效果以能力有效为前提。设置时外来者数加一或减一。教父担任该角色的首个夜晚得知在场外来者的角色名；如果当天白天有外来者死亡，当夜选一名玩家使其死亡。",
     "paragraphRefs": [
       "Godfather.ability.10f6e408",
       "Godfather.ability.e2bb0597",
@@ -2383,11 +2422,14 @@
     "id": "Assassin.rules",
     "roleId": "Assassin",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。每局一次，除首夜外的夜里可以选择一人，使其死亡。只要刺客能力有效，此次死亡无视目标的防死效果。",
+    "text": "每局一次，除首夜外可在夜里选一人。刺客自身醉毒会影响能力，正常出手则能穿透目标的免死保护。选莽夫会将其杀死并使其转邪；首度死亡的僵怖仍会因自己的能力实际存活。",
     "paragraphRefs": [
       "Assassin.ability.27d61dcb",
       "Assassin.ability.81b34c49",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Assassin.overview.de165014",
+      "Assassin.overview.dcef0403",
+      "Assassin.overview.4fbac3f7"
     ],
     "sourceRevision": 3006,
     "review": "source-checked",
@@ -2397,11 +2439,12 @@
     "id": "Mastermind.rules",
     "roleId": "Mastermind",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。恶魔死于处决且本应因此结束游戏时，再进行一夜一天。额外白天如果有人被处决，落败的是该玩家的阵营。",
+    "text": "能力有效时，最后的恶魔死于处决且本应因此结束游戏，再进行一夜一天。额外白天若有人被处决，该玩家的阵营落败，即便被处决者没死。无人被处决，善良获胜。",
     "paragraphRefs": [
       "Mastermind.ability.7184a0ad",
       "Mastermind.ability.8ce37c56",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Mastermind.overview.cec8c443"
     ],
     "sourceRevision": 6133,
     "review": "source-checked",
@@ -2456,12 +2499,17 @@
     "id": "Po.rules",
     "roleId": "Po",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。除首夜外每夜可以选择一人杀死，也可不选；如果上一次行动主动不选任何人，这次要选三人杀死。首夜本来没有行动不等于主动空选。",
+    "text": "除首夜外每晚可以选一人杀死或主动空选。上一次行动主动空选，下一次行动要选三人，即使空选时醉毒。首夜不行动、被驱魔而未行动或选了目标但无人死亡，都不构成主动空选。",
     "paragraphRefs": [
       "Po.ability.4c86172c",
       "Po.ability.c2df1380",
       "Po.ability.b21dd856",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Po.overview.9f5b9065",
+      "Po.overview.1070c7ac",
+      "Po.overview.157ad789",
+      "Po.overview.d4c6e3ce",
+      "Po.overview.45519d46"
     ],
     "sourceRevision": 5414,
     "review": "source-checked",
@@ -2471,7 +2519,7 @@
     "id": "Clockmaker.rules",
     "roleId": "Clockmaker",
     "purpose": "rules",
-    "text": "首夜得知行动时登记为恶魔与爪牙的两个不同玩家之间最短的座位距离。邻座为一，计算也包括死者；只报告距离而非身份或座位。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "text": "自己的首夜得知行动时登记为恶魔与爪牙的两名不同玩家之间最短座位距离。邻座为一，座位计算包括死者；若没有可配对的恶魔或爪牙，得零。只报距离。醉毒时读数可能失实，涡流生效时镇民信息错误。",
     "paragraphRefs": [
       "Clockmaker.ability.85880c50",
       "Clockmaker.ability.b220539b",
@@ -2521,13 +2569,15 @@
     "id": "Philosopher.rules",
     "roleId": "Philosopher",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。每局一次，夜里选择一个善良角色并取得其能力，自身仍是哲学家。若所选角色已在场，一名该角色玩家醉酒；有多名同角色时不使所有人同时醉酒。",
+    "text": "每局一次，夜里选一个善良角色，哲学家取得其能力，角色不变。所选角色在场或后来进场时，其中一名该角色玩家醉酒。哲学家死亡、醉酒或中毒时，该玩家恢复清醒。",
     "paragraphRefs": [
       "Philosopher.ability.0da5fe26",
       "Philosopher.ability.6bc83fc8",
       "Philosopher.ability.f99f2b23",
       "Philosopher.rules.5da8ef94",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Philosopher.overview.f173f5ac",
+      "Philosopher.overview.0b358519"
     ],
     "sourceRevision": 5125,
     "review": "source-checked",
@@ -2537,12 +2587,14 @@
     "id": "Savant.rules",
     "roleId": "Savant",
     "purpose": "rules",
-    "text": "每个白天可私下向说书人取得两条消息；在通常条件下一真一假，不标明哪条是真。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "text": "每个白天可私下向说书人问一次，通常获得两条消息，一真一假，不指明哪条为真。醉毒时两条都可能真或都可能假。若受涡流影响，两条都必须是假信息。",
     "paragraphRefs": [
       "Savant.ability.92b5bd61",
       "Savant.ability.d97eacab",
       "details.article.906d40f0",
-      "Vortox.ability.56b94ea5"
+      "Vortox.ability.56b94ea5",
+      "Savant.overview.e00fbace",
+      "Savant.overview.3d34f8ee"
     ],
     "sourceRevision": 5128,
     "review": "source-checked",
@@ -2568,13 +2620,16 @@
     "id": "Juggler.rules",
     "roleId": "Juggler",
     "purpose": "rules",
-    "text": "在自己的首个白天可以公开作最多五次玩家与角色的配对猜测。当晚得知正确猜测的数量，不得知具体哪项正确。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "text": "自己的首个白天可公开作至多五次玩家与角色的配对猜测，同一人可猜成不同角色。当晚若能获取信息，只得知正确猜测的数量。醉毒以当晚取数时为准，白天猜测时醉毒不自动使数字失实。涡流生效时镇民信息错误。",
     "paragraphRefs": [
       "Juggler.ability.735a292b",
       "Juggler.ability.ad8800b0",
       "Juggler.rules.ea963808",
       "details.article.906d40f0",
-      "Vortox.ability.56b94ea5"
+      "Vortox.ability.56b94ea5",
+      "Juggler.overview.7e700876",
+      "Juggler.overview.26a798aa",
+      "Juggler.overview.1c3ff486"
     ],
     "sourceRevision": 5407,
     "review": "source-checked",
@@ -2584,12 +2639,16 @@
     "id": "Flowergirl.rules",
     "roleId": "Flowergirl",
     "purpose": "rules",
-    "text": "除首夜外每夜获知当日白天是否有恶魔投过票。记录的是投票行为，并非由谁提名或票投给了谁。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "text": "除首夜外每晚得知，当天白天是否有玩家以恶魔身份投过处决票。即使后来换角，仍按投票时的身份判断；旅行者流放表决不计。醉毒时读数可能失实，涡流生效时镇民信息错误。",
     "paragraphRefs": [
       "Flowergirl.ability.a2a4a1de",
       "Flowergirl.ability.d6136e87",
       "details.article.906d40f0",
-      "Vortox.ability.56b94ea5"
+      "Vortox.ability.56b94ea5",
+      "Flowergirl.overview.d9505402",
+      "Flowergirl.overview.4ae09c11",
+      "Flowergirl.overview.2cc8aef8",
+      "Flowergirl.overview.1d11519e"
     ],
     "sourceRevision": 4890,
     "review": "source-checked",
@@ -2617,7 +2676,7 @@
     "id": "Mathematician.rules",
     "roleId": "Mathematician",
     "purpose": "rules",
-    "text": "每夜从上个黎明算到自己被叫醒时，获知有多少名玩家的能力因其他角色的能力而异常。计算受影响的玩家，不能从数字中得知具体是谁。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "text": "每夜得知从上个黎明到自己醒来时，有多少其他玩家的能力因其他角色的能力出现异常。每位受影响玩家只计一次，单纯醉毒而能力照常工作不计，数学家自己的异常也不计。醉毒时读数可能失实，涡流生效时镇民信息错误。",
     "paragraphRefs": [
       "Mathematician.ability.ce5a3eab",
       "Mathematician.ability.ce28e160",
@@ -2625,7 +2684,11 @@
       "Mathematician.rules.51a940f4",
       "Mathematician.rules.fd72a9a0",
       "details.article.906d40f0",
-      "Vortox.ability.56b94ea5"
+      "Vortox.ability.56b94ea5",
+      "Mathematician.overview.c4eb815b",
+      "Mathematician.overview.4b8dd42f",
+      "Mathematician.overview.dab12f43",
+      "Mathematician.overview.c21258b4"
     ],
     "sourceRevision": 6442,
     "review": "source-checked",
@@ -2682,10 +2745,12 @@
     "id": "Sweetheart.rules",
     "roleId": "Sweetheart",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。当心上人死亡时，有一名玩家从此开始醉酒。目标不是由心上人指定，死亡本身也不公开目标身份。",
+    "text": "心上人死亡且能力触发时，由说书人选一名玩家醉酒，通常持续到本局结束。心上人不选择目标，也不会因这次死亡而知道谁醉酒。",
     "paragraphRefs": [
       "Sweetheart.ability.087351a3",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Sweetheart.overview.df227013",
+      "Sweetheart.overview.7637cb0b"
     ],
     "sourceRevision": 3059,
     "review": "source-checked",
@@ -2695,11 +2760,16 @@
     "id": "Barber.rules",
     "roleId": "Barber",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。理发师死亡的当夜，恶魔可选择让两名玩家交换角色，不能选其他恶魔；这是可选的角色交换，本身不交换阵营。",
+    "text": "理发师死亡且能力触发时，当晚由一名恶魔决定是否交换两名玩家的角色。恶魔可以选自己，不能选其他恶魔。若有多个存活恶魔，由说书人指定谁来选。两名玩家只换角色，阵营不变。",
     "paragraphRefs": [
       "Barber.ability.98a55d56",
       "Barber.ability.5615c97f",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Barber.overview.0ab5da21",
+      "Barber.overview.0fb7e25d",
+      "Barber.overview.0e4caf14",
+      "Barber.overview.5ea07461",
+      "Barber.overview.7d5f1982"
     ],
     "sourceRevision": 5874,
     "review": "source-checked",
@@ -2709,11 +2779,13 @@
     "id": "Klutz.rules",
     "roleId": "Klutz",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。获知自己死亡时，必须公开选择一名存活玩家。所选者为邪恶时，呆瓜自己的阵营落败。",
+    "text": "得知自己死亡时，呆瓜须尽快公开选一名存活玩家。能力有效且选中邪恶玩家时，呆瓜的阵营落败；选中善良玩家不触发这项败局。",
     "paragraphRefs": [
       "Klutz.ability.a2f8c781",
       "Klutz.ability.8b9cef39",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Klutz.overview.3863415f",
+      "Klutz.overview.d5a93827"
     ],
     "sourceRevision": 5106,
     "review": "source-checked",
@@ -2737,11 +2809,13 @@
     "id": "Witch.rules",
     "roleId": "Witch",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。每夜选择一名玩家；次日白天若该玩家发起提名，他会死亡。仅剩三名存活玩家时女巫失去这项能力。",
+    "text": "能力有效时，每晚选一名玩家。若他在次日白天提名，立即死亡，提名仍然有效。剩三人存活时诅咒立即解除，女巫失去这项能力。",
     "paragraphRefs": [
       "Witch.ability.aa3d187d",
       "Witch.ability.8f4b0f80",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Witch.overview.35bba7a5",
+      "Witch.overview.315cd272"
     ],
     "sourceRevision": 4971,
     "review": "source-checked",
@@ -2766,13 +2840,14 @@
     "id": "Pithag.rules",
     "roleId": "Pithag",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。除首夜外每夜选一名玩家和一个角色。只有该角色不在场时才转成该角色，变角色本身不改变阵营；如果因此创造恶魔，当晚死亡由说书人裁定。",
+    "text": "能力有效时，除首夜外每晚选一名玩家和一个角色。所选角色尚未在场时，目标转为该角色，阵营不变。若创造恶魔，当晚说书人在恶魔行动时段可额外杀人或阻止恶魔造成的死亡，不能借此阻止非恶魔造成的死亡。",
     "paragraphRefs": [
       "Pithag.ability.dfb21e6d",
       "Pithag.ability.f8ef26d8",
       "Pithag.rules.e832eb62",
       "Pithag.rules.3005a3a6",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Pithag.rules.f3f823bb"
     ],
     "sourceRevision": 6212,
     "review": "source-checked",
@@ -2782,13 +2857,17 @@
     "id": "Eviltwin.rules",
     "roleId": "Eviltwin",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。镜像双子与一名对立阵营玩家相互知道对方角色。善良一方被处决时邪恶获胜；两人都活着时善良不能获胜。并非任何一方死亡都会使邪恶获胜。",
+    "text": "能力有效时，镜像双子与说书人配对的一名对立阵营玩家在首夜互认角色。两人都活着时善良不能获胜。善良一方被处决则邪恶获胜；若镜像双子已死并失去能力，之后处决善良双子不会触发这一结果。",
     "paragraphRefs": [
       "Eviltwin.ability.27bdbf38",
       "Eviltwin.ability.5a7ed7a4",
       "Eviltwin.ability.790a84cd",
       "Eviltwin.ability.af224f30",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Eviltwin.overview.1662b795",
+      "Eviltwin.overview.1ac01f4e",
+      "Eviltwin.overview.b27d74bb",
+      "Eviltwin.overview.341ed7bf"
     ],
     "sourceRevision": 6145,
     "review": "source-checked",
@@ -2814,13 +2893,16 @@
     "id": "Vigormortis.rules",
     "roleId": "Vigormortis",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。设置减少一名外来者。除首夜外每晚选一人杀死；被亡骨魔亲自杀死的爪牙保留能力，同时其两侧最近镇民中的一人中毒。",
+    "text": "设置少一名外来者。能力有效时，除首夜外每夜杀一人。被其亲手杀死的每名爪牙保留能力，说书人从该爪牙两侧最近的镇民中选一人中毒，死镇民也算。亡骨魔死亡时这些持续效果通常消失；被它杀死的主谋仍保留能力。",
     "paragraphRefs": [
       "Vigormortis.ability.b28385fb",
       "Vigormortis.ability.01364bc9",
       "Vigormortis.ability.a6aeefad",
       "Vigormortis.rules.b087ed4e",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Vigormortis.overview.b36c2766",
+      "Vigormortis.overview.bd61b1a1",
+      "Vigormortis.overview.2c5f2107"
     ],
     "sourceRevision": 6134,
     "review": "source-checked",
@@ -2830,12 +2912,14 @@
     "id": "Nodashii.rules",
     "roleId": "Nodashii",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。除首夜外每晚选一人杀死。诺·达鲺两侧最近的两名镇民中毒；寻找镇民时会跨过其他角色类型。",
+    "text": "能力有效时，除首夜外每夜杀一人。两侧各自最近的镇民中毒，跨过其他类型玩家，死镇民也算。换角会立即改变符合条件的目标；恶魔死亡或失去能力，中毒解除。",
     "paragraphRefs": [
       "Nodashii.ability.906396ac",
       "Nodashii.ability.01364bc9",
       "Nodashii.ability.4a21b945",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Nodashii.overview.59d48967",
+      "Nodashii.overview.d39f25fb"
     ],
     "sourceRevision": 5652,
     "review": "source-checked",
@@ -2845,13 +2929,16 @@
     "id": "Vortox.rules",
     "roleId": "Vortox",
     "purpose": "rules",
-    "text": "以下效果以能力有效为前提。除首夜外每夜选一人杀死。只要涡流能力有效，镇民玩家的能力产生错误信息；若白天没有人被处决，邪恶阵营获胜。处决不要求被处决者死亡。",
+    "text": "能力有效时，除首夜外每晚杀一人。镇民因能力获取的信息为假，即使该镇民醉酒或中毒；公开规则说明和角色变更通知不受影响。黄昏时，若白天无人被处决，邪恶获胜。处决未死也算，流放旅行者不算处决。",
     "paragraphRefs": [
       "Vortox.ability.56b94ea5",
       "Vortox.ability.01364bc9",
       "Vortox.ability.0cf78def",
       "Vortox.ability.b73601df",
-      "details.article.0d8f43b4"
+      "details.article.0d8f43b4",
+      "Vortox.overview.a6a9178f",
+      "Vortox.overview.ebe9f481",
+      "Vortox.overview.75fff92f"
     ],
     "sourceRevision": 6198,
     "review": "source-checked",

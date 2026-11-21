@@ -72,5 +72,15 @@
       "id": "Savant.ability.d97eacab",
       "sha256": "8306a7577fbb5f06b65a1d108ee8f13c729fc77d4104825c16543ce3cda00f7c"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Savant.overview.e00fbace",
+      "sha256": "62e560bc0aa995542048a293d7a771b9990b6dee484f343e2068273f9bd86cbb"
+    },
+    {
+      "id": "Savant.overview.3d34f8ee",
+      "sha256": "143338169f2e466f0f3e3483384603b563d3474b5ee5d8504114a529a7ef6b2e"
+    }
   ]
 }

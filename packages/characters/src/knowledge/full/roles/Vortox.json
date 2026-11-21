@@ -79,5 +79,19 @@
       "id": "Vortox.ability.b73601df",
       "sha256": "49edf85914b41396427864c97e412634bf5a80305a96b94c9d321cb17d5d80f8"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Vortox.overview.a6a9178f",
+      "sha256": "a8a483f46f2c7f474c965ed7049f387621f206ea1c0b5e44b6834abe2e3bd727"
+    },
+    {
+      "id": "Vortox.overview.ebe9f481",
+      "sha256": "f9139ee83c2ae8aa4e4b5f2729d52f6c1017c284fa5c03daac6b20322e3051f0"
+    },
+    {
+      "id": "Vortox.overview.75fff92f",
+      "sha256": "a29a48dc300b82fd7ec09c4d13015b1df9128085c4ffa4207e5cdb2f3855c9ea"
+    }
   ]
 }

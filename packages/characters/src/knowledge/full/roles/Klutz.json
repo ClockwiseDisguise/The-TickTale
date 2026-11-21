@@ -67,5 +67,15 @@
       "id": "Klutz.ability.8b9cef39",
       "sha256": "82f1aa67a6f6192ad71575d3cf7201c7370b2dc6a9a42ee334f078975ec19732"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Klutz.overview.3863415f",
+      "sha256": "33b0d0d13c50fab8dcefbe299a79726bf34fef89a0528abd8707fc9450ed858f"
+    },
+    {
+      "id": "Klutz.overview.d5a93827",
+      "sha256": "d655aa839daab307a8425362cabf04317be8747d11d3fee8e358aba4fc9b27bc"
+    }
   ]
 }

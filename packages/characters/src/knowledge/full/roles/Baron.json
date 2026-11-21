@@ -74,5 +74,15 @@
       "id": "Baron.ability.89de3a16",
       "sha256": "51cd12b4a4b7cd1ad2b488398fc4e9f13b7c5a54b80e07563c0c0b23a988e493"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Baron.overview.475b276a",
+      "sha256": "d8412b1b87d70509322cdec0260c4a296f3cfdf28b02a7ffe2225e982b647afb"
+    },
+    {
+      "id": "Baron.overview.5716f834",
+      "sha256": "23d67485f6ab9e33bb1dbf14b446026ef187c9251daa2a91d1e5a9367d8ddf77"
+    }
   ]
 }

@@ -40,6 +40,13 @@ export async function importWiki(snapshotDir: string, output?: string, grantFile
       const ability = extractSection(parse.text, role, 'ability', '角色能力');
       const abilityReferences = ability.paragraphs.map(p => ({id:p.id,sha256:hash(p.text)}));
       if (JSON.stringify(abilityReferences) !== JSON.stringify(detail.abilityReferences)) throw Error('Changed source ability: ' + role.id);
+      if (detail.overviewReferences?.length) {
+        const overview = extractSection(parse.text, role, 'overview', '角色简介');
+        const byId = new Map(overview.paragraphs.map(p => [p.id, hash(p.text)]));
+        for (const ref of detail.overviewReferences) {
+          if (byId.get(ref.id) !== ref.sha256) throw Error('Changed role overview reference: ' + ref.id);
+        }
+      }
       const purpose = detail.source.sections.bluff ? 'bluff' : 'counter';
       const anchor = detail.source.sections[purpose];
       if (!anchor || anchor !== receipt.anchor) throw new Error('Source anchor mismatch: ' + role.id);

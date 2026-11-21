@@ -72,5 +72,19 @@
       "id": "Vigormortis.ability.a6aeefad",
       "sha256": "4ea9e86c28c440c5fe050c9ef5c194ff157e4983990ef051ba697105d10bf8fd"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Vigormortis.overview.b36c2766",
+      "sha256": "efb822dd97fb9b23dad06cf09f65b55d43ff6d62d862b0dbc6d69b945e188a45"
+    },
+    {
+      "id": "Vigormortis.overview.bd61b1a1",
+      "sha256": "366e7c762321599802b0b05ee9cb8ab8584928c7dab3756fb50320930fa47b79"
+    },
+    {
+      "id": "Vigormortis.overview.2c5f2107",
+      "sha256": "ec44fb5201b6e87d6d4514c2fdeb668e395b4b781c985756bb5b80606a3a9e4c"
+    }
   ]
 }

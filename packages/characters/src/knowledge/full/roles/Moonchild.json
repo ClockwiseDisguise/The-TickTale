@@ -69,5 +69,19 @@
       "id": "Moonchild.ability.60fb4655",
       "sha256": "1d09f5cbf71cca8ae9b1309b6580ed6e7cc161c2c3bb75da3a13ad539d495fa6"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Moonchild.overview.c38af812",
+      "sha256": "f982152ada9edef8dec32c7268d614d0a2d68e2f9b7fc75eca91600f96efc7eb"
+    },
+    {
+      "id": "Moonchild.overview.33d121ba",
+      "sha256": "ab22617519d30a83587b7aae7096bf910965c4293f62a46aeb94269cb2637bf2"
+    },
+    {
+      "id": "Moonchild.overview.7bb98c69",
+      "sha256": "19b9f02322971ccc6cad97665651c28cf1d900e8d4aa8b67273143b345dc53c4"
+    }
   ]
 }

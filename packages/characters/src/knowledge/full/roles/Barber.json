@@ -58,5 +58,27 @@
       "id": "Barber.ability.5615c97f",
       "sha256": "b6ee59386ca939535d8ef22fc249c1f7728b61dbd660d7bd9b8028279e15a5a2"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Barber.overview.0ab5da21",
+      "sha256": "a9924c05507878e928399d8310a1db374bec35f3906835febcc0139ef7fd5cdf"
+    },
+    {
+      "id": "Barber.overview.0fb7e25d",
+      "sha256": "69fa13169fc9eb7273a680a6fcb3b96425975a284c81ba8dd4be294d57089b31"
+    },
+    {
+      "id": "Barber.overview.0e4caf14",
+      "sha256": "ecd167bcf3ad75f0ed876c5ad8110e6b552cc95774974723b0b71bc4c65faf96"
+    },
+    {
+      "id": "Barber.overview.5ea07461",
+      "sha256": "ac8ed1484d3a55e81fd5925ba437ccfc9f94ab7759df8159517f6dfebd1aea3f"
+    },
+    {
+      "id": "Barber.overview.7d5f1982",
+      "sha256": "8a766db0aa1f664a5ac536fe2d88de84211daccccdc0f1da5e988845b41b9e9b"
+    }
   ]
 }

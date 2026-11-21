@@ -74,5 +74,19 @@
       "id": "Lunatic.ability.209785b3",
       "sha256": "22d25ecbb09a33cedd5e1bd6da66e4d4968df7343e0f01d89b939152f5f5cf1b"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Lunatic.overview.6cdbe9c8",
+      "sha256": "deb6185c3a9db8e7764462298804e554fbea88bf6ab35326f66317d429f4d415"
+    },
+    {
+      "id": "Lunatic.overview.7a2636b8",
+      "sha256": "c4c77fe5b7e8f2d00162ae81e5c1949b685d82d5a1562031fa3039160fc57a39"
+    },
+    {
+      "id": "Lunatic.overview.caf4d9e9",
+      "sha256": "8d0ef03078ccf9302ffae9f12b45536d9f0f2aef02d144149821de67b626d075"
+    }
   ]
 }

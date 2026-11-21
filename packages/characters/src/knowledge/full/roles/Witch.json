@@ -55,5 +55,15 @@
       "id": "Witch.ability.8f4b0f80",
       "sha256": "772b955e2cea92b5e0ac80c20500f6ea4cdc2e5913fbc828370a4a88583f3ce6"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Witch.overview.35bba7a5",
+      "sha256": "c1118d09caf9ae0f7d5fca73d65b8f4482cc3558edf131c6a62dcbc5ed8340e0"
+    },
+    {
+      "id": "Witch.overview.315cd272",
+      "sha256": "2390ccd9a06f3a016f5b4527be077923d30582bfb0dd830655252003ffcdd1c8"
+    }
   ]
 }

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { KNOWLEDGE_VERSION, selectBrief } from '../src/knowledge/brief.js';
 import { readFull } from '../src/knowledge/catalog.js';
@@ -24,6 +25,21 @@ describe('versioned role knowledge', () => {
     expect(rules?.paragraphs.some(p => packet.paragraphRefs.includes(p.id))).toBe(true);
   });
 
+  it('links the extra day outcome to the pinned Mastermind role overview', async () => {
+    const packet = selectBrief(KNOWLEDGE_VERSION, 'Mastermind', 'rules', [], 600).packets[0]!;
+    expect(packet.text).toContain('无人被处决，善良获胜');
+    const overview = await readFull(KNOWLEDGE_VERSION, 'Mastermind', 'overview');
+    expect(overview?.status).toBe('source-link');
+    expect(overview?.source.url).toContain(encodeURIComponent('角色简介'));
+    expect(overview?.paragraphRefs.some(ref => packet.paragraphRefs.includes(ref))).toBe(true);
+  });
+
+  it('separates the Investigator’s two names from a claim about both alignments', () => {
+    const packet = selectBrief(KNOWLEDGE_VERSION, 'Investigator', 'rules', [], 600).packets[0]!;
+    expect(packet.text).toContain('另一人也可能邪恶');
+    expect(packet.text).toContain('说书人');
+  });
+
   it('preserves Saint’s execution and ability conditions', () => {
     const packet = selectBrief(KNOWLEDGE_VERSION, 'Saint', 'rules', [], 600).packets[0]!;
     expect(packet.text).toContain('死于处决');
@@ -46,6 +62,36 @@ describe('versioned role knowledge', () => {
       expect(packet.paragraphRefs.some(id => ability?.paragraphRefs.includes(id)),role.id).toBe(true);
       expect(selectBrief(KNOWLEDGE_VERSION,role.id,'rules',[],packet.text.length-1).packets).toEqual([]);
     }
+  });
+
+  it('accounts for each published packet in the independent AI review', async () => {
+    const report = JSON.parse(await readFile(new URL('../../../docs/validation/ai-semantic-cards-20261121.json', import.meta.url), 'utf8'));
+    // A historical report attests to the exact release named in it.
+    expect(report.knowledgeVersion).toBe(KNOWLEDGE_VERSION);
+    expect(report.roles.map((r: { roleId: string }) => r.roleId).sort()).toEqual(publicRoleDescriptions.map(r => r.id).sort());
+    let confirmed = 0, corrected = 0;
+    for (const role of publicRoleDescriptions) {
+      const row = report.roles.find((r: { roleId: string }) => r.roleId === role.id);
+      const cards = published.filter(p => p.roleId === role.id);
+      expect(Object.keys(row.cards).sort()).toEqual(cards.map(p => p.purpose).sort());
+      for (const packet of cards) {
+        const card = row.cards[packet.purpose];
+        expect(row.revision).toBe(packet.sourceRevision);
+        expect(card.packetSha256).toBe(hash(JSON.stringify(packet)));
+        expect([...card.officialRefs, ...(card.repositoryRefs ?? [])].sort()).toEqual([...packet.paragraphRefs].sort());
+        expect(card.officialRefs.length).toBeGreaterThan(0);
+        for (const ref of card.officialRefs) expect(report.officialParagraphSha256[ref]).toMatch(/^[a-f0-9]{64}$/);
+        if (card.status === 'corrected') {
+          expect(card.finding).toBeTruthy();
+          expect(card.previousPacketSha256).not.toBe(card.packetSha256);
+          corrected++;
+        } else {
+          expect(card.status).toBe('confirmed');
+          confirmed++;
+        }
+      }
+    }
+    expect(report.coverage).toMatchObject({ confirmed, corrected, packets: confirmed + corrected });
   });
 
   it('rebuilds the same content hashes and coverage using only local inputs', async () => {

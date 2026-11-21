@@ -15,12 +15,13 @@ export interface RoleWikiDetail {
   playTips: RoleWikiBlock[];
   source: { revisionId: number; sections: Partial<Record<Purpose, string>> };
   citedSection?: { section: Purpose; sha256: string; paragraphs: { id: string; sha256: string }[] };
+  overviewReferences?: { id: string; sha256: string }[];
   abilityReferences: { id: string; sha256: string }[];
   originals?: Partial<Record<Purpose, { nodes: SourceNode[]; paragraphs: Paragraph[] }>>;
 }
 export interface FullSection {
   version: string;
-  section: Purpose | 'ability' | 'article';
+  section: Purpose | 'ability' | 'overview' | 'article';
   title: string;
   status: 'available' | 'source-link' | 'absent';
   source: { revisionId?: number; url?: string; origin: 'wiki-original' | 'wiki-reference' | 'repository' };

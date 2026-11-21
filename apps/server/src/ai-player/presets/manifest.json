@@ -1,6 +1,6 @@
 {
-  "version": "player-2026-11-21.2",
-  "knowledgeVersion": "wiki-2026-11-21.1",
+  "version": "player-2026-11-21.3",
+  "knowledgeVersion": "wiki-2026-11-21.2",
   "defaults": {
     "timing": "standard",
     "strategy": "balanced",

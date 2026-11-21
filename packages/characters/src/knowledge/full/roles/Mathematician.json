@@ -82,5 +82,23 @@
       "id": "Mathematician.ability.ce28e160",
       "sha256": "20b591510536410ccc98e7075eb6babc4b0e6997d496976de994db1760b49958"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Mathematician.overview.c4eb815b",
+      "sha256": "ebcbbd013d4da182eecb0287495fb8802f3aec8c20b4145c3d6ec0eac12dc1e6"
+    },
+    {
+      "id": "Mathematician.overview.4b8dd42f",
+      "sha256": "d7dd8601cd06ab70cbe4d2a350828c12dc9c26831d122c4252e2885287db6234"
+    },
+    {
+      "id": "Mathematician.overview.dab12f43",
+      "sha256": "ec4c4e3247e0bb8dc8cb371dc638663f6fda76c1acf97ae1f740d94100bef1f9"
+    },
+    {
+      "id": "Mathematician.overview.c21258b4",
+      "sha256": "352c63e33a7fd3a47cc4c5d767d7462a7c41e75047d13c8d6f64b26c8011c66b"
+    }
   ]
 }

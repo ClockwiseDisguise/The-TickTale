@@ -74,5 +74,19 @@
       "id": "Slayer.ability.5e6c8bb3",
       "sha256": "b300f2b913d89a545deab573019ff1674ef39b6e8ccc002c939badb2da75f22d"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Slayer.overview.f2aba018",
+      "sha256": "b06c27117972d96e1ed8e445b4c4431bbc71d6726413f569a14f768cfa7f9ccd"
+    },
+    {
+      "id": "Slayer.overview.c2dfe88a",
+      "sha256": "ae4fe99491cd061631768d00ab3f805debdfd8dc767df981902e09011e652595"
+    },
+    {
+      "id": "Slayer.overview.9537c8b5",
+      "sha256": "a12e8c320bb998163d1597db0c4426f9ed5523e0f02de2e0167d08155776522e"
+    }
   ]
 }

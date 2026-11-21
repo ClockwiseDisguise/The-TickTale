@@ -85,5 +85,11 @@
       "id": "Fortuneteller.ability.c2c699b0",
       "sha256": "613862a01765ca760f07af90764e06f06b092faca94a771906717eb7966d7919"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Fortuneteller.overview.60ae1a3f",
+      "sha256": "456345af5dfc901e068257dd1910d0e9d6fba7ffd44aa3ef125b93679127fc15"
+    }
   ]
 }

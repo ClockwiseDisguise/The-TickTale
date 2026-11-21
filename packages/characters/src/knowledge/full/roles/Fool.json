@@ -57,5 +57,15 @@
       "id": "Fool.ability.f4cb45f3",
       "sha256": "96876c787179e5611704e050871e2a75e8ab77d56c448ebcddba9fef0b7de4c7"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Fool.overview.d35a56b1",
+      "sha256": "348dcd3d9f7fcd50ae7d49b7619db5c4cd03334fca5dea98ecde9fb7903bb00c"
+    },
+    {
+      "id": "Fool.overview.542dba69",
+      "sha256": "75736dbc505ef684472b81ca972ee093c7eb21536140a4ffdfb15ec99ad6efdc"
+    }
   ]
 }

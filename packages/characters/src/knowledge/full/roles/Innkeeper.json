@@ -63,5 +63,15 @@
       "id": "Innkeeper.ability.71a61f7f",
       "sha256": "5372e9270a2e0916e16e7580ffc3cf8dd094df695423c309d6bab68cc44a16ee"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Innkeeper.overview.ef6f1956",
+      "sha256": "20ef45180704772292cd878df92d0c5d4e42252b69f573824f5b145727f29120"
+    },
+    {
+      "id": "Innkeeper.overview.744dfe56",
+      "sha256": "b8e69026bbfb0a3f45e5dfa450a556e3a9ea0eb65b9e0c6742d1464b35870cd7"
+    }
   ]
 }

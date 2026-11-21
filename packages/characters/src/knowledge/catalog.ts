@@ -8,7 +8,7 @@ export { type FullSection, type Purpose, type RoleWikiDetail, type RoleWikiBlock
 export const KNOWLEDGE_VERSION = manifest.version;
 export const sourceMetadata: Readonly<Record<string, RoleWikiDetail['source']>> = manifest.roles;
 
-export async function readFull(version: string, subject: string, section: Purpose | 'ability' | 'article'): Promise<FullSection | undefined> {
+export async function readFull(version: string, subject: string, section: Purpose | 'ability' | 'overview' | 'article'): Promise<FullSection | undefined> {
   if (version !== KNOWLEDGE_VERSION) return;
   if (section === 'article') {
     if (subject !== 'rules' && subject !== 'details') return;
@@ -21,6 +21,12 @@ export async function readFull(version: string, subject: string, section: Purpos
   const role = publicRoleDescription(subject);
   if (!role) return;
   const detail: RoleWikiDetail = await roleDocument(role.id);
+  if (section === 'overview') {
+    const refs = detail.overviewReferences ?? [];
+    return { version, section, title: '角色简介', status: 'source-link', blocks: [], paragraphs: [],
+      source: { origin: 'wiki-reference', revisionId: detail.source.revisionId, url: wikiSectionUrl(role, '角色简介', detail.source.revisionId) },
+      paragraphRefs: refs.map(p => p.id) };
+  }
   const anchor = section === 'ability' ? '角色能力' : detail.source.sections[section];
   const original = section === 'ability' ? undefined : detail.originals?.[section];
   const blocks = section === 'ability' ? [{ kind: 'p' as const, text: role.text }]

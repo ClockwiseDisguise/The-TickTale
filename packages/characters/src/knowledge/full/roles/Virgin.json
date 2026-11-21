@@ -74,5 +74,15 @@
       "id": "Virgin.ability.1272c002",
       "sha256": "97724141878c1d2986c76e17b507b252bf3c71cde79e45d5151d95a8fdd753d5"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Virgin.overview.ff96686b",
+      "sha256": "7cd5a294ff8c85a6f9c7369082de141b63bd6d0e051bac15bb92cea182bf6a2c"
+    },
+    {
+      "id": "Virgin.overview.f1f1daef",
+      "sha256": "f0ae793db3be7a349262e18717de332fb1371fee04516f3b428085ea2a1d6c56"
+    }
   ]
 }

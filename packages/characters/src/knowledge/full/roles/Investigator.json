@@ -77,5 +77,15 @@
       "id": "Investigator.ability.adcd413f",
       "sha256": "106b0070c58cca0535d0658e790cd1efcf1e953deb20873aebeef6c380e50d7c"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Investigator.overview.960b143b",
+      "sha256": "8f1f536f6c86989cd8070cb7b9808636ec6fb6872172b7826de7bf0c40a58274"
+    },
+    {
+      "id": "Investigator.overview.cf764e0c",
+      "sha256": "349065be7171f9ee11362dfccc18e654fe83c17da661756bd1cdda5dd0f7a138"
+    }
   ]
 }

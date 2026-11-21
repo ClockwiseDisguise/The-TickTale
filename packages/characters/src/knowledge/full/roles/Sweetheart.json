@@ -51,5 +51,15 @@
       "id": "Sweetheart.ability.087351a3",
       "sha256": "cd567e96204cff948f0348d36c62e3c26b7a5df868b308e6155922fccf369e23"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Sweetheart.overview.df227013",
+      "sha256": "d532e678787f9ac816b0549d34b5cfe3a6af1c36ddea0db7294ac32e4f26912d"
+    },
+    {
+      "id": "Sweetheart.overview.7637cb0b",
+      "sha256": "77c52660093283de219a14282c1455784a28bf84a0f21705312a4a2f18375912"
+    }
   ]
 }

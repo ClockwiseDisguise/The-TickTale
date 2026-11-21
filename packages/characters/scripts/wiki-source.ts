@@ -35,7 +35,7 @@ function* walk(node: HtmlNode): Generator<HtmlNode> {
 }
 export const sourceText = (nodes: SourceNode[]): string => nodes.map(n => n.kind === 'text' ? n.text : sourceText(n.children)).join('');
 
-export function extractSection(html: string, role: {id: string; name: string}, purpose: Purpose | 'ability', anchor: string) {
+export function extractSection(html: string, role: {id: string; name: string}, purpose: Purpose | 'ability' | 'overview', anchor: string) {
   const parsed = parseFragment(html);
   const heading = [...walk(parsed)].find(n => isElement(n) && n.tagName === 'h2' && (
     [...walk(n)].some(h => isElement(h) && attr(h, 'id') === anchor) ||

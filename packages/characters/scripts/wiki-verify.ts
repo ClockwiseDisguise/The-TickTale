@@ -17,7 +17,8 @@ type Reviewed = Record<string, string>;
 const requiredConditions: Record<string, string[]> = {
   'Saint.rules': ['能力有效时', '死于处决', '其阵营落败', '都不触发', '醉酒或中毒', '失效', '小怪宝', '最后一名存活恶魔'],
   'Investigator.rules': ['首个夜晚', '得知两名玩家', '一个特定爪牙角色', '其中一人登记为该角色', '不能从中确定是哪一人',
-    '醉酒或中毒', '人选或角色可能失实', '陌客可能登记为爪牙', '间谍可能登记为非爪牙', '得知没有爪牙'],
+    '醉酒或中毒', '人选或角色可能失实', '陌客可能登记为爪牙', '间谍可能登记为非爪牙', '得知没有爪牙', '另一人也可能邪恶', '说书人'],
+  'Mastermind.rules': ['无人被处决，善良获胜', '即便被处决者没死'],
 };
 
 export function checkPacket(packet: ReviewedPacket, reviewed: Reviewed, revisions: Record<string,number>, refs: Set<string>) {
@@ -48,7 +49,7 @@ export async function buildManifest(version: string, assetRoot = dir) {
     if (!source || !full.source.sections[source.section]) throw Error('Source receipt mismatch: ' + role.id);
     files[path] = fingerprint(full);
     refs.add(paragraphId(role.id, 'ability', role.text));
-    for (const p of full.abilityReferences) refs.add(p.id);
+    for (const p of [...full.abilityReferences, ...(full.overviewReferences ?? [])]) refs.add(p.id);
     for (const p of [...roleParagraphs(role.id, 'rules', full.rules), ...roleParagraphs(role.id, 'play', full.playTips), ...source.paragraphs]) refs.add(p.id);
     if (full.playTips.length) plays++;
     if (full.source.sections.bluff) bluffs++;

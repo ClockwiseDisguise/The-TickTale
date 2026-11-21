@@ -64,5 +64,15 @@
       "id": "Chambermaid.ability.3879827e",
       "sha256": "65f93bb7a9e79d5e0017bbb0598bb16f7818b265e0093d93828e1f6d60329253"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Chambermaid.overview.6f9f4550",
+      "sha256": "430fac9a5e687d3f8e746d485b016cae10256dfaf6752c573db43a07c5638825"
+    },
+    {
+      "id": "Chambermaid.overview.22582623",
+      "sha256": "5cbc58c6ae9e530a27fc599e39c39443408ba22fb63dc9d7f9e636884013e174"
+    }
   ]
 }

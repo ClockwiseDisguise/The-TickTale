@@ -51,5 +51,15 @@
       "id": "Sailor.ability.3b7b9992",
       "sha256": "879b581ccd18357307ba38a7b4f486698788cab9070d327868371d1b1fdf577c"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Sailor.overview.76f53c46",
+      "sha256": "3f9dcbed0ffe178762288b82363c79adfbf63d85eeda33dd4bda3f92fc4f166c"
+    },
+    {
+      "id": "Sailor.overview.e531ca30",
+      "sha256": "29bd473fcc386a17381ebd86a1ba9415f320b9ecfd4edcbf3ee3c2641fe58f38"
+    }
   ]
 }

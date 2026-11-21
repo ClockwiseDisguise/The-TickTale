@@ -38,5 +38,19 @@
       "id": "Assassin.ability.81b34c49",
       "sha256": "d38120d6b9f9937c8cf9e1686bee500c8c973ae35e3f051854da7ef81504720c"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Assassin.overview.de165014",
+      "sha256": "4b4ce5f8cfce850b4b3b6bc7bbb7b35310636c76b35cd33645ff643fcdaba0be"
+    },
+    {
+      "id": "Assassin.overview.dcef0403",
+      "sha256": "acb8ac02a34683e11064f6aee3f1713fbf560f3494e41aa70f82f92b72bffba7"
+    },
+    {
+      "id": "Assassin.overview.4fbac3f7",
+      "sha256": "8eec4a44cdd542434e87f2c9451eee109cf96f72de5f3423bcdf1ffea45319b0"
+    }
   ]
 }

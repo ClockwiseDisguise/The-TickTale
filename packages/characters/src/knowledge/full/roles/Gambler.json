@@ -55,5 +55,19 @@
       "id": "Gambler.ability.f561762b",
       "sha256": "053b91d7d1b6941c34cc738b0c920ddd849ddda37c6d8654cb4d0d72dc25961c"
     }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Gambler.overview.f7843b92",
+      "sha256": "32fde7a7cf0c81b347c98f8ba7bdd3db90f440e9d7b56d665179265e2d070b27"
+    },
+    {
+      "id": "Gambler.overview.c96b1fb9",
+      "sha256": "0c75b2fa6a10772528da1986eef7747f389cde86a8087bd08619b2d9354d4f78"
+    },
+    {
+      "id": "Gambler.overview.c7385c74",
+      "sha256": "908119e45f0006abe397b762981dfd09db2e0073eacf4b7be49c813dc631768d"
+    }
   ]
 }
