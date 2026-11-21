@@ -270,7 +270,10 @@ export function createRoomAiDelivery(options: RoomAiPlayersOptions, host: Delive
         const result = await playerFor(input.playerId).speak(speechInput, opportunity, call);
         if (binding && !disposed && !call?.signal?.aborted && now() < (call?.deadlineAt ?? Infinity) &&
           stateFor(seats.get(input.playerId), opportunity)?.revision === before && result.gameId === input.gameId && result.playerId === input.playerId &&
-          result.requestId === opportunity.id) options.memory?.rememberResult(result);
+          result.requestId === opportunity.id) {
+          options.memory?.rememberResult(result);
+          if (result.intent.kind === 'silent') options.onSpeechOutcome?.(input.playerId, opportunity.id, 'silent');
+        }
         if (result.intent.kind === 'silent') noteSpeech('silent');
         if (result.intent.kind === 'silent' && turn === publicTurn && !call?.signal?.aborted) publicTurn = undefined;
         return result;
@@ -287,6 +290,10 @@ export function createRoomAiDelivery(options: RoomAiPlayersOptions, host: Delive
     const id = playerChatId({ gameId: event.gameId, seq: event.entry.seq, senderId: sender, recipientId: recipient });
     if (sendingBubble?.group.seat.profile.id === sender && (!event.operationId || event.operationId === sendingBubble.operation) && sendingBubble.group.peerId === recipient && sendingBubble.body === event.entry.body) {
       sendingBubble.confirmed = event.operationId === sendingBubble.operation;
+      if (sendingBubble.confirmed) {
+        const end = sendingBubble.index + 1 === sendingBubble.group.bodies.length;
+        options.onSpeechOutcome?.(sender, sendingBubble.group.opportunityId, end ? 'complete' : 'partial');
+      }
       groupByMessage.set(id, sendingBubble.group.id);
       if (sendingBubble.index === 0) options.onHumanResponse?.(sendingBubble.group.opportunityId, now());
       options.memory?.applyDelivery({ gameId: event.gameId, playerId: sender, requestId: sendingBubble.group.opportunityId,

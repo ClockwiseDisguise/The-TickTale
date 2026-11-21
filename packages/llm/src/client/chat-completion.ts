@@ -3,15 +3,16 @@ export interface RequestReceipt { readonly usage: RequestUsage | null; readonly 
 export type RequestTask = 'public-chat' | 'human-private-chat' | 'ai-private-chat' | 'ability' | 'nomination' | 'vote' | 'storyteller';
 export type RequestAttempt = 'initial' | 'repair' | 'fallback';
 export interface ModelRequestInfo { readonly model: string; readonly task: RequestTask; readonly attempt: RequestAttempt }
-export type ModelRequestObserver = (info: ModelRequestInfo) => (receipt: RequestReceipt) => void;
+interface PlayerRequestOrigin { readonly day: number; readonly speechOpportunityId?: string }
+export type ModelRequestObserver = (info: ModelRequestInfo, origin?: PlayerRequestOrigin) => (receipt: RequestReceipt) => void;
 
 /** Each invocation owns its completion callback, including concurrent requests. */
-export function observeModelRequest(observer: ModelRequestObserver | undefined, info: ModelRequestInfo): {
+export function observeModelRequest(observer: ModelRequestObserver | undefined, info: ModelRequestInfo, origin?: PlayerRequestOrigin): {
   onRequestStarted: () => void; onRequestFinished: (receipt: RequestReceipt) => void;
 } {
   let finished: ((receipt: RequestReceipt) => void) | undefined;
   return {
-    onRequestStarted: () => { finished = observer?.(info); },
+    onRequestStarted: () => { finished = origin ? observer?.(info, origin) : observer?.(info); },
     onRequestFinished: receipt => { finished?.(receipt); },
   };
 }

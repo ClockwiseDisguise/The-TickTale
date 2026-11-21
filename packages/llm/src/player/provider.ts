@@ -163,7 +163,8 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
                 let raw: string;
                 try {
                   const observer = observeModelRequest(options.onRequest, { model: credential.model, task: requestTask,
-                    attempt: turn > 0 ? 'repair' : attempts > 1 ? 'fallback' : 'initial' });
+                    attempt: turn > 0 ? 'repair' : attempts > 1 ? 'fallback' : 'initial' },
+                    { day: snapshot.day, ...(callType === 'speak' && { speechOpportunityId: prepared.task.id }) });
                   raw = await requestChatCompletion({ ...credential, messages,
                     reserveAttempt: options.reserveAttempt && ((weight, signal) => options.reserveAttempt!(requestTask, prepared.task.id, weight, signal)),
                     onRequestStarted() {

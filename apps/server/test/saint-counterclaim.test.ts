@@ -4,6 +4,7 @@ import type { ChatFetch, PlayerChatMessage, PlayerContext, PlayerTask } from '@t
 import { clientRequestSchema, PROTOCOL_VERSION, type ClientRequest, type RoomViewDto } from '@ticktale/protocol';
 import { createApplication } from '../src/application/create-application.js';
 import type { ApplicationServer } from '../src/server.js';
+import type { RoomGameUsageSummary } from '../src/application/services/room-game-usage.js';
 import { owner, qualityServer } from './room-ai-quality-fixture.js';
 
 const ids = vi.hoisted(() => ({ next: 0 }));
@@ -43,7 +44,8 @@ it.each([{ seat2: 'saint', winner: 'evil' }, { seat2: 'imp', winner: 'good' }])(
       if (task.kind === 'nominate' || task.kind === 'ability') answer = { kind: 'skip' };
       return Response.json({ choices: [{ message: { content: JSON.stringify({ answer }) } }], usage: { prompt_tokens: 20, completion_tokens: 4 } });
     };
-    const started = await qualityServer(model, () => time);
+    const summaries: RoomGameUsageSummary[] = [];
+    const started = await qualityServer(model, () => time, false, summary => summaries.push(summary));
     server = started.server;
     const runtime = started.runtime;
     const send = (actor: ApplicationActor, type: ClientRequest['type'], payload: unknown) => runtime.application.request(actor,
@@ -143,13 +145,21 @@ it.each([{ seat2: 'saint', winner: 'evil' }, { seat2: 'imp', winner: 'good' }])(
     await command('execute'); await pump(5);
     const ended = await snapshot();
     expect(ended.lifecycle).toBe('ended');
+    expect(summaries).toHaveLength(1);
+    const usage = summaries[0]!;
+    expect(usage.speechCost.partial).toEqual({requests:2,receipts:2,inputTokens:40,outputTokens:8});
+    expect(usage.speechCost.complete.requests).toBeGreaterThanOrEqual(2);
+    expect(usage.speechCost.unlinked.requests).toBe(0);
+    expect(usage).toMatchObject({requests: requests.length, receipts: requests.length, inputTokens: requests.length * 20, outputTokens: requests.length * 4});
+    expect(Object.values(usage.speechCost).reduce((sum, value) => sum + value.requests, 0))
+      .toBe(requests.filter(row => ['public', 'direct', 'reply'].includes(row.prompt.task.kind)).length);
     expect(ended.verdict?.winner).toBe(winner);
     if (seat2 === 'saint') expect(ended.verdict?.reason).toBe('saint-executed');
     if (process.env.TICKTALE_COUNTERCLAIM_REPORT === '1') console.info(JSON.stringify({ seat2, winner: ended.verdict?.winner,
       reason: ended.verdict?.reason, requests: requests.length, repairRequests: requests.filter(r => r.turns === 4).length,
       ballots: ended.nominations.at(-1)?.votes, privateSent: delivered.filter(row => row.text === secret).length,
       publicPrefix: delivered.filter(row => row.text === bluff).length, interruptedTails: delivered.filter(row => row.text === interrupted).length,
-      inputTokensSynthetic: requests.length * 20, outputTokensSynthetic: requests.length * 4 }));
+      inputTokensSynthetic: usage.inputTokens, outputTokensSynthetic: usage.outputTokens, speechCost: usage.speechCost }));
     const voted = requests.find(r => r.prompt.task.kind === 'vote' && r.prompt.context.seat === 6)!.prompt.context;
     const original = voted.chat.find(row => row.body === bluff)!;
     const echoes = voted.chat.filter(row => row.body === relay);

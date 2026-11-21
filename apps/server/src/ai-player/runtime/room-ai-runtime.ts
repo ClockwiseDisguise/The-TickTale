@@ -79,7 +79,7 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
       const providers = new Map(bots.map(member => [member.accountId as string, createPlayer({
         roomId: view.id, gameId, memberId: member.accountId, ownerId: view.hostId, signal: usage.signal,
         reserveAttempt: (task, id, weight, signal) => budget.admit(member.accountId, days.get(member.accountId) ?? 0, task, id, weight, signal),
-        onRequest: info => usage.observe(member.accountId, days.get(member.accountId) ?? 0)(info),
+        onRequest: (info, origin) => usage.observe(member.accountId, origin?.day ?? days.get(member.accountId) ?? 0)(info, origin),
       })]));
       room.player = createRoomAiPlayers({
         application: options.application, roomId: view.id, budget, presets, memory: createRoomAiMemory(gameId, memberIds),
@@ -88,7 +88,7 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
         onSeatDay: (id, day) => { days.set(id, day); },
         now: options.now, random: options.random, timing: { ...presets.timing, ...options.timing },
         onHumanQuestion: usage.noteHumanQuestion, onHumanResponse: usage.noteHumanResponse,
-        onSpeech: usage.noteSpeech, onFailure: options.onFailure,
+        onSpeech: usage.noteSpeech, onSpeechOutcome: usage.noteSpeechOutcome, onFailure: options.onFailure,
       });
     } catch (error) { stop(view.id, gameId, 'shutdown'); throw error; }
   }

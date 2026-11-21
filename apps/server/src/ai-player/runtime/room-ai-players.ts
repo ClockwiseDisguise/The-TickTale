@@ -5,6 +5,7 @@ import type { JournalEntry } from '@ticktale/core';
 import { type LlmPlayer, type PlayerChatMessage, type PlayerContext, type PlayerDecisionIntent, type PlayerObservation, type PlayerQuestion, type PlayerResult, type PlayerSpeechState, type PlayerSpeechTiming } from '@ticktale/llm';
 import { PROTOCOL_VERSION, clientRequestSchema, journalPageSchema, type ClientRequest, type GameDto, type SnapshotDto } from '@ticktale/protocol';
 import { RoomError } from '@ticktale/room';
+import type { RoomSpeechOutcome } from '../../application/services/room-game-usage.js';
 import { running, optionalWindow, phaseKey, committedAction, knownSeatResources, playerScriptRoles, publicDaySummary } from './room-ai-player-reference.js';
 import { createRoomAiDelivery, type RoomAiBudget } from './room-ai-delivery.js';
 import type { FrozenPlayerPresets } from './player-presets.js';
@@ -17,6 +18,7 @@ export interface RoomAiPlayersOptions {
   readonly budget?: RoomAiBudget;
   readonly presets?: FrozenPlayerPresets;
   readonly memory?: RoomAiMemory;
+  readonly onSpeechOutcome?: (actor: string, opportunity: string, outcome: RoomSpeechOutcome) => void;
   readonly onHumanQuestion?: (id: string, at: number) => void;
   readonly onHumanResponse?: (id: string, at: number) => void;
   readonly onSeatDay?: (memberId: string, day: number) => void;
