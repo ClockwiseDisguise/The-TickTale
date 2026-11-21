@@ -7,7 +7,6 @@ import { readServerConfig, type ServerConfig } from './config/env.js';
 import { createHttpHandler } from './http/handler.js';
 import { consoleLogger, type Logger } from './logger.js';
 import { createSinglePlayerService } from './application/services/single-player.js';
-import { createSoloGameService } from './application/services/solo-game.js';
 import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import type { ChatFetch } from '@ticktale/llm';
 import { createRoomPlayerModel } from './ai-player/runtime/room-player-model.js';
@@ -36,16 +35,14 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   const config = options.config ?? readServerConfig();
   const logger = options.logger ?? consoleLogger;
   const now = options.now ?? Date.now;
-  let release: ReturnType<typeof createReleaseGate>;
   const container = options.container ?? await createAccountContainer(config, logger, { now });
   let runtime: ReturnType<typeof createApplication> | undefined;
   let unmount: (() => void) | undefined;
   let server: ApplicationServer | undefined;
   let singlePlayer: ReturnType<typeof createSinglePlayerService> | undefined;
-  let soloGame: ReturnType<typeof createSoloGameService> | undefined;
   let wikiKnowledge: ReturnType<typeof createPlayerWikiKnowledge> | undefined;
   try {
-    release = createReleaseGate({ now, marker: options.releaseDrainFile, stamp: options.releaseStampFile, verification: options.releaseVerificationFile });
+    const release = createReleaseGate({ now, marker: options.releaseDrainFile, stamp: options.releaseStampFile, verification: options.releaseVerificationFile });
     const wiki = (options.createWikiKnowledge ?? createPlayerWikiKnowledge)({ now });
     wikiKnowledge = wiki;
     const build = release.status().build;
@@ -63,21 +60,10 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
         ...appOptions, ...progression, now, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
       }),
     });
-    soloGame = createSoloGameService({
-      now,
-      createRuntime: (now, onRoomUsage) => {
-        const runtime = createApplication(container, config.cookieName, { ...appOptions, now, manualClock: true, recordGame: false,
-          createRoomPlayer, onRoomUsage, releaseGames: release.games('legacy') });
-        const closeHandle = release.legacyHandle();
-        return { ...runtime, dispose(reason) { try { runtime.dispose(reason); } finally { closeHandle(); } } };
-      },
-      onUsage: summary => logger.info(`solo game usage ${JSON.stringify(summary)}`),
-      onFailure: message => logger.warn(message),
-    });
     const handler = createHttpHandler({ ...config, ...container, release, application: runtime.application,
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
-      captcha: options.captcha ?? createCaptchaService({ now }), logger, singlePlayer, soloGame });
+      captcha: options.captcha ?? createCaptchaService({ now }), logger, singlePlayer });
     server = createNodeServer(handler) as ApplicationServer;
     server.requestTimeout = 15_000;
     server.headersTimeout = 10_000;
@@ -89,7 +75,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     unmount = mountWebSocket(server, socketApp, { allowedOrigins: config.corsOrigins, now });
   } catch (error) {
     const errors: unknown[] = [error];
-    for (const cleanup of [() => unmount?.(), () => soloGame?.dispose(), () => wikiKnowledge?.dispose(),
+    for (const cleanup of [() => unmount?.(), () => wikiKnowledge?.dispose(),
       () => singlePlayer?.dispose(), () => runtime?.dispose(), () => container.close()]) {
       try { await cleanup(); } catch (failure) { errors.push(failure); }
     }
@@ -100,11 +86,8 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   let closing: Promise<void> | undefined;
   active.shutdown = () => closing ??= (async () => {
     const errors: unknown[] = [];
-    const releaseSummary = release.status();
-    try { if (releaseSummary.build || releaseSummary.lastLegacyRequestAt !== null) logger.info('release traffic ' + JSON.stringify(releaseSummary)); }
-    catch { /* Observability must not delay shutdown. */ }
     // Detach transport first so no cleanup-triggered room notification sends new work.
-    for (const cleanup of [() => unmount?.(), () => soloGame?.dispose(), () => wikiKnowledge?.dispose(),
+    for (const cleanup of [() => unmount?.(), () => wikiKnowledge?.dispose(),
       () => singlePlayer?.dispose(), () => runtime?.dispose(),
       () => new Promise<void>((resolve, reject) => {
         active.closeAllConnections();

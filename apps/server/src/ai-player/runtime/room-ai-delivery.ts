@@ -262,7 +262,7 @@ export function createRoomAiDelivery(options: RoomAiPlayersOptions, host: Delive
         attempts.set(opportunity, count + 1);
         const binding = options.presets?.gameId === input.gameId ? options.presets.seat(input.playerId) : undefined;
         const privateState = binding ? options.memory?.project(input.playerId) : undefined;
-        const speechInput: PlayerContext = binding ? { ...input, speechContractVersion: 2,
+        const speechInput: PlayerContext = binding ? { ...input,
           strategy: { ...privateState?.strategy, preferences: binding.preferences },
           disclosedToAudience: privateState?.disclosedToAudience ?? [],
           speechStyle: speechStyleForOpportunity(binding.style, input, opportunity) } : input;

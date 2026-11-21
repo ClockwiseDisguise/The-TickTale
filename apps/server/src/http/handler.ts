@@ -12,7 +12,6 @@ import { handleAuthRoutes } from './routes/auth.js';
 import { handleFriendsRoutes } from './routes/friends.js';
 import { handleRoomsRoutes } from './routes/rooms.js';
 import { handleSinglePlayerRoutes } from './routes/single-player.js';
-import { handleSoloGameRoutes } from './routes/solo-game.js';
 import { handleSystemRoutes } from './routes/system.js';
 
 export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage, res: ServerResponse) => void {
@@ -39,7 +38,6 @@ export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage
     const route = { req, res, method, path, url };
     if (handleSystemRoutes(route, deps)) return;
     if (await handleSinglePlayerRoutes(route, deps)) return;
-    if (await handleSoloGameRoutes(route, deps)) return;
     if (await handleAuthRoutes(route, deps, authLimiter)) return;
     if (await handleAccountsRoutes(route, deps, authLimiter, recordsLimiter)) return;
     if (await handleAiSettingsRoutes(route, deps, aiSettingsLimiter)) return;

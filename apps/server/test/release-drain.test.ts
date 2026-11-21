@@ -60,13 +60,15 @@ it('restores a stopped PGlite snapshot and reads the same recorded game after a 
 
 it('closes new game admission in every runtime while allowing old games to finish and releases idempotently', () => {
   const marker = stage(), gate = createReleaseGate({ marker, now: () => 1000 });
-  const publicGames = gate.games('ordinary'), legacy = gate.games('legacy'), simulator = gate.games('simulator');
-  publicGames.start('game-1'); legacy.start('game-2'); simulator.start('game-3');
+  const publicGames = gate.games('ordinary'), simulator = gate.games('simulator');
+  publicGames.start('game-1'); simulator.start('game-3');
   writeFileSync(marker, 'operator');
-  for (const lane of [publicGames, legacy, simulator]) expect(() => lane.start('new')).toThrow();
+  for (const lane of [publicGames, simulator]) expect(() => lane.start('new')).toThrow();
   expect(() => publicGames.start('game-1')).not.toThrow();
-  expect(gate.status()).toMatchObject({ draining: true, drained: false, active: { ordinary: 1, legacy: 1, simulator: 1 } });
-  publicGames.stop('game-1'); publicGames.stop('game-1'); legacy.stop('game-2'); simulator.stop('game-3');
+  expect(gate.status()).toMatchObject({ draining: true, drained: false, active: { ordinary: 1, simulator: 1 } });
+  simulator.stop('game-3'); simulator.stop('game-3');
+  expect(gate.status()).toMatchObject({ drained: false, active: { ordinary: 1, simulator: 0 } });
+  publicGames.stop('game-1');
   expect(gate.status()).toMatchObject({ drained: true });
   rmSync(marker);
   publicGames.start('new');
@@ -83,6 +85,7 @@ it('isolates the candidate from client HTTP and socket traffic before commit, th
       .once('error', reject);
   });
   try {
+    expect(await (await fetch(origin + '/api/health')).json()).toEqual({ ok: true, storage: 'memory' });
     expect(await releaseStatus(origin)).toMatchObject({ verifying: true, drained: true });
     expect((await fetch(origin + '/api/auth/login', { method: 'POST', body: '{}' })).status).toBe(503);
     expect(await socketStatus()).toBe(503);
@@ -102,7 +105,7 @@ it('closes the supplied container when the release stamp fails during startup', 
   } finally { await base.shutdown(); }
 });
 
-it('preserves a legacy preparation, simulator and account history through an admission pause', async () => {
+it('preserves an ordinary lobby, simulator and account history through an admission pause', async () => {
   const marker = stage(), server = await createTestServer({ releaseDrainFile: marker });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
@@ -113,56 +116,54 @@ it('preserves a legacy preparation, simulator and account history through an adm
     const headers = { Cookie: login.headers.get('set-cookie')!.split(';')[0]!, 'Content-Type': 'application/json' };
     const read = (path: string) => fetch(origin + path, { headers });
     const post = (path: string, body: unknown) => fetch(origin + path, { method: 'POST', headers, body: JSON.stringify(body) });
-    const preset = await server.services.aiPresets.create({ name: 'fixture', baseUrl: 'https://offline.invalid' });
-    await server.services.aiSettings.update(owner.id as AccountId, [{ id: 'main', presetId: preset.id, model: 'fixture', apiKey: 'fixture' }]);
-    const old = await stateId(post('/api/solo-games', {}));
-    const session = simulationResponseSchema.parse(await json(post('/api/single-player', {}))).state!;
+    const room = await json<{ id: string }>(post('/api/rooms', { title: 'Fixture', roomKey: 'fixture-key', seatCount: 5, memberLimit: 8 }));
+    const ownedRoom = () => json<{ activeRoom: { id: string } }>(read('/api/rooms/mine'));
+    expect((await ownedRoom()).activeRoom.id).toBe(room.id);
+    let session = simulationResponseSchema.parse(await json(post('/api/single-player', {}))).state!;
     const sim = session.id;
-    const simulate = (type: string, payload: Record<string, unknown>) => post('/api/single-player/' + sim, {
+    const simulate = (type: string, payload: Record<string, unknown>) => post('/api/single-player/' + session.id, {
       type: 'request', actorId: session.hostId, request: { version: PROTOCOL_VERSION, kind: 'request',
         requestId: crypto.randomUUID(), type, payload: { roomId: session.snapshot.room.id, ...payload } },
     });
     const roles = ['slayer', 'soldier', 'mayor', 'poisoner', 'imp'];
-    await json(simulate('game.start', { configuration: { seatCount: 5,
+    const start = () => simulate('game.start', { configuration: { seatCount: 5,
       script: { id: 'test', name: '临时模拟', roles: [...roles, 'chef', 'empath', 'washerwoman'], minPlayers: 5, maxPlayers: 15 },
       times: { night: 15, chat: 60, nomination: 10, debate: 15, vote: 5 },
-      rolePresets: roles.map((role, i) => ({ seat: i + 1, role })) } }));
+      rolePresets: roles.map((role, i) => ({ seat: i + 1, role })) } });
+    await json(start());
     expect((await releaseStatus(origin)).active.simulator).toBe(1);
     const historyPath = '/api/accounts/' + owner.id + '/games';
     const history = await json(read(historyPath));
     writeFileSync(marker, 'operator');
-    expect(await stateId(read('/api/solo-games'))).toBe(old);
-    expect(await stateId(post('/api/solo-games', {}))).toBe(old);
-    expect((await post('/api/solo-games/' + old, { type: 'restart' })).status).toBe(503);
+    expect((await ownedRoom()).activeRoom.id).toBe(room.id);
     expect(await stateId(read('/api/single-player'))).toBe(sim);
     expect(await json(read(historyPath))).toEqual(history);
     expect(await releaseStatus(origin)).toMatchObject({ draining: true, drained: false, active: { simulator: 1 } });
     await json(simulate('game.command', { command: { type: 'forceEnd', winner: 'good', reason: '本机模拟器演练结束' } }));
-    expect(await releaseStatus(origin)).toMatchObject({ draining: true, drained: true, legacyHandles: 1, active: { simulator: 0 } });
+    expect(await releaseStatus(origin)).toMatchObject({ draining: true, drained: true, active: { simulator: 0 } });
+    session = simulationResponseSchema.parse(await json(post('/api/single-player/' + sim, { type: 'restart' }))).state!;
+    const blocked = await start();
+    expect(blocked.ok).toBe(false);
+    expect(await blocked.json()).toMatchObject({ error: { code: 'game-busy' } });
+    expect(await releaseStatus(origin)).toMatchObject({ drained: true, active: { ordinary: 0, simulator: 0 } });
     rmSync(marker);
-    const renewed = await stateId(post('/api/solo-games/' + old, { type: 'restart' }));
-    expect(renewed).not.toBe(old);
-    expect(await releaseStatus(origin)).toMatchObject({ draining: false, legacyHandles: 1 });
-    expect(await stateId(read('/api/single-player'))).toBe(sim);
+    await json(start());
+    expect(await releaseStatus(origin)).toMatchObject({ draining: false, active: { simulator: 1 } });
+    expect(await stateId(read('/api/single-player'))).toBe(session.id);
+    expect((await ownedRoom()).activeRoom.id).toBe(room.id);
     expect(await json(read(historyPath))).toEqual(history);
   } finally { await server.shutdown(); }
 });
-it('measures authenticated old route traffic and keeps status free of room, identity, body or secret values', async () => {
-  const marker = stage(), server = await createTestServer({ releaseDrainFile: marker });
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-  const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
-  try {
-    expect(await (await fetch(origin + '/api/health')).json()).toEqual({ ok: true, storage: 'memory' });
-    expect((await fetch(origin + '/api/solo-games')).status).toBe(401);
-    const login = await fetch(origin + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'traveler', password: PASSWORD, ...captchaInput(server) }) });
-    const headers = { Cookie: login.headers.get('set-cookie')!.split(';')[0]!, 'Content-Type': 'application/json' };
-    expect((await fetch(origin + '/api/solo-games', { headers })).status).toBe(200);
-    writeFileSync(marker, 'operator');
-    expect((await fetch(origin + '/api/solo-games', { method: 'POST', headers, body: '{}' })).status).toBe(503);
-    expect((await fetch(origin + '/api/single-player', { headers })).status).toBe(200);
-    const snapshot = await releaseStatus(origin);
-    expect(snapshot).toMatchObject({ schema: 1, draining: true, drained: true, legacyRequests: { read: 1, create: 1 } });
-    expect(JSON.stringify(snapshot)).not.toMatch(/traveler|CorrectHorse|Cookie|chat|fixture-host/);
-  } finally { await server.shutdown(); }
+it('accepts a revision and four artifact hashes and rejects any missing or malformed hash', () => {
+  const stamp = stage(), revision = 'f'.repeat(40), digest = 'a'.repeat(64);
+  const build = { revision, serverSha256: digest, webSha256: digest, knowledgeSha256: digest, presetsSha256: digest };
+  const boot = () => createReleaseGate({ now: () => 1000, stamp });
+  writeFileSync(stamp, JSON.stringify(build));
+  expect(boot().status().build).toEqual(build);
+  for (const field of ['serverSha256', 'webSha256', 'knowledgeSha256', 'presetsSha256']) {
+    for (const value of [undefined, 'invalid']) {
+      writeFileSync(stamp, JSON.stringify({ ...build, [field]: value }));
+      expect(boot).toThrow();
+    }
+  }
 });

@@ -38,6 +38,8 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
   await send('room.chooseStoryteller', { roomId, kind: 'ai' });
   await send('room.setScript', { roomId, script: standardScript(createOfficialRegistry()) });
   await send('room.sit', { roomId, seat: 3 });
+  await expect(send('game.start', { roomId })).rejects.toMatchObject({ code: 'unfilled-seats' });
+  expect(onRoomUsage).not.toHaveBeenCalled();
   const filled = await send('room.fillAiSeats', { roomId }) as RoomViewDto;
   const bots = filled.members.filter(member => member.ai);
   expect(bots.map(member => member.seat).sort()).toEqual([1, 2, 4, 5]);

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createRoomGameUsage, type RoomGameUsageSummary } from '../src/application/services/room-game-usage.js';
 
 it('groups physical attempts by game, participant and day, and reconciles late and duplicate receipts', () => {
@@ -16,7 +16,7 @@ it('groups physical attempts by game, participant and day, and reconciles late a
   game.finish('shutdown');
   expect(reports).toHaveLength(1);
   expect(reports[0]).toMatchObject({ roomId: 'room-A', gameId: 'game-1', requests: 3, receipts: 2, unknownUsageRequests: 1,
-    inputTokens: 751, outputTokens: 24, pendingRequests: 0 });
+    inputTokens: 751, outputTokens: 24, coverage: 2 / 3, pendingRequests: 0 });
   expect(reports[0]!.buckets.map(b => [b.actorId, b.day, b.attempt])).toEqual([
     ['member-A', 1, 'initial'], ['member-A', 1, 'repair'], ['member-B', 2, 'initial'],
   ]);
@@ -65,4 +65,35 @@ it('reconciles physical chat costs with actual prefixes, silence and absent ackn
   });
   expect(report.requests).toBe(7);
   expect(JSON.stringify(report)).not.toContain('never');
+});
+
+it('counts one delivered speech group separately from its two bubbles', () => {
+  const reports: RoomGameUsageSummary[] = [];
+  const usage = createRoomGameUsage('room', 'game', summary => reports.push(summary));
+  usage.noteSpeech('opportunities');
+  usage.noteSpeech('delivered-group');
+  usage.noteSpeech('delivered');
+  usage.noteSpeech('delivered');
+  usage.finish('finished');
+  expect(reports).toMatchObject([{ requests: 0, deliveredGroups: 1, deliveredBubbles: 2,
+    speech: { opportunities: 1, delivered: 2 } }]);
+});
+
+it('bounds the wait for an outstanding receipt without delaying another game', () => {
+  vi.useFakeTimers();
+  try {
+    const reports: RoomGameUsageSummary[] = [];
+    const first = createRoomGameUsage('room-1', 'game-1', value => reports.push(value));
+    const second = createRoomGameUsage('room-2', 'game-2', value => reports.push(value));
+    const pending = first.observe('storyteller', 0)({ model: 'm', task: 'storyteller', attempt: 'initial' });
+    first.finish('shutdown');
+    second.finish('finished');
+    expect(reports.map(value => value.gameId)).toEqual(['game-2']);
+    vi.advanceTimersByTime(1000);
+    expect(reports[1]).toMatchObject({ roomId: 'room-1', gameId: 'game-1', requests: 1, receipts: 0,
+      unknownUsageRequests: 1, pendingRequests: 1 });
+    pending({ usage: { inputTokens: 999, outputTokens: 999 }, durationMs: 2000 });
+    expect(reports[1]!.inputTokens).toBe(0);
+    expect(reports).toHaveLength(2);
+  } finally { vi.useRealTimers(); }
 });

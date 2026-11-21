@@ -12,7 +12,6 @@ import { roleCatalogue } from './roles.js';
 import { createRandomSource } from './random.js';
 import { createStorytellerBridge } from './services/storyteller-bridge.js';
 import { createRoomLlmStoryteller } from './services/room-llm-storyteller.js';
-import type { ModelRequestObserver, AbortSignalLike } from '@ticktale/llm';
 import { createFriendInvitationService } from './services/friend-invitations.js';
 import type { AccountServices } from '../composition/services.js';
 import { consoleLogger, type Logger } from '../logger.js';
@@ -30,8 +29,6 @@ export interface ApplicationOptions {
   readonly recordGame?: boolean;
   readonly releaseBuild?: NonNullable<import('./services/room-game-usage.js').RoomGameUsageSummary['build']>;
   readonly releaseGames?: { start(gameId: string): void; stop(gameId: string): void };
-  readonly onModelRequest?: ModelRequestObserver;
-  readonly storytellerSignal?: AbortSignalLike;
   readonly createRoomPlayer?: RoomAiRuntimeOptions['createPlayer'];
   readonly onRoomUsage?: RoomAiRuntimeOptions['onUsage'];
   readonly playerTiming?: RoomAiRuntimeOptions['timing'];
@@ -95,11 +92,8 @@ export function createApplication(services: AccountServices, cookieName: string,
           let day = 0;
           bridge = createStorytellerBridge(createRoomLlmStoryteller({ services, ownerId,
             getSnapshot: () => { const snapshot = getSnapshot(); day = snapshot.day; return snapshot; },
-            onRequest: info => {
-              const primary = binding.observe('storyteller', day)(info);
-              const extra = options.onModelRequest?.(info);
-              return receipt => { primary(receipt); extra?.(receipt); };
-            }, signal: options.storytellerSignal ?? binding.signal,
+            onRequest: info => binding.observe('storyteller', day)(info),
+            signal: binding.signal,
           }));
         }
         return bridge(decision);
@@ -256,8 +250,8 @@ export function createApplication(services: AccountServices, cookieName: string,
   const reclaimTimer = options.manualClock ? undefined : setInterval(() => { void manager.reclaimFinishedRooms(); }, 900_000);
   timer?.unref();
   reclaimTimer?.unref();
-  return { application, invitations, publishAccountEvent, roomAdministration: manager.administration, tick, dispose(reason: 'restart' | 'shutdown' = 'shutdown') {
+  return { application, invitations, publishAccountEvent, roomAdministration: manager.administration, tick, dispose() {
     if (disposed) return;
-    disposed = true; roomAi.dispose(reason); clearInterval(timer); clearInterval(reclaimTimer); listeners.clear(); failures.clear(); accountEvents.clear(); chatEvents.clear(); manager.dispose();
+    disposed = true; roomAi.dispose(); clearInterval(timer); clearInterval(reclaimTimer); listeners.clear(); failures.clear(); accountEvents.clear(); chatEvents.clear(); manager.dispose();
   } };
 }

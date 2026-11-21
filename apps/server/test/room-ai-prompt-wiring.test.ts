@@ -13,7 +13,7 @@ const now = () => 1000;
 const publicTask = { id: 's', kind: 'public', reason: '回应当前听众。' } as const;
 const voteTask = { id: 'v', kind: 'vote', prompt: '是否举手？', nominator: 1, nominee: 2, isDead: false, canRaise: true, deadVoteAvailable: false } as const;
 const seat: PlayerContext = {
-  gameId: 'synthetic-game', playerId: 'p3', seat: 3, day: 1, phase: 'day', stage: 'chat', speechContractVersion: 2,
+  gameId: 'synthetic-game', playerId: 'p3', seat: 3, day: 1, phase: 'day', stage: 'chat',
   self: { role: 'investigator', alignment: 'good' }, players: Array.from({ length: 8 }, (_, i) => ({ id: 'p' + (i + 1), name: '玩家' + (i + 1), seat: i + 1, alive: true })),
   scriptRoles: [
     { id: 'investigator', name: '调查员', ability: '镇民。首夜得知两人之一是一名爪牙。', mechanics: 'first-night-pair-minion' },

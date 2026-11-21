@@ -1,4 +1,5 @@
 import { createOfficialRegistry } from '@ticktale/characters';
+import { KNOWLEDGE_VERSION, selectBrief } from '@ticktale/characters/knowledge/brief';
 import type { AccountId } from '@ticktale/core';
 import type { ChatFetch, PlayerContext, PlayerRoleAdvice, PlayerSpeechOpportunity } from '@ticktale/llm';
 import type { AccountProfileDto, SnapshotDto } from '@ticktale/protocol';
@@ -21,7 +22,7 @@ const logger = { info() {}, warn() {}, error() {} };
 const now = () => 1000;
 const owner: AccountProfileDto = {
   id: 'af96184d-a49d-48fd-8e28-07fa61c4f0a1', username: 'owner', displayName: '房主',
-  email: 'owner@solo.invalid', avatar: null, createdAt: now(), recordsVisibility: 'private', role: 'user',
+  email: 'owner@example.invalid', avatar: null, createdAt: now(), recordsVisibility: 'private', role: 'user',
 };
 const modelUrl = 'https://model.example/chat/completions';
 const speech: PlayerSpeechOpportunity = { id: 'speech-1', kind: 'public', reason: '轮到你发言。' };
@@ -30,7 +31,9 @@ const investigatorCard = {
   id: 'investigator', name: '调查员', ruleStatus: 'full',
   ability: '镇民。在你的首个夜晚，你会得知两名玩家和一个爪牙角色：这两名玩家之一是该角色。',
 };
-const investigatorAdvice = { roleId: 'investigator', kind: 'bluff', paragraphs: ['可以指向两位善良玩家，并给出一个具体爪牙角色。'] };
+const investigatorBluff = selectBrief(KNOWLEDGE_VERSION, 'investigator', 'bluff', [], 600).packets
+  .find(packet => packet.id === 'Investigator.bluff')!;
+const investigatorAdvice = { roleId: 'investigator', kind: 'bluff', paragraphs: [investigatorBluff.text] };
 
 function seat(gameId = 'game-one'): PlayerContext {
   const players = Array.from({ length: 5 }, (_, i) => ({
@@ -120,7 +123,7 @@ it('loads the same local candidate packets through the ordinary server factory i
     expect(context.coverCandidateIds).toEqual(expect.arrayContaining(['investigator','soldier']));
     const card = context.scriptRoles.find(r => r.id === 'investigator');
     expect(card).toMatchObject(investigatorCard);
-    expect(card?.rulePacket).toMatchObject({id:'Investigator.rules',version:'wiki-2026-11-21.1',sourceRevision:6197});
+    expect(card?.rulePacket).toMatchObject({id:'Investigator.rules',version:KNOWLEDGE_VERSION,sourceRevision:6197});
     expect(card?.rulePacket?.text).toContain('醉酒或中毒');
     expect(context.scriptRoles.filter(r => r.rulePacket).map(r=>r.id).sort()).toEqual(['fortune-teller','investigator','soldier']);
     expect(context.roleAdvice).toContainEqual(investigatorAdvice);

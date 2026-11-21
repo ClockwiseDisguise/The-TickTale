@@ -20,7 +20,7 @@ function addTotals(target: UsageTotals, source: UsageTotals) {
 interface UsageBucket extends UsageTotals, ModelRequestInfo { actorId: string; day: number }
 export interface RoomGameUsageSummary extends UsageTotals {
   readonly build?: { readonly revision: string; readonly serverSha256: string; readonly webSha256: string;
-    readonly knowledgeSha256: string; readonly presetsSha256: string; readonly sharedRoomEntry: boolean;
+    readonly knowledgeSha256: string; readonly presetsSha256: string;
     readonly protocolVersion: number; readonly playerPromptVersion: number };
   readonly roomId: string;
   readonly gameId: string;

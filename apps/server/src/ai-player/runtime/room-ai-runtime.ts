@@ -112,10 +112,10 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
         try { await room.player?.tick(); } catch { if (!disposed) options.onFailure('AI 玩家将在下次时钟重试'); }
       }));
     },
-    dispose(reason: 'shutdown' | 'restart' = 'shutdown') {
+    dispose() {
       if (disposed) return;
       disposed = true;
-      for (const [id, room] of active) stop(id, room.gameId, reason);
+      for (const [id, room] of active) stop(id, room.gameId, 'shutdown');
     },
   };
 }
