@@ -18,7 +18,7 @@ export interface RoomMember { id: string; name: string; avatar?: string; aiContr
 export interface GameSnapshot {
   manualProgression?: true;
   deliveryDelay: { minSeconds: number; maxSeconds: number };
-  storytellerKind?: 'pending' | 'human' | 'ai';
+  storytellerKind?: 'human' | 'ai';
   isRoomHost?: boolean;
   canStartGame?: boolean;
   gameId?: string;

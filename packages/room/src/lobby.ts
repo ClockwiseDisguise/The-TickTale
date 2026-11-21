@@ -43,7 +43,6 @@ export function requirePreparationController(room: Room, actorId: AccountId): vo
 /** 入座/移动共用规则：空座位才能去，说书人永远不占玩家位。 */
 export function takeSeat(room: Room, id: AccountId, seat: number): boolean {
   const member = requireHumanMember(room, id);
-  if (room.storyteller.kind === 'pending') throw new RoomError('role-conflict', 'choose a storyteller before taking seats');
   if (!Number.isInteger(seat) || seat < 1 || seat > room.seatCount) throw new RoomError('invalid-seat', 'seat is outside this room');
   if (isHumanStoryteller(room, id)) throw new RoomError('role-conflict', 'storyteller cannot take a player seat');
   if (member.seat === seat) return false;

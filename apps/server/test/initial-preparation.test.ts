@@ -15,11 +15,10 @@ it('creates five empty seats without choosing a script or allowing distribution'
     expect(snapshot.setup.script).toBeNull();
     expect(snapshot.setup.deliveryDelay).toEqual({ minSeconds: 0, maxSeconds: 0 });
     expect(snapshot.setup.readiness).toMatchObject({ scriptSelected: false, canStart: false });
-    expect(snapshot.room.storyteller).toEqual({ kind: 'pending' });
-    expect(snapshot.configuration).toBeUndefined();
+    expect(snapshot.room.storyteller).toEqual({ kind: 'human', accountId: host.id });
+    expect(snapshot.configuration?.deliveryDelay).toEqual({ minSeconds: 0, maxSeconds: 0 });
     const request = (type: string, payload: unknown, actor = host) => runtime.application.request(actor,
       clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type, payload }));
-    await request('room.chooseStoryteller', { roomId: room.id, kind: 'human' });
     await request('room.setDeliveryDelay', { roomId: room.id, minSeconds: 10, maxSeconds: 30 });
     const saved = await runtime.application.snapshot(host, room.id);
     expect(saved.setup.deliveryDelay).toEqual({ minSeconds: 10, maxSeconds: 30 });

@@ -51,7 +51,7 @@ const request: ClientRequest = {
 };
 ```
 
-`session.get` 建立/恢复订阅并返回当前授权状态快照（不含日志内容，只带 `journalHead/journalEpoch`）。公共 `setup` 与仅真人说书人可见的 `configuration` 均由同一管理器生成。所有房间先处于 `storyteller.kind = pending`，由房主通过 `room.chooseStoryteller` 显式选择真人或 AI。房间职务只使用必填的 `storyteller` 判定。真人角色预设及准备期选择保存在浏览器本地草稿，开局必须一次提交 `game.start { roomId, configuration: { seatCount, script, rolePresets, times } }`；服务器校验后原子提交。AI 房仅接受房主的 `game.start { roomId }`，角色由服务器随机生成；公开设置通过 `room.setScript`、座位与 `room.setTime` 命令管理。分步角色预设和准备期选择命令已删除。AI 失败保留原问题，当前房主通过独立的 `storyteller.retry { roomId }` 重试。`game.command`、`decision.answer`、`decision.abandon`、`vote.set`、`vote.advance` 使用协议主出口定义的严格载荷。
+`session.get` 建立/恢复订阅并返回当前授权状态快照（不含日志内容，只带 `journalHead/journalEpoch`）。公共 `setup` 与仅真人说书人可见的 `configuration` 均由同一管理器生成。创建房间即由建房者担任未入座的真人说书人；房主可通过 `room.chooseStoryteller` 切换真人或 AI 主持，重复当前选择幂等。房间职务只使用必填的 `storyteller` 判定。真人角色预设及准备期选择保存在浏览器本地草稿，开局必须一次提交 `game.start { roomId, configuration: { seatCount, script, rolePresets, times } }`；服务器校验后原子提交。AI 房仅接受房主的 `game.start { roomId }`，角色由服务器随机生成；公开设置通过 `room.setScript`、座位与 `room.setTime` 命令管理。分步角色预设和准备期选择命令已删除。AI 失败保留原问题，当前房主通过独立的 `storyteller.retry { roomId }` 重试。`game.command`、`decision.answer`、`decision.abandon`、`vote.set`、`vote.advance` 使用协议主出口定义的严格载荷。
 
 推荐先读 [Logging.md](./Logging.md) 的完整送达契约。session.journal 请求 { roomId, afterOffset, epoch }，响应 { entries: JournalEntry[], head, epoch, hasMore }；条目直接复用 core schema。服务端每页最多 500 条及 262144 UTF-8 字节页面 JSON，客户端不能传 limit。下一页 offset 加 entries.length，按 hasMore 继续；offset 是送达位置，不是原 seq，truth 页内原 seq 可倒序。game、权限或 epoch 变化立即清空缓存从零读；响应 epoch 不同视为新流第一页，跨代次不合并 ID。普通流的 seq/id/actionId 为查看者局部安全映射。读取绕过响应缓存，但仍鉴权和限流，不建立订阅或广播。
 

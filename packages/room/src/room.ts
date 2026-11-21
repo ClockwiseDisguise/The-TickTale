@@ -5,7 +5,6 @@ import type { DeliveryDelay } from './delivery-clock.js';
 export type SpectatorVisibility = 'public' | 'storyteller';
 export type RoomState = 'lobby' | 'playing' | 'finished' | 'closed';
 export type RoomStoryteller =
-  | { readonly kind: 'pending' }
   | { readonly kind: 'human'; readonly accountId: AccountId }
   | { readonly kind: 'ai' };
 

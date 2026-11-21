@@ -20,7 +20,6 @@ export const roomMemberSchema = z.strictObject({
 });
 
 export const storytellerSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('pending') }),
   z.strictObject({ kind: z.literal('human'), accountId: identifierSchema }),
   z.strictObject({ kind: z.literal('ai') }),
 ]);
@@ -52,7 +51,6 @@ export const roomViewSchema = z.strictObject({
     || room.members.some((member) => member.joinedAt < room.createdAt || member.joinedAt > room.updatedAt)
     /** AI 必须占座，且不能同时是房主：AI 不经 join 进入，房主职责仍需真人承担。 */
     || room.members.some((member) => member.ai === true && (member.seat === null || member.accountId === room.hostId))
-    || (room.storyteller.kind === 'pending' && room.status !== 'lobby' && room.status !== 'closed')
     || (room.status !== 'closed' && (!ids.has(room.hostId)
       || (room.storyteller.kind === 'human' && (!storyteller || storyteller.seat !== null))))) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent room snapshot' });

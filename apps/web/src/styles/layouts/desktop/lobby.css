@@ -63,13 +63,6 @@
 .identity-card ul { text-align: left; display: inline-flex; flex-direction: column; padding-left: 17px; gap: .5rem; font-size: 0.875rem; margin: 24px 0 31px; }
 .identity-card__action { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; font-size: 0.9375rem; }
 .identity-note { text-align: center; display: flex; justify-content: center; align-items: center; gap: .5rem; font-size: 0.875rem; margin-top: 30px; }
-.storyteller-choice-page .entry-steps { justify-content: center; margin-bottom: 24px; }
-.storyteller-choice-page .identity-card { display: flex; flex-direction: column; }
-.storyteller-choice-page .identity-card > p { margin-bottom: 24px; }
-.storyteller-choice-page .identity-card__action { margin-top: auto; }
-.storyteller-choice-note { max-width: 830px; margin: 28px auto 0; text-align: center; font-size: .875rem; }
-.storyteller-choice-note .text-button { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; }
-.storyteller-choice-error { max-width: 830px; margin: 16px auto; text-align: center; }
 @media (max-width: 1050px) {
   .lobby-page { width: calc(100% - 48px); }
   .lobby-cards { gap: 16px; }

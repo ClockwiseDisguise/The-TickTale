@@ -25,7 +25,7 @@ function kit(available = true, overrides: Partial<RoomManagerDeps> = {}) {
 it('binds AI hosting to the host without auto-seating, and lets the host switch back and forth', async () => {
   const { manager } = kit();
   const room = await manager.create(host, { title: 'AI 房间', roomKey: 'test-key' });
-  expect(room.storyteller).toEqual({ kind: 'pending' });
+  expect(room.storyteller).toEqual({ kind: 'human', accountId: host.accountId });
   await expect(manager.sit(room.id, host.accountId, 1)).rejects.toMatchObject({ code: 'role-conflict' });
   const [chosen, duplicate] = await Promise.all([
     manager.chooseStoryteller(room.id, host.accountId, 'ai'),

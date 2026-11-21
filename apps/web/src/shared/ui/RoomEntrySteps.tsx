@@ -1,12 +1,11 @@
 import { Check } from 'lucide-react';
 
-type EntryStep = 'entry' | 'room' | 'storyteller' | 'ready';
+type EntryStep = 'entry' | 'room' | 'ready';
 
 export function RoomEntrySteps({ flow, current }: { flow: 'create' | 'join'; current: EntryStep }) {
   const steps: { id: EntryStep; label: string }[] = [
     { id: 'entry', label: '选择进入方式' },
     { id: 'room', label: flow === 'create' ? '创建房间' : '加入房间' },
-    ...(flow === 'create' ? [{ id: 'storyteller' as const, label: '选择说书人' }] : []),
     { id: 'ready', label: '准备开始' },
   ];
   const active = steps.findIndex(step => step.id === current);

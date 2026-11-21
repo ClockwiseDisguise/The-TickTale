@@ -12,7 +12,7 @@
 
 | 工作台操作 | 服务端请求 |
 | --- | --- |
-| 身份选择 | room.chooseStoryteller；所有建房入口先进入 pending |
+| 切换主持方式 | room.chooseStoryteller；创建即真人主持，重复当前选择幂等 |
 | 公开剧本、座位 | room.setScript / addSeat / setSeatCount / removeSeat |
 | 真人角色预设与随机配置 | 本地 preparation 草稿，随 game.start.configuration 提交 |
 | 真人角色配置要求 | 本地规则候选与 choices，随完整开局配置提交 |

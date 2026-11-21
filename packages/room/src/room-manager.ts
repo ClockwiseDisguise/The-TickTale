@@ -53,7 +53,6 @@ function seatRange(room: Room): { readonly min: number; readonly max: number } {
 
 /** 房主重复提交同一说书人选择时保持幂等；换人/换模式则继续提交变更。 */
 function sameStoryteller(room: Room, kind: 'human' | 'ai', actorId: AccountId): boolean {
-  if (room.storyteller.kind === 'pending') return false;
   if (room.storyteller.kind === 'ai') return kind === 'ai';
   return kind === 'human' && room.storyteller.accountId === actorId;
 }
@@ -631,7 +630,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           const now = readRoomTime(deps.now);
           const room: Room = {
             id, title, status: 'lobby', hostId: owner.accountId,
-            storyteller: { kind: 'pending' },
+            storyteller: { kind: 'human', accountId: owner.accountId },
             seatCount, seatIds: Array.from({ length: seatCount }, (_, i) => `seat-${i + 1}`), memberLimit, spectatorVisibility: 'public', keyHash,
             script: null, rolePresets: [], deliveryDelay: { ...DEFAULT_DELIVERY_DELAY },
             members: [{ ...owner, seat: null, joinedAt: now }], bannedAccountIds: [],

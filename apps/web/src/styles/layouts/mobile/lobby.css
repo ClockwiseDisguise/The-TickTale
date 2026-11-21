@@ -42,13 +42,6 @@
 .identity-card ul { text-align: left; display: inline-flex; flex-direction: column; padding-left: 17px; gap: .5rem; font-size: 0.875rem; }
 .identity-card__action { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; font-size: 0.9375rem; }
 .identity-note { display: flex; justify-content: center; gap: .5rem; margin-top: 30px; }
-.storyteller-choice-page .entry-steps { justify-content: center; margin-top: 0; margin-bottom: 24px; }
-.storyteller-choice-page .identity-card { display: flex; flex-direction: column; }
-.storyteller-choice-page .identity-card > p { margin-bottom: 24px; }
-.storyteller-choice-page .identity-card__action { margin-top: auto; }
-.storyteller-choice-note { max-width: 450px; margin: 24px auto 0; text-align: center; font-size: .8125rem; }
-.storyteller-choice-note .text-button { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; }
-.storyteller-choice-error { max-width: 450px; margin: 16px auto; text-align: center; }
 .lobby-hero__art { right: -30px; }
 .lobby-hero__art > img { right: -40px; }
 .lobby-hero__caption { display: none; }

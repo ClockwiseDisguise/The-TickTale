@@ -9,12 +9,12 @@ import type { RoomEntry } from '../../src/shared/types';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
-it.each([true, false])('shows storyteller selection only as part of the create flow (creating=%s)', creating => {
+it.each([true, false])('shows the entry, room and ready steps without a storyteller step (creating=%s)', creating => {
   render(<RoomForm creating={creating} profile={profile} onEnterRoom={() => {}} onNavigate={() => {}} onResume={() => {}} notify={() => {}} />);
   const steps = screen.getByRole('list', { name: creating ? '建房进度' : '加入进度' });
-  expect(within(steps).getAllByRole('listitem')).toHaveLength(creating ? 4 : 3);
+  expect(within(steps).getAllByRole('listitem')).toHaveLength(3);
   expect(within(steps).getByText(creating ? '创建房间' : '加入房间').closest('li')?.getAttribute('aria-current')).toBe('step');
-  expect(!!within(steps).queryByText('选择说书人')).toBe(creating);
+  expect(within(steps).queryByText('选择说书人')).toBeNull();
   expect(within(steps).getByText('准备开始')).toBeTruthy();
 });
 
@@ -33,7 +33,7 @@ it('fires automatic entry once even when the still-visible parent rerenders whil
   fireEvent.change(document.getElementById('room-key')!, { target: { value: 'ROOM123' } });
   fireEvent.click(screen.getByRole('button', { name: '创建房间' }));
   await act(async () => { await vi.advanceTimersByTimeAsync(300); });
-  expect(screen.getByRole('button', { name: '下一步：选择说书人' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '进入房间' })).toBeTruthy();
   await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
   expect(screen.getByText('进入次数：1')).toBeTruthy();
   await act(async () => { await vi.advanceTimersByTimeAsync(100); });

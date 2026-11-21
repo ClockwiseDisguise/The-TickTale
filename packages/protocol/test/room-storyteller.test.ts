@@ -3,28 +3,28 @@ import { PROTOCOL_VERSION, clientRequestSchema, createRoomRequestSchema, roomVie
 
 const room = {
   id: '123456', title: 'AI 房间', status: 'lobby', hostId: 'host',
-  storyteller: { kind: 'pending' }, seatCount: 5, memberLimit: 32, spectatorVisibility: 'public',
+  storyteller: { kind: 'human', accountId: 'host' }, seatCount: 5, memberLimit: 32, spectatorVisibility: 'public',
   members: [{ accountId: 'host', displayName: '房主', seat: null, joinedAt: 0 }],
   version: 0, createdAt: 0, updatedAt: 0,
 };
 
-it('represents a pending room and an AI room whose host is a seated player', () => {
+it('represents a human-hosted lobby and an AI room whose host is a seated player', () => {
   expect(roomViewSchema.safeParse(room).success).toBe(true);
   expect(roomViewSchema.safeParse({
     ...room, storyteller: { kind: 'ai' }, members: [{ ...room.members[0], seat: 1 }],
   }).success).toBe(true);
   expect(roomViewSchema.safeParse({ ...room, storyteller: { kind: 'human', accountId: 'missing' } }).success).toBe(false);
   const { storyteller, ...missingIdentity } = room;
-  expect(storyteller.kind).toBe('pending');
+  expect(storyteller.kind).toBe('human');
   expect(roomViewSchema.safeParse(missingIdentity).success).toBe(false);
   expect(roomViewSchema.safeParse({ ...room, storytellerId: null }).success).toBe(false);
-  expect(roomViewSchema.safeParse({ ...room, status: 'playing' }).success).toBe(false);
+  expect(roomViewSchema.safeParse({ ...room, storyteller: { kind: 'pending' } }).success).toBe(false);
 });
 
 it('creates rooms without client-supplied storyteller identity or hosting defaults', () => {
   const input = { title: '新房间', roomKey: 'test-key' };
   expect(createRoomRequestSchema.safeParse(input).success).toBe(true);
-  for (const patch of [{ storyteller: 'pending' }, { storyteller: 'human' }, { storytellerId: 'host' }]) {
+  for (const patch of [{ storyteller: 'human' }, { storyteller: 'ai' }, { storytellerId: 'host' }]) {
     expect(createRoomRequestSchema.safeParse({ ...input, ...patch }).success).toBe(false);
   }
 });

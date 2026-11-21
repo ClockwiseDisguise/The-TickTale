@@ -12,7 +12,7 @@ setup.requirements 描述角色需要预先提供的值，例如酒鬼的 disgui
 
 ## 房间身份与配置归属
 
-房间统一使用必填的 storyteller：pending、human + accountId 或 ai，所有建房入口都先进入 pending，再由当前房主选择主持类型。
+房间使用必填的 storyteller：human + accountId 或 ai。创建房间即由建房者担任未入座的真人说书人；需要 AI 主持时再由当前房主切换。
 
 - 真人房：说书人在浏览器 preparation 草稿中编辑角色与 choices，只有该账号可提交最终配置。
 - AI 房：房主为普通玩家，只设置公开剧本、人数和时间；服务器在开局时生成完整随机角色与 choices。

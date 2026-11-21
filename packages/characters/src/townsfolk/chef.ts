@@ -38,5 +38,5 @@ export const chef = defineCharacter('chef', '厨师', {
   firstNightOrder: 132,
   hooks: {
     onFirstNight: learnEvilNeighborPairs,
-  },
+  },  
 });
