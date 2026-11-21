@@ -1,0 +1,1393 @@
+{
+  "rules": [
+    {
+      "kind": "p",
+      "text": "无"
+    }
+  ],
+  "playTips": [
+    {
+      "kind": "list",
+      "items": [
+        "魔鬼代言人会干扰流程，即使被处决成功，也让被提名的玩家存活。可想而知，一个时机敏锐的聪明玩家，可以利用这个能力，严重破坏善良阵营猎杀恶魔的能力！",
+        "保护你的恶魔——如果你认为他们可能被处决！因为你的保护不能连续两次对同一个玩家起作用，所以选择恶魔的时机非常重要——如果你在血腥的一天让恶魔孤立无援，那你和你的队伍可能会为此付出代价！密切关注善良团队、他们的信息以及他们的怀疑导向。",
+        "如果你能活到最后一天，就做好保护你的恶魔的准备。（注意此时吟游诗人或旅店老板如果活着——他们可能会处决你，然后以这种方式打断恶魔的能力，从而在最后一刻推翻你们。）",
+        "保护自己和其他爪牙。尽管保护恶魔才是你的头等大事，但活着的邪恶玩家越多越好！如果您有一个主谋尤其如此，只有在其他一切都失败时他们才能幸存下来，或者甚至只是一个还没有刺伤任何人的刺客，他才会受益。就像恶魔一样，注意善良团队怀疑谁，并尝试用他们的目标来确定你授予谁免疫处决的机会。",
+        "保护你认为会被处决的善良玩家——这样做的好处是让这些玩家看起来非常可疑，特别是如果善良阵营已经知道（或怀疑）你在游戏中。虽然其他能力可以让一名善良玩家免于被执行，但那你适时的拯救加上一个耳语动作或只是因为偏执的善良玩家思维会让他们怀疑那些可怜的笨蛋。",
+        "您可以使用您的能力来模仿防止处决的善良角色能力 - 例如，茶艺师、水手或和平主义者。在所有这些伪装中，和平主义者是最简单的伪装，因为它的能力是随机的，所以善良团队不能尝试通过连续两次处决同一个玩家来“测试”你——但如果你认为你可以侥幸逃脱，你的虚张声势会显得格外稳固！"
+      ]
+    }
+  ],
+  "source": {
+    "revisionId": 4894,
+    "sections": {
+      "rules": "规则细节",
+      "play": "提示与技巧",
+      "counter": "对抗魔鬼代言人"
+    }
+  },
+  "citedSection": {
+    "section": "counter",
+    "sha256": "86d932642db3e36ccdaf8416f108e2dc67aad21458aa09cc6c0ad38d111e5f08",
+    "paragraphs": [
+      {
+        "id": "Devilsadvocate.counter.e0a1a798",
+        "sha256": "29d577ee4f64b8a2ca822487ed49779bcbcf8e681c6ce95905e87bac5e687575"
+      },
+      {
+        "id": "Devilsadvocate.counter.8aedbf84",
+        "sha256": "c05e35f910ed863bd941010680a08e713276e9cb815b85e2fa600061d9dff545"
+      },
+      {
+        "id": "Devilsadvocate.counter.0606d2ba",
+        "sha256": "2577a80fd1d2c97b5799d1c729c008471301309c3478d13155aea57a7103c316"
+      },
+      {
+        "id": "Devilsadvocate.counter.69e6eef4",
+        "sha256": "9ce973709aecb76b8c2b352cf94ecf8c58db4593454d2782f6fe5c2c354f9279"
+      },
+      {
+        "id": "Devilsadvocate.counter.1f2f6dbb",
+        "sha256": "98741bf057ba6c19b1480b59e233489497c85f45831bac64033b3d018ad2ac7e"
+      }
+    ]
+  },
+  "abilityReferences": [
+    {
+      "id": "Devilsadvocate.ability.1af9e316",
+      "sha256": "0787ce45b44f1e71c40605f185452ef6f95980ec32ad13de6b16147645bf1070"
+    }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“如果异议被驳回，我的委托人将进行无罪申辩，理由是控方不遵守法规第27章B条——针对动词进行非正确或误导性的词形变化。昨晚有九名陪审团成员死亡，这个事实只不过是表面证据，正如威尔斯诉图勒案所开创的先例，这是无罪释放的进一步理由。”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Devilsadvocate.背景故事.5fabeafd",
+          "text": "“如果异议被驳回，我的委托人将进行无罪申辩，理由是控方不遵守法规第27章B条——针对动词进行非正确或误导性的词形变化。昨晚有九名陪审团成员死亡，这个事实只不过是表面证据，正如威尔斯诉图勒案所开创的先例，这是无罪释放的进一步理由。”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "每个夜晚，你要选择一名存活的玩家（与上个夜晚不同）：如果明天白天他被处决，他不会死亡。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Devilsadvocate.ability.1af9e316",
+          "text": "每个夜晚，你要选择一名存活的玩家（与上个夜晚不同）：如果明天白天他被处决，他不会死亡。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "魔鬼代言人能在处决中拯救玩家。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "每个夜晚，魔鬼代言人需要选择一名存活的玩家，保护他不会因处决而死亡。在下一个白天，如果该玩家被处决，处决会成功但该玩家依然存活。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "魔鬼代言人不能连续两个夜晚选择同一名玩家，无论该玩家是否从处决中被救出，并且魔鬼代言人也不能选择被当作死亡的僵怖。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Devilsadvocate.overview.c78dd752",
+          "text": "魔鬼代言人能在处决中拯救玩家。"
+        },
+        {
+          "id": "Devilsadvocate.overview.fd0f667b",
+          "text": "每个夜晚，魔鬼代言人需要选择一名存活的玩家，保护他不会因处决而死亡。在下一个白天，如果该玩家被处决，处决会成功但该玩家依然存活。"
+        },
+        {
+          "id": "Devilsadvocate.overview.0d5d4a53",
+          "text": "魔鬼代言人不能连续两个夜晚选择同一名玩家，无论该玩家是否从处决中被救出，并且魔鬼代言人也不能选择被当作死亡的僵怖。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "在夜晚，"
+        },
+        {
+          "kind": "text",
+          "text": "魔鬼代言人"
+        },
+        {
+          "kind": "text",
+          "text": "保护了自己。在下一个白天，"
+        },
+        {
+          "kind": "text",
+          "text": "魔鬼代言人"
+        },
+        {
+          "kind": "text",
+          "text": "被处决但依然存活。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "魔鬼代言人"
+        },
+        {
+          "kind": "text",
+          "text": "保护了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+          "children": [
+            {
+              "kind": "text",
+              "text": "僵怖"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+          "children": [
+            {
+              "kind": "text",
+              "text": "僵怖"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "被处决但依然存活，因此其生命标记不翻面。在下一个白天，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+          "children": [
+            {
+              "kind": "text",
+              "text": "僵怖"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "再次被处决，并且被当作已死亡。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "魔鬼代言人"
+        },
+        {
+          "kind": "text",
+          "text": "保护了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%95%99%E7%88%B6",
+          "children": [
+            {
+              "kind": "text",
+              "text": "教父"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%95%99%E7%88%B6",
+          "children": [
+            {
+              "kind": "text",
+              "text": "教父"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "被处决但依然存活。之后，"
+        },
+        {
+          "kind": "text",
+          "text": "魔鬼代言人"
+        },
+        {
+          "kind": "text",
+          "text": "保护了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BF%AE%E8%A1%A5%E5%8C%A0",
+          "children": [
+            {
+              "kind": "text",
+              "text": "修补匠"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BF%AE%E8%A1%A5%E5%8C%A0",
+          "children": [
+            {
+              "kind": "text",
+              "text": "修补匠"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "被处决，但是由于"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BF%AE%E8%A1%A5%E5%8C%A0",
+          "children": [
+            {
+              "kind": "text",
+              "text": "修补匠"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的能力，说书人还是杀死了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BF%AE%E8%A1%A5%E5%8C%A0",
+          "children": [
+            {
+              "kind": "text",
+              "text": "修补匠"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。（注：此时说书人宣布的是修补匠被处决，然后死亡，但并没有说明死亡原因，因此可能会被其他玩家误以为修补匠是死于处决）之后，"
+        },
+        {
+          "kind": "text",
+          "text": "魔鬼代言人"
+        },
+        {
+          "kind": "text",
+          "text": "保护了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9C%88%E4%B9%8B%E5%AD%90",
+          "children": [
+            {
+              "kind": "text",
+              "text": "月之子"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，并且"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B3%95%E5%AE%98",
+          "children": [
+            {
+              "kind": "text",
+              "text": "法官"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "强制让本次处决成功——处决被执行，但"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9C%88%E4%B9%8B%E5%AD%90",
+          "children": [
+            {
+              "kind": "text",
+              "text": "月之子"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "依然存活。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "每个夜晚，唤醒魔鬼代言人。让魔鬼代言人指向任意一名玩家。如果魔鬼代言人选择了他上一夜曾选择的玩家或已死亡的玩家，提醒他更换目标。让魔鬼代言人重新入睡。将“处决不死”提示标记放置到该玩家的角色标记旁。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "如果标有“处决不死”的玩家被处决，宣布该玩家被处决但依然存活。（不要说明原因。）\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Devilsadvocate.运作方式.755dab61",
+          "text": "每个夜晚，唤醒魔鬼代言人。让魔鬼代言人指向任意一名玩家。如果魔鬼代言人选择了他上一夜曾选择的玩家或已死亡的玩家，提醒他更换目标。让魔鬼代言人重新入睡。将“处决不死”提示标记放置到该玩家的角色标记旁。"
+        },
+        {
+          "id": "Devilsadvocate.运作方式.95749674",
+          "text": "如果标有“处决不死”的玩家被处决，宣布该玩家被处决但依然存活。（不要说明原因。）"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "处决不死"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在魔鬼代言人行动并选择了玩家后放置。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：在魔鬼代言人选择的玩家角色标记旁放置。魔鬼代言人不能选择已经放置有“处决不死”标记的玩家。如果魔鬼代言人醉酒中毒，该标记不会有任何效果，但你仍然需要放置该标记，用于提示在下一夜让魔鬼代言人不能选择今夜选择的这名玩家。在魔典中将提示标记倒置，代表该提示标记没有任何效果，仅用于标记该玩家被魔鬼代言人选择过。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：在魔鬼代言人选择了下一个目标后，或魔鬼代言人死亡或离场时。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Devilsadvocate.提示标记.156732c4",
+          "text": "处决不死"
+        },
+        {
+          "id": "Devilsadvocate.提示标记.d634a807",
+          "text": "放置时机：在魔鬼代言人行动并选择了玩家后放置。"
+        },
+        {
+          "id": "Devilsadvocate.提示标记.8ac6ed92",
+          "text": "放置条件：在魔鬼代言人选择的玩家角色标记旁放置。魔鬼代言人不能选择已经放置有“处决不死”标记的玩家。如果魔鬼代言人醉酒中毒，该标记不会有任何效果，但你仍然需要放置该标记，用于提示在下一夜让魔鬼代言人不能选择今夜选择的这名玩家。在魔典中将提示标记倒置，代表该提示标记没有任何效果，仅用于标记该玩家被魔鬼代言人选择过。"
+        },
+        {
+          "id": "Devilsadvocate.提示标记.6651a3cf",
+          "text": "移除时机：在魔鬼代言人选择了下一个目标后，或魔鬼代言人死亡或离场时。"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "无\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Devilsadvocate.rules.659aa23f",
+          "text": "无"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "魔鬼代言人"
+                },
+                {
+                  "kind": "text",
+                  "text": "会干扰流程，即使被处决成功，也让被提名的玩家存活。可想而知，一个时机敏锐的聪明玩家，可以利用这个能力，严重破坏善良阵营猎杀恶魔的能力！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "保护你的恶魔——如果你认为他们可能被处决！因为你的保护不能连续两次对同一个玩家起作用，所以选择恶魔的时机非常重要——如果你在血腥的一天让恶魔孤立无援，那你和你的队伍可能会为此付出代价！密切关注善良团队、他们的信息以及他们的怀疑导向。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你能活到最后一天，就做好保护你的恶魔的准备。（注意此时"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%90%9F%E6%B8%B8%E8%AF%97%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "吟游诗人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%97%85%E5%BA%97%E8%80%81%E6%9D%BF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "旅店老板"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "如果活着——他们可能会处决你，然后以这种方式打断恶魔的能力，从而在最后一刻推翻你们。）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "保护自己和其他爪牙。尽管保护恶魔才是你的头等大事，但活着的邪恶玩家越多越好！如果您有一个"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%B8%BB%E8%B0%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "主谋"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "尤其如此，只有在其他一切都失败时他们才能幸存下来，或者甚至只是一个还没有刺伤任何人的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%88%BA%E5%AE%A2",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "刺客"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，他才会受益。就像恶魔一样，注意善良团队怀疑谁，并尝试用他们的目标来确定你授予谁免疫处决的机会。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "保护你认为会被处决的善良玩家——这样做的好处是让这些玩家看起来非常可疑，特别是如果善良阵营已经知道（或怀疑）你在游戏中。虽然其他能力可以让一名善良玩家免于被执行，但那你适时的拯救加上一个耳语动作或只是因为偏执的善良玩家思维会让他们怀疑那些可怜的笨蛋。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "您可以使用您的能力来模仿防止处决的善良角色能力 - 例如，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "茶艺师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B0%B4%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "水手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%92%8C%E5%B9%B3%E4%B8%BB%E4%B9%89%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "和平主义者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。在所有这些伪装中，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%92%8C%E5%B9%B3%E4%B8%BB%E4%B9%89%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "和平主义者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "是最简单的伪装，因为它的能力是随机的，所以善良团队不能尝试通过连续两次处决同一个玩家来“测试”你——但如果你认为你可以侥幸逃脱，你的虚张声势会显得格外稳固！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Devilsadvocate.play.9998760d",
+          "text": "魔鬼代言人会干扰流程，即使被处决成功，也让被提名的玩家存活。可想而知，一个时机敏锐的聪明玩家，可以利用这个能力，严重破坏善良阵营猎杀恶魔的能力！"
+        },
+        {
+          "id": "Devilsadvocate.play.96f9befc",
+          "text": "保护你的恶魔——如果你认为他们可能被处决！因为你的保护不能连续两次对同一个玩家起作用，所以选择恶魔的时机非常重要——如果你在血腥的一天让恶魔孤立无援，那你和你的队伍可能会为此付出代价！密切关注善良团队、他们的信息以及他们的怀疑导向。"
+        },
+        {
+          "id": "Devilsadvocate.play.1afc7e9d",
+          "text": "如果你能活到最后一天，就做好保护你的恶魔的准备。（注意此时吟游诗人或旅店老板如果活着——他们可能会处决你，然后以这种方式打断恶魔的能力，从而在最后一刻推翻你们。）"
+        },
+        {
+          "id": "Devilsadvocate.play.9a5b5447",
+          "text": "保护自己和其他爪牙。尽管保护恶魔才是你的头等大事，但活着的邪恶玩家越多越好！如果您有一个主谋尤其如此，只有在其他一切都失败时他们才能幸存下来，或者甚至只是一个还没有刺伤任何人的刺客，他才会受益。就像恶魔一样，注意善良团队怀疑谁，并尝试用他们的目标来确定你授予谁免疫处决的机会。"
+        },
+        {
+          "id": "Devilsadvocate.play.abb3f609",
+          "text": "保护你认为会被处决的善良玩家——这样做的好处是让这些玩家看起来非常可疑，特别是如果善良阵营已经知道（或怀疑）你在游戏中。虽然其他能力可以让一名善良玩家免于被执行，但那你适时的拯救加上一个耳语动作或只是因为偏执的善良玩家思维会让他们怀疑那些可怜的笨蛋。"
+        },
+        {
+          "id": "Devilsadvocate.play.320ef7ad",
+          "text": "您可以使用您的能力来模仿防止处决的善良角色能力 - 例如，茶艺师、水手或和平主义者。在所有这些伪装中，和平主义者是最简单的伪装，因为它的能力是随机的，所以善良团队不能尝试通过连续两次处决同一个玩家来“测试”你——但如果你认为你可以侥幸逃脱，你的虚张声势会显得格外稳固！"
+        }
+      ]
+    },
+    {
+      "heading": "对抗魔鬼代言人",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "当你要对抗魔鬼代言人的时候，这里有几件事你应该记住：\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "当玩家被处决但没有死亡时，尽你所能确定原因。游戏中可能有"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "茶艺师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%92%8C%E5%B9%B3%E4%B8%BB%E4%B9%89%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "和平主义者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，或者被处决的玩家可能是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BC%84%E8%87%A3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "弄臣"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B0%B4%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "水手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。如果你认为被处决的玩家是好人，你可以让他们活着，但如果你认为玩家是邪恶的并受到"
+                },
+                {
+                  "kind": "text",
+                  "text": "魔鬼代言人"
+                },
+                {
+                  "kind": "text",
+                  "text": "的保护，那么稍后再处决他们。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "连续两次处决可疑的玩家。由于"
+                },
+                {
+                  "kind": "text",
+                  "text": "魔鬼代言人"
+                },
+                {
+                  "kind": "text",
+                  "text": "不能连续两次保护同一个玩家，如果玩家在今天的处决中幸存下来，明天杀死他们是规避棘手的"
+                },
+                {
+                  "kind": "text",
+                  "text": "魔鬼代言人"
+                },
+                {
+                  "kind": "text",
+                  "text": "的可靠方法。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果您认为某人是邪恶的并且非常强烈地引导大家处决那个玩家，请等待一天并在明天处决该玩家。"
+                },
+                {
+                  "kind": "text",
+                  "text": "魔鬼代言人"
+                },
+                {
+                  "kind": "text",
+                  "text": "希望你处决受他们保护的玩家，所以如果你注意哪些玩家正在努力引导特定玩家被处决，你可以避免他们的能力生效，同时仍然处决你想要的玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "一旦你发现有"
+                },
+                {
+                  "kind": "text",
+                  "text": "魔鬼代言人"
+                },
+                {
+                  "kind": "text",
+                  "text": "在场，立即处决他们！虽然你可以忽略其他一些爪牙，但"
+                },
+                {
+                  "kind": "text",
+                  "text": "魔鬼代言人"
+                },
+                {
+                  "kind": "text",
+                  "text": "却不能。例如，如果你知道"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%94%B7%E7%88%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "男爵"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "是谁，你可能最好将注意力集中在其他玩家身上，并让"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%94%B7%E7%88%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "男爵"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "继续活着。或者，如果你确定了哪个玩家是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%88%BA%E5%AE%A2",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "刺客"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，你可以把他晾着，然后全力以赴处决恶魔。然而，"
+                },
+                {
+                  "kind": "text",
+                  "text": "魔鬼代言人"
+                },
+                {
+                  "kind": "text",
+                  "text": "真的，真的，无论如何都要死去才能获胜。如果可能的话，在将注意力集中在恶魔身上之前处决"
+                },
+                {
+                  "kind": "text",
+                  "text": "魔鬼代言人"
+                },
+                {
+                  "kind": "text",
+                  "text": "。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Devilsadvocate.counter.e0a1a798",
+          "text": "当你要对抗魔鬼代言人的时候，这里有几件事你应该记住："
+        },
+        {
+          "id": "Devilsadvocate.counter.8aedbf84",
+          "text": "当玩家被处决但没有死亡时，尽你所能确定原因。游戏中可能有茶艺师或和平主义者，或者被处决的玩家可能是弄臣或水手。如果你认为被处决的玩家是好人，你可以让他们活着，但如果你认为玩家是邪恶的并受到魔鬼代言人的保护，那么稍后再处决他们。"
+        },
+        {
+          "id": "Devilsadvocate.counter.0606d2ba",
+          "text": "连续两次处决可疑的玩家。由于魔鬼代言人不能连续两次保护同一个玩家，如果玩家在今天的处决中幸存下来，明天杀死他们是规避棘手的魔鬼代言人的可靠方法。"
+        },
+        {
+          "id": "Devilsadvocate.counter.69e6eef4",
+          "text": "如果您认为某人是邪恶的并且非常强烈地引导大家处决那个玩家，请等待一天并在明天处决该玩家。魔鬼代言人希望你处决受他们保护的玩家，所以如果你注意哪些玩家正在努力引导特定玩家被处决，你可以避免他们的能力生效，同时仍然处决你想要的玩家。"
+        },
+        {
+          "id": "Devilsadvocate.counter.1f2f6dbb",
+          "text": "一旦你发现有魔鬼代言人在场，立即处决他们！虽然你可以忽略其他一些爪牙，但魔鬼代言人却不能。例如，如果你知道男爵是谁，你可能最好将注意力集中在其他玩家身上，并让男爵继续活着。或者，如果你确定了哪个玩家是刺客，你可以把他晾着，然后全力以赴处决恶魔。然而，魔鬼代言人真的，真的，无论如何都要死去才能获胜。如果可能的话，在将注意力集中在恶魔身上之前处决魔鬼代言人。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Devil's Advocate"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BB%AF%E6%9C%88%E5%88%9D%E5%8D%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "黯月初升"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%88%AA%E7%89%99",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "爪牙"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A4%84%E5%86%B3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "处决"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%8D%E6%AD%BB",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "免死"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "其他称呼（非官方，仅方便索引用）：魔鬼拥护者、拥魔者、魔鬼律师"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Devilsadvocate.角色信息.9e801fb7",
+          "text": "英文名：Devil's Advocate"
+        },
+        {
+          "id": "Devilsadvocate.角色信息.0304bf59",
+          "text": "所属剧本：黯月初升"
+        },
+        {
+          "id": "Devilsadvocate.角色信息.a401a70e",
+          "text": "角色类型：爪牙"
+        },
+        {
+          "id": "Devilsadvocate.角色信息.211329a1",
+          "text": "角色能力类型：处决、免死"
+        },
+        {
+          "id": "Devilsadvocate.角色信息.aaf137f2",
+          "text": "其他称呼（非官方，仅方便索引用）：魔鬼拥护者、拥魔者、魔鬼律师"
+        }
+      ]
+    }
+  ]
+}

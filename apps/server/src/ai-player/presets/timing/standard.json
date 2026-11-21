@@ -1,0 +1,9 @@
+{
+  "id": "standard",
+  "publicGapMs": [2000, 4000],
+  "bubbleGapMs": [2000, 4000],
+  "ambientGapMs": [25000, 45000],
+  "publicCooldownMs": [10000, 20000],
+  "directCooldownMs": [2000, 6000],
+  "humanPauseMs": 2000
+}

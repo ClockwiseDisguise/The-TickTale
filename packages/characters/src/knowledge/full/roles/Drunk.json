@@ -1,0 +1,2371 @@
+{
+  "rules": [
+    {
+      "kind": "list",
+      "items": [
+        "如果酒鬼醉酒或中毒，他不会有任何变化。属于认知覆盖类的能力不会因为醉酒或中毒失效。一旦玩家成为了酒鬼这个角色，玩家会始终认为自己是镇民（除非玩家通过推理分析得出自己实际上是酒鬼）。",
+        "认知覆盖类能力的角色只要还是这个角色，说书人就能对其进行合理的欺骗，但前提条件是需要让他持续认为自己是满足自己当前角色“认知范围”内的角色，且无法对“认知范围”以外的内容进行欺骗。例如，说书人无法欺骗一个未转变阵营的酒鬼说他的阵营发生了变化。但是，如果有邪恶玩家声称自己是农夫且在夜晚死亡，说书人能够欺骗酒鬼并告诉他他变成了农夫，因为农夫仍然是一个镇民角色，这满足酒鬼的“认知范围”。",
+        "咖啡师：咖啡师的“清醒且健康”效果能够让能获取信息的酒鬼在生效期间内获得正确信息。",
+        "数学家：数学家会得知酒鬼产生了错误信息或“能力未正常生效”。",
+        "科学怪人：恶魔不能获得酒鬼的能力。"
+      ]
+    }
+  ],
+  "playTips": [
+    {
+      "kind": "list",
+      "items": [
+        "酒鬼永远不知道自己是酒鬼——他在游戏开始时就会获得一个镇民角色标记，在收到错误信息时也会表现得像个普通镇民一样。你只能在游戏进行过程中发现到底是不是酒鬼；如果你发现你收到了明显有误的信息，亦或是能力没有成功触发(例如士兵死于夜晚)，你就需要注意了。",
+        "确认酒鬼是否在场非常重要——这将让镇民知道是否需要仔细核对自己拿到的信息。一个最直观的用来确定场上是否有酒鬼的方法，就是看场上已知的外来者数量是否符合你的预期（如果比你想的多了，那场上可能存在男爵，而酒鬼也可能随之加入了游戏）。",
+        "如果你怀疑酒鬼在场，那就需要尽快找到哪位镇民是酒鬼。每局游戏中最多存在一个酒鬼，因此知道酒鬼是谁能让你更谨慎地对待他的信息，这也意味着其他镇民能够相信自己得到的信息是真实且可靠的。",
+        "像送葬者和守鸦人这样的角色，是可以查验到酒鬼的实际角色的。你不会被他们当作你以为的那个镇民！这对于像贞洁者这样的角色也同样适用——酒鬼不会触发贞洁者的能力，因为酒鬼不是镇民而是外来者。",
+        "如果你发现了你是酒鬼，尝试着逆向推理你所获取的信息。例如，如果你曾认为你是共情者并且获取到了信息\"0\"，你就要怀疑自己邻座中至少存在一名邪恶玩家。又或者，你曾以为自己是个调查员，你可以假设自己所得知的两名玩家都不是爪牙。",
+        "然而，要记住像猎手、僧侣、镇长这样的角色，如果他们的真实角色是酒鬼的话，是无法影响游戏的。比如一个酒鬼猎手是无法杀死任何玩家的，他们的能力总是会无效。"
+      ]
+    }
+  ],
+  "source": {
+    "revisionId": 6550,
+    "sections": {
+      "rules": "规则细节",
+      "play": "提示与技巧",
+      "bluff": "伪装成酒鬼"
+    }
+  },
+  "citedSection": {
+    "section": "bluff",
+    "sha256": "d7dab6a897a6b328ba32d1e299aa50355f9c09681150c64a547a614fa5608685",
+    "paragraphs": [
+      {
+        "id": "Drunk.bluff.9eb0d112",
+        "sha256": "a2876dfa342e9c5b735245cb770a07cbd3a6dd91336f620e1fcd4f92fbc786f4"
+      },
+      {
+        "id": "Drunk.bluff.ab2bf308",
+        "sha256": "a1137dba2e5a736a42345c6913ad49016b12236b001d8ff91b6ff8367d8cd122"
+      },
+      {
+        "id": "Drunk.bluff.fbf7c472",
+        "sha256": "c4eee638e26b7a36fa525103c63641c7e3bc3a8780a95a25a7e57f9374fbdbdc"
+      },
+      {
+        "id": "Drunk.bluff.cf497b3b",
+        "sha256": "22e2d7f75621ad8cc421f1734af72ab8c511c30d13792e23f06af64fe737b3c2"
+      },
+      {
+        "id": "Drunk.bluff.3609dfb0",
+        "sha256": "4fba5259cfa209c8084db38129b4cc118ab0ed1b160236d8612f30a23058932e"
+      },
+      {
+        "id": "Drunk.bluff.2652e062",
+        "sha256": "e5c1fdb73acd1f4a0b54da0d7f66b6806200f4f324b07ea6aa948b259458f611"
+      },
+      {
+        "id": "Drunk.bluff.1b7bf771",
+        "sha256": "79d52d42a9d48da8bb0a7720c0b7e218e8293ce659c6ed6be1cff454e4fe38b6"
+      },
+      {
+        "id": "Drunk.bluff.1b5b1e2f",
+        "sha256": "f10fbd0f02b5d4a169567515e7eae656b2aff3b0bc493b3bd27b8ed6a9f2fe8c"
+      },
+      {
+        "id": "Drunk.bluff.484106c5",
+        "sha256": "d7939adddc60fdc8e8be21424c119f31460250a64ea1bfd06a5fd1057dd39b49"
+      }
+    ]
+  },
+  "abilityReferences": [
+    {
+      "id": "Drunk.ability.b1f65687",
+      "sha256": "18b60e84cd50d768ebe227895a002cd5cdbdba9530a2cd9094469fcaa680da22"
+    }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“我是个只在社交场合里~嗝儿~喝酒的人，亲爱的。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "但无可否认，我是一个非常~嗝儿~擅长社交的人。”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "（英文维基上的背景描述与角色详解中的不同，此处也一并贴出。见下）"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“这完全合乎~嗝儿~逻辑。我知道的是狄亚哈特小姐是个占卜师。狄亚哈特夫人则发誓詹金斯是她的管家。得出这样的推论非常~嗝儿~简单。”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Drunk.背景故事.89851d0d",
+          "text": "“我是个只在社交场合里~嗝儿~喝酒的人，亲爱的。"
+        },
+        {
+          "id": "Drunk.背景故事.708218eb",
+          "text": "但无可否认，我是一个非常~嗝儿~擅长社交的人。”"
+        },
+        {
+          "id": "Drunk.背景故事.7bdae62e",
+          "text": "（英文维基上的背景描述与角色详解中的不同，此处也一并贴出。见下）"
+        },
+        {
+          "id": "Drunk.背景故事.fba8d78d",
+          "text": "“这完全合乎~嗝儿~逻辑。我知道的是狄亚哈特小姐是个占卜师。狄亚哈特夫人则发誓詹金斯是她的管家。得出这样的推论非常~嗝儿~简单。”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你不知道你是酒鬼。你以为你是一个镇民角色，但其实你不是。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Drunk.ability.b1f65687",
+          "text": "你不知道你是酒鬼。你以为你是一个镇民角色，但其实你不是。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "酒鬼以为自己是镇民，且对自己实际上是酒鬼一事毫不知情。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在初始设置时，不会将酒鬼的角色标记放进盲抽袋中。作为替代，会有一个镇民的角色标记放进盲抽袋中，且抽到该角色标记的玩家会在整场游戏中秘密地成为酒鬼。说书人知道哪位镇民实际上是酒鬼，而酒鬼玩家无从得知。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "酒鬼没有任何能力。不论他获得的镇民标记是否会以某些方式影响游戏，酒鬼却无法使用这一镇民能力。然而，说书人会装作酒鬼玩家是他以为的那种镇民。如果那个镇民会在夜晚醒来，酒鬼同样会被唤醒并如同那个镇民的方式进行行动。如果那个镇民能够获取信息，说书人可以对酒鬼给出错误的信息作为替代——我们也建议说书人这样去做。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Drunk.overview.0f1ccd5f",
+          "text": "酒鬼以为自己是镇民，且对自己实际上是酒鬼一事毫不知情。"
+        },
+        {
+          "id": "Drunk.overview.3995f88f",
+          "text": "在初始设置时，不会将酒鬼的角色标记放进盲抽袋中。作为替代，会有一个镇民的角色标记放进盲抽袋中，且抽到该角色标记的玩家会在整场游戏中秘密地成为酒鬼。说书人知道哪位镇民实际上是酒鬼，而酒鬼玩家无从得知。"
+        },
+        {
+          "id": "Drunk.overview.9393db57",
+          "text": "酒鬼没有任何能力。不论他获得的镇民标记是否会以某些方式影响游戏，酒鬼却无法使用这一镇民能力。然而，说书人会装作酒鬼玩家是他以为的那种镇民。如果那个镇民会在夜晚醒来，酒鬼同样会被唤醒并如同那个镇民的方式进行行动。如果那个镇民能够获取信息，说书人可以对酒鬼给出错误的信息作为替代——我们也建议说书人这样去做。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "以为自己是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A3%AB%E5%85%B5",
+          "children": [
+            {
+              "kind": "text",
+              "text": "士兵"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的"
+        },
+        {
+          "kind": "text",
+          "text": "酒鬼"
+        },
+        {
+          "kind": "text",
+          "text": "被"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94",
+          "children": [
+            {
+              "kind": "text",
+              "text": "小恶魔"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "攻击。"
+        },
+        {
+          "kind": "text",
+          "text": "酒鬼"
+        },
+        {
+          "kind": "text",
+          "text": "死亡。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "以为自己是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "共情者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的"
+        },
+        {
+          "kind": "text",
+          "text": "酒鬼"
+        },
+        {
+          "kind": "text",
+          "text": "被唤醒并得知了“0”，即使他与一位邪恶玩家相邻。在下一夜，他得知了“1”。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "以为自己是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%AE%88%E9%B8%A6%E4%BA%BA",
+          "children": [
+            {
+              "kind": "text",
+              "text": "守鸦人"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的"
+        },
+        {
+          "kind": "text",
+          "text": "酒鬼"
+        },
+        {
+          "kind": "text",
+          "text": "在夜晚被杀死。他选择了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9C%A3%E5%BE%92",
+          "children": [
+            {
+              "kind": "text",
+              "text": "圣徒"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，但得知这名玩家是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%95%E6%AF%92%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "投毒者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%A0%E5%8D%9C%E5%B8%88",
+          "children": [
+            {
+              "kind": "text",
+              "text": "占卜师"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "被处决。在当晚，以为自己是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "送葬者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的"
+        },
+        {
+          "kind": "text",
+          "text": "酒鬼"
+        },
+        {
+          "kind": "text",
+          "text": "，得知今天白天死亡的是"
+        },
+        {
+          "kind": "text",
+          "text": "酒鬼"
+        },
+        {
+          "kind": "text",
+          "text": "。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "在游戏设置时，将角色标记放进盲抽袋之前，移除酒鬼标记并添加一枚额外的镇民角色标记。将酒鬼的“是酒鬼”提示标记放置进魔典中。将用于替换的镇民角色标记放进盲抽袋中，而不是酒鬼的角色标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "在为首个夜晚进行准备时，将酒鬼的“是酒鬼”提示标记放置在用于替换的那名镇民角色标记旁，用于提醒那名玩家的角色实际上是酒鬼。这名玩家现在是一名外来者，并且不再具有这个镇民的能力。（但他仍然以为自己是镇民。）\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "在游戏过程中，以酒鬼的镇民角色来让酒鬼进行行动。（如果那个角色会在夜里行动，唤醒酒鬼让他进行行动。如果镇民的能力会获取信息，若你愿意，你可以对酒鬼给出错误的信息。参考规则书中的“醉酒与中毒”部分。）\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Drunk.运作方式.c0cb2391",
+          "text": "在游戏设置时，将角色标记放进盲抽袋之前，移除酒鬼标记并添加一枚额外的镇民角色标记。将酒鬼的“是酒鬼”提示标记放置进魔典中。将用于替换的镇民角色标记放进盲抽袋中，而不是酒鬼的角色标记。"
+        },
+        {
+          "id": "Drunk.运作方式.1ffb93eb",
+          "text": "在为首个夜晚进行准备时，将酒鬼的“是酒鬼”提示标记放置在用于替换的那名镇民角色标记旁，用于提醒那名玩家的角色实际上是酒鬼。这名玩家现在是一名外来者，并且不再具有这个镇民的能力。（但他仍然以为自己是镇民。）"
+        },
+        {
+          "id": "Drunk.运作方式.ebe21c4d",
+          "text": "在游戏过程中，以酒鬼的镇民角色来让酒鬼进行行动。（如果那个角色会在夜里行动，唤醒酒鬼让他进行行动。如果镇民的能力会获取信息，若你愿意，你可以对酒鬼给出错误的信息。参考规则书中的“醉酒与中毒”部分。）"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "是酒鬼"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在为首个夜晚做准备时放置。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：在将所有玩家的角色标记收回到魔典后，在其中一个镇民角色标记旁放置。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：酒鬼离场时。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Drunk.提示标记.7878ff08",
+          "text": "是酒鬼"
+        },
+        {
+          "id": "Drunk.提示标记.696986b2",
+          "text": "放置时机：在为首个夜晚做准备时放置。"
+        },
+        {
+          "id": "Drunk.提示标记.4dc4b7b0",
+          "text": "放置条件：在将所有玩家的角色标记收回到魔典后，在其中一个镇民角色标记旁放置。"
+        },
+        {
+          "id": "Drunk.提示标记.29aae1eb",
+          "text": "移除时机：酒鬼离场时。"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "醉酒或中毒，他不会有任何变化。属于"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%AE%A4%E7%9F%A5%E8%A6%86%E7%9B%96",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "认知覆盖"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "类的能力不会因为醉酒或中毒失效。一旦玩家成为了"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "这个角色，玩家会始终认为自己是镇民（除非玩家通过推理分析得出自己实际上是"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "）。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%AE%A4%E7%9F%A5%E8%A6%86%E7%9B%96",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "认知覆盖"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "类能力的角色只要还是这个角色，说书人就能对其进行合理的欺骗，但前提条件是需要让他持续认为自己是满足自己当前角色“认知范围”内的角色，且无法对“认知范围”以外的内容进行欺骗。例如，说书人无法欺骗一个未转变阵营的"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "说他的阵营发生了变化。但是，如果有邪恶玩家声称自己是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%86%9C%E5%A4%AB",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "农夫"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "且在夜晚死亡，说书人能够欺骗"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "并告诉他他变成了"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%86%9C%E5%A4%AB",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "农夫"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，因为"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%86%9C%E5%A4%AB",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "农夫"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "仍然是一个镇民角色，这满足"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "的“认知范围”。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "特定角色互动：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%92%96%E5%95%A1%E5%B8%88",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "咖啡师"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：咖啡师的“清醒且健康”效果能够让能获取信息的"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "酒鬼"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "在生效期间内获得正确信息。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "相克规则：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%95%B0%E5%AD%A6%E5%AE%B6",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "数学家"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：数学家会得知酒鬼产生了错误信息或“能力未正常生效”。"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    },
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A7%91%E5%AD%A6%E6%80%AA%E4%BA%BA",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "科学怪人"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：恶魔无法拥有酒鬼的能力。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Drunk.rules.57f8a5de",
+          "text": "如果酒鬼醉酒或中毒，他不会有任何变化。属于认知覆盖类的能力不会因为醉酒或中毒失效。一旦玩家成为了酒鬼这个角色，玩家会始终认为自己是镇民（除非玩家通过推理分析得出自己实际上是酒鬼）。"
+        },
+        {
+          "id": "Drunk.rules.455a38b4",
+          "text": "认知覆盖类能力的角色只要还是这个角色，说书人就能对其进行合理的欺骗，但前提条件是需要让他持续认为自己是满足自己当前角色“认知范围”内的角色，且无法对“认知范围”以外的内容进行欺骗。例如，说书人无法欺骗一个未转变阵营的酒鬼说他的阵营发生了变化。但是，如果有邪恶玩家声称自己是农夫且在夜晚死亡，说书人能够欺骗酒鬼并告诉他他变成了农夫，因为农夫仍然是一个镇民角色，这满足酒鬼的“认知范围”。"
+        },
+        {
+          "id": "Drunk.rules.e4bdc98a",
+          "text": "特定角色互动："
+        },
+        {
+          "id": "Drunk.rules.d7778cba",
+          "text": "咖啡师：咖啡师的“清醒且健康”效果能够让能获取信息的酒鬼在生效期间内获得正确信息。"
+        },
+        {
+          "id": "Drunk.rules.eb69f473",
+          "text": "相克规则："
+        },
+        {
+          "id": "Drunk.rules.e0a9c5ac",
+          "text": "数学家：数学家会得知酒鬼产生了错误信息或“能力未正常生效”。"
+        },
+        {
+          "id": "Drunk.rules.c638f87f",
+          "text": "科学怪人：恶魔无法拥有酒鬼的能力。"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "永远不知道自己是"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "——他在游戏开始时就会获得一个镇民角色标记，在收到错误信息时也会表现得像个普通镇民一样。你只能在游戏进行过程中发现到底是不是"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "；如果你发现你收到了明显有误的信息，亦或是能力没有成功触发(例如"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A3%AB%E5%85%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "士兵"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "死于夜晚)，你就需要注意了。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "确认"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "是否在场非常重要——这将让镇民知道是否需要仔细核对自己拿到的信息。一个最直观的用来确定场上是否有"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "的方法，就是看场上已知的外来者数量是否符合你的预期（如果比你想的多了，那场上可能存在"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%94%B7%E7%88%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "男爵"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，而"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "也可能随之加入了游戏）。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你怀疑"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "在场，那就需要尽快找到哪位镇民是"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "。每局游戏中最多存在一个"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "，因此知道酒鬼是谁能让你更谨慎地对待他的信息，这也意味着其他镇民能够相信自己得到的信息是真实且可靠的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "像"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "送葬者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%AE%88%E9%B8%A6%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "守鸦人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "这样的角色，是可以查验到"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "的实际角色的。你不会被他们当作你以为的那个镇民！这对于像"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%9E%E6%B4%81%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "贞洁者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "这样的角色也同样适用——"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "不会触发"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%9E%E6%B4%81%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "贞洁者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的能力，因为"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "不是镇民而是外来者。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你发现了你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "，尝试着逆向推理你所获取的信息。例如，如果你曾认为你是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "共情者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "并且获取到了信息\"0\"，你就要怀疑自己邻座中至少存在一名邪恶玩家。又或者，你曾以为自己是个"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B0%83%E6%9F%A5%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "调查员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，你可以假设自己所得知的两名玩家都不是爪牙。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "时刻记得"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "会收到的是不可靠的信息，而不是绝对错误的信息。在大多数情况下，你会收到错误的信息，但是说书人偶尔也会告诉你正确的信息。（例如，"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%AE%88%E9%B8%A6%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "守鸦人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "在死亡后选择查验自己的角色，说书人会告诉他，他是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%AE%88%E9%B8%A6%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "守鸦人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。因为不论说其他什么答案，他都会意识到自己其实是个"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "。）当其他答案都能明显地证明你是个"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "时，说书人可能就会告诉你真的信息。\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "然而，要记住像"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8C%8E%E6%89%8B",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "猎手"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "、"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%A7%E4%BE%A3",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "僧侣"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "、"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E9%95%BF",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "镇长"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "这样的角色，如果他们的真实角色是"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "酒鬼"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "的话，是无法影响游戏的。比如一个"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "酒鬼"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8C%8E%E6%89%8B",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "猎手"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "是无法杀死任何玩家的，他们的能力总是会无效。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Drunk.play.737b9402",
+          "text": "酒鬼永远不知道自己是酒鬼——他在游戏开始时就会获得一个镇民角色标记，在收到错误信息时也会表现得像个普通镇民一样。你只能在游戏进行过程中发现到底是不是酒鬼；如果你发现你收到了明显有误的信息，亦或是能力没有成功触发(例如士兵死于夜晚)，你就需要注意了。"
+        },
+        {
+          "id": "Drunk.play.63574353",
+          "text": "确认酒鬼是否在场非常重要——这将让镇民知道是否需要仔细核对自己拿到的信息。一个最直观的用来确定场上是否有酒鬼的方法，就是看场上已知的外来者数量是否符合你的预期（如果比你想的多了，那场上可能存在男爵，而酒鬼也可能随之加入了游戏）。"
+        },
+        {
+          "id": "Drunk.play.9218a7ba",
+          "text": "如果你怀疑酒鬼在场，那就需要尽快找到哪位镇民是酒鬼。每局游戏中最多存在一个酒鬼，因此知道酒鬼是谁能让你更谨慎地对待他的信息，这也意味着其他镇民能够相信自己得到的信息是真实且可靠的。"
+        },
+        {
+          "id": "Drunk.play.b4ad18e5",
+          "text": "像送葬者和守鸦人这样的角色，是可以查验到酒鬼的实际角色的。你不会被他们当作你以为的那个镇民！这对于像贞洁者这样的角色也同样适用——酒鬼不会触发贞洁者的能力，因为酒鬼不是镇民而是外来者。"
+        },
+        {
+          "id": "Drunk.play.e055dd0e",
+          "text": "如果你发现了你是酒鬼，尝试着逆向推理你所获取的信息。例如，如果你曾认为你是共情者并且获取到了信息\"0\"，你就要怀疑自己邻座中至少存在一名邪恶玩家。又或者，你曾以为自己是个调查员，你可以假设自己所得知的两名玩家都不是爪牙。"
+        },
+        {
+          "id": "Drunk.play.2c5263c7",
+          "text": "时刻记得酒鬼会收到的是不可靠的信息，而不是绝对错误的信息。在大多数情况下，你会收到错误的信息，但是说书人偶尔也会告诉你正确的信息。（例如，酒鬼守鸦人在死亡后选择查验自己的角色，说书人会告诉他，他是守鸦人。因为不论说其他什么答案，他都会意识到自己其实是个酒鬼。）当其他答案都能明显地证明你是个酒鬼时，说书人可能就会告诉你真的信息。"
+        },
+        {
+          "id": "Drunk.play.1e10fb1e",
+          "text": "然而，要记住像猎手、僧侣、镇长这样的角色，如果他们的真实角色是酒鬼的话，是无法影响游戏的。比如一个酒鬼猎手是无法杀死任何玩家的，他们的能力总是会无效。"
+        }
+      ]
+    },
+    {
+      "heading": "伪装成酒鬼",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "当你要伪装成酒鬼的时候，这里有几件事你应该记住：\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在游戏开始的时候，伪装成一个具体的镇民角色，因为"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "在游戏开始的时候只会知道自己是个镇民角色。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "伪装成一个更被动地获取信息的角色，比如"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%A0%E5%8D%9C%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "占卜师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B0%83%E6%9F%A5%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "调查员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "共情者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B4%97%E8%A1%A3%E5%A6%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "洗衣妇"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "送葬者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9B%BE%E4%B9%A6%E7%AE%A1%E7%90%86%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "图书管理员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，然后故意给出显而易见的错误信息。如果你的信息很荒唐（比如声称两位都不是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9C%A3%E5%BE%92",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "圣徒"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的玩家之中有一位"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9C%A3%E5%BE%92",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "圣徒"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "），你看起来就会很像"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "伪装成一个能力可能会失效的角色，当你的假能力失效时，表现得惊讶一点，并且提出自己是不是有是"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "的可能性。例如，伪装成一个"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%A7%E4%BE%A3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "僧侣"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "然后说你保护的玩家不知道为什么竟然死了。伪装成一个"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A3%AB%E5%85%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "士兵"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "然后在晚上杀死自己，或者让恶魔杀了你。伪装成"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8C%8E%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "猎手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者去提名"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%9E%E6%B4%81%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "贞洁者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，并且当角色能力没有造成影响的时候装得很吃惊。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "暗示"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "在场，并且带领大家找出他是谁。这会让他们从寻找恶魔的过程中分心，并且会不那么相信好人阵营的信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "暗示某位玩家可能是"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "。如果某位玩家有个能够摧毁你阵营的信息，这将非常有用。例如一个"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "送葬者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "说你是个死去的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%95%E6%AF%92%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "投毒者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "而你确实是的时候。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果场上公开声明的外来者数量适合你编故事的话，说服大家有"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "在场，或说服大家某位玩家是"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "是非常容易办到的。例如，在场上应该只有一个外来者的情况下，如果你说"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%9E%E6%B4%81%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "贞洁者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "是个"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "且真正的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9C%A3%E5%BE%92",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "圣徒"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "已经公布了自己的角色，那让"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%9E%E6%B4%81%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "贞洁者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "是"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "成立的条件就只能是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9C%A3%E5%BE%92",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "圣徒"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "在说谎。如果你或一个邪恶阵营队友伪装成一个外来者，那就更容易说服善良阵营玩家"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "是在场的，因为额外的外来者会让场面上看起来是有"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%94%B7%E7%88%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "男爵"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的加入，这个角色可以让两名额外的外来者加入游戏。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你想让邪恶队友支持你的"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "伪装，让他们声称自己是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9B%BE%E4%B9%A6%E7%AE%A1%E7%90%86%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "图书管理员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%AE%88%E9%B8%A6%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "守鸦人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "送葬者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "也行，但就是必须要有人死亡才能发挥作用。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你想要在游戏后期伪装成"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "，并且觉得自己能成功，只要给出与你想让善良阵营相信的信息完全相反的内容就行了。例如你声称自己是个"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "共情者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，并且想要处决你的邻座，你开始就可以说你的邻座都是善良的——如果在后续大家开始相信你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "酒鬼"
+                },
+                {
+                  "kind": "text",
+                  "text": "，他们就会假设你的邻座中至少有一个是邪恶的并且把他们两个都处决。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Drunk.bluff.9eb0d112",
+          "text": "当你要伪装成酒鬼的时候，这里有几件事你应该记住："
+        },
+        {
+          "id": "Drunk.bluff.ab2bf308",
+          "text": "在游戏开始的时候，伪装成一个具体的镇民角色，因为酒鬼在游戏开始的时候只会知道自己是个镇民角色。"
+        },
+        {
+          "id": "Drunk.bluff.fbf7c472",
+          "text": "伪装成一个更被动地获取信息的角色，比如占卜师、调查员、共情者、洗衣妇、送葬者或者图书管理员，然后故意给出显而易见的错误信息。如果你的信息很荒唐（比如声称两位都不是圣徒的玩家之中有一位圣徒），你看起来就会很像酒鬼。"
+        },
+        {
+          "id": "Drunk.bluff.cf497b3b",
+          "text": "伪装成一个能力可能会失效的角色，当你的假能力失效时，表现得惊讶一点，并且提出自己是不是有是酒鬼的可能性。例如，伪装成一个僧侣然后说你保护的玩家不知道为什么竟然死了。伪装成一个士兵然后在晚上杀死自己，或者让恶魔杀了你。伪装成猎手或者去提名贞洁者，并且当角色能力没有造成影响的时候装得很吃惊。"
+        },
+        {
+          "id": "Drunk.bluff.3609dfb0",
+          "text": "暗示酒鬼在场，并且带领大家找出他是谁。这会让他们从寻找恶魔的过程中分心，并且会不那么相信好人阵营的信息。"
+        },
+        {
+          "id": "Drunk.bluff.2652e062",
+          "text": "暗示某位玩家可能是酒鬼。如果某位玩家有个能够摧毁你阵营的信息，这将非常有用。例如一个送葬者说你是个死去的投毒者而你确实是的时候。"
+        },
+        {
+          "id": "Drunk.bluff.1b7bf771",
+          "text": "如果场上公开声明的外来者数量适合你编故事的话，说服大家有酒鬼在场，或说服大家某位玩家是酒鬼是非常容易办到的。例如，在场上应该只有一个外来者的情况下，如果你说贞洁者是个酒鬼且真正的圣徒已经公布了自己的角色，那让贞洁者是酒鬼成立的条件就只能是圣徒在说谎。如果你或一个邪恶阵营队友伪装成一个外来者，那就更容易说服善良阵营玩家酒鬼是在场的，因为额外的外来者会让场面上看起来是有男爵的加入，这个角色可以让两名额外的外来者加入游戏。"
+        },
+        {
+          "id": "Drunk.bluff.1b5b1e2f",
+          "text": "如果你想让邪恶队友支持你的酒鬼伪装，让他们声称自己是图书管理员。守鸦人和送葬者也行，但就是必须要有人死亡才能发挥作用。"
+        },
+        {
+          "id": "Drunk.bluff.484106c5",
+          "text": "如果你想要在游戏后期伪装成酒鬼，并且觉得自己能成功，只要给出与你想让善良阵营相信的信息完全相反的内容就行了。例如你声称自己是个共情者，并且想要处决你的邻座，你开始就可以说你的邻座都是善良的——如果在后续大家开始相信你是酒鬼，他们就会假设你的邻座中至少有一个是邪恶的并且把他们两个都处决。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Drunk"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%97%E6%B5%81%E6%B6%8C%E5%8A%A8",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "暗流涌动"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A4%96%E6%9D%A5%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "外来者"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%AE%A4%E7%9F%A5%E8%A6%86%E7%9B%96",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "认知覆盖"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%AE%BE%E7%BD%AE%E8%B0%83%E6%95%B4",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "设置调整"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "其他称呼（非官方，仅方便索引用）：醉鬼、醉汉"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Drunk.角色信息.ea03fcb0",
+          "text": "英文名：Drunk"
+        },
+        {
+          "id": "Drunk.角色信息.12d4f0fa",
+          "text": "所属剧本：暗流涌动"
+        },
+        {
+          "id": "Drunk.角色信息.de9f32a9",
+          "text": "角色类型：外来者"
+        },
+        {
+          "id": "Drunk.角色信息.bd2edf14",
+          "text": "角色能力类型：认知覆盖、设置调整"
+        },
+        {
+          "id": "Drunk.角色信息.1b3c8321",
+          "text": "其他称呼（非官方，仅方便索引用）：醉鬼、醉汉"
+        }
+      ]
+    }
+  ]
+}

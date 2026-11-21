@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
+    "wiki:local:build": "vite build --mode wiki-reading --outDir ../../.data/wiki-preview --emptyOutDir",
+    "wiki:local:preview": "vite preview --mode wiki-reading --host 127.0.0.1 --outDir ../../.data/wiki-preview --open /wiki-reading.html",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

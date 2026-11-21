@@ -1,0 +1,2116 @@
+{
+  "rules": [
+    {
+      "kind": "list",
+      "items": [
+        "报丧女妖：如果涡流杀死了报丧女妖，玩家仍然会得知正确信息。（中文百科上的‘通用简化原则’已涵盖包括多角色互动下的涡流信息的简化处理方式，此条仅作说明。）"
+      ]
+    }
+  ],
+  "playTips": [
+    {
+      "kind": "list",
+      "items": [
+        "作为一个恶魔，你有两个非常明显的优势——迫使善良阵营进行处决（否则直接结束游戏！）以及迫使所有镇民的信息为假。这种致命的组合让你成为名单上最可怕的恶魔——即使谈及你是否存在也会让你的敌人战战兢兢。不过要小心——你不是无懈可击的，如果善良阵营玩家知道你在场发挥了作用，那么他们可以通过获取的错误信息反向推测，并在很短的时间内将你的邪恶阵营统统打包处决掉！",
+        "提供真实信息来掩盖你涡流能力的存在。在梦殒春宵中，很多信息都是两面性的，除非善良阵营愿意使用一些非常强大的能力（例如艺术家或者杂耍艺人），否则很难准确地确认你是否在场。这意味着很难马上确认是真是假。混入真实/可以证明的信息来扰乱局势，将让你看起来非常值得信任，且能让善良阵营对涡流是否在场感到困惑。",
+        "如果善良阵营已经一致认为场上存在涡流，不要绝望——只需你调整展示明显虚假的信息，这样会让你更方便的融入那些同样获得虚假信息的好人之中！人们通常会选择相信同样被涡流能力影响的人，如果你证明你的信息同样也受到干扰的话。",
+        "你可以说服场上没有涡流，让他们不要处决玩家来证明这一点，但是这是非常困难的。这通常需要一个非常强有力的能力来说服大家，例如艺术家或者筑梦师，他们可以比其他能力更好的判断出是否自己得到了错误的信息。除非你真的觉得好人方会接受你的这个逻辑/行为，不然不要做这种冒险的举动——大部分玩家都会对放弃处决持有谨慎的态度，尤其是当任何信息都看起来令人迷惑或不可靠时。尽管如此，以这种方式取得胜利时非常令人满意的。",
+        "在你展示你的伪装信息之前，先了解一下好人玩家都有什么角色在场——你可能会根据他们的动作改变你的策略。如果善良的玩家发现了你存在于游戏之中，并开始寻找不符合这种说法的人，那么带着真实信息出现在视野之中可能会适得其反！",
+        "告诉你的爪牙你是哪个恶魔——他们也可能会收集角色的信息，知道你的能力在场上发挥作用是很重要的，因为他们可能会调整他们的伪装信息来使自己值得相信。"
+      ]
+    }
+  ],
+  "source": {
+    "revisionId": 6198,
+    "sections": {
+      "rules": "规则细节",
+      "play": "提示与技巧",
+      "counter": "对抗涡流"
+    }
+  },
+  "citedSection": {
+    "section": "counter",
+    "sha256": "b8b1d2dcde0f2d06f42590b89d03835903b3b3fada5191b581353b650161af9a",
+    "paragraphs": [
+      {
+        "id": "Vortox.counter.bf7c0498",
+        "sha256": "1b384a97d5fe0f2cb61764ddbf54be4d01c50851a4b8221c61d32d89c6534b75"
+      },
+      {
+        "id": "Vortox.counter.0cbb15ed",
+        "sha256": "3e10adf61f321e76148b70010d16a93fd0df3ec67c7737203295a0a3d9d425c5"
+      },
+      {
+        "id": "Vortox.counter.eef5f85d",
+        "sha256": "8287b29f9014e5acbb615b89cc11b55dc59d7712b05dfca1fdd8f0c92a79e87e"
+      },
+      {
+        "id": "Vortox.counter.75c804a8",
+        "sha256": "4228a64c3893363d5a1069c529f86aa5af2b3b3c8be62863c52d7c22cba2d20f"
+      },
+      {
+        "id": "Vortox.counter.0527715c",
+        "sha256": "6f66ab7764f5ded01f5da81b1688e39a92236ae4220c9853ca51351e19c38348"
+      },
+      {
+        "id": "Vortox.counter.be0da1bd",
+        "sha256": "189a9b889a8c870440f06d0344145b12d6c478b8dbf11e49048baf2e3e8f3265"
+      },
+      {
+        "id": "Vortox.counter.ad487e90",
+        "sha256": "5fd91ceb5854259cb453c9ba38655d10a130c85cbfc45f7a9a4317a6acc1109d"
+      },
+      {
+        "id": "Vortox.counter.d2d22457",
+        "sha256": "dcaddd5a2dafd843b9133d4bba828809751d3e8d46aae26d135b08e332c1e3eb"
+      }
+    ]
+  },
+  "abilityReferences": [
+    {
+      "id": "Vortox.ability.01364bc9",
+      "sha256": "61fd78183c00e39077ed38eed19e1029d2d74daf73460ce37f736d9fb886f4e9"
+    },
+    {
+      "id": "Vortox.ability.0cf78def",
+      "sha256": "4983dcf0a2e379040099c996c7f000e5cec26091a643a23c1a7aea5f1b82e134"
+    },
+    {
+      "id": "Vortox.ability.b73601df",
+      "sha256": "49edf85914b41396427864c97e412634bf5a80305a96b94c9d321cb17d5d80f8"
+    }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Vortox.overview.a6a9178f",
+      "sha256": "a8a483f46f2c7f474c965ed7049f387621f206ea1c0b5e44b6834abe2e3bd727"
+    },
+    {
+      "id": "Vortox.overview.ebe9f481",
+      "sha256": "f9139ee83c2ae8aa4e4b5f2729d52f6c1017c284fa5c03daac6b20322e3051f0"
+    },
+    {
+      "id": "Vortox.overview.75fff92f",
+      "sha256": "a29a48dc300b82fd7ec09c4d13015b1df9128085c4ffa4207e5cdb2f3855c9ea"
+    }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“黑白颠倒，对错不再，左右变换，长短无猜。万物紊乱无可寻，短视死亡把命栽，何处寻答？随我来。”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Vortox.背景故事.5b51de83",
+          "text": "“黑白颠倒，对错不再，左右变换，长短无猜。万物紊乱无可寻，短视死亡把命栽，何处寻答？随我来。”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "每个夜晚*，你要选择一名玩家：他死亡。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "镇民玩家的能力都会产生错误信息。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果白天没人被处决，邪恶阵营获胜。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Vortox.ability.01364bc9",
+          "text": "每个夜晚*，你要选择一名玩家：他死亡。"
+        },
+        {
+          "id": "Vortox.ability.0cf78def",
+          "text": "镇民玩家的能力都会产生错误信息。"
+        },
+        {
+          "id": "Vortox.ability.b73601df",
+          "text": "如果白天没人被处决，邪恶阵营获胜。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "涡流使所有信息变得错误。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "任何时候角色是镇民的玩家通过能力获取信息时，他们会得知错误信息。哪怕他们醉酒或中毒，信息也一定是错误的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "涡流不会影响其他人通过其他方式获得的信息，例如说书人解释的规则或玩家的角色或阵营的变化。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "当夜晚降临时，如果今天白天没有人被处决，邪恶阵营胜利。流放旅行者不算在内。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Vortox.overview.7cbd5a10",
+          "text": "涡流使所有信息变得错误。"
+        },
+        {
+          "id": "Vortox.overview.a6a9178f",
+          "text": "任何时候角色是镇民的玩家通过能力获取信息时，他们会得知错误信息。哪怕他们醉酒或中毒，信息也一定是错误的。"
+        },
+        {
+          "id": "Vortox.overview.ebe9f481",
+          "text": "涡流不会影响其他人通过其他方式获得的信息，例如说书人解释的规则或玩家的角色或阵营的变化。"
+        },
+        {
+          "id": "Vortox.overview.75fff92f",
+          "text": "当夜晚降临时，如果今天白天没有人被处决，邪恶阵营胜利。流放旅行者不算在内。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "涡流"
+        },
+        {
+          "kind": "text",
+          "text": "杀死了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%A4%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "贤者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%A4%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "贤者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "得知了两名玩家，他们都不是恶魔。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "白天没有人投票或提名，但是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%95%B8%E5%BD%A2%E7%A7%80%E6%BC%94%E5%91%98",
+          "children": [
+            {
+              "kind": "text",
+              "text": "畸形秀演员"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "被处决了。当晚，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+          "children": [
+            {
+              "kind": "text",
+              "text": "卖花女孩"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "和"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9F%8E%E9%95%87%E5%85%AC%E5%91%8A%E5%91%98",
+          "children": [
+            {
+              "kind": "text",
+              "text": "城镇公告员"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "都得知“是”。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "在白天，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%9A%E5%AD%A6%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "博学者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "得知了两条信息。两条都是错误的。当晚，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%AD%91%E6%A2%A6%E5%B8%88",
+          "children": [
+            {
+              "kind": "text",
+              "text": "筑梦师"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "选择那名"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%9A%E5%AD%A6%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "博学者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "玩家，并得知这名玩家是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%93%B2%E5%AD%A6%E5%AE%B6",
+          "children": [
+            {
+              "kind": "text",
+              "text": "哲学家"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "或"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%AF%BA-%E8%BE%BE%E9%B2%BA",
+          "children": [
+            {
+              "kind": "text",
+              "text": "诺-达鲺"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BA%BB%E8%84%B8%E5%B7%AB%E5%A9%86",
+          "children": [
+            {
+              "kind": "text",
+              "text": "麻脸巫婆"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "将"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9D%82%E8%80%8D%E8%89%BA%E4%BA%BA",
+          "children": [
+            {
+              "kind": "text",
+              "text": "杂耍艺人"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "变成"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E5%B7%AB",
+          "children": [
+            {
+              "kind": "text",
+              "text": "女巫"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9D%82%E8%80%8D%E8%89%BA%E4%BA%BA",
+          "children": [
+            {
+              "kind": "text",
+              "text": "杂耍艺人"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "得知他现在是善良"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E5%B7%AB",
+          "children": [
+            {
+              "kind": "text",
+              "text": "女巫"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，因为这个信息来自于玩家的角色变化，而非镇民的能力。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "涡流"
+        },
+        {
+          "kind": "text",
+          "text": "在场。今天白天，一名玩家因为"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E5%B7%AB",
+          "children": [
+            {
+              "kind": "text",
+              "text": "女巫"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "能力死亡，两个旅行者被流放，进行了五次提名，但没有人被处决。邪恶阵营胜利。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "只要涡流存活，每当有镇民因为能力需要你提供信息，你就必须提供错误信息。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "除首个夜晚外的每个夜晚，唤醒涡流。让涡流指向一名玩家，将该玩家杀死。该玩家死亡，在他角色标记旁放置“死亡”提示标记。让涡流重新入睡。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "每个黄昏，如果今天白天没有玩家被处决，游戏结束，邪恶阵营获胜。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Vortox.运作方式.8d2cd0e0",
+          "text": "只要涡流存活，每当有镇民因为能力需要你提供信息，你就必须提供错误信息。"
+        },
+        {
+          "id": "Vortox.运作方式.cf7ab088",
+          "text": "除首个夜晚外的每个夜晚，唤醒涡流。让涡流指向一名玩家，将该玩家杀死。该玩家死亡，在他角色标记旁放置“死亡”提示标记。让涡流重新入睡。"
+        },
+        {
+          "id": "Vortox.运作方式.f32521bd",
+          "text": "每个黄昏，如果今天白天没有玩家被处决，游戏结束，邪恶阵营获胜。"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "死亡"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在涡流夜晚行动并选择了玩家后放置。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：涡流选择的玩家当前存活，且能被涡流杀死，且涡流未醉酒中毒，那么在该玩家的角色标记旁放置，用以提醒说书人在黎明时分宣布当晚的死亡玩家。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：在黎明时宣布死亡玩家后，说书人可以任由自己方便来进行移除。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Vortox.提示标记.84803f61",
+          "text": "死亡"
+        },
+        {
+          "id": "Vortox.提示标记.0583c8d6",
+          "text": "放置时机：在涡流夜晚行动并选择了玩家后放置。"
+        },
+        {
+          "id": "Vortox.提示标记.62a5b009",
+          "text": "放置条件：涡流选择的玩家当前存活，且能被涡流杀死，且涡流未醉酒中毒，那么在该玩家的角色标记旁放置，用以提醒说书人在黎明时分宣布当晚的死亡玩家。"
+        },
+        {
+          "id": "Vortox.提示标记.b8637559",
+          "text": "移除时机：在黎明时宣布死亡玩家后，说书人可以任由自己方便来进行移除。"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "相克规则：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%A5%E4%B8%A7%E5%A5%B3%E5%A6%96",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "报丧女妖"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：如果涡流杀死了报丧女妖，玩家仍然会得知正确信息。（中文百科上的‘通用简化原则’已涵盖包括多角色互动下的涡流信息的简化处理方式，此条仅作说明。）"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Vortox.rules.eb69f473",
+          "text": "相克规则："
+        },
+        {
+          "id": "Vortox.rules.9352edc7",
+          "text": "报丧女妖：如果涡流杀死了报丧女妖，玩家仍然会得知正确信息。（中文百科上的‘通用简化原则’已涵盖包括多角色互动下的涡流信息的简化处理方式，此条仅作说明。）"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "作为一个恶魔，你有两个非常明显的优势——迫使善良阵营进行处决（否则直接结束游戏！）以及迫使所有镇民的信息为假。这种致命的组合让你成为名单上最可怕的恶魔——即使谈及你是否存在也会让你的敌人战战兢兢。不过要小心——你不是无懈可击的，如果善良阵营玩家知道你在场发挥了作用，那么他们可以通过获取的错误信息反向推测，并在很短的时间内将你的邪恶阵营统统打包处决掉！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "提供真实信息来掩盖你"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "能力的存在。在"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%A2%A6%E6%AE%92%E6%98%A5%E5%AE%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "梦殒春宵"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "中，很多信息都是两面性的，除非善良阵营愿意使用一些非常强大的能力（例如"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%89%BA%E6%9C%AF%E5%AE%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "艺术家"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9D%82%E8%80%8D%E8%89%BA%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "杂耍艺人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "），否则很难准确地确认你是否在场。这意味着很难马上确认是真是假。混入真实/可以证明的信息来扰乱局势，将让你看起来非常值得信任，且能让善良阵营对"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "是否在场感到困惑。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果善良阵营已经一致认为场上存在"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "，不要绝望——只需你调整展示明显虚假的信息，这样会让你更方便的融入那些同样获得虚假信息的好人之中！人们通常会选择相信同样被"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "能力影响的人，如果你证明你的信息同样也受到干扰的话。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你可以说服场上没有"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "，让他们不要处决玩家来证明这一点，但是这是非常困难的。这通常需要一个非常强有力的能力来说服大家，例如"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%89%BA%E6%9C%AF%E5%AE%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "艺术家"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%AD%91%E6%A2%A6%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "筑梦师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，他们可以比其他能力更好的判断出是否自己得到了错误的信息。除非你真的觉得好人方会接受你的这个逻辑/行为，不然不要做这种冒险的举动——大部分玩家都会对放弃处决持有谨慎的态度，尤其是当任何信息都看起来令人迷惑或不可靠时。尽管如此，以这种方式取得胜利时非常令人满意的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在你展示你的伪装信息之前，先了解一下好人玩家都有什么角色在场——你可能会根据他们的动作改变你的策略。如果善良的玩家发现了你存在于游戏之中，并开始寻找不符合这种说法的人，那么带着真实信息出现在视野之中可能会适得其反！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "告诉你的爪牙你是哪个恶魔——他们也可能会收集角色的信息，知道你的能力在场上发挥作用是很重要的，因为他们可能会调整他们的伪装信息来使自己值得相信。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Vortox.play.c055028b",
+          "text": "作为一个恶魔，你有两个非常明显的优势——迫使善良阵营进行处决（否则直接结束游戏！）以及迫使所有镇民的信息为假。这种致命的组合让你成为名单上最可怕的恶魔——即使谈及你是否存在也会让你的敌人战战兢兢。不过要小心——你不是无懈可击的，如果善良阵营玩家知道你在场发挥了作用，那么他们可以通过获取的错误信息反向推测，并在很短的时间内将你的邪恶阵营统统打包处决掉！"
+        },
+        {
+          "id": "Vortox.play.3a1eff6d",
+          "text": "提供真实信息来掩盖你涡流能力的存在。在梦殒春宵中，很多信息都是两面性的，除非善良阵营愿意使用一些非常强大的能力（例如艺术家或者杂耍艺人），否则很难准确地确认你是否在场。这意味着很难马上确认是真是假。混入真实/可以证明的信息来扰乱局势，将让你看起来非常值得信任，且能让善良阵营对涡流是否在场感到困惑。"
+        },
+        {
+          "id": "Vortox.play.908c4eef",
+          "text": "如果善良阵营已经一致认为场上存在涡流，不要绝望——只需你调整展示明显虚假的信息，这样会让你更方便的融入那些同样获得虚假信息的好人之中！人们通常会选择相信同样被涡流能力影响的人，如果你证明你的信息同样也受到干扰的话。"
+        },
+        {
+          "id": "Vortox.play.9e3c152f",
+          "text": "你可以说服场上没有涡流，让他们不要处决玩家来证明这一点，但是这是非常困难的。这通常需要一个非常强有力的能力来说服大家，例如艺术家或者筑梦师，他们可以比其他能力更好的判断出是否自己得到了错误的信息。除非你真的觉得好人方会接受你的这个逻辑/行为，不然不要做这种冒险的举动——大部分玩家都会对放弃处决持有谨慎的态度，尤其是当任何信息都看起来令人迷惑或不可靠时。尽管如此，以这种方式取得胜利时非常令人满意的。"
+        },
+        {
+          "id": "Vortox.play.a48fb80d",
+          "text": "在你展示你的伪装信息之前，先了解一下好人玩家都有什么角色在场——你可能会根据他们的动作改变你的策略。如果善良的玩家发现了你存在于游戏之中，并开始寻找不符合这种说法的人，那么带着真实信息出现在视野之中可能会适得其反！"
+        },
+        {
+          "id": "Vortox.play.79c819b3",
+          "text": "告诉你的爪牙你是哪个恶魔——他们也可能会收集角色的信息，知道你的能力在场上发挥作用是很重要的，因为他们可能会调整他们的伪装信息来使自己值得相信。"
+        }
+      ]
+    },
+    {
+      "heading": "对抗涡流",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "不要惊慌！"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "表面上看起来很吓人，但是只要善良阵营是聪明的，"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "可能会提供一个比角色表上的其他恶魔更简单的挑战。即使你完全搞不懂场上的局势，一旦场上只剩下三名玩家存活，你也有三分之一的几率杀死恶魔。所以，这听起来没有那么令人害怕。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "作为一个团队，你可以通过分享信息来判断场上是否有"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "在场。善良玩家提供的信息越多，就越容易发现"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "在场，因为这些信息并没有叠加串联起来形成有用的信息链。一到两条奇怪的信息很容易被当成是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%AF%BA-%E8%BE%BE%E9%B2%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "诺-达鲺"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BF%83%E4%B8%8A%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "心上人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者一个邪恶的玩家在说谎造成的，但是五到六条对不上的信息通常证明了是"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "存在于游戏之中。一旦你发现了"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "存在游戏之之中，即使你不知道恶魔是哪位玩家，这也是善良团队的优势。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你发现"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "在游戏之中发挥着作用，那么所有的信息都是虚假的。这听起来很糟糕，但是那实际上非常有用！有了"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "，信息不再可能是真的。这意味着"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BF%83%E4%B8%8A%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "心上人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%93%B2%E5%AD%A6%E5%AE%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "哲学家"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "让你醉酒了，他们也不能得到真实的信息。知道所有的信息100%都是假的，意味着你可以简单地把这些信息反过来，这就是真实有效的。例如，如果你不知道哪个恶魔在场发挥着作用，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "说恶魔没有投票，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9F%8E%E9%95%87%E5%85%AC%E5%91%8A%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "城镇公告员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "说爪牙没有提名，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E8%A3%81%E7%BC%9D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "女裁缝"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "说"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9F%8E%E9%95%87%E5%85%AC%E5%91%8A%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "城镇公告员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "是不同阵营的，那么这中间就包含了太多的可能性，这是非常混乱的。但是如果你知道了"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "在场，那么"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "就知道恶魔投票了，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9F%8E%E9%95%87%E5%85%AC%E5%91%8A%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "城镇公告员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "就知道爪牙提了名，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E8%A3%81%E7%BC%9D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "女裁缝"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "就知道"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9F%8E%E9%95%87%E5%85%AC%E5%91%8A%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "城镇公告员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "是同一阵营。这对你的信息有了确定性的帮助（即使你必须不断地将假的信息转变为真的信息）。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "没有进行处决的话，游戏直接结束。不要跳过处决阶段除非你真的确定没有"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "在场。（"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "之所以有这么强大的能力，是为了防止善良阵营故意在第一天不提名处决，让"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A5%9E%E8%B0%95%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "神谕者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9F%8E%E9%95%87%E5%85%AC%E5%91%8A%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "城镇公告员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "得到错误的信息，以此确定"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "的存在。）善良团队就应该每天进行提名处决以防止真的涡流在场。显然，处决掉邪恶的玩家最好，但是处决掉善良的玩家比直接输掉比赛要好得多。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果在"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "存在的游戏中有任何的玩家提供了真实的信息，请处决掉他们。因为他们在说谎。说谎只意味着一件事，他们是邪恶的玩家想要掩盖"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "存在的事实从而扰乱场上的局势。或者他们是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%88%9E%E8%9B%87%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "舞蛇人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%A4%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "贤者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%95%B8%E5%BD%A2%E7%A7%80%E6%BC%94%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "畸形秀演员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "因为某些原因在隐藏自己的角色从而编造的谎言。但他们是邪恶的可能性更大。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "有些角色更善于感知"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "是否在场。因为"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "强制所有的信息都是假的，所以你可以尝试创造这样一种情况，即你的信息预期会产生特定的结果，并查看你是否得到了这样的结果。举一些例子包括"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%89%BA%E6%9C%AF%E5%AE%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "艺术家"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "（问一个是/否问题）、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9D%82%E8%80%8D%E8%89%BA%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "杂耍艺人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "（仅仅猜测他自己）、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%AD%91%E6%A2%A6%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "筑梦师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "（可以选择信任的玩家然后看信息是否相匹配）、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "（让所有人都投票——如果你得到的是恶魔没有投票，你就得知你的信息是错误的）、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9F%8E%E9%95%87%E5%85%AC%E5%91%8A%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "城镇公告员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "（在一天内只有一个人提名——如果你被告知有爪牙提名，你应该知道如何去做了吧）或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E8%A3%81%E7%BC%9D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "女裁缝"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "（选择两个你确定知道结果的玩家发动你的能力——尤其是当场上存在"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%9C%E5%83%8F%E5%8F%8C%E5%AD%90",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "镜像双子"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的时候！）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "要小心"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%AF%BA-%E8%BE%BE%E9%B2%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "诺-达鲺"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%93%B2%E5%AD%A6%E5%AE%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "哲学家"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BF%83%E4%B8%8A%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "心上人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "——多亏了他们的能力能导致中毒或者醉酒，有些人能得到错误的信息。如果你认为你得到了错误的信息，试着找出这个来源是影响着整场游戏还是仅仅只是影响了你。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "并非所有能接收信息的角色都能被"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "影响。比如，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%88%9E%E8%9B%87%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "舞蛇人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "将会得知谁不是恶魔这是因为他的能力带来的副作用效果。正因为如此，他们的信息在"
+                },
+                {
+                  "kind": "text",
+                  "text": "涡流"
+                },
+                {
+                  "kind": "text",
+                  "text": "在场时会被认为是真实的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Vortox.counter.bf7c0498",
+          "text": "不要惊慌！涡流表面上看起来很吓人，但是只要善良阵营是聪明的，涡流可能会提供一个比角色表上的其他恶魔更简单的挑战。即使你完全搞不懂场上的局势，一旦场上只剩下三名玩家存活，你也有三分之一的几率杀死恶魔。所以，这听起来没有那么令人害怕。"
+        },
+        {
+          "id": "Vortox.counter.0cbb15ed",
+          "text": "作为一个团队，你可以通过分享信息来判断场上是否有涡流在场。善良玩家提供的信息越多，就越容易发现涡流在场，因为这些信息并没有叠加串联起来形成有用的信息链。一到两条奇怪的信息很容易被当成是诺-达鲺、心上人或者一个邪恶的玩家在说谎造成的，但是五到六条对不上的信息通常证明了是涡流存在于游戏之中。一旦你发现了涡流存在游戏之之中，即使你不知道恶魔是哪位玩家，这也是善良团队的优势。"
+        },
+        {
+          "id": "Vortox.counter.eef5f85d",
+          "text": "如果你发现涡流在游戏之中发挥着作用，那么所有的信息都是虚假的。这听起来很糟糕，但是那实际上非常有用！有了涡流，信息不再可能是真的。这意味着心上人或者哲学家让你醉酒了，他们也不能得到真实的信息。知道所有的信息100%都是假的，意味着你可以简单地把这些信息反过来，这就是真实有效的。例如，如果你不知道哪个恶魔在场发挥着作用，卖花女孩说恶魔没有投票，城镇公告员说爪牙没有提名，女裁缝说卖花女孩和城镇公告员是不同阵营的，那么这中间就包含了太多的可能性，这是非常混乱的。但是如果你知道了涡流在场，那么卖花女孩就知道恶魔投票了，城镇公告员就知道爪牙提了名，女裁缝就知道卖花女孩和城镇公告员是同一阵营。这对你的信息有了确定性的帮助（即使你必须不断地将假的信息转变为真的信息）。"
+        },
+        {
+          "id": "Vortox.counter.75c804a8",
+          "text": "没有进行处决的话，游戏直接结束。不要跳过处决阶段除非你真的确定没有涡流在场。（涡流之所以有这么强大的能力，是为了防止善良阵营故意在第一天不提名处决，让神谕者、卖花女孩和城镇公告员得到错误的信息，以此确定涡流的存在。）善良团队就应该每天进行提名处决以防止真的涡流在场。显然，处决掉邪恶的玩家最好，但是处决掉善良的玩家比直接输掉比赛要好得多。"
+        },
+        {
+          "id": "Vortox.counter.0527715c",
+          "text": "如果在涡流存在的游戏中有任何的玩家提供了真实的信息，请处决掉他们。因为他们在说谎。说谎只意味着一件事，他们是邪恶的玩家想要掩盖涡流存在的事实从而扰乱场上的局势。或者他们是舞蛇人、贤者或者畸形秀演员因为某些原因在隐藏自己的角色从而编造的谎言。但他们是邪恶的可能性更大。"
+        },
+        {
+          "id": "Vortox.counter.be0da1bd",
+          "text": "有些角色更善于感知涡流是否在场。因为涡流强制所有的信息都是假的，所以你可以尝试创造这样一种情况，即你的信息预期会产生特定的结果，并查看你是否得到了这样的结果。举一些例子包括艺术家（问一个是/否问题）、杂耍艺人（仅仅猜测他自己）、筑梦师（可以选择信任的玩家然后看信息是否相匹配）、卖花女孩（让所有人都投票——如果你得到的是恶魔没有投票，你就得知你的信息是错误的）、城镇公告员（在一天内只有一个人提名——如果你被告知有爪牙提名，你应该知道如何去做了吧）或者女裁缝（选择两个你确定知道结果的玩家发动你的能力——尤其是当场上存在镜像双子的时候！）"
+        },
+        {
+          "id": "Vortox.counter.ad487e90",
+          "text": "要小心诺-达鲺、哲学家和心上人——多亏了他们的能力能导致中毒或者醉酒，有些人能得到错误的信息。如果你认为你得到了错误的信息，试着找出这个来源是影响着整场游戏还是仅仅只是影响了你。"
+        },
+        {
+          "id": "Vortox.counter.d2d22457",
+          "text": "并非所有能接收信息的角色都能被涡流影响。比如，舞蛇人将会得知谁不是恶魔这是因为他的能力带来的副作用效果。正因为如此，他们的信息在涡流在场时会被认为是真实的。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Vortox"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%A2%A6%E6%AE%92%E6%98%A5%E5%AE%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "梦殒春宵"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%81%B6%E9%AD%94",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "恶魔"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%83%BD%E5%8A%9B%E6%95%88%E6%9E%9C%E5%B9%B2%E6%89%B0",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "能力效果干扰"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A4%84%E5%86%B3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "处决"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%89%B9%E6%AE%8A%E8%83%9C%E5%88%A9%E5%A4%B1%E8%B4%A5%E6%9D%A1%E4%BB%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "特殊胜利失败条件"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "其他称呼（非官方，仅方便索引用）：悖论漩涡、混乱风暴、混沌、谜团"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Vortox.角色信息.2c75a270",
+          "text": "英文名：Vortox"
+        },
+        {
+          "id": "Vortox.角色信息.865594ec",
+          "text": "所属剧本：梦殒春宵"
+        },
+        {
+          "id": "Vortox.角色信息.33d776f9",
+          "text": "角色类型：恶魔"
+        },
+        {
+          "id": "Vortox.角色信息.b3039ed5",
+          "text": "角色能力类型：能力效果干扰、处决、特殊胜利失败条件"
+        },
+        {
+          "id": "Vortox.角色信息.e979931d",
+          "text": "其他称呼（非官方，仅方便索引用）：悖论漩涡、混乱风暴、混沌、谜团"
+        }
+      ]
+    }
+  ]
+}

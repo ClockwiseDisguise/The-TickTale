@@ -133,7 +133,6 @@
 .game-box--static .game-box__content:has(> .table-view) { overflow: visible; }
 .table-view { height: auto; min-height: 0; padding: 10px 10px 8px; }
 .seat-ring-viewport { flex: none; height: auto; min-height: 0; }
-.solo-game-app .seat-ring-viewport { height: min(100vw, 500px); }
 @media (max-width: 600px) {
   .table-status h2 { font-size: 1rem; }
   .table-status > .game-clock > strong { font-size: 1.125rem; }
@@ -145,7 +144,6 @@
   .seat-view-switch button { min-height: 44px; padding: 6px 10px; }
   .seat-list-nomination { display: block; font-size: .8125rem; margin-block: 6px; }
   .table-view--mobile-list .seat-ring-viewport { overflow: visible; overscroll-behavior: auto; }
-  .solo-game-app .table-view--mobile-list .seat-ring-viewport { height: auto; }
   .table-view--mobile-list .seat-ring { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 4px; width: 100% !important; height: auto !important; padding: 4px 0 0; }
   .table-view--mobile-list .seat-ring .seat-position { --seat-size: clamp(56px, 17vw, 68px); position: relative; display: flex; align-items: center; flex-direction: column; width: 100%; height: auto; min-height: 0; left: auto !important; top: auto !important; transform: none; padding: 2px 0; }
   .table-view--mobile-list .seat-ring .game-seat { width: var(--seat-size); height: var(--seat-size); }

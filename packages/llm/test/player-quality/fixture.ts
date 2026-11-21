@@ -60,6 +60,7 @@ export async function captureContext(createController: ControllerFactory, item: 
   let chatListener: ((event: ChatEvent) => void) | undefined;
   let context: PlayerContext | undefined, question: PlayerQuestion | PlayerSpeechOpportunity | undefined;
   let enabled = false;
+  let clock = 1;
   const application: Application = {
     snapshot: async actor => { if (actor.id !== bot.id) throw new Error('unauthorized fixture seat'); return snapshot; },
     request: async actor => { if (actor.id !== bot.id) throw new Error('unauthorized fixture seat'); return { entries, epoch: 'synthetic-epoch', head: entries.length, hasMore: false }; },
@@ -67,7 +68,7 @@ export async function captureContext(createController: ControllerFactory, item: 
     subscribeChatEvents: listener => { chatListener = listener; return () => {}; }, resolveSession: async () => undefined,
   };
   // First tick initializes the controller's game epoch. Events then cross the normal delivery listener.
-  const controller = createController({ application, roomId: snapshot.room.id, players: [bot], now: () => 1, random: () => 0,
+  const controller = createController({ application, roomId: snapshot.room.id, players: [bot], now: () => clock, random: () => 0,
     timing: { delaysMs: { opening: [0, 0], proactive: [0, 0], mentioned: [0, 0], reply: [0, 0], defense: [0, 0] },
       publicGapMs: [0, 0], publicCooldownMs: [0, 0], directCooldownMs: [0, 0], humanPauseMs: 0 },
     player: { speak: async (input, task) => { if (enabled && item.task === 'speak') { context = input; question = task; }
@@ -89,9 +90,11 @@ export async function captureContext(createController: ControllerFactory, item: 
     snapshot.game!.voting = item.task === 'vote' ? voting : null;
     snapshot.game!.dayStage = item.task === 'speak' ? 'chat' : item.task === 'nominate' ? 'nominations' : 'vote';
     snapshot.game!.phaseDeadline = 100000;
+    // A real table gets time to read delivered testimony before another optional speaker.
+    clock += 20000;
     enabled = true;
     for (let attempt = 0; attempt < 5 && !context; attempt++) await controller.tick();
-    if (!context || !question) throw new Error('Controller did not build a decision context');
+    if (!context || !question) throw new Error('Controller did not build a decision context for ' + item.id);
     return { context, question };
   } finally { controller.dispose(); }
 }

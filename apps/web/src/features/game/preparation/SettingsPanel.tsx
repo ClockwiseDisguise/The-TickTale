@@ -37,9 +37,9 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, allo
   const selectedScriptId = scriptById(snapshot.scriptId)?.id;
   const seatMin = snapshot.script?.minPlayers ?? 5;
   const seatMax = snapshot.script?.maxPlayers ?? 15;
-  // 缩小座位不能裁掉已入座的玩家，输入框下限随最高已坐座位抬高。
-  const occupiedSeats = snapshot.seats.flatMap(seat => seat.playerId ? [seat.number] : []);
-  const seatFloor = Math.max(seatMin, ...occupiedSeats);
+  const aiIds = new Set(snapshot.roomMembers?.filter(member => member.aiControlled).map(member => member.id));
+  const humanSeats = snapshot.seats.flatMap(seat => seat.playerId && !aiIds.has(seat.playerId) ? [seat.number] : []);
+  const seatFloor = Math.max(seatMin, ...humanSeats);
   const changeScript = (id: string) => { const action = () => send({ type: 'script', id }); if (hasPresets) confirm('更换剧本', '更换剧本将清空所有已预设角色，是否继续？', action); else action(); };
   return <div className="game-panel-body game-stack settings-panel">
     <h2 className="sr-only">对局设置</h2>

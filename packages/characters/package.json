@@ -6,18 +6,25 @@
   "exports": {
     ".": "./src/index.ts",
     "./reference": "./src/reference.ts",
-    "./journal-text": "./src/journal-text.ts"
+    "./journal-text": "./src/journal-text.ts",
+    "./wiki-reference": "./src/wiki-reference.ts",
+    "./knowledge/full": "./src/knowledge/catalog.ts",
+    "./knowledge/brief": "./src/knowledge/brief.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
-    "play": "tsx scripts/play.ts"
+    "play": "tsx scripts/play.ts",
+    "wiki:import": "tsx scripts/wiki-import.ts",
+    "wiki:local": "tsx scripts/wiki-local.ts",
+    "wiki:verify": "tsx scripts/wiki-verify.ts"
   },
   "dependencies": {
     "@ticktale/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.7.2",
+    "parse5": "8.0.1",
     "tsx": "^4.23.15",
     "typescript": "^5.9.2",
     "vitest": "^3.2.4"

@@ -1,0 +1,1667 @@
+{
+  "rules": [],
+  "playTips": [
+    {
+      "kind": "list",
+      "items": [
+        "找到谁是那个与你相邻的镇民。你可能坐在了爪牙、旅行者或者外来者的旁边，所以你可能不会立即发现你会让谁中毒。",
+        "一旦知道与你相邻的镇民是谁，就要尽可能地支持他们，听他们说。向其他玩家重复他们的观点。由于他们中毒了，他们的信息可能是假的，传播他们的假信息将会使其他人看起来很可疑，尤其是最初宣称这些假信息的不是你。",
+        "在夜里，不要杀害与你相邻的人。因为他们中毒了，他们活得越久，没有中毒的镇民就死的越多，游戏中错误信息就越多，你获胜的机会就越大。",
+        "如果大家开始认为诺-达鲺在游戏之中，那就杀掉与你相邻的人吧。这样做会让局势看起来像是其他人是诺-达鲺，或者至少让你看起来是个不同于诺-达鲺的其他恶魔。",
+        "如果所有的邪恶阵营玩家都在传播假信息，那么有时候看起来像是涡流在游戏之中。提出场上实际存在的恶魔是涡流的依据会使场上其余好人玩家不信任自己的信息是正确的，而且那会使你起来像好人。"
+      ]
+    }
+  ],
+  "source": {
+    "revisionId": 5652,
+    "sections": {
+      "play": "提示与技巧",
+      "counter": "对抗诺-达鲺"
+    }
+  },
+  "citedSection": {
+    "section": "counter",
+    "sha256": "6ff98d1d0d9fd4ddf950d8108f35764eef8744b43bb194e328aab92cc2165a71",
+    "paragraphs": [
+      {
+        "id": "Nodashii.counter.d3acbc94",
+        "sha256": "3db98b9d621eb7b854193854239f478ab2058e012ac681d3055363ede54a574f"
+      },
+      {
+        "id": "Nodashii.counter.b09c3df4",
+        "sha256": "f17df38245623a4ae83c2153ee73097395d57a8c578b97ba96193cc625865c55"
+      },
+      {
+        "id": "Nodashii.counter.588d4bd4",
+        "sha256": "5e3bab541eed698ca475e3fa96d1b219ebadc53faf60b4bee987f69277418412"
+      },
+      {
+        "id": "Nodashii.counter.beba0bad",
+        "sha256": "dfea7cfbd8597e73012e424e866ad6c37ef85a80fa8ca1dabf020a297da6a87b"
+      },
+      {
+        "id": "Nodashii.counter.f8992ca6",
+        "sha256": "e6ea288d4c7c961289164c02515c5950b30314bf3e91de1c9ee7893633fb96cd"
+      }
+    ]
+  },
+  "abilityReferences": [
+    {
+      "id": "Nodashii.ability.01364bc9",
+      "sha256": "61fd78183c00e39077ed38eed19e1029d2d74daf73460ce37f736d9fb886f4e9"
+    },
+    {
+      "id": "Nodashii.ability.4a21b945",
+      "sha256": "0e2c76dbca252c0bcaea5a26d8363209ef49db538dae38697de238637e901ec8"
+    }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Nodashii.overview.59d48967",
+      "sha256": "ad08ff8ad1040bdc4b47587c4650f14512da76d9de2275342e11e599c15e146f"
+    },
+    {
+      "id": "Nodashii.overview.d39f25fb",
+      "sha256": "bb8194a021ccb0d4150f262f514e6391df82d30e015902d0bdffe8898d18715f"
+    }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“彼因汝之罪孽，吾已嗅汝之恶臭满溢全身。时日曷丧？予及汝皆亡。竖子命如草芥，以吾之力，使汝终末于深海，终于此良夜。”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Nodashii.背景故事.93ec5cef",
+          "text": "“彼因汝之罪孽，吾已嗅汝之恶臭满溢全身。时日曷丧？予及汝皆亡。竖子命如草芥，以吾之力，使汝终末于深海，终于此良夜。”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "每个夜晚*，你要选择一名玩家：他死亡。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "与你邻近的两名镇民中毒。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Nodashii.ability.01364bc9",
+          "text": "每个夜晚*，你要选择一名玩家：他死亡。"
+        },
+        {
+          "id": "Nodashii.ability.4a21b945",
+          "text": "与你邻近的两名镇民中毒。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "诺-达鲺会使与它邻近的镇民中毒。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在诺-达鲺顺时针和逆时针方向上最近的镇民中毒，无论这些镇民是存活还是死亡。如果诺-达鲺死亡或者因为其他原因失去能力，那么这两名镇民玩家恢复健康。总是会有两名镇民玩家因此中毒，诺-达鲺的效果会跳过与他相邻的非镇民角色。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果有玩家成为新的诺-达鲺，或一个中毒的镇民变成了一个非镇民角色，都会根据新位置关系立刻改变中毒的玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Nodashii.overview.d2a2555b",
+          "text": "诺-达鲺会使与它邻近的镇民中毒。"
+        },
+        {
+          "id": "Nodashii.overview.59d48967",
+          "text": "在诺-达鲺顺时针和逆时针方向上最近的镇民中毒，无论这些镇民是存活还是死亡。如果诺-达鲺死亡或者因为其他原因失去能力，那么这两名镇民玩家恢复健康。总是会有两名镇民玩家因此中毒，诺-达鲺的效果会跳过与他相邻的非镇民角色。"
+        },
+        {
+          "id": "Nodashii.overview.d39f25fb",
+          "text": "如果有玩家成为新的诺-达鲺，或一个中毒的镇民变成了一个非镇民角色，都会根据新位置关系立刻改变中毒的玩家。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "在游戏开始时，"
+        },
+        {
+          "kind": "text",
+          "text": "诺-达鲺"
+        },
+        {
+          "kind": "text",
+          "text": "与"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9F%8E%E9%95%87%E5%85%AC%E5%91%8A%E5%91%98",
+          "children": [
+            {
+              "kind": "text",
+              "text": "城镇公告员"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "和"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%88%9E%E8%9B%87%E4%BA%BA",
+          "children": [
+            {
+              "kind": "text",
+              "text": "舞蛇人"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "相邻，这两名玩家都中毒了。几天之后，他们都死了，与"
+        },
+        {
+          "kind": "text",
+          "text": "诺-达鲺"
+        },
+        {
+          "kind": "text",
+          "text": "最近的存活玩家变为了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%92%9F%E8%A1%A8%E5%8C%A0",
+          "children": [
+            {
+              "kind": "text",
+              "text": "钟表匠"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "和"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%90%86%E5%8F%91%E5%B8%88",
+          "children": [
+            {
+              "kind": "text",
+              "text": "理发师"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，但他们不会受到"
+        },
+        {
+          "kind": "text",
+          "text": "诺-达鲺"
+        },
+        {
+          "kind": "text",
+          "text": "的影响。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "诺-达鲺"
+        },
+        {
+          "kind": "text",
+          "text": "顺时针方向依次坐着"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%93%B2%E5%AD%A6%E5%AE%B6",
+          "children": [
+            {
+              "kind": "text",
+              "text": "哲学家"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%95%B0%E5%AD%A6%E5%AE%B6",
+          "children": [
+            {
+              "kind": "text",
+              "text": "数学家"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "和"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%A4%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "贤者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "text",
+          "text": "诺-达鲺"
+        },
+        {
+          "kind": "text",
+          "text": "逆时针方向依次坐着"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E5%B7%AB",
+          "children": [
+            {
+              "kind": "text",
+              "text": "女巫"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%95%B8%E5%BD%A2%E7%A7%80%E6%BC%94%E5%91%98",
+          "children": [
+            {
+              "kind": "text",
+              "text": "畸形秀演员"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "和"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E8%A3%81%E7%BC%9D",
+          "children": [
+            {
+              "kind": "text",
+              "text": "女裁缝"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%93%B2%E5%AD%A6%E5%AE%B6",
+          "children": [
+            {
+              "kind": "text",
+              "text": "哲学家"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "和"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E8%A3%81%E7%BC%9D",
+          "children": [
+            {
+              "kind": "text",
+              "text": "女裁缝"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "中毒了。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BA%BB%E8%84%B8%E5%B7%AB%E5%A9%86",
+          "children": [
+            {
+              "kind": "text",
+              "text": "麻脸巫婆"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "将死亡的"
+        },
+        {
+          "kind": "text",
+          "text": "诺-达鲺"
+        },
+        {
+          "kind": "text",
+          "text": "变成了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+          "children": [
+            {
+              "kind": "text",
+              "text": "卖花女孩"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。下个夜晚，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BA%BB%E8%84%B8%E5%B7%AB%E5%A9%86",
+          "children": [
+            {
+              "kind": "text",
+              "text": "麻脸巫婆"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "将存活的"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%96%B9%E5%8F%A4",
+          "children": [
+            {
+              "kind": "text",
+              "text": "方古"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "变成了"
+        },
+        {
+          "kind": "text",
+          "text": "诺-达鲺"
+        },
+        {
+          "kind": "text",
+          "text": "。这个新的"
+        },
+        {
+          "kind": "text",
+          "text": "诺-达鲺"
+        },
+        {
+          "kind": "text",
+          "text": "现在使与他邻近的两个镇民玩家中毒。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "在为首个夜晚进行准备时，让两名与诺-达鲺邻近的镇民玩家中毒——在他们角色标记旁放置“中毒”提示标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "如果一名被诺-达鲺影响的镇民变成了一个非镇民角色，或者诺-达鲺变成了另一个角色，或者如果一个新的玩家变成了诺-达鲺，都会让与诺-达鲺现在邻近的镇民中毒，而之前邻近但现在不邻近的镇民恢复健康。如有需要，立即移除诺-达鲺的“中毒”提示标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "除首个夜晚外的每个夜晚，唤醒诺-达鲺。让诺-达鲺指向一名玩家。该玩家死亡，在他角色标记旁放置“死亡”提示标记。让诺-达鲺重新入睡。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Nodashii.运作方式.28320943",
+          "text": "在为首个夜晚进行准备时，让两名与诺-达鲺邻近的镇民玩家中毒——在他们角色标记旁放置“中毒”提示标记。"
+        },
+        {
+          "id": "Nodashii.运作方式.552829c0",
+          "text": "如果一名被诺-达鲺影响的镇民变成了一个非镇民角色，或者诺-达鲺变成了另一个角色，或者如果一个新的玩家变成了诺-达鲺，都会让与诺-达鲺现在邻近的镇民中毒，而之前邻近但现在不邻近的镇民恢复健康。如有需要，立即移除诺-达鲺的“中毒”提示标记。"
+        },
+        {
+          "id": "Nodashii.运作方式.b96cd73e",
+          "text": "除首个夜晚外的每个夜晚，唤醒诺-达鲺。让诺-达鲺指向一名玩家。该玩家死亡，在他角色标记旁放置“死亡”提示标记。让诺-达鲺重新入睡。"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "死亡"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在诺-达鲺夜晚行动并选择了玩家后放置。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：诺-达鲺选择的玩家当前存活，且能被诺-达鲺杀死，且诺-达鲺未醉酒中毒，那么在该玩家的角色标记旁放置，用以提醒说书人在黎明时分宣布当晚的死亡玩家。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：在黎明时宣布死亡玩家后，说书人可以任由自己方便来进行移除。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "中毒"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在为首个夜晚做准备时放置，或有新的诺-达鲺出现时立即放置。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：放置在与诺-达鲺邻近的两名镇民玩家的角色标记旁。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "特殊说明：动态检测会检查诺-达鲺及与其邻近的镇民玩家是哪些玩家。一旦诺-达鲺及其邻近的玩家角色的座次或角色发生变化，就需要移动“中毒”标记至满足条件的玩家角色标记旁。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：诺-达鲺死亡或离场时移除。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Nodashii.提示标记.84803f61",
+          "text": "死亡"
+        },
+        {
+          "id": "Nodashii.提示标记.366a82bd",
+          "text": "放置时机：在诺-达鲺夜晚行动并选择了玩家后放置。"
+        },
+        {
+          "id": "Nodashii.提示标记.05799d52",
+          "text": "放置条件：诺-达鲺选择的玩家当前存活，且能被诺-达鲺杀死，且诺-达鲺未醉酒中毒，那么在该玩家的角色标记旁放置，用以提醒说书人在黎明时分宣布当晚的死亡玩家。"
+        },
+        {
+          "id": "Nodashii.提示标记.b8637559",
+          "text": "移除时机：在黎明时宣布死亡玩家后，说书人可以任由自己方便来进行移除。"
+        },
+        {
+          "id": "Nodashii.提示标记.7c42b75e",
+          "text": "中毒"
+        },
+        {
+          "id": "Nodashii.提示标记.c3adadb4",
+          "text": "放置时机：在为首个夜晚做准备时放置，或有新的诺-达鲺出现时立即放置。"
+        },
+        {
+          "id": "Nodashii.提示标记.79051aa7",
+          "text": "放置条件：放置在与诺-达鲺邻近的两名镇民玩家的角色标记旁。"
+        },
+        {
+          "id": "Nodashii.提示标记.2a7cd7f5",
+          "text": "特殊说明：动态检测会检查诺-达鲺及与其邻近的镇民玩家是哪些玩家。一旦诺-达鲺及其邻近的玩家角色的座次或角色发生变化，就需要移动“中毒”标记至满足条件的玩家角色标记旁。"
+        },
+        {
+          "id": "Nodashii.提示标记.2b433845",
+          "text": "移除时机：诺-达鲺死亡或离场时移除。"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "找到谁是那个与你相邻的镇民。你可能坐在了爪牙、旅行者或者外来者的旁边，所以你可能不会立即发现你会让谁中毒。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "一旦知道与你相邻的镇民是谁，就要尽可能地支持他们，听他们说。向其他玩家重复他们的观点。由于他们中毒了，他们的信息可能是假的，传播他们的假信息将会使其他人看起来很可疑，尤其是最初宣称这些假信息的不是你。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在夜里，不要杀害与你相邻的人。因为他们中毒了，他们活得越久，没有中毒的镇民就死的越多，游戏中错误信息就越多，你获胜的机会就越大。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果大家开始认为"
+                },
+                {
+                  "kind": "text",
+                  "text": "诺-达鲺"
+                },
+                {
+                  "kind": "text",
+                  "text": "在游戏之中，那就杀掉与你相邻的人吧。这样做会让局势看起来像是其他人是"
+                },
+                {
+                  "kind": "text",
+                  "text": "诺-达鲺"
+                },
+                {
+                  "kind": "text",
+                  "text": "，或者至少让你看起来是个不同于"
+                },
+                {
+                  "kind": "text",
+                  "text": "诺-达鲺"
+                },
+                {
+                  "kind": "text",
+                  "text": "的其他恶魔。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果所有的邪恶阵营玩家都在传播假信息，那么有时候看起来像是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B6%A1%E6%B5%81",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "涡流"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "在游戏之中。提出场上实际存在的恶魔是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B6%A1%E6%B5%81",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "涡流"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的依据会使场上其余好人玩家不信任自己的信息是正确的，而且那会使你起来像好人。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Nodashii.play.75ef9aae",
+          "text": "找到谁是那个与你相邻的镇民。你可能坐在了爪牙、旅行者或者外来者的旁边，所以你可能不会立即发现你会让谁中毒。"
+        },
+        {
+          "id": "Nodashii.play.8320b96e",
+          "text": "一旦知道与你相邻的镇民是谁，就要尽可能地支持他们，听他们说。向其他玩家重复他们的观点。由于他们中毒了，他们的信息可能是假的，传播他们的假信息将会使其他人看起来很可疑，尤其是最初宣称这些假信息的不是你。"
+        },
+        {
+          "id": "Nodashii.play.4aacd20a",
+          "text": "在夜里，不要杀害与你相邻的人。因为他们中毒了，他们活得越久，没有中毒的镇民就死的越多，游戏中错误信息就越多，你获胜的机会就越大。"
+        },
+        {
+          "id": "Nodashii.play.757079d1",
+          "text": "如果大家开始认为诺-达鲺在游戏之中，那就杀掉与你相邻的人吧。这样做会让局势看起来像是其他人是诺-达鲺，或者至少让你看起来是个不同于诺-达鲺的其他恶魔。"
+        },
+        {
+          "id": "Nodashii.play.de5bc8f4",
+          "text": "如果所有的邪恶阵营玩家都在传播假信息，那么有时候看起来像是涡流在游戏之中。提出场上实际存在的恶魔是涡流的依据会使场上其余好人玩家不信任自己的信息是正确的，而且那会使你起来像好人。"
+        }
+      ]
+    },
+    {
+      "heading": "对抗诺-达鲺",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "诺-达鲺"
+                },
+                {
+                  "kind": "text",
+                  "text": "的毒会跳过爪牙、外来者和旅行者。多亏这一点，"
+                },
+                {
+                  "kind": "text",
+                  "text": "诺-达鲺"
+                },
+                {
+                  "kind": "text",
+                  "text": "不需要和你相邻就能够使你中毒。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在极少数情况下，"
+                },
+                {
+                  "kind": "text",
+                  "text": "诺-达鲺"
+                },
+                {
+                  "kind": "text",
+                  "text": "最近的镇民可能会改变——这要多亏于"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%90%86%E5%8F%91%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "理发师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BA%BB%E8%84%B8%E5%B7%AB%E5%A9%86",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "麻脸巫婆"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "这样的角色。当这种情况发生时，最近的一位新镇民将会中毒。例如，恶魔坐在了"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的旁边，他们的旁边是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%9A%E5%AD%A6%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "博学者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "因此中毒。在晚上，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BA%BB%E8%84%B8%E5%B7%AB%E5%A9%86",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "麻脸巫婆"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "将"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "变成了"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%91%86%E7%93%9C",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "呆瓜"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。由于"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%91%86%E7%93%9C",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "呆瓜"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "是一个外来者，所以新的一位最靠近恶魔的镇民就是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%9A%E5%AD%A6%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "博学者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，他从现在开始中毒。另一个例子——离恶魔最近的角色是他们的一个爪牙，即一个被恶魔选择与"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%88%9E%E8%9B%87%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "舞蛇人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "互换角色的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E5%B7%AB",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "女巫"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。现在，这个新的邪恶的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%88%9E%E8%9B%87%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "舞蛇人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "变成了与恶魔最相邻的镇民角色，他变成了中毒的镇民，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%95%B0%E5%AD%A6%E5%AE%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "数学家"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "不再中毒。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%A2%A6%E6%AE%92%E6%98%A5%E5%AE%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "梦殒春宵"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "里有一些错误信息来源，但是如果你是个镇民角色，并且怀疑你的信息受到了干扰，那么你应该从仔细观察与你相邻的玩家开始，看看他们是否有可疑之处。如果"
+                },
+                {
+                  "kind": "text",
+                  "text": "诺-达鲺"
+                },
+                {
+                  "kind": "text",
+                  "text": "是中毒的来源，那么他如果要发挥他的能力，就必须要靠近你。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "根据游戏的规模（游玩人数），区分在场恶魔是否为"
+                },
+                {
+                  "kind": "text",
+                  "text": "诺-达鲺"
+                },
+                {
+                  "kind": "text",
+                  "text": "应该是比较容易的。举个例子，如果在场的恶魔是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BA%A1%E9%AA%A8%E9%AD%94",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "亡骨魔"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，那么大部分的镇民信息应该都是合理且构成逻辑链的。这种时候你就可以大方排除"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B6%A1%E6%B5%81",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "涡流"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BA%A1%E9%AA%A8%E9%AD%94",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "亡骨魔"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的可能性。如果部分镇民甚至全部人的信息都极其不合理，你就应该考虑到"
+                },
+                {
+                  "kind": "text",
+                  "text": "诺-达鲺"
+                },
+                {
+                  "kind": "text",
+                  "text": "与"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B6%A1%E6%B5%81",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "涡流"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的可能性。区分以下三种情况：所有的信息都是错误的、部分信息是错误的、有玩家故意给出错误信息，是帮助你们轻松取胜或者惨败的关键。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "想出一个我们还没想到的很酷且有趣的策略，然后联系我们并发布到钟楼百科上！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Nodashii.counter.d3acbc94",
+          "text": "诺-达鲺的毒会跳过爪牙、外来者和旅行者。多亏这一点，诺-达鲺不需要和你相邻就能够使你中毒。"
+        },
+        {
+          "id": "Nodashii.counter.b09c3df4",
+          "text": "在极少数情况下，诺-达鲺最近的镇民可能会改变——这要多亏于理发师或者麻脸巫婆这样的角色。当这种情况发生时，最近的一位新镇民将会中毒。例如，恶魔坐在了卖花女孩的旁边，他们的旁边是博学者。卖花女孩因此中毒。在晚上，麻脸巫婆将卖花女孩变成了呆瓜。由于呆瓜是一个外来者，所以新的一位最靠近恶魔的镇民就是博学者，他从现在开始中毒。另一个例子——离恶魔最近的角色是他们的一个爪牙，即一个被恶魔选择与舞蛇人互换角色的女巫。现在，这个新的邪恶的舞蛇人变成了与恶魔最相邻的镇民角色，他变成了中毒的镇民，数学家不再中毒。"
+        },
+        {
+          "id": "Nodashii.counter.588d4bd4",
+          "text": "梦殒春宵里有一些错误信息来源，但是如果你是个镇民角色，并且怀疑你的信息受到了干扰，那么你应该从仔细观察与你相邻的玩家开始，看看他们是否有可疑之处。如果诺-达鲺是中毒的来源，那么他如果要发挥他的能力，就必须要靠近你。"
+        },
+        {
+          "id": "Nodashii.counter.beba0bad",
+          "text": "根据游戏的规模（游玩人数），区分在场恶魔是否为诺-达鲺应该是比较容易的。举个例子，如果在场的恶魔是亡骨魔，那么大部分的镇民信息应该都是合理且构成逻辑链的。这种时候你就可以大方排除涡流或者亡骨魔的可能性。如果部分镇民甚至全部人的信息都极其不合理，你就应该考虑到诺-达鲺与涡流的可能性。区分以下三种情况：所有的信息都是错误的、部分信息是错误的、有玩家故意给出错误信息，是帮助你们轻松取胜或者惨败的关键。"
+        },
+        {
+          "id": "Nodashii.counter.f8992ca6",
+          "text": "想出一个我们还没想到的很酷且有趣的策略，然后联系我们并发布到钟楼百科上！"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：No Dashii"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%A2%A6%E6%AE%92%E6%98%A5%E5%AE%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "梦殒春宵"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%81%B6%E9%AD%94",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "恶魔"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%B8%AD%E6%AF%92",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "中毒"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%82%BB%E8%BF%91",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "邻近"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8C%81%E7%BB%AD%E6%A3%80%E6%B5%8B%E5%9E%8B%E8%83%BD%E5%8A%9B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "持续检测型能力"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%BF%9B%E5%9C%BA%E8%83%BD%E5%8A%9B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "进场能力"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "其他称呼（非官方，仅方便索引用）：腐肢、蚀魂魔"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Nodashii.角色信息.641c7929",
+          "text": "英文名：No Dashii"
+        },
+        {
+          "id": "Nodashii.角色信息.865594ec",
+          "text": "所属剧本：梦殒春宵"
+        },
+        {
+          "id": "Nodashii.角色信息.33d776f9",
+          "text": "角色类型：恶魔"
+        },
+        {
+          "id": "Nodashii.角色信息.808bcb30",
+          "text": "角色能力类型：中毒、邻近、持续检测型能力、进场能力"
+        },
+        {
+          "id": "Nodashii.角色信息.fd5b9684",
+          "text": "其他称呼（非官方，仅方便索引用）：腐肢、蚀魂魔"
+        }
+      ]
+    }
+  ]
+}

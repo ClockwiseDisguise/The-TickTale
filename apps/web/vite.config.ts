@@ -1,6 +1,34 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { normalizePath, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import manifest from '../../packages/characters/src/knowledge/manifest.json';
+import type { ReadingSection, RoleWikiDetail } from '../../packages/characters/src/knowledge/types';
 
-export default defineConfig({
+// Only the standalone reader may preview a separate snapshot of this edition.
+function localWiki(): Plugin | undefined {
+  const file = fileURLToPath(new URL('../../.data/wiki-reading/' + manifest.version + '.json', import.meta.url));
+  if (!existsSync(file)) return;
+  const bundle: { version: string; roles: Record<string, { revisionId: number; sections: ReadingSection[] }> } =
+    JSON.parse(readFileSync(file, 'utf8'));
+  if (bundle.version !== manifest.version) throw Error('Local Wiki version mismatch');
+  const prefix = normalizePath(fileURLToPath(new URL('../../packages/characters/src/knowledge/full/roles/', import.meta.url)));
+  return {
+    name: 'ticktale-local-wiki', enforce: 'pre',
+    load(id) {
+      const path = normalizePath(id.split('?')[0]!);
+      if (!path.startsWith(prefix) || !path.endsWith('.json')) return;
+      const roleId = path.slice(prefix.length, -5);
+      const detail: RoleWikiDetail = JSON.parse(readFileSync(path, 'utf8'));
+      const local = bundle.roles[roleId];
+      if (!local?.sections.length || local.revisionId !== detail.source.revisionId) throw Error('Local Wiki mismatch: ' + roleId);
+      return JSON.stringify({ ...detail, readingSections: local.sections });
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: mode === 'wiki-reading' ? [localWiki()] : [],
   // The default (cores - 1) forks starve lazy chunks and layout measurements of
   // their 1s findBy timeout; 4 workers keeps the suite green on 22-core hosts.
   test: { maxWorkers: 4 },
@@ -9,5 +37,11 @@ export default defineConfig({
     '/api': { target: 'http://127.0.0.1:8787' },
     '/ws': { target: 'ws://127.0.0.1:8787', ws: true },
   } },
-  build: { target: 'es2022' },
-});
+  build: {
+    target: 'es2022',
+    rollupOptions: {
+      input: (mode === 'wiki-reading' ? ['./wiki-reading.html'] : ['./index.html', './wiki-reading.html'])
+        .map(path => fileURLToPath(new URL(path, import.meta.url))),
+    },
+  },
+}));

@@ -81,7 +81,7 @@ async function testConnection(
     await testModelConnection({ baseUrl: preset.baseUrl, apiKey, model: input.model.trim() });
     return { ok: true, latencyMs: Date.now() - startedAt };
   } catch (error) {
-    if (!(error instanceof ChatCompletionError)) throw error;
+    if (!(error instanceof ChatCompletionError) || error.reason === 'budget') throw error;
     return {
       ok: false,
       reason: error.reason === 'aborted' ? 'network' : error.reason,

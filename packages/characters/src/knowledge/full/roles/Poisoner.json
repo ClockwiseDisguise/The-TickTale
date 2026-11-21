@@ -1,0 +1,1779 @@
+{
+  "rules": [
+    {
+      "kind": "list",
+      "items": [
+        "虽然投毒者的能力描述中，中毒的持续时间看似与水手和旅店老板等有所差别，但实际上这只是为了新手玩家便于理解，而不用特意引出“黄昏”这个概念。实际上，投毒者的能力描述同样可以写为：“每个夜晚，你要选择一名玩家：他会中毒到下个黄昏。”"
+      ]
+    }
+  ],
+  "playTips": [
+    {
+      "kind": "list",
+      "items": [
+        "确定你要下毒的目标非常重要。如果你能找到的话，像占卜师和送葬者这样在晚上能获得信息的角色都是不错的选择。你也可以基于玩家来做出你的选择；那些对于善良阵营有强领导力和号召力的玩家或者一直保持安静不想引起注意的玩家都是很好的选项。",
+        "下毒给团队中能获得关键信息的角色能够摧毁玩家之间的信任。如果一个团队是围绕着送葬者进行游戏的，那你就可以通过在合适的时间给他下毒来让大家把目标都转移到一个无辜的玩家身上。",
+        "与恶魔协作，确保你们不会选择到同一位玩家。除非你们是选择了像守鸦人这样的角色，否则你这一夜的下毒机会就被浪费了。",
+        "给贞洁者、猎手或镇长这样的角色下毒也很棒，但前提是他们刚好能在中毒期间触发能力。因此你需要在适当的时候去说服他们使用能力，这样才能使他们的能力无效化。",
+        "你也可以对恶魔下毒，这样就可以伪装成僧侣或者士兵，因为今天晚上没人被杀害。（这样做之前最好跟恶魔说一声！）",
+        "作为一个投毒者，每晚选择不同的目标下毒要比整场都盯着一个玩家下毒要更有效。例如，你只需要在你觉得占卜师打算选择恶魔的晚上对他下毒，剩余时间你都可以去干扰其他玩家了。这种下毒方法要比一直盯着同一名玩家下毒更难被发现。",
+        "在第一天晚上，如果你不知道毒谁，就毒那个坐在恶魔旁边的人。你知道谁是恶魔，如果这时刚好有个共情者坐在他旁边，你就能极大程度地干扰善良阵营得到的信息。"
+      ]
+    }
+  ],
+  "source": {
+    "revisionId": 5857,
+    "sections": {
+      "rules": "规则细节",
+      "play": "提示与技巧",
+      "counter": "对抗投毒者"
+    }
+  },
+  "citedSection": {
+    "section": "counter",
+    "sha256": "5603818f115e906b8c8172461979107f97cacf01482c935fa83f05c2f6cf5309",
+    "paragraphs": [
+      {
+        "id": "Poisoner.counter.ff753379",
+        "sha256": "64b839bdea2f8a7a263008fde38325b0ba6156c8845e7222e71d5110e9cbddb5"
+      },
+      {
+        "id": "Poisoner.counter.1b92d5a9",
+        "sha256": "ab2a8e70ad27ab4ae3c5cabbcf0f484d2a3697c1eceb83473582ca728e9fcca8"
+      },
+      {
+        "id": "Poisoner.counter.e1c436eb",
+        "sha256": "0da895fe61330f6ec26fe09f172443c92347597b76323eb33be305fbaf80df96"
+      },
+      {
+        "id": "Poisoner.counter.30ca0b00",
+        "sha256": "976dd3db7c921262a46e433b2c0da7cbefa49069aa678053368effef197aa054"
+      },
+      {
+        "id": "Poisoner.counter.c001e65f",
+        "sha256": "9bb2e5a45539fd3efba5bf2c8ab2a1c2f19b8363b840a59966694f992ccc737d"
+      },
+      {
+        "id": "Poisoner.counter.1220af6b",
+        "sha256": "432fe725add03ff662afb1d3ff98cd962f16007bb4e67b85ab9eef53f2736f9d"
+      },
+      {
+        "id": "Poisoner.counter.c95af3c4",
+        "sha256": "895212cbc330a9dd8bde83554409205cba2e25c7edefc5ab1e27498f60c3fe63"
+      },
+      {
+        "id": "Poisoner.counter.887590ce",
+        "sha256": "0b8b5b659d4e49e7a35d495a5192fd8cf390b80dd55bccc90ec841aa2a3c493f"
+      },
+      {
+        "id": "Poisoner.counter.43ca6f48",
+        "sha256": "191af4f4804e6181fb432c0ab17b138d984e9958d9b794612511c5a785278895"
+      }
+    ]
+  },
+  "abilityReferences": [
+    {
+      "id": "Poisoner.ability.9c2d42de",
+      "sha256": "8ddb1849f63a7bccd50bdab9b241573b1bcefad513202d511cfbee08f1a594c7"
+    }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“将α化合物加入到β化合物中……"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "别！太！多！”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Poisoner.背景故事.e708f12e",
+          "text": "“将α化合物加入到β化合物中……"
+        },
+        {
+          "id": "Poisoner.背景故事.b88c37e0",
+          "text": "别！太！多！”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "每个夜晚，你要选择一名玩家：他在当晚和明天白天中毒。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Poisoner.ability.9c2d42de",
+          "text": "每个夜晚，你要选择一名玩家：他在当晚和明天白天中毒。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "投毒者能秘密地干扰其他角色的能力。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "每个夜晚，投毒者会选择一名玩家在当晚的剩余时间和接下来的一整个白天阶段里中毒。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "中毒的玩家会失去能力，但说书人会装作他仍具有能力。他的能力不会真实地影响游戏。为了保证中毒的玩家处于未中毒的幻象中，说书人会在正确的时间下唤醒他，并如同他未中毒一样走过场来执行他的能力。如果中毒玩家的角色能力能够获取信息，说书人可以给他提供错误信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果一名中毒的玩家在他中毒的期间里使用了“每局游戏限一次”的能力，他无法再次使用这项能力。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Poisoner.overview.0c13ad3e",
+          "text": "投毒者能秘密地干扰其他角色的能力。"
+        },
+        {
+          "id": "Poisoner.overview.e65ea266",
+          "text": "每个夜晚，投毒者会选择一名玩家在当晚的剩余时间和接下来的一整个白天阶段里中毒。"
+        },
+        {
+          "id": "Poisoner.overview.eebc8920",
+          "text": "中毒的玩家会失去能力，但说书人会装作他仍具有能力。他的能力不会真实地影响游戏。为了保证中毒的玩家处于未中毒的幻象中，说书人会在正确的时间下唤醒他，并如同他未中毒一样走过场来执行他的能力。如果中毒玩家的角色能力能够获取信息，说书人可以给他提供错误信息。"
+        },
+        {
+          "id": "Poisoner.overview.3484744f",
+          "text": "如果一名中毒的玩家在他中毒的期间里使用了“每局游戏限一次”的能力，他无法再次使用这项能力。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "在夜晚时，"
+        },
+        {
+          "kind": "text",
+          "text": "投毒者"
+        },
+        {
+          "kind": "text",
+          "text": "让"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8C%8E%E6%89%8B",
+          "children": [
+            {
+              "kind": "text",
+              "text": "猎手"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "中毒。在下一个白天里，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8C%8E%E6%89%8B",
+          "children": [
+            {
+              "kind": "text",
+              "text": "猎手"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "尝试杀死"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94",
+          "children": [
+            {
+              "kind": "text",
+              "text": "小恶魔"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。无事发生。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8C%8E%E6%89%8B",
+          "children": [
+            {
+              "kind": "text",
+              "text": "猎手"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "现在失去能力。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "坐在两名邪恶玩家之间的中毒的"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "共情者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "得知了“0”。下一个夜晚，不再中毒的"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "共情者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "得知了正确的信息：“2”。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B0%83%E6%9F%A5%E5%91%98",
+          "children": [
+            {
+              "kind": "text",
+              "text": "调查员"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "中毒了。他得知两名玩家中一人是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%94%B7%E7%88%B5",
+          "children": [
+            {
+              "kind": "text",
+              "text": "男爵"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，虽然这两人都不是爪牙。（或者"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B0%83%E6%9F%A5%E5%91%98",
+          "children": [
+            {
+              "kind": "text",
+              "text": "调查员"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "可能会得知正确的爪牙玩家，但得知错误的爪牙角色。）\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "送葬者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "中毒了。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "送葬者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "得知了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%9E%E6%B4%81%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "贞洁者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "死亡，虽然今天死去的是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94",
+          "children": [
+            {
+              "kind": "text",
+              "text": "小恶魔"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。几天后，一名中毒的"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9C%A3%E5%BE%92",
+          "children": [
+            {
+              "kind": "text",
+              "text": "圣徒"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "被处决，但游戏继续。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "投毒者"
+        },
+        {
+          "kind": "text",
+          "text": "让"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E9%95%BF",
+          "children": [
+            {
+              "kind": "text",
+              "text": "镇长"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "中毒，然后变成了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94",
+          "children": [
+            {
+              "kind": "text",
+              "text": "小恶魔"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E9%95%BF",
+          "children": [
+            {
+              "kind": "text",
+              "text": "镇长"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "不再中毒，因为"
+        },
+        {
+          "kind": "text",
+          "text": "投毒者"
+        },
+        {
+          "kind": "text",
+          "text": "这个角色已经不在场了。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "每个夜晚，唤醒投毒者。让投毒者指向任意一名玩家。被选择的玩家中毒——将“中毒”提示标记放置在被选择的玩家角色标记旁。让投毒者重新入睡。（这名中毒的玩家会照常被唤醒并行动。他失去了能力，但他认为自己还拥有能力。如果他的能力会获取信息，你可以按你的意愿来给出错误的信息。参考规则书中的“醉酒与中毒”部分。）\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "每到黄昏时，中毒玩家会恢复健康——移除他的中毒提示标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Poisoner.运作方式.cd8d2647",
+          "text": "每个夜晚，唤醒投毒者。让投毒者指向任意一名玩家。被选择的玩家中毒——将“中毒”提示标记放置在被选择的玩家角色标记旁。让投毒者重新入睡。（这名中毒的玩家会照常被唤醒并行动。他失去了能力，但他认为自己还拥有能力。如果他的能力会获取信息，你可以按你的意愿来给出错误的信息。参考规则书中的“醉酒与中毒”部分。）"
+        },
+        {
+          "id": "Poisoner.运作方式.ac015b03",
+          "text": "每到黄昏时，中毒玩家会恢复健康——移除他的中毒提示标记。"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "中毒"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在投毒者夜晚行动并选择了玩家后。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：在投毒者选择的玩家角色标记旁放置。若此时投毒者醉酒中毒，不放置该标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：白天阶段结束时，或投毒者死亡或离场时。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Poisoner.提示标记.7c42b75e",
+          "text": "中毒"
+        },
+        {
+          "id": "Poisoner.提示标记.edf53d4c",
+          "text": "放置时机：在投毒者夜晚行动并选择了玩家后。"
+        },
+        {
+          "id": "Poisoner.提示标记.d9a9f3ab",
+          "text": "放置条件：在投毒者选择的玩家角色标记旁放置。若此时投毒者醉酒中毒，不放置该标记。"
+        },
+        {
+          "id": "Poisoner.提示标记.dcae2416",
+          "text": "移除时机：白天阶段结束时，或投毒者死亡或离场时。"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "虽然"
+                },
+                {
+                  "kind": "text",
+                  "text": "投毒者"
+                },
+                {
+                  "kind": "text",
+                  "text": "的能力描述中，中毒的持续时间看似与"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B0%B4%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "水手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%97%85%E5%BA%97%E8%80%81%E6%9D%BF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "旅店老板"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "等有所差别，但实际上这只是为了新手玩家便于理解，而不用特意引出“黄昏”这个概念。实际上，"
+                },
+                {
+                  "kind": "text",
+                  "text": "投毒者"
+                },
+                {
+                  "kind": "text",
+                  "text": "的能力描述同样可以写为：“每个夜晚，你要选择一名玩家：他会中毒到下个黄昏。”"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Poisoner.rules.811f23f1",
+          "text": "虽然投毒者的能力描述中，中毒的持续时间看似与水手和旅店老板等有所差别，但实际上这只是为了新手玩家便于理解，而不用特意引出“黄昏”这个概念。实际上，投毒者的能力描述同样可以写为：“每个夜晚，你要选择一名玩家：他会中毒到下个黄昏。”"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "确定你要下毒的目标非常重要。如果你能找到的话，像"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%A0%E5%8D%9C%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "占卜师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "送葬者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "这样在晚上能获得信息的角色都是不错的选择。你也可以基于玩家来做出你的选择；那些对于善良阵营有强领导力和号召力的玩家或者一直保持安静不想引起注意的玩家都是很好的选项。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "下毒给团队中能获得关键信息的角色能够摧毁玩家之间的信任。如果一个团队是围绕着"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "送葬者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "进行游戏的，那你就可以通过在合适的时间给他下毒来让大家把目标都转移到一个无辜的玩家身上。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "与恶魔协作，确保你们不会选择到同一位玩家。除非你们是选择了像"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%AE%88%E9%B8%A6%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "守鸦人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "这样的角色，否则你这一夜的下毒机会就被浪费了。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "给"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%9E%E6%B4%81%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "贞洁者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8C%8E%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "猎手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E9%95%BF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "镇长"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "这样的角色下毒也很棒，但前提是他们刚好能在中毒期间触发能力。因此你需要在适当的时候去说服他们使用能力，这样才能使他们的能力无效化。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你也可以对恶魔下毒，这样就可以伪装成"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%A7%E4%BE%A3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "僧侣"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A3%AB%E5%85%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "士兵"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，因为今天晚上没人被杀害。（这样做之前最好跟恶魔说一声！）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "作为一个"
+                },
+                {
+                  "kind": "text",
+                  "text": "投毒者"
+                },
+                {
+                  "kind": "text",
+                  "text": "，每晚选择不同的目标下毒要比整场都盯着一个玩家下毒要更有效。例如，你只需要在你觉得"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%A0%E5%8D%9C%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "占卜师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "打算选择恶魔的晚上对他下毒，剩余时间你都可以去干扰其他玩家了。这种下毒方法要比一直盯着同一名玩家下毒更难被发现。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在第一天晚上，如果你不知道毒谁，就毒那个坐在恶魔旁边的人。你知道谁是恶魔，如果这时刚好有个"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "共情者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "坐在他旁边，你就能极大程度地干扰善良阵营得到的信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Poisoner.play.0bb42c45",
+          "text": "确定你要下毒的目标非常重要。如果你能找到的话，像占卜师和送葬者这样在晚上能获得信息的角色都是不错的选择。你也可以基于玩家来做出你的选择；那些对于善良阵营有强领导力和号召力的玩家或者一直保持安静不想引起注意的玩家都是很好的选项。"
+        },
+        {
+          "id": "Poisoner.play.782707cb",
+          "text": "下毒给团队中能获得关键信息的角色能够摧毁玩家之间的信任。如果一个团队是围绕着送葬者进行游戏的，那你就可以通过在合适的时间给他下毒来让大家把目标都转移到一个无辜的玩家身上。"
+        },
+        {
+          "id": "Poisoner.play.20b0ef96",
+          "text": "与恶魔协作，确保你们不会选择到同一位玩家。除非你们是选择了像守鸦人这样的角色，否则你这一夜的下毒机会就被浪费了。"
+        },
+        {
+          "id": "Poisoner.play.83aafbc0",
+          "text": "给贞洁者、猎手或镇长这样的角色下毒也很棒，但前提是他们刚好能在中毒期间触发能力。因此你需要在适当的时候去说服他们使用能力，这样才能使他们的能力无效化。"
+        },
+        {
+          "id": "Poisoner.play.924e4653",
+          "text": "你也可以对恶魔下毒，这样就可以伪装成僧侣或者士兵，因为今天晚上没人被杀害。（这样做之前最好跟恶魔说一声！）"
+        },
+        {
+          "id": "Poisoner.play.76a70bb5",
+          "text": "作为一个投毒者，每晚选择不同的目标下毒要比整场都盯着一个玩家下毒要更有效。例如，你只需要在你觉得占卜师打算选择恶魔的晚上对他下毒，剩余时间你都可以去干扰其他玩家了。这种下毒方法要比一直盯着同一名玩家下毒更难被发现。"
+        },
+        {
+          "id": "Poisoner.play.a89563ab",
+          "text": "在第一天晚上，如果你不知道毒谁，就毒那个坐在恶魔旁边的人。你知道谁是恶魔，如果这时刚好有个共情者坐在他旁边，你就能极大程度地干扰善良阵营得到的信息。"
+        }
+      ]
+    },
+    {
+      "heading": "对抗投毒者",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "投毒者"
+                },
+                {
+                  "kind": "text",
+                  "text": "在首个夜晚不会因为谁的能力过于强大而下毒，因为他除了他的邪恶阵营队友之外谁都不认识，他只能随便选择一个人作为目标。因此，你通常可以相信首个夜晚你的能力是能够正常生效的。这对于像"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%9E%E6%B4%81%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "贞洁者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8C%8E%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "猎手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "这样的角色来说非常重要，因为他们整场只能使用自己的能力一次。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "投毒者"
+                },
+                {
+                  "kind": "text",
+                  "text": "会非常想给在多个夜晚都能拿到信息的角色下毒，例如"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "共情者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "送葬者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%A0%E5%8D%9C%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "占卜师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。他也会非常希望去下毒给"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8C%8E%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "猎手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，因为"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8C%8E%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "猎手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "可以直接杀死恶魔。如果你认为"
+                },
+                {
+                  "kind": "text",
+                  "text": "投毒者"
+                },
+                {
+                  "kind": "text",
+                  "text": "在场，就需要谨慎对待其他角色所给出的信息，特别是当一些玩家已经公开他们的角色之后。然而，如果你认为一个玩家中毒了，你通常就可以假设说书人给了他错误信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果中毒对你没什么大影响（比如你是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%8C%E5%AE%A2",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "陌客"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，或者已经给出过信息的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8E%A8%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "厨师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "），你就可以伪装成一个对"
+                },
+                {
+                  "kind": "text",
+                  "text": "投毒者"
+                },
+                {
+                  "kind": "text",
+                  "text": "来说很有吸引力的目标，来确保他不会去毒其他人。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "当心那些突然给出了不同信息的角色，特别是那些已经在团队里公布了自己角色的玩家。例如，坐在两个相同玩家中间的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "共情者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "突然报出了和前一晚不同的数字，这意味着他大概率被下毒了。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在缺乏明显目标时，"
+                },
+                {
+                  "kind": "text",
+                  "text": "投毒者"
+                },
+                {
+                  "kind": "text",
+                  "text": "经常会对这样的玩家下毒：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "强势或直率的玩家，特别是正在统领善良阵营的玩家。"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    },
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "友好或很可爱的玩家——这太难顶了！"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    },
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "安静或者是避免引起注意的玩家；这些人看起来像是隐藏了一些东西。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "与其他爪牙不同，只要"
+                },
+                {
+                  "kind": "text",
+                  "text": "投毒者"
+                },
+                {
+                  "kind": "text",
+                  "text": "还活着，他一直都是致命的威胁。如果你怀疑某位玩家是"
+                },
+                {
+                  "kind": "text",
+                  "text": "投毒者"
+                },
+                {
+                  "kind": "text",
+                  "text": "，尽早让他出局总是有益的。例如，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B0%83%E6%9F%A5%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "调查员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "可能会知道两名玩家中有"
+                },
+                {
+                  "kind": "text",
+                  "text": "投毒者"
+                },
+                {
+                  "kind": "text",
+                  "text": "，那就可以把他们两个都处决了。又或者，两名玩家都说自己是某一个角色，这通常意味着有一名爪牙与一名善良玩家宣称的角色撞车了，让他们两个都出局，"
+                },
+                {
+                  "kind": "text",
+                  "text": "投毒者"
+                },
+                {
+                  "kind": "text",
+                  "text": "自然就出局了。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Poisoner.counter.ff753379",
+          "text": "投毒者在首个夜晚不会因为谁的能力过于强大而下毒，因为他除了他的邪恶阵营队友之外谁都不认识，他只能随便选择一个人作为目标。因此，你通常可以相信首个夜晚你的能力是能够正常生效的。这对于像贞洁者或猎手这样的角色来说非常重要，因为他们整场只能使用自己的能力一次。"
+        },
+        {
+          "id": "Poisoner.counter.1b92d5a9",
+          "text": "投毒者会非常想给在多个夜晚都能拿到信息的角色下毒，例如共情者、送葬者或占卜师。他也会非常希望去下毒给猎手，因为猎手可以直接杀死恶魔。如果你认为投毒者在场，就需要谨慎对待其他角色所给出的信息，特别是当一些玩家已经公开他们的角色之后。然而，如果你认为一个玩家中毒了，你通常就可以假设说书人给了他错误信息。"
+        },
+        {
+          "id": "Poisoner.counter.e1c436eb",
+          "text": "如果中毒对你没什么大影响（比如你是陌客，或者已经给出过信息的厨师），你就可以伪装成一个对投毒者来说很有吸引力的目标，来确保他不会去毒其他人。"
+        },
+        {
+          "id": "Poisoner.counter.30ca0b00",
+          "text": "当心那些突然给出了不同信息的角色，特别是那些已经在团队里公布了自己角色的玩家。例如，坐在两个相同玩家中间的共情者突然报出了和前一晚不同的数字，这意味着他大概率被下毒了。"
+        },
+        {
+          "id": "Poisoner.counter.c001e65f",
+          "text": "在缺乏明显目标时，投毒者经常会对这样的玩家下毒："
+        },
+        {
+          "id": "Poisoner.counter.1220af6b",
+          "text": "强势或直率的玩家，特别是正在统领善良阵营的玩家。"
+        },
+        {
+          "id": "Poisoner.counter.c95af3c4",
+          "text": "友好或很可爱的玩家——这太难顶了！"
+        },
+        {
+          "id": "Poisoner.counter.887590ce",
+          "text": "安静或者是避免引起注意的玩家；这些人看起来像是隐藏了一些东西。"
+        },
+        {
+          "id": "Poisoner.counter.43ca6f48",
+          "text": "与其他爪牙不同，只要投毒者还活着，他一直都是致命的威胁。如果你怀疑某位玩家是投毒者，尽早让他出局总是有益的。例如，调查员可能会知道两名玩家中有投毒者，那就可以把他们两个都处决了。又或者，两名玩家都说自己是某一个角色，这通常意味着有一名爪牙与一名善良玩家宣称的角色撞车了，让他们两个都出局，投毒者自然就出局了。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Poisoner"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%97%E6%B5%81%E6%B6%8C%E5%8A%A8",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "暗流涌动"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%88%AA%E7%89%99",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "爪牙"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%B8%AD%E6%AF%92",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "中毒"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "其他称呼（非官方，仅方便索引用）：下毒者、毒师"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Poisoner.角色信息.6bbed145",
+          "text": "英文名：Poisoner"
+        },
+        {
+          "id": "Poisoner.角色信息.12d4f0fa",
+          "text": "所属剧本：暗流涌动"
+        },
+        {
+          "id": "Poisoner.角色信息.a401a70e",
+          "text": "角色类型：爪牙"
+        },
+        {
+          "id": "Poisoner.角色信息.469e6604",
+          "text": "角色能力类型：中毒"
+        },
+        {
+          "id": "Poisoner.角色信息.c12f9194",
+          "text": "其他称呼（非官方，仅方便索引用）：下毒者、毒师"
+        }
+      ]
+    }
+  ]
+}

@@ -1,19 +1,9 @@
 import type { Role } from '../../shared/roles/catalog';
-
-export const WIKI_ORIGIN = 'https://clocktower-wiki.gstonegames.com';
-
-/** Catalogue display names differ from the wiki page titles for exactly these ids. */
-export const WIKI_TITLE_ALIASES: Record<string, string> = { Eviltwin: '镜像双子', Nodashii: '诺-达鲺' };
-
-export const wikiTitle = (role: Pick<Role, 'id' | 'name'>) => WIKI_TITLE_ALIASES[role.id] ?? role.name;
-
-export const wikiSourceUrl = (role: Pick<Role, 'id' | 'name'>) => `${WIKI_ORIGIN}/index.php?title=${encodeURIComponent(wikiTitle(role))}`;
+export { WIKI_ORIGIN, WIKI_TITLE_ALIASES, wikiTitle, wikiUrl as wikiSourceUrl, wikiSectionUrl } from '@ticktale/characters/wiki-reference';
 
 export type WikiTab = 'roles' | 'rules' | 'details';
 export type WikiRoleSection = 'rules' | 'play' | 'bluff' | 'counter';
 const roleSections: readonly string[] = ['rules', 'play', 'bluff', 'counter'];
-
-export const wikiSectionUrl = (role: Pick<Role, 'id' | 'name'>, anchor: string) => `${wikiSourceUrl(role)}#${encodeURIComponent(anchor)}`;
 
 export const wikiRoleHash = (roleId: string, section?: WikiRoleSection) => `#wiki/${encodeURIComponent(roleId)}${section ? `?section=${section}` : ''}`;
 

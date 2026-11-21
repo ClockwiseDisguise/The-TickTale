@@ -1,0 +1,1207 @@
+{
+  "rules": [
+    {
+      "kind": "p",
+      "text": "无"
+    }
+  ],
+  "playTips": [
+    {
+      "kind": "list",
+      "items": [
+        "注意！你需要掌握每天都有谁参与投票了，否则你的信息就不会有太大用处。邪恶的玩家可能会在他们是否投票上撒谎，所以如果你忘记了，不要过分依赖于让别人来告诉你都有谁投票了。你的信息可以帮助锁定恶魔的位置，所以请确保这个信息是有效的。",
+        "相比于经常投票的人，对那些不投票的人留个心眼。邪恶阵营玩家可能不太希望投票来引起你的注意，但是如果你成功的让大量玩家参与了投票而得到信息为\"否\"，那么你就可以锁定恶魔是在那些没有投票的玩家之中。同时对于那些在很多人投票时参与投票的人留心，因为很有可能有一个恶魔试图伪装自己而加入投票，从而来限制你的信息。",
+        "对于一次处决而言，只需要存活玩家的一半的票数就可以成功。如果将要决定处决，试图去说服大家限制他们的投票来达到需求范围。这可以使你清晰的将玩家们分为两组——如果你的信息是\"是\"，那么你就知道恶魔参与了白天的投票。如果是\"否\"，那么你就知道恶魔在那些白天没有投票的人之中。通过这种方式来控制投票可以更容易缩小恶魔的范围，但很显然，和保持沉默来观察投票相比，这会使你更容易成为恶魔的击杀目标。",
+        "你的能力可以让你侦查到恶魔，所以你会成为邪恶阵营比较优去解决的目标。试着和其他你认为是善良的玩家配合，让他们来保护你。尤其是像贤者这样的（希望恶魔以他们为目标）角色会希望来伪装成你的角色，吸引恶魔的仇恨，而你就可以在暗处收集有关恶魔的信息。这样可以保护你不会成为女巫、洗脑师和麻脸巫婆等会干扰你的角色的目标。",
+        "你和城镇公告员有着特别的协同作用，因为你们都是对于提名及处决投注精力的玩家。当你在追踪谁投票时，同时也特别关注是谁发起的提名。这不仅可以帮助你的队友，而且你在做投票控制的同时，给他们的这点帮助并不会让你付出什么代价。",
+        "在罕见的情况下，你可以直接侦查到涡流是否在场。如果所有玩家投票了，但是你得知没有恶魔参与投票，那么涡流必然在场（这将是一个非常有用的信息），或者你中毒/醉酒了（这对大家而言也是非常有用的信息）"
+      ]
+    }
+  ],
+  "source": {
+    "revisionId": 4890,
+    "sections": {
+      "rules": "规则细节",
+      "play": "提示与技巧",
+      "bluff": "伪装成卖花女孩"
+    }
+  },
+  "citedSection": {
+    "section": "bluff",
+    "sha256": "b9009fe8123a0eb0c1209845d75ef3cbbdd8df802a7cba4e2cc58acd437ecf40",
+    "paragraphs": [
+      {
+        "id": "Flowergirl.bluff.258c8f5d",
+        "sha256": "645b67feec37d3468eb5bc04889092b96e4ad77bcf3b04ccb25fcd1fd033c4b4"
+      },
+      {
+        "id": "Flowergirl.bluff.237cd274",
+        "sha256": "50d6d170b21d31a04df1cb66acc5dc1977402f5e60968d3ef6c361283ba8eccd"
+      },
+      {
+        "id": "Flowergirl.bluff.d1c7e651",
+        "sha256": "2bc21a25c49b31e284f65351776aa39b9b8a5d7ad3291c14d2c218581a0ecfdf"
+      },
+      {
+        "id": "Flowergirl.bluff.85ed05c4",
+        "sha256": "7997e6a22638a04da47514874995683c4401048a3ec488a098faa1a29ce1d323"
+      },
+      {
+        "id": "Flowergirl.bluff.d8640015",
+        "sha256": "b6ba100ca860519cbd15d9a2f5394a8c736b02163f762e80b6cf340adfcbbee6"
+      },
+      {
+        "id": "Flowergirl.bluff.5ef56a80",
+        "sha256": "8e244e8b4f33b733aaa6b8300e27cbb7caa9507c4798a1edbb6782f91b1437df"
+      },
+      {
+        "id": "Flowergirl.bluff.08841e68",
+        "sha256": "10bff7d2ad0d67614fde38bb1812b0f0fa02ec0933ba115dbbfbe4e58facfef7"
+      },
+      {
+        "id": "Flowergirl.bluff.26a127fa",
+        "sha256": "01e65f367d4bb0cfafb558278212a8f19653cd8efae8f9984e1f08c021965374"
+      },
+      {
+        "id": "Flowergirl.bluff.80f679e9",
+        "sha256": "ed55f138bb6beae7edc49b014ce2d64a252a807b5bd9dd0cd13b1df3a539e168"
+      }
+    ]
+  },
+  "abilityReferences": [
+    {
+      "id": "Flowergirl.ability.d6136e87",
+      "sha256": "eeac91fca3ede5429500b1d55ec3735b0b8e31aa2f411b36bdbef028a5caa35c"
+    }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Flowergirl.overview.d9505402",
+      "sha256": "c00dbfb3ba100f25ba31a4e87a22e79be4ec8a44863d8c9d61b75e41b5207be2"
+    },
+    {
+      "id": "Flowergirl.overview.4ae09c11",
+      "sha256": "556fc5e5086ad1433f011d66cdbe6bdc42efa32453a76c6d8f77b1ac85028dd4"
+    },
+    {
+      "id": "Flowergirl.overview.2cc8aef8",
+      "sha256": "7ae381a2515c41df14cafea85b345d4f70ea759f19971a5ba3c38e20b9a757b4"
+    },
+    {
+      "id": "Flowergirl.overview.1d11519e",
+      "sha256": "8cb92c2bad0b60cbf0379c58791a0a471701f81cab2b3d6d76307934c4b79a1d"
+    }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“昨天，我的紫罗兰凋谢了。今天，我的罂粟花盛开了。”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Flowergirl.背景故事.2494d5ba",
+          "text": "“昨天，我的紫罗兰凋谢了。今天，我的罂粟花盛开了。”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "每个夜晚*，你会得知在今天白天时是否有恶魔投过票。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Flowergirl.ability.d6136e87",
+          "text": "每个夜晚*，你会得知在今天白天时是否有恶魔投过票。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "卖花女孩会得知恶魔是否参与了投票。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "无论被提名的玩家是否被处决，恶魔的投票都会被卖花女孩计算在内。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "卖花女孩的能力不会检测到恶魔玩家因为其他的原因而举手表决。例如恶魔玩家举手“投票”选择晚餐吃什么，或者恶魔玩家举手赞成流放旅行者，都不会被卖花女孩的能力检测到。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果在原恶魔投票之后，卖花女孩得知该信息之前，恶魔玩家发生了改变，卖花女孩的能力还是会检测到原恶魔是否投票。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果有两名或更多的恶魔玩家在场，卖花女孩的能力都会检测他们当中是否有任一恶魔投票，即使那些死去的恶魔也能检测到。哪怕只有一名恶魔玩家投票，卖花女孩得知的信息都是“是”。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Flowergirl.overview.5b47b07a",
+          "text": "卖花女孩会得知恶魔是否参与了投票。"
+        },
+        {
+          "id": "Flowergirl.overview.d9505402",
+          "text": "无论被提名的玩家是否被处决，恶魔的投票都会被卖花女孩计算在内。"
+        },
+        {
+          "id": "Flowergirl.overview.4ae09c11",
+          "text": "卖花女孩的能力不会检测到恶魔玩家因为其他的原因而举手表决。例如恶魔玩家举手“投票”选择晚餐吃什么，或者恶魔玩家举手赞成流放旅行者，都不会被卖花女孩的能力检测到。"
+        },
+        {
+          "id": "Flowergirl.overview.2cc8aef8",
+          "text": "如果在原恶魔投票之后，卖花女孩得知该信息之前，恶魔玩家发生了改变，卖花女孩的能力还是会检测到原恶魔是否投票。"
+        },
+        {
+          "id": "Flowergirl.overview.1d11519e",
+          "text": "如果有两名或更多的恶魔玩家在场，卖花女孩的能力都会检测他们当中是否有任一恶魔投票，即使那些死去的恶魔也能检测到。哪怕只有一名恶魔玩家投票，卖花女孩得知的信息都是“是”。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "今天白天有一项提名。很多玩家投票，被提名的玩家被处决。但恶魔没有参与投票。那天晚上，"
+        },
+        {
+          "kind": "text",
+          "text": "卖花女孩"
+        },
+        {
+          "kind": "text",
+          "text": "得知了“否”。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "今天白天共有三项提名。恶魔在第二次提名投票，没有人被处决。那天晚上，"
+        },
+        {
+          "kind": "text",
+          "text": "卖花女孩"
+        },
+        {
+          "kind": "text",
+          "text": "得知了“是”。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "今天白天没有提名。白天有一名旅行者被流放了，流放时所有玩家都举手表示赞成。那天晚上，"
+        },
+        {
+          "kind": "text",
+          "text": "卖花女孩"
+        },
+        {
+          "kind": "text",
+          "text": "得知的信息是“否”，因为赞成流放不是投票。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "每个黎明，在卖花女孩角色标记旁放置“恶魔未投票”提示标记，并移除“恶魔已投票”提示标记（如果有）。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "每个白天，如果恶魔在任何处决中投票，则将“恶魔未投票”提示标记替换为“恶魔已投票”提示标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "除首个夜晚以外的每个夜晚，唤醒卖花女孩。 如果卖花女孩被标记为“恶魔未投票”，摇头告知否。如果卖花女孩被标记为“恶魔已投票”，点头告知是。让卖花女孩重新入睡。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "如果你忘记了恶魔是否在白天投票，在夜晚唤醒恶魔，并向他展示“你今天投票了吗？”信息标记。他必须诚实回答，然后重新入睡。 \n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Flowergirl.运作方式.83fa0da6",
+          "text": "每个黎明，在卖花女孩角色标记旁放置“恶魔未投票”提示标记，并移除“恶魔已投票”提示标记（如果有）。"
+        },
+        {
+          "id": "Flowergirl.运作方式.3a3968c1",
+          "text": "每个白天，如果恶魔在任何处决中投票，则将“恶魔未投票”提示标记替换为“恶魔已投票”提示标记。"
+        },
+        {
+          "id": "Flowergirl.运作方式.ec6af9d0",
+          "text": "除首个夜晚以外的每个夜晚，唤醒卖花女孩。 如果卖花女孩被标记为“恶魔未投票”，摇头告知否。如果卖花女孩被标记为“恶魔已投票”，点头告知是。让卖花女孩重新入睡。"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "只要剧本中有卖花女孩，且卖花女孩在该剧本中能够中途被创造出来，或能被其他角色获取到能力，则不论卖花女孩是否在场，都应该及时记录恶魔是否投票的情况，并在有卖花女孩出现且在夜晚行动顺序轮到她时反馈给卖花女孩。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "恶魔未投票"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：每个黎明。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：如果卖花女孩在场，放置在卖花女孩角色标记旁，否则放置在魔典中央。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除条件：当满足“恶魔已投票”放置的条件时，将此标记进行替换。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "恶魔已投票"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：有任何恶魔玩家在处决投票中举手并被计票时。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：用此标记替换“恶魔未投票”标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除条件：在黎明时。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Flowergirl.提示标记.c495f15b",
+          "text": "只要剧本中有卖花女孩，且卖花女孩在该剧本中能够中途被创造出来，或能被其他角色获取到能力，则不论卖花女孩是否在场，都应该及时记录恶魔是否投票的情况，并在有卖花女孩出现且在夜晚行动顺序轮到她时反馈给卖花女孩。"
+        },
+        {
+          "id": "Flowergirl.提示标记.0473b0ea",
+          "text": "恶魔未投票"
+        },
+        {
+          "id": "Flowergirl.提示标记.bfce5cda",
+          "text": "放置时机：每个黎明。"
+        },
+        {
+          "id": "Flowergirl.提示标记.d66fe8c4",
+          "text": "放置条件：如果卖花女孩在场，放置在卖花女孩角色标记旁，否则放置在魔典中央。"
+        },
+        {
+          "id": "Flowergirl.提示标记.ad1d96aa",
+          "text": "移除条件：当满足“恶魔已投票”放置的条件时，将此标记进行替换。"
+        },
+        {
+          "id": "Flowergirl.提示标记.eea4d432",
+          "text": "恶魔已投票"
+        },
+        {
+          "id": "Flowergirl.提示标记.f377aaa7",
+          "text": "放置时机：有任何恶魔玩家在处决投票中举手并被计票时。"
+        },
+        {
+          "id": "Flowergirl.提示标记.0bf81d11",
+          "text": "放置条件：用此标记替换“恶魔未投票”标记。"
+        },
+        {
+          "id": "Flowergirl.提示标记.fa2f1593",
+          "text": "移除条件：在黎明时。"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "无\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Flowergirl.rules.659aa23f",
+          "text": "无"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "注意！你需要掌握每天都有谁参与投票了，否则你的信息就不会有太大用处。邪恶的玩家可能会在他们是否投票上撒谎，所以如果你忘记了，不要过分依赖于让别人来告诉你都有谁投票了。你的信息可以帮助锁定恶魔的位置，所以请确保这个信息是有效的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "相比于经常投票的人，对那些不投票的人留个心眼。邪恶阵营玩家可能不太希望投票来引起你的注意，但是如果你成功的让大量玩家参与了投票而得到信息为\"否\"，那么你就可以锁定恶魔是在那些没有投票的玩家之中。同时对于那些在很多人投票时参与投票的人留心，因为很有可能有一个恶魔试图伪装自己而加入投票，从而来限制你的信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "对于一次处决而言，只需要存活玩家的一半的票数就可以成功。如果将要决定处决，试图去说服大家限制他们的投票来达到需求范围。这可以使你清晰的将玩家们分为两组——如果你的信息是\"是\"，那么你就知道恶魔参与了白天的投票。如果是\"否\"，那么你就知道恶魔在那些白天没有投票的人之中。通过这种方式来控制投票可以更容易缩小恶魔的范围，但很显然，和保持沉默来观察投票相比，这会使你更容易成为恶魔的击杀目标。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你的能力可以让你侦查到恶魔，所以你会成为邪恶阵营比较优去解决的目标。试着和其他你认为是善良的玩家配合，让他们来保护你。尤其是像贤者这样的（希望恶魔以他们为目标）角色会希望来伪装成你的角色，吸引恶魔的仇恨，而你就可以在暗处收集有关恶魔的信息。这样可以保护你不会成为女巫、洗脑师和麻脸巫婆等会干扰你的角色的目标。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你和城镇公告员有着特别的协同作用，因为你们都是对于提名及处决投注精力的玩家。当你在追踪谁投票时，同时也特别关注是谁发起的提名。这不仅可以帮助你的队友，而且你在做投票控制的同时，给他们的这点帮助并不会让你付出什么代价。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在罕见的情况下，你可以直接侦查到涡流是否在场。如果所有玩家投票了，但是你得知没有恶魔参与投票，那么涡流必然在场（这将是一个非常有用的信息），或者你中毒/醉酒了（这对大家而言也是非常有用的信息）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Flowergirl.play.c555af9f",
+          "text": "注意！你需要掌握每天都有谁参与投票了，否则你的信息就不会有太大用处。邪恶的玩家可能会在他们是否投票上撒谎，所以如果你忘记了，不要过分依赖于让别人来告诉你都有谁投票了。你的信息可以帮助锁定恶魔的位置，所以请确保这个信息是有效的。"
+        },
+        {
+          "id": "Flowergirl.play.60724a0d",
+          "text": "相比于经常投票的人，对那些不投票的人留个心眼。邪恶阵营玩家可能不太希望投票来引起你的注意，但是如果你成功的让大量玩家参与了投票而得到信息为\"否\"，那么你就可以锁定恶魔是在那些没有投票的玩家之中。同时对于那些在很多人投票时参与投票的人留心，因为很有可能有一个恶魔试图伪装自己而加入投票，从而来限制你的信息。"
+        },
+        {
+          "id": "Flowergirl.play.0c07b42d",
+          "text": "对于一次处决而言，只需要存活玩家的一半的票数就可以成功。如果将要决定处决，试图去说服大家限制他们的投票来达到需求范围。这可以使你清晰的将玩家们分为两组——如果你的信息是\"是\"，那么你就知道恶魔参与了白天的投票。如果是\"否\"，那么你就知道恶魔在那些白天没有投票的人之中。通过这种方式来控制投票可以更容易缩小恶魔的范围，但很显然，和保持沉默来观察投票相比，这会使你更容易成为恶魔的击杀目标。"
+        },
+        {
+          "id": "Flowergirl.play.518a0b7c",
+          "text": "你的能力可以让你侦查到恶魔，所以你会成为邪恶阵营比较优去解决的目标。试着和其他你认为是善良的玩家配合，让他们来保护你。尤其是像贤者这样的（希望恶魔以他们为目标）角色会希望来伪装成你的角色，吸引恶魔的仇恨，而你就可以在暗处收集有关恶魔的信息。这样可以保护你不会成为女巫、洗脑师和麻脸巫婆等会干扰你的角色的目标。"
+        },
+        {
+          "id": "Flowergirl.play.c3215303",
+          "text": "你和城镇公告员有着特别的协同作用，因为你们都是对于提名及处决投注精力的玩家。当你在追踪谁投票时，同时也特别关注是谁发起的提名。这不仅可以帮助你的队友，而且你在做投票控制的同时，给他们的这点帮助并不会让你付出什么代价。"
+        },
+        {
+          "id": "Flowergirl.play.e8e7e11f",
+          "text": "在罕见的情况下，你可以直接侦查到涡流是否在场。如果所有玩家投票了，但是你得知没有恶魔参与投票，那么涡流必然在场（这将是一个非常有用的信息），或者你中毒/醉酒了（这对大家而言也是非常有用的信息）"
+        }
+      ]
+    },
+    {
+      "heading": "伪装成卖花女孩",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "当你要伪装成卖花女孩的时候，这里有几件事你应该记住：\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你所提供的信息将缩小恶魔可能的范围。如果你在第二天说在某五个人中有一个是恶魔，那么在下一天，很可能会变成某三个人中有恶魔，不要轻易的出卖你的队友。关注谁投票了谁没投票，尽可能让善良角色被杀死。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "或者，如果你确实因此不小心牵连了你的伙伴，你可以尽可能让自己看起来更邪恶。假笑一下，去指控那些受到信任的玩家是邪恶玩家。或者故意扮演错你的角色。如果你看起来是邪恶的，那么善良阵营可能认为你想去隐害那些善良玩家。如果那些人之中有恶魔，那么你就达到你的目的了。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你可以直接指定大家需要用什么方式投票。如果你建议了谁应该投票谁不应该投票，那么在第二天你可以给出直接的信息。然而，通常恶魔会杀死这样表现的一个卖花女孩，所以为什么你一直能活着就会变得很可疑。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你是爪牙，你可以让恶魔在晚上将你杀死。因为死在夜里的玩家要比被处决的玩家更容易被信赖。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在你表明你是卖花女孩之前可以试着保持沉默几天。因为真正的卖花女孩通常会这样做，这会使你的角色更合情合理。或者你可以伪装成在前几天对游戏没有影响的角色，比如贤者或者心上人，然后再之后再说明你是卖花女孩。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你的第一次伪装失败，卖花女孩将会是一个不错的伪装角色。例如，你可以先伪装成许多角色，类似于杂耍艺人或者女裁缝，然后在游戏后期再说明自己其实是卖花女孩，而之前伪装的角色只不过是为了欺骗恶魔能让自己活下来而装的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你可以表现很迷惑。卖花女孩有时是一个容易令人很困惑的角色。在一天中，可能会有很多玩家投票，甚至真正的卖花女孩也难以记住具体都有谁投票了，尤其是过了好几天。告诉大家你是卖花女孩，但是你记不住谁投票了，这有时也是有用的。当然，即便你每天故意提供相互矛盾的信息，也往往不会受到怀疑。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "卖花女孩可以在某些情况下辨识出涡流在场。如果涡流在场，你认为善良阵营已经发现了，那么你可以考虑给出涡流对应的投票，因此善良玩家会将这个信息反转。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Flowergirl.bluff.258c8f5d",
+          "text": "当你要伪装成卖花女孩的时候，这里有几件事你应该记住："
+        },
+        {
+          "id": "Flowergirl.bluff.237cd274",
+          "text": "你所提供的信息将缩小恶魔可能的范围。如果你在第二天说在某五个人中有一个是恶魔，那么在下一天，很可能会变成某三个人中有恶魔，不要轻易的出卖你的队友。关注谁投票了谁没投票，尽可能让善良角色被杀死。"
+        },
+        {
+          "id": "Flowergirl.bluff.d1c7e651",
+          "text": "或者，如果你确实因此不小心牵连了你的伙伴，你可以尽可能让自己看起来更邪恶。假笑一下，去指控那些受到信任的玩家是邪恶玩家。或者故意扮演错你的角色。如果你看起来是邪恶的，那么善良阵营可能认为你想去隐害那些善良玩家。如果那些人之中有恶魔，那么你就达到你的目的了。"
+        },
+        {
+          "id": "Flowergirl.bluff.85ed05c4",
+          "text": "你可以直接指定大家需要用什么方式投票。如果你建议了谁应该投票谁不应该投票，那么在第二天你可以给出直接的信息。然而，通常恶魔会杀死这样表现的一个卖花女孩，所以为什么你一直能活着就会变得很可疑。"
+        },
+        {
+          "id": "Flowergirl.bluff.d8640015",
+          "text": "如果你是爪牙，你可以让恶魔在晚上将你杀死。因为死在夜里的玩家要比被处决的玩家更容易被信赖。"
+        },
+        {
+          "id": "Flowergirl.bluff.5ef56a80",
+          "text": "在你表明你是卖花女孩之前可以试着保持沉默几天。因为真正的卖花女孩通常会这样做，这会使你的角色更合情合理。或者你可以伪装成在前几天对游戏没有影响的角色，比如贤者或者心上人，然后再之后再说明你是卖花女孩。"
+        },
+        {
+          "id": "Flowergirl.bluff.08841e68",
+          "text": "如果你的第一次伪装失败，卖花女孩将会是一个不错的伪装角色。例如，你可以先伪装成许多角色，类似于杂耍艺人或者女裁缝，然后在游戏后期再说明自己其实是卖花女孩，而之前伪装的角色只不过是为了欺骗恶魔能让自己活下来而装的。"
+        },
+        {
+          "id": "Flowergirl.bluff.26a127fa",
+          "text": "你可以表现很迷惑。卖花女孩有时是一个容易令人很困惑的角色。在一天中，可能会有很多玩家投票，甚至真正的卖花女孩也难以记住具体都有谁投票了，尤其是过了好几天。告诉大家你是卖花女孩，但是你记不住谁投票了，这有时也是有用的。当然，即便你每天故意提供相互矛盾的信息，也往往不会受到怀疑。"
+        },
+        {
+          "id": "Flowergirl.bluff.80f679e9",
+          "text": "卖花女孩可以在某些情况下辨识出涡流在场。如果涡流在场，你认为善良阵营已经发现了，那么你可以考虑给出涡流对应的投票，因此善良玩家会将这个信息反转。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Flowergirl"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%A2%A6%E6%AE%92%E6%98%A5%E5%AE%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "梦殒春宵"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E6%B0%91",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "镇民"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8E%B7%E5%8F%96%E4%BF%A1%E6%81%AF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "获取信息"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%95%E7%A5%A8",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "投票"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9B%9E%E6%BA%AF%E5%9E%8B%E8%83%BD%E5%8A%9B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "回溯型能力"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "其他称呼（非官方，仅方便索引用）：花艺师"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Flowergirl.角色信息.f8f3235f",
+          "text": "英文名：Flowergirl"
+        },
+        {
+          "id": "Flowergirl.角色信息.865594ec",
+          "text": "所属剧本：梦殒春宵"
+        },
+        {
+          "id": "Flowergirl.角色信息.81ebc31f",
+          "text": "角色类型：镇民"
+        },
+        {
+          "id": "Flowergirl.角色信息.084be5e1",
+          "text": "角色能力类型：获取信息、投票、回溯型能力"
+        },
+        {
+          "id": "Flowergirl.角色信息.acaef59a",
+          "text": "其他称呼（非官方，仅方便索引用）：花艺师"
+        }
+      ]
+    }
+  ]
+}

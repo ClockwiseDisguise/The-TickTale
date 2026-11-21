@@ -1,0 +1,1448 @@
+{
+  "rules": [
+    {
+      "kind": "list",
+      "items": [
+        "即使管家作弊投票，他的票也仍然会被统计并且有效。管家不应该，也无法用这种方式来证明自己是管家。",
+        "对于管家的作弊行为，不要以“不好的事”来进行处罚，因为这样会导致游戏产生相对于正常情况的额外信息，这不利于玩家进行推理分析。“被视为作弊”其实更多地是一种基于社交上的措辞，是对于玩家不遵守游戏规则的一种客观的表达，但并不意味着作弊的玩家需要在游戏中受到处罚。如果真的有作弊的现象发生，那么跟这位玩家在游戏结束后私下好好谈谈吧。",
+        "提倡玩家养成提前举手的习惯。因为即使提前举手，也会在说书人的手指向某个玩家时，才会计算该玩家的票，提前举手也会成为一些谈判和背叛的策略。在这种情况下，如果主人提前举手了，管家自然就能正常举手且不算做作弊。即使管家的投票被说书人统计后主人在自己的票被统计之前又把手放下，管家的票依然会被计算且不算作弊。",
+        "对于线上游戏，很难在短时间内观察主人的举手情况并做出反馈时，建议以以下方式进行互动：管家玩家可以在交流阶段公开声明自己是管家，并询问主人自己可以参与针对哪些玩家的提名投票，向主人寻求建议。",
+        "食人族：如果食人族获得了管家的能力，他会得知这一信息。",
+        "街头风琴手：如果街头风琴手使得玩家需要闭眼投票，管家可以自由举手投票，但只在他的主人投票时他的票才会被统计。"
+      ]
+    }
+  ],
+  "playTips": [
+    {
+      "kind": "list",
+      "items": [
+        "被你选为\"主人\"的那名玩家非常重要。你的投票依然按照正常的投票计数，只不过在你的主人不举手的情况下你不能投票。既然如此，你就需要仔细听场上玩家的发言，并且找出哪些玩家是善良阵营的。如果你的主人是邪恶的，你就只能在一些没用的时候投票。如果你的主人是善良的，你就可以投出有意义的一票。找到一个善良的主人，然后紧紧跟随他。",
+        "如果你告诉你的主人你选择了他，他在投票时基本就会默认你也会跟着投。观察你的主人在何时希望你投票能够让你发现一些细节，帮助你判断他到底是善良的还是邪恶的。一个邪恶阵营的主人可能会鼓动你去投一个看起来比较可信的玩家。",
+        "你的主人不投票，你就不可以投票，但是这不意味着在他投票时你必须投票。记得只去投那些你认为是邪恶阵营的玩家，或者是值得你投出一票的人。",
+        "被你选做主人的玩家通常是会相信你的，他也会希望你保持存活。毕竟，你也是他权力中的一部分。帮你活下来能让他获得最大的利益，因此如果有人要提名你，这个时候建立起来的信任就会帮助到你。",
+        "你可以选择一名死亡玩家作为你的主人。但是要小心一点——因为死亡玩家仅剩一票可用了，他可能暂时不会用这一票，这意味着你可能根本就没机会投票。",
+        "如果其他玩家认为你是邪恶玩家，并且想要处决你，你通常能够通过承诺晚上去做他的管家来赢得他的信任。如果你让他今天不要提名你，并且答应在今晚选他做你的主人，对方经常是会同意并且让你保持存活的。"
+      ]
+    }
+  ],
+  "source": {
+    "revisionId": 6063,
+    "sections": {
+      "rules": "规则细节",
+      "play": "提示与技巧",
+      "bluff": "伪装成管家"
+    }
+  },
+  "citedSection": {
+    "section": "bluff",
+    "sha256": "0f814523820d9c3bf6c6655748f576f4f5d0423a21967e2670939675167033b0",
+    "paragraphs": [
+      {
+        "id": "Butler.bluff.dccbd2eb",
+        "sha256": "376980dabc659beb6737e5f9ed02c415f49cf6e02749a1ab5b153aa198e3d177"
+      },
+      {
+        "id": "Butler.bluff.7e53d477",
+        "sha256": "3093bee2978a1c092b0bd7c16cb75293d33e8c896398781c63b8207c34bac24e"
+      },
+      {
+        "id": "Butler.bluff.ff5d13fe",
+        "sha256": "842d4e4dbcf719607ee536ab1360becafa62a7b85b3e9475b0044a4190bce351"
+      },
+      {
+        "id": "Butler.bluff.b5595fc0",
+        "sha256": "c0f80599e338925240c2bdbc68c3be32fc80298a8240da28432997528743cdab"
+      },
+      {
+        "id": "Butler.bluff.2c1180bf",
+        "sha256": "5362492d275186a3c5a20894e8b305c844280ef0120d2ab39f34ccaf306b2684"
+      },
+      {
+        "id": "Butler.bluff.9ef2fd69",
+        "sha256": "d48a790747786122b99ae7e0f40d827282a199a109ea65532758e1831fcdca0c"
+      },
+      {
+        "id": "Butler.bluff.fed127ac",
+        "sha256": "8b2023ce58c60d464eec829f4005874586e28f9ec8e970f6e2b0a86dd5a94d07"
+      }
+    ]
+  },
+  "abilityReferences": [
+    {
+      "id": "Butler.ability.90d75a2a",
+      "sha256": "5310b12a9acbbb20d56acd63fbe858dec4deaa56a58f8357c6fdd59e685551cd"
+    }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Butler.overview.dbfea4e3",
+      "sha256": "f79df579883b1fc4779cba5da07f283000d16c9f8f1388c838a18b26a6fd28c0"
+    },
+    {
+      "id": "Butler.overview.531864e0",
+      "sha256": "26cce772e14742b2b2ad260759324afd1b96867412d0740bc97b034e98be8d39"
+    }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“是的，先生……不对，先生……当然，先生。”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Butler.背景故事.d5df1d87",
+          "text": "“是的，先生……不对，先生……当然，先生。”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "每个夜晚，你要选择除你以外的一名玩家：明天白天，只有他投票时你才能投票。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Butler.ability.90d75a2a",
+          "text": "每个夜晚，你要选择除你以外的一名玩家：明天白天，只有他投票时你才能投票。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "管家只能在他的主人投票时才能投票。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "每个夜晚，管家需要选择一名玩家来成为自己的主人。这名玩家可以是与前一夜相同的，也可以是与前一夜不同的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果主人在投票时举手，或主人的投票已经被统计时，管家可以举手参与投票。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果主人放下了他的手，表明他不参与投票，或在投票被统计前将手放下，管家也必须将自己的手放下。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "说书人没有监视管家的责任。管家需要为自己的投票负责。管家在不应该投票的场合下故意投票会被视为作弊。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "因为角色能力不能以任何形式影响流放流程，管家可以在流放表决中自由参与表决。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "已死亡的玩家只能在拥有投票标记时才能举手投票。如果管家选择了一名已死亡玩家作为主人，这种情况仍然适用。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "管家的能力从不会被强制必须投票。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "管家的投票可以在他主人之前或之后被说书人计票。座次顺序并不重要。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Butler.overview.04edda0a",
+          "text": "管家只能在他的主人投票时才能投票。"
+        },
+        {
+          "id": "Butler.overview.b9761094",
+          "text": "每个夜晚，管家需要选择一名玩家来成为自己的主人。这名玩家可以是与前一夜相同的，也可以是与前一夜不同的。"
+        },
+        {
+          "id": "Butler.overview.dbfea4e3",
+          "text": "如果主人在投票时举手，或主人的投票已经被统计时，管家可以举手参与投票。"
+        },
+        {
+          "id": "Butler.overview.531864e0",
+          "text": "如果主人放下了他的手，表明他不参与投票，或在投票被统计前将手放下，管家也必须将自己的手放下。"
+        },
+        {
+          "id": "Butler.overview.978c6644",
+          "text": "说书人没有监视管家的责任。管家需要为自己的投票负责。管家在不应该投票的场合下故意投票会被视为作弊。"
+        },
+        {
+          "id": "Butler.overview.9ef8da5e",
+          "text": "因为角色能力不能以任何形式影响流放流程，管家可以在流放表决中自由参与表决。"
+        },
+        {
+          "id": "Butler.overview.f47122a8",
+          "text": "已死亡的玩家只能在拥有投票标记时才能举手投票。如果管家选择了一名已死亡玩家作为主人，这种情况仍然适用。"
+        },
+        {
+          "id": "Butler.overview.1596ecc5",
+          "text": "管家的能力从不会被强制必须投票。"
+        },
+        {
+          "id": "Butler.overview.51ca498d",
+          "text": "管家的投票可以在他主人之前或之后被说书人计票。座次顺序并不重要。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "管家"
+        },
+        {
+          "kind": "text",
+          "text": "选择小黑成为他的主人。明天，如果小黑在一次处决中举手投票了，那么"
+        },
+        {
+          "kind": "text",
+          "text": "管家"
+        },
+        {
+          "kind": "text",
+          "text": "也可以一同参与投票。否则，"
+        },
+        {
+          "kind": "text",
+          "text": "管家"
+        },
+        {
+          "kind": "text",
+          "text": "无法举手投票。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "当前正处于一次提名的流程中。"
+        },
+        {
+          "kind": "text",
+          "text": "管家"
+        },
+        {
+          "kind": "text",
+          "text": "和他的主人一同举手投票。轮到说书人开始计票时，"
+        },
+        {
+          "kind": "text",
+          "text": "管家"
+        },
+        {
+          "kind": "text",
+          "text": "的主人在最后一秒放下了自己的手。"
+        },
+        {
+          "kind": "text",
+          "text": "管家"
+        },
+        {
+          "kind": "text",
+          "text": "此时也必须立刻放下自己的手。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "管家"
+        },
+        {
+          "kind": "text",
+          "text": "死了。因为死亡的玩家没有任何能力，因此"
+        },
+        {
+          "kind": "text",
+          "text": "管家"
+        },
+        {
+          "kind": "text",
+          "text": "可以使用他的投票标记在任何时候投票。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "每个夜晚，唤醒管家。让管家指向除自己外的任意一名玩家。用“主人”提示标记来标记这名玩家。让管家重新入睡。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "在一次提名中，管家只能在主人举手投票，或主人的投票已经被统计时，才能举手投票。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "如果管家不小心进行了违规投票，仍统计管家的票。因为如果不这么做，实际的总票数会比原本的总票数少，因此所有玩家都会知道谁是管家，这对邪恶阵营来说非常不公平。人总会犯错。继续进行游戏，并在稍后私下提示管家。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Butler.运作方式.5b0b94a3",
+          "text": "每个夜晚，唤醒管家。让管家指向除自己外的任意一名玩家。用“主人”提示标记来标记这名玩家。让管家重新入睡。"
+        },
+        {
+          "id": "Butler.运作方式.08114c15",
+          "text": "在一次提名中，管家只能在主人举手投票，或主人的投票已经被统计时，才能举手投票。"
+        },
+        {
+          "id": "Butler.运作方式.8e133c45",
+          "text": "如果管家不小心进行了违规投票，仍统计管家的票。因为如果不这么做，实际的总票数会比原本的总票数少，因此所有玩家都会知道谁是管家，这对邪恶阵营来说非常不公平。人总会犯错。继续进行游戏，并在稍后私下提示管家。"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "主人"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在管家夜晚行动并选择了玩家后。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：在管家选择的玩家角色标记旁放置。管家无法选择自己。若此时管家醉酒中毒，不放置该标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：在黄昏时，或管家死亡或离场时。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Butler.提示标记.9436d920",
+          "text": "主人"
+        },
+        {
+          "id": "Butler.提示标记.37426d0b",
+          "text": "放置时机：在管家夜晚行动并选择了玩家后。"
+        },
+        {
+          "id": "Butler.提示标记.6a74fbde",
+          "text": "放置条件：在管家选择的玩家角色标记旁放置。管家无法选择自己。若此时管家醉酒中毒，不放置该标记。"
+        },
+        {
+          "id": "Butler.提示标记.d1cfa29b",
+          "text": "移除时机：在黄昏时，或管家死亡或离场时。"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "即使"
+                },
+                {
+                  "kind": "text",
+                  "text": "管家"
+                },
+                {
+                  "kind": "text",
+                  "text": "作弊投票，他的票也仍然会被统计并且有效。"
+                },
+                {
+                  "kind": "text",
+                  "text": "管家"
+                },
+                {
+                  "kind": "text",
+                  "text": "不应该，也无法用这种方式来证明自己是"
+                },
+                {
+                  "kind": "text",
+                  "text": "管家"
+                },
+                {
+                  "kind": "text",
+                  "text": "。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "对于"
+                },
+                {
+                  "kind": "text",
+                  "text": "管家"
+                },
+                {
+                  "kind": "text",
+                  "text": "的作弊行为，不要以“不好的事”来进行处罚，因为这样会导致游戏产生相对于正常情况的额外信息，这不利于玩家进行推理分析。“被视为作弊”其实更多地是一种基于社交上的措辞，是对于玩家不遵守游戏规则的一种客观的表达，但并不意味着作弊的玩家需要在游戏中受到处罚。如果真的有作弊的现象发生，那么跟这位玩家在游戏结束后私下好好谈谈吧。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "对于轮盘计票方式中，主人坐在"
+                },
+                {
+                  "kind": "text",
+                  "text": "管家"
+                },
+                {
+                  "kind": "text",
+                  "text": "下家的情况而导致"
+                },
+                {
+                  "kind": "text",
+                  "text": "管家"
+                },
+                {
+                  "kind": "text",
+                  "text": "可能无法参与投票的情况，有以下几种建议：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "提倡玩家养成提前举手的习惯。因为即使提前举手，也会在说书人的手指向某个玩家时，才会计算该玩家的票，提前举手也会成为一些谈判和背叛的策略。在这种情况下，如果主人提前举手了，"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "管家"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "自然就能正常举手且不算做作弊。即使"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "管家"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "的投票被说书人统计后主人在自己的票被统计之前又把手放下，"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "管家"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "的票依然会被计算且不算作弊。"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    },
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "对于线上游戏，很难在短时间内观察主人的举手情况并做出反馈时，建议以以下方式进行互动："
+                        },
+                        {
+                          "kind": "text",
+                          "text": "管家"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "玩家可以在交流阶段公开声明自己是"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "管家"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "，并询问主人自己可以参与针对哪些玩家的提名投票，向主人寻求建议。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "相克规则：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A3%9F%E4%BA%BA%E6%97%8F",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "食人族"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：如果食人族获得了管家的能力，他会得知这一信息。"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    },
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%A1%97%E5%A4%B4%E9%A3%8E%E7%90%B4%E6%89%8B",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "街头风琴手"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：如果街头风琴手使得玩家需要闭眼投票，管家可以自由举手投票，但只在他的主人投票时他的票才会被统计。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Butler.rules.fc9eff5f",
+          "text": "即使管家作弊投票，他的票也仍然会被统计并且有效。管家不应该，也无法用这种方式来证明自己是管家。"
+        },
+        {
+          "id": "Butler.rules.182d0eb1",
+          "text": "对于管家的作弊行为，不要以“不好的事”来进行处罚，因为这样会导致游戏产生相对于正常情况的额外信息，这不利于玩家进行推理分析。“被视为作弊”其实更多地是一种基于社交上的措辞，是对于玩家不遵守游戏规则的一种客观的表达，但并不意味着作弊的玩家需要在游戏中受到处罚。如果真的有作弊的现象发生，那么跟这位玩家在游戏结束后私下好好谈谈吧。"
+        },
+        {
+          "id": "Butler.rules.4d777b90",
+          "text": "对于轮盘计票方式中，主人坐在管家下家的情况而导致管家可能无法参与投票的情况，有以下几种建议："
+        },
+        {
+          "id": "Butler.rules.68938e2f",
+          "text": "提倡玩家养成提前举手的习惯。因为即使提前举手，也会在说书人的手指向某个玩家时，才会计算该玩家的票，提前举手也会成为一些谈判和背叛的策略。在这种情况下，如果主人提前举手了，管家自然就能正常举手且不算做作弊。即使管家的投票被说书人统计后主人在自己的票被统计之前又把手放下，管家的票依然会被计算且不算作弊。"
+        },
+        {
+          "id": "Butler.rules.3cddc695",
+          "text": "对于线上游戏，很难在短时间内观察主人的举手情况并做出反馈时，建议以以下方式进行互动：管家玩家可以在交流阶段公开声明自己是管家，并询问主人自己可以参与针对哪些玩家的提名投票，向主人寻求建议。"
+        },
+        {
+          "id": "Butler.rules.eb69f473",
+          "text": "相克规则："
+        },
+        {
+          "id": "Butler.rules.242aeea3",
+          "text": "食人族：如果食人族获得了管家的能力，他会得知这一信息。"
+        },
+        {
+          "id": "Butler.rules.6bf2a53f",
+          "text": "街头风琴手：如果街头风琴手使得玩家需要闭眼投票，管家可以自由举手投票，但只在他的主人投票时他的票才会被统计。"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "被你选为\"主人\"的那名玩家非常重要。你的投票依然按照正常的投票计数，只不过在你的主人不举手的情况下你不能投票。既然如此，你就需要仔细听场上玩家的发言，并且找出哪些玩家是善良阵营的。如果你的主人是邪恶的，你就只能在一些没用的时候投票。如果你的主人是善良的，你就可以投出有意义的一票。找到一个善良的主人，然后紧紧跟随他。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你告诉你的主人你选择了他，他在投票时基本就会默认你也会跟着投。观察你的主人在何时希望你投票能够让你发现一些细节，帮助你判断他到底是善良的还是邪恶的。一个邪恶阵营的主人可能会鼓动你去投一个看起来比较可信的玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你的主人不投票，你就不可以投票，但是这不意味着在他投票时你必须投票。记得只去投那些你认为是邪恶阵营的玩家，或者是值得你投出一票的人。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "被你选做主人的玩家通常是会相信你的，他也会希望你保持存活。毕竟，你也是他权力中的一部分。帮你活下来能让他获得最大的利益，因此如果有人要提名你，这个时候建立起来的信任就会帮助到你。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你可以选择一名死亡玩家作为你的主人。但是要小心一点——因为死亡玩家仅剩一票可用了，他可能暂时不会用这一票，这意味着你可能根本就没机会投票。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果其他玩家认为你是邪恶玩家，并且想要处决你，你通常能够通过承诺晚上去做他的"
+                },
+                {
+                  "kind": "text",
+                  "text": "管家"
+                },
+                {
+                  "kind": "text",
+                  "text": "来赢得他的信任。如果你让他今天不要提名你，并且答应在今晚选他做你的主人，对方经常是会同意并且让你保持存活的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Butler.play.64e69535",
+          "text": "被你选为\"主人\"的那名玩家非常重要。你的投票依然按照正常的投票计数，只不过在你的主人不举手的情况下你不能投票。既然如此，你就需要仔细听场上玩家的发言，并且找出哪些玩家是善良阵营的。如果你的主人是邪恶的，你就只能在一些没用的时候投票。如果你的主人是善良的，你就可以投出有意义的一票。找到一个善良的主人，然后紧紧跟随他。"
+        },
+        {
+          "id": "Butler.play.bdecf139",
+          "text": "如果你告诉你的主人你选择了他，他在投票时基本就会默认你也会跟着投。观察你的主人在何时希望你投票能够让你发现一些细节，帮助你判断他到底是善良的还是邪恶的。一个邪恶阵营的主人可能会鼓动你去投一个看起来比较可信的玩家。"
+        },
+        {
+          "id": "Butler.play.3b7c0355",
+          "text": "你的主人不投票，你就不可以投票，但是这不意味着在他投票时你必须投票。记得只去投那些你认为是邪恶阵营的玩家，或者是值得你投出一票的人。"
+        },
+        {
+          "id": "Butler.play.6bba8e9c",
+          "text": "被你选做主人的玩家通常是会相信你的，他也会希望你保持存活。毕竟，你也是他权力中的一部分。帮你活下来能让他获得最大的利益，因此如果有人要提名你，这个时候建立起来的信任就会帮助到你。"
+        },
+        {
+          "id": "Butler.play.32bccbe0",
+          "text": "你可以选择一名死亡玩家作为你的主人。但是要小心一点——因为死亡玩家仅剩一票可用了，他可能暂时不会用这一票，这意味着你可能根本就没机会投票。"
+        },
+        {
+          "id": "Butler.play.bad16961",
+          "text": "如果其他玩家认为你是邪恶玩家，并且想要处决你，你通常能够通过承诺晚上去做他的管家来赢得他的信任。如果你让他今天不要提名你，并且答应在今晚选他做你的主人，对方经常是会同意并且让你保持存活的。"
+        }
+      ]
+    },
+    {
+      "heading": "伪装成管家",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "当你要伪装成管家的时候，这里有几件事你应该记住：\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "没人会怀疑一个"
+                },
+                {
+                  "kind": "text",
+                  "text": "管家"
+                },
+                {
+                  "kind": "text",
+                  "text": "！这很蠢，但是很真实；因为你看起来没什么威胁，并且很容易就把自己和善良玩家绑定在一起，不论是善良玩家还是邪恶玩家，"
+                },
+                {
+                  "kind": "text",
+                  "text": "管家"
+                },
+                {
+                  "kind": "text",
+                  "text": "都是个不错的伪装。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你不必一直跟随同一个主人。但是重复地选择同一位玩家将能够帮助你更好地与他人建立信任。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在没有其他证据的情况下，跟着一名善良玩家投票是让他们信任你的好方法。人们会喜欢被信任的感觉，让别人作为你的主人就是建立信任的一种很好的方法。又或者你可以跟着一个邪恶玩家投票，这样你就有正当理由可以与他交流并且相信他……如果他被揪出来了，你可以让你看起来像是被欺骗了！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "伪装成"
+                },
+                {
+                  "kind": "text",
+                  "text": "管家"
+                },
+                {
+                  "kind": "text",
+                  "text": "的你其实可以随意投票，但是没人会知道。自以为是你主人的玩家将会把你的票视为他的额外奖励，但是你其实是独立操作于他的。你可以利用这种期望让善良阵营的玩家认为他们有比实际更多的人数，并且可以选一个完美的时刻背叛他们，以此打他们一个措手不及。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你真的需要投票，但是却跟随了一个吹毛求疵的主人，你也可以跟着另一位所谓的\"主人\"把手举起来，并且告诉大家其实你早已经偷偷易主了。小心，这可能会惹恼你原来的主人！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你想胁迫你的主人投一个你想投的玩家，你可以威胁他说如果他不投票你就要换主人了。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Butler.bluff.dccbd2eb",
+          "text": "当你要伪装成管家的时候，这里有几件事你应该记住："
+        },
+        {
+          "id": "Butler.bluff.7e53d477",
+          "text": "没人会怀疑一个管家！这很蠢，但是很真实；因为你看起来没什么威胁，并且很容易就把自己和善良玩家绑定在一起，不论是善良玩家还是邪恶玩家，管家都是个不错的伪装。"
+        },
+        {
+          "id": "Butler.bluff.ff5d13fe",
+          "text": "你不必一直跟随同一个主人。但是重复地选择同一位玩家将能够帮助你更好地与他人建立信任。"
+        },
+        {
+          "id": "Butler.bluff.b5595fc0",
+          "text": "在没有其他证据的情况下，跟着一名善良玩家投票是让他们信任你的好方法。人们会喜欢被信任的感觉，让别人作为你的主人就是建立信任的一种很好的方法。又或者你可以跟着一个邪恶玩家投票，这样你就有正当理由可以与他交流并且相信他……如果他被揪出来了，你可以让你看起来像是被欺骗了！"
+        },
+        {
+          "id": "Butler.bluff.2c1180bf",
+          "text": "伪装成管家的你其实可以随意投票，但是没人会知道。自以为是你主人的玩家将会把你的票视为他的额外奖励，但是你其实是独立操作于他的。你可以利用这种期望让善良阵营的玩家认为他们有比实际更多的人数，并且可以选一个完美的时刻背叛他们，以此打他们一个措手不及。"
+        },
+        {
+          "id": "Butler.bluff.9ef2fd69",
+          "text": "如果你真的需要投票，但是却跟随了一个吹毛求疵的主人，你也可以跟着另一位所谓的\"主人\"把手举起来，并且告诉大家其实你早已经偷偷易主了。小心，这可能会惹恼你原来的主人！"
+        },
+        {
+          "id": "Butler.bluff.fed127ac",
+          "text": "如果你想胁迫你的主人投一个你想投的玩家，你可以威胁他说如果他不投票你就要换主人了。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Butler"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%97%E6%B5%81%E6%B6%8C%E5%8A%A8",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "暗流涌动"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A4%96%E6%9D%A5%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "外来者"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%95%E7%A5%A8",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "投票"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "其他称呼（非官方，仅方便索引用）：男仆、家仆"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Butler.角色信息.2f995e54",
+          "text": "英文名：Butler"
+        },
+        {
+          "id": "Butler.角色信息.12d4f0fa",
+          "text": "所属剧本：暗流涌动"
+        },
+        {
+          "id": "Butler.角色信息.de9f32a9",
+          "text": "角色类型：外来者"
+        },
+        {
+          "id": "Butler.角色信息.1fcdc2fa",
+          "text": "角色能力类型：投票"
+        },
+        {
+          "id": "Butler.角色信息.86920667",
+          "text": "其他称呼（非官方，仅方便索引用）：男仆、家仆"
+        }
+      ]
+    }
+  ]
+}

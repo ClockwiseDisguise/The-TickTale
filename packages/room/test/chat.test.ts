@@ -46,6 +46,38 @@ async function start(fixture: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('room manager chat', () => {
+  it('anchors delivery to the publicly delivered journal without exposing the anchor in chat history', async () => {
+    const f = await setup();
+    try {
+      await start(f);
+      const publicHead = async () => (await f.manager.getGameSnapshot(f.roomId, SPECTATOR)).journalHead;
+      const before = await publicHead();
+      await f.manager.chatSend(f.roomId, player(1), { kind: 'public' }, '第一条消息');
+      await f.manager.dispatch(f.roomId, HOST, { type: 'enterNight' }).completed;
+      await f.manager.dispatch(f.roomId, HOST, { type: 'enterDay' }).completed;
+      const after = await publicHead();
+      expect(after).toBeGreaterThan(before);
+      await f.manager.chatSend(f.roomId, player(2), { kind: 'direct', peerAccountId: player(1) }, '第二条消息');
+      expect(f.events.map(event => event.position)).toEqual([
+        { publicJournalHead: before, day: 0, phase: 'night' },
+        { publicJournalHead: after, day: 1, phase: 'day' },
+      ]);
+      expect(f.events[1]?.recipients).toEqual([player(2), player(1)]);
+      const history = await f.manager.getChatHistory(f.roomId, player(1), { kind: 'public' }, 0, CHAT_PAGE);
+      expect(history.entries[0]).not.toHaveProperty('publicJournalHead');
+    } finally { f.manager.dispose(); }
+  });
+  it('commits one operation per sender exactly once and keeps independent identical messages', async () => {
+    const f = await setup(); await start(f);
+    const send = (id: string, body: string) => f.manager.chatSend(f.roomId, player(1), { kind: 'public' }, body, id);
+    try {
+      await Promise.all([send('group-1-0', '我先不报'), send('group-1-0', '我先不报')]);
+      await expect(send('group-1-0', '我是圣徒')).rejects.toBeDefined();
+      await send('group-2-0', '我先不报');
+      expect(f.events.map(event => event.entry.body)).toEqual(['我先不报', '我先不报']);
+      expect(f.events.map(event => event.operationId)).toEqual(['group-1-0', 'group-2-0']);
+    } finally { f.manager.dispose(); }
+  });
   it('records the authenticated member avatar in chat history and push events', async () => {
     const avatar = '/api/avatars/p1/0123456789abcdef.png';
     const fixture = await setup({ playerAvatar: avatar });
@@ -190,6 +222,20 @@ describe('room manager chat', () => {
     } finally {
       manager.dispose();
     }
+  });
+
+  it('checks a cancelled AI operation after admission and immediately before append', async () => {
+    const fixture = await setup();
+    try {
+      await start(fixture);
+      let active = true;
+      const write = fixture.manager.chatSend(fixture.roomId, player(1), {kind:'public'}, '过期尾句', 'tail', () => active);
+      active = false;
+      await expect(write).rejects.toMatchObject({code:'game-busy'});
+      expect(fixture.events).toHaveLength(0);
+      const history = await fixture.manager.getChatHistory(fixture.roomId, player(1), {kind:'public'}, 0, CHAT_PAGE);
+      expect(history.entries).toHaveLength(0);
+    } finally { fixture.manager.dispose(); }
   });
 
   it('drops chat with the reclaimed room', async () => {

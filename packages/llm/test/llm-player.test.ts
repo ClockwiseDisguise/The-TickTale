@@ -51,7 +51,7 @@ it('loads the current task role, a public cover card and the perceived role with
 
 it('repairs a newly invented claim for an unprovided role card while allowing discussion of a public role name', async () => {
   const input = { ...context(), scriptRoles: [...context().scriptRoles!,
-    { id: 'chef', name: '厨师', ability: '镇民。完整说明' }, { id: 'saint', name: '圣徒', ability: '外来者。完整说明' }] };
+    { id: 'chef', name: '厨师', ability: '镇民。完整说明' }, { id: 'saint', name: '圣徒', ability: '外来者。暂无公开能力说明。' }] };
   const fake = model({ kind: 'public', body: '我是圣徒。' }, { kind: 'public', body: '有人提到圣徒吗？' });
   const result = await createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch }).speak(input, opportunity);
   expect(result.intent).toEqual({ kind: 'public', body: '有人提到圣徒吗？' });

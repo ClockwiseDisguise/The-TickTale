@@ -6,7 +6,7 @@ import type { RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import { DeliveryDelayField } from './DeliveryDelayField';
 
-export function PublicSetupPanel({ snapshot, send }: { snapshot: RoomSnapshot; send: SendCommand }) {
+export function PublicSetupPanel({ snapshot, send, onOpenMembers }: { snapshot: RoomSnapshot; send: SendCommand; onOpenMembers?(): void }) {
   const [seatCount, setSeatCount] = useState(snapshot.seats.length);
   const [delayDirty, setDelayDirty] = useState(false);
   const disabled = snapshot.network.connection !== 'connected' || snapshot.network.busy;
@@ -26,7 +26,8 @@ export function PublicSetupPanel({ snapshot, send }: { snapshot: RoomSnapshot; s
         const value = Number(event.target.value);
         if (value !== snapshot.times[field.key]) send({ type: 'time', key: field.key, value });
       }} disabled={disabled} /></Field>)}
-      <p>已入座 {snapshot.seats.filter(seat => seat.playerId).length}/{snapshot.seats.length}。开始后随机分发角色。AI 使用选择 AI 时的账号模型配置。</p>
+      <p>已入座 {snapshot.seats.filter(seat => seat.playerId).length}/{snapshot.seats.length}。角色将在开局时随机分发。</p>
+      {onOpenMembers && snapshot.seats.some(seat => !seat.playerId) && <p className="muted">你可以先入座，再到<button type="button" className="text-button" onClick={onOpenMembers}>房间成员</button>添加 AI 玩家。</p>}
       <DeliveryDelayField value={snapshot.deliveryDelay} disabled={disabled} send={send} onDirty={setDelayDirty} />
       <button className="button button--primary" disabled={disabled || delayDirty || !snapshot.canStartGame} onClick={() => send({ type: 'distribute' })}>开始对局</button>
     </>}

@@ -1,0 +1,14 @@
+{
+  "id": "plain-spoken",
+  "default": "先用自己的话说结论。只有确实拿得出依据时，再补一句。",
+  "when": {
+    "challenged": "被质疑时放慢一点，把能肯定的部分说清楚。",
+    "private_reply": "私下聊天时语气松一点，直接答对方的问题。"
+  },
+  "examples": [
+    {
+      "when": "challenged",
+      "text": "我能肯定的是前半句。"
+    }
+  ]
+}

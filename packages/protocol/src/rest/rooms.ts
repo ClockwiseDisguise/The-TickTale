@@ -57,6 +57,7 @@ export const preparationRequestSchemas = {
   'room.addSeat': roomRequestSchema,
   'room.setSeatCount': z.strictObject({ roomId: roomCodeSchema, seatCount: seatSchema }),
   'room.removeSeat': sitRequestSchema,
+  'room.addAiAtSeat': sitRequestSchema,
   'room.fillAiSeats': roomRequestSchema,
   'room.clearAiSeats': roomRequestSchema,
 } as const;

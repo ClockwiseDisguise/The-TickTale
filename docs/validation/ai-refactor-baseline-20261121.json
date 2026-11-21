@@ -1,0 +1,29 @@
+{
+  "sourceRevision": "2a0072c701ba84f806eb0b3c11007a09f926ab30",
+  "upstreamMain": "6b2f5062317b1110143ebe40143308f33778ae69",
+  "fixture": "packages/llm/test/player-quality/cases.json",
+  "fixtureSha256": "c272ec5607262907b3371864115f5d262d2337b78eca890994d24e0859492c12",
+  "cases": 32,
+  "model": "frozen-model",
+  "transport": "offline synthetic",
+  "temperature": 0.7,
+  "maxTokens": 1024,
+  "exportSha256": "fb7c17f134b11307d3a61df298df1d28dc16e1ab85f28bba70a44f30c1e8cf70",
+  "identicalExports": 2,
+  "lockfileSha256": "f4a98de5d7d33e4695c875531fabb4d8806b1feea1d652df5b56b0a10a479",
+  "serverBaseline": {
+    "tests": 85,
+    "suites": [
+      "room-ai-players",
+      "solo-game",
+      "room-llm-storyteller"
+    ]
+  },
+  "userReportedGame": {
+    "source": "user-provided 11-19 dashboard, single game",
+    "requests": 142,
+    "totalTokens": 1169768,
+    "cny": 2.08,
+    "breakdown": null
+  }
+}

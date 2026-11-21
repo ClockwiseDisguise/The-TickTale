@@ -26,7 +26,7 @@ function openWiki() {
 it('keeps references to other roles inside the local wiki and supports browser history', async () => {
   openWiki();
   fireEvent.click(screen.getByRole('button', { name: '查看洗衣妇的百科详情' }));
-  const link = screen.getAllByRole('link', { name: '图书管理员' })[0]!;
+  const link = (await screen.findAllByRole('link', { name: '图书管理员' }))[0]!;
   expect(link.getAttribute('href')).toBe('#wiki/Librarian');
   fireEvent.click(link);
   await screen.findByRole('heading', { name: '图书管理员', level: 1 });
@@ -71,14 +71,14 @@ it('filters by category, combines with search and clears an empty result', () =>
   expect((screen.getByLabelText(/搜索角色/) as HTMLInputElement).value).toBe('');
 });
 
-it('opens a role detail page with rules, tips and a safe external link', () => {
+it('opens a role detail page with rules, tips and a safe external link', async () => {
   openWiki();
   fireEvent.click(screen.getByRole('button', { name: '查看占卜师的百科详情' }));
   expect(screen.getByRole('heading', { name: '占卜师' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: '规则细节' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: '游玩建议' })).toBeTruthy();
   expect(screen.getByText(/每个夜晚，选择两名玩家/)).toBeTruthy();
-  expect(screen.getByText(/得到"没有恶魔"的信息/)).toBeTruthy();
+  expect(await screen.findByText(/得到"没有恶魔"的信息/)).toBeTruthy();
   const link = screen.getByRole('link', { name: /查看社区 Wiki 原文/ });
   expect(link.getAttribute('target')).toBe('_blank');
   expect(link.getAttribute('rel')).toContain('noopener');
@@ -89,18 +89,18 @@ it('opens a role detail page with rules, tips and a safe external link', () => {
   expect(location.hash).toBe('#wiki');
 });
 
-it('switches between role index, rule summary and important details tabs', () => {
+it('switches between role index, rule summary and important details tabs', async () => {
   openWiki();
   expect(screen.getByRole('tablist').className).toContain('profile-tabs');
   fireEvent.click(screen.getByRole('tab', { name: '规则概要' }));
-  expect(screen.getByRole('heading', { name: '规则概要' })).toBeTruthy();
-  expect(screen.getByText(/一局游戏的主循环/)).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: '规则概要' })).toBeTruthy();
+  expect(await screen.findByText(/一局游戏的主循环/)).toBeTruthy();
   expect(screen.queryByText(/规则书中没有提及/)).toBeNull();
   expect(screen.queryByRole('link', { name: /社区 Wiki/ })).toBeNull();
   expect(location.hash).toBe('#wiki/rules');
   fireEvent.click(screen.getByRole('tab', { name: '重要细节' }));
-  expect(screen.getByRole('heading', { name: '重要细节' })).toBeTruthy();
-  expect(screen.getByText(/规则书中没有提及/)).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: '重要细节' })).toBeTruthy();
+  expect(await screen.findByText(/规则书中没有提及/)).toBeTruthy();
   expect(location.hash).toBe('#wiki/details');
   fireEvent.click(screen.getByRole('tab', { name: /角色索引/ }));
   expect(screen.getByRole('heading', { name: '钟楼百科' })).toBeTruthy();
@@ -108,18 +108,18 @@ it('switches between role index, rule summary and important details tabs', () =>
   expect(location.hash).toBe('#wiki');
 });
 
-it('restores a rule tab from a url hash', () => {
+it('restores a rule tab from a url hash', async () => {
   history.replaceState({}, '', '#wiki/details');
   openWiki();
-  expect(screen.getByRole('heading', { name: '重要细节' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: '重要细节' })).toBeTruthy();
   expect(location.hash).toBe('#wiki/details');
 });
 
-it('restores a role detail from a url hash', () => {
+it('restores a role detail from a url hash', async () => {
   history.replaceState({}, '', '#wiki/Washerwoman');
   openWiki();
   expect(screen.getByRole('heading', { name: '洗衣妇' })).toBeTruthy();
-  expect(screen.getByText(/洗衣妇这个角色看起来非常强大/)).toBeTruthy();
+  expect(await screen.findByText(/洗衣妇这个角色看起来非常强大/)).toBeTruthy();
 });
 
 it('links the evil twin to the wiki alias title', () => {

@@ -4,23 +4,17 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { publicError, type AccountEvent, type Application, type ChatEvent, type OperationFailure } from '@ticktale/communication';
 import type { AccountId, CharacterRegistry, DecisionGateway, DecisionId, GameId, RandomSource, RoleId, RoomId, Storyteller } from '@ticktale/core';
 import { accountProfileSchema, activeRoomResponseSchema, CHAT_PAGE_SIZE, JOURNAL_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type SnapshotDto } from '@ticktale/protocol';
-import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type ChatChannelInput, type FinishedGamePlayer, type RoomGameCommand, type RoomView } from '@ticktale/room';
+import { RoomError, createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type ChatChannelInput, type RoomGameCommand, type RoomView } from '@ticktale/room';
+import { createRoomAiRuntime, type RoomAiRuntimeOptions } from '../ai-player/runtime/room-ai-runtime.js';
 import { readCookie } from '../http/cookies.js';
 import { mapChatEntry, mapChatPage, mapGameSnapshot, mapJournalPage } from './view-mapper.js';
 import { roleCatalogue } from './roles.js';
 import { createRandomSource } from './random.js';
 import { createStorytellerBridge } from './services/storyteller-bridge.js';
 import { createRoomLlmStoryteller } from './services/room-llm-storyteller.js';
-import type { ModelRequestObserver, AbortSignalLike, LlmPlayer } from '@ticktale/llm';
 import { createFriendInvitationService } from './services/friend-invitations.js';
-import { createRoomAiSeats, type RoomAiSeats } from './services/room-ai-seats.js';
 import type { AccountServices } from '../composition/services.js';
 import { consoleLogger, type Logger } from '../logger.js';
-
-/** 只有 1 名真人座位的对局等同单人局，不进入战绩；AI 座位不计为真人。 */
-export function isRecordedGame(players: readonly FinishedGamePlayer[]): boolean {
-  return players.filter(player => !player.ai).length >= 2;
-}
 
 export interface ApplicationOptions {
   readonly now?: () => number;
@@ -33,13 +27,12 @@ export interface ApplicationOptions {
   readonly manualClock?: boolean;
   readonly manualProgression?: boolean;
   readonly recordGame?: boolean;
-  readonly onModelRequest?: ModelRequestObserver;
-  readonly storytellerSignal?: AbortSignalLike;
-  /** 共享房间 AI 座位：不传时房间不支持补位，也不会启动 AI 控制器。 */
-  readonly aiSeats?: {
-    readonly createPlayer: (ownerId: AccountId) => LlmPlayer;
-    readonly onFailure?: (message: string) => void;
-  };
+  readonly releaseBuild?: NonNullable<import('./services/room-game-usage.js').RoomGameUsageSummary['build']>;
+  readonly releaseGames?: { start(gameId: string): void; stop(gameId: string): void };
+  readonly createRoomPlayer?: RoomAiRuntimeOptions['createPlayer'];
+  readonly onRoomUsage?: RoomAiRuntimeOptions['onUsage'];
+  readonly playerTiming?: RoomAiRuntimeOptions['timing'];
+  readonly playerRandom?: () => number;
 }
 export function createApplication(services: AccountServices, cookieName: string, options: ApplicationOptions = {}) {
   const now = options.now ?? Date.now;
@@ -60,46 +53,61 @@ export function createApplication(services: AccountServices, cookieName: string,
     for (const listener of chatEvents) { try { listener(event); } catch {} }
   };
   const catalogue = new Map(roleCatalogue(registry).map(role => [role.id, { name: role.name, team: role.team }]));
-  const roomRandom = options.random ?? createRandomSource();
-  // 开局只在 createApplication 返回后由请求触发，延迟绑定即可让房间钩子看到已赋值的服务。
-  let seatsService: RoomAiSeats | undefined;
   const manager = createRoomManager({ repository: createInMemoryRoomRepository(),
     manualProgression: options.manualProgression,
     roomId: () => String(randomInt(100000, 1_000_000)) as RoomId, now,
     keys: createPasswordHasher(), joinThrottle: createInMemoryJoinThrottle(), registry, roleMetadata: id => catalogue.get(id),
-    random: roomRandom, gameId: () => randomUUID() as GameId,
+    random: options.random ?? createRandomSource(), gameId: () => randomUUID() as GameId,
     onChange: notify, createGateway: options.createGateway,
-    aiMemberId: options.aiSeats ? () => `ai_${randomUUID().replaceAll('-', '').slice(0, 12)}` as AccountId : undefined,
-    onGameStarted: room => seatsService?.start(room),
-    onRoomEnded: roomId => seatsService?.stop(roomId),
-    onRoomDisposed: roomId => seatsService?.stop(roomId),
+    aiMemberId: options.createRoomPlayer ? () => randomUUID() as AccountId : undefined,
+    onGameStarted: (room, gameId) => {
+      options.releaseGames?.start(gameId);
+      roomAi.start(room, gameId);
+    },
+    onRoomEnded: (id, gameId) => {
+      try { roomAi.stop(id, gameId, 'finished'); } finally { options.releaseGames?.stop(gameId); }
+    },
+    onRoomDisposed: (id, gameId) => {
+      try { roomAi.stop(id, gameId, 'shutdown'); } finally { options.releaseGames?.stop(gameId); }
+    },
     deliveryRandom: () => randomInt(0x100000000) / 0x100000000,
     onChat: event => publishChat({
       roomId: event.roomId,
       gameId: event.gameId,
       channel: event.channel,
       recipients: event.recipients,
-      entry: mapChatEntry(event.entry),
+      position: event.position,
+      entry: mapChatEntry(event.entry), ...(event.operationId ? { operationId: event.operationId } : {}),
     }),
     aiAvailable: async ownerId => (await services.aiSettings.credentials(ownerId)).length > 0,
-    decideStoryteller: (id, ownerId, getSnapshot) => {
-      const provider = options.storyteller?.(id) ?? (ownerId ? createRoomLlmStoryteller({ services, ownerId, getSnapshot,
-        onRequest: options.onModelRequest, signal: options.storytellerSignal }) : undefined);
-      return provider ? createStorytellerBridge(provider) : undefined;
+    decideStoryteller: (id, ownerId, getSnapshot, gameId) => {
+      const custom = options.storyteller?.(id);
+      if (custom) return createStorytellerBridge(custom);
+      if (!ownerId) return undefined;
+      let bridge: ReturnType<typeof createStorytellerBridge> | undefined;
+      return decision => {
+        if (!bridge) {
+          const binding = roomAi.storytellerBinding(id, gameId);
+          if (!binding) throw new Error('主持请求所属对局已结束');
+          let day = 0;
+          bridge = createStorytellerBridge(createRoomLlmStoryteller({ services, ownerId,
+            getSnapshot: () => { const snapshot = getSnapshot(); day = snapshot.day; return snapshot; },
+            onRequest: info => binding.observe('storyteller', day)(info),
+            signal: binding.signal,
+          }));
+        }
+        return bridge(decision);
+      };
     },
     // 战绩是终局提交后的副作用：写入失败只留日志，不能让已结束的对局命令报错。
     onGameFinished: options.recordGame === false ? undefined : async result => {
-      const humans = result.players.filter(player => !player.ai);
-      if (humans.length < 2) {
-        logger.info(`game stats skipped (game ${result.gameId}): fewer than 2 human players`);
-        return;
-      }
+      if (result.players.some(member => member.ai)) return;
       try {
         await services.gameStats.recordGame({
           gameId: result.gameId,
           winner: result.winner,
           endedAt: result.endedAt,
-          players: humans.map(({ accountId, seat, displayName, role, alignment, won, alive }) => (
+          players: result.players.map(({ accountId, seat, displayName, role, alignment, won, alive }) => (
             { accountId, seat, displayName, role, alignment, won, alive }
           )),
           journal: result.journal,
@@ -140,7 +148,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     subscribeFailures(listener) { failures.add(listener); return () => { failures.delete(listener); }; },
     subscribeAccountEvents(listener) { accountEvents.add(listener); return () => { accountEvents.delete(listener); }; },
     subscribeChatEvents(listener) { chatEvents.add(listener); return () => { chatEvents.delete(listener); }; },
-    async request(actor, request: ClientRequest) {
+    async request(actor, request: ClientRequest, internal) {
       const id = ('roomId' in request.payload ? request.payload.roomId : undefined) as RoomId;
       const aid = actor.id as AccountId;
       const roomActor = { accountId: aid, displayName: actor.displayName, ...(actor.avatar ? { avatar: actor.avatar } : {}) };
@@ -176,12 +184,16 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'room.setDeliveryDelay': result = await manager.setDeliveryDelay(id, aid, { minSeconds: request.payload.minSeconds, maxSeconds: request.payload.maxSeconds }); break;
         case 'room.setTime': result = await manager.setTime(id, aid, request.payload.key, request.payload.value); break;
         case 'room.removeSeat': result = await manager.removeSeat(id, aid, request.payload.seat); break;
-        case 'room.fillAiSeats': result = await manager.fillAiSeats(id!, aid); break;
-        case 'room.clearAiSeats': result = await manager.clearAiSeats(id!, aid); break;
+        case 'room.fillAiSeats': result = await manager.fillAiSeats(id, aid); break;
+        case 'room.clearAiSeats': result = await manager.clearAiSeats(id, aid); break;
+        case 'room.addAiAtSeat': result = await manager.addAiAtSeat(id, aid, request.payload.seat); break;
         case 'chat.typing': {
-          // 只做成员校验并转发打字信号给 AI 控制器，不进房间命令队列、不写库、不广播。
-          const room = await manager.get(id!, aid);
-          if (room.status === 'playing') seatsService?.noteTyping(id!, aid);
+          const room = await manager.get(id, aid);
+          const member = room.members.find(candidate => candidate.accountId === aid);
+          const peer = 'peerAccountId' in request.payload ? request.payload.peerAccountId : undefined;
+          if (peer === aid) throw new RoomError('invalid-request', '私聊收件人不能是自己');
+          if (peer && !room.members.some(candidate => candidate.accountId === peer)) throw new RoomError('forbidden', '收件人不在房间内');
+          if (room.status === 'playing' && member && !member.ai) roomAi.noteTyping(id, aid, peer);
           return { accepted: true };
         }
         case 'game.start':
@@ -207,7 +219,8 @@ export function createApplication(services: AccountServices, cookieName: string,
           const channel: ChatChannelInput = payload.channel === 'public'
             ? { kind: 'public' }
             : { kind: 'direct', peerAccountId: payload.peerAccountId as AccountId };
-          await manager.chatSend(id, aid, channel, payload.body);
+          await manager.chatSend(id, aid, channel, payload.body, internal?.chatOperationId,
+            internal?.canDeliverChat && (snapshot => internal.canDeliverChat!(mapGameSnapshot(snapshot))));
           return { accepted: true };
         }
         case 'chat.history': {
@@ -226,24 +239,19 @@ export function createApplication(services: AccountServices, cookieName: string,
       return roomViewSchema.parse(result);
     },
   };
-  if (options.aiSeats) {
-    const seats = options.aiSeats;
-    seatsService = createRoomAiSeats({
-      application,
-      createPlayer: seats.createPlayer,
-      now,
-      random: () => roomRandom.next(),
-      onFailure: seats.onFailure,
-    });
-  }
-  const runTick = () => { manager.tick(); seatsService?.tick(); };
-  const timer = options.manualClock ? undefined : setInterval(runTick, 250);
+  const publishUsage = options.onRoomUsage ?? (summary => logger.info(`room game usage ${JSON.stringify(summary)}`));
+  const roomAi = createRoomAiRuntime({ application, now, createPlayer: options.createRoomPlayer,
+    random: options.playerRandom, timing: options.playerTiming,
+    onUsage: summary => publishUsage(options.releaseBuild ? { ...summary, build: options.releaseBuild } : summary),
+    onFailure: message => logger.warn(message) });
+  function tick() { manager.tick(); return roomAi.tick(); }
+  const timer = options.manualClock ? undefined : setInterval(() => { void tick(); }, 250);
   // 终局回收按分钟级 TTL 设计，不跟随 250ms 的对局 tick。
   const reclaimTimer = options.manualClock ? undefined : setInterval(() => { void manager.reclaimFinishedRooms(); }, 900_000);
   timer?.unref();
   reclaimTimer?.unref();
-  return { application, invitations, publishAccountEvent, roomAdministration: manager.administration, tick: runTick, dispose() {
+  return { application, invitations, publishAccountEvent, roomAdministration: manager.administration, tick, dispose() {
     if (disposed) return;
-    disposed = true; clearInterval(timer); clearInterval(reclaimTimer); listeners.clear(); failures.clear(); accountEvents.clear(); chatEvents.clear(); seatsService?.dispose(); manager.dispose();
+    disposed = true; roomAi.dispose(); clearInterval(timer); clearInterval(reclaimTimer); listeners.clear(); failures.clear(); accountEvents.clear(); chatEvents.clear(); manager.dispose();
   } };
 }

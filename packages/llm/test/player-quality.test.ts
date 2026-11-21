@@ -43,6 +43,22 @@ describe('player quality evidence', () => {
     expect(loadCases().cases.every(row => row.rubric.length > 0)).toBe(true);
   });
 
+  it('freezes eight new holdout cases and physically caps first-response sampling', async () => {
+    const manifest = await exportPrompts(root, 'frozen-model', 'holdout');
+    expect(manifest.cases).toHaveLength(8);
+    expect(manifest.cases.every(row => Number(row.request.max_tokens) <= 640)).toBe(true);
+    expect(manifest.cases.every(row => !JSON.stringify(row.request).includes('reviewer-only'))).toBe(true);
+    const pair = manifest.cases.filter(row => row.id.startsWith('saint-held-'));
+    expect(pair[0]!.request).toEqual(pair[1]!.request);
+    const fetch = vi.fn(async () => ({ok:true,status:200,json:async () => ({
+      choices:[{message:{content:'invalid'}}], usage:{prompt_tokens:7,completion_tokens:1},
+    })}));
+    const result = await sampleFrozen(root, manifest, {model:'synthetic',baseUrl:'https://unit.invalid',apiKey:'mock'}, fetch);
+    expect(fetch).toHaveBeenCalledTimes(8);
+    expect(result.totals).toMatchObject({requests:8,usageReceipts:8,knownTotalTokens:64});
+    expect(result.records.every(row => row.outcome === 'failed')).toBe(true);
+  });
+
   it('uses the same provider repair parser and counts only known response usage', async () => {
     const frozen = await exportPrompts(root);
     const small = { ...frozen, cases: frozen.cases.slice(0, 1) };

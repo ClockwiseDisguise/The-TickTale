@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { WikiPage } from '../../src/features/wiki/WikiPage';
-import { ROLE_WIKI_DETAILS } from '../../src/features/wiki/roleWikiDetails';
+import { ROLE_WIKI_SOURCES } from '../../src/features/wiki/roleWikiDetails';
 import { ROLES } from '../../src/shared/roles/catalog';
 import { wikiRoleHash, wikiRoleSectionFromHash, wikiSectionUrl } from '../../src/features/wiki/wikiLinks';
 
@@ -14,22 +14,21 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); history.replaceState({}, '', '/'); });
 
 it('separates investigator play advice from its exact source-specific bluff reference', () => {
-  const detail = ROLE_WIKI_DETAILS.Investigator!;
-  expect(detail.playTips).toBeDefined();
-  expect(detail.source?.sections.bluff).toBe('伪装成调查员');
-  expect(detail.source?.revisionId).toBeGreaterThan(0);
+  const detail = ROLE_WIKI_SOURCES.Investigator!;
+  expect(detail.sections.play).toBe('提示与技巧');
+  expect(detail.sections.bluff).toBe('伪装成调查员');
+  expect(detail.revisionId).toBeGreaterThan(0);
 });
 
 it('has a distinct source advice perspective for all 72 roles without inventing bluff sections for evil roles', () => {
   let bluffs = 0, counters = 0;
   for (const role of ROLES) {
-    const detail = ROLE_WIKI_DETAILS[role.id]!;
-    expect(detail.playTips?.length, role.id).toBeGreaterThan(0);
-    expect(detail.source?.sections.play, role.id).toBe('提示与技巧');
-    expect(detail.source?.revisionId, role.id).toBeGreaterThan(0);
+    const detail = ROLE_WIKI_SOURCES[role.id]!;
+    expect(detail.sections.play, role.id).toBe('提示与技巧');
+    expect(detail.revisionId, role.id).toBeGreaterThan(0);
     const bluff = role.category === 'townsfolk' || role.category === 'outsider';
-    expect(Boolean(detail.source?.sections.bluff), role.id).toBe(bluff);
-    expect(Boolean(detail.source?.sections.counter), role.id).toBe(!bluff);
+    expect(Boolean(detail.sections.bluff), role.id).toBe(bluff);
+    expect(Boolean(detail.sections.counter), role.id).toBe(!bluff);
     if (bluff) bluffs++; else counters++;
   }
   expect([bluffs, counters]).toEqual([51, 21]);

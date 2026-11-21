@@ -1,0 +1,3114 @@
+{
+  "date": "2026-11-21",
+  "reviewType": "independent AI semantic review",
+  "reviewer": "Codex（与原卡编写分开的复核任务）",
+  "humanSignoff": "pending",
+  "baseline": "ec521e4a0a586971d6e2321db237f5b68c0729eb",
+  "knowledgeVersion": "wiki-2026-11-21.2",
+  "method": "逐条阅读原卡、对应固定修订的角色能力及所引游玩、伪装或对抗段落。疑难规则再读角色简介、运作方式或规则细节。核对时机、谁选谁、次数、条件、登记、醉毒与例外，并核对策略的发言者与可选语气。官网来源为既有 MediaWiki action=parse 固定修订快照，此次未分发新增原文。",
+  "sections": {
+    "ability": "角色能力",
+    "overview": "角色简介",
+    "rules": "规则细节",
+    "play": "提示与技巧",
+    "bluff": "角色文件 source.sections.bluff",
+    "counter": "角色文件 source.sections.counter"
+  },
+  "repositoryEvidence": "同版 public-role-descriptions、full/roles 与 full/articles。repositoryRefs 是仓库内的段落标识，不代表与官网段落逐字相同。跨角色引用按段落前缀查对应角色及修订。",
+  "localConventions": {
+    "Butler.rules": "本站按本轮主人首次有效举手解锁；见 packages/characters/src/outsiders/butler.ts。",
+    "Moonchild.rules": "本站在死亡时记录是否开放真实选择；逾期默认选择自己。见 packages/characters/src/outsiders/moonchild.ts。"
+  },
+  "coverage": {
+    "roles": 72,
+    "packets": 216,
+    "corrected": 57,
+    "confirmed": 159,
+    "officialSnapshotsRead": 72,
+    "unavailableSnapshots": 0,
+    "purposes": {
+      "rules": 72,
+      "play": 72,
+      "bluff": 51,
+      "counter": 21
+    }
+  },
+  "roles": [
+    {
+      "roleId": "Washerwoman",
+      "revision": 2953,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B4%97%E8%A1%A3%E5%A6%87&oldid=2953",
+      "ruleCheck": "本人首夜收到两人一镇民，无镇民的零读数不适用。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "3c7a0c0169e57d53d5b5a4f9113519d4dd88b53cf9c04a7c9618d772fe61d533",
+          "officialRefs": [
+            "Washerwoman.play.bc53cf15"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "e77e89511ffb787454c5d0aff6e884e70053a8ff2b4676873aad64f414611a95",
+          "officialRefs": [
+            "Washerwoman.bluff.772b4f03"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "39c7f045b3fea2d5b5652f446799338ebebffa9f93cf880d53f79fccc52ea675",
+          "officialRefs": [
+            "Washerwoman.ability.ce408e77",
+            "Washerwoman.rules.4567f7dc",
+            "Washerwoman.rules.c10f83a8",
+            "Washerwoman.rules.5bb7e379"
+          ],
+          "repositoryRefs": [
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ],
+          "finding": "明确指担任此角色的首个夜晚，避免被误解成整局开局才有。",
+          "previousPacketSha256": "6eae7327a47e872a4c3278bbcd2082ecfa15e0db541e26b2242d7c612b9fbf00"
+        }
+      }
+    },
+    {
+      "roleId": "Librarian",
+      "revision": 6235,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9B%BE%E4%B9%A6%E7%AE%A1%E7%90%86%E5%91%98&oldid=6235",
+      "ruleCheck": "首夜可能收到外来者角色和两人或零，登记能影响结果。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "2dd829f09610cfbdd5db2acf2486165e6bd79b1cddbfb231ef07e2042ff69e49",
+          "officialRefs": [
+            "Librarian.play.443fa90d"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "204127229f730e39c37ab4e5488b5f4246932427c5a143aba2e5d79696e2c893",
+          "officialRefs": [
+            "Librarian.bluff.5f69d3f5"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "3ea55730c84514828372629c6fa355a5f76eec415d84942a6865ebf84180516c",
+          "officialRefs": [
+            "Librarian.ability.d3121d8f",
+            "Librarian.rules.b2390450",
+            "Librarian.rules.f49f0653",
+            "Librarian.rules.fb0927df",
+            "Librarian.rules.7e0046d1"
+          ],
+          "repositoryRefs": [
+            "Librarian.ability.8e1da324",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ],
+          "finding": "明确指担任此角色的首个夜晚，避免被误解成整局开局才有。",
+          "previousPacketSha256": "fb8deebc296e4feeeb114483c4ebf2229bd928f18cdf51b25b8377c39343f911"
+        }
+      }
+    },
+    {
+      "roleId": "Investigator",
+      "revision": 6197,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B0%83%E6%9F%A5%E5%91%98&oldid=6197",
+      "ruleCheck": "本人首夜由说书人给两人和具体爪牙，另一人阵营未定，允许无爪牙读数。",
+      "cards": {
+        "play": {
+          "status": "corrected",
+          "packetSha256": "d3ed1e1dbd9f981d89b5c891d0dd686cfd5f37707f29fd443743569e7ce113d4",
+          "officialRefs": [
+            "Investigator.play.5d055cba",
+            "Investigator.play.78ad3e6e"
+          ],
+          "finding": "原卡没有把具体爪牙角色、另一人阵营未知和零读数情况分开。",
+          "previousPacketSha256": "ae7c578f731a5bc3f22c0ba3b33dc54843c732a7b0a4dc586dc2c552536446fb"
+        },
+        "bluff": {
+          "status": "corrected",
+          "packetSha256": "c3944f57362d2930ef3b0149db90331441ddaf4170a2054778c27894dc223a15",
+          "officialRefs": [
+            "Investigator.bluff.f8bc8997"
+          ],
+          "finding": "显明这是伪造的首夜消息，避免把伪装者当作能选择目标的真调查员。",
+          "previousPacketSha256": "08db240de8e0a58dce30e7539e1b0036e4f11f84b29b37df9f4e4f65acd6a0a0"
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "7449b27120a181953bb961732d23920d09440fb0f01eac9c7e25dc4100ca5f88",
+          "officialRefs": [
+            "Investigator.ability.adcd413f",
+            "Investigator.rules.38727327",
+            "Investigator.rules.ef9e2f8b",
+            "Investigator.rules.342ec4d9",
+            "Investigator.rules.2a0bb59f",
+            "Investigator.overview.960b143b",
+            "Investigator.overview.cf764e0c",
+            "Investigator.play.78ad3e6e"
+          ],
+          "repositoryRefs": [
+            "Investigator.ability.9b0a86ac",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ],
+          "finding": "原卡没有交代人选由说书人给出，易把另一名候选直接定善。保留无爪牙、醉毒和登记例外。",
+          "previousPacketSha256": "e546c846d73ba5eca711d0c3b712ccf9fa29dbe20fcb19725793546b665a03b8"
+        }
+      }
+    },
+    {
+      "roleId": "Chef",
+      "revision": 2956,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8E%A8%E5%B8%88&oldid=2956",
+      "ruleCheck": "相邻邪恶玩家以对计，连续三人构成两对，登记会影响计数。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "51150fca36945d341f034f045a4374e7eae22d7d074767a5a50ad0264ba9735e",
+          "officialRefs": [
+            "Chef.play.62190658"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "1680ee7b543293ced6319be2e6819484fb4c298c4f068aacc69bbfae8a9331a2",
+          "officialRefs": [
+            "Chef.bluff.495a8c75"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "6c8001b216ad84f9295737102935e58fddcf049ef02e8f0c42d5a2577178f6f1",
+          "officialRefs": [
+            "Chef.ability.011e0283",
+            "Chef.rules.9325cc7f",
+            "Chef.rules.5e369919"
+          ],
+          "repositoryRefs": [
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ],
+          "finding": "明确指担任此角色的首个夜晚，避免被误解成整局开局才有。",
+          "previousPacketSha256": "86bbb083d49936040a41bff9df682517f72f00108fb6a0079c455bca8687367a"
+        }
+      }
+    },
+    {
+      "roleId": "Empath",
+      "revision": 2957,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85&oldid=2957",
+      "ruleCheck": "按当前左右最近存活玩家统计邪恶数，略过死者。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "e4b11a039ec9b9fac9751475e7049cf1ba1fe879bf461623cb7313f56085afe6",
+          "officialRefs": [
+            "Empath.play.f6ea682c"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "bca2742cc6a9e9d2e63858e95485645487499334573558d23367091f12c8bdd1",
+          "officialRefs": [
+            "Empath.bluff.49e064c2"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "ce07cd925b752bf393bff6719b29cda4c6a9ea643494e5b190e7193637ecbdec",
+          "officialRefs": [
+            "Empath.ability.d941814c",
+            "Empath.rules.a265ddf8"
+          ],
+          "repositoryRefs": [
+            "Empath.ability.a0b93f1d",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Fortuneteller",
+      "revision": 4355,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%A0%E5%8D%9C%E5%B8%88&oldid=4355",
+      "ruleCheck": "每夜两人，干扰项随阵营变化，涡流时干扰项有特别结果。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "9c3a1fcda27ce467a1e025f41de1f454ff5e2febad066c4de1fd97d533a93d69",
+          "officialRefs": [
+            "Fortuneteller.play.2f5f19fa"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "360e8ea3bd2a7d546907f3fca4c14e300b6f8ebb1bd8da36a09040971aa6b79f",
+          "officialRefs": [
+            "Fortuneteller.bluff.f08c97d3"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "2c59bb1a638f92ed528f9e98912ba9c1e616388a43c28a43c78ce8c861bd636b",
+          "officialRefs": [
+            "Fortuneteller.ability.acfafcdb",
+            "Fortuneteller.ability.c2c699b0",
+            "Fortuneteller.rules.86f7525c",
+            "Fortuneteller.rules.6f2932dc",
+            "Fortuneteller.rules.8ea779a1",
+            "Fortuneteller.overview.60ae1a3f"
+          ],
+          "repositoryRefs": [
+            "Fortuneteller.ability.5a694dea",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ],
+          "finding": "补清可选目标及干扰项转邪后的重新选择。",
+          "previousPacketSha256": "844c66a51f13222a815e3b62f5144fee517cb9ed607d40bb6cb0e7e15764165f"
+        }
+      }
+    },
+    {
+      "roleId": "Undertaker",
+      "revision": 6236,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85&oldid=6236",
+      "ruleCheck": "首夜后只查白天死于处决者，无处决死亡不给角色。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "c24826fe38d78ef7f338190e7599b9dce7118488c1809c12fa95724ffec0b1e7",
+          "officialRefs": [
+            "Undertaker.play.a39c2e5f"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "ca4a744597bcffd55af8a841b1f5cce6923ff7901db9f951798964d9c8d3cf58",
+          "officialRefs": [
+            "Undertaker.bluff.0384125c"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "5fe416fbc404cd68bde6dc4dacd4b1d3ca1ae8adbe2dfcd875a03309d25fcb29",
+          "officialRefs": [
+            "Undertaker.ability.6c124f7e",
+            "Undertaker.rules.9682ecce",
+            "Undertaker.rules.f082ddb3",
+            "Undertaker.rules.e84b34d9"
+          ],
+          "repositoryRefs": [
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Monk",
+      "revision": 6470,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%A7%E4%BE%A3&oldid=6470",
+      "ruleCheck": "不含首夜，只保护其他玩家当晚免受恶魔负面能力。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "5218ecec886c8f16b0cb95fa2c6c3f7868bf1205ddf9df869a0f88f42ddc57b7",
+          "officialRefs": [
+            "Monk.play.f0a76363"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "a0e440ad3dd71f0c8dd5465bded5e692fbea9743bbf0c1947f49a8a08be710a8",
+          "officialRefs": [
+            "Monk.bluff.4beab432"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "bff441346f1c16a4398d00e559e126a9309cb9cb04057a8bbd129e3e0f57312e",
+          "officialRefs": [
+            "Monk.ability.75a603e3",
+            "Monk.rules.01d33a43",
+            "Monk.rules.bc3faba0"
+          ],
+          "repositoryRefs": [
+            "Monk.ability.a605397c",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Ravenkeeper",
+      "revision": 4870,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%AE%88%E9%B8%A6%E4%BA%BA&oldid=4870",
+      "ruleCheck": "任一原因导致夜死后选人，所得为角色。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "105ab1dc1937efbcebdafe09c63aa8d4c11bd26f369d0f11cf95e293b5ff2177",
+          "officialRefs": [
+            "Ravenkeeper.play.c2878835"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "53f8ab50330bc4ba67d17238327c74a2ca773d5de75c09d0e760bb53302394ea",
+          "officialRefs": [
+            "Ravenkeeper.bluff.89594d1c"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "56086b6b2c2d960370b12caad1cdda163430511580d32ec2129cb40026f7b74d",
+          "officialRefs": [
+            "Ravenkeeper.ability.7a15a119",
+            "Ravenkeeper.rules.fa2fb914",
+            "Ravenkeeper.rules.598fa70f",
+            "Ravenkeeper.rules.7b1f6ee4"
+          ],
+          "repositoryRefs": [
+            "Ravenkeeper.ability.e41d5ace",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Virgin",
+      "revision": 4018,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%9E%E6%B4%81%E8%80%85&oldid=4018",
+      "ruleCheck": "首次提名即耗去机会，若镇民登记且生效则被处决的是提名者。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "7fe786dc965a8e4a8ff74aa5c40408aed239f4537e9baef2df17cef2502a8bc3",
+          "officialRefs": [
+            "Virgin.play.7e5bdbab"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "7cae3d1ffcf7905d911b144703d22a994fc4e9c9eafd1d40c58f153ab5c13957",
+          "officialRefs": [
+            "Virgin.bluff.a4e69ca3"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "d7f691cc47da7ae51b3af33abbcc9975deaef1f7ffb8dbf1c13d75d3cd519fd0",
+          "officialRefs": [
+            "Virgin.ability.1272c002",
+            "Virgin.rules.b4f35dd0",
+            "Virgin.overview.ff96686b",
+            "Virgin.overview.f1f1daef"
+          ],
+          "repositoryRefs": [
+            "Virgin.ability.58cdb5d6",
+            "details.article.0d8f43b4",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ],
+          "finding": "旧卡把整段放在能力有效的前提下，可能误以为醉毒时首次提名可以保留。",
+          "previousPacketSha256": "355b3137d54c40f3dac9a42058d469b782143b8fcf69f1da78accce323d065e9"
+        }
+      }
+    },
+    {
+      "roleId": "Slayer",
+      "revision": 6237,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8C%8E%E6%89%8B&oldid=6237",
+      "ruleCheck": "白天一次公开点人，醉毒也耗用；活恶魔登记、陌客及痢蛭宿主分别处理。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "477b9e8c95b6383f71f932dabbc4a93cbbd94d282de56a5c4225a4ec3ae3a74d",
+          "officialRefs": [
+            "Slayer.play.5342a15e"
+          ]
+        },
+        "bluff": {
+          "status": "corrected",
+          "packetSha256": "5012cb026dfc5f3c12123e011c03a710b1adba00a835aa3532acb99170d38241",
+          "officialRefs": [
+            "Slayer.bluff.e2fff025"
+          ],
+          "finding": "先前只引到上一层的引言，改引直接描述用同伴作目标的子段落。",
+          "previousPacketSha256": "1bea27f4865a6c12c7d1812cc64d309ea775de5c2a4c9f8afd184a340587b301"
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "743456ef7c127839ace3fc1aae41071f2afe6b5d6e6837607489ea8bed782d9d",
+          "officialRefs": [
+            "Slayer.ability.5e6c8bb3",
+            "Slayer.rules.10be7eab",
+            "Slayer.overview.f2aba018",
+            "Slayer.overview.c2dfe88a",
+            "Slayer.overview.9537c8b5"
+          ],
+          "repositoryRefs": [
+            "Slayer.ability.e325fc25",
+            "details.article.0d8f43b4",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ],
+          "finding": "把宿主的实际结果和醉毒耗用次数写清，并区分已死目标。",
+          "previousPacketSha256": "7e410e8af803a57b55d96373a5dd2efaf8379c9fba10918b8fb781431d68c447"
+        }
+      }
+    },
+    {
+      "roleId": "Soldier",
+      "revision": 6469,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A3%AB%E5%85%B5&oldid=6469",
+      "ruleCheck": "被动免疫恶魔负面能力，普通处决或爪牙能力无此保护。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "0d30cca88ae48a846fbc598f1ddb14b79c8f9550e4b7349777a2916c04a2e640",
+          "officialRefs": [
+            "Soldier.play.a710522f"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "4ad74eec23e469be44e94a02fb6b91ac32be25359ce9f230fbb0279da5669557",
+          "officialRefs": [
+            "Soldier.bluff.150a0acd"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "d3b7c2c1a12dc3fc588f02aed947c0fdf6a7c0227ad7498378514a8599e55791",
+          "officialRefs": [
+            "Soldier.ability.13a1fbd5",
+            "Soldier.rules.5d2c7960",
+            "Soldier.rules.cbdc9143"
+          ],
+          "repositoryRefs": [
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Mayor",
+      "revision": 6239,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E9%95%BF&oldid=6239",
+      "ruleCheck": "恰三人存活且当日无处决方能以该能力获胜；夜晚替死沿用原死因。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "ffd49d35a87df2c451e9b27106f1da95ebed042207c9e15e8364ca825946a45d",
+          "officialRefs": [
+            "Mayor.play.dccbd018"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "bfaaca02967a7424c9d3d61b6bf05223bf3f1e6f4d8b87291301c537d04bb892",
+          "officialRefs": [
+            "Mayor.bluff.a1f5134a"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "3921c1ddcae639b98321b74ab82dadb7ed177ab6540344aa3b45950b0a5fefa7",
+          "officialRefs": [
+            "Mayor.ability.cc244e09",
+            "Mayor.ability.4a8427e1",
+            "Mayor.rules.25cbd12f",
+            "Mayor.rules.30e6fd16"
+          ],
+          "repositoryRefs": [
+            "Mayor.ability.408537bd",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Butler",
+      "revision": 6063,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%AE%A1%E5%AE%B6&oldid=6063",
+      "ruleCheck": "每夜选别人为主人；官网撤票的计票条件与本站按轮解锁并列。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "9e22750c77c9e5b44840f5bcf787a9fb6670fb859ba9505b802da9377cfb02f5",
+          "officialRefs": [
+            "Butler.play.64e69535"
+          ]
+        },
+        "bluff": {
+          "status": "corrected",
+          "packetSha256": "c38078d9ebb5ec79ac80f99e360617c13086156d39f7f91752873f5beb368431",
+          "officialRefs": [
+            "Butler.bluff.b5595fc0"
+          ],
+          "finding": "将出处具体到跟随善良玩家投票建立信任的段落。",
+          "previousPacketSha256": "3fd27ce527d0edca91988dd5a17b1411f51234cc87d085aa561afaac194f6954"
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "fde1db3c70eace67da5329ba21983f87866657e0f8593149dbd228f47faf0dcd",
+          "officialRefs": [
+            "Butler.ability.90d75a2a",
+            "Butler.overview.dbfea4e3",
+            "Butler.overview.531864e0"
+          ],
+          "repositoryRefs": [
+            "Butler.ability.3c69d806",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "分别说明官网的计票时点和本站以首次有效举手解锁的约定。",
+          "previousPacketSha256": "1e21e475b6118cb830d086a48575fdf1834ac5b6fdfa50b4ed42e161c42bb5e3"
+        }
+      }
+    },
+    {
+      "roleId": "Drunk",
+      "revision": 6550,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%85%92%E9%AC%BC&oldid=6550",
+      "ruleCheck": "不知道实际角色，自认为镇民但无该能力，再醉毒也未恢复认知。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "e88780b8a6850d93089f0e8700eb9ec4b2cc31eebc4d78f36251dded8ec72f2c",
+          "officialRefs": [
+            "Drunk.play.737b9402"
+          ]
+        },
+        "bluff": {
+          "status": "corrected",
+          "packetSha256": "73459b05240255b4ef7905d92b1d047ac8710f2785a6bb5341d8555c3f8fe3e0",
+          "officialRefs": [
+            "Drunk.bluff.ab2bf308",
+            "Drunk.bluff.cf497b3b"
+          ],
+          "finding": "辅引伪装能力失效后提出自己可能是酒鬼的段落。",
+          "previousPacketSha256": "5e871626166b5144ed174e73b95b17e9e8a1f541ed26457b20a2a6cbd38a0138"
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "b0679a4b3b04b20ed044a19df0f6c44b1316a9459ee12695f7186bb49c5605f0",
+          "officialRefs": [
+            "Drunk.ability.b1f65687",
+            "Drunk.rules.57f8a5de",
+            "Drunk.rules.455a38b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Recluse",
+      "revision": 6246,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%8C%E5%AE%A2&oldid=6246",
+      "ruleCheck": "可选的阵营和角色登记相互独立，死亡后仍可能生效。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "0270c6c528515d6ea98d159e5de59ae3b67348ef22607e1870aaea0f8fb90e7c",
+          "officialRefs": [
+            "Recluse.play.6877bc48"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "9f6db283b572c1bace305cb4663bfa466b8ce92955a69b46fe1dc0337cc66650",
+          "officialRefs": [
+            "Recluse.bluff.3f7463e2"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "93d3db7d4a64738ff4132592fd57070fc90e799868be7d12290e4f3f42624898",
+          "officialRefs": [
+            "Recluse.ability.eed22d29",
+            "Recluse.rules.5ccaf0e8"
+          ],
+          "repositoryRefs": [
+            "Recluse.ability.f3f84989",
+            "details.article.0d8f43b4",
+            "Spy.ability.065f944f"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Saint",
+      "revision": 4886,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9C%A3%E5%BE%92&oldid=4886",
+      "ruleCheck": "只在能力有效且死于处决时令己方落败，核对小怪宝例外及提名、免死。",
+      "cards": {
+        "play": {
+          "status": "corrected",
+          "packetSha256": "43cd328737a5de16f2584038ca299c3d899448d97e0d9b60e9ba3a04f29cbdae",
+          "officialRefs": [
+            "Saint.play.126aa1c2"
+          ],
+          "finding": "把非强制的应对策略落到真实角色和死于处决的条件。",
+          "previousPacketSha256": "d9de6ebfdb4bd3a5fb361178865ff2bb6dcef933d1ec976985de76aacbb075b3"
+        },
+        "bluff": {
+          "status": "corrected",
+          "packetSha256": "0f831e22e942a61da1f3ba07ed55a7a93d3d3e9eec7a7d20ee441925f0fa01f1",
+          "officialRefs": [
+            "Saint.bluff.5240d1d1"
+          ],
+          "finding": "显式区分假跳的游说和真圣徒的败局条件。",
+          "previousPacketSha256": "25505db288b92505216a61bf15543f5c90bdc84c4f77b0743c522520807a8407"
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "41842bcbde91ab00eba7fe40e4e51ebbb435a708ee7b920a9bd979c1da86c659",
+          "officialRefs": [
+            "Saint.ability.ad59acab",
+            "Saint.rules.c3d835bc",
+            "Saint.overview.4449cd72",
+            "Saint.overview.4f59df97"
+          ],
+          "repositoryRefs": [
+            "details.article.0d8f43b4"
+          ],
+          "finding": "核对圣徒所属阵营、死亡原因、醉毒及小怪宝例外均成立；保留机制措辞，补引角色简介区分处决与其他死因。",
+          "previousPacketSha256": "07377670018cc1aaf9ff954d8518bbcd9a92e2899fbea139542a8f066fec939e"
+        }
+      }
+    },
+    {
+      "roleId": "Poisoner",
+      "revision": 5857,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%95%E6%AF%92%E8%80%85&oldid=5857",
+      "ruleCheck": "每夜选人，中毒持续当晚、次日白天。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "0bb0eaa84cce72f7822d7739a87cb9f2ecaf79e179eae8cfe34bf0823f797f86",
+          "officialRefs": [
+            "Poisoner.play.0bb42c45"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "631a838fb60df9809644aab35bd12c6004204ed1abb4e381de37e7b80d558aea",
+          "officialRefs": [
+            "Poisoner.counter.ff753379"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "d151f6efe06d72abd534af383c8c972d78baf330b0b38ebf8841069aa188841d",
+          "officialRefs": [
+            "Poisoner.ability.9c2d42de",
+            "Poisoner.rules.811f23f1"
+          ],
+          "repositoryRefs": [
+            "Poisoner.ability.be0e5017",
+            "details.article.0d8f43b4",
+            "details.article.8c20b088"
+          ],
+          "finding": "原卡的到期时间易被读为无条件持续，补上投毒者先死亡的情况。",
+          "previousPacketSha256": "51391f7fee153a7c5ce849467d6659819bc49554e3b5a99ff1774cc4b455dd99"
+        }
+      }
+    },
+    {
+      "roleId": "Spy",
+      "revision": 6248,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%97%B4%E8%B0%8D&oldid=6248",
+      "ruleCheck": "夜看魔典，死亡不会阻止其可选登记，醉毒可影响魔典信息。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "9171f5afb471ca4c47aa40972cefba38abd6cf2ce336a22627499930476ed8ae",
+          "officialRefs": [
+            "Spy.play.f42ca611"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "8f9f097d73a14f0ca59c5b512038f312606ab387cec972f98da847d9e140309d",
+          "officialRefs": [
+            "Spy.counter.253c6359"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "8e1427bc6e491b99b2c3b6c3d484947def39870c9e0bf76a9c157e613d7e804b",
+          "officialRefs": [
+            "Spy.ability.b8de950d",
+            "Spy.ability.277cfb57",
+            "Spy.rules.cd73910c",
+            "Spy.rules.f082bf42"
+          ],
+          "repositoryRefs": [
+            "Spy.ability.065f944f",
+            "details.article.0d8f43b4",
+            "Recluse.ability.f3f84989"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Scarletwoman",
+      "revision": 6413,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%BA%A2%E5%94%87%E5%A5%B3%E9%83%8E&oldid=6413",
+      "ruleCheck": "按恶魔死前的非旅行者存活数判断五人门槛，转成对应恶魔。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "ad7506e1af55d26f5d9b22ca9ce8a21c71d725be171c8b82fb43fcb264d00d8f",
+          "officialRefs": [
+            "Scarletwoman.play.544ecf42"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "6516c598a91f717a0d6acf8fc09888984267e929dedcd398a1c532983ce44058",
+          "officialRefs": [
+            "Scarletwoman.counter.3e39cd9e"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "361cca69fad981f32678fa25c22ba45ee48881b711220f55bab4cd379cd65290",
+          "officialRefs": [
+            "Scarletwoman.ability.7ac050e2",
+            "Scarletwoman.rules.709a6b16"
+          ],
+          "repositoryRefs": [
+            "Scarletwoman.ability.4e6e2f45",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Baron",
+      "revision": 6143,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%94%B7%E7%88%B5&oldid=6143",
+      "ruleCheck": "开局两名镇民换成两名外来者，死亡不撤销设置。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "b63b15ac4c8550310f12cd5ec76cd2f82efb4acc216e52b7339e203210e4a9e1",
+          "officialRefs": [
+            "Baron.play.78288411"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "7e4c79a2c2675abb66ab161a73bf7c2151ffcbdc402a08098f8fe33f146f95de",
+          "officialRefs": [
+            "Baron.counter.c5ef1c24"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "6dd87bb4c4130c10e44232cc0de76e5827f2bebacc09b1e802bca6f7d4ea3099",
+          "officialRefs": [
+            "Baron.ability.89de3a16",
+            "Baron.overview.475b276a",
+            "Baron.overview.5716f834"
+          ],
+          "finding": "删除「通常」造成的可任意替换其他角色类型的歧义。",
+          "previousPacketSha256": "302d4d3c6c91281229ee760dbac2d000c5683e896156497372fa29f23958df1e"
+        }
+      }
+    },
+    {
+      "roleId": "Imp",
+      "revision": 6230,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94&oldid=6230",
+      "ruleCheck": "自杀须实际成功，存活爪牙接任且本夜不再行动。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "eb074450afd3bc971a9d3eaf5adba5047079f10f0e391d57fd820915384825a5",
+          "officialRefs": [
+            "Imp.play.6b9339d2"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "fe925af1b9b3fe39f5abbbe6604bae0729040cc057eb0f754d3b90b0844abca2",
+          "officialRefs": [
+            "Imp.counter.8a2ce031"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "02f0e49a85ebfb800ef9d3c57ba6ed20a4d388f73875bf8101e2f6e32081230e",
+          "officialRefs": [
+            "Imp.ability.a721f40b",
+            "Imp.overview.d185460c"
+          ],
+          "repositoryRefs": [
+            "Imp.ability.f0e0487a",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "接任者须存活，新恶魔当夜没有第二次击杀。",
+          "previousPacketSha256": "da24841b9312dc97d9bb77652449c510c1265f7150984aeee429698dba049555"
+        }
+      }
+    },
+    {
+      "roleId": "Grandmother",
+      "revision": 6162,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A5%96%E6%AF%8D&oldid=6162",
+      "ruleCheck": "本人首夜得知善良孙子与角色，只有恶魔造成该人的死亡通常才连带死亡。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "173b587fe865fbb16dc51f0fcbe9e85b7e5f821d1ffab2432b612b83b981f0dd",
+          "officialRefs": [
+            "Grandmother.play.5da3376d"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "cb391bccac1e6353772f1e68b7262e62283a6ac7527515219c263dbdf6707e29",
+          "officialRefs": [
+            "Grandmother.bluff.9cf80ae6"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "a1d8f755cae2fc3a5a5e70a104bf973f797497429766841fb81472450eff8bd0",
+          "officialRefs": [
+            "Grandmother.ability.4bf5e184",
+            "Grandmother.ability.4d9a8249",
+            "Grandmother.rules.017b97bf"
+          ],
+          "repositoryRefs": [
+            "Grandmother.ability.d586a578",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5"
+          ],
+          "finding": "明确指担任此角色的首个夜晚，避免被误解成整局开局才有。",
+          "previousPacketSha256": "9cd2a8a1f3cbb3770d46440a64a61f9f0eb0c0cbf49214dbbeab5c676ba4a7f7"
+        }
+      }
+    },
+    {
+      "roleId": "Sailor",
+      "revision": 6479,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B0%B4%E6%89%8B&oldid=6479",
+      "ruleCheck": "每夜指定一名活人，说书人定谁醉酒，自选使自己醉酒并丧失免死。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "ae550faf784bed02b4cf4751f9bb7dbc1d98431685b537dcab2587385e96a023",
+          "officialRefs": [
+            "Sailor.play.2c42fc83"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "26520ef78dbc14f306e40fde340ab5d3d1b31d3961f59551468ab31e2175e81f",
+          "officialRefs": [
+            "Sailor.bluff.72495a56"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "35ade0acb80a4f4c6f8a427bc44ec945c948981ef6b540b656d2714fc9461fae",
+          "officialRefs": [
+            "Sailor.ability.daeb1548",
+            "Sailor.ability.3b7b9992",
+            "Sailor.overview.76f53c46",
+            "Sailor.overview.e531ca30"
+          ],
+          "repositoryRefs": [
+            "Sailor.ability.e62797ea",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "交代醉酒者由谁决定和自选后果。",
+          "previousPacketSha256": "b36908e693793be8e554f1d4cb6479a3f70eae540c6f18a454b4f2f47ffb8498"
+        }
+      }
+    },
+    {
+      "roleId": "Chambermaid",
+      "revision": 4776,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E5%A5%B3&oldid=4776",
+      "ruleCheck": "其他两名活人、因自身能力醒来数，区分目标醉毒和侍女醉毒。",
+      "cards": {
+        "play": {
+          "status": "corrected",
+          "packetSha256": "af5590b56828862daefebf42822e54cf0e1f3a53e38f773f4e4ced321bc0ca3a",
+          "officialRefs": [
+            "Chambermaid.play.3de61218"
+          ],
+          "finding": "数字或说法不合并不足以直接断言某一人撒谎。",
+          "previousPacketSha256": "7794227823c4f7fdc0cf9d446fa8b2a7109ebca2a809b4742279f867ae139ee2"
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "1424597675b410878a179f8637ac90f97e3e85db483664269882d670f23becfe",
+          "officialRefs": [
+            "Chambermaid.bluff.1119da59"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "aecb11edc8827254ea9ec45f4c9083f09a6983389610931a5aee8c70d1656621",
+          "officialRefs": [
+            "Chambermaid.ability.3879827e",
+            "Chambermaid.rules.f0c14646",
+            "Chambermaid.overview.6f9f4550",
+            "Chambermaid.overview.22582623"
+          ],
+          "repositoryRefs": [
+            "Chambermaid.ability.4c0dc322",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5"
+          ],
+          "finding": "原卡只提因自身能力醒，遗漏已引用的数学家时序例外。",
+          "previousPacketSha256": "4e6de8c1bfa0e72da76d6449d360a8a0149658bef3d6db82c6d9e2d225f2d273"
+        }
+      }
+    },
+    {
+      "roleId": "Exorcist",
+      "revision": 6223,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A9%B1%E9%AD%94%E4%BA%BA&oldid=6223",
+      "ruleCheck": "首夜后不得连续同人，恶魔得知驱魔人并不因自身能力醒来。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "8bf065b07c9101221745cdd8647c630fe30d203b0f1afc77184a5b89e091f305",
+          "officialRefs": [
+            "Exorcist.play.4642d2ac"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "1f369efc7a4e55decb48332c736293e1e3e4b054f0a5356afb5c1647ee36ee8d",
+          "officialRefs": [
+            "Exorcist.bluff.ae349eb1"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "e3a5ea7bf59af354ca5b1f09764fc1288f50ab389e9585830d4b913bec9990ce",
+          "officialRefs": [
+            "Exorcist.ability.264b0ddb",
+            "Exorcist.rules.a31e2ada"
+          ],
+          "repositoryRefs": [
+            "Exorcist.ability.49184fcb",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Innkeeper",
+      "revision": 6163,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%97%85%E5%BA%97%E8%80%81%E6%9D%BF&oldid=6163",
+      "ruleCheck": "首夜后两人夜间防死，一人醉至下个黄昏；自选自己醉时失去保护。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "fdb7cf6c865e1a6b103b55a2a0d8faaad9983e4f323124130db72a26fcef904f",
+          "officialRefs": [
+            "Innkeeper.play.08cd997e"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "fec2c61312c02b89495fdb081ffa513078db826593b94d4fa0bc65322316791c",
+          "officialRefs": [
+            "Innkeeper.bluff.f94d4062"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "47377110f856513b39367d331eb22c0db7d4bd6949185e2c3294fdf90ff60333",
+          "officialRefs": [
+            "Innkeeper.ability.71a61f7f",
+            "Innkeeper.overview.ef6f1956",
+            "Innkeeper.overview.744dfe56",
+            "Assassin.ability.81b34c49"
+          ],
+          "repositoryRefs": [
+            "Innkeeper.ability.29fda2c0",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "补清自选致醉时双方失去保护，区分穿透防护的能力。",
+          "previousPacketSha256": "32b1943e0b0d10332f382f35f3584e0e32cb39cd3ca76f72361a3b9fcee052d2"
+        }
+      }
+    },
+    {
+      "roleId": "Gambler",
+      "revision": 6359,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B5%8C%E5%BE%92&oldid=6359",
+      "ruleCheck": "首夜后猜一人的角色，猜错可致己死，不获直接对错信息。",
+      "cards": {
+        "play": {
+          "status": "corrected",
+          "packetSha256": "698eff92efbe81b5197043f16ef51cd9382ee8a801523d8393cc81d26dd7fc22",
+          "officialRefs": [
+            "Gambler.play.8c779727"
+          ],
+          "finding": "真赌徒不会取得是非回执；现有策略可能被理解成直接证实自述。",
+          "previousPacketSha256": "47410d8f418ae366f09d2fb8822d4fdae2e632995898dac07d6043e28b8f8aab"
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "ce462de6235412cc477710fbd97c36797fab53398fe7547125345259f6fd4319",
+          "officialRefs": [
+            "Gambler.bluff.c0edbf2d"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "e1e91281b11e84c615d7d356410bdcd183c7601005da8346b1e8be23bd01864f",
+          "officialRefs": [
+            "Gambler.ability.f561762b",
+            "Gambler.overview.f7843b92",
+            "Gambler.overview.c96b1fb9",
+            "Gambler.overview.c7385c74"
+          ],
+          "repositoryRefs": [
+            "Gambler.ability.f04d2b8a",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "明确可选目标及结果形式，避免把存活当成直接收到确认。",
+          "previousPacketSha256": "ce25d1fd440720a0973a7bee82be37e833718ed8bad7454493a6d290fbd28bac"
+        }
+      }
+    },
+    {
+      "roleId": "Gossip",
+      "revision": 3537,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%A0%E8%B0%A3%E8%80%85&oldid=3537",
+      "ruleCheck": "白天可公开声明，正确时当晚由能力造成死亡，受害者不由造谣者自选。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "ee57e029c6c1005ecfdf068b7b243059469a2707190233cca65c29c575f28c6b",
+          "officialRefs": [
+            "Gossip.play.38ac48c4"
+          ]
+        },
+        "bluff": {
+          "status": "corrected",
+          "packetSha256": "b107aa621ea6dd6d24b12bc96ded9136895f09d5fd80ee2be0f17ade0a12fdbf",
+          "officialRefs": [
+            "Gossip.bluff.975d17f7"
+          ],
+          "finding": "原段首选的是提供无用信息，不能把它限制为难以验证的声明。",
+          "previousPacketSha256": "fca8e89bf23bc83b2bc1457fdf81c7b29c1da3cd630443b0ff46b5b6a0962cd1"
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "aaca97e9a63ad06f690d13e289c9aae74cdf32e2af607686c63e74459f5c1ac3",
+          "officialRefs": [
+            "Gossip.ability.adb78c83"
+          ],
+          "repositoryRefs": [
+            "Gossip.ability.1db35064",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Courtier",
+      "revision": 6195,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E8%87%A3&oldid=6195",
+      "ruleCheck": "每局一次夜选角色，在场则其中一名该角色玩家醉三天三夜。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "679ff2df316f7b9746ae19a9f649c69628c767808058efbb1189387943fcfa74",
+          "officialRefs": [
+            "Courtier.play.f7aa3228"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "6d026ea0df8ba8890a1dc6e13204a89075fa0312ddd2f59b8ac3edacf3ded1d4",
+          "officialRefs": [
+            "Courtier.bluff.95af979f"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "b62bc09e4926366fa43dec2939d96d157d0610b1204feb201f54bba24ed6aca1",
+          "officialRefs": [
+            "Courtier.ability.abf20f1f"
+          ],
+          "repositoryRefs": [
+            "Courtier.ability.c8a49237",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Professor",
+      "revision": 5030,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%95%99%E6%8E%88&oldid=5030",
+      "ruleCheck": "首夜后一次选死者，镇民可复活，广场无死者可不唤醒。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "ef89fc7a51ebd9f441e743e55d75993c7bd4d38cdaa75c3cc090ae2d80cb0b02",
+          "officialRefs": [
+            "Professor.play.568a6eed"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "1ae05504a316357bdec8c4a1e8300e3eab53c3f2040d0611d1affee122e1a5ba",
+          "officialRefs": [
+            "Professor.bluff.c6eadde4"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "94b5402371980e692a87f479fee071f71fec2020c0085fa55c14504d15f1af79",
+          "officialRefs": [
+            "Professor.ability.c077287c",
+            "Professor.rules.cac85017"
+          ],
+          "repositoryRefs": [
+            "Professor.ability.469f19f5",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Minstrel",
+      "revision": 5429,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%90%9F%E6%B8%B8%E8%AF%97%E4%BA%BA&oldid=5429",
+      "ruleCheck": "爪牙死于处决触发，排除自身与旅行者，至次日黄昏。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "b27e7e66800ec82e7c6dbf1786ea5a49beda15581c2ddca3a3ed4c345f0ce8c0",
+          "officialRefs": [
+            "Minstrel.play.52bb3bf2"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "48c992f0bc387c73016b8f1f2820fee69aeefaba6301a535f2cd32c5511c46d8",
+          "officialRefs": [
+            "Minstrel.bluff.2179c126"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "5f3e7019165c8329a9229a7e97c432abddfedcbacf1a8361670c2209853ca24c",
+          "officialRefs": [
+            "Minstrel.ability.15f021fc"
+          ],
+          "repositoryRefs": [
+            "Minstrel.ability.7c843fd4",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Tealady",
+      "revision": 2997,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88&oldid=2997",
+      "ruleCheck": "两侧最近存活玩家均登记善良才共同得到保护。",
+      "cards": {
+        "play": {
+          "status": "corrected",
+          "packetSha256": "4dea259eacbd083d71f41bb6406c67fd804f21732c1933e430308454bb276532",
+          "officialRefs": [
+            "Tealady.play.ecd921a6"
+          ],
+          "finding": "说明保护来自角色和两位邻座的阵营，避免暗示公开身份才产生保护。",
+          "previousPacketSha256": "e436dddde2767494e016d1a406f1082edf31320dd1e1033085fa697735118d80"
+        },
+        "bluff": {
+          "status": "corrected",
+          "packetSha256": "e49513825307c3e50539f7cefecfbb0dc0d185f8f58aa7efd161b79e195b96ee",
+          "officialRefs": [
+            "Tealady.bluff.4186c2c9"
+          ],
+          "finding": "将笼统的游戏讨论换回伪装者实际想影响的处决目标。",
+          "previousPacketSha256": "671497f6b81bac9c9bea1c926d7a90a530d7678db87d656d2559e27f8eb06872"
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "ba5041c5fe8e440c09a07eb094f7549888f4c4068c9e5647332852060dc6a3d0",
+          "officialRefs": [
+            "Tealady.ability.9cb4e425"
+          ],
+          "repositoryRefs": [
+            "Tealady.ability.13e84a13",
+            "details.article.0d8f43b4",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Pacifist",
+      "revision": 4893,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%92%8C%E5%B9%B3%E4%B8%BB%E4%B9%89%E8%80%85&oldid=4893",
+      "ruleCheck": "好人受处决时说书人可决定免死，结果非必然。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "8f7dcbbfcd795dc3914a81053f4ad1b619a3f7f637a53b453a4da6dd7a3af37f",
+          "officialRefs": [
+            "Pacifist.play.3ca96010"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "a47455ae15a81181b794097e1b7feae4b8f3a1c159227acbde2a8986ef051504",
+          "officialRefs": [
+            "Pacifist.bluff.a1c36c22"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "c2516cbfbd9532bc552d215a5e7e587d09e350fe21394d0ee362697df03ba8fa",
+          "officialRefs": [
+            "Pacifist.ability.bd515336"
+          ],
+          "repositoryRefs": [
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Fool",
+      "revision": 5306,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BC%84%E8%87%A3&oldid=5306",
+      "ruleCheck": "本人第一次真正将死时免死，别人已救下时不耗次数。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "bdb638a110e737a0b4c328e82e1441f7203f68e6920dbf332a924426aec532b2",
+          "officialRefs": [
+            "Fool.play.cf1ab285"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "df993026eea192d623f62076e0c35ac3cd685d2a13cac982b8361e6752bced51",
+          "officialRefs": [
+            "Fool.bluff.d502bf58"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "9e0d7790dbd93210c022d06ca328fe5f1f5290b5f97e0067c70d5ea2e113f68e",
+          "officialRefs": [
+            "Fool.ability.f4cb45f3",
+            "Fool.overview.d35a56b1",
+            "Fool.overview.542dba69"
+          ],
+          "repositoryRefs": [
+            "Fool.ability.11b151f8",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "原卡未区分其他防护先救下弄臣时是否消耗机会。",
+          "previousPacketSha256": "c0e006fd57e8597f51d6a655ca74a9658de6f60efc1abfaceb32d2391369126d"
+        }
+      }
+    },
+    {
+      "roleId": "Tinker",
+      "revision": 3000,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BF%AE%E8%A1%A5%E5%8C%A0&oldid=3000",
+      "ruleCheck": "说书人可随时使其死亡，未规定时点或必死。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "d5d6a8e88ec0509fe6002336b82149322a8ec9f4e25c94a161afe65d28e74a9e",
+          "officialRefs": [
+            "Tinker.play.f8b35c49"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "d6664c7663fd72c947400185b738973601ac82d6212ab315d7cec449002b0335",
+          "officialRefs": [
+            "Tinker.bluff.8ee1f83f"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "9a100aca7720dda7e8a6dacfe51310a4a4e3b03d389e32fc598bc7dde5d6a86f",
+          "officialRefs": [
+            "Tinker.ability.625b5258"
+          ],
+          "repositoryRefs": [
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Moonchild",
+      "revision": 6560,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9C%88%E4%B9%8B%E5%AD%90&oldid=6560",
+      "ruleCheck": "获知死亡后公开选活人，分别核对阵营检查、夜结算、本站死亡窗口及逾期自选。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "8a5c744127f03a76238fb62015637375ebe8f084ab372da0b484b2cfba5e013f",
+          "officialRefs": [
+            "Moonchild.play.dace41e6"
+          ]
+        },
+        "bluff": {
+          "status": "corrected",
+          "packetSha256": "58bfbe92e8176fac828597365c8c04433fb4c4b1ee68ba0b3851cb9ad29673d4",
+          "officialRefs": [
+            "Moonchild.bluff.4948ad29"
+          ],
+          "finding": "改成伪装者主动制造的风险说法，避免暗示假月之子真的能造成死亡。",
+          "previousPacketSha256": "2c5c4f2b6734ff0416c65431cc9ccf58d3eba85951df00f59f99668ce8714483"
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "0e06f3efa56dbfb2bc977e71e4a98fce310733b3891815da4960b531b9c6e460",
+          "officialRefs": [
+            "Moonchild.ability.60fb4655",
+            "Moonchild.overview.c38af812",
+            "Moonchild.overview.33d121ba",
+            "Moonchild.overview.7bb98c69"
+          ],
+          "repositoryRefs": [
+            "Moonchild.ability.4d1a7a1c",
+            "Moonchild.rules.81335539",
+            "Moonchild.rules.d9922cab",
+            "Moonchild.rules.e6c54795",
+            "Moonchild.rules.2abf2130",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "此前未区分百科在当夜检查醉毒和本站在死亡时开放窗口这两个时点。",
+          "previousPacketSha256": "8b93be2a84867a5b048209f25705094096b31333993e0b6196ec1bd9c15b2015"
+        }
+      }
+    },
+    {
+      "roleId": "Goon",
+      "revision": 6559,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8E%BD%E5%A4%AB&oldid=6559",
+      "ruleCheck": "每夜第一个用自身能力选莽夫者醉酒，莽夫随其阵营；麻脸巫婆例外。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "bd9d1462dbf0254827d5c6e6df58a67b257139e097222b4f55945bc10df0e881",
+          "officialRefs": [
+            "Goon.play.c3a2ba37"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "78479b82b7363fbd066b39e876eaa1fceba5cc4221ed6e5c51f2688c5659d005",
+          "officialRefs": [
+            "Goon.bluff.0d66be5a"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "21d9841f2237196d44a098be05b52d3778775c057a3600aadb5db0f15d9af5a1",
+          "officialRefs": [
+            "Goon.ability.94d9b2c2",
+            "Goon.rules.9e2357a4"
+          ],
+          "repositoryRefs": [
+            "Goon.ability.9f00c7c0",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Lunatic",
+      "revision": 6548,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%96%AF%E5%AD%90&oldid=6548",
+      "ruleCheck": "以为自己是恶魔、模拟行动无杀人效果；真恶魔可知其选择。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "9085befef71b5e1f658c2c13c7289f120e0b8b89c9205a5ea0992d1610e53863",
+          "officialRefs": [
+            "Lunatic.play.38fbe7db"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "e62a619e7f93a4922f3374be89764bf9bfd807cb78a44e278d8e6c0162c8b173",
+          "officialRefs": [
+            "Lunatic.bluff.ff9b34a2"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "7b059ea85628f49de9c995eb2cc3a69227e95df99942d99707b179ac34f04981",
+          "officialRefs": [
+            "Lunatic.ability.0c4f1a89",
+            "Lunatic.ability.209785b3",
+            "Lunatic.overview.6cdbe9c8",
+            "Lunatic.overview.7a2636b8",
+            "Lunatic.overview.caf4d9e9"
+          ],
+          "repositoryRefs": [
+            "Lunatic.ability.40fff924",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "去掉对整段套用能力有效的前提，补清疯子所获开局信息可能是假的。",
+          "previousPacketSha256": "c55ca58a00fb2dd1abd12bf64e3096e42a0c78332926d2e44fde6b5924f8cd8a"
+        }
+      }
+    },
+    {
+      "roleId": "Godfather",
+      "revision": 6176,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%95%99%E7%88%B6&oldid=6176",
+      "ruleCheck": "开局外来者数量增减一，首夜知角色，白天死外来者则当晚另杀一人。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "57068e52bf895135d025a40d68430824fe227a5abf10e86d2d225535d7b87769",
+          "officialRefs": [
+            "Godfather.play.c39d5013"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "63b78922d7259333480add9d46f1eb265e00c7edef60f550944c69d2dc9113ed",
+          "officialRefs": [
+            "Godfather.counter.a85f3098"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "8eea846980fd709cf07a21b90ccb71da4cd2cea88f6f171ed3d340ed4a390a2b",
+          "officialRefs": [
+            "Godfather.ability.e2bb0597",
+            "Godfather.ability.cc279cd1"
+          ],
+          "repositoryRefs": [
+            "Godfather.ability.10f6e408",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "明确指担任此角色的首个夜晚，避免被误解成整局开局才有。",
+          "previousPacketSha256": "8bca05e75268171834a7b81f4c179817482880df4772fa091285bb61641bb2a1"
+        }
+      }
+    },
+    {
+      "roleId": "Devilsadvocate",
+      "revision": 4894,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%AD%94%E9%AC%BC%E4%BB%A3%E8%A8%80%E4%BA%BA&oldid=4894",
+      "ruleCheck": "每晚选活人且不可连选，次日受处决不因该处决而死。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "38287fb0f5245429e34c5fe69ec4d286167f8b78dbf9bf34c1ece1e8d2c56247",
+          "officialRefs": [
+            "Devilsadvocate.play.9998760d"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "1542e804194480f82b1f01caa81731f1c8c12b65b3310d0f692a53913f69cdf3",
+          "officialRefs": [
+            "Devilsadvocate.counter.8aedbf84"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "242b7837597d28a369ca5d46204e3bbb385b39ce1d1708d7b5bcb320219caab0",
+          "officialRefs": [
+            "Devilsadvocate.ability.1af9e316"
+          ],
+          "repositoryRefs": [
+            "Devilsadvocate.ability.19306fb3",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Assassin",
+      "revision": 3006,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%88%BA%E5%AE%A2&oldid=3006",
+      "ruleCheck": "首夜后一次杀人，可突破防死；僵怖的死后能力另结算。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "81b210732dc00c1f777633ee9bac8a480ff37404edb35e4585dfcd6d1af1b4e5",
+          "officialRefs": [
+            "Assassin.play.9ef10004"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "57256ebf586d8bb724d207f4b2f5ac344901827669e55de3ea2c3c7b2bfd1d58",
+          "officialRefs": [
+            "Assassin.counter.ae4a84b6"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "a2a560734431ce32b864c94b4c3d40d5770e82e54aae28cc44cf36eca038b5b8",
+          "officialRefs": [
+            "Assassin.ability.81b34c49",
+            "Assassin.overview.de165014",
+            "Assassin.overview.dcef0403",
+            "Assassin.overview.4fbac3f7"
+          ],
+          "repositoryRefs": [
+            "Assassin.ability.27d61dcb",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "区分穿透免死与僵怖死亡后仍存活的结算。",
+          "previousPacketSha256": "3856336c4fa019c7f5354d8d643045b98b60e9db135a9da46258e33efc65711b"
+        }
+      }
+    },
+    {
+      "roleId": "Mastermind",
+      "revision": 6133,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%B8%BB%E8%B0%8B&oldid=6133",
+      "ruleCheck": "本应结束的恶魔处决延续一夜一天，额外日有无处决各有结果。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "ea89bdf14f582ba6a7683cfd3140ffb17664ca6bd9fc78f325af2d13505042f3",
+          "officialRefs": [
+            "Mastermind.play.c7bd7c93"
+          ]
+        },
+        "counter": {
+          "status": "corrected",
+          "packetSha256": "ce541240ac2bf0be9bbc367e56503a88bf193013ef7c556c09e8d98a2365daaf",
+          "officialRefs": [
+            "Mastermind.counter.3688e11e"
+          ],
+          "finding": "限定用其他爪牙排查主谋的前提，避免多爪牙局下错误排除。",
+          "previousPacketSha256": "727e132b3a05a2bb7a6a4758a480d13910ab431fb82776f19347c576237bf4a8"
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "64858d80b42fd8a600434a2770d8db4baef3a907c14acb3872ea47006f529c70",
+          "officialRefs": [
+            "Mastermind.ability.8ce37c56",
+            "Mastermind.overview.cec8c443"
+          ],
+          "repositoryRefs": [
+            "Mastermind.ability.7184a0ad",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "此前未说明额外白天无人被处决或被处决者受保护时的胜负。",
+          "previousPacketSha256": "c6c56831d01373d5924a1a7dfb4de05bc271f22f4d3ec0281a37085e117b1308"
+        }
+      }
+    },
+    {
+      "roleId": "Zombuul",
+      "revision": 5599,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96&oldid=5599",
+      "ruleCheck": "首夜后白天无死亡才夜杀；首次死亡实际存活但登记为死。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "43a3ccf693331c2608ef1166dab7e4d31e8d84d50388a8ec14f2a865cdd3bd5c",
+          "officialRefs": [
+            "Zombuul.play.492b9eba"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "c573e87e3a7e5dbdd47116fdb5b0ebcdf645303fb4945bfe1b859102a69d9f99",
+          "officialRefs": [
+            "Zombuul.counter.5bedd8ce"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "57fdd7103daa2e9a526763eb742cce5eea1b0a7b4a26b885405b4dbf00e6bdf2",
+          "officialRefs": [
+            "Zombuul.ability.f5dc1dcd",
+            "Zombuul.ability.9a846d59"
+          ],
+          "repositoryRefs": [
+            "Zombuul.ability.f0ffac05",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Pukka",
+      "revision": 6450,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%99%AE%E5%8D%A1&oldid=6450",
+      "ruleCheck": "含首夜，当前人中毒，上次中毒者其后死亡并恢复健康。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "8eb2d57ae214eba54fb55c85ae3e9c79f14c41b0d96b0e977629c97378523f90",
+          "officialRefs": [
+            "Pukka.play.52d2e00c"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "967125aeb59ebcd89409c29975a8bbef0065b368a85dca8c46017c963464f814",
+          "officialRefs": [
+            "Pukka.counter.e81351cc"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "3577b3bef86ebbad90d94ca89088df816afc7d10c831aee88d3d706127c0cda3",
+          "officialRefs": [
+            "Pukka.ability.62e14762",
+            "Pukka.ability.c82c1e08"
+          ],
+          "repositoryRefs": [
+            "Pukka.ability.e3fd1276",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Shabaloth",
+      "revision": 5027,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B2%99%E5%B7%B4%E6%B4%9B%E6%96%AF&oldid=5027",
+      "ruleCheck": "首夜后两次选择；上晚选过且目前死亡者有一人可能复活。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "403de3116b3b7e99417c7ca5ac4ec332556245121d4d40c4639786d7b9201f80",
+          "officialRefs": [
+            "Shabaloth.play.675b934b"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "7db5b5adf2d8d3b97fe1c90f0b61b5a5a3945d4e17aed1d584ed8c0a057e526d",
+          "officialRefs": [
+            "Shabaloth.counter.d63a4b0b"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "b610dffa03b08fdfb4aabd9822e7979a010fd74e3fee9383b892e2ff370992db",
+          "officialRefs": [
+            "Shabaloth.ability.6488e7df",
+            "Shabaloth.ability.2bacc663"
+          ],
+          "repositoryRefs": [
+            "Shabaloth.ability.3c0e844a",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Po",
+      "revision": 5414,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8F%80&oldid=5414",
+      "ruleCheck": "首夜不行动不算空选，主动空选后下次必须选三人。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "0fa61dc1ac94ee9d0cdcb7f2c064e7a4b7ed4831233e72e72f6283207547bc1f",
+          "officialRefs": [
+            "Po.play.56380018"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "68fa65a8d484c642e2accb02afab2049f007007cff0a59062f189b266a3cc084",
+          "officialRefs": [
+            "Po.counter.e65c5759"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "626881b767fa3e5b16aaffce4b9a4ba0e62cc09fb15f21ff6acae63be4de33ca",
+          "officialRefs": [
+            "Po.ability.c2df1380",
+            "Po.ability.b21dd856",
+            "Po.overview.9f5b9065",
+            "Po.overview.1070c7ac",
+            "Po.overview.157ad789",
+            "Po.overview.d4c6e3ce",
+            "Po.overview.45519d46"
+          ],
+          "repositoryRefs": [
+            "Po.ability.4c86172c",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "旧卡把整段放在能力有效的前提下，漏掉醉毒空选仍会蓄力。",
+          "previousPacketSha256": "f29ee3bd4fad1df1147771e157728c40115f5458f7d28ada20bc992798bf7d66"
+        }
+      }
+    },
+    {
+      "roleId": "Clockmaker",
+      "revision": 6181,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%92%9F%E8%A1%A8%E5%8C%A0&oldid=6181",
+      "ruleCheck": "取当下不同恶魔爪牙二人最近座距，计死者，无配对可为零。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "3cb8b2c763e6db9793a7f4e0faaecdc7e5096560b1c3464a81f8773efdfddf0a",
+          "officialRefs": [
+            "Clockmaker.play.c133aba9"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "55200286fdefc80f8ff6aa4e2619b72e5614a7bc38c308fb8fc48e39c7294516",
+          "officialRefs": [
+            "Clockmaker.bluff.d927623a"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "436fb7824da904b8410ea3fbf59cb5f65afe02a528b40a0ac608b1d87aa4e1dd",
+          "officialRefs": [
+            "Clockmaker.ability.b220539b",
+            "Clockmaker.rules.8226d70b",
+            "Clockmaker.rules.c6a67b80",
+            "Clockmaker.rules.2924a6d1",
+            "Clockmaker.rules.8daa849e"
+          ],
+          "repositoryRefs": [
+            "Clockmaker.ability.85880c50",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ],
+          "finding": "补清没有恶魔或爪牙可配对时为零，区分通常的最小正距离。",
+          "previousPacketSha256": "7544b350dd7e0d516838ae7bc50cfb472de9e67b72c151dd1f2ba2e874aa0426"
+        }
+      }
+    },
+    {
+      "roleId": "Dreamer",
+      "revision": 3046,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%AD%91%E6%A2%A6%E5%B8%88&oldid=3046",
+      "ruleCheck": "不可自选或选旅行者，一善一恶两个候选角色，只知其一对应。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "c35cc63b7245bfd994d71dd619298ba8f57effcc04dda61b51cfe95c22480161",
+          "officialRefs": [
+            "Dreamer.play.0390aa56"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "3242f161f092acf6707c7389aa5e48271f675a1b72ed3592490187bd09d13071",
+          "officialRefs": [
+            "Dreamer.bluff.f504e13d"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "daf689a9b63a8ce9163b6393da93b41023ead0363403d1bf549dbec9a6c49462",
+          "officialRefs": [
+            "Dreamer.ability.1cb34539"
+          ],
+          "repositoryRefs": [
+            "Dreamer.ability.aeaebe56",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "SnakeCharmer",
+      "revision": 6410,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%88%9E%E8%9B%87%E4%BA%BA&oldid=6410",
+      "ruleCheck": "夜选活人，命中恶魔后更换角色与阵营，原恶魔中毒。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "1d7eefd47b584f2fd37e00219327d537f4fb78b024c9270a25aa2648dc9ee946",
+          "officialRefs": [
+            "SnakeCharmer.play.a0ad52a0"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "a831c71a7f422122ef6777a8df1f7f2388499bd048097c34d548a622a3cf50b3",
+          "officialRefs": [
+            "SnakeCharmer.bluff.26d56eb5"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "472d01c2a04ae7214a86044f085cad0ad0cf24b632a5df75648bcef887e32b01",
+          "officialRefs": [
+            "SnakeCharmer.ability.1241fe4d"
+          ],
+          "repositoryRefs": [
+            "SnakeCharmer.ability.2363c947",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Philosopher",
+      "revision": 5125,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%93%B2%E5%AD%A6%E5%AE%B6&oldid=5125",
+      "ruleCheck": "获得能力不改角色，在场或后来进入的一名同角色醉，哲学家失能则恢复。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "43c9d524f63e327420ad9b5ccd1ad58348c3f96f8e4bcddc43762c03e192a7b0",
+          "officialRefs": [
+            "Philosopher.play.c3c3ed0d"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "d56108f52b06ade60a1cbf94a413f2722d9fd1abd283b900685926f36f944396",
+          "officialRefs": [
+            "Philosopher.bluff.ab02db63"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "555ac5c7a67f5961e2bc363154662c9f0f20ea886e2b2311a417f25e2058e88f",
+          "officialRefs": [
+            "Philosopher.ability.6bc83fc8",
+            "Philosopher.ability.f99f2b23",
+            "Philosopher.rules.5da8ef94",
+            "Philosopher.overview.f173f5ac",
+            "Philosopher.overview.0b358519"
+          ],
+          "repositoryRefs": [
+            "Philosopher.ability.0da5fe26",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "旧卡可能被读成仅检查选择当时，或醉酒效果永久持续。",
+          "previousPacketSha256": "8b19736bea7fae18a0b4c5c47d2a2b29a0624af3edfd0e7868477e681523e958"
+        }
+      }
+    },
+    {
+      "roleId": "Savant",
+      "revision": 5128,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%9A%E5%AD%A6%E8%80%85&oldid=5128",
+      "ruleCheck": "每天私聊取一真一假，涡流生效两条均假。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "41c7869e545482b42d4a3d20f2e59b9dcff4b42aac9bf6379bb16a09f506da00",
+          "officialRefs": [
+            "Savant.play.399c05dc"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "f03e181917f5119c051c28b5c50f11b0a4c4f8903e4dfdd6c5f129fd30a545a4",
+          "officialRefs": [
+            "Savant.bluff.d58a2f6f"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "c73b408c44dcf4697465c8a866a074d4841f5cf8f759243c05e2eadc987d7a8c",
+          "officialRefs": [
+            "Savant.ability.d97eacab",
+            "Savant.overview.e00fbace",
+            "Savant.overview.3d34f8ee"
+          ],
+          "repositoryRefs": [
+            "Savant.ability.92b5bd61",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5"
+          ],
+          "finding": "指出涡流对两条信息分别生效，不能留下通常的一条真话。",
+          "previousPacketSha256": "69c45cb2659e570219b3aad6e3e4216196a58b9e09772c522e05f2be974aa330"
+        }
+      }
+    },
+    {
+      "roleId": "Artist",
+      "revision": 5126,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%89%BA%E6%9C%AF%E5%AE%B6&oldid=5126",
+      "ruleCheck": "一次白天私问是非题，回答不知道也占用次数。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "faf94815d9714a0b5a5558dbdaa467992ec1fb4463e327e856f518506e6f8106",
+          "officialRefs": [
+            "Artist.play.d3d30944"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "d0c5cbe52f909d774247c9cdf23bb1307216d87c5ed86f4869009c6420e04a86",
+          "officialRefs": [
+            "Artist.bluff.467f8f70"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "2d94006edfcf277dd97722df1158d25de5ca99c91a5dc712b2745ae8ebf28763",
+          "officialRefs": [
+            "Artist.ability.cf0f2b9e",
+            "Artist.rules.ed96f44b"
+          ],
+          "repositoryRefs": [
+            "Artist.ability.df28b0a9",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Juggler",
+      "revision": 5407,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9D%82%E8%80%8D%E8%89%BA%E4%BA%BA&oldid=5407",
+      "ruleCheck": "本人首日最多五次公开配对，当晚只获正确数，醉毒取数时判断。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "2137f46409646c3e67f6a1cd91398567a03e890d914142c4d9baac46ec961990",
+          "officialRefs": [
+            "Juggler.play.5747cb4b"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "45bb8939f01addf37595445006f4ce0224861daa3e216dc258665fcd3af708e3",
+          "officialRefs": [
+            "Juggler.bluff.825dea5c"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "07b92467d2e646079eb481a03302328098274dda5be89dc6d60b6559854f5b18",
+          "officialRefs": [
+            "Juggler.ability.ad8800b0",
+            "Juggler.rules.ea963808",
+            "Juggler.overview.7e700876",
+            "Juggler.overview.26a798aa",
+            "Juggler.overview.1c3ff486"
+          ],
+          "repositoryRefs": [
+            "Juggler.ability.735a292b",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5"
+          ],
+          "finding": "明确最多五次猜测、同人多猜及判断醉毒的时点。",
+          "previousPacketSha256": "948f070882adf6856d4f1cc5ca7409a8472df6159f827e98f9c338fc74b616ab"
+        }
+      }
+    },
+    {
+      "roleId": "Flowergirl",
+      "revision": 4890,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9&oldid=4890",
+      "ruleCheck": "首夜后查当天处决投票者在投票时的恶魔身份，排除流放表决。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "b7943f03b3123294dba03f49089b2cad569a6f008f9b260ff896758e18d4938f",
+          "officialRefs": [
+            "Flowergirl.play.c555af9f"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "0c47cef65ccefec6601bf2f189ba86d022d6f8ea289ce286d466eededdf1a3b9",
+          "officialRefs": [
+            "Flowergirl.bluff.237cd274"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "c94e7f3e0eb4593efff53ba556412c160f8a94c53b0e5af21240f898725d9438",
+          "officialRefs": [
+            "Flowergirl.ability.d6136e87",
+            "Flowergirl.overview.d9505402",
+            "Flowergirl.overview.4ae09c11",
+            "Flowergirl.overview.2cc8aef8",
+            "Flowergirl.overview.1d11519e"
+          ],
+          "repositoryRefs": [
+            "Flowergirl.ability.a2a4a1de",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5"
+          ],
+          "finding": "限定为处决票，并按投票时的角色而非取数时的角色判断。",
+          "previousPacketSha256": "954803ce3c3aecb435ca7fbead78e6c9fe640f5dc8c7bfc89e915e1182b19221"
+        }
+      }
+    },
+    {
+      "roleId": "Sage",
+      "revision": 6157,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%A4%E8%80%85&oldid=6157",
+      "ruleCheck": "被恶魔所杀才得杀人恶魔候选两人；陌客可登记。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "8a0321b2a34862df80ce5c357a45d56479c8445edefffb906cb04a7b6b2c139a",
+          "officialRefs": [
+            "Sage.play.e386499f"
+          ]
+        },
+        "bluff": {
+          "status": "corrected",
+          "packetSha256": "b020a9446c614d8933fd0982c5b52809cc6132bba7a57a2c663d741bf01069d0",
+          "officialRefs": [
+            "Sage.bluff.7d157666"
+          ],
+          "finding": "移除缺乏出处且方向相反的「贤者伪装吸引袭击」，区分真贤者求击杀与假贤者编信息。",
+          "previousPacketSha256": "6fe3cdbe38c9e1b8934a52043fc1cc5e6801eb4ba19b1fc0c499534e0a372ede"
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "0d234cc599726187391f99861b70ddfdfd1b1f836f3275accd5a3be4e3073be5",
+          "officialRefs": [
+            "Sage.ability.721d184b",
+            "Sage.rules.86019273"
+          ],
+          "repositoryRefs": [
+            "Sage.ability.69606e7d",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Mathematician",
+      "revision": 6442,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%95%B0%E5%AD%A6%E5%AE%B6&oldid=6442",
+      "ruleCheck": "从上个黎明到夜醒计别人受其他能力干扰的人数，不计自己或纯粹状态。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "fc1aad520b16b51908c681bf694ff191702994bb58b639f86548187571e47ac5",
+          "officialRefs": [
+            "Mathematician.play.48727bd9"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "f161dda39794acc1a5136fea1d68ee20ec32033e4d39b3b686b3b592ae9dd9f3",
+          "officialRefs": [
+            "Mathematician.bluff.d2dcb33c"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "8dc1127ba2863f0d21f22e7714e3ca6c90fb74c77385a3b52e8d1079335d4f9f",
+          "officialRefs": [
+            "Mathematician.ability.ce28e160",
+            "Mathematician.rules.ffd9dcb0",
+            "Mathematician.rules.51a940f4",
+            "Mathematician.rules.fd72a9a0",
+            "Mathematician.overview.c4eb815b",
+            "Mathematician.overview.4b8dd42f",
+            "Mathematician.overview.dab12f43",
+            "Mathematician.overview.c21258b4"
+          ],
+          "repositoryRefs": [
+            "Mathematician.ability.ce5a3eab",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5"
+          ],
+          "finding": "排除数学家自身与没有造成异常的醉毒状态。",
+          "previousPacketSha256": "f521947b08118fcfc340fc9806651e06fdf7c0414a89482f70f54d8dc3a7fee3"
+        }
+      }
+    },
+    {
+      "roleId": "Towncrier",
+      "revision": 4969,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9F%8E%E9%95%87%E5%85%AC%E5%91%8A%E5%91%98&oldid=4969",
+      "ruleCheck": "首夜后查爪牙是否发起提名，只报告有无。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "c0979869d844c038d68618e2fa6f9e72ca4239b71c3f1de32a6cb8287f4ddb0b",
+          "officialRefs": [
+            "Towncrier.play.799969db"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "c83cedcfe785152491628929033cd812ce717b39e3dd44f5ca31783ee701a9a4",
+          "officialRefs": [
+            "Towncrier.bluff.0a91c5df"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "c38b641f5e7864c133c6f9afea9d262df71ea9b7663caeaa194c17adc977268d",
+          "officialRefs": [
+            "Towncrier.ability.0b9f24ae"
+          ],
+          "repositoryRefs": [
+            "Towncrier.ability.8443b986",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Oracle",
+      "revision": 3768,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A5%9E%E8%B0%95%E8%80%85&oldid=3768",
+      "ruleCheck": "首夜后查死亡玩家中登记邪恶的人数，未辨识具体哪几人。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "a17e4830e4e5a384888e10866e8afd22a7334daa5fe1c80022a419cbd2a26cfb",
+          "officialRefs": [
+            "Oracle.play.953f8e06"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "87c212457a50a5d21bbf503a8345de5cdfa5f9cb45ef4dca778776f0f4edee7b",
+          "officialRefs": [
+            "Oracle.bluff.350603e9"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "6123035b7288d26bb369db2c87a9d9faa4ceb9dc9b1d3858d135e934b5d02023",
+          "officialRefs": [
+            "Oracle.ability.40a72225"
+          ],
+          "repositoryRefs": [
+            "Oracle.ability.03d5f313",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5",
+            "Spy.ability.065f944f",
+            "Recluse.ability.f3f84989"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Seamstress",
+      "revision": 5160,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E8%A3%81%E7%BC%9D&oldid=5160",
+      "ruleCheck": "一次夜选两名其他玩家，只得知阵营是否相同。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "8e1f2637d201a38efd04536c9329982b0249b49f8afcb1e47f31516a981c8542",
+          "officialRefs": [
+            "Seamstress.play.77c26c0f"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "074ba865a32428dc91049251aa64c41e302fd13f7ff3fccbdaac2a6affd22406",
+          "officialRefs": [
+            "Seamstress.bluff.b2f08a62"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "22be70c5a8af620667983143f99c2de74c04308c1056fe6d91308e3e58fe0172",
+          "officialRefs": [
+            "Seamstress.ability.0fc5ffc2"
+          ],
+          "repositoryRefs": [
+            "Seamstress.ability.53aeab48",
+            "details.article.906d40f0",
+            "Vortox.ability.56b94ea5"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Sweetheart",
+      "revision": 3059,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BF%83%E4%B8%8A%E4%BA%BA&oldid=3059",
+      "ruleCheck": "死亡时由说书人确定单一醉酒者，通常持续至本局结束。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "a486ff180d84b10b081bd6386c14f3d764a453d7892267ebd35223bd3a5b2d1e",
+          "officialRefs": [
+            "Sweetheart.play.7a6570cd"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "54eb4482f10be1f07f5f55f48c3c032cdad718e227bcb798118c1c2fdcdf2a9b",
+          "officialRefs": [
+            "Sweetheart.bluff.20c721b9"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "1018fa35479ded62808307951c0ff37ca386c8d532fe270218a7c77ef629df50",
+          "officialRefs": [
+            "Sweetheart.ability.087351a3",
+            "Sweetheart.overview.df227013",
+            "Sweetheart.overview.7637cb0b"
+          ],
+          "repositoryRefs": [
+            "details.article.0d8f43b4"
+          ],
+          "finding": "明确实际选人方和通常持续时长。",
+          "previousPacketSha256": "f396b687d86f4eaba36897062ba4e55448fa0fbb28743f87940e775d0fe86207"
+        }
+      }
+    },
+    {
+      "roleId": "Barber",
+      "revision": 5874,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%90%86%E5%8F%91%E5%B8%88&oldid=5874",
+      "ruleCheck": "死后当夜恶魔可交换两人角色，能选自己不能选其他恶魔，不换阵营。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "dd101d0eb9907391e59b1405dcef9827df220e68251e9b3d8d4b76561763d516",
+          "officialRefs": [
+            "Barber.play.3b6cc3d5"
+          ]
+        },
+        "bluff": {
+          "status": "corrected",
+          "packetSha256": "b825806fda37e739848057147b71ad1c35609e13caba112445e09393df18f546",
+          "officialRefs": [
+            "Barber.bluff.a07df1ed"
+          ],
+          "finding": "此前给伪装者套用真理发师担心恶魔找上自己的动机。",
+          "previousPacketSha256": "be9fa0682bffeb91b69591ae2bac498119dcaca29c33c032ad8c04a7ff645706"
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "269a019de8553e8a923f8623537d68e87ab1dc89013a54781284cbd0aecc858f",
+          "officialRefs": [
+            "Barber.ability.5615c97f",
+            "Barber.overview.0ab5da21",
+            "Barber.overview.0fb7e25d",
+            "Barber.overview.0e4caf14",
+            "Barber.overview.5ea07461",
+            "Barber.overview.7d5f1982"
+          ],
+          "repositoryRefs": [
+            "Barber.ability.98a55d56",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "补清多恶魔时由谁选择，以及恶魔可选自己。",
+          "previousPacketSha256": "1100446d1fc7298711e6463876a7da6b7a1bcc050e7f0b0c2b6092dd8eb9362c"
+        }
+      }
+    },
+    {
+      "roleId": "Klutz",
+      "revision": 5106,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%91%86%E7%93%9C&oldid=5106",
+      "ruleCheck": "获知己死后本人公开选活人，选邪且能力有效时己方落败。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "609d4453fa611fdea428adf39c3dfa67e7e627719d5147a25158979f4d530752",
+          "officialRefs": [
+            "Klutz.play.3c6047c2"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "4f7f234419b692b34ddf7b9bcdb5cf92c7a5d0538c379f4c26c9ec7e88d59aea",
+          "officialRefs": [
+            "Klutz.bluff.441c92d4"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "a4eeef827799f536614710cafb71ed06e38f47f394e071352b3538cd380ef135",
+          "officialRefs": [
+            "Klutz.ability.8b9cef39",
+            "Klutz.overview.3863415f",
+            "Klutz.overview.d5a93827"
+          ],
+          "repositoryRefs": [
+            "Klutz.ability.a2f8c781",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "区分死亡后公开选择的义务与能力有效时才发生的败局。",
+          "previousPacketSha256": "4c5e78d4e59e71da55a09db2216d2c436cb9fd55b439992d16deaf6592ec3bf9"
+        }
+      }
+    },
+    {
+      "roleId": "Mutant",
+      "revision": 4970,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%95%B8%E5%BD%A2%E7%A7%80%E6%BC%94%E5%91%98&oldid=4970",
+      "ruleCheck": "疯狂证明自己是外来者可能遭到处决，是否处决由说书人判断。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "49e6f8528c9aefac508c316b8ecd01229980911c451719c3634e38db3ef06044",
+          "officialRefs": [
+            "Mutant.play.634b56b5"
+          ]
+        },
+        "bluff": {
+          "status": "confirmed",
+          "packetSha256": "2833522c2b159eaaf1a002d47659830b6f73ee8c321973b07ec4d9cb4d0288cc",
+          "officialRefs": [
+            "Mutant.bluff.c56bafc9"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "2990c1cb318b934b5bfc059adbb20b4872a7c3fd17bfdd8e952e7e82371097b2",
+          "officialRefs": [
+            "Mutant.ability.4ee3b73c"
+          ],
+          "repositoryRefs": [
+            "Mutant.ability.074edd33",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Witch",
+      "revision": 4971,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E5%B7%AB&oldid=4971",
+      "ruleCheck": "次日发起提名会死亡但提名有效，剩三活人解除诅咒。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "b4f28caa95f0246212e8e887dd756d4fdad4d60696e49700554ba4c5776d78ae",
+          "officialRefs": [
+            "Witch.play.0e7db3a0"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "1b1803775da09a21fa5d147c27f43705c34406faadc2d59b16bbf9bcd0958880",
+          "officialRefs": [
+            "Witch.counter.f730eb8b"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "d0afe2590e09160da5186a35f848d399f45f1ca8ac65d872bedc05b2202f0008",
+          "officialRefs": [
+            "Witch.ability.8f4b0f80",
+            "Witch.overview.35bba7a5",
+            "Witch.overview.315cd272"
+          ],
+          "repositoryRefs": [
+            "Witch.ability.aa3d187d",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "澄清死亡不撤销提名，以及三人时先前诅咒立即解除。",
+          "previousPacketSha256": "9bf63943021a680d744b0d347c202c7c238cff4e554c7685dae5ef2f777e43f4"
+        }
+      }
+    },
+    {
+      "roleId": "Cerenovus",
+      "revision": 4198,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B4%97%E8%84%91%E5%B8%88&oldid=4198",
+      "ruleCheck": "每夜选人和善良角色，次日及次夜需疯狂，违者可能被处决。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "f7ad7e42a454a7bff1b209a284d989266917c1dac09061eb5e451d36b784681c",
+          "officialRefs": [
+            "Cerenovus.play.9d27c5c6"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "41fc670e775d280c9e8581bc6da6811642f2046b7c53401d753c4aca691cde50",
+          "officialRefs": [
+            "Cerenovus.counter.fb0fd4d8"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "c87d194686b83d90cdf2a76f6deedc076b31741eee2b2604eb8e2afe06a99874",
+          "officialRefs": [
+            "Cerenovus.ability.fb847f33",
+            "Cerenovus.rules.cb8715b8"
+          ],
+          "repositoryRefs": [
+            "Cerenovus.ability.dcc21ab0",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Pithag",
+      "revision": 6212,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BA%BB%E8%84%B8%E5%B7%AB%E5%A9%86&oldid=6212",
+      "ruleCheck": "仅场外角色能被创造；造恶魔后可干预恶魔死亡时段，不能阻止其他来源死亡。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "25adfe89f6d61e42a4b900b938a8b9a51a9191e383a1e6d415d4513bdd685dce",
+          "officialRefs": [
+            "Pithag.play.87967272"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "3e76a64fc1cd021dcd4cede88d904041637220ac140928433ff11b8765bbe6f1",
+          "officialRefs": [
+            "Pithag.counter.e883edca"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "8a2c2891e7a2a015af18bfc7ee2ef6d20ae688ec188394098174b4676ff8a4fa",
+          "officialRefs": [
+            "Pithag.ability.f8ef26d8",
+            "Pithag.rules.e832eb62",
+            "Pithag.rules.3005a3a6",
+            "Pithag.rules.f3f823bb"
+          ],
+          "repositoryRefs": [
+            "Pithag.ability.dfb21e6d",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "原卡的「当晚死亡由说书人裁定」容易涵盖不能阻止的非恶魔死亡。",
+          "previousPacketSha256": "27b713df75893776709d686d73152e03c59fe682a43d460ede3017a809dfd8ca"
+        }
+      }
+    },
+    {
+      "roleId": "Eviltwin",
+      "revision": 6145,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%9C%E5%83%8F%E5%8F%8C%E5%AD%90&oldid=6145",
+      "ruleCheck": "与对立阵营配对，两人活时善不能胜，善良一方被处决效果取决于双子能力。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "3eef561674741565d61511c13fbc0f12098bc1ca84e070901f2b519144d85a9e",
+          "officialRefs": [
+            "Eviltwin.play.52de7aa0"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "794a065ca90fb93ac5fc5521367d31ed38a468bac0b1c02dfe434913f8f2658e",
+          "officialRefs": [
+            "Eviltwin.counter.ba398a37"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "5d76b013bd76b6bad4fccccf5449168146a121bfcee87b89266455bc5f583ff7",
+          "officialRefs": [
+            "Eviltwin.ability.5a7ed7a4",
+            "Eviltwin.ability.790a84cd",
+            "Eviltwin.ability.af224f30",
+            "Eviltwin.overview.1662b795",
+            "Eviltwin.overview.1ac01f4e",
+            "Eviltwin.overview.b27d74bb",
+            "Eviltwin.overview.341ed7bf"
+          ],
+          "repositoryRefs": [
+            "Eviltwin.ability.27bdbf38",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "补上配对主体、互认时机和邪恶双子死后的变化。",
+          "previousPacketSha256": "2772c608c52de35bbb9cded024912e6ae42b1c87515940e55c919881c0844025"
+        }
+      }
+    },
+    {
+      "roleId": "Fanggu",
+      "revision": 6554,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%96%B9%E5%8F%A4&oldid=6554",
+      "ruleCheck": "额外外来者，全局仅一次成功转化，原方古替死，新方古转邪。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "5b2dadb82c7bd24be65a3e86ba2384440406e1251f6b0e9215b6e5098ec550a5",
+          "officialRefs": [
+            "Fanggu.play.0902d4c4"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "ef78306611a98d47645a456e91e55e859ef6b80949d25be02200e201388163a0",
+          "officialRefs": [
+            "Fanggu.counter.a7930238"
+          ]
+        },
+        "rules": {
+          "status": "confirmed",
+          "packetSha256": "c72164e6fa0e764cd2d47d96351b56f565c2818f2c9e80bb5fe8660136a4e9f4",
+          "officialRefs": [
+            "Fanggu.ability.01364bc9",
+            "Fanggu.ability.d0b38306",
+            "Fanggu.rules.d79cc635"
+          ],
+          "repositoryRefs": [
+            "Fanggu.ability.eba9e4cd",
+            "details.article.0d8f43b4"
+          ]
+        }
+      }
+    },
+    {
+      "roleId": "Vigormortis",
+      "revision": 6134,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BA%A1%E9%AA%A8%E9%AD%94&oldid=6134",
+      "ruleCheck": "每位亲手杀的爪牙保能力并使邻近一镇民中毒，亡骨魔死亡有主谋特例。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "8885d44e3b713acd48f2ee767b6b4ab2d49a704658a84a37e12c3be52dc0f690",
+          "officialRefs": [
+            "Vigormortis.play.89745ef5"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "47d67636a9e61ee4ccd3ae5f2828254f40d38a79c5210d2d35ece0475794a94f",
+          "officialRefs": [
+            "Vigormortis.counter.d42bc652"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "e6ec89dc1e9c76d8f1e7fc64b2a5171cd548b8e06552fdbc1f01cfa021c6a455",
+          "officialRefs": [
+            "Vigormortis.ability.01364bc9",
+            "Vigormortis.ability.a6aeefad",
+            "Vigormortis.rules.b087ed4e",
+            "Vigormortis.overview.b36c2766",
+            "Vigormortis.overview.bd61b1a1",
+            "Vigormortis.overview.2c5f2107"
+          ],
+          "repositoryRefs": [
+            "Vigormortis.ability.b28385fb",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "交代每名被杀爪牙、死镇民及亡骨魔死亡后的主谋相克。",
+          "previousPacketSha256": "f1d4f8a1d2bc521e11a2c3170c2de1160dea46b628007cbbe9c9681e79d6f18b"
+        }
+      }
+    },
+    {
+      "roleId": "Nodashii",
+      "revision": 5652,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%AF%BA-%E8%BE%BE%E9%B2%BA&oldid=5652",
+      "ruleCheck": "每侧最近镇民含死者，随位置与角色变化重新判断。",
+      "cards": {
+        "play": {
+          "status": "confirmed",
+          "packetSha256": "1d4fe0f3a714ddd69a26e5b6d92a44e1706d9552b70a6870b89ca086cb4aae3b",
+          "officialRefs": [
+            "Nodashii.play.75ef9aae"
+          ]
+        },
+        "counter": {
+          "status": "confirmed",
+          "packetSha256": "e43964842a0adf6a4055a43fb7ad391a5bab5ef0ec8308f5787ce9614227239b",
+          "officialRefs": [
+            "Nodashii.counter.d3acbc94"
+          ]
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "29a61fa57729dc0db06c25c3cc23fa2157f68e582c0c83dfcced2ee033fb89f6",
+          "officialRefs": [
+            "Nodashii.ability.01364bc9",
+            "Nodashii.ability.4a21b945",
+            "Nodashii.overview.59d48967",
+            "Nodashii.overview.d39f25fb"
+          ],
+          "repositoryRefs": [
+            "Nodashii.ability.906396ac",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "明确死镇民参与判断，修正将最近镇民固定到开局或当前存活邻座的风险。",
+          "previousPacketSha256": "bc570d3c10db7aead556b7ff25c3746ae40f05713d803c863832d7d4d2718b88"
+        }
+      }
+    },
+    {
+      "roleId": "Vortox",
+      "revision": 6198,
+      "sourceUrl": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B6%A1%E6%B5%81&oldid=6198",
+      "ruleCheck": "镇民能力信息受影响，处决未死也可阻止黄昏落败，流放不计。",
+      "cards": {
+        "play": {
+          "status": "corrected",
+          "packetSha256": "015fcfefc07f8aad93fde5251cbac42f6e6141c2dc8caec57d544a22b2dc736a",
+          "officialRefs": [
+            "Vortox.play.3a1eff6d",
+            "Vortox.play.908c4eef"
+          ],
+          "finding": "原句泛述优势，改为有明确视角、动作和来源的恶魔策略。",
+          "previousPacketSha256": "f9ad4095423a46e089d12b0c41cf524bbcf3d7d3831bb6cba632065d4d727aef"
+        },
+        "counter": {
+          "status": "corrected",
+          "packetSha256": "fbb5463f96993480af6d8bbc3753ac17be86cab3ef74badb409fe6496d97c46a",
+          "officialRefs": [
+            "Vortox.counter.0cbb15ed",
+            "Vortox.counter.eef5f85d"
+          ],
+          "finding": "原卡只泛指末日公开信息，改为引文直接支持的反推方法。",
+          "previousPacketSha256": "82e03ae6527c0040946aa8ba4e7377f3c3013a7f70a4e96c90e1feadbc9676c6"
+        },
+        "rules": {
+          "status": "corrected",
+          "packetSha256": "fc823bd1db8d922b5dd1b5fa46b225089aa2bc6d61ed995a7ae2313c7d3483d7",
+          "officialRefs": [
+            "Vortox.ability.01364bc9",
+            "Vortox.ability.0cf78def",
+            "Vortox.ability.b73601df",
+            "Vortox.overview.a6a9178f",
+            "Vortox.overview.ebe9f481",
+            "Vortox.overview.75fff92f"
+          ],
+          "repositoryRefs": [
+            "Vortox.ability.56b94ea5",
+            "details.article.0d8f43b4"
+          ],
+          "finding": "明确受影响的信息来源、醉毒镇民与流放边界。",
+          "previousPacketSha256": "9cca91aec061a2a7da8426e0ffa5c124763a0c75d512481ab9c9239df6840c07"
+        }
+      }
+    }
+  ],
+  "officialParagraphSha256": {
+    "Artist.ability.cf0f2b9e": "ba967ed63deb248ef9cb7f1957ae798a502be3daaf8e726704a54bc5eed954c8",
+    "Artist.bluff.467f8f70": "932d50649c119bb0d1f1bcf9fc0abf295f02d0f230f4c36d7d4e0cb87a220f9e",
+    "Artist.play.d3d30944": "6c541f57230c9d4e5d853f3e0803e6f1ef39a2b864b9b8dc8594b226549618c4",
+    "Artist.rules.ed96f44b": "8b31ac35d4e0a4e41be2d655cfdd67a0b9666c942e065ce0ddecb7e0bb946779",
+    "Assassin.ability.81b34c49": "d38120d6b9f9937c8cf9e1686bee500c8c973ae35e3f051854da7ef81504720c",
+    "Assassin.counter.ae4a84b6": "0e076a4315bbc70319bb0645dd75a5965563303eb081ed474f8f84b527bcbc7e",
+    "Assassin.overview.4fbac3f7": "8eec4a44cdd542434e87f2c9451eee109cf96f72de5f3423bcdf1ffea45319b0",
+    "Assassin.overview.dcef0403": "acb8ac02a34683e11064f6aee3f1713fbf560f3494e41aa70f82f92b72bffba7",
+    "Assassin.overview.de165014": "4b4ce5f8cfce850b4b3b6bc7bbb7b35310636c76b35cd33645ff643fcdaba0be",
+    "Assassin.play.9ef10004": "ea76b94d878b6d32bc8054476ec1eb0dc6e9f913a0ee539c0d845947fe5e44d0",
+    "Barber.ability.5615c97f": "b6ee59386ca939535d8ef22fc249c1f7728b61dbd660d7bd9b8028279e15a5a2",
+    "Barber.bluff.a07df1ed": "5ec2a4aa6b2776f39715907245d995210377a1a47d34337095c68f6bb5a862af",
+    "Barber.overview.0ab5da21": "a9924c05507878e928399d8310a1db374bec35f3906835febcc0139ef7fd5cdf",
+    "Barber.overview.0e4caf14": "ecd167bcf3ad75f0ed876c5ad8110e6b552cc95774974723b0b71bc4c65faf96",
+    "Barber.overview.0fb7e25d": "69fa13169fc9eb7273a680a6fcb3b96425975a284c81ba8dd4be294d57089b31",
+    "Barber.overview.5ea07461": "ac8ed1484d3a55e81fd5925ba437ccfc9f94ab7759df8159517f6dfebd1aea3f",
+    "Barber.overview.7d5f1982": "8a766db0aa1f664a5ac536fe2d88de84211daccccdc0f1da5e988845b41b9e9b",
+    "Barber.play.3b6cc3d5": "c2c20c43cbf1b8a99bdd135e44094f305b70626b206ea166bf3ec698465a6dcb",
+    "Baron.ability.89de3a16": "51cd12b4a4b7cd1ad2b488398fc4e9f13b7c5a54b80e07563c0c0b23a988e493",
+    "Baron.counter.c5ef1c24": "65309ded12f598bd47bbae61c58a47e6e029dc79ed9ca87b6a32410ee3205b1f",
+    "Baron.overview.475b276a": "d8412b1b87d70509322cdec0260c4a296f3cfdf28b02a7ffe2225e982b647afb",
+    "Baron.overview.5716f834": "23d67485f6ab9e33bb1dbf14b446026ef187c9251daa2a91d1e5a9367d8ddf77",
+    "Baron.play.78288411": "21ea51eab3bdc38e02f3d2e348f6053a7bcd23f0915042e3d3e2785005cbf3fd",
+    "Butler.ability.90d75a2a": "5310b12a9acbbb20d56acd63fbe858dec4deaa56a58f8357c6fdd59e685551cd",
+    "Butler.bluff.b5595fc0": "c0f80599e338925240c2bdbc68c3be32fc80298a8240da28432997528743cdab",
+    "Butler.overview.531864e0": "26cce772e14742b2b2ad260759324afd1b96867412d0740bc97b034e98be8d39",
+    "Butler.overview.dbfea4e3": "f79df579883b1fc4779cba5da07f283000d16c9f8f1388c838a18b26a6fd28c0",
+    "Butler.play.64e69535": "0b3e86339e368d3befc4bc3681ee1fe586d228ff40cb66def205df156d784cae",
+    "Cerenovus.ability.fb847f33": "79d6d8b7d53f8a460f3cd1f00d3086fb38468df84421279f0ba0090b02a64c2e",
+    "Cerenovus.counter.fb0fd4d8": "fe72c628cc3e15234b43e5f46a9ee39034491a01078ca7be4556a2c7ddb85a05",
+    "Cerenovus.play.9d27c5c6": "32a2d05d41c79ea27be749198715f8e13b92a4ff310fc56b63e2c27e61a96209",
+    "Cerenovus.rules.cb8715b8": "2c635ff8408e5c3da410d1faee1c16acb5e8f35641b1c34cff14153b2f6d5f1e",
+    "Chambermaid.ability.3879827e": "65f93bb7a9e79d5e0017bbb0598bb16f7818b265e0093d93828e1f6d60329253",
+    "Chambermaid.bluff.1119da59": "977657ad407d5935d55f002a5611747ea74cd727cd64bcc04ebc1ce863c5db4e",
+    "Chambermaid.overview.22582623": "5cbc58c6ae9e530a27fc599e39c39443408ba22fb63dc9d7f9e636884013e174",
+    "Chambermaid.overview.6f9f4550": "430fac9a5e687d3f8e746d485b016cae10256dfaf6752c573db43a07c5638825",
+    "Chambermaid.play.3de61218": "ca75ad8746cbfc319c2c9381e62cf708614a2863eb376c5de9a099f29240382e",
+    "Chambermaid.rules.f0c14646": "4189008f69c1fdd33d4b24e6be9ec1984779d7276872ef4d70a0feb4d5226d16",
+    "Chef.ability.011e0283": "8fcf7be99a9c5b486d57bdbab0a8852a9dea98d3fa3adfada3c021d8838074a9",
+    "Chef.bluff.495a8c75": "21e98973a58094d7d7cb780f4828d727183ca9a89914d84bc5bdcaa138a4ce24",
+    "Chef.play.62190658": "fa9c6ab4108cde23289d9b6062823f678b075e95d2f00e86fbc1432924ed15a4",
+    "Chef.rules.5e369919": "650168abc756823d42a59947027f813ecf003582c64153993e9e6216fdb9f99c",
+    "Chef.rules.9325cc7f": "663dd919c96b62ce09cb92e1cff5a0d0b40ef93831faf92c506bd5abd8862cce",
+    "Clockmaker.ability.b220539b": "760f1d27552dca80ad6cd66ce03ab1ed9e620f9a405e7d1d5aa3b39a4860fa20",
+    "Clockmaker.bluff.d927623a": "ad529a391c6c26f227f7d310f41cd5549e392edf531dd7bd50e392971ead6e3a",
+    "Clockmaker.play.c133aba9": "4f36a362ce001c3bce6fc7adaf0adbfdd1935a2e3d1e7427c717e48a522581eb",
+    "Clockmaker.rules.2924a6d1": "926fcd31d82864f61eb5cfe302274c6dd1bff32d52786ff9913e729ef8667677",
+    "Clockmaker.rules.8226d70b": "e0473138bcc3e5d37d9e3cc29ace5f61c14ba9e70f6e7c5fa5474a4645616de8",
+    "Clockmaker.rules.8daa849e": "c3ad73b1ac9e17a5056028f49c82fe074fed44a2197a073761f7af3b6df79318",
+    "Clockmaker.rules.c6a67b80": "1128eeccec66cf46d347f110acaed23b5bc973cc85be75851e5c3ea60d7f9eaa",
+    "Courtier.ability.abf20f1f": "2512c1342ac3ea569771bbc74963c67cba61cccbef39006f75dfc7bea7db2c7e",
+    "Courtier.bluff.95af979f": "ee64ec5c6d7bdfe8f9100ea7a367fad0cbff284adf046c47ff984fa6f86810cf",
+    "Courtier.play.f7aa3228": "d5d96e11f60236a1aa49f12db9659db35e43ec6925b4b9f9418d15fbbc587675",
+    "Devilsadvocate.ability.1af9e316": "0787ce45b44f1e71c40605f185452ef6f95980ec32ad13de6b16147645bf1070",
+    "Devilsadvocate.counter.8aedbf84": "c05e35f910ed863bd941010680a08e713276e9cb815b85e2fa600061d9dff545",
+    "Devilsadvocate.play.9998760d": "44d735142e242f07b5d3c72353b7b6dced6bb778e54b515cd1420993f3d536c2",
+    "Dreamer.ability.1cb34539": "1f4b18cc94a5355ab7f6a81ed1d076598f802975718a543656e959fe4f60fc23",
+    "Dreamer.bluff.f504e13d": "c7b119ca4825c393f645b7954712c244524ef0050722c6026f6da933fbd9c044",
+    "Dreamer.play.0390aa56": "150472aba44c9b737ed171c8de43a64f3bb69205c67305c328515f00febf779f",
+    "Drunk.ability.b1f65687": "18b60e84cd50d768ebe227895a002cd5cdbdba9530a2cd9094469fcaa680da22",
+    "Drunk.bluff.ab2bf308": "a1137dba2e5a736a42345c6913ad49016b12236b001d8ff91b6ff8367d8cd122",
+    "Drunk.bluff.cf497b3b": "22e2d7f75621ad8cc421f1734af72ab8c511c30d13792e23f06af64fe737b3c2",
+    "Drunk.play.737b9402": "40252476155e856197fdf14bb90567ebbb05c5b05ef6e3cec99527b2effb2035",
+    "Drunk.rules.455a38b4": "44f9c284a455e9d8005225597038576b9860a8d7afaa0038667789be1350191d",
+    "Drunk.rules.57f8a5de": "08ea86d30b660183fa02dc53e2075d7e8efc9dc1f6c63c44883d939edccc00fe",
+    "Empath.ability.d941814c": "d470a97846687429082ffd3679890c2abf974d8ece2f56f470895457887d42d2",
+    "Empath.bluff.49e064c2": "618894cdecc9e4c7041486e3d0d8c237da0f1a2788f248220ba6c7f14910890d",
+    "Empath.play.f6ea682c": "9226b3be9a890c646570dd84e1c8bbc6a33b9d771b20b469c0546552ceee68f7",
+    "Empath.rules.a265ddf8": "48b10d2cb76ed99c5dcab9a6bfc7baeeaf3e41a42e480bc1baac53765f89216b",
+    "Eviltwin.ability.5a7ed7a4": "2e231484c57285a2c7525675e39879cf5423f2144a456f28659185481040667f",
+    "Eviltwin.ability.790a84cd": "f0c1975e6ddc915c1e4462ae0be71f49ff8fa5be1c004fb25eeca14dab0b8d0c",
+    "Eviltwin.ability.af224f30": "6d76a91ec18d3cf739d6f7d5cd3321156fe852f46ecb78c5ee86dcf8e38f0c38",
+    "Eviltwin.counter.ba398a37": "a05e52778e91ee0539d7fe47122bd3f9948937b942ffe801615a8e4a42e95e2d",
+    "Eviltwin.overview.1662b795": "db98c958fbc276d39141bc162caf1d3509780434f81364a37ae436420c8d7f95",
+    "Eviltwin.overview.1ac01f4e": "13488a43c7688cbdd5999f97b6b5b8c23f285efe19cb525f766c99ced0684f79",
+    "Eviltwin.overview.341ed7bf": "7192c7ceee5fcd12640990169fcc81a79b4219df710a2f869f826492a9ee2d88",
+    "Eviltwin.overview.b27d74bb": "0609d178536ec6dd46164e242952941bd1b173a94d16d7301725c302e4ed2cad",
+    "Eviltwin.play.52de7aa0": "7b8b892d7244f65ae7b460ed59053ca636ec2a75b02c0513a9cbd5f95045d08b",
+    "Exorcist.ability.264b0ddb": "6289309cbd2384590991f38639de9542bc59f561ba3a04f862accdf316c908e4",
+    "Exorcist.bluff.ae349eb1": "d076b0bc65dc45e58ca7c5910cd5485db2ed2dbed8fb22f61224aac4d8a6160a",
+    "Exorcist.play.4642d2ac": "d2337416ea1b46f7a7c05f55d414fc7a13dbed037779702b417ef9fe2def3bde",
+    "Exorcist.rules.a31e2ada": "4d44f22df2342409112a995405f7a17342bec5e7f7089260384eef4f6146d9c7",
+    "Fanggu.ability.01364bc9": "61fd78183c00e39077ed38eed19e1029d2d74daf73460ce37f736d9fb886f4e9",
+    "Fanggu.ability.d0b38306": "dd63d65834161d88f2b6c5f8620aa0962209dcb616fbba7cde2e2fca3b37c8a7",
+    "Fanggu.counter.a7930238": "2bf07d415f893cfc70e01b4024447b7c1a68a11f3ae4f8ea2fd95e374c7b9739",
+    "Fanggu.play.0902d4c4": "ebc98f2312c5ade5f3bc39901baad84de5f0fbcf114824d201d14eb076830f9e",
+    "Fanggu.rules.d79cc635": "4b7b2be21179b94a8fa9d4baeb27fba43be3975f633d17bd46b6f84aa30a190e",
+    "Flowergirl.ability.d6136e87": "eeac91fca3ede5429500b1d55ec3735b0b8e31aa2f411b36bdbef028a5caa35c",
+    "Flowergirl.bluff.237cd274": "50d6d170b21d31a04df1cb66acc5dc1977402f5e60968d3ef6c361283ba8eccd",
+    "Flowergirl.overview.1d11519e": "8cb92c2bad0b60cbf0379c58791a0a471701f81cab2b3d6d76307934c4b79a1d",
+    "Flowergirl.overview.2cc8aef8": "7ae381a2515c41df14cafea85b345d4f70ea759f19971a5ba3c38e20b9a757b4",
+    "Flowergirl.overview.4ae09c11": "556fc5e5086ad1433f011d66cdbe6bdc42efa32453a76c6d8f77b1ac85028dd4",
+    "Flowergirl.overview.d9505402": "c00dbfb3ba100f25ba31a4e87a22e79be4ec8a44863d8c9d61b75e41b5207be2",
+    "Flowergirl.play.c555af9f": "f01cb02207abaf6060a8496cd94937a113d0f7958622d8e9829ad6a47873b171",
+    "Fool.ability.f4cb45f3": "96876c787179e5611704e050871e2a75e8ab77d56c448ebcddba9fef0b7de4c7",
+    "Fool.bluff.d502bf58": "ca790637ae5ca3a13e2581544b42ce931e6b701914665ddacba32b3b8ecb3fbf",
+    "Fool.overview.542dba69": "75736dbc505ef684472b81ca972ee093c7eb21536140a4ffdfb15ec99ad6efdc",
+    "Fool.overview.d35a56b1": "348dcd3d9f7fcd50ae7d49b7619db5c4cd03334fca5dea98ecde9fb7903bb00c",
+    "Fool.play.cf1ab285": "86ecc084b0c48964f075a780985792d01cf4d1cf6d60cbd53319a315b9555782",
+    "Fortuneteller.ability.acfafcdb": "bd87a3dba3cf0e16ddeba5b50df7b5f4ffa8cf21fd3c6cd3d56c7399c3bfe65a",
+    "Fortuneteller.ability.c2c699b0": "613862a01765ca760f07af90764e06f06b092faca94a771906717eb7966d7919",
+    "Fortuneteller.bluff.f08c97d3": "1d03ad63be74cb9ad990744bee02ef7fa5bbccb29e53b415a3630aa0cacd0e1c",
+    "Fortuneteller.overview.60ae1a3f": "456345af5dfc901e068257dd1910d0e9d6fba7ffd44aa3ef125b93679127fc15",
+    "Fortuneteller.play.2f5f19fa": "0535feb9ff5cc4e3e5590b5481bd1af596ade6f229e232864693290350e02836",
+    "Fortuneteller.rules.6f2932dc": "243cf871a36bc55a4b1cabafb421a988ecb00d2821d275858911e42edae8bbb2",
+    "Fortuneteller.rules.86f7525c": "33dbbfbd866ef30d065b5a8007c9982660ddc8638b2b0eacda8ec4dc2fc6dd7f",
+    "Fortuneteller.rules.8ea779a1": "2655ecf55aa083bde07e95402fca4603c88462a07f9ae9bcf80f9c7bc0d95641",
+    "Gambler.ability.f561762b": "053b91d7d1b6941c34cc738b0c920ddd849ddda37c6d8654cb4d0d72dc25961c",
+    "Gambler.bluff.c0edbf2d": "293faa86ca7114a5317dfc0ab90d3d2e2bf0dd013e1e1837cc22968e80f8e5d9",
+    "Gambler.overview.c7385c74": "908119e45f0006abe397b762981dfd09db2e0073eacf4b7be49c813dc631768d",
+    "Gambler.overview.c96b1fb9": "0c75b2fa6a10772528da1986eef7747f389cde86a8087bd08619b2d9354d4f78",
+    "Gambler.overview.f7843b92": "32fde7a7cf0c81b347c98f8ba7bdd3db90f440e9d7b56d665179265e2d070b27",
+    "Gambler.play.8c779727": "5fb7f82537929e3231dbdce0265f1d750ed69e0b08dc4bc1d2d8d01bcc3f6b26",
+    "Godfather.ability.cc279cd1": "952170c583e5ff234715764bc183c25ddc31c5b63714dc55079bc27868e672a6",
+    "Godfather.ability.e2bb0597": "d3efad4b5ea1881352435e2e0e92c9409bf438e95fbc5fe326373f78178201c6",
+    "Godfather.counter.a85f3098": "1d2c764909fd3a24ee7975a2e81ce00c555de34fd023ca72d9277d9dd52bb810",
+    "Godfather.play.c39d5013": "779daa223301e7fc205b9ed320536a28d301d09c478e6bcf7e2eeb46975a2f3e",
+    "Goon.ability.94d9b2c2": "f5f0f45b0b05fe76a6d401397c7713fb85169c490989d4d22cfce99c76abbbe0",
+    "Goon.bluff.0d66be5a": "18a21ef0175b79b948e4f3436788d1c9e6f3d4e1162ab730848c47c8a9906f09",
+    "Goon.play.c3a2ba37": "61ee25302780688d7ecb363512a5396c01d60d68682b13d7d500c3f37f0b2b84",
+    "Goon.rules.9e2357a4": "07b46d9766271bc71092a3764aaf9360603da51b45f0a6d8a4e2976f7295834a",
+    "Gossip.ability.adb78c83": "122e59c864ba7f1647a70b4fcec6f052a64379b57b0378795a5692fce004141e",
+    "Gossip.bluff.975d17f7": "3246195b79545d58503e5fa4588729b0ea2c8e9bf2cc046236f854c3ee2cf801",
+    "Gossip.play.38ac48c4": "43d18d242d6d88f076730cfce25212e68cdc3377755f1d8393a87c4ba4eac401",
+    "Grandmother.ability.4bf5e184": "be0cf88a1dd4be5a2b478801bb1c57ceef4a0009bf359422720814c296abed9c",
+    "Grandmother.ability.4d9a8249": "ce0a59286e1d3d574d2a0c18f9ecc333ebe749223d3adb197b551333495eb0b3",
+    "Grandmother.bluff.9cf80ae6": "d2829a9b5986e41c329217af0298468537fbc5525b744fc1eda163c45a3219c8",
+    "Grandmother.play.5da3376d": "750a382db040cdf872ec382b955f6da2af815a74cca5125484099de8f728a339",
+    "Grandmother.rules.017b97bf": "16da17380d65bbd4beb2c7fed0b016de3defafe20e010e41d8d54a7f49daa11d",
+    "Imp.ability.a721f40b": "c6958923b384d63af556c609e89fc1e65d9db3b2ce384d0b5a030a6c7f990f0d",
+    "Imp.counter.8a2ce031": "765844e5f42fe5309f801f2cfa7cec2e28be70462802e775e22c9f504446cb57",
+    "Imp.overview.d185460c": "2407822e1d108e6b4842ff7b638a72f33c05f74d22424048112069f9688e49a6",
+    "Imp.play.6b9339d2": "b2e5c1c86cf771eebd6c4b52535291a347475bfb612a863215ceff6a73e5358f",
+    "Innkeeper.ability.71a61f7f": "5372e9270a2e0916e16e7580ffc3cf8dd094df695423c309d6bab68cc44a16ee",
+    "Innkeeper.bluff.f94d4062": "b455bb2ab5a90cff38ce89de86eda9e150d22c063c0da8c0fe200c29ee3be9a5",
+    "Innkeeper.overview.744dfe56": "b8e69026bbfb0a3f45e5dfa450a556e3a9ea0eb65b9e0c6742d1464b35870cd7",
+    "Innkeeper.overview.ef6f1956": "20ef45180704772292cd878df92d0c5d4e42252b69f573824f5b145727f29120",
+    "Innkeeper.play.08cd997e": "6af6b1ed0bcaf15dbe587bffe06b3ca45fe082f57880a48478015f2a7df16d47",
+    "Investigator.ability.adcd413f": "106b0070c58cca0535d0658e790cd1efcf1e953deb20873aebeef6c380e50d7c",
+    "Investigator.bluff.f8bc8997": "fca7668572401364d4613357b536698cfabed607f82dc71761a8577819a964ea",
+    "Investigator.overview.960b143b": "8f1f536f6c86989cd8070cb7b9808636ec6fb6872172b7826de7bf0c40a58274",
+    "Investigator.overview.cf764e0c": "349065be7171f9ee11362dfccc18e654fe83c17da661756bd1cdda5dd0f7a138",
+    "Investigator.play.5d055cba": "89c0d6238747f77418b739bda563ec5d8abbe5bb4b2d446f3ff222f557c5ada3",
+    "Investigator.play.78ad3e6e": "830eee7709ac863fcac6d9bacef08c0480805cced2a16e29d873470f96d322aa",
+    "Investigator.rules.2a0bb59f": "c04968596dfcd339b08c39645892f3593e8c7eecfe140d0e8b662a9ce44aaaa2",
+    "Investigator.rules.342ec4d9": "21bb9d6a2113f434aae72b4d9f317991c226b37d8d34b698c9da7e2c952f7a50",
+    "Investigator.rules.38727327": "f45e54997b2837c3f6fac826e072259b77c2790e7b28aeae0dee72ec5eef2542",
+    "Investigator.rules.ef9e2f8b": "7cd74205a3b8533debd8f09c3d0eac5b6d98cb49483477c79e6659e11c0f189f",
+    "Juggler.ability.ad8800b0": "2184cd4db38346ec23a999aa622a13bad1a2b7a9e383d50fafcd1fc58e6396e0",
+    "Juggler.bluff.825dea5c": "05bb2fbea81c1b6381bc1cd989bd69b62556c1b27d849067ac155f69f68534ab",
+    "Juggler.overview.1c3ff486": "1b223bebe567f85e1c792db81c7fdda9efd66efa9e19761a3307bc3f497eb8ed",
+    "Juggler.overview.26a798aa": "5167dea053c669148e5710e2a8749dc75635124257aa0b2c701b6e4e4ddf2a08",
+    "Juggler.overview.7e700876": "ad270c702f6cc1705584a3bdda46f32afbb9aa1b899ef9f7cacc976ab189d3bf",
+    "Juggler.play.5747cb4b": "9c2a5f06db5a4269a89ae11b9325f8d2e30559a7d10a0c4090edf9965f8f7c54",
+    "Juggler.rules.ea963808": "03698f3a91c8b0b68ca1a0e4d9cbe65d6c24d2028d1153b4725a136080e37ecf",
+    "Klutz.ability.8b9cef39": "82f1aa67a6f6192ad71575d3cf7201c7370b2dc6a9a42ee334f078975ec19732",
+    "Klutz.bluff.441c92d4": "baf1c6aa44e977fc14621dc28980cd9d246d8ad2c8b57fc87e6a09317967a751",
+    "Klutz.overview.3863415f": "33b0d0d13c50fab8dcefbe299a79726bf34fef89a0528abd8707fc9450ed858f",
+    "Klutz.overview.d5a93827": "d655aa839daab307a8425362cabf04317be8747d11d3fee8e358aba4fc9b27bc",
+    "Klutz.play.3c6047c2": "3e3b46e1719329036553b321acac09f2ec780f40eb2c640136f5f702c45543b7",
+    "Librarian.ability.d3121d8f": "eda96aa31d60c611a62d6c433d0ce45f7396d306e2a1ff9ae946720a3afdf93f",
+    "Librarian.bluff.5f69d3f5": "424b2f42858370e758764f596bdc9c77edf8959854bc974f66a00f50bcdf702d",
+    "Librarian.play.443fa90d": "f79d3983046874aec6988f3426959e6ec25fb566b34520c379b428a089ae45f9",
+    "Librarian.rules.7e0046d1": "6e6363d0357ee997412a8a4284a2a52cd297b232d78b4a357fa38b27bde0a308",
+    "Librarian.rules.b2390450": "fbc1013b4b380124782b4415ccdcb8f6792d230619619cc3226de843b35807c3",
+    "Librarian.rules.f49f0653": "81f50dba31e87920f4691512b93ac9b1829980f70db4a4640b7d67b0c71ea2fd",
+    "Librarian.rules.fb0927df": "f1b441a86bfcb7c861969d7bd255611ac9fad9b98b8ccfbf46db915262eb0e53",
+    "Lunatic.ability.0c4f1a89": "18ba36a1054d4ae95c2d3c74c77a4a9bd4497e8c13375cef303dc07a6ead12fb",
+    "Lunatic.ability.209785b3": "22d25ecbb09a33cedd5e1bd6da66e4d4968df7343e0f01d89b939152f5f5cf1b",
+    "Lunatic.bluff.ff9b34a2": "dda4ba6eb00537d0d5b3832c19976bd75c67b24dad85d9af73bc28347ad3132d",
+    "Lunatic.overview.6cdbe9c8": "deb6185c3a9db8e7764462298804e554fbea88bf6ab35326f66317d429f4d415",
+    "Lunatic.overview.7a2636b8": "c4c77fe5b7e8f2d00162ae81e5c1949b685d82d5a1562031fa3039160fc57a39",
+    "Lunatic.overview.caf4d9e9": "8d0ef03078ccf9302ffae9f12b45536d9f0f2aef02d144149821de67b626d075",
+    "Lunatic.play.38fbe7db": "95201e4b2768fbe2b2f0f9f4ad2012691c4e0f01332427ae202dcd3829db4f00",
+    "Mastermind.ability.8ce37c56": "fb17361563884569013fbb217aa5f5d875f6c2d7ec93c045cd9c36a501ea9948",
+    "Mastermind.counter.3688e11e": "4ad013d4c33dc741affc9de1bd2d708d8cf0a7cff833729b4234083a34beccdf",
+    "Mastermind.overview.cec8c443": "9a5f74ae4a4faddd67059143e0c63b70f61b04ee118580f54a1a563ee4afa843",
+    "Mastermind.play.c7bd7c93": "1f9659092dacc04f6dfc064b902146a739c9c8d25420de2f280b0e1bbcadae1b",
+    "Mathematician.ability.ce28e160": "20b591510536410ccc98e7075eb6babc4b0e6997d496976de994db1760b49958",
+    "Mathematician.bluff.d2dcb33c": "dd43c46d8cbbc8b79f22d8c76ce6aa08f87e3d28f50f18b8db35e0bd332bd2f8",
+    "Mathematician.overview.4b8dd42f": "d7dd8601cd06ab70cbe4d2a350828c12dc9c26831d122c4252e2885287db6234",
+    "Mathematician.overview.c21258b4": "352c63e33a7fd3a47cc4c5d767d7462a7c41e75047d13c8d6f64b26c8011c66b",
+    "Mathematician.overview.c4eb815b": "ebcbbd013d4da182eecb0287495fb8802f3aec8c20b4145c3d6ec0eac12dc1e6",
+    "Mathematician.overview.dab12f43": "ec4c4e3247e0bb8dc8cb371dc638663f6fda76c1acf97ae1f740d94100bef1f9",
+    "Mathematician.play.48727bd9": "b1634d7f2a1cc52f5ef312187bbbc39a9470435b1610f7e4517560838acc3032",
+    "Mathematician.rules.51a940f4": "4f7fd3fcd5e8517f10ead5d12ac6f636871c801393a54ba1508649267adcb545",
+    "Mathematician.rules.fd72a9a0": "60c9f7f3613679617a396c7304f1823d589a05585623534b08820435216dd8e2",
+    "Mathematician.rules.ffd9dcb0": "b35d6800687c07df35f94e0162bb856837a6d30d8c4597d13d9b3277b6b84f22",
+    "Mayor.ability.4a8427e1": "2750f1d870444520a810819453989815cb0cdd38cccc990c7d9eece3b84546bf",
+    "Mayor.ability.cc244e09": "562ff0d9eb0af2ee664005d0818124961ccbbfbe9095c024bb58a1146040ac10",
+    "Mayor.bluff.a1f5134a": "5621793adfed1baafb07b076825bb01c6347f180b41f74b12a70074346d436cb",
+    "Mayor.play.dccbd018": "d66d5f2d858e86f7b5dba44edc30e1c2c7dd8703b1edb9e38d8ff8142f52ec57",
+    "Mayor.rules.25cbd12f": "4169a745dd62e559fa7d24290300b838565db9e1fa7655b440978b2d6cdad65e",
+    "Mayor.rules.30e6fd16": "6798e653241fc5f8d1527c650147c7e8943825b987c62e2ab1dfa57e366ac2c5",
+    "Minstrel.ability.15f021fc": "e315cdd3906d4f309bbf59d5ca1a328fbe87e4fe6302b97a55f7e3a8decced14",
+    "Minstrel.bluff.2179c126": "1e9722fdf430d7a132b3eed14051ee6f69f01a4358737eb8b02baef5b72e1fd3",
+    "Minstrel.play.52bb3bf2": "da7721922dfde0a946cb65d0d96dba4ecce6c75c11e3dcab17f0bd6b6c26ea3c",
+    "Monk.ability.75a603e3": "6b9950cc1cc9c73415a378f61016cc3bd027f571423d51a98c3126baa0fd8fd5",
+    "Monk.bluff.4beab432": "af5c90bbfca6397c0008eff00aa5d023aad31d028282e7f4a7823b416d2ebedb",
+    "Monk.play.f0a76363": "0ad22995659fb75632957b8990852524dff9ca7c4643d08a7d5a5c5a8296e085",
+    "Monk.rules.01d33a43": "3879ea2eda20f247bb4ad39f1e1137f607230ec9a5befc90a649ab7b585ca4ec",
+    "Monk.rules.bc3faba0": "a643bb33d9803dee4a0236f3c31b6d1cd244a108660250c8d5fc07735ac0bcae",
+    "Moonchild.ability.60fb4655": "1d09f5cbf71cca8ae9b1309b6580ed6e7cc161c2c3bb75da3a13ad539d495fa6",
+    "Moonchild.bluff.4948ad29": "a519defaf278c4b1e1baa1cee78242a2c2c018cbda9467aa7f8cb5bfb9a6bc36",
+    "Moonchild.overview.33d121ba": "ab22617519d30a83587b7aae7096bf910965c4293f62a46aeb94269cb2637bf2",
+    "Moonchild.overview.7bb98c69": "19b9f02322971ccc6cad97665651c28cf1d900e8d4aa8b67273143b345dc53c4",
+    "Moonchild.overview.c38af812": "f982152ada9edef8dec32c7268d614d0a2d68e2f9b7fc75eca91600f96efc7eb",
+    "Moonchild.play.dace41e6": "6b4309ea710b967f38a235521c84a9b3ce190fa1e5749024de641cfd35cc8379",
+    "Mutant.ability.4ee3b73c": "1bf81bdf2318935b9432a796572aa62e79b532a6ba5b229a90764e14fcf8e036",
+    "Mutant.bluff.c56bafc9": "25a280fa9970bed87220fb846e780374462a00ee8217b7fb231cdf55c5e61f5c",
+    "Mutant.play.634b56b5": "07c039ca26d117e843eff28671df002e7898f41880fadd2be95ed8277619fb46",
+    "Nodashii.ability.01364bc9": "61fd78183c00e39077ed38eed19e1029d2d74daf73460ce37f736d9fb886f4e9",
+    "Nodashii.ability.4a21b945": "0e2c76dbca252c0bcaea5a26d8363209ef49db538dae38697de238637e901ec8",
+    "Nodashii.counter.d3acbc94": "3db98b9d621eb7b854193854239f478ab2058e012ac681d3055363ede54a574f",
+    "Nodashii.overview.59d48967": "ad08ff8ad1040bdc4b47587c4650f14512da76d9de2275342e11e599c15e146f",
+    "Nodashii.overview.d39f25fb": "bb8194a021ccb0d4150f262f514e6391df82d30e015902d0bdffe8898d18715f",
+    "Nodashii.play.75ef9aae": "a746a88127c2ddc75f5ca7bf66bce3ef1d8534f15ca52944c57dc36bd9b77633",
+    "Oracle.ability.40a72225": "194d60c95031a4b25c74e5027c24145aa5363b113b6db704050fbcd8734f7475",
+    "Oracle.bluff.350603e9": "705b6f9ec3e47449412023c7ee24bdca7019976910b0d5ee2a3eac45ffef9431",
+    "Oracle.play.953f8e06": "58042e7107d406cc5e539f0126a4a337494d220afa39c910c6a86739df6f4a4d",
+    "Pacifist.ability.bd515336": "3fa7f603ca901a9eaed5b14651177d9973467aa0db94302ff9cca166daf8e354",
+    "Pacifist.bluff.a1c36c22": "04d68b547a9ab35b6f7b0871a05d1c0d4d0585faa7e45c63b1fbc3d8407de1a2",
+    "Pacifist.play.3ca96010": "fdea1a20ef371b4206e9428c95005e6f1f367fbd7a2c6416ad4a083667fbf796",
+    "Philosopher.ability.6bc83fc8": "16e0fa8b700e6d0416dfcc2ae3d11e44fe0d2c01c429f5eb995338ff83e83545",
+    "Philosopher.ability.f99f2b23": "7f47de54a7b84f38552a4be0f854fd53c7ac11c53c419c71265e8b6475e380ef",
+    "Philosopher.bluff.ab02db63": "5422e2013ebb0f82a07416a1c6bbf9ffeb7b045769d1b1eb5f53d75a0da55dd6",
+    "Philosopher.overview.0b358519": "7f20a6d49c151fb6cadc53308893d6f1f4c4460e2de51ef02f75eecc9eefe7d0",
+    "Philosopher.overview.f173f5ac": "1b999e4dd4127313127b357dbfaa1f7e4ef1e09adfb23727887a000f8d094ec0",
+    "Philosopher.play.c3c3ed0d": "5937a2eee3f7b6d282dd8a88c7c7f3c823e5df4d21f19cc5af051f3591771542",
+    "Philosopher.rules.5da8ef94": "009910fb23222eb95c615a06a8ea1df081232b82883254435a4a3b86ae9ba2bd",
+    "Pithag.ability.f8ef26d8": "73209f2386543c8435725bd595cc4c2cf45b3d1745c9d04177395fb03a98a432",
+    "Pithag.counter.e883edca": "1b085de16165054836fef71a21f0205fea560fe59566786cb60103438e3b88d5",
+    "Pithag.play.87967272": "e340aa45ab6bc794bac422cec4cda861c0a9b7fcced621ad59eaf803b97d2c40",
+    "Pithag.rules.3005a3a6": "d5759eee2eb02e066a68471b486bfb64c87860f2cadc2120350a1a3264a722da",
+    "Pithag.rules.e832eb62": "bebdf7a3ab7d3ed0068df42503bb2d3b53a769fc24717c63a8327a721cef226c",
+    "Pithag.rules.f3f823bb": "02d9624c6b67c9589e33e1e91d3681fea288de12ea1abb6a50a690e716b2524d",
+    "Po.ability.b21dd856": "9101c23948d2e7cf93a12830622ac9a1269a2aa6649e1f002e58145ab9bab67a",
+    "Po.ability.c2df1380": "bb21d89d5e93af1bc2d7275d463a948fc2cfff28b64bec70115be66f62ceb232",
+    "Po.counter.e65c5759": "6416aaf60072de0d7c7faa83fb78e08914657617e48caf9010bd86bc1fbfd9be",
+    "Po.overview.1070c7ac": "f7f8af9c576767470713ef94ca07444b7378d53713afc6269910cb93c4eb414d",
+    "Po.overview.157ad789": "0330be249c7a352933b14c229c979a5c3003896eb22d45d4e1bad7e18d5f79a5",
+    "Po.overview.45519d46": "5abd161fb82adb163fb6049535f673f1ac1472e7bb2a0101ae35fd3ef0d4e4fd",
+    "Po.overview.9f5b9065": "18bd5a870c33841b676d7d515cf0bfc6c82e9fc25e3ff0b43804b76a39b1d902",
+    "Po.overview.d4c6e3ce": "9e834ea2bee9c1e9f5ddff1c048c172c5efde4f9a6da74ba626a78e136d15953",
+    "Po.play.56380018": "5f30e0532e625dc9c431c31fa4b2dc0aa63c1c9dcb4c8d378d9af30c10b55b9d",
+    "Poisoner.ability.9c2d42de": "8ddb1849f63a7bccd50bdab9b241573b1bcefad513202d511cfbee08f1a594c7",
+    "Poisoner.counter.ff753379": "64b839bdea2f8a7a263008fde38325b0ba6156c8845e7222e71d5110e9cbddb5",
+    "Poisoner.play.0bb42c45": "be0d70c72d64c8f82d62121401f3b98d0605e14a14e9c068ae1e99e5cac6f696",
+    "Poisoner.rules.811f23f1": "787a05273b76c73e6cefb2a8a8922eb65759eeae1e16d4258e7f49ab1afcdf13",
+    "Professor.ability.c077287c": "2ffd1edb7d8df04de04493d89dab1bfe0b2510cd4b55346cc354294b024838be",
+    "Professor.bluff.c6eadde4": "d7e9f0c90d85c4497d262a14e172d80d1ab66e3277be75b648296e91875b2e7e",
+    "Professor.play.568a6eed": "8f2786b4ea44b212befa7b645472598dc252f2fc33c2374cf3d264b9be764158",
+    "Professor.rules.cac85017": "911deba5d35bf725dfef1d8991867e76fce2669addad349fa5076b19ef9fd912",
+    "Pukka.ability.62e14762": "05c3cff6d4e770bf7d0fc1e286b246093efcad62ae24e3af3f830440e1ba574d",
+    "Pukka.ability.c82c1e08": "129d96ebad9f9d72b886c3cefa3bf735176978fc80261f14a0550ea49f7cd85a",
+    "Pukka.counter.e81351cc": "ee46137151f929c1ef02fb9468c6d03e4e24d7c2cddf9846309d1bfb93fa54b3",
+    "Pukka.play.52d2e00c": "10780718da0b459d72cd1ba58e150808280e98f9aa5363efbe729159741af815",
+    "Ravenkeeper.ability.7a15a119": "b39fc8bd44740b7f387e854a29e669777682aa25b8430aab4ab5686933df88e5",
+    "Ravenkeeper.bluff.89594d1c": "9a692adecf2f863cbbd4fb346d99440b422cc95dc29e18892403d1239adef320",
+    "Ravenkeeper.play.c2878835": "cab941e3f26ab762713094ede008cac0e4603cc24b821c67886e4d99f6365051",
+    "Ravenkeeper.rules.598fa70f": "25f7b95f287bd45492318707355579878ce5187e0305939e56e33c33f3aef03e",
+    "Ravenkeeper.rules.7b1f6ee4": "7692c949550fc97157cca033cb997da9f84ec24ec34ac66bf13ccbe7c225822c",
+    "Ravenkeeper.rules.fa2fb914": "efad329c135a4d6fb45c3adf5b637f010a3685187bf550e2a987ec24712e40ba",
+    "Recluse.ability.eed22d29": "18b26d774b0e70811409165ea8cb0e79d0f08efb3d07ad2d91e4812451861f8f",
+    "Recluse.bluff.3f7463e2": "af7dd8be62798e80c9e55a8d8e4112400b35983df241f7795e972e7b5ea747a1",
+    "Recluse.play.6877bc48": "97847537564d94fc6504494bf061b2e207c4188d7c3a67d817027a864fd5aafc",
+    "Recluse.rules.5ccaf0e8": "706e0d4acf4891fe73b6c786a7fdcf28145bbc4a3693c35b66e3ea3cbb266baf",
+    "Sage.ability.721d184b": "4603d7c8bdebd322ce2e5ecc4d4ddb00f266b0b0c0c5eda5ec622e56430a65f6",
+    "Sage.bluff.7d157666": "0e0e1e002ea601daab8a2bade070a5716f5d07a69c5dbb22bfe6f047daef7e33",
+    "Sage.play.e386499f": "49493e9ff9d9b4801e920b927cde5005671bec248ad6d71197fd6f938d1f1fe3",
+    "Sage.rules.86019273": "a45a5727da40677a3342ea510cd0f98431c8ad1d3713e02f037f476707042927",
+    "Sailor.ability.3b7b9992": "879b581ccd18357307ba38a7b4f486698788cab9070d327868371d1b1fdf577c",
+    "Sailor.ability.daeb1548": "afa87f935b7d6d329bd27a6f40d57d015dfc0f5ee4fce0717ed66205efb6f658",
+    "Sailor.bluff.72495a56": "c2f4c1106d92a5f983e4f5c292b54bae751c455820545f07c89b3d62f08474a8",
+    "Sailor.overview.76f53c46": "3f9dcbed0ffe178762288b82363c79adfbf63d85eeda33dd4bda3f92fc4f166c",
+    "Sailor.overview.e531ca30": "29bd473fcc386a17381ebd86a1ba9415f320b9ecfd4edcbf3ee3c2641fe58f38",
+    "Sailor.play.2c42fc83": "ff721dcb80d2148349d0d3b77d64e38746c964e19db8a3800d5ac39cd6b98ac4",
+    "Saint.ability.ad59acab": "aadcd10229fe0183c37d4143671be43dbc47a3f910fd9b6fe1c643eff0051a88",
+    "Saint.bluff.5240d1d1": "f52e6019f8b87b103547811c8fe3490d7cbd3ff2832eaf905b71bcf51f3638a5",
+    "Saint.overview.4449cd72": "7a36b9a50f7a4ad3dbb59a1857dd6a6c036a41c7c60a600fb40710d29bbe1082",
+    "Saint.overview.4f59df97": "85fab992b5a3c0be4226ff2141d942e2981a5144824ae9b25cce35d146a73d99",
+    "Saint.play.126aa1c2": "d52f4d7b91103d579a551d77c460bcefa0ccd0b3f3d02f4bf508009271febd3d",
+    "Saint.rules.c3d835bc": "ea8a920e1a6563fcd3e02f2f22b28718c9af777b83c1bc15759d0e81c54dc2f3",
+    "Savant.ability.d97eacab": "8306a7577fbb5f06b65a1d108ee8f13c729fc77d4104825c16543ce3cda00f7c",
+    "Savant.bluff.d58a2f6f": "4372c000e7568d3e57349965d72282d20a67736749dfa3833c448770865281ca",
+    "Savant.overview.3d34f8ee": "143338169f2e466f0f3e3483384603b563d3474b5ee5d8504114a529a7ef6b2e",
+    "Savant.overview.e00fbace": "62e560bc0aa995542048a293d7a771b9990b6dee484f343e2068273f9bd86cbb",
+    "Savant.play.399c05dc": "40aefaeaab5ca005dcb44f0af992beef36f168441dc9e7a60f299790d69aa7b3",
+    "Scarletwoman.ability.7ac050e2": "2079de18c8b2878df5cdc4376b3f3ab1c354d7741287d3fbf6efd0a054dc44d1",
+    "Scarletwoman.counter.3e39cd9e": "a78d26a7ab93ab7f3e4e3c8dacf20ebdb7692b440f0991bb9ea427600cd6da50",
+    "Scarletwoman.play.544ecf42": "4969df7774d611392ab18ad77fbc2bcf6ad9b10855ac19151c0bddcfbfc038d9",
+    "Scarletwoman.rules.709a6b16": "9ea1df7a2aeacac5010075d8eb905c5b832ff14a438ecdeb7918eb42b29590ec",
+    "Seamstress.ability.0fc5ffc2": "990e34f9469d2a5f4c760aad2c5ccf8b4e75272fd232c53c32ba647ca9cc0fa5",
+    "Seamstress.bluff.b2f08a62": "814585ed04949065965c79d246587b588ad2172bc30492032d3e49c22023d618",
+    "Seamstress.play.77c26c0f": "b8c47a58c2e3fbc3247d36682b47e9c345d97991870e056ff176de06bc435583",
+    "Shabaloth.ability.2bacc663": "6d18a740f59cd97c519a97edd86b0ee70193db00f409b083ab360b935e04256f",
+    "Shabaloth.ability.6488e7df": "32055d71c9d9c2eb2146f44f898779ad2faa33006f8586bfc6d9b35a827e2154",
+    "Shabaloth.counter.d63a4b0b": "aadd99e9921a5301d346d0510abe9d8f487a2f50fb0a8272191b97b279f73b96",
+    "Shabaloth.play.675b934b": "1e3c361edd9bcb17dce946a34812899cb0a16d21821747359a59cb3aef1f95b6",
+    "Slayer.ability.5e6c8bb3": "b300f2b913d89a545deab573019ff1674ef39b6e8ccc002c939badb2da75f22d",
+    "Slayer.bluff.e2fff025": "be7ebc7be17b0db0ac727423e7e4ae85dccb5b0b2b2ba072875c340824f4d08e",
+    "Slayer.overview.9537c8b5": "a12e8c320bb998163d1597db0c4426f9ed5523e0f02de2e0167d08155776522e",
+    "Slayer.overview.c2dfe88a": "ae4fe99491cd061631768d00ab3f805debdfd8dc767df981902e09011e652595",
+    "Slayer.overview.f2aba018": "b06c27117972d96e1ed8e445b4c4431bbc71d6726413f569a14f768cfa7f9ccd",
+    "Slayer.play.5342a15e": "86dc476ed7005d14d419dde6ca4c5187d9de1dd7aee0749d9e28ea157dc077ae",
+    "Slayer.rules.10be7eab": "3f4197227ff05a5789c3e73d2a9e188cdb25b10dec61e220fa05a873019911cd",
+    "SnakeCharmer.ability.1241fe4d": "a65b1692a302f3c4bf1fdb051f1d54bf29518646f7d9efea5dda358963470fa6",
+    "SnakeCharmer.bluff.26d56eb5": "60ef086ef5079838dc4dbc124c832c8f422fa51ff346f2df0d34e9398d4fe5c7",
+    "SnakeCharmer.play.a0ad52a0": "82ece76e50e8d5fc90f48ee099cb2d8a6c7d129090b2d6fe2c612ded5dc1eaed",
+    "Soldier.ability.13a1fbd5": "88ebb5fe0ce2c82481007398847dea854a90618f9e578bceae00cec454cd9685",
+    "Soldier.bluff.150a0acd": "22c85da01dc5c85293e420e63cfe452a0dac8dae089499ad7937d9800d105570",
+    "Soldier.play.a710522f": "6a9a7f8a6322c73d2f2839f7891d0fded687043cd4a1b7f95c72e987c2fee664",
+    "Soldier.rules.5d2c7960": "edc05860c504d8aea0611a44509d4ad8714bbfeb82ff0e8eb98fa5010382ecd5",
+    "Soldier.rules.cbdc9143": "9a7a03b09900c7a13ebb2026f73180a928d7187c80030226a3e1a478a6700c08",
+    "Spy.ability.277cfb57": "4590bbcc3219f8402b667a1b991d122fb2731f29919a30232233ba42c071fc57",
+    "Spy.ability.b8de950d": "598efade77d795042d3ca5db46acf3e1eee32800dbf90ff9026c070b5fb456f4",
+    "Spy.counter.253c6359": "9f627f575622a61d9a1b4c19b56eb5a87755620fcc8f29a42a01e1d19851701b",
+    "Spy.play.f42ca611": "44ceb5e009dced5e435b9e57a664c125ef5d847199b5c6ffd3f681302b79d745",
+    "Spy.rules.cd73910c": "e5e2a5ef473e51e269aa28bbdfebd992ba38096e58a900fbb6b6117e85948777",
+    "Spy.rules.f082bf42": "43e544c75a27d07c84c047526fc876dc6eff73ba38d5e6f2483bcb836d5e8c85",
+    "Sweetheart.ability.087351a3": "cd567e96204cff948f0348d36c62e3c26b7a5df868b308e6155922fccf369e23",
+    "Sweetheart.bluff.20c721b9": "72424e65edf412c01fe5c8a8b4ce929ac574a8a52ed22da6465fff598dbd3348",
+    "Sweetheart.overview.7637cb0b": "77c52660093283de219a14282c1455784a28bf84a0f21705312a4a2f18375912",
+    "Sweetheart.overview.df227013": "d532e678787f9ac816b0549d34b5cfe3a6af1c36ddea0db7294ac32e4f26912d",
+    "Sweetheart.play.7a6570cd": "07c7216b14806e075c9371dc105378bb723d714d52099214f71dc4c52a7a5eb4",
+    "Tealady.ability.9cb4e425": "958c310d6290f2c404d9890d672998ce8ef774fbb4e98c2d8efd54b6c3a14f24",
+    "Tealady.bluff.4186c2c9": "8414df79ffb736f8f591eb1dc0e70b1acac3bb0b95fe8b2b5efb89930506f5f1",
+    "Tealady.play.ecd921a6": "1e38888dbaeaaf201f58e6187a55f685ff6c3d98b469f23514fa253fe9b78941",
+    "Tinker.ability.625b5258": "cdb9720e79bf86909e9b7ec942336dbb9ef7ec7f6b8b70d5036adc09d218efd4",
+    "Tinker.bluff.8ee1f83f": "f1bb56737ee1b14100dd7b1ac0b4247adbbbc720291a791e5dfc7064c87a663b",
+    "Tinker.play.f8b35c49": "08426baf0ee19df2becebf852488a300c1dd015bb0bfa7f9f331b19dfae50a6e",
+    "Towncrier.ability.0b9f24ae": "65dc1d966cb7316e9ad93ae636f38a1f2cca60c84500f5c42886ccaf09e5c983",
+    "Towncrier.bluff.0a91c5df": "9360fa1d65065985ab6b3fd7c5d09575b9d3be5b79bf55cb56621a858cf5aa0e",
+    "Towncrier.play.799969db": "b691fb7e0d986e52cebf74917e89976085a166f94ba2cfdb587381c10dc39ad6",
+    "Undertaker.ability.6c124f7e": "16694d312db80dedd49fd53f92fb2ac0c71a67ef7cc5de2e2d00c2dff0e0735c",
+    "Undertaker.bluff.0384125c": "f3a5c3ed2a579b473ee92b316058ded589e5ff2ca3c2f351465b2314aa537bb5",
+    "Undertaker.play.a39c2e5f": "f73355344ba068d97b461ba5c1ef2a46ce23e499c0a60193b579edafd28b45c7",
+    "Undertaker.rules.9682ecce": "aafef07635302842b4d3e9cf38a423b485091357da6c8537cf99d32f4238292e",
+    "Undertaker.rules.e84b34d9": "db4551ca5576e151deb58301a9ec6a887750f923e9ad77b6ea9f6344b869973c",
+    "Undertaker.rules.f082ddb3": "7957b885b763478afe6af37f1b7e8c05556b0da482000c1027e44ff086e5c943",
+    "Vigormortis.ability.01364bc9": "61fd78183c00e39077ed38eed19e1029d2d74daf73460ce37f736d9fb886f4e9",
+    "Vigormortis.ability.a6aeefad": "4ea9e86c28c440c5fe050c9ef5c194ff157e4983990ef051ba697105d10bf8fd",
+    "Vigormortis.counter.d42bc652": "4987611e2499bbf3447c85a3056c5f4f15b7b2287f3a81d8732bccae620bb0ab",
+    "Vigormortis.overview.2c5f2107": "ec44fb5201b6e87d6d4514c2fdeb668e395b4b781c985756bb5b80606a3a9e4c",
+    "Vigormortis.overview.b36c2766": "efb822dd97fb9b23dad06cf09f65b55d43ff6d62d862b0dbc6d69b945e188a45",
+    "Vigormortis.overview.bd61b1a1": "366e7c762321599802b0b05ee9cb8ab8584928c7dab3756fb50320930fa47b79",
+    "Vigormortis.play.89745ef5": "7c9aa41a3d6b140eb80483bac5239ccfe11e6d3943f723123fdf0dce90a98620",
+    "Vigormortis.rules.b087ed4e": "ac3fae75e2a0bf92631530a9ce077cb066fbab711af12bfdf8e1ef167521dd99",
+    "Virgin.ability.1272c002": "97724141878c1d2986c76e17b507b252bf3c71cde79e45d5151d95a8fdd753d5",
+    "Virgin.bluff.a4e69ca3": "d45f64f1eac90363c13882c8bbd4b6b7db6ed65f85c2e5f4aefbb36573d6ba0e",
+    "Virgin.overview.f1f1daef": "f0ae793db3be7a349262e18717de332fb1371fee04516f3b428085ea2a1d6c56",
+    "Virgin.overview.ff96686b": "7cd5a294ff8c85a6f9c7369082de141b63bd6d0e051bac15bb92cea182bf6a2c",
+    "Virgin.play.7e5bdbab": "88504f5553dc718496e2add07748ead8a7921ce96983d9d7fb5bc09734b4a816",
+    "Virgin.rules.b4f35dd0": "00bc9c4c4a5592a2618076fc921f6ff61ff84076ecb271bf8574005d9a48b1df",
+    "Vortox.ability.01364bc9": "61fd78183c00e39077ed38eed19e1029d2d74daf73460ce37f736d9fb886f4e9",
+    "Vortox.ability.0cf78def": "4983dcf0a2e379040099c996c7f000e5cec26091a643a23c1a7aea5f1b82e134",
+    "Vortox.ability.b73601df": "49edf85914b41396427864c97e412634bf5a80305a96b94c9d321cb17d5d80f8",
+    "Vortox.counter.0cbb15ed": "3e10adf61f321e76148b70010d16a93fd0df3ec67c7737203295a0a3d9d425c5",
+    "Vortox.counter.eef5f85d": "8287b29f9014e5acbb615b89cc11b55dc59d7712b05dfca1fdd8f0c92a79e87e",
+    "Vortox.overview.75fff92f": "a29a48dc300b82fd7ec09c4d13015b1df9128085c4ffa4207e5cdb2f3855c9ea",
+    "Vortox.overview.a6a9178f": "a8a483f46f2c7f474c965ed7049f387621f206ea1c0b5e44b6834abe2e3bd727",
+    "Vortox.overview.ebe9f481": "f9139ee83c2ae8aa4e4b5f2729d52f6c1017c284fa5c03daac6b20322e3051f0",
+    "Vortox.play.3a1eff6d": "7e7585ca2d3b059030ccd8b2591454283bae157f1c8f62d100734461ed09367b",
+    "Vortox.play.908c4eef": "4b8b22ae1270e875bf8d0becca16dc936c191f49d688af4e088d3a85777b481a",
+    "Washerwoman.ability.ce408e77": "8ddb9eff75789b830bdc10f0e9250623125e2cbb7a02dee8808b99cdb5066606",
+    "Washerwoman.bluff.772b4f03": "17e4bc4ac436eb7e36c73b33e1544ffd0fe694f718c778a4b0fc43e140fb5214",
+    "Washerwoman.play.bc53cf15": "c6fdb694343c72591b044e67e2ba92c675316dc8f22c866147dce8c5aaa82295",
+    "Washerwoman.rules.4567f7dc": "baf55d745ac10a98af5418b147c82ca56ef089cf25052058a0a1cac6370453eb",
+    "Washerwoman.rules.5bb7e379": "ed0ca7013e8c71bcfc753cfacb4c6eaf407b46982c875d40253d9bcc0d13ebd0",
+    "Washerwoman.rules.c10f83a8": "41f3a926b4a76ee21f18993c086690548cd03856e7c0272ed7db3e586519a151",
+    "Witch.ability.8f4b0f80": "772b955e2cea92b5e0ac80c20500f6ea4cdc2e5913fbc828370a4a88583f3ce6",
+    "Witch.counter.f730eb8b": "7e7ca81004a7a89e45620912dba833e55f1d878b48545748cd5a46f9758a7048",
+    "Witch.overview.315cd272": "2390ccd9a06f3a016f5b4527be077923d30582bfb0dd830655252003ffcdd1c8",
+    "Witch.overview.35bba7a5": "c1118d09caf9ae0f7d5fca73d65b8f4482cc3558edf131c6a62dcbc5ed8340e0",
+    "Witch.play.0e7db3a0": "fa53d29317614dbdf44427f6a085a2f9a649807bfc2c82a7c58c3febdb0288cc",
+    "Zombuul.ability.9a846d59": "358e72eabc05ecdd1791d92ed9b20e06f4f18569209afb650e3c4d6ca59fa4bc",
+    "Zombuul.ability.f5dc1dcd": "3b70a14804a61f24e193f2c4a47e142be025e4d57b3ed5311730b6e495198bc7",
+    "Zombuul.counter.5bedd8ce": "cbb6042a47e6154470768eb71d9553664a3cd2ff5adcc02f3c855f3c9bdcf48d",
+    "Zombuul.play.492b9eba": "3ab17cd1a714a490870411b6e715d5c3ab9fd9b4812da97e6fae8c94f028f75a"
+  }
+}

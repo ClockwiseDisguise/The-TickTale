@@ -151,11 +151,12 @@ it('clips a recent chat body to the remaining JSON budget without dropping its s
 const custom = { id: 'custom', name: '自创身份', ability: '镇民。暂无公开能力说明。' };
 const catalogue = [...context().scriptRoles!, custom, { id: 'chef', name: '厨师', ability: '镇民。首夜得到数字。' },
   { id: 'saint', name: '圣徒', ability: '外来者。圣徒能力。' }];
-it.each(['我是圣徒啊。', '我其实是圣徒。', '我跳个圣徒。', '我是自创身份。', '我是“圣徒”。', '我跳「圣徒」。', '听明白了吗？我其实是圣徒。'])('repairs an explicit new unsupported claim %s', async body => {
-  const discussion = '3号说：“我其实是圣徒。”有人听到了吗？';
+it.each(['我是间谍啊。', '我其实是间谍。', '我跳个间谍。', '我是自创身份。', '我是“间谍”。', '我跳「间谍」。', '听明白了吗？我其实是间谍。'])('repairs an explicit new unsupported claim %s', async body => {
+  const scriptRoles = [...catalogue, { id: 'spy', name: '间谍', ability: '爪牙。查看魔典。' }];
+  const discussion = '3号说：“我其实是间谍。”有人听到了吗？';
   const fake = model({ kind: 'public', body }, { kind: 'public', body: discussion });
   const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch });
-  expect((await player.speak({ ...context(), scriptRoles: catalogue }, speech)).intent).toEqual({ kind: 'public', body: discussion });
+  expect((await player.speak({ ...context(), scriptRoles }, speech)).intent).toEqual({ kind: 'public', body: discussion });
 });
 
 it('uses the same affirmative forms for delivered own position and ignores a quoted claim actually made by a peer', () => {
@@ -178,7 +179,7 @@ it('chooses a documented cover and lets the perceived custom role describe its m
   const p = project({ ...context(), scriptRoles: catalogue }, 16000, speech);
   expect(p.scriptRoles[1]).toMatchObject({ name: '自创身份', ruleStatus: 'missing' });
   expect(p.scriptRoles[2]).toMatchObject({ ruleStatus: 'full', ability: '镇民。首夜得到数字。' });
-  expect(p.scriptRoles[3]).toMatchObject({ ruleStatus: 'omitted' });
+  expect(p.scriptRoles[3]).toMatchObject({ ruleStatus: 'full', ability: '外来者。圣徒能力。' });
   const body = '我是自创身份。没有公开能力说明。';
   const fake = model({ kind: 'public', body });
   expect((await createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch }).speak({

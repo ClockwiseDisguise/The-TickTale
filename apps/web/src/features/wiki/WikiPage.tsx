@@ -7,7 +7,7 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { MotionTabs } from '../../shared/motion';
 import { RoleWikiPage } from './RoleWikiPage';
 import { RuleWikiArticle } from './RuleWikiArticle';
-import { RULE_ARTICLES } from './ruleWikiContent';
+import { KNOWLEDGE_VERSION, readFull, type RuleArticle } from '@ticktale/characters/knowledge/full';
 import { wikiRoleHash, wikiRoleIdFromHash, wikiRoleSectionFromHash, wikiTabFromHash, wikiTabHash } from './wikiLinks';
 import type { WikiTab } from './wikiLinks';
 import './wiki.css';
@@ -15,7 +15,7 @@ import './wiki.css';
 const normalize = (value: string) => value.normalize('NFC').toLowerCase().replace(/[\s·・-]/g, '');
 const categories = Object.keys(CATEGORY_NAMES) as Category[];
 
-export function WikiPage({ onHome }: { onHome(): void }) {
+export function WikiPage({ onHome }: { onHome?(): void }) {
   const searchId = useId();
   const searchHintId = useId();
   const [query, setQuery] = useState('');
@@ -32,7 +32,19 @@ export function WikiPage({ onHome }: { onHome(): void }) {
     .map(id => ({ category: id, roles: filtered.filter(role => role.category === id) }))
     .filter(group => group.roles.length > 0);
   const selectedRole = roleById(selectedId ?? undefined);
-  const article = tab === 'roles' ? null : RULE_ARTICLES[tab];
+  const [loadedArticle, setLoadedArticle] = useState<RuleArticle | null>(null);
+  const [failedArticle, setFailedArticle] = useState<string | null>(null);
+  const article = loadedArticle?.id === tab ? loadedArticle : null;
+  useEffect(() => {
+    if (tab === 'roles') return;
+    let active = true;
+    setFailedArticle(null);
+    void readFull(KNOWLEDGE_VERSION, tab, 'article').then(result => {
+      if (active && result?.article) setLoadedArticle(result.article);
+      else if (active) setFailedArticle(tab);
+    }, () => { if (active) setFailedArticle(tab); });
+    return () => { active = false; };
+  }, [tab]);
   const clearFilters = () => { setQuery(''); setCategory('all'); };
 
   useEffect(() => {
@@ -75,7 +87,7 @@ export function WikiPage({ onHome }: { onHome(): void }) {
   if (selectedRole) return <RoleWikiPage key={selectedRole.id} role={selectedRole} section={roleSection} onBack={backToIndex} onHome={onHome} />;
 
   return <main className="account-main wiki-page">
-    <button type="button" className="back-link" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>
+    {onHome && <button type="button" className="back-link" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>}
     <div className="wiki-heading">
       <span className="eyebrow">CLOCKTOWER ARCHIVE</span>
       <h1>钟楼百科</h1>
@@ -93,7 +105,7 @@ export function WikiPage({ onHome }: { onHome(): void }) {
       </button>
     </MotionTabs>
     <div id="wiki-panel" role="tabpanel" aria-labelledby={`wiki-tab-${tab}`}>
-      {article ? <RuleWikiArticle article={article} /> : <>
+      {article ? <RuleWikiArticle article={article} /> : tab !== 'roles' ? <p className="muted" role="status">{failedArticle === tab ? '本地文章暂时无法读取。' : '正在读取本地文章…'}</p> : <>
         <div className="wiki-toolbar">
           <label className="wiki-search-label field__label" htmlFor={searchId}>搜索角色</label>
           <input id={searchId} className="wiki-search" type="search" aria-describedby={searchHintId} value={query} placeholder="例如：占卜师、Washerwoman、中毒" onChange={event => setQuery(event.target.value)} />

@@ -11,6 +11,9 @@ export type PromptScriptRole = StorytellerContextSnapshot['scriptRoles'][number]
  * 所有字段都会经过白名单投影，不能直接传入引擎对象。
  */
 export interface StorytellerPromptContext {
+  readonly ruleKnowledge?: { readonly version: string; readonly packets: readonly {
+    readonly id: string; readonly text: string; readonly sourceRevision: number;
+  }[] };
   readonly gameId?: string;
   readonly phase?: 'setup' | 'night' | 'day';
   readonly night?: number;
@@ -82,6 +85,10 @@ function projectHistoryEntry(entry: PromptHistoryEntry): Record<string, unknown>
 export function projectPromptContext(context?: StorytellerPromptContext): Record<string, unknown> | undefined {
   if (!context) return undefined;
   const data: Record<string, unknown> = {};
+  if (context.ruleKnowledge) data.ruleKnowledge = {
+    version: context.ruleKnowledge.version,
+    packets: context.ruleKnowledge.packets.map(({ id, text, sourceRevision }) => ({ id, text, sourceRevision })),
+  };
   for (const key of ['gameId', 'phase', 'night', 'day', 'pendingExecution'] as const) {
     if (context[key] !== undefined) data[key] = context[key];
   }

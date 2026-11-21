@@ -8,6 +8,19 @@ export function requireMember(room: Room, id: AccountId): RoomMember {
   return member;
 }
 
+export function requireHumanMember(room: Room, id: AccountId): RoomMember {
+  const member = requireMember(room, id);
+  if (member.ai) throw new RoomError('forbidden', 'operation requires a human member');
+  return member;
+}
+
+/** Reconnect may reuse a human membership, but never adopt a virtual player identity. */
+export function isReturningHuman(room: Room, id: AccountId): boolean {
+  const member = room.members.find(candidate => candidate.accountId === id);
+  if (member?.ai) throw new RoomError('forbidden', 'virtual players cannot join as accounts');
+  return member !== undefined;
+}
+
 export function requireHost(room: Room, actorId: AccountId): void {
   requireMember(room, actorId);
   if (room.hostId !== actorId) throw new RoomError('forbidden', 'only the host may perform this action');
@@ -29,7 +42,7 @@ export function requirePreparationController(room: Room, actorId: AccountId): vo
 
 /** 入座/移动共用规则：空座位才能去，说书人永远不占玩家位。 */
 export function takeSeat(room: Room, id: AccountId, seat: number): boolean {
-  const member = requireMember(room, id);
+  const member = requireHumanMember(room, id);
   if (room.storyteller.kind === 'pending') throw new RoomError('role-conflict', 'choose a storyteller before taking seats');
   if (!Number.isInteger(seat) || seat < 1 || seat > room.seatCount) throw new RoomError('invalid-seat', 'seat is outside this room');
   if (isHumanStoryteller(room, id)) throw new RoomError('role-conflict', 'storyteller cannot take a player seat');
@@ -39,8 +52,35 @@ export function takeSeat(room: Room, id: AccountId, seat: number): boolean {
   return true;
 }
 
+/** Apply the whole batch to one draft; capacity includes unseated human members. */
+export function vacantAiSeats(room: Room, requestedSeat?: number): number[] {
+  const occupied = new Set(room.members.map(member => member.seat));
+  if (requestedSeat !== undefined) {
+    if (!Number.isInteger(requestedSeat) || requestedSeat < 1 || requestedSeat > room.seatCount) {
+      throw new RoomError('invalid-seat', 'seat is outside this room');
+    }
+    if (occupied.has(requestedSeat)) throw new RoomError('seat-occupied', 'seat is already occupied');
+  }
+  const seats = requestedSeat === undefined
+    ? Array.from({ length: room.seatCount }, (_, index) => index + 1).filter(seat => !occupied.has(seat))
+    : [requestedSeat];
+  if (seats.length + room.members.length > room.memberLimit) throw new RoomError('room-full', 'not enough room for all AI players');
+  return seats;
+}
+
+export function addAiMembers(room: Room, seats: readonly number[], joinedAt: number, newId: () => AccountId): void {
+  const usedIds = new Set([...room.bannedAccountIds, ...room.members.map(member => member.accountId)]);
+  for (const seat of seats) {
+    const accountId = newId();
+    assertIdentifier(accountId);
+    if (usedIds.has(accountId)) throw new RoomError('invalid-configuration', 'generated player identifier already in use');
+    usedIds.add(accountId);
+    room.members.push({ accountId, displayName: `AI 玩家 ${seat}号`, joinedAt, seat, ai: true });
+  }
+}
+
 export function leaveSeat(room: Room, id: AccountId): boolean {
-  const member = requireMember(room, id);
+  const member = requireHumanMember(room, id);
   if (member.seat === null) return false;
   member.seat = null;
   return true;

@@ -143,9 +143,9 @@ it('keeps a rejected direct draft out of public chat and sends the normalized te
   expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('  你好  ');
 });
 
-it('signals nonempty public edits including composition but never private drafts', async () => {
+it('signals the channel for nonempty edits including composition without transmitting draft text', async () => {
   const { chat } = fixture(); const typing = vi.fn();
-  render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} onPublicTyping={typing} />);
+  render(<ChatPanel room={room} snapshot={snapshot} chat={{ ...chat, noteTyping: typing }} now={1000} />);
   let input = screen.getByRole('textbox');
   fireEvent.change(input, { target: { value: 'first' } });
   fireEvent.compositionStart(input);
@@ -153,12 +153,11 @@ it('signals nonempty public edits including composition but never private drafts
   fireEvent.compositionEnd(input);
   fireEvent.change(input, { target: { value: '' } });
   fireEvent.change(input, { target: { value: 'new' } });
-  expect(typing).toHaveBeenCalledTimes(3);
-  expect(typing.mock.calls.every(args => args.length === 0)).toBe(true);
+  expect(typing.mock.calls).toEqual([[undefined], [undefined], [undefined]]);
   fireEvent.click(screen.getByRole('button', { name: /玩家2/ }));
   input = screen.getByRole('textbox');
   fireEvent.change(input, { target: { value: 'private' } });
-  expect(typing).toHaveBeenCalledTimes(3);
+  expect(typing.mock.calls).toEqual([[undefined], [undefined], [undefined], ['p2']]);
   await act(async () => {});
 });
 

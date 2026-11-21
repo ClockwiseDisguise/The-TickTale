@@ -3,7 +3,7 @@ import { journalCategory, type JournalAudience, type JournalEntry, type JournalE
 import { createLlmPlayer, type LlmPlayer, type PlayerContext, type PlayerQuestion } from '@ticktale/llm';
 import type { ChatEvent } from '@ticktale/communication';
 import type { AccountProfileDto, SnapshotDto } from '@ticktale/protocol';
-import { createRoomAiPlayers } from '../src/application/services/room-ai-players.js';
+import { createRoomAiPlayers } from '../src/ai-player/runtime/room-ai-players.js';
 
 const bot: AccountProfileDto = { id: 'bot', username: 'bot', displayName: '青', email: 'bot@test.invalid', avatar: null,
   createdAt: 1, recordsVisibility: 'private', role: 'user' };
@@ -53,12 +53,15 @@ function votingRoom(player: LlmPlayer, extraEntries: JournalEntry[] = [], size =
       if (request.type === 'vote.set' && rejectVote) throw new Error('rejected');
       return { entries: request.type === 'session.journal' ? entries.slice(request.payload.afterOffset) : [], epoch: 'game-1', head: entries.length, hasMore: false };
     },
-      subscribe: () => () => {}, subscribeChatEvents: listener => { deliver = listener; return () => {}; }, subscribeAccountEvents: () => () => {},
-      subscribeFailures: () => () => {}, resolveSession: async () => undefined },
+      subscribeChatEvents: listener => { deliver = listener; return () => {}; } },
     player,
   });
   function publish(row: JournalEntry) { entries.push(row); snapshot.game!.journalHead = entries.length; }
-  return { controller, snapshot, deliver, publish };
+  function deliverWithOrder(event: ChatEvent, ordered = true, day = snapshot.game!.dayNumber) {
+    const publicJournalHead = entries.filter(entry => entry.audience.kind === 'public').length;
+    deliver(ordered ? { ...event, position: { publicJournalHead, day, phase: 'day' } } : event);
+  }
+  return { controller, snapshot, deliver: deliverWithOrder, publish };
 }
 
 async function votingContext(deliveries: ChatEvent[] = [], secondVote?: 'accepted' | 'rejected'): Promise<PlayerContext> {
@@ -69,7 +72,7 @@ async function votingContext(deliveries: ChatEvent[] = [], secondVote?: 'accepte
       intent: { kind: 'vote', raised: false, useDeadVote: false } }; },
   }, [], 5, secondVote === 'rejected');
   try {
-    deliveries.forEach(deliver);
+    deliveries.forEach(event => deliver(event));
     await controller.tick();
     if (secondVote) {
       await controller.tick();
@@ -97,14 +100,21 @@ function captureVotes() {
 const dayEntry = (seq: number, event: JournalEvent): JournalEntry =>
   ({ ...entry(seq, event, { kind: 'public' }), phase: 'day', day: 1 });
 
-it.each(['public', 'absent', 'third-party private', 'later public'])('attributes a formal relay using the seat’s %s original in the outgoing vote', async channel => {
+it.each(['public', 'absent', 'third-party private', 'later public', 'later public before polling', 'later public after dawn', 'missing delivery order'])('attributes a formal relay using the seat’s %s original in the outgoing vote', async channel => {
   const { votes, player } = captureVotes();
   const formal = (seq: number, text: string) => dayEntry(seq, { type: 'public.claim', seat: 1, claim: { type: 'statement', text } });
   const { controller, deliver, publish, snapshot } = votingRoom(player, [formal(5, '我是占卜师。')]);
   try {
     await controller.tick();
     if (channel === 'public' || channel === 'third-party private') deliver(chat(1, 'five', '4号是坏人。', channel === 'public' ? undefined : 'two'));
-    publish(formal(6, '转述5号：“4号是坏人。”'));
+    if (channel === 'missing delivery order') deliver(chat(1, 'five', '4号是坏人。'), false);
+    const day = channel === 'later public after dawn' ? 2 : 1;
+    publish({ ...formal(6, '转述5号：“4号是坏人。”'), day });
+    if (channel === 'later public before polling') deliver(chat(1, 'five', '4号是坏人。'));
+    if (channel === 'later public after dawn') {
+      deliver(chat(1, 'five', '4号是坏人。'), true, day);
+      snapshot.game!.dayNumber = day;
+    }
     await controller.tick();
     if (channel === 'later public') deliver(chat(1, 'five', '4号是坏人。'));
     snapshot.game!.voting = { ...snapshot.game!.voting!, id: 'next-vote' };
@@ -114,11 +124,12 @@ it.each(['public', 'absent', 'third-party private', 'later public'])('attributes
     const expected = { id: 'event-6', speakerId: 'bot', interpretation: 'unverified-player-claim', sourceIds: channel === 'public' ? [original] : [] };
     expect(input.viewpoint!.evidence.find(row => row.id === 'event-6')).toMatchObject(expected);
     expect(input.publicFacts!.find(row => row.id === 'event-6')).toMatchObject(expected);
-    expect(JSON.stringify(input)).not.toMatch(/statementBody|observedChatCount/);
+    if (channel === 'later public after dawn') expect(input.chat!.find(row => row.senderId === 'five')?.day).toBe(2);
+    expect(JSON.stringify(input)).not.toMatch(/statementBody|observedChatCount|publicJournalHead/);
     expect(input.viewpoint!.position).toContain('我是占卜师');
     expect(input.viewpoint!.position).not.toContain('转述');
     if (channel === 'public') expect(input.viewpoint!.evidence.find(row => row.id === original)).toMatchObject({ speakerId: 'five', sourceIds: [original] });
-    else if (channel !== 'later public') expect(input.chat).toHaveLength(0);
+    else if (channel === 'absent' || channel === 'third-party private') expect(input.chat).toHaveLength(0);
   } finally { controller.dispose(); }
 });
 
@@ -157,7 +168,7 @@ it('gives the perceived role and other script possibilities their public ability
   const context = await votingContext();
   expect(context.self).toEqual({ role: 'fortune-teller', alignment: 'good' });
   expect(context.scriptRoles?.map(row => row.id)).toEqual(['fortune-teller', 'scarlet-woman', 'imp']);
-  expect(context.scriptRoles).toContainEqual({ id: 'fortune-teller', name: '占卜师', ability: expect.stringMatching(/善良玩家.*视为恶魔/) });
+  expect(context.scriptRoles).toContainEqual({ id: 'fortune-teller', name: '占卜师', mechanics: 'two-player-demon', ability: expect.stringMatching(/善良玩家.*视为恶魔/) });
   expect(context.scriptRoles).toContainEqual({ id: 'scarlet-woman', name: '红唇女郎', ability: expect.stringContaining('五名') });
 });
 

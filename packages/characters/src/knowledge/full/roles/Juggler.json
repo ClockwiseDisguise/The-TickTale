@@ -1,0 +1,2011 @@
+{
+  "rules": [
+    {
+      "kind": "list",
+      "items": [
+        "不建议杂耍艺人在进行猜测时，多次进行所选玩家与角色的猜测组合完全相同的猜测。（如猜测小明是数学家三次。）但杂耍艺人仍然可以猜测同一名玩家为不同的角色多次，或猜测多名玩家为同一角色多次。",
+        "如果杂耍艺人的玩家是新人玩家，说书人可以对他进行宽容处理：在他忘记使用自己的能力的当晚唤醒他，并正常告知他信息。此时“0”为正确信息。然而如果是老手玩家，说书人则需要严格进行要求，那名玩家必须要公开声明自己是杂耍艺人之后，才能够在夜晚获得信息（即使他公开声明之后不进行任何猜测，也一样能够获得信息）。",
+        "食人族：如果杂耍艺人在自己的首个白天猜测后在当天死于处决，当晚食人族会替杂耍艺人得知对应的信息。"
+      ]
+    }
+  ],
+  "playTips": [
+    {
+      "kind": "list",
+      "items": [
+        "你可以尽可能多的去猜测那些善良角色！你能够确认的善良角色越多，就有越多的善良玩家你们可以信任。这也有助于保护你和其他有信息的玩家——你可能会成为首要目标，但是如果还有博学者、卖花女孩等在场时，那么恶魔就需要谨慎的做出选择。",
+        "在没有线索的情况下猜测出邪恶玩家是很困难的，但是如果你能猜测并确认一个邪恶玩家，那么将非常强大。如果你打算用这个方式，那么你可以去试着找一个类似筑梦师的角色配合（他可以得到某个人的潜在邪恶角色），这在解决镜像双子时也特别有效。",
+        "猜测一下你能够猜测最多多少个角色——你能够获取5名玩家的信息，你得到的数字会给你很多信息，即使有时候他不是全对。得到传说中的5是非常困难的，但是如果你控制好，你将获得5个可以信任的人——这对邪恶队伍将会是致命打击！",
+        "猜测一小部分的玩家角色，以获得焦点位玩家的角色信息，这对攻击邪恶玩家非常有效，但你也可以通过猜测可验证为真实的信息来确定涡流的存在。",
+        "一个积极主动的杂耍艺人是恶魔的首要目标。考虑找个人和你一起声称杂耍艺人来迷惑恶魔让他找不到真正的杂耍艺人在哪里。如果你能够找到贤者和你一起配合这将是非常棒的，因为如果恶魔选错了的话。这对邪恶阵营来说真的是最糟糕的事情。",
+        "可以说服大家尽可能的表明自己的角色，即使你没有去猜测他们。善良玩家需要依靠信息去推进，而你可以促使这点——利用你的能力来让大家的信息早呈现。这样做的好处是，善良队伍可以更好的相互协作，而同时恶魔将会没有明确的目标，虽然不管怎样恶魔都会杀人，但是始终会有带着新信息而活着的玩家。",
+        "猜错了也不完全是坏事，事实上，错误的信息和正确的信息一样有用！如果你没有得到你期望的数字，那么可能其中有邪恶玩家，或者有一个类似心上人这样的外来者玩家试图隐藏角色，或者甚至能判断出有玩家受到了洗脑师的影响！弄清楚你的数字为什么错了，就会给你们提供到有价值的信息。",
+        "这条不是针对杂耍艺人的，而是对他的队友说的。如果你怀疑杂耍艺人是伪装的，你可以对他撒谎报一个假的角色，看他是否能够发现你，可以用来对抗那些伪装成杂耍艺人的人。（但事后一定要告诉大家）",
+        "不是所有人都想向你透露角色。这之中通常就会有邪恶玩家——在第一天要自信的进行伪装可能很艰难，尤其对于爪牙而言。然而外来者（特别是呆瓜）和像神谕者、城镇公告员等这类的角色也会不情愿过早暴露自己，以避免恶魔把他们当做目标。你可以去怀疑那些不愿意透露他们的人，但不要不假思索就判断他们一定是邪恶的。"
+      ]
+    }
+  ],
+  "source": {
+    "revisionId": 5407,
+    "sections": {
+      "rules": "规则细节",
+      "play": "提示与技巧",
+      "bluff": "伪装成杂耍艺人"
+    }
+  },
+  "citedSection": {
+    "section": "bluff",
+    "sha256": "82de6ce178077503b9d484de4aeaee41106ae57e6bac591cf1c7e76c48da6e83",
+    "paragraphs": [
+      {
+        "id": "Juggler.bluff.825dea5c",
+        "sha256": "05bb2fbea81c1b6381bc1cd989bd69b62556c1b27d849067ac155f69f68534ab"
+      },
+      {
+        "id": "Juggler.bluff.9199aebf",
+        "sha256": "f108ec1f8a006536d29d262b18790eea6186f29b9de131a0b5e1849c7adbb9a7"
+      },
+      {
+        "id": "Juggler.bluff.8c4d0d1b",
+        "sha256": "1c1bfd973c0c9ef4b2f0c5d27bd688ebd4bb7159187ffa65c146450d2cbe8631"
+      },
+      {
+        "id": "Juggler.bluff.379c4463",
+        "sha256": "603ca9d6084a888fb0d22bcebae4d7d81999c1c7ceec275c4bb68f7a0010fd4a"
+      },
+      {
+        "id": "Juggler.bluff.38440ba2",
+        "sha256": "8ca0066fa675855de4c4375ad3f8906c427efccbf8d41bc2371f2a2570830dff"
+      },
+      {
+        "id": "Juggler.bluff.4e829722",
+        "sha256": "c7dd65edc613b2db274f2937303dcd33ce0b77782937346aaa4428a05a9066fe"
+      },
+      {
+        "id": "Juggler.bluff.02d2b3a2",
+        "sha256": "96b5b056cc30eab1e003ee984980c3481fe21502a602fd68dd9a9346ef0305e3"
+      }
+    ]
+  },
+  "abilityReferences": [
+    {
+      "id": "Juggler.ability.ad8800b0",
+      "sha256": "2184cd4db38346ec23a999aa622a13bad1a2b7a9e383d50fafcd1fc58e6396e0"
+    }
+  ],
+  "overviewReferences": [
+    {
+      "id": "Juggler.overview.7e700876",
+      "sha256": "ad270c702f6cc1705584a3bdda46f32afbb9aa1b899ef9f7cacc976ab189d3bf"
+    },
+    {
+      "id": "Juggler.overview.26a798aa",
+      "sha256": "5167dea053c669148e5710e2a8749dc75635124257aa0b2c701b6e4e4ddf2a08"
+    },
+    {
+      "id": "Juggler.overview.1c3ff486",
+      "sha256": "1b223bebe567f85e1c792db81c7fdda9efd66efa9e19761a3307bc3f497eb8ed"
+    }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“下一场表演，我需要一朵花、一袋豆子、一条玩具蛇、一支画笔、和一个电动的树篱修剪机。不过我得和你说，宝贝，这可能是我最后的表演了哦。”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Juggler.背景故事.0edce3e6",
+          "text": "“下一场表演，我需要一朵花、一袋豆子、一条玩具蛇、一支画笔、和一个电动的树篱修剪机。不过我得和你说，宝贝，这可能是我最后的表演了哦。”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在你的首个白天，你可以公开猜测任意玩家的角色最多五次。在当晚，你会得知猜测正确的角色数量。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Juggler.ability.ad8800b0",
+          "text": "在你的首个白天，你可以公开猜测任意玩家的角色最多五次。在当晚，你会得知猜测正确的角色数量。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "杂耍艺人会冒着风险说服别人在第一天就透露他们的角色，希望尽可能多地猜测说实话的人。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在第一个白天，杂耍艺人可以对任意玩家的角色进行猜测。当晚，他会得知他猜对的次数……如果他没有被杀害的话。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "他必须公开猜测，以使所有玩家听到他猜测的内容。他可以猜测零个角色，或者最多猜测五个角色，他所猜测的玩家和角色可以相同也可以不同。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果杂耍艺人在醉酒或中毒时做出了猜测，但当晚他的能力触发时却清醒且健康，那么说书人仍然会给他真实的信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Juggler.overview.2ccce248",
+          "text": "杂耍艺人会冒着风险说服别人在第一天就透露他们的角色，希望尽可能多地猜测说实话的人。"
+        },
+        {
+          "id": "Juggler.overview.7e700876",
+          "text": "在第一个白天，杂耍艺人可以对任意玩家的角色进行猜测。当晚，他会得知他猜对的次数……如果他没有被杀害的话。"
+        },
+        {
+          "id": "Juggler.overview.26a798aa",
+          "text": "他必须公开猜测，以使所有玩家听到他猜测的内容。他可以猜测零个角色，或者最多猜测五个角色，他所猜测的玩家和角色可以相同也可以不同。"
+        },
+        {
+          "id": "Juggler.overview.1c3ff486",
+          "text": "如果杂耍艺人在醉酒或中毒时做出了猜测，但当晚他的能力触发时却清醒且健康，那么说书人仍然会给他真实的信息。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "第一个白天，"
+        },
+        {
+          "kind": "text",
+          "text": "杂耍艺人"
+        },
+        {
+          "kind": "text",
+          "text": "猜测小明是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9F%8E%E9%95%87%E5%85%AC%E5%91%8A%E5%91%98",
+          "children": [
+            {
+              "kind": "text",
+              "text": "城镇公告员"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，小兰是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%AF%BA-%E8%BE%BE%E9%B2%BA",
+          "children": [
+            {
+              "kind": "text",
+              "text": "诺-达鲺"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，小黑是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%A4%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "贤者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。当晚，"
+        },
+        {
+          "kind": "text",
+          "text": "杂耍艺人"
+        },
+        {
+          "kind": "text",
+          "text": "得知“2”，这代表他猜对了两个。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "第四个夜晚，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%9A%E5%AD%A6%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "博学者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "变成了"
+        },
+        {
+          "kind": "text",
+          "text": "杂耍艺人"
+        },
+        {
+          "kind": "text",
+          "text": "。下个白天，新的"
+        },
+        {
+          "kind": "text",
+          "text": "杂耍艺人"
+        },
+        {
+          "kind": "text",
+          "text": "猜测小八是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BA%BB%E8%84%B8%E5%B7%AB%E5%A9%86",
+          "children": [
+            {
+              "kind": "text",
+              "text": "麻脸巫婆"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，小八是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E5%B7%AB",
+          "children": [
+            {
+              "kind": "text",
+              "text": "女巫"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，小米是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BA%BB%E8%84%B8%E5%B7%AB%E5%A9%86",
+          "children": [
+            {
+              "kind": "text",
+              "text": "麻脸巫婆"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。当晚，"
+        },
+        {
+          "kind": "text",
+          "text": "杂耍艺人"
+        },
+        {
+          "kind": "text",
+          "text": "得知“1”。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "在第一个白天，如果杂耍艺人声明使用他的能力，你需要拿着魔典进入玩家围成的圆圈内。杂耍艺人最多可以做出五次猜测，每次猜测选择一名玩家和一个角色。对于每个正确的猜测，放置一枚“猜测正确”提示标记在杂耍艺人角色标记旁。（确保其他玩家不会看到你放置了几枚提示标记。）\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "当晚，唤醒杂耍艺人。对他用手势比划等同于“猜测正确”提示标记的数量（0，1，2 等）。让杂耍艺人重新入睡。在稍后说书人方便的时候，移除所有“猜测正确”提示标记以及杂耍艺人的夜晚标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "如果杂耍艺人猜的太快，让他放慢速度。 \n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "如果邪恶玩家伪装成杂耍艺人，在他假装进行猜测时，你可以在魔典中假装四处移动标记来协助他进行伪装。 \n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Juggler.运作方式.dacb1d46",
+          "text": "在第一个白天，如果杂耍艺人声明使用他的能力，你需要拿着魔典进入玩家围成的圆圈内。杂耍艺人最多可以做出五次猜测，每次猜测选择一名玩家和一个角色。对于每个正确的猜测，放置一枚“猜测正确”提示标记在杂耍艺人角色标记旁。（确保其他玩家不会看到你放置了几枚提示标记。）"
+        },
+        {
+          "id": "Juggler.运作方式.d271f1b7",
+          "text": "当晚，唤醒杂耍艺人。对他用手势比划等同于“猜测正确”提示标记的数量（0，1，2 等）。让杂耍艺人重新入睡。在稍后说书人方便的时候，移除所有“猜测正确”提示标记以及杂耍艺人的夜晚标记。"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "猜测正确"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在杂耍艺人宣布公开猜测期间。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：每当杂耍艺人猜测正确一次，便放置一枚猜测正确标记在杂耍艺人的角色标记旁边。（实际上，你也可以放置在魔典中的其他位置，比如猜测正确的对应角色的角色标记旁，有助于说书人进行一些更详细的记录。）\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：在杂耍艺人获取信息后，说书人可以任由自己方便来进行移除。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Juggler.提示标记.05bab985",
+          "text": "猜测正确"
+        },
+        {
+          "id": "Juggler.提示标记.63b8cb14",
+          "text": "放置时机：在杂耍艺人宣布公开猜测期间。"
+        },
+        {
+          "id": "Juggler.提示标记.945b6857",
+          "text": "放置条件：每当杂耍艺人猜测正确一次，便放置一枚猜测正确标记在杂耍艺人的角色标记旁边。（实际上，你也可以放置在魔典中的其他位置，比如猜测正确的对应角色的角色标记旁，有助于说书人进行一些更详细的记录。）"
+        },
+        {
+          "id": "Juggler.提示标记.26c079c0",
+          "text": "移除时机：在杂耍艺人获取信息后，说书人可以任由自己方便来进行移除。"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "不建议杂耍艺人在进行猜测时，多次进行所选玩家与角色的猜测组合完全相同的猜测。（如猜测小明是数学家三次。）但杂耍艺人仍然可以猜测同一名玩家为不同的角色多次，或猜测多名玩家为同一角色多次。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果杂耍艺人的玩家是新人玩家，说书人可以对他进行宽容处理：在他忘记使用自己的能力的当晚唤醒他，并正常告知他信息。此时“0”为正确信息。然而如果是老手玩家，说书人则需要严格进行要求，那名玩家必须要公开声明自己是杂耍艺人之后，才能够在夜晚获得信息（即使他公开声明之后不进行任何猜测，也一样能够获得信息）。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "相克规则：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A3%9F%E4%BA%BA%E6%97%8F",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "食人族"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：如果杂耍艺人在自己的首个白天猜测后在当天死于处决，当晚食人族会替杂耍艺人得知对应的信息。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Juggler.rules.ea963808",
+          "text": "不建议杂耍艺人在进行猜测时，多次进行所选玩家与角色的猜测组合完全相同的猜测。（如猜测小明是数学家三次。）但杂耍艺人仍然可以猜测同一名玩家为不同的角色多次，或猜测多名玩家为同一角色多次。"
+        },
+        {
+          "id": "Juggler.rules.fa381389",
+          "text": "如果杂耍艺人的玩家是新人玩家，说书人可以对他进行宽容处理：在他忘记使用自己的能力的当晚唤醒他，并正常告知他信息。此时“0”为正确信息。然而如果是老手玩家，说书人则需要严格进行要求，那名玩家必须要公开声明自己是杂耍艺人之后，才能够在夜晚获得信息（即使他公开声明之后不进行任何猜测，也一样能够获得信息）。"
+        },
+        {
+          "id": "Juggler.rules.eb69f473",
+          "text": "相克规则："
+        },
+        {
+          "id": "Juggler.rules.fa5d45dc",
+          "text": "食人族：如果杂耍艺人在自己的首个白天猜测后在当天死于处决，当晚食人族会替杂耍艺人得知对应的信息。"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你可以尽可能多的去猜测那些善良角色！你能够确认的善良角色越多，就有越多的善良玩家你们可以信任。这也有助于保护你和其他有信息的玩家——你可能会成为首要目标，但是如果还有"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%9A%E5%AD%A6%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "博学者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "等在场时，那么恶魔就需要谨慎的做出选择。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在没有线索的情况下猜测出邪恶玩家是很困难的，但是如果你能猜测并确认一个邪恶玩家，那么将非常强大。如果你打算用这个方式，那么你可以去试着找一个类似"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%AD%91%E6%A2%A6%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "筑梦师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的角色配合（他可以得到某个人的潜在邪恶角色），这在解决"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%9C%E5%83%8F%E5%8F%8C%E5%AD%90",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "镜像双子"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "时也特别有效。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "猜测一下你能够猜测最多多少个角色——你能够获取5名玩家的信息，你得到的数字会给你很多信息，即使有时候他不是全对。得到传说中的5是非常困难的，但是如果你控制好，你将获得5个可以信任的人——这对邪恶队伍将会是致命打击！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "猜测一小部分的玩家角色，以获得焦点位玩家的角色信息，这对攻击邪恶玩家非常有效，但你也可以通过猜测可验证为真实的信息来确定"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B6%A1%E6%B5%81",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "涡流"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的存在。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "一个积极主动的"
+                },
+                {
+                  "kind": "text",
+                  "text": "杂耍艺人"
+                },
+                {
+                  "kind": "text",
+                  "text": "是恶魔的首要目标。考虑找个人和你一起声称"
+                },
+                {
+                  "kind": "text",
+                  "text": "杂耍艺人"
+                },
+                {
+                  "kind": "text",
+                  "text": "来迷惑恶魔让他找不到真正的"
+                },
+                {
+                  "kind": "text",
+                  "text": "杂耍艺人"
+                },
+                {
+                  "kind": "text",
+                  "text": "在哪里。如果你能够找到"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B4%A4%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "贤者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和你一起配合这将是非常棒的，因为如果恶魔选错了的话。这对邪恶阵营来说真的是最糟糕的事情。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "可以说服大家尽可能的表明自己的角色，即使你没有去猜测他们。善良玩家需要依靠信息去推进，而你可以促使这点——利用你的能力来让大家的信息早呈现。这样做的好处是，善良队伍可以更好的相互协作，而同时恶魔将会没有明确的目标，虽然不管怎样恶魔都会杀人，但是始终会有带着新信息而活着的玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "猜错了也不完全是坏事，事实上，错误的信息和正确的信息一样有用！如果你没有得到你期望的数字，那么可能其中有邪恶玩家，或者有一个类似"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BF%83%E4%B8%8A%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "心上人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "这样的外来者玩家试图隐藏角色，或者甚至能判断出有玩家受到了"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B4%97%E8%84%91%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "洗脑师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的影响！弄清楚你的数字为什么错了，就会给你们提供到有价值的信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "这条不是针对"
+                },
+                {
+                  "kind": "text",
+                  "text": "杂耍艺人"
+                },
+                {
+                  "kind": "text",
+                  "text": "的，而是对他的队友说的。如果你怀疑"
+                },
+                {
+                  "kind": "text",
+                  "text": "杂耍艺人"
+                },
+                {
+                  "kind": "text",
+                  "text": "是伪装的，你可以对他撒谎报一个假的角色，看他是否能够发现你，可以用来对抗那些伪装成"
+                },
+                {
+                  "kind": "text",
+                  "text": "杂耍艺人"
+                },
+                {
+                  "kind": "text",
+                  "text": "的人。（但事后一定要告诉大家）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "不是所有人都想向你透露角色。这之中通常就会有邪恶玩家——在第一天要自信的进行伪装可能很艰难，尤其对于爪牙而言。然而外来者（特别是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%91%86%E7%93%9C",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "呆瓜"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "）和像"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A5%9E%E8%B0%95%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "神谕者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9F%8E%E9%95%87%E5%85%AC%E5%91%8A%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "城镇公告员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "等这类的角色也会不情愿过早暴露自己，以避免恶魔把他们当做目标。你可以去怀疑那些不愿意透露他们的人，但不要不假思索就判断他们一定是邪恶的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Juggler.play.5747cb4b",
+          "text": "你可以尽可能多的去猜测那些善良角色！你能够确认的善良角色越多，就有越多的善良玩家你们可以信任。这也有助于保护你和其他有信息的玩家——你可能会成为首要目标，但是如果还有博学者、卖花女孩等在场时，那么恶魔就需要谨慎的做出选择。"
+        },
+        {
+          "id": "Juggler.play.dea7e7dd",
+          "text": "在没有线索的情况下猜测出邪恶玩家是很困难的，但是如果你能猜测并确认一个邪恶玩家，那么将非常强大。如果你打算用这个方式，那么你可以去试着找一个类似筑梦师的角色配合（他可以得到某个人的潜在邪恶角色），这在解决镜像双子时也特别有效。"
+        },
+        {
+          "id": "Juggler.play.cb4ee81a",
+          "text": "猜测一下你能够猜测最多多少个角色——你能够获取5名玩家的信息，你得到的数字会给你很多信息，即使有时候他不是全对。得到传说中的5是非常困难的，但是如果你控制好，你将获得5个可以信任的人——这对邪恶队伍将会是致命打击！"
+        },
+        {
+          "id": "Juggler.play.8cdea1c9",
+          "text": "猜测一小部分的玩家角色，以获得焦点位玩家的角色信息，这对攻击邪恶玩家非常有效，但你也可以通过猜测可验证为真实的信息来确定涡流的存在。"
+        },
+        {
+          "id": "Juggler.play.f96ad747",
+          "text": "一个积极主动的杂耍艺人是恶魔的首要目标。考虑找个人和你一起声称杂耍艺人来迷惑恶魔让他找不到真正的杂耍艺人在哪里。如果你能够找到贤者和你一起配合这将是非常棒的，因为如果恶魔选错了的话。这对邪恶阵营来说真的是最糟糕的事情。"
+        },
+        {
+          "id": "Juggler.play.a20813b4",
+          "text": "可以说服大家尽可能的表明自己的角色，即使你没有去猜测他们。善良玩家需要依靠信息去推进，而你可以促使这点——利用你的能力来让大家的信息早呈现。这样做的好处是，善良队伍可以更好的相互协作，而同时恶魔将会没有明确的目标，虽然不管怎样恶魔都会杀人，但是始终会有带着新信息而活着的玩家。"
+        },
+        {
+          "id": "Juggler.play.ca8856b3",
+          "text": "猜错了也不完全是坏事，事实上，错误的信息和正确的信息一样有用！如果你没有得到你期望的数字，那么可能其中有邪恶玩家，或者有一个类似心上人这样的外来者玩家试图隐藏角色，或者甚至能判断出有玩家受到了洗脑师的影响！弄清楚你的数字为什么错了，就会给你们提供到有价值的信息。"
+        },
+        {
+          "id": "Juggler.play.f852a085",
+          "text": "这条不是针对杂耍艺人的，而是对他的队友说的。如果你怀疑杂耍艺人是伪装的，你可以对他撒谎报一个假的角色，看他是否能够发现你，可以用来对抗那些伪装成杂耍艺人的人。（但事后一定要告诉大家）"
+        },
+        {
+          "id": "Juggler.play.2bdc5d49",
+          "text": "不是所有人都想向你透露角色。这之中通常就会有邪恶玩家——在第一天要自信的进行伪装可能很艰难，尤其对于爪牙而言。然而外来者（特别是呆瓜）和像神谕者、城镇公告员等这类的角色也会不情愿过早暴露自己，以避免恶魔把他们当做目标。你可以去怀疑那些不愿意透露他们的人，但不要不假思索就判断他们一定是邪恶的。"
+        }
+      ]
+    },
+    {
+      "heading": "伪装成杂耍艺人",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "别害羞。"
+                },
+                {
+                  "kind": "text",
+                  "text": "杂耍艺人"
+                },
+                {
+                  "kind": "text",
+                  "text": "需要公开声明。这意味着不管是说书人还是其他所有玩家都会听到你猜测。杂耍者通常希望尽可能猜到多的人，会尽最大努力让大家相信他是"
+                },
+                {
+                  "kind": "text",
+                  "text": "杂耍艺人"
+                },
+                {
+                  "kind": "text",
+                  "text": "，并且会说服大家都透露他们的角色。如果你要伪装成"
+                },
+                {
+                  "kind": "text",
+                  "text": "杂耍艺人"
+                },
+                {
+                  "kind": "text",
+                  "text": "，就让大家尽量透露自己的角色。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你可以通过只猜测善良玩家并确认他们的角色来使自己更像是善良的。并且被你所确认的善良玩家会更容易相信你。例如，你猜测"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%92%9F%E8%A1%A8%E5%8C%A0",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "钟表匠"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%92%9F%E8%A1%A8%E5%8C%A0",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "钟表匠"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%9A%E5%AD%A6%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "博学者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%9A%E5%AD%A6%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "博学者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，然后告诉大家你的猜测都是正确的，这会使你看起来产生了很大的帮助。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "或者，你可以通过只猜测善良玩家并告诉大家你的猜测不正确而使他们看起来是邪恶的。如果大家相信你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "杂耍艺人"
+                },
+                {
+                  "kind": "text",
+                  "text": "，这会使他们之间互相不信任。例如，如果你猜测了"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%AD%91%E6%A2%A6%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "筑梦师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%89%BA%E6%9C%AF%E5%AE%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "艺术家"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E8%A3%81%E7%BC%9D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "女裁缝"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9F%8E%E9%95%87%E5%85%AC%E5%91%8A%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "城镇公告员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，但是你告诉大家你只猜对了3个，这就说明这之中有一个人在撒谎。如果幸运的话，大家可能会想方设法去找出是谁，甚至去处决这些玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "通过猜测邪恶队友的伪装角色来证实他们。去鼓励他们在第一天就说自己的善良角色是什么，然后声明你的猜测是对的。例如，你猜测"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E5%B7%AB",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "女巫"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "（伪装为"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BF%83%E4%B8%8A%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "心上人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "）是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BF%83%E4%B8%8A%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "心上人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%88%9E%E8%9B%87%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "舞蛇人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%88%9E%E8%9B%87%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "舞蛇人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。然后你告诉大家你得到的都是正确的，那么大家可能会认为女巫是善良的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "利用你的能力去使某个玩家的信息不可信并对他产生怀疑。你可以只猜他一个玩家，或者去猜测他与另外一两个大家目前都非常信赖的玩家，然后告诉大家你猜错了。这个技巧在当你选择的是善良的双子时会更加有效，因为这可能会使你们通过触发"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%9C%E5%83%8F%E5%8F%8C%E5%AD%90",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "镜像双子"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的能力而赢得游戏。或者，你可以使"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%9A%E5%AD%A6%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "博学者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%92%9F%E8%A1%A8%E5%8C%A0",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "钟表匠"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "看起来是邪恶的，从而使他的信息变得不可靠，这会给到你们更多的喘息空间。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "提防那些狡猾的玩家，他们可能会报一个假的角色，一些善良玩家有一些理由而去撒谎。如果他们这么做而你却说你猜对了他们的角色，那么他们就会知道你在撒谎。你当然可以说实际是他们在撒谎，或者你的信息由于"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%AF%BA-%E8%BE%BE%E9%B2%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "诺-达鲺"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B6%A1%E6%B5%81",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "涡流"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或一个死去的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BF%83%E4%B8%8A%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "心上人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "等影响变得不正确，但通常来说这会更难以相信。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "假装是"
+                },
+                {
+                  "kind": "text",
+                  "text": "杂耍艺人"
+                },
+                {
+                  "kind": "text",
+                  "text": "可以帮助恶魔发现那些有更高优先级的目标。恶魔大部分都想尽快去杀死"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A5%9E%E8%B0%95%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "神谕者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%9A%E5%AD%A6%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "博学者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "等目标或其他当前设置里强大的角色。让善良玩家去透露自己的角色有助于帮助恶魔做出选择。当然，在"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%A2%A6%E6%AE%92%E6%98%A5%E5%AE%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "梦殒春宵"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "剧本中，所有的选择都是不错的选择，但是如果可以根据情况去选择就更棒了。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Juggler.bluff.825dea5c",
+          "text": "别害羞。杂耍艺人需要公开声明。这意味着不管是说书人还是其他所有玩家都会听到你猜测。杂耍者通常希望尽可能猜到多的人，会尽最大努力让大家相信他是杂耍艺人，并且会说服大家都透露他们的角色。如果你要伪装成杂耍艺人，就让大家尽量透露自己的角色。"
+        },
+        {
+          "id": "Juggler.bluff.9199aebf",
+          "text": "你可以通过只猜测善良玩家并确认他们的角色来使自己更像是善良的。并且被你所确认的善良玩家会更容易相信你。例如，你猜测卖花女孩是卖花女孩，钟表匠是钟表匠，博学者是博学者，然后告诉大家你的猜测都是正确的，这会使你看起来产生了很大的帮助。"
+        },
+        {
+          "id": "Juggler.bluff.8c4d0d1b",
+          "text": "或者，你可以通过只猜测善良玩家并告诉大家你的猜测不正确而使他们看起来是邪恶的。如果大家相信你是杂耍艺人，这会使他们之间互相不信任。例如，如果你猜测了筑梦师、艺术家、女裁缝和城镇公告员，但是你告诉大家你只猜对了3个，这就说明这之中有一个人在撒谎。如果幸运的话，大家可能会想方设法去找出是谁，甚至去处决这些玩家。"
+        },
+        {
+          "id": "Juggler.bluff.379c4463",
+          "text": "通过猜测邪恶队友的伪装角色来证实他们。去鼓励他们在第一天就说自己的善良角色是什么，然后声明你的猜测是对的。例如，你猜测女巫（伪装为心上人）是心上人，舞蛇人是舞蛇人。然后你告诉大家你得到的都是正确的，那么大家可能会认为女巫是善良的。"
+        },
+        {
+          "id": "Juggler.bluff.38440ba2",
+          "text": "利用你的能力去使某个玩家的信息不可信并对他产生怀疑。你可以只猜他一个玩家，或者去猜测他与另外一两个大家目前都非常信赖的玩家，然后告诉大家你猜错了。这个技巧在当你选择的是善良的双子时会更加有效，因为这可能会使你们通过触发镜像双子的能力而赢得游戏。或者，你可以使博学者或钟表匠看起来是邪恶的，从而使他的信息变得不可靠，这会给到你们更多的喘息空间。"
+        },
+        {
+          "id": "Juggler.bluff.4e829722",
+          "text": "提防那些狡猾的玩家，他们可能会报一个假的角色，一些善良玩家有一些理由而去撒谎。如果他们这么做而你却说你猜对了他们的角色，那么他们就会知道你在撒谎。你当然可以说实际是他们在撒谎，或者你的信息由于诺-达鲺、涡流或一个死去的心上人等影响变得不正确，但通常来说这会更难以相信。"
+        },
+        {
+          "id": "Juggler.bluff.02d2b3a2",
+          "text": "假装是杂耍艺人可以帮助恶魔发现那些有更高优先级的目标。恶魔大部分都想尽快去杀死卖花女孩、神谕者和博学者等目标或其他当前设置里强大的角色。让善良玩家去透露自己的角色有助于帮助恶魔做出选择。当然，在梦殒春宵剧本中，所有的选择都是不错的选择，但是如果可以根据情况去选择就更棒了。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Juggler"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%A2%A6%E6%AE%92%E6%98%A5%E5%AE%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "梦殒春宵"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E6%B0%91",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "镇民"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8E%B7%E5%8F%96%E4%BF%A1%E6%81%AF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "获取信息"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%BF%9B%E5%9C%BA%E8%83%BD%E5%8A%9B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "进场能力"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9B%9E%E6%BA%AF%E5%9E%8B%E8%83%BD%E5%8A%9B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "回溯型能力"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%AC%E5%BC%80%E8%A7%A6%E5%8F%91%E8%83%BD%E5%8A%9B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "公开触发能力"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色背景相关：杂耍艺人在背景里猜测了五个角色，分别是：花——"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%96%E8%8A%B1%E5%A5%B3%E5%AD%A9",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "卖花女孩"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，豆子——可能是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%86%9C%E5%A4%AB",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "农夫"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，蛇——"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%88%9E%E8%9B%87%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "舞蛇人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，画笔——"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%89%BA%E6%9C%AF%E5%AE%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "艺术家"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，修剪机——可能目前暂时没有特别能对应得上修剪机的角色。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Juggler.角色信息.0d00dcc0",
+          "text": "英文名：Juggler"
+        },
+        {
+          "id": "Juggler.角色信息.865594ec",
+          "text": "所属剧本：梦殒春宵"
+        },
+        {
+          "id": "Juggler.角色信息.81ebc31f",
+          "text": "角色类型：镇民"
+        },
+        {
+          "id": "Juggler.角色信息.7e17b0c5",
+          "text": "角色能力类型：获取信息、进场能力、回溯型能力、公开触发能力"
+        },
+        {
+          "id": "Juggler.角色信息.977cba02",
+          "text": "角色背景相关：杂耍艺人在背景里猜测了五个角色，分别是：花——卖花女孩，豆子——可能是农夫，蛇——舞蛇人，画笔——艺术家，修剪机——可能目前暂时没有特别能对应得上修剪机的角色。"
+        }
+      ]
+    }
+  ]
+}

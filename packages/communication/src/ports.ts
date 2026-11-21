@@ -1,10 +1,12 @@
 import type { AccountEventDto, AccountProfileDto, ApiError, ChatEntryDto, ClientRequest, SnapshotDto } from '@ticktale/protocol';
 
 /** Authentication and projection belong to the application, never to the socket. */
+export type ApplicationActor = Pick<AccountProfileDto, 'id' | 'displayName'> & Partial<Pick<AccountProfileDto, 'avatar'>>;
+
 export interface Application {
   resolveSession(cookieHeader: string | undefined): Promise<AccountProfileDto | undefined>;
-  request(actor: AccountProfileDto, request: ClientRequest): Promise<unknown>;
-  snapshot(actor: AccountProfileDto, roomId: string): Promise<SnapshotDto>;
+  request(actor: ApplicationActor, request: ClientRequest, internal?: { chatOperationId?: string; canDeliverChat?: (game: SnapshotDto['game']) => boolean }): Promise<unknown>;
+  snapshot(actor: ApplicationActor, roomId: string): Promise<SnapshotDto>;
   subscribeFailures(listener: (failure: OperationFailure) => void): () => void;
   subscribe(listener: (roomId: string) => void): () => void;
   /** 账号级事件（好友申请、邀请）由宿主按 accountId 投递。 */
@@ -16,6 +18,9 @@ export interface Application {
 export interface OperationFailure { readonly actorId: string; readonly roomId: string; readonly requestId: string; readonly error: ApiError }
 export interface AccountEvent { readonly accountId: string; readonly event: AccountEventDto }
 export interface ChatEvent {
+  readonly operationId?: string;
+  /** Internal ordering anchor. Only counts events committed to the public journal. */
+  readonly position?: { readonly publicJournalHead: number; readonly day: number; readonly phase: 'day' | 'night' };
   readonly roomId: string;
   readonly gameId: string;
   readonly channel: 'public' | 'direct';

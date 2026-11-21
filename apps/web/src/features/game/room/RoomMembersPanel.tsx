@@ -2,7 +2,8 @@ import { UserPlus, UserRound } from 'lucide-react';
 import type { RoomMember, RoomSnapshot } from '../model';
 import { roomMembersOf } from './roomMembers';
 
-export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller }: {
+export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller }: {
+  aiSeats?: { pick(): void; fill(): void; clear(): void };
   snapshot: RoomSnapshot; canArrange: boolean; canKick: boolean; canDisband: boolean; canLeave: boolean; busy: boolean;
   onArrange(member: RoomMember): void; onUnseat(member: RoomMember): void; onKick(member: RoomMember): void; onDisband(): void; onLeaveRoom(): void;
   onViewProfile?(member: RoomMember): void; onInvite?(): void; onTransferHost?(member: RoomMember): void;
@@ -10,7 +11,9 @@ export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, ca
   onTransferStoryteller?(member: RoomMember): void; onTakeStoryteller?(): void; onUseAiStoryteller?(): void;
 }) {
   const members = [...roomMembersOf(snapshot)].sort((a, b) => a.seat === null ? b.seat === null ? 0 : -1 : b.seat === null ? 1 : a.seat - b.seat);
-  const interactive = canArrange || canKick;
+  const emptySeats = snapshot.seats.filter(seat => !seat.playerId).length;
+  const available = snapshot.memberLimit === undefined ? emptySeats : Math.max(0, snapshot.memberLimit - members.length);
+  const aiCount = members.filter(member => member.aiControlled).length;
   const storytellerActions = canTransferStoryteller || canTakeStoryteller || canUseAiStoryteller;
   const storytellerHostControls = canTakeStoryteller || canUseAiStoryteller;
   const inviteMember = onInvite ? members.find(member => member.self) : undefined;
@@ -19,31 +22,43 @@ export function RoomMembersPanel({ snapshot, canArrange, canKick, canDisband, ca
   if (!members.length) return <div className="game-panel-body"><div className="game-stack">{heading}<div className="game-empty"><UserRound size={36} /><h3>房间里还没有成员</h3><p>成员加入后会显示在这里。</p></div></div></div>;
   return <div className="game-panel-body"><div className="game-stack">
     {heading}
+    {aiSeats && <section className="game-section">
+      <h3>AI 玩家</h3>
+      <p className="muted">AI 玩家使用开局时房主的模型配置。含 AI 玩家的对局不会计入任何人的战绩和历史。</p>
+      {available < emptySeats && <p role="status">当前还有 {emptySeats} 个空座位，成员名额剩余 {available} 个。</p>}
+      <div className="button-row">
+        <button type="button" className="button button--primary" disabled={busy || !emptySeats || available < emptySeats} onClick={aiSeats.fill}>用 AI 填满空座位</button>
+        <button type="button" className="button button--secondary" disabled={busy || !emptySeats || !available} onClick={aiSeats.pick}>选择空座位添加 AI</button>
+        <button type="button" className="button button--ghost" disabled={busy || !aiCount} onClick={aiSeats.clear}>清除全部 AI</button>
+      </div>
+    </section>}
     <ul className="member-roster">
       {snapshot.storytellerKind === 'ai' && <li><div className="member-roster__identity"><span className="member-roster__name">AI 说书人</span><span className="muted">主持本局，不占玩家座位，使用选择 AI 时的账号模型配置</span></div></li>}
       {members.map(member => {
-        const canSeat = canArrange && !member.storyteller;
-        const canRemove = canKick && !member.self && !member.host && !member.storyteller;
-        const canTransfer = canTransferStoryteller && !member.self && !member.storyteller;
+        const canSeat = canArrange && !member.storyteller && !member.aiControlled;
+        const canRemove = member.aiControlled ? !!aiSeats : canKick && !member.self && !member.host && !member.storyteller;
+        const canTransfer = canTransferStoryteller && !member.self && !member.storyteller && !member.aiControlled;
+        const transferHost = !member.self && !member.aiControlled ? onTransferHost : undefined;
         const showInvite = onInvite && inviteMember?.id === member.id;
         return <li key={member.id} className={member.self ? 'member-roster__row--self' : undefined}>
           <div className="member-roster__identity">
             <span className="member-roster__name">{member.name}{member.self && <em>（我）</em>}</span>
             <span className="member-roster__badges">
+              {member.aiControlled && <span className="pill">AI</span>}
               {member.host && <span className="pill">房主</span>}
               {member.storyteller && <span className="pill">说书人</span>}
               <span className="muted">{member.seat === null ? '未落座' : `${member.seat} 号座位`}</span>
-              {!member.self && onViewProfile && <button type="button" className="text-button member-roster__profile" onClick={() => onViewProfile(member)}>个人主页</button>}
+              {!member.self && !member.aiControlled && onViewProfile && <button type="button" className="text-button member-roster__profile" onClick={() => onViewProfile(member)}>个人主页</button>}
             </span>
           </div>
-          {((interactive && (canSeat || canRemove)) || showInvite || canTransfer || onTransferHost && !member.self) && <div className="member-roster__actions">
-            {onTransferHost && !member.self && <button type="button" className="button button--secondary" disabled={busy} onClick={() => onTransferHost(member)}>转让房主</button>}
+          {(canSeat || canRemove || showInvite || canTransfer || transferHost) && <div className="member-roster__actions">
+            {transferHost && <button type="button" className="button button--secondary" disabled={busy} onClick={() => transferHost(member)}>转让房主</button>}
             {showInvite && inviteButton}
             {canTransfer && <button type="button" className="button button--secondary" disabled={busy} onClick={() => onTransferStoryteller?.(member)}>转让说书人</button>}
             {canSeat && (member.seat === null
               ? <button type="button" className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={busy} onClick={() => onArrange(member)}>安排入座</button>
               : <button type="button" className="button button--secondary" aria-label={`将${member.name}移出座位`} disabled={busy} onClick={() => onUnseat(member)}>移出座位</button>)}
-            {canRemove && <button type="button" className="button button--danger" aria-label={`将${member.name}移出房间`} disabled={busy} onClick={() => onKick(member)}>移出房间</button>}
+            {canRemove && <button type="button" className="button button--danger" aria-label={member.aiControlled ? `移除 AI 玩家 ${member.name}` : `将${member.name}移出房间`} disabled={busy} onClick={() => onKick(member)}>{member.aiControlled ? '移除 AI' : '移出房间'}</button>}
           </div>}
         </li>;
       })}

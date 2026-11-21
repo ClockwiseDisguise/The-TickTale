@@ -4,6 +4,7 @@ export interface Selection {
   decisionId?: string;
   roleField?: 'role' | 'perceivedRole';
   presetSeat?: number;
+  finishOnPick?: boolean;
   kind: 'players' | 'roles';
   eligible: string[];
   count: number;

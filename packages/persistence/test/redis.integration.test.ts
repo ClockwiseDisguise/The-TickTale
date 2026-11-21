@@ -17,12 +17,15 @@ describe.skipIf(!process.env.TICKTALE_TEST_REDIS_URL)('Redis integration', () =>
     const store = createRedisSessionStore(client, { keyPrefix: prefix });
     const tokenHash = 'a'.repeat(64);
     const expiredHash = 'b'.repeat(64);
-    const now = Date.now();
-    const record = { tokenHash, accountId: 'account-1' as AccountId, createdAt: now, expiresAt: now + 10000 };
     try {
+      // PXAT is evaluated against the Redis server's clock, including when it runs in a separate VM.
+      const [seconds, microseconds] = await client.time();
+      const now = Number(seconds) * 1000 + Math.floor(Number(microseconds) / 1000);
+      const record = { tokenHash, accountId: 'account-1' as AccountId, createdAt: now, expiresAt: now + 10000 };
       expect(await store.insert(record)).toBe(true);
       expect(await store.insert({ ...record, accountId: 'account-2' as AccountId })).toBe(false);
       const before = await client.pTTL(`${prefix}${tokenHash}`);
+      expect(before).toBeLessThanOrEqual(10000);
       expect(await store.find(tokenHash)).toEqual(record);
       const after = await client.pTTL(`${prefix}${tokenHash}`);
       expect(after).toBeGreaterThan(0);

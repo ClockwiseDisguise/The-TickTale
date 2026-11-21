@@ -3,15 +3,16 @@ export interface RequestReceipt { readonly usage: RequestUsage | null; readonly 
 export type RequestTask = 'public-chat' | 'human-private-chat' | 'ai-private-chat' | 'ability' | 'nomination' | 'vote' | 'storyteller';
 export type RequestAttempt = 'initial' | 'repair' | 'fallback';
 export interface ModelRequestInfo { readonly model: string; readonly task: RequestTask; readonly attempt: RequestAttempt }
-export type ModelRequestObserver = (info: ModelRequestInfo) => (receipt: RequestReceipt) => void;
+interface PlayerRequestOrigin { readonly day: number; readonly speechOpportunityId?: string }
+export type ModelRequestObserver = (info: ModelRequestInfo, origin?: PlayerRequestOrigin) => (receipt: RequestReceipt) => void;
 
 /** Each invocation owns its completion callback, including concurrent requests. */
-export function observeModelRequest(observer: ModelRequestObserver | undefined, info: ModelRequestInfo): {
+export function observeModelRequest(observer: ModelRequestObserver | undefined, info: ModelRequestInfo, origin?: PlayerRequestOrigin): {
   onRequestStarted: () => void; onRequestFinished: (receipt: RequestReceipt) => void;
 } {
   let finished: ((receipt: RequestReceipt) => void) | undefined;
   return {
-    onRequestStarted: () => { finished = observer?.(info); },
+    onRequestStarted: () => { finished = origin ? observer?.(info, origin) : observer?.(info); },
     onRequestFinished: receipt => { finished?.(receipt); },
   };
 }
@@ -52,6 +53,7 @@ export type ChatCompletionFailure =
   | 'invalid-request'
   | 'timeout'
   | 'aborted'
+  | 'budget'
   | 'network'
   | 'http'
   | 'invalid-response';
@@ -78,7 +80,13 @@ export interface LlmModelCredential {
   readonly model: string;
 }
 
+export interface ModelAttemptWeight { readonly estimatedInputTokens: number; readonly maxOutputTokens: number }
+export type ModelAttemptReservation = false | (() => void);
+export type ModelAttemptGate = (weight: ModelAttemptWeight, signal: AbortSignalLike) => ModelAttemptReservation | Promise<ModelAttemptReservation>;
+
 export interface ChatCompletionRequest extends LlmModelCredential {
+  /** Synchronous reservation immediately before a physical request. Denial never emits usage. */
+  readonly reserveAttempt?: ModelAttemptGate;
   readonly onRequestStarted?: () => void;
   readonly onRequestFinished?: (receipt: RequestReceipt) => void;
   readonly messages: readonly PromptMessage[];
@@ -153,6 +161,7 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
   else external?.addEventListener?.('abort', abort, { once: true });
 
   let started: number | undefined;
+  let release: (() => void) | undefined;
   let usage: RequestUsage | null = null;
   try {
     let response: ChatHttpResponse;
@@ -175,10 +184,20 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
         }),
         signal: controller.signal,
       };
+      if (controller.signal.aborted) throw new ChatCompletionError('aborted', '模型服务请求已取消');
+      if (request.reserveAttempt) {
+        // Conservative character estimate on the final serialised request, separate from provider receipts.
+        const admission = request.reserveAttempt({ estimatedInputTokens: [...init.body].length, maxOutputTokens: maxTokens }, controller.signal);
+        const reserved = admission instanceof Promise ? await admission : admission;
+        if (reserved) release = reserved;
+        if (controller.signal.aborted) throw new ChatCompletionError('aborted', '模型服务请求已取消');
+        if (!reserved) throw new ChatCompletionError('budget', '本次模型调用额度已用完');
+      }
       started = Date.now();
       try { request.onRequestStarted?.(); } catch { /* Telemetry cannot change requests. */ }
       response = await fetchImpl(url, init);
     } catch (error) {
+      if (error instanceof ChatCompletionError && error.reason === 'budget') throw error;
       if (timedOut) throw new ChatCompletionError('timeout', '模型服务请求超时');
       if (external?.aborted) throw new ChatCompletionError('aborted', '模型服务请求已取消');
       throw new ChatCompletionError('network', '模型服务请求失败', undefined, error);
@@ -205,6 +224,7 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
       try { request.onRequestFinished?.({ usage, durationMs: Math.max(0, Date.now() - started) }); }
       catch { /* Telemetry cannot mask the result or original error. */ }
     }
+    release?.();
     runtime.clearTimeout(timer);
     external?.removeEventListener?.('abort', abort);
   }

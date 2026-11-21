@@ -1,0 +1,4 @@
+{
+  "id": "balanced",
+  "preferences": { "shareEarly": 0.5, "verifyFirst": 0.5 }
+}

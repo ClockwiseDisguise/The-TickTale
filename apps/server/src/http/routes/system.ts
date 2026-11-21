@@ -3,7 +3,7 @@ import { sendJson, type RouteRequest } from '../context.js';
 import type { HttpDependencies } from '../dependencies.js';
 
 export function handleSystemRoutes(
-  { res, method, path }: RouteRequest,
+  { res, method, path, url }: RouteRequest,
   deps: HttpDependencies,
 ): boolean {
   if (method === 'GET' && path === '/api/config') {
@@ -14,7 +14,7 @@ export function handleSystemRoutes(
   }
 
   if (method === 'GET' && path === '/api/health') {
-    sendJson(res, 200, { ok: true, storage: deps.storage });
+    sendJson(res, 200, { ok: true, storage: deps.storage, ...(url.searchParams.get('release') === '1' && deps.release ? { release: deps.release.status() } : {}) });
     return true;
   }
   return false;
