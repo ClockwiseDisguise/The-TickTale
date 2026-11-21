@@ -104,18 +104,27 @@ flowchart TB
 **目标目录。** 编辑节奏、策略与风格时只需替换相应的 JSON 数据并发布。新增一种策略能力、授权事件或真实动作仍需修改代码与测试。
 
 ```text
-apps/server/resources/ai-player/
-  manifest.json                 预设版本、默认 ID、文件哈希、相容的知识版本
-  timing/standard.json          房间节奏，数值以毫秒计
-  strategy/balanced.json        按席分配的策略倾向
-  styles/check-wording.json     中文风格提示及可选例句
-apps/server/src/application/services/player-presets.ts
-                                校验、按局锁版、按席分配及选择本次表达材料
+apps/server/ai-player/
+  presets/                             维护者编辑的本地预设
+    manifest.json                      版本、默认 ID、文件哈希、相容的知识版本
+    timing/standard.json               房间节奏（毫秒）
+    strategy/balanced.json             每席的策略倾向
+    styles/check-wording.json          中文风格提示及可选的一两句例子
+  runtime/                             服务器驱动 AI 玩家所用的代码
+    player-presets.ts                  加载、校验并绑定预设，为本次发言选材
+    room-ai-runtime.ts                 登记席位、驱动局级时钟与回收
+    room-ai-players.ts                 通过本席端口执行任务
+    {room-ai-memory,room-ai-delivery}.ts
+                                       每席记忆与消息投递
+    {room-ai-player-reference,room-ai-vote-evidence}.ts
+                                       公开角色与投票依据的本席投影
 packages/characters/src/knowledge/{full,brief}/
                                 官方全文与审核短卡，各保留一个来源
 packages/llm/src/player/prompts.ts
                                 组装任务、表达材料及契约
 ```
+
+`apps/server/ai-player/` 属于现有 `@ticktale/server`。普通房间在开局、关闭时调用其运行服务，玩家与主持共用的每局用量由宿主归集。Wiki 页面和 AI 都使用 `packages/characters` 的同版角色资料，最终提示与输出契约由 `packages/llm` 组装。目录中已收录[风格预设示例](../apps/server/ai-player/presets/styles/check-wording.json)，其余拟建模块随手册各阶段落地。
 
 开局锁定预设清单、知识与提示契约版本。房间选择节奏；每席的策略与风格可以分别指定，缺省时依稳定成员 ID 和各自独立的种子分配。换风格不会重抽策略或阵营。候选预设校验失败时保留上一份有效发布；无风格配置或本次没空间时直接用中性表达。新的预设只对新局生效，回滚同样按整套清单执行。操作步骤见[手册中的配置验收](AISystemRefactorRunbook.md#preset-acceptance)。
 
@@ -268,7 +277,7 @@ AI–AI 只有在存在明确目的时主动私聊，如提前留证、核对承
 
 #### 写一份带一两句例子的风格预设
 
-以下是目标文件 `styles/check-wording.json` 的完整示例。维护者直接写中文，`default` 描述基础口吻，`when` 给特定情境补一句提示，`examples` 可省略、留空、写一句或写两句。每个例子都是一条可以单独读懂的玩家发言。
+以下是[风格文件 check-wording.json](../apps/server/ai-player/presets/styles/check-wording.json)的完整示例。维护者直接写中文，`default` 描述基础口吻，`when` 给特定情境补一句提示，`examples` 可省略、留空、写一句或写两句。每个例子都是一条可以单独读懂的玩家发言。
 
 ```json
 {
