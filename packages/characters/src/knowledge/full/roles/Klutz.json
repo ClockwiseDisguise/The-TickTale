@@ -77,5 +77,1222 @@
       "id": "Klutz.overview.d5a93827",
       "sha256": "d655aa839daab307a8425362cabf04317be8747d11d3fee8e358aba4fc9b27bc"
     }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“哎哟！”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Klutz.背景故事.f283ab9a",
+          "text": "“哎哟！”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "当你得知你死亡时，你要公开选择一名存活的玩家：如果他是邪恶的，你的阵营落败。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Klutz.ability.8b9cef39",
+          "text": "当你得知你死亡时，你要公开选择一名存活的玩家：如果他是邪恶的，你的阵营落败。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "呆瓜可能会导致他的阵营突然落败，除非他很聪明。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "当呆瓜死亡时，他必须公开选择一名玩家。他可能需要花几分钟来做决定——毕竟，这是一个大决定，而且其他玩家可以向他提供建议，但最终决定始终由呆瓜来做出。如果他选择了一名邪恶玩家，那游戏就立即结束，善良阵营落败。如果他选择了一名善良玩家，无事发生，游戏继续。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "说书人没有义务提醒呆瓜公开表明自己的角色并选择一名玩家。呆瓜必须在他得知自己死亡后，尽快去这样做。故意不这样做会被认为是作弊。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Klutz.overview.92b53f70",
+          "text": "呆瓜可能会导致他的阵营突然落败，除非他很聪明。"
+        },
+        {
+          "id": "Klutz.overview.3863415f",
+          "text": "当呆瓜死亡时，他必须公开选择一名玩家。他可能需要花几分钟来做决定——毕竟，这是一个大决定，而且其他玩家可以向他提供建议，但最终决定始终由呆瓜来做出。如果他选择了一名邪恶玩家，那游戏就立即结束，善良阵营落败。如果他选择了一名善良玩家，无事发生，游戏继续。"
+        },
+        {
+          "id": "Klutz.overview.d5a93827",
+          "text": "说书人没有义务提醒呆瓜公开表明自己的角色并选择一名玩家。呆瓜必须在他得知自己死亡后，尽快去这样做。故意不这样做会被认为是作弊。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "呆瓜"
+        },
+        {
+          "kind": "text",
+          "text": "死于处决。经过一番争吵，"
+        },
+        {
+          "kind": "text",
+          "text": "呆瓜"
+        },
+        {
+          "kind": "text",
+          "text": "选择了一名玩家，而该玩家是善良的"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E8%A3%81%E7%BC%9D",
+          "children": [
+            {
+              "kind": "text",
+              "text": "女裁缝"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。夜幕降临，游戏继续。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "恶魔杀死了"
+        },
+        {
+          "kind": "text",
+          "text": "呆瓜"
+        },
+        {
+          "kind": "text",
+          "text": "玩家小莱。当说书人在黎明宣布小莱死亡后，小莱说“所有人注意了，我是"
+        },
+        {
+          "kind": "text",
+          "text": "呆瓜"
+        },
+        {
+          "kind": "text",
+          "text": "，”在讨论几分钟后，小莱公开选择了一名玩家，而该玩家是邪恶的恶魔，游戏立即结束，邪恶方获胜，而且笑得很大声。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "当呆瓜玩家被宣布死亡时，他必须宣布他是呆瓜，然后选择一名存活玩家（给他足够的时间）。如果他选择了一名邪恶玩家，游戏结束，邪恶阵营获胜。如果他选择了一名善良玩家，游戏继续。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "在特殊情况下，当属于邪恶阵营的呆瓜选择了一名邪恶玩家也会导致游戏结束，并且改为善良阵营获胜。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "如果呆瓜玩家没有意识到他必须在死亡时选择一名玩家，私下提醒他。新手玩家可能不明白他的角色如何运作。 \n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Klutz.运作方式.14f3ef90",
+          "text": "当呆瓜玩家被宣布死亡时，他必须宣布他是呆瓜，然后选择一名存活玩家（给他足够的时间）。如果他选择了一名邪恶玩家，游戏结束，邪恶阵营获胜。如果他选择了一名善良玩家，游戏继续。"
+        },
+        {
+          "id": "Klutz.运作方式.2a4c37f1",
+          "text": "在特殊情况下，当属于邪恶阵营的呆瓜选择了一名邪恶玩家也会导致游戏结束，并且改为善良阵营获胜。"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "无\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Klutz.提示标记.659aa23f",
+          "text": "无"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "就像"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%A2%A6%E6%AE%92%E6%98%A5%E5%AE%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "梦殒春宵"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "中几乎所有的外来者一样，你应该尽可能地避免死亡。如果你使用不当你的能力，那非常糟糕，因为它可能会直接结束游戏，但是只有当你真正死亡的时候，它才会成为一个问题！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果好人团队举步维艰，你可以慷慨赴死，通过选择他们来确定一个人是善良阵营的。你的能力会产生非常强大的信息，但是这伴随着相当大的风险。确信某人是好人可以让你完全信任他们，这在这个剧本中是非常罕见的事情！和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%88%9E%E8%9B%87%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "舞蛇人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "相似的是，你的能力也不会被"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B6%A1%E6%B5%81",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "涡流"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "干扰，这意味着就算你怀疑他存在场上，也不必担心你的信息会是虚假的。（"
+                },
+                {
+                  "kind": "element",
+                  "tag": "b",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": " 注意："
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": " 虽然这听起来非常有用，甚至很诱人，但是请记住，不够小心的选择你就会直接输掉这场游戏！）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在你死亡之前，和其他玩家一起努力寻找一个你认为他是善良阵营的玩家，以防止你意外的死亡了。（在你死亡之前是否向这个玩家透露你的角色，这取决于你自己——如果你这么做，他们可能会在你们都活着的时候更倾向于信任你。如果你不这么做，你的选择会更令人惊讶，但是这会看起来你与那个玩家的勾结会更少。这一切都取决于团队目前的倾向。）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "不要选择一名和别人角色重复的玩家——在大多数情况下，角色重复意味着两个玩家中的一个是邪恶的，这给了你50%的机会去输掉这场游戏！这包括"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%9C%E5%83%8F%E5%8F%8C%E5%AD%90",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "镜像双子"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和他的善良双胞胎，因为很难确定他们哪一个是真正的邪恶。你应该选择的目标是场上唯一的角色。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果大家想要处决你，你可以在投票前大声宣布你死亡后将选择哪位玩家作为"
+                },
+                {
+                  "kind": "text",
+                  "text": "呆瓜"
+                },
+                {
+                  "kind": "text",
+                  "text": "。如果大家认为这个玩家是邪恶的，他们就不太可能处决你，这有助于善良团队继续下去这个游戏。如果恶魔那天晚上没有杀你，那可能意味着恶魔不想杀你，因为他知道你无论如何选的玩家都是善良阵营的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你死亡了，并且选择了一个玩家，而游戏并没有结束，你几乎可以肯定那名玩家是个善良的玩家。既然"
+                },
+                {
+                  "kind": "text",
+                  "text": "呆瓜"
+                },
+                {
+                  "kind": "text",
+                  "text": "不受"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B6%A1%E6%B5%81",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "涡流"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%AF%BA-%E8%BE%BE%E9%B2%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "诺-达鲺"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的影响，也可能不受"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BF%83%E4%B8%8A%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "心上人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%93%B2%E5%AD%A6%E5%AE%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "哲学家"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "影响，那么你可以放心地假设你没有醉酒或者中毒。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Klutz.play.3c6047c2",
+          "text": "就像梦殒春宵中几乎所有的外来者一样，你应该尽可能地避免死亡。如果你使用不当你的能力，那非常糟糕，因为它可能会直接结束游戏，但是只有当你真正死亡的时候，它才会成为一个问题！"
+        },
+        {
+          "id": "Klutz.play.5121fb80",
+          "text": "如果好人团队举步维艰，你可以慷慨赴死，通过选择他们来确定一个人是善良阵营的。你的能力会产生非常强大的信息，但是这伴随着相当大的风险。确信某人是好人可以让你完全信任他们，这在这个剧本中是非常罕见的事情！和舞蛇人相似的是，你的能力也不会被涡流干扰，这意味着就算你怀疑他存在场上，也不必担心你的信息会是虚假的。（ 注意： 虽然这听起来非常有用，甚至很诱人，但是请记住，不够小心的选择你就会直接输掉这场游戏！）"
+        },
+        {
+          "id": "Klutz.play.2704b0aa",
+          "text": "在你死亡之前，和其他玩家一起努力寻找一个你认为他是善良阵营的玩家，以防止你意外的死亡了。（在你死亡之前是否向这个玩家透露你的角色，这取决于你自己——如果你这么做，他们可能会在你们都活着的时候更倾向于信任你。如果你不这么做，你的选择会更令人惊讶，但是这会看起来你与那个玩家的勾结会更少。这一切都取决于团队目前的倾向。）"
+        },
+        {
+          "id": "Klutz.play.68a5193a",
+          "text": "不要选择一名和别人角色重复的玩家——在大多数情况下，角色重复意味着两个玩家中的一个是邪恶的，这给了你50%的机会去输掉这场游戏！这包括镜像双子和他的善良双胞胎，因为很难确定他们哪一个是真正的邪恶。你应该选择的目标是场上唯一的角色。"
+        },
+        {
+          "id": "Klutz.play.f3706975",
+          "text": "如果大家想要处决你，你可以在投票前大声宣布你死亡后将选择哪位玩家作为呆瓜。如果大家认为这个玩家是邪恶的，他们就不太可能处决你，这有助于善良团队继续下去这个游戏。如果恶魔那天晚上没有杀你，那可能意味着恶魔不想杀你，因为他知道你无论如何选的玩家都是善良阵营的。"
+        },
+        {
+          "id": "Klutz.play.e30ec3c3",
+          "text": "如果你死亡了，并且选择了一个玩家，而游戏并没有结束，你几乎可以肯定那名玩家是个善良的玩家。既然呆瓜不受涡流、诺-达鲺的影响，也可能不受心上人或者哲学家影响，那么你可以放心地假设你没有醉酒或者中毒。"
+        }
+      ]
+    },
+    {
+      "heading": "伪装成呆瓜",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "死亡是你的归宿！自杀然后声明自己是"
+                },
+                {
+                  "kind": "text",
+                  "text": "呆瓜"
+                },
+                {
+                  "kind": "text",
+                  "text": "这可能会让你力挽狂澜。随着游戏的进行，一些邪恶的角色甚至会自然地导致邪恶玩家的死亡，这让伪装成"
+                },
+                {
+                  "kind": "text",
+                  "text": "呆瓜"
+                },
+                {
+                  "kind": "text",
+                  "text": "变得比通常更可行。如果你是一个刚刚传递了自己恶魔能力的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%96%B9%E5%8F%A4",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "方古"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，或者一个刚刚被"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BA%A1%E9%AA%A8%E9%AD%94",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "亡骨魔"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "杀死的爪牙，那就放心大胆的伪装自己的角色吧，让善良阵营的团队感受到恐惧。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "当你作为"
+                },
+                {
+                  "kind": "text",
+                  "text": "呆瓜"
+                },
+                {
+                  "kind": "text",
+                  "text": "“选择一名玩家”时，你有以下的一些选择："
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "选择一名你认为是善良阵营的玩家，且他是大家公认的好人——这样将使你博得该玩家的好感度，而且能让你看起来更值得信赖，进而意味着人们会听取你的建议，或者你的谎言，甚至相信你给出的信息。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "如果你伪装成"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "呆瓜"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "且伪装得非常可靠和可信的，选择一个你知道的邪恶玩家——因为大家都信任你，他们就会相信被选中的这个玩家是善良的好人，并且他们将在至少一段时间内免受怀疑。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "如果你伪装成"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "呆瓜"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "很可疑，选择一个你知道的好人玩家但是好人团队现在还无法确认他是好人的玩家。这将会让该玩家在接下来的游戏中被大家怀疑成你俩是一个阵营的玩家。如果你被当成真的邪恶玩家而被好人轮番攻击，他们也会这样对待该名玩家。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "最后，如果你伪装成"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "呆瓜"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "很可疑，而大家很清楚你想把一个善良阵营的玩家拉下水，通过选择一个邪恶阵营的玩家来反向欺骗他们，这让他们看起来是极好的，这个代价只是你的命而已。你越坚持他们是邪恶的，大家就越坚持他们是善良的。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "呆瓜"
+                },
+                {
+                  "kind": "text",
+                  "text": "是个很好的陷阱骗局。要么对自己的角色保持沉默，要么假装声明自己是另一个角色，然后再承认自己是笨蛋。因为这是一个真正的笨蛋会做的事情，所以你会比你直接承认你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "呆瓜"
+                },
+                {
+                  "kind": "text",
+                  "text": "更可信。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "对于喜欢长时间游戏的玩家来说，一个有趣的选择是私下告诉一两个玩家你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "呆瓜"
+                },
+                {
+                  "kind": "text",
+                  "text": "，然后同时公开声称自己是另一个角色。这是一个和善良阵营玩家建立信任的好方法，因为你可以说这个秘密是因为你相信他们不会杀了你。玩家喜欢被信任的感觉，在他们获得对你的说法产生怀疑的信息之前，他们可能会倾向于回报你。然后你可以享受各种各样的乐趣——例如，让这些玩家代表你传播错误信息，在你几乎不动手脚的情况下混淆有用的信息！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在你还活着的时候暴露你是个"
+                },
+                {
+                  "kind": "text",
+                  "text": "呆瓜"
+                },
+                {
+                  "kind": "text",
+                  "text": "不是个最佳的选择，但是有几个情况是非常有必要这样去做的。比如说，你在试图避免被处决！另一个非常明智的决定就是当你面临着公开表明的外来者的数量等于本应参与游戏的外来者的数量——这给了善良阵营非常多的有关哪一种恶魔在场的信息，并且让这些外来者成为值得信赖的善良玩家。通过暴露自己，你搅乱了场上的局势信息，让所有的外来者都变得可疑，并且让大家觉得恶魔就是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%96%B9%E5%8F%A4",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "方古"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。最后，最好是在游戏接近尾声的时候“透露”，最好是在最后一天，如果善良阵营不会给你太大的压力的话——当你不再“害怕”被恶魔杀死时，隐藏起来没有什么意义。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Klutz.bluff.441c92d4",
+          "text": "死亡是你的归宿！自杀然后声明自己是呆瓜这可能会让你力挽狂澜。随着游戏的进行，一些邪恶的角色甚至会自然地导致邪恶玩家的死亡，这让伪装成呆瓜变得比通常更可行。如果你是一个刚刚传递了自己恶魔能力的方古，或者一个刚刚被亡骨魔杀死的爪牙，那就放心大胆的伪装自己的角色吧，让善良阵营的团队感受到恐惧。"
+        },
+        {
+          "id": "Klutz.bluff.9a92c411",
+          "text": "当你作为呆瓜“选择一名玩家”时，你有以下的一些选择："
+        },
+        {
+          "id": "Klutz.bluff.22d1ba98",
+          "text": "选择一名你认为是善良阵营的玩家，且他是大家公认的好人——这样将使你博得该玩家的好感度，而且能让你看起来更值得信赖，进而意味着人们会听取你的建议，或者你的谎言，甚至相信你给出的信息。"
+        },
+        {
+          "id": "Klutz.bluff.be50dfef",
+          "text": "如果你伪装成呆瓜且伪装得非常可靠和可信的，选择一个你知道的邪恶玩家——因为大家都信任你，他们就会相信被选中的这个玩家是善良的好人，并且他们将在至少一段时间内免受怀疑。"
+        },
+        {
+          "id": "Klutz.bluff.66c66860",
+          "text": "如果你伪装成呆瓜很可疑，选择一个你知道的好人玩家但是好人团队现在还无法确认他是好人的玩家。这将会让该玩家在接下来的游戏中被大家怀疑成你俩是一个阵营的玩家。如果你被当成真的邪恶玩家而被好人轮番攻击，他们也会这样对待该名玩家。"
+        },
+        {
+          "id": "Klutz.bluff.ea9e6f4b",
+          "text": "最后，如果你伪装成呆瓜很可疑，而大家很清楚你想把一个善良阵营的玩家拉下水，通过选择一个邪恶阵营的玩家来反向欺骗他们，这让他们看起来是极好的，这个代价只是你的命而已。你越坚持他们是邪恶的，大家就越坚持他们是善良的。"
+        },
+        {
+          "id": "Klutz.bluff.2400f9f7",
+          "text": "呆瓜是个很好的陷阱骗局。要么对自己的角色保持沉默，要么假装声明自己是另一个角色，然后再承认自己是笨蛋。因为这是一个真正的笨蛋会做的事情，所以你会比你直接承认你是呆瓜更可信。"
+        },
+        {
+          "id": "Klutz.bluff.9a148829",
+          "text": "对于喜欢长时间游戏的玩家来说，一个有趣的选择是私下告诉一两个玩家你是呆瓜，然后同时公开声称自己是另一个角色。这是一个和善良阵营玩家建立信任的好方法，因为你可以说这个秘密是因为你相信他们不会杀了你。玩家喜欢被信任的感觉，在他们获得对你的说法产生怀疑的信息之前，他们可能会倾向于回报你。然后你可以享受各种各样的乐趣——例如，让这些玩家代表你传播错误信息，在你几乎不动手脚的情况下混淆有用的信息！"
+        },
+        {
+          "id": "Klutz.bluff.6f2ebea2",
+          "text": "在你还活着的时候暴露你是个呆瓜不是个最佳的选择，但是有几个情况是非常有必要这样去做的。比如说，你在试图避免被处决！另一个非常明智的决定就是当你面临着公开表明的外来者的数量等于本应参与游戏的外来者的数量——这给了善良阵营非常多的有关哪一种恶魔在场的信息，并且让这些外来者成为值得信赖的善良玩家。通过暴露自己，你搅乱了场上的局势信息，让所有的外来者都变得可疑，并且让大家觉得恶魔就是方古。最后，最好是在游戏接近尾声的时候“透露”，最好是在最后一天，如果善良阵营不会给你太大的压力的话——当你不再“害怕”被恶魔杀死时，隐藏起来没有什么意义。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Klutz"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%A2%A6%E6%AE%92%E6%98%A5%E5%AE%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "梦殒春宵"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A4%96%E6%9D%A5%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "外来者"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%AD%BB%E4%BA%A1%E8%A7%A6%E5%8F%91%E8%83%BD%E5%8A%9B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "死亡触发能力"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%AC%E5%BC%80%E8%A7%A6%E5%8F%91%E8%83%BD%E5%8A%9B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "公开触发能力"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%89%B9%E6%AE%8A%E8%83%9C%E5%88%A9%E5%A4%B1%E8%B4%A5%E6%9D%A1%E4%BB%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "特殊胜利失败条件"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "其他称呼（非官方，仅方便索引用）：傻瓜、笨蛋、白痴"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Klutz.角色信息.fad4ed9a",
+          "text": "英文名：Klutz"
+        },
+        {
+          "id": "Klutz.角色信息.865594ec",
+          "text": "所属剧本：梦殒春宵"
+        },
+        {
+          "id": "Klutz.角色信息.de9f32a9",
+          "text": "角色类型：外来者"
+        },
+        {
+          "id": "Klutz.角色信息.76c8555a",
+          "text": "角色能力类型：死亡触发能力、公开触发能力、特殊胜利失败条件"
+        },
+        {
+          "id": "Klutz.角色信息.c7b29a4e",
+          "text": "其他称呼（非官方，仅方便索引用）：傻瓜、笨蛋、白痴"
+        }
+      ]
+    }
   ]
 }

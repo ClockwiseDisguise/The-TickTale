@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import { wikiUrl } from '../src/wiki-reference.js';
-import { paragraphId, type Purpose, type SafeTag, type SourceNode } from '../src/knowledge/types.js';
+import { paragraphId, type Purpose, type ReadingSection, type SafeTag, type SourceNode } from '../src/knowledge/types.js';
 
 type HtmlNode = DefaultTreeAdapterTypes.Node;
 type Element = DefaultTreeAdapterTypes.Element;
@@ -41,6 +41,27 @@ export function extractSection(html: string, role: {id: string; name: string}, p
     [...walk(n)].some(h => isElement(h) && attr(h, 'id') === anchor) ||
     sourceText(safeNodes(children(n), wikiUrl(role))).trim() === anchor));
   if (!heading || !isElement(heading)) throw new Error('Missing source heading: ' + role.id + '/' + anchor);
+  const section = readHeading(heading, role, purpose, anchor);
+  if (!section.paragraphs.length) throw new Error('Empty source section: ' + role.id + '/' + anchor);
+  return { nodes: section.nodes, paragraphs: section.paragraphs };
+}
+
+/** Keep the article's source order, including headings outside the role advice tabs. */
+export function extractArticle(html: string, role: {id: string; name: string}, anchors: Partial<Record<Purpose, string>>): ReadingSection[] {
+  const names = new Map<string, string>(Object.entries(anchors).map(([purpose, label]) => [label, purpose]));
+  names.set('角色能力', 'ability');
+  names.set('角色简介', 'overview');
+  const sections: ReadingSection[] = [];
+  for (const node of walk(parseFragment(html))) {
+    if (!isElement(node) || node.tagName !== 'h2') continue;
+    const heading = sourceText(safeNodes(children(node), wikiUrl(role))).trim();
+    if (!heading || heading === '目录') continue;
+    sections.push(readHeading(node, role, names.get(heading) ?? heading, heading));
+  }
+  return sections;
+}
+
+function readHeading(heading: Element, role: {id: string; name: string}, purpose: string, anchor: string): ReadingSection {
   const parent = heading.parentNode;
   const start = parent && isElement(parent) && attr(parent, 'class')?.split(/\s+/).includes('mw-heading') ? parent : heading;
   const siblings = start.parentNode ? children(start.parentNode) : [];
@@ -69,6 +90,5 @@ export function extractSection(html: string, role: {id: string; name: string}, p
     }
   }
   record(nodes);
-  if (!paragraphs.length) throw new Error('Empty source section: ' + role.id + '/' + anchor);
-  return { nodes, paragraphs };
+  return { heading: anchor, nodes, paragraphs };
 }

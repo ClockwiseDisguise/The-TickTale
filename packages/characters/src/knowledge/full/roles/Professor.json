@@ -65,5 +65,1421 @@
       "id": "Professor.ability.c077287c",
       "sha256": "2ffd1edb7d8df04de04493d89dab1bfe0b2510cd4b55346cc354294b024838be"
     }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“过程很简单。将液压植入器连接到改良型气矩阵放大器上，加入20CC的伪多拉芬，让他的参数Z保持在20%以上，你丈夫就会重新活蹦乱跳。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "现在，我们需要的仅仅是一次雷击。”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Professor.背景故事.591085a7",
+          "text": "“过程很简单。将液压植入器连接到改良型气矩阵放大器上，加入20CC的伪多拉芬，让他的参数Z保持在20%以上，你丈夫就会重新活蹦乱跳。"
+        },
+        {
+          "id": "Professor.背景故事.b0dd77e6",
+          "text": "现在，我们需要的仅仅是一次雷击。”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "每局游戏限一次，在夜晚时*，你可以选择一名死亡的玩家：如果他是镇民，你会将他起死回生。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Professor.ability.c077287c",
+          "text": "每局游戏限一次，在夜晚时*，你可以选择一名死亡的玩家：如果他是镇民，你会将他起死回生。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "教授能让死者重获新生。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "每局游戏限一次，教授可以选择一名已死亡的玩家。如果该玩家是镇民，他将被复活，再次变成存活状态。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果教授选择了外来者、爪牙或恶魔，则无事发生，并且教授失去自己的能力。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "复活的玩家会重新获得自己的能力，即使是已经使用过的“每局游戏限一次”的能力也会重新获得。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "复活的镇民能不能在自己复活的当晚进行行动，取决于复活的镇民本该在教授之前还是之后行动。如果复活的镇民有“在你的首个夜晚”的能力，则会在教授重新入睡后立即被唤醒来使用这类能力。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Professor.overview.cb19cebb",
+          "text": "教授能让死者重获新生。"
+        },
+        {
+          "id": "Professor.overview.49d1594d",
+          "text": "每局游戏限一次，教授可以选择一名已死亡的玩家。如果该玩家是镇民，他将被复活，再次变成存活状态。"
+        },
+        {
+          "id": "Professor.overview.173416ce",
+          "text": "如果教授选择了外来者、爪牙或恶魔，则无事发生，并且教授失去自己的能力。"
+        },
+        {
+          "id": "Professor.overview.ac7a0a1c",
+          "text": "复活的玩家会重新获得自己的能力，即使是已经使用过的“每局游戏限一次”的能力也会重新获得。"
+        },
+        {
+          "id": "Professor.overview.bb9043a4",
+          "text": "复活的镇民能不能在自己复活的当晚进行行动，取决于复活的镇民本该在教授之前还是之后行动。如果复活的镇民有“在你的首个夜晚”的能力，则会在教授重新入睡后立即被唤醒来使用这类能力。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "教授"
+        },
+        {
+          "kind": "text",
+          "text": "选择了一名声称自己是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+          "children": [
+            {
+              "kind": "text",
+              "text": "茶艺师"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的已死亡玩家。该玩家实际上是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%96%AF%E5%AD%90",
+          "children": [
+            {
+              "kind": "text",
+              "text": "疯子"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。无人被复活。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "教授"
+        },
+        {
+          "kind": "text",
+          "text": "复活了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A5%96%E6%AF%8D",
+          "children": [
+            {
+              "kind": "text",
+              "text": "祖母"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A5%96%E6%AF%8D",
+          "children": [
+            {
+              "kind": "text",
+              "text": "祖母"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "得知了一名善良玩家的角色。在黎明，所有玩家都得知这名"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A5%96%E6%AF%8D",
+          "children": [
+            {
+              "kind": "text",
+              "text": "祖母"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "玩家复活了，但是并不知道该玩家是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A5%96%E6%AF%8D",
+          "children": [
+            {
+              "kind": "text",
+              "text": "祖母"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "醉酒的"
+        },
+        {
+          "kind": "text",
+          "text": "教授"
+        },
+        {
+          "kind": "text",
+          "text": "选择复活"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%90%9F%E6%B8%B8%E8%AF%97%E4%BA%BA",
+          "children": [
+            {
+              "kind": "text",
+              "text": "吟游诗人"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "text",
+          "text": "教授"
+        },
+        {
+          "kind": "text",
+          "text": "不得而知的是，当晚"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B2%99%E5%B7%B4%E6%B4%9B%E6%96%AF",
+          "children": [
+            {
+              "kind": "text",
+              "text": "沙巴洛斯"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "反刍了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%90%9F%E6%B8%B8%E8%AF%97%E4%BA%BA",
+          "children": [
+            {
+              "kind": "text",
+              "text": "吟游诗人"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，他现在已经是存活状态。说书人摇头表示不行，因为"
+        },
+        {
+          "kind": "text",
+          "text": "教授"
+        },
+        {
+          "kind": "text",
+          "text": "必须选择一名已死亡的玩家。"
+        },
+        {
+          "kind": "text",
+          "text": "教授"
+        },
+        {
+          "kind": "text",
+          "text": "改为选择了已死亡的"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BC%84%E8%87%A3",
+          "children": [
+            {
+              "kind": "text",
+              "text": "弄臣"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。因为"
+        },
+        {
+          "kind": "text",
+          "text": "教授"
+        },
+        {
+          "kind": "text",
+          "text": "醉酒，无事发生，并且"
+        },
+        {
+          "kind": "text",
+          "text": "教授"
+        },
+        {
+          "kind": "text",
+          "text": "不能再次使用自己的能力。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "除首夜以外的夜晚，唤醒教授。教授要么摇头表示不使用能力，要么指向一名已死亡的玩家。让教授重新入睡。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "如果教授选择了一名已死亡的镇民，所选玩家再次变成存活状态——将教授的“复活”提示标记放置到该玩家的角色标记旁，并移除其帷幕标记。（如果被复活的玩家其角色在当晚的后续时段中应该被唤醒，则照常唤醒。如果该玩家的角色只会在首个夜晚被唤醒，则立即唤醒该玩家来使用自己的能力。）黎明时，在宣布哪些玩家死亡后，宣布哪些玩家再次变成存活状态了。（不要说明原因。）教授失去自己的能力——将“失去能力”提示标记放置到教授的角色标记旁，并从夜晚顺序表上移除其夜晚标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Professor.运作方式.b26d9804",
+          "text": "除首夜以外的夜晚，唤醒教授。教授要么摇头表示不使用能力，要么指向一名已死亡的玩家。让教授重新入睡。"
+        },
+        {
+          "id": "Professor.运作方式.50ff37c6",
+          "text": "如果教授选择了一名已死亡的镇民，所选玩家再次变成存活状态——将教授的“复活”提示标记放置到该玩家的角色标记旁，并移除其帷幕标记。（如果被复活的玩家其角色在当晚的后续时段中应该被唤醒，则照常唤醒。如果该玩家的角色只会在首个夜晚被唤醒，则立即唤醒该玩家来使用自己的能力。）黎明时，在宣布哪些玩家死亡后，宣布哪些玩家再次变成存活状态了。（不要说明原因。）教授失去自己的能力——将“失去能力”提示标记放置到教授的角色标记旁，并从夜晚顺序表上移除其夜晚标记。"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "复活"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在教授夜晚行动时选择使用能力，并选择了一名已死亡的玩家后。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：如果在被教授选择时，该玩家的角色类型是镇民，且教授未醉酒中毒，则在该玩家的角色标记旁放置，用以提醒说书人在黎明时分宣布当晚的复活玩家。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：在黎明时宣布复活玩家后，说书人可以任由自己方便来进行移除。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "失去能力"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在教授夜晚行动时选择使用能力，并选择了一名已死亡的玩家后。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：只要教授选择了已死亡玩家，不论教授是否醉酒中毒，都会将此标记放置在教授角色标记旁。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：教授死亡或离场时。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Professor.提示标记.eef99659",
+          "text": "复活"
+        },
+        {
+          "id": "Professor.提示标记.3d10d3a1",
+          "text": "放置时机：在教授夜晚行动时选择使用能力，并选择了一名已死亡的玩家后。"
+        },
+        {
+          "id": "Professor.提示标记.74c1a7e8",
+          "text": "放置条件：如果在被教授选择时，该玩家的角色类型是镇民，且教授未醉酒中毒，则在该玩家的角色标记旁放置，用以提醒说书人在黎明时分宣布当晚的复活玩家。"
+        },
+        {
+          "id": "Professor.提示标记.91bf3295",
+          "text": "移除时机：在黎明时宣布复活玩家后，说书人可以任由自己方便来进行移除。"
+        },
+        {
+          "id": "Professor.提示标记.92ff56a9",
+          "text": "失去能力"
+        },
+        {
+          "id": "Professor.提示标记.3d10d3a1",
+          "text": "放置时机：在教授夜晚行动时选择使用能力，并选择了一名已死亡的玩家后。"
+        },
+        {
+          "id": "Professor.提示标记.f35882bf",
+          "text": "放置条件：只要教授选择了已死亡玩家，不论教授是否醉酒中毒，都会将此标记放置在教授角色标记旁。"
+        },
+        {
+          "id": "Professor.提示标记.ee32c80c",
+          "text": "移除时机：教授死亡或离场时。"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果在城镇广场上没有死亡玩家，则无需唤醒教授（即使可能已经有人死亡，但还未被说书人告知）。"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E5%A5%B3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "侍女"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "也不会因此检测到教授因为自身能力被唤醒。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "相克规则（与华灯系列角色）：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8B%B8%E7%8C%AB",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "狸猫"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：如果狸猫与使用过能力的教授交换角色，新教授仍然失去能力。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Professor.rules.cac85017",
+          "text": "如果在城镇广场上没有死亡玩家，则无需唤醒教授（即使可能已经有人死亡，但还未被说书人告知）。侍女也不会因此检测到教授因为自身能力被唤醒。"
+        },
+        {
+          "id": "Professor.rules.2eaee2fb",
+          "text": "相克规则（与华灯系列角色）："
+        },
+        {
+          "id": "Professor.rules.3a099e6a",
+          "text": "狸猫：如果狸猫与使用过能力的教授交换角色，新教授仍然失去能力。"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "尽可能早地使用你的能力！邪恶的玩家真的不想让你活着，所以尽快触发你的能力会给你带来优势。此外，在游戏早期死亡的玩家更有可能是善良的镇民，因为他们占多数，而邪恶方会互相保护。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "也可以在游戏后期使用你的能力！虽然有风险，但在游戏快结束时，复活善良镇民对邪恶阵营玩家极有破坏性。善良阵营玩家将能够在你和你复活的镇民周围团结起来，而邪恶阵营玩家更难伪装自己，因为游戏已经到了后期。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "请记住，如果你的能力失败，死去的玩家要么是邪恶的，要么是外来者。不要马上下结论——你可能已经选中了一个"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "僵怖"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或困惑的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%96%AF%E5%AD%90",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "疯子"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "复活夜晚死亡的玩家，而不是被处决的玩家。晚上死去的玩家，更可能是善良的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你认为白天的处决犯了错误，请复活被处决的玩家！如果你的能力有效，你就救活了一个无辜的镇民。如果不是，那么你可以非常确定他们第一次执行它们是正确的。 （策略：向你认为善良的玩家展示自己的角色，并要求他们被故意处决，这样你就可以把他们带回来，证明你们俩。这在游戏早期尤其有效！）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "成功复活一个镇民，你将成为游戏中更值得信赖的善良玩家之一。虽然你仍可能被怀疑（"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B2%99%E5%B7%B4%E6%B4%9B%E6%96%AF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "沙巴洛斯"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "始终是一个问题），但你和你复活的镇民可以互相信任，并且大多数其他玩家会想加入你们！利用这个优势，面对邪恶阵营团结善良阵营玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在选择复活谁时，请提前告诉玩家你打算做什么。这不仅为你不是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B2%99%E5%B7%B4%E6%B4%9B%E6%96%AF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "沙巴洛斯"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的事实提供了可信度（因为说书人可以选择谁被反刍），而且这也意味着如果他们是一个出于任何原因以镇民角色虚张声势的外来者，他们可以提醒你。此外，如果有些玩家同意执行此计划，但是没有复活成功，那你可以怀疑他们是邪恶的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Professor.play.568a6eed",
+          "text": "尽可能早地使用你的能力！邪恶的玩家真的不想让你活着，所以尽快触发你的能力会给你带来优势。此外，在游戏早期死亡的玩家更有可能是善良的镇民，因为他们占多数，而邪恶方会互相保护。"
+        },
+        {
+          "id": "Professor.play.381bd31b",
+          "text": "也可以在游戏后期使用你的能力！虽然有风险，但在游戏快结束时，复活善良镇民对邪恶阵营玩家极有破坏性。善良阵营玩家将能够在你和你复活的镇民周围团结起来，而邪恶阵营玩家更难伪装自己，因为游戏已经到了后期。"
+        },
+        {
+          "id": "Professor.play.1342dda5",
+          "text": "请记住，如果你的能力失败，死去的玩家要么是邪恶的，要么是外来者。不要马上下结论——你可能已经选中了一个僵怖或困惑的疯子！"
+        },
+        {
+          "id": "Professor.play.0655ea74",
+          "text": "复活夜晚死亡的玩家，而不是被处决的玩家。晚上死去的玩家，更可能是善良的。"
+        },
+        {
+          "id": "Professor.play.36375938",
+          "text": "如果你认为白天的处决犯了错误，请复活被处决的玩家！如果你的能力有效，你就救活了一个无辜的镇民。如果不是，那么你可以非常确定他们第一次执行它们是正确的。 （策略：向你认为善良的玩家展示自己的角色，并要求他们被故意处决，这样你就可以把他们带回来，证明你们俩。这在游戏早期尤其有效！）"
+        },
+        {
+          "id": "Professor.play.4c1b5075",
+          "text": "成功复活一个镇民，你将成为游戏中更值得信赖的善良玩家之一。虽然你仍可能被怀疑（沙巴洛斯始终是一个问题），但你和你复活的镇民可以互相信任，并且大多数其他玩家会想加入你们！利用这个优势，面对邪恶阵营团结善良阵营玩家。"
+        },
+        {
+          "id": "Professor.play.0141d500",
+          "text": "在选择复活谁时，请提前告诉玩家你打算做什么。这不仅为你不是沙巴洛斯的事实提供了可信度（因为说书人可以选择谁被反刍），而且这也意味着如果他们是一个出于任何原因以镇民角色虚张声势的外来者，他们可以提醒你。此外，如果有些玩家同意执行此计划，但是没有复活成功，那你可以怀疑他们是邪恶的。"
+        }
+      ]
+    },
+    {
+      "heading": "伪装成教授",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "当你要伪装成教授的时候，这里有几件事你应该记住：\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你不能复活任何人。准备好解释你的能力失败的原因。"
+                },
+                {
+                  "kind": "text",
+                  "text": "教授"
+                },
+                {
+                  "kind": "text",
+                  "text": "通常比"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BB%AF%E6%9C%88%E5%88%9D%E5%8D%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "黯月初升"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "剧本中的其他善良角色更难虚张声势，所以你需要提前考虑。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "声称在别的玩家认为可疑的玩家身上使用了你的"
+                },
+                {
+                  "kind": "text",
+                  "text": "教授"
+                },
+                {
+                  "kind": "text",
+                  "text": "能力。你可以声称想要“测试”以查看他们是否真的是镇民。选择一个可疑的玩家更有可能让你看起来像个善良玩家，所以如果你是一个恶魔而不是一个爪牙，那么这个方法会更有用。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "声称在值得信赖的善良玩家身上使用了你的能力。当什么都没有发生时，小组会假设（除非你能说服他们你因为某种原因醉酒或中毒了）你们中的一个是邪恶的。很可能的是那名玩家是受信任的，而你不是。如果你是一个爪牙，这个策略会更有用，因为被处决通常是一件好事。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果恶魔是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B2%99%E5%B7%B4%E6%B4%9B%E6%96%AF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "沙巴洛斯"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，而玩家在夜晚被反刍，这可能看起来与"
+                },
+                {
+                  "kind": "text",
+                  "text": "教授"
+                },
+                {
+                  "kind": "text",
+                  "text": "复活某人相同。如果你认为这可能会发生，或者如果你机智敏捷并且可以在早上声称昨晚的被复活的玩家是由于你的能力，你可以说服别的玩家你有效地使用了你的能力。如果反刍的玩家实际上是爪牙，这将造成双重破坏。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你是一名善良的玩家，自称"
+                },
+                {
+                  "kind": "text",
+                  "text": "教授"
+                },
+                {
+                  "kind": "text",
+                  "text": "并且已经使用自己的能力（但没有发生任何事情），可能是保持足够长的生命以使用你的实际能力的好方法。恶魔通常对攻击失去能力的"
+                },
+                {
+                  "kind": "text",
+                  "text": "教授"
+                },
+                {
+                  "kind": "text",
+                  "text": "不感兴趣，因为他们不再是威胁。例如，如果你是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E8%87%A3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "侍臣"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，但想确保你能活到足够长的时间来确保你的能力没有中毒，那么声称自己不再有能力的"
+                },
+                {
+                  "kind": "text",
+                  "text": "教授"
+                },
+                {
+                  "kind": "text",
+                  "text": "通常会让你活得足够长。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Professor.bluff.ac2db5f1",
+          "text": "当你要伪装成教授的时候，这里有几件事你应该记住："
+        },
+        {
+          "id": "Professor.bluff.c6eadde4",
+          "text": "你不能复活任何人。准备好解释你的能力失败的原因。教授通常比黯月初升剧本中的其他善良角色更难虚张声势，所以你需要提前考虑。"
+        },
+        {
+          "id": "Professor.bluff.2bed3015",
+          "text": "声称在别的玩家认为可疑的玩家身上使用了你的教授能力。你可以声称想要“测试”以查看他们是否真的是镇民。选择一个可疑的玩家更有可能让你看起来像个善良玩家，所以如果你是一个恶魔而不是一个爪牙，那么这个方法会更有用。"
+        },
+        {
+          "id": "Professor.bluff.ec614344",
+          "text": "声称在值得信赖的善良玩家身上使用了你的能力。当什么都没有发生时，小组会假设（除非你能说服他们你因为某种原因醉酒或中毒了）你们中的一个是邪恶的。很可能的是那名玩家是受信任的，而你不是。如果你是一个爪牙，这个策略会更有用，因为被处决通常是一件好事。"
+        },
+        {
+          "id": "Professor.bluff.8250d44b",
+          "text": "如果恶魔是沙巴洛斯，而玩家在夜晚被反刍，这可能看起来与教授复活某人相同。如果你认为这可能会发生，或者如果你机智敏捷并且可以在早上声称昨晚的被复活的玩家是由于你的能力，你可以说服别的玩家你有效地使用了你的能力。如果反刍的玩家实际上是爪牙，这将造成双重破坏。"
+        },
+        {
+          "id": "Professor.bluff.91f32c2a",
+          "text": "如果你是一名善良的玩家，自称教授并且已经使用自己的能力（但没有发生任何事情），可能是保持足够长的生命以使用你的实际能力的好方法。恶魔通常对攻击失去能力的教授不感兴趣，因为他们不再是威胁。例如，如果你是侍臣，但想确保你能活到足够长的时间来确保你的能力没有中毒，那么声称自己不再有能力的教授通常会让你活得足够长。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Professor"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BB%AF%E6%9C%88%E5%88%9D%E5%8D%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "黯月初升"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E6%B0%91",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "镇民"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A4%8D%E6%B4%BB",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "复活"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%90%E6%AC%A1%E8%83%BD%E5%8A%9B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "限次能力"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Professor.角色信息.82849f03",
+          "text": "英文名：Professor"
+        },
+        {
+          "id": "Professor.角色信息.0304bf59",
+          "text": "所属剧本：黯月初升"
+        },
+        {
+          "id": "Professor.角色信息.81ebc31f",
+          "text": "角色类型：镇民"
+        },
+        {
+          "id": "Professor.角色信息.0f93ad11",
+          "text": "角色能力类型：复活、限次能力"
+        }
+      ]
+    }
   ]
 }

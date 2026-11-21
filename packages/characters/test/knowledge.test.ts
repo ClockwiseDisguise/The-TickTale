@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { KNOWLEDGE_VERSION, selectBrief } from '../src/knowledge/brief.js';
-import { readFull } from '../src/knowledge/catalog.js';
+import { KNOWLEDGE_VERSION as WIKI_VERSION, readFull, readRoleArticle } from '../src/knowledge/catalog.js';
 import { publicRoleDescriptions } from '../src/public-role-descriptions.js';
 import { buildManifest, checkPacket, verifyKnowledge } from '../scripts/wiki-verify.js';
 import { extractSection, hash, sourceText } from '../scripts/wiki-source.js';
@@ -11,6 +11,19 @@ import reviewed from '../src/knowledge/brief/reviewed-hashes.json' with { type: 
 import type { ReviewedPacket } from '../src/knowledge/types.js';
 
 describe('versioned role knowledge', () => {
+  it('ships all 72 complete articles, with their source advice in the correct role revision', async () => {
+    let sections = 0;
+    for (const role of publicRoleDescriptions) {
+      const article = await readRoleArticle(WIKI_VERSION, role.id);
+      expect(article?.map(s => s.heading), role.id).toEqual(expect.arrayContaining(['角色能力', '角色简介', '范例', '运作方式', '提示与技巧']));
+      const purpose = role.category === 'minion' || role.category === 'demon' ? 'counter' : 'bluff';
+      const advice = await readFull(WIKI_VERSION, role.id, purpose);
+      expect(advice?.source.origin, role.id).toBe('wiki-original');
+      expect(advice?.paragraphs.length, role.id).toBeGreaterThan(0);
+      sections += article!.length;
+    }
+    expect(sections).toBe(702);
+  });
   it('keeps linked conditions and exceptions together or omits the entire packet', async () => {
     const selected = selectBrief(KNOWLEDGE_VERSION, 'investigator', 'rules', [], 600);
     expect(selected.packets).toHaveLength(1);
@@ -20,7 +33,7 @@ describe('versioned role knowledge', () => {
     }
     expect(selectBrief(KNOWLEDGE_VERSION, 'Investigator', 'rules', [], packet.text.length - 1))
       .toMatchObject({ packets: [], omitted: 'budget' });
-    const rules = await readFull(KNOWLEDGE_VERSION, 'investigator', 'rules');
+    const rules = await readFull(WIKI_VERSION, 'investigator', 'rules');
     expect(rules?.status).toBe('available');
     expect(rules?.paragraphs.some(p => packet.paragraphRefs.includes(p.id))).toBe(true);
   });
@@ -28,8 +41,8 @@ describe('versioned role knowledge', () => {
   it('links the extra day outcome to the pinned Mastermind role overview', async () => {
     const packet = selectBrief(KNOWLEDGE_VERSION, 'Mastermind', 'rules', [], 600).packets[0]!;
     expect(packet.text).toContain('无人被处决，善良获胜');
-    const overview = await readFull(KNOWLEDGE_VERSION, 'Mastermind', 'overview');
-    expect(overview?.status).toBe('source-link');
+    const overview = await readFull(WIKI_VERSION, 'Mastermind', 'overview');
+    expect(overview?.status).toBe('available');
     expect(overview?.source.url).toContain(encodeURIComponent('角色简介'));
     expect(overview?.paragraphRefs.some(ref => packet.paragraphRefs.includes(ref))).toBe(true);
   });
@@ -58,7 +71,7 @@ describe('versioned role knowledge', () => {
       const selection = selectBrief(KNOWLEDGE_VERSION,role.id,'rules',[],600);
       expect(selection.packets, role.id).toHaveLength(1);
       const packet = selection.packets[0]!;
-      const ability = await readFull(KNOWLEDGE_VERSION,role.id,'ability');
+      const ability = await readFull(WIKI_VERSION,role.id,'ability');
       expect(packet.paragraphRefs.some(id => ability?.paragraphRefs.includes(id)),role.id).toBe(true);
       expect(selectBrief(KNOWLEDGE_VERSION,role.id,'rules',[],packet.text.length-1).packets).toEqual([]);
     }
@@ -96,7 +109,7 @@ describe('versioned role knowledge', () => {
 
   it('rebuilds the same content hashes and coverage using only local inputs', async () => {
     const published = await verifyKnowledge();
-    expect(await buildManifest(KNOWLEDGE_VERSION)).toEqual(published);
+    expect(await buildManifest(WIKI_VERSION)).toEqual(published);
     expect(published.coverage).toMatchObject({ roles:72, localPlay:72, sourceBluff:51, sourceCounter:21, articles:2 });
     expect(published.coverage.playablePlugins).toBeLessThan(published.coverage.roles);
   });
@@ -104,7 +117,7 @@ describe('versioned role knowledge', () => {
   it('resolves each strategy to the pinned local paragraph or its external source receipt', async () => {
     for (const role of publicRoleDescriptions) {
       for (const purpose of ['play', role.category === 'minion' || role.category === 'demon' ? 'counter' : 'bluff'] as const) {
-        const full = await readFull(KNOWLEDGE_VERSION,role.id,purpose);
+        const full = await readFull(WIKI_VERSION,role.id,purpose);
         const packet = selectBrief(KNOWLEDGE_VERSION,role.id,purpose,[],300).packets[0]!;
         expect(full?.source.revisionId,packet.id).toBe(packet.sourceRevision);
         for (const id of packet.paragraphRefs) expect(full?.paragraphRefs,packet.id).toContain(id);

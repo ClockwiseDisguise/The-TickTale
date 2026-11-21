@@ -3,8 +3,8 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { publicRoleDescriptions } from '../src/public-role-descriptions.js';
 import { WIKI_ORIGIN, wikiTitle } from '../src/wiki-reference.js';
-import type { Purpose, RoleWikiDetail } from '../src/knowledge/types.js';
-import { extractSection, hash, sourceText } from './wiki-source.js';
+import type { RoleWikiDetail } from '../src/knowledge/types.js';
+import { extractArticle, extractSection, hash, sourceText } from './wiki-source.js';
 import { buildManifest } from './wiki-verify.js';
 
 const root = fileURLToPath(new URL('../src/knowledge/', import.meta.url));
@@ -56,14 +56,16 @@ export async function importWiki(snapshotDir: string, output?: string, grantFile
       references[role.id] = { revisionId: parse.revid, anchor, sha256,
         paragraphs: advice.paragraphs.map(p => ({ id: p.id, sha256: hash(p.text) })) };
       if (JSON.stringify(detail.citedSection?.paragraphs) !== JSON.stringify(references[role.id]?.paragraphs)) throw Error('Changed paragraph references: ' + role.id);
-      const originals: NonNullable<RoleWikiDetail['originals']> = { [purpose]: advice };
-      for (const other of ['rules','play'] as Purpose[]) {
-        const heading = detail.source.sections[other];
-        if (heading) originals[other] = extractSection(parse.text, role, other, heading);
-      }
       if (stage && grant && Object.hasOwn(grant.revisions, role.id)) {
         if (grant.revisions[role.id] !== parse.revid) throw new Error('Grant does not cover this revision: ' + role.id);
-        detail.originals = originals;
+        const sections = extractArticle(parse.text, role, detail.source.sections);
+        for (const name of ['角色能力', '角色简介', ...Object.values(detail.source.sections)]) {
+          if (!sections.find(section => section.heading === name)?.paragraphs.length) throw Error('Missing source content: ' + role.id + '/' + name);
+        }
+        const publishedAdvice = sections.find(section => section.heading === anchor)!;
+        if (hash(sourceText(publishedAdvice.nodes)) !== sha256) throw Error('Published advice differs: ' + role.id);
+        detail.readingSections = sections;
+        delete detail.originals;
         await writeFile(join(stage, 'full/roles', role.id + '.json'), JSON.stringify(detail, null, 2) + '\n');
       }
     }

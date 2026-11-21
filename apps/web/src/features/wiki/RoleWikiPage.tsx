@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { OfficialWikiAdvice } from './OfficialWikiAdvice';
+import { FullRoleArticle, OfficialWikiAdvice } from './OfficialWikiAdvice';
 import { ArrowLeft, ExternalLink, Home } from 'lucide-react';
 import { CATEGORY_NAMES, SCRIPTS } from '../../shared/roles/catalog';
 import type { Role } from '../../shared/roles/catalog';
@@ -16,7 +16,7 @@ function focusSection(section: WikiRoleSection) {
 }
 
 export function RoleWikiPage({ role, section, onBack, onHome }: {
-  role: Role; section?: WikiRoleSection | null; onBack(): void; onHome(): void;
+  role: Role; section?: WikiRoleSection | null; onBack(): void; onHome?(): void;
 }) {
   const source = ROLE_WIKI_SOURCES[role.id];
   const scripts = SCRIPTS.filter(script => script.roles.includes(role.id)).map(script => script.name).join(' / ');
@@ -36,7 +36,7 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
   return <main className="account-main wiki-page wiki-role-page">
     <div className="wiki-role-nav">
       <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回钟楼百科</button>
-      <button type="button" className="back-link" onClick={onHome}><Home size={16} />返回大厅</button>
+      {onHome && <button type="button" className="back-link" onClick={onHome}><Home size={16} />返回大厅</button>}
     </div>
     <header className="wiki-role-hero">
       <RoleIcon role={role} size={76} />
@@ -62,10 +62,11 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
 
           <OfficialWikiAdvice key={role.id + item.id} role={role} section={item.id} />
         </section>)}
+        <FullRoleArticle key={role.id} role={role} />
       </div>
     </div>
     <footer className="wiki-footer wiki-role-source">
-      <p>规则细节和游玩建议可在本地阅读。各节的原文链接指向钟楼百科。能力文本以游戏内与官方资料为准。内容权利归原作者所有，本站与来源站点无隶属关系。</p>
+      <p>正文来源于钟楼百科，各节的原文链接指向收录时的修订版本。内容权利归原作者所有，本站与来源站点无隶属关系。</p>
       <a className="button button--secondary" href={wikiSourceUrl(role)} target="_blank" rel="noopener noreferrer">
         查看社区 Wiki 原文<ExternalLink size={16} aria-hidden="true" />
       </a>

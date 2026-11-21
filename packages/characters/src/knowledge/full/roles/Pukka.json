@@ -65,5 +65,2096 @@
       "id": "Pukka.ability.c82c1e08",
       "sha256": "129d96ebad9f9d72b886c3cefa3bf735176978fc80261f14a0550ea49f7cd85a"
     }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“您人真好，发生了这样的事情，您还愿意让我来您金碧辉煌的家里做客。我很抱歉，刚才不小心划伤了您。这是一点点赔礼，没事的，请收下吧，把这根金牙签当做我那卑微的歉意吧。”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Pukka.背景故事.0814cc41",
+          "text": "“您人真好，发生了这样的事情，您还愿意让我来您金碧辉煌的家里做客。我很抱歉，刚才不小心划伤了您。这是一点点赔礼，没事的，请收下吧，把这根金牙签当做我那卑微的歉意吧。”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "每个夜晚，你要选择一名玩家：他中毒。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "上个因你的能力中毒的玩家会死亡并恢复健康。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Pukka.ability.62e14762",
+          "text": "每个夜晚，你要选择一名玩家：他中毒。"
+        },
+        {
+          "id": "Pukka.ability.c82c1e08",
+          "text": "上个因你的能力中毒的玩家会死亡并恢复健康。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "普卡能让他的受害者中毒，并在之后毒发身亡。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "当普卡攻击时，他的受害者会立即中毒。在下一个夜晚，该名玩家会在普卡发起下一次攻击之后的时间点死亡。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "不同于其他恶魔，普卡在首个夜晚就会行动。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "驱魔人能防止普卡被唤醒来使玩家中毒。旅店老板能防止普卡杀死已经中毒的玩家，随后该玩家会恢复健康。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果醉酒状态的普卡选择了一名玩家，该玩家不会中毒，也不会在下一个夜晚死亡。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果普卡在上一个夜晚选择玩家时是清醒的，但是当晚醉酒了，该玩家不会死亡。但是当普卡恢复清醒，中毒效果会恢复，且会在随后的夜晚杀死该玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Pukka.overview.f550541a",
+          "text": "普卡能让他的受害者中毒，并在之后毒发身亡。"
+        },
+        {
+          "id": "Pukka.overview.e334be18",
+          "text": "当普卡攻击时，他的受害者会立即中毒。在下一个夜晚，该名玩家会在普卡发起下一次攻击之后的时间点死亡。"
+        },
+        {
+          "id": "Pukka.overview.95c4c014",
+          "text": "不同于其他恶魔，普卡在首个夜晚就会行动。"
+        },
+        {
+          "id": "Pukka.overview.ce6088d5",
+          "text": "驱魔人能防止普卡被唤醒来使玩家中毒。旅店老板能防止普卡杀死已经中毒的玩家，随后该玩家会恢复健康。"
+        },
+        {
+          "id": "Pukka.overview.30d0418d",
+          "text": "如果醉酒状态的普卡选择了一名玩家，该玩家不会中毒，也不会在下一个夜晚死亡。"
+        },
+        {
+          "id": "Pukka.overview.86066a6a",
+          "text": "如果普卡在上一个夜晚选择玩家时是清醒的，但是当晚醉酒了，该玩家不会死亡。但是当普卡恢复清醒，中毒效果会恢复，且会在随后的夜晚杀死该玩家。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "普卡"
+        },
+        {
+          "kind": "text",
+          "text": "使"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E5%A5%B3",
+          "children": [
+            {
+              "kind": "text",
+              "text": "侍女"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "中毒。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E5%A5%B3",
+          "children": [
+            {
+              "kind": "text",
+              "text": "侍女"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "得到错误信息。下一夜，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E5%A5%B3",
+          "children": [
+            {
+              "kind": "text",
+              "text": "侍女"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "死亡。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "普卡"
+        },
+        {
+          "kind": "text",
+          "text": "使"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BC%84%E8%87%A3",
+          "children": [
+            {
+              "kind": "text",
+              "text": "弄臣"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "中毒。在下个白天，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BC%84%E8%87%A3",
+          "children": [
+            {
+              "kind": "text",
+              "text": "弄臣"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "被处决且死亡，因为他没有能力。在下个夜晚，无人死亡，且"
+        },
+        {
+          "kind": "text",
+          "text": "普卡"
+        },
+        {
+          "kind": "text",
+          "text": "使"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%A0%E8%B0%A3%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "造谣者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "中毒。再下个夜晚，醉酒状态的"
+        },
+        {
+          "kind": "text",
+          "text": "普卡"
+        },
+        {
+          "kind": "text",
+          "text": "试图使"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BF%AE%E8%A1%A5%E5%8C%A0",
+          "children": [
+            {
+              "kind": "text",
+              "text": "修补匠"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "中毒，但没有成功。再下个夜晚，恢复清醒的"
+        },
+        {
+          "kind": "text",
+          "text": "普卡"
+        },
+        {
+          "kind": "text",
+          "text": "让"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%A0%E8%B0%A3%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "造谣者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "死亡。\n"
+        },
+        {
+          "kind": "element",
+          "tag": "i",
+          "children": [
+            {
+              "kind": "text",
+              "text": "（因为普卡的致死能力只看他上一个成功中毒的角色，因此会跳过修补匠。在普卡醉酒期间，虽然造谣者不再中毒，但不会因此移除造谣者的中毒标记，并在普卡恢复清醒的时候立刻让原本选择的造谣者重新中毒。因此轮到普卡行动时，造谣者就会死亡。）"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "普卡"
+        },
+        {
+          "kind": "text",
+          "text": "使"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%92%8C%E5%B9%B3%E4%B8%BB%E4%B9%89%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "和平主义者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "中毒。在下一个夜晚，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A9%B1%E9%AD%94%E4%BA%BA",
+          "children": [
+            {
+              "kind": "text",
+              "text": "驱魔人"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "选择了"
+        },
+        {
+          "kind": "text",
+          "text": "普卡"
+        },
+        {
+          "kind": "text",
+          "text": "，阻止了他当晚被唤醒。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%92%8C%E5%B9%B3%E4%B8%BB%E4%B9%89%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "和平主义者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "死亡，但是"
+        },
+        {
+          "kind": "text",
+          "text": "普卡"
+        },
+        {
+          "kind": "text",
+          "text": "当晚没有被唤醒以发起攻击。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9C%88%E4%B9%8B%E5%AD%90",
+          "children": [
+            {
+              "kind": "text",
+              "text": "月之子"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "被处决并死亡，并选择了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E8%87%A3",
+          "children": [
+            {
+              "kind": "text",
+              "text": "侍臣"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。当晚，"
+        },
+        {
+          "kind": "text",
+          "text": "普卡"
+        },
+        {
+          "kind": "text",
+          "text": "选择了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9C%88%E4%B9%8B%E5%AD%90",
+          "children": [
+            {
+              "kind": "text",
+              "text": "月之子"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E8%87%A3",
+          "children": [
+            {
+              "kind": "text",
+              "text": "侍臣"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "没有死亡，因为已死亡的"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9C%88%E4%B9%8B%E5%AD%90",
+          "children": [
+            {
+              "kind": "text",
+              "text": "月之子"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "中毒了。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "每个夜晚，唤醒普卡。让普卡指向任意一名玩家。让普卡重新入睡。所选玩家中毒——将“中毒”提示标记放置到该玩家的角色标记旁。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "除了首个夜晚以外的每个夜晚，其他标有普卡的“中毒”提示标记的玩家死亡——将“死亡”提示标记放置到这些玩家的角色标记旁，然后移除他们的“中毒”提示标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "被普卡杀死的玩家在死亡时仍然中毒。如果有来自其他剧本的角色，你可能需要将“中毒”标记保留在“死亡”标记旁，直到这些角色的死亡能力结算完毕。例如，如果普卡杀死了贤者，贤者可能会因为中毒效果而获得错误信息。 \n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Pukka.运作方式.1ca8f8da",
+          "text": "每个夜晚，唤醒普卡。让普卡指向任意一名玩家。让普卡重新入睡。所选玩家中毒——将“中毒”提示标记放置到该玩家的角色标记旁。"
+        },
+        {
+          "id": "Pukka.运作方式.7d2dac21",
+          "text": "除了首个夜晚以外的每个夜晚，其他标有普卡的“中毒”提示标记的玩家死亡——将“死亡”提示标记放置到这些玩家的角色标记旁，然后移除他们的“中毒”提示标记。"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "中毒"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在普卡夜晚行动并选择了玩家后放置。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：普卡选择的玩家能因普卡而中毒，且普卡未醉酒中毒，那么在该玩家的角色标记旁放置普卡的中毒标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：当普卡的能力满足让被中毒标记的角色死亡时，在结算完该角色的“死亡触发能力”后移除，或普卡死亡或离场时移除。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "死亡"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在普卡夜晚行动（并可能会放置“中毒”标记）结束时，放置此标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：普卡未醉酒中毒时，不论普卡此次夜晚行动是否被唤醒或成功放置标记，进行以下操作：检查在本次普卡夜晚行动之前，已放置有普卡的“中毒”标记的玩家（其他角色的中毒标记不会检查）。若该玩家已死亡或无法被普卡杀死，直接移除“中毒”标记。否则，在该玩家的角色标记旁放置“死亡”标记，用以提醒说书人在黎明时分宣布当晚的死亡玩家。如果普卡已醉酒中毒，跳过此操作，且不会移除原本放置的中毒标记。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：在黎明时宣布死亡玩家后，说书人可以任由自己方便来进行移除。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Pukka.提示标记.7c42b75e",
+          "text": "中毒"
+        },
+        {
+          "id": "Pukka.提示标记.2deff065",
+          "text": "放置时机：在普卡夜晚行动并选择了玩家后放置。"
+        },
+        {
+          "id": "Pukka.提示标记.f72fd904",
+          "text": "放置条件：普卡选择的玩家能因普卡而中毒，且普卡未醉酒中毒，那么在该玩家的角色标记旁放置普卡的中毒标记。"
+        },
+        {
+          "id": "Pukka.提示标记.804c588d",
+          "text": "移除时机：当普卡的能力满足让被中毒标记的角色死亡时，在结算完该角色的“死亡触发能力”后移除，或普卡死亡或离场时移除。"
+        },
+        {
+          "id": "Pukka.提示标记.84803f61",
+          "text": "死亡"
+        },
+        {
+          "id": "Pukka.提示标记.5989f7ff",
+          "text": "放置时机：在普卡夜晚行动（并可能会放置“中毒”标记）结束时，放置此标记。"
+        },
+        {
+          "id": "Pukka.提示标记.d0d7ffb9",
+          "text": "放置条件：普卡未醉酒中毒时，不论普卡此次夜晚行动是否被唤醒或成功放置标记，进行以下操作：检查在本次普卡夜晚行动之前，已放置有普卡的“中毒”标记的玩家（其他角色的中毒标记不会检查）。若该玩家已死亡或无法被普卡杀死，直接移除“中毒”标记。否则，在该玩家的角色标记旁放置“死亡”标记，用以提醒说书人在黎明时分宣布当晚的死亡玩家。如果普卡已醉酒中毒，跳过此操作，且不会移除原本放置的中毒标记。"
+        },
+        {
+          "id": "Pukka.提示标记.b8637559",
+          "text": "移除时机：在黎明时宣布死亡玩家后，说书人可以任由自己方便来进行移除。"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "相克规则：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8F%AC%E5%94%A4%E5%B8%88",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "召唤师"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：召唤师可以在第二个夜晚召唤普卡来替代第三个夜晚的召唤。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "相克规则（与华灯系列角色）：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%88%8F%E5%AD%90",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "戏子"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：在戏子存在于剧本中时，普卡可以在游戏中任意时候向说书人示意自己“想要死亡”。说书人会在当晚杀死这名玩家。"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    },
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%88%8F%E5%AD%90%EF%BC%88%E6%94%B9%EF%BC%89",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "戏子（改）"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：在戏子（改）存在于剧本中时，普卡可以在游戏中任意时候向说书人示意自己“想要死亡”。说书人会在当晚杀死这名玩家。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Pukka.rules.eb69f473",
+          "text": "相克规则："
+        },
+        {
+          "id": "Pukka.rules.4d34bc58",
+          "text": "召唤师：召唤师可以在第二个夜晚召唤普卡来替代第三个夜晚的召唤。"
+        },
+        {
+          "id": "Pukka.rules.2eaee2fb",
+          "text": "相克规则（与华灯系列角色）："
+        },
+        {
+          "id": "Pukka.rules.123bd3a4",
+          "text": "戏子：在戏子存在于剧本中时，普卡可以在游戏中任意时候向说书人示意自己“想要死亡”。说书人会在当晚杀死这名玩家。"
+        },
+        {
+          "id": "Pukka.rules.4b7dac22",
+          "text": "戏子（改）：在戏子（改）存在于剧本中时，普卡可以在游戏中任意时候向说书人示意自己“想要死亡”。说书人会在当晚杀死这名玩家。"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "狡猾的"
+                },
+                {
+                  "kind": "text",
+                  "text": "普卡"
+                },
+                {
+                  "kind": "text",
+                  "text": "因其恶毒和残忍而成为"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BB%AF%E6%9C%88%E5%88%9D%E5%8D%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "黯月初升"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "中最致命的恶魔。所有其他恶魔都给小镇一个晚上的礼遇；"
+                },
+                {
+                  "kind": "text",
+                  "text": "普卡"
+                },
+                {
+                  "kind": "text",
+                  "text": "没有这样的耐心，从第一天晚上开始就在镇上播下混乱，在镇民甚至有机会采取行动之前就选择了他们的第一个受害者。"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "僵怖"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "可能比你更强壮，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B2%99%E5%B7%B4%E6%B4%9B%E6%96%AF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "沙巴洛斯"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8F%80",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "珀"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "可能会更有效地杀人，但他们很容易受到优秀团队使用的最致命武器的攻击：信息。你不仅杀死了你的受害者，而且还压制了你的受害者，迫使他们在精神错乱中度过最后的日子，他们的信息混乱，他们曾经构成的危险也化为乌有。优秀的团队总是希望你不在比赛中，以免他们不得不在整场比赛中怀疑所有通常会将他们引导到你家门口的信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "考虑你想毒死谁以及想杀谁。一个咄咄逼人、健谈的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E5%A5%B3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "侍女"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "没有意识到他们最后一天的信息是错误的，可以在坟墓之外为你做很多工作。如果你非常幸运，你可以在他们抓住你之前抓住一个"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A9%B1%E9%AD%94%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "驱魔人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E8%87%A3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "侍臣"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，或者你可以让一个"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%97%85%E5%BA%97%E8%80%81%E6%9D%BF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "旅店老板"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的顾客暴露给你的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%95%99%E7%88%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "教父"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9C%88%E4%B9%8B%E5%AD%90",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "月之子"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "诅咒，时机稍好。你是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BB%AF%E6%9C%88%E5%88%9D%E5%8D%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "黯月初升"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "中唯一有能力混淆目标信息的邪恶玩家，那么为什么不充分利用呢？"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "瞄准你认为不会在第二天被处决的玩家。如果善良阵营处决了你中毒的受害者，那么那天晚上你就不会造成死亡……狡猾的优秀玩家可能会用它来检测你在比赛中。一个不合时宜的执行会让你争先恐后地赶上比赛的其余部分！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "瞄准那些被善良阵营怀疑的声称自己对（死于）处决免疫的玩家，例如"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B0%B4%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "水手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "茶艺师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和她的邻座。即使在下个夜晚没有发生死亡，也会让人觉得他们假装使用了"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%AD%94%E9%AC%BC%E4%BB%A3%E8%A8%80%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "魔鬼代言人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的能力，甚至可以引导善良阵营实际上他们是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "僵怖"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。（善良阵营处决死亡玩家的任意一天对于你而言都非常有利）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你的毒只能被狡猾的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8E%BD%E5%A4%AB",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "莽夫"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "阻止，但角色仍然可以在晚上被"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "茶艺师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%97%85%E5%BA%97%E8%80%81%E6%9D%BF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "旅店老板"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "等角色保护免于死亡。您无需害怕"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BC%84%E8%87%A3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "弄臣"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B0%B4%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "水手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，但仍需谨慎选择 - 错过一次杀戮不会有任何影响，尤其是在您与"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B2%99%E5%B7%B4%E6%B4%9B%E6%96%AF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "沙巴洛斯"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8F%80",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "珀"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "竞争的情况下。可靠和有条不紊应该是你的目标。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "尽量掩饰"
+                },
+                {
+                  "kind": "text",
+                  "text": "普卡"
+                },
+                {
+                  "kind": "text",
+                  "text": "存在的事实。一旦善良阵营知道你在场，他们就可以开始回溯你的有毒信息，取消你所有的辛勤工作！虽然看起来声称"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "僵怖"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "在场似乎是显而易见的选择，但实际上在"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%88%BA%E5%AE%A2",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "刺客"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%95%99%E7%88%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "教父"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的帮助下模仿"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8F%80",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "珀"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "甚至"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B2%99%E5%B7%B4%E6%B4%9B%E6%96%AF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "沙巴洛斯"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "更容易……或者只是伪装成一些勇于冒险的镇民。例如，如果你知道"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%A0%E8%B0%A3%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "造谣者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "声明将在当晚造成死亡，那或许就是让你的爪牙采取行动的时候，创造一个模拟"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8F%80",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "珀"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "蓄力后的爆发杀戮。虽然他们最终可能会找到你，但等到他们这么做的时候......已经阻止不了你了。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Pukka.play.16623213",
+          "text": "狡猾的普卡因其恶毒和残忍而成为黯月初升中最致命的恶魔。所有其他恶魔都给小镇一个晚上的礼遇；普卡没有这样的耐心，从第一天晚上开始就在镇上播下混乱，在镇民甚至有机会采取行动之前就选择了他们的第一个受害者。僵怖可能比你更强壮，沙巴洛斯和珀可能会更有效地杀人，但他们很容易受到优秀团队使用的最致命武器的攻击：信息。你不仅杀死了你的受害者，而且还压制了你的受害者，迫使他们在精神错乱中度过最后的日子，他们的信息混乱，他们曾经构成的危险也化为乌有。优秀的团队总是希望你不在比赛中，以免他们不得不在整场比赛中怀疑所有通常会将他们引导到你家门口的信息。"
+        },
+        {
+          "id": "Pukka.play.52d2e00c",
+          "text": "考虑你想毒死谁以及想杀谁。一个咄咄逼人、健谈的侍女没有意识到他们最后一天的信息是错误的，可以在坟墓之外为你做很多工作。如果你非常幸运，你可以在他们抓住你之前抓住一个驱魔人或侍臣，或者你可以让一个旅店老板的顾客暴露给你的教父或月之子诅咒，时机稍好。你是黯月初升中唯一有能力混淆目标信息的邪恶玩家，那么为什么不充分利用呢？"
+        },
+        {
+          "id": "Pukka.play.2442249f",
+          "text": "瞄准你认为不会在第二天被处决的玩家。如果善良阵营处决了你中毒的受害者，那么那天晚上你就不会造成死亡……狡猾的优秀玩家可能会用它来检测你在比赛中。一个不合时宜的执行会让你争先恐后地赶上比赛的其余部分！"
+        },
+        {
+          "id": "Pukka.play.419cffb5",
+          "text": "瞄准那些被善良阵营怀疑的声称自己对（死于）处决免疫的玩家，例如水手或茶艺师和她的邻座。即使在下个夜晚没有发生死亡，也会让人觉得他们假装使用了魔鬼代言人的能力，甚至可以引导善良阵营实际上他们是僵怖。（善良阵营处决死亡玩家的任意一天对于你而言都非常有利）"
+        },
+        {
+          "id": "Pukka.play.e9515568",
+          "text": "你的毒只能被狡猾的莽夫阻止，但角色仍然可以在晚上被茶艺师或旅店老板等角色保护免于死亡。您无需害怕弄臣或水手，但仍需谨慎选择 - 错过一次杀戮不会有任何影响，尤其是在您与沙巴洛斯或珀竞争的情况下。可靠和有条不紊应该是你的目标。"
+        },
+        {
+          "id": "Pukka.play.212dbcc8",
+          "text": "尽量掩饰普卡存在的事实。一旦善良阵营知道你在场，他们就可以开始回溯你的有毒信息，取消你所有的辛勤工作！虽然看起来声称僵怖在场似乎是显而易见的选择，但实际上在刺客或教父的帮助下模仿珀甚至沙巴洛斯更容易……或者只是伪装成一些勇于冒险的镇民。例如，如果你知道造谣者声明将在当晚造成死亡，那或许就是让你的爪牙采取行动的时候，创造一个模拟珀蓄力后的爆发杀戮。虽然他们最终可能会找到你，但等到他们这么做的时候......已经阻止不了你了。"
+        }
+      ]
+    },
+    {
+      "heading": "对抗普卡",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "当你要对抗普卡的时候，这里有几件事你应该记住：\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "与"
+                },
+                {
+                  "kind": "text",
+                  "text": "普卡"
+                },
+                {
+                  "kind": "text",
+                  "text": "战斗的第一步是弄清楚"
+                },
+                {
+                  "kind": "text",
+                  "text": "普卡"
+                },
+                {
+                  "kind": "text",
+                  "text": "是否在起作用。寻找夜间的可疑死亡，例如“"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BC%84%E8%87%A3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "弄臣"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "”过早死亡，或“"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B0%B4%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "水手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "”完全死亡。或者，考虑到当没有人在夜间死亡时，那是因为那天被处决的"
+                },
+                {
+                  "kind": "text",
+                  "text": "普卡"
+                },
+                {
+                  "kind": "text",
+                  "text": "目标。如果围绕这两个信号形成模式，您几乎可以肯定在游戏中有"
+                },
+                {
+                  "kind": "text",
+                  "text": "普卡"
+                },
+                {
+                  "kind": "text",
+                  "text": "。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "一旦您发现"
+                },
+                {
+                  "kind": "text",
+                  "text": "普卡"
+                },
+                {
+                  "kind": "text",
+                  "text": "正在发挥作用，您就需要进行一些信息回溯。每个昨晚死去的玩家，都是在前一天晚上被毒死的。死亡的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "茶艺师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的能力在活着的时候不起作用是有原因的。"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B5%8C%E5%BE%92",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "赌徒"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的死亡有一个理由，那就是他们在前一天晚上选择一名玩家时没有死。死亡的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E5%A5%B3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "侍女"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "在前天晚上得到了虚假信息。死亡的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A9%B1%E9%AD%94%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "驱魔人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "可能实际上是在玩家死亡的夜晚选择了恶魔。回溯可能很复杂，因为前天晚上发生的事情比昨晚发生的事情更难记住，但如果你能做到的话，这将提供大量信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果"
+                },
+                {
+                  "kind": "text",
+                  "text": "普卡"
+                },
+                {
+                  "kind": "text",
+                  "text": "在比赛中，没有人是安全的。"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BC%84%E8%87%A3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "弄臣"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B0%B4%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "水手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "无法被他们的角色能力等保护。另外，由于"
+                },
+                {
+                  "kind": "text",
+                  "text": "普卡"
+                },
+                {
+                  "kind": "text",
+                  "text": "比平时提前一整晚选择杀死谁，所以有利于所有善良玩家尽快向所有人公开他们的角色和信息，尽可能。有时，一些善良玩家与其他恶魔一起，不透露他们是谁可能是有益的，这样恶魔会攻击某些玩家而让其他人独自一人 - 但对于"
+                },
+                {
+                  "kind": "text",
+                  "text": "普卡"
+                },
+                {
+                  "kind": "text",
+                  "text": "，情况并非如此。表明一切，并作为善良阵营将那个讨厌的投毒者绳之以法！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果您不知道哪些玩家是邪恶的，请处决您认为中毒的玩家。在所有条件相同的情况下，最好处决一个被"
+                },
+                {
+                  "kind": "text",
+                  "text": "普卡"
+                },
+                {
+                  "kind": "text",
+                  "text": "毒化的好玩家，而不是一个没有中毒的善良玩家，因为当你处决一个"
+                },
+                {
+                  "kind": "text",
+                  "text": "普卡"
+                },
+                {
+                  "kind": "text",
+                  "text": "的受害者时，当晚会没有人死于恶魔。显然，最好处决邪恶玩家，但如果你不知道谁是好人或谁是邪恶的，那么在投票处决似乎中毒的玩家方面会犯错。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Pukka.counter.a95a4cfc",
+          "text": "当你要对抗普卡的时候，这里有几件事你应该记住："
+        },
+        {
+          "id": "Pukka.counter.e81351cc",
+          "text": "与普卡战斗的第一步是弄清楚普卡是否在起作用。寻找夜间的可疑死亡，例如“弄臣”过早死亡，或“水手”完全死亡。或者，考虑到当没有人在夜间死亡时，那是因为那天被处决的普卡目标。如果围绕这两个信号形成模式，您几乎可以肯定在游戏中有普卡。"
+        },
+        {
+          "id": "Pukka.counter.048110fb",
+          "text": "一旦您发现普卡正在发挥作用，您就需要进行一些信息回溯。每个昨晚死去的玩家，都是在前一天晚上被毒死的。死亡的茶艺师的能力在活着的时候不起作用是有原因的。赌徒的死亡有一个理由，那就是他们在前一天晚上选择一名玩家时没有死。死亡的侍女在前天晚上得到了虚假信息。死亡的驱魔人可能实际上是在玩家死亡的夜晚选择了恶魔。回溯可能很复杂，因为前天晚上发生的事情比昨晚发生的事情更难记住，但如果你能做到的话，这将提供大量信息。"
+        },
+        {
+          "id": "Pukka.counter.62bf5240",
+          "text": "如果普卡在比赛中，没有人是安全的。弄臣和水手无法被他们的角色能力等保护。另外，由于普卡比平时提前一整晚选择杀死谁，所以有利于所有善良玩家尽快向所有人公开他们的角色和信息，尽可能。有时，一些善良玩家与其他恶魔一起，不透露他们是谁可能是有益的，这样恶魔会攻击某些玩家而让其他人独自一人 - 但对于普卡，情况并非如此。表明一切，并作为善良阵营将那个讨厌的投毒者绳之以法！"
+        },
+        {
+          "id": "Pukka.counter.f8f79f96",
+          "text": "如果您不知道哪些玩家是邪恶的，请处决您认为中毒的玩家。在所有条件相同的情况下，最好处决一个被普卡毒化的好玩家，而不是一个没有中毒的善良玩家，因为当你处决一个普卡的受害者时，当晚会没有人死于恶魔。显然，最好处决邪恶玩家，但如果你不知道谁是好人或谁是邪恶的，那么在投票处决似乎中毒的玩家方面会犯错。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Pukka"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BB%AF%E6%9C%88%E5%88%9D%E5%8D%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "黯月初升"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%81%B6%E9%AD%94",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "恶魔"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%B8%AD%E6%AF%92",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "中毒"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9B%9E%E6%BA%AF%E5%9E%8B%E8%83%BD%E5%8A%9B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "回溯型能力"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "其他称呼（非官方，仅方便索引用）：纯种恶魔、纯血、疫魔"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Pukka.角色信息.721ae0fa",
+          "text": "英文名：Pukka"
+        },
+        {
+          "id": "Pukka.角色信息.0304bf59",
+          "text": "所属剧本：黯月初升"
+        },
+        {
+          "id": "Pukka.角色信息.33d776f9",
+          "text": "角色类型：恶魔"
+        },
+        {
+          "id": "Pukka.角色信息.e96ccfb1",
+          "text": "角色能力类型：中毒、回溯型能力"
+        },
+        {
+          "id": "Pukka.角色信息.5ffb700b",
+          "text": "其他称呼（非官方，仅方便索引用）：纯种恶魔、纯血、疫魔"
+        }
+      ]
+    }
   ]
 }

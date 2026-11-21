@@ -4,9 +4,15 @@ import { wikiSectionUrl, wikiUrl } from '../wiki-reference.js';
 import manifest from './manifest.json' with { type: 'json' };
 import { paragraphId, roleParagraphs, type FullSection, type Purpose, type RoleWikiDetail, type RuleArticle } from './types.js';
 
-export { type FullSection, type Purpose, type RoleWikiDetail, type RoleWikiBlock, type RuleArticle, type RuleBlock, type SourceNode } from './types.js';
+export { type FullSection, type Purpose, type ReadingSection, type RoleWikiDetail, type RoleWikiBlock, type RuleArticle, type RuleBlock, type SourceNode } from './types.js';
 export const KNOWLEDGE_VERSION = manifest.version;
 export const sourceMetadata: Readonly<Record<string, RoleWikiDetail['source']>> = manifest.roles;
+
+export async function readRoleArticle(version: string, subject: string) {
+  const role = publicRoleDescription(subject);
+  if (version !== KNOWLEDGE_VERSION || !role) return;
+  return (await roleDocument(role.id)).readingSections;
+}
 
 export async function readFull(version: string, subject: string, section: Purpose | 'ability' | 'overview' | 'article'): Promise<FullSection | undefined> {
   if (version !== KNOWLEDGE_VERSION) return;
@@ -21,6 +27,16 @@ export async function readFull(version: string, subject: string, section: Purpos
   const role = publicRoleDescription(subject);
   if (!role) return;
   const detail: RoleWikiDetail = await roleDocument(role.id);
+  const title = section === 'overview' ? '角色简介' : section === 'ability' ? '角色能力' : detail.source.sections[section];
+  const saved = detail.readingSections?.find(row => row.heading === title);
+  const blocks = section === 'ability' ? [{ kind: 'p' as const, text: role.text }]
+    : section === 'rules' ? detail.rules : section === 'play' ? detail.playTips : [];
+  const local = roleParagraphs(role.id, section, blocks);
+  if (saved) return {
+    version, section, title: saved.heading, status: 'available', nodes: saved.nodes, blocks: [],
+    paragraphs: saved.paragraphs, paragraphRefs: [...new Set([...local, ...saved.paragraphs].map(p => p.id))],
+    source: { origin: 'wiki-original', revisionId: detail.source.revisionId, url: wikiSectionUrl(role, saved.heading, detail.source.revisionId) },
+  };
   if (section === 'overview') {
     const refs = detail.overviewReferences ?? [];
     return { version, section, title: '角色简介', status: 'source-link', blocks: [], paragraphs: [],
@@ -29,9 +45,6 @@ export async function readFull(version: string, subject: string, section: Purpos
   }
   const anchor = section === 'ability' ? '角色能力' : detail.source.sections[section];
   const original = section === 'ability' ? undefined : detail.originals?.[section];
-  const blocks = section === 'ability' ? [{ kind: 'p' as const, text: role.text }]
-    : section === 'rules' ? detail.rules : section === 'play' ? detail.playTips : [];
-  const local = roleParagraphs(role.id, section, blocks);
   const paragraphs = original?.paragraphs ?? local;
   return {
     version, section, title: anchor ?? role.name,

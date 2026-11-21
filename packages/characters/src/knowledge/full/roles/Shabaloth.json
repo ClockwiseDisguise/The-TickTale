@@ -60,5 +60,1651 @@
       "id": "Shabaloth.ability.2bacc663",
       "sha256": "6d18a740f59cd97c519a97edd86b0ee70193db00f409b083ab360b935e04256f"
     }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“布嘞啦嘎，福塔啊啊嘎，呐姆姆啊塔噶！呐什，噶姆塔姆什，呐哟咯咯发咯咯咯咯咯咯嘎，哈什嗝呵！”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Shabaloth.背景故事.93c2639e",
+          "text": "“布嘞啦嘎，福塔啊啊嘎，呐姆姆啊塔噶！呐什，噶姆塔姆什，呐哟咯咯发咯咯咯咯咯咯嘎，哈什嗝呵！”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "每个夜晚*，你要选择两名玩家：他们死亡。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你上个夜晚选择过且当前死亡的玩家之一可能会被你反刍。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Shabaloth.ability.6488e7df",
+          "text": "每个夜晚*，你要选择两名玩家：他们死亡。"
+        },
+        {
+          "id": "Shabaloth.ability.2bacc663",
+          "text": "你上个夜晚选择过且当前死亡的玩家之一可能会被你反刍。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "沙巴洛斯每个夜晚能够吞食两名玩家，但是可能会在下一个夜晚将其中一名吐出来。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "不同于其他恶魔，沙巴洛斯每个夜晚会攻击两次。在攻击后的下一个夜晚，说书人可以决定让沙巴洛斯攻击过的两名玩家其中之一重获新生。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "被复活的玩家可以是在存活状态下被沙巴洛斯攻击的玩家，也可以是在死亡状态下被沙巴洛斯攻击的玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "因反刍而复活的玩家重新获得自己的能力，即使是已经使用过的“每局游戏限一次”的能力也会重新获得。如果有“在你的首个夜晚”的能力，玩家可以再次使用该能力。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Shabaloth.overview.51be3225",
+          "text": "沙巴洛斯每个夜晚能够吞食两名玩家，但是可能会在下一个夜晚将其中一名吐出来。"
+        },
+        {
+          "id": "Shabaloth.overview.00365453",
+          "text": "不同于其他恶魔，沙巴洛斯每个夜晚会攻击两次。在攻击后的下一个夜晚，说书人可以决定让沙巴洛斯攻击过的两名玩家其中之一重获新生。"
+        },
+        {
+          "id": "Shabaloth.overview.9751bbc7",
+          "text": "被复活的玩家可以是在存活状态下被沙巴洛斯攻击的玩家，也可以是在死亡状态下被沙巴洛斯攻击的玩家。"
+        },
+        {
+          "id": "Shabaloth.overview.e8bab427",
+          "text": "因反刍而复活的玩家重新获得自己的能力，即使是已经使用过的“每局游戏限一次”的能力也会重新获得。如果有“在你的首个夜晚”的能力，玩家可以再次使用该能力。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "沙巴洛斯"
+        },
+        {
+          "kind": "text",
+          "text": "攻击了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%A0%E8%B0%A3%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "造谣者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，然后是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B5%8C%E5%BE%92",
+          "children": [
+            {
+              "kind": "text",
+              "text": "赌徒"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%A0%E8%B0%A3%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "造谣者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "死亡，但是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B5%8C%E5%BE%92",
+          "children": [
+            {
+              "kind": "text",
+              "text": "赌徒"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "由于受到"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%97%85%E5%BA%97%E8%80%81%E6%9D%BF",
+          "children": [
+            {
+              "kind": "text",
+              "text": "旅店老板"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的保护，依然存活。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "沙巴洛斯"
+        },
+        {
+          "kind": "text",
+          "text": "攻击了存活的"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E8%87%A3",
+          "children": [
+            {
+              "kind": "text",
+              "text": "侍臣"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "和已死亡的"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A9%B1%E9%AD%94%E4%BA%BA",
+          "children": [
+            {
+              "kind": "text",
+              "text": "驱魔人"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E8%87%A3",
+          "children": [
+            {
+              "kind": "text",
+              "text": "侍臣"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "死亡。在下一个夜晚，说书人决定让"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A9%B1%E9%AD%94%E4%BA%BA",
+          "children": [
+            {
+              "kind": "text",
+              "text": "驱魔人"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "复活。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A9%B1%E9%AD%94%E4%BA%BA",
+          "children": [
+            {
+              "kind": "text",
+              "text": "驱魔人"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "当晚不会行动——因为正常情况下"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A9%B1%E9%AD%94%E4%BA%BA",
+          "children": [
+            {
+              "kind": "text",
+              "text": "驱魔人"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "在"
+        },
+        {
+          "kind": "text",
+          "text": "沙巴洛斯"
+        },
+        {
+          "kind": "text",
+          "text": "之前行动。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "沙巴洛斯"
+        },
+        {
+          "kind": "text",
+          "text": "攻击了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+          "children": [
+            {
+              "kind": "text",
+              "text": "茶艺师"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的邻近玩家，然后是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+          "children": [
+            {
+              "kind": "text",
+              "text": "茶艺师"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+          "children": [
+            {
+              "kind": "text",
+              "text": "茶艺师"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的邻近玩家受到"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+          "children": [
+            {
+              "kind": "text",
+              "text": "茶艺师"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的保护，没有死亡，但是紧接着"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+          "children": [
+            {
+              "kind": "text",
+              "text": "茶艺师"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "死亡了。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "除了首个夜晚以外的每个夜晚，唤醒沙巴洛斯。让沙巴洛斯依次指向任意两名玩家，每次一名。让沙巴洛斯重新入睡。按照选择的顺序，每名所选玩家依次死亡——将“死亡”提示标记放置到这些玩家的角色标记旁。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "之后的每个夜晚，在唤醒沙巴洛斯前，你可以选择一个标有沙巴洛斯的“死亡”标记的角色，该角色再次变成存活——将“死亡”标记替换成沙巴洛斯的“复活”标记，并移除其帷幕标记。如果正常情况下该玩家会被唤醒，则在当晚的后续时段中照常唤醒。如果该玩家只在首个夜晚被唤醒，则现在就唤醒该玩家让他使用自己的能力。黎明时，在宣布哪些玩家死亡后，宣布哪些玩家复活了。（不要说明原因。）\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "因为沙巴洛斯不能反刍自己——角色在死亡时没有能力——最好只是让沙巴洛斯偶尔进行反刍。每局游戏一次，或者两次，通常已经足够了。 \n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Shabaloth.运作方式.79818a7a",
+          "text": "除了首个夜晚以外的每个夜晚，唤醒沙巴洛斯。让沙巴洛斯依次指向任意两名玩家，每次一名。让沙巴洛斯重新入睡。按照选择的顺序，每名所选玩家依次死亡——将“死亡”提示标记放置到这些玩家的角色标记旁。"
+        },
+        {
+          "id": "Shabaloth.运作方式.b2bea6b1",
+          "text": "之后的每个夜晚，在唤醒沙巴洛斯前，你可以选择一个标有沙巴洛斯的“死亡”标记的角色，该角色再次变成存活——将“死亡”标记替换成沙巴洛斯的“复活”标记，并移除其帷幕标记。如果正常情况下该玩家会被唤醒，则在当晚的后续时段中照常唤醒。如果该玩家只在首个夜晚被唤醒，则现在就唤醒该玩家让他使用自己的能力。黎明时，在宣布哪些玩家死亡后，宣布哪些玩家复活了。（不要说明原因。）"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "死亡"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在沙巴洛斯夜晚行动并选择了玩家后放置。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：沙巴洛斯选择的玩家当前存活，且能被他杀死，且沙巴洛斯未醉酒中毒，那么在该玩家的角色标记旁放置，用以提醒说书人在黎明时分宣布当晚的死亡玩家。如果上述情况不满足，仍然需要放置该标记，但将该标记倒转放置，代表该提示标记没有任何效果，仅用于标记该玩家被沙巴洛斯选择过。（因为沙巴洛斯的能力是回溯型能力，需要判断上一个夜晚选择的玩家，而不判断该玩家是否由于受到了沙巴洛斯的攻击而导致死亡）\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：在下一个夜晚，轮到沙巴洛斯夜晚行动，说书人将其唤醒之前（用于处理沙巴洛斯的反刍结算，并在结算后移除）。或沙巴洛斯死亡或离场时移除。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "复活"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在轮到沙巴洛斯夜晚行动，说书人将其唤醒之前。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：由说书人决定，当前已经放置有沙巴洛斯的“死亡”标记（不论正常放置还是倒转放置），且已经死亡的玩家之一是否复活。如果沙巴洛斯当前醉酒中毒，无人复活，跳过此标记的放置步骤。如果说书人决定让满足上述条件的玩家之一复活，则在该玩家的角色标记旁放置，用以提醒说书人在黎明时分宣布当晚的复活玩家。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：在黎明时宣布复活玩家后，说书人可以任由自己方便来进行移除。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Shabaloth.提示标记.84803f61",
+          "text": "死亡"
+        },
+        {
+          "id": "Shabaloth.提示标记.94e31203",
+          "text": "放置时机：在沙巴洛斯夜晚行动并选择了玩家后放置。"
+        },
+        {
+          "id": "Shabaloth.提示标记.c1154b4e",
+          "text": "放置条件：沙巴洛斯选择的玩家当前存活，且能被他杀死，且沙巴洛斯未醉酒中毒，那么在该玩家的角色标记旁放置，用以提醒说书人在黎明时分宣布当晚的死亡玩家。如果上述情况不满足，仍然需要放置该标记，但将该标记倒转放置，代表该提示标记没有任何效果，仅用于标记该玩家被沙巴洛斯选择过。（因为沙巴洛斯的能力是回溯型能力，需要判断上一个夜晚选择的玩家，而不判断该玩家是否由于受到了沙巴洛斯的攻击而导致死亡）"
+        },
+        {
+          "id": "Shabaloth.提示标记.96b3c254",
+          "text": "移除时机：在下一个夜晚，轮到沙巴洛斯夜晚行动，说书人将其唤醒之前（用于处理沙巴洛斯的反刍结算，并在结算后移除）。或沙巴洛斯死亡或离场时移除。"
+        },
+        {
+          "id": "Shabaloth.提示标记.eef99659",
+          "text": "复活"
+        },
+        {
+          "id": "Shabaloth.提示标记.5b4062d8",
+          "text": "放置时机：在轮到沙巴洛斯夜晚行动，说书人将其唤醒之前。"
+        },
+        {
+          "id": "Shabaloth.提示标记.4e666739",
+          "text": "放置条件：由说书人决定，当前已经放置有沙巴洛斯的“死亡”标记（不论正常放置还是倒转放置），且已经死亡的玩家之一是否复活。如果沙巴洛斯当前醉酒中毒，无人复活，跳过此标记的放置步骤。如果说书人决定让满足上述条件的玩家之一复活，则在该玩家的角色标记旁放置，用以提醒说书人在黎明时分宣布当晚的复活玩家。"
+        },
+        {
+          "id": "Shabaloth.提示标记.91bf3295",
+          "text": "移除时机：在黎明时宣布复活玩家后，说书人可以任由自己方便来进行移除。"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "关于沙巴洛斯造成的反刍所带来的首夜能力使用时机的疑问：在这三个官方剧本中，角色详解通常只用于解决剧本内的一些互动方式，如果将角色互动拉到全角色和混合剧本的维度，则需要使用到统一的规则。在黯月初升中，因为只会至多有一名恶魔在场，并且爪牙发起攻击的情形不太常见，所以在大部分情况下，你可以让反刍的角色在沙巴洛斯的行动结束后立即行动。然而如果是混合剧本，则需要综合考虑，选择更准确的，不会出错的处理方式进行游戏的主持。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Shabaloth.rules.fd75fed2",
+          "text": "关于沙巴洛斯造成的反刍所带来的首夜能力使用时机的疑问：在这三个官方剧本中，角色详解通常只用于解决剧本内的一些互动方式，如果将角色互动拉到全角色和混合剧本的维度，则需要使用到统一的规则。在黯月初升中，因为只会至多有一名恶魔在场，并且爪牙发起攻击的情形不太常见，所以在大部分情况下，你可以让反刍的角色在沙巴洛斯的行动结束后立即行动。然而如果是混合剧本，则需要综合考虑，选择更准确的，不会出错的处理方式进行游戏的主持。"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "强大的"
+                },
+                {
+                  "kind": "text",
+                  "text": "沙巴洛斯"
+                },
+                {
+                  "kind": "text",
+                  "text": "因其残暴和持续性而成为"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BB%AF%E6%9C%88%E5%88%9D%E5%8D%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "黯月初升"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "中最致命的恶魔。"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%99%AE%E5%8D%A1",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "普卡"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "僵怖"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "都无法单独在一个晚上与您的多次击杀的速度相匹敌，虽然"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8F%80",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "珀"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "可以在一个晚上将三名玩家淘汰出局，但由于他们需要休息，所以您依然是当之无愧的王。当他们怀疑你在游戏中时，善良阵营应该感到恐慌；只有被你吞噬的人意外复活时他们才会有机会对你发起反击！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "积极的杀戮，不要给善良阵营喘口气的机会。公平地说，你不是最……巧妙的恶魔，因为你没有伪装的机会。在美好的一天像哥斯拉一样在城镇中闯荡，吞噬任何阻止你伪装角色的人。如果你吃了它们，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E5%A5%B3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "侍女"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "不会发现你的虚张声势是假的。做一些聪明的选择，并密切关注哪些玩家在夜间受到保护，您可以用其他恶魔双倍效率结束这场比赛。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "或者，您可能想更低调的玩游戏。虽然你是一个可怕的、永远在饥饿的怪物，但这并不意味着你没有一点施展策略的机会。故意选择隐藏你的第二次杀戮可能会造成关于其他恶魔在场的混乱假象 - 如果他们无法确定是哪个恶魔在场，那么善良阵营总是会多疑，因为"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8F%80",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "珀"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "可以通过休息来放松片刻。这对你很有帮助，因为对付其他恶魔的策略与对付你的策略大不相同，一旦你开始爆发杀戮的本性，可怜的善良阵营就会措手不及！它还可以帮助您躲避"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E8%87%A3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "侍臣"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的三天痛饮（谁会留意任何关于恶魔是什么角色的相关消息）......直到你能找到它们并吃掉它们，无论如何。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "卑鄙的小镇处决了你的爪牙吗？只是为了处决一个想要吞噬他们所有人的饥饿恶魔吗？多么残忍！多么不公平！对他们来说幸运的是，你是你同类中独一无二的恶魔，因为你的唾液具有治疗作用。晚上吃掉你的爪牙的尸体，试着让它们起死回生。这会说书人的心血来潮……但也许他们会同情你，把你心爱的爪牙还给你，尤其是当邪恶阵营正在苦苦挣扎的时候。这还有一个额外的好处，就是让你的爪牙看起来像个善良角色，因为通常你只会反刍善良玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "有时你的反刍会对你不利（或者说书人会认为你做得太好了），你会吐出一个善良玩家，让他们出乎意料地恢复生命。这可能会给你带来许多问题——比如，除非你声称自己是很难被信任的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%95%99%E6%8E%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "教授"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，否则这将证实你在游戏中，这可能是一个取决于你游戏策略的问题。更糟糕的是，重生的玩家很可能被认为是善良的，其他玩家会毫无疑问地信任他们。对付这种情况的最好方法几乎就是立即再次杀死他们，最好是在他们有机会利用他们的能力得到任何新信息之前。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "虚张声势，尽你所能传播虚假信息。"
+                },
+                {
+                  "kind": "text",
+                  "text": "沙巴洛斯"
+                },
+                {
+                  "kind": "text",
+                  "text": "可能很快就会变得很明显在场，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "僵怖"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%99%AE%E5%8D%A1",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "普卡"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "能通过他们的角色能力破坏善良阵营的信息，但你没有这样的奢侈待遇。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果善良阵营不知道你在游戏中，你可以通过说服他们在只有4名玩家存活时不要处决，然后在当晚杀死2名玩家并将活着的玩家数量意外减少到2人来获胜. 如果你有一个没用过能力且还活着的刺客小弟，或者当晚可以说服愚蠢的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%A0%E8%B0%A3%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "造谣者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B5%8C%E5%BE%92",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "赌徒"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "使用能力，你甚至可以在有5或6名玩家还活着的情况下取得意外的胜利."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Shabaloth.play.675b934b",
+          "text": "强大的沙巴洛斯因其残暴和持续性而成为黯月初升中最致命的恶魔。普卡或僵怖都无法单独在一个晚上与您的多次击杀的速度相匹敌，虽然珀可以在一个晚上将三名玩家淘汰出局，但由于他们需要休息，所以您依然是当之无愧的王。当他们怀疑你在游戏中时，善良阵营应该感到恐慌；只有被你吞噬的人意外复活时他们才会有机会对你发起反击！"
+        },
+        {
+          "id": "Shabaloth.play.2d16f15f",
+          "text": "积极的杀戮，不要给善良阵营喘口气的机会。公平地说，你不是最……巧妙的恶魔，因为你没有伪装的机会。在美好的一天像哥斯拉一样在城镇中闯荡，吞噬任何阻止你伪装角色的人。如果你吃了它们，侍女不会发现你的虚张声势是假的。做一些聪明的选择，并密切关注哪些玩家在夜间受到保护，您可以用其他恶魔双倍效率结束这场比赛。"
+        },
+        {
+          "id": "Shabaloth.play.6da006f2",
+          "text": "或者，您可能想更低调的玩游戏。虽然你是一个可怕的、永远在饥饿的怪物，但这并不意味着你没有一点施展策略的机会。故意选择隐藏你的第二次杀戮可能会造成关于其他恶魔在场的混乱假象 - 如果他们无法确定是哪个恶魔在场，那么善良阵营总是会多疑，因为珀可以通过休息来放松片刻。这对你很有帮助，因为对付其他恶魔的策略与对付你的策略大不相同，一旦你开始爆发杀戮的本性，可怜的善良阵营就会措手不及！它还可以帮助您躲避侍臣的三天痛饮（谁会留意任何关于恶魔是什么角色的相关消息）......直到你能找到它们并吃掉它们，无论如何。"
+        },
+        {
+          "id": "Shabaloth.play.ab4cc105",
+          "text": "卑鄙的小镇处决了你的爪牙吗？只是为了处决一个想要吞噬他们所有人的饥饿恶魔吗？多么残忍！多么不公平！对他们来说幸运的是，你是你同类中独一无二的恶魔，因为你的唾液具有治疗作用。晚上吃掉你的爪牙的尸体，试着让它们起死回生。这会说书人的心血来潮……但也许他们会同情你，把你心爱的爪牙还给你，尤其是当邪恶阵营正在苦苦挣扎的时候。这还有一个额外的好处，就是让你的爪牙看起来像个善良角色，因为通常你只会反刍善良玩家。"
+        },
+        {
+          "id": "Shabaloth.play.b7b95924",
+          "text": "有时你的反刍会对你不利（或者说书人会认为你做得太好了），你会吐出一个善良玩家，让他们出乎意料地恢复生命。这可能会给你带来许多问题——比如，除非你声称自己是很难被信任的教授，否则这将证实你在游戏中，这可能是一个取决于你游戏策略的问题。更糟糕的是，重生的玩家很可能被认为是善良的，其他玩家会毫无疑问地信任他们。对付这种情况的最好方法几乎就是立即再次杀死他们，最好是在他们有机会利用他们的能力得到任何新信息之前。"
+        },
+        {
+          "id": "Shabaloth.play.481992fe",
+          "text": "虚张声势，尽你所能传播虚假信息。沙巴洛斯可能很快就会变得很明显在场，僵怖或普卡能通过他们的角色能力破坏善良阵营的信息，但你没有这样的奢侈待遇。"
+        },
+        {
+          "id": "Shabaloth.play.1c0560f2",
+          "text": "如果善良阵营不知道你在游戏中，你可以通过说服他们在只有4名玩家存活时不要处决，然后在当晚杀死2名玩家并将活着的玩家数量意外减少到2人来获胜. 如果你有一个没用过能力且还活着的刺客小弟，或者当晚可以说服愚蠢的造谣者或赌徒使用能力，你甚至可以在有5或6名玩家还活着的情况下取得意外的胜利."
+        }
+      ]
+    },
+    {
+      "heading": "对抗沙巴洛斯",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "当你要对抗沙巴洛斯的时候，这里有几件事你应该记住：\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "沙巴洛斯"
+                },
+                {
+                  "kind": "text",
+                  "text": "往往是一个明显的恶魔。当他们每晚杀戮两次时，您可以相当快地了解到哪个恶魔在游戏中。然而，由于"
+                },
+                {
+                  "kind": "text",
+                  "text": "沙巴洛斯"
+                },
+                {
+                  "kind": "text",
+                  "text": "的杀伤力是普通恶魔的两倍，所以游戏很快就进入了最后一天。一旦你确定了"
+                },
+                {
+                  "kind": "text",
+                  "text": "沙巴洛斯"
+                },
+                {
+                  "kind": "text",
+                  "text": "在游戏中，将注意力转向找出它是哪个玩家。像"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E8%87%A3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "侍臣"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A9%B1%E9%AD%94%E4%BA%BA",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "驱魔人"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BE%8D%E5%A5%B3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "侍女"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "这样的角色可以直接帮助你做到这一点，这可能比一般通过像"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BC%84%E8%87%A3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "弄臣"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "茶艺师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%92%8C%E5%B9%B3%E4%B8%BB%E4%B9%89%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "和平主义者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B5%8C%E5%BE%92",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "赌徒"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "这样的角色能力来判断谁是邪恶玩家的策略更有效."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果一名玩家被反刍，这是个好消息。反刍的玩家必不会是"
+                },
+                {
+                  "kind": "text",
+                  "text": "沙巴洛斯"
+                },
+                {
+                  "kind": "text",
+                  "text": "，通常还是个好人。有时爪牙会被反刍，但确实很少。因此，让反刍的玩家活着通常是个好主意，不要处决他们，并相信他们就是他们所说的那个人。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%97%E6%B5%81%E6%B6%8C%E5%8A%A8",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "暗流涌动"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%A2%A6%E6%AE%92%E6%98%A5%E5%AE%B5",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "梦殒春宵"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "中，当只剩下4名玩家时，善良阵营可能不会发起处决。由于恶魔只能杀死一名玩家，因此第二天仍会有3名玩家活着。然而，在"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BB%AF%E6%9C%88%E5%88%9D%E5%8D%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "黯月初升"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "中，情况并非如此，因为夜间可能会发生额外的死亡。如果一个"
+                },
+                {
+                  "kind": "text",
+                  "text": "沙巴洛斯"
+                },
+                {
+                  "kind": "text",
+                  "text": "在场，并且有4个（甚至5个，如果像"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%88%BA%E5%AE%A2",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "刺客"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B5%8C%E5%BE%92",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "赌徒"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "这样的角色还活着）玩家还活着并且今天没有人被处决，那么今晚邪恶就可以获胜。当一个"
+                },
+                {
+                  "kind": "text",
+                  "text": "沙巴洛斯"
+                },
+                {
+                  "kind": "text",
+                  "text": "在场时，你会想要每天处决玩家，尤其是当4或5个玩家还活着的时候。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Shabaloth.counter.0511aefa",
+          "text": "当你要对抗沙巴洛斯的时候，这里有几件事你应该记住："
+        },
+        {
+          "id": "Shabaloth.counter.d63a4b0b",
+          "text": "沙巴洛斯往往是一个明显的恶魔。当他们每晚杀戮两次时，您可以相当快地了解到哪个恶魔在游戏中。然而，由于沙巴洛斯的杀伤力是普通恶魔的两倍，所以游戏很快就进入了最后一天。一旦你确定了沙巴洛斯在游戏中，将注意力转向找出它是哪个玩家。像侍臣、驱魔人、侍女这样的角色可以直接帮助你做到这一点，这可能比一般通过像弄臣、茶艺师、和平主义者和赌徒这样的角色能力来判断谁是邪恶玩家的策略更有效."
+        },
+        {
+          "id": "Shabaloth.counter.7b41cde5",
+          "text": "如果一名玩家被反刍，这是个好消息。反刍的玩家必不会是沙巴洛斯，通常还是个好人。有时爪牙会被反刍，但确实很少。因此，让反刍的玩家活着通常是个好主意，不要处决他们，并相信他们就是他们所说的那个人。"
+        },
+        {
+          "id": "Shabaloth.counter.cecf644e",
+          "text": "在暗流涌动和梦殒春宵中，当只剩下4名玩家时，善良阵营可能不会发起处决。由于恶魔只能杀死一名玩家，因此第二天仍会有3名玩家活着。然而，在黯月初升中，情况并非如此，因为夜间可能会发生额外的死亡。如果一个沙巴洛斯在场，并且有4个（甚至5个，如果像刺客或赌徒这样的角色还活着）玩家还活着并且今天没有人被处决，那么今晚邪恶就可以获胜。当一个沙巴洛斯在场时，你会想要每天处决玩家，尤其是当4或5个玩家还活着的时候。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Shabaloth"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BB%AF%E6%9C%88%E5%88%9D%E5%8D%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "黯月初升"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%81%B6%E9%AD%94",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "恶魔"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A2%9D%E5%A4%96%E6%AD%BB%E4%BA%A1",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "额外死亡"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A4%8D%E6%B4%BB",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "复活"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9B%9E%E6%BA%AF%E5%9E%8B%E8%83%BD%E5%8A%9B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "回溯型能力"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "其他称呼（非官方，仅方便索引用）：暴食者、巨颚、憎恶"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Shabaloth.角色信息.99cca9b8",
+          "text": "英文名：Shabaloth"
+        },
+        {
+          "id": "Shabaloth.角色信息.0304bf59",
+          "text": "所属剧本：黯月初升"
+        },
+        {
+          "id": "Shabaloth.角色信息.33d776f9",
+          "text": "角色类型：恶魔"
+        },
+        {
+          "id": "Shabaloth.角色信息.195e45f2",
+          "text": "角色能力类型：额外死亡、复活、回溯型能力"
+        },
+        {
+          "id": "Shabaloth.角色信息.3d7a0257",
+          "text": "其他称呼（非官方，仅方便索引用）：暴食者、巨颚、憎恶"
+        }
+      ]
+    }
   ]
 }

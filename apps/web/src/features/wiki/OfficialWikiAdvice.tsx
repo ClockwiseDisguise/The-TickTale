@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KNOWLEDGE_VERSION, readFull, sourceMetadata, type FullSection, type Purpose, type SourceNode } from '@ticktale/characters/knowledge/full';
+import { KNOWLEDGE_VERSION, readFull, readRoleArticle, sourceMetadata, type FullSection, type Purpose, type ReadingSection, type SourceNode } from '@ticktale/characters/knowledge/full';
 import { ROLES, type Role } from '../../shared/roles/catalog';
 import { wikiRoleHash, wikiTitle, WIKI_ORIGIN } from './wikiLinks';
 import { WikiText } from './WikiText';
@@ -51,4 +51,23 @@ export function OfficialWikiAdvice({ role, section }: { role: Role; section: Pur
       return <Tag key={index}><WikiText text={block.text} currentRoleId={role.id} /></Tag>;
     })}
   </div>;
+}
+
+export function FullRoleArticle({ role }: { role: Role }) {
+  const [sections, setSections] = useState<ReadingSection[]>();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void readRoleArticle(KNOWLEDGE_VERSION, role.id).then(result => {
+      if (active) setSections(result);
+    }, () => { if (active) setSections(undefined); });
+    return () => { active = false; };
+  }, [role.id]);
+  if (!sections?.length) return null;
+  return <details className="wiki-section" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>完整角色原文</summary>
+    {open && sections.map((section, i) => <section className="wiki-official-advice" key={i}>
+      <h3>{section.heading}</h3><SourceNodes nodes={section.nodes} />
+    </section>)}
+  </details>;
 }

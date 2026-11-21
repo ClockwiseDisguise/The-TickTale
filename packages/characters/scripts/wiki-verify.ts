@@ -5,7 +5,7 @@ import { publicRoleDescriptions } from '../src/public-role-descriptions.js';
 import { publicRoleMechanic } from '../src/reference.js';
 import { createOfficialRegistry } from '../src/registry.js';
 import { paragraphId, roleParagraphs, type ReviewedPacket, type RoleWikiDetail, type RuleArticle } from '../src/knowledge/types.js';
-import { hash } from './wiki-source.js';
+import { hash, sourceText } from './wiki-source.js';
 
 const dir = new URL('../src/knowledge/', import.meta.url);
 const json = async (path: string) => JSON.parse(await readFile(new URL(path, dir), 'utf8'));
@@ -34,6 +34,7 @@ export async function buildManifest(version: string, assetRoot = dir) {
   const json = async (path: string) => JSON.parse(await readFile(new URL(path, assetRoot), 'utf8'));
   const packets: ReviewedPacket[] = await json('brief/packets.json');
   const reviewed: Reviewed = await json('brief/reviewed-hashes.json');
+  const briefEdition: { version: string } = await json('brief/edition.json');
   const roles: Record<string, RoleWikiDetail['source']> = {};
   const revisions: Record<string, number> = {};
   const licensed: string[] = [];
@@ -58,7 +59,16 @@ export async function buildManifest(version: string, assetRoot = dir) {
       if (!section.nodes.length || !section.paragraphs.length) throw Error('Empty original: ' + role.id);
       originals++;
     }
-    if (Object.keys(full.originals ?? {}).length) licensed.push(role.id);
+    if (full.readingSections) {
+      for (const section of full.readingSections) {
+        if (!section.heading || !section.nodes.length) throw Error('Empty article section: ' + role.id);
+        for (const p of section.paragraphs) refs.add(p.id);
+      }
+      const advice = full.readingSections.find(s => s.heading === full.source.sections[source.section]);
+      if (!advice || hash(sourceText(advice.nodes)) !== source.sha256) throw Error('Published advice differs: ' + role.id);
+      originals += full.readingSections.length;
+    }
+    if (full.readingSections?.length || Object.keys(full.originals ?? {}).length) licensed.push(role.id);
   }
   for (const id of ['rules','details']) {
     const path = 'full/articles/' + id + '.json';
@@ -72,6 +82,7 @@ export async function buildManifest(version: string, assetRoot = dir) {
   if (new Set(packets.map(p => p.id)).size !== packets.length) throw Error('Duplicate packet ID');
   for (const p of packets) checkPacket(p, reviewed, revisions, refs);
   files['brief/packets.json'] = fingerprint(packets);
+  files['brief/edition.json'] = fingerprint(briefEdition);
   files['brief/reviewed-hashes.json'] = fingerprint(reviewed);
   files['public-role-descriptions'] = fingerprint(publicRoleDescriptions);
   if (originals) {
@@ -82,7 +93,7 @@ export async function buildManifest(version: string, assetRoot = dir) {
     }
     files['provenance.json'] = fingerprint(grant);
   }
-  return {version,origin:'https://clocktower-wiki.gstonegames.com',edition: originals ? 'licensed-originals' : 'repository-text-and-source-references',roles,
+  return {version,briefVersion:briefEdition.version,origin:'https://clocktower-wiki.gstonegames.com',edition: originals ? 'licensed-originals' : 'repository-text-and-source-references',roles,
     coverage: { roles: publicRoleDescriptions.length, articles: 2, localPlay: plays, sourceBluff: bluffs, sourceCounter: counters, localOriginalSections: originals,
       playablePlugins: createOfficialRegistry().all().length, mechanicMappings: publicRoleDescriptions.filter(r => publicRoleMechanic(r.id)).length,
       packets: Object.fromEntries(['rules','play','bluff','counter'].map(k => [k, packets.filter(p=>p.purpose === k && p.review === 'source-checked').length])) },

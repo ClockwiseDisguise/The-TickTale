@@ -16,6 +16,7 @@
     "test": "vitest run --passWithNoTests",
     "play": "tsx scripts/play.ts",
     "wiki:import": "tsx scripts/wiki-import.ts",
+    "wiki:local": "tsx scripts/wiki-local.ts",
     "wiki:verify": "tsx scripts/wiki-verify.ts"
   },
   "dependencies": {

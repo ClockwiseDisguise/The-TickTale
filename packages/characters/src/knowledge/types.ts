@@ -10,7 +10,9 @@ export interface RuleArticle {
   id: 'rules' | 'details'; title: string; origin: 'project' | 'wiki'; summary: string; updated: string; blocks: RuleBlock[];
 }
 export interface Paragraph { id: string; text: string }
+export interface ReadingSection { heading: string; nodes: SourceNode[]; paragraphs: Paragraph[] }
 export interface RoleWikiDetail {
+  readingSections?: ReadingSection[];
   rules: RoleWikiBlock[];
   playTips: RoleWikiBlock[];
   source: { revisionId: number; sections: Partial<Record<Purpose, string>> };

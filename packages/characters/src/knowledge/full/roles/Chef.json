@@ -62,5 +62,1458 @@
       "id": "Chef.ability.011e0283",
       "sha256": "8fcf7be99a9c5b486d57bdbab0a8852a9dea98d3fa3adfada3c021d8838074a9"
     }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“今晚的预约有些古怪。我从未见过梅威瑟太太此前跟那个哈德逊巷的流氓有过交情。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "然而今晚，他们订了一张双人桌。真奇怪。”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Chef.背景故事.c69e9179",
+          "text": "“今晚的预约有些古怪。我从未见过梅威瑟太太此前跟那个哈德逊巷的流氓有过交情。"
+        },
+        {
+          "id": "Chef.背景故事.1c8e18f0",
+          "text": "然而今晚，他们订了一张双人桌。真奇怪。”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在你的首个夜晚，你会得知场上邻座的邪恶玩家有多少对。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Chef.ability.011e0283",
+          "text": "在你的首个夜晚，你会得知场上邻座的邪恶玩家有多少对。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "厨师会得知是否有邪恶玩家相邻而坐。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在第一个夜晚，厨师会得知有多少对邪恶玩家相邻而坐。两名相邻而坐的玩家为一对，然而每名玩家都能分别与两侧的玩家各组成一对。因此，两名相邻而坐的玩家是一对，三名相邻而坐的玩家是两对，四名相邻而坐的玩家是三对，以此类推。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "厨师会像探查其他角色类型一样探查邪恶旅行者，但仅仅只会关注那些在厨师行动前加入游戏的旅行者。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Chef.overview.f8a179cd",
+          "text": "厨师会得知是否有邪恶玩家相邻而坐。"
+        },
+        {
+          "id": "Chef.overview.98559e1d",
+          "text": "在第一个夜晚，厨师会得知有多少对邪恶玩家相邻而坐。两名相邻而坐的玩家为一对，然而每名玩家都能分别与两侧的玩家各组成一对。因此，两名相邻而坐的玩家是一对，三名相邻而坐的玩家是两对，四名相邻而坐的玩家是三对，以此类推。"
+        },
+        {
+          "id": "Chef.overview.2a4f2257",
+          "text": "厨师会像探查其他角色类型一样探查邪恶旅行者，但仅仅只会关注那些在厨师行动前加入游戏的旅行者。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "没有邪恶玩家相邻而坐。"
+        },
+        {
+          "kind": "text",
+          "text": "厨师"
+        },
+        {
+          "kind": "text",
+          "text": "得知了“0”。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94",
+          "children": [
+            {
+              "kind": "text",
+              "text": "小恶魔"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "与"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%94%B7%E7%88%B5",
+          "children": [
+            {
+              "kind": "text",
+              "text": "男爵"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "相邻而坐。在另一侧，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%95%E6%AF%92%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "投毒者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "与"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%BA%A2%E5%94%87%E5%A5%B3%E9%83%8E",
+          "children": [
+            {
+              "kind": "text",
+              "text": "红唇女郎"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "相邻而坐。"
+        },
+        {
+          "kind": "text",
+          "text": "厨师"
+        },
+        {
+          "kind": "text",
+          "text": "得知了“2”。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "邪恶的"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9B%BF%E7%BD%AA%E7%BE%8A",
+          "children": [
+            {
+              "kind": "text",
+              "text": "替罪羊"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "坐在"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94",
+          "children": [
+            {
+              "kind": "text",
+              "text": "小恶魔"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "与"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%BA%A2%E5%94%87%E5%A5%B3%E9%83%8E",
+          "children": [
+            {
+              "kind": "text",
+              "text": "红唇女郎"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的中间。在另一侧，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%95%E6%AF%92%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "投毒者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "与"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%94%B7%E7%88%B5",
+          "children": [
+            {
+              "kind": "text",
+              "text": "男爵"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "相邻而坐。"
+        },
+        {
+          "kind": "text",
+          "text": "厨师"
+        },
+        {
+          "kind": "text",
+          "text": "得知了“3”。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%8C%E5%AE%A2",
+          "children": [
+            {
+              "kind": "text",
+              "text": "陌客"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "坐在"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94",
+          "children": [
+            {
+              "kind": "text",
+              "text": "小恶魔"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "与"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%95%E6%AF%92%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "投毒者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的中间。"
+        },
+        {
+          "kind": "text",
+          "text": "厨师"
+        },
+        {
+          "kind": "text",
+          "text": "得知了“1”。此时，"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%8C%E5%AE%A2",
+          "children": [
+            {
+              "kind": "text",
+              "text": "陌客"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "在“"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94",
+          "children": [
+            {
+              "kind": "text",
+              "text": "小恶魔"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "-"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%8C%E5%AE%A2",
+          "children": [
+            {
+              "kind": "text",
+              "text": "陌客"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "”这一对里被当作了邪恶阵营，但在“"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%95%E6%AF%92%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "投毒者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "-"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%8C%E5%AE%A2",
+          "children": [
+            {
+              "kind": "text",
+              "text": "陌客"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "”这一对里被当作了善良阵营。\n"
+        },
+        {
+          "kind": "element",
+          "tag": "i",
+          "children": [
+            {
+              "kind": "text",
+              "text": "（备注：这个例子只是想举例说明厨师对阵营的探查是分多次进行，且陌客能在不同的能力不同的时间点下被视为不同的阵营或角色。在实际游戏中，因为厨师这样的多次探查能力非常少见，因此如果想采用这种给“1”的信息方式，建议说书人应该提前告知玩家，否则应该默认这种情况下要么得知“0”，要么得知“2”。在"
+            },
+            {
+              "kind": "element",
+              "tag": "a",
+              "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%8C%E5%AE%A2",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "陌客"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "的范例中，也可以看到实际上对这个例子以及“1”的结果避而不提。）"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "在首个夜晚里，唤醒厨师。为厨师用手势比划场上互为邻座的邪恶玩家有多少对（0，1，2，等等）。让厨师重新入睡。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Chef.运作方式.4e179549",
+          "text": "在首个夜晚里，唤醒厨师。为厨师用手势比划场上互为邻座的邪恶玩家有多少对（0，1，2，等等）。让厨师重新入睡。"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "无\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Chef.提示标记.659aa23f",
+          "text": "无"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "厨师"
+                },
+                {
+                  "kind": "text",
+                  "text": "的单次能力会为玩家进行多次检测判断。因此具有"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BA%92%E5%8A%A8%E5%B9%B2%E6%89%B0",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "互动干扰"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "类能力的角色可能会在与其左右相邻的玩家组合中被当作不同的阵营。但通常来说，我们建议按照在"
+                },
+                {
+                  "kind": "text",
+                  "text": "厨师"
+                },
+                {
+                  "kind": "text",
+                  "text": "的单次能力探查中始终保持同一阵营来进行判断，以提升"
+                },
+                {
+                  "kind": "text",
+                  "text": "厨师"
+                },
+                {
+                  "kind": "text",
+                  "text": "玩家的游戏体验。毕竟，不仅"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BA%92%E5%8A%A8%E5%B9%B2%E6%89%B0",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "互动干扰"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "能力会影响厨师的结果，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%86%89%E9%85%92",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "醉酒"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%B8%AD%E6%AF%92",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "中毒"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "也会。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "厨师"
+                },
+                {
+                  "kind": "text",
+                  "text": "的能力探查的是相邻玩家，且并未加“存活”这一附加条件。在游戏中途产生的"
+                },
+                {
+                  "kind": "text",
+                  "text": "厨师"
+                },
+                {
+                  "kind": "text",
+                  "text": "，获取到的信息仍然会考虑仍然在游戏中的所有玩家（已经提前离开游戏的旅行者则不算在内）。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Chef.rules.9325cc7f",
+          "text": "厨师的单次能力会为玩家进行多次检测判断。因此具有互动干扰类能力的角色可能会在与其左右相邻的玩家组合中被当作不同的阵营。但通常来说，我们建议按照在厨师的单次能力探查中始终保持同一阵营来进行判断，以提升厨师玩家的游戏体验。毕竟，不仅互动干扰能力会影响厨师的结果，醉酒和中毒也会。"
+        },
+        {
+          "id": "Chef.rules.5e369919",
+          "text": "厨师的能力探查的是相邻玩家，且并未加“存活”这一附加条件。在游戏中途产生的厨师，获取到的信息仍然会考虑仍然在游戏中的所有玩家（已经提前离开游戏的旅行者则不算在内）。"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在游戏开始，单看你自己的信息并不是非常有用，但如果你将你的信息与你队友的信息相结合，就会变得非常有用了。如果你能找到"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "共情者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%A0%E5%8D%9C%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "占卜师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，随后知道了一名玩家的阵营，或是知道了一名玩家是否为恶魔后，你的信息就开始发挥作用了。这是因为你在得知一名玩家阵营的同时，也知道了他周围的人的阵营。就算是将你的信息与"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B4%97%E8%A1%A3%E5%A6%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "洗衣妇"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9B%BE%E4%B9%A6%E7%AE%A1%E7%90%86%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "图书管理员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B0%83%E6%9F%A5%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "调查员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的信息相结合也会很有用。例如，如果你知道至少有一对邪恶玩家挨着坐，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B0%83%E6%9F%A5%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "调查员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "还说玩家A和玩家B中有一个爪牙，那你就可以知道A或B的相邻玩家里很有可能会有邪恶阵营的玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你的信息随着游戏的进行将会变得越来越有用，所以在关键的时刻记得对善良阵营重申你的信息。当只剩下三名玩家存活时，你肯定知道这里面至少有一位邪恶玩家，因此在这个时候你所掌握的信息——场上邪恶玩家是否邻座——将决定游戏的最终结果。记得在这个节点让你的队伍仔细思考你的信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "得到信息\"0\"意味着没有邪恶玩家邻座；记得在白天寻找有哪些窃窃私语的玩家。他们有可能是邪恶阵营，但也有可能只是善良阵营的玩家在进行秘密交流。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你知道邪恶玩家不邻座，并且确信某位玩家是邪恶阵营的，那与他相邻的玩家肯定就是善良阵营的。因此，如果你和邪恶阵营的玩家中间隔了一个玩家，那中间这位玩家肯定也是善良的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "得到信息\"1\"或更多意味着场上的邪恶玩家是坐在一起的。注意那些窃窃私语并且形成微妙同盟关系的玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "得到信息\"2\"意味着场上邪恶阵营是两两一对分开座的，也有可能是三位邪恶阵营玩家连在一起。记住，邪恶的旅行者也会被算进去，这将帮助你判断他们邻座的玩家阵营的好坏。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%97%B4%E8%B0%8D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "间谍"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "可能不会被当作是邪恶阵营，你可能因此会获得错误的数字。类似的，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%8C%E5%AE%A2",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "陌客"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "也有可能被你当作邪恶阵营。为了确保你信息的准确性，你需要用尽一切方法去尽快找到在场的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%97%B4%E8%B0%8D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "间谍"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%8C%E5%AE%A2",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "陌客"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。对于"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%8C%E5%AE%A2",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "陌客"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "来说，有时候你只需要直接在场上问有没有人是这个角色就足够了。而找出场上的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%97%B4%E8%B0%8D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "间谍"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "就需要用到你的直觉了。你还需要去注意哪些玩家在夜晚被杀害了。如果你觉得恶魔的杀戮效率太高，那就表示可能有"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%97%B4%E8%B0%8D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "间谍"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "在帮助他。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果这局游戏是汀西维尔模式（只有5-6位玩家的模式），恶魔和爪牙不会互相知道彼此是谁，并且会竭尽所能的去试图找到对方。故意给团队一个错误信息能够让邪恶阵营的玩家找错队友。例如，在你知道场上邪恶玩家不相邻的情况下，说场上邪恶玩家是邻座的。这样场上的恶魔就可能会一不小心向他的善良阵营邻座透露自己的恶魔角色，又或者爪牙可能不会投票将自己善良阵营的邻座处决，并偶然投票处决了恶魔。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Chef.play.62190658",
+          "text": "在游戏开始，单看你自己的信息并不是非常有用，但如果你将你的信息与你队友的信息相结合，就会变得非常有用了。如果你能找到共情者或者占卜师，随后知道了一名玩家的阵营，或是知道了一名玩家是否为恶魔后，你的信息就开始发挥作用了。这是因为你在得知一名玩家阵营的同时，也知道了他周围的人的阵营。就算是将你的信息与洗衣妇，图书管理员或调查员的信息相结合也会很有用。例如，如果你知道至少有一对邪恶玩家挨着坐，调查员还说玩家A和玩家B中有一个爪牙，那你就可以知道A或B的相邻玩家里很有可能会有邪恶阵营的玩家。"
+        },
+        {
+          "id": "Chef.play.4d2932e7",
+          "text": "你的信息随着游戏的进行将会变得越来越有用，所以在关键的时刻记得对善良阵营重申你的信息。当只剩下三名玩家存活时，你肯定知道这里面至少有一位邪恶玩家，因此在这个时候你所掌握的信息——场上邪恶玩家是否邻座——将决定游戏的最终结果。记得在这个节点让你的队伍仔细思考你的信息。"
+        },
+        {
+          "id": "Chef.play.df32f644",
+          "text": "得到信息\"0\"意味着没有邪恶玩家邻座；记得在白天寻找有哪些窃窃私语的玩家。他们有可能是邪恶阵营，但也有可能只是善良阵营的玩家在进行秘密交流。"
+        },
+        {
+          "id": "Chef.play.bc19c0f2",
+          "text": "如果你知道邪恶玩家不邻座，并且确信某位玩家是邪恶阵营的，那与他相邻的玩家肯定就是善良阵营的。因此，如果你和邪恶阵营的玩家中间隔了一个玩家，那中间这位玩家肯定也是善良的。"
+        },
+        {
+          "id": "Chef.play.5daadc18",
+          "text": "得到信息\"1\"或更多意味着场上的邪恶玩家是坐在一起的。注意那些窃窃私语并且形成微妙同盟关系的玩家。"
+        },
+        {
+          "id": "Chef.play.3d917452",
+          "text": "得到信息\"2\"意味着场上邪恶阵营是两两一对分开座的，也有可能是三位邪恶阵营玩家连在一起。记住，邪恶的旅行者也会被算进去，这将帮助你判断他们邻座的玩家阵营的好坏。"
+        },
+        {
+          "id": "Chef.play.ccd838c6",
+          "text": "间谍可能不会被当作是邪恶阵营，你可能因此会获得错误的数字。类似的，陌客也有可能被你当作邪恶阵营。为了确保你信息的准确性，你需要用尽一切方法去尽快找到在场的间谍或陌客。对于陌客来说，有时候你只需要直接在场上问有没有人是这个角色就足够了。而找出场上的间谍就需要用到你的直觉了。你还需要去注意哪些玩家在夜晚被杀害了。如果你觉得恶魔的杀戮效率太高，那就表示可能有间谍在帮助他。"
+        },
+        {
+          "id": "Chef.play.a8090845",
+          "text": "如果这局游戏是汀西维尔模式（只有5-6位玩家的模式），恶魔和爪牙不会互相知道彼此是谁，并且会竭尽所能的去试图找到对方。故意给团队一个错误信息能够让邪恶阵营的玩家找错队友。例如，在你知道场上邪恶玩家不相邻的情况下，说场上邪恶玩家是邻座的。这样场上的恶魔就可能会一不小心向他的善良阵营邻座透露自己的恶魔角色，又或者爪牙可能不会投票将自己善良阵营的邻座处决，并偶然投票处决了恶魔。"
+        }
+      ]
+    },
+    {
+      "heading": "伪装成厨师",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "当你要伪装成厨师的时候，这里有几件事你应该记住：\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "宣称场上没有或者只有一对邪恶阵营玩家邻座通常都是比较可信的。报出更大的数字，例如有两对或者三对邪恶阵营玩家邻座在概率上通常不太可能，因此也不太会被人相信。在人数较少的游戏中，声称场上有两到三对邪恶阵营的玩家邻座通常没什么意义，因为场上一共就只有两位邪恶玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "给出错误的信息能够让善良阵营的玩家感到非常困惑。如果善良阵营认为邪恶玩家是邻座的，但实际上不是的话（反之亦然），他们就会就会因为各自的嫌疑而互相攻击，而你只需要隔岸观火。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "给出真的信息能够让善良玩家确定一些玩家的阵营并厘清状况。这样当然也会带给你一些好处，因为你已经为善良阵营提供了很多帮助，那他们就会相信你并且让你活着。又或者如果他们觉得你是邪恶阵营的，那他们通常会觉得你给出的信息是假的，也就是说从一开始他们推理的基础就错了。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "厨师"
+                },
+                {
+                  "kind": "text",
+                  "text": "是一个相当容易伪装的角色。如果你是个新手，装成"
+                },
+                {
+                  "kind": "text",
+                  "text": "厨师"
+                },
+                {
+                  "kind": "text",
+                  "text": "能够在玩家中散布错误信息，而又不需要随着游戏的进行持续地更新你的信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Chef.bluff.fef6cc28",
+          "text": "当你要伪装成厨师的时候，这里有几件事你应该记住："
+        },
+        {
+          "id": "Chef.bluff.495a8c75",
+          "text": "宣称场上没有或者只有一对邪恶阵营玩家邻座通常都是比较可信的。报出更大的数字，例如有两对或者三对邪恶阵营玩家邻座在概率上通常不太可能，因此也不太会被人相信。在人数较少的游戏中，声称场上有两到三对邪恶阵营的玩家邻座通常没什么意义，因为场上一共就只有两位邪恶玩家。"
+        },
+        {
+          "id": "Chef.bluff.9f83d5d0",
+          "text": "给出错误的信息能够让善良阵营的玩家感到非常困惑。如果善良阵营认为邪恶玩家是邻座的，但实际上不是的话（反之亦然），他们就会就会因为各自的嫌疑而互相攻击，而你只需要隔岸观火。"
+        },
+        {
+          "id": "Chef.bluff.8a74af0a",
+          "text": "给出真的信息能够让善良玩家确定一些玩家的阵营并厘清状况。这样当然也会带给你一些好处，因为你已经为善良阵营提供了很多帮助，那他们就会相信你并且让你活着。又或者如果他们觉得你是邪恶阵营的，那他们通常会觉得你给出的信息是假的，也就是说从一开始他们推理的基础就错了。"
+        },
+        {
+          "id": "Chef.bluff.218cc842",
+          "text": "厨师是一个相当容易伪装的角色。如果你是个新手，装成厨师能够在玩家中散布错误信息，而又不需要随着游戏的进行持续地更新你的信息。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Chef"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%97%E6%B5%81%E6%B6%8C%E5%8A%A8",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "暗流涌动"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E6%B0%91",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "镇民"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8E%B7%E5%8F%96%E4%BF%A1%E6%81%AF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "获取信息"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%BF%9B%E5%9C%BA%E8%83%BD%E5%8A%9B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "进场能力"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%82%BB%E8%BF%91",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "邻近"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Chef.角色信息.4c17a846",
+          "text": "英文名：Chef"
+        },
+        {
+          "id": "Chef.角色信息.12d4f0fa",
+          "text": "所属剧本：暗流涌动"
+        },
+        {
+          "id": "Chef.角色信息.81ebc31f",
+          "text": "角色类型：镇民"
+        },
+        {
+          "id": "Chef.角色信息.5aeefecb",
+          "text": "角色能力类型：获取信息、进场能力、邻近"
+        }
+      ]
+    }
   ]
 }

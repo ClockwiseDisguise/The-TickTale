@@ -67,5 +67,1610 @@
       "id": "Soldier.ability.13a1fbd5",
       "sha256": "88ebb5fe0ce2c82481007398847dea854a90618f9e578bceae00cec454cd9685"
     }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“就像大卫对歌利亚所说，"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "像忒修斯对米诺陶所说，"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "也像阿周那对福授所说的那样……"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "绝不。”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Soldier.背景故事.087cb5a9",
+          "text": "“就像大卫对歌利亚所说，"
+        },
+        {
+          "id": "Soldier.背景故事.da085f61",
+          "text": "像忒修斯对米诺陶所说，"
+        },
+        {
+          "id": "Soldier.背景故事.4c34f6db",
+          "text": "也像阿周那对福授所说的那样……"
+        },
+        {
+          "id": "Soldier.背景故事.6d5581ce",
+          "text": "绝不。”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "恶魔的负面能力对你无效。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Soldier.ability.13a1fbd5",
+          "text": "恶魔的负面能力对你无效。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "士兵无法被恶魔杀死。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "士兵无法因为恶魔的能力而死去。因此，如果小恶魔在夜晚攻击士兵，无事发生。没有任何人会死亡。小恶魔也不能再去选择攻击另外一名玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "即使发起提名的玩家是恶魔，士兵仍然会因为处决而死亡。士兵的能力会保护自己不被恶魔的能力杀死，但无法保护自己被恶魔玩家的其他行为杀死。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Soldier.overview.4cc0a4ea",
+          "text": "士兵无法被恶魔杀死。"
+        },
+        {
+          "id": "Soldier.overview.e9932d6c",
+          "text": "士兵无法因为恶魔的能力而死去。因此，如果小恶魔在夜晚攻击士兵，无事发生。没有任何人会死亡。小恶魔也不能再去选择攻击另外一名玩家。"
+        },
+        {
+          "id": "Soldier.overview.77384eef",
+          "text": "即使发起提名的玩家是恶魔，士兵仍然会因为处决而死亡。士兵的能力会保护自己不被恶魔的能力杀死，但无法保护自己被恶魔玩家的其他行为杀死。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94",
+          "children": [
+            {
+              "kind": "text",
+              "text": "小恶魔"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "攻击了"
+        },
+        {
+          "kind": "text",
+          "text": "士兵"
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "text",
+          "text": "士兵"
+        },
+        {
+          "kind": "text",
+          "text": "没有死亡，因此当晚无人死亡。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%95%E6%AF%92%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "投毒者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "让"
+        },
+        {
+          "kind": "text",
+          "text": "士兵"
+        },
+        {
+          "kind": "text",
+          "text": "中毒，然后"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94",
+          "children": [
+            {
+              "kind": "text",
+              "text": "小恶魔"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "攻击了"
+        },
+        {
+          "kind": "text",
+          "text": "士兵"
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "text",
+          "text": "士兵"
+        },
+        {
+          "kind": "text",
+          "text": "死亡，因为他在处于中毒状态时失去了能力。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94",
+          "children": [
+            {
+              "kind": "text",
+              "text": "小恶魔"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "攻击了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E9%95%BF",
+          "children": [
+            {
+              "kind": "text",
+              "text": "镇长"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。说书人选择由"
+        },
+        {
+          "kind": "text",
+          "text": "士兵"
+        },
+        {
+          "kind": "text",
+          "text": "来代替"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E9%95%BF",
+          "children": [
+            {
+              "kind": "text",
+              "text": "镇长"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "死亡。然而，因为"
+        },
+        {
+          "kind": "text",
+          "text": "士兵"
+        },
+        {
+          "kind": "text",
+          "text": "无法被恶魔杀死，当晚无人死亡。\n"
+        },
+        {
+          "kind": "element",
+          "tag": "i",
+          "children": [
+            {
+              "kind": "text",
+              "text": "（备注：这个例子只是作为解释镇长的能力逻辑用，在实际游戏中，你很少会遇到需要非得士兵或者是其他无法死去的玩家代替镇长死亡的情况，因此通过镇长的能力造成夜晚无人死亡的操作不建议频繁发生。具体可以看"
+            },
+            {
+              "kind": "element",
+              "tag": "a",
+              "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E9%95%BF",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "镇长"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "条目下“运作方式”里的设计师建议）"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "在夜晚时，如果恶魔攻击了士兵，士兵仍然存活。（在黎明时，宣布当晚没有人死亡。）\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "在其他剧本中，恶魔可能会拥有除杀死以外的其他能力。士兵的保护能力同样可以阻止恶魔的其他有害效果，例如让士兵中毒或将士兵转变为邪恶阵营。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Soldier.运作方式.fda50269",
+          "text": "在夜晚时，如果恶魔攻击了士兵，士兵仍然存活。（在黎明时，宣布当晚没有人死亡。）"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "无\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Soldier.提示标记.659aa23f",
+          "text": "无"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "与"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%A7%E4%BE%A3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "僧侣"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的能力相似，"
+                },
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "能够免疫的有害效果包括：死亡，醉酒，中毒，疯狂，阵营变化，来自与自身阵营不同的恶魔对他进行的角色变化，等等。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "无法免疫的效果包括：来自与该玩家（保护目标）阵营相同的恶魔对他进行的角色变化，照看"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%80%AA%E5%AE%9D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "小怪宝"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，成为"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%97%A2%E8%9B%AD",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "痢蛭"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的寄生对象（只会让"
+                },
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "免疫中毒，但"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%97%A2%E8%9B%AD",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "痢蛭"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的免死能力还是会与"
+                },
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "绑定），等等。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "相克规则：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%88%A9%E7%BB%B4%E5%9D%A6",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "利维坦"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：如果利维坦提名并处决了士兵，善良阵营获胜。"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    },
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%B4%E4%B9%B1",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "暴乱"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：如果暴乱提名并处决了士兵，善良阵营获胜。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Soldier.rules.5d2c7960",
+          "text": "与僧侣的能力相似，士兵能够免疫的有害效果包括：死亡，醉酒，中毒，疯狂，阵营变化，来自与自身阵营不同的恶魔对他进行的角色变化，等等。"
+        },
+        {
+          "id": "Soldier.rules.cbdc9143",
+          "text": "士兵无法免疫的效果包括：来自与该玩家（保护目标）阵营相同的恶魔对他进行的角色变化，照看小怪宝，成为痢蛭的寄生对象（只会让士兵免疫中毒，但痢蛭的免死能力还是会与士兵绑定），等等。"
+        },
+        {
+          "id": "Soldier.rules.eb69f473",
+          "text": "相克规则："
+        },
+        {
+          "id": "Soldier.rules.a85395b9",
+          "text": "利维坦：如果利维坦提名并处决了士兵，善良阵营获胜。"
+        },
+        {
+          "id": "Soldier.rules.9b697df7",
+          "text": "暴乱：如果暴乱提名并处决了士兵，善良阵营获胜。"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果恶魔攻击了你，这个夜晚就没人会死。这有两点好处。第一，因为今晚没有玩家死亡，场上存活玩家会比正常情况下要多一些，这就给了善良阵营玩家更多可以处决的轮次。第二，没有玩家死亡会支持你的\"我是个"
+                },
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "\"这一声明。为了让恶魔选你作为目标，你可以伪装成更诱人的角色，比如"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%A0%E5%8D%9C%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "占卜师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "送葬者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "共情者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8C%8E%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "猎手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在游戏的最后一天，如果你能证明你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "，善良阵营将会有巨大的优势。你将会让大家从多选题里排除一个错误选项。让"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "共情者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%A0%E5%8D%9C%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "占卜师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "来证实你不是恶魔会非常有帮助。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "一个聪明的恶魔在第一次杀不掉你之后就不会再攻击你了，除非他想到了能杀你的方法。如果你能让恶魔相信其实昨晚是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%A7%E4%BE%A3",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "僧侣"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "保护了你，那恶魔就有可能再攻击你一次。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你不确定一位玩家是善良还是邪恶，允许那些能获取大量信息的角色伪装成你。这样，恶魔就更容易攻击你，而不是攻击他。你甚至可以和一些玩家秘密地交流，并且互相声明自己是对方的角色，这样你就能够把他获得的信息公布给大家，并且保证他还活着。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你在晚上死了，要么你是被"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%95%E6%AF%92%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "投毒者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "下毒了，要么你根本就是个"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%85%92%E9%AC%BC",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "酒鬼"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。这是个重大新闻，会对团队非常有帮助。如果你中毒了，就表示"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%95%E6%AF%92%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "投毒者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "还活着（在只有一个爪牙的对局中，你就能知道场上到底存在的是哪个爪牙了！），这也能让你推断出已死亡玩家的阵营。如果你是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%85%92%E9%AC%BC",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "酒鬼"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，那其他人就不能是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%85%92%E9%AC%BC",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "酒鬼"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "了。不论怎样，你都会知道一些有用的信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你还是需要在游戏中适时告诉大家你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "，而不是一直伪装到底。毕竟，善良玩家会需要尽可能多的信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你没有告诉任何人你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "，并且活到了最后一天，每天晚上都有人会死，那就很有可能有"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%97%B4%E8%B0%8D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "间谍"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "在场，并且他一直在告诉恶魔要去杀谁。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Soldier.play.a710522f",
+          "text": "如果恶魔攻击了你，这个夜晚就没人会死。这有两点好处。第一，因为今晚没有玩家死亡，场上存活玩家会比正常情况下要多一些，这就给了善良阵营玩家更多可以处决的轮次。第二，没有玩家死亡会支持你的\"我是个士兵\"这一声明。为了让恶魔选你作为目标，你可以伪装成更诱人的角色，比如占卜师，送葬者，共情者或者猎手。"
+        },
+        {
+          "id": "Soldier.play.523e7374",
+          "text": "在游戏的最后一天，如果你能证明你是士兵，善良阵营将会有巨大的优势。你将会让大家从多选题里排除一个错误选项。让共情者或者占卜师来证实你不是恶魔会非常有帮助。"
+        },
+        {
+          "id": "Soldier.play.0d0dd830",
+          "text": "一个聪明的恶魔在第一次杀不掉你之后就不会再攻击你了，除非他想到了能杀你的方法。如果你能让恶魔相信其实昨晚是僧侣保护了你，那恶魔就有可能再攻击你一次。"
+        },
+        {
+          "id": "Soldier.play.fe60c21b",
+          "text": "如果你不确定一位玩家是善良还是邪恶，允许那些能获取大量信息的角色伪装成你。这样，恶魔就更容易攻击你，而不是攻击他。你甚至可以和一些玩家秘密地交流，并且互相声明自己是对方的角色，这样你就能够把他获得的信息公布给大家，并且保证他还活着。"
+        },
+        {
+          "id": "Soldier.play.726cad7e",
+          "text": "如果你在晚上死了，要么你是被投毒者下毒了，要么你根本就是个酒鬼。这是个重大新闻，会对团队非常有帮助。如果你中毒了，就表示投毒者还活着（在只有一个爪牙的对局中，你就能知道场上到底存在的是哪个爪牙了！），这也能让你推断出已死亡玩家的阵营。如果你是酒鬼，那其他人就不能是酒鬼了。不论怎样，你都会知道一些有用的信息。"
+        },
+        {
+          "id": "Soldier.play.ebb714da",
+          "text": "你还是需要在游戏中适时告诉大家你是士兵，而不是一直伪装到底。毕竟，善良玩家会需要尽可能多的信息。"
+        },
+        {
+          "id": "Soldier.play.cf8b8d77",
+          "text": "如果你没有告诉任何人你是士兵，并且活到了最后一天，每天晚上都有人会死，那就很有可能有间谍在场，并且他一直在告诉恶魔要去杀谁。"
+        }
+      ]
+    },
+    {
+      "heading": "伪装成士兵",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "当你要伪装成士兵的时候，这里有几件事你应该记住：\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "很容易伪装，因为你不需要给出任何信息，你的能力也能解释为什么你能活这么久。但这并不意味着你就可以高枕无忧了；由于你没有信息，当大家的选择面缩减之后，很容易就会开始怀疑你。一个尝试帮助善良阵营玩家的"
+                },
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "（例如你伪装成了"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%A0%E5%8D%9C%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "占卜师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "来诱使恶魔攻击）要比一直坐着不说话的"
+                },
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "可信的多。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "保持安静并试图不引起他人的注意会让你看起来像是一个强力角色，但也有可能是"
+                },
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "想要吸引恶魔的注意。安静的坐着并且一连几天都对你的能力只字不提，这样在大家看来你就是真的想被恶魔当做目标了。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你（或你方恶魔）可以在晚上攻击一个已经死亡的玩家。这将会造成当晚无人死亡的假象，能够让你声称昨夜应该是自己成为了恶魔的目标。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "由于不死的能力存在，那些能获取信息的角色经常会伪装成"
+                },
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "。如果要取得一名玩家的信任，你可以先将自己伪装成"
+                },
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "，然后跟他们交换角色来保证他们能够一直存活。（温馨提示：如果你方刚好有一个"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%95%E6%AF%92%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "投毒者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "在场，让这位玩家一直活着能够完全摧毁他的能力！）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "士兵"
+                },
+                {
+                  "kind": "text",
+                  "text": "在晚上不会死(除非中毒或者是个"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%85%92%E9%AC%BC",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "酒鬼"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": ")。如果你死了，你最好对发生的事情有个合理的解释！"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Soldier.bluff.c8516424",
+          "text": "当你要伪装成士兵的时候，这里有几件事你应该记住："
+        },
+        {
+          "id": "Soldier.bluff.150a0acd",
+          "text": "士兵很容易伪装，因为你不需要给出任何信息，你的能力也能解释为什么你能活这么久。但这并不意味着你就可以高枕无忧了；由于你没有信息，当大家的选择面缩减之后，很容易就会开始怀疑你。一个尝试帮助善良阵营玩家的士兵（例如你伪装成了占卜师来诱使恶魔攻击）要比一直坐着不说话的士兵可信的多。"
+        },
+        {
+          "id": "Soldier.bluff.0f1e42e1",
+          "text": "保持安静并试图不引起他人的注意会让你看起来像是一个强力角色，但也有可能是士兵想要吸引恶魔的注意。安静的坐着并且一连几天都对你的能力只字不提，这样在大家看来你就是真的想被恶魔当做目标了。"
+        },
+        {
+          "id": "Soldier.bluff.96f80d68",
+          "text": "你（或你方恶魔）可以在晚上攻击一个已经死亡的玩家。这将会造成当晚无人死亡的假象，能够让你声称昨夜应该是自己成为了恶魔的目标。"
+        },
+        {
+          "id": "Soldier.bluff.74993f8a",
+          "text": "由于不死的能力存在，那些能获取信息的角色经常会伪装成士兵。如果要取得一名玩家的信任，你可以先将自己伪装成士兵，然后跟他们交换角色来保证他们能够一直存活。（温馨提示：如果你方刚好有一个投毒者在场，让这位玩家一直活着能够完全摧毁他的能力！）"
+        },
+        {
+          "id": "Soldier.bluff.608c5769",
+          "text": "士兵在晚上不会死(除非中毒或者是个酒鬼)。如果你死了，你最好对发生的事情有个合理的解释！"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Soldier"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%97%E6%B5%81%E6%B6%8C%E5%8A%A8",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "暗流涌动"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E6%B0%91",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "镇民"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BF%9D%E6%8A%A4",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "保护"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色背景相关：虽然士兵不会被恶魔杀死，但在这个怀疑与猜忌遍布的小镇上，这并没有对他带来多少帮助。人们还是选择处决了他，然后他在被收殓时，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "送葬者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "发现了他的真实角色（参考"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "送葬者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "的背景故事）。此外，在士兵的台词中，大卫与歌利亚的战斗出自《圣经》旧约《撒母耳记》第17章，忒修斯与米诺陶的战斗出自希腊神话，阿周那与福授的战斗出自印度神话史诗《摩诃婆罗多》。忒修斯的神话也衍生出了哲学问题“忒修斯之船”（又称忒修斯悖论）。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "其他称呼（非官方，仅方便索引用）：军人"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Soldier.角色信息.528864d4",
+          "text": "英文名：Soldier"
+        },
+        {
+          "id": "Soldier.角色信息.12d4f0fa",
+          "text": "所属剧本：暗流涌动"
+        },
+        {
+          "id": "Soldier.角色信息.81ebc31f",
+          "text": "角色类型：镇民"
+        },
+        {
+          "id": "Soldier.角色信息.d91b2c1e",
+          "text": "角色能力类型：保护"
+        },
+        {
+          "id": "Soldier.角色信息.4b1abe31",
+          "text": "角色背景相关：虽然士兵不会被恶魔杀死，但在这个怀疑与猜忌遍布的小镇上，这并没有对他带来多少帮助。人们还是选择处决了他，然后他在被收殓时，送葬者发现了他的真实角色（参考送葬者的背景故事）。此外，在士兵的台词中，大卫与歌利亚的战斗出自《圣经》旧约《撒母耳记》第17章，忒修斯与米诺陶的战斗出自希腊神话，阿周那与福授的战斗出自印度神话史诗《摩诃婆罗多》。忒修斯的神话也衍生出了哲学问题“忒修斯之船”（又称忒修斯悖论）。"
+        },
+        {
+          "id": "Soldier.角色信息.d9dd54e4",
+          "text": "其他称呼（非官方，仅方便索引用）：军人"
+        }
+      ]
+    }
   ]
 }

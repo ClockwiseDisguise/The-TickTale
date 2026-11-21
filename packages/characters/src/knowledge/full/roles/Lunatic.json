@@ -88,5 +88,1506 @@
       "id": "Lunatic.overview.caf4d9e9",
       "sha256": "8d0ef03078ccf9302ffae9f12b45536d9f0f2aef02d144149821de67b626d075"
     }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“吾即是暗夜……没错吧？”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Lunatic.背景故事.796cbe6d",
+          "text": "“吾即是暗夜……没错吧？”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你以为你是一个恶魔，但其实你不是。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "恶魔知道你是疯子以及你在每个夜晚选择了哪些玩家。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Lunatic.ability.0c4f1a89",
+          "text": "你以为你是一个恶魔，但其实你不是。"
+        },
+        {
+          "id": "Lunatic.ability.209785b3",
+          "text": "恶魔知道你是疯子以及你在每个夜晚选择了哪些玩家。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "疯子以为自己是恶魔。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "和酒鬼很相似，疯子不知道自己的真实角色和真实阵营。疯子每个夜晚都会被唤醒来发动攻击，就如同他是场上真正的恶魔，但是疯子的选择没有效果，因为他没有恶魔的能力。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "疯子会在首个夜晚被唤醒来得知三个不在场的角色，以及与当前游戏数量符合的爪牙，但是这些信息可能是错误的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "真正的恶魔会知道疯子每个夜晚攻击了哪些玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Lunatic.overview.f89d6573",
+          "text": "疯子以为自己是恶魔。"
+        },
+        {
+          "id": "Lunatic.overview.6cdbe9c8",
+          "text": "和酒鬼很相似，疯子不知道自己的真实角色和真实阵营。疯子每个夜晚都会被唤醒来发动攻击，就如同他是场上真正的恶魔，但是疯子的选择没有效果，因为他没有恶魔的能力。"
+        },
+        {
+          "id": "Lunatic.overview.7a2636b8",
+          "text": "疯子会在首个夜晚被唤醒来得知三个不在场的角色，以及与当前游戏数量符合的爪牙，但是这些信息可能是错误的。"
+        },
+        {
+          "id": "Lunatic.overview.caf4d9e9",
+          "text": "真正的恶魔会知道疯子每个夜晚攻击了哪些玩家。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "疯子"
+        },
+        {
+          "kind": "text",
+          "text": "以为自己是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B2%99%E5%B7%B4%E6%B4%9B%E6%96%AF",
+          "children": [
+            {
+              "kind": "text",
+              "text": "沙巴洛斯"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，每个夜晚被唤醒来选择两名玩家。他所选的玩家不会死亡。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "疯子"
+        },
+        {
+          "kind": "text",
+          "text": "以为自己是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+          "children": [
+            {
+              "kind": "text",
+              "text": "僵怖"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，因为"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+          "children": [
+            {
+              "kind": "text",
+              "text": "僵怖"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的能力导致他不会每个夜晚都被唤醒。真正的"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+          "children": [
+            {
+              "kind": "text",
+              "text": "僵怖"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "假装成了"
+        },
+        {
+          "kind": "text",
+          "text": "疯子"
+        },
+        {
+          "kind": "text",
+          "text": "的爪牙，且总是攻击"
+        },
+        {
+          "kind": "text",
+          "text": "疯子"
+        },
+        {
+          "kind": "text",
+          "text": "所选择的玩家，以维持住"
+        },
+        {
+          "kind": "text",
+          "text": "疯子"
+        },
+        {
+          "kind": "text",
+          "text": "就是恶魔的假象。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "在设置游戏时，将疯子标记和恶魔标记都放入盲抽袋内。在所有标记都返还给你后，在魔典中将疯子和恶魔的角色标记交换位置。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "在首个夜晚，唤醒疯子，如同他是恶魔一般进行行动。向疯子展示“他们是你的爪牙”信息标记并指向若干名玩家，数量等同于在场的爪牙数量。（可以指向任何玩家，无论他们是不是爪牙。）向疯子展示任意三个善良角色标记作为他的“伪装”。（这些角色标记甚至可以是在场的角色。）\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "在首个夜晚，唤醒恶魔。向恶魔展示“你是”信息标记，然后是他的恶魔角色标记。（这会告知他才是真正的恶魔。）向恶魔展示“这名玩家是”信息标记，然后是疯子角色标记，然后指向疯子玩家。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "每个夜晚，在恶魔被唤醒发动攻击前，唤醒疯子，如同他是恶魔一般进行行动。将“被选择”提示标记放置到疯子选择的每个角色标记旁，然后让疯子重新入睡。唤醒真正的恶魔，指向疯子玩家，向真正的恶魔展示疯子标记，然后指向疯子选择的玩家。接下来恶魔如常进行行动。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "你能够让疯子以为自己是与在场的恶魔所不同的另一种恶魔，只需在盲抽袋中放入两个恶魔标记，并在将标记收回魔典之后，将其中一个恶魔标记替换为疯子标记。 \n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "在线上游戏中，你可以不依照实体的初始设置规则进行游戏设置，而是在任何情况下（疯子以为的恶魔与真恶魔同一种类或不同种类皆可）都向疯子和真恶魔发送恶魔角色标记。但如果你真的这样做，请在游戏开始时对所有玩家阐述角色发送方式与实体规则的区别。 \n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Lunatic.运作方式.efc97db6",
+          "text": "在设置游戏时，将疯子标记和恶魔标记都放入盲抽袋内。在所有标记都返还给你后，在魔典中将疯子和恶魔的角色标记交换位置。"
+        },
+        {
+          "id": "Lunatic.运作方式.3f333abe",
+          "text": "在首个夜晚，唤醒疯子，如同他是恶魔一般进行行动。向疯子展示“他们是你的爪牙”信息标记并指向若干名玩家，数量等同于在场的爪牙数量。（可以指向任何玩家，无论他们是不是爪牙。）向疯子展示任意三个善良角色标记作为他的“伪装”。（这些角色标记甚至可以是在场的角色。）"
+        },
+        {
+          "id": "Lunatic.运作方式.c753d9da",
+          "text": "在首个夜晚，唤醒恶魔。向恶魔展示“你是”信息标记，然后是他的恶魔角色标记。（这会告知他才是真正的恶魔。）向恶魔展示“这名玩家是”信息标记，然后是疯子角色标记，然后指向疯子玩家。"
+        },
+        {
+          "id": "Lunatic.运作方式.b58d0ad4",
+          "text": "每个夜晚，在恶魔被唤醒发动攻击前，唤醒疯子，如同他是恶魔一般进行行动。将“被选择”提示标记放置到疯子选择的每个角色标记旁，然后让疯子重新入睡。唤醒真正的恶魔，指向疯子玩家，向真正的恶魔展示疯子标记，然后指向疯子选择的玩家。接下来恶魔如常进行行动。"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "被选择（共3枚）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置时机：在疯子夜晚行动并选择了玩家后。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "放置条件：根据疯子所以为的那种恶魔的行动方式，让疯子选择对应数量的玩家。在疯子所选择的这些玩家的角色标记旁各放置一个“被选择”标记，用以提示说书人在真恶魔行动前告知真恶魔疯子的选择目标。\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "移除时机：在黎明时。（由于可能在中途会有新的恶魔产生，而疯子的能力是持续暴露型能力，为了保证所有的恶魔都能在当晚正确地接受到信息，最好是在黎明时再进行移除。）\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "是疯子（仅线上魔典，实体没有此标记）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "与酒鬼的“是酒鬼”提示标记处理方法类似。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Lunatic.提示标记.c6a1a0bd",
+          "text": "被选择（共3枚）"
+        },
+        {
+          "id": "Lunatic.提示标记.6ed22087",
+          "text": "放置时机：在疯子夜晚行动并选择了玩家后。"
+        },
+        {
+          "id": "Lunatic.提示标记.cdb23c70",
+          "text": "放置条件：根据疯子所以为的那种恶魔的行动方式，让疯子选择对应数量的玩家。在疯子所选择的这些玩家的角色标记旁各放置一个“被选择”标记，用以提示说书人在真恶魔行动前告知真恶魔疯子的选择目标。"
+        },
+        {
+          "id": "Lunatic.提示标记.5c2fd8c7",
+          "text": "移除时机：在黎明时。（由于可能在中途会有新的恶魔产生，而疯子的能力是持续暴露型能力，为了保证所有的恶魔都能在当晚正确地接受到信息，最好是在黎明时再进行移除。）"
+        },
+        {
+          "id": "Lunatic.提示标记.3b8e799a",
+          "text": "是疯子（仅线上魔典，实体没有此标记）"
+        },
+        {
+          "id": "Lunatic.提示标记.4db0c933",
+          "text": "与酒鬼的“是酒鬼”提示标记处理方法类似。"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "相克规则：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%95%B0%E5%AD%A6%E5%AE%B6",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "数学家"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：数学家会得知疯子是否攻击了与真正的恶魔不同的目标。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "相克规则（与华灯系列角色）：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%88%8F%E5%AD%90%EF%BC%88%E6%94%B9%EF%BC%89",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "戏子（改）"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：疯子不会因为戏子（改）能力参与互认，也不会因为戏子（改）的能力醉酒。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Lunatic.rules.eb69f473",
+          "text": "相克规则："
+        },
+        {
+          "id": "Lunatic.rules.f872c5f1",
+          "text": "数学家：数学家会得知疯子是否攻击了与真正的恶魔不同的目标。"
+        },
+        {
+          "id": "Lunatic.rules.2eaee2fb",
+          "text": "相克规则（与华灯系列角色）："
+        },
+        {
+          "id": "Lunatic.rules.89476333",
+          "text": "戏子（改）：疯子不会因为戏子（改）能力参与互认，也不会因为戏子（改）的能力醉酒。"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "抽出恶魔角色总是令人兴奋的体验：你将与善良阵营对战，晚上将他们杀死，白天则当着他们的面撒谎！你是镇上危险的祸害，威胁要把他们都撕成碎片！！....好吧，要么，要么你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "是一个独特的外来者，欺骗善良玩家相信他们是在为邪恶而战，却发现实际与你认为的不符。幸运的是，你的邪恶叙述中的这些问题将帮助你确定你是否真的是邪恶的！在几乎所有情况下，最好假设您是正确的，并且只有真正开始怀疑您是否遇到了错误事情。例如：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "你杀死的玩家不会死，但其他人会。你是一名"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B2%99%E5%B7%B4%E6%B4%9B%E6%96%AF",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "沙巴洛斯"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "，但由于某种原因，你的每晚的2次杀戮中只有1次发生。你是"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "僵怖"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "，但昨天有处决和杀戮。虽然真正的恶魔可以看到并尝试模仿你的杀戮选择，但《"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BB%AF%E6%9C%88%E5%88%9D%E5%8D%87",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "黯月初升"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "》中的恶魔色彩丰富且多种多样——密切关注杀戮成功或失败的原因。是狡猾的"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%97%85%E5%BA%97%E8%80%81%E6%9D%BF",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "旅店老板"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "占了你便宜，还是真正的恶魔不在乎你的妄想？"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    },
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "与你的“爪牙”交谈。就像一个真正的恶魔一样，你会被告知与你一起的邪恶的玩家。如果他们是真正的爪牙，他们就会知道你是恶魔。但是，如果您是"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "疯子"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "……他们可能是任何人！镇民、其他外来者、真正恶魔的爪牙……密切关注你的邪恶队伍，看看他们的行为方式。如果他们支持你并与你合作，你可能没什么好害怕的。如果他们给你奇怪的表情，与你对抗，甚至直接告诉你他们不是你的爪牙，那么......这可能表明一切都与你的认知不符。"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    },
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "像真正的恶魔一样，您还将收到三个不在游戏中的角色。如果你是"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "疯子"
+                        },
+                        {
+                          "kind": "text",
+                          "text": "，你可以得知任何东西，并且通常会包括实际在游戏中的角色 - 暗示你的真实本性。如果您知道游戏中没有"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "茶艺师"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "，然后坐在对面的"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8C%B6%E8%89%BA%E5%B8%88",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "茶艺师"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "证明了他们的角色（通过处决他们的一个邻居），那么可能是时候怀疑您的“邪恶”角色了。"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    },
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "这似乎很明显，但如果你死了并且游戏继续进行，那么这表明你可能不是困扰这个城镇的恶魔。当然，请记住，如果您是"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%B5%E6%80%96",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "僵怖"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "，那您将获得额外的生命，而"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%B8%BB%E8%B0%8B",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "主谋"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "会在您死亡的情况下强制游戏再继续一天。因此，根据游戏的特性，也许不要立即下结论。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你得出了你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "的结论，不要绝望——这意味着你的真正目标已经暴露，是时候为善良阵营而战了。您可能在游戏的前半部分都认为自己是一个嗜血的恶魔，但这并不意味着您现在不能成为小镇的一员，用您的投票和声音来对抗潜伏在其中的真正邪恶恶魔。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "一旦你弄清楚了，不要马上出来——不仅善良阵营会倾向于怀疑并可能无论如何都会处决你，但如果邪恶阵营认为你受到束缚，你可以做很多事情让他们认为你仍然觉得自己是个疯子。例如，恶魔每天晚上都知道你选择去杀死谁——如果他们相信的选择，那么你可能会指向你怀疑实际上是邪恶的玩家。如果恶魔一直忠实地追随你直到那天晚上突然转向，那你可能已经打到了罪魁祸首，真正的邪恶恶魔。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果您认为自己是"
+                },
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "，请尽快告诉团队。你越早停止意外地为邪恶的阵营效力，而开始为善良阵营效力，你就能越早将所有信息放在一起。当善良阵营认为你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "时，可以确定正确的外来者数量，并且可以逆转你之前放弃的任何虚假信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Lunatic.play.8293b877",
+          "text": "抽出恶魔角色总是令人兴奋的体验：你将与善良阵营对战，晚上将他们杀死，白天则当着他们的面撒谎！你是镇上危险的祸害，威胁要把他们都撕成碎片！！....好吧，要么，要么你是疯子。"
+        },
+        {
+          "id": "Lunatic.play.25eef07c",
+          "text": "疯子是一个独特的外来者，欺骗善良玩家相信他们是在为邪恶而战，却发现实际与你认为的不符。幸运的是，你的邪恶叙述中的这些问题将帮助你确定你是否真的是邪恶的！在几乎所有情况下，最好假设您是正确的，并且只有真正开始怀疑您是否遇到了错误事情。例如："
+        },
+        {
+          "id": "Lunatic.play.38fbe7db",
+          "text": "你杀死的玩家不会死，但其他人会。你是一名沙巴洛斯，但由于某种原因，你的每晚的2次杀戮中只有1次发生。你是僵怖，但昨天有处决和杀戮。虽然真正的恶魔可以看到并尝试模仿你的杀戮选择，但《黯月初升》中的恶魔色彩丰富且多种多样——密切关注杀戮成功或失败的原因。是狡猾的旅店老板占了你便宜，还是真正的恶魔不在乎你的妄想？"
+        },
+        {
+          "id": "Lunatic.play.565669fd",
+          "text": "与你的“爪牙”交谈。就像一个真正的恶魔一样，你会被告知与你一起的邪恶的玩家。如果他们是真正的爪牙，他们就会知道你是恶魔。但是，如果您是疯子……他们可能是任何人！镇民、其他外来者、真正恶魔的爪牙……密切关注你的邪恶队伍，看看他们的行为方式。如果他们支持你并与你合作，你可能没什么好害怕的。如果他们给你奇怪的表情，与你对抗，甚至直接告诉你他们不是你的爪牙，那么......这可能表明一切都与你的认知不符。"
+        },
+        {
+          "id": "Lunatic.play.3405173c",
+          "text": "像真正的恶魔一样，您还将收到三个不在游戏中的角色。如果你是疯子，你可以得知任何东西，并且通常会包括实际在游戏中的角色 - 暗示你的真实本性。如果您知道游戏中没有茶艺师，然后坐在对面的茶艺师证明了他们的角色（通过处决他们的一个邻居），那么可能是时候怀疑您的“邪恶”角色了。"
+        },
+        {
+          "id": "Lunatic.play.c171b405",
+          "text": "这似乎很明显，但如果你死了并且游戏继续进行，那么这表明你可能不是困扰这个城镇的恶魔。当然，请记住，如果您是僵怖，那您将获得额外的生命，而主谋会在您死亡的情况下强制游戏再继续一天。因此，根据游戏的特性，也许不要立即下结论。"
+        },
+        {
+          "id": "Lunatic.play.18768d51",
+          "text": "如果你得出了你是疯子的结论，不要绝望——这意味着你的真正目标已经暴露，是时候为善良阵营而战了。您可能在游戏的前半部分都认为自己是一个嗜血的恶魔，但这并不意味着您现在不能成为小镇的一员，用您的投票和声音来对抗潜伏在其中的真正邪恶恶魔。"
+        },
+        {
+          "id": "Lunatic.play.d6281125",
+          "text": "一旦你弄清楚了，不要马上出来——不仅善良阵营会倾向于怀疑并可能无论如何都会处决你，但如果邪恶阵营认为你受到束缚，你可以做很多事情让他们认为你仍然觉得自己是个疯子。例如，恶魔每天晚上都知道你选择去杀死谁——如果他们相信的选择，那么你可能会指向你怀疑实际上是邪恶的玩家。如果恶魔一直忠实地追随你直到那天晚上突然转向，那你可能已经打到了罪魁祸首，真正的邪恶恶魔。"
+        },
+        {
+          "id": "Lunatic.play.032f6070",
+          "text": "如果您认为自己是疯子，请尽快告诉团队。你越早停止意外地为邪恶的阵营效力，而开始为善良阵营效力，你就能越早将所有信息放在一起。当善良阵营认为你是疯子时，可以确定正确的外来者数量，并且可以逆转你之前放弃的任何虚假信息。"
+        }
+      ]
+    },
+    {
+      "heading": "伪装成疯子",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "当你要伪装成疯子的时候，这里有几件事你应该记住：\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "首先作为一个不同的角色虚张声势。在“弄清楚”你是个疯子之前，表现得像一个恶魔去行动一会。即使您选择的虚张声势复制了游戏中的善良角色，这也可以实现。毕竟......一个真正的"
+                },
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "经常被展示到游戏中角色作为虚张声势。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "真诚是关键。虽然大多数其他角色可以冷淡地提供他们的信息，但"
+                },
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "往往会有明显的情绪反应——“啊哈！” 那一刻——当他们发现自己是"
+                },
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "的时候。对于某些人来说，这种情绪反应很难伪装，但你比这更有才华。你知道如何在你的话语中加上一点魅力，你知道它在让善良阵营相信你是善良的方面是多么有效。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你以"
+                },
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "的角色出现，那么善良阵营会想知道您得知的爪牙是哪些玩家。这是您需要事先考虑的事情 - 选择适当数量的善良玩家，并私下接近他们，问他们“你是我的爪牙吗？”。当他们说“不”时，他们会说“不”，因为他们是善良的玩家，当你后来成为"
+                },
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "时，这会给你更多的可信度。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "另一种错误地声称自己是"
+                },
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "的方法是，当你公开自己的角色时，将你的真实爪牙透露给其他人。告诉团队你私聊了你的（实际）爪牙，但他们声称不是你的爪牙……这使您确信自己是疯子。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果您声称自己是"
+                },
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "，善良阵营可能想知道您在夜间试图攻击哪些玩家。你可以声称攻击了恶魔攻击过的同一个玩家，也可以声称攻击了不同的玩家。它是由你决定。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你是爪牙。真正的恶魔为了确认自己是不是疯子而通过私聊找你确认，你可以告诉他你不是爪牙。如果恶魔的爪牙声称自己不是爪牙，那么恶魔将完全相信他们是疯子，并且他们告诉团队他们是善良的诚意将是显而易见的。毕竟，如果你真的相信自己是"
+                },
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "，那么虚张声势并不难！你总是可以在游戏后期告诉恶魔真相，在他们说服善良阵营他们是"
+                },
+                {
+                  "kind": "text",
+                  "text": "疯子"
+                },
+                {
+                  "kind": "text",
+                  "text": "之后，这样他们就拥有了赢得胜利所需的所有信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Lunatic.bluff.66a7ef53",
+          "text": "当你要伪装成疯子的时候，这里有几件事你应该记住："
+        },
+        {
+          "id": "Lunatic.bluff.ff9b34a2",
+          "text": "首先作为一个不同的角色虚张声势。在“弄清楚”你是个疯子之前，表现得像一个恶魔去行动一会。即使您选择的虚张声势复制了游戏中的善良角色，这也可以实现。毕竟......一个真正的疯子经常被展示到游戏中角色作为虚张声势。"
+        },
+        {
+          "id": "Lunatic.bluff.7d696ff0",
+          "text": "真诚是关键。虽然大多数其他角色可以冷淡地提供他们的信息，但疯子往往会有明显的情绪反应——“啊哈！” 那一刻——当他们发现自己是疯子的时候。对于某些人来说，这种情绪反应很难伪装，但你比这更有才华。你知道如何在你的话语中加上一点魅力，你知道它在让善良阵营相信你是善良的方面是多么有效。"
+        },
+        {
+          "id": "Lunatic.bluff.6b7a8fc8",
+          "text": "如果你以疯子的角色出现，那么善良阵营会想知道您得知的爪牙是哪些玩家。这是您需要事先考虑的事情 - 选择适当数量的善良玩家，并私下接近他们，问他们“你是我的爪牙吗？”。当他们说“不”时，他们会说“不”，因为他们是善良的玩家，当你后来成为疯子时，这会给你更多的可信度。"
+        },
+        {
+          "id": "Lunatic.bluff.b09dc2d1",
+          "text": "另一种错误地声称自己是疯子的方法是，当你公开自己的角色时，将你的真实爪牙透露给其他人。告诉团队你私聊了你的（实际）爪牙，但他们声称不是你的爪牙……这使您确信自己是疯子。"
+        },
+        {
+          "id": "Lunatic.bluff.b7f359b2",
+          "text": "如果您声称自己是疯子，善良阵营可能想知道您在夜间试图攻击哪些玩家。你可以声称攻击了恶魔攻击过的同一个玩家，也可以声称攻击了不同的玩家。它是由你决定。"
+        },
+        {
+          "id": "Lunatic.bluff.d92ed763",
+          "text": "如果你是爪牙。真正的恶魔为了确认自己是不是疯子而通过私聊找你确认，你可以告诉他你不是爪牙。如果恶魔的爪牙声称自己不是爪牙，那么恶魔将完全相信他们是疯子，并且他们告诉团队他们是善良的诚意将是显而易见的。毕竟，如果你真的相信自己是疯子，那么虚张声势并不难！你总是可以在游戏后期告诉恶魔真相，在他们说服善良阵营他们是疯子之后，这样他们就拥有了赢得胜利所需的所有信息。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Lunatic"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%BB%AF%E6%9C%88%E5%88%9D%E5%8D%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "黯月初升"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A4%96%E6%9D%A5%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "外来者"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%AE%A4%E7%9F%A5%E8%A6%86%E7%9B%96",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "认知覆盖"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%B4%E9%9C%B2%E8%A7%92%E8%89%B2",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "暴露角色"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8E%B7%E5%8F%96%E4%BF%A1%E6%81%AF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "让他人获取信息"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%AE%BE%E7%BD%AE%E8%B0%83%E6%95%B4",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "设置调整"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "其他称呼（非官方，仅方便索引用）：狂人"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Lunatic.角色信息.7a72f904",
+          "text": "英文名：Lunatic"
+        },
+        {
+          "id": "Lunatic.角色信息.0304bf59",
+          "text": "所属剧本：黯月初升"
+        },
+        {
+          "id": "Lunatic.角色信息.de9f32a9",
+          "text": "角色类型：外来者"
+        },
+        {
+          "id": "Lunatic.角色信息.2bfca63a",
+          "text": "角色能力类型：认知覆盖、暴露角色、让他人获取信息、设置调整"
+        },
+        {
+          "id": "Lunatic.角色信息.0291c291",
+          "text": "其他称呼（非官方，仅方便索引用）：狂人"
+        }
+      ]
+    }
   ]
 }

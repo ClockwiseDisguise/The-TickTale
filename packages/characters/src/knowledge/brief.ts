@@ -1,9 +1,10 @@
 import { publicRoleDescription } from '../public-role-descriptions.js';
 import manifest from './manifest.json' with { type: 'json' };
 import published from './brief/packets.json' with { type: 'json' };
+import edition from './brief/edition.json' with { type: 'json' };
 import type { AssertionPacket, Purpose, ReviewedPacket } from './types.js';
 
-export const KNOWLEDGE_VERSION = manifest.version;
+export const KNOWLEDGE_VERSION = edition.version;
 export type { AssertionPacket, Purpose };
 export interface BriefSelection {
   version: string; roleId: string; purpose: Purpose; packets: AssertionPacket[];

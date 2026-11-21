@@ -15,7 +15,7 @@ import './wiki.css';
 const normalize = (value: string) => value.normalize('NFC').toLowerCase().replace(/[\s·・-]/g, '');
 const categories = Object.keys(CATEGORY_NAMES) as Category[];
 
-export function WikiPage({ onHome }: { onHome(): void }) {
+export function WikiPage({ onHome }: { onHome?(): void }) {
   const searchId = useId();
   const searchHintId = useId();
   const [query, setQuery] = useState('');
@@ -87,7 +87,7 @@ export function WikiPage({ onHome }: { onHome(): void }) {
   if (selectedRole) return <RoleWikiPage key={selectedRole.id} role={selectedRole} section={roleSection} onBack={backToIndex} onHome={onHome} />;
 
   return <main className="account-main wiki-page">
-    <button type="button" className="back-link" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>
+    {onHome && <button type="button" className="back-link" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>}
     <div className="wiki-heading">
       <span className="eyebrow">CLOCKTOWER ARCHIVE</span>
       <h1>钟楼百科</h1>

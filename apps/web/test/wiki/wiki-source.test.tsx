@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { WikiPage } from '../../src/features/wiki/WikiPage';
 
 beforeEach(() => {
@@ -10,12 +10,14 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); history.replaceState({}, '', '/'); });
 
-it('loads local paragraphs offline and identifies where the original has only a source reference', async () => {
+it('reads the published bluff advice and complete role article without external requests', async () => {
   render(<WikiPage onHome={() => {}} />);
   const play = screen.getByRole('region', {name:'游玩建议'});
   expect((await within(play).findByText(/在第一天尽早公布你的信息/)).textContent).toContain('爪牙');
   const bluff = screen.getByRole('region', {name:'伪装成调查员'});
-  await within(bluff).findByText(/此版本未收录本节全文/);
+  await waitFor(() => expect(bluff.querySelector('[data-source-revision="6197"] li')?.textContent?.trim()).toBeTruthy());
+  fireEvent.click(await screen.findByText('完整角色原文'));
+  expect(await screen.findByRole('heading', { name: '范例' })).toBeTruthy();
   expect(within(bluff).getByRole('link',{name:'查看伪装建议原文'}).getAttribute('href')).toContain(encodeURIComponent('伪装成调查员'));
   expect(within(bluff).getByRole('link',{name:'查看伪装建议原文'}).getAttribute('href')).toContain('oldid=6197');
   expect(within(bluff).queryByText(/在第一天尽早公布你的信息/)).toBeNull();

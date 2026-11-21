@@ -91,5 +91,1951 @@
       "id": "Ravenkeeper.ability.7a15a119",
       "sha256": "b39fc8bd44740b7f387e854a29e669777682aa25b8430aab4ab5686933df88e5"
     }
+  ],
+  "readingSections": [
+    {
+      "heading": "背景故事",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "“我的鸟儿们会替我复仇的！飞吧！飞吧，我尽职的小可爱！"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "去到庄园和溪边！去到小巷和集会所里！快飞吧！”"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Ravenkeeper.背景故事.cebe98d8",
+          "text": "“我的鸟儿们会替我复仇的！飞吧！飞吧，我尽职的小可爱！"
+        },
+        {
+          "id": "Ravenkeeper.背景故事.081a4105",
+          "text": "去到庄园和溪边！去到小巷和集会所里！快飞吧！”"
+        }
+      ]
+    },
+    {
+      "heading": "角色能力",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "b",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你在夜晚死亡，你会被唤醒，然后你要选择一名玩家：你会得知他的角色。"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Ravenkeeper.ability.7a15a119",
+          "text": "如果你在夜晚死亡，你会被唤醒，然后你要选择一名玩家：你会得知他的角色。"
+        }
+      ]
+    },
+    {
+      "heading": "角色简介",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "守鸦人仅当在夜晚死去时，才能得知任意玩家的角色。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "守鸦人会在他死去的那个夜晚被唤醒，然后立刻选择一名玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果守鸦人愿意，他可以选择一名已死亡的玩家。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Ravenkeeper.overview.6d4a66f2",
+          "text": "守鸦人仅当在夜晚死去时，才能得知任意玩家的角色。"
+        },
+        {
+          "id": "Ravenkeeper.overview.a1f91f63",
+          "text": "守鸦人会在他死去的那个夜晚被唤醒，然后立刻选择一名玩家。"
+        },
+        {
+          "id": "Ravenkeeper.overview.e3b730e5",
+          "text": "如果守鸦人愿意，他可以选择一名已死亡的玩家。"
+        }
+      ]
+    },
+    {
+      "heading": "范例",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "守鸦人"
+        },
+        {
+          "kind": "text",
+          "text": "被"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94",
+          "children": [
+            {
+              "kind": "text",
+              "text": "小恶魔"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "杀死，然后被唤醒以选择一名玩家。经过一番深思熟虑后，他选择了小八。小八是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+          "children": [
+            {
+              "kind": "text",
+              "text": "共情者"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，而"
+        },
+        {
+          "kind": "text",
+          "text": "守鸦人"
+        },
+        {
+          "kind": "text",
+          "text": "得知了这一消息。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%B0%8F%E6%81%B6%E9%AD%94",
+          "children": [
+            {
+              "kind": "text",
+              "text": "小恶魔"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "杀死了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E9%95%BF",
+          "children": [
+            {
+              "kind": "text",
+              "text": "镇长"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E9%95%BF",
+          "children": [
+            {
+              "kind": "text",
+              "text": "镇长"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "并没有死亡，而是由"
+        },
+        {
+          "kind": "text",
+          "text": "守鸦人"
+        },
+        {
+          "kind": "text",
+          "text": "通过"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E9%95%BF",
+          "children": [
+            {
+              "kind": "text",
+              "text": "镇长"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "的能力代替"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E9%95%BF",
+          "children": [
+            {
+              "kind": "text",
+              "text": "镇长"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "死亡。"
+        },
+        {
+          "kind": "text",
+          "text": "守鸦人"
+        },
+        {
+          "kind": "text",
+          "text": "被唤醒并选择了已死亡的"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%8C%E5%AE%A2",
+          "children": [
+            {
+              "kind": "text",
+              "text": "陌客"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "道哥。"
+        },
+        {
+          "kind": "text",
+          "text": "守鸦人"
+        },
+        {
+          "kind": "text",
+          "text": "得知道哥是"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%BA%A2%E5%94%87%E5%A5%B3%E9%83%8E",
+          "children": [
+            {
+              "kind": "text",
+              "text": "红唇女郎"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "，因为"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%8C%E5%AE%A2",
+          "children": [
+            {
+              "kind": "text",
+              "text": "陌客"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "此时被当作了"
+        },
+        {
+          "kind": "element",
+          "tag": "a",
+          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%BA%A2%E5%94%87%E5%A5%B3%E9%83%8E",
+          "children": [
+            {
+              "kind": "text",
+              "text": "红唇女郎"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": []
+    },
+    {
+      "heading": "运作方式",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "如果守鸦人在夜晚死去，唤醒他。让守鸦人指向任意一名玩家。对守鸦人展示那名玩家的角色标记。让守鸦人重新入睡。\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "我们建议你阻止甚至禁止玩家在夜晚谈论他们当晚正在进行的操作。\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Ravenkeeper.运作方式.3d342c10",
+          "text": "如果守鸦人在夜晚死去，唤醒他。让守鸦人指向任意一名玩家。对守鸦人展示那名玩家的角色标记。让守鸦人重新入睡。"
+        }
+      ]
+    },
+    {
+      "heading": "提示标记",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "无\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Ravenkeeper.提示标记.659aa23f",
+          "text": "无"
+        }
+      ]
+    },
+    {
+      "heading": "规则细节",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "只要"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "死在夜晚，不论因什么原因而死，他都能被唤醒并使用能力。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "醉酒或中毒的"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "，或是以为自己是"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%85%92%E9%AC%BC",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "酒鬼"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8F%90%E7%BA%BF%E6%9C%A8%E5%81%B6",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "提线木偶"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "如果在夜晚死亡，仍然会被唤醒并使用能力。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "只会得知玩家的角色，不会得知玩家的阵营。"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "在得知信息时会受到"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BA%92%E5%8A%A8%E5%B9%B2%E6%89%B0",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "互动干扰"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "类能力的影响而可能得知错误的角色。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "相克规则：\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%88%A9%E7%BB%B4%E5%9D%A6",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "利维坦"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：每个夜晚*，利维坦要选择一名存活的善良玩家（与之前的每个夜晚不同）：如果守鸦人被选择，他的能力生效但不会死亡。"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    },
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%B4%E4%B9%B1",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "暴乱"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "：每个夜晚*，暴乱要选择一名存活的善良玩家（与之前的每个夜晚不同）：如果守鸦人被选择，他的能力生效但不会死亡。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Ravenkeeper.rules.fa2fb914",
+          "text": "只要守鸦人死在夜晚，不论因什么原因而死，他都能被唤醒并使用能力。"
+        },
+        {
+          "id": "Ravenkeeper.rules.598fa70f",
+          "text": "醉酒或中毒的守鸦人，或是以为自己是守鸦人的酒鬼或提线木偶如果在夜晚死亡，仍然会被唤醒并使用能力。"
+        },
+        {
+          "id": "Ravenkeeper.rules.7b1f6ee4",
+          "text": "守鸦人只会得知玩家的角色，不会得知玩家的阵营。守鸦人在得知信息时会受到互动干扰类能力的影响而可能得知错误的角色。"
+        },
+        {
+          "id": "Ravenkeeper.rules.eb69f473",
+          "text": "相克规则："
+        },
+        {
+          "id": "Ravenkeeper.rules.6aaad83b",
+          "text": "利维坦：每个夜晚*，利维坦要选择一名存活的善良玩家（与之前的每个夜晚不同）：如果守鸦人被选择，他的能力生效但不会死亡。"
+        },
+        {
+          "id": "Ravenkeeper.rules.67d051ab",
+          "text": "暴乱：每个夜晚*，暴乱要选择一名存活的善良玩家（与之前的每个夜晚不同）：如果守鸦人被选择，他的能力生效但不会死亡。"
+        }
+      ]
+    },
+    {
+      "heading": "提示与技巧",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果恶魔知道你是个"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "，他会非常不想杀你。伪装成一个对恶魔有持续威胁的角色会对你比较有帮助，比如"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "共情者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%A0%E5%8D%9C%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "占卜师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8C%8E%E6%89%8B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "猎手"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "送葬者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E9%95%BF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "镇长"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。即便是伪装成一个可能被善良阵营相信的好角色（例如"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8E%A8%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "厨师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B4%97%E8%A1%A3%E5%A6%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "洗衣妇"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "），也能够让你在恶魔眼里看起来更显眼，就可能在晚上吸引到恶魔的注意。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "在暗流涌动中，"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "的信息最为优质。在每个夜幕来临之前，想清楚你想知道哪位玩家的角色。你绝对不会想一瞬间去随便做个匆忙的决定。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "选存活的玩家通常比选已经死亡的玩家更能带来收益。如果你知道一个存活玩家是善良角色，你就不应该去处决他。如果你知道一个存活玩家是邪恶角色，你就应该处决他！然而，去确认一个死亡玩家是否为善良角色偶尔也可以带来巨大帮助。例如，确认一个已经死亡的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%B4%97%E8%A1%A3%E5%A6%87",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "洗衣妇"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%9B%BE%E4%B9%A6%E7%AE%A1%E7%90%86%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "图书管理员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%B0%83%E6%9F%A5%E5%91%98",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "调查员"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "或者"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8E%A8%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "厨师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "在说真话能够帮助你证实他们的信息。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "当心"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%97%B4%E8%B0%8D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "间谍"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "和"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%99%8C%E5%AE%A2",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "陌客"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。如果你认为某名玩家是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%97%B4%E8%B0%8D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "间谍"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，在你选择他时不大可能会得知他的真实角色，因为他的能力会让你将他错误地当作其他角色。然而，你可以用你的能力去查验"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%85%92%E9%AC%BC",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "酒鬼"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "。如果你知道某名玩家是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%85%92%E9%AC%BC",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "酒鬼"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，那你就可以确定他属于善良阵营，也能确信他所拿到的信息基本都是错误的。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "记住，你只有死在夜晚才会得到信息。死在白天你将不会得知任何事情。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "有时，安静地坐着并且拒绝提供任何信息会让你产生有强大威胁的气场，而实际上你也不必为你的伪装提供任何理由。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "死在夜晚对你来说是最好的选择，因此要试着引诱恶魔来杀你。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你可能在第一天想要告诉团队的第一件事就是你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "。这通常会让你能够活到最后一天，因为恶魔大概率不会杀你。这个策略就意味着你将在游戏后期掌握更多主动（因为存活玩家可以比死亡玩家多投票），但你就牺牲了通过死亡换取信息的机会。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你在晚上通过死亡触发了能力，在接下来的白天告诉大家你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "的话，你的信息就能够立刻起作用。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你没有告诉任何人你是"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "，并且还活到了最后一天，那就很可能有"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%97%B4%E8%B0%8D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "间谍"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "在场。如果你意识到这种情况，注意哪些人在窃窃私语。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Ravenkeeper.play.c2878835",
+          "text": "如果恶魔知道你是个守鸦人，他会非常不想杀你。伪装成一个对恶魔有持续威胁的角色会对你比较有帮助，比如共情者，占卜师，猎手，送葬者或者镇长。即便是伪装成一个可能被善良阵营相信的好角色（例如厨师或洗衣妇），也能够让你在恶魔眼里看起来更显眼，就可能在晚上吸引到恶魔的注意。"
+        },
+        {
+          "id": "Ravenkeeper.play.4512d12f",
+          "text": "在暗流涌动中，守鸦人的信息最为优质。在每个夜幕来临之前，想清楚你想知道哪位玩家的角色。你绝对不会想一瞬间去随便做个匆忙的决定。"
+        },
+        {
+          "id": "Ravenkeeper.play.a414174a",
+          "text": "选存活的玩家通常比选已经死亡的玩家更能带来收益。如果你知道一个存活玩家是善良角色，你就不应该去处决他。如果你知道一个存活玩家是邪恶角色，你就应该处决他！然而，去确认一个死亡玩家是否为善良角色偶尔也可以带来巨大帮助。例如，确认一个已经死亡的洗衣妇、图书管理员、调查员或者厨师在说真话能够帮助你证实他们的信息。"
+        },
+        {
+          "id": "Ravenkeeper.play.7153b71b",
+          "text": "当心间谍和陌客。如果你认为某名玩家是间谍，在你选择他时不大可能会得知他的真实角色，因为他的能力会让你将他错误地当作其他角色。然而，你可以用你的能力去查验酒鬼。如果你知道某名玩家是酒鬼，那你就可以确定他属于善良阵营，也能确信他所拿到的信息基本都是错误的。"
+        },
+        {
+          "id": "Ravenkeeper.play.3ff5ee3c",
+          "text": "记住，你只有死在夜晚才会得到信息。死在白天你将不会得知任何事情。"
+        },
+        {
+          "id": "Ravenkeeper.play.42ba99b4",
+          "text": "有时，安静地坐着并且拒绝提供任何信息会让你产生有强大威胁的气场，而实际上你也不必为你的伪装提供任何理由。"
+        },
+        {
+          "id": "Ravenkeeper.play.52f911ed",
+          "text": "死在夜晚对你来说是最好的选择，因此要试着引诱恶魔来杀你。"
+        },
+        {
+          "id": "Ravenkeeper.play.7ecbeb3d",
+          "text": "你可能在第一天想要告诉团队的第一件事就是你是守鸦人。这通常会让你能够活到最后一天，因为恶魔大概率不会杀你。这个策略就意味着你将在游戏后期掌握更多主动（因为存活玩家可以比死亡玩家多投票），但你就牺牲了通过死亡换取信息的机会。"
+        },
+        {
+          "id": "Ravenkeeper.play.5868042e",
+          "text": "如果你在晚上通过死亡触发了能力，在接下来的白天告诉大家你是守鸦人的话，你的信息就能够立刻起作用。"
+        },
+        {
+          "id": "Ravenkeeper.play.ccd310a2",
+          "text": "如果你没有告诉任何人你是守鸦人，并且还活到了最后一天，那就很可能有间谍在场。如果你意识到这种情况，注意哪些人在窃窃私语。"
+        }
+      ]
+    },
+    {
+      "heading": "伪装成守鸦人",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "text",
+              "text": "当你要伪装成守鸦人的时候，这里有几件事你应该记住：\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你想在合适的时候将自己的恶魔角色传递给爪牙，或者为了保护恶魔而死，"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "是个绝妙的伪装。死在夜晚的玩家一般会被视为好人，而且随着你的死亡所带来的信息能够让你推卸责任，保护一个邪恶阵营的同伴，或是让你看起来非常可信。\n"
+                },
+                {
+                  "kind": "element",
+                  "tag": "ul",
+                  "children": [
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "推卸责任能让你把一个善良玩家指责成一个邪恶玩家，你可以怀疑他的角色，他的信息以及他们所相信的人。"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    },
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "或者你可以为邪恶玩家的伪装做支撑，证实他们的角色并且让善良阵营更相信他。例如，如果你的恶魔同伴声称自己是"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%A7%E4%BE%A3",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "僧侣"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "，你就可以说你已经选择了这位玩家并且确实看到的是"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%83%A7%E4%BE%A3",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "僧侣"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "的角色标记。\n"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "ul",
+                          "children": [
+                            {
+                              "kind": "element",
+                              "tag": "li",
+                              "children": [
+                                {
+                                  "kind": "text",
+                                  "text": "一个更高级的方法是去声明别人其实是另一个新的角色，而不是之前他曾声明的那个。然后你就可以让你的邪恶阵营同伴说他其实一直在说谎，而你一直都是对的！（确保你的队友知道你要做什么，或者他们能够适应这种情况）"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    },
+                    {
+                      "kind": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "kind": "text",
+                          "text": "最后，你可以支持一个善良玩家的声明，这样可以让他相信并配合你。例如，如果你知道一名玩家是"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "共情者"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "，你就可以声称你选择了他并看到了"
+                        },
+                        {
+                          "kind": "element",
+                          "tag": "a",
+                          "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+                          "children": [
+                            {
+                              "kind": "text",
+                              "text": "共情者"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "text",
+                          "text": "的角色标记。"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你不知道你假装验证的那个人的真实角色咋办？说他是"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%85%92%E9%AC%BC",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "酒鬼"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "就行。这同时还会让他们得到的信息受到质疑，无疑又给这个策略增添了一些用处。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你想整场游戏都活着，"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "是个极好的伪装。因为恶魔绝不会想杀死"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "，你可以说你活到最后是因为恶魔不知道用什么方法得知了你的角色（可能是通过"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%97%B4%E8%B0%8D",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "间谍"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，也可能是偷听到了）。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "你只有在死后才会得到信息，谨慎选择你要去查验谁。想以"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "这个角色死亡还是需要花些力气的，你要是浪费了这次机会去查验一个根本就没人怀疑的"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8E%A8%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "厨师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，那你看起来就很可疑了。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "如果你伪装成另一个角色失败，"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "其实是个不错的备选计划。伪装成像"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%A0%E5%8D%9C%E5%B8%88",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "占卜师"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%80%81%E8%91%AC%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "送葬者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "，"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B1%E6%83%85%E8%80%85",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "共情者"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "这样的角色一旦信息有误就会让你惹上麻烦，但你可以说你其实一直都是个"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "，这样你原本所存在的疑点也就说得通了。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "有些强力的角色将会公然伪装成"
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "保护他们自己。你可以在他们面前表露自己才是\"真\""
+                },
+                {
+                  "kind": "text",
+                  "text": "守鸦人"
+                },
+                {
+                  "kind": "text",
+                  "text": "并且允许他们继续用这个角色做伪装，这样能让善良阵营玩家更相信你，同时你可以想办法去削弱他们的能力。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Ravenkeeper.bluff.9e51e8a8",
+          "text": "当你要伪装成守鸦人的时候，这里有几件事你应该记住："
+        },
+        {
+          "id": "Ravenkeeper.bluff.89594d1c",
+          "text": "如果你想在合适的时候将自己的恶魔角色传递给爪牙，或者为了保护恶魔而死，守鸦人是个绝妙的伪装。死在夜晚的玩家一般会被视为好人，而且随着你的死亡所带来的信息能够让你推卸责任，保护一个邪恶阵营的同伴，或是让你看起来非常可信。"
+        },
+        {
+          "id": "Ravenkeeper.bluff.cb70085b",
+          "text": "推卸责任能让你把一个善良玩家指责成一个邪恶玩家，你可以怀疑他的角色，他的信息以及他们所相信的人。"
+        },
+        {
+          "id": "Ravenkeeper.bluff.a1c9ae43",
+          "text": "或者你可以为邪恶玩家的伪装做支撑，证实他们的角色并且让善良阵营更相信他。例如，如果你的恶魔同伴声称自己是僧侣，你就可以说你已经选择了这位玩家并且确实看到的是僧侣的角色标记。"
+        },
+        {
+          "id": "Ravenkeeper.bluff.36ac2db9",
+          "text": "一个更高级的方法是去声明别人其实是另一个新的角色，而不是之前他曾声明的那个。然后你就可以让你的邪恶阵营同伴说他其实一直在说谎，而你一直都是对的！（确保你的队友知道你要做什么，或者他们能够适应这种情况）"
+        },
+        {
+          "id": "Ravenkeeper.bluff.88a74675",
+          "text": "最后，你可以支持一个善良玩家的声明，这样可以让他相信并配合你。例如，如果你知道一名玩家是共情者，你就可以声称你选择了他并看到了共情者的角色标记。"
+        },
+        {
+          "id": "Ravenkeeper.bluff.726081dc",
+          "text": "如果你不知道你假装验证的那个人的真实角色咋办？说他是酒鬼就行。这同时还会让他们得到的信息受到质疑，无疑又给这个策略增添了一些用处。"
+        },
+        {
+          "id": "Ravenkeeper.bluff.eb7a6b69",
+          "text": "如果你想整场游戏都活着，守鸦人是个极好的伪装。因为恶魔绝不会想杀死守鸦人，你可以说你活到最后是因为恶魔不知道用什么方法得知了你的角色（可能是通过间谍，也可能是偷听到了）。"
+        },
+        {
+          "id": "Ravenkeeper.bluff.62f29b15",
+          "text": "你只有在死后才会得到信息，谨慎选择你要去查验谁。想以守鸦人这个角色死亡还是需要花些力气的，你要是浪费了这次机会去查验一个根本就没人怀疑的厨师，那你看起来就很可疑了。"
+        },
+        {
+          "id": "Ravenkeeper.bluff.5c186165",
+          "text": "如果你伪装成另一个角色失败，守鸦人其实是个不错的备选计划。伪装成像占卜师，送葬者，共情者这样的角色一旦信息有误就会让你惹上麻烦，但你可以说你其实一直都是个守鸦人，这样你原本所存在的疑点也就说得通了。"
+        },
+        {
+          "id": "Ravenkeeper.bluff.4a8867b6",
+          "text": "有些强力的角色将会公然伪装成守鸦人保护他们自己。你可以在他们面前表露自己才是\"真\"守鸦人并且允许他们继续用这个角色做伪装，这样能让善良阵营玩家更相信你，同时你可以想办法去削弱他们的能力。"
+        }
+      ]
+    },
+    {
+      "heading": "角色信息",
+      "nodes": [
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "英文名：Ravenkeeper"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "所属剧本："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%97%E6%B5%81%E6%B6%8C%E5%8A%A8",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "暗流涌动"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%87%E6%B0%91",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "镇民"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色能力类型："
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E8%8E%B7%E5%8F%96%E4%BF%A1%E6%81%AF",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "获取信息"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "、"
+                },
+                {
+                  "kind": "element",
+                  "tag": "a",
+                  "href": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%AD%BB%E4%BA%A1%E8%A7%A6%E5%8F%91%E8%83%BD%E5%8A%9B",
+                  "children": [
+                    {
+                      "kind": "text",
+                      "text": "死亡触发能力"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "li",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "角色背景相关：据设计师Steven所说，守鸦人的角色灵感来自于权力的游戏（即《冰与火之歌》系列小说的衍生IP，作者为乔治·R·R·马丁），而在AGOT的世界观里，通常是学士或事务官来照看用于送信的渡鸦。在中文翻译中，采用了与“守夜人”类似的翻译叫法，也算是部分还原了对AGOT的致敬。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "element",
+          "tag": "p",
+          "children": [
+            {
+              "kind": "element",
+              "tag": "i",
+              "children": [
+                {
+                  "kind": "text",
+                  "text": "其他称呼（非官方，仅方便索引用）：养鸦人、渡鸦看守者"
+                }
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "\n"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n\n"
+        },
+        {
+          "kind": "text",
+          "text": "\n"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "Ravenkeeper.角色信息.1ebc3062",
+          "text": "英文名：Ravenkeeper"
+        },
+        {
+          "id": "Ravenkeeper.角色信息.12d4f0fa",
+          "text": "所属剧本：暗流涌动"
+        },
+        {
+          "id": "Ravenkeeper.角色信息.81ebc31f",
+          "text": "角色类型：镇民"
+        },
+        {
+          "id": "Ravenkeeper.角色信息.ff8d859c",
+          "text": "角色能力类型：获取信息、死亡触发能力"
+        },
+        {
+          "id": "Ravenkeeper.角色信息.121693a3",
+          "text": "角色背景相关：据设计师Steven所说，守鸦人的角色灵感来自于权力的游戏（即《冰与火之歌》系列小说的衍生IP，作者为乔治·R·R·马丁），而在AGOT的世界观里，通常是学士或事务官来照看用于送信的渡鸦。在中文翻译中，采用了与“守夜人”类似的翻译叫法，也算是部分还原了对AGOT的致敬。"
+        },
+        {
+          "id": "Ravenkeeper.角色信息.48e87438",
+          "text": "其他称呼（非官方，仅方便索引用）：养鸦人、渡鸦看守者"
+        }
+      ]
+    }
   ]
 }
