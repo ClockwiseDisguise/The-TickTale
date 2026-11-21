@@ -103,7 +103,7 @@ it('mounts the original remote workbench tabs, queue and three-token card with l
   fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
   expect(screen.getByText('夜晚行动队列')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '选择 2 名玩家' }));
-  expect(screen.getByRole('button', { name: '选择 2 名玩家' }).textContent).toMatch(/2号 · 玩家2.*4号 · 玩家4/);
+  expect(screen.getByRole('button', { name: '选择 2 名玩家' }).textContent).toMatch(/2号 玩家2.*4号 玩家4/);
   fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
   expect(dispatch).toHaveBeenLastCalledWith({ type: 'selectInformation', actionId: 'server-information', key: 'players', ids: ['s4'] });
   fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));

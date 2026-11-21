@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Activity, Cpu, HardDrive, LoaderCircle, MemoryStick, Network, RefreshCw, Server } from 'lucide-react';
 import type { AdminServerStatusDto } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
@@ -43,39 +43,53 @@ function percentOf(used: number, total: number): number {
 }
 
 type LoadState =
-  | { status: 'loading' }
+  | { status: 'loading'; data?: AdminServerStatusDto }
   | { status: 'ready'; data: AdminServerStatusDto }
-  | { status: 'error'; message: string };
+  | { status: 'error'; message: string; data?: AdminServerStatusDto };
 
 export function ServerStatus() {
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  const reading = useRef(true);
   useEffect(() => {
     let active = true;
-    setState({ status: 'loading' });
+    reading.current = true;
+    setState(current => ({ status: 'loading', data: 'data' in current ? current.data : undefined }));
     void getServerStatus().then(data => {
-      if (active) setState({ status: 'ready', data });
+      if (!active) return;
+      reading.current = false;
+      setState({ status: 'ready', data });
     }, error => {
       if (!active) return;
-      setState({
+      reading.current = false;
+      const forbidden = error instanceof HttpFailure && error.status === 403;
+      setState(current => ({
         status: 'error',
-        message: error instanceof HttpFailure && error.status === 403
+        data: !forbidden && 'data' in current ? current.data : undefined,
+        message: forbidden
           ? '管理权限已失效，请重新登录管理员账号。'
           : '暂时无法读取服务器状态，请重试。',
-      });
+      }));
     });
     return () => { active = false; };
   }, [revision]);
+  const loading = state.status === 'loading';
+  const data = 'data' in state ? state.data : undefined;
+  function refresh() {
+    if (reading.current) return;
+    reading.current = true;
+    setRevision(value => value + 1);
+  }
   return <>
     <div className="status-toolbar">
       <div><h2>服务器状态</h2><p className="muted">进入本页时读取一次，不会自动刷新；需要最新读数请手动刷新。</p></div>
-      <button type="button" className="button button--secondary" disabled={state.status === 'loading'} onClick={() => setRevision(value => value + 1)}>
-        <RefreshCw className={state.status === 'loading' ? 'spin' : undefined} size={16} />刷新
+      <button type="button" className="button button--secondary" disabled={loading} aria-busy={loading} onClick={refresh}>
+        <RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新
       </button>
     </div>
-    {state.status === 'loading' && <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取服务器状态…</p>}
-    {state.status === 'error' && <div className="records-message" role="alert"><p>{state.message}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
-    {state.status === 'ready' && <StatusCards status={state.data} />}
+    {loading && !data && <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取服务器状态…</p>}
+    {state.status === 'error' && <div className="records-message" role="alert"><p>{state.message}</p><button type="button" className="button button--secondary" onClick={refresh}>重新加载</button></div>}
+    {data && <StatusCards status={data} />}
   </>;
 }
 

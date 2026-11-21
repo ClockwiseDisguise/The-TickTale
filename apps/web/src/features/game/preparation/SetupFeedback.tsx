@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
 import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
 import type { Category, RoomSnapshot } from '../model';
+import { playerName } from '../text/playerName';
 
 export const readyToDistribute = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' && !snapshot.rolesDealt
   && !!snapshot.script && !!snapshot.scriptId
@@ -17,9 +18,9 @@ export function AllocationCounts({ snapshot }: { snapshot: RoomSnapshot }) {
   })}</div>;
 }
 
-function describeIssue(issue: NonNullable<RoomSnapshot['setupIssues']>[number]) {
+function describeIssue(issue: NonNullable<RoomSnapshot['setupIssues']>[number], snapshot: RoomSnapshot) {
   const role = roleById(issue.role)?.name ?? '角色';
-  const seat = issue.seat ? `${issue.seat}号 · ` : '';
+  const seat = issue.seat ? `${playerName(issue.seat, snapshot.seats.find(seat => seat.number === issue.seat)?.name)} · ` : '';
   if (issue.code === 'team-count-mismatch' && issue.team && issue.team in CATEGORY_NAMES) return `${CATEGORY_NAMES[issue.team as Category]}需要 ${issue.expected} 名，当前 ${issue.actual} 名`;
   if (issue.code === 'duplicate-role') return `${role}重复预设，请为每个座位选择不同角色`;
   if (issue.code === 'setup-choice-required' || issue.code === 'invalid-setup-choice' || issue.code === 'unsatisfiable-setup-requirement') return `${seat}${role}的设置选项尚未完成，请重新选择`;
@@ -29,11 +30,11 @@ function describeIssue(issue: NonNullable<RoomSnapshot['setupIssues']>[number]) 
 }
 
 export function SetupIssues({ snapshot }: { snapshot: RoomSnapshot }) {
-  const issues = [...new Set(snapshot.setupIssues?.map(describeIssue) ?? [])];
+  const issues = [...new Set(snapshot.setupIssues?.map(issue => describeIssue(issue, snapshot)) ?? [])];
   const pending = snapshot.setupChoices.filter(choice => !choice.value);
   if (!issues.length && !pending.length) return null;
   return <div className="game-callout game-callout--warning" role="status"><div>
     {issues.map(text => <p key={text}>{text}</p>)}
-    {pending.map(choice => <p key={`${choice.seat}:${choice.id}`}>{choice.seat}号 · {choice.prompt}：尚未选择</p>)}
+    {pending.map(choice => <p key={`${choice.seat}:${choice.id}`}>{playerName(choice.seat, snapshot.seats.find(seat => seat.number === choice.seat)?.name)} · {choice.prompt}：尚未选择</p>)}
   </div></div>;
 }

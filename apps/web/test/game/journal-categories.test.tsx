@@ -12,7 +12,7 @@ it('keeps all five category filters fixed for every viewer and role action', () 
   expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['全部', '对局进程', '公开行动', '角色行动', '状态变化', '说书裁定']);
   fireEvent.click(screen.getByRole('button', { name: '状态变化' }));
   expect(screen.queryByText(/结算旧中毒/)).toBeNull();
-  expect(journalSummaryTexts()).toContain('2号死亡。');
+  expect(journalSummaryTexts()).toContain('2号 玩家2死亡。');
 });
 it('retains categories and phase headings without full-record or detail controls', () => {
   render(<LogsPanel snapshot={playerSnapshot({ journal: [journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'ability', displayRole: 'chef', actualMessage: { type: 'evilNeighborPairs', count: 0 } })] })} />);
@@ -35,7 +35,7 @@ it('filters a correlated summary by every category without exposing raw facts', 
   render(<LogsPanel snapshot={hostSnapshot({ journal })} />);
   expect(document.querySelectorAll('.journal-row')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: '说书裁定' }));
-  expect(journalSummaryTexts()).toContain('5号投毒者对2号的毒生效了。');
+  expect(journalSummaryTexts()).toContain('5号 玩家5（投毒者）对2号 玩家2的毒生效了。');
   fireEvent.click(screen.getByRole('button', { name: '全部' }));
   expect(document.querySelectorAll('.journal-row')).toHaveLength(1);
   expect(screen.queryByText(/poison-effect/)).toBeNull();

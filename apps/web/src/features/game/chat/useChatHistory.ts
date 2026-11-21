@@ -6,6 +6,8 @@ import { chatPeer, type RoomChat } from './transport';
 export function useChatHistory(chat: RoomChat, gameId: string, self: string, peer: string | null, connected: boolean) {
   const [entries, setEntries] = useState<ChatEntryDto[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [initialized, setInitialized] = useState(false);
   const [error, setError] = useState('');
   const controls = useRef<{ refresh(): void; older(): void } | null>(null);
   useEffect(() => {
@@ -19,7 +21,7 @@ export function useChatHistory(chat: RoomChat, gameId: string, self: string, pee
     const publish = () => {
       const ordered = [...messages.values()].sort((a, b) => a.seq - b.seq);
       first = ordered[0]?.seq ?? 0;
-      setEntries(ordered);
+      setEntries(previous => previous.length === ordered.length && previous.every((entry, index) => entry === ordered[index]) ? previous : ordered);
     };
     function merge(page: ChatViewDto) {
       if (page.gameId !== gameId || (page.channel === 'direct' ? page.peerAccountId : null) !== peer)
@@ -33,6 +35,7 @@ export function useChatHistory(chat: RoomChat, gameId: string, self: string, pee
       if (busy) { if (!older) refreshAgain = true; return; }
       busy = true;
       setLoading(true);
+      setLoadingOlder(older);
       setError('');
       try {
         const offset = older ? Math.max(0, first - 1 - CHAT_PAGE_SIZE) : head;
@@ -47,12 +50,14 @@ export function useChatHistory(chat: RoomChat, gameId: string, self: string, pee
         merge(page);
         if (!older) head = Math.max(head, page.entries.at(-1)?.seq ?? 0);
         publish();
+        setInitialized(true);
       } catch (cause) {
         if (!closed) setError(cause instanceof Error ? cause.message : '读取聊天记录失败');
       } finally {
         busy = false;
         if (!closed) {
           setLoading(false);
+          setLoadingOlder(false);
           if (refreshAgain) { refreshAgain = false; void read(); }
         }
       }
@@ -70,5 +75,6 @@ export function useChatHistory(chat: RoomChat, gameId: string, self: string, pee
     void read();
     return () => { closed = true; unsubscribe(); controls.current = null; };
   }, [chat, gameId, self, peer, connected]);
-  return { entries, loading, error, refresh: () => controls.current?.refresh(), older: () => controls.current?.older() };
+  const initialLoading = connected && !initialized && entries.length === 0 && !error;
+  return { entries, loading, loadingOlder, initialLoading, error, refresh: () => controls.current?.refresh(), older: () => controls.current?.older() };
 }

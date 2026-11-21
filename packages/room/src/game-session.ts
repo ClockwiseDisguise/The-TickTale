@@ -914,9 +914,20 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       captureDeliveries();
       const isStoryteller = viewer.kind === 'storyteller';
       const seat = viewer.kind === 'player' ? viewer.seat : null;
-      const view = baseline
+      let view = baseline
         ? projectGameView(baseline, viewer, { playerKnowledge: knowledge, withJournal: false, publicAlive })
         : null;
+      // Maladies take effect during a night action, before the whole night is
+      // committed. Refresh only authorized status fields; life, roles and the
+      // journal retain their existing publication boundaries.
+      if (view?.kind === 'storyteller') {
+        view = { ...view, players: view.players.map(player => {
+          const current = engine.state.players.find(item => item.seat === player.seat);
+          if (!current) return player;
+          const { drunk, poisoned } = statusOf(current);
+          return { ...player, status: { drunk, poisoned } };
+        }) };
+      }
       const display = grimoire.view(viewer, actorId);
       const decisions = gateway.pending().filter(decision => !grimoire.approved(decision.id) && decision.kind !== 'vote' && (
         isStoryteller || (seat !== null && decision.ownerSeat === seat)

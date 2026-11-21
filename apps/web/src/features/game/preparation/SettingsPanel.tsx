@@ -1,3 +1,4 @@
+import { Disclosure } from '../../../shared/ui/Disclosure';
 import { useEffect, useState } from 'react';
 import { TIME_FIELDS } from '@ticktale/protocol';
 import { Check, ChevronRight, Dices, Moon } from 'lucide-react';
@@ -9,6 +10,7 @@ import { RoleSelection } from '../selection/SelectionChoices';
 import { FirstNightControl } from './FirstNightControl';
 import { AllocationCounts, SetupIssues, readyToDistribute } from './SetupFeedback';
 import { DeliveryDelayField } from './DeliveryDelayField';
+import { playerName } from '../text/playerName';
 
 function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapshot' | 'begin' | 'send'> & { choice: RoomSnapshot['setupChoices'][number] }) {
   const [draft, setDraft] = useState<string>();
@@ -19,8 +21,8 @@ function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapsh
     <RoleSelection snapshot={snapshot} begin={begin} eligible={choice.candidates} selected={value ? [value] : []}
       currentCandidates={state => isStoryteller(state) && state.phase === 'setup' && !state.rolesDealt
         ? state.setupChoices.find(item => item.seat === choice.seat && item.id === choice.id)?.candidates ?? [] : []}
-      label={`${choice.seat}号 · ${choice.prompt}`} disabled={blocked} onChange={([id]) => setDraft(id ?? '')} onCancel={() => setDraft(draft)} />
-    <button type="button" className="button button--secondary" aria-label={`保存设置选项 · ${choice.seat}号 ${choice.prompt}`}
+      label={`${playerName(choice.seat, snapshot.seats.find(seat => seat.number === choice.seat)?.name)} · ${choice.prompt}`} disabled={blocked} onChange={([id]) => setDraft(id ?? '')} onCancel={() => setDraft(draft)} />
+    <button type="button" className="button button--secondary" aria-label={`保存设置选项 · ${playerName(choice.seat, snapshot.seats.find(seat => seat.number === choice.seat)?.name)} ${choice.prompt}`}
       disabled={blocked || !value || value === choice.value} onClick={() => send({ type: 'roleChoice', id: String(choice.seat), key: choice.id, text: value })}>保存设置选项</button>
   </div>;
 }
@@ -59,7 +61,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, allo
     {snapshot.phase === 'setup' && snapshot.rolesDealt && <FirstNightControl snapshot={snapshot} send={send} />}
     {snapshot.phase === 'day' && <section className="game-section"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => confirm('结束公聊', '确认结束公聊，进入提名阶段？', () => send({ type: 'nominations' }))}>结束公聊，进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => confirm('结束提名', '确认结束今日全部提名并进入处决裁定？', () => send({ type: 'endNominations' }))}>结束提名阶段</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />进入夜晚</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}
     {allowStorytellerChange && snapshot.phase === 'setup' && !snapshot.rolesDealt && snapshot.isRoomHost && <section className="game-section"><h3>说书人身份</h3><p className="muted">可以把说书人交给 AI 主持；AI 将使用你的账号模型配置，当前本地角色预设不会保留。</p><button type="button" className="button button--secondary" disabled={writeBlocked} onClick={() => confirm('交给 AI 说书人', 'AI 将使用你的账号模型配置主持本局；当前本地角色预设不会保留。是否继续？', () => send({ type: 'chooseStoryteller', key: 'ai' }))}>交给 AI 说书人</button></section>}
-    {locked && !ended && <details className="game-section"><summary>异常结束对局</summary><p className="muted">选择裁定胜方后结束；由服务器记录本局结算。</p><div className="button-row"><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'good'} onChange={() => setForcedWinner('good')} />善良</label><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'evil'} onChange={() => setForcedWinner('evil')} />邪恶</label></div><button className="button button--danger" disabled={writeBlocked} onClick={() => confirm('强制结束游戏', `仅用于异常情况。结束对局并记录${forcedWinner === 'good' ? '善良' : '邪恶'}阵营获胜，是否继续？`, () => send({ type: 'forceFinish', faction: forcedWinner, text: '说书人手动结束对局' }))}>强制结束本局</button></details>}
+    {locked && !ended && <Disclosure title="异常结束对局" className="game-section"><p className="muted">选择裁定胜方后结束；由服务器记录本局结算。</p><div className="button-row"><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'good'} onChange={() => setForcedWinner('good')} />善良</label><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'evil'} onChange={() => setForcedWinner('evil')} />邪恶</label></div><button className="button button--danger" disabled={writeBlocked} onClick={() => confirm('强制结束游戏', `仅用于异常情况。结束对局并记录${forcedWinner === 'good' ? '善良' : '邪恶'}阵营获胜，是否继续？`, () => send({ type: 'forceFinish', faction: forcedWinner, text: '说书人手动结束对局' }))}>强制结束本局</button></Disclosure>}
   </div>;
 }
 

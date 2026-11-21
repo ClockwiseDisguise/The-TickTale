@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, LoaderCircle, Search, Shield } from 'lucide-react';
+import { ArrowLeft, LoaderCircle, RefreshCw, Search, Shield } from 'lucide-react';
 import type { AdminAccountDto, AdminRoomDto } from '@ticktale/protocol';
 import { Avatar } from '../../shared/ui/Avatar';
 import { EmptyState } from '../../shared/ui/EmptyState';
@@ -28,7 +28,10 @@ type Action =
   | { kind: 'email'; account: AdminAccountDto }
   | { kind: 'password'; account: AdminAccountDto };
 type Data = { kind: 'accounts'; rows: AdminAccountDto[]; total: number } | { kind: 'rooms'; rows: AdminRoomDto[]; total: number };
-type LoadState = { status: 'loading' } | { status: 'ready'; data: Data } | { status: 'error'; message: string };
+type LoadState =
+  | { status: 'loading'; resource: string; data?: Data }
+  | { status: 'ready'; resource: string; data: Data }
+  | { status: 'error'; resource: string; message: string; data?: Data };
 
 export function AdminPage({ profile, onHome }: { profile: UserProfile; onHome(): void }) {
   if (profile.role !== 'admin') return <main className="account-main"><EmptyState icon={<Shield size={30} />} title="没有后台管理权限" description="请使用管理员账号登录。" /><button className="button button--secondary" onClick={onHome}>返回大厅</button></main>;
@@ -42,7 +45,9 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   const [status, setStatus] = useState('');
   const [offset, setOffset] = useState(0);
   const [revision, setRevision] = useState(0);
-  const [state, setState] = useState<LoadState>({ status: 'loading' });
+  const [state, setState] = useState<LoadState>({ status: 'loading', resource: '' });
+  const reading = useRef(true);
+  const accessGeneration = useRef(0);
   const [action, setAction] = useState<Action | null>(null);
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
@@ -54,29 +59,55 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [notice, setNotice] = useState('');
   const [viewed, setViewed] = useState<AdminAccountDto | null>(null);
+  const resource = JSON.stringify([tab, tab === 'accounts' ? query : '', status, offset]);
   useEffect(() => {
     if (tab !== 'accounts' && tab !== 'rooms') return;
     let active = true;
-    setState({ status: 'loading' });
+    const generation = accessGeneration.current;
+    reading.current = true;
+    setState(current => ({ status: 'loading', resource, data: current.resource === resource && 'data' in current ? current.data : undefined }));
     const request: Promise<Data> = tab === 'accounts'
       ? listAccounts({ query, ...(status ? { status: status as 'active' | 'disabled' } : {}), offset, limit: PAGE_SIZE }).then(result => ({ kind: 'accounts', rows: result.accounts, total: result.total }))
       : listRooms({ ...(status ? { status: status as AdminRoomDto['status'] } : {}), offset, limit: PAGE_SIZE }).then(result => ({ kind: 'rooms', rows: result.rooms, total: result.total }));
     void request.then(data => {
-      if (!active) return;
+      if (!active || generation !== accessGeneration.current) return;
       if (data.total > 0 && offset >= data.total) { setOffset(Math.floor((data.total - 1) / PAGE_SIZE) * PAGE_SIZE); return; }
-      setState({ status: 'ready', data });
-    }, error => { if (active) setState({ status: 'error', message: error instanceof HttpFailure && error.status === 403 ? '管理权限已失效，请重新登录管理员账号。' : '暂时无法读取管理数据，请重试。' }); });
+      reading.current = false;
+      setState({ status: 'ready', resource, data });
+    }, error => {
+      if (!active || generation !== accessGeneration.current) return;
+      if (error instanceof HttpFailure && error.status === 403) { clearPermission(); return; }
+      reading.current = false;
+      setState(current => ({ status: 'error', resource, message: '暂时无法读取管理数据，请重试。', data: current.resource === resource && 'data' in current ? current.data : undefined }));
+    });
     return () => { active = false; };
-  }, [tab, query, status, offset, revision]);
-  function confirm(next: Action) { setActionError(''); setFieldError(''); setConfirmError(''); setAction(next); }
+  }, [tab, query, status, offset, resource, revision]);
+  function clearPermission() {
+    accessGeneration.current++;
+    reading.current = false;
+    setState(current => ({ status: 'error', resource: current.resource, message: '管理权限已失效，请重新登录管理员账号。' }));
+    setAction(null); setViewed(null); setEmail(''); setPassword(''); setPasswordConfirmation('');
+    setActionError(''); setFieldError(''); setConfirmError(''); setNotice('');
+  }
+  function refresh() {
+    if (reading.current || writing.current) return;
+    reading.current = true;
+    setRevision(value => value + 1);
+  }
+  function confirm(next: Action) {
+    if (reading.current || writing.current || state.status !== 'ready' || state.resource !== resource) return;
+    setActionError(''); setFieldError(''); setConfirmError(''); setAction(next);
+  }
   function changeTab(next: AdminTab) {
-    if (next !== tab) preservePanelViewport(panel.current);
+    if (next === tab) return;
+    preservePanelViewport(panel.current);
+    setState({ status: 'loading', resource: '' });
     setTab(next); setStatus(''); setOffset(0); setNotice('');
   }
   function openEmail(account: AdminAccountDto) { setEmail(account.email); confirm({ kind: 'email', account }); }
   function openPassword(account: AdminAccountDto) { setPassword(''); setPasswordConfirmation(''); confirm({ kind: 'password', account }); }
   async function execute() {
-    if (!action || writing.current) return;
+    if (!action || writing.current || reading.current || state.status !== 'ready' || state.resource !== resource) return;
     setActionError(''); setFieldError(''); setConfirmError('');
     if (action.kind === 'email') {
       const error = validateEmail(email);
@@ -103,10 +134,13 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
       }
       setAction(null); setRevision(value => value + 1);
     } catch (error) {
-      setActionError(describeActionError(error));
+      if (error instanceof HttpFailure && error.status === 403) clearPermission();
+      else setActionError(describeActionError(error));
     } finally { writing.current = false; setBusy(false); }
   }
-  const data = state.status === 'ready' && state.data.kind === tab ? state.data : null;
+  const loading = state.resource !== resource || state.status === 'loading';
+  const stale = loading || state.status !== 'ready';
+  const data = state.resource === resource && 'data' in state ? state.data : null;
   const modalTitle = !action ? '' : action.kind === 'room' ? '确认解散房间？'
     : action.kind === 'email' ? `修改「${action.account.displayName}」的邮箱`
     : action.kind === 'password' ? `重置「${action.account.displayName}」的密码`
@@ -117,29 +151,34 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     <button className="back-link" type="button" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>
     <div className="profile-heading"><div><h1>后台管理</h1><p className="muted">管理账号、房间、注册邀请、AI 服务与服务器状态。</p></div><span className="admin-identity"><Shield size={16} />{profile.displayName}</span></div>
     <MotionTabs className="profile-tabs" activeKey={tab} label="后台管理模块">{ADMIN_TABS.map(id => <button key={id} type="button" id={`admin-tab-${id}`} role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => changeTab(id)}>{ADMIN_TAB_LABELS[id]}</button>)}</MotionTabs>
-    <section ref={panel} className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`}>
+    <section ref={panel} className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`} aria-busy={tab === 'accounts' || tab === 'rooms' ? loading : undefined}>
       {tab === 'invitations' ? <InvitationCodes /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'status' ? <ServerStatus /> : <>
-      <form className="admin-filters" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setOffset(0); setRevision(value => value + 1); }}>
+      <form className="admin-filters" onSubmit={event => {
+        event.preventDefault();
+        const nextQuery = search.trim();
+        if (nextQuery === query && offset === 0) { refresh(); return; }
+        setQuery(nextQuery); setOffset(0);
+      }}>
         {tab === 'accounts' && <Field label="搜索账号"><div className="admin-search"><input type="search" maxLength={64} placeholder="用户名、昵称或邮箱" value={search} onChange={event => setSearch(event.target.value)} /><button type="submit" className="button button--secondary" aria-label="搜索账号"><Search size={17} /></button></div></Field>}
         <Field label="状态筛选"><select value={status} onChange={event => { setStatus(event.target.value); setOffset(0); }}><option value="">全部状态</option>{tab === 'accounts' ? <><option value="active">正常</option><option value="disabled">已停用</option></> : Object.entries(roomStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
-        <button type="button" className="button button--ghost" disabled={state.status === 'loading' || busy} onClick={() => setRevision(value => value + 1)}>刷新列表</button>
+        <button type="button" className="button button--ghost" disabled={loading || busy} aria-busy={loading} onClick={refresh}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
       </form>
       {notice && <p className="admin-notice text-success" role="status">{notice}</p>}
-      {state.status === 'loading' && <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取{tab === 'accounts' ? '账号' : '房间'}…</p>}
-      {state.status === 'error' && <div className="records-message" role="alert"><p>{state.message}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
+      {loading && !data && <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取{tab === 'accounts' ? '账号' : '房间'}…</p>}
+      {state.resource === resource && state.status === 'error' && <div className="records-message" role="alert"><p>{state.message}</p><button type="button" className="button button--secondary" onClick={refresh}>重新加载</button></div>}
       {data && <>{data.rows.length === 0 ? <EmptyState title={tab === 'accounts' ? '没有符合条件的账号' : '没有符合条件的房间'} description="试试其他搜索条件，或稍后刷新列表。" />
         : <ul className="admin-list">{data.kind === 'accounts' ? data.rows.map(account => <li key={account.id}>
           <Avatar profile={{ displayName: account.displayName, avatar: account.avatar ?? undefined }} />
           <div className="admin-row-main"><strong>{account.displayName}<span className="admin-status">{account.role === 'admin' ? '管理员' : '用户'} · {account.status === 'active' ? '正常' : '已停用'}</span></strong><span>@{account.username}</span><small>{account.email}</small></div>
           <div className="admin-row-actions"><button className="button button--ghost" type="button" onClick={() => setViewed(account)}>查看主页</button>
-            <button className="button button--ghost" type="button" disabled={account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能修改其他管理员的邮箱' : undefined} onClick={() => openEmail(account)}>改邮箱</button>
-            <button className="button button--ghost" type="button" disabled={account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能重置其他管理员的密码' : undefined} onClick={() => openPassword(account)}>重置密码</button>
-            <button type="button" className={`button ${account.status === 'active' ? 'button--danger' : 'button--secondary'}`} disabled={account.status === 'active' && (account.id === profile.id || account.role === 'admin')} title={account.status === 'active' && account.role === 'admin' ? '不能停用管理员账号' : undefined} onClick={() => confirm({ kind: 'account', account })}>{account.status === 'active' ? '停用账号' : '启用账号'}</button></div>
-        </li>) : data.rows.map(room => <li key={room.id}><div className="admin-row-main"><strong>{room.title}<span className="admin-status">{roomStatus[room.status]}</span></strong><span>房间 {room.id} · 房主 {room.hostDisplayName ?? '不可用'} · 说书人 {room.storytellerDisplayName ?? '不可用'}</span><small>{room.occupiedSeats} / {room.seatCount} 座 · {room.memberCount} 位成员 · {room.script?.name ?? '未选剧本'}{room.hasActiveGame ? ' · 对局进行中' : ''}</small></div><button type="button" className="button button--danger" disabled={room.status === 'closed'} onClick={() => confirm({ kind: 'room', room })}>{room.status === 'closed' ? '已关闭' : '解散房间'}</button></li>)}</ul>}
-        <nav className="pagination" aria-label="管理列表分页"><span>共 {data.total} 项{data.total > 0 ? ` · ${offset + 1}–${Math.min(offset + PAGE_SIZE, data.total)}` : ''}</span><div><button type="button" className="button button--ghost" disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - PAGE_SIZE))}>上一页</button><button type="button" className="button button--ghost" disabled={offset + PAGE_SIZE >= data.total} onClick={() => setOffset(value => value + PAGE_SIZE)}>下一页</button></div></nav></>}
+            <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能修改其他管理员的邮箱' : undefined} onClick={() => openEmail(account)}>改邮箱</button>
+            <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能重置其他管理员的密码' : undefined} onClick={() => openPassword(account)}>重置密码</button>
+            <button type="button" className={`button ${account.status === 'active' ? 'button--danger' : 'button--secondary'}`} disabled={stale || busy || account.status === 'active' && (account.id === profile.id || account.role === 'admin')} title={account.status === 'active' && account.role === 'admin' ? '不能停用管理员账号' : undefined} onClick={() => confirm({ kind: 'account', account })}>{account.status === 'active' ? '停用账号' : '启用账号'}</button></div>
+        </li>) : data.rows.map(room => <li key={room.id}><div className="admin-row-main"><strong>{room.title}<span className="admin-status">{roomStatus[room.status]}</span></strong><span>房间 {room.id} · 房主 {room.hostDisplayName ?? '不可用'} · 说书人 {room.storytellerDisplayName ?? '不可用'}</span><small>{room.occupiedSeats} / {room.seatCount} 座 · {room.memberCount} 位成员 · {room.script?.name ?? '未选剧本'}{room.hasActiveGame ? ' · 对局进行中' : ''}</small></div><button type="button" className="button button--danger" disabled={stale || busy || room.status === 'closed'} onClick={() => confirm({ kind: 'room', room })}>{room.status === 'closed' ? '已关闭' : '解散房间'}</button></li>)}</ul>}
+        <nav className="pagination" aria-label="管理列表分页"><span>共 {data.total} 项{data.total > 0 ? ` · ${offset + 1}–${Math.min(offset + PAGE_SIZE, data.total)}` : ''}</span><div><button type="button" className="button button--ghost" disabled={stale || busy || offset === 0} onClick={() => setOffset(value => Math.max(0, value - PAGE_SIZE))}>上一页</button><button type="button" className="button button--ghost" disabled={stale || busy || offset + PAGE_SIZE >= data.total} onClick={() => setOffset(value => value + PAGE_SIZE)}>下一页</button></div></nav></>}
       </>}
     </section>
-    {action && <Modal title={modalTitle} dismissible={!busy} onClose={() => setAction(null)} footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setAction(null)}>取消</button><button type="button" className={action.kind === 'email' || action.kind === 'password' ? 'button button--primary' : 'button button--danger'} disabled={busy} onClick={() => void execute()}>{busy ? busyText : confirmText}</button></>}>
+    {action && <Modal title={modalTitle} dismissible={!busy} onClose={() => setAction(null)} footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setAction(null)}>取消</button><button type="button" className={action.kind === 'email' || action.kind === 'password' ? 'button button--primary' : 'button button--danger'} disabled={busy || stale} onClick={() => void execute()}>{busy ? busyText : confirmText}</button></>}>
       {action.kind === 'email' ? <>
         <p>修改「{action.account.displayName}」（@{action.account.username}）的邮箱；邮箱只用于账号展示与唯一性，不参与登录。</p>
         <Field label="新邮箱" error={fieldError} hint="仅支持主流邮箱服务商，如 gmail.com、qq.com、163.com。">

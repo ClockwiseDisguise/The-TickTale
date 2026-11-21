@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { Role } from '../../../shared/roles/catalog';
 import type { Faction, Seat } from '../model';
 import { GameText } from '../text/GameText';
+import { playerName } from '../text/playerName';
 
 export function SeatLabels({ seat, role, roleLabel, alignment, me = false, disabled = false, onClick, style }: {
   seat: Pick<Seat, 'number' | 'name'>;
@@ -13,9 +14,9 @@ export function SeatLabels({ seat, role, roleLabel, alignment, me = false, disab
   onClick?(): void;
   style?: CSSProperties;
 }) {
-  const title = `${seat.number}号 · ${seat.name ?? '空座位'}${me ? '（我）' : ''}`;
+  const title = `${playerName(seat.number, seat.name ?? '空座位')}${me ? '（我）' : ''}`;
   const name = <>
-    <span className="seat-name__number">{seat.number.toString().padStart(2, '0')}</span>
+    <span className="seat-name__number">{seat.number}号</span>{' '}
     <span className="seat-name__text">{seat.name ?? '空座位'}</span>
     {me && <em>(我)</em>}
   </>;

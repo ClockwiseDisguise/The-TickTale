@@ -113,6 +113,20 @@
       "when": 1794660566686,
       "tag": "0015_deep_magneto",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795095180505,
+      "tag": "0016_thin_hawkeye",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795154273056,
+      "tag": "0017_stale_lady_mastermind",
+      "breakpoints": true
     }
   ]
 }

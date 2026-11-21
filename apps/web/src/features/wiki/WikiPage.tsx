@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { ArrowLeft, Search } from 'lucide-react';
 import { CATEGORY_NAMES, ROLES, roleById } from '../../shared/roles/catalog';
 import type { Category } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { EmptyState } from '../../shared/ui/EmptyState';
-import { Field } from '../../shared/ui/Field';
 import { MotionTabs } from '../../shared/motion';
 import { RoleWikiPage } from './RoleWikiPage';
 import { RuleWikiArticle } from './RuleWikiArticle';
@@ -17,6 +16,8 @@ const normalize = (value: string) => value.normalize('NFC').toLowerCase().replac
 const categories = Object.keys(CATEGORY_NAMES) as Category[];
 
 export function WikiPage({ onHome }: { onHome(): void }) {
+  const searchId = useId();
+  const searchHintId = useId();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category | 'all'>('all');
   const [tab, setTab] = useState<WikiTab>(() => wikiTabFromHash() ?? 'roles');
@@ -94,9 +95,9 @@ export function WikiPage({ onHome }: { onHome(): void }) {
     <div id="wiki-panel" role="tabpanel" aria-labelledby={`wiki-tab-${tab}`}>
       {article ? <RuleWikiArticle article={article} /> : <>
         <div className="wiki-toolbar">
-          <Field label="搜索角色" hint="支持角色名、英文 id 或能力关键词">
-            <input type="search" value={query} placeholder="例如：占卜师、Washerwoman、中毒" onChange={event => setQuery(event.target.value)} />
-          </Field>
+          <label className="wiki-search-label field__label" htmlFor={searchId}>搜索角色</label>
+          <input id={searchId} className="wiki-search" type="search" aria-describedby={searchHintId} value={query} placeholder="例如：占卜师、Washerwoman、中毒" onChange={event => setQuery(event.target.value)} />
+          <p id={searchHintId} className="wiki-search-hint field__hint">支持角色名、英文 id 或能力关键词</p>
           <div className="wiki-filters" role="group" aria-label="按类别筛选">
             <button type="button" aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部<span>{ROLES.length}</span></button>
             {categories.map(id => <button key={id} type="button" aria-pressed={category === id} onClick={() => setCategory(id)}>{CATEGORY_NAMES[id]}<span>{ROLES.filter(role => role.category === id).length}</span></button>)}

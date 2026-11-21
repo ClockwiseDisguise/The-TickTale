@@ -6,7 +6,7 @@ import type { OfficialWikiNode, OfficialWikiSection } from './officialWikiSource
 function SourceNodes({ nodes }: { nodes: OfficialWikiNode[] }) {
   return <>{nodes.map((node, index) => {
     if (node.kind === 'text') return node.text;
-    if (node.tag === 'a') return <a key={index} href={node.href} target="_blank" rel="noopener noreferrer"><SourceNodes nodes={node.children} /></a>;
+    if (node.tag === 'a') return <a key={index} href={node.href} target={node.href?.startsWith('#wiki/') ? undefined : '_blank'} rel={node.href?.startsWith('#wiki/') ? undefined : 'noopener noreferrer'}><SourceNodes nodes={node.children} /></a>;
     if (node.tag === 'br') return <br key={index} />;
     const Tag = node.tag;
     return <Tag key={index}><SourceNodes nodes={node.children} /></Tag>;

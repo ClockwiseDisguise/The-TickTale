@@ -1,6 +1,7 @@
 import type { JournalCategory, JournalEntry, JournalEvent } from '@ticktale/core';
 import { journalRoleName } from './journalRendering';
-import { choiceText, compactEntry, informationText, sentence, subject, type JournalReader } from './summaryText';
+import { choiceText, compactEntry, informationText, seatName, sentence, subject, type JournalReader } from './summaryText';
+import { GAME_COPY } from '../text/gameCopy';
 
 export interface JournalSummary {
   id: string;
@@ -51,18 +52,18 @@ function receivedSummary(entries: JournalEntry[], history: readonly JournalEntry
   const displayRole = receipt.displayRole;
   let who = subject(owner, displayRole, reader);
   const simulated = start?.mode === 'simulated' && sameOwner;
-  if (simulated && reader.selfSeat !== owner) who = `${owner}号${start.sourceRole ? journalRoleName(start.sourceRole) : '玩家'}以${journalRoleName(start.role)}身份`;
+  if (simulated && reader.selfSeat !== owner) who = `${subject(owner, start.sourceRole, reader)}以${journalRoleName(start.role)}身份`;
   let prefix = matchingChoice ? choiceText(matchingChoice, reader) : who;
   if (simulated && matchingChoice && reader.selfSeat !== owner) {
     prefix = prefix.replace(subject(owner, matchingChoice.displayRole, reader), who);
   }
-  const actual = informationText(message, owner);
+  const actual = informationText(message, owner, reader);
   const sameTargets = selectedMessageTargets(matchingChoice, message);
   const learned = message.type === 'demonAmongTwo' && sameTargets ? `他们之中${message.yes ? '有' : '没有'}恶魔`
     : message.type === 'playerRole' && sameTargets ? `${message.player.seat === owner ? '自己' : '对方'}是${journalRoleName(message.role)}` : actual;
   let normal = `${prefix}${matchingChoice ? '，' : ''}得知，${learned}。`;
   if (message.type === 'playerRole' && journalRoleName(displayRole ?? '') === '祖母') {
-    normal = `${who}得知，孙子是${message.player.seat}号，角色是${journalRoleName(message.role)}。`;
+    normal = `${who}得知，孙子是${seatName(message.player.seat, reader)}，角色是${journalRoleName(message.role)}。`;
   }
   // A receipt sent to a different seat has no relationship to the actor's reference result.
   if (!sameOwner || reader.selfSeat === owner) return normal.replace('，得知，', '，得知');
@@ -70,12 +71,12 @@ function receivedSummary(entries: JournalEntry[], history: readonly JournalEntry
   const malady = historicalMalady(history, owner, receiptEntry.seq);
   const impaired = simulated || !!malady || result?.outcome === 'ineffective';
   if (!reference) return malady ? `${who}当时${malady}。${normal}` : normal;
-  const expected = informationText(reference, owner);
+  const expected = informationText(reference, owner, reader);
   const same = expected === actual;
   const expectedLabel = selectedMessageTargets(matchingChoice, reference) && reference.type === 'demonAmongTwo' ? reference.yes ? '有恶魔' : '没有恶魔' : expected;
   const actualLabel = sameTargets && message.type === 'demonAmongTwo' ? message.yes ? '有恶魔' : '没有恶魔' : actual;
   if (!impaired && same) return normal.replace('，得知，', '，得知');
-  const reason = simulated ? '此次模拟行动' : malady ? `当时${owner}号${malady}` : impaired ? '本次能力失效' : '';
+  const reason = simulated ? '此次模拟行动' : malady ? `当时${seatName(owner, reader)}${malady}` : impaired ? '本次能力失效' : '';
   if (same) return `${sentence(prefix)}${reason}，仍按${simulated ? '参考' : '原'}结果告知「${actualLabel}」。`;
   return `${prefix}，${simulated ? '参考结果是' : '本应得知'}「${expectedLabel}」。${reason ? `${reason}，` : ''}实际告知「${actualLabel}」。`;
 }
@@ -157,7 +158,7 @@ function makeRow(entries: JournalEntry[], text: string): JournalSummary {
   return { id: entries[0]!.id, entries, text, categories: [...new Set(entries.map(entry => entry.category))] };
 }
 
-function combinePublic(rows: JournalSummary[]): JournalSummary[] {
+function combinePublic(rows: JournalSummary[], reader: JournalReader): JournalSummary[] {
   const combined: JournalSummary[] = [];
   for (const row of rows) {
     const previous = combined.at(-1);
@@ -183,7 +184,7 @@ function combinePublic(rows: JournalSummary[]): JournalSummary[] {
     if (event.type === 'vote.settled' && prior.event.type === 'nomination.made' && prior.event.nominee === event.nominee && prior.event.nominator === event.nominator) text = row.text;
     if (event.type === 'declaration.resolved' && prior.event.type === 'public.claim' && prior.event.claim.type === 'slayer'
       && prior.event.claim.intentId === event.intentId && prior.event.seat === event.actor && prior.event.claim.target === event.target) {
-      text = `${previous.text}${event.died ? `${event.target}号死亡。` : '什么也没发生。'}`;
+      text = `${previous.text}${event.died ? `${seatName(event.target, reader)}死亡。` : '什么也没发生。'}`;
     }
     if (event.type === 'life.announced' && !event.alive &&
       ((prior.event.type === 'execution.resolved' && prior.event.died && prior.event.seat === event.seat) ||
@@ -196,14 +197,46 @@ function combinePublic(rows: JournalSummary[]): JournalSummary[] {
 
 /** Input order is delivery order. Correlation never changes or sorts the authoritative journal. */
 export function summarizeJournal(entries: readonly JournalEntry[], reader: JournalReader = {}, history = entries): JournalSummary[] {
+  // Opening identities are sent once per seat before the first night begins.
+  // Keep subsequent changes (including changes during night one) as distinct receipts.
+  const openingIdentities = new Set<string>();
+  if (reader.storyteller) {
+    const seenSeats = new Set<number>();
+    const hasGameStart = history.some(entry => entry.event.type === 'game.started');
+    for (const entry of history) {
+      if (entry.day > 0 || entry.event.type === 'phase.changed'
+        || ((!hasGameStart || openingIdentities.size > 0) && (entry.event.type === 'action.started' || entry.event.type === 'identity.changed'))) break;
+      if (!entry.actionId && entry.event.type === 'information.received' && entry.event.channel === 'setup' && entry.event.actualMessage.type === 'identity') {
+        if (seenSeats.has(entry.event.recipientSeat)) break;
+        seenSeats.add(entry.event.recipientSeat);
+        openingIdentities.add(entry.id);
+      }
+    }
+  }
   const actors = new Map<string, number>();
+  const recognitionReceipts = new Map<string, JournalEntry>();
   for (const entry of entries) {
     if (entry.actionId && entry.actorSeat !== undefined && entry.event.type === 'action.started') actors.set(entry.actionId, entry.actorSeat);
+    if (entry.actionId && entry.event.type === 'information.received' && entry.event.actualMessage.type === 'evilRecognition' && !recognitionReceipts.has(entry.actionId)) recognitionReceipts.set(entry.actionId, entry);
   }
   let segment = 0;
   const displays = new Map<string, string>();
   const keys = entries.map(entry => {
     if (entry.audience.kind === 'public') segment++;
+    if (openingIdentities.has(entry.id)) return 'opening-identities';
+    // Correlate successful recognition bookkeeping with the actual delivered
+    // receipts, including receipts addressed to other evil players.
+    if (entry.actionId && ['action.started', 'action.resolved', 'ruling.made'].includes(entry.event.type)
+      && 'abilityKey' in entry.event && entry.event.abilityKey === 'recognition'
+      && !('outcome' in entry.event && entry.event.outcome !== 'effective')
+      && recognitionReceipts.has(entry.actionId)) {
+      const receipt = recognitionReceipts.get(entry.actionId)!;
+      return `recognition:${entry.actionId}:${receipt.id}`;
+    }
+    if (entry.actionId && entry.event.type === 'information.received' && entry.event.actualMessage.type === 'evilRecognition') {
+      const receipt = recognitionReceipts.get(entry.actionId)!;
+      if (entry === receipt) return `recognition:${entry.actionId}:${entry.id}`;
+    }
     if (entry.event.type === 'grimoire.display' && !entry.actionId) {
       const displayScope = `${segment}:${entry.day}:${entry.phase}:${entry.event.recipientSeat}`;
       const key = entry.event.state === 'authorized' ? entry.id : displays.get(displayScope) ?? entry.id;
@@ -230,8 +263,9 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       if (emitted.has(key)) continue;
       emitted.add(key);
       const group = groups.get(key)!;
-      rows.push(makeRow(group, actionSummary(group, history, entry.audience.kind === 'truth' ? { storyteller: reader.storyteller } : reader)));
+      rows.push(makeRow(group, key === 'opening-identities' ? GAME_COPY.journal.initialIdentitiesDealt
+        : actionSummary(group, history, entry.audience.kind === 'truth' ? { storyteller: reader.storyteller, seatNames: reader.seatNames } : reader)));
     } else rows.push(makeRow([entry], compactEntry(entry, reader)));
   }
-  return combinePublic(rows);
+  return combinePublic(rows, reader);
 }

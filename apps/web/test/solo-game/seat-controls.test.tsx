@@ -23,7 +23,7 @@ it('keeps fixed-seat preparation free of seat leaving or switching through eithe
   const store = openRoom(false);
   fireEvent.click(screen.getByRole('button', { name: '1号，玩家1' }));
   expect(screen.queryByRole('button', { name: '离开座位' })).toBeNull();
-  fireEvent.click(screen.getByTitle('1号 · 玩家1（我）'));
+  fireEvent.click(screen.getByTitle('1号 玩家1（我）'));
   expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '2号，空座位' }));
   expect(store.commands).toEqual([]);

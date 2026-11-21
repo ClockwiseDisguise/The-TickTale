@@ -19,9 +19,20 @@ it('highlights only visible role, seat and status words while preserving the ful
   expect(screen.getByText('小恶魔').classList.contains('game-text--evil')).toBe(true);
   expect(screen.getByText('僧侣').classList.contains('game-text--good')).toBe(true);
   expect(container.querySelector('.game-text--seat')?.textContent).toBe('10号');
-  expect(screen.getByText('中毒').classList.contains('game-text--warning')).toBe(true);
+  expect(screen.getByText('中毒').classList.contains('game-text--poisoned')).toBe(true);
   expect(container.querySelector('.journal-summary')?.textContent).toBe('10号由红唇女郎变为小恶魔。');
   expect(container.textContent).not.toMatch(/投毒者|间谍/);
+});
+
+it('names journal actors and targets with their seat and nickname while preserving quoted player statements', () => {
+  const seats = playerSnapshot().seats;
+  const entries = [
+    journalEntry(1, { type: 'nomination.made', nominator: 1, nominee: 2 }),
+    journalEntry(2, { type: 'public.claim', seat: 1, claim: { type: 'statement', text: '2号说自己是僧侣' } }),
+  ];
+  const { container } = render(<JournalList entries={entries} seats={seats} />);
+  const summaries = [...container.querySelectorAll('.journal-summary')].map(row => row.textContent);
+  expect(summaries).toEqual(['1号 玩家1提名了2号 玩家2。', '1号 玩家1声明「2号说自己是僧侣」。']);
 });
 
 it('keeps player-authored HTML inert and matches whole role names and multi-digit seats', () => {

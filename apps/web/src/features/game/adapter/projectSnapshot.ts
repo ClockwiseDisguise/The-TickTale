@@ -1,3 +1,4 @@
+import { playerName } from '../text/playerName';
 import { isHumanStoryteller } from '../../../shared/roomIdentity';
 import type { ConfigurationDto, DecisionDto, GameDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../../../shared/types';
@@ -39,7 +40,7 @@ export function projectSnapshot({
   const name = (id: string | number | undefined): string => {
     const seat = Number(id);
     const member = latest?.room.members.find(candidate => candidate.seat === seat);
-    return Number.isSafeInteger(seat) && seat > 0 ? `${seat}号${member ? ` ${member.displayName}` : ''}` : '玩家';
+    return Number.isSafeInteger(seat) && seat > 0 ? playerName(seat, member?.displayName) : '玩家';
   };
 
   function actionFor(decision: DecisionDto, game: GameDto): NightAction {

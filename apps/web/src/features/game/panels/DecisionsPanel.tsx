@@ -1,3 +1,4 @@
+import { Disclosure } from '../../../shared/ui/Disclosure';
 import { Moon, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from '../../../shared/ui/EmptyState';
@@ -35,11 +36,11 @@ function DeathRuling({ snapshot, begin, send, confirm }: PanelProps & { confirm:
       if (state && !remoteWriteBlocked(state) && livingTargets(state).includes(selected.id) && send({ type: 'storytellerKill', id: selected.id })) setTarget('');
     });
   }
-  return <details className="game-section"><summary>说书人裁定死亡</summary><p className="muted">由服务器处理死亡与角色效果。</p>
+  return <Disclosure title="说书人裁定死亡" className="game-section"><p className="muted">由服务器处理死亡与角色效果。</p>
     <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} currentCandidates={livingTargets} selected={selected ? [selected.id] : []}
       label="选择裁定死亡的玩家" disabled={blocked} onChange={([id]) => setTarget(id ?? '')} />
     <button type="button" className="button button--danger" disabled={blocked || !selected} onClick={rule}>裁定死亡</button>
-  </details>;
+  </Disclosure>;
 }
 
 export function DecisionsPanel(props: PanelProps & { confirm: AskConfirm }) {

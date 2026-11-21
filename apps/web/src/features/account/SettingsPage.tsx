@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, EyeOff, KeyRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, KeyRound } from 'lucide-react';
 import type { RecordsVisibility, UserProfile } from '../../shared/types';
 import type { Notify } from '../../shared/ui/useToast';
 import { AiSettings } from './AiSettings';
@@ -53,7 +53,7 @@ function ProfilePrivacy({ profile, transport, onUpdate, notify }: {
   }
   return <div className="profile-privacy">
     <div>
-      <span><EyeOff size={16} />战绩与胜率</span>
+      <span><Award size={16} />战绩与胜率</span>
       <p className="muted">{VISIBILITY_DESCRIPTION[current]}</p>
     </div>
     <div className="profile-visibility-options" role="radiogroup" aria-label="战绩与胜率可见范围">

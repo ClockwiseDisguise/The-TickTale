@@ -98,7 +98,7 @@ it('rejects an open role picker result when the server revokes the role',()=>{
 });
 it('registration chooses only authorized roles in the left script and sends the exact alternative on final confirmation',()=>{
  const allowed=[{role:'imp',team:'demon' as const},{role:'empath',team:'townsfolk' as const}];const {send,item,selection}=open({type:'registerPlayer',registration:{player:2,allowed}});
- expect(screen.getByText('本次查询：2号 · 玩家2')).toBeTruthy();
+ expect(screen.getByText('本次查询：2号 玩家2')).toBeTruthy();
  expect(screen.queryByRole('button',{name:'小恶魔 · 恶魔'})).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:/选择登记角色/}));
  expect(selection()).toMatchObject({kind:'roles',count:1,eligible:['Imp','Empath']});
@@ -181,7 +181,7 @@ it('confirms and announces a triggered Mayor victory', () => {
 
 it('impaired role information edits only the role while retaining the fixed queried player',()=>{
  const value={type:'playerRole',player:{seat:2,alive:true},role:'empath'};const {send,item,selection}=open({type:'information',information:{type:'information',shape:'role',field:'role',editable:true,targets:[2],roles:['empath','imp'],value}});
- expect(screen.getByText('本次目标：2号 · 玩家2')).toBeTruthy();
+ expect(screen.getByText('本次目标：2号 玩家2')).toBeTruthy();
  expect(screen.queryByRole('button',{name:'小恶魔'})).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:/选择告知角色/}));
  expect(selection()).toMatchObject({kind:'roles',count:1,eligible:['Empath','Imp']});

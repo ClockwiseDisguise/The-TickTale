@@ -2,6 +2,7 @@ import { BookOpen, Moon } from 'lucide-react';
 import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { EmptyState } from '../../../shared/ui/EmptyState';
+import { Disclosure } from '../../../shared/ui/Disclosure';
 import { JournalList } from '../journal/JournalList';
 import { journalPhase, journalRoleId, journalRoleName, personalJournalEntries } from '../journal/journalRendering';
 import { ActionCard } from '../night/ActionCard';
@@ -40,6 +41,6 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
       </article>)}
     </section>}
     <section className="game-section"><h3>能力日志</h3><JournalList entries={personalEntries} seats={snapshot.seats} reader={{ selfSeat }} /></section>
-    {!!snapshot.nightInformation?.some(info => info.messageType !== 'identity') && <details className="game-section journal-information-cards"><summary>信息卡片</summary><ReceivedNightInformation information={snapshot.nightInformation} seats={snapshot.seats} /></details>}
+    {!!snapshot.nightInformation?.some(info => info.messageType !== 'identity') && <Disclosure title="信息卡片" className="game-section journal-information-cards"><ReceivedNightInformation information={snapshot.nightInformation} seats={snapshot.seats} embedded /></Disclosure>}
   </div>;
 }

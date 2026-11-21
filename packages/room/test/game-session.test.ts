@@ -38,6 +38,32 @@ function session(gateway = createDecisionGateway()) {
 }
 
 describe('game session', () => {
+  it('publishes applied poison to the storyteller before the next night action finishes without exposing private state to players', async () => {
+    const registry = createTestRegistry();
+    registry.register({ id: 'poisoner', team: 'minion', firstNightOrder: 1, hooks: { onFirstNight: async ctx => {
+      const target = await ctx.choose.player({ prompt: 'poison target', candidates: ctx.players });
+      await ctx.update(draft => { draft.effects.create({ target, kind: 'poisoned' }); });
+    } } });
+    registry.register({ id: 'washerwoman', team: 'townsfolk', firstNightOrder: 2, hooks: { onFirstNight: async ctx => {
+      await ctx.choose.player({ prompt: 'next action', candidates: ctx.players });
+    } } });
+    const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom() });
+    await game.start(request());
+    const night = game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+    try {
+      await expect.poll(() => game.pending[0]?.ownerSeat).toBe(4);
+      game.answer(game.pending[0]!.id, [2]);
+      await expect.poll(() => game.pending[0]?.ownerSeat).toBe(1);
+      const host = game.snapshot({ kind: 'storyteller' });
+      expect(host.busy).toBe(true);
+      expect(host.view?.kind === 'storyteller' && host.view.players[1]!.status.poisoned).toBe(true);
+      const player = game.snapshot({ kind: 'player', seat: 2 });
+      expect(player.view!.players[1]).not.toHaveProperty('status');
+      expect(game.snapshot({ kind: 'spectator' }).view!.players[1]).not.toHaveProperty('status');
+      game.answer(game.pending[0]!.id, [3]);
+      await night;
+    } finally { game.close(); await night.catch(() => {}); }
+  });
   it('keeps a nested death-trigger choice owned by its recipient while public life stays alive', async () => {
     const registry = createTestRegistry();
     registry.register({ id: 'librarian', team: 'townsfolk', hooks: { onDeath: async ctx => {

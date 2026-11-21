@@ -24,7 +24,7 @@ it('keeps delivered identities and earlier ability logs visible after becoming t
     '第 1 天 · 红唇女郎 → 小恶魔 · 邪恶阵营',
   ]);
   expect(history.textContent).not.toMatch(/投毒者|厨师/);
-  const log = document.querySelector('.game-timeline')!;
+  const log = document.querySelector('.journal-view')!;
   expect(log.textContent).toContain('红唇女郎');
   expect(log.textContent).toContain('小恶魔');
   expect(log.textContent).toContain('5号');

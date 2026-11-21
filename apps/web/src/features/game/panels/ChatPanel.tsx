@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronUp, LockKeyhole, MessageCircle, MessagesSquare, SendHorizontal } from 'lucide-react';
+import { ChevronUp, LoaderCircle, LockKeyhole, MessageCircle, MessagesSquare, SendHorizontal } from 'lucide-react';
 import { CHAT_MESSAGE_MAX_CODE_POINTS, chatSendRequestSchema } from '@ticktale/protocol';
 import { ChatAvatar } from '../chat/ChatAvatar';
 import { EmptyState } from '../../../shared/ui/EmptyState';
@@ -89,7 +89,7 @@ function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed
   const length = [...body].length;
   const valid = chatSendRequestSchema.safeParse({ roomId: room.id, ...(peer === null ? { channel: 'public' } : { channel: 'direct', peerAccountId: peer }), body }).success;
 
-  const blocked = !connected || departed || sending || !valid || !!history.error || (history.loading && !history.entries.length);
+  const blocked = !connected || departed || sending || !valid || !!history.error || history.initialLoading;
   const destination = peer === null ? '大群聊' : title;
   useLayoutEffect(() => {
     const element = list.current;
@@ -116,15 +116,15 @@ function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed
       <h3>{peer === null ? <MessagesSquare size={17} /> : <LockKeyhole size={16} />}{title}</h3>
       <small>{peer === null ? '全体房间成员可见' : departed ? '对方已离开房间，可回看记录' : '仅你与对方可见'}</small>
     </div>{snapshot.phase === 'day' && snapshot.dayStage === 'chat' && !snapshot.manualProgression && <Clock label={'公聊剩余'} deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={!connected} />}</header>
-    <div ref={list} className="chat-messages" onScroll={event => {
+    <div ref={list} className="chat-messages" aria-busy={history.loading} onScroll={event => {
       const el = event.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 36;
     }}>
       {(history.entries[0]?.seq ?? 0) > 1 && <button className="text-button chat-older" type="button" disabled={!connected || history.loading}
         onClick={() => { if (list.current) anchor.current = { top: list.current.scrollTop, height: list.current.scrollHeight, seq: history.entries[0]!.seq }; history.older(); }}>
-        <ChevronUp size={14} />查看更早消息</button>}
-      {history.loading && <p role="status" className="chat-status">正在读取消息…</p>}
+        {history.loadingOlder ? <LoaderCircle className="spin" size={14} /> : <ChevronUp size={14} />}{history.loadingOlder ? '正在读取…' : '查看更早消息'}</button>}
+      {history.initialLoading && <p role="status" className="chat-status">正在读取消息…</p>}
       {history.error && <div role="alert" className="chat-status">{history.error} <button className="text-button" type="button" disabled={!connected} onClick={history.refresh}>重新加载</button></div>}
-      {!history.entries.length && !history.loading && !history.error && connected && <EmptyState icon={<MessageCircle size={24} />}
+      {!history.entries.length && !history.initialLoading && !history.error && connected && <EmptyState icon={<MessageCircle size={24} />}
         title={peer === null ? '还没有人发言' : '暂无私聊记录'} description={departed ? undefined : peer === null ? '在下方写下第一条公聊消息。' : '在下方向对方发送消息。'} />}
       <div role="log" aria-label="消息" aria-live="polite" aria-relevant="additions">{history.entries.map(entry => {
         const mine = entry.sender.accountId === room.profile.id;

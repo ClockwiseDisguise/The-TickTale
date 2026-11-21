@@ -23,6 +23,18 @@ function openWiki() {
   return onHome;
 }
 
+it('keeps references to other roles inside the local wiki and supports browser history', async () => {
+  openWiki();
+  fireEvent.click(screen.getByRole('button', { name: '查看洗衣妇的百科详情' }));
+  const link = screen.getAllByRole('link', { name: '图书管理员' })[0]!;
+  expect(link.getAttribute('href')).toBe('#wiki/Librarian');
+  fireEvent.click(link);
+  await screen.findByRole('heading', { name: '图书管理员', level: 1 });
+  expect(location.hash).toBe('#wiki/Librarian');
+  history.back();
+  await screen.findByRole('heading', { name: '洗衣妇', level: 1 });
+});
+
 it('renders all roles grouped by category', () => {
   openWiki();
   expect(screen.getByRole('heading', { name: '钟楼百科' })).toBeTruthy();
@@ -67,7 +79,7 @@ it('opens a role detail page with rules, tips and a safe external link', () => {
   expect(screen.getByRole('heading', { name: '游玩建议' })).toBeTruthy();
   expect(screen.getByText(/每个夜晚，选择两名玩家/)).toBeTruthy();
   expect(screen.getByText(/得到"没有恶魔"的信息/)).toBeTruthy();
-  const link = screen.getByRole('link', { name: /在社区 Wiki 查看/ });
+  const link = screen.getByRole('link', { name: /查看社区 Wiki 原文/ });
   expect(link.getAttribute('target')).toBe('_blank');
   expect(link.getAttribute('rel')).toContain('noopener');
   expect(link.getAttribute('rel')).toContain('noreferrer');
@@ -113,7 +125,7 @@ it('restores a role detail from a url hash', () => {
 it('links the evil twin to the wiki alias title', () => {
   openWiki();
   fireEvent.click(screen.getByRole('button', { name: '查看邪恶双子的百科详情' }));
-  const link = screen.getByRole('link', { name: /在社区 Wiki 查看/ });
+  const link = screen.getByRole('link', { name: /查看社区 Wiki 原文/ });
   expect(link.getAttribute('href')).toContain(encodeURIComponent('镜像双子'));
   expect(link.getAttribute('href')).not.toContain(encodeURIComponent('邪恶双子'));
 });

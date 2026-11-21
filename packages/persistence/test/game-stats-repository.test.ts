@@ -1,30 +1,42 @@
 import { AccountError, createGameStatsService } from '@ticktale/accounts';
 import type { GamePlayerResult, GameResult, GameStatsRepository } from '@ticktale/accounts';
-import type { AccountId, Alignment, GameId, RoleId } from '@ticktale/core';
+import type { AccountId, Alignment, GameId, JournalEntry, RoleId } from '@ticktale/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createInMemoryGameStatsRepository, createPostgresGameStatsRepository } from '../src/index.js';
 import { createPgliteTestDatabase } from '../src/testing/index.js';
 
 const player = (
   accountId: string, role: string, alignment: Alignment, won: boolean,
-): GamePlayerResult => ({ accountId: accountId as AccountId, role: role as RoleId, alignment, won });
+  { seat = 1, displayName = accountId, alive = true }: { seat?: number; displayName?: string; alive?: boolean } = {},
+): GamePlayerResult => ({
+  accountId: accountId as AccountId, seat, displayName, role: role as RoleId, alignment, won, alive,
+});
 
-const game = (gameId: string, endedAt: number, players: readonly GamePlayerResult[]): GameResult => ({
+const game = (
+  gameId: string, endedAt: number, players: readonly GamePlayerResult[], journal: readonly JournalEntry[] = [],
+): GameResult => ({
   gameId: gameId as GameId,
   winner: 'good',
   endedAt,
   players,
+  journal,
 });
+
+const entry = (gameId: string, seq: number): JournalEntry => ({
+  id: `${gameId}:j${seq}`, seq, day: 0, phase: 'day', category: 'process',
+  audience: { kind: 'public' }, event: { type: 'game.started' },
+} as JournalEntry);
 
 const alice = 'account-1' as AccountId;
 const bob = 'account-2' as AccountId;
+const carol = 'account-3' as AccountId;
 const first = game('game-1', 1_001, [
-  player(alice, 'washerwoman', 'good', true),
-  player(bob, 'imp', 'evil', false),
-]);
+  player(alice, 'washerwoman', 'good', true, { seat: 1, displayName: '爱丽丝' }),
+  player(bob, 'imp', 'evil', false, { seat: 2, displayName: '鲍勃', alive: false }),
+], [entry('game-1', 1)]);
 const second = game('game-2', 1_002, [
-  player(alice, 'poisoner', 'evil', false),
-  player(bob, 'librarian', 'good', true),
+  player(alice, 'poisoner', 'evil', false, { seat: 1, displayName: '爱丽丝' }),
+  player(bob, 'librarian', 'good', true, { seat: 2, displayName: '鲍勃' }),
 ]);
 
 async function expectAggregates(repository: GameStatsRepository) {
@@ -52,6 +64,20 @@ async function expectAggregates(repository: GameStatsRepository) {
     },
     byRole: [],
   });
+  // 详情按座位返回终局快照；重复落库不覆盖第一次的人员与存活状态。
+  expect(await stats.getDetail(alice, 'game-1' as GameId)).toEqual({
+    gameId: 'game-1',
+    winner: 'good',
+    endedAt: 1_001,
+    players: [
+      { seat: 1, displayName: '爱丽丝', role: 'washerwoman', alignment: 'good', won: true, alive: true },
+      { seat: 2, displayName: '鲍勃', role: 'imp', alignment: 'evil', won: false, alive: false },
+    ],
+  });
+  await expect(stats.getDetail('missing' as AccountId, 'game-1' as GameId))
+    .rejects.toMatchObject({ code: 'game-record-not-found' } satisfies Partial<AccountError>);
+  await expect(stats.getDetail(alice, 'missing' as GameId))
+    .rejects.toMatchObject({ code: 'game-record-not-found' } satisfies Partial<AccountError>);
 }
 
 /** 记录 21 局；账号的第一局应滑出最近窗口，但累计统计不回退。 */
@@ -68,6 +94,11 @@ async function expectWindow(repository: GameStatsRepository) {
   expect(history.favorites).toEqual([]);
   const stats = createGameStatsService(repository);
   expect((await stats.getStats(alice)).total).toEqual({ games: 21, wins: 11 });
+  // 引用滑出窗口后详情不可读，仍在窗口内的对局保留完整快照。
+  expect(await repository.detail(alice, 'recent-1' as GameId)).toBeUndefined();
+  expect(await repository.detail(alice, 'recent-21' as GameId)).toMatchObject({
+    players: [{ seat: 1, displayName: alice, role: 'washerwoman' }],
+  });
 }
 
 /** 收藏的旧局可以落在最近窗口之外；取消收藏后立即按窗口回收。 */
@@ -90,6 +121,45 @@ async function expectFavorites(repository: GameStatsRepository) {
   expect(gone.favorites).toEqual([]);
   expect(await repository.setFavorite(alice, 'kept' as GameId, true)).toBe('not-found');
   expect(await repository.setFavorite(alice, 'missing' as GameId, true)).toBe('not-found');
+}
+
+/** 真相日志：游标翻页、参与者限制、旧局空页与幂等保留首次日志。 */
+async function expectJournal(repository: GameStatsRepository) {
+  const entries = [entry('journal-game', 1), entry('journal-game', 2), entry('journal-game', 3)];
+  await repository.record(game('journal-game', 1_500, [
+    player(alice, 'washerwoman', 'good', true, { seat: 1, displayName: '爱丽丝' }),
+    player(bob, 'imp', 'evil', false, { seat: 2, displayName: '鲍勃' }),
+  ], entries));
+
+  expect(await repository.journal(alice, alice, 'journal-game' as GameId, 0, 2)).toEqual({
+    entries: [entries[0], entries[1]], hasMore: true,
+  });
+  expect(await repository.journal(bob, alice, 'journal-game' as GameId, 2, 2)).toEqual({
+    entries: [entries[2]], hasMore: false,
+  });
+  expect(await repository.journal(carol, alice, 'journal-game' as GameId, 0, 2)).toBe('forbidden');
+  expect(await repository.journal(alice, carol, 'journal-game' as GameId, 0, 2)).toBe('not-found');
+
+  // 重复落库保留第一次的日志，不追加也不覆盖。
+  await repository.record(game('journal-game', 1_500, [
+    player(alice, 'imp', 'evil', false, { seat: 1, displayName: '爱丽丝' }),
+  ], [entry('journal-game', 9)]));
+  const repeated = await repository.journal(alice, alice, 'journal-game' as GameId, 0, 10);
+  expect(repeated).toMatchObject({ entries: [{ seq: 1 }, { seq: 2 }, { seq: 3 }], hasMore: false });
+
+  // 没有日志行的旧局返回空页；服务层把可见性映射为稳定错误码。
+  await repository.record(game('legacy-game', 1_600, [player(alice, 'washerwoman', 'good', true)]));
+  expect(await repository.journal(alice, alice, 'legacy-game' as GameId, 0, 2)).toEqual({
+    entries: [], hasMore: false,
+  });
+  const stats = createGameStatsService(repository);
+  await expect(stats.getJournal(alice, alice, 'journal-game' as GameId, 0)).resolves.toMatchObject({
+    gameId: 'journal-game', entries: [{ seq: 1 }, { seq: 2 }, { seq: 3 }], hasMore: false,
+  });
+  await expect(stats.getJournal(carol, alice, 'journal-game' as GameId, 0))
+    .rejects.toMatchObject({ code: 'game-record-forbidden' } satisfies Partial<AccountError>);
+  await expect(stats.getJournal(alice, carol, 'journal-game' as GameId, 0))
+    .rejects.toMatchObject({ code: 'game-record-not-found' } satisfies Partial<AccountError>);
 }
 
 /** 收藏上限 20；满额后拒绝新的收藏，服务层映射为稳定错误码。 */
@@ -117,6 +187,10 @@ describe('in-memory game stats repository', () => {
     await expectWindow(createInMemoryGameStatsRepository());
   });
 
+  it('pages the truth journal for participants only', async () => {
+    await expectJournal(createInMemoryGameStatsRepository());
+  });
+
   it('keeps favorites outside the recent window and releases them on unfavorite', async () => {
     await expectFavorites(createInMemoryGameStatsRepository());
   });
@@ -130,13 +204,19 @@ describe('PostgreSQL game stats repository', () => {
   let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
   beforeAll(async () => { database = await createPgliteTestDatabase(); }, 30_000);
   beforeEach(async () => {
-    await database.client.exec('TRUNCATE TABLE account_game_results, game_records, account_stats, account_role_stats');
+    await database.client.exec('TRUNCATE TABLE game_journal_entries, game_participants, account_game_results, game_records, account_stats, account_role_stats');
   });
   afterAll(async () => { await database?.client.close(); });
 
   const countRecords = async (gameId: string): Promise<number> => {
     const result = await database.client.query<{ count: number }>(
       'SELECT count(*)::int AS count FROM game_records WHERE game_id = $1', [gameId],
+    );
+    return result.rows[0]!.count;
+  };
+  const countJournals = async (gameId: string): Promise<number> => {
+    const result = await database.client.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM game_journal_entries WHERE game_id = $1', [gameId],
     );
     return result.rows[0]!.count;
   };
@@ -147,6 +227,10 @@ describe('PostgreSQL game stats repository', () => {
 
   it('keeps the latest 20 references while cumulative stats keep growing', async () => {
     await expectWindow(createPostgresGameStatsRepository(database.db));
+  });
+
+  it('pages the truth journal for participants only', async () => {
+    await expectJournal(createPostgresGameStatsRepository(database.db));
   });
 
   it('keeps favorites outside the recent window and releases them on unfavorite', async () => {
@@ -181,6 +265,7 @@ describe('PostgreSQL game stats repository', () => {
     const repository = createPostgresGameStatsRepository(database.db);
     await repository.record(first);
     expect(await countRecords('game-1')).toBe(1);
+    expect(await countJournals('game-1')).toBe(1);
 
     // Alice 的引用先被窗口挤出，Bob 仍持有同一局。
     for (let index = 1; index <= 20; index += 1) {
@@ -189,14 +274,25 @@ describe('PostgreSQL game stats repository', () => {
       ]));
     }
     expect(await countRecords('game-1')).toBe(1);
+    // Alice 的引用被裁掉后名单仍完整：详情由共享快照提供，不依赖她的引用。
+    expect(await repository.detail(bob, 'game-1' as GameId)).toMatchObject({
+      players: [
+        { seat: 1, displayName: '爱丽丝' },
+        { seat: 2, displayName: '鲍勃' },
+      ],
+    });
+    expect(await repository.detail(alice, 'game-1' as GameId)).toBeUndefined();
 
-    // Bob 的引用也被挤出后，共享记录才删除。
+    // Bob 的引用也被挤出后，共享记录与参与者快照一起删除。
     for (let index = 1; index <= 20; index += 1) {
       await repository.record(game(`bob-${index}`, 3_000 + index, [
         player(bob, 'washerwoman', 'good', true),
       ]));
     }
     expect(await countRecords('game-1')).toBe(0);
+    expect(await countJournals('game-1')).toBe(0);
+    expect(await repository.detail(bob, 'game-1' as GameId)).toBeUndefined();
+    expect(await repository.journal(bob, bob, 'game-1' as GameId, 0, 10)).toBe('not-found');
   });
 
   it('keeps a shared game record while any account still favorites it', async () => {

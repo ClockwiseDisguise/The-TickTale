@@ -11,7 +11,7 @@ import type { Logger } from '../logger.js';
 export type HttpConfig = Pick<ServerConfig,
   | 'registrationMode' | 'storage' | 'cookieName' | 'secureCookies' | 'corsOrigins'
   | 'bodyLimitBytes' | 'avatarBodyLimitBytes' | 'aiSettingsBodyLimitBytes'
-  | 'authRateLimit' | 'friendsRateLimit' | 'adminRateLimit' | 'aiSettingsRateLimit'
+  | 'authRateLimit' | 'friendsRateLimit' | 'adminRateLimit' | 'aiSettingsRateLimit' | 'recordsRateLimit'
 >;
 
 export interface HttpDependencies extends HttpConfig, AccountServices {

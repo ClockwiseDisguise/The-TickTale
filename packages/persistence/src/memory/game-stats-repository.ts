@@ -1,9 +1,10 @@
-import type { AccountId, Alignment, GameId, RoleId } from '@ticktale/core';
+import type { AccountId, Alignment, GameId, JournalEntry, RoleId } from '@ticktale/core';
 import type {
-  GameHistory, GameHistoryEntry, GameResult, GameStatsCount, GameStatsRepository, GameStatsSummary,
-  SetFavoriteResult,
+  GameDetail, GameDetailPlayer, GameHistory, GameHistoryEntry, GameJournalRead, GameResult, GameStatsCount,
+  GameStatsRepository, GameStatsSummary, SetFavoriteResult,
 } from '@ticktale/accounts';
 import { MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from '@ticktale/accounts';
+import { journalPage } from '../journal-page.js';
 
 interface StoredResult {
   role: RoleId;
@@ -16,6 +17,10 @@ interface StoredGame {
   winner: Alignment;
   endedAt: number;
   refs: Set<AccountId>;
+  /** 终局参与者快照；不随账号引用裁剪，只在对局记录整体回收时丢弃。 */
+  players: readonly GameDetailPlayer[];
+  participants: ReadonlySet<AccountId>;
+  journal: readonly JournalEntry[];
 }
 
 interface Totals {
@@ -96,7 +101,16 @@ export function createInMemoryGameStatsRepository(): GameStatsRepository {
     async record(result) {
       if (result.players.length === 0) return;
       if (!byGame.has(result.gameId)) {
-        byGame.set(result.gameId, { winner: result.winner, endedAt: result.endedAt, refs: new Set() });
+        byGame.set(result.gameId, {
+          winner: result.winner,
+          endedAt: result.endedAt,
+          refs: new Set(),
+          players: result.players.map(({ seat, displayName, role, alignment, won, alive }) => (
+            { seat, displayName, role, alignment, won, alive }
+          )).sort((left, right) => left.seat - right.seat),
+          participants: new Set(result.players.map(player => player.accountId)),
+          journal: [...result.journal],
+        });
       }
       const changed = new Set<AccountId>();
       for (const player of result.players) {
@@ -133,6 +147,21 @@ export function createInMemoryGameStatsRepository(): GameStatsRepository {
         recent: entries.slice(0, MAX_RECENT_GAMES),
         favorites: entries.filter(entry => entry.favorited),
       };
+    },
+    async detail(accountId, gameId): Promise<GameDetail | undefined> {
+      if (!byAccount.get(accountId)?.has(gameId)) return undefined;
+      const game = byGame.get(gameId);
+      if (!game) return undefined;
+      return { gameId, winner: game.winner, endedAt: game.endedAt, players: game.players };
+    },
+    async journal(viewerId, ownerId, gameId, afterSeq, limit): Promise<GameJournalRead> {
+      if (!byAccount.get(ownerId)?.has(gameId)) return 'not-found';
+      const game = byGame.get(gameId);
+      if (!game) return 'not-found';
+      // 本人豁免参与者校验：兼容参与者快照表出现之前结束的旧局。
+      if (viewerId !== ownerId && !game.participants.has(viewerId)) return 'forbidden';
+      const ordered = game.journal.filter(entry => entry.seq > afterSeq).sort((left, right) => left.seq - right.seq);
+      return journalPage(ordered, limit);
     },
     async setFavorite(accountId, gameId, favorited): Promise<SetFavoriteResult> {
       const account = byAccount.get(accountId);

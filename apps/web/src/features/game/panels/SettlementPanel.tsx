@@ -1,3 +1,4 @@
+import { playerName } from '../text/playerName';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Check, Trophy } from 'lucide-react';
 import type { JournalEntry } from '@ticktale/core';
@@ -77,7 +78,7 @@ export function SettlementPanel({ snapshot, leave, selectedSeatId, selectedEntry
     <section className="settlement-history" aria-label="终局回顾">
       {seat ? <div className="settlement-player">
         <RoleIcon role={role} size={64} />
-        <div className="settlement-player__identity"><h3>{seat.number}号 · {seat.name ?? '玩家'}</h3>
+        <div className="settlement-player__identity"><h3>{playerName(seat.number, seat.name ?? '玩家')}</h3>
           <p>{role?.name ?? '身份未揭晓'}{seat.revealedFaction && ` · ${seat.revealedFaction === 'good' ? '善良' : '邪恶'}`} · {seat.alive ? '存活' : `${lastLife ? journalPhase(lastLife) : ''}死亡`}</p>
           {perceivedRole && perceivedRole.id !== role?.id && <p className="settlement-perception">自以为是{perceivedRole.name}</p>}
         </div>

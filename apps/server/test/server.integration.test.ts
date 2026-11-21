@@ -583,6 +583,8 @@ it('keeps an ended game finished when stats persistence fails', async () => {
       record: async () => { throw new Error('stats storage offline'); },
       summary: async () => ({ total: { games: 0, wins: 0 }, byAlignment: {}, byRole: [] }),
       history: async () => ({ recent: [], favorites: [] }),
+      detail: async () => undefined,
+      journal: async () => 'not-found' as const,
       setFavorite: async () => 'not-found' as const,
     } },
   );

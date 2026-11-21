@@ -111,6 +111,7 @@ function createHttpTestServer(services: AccountServices, logger: Logger = silent
     friendsRateLimit: { max: 1000, windowMs: 60_000 },
     adminRateLimit: { max: 1000, windowMs: 60_000 },
     aiSettingsRateLimit: { max: 1000, windowMs: 60_000 },
+    recordsRateLimit: { max: 1000, windowMs: 60_000 },
     aiSettingsBodyLimitBytes: 32 * 1024,
     ...services,
     captcha,

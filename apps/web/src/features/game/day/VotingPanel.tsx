@@ -1,3 +1,4 @@
+import { playerName } from '../text/playerName';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ChevronRight, Hand, Moon } from 'lucide-react';
@@ -50,7 +51,7 @@ export function VotingPanel({ snapshot, send, begin, now, confirm, decisionCard 
   const butlerVote = snapshot.butlerVote;
   const deathConsent = deadVote || !!hand?.useDeadVote;
   const candidate = snapshot.seats.find(seat => seat.id === snapshot.candidateId);
-  const names = (id?: string) => { const seat = snapshot.seats.find(item => item.id === id); return seat ? `${seat.number}号 ${seat.name ?? ''}` : '—'; };
+  const names = (id?: string) => { const seat = snapshot.seats.find(item => item.id === id); return seat ? playerName(seat.number, seat.name) : '—'; };
   const votes = nomination ? Object.values(nomination.votes).filter(Boolean).length : result?.votes;
   const voters = nomination?.order.length || snapshot.seats.filter(seat => seat.playerId).length;
   const counted = nomination ? nomination.cursor : result ? voters : 0;

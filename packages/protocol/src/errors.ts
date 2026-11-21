@@ -22,7 +22,7 @@ export const apiErrorCodeSchema = z.enum([
   'friend-request-limit-reached', 'friend-request-not-found',
   'no-active-room', 'invitation-not-found', 'invitation-limit-reached',
   'invitation-not-available',
-  'game-record-not-found', 'favorite-limit-reached',
+  'game-record-not-found', 'game-record-forbidden', 'favorite-limit-reached',
   'invalid-ai-settings', 'ai-settings-unavailable', 'ai-settings-unreadable',
   'invalid-ai-preset', 'ai-preset-not-found', 'ai-preset-limit-reached',
 ]);

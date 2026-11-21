@@ -15,7 +15,7 @@ it('clears a saved setup role in the live draft and restores it on cancellation'
   let request!: Parameters<BeginSelection>[0];
   render(<SettingsPanel snapshot={hostSnapshot({ phase: 'setup', setupChoices: [choice] })} room={room} send={send}
     begin={value => { request = value; }} now={0} confirm={() => {}} distribute={() => {}} />);
-  const trigger = screen.getByRole('button', { name: '1号 · 开局角色' });
+  const trigger = screen.getByRole('button', { name: '1号 玩家1 · 开局角色' });
   fireEvent.click(trigger);
   act(() => request.complete([]));
   expect(trigger.querySelector('.game-seat--empty')).toBeTruthy();
@@ -33,7 +33,7 @@ it('holds each custom setup role as a draft until saved and drops revoked choice
   let request!: Parameters<BeginSelection>[0];
   const props = { room, send, begin: (value: typeof request) => { request = value; }, confirm: vi.fn(), distribute: vi.fn(), now: 0 };
   const view = render(<SettingsPanel {...props} snapshot={snapshot} />);
-  const trigger = screen.getByRole('button', { name: '1号 · 开局角色' });
+  const trigger = screen.getByRole('button', { name: '1号 玩家1 · 开局角色' });
   fireEvent.click(trigger);
   act(() => request.complete(['Imp']));
   expect(send).not.toHaveBeenCalled();

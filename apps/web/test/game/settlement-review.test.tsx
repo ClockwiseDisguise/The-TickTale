@@ -65,7 +65,7 @@ it('opens a revealed player history from the real room table, keeping full actio
   fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
   const panel = screen.getByRole('tabpanel', { name: '本局结算' });
   expect(within(panel).getByText('自以为是共情者')).toBeTruthy();
-  expect(journalSummaryTexts(panel).some(text => text.includes('酒鬼以共情者身份得知'))).toBe(true);
+  expect(journalSummaryTexts(panel).some(text => text.includes('玩家1（酒鬼）以共情者身份得知'))).toBe(true);
   expect(within(panel).queryByText(/4票/)).toBeNull();
   expect(screen.getByRole('button', { name: /^1号，/ }).getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(within(panel).getByRole('button', { name: '查看全局回顾' }));

@@ -1,3 +1,4 @@
+import { playerName } from '../text/playerName';
 import { useEffect, useState } from 'react';
 import { Modal } from '../../../shared/ui/Modal';
 import { isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
@@ -21,7 +22,7 @@ export function DeclarationReviewDialog({ snapshot, review, outcome, send, error
   const [submitted, setSubmitted] = useState(false);
   useEffect(() => { if (error || snapshot.network.error) setSubmitted(false); }, [error, snapshot.network.error]);
   useEffect(() => { if (snapshot.network.connection === 'connected') setSubmitted(false); }, [snapshot.network.connection]);
-  const seatName = (number: number) => snapshot.seats.find(seat => seat.number === number)?.name || `${number}号玩家`;
+  const seatName = (number: number) => playerName(number, snapshot.seats.find(seat => seat.number === number)?.name);
   const claim = review?.claim;
   const blocked = submitted || remoteWriteBlocked(snapshot);
   function answer(allow: boolean) {

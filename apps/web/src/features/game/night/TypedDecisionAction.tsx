@@ -1,3 +1,4 @@
+import { playerName } from '../text/playerName';
 import type { BeginSelection } from '../selection/types';
 import { useEffect, useState } from 'react';
 import type { DecisionDto } from '@ticktale/protocol';
@@ -12,7 +13,7 @@ import { RoleSelection } from '../selection/SelectionChoices';
 
 const teamNames: Record<string, string> = {townsfolk:'镇民',outsider:'外来者',minion:'爪牙',demon:'恶魔',traveler:'旅行者',fabled:'传奇'};
 function roleName(snapshot: RoomSnapshot, id: string) { return snapshot.roles.find(role => role.id === id || role.icon === id)?.name ?? id; }
-function seatName(snapshot: RoomSnapshot, seat: number) { const player = snapshot.seats.find(player => player.number === seat); return `${seat}号${player ? ` · ${player.name}` : ''}`; }
+function seatName(snapshot: RoomSnapshot, seat: number) { return playerName(seat, snapshot.seats.find(player => player.number === seat)?.name); }
 
 type InformationForm = NonNullable<DecisionDto['information']>;
 

@@ -13,7 +13,7 @@ it('streams partial and empty drafts in pick order while rejecting malformed rep
   const onChange = vi.fn();
   render(<PlayerSelection snapshot={playerSnapshot()} begin={value => { request = value; }}
     count={2} label="选择 2 名玩家" eligible={['s1', 's2', 's3']} selected={['s2', 's1']} onChange={onChange} />);
-  const trigger = screen.getByRole('button', { name: '选择 2 名玩家', description: /2号 · 玩家2.*1号 · 玩家1/ });
+  const trigger = screen.getByRole('button', { name: '选择 2 名玩家', description: /2号 玩家2.*1号 玩家1/ });
   expect(trigger.classList.contains('information-card')).toBe(true);
   expect(trigger.querySelectorAll('.information-card__items .information-card__item .information-token')).toHaveLength(2);
   expect(trigger.querySelector('button')).toBeNull();
@@ -41,7 +41,7 @@ it('fills the sole required player once, revises a revoked pick, and leaves the 
   expect(change).not.toHaveBeenCalled();
   view.rerender(<StrictMode><Form eligible={['s2','s2']} /></StrictMode>);
   expect(change).toHaveBeenCalledExactlyOnceWith(['s2']);
-  expect(screen.getByRole('button', { name: '目标' }).textContent).toContain('2号 · 玩家2');
+  expect(screen.getByRole('button', { name: '目标' }).textContent).toContain('2号 玩家2');
   view.rerender(<StrictMode><Form eligible={['s3']} /></StrictMode>);
   expect(change.mock.calls.map(([ids]) => ids)).toEqual([['s2'], ['s3']]);
   view.rerender(<StrictMode><Form eligible={['s1', 's2']} /></StrictMode>);
