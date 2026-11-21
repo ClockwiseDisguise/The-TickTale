@@ -144,6 +144,8 @@ export interface GameSession {
   snapshot(viewer: GameViewer, actorId?: AccountId): GameSessionSnapshot;
   /** 该查看者已送达的可见日志条数；O(1)，直接取对应送达流长度。 */
   journalHead(viewer: GameViewer): number;
+  /** Only the committed public clock and journal, independent of all private and truth streams. */
+  readonly chatPosition: { readonly publicJournalHead: number; readonly day: number; readonly phase: GameState['phase'] };
   /** Delivery offsets are append-only. Ordinary metadata is local; truth retains chronological seq. */
   journalPage(viewer: GameViewer, options: GameJournalPageOptions): GameJournalPage;
   project(viewer: GameViewer, options?: GameProjectionOptions): GameView;
@@ -982,6 +984,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     journalHead(viewer) {
       captureDeliveries();
       return streamOf(viewer).length;
+    },
+    get chatPosition() {
+      return { publicJournalHead: publicStream.length, day: baseline?.dayNumber ?? 0, phase: baseline?.phase ?? 'night' };
     },
     journalPage(viewer, options) {
       if (!Number.isSafeInteger(options.afterOffset) || options.afterOffset < 0 ||

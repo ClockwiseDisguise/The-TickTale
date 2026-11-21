@@ -57,3 +57,9 @@ export function committedAction(action: GameDto['actions'][number]): string {
   const targets = [...action.targets.map(seat => `${seat}号`), ...action.roleTargets.map(journalRoleName)];
   return `第${action.night}夜，${journalRoleName(action.roleId)}已提交选择：${targets.join('、')}。`;
 }
+
+export const phaseKey = (game: GameDto) => JSON.stringify([game.id, game.lifecycle, game.dayNumber, game.phase, game.dayStage ?? null]);
+export const running = (snapshot: SnapshotDto | undefined): snapshot is SnapshotDto & { game: GameDto & { self: NonNullable<GameDto['self']> } } =>
+  snapshot?.room.status === 'playing' && !!snapshot.game?.self && (snapshot.game.lifecycle === 'running'
+    || (snapshot.game.lifecycle === 'ready' && snapshot.game.busy && snapshot.game.operation === 'enterNight'));
+export const optionalWindow = (game: GameDto) => game.phase === 'day' && !game.busy && !game.pendingNomination && !game.voting && !game.pendingDeclaration && !game.pendingDeclarationReview;

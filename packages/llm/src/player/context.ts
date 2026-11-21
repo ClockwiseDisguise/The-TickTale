@@ -2,6 +2,7 @@ import type { PlayerContext, PlayerFact, PlayerObservation, PlayerPhase, PlayerT
 import { playerRoleMechanics } from './types.js';
 import { distinctSpeechRoles } from './role-selection.js';
 import { playerChatId } from './evidence.js';
+import { snapshotSpeechSettings } from './disclosure.js';
 import { projectTaskContext } from './task-context.js';
 import { boolean, integer, member, text, unique } from './validation.js';
 
@@ -10,8 +11,9 @@ function fact(row: PlayerFact, taskAware: boolean): PlayerFact {
   return { id: text(row.id, 200), day: integer(row.day, 0), phase: member(row.phase, phases), text: text(row.text, taskAware ? Infinity : 4000),
     ...(taskAware && row.claimantSeat !== undefined ? { claimantSeat: integer(row.claimantSeat) } : {}) };
 }
-function observations(rows: readonly PlayerObservation[], owner: string, taskAware: boolean) {
-  return [...new Map(rows.filter(row => row.playerId === owner).map(row => [row.id, { ...fact(row, taskAware), playerId: owner }])).values()];
+function observations(rows: readonly PlayerObservation[], owner: string, taskAware: boolean, includeBluffs = false) {
+  return [...new Map(rows.filter(row => row.playerId === owner).map(row => [row.id, { ...fact(row, taskAware), playerId: owner,
+    ...(includeBluffs && row.bluffRoleIds ? { bluffRoleIds: unique(row.bluffRoleIds.map(id => text(id, 100))) } : {}) }])).values()];
 }
 
 /** Projection deliberately reconstructs every field, including nested rows. */
@@ -43,7 +45,7 @@ export function snapshotPlayerContext(input: PlayerContext, task?: PlayerTask) {
     scriptRoles: (input.scriptRoles ?? []).map(row => ({ id: text(row.id, 100), name: text(row.name, 100), ability: text(row.ability),
       ...(taskAware && row.mechanics !== undefined ? { mechanics: member(row.mechanics, playerRoleMechanics) } : {}),
       ...(taskAware && row.missingPublicAbility === true ? { missingPublicAbility: true } : {}) })),
-    information: observations(input.information ?? [], playerId, taskAware),
+    information: observations(input.information ?? [], playerId, taskAware, task !== undefined && 'reason' in task && input.speechContractVersion === 2),
     publicFacts: [...new Map((input.publicFacts ?? []).map(row => {
       const projected = fact(row, taskAware);
       if (projected.claimantSeat === undefined) return [row.id, projected] as const;
@@ -57,7 +59,7 @@ export function snapshotPlayerContext(input: PlayerContext, task?: PlayerTask) {
     actions: observations(input.actions ?? [], playerId, taskAware), chat: [...messages.values()], historyTruncated: false,
   };
   if (task && 'reason' in task) context.scriptRoles = distinctSpeechRoles(context.scriptRoles, context.self.role);
-  return context;
+  return { ...context, ...(task && 'reason' in task ? snapshotSpeechSettings(input, context.scriptRoles) : {}) };
 }
 
 export function projectPlayerContext(input: PlayerContext, maxChars: number, task?: PlayerTask) {

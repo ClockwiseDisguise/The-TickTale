@@ -1,6 +1,8 @@
 # 单人对局与单人模拟的边界
 
-单人对局从「开始游戏 → 单人对局」进入，真人固定占据一个玩家席位，其余席位由 AI 操作，AI 说书人负责主持。多人联机继续沿用创建及加入房间的流程。「拟想对决」继续提供自由模拟和 AI 说书演练。
+普通房间支持在准备阶段逐席加入 AI 或补满空位，由房主选真人或 AI 主持。可通过 `VITE_SHARED_ROOM_ENTRY=true` 构建大厅的普通身份入口。当前兼容发布仍可恢复旧单人局，正式切换和清理条件见 [AI 系统执行手册](AISystemRefactorRunbook.md)。
+
+旧版单人对局从「开始游戏 → 单人对局」进入，真人固定占据一个玩家席位，其余席位由 AI 操作，AI 说书人负责主持。多人联机继续沿用创建及加入房间的流程。「拟想对决」继续提供自由模拟和 AI 说书演练。
 
 ## 复用评估
 
@@ -15,7 +17,7 @@
 
 复用 core/characters 的规则、room 的命令与授权投影、Application 的请求/事件端口、LLM 的说书人与玩家 provider，以及前端 GameRoom 与远程适配器。模拟服务的多身份协议、全部待办聚合、侧栏和时间推进操作保持在模拟功能内。
 
-单人对局使用独立的 solo-game 会话服务与 API。应用层 AI 玩家控制器从每位 AI 本人的快照和日志构建认知，按聊天事件的 recipients 路由公私聊，通过普通玩家命令提交行动。各玩家调用独立取消、复核当前决策和阶段，规则仍由原房间层处理。发言调度器负责随机等待、冷却与上下文过期复核。
+旧单人 API 负责校验会话归属，并将操作转给普通房间。普通房间和兼容入口共用同一套 AI 玩家运行时。控制器从每位 AI 本人的快照和日志构建认知，按聊天事件的 recipients 路由公私聊，通过普通玩家命令提交行动。各玩家调用独立取消、复核当前决策和阶段，规则仍由原房间层处理。发言调度器负责随机等待、冷却与上下文过期复核。
 
 ## 实施与验收
 
@@ -32,8 +34,10 @@
 | 位置 | 职责 |
 | --- | --- |
 | `packages/protocol/src/rest/solo-game.ts` | 固定身份操作、本人快照、本人聊天增量与游标 |
-| `apps/server/src/application/services/solo-game.ts` | 会话归属、真人固定座位、AI 席位增减、实时时钟和重开清理 |
-| `apps/server/src/application/services/room-ai-players.ts` | 从玩家端口读取认知，后台生成意图，在当前有效窗口提交行动 |
+| `apps/server/src/application/services/solo-game.ts` | 兼容会话归属、固定玩家身份、普通房间命令转接和重开清理 |
+| `apps/server/src/ai-player/runtime/room-ai-players.ts` | 从玩家端口读取认知，后台生成意图，在当前有效窗口提交行动 |
+| `apps/server/src/ai-player/runtime/room-ai-delivery.ts` | 每局的接话机会、打字暂停、私聊额度和逐条送达 |
+| `apps/server/src/application/services/room-game-usage.ts` | 按局、席位、任务和尝试统计请求及服务商回执 |
 | `apps/server/src/http/routes/solo-game.ts` | 复用原 Cookie、来源校验和错误响应的独立 HTTP 入口 |
 | `apps/web/src/features/solo-game/` | 开始游戏分流页、固定玩家工作台与聊天增量传输 |
 | `apps/web/src/features/single-player/` | 继续提供多身份单人模拟 |

@@ -69,7 +69,7 @@ const firstPersonEvidence = /(?:^|[，,。！？!?；;]\s*)我(?:(?:亲自|亲�
 export const disputeStatement = /退水|撤回|收回|调查员|我是|我跳|我查|我验|我昨晚|我亲眼|我得到|我得知|我看到|怀疑|指控|坏人|有恶魔|邪恶|不是恶魔|转述|复述|原话|旁证/u;
 
 /** Build from seat-visible raw events, never from a passed-in derived viewpoint. */
-export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
+export function buildSeatViewpoint(input: PlayerContext, audience?: string | null): SeatViewpoint {
   const evidence: EvidenceItem[] = [];
   const roles = distinctSpeechRoles(input.scriptRoles ?? [], input.self.role);
   let claimedRoleId: string | undefined;
@@ -79,7 +79,7 @@ export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
       ...(kind === 'claim' ? { interpretation: 'unverified-player-claim' as const } : {}) });
   }
   type Turn = { id: string; body: string; text: string; author?: number; speakerId?: string;
-    period: number; chatCount?: number; formal: boolean };
+    period: number; chatCount?: number; formal: boolean; recipientId?: string };
   const turns: Turn[] = [];
   const periodOf = (row: Pick<PlayerChatMessage, 'day' | 'phase'>) => row.day * 3 + { setup: 0, day: 1, night: 2 }[row.phase];
   const originals = new Map<string, Set<Turn>>();
@@ -115,7 +115,7 @@ export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
     append(id, 'claim', text, speakerId, sources);
     if (speakerId === input.playerId && hasOwnSource) {
       const roleChange = ownRoleChange(authored.map(part => speakerText(part, roles)).join('；'), roles);
-      if (roleChange !== undefined) claimedRoleId = roleChange ?? undefined;
+      if (roleChange !== undefined && (audience === undefined || !turn.recipientId || audience === turn.recipientId)) claimedRoleId = roleChange ?? undefined;
       if (roleClaims.length || authoredWords.some(part => retraction.test(part))) ownClaim = text;
       if (authoredWords.some(part => commitment.test(part))) promise = text;
     }
@@ -150,7 +150,7 @@ export function buildSeatViewpoint(input: PlayerContext): SeatViewpoint {
     const author = speakers.get(row.senderId);
     const channel = row.recipientId === undefined ? '公聊' : `私聊给${speakers.get(row.recipientId) ?? row.recipientId}号`;
     const text = `${author === undefined ? row.senderId : `${author}号`}（${channel}）：${row.body}`;
-    turns.push({ id, body: row.body, text, author, speakerId: row.senderId, period: periodOf(row), formal: false, chatCount: ++chatCount });
+    turns.push({ id, body: row.body, text, author, speakerId: row.senderId, period: periodOf(row), formal: false, recipientId: row.recipientId, chatCount: ++chatCount });
   }
   // The host records how many chats this seat had seen when a statement arrived.
   // At an equal count, the chat precedes the formal statement and journal order breaks any remaining tie.

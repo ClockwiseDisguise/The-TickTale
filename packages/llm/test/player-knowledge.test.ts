@@ -3,6 +3,18 @@ import { buildSeatViewpoint, createLlmPlayer, type PlayerRoleAdviceLoader, type 
 import { completion, context, credentials, model } from './player-fixtures.js';
 
 const speech = { id: 's', kind: 'public', reason: '补充' } as const;
+
+it('omits an oversized rule packet whole and holds the unsupported skill report for repair', async () => {
+  const fake = model({ kind: 'public', body: '我是调查员。我首夜得知两人里有投毒者。' }, {kind:'silent'});
+  const loadRoleRules = vi.fn((id: string) => ({id:id+'.rules',version:'test',sourceRevision:1,text:'条件'.repeat(9000)}));
+  const player = createLlmPlayer({loadCredentials:credentials,loadRoleRules,fetch:fake.fetch});
+  await expect(player.speak({...seat(),self:{role:'inv',alignment:'good'}},speech)).resolves.toMatchObject({intent:{kind:'silent'}});
+  expect(fake.calls).toHaveLength(2);
+  const prompt = JSON.parse(fake.calls[0]!.messages[1]!.content).context;
+  expect(prompt.scriptRoles.find((r: {id:string}) => r.id === 'inv')).toMatchObject({ruleStatus:'base'});
+  expect(JSON.stringify(prompt)).not.toContain('条件条件');
+  expect(loadRoleRules.mock.calls.filter(([id])=>id==='inv')).toHaveLength(1);
+});
 const rows = [
   { id: 'saint', name: '圣徒', ability: '外来者。被处决则善良落败。', mechanics: 'execution-loss' },
   { id: 'inv', name: '调查员', ability: '镇民。首夜得知两人之一为一名爪牙。', mechanics: 'first-night-pair-minion' },
@@ -275,4 +287,26 @@ it.each([
   const { roleAdvice } = JSON.parse(fake.calls[0]!.messages[1]!.content).context;
   expect(roleAdvice[0].paragraphs).toEqual([sentence]);
   expect(JSON.stringify({ roleAdvice }).length).toBeLessThanOrEqual(600);
+});
+it('uses the existing repair for a safe alternative when the omitted card cannot fit', async () => {
+  const input = { ...seat(), scriptRoles: rows.map(row => row.id === 'spy' ? { ...row, ability: '爪牙。' + '说明'.repeat(1250) } : row) };
+  const fake = model({ kind: 'public', body: '我是间谍。' }, quiet);
+  const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch, contextMaxChars: 1850 });
+  expect((await player.speak(input, speech)).intent).toEqual(quiet);
+  expect(fake.calls).toHaveLength(2);
+  const repair = fake.calls[1]!.messages;
+  expect(JSON.parse(repair[1]!.content).context.scriptRoles.find((row: { id: string }) => row.id === 'spy').ruleStatus).toBe('omitted');
+  expect(repair.at(-1)!.content).toContain('沉默');
+});
+
+it('keeps each reviewed assertion with its exception even at the advice limit', async () => {
+  const intro = '这条说法只有在能力有效时成立。';
+  const tooLarge = intro + '限定'.repeat(290) + '例如醉酒时应重新判断。';
+  const unit = '可以留待明天说明。前提是仍有说明机会。';
+  const loadRoleAdvice: PlayerRoleAdviceLoader = async ([first]) => [{ ...first!, format: 'assertion-packages',
+    paragraphs: [tooLarge, unit] }];
+  const fake = model(quiet);
+  await createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch, loadRoleAdvice }).speak(seat(), speech);
+  const { context: c } = JSON.parse(fake.calls[0]!.messages[1]!.content);
+  expect(c.roleAdvice[0].paragraphs).toEqual([unit]);
 });

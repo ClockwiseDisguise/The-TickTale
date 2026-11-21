@@ -22,7 +22,7 @@ const numberSeat = (id: string | undefined): number => {
 
 export type RemoteConnection = Pick<Connection, 'request' | 'dispose'>;
 export type RemoteConnectionFactory = (...args: ConstructorParameters<typeof Connection>) => RemoteConnection;
-export interface RemoteAdapterOptions { connectionFactory?: RemoteConnectionFactory; now?: () => number; isAiPlayer?: (accountId: string) => boolean }
+export interface RemoteAdapterOptions { connectionFactory?: RemoteConnectionFactory; now?: () => number }
 
 /** Combines viewer-projected network state with storyteller-only local preparation. */
 export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: RemovalReason) => void = () => {}, options: RemoteAdapterOptions = {}): GameAdapter {
@@ -39,7 +39,18 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   const chatListeners = new Set<(event: ChatMessagePayloadDto) => void>();
   const channelFor = (peer: string | null) => peer === null
     ? { channel: 'public' as const } : { channel: 'direct' as const, peerAccountId: peer };
+  const nextTypingAt = new Map<string | null, number>();
   const chat: RoomChat = {
+    noteTyping(peer) {
+      if (disposed || connectionState !== 'connected' || !connection || !latest?.game
+        || latest.room.status !== 'playing' || !latest.room.members.some(member => member.ai)) return;
+      const at = now();
+      if (at < (nextTypingAt.get(peer ?? null) ?? 0)) return;
+      if (peer && !latest.room.members.some(member => member.accountId === peer && member.ai)) return;
+      nextTypingAt.set(peer ?? null, at + 3000);
+      void connection.request({ type: 'chat.typing', payload: peer
+        ? { roomId: room.id, channel: 'direct', peerAccountId: peer } : { roomId: room.id } }).catch(() => {});
+    },
     async history(peer, afterOffset) {
       requireConnected();
       return chatViewSchema.parse(await connection!.request({
@@ -84,7 +95,6 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   function project() {
     return projectSnapshot({
       latest, room, local: preparation?.inspect(), isStoryteller: host(), selfSeat: selfSeat(), uiRole,
-      isAiPlayer: options.isAiPlayer,
       drafts, submitted, journal: journal.view(), connectionState, busy: inFlight > 0, error, now,
     });
   }
@@ -179,6 +189,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'preset': requireSetup(); preparation!.preset(numberSeat(command.id), command.text ? backendRole(command.text) : undefined); publish(); return;
       case 'roleChoice': requireSetup(); if (command.key && command.text) preparation!.choice(numberSeat(command.id), command.key, backendRole(command.text)); publish(); return;
       case 'randomize': requireSetup(); preparation!.randomize(); publish(); return;
+      case 'addAiAtSeat':
+        requirePublicSetup();
+        return send({ type: 'room.addAiAtSeat', payload: { roomId: room.id, seat: numberSeat(command.id) } });
+      case 'fillAiSeats': case 'clearAiSeats':
+        requirePublicSetup();
+        return send({ type: command.type === 'fillAiSeats' ? 'room.fillAiSeats' : 'room.clearAiSeats', payload: { roomId: room.id } });
       case 'addSeat': requireSetup(); return send({ type: 'room.addSeat', payload: { roomId: room.id } });
       case 'setSeatCount': {
         requirePublicSetup();
@@ -209,7 +225,9 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (!target) throw new Error('该座位尚无玩家'); return send({ type: 'room.removeFromSeat', payload: { roomId: room.id, targetId: target } });
       }
       case 'kick': {
-        if (!roomHost()) throw new Error('仅房主可以移出成员');
+        const target = latest!.room.members.find(member => member.accountId === command.id);
+        if (target?.ai) requirePublicSetup();
+        else if (!roomHost()) throw new Error('仅房主可以移出成员');
         if (latest!.game) throw new Error('对局开始后不能移出成员');
         if (!command.id) throw new Error('请选择要移出的成员');
         if (command.id === room.profile.id) throw new Error('不能移出自己');
@@ -298,6 +316,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       if (!preparation) preparation = createPreparationDraft(next, readPreparationCache(next, room.profile.id));
       else preparation.sync(next);
     } else { preparation = undefined; clearPreparationCache(next, room.profile.id); }
+    if (next.game?.id !== latest?.game?.id) nextTypingAt.clear();
     latest = next;
     journal.receiveSnapshot(next);
     for (const id of submitted) if (!next.game?.decisions.some(decision => decision.id === id)) submitted.delete(id);

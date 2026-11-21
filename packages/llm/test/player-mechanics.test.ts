@@ -10,7 +10,8 @@ const rules: Record<string, PlayerRoleMechanic> = {
 async function speak(role: string, body: string, followUps?: string[], delivered = false) {
   const answer = { kind: 'public', body, ...(followUps && { followUps }) };
   const fake = model(answer, { kind: 'silent' });
-  const scriptRoles = Object.entries(rules).map(([name, mechanics]) => ({ id: 'alias-' + name, name, mechanics, ability: '镇民。角色的完整公开能力。' }));
+  const scriptRoles: { id: string; name: string; ability: string; mechanics?: PlayerRoleMechanic }[] = Object.entries(rules).map(([name, mechanics]) => ({ id: 'alias-' + name, name, mechanics, ability: '镇民。角色的完整公开能力。' }));
+  scriptRoles.push({ id: 'spy', name: '间谍', ability: '爪牙。每晚查看魔典。' });
   const input = { ...context(), scriptRoles, self: { role: 'alias-圣徒', alignment: 'good' as const },
     chat: delivered ? [{ gameId: 'game-one', seq: 1, day: 1, phase: 'day' as const, senderId: 'p2', body: '我是' + role + '。' }] : [] };
   const result = await createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch }).speak(input,
@@ -19,7 +20,8 @@ async function speak(role: string, body: string, followUps?: string[], delivered
 }
 
 it.each([
-  ['调查员', '昨晚我主动验了4号，是坏人。'], ['调查员', '昨晚主动选4号验人。'],
+  ['调查员', '我每晚主动选一人查善恶。'], ['调查员', '我每晚自己选两个人查身份。'],
+  ['调查员', '我的信息是3号是间谍。'], ['调查员', '昨晚我主动验了4号，是坏人。'], ['调查员', '昨晚主动选4号验人。'],
   ['洗衣妇', '我每晚都能得到新的角色信息。'], ['厨师', '我每晚都能得到新的数字。'],
   ['祖母', '我昨晚自己选了4号验身份。'], ['图书管理员', '我首夜得知3号、4号和5号三人中有一人是圣徒。'],
   ['调查员', '我昨晚主动选择了4号。'], ['共情者', '我昨晚主动选了2号和4号，得到1。'],
@@ -59,7 +61,8 @@ it('checks against the delivered cover even when a later standalone report omits
 });
 
 it.each([
-  ['调查员', '首夜我得知2号和4号中有一人是间谍。'], ['调查员', '3号说：“昨晚我主动验了4号，是坏人。”'],
+  ['调查员', '我每晚可以自己决定要跟谁私聊。'], ['调查员', '我不能每晚主动选一人查善恶。'],
+  ['调查员', '我的信息是3、5里有投毒者。'], ['调查员', '首夜我得知2号和4号中有一人是间谍。'], ['调查员', '3号说：“昨晚我主动验了4号，是坏人。”'],
   ['调查员', '3号说，昨晚我主动验了4号，是坏人。'], ['调查员', '调查员不能主动验人。'],
   ['调查员', '我先前说主动验人是口误。'], ['调查员', '昨晚我主动验了4号，那句是我的口误。'],
   ['调查员', '我昨晚没有主动验4号，但3号主动验了4号。'], ['调查员', '我不是说昨晚我主动验了4号。'],

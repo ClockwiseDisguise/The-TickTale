@@ -26,7 +26,8 @@ export async function loadSpeechAdvice(loader: PlayerRoleAdviceLoader, queries: 
     if (signal.aborted || now() >= deadlineAt || !Array.isArray(loaded)) return [];
     return queries.flatMap(q => {
       const row = loaded.find(r => r?.roleId === q.roleId && r.kind === q.kind);
-      return Array.isArray(row?.paragraphs) ? [{ ...q, paragraphs: row.paragraphs.filter((p: unknown): p is string => typeof p === 'string') }] : [];
+      return Array.isArray(row?.paragraphs) ? [{ ...q, ...(row.format === 'assertion-packages' ? { format: row.format } : {}),
+        paragraphs: row.paragraphs.filter((p: unknown): p is string => typeof p === 'string') }] : [];
     });
   } catch { return []; }
   finally { runtime.clearTimeout(timer); signal.removeEventListener?.('abort', cancel); }
@@ -71,7 +72,10 @@ function sentences(paragraphs: readonly string[]) {
 /** Budget the serialized field, including its label. Give each target a sentence before adding depth. */
 export function fitRoleAdvice(rows: readonly PlayerRoleAdvice[], available: number) {
   const limit = Math.min(600, available);
-  const groups = rows.map(({ roleId, kind, paragraphs }) => ({ entry: { roleId, kind, paragraphs: [] as string[] }, pending: sentences(paragraphs) }));
+  const groups = rows.map(({ roleId, kind, paragraphs, format }) => ({
+    entry: { roleId, kind, paragraphs: [] as string[] },
+    pending: format === 'assertion-packages' ? [...new Set(paragraphs.filter(p => p.trim() && p.length <= limit))] : sentences(paragraphs),
+  }));
   const entries = () => groups.map(g => g.entry).filter(entry => entry.paragraphs.length);
   const depth = groups.reduce((n, group) => Math.max(n, group.pending.length), 0);
   for (let i = 0; i < depth; i++) {

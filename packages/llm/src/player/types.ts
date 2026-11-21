@@ -6,8 +6,16 @@ export const playerRoleMechanics = ['first-night-pair-townsfolk', 'first-night-p
 export type PlayerRoleMechanic = typeof playerRoleMechanics[number];
 
 export interface PlayerRoleAdviceQuery { readonly roleId: string; readonly kind: 'play' | 'bluff' }
+export interface PlayerRulePacket {
+  readonly id: string;
+  readonly version: string;
+  readonly sourceRevision: number;
+  readonly text: string;
+}
 export interface PlayerRoleAdvice extends PlayerRoleAdviceQuery {
   readonly paragraphs: readonly string[];
+  /** Each reviewed paragraph carries its own conditions and must fit intact. */
+  readonly format?: 'assertion-packages';
   readonly source?: { readonly url: string; readonly revisionId: number };
 }
 export type PlayerRoleAdviceLoader = (queries: readonly PlayerRoleAdviceQuery[], call: { signal: AbortSignalLike; deadlineAt: number }) =>
@@ -28,7 +36,11 @@ export interface PlayerFact {
   readonly speakerId?: string;
   readonly interpretation?: 'unverified-player-claim';
 }
-export interface PlayerObservation extends PlayerFact { readonly playerId: string }
+export interface PlayerObservation extends PlayerFact {
+  readonly playerId: string;
+  /** Only the seated recipient's structured demonBluffs reading. */
+  readonly bluffRoleIds?: readonly string[];
+}
 export interface PlayerChatMessage {
   readonly gameId: string;
   readonly seq: number;
@@ -55,6 +67,24 @@ export interface SeatViewpoint {
   readonly claimedRoleId?: string;
 }
 
+export const disclosureKinds = ['roleClaim', 'readingClaim', 'retraction', 'inference', 'commitment'] as const;
+export type PlayerDisclosureKind = typeof disclosureKinds[number];
+export type PlayerReconsiderOn = 'nominated' | 'newEvidence';
+export interface PlayerStrategy {
+  readonly considerRoleId?: string | null;
+  readonly reconsiderOn?: PlayerReconsiderOn;
+  readonly preferences?: { readonly shareEarly?: number; readonly verifyFirst?: number };
+}
+export interface PlayerSpeechMemo {
+  readonly considerRoleId?: string | null;
+  readonly reconsiderOn?: PlayerReconsiderOn;
+  readonly marks?: readonly { readonly bubble: number; readonly kind: PlayerDisclosureKind }[];
+}
+export interface PlayerDisclosure {
+  readonly sourceId: string;
+  readonly kind: PlayerDisclosureKind;
+}
+
 /** The host supplies already-authorized observations, including perceived identity. */
 export interface PlayerContext {
   readonly gameId: string;
@@ -73,11 +103,17 @@ export interface PlayerContext {
   readonly chat?: readonly PlayerChatMessage[];
   /** Derived from delivered history. The provider independently reconstructs it from authorized rows. */
   readonly viewpoint?: SeatViewpoint;
+  /** Pinned by the host for this game. Absent retains the old strict speech response. */
+  readonly speechContractVersion?: 1 | 2;
+  readonly speechStyle?: string;
+  readonly strategy?: PlayerStrategy;
+  /** Hints tied to delivered own speech. Text and audience are reconstructed from the source. */
+  readonly disclosedToAudience?: readonly PlayerDisclosure[];
 }
 
 interface OpportunityBase { readonly id: string; readonly reason: string }
 export type PlayerSpeechOpportunity = OpportunityBase & (
-  | { readonly kind: 'public' }
+  | { readonly kind: 'public'; readonly sourceSeq?: number }
   | { readonly kind: 'reply'; readonly peerId: string }
   | { readonly kind: 'direct'; readonly peerIds: readonly string[] }
 );
@@ -115,6 +151,7 @@ export interface PlayerResult<T> {
   readonly playerId: string;
   readonly requestId: string;
   readonly intent: T;
+  readonly memo?: PlayerSpeechMemo;
 }
 export interface PlayerCallOptions {
   readonly signal?: AbortSignalLike;

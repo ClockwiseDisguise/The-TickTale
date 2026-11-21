@@ -15,7 +15,7 @@ beforeEach(() => {
   sessionStorage.clear(); history.replaceState({}, '', '#solo-game');
   const snapshot = networkSnapshot();
   state = { id: 'solo-one', playerId: profile.id, clockNow: 1000, chatCursor: 0, chatEvents: [], snapshot: { ...snapshot, configuration: undefined,
-    room: { ...snapshot.room, title: '单人对局', storyteller: { kind: 'ai' }, members: [{ accountId: profile.id, displayName: profile.displayName, seat: 1, joinedAt: 1 }, ...snapshot.room.members.filter(member => member.accountId !== 'host' && member.seat !== 1)] } } };
+    room: { ...snapshot.room, title: '单人对局', storyteller: { kind: 'ai' }, members: [{ accountId: profile.id, displayName: profile.displayName, seat: 1, joinedAt: 1 }, ...snapshot.room.members.filter(member => member.accountId !== 'host' && member.seat !== 1).map(member => ({ ...member, ai: true as const }))] } } };
   reads = []; operations = []; creations = [];
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     reads.push(input);
@@ -35,7 +35,7 @@ beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); history.replaceState({}, '', '/'); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); history.replaceState({}, '', '/'); });
 
 it('restores the independent App route as the real player and starts through the normal game command', async () => {
   history.replaceState({}, '', '#solo-game/old-id');
@@ -57,6 +57,19 @@ it('restores the independent App route as the real player and starts through the
   expect(operations.every(operation => !('actorId' in operation))).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'The TickTale，返回大厅' }));
   expect(location.hash).toBe('#lobby');
+});
+
+it('sends a retired solo bookmark with no active game to room entry without creating a game', async () => {
+  vi.stubEnv('VITE_SHARED_ROOM_ENTRY', 'true');
+  const original = fetch;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input === '/api/solo-games' && init?.method === 'GET') return json({ state: null });
+    return original(input, init);
+  });
+  render(<SoloGamePage onLeave={() => {}} />);
+  const entry = await screen.findByRole('link', { name: '创建或加入房间' });
+  expect(entry.getAttribute('href')).toBe('#identity');
+  expect(creations).toEqual([]);
 });
 
 it('creates a prepared game with an empty body and offers model configuration when unavailable', async () => {

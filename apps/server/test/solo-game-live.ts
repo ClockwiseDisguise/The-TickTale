@@ -34,9 +34,8 @@ async function main() {
   const now = Date.now;
   const started = now();
   const service = createSoloGameService({ now, manualClock: true,
-    createRuntime: (clock, usage) => createApplication(services, 'synthetic-session', { now: clock, manualClock: true, recordGame: false,
-      onModelRequest: usage?.onRequest, storytellerSignal: usage?.signal }),
-    createPlayer: (_account, clock, usage) => createLlmPlayer({ loadCredentials: () => services.aiSettings.credentials(owner.id as AccountId), now: clock, onRequest: usage?.onRequest }),
+    createRuntime: (clock, onRoomUsage) => createApplication(services, 'synthetic-session', { now: clock, manualClock: true, recordGame: false,
+      onRoomUsage, createRoomPlayer: binding => createLlmPlayer({ loadCredentials: () => services.aiSettings.credentials(binding.ownerId as AccountId), now: clock, onRequest: binding.onRequest }) }),
     onUsage: value => { summary = value; }, onFailure: message => warnings.push(message),
   });
   const events: { elapsedMs: number; phase: string }[] = [];

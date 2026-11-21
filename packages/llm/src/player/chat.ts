@@ -2,18 +2,28 @@ import type { PlayerContext, PlayerSpeechIntent, PlayerSpeechOpportunity } from 
 import { keys, member, object, text, unique } from './validation.js';
 import { roleStatements } from './speech-text.js';
 import { ownPlayerClaimText, ownRoleChange } from './evidence.js';
-import { validateSkillReport, type SpeechRoleCard } from './role-mechanics.js';
+import { reportsSpecificReading, validateSkillReport, type SpeechRoleCard } from './role-mechanics.js';
 
 export class MissingSpeechCardError extends Error {
-  constructor(readonly roleId: string) { super('自称角色的公开能力卡此前未装入，请依据补充的能力核对声明'); }
+  constructor(readonly roleId: string, reason = '自称角色的公开能力卡此前未装入，请依据补充的能力核对声明') { super(reason); }
 }
 
-export function prepareSpeech(context: Pick<PlayerContext, 'players' | 'playerId'>, opportunity: PlayerSpeechOpportunity) {
+export function prepareSpeech(context: Pick<PlayerContext, 'gameId' | 'players' | 'playerId' | 'chat'>, opportunity: PlayerSpeechOpportunity) {
   const base = { id: text(opportunity.id, 200), reason: text(opportunity.reason) };
   const peers = context.players.map(player => player.id).filter(id => id !== context.playerId);
   switch (opportunity.kind) {
-    case 'public': return { ...base, kind: 'public' as const };
-    case 'reply': return { ...base, kind: 'reply' as const, peerId: member(opportunity.peerId, peers) };
+    case 'public': {
+      const seq = opportunity.sourceSeq;
+      if (seq !== undefined && !context.chat?.some(row => row.gameId === context.gameId && !row.recipientId && row.seq === seq))
+        throw new Error('提问来源已离开本席可见公聊');
+      return { ...base, kind: 'public' as const, ...(seq !== undefined && { sourceSeq: seq }) };
+    }
+    case 'reply': {
+      const peer = opportunity.peerId;
+      const inbound = peer !== context.playerId && context.chat?.some(row =>
+        row.gameId === context.gameId && row.senderId === peer && row.recipientId === context.playerId);
+      return { ...base, kind: 'reply' as const, peerId: inbound ? text(peer, 200) : member(peer, peers) };
+    }
     case 'direct': {
       const peerIds = unique(opportunity.peerIds).map(id => member(id, peers));
       if (!peerIds.length) throw new Error('主动私聊需要至少一位可联络成员');
@@ -60,7 +70,16 @@ export function parseSpeech(answer: unknown, opportunity: PlayerSpeechOpportunit
   for (const [index, words] of bubbles.entries()) {
     if (changes[index] !== undefined) activeRole = changes[index];
     const role = roles.find(card => card.id === activeRole);
-    if (role) validateSkillReport(words, role, roles, playerNames);
+    const readingRole = role ?? roles.find(card => card.id === perceivedRole);
+    if (readingRole?.ruleStatus === 'base' && reportsSpecificReading(words)) throw new MissingSpeechCardError(readingRole.id);
+    if (readingRole?.ruleStatus === 'missing' && reportsSpecificReading(words)) throw new Error('所报角色缺少可核对的机制资料，请暂缓具体读数');
+    if (role) {
+      try { validateSkillReport(words, role, roles, playerNames); }
+      catch (error) {
+        if (role.ruleStatus === 'base' && error instanceof Error) throw new MissingSpeechCardError(role.id, error.message);
+        throw error;
+      }
+    }
   }
   return intent;
 }

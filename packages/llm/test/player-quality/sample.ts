@@ -27,9 +27,26 @@ function provenance(root: string) {
   return { sourceRevision: git(root, ['rev-parse', 'HEAD']).trim(), sourceDigest: digest(files.map(path => `${path}\0${existsSync(resolve(root, path)) ? digest(readFileSync(resolve(root, path), 'utf8')) : 'deleted'}`).join('\n')) };
 }
 async function modules(root: string) {
-  const controller = await import(pathToFileURL(resolve(root, 'apps/server/src/application/services/room-ai-players.ts')).href);
-  const provider = await import(pathToFileURL(resolve(root, 'packages/llm/src/player/provider.ts')).href);
-  return { controller: controller.createRoomAiPlayers as ControllerFactory, provider: provider.createLlmPlayer as ProviderFactory };
+  const current = resolve(root, 'apps/server/src/ai-player/runtime/room-ai-players.ts');
+  const source = (path: string) => import(pathToFileURL(resolve(root, path)).href);
+  if (!existsSync(current)) {
+    const controller = await source('apps/server/src/application/services/room-ai-players.ts');
+    const provider = await source('packages/llm/src/player/provider.ts');
+    return { controller: controller.createRoomAiPlayers as ControllerFactory, provider: provider.createLlmPlayer as ProviderFactory };
+  }
+  const [players, presets, memory, model, knowledge] = await Promise.all([
+    source('apps/server/src/ai-player/runtime/room-ai-players.ts'), source('apps/server/src/ai-player/runtime/player-presets.ts'),
+    source('apps/server/src/ai-player/runtime/room-ai-memory.ts'), source('apps/server/src/ai-player/runtime/room-player-model.ts'),
+    source('apps/server/src/application/services/player-wiki-knowledge.ts'),
+  ]);
+  const wiki = knowledge.createPlayerWikiKnowledge();
+  const release = presets.loadPlayerPresets();
+  const controller: ControllerFactory = options => {
+    const ids = options.players.map(member => member.id), gameId = 'synthetic-game';
+    return players.createRoomAiPlayers({ ...options, presets: release.forGame(gameId, ids), memory: memory.createRoomAiMemory(gameId, ids) });
+  };
+  const provider: ProviderFactory = options => model.createRoomPlayerModel(options, wiki);
+  return { controller, provider };
 }
 // URL can affect vendor request parameters (e.g. DeepSeek thinking defaults),
 // but never leaves the in-memory credential or the fake transport.

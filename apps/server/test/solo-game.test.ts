@@ -52,18 +52,16 @@ async function fixture(configured = true) {
     return { ok: true, status: 200, json: async () => ({ usage: { prompt_tokens: 10, completion_tokens: 2 }, choices: [{ message: { content: JSON.stringify({ answer }) } }] }) };
   });
   const service = createSoloGameService({ now: () => clock, manualClock: true,
-    createRuntime: (now, usage) => {
+    createRuntime: (now, onRoomUsage) => {
       const runtime = createApplication(services, 'session', { now, random, manualClock: true, recordGame: false,
-        onModelRequest: usage?.onRequest, storytellerSignal: usage?.signal });
+        onRoomUsage, playerRandom: () => 0, playerTiming: { delaysMs: { opening: [0, 0], proactive: [0, 0], mentioned: [0, 0], reply: [0, 0], defense: [0, 0] },
+      publicGapMs: [0, 0], publicCooldownMs: [0, 0], directCooldownMs: [0, 0], humanPauseMs: 0 },
+        createRoomPlayer: binding => createLlmPlayer({ loadCredentials: () => services.aiSettings.credentials(binding.ownerId as AccountId), now, onRequest: binding.onRequest }) });
       const subscribe = runtime.application.subscribeFailures;
       runtime.application.subscribeFailures = listener => { failureListener = listener; return subscribe(listener); };
       return runtime;
     },
-    createPlayer: (_account, now, usage) => createLlmPlayer({ loadCredentials: () => services.aiSettings.credentials(owner.id as AccountId), now, onRequest: usage?.onRequest }),
     onUsage: summary => usageSummaries.push(summary),
-    random: () => 0,
-    timing: { delaysMs: { opening: [0, 0], proactive: [0, 0], mentioned: [0, 0], reply: [0, 0], defense: [0, 0] },
-      publicGapMs: [0, 0], publicCooldownMs: [0, 0], directCooldownMs: [0, 0], humanPauseMs: 0 },
   });
   cleanup.push(() => service.dispose());
   const run = (state: SoloGameState, type: ClientRequest['type'], payload: Record<string, unknown> = {}) => service.operate(owner, state.id, {
@@ -97,6 +95,7 @@ it('creates one owned fixed-seat game and rejects simulation identities and priv
   expect(state.playerId).toBe(owner.id);
   expect(state.snapshot.room.members.find(member => member.accountId === owner.id)?.seat).toBe(1);
   expect(state.snapshot.room.members).toHaveLength(5);
+  expect(state.snapshot.room.members.filter(member => member.ai)).toHaveLength(4);
   expect(state.snapshot.configuration).toBeUndefined();
   expect((await f.service.create(owner)).state?.id).toBe(state.id);
   const foreign = { ...owner, id: 'foreign' };
@@ -151,9 +150,9 @@ it('closes every owner runtime even when one cleanup fails', async () => {
   const preset = await f.services.aiPresets.create({ name: '第二模型', baseUrl: 'https://model.example/chat/completions' });
   await f.services.aiSettings.update(other.id as AccountId, [{ id: 'main', presetId: preset.id, apiKey: 'test', model: 'test' }]);
   const closed: number[] = []; let created = 0;
-  const service = createSoloGameService({ manualClock: true, createPlayer: () => createLlmPlayer({ loadCredentials: async () => [] }),
+  const service = createSoloGameService({ manualClock: true,
     createRuntime: now => {
-      const runtime = createApplication(f.services, 'session', { now, manualClock: true, recordGame: false });
+      const runtime = createApplication(f.services, 'session', { now, manualClock: true, recordGame: false, createRoomPlayer: () => createLlmPlayer({ loadCredentials: async () => [] }) });
       const index = created++;
       return { ...runtime, dispose() { runtime.dispose(); closed.push(index); if (index === 0) throw new Error('cleanup failed'); } };
     } });

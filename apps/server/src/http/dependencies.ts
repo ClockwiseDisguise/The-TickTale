@@ -6,6 +6,7 @@ import type { createSoloGameService } from '../application/services/solo-game.js
 import type { CaptchaService } from '../captcha/captcha-service.js';
 import type { AccountServices } from '../composition/services.js';
 import type { ServerConfig } from '../config/env.js';
+import type { ReleaseGate } from '../release/gate.js';
 import type { Logger } from '../logger.js';
 
 export type HttpConfig = Pick<ServerConfig,
@@ -16,6 +17,7 @@ export type HttpConfig = Pick<ServerConfig,
 
 export interface HttpDependencies extends HttpConfig, AccountServices {
   readonly application?: Application;
+  readonly release?: ReleaseGate;
   readonly singlePlayer?: ReturnType<typeof createSinglePlayerService>;
   readonly soloGame?: ReturnType<typeof createSoloGameService>;
   /** 房间运行时未装配时，后台房间接口返回 404。 */

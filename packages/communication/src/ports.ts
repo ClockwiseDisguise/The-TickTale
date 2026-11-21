@@ -5,7 +5,7 @@ export type ApplicationActor = Pick<AccountProfileDto, 'id' | 'displayName'> & P
 
 export interface Application {
   resolveSession(cookieHeader: string | undefined): Promise<AccountProfileDto | undefined>;
-  request(actor: ApplicationActor, request: ClientRequest, internal?: { chatOperationId?: string }): Promise<unknown>;
+  request(actor: ApplicationActor, request: ClientRequest, internal?: { chatOperationId?: string; canDeliverChat?: (game: SnapshotDto['game']) => boolean }): Promise<unknown>;
   snapshot(actor: ApplicationActor, roomId: string): Promise<SnapshotDto>;
   subscribeFailures(listener: (failure: OperationFailure) => void): () => void;
   subscribe(listener: (roomId: string) => void): () => void;
@@ -19,6 +19,8 @@ export interface OperationFailure { readonly actorId: string; readonly roomId: s
 export interface AccountEvent { readonly accountId: string; readonly event: AccountEventDto }
 export interface ChatEvent {
   readonly operationId?: string;
+  /** Internal ordering anchor. Only counts events committed to the public journal. */
+  readonly position?: { readonly publicJournalHead: number; readonly day: number; readonly phase: 'day' | 'night' };
   readonly roomId: string;
   readonly gameId: string;
   readonly channel: 'public' | 'direct';

@@ -1,13 +1,8 @@
-import type { AbortSignalLike } from '../client/chat-completion.js';
-import { parseSpeech, prepareSpeech } from './chat.js';
-import { speechTiming, sampleSpeechTime } from './speech-timing.js';
-import { integer, text } from './validation.js';
-import type { PlayerSpeechIntent, PlayerSpeechOpportunity } from './types.js';
-import type { PlayerSpeechFailure, PlayerSpeechScheduler, PlayerSpeechSchedulerOptions, PlayerSpeechState,
-  PlayerSpeechTrigger, ScheduledPlayerSpeech, SpeechTimeRange } from './speech-scheduler-types.js';
+import { parseSpeech, prepareSpeech, speechTiming, sampleSpeechTime, playerInteger as integer, playerText as text,
+  type PlayerSpeechIntent, type PlayerSpeechOpportunity, type PlayerSpeechFailure, type PlayerSpeechScheduler,
+  type PlayerSpeechSchedulerOptions, type PlayerSpeechState, type PlayerSpeechTrigger, type ScheduledPlayerSpeech,
+  type SpeechTimeRange } from '@ticktale/llm';
 
-interface Controller { readonly signal: AbortSignalLike; abort(): void }
-const runtime = globalThis as unknown as { AbortController: new () => Controller };
 interface Job {
   readonly id: string;
   readonly playerId: string;
@@ -19,7 +14,7 @@ interface Job {
   readonly order: number;
   notBefore: number;
   revision?: string;
-  controller?: Controller;
+  controller?: AbortController;
   intent?: PlayerSpeechIntent;
 }
 
@@ -28,7 +23,7 @@ const directChannel = (left: string, right: string) => JSON.stringify(['direct',
 const phaseKey = (state: PlayerSpeechState) => JSON.stringify([state.context.day, state.context.phase, state.context.stage ?? null]);
 
 /** One scheduler per game. The host supplies authorized state and drives tick(). */
-export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOptions): PlayerSpeechScheduler {
+export function createRoomSpeechQueue(options: PlayerSpeechSchedulerOptions): PlayerSpeechScheduler {
   const gameId = text(options.gameId, 200);
   const now = options.now ?? Date.now;
   const random = options.random ?? Math.random;
@@ -44,8 +39,8 @@ export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOption
   let sequence = 0;
   let disposed = false;
 
-  function readState(playerId: string): PlayerSpeechState | undefined {
-    const state = options.getState(playerId);
+  function readState(playerId: string, opportunity: PlayerSpeechOpportunity): PlayerSpeechState | undefined {
+    const state = options.getState(playerId, opportunity);
     if (!state) return;
     if (state.context.gameId !== gameId || state.context.playerId !== playerId) throw new Error('发言状态与对局或玩家不匹配');
     text(state.revision, 200);
@@ -75,7 +70,7 @@ export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOption
     return peers.map(peer => directChannel(job.playerId, peer));
   }
   function start(job: Job, state: PlayerSpeechState) {
-    const controller = new runtime.AbortController();
+    const controller = new AbortController();
     job.controller = controller;
     job.revision = state.revision;
     const current = () => !disposed && jobs.get(job.id) === job && job.controller === controller && !controller.signal.aborted;
@@ -104,7 +99,7 @@ export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOption
       const expiresAt = integer(request.expiresAt, 0);
       if (expiresAt <= at) throw new RangeError('发言机会已经过期');
       if (!Object.hasOwn(timing.delaysMs, request.trigger)) throw new RangeError('未知发言触发类型');
-      const state = readState(playerId);
+      const state = readState(playerId, request.opportunity);
       if (!state) throw new Error('玩家当前不可发言');
       const opportunity = prepareSpeech(state.context, request.opportunity);
       if (request.trigger === 'reply' && opportunity.kind !== 'reply') throw new Error('私聊回复触发需要指定原会话');
@@ -120,7 +115,11 @@ export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOption
       seen.set(eventKey, id);
       return id;
     },
-    noteHumanTyping() { if (!disposed) typingQuietUntil = now() + 5000; },
+    noteHumanTyping(pair) {
+      if (disposed) return;
+      if (pair) quietUntil.set(directChannel(pair.senderId, pair.recipientId), now() + 5000);
+      else typingQuietUntil = now() + 5000;
+    },
     noteHumanMessage(message) {
       if (disposed) return;
       const sender = text(message.senderId, 200);
@@ -142,7 +141,7 @@ export function createPlayerSpeechScheduler(options: PlayerSpeechSchedulerOption
         let at = integer(now(), 0);
         if (at >= job.expiresAt) { remove(job, true); continue; }
         let state: PlayerSpeechState | undefined;
-        try { state = readState(job.playerId); }
+        try { state = readState(job.playerId, job.opportunity); }
         catch { fail(job, 'state-unavailable'); continue; }
         at = integer(now(), 0);
         if (at >= job.expiresAt) { remove(job, true); continue; }

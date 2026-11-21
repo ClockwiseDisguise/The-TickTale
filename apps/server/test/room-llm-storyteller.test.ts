@@ -72,7 +72,7 @@ describe('room LLM storyteller context and routing', () => {
     const provider = createRoomLlmStoryteller({ services, ownerId: owner, getSnapshot: () => current,
       fetch: async (_url, init) => { bodies.push(init.body); return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '{"answer":"good"}' } }] }) }; },
     });
-    const discretionary: StorytellerQuestion = { type: 'chooseAlignment', prompt: 'choose', actorSeat: 2 };
+    const discretionary: StorytellerQuestion = { type: 'chooseAlignment', prompt: 'choose', actorSeat: 2, roleId: 'investigator' as NonNullable<StorytellerQuestion['roleId']> };
     await provider.decide(discretionary);
     (current as { day: number }).day = 7;
     await provider.decide(discretionary);
@@ -80,6 +80,10 @@ describe('room LLM storyteller context and routing', () => {
     expect(prompt).toContain('"day": 1');
     expect(prompt).toContain('"perceivedRole": "empath"');
     expect(prompt).toContain('"publicAlive": true');
+    expect(prompt).toContain('Investigator.rules');
+    expect(prompt).toContain('醉酒或中毒');
+    expect(prompt).not.toContain('Investigator.bluff');
+    expect(prompt).not.toContain('Empath.rules');
     expect(JSON.parse(bodies[1]!).messages[1].content).toBe(prompt);
     await provider.decide({ ...discretionary });
     expect(JSON.parse(bodies[2]!).messages[1].content).toContain('"day": 7');

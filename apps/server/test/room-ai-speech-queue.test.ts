@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createLlmPlayer, createPlayerSpeechScheduler, type PlayerResult, type PlayerSpeechIntent, type PlayerSpeechOpportunity,
-  type PlayerSpeechTiming, type LlmPlayer } from '../src/index.js';
-import { context, credentials, model } from './player-fixtures.js';
+import { createLlmPlayer, type PlayerResult, type PlayerSpeechIntent, type PlayerSpeechOpportunity,
+  type PlayerSpeechTiming, type LlmPlayer } from '@ticktale/llm';
+import { createRoomSpeechQueue } from '../src/ai-player/runtime/room-ai-speech-queue.js';
+import { context, credentials, model } from '../../../packages/llm/test/player-fixtures.js';
 
 function fixture(timing: PlayerSpeechTiming = {}, random: () => number = () => 0) {
   let clock = 0;
@@ -14,7 +15,7 @@ function fixture(timing: PlayerSpeechTiming = {}, random: () => number = () => 0
     calls.push({ playerId: input.playerId, opportunity, deadlineAt: options?.deadlineAt, aborted: () => options?.signal?.aborted ?? false,
       resolve: intent => resolve({ gameId: input.gameId, playerId: input.playerId, requestId: opportunity.id, intent }), reject });
   });
-  const scheduler = createPlayerSpeechScheduler({ gameId: 'game-one', player: { speak }, getState: id => states.get(id),
+  const scheduler = createRoomSpeechQueue({ gameId: 'game-one', player: { speak }, getState: id => states.get(id),
     now: () => clock, random, timing, onFailure: failure => failures.push(failure), onDiscard: () => discarded.push(clock) });
   const schedule = (playerId = 'p2', id = 'opening', trigger: 'opening' | 'proactive' | 'mentioned' | 'reply' | 'defense' = 'opening',
     opportunity: PlayerSpeechOpportunity = { id, kind: 'public', reason: '分享线索' }, expiresAt = 60_000) =>
@@ -188,7 +189,7 @@ describe('player speech scheduling', () => {
 
   it('does not start generation if state lookup consumed the remaining deadline', () => {
     let clock = 0, reads = 0, calls = 0;
-    const scheduler = createPlayerSpeechScheduler({ gameId: 'game-one', now: () => clock,
+    const scheduler = createRoomSpeechQueue({ gameId: 'game-one', now: () => clock,
       getState: () => { if (++reads > 1) clock = 100; return { revision: '1', context: context() }; },
       player: { speak: async () => { calls++; throw new Error('must not start'); } } });
     scheduler.schedule({ playerId: 'p2', opportunity: { id: 's', kind: 'public', reason: '回复' }, trigger: 'opening', expiresAt: 10 });
@@ -197,7 +198,7 @@ describe('player speech scheduling', () => {
 
   it('drops a ready reply when its state lookup crosses the deadline', async () => {
     let clock = 0, reads = 0;
-    const scheduler = createPlayerSpeechScheduler({ gameId: 'game-one', now: () => clock,
+    const scheduler = createRoomSpeechQueue({ gameId: 'game-one', now: () => clock,
       getState: () => { if (++reads === 3) clock = 1001; return { revision: '1', context: context() }; },
       timing: { delaysMs: { opening: [0, 0] } },
       player: { speak: async (input, opportunity) => ({ gameId: input.gameId, playerId: input.playerId, requestId: opportunity.id, intent: publicIntent }) } });
@@ -210,7 +211,7 @@ describe('player speech scheduling', () => {
     let clock = 0;
     const fake = model({ kind: 'direct', peerId: 'p1', body: '请再说说你的线索。' });
     const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch, now: () => clock });
-    const scheduler = createPlayerSpeechScheduler({ gameId: 'game-one', player, now: () => clock,
+    const scheduler = createRoomSpeechQueue({ gameId: 'game-one', player, now: () => clock,
       getState: () => ({ revision: '1', context: context() }), timing: { delaysMs: { reply: [100, 100] } } });
     scheduler.schedule({ playerId: 'p2', opportunity: { id: 'reply', kind: 'reply', peerId: 'p1', reason: '回复收到的私聊' }, trigger: 'reply', expiresAt: 5000 });
     expect(scheduler.tick()).toEqual([]);
@@ -250,7 +251,7 @@ describe('player speech scheduling', () => {
   it('rejects mismatched provider identities instead of emitting their message', async () => {
     const wrong: PlayerResult<PlayerSpeechIntent> = { gameId: 'another-game', playerId: 'p2', requestId: 's', intent: publicIntent };
     const failures: unknown[] = [];
-    const scheduler = createPlayerSpeechScheduler({ gameId: 'game-one', player: { speak: async () => wrong },
+    const scheduler = createRoomSpeechQueue({ gameId: 'game-one', player: { speak: async () => wrong },
       getState: () => ({ revision: '1', context: context() }), now: () => 0,
       timing: { delaysMs: { opening: [0, 0] } }, onFailure: event => failures.push(event) });
     scheduler.schedule({ playerId: 'p2', opportunity: { id: 's', kind: 'public', reason: '开场' }, trigger: 'opening', expiresAt: 1000 });

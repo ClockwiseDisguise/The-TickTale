@@ -6,7 +6,7 @@ export interface SpeechRoleCard {
   readonly ability?: string;
   readonly category?: string;
   readonly mechanics?: PlayerRoleMechanic;
-  readonly ruleStatus?: 'full' | 'missing' | 'omitted';
+  readonly ruleStatus?: 'full' | 'base' | 'missing' | 'omitted';
 }
 
 const ownReport = /^(?:(?:昨晚|昨夜|首夜|第一夜|每晚|每夜|第[二三四五六七八九2-9][晚夜])?我|(?:昨晚|昨夜|首夜|每晚|每夜)(?:主动|自行|自己|选|查|验|得到|得知))/u;
@@ -20,7 +20,7 @@ const category = /^(?:镇民|外来者|爪牙|恶魔)/u;
 const pairCategory = { 'first-night-pair-townsfolk': '镇民', 'first-night-pair-outsider': '外来者', 'first-night-pair-minion': '爪牙' };
 
 function readsExactIdentity(clause: string, roles: readonly SpeechRoleCard[], names: readonly string[]) {
-  const result = /(?:查到|验到|查出|验出|得知|获知|看到|技能告诉我)(?:了)?\s*(.+)/u.exec(clause)?.[1];
+  const result = /(?:查到|验到|查出|验出|得知|获知|看到|技能告诉我|我的信息是)(?:了)?\s*(.+)/u.exec(clause)?.[1];
   if (!result) return false;
   const subject = /^\d+号(?:玩家)?/u.exec(result)?.[0] ?? names.find(name => result.startsWith(name));
   if (!subject) return false;
@@ -31,7 +31,8 @@ function readsExactIdentity(clause: string, roles: readonly SpeechRoleCard[], na
 function conflictsWithReading(mechanic: PlayerRoleMechanic, clause: string, roles: readonly SpeechRoleCard[], names: readonly string[]) {
   if (deniedAction.test(clause) || socialAction.test(clause)) return false;
   const active = choseTarget.test(clause) || /(?:昨晚|昨夜|首夜|用(?:技能|能力))(?:我)?(?:主动|自行|自己)选(?:择)?(?:了)?\s*\d+号/u.test(clause);
-  if (mechanic.startsWith('first-night-') && (active || repeatedReading.test(clause))) return true;
+  const selectsForReading = /(?:主动|自行|自己)选(?:择)?[一二两三123](?:个|名|位)?人(?:来|去)?(?:查|验|看)(?:善恶|阵营|身份|角色)/u.test(clause);
+  if (mechanic.startsWith('first-night-') && (active || selectsForReading || repeatedReading.test(clause))) return true;
   const direct = readsExactIdentity(clause, roles, names);
   const seatCount = new Set([...clause.matchAll(/(\d+)号/gu)].map(m => m[1])).size;
   switch (mechanic) {
@@ -71,6 +72,18 @@ const confirmationTag = /^(?:对吗|对吧|对不对|是吗|是吧|是不是)[�
 
 function qualified(clause: string, next = '') {
   return /[？?]$/u.test(clause) || correctionOrDeduction.test(clause) || correctsPrevious.test(next) || confirmationTag.test(next);
+}
+
+export function reportsSpecificReading(words: string): boolean {
+  return words.split(/[。；;！!]/u).some(sentence => {
+    return sentence.split(/[，,]/u).some(clause => {
+      const value = clause.trim();
+      if (qualified(value) || deniedAction.test(value) || socialAction.test(value)) return false;
+      if (/^\d+号(?:和|与|、)\d+号(?:玩家)?(?:中|里|之中|之内|之一)[^。]{0,9}(?:是|有)(?:一名|一个|一位|一人)?/u.test(value)) return true;
+      return /^(?:(?:昨晚|昨夜|首夜|第一夜|夜里|当晚)?我|昨晚|昨夜|首夜|夜里|说书人告诉我|(?:读数|技能结果)[是为])/u.test(value) &&
+        /(?:得知|获知|验[出了到]|查[出了到]|查验了|(?:看到|看到了|看到的是|看见)\s*\d+号|读数[是为]|(?:信息|数字|结果)[是为]|说书人告诉我)/u.test(value);
+    });
+  });
 }
 
 /** Apply only to a speaker's attributed words under an explicitly claimed role. */

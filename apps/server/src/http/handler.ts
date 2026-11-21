@@ -30,6 +30,10 @@ export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage
     const method = req.method ?? 'GET';
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
+    if (deps.release?.verifying() && (method !== 'GET' || path !== '/api/health')) {
+      sendError(res, 503, 'game-busy', '版本验收中，请稍后再试');
+      return;
+    }
     if (method !== 'GET' && !sameOrigin(req, deps.corsOrigins)) throw new HttpError(403, 'forbidden', 'origin is not allowed');
 
     const route = { req, res, method, path, url };

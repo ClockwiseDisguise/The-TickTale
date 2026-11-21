@@ -22,6 +22,7 @@ export function SoloGamePage({ onLeave }: { onLeave(): void }) {
   const [loaded, setLoaded] = useState<{ owner: UserProfile; session: SoloGameSession }>();
   const [error, setError] = useState('');
   const [needsModel, setNeedsModel] = useState(false);
+  const [useRoomEntry, setUseRoomEntry] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
@@ -33,6 +34,7 @@ export function SoloGamePage({ onLeave }: { onLeave(): void }) {
       saveSession(owner);
       const current = soloGameResponseSchema.parse(await http('/solo-games'));
       if (!active) return;
+      if (!current.state && import.meta.env.VITE_SHARED_ROOM_ENTRY === 'true') { setUseRoomEntry(true); return; }
       const state = current.state ?? soloGameResponseSchema.parse(await http('/solo-games', {})).state;
       if (!active) return;
       if (!state) throw new Error('单人对局尚未创建，请重试');
@@ -46,6 +48,7 @@ export function SoloGamePage({ onLeave }: { onLeave(): void }) {
     });
     return () => { active = false; session?.dispose(); };
   }, [attempt]);
+  if (useRoomEntry) return <main className="solo-game-loading panel"><Bot size={36} /><h1>单人对局已移至普通房间</h1><p>创建房间后选择主持方式，入座后可在房间成员中用 AI 填满空座位。</p><a className="button button--primary" href="#identity">创建或加入房间</a></main>;
   if (!loaded) return <main className="solo-game-loading panel"><Bot size={36} /><h1>单人对局</h1>
     {error ? <><p role="alert">{error}</p><div className="button-row">
       <button className="button button--secondary" onClick={onLeave}>返回大厅</button>
@@ -89,8 +92,8 @@ function SoloGameWorkspace({ session, owner, onLeave, onReconnect }: { session: 
   }
   const room = useMemo<RoomEntry>(() => ({ id: state.snapshot.room.id, title: '单人对局', viewer: 'player', profile: owner, mode: 'created' }), [state.id, state.snapshot.room.id, owner]);
   const adapterFactory = useCallback<typeof createRemoteAdapter>((entry, onRemoved) => createRemoteAdapter(entry, onRemoved, {
-    connectionFactory: session.connectionFactory(), now: session.now, isAiPlayer: id => id !== state.playerId,
-  }), [session, state.id, state.playerId]);
+    connectionFactory: session.connectionFactory(), now: session.now,
+  }), [session, state.id]);
   return <div className="solo-game-app">
     <AppHeader profile={owner} onHome={onLeave} onProfile={() => { location.hash = 'profile'; }} onSettings={() => { location.hash = 'settings'; }} onFriends={() => { location.hash = 'friends'; }} onLogout={() => setLogoutOpen(true)} />
     <div className="solo-game-toolbar">

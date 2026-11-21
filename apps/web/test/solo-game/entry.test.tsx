@@ -8,7 +8,7 @@ beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); sessionStorage.clear(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); sessionStorage.clear(); });
 it('branches game entry before multiplayer identity and keeps simulations separate with an active multiplayer room', async () => {
   history.replaceState({}, '', '#lobby');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
@@ -33,6 +33,22 @@ it('branches game entry before multiplayer identity and keeps simulations separa
   fireEvent.click(screen.getByRole('button', { name: /单人模拟/ }));
   fireEvent.click(screen.getByRole('button', { name: '自由模拟' }));
   expect(entered).toEqual(['solo', 'manual']);
+});
+
+it('opens the ordinary room entry for the release candidate and keeps the independent simulator available', async () => {
+  vi.stubEnv('VITE_SHARED_ROOM_ENTRY', 'true');
+  history.replaceState({}, '', '#lobby');
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify(url === '/api/auth/me' ? { ...profile, avatar: null } : url === '/api/rooms/mine' ? { activeRoom: null } : { requests: 0, invitations: 0 })));
+  render(<AccountLobby onEnterRoom={() => {}} onEnterSinglePlayer={() => {}} onEnterSoloGame={() => {}} />);
+  const start = await screen.findByRole('button', { name: /开始游戏/ });
+  expect(screen.getByRole('button', { name: /单人模拟/ })).toBeTruthy();
+  fireEvent.click(start);
+  expect(location.hash).toBe('#identity');
+  fireEvent.click(screen.getByRole('button', { name: '创建房间' }));
+  expect(location.hash).toBe('#create');
+  fireEvent.click(screen.getByRole('button', { name: '返回进入方式' }));
+  expect(screen.getByRole('button', { name: '加入房间' })).toBeTruthy();
 });
 
 it('retains create and join as the multiplayer second step', async () => {

@@ -1,6 +1,6 @@
 # 血染钟楼 AI 系统重构执行手册
 
-2026-11-21 · 实施范围：AI 玩家、AI 说书人的接线与回归、角色资料库、普通房间、网页和旧代码退场。本文是实施顺序与退场条件的主文档。四方面的行为规范见[架构设计](AISystemArchitecture.md)，P0、D1–D3、P1–P8 的详细用例见[原实施计划](AISystemImplementationPlan.md)，字段级样例见[最终提示词框架](AIPromptFramework.md)。下文复选框均为本次重构的待办；“现有”表示核对过的起点。
+2026-11-21 · 实施范围：AI 玩家、AI 说书人的接线与回归、角色资料库、普通房间、网页和旧代码退场。本文是实施顺序与退场条件的主文档。四方面的行为规范见[架构设计](AISystemArchitecture.md)，P0、D1–D3、P1–P8 的详细用例见[原实施计划](AISystemImplementationPlan.md)，字段级样例见[最终提示词框架](AIPromptFramework.md)。下文复选框保留原始签收口径。“现有”表示开工时的起点。本轮实施证据和仍需线上确认的条件见[集成验收记录](validation/ai-refactor-integration-20261121.md)。
 
 **交付目标。** 同一普通房间可以运行任意合法数量的 AI 玩家。该说话时选对人，发言有根据，玩家能各自决定披露多少，真人能听懂并打断。整局开销可解释。最终每个座位只有一个控制者，每局只有一条 AI 玩家运行路径、一个用量归集点，每类知识只有一个发布来源。默认用 TypeScript、现有房间引擎、角色插件、WebSocket/REST、Vitest、Node.js 22+ 和 pnpm 10.8.1。
 

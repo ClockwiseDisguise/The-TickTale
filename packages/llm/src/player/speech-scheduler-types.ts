@@ -38,7 +38,7 @@ export interface PlayerSpeechFailure {
 export interface PlayerSpeechSchedulerOptions {
   readonly gameId: string;
   readonly player: Pick<LlmPlayer, 'speak'>;
-  readonly getState: (playerId: string) => PlayerSpeechState | undefined;
+  readonly getState: (playerId: string, opportunity: PlayerSpeechOpportunity) => PlayerSpeechState | undefined;
   readonly timing?: PlayerSpeechTiming;
   readonly now?: () => number;
   /** Must return a finite value in [0, 1). */
@@ -49,7 +49,7 @@ export interface PlayerSpeechSchedulerOptions {
 }
 export interface PlayerSpeechScheduler {
   schedule(request: PlayerSpeechRequest): string;
-  noteHumanTyping(): void;
+  noteHumanTyping(pair?: { readonly senderId: string; readonly recipientId: string }): void;
   noteHumanMessage(message: { readonly senderId: string; readonly recipientId?: string }): void;
   /** Starts eligible generation and returns ready intents once. Cooldowns start at release. */
   tick(): readonly ScheduledPlayerSpeech[];

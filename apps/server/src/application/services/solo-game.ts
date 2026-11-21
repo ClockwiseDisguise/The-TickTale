@@ -1,22 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type { Application, OperationFailure } from '@ticktale/communication';
-import type { LlmPlayer, PlayerSpeechTiming } from '@ticktale/llm';
 import { troubleBrewingCatalogue } from '@ticktale/characters';
 import { PROTOCOL_VERSION, clientRequestSchema, soloGameOperationSchema,
   type AccountProfileDto, type ApiErrorCode, type ChatMessagePayloadDto, type ClientRequest,
   type SoloGameOperation, type SoloGameResponse, type SoloGameState, type SnapshotDto } from '@ticktale/protocol';
-import { createRoomAiPlayers } from './room-ai-players.js';
-import { createSoloGameUsage, type SoloGameUsage, type SoloGameUsageSummary } from './solo-game-usage.js';
+import type { RoomGameUsageSummary } from './room-game-usage.js';
+import { legacyUsageSummary, type SoloGameUsageSummary } from './solo-game-usage.js';
 
-export interface SoloGameRuntime { application: Application; tick(): void; dispose(): void }
+export interface SoloGameRuntime { application: Application; tick(): void | Promise<void>; dispose(reason?: 'restart' | 'shutdown'): void }
 export interface SoloGameOptions {
-  readonly createRuntime: (now: () => number, usage?: SoloGameUsage) => SoloGameRuntime;
-  readonly createPlayer: (owner: AccountProfileDto, now: () => number, usage?: SoloGameUsage) => LlmPlayer;
+  readonly createRuntime: (now: () => number, onRoomUsage: (summary: RoomGameUsageSummary) => void) => SoloGameRuntime;
   readonly onUsage?: (summary: SoloGameUsageSummary) => void;
   readonly now?: () => number;
   readonly manualClock?: boolean;
-  readonly random?: () => number;
-  readonly timing?: PlayerSpeechTiming;
   readonly onFailure?: (message: string) => void;
 }
 export class SoloGameError extends Error {
@@ -28,14 +24,10 @@ interface Game {
   roomKey: string;
   owner: AccountProfileDto;
   runtime: SoloGameRuntime;
-  profiles: Map<string, AccountProfileDto>;
   chat: ChatMessagePayloadDto[];
   unsubscribe: (() => void)[];
-  ai?: ReturnType<typeof createRoomAiPlayers>;
   failure?: OperationFailure;
   closed: boolean;
-  usage: SoloGameUsage;
-  started: boolean;
 }
 interface Slot { tail: Promise<void>; game?: Game }
 const allowed = new Set<ClientRequest['type']>([
@@ -66,11 +58,10 @@ export function createSoloGameService(options: SoloGameOptions) {
     game.closed = true;
     games.delete(game);
     const errors: unknown[] = [];
-    for (const cleanup of [() => game.ai?.dispose(), ...game.unsubscribe, () => game.runtime.dispose()]) {
+    for (const cleanup of [...game.unsubscribe, () => game.runtime.dispose(reason)]) {
       try { cleanup(); } catch (error) { errors.push(error); }
     }
     game.chat.length = 0;
-    if (game.started) game.usage.finish(reason);
     if (errors.length) throw new AggregateError(errors, 'solo game cleanup failed');
   }
   async function send(game: Game, actor: AccountProfileDto, type: ClientRequest['type'], payload: unknown) {
@@ -93,7 +84,6 @@ export function createSoloGameService(options: SoloGameOptions) {
     const view = await game.runtime.application.snapshot(game.owner, game.roomId);
     assertOpen();
     if (game.closed) throw new SoloGameError(404, 'room-not-found');
-    if (view.game?.lifecycle === 'ended') { game.ai?.dispose(); game.usage.finish('finished'); }
     return view;
   }
   async function state(game: Game, afterChat = 0): Promise<SoloGameState> {
@@ -103,38 +93,17 @@ export function createSoloGameService(options: SoloGameOptions) {
     return { id: game.id, playerId: game.owner.id, snapshot, clockNow: now(), chatCursor: afterChat + chatEvents.length, chatEvents };
   }
   async function fill(game: Game) {
-    const view = await read(game);
-    if (view.room.status !== 'lobby') throw new SoloGameError(400, 'game-already-started');
-    for (let seat = 2; seat <= view.room.seatCount; seat++) {
-      if (view.room.members.some(member => member.seat === seat)) continue;
-      const id = randomUUID();
-      const bot: AccountProfileDto = { id, username: `ai_${id.replaceAll('-', '').slice(0, 24)}`, displayName: `AI 玩家 ${seat}`,
-        email: `${id}@solo.invalid`, avatar: null, createdAt: now(), recordsVisibility: 'private', role: 'user' };
-      await send(game, bot, 'room.join', { roomId: game.roomId, roomKey: game.roomKey });
-      await send(game, bot, 'room.sit', { roomId: game.roomId, seat });
-      game.profiles.set(id, bot);
-    }
+    await send(game, game.owner, 'room.fillAiSeats', { roomId: game.roomId });
   }
   async function resize(game: Game, count: number) {
-    const view = await read(game);
-    const script = view.setup.script;
-    if (view.room.status !== 'lobby') throw new SoloGameError(400, 'game-already-started');
-    if (count < (script?.minPlayers ?? 5) || count > (script?.maxPlayers ?? 15)) throw new SoloGameError(400, 'invalid-player-count');
-    try {
-      for (const member of view.room.members.filter(member => member.seat !== null && member.seat > count)) {
-        const bot = game.profiles.get(member.accountId)!;
-        await send(game, bot, 'room.stand', { roomId: game.roomId });
-        await send(game, bot, 'room.leave', { roomId: game.roomId });
-        game.profiles.delete(bot.id);
-      }
-      await send(game, game.owner, 'room.setSeatCount', { roomId: game.roomId, seatCount: count });
-    } finally { if (!game.closed && !disposed) await fill(game); }
+    await send(game, game.owner, 'room.setSeatCount', { roomId: game.roomId, seatCount: count });
+    await fill(game);
   }
   async function initialize(owner: AccountProfileDto): Promise<Game> {
     const id = randomUUID();
-    const usage = createSoloGameUsage(id, options.onUsage);
-    const game: Game = { id, roomId: '', roomKey: randomUUID().slice(0, 16), owner, usage, started: false,
-      profiles: new Map([[owner.id, owner]]), runtime: options.createRuntime(now, usage), chat: [], unsubscribe: [], closed: false };
+    const game: Game = { id, roomId: '', roomKey: randomUUID().slice(0, 16), owner,
+      runtime: options.createRuntime(now, summary => options.onUsage?.(legacyUsageSummary(id, summary))),
+      chat: [], unsubscribe: [], closed: false };
     games.add(game);
     try {
       game.unsubscribe.push(game.runtime.application.subscribeChatEvents(event => {
@@ -164,11 +133,7 @@ export function createSoloGameService(options: SoloGameOptions) {
       await Promise.all([...owners.values()].flatMap(slot => slot.game ? [slot.game] : []).map(async game => {
         if (game.closed) return;
         try {
-          game.runtime.tick(); await game.ai?.tick();
-          if (game.started && !game.closed) {
-            const view = await game.runtime.application.snapshot(game.owner, game.roomId);
-            if (view.game?.lifecycle === 'ended') { game.ai?.dispose(); game.usage.finish('finished'); }
-          }
+          await game.runtime.tick();
         }
         catch { if (!game.closed && !disposed) options.onFailure?.('单人对局推进暂时失败，将在下次时钟重试'); }
       }));
@@ -203,7 +168,7 @@ export function createSoloGameService(options: SoloGameOptions) {
           return { state: await state(replacement) };
         }
         if (operation.type === 'typing') {
-          game.ai?.noteHumanTyping();
+          await send(game, game.owner, 'chat.typing', { roomId: game.roomId });
           return { state: null, result: { accepted: true } };
         }
         if (operation.type === 'snapshot') return { state: await state(game, operation.afterChat) };
@@ -217,13 +182,7 @@ export function createSoloGameService(options: SoloGameOptions) {
           return { state: await state(game, operation.afterChat), result: { accepted: true } };
         }
         const result = await game.runtime.application.request(game.owner, request);
-        if (request.type === 'game.start') game.started = true;
         assertOpen();
-        if (request.type === 'game.start' && !game.ai) game.ai = createRoomAiPlayers({
-          application: game.runtime.application, roomId: game.roomId, players: [...game.profiles.values()].filter(profile => profile.id !== owner.id),
-          player: options.createPlayer(owner, now, game.usage), now, random: options.random, timing: options.timing, onFailure: options.onFailure,
-          onSpeech: event => game.usage.noteSpeech(event),
-        });
         return { state: await state(game, operation.afterChat), result };
       });
     },

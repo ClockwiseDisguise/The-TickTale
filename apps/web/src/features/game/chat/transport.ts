@@ -2,6 +2,7 @@ import type { ChatMessagePayloadDto, ChatViewDto } from '@ticktale/protocol';
 
 /** A null peer selects the room's public conversation. */
 export interface RoomChat {
+  noteTyping?(peer?: string): void;
   history(peer: string | null, afterOffset: number): Promise<ChatViewDto>;
   send(peer: string | null, body: string): Promise<void>;
   subscribe(listener: (message: ChatMessagePayloadDto) => void): () => void;

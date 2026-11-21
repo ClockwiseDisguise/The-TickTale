@@ -142,7 +142,13 @@ function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed
     </div>
     <form className="chat-compose" onSubmit={event => { event.preventDefault(); void submit(); }}>
       <div className="chat-compose__row"><input aria-label={'发给' + destination} placeholder={peer === null ? '向全房间发言…' : '发送私聊消息…'}
-        value={draft} disabled={departed} onChange={event => { edit(event.target.value); setSendError(''); if (peer === null && event.target.value.length > 0) onPublicTyping?.(); }}
+        value={draft} disabled={departed} onChange={event => {
+          edit(event.target.value);
+          setSendError('');
+          if (event.target.value.length === 0) return;
+          if (peer === null) onPublicTyping?.();
+          else chat.noteTyping?.(peer);
+        }}
         onKeyDown={event => {
           if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
           event.preventDefault();

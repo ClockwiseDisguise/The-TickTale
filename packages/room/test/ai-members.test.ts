@@ -182,6 +182,42 @@ it('rejects a revoked storyteller model independently of the new owner’s valid
   expect((await manager.peek(id)).status).toBe('lobby');
 });
 
+
+it('rejects a snapshot that began in the lobby and completed after a new game attached', async () => {
+  const repository = createInMemoryRoomRepository();
+  const manager = await lobby({ deps: { repository } });
+  await manager.fillAiSeats(id, owner.accountId);
+  const previous = (await repository.find(id))!;
+  let resume!: () => void;
+  const gate = new Promise<void>(resolve => { resume = resolve; });
+  vi.spyOn(repository, 'find').mockImplementationOnce(async () => { await gate; return previous; });
+  const pending = manager.getGameSnapshot(id, owner.accountId);
+  const current = await manager.startGame(id, owner.accountId, configuration).completed;
+  resume();
+  await expect(pending).rejects.toMatchObject({ code: 'game-not-started' });
+  expect((await manager.getGameSnapshot(id, owner.accountId)).gameId).toBe(current.gameId);
+});
+
+it('disposes a failed start binding before retrying with a new game id and the current owner', async () => {
+  const started = vi.fn().mockImplementationOnce(() => { throw new Error('preset unavailable'); });
+  const disposed = vi.fn(), ended = vi.fn();
+  const manager = await lobby({ deps: { onGameStarted: started, onRoomDisposed: disposed, onRoomEnded: ended } });
+  await manager.joinByInvitation(id, guest);
+  await manager.fillAiSeats(id, owner.accountId);
+  const attempt = manager.startGame(id, owner.accountId, configuration);
+  await expect(attempt.accepted).rejects.toThrow('preset unavailable');
+  await expect(attempt.completed).rejects.toThrow('preset unavailable');
+  const failedGame = started.mock.calls[0]![1];
+  expect(disposed).toHaveBeenCalledExactlyOnceWith(id, failedGame);
+  expect(ended).not.toHaveBeenCalled();
+  await expect(manager.peek(id)).resolves.toMatchObject({ status: 'lobby' });
+  await manager.transferHost(id, owner.accountId, guest.accountId);
+  const current = await manager.startGame(id, owner.accountId, configuration).completed;
+  expect(current.gameId).not.toBe(failedGame);
+  expect(started).toHaveBeenLastCalledWith(expect.objectContaining({ hostId: guest.accountId }), current.gameId);
+  expect(disposed).toHaveBeenCalledTimes(1);
+});
+
 it('disables AI seat creation in isolated managers and rejects generated identity collisions atomically', async () => {
   const isolated = await lobby({ deps: { aiMemberId: undefined } });
   await expect(isolated.fillAiSeats(id, owner.accountId)).rejects.toMatchObject({ code: 'forbidden' });
