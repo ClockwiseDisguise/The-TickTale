@@ -7,7 +7,7 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { MotionTabs } from '../../shared/motion';
 import { RoleWikiPage } from './RoleWikiPage';
 import { RuleWikiArticle } from './RuleWikiArticle';
-import { RULE_ARTICLES } from './ruleWikiContent';
+import { KNOWLEDGE_VERSION, readFull, type RuleArticle } from '@ticktale/characters/knowledge/full';
 import { wikiRoleHash, wikiRoleIdFromHash, wikiRoleSectionFromHash, wikiTabFromHash, wikiTabHash } from './wikiLinks';
 import type { WikiTab } from './wikiLinks';
 import './wiki.css';
@@ -32,7 +32,19 @@ export function WikiPage({ onHome }: { onHome(): void }) {
     .map(id => ({ category: id, roles: filtered.filter(role => role.category === id) }))
     .filter(group => group.roles.length > 0);
   const selectedRole = roleById(selectedId ?? undefined);
-  const article = tab === 'roles' ? null : RULE_ARTICLES[tab];
+  const [loadedArticle, setLoadedArticle] = useState<RuleArticle | null>(null);
+  const [failedArticle, setFailedArticle] = useState<string | null>(null);
+  const article = loadedArticle?.id === tab ? loadedArticle : null;
+  useEffect(() => {
+    if (tab === 'roles') return;
+    let active = true;
+    setFailedArticle(null);
+    void readFull(KNOWLEDGE_VERSION, tab, 'article').then(result => {
+      if (active && result?.article) setLoadedArticle(result.article);
+      else if (active) setFailedArticle(tab);
+    }, () => { if (active) setFailedArticle(tab); });
+    return () => { active = false; };
+  }, [tab]);
   const clearFilters = () => { setQuery(''); setCategory('all'); };
 
   useEffect(() => {
@@ -93,7 +105,7 @@ export function WikiPage({ onHome }: { onHome(): void }) {
       </button>
     </MotionTabs>
     <div id="wiki-panel" role="tabpanel" aria-labelledby={`wiki-tab-${tab}`}>
-      {article ? <RuleWikiArticle article={article} /> : <>
+      {article ? <RuleWikiArticle article={article} /> : tab !== 'roles' ? <p className="muted" role="status">{failedArticle === tab ? '本地文章暂时无法读取。' : '正在读取本地文章…'}</p> : <>
         <div className="wiki-toolbar">
           <label className="wiki-search-label field__label" htmlFor={searchId}>搜索角色</label>
           <input id={searchId} className="wiki-search" type="search" aria-describedby={searchHintId} value={query} placeholder="例如：占卜师、Washerwoman、中毒" onChange={event => setQuery(event.target.value)} />

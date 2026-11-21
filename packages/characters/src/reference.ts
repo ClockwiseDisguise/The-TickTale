@@ -1,3 +1,4 @@
+export { editionRoles } from './edition-roles.js';
 import type { GameInformation } from '@ticktale/core';
 import { publicRoleDescription } from './public-role-descriptions.js';
 

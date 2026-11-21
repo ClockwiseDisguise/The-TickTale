@@ -34,9 +34,6 @@ importers:
       '@ticktale/room':
         specifier: workspace:*
         version: link:../../packages/room
-      parse5:
-        specifier: 8.0.1
-        version: 8.0.1
     devDependencies:
       '@types/node':
         specifier: ^24.7.2
@@ -128,6 +125,9 @@ importers:
       '@types/node':
         specifier: ^24.7.2
         version: 24.19.2
+      parse5:
+        specifier: 8.0.1
+        version: 8.0.1
       tsx:
         specifier: ^4.23.15
         version: 4.23.15

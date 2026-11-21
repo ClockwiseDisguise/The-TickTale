@@ -1,0 +1,665 @@
+{
+  "version": "wiki-2026-11-21.1",
+  "origin": "https://clocktower-wiki.gstonegames.com",
+  "edition": "repository-text-and-source-references",
+  "roles": {
+    "Washerwoman": {
+      "revisionId": 2953,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成洗衣妇"
+      }
+    },
+    "Librarian": {
+      "revisionId": 6235,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成图书管理员"
+      }
+    },
+    "Investigator": {
+      "revisionId": 6197,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成调查员"
+      }
+    },
+    "Chef": {
+      "revisionId": 2956,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成厨师"
+      }
+    },
+    "Empath": {
+      "revisionId": 2957,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成共情者"
+      }
+    },
+    "Fortuneteller": {
+      "revisionId": 4355,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成占卜师"
+      }
+    },
+    "Undertaker": {
+      "revisionId": 6236,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成送葬者"
+      }
+    },
+    "Monk": {
+      "revisionId": 6470,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成僧侣"
+      }
+    },
+    "Ravenkeeper": {
+      "revisionId": 4870,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成守鸦人"
+      }
+    },
+    "Virgin": {
+      "revisionId": 4018,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成贞洁者"
+      }
+    },
+    "Slayer": {
+      "revisionId": 6237,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成猎手"
+      }
+    },
+    "Soldier": {
+      "revisionId": 6469,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成士兵"
+      }
+    },
+    "Mayor": {
+      "revisionId": 6239,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成镇长"
+      }
+    },
+    "Butler": {
+      "revisionId": 6063,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成管家"
+      }
+    },
+    "Drunk": {
+      "revisionId": 6550,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成酒鬼"
+      }
+    },
+    "Recluse": {
+      "revisionId": 6246,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成陌客"
+      }
+    },
+    "Saint": {
+      "revisionId": 4886,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成圣徒"
+      }
+    },
+    "Poisoner": {
+      "revisionId": 5857,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗投毒者"
+      }
+    },
+    "Spy": {
+      "revisionId": 6248,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗间谍"
+      }
+    },
+    "Scarletwoman": {
+      "revisionId": 6413,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗红唇女郎"
+      }
+    },
+    "Baron": {
+      "revisionId": 6143,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗男爵"
+      }
+    },
+    "Imp": {
+      "revisionId": 6230,
+      "sections": {
+        "play": "提示与技巧",
+        "counter": "对抗小恶魔"
+      }
+    },
+    "Grandmother": {
+      "revisionId": 6162,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成祖母"
+      }
+    },
+    "Sailor": {
+      "revisionId": 6479,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成水手"
+      }
+    },
+    "Chambermaid": {
+      "revisionId": 4776,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成侍女"
+      }
+    },
+    "Exorcist": {
+      "revisionId": 6223,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成驱魔人"
+      }
+    },
+    "Innkeeper": {
+      "revisionId": 6163,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成旅店老板"
+      }
+    },
+    "Gambler": {
+      "revisionId": 6359,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成赌徒"
+      }
+    },
+    "Gossip": {
+      "revisionId": 3537,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成造谣者"
+      }
+    },
+    "Courtier": {
+      "revisionId": 6195,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成侍臣"
+      }
+    },
+    "Professor": {
+      "revisionId": 5030,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成教授"
+      }
+    },
+    "Minstrel": {
+      "revisionId": 5429,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成吟游诗人"
+      }
+    },
+    "Tealady": {
+      "revisionId": 2997,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成茶艺师"
+      }
+    },
+    "Pacifist": {
+      "revisionId": 4893,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成和平主义者"
+      }
+    },
+    "Fool": {
+      "revisionId": 5306,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成弄臣"
+      }
+    },
+    "Tinker": {
+      "revisionId": 3000,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成修补匠"
+      }
+    },
+    "Moonchild": {
+      "revisionId": 6560,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成月之子"
+      }
+    },
+    "Goon": {
+      "revisionId": 6559,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成莽夫"
+      }
+    },
+    "Lunatic": {
+      "revisionId": 6548,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成疯子"
+      }
+    },
+    "Godfather": {
+      "revisionId": 6176,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗教父"
+      }
+    },
+    "Devilsadvocate": {
+      "revisionId": 4894,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗魔鬼代言人"
+      }
+    },
+    "Assassin": {
+      "revisionId": 3006,
+      "sections": {
+        "play": "提示与技巧",
+        "counter": "对抗刺客"
+      }
+    },
+    "Mastermind": {
+      "revisionId": 6133,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗主谋"
+      }
+    },
+    "Zombuul": {
+      "revisionId": 5599,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗僵怖"
+      }
+    },
+    "Pukka": {
+      "revisionId": 6450,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗普卡"
+      }
+    },
+    "Shabaloth": {
+      "revisionId": 5027,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗沙巴洛斯"
+      }
+    },
+    "Po": {
+      "revisionId": 5414,
+      "sections": {
+        "play": "提示与技巧",
+        "counter": "对抗珀"
+      }
+    },
+    "Clockmaker": {
+      "revisionId": 6181,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成钟表匠"
+      }
+    },
+    "Dreamer": {
+      "revisionId": 3046,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成筑梦师"
+      }
+    },
+    "SnakeCharmer": {
+      "revisionId": 6410,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成舞蛇人"
+      }
+    },
+    "Philosopher": {
+      "revisionId": 5125,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成哲学家"
+      }
+    },
+    "Savant": {
+      "revisionId": 5128,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成博学者"
+      }
+    },
+    "Artist": {
+      "revisionId": 5126,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成艺术家"
+      }
+    },
+    "Juggler": {
+      "revisionId": 5407,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成杂耍艺人"
+      }
+    },
+    "Flowergirl": {
+      "revisionId": 4890,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成卖花女孩"
+      }
+    },
+    "Sage": {
+      "revisionId": 6157,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成贤者"
+      }
+    },
+    "Mathematician": {
+      "revisionId": 6442,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成数学家"
+      }
+    },
+    "Towncrier": {
+      "revisionId": 4969,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成城镇公告员"
+      }
+    },
+    "Oracle": {
+      "revisionId": 3768,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成神谕者"
+      }
+    },
+    "Seamstress": {
+      "revisionId": 5160,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成女裁缝"
+      }
+    },
+    "Sweetheart": {
+      "revisionId": 3059,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成心上人"
+      }
+    },
+    "Barber": {
+      "revisionId": 5874,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "bluff": "伪装成理发师"
+      }
+    },
+    "Klutz": {
+      "revisionId": 5106,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成呆瓜"
+      }
+    },
+    "Mutant": {
+      "revisionId": 4970,
+      "sections": {
+        "play": "提示与技巧",
+        "bluff": "伪装成畸形秀演员"
+      }
+    },
+    "Witch": {
+      "revisionId": 4971,
+      "sections": {
+        "play": "提示与技巧",
+        "counter": "对抗女巫"
+      }
+    },
+    "Cerenovus": {
+      "revisionId": 4198,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗洗脑师"
+      }
+    },
+    "Pithag": {
+      "revisionId": 6212,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗麻脸巫婆"
+      }
+    },
+    "Eviltwin": {
+      "revisionId": 6145,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗镜像双子"
+      }
+    },
+    "Fanggu": {
+      "revisionId": 6554,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗方古"
+      }
+    },
+    "Vigormortis": {
+      "revisionId": 6134,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗亡骨魔"
+      }
+    },
+    "Nodashii": {
+      "revisionId": 5652,
+      "sections": {
+        "play": "提示与技巧",
+        "counter": "对抗诺-达鲺"
+      }
+    },
+    "Vortox": {
+      "revisionId": 6198,
+      "sections": {
+        "rules": "规则细节",
+        "play": "提示与技巧",
+        "counter": "对抗涡流"
+      }
+    }
+  },
+  "coverage": {
+    "roles": 72,
+    "articles": 2,
+    "localPlay": 72,
+    "sourceBluff": 51,
+    "sourceCounter": 21,
+    "localOriginalSections": 0,
+    "playablePlugins": 28,
+    "mechanicMappings": 11,
+    "packets": {
+      "rules": 72,
+      "play": 72,
+      "bluff": 51,
+      "counter": 21
+    }
+  },
+  "review": {
+    "sourceComparison": "Codex, 2026-11-21",
+    "independentHumanReview": "pending"
+  },
+  "files": {
+    "full/roles/Washerwoman.json": "08b87925bd408dcc94d1e80094d6cbd785135366a9a38544ab61041dcbcc1fef",
+    "full/roles/Librarian.json": "ab30271166465db5ac08446f153c862518750cd496d38340654db6f5dd3eb654",
+    "full/roles/Investigator.json": "bcd0c9fd8e119664fc27dc0dbac3859e3271f306d5d8f8461b921bdde7baee94",
+    "full/roles/Chef.json": "04413992cb77a8d4f78f226dc3bb63227ffd650bebc094027940acb684bf0e54",
+    "full/roles/Empath.json": "2870dfaeb99eda4c4df3e267befe0be66b83949c6211ce53a6ee63682361a5c3",
+    "full/roles/Fortuneteller.json": "375add90ad827727794cf1ae88fcd8a8cb4d46b488010f1190f945f00a05b1d2",
+    "full/roles/Undertaker.json": "bffa1813961210060b923fff8b7a445c35c359f65bb8d54eacd2935ff100e444",
+    "full/roles/Monk.json": "012544ecf21fd97f0d68ab441f7828b666795f4b9e76ecc9aca44a5c5f68008c",
+    "full/roles/Ravenkeeper.json": "4182e2fd103b9db9ffbe2a8664822902e5387e118a68dbdd100cf3d8c553f05a",
+    "full/roles/Virgin.json": "47dc2cc5a5671604c485f0df908328f84fc7570491a468ffcea8a663a4b708cb",
+    "full/roles/Slayer.json": "4acbcf1b2e2a5ae35b502fc14b8b2be6ef6c947c5c7b8a9ed1c95fe619feff23",
+    "full/roles/Soldier.json": "beeb1bd46fed47c05286684882244f7f2f068659df1b4b0992f57495e8c6abda",
+    "full/roles/Mayor.json": "9ab173ee66912ac5271d547a2da5eda7bb85eb2d453f0fea6ed77a806a1449ff",
+    "full/roles/Butler.json": "8120ab65017d6164381e2377c9cb94d8605c194725fb820100dacd3c4856b5ad",
+    "full/roles/Drunk.json": "25ebafb2525eadf41ec9ce7de7422a9b58db6759e3733763c08b8e2f7fea70f5",
+    "full/roles/Recluse.json": "e30fdfce7cc72c00ddebc7d66b53eefaf334c21083ed768b14af5ee631d4d3a0",
+    "full/roles/Saint.json": "ac7c001fc1e69eb597aa6bc413d55f83fbdaea12400f12b7be49fd6774c95e5f",
+    "full/roles/Poisoner.json": "43a483767c6ac11f241ba85315efe717507324c74026129c226cb834a1eef0b7",
+    "full/roles/Spy.json": "ad1f9de280d0bb149c0534e3bb58240f17bf6faee3e230be15849650bde8dee9",
+    "full/roles/Scarletwoman.json": "e473d05508760b7e746284f84946ac10e95c6524e697847cfaddc62658fb373d",
+    "full/roles/Baron.json": "535ff2e832aac18b258685114927a42ce11303ee97cb419a7ddb2302ef7ff2b9",
+    "full/roles/Imp.json": "785c5cc70d24598bb81044ab4acb0084e110e437d656aaeb5ffd1e4ef35a0901",
+    "full/roles/Grandmother.json": "a181bb16f6702e29c63d7803bf7fd41c038be4c4151eb0137ecfd136d80abfa4",
+    "full/roles/Sailor.json": "99db599d959212450e0b500133e5d861d3b0b16d0effc5cd1b96cbc8ff488b9b",
+    "full/roles/Chambermaid.json": "f99ff0e4d79096c8ad3670103e67132df4579fac747ca4d6f729d7653b15ab09",
+    "full/roles/Exorcist.json": "c0eb99f3faf64349c4c3fcca28a54bd72181e56ffaaae7945a6d64fb449d458f",
+    "full/roles/Innkeeper.json": "986391a454912e0fc19f62c4ad5290c0c3920f9ae71d9b011de4c5480594d2a6",
+    "full/roles/Gambler.json": "0a4e0a6fb0e75fedd1194d910afaa35988b8d9b3f0be8ff640bfcd0d97a67657",
+    "full/roles/Gossip.json": "dd65ef274ca1112a69e0084dd5f4cb82a4c9a18d648e57b51238f9e5386fae61",
+    "full/roles/Courtier.json": "b5efc86f2649a2bae8532c958e3111b23f966d97244dbc4262c894f68bc475a9",
+    "full/roles/Professor.json": "79e0de6619095ae824d7a6b47b080fce0c167d6b920b62a7b3fe59e51c34a008",
+    "full/roles/Minstrel.json": "e9ed3a4dfe7ddcba3ba72c6ecd91189955956ab55f249c374339471ba52ad876",
+    "full/roles/Tealady.json": "a0b908794b479c379aad15f3b3817a30cece4ad69fffa8d26d73d613cae2ee75",
+    "full/roles/Pacifist.json": "6f873a122d6d8ec6a03ae43927d00e70079b87eddafc87dc3efe729202dc987d",
+    "full/roles/Fool.json": "998051225538d0699ab698186951bf4af743388514d8afff04db677f2d252efb",
+    "full/roles/Tinker.json": "3c6d6a995082b38beceedd8d83d61c3a7e8b78be06fbc90f8bdeca11cd1f1016",
+    "full/roles/Moonchild.json": "3311233b642fed67b6fd4ed91771b9d7fc06d2a9aa1fe6b0fd64cfae958308b5",
+    "full/roles/Goon.json": "0ec0032db0b1b5b1ce208f925b7a13a556d8b9e8e705b10c21d08d89d3db12a7",
+    "full/roles/Lunatic.json": "b0e4dacd3aa619f1022ad24807c8212819f04ce74384865749e5f6f9109c508e",
+    "full/roles/Godfather.json": "c05c27d26c53686e34fb1e9d3688ec3a2eab7ce92bf4bb66db4110e5d5af0c68",
+    "full/roles/Devilsadvocate.json": "36abae33040d475818b08cd45d253a495dceaf206f6b45ca24a2ce955bbe7081",
+    "full/roles/Assassin.json": "f62cda0655407d1aba7d94b957efb5b20e711f912de570715918f17a8acf67e2",
+    "full/roles/Mastermind.json": "e94be46ca4b4765255657a7f0f9bfd80890053303b795365c2e1e176e6043c0a",
+    "full/roles/Zombuul.json": "269e7d1c35e9b17fa6f2112ea1a1c880ca5befdb59171f93bc6378d46496f5f1",
+    "full/roles/Pukka.json": "b31df202a209ddb7eb5a76a3be638423c5740a8f7ecd02bc59daebc89e4f64c5",
+    "full/roles/Shabaloth.json": "0d1defa9cee8463e2259306872edcd416408b95e324f467c7058294ff655633f",
+    "full/roles/Po.json": "a4ed69ba4963c3ea5f3c141cb3dfe552d53938ded0baef69b3df6ef2d782e407",
+    "full/roles/Clockmaker.json": "1e1fa8b896ca0648bb50f1b2fc499c0ddf86434545d2de6fc50644d1687e5fd4",
+    "full/roles/Dreamer.json": "359752678bd4d3eeb3331b00a6ad8c0c10dd90c990f8120bc8d52ad3000e75f7",
+    "full/roles/SnakeCharmer.json": "2b1a6188e58fef78fba99418d84595d32643ab92d90cb23aad3cc8618039554b",
+    "full/roles/Philosopher.json": "4562d49e28394ec05ed0a536236d6e40067b0a2878ea31cd1fc014d49972b48d",
+    "full/roles/Savant.json": "de54955ca5cbd70c7ec83b61a28799aed80889d51b784c9463f977c50a27586d",
+    "full/roles/Artist.json": "e2a9cbf1fad48b213654abf9d9a0ea1ce6cdf2624f8d635700d12b713885e4e3",
+    "full/roles/Juggler.json": "bac29ecff8b953aae9171a3629e9692715448231034b608e2458aed6ac68eeed",
+    "full/roles/Flowergirl.json": "57da13db700a2a4b6f8ac4ec855e07ff98525a6de5ec022a76e1f00796b8d1df",
+    "full/roles/Sage.json": "9f0c8cec276b0fbd92263476e893070d12b087dae4a34b3d3e19513dcb51a5f7",
+    "full/roles/Mathematician.json": "7ced44b055f832709e32ae27ce6bbdec11efe8cca8bcb815fe38644749e19878",
+    "full/roles/Towncrier.json": "8661eddd8a72af7c73ba20a7d5fc14a83e44fcd93fc7d55e3c316b48774c05ed",
+    "full/roles/Oracle.json": "ab996ad673382a88532240fa3d492b5ca45aea9aca6d6f388229e97663a03c35",
+    "full/roles/Seamstress.json": "a5959f460b625f24403744ed4723a2990faa5f1c489551596454873dd27c626a",
+    "full/roles/Sweetheart.json": "ab5553bd2efb11357d7e0238f1e39c819352c92678d298301149e9f34799f0d8",
+    "full/roles/Barber.json": "6e199bb2fc0a713c9b134d1fe7a29d4cdfe2b48760c657297f8b06448c931124",
+    "full/roles/Klutz.json": "06e9c0129eb8a6e44f6ded1512c416b7d50fca0bda271ac81623234fca93cb47",
+    "full/roles/Mutant.json": "e07cdaacd8602cbc0b797fabc339fb23680468d7599cb4ede983044aaf5d24a6",
+    "full/roles/Witch.json": "2880940c44bd60a4533edd7838afde10b57f58aed956ee1269c319e8f6c0cb8d",
+    "full/roles/Cerenovus.json": "42c256e723d412bb3893bf0e4a1ccb72dd7d175cf51838f6efc938505c100d1d",
+    "full/roles/Pithag.json": "8b3466c51dd8159ebd84aa882fc4c1c845aa27a5ac279413c27dad25a24f09ba",
+    "full/roles/Eviltwin.json": "2f56c4dfc0d6a260d9ee8cb587799cfb538a80392d5660b440060b7ff861862c",
+    "full/roles/Fanggu.json": "ae306d766eb856a9f38cb972887dd54477ed411dba820962ae2597cddd64a037",
+    "full/roles/Vigormortis.json": "716b9421551f1c0388f15195bcd171fa94ddf21c4796a4fbbfd0190ab25d1240",
+    "full/roles/Nodashii.json": "7fb10cfc30beec20d6a4c56874a2a99035edefe605f23e1877ddb27aa3b7092e",
+    "full/roles/Vortox.json": "bbcb0d98f176fae7a77fe9e98aaebc47bd88618a7d399961cccfb4864213ef39",
+    "full/articles/rules.json": "bf6c6a82be7c142a408d78d1f4ca5d814716f72f13f865877ba1f70366ca9620",
+    "full/articles/details.json": "463cac3fe46f234f030b951464fb4a969181a892c6969be4f1974694b304f4be",
+    "brief/packets.json": "51fd948cf7938a55ce8ef92b19d474a83e80f057910f29ae4da0eca22cd213d2",
+    "brief/reviewed-hashes.json": "24943830d1abfd8a5f02374f8ad70278a35eef551a74e89dde4adf94afbf85a6",
+    "public-role-descriptions": "f801053be014619e782b9ae9cc437946090e4d08d0e4fa3afac42a6e715962ea"
+  },
+  "sha256": "8bc1b7a0acfb48b1f6c06d6d7152cc14804abd1611329084b3cc9789e3f6571d"
+}

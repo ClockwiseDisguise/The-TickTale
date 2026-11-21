@@ -1,1 +1,1 @@
-export { ROLE_WIKI_DETAILS, type RoleWikiBlock, type RoleWikiDetail } from '@ticktale/characters/wiki-reference';
+export { sourceMetadata as ROLE_WIKI_SOURCES } from '@ticktale/characters/knowledge/full';

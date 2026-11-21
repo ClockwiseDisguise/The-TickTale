@@ -1,0 +1,2860 @@
+[
+  {
+    "id": "Washerwoman.play",
+    "roleId": "Washerwoman",
+    "purpose": "play",
+    "text": "可以在两位候选中寻找能进一步提供线索的镇民。",
+    "paragraphRefs": [
+      "Washerwoman.play.bc53cf15"
+    ],
+    "sourceRevision": 2953,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Washerwoman.bluff",
+    "roleId": "Washerwoman",
+    "purpose": "bluff",
+    "text": "可以把同伴列入两名候选，准备一个可信的镇民角色。",
+    "paragraphRefs": [
+      "Washerwoman.bluff.772b4f03"
+    ],
+    "sourceRevision": 2953,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Librarian.play",
+    "roleId": "Librarian",
+    "purpose": "play",
+    "text": "可以比较两位候选的自述，寻找值得继续合作的外来者。",
+    "paragraphRefs": [
+      "Librarian.play.443fa90d"
+    ],
+    "sourceRevision": 6235,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Librarian.bluff",
+    "roleId": "Librarian",
+    "purpose": "bluff",
+    "text": "可以用外来者读数支持同伴此前的自述。",
+    "paragraphRefs": [
+      "Librarian.bluff.5f69d3f5"
+    ],
+    "sourceRevision": 6235,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Investigator.play",
+    "roleId": "Investigator",
+    "purpose": "play",
+    "text": "可以首日公开两名候选，说明自己尚未分辨哪位对应爪牙。",
+    "paragraphRefs": [
+      "Investigator.play.5d055cba"
+    ],
+    "sourceRevision": 6197,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Investigator.bluff",
+    "roleId": "Investigator",
+    "purpose": "bluff",
+    "text": "可以指向两位善良玩家，并给出一个具体爪牙角色。",
+    "paragraphRefs": [
+      "Investigator.bluff.f8bc8997"
+    ],
+    "sourceRevision": 6197,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Investigator.rules",
+    "roleId": "Investigator",
+    "purpose": "rules",
+    "text": "在调查员的首个夜晚，通常得知两名玩家和一个特定爪牙角色，其中一人登记为该角色；不能从中确定是哪一人。醉酒或中毒时人选或角色可能失实。陌客可能登记为爪牙；唯一爪牙间谍可能登记为非爪牙，此时可能得知没有爪牙。中途成为调查员且已无爪牙时也可能得知没有爪牙。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Investigator.ability.9b0a86ac",
+      "Investigator.ability.adcd413f",
+      "Investigator.rules.38727327",
+      "Investigator.rules.ef9e2f8b",
+      "Investigator.rules.342ec4d9",
+      "Investigator.rules.2a0bb59f",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 6197,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Chef.play",
+    "roleId": "Chef",
+    "purpose": "play",
+    "text": "可以请共情者或占卜师提供独立线索，再解释邪恶相邻对数。",
+    "paragraphRefs": [
+      "Chef.play.62190658"
+    ],
+    "sourceRevision": 2956,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Chef.bluff",
+    "roleId": "Chef",
+    "purpose": "bluff",
+    "text": "可以根据人数考虑报零对或一对，较大的数字容易遭到质疑。",
+    "paragraphRefs": [
+      "Chef.bluff.495a8c75"
+    ],
+    "sourceRevision": 2956,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Empath.play",
+    "roleId": "Empath",
+    "purpose": "play",
+    "text": "如果读数为零，可以先与两位存活邻座交流。",
+    "paragraphRefs": [
+      "Empath.play.f6ea682c"
+    ],
+    "sourceRevision": 2957,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Empath.bluff",
+    "roleId": "Empath",
+    "purpose": "bluff",
+    "text": "可以用零读数争取两位邻座的信任。",
+    "paragraphRefs": [
+      "Empath.bluff.49e064c2"
+    ],
+    "sourceRevision": 2957,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Fortuneteller.play",
+    "roleId": "Fortuneteller",
+    "purpose": "play",
+    "text": "可以优先用否定读数缩小恶魔嫌疑范围，同时考虑信息失真的可能。",
+    "paragraphRefs": [
+      "Fortuneteller.play.2f5f19fa"
+    ],
+    "sourceRevision": 4355,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Fortuneteller.bluff",
+    "roleId": "Fortuneteller",
+    "purpose": "bluff",
+    "text": "可以逐夜准备选择过的两人及理由，便于回答追问。",
+    "paragraphRefs": [
+      "Fortuneteller.bluff.f08c97d3"
+    ],
+    "sourceRevision": 4355,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Undertaker.play",
+    "roleId": "Undertaker",
+    "purpose": "play",
+    "text": "可以对照前一天的处决结果积累信息，争取活过更多个夜晚。",
+    "paragraphRefs": [
+      "Undertaker.play.a39c2e5f"
+    ],
+    "sourceRevision": 6236,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Undertaker.bluff",
+    "roleId": "Undertaker",
+    "purpose": "bluff",
+    "text": "可以延后亮明身份，为先前的沉默保留解释。",
+    "paragraphRefs": [
+      "Undertaker.bluff.0384125c"
+    ],
+    "sourceRevision": 6236,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Monk.play",
+    "roleId": "Monk",
+    "purpose": "play",
+    "text": "可以按谁最需要在接下来一夜存活来安排保护。",
+    "paragraphRefs": [
+      "Monk.play.f0a76363"
+    ],
+    "sourceRevision": 6470,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Monk.bluff",
+    "roleId": "Monk",
+    "purpose": "bluff",
+    "text": "可以按首夜没有行动来核对自己讲述的保护记录。",
+    "paragraphRefs": [
+      "Monk.bluff.4beab432"
+    ],
+    "sourceRevision": 6470,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Ravenkeeper.play",
+    "roleId": "Ravenkeeper",
+    "purpose": "play",
+    "text": "可以伪装成持续获取信息的镇民，吸引恶魔在夜里攻击你。",
+    "paragraphRefs": [
+      "Ravenkeeper.play.c2878835"
+    ],
+    "sourceRevision": 4870,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Ravenkeeper.bluff",
+    "roleId": "Ravenkeeper",
+    "purpose": "bluff",
+    "text": "可以在准备夜死时使用这项伪装，为死亡后给出信息做铺垫。",
+    "paragraphRefs": [
+      "Ravenkeeper.bluff.89594d1c"
+    ],
+    "sourceRevision": 4870,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Virgin.play",
+    "roleId": "Virgin",
+    "purpose": "play",
+    "text": "可以用首次提名触发的公开处决为身份提供佐证。",
+    "paragraphRefs": [
+      "Virgin.play.7e5bdbab"
+    ],
+    "sourceRevision": 4018,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Virgin.bluff",
+    "roleId": "Virgin",
+    "purpose": "bluff",
+    "text": "可以让已受怀疑的玩家先提名自己，再观察大家如何解读未触发的处决。",
+    "paragraphRefs": [
+      "Virgin.bluff.a4e69ca3"
+    ],
+    "sourceRevision": 4018,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Slayer.play",
+    "roleId": "Slayer",
+    "purpose": "play",
+    "text": "可以留到存活人数较少时再尝试指认恶魔，但需承担提前死亡的风险。",
+    "paragraphRefs": [
+      "Slayer.play.5342a15e"
+    ],
+    "sourceRevision": 6237,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Slayer.bluff",
+    "roleId": "Slayer",
+    "purpose": "bluff",
+    "text": "可以让一次没有造成死亡的公开尝试为同伴作掩护。",
+    "paragraphRefs": [
+      "Slayer.bluff.d47e00f5"
+    ],
+    "sourceRevision": 6237,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Soldier.play",
+    "roleId": "Soldier",
+    "purpose": "play",
+    "text": "可以假称自己是持续产出信息的镇民，引诱恶魔尝试袭击。",
+    "paragraphRefs": [
+      "Soldier.play.a710522f"
+    ],
+    "sourceRevision": 6469,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Soldier.bluff",
+    "roleId": "Soldier",
+    "purpose": "bluff",
+    "text": "可以用被动防护解释自己存活，提前考虑没有读数时如何赢得信任。",
+    "paragraphRefs": [
+      "Soldier.bluff.150a0acd"
+    ],
+    "sourceRevision": 6469,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Mayor.play",
+    "roleId": "Mayor",
+    "purpose": "play",
+    "text": "剩三人时，可以解释放弃处决的胜利条件并争取信任。",
+    "paragraphRefs": [
+      "Mayor.play.dccbd018"
+    ],
+    "sourceRevision": 6239,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Mayor.bluff",
+    "roleId": "Mayor",
+    "purpose": "bluff",
+    "text": "可以用镇长替死的可能性回应自己为何一直活着。",
+    "paragraphRefs": [
+      "Mayor.bluff.a1f5134a"
+    ],
+    "sourceRevision": 6239,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Butler.play",
+    "roleId": "Butler",
+    "purpose": "play",
+    "text": "可以选择自己信任的善良玩家为主人，以争取有意义的投票机会。",
+    "paragraphRefs": [
+      "Butler.play.64e69535"
+    ],
+    "sourceRevision": 6063,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Butler.bluff",
+    "roleId": "Butler",
+    "purpose": "bluff",
+    "text": "可以借与一位受信任玩家保持一致的投票建立联系。",
+    "paragraphRefs": [
+      "Butler.bluff.7e53d477"
+    ],
+    "sourceRevision": 6063,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Drunk.play",
+    "roleId": "Drunk",
+    "purpose": "play",
+    "text": "能力与事实明显冲突时，可以把自己可能是酒鬼列为解释。",
+    "paragraphRefs": [
+      "Drunk.play.737b9402"
+    ],
+    "sourceRevision": 6550,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Drunk.bluff",
+    "roleId": "Drunk",
+    "purpose": "bluff",
+    "text": "可以先扮演一个具体镇民，再说明自己何时开始怀疑真实身份。",
+    "paragraphRefs": [
+      "Drunk.bluff.ab2bf308"
+    ],
+    "sourceRevision": 6550,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Recluse.play",
+    "roleId": "Recluse",
+    "purpose": "play",
+    "text": "可以及早告知陌客身份，帮助别人重新解释可能受登记影响的结果。",
+    "paragraphRefs": [
+      "Recluse.play.6877bc48"
+    ],
+    "sourceRevision": 6246,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Recluse.bluff",
+    "roleId": "Recluse",
+    "purpose": "bluff",
+    "text": "可以用陌客的登记解释为何在某次查验中被认作邪恶角色。",
+    "paragraphRefs": [
+      "Recluse.bluff.3f7463e2"
+    ],
+    "sourceRevision": 6246,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Saint.play",
+    "roleId": "Saint",
+    "purpose": "play",
+    "text": "面临提名时可以解释处决风险，让同桌有机会考虑其他目标。",
+    "paragraphRefs": [
+      "Saint.play.126aa1c2"
+    ],
+    "sourceRevision": 4886,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Saint.bluff",
+    "roleId": "Saint",
+    "purpose": "bluff",
+    "text": "可以提醒众人处决圣徒的风险，但应预期最后一天仍可能被处决。",
+    "paragraphRefs": [
+      "Saint.bluff.5240d1d1"
+    ],
+    "sourceRevision": 4886,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Saint.rules",
+    "roleId": "Saint",
+    "purpose": "rules",
+    "text": "能力有效时，圣徒死于处决才会使其阵营落败。仅被提名、处决而未死或死于其他原因都不触发。醉酒或中毒会使该能力失效；若照看小怪宝而作为最后一名存活恶魔被处决，善良获胜。",
+    "paragraphRefs": [
+      "Saint.ability.ad59acab",
+      "details.article.0d8f43b4",
+      "Saint.rules.c3d835bc"
+    ],
+    "sourceRevision": 4886,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Poisoner.play",
+    "roleId": "Poisoner",
+    "purpose": "play",
+    "text": "可以优先考虑仍会持续获取信息的角色。",
+    "paragraphRefs": [
+      "Poisoner.play.0bb42c45"
+    ],
+    "sourceRevision": 5857,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Poisoner.counter",
+    "roleId": "Poisoner",
+    "purpose": "counter",
+    "text": "可以把首夜投毒者对角色掌握有限纳入考虑，同时保留首夜中毒的可能。",
+    "paragraphRefs": [
+      "Poisoner.counter.ff753379"
+    ],
+    "sourceRevision": 5857,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Spy.play",
+    "roleId": "Spy",
+    "purpose": "play",
+    "text": "可以利用实际获准看到的魔典，帮同伴选择伪装。",
+    "paragraphRefs": [
+      "Spy.play.f42ca611"
+    ],
+    "sourceRevision": 6248,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Spy.counter",
+    "roleId": "Spy",
+    "purpose": "counter",
+    "text": "如果重要镇民很快在夜里死亡，可以把泄露角色信息列为一种解释。",
+    "paragraphRefs": [
+      "Spy.counter.253c6359"
+    ],
+    "sourceRevision": 6248,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Scarletwoman.play",
+    "roleId": "Scarletwoman",
+    "purpose": "play",
+    "text": "可以与恶魔事先讨论公开对立的策略，留意继任的人数条件。",
+    "paragraphRefs": [
+      "Scarletwoman.play.544ecf42"
+    ],
+    "sourceRevision": 6413,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Scarletwoman.counter",
+    "roleId": "Scarletwoman",
+    "purpose": "counter",
+    "text": "击杀疑似恶魔后仍未结束时，可以考虑红唇女郎继任的可能。",
+    "paragraphRefs": [
+      "Scarletwoman.counter.3e39cd9e"
+    ],
+    "sourceRevision": 6413,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Baron.play",
+    "roleId": "Baron",
+    "purpose": "play",
+    "text": "可以主动对跳或扰乱讨论，男爵的设置效果已在开局发生。",
+    "paragraphRefs": [
+      "Baron.play.78288411"
+    ],
+    "sourceRevision": 6143,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Baron.counter",
+    "roleId": "Baron",
+    "purpose": "counter",
+    "text": "外来者自称数量偏多时，可以核对剧本配比和男爵带来的变化。",
+    "paragraphRefs": [
+      "Baron.counter.c5ef1c24"
+    ],
+    "sourceRevision": 6143,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Imp.play",
+    "roleId": "Imp",
+    "purpose": "play",
+    "text": "可以与爪牙商量如何相互取信或牺牲同伴，以掩护恶魔身份。",
+    "paragraphRefs": [
+      "Imp.play.6b9339d2"
+    ],
+    "sourceRevision": 6230,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Imp.counter",
+    "roleId": "Imp",
+    "purpose": "counter",
+    "text": "可以在疑似恶魔与疑似爪牙之间优先考虑处决前者。",
+    "paragraphRefs": [
+      "Imp.counter.8a2ce031"
+    ],
+    "sourceRevision": 6230,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Grandmother.play",
+    "roleId": "Grandmother",
+    "purpose": "play",
+    "text": "可以保护自己得知的孙子，同时保留首夜醉毒使你认错人的可能。",
+    "paragraphRefs": [
+      "Grandmother.play.5da3376d"
+    ],
+    "sourceRevision": 6162,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Grandmother.bluff",
+    "roleId": "Grandmother",
+    "purpose": "bluff",
+    "text": "可以将同伴说成自己的孙子，等待合适时机再表明身份。",
+    "paragraphRefs": [
+      "Grandmother.bluff.9cf80ae6"
+    ],
+    "sourceRevision": 6162,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Sailor.play",
+    "roleId": "Sailor",
+    "purpose": "play",
+    "text": "可以考虑同饮对象的角色类型，以及谁更可能因此醉酒。",
+    "paragraphRefs": [
+      "Sailor.play.2c42fc83"
+    ],
+    "sourceRevision": 6479,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Sailor.bluff",
+    "roleId": "Sailor",
+    "purpose": "bluff",
+    "text": "可以避免为了证明水手身份而主动接受处决。",
+    "paragraphRefs": [
+      "Sailor.bluff.72495a56"
+    ],
+    "sourceRevision": 6479,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Chambermaid.play",
+    "roleId": "Chambermaid",
+    "purpose": "play",
+    "text": "可以把夜间唤醒数与两人的说法核对，发现谎言后再询问原因。",
+    "paragraphRefs": [
+      "Chambermaid.play.3de61218"
+    ],
+    "sourceRevision": 4776,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Chambermaid.bluff",
+    "roleId": "Chambermaid",
+    "purpose": "bluff",
+    "text": "可以选择自己已了解能力的玩家，准备与夜间行动相容的读数。",
+    "paragraphRefs": [
+      "Chambermaid.bluff.1119da59"
+    ],
+    "sourceRevision": 4776,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Exorcist.play",
+    "roleId": "Exorcist",
+    "purpose": "play",
+    "text": "选择某人后恰遇平安夜，可以稍后重新验证，并考虑其他不死原因。",
+    "paragraphRefs": [
+      "Exorcist.play.4642d2ac"
+    ],
+    "sourceRevision": 6223,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Exorcist.bluff",
+    "roleId": "Exorcist",
+    "purpose": "bluff",
+    "text": "可以借讨论驱魔目标的机会与善良玩家私下交换线索。",
+    "paragraphRefs": [
+      "Exorcist.bluff.ae349eb1"
+    ],
+    "sourceRevision": 6223,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Innkeeper.play",
+    "roleId": "Innkeeper",
+    "purpose": "play",
+    "text": "可以保护关键镇民，同时提醒对方考虑被保护当晚可能醉酒。",
+    "paragraphRefs": [
+      "Innkeeper.play.08cd997e"
+    ],
+    "sourceRevision": 6163,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Innkeeper.bluff",
+    "roleId": "Innkeeper",
+    "purpose": "bluff",
+    "text": "可以让自己声称保护的玩家与恶魔的袭击目标相互错开。",
+    "paragraphRefs": [
+      "Innkeeper.bluff.f94d4062"
+    ],
+    "sourceRevision": 6163,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Gambler.play",
+    "roleId": "Gambler",
+    "purpose": "play",
+    "text": "可以通过猜测一位可信玩家的具体角色来验证自述。",
+    "paragraphRefs": [
+      "Gambler.play.8c779727"
+    ],
+    "sourceRevision": 6359,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Gambler.bluff",
+    "roleId": "Gambler",
+    "purpose": "bluff",
+    "text": "可以声称猜中了同伴伪装的角色，给对方的自述增加可信度。",
+    "paragraphRefs": [
+      "Gambler.bluff.c0edbf2d"
+    ],
+    "sourceRevision": 6359,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Gossip.play",
+    "roleId": "Gossip",
+    "purpose": "play",
+    "text": "可以权衡额外死亡与检验假设的收益，再决定当天的公开造谣。",
+    "paragraphRefs": [
+      "Gossip.play.38ac48c4"
+    ],
+    "sourceRevision": 3537,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Gossip.bluff",
+    "roleId": "Gossip",
+    "purpose": "bluff",
+    "text": "可以给出较难验证的公开声明，降低被别人用结果反推的机会。",
+    "paragraphRefs": [
+      "Gossip.bluff.975d17f7"
+    ],
+    "sourceRevision": 3537,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Courtier.play",
+    "roleId": "Courtier",
+    "purpose": "play",
+    "text": "可以按希望使哪个角色醉酒来选择，目标是角色名。",
+    "paragraphRefs": [
+      "Courtier.play.f7aa3228"
+    ],
+    "sourceRevision": 6195,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Courtier.bluff",
+    "roleId": "Courtier",
+    "purpose": "bluff",
+    "text": "可以稍后才声称用过能力，同时记清自己选的是角色名。",
+    "paragraphRefs": [
+      "Courtier.bluff.95af979f"
+    ],
+    "sourceRevision": 6195,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Professor.play",
+    "roleId": "Professor",
+    "purpose": "play",
+    "text": "可以在自己仍然存活时较早使用复活机会。",
+    "paragraphRefs": [
+      "Professor.play.568a6eed"
+    ],
+    "sourceRevision": 5030,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Professor.bluff",
+    "roleId": "Professor",
+    "purpose": "bluff",
+    "text": "可以预想复活失败后会被追问什么，再决定是否自称教授。",
+    "paragraphRefs": [
+      "Professor.bluff.c6eadde4"
+    ],
+    "sourceRevision": 5030,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Minstrel.play",
+    "roleId": "Minstrel",
+    "purpose": "play",
+    "text": "可以把平安夜与此前爪牙处决对照，也要考虑其他不死原因。",
+    "paragraphRefs": [
+      "Minstrel.play.52bb3bf2"
+    ],
+    "sourceRevision": 5429,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Minstrel.bluff",
+    "roleId": "Minstrel",
+    "purpose": "bluff",
+    "text": "可以选择吟游诗人作后备身份，减少需要编造的主动行动。",
+    "paragraphRefs": [
+      "Minstrel.bluff.2179c126"
+    ],
+    "sourceRevision": 5429,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Tealady.play",
+    "roleId": "Tealady",
+    "purpose": "play",
+    "text": "可以权衡公开身份能保护两邻座的好处与自己暴露的风险。",
+    "paragraphRefs": [
+      "Tealady.play.ecd921a6"
+    ],
+    "sourceRevision": 2997,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Tealady.bluff",
+    "roleId": "Tealady",
+    "purpose": "bluff",
+    "text": "可以借邻座处决能否存活引导讨论，留意其他防死能力。",
+    "paragraphRefs": [
+      "Tealady.bluff.4186c2c9"
+    ],
+    "sourceRevision": 2997,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Pacifist.play",
+    "roleId": "Pacifist",
+    "purpose": "play",
+    "text": "可以暂时保密身份，减少恶魔因你的保护作用而袭击你的机会。",
+    "paragraphRefs": [
+      "Pacifist.play.3ca96010"
+    ],
+    "sourceRevision": 4893,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Pacifist.bluff",
+    "roleId": "Pacifist",
+    "purpose": "bluff",
+    "text": "可以先观察处决结果，再决定是否改称和平主义者。",
+    "paragraphRefs": [
+      "Pacifist.bluff.a1c36c22"
+    ],
+    "sourceRevision": 4893,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Fool.play",
+    "roleId": "Fool",
+    "purpose": "play",
+    "text": "可以扮演恶魔想杀的角色，用自己的防死机会分担风险。",
+    "paragraphRefs": [
+      "Fool.play.cf1ab285"
+    ],
+    "sourceRevision": 5306,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Fool.bluff",
+    "roleId": "Fool",
+    "purpose": "bluff",
+    "text": "善良角色可以假称弄臣，使恶魔降低袭击自己的意愿。",
+    "paragraphRefs": [
+      "Fool.bluff.d502bf58"
+    ],
+    "sourceRevision": 5306,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Tinker.play",
+    "roleId": "Tinker",
+    "purpose": "play",
+    "text": "可以把自己可能突然死亡计入讨论和行动的安排。",
+    "paragraphRefs": [
+      "Tinker.play.f8b35c49"
+    ],
+    "sourceRevision": 3000,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Tinker.bluff",
+    "roleId": "Tinker",
+    "purpose": "bluff",
+    "text": "可以准备解释自己为何持续存活，或在死亡后再完善说法。",
+    "paragraphRefs": [
+      "Tinker.bluff.8ee1f83f"
+    ],
+    "sourceRevision": 3000,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Moonchild.play",
+    "roleId": "Moonchild",
+    "purpose": "play",
+    "text": "可以争取存活，避免自己的死亡进一步波及善良玩家。",
+    "paragraphRefs": [
+      "Moonchild.play.dace41e6"
+    ],
+    "sourceRevision": 6560,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Moonchild.bluff",
+    "roleId": "Moonchild",
+    "purpose": "bluff",
+    "text": "可以解释处决自己还会令另一名善良玩家面临风险。",
+    "paragraphRefs": [
+      "Moonchild.bluff.4948ad29"
+    ],
+    "sourceRevision": 6560,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Goon.play",
+    "roleId": "Goon",
+    "purpose": "play",
+    "text": "可以先观察局势，避免过早依赖仍可能改变的阵营。",
+    "paragraphRefs": [
+      "Goon.play.c3a2ba37"
+    ],
+    "sourceRevision": 6559,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Goon.bluff",
+    "roleId": "Goon",
+    "purpose": "bluff",
+    "text": "可以先保密或暂称其他角色，减少前期因阵营可能改变而被处决的风险。",
+    "paragraphRefs": [
+      "Goon.bluff.0d66be5a"
+    ],
+    "sourceRevision": 6559,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Lunatic.play",
+    "roleId": "Lunatic",
+    "purpose": "play",
+    "text": "可以对照自己的夜间选择与实际死亡，检查是否真是恶魔。",
+    "paragraphRefs": [
+      "Lunatic.play.38fbe7db"
+    ],
+    "sourceRevision": 6548,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Lunatic.bluff",
+    "roleId": "Lunatic",
+    "purpose": "bluff",
+    "text": "可以先表现得像在扮演一个恶魔，过后说明自己如何产生怀疑。",
+    "paragraphRefs": [
+      "Lunatic.bluff.ff9b34a2"
+    ],
+    "sourceRevision": 6548,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Godfather.play",
+    "roleId": "Godfather",
+    "purpose": "play",
+    "text": "可以谋求让外来者在白天死亡，从而获得额外夜间击杀。",
+    "paragraphRefs": [
+      "Godfather.play.c39d5013"
+    ],
+    "sourceRevision": 6176,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Godfather.counter",
+    "roleId": "Godfather",
+    "purpose": "counter",
+    "text": "可以对照基础配比和外来者自称，给尚未公开身份的玩家留出余地。",
+    "paragraphRefs": [
+      "Godfather.counter.a85f3098"
+    ],
+    "sourceRevision": 6176,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Devilsadvocate.play",
+    "roleId": "Devilsadvocate",
+    "purpose": "play",
+    "text": "可以考虑谁最需要在一次处决后存活，再安排保护。",
+    "paragraphRefs": [
+      "Devilsadvocate.play.9998760d"
+    ],
+    "sourceRevision": 4894,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Devilsadvocate.counter",
+    "roleId": "Devilsadvocate",
+    "purpose": "counter",
+    "text": "处决未死时，可以同时核对玩家自身与其他角色的防死解释。",
+    "paragraphRefs": [
+      "Devilsadvocate.counter.8aedbf84"
+    ],
+    "sourceRevision": 4894,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Assassin.play",
+    "roleId": "Assassin",
+    "purpose": "play",
+    "text": "可以把一次击杀留给恶魔难以消灭的目标。",
+    "paragraphRefs": [
+      "Assassin.play.9ef10004"
+    ],
+    "sourceRevision": 3006,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Assassin.counter",
+    "roleId": "Assassin",
+    "purpose": "counter",
+    "text": "可以把刺客列为受保护者仍在夜里死亡的一种原因。",
+    "paragraphRefs": [
+      "Assassin.counter.ae4a84b6"
+    ],
+    "sourceRevision": 3006,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Mastermind.play",
+    "roleId": "Mastermind",
+    "purpose": "play",
+    "text": "可以在隐藏自己身份的同时争取比恶魔活得更久。",
+    "paragraphRefs": [
+      "Mastermind.play.c7bd7c93"
+    ],
+    "sourceRevision": 6133,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Mastermind.counter",
+    "roleId": "Mastermind",
+    "purpose": "counter",
+    "text": "可以从其他爪牙留下的夜间死亡或处决存活线索，检验主谋在场的可能。",
+    "paragraphRefs": [
+      "Mastermind.counter.3688e11e"
+    ],
+    "sourceRevision": 6133,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Zombuul.play",
+    "roleId": "Zombuul",
+    "purpose": "play",
+    "text": "可以利用自己看似已经死亡的状态继续听取活人的判断。",
+    "paragraphRefs": [
+      "Zombuul.play.492b9eba"
+    ],
+    "sourceRevision": 5599,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Zombuul.counter",
+    "roleId": "Zombuul",
+    "purpose": "counter",
+    "text": "可以整理白天死亡与次夜死亡的对应关系，再考虑僵怖假设。",
+    "paragraphRefs": [
+      "Zombuul.counter.5bedd8ce"
+    ],
+    "sourceRevision": 5599,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Pukka.play",
+    "roleId": "Pukka",
+    "purpose": "play",
+    "text": "可以考虑目标在死前中毒时会给出什么信息。",
+    "paragraphRefs": [
+      "Pukka.play.52d2e00c"
+    ],
+    "sourceRevision": 6450,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Pukka.counter",
+    "roleId": "Pukka",
+    "purpose": "counter",
+    "text": "可以从防死角色异常死亡等线索，检验普卡中毒的解释。",
+    "paragraphRefs": [
+      "Pukka.counter.e81351cc"
+    ],
+    "sourceRevision": 6450,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Shabaloth.play",
+    "roleId": "Shabaloth",
+    "purpose": "play",
+    "text": "可以利用连续的夜间击杀施加压力，并考虑死者复活的可能。",
+    "paragraphRefs": [
+      "Shabaloth.play.675b934b"
+    ],
+    "sourceRevision": 5027,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Shabaloth.counter",
+    "roleId": "Shabaloth",
+    "purpose": "counter",
+    "text": "可以比较每晚死亡人数，留意沙巴洛斯可能造成的双杀。",
+    "paragraphRefs": [
+      "Shabaloth.counter.d63a4b0b"
+    ],
+    "sourceRevision": 5027,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Po.play",
+    "roleId": "Po",
+    "purpose": "play",
+    "text": "可以考虑空过一夜，为后续的多次袭击做准备。",
+    "paragraphRefs": [
+      "Po.play.56380018"
+    ],
+    "sourceRevision": 5414,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Po.counter",
+    "roleId": "Po",
+    "purpose": "counter",
+    "text": "可以比较平安夜与随后一夜多人死亡的先后次序。",
+    "paragraphRefs": [
+      "Po.counter.e65c5759"
+    ],
+    "sourceRevision": 5414,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Clockmaker.play",
+    "roleId": "Clockmaker",
+    "purpose": "play",
+    "text": "可以先观察一两天，再公开距离信息。",
+    "paragraphRefs": [
+      "Clockmaker.play.c133aba9"
+    ],
+    "sourceRevision": 6181,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Clockmaker.bluff",
+    "roleId": "Clockmaker",
+    "purpose": "bluff",
+    "text": "可以给出与实际阵型不同的距离，引导另一套座次推理。",
+    "paragraphRefs": [
+      "Clockmaker.bluff.d927623a"
+    ],
+    "sourceRevision": 6181,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Dreamer.play",
+    "roleId": "Dreamer",
+    "purpose": "play",
+    "text": "可以逐夜比较每位玩家的邪恶候选角色，缩小可能的身份组合。",
+    "paragraphRefs": [
+      "Dreamer.play.0390aa56"
+    ],
+    "sourceRevision": 3046,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Dreamer.bluff",
+    "roleId": "Dreamer",
+    "purpose": "bluff",
+    "text": "可以先考虑伙伴能否配合，再决定首日要提前报谁的双角色信息。",
+    "paragraphRefs": [
+      "Dreamer.bluff.f504e13d"
+    ],
+    "sourceRevision": 3046,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "SnakeCharmer.play",
+    "roleId": "SnakeCharmer",
+    "purpose": "play",
+    "text": "可以保留自己尚未摸到恶魔的选择记录，并考虑未来阵营变化。",
+    "paragraphRefs": [
+      "SnakeCharmer.play.a0ad52a0"
+    ],
+    "sourceRevision": 6410,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "SnakeCharmer.bluff",
+    "roleId": "SnakeCharmer",
+    "purpose": "bluff",
+    "text": "可以先保密几天，推迟对外说明选择记录。",
+    "paragraphRefs": [
+      "SnakeCharmer.bluff.26d56eb5"
+    ],
+    "sourceRevision": 6410,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Philosopher.play",
+    "roleId": "Philosopher",
+    "purpose": "play",
+    "text": "可以考虑在后续夜晚取得一次性首夜信息能力。",
+    "paragraphRefs": [
+      "Philosopher.play.c3c3ed0d"
+    ],
+    "sourceRevision": 5125,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Philosopher.bluff",
+    "roleId": "Philosopher",
+    "purpose": "bluff",
+    "text": "可以声称自己选过某项能力，给另一位玩家的结果提供醉酒解释。",
+    "paragraphRefs": [
+      "Philosopher.bluff.ab02db63"
+    ],
+    "sourceRevision": 5125,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Savant.play",
+    "roleId": "Savant",
+    "purpose": "play",
+    "text": "可以先暂定一条消息为真，再检验这一假设与其他线索是否相容。",
+    "paragraphRefs": [
+      "Savant.play.399c05dc"
+    ],
+    "sourceRevision": 5128,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Savant.bluff",
+    "roleId": "Savant",
+    "purpose": "bluff",
+    "text": "可以把两条信息设计得易于复述和比较。",
+    "paragraphRefs": [
+      "Savant.bluff.d58a2f6f"
+    ],
+    "sourceRevision": 5128,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Artist.play",
+    "roleId": "Artist",
+    "purpose": "play",
+    "text": "可以在尚未被杀或换角前尽早提问。",
+    "paragraphRefs": [
+      "Artist.play.d3d30944"
+    ],
+    "sourceRevision": 5126,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Artist.bluff",
+    "roleId": "Artist",
+    "purpose": "bluff",
+    "text": "可以设计一个有利于同伴获得信任的是非题。",
+    "paragraphRefs": [
+      "Artist.bluff.467f8f70"
+    ],
+    "sourceRevision": 5126,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Juggler.play",
+    "roleId": "Juggler",
+    "purpose": "play",
+    "text": "可以猜测多个善良角色，帮助同桌建立可检验的信任。",
+    "paragraphRefs": [
+      "Juggler.play.5747cb4b"
+    ],
+    "sourceRevision": 5407,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Juggler.bluff",
+    "roleId": "Juggler",
+    "purpose": "bluff",
+    "text": "可以提前准备首日公开说出的猜测，确保大家听到同一份记录。",
+    "paragraphRefs": [
+      "Juggler.bluff.825dea5c"
+    ],
+    "sourceRevision": 5407,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Flowergirl.play",
+    "roleId": "Flowergirl",
+    "purpose": "play",
+    "text": "可以自己记录每天有哪些人投票，再与夜间消息核对。",
+    "paragraphRefs": [
+      "Flowergirl.play.c555af9f"
+    ],
+    "sourceRevision": 4890,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Flowergirl.bluff",
+    "roleId": "Flowergirl",
+    "purpose": "bluff",
+    "text": "可以按实际投票人整理每一晚的说法，避免连续读数无意中锁定同伴。",
+    "paragraphRefs": [
+      "Flowergirl.bluff.237cd274"
+    ],
+    "sourceRevision": 4890,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Sage.play",
+    "roleId": "Sage",
+    "purpose": "play",
+    "text": "可以伪装成恶魔想在夜里清除的目标以争取触发能力。",
+    "paragraphRefs": [
+      "Sage.play.e386499f"
+    ],
+    "sourceRevision": 6157,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Sage.bluff",
+    "roleId": "Sage",
+    "purpose": "bluff",
+    "text": "可以准备在死亡时给出的说法，并考虑这个伪装可能吸引袭击。",
+    "paragraphRefs": [
+      "Sage.bluff.7d157666"
+    ],
+    "sourceRevision": 6157,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Mathematician.play",
+    "roleId": "Mathematician",
+    "purpose": "play",
+    "text": "可以请同桌解释各自的行动，把数字与可能异常的能力相对照。",
+    "paragraphRefs": [
+      "Mathematician.play.48727bd9"
+    ],
+    "sourceRevision": 6442,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Mathematician.bluff",
+    "roleId": "Mathematician",
+    "purpose": "bluff",
+    "text": "可以考虑较小的数字，避免需要同时解释许多异常。",
+    "paragraphRefs": [
+      "Mathematician.bluff.d2dcb33c"
+    ],
+    "sourceRevision": 6442,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Towncrier.play",
+    "roleId": "Towncrier",
+    "purpose": "play",
+    "text": "可以逐日记录提名者，再用夜间消息核对其中是否有爪牙。",
+    "paragraphRefs": [
+      "Towncrier.play.799969db"
+    ],
+    "sourceRevision": 4969,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Towncrier.bluff",
+    "roleId": "Towncrier",
+    "purpose": "bluff",
+    "text": "可以借需要核验提名者之名邀请特定玩家提名。",
+    "paragraphRefs": [
+      "Towncrier.bluff.0a91c5df"
+    ],
+    "sourceRevision": 4969,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Oracle.play",
+    "roleId": "Oracle",
+    "purpose": "play",
+    "text": "如果读数为零，可以优先与死者交流，并继续核对信息可靠性。",
+    "paragraphRefs": [
+      "Oracle.play.953f8e06"
+    ],
+    "sourceRevision": 3768,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Oracle.bluff",
+    "roleId": "Oracle",
+    "purpose": "bluff",
+    "text": "可以夸大死者中的邪恶人数，削弱仍在发言的死者的可信度。",
+    "paragraphRefs": [
+      "Oracle.bluff.350603e9"
+    ],
+    "sourceRevision": 3768,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Seamstress.play",
+    "roleId": "Seamstress",
+    "purpose": "play",
+    "text": "可以等角色自述积累一些再选两人，同时权衡自己提前死亡的风险。",
+    "paragraphRefs": [
+      "Seamstress.play.77c26c0f"
+    ],
+    "sourceRevision": 5160,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Seamstress.bluff",
+    "roleId": "Seamstress",
+    "purpose": "bluff",
+    "text": "可以宣称两位善良玩家阵营不同，观察双方如何回应。",
+    "paragraphRefs": [
+      "Seamstress.bluff.b2f08a62"
+    ],
+    "sourceRevision": 5160,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Sweetheart.play",
+    "roleId": "Sweetheart",
+    "purpose": "play",
+    "text": "可以争取存活，以免自己的死亡导致善良同伴醉酒。",
+    "paragraphRefs": [
+      "Sweetheart.play.7a6570cd"
+    ],
+    "sourceRevision": 3059,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Sweetheart.bluff",
+    "roleId": "Sweetheart",
+    "purpose": "bluff",
+    "text": "可以先保持沉默或暂报别的角色，等有需要再说明身份。",
+    "paragraphRefs": [
+      "Sweetheart.bluff.20c721b9"
+    ],
+    "sourceRevision": 3059,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Barber.play",
+    "roleId": "Barber",
+    "purpose": "play",
+    "text": "可以尽量保持存活，使恶魔暂时无法利用交换角色的机会。",
+    "paragraphRefs": [
+      "Barber.play.3b6cc3d5"
+    ],
+    "sourceRevision": 5874,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Barber.bluff",
+    "roleId": "Barber",
+    "purpose": "bluff",
+    "text": "可以先保密自己的角色，减少被恶魔选中的理由。",
+    "paragraphRefs": [
+      "Barber.bluff.a07df1ed"
+    ],
+    "sourceRevision": 5874,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Klutz.play",
+    "roleId": "Klutz",
+    "purpose": "play",
+    "text": "可以先争取存活，争取在发动能力前获得更多阵营线索。",
+    "paragraphRefs": [
+      "Klutz.play.3c6047c2"
+    ],
+    "sourceRevision": 5106,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Klutz.bluff",
+    "roleId": "Klutz",
+    "purpose": "bluff",
+    "text": "可以考虑死亡后再作呆瓜声明，让公开选择成为自己说法的一部分。",
+    "paragraphRefs": [
+      "Klutz.bluff.441c92d4"
+    ],
+    "sourceRevision": 5106,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Mutant.play",
+    "roleId": "Mutant",
+    "purpose": "play",
+    "text": "可以提前考虑怎样谈身份才不会让别人认定自己在证明是外来者。",
+    "paragraphRefs": [
+      "Mutant.play.634b56b5"
+    ],
+    "sourceRevision": 4970,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Mutant.bluff",
+    "roleId": "Mutant",
+    "purpose": "bluff",
+    "text": "可以在原先的角色说法出现矛盾时，改用畸形秀演员解释此前的伪装。",
+    "paragraphRefs": [
+      "Mutant.bluff.c56bafc9"
+    ],
+    "sourceRevision": 4970,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Witch.play",
+    "roleId": "Witch",
+    "purpose": "play",
+    "text": "可以与邪恶同伴协调目标，减少诅咒与夜杀相互重叠。",
+    "paragraphRefs": [
+      "Witch.play.0e7db3a0"
+    ],
+    "sourceRevision": 4971,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Witch.counter",
+    "roleId": "Witch",
+    "purpose": "counter",
+    "text": "可以把提名时死亡记下来，之后再权衡由谁提名。",
+    "paragraphRefs": [
+      "Witch.counter.f730eb8b"
+    ],
+    "sourceRevision": 4971,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Cerenovus.play",
+    "roleId": "Cerenovus",
+    "purpose": "play",
+    "text": "可以按想压住哪条信息来搭配玩家和要求其声称的角色。",
+    "paragraphRefs": [
+      "Cerenovus.play.9d27c5c6"
+    ],
+    "sourceRevision": 4198,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Cerenovus.counter",
+    "roleId": "Cerenovus",
+    "purpose": "counter",
+    "text": "可以先核对疯狂的要求，再判断如何回应受影响玩家的说法。",
+    "paragraphRefs": [
+      "Cerenovus.counter.fb0fd4d8"
+    ],
+    "sourceRevision": 4198,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Pithag.play",
+    "roleId": "Pithag",
+    "purpose": "play",
+    "text": "可以按换角后原有阵营仍然保留来衡量目标。",
+    "paragraphRefs": [
+      "Pithag.play.87967272"
+    ],
+    "sourceRevision": 6212,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Pithag.counter",
+    "roleId": "Pithag",
+    "purpose": "counter",
+    "text": "发现自己被换角后，可以尽早让同桌了解变化发生的时间。",
+    "paragraphRefs": [
+      "Pithag.counter.e883edca"
+    ],
+    "sourceRevision": 6212,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Eviltwin.play",
+    "roleId": "Eviltwin",
+    "purpose": "play",
+    "text": "可以把对方称为邪恶双子，预先考虑双方相互指认时如何取信。",
+    "paragraphRefs": [
+      "Eviltwin.play.52de7aa0"
+    ],
+    "sourceRevision": 6145,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Eviltwin.counter",
+    "roleId": "Eviltwin",
+    "purpose": "counter",
+    "text": "可以结合爪牙名额核对相互指认的双子说法。",
+    "paragraphRefs": [
+      "Eviltwin.counter.ba398a37"
+    ],
+    "sourceRevision": 6145,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Fanggu.play",
+    "roleId": "Fanggu",
+    "purpose": "play",
+    "text": "可以尽早了解外来者分布，为可能的恶魔传递作准备。",
+    "paragraphRefs": [
+      "Fanggu.play.0902d4c4"
+    ],
+    "sourceRevision": 6554,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Fanggu.counter",
+    "roleId": "Fanggu",
+    "purpose": "counter",
+    "text": "可以把偏多的外来者自称列为方古线索，同时考虑假跳。",
+    "paragraphRefs": [
+      "Fanggu.counter.a7930238"
+    ],
+    "sourceRevision": 6554,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Vigormortis.play",
+    "roleId": "Vigormortis",
+    "purpose": "play",
+    "text": "可以考虑亲自夜杀仍有重要能力的爪牙，让该能力继续发挥作用。",
+    "paragraphRefs": [
+      "Vigormortis.play.89745ef5"
+    ],
+    "sourceRevision": 6134,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Vigormortis.counter",
+    "roleId": "Vigormortis",
+    "purpose": "counter",
+    "text": "可以查看夜里死者的次序，比较是否存在主动杀爪牙的解释。",
+    "paragraphRefs": [
+      "Vigormortis.counter.d42bc652"
+    ],
+    "sourceRevision": 6134,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Nodashii.play",
+    "roleId": "Nodashii",
+    "purpose": "play",
+    "text": "可以按座次寻找最近的两位镇民，注意中间可能隔着其他类型角色。",
+    "paragraphRefs": [
+      "Nodashii.play.75ef9aae"
+    ],
+    "sourceRevision": 5652,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Nodashii.counter",
+    "roleId": "Nodashii",
+    "purpose": "counter",
+    "text": "可以沿座次分别跳过非镇民来找最近镇民，检验可能的中毒位置。",
+    "paragraphRefs": [
+      "Nodashii.counter.d3acbc94"
+    ],
+    "sourceRevision": 5652,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Vortox.play",
+    "roleId": "Vortox",
+    "purpose": "play",
+    "text": "可以利用同桌对当日处决与镇民错误信息的顾虑。",
+    "paragraphRefs": [
+      "Vortox.play.c055028b"
+    ],
+    "sourceRevision": 6198,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Vortox.counter",
+    "roleId": "Vortox",
+    "purpose": "counter",
+    "text": "可以在末日继续用公开信息比较候选人，避免因担心假信息而停止推理。",
+    "paragraphRefs": [
+      "Vortox.counter.bf7c0498"
+    ],
+    "sourceRevision": 6198,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Washerwoman.rules",
+    "roleId": "Washerwoman",
+    "purpose": "rules",
+    "text": "首夜得知两名玩家和一个特定镇民角色，其中一人登记为该角色；不告知是哪一位，也没有“场上无镇民”的读数。间谍可登记为镇民。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Washerwoman.ability.ce408e77",
+      "Washerwoman.rules.4567f7dc",
+      "Washerwoman.rules.c10f83a8",
+      "Washerwoman.rules.5bb7e379",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 2953,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Librarian.rules",
+    "roleId": "Librarian",
+    "purpose": "rules",
+    "text": "首夜通常得知两名玩家和一个特定外来者角色，其中一人登记为该角色；也可能只得知没有外来者。唯一的外来者若为陌客，可能登记为非外来者；间谍也可登记为外来者。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Librarian.ability.8e1da324",
+      "Librarian.ability.d3121d8f",
+      "Librarian.rules.b2390450",
+      "Librarian.rules.f49f0653",
+      "Librarian.rules.fb0927df",
+      "Librarian.rules.7e0046d1",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 6235,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Chef.rules",
+    "roleId": "Chef",
+    "purpose": "rules",
+    "text": "首夜得知围桌相邻的邪恶玩家共有几对。相邻三名邪恶玩家组成两对；计数不要求两人存活。登记可能改变某对的判定。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Chef.ability.011e0283",
+      "Chef.rules.9325cc7f",
+      "Chef.rules.5e369919",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 2956,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Empath.rules",
+    "roleId": "Empath",
+    "purpose": "rules",
+    "text": "每夜获知自己两侧最近的存活玩家中，登记为邪恶者的数量。绕过死者，以该晚行动时的存活邻座为准；只得数字。登记可能改变阵营判定。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Empath.ability.a0b93f1d",
+      "Empath.ability.d941814c",
+      "Empath.rules.a265ddf8",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 2957,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Fortuneteller.rules",
+    "roleId": "Fortuneteller",
+    "purpose": "rules",
+    "text": "每夜选两名玩家，得知这次选择是否命中恶魔。一名善良干扰项也会被能力视作恶魔，陌客也可能登记为恶魔；肯定答案不指出是哪一人。以为自己是占卜师的酒鬼没有真实的干扰项。若涡流能力有效，仅选中干扰项且未选中恶魔时会得知“是”。醉酒或中毒时读数可能失实。",
+    "paragraphRefs": [
+      "Fortuneteller.ability.5a694dea",
+      "Fortuneteller.ability.acfafcdb",
+      "Fortuneteller.ability.c2c699b0",
+      "Fortuneteller.rules.86f7525c",
+      "Fortuneteller.rules.6f2932dc",
+      "Fortuneteller.rules.8ea779a1",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 4355,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Undertaker.rules",
+    "roleId": "Undertaker",
+    "purpose": "rules",
+    "text": "首夜以外的每夜，获知当天白天死于处决者的角色。没有处决或被处决者未死时没有对应角色；夜晚的处决不计。死者的登记仍可能影响结果。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Undertaker.ability.6c124f7e",
+      "Undertaker.rules.9682ecce",
+      "Undertaker.rules.f082ddb3",
+      "Undertaker.rules.e84b34d9",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 6236,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Monk.rules",
+    "roleId": "Monk",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。首夜以外的每夜，选择自己以外的一名玩家。该玩家当夜免受恶魔的有害能力，包括恶魔造成的死亡；这项保护不涵盖爪牙或来源独立的死亡。",
+    "paragraphRefs": [
+      "Monk.ability.a605397c",
+      "Monk.ability.75a603e3",
+      "Monk.rules.01d33a43",
+      "Monk.rules.bc3faba0",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6470,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Ravenkeeper.rules",
+    "roleId": "Ravenkeeper",
+    "purpose": "rules",
+    "text": "自己在夜间死亡时醒来，选择一名玩家并得知其角色。夜死不要求恶魔造成；白天死亡不触发。得到的是角色，不附带阵营，登记可能影响角色。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Ravenkeeper.ability.e41d5ace",
+      "Ravenkeeper.ability.7a15a119",
+      "Ravenkeeper.rules.fa2fb914",
+      "Ravenkeeper.rules.598fa70f",
+      "Ravenkeeper.rules.7b1f6ee4",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 4870,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Virgin.rules",
+    "roleId": "Virgin",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。首次被提名时检查提名者；如果此人登记为镇民，立刻处决提名者。其他类型的首次提名也会用掉这次机会。处决与死亡分别结算；间谍可能登记为镇民。",
+    "paragraphRefs": [
+      "Virgin.ability.58cdb5d6",
+      "Virgin.ability.1272c002",
+      "Virgin.rules.b4f35dd0",
+      "details.article.0d8f43b4",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 4018,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Slayer.rules",
+    "roleId": "Slayer",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每局一次，白天公开选择一名玩家。目标登记为恶魔时会因该能力死亡；未造成死亡不等于证明其阵营。陌客可能登记为恶魔，痢蛭的宿主有特殊互动。",
+    "paragraphRefs": [
+      "Slayer.ability.e325fc25",
+      "Slayer.ability.5e6c8bb3",
+      "Slayer.rules.10be7eab",
+      "details.article.0d8f43b4",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 6237,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Soldier.rules",
+    "roleId": "Soldier",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。只要防护有效，士兵自身免受恶魔的负面能力，包括恶魔直接造成的死亡。来自爪牙的伤害或处决不在此防护范围。",
+    "paragraphRefs": [
+      "Soldier.ability.13a1fbd5",
+      "Soldier.rules.5d2c7960",
+      "Soldier.rules.cbdc9143",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6469,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Mayor.rules",
+    "roleId": "Mayor",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。只有三人存活且当日无人被处决时，能力有效的镇长能使其阵营获胜。夜间将要死亡时，另一个人可能替死；换人后沿用原来的死亡来源。",
+    "paragraphRefs": [
+      "Mayor.ability.408537bd",
+      "Mayor.ability.cc244e09",
+      "Mayor.ability.4a8427e1",
+      "Mayor.rules.25cbd12f",
+      "Mayor.rules.30e6fd16",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6239,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Butler.rules",
+    "roleId": "Butler",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每晚选择自己以外一人为主人。本站以次日各轮的有效举手为准：主人首次有效举手后本轮才解锁管家的票，之后放下不撤销已解锁资格。",
+    "paragraphRefs": [
+      "Butler.ability.3c69d806",
+      "Butler.ability.90d75a2a",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6063,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Drunk.rules",
+    "roleId": "Drunk",
+    "purpose": "rules",
+    "text": "开局以为自己是一个镇民，其实是酒鬼，未获得该镇民的能力。说书人可模拟该能力的行动和消息；酒鬼自身再度醉酒或中毒不会使其认知恢复。",
+    "paragraphRefs": [
+      "Drunk.ability.b1f65687",
+      "Drunk.rules.57f8a5de",
+      "Drunk.rules.455a38b4"
+    ],
+    "sourceRevision": 6550,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Recluse.rules",
+    "roleId": "Recluse",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。阵营和角色分别登记时，陌客都可能被视作邪恶、爪牙或恶魔；这些是可选登记，即使死后仍可能发生，不会让其真的变成该角色或阵营。",
+    "paragraphRefs": [
+      "Recluse.ability.f3f84989",
+      "Recluse.ability.eed22d29",
+      "Recluse.rules.5ccaf0e8",
+      "details.article.0d8f43b4",
+      "Spy.ability.065f944f"
+    ],
+    "sourceRevision": 6246,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Poisoner.rules",
+    "roleId": "Poisoner",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每晚选择一名玩家，使其当夜及次日白天中毒，到下个黄昏结束。目标通常不知道中毒，能力失效，所得信息可能错误。",
+    "paragraphRefs": [
+      "Poisoner.ability.be0e5017",
+      "Poisoner.ability.9c2d42de",
+      "Poisoner.rules.811f23f1",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 5857,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Spy.rules",
+    "roleId": "Spy",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每夜可以查看魔典。即便已经死亡，也可能被登记为善良、镇民或外来者；角色和阵营分别决定。醉毒时展示的魔典可能失实。",
+    "paragraphRefs": [
+      "Spy.ability.065f944f",
+      "Spy.ability.b8de950d",
+      "Spy.ability.277cfb57",
+      "Spy.rules.cd73910c",
+      "Spy.rules.f082bf42",
+      "details.article.0d8f43b4",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 6248,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Scarletwoman.rules",
+    "roleId": "Scarletwoman",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。恶魔死亡时，若死前至少五名玩家存活（忽略旅行者），有能力的红唇女郎变成该恶魔。与方古的转化同时将产生两名存活恶魔时，红唇女郎不转变。",
+    "paragraphRefs": [
+      "Scarletwoman.ability.4e6e2f45",
+      "Scarletwoman.ability.7ac050e2",
+      "Scarletwoman.rules.709a6b16",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6413,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Baron.rules",
+    "roleId": "Baron",
+    "purpose": "rules",
+    "text": "开局设置增加两名外来者，通常以两名镇民换入；这是设置效果，开局后的死亡不会撤销已经完成的角色配置。",
+    "paragraphRefs": [
+      "Baron.ability.89de3a16"
+    ],
+    "sourceRevision": 6143,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Imp.rules",
+    "roleId": "Imp",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。除首夜外每晚选择一人使其死亡。只有小恶魔确实因自己的这次选择自杀，才会让一名爪牙接任；被处决不是这种传递。",
+    "paragraphRefs": [
+      "Imp.ability.f0e0487a",
+      "Imp.ability.a721f40b",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6230,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Grandmother.rules",
+    "roleId": "Grandmother",
+    "purpose": "rules",
+    "text": "首夜得知一名善良玩家及其角色。恶魔杀死这位孙子时，祖母也会死亡；其他来源造成的死亡不触发此项通常效果。醉毒可使首夜展示的玩家或角色失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Grandmother.ability.d586a578",
+      "Grandmother.ability.4bf5e184",
+      "Grandmother.ability.4d9a8249",
+      "Grandmother.rules.017b97bf",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5"
+    ],
+    "sourceRevision": 6162,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Sailor.rules",
+    "roleId": "Sailor",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每晚选择一名存活玩家。水手与目标中一人醉酒至下个黄昏；水手能力有效时不会死亡，若水手自己醉酒则防死失效。",
+    "paragraphRefs": [
+      "Sailor.ability.e62797ea",
+      "Sailor.ability.daeb1548",
+      "Sailor.ability.3b7b9992",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6479,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Chambermaid.rules",
+    "roleId": "Chambermaid",
+    "purpose": "rules",
+    "text": "每夜选自己以外两名存活玩家，获知其中几人当夜因自身能力醒来。因他人能力或其他原因醒来不计；只得到人数。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Chambermaid.ability.4c0dc322",
+      "Chambermaid.ability.3879827e",
+      "Chambermaid.rules.f0c14646",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5"
+    ],
+    "sourceRevision": 4776,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Exorcist.rules",
+    "roleId": "Exorcist",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。除首夜外每晚选一名与上一晚不同的玩家。若是恶魔，恶魔得知谁是驱魔人，当夜不会因恶魔自身能力醒来；其他来源的唤醒另算。",
+    "paragraphRefs": [
+      "Exorcist.ability.49184fcb",
+      "Exorcist.ability.264b0ddb",
+      "Exorcist.rules.a31e2ada",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6223,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Innkeeper.rules",
+    "roleId": "Innkeeper",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。除首夜外每夜选两人，他们当晚得到防死保护，其中一人醉酒到下个黄昏。可穿透防死的能力仍按自身条款处理。",
+    "paragraphRefs": [
+      "Innkeeper.ability.29fda2c0",
+      "Innkeeper.ability.71a61f7f",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6163,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Gambler.rules",
+    "roleId": "Gambler",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。除首夜外每夜选择一名玩家并猜一个具体角色，猜错会使赌徒死亡。是否能从自己的存活推出猜对，还取决于能力和防死效果。",
+    "paragraphRefs": [
+      "Gambler.ability.f04d2b8a",
+      "Gambler.ability.f561762b",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6359,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Gossip.rules",
+    "roleId": "Gossip",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每个白天可公开作一项声明；声明为真且能力有效时，当晚有一人因之死亡。作声明的人不选择受害者。",
+    "paragraphRefs": [
+      "Gossip.ability.1db35064",
+      "Gossip.ability.adb78c83",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 3537,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Courtier.rules",
+    "roleId": "Courtier",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每局一次，在夜里选一个角色名。若有该角色，一名该角色玩家从当晚起醉酒三天三夜；选择的是角色而非座位。",
+    "paragraphRefs": [
+      "Courtier.ability.c8a49237",
+      "Courtier.ability.abf20f1f",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6195,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Professor.rules",
+    "roleId": "Professor",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每局一次，首夜以外的夜晚可选择一名死者；若其为镇民且能力有效，将其复活。城镇广场没有死者时不必叫醒教授。",
+    "paragraphRefs": [
+      "Professor.ability.469f19f5",
+      "Professor.ability.c077287c",
+      "Professor.rules.cac85017",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 5030,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Minstrel.rules",
+    "roleId": "Minstrel",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。爪牙死于处决时，除吟游诗人自己和旅行者以外的其他玩家醉酒到次日黄昏。仅被处决但没死不触发。",
+    "paragraphRefs": [
+      "Minstrel.ability.7c843fd4",
+      "Minstrel.ability.15f021fc",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 5429,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Tealady.rules",
+    "roleId": "Tealady",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。茶艺师两侧最近的存活玩家都登记为善良时，这两名玩家不会死亡。两侧中任意一人不满足条件，就没有这一对邻座保护。",
+    "paragraphRefs": [
+      "Tealady.ability.13e84a13",
+      "Tealady.ability.9cb4e425",
+      "details.article.0d8f43b4",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 2997,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Pacifist.rules",
+    "roleId": "Pacifist",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。善良玩家被处决时可能免于死亡。是否发动由说书人裁定；一次处决未死也可能有其他来源。",
+    "paragraphRefs": [
+      "Pacifist.ability.bd515336",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 4893,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Fool.rules",
+    "roleId": "Fool",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。第一次将要死亡且防护有效时，弄臣免去这一次死亡。即将死亡与已经死亡不同；这不是每晚重置的保护。",
+    "paragraphRefs": [
+      "Fool.ability.11b151f8",
+      "Fool.ability.f4cb45f3",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 5306,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Tinker.rules",
+    "roleId": "Tinker",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。能力有效时，说书人可以随时使修补匠死亡。该能力既不保证其必死，也不指定一个固定日夜或选择目标。",
+    "paragraphRefs": [
+      "Tinker.ability.625b5258",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 3000,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Moonchild.rules",
+    "roleId": "Moonchild",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。得知自己死亡时，公开选一名存活玩家；若其善良，当晚死亡。本站白天死亡当日选择，夜死于下个白天选择；当日截止仍未选择默认选自己，选择公开而死亡在夜里结算。",
+    "paragraphRefs": [
+      "Moonchild.ability.4d1a7a1c",
+      "Moonchild.ability.60fb4655",
+      "Moonchild.rules.81335539",
+      "Moonchild.rules.d9922cab",
+      "Moonchild.rules.e6c54795",
+      "Moonchild.rules.2abf2130",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6560,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Goon.rules",
+    "roleId": "Goon",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每夜首个用自身能力选中莽夫的人醉酒到下个黄昏，莽夫转为该玩家的阵营；同夜后续选择者不再触发。麻脸巫婆创造的邪恶莽夫不能借自身能力转善。",
+    "paragraphRefs": [
+      "Goon.ability.9f00c7c0",
+      "Goon.ability.94d9b2c2",
+      "Goon.rules.9e2357a4",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6559,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Lunatic.rules",
+    "roleId": "Lunatic",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。疯子自认为是恶魔，实际没有其自认恶魔的能力。真正的恶魔知道谁是疯子以及疯子每晚的选择；疯子的选择不会自行产生恶魔杀人效果。",
+    "paragraphRefs": [
+      "Lunatic.ability.40fff924",
+      "Lunatic.ability.0c4f1a89",
+      "Lunatic.ability.209785b3",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6548,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Godfather.rules",
+    "roleId": "Godfather",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。设置时外来者数加一或减一。教父首夜得知在场外来者的角色名；如果当天白天有外来者死亡，当夜选一名玩家使其死亡。",
+    "paragraphRefs": [
+      "Godfather.ability.10f6e408",
+      "Godfather.ability.e2bb0597",
+      "Godfather.ability.cc279cd1",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6176,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Devilsadvocate.rules",
+    "roleId": "Devilsadvocate",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每晚选一名存活玩家，与上一晚的目标不同。该玩家次日白天若被处决，不因该次处决死亡；提名和处决本身仍可发生。",
+    "paragraphRefs": [
+      "Devilsadvocate.ability.19306fb3",
+      "Devilsadvocate.ability.1af9e316",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 4894,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Assassin.rules",
+    "roleId": "Assassin",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每局一次，除首夜外的夜里可以选择一人，使其死亡。只要刺客能力有效，此次死亡无视目标的防死效果。",
+    "paragraphRefs": [
+      "Assassin.ability.27d61dcb",
+      "Assassin.ability.81b34c49",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 3006,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Mastermind.rules",
+    "roleId": "Mastermind",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。恶魔死于处决且本应因此结束游戏时，再进行一夜一天。额外白天如果有人被处决，落败的是该玩家的阵营。",
+    "paragraphRefs": [
+      "Mastermind.ability.7184a0ad",
+      "Mastermind.ability.8ce37c56",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6133,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Zombuul.rules",
+    "roleId": "Zombuul",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。除首夜外，若当天白天没人死亡，夜里醒来选一人杀死。僵怖首次死亡后实际仍存活，对外被视为死亡。",
+    "paragraphRefs": [
+      "Zombuul.ability.f0ffac05",
+      "Zombuul.ability.f5dc1dcd",
+      "Zombuul.ability.9a846d59",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 5599,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Pukka.rules",
+    "roleId": "Pukka",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每夜选一人使其中毒；上一位因普卡能力中毒者死亡，随后恢复健康。新目标并非当夜立刻因这次选择死亡。",
+    "paragraphRefs": [
+      "Pukka.ability.e3fd1276",
+      "Pukka.ability.62e14762",
+      "Pukka.ability.c82c1e08",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6450,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Shabaloth.rules",
+    "roleId": "Shabaloth",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。除首夜外每夜选两人使其死亡；上一夜被自己选中且目前已死亡的玩家中，可能有一人被反刍复活，复活不是必然。",
+    "paragraphRefs": [
+      "Shabaloth.ability.3c0e844a",
+      "Shabaloth.ability.6488e7df",
+      "Shabaloth.ability.2bacc663",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 5027,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Po.rules",
+    "roleId": "Po",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。除首夜外每夜可以选择一人杀死，也可不选；如果上一次行动主动不选任何人，这次要选三人杀死。首夜本来没有行动不等于主动空选。",
+    "paragraphRefs": [
+      "Po.ability.4c86172c",
+      "Po.ability.c2df1380",
+      "Po.ability.b21dd856",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 5414,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Clockmaker.rules",
+    "roleId": "Clockmaker",
+    "purpose": "rules",
+    "text": "首夜得知行动时登记为恶魔与爪牙的两个不同玩家之间最短的座位距离。邻座为一，计算也包括死者；只报告距离而非身份或座位。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Clockmaker.ability.85880c50",
+      "Clockmaker.ability.b220539b",
+      "Clockmaker.rules.8226d70b",
+      "Clockmaker.rules.c6a67b80",
+      "Clockmaker.rules.2924a6d1",
+      "Clockmaker.rules.8daa849e",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 6181,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Dreamer.rules",
+    "roleId": "Dreamer",
+    "purpose": "rules",
+    "text": "每夜选自己和旅行者以外的一人，得知一个善良角色和一个邪恶角色；正常信息中有一个是该人的角色，不指明哪一个。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Dreamer.ability.aeaebe56",
+      "Dreamer.ability.1cb34539",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5"
+    ],
+    "sourceRevision": 3046,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "SnakeCharmer.rules",
+    "roleId": "SnakeCharmer",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每晚选一名存活玩家，若其为恶魔，则与其交换角色及阵营，随后原恶魔（新舞蛇人）中毒。",
+    "paragraphRefs": [
+      "SnakeCharmer.ability.2363c947",
+      "SnakeCharmer.ability.1241fe4d",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6410,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Philosopher.rules",
+    "roleId": "Philosopher",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每局一次，夜里选择一个善良角色并取得其能力，自身仍是哲学家。若所选角色已在场，一名该角色玩家醉酒；有多名同角色时不使所有人同时醉酒。",
+    "paragraphRefs": [
+      "Philosopher.ability.0da5fe26",
+      "Philosopher.ability.6bc83fc8",
+      "Philosopher.ability.f99f2b23",
+      "Philosopher.rules.5da8ef94",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 5125,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Savant.rules",
+    "roleId": "Savant",
+    "purpose": "rules",
+    "text": "每个白天可私下向说书人取得两条消息；在通常条件下一真一假，不标明哪条是真。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Savant.ability.92b5bd61",
+      "Savant.ability.d97eacab",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5"
+    ],
+    "sourceRevision": 5128,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Artist.rules",
+    "roleId": "Artist",
+    "purpose": "rules",
+    "text": "每局一次，可以在白天私下向说书人问一个是非问题。遇到说书人无法确定的问题可以得到“不知道”，这也会耗去机会。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Artist.ability.df28b0a9",
+      "Artist.ability.cf0f2b9e",
+      "Artist.rules.ed96f44b",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5"
+    ],
+    "sourceRevision": 5126,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Juggler.rules",
+    "roleId": "Juggler",
+    "purpose": "rules",
+    "text": "在自己的首个白天可以公开作最多五次玩家与角色的配对猜测。当晚得知正确猜测的数量，不得知具体哪项正确。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Juggler.ability.735a292b",
+      "Juggler.ability.ad8800b0",
+      "Juggler.rules.ea963808",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5"
+    ],
+    "sourceRevision": 5407,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Flowergirl.rules",
+    "roleId": "Flowergirl",
+    "purpose": "rules",
+    "text": "除首夜外每夜获知当日白天是否有恶魔投过票。记录的是投票行为，并非由谁提名或票投给了谁。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Flowergirl.ability.a2a4a1de",
+      "Flowergirl.ability.d6136e87",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5"
+    ],
+    "sourceRevision": 4890,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Sage.rules",
+    "roleId": "Sage",
+    "purpose": "rules",
+    "text": "如果恶魔杀死贤者，该晚醒来得知两名玩家，其中一人登记为杀死自己的恶魔；陌客可能如此登记。其他来源的死亡不触发这项通常能力。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Sage.ability.69606e7d",
+      "Sage.ability.721d184b",
+      "Sage.rules.86019273",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 6157,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Mathematician.rules",
+    "roleId": "Mathematician",
+    "purpose": "rules",
+    "text": "每夜从上个黎明算到自己被叫醒时，获知有多少名玩家的能力因其他角色的能力而异常。计算受影响的玩家，不能从数字中得知具体是谁。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Mathematician.ability.ce5a3eab",
+      "Mathematician.ability.ce28e160",
+      "Mathematician.rules.ffd9dcb0",
+      "Mathematician.rules.51a940f4",
+      "Mathematician.rules.fd72a9a0",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5"
+    ],
+    "sourceRevision": 6442,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Towncrier.rules",
+    "roleId": "Towncrier",
+    "purpose": "rules",
+    "text": "除首夜外每夜得知白天是否有爪牙发起过提名。目标是提名者，不是被提名者；只报告有或无。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Towncrier.ability.8443b986",
+      "Towncrier.ability.0b9f24ae",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5"
+    ],
+    "sourceRevision": 4969,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Oracle.rules",
+    "roleId": "Oracle",
+    "purpose": "rules",
+    "text": "除首夜外每夜得知此时死者中登记为邪恶者的人数。计数可因死亡、复活或登记变化而改变，不告诉你是哪几人。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Oracle.ability.03d5f313",
+      "Oracle.ability.40a72225",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5",
+      "Spy.ability.065f944f",
+      "Recluse.ability.f3f84989"
+    ],
+    "sourceRevision": 3768,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Seamstress.rules",
+    "roleId": "Seamstress",
+    "purpose": "rules",
+    "text": "每局一次，可在夜里选择自己以外的两名玩家，只获知他们的阵营是否相同，不指定哪方善恶。醉酒或中毒时读数可能失实。若涡流能力生效，镇民能力获得错误信息。",
+    "paragraphRefs": [
+      "Seamstress.ability.53aeab48",
+      "Seamstress.ability.0fc5ffc2",
+      "details.article.906d40f0",
+      "Vortox.ability.56b94ea5"
+    ],
+    "sourceRevision": 5160,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Sweetheart.rules",
+    "roleId": "Sweetheart",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。当心上人死亡时，有一名玩家从此开始醉酒。目标不是由心上人指定，死亡本身也不公开目标身份。",
+    "paragraphRefs": [
+      "Sweetheart.ability.087351a3",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 3059,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Barber.rules",
+    "roleId": "Barber",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。理发师死亡的当夜，恶魔可选择让两名玩家交换角色，不能选其他恶魔；这是可选的角色交换，本身不交换阵营。",
+    "paragraphRefs": [
+      "Barber.ability.98a55d56",
+      "Barber.ability.5615c97f",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 5874,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Klutz.rules",
+    "roleId": "Klutz",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。获知自己死亡时，必须公开选择一名存活玩家。所选者为邪恶时，呆瓜自己的阵营落败。",
+    "paragraphRefs": [
+      "Klutz.ability.a2f8c781",
+      "Klutz.ability.8b9cef39",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 5106,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Mutant.rules",
+    "roleId": "Mutant",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。如果畸形秀演员疯狂地证明自己是外来者，说书人可以处决他。并非所有提到外来者的言论都会自动导致处决。",
+    "paragraphRefs": [
+      "Mutant.ability.074edd33",
+      "Mutant.ability.4ee3b73c",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 4970,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Witch.rules",
+    "roleId": "Witch",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每夜选择一名玩家；次日白天若该玩家发起提名，他会死亡。仅剩三名存活玩家时女巫失去这项能力。",
+    "paragraphRefs": [
+      "Witch.ability.aa3d187d",
+      "Witch.ability.8f4b0f80",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 4971,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Cerenovus.rules",
+    "roleId": "Cerenovus",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。每夜选一名玩家与一个善良角色。该玩家次日白天和夜晚须疯狂地证明自己是所选角色，否则说书人可以处决他。遇到哥布林相克条款时也可指定哥布林。",
+    "paragraphRefs": [
+      "Cerenovus.ability.dcc21ab0",
+      "Cerenovus.ability.fb847f33",
+      "Cerenovus.rules.cb8715b8",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 4198,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Pithag.rules",
+    "roleId": "Pithag",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。除首夜外每夜选一名玩家和一个角色。只有该角色不在场时才转成该角色，变角色本身不改变阵营；如果因此创造恶魔，当晚死亡由说书人裁定。",
+    "paragraphRefs": [
+      "Pithag.ability.dfb21e6d",
+      "Pithag.ability.f8ef26d8",
+      "Pithag.rules.e832eb62",
+      "Pithag.rules.3005a3a6",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6212,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Eviltwin.rules",
+    "roleId": "Eviltwin",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。镜像双子与一名对立阵营玩家相互知道对方角色。善良一方被处决时邪恶获胜；两人都活着时善良不能获胜。并非任何一方死亡都会使邪恶获胜。",
+    "paragraphRefs": [
+      "Eviltwin.ability.27bdbf38",
+      "Eviltwin.ability.5a7ed7a4",
+      "Eviltwin.ability.790a84cd",
+      "Eviltwin.ability.af224f30",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6145,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Fanggu.rules",
+    "roleId": "Fanggu",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。设置增加一名外来者。除首夜外每晚选一人杀死；若这一击本会杀死外来者且本局尚未成功转化过，改为外来者成为邪恶方古、原方古死亡。整局只能成功转化一次。",
+    "paragraphRefs": [
+      "Fanggu.ability.eba9e4cd",
+      "Fanggu.ability.01364bc9",
+      "Fanggu.ability.d0b38306",
+      "Fanggu.rules.d79cc635",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6554,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Vigormortis.rules",
+    "roleId": "Vigormortis",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。设置减少一名外来者。除首夜外每晚选一人杀死；被亡骨魔亲自杀死的爪牙保留能力，同时其两侧最近镇民中的一人中毒。",
+    "paragraphRefs": [
+      "Vigormortis.ability.b28385fb",
+      "Vigormortis.ability.01364bc9",
+      "Vigormortis.ability.a6aeefad",
+      "Vigormortis.rules.b087ed4e",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6134,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Nodashii.rules",
+    "roleId": "Nodashii",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。除首夜外每晚选一人杀死。诺·达鲺两侧最近的两名镇民中毒；寻找镇民时会跨过其他角色类型。",
+    "paragraphRefs": [
+      "Nodashii.ability.906396ac",
+      "Nodashii.ability.01364bc9",
+      "Nodashii.ability.4a21b945",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 5652,
+    "review": "source-checked",
+    "tags": []
+  },
+  {
+    "id": "Vortox.rules",
+    "roleId": "Vortox",
+    "purpose": "rules",
+    "text": "以下效果以能力有效为前提。除首夜外每夜选一人杀死。只要涡流能力有效，镇民玩家的能力产生错误信息；若白天没有人被处决，邪恶阵营获胜。处决不要求被处决者死亡。",
+    "paragraphRefs": [
+      "Vortox.ability.56b94ea5",
+      "Vortox.ability.01364bc9",
+      "Vortox.ability.0cf78def",
+      "Vortox.ability.b73601df",
+      "details.article.0d8f43b4"
+    ],
+    "sourceRevision": 6198,
+    "review": "source-checked",
+    "tags": []
+  }
+]

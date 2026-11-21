@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ROLES, roleById } from '../../src/shared/roles/catalog';
-import { ROLE_WIKI_DETAILS } from '../../src/features/wiki/roleWikiDetails';
+import { KNOWLEDGE_VERSION, readFull } from '@ticktale/characters/knowledge/full';
 import { WIKI_ORIGIN, WIKI_TITLE_ALIASES, wikiRoleHash, wikiRoleIdFromHash, wikiSectionUrl, wikiTabFromHash, wikiTabHash, wikiTitle, wikiSourceUrl, wikiUrl } from '../../src/features/wiki/wikiLinks';
 
 const avatarDir = fileURLToPath(new URL('../../../../public/char-avatar/', import.meta.url));
@@ -55,16 +55,11 @@ describe('wiki links', () => {
     for (const role of ROLES) expect(existsSync(`${avatarDir}${role.id}.webp`), role.id).toBe(true);
   });
 
-  it('ships rules or play advice for every role', () => {
+  it('ships play paragraphs for every role independently of executable plugins', async () => {
     for (const role of ROLES) {
-      const detail = ROLE_WIKI_DETAILS[role.id];
-      expect(detail, role.id).toBeTruthy();
-      if (!detail) continue;
-      expect(detail.rules.length + detail.playTips.length, role.id).toBeGreaterThan(0);
-      for (const block of [...detail.rules, ...detail.playTips]) {
-        if (block.kind === 'list') expect(block.items.every(item => item.trim().length > 0), role.id).toBe(true);
-        else expect(block.text.trim().length, role.id).toBeGreaterThan(0);
-      }
+      const detail = await readFull(KNOWLEDGE_VERSION, role.id, 'play');
+      expect(detail?.paragraphs.length, role.id).toBeGreaterThan(0);
+      expect(detail?.paragraphs.every(p => p.text.trim().length > 0 && p.id.startsWith(role.id)), role.id).toBe(true);
     }
   });
 });

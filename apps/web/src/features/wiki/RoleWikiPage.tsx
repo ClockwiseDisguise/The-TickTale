@@ -4,23 +4,10 @@ import { ArrowLeft, ExternalLink, Home } from 'lucide-react';
 import { CATEGORY_NAMES, SCRIPTS } from '../../shared/roles/catalog';
 import type { Role } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
-import { ROLE_WIKI_DETAILS } from './roleWikiDetails';
-import type { RoleWikiBlock } from './roleWikiDetails';
+import { ROLE_WIKI_SOURCES } from './roleWikiDetails';
 import { wikiRoleHash, wikiSectionUrl, wikiSourceUrl } from './wikiLinks';
 import type { WikiRoleSection } from './wikiLinks';
 import { WikiText } from './WikiText';
-
-function WikiBlocks({ blocks, currentRoleId }: { blocks: RoleWikiBlock[]; currentRoleId: string }) {
-  return <>
-    {blocks.map((block, index) => {
-      if (block.kind === 'heading') return <h3 key={index}><WikiText text={block.text} currentRoleId={currentRoleId} /></h3>;
-      if (block.kind === 'list') return <ul key={index}>
-        {block.items.map((item, itemIndex) => <li key={itemIndex}><WikiText text={item} currentRoleId={currentRoleId} /></li>)}
-      </ul>;
-      return <p key={index}><WikiText text={block.text} currentRoleId={currentRoleId} /></p>;
-    })}
-  </>;
-}
 
 function focusSection(section: WikiRoleSection) {
   const heading = document.getElementById(`wiki-${section}-title`);
@@ -31,13 +18,13 @@ function focusSection(section: WikiRoleSection) {
 export function RoleWikiPage({ role, section, onBack, onHome }: {
   role: Role; section?: WikiRoleSection | null; onBack(): void; onHome(): void;
 }) {
-  const detail = ROLE_WIKI_DETAILS[role.id];
+  const source = ROLE_WIKI_SOURCES[role.id];
   const scripts = SCRIPTS.filter(script => script.roles.includes(role.id)).map(script => script.name).join(' / ');
-  const sections: { id: WikiRoleSection; label: string; title: string; description: string; blocks: RoleWikiBlock[]; anchor?: string; official?: boolean }[] = [
-    { id: 'rules', label: '规则细节', title: '规则细节', description: '能力边界与特殊互动', blocks: detail?.rules ?? [], anchor: detail?.source.sections.rules },
-    { id: 'play', label: '游玩建议', title: '游玩建议', description: '作为该角色参与对局', blocks: detail?.playTips ?? [], anchor: detail?.source.sections.play },
-    ...(detail?.source.sections.bluff ? [{ id: 'bluff' as const, label: '伪装建议', title: `伪装成${role.name}`, description: '假跳时的信息与说法', blocks: [], anchor: detail.source.sections.bluff, official: true }] : []),
-    ...(detail?.source.sections.counter ? [{ id: 'counter' as const, label: '对抗建议', title: `对抗${role.name}`, description: '识别与应对该角色', blocks: [], anchor: detail.source.sections.counter, official: true }] : []),
+  const sections: { id: WikiRoleSection; label: string; title: string; description: string; anchor?: string }[] = [
+    { id: 'rules', label: '规则细节', title: '规则细节', description: '能力边界与特殊互动', anchor: source?.sections.rules },
+    { id: 'play', label: '游玩建议', title: '游玩建议', description: '作为该角色参与对局', anchor: source?.sections.play },
+    ...(source?.sections.bluff ? [{ id: 'bluff' as const, label: '伪装建议', title: `伪装成${role.name}`, description: '假跳时的信息与说法', anchor: source.sections.bluff }] : []),
+    ...(source?.sections.counter ? [{ id: 'counter' as const, label: '对抗建议', title: `对抗${role.name}`, description: '识别与应对该角色', anchor: source.sections.counter }] : []),
   ];
   const target = sections.some(item => item.id === section) ? section : null;
   useEffect(() => {
@@ -70,15 +57,15 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
         {sections.map(item => <section className="wiki-section" aria-labelledby={`wiki-${item.id}-title`} key={item.id}>
           <div className="wiki-section-heading">
             <h2 id={`wiki-${item.id}-title`} tabIndex={-1}>{item.title}</h2>
-            {item.anchor && <a className="wiki-section-source" href={wikiSectionUrl(role, item.anchor)} target="_blank" rel="noopener noreferrer" aria-label={`查看${item.label}原文`}>原文<ExternalLink size={13} aria-hidden="true" /></a>}
+            {item.anchor && <a className="wiki-section-source" href={wikiSectionUrl(role, item.anchor, source?.revisionId)} target="_blank" rel="noopener noreferrer" aria-label={`查看${item.label}原文`}>原文<ExternalLink size={13} aria-hidden="true" /></a>}
           </div>
 
-          {item.official && item.anchor ? <OfficialWikiAdvice key={`${role.id}:${item.anchor}`} role={role} anchor={item.anchor} /> : item.blocks.length > 0 ? <WikiBlocks blocks={item.blocks} currentRoleId={role.id} /> : <p className="muted">暂无单独整理的规则细节，请结合页首能力说明阅读。</p>}
+          <OfficialWikiAdvice key={role.id + item.id} role={role} section={item.id} />
         </section>)}
       </div>
     </div>
     <footer className="wiki-footer wiki-role-source">
-      <p>规则细节与游玩建议沿用钟楼百科资料；伪装与对抗建议直接读取来源章节原文。能力文本以游戏内与官方资料为准。内容权利归原作者所有，本站与来源站点无隶属关系。</p>
+      <p>规则细节和游玩建议可在本地阅读。各节的原文链接指向钟楼百科。能力文本以游戏内与官方资料为准。内容权利归原作者所有，本站与来源站点无隶属关系。</p>
       <a className="button button--secondary" href={wikiSourceUrl(role)} target="_blank" rel="noopener noreferrer">
         查看社区 Wiki 原文<ExternalLink size={16} aria-hidden="true" />
       </a>

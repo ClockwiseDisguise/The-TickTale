@@ -20,8 +20,7 @@
     "@ticktale/llm": "workspace:*",
     "@ticktale/persistence": "workspace:*",
     "@ticktale/protocol": "workspace:*",
-    "@ticktale/room": "workspace:*",
-    "parse5": "8.0.1"
+    "@ticktale/room": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.7.2",

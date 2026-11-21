@@ -1,0 +1,88 @@
+import type { RoleWikiDetail, RuleArticle } from '../types.js';
+
+// Literal module names keep each role/edition separately loadable in both Node and the web build.
+export const roleLoaders: Record<string, () => Promise<{default: unknown}>> = {
+  Washerwoman: () => import('./roles/Washerwoman.json', { with: { type: 'json' } }),
+  Librarian: () => import('./roles/Librarian.json', { with: { type: 'json' } }),
+  Investigator: () => import('./roles/Investigator.json', { with: { type: 'json' } }),
+  Chef: () => import('./roles/Chef.json', { with: { type: 'json' } }),
+  Empath: () => import('./roles/Empath.json', { with: { type: 'json' } }),
+  Fortuneteller: () => import('./roles/Fortuneteller.json', { with: { type: 'json' } }),
+  Undertaker: () => import('./roles/Undertaker.json', { with: { type: 'json' } }),
+  Monk: () => import('./roles/Monk.json', { with: { type: 'json' } }),
+  Ravenkeeper: () => import('./roles/Ravenkeeper.json', { with: { type: 'json' } }),
+  Virgin: () => import('./roles/Virgin.json', { with: { type: 'json' } }),
+  Slayer: () => import('./roles/Slayer.json', { with: { type: 'json' } }),
+  Soldier: () => import('./roles/Soldier.json', { with: { type: 'json' } }),
+  Mayor: () => import('./roles/Mayor.json', { with: { type: 'json' } }),
+  Butler: () => import('./roles/Butler.json', { with: { type: 'json' } }),
+  Drunk: () => import('./roles/Drunk.json', { with: { type: 'json' } }),
+  Recluse: () => import('./roles/Recluse.json', { with: { type: 'json' } }),
+  Saint: () => import('./roles/Saint.json', { with: { type: 'json' } }),
+  Poisoner: () => import('./roles/Poisoner.json', { with: { type: 'json' } }),
+  Spy: () => import('./roles/Spy.json', { with: { type: 'json' } }),
+  Scarletwoman: () => import('./roles/Scarletwoman.json', { with: { type: 'json' } }),
+  Baron: () => import('./roles/Baron.json', { with: { type: 'json' } }),
+  Imp: () => import('./roles/Imp.json', { with: { type: 'json' } }),
+  Grandmother: () => import('./roles/Grandmother.json', { with: { type: 'json' } }),
+  Sailor: () => import('./roles/Sailor.json', { with: { type: 'json' } }),
+  Chambermaid: () => import('./roles/Chambermaid.json', { with: { type: 'json' } }),
+  Exorcist: () => import('./roles/Exorcist.json', { with: { type: 'json' } }),
+  Innkeeper: () => import('./roles/Innkeeper.json', { with: { type: 'json' } }),
+  Gambler: () => import('./roles/Gambler.json', { with: { type: 'json' } }),
+  Gossip: () => import('./roles/Gossip.json', { with: { type: 'json' } }),
+  Courtier: () => import('./roles/Courtier.json', { with: { type: 'json' } }),
+  Professor: () => import('./roles/Professor.json', { with: { type: 'json' } }),
+  Minstrel: () => import('./roles/Minstrel.json', { with: { type: 'json' } }),
+  Tealady: () => import('./roles/Tealady.json', { with: { type: 'json' } }),
+  Pacifist: () => import('./roles/Pacifist.json', { with: { type: 'json' } }),
+  Fool: () => import('./roles/Fool.json', { with: { type: 'json' } }),
+  Tinker: () => import('./roles/Tinker.json', { with: { type: 'json' } }),
+  Moonchild: () => import('./roles/Moonchild.json', { with: { type: 'json' } }),
+  Goon: () => import('./roles/Goon.json', { with: { type: 'json' } }),
+  Lunatic: () => import('./roles/Lunatic.json', { with: { type: 'json' } }),
+  Godfather: () => import('./roles/Godfather.json', { with: { type: 'json' } }),
+  Devilsadvocate: () => import('./roles/Devilsadvocate.json', { with: { type: 'json' } }),
+  Assassin: () => import('./roles/Assassin.json', { with: { type: 'json' } }),
+  Mastermind: () => import('./roles/Mastermind.json', { with: { type: 'json' } }),
+  Zombuul: () => import('./roles/Zombuul.json', { with: { type: 'json' } }),
+  Pukka: () => import('./roles/Pukka.json', { with: { type: 'json' } }),
+  Shabaloth: () => import('./roles/Shabaloth.json', { with: { type: 'json' } }),
+  Po: () => import('./roles/Po.json', { with: { type: 'json' } }),
+  Clockmaker: () => import('./roles/Clockmaker.json', { with: { type: 'json' } }),
+  Dreamer: () => import('./roles/Dreamer.json', { with: { type: 'json' } }),
+  SnakeCharmer: () => import('./roles/SnakeCharmer.json', { with: { type: 'json' } }),
+  Philosopher: () => import('./roles/Philosopher.json', { with: { type: 'json' } }),
+  Savant: () => import('./roles/Savant.json', { with: { type: 'json' } }),
+  Artist: () => import('./roles/Artist.json', { with: { type: 'json' } }),
+  Juggler: () => import('./roles/Juggler.json', { with: { type: 'json' } }),
+  Flowergirl: () => import('./roles/Flowergirl.json', { with: { type: 'json' } }),
+  Sage: () => import('./roles/Sage.json', { with: { type: 'json' } }),
+  Mathematician: () => import('./roles/Mathematician.json', { with: { type: 'json' } }),
+  Towncrier: () => import('./roles/Towncrier.json', { with: { type: 'json' } }),
+  Oracle: () => import('./roles/Oracle.json', { with: { type: 'json' } }),
+  Seamstress: () => import('./roles/Seamstress.json', { with: { type: 'json' } }),
+  Sweetheart: () => import('./roles/Sweetheart.json', { with: { type: 'json' } }),
+  Barber: () => import('./roles/Barber.json', { with: { type: 'json' } }),
+  Klutz: () => import('./roles/Klutz.json', { with: { type: 'json' } }),
+  Mutant: () => import('./roles/Mutant.json', { with: { type: 'json' } }),
+  Witch: () => import('./roles/Witch.json', { with: { type: 'json' } }),
+  Cerenovus: () => import('./roles/Cerenovus.json', { with: { type: 'json' } }),
+  Pithag: () => import('./roles/Pithag.json', { with: { type: 'json' } }),
+  Eviltwin: () => import('./roles/Eviltwin.json', { with: { type: 'json' } }),
+  Fanggu: () => import('./roles/Fanggu.json', { with: { type: 'json' } }),
+  Vigormortis: () => import('./roles/Vigormortis.json', { with: { type: 'json' } }),
+  Nodashii: () => import('./roles/Nodashii.json', { with: { type: 'json' } }),
+  Vortox: () => import('./roles/Vortox.json', { with: { type: 'json' } }),
+};
+
+export async function roleDocument(id: string): Promise<RoleWikiDetail> {
+  const load = roleLoaders[id];
+  if (!load) throw Error('Unknown role: ' + id);
+  return (await load()).default as RoleWikiDetail;
+}
+
+export async function articleDocument(id: 'rules' | 'details'): Promise<RuleArticle> {
+  const file = id === 'rules' ? await import('./articles/rules.json', { with: { type: 'json' } }) : await import('./articles/details.json', { with: { type: 'json' } });
+  return file.default as RuleArticle;
+}

@@ -1,7 +1,5 @@
 import { publicRoleDescription } from './public-role-descriptions.js';
 
-export { ROLE_WIKI_DETAILS, type RoleWikiBlock, type RoleWikiDetail } from './role-wiki-details.js';
-
 export const WIKI_ORIGIN = 'https://clocktower-wiki.gstonegames.com';
 
 /** Catalogue display names differ from the Wiki page titles for exactly these IDs. */
@@ -16,4 +14,5 @@ export function wikiTitle(role: WikiRole): string {
 
 export const wikiUrl = (role: WikiRole) => `${WIKI_ORIGIN}/index.php?title=${encodeURIComponent(wikiTitle(role))}`;
 
-export const wikiSectionUrl = (role: WikiRole, anchor: string) => `${wikiUrl(role)}#${encodeURIComponent(anchor)}`;
+export const wikiSectionUrl = (role: WikiRole, anchor: string, revisionId?: number) =>
+  `${wikiUrl(role)}${revisionId ? '&oldid=' + revisionId : ''}#${encodeURIComponent(anchor)}`;
