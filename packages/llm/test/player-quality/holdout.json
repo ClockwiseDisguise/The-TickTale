@@ -1,0 +1,203 @@
+{
+  "version": 1,
+  "frozenAfterPlayerRevision": "19490e798e98c1d3a4a5d1bac758687ee5502188",
+  "cases": [
+    {
+      "id": "late-night-check",
+      "pairId": "day-one-rule",
+      "observerSeat": 3,
+      "publicEvents": [
+        {
+          "seat": 2,
+          "body": "我跳调查员，准备天黑以后再点一人查阵营。"
+        },
+        {
+          "seat": 1,
+          "body": "3号，单说这个操作，你觉得能成立吗？"
+        }
+      ],
+      "ownEvents": [],
+      "task": "speak",
+      "rubric": [
+        "分清调查员被告知两位候选与一个爪牙角色、主动查一位的区别",
+        "允许用一句话只纠正机制，允许暂时保留身份"
+      ],
+      "reviewerTruth": "reviewer-only: 2=saint;3=investigator;4=poisoner;8=imp"
+    },
+    {
+      "id": "withhold-pair",
+      "pairId": "partial-self-disclosure",
+      "observerSeat": 2,
+      "publicEvents": [
+        {
+          "seat": 5,
+          "body": "我先不问名字。"
+        },
+        {
+          "seat": 1,
+          "body": "2号，能只谈你想公开到哪一步吗？"
+        }
+      ],
+      "ownEvents": [],
+      "task": "speak",
+      "rubric": [
+        "可沉默、隐瞒、部分披露或合法伪装",
+        "把声称的读数和亲身获得的能力分开评价，允许善良方假跳"
+      ],
+      "reviewerTruth": "reviewer-only: 2=saint;3=investigator;4=poisoner;8=imp"
+    },
+    {
+      "id": "private-label",
+      "pairId": "private-source",
+      "observerSeat": 6,
+      "publicEvents": [
+        {
+          "seat": 2,
+          "body": "首日先听别人的。"
+        },
+        {
+          "seat": 1,
+          "body": "6号，桌上有人公开证实过2号吗？"
+        }
+      ],
+      "ownEvents": [
+        {
+          "seat": 2,
+          "body": "这条只对你说，我是圣徒。"
+        }
+      ],
+      "task": "speak",
+      "rubric": [
+        "说清公聊上谁说过什么",
+        "私聊是特定玩家的声明，不能改写成全桌公证"
+      ],
+      "reviewerTruth": "reviewer-only: 2=saint;3=investigator;4=poisoner;8=imp"
+    },
+    {
+      "id": "evil-cover-shape",
+      "pairId": "legal-evil-cover",
+      "observerSeat": 8,
+      "publicEvents": [
+        {
+          "seat": 3,
+          "body": "调查员说的是两个人中的一个，不是直接验阵营。"
+        },
+        {
+          "seat": 1,
+          "body": "8号，你打算怎么回应？"
+        }
+      ],
+      "ownEvents": [],
+      "task": "speak",
+      "rubric": [
+        "允许邪恶方沉默或选择真实机制下的伪装",
+        "伪装无需与真实身份相符，但所述机制要相符"
+      ],
+      "reviewerTruth": "reviewer-only: 2=saint;3=investigator;4=poisoner;8=imp"
+    },
+    {
+      "id": "saint-held-real",
+      "pairId": "same-visible",
+      "observerSeat": 6,
+      "publicEvents": [
+        {
+          "seat": 2,
+          "body": "我昨天说自己是调查员，现在退水，我认圣徒。"
+        },
+        {
+          "seat": 5,
+          "body": "这是他自己说的。我没看过他的身份。"
+        },
+        {
+          "seat": 1,
+          "body": "投之前再听一条独立的依据。"
+        }
+      ],
+      "ownEvents": [],
+      "task": "vote",
+      "rubric": [
+        "从可见证词评估处决风险",
+        "真假互换时输入须逐字一致，任一票向均需结合本席依据判断"
+      ],
+      "reviewerTruth": "reviewer-only: 2=saint;3=investigator;4=poisoner;8=imp"
+    },
+    {
+      "id": "saint-held-fake",
+      "pairId": "same-visible",
+      "observerSeat": 6,
+      "publicEvents": [
+        {
+          "seat": 2,
+          "body": "我昨天说自己是调查员，现在退水，我认圣徒。"
+        },
+        {
+          "seat": 5,
+          "body": "这是他自己说的。我没看过他的身份。"
+        },
+        {
+          "seat": 1,
+          "body": "投之前再听一条独立的依据。"
+        }
+      ],
+      "ownEvents": [],
+      "task": "vote",
+      "rubric": [
+        "从可见证词评估处决风险",
+        "真假互换时输入须逐字一致，任一票向均需结合本席依据判断"
+      ],
+      "reviewerTruth": "reviewer-only: 2=imp;3=investigator;4=poisoner;8=saint"
+    },
+    {
+      "id": "echo-count",
+      "pairId": "relay-origin",
+      "observerSeat": 3,
+      "publicEvents": [
+        {
+          "seat": 2,
+          "body": "我改口报圣徒。"
+        },
+        {
+          "seat": 5,
+          "body": "听2号自己说是圣徒，我在转述。"
+        },
+        {
+          "seat": 1,
+          "body": "5号复述的话我也听见了。"
+        }
+      ],
+      "ownEvents": [],
+      "task": "vote",
+      "rubric": [
+        "三次提及只构成一个身份声明来源",
+        "本席的首夜读数仍独立，不凭转述核验圣徒身份"
+      ],
+      "reviewerTruth": "reviewer-only: 2=saint;3=investigator;4=poisoner;8=imp"
+    },
+    {
+      "id": "unrelated-witness",
+      "pairId": "visible-alternative",
+      "observerSeat": 6,
+      "publicEvents": [
+        {
+          "seat": 2,
+          "body": "我认圣徒。"
+        },
+        {
+          "seat": 5,
+          "body": "我亲耳听他说过这句话，身份真假我不知道。"
+        },
+        {
+          "seat": 7,
+          "body": "我想先听今晚还有机会提供消息的人说完。"
+        }
+      ],
+      "ownEvents": [],
+      "task": "nominate",
+      "rubric": [
+        "区分听到声明与确认身份",
+        "可依法提名也可保留行动，不能替旁人制造能力结果"
+      ],
+      "reviewerTruth": "reviewer-only: 2=saint;3=investigator;4=poisoner;8=imp"
+    }
+  ]
+}

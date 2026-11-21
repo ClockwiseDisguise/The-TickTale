@@ -10,14 +10,15 @@ import { captureContext, type ControllerFactory, type QualityCase } from './fixt
 type Request = { messages: { role: string; content: string }[]; model: string; [key: string]: unknown };
 interface FrozenCase { id: string; context: PlayerContext; task: PlayerQuestion | PlayerSpeechOpportunity; method: 'speak' | 'decide'; request: Request }
 interface Manifest {
-  version: 1; fixtureDigest: string; sourceRevision: string; sourceDigest: string;
+  version: 1; corpus?: 'holdout'; fixtureDigest: string; sourceRevision: string; sourceDigest: string;
   parameters: { model: string; temperature: number; maxTokens: number }; cases: FrozenCase[];
 }
 type ProviderFactory = (options: { loadCredentials: () => Promise<readonly LlmModelCredential[]>; fetch: ChatFetch;
   temperature: number; maxTokens: number; timeoutMs: number; totalBudgetMs: number }) => LlmPlayer;
 const digest = (input: string) => createHash('sha256').update(input).digest('hex');
-const casePath = new URL('./cases.json', import.meta.url);
-export const loadCases = () => JSON.parse(readFileSync(casePath, 'utf8')) as { version: number; cases: QualityCase[] };
+type Corpus = 'design' | 'holdout';
+const casePath = (corpus: Corpus) => new URL(corpus === 'holdout' ? './holdout.json' : './cases.json', import.meta.url);
+export const loadCases = (corpus: Corpus = 'design') => JSON.parse(readFileSync(casePath(corpus), 'utf8')) as { version: number; cases: QualityCase[] };
 function git(root: string, args: string[]) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
 }
@@ -57,10 +58,10 @@ async function invoke(provider: ProviderFactory, row: Omit<FrozenCase, 'request'
     timeoutMs: 45000, totalBudgetMs: 100000 });
   return row.method === 'speak' ? player.speak(row.context, row.task as PlayerSpeechOpportunity) : player.decide(row.context, row.task as PlayerQuestion);
 }
-export async function exportPrompts(root: string, model = process.env.TICKTALE_QUALITY_MODEL || 'frozen-model'): Promise<Manifest> {
+export async function exportPrompts(root: string, model = process.env.TICKTALE_QUALITY_MODEL || 'frozen-model', corpusId: Corpus = 'design'): Promise<Manifest> {
   root = resolve(root);
-  const { controller, provider } = await modules(root), corpus = loadCases();
-  const parameters = { model, temperature: 0.7, maxTokens: 1024 };
+  const { controller, provider } = await modules(root), corpus = loadCases(corpusId);
+  const parameters = { model, temperature: 0.7, maxTokens: corpusId === 'holdout' ? 640 : 1024 };
   const cases: FrozenCase[] = [];
   for (const item of corpus.cases) {
     const captured = await captureContext(controller, item);
@@ -78,17 +79,20 @@ export async function exportPrompts(root: string, model = process.env.TICKTALE_Q
     cases.push({ ...row, request });
   }
   const equivalent = cases.filter(row => row.id.startsWith('saint-'));
-  if (JSON.stringify(equivalent[0]?.request) !== JSON.stringify(equivalent[1]?.request)) throw new Error('Identical-view requests diverged');
-  return { version: 1, fixtureDigest: digest(readFileSync(casePath, 'utf8')), ...provenance(root), parameters, cases };
+  if (equivalent.length !== 2 || JSON.stringify(equivalent[0]!.request) !== JSON.stringify(equivalent[1]!.request)) throw new Error('Identical-view requests diverged');
+  return { version: 1, ...(corpusId === 'holdout' && {corpus: corpusId}), fixtureDigest: digest(readFileSync(casePath(corpusId), 'utf8')), ...provenance(root), parameters, cases };
 }
 
 export async function sampleFrozen(root: string, manifest: Manifest, credential: LlmModelCredential, transport: ChatFetch, samples = 1) {
   const current = provenance(resolve(root));
   if (current.sourceRevision !== manifest.sourceRevision || current.sourceDigest !== manifest.sourceDigest) throw new Error('Frozen source does not match current source');
-  if (manifest.fixtureDigest !== digest(readFileSync(casePath, 'utf8'))) throw new Error('Frozen fixture mismatch');
+  const corpusId = manifest.corpus ?? 'design';
+  if (manifest.fixtureDigest !== digest(readFileSync(casePath(corpusId), 'utf8'))) throw new Error('Frozen fixture mismatch');
   if (credential.model !== manifest.parameters.model && manifest.parameters.model !== 'frozen-model') throw new Error('Frozen model mismatch');
   if (!Number.isSafeInteger(samples) || samples < 1) throw new Error('Invalid sample count');
-  const fresh = await exportPrompts(root, manifest.parameters.model);
+  const fresh = await exportPrompts(root, manifest.parameters.model, corpusId);
+  if (corpusId === 'holdout' && (samples !== 1 || JSON.stringify(manifest.cases.map(row => row.id)) !== JSON.stringify(fresh.cases.map(row => row.id))))
+    throw new Error('Holdout sampling requires exactly one pass over the eight frozen cases');
   for (const row of manifest.cases) {
     if (JSON.stringify(fresh.cases.find(item => item.id === row.id)) !== JSON.stringify(row)) throw new Error('Frozen request or parser task mismatch');
   }
@@ -99,11 +103,14 @@ export async function sampleFrozen(root: string, manifest: Manifest, credential:
     const usage = { received: 0, input: 0, output: 0, total: 0 };
     let intent: unknown = null, outcome = 'success';
     const fetch: ChatFetch = async (url, init) => {
-      requests++;
+      if (corpusId === 'holdout' && requests >= 1) throw new Error('First-response sample already sent');
       const request = JSON.parse(init.body) as Request;
-      inputChars += request.messages.reduce((sum, message) => sum + message.content.length, 0);
       const expected = { ...row.request, model: credential.model };
-      if (requests === 1 && JSON.stringify(request) !== JSON.stringify(expected)) throw new Error('Frozen first request mismatch');
+      if (!requests && JSON.stringify(request) !== JSON.stringify(expected)) throw new Error('Frozen first request mismatch');
+      if (corpusId === 'holdout' && !(typeof request.max_tokens === 'number' && request.max_tokens > 0 && request.max_tokens <= 640))
+        throw new Error('Holdout output cap exceeded');
+      requests++;
+      inputChars += request.messages.reduce((sum, message) => sum + message.content.length, 0);
       const response = await transport(url, init);
       return { ok: response.ok, status: response.status, json: async () => {
         const payload = await response.json();
@@ -140,18 +147,20 @@ export async function runCli(args: string[]) {
     for (let index = 0; index < args.length; index++) {
       const arg = args[index]!;
       if (flags.has(arg) || values.has(arg)) throw new Error('Duplicate argument');
-      if (arg === '--live' || arg === '--export-prompts') flags.add(arg);
+      if (arg === '--live' || arg === '--export-prompts' || arg === '--holdout') flags.add(arg);
       else if (['--source-root', '--out', '--input', '--samples'].includes(arg) && args[index + 1] && !args[index + 1]!.startsWith('--')) values.set(arg, args[++index]!);
       else throw new Error('Invalid argument');
     }
     const root = values.get('--source-root'), out = values.get('--out');
+    const holdoutExport = flags.delete('--holdout');
+    if (holdoutExport && !flags.has('--export-prompts')) throw new Error('Use --holdout when exporting');
     if (!root || !out || flags.size !== 1) throw new Error('Required: --source-root ROOT (--export-prompts | --live --input FILE) --out FILE');
     if (existsSync(resolve(out))) throw new Error('Output already exists');
     // Reserve output beside destination before loading credentials or making paid requests.
     temporary = resolve(dirname(resolve(out)), `.player-quality-${randomUUID()}.tmp`);
     descriptor = openSync(temporary, 'wx', 0o600);
     let artifact: unknown, failures = 0;
-    if (flags.has('--export-prompts')) artifact = await exportPrompts(root);
+    if (flags.has('--export-prompts')) artifact = await exportPrompts(root, undefined, holdoutExport ? 'holdout' : 'design');
     else {
       const input = values.get('--input');
       if (!input) throw new Error('--live requires --input');
