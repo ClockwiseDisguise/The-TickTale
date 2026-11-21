@@ -42,7 +42,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   let singlePlayer: ReturnType<typeof createSinglePlayerService> | undefined;
   let wikiKnowledge: ReturnType<typeof createPlayerWikiKnowledge> | undefined;
   try {
-const release = createReleaseGate({ now, marker: options.releaseDrainFile, stamp: options.releaseStampFile, verification: options.releaseVerificationFile });
+    const release = createReleaseGate({ now, marker: options.releaseDrainFile, stamp: options.releaseStampFile, verification: options.releaseVerificationFile });
     const wiki = (options.createWikiKnowledge ?? createPlayerWikiKnowledge)({ now });
     wikiKnowledge = wiki;
     const build = release.status().build;

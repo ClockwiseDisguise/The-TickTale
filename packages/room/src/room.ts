@@ -196,7 +196,7 @@ export function roomView(room: Room): RoomView {
     members: room.members.map((member) => ({
       accountId: member.accountId, displayName: member.displayName, seat: member.seat, joinedAt: member.joinedAt,
       ...(member.avatar ? { avatar: member.avatar } : {}),
-...(member.ai === true ? { ai: true as const } : {}),
+      ...(member.ai === true ? { ai: true as const } : {}),
     })),
     version: room.version, createdAt: room.createdAt, updatedAt: room.updatedAt,
   };

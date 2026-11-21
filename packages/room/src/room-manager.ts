@@ -491,7 +491,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     if (!await deps.repository.save(draft, latest.version)) throw new RoomError('version-conflict', 'room changed; reload before retrying');
     nextReclaimAt = Math.min(nextReclaimAt, endedAt + finishedRoomTtlMs);
     notify(id);
-// 先停掉在途模型请求，再交给宿主落战绩；清理失败不能让已提交的终局回滚。
+    // 先停掉在途模型请求，再交给宿主落战绩；清理失败不能让已提交的终局回滚。
     runHook(() => deps.onRoomEnded?.(id, session.gameId));
     if (deps.onGameFinished && verdict) {
       const players = session.state.players.flatMap<FinishedGamePlayer>(player => {
@@ -741,7 +741,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         });
       });
     },
-leave: (id, actorId) => change(id, (room) => {
+    leave: (id, actorId) => change(id, (room) => {
       requireHumanMember(room, actorId);
       if (room.members.every(member => member.accountId === actorId || member.ai)) {
         transitionRoom(room, 'close');
@@ -946,7 +946,7 @@ leave: (id, actorId) => change(id, (room) => {
         throw new RoomError('invalid-player-count', `seat count must be between ${min} and ${max}`);
       }
       if (seatCount === room.seatCount) return false;
-const occupied = room.members
+      const occupied = room.members
         .flatMap((member) => !member.ai && member.seat !== null && member.seat > seatCount ? [member.seat] : [])
         .sort((left, right) => left - right);
       if (occupied.length > 0) {
@@ -982,7 +982,7 @@ const occupied = room.members
         }
         if (current.storyteller.kind === 'ai') prepared.rolePresets = randomRolePresets(prepared, deps.registry, deps.random);
         const { script, seats, setupChoices } = startSeats(prepared, deps.registry);
-if (current.storyteller.kind === 'ai' && (!current.aiOwnerId || !await deps.aiAvailable?.(current.aiOwnerId))) {
+        if (current.storyteller.kind === 'ai' && (!current.aiOwnerId || !await deps.aiAvailable?.(current.aiOwnerId))) {
           throw new RoomError('ai-model-unavailable', '说书人尚未配置可用模型');
         }
         // 开局瞬间的房主是本局付费者：补位后房主被换成没有模型的账号时在这里拒绝。
