@@ -26,7 +26,7 @@ MVP（阶段 1）只做共享房间 AI 补位，**暂不改入口、不删单人
 | 文件 | 改动 |
 | --- | --- |
 | [packages/protocol/src/dto/room.ts:11](../packages/protocol/src/dto/room.ts#L11) | `roomMemberSchema` 增加 `ai: z.literal(true).optional()` |
-| [packages/protocol/src/dto/room.ts:41](../packages/protocol/src/dto/room.ts#L41) | `superRefine` 增加两条不变量：AI 成员必须 `seat !== null`；AI 成员的 `accountId !== hostId` |
+| [packages/protocol/src/dto/room.ts:43](../packages/protocol/src/dto/room.ts#L43) | `superRefine` 增加两条不变量：AI 成员必须 `seat !== null`；AI 成员的 `accountId !== hostId` |
 | [packages/protocol/src/rest/rooms.ts:48](../packages/protocol/src/rest/rooms.ts#L48) | `preparationRequestSchemas` 增加 `room.fillAiSeats` / `room.clearAiSeats`，payload 均为 `roomRequestSchema`（无参数）；`chat.typing` 直接复用 `roomRequestSchema` |
 | [packages/protocol/src/envelope.ts:25](../packages/protocol/src/envelope.ts#L25) | `clientRequestSchema` 注册以上三个类型 |
 
@@ -45,9 +45,9 @@ export interface RoomMember extends RoomActor {
 ```
 
 不需要给 `Room` 加字段：付费者就是开局瞬间的 `room.hostId`，由 `onGameStarted(room)` 直接读取；与 `aiOwnerId`（AI 说书人）无关，切换说书人也不影响。
-[room.ts:189](../packages/room/src/room.ts#L189) 的 `roomView` 逐字段投影时带上 `...(member.ai ? { ai: true } : {})`；`cloneRoom` 已是成员浅拷贝，自动保留。
+[room.ts:191](../packages/room/src/room.ts#L191) 的 `roomView` 逐字段投影时带上 `...(member.ai ? { ai: true } : {})`；`cloneRoom` 已是成员浅拷贝，自动保留。
 
-**管理器**：[packages/room/src/room-manager.ts:133](../packages/room/src/room-manager.ts#L133)
+**管理器**：[packages/room/src/room-manager.ts:141](../packages/room/src/room-manager.ts#L141)
 
 新增两个方法：
 
@@ -56,44 +56,44 @@ fillAiSeats(roomId, actorId): Promise<RoomView>;
 clearAiSeats(roomId, actorId): Promise<RoomView>;
 ```
 
-`fillAiSeats` 的写入在**一次 `change()` 内**完成（[room-manager.ts:351](../packages/room/src/room-manager.ts#L351)，单次 CAS、单次 notify）；异步检查放在 `change` 外，与 `chooseStoryteller`（[room-manager.ts:745-748](../packages/room/src/room-manager.ts#L745)）同构：
+`fillAiSeats` 的写入在**一次 `change()` 内**完成（[room-manager.ts:381](../packages/room/src/room-manager.ts#L381)，单次 CAS、单次 notify）；异步检查放在 `change` 外，与 `chooseStoryteller`（[room-manager.ts:826-831](../packages/room/src/room-manager.ts#L826)）同构：
 
-1. `change` 外预检：`loadLobby` → `requirePreparationController(room, actorId)`（AI 房即房主，真人房即说书人，见 [lobby.ts:25](../packages/room/src/lobby.ts#L25)）→ `room.status === 'lobby'` → `await deps.aiAvailable?.(room.hostId)`，否则抛 `ai-model-unavailable`（沿用 [room-manager.ts:748](../packages/room/src/room-manager.ts#L748) 的检查与文案）。校验的是付费房主而不是补位操作者，真人主持房里说书人补位不要求自己配置模型；预检与写入之间房主被转让的，以开局时的复核为准。
-2. `change` 回调内复核 `requirePreparationController` 与 `status`，再从 1 到 `seatCount` 找空座，逐座直接 push 成员：`{ accountId: deps.aiMemberId(), displayName: 'AI 玩家 N号', seat, joinedAt, ai: true }`；**不调用 `room.join`**——假账号没有密钥、不该走 `joinThrottle`，而且一次写入才能保证原子性。
+1. `change` 外预检：`loadLobby` → `requirePreparationController(room, actorId)`（AI 房即房主，真人房即说书人，见 [lobby.ts:25](../packages/room/src/lobby.ts#L25)）→ `room.status === 'lobby'` → `await deps.aiAvailable?.(room.hostId)`，否则抛 `ai-model-unavailable`（沿用 [room-manager.ts:831](../packages/room/src/room-manager.ts#L831) 的检查与文案）。校验的是付费房主而不是补位操作者，真人主持房里说书人补位不要求自己配置模型；预检与写入之间房主被转让的，以开局时的复核为准。
+2. `change` 回调内复核 `requirePreparationController` 与 `status`，再从 1 到 `seatCount` 找空座，逐座直接 push 成员：`{ accountId: deps.aiMemberId(), displayName: 'AI 玩家 N号', seat, joinedAt, ai: true }`；**不调用 `room.join`**——假账号没有密钥、不该走 `joinThrottle`，而且一次写入才能保证原子性。生成的 `accountId` 若与房内现有成员重复，直接抛 `invalid-configuration` 并放弃整次补位（投影要求成员 id 唯一，先落库再在投影校验时报错会留下坏房间）。
 3. 每座前检查 `members.length < memberLimit`（默认 32，座位最多 20，正常不会触发；自定义小上限时填到上限为止）。
 
-`clearAiSeats`：移除所有 `ai` 成员，幂等 no-op，不涉及付费者记录（付费者只在开局时确定）。
+`clearAiSeats`：移除所有 `ai` 成员，幂等 no-op，不涉及付费者记录（付费者只在开局时确定）。它只删除已有座位，不依赖 `aiMemberId`：无生成器的运行时也能清理载入的 AI 房间。
 
 一旦存在 AI 成员，`roomViewSchema` 的两条新不变量就生效：下列守卫（尤其 leave / kick / removeSeat / setSeatCount）必须与 `fillAiSeats` 在同一次提交落地，否则普通房间操作就可能产出无法通过投影校验的房间（宿主表现为 500）。
 
 **依赖端口**：[room-manager.ts:98](../packages/room/src/room-manager.ts#L98) 增加
 
 ```ts
-readonly aiMemberId?: () => AccountId;        // 未提供时 fill/clear 报 forbidden（隔离运行时收紧）
+readonly aiMemberId?: () => AccountId;        // 未提供时 fill 报 forbidden（隔离运行时收紧）；clear 只删除已有 AI，不受此限
 readonly onGameStarted?: (room: Room) => void; // 开局后启动 AI 控制器
 readonly onRoomEnded?: (roomId: RoomId) => void;  // 终局清理
 readonly onRoomDisposed?: (roomId: RoomId) => void; // 关房/回滚/回收清理
 ```
 
-`aiMemberId` 缺失时 `fillAiSeats` 抛 `forbidden`：单人对局/单人模拟的隔离运行时复用同一 `createRoomManager`（[create-application.ts:52](../apps/server/src/application/create-application.ts#L52)），不能让模拟接口凭空造出永不行动的 AI。
+`aiMemberId` 缺失时 `fillAiSeats` 抛 `forbidden`：单人对局/单人模拟的隔离运行时复用同一 `createRoomManager`（[create-application.ts:52](../apps/server/src/application/create-application.ts#L52)），不能让模拟接口凭空造出永不行动的 AI。`clearAiSeats` 不做这项检查——删除不需要生成账号，隔离运行时仍可清理从其他运行时载入的带 AI 房间。
 
 **守卫补充**（都只是几行）：
 
 | 位置 | 规则 |
 | --- | --- |
-| [transferHost:732](../packages/room/src/room-manager.ts#L732) / [transferStoryteller:770](../packages/room/src/room-manager.ts#L770) | 目标是 AI → `forbidden` |
-| [assignSeat:724](../packages/room/src/room-manager.ts#L724) / [removeFromSeat:728](../packages/room/src/room-manager.ts#L728) | 目标是 AI → 拒绝（AI 座位只经 fill/clear/kick 变更） |
-| [ban:788](../packages/room/src/room-manager.ts#L788) | 目标是 AI → 拒绝（不写假 id 进黑名单） |
-| [kick:781](../packages/room/src/room-manager.ts#L781) | 目标是 AI → 允许，等价"移除这个 AI 座位"，权限从 `requireHost` 放宽为 `requirePreparationController`（否则真人主持房里能补 AI 的说书人无法单个移除）；人类目标维持 host-only |
-| [leave:710](../packages/room/src/room-manager.ts#L710) | 先算"剩余真人"：移除本人后没有真人 → 直接 `close` 并清空成员（否则房主会被 AI 卡住："must-transfer-host" 却无法转给 AI） |
-| [removeSeat:873](../packages/room/src/room-manager.ts#L873) | 命中的座位是 AI → 删除该成员；不能沿用"退回旁观"，否则违反"AI 必须占座"不变量、投影直接失败。人类维持现状：退回旁观 |
-| [setSeatCount:891](../packages/room/src/room-manager.ts#L891) | 超出新范围的 **AI** 自动移除；有人类占用超范围座位时维持现状，报 `invalid-player-count` |
+| [transferHost:815](../packages/room/src/room-manager.ts#L815) / [transferStoryteller:853](../packages/room/src/room-manager.ts#L853) | 目标是 AI → `forbidden` |
+| [assignSeat:805](../packages/room/src/room-manager.ts#L805) / [removeFromSeat:810](../packages/room/src/room-manager.ts#L810) | 目标是 AI → 拒绝（AI 座位只经 fill/clear/kick 变更） |
+| [ban:874](../packages/room/src/room-manager.ts#L874) | 目标是 AI → 拒绝（不写假 id 进黑名单） |
+| [kick:865](../packages/room/src/room-manager.ts#L865) | 目标是 AI → 允许，等价"移除这个 AI 座位"，权限从 `requireHost` 放宽为 `requirePreparationController`（否则真人主持房里能补 AI 的说书人无法单个移除）；人类目标维持 host-only |
+| [leave:744](../packages/room/src/room-manager.ts#L744) | 先算"剩余真人"：移除本人后没有真人 → 直接 `close` 并清空成员（否则房主会被 AI 卡住："must-transfer-host" 却无法转给 AI）；删房后与 `close` 共用清理入口释放 AI 控制器 |
+| [removeSeat:962](../packages/room/src/room-manager.ts#L962) | 命中的座位是 AI → 删除该成员；不能沿用"退回旁观"，否则违反"AI 必须占座"不变量、投影直接失败。人类维持现状：退回旁观 |
+| [setSeatCount:983](../packages/room/src/room-manager.ts#L983) | 超出新范围的 **AI** 自动移除；有人类占用超范围座位时维持现状，报 `invalid-player-count` |
 
 **生命周期钩子落点**：
 
-- [startGame:972-979](../packages/room/src/room-manager.ts#L972)：创建会话前若存在 AI 成员，按开局房主校验 `await deps.aiAvailable?.(prepared.hostId)`，失败抛 `ai-model-unavailable`（覆盖"补位后房主被换成没有模型的账号"）；`session.start` 成功后、终局判断前调用 `onGameStarted(prepared)`；失败分支用 `onRoomDisposed`。
-- [finishRoom:462-484](../packages/room/src/room-manager.ts#L462)：`save + notify` 后先 `onRoomEnded(id)`，再走 `onGameFinished`（先取消在途模型请求，再做副作用）。
-- [reclaimSession:414](../packages/room/src/room-manager.ts#L414)：内部调用 `onRoomDisposed(id)`，覆盖 `close`（:818）、`forceClose`（:543）、TTL 回收（:438）和开局失败回滚。
+- [startGame:1003-1094](../packages/room/src/room-manager.ts#L1003)：创建会话前若存在 AI 成员，按开局房主校验 `await deps.aiAvailable?.(prepared.hostId)`（:1026），失败抛 `ai-model-unavailable`（覆盖"补位后房主被换成没有模型的账号"）；`session.start` 成功后、终局判断前调用 `onGameStarted(cloneRoom(playing))`（:1087，钩子收到已落库的 playing 状态快照，且改动不会污染本次返回的视图）；失败分支用 `onRoomDisposed`。
+- [finishRoom:483-520](../packages/room/src/room-manager.ts#L483)：`save + notify` 后先 `onRoomEnded(id)`（:495），再走 `onGameFinished`（先取消在途模型请求，再做副作用）。
+- [reclaimSession:444-450](../packages/room/src/room-manager.ts#L444)：内部调用 `onRoomDisposed(id)`，覆盖 `close`（:900）、`forceClose`（:573）、TTL 回收（:455-469）、最后真人离开（:744）和开局失败回滚。
 
 ### 3. 应用层（复用现有 AI 玩家控制器，不重写）
 
@@ -127,7 +127,7 @@ createRoomAiSeats({ application, createPlayer, now?, random?, onFailure? }): {
 
 **战绩口径**：
 
-- [game-outcome.ts:4](../packages/room/src/game-outcome.ts#L4) `FinishedGamePlayer` 增加 `ai?: true`；[room-manager.ts:466](../packages/room/src/room-manager.ts#L466) 从 `member.ai` 映射。
+- [game-outcome.ts:4](../packages/room/src/game-outcome.ts#L4) `FinishedGamePlayer` 增加 `ai?: true`；[room-manager.ts:507](../packages/room/src/room-manager.ts#L507) 从 `member.ai` 映射。
 - [create-application.ts:73](../apps/server/src/application/create-application.ts#L73) 的 `onGameFinished` 开头：`if (result.players.some(p => p.ai)) { logger.info(...); return; }`。
 - 结果：整局不写 `game_records`，所有参与者（含真人）都没有这条历史。这是 MVP 的显式取舍——现有表没有"ranked"列，只跳过统计但仍写历史需要改 schema + 历史接口，不做。
 
@@ -163,7 +163,7 @@ createRoomAiSeats({ application, createPlayer, now?, random?, onFailure? }): {
 | [projectSnapshot.ts:33-35](../apps/web/src/features/game/adapter/projectSnapshot.ts#L33) | `aiControlled: member.ai === true \|\| isAiPlayer?.(member.accountId)` |
 | [createRemoteAdapter.ts:182](../apps/web/src/features/game/adapter/createRemoteAdapter.ts#L182) 附近 | 增加两个 case：`requirePublicSetup()` 后发 `room.fillAiSeats` / `room.clearAiSeats` |
 | [RoomMembersPanel.tsx:5](../apps/web/src/features/game/room/RoomMembersPanel.tsx#L5) | 新 props：`canFillAi`、`canRemoveAi`、`aiSeatCount`、`onFillAi`、`onClearAi` |
-| [PublicSetupPanel.tsx:27](../apps/web/src/features/game/preparation/PublicSetupPanel.tsx#L27) | "已入座 X/Y" 旁加一行提示，指向成员面板的 AI 补位 |
+| [PublicSetupPanel.tsx:29](../apps/web/src/features/game/preparation/PublicSetupPanel.tsx#L29) | "已入座 X/Y" 旁加一行提示，指向成员面板的 AI 补位 |
 
 `RoomMembersPanel` 的具体表现：
 

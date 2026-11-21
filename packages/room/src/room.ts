@@ -103,6 +103,8 @@ export interface RoomMember extends RoomActor {
   /** null 表示未占玩家座位；说书人必须保持 null。 */
   seat: number | null;
   readonly joinedAt: number;
+  /** 服务端补位的 AI 座位：仅 fillAiSeats 新增；clearAiSeats、kick、removeSeat、缩座与最后真人离开时删除。 */
+  readonly ai?: true;
 }
 
 /**
@@ -194,6 +196,7 @@ export function roomView(room: Room): RoomView {
     members: room.members.map((member) => ({
       accountId: member.accountId, displayName: member.displayName, seat: member.seat, joinedAt: member.joinedAt,
       ...(member.avatar ? { avatar: member.avatar } : {}),
+      ...(member.ai ? { ai: true as const } : {}),
     })),
     version: room.version, createdAt: room.createdAt, updatedAt: room.updatedAt,
   };

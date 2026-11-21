@@ -10,6 +10,8 @@ export interface FinishedGamePlayer {
   readonly alignment: Alignment;
   readonly won: boolean;
   readonly alive: boolean;
+  /** 服务端补位的 AI 座位；含 AI 的对局整局不进战绩。 */
+  readonly ai?: true;
 }
 
 /** 房间层向宿主报告的一局最终结果。 */
