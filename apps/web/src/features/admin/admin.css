@@ -1,5 +1,8 @@
 .admin-page { padding-bottom: 32px; }
 .admin-identity { display: inline-flex; align-items: center; gap: 8px; color: var(--gold); font-size: .875rem; }
+.admin-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.admin-tabs::-webkit-scrollbar { display: none; }
+.admin-tabs > button { flex: 0 0 auto; white-space: nowrap; }
 .admin-body { padding: 24px; }
 .admin-filters { display: flex; align-items: end; gap: 16px; }
 .admin-filters > .field:first-child { flex: 1; }

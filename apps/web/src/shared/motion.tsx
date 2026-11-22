@@ -23,6 +23,12 @@ export function MotionTabs({ activeKey, label, className = '', style, children }
       marker.style.transform = `translateX(${active.offsetLeft}px)`;
       marker.style.opacity = '1';
       root.querySelectorAll<HTMLElement>('[role="tab"]').forEach(tab => { tab.tabIndex = tab === active ? 0 : -1; });
+      if (root.scrollWidth <= root.clientWidth + 1) return;
+      const start = active.offsetLeft;
+      const end = start + active.offsetWidth;
+      if (start >= root.scrollLeft && end <= root.scrollLeft + root.clientWidth) return;
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      root.scrollTo({ left: Math.max(0, start - (root.clientWidth - active.offsetWidth) / 2), behavior: reduced ? 'auto' : 'smooth' });
     };
     measure();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
