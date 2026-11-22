@@ -1,7 +1,8 @@
 import type { AccountEventDto, AccountProfileDto, ApiError, ChatEntryDto, ClientRequest, SnapshotDto } from '@ticktale/protocol';
 
 /** Authentication and projection belong to the application, never to the socket. */
-export type ApplicationActor = Pick<AccountProfileDto, 'id' | 'displayName'> & Partial<Pick<AccountProfileDto, 'avatar'>>;
+export type ApplicationActor = Pick<AccountProfileDto, 'id' | 'displayName'>
+  & Partial<Pick<AccountProfileDto, 'avatar' | 'avatarFrameId'>>;
 
 export interface Application {
   resolveSession(cookieHeader: string | undefined): Promise<AccountProfileDto | undefined>;

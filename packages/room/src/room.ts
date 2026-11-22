@@ -96,6 +96,8 @@ export interface RoomActor {
   readonly displayName: string;
   /** 账号头像的独立资源 URL；缺席表示使用占位头像。 */
   readonly avatar?: string;
+  /** 入房时冻结的头像框素材 id；素材本身由账号侧目录换算，未设置时不出现。 */
+  readonly avatarFrameId?: string;
 }
 
 export interface RoomMember extends RoomActor {
@@ -195,6 +197,7 @@ export function roomView(room: Room): RoomView {
     members: room.members.map((member) => ({
       accountId: member.accountId, displayName: member.displayName, seat: member.seat, joinedAt: member.joinedAt,
       ...(member.avatar ? { avatar: member.avatar } : {}),
+      ...(member.avatarFrameId ? { avatarFrameId: member.avatarFrameId } : {}),
       ...(member.ai === true ? { ai: true as const } : {}),
     })),
     version: room.version, createdAt: room.createdAt, updatedAt: room.updatedAt,

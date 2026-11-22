@@ -40,6 +40,9 @@ const messages: Partial<Record<ApiErrorCode, string>> = {
   'invalid-ai-preset': 'AI 预设配置无效，请检查名称与地址',
   'ai-preset-not-found': 'AI 预设不存在',
   'ai-preset-limit-reached': 'AI 预设数量已达上限',
+  'invalid-avatar-frame': '头像框素材格式或大小无效',
+  'avatar-frame-not-found': '头像框素材不存在或已删除',
+  'avatar-frame-disabled': '该头像框已停用，请选择其他头像框',
 };
 
 /** Never forward domain messages, database failures, stack traces or submitted input. */

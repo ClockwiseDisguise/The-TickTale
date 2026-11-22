@@ -57,6 +57,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       invitationCodes: container.invitationCodes,
       aiPresets: container.aiPresets,
       aiSettings: container.aiSettings,
+      avatarFrames: container.avatarFrames,
       captcha,
       logger: silentLogger,
     }));

@@ -1,23 +1,26 @@
 import type {
-  AccountAdministrationService, AccountService, AiPresetService, InvitationCodeService,
+  AccountAdministrationService, AccountService, AiPresetService, AvatarFrameService, InvitationCodeService,
 } from '@ticktale/accounts';
 import type { AccountId, RoomId } from '@ticktale/core';
 import type { RoomAdministration } from '@ticktale/room';
 import {
   adminAccountListRequestSchema, adminAccountListResponseSchema, adminAccountResponseSchema,
-  adminAiPresetListResponseSchema, adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
+  adminAiPresetListResponseSchema, adminAvatarFrameListResponseSchema,
+  adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
   adminServerStatusResponseSchema,
-  aiPresetResponseSchema,
-  createAiPresetRequestSchema, createInvitationCodeRequestSchema, deleteAiPresetResponseSchema,
+  aiPresetResponseSchema, avatarFrameResponseSchema,
+  createAiPresetRequestSchema, createAvatarFrameRequestSchema, createInvitationCodeRequestSchema,
+  deleteAiPresetResponseSchema, deleteAvatarFrameResponseSchema,
   invitationCodeListRequestSchema, invitationCodeListResponseSchema,
-  invitationCodeResponseSchema,
+  invitationCodeResponseSchema, replaceAvatarFrameImageRequestSchema,
   resetAccountPasswordRequestSchema, updateAccountEmailRequestSchema, updateAccountStatusRequestSchema,
-  updateAiPresetRequestSchema,
+  updateAiPresetRequestSchema, updateAvatarFrameRequestSchema,
 } from '@ticktale/protocol';
 import type {
-  AdminAccountListRequest, AdminRoomListRequest, CreateAiPresetRequest, CreateInvitationCodeRequest,
-  InvitationCodeListRequest, ResetAccountPasswordRequest, UpdateAccountEmailRequest, UpdateAccountStatusRequest,
-  UpdateAiPresetRequest,
+  AdminAccountListRequest, AdminRoomListRequest, CreateAiPresetRequest, CreateAvatarFrameRequest,
+  CreateInvitationCodeRequest, InvitationCodeListRequest, ReplaceAvatarFrameImageRequest,
+  ResetAccountPasswordRequest, UpdateAccountEmailRequest, UpdateAccountStatusRequest, UpdateAiPresetRequest,
+  UpdateAvatarFrameRequest,
 } from '@ticktale/protocol';
 import { consoleLogger, type Logger } from '../../logger.js';
 import { readJsonBody } from '../body.js';
@@ -33,8 +36,10 @@ export interface AdminHttpDeps extends SessionAuthDeps {
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
   readonly aiPresets: AiPresetService;
+  readonly avatarFrames: AvatarFrameService;
   readonly roomAdministration?: RoomAdministration;
   readonly bodyLimitBytes: number;
+  readonly avatarBodyLimitBytes: number;
   readonly logger?: Logger;
 }
 
@@ -47,6 +52,8 @@ const AI_PRESET_ACTIONS = /^\/api\/admin\/ai-presets\/([^/]+)$/;
 const AI_PRESET_DISABLE = /^\/api\/admin\/ai-presets\/([^/]+)\/disable$/;
 const AI_PRESET_ENABLE = /^\/api\/admin\/ai-presets\/([^/]+)\/enable$/;
 const AI_PRESET_CLEANUP = /^\/api\/admin\/ai-presets\/([^/]+)\/cleanup$/;
+const AVATAR_FRAME_IMAGE = /^\/api\/admin\/avatar-frames\/([^/]+)\/image$/;
+const AVATAR_FRAME_ACTION = /^\/api\/admin\/avatar-frames\/([^/]+)$/;
 
 /** 返回 true 表示已处理；false 交给宿主继续匹配并最终 404。 */
 export async function handleAdminRoutes(
@@ -210,6 +217,63 @@ export async function handleAdminRoutes(
     const preset = await deps.aiPresets.delete(pathIdentifier(aiPresetMatch[1]!));
     logAction(deps.logger, actor.id, 'ai-preset.delete', preset.id);
     sendJson(res, 200, deleteAiPresetResponseSchema.parse({ ok: true }));
+    return true;
+  }
+
+  if (method === 'GET' && path === '/api/admin/avatar-frames') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    sendJson(res, 200, adminAvatarFrameListResponseSchema.parse({ frames: await deps.avatarFrames.listAdmin() }));
+    return true;
+  }
+
+  if (method === 'POST' && path === '/api/admin/avatar-frames') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const input = parseBody<CreateAvatarFrameRequest>(
+      createAvatarFrameRequestSchema,
+      await readJsonBody(req, deps.avatarBodyLimitBytes),
+    );
+    const frame = await deps.avatarFrames.create(input);
+    logAction(deps.logger, actor.id, 'avatar-frame.create', frame.id);
+    sendJson(res, 201, avatarFrameResponseSchema.parse({ frame }));
+    return true;
+  }
+
+  const avatarFrameImageMatch = AVATAR_FRAME_IMAGE.exec(path);
+  if (avatarFrameImageMatch && method === 'PUT') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const input = parseBody<ReplaceAvatarFrameImageRequest>(
+      replaceAvatarFrameImageRequestSchema,
+      await readJsonBody(req, deps.avatarBodyLimitBytes),
+    );
+    const frame = await deps.avatarFrames.replaceImage(pathIdentifier(avatarFrameImageMatch[1]!), input.image);
+    logAction(deps.logger, actor.id, 'avatar-frame.image', frame.id);
+    sendJson(res, 200, avatarFrameResponseSchema.parse({ frame }));
+    return true;
+  }
+
+  const avatarFrameMatch = AVATAR_FRAME_ACTION.exec(path);
+  if (avatarFrameMatch && method === 'PATCH') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const input = parseBody<UpdateAvatarFrameRequest>(
+      updateAvatarFrameRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    const frame = await deps.avatarFrames.update(pathIdentifier(avatarFrameMatch[1]!), input);
+    logAction(deps.logger, actor.id, 'avatar-frame.update', frame.id);
+    sendJson(res, 200, avatarFrameResponseSchema.parse({ frame }));
+    return true;
+  }
+
+  if (avatarFrameMatch && method === 'DELETE') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const frame = await deps.avatarFrames.delete(pathIdentifier(avatarFrameMatch[1]!));
+    logAction(deps.logger, actor.id, 'avatar-frame.delete', frame.id);
+    sendJson(res, 200, deleteAvatarFrameResponseSchema.parse({ ok: true }));
     return true;
   }
 

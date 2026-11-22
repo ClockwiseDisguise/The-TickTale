@@ -82,6 +82,22 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
         .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
       return rows[0];
     },
+    async updateAvatarFrame(id, avatarFrameId) {
+      try {
+        const rows = await database.update(table).set({ avatarFrameId })
+          .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
+        return rows[0];
+      } catch (error) {
+        // 素材在用例层裁定后、写入前被并发删除：外键冲突等同该素材已不存在。
+        if (isForeignKeyViolation(error)) return undefined;
+        throw error;
+      }
+    },
+    async clearAvatarFrameReferences(avatarFrameId) {
+      // 显式清理保证存储行为一致；外键 ON DELETE SET NULL 只作兜底。
+      await database.update(table).set({ avatarFrameId: null })
+        .where(eq(table.avatarFrameId, avatarFrameId));
+    },
     async updateRecordsVisibility(id, recordsVisibility) {
       const rows = await database.update(table).set({ recordsVisibility })
         .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
@@ -122,10 +138,20 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
 
 /** PostgreSQL 唯一约束冲突；本仓库只会在 email 上触发。 */
 function isUniqueViolation(error: unknown): boolean {
+  return sqlState(error) === '23505';
+}
+
+/** 外键冲突：引用的头像框素材刚被并发删除。 */
+function isForeignKeyViolation(error: unknown): boolean {
+  return sqlState(error) === '23503';
+}
+
+function sqlState(error: unknown): string | undefined {
   let current: unknown = error;
   for (let depth = 0; current && typeof current === 'object' && depth < 4; depth++) {
-    if ((current as { code?: unknown }).code === '23505') return true;
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === 'string') return code;
     current = (current as { cause?: unknown }).cause;
   }
-  return false;
+  return undefined;
 }

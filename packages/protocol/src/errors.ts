@@ -25,6 +25,7 @@ export const apiErrorCodeSchema = z.enum([
   'game-record-not-found', 'game-record-forbidden', 'favorite-limit-reached',
   'invalid-ai-settings', 'ai-settings-unavailable', 'ai-settings-unreadable',
   'invalid-ai-preset', 'ai-preset-not-found', 'ai-preset-limit-reached',
+  'invalid-avatar-frame', 'avatar-frame-not-found', 'avatar-frame-disabled',
 ]);
 export const apiErrorSchema = z.strictObject({ code: apiErrorCodeSchema, message: z.string().min(1).max(256), retryAfterMs: z.number().int().nonnegative().optional() });
 export const errorResponseSchema = z.strictObject({ error: apiErrorSchema });

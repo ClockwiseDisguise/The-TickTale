@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { storytellerSchema } from '../dto/room.js';
 import {
-  accountProfileSchema, accountStatusSchema, aiPresetSchema, MAX_AI_BASE_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH,
+  accountProfileSchema, accountStatusSchema, aiPresetSchema, avatarDataUrlSchema, avatarFrameSchema,
+  MAX_AI_BASE_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AVATAR_FRAME_NAME_LENGTH,
   publicAccountProfileSchema,
 } from '../dto/account.js';
 import {
@@ -85,6 +86,36 @@ export const aiPresetResponseSchema = z.strictObject({
 });
 
 export const deleteAiPresetResponseSchema = z.strictObject({ ok: z.literal(true) });
+
+/** 管理端素材投影：包含停用条目与时间戳；名称规范化由 accounts 裁定。 */
+export const adminAvatarFrameSchema = avatarFrameSchema.extend({
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  /** 非空表示停用：不再可新选，已入房冻结的 id 仍可渲染。 */
+  disabledAt: timestampSchema.nullable(),
+});
+
+export const adminAvatarFrameListResponseSchema = z.strictObject({
+  frames: z.array(adminAvatarFrameSchema),
+});
+
+const avatarFrameNameInput = z.string().min(1).max(MAX_AVATAR_FRAME_NAME_LENGTH * 2);
+
+export const createAvatarFrameRequestSchema = z.strictObject({
+  name: avatarFrameNameInput,
+  image: avatarDataUrlSchema,
+});
+
+export const updateAvatarFrameRequestSchema = z.strictObject({
+  name: avatarFrameNameInput.optional(),
+  disabled: z.boolean().optional(),
+}).refine((input) => input.name !== undefined || input.disabled !== undefined, 'at least one field is required');
+
+export const replaceAvatarFrameImageRequestSchema = z.strictObject({ image: avatarDataUrlSchema });
+
+export const avatarFrameResponseSchema = z.strictObject({ frame: adminAvatarFrameSchema });
+
+export const deleteAvatarFrameResponseSchema = z.strictObject({ ok: z.literal(true) });
 
 const invitationAccountSchema = publicAccountProfileSchema.pick({ username: true, displayName: true });
 
@@ -242,3 +273,9 @@ export type CreateInvitationCodeRequest = z.infer<typeof createInvitationCodeReq
 export type InvitationCodeListRequest = z.infer<typeof invitationCodeListRequestSchema>;
 export type InvitationCodeListResponse = z.infer<typeof invitationCodeListResponseSchema>;
 export type InvitationCodeResponse = z.infer<typeof invitationCodeResponseSchema>;
+export type AdminAvatarFrameDto = z.infer<typeof adminAvatarFrameSchema>;
+export type AdminAvatarFrameListResponse = z.infer<typeof adminAvatarFrameListResponseSchema>;
+export type CreateAvatarFrameRequest = z.infer<typeof createAvatarFrameRequestSchema>;
+export type UpdateAvatarFrameRequest = z.infer<typeof updateAvatarFrameRequestSchema>;
+export type ReplaceAvatarFrameImageRequest = z.infer<typeof replaceAvatarFrameImageRequestSchema>;
+export type AvatarFrameResponse = z.infer<typeof avatarFrameResponseSchema>;

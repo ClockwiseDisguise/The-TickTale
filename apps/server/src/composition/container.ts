@@ -1,12 +1,12 @@
 import { createCredentialCipher, type CredentialCipher } from '@ticktale/accounts';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
-  createInMemorySessionStore,
+  createInMemoryAvatarFrameRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository,
+  createInMemoryInvitationCodeRepository, createInMemorySessionStore,
   createPostgresAccountRepository, createPostgresAiPresetRepository, createPostgresAiSettingsRepository,
-  createPostgresDatabase, createPostgresFriendRepository, createPostgresGameStatsRepository,
-  createPostgresInvitationCodeRepository, createRedisClient, createRedisSessionStore,
-  migratePostgresDatabase, PostgresPool,
+  createPostgresAvatarFrameRepository, createPostgresDatabase, createPostgresFriendRepository,
+  createPostgresGameStatsRepository, createPostgresInvitationCodeRepository, createRedisClient,
+  createRedisSessionStore, migratePostgresDatabase, PostgresPool,
 } from '@ticktale/persistence';
 import type { ServerConfig, StorageKind } from '../config/env.js';
 import type { Logger } from '../logger.js';
@@ -46,6 +46,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
           sessionTtlMs: config.sessionTtlMs,
           aiSettingsRepository: createInMemoryAiSettingsRepository(),
           aiPresetRepository: createInMemoryAiPresetRepository(),
+          avatarFrameRepository: createInMemoryAvatarFrameRepository(),
           ...(aiSettingsCipher ? { aiSettingsCipher } : {}),
           now: options.now,
         },
@@ -79,6 +80,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
           sessionTtlMs: config.sessionTtlMs,
           aiSettingsRepository: createPostgresAiSettingsRepository(db),
           aiPresetRepository: createPostgresAiPresetRepository(db),
+          avatarFrameRepository: createPostgresAvatarFrameRepository(db),
           ...(aiSettingsCipher ? { aiSettingsCipher } : {}),
           now: options.now,
         },
@@ -123,6 +125,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         sessionTtlMs: config.sessionTtlMs,
         aiSettingsRepository: createPostgresAiSettingsRepository(database),
         aiPresetRepository: createPostgresAiPresetRepository(database),
+        avatarFrameRepository: createPostgresAvatarFrameRepository(database),
         ...(aiSettingsCipher ? { aiSettingsCipher } : {}),
         now: options.now,
       },

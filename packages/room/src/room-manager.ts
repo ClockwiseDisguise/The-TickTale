@@ -419,7 +419,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     if (!peer && requirePeer) throw new RoomError('forbidden', 'chat peer is not in this room');
     return {
       kind: 'direct',
-      peer: { accountId: input.peerAccountId, displayName: peer?.displayName ?? '', ...(peer?.avatar ? { avatar: peer.avatar } : {}) },
+      peer: { accountId: input.peerAccountId, displayName: peer?.displayName ?? '', ...(peer?.avatar ? { avatar: peer.avatar } : {}), ...(peer?.avatarFrameId ? { avatarFrameId: peer.avatarFrameId } : {}) },
     };
   };
   const findDecision = (session: GameSession, decisionId: DecisionId): PendingDecision | undefined =>
@@ -1116,7 +1116,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       if (canDeliver && !canDeliver(session.snapshot(gameViewer(room, member, actorId), actorId)))
         throw new RoomError('game-busy', '发言窗口已改变');
       const entry = session.chatSend(
-        { accountId: member.accountId, displayName: member.displayName, ...(member.avatar ? { avatar: member.avatar } : {}) },
+        { accountId: member.accountId, displayName: member.displayName, ...(member.avatar ? { avatar: member.avatar } : {}), ...(member.avatarFrameId ? { avatarFrameId: member.avatarFrameId } : {}) },
         resolved,
         body,
       );

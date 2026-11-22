@@ -1,6 +1,7 @@
 import type { AccountId } from '@ticktale/core';
 import { sql } from 'drizzle-orm';
 import { bigint, check, pgTable, text, varchar } from 'drizzle-orm/pg-core';
+import { avatarFrames } from './avatar-frames.js';
 
 /** 账号 id 是跨包词汇，不强绑 UUID 格式；唯一性仍由主键守住。 */
 export const accounts = pgTable('accounts', {
@@ -11,6 +12,8 @@ export const accounts = pgTable('accounts', {
   avatar: text('avatar'),
   /** 头像内容摘要；写入时算一次，投影与读取直接比对，不再重复哈希。 */
   avatarVersion: varchar('avatar_version', { length: 16 }),
+  /** 选中的头像框素材；素材删除时由外键置空，服务层另会显式清理。 */
+  avatarFrameId: text('avatar_frame_id').references(() => avatarFrames.id, { onDelete: 'set null' }),
   recordsVisibility: text('records_visibility', { enum: ['public', 'friends', 'private'] }).notNull().default('public'),
   passwordHash: text('password_hash').notNull(),
   status: text('status', { enum: ['active', 'disabled'] }).notNull(),
@@ -24,6 +27,7 @@ export const accounts = pgTable('accounts', {
   check('accounts_avatar_format', sql`${table.avatar} is null or (${table.avatar} ~ ('^data:image/(png|jpeg|gif|webp)' || chr(59) || 'base64,[A-Za-z0-9+/]+={0,2}$') and char_length(${table.avatar}) <= 2800000)`),
   // 两列必须同生同灭；显式判空，避免 CHECK 里的三值逻辑把 NULL 当作通过。
   check('accounts_avatar_version_format', sql`(${table.avatar} is null and ${table.avatarVersion} is null) or (${table.avatar} is not null and ${table.avatarVersion} is not null and ${table.avatarVersion} ~ '^[0-9a-f]{16}$')`),
+  check('accounts_avatar_frame_id_format', sql`${table.avatarFrameId} is null or ${table.avatarFrameId} ~ '^[A-Za-z0-9_-]{1,128}$'`),
   check('accounts_password_hash_nonempty', sql`length(${table.passwordHash}) > 0`),
   check('accounts_status_valid', sql`${table.status} in ('active', 'disabled')`),
   check('accounts_role_valid', sql`${table.role} in ('user', 'admin')`),

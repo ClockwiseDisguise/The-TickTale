@@ -6,6 +6,7 @@ import { createCredentialCipher } from '@ticktale/accounts';
 import { createLlmPlayer, type PlayerContext, type PlayerQuestion, type PlayerSpeechOpportunity } from '@ticktale/llm';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
+  createInMemoryAvatarFrameRepository,
   createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { clientRequestSchema, PROTOCOL_VERSION, type AccountProfileDto, type ClientRequest, type DecisionDto, type GameDto, type RoomViewDto } from '@ticktale/protocol';
@@ -21,7 +22,7 @@ const roleOrder = ['soldier', 'mayor', 'slayer', 'monk', 'undertaker', 'ravenkee
 const script = { id: 'trouble-brewing', name: '暗流涌动', minPlayers: 5, maxPlayers: 15,
   roles: [...new Set([...roleOrder, ...troubleBrewingCatalogue.map(role => role.id)])] };
 const times = { night: 45, chat: 60, nomination: 30, debate: 15, vote: 5 };
-const person = (id: string): AccountProfileDto => ({ id, username: id, displayName: id, email: id + '@test.invalid', avatar: null, createdAt: 0, recordsVisibility: 'private', role: 'user' });
+const person = (id: string): AccountProfileDto => ({ id, username: id, displayName: id, email: id + '@test.invalid', avatar: null, avatarFrameId: null, createdAt: 0, recordsVisibility: 'private', role: 'user' });
 const owner = person('owner');
 const storyteller = person('storyteller');
 const payer = person('second-owner');
@@ -36,7 +37,7 @@ async function createServices(withOwnerModel = true) {
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(),
     createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(),
-      aiPresetRepository: createInMemoryAiPresetRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 8)) });
+      aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 8)) });
   if (withOwnerModel) await attachModel(services, owner, 'matrix');
   return services;
 }

@@ -20,6 +20,8 @@ export interface Account {
    * 资料投影与图片读取直接复用，不再重复摘要。无头像时为 null。
    */
   readonly avatarVersion: string | null;
+  /** 选中的头像框素材 id；null 表示未选择。素材本体由管理员维护。 */
+  readonly avatarFrameId: string | null;
   /** 对局记录与胜率统计的可见范围；昵称、头像等基本信息仍公开。 */
   readonly recordsVisibility: RecordsVisibility;
   /** Argon2id 编码串（含算法、参数与盐）；只能留在服务端。 */

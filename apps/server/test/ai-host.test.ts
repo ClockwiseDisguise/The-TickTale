@@ -3,6 +3,7 @@ import { createCredentialCipher } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
+  createInMemoryAvatarFrameRepository,
   createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, clientRequestSchema, snapshotSchema, type ClientRequest, type AccountProfileDto, type RoomViewDto } from '@ticktale/protocol';
@@ -20,11 +21,11 @@ it('connects an AI room to the saved model through the LLM package while the own
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     {
       sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(),
-      aiPresetRepository: createInMemoryAiPresetRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)),
+      aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)),
     },
   );
   const preset = await services.aiPresets.create({ name: '测试模型', baseUrl: 'https://model.example.com/chat/completions' });
-  const owner: AccountProfileDto = { id: 'owner', username: 'owner', displayName: '房主', email: 'owner@example.com', avatar: null, role: 'user', recordsVisibility: 'private', createdAt: 0 };
+  const owner: AccountProfileDto = { id: 'owner', username: 'owner', displayName: '房主', email: 'owner@example.com', avatar: null, avatarFrameId: null, role: 'user', recordsVisibility: 'private', createdAt: 0 };
   await services.aiSettings.update(owner.id as AccountId, [{ id: 'main', presetId: preset.id, model: 'test', apiKey: 'test-key' }]);
   const calls: string[] = [];
   vi.stubGlobal('fetch', async (_url: string, input: { body: string }) => {

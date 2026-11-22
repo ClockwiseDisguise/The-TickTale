@@ -22,7 +22,7 @@ const logger = { info() {}, warn() {}, error() {} };
 const now = () => 1000;
 const owner: AccountProfileDto = {
   id: 'af96184d-a49d-48fd-8e28-07fa61c4f0a1', username: 'owner', displayName: '房主',
-  email: 'owner@example.invalid', avatar: null, createdAt: now(), recordsVisibility: 'private', role: 'user',
+  email: 'owner@example.invalid', avatar: null, avatarFrameId: null, createdAt: now(), recordsVisibility: 'private', role: 'user',
 };
 const modelUrl = 'https://model.example/chat/completions';
 const speech: PlayerSpeechOpportunity = { id: 'speech-1', kind: 'public', reason: '轮到你发言。' };

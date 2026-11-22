@@ -21,20 +21,33 @@ const magicBytes: Record<AvatarMime, (bytes: Buffer) => boolean> = {
  * 防止把任意文本伪装成图片存进资料；返回重新编码的规范形式，存储值可稳定比较。
  */
 export function normalizeAvatar(value: string): string {
+  return normalizeImage(value, invalidAvatar);
+}
+
+/** 头像框素材与头像共用 MIME / 体积 / 文件头规则，只是错误码不同。 */
+export function normalizeAvatarFrameImage(value: string): string {
+  return normalizeImage(value, invalidAvatarFrame);
+}
+
+function normalizeImage(value: string, invalid: () => AccountError): string {
   const match = dataUrlPattern.exec(value);
-  if (!match) throw invalidAvatar();
+  if (!match) throw invalid();
   const mime = match[1] as AvatarMime;
   const encoded = match[2]!;
-  if (encoded.length > maxBase64Length) throw invalidAvatar();
+  if (encoded.length > maxBase64Length) throw invalid();
   const bytes = Buffer.from(encoded, 'base64');
   if (bytes.length === 0 || bytes.length > MAX_AVATAR_BYTES
     || bytes.length < 12 || !magicBytes[mime](bytes)
     || bytes.toString('base64') !== encoded) {
-    throw invalidAvatar();
+    throw invalid();
   }
   return `data:${mime};base64,${encoded}`;
 }
 
 function invalidAvatar(): AccountError {
   return new AccountError('invalid-avatar', 'invalid avatar image');
+}
+
+function invalidAvatarFrame(): AccountError {
+  return new AccountError('invalid-avatar-frame', 'invalid avatar frame image');
 }

@@ -13,6 +13,8 @@ export interface ChatParticipant {
   readonly accountId: AccountId;
   readonly displayName: string;
   readonly avatar?: string;
+  /** 发言时冻结的头像框素材 id。 */
+  readonly avatarFrameId?: string;
 }
 
 export type ChatChannel =

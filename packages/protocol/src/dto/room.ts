@@ -15,6 +15,8 @@ export const roomMemberSchema = z.strictObject({
   joinedAt: timestampSchema,
   /** 账号头像的独立资源 URL；未设置时不出现，避免把空值当作一种头像。 */
   avatar: avatarUrlSchema.optional(),
+  /** 入房时冻结的头像框素材 id；前端经素材目录换算成图片，未设置时不出现。 */
+  avatarFrameId: identifierSchema.optional(),
   /** 服务端补位的 AI 座位；只在为 true 时出现，普通成员不带该字段。 */
   ai: z.literal(true).optional(),
 });

@@ -11,6 +11,8 @@ export const chatParticipantSchema = z.strictObject({
   accountId: identifierSchema,
   displayName: visibleTextSchema(24),
   avatar: avatarUrlSchema.optional(),
+  /** 发言时冻结的头像框素材 id；该素材此后被删除则解析不到图片，按无框渲染。 */
+  avatarFrameId: identifierSchema.optional(),
 });
 
 /** 请求侧频道：direct 必须带对端，public 不允许携带，结构上禁止读取他人线程。 */

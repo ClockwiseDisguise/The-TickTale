@@ -146,7 +146,13 @@ export function actorSnapshot(actor: RoomActor): RoomActor {
     || [...name].length > 24 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(name)) {
     throw new RoomError('invalid-room', 'actor must contain a valid account display name');
   }
-  return { accountId: actor.accountId, displayName: name, ...(actor.avatar ? { avatar: actor.avatar } : {}) };
+  if (actor.avatarFrameId !== undefined) assertIdentifier(actor.avatarFrameId);
+  return {
+    accountId: actor.accountId,
+    displayName: name,
+    ...(actor.avatar ? { avatar: actor.avatar } : {}),
+    ...(actor.avatarFrameId ? { avatarFrameId: actor.avatarFrameId } : {}),
+  };
 }
 
 export function readRoomTime(now: () => number): number {

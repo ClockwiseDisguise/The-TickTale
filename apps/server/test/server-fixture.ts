@@ -1,7 +1,7 @@
 import { createCredentialCipher, type GameStatsRepository } from '@ticktale/accounts';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { createAccountServices } from '../src/composition/services.js';
@@ -28,6 +28,7 @@ export async function createTestServer(
       sessionTtlMs: config.sessionTtlMs,
       aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(),
+      avatarFrameRepository: createInMemoryAvatarFrameRepository(),
       aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)),
     },
   );

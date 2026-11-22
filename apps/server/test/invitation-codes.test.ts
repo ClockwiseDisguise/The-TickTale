@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import type { AccountId } from '@ticktale/core';
 import type { InvitationCodeListResponse } from '@ticktale/protocol';
-import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryAvatarFrameRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createCaptchaService } from '../src/captcha/captcha-service.js';
 import { createAccountServices } from '../src/composition/services.js';
@@ -26,7 +26,7 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
   for (const role of ['admin', 'user'] as const) {
     await repository.insert({
       id: `${role}-1` as AccountId, username: role, email: `${role}@qq.com`,
-      displayName: role, avatar: null, avatarVersion: null, recordsVisibility: 'public',
+      displayName: role, avatar: null, avatarVersion: null, avatarFrameId: null, recordsVisibility: 'public',
       passwordHash: 'unused-fixture-hash', status: 'active', role, createdAt: now(),
     });
   }
@@ -36,6 +36,7 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
       sessionTtlMs: 30 * 86_400_000,
       aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(),
+      avatarFrameRepository: createInMemoryAvatarFrameRepository(),
       now,
     },
   );

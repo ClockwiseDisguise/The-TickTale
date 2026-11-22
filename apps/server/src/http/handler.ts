@@ -69,12 +69,12 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
     : safe.code === 'ai-settings-unreadable' ? 409
     : ['unauthenticated', 'invalid-credentials', 'account-unavailable', 'session-replaced'].includes(safe.code) ? 401
     : ['forbidden', 'game-record-forbidden', 'not-member', 'banned', 'registration-disabled'].includes(safe.code) ? 403
-    : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found', 'game-record-not-found', 'ai-preset-not-found'].includes(safe.code) ? 404
+    : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found', 'game-record-not-found', 'ai-preset-not-found', 'avatar-frame-not-found'].includes(safe.code) ? 404
     : ['rate-limited', 'join-cooldown'].includes(safe.code) ? 429
     : ['username-taken', 'email-taken', 'version-conflict', 'game-busy', 'active-room',
       'already-friends', 'not-friends', 'friend-limit-reached', 'friend-request-exists',
       'friend-request-limit-reached', 'no-active-room', 'invitation-limit-reached',
-      'invitation-not-available', 'favorite-limit-reached', 'ai-preset-limit-reached'].includes(safe.code) ? 409
+      'invitation-not-available', 'favorite-limit-reached', 'ai-preset-limit-reached', 'avatar-frame-disabled'].includes(safe.code) ? 409
     : safe.code === 'internal-error' ? 500 : 400;
   if (safe.retryAfterMs !== undefined) res.setHeader('Retry-After', String(Math.max(1, Math.ceil(safe.retryAfterMs / 1000))));
   // 主密钥缺失是部署状态，启动时已告警；按请求重复记 error 会淹没真实故障。

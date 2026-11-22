@@ -59,6 +59,17 @@ export interface AccountRepository {
    */
   updateAvatar(id: AccountId, avatar: string, version: string): Promise<Account | undefined>;
   /**
+   * 原子地只更新 active 账号选中的头像框素材 id；null 表示清除。
+   * 存在性与启用状态由用例层在写入前裁定；素材在这之后被并发删除时返回
+   * undefined（与账号不可用同形），由用例层回查区分。
+   */
+  updateAvatarFrame(id: AccountId, avatarFrameId: string | null): Promise<Account | undefined>;
+  /**
+   * 物理删除素材后的引用清理：把仍指向该 id 的账号字段置空。
+   * 幂等；存储故障仍须抛出。数据库删除时的外键置空是并发兜底。
+   */
+  clearAvatarFrameReferences(frameId: string): Promise<void>;
+  /**
    * 原子地只更新 active 账号的战绩可见范围；语义与 updateDisplayName 相同。
    */
   updateRecordsVisibility(id: AccountId, visibility: RecordsVisibility): Promise<Account | undefined>;
@@ -81,6 +92,26 @@ export interface AccountRepository {
   enable(id: AccountId): Promise<Account | undefined>;
   /** 幂等地只改角色；不存在返回 undefined，不覆盖其他字段。 */
   setRole(id: AccountId, role: AccountRole): Promise<Account | undefined>;
+}
+
+/** 管理员维护的头像框素材；image 是规范化 Data URL，版本为内容摘要。 */
+export interface AvatarFrameRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly image: string;
+  readonly version: string;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  readonly disabledAt: number | null;
+}
+
+export interface AvatarFrameRepository {
+  list(includeDisabled: boolean): Promise<readonly AvatarFrameRecord[]>;
+  find(id: string): Promise<AvatarFrameRecord | undefined>;
+  insert(record: AvatarFrameRecord): Promise<void>;
+  update(record: AvatarFrameRecord): Promise<void>;
+  /** 物理删除；删除不存在的条目是空操作。账号引用由用例层在删除后清理。 */
+  delete(id: string): Promise<void>;
 }
 
 /** 账号级 AI 模型配置的存储载荷；payload 是密文，仓库不解析内容。 */

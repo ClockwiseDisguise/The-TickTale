@@ -9,9 +9,19 @@ export function mapChatEntry(entry: ChatEntry): ChatEntryDto {
   return {
     seq: entry.seq,
     at: entry.at,
-    sender: { accountId: entry.sender.accountId, displayName: entry.sender.displayName, ...(entry.sender.avatar ? { avatar: entry.sender.avatar } : {}) },
+    sender: {
+      accountId: entry.sender.accountId, displayName: entry.sender.displayName,
+      ...(entry.sender.avatar ? { avatar: entry.sender.avatar } : {}),
+      ...(entry.sender.avatarFrameId ? { avatarFrameId: entry.sender.avatarFrameId } : {}),
+    },
     ...(entry.recipient
-      ? { recipient: { accountId: entry.recipient.accountId, displayName: entry.recipient.displayName, ...(entry.recipient.avatar ? { avatar: entry.recipient.avatar } : {}) } }
+      ? {
+        recipient: {
+          accountId: entry.recipient.accountId, displayName: entry.recipient.displayName,
+          ...(entry.recipient.avatar ? { avatar: entry.recipient.avatar } : {}),
+          ...(entry.recipient.avatarFrameId ? { avatarFrameId: entry.recipient.avatarFrameId } : {}),
+        },
+      }
       : {}),
     body: entry.body,
   };

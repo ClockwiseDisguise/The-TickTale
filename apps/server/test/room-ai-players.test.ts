@@ -4,7 +4,7 @@ import type { Application } from '@ticktale/communication';
 import type { AccountId, RandomSource, Storyteller, StorytellerQuestion } from '@ticktale/core';
 import type { LlmPlayer, PlayerCallOptions, PlayerContext, PlayerDecisionIntent, PlayerQuestion, PlayerSpeechIntent, PlayerSpeechOpportunity, PlayerSpeechTiming } from '@ticktale/llm';
 import { createLlmPlayer, resolveFixedStorytellerAnswer } from '@ticktale/llm';
-import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryAvatarFrameRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, clientRequestSchema, type AccountProfileDto, type ClientRequest, type RoomViewDto } from '@ticktale/protocol';
 import { createApplication } from '../src/application/create-application.js';
 import { loadPlayerPresets } from '../src/ai-player/runtime/player-presets.js';
@@ -14,7 +14,7 @@ import { createAccountServices } from '../src/composition/services.js';
 const cleanup: (() => void)[] = [];
 afterEach(() => { for (const dispose of cleanup.splice(0)) dispose(); });
 const random: RandomSource = { next: () => 0, int: min => min, pick: rows => rows[0]!, shuffle: rows => [...rows] };
-const profile = (id: string): AccountProfileDto => ({ id, username: id, displayName: id, email: `${id}@test.invalid`, avatar: null, createdAt: 1, recordsVisibility: 'private', role: 'user' });
+const profile = (id: string): AccountProfileDto => ({ id, username: id, displayName: id, email: `${id}@test.invalid`, avatar: null, avatarFrameId: null, createdAt: 1, recordsVisibility: 'private', role: 'user' });
 const timing: PlayerSpeechTiming = { delaysMs: { opening: [0, 0], proactive: [0, 0], mentioned: [0, 0], reply: [0, 0], defense: [0, 0] }, publicGapMs: [0, 0], publicCooldownMs: [0, 0], directCooldownMs: [0, 0], humanPauseMs: 2000 };
 const result = <T>(context: PlayerContext, id: string, intent: T) => ({ gameId: context.gameId, playerId: context.playerId, requestId: id, intent });
 function intent(question: PlayerQuestion): PlayerDecisionIntent {
@@ -31,7 +31,7 @@ function intent(question: PlayerQuestion): PlayerDecisionIntent {
 const silent: LlmPlayer = { speak: async (context, opportunity) => result(context, opportunity.id, { kind: 'silent' }), decide: async (context, question) => result(context, question.id, intent(question)) };
 async function fixture(player: LlmPlayer = silent, roles = ['soldier', 'mayor', 'slayer', 'poisoner', 'imp'], automated = false, chatSeconds = 60, normalRoom = false) {
   let clock = 1_000_000;
-  const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)) });
+  const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)) });
   if (automated) {
     const preset = await services.aiPresets.create({ name: 'Test', baseUrl: 'https://test.invalid/chat/completions' });
     await services.aiSettings.update('host' as AccountId, [{ id: 'test', presetId: preset.id, apiKey: 'test', model: 'test' }]);

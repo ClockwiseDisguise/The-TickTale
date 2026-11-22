@@ -9,6 +9,7 @@ import { loadPlayerPresets } from '../src/ai-player/runtime/player-presets.js';
 import type { AccountId } from '@ticktale/core';
 import { createLlmPlayer } from '@ticktale/llm';
 import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
+  createInMemoryAvatarFrameRepository,
   createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore } from '@ticktale/persistence';
 import { clientRequestSchema, PROTOCOL_VERSION, type AccountProfileDto, type ClientRequest, type RoomViewDto } from '@ticktale/protocol';
@@ -16,7 +17,7 @@ import { createApplication } from '../src/application/create-application.js';
 import { createAccountServices } from '../src/composition/services.js';
 
 const host: AccountProfileDto = { id: 'host', username: 'host', email: 'host@example.com', displayName: '房主',
-  role: 'user', avatar: null, recordsVisibility: 'private', createdAt: 0 };
+  role: 'user', avatar: null, avatarFrameId: null, recordsVisibility: 'private', createdAt: 0 };
 let cleanup: (() => void) | undefined;
 afterEach(() => { cleanup?.(); cleanup = undefined; });
 
@@ -24,7 +25,7 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(),
     createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     { sessionTtlMs: 60000, aiSettingsRepository: createInMemoryAiSettingsRepository(),
-      aiPresetRepository: createInMemoryAiPresetRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 2)) });
+      aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 2)) });
   const preset = await services.aiPresets.create({ name: 'fixture', baseUrl: 'https://unused.invalid' });
   await services.aiSettings.update(host.id as AccountId, [{ id: 'test', presetId: preset.id, model: 'test', apiKey: 'test' }]);
   const createRoomPlayer = vi.fn(() => createLlmPlayer({ loadCredentials: async () => [] }));

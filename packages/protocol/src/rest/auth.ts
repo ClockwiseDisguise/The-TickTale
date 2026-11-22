@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { accountProfileSchema, AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, avatarDataUrlSchema, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, recordsVisibilitySchema } from '../dto/account.js';
-import { timestampSchema } from '../schemas/common.js';
+import { identifierSchema, timestampSchema } from '../schemas/common.js';
 
 // 网络层负责类型、体积和字段白名单；用户名/昵称规范化与密码强度由 accounts 裁定。
 const usernameInput = z.string().min(1).max(128);
@@ -21,6 +21,8 @@ export const loginRequestSchema = z.strictObject({
 });
 export const updateDisplayNameRequestSchema = z.strictObject({ displayName: displayNameInput });
 export const updateAvatarRequestSchema = z.strictObject({ avatar: avatarDataUrlSchema });
+/** 头像框只引用管理员素材；存在性与启用状态由 accounts 裁定。 */
+export const updateMyAvatarFrameRequestSchema = z.strictObject({ avatarFrameId: identifierSchema.nullable() });
 export const updateRecordsVisibilityRequestSchema = z.strictObject({ recordsVisibility: recordsVisibilitySchema });
 
 /** 控制符与格式符（零宽、方向标记等）会导致出站请求头或模型名不可见地变形。 */
@@ -88,6 +90,7 @@ export type LoginResponse = z.infer<typeof loginResponseSchema>;
 export type CaptchaChallenge = z.infer<typeof captchaChallengeSchema>;
 export type UpdateDisplayNameRequest = z.infer<typeof updateDisplayNameRequestSchema>;
 export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>;
+export type UpdateMyAvatarFrameRequest = z.infer<typeof updateMyAvatarFrameRequestSchema>;
 export type UpdateRecordsVisibilityRequest = z.infer<typeof updateRecordsVisibilityRequestSchema>;
 export type UpdateAiSettingsRequest = z.infer<typeof updateAiSettingsRequestSchema>;
 export type TestAiSettingsRequest = z.infer<typeof testAiSettingsRequestSchema>;

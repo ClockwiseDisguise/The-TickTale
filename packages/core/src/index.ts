@@ -1,4 +1,5 @@
 export type { AccountId, Brand, DecisionId, GameId, RoomId } from './domain/ids.js';
+export { AVATAR_FRAME_ID_PATTERN, MAX_AVATAR_FRAME_NAME_LENGTH } from './domain/avatar-frame.js';
 export {
   AI_ENTRY_ID_PATTERN,
   AI_PRESET_ID_PATTERN,

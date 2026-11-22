@@ -18,7 +18,7 @@ export type ControllerFactory = (options: {
 }) => { tick(): Promise<void>; dispose(): void };
 const roles = ['chef', 'saint', 'investigator', 'poisoner', 'mayor', 'empath', 'soldier', 'imp'];
 const profile = (seat: number): AccountProfileDto => ({ id: `seat-${seat}`, username: `seat-${seat}`, displayName: `${seat}号`,
-  email: `${seat}@synthetic.invalid`, avatar: null, createdAt: 1, recordsVisibility: 'private', role: 'user' });
+  email: `${seat}@synthetic.invalid`, avatar: null, avatarFrameId: null, createdAt: 1, recordsVisibility: 'private', role: 'user' });
 
 /** The fixture implements the application's authorized seat boundary. No global truth is passed to the controller. */
 export async function captureContext(createController: ControllerFactory, item: QualityCase) {

@@ -27,8 +27,8 @@ export type {
 } from './administration.js';
 export type {
   AccountEmailUpdateResult, AccountInsertResult, AccountListOptions, AccountListPage, AccountRepository,
-  AiPresetRecord, AiPresetRepository, AiSettingsRecord, AiSettingsRepository, CredentialCipher, PasswordHasher,
-  SessionStore, SessionTokens,
+  AiPresetRecord, AiPresetRepository, AiSettingsRecord, AiSettingsRepository, AvatarFrameRecord,
+  AvatarFrameRepository, CredentialCipher, PasswordHasher, SessionStore, SessionTokens,
 } from './ports.js';
 export {
   createAiPresetService, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS,
@@ -36,6 +36,11 @@ export {
 export type {
   AiPreset, AiPresetInput, AiPresetService, AiPresetServiceDeps, AiPresetUpdateInput,
 } from './ai-presets.js';
+export { createAvatarFrameService } from './avatar-frames.js';
+export type {
+  AdminAvatarFrame, AvatarFrame, AvatarFrameInput, AvatarFrameService, AvatarFrameServiceDeps,
+  AvatarFrameUpdateInput,
+} from './avatar-frames.js';
 export { createAiSettingsService, MAX_AI_MODEL_ENTRIES } from './ai-settings.js';
 export type {
   AiModelEntry, AiModelEntryInput, AiModelEntrySummary, AiSettingsService, AiSettingsServiceDeps, AiSettingsView,

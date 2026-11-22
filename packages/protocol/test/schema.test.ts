@@ -5,7 +5,7 @@ const VERSION = protocol.PROTOCOL_VERSION;
 
 const profile = {
   id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, createdAt: 1000, recordsVisibility: 'public', role: 'user',
+  avatar: null, avatarFrameId: null, createdAt: 1000, recordsVisibility: 'public', role: 'user',
 };
 const room = {
   id: '123456', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storyteller: { kind: 'human', accountId: 'account-1' },
@@ -82,7 +82,7 @@ describe('account contracts', () => {
   });
 
   it('projects other players without email or privacy settings and keeps records visibility explicit', () => {
-    const publicProfile = { id: 'account-1', username: 'alice', displayName: '爱丽丝', avatar: null, createdAt: 1000 };
+    const publicProfile = { id: 'account-1', username: 'alice', displayName: '爱丽丝', avatar: null, avatarFrameId: null, createdAt: 1000 };
     const visible = { visible: true as const, profile: publicProfile, recordsHidden: false };
     expect(protocol.publicAccountProfileSchema.parse(publicProfile)).toEqual(publicProfile);
     expect(protocol.publicAccountProfileResponseSchema.parse(visible)).toEqual(visible);
@@ -440,5 +440,46 @@ describe('admin contracts', () => {
     expect(protocol.createInvitationCodeRequestSchema.safeParse({ kind: 'usage', maxUses: 0 }).success).toBe(false);
     expect(protocol.createInvitationCodeRequestSchema.safeParse({ kind: 'permanent', admin: true }).success).toBe(false);
     expect(protocol.invitationCodeListRequestSchema.safeParse({ limit: 101 }).success).toBe(false);
+  });
+});
+
+describe('avatar frame contracts', () => {
+  const frame = {
+    id: 'frame-1', name: '金边', url: '/api/avatar-frames/frame-1/0123456789abcdef.png', disabled: false,
+  };
+
+  it('round-trips catalog entries and room member snapshots', () => {
+    expect(protocol.avatarFrameSchema.parse(frame)).toEqual(frame);
+    expect(protocol.avatarFrameListResponseSchema.parse({ frames: [frame, { ...frame, id: 'frame-2', disabled: true }] }))
+      .toMatchObject({ frames: [{ disabled: false }, { disabled: true }] });
+    expect(protocol.avatarFrameSchema.safeParse({ ...frame, extra: true }).success).toBe(false);
+    expect(protocol.avatarFrameSchema.safeParse({ ...frame, url: '/api/avatar-frames/frame-1/not-a-version.png' }).success).toBe(false);
+    expect(protocol.roomMemberSchema.parse({
+      accountId: 'account-1', displayName: '爱丽丝', seat: null, joinedAt: 1000, avatarFrameId: 'frame-1',
+    })).toMatchObject({ avatarFrameId: 'frame-1' });
+  });
+
+  it('accepts the account selection only with a known id or null', () => {
+    expect(protocol.updateMyAvatarFrameRequestSchema.parse({ avatarFrameId: 'frame-1' })).toEqual({ avatarFrameId: 'frame-1' });
+    expect(protocol.updateMyAvatarFrameRequestSchema.parse({ avatarFrameId: null })).toEqual({ avatarFrameId: null });
+    expect(protocol.updateMyAvatarFrameRequestSchema.safeParse({}).success).toBe(false);
+    expect(protocol.updateMyAvatarFrameRequestSchema.safeParse({ avatarFrameId: 'bad id!' }).success).toBe(false);
+    expect(protocol.accountProfileSchema.parse({ ...profile, avatarFrameId: 'frame-1' }))
+      .toMatchObject({ avatarFrameId: 'frame-1' });
+    expect(protocol.accountProfileSchema.parse({ ...profile, avatarFrameId: null })).toMatchObject({ avatarFrameId: null });
+  });
+
+  it('projects admin frames with timestamps and caps upload names', () => {
+    const adminFrame = { ...frame, createdAt: 1000, updatedAt: 2000, disabledAt: null };
+    expect(protocol.adminAvatarFrameSchema.parse(adminFrame)).toEqual(adminFrame);
+    expect(protocol.adminAvatarFrameListResponseSchema.parse({ frames: [adminFrame] })).toMatchObject({ frames: [{ id: 'frame-1' }] });
+    expect(protocol.createAvatarFrameRequestSchema.safeParse({ name: '金边', image: 'data:image/png;base64,AAAA' }).success).toBe(true);
+    expect(protocol.updateAvatarFrameRequestSchema.parse({ disabled: true })).toEqual({ disabled: true });
+    expect(protocol.updateAvatarFrameRequestSchema.safeParse({}).success).toBe(false);
+    expect(protocol.createAvatarFrameRequestSchema.safeParse({ name: 'x'.repeat(49), image: 'data:image/png;base64,AAAA' }).success).toBe(false);
+  });
+
+  it.each(['invalid-avatar-frame', 'avatar-frame-not-found', 'avatar-frame-disabled'])('accepts %s as a stable error code', (code) => {
+    expect(protocol.apiErrorCodeSchema.parse(code)).toBe(code);
   });
 });

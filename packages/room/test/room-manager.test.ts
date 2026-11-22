@@ -86,6 +86,19 @@ describe('room lobby', () => {
     expect(roomViewSchema.parse(joined)).toEqual(joined);
   });
 
+  it('freezes the avatar frame id at join and keeps it on rejoin', async () => {
+    const { manager } = kit();
+    const room = await createHumanRoom(manager, { ...host, avatarFrameId: 'frame-host' }, { title: '头像框房间', roomKey: KEY });
+    expect(room.members[0]).toMatchObject({ accountId: 'host', avatarFrameId: 'frame-host' });
+    expect(room.members[0]).not.toHaveProperty('avatar');
+    const joined = await manager.join(room.id, { ...bob, avatarFrameId: 'frame-bob' }, KEY);
+    expect(joined.members[1]).toMatchObject({ accountId: 'bob', avatarFrameId: 'frame-bob' });
+    // 重连/改选不覆盖已冻结的成员快照。
+    expect(await manager.join(room.id, { ...bob, avatarFrameId: 'frame-other' }, KEY))
+      .toMatchObject({ members: [expect.objectContaining({ avatarFrameId: 'frame-host' }), expect.objectContaining({ avatarFrameId: 'frame-bob' })] });
+    expect(roomViewSchema.parse(joined)).toEqual(joined);
+  });
+
   it.each([
     { title: '  ', roomKey: KEY }, { title: 'x\n', roomKey: KEY }, { title: '铃'.repeat(65), roomKey: KEY },
     { title: '房间', seatCount: 0, roomKey: KEY }, { title: '房间', seatCount: 21, roomKey: KEY },
