@@ -13,6 +13,7 @@ import { AuthForm } from '../../features/account/AuthForms';
 import { ProfilePage } from '../../features/account/ProfilePage';
 import { SettingsPage } from '../../features/account/SettingsPage';
 import { FriendsPage } from '../../features/friends/FriendsPage';
+import { AboutPage } from '../../features/about/AboutPage';
 import { IdentityPage, LobbyHome, RoomForm } from '../../features/lobby/LobbyPages';
 import { remoteLogout, remoteUpdateProfile } from '../../features/account/remoteTransport';
 import { remoteActiveRoom } from '../../features/lobby/roomsApi';
@@ -22,8 +23,8 @@ import '../../styles/account.css';
 
 const WikiPage = lazy(() => import('../../features/wiki/WikiPage').then(module => ({ default: module.WikiPage })));
 const AdminPage = lazy(() => import('../../features/admin/AdminPage').then(module => ({ default: module.AdminPage })));
-export type AccountPage = 'login' | 'register' | 'lobby' | 'identity' | 'create' | 'join' | 'profile' | 'settings' | 'friends' | 'admin' | 'wiki' | 'simulation-modes';
-const pages: AccountPage[] = ['login', 'register', 'lobby', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'admin', 'wiki', 'simulation-modes'];
+export type AccountPage = 'login' | 'register' | 'lobby' | 'identity' | 'create' | 'join' | 'profile' | 'settings' | 'friends' | 'admin' | 'wiki' | 'simulation-modes' | 'about';
+const pages: AccountPage[] = ['login', 'register', 'lobby', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'admin', 'wiki', 'simulation-modes', 'about'];
 const protectedPages: AccountPage[] = ['lobby', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'admin', 'wiki', 'simulation-modes'];
 function hashPage(): AccountPage | undefined { const candidate = location.hash.slice(1).split('?')[0]?.split('/')[0] as AccountPage; return pages.includes(candidate) ? candidate : undefined; }
 function pageHash(target: AccountPage, requestedWikiHash?: string | null): string {
@@ -39,7 +40,7 @@ function hashInvitationCode(): string | null {
   return hashPage() === 'register' ? new URLSearchParams(location.hash.slice(location.hash.indexOf('?') + 1)).get('code') : null;
 }
 
-export type HubPage = Extract<AccountPage, 'lobby' | 'profile' | 'settings' | 'friends' | 'wiki' | 'simulation-modes'>;
+export type HubPage = Extract<AccountPage, 'lobby' | 'profile' | 'settings' | 'friends' | 'wiki' | 'simulation-modes' | 'about'>;
 export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnterSinglePlayer, initialPage }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; onEnterSinglePlayer?(mode: SimulationMode): void; initialPage?: HubPage }) {
   const [profile, setProfile] = useState<UserProfile | null>(readSessionProfile);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -104,7 +105,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
       // Keep the originally requested protected page even without a local session cache.
       const target = initialPage && initialPage !== 'lobby' ? initialPage : protectedPages.includes(hashPage()!) ? hashPage()! : intendedPage.current;
       setPage(target); history.replaceState({ accountPage: target }, '', pageHash(target, requestedWikiHash.current));
-    }).catch(error => { if (active) { if (error instanceof HttpFailure && error.code === 'session-replaced') setAuthNotice(error.message); setCheckingSession(false); setProfile(null); browserStorage()?.removeItem(SESSION_KEY); setPage(hashPage() === 'register' ? 'register' : 'login'); setInvitationCode(hashInvitationCode()); if (!(error instanceof HttpFailure && error.status === 401)) notify(error instanceof Error ? error.message : '登录状态无法确认，请重新登录', 'error'); } });
+    }).catch(error => { if (active) { if (error instanceof HttpFailure && error.code === 'session-replaced') setAuthNotice(error.message); setCheckingSession(false); setProfile(null); browserStorage()?.removeItem(SESSION_KEY); const landing = hashPage(); setPage(landing === 'register' || landing === 'about' ? landing : 'login'); setInvitationCode(hashInvitationCode()); if (!(error instanceof HttpFailure && error.status === 401)) notify(error instanceof Error ? error.message : '登录状态无法确认，请重新登录', 'error'); } });
     return () => { active = false; };
   }, []);
   useEffect(() => {
@@ -146,7 +147,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
   if (checkingSession) return <main className="account-main"><p role="status">正在确认登录状态…</p></main>;
   return <div className="account-shell">
     {profile && <AppHeader profile={profile} onHome={() => navigate('lobby')} onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onLogout={() => setLogoutStep(1)} />}
-    {page === 'login' || page === 'register' ? <AuthForm key={`${page}:${invitationCode ?? ''}`} registration={page === 'register'} invitationCode={invitationCode} onLogin={login} onNavigate={navigate} notify={notify} /> : profile ? <>
+    {page === 'login' || page === 'register' ? <AuthForm key={`${page}:${invitationCode ?? ''}`} registration={page === 'register'} invitationCode={invitationCode} onLogin={login} onNavigate={navigate} notify={notify} /> : page === 'about' ? <AboutPage onBack={() => navigate(profile ? 'lobby' : 'login')} /> : profile ? <>
       {page === 'lobby' && <LobbyHome profile={profile} onNavigate={navigate} onEnterSinglePlayer={onEnterSinglePlayer ? () => navigate('simulation-modes') : undefined} activeRoom={activeRoom} onResume={resume} />}
       {page === 'simulation-modes' && onEnterSinglePlayer && <SimulationModePage onBack={() => navigate('lobby')} onSelect={onEnterSinglePlayer} />}
       {page === 'admin' && <Suspense fallback={<p className="records-message" role="status">正在读取后台…</p>}><AdminPage profile={profile} onHome={() => navigate('lobby')} /></Suspense>}

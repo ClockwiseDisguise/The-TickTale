@@ -60,6 +60,8 @@
 .entry-card__footer { border-top: 1px solid #4d52614d; color:var(--muted); }
 .entry-card--start .entry-card__footer { color:var(--danger); }
 .lobby-footer { border-top: 1px solid #35405580; color:var(--muted); }
+.lobby-footer__about { padding: 0; border: 0; background: transparent; color: var(--gold-bright); font-size: inherit; text-decoration: underline; text-underline-offset: 4px; }
+.lobby-footer__about:hover { color: var(--text); }
 .lobby-footer > span:first-child { font-family: Dumbledor, var(--font-display); color:var(--gold); }
 .resume-banner { border: 1px solid #6d624e; border-radius: 8px; background: #2a2a32; }
 .resume-banner strong { font-weight: 500; }

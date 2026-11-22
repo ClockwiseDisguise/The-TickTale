@@ -34,7 +34,7 @@ function routedSinglePlayer(): SimulationMode | null {
 }
 function hubPage(): HubPage {
   const page = location.hash.slice(1).split('?')[0]?.split('/')[0];
-  return page === 'friends' || page === 'profile' || page === 'settings' || page === 'wiki' || page === 'simulation-modes' ? page : 'lobby';
+  return page === 'friends' || page === 'profile' || page === 'settings' || page === 'wiki' || page === 'simulation-modes' || page === 'about' ? page : 'lobby';
 }
 
 function revealRoom(update: () => void) {
