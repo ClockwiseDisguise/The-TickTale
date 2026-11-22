@@ -441,7 +441,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     {!hideHeader && <AppHeader profile={room.profile} onHome={onLeave} onProfile={onProfile} onSettings={goToSettings} onLogout={onLogout ?? onLeave} />}
     <main className="account-main identity-page"><div className="center-heading" role="status">
       <h1>{snapshot.network.connection === 'disconnected' ? '正在重新连接' : '正在同步房间状态'}</h1>
-      <p>{snapshot.network.connection === 'disconnected' ? '连接暂时中断，恢复后将继续当前步骤。' : '正在确认本局说书人状态，请稍候…'}</p>
+      <p>{snapshot.network.connection === 'disconnected' ? '连接暂时中断，恢复后将继续当前步骤。' : '正在读取房间信息，请稍候…'}</p>
       {snapshot.network.error && <p role="alert">{snapshot.network.error}</p>}
       <button type="button" className="text-button" onClick={onLeave}>返回大厅</button>
     </div></main>
