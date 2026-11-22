@@ -166,7 +166,11 @@ it('keeps multiplayer public editing local without an optional typing callback',
   const store = snapshotStore(snapshot);
   store.adapter.chat = chat;
   const traffic: unknown[] = [];
-  vi.stubGlobal('fetch', (...args: unknown[]) => { traffic.push(args); return Promise.reject(new Error('unexpected traffic')); });
+  vi.stubGlobal('fetch', (...args: unknown[]) => {
+    if (args[0] === '/api/avatar-frames') return Promise.reject(new Error('frames not needed'));
+    traffic.push(args);
+    return Promise.reject(new Error('unexpected traffic'));
+  });
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   try {
     render(<GameRoom room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} />);
@@ -228,4 +232,20 @@ it('preserves a departed sender avatar from history and falls back to initials w
   expect(image?.getAttribute('src')).toBe(avatar);
   fireEvent.error(image!);
   expect(message.querySelector('.avatar')?.textContent).toBe('旧');
+});
+
+it('renders avatar frames from the shared catalog on messages and contacts', async () => {
+  const { chat } = fixture();
+  const frameUrl = '/api/avatar-frames/gold/0123456789abcdef.png';
+  const member = { id: 'p1', name: '玩家1', avatar: '/api/avatars/p1/0123456789abcdef.png', avatarFrameId: 'gold', seat: 1, aiControlled: false, host: false, storyteller: false, self: false };
+  chat.history.mockResolvedValue({ gameId, channel: 'public', entries: [
+    { ...entry(1, '戴框消息'), sender: { accountId: 'p1', displayName: '玩家1', avatarFrameId: 'gold' } },
+  ], head: 1, hasMore: false });
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ frames: [{ id: 'gold', name: '鎏金边框', url: frameUrl, disabled: false }] })));
+  try {
+    render(<ChatPanel room={room} snapshot={hostSnapshot({ gameId, roomMembers: [member] })} chat={chat} now={1000} />);
+    const message = await screen.findByText('戴框消息');
+    await waitFor(() => expect(message.closest('.chat-message')?.querySelector('.framed-avatar__frame')?.getAttribute('src')).toBe(frameUrl));
+    expect(screen.getByRole('button', { name: /玩家1/ }).querySelector('.framed-avatar__frame')?.getAttribute('src')).toBe(frameUrl);
+  } finally { vi.unstubAllGlobals(); }
 });

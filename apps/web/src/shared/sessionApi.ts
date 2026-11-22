@@ -5,7 +5,7 @@ import type { UserProfile } from './types';
 export function remoteProfile(profile: AccountProfileDto): UserProfile {
   return {
     id: profile.id, username: profile.username, displayName: profile.displayName,
-    email: profile.email, avatar: profile.avatar ?? undefined, createdAt: profile.createdAt,
+    email: profile.email, avatar: profile.avatar ?? undefined, avatarFrameId: profile.avatarFrameId ?? undefined, createdAt: profile.createdAt,
     recordsVisibility: profile.recordsVisibility, role: profile.role,
   };
 }

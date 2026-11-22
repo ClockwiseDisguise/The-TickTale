@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronUp, LoaderCircle, LockKeyhole, MessageCircle, MessagesSquare, SendHorizontal } from 'lucide-react';
-import { CHAT_MESSAGE_MAX_CODE_POINTS, chatSendRequestSchema } from '@ticktale/protocol';
+import { CHAT_MESSAGE_MAX_CODE_POINTS, chatSendRequestSchema, type AvatarFrameDto } from '@ticktale/protocol';
 import { ChatAvatar } from '../chat/ChatAvatar';
+import { useAvatarFrames } from '../../account/useAvatarFrames';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { chatPeer, type RoomChat } from '../chat/transport';
 import { useChatHistory } from '../chat/useChatHistory';
@@ -30,6 +31,7 @@ function RoomConversations(props: LiveProps) {
   const [known, setKnown] = useState(new Map<string, string>());
   const [unread, setUnread] = useState(new Set<string | null>());
   const members = roomMembersOf(snapshot).filter(member => member.id !== room.profile.id);
+  const frames = useAvatarFrames();
   const member = members.find(candidate => candidate.id === peer);
   const title = peer === null ? '大群聊' : member?.name ?? known.get(peer) ?? '已离开的成员';
   useEffect(() => chat.subscribe(event => {
@@ -54,7 +56,7 @@ function RoomConversations(props: LiveProps) {
       </button>
       {members.map(person => <button key={person.id} type="button" title={person.name}
         className={peer === person.id ? 'is-active' : ''} aria-pressed={peer === person.id} onClick={() => open(person.id, person.name)}>
-        <ChatAvatar size={26} {...person} />
+        <ChatAvatar size={26} {...person} frame={person.avatarFrameId ? frames?.get(person.avatarFrameId) : undefined} />
         <span className="chat-contact"><span>{person.name}</span><small>{person.storyteller ? '说书人' : person.seat === null ? '观众' : person.seat + '号座'}</small></span>
         {marker(person.id)}
       </button>)}
@@ -63,7 +65,7 @@ function RoomConversations(props: LiveProps) {
           <LockKeyhole size={16} /><span className="chat-contact"><span>{name}</span><small>已离开</small></span>{marker(id)}
         </button>)}
     </nav>
-    <Conversation key={peer === null ? 'public' : 'direct:' + peer} {...props} peer={peer} title={title}
+    <Conversation key={peer === null ? 'public' : 'direct:' + peer} {...props} peer={peer} title={title} frames={frames}
       departed={peer !== null && !member} draft={drafts.get(peer) ?? ''}
       edit={value => setDrafts(previous => new Map(previous).set(peer, value))}
       sent={original => setDrafts(previous => {
@@ -73,8 +75,9 @@ function RoomConversations(props: LiveProps) {
   </div>;
 }
 
-function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed, draft, edit, sent }: LiveProps & {
+function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed, draft, edit, sent, frames }: LiveProps & {
   peer: string | null; title: string; departed: boolean; draft: string; edit(value: string): void; sent(original: string): void;
+  frames?: Map<string, AvatarFrameDto>;
 }) {
   const connected = snapshot.network.connection === 'connected';
   const members = roomMembersOf(snapshot);
@@ -129,9 +132,11 @@ function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed
       <div role="log" aria-label="消息" aria-live="polite" aria-relevant="additions">{history.entries.map(entry => {
         const mine = entry.sender.accountId === room.profile.id;
         const member = members.find(person => person.id === entry.sender.accountId);
+        const frameId = member?.avatarFrameId ?? (mine ? room.profile.avatarFrameId : undefined) ?? entry.sender.avatarFrameId;
         const date = new Date(entry.at);
         return <div key={entry.seq} className={'chat-message' + (mine ? ' chat-message--mine' : '')}>
           <ChatAvatar name={entry.sender.displayName} seat={member?.seat} aiControlled={member?.aiControlled}
+            frame={frameId ? frames?.get(frameId) : undefined}
             avatar={member?.avatar ?? (mine ? room.profile.avatar : undefined) ?? entry.sender.avatar} />
           <div className="chat-message__body">
             <small>{entry.sender.displayName}{mine && '（我）'} <time dateTime={date.toISOString()} title={date.toLocaleString('zh-CN')}>{timeFormat.format(date)}</time></small>

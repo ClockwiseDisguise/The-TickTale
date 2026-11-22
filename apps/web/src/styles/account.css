@@ -110,6 +110,19 @@
 .profile-avatar-card > .muted { font-size: 0.875rem; }
 .profile-avatar-card .button { margin-top: 18px; font-size: 0.875rem; }
 .profile-avatar-card > p { text-align: center; font-size: 0.8125rem; line-height: 1.9; color: var(--subtle); margin-top: 3px; }
+.profile-avatar-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+.profile-avatar-card .profile-avatar-actions .button { margin-top: 0; }
+.profile-avatar-card > p.profile-avatar-frame { color: var(--gold); margin-top: 10px; }
+.framed-avatar { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; }
+.framed-avatar__frame { position: absolute; inset: -9%; width: 118%; height: 118%; max-width: none; max-height: none; object-fit: contain; pointer-events: none; }
+.avatar-frame-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 16px 0 4px; }
+.avatar-frame-option { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 8px; border: 1px solid var(--line); border-radius: 10px; background: #1b2536; color: var(--muted); font-size: 0.8125rem; cursor: pointer; transition: border-color 180ms ease, color 180ms ease, background 180ms ease; }
+.avatar-frame-option:hover:not(:disabled) { border-color: #8b795d; color: var(--text); }
+.avatar-frame-option[aria-checked='true'] { border-color: var(--gold); background: color-mix(in srgb, var(--surface) 82%, var(--gold)); color: var(--gold-bright); }
+.avatar-frame-option:disabled { opacity: .5; cursor: not-allowed; }
+.avatar-frame-option__preview { position: relative; display: inline-grid; place-items: center; }
+.avatar-frame-option__badge { padding: 1px 7px; border: 1px solid #6d624e88; border-radius: 4px; color: var(--gold-bright); font-size: 0.6875rem; line-height: 1.5; }
+.avatar-frame-option__badge--off { border-color: #91515f66; color: var(--danger); }
 .profile-details { padding: 28px 32px; }
 .profile-details h2 { font-family: var(--font-display); font-size: 1.1875rem; }
 .profile-details .section-heading p { font-size: 0.875rem; }
