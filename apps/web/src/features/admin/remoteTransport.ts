@@ -1,5 +1,5 @@
-import { adminAccountListResponseSchema, adminAccountResponseSchema, adminAiPresetListResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema, adminServerStatusResponseSchema, aiPresetResponseSchema, deleteAiPresetResponseSchema, invitationCodeListResponseSchema, invitationCodeResponseSchema } from '@ticktale/protocol';
-import type { AdminAccountListRequest, AdminRoomListRequest, InvitationCodeListRequest, CreateAiPresetRequest, CreateInvitationCodeRequest, UpdateAiPresetRequest } from '@ticktale/protocol';
+import { adminAccountListResponseSchema, adminAccountResponseSchema, adminAiPresetListResponseSchema, adminAvatarFrameListResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema, adminServerStatusResponseSchema, aiPresetResponseSchema, avatarFrameResponseSchema, deleteAiPresetResponseSchema, deleteAvatarFrameResponseSchema, invitationCodeListResponseSchema, invitationCodeResponseSchema } from '@ticktale/protocol';
+import type { AdminAccountListRequest, AdminRoomListRequest, InvitationCodeListRequest, CreateAiPresetRequest, CreateAvatarFrameRequest, CreateInvitationCodeRequest, UpdateAiPresetRequest, UpdateAvatarFrameRequest } from '@ticktale/protocol';
 import { http } from '../../shared/network';
 
 function query(input: AdminAccountListRequest | AdminRoomListRequest | InvitationCodeListRequest) {
@@ -21,3 +21,8 @@ export const enableAiPreset = async (id: string) => aiPresetResponseSchema.parse
 export const listInvitationCodes = async (input: InvitationCodeListRequest) => invitationCodeListResponseSchema.parse(await http(`/admin/invitations?${query(input)}`));
 export const createInvitationCode = async (input: CreateInvitationCodeRequest) => invitationCodeResponseSchema.parse(await http('/admin/invitations', input));
 export const revokeInvitationCode = async (id: string) => invitationCodeResponseSchema.parse(await http(`/admin/invitations/${encodeURIComponent(id)}/revoke`, {}));
+export const listAvatarFrames = async () => adminAvatarFrameListResponseSchema.parse(await http('/admin/avatar-frames'));
+export const createAvatarFrame = async (input: CreateAvatarFrameRequest) => avatarFrameResponseSchema.parse(await http('/admin/avatar-frames', input));
+export const updateAvatarFrame = async (id: string, input: UpdateAvatarFrameRequest) => avatarFrameResponseSchema.parse(await http(`/admin/avatar-frames/${encodeURIComponent(id)}`, input, 'PATCH'));
+export const replaceAvatarFrameImage = async (id: string, image: string) => avatarFrameResponseSchema.parse(await http(`/admin/avatar-frames/${encodeURIComponent(id)}/image`, { image }, 'PUT'));
+export const deleteAvatarFrame = async (id: string) => deleteAvatarFrameResponseSchema.parse(await http(`/admin/avatar-frames/${encodeURIComponent(id)}`, undefined, 'DELETE'));

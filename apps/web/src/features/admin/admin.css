@@ -16,6 +16,10 @@
 .admin-status { font-weight: 400; font-size: .8125rem; color: var(--gold); }
 .admin-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-notice { margin-top: 16px; }
+.avatar-frame-thumb { display: grid; place-items: center; width: 64px; height: 64px; padding: 4px; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: repeating-conic-gradient(color-mix(in srgb, var(--line) 45%, transparent) 0 25%, transparent 0 50%) 50% / 12px 12px; }
+.avatar-frame-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.avatar-frame-preview { display: grid; place-items: center; width: min(220px, 100%); aspect-ratio: 1; margin: 0 auto 18px; padding: 8px; border: 1px dashed var(--line); border-radius: 12px; overflow: hidden; color: var(--subtle); font-size: .875rem; background: repeating-conic-gradient(color-mix(in srgb, var(--line) 45%, transparent) 0 25%, transparent 0 50%) 50% / 14px 14px; }
+.avatar-frame-preview img { width: 100%; height: 100%; object-fit: contain; }
 .invitation-toolbar, .invitation-created-heading, .invitation-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .invitation-toolbar h2, .invitation-list-heading h3 { margin: 0; }
 .invitation-toolbar p { margin: 8px 0 0; max-width: 65ch; text-wrap: pretty; }
@@ -83,6 +87,8 @@
   .admin-filters > .field:first-child { flex-basis: 100%; }
   .admin-filters > .field { flex: 1; }
   .admin-list > li { flex-wrap: wrap; gap: 10px; padding-block: 14px; }
+  .avatar-frame-thumb { width: 52px; height: 52px; }
+  .avatar-frame-preview { width: min(180px, 100%); }
   .admin-row-actions { width: 100%; justify-content: flex-end; }
   .admin-list > li > .button { margin-left: auto; }
   .admin-page .pagination { flex-wrap: wrap; gap: 12px; }
