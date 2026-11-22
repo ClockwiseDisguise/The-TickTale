@@ -1,6 +1,6 @@
 # AI 说书人架构与后续计划
 
-> 当前实现（2026-11-16）使用协议 v7。运行和部署方式见 [Runtime.md](Runtime.md#房主与说书人)，接口见 [通信指南](CommunicationAndStorytellerDevelopment.md)。
+> 当前实现（2026-11-16）使用协议 v8。运行和部署方式见 [Runtime.md](Runtime.md#房主与说书人)，接口见 [通信指南](CommunicationAndStorytellerDevelopment.md)。
 
 ## 已实现的身份与入口
 

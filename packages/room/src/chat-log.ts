@@ -1,4 +1,4 @@
-import type { AccountId, GameId } from '@ticktale/core';
+import type { AccountId } from '@ticktale/core';
 import { RoomError } from './errors.js';
 
 export const CHAT_MESSAGE_MAX_CODE_POINTS = 300;
@@ -6,15 +6,13 @@ export const CHAT_DEFAULT_PAGE_SIZE = 100;
 /** 每账号 60s 内的消息上限；跨连接生效，弥补传输层的 per-connection 限流。 */
 export const CHAT_ACCOUNT_BURST = 30;
 export const CHAT_RATE_WINDOW_MS = 60_000;
-/** 单局所有频道总条数预算，给纯内存存储一个可计算的上界。 */
+/** 单个房间所有频道总条数预算，给纯内存存储一个可计算的上界。 */
 export const CHAT_GAME_ENTRY_BUDGET = 20_000;
 
+/** 只留身份：头像与头像框由展示层按房间成员快照或公开资料解析。 */
 export interface ChatParticipant {
   readonly accountId: AccountId;
   readonly displayName: string;
-  readonly avatar?: string;
-  /** 发言时冻结的头像框素材 id。 */
-  readonly avatarFrameId?: string;
 }
 
 export type ChatChannel =
@@ -31,7 +29,6 @@ export interface ChatEntry {
 }
 
 export interface ChatPage {
-  readonly gameId: GameId;
   readonly entries: readonly ChatEntry[];
   /** 该频道已送达总条数。 */
   readonly head: number;
@@ -45,7 +42,6 @@ export interface ChatPageOptions {
 }
 
 export interface ChatLog {
-  readonly gameId: GameId;
   readonly size: number;
   send(sender: ChatParticipant, channel: ChatChannel, body: string): ChatEntry;
   history(viewerId: AccountId, channel: ChatChannel, options: ChatPageOptions): ChatPage;
@@ -53,7 +49,6 @@ export interface ChatLog {
 }
 
 export interface ChatLogDeps {
-  readonly gameId: GameId;
   readonly now: () => number;
   readonly maxEntries?: number;
 }
@@ -116,7 +111,6 @@ export function createChatLog(deps: ChatLogDeps): ChatLog {
   };
 
   return {
-    gameId: deps.gameId,
     get size() { return total; },
     send(sender, channel, body) {
       if (channel.kind === 'direct' && channel.peer.accountId === sender.accountId) {
@@ -130,9 +124,9 @@ export function createChatLog(deps: ChatLogDeps): ChatLog {
       const entry: ChatEntry = {
         seq: entries.length + 1,
         at,
-        sender: { accountId: sender.accountId, displayName: sender.displayName, ...(sender.avatar ? { avatar: sender.avatar } : {}) },
+        sender: { accountId: sender.accountId, displayName: sender.displayName },
         ...(channel.kind === 'direct'
-          ? { recipient: { accountId: channel.peer.accountId, displayName: channel.peer.displayName, ...(channel.peer.avatar ? { avatar: channel.peer.avatar } : {}) } }
+          ? { recipient: { accountId: channel.peer.accountId, displayName: channel.peer.displayName } }
           : {}),
         body: text,
       };
@@ -153,7 +147,6 @@ export function createChatLog(deps: ChatLogDeps): ChatLog {
       const entries = channels.get(channelKey(viewerId, channel)) ?? [];
       const page = entries.slice(options.afterOffset, options.afterOffset + options.limit);
       return {
-        gameId: deps.gameId,
         entries: page.map(copyEntry),
         head: entries.length,
         hasMore: options.afterOffset + page.length < entries.length,

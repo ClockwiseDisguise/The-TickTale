@@ -285,6 +285,8 @@ export function createRoomAiDelivery(options: RoomAiPlayersOptions, host: Delive
       } });
   }
   function routeChat(event: ChatEvent): ChatEvent | undefined {
+    // 开局前的大厅聊天不属于任何对局，不进入 AI 上下文。
+    if (!event.gameId) return undefined;
     if (event.gameId !== gameId) return event;
     const sender = event.entry.sender.accountId, recipient = event.entry.recipient?.accountId;
     const id = playerChatId({ gameId: event.gameId, seq: event.entry.seq, senderId: sender, recipientId: recipient });

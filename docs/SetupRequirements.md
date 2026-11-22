@@ -1,6 +1,6 @@
 # 准备期角色选择契约
 
-当前实现（2026-11-16）与协议 v7 使用统一房间身份和一次完整开局提交。运行方式见 [Runtime.md](Runtime.md#账号与房间)，目录与权限见 [ProjectStructure.md](ProjectStructure.md)。
+当前实现（2026-11-16）与协议 v8 使用统一房间身份和一次完整开局提交。运行方式见 [Runtime.md](Runtime.md#账号与房间)，目录与权限见 [ProjectStructure.md](ProjectStructure.md)。
 
 ## 两类角色声明
 

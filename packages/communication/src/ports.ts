@@ -23,7 +23,8 @@ export interface ChatEvent {
   /** Internal ordering anchor. Only counts events committed to the public journal. */
   readonly position?: { readonly publicJournalHead: number; readonly day: number; readonly phase: 'day' | 'night' };
   readonly roomId: string;
-  readonly gameId: string;
+  /** 仅供 AI 运行时对齐对局；未开局时没有会话，聊天记录仍按房间继续。 */
+  readonly gameId?: string;
   readonly channel: 'public' | 'direct';
   readonly recipients: readonly string[];
   readonly entry: ChatEntryDto;

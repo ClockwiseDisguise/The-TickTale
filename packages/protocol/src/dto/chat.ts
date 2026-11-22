@@ -1,18 +1,15 @@
 import { z } from 'zod';
 import { identifierSchema, roomCodeSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
-import { avatarUrlSchema } from './account.js';
 
 /** 单条聊天正文上限；与房间成员名一样走可见文本规则（单行、NFC、禁控制符）。 */
 export const CHAT_MESSAGE_MAX_CODE_POINTS = 300;
 /** 服务端固定页大小；客户端只能通过 `afterOffset` 翻页。 */
 export const CHAT_PAGE_SIZE = 100;
 
+/** 身份快照；头像与头像框由客户端按房间成员或公开资料解析，聊天记录不携带图片资源。 */
 export const chatParticipantSchema = z.strictObject({
   accountId: identifierSchema,
   displayName: visibleTextSchema(24),
-  avatar: avatarUrlSchema.optional(),
-  /** 发言时冻结的头像框素材 id；该素材此后被删除则解析不到图片，按无框渲染。 */
-  avatarFrameId: identifierSchema.optional(),
 });
 
 /** 请求侧频道：direct 必须带对端，public 不允许携带，结构上禁止读取他人线程。 */
@@ -37,7 +34,6 @@ export const chatEntrySchema = z.strictObject({
   'a direct message cannot target its own sender');
 
 const chatPageFields = {
-  gameId: identifierSchema,
   entries: z.array(chatEntrySchema).max(CHAT_PAGE_SIZE),
   head: z.number().int().nonnegative(),
   hasMore: z.boolean(),
@@ -52,7 +48,6 @@ export const chatViewSchema = z.discriminatedUnion('channel', [
 
 /** 推送载荷不带 peerAccountId：每个接收方的对端不同，由 sender/recipient 推导。 */
 export const chatMessagePayloadSchema = z.strictObject({
-  gameId: identifierSchema,
   channel: z.enum(['public', 'direct']),
   entry: chatEntrySchema,
 });

@@ -6,6 +6,7 @@ import { useAvatarFrames } from '../../account/useAvatarFrames';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { chatPeer, type RoomChat } from '../chat/transport';
 import { useChatHistory } from '../chat/useChatHistory';
+import { useChatProfiles } from '../chat/useChatProfiles';
 import { roomMembersOf } from '../room/roomMembers';
 import type { PanelProps } from './types';
 import { Clock } from './Clock';
@@ -15,17 +16,17 @@ type ChatProps = Pick<PanelProps, 'room' | 'snapshot' | 'now'> & { chat?: RoomCh
 const timeFormat = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 export function ChatPanel({ chat, snapshot, room, now }: ChatProps) {
-  if (!snapshot.gameId || !chat) return <div className="game-panel-body">
+  if (!chat) return <div className="game-panel-body">
     <EmptyState title="对局聊天室" icon={<MessagesSquare size={26} />} description={snapshot.network.connection !== 'connected'
-      ? '正在等待房间连接。' : '开始对局后，可在这里向全房间发言，或与一位成员私聊。'} />
+      ? '正在等待房间连接。' : '聊天暂不可用，请稍后重试。'} />
   </div>;
-  return <RoomConversations key={JSON.stringify([room.id, room.profile.id, snapshot.gameId])}
-    {...{ chat, snapshot, room, now }} gameId={snapshot.gameId} />;
+  return <RoomConversations key={JSON.stringify([room.id, room.profile.id])}
+    {...{ chat, snapshot, room, now }} />;
 }
 
-type LiveProps = ChatProps & { chat: RoomChat; gameId: string };
+type LiveProps = ChatProps & { chat: RoomChat };
 function RoomConversations(props: LiveProps) {
-  const { room, snapshot, chat, gameId } = props;
+  const { room, snapshot, chat } = props;
   const [peer, selectPeer] = useState<string | null>(null);
   const [drafts, setDrafts] = useState(new Map<string | null, string>());
   const [known, setKnown] = useState(new Map<string, string>());
@@ -35,13 +36,12 @@ function RoomConversations(props: LiveProps) {
   const member = members.find(candidate => candidate.id === peer);
   const title = peer === null ? '大群聊' : member?.name ?? known.get(peer) ?? '已离开的成员';
   useEffect(() => chat.subscribe(event => {
-    if (event.gameId !== gameId) return;
     const partner = chatPeer(event, room.profile.id);
     if (partner === undefined) return;
     if (partner) setKnown(previous => new Map(previous).set(partner.accountId, partner.displayName));
     const channel = partner?.accountId ?? null;
     if (channel !== peer && event.entry.sender.accountId !== room.profile.id) setUnread(previous => new Set(previous).add(channel));
-  }), [chat, gameId, room.profile.id, peer]);
+  }), [chat, room.profile.id, peer]);
 
   function open(id: string | null, name?: string) {
     if (id !== null && name) setKnown(previous => new Map(previous).set(id, name));
@@ -75,13 +75,16 @@ function RoomConversations(props: LiveProps) {
   </div>;
 }
 
-function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed, draft, edit, sent, frames }: LiveProps & {
+function Conversation({ room, snapshot, chat, now, peer, title, departed, draft, edit, sent, frames }: LiveProps & {
   peer: string | null; title: string; departed: boolean; draft: string; edit(value: string): void; sent(original: string): void;
   frames?: Map<string, AvatarFrameDto>;
 }) {
   const connected = snapshot.network.connection === 'connected';
   const members = roomMembersOf(snapshot);
-  const history = useChatHistory(chat, gameId, room.profile.id, peer, connected);
+  const history = useChatHistory(chat, room.profile.id, peer, connected);
+  const archived = useChatProfiles([...new Set(history.entries
+    .map(entry => entry.sender.accountId)
+    .filter(id => id !== room.profile.id && !members.some(person => person.id === id)))]);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   const sendingRef = useRef(false);
@@ -132,12 +135,13 @@ function Conversation({ room, snapshot, chat, gameId, now, peer, title, departed
       <div role="log" aria-label="消息" aria-live="polite" aria-relevant="additions">{history.entries.map(entry => {
         const mine = entry.sender.accountId === room.profile.id;
         const member = members.find(person => person.id === entry.sender.accountId);
-        const frameId = member?.avatarFrameId ?? (mine ? room.profile.avatarFrameId : undefined) ?? entry.sender.avatarFrameId;
+        const sender = member ? undefined : archived.get(entry.sender.accountId);
+        const frameId = member?.avatarFrameId ?? (mine ? room.profile.avatarFrameId : undefined) ?? sender?.avatarFrameId;
         const date = new Date(entry.at);
         return <div key={entry.seq} className={'chat-message' + (mine ? ' chat-message--mine' : '')}>
           <ChatAvatar name={entry.sender.displayName} seat={member?.seat} aiControlled={member?.aiControlled}
             frame={frameId ? frames?.get(frameId) : undefined}
-            avatar={member?.avatar ?? (mine ? room.profile.avatar : undefined) ?? entry.sender.avatar} />
+            avatar={member?.avatar ?? (mine ? room.profile.avatar : undefined) ?? sender?.avatar} />
           <div className="chat-message__body">
             <small>{entry.sender.displayName}{mine && '（我）'} <time dateTime={date.toISOString()} title={date.toLocaleString('zh-CN')}>{timeFormat.format(date)}</time></small>
             <p>{entry.body}</p>

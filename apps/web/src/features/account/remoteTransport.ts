@@ -27,7 +27,8 @@ function browserScopedId(): string | undefined {
 function publicProfile(profile: PublicAccountProfileDto): PublicUserProfile {
   return {
     id: profile.id, username: profile.username, displayName: profile.displayName,
-    avatar: profile.avatar ?? undefined, createdAt: profile.createdAt,
+    avatar: profile.avatar ?? undefined, avatarFrameId: profile.avatarFrameId ?? undefined,
+    createdAt: profile.createdAt,
   };
 }
 /** 返回 null 表示账号不存在或不可用；recordsHidden 只影响对局记录，基本信息照常展示。 */

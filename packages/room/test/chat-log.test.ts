@@ -1,12 +1,10 @@
-import type { AccountId, GameId } from '@ticktale/core';
+import type { AccountId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
 import {
   CHAT_ACCOUNT_BURST, CHAT_GAME_ENTRY_BUDGET, CHAT_MESSAGE_MAX_CODE_POINTS, CHAT_RATE_WINDOW_MS,
   createChatLog,
 } from '../src/index.js';
 import type { ChatChannel } from '../src/index.js';
-
-const GAME = 'game-1' as GameId;
 
 const alice = { accountId: 'alice' as AccountId, displayName: 'Alice' };
 const bob = { accountId: 'bob' as AccountId, displayName: 'Bob' };
@@ -18,7 +16,6 @@ const toBob: ChatChannel = { kind: 'direct', peer: bob };
 function fixture(options: { maxEntries?: number; clock?: { value: number } } = {}) {
   const clock = options.clock ?? { value: 1000 };
   const log = createChatLog({
-    gameId: GAME,
     now: () => clock.value,
     ...(options.maxEntries === undefined ? {} : { maxEntries: options.maxEntries }),
   });
@@ -26,16 +23,16 @@ function fixture(options: { maxEntries?: number; clock?: { value: number } } = {
 }
 
 describe('chat log', () => {
-  it('retains sender and recipient avatar snapshots after their profiles change', () => {
+  it('stores only the identity snapshot and copies it at send time', () => {
     const { log } = fixture();
-    const sender = { ...alice, avatar: '/api/avatars/alice/0123456789abcdef.png' };
-    const recipient = { ...bob, avatar: '/api/avatars/bob/fedcba9876543210.webp' };
-    const sent = log.send(sender, { kind: 'direct', peer: recipient }, 'hello');
-    sender.avatar = '/api/avatars/alice/fedcba9876543210.png';
-    expect(sent.sender.avatar).toBe('/api/avatars/alice/0123456789abcdef.png');
+    const sender = { ...alice };
+    const sent = log.send(sender, toBob, 'hello');
+    sender.displayName = 'Alice Later';
+    expect(sent).toMatchObject({ sender: alice, recipient: bob });
+    expect(sent.sender).toEqual(alice);
     expect(log.history(alice.accountId, toBob, { afterOffset: 0, limit: 10 }).entries[0]).toMatchObject({
-      sender: { avatar: '/api/avatars/alice/0123456789abcdef.png' },
-      recipient: { avatar: '/api/avatars/bob/fedcba9876543210.webp' },
+      sender: alice,
+      recipient: bob,
     });
   });
 
@@ -44,7 +41,6 @@ describe('chat log', () => {
     for (let index = 1; index <= 5; index += 1) log.send(alice, PUBLIC, `message ${index}`);
 
     const first = log.history(bob.accountId, PUBLIC, { afterOffset: 0, limit: 2 });
-    expect(first.gameId).toBe(GAME);
     expect(first.head).toBe(5);
     expect(first.hasMore).toBe(true);
     expect(first.entries.map((entry) => [entry.seq, entry.body])).toEqual([[1, 'message 1'], [2, 'message 2']]);
@@ -112,7 +108,7 @@ describe('chat log', () => {
     expect(log.send(alice, PUBLIC, 'window slid').seq).toBe(CHAT_ACCOUNT_BURST + 2);
   });
 
-  it('stops at the per-game entry budget', () => {
+  it('stops at the per-room entry budget', () => {
     const { log } = fixture({ maxEntries: 2 });
     log.send(alice, PUBLIC, 'one');
     log.send(alice, toBob, 'two');

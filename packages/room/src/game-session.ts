@@ -16,9 +16,7 @@ import { RoomError } from './errors.js';
 import { assertTime, DEFAULT_TIMES, type GameTimes, type TimeKey } from './timing.js';
 import { toEngineCommand, type RoomCommandResult, type RoomGameCommand } from './game-command.js';
 import { createStorytellerControl, type StorytellerControlView, type StorytellerMode } from './storyteller-control.js';
-import {
-  createChatLog, type ChatChannel, type ChatEntry, type ChatPage, type ChatPageOptions, type ChatParticipant,
-} from './chat-log.js';
+import { type ChatEntry } from './chat-log.js';
 
 export type SessionDayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
 export type SessionLifecycle = 'starting' | 'ready' | 'running' | 'ended' | 'failed';
@@ -151,9 +149,8 @@ export interface GameSession {
   project(viewer: GameViewer, options?: GameProjectionOptions): GameView;
   rememberIdentity(seat: number, identity: PlayerKnownIdentity): void;
   knownIdentity(seat: number): PlayerKnownIdentity | undefined;
-  /** 本局聊天：append 不触发 onChange，也不进入快照投影。 */
-  chatSend(sender: ChatParticipant, channel: ChatChannel, body: string): ChatEntry;
-  chatHistory(viewerId: AccountId, channel: ChatChannel, options: ChatPageOptions): ChatPage;
+  /** 记录一条已提交的公聊，供说书人上下文与 AI 座位对齐日志顺序。 */
+  notePublicStatement(entry: ChatEntry, senderAccountId: AccountId): void;
   close(): void;
 }
 
@@ -163,7 +160,6 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   let members = [...(deps.members ?? [])];
   const publicStatements: NonNullable<StorytellerContextSnapshot['publicStatements']>[number][] = [];
   let scriptRoles: StorytellerContextSnapshot['scriptRoles'] = [];
-  const chat = createChatLog({ gameId: deps.gameId, now });
   const times = { ...DEFAULT_TIMES, ...deps.times };
   const duration = () => deps.voteDurationMs ?? times.vote * 1000;
   if (!Number.isSafeInteger(duration()) || duration() < 100) throw new RoomError('invalid-configuration', 'invalid vote duration');
@@ -1022,18 +1018,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     },
     rememberIdentity(seat, identity) { rememberIdentity(seat, identity); },
     knownIdentity: seat => knowledge.get(seat),
-    chatSend: (sender, channel, body) => {
-      const entry = chat.send(sender, channel, body);
-      if (channel.kind === 'public') {
-        const seat = members.find(member => member.accountId === sender.accountId)?.seat ?? null;
-        publicStatements.push({ seq: entry.seq, journalSeq: engine.state.journal.entries.at(-1)?.seq ?? 0,
-          day: engine.state.dayNumber, phase: engine.state.phase, seat,
-          speaker: seat !== null ? 'player' : sender.accountId === deps.storytellerAccountId ? 'storyteller' : 'spectator',
-          body: entry.body });
-      }
-      return entry;
+    notePublicStatement(entry, senderAccountId) {
+      const seat = members.find(member => member.accountId === senderAccountId)?.seat ?? null;
+      publicStatements.push({ seq: entry.seq, journalSeq: engine.state.journal.entries.at(-1)?.seq ?? 0,
+        day: engine.state.dayNumber, phase: engine.state.phase, seat,
+        speaker: seat !== null ? 'player' : senderAccountId === deps.storytellerAccountId ? 'storyteller' : 'spectator',
+        body: entry.body });
     },
-    chatHistory: (viewerId, channel, options) => chat.history(viewerId, channel, options),
-    close() { disposed = true; pendingInformation.clear(); publicStatements.length = 0; settleDeclarationReview?.(false); chat.clear(); control.dispose(); delivery.close(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
+    close() { disposed = true; pendingInformation.clear(); publicStatements.length = 0; settleDeclarationReview?.(false); control.dispose(); delivery.close(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
   };
 }

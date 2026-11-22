@@ -170,7 +170,6 @@ it('maps declaration review and blocked results privately while keeping the auth
 
 it('projects public and direct chat pages without adding private fields', () => {
   const page = {
-    gameId: 'game-1' as GameId,
     entries: [
       {
         seq: 1, at: 1000,
@@ -183,7 +182,7 @@ it('projects public and direct chat pages without adding private fields', () => 
     hasMore: false,
   };
   expect(mapChatPage(page, { channel: 'direct', peerAccountId: 'bob' })).toEqual({
-    channel: 'direct', peerAccountId: 'bob', gameId: 'game-1',
+    channel: 'direct', peerAccountId: 'bob',
     entries: [{
       seq: 1, at: 1000,
       sender: { accountId: 'alice', displayName: 'Alice' },
@@ -199,7 +198,7 @@ it('projects public and direct chat pages without adding private fields', () => 
   };
   const publicView = mapChatPage(publicPage, { channel: 'public' });
   expect(publicView).toEqual({
-    channel: 'public', gameId: 'game-1',
+    channel: 'public',
     entries: [{ seq: 1, at: 1000, sender: { accountId: 'alice', displayName: 'Alice' }, body: 'secret' }],
     head: 1,
     hasMore: false,
@@ -207,15 +206,16 @@ it('projects public and direct chat pages without adding private fields', () => 
   expect(publicView).not.toHaveProperty('peerAccountId');
 });
 
-it('carries historical chat avatars through the protocol projection', () => {
+it('projects chat participants without avatar resources', () => {
   const view = mapChatPage({
-    gameId: 'game-1' as GameId, entries: [{ seq: 1, at: 1000, body: 'hello',
-      sender: { accountId: 'alice' as AccountId, displayName: 'Alice', avatar: '/api/avatars/alice/0123456789abcdef.png' },
-      recipient: { accountId: 'bob' as AccountId, displayName: 'Bob', avatar: '/api/avatars/bob/fedcba9876543210.webp' },
+    entries: [{ seq: 1, at: 1000, body: 'hello',
+      sender: { accountId: 'alice' as AccountId, displayName: 'Alice' },
+      recipient: { accountId: 'bob' as AccountId, displayName: 'Bob' },
     }], head: 1, hasMore: false,
   }, { channel: 'direct', peerAccountId: 'bob' });
-  expect(view.entries[0]).toMatchObject({
-    sender: { avatar: '/api/avatars/alice/0123456789abcdef.png' },
-    recipient: { avatar: '/api/avatars/bob/fedcba9876543210.webp' },
+  expect(view.entries[0]).toEqual({
+    seq: 1, at: 1000, body: 'hello',
+    sender: { accountId: 'alice', displayName: 'Alice' },
+    recipient: { accountId: 'bob', displayName: 'Bob' },
   });
 });

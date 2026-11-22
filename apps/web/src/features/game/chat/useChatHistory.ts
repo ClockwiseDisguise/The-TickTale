@@ -3,7 +3,7 @@ import { CHAT_PAGE_SIZE, type ChatEntryDto, type ChatViewDto } from '@ticktale/p
 import { chatPeer, type RoomChat } from './transport';
 
 /** Only the visible conversation owns a history reader. Late pages from a closed reader are discarded. */
-export function useChatHistory(chat: RoomChat, gameId: string, self: string, peer: string | null, connected: boolean) {
+export function useChatHistory(chat: RoomChat, self: string, peer: string | null, connected: boolean) {
   const [entries, setEntries] = useState<ChatEntryDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -24,10 +24,10 @@ export function useChatHistory(chat: RoomChat, gameId: string, self: string, pee
       setEntries(previous => previous.length === ordered.length && previous.every((entry, index) => entry === ordered[index]) ? previous : ordered);
     };
     function merge(page: ChatViewDto) {
-      if (page.gameId !== gameId || (page.channel === 'direct' ? page.peerAccountId : null) !== peer)
+      if ((page.channel === 'direct' ? page.peerAccountId : null) !== peer)
         throw new Error('频道已变更，请重新加载聊天记录');
       for (const entry of page.entries) {
-        const partner = chatPeer({ gameId, channel: page.channel, entry }, self);
+        const partner = chatPeer({ channel: page.channel, entry }, self);
         if (partner !== undefined && (partner?.accountId ?? null) === peer) messages.set(entry.seq, entry);
       }
     }
@@ -63,7 +63,6 @@ export function useChatHistory(chat: RoomChat, gameId: string, self: string, pee
       }
     }
     const unsubscribe = chat.subscribe(event => {
-      if (event.gameId !== gameId) return;
       const partner = chatPeer(event, self);
       if (partner === undefined || (partner?.accountId ?? null) !== peer) return;
       messages.set(event.entry.seq, event.entry);
@@ -74,7 +73,7 @@ export function useChatHistory(chat: RoomChat, gameId: string, self: string, pee
     controls.current = { refresh: () => { void read(); }, older: () => { void read(true); } };
     void read();
     return () => { closed = true; unsubscribe(); controls.current = null; };
-  }, [chat, gameId, self, peer, connected]);
+  }, [chat, self, peer, connected]);
   const initialLoading = connected && !initialized && entries.length === 0 && !error;
   return { entries, loading, loadingOlder, initialLoading, error, refresh: () => controls.current?.refresh(), older: () => controls.current?.older() };
 }

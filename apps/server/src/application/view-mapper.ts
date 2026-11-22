@@ -9,19 +9,9 @@ export function mapChatEntry(entry: ChatEntry): ChatEntryDto {
   return {
     seq: entry.seq,
     at: entry.at,
-    sender: {
-      accountId: entry.sender.accountId, displayName: entry.sender.displayName,
-      ...(entry.sender.avatar ? { avatar: entry.sender.avatar } : {}),
-      ...(entry.sender.avatarFrameId ? { avatarFrameId: entry.sender.avatarFrameId } : {}),
-    },
+    sender: { accountId: entry.sender.accountId, displayName: entry.sender.displayName },
     ...(entry.recipient
-      ? {
-        recipient: {
-          accountId: entry.recipient.accountId, displayName: entry.recipient.displayName,
-          ...(entry.recipient.avatar ? { avatar: entry.recipient.avatar } : {}),
-          ...(entry.recipient.avatarFrameId ? { avatarFrameId: entry.recipient.avatarFrameId } : {}),
-        },
-      }
+      ? { recipient: { accountId: entry.recipient.accountId, displayName: entry.recipient.displayName } }
       : {}),
     body: entry.body,
   };
@@ -31,7 +21,7 @@ export function mapChatPage(
   page: ChatPage,
   request: { readonly channel: 'public' } | { readonly channel: 'direct'; readonly peerAccountId: string },
 ): ChatViewDto {
-  const common = { gameId: page.gameId, entries: page.entries.map(mapChatEntry), head: page.head, hasMore: page.hasMore };
+  const common = { entries: page.entries.map(mapChatEntry), head: page.head, hasMore: page.hasMore };
   return chatViewSchema.parse(request.channel === 'public'
     ? { channel: 'public', ...common }
     : { channel: 'direct', peerAccountId: request.peerAccountId, ...common });

@@ -178,7 +178,7 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
         send(connection.socket, {
           version: PROTOCOL_VERSION, kind: 'event', type: 'chat.message',
           roomId: chat.roomId, sequence,
-          payload: { gameId: chat.gameId, channel: chat.channel, entry: chat.entry },
+          payload: { channel: chat.channel, entry: chat.entry },
         });
       }).catch(error => closeAuthentication(connection.socket, error));
     }

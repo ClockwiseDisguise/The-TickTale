@@ -37,7 +37,7 @@ it('lists the catalog, blocks disabled frames and saves the chosen frame', async
   const updateProfile = vi.fn(async () => updated);
   const onUpdate = renderProfile(profile, updateProfile);
 
-  fireEvent.click(screen.getByRole('button', { name: '更换头像框' }));
+  fireEvent.click(screen.getByRole('button', { name: '换头像框' }));
   expect(await screen.findByRole('radio', { name: /金边/ })).toBeTruthy();
   expect((screen.getByRole('radio', { name: /旧框/ }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByText('已停用')).toBeTruthy();
@@ -55,7 +55,7 @@ it('shows the equipped frame and clears it with the no-frame option', async () =
   const onUpdate = renderProfile(current, updateProfile);
 
   expect(await screen.findByText('头像框：金边')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '更换头像框' }));
+  fireEvent.click(screen.getByRole('button', { name: '换头像框' }));
   fireEvent.click(await screen.findByRole('radio', { name: /无框/ }));
 
   await waitFor(() => expect(updateProfile).toHaveBeenCalledWith(current, { avatarFrameId: null }));

@@ -59,7 +59,6 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     },
     async send(peer, body) {
       requireConnected();
-      if (!latest?.game) throw new Error('对局尚未开始');
       await connection!.request({ type: 'chat.send', payload: { roomId: room.id, ...channelFor(peer), body } });
     },
     subscribe(listener) {
@@ -348,7 +347,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       dispose();
       onRemoved(reason);
     }, event => {
-      if (!disposed && latest?.game?.id === event.gameId) chatListeners.forEach(listener => listener(event));
+      if (!disposed) chatListeners.forEach(listener => listener(event));
     });
   }
 

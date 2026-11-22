@@ -58,8 +58,7 @@ it('gives later questions public statements attributed to the seat at send time 
   try {
     await game.start({ gameId: game.gameId, script: { roles, minPlayers: 5, maxPlayers: 5 },
       seats: roles.map((role, i) => ({ seat: i + 1, role })), options: { spectatorVisibility: 'public' } });
-    game.chatSend({ accountId, displayName: 'secret name' }, { kind: 'public' }, 'I learned zero');
-    game.chatSend({ accountId, displayName: 'secret name' }, { kind: 'direct', peer: { accountId: 'peer' as AccountId, displayName: 'peer' } }, 'private');
+    game.notePublicStatement({ seq: 1, at: 0, sender: { accountId, displayName: 'secret name' }, body: 'I learned zero' }, accountId);
     game.syncMembers([{ accountId, seat: 2 }]);
     const snapshot = game.getStorytellerContext();
     expect(snapshot.publicStatements).toMatchObject([{ seat: 1, body: 'I learned zero', speaker: 'player' }]);

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager,
 } from '../src/index.js';
-import type { RoomChatEvent } from '../src/index.js';
+import type { RoomChatEvent, RoomRepository } from '../src/index.js';
 import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher } from './test-kit.js';
 
 const HOST = 'host' as AccountId;
@@ -78,22 +78,23 @@ describe('room manager chat', () => {
       expect(f.events.map(event => event.operationId)).toEqual(['group-1-0', 'group-2-0']);
     } finally { f.manager.dispose(); }
   });
-  it('records the authenticated member avatar in chat history and push events', async () => {
+  it('keeps avatar resources out of chat history and push events', async () => {
     const avatar = '/api/avatars/p1/0123456789abcdef.png';
     const fixture = await setup({ playerAvatar: avatar });
     const { manager, roomId } = fixture;
     try {
       await start(fixture);
       await manager.chatSend(roomId, player(1), { kind: 'public' }, 'hello');
-      expect(fixture.events[0]?.entry.sender.avatar).toBe(avatar);
+      expect(fixture.events[0]?.entry.sender).toEqual({ accountId: player(1), displayName: player(1) });
       const page = await manager.getChatHistory(roomId, HOST, { kind: 'public' }, 0, CHAT_PAGE);
-      expect(page.entries[0]?.sender.avatar).toBe(avatar);
+      expect(page.entries[0]?.sender).toEqual({ accountId: player(1), displayName: player(1) });
       await manager.chatSend(roomId, player(2), { kind: 'direct', peerAccountId: player(1) }, 'hello again');
-      expect(fixture.events[1]?.entry.recipient?.avatar).toBe(avatar);
+      expect(fixture.events[1]?.entry.sender).toEqual({ accountId: player(2), displayName: player(2) });
+      expect(fixture.events[1]?.entry.recipient).toEqual({ accountId: player(1), displayName: player(1) });
     } finally { manager.dispose(); }
   });
 
-  it('rejects chat before a game session exists', async () => {
+  it('allows chat while the room is still in the lobby', async () => {
     const manager = createRoomManager({
       repository: createInMemoryRoomRepository(), registry: createTestRegistry(), random: createTestRandom(),
       roomId: () => '100002' as RoomId, gameId: createTestGameIds(), now: () => 1000,
@@ -104,12 +105,29 @@ describe('room manager chat', () => {
         title: '大厅', roomKey: 'Night-26', seatCount: 5,
       });
       await manager.join(room.id, { accountId: player(1), displayName: 'p1' }, 'Night-26');
-      await expect(manager.chatSend(room.id, player(1), { kind: 'public' }, 'hello'))
-        .rejects.toMatchObject({ code: 'game-not-started' });
-      await expect(manager.getChatHistory(room.id, player(1), { kind: 'public' }, 0, CHAT_PAGE))
-        .rejects.toMatchObject({ code: 'game-not-started' });
+      await manager.chatSend(room.id, player(1), { kind: 'public' }, 'hello');
+      await manager.chatSend(room.id, player(1), { kind: 'direct', peerAccountId: HOST }, 'psst');
+      const page = await manager.getChatHistory(room.id, player(1), { kind: 'public' }, 0, CHAT_PAGE);
+      expect(page.entries.map(entry => entry.body)).toEqual(['hello']);
+      const direct = await manager.getChatHistory(room.id, HOST, { kind: 'direct', peerAccountId: player(1) }, 0, CHAT_PAGE);
+      expect(direct.entries.map(entry => entry.body)).toEqual(['psst']);
     } finally {
       manager.dispose();
+    }
+  });
+
+  it('keeps lobby chat continuous across game start', async () => {
+    const fixture = await setup();
+    try {
+      await fixture.manager.chatSend(fixture.roomId, player(1), { kind: 'public' }, 'before start');
+      expect(fixture.events.at(-1)?.gameId).toBeUndefined();
+      await start(fixture);
+      await fixture.manager.chatSend(fixture.roomId, player(2), { kind: 'public' }, 'after start');
+      expect(fixture.events.at(-1)?.gameId).toBe('game-1');
+      const page = await fixture.manager.getChatHistory(fixture.roomId, SPECTATOR, { kind: 'public' }, 0, CHAT_PAGE);
+      expect(page.entries.map(entry => entry.body)).toEqual(['before start', 'after start']);
+    } finally {
+      fixture.manager.dispose();
     }
   });
 
@@ -251,6 +269,48 @@ describe('room manager chat', () => {
         .rejects.toMatchObject({ code: 'room-not-found' });
       await expect(manager.getChatHistory(roomId, player(1), { kind: 'public' }, 0, CHAT_PAGE))
         .rejects.toMatchObject({ code: 'room-not-found' });
+    } finally {
+      manager.dispose();
+    }
+  });
+
+  it('rechecks the room before installing a lazily created chat log', async () => {
+    const base = createInMemoryRoomRepository();
+    let armed = false;
+    let finds = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const repository: RoomRepository = {
+      ...base,
+      async find(id) {
+        if (armed) {
+          finds += 1;
+          if (finds === 2) await gate;
+        }
+        return base.find(id);
+      },
+    };
+    const events: RoomChatEvent[] = [];
+    const manager = createRoomManager({
+      repository, registry: createTestRegistry(), random: createTestRandom(),
+      roomId: () => '100003' as RoomId, gameId: createTestGameIds(), now: () => 1000,
+      keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle(),
+      onChat: event => events.push(event),
+    });
+    try {
+      const room = await createHumanRoom(manager, { accountId: HOST, displayName: '主持' }, {
+        title: '竞态', roomKey: 'Night-26', seatCount: 5,
+      });
+      await manager.join(room.id, { accountId: player(1), displayName: 'p1' }, 'Night-26');
+      armed = true;
+      const send = manager.chatSend(room.id, player(1), { kind: 'public' }, 'race');
+      // 第一次 find 结算、日志建好后停在复核上，此时解散房间。
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(finds).toBe(2);
+      await manager.close(room.id, HOST);
+      release();
+      await expect(send).rejects.toMatchObject({ code: 'room-not-found' });
+      expect(events).toHaveLength(0);
     } finally {
       manager.dispose();
     }

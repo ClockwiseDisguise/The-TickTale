@@ -16,7 +16,7 @@ function fixture() {
   const listeners = new Set<(event: ChatMessagePayloadDto) => void>();
   const chat = {
     history: vi.fn(async (peer: string | null, _offset: number) => ({
-      gameId, ...(peer ? { channel: 'direct' as const, peerAccountId: peer } : { channel: 'public' as const }),
+      ...(peer ? { channel: 'direct' as const, peerAccountId: peer } : { channel: 'public' as const }),
       entries: [] as ChatEntryDto[], head: 0, hasMore: false,
     })),
     send: vi.fn(async (_peer: string | null, _body: string) => {}),
@@ -30,7 +30,7 @@ function fixture() {
 
 it.each([false, true])('silently synchronizes after sending without inserting a loading row (existing messages: %s)', async existing => {
   const { chat, push } = fixture();
-  chat.history.mockResolvedValueOnce({ gameId, channel: 'public', entries: existing ? [entry(1, '已有消息')] : [], head: existing ? 1 : 0, hasMore: false });
+  chat.history.mockResolvedValueOnce({ channel: 'public', entries: existing ? [entry(1, '已有消息')] : [], head: existing ? 1 : 0, hasMore: false });
   render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
   const original = existing ? await screen.findByText('已有消息') : await screen.findByRole('heading', { name: '还没有人发言' });
   await waitFor(() => expect(screen.queryByText('正在读取消息…')).toBeNull());
@@ -42,14 +42,14 @@ it.each([false, true])('silently synchronizes after sending without inserting a 
   expect(screen.queryByText('正在读取消息…')).toBeNull();
   expect(original.isConnected).toBe(true);
   const message = { ...entry(existing ? 2 : 1, '新发送的消息'), sender: { accountId: room.profile.id, displayName: room.profile.displayName } };
-  push({ gameId, channel: 'public', entry: message });
-  await act(async () => { finish({ gameId, channel: 'public', entries: [message], head: message.seq, hasMore: false }); });
+  push({ channel: 'public', entry: message });
+  await act(async () => { finish({ channel: 'public', entries: [message], head: message.seq, hasMore: false }); });
   expect(screen.getAllByText('新发送的消息')).toHaveLength(1);
 });
 
 it('keeps messages mounted while reconnecting and loads an unvisited channel with initial feedback', async () => {
   const { chat } = fixture();
-  chat.history.mockResolvedValueOnce({ gameId, channel: 'public', entries: [entry(1, '重连前的消息')], head: 1, hasMore: false });
+  chat.history.mockResolvedValueOnce({ channel: 'public', entries: [entry(1, '重连前的消息')], head: 1, hasMore: false });
   const props = { room, snapshot, chat, now: 1000 };
   const view = render(<ChatPanel {...props} />);
   const original = await screen.findByText('重连前的消息');
@@ -59,7 +59,7 @@ it('keeps messages mounted while reconnecting and loads an unvisited channel wit
   view.rerender(<ChatPanel {...props} />);
   expect(original.isConnected).toBe(true);
   expect(screen.queryByText('正在读取消息…')).toBeNull();
-  await act(async () => { finish({ gameId, channel: 'public', entries: [entry(1, '重连前的消息')], head: 1, hasMore: false }); });
+  await act(async () => { finish({ channel: 'public', entries: [entry(1, '重连前的消息')], head: 1, hasMore: false }); });
   chat.history.mockImplementationOnce(() => new Promise(() => {}));
   fireEvent.click(screen.getByRole('button', { name: /玩家2/ }));
   expect(screen.getByText('正在读取消息…')).toBeTruthy();
@@ -68,7 +68,7 @@ it('keeps messages mounted while reconnecting and loads an unvisited channel wit
 
 it('loads earlier messages through the existing control without inserting a status row', async () => {
   const { chat } = fixture();
-  chat.history.mockResolvedValueOnce({ gameId, channel: 'public', entries: [entry(101, '最新一页')], head: 101, hasMore: false });
+  chat.history.mockResolvedValueOnce({ channel: 'public', entries: [entry(101, '最新一页')], head: 101, hasMore: false });
   render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
   const message = await screen.findByText('最新一页');
   let finish!: (page: Awaited<ReturnType<typeof chat.history>>) => void;
@@ -78,7 +78,7 @@ it('loads earlier messages through the existing control without inserting a stat
   expect(screen.getByRole('button', { name: '正在读取…' })).toBe(older);
   expect(screen.queryByText('正在读取消息…')).toBeNull();
   expect(message.isConnected).toBe(true);
-  await act(async () => { finish({ gameId, channel: 'public', entries: [entry(1, '更早的发言')], head: 101, hasMore: true }); });
+  await act(async () => { finish({ channel: 'public', entries: [entry(1, '更早的发言')], head: 101, hasMore: true }); });
   expect(screen.getByText('更早的发言')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '查看更早消息' })).toBeNull();
 });
@@ -90,11 +90,11 @@ it('merges push received during history, scopes private messages and recovers th
   const props = { room, snapshot, chat, now: 1000 };
   const view = render(<ChatPanel {...props} />);
   expect(chat.history).toHaveBeenCalledWith(null, 0);
-  push({ gameId, channel: 'public', entry: entry(2, '第二条公聊') });
-  await act(async () => { finish({ gameId, channel: 'public', entries: [entry(1, '第一条公聊'), entry(2, '第二条公聊')], head: 2, hasMore: false }); });
+  push({ channel: 'public', entry: entry(2, '第二条公聊') });
+  await act(async () => { finish({ channel: 'public', entries: [entry(1, '第一条公聊'), entry(2, '第二条公聊')], head: 2, hasMore: false }); });
   expect(screen.getAllByText('第二条公聊')).toHaveLength(1);
   expect(screen.getByText('第一条公聊')).toBeTruthy();
-  push({ gameId, channel: 'direct', entry: { ...entry(1, '私聊内容'), recipient: { accountId: 'host', displayName: '主持' } } });
+  push({ channel: 'direct', entry: { ...entry(1, '私聊内容'), recipient: { accountId: 'host', displayName: '主持' } } });
   expect(screen.queryByText('私聊内容')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /玩家1/ }));
   await waitFor(() => expect(chat.history).toHaveBeenCalledWith('p1', 0));
@@ -102,7 +102,7 @@ it('merges push received during history, scopes private messages and recovers th
   view.rerender(<ChatPanel {...props} snapshot={{ ...snapshot, network: { ...snapshot.network, connection: 'disconnected' } }} />);
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '发送' }).disabled).toBe(true);
   const privateEntry = { ...entry(1, '掉线期间'), recipient: { accountId: 'host', displayName: '主持' } };
-  chat.history.mockResolvedValueOnce({ gameId, channel: 'direct', peerAccountId: 'p1', entries: [privateEntry], head: 1, hasMore: false });
+  chat.history.mockResolvedValueOnce({ channel: 'direct', peerAccountId: 'p1', entries: [privateEntry], head: 1, hasMore: false });
   view.rerender(<ChatPanel {...props} />);
   expect(await screen.findByText('掉线期间')).toBeTruthy();
 });
@@ -111,7 +111,7 @@ it('opens the latest page of a long conversation and prepends earlier messages w
   const { chat } = fixture();
   const all = Array.from({ length: 204 }, (_, i) => entry(i + 1, '发言 ' + (i + 1)));
   chat.history.mockImplementation(async (_peer, offset) => ({
-    gameId, channel: 'public', entries: all.slice(offset, offset + 100), head: 204, hasMore: offset + 100 < 204,
+    channel: 'public', entries: all.slice(offset, offset + 100), head: 204, hasMore: offset + 100 < 204,
   }));
   render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
   expect(await screen.findByText('发言 204')).toBeTruthy();
@@ -188,7 +188,7 @@ it('shows current player avatars beside public and direct messages, including th
   const playerAvatar = '/api/avatars/p1/0123456789abcdef.png';
   const selfAvatar = '/api/avatars/host/fedcba9876543210.webp';
   const messages = [entry(1, '来自玩家的消息'), { ...entry(2, '我发送的消息'), sender: { accountId: room.profile.id, displayName: room.profile.displayName } }];
-  chat.history.mockImplementation(async peer => ({ gameId, ...(peer ? { channel: 'direct' as const, peerAccountId: peer } : { channel: 'public' as const }),
+  chat.history.mockImplementation(async peer => ({ ...(peer ? { channel: 'direct' as const, peerAccountId: peer } : { channel: 'public' as const }),
     entries: peer ? messages.map(message => ({ ...message, recipient: message.sender.accountId === room.profile.id ? sender : { accountId: room.profile.id, displayName: room.profile.displayName } })) : messages,
     head: 2, hasMore: false }));
   const withAvatars = hostSnapshot({ gameId, seats: snapshot.seats.map(seat => ({ ...seat, ...(seat.playerId === 'p1' ? { avatar: playerAvatar } : {}) })) });
@@ -208,7 +208,7 @@ it('uses complete seat numbers for explicitly controlled AI and keeps human avat
     { id: 'p1', name: 'AI 玩家1', avatar: humanAvatar, seat: 1, aiControlled: false, host: false, storyteller: false, self: false },
     { id: 'p10', name: '钟楼旅人', avatar: '/api/avatars/p10/0123456789abcdef.png', seat: 10, aiControlled: true, host: false, storyteller: false, self: false },
   ];
-  chat.history.mockResolvedValue({ gameId, channel: 'public', entries: [
+  chat.history.mockResolvedValue({ channel: 'public', entries: [
     { ...entry(1, '真人消息'), sender: { accountId: 'p1', displayName: 'AI 玩家1' } },
     { ...entry(2, '十号消息'), sender: { accountId: 'p10', displayName: '钟楼旅人' } },
   ], head: 2, hasMore: false });
@@ -220,26 +220,34 @@ it('uses complete seat numbers for explicitly controlled AI and keeps human avat
   expect(screen.getByText('真人消息').closest('.chat-message')?.querySelector('img')?.getAttribute('src')).toBe(humanAvatar);
 });
 
-it('preserves a departed sender avatar from history and falls back to initials when it fails', async () => {
+it('reads a departed sender avatar from the public profile and falls back to initials when it fails', async () => {
   const { chat } = fixture();
   const avatar = '/api/avatars/departed/0123456789abcdef.png';
-  chat.history.mockResolvedValue({ gameId, channel: 'public', entries: [
-    { ...entry(1, '离开前的消息'), sender: { accountId: 'departed', displayName: '旧友', avatar } },
+  chat.history.mockResolvedValue({ channel: 'public', entries: [
+    { ...entry(1, '离开前的消息'), sender: { accountId: 'departed', displayName: '旧友' } },
   ], head: 1, hasMore: false });
-  render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
-  const message = (await screen.findByText('离开前的消息')).closest('.chat-message')!;
-  const image = message.querySelector('img');
-  expect(image?.getAttribute('src')).toBe(avatar);
-  fireEvent.error(image!);
-  expect(message.querySelector('.avatar')?.textContent).toBe('旧');
+  vi.stubGlobal('fetch', (...args: unknown[]) => {
+    if (args[0] === '/api/accounts/departed/profile') return Promise.resolve(new Response(JSON.stringify({
+      visible: true, recordsHidden: false,
+      profile: { id: 'departed', username: 'old_friend', displayName: '旧友', avatar, avatarFrameId: 'gold', createdAt: 1 },
+    })));
+    return Promise.reject(new Error('unexpected traffic'));
+  });
+  try {
+    render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
+    const message = (await screen.findByText('离开前的消息')).closest('.chat-message')!;
+    await waitFor(() => expect(message.querySelector('img')?.getAttribute('src')).toBe(avatar));
+    fireEvent.error(message.querySelector('img')!);
+    expect(message.querySelector('.avatar')?.textContent).toBe('旧');
+  } finally { vi.unstubAllGlobals(); }
 });
 
 it('renders avatar frames from the shared catalog on messages and contacts', async () => {
   const { chat } = fixture();
   const frameUrl = '/api/avatar-frames/gold/0123456789abcdef.png';
   const member = { id: 'p1', name: '玩家1', avatar: '/api/avatars/p1/0123456789abcdef.png', avatarFrameId: 'gold', seat: 1, aiControlled: false, host: false, storyteller: false, self: false };
-  chat.history.mockResolvedValue({ gameId, channel: 'public', entries: [
-    { ...entry(1, '戴框消息'), sender: { accountId: 'p1', displayName: '玩家1', avatarFrameId: 'gold' } },
+  chat.history.mockResolvedValue({ channel: 'public', entries: [
+    entry(1, '戴框消息'),
   ], head: 1, hasMore: false });
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ frames: [{ id: 'gold', name: '鎏金边框', url: frameUrl, disabled: false }] })));
   try {
