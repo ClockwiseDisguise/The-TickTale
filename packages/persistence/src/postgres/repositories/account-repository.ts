@@ -98,6 +98,21 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
       await database.update(table).set({ avatarFrameId: null })
         .where(eq(table.avatarFrameId, avatarFrameId));
     },
+    async updateBubbleTheme(id, bubbleThemeId) {
+      try {
+        const rows = await database.update(table).set({ bubbleThemeId })
+          .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
+        return rows[0];
+      } catch (error) {
+        // 素材在用例层裁定后、写入前被并发删除：外键冲突等同该素材已不存在。
+        if (isForeignKeyViolation(error)) return undefined;
+        throw error;
+      }
+    },
+    async clearBubbleThemeReferences(bubbleThemeId) {
+      await database.update(table).set({ bubbleThemeId: null })
+        .where(eq(table.bubbleThemeId, bubbleThemeId));
+    },
     async updateRecordsVisibility(id, recordsVisibility) {
       const rows = await database.update(table).set({ recordsVisibility })
         .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();

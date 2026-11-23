@@ -5,7 +5,7 @@ import { createInMemoryAccountRepository, createInMemoryFriendRepository, create
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, avatarVersion: null, avatarFrameId: null, recordsVisibility: 'public', passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
+  avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, recordsVisibility: 'public', passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
 };
 
 describe('in-memory account repository', () => {
@@ -17,6 +17,18 @@ describe('in-memory account repository', () => {
     Object.assign(snapshot!, { displayName: 'tampered' });
     expect(await repository.findById(alice.id)).toEqual(alice);
     expect(await repository.findByUsername('nobody')).toBeUndefined();
+  });
+
+  it('updates the bubble theme reference and clears it for all accounts', async () => {
+    const repository = createInMemoryAccountRepository();
+    await repository.insert(alice);
+    await repository.insert({ ...alice, id: 'account-2' as AccountId, username: 'bob', email: 'bob@gmail.com' });
+    expect((await repository.updateBubbleTheme(alice.id, 'warm'))?.bubbleThemeId).toBe('warm');
+    await repository.disable(alice.id);
+    expect(await repository.updateBubbleTheme(alice.id, null)).toBeUndefined();
+    await repository.clearBubbleThemeReferences('warm');
+    expect((await repository.findById(alice.id))?.bubbleThemeId).toBeNull();
+    expect((await repository.findById('account-2' as AccountId))?.bubbleThemeId).toBeNull();
   });
 
   it('keeps one winner when two inserts share a username', async () => {

@@ -1,0 +1,85 @@
+# 房间聊天气泡主题（实施要点）
+
+更新于 2026-11-23。状态：**存储层已实施（迁移 0019），服务与渲染未开始**。参考实现见 [artifacts/bubble-demo](../../artifacts/bubble-demo/index.html)。
+
+## 已拍板
+
+- 用户可选主题，**所有人看到发送者的气泡主题**，基础设施对齐头像框。
+- 未选择主题时保留现有原生气泡；两种渲染路径并存。
+- 素材的 `width/height` 元数据用于保证**极短消息（如“.”）也能正常显示**：据此计算气泡最小宽高，避免装饰互相覆盖或气泡塌陷；同时用于切片越界校验。
+- 素材格式 **PNG 与 WebP 均可**（为控制体积），两者都需带透明。
+- “裁剪位置”就是 `border-image-slice` 的**四条切线**，不是裁掉透明边。
+- 尺寸范围、缩放、渲染边框宽上限等**具体数值需实测定**（桌面/手机真实视口 + 长短消息）。
+
+## 数据模型
+
+独立新表 `bubble_themes`，不复用 `avatar_frames`；图片 URL/版本生成复用 `packages/accounts/src/avatar-url.ts`。
+
+| 字段 | 说明 |
+| --- | --- |
+| `id` / `name` | 标识与目录名，名称规则同头像框 |
+| `image` / `version` | 规范化 Data URL 与内容摘要，URL 随版本变化 |
+| `width` / `height` | 源图像素尺寸；服务端解析 PNG IHDR 或 WebP（VP8/VP8L/VP8X）文件头得到 |
+| `slice.top/right/bottom/left` | `border-image-slice` 四条切线，源图坐标 |
+| `scaleBp` | 渲染缩放，整数千分比（`620` = `0.62`） |
+| `textColor` | `#rrggbb`，素材底色不同，文字色也不同 |
+| `created_at` / `updated_at` / `disabled_at` | 生命周期；停用仍输出，供已冻结 id 渲染 |
+
+`accounts` 增加可空 `bubble_theme_id`，外键 `ON DELETE SET NULL`。迁移编号接在 `0018` 之后（`0019_neat_joshua_kane`）。
+
+存储层已落地：`bubble_themes` 表与 CHECK、`accounts.bubble_theme_id`、`BubbleThemeRecord` / `BubbleThemeRepository` 端口、内存与 PostgreSQL 双仓库。存储约束只固定格式与切片几何（PNG/WebP、`#rrggbb` 小写、`scaleBp > 0`、`left + right < width`、`top + bottom < height`）；尺寸范围与缩放上下限留待实测，不在 CHECK 里预埋。
+
+## 校验
+
+- 气泡素材收 **PNG 或 WebP**，两者都支持透明；动图（GIF、动态 WebP）不收，`border-image` 不会播放动画。
+- 宽高在服务端解析文件头获取（PNG IHDR / WebP VP8、VP8L、VP8X）；具体尺寸范围与体积上限沿用头像框的图片规范化入口，数值实测后定。
+- 切片非负，`left + right < width`、`top + bottom < height`；缩放后的渲染边框宽设硬上限（防止发送者的素材挤爆接收者手机端），上限实测后定。
+- 换图时同时重算宽高；若新尺寸导致切片非法则拒绝，或要求换图与元数据一次提交。
+- 错误码沿用头像框风格：`bubble-theme-not-found`、`bubble-theme-disabled`、`invalid-bubble-theme`。
+
+## 下发链路
+
+**聊天消息 payload 不加字段。** 主题 id 走两条现成通道：
+
+1. 房间成员投影：入房时冻结，仿 [create-application.ts:158](../../apps/server/src/application/create-application.ts#L158) 的 `avatarFrameId`；DTO 加在 [room.ts:19](../../packages/protocol/src/dto/room.ts#L19) 旁。
+2. 已离开成员：经 `useChatProfiles` 读取公开资料，公开资料投影加 `bubbleThemeId`（[account.ts:61](../../packages/protocol/src/dto/account.ts#L61) 旁）。
+
+渲染解析顺序与 [ChatPanel.tsx:137-144](../../apps/web/src/features/game/panels/ChatPanel.tsx#L137) 现有头像框逻辑一致：房间成员 → 自己 → 已离开成员的公开资料。目录接口与图片接口仿头像框的 [accounts.ts:38-45](../../apps/server/src/http/routes/accounts.ts#L38)，管理端 CRUD 仿 [admin.ts:226-253](../../apps/server/src/http/routes/admin.ts#L226)。
+
+## 渲染契约
+
+- 主题存在时给消息 `<p>`（[ChatPanel.tsx:147](../../apps/web/src/features/game/panels/ChatPanel.tsx#L147)）加 `chat-bubble` 类与 inline CSS 变量：`--bs-src`、`--bs-slice`、`--bs-width`、`--bs-color`、`--bs-fit`。inline 变量天然压过 [game.css:1169](../../apps/web/src/features/game/game.css#L1169)、[atmosphere.css:338](../../apps/web/src/styles/atmosphere.css#L338)、[game-sky.css:81](../../apps/web/src/features/game/room/game-sky.css#L81) 的旧气泡规则。
+- **未选主题、素材已删除或目录里找不到时，保留现有方块气泡**。两条路径并存，不要删除旧样式。
+- 最小尺寸：`min-width = 左/右渲染装饰宽 + 内边距 + 最小正文宽`，`min-height = 上/下渲染装饰宽 + 行高`；这是宽高元数据的直接用途。
+- 窄屏保护：`border-image-width` 乘以 `--bs-fit`，`@media (max-width: 600px)` 下调，避免大装饰在手机上挤掉正文。
+- 素材目录在 GameRoom 层预取（仿 `useAvatarFrames` 的会话缓存），避免聊天首开「先方块、后变高」的滚动跳动。
+- `border-image` 无法用 CSS 变量染色：夜间 `data-sky` 下白色气泡不随主题变化，只能靠素材变体，或接受现状。
+
+## 管理端
+
+头像框页（[AvatarFrames.tsx](../../apps/web/src/features/admin/AvatarFrames.tsx)）只有名称与图片；气泡主题页额外需要：
+
+1. 上传后显示服务端返回的真实宽高。
+2. 四条切片、缩放、文字色输入。
+3. 实时九宫格预览：用 `border-image` 渲染几档长短文本，并画出切线位置。这是管理员自检「裁剪是否填对」的唯一手段。
+4. 派生值提示：左装饰宽 / 右装饰宽 / 可拉伸区宽，以及缩放后的最小气泡尺寸。
+
+## demo 遗留问题（移植前处理）
+
+- 切片参数自相矛盾：CSS 是 `90 62 47 124 fill`（[index.html:210](../../artifacts/bubble-demo/index.html#L210)），说明文字是 `50/62/40/112`（[:528](../../artifacts/bubble-demo/index.html#L528)）。
+- 左右装饰贯穿整个高度，多行长消息会纵向拉伸（demo 自述 [:551](../../artifacts/bubble-demo/index.html#L551)）；聊天上限 300 码点必然触发。
+- demo 头像 54px，工程默认 32px；缩放 `0.62` 与 `min-width` 均绑定这套 325×150 素材，不能照搬。
+- 「我方」变体只差中心填充色（`#fff` vs `#e6f3fa`），深色背景下辨识度弱。
+
+## 待实测
+
+1. 素材尺寸范围与体积上限。
+2. 默认缩放、最小缩放，以及桌面/手机上的渲染边框宽上限。
+3. 最小气泡宽高的具体公式取值（用极短消息实测）。
+4. 窄屏 `--bs-fit` 的触发断点与下调比例。
+
+实现时先按可运行区间落地，用真实素材和真实视口测出上述数值后回填本文与常量。
+
+## 成本
+
+约 5–7 人日，跨 `protocol` / `persistence` / `accounts` / `server` / `web`；无历史数据迁移，只加新表与可空列。顺序建议：迁移与协议 → 账户服务与路由 → 管理端（含预览）→ 客户端选择器与渲染 → 截图回归。

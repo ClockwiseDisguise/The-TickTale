@@ -88,6 +88,18 @@ export function createAccountTestKit() {
         if (record.avatarFrameId === avatarFrameId) accountRows.set(id, { ...record, avatarFrameId: null });
       }
     },
+    async updateBubbleTheme(id, bubbleThemeId) {
+      const record = accountRows.get(id);
+      if (!record || record.status !== 'active') return undefined;
+      const updated = { ...record, bubbleThemeId };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
+    async clearBubbleThemeReferences(bubbleThemeId) {
+      for (const [id, record] of accountRows) {
+        if (record.bubbleThemeId === bubbleThemeId) accountRows.set(id, { ...record, bubbleThemeId: null });
+      }
+    },
     async updateRecordsVisibility(id, visibility) {
       const record = accountRows.get(id);
       if (!record || record.status !== 'active') return undefined;
@@ -258,6 +270,7 @@ export function createAccountTestKit() {
         avatar: null,
         avatarVersion: null,
         avatarFrameId: null,
+        bubbleThemeId: null,
         recordsVisibility: 'public',
         passwordHash: 'unused-by-session-tests',
         status: 'active',

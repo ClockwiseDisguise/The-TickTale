@@ -95,6 +95,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         avatar: null,
         avatarVersion: null,
         avatarFrameId: null,
+        bubbleThemeId: null,
         recordsVisibility: 'public',
         passwordHash,
         status: 'active',

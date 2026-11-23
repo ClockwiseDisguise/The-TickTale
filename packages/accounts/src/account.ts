@@ -22,6 +22,8 @@ export interface Account {
   readonly avatarVersion: string | null;
   /** 选中的头像框素材 id；null 表示未选择。素材本体由管理员维护。 */
   readonly avatarFrameId: string | null;
+  /** 选中的聊天气泡主题 id；null 表示保留原生气泡。素材本体由管理员维护。 */
+  readonly bubbleThemeId: string | null;
   /** 对局记录与胜率统计的可见范围；昵称、头像等基本信息仍公开。 */
   readonly recordsVisibility: RecordsVisibility;
   /** Argon2id 编码串（含算法、参数与盐）；只能留在服务端。 */

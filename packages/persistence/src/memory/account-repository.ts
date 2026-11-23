@@ -83,6 +83,18 @@ export function createInMemoryAccountRepository(): AccountRepository {
         if (account.avatarFrameId === avatarFrameId) byId.set(id, { ...account, avatarFrameId: null });
       }
     },
+    async updateBubbleTheme(id, bubbleThemeId) {
+      const account = byId.get(id);
+      if (!account || account.status !== 'active') return undefined;
+      const updated: Account = { ...account, bubbleThemeId };
+      byId.set(id, updated);
+      return { ...updated };
+    },
+    async clearBubbleThemeReferences(bubbleThemeId) {
+      for (const [id, account] of byId) {
+        if (account.bubbleThemeId === bubbleThemeId) byId.set(id, { ...account, bubbleThemeId: null });
+      }
+    },
     async updateRecordsVisibility(id, recordsVisibility) {
       const account = byId.get(id);
       if (!account || account.status !== 'active') return undefined;
