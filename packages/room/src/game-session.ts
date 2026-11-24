@@ -123,7 +123,20 @@ export type SeatHistoryEvent = PublishedChat | PublishedVote | PublishedRoleActi
   readonly grimoire?: readonly GrimoireSeat[];
 };
 
+export interface RoomJournalObservation {
+  readonly entry: JournalEntry;
+  readonly publicEntry?: JournalEntry;
+  readonly deliveries?: readonly { readonly accountId: AccountId; readonly entry: JournalEntry }[];
+}
+
+export interface RoomArchiveObserver {
+  interrupted(gameId: GameId): void;
+  journal(gameId: GameId, entries: readonly RoomJournalObservation[]): void;
+  players(gameId: GameId, players: readonly Pick<GameState['players'][number], 'seat' | 'role' | 'alignment' | 'alive'>[]): void;
+}
+
 export interface GameSessionDeps {
+  readonly archive?: RoomArchiveObserver;
   /** Simulations keep choices and phase changes under explicit user control. */
   readonly manualProgression?: boolean;
   readonly deliveryDelay?: DeliveryDelay;
@@ -132,7 +145,7 @@ export interface GameSessionDeps {
   readonly storytellerAccountId?: AccountId;
   readonly deliveryRandom?: () => number;
   readonly automatedHost?: boolean;
-  readonly members?: readonly { readonly accountId: AccountId; readonly seat: number | null; readonly displayName?: string }[];
+  readonly members?: readonly { readonly accountId: AccountId; readonly seat: number | null; readonly displayName?: string; readonly ai?: boolean }[];
   readonly times?: GameTimes;
   readonly roomId: RoomId;
   readonly gameId: GameId;
@@ -290,6 +303,37 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     return created;
   }
 
+  let archiveRawHead = 0;
+  const observations: RoomJournalObservation[] = [];
+  function observeWorking(state: GameState) {
+    if (!deps.archive || state.journal.entries.length === archiveRawHead) return;
+    deps.archive.players(deps.gameId, state.players);
+    for (const entry of state.journal.entries.slice(archiveRawHead)) observations.push({ entry });
+    archiveRawHead = state.journal.entries.length;
+  }
+
+  function observeDelivery(entry: JournalEntry) {
+    if (!deps.archive) return;
+    const deliveries: { accountId: AccountId; entry: JournalEntry }[] = [];
+    for (const member of members) {
+      if (member.ai) continue;
+      if (member.accountId === deps.storytellerAccountId) {
+        deliveries.push({ accountId: member.accountId, entry });
+      } else if (member.seat !== null) {
+        const stream = seatStreams.get(member.seat);
+        if (stream?.at(-1) === entry.seq) {
+          deliveries.push({ accountId: member.accountId, entry: ordinaryEntries(stream).at(-1)! });
+        }
+      }
+    }
+    const publicEntry = publicStream.at(-1) === entry.seq ? ordinaryEntries(publicStream).at(-1)! : undefined;
+    observations.push({ entry, publicEntry, deliveries });
+  }
+
+  function publishObservations() {
+    if (observations.length) deps.archive!.journal(deps.gameId, observations.splice(0));
+  }
+
   function appendCommitted(entry: JournalEntry) {
     journalPublications.set(entry.seq, ++publishOrder);
     fullStream.push(entry.seq);
@@ -299,11 +343,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     } else if (entry.audience.kind === 'seat') {
       seatStream(entry.audience.seat).push(entry.seq);
     }
+    observeDelivery(entry);
   }
 
   /** 提交边界：新的基线快照 + 增量维护送达索引与公开生死。 */
   function commitBaseline(state: GameState): GameState {
     baseline = cloneBaseline(state);
+    observeWorking(state);
     for (const player of baseline.players) {
       if (!seatStreams.has(player.seat)) seatStreams.set(player.seat, [...publicStream]);
       if (!publicAlive.has(player.seat)) publicAlive.set(player.seat, true);
@@ -323,16 +369,28 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     provisionalSeqs.clear();
     committedCount = entries.length;
     scannedCount = committedCount;
+    publishObservations();
+    deps.archive?.players(deps.gameId, state.players);
     provisionalDeliveries.clear();
     return baseline;
   }
 
   function captureDeliveries() {
-    if (!baseline || disposed) return;
+    if (disposed) return;
+    if (!baseline) {
+      if (!deps.archive || !hasStarted) return;
+      // The engine can already be waiting on a setup decision before the first dealt baseline exists.
+      let working: GameState;
+      try { working = engine.state; } catch { return; }
+      observeWorking(working);
+      publishObservations();
+      return;
+    }
     // Accepted choices and actual information are known immediately, even while
     // later work is suspended or eventually fails. Truth and public work wait
     // for commit; provisional deliveries are skipped when that commit arrives.
     const entries = engine.state.journal.entries;
+    observeWorking(engine.state);
     for (let index = Math.max(committedCount, scannedCount); index < entries.length; index += 1) {
       const entry = entries[index]!;
       if (entry.audience.kind !== 'seat' || !['information.received', 'choice.made', 'choice.passed', 'grimoire.display'].includes(entry.event.type)) continue;
@@ -342,8 +400,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       journalPublications.set(entry.seq, ++publishOrder);
       fullStream.push(entry.seq);
       seatStream(entry.audience.seat).push(entry.seq);
+      observeDelivery(entry);
       rememberReceipt(entry);
     }
+    publishObservations();
     if (entries.length > scannedCount) scannedCount = entries.length;
   }
 
@@ -578,6 +638,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       let mutated = false;
       try { mutated = before !== JSON.stringify(engine.state); } catch { /* No mutation before initialization. */ }
       if (name === 'start' || mutated || (name === 'enterNight' && lifecycle === 'ready')) {
+        captureDeliveries();
+        deps.archive?.interrupted(deps.gameId);
         lifecycle = 'failed'; control.dispose(); delivery.close();
         try { gateway.close(); } catch { /* Preserve the operation failure. */ }
       }
@@ -944,8 +1006,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       try { control.retry(); } catch { throw new RoomError('invalid-configuration', '没有失败的 AI 裁决可供重试'); }
     },
     tick() {
-      if (disposed) return;
+      if (disposed || !hasStarted) return;
       delivery.tick();
+      captureDeliveries();
       grimoire.validate();
       for (const [id, deadline] of choiceDeadlines) if (!deps.automatedHost && now() >= deadline && !delegatedChoices.has(id)) { delegatedChoices.add(id); changed(); }
       control.pump();
@@ -1131,6 +1194,6 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
       return structuredClone(publication);
     },
-    close() { disposed = true; pendingInformation.clear(); publicStatements.length = 0; settleDeclarationReview?.(false); publicChats.length = 0; directChats.clear(); grimoireDisplays.clear(); votePublications.clear(); roleActionPublications.clear(); control.dispose(); delivery.close(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
+    close() { captureDeliveries(); disposed = true; pendingInformation.clear(); publicStatements.length = 0; settleDeclarationReview?.(false); publicChats.length = 0; directChats.clear(); grimoireDisplays.clear(); votePublications.clear(); roleActionPublications.clear(); control.dispose(); delivery.close(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
   };
 }

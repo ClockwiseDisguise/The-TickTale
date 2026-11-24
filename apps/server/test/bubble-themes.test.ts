@@ -1,9 +1,10 @@
+import { createMemoryRecordRepositories } from '../src/infrastructure/record-repositories.js';
 import { createServer } from 'node:http';
 import type { AccountId } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryFriendRepository,
-  createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
+  createInMemoryInvitationCodeRepository, createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createCaptchaService } from '../src/application/accounts/captcha/captcha-service.js';
@@ -44,7 +45,7 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
     });
   }
   const services = createAccountServices(
-    repository, createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
+    repository, createInMemoryFriendRepository(), createMemoryRecordRepositories(),
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), {
       sessionTtlMs: 30 * 86_400_000,
       aiSettingsRepository: createInMemoryAiSettingsRepository(),

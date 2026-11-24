@@ -216,7 +216,7 @@ export async function createQualityTable(options: {
     async function close() {
       try { await active.dispose(); } finally { await container.close(); }
     }
-    return { ...output, elapsed, owner, humans, seatIds, roomId, game, snapshot, send, command, pump, until, settleDecisions, close };
+    return { ...output, container, elapsed, owner, humans, seatIds, roomId, game, snapshot, send, command, pump, until, settleDecisions, close };
   } catch (failure) {
     try { await runtime?.dispose(); } finally { await container.close(); }
     throw failure;

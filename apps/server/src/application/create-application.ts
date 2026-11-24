@@ -5,6 +5,7 @@ import { publicError, type AccountEvent, type Application, type AuthorizedSeatEv
 import type { AccountId, CharacterRegistry, DecisionGateway, DecisionId, GameId, RandomSource, RoleId, RoomId, Storyteller } from '@ticktale/core';
 import { accountProfileSchema, activeRoomResponseSchema, CHAT_PAGE_SIZE, JOURNAL_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type GameDto, type SnapshotDto } from '@ticktale/protocol';
 import { RoomError, createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type ChatChannelInput, type PublishedChat, type RoomChatEvent, type RoomGameCommand, type RoomView } from '@ticktale/room';
+import { createGameArchiveRecorder } from './records/game-archive-recorder.js';
 import { createSeatActionBindings } from './ai-player/runtime/room-ai-actions.js';
 import { createRoomAiRuntime, type RoomAiRuntimeOptions } from './ai-player/runtime/room-ai-runtime.js';
 import { readCookie } from '../interfaces/http/cookies.js';
@@ -28,6 +29,7 @@ export interface ApplicationOptions {
   readonly manualClock?: boolean;
   readonly manualProgression?: boolean;
   readonly recordGame?: boolean;
+  readonly simulationOwner?: { readonly id: string; readonly displayName: string };
   readonly releaseBuild?: NonNullable<import('./rooms/room-game-usage.js').RoomGameUsageSummary['build']>;
   readonly releaseGames?: { start(gameId: string): void; stop(gameId: string): void };
   readonly playerContent?: RoomAiRuntimeOptions['content'];
@@ -55,6 +57,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   const now = options.now ?? Date.now;
   const registry = options.registry ?? createOfficialRegistry();
   const logger = options.logger ?? consoleLogger;
+  const archive = createGameArchiveRecorder(services.gameArchive, now, logger, options.simulationOwner);
   const listeners = new Set<(roomId: string) => void>();
   const failures = new Set<(failure: OperationFailure) => void>();
   const accountEvents = new Set<(event: AccountEvent) => void>();
@@ -90,20 +93,27 @@ export function createApplication(services: AccountServices, cookieName: string,
     random: options.random ?? createRandomSource(), gameId: () => randomUUID() as GameId,
     onChange: notify, createGateway: options.createGateway,
     aiMemberId: options.createRoomPlayer ? () => randomUUID() as AccountId : undefined,
-    onGameStarted: (room, gameId, scriptRoleIds) => {
+    archive: archive.observer, flushArchive: archive.flush,
+    beforeGameStarted: async (room, gameId) => {
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       options.releaseGames?.start(gameId);
+      await archive.start(room, gameId);
+    },
+    onGameStarted: (room, gameId, scriptRoleIds) => {
+      if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       roomAi.start(room, gameId, scriptRoleIds);
     },
     onRoomEnded: (id, gameId) => {
       retire(id, gameId, 'finished');
     },
     onRoomDisposed: (id, gameId) => {
+      archive.interrupt(gameId);
       retire(id, gameId, 'shutdown');
     },
     deliveryRandom: () => randomInt(0x100000000) / 0x100000000,
     onChat: event => {
       if (disposed) return;
+      archive.chat(event);
       for (const listener of seatChatEvents) { try { void Promise.resolve(listener(event)).catch(() => {}); } catch {} }
       publishChat({ roomId: event.roomId, ...(event.gameId ? { gameId: event.gameId } : {}), channel: event.channel, recipients: event.recipients,
         ...(event.position ? { position: event.position } : {}), entry: mapChatEntry(event.entry),
@@ -130,8 +140,9 @@ export function createApplication(services: AccountServices, cookieName: string,
       };
     },
     // 战绩是终局提交后的副作用：写入失败只留日志，不能让已结束的对局命令报错。
-    onGameFinished: options.recordGame === false ? undefined : async result => {
-      if (result.players.some(member => member.ai)) return;
+    onGameFinished: async result => {
+      await archive.finish(result);
+      if (options.recordGame === false || options.simulationOwner || result.players.some(member => member.ai)) return;
       try {
         await services.gameStats.recordGame({
           gameId: result.gameId,
@@ -142,8 +153,8 @@ export function createApplication(services: AccountServices, cookieName: string,
           )),
           journal: result.journal,
         });
-      } catch (error) {
-        logger.error(`game stats write failed (game ${result.gameId})`, error);
+      } catch {
+        logger.error(`game stats write failed (game ${result.gameId})`);
       }
     },
   });
@@ -327,13 +338,15 @@ export function createApplication(services: AccountServices, cookieName: string,
   const reclaimTimer = options.manualClock ? undefined : setInterval(() => { void manager.reclaimFinishedRooms(); }, 900_000);
   timer?.unref();
   reclaimTimer?.unref();
-  return { application, invitations, publishAccountEvent, roomAdministration: manager.administration, tick, dispose() {
+  return { application, invitations, publishAccountEvent, archive, roomAdministration: manager.administration, tick, dispose() {
     return closing ??= (async () => {
       clearInterval(timer);
       clearInterval(reclaimTimer);
       const errors: unknown[] = [];
       try { await roomAi.dispose(); } catch (error) { errors.push(error); }
       try { manager.dispose(); } catch (error) { errors.push(error); }
+      await manager.drain();
+      try { await archive.dispose(); } catch (error) { errors.push(error); }
       const results = await Promise.allSettled(retirements.values());
       for (const row of results) if (row.status === 'rejected') errors.push(row.reason);
       disposed = true;

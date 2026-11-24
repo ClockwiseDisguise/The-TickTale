@@ -1,7 +1,8 @@
+import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { createCredentialCipher, type GameStatsRepository } from '@ticktale/accounts';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { createAccountServices } from '../../src/application/accounts/services.js';
@@ -19,9 +20,10 @@ export async function createTestServer(
     TICKTALE_STORAGE: 'memory', TICKTALE_AUTH_RATE_LIMIT: '1000',
     TICKTALE_AI_CREDENTIAL_KEY: Buffer.alloc(32, 7).toString('base64'),
   });
+  const records = createMemoryRecordRepositories();
   const services = createAccountServices(
     createInMemoryAccountRepository(), createInMemoryFriendRepository(),
-    overrides.gameStatsRepository ?? createInMemoryGameStatsRepository(),
+    { ...records, stats: overrides.gameStatsRepository ?? records.stats },
     createInMemoryInvitationCodeRepository(),
     createInMemorySessionStore(),
     {

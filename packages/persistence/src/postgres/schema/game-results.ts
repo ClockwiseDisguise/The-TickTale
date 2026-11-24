@@ -34,8 +34,8 @@ export const gameRecords = pgTable('game_records', {
 export const gameArchiveParticipants = pgTable('game_archive_participants', {
   gameId: text('game_id').$type<GameId>().notNull().references(() => gameRecords.gameId, { onDelete: 'cascade' }),
   actorId: text('actor_id').notNull(),
-  kind: text('kind', { enum: ['player', 'storyteller'] }).notNull(),
-  actorType: text('actor_type', { enum: ['human', 'ai'] }).notNull(),
+  kind: text('kind', { enum: ['player', 'storyteller', 'controller'] }).notNull(),
+  actorType: text('actor_type', { enum: ['human', 'ai', 'simulated'] }).notNull(),
   accountId: text('account_id').$type<AccountId>(),
   seat: integer('seat'),
   displayName: text('display_name'),
@@ -48,22 +48,35 @@ export const gameArchiveParticipants = pgTable('game_archive_participants', {
   primaryKey({ columns: [table.gameId, table.actorId] }),
   unique('game_archive_participants_game_seat_unique').on(table.gameId, table.seat),
   index('game_archive_participants_account_game_idx').on(table.accountId, table.gameId),
-  check('game_archive_participants_kind_valid', sql`${table.kind} in ('player', 'storyteller')`),
+  check('game_archive_participants_kind_valid', sql`${table.kind} in ('player', 'storyteller', 'controller')`),
   check('game_archive_participants_account_valid', sql`(${table.actorType} = 'ai' and ${table.accountId} is null)
-    or (${table.actorType} = 'human' and ${table.accountId} is not null)`),
+    or (${table.actorType} = 'human' and ${table.accountId} is not null)
+    or (${table.actorType} = 'simulated' and ${table.accountId} is null and ${table.kind} = 'player' and ${table.seat} is not null)`),
   check('game_archive_participants_seat_valid', sql`${table.seat} is null or (${table.kind} = 'player' and ${table.seat} > 0)`),
   check('game_archive_participants_alignment_valid', sql`${table.alignment} in ('good', 'evil')`),
   check('game_archive_participants_confirmed_fields_valid', sql`${table.confirmedFields} between 0 and 15`),
 ]);
+
+/** 保留旧 JSON 对象；含 PostgreSQL JSONB 无法表示的字符时保存一层可逆 JSON 文本。 */
+export type StoredEventPayload = GameArchiveEventPayload | { archiveJson: string };
+
+export function storeEventPayload(payload: GameArchiveEventPayload): StoredEventPayload {
+  const serialized = JSON.stringify(payload);
+  return /\\u(?:0000|d[89a-f][0-9a-f]{2})/i.test(serialized) ? { archiveJson: serialized } : payload;
+}
+
+export function readEventPayload(payload: StoredEventPayload): GameArchiveEventPayload {
+  return 'archiveJson' in payload ? JSON.parse(payload.archiveJson) as GameArchiveEventPayload : payload;
+}
 
 /** 完整事件与实际公开/送达的投影；普通读取只选择对其可见的一份。 */
 export const gameArchiveEvents = pgTable('game_archive_events', {
   gameId: text('game_id').$type<GameId>().notNull().references(() => gameRecords.gameId, { onDelete: 'cascade' }),
   id: text('id').notNull(),
   order: bigint('event_order', { mode: 'number' }).notNull(),
-  payload: jsonb('payload').$type<GameArchiveEventPayload>().notNull(),
-  publicPayload: jsonb('public_payload').$type<GameArchiveEventPayload>(),
-  deliveries: jsonb('deliveries').$type<Record<string, GameArchiveEventPayload>>().notNull().default({}),
+  payload: jsonb('payload').$type<StoredEventPayload>().notNull(),
+  publicPayload: jsonb('public_payload').$type<StoredEventPayload>(),
+  deliveries: jsonb('deliveries').$type<Record<string, StoredEventPayload>>().notNull().default({}),
 }, (table) => [
   primaryKey({ columns: [table.gameId, table.id] }),
   unique('game_archive_events_game_order_unique').on(table.gameId, table.order),

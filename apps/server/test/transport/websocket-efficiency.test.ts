@@ -1,3 +1,4 @@
+import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
@@ -6,7 +7,7 @@ import WebSocket from 'ws';
 import { mountWebSocket, type ChatEvent } from '@ticktale/communication';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, type AccountProfileDto, type ClientRequest, type ServerMessage, type ServerResponse } from '@ticktale/protocol';
@@ -19,7 +20,7 @@ const request = (type: ClientRequest['type'], roomId: string, payload = {}, requ
   ({ version: PROTOCOL_VERSION, kind: 'request', requestId, type, payload: { roomId, ...payload } } as ClientRequest);
 
 async function fixture() {
-  const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository() });
+  const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createMemoryRecordRepositories(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository() });
   const runtime = createApplication(services, 'session');
   cleanup.push(() => runtime.dispose());
   const host: AccountProfileDto = { id: 'host', username: 'host', displayName: 'Host', email: 'host@test.invalid', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1, recordsVisibility: 'public', role: 'user' };

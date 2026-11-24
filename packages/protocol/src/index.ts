@@ -9,6 +9,7 @@ export * from './dto/friend.js';
 export * from './dto/stats.js';
 export * from './rest/auth.js';
 export * from './rest/rooms.js';
+export * from './rest/game-records.js';
 export * from './rest/single-player.js';
 export * from './rest/friends.js';
 export * from './rest/admin.js';

@@ -4,7 +4,7 @@ import type {
 } from '@ticktale/accounts';
 import type { AccountId, GameId } from '@ticktale/core';
 import {
-  archiveCursor, archiveEventGrants, archiveParticipant, archiveParticipantUpdate, archiveUpdate,
+  validateSimulationActors, archiveCursor, archiveEventGrants, archiveParticipant, archiveParticipantUpdate, archiveUpdate,
   projectArchiveParticipant, projectArchiveSummary, visibleArchiveEvent, type StoredArchiveParticipant,
 } from '../game-archive.js';
 import { compareRecordIds, recordPageSize, recordsPage } from '../records-page.js';
@@ -30,6 +30,7 @@ export function createInMemoryGameArchiveRepository(): GameArchiveRepository {
 
   return {
     async start(input) {
+      validateSimulationActors(input);
       if (games.has(input.gameId)) return;
       const { participants, ...game } = structuredClone(input);
       const actors = new Map(participants.map(actor => [actor.actorId, archiveParticipant(actor)]));

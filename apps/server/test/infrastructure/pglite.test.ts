@@ -1,5 +1,11 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { createGameArchiveRecorder } from '../../src/application/records/game-archive-recorder.js';
+import type { AccountId, RoomId, GameId } from '@ticktale/core';
 import { createServer } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createServer as createApplicationServer } from '../../src/server.js';
 import { createHttpHandler } from '../../src/interfaces/http/handler.js';
 import { createCaptchaService } from '../../src/application/accounts/captcha/captcha-service.js';
 import { createAccountContainer } from '../../src/infrastructure/account-container.js';
@@ -27,6 +33,36 @@ function png(width: number, height: number): string {
 }
 
 describe('account HTTP API with the in-process PGlite database', () => {
+  it('interrupts abandoned games once when reopening durable storage', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ticktale-archive-'));
+    const cfg = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite' }), dataDir: dir };
+    const id = 'abandoned' as GameId;
+    try {
+      const first = await createAccountContainer(cfg, silentLogger);
+      try {
+        const recorder = createGameArchiveRecorder(first.gameArchive, () => 2, silentLogger);
+        const accountId = 'archivist' as AccountId, roomId = '111111' as RoomId;
+        await recorder.start({ id: roomId, title: 'fixture', status: 'playing', hostId: accountId,
+          createdAt: 1, updatedAt: 1, version: 1, seatCount: 5, memberLimit: 6, storyteller: { kind: 'ai' }, spectatorVisibility: 'public',
+          members: [{ accountId, displayName: 'A', seat: 1, joinedAt: 1 }] }, id);
+        const entry = { at: 2, seq: 1, sender: { accountId, displayName: 'A' }, body: 'before\0after' };
+        recorder.chat({ gameId: id, roomId, channel: 'public', recipients: [accountId], seatRecipients: [{ accountId, seat: 1 }],
+          entry, publication: { kind: 'chat', entry, id: 'chat:1', publishOrder: 1, day: 1, phase: 'day', from: 1 } });
+        await recorder.flush();
+        expect((await first.gameArchive.events({ kind: 'participant', accountId }, id, { limit: 1 }))?.items[0]?.payload).toEqual({ kind: 'chat', entry });
+        // Simulate abrupt process loss after a successful event flush, before orderly recorder disposal.
+      } finally { await first.close(); }
+      const next = await createAccountContainer(cfg, silentLogger, { now: () => 1000 });
+      try {
+        // Account maintenance opens the same container without owning any running rooms.
+        expect(await next.gameArchive.detail({ kind: 'admin' }, id)).toMatchObject({ status: 'running' });
+        const runtime = await createApplicationServer({ config: cfg, container: next, now: () => 1000, logger: silentLogger });
+        try {
+          expect(await next.gameArchive.detail({ kind: 'admin' }, id)).toMatchObject({ status: 'interrupted', endedAt: 1000, revealed: false });
+        } finally { await runtime.shutdown(); }
+      } finally { await next.close(); }
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }, 30_000);
   it('uses the injected clock for durable account services and session expiration', async () => {
     let now = 1_000;
     const config = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_SESSION_TTL_MS: '1000' }), dataDir: undefined };
@@ -81,7 +117,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       accounts: container.accounts,
       sessions: container.sessions,
       friends: container.friends,
-      gameStats: container.gameStats,
+      gameStats: container.gameStats, gameArchive: container.gameArchive, llmRequests: container.llmRequests,
       administration: container.administration,
       invitationCodes: container.invitationCodes,
       aiPresets: container.aiPresets,

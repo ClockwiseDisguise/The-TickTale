@@ -202,6 +202,20 @@ it('rejects a snapshot that began in the lobby and completed after a new game at
   expect((await manager.getGameSnapshot(id, owner.accountId)).gameId).toBe(current.gameId);
 });
 
+it('waits for durable registration before binding any model and rolls back an asynchronous failure', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const started = vi.fn();
+  const manager = await lobby({ deps: { beforeGameStarted: async () => { await gate; throw new Error('archive unavailable'); }, onGameStarted: started } });
+  await manager.fillAiSeats(id, owner.accountId);
+  const attempt = manager.startGame(id, owner.accountId, configuration);
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
+  expect(started).not.toHaveBeenCalled();
+  release();
+  await expect(attempt.accepted).rejects.toThrow('archive unavailable');
+  expect(await manager.peek(id)).toMatchObject({ status: 'lobby' });
+});
+
 it('disposes a failed start binding before retrying with a new game id and the current owner', async () => {
   const started = vi.fn<NonNullable<RoomManagerDeps['onGameStarted']>>()
     .mockImplementationOnce(() => { throw new Error('startup binding failed'); });

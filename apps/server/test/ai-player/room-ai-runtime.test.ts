@@ -1,3 +1,4 @@
+import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createOfficialRegistry } from '@ticktale/characters';
 import { standardScript } from '../../src/application/rooms/roles.js';
@@ -13,7 +14,7 @@ import type { AccountId } from '@ticktale/core';
 
 import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
-  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
+  createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore } from '@ticktale/persistence';
 import { clientRequestSchema, PROTOCOL_VERSION, type AccountProfileDto, type ClientRequest, type RoomViewDto } from '@ticktale/protocol';
 import { createApplication } from '../../src/application/create-application.js';
@@ -36,7 +37,7 @@ it('produces the same bundle fingerprint from loaded content and the release art
 
 it('drives only explicitly bound ordinary room seats with the starting host, and closes each room once', async () => {
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(),
-    createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
+    createMemoryRecordRepositories(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     { sessionTtlMs: 60000, aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(),
       bubbleThemeRepository: createInMemoryBubbleThemeRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 2)) });

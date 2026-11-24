@@ -19,6 +19,7 @@ export interface FinishedGame {
   readonly gameId: GameId;
   readonly winner: Alignment;
   readonly reason: string;
+  readonly revealed: boolean;
   readonly endedAt: number;
   readonly players: readonly FinishedGamePlayer[];
   /** 终局封卷后的完整真相日志；宿主负责持久化，房间回收后仍可复盘。 */

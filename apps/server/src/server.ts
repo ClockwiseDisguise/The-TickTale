@@ -16,7 +16,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { parsePlayerTiming, playerTiming } from './application/ai-player/runtime/player-timing.js';
 import { loadRoomPlayerContent, roomPlayerBundle } from './application/ai-player/runtime/player-content.js';
 
-export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent'> {
+export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner'> {
   readonly config?: ServerConfig;
   /** Ownership transfers to the server, including shutdown. */
   readonly container?: AccountContainer;
@@ -57,6 +57,8 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles, inputCapacityChars: config.inputCapacityChars,
       fetch: options.playerFetch, now, onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
     }, playerContent));
+    // Account-maintenance CLIs and simulator runtimes share storage; only the room server owns crash recovery.
+    await container.gameArchive.interruptRunning(now());
     runtime = createApplication(container, config.cookieName, { ...appOptions, createRoomPlayer, releaseGames: release.games('ordinary') });
     singlePlayer = createSinglePlayerService({
       now,

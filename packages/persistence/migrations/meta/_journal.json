@@ -162,6 +162,13 @@
       "when": 1795541254119,
       "tag": "0022_game_archive_participant_confirmation",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795541819085,
+      "tag": "0023_simulation_archive_controller",
+      "breakpoints": true
     }
   ]
 }

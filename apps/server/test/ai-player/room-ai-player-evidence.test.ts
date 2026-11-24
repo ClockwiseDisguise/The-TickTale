@@ -1,3 +1,4 @@
+import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { expect, it } from 'vitest';
 import { renderJournalEntry } from '@ticktale/characters/journal-text';
 import { drunk, fortuneTeller, spy } from '@ticktale/characters';
@@ -6,7 +7,7 @@ import type { AccountId, GameId, RoomId } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
-  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
+  createInMemoryFriendRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, clientRequestSchema, type RoomViewDto } from '@ticktale/protocol';
 import { createGameSession } from '@ticktale/room';
@@ -115,7 +116,7 @@ it('retains the four original Spy journal records and only its opened display on
 
 it('recovers pre-startup chat and pushes only current-seat deliveries through the application binding', async () => {
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(),
-    createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), {
+    createMemoryRecordRepositories(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), {
       sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(),
       avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(),
     });

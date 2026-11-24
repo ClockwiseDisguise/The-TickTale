@@ -1,3 +1,4 @@
+import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   PROTOCOL_VERSION, clientRequestSchema, simulationResponseSchema,
@@ -6,7 +7,7 @@ import {
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
-  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
+  createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { createApplication, type ApplicationOptions } from '../../src/application/create-application.js';
@@ -25,7 +26,7 @@ afterEach(() => { for (const dispose of cleanup.splice(0)) dispose(); vi.useReal
 
 function fixture(options: ApplicationOptions = {}, liveNow?: () => number) {
   const services = createAccountServices(
-    createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
+    createInMemoryAccountRepository(), createInMemoryFriendRepository(), createMemoryRecordRepositories(),
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository() },
   );
@@ -66,7 +67,8 @@ describe('single player runtime', () => {
     expect(sim.actors).toHaveLength(6);
     expect(sim.actors.filter(actor => actor.seat !== null).map(actor => actor.seat)).toEqual([1, 2, 3, 4, 5]);
     expect(sim.actors.find(actor => actor.id === sim.hostId)).toMatchObject({ storyteller: true, seat: null });
-    expect(sim.actors.every(actor => actor.id !== owner.id)).toBe(true);
+    expect(sim.hostId).toBe(owner.id);
+    expect(sim.actors.filter(actor => actor.seat !== null).every(actor => actor.id !== owner.id)).toBe(true);
     expect(sim.snapshot.room.members).toHaveLength(6);
     expect(sim.snapshot.setup.script).toBeNull();
     expect(state(await service.mine(owner)).id).toBe(sim.id);
@@ -144,7 +146,8 @@ describe('single player runtime', () => {
     await expect(service.operate(owner, sim.id, { type: 'advance', seconds: 601 })).rejects.toBeTruthy();
     const replacement = state(await service.operate(owner, sim.id, { type: 'restart' }));
     expect(replacement.id).not.toBe(sim.id);
-    expect(replacement.hostId).not.toBe(sim.hostId);
+    expect(replacement.hostId).toBe(owner.id);
+    expect(replacement.actors.filter(actor => actor.seat !== null).every(actor => !sim.actors.some(old => old.id === actor.id))).toBe(true);
     await expect(service.operate(owner, sim.id, { type: 'snapshot' })).rejects.toMatchObject({ status: 404 });
     expect(state(await service.mine(owner)).id).toBe(replacement.id);
     service.dispose();
@@ -332,7 +335,7 @@ describe('single player runtime', () => {
     const gate = new Promise<void>(resolve => { release = resolve; });
     let runtimeDisposals = 0;
     const services = createAccountServices(
-      createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
+      createInMemoryAccountRepository(), createInMemoryFriendRepository(), createMemoryRecordRepositories(),
       createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
       { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository() },
     );

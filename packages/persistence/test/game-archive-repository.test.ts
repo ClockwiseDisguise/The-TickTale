@@ -48,6 +48,34 @@ const chat = {
 } as const;
 
 function archiveContract(repository: () => GameArchiveRepository, statsRepository: () => GameStatsRepository) {
+  it('admits a simulation controller only in simulations', async () => {
+    const archive = repository();
+    const controller = { ...mixed.participants[2]!, kind: 'controller' as const };
+    await expect(archive.start({ ...mixed, participants: [controller] })).rejects.toThrow();
+    await archive.start({ ...mixed, source: 'simulation', participants: [controller] });
+    expect(await archive.detail(viewer(storyteller), gameId)).toMatchObject({ participants: [{ kind: 'controller' }] });
+  });
+
+  it('archives simulated manual seats without granting their temporary actor ids account access', async () => {
+    const archive = repository();
+    const seat = { ...mixed.participants[0]!, actorType: 'simulated' as const, accountId: null };
+    await expect(archive.start({ ...mixed, participants: [seat] })).rejects.toThrow();
+    await archive.start({ ...mixed, source: 'simulation', participants: [seat] });
+    expect(await archive.detail(asAdmin, gameId)).toMatchObject({ participants: [{ actorId: human, actorType: 'simulated', accountId: null }] });
+    expect(await archive.detail(viewer(human), gameId)).toBeUndefined();
+  });
+
+  it('preserves public chat with a NUL in admin and delivered payloads', async () => {
+    const archive = repository();
+    await archive.start(mixed);
+    const payload = { ...chat, entry: { ...chat.entry, body: 'before\0after\udfff' } };
+    await archive.upsertEvents(gameId, [{ id: 'chat:1', order: 1, payload, publicPayload: payload,
+      deliveries: [{ accountId: human, payload }] }]);
+    for (const as of [asAdmin, viewer(human), viewer(storyteller)]) {
+      expect((await archive.events(as, gameId, { limit: 1 }))?.items[0]?.payload).toEqual(payload);
+    }
+  });
+
   it('uses participation and the exact delivered projection until the truth is revealed', async () => {
     const archive = repository();
     await archive.start(mixed);

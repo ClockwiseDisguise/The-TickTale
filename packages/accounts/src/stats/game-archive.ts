@@ -11,8 +11,8 @@ export type GameArchiveViewer = { readonly kind: 'admin' } | {
 
 export interface GameArchiveActor {
   readonly actorId: string;
-  readonly kind: 'player' | 'storyteller';
-  readonly actorType: 'human' | 'ai';
+  readonly kind: 'player' | 'storyteller' | 'controller';
+  readonly actorType: 'human' | 'ai' | 'simulated';
   readonly accountId: AccountId | null;
   readonly seat: number | null;
   readonly displayName: string | null;

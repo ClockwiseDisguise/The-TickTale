@@ -1,11 +1,12 @@
-import type { GameArchiveEventInput, GameArchiveEventPayload, GameArchiveRepository, GameArchiveViewer } from '@ticktale/accounts';
+import type { GameArchiveEventInput, GameArchiveRepository, GameArchiveViewer } from '@ticktale/accounts';
 import type { GameId } from '@ticktale/core';
 import { and, asc, eq, exists, gt, isNotNull, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
-  archiveCursor, archiveDeliveryMap, archiveEventGrants, archiveParticipantUpdate, archiveUpdate,
+  validateSimulationActors, archiveCursor, archiveDeliveryMap, archiveEventGrants, archiveParticipantUpdate, archiveUpdate,
   projectArchiveParticipant, projectArchiveSummary, visibleArchiveEvent,
 } from '../../game-archive.js';
+import { storeEventPayload, readEventPayload, type StoredEventPayload } from '../schema/game-results.js';
 import { recordPageSize, recordsPage } from '../../records-page.js';
 import * as schema from '../schema/index.js';
 
@@ -29,6 +30,7 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
 
   return {
     async start(input) {
+      validateSimulationActors(input);
       const { participants: actors, ...game } = input;
       await database.transaction(async tx => {
         const [inserted] = await tx.insert(gameRecords).values({ ...game, status: 'running' })
@@ -68,7 +70,9 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
         } : input);
       }
       const rows = [...byId.values()].map(({ deliveries, ...event }) => ({
-        ...event, gameId, deliveries: archiveDeliveryMap(deliveries),
+        ...event, gameId, payload: storeEventPayload(event.payload),
+        publicPayload: event.publicPayload && storeEventPayload(event.publicPayload),
+        deliveries: Object.fromEntries(Object.entries(archiveDeliveryMap(deliveries)).map(([id, value]) => [id, storeEventPayload(value)])),
       })).sort((left, right) => left.order - right.order);
       await database.transaction(async tx => {
         // 一个对局的公开和私人交付共用该行锁，保证并发重试不重分配已见位置。
@@ -150,20 +154,20 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
       if (viewer.kind === 'participant' && !game.revealed) {
         const scope = 'visible';
         const after = query.after?.scope === scope ? query.after.order : 0;
-        const payload = sql<GameArchiveEventPayload>`case when ${views.isPublic} then ${events.publicPayload}
+        const payload = sql<StoredEventPayload>`case when ${views.isPublic} then ${events.publicPayload}
           else ${events.deliveries} -> ${viewer.accountId}::text end`;
         const rows = await database.select({ order: views.order, payload }).from(views)
           .innerJoin(events, and(eq(views.gameId, events.gameId), eq(views.eventId, events.id)))
           .where(and(eq(views.gameId, gameId), eq(views.accountId, viewer.accountId), gt(views.order, after)))
           .orderBy(asc(views.order)).limit(limit + 1);
-        return { scope, ...recordsPage(rows.map(row => visibleArchiveEvent(row.order, row.payload)),
+        return { scope, ...recordsPage(rows.map(row => visibleArchiveEvent(row.order, readEventPayload(row.payload))),
           limit, ({ order }) => ({ scope, order })) };
       }
       const scope = 'full';
       const after = query.after?.scope === scope ? query.after.order : 0;
       const rows = await database.select({ id: events.id, order: events.order, payload: events.payload }).from(events)
         .where(and(eq(events.gameId, gameId), gt(events.order, after))).orderBy(asc(events.order)).limit(limit + 1);
-      return { scope, ...recordsPage(rows, limit, ({ order }) => ({ scope, order })) };
+      return { scope, ...recordsPage(rows.map(row => ({ ...row, payload: readEventPayload(row.payload) })), limit, ({ order }) => ({ scope, order })) };
     },
     async interruptRunning(endedAt) {
       const updated = database.$with('interrupted').as(

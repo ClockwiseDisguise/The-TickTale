@@ -43,7 +43,7 @@ const blockedRequests = new Set<ClientRequest['type']>([
 ]);
 
 export function createSinglePlayerService(options: {
-  createRuntime: (now: () => number, options: { manualProgression: true }) => SinglePlayerRuntime;
+  createRuntime: (now: () => number, options: { manualProgression: true; simulationOwner: Pick<AccountProfileDto, 'id' | 'displayName'> }) => SinglePlayerRuntime;
   /** Omit for a deterministic manual clock; live runtimes must also enable their tick interval. */
   now?: () => number;
 }) {
@@ -251,7 +251,7 @@ export function createSinglePlayerService(options: {
       id: randomUUID(), mode, hostId: '', roomId: '', roomKey: randomUUID().slice(0, 16), clockNow: startedAt, startedAt,
       profiles: new Map(), seenSeats: new Set(), reusable: new Set(), runtime: undefined!, unsubscribeFailure: () => undefined,
     };
-    sim.runtime = options.createRuntime(() => clock(sim), { manualProgression: true });
+    sim.runtime = options.createRuntime(() => clock(sim), { manualProgression: true, simulationOwner: { id: owner.id, displayName: owner.displayName } });
     runtimes.add(sim.runtime);
     try {
       sim.unsubscribeFailure = sim.runtime.application.subscribeFailures(failure => {
@@ -259,7 +259,7 @@ export function createSinglePlayerService(options: {
       });
       // Bind AI hosting to the authenticated account's saved credentials. This
       // member manages the isolated room and cannot read storyteller truth.
-      const host = mode === 'ai-storyteller' ? { ...owner, displayName: '房主管理' } : profile(sim, '说书人');
+      const host = { ...owner, displayName: mode === 'ai-storyteller' ? '房主管理' : '说书人' };
       sim.profiles.set(host.id, host);
       sim.hostId = host.id;
       const room = await send(sim, host, 'room.create', { title: mode === 'ai-storyteller' ? 'AI说书 · 单人模拟' : '单人模拟', roomKey: sim.roomKey, seatCount: 5, memberLimit: 64 }) as SnapshotDto['room'];

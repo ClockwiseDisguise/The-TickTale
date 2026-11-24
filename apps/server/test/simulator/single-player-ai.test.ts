@@ -1,10 +1,11 @@
+import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createCredentialCipher } from '@ticktale/accounts';
-import type { AccountId, RandomSource } from '@ticktale/core';
+import type { AccountId, GameId, RandomSource } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
-  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
+  createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, clientRequestSchema, type AccountProfileDto, type ClientRequest } from '@ticktale/protocol';
@@ -19,7 +20,7 @@ afterEach(async () => { await Promise.all(cleanup.splice(0).map(dispose => dispo
 const random: RandomSource = { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => [...items] };
 async function fixture(configured = true) {
   const services = createAccountServices(
-    createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
+    createInMemoryAccountRepository(), createInMemoryFriendRepository(), createMemoryRecordRepositories(),
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)) },
   );
@@ -36,7 +37,7 @@ function command(type: ClientRequest['type'], payload: unknown) {
   return clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type, payload });
 }
 
-it('resumes and restarts each mode independently, using the real owner only for AI room management', async () => {
+it('resumes and restarts each mode independently, binding the real owner independently in both rooms', async () => {
   const { service } = await fixture();
   const manual = (await service.create(owner)).state!;
   const ai = (await service.create(owner, { mode: 'ai-storyteller' })).state!;
@@ -66,7 +67,7 @@ it('rejects AI mode without a configured model and preserves the manual simulati
 });
 
 it('awaits an old simulator storyteller HTTP receipt across a restart', async () => {
-  const { service, release } = await fixture();
+  const { service, services, release } = await fixture();
   let finish!: () => void;
   const response = new Promise<void>(resolve => { finish = resolve; });
   const fetch = vi.fn(async () => { await response; return { ok: false, status: 500 }; });
@@ -79,6 +80,17 @@ it('awaits an old simulator storyteller HTTP receipt across a restart', async ()
     await run('room.setScript', { script: { id: 'test', name: '测试',
       roles: ['soldier', 'mayor', 'slayer', 'chef', 'empath', 'washerwoman', 'poisoner', 'imp'], minPlayers: 5, maxPlayers: 15 } });
     sim = (await run('game.start')).state!;
+    const archiveId = sim.snapshot.game!.id as GameId;
+    const viewer = { kind: 'participant', accountId: owner.id as AccountId } as const;
+    expect(await services.gameArchive.detail(viewer, archiveId)).toMatchObject({
+      source: 'simulation', status: 'running', participants: expect.arrayContaining([{ actorId: owner.id, accountId: owner.id,
+        kind: 'controller', actorType: 'human', seat: null, displayName: owner.displayName, role: null, alignment: null, alive: null, won: null }]),
+    });
+    const players = (await services.gameArchive.detail(viewer, archiveId))!.participants.filter(actor => actor.kind === 'player');
+    expect(players).toHaveLength(5);
+    expect(players.every(actor => actor.actorType === 'simulated' && actor.accountId === null)).toBe(true);
+    expect((await services.gameArchive.events(viewer, archiveId, { limit: 200 }))!.items.every(row =>
+      row.payload.kind !== 'journal' || row.payload.entry.audience.kind === 'public')).toBe(true);
     const next = sim.tasks.find(task => task.action === 'progress')!;
     await service.operate(owner, sim.id, { type: 'progress', taskId: next.id });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
@@ -89,6 +101,7 @@ it('awaits an old simulator storyteller HTTP receipt across a restart', async ()
     expect(release.status().active.simulator).toBe(1);
     finish();
     expect((await restart).state!.id).not.toBe(sim.id);
+    expect(await services.gameArchive.detail(viewer, archiveId)).toMatchObject({ status: 'interrupted', revealed: false });
     expect(release.status().active.simulator).toBe(0);
   } finally { finish(); }
 });

@@ -1,0 +1,180 @@
+import type {
+  GameArchiveActor, GameArchiveEventInput, GameArchiveEventPayload, GameArchiveParticipantUpdate, GameArchiveRepository, GameArchiveUpdate,
+} from '@ticktale/accounts';
+import type { AccountId, GameId, JournalEntry } from '@ticktale/core';
+import type { FinishedGame, RoomArchiveObserver, RoomChatEvent, RoomView } from '@ticktale/room';
+import type { Logger } from '../../infrastructure/logger.js';
+
+type Simulator = { readonly id: string; readonly displayName: string };
+type PlayerSnapshot = Omit<GameArchiveParticipantUpdate, 'won'>;
+
+function actors(room: RoomView, simulator?: Simulator): GameArchiveActor[] {
+  const players = room.members.filter(member => member.seat !== null);
+  const participants: GameArchiveActor[] = players.map(member => {
+    const simulated = simulator && member.accountId !== simulator.id;
+    const actorType = member.ai ? 'ai' : simulated ? 'simulated' : 'human';
+    return { actorId: member.accountId, kind: 'player', actorType, accountId: actorType === 'human' ? member.accountId : null,
+      seat: member.seat, displayName: member.displayName };
+  });
+  const storyteller = room.storyteller;
+  const humanId = storyteller.kind === 'human' ? storyteller.accountId : null;
+  participants.push({ actorId: humanId ?? 'storyteller', kind: 'storyteller', actorType: storyteller.kind,
+    accountId: humanId, seat: null, displayName: humanId ? room.members.find(member => member.accountId === humanId)!.displayName : 'AI 说书人' });
+  if (simulator && !participants.some(actor => actor.accountId === simulator.id)) {
+    participants.push({ actorId: simulator.id, kind: 'controller', actorType: 'human', accountId: simulator.id as AccountId,
+      seat: null, displayName: simulator.displayName });
+  }
+  return participants;
+}
+
+export function createGameArchiveRecorder(repository: GameArchiveRepository, now: () => number, logger: Logger, simulator?: Simulator) {
+  type Recording = {
+    actors: GameArchiveActor[];
+    accounts: Set<AccountId>;
+    orders: Map<string, number>;
+    players: Map<number, PlayerSnapshot>;
+    finished: boolean;
+  };
+  const active = new Map<GameId, Recording>();
+  const tails = new Map<GameId, Promise<void>>();
+  const missing = new Set<GameId>();
+  const terminalRepairs = new Map<() => Promise<void>, GameId>();
+
+  function track(gameId: GameId, task: Promise<void>) {
+    tails.set(gameId, task);
+    const clear = () => { if (tails.get(gameId) === task) tails.delete(gameId); };
+    void task.then(clear, clear);
+    return task;
+  }
+
+  async function retry(write: () => Promise<void>) {
+    for (let attempt = 1; ; attempt++) {
+      try { await write(); return; } catch {
+        if (attempt === 3) throw new Error('archive storage unavailable');
+      }
+    }
+  }
+  function enqueue(gameId: GameId, write: () => Promise<void>) {
+    const previous = tails.get(gameId) ?? Promise.resolve();
+    return track(gameId, previous.then(async () => {
+      try { await retry(write); } catch {
+        logger.error('game archive write failed (game ' + gameId + ')');
+        missing.add(gameId);
+      }
+      if (missing.has(gameId)) {
+        try { await retry(() => repository.update(gameId, { incomplete: true })); missing.delete(gameId); }
+        catch { logger.error('game archive incomplete marker pending (game ' + gameId + ')'); }
+      }
+    }, () => { /* Initial registration failed and the room rolled back. */ }));
+  }
+
+  function terminal(gameId: GameId, changes: GameArchiveUpdate) {
+    const save = async () => {
+      terminalRepairs.set(save, gameId);
+      await repository.update(gameId, changes);
+      terminalRepairs.delete(save);
+    };
+    return enqueue(gameId, save);
+  }
+
+  function order(record: Recording, id: string) {
+    let position = record.orders.get(id);
+    if (position === undefined) { position = record.orders.size + 1; record.orders.set(id, position); }
+    return position;
+  }
+  const payload = (entry: JournalEntry): GameArchiveEventPayload => ({ kind: 'journal', entry });
+  const observer: RoomArchiveObserver = {
+    interrupted: interrupt,
+    journal(gameId, entries) {
+      const record = active.get(gameId);
+      if (!record) return;
+      const batch: GameArchiveEventInput[] = entries.map(({ entry, publicEntry, deliveries }) => ({
+        id: entry.id, order: order(record, entry.id), payload: payload(entry),
+        ...(publicEntry && { publicPayload: payload(publicEntry) }),
+        ...(deliveries && { deliveries: deliveries.filter(d => record.accounts.has(d.accountId)).map(d => ({ accountId: d.accountId, payload: payload(d.entry) })) }),
+      }));
+      void enqueue(gameId, () => repository.upsertEvents(gameId, batch));
+    },
+    players(gameId, players) {
+      const record = active.get(gameId);
+      if (!record) return;
+      const changes: PlayerSnapshot[] = [];
+      for (const { seat, role, alignment, alive } of players) {
+        const previous = record.players.get(seat);
+        if (previous?.role === role && previous.alignment === alignment && previous.alive === alive) continue;
+        const actor = record.actors.find(row => row.seat === seat);
+        if (!actor) continue;
+        const snapshot = { actorId: actor.actorId, role, alignment, alive };
+        changes.push(snapshot);
+        record.players.set(seat, snapshot);
+      }
+      if (changes.length) void enqueue(gameId, () => repository.update(gameId, { participants: changes }));
+    },
+  };
+  async function flush(gameId?: GameId) {
+    if (gameId) { while (tails.has(gameId)) await tails.get(gameId); }
+    else { while (tails.size) await Promise.allSettled(tails.values()); }
+    const failures: unknown[] = [];
+    for (const [save, id] of [...terminalRepairs]) {
+      if (gameId && gameId !== id) continue;
+      try { await retry(save); } catch (error) { failures.push(error); }
+    }
+    for (const id of [...missing]) {
+      if (gameId && gameId !== id) continue;
+      try {
+        await retry(() => repository.update(id, { incomplete: true }));
+        missing.delete(id);
+      } catch (error) { failures.push(error); }
+    }
+    if (failures.length) throw new AggregateError(failures, 'game archive flush failed');
+  }
+  function interrupt(gameId: GameId) {
+    const record = active.get(gameId);
+    if (!record) return;
+    active.delete(gameId);
+    if (!record.finished) {
+      const endedAt = now();
+      void terminal(gameId, { status: 'interrupted', endedAt });
+    }
+  }
+  return {
+    observer, flush, interrupt,
+    async start(room: RoomView, gameId: GameId) {
+      const participants = actors(room, simulator);
+      const players = participants.filter(actor => actor.kind === 'player');
+      const ai = players.filter(actor => actor.actorType === 'ai').length;
+      const accounts = new Set(participants.flatMap(actor => actor.accountId === null ? [] : [actor.accountId]));
+      active.set(gameId, { actors: participants, accounts, orders: new Map(), players: new Map(), finished: false });
+      try {
+        await track(gameId, repository.start({ gameId, roomId: room.id, title: room.title, startedAt: room.updatedAt,
+          source: simulator ? 'simulation' : 'room', roster: !ai ? 'human' : ai === players.length ? 'ai' : 'mixed',
+          storytellerType: room.storyteller.kind, participants }));
+      } catch {
+        active.delete(gameId);
+        logger.error('game archive registration failed (game ' + gameId + ')');
+        throw new Error('game archive registration failed');
+      }
+    },
+    chat(event: RoomChatEvent) {
+      if (!event.gameId || event.channel !== 'public' || !event.publication) return;
+      const gameId = event.gameId, record = active.get(gameId);
+      if (!record) return;
+      const { seq, at, sender, body } = event.entry;
+      const chat = { kind: 'chat', entry: { seq, at, sender, body } } as const;
+      const id = event.publication.id;
+      const input = { id, order: order(record, id), payload: chat, publicPayload: chat };
+      void enqueue(gameId, () => repository.upsertEvents(gameId, [input]));
+    },
+    async finish(result: FinishedGame) {
+      const record = active.get(result.gameId);
+      if (record) record.finished = true;
+      const { gameId, endedAt, winner, revealed } = result;
+      const participants = result.players.map(({ accountId, role, alignment, alive, won }) => ({ actorId: accountId, role, alignment, alive, won }));
+      await terminal(gameId, { status: 'finished', endedAt, winner, revealed, participants });
+    },
+    async dispose() {
+      for (const gameId of active.keys()) interrupt(gameId);
+      await flush();
+    },
+  };
+}

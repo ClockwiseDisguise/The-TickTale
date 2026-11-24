@@ -4,6 +4,17 @@ import type {
 } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 
+export function validateSimulationActors(input: GameArchiveStart): void {
+  for (const actor of input.participants) {
+    if (actor.kind === 'controller' && (input.source !== 'simulation' || actor.actorType !== 'human' || actor.seat !== null)) {
+      throw new Error('invalid simulation controller');
+    }
+    if (actor.actorType === 'simulated' && (input.source !== 'simulation' || actor.kind !== 'player' || actor.seat === null || actor.accountId !== null)) {
+      throw new Error('invalid simulated seat');
+    }
+  }
+}
+
 export function archiveCursor(game: GameArchiveSummary) {
   return { at: game.startedAt ?? game.endedAt ?? 0, gameId: game.gameId };
 }
