@@ -2,7 +2,7 @@
 
 `cases.json` v1 提供正常查验、陌客占卜登记、猎手射击、中毒给真／给假和跨三夜的对照材料。每例有当前题、历史、来源序号、可接受答案与明显违规样例。`development` 用于提示调整，`holdout` 用于调整后复核。
 
-`sample.ts` 将案例中的 `context` 交给 `buildStorytellerContext`，将信息题补上角色包原有的 `informationSchema` 后交给 `createLlmStoryteller`。目标、信息类型和不可编辑字段仍由原网关语义校验；登记题仍校验合法候选。正常查验走固定答案，其余题通过同一模型配置生成基线与候选版的答案。固定响应只验证采集链路，实际模型质量需要真实采集并由评审者评分。
+`sample.ts` 通过 [房间说书人上下文加载器](../../../../apps/server/src/application/storyteller/room-llm-storyteller.ts)组装候选提示。当前问题按正式角色读取完整 `ruleKnowledge.sections`，保留来源版本与段落 ID。信息题用角色包的 `informationSchema` 补齐正式校验后交给 `createLlmStoryteller`。正常查验走固定答案，其余题通过同一模型配置采集基线与候选答案。内容评分在离线评审中进行。
 
 `baseline-prompts.json` 冻结了 Git revision `77086cba1989bf2f9d193d0e4b8b695fc54ce67a` 的实际旧系统提示、投影、契约、普通提示组装器及旧服务端上下文，提示版本为 1。旧上下文保留阶段、日序及座位实际状态，使用当时服务端的 `perceivedRole: null` 退路，不带新历史、公聊及登记用途投影。候选版使用当前工作树中的真实提示与上下文，提示版本为 3。双方使用相同解析、一次纠错和固定分类；普通及纠错请求的前两条消息在基线版都替换成冻结内容，纠错仍保留实际非法输出与校验错误。健康信息是双方共同的零请求控制题，因此这里比较内容策略，不复现旧服务端的调用量。
 
@@ -12,14 +12,14 @@
 
 ```powershell
 New-Item -ItemType Directory -Force artifacts | Out-Null
-node packages/characters/node_modules/tsx/dist/cli.mjs packages/llm/test/quality/sample.ts --help
-node packages/characters/node_modules/tsx/dist/cli.mjs packages/llm/test/quality/sample.ts --export-prompts --out artifacts/storyteller-current-prompts.json
+node apps/server/node_modules/tsx/dist/cli.mjs packages/llm/test/quality/sample.ts --help
+node apps/server/node_modules/tsx/dist/cli.mjs packages/llm/test/quality/sample.ts --export-prompts --out artifacts/storyteller-current-prompts.json
 ```
 
 真实采集需要显式传入 `--live` 和冻结基线。只从当前进程环境读取 `TICKTALE_QUALITY_BASE_URL`（完整的 `chat/completions` 请求地址）、`TICKTALE_QUALITY_MODEL`、`TICKTALE_QUALITY_API_KEY`，不会读应用账号库或自动加载 `.env`。在本机设置这三个环境变量后运行：
 
 ```powershell
-node packages/characters/node_modules/tsx/dist/cli.mjs packages/llm/test/quality/sample.ts --live --baseline packages/llm/test/quality/baseline-prompts.json --out artifacts/storyteller-content-review.json --samples 1 --temperature 0.7 --thinking disabled
+node apps/server/node_modules/tsx/dist/cli.mjs packages/llm/test/quality/sample.ts --live --baseline packages/llm/test/quality/baseline-prompts.json --out artifacts/storyteller-content-review.json --samples 1 --temperature 0.7 --thinking disabled
 node packages/llm/test/quality/review.mjs artifacts/storyteller-content-review.json
 ```
 

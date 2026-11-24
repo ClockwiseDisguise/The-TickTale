@@ -40,7 +40,7 @@ finish_verification() {
 }
 wait_for_drain() {
   for attempt in $(seq 1 60); do
-    if release_status > "$state/drain.json" && node -e 'const r=JSON.parse(require("node:fs").readFileSync(0,"utf8")).release; process.exit(r?.schema===1 && r.draining===true && r.drained===true ? 0 : 1)' < "$state/drain.json"; then
+    if release_status > "$state/drain.json" && node -e 'const r=JSON.parse(require("node:fs").readFileSync(0,"utf8")).release; process.exit(r?.schema===1 && r.draining===true && r.drained===true && r.active?.ordinary===0 && r.active?.simulator===0 ? 0 : 1)' < "$state/drain.json"; then
       cat "$state/drain.json"
       return 0
     fi
@@ -79,14 +79,14 @@ recover() {
     if [ -f "$state/had-database" ]; then test -d "$root/.data/ticktale"; fi
   fi
   if [ -f "$state/was-running" ]; then
-    if [ -f "$state/prepared" ] && [ -f "$state/versioned" ]; then
+    if [ -f "$state/prepared" ]; then
       previous=$(node -p 'require(process.argv[1]).revision' "$root/apps/server/release.json")
       node "$root/scripts/ai-release.mjs" verify "$previous" "$web"
       begin_verification
     fi
     sudo systemctl start ticktale
     health
-    if [ -f "$state/prepared" ] && [ -f "$state/versioned" ]; then verify_running_pair true; fi
+    if [ -f "$state/prepared" ]; then verify_running_pair true; fi
   fi
   open_admission
   finish_verification
@@ -103,19 +103,20 @@ case "$1" in
     if [ -e "$owner" ]; then echo "另一次部署尚未结束：$(cat "$owner")" >&2; exit 1; fi
     service_state=$(sudo -n systemctl show --property=ActiveState --value ticktale)
     case "$service_state" in active|inactive) ;; *) echo '服务状态异常' >&2; exit 1 ;; esac
-    versioned=false
-    monitored=false
-    if [ -e "$root/apps/server/release.json" ] || [ -e "$web/release.json" ]; then
-      previous=$(node -p 'require(process.argv[1]).revision' "$root/apps/server/release.json")
+    if [ "$service_state" = inactive ] && [ -d "$root" ] && [ -d "$web" ] &&
+        [ -z "$(ls -A "$root")" ] && [ -z "$(ls -A "$web")" ]; then
+      echo EMPTY_STOPPED_BOOTSTRAP
+    else
+      # Validate the previous stamp with the new helper, even if the old verifier accepts obsolete fields.
+      previous=$(node -e '
+        const s=require(process.argv[1]);
+        const fields=["revision","serverSha256","webSha256","knowledgeSha256","playerBundleSha256","playerProtocol"];
+        if(Object.keys(s).length!==fields.length || s.playerProtocol!=="player-turn-v1" || !/^[a-f0-9]{40}$/.test(s.revision)
+          || fields.slice(1,-1).some(key=>typeof s[key]!=="string" || !/^[a-f0-9]{64}$/.test(s[key]))) process.exit(1);
+        console.log(s.revision);
+      ' "$root/apps/server/release.json")
+      cmp "$root/apps/server/release.json" "$web/release.json"
       node "$root/scripts/ai-release.mjs" verify "$previous" "$web"
-      versioned=true
-      monitored=true
-    elif [ "$service_state" = active ]; then
-      monitored=$(release_status | node -e '
-        const h=JSON.parse(require("node:fs").readFileSync(0,"utf8"));
-        if(h.ok!==true || h.release?.build || (h.release!=null && h.release.schema!==1))process.exit(1);
-        console.log(h.release?.schema===1);
-      ')
     fi
     test ! -e "$state"
     test ! -e "$backup"
@@ -125,7 +126,6 @@ case "$1" in
     printf '%s\n' "$id" > "$owner"
     trap 'status=$?; if [ "$status" != 0 ]; then recover; fi' EXIT
     trap 'exit 1' HUP INT TERM
-    if [ "$versioned" = true ]; then touch "$state/versioned"; fi
     if [ "$service_state" = active ]; then touch "$state/was-running"; fi
     if [ -d "$root/.data/ticktale" ]; then
       touch "$state/had-database"
@@ -141,9 +141,9 @@ case "$1" in
       touch "$state/owned-drain"
       (set -C; printf '%s\n' "$id" > "$drain")
     fi
-    if [ "$service_state" = active ] && [ "$monitored" = true ]; then
+    if [ "$service_state" = active ]; then
       wait_for_drain
-      if [ "$versioned" = true ]; then verify_running_pair false; fi
+      verify_running_pair false
     fi
     # Keep one previous code/web pair. A snapshot must survive in-place writes.
     mkdir -p -m 700 "$pair" "$before" "$web_before"

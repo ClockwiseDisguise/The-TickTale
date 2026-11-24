@@ -35,20 +35,23 @@ jobs:
           node-version: 26
           cache: pnpm
 
-      - name: 安装依赖
-        run: pnpm install --frozen-lockfile
-
-      - name: 构建前端
-        run: pnpm build
-
-      - name: 构建产物校验
+      - name: 校验实际发布目录并生成配对指纹
         run: |
-          test -f apps/web/dist/index.html || { echo "缺少 index.html"; exit 1; }
-          test -d apps/web/dist/assets     || { echo "缺少 assets 目录"; exit 1; }
-          echo "产物大小："
-          du -sh apps/web/dist
-          echo "入口文件："
-          ls -lh apps/web/dist/index.html
+          set -euo pipefail
+          artifact="$RUNNER_TEMP/ticktale-artifact"
+          mkdir "$artifact"
+          rsync -a --exclude '.git/' --exclude '.data/' --exclude '.env' --exclude '.env.*' --exclude 'node_modules/' \
+            --exclude '.superpowers/' --exclude '.agents/' --exclude '.codex/' --exclude '.github/' \
+            --exclude 'logs/' --exclude '*.log' --exclude 'ticktale.prev/' ./ "$artifact/"
+          cd "$artifact"
+          pnpm install --frozen-lockfile
+          pnpm build
+          test -f apps/web/dist/index.html && test -d apps/web/dist/assets
+          pnpm content:check
+          node scripts/ai-release.mjs stamp "$GITHUB_SHA"
+          node scripts/ai-release.mjs verify "$GITHUB_SHA"
+          node --test scripts/ai-release.test.mjs
+          bash scripts/ai-release-remote.test.sh
 
       # ================= 2. SSH 准备 =================
       - name: 配置 SSH
@@ -73,90 +76,18 @@ jobs:
           set -euo pipefail
           deployment_id="${{ github.run_id }}-${{ github.run_attempt }}"
           helper=/home/admin/.ticktale-deploy.sh
-          ssh $SSH_OPTS "$REMOTE" 'cat > /home/admin/.ticktale-deploy.sh' <<'DEPLOY'
-          #!/usr/bin/env bash
-          set -euo pipefail
-          id=$2
-          [[ "$id" =~ ^[0-9]+-[0-9]+$ ]]
-          root=/home/admin/ticktale
-          before=/home/admin/ticktale.prev
-          web=/srv/ticktale/apps/web/dist
-          web_before=/srv/ticktale/apps/web/dist.prev
-          state="/home/admin/.ticktale-deploy-$id"
-          backup="/home/admin/backup/data-deploy-$id.tgz"
-          exec 9>/home/admin/.ticktale-deploy.lock
-          flock -x 9
-          health() {
-            for attempt in $(seq 1 30); do
-              if curl -fsS http://127.0.0.1:8787/api/health >/dev/null; then return 0; fi
-              sleep 2
-            done
-            return 1
-          }
-          recover() {
-            # This run must own a durable marker; never restore stale .prev files.
-            [ -d "$state" ] || return 0
-            [ ! -f "$state/committed" ] || return 0
-            if [ -f "$state/prepared" ]; then
-              test -d "$before"
-              test -d "$web_before"
-              tar tzf "$backup" >/dev/null
-              sudo systemctl stop ticktale
-              rsync -a --delete --exclude '.data/' "$before/" "$root/"
-              rsync -a --delete "$web_before/" "$web/"
-              rm -rf -- "$root/.data"
-              tar xzf "$backup" -C "$root"
-              test -d "$root/.data/ticktale"
-            fi
-            # Incomplete preparation has not touched live code or data.
-            sudo systemctl start ticktale
-            health
-            rm -rf -- "$state"
-            echo PAIRED_ROLLBACK_OR_UNCHANGED_SERVICE_VERIFIED
-          }
-          case "$1" in
-            prepare)
-              for cmd in rsync systemctl curl tar flock; do command -v "$cmd" >/dev/null; done
-              avail=$(df --output=avail -k / | tail -1 | tr -d ' ')
-              test "$avail" -ge 1048576
-              sudo -n systemctl is-active ticktale >/dev/null
-              test ! -e "$state"
-              test ! -e "$backup"
-              mkdir -p /home/admin/backup
-              mkdir "$state"
-              trap 'status=$?; if [ "$status" != 0 ]; then recover; fi' EXIT
-              trap 'exit 1' HUP INT TERM
-              rm -rf -- "$before" "$web_before"
-              cp -al "$root" "$before"
-              rm -rf -- "$before/.data"
-              cp -al "$web" "$web_before"
-              sudo systemctl stop ticktale
-              tar czf "$backup" -C "$root" .data
-              tar tzf "$backup" >/dev/null
-              test -d "$root/.data/ticktale"
-              touch "$state/prepared"
-              ;;
-            apply)
-              test -f "$state/prepared"
-              sudo systemctl restart ticktale
-              health
-              # Lost SSH acknowledgment after success must not undo a good deployment.
-              touch "$state/committed"
-              echo DEPLOYMENT_HEALTH_VERIFIED
-              ;;
-            rollback) recover ;;
-            *) exit 1 ;;
-          esac
-          DEPLOY
+          artifact="$RUNNER_TEMP/ticktale-artifact"
+          ssh $SSH_OPTS "$REMOTE" 'umask 077; cat > /home/admin/.ticktale-deploy.sh' < "$artifact/scripts/ai-release-remote.sh"
           recover=1
           trap 'status=$?; if [ "$recover" = 1 ]; then ssh $SSH_OPTS "$REMOTE" "bash $helper rollback $deployment_id" || { echo "自动恢复失败，请检查远程服务和本次配对快照"; exit 1; }; fi; exit "$status"' EXIT
           ssh $SSH_OPTS "$REMOTE" "bash $helper prepare $deployment_id"
           rsync -az --delete \
             --exclude '.git/' --exclude '.data/' --exclude '.env' --exclude '.env.*' \
             --exclude 'logs/' --exclude '*.log' --exclude '.github/' --exclude 'ticktale.prev/' \
-            -e "ssh $SSH_OPTS" ./ "$REMOTE:/home/admin/ticktale/"
-          rsync -az --delete -e "ssh $SSH_OPTS" apps/web/dist/ "$REMOTE:/srv/ticktale/apps/web/dist/"
-          ssh $SSH_OPTS "$REMOTE" "bash $helper apply $deployment_id"
+            --exclude '.superpowers/' --exclude '.agents/' --exclude '.codex/' \
+            -e "ssh $SSH_OPTS" "$artifact/" "$REMOTE:/home/admin/ticktale/"
+          rsync -az --delete -e "ssh $SSH_OPTS" "$artifact/apps/web/dist/" "$REMOTE:/srv/ticktale/apps/web/dist/"
+          ssh $SSH_OPTS "$REMOTE" "bash $helper apply $deployment_id $GITHUB_SHA"
           recover=0
 
       - name: 失败提示

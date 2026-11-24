@@ -200,13 +200,20 @@ describe('offline CLI and output safety', () => {
     } finally { rmSync(directory, { recursive: true, force: true }); }
   });
 
-  it('exports only current prompt messages with reproducible corpus metadata', () => {
+  it('exports current prompt messages and full rule sections with reproducible corpus metadata', async () => {
     const input = fixture(['healthy-information', 'poisoned-night-two']);
-    const manifest = exportCurrentPrompts(input.corpus, input.corpusSha256, frozen.sourceRevision);
+    const manifest = await exportCurrentPrompts(input.corpus, input.corpusSha256, frozen.sourceRevision);
     expect(manifest).toMatchObject({ manifestVersion: 1, corpusVersion: 1, corpusSha256: input.corpusSha256,
       sourceRevision: frozen.sourceRevision, promptVersion: 3 });
     expect(manifest.cases[0]).toMatchObject({ route: 'fixed', messages: [] });
-    expect(manifest.cases[1]!.messages[1]!.content).toContain('publicStatements');
+    const user = manifest.cases[1]!.messages[1]!.content;
+    expect(user).toContain('publicStatements');
+    const context = JSON.parse(user.split('【游戏上下文】\n')[1]!.split('\n\n【当前决策】')[0]!);
+    expect(context.ruleKnowledge).toEqual({ version: expect.any(String), sections: expect.arrayContaining([
+      expect.objectContaining({ roleId: 'fortuneteller', section: 'ability', paragraphIds: expect.any(Array) }),
+      expect.objectContaining({ roleId: 'fortuneteller', section: 'operation', paragraphIds: expect.any(Array) }),
+      expect.objectContaining({ roleId: 'fortuneteller', section: 'rules', paragraphIds: expect.any(Array) }),
+    ]) });
   });
 
   it('requires explicit live mode, baseline and output before reading credentials or requesting a model', async () => {

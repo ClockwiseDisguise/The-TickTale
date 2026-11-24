@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream } from 'node:fs';
 import { access, readFile, readdir, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -28,6 +28,64 @@ async function digestTree(root, exclude) {
   return hash.digest('hex');
 }
 const manifestHash = async file => sha(JSON.stringify(JSON.parse(await readFile(file, 'utf8'))));
+
+async function loadContentAssetPaths(root) {
+  // Release verification also runs against a staged tree without workspace links.
+  const contentRoot = pathToFileURL(join(root, 'packages/content') + sep);
+  const pkg = JSON.parse(await readFile(new URL('package.json', contentRoot), 'utf8'));
+  const entry = pkg.exports?.['./assets'];
+  if (typeof entry !== 'string' || !entry.startsWith('./')) throw new Error('Missing content package asset export');
+  const module = new URL(entry, contentRoot);
+  if (!module.href.startsWith(contentRoot.href)) throw new Error('Content asset export escapes package');
+  const { contentAssetPaths } = await import(module.href);
+  return contentAssetPaths();
+}
+
+const currentProtocol = 'player-turn-v1';
+const compareKeys = ([a], [b]) => a < b ? -1 : a > b ? 1 : 0;
+const fingerprint = value => sha(JSON.stringify(value));
+async function assetText(root, path) {
+  const text = (await readFile(join(root, path), 'utf8')).replace(/\r\n?/g, '\n');
+  if (!text.trim()) throw new Error('Empty release asset: ' + path);
+  return text;
+}
+
+/** Independently reconstruct the loaded bundle from the specified artifact, including every referenced file. */
+export async function describePlayerBundle(root) {
+  const promptRoot = join(root, 'packages/llm/content/player');
+  const prompt = JSON.parse(await assetText(promptRoot, 'manifest.json'));
+  if (prompt.protocolVersion !== currentProtocol) throw new Error('Unsupported player protocol');
+  const alignments = ['good', 'evil', 'unknown'].map(key => [key, prompt.alignments[key]]);
+  const tasks = ['speech', 'choosePlayers', 'chooseRole', 'chooseAlignment', 'nominate', 'vote', 'ability', 'confirm']
+    .map(key => [key, prompt.tasks[key]]);
+  const paths = [prompt.common, prompt.output, prompt.repair, ...alignments.map(row => row[1]), ...tasks.map(row => row[1])];
+  if (paths.some(path => typeof path !== 'string' || !/^[a-z][a-z0-9-]*(?:\/[a-z][a-z0-9-]*)*\.md$/.test(path))
+    || new Set(paths).size !== paths.length) throw new Error('Invalid player prompt paths');
+  const texts = await Promise.all(paths.sort().map(async path => [path, await assetText(promptRoot, path)]));
+  const promptDigest = fingerprint([currentProtocol, prompt.contentVersion, prompt.common, prompt.output, prompt.repair, alignments, tasks, texts]);
+
+  const content = join(root, 'packages/content');
+  const manifest = JSON.parse(await assetText(content, 'manifest.json'));
+  const entries = ['manifest.json', 'knowledge/manifest.json'];
+  for (const [ids, directory, suffix] of [[manifest.roleStrategies, 'role-strategies', '.md'], [manifest.personas, 'personas', '.json']]) {
+    if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length ||
+      ids.some(id => typeof id !== 'string' || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id))) throw new Error('Invalid card list: ' + directory);
+    entries.push(...ids.map(id => directory + '/' + id + suffix));
+  }
+  const contentDigest = fingerprint(await Promise.all(entries.sort().map(async path => [path, await assetText(content, path)])));
+  const rules = JSON.parse(await assetText(content, 'knowledge/manifest.json'));
+  if (rules.version !== manifest.knowledge.version || rules.sha256 !== manifest.knowledge.digest ||
+      rules.sha256 !== fingerprint(rules.files)) throw new Error('Rules manifest mismatch');
+  for (const [path, expected] of Object.entries(rules.files)) {
+    if (['public-role-descriptions', 'role-catalogue', 'wiki-reference'].includes(path)) continue;
+    if (!/^(?:full\/(?:articles|roles)\/[a-zA-Z0-9_-]+|provenance)\.json$/.test(path)) throw new Error('Unexpected rules asset ' + path);
+    if (await manifestHash(join(content, 'knowledge', path)) !== expected) throw new Error('Changed rules asset ' + path);
+  }
+  const timing = JSON.parse(await assetText(root, 'apps/server/src/application/ai-player/config/timing.json'));
+  const timings = Object.entries(timing).sort(compareKeys);
+  return { playerProtocol: currentProtocol, playerBundleSha256: fingerprint([currentProtocol, promptDigest, contentDigest, rules.sha256, timings]) };
+}
+
 async function describe(root, revision, web) {
   if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error('Expected full git revision');
   await access(join(web, 'index.html'));
@@ -43,12 +101,12 @@ async function describe(root, revision, web) {
     const path = 'packages/' + pkg + '/src';
     sources.push([path, await digestTree(join(root, path))]);
   }
-  // A restored release may still use the previous server layout.
-  const playerDir = existsSync(join(root, 'apps/server/src/application/ai-player'))
-    ? 'apps/server/src/application/ai-player' : 'apps/server/src/ai-player';
+  const { knowledgeDirectory, knowledgeManifest } = await loadContentAssetPaths(root);
+  const knowledgePath = fileURLToPath(knowledgeDirectory);
+  sources.push([relative(root, knowledgePath).split(sep).join('/'), await digestTree(knowledgePath)]);
   return { revision, serverSha256: sha(JSON.stringify(sources)), webSha256: await digestTree(web, 'release.json'),
-    knowledgeSha256: await manifestHash(join(root, 'packages/characters/src/knowledge/manifest.json')),
-    presetsSha256: await manifestHash(join(root, playerDir, 'presets/manifest.json')) };
+    knowledgeSha256: await manifestHash(knowledgeManifest),
+    ...await describePlayerBundle(root) };
 }
 export async function stampRelease(root, revision) {
   const web = join(root, 'apps/web/dist'), result = await describe(root, revision, web);

@@ -12,15 +12,27 @@ test('detects split frontend/backend releases and verifies a paired restore on d
   const set = (path, body) => { const file = join(live, path); mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, body); };
   set('package.json', '{"name":"root"}'); set('pnpm-lock.yaml', 'lockfileVersion: 9');
   set('apps/server/package.json', '{"name":"server"}'); set('packages/characters/package.json', '{"name":"characters"}');
+  set('packages/characters/src/index.ts', 'export {};');
+  set('packages/content/package.json', readFileSync(new URL('../packages/content/package.json', import.meta.url)));
+  set('packages/content/src/assets.mjs', readFileSync(new URL('../packages/content/src/assets.mjs', import.meta.url)));
   set('packages/persistence/package.json', '{"name":"persistence"}'); set('packages/persistence/src/index.ts', 'export {};');
   set('packages/persistence/migrations/start.sql', 'SELECT 1;');
   set('apps/web/dist/index.html', '<script src="/assets/game.js"></script>');
   set('apps/web/dist/assets/game.js', 'let edition = 1;');
   set('apps/server/src/server.ts', 'export const edition = 1;');
-  set('apps/server/src/application/ai-player/presets/manifest.json', '{"version":"v1"}');
-  set('packages/characters/src/knowledge/manifest.json', '{"version":"wiki1"}');
+  set('packages/llm/package.json', '{"name":"llm"}');
+  set('packages/llm/src/index.ts', 'export {};');
+  const copyAsset = path => {
+    const target = join(live, path);
+    mkdirSync(dirname(target), { recursive: true });
+    cpSync(new URL('../' + path, import.meta.url), target, { recursive: true });
+  };
+  for (const path of ['packages/llm/content/player', 'packages/content/role-strategies', 'packages/content/personas',
+    'packages/content/manifest.json', 'packages/content/knowledge', 'apps/server/src/application/ai-player/config/timing.json']) copyAsset(path);
+  const rolePath = 'packages/content/knowledge/full/roles/Saint.json';
+  const roleBytes = readFileSync(join(live, rolePath));
   const old = await stampRelease(live, 'a'.repeat(40));
-  assert.deepEqual(Object.keys(old).sort(), ['revision','serverSha256','webSha256','knowledgeSha256','presetsSha256'].sort());
+  assert.deepEqual(Object.keys(old).sort(), ['revision','serverSha256','webSha256','knowledgeSha256','playerProtocol','playerBundleSha256'].sort());
   await verifyRelease(live, old.revision);
   cpSync(live, backup, { recursive: true });
   set('apps/web/dist/assets/game.js', 'let edition = 2;');
@@ -34,6 +46,32 @@ test('detects split frontend/backend releases and verifies a paired restore on d
   await assert.rejects(verifyRelease(live, candidate.revision));
   cpSync(backup, live, { recursive: true });
   assert.deepEqual(await verifyRelease(live, old.revision), old);
+  set('packages/content/knowledge/manifest.json', '{"version":"wiki2"}');
+  await assert.rejects(verifyRelease(live, old.revision));
+  copyAsset('packages/content/knowledge/manifest.json');
+  set(rolePath, '{"revision":4886,"paragraphs":["已经改动的正文"]}\n');
+  await assert.rejects(verifyRelease(live, old.revision));
+  rmSync(join(live, rolePath));
+  await assert.rejects(verifyRelease(live, old.revision));
+  set(rolePath, roleBytes);
+  assert.deepEqual(await verifyRelease(live, old.revision), old);
+  for (const path of ['packages/llm/content/player/common.md', 'packages/content/role-strategies/imp.md',
+    'packages/content/personas/neutral.json', 'apps/server/src/application/ai-player/config/timing.json']) {
+    const original = readFileSync(join(live, path), 'utf8');
+    rmSync(join(live, path));
+    await assert.rejects(stampRelease(live, old.revision));
+    set(path, path.endsWith('timing.json') ? JSON.stringify({ ...JSON.parse(original), ambientTurnsPerDay: 3 }) : original + '\n');
+    await assert.rejects(verifyRelease(live, old.revision));
+    const changed = await stampRelease(live, old.revision);
+    assert.notEqual(changed.playerBundleSha256, old.playerBundleSha256);
+    set(path, original);
+    assert.deepEqual(await stampRelease(live, old.revision), old);
+  }
+  set('apps/server/release.json', JSON.stringify({ ...old, presetsSha256: old.playerBundleSha256 }));
+  await assert.rejects(verifyRelease(live, old.revision));
+  set('apps/server/release.json', JSON.stringify({ ...old, playerProtocol: 'obsolete' }));
+  await assert.rejects(verifyRelease(live, old.revision));
+  await stampRelease(live, old.revision);
   set('packages/persistence/migrations/start.sql', 'SELECT 2;');
   await assert.rejects(verifyRelease(live, old.revision));
   set('packages/persistence/migrations/start.sql', 'SELECT 1;');

@@ -5,6 +5,9 @@ import type { AddressInfo } from 'node:net';
 import { get } from 'node:http';
 import { afterEach, expect, it } from 'vitest';
 import type { AccountId, GameId, RoleId } from '@ticktale/core';
+import { createOfficialRegistry } from '@ticktale/characters';
+import { loadRoomPlayerContent, roomPlayerBundle } from '../../src/application/ai-player/runtime/player-content.js';
+import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
 import { PROTOCOL_VERSION, simulationResponseSchema } from '@ticktale/protocol';
 import { createPostgresGameStatsRepository } from '@ticktale/persistence';
 import { createPgliteDatabase, migratePgliteDatabase } from '@ticktale/persistence/pglite';
@@ -95,6 +98,22 @@ it('isolates the candidate from client HTTP and socket traffic before commit, th
     expect(await socketStatus()).toBe(401);
   } finally { await server.shutdown(); }
 });
+it('checks effective mechanical timing against the stamp before accepting a game', async () => {
+  const stamp = stage();
+  const content = await loadRoomPlayerContent(createOfficialRegistry().all().map(role => role.id));
+  const revision = 'a'.repeat(40), hash = 'b'.repeat(64);
+  const changed = { ...playerTiming, ambientTurnsPerDay: playerTiming.ambientTurnsPerDay + 1 };
+  const write = (timing: typeof playerTiming) => {
+    const { playerProtocol, playerBundleSha256 } = roomPlayerBundle(content, timing);
+    writeFileSync(stamp, JSON.stringify({ revision, serverSha256: hash, webSha256: hash, knowledgeSha256: hash, playerProtocol, playerBundleSha256 }));
+  };
+  const boot = () => createTestServer({ releaseStampFile: stamp, playerTiming: { ambientTurnsPerDay: changed.ambientTurnsPerDay } });
+  write(playerTiming);
+  await expect(boot().then(async server => { await server.shutdown(); })).rejects.toThrow('发布指纹');
+  write(changed);
+  await (await boot()).shutdown();
+});
+
 it('closes the supplied container when the release stamp fails during startup', async () => {
   const stamp = stage(), base = await createTestServer();
   let closed = 0;
@@ -156,11 +175,13 @@ it('preserves an ordinary lobby, simulator and account history through an admiss
 });
 it('accepts a revision and four artifact hashes and rejects any missing or malformed hash', () => {
   const stamp = stage(), revision = 'f'.repeat(40), digest = 'a'.repeat(64);
-  const build = { revision, serverSha256: digest, webSha256: digest, knowledgeSha256: digest, presetsSha256: digest };
+  const build = { revision, serverSha256: digest, webSha256: digest, knowledgeSha256: digest, playerProtocol: 'player-turn-v1', playerBundleSha256: digest };
   const boot = () => createReleaseGate({ now: () => 1000, stamp });
   writeFileSync(stamp, JSON.stringify(build));
   expect(boot().status().build).toEqual(build);
-  for (const field of ['serverSha256', 'webSha256', 'knowledgeSha256', 'presetsSha256']) {
+  writeFileSync(stamp, JSON.stringify({ ...build, presetsSha256: digest }));
+  expect(boot).toThrow();
+  for (const field of ['serverSha256', 'webSha256', 'knowledgeSha256', 'playerBundleSha256', 'playerProtocol']) {
     for (const value of [undefined, 'invalid']) {
       writeFileSync(stamp, JSON.stringify({ ...build, [field]: value }));
       expect(boot).toThrow();

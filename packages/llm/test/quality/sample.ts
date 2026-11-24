@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import type { StorytellerContextSnapshot, StorytellerQuestion } from '@ticktale/core';
 import { informationSchema } from '../../../characters/src/validation/fake-info.js';
+import { loadRoomStorytellerContext } from '../../../../apps/server/src/application/storyteller/room-llm-storyteller.js';
 import type { ChatFetch, ChatThinkingMode, LlmModelCredential, PromptMessage } from '../../src/client/chat-completion.js';
 import { resolveFixedStorytellerAnswer } from '../../src/storyteller/fixed-answer.js';
 import { createLlmStoryteller, LlmStorytellerError, type LlmStorytellerCallMetrics } from '../../src/storyteller/provider.js';
-import { buildStorytellerContext } from '../../src/storyteller/prompts/context.js';
 import { buildStorytellerPrompt } from '../../src/storyteller/prompts/prompt.js';
 import { STORYTELLER_PROMPT_VERSION } from '../../src/storyteller/prompts/system.js';
 import { corpusDigest } from './review.mjs';
@@ -97,17 +97,24 @@ function assertCorpus(corpus: QualityCorpus, corpusSha256: string): void {
 }
 
 /** This export captures the current working-tree requests; it does not manufacture an old baseline. */
-export function exportCurrentPrompts(corpus: QualityCorpus, corpusSha256: string, sourceRevision: string): BaselinePromptManifest {
+async function prepareCurrent(corpus: QualityCorpus, corpusSha256: string, sourceRevision: string) {
   assertCorpus(corpus, corpusSha256);
-  return { manifestVersion: 1, corpusVersion: corpus.version, corpusSha256, sourceRevision,
-    promptVersion: STORYTELLER_PROMPT_VERSION, cases: corpus.cases.map(item => {
-      const question = hydrateQuestion(item);
-      if (resolveFixedStorytellerAnswer(question)) {
-        return { caseId: item.id, question: structuredClone(item.question), route: 'fixed', messages: [] };
-      }
-      return { caseId: item.id, question: structuredClone(item.question), route: 'model',
-        messages: buildStorytellerPrompt(question, buildStorytellerContext(item.context, question)).messages };
-    }) };
+  const prepared = await Promise.all(corpus.cases.map(async item => {
+    const question = hydrateQuestion(item);
+    const fields = { caseId: item.id, question: structuredClone(item.question) };
+    if (resolveFixedStorytellerAnswer(question)) {
+      return { entry: { ...fields, route: 'fixed' as const, messages: [] }, context: undefined };
+    }
+    const context = await loadRoomStorytellerContext(item.context, question);
+    return { entry: { ...fields, route: 'model' as const, messages: buildStorytellerPrompt(question, context).messages }, context };
+  }));
+  const manifest: BaselinePromptManifest = { manifestVersion: 1, corpusVersion: corpus.version, corpusSha256, sourceRevision,
+    promptVersion: STORYTELLER_PROMPT_VERSION, cases: prepared.map(row => row.entry) };
+  return { manifest, prepared };
+}
+
+export async function exportCurrentPrompts(corpus: QualityCorpus, corpusSha256: string, sourceRevision: string) {
+  return (await prepareCurrent(corpus, corpusSha256, sourceRevision)).manifest;
 }
 
 function validateBaseline(options: QualitySampleOptions): void {
@@ -153,7 +160,7 @@ export async function collectQualitySamples(options: QualitySampleOptions) {
     throw new SamplingError('An explicit transport and complete model configuration are required.');
   }
   // Prepare every candidate before requesting a model, so malformed corpus input fails offline.
-  const candidate = exportCurrentPrompts(options.corpus, options.corpusSha256, options.baseline.sourceRevision);
+  const { manifest: candidate, prepared } = await prepareCurrent(options.corpus, options.corpusSha256, options.baseline.sourceRevision);
   const records: QualitySampleRecord[] = [];
   for (const [caseIndex, item] of options.corpus.cases.entries()) {
     const baseline = options.baseline.cases.find(entry => entry.caseId === item.id)!;
@@ -174,7 +181,7 @@ export async function collectQualitySamples(options: QualitySampleOptions) {
         const question = hydrateQuestion(item);
         const storyteller = createLlmStoryteller({ loadCredentials: async () => [credential], temperature, fetch,
           ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
-          context: current => buildStorytellerContext(item.context, current),
+          context: prepared[caseIndex]!.context,
           onCall: metrics => { call = { route: metrics.route, outcome: metrics.outcome,
             attempts: metrics.attempts, requests: metrics.requests }; },
         });
@@ -238,7 +245,7 @@ function prepareOutput(output: string) {
 }
 
 const USAGE = `Usage:
-  node packages/characters/node_modules/tsx/dist/cli.mjs packages/llm/test/quality/sample.ts --help
+  node apps/server/node_modules/tsx/dist/cli.mjs packages/llm/test/quality/sample.ts --help
   ... sample.ts --export-prompts --out current-prompts.json
   ... sample.ts --live --baseline baseline-prompts.json --out review.json [--samples 1] [--temperature 0.7] [--thinking enabled|disabled]
 Live credentials: TICKTALE_QUALITY_BASE_URL (complete chat/completions URL), TICKTALE_QUALITY_MODEL, TICKTALE_QUALITY_API_KEY.
@@ -296,7 +303,7 @@ export async function runSamplingCli(argv: readonly string[], runtime: CliRuntim
         cwd: resolve(dirname(fileURLToPath(import.meta.url)), '../../../..'), encoding: 'utf8', windowsHide: true,
         stdio: ['ignore', 'pipe', 'ignore'],
       }).trim();
-      artifact.write(exportCurrentPrompts(corpus, corpusSha256, sourceRevision));
+      artifact.write(await exportCurrentPrompts(corpus, corpusSha256, sourceRevision));
       stdout('Saved current prompt manifest.\n'); return 0;
     }
     const baseline = readJson(resolve(values.get('--baseline')!), 'baseline manifest') as BaselinePromptManifest;
