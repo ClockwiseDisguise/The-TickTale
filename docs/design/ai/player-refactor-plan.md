@@ -1,6 +1,8 @@
-# AI Player Refactor Implementation Plan
+# AI 玩家重构实施与发布验收
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development or executing-plans to implement this plan task-by-task. Steps use checkbox syntax for tracking. 本文是执行方案，本轮没有实施运行时代码改造。
+实施状态：代码重构、旧入口退出和离线验收已完成，整体及集中修复独立复审通过。最终全仓 3064 项通过、1 项既有可选外部数据库测试跳过；11 个工作区类型检查、构建、资料及发布检查通过。未执行真实模型采样或生产部署，未新增暂存或提交。[完整验收与实施取舍](../../records/validation/ai-players/player-refactor-20261124.md)。
+
+任务 1–10 记录本次迁移的实施顺序和当时的文件清单。当前工作树已接入唯一玩家协议、完整授权日志、共享资料、座位协调器和当前离线评测。任务 11 记录全链验收与发布条件。线上版本取决于部署记录。
 
 **Goal:** 以 prompt.md 为核心完成 AI 玩家整体替换，模型自行理解聊天并维护认知，保留真实操作和机械调度，完整退出旧协议与旧代码。
 
@@ -8,7 +10,7 @@
 
 **Tech Stack:** Node.js >=22、仓库锁定 pnpm@10.8.1、TypeScript、Vitest；现有 llm/client、room、protocol、core 和 characters 工作区包，新增 @ticktale/content 共享资料包。
 
-**Spec:** [目标架构](player-refactor-architecture.md)、[回合协议](prompt.md)、[玩家状态](player-state.md) 与 [策略与表达](strategy-model.md)。
+**Spec:** [运行架构](player-refactor-architecture.md)、[回合协议](prompt.md)、[玩家状态](player-state.md) 与 [策略与表达](strategy-model.md)。
 
 ## Global Constraints
 
@@ -22,30 +24,15 @@
 - 通用硬提示、阵营协议和任务文案放 packages/llm/content/player；角色策略卡、人设卡、完整知识 full 放新 packages/content。代码只加载、拼装和生成结构契约，无代码内提示兜底。
 - 中间开发提交不部署；最终发布先排空旧局，再启用唯一新实现。
 
-## 0. 执行前提与本轮核对结果
+## 0. 当前运行入口
 
-当前工作树正在迁目录：旧 server 路径有删除，新 apps/server/src/application/ai-player 与 test/ai-player 目录是未跟踪文件。执行者必须以磁盘当前内容为基线，不能恢复 Git 旧路径，也不能只用 git grep。不要执行 git reset、git clean 或 git add -A。
+- [服务端组合根](../../../apps/server/src/server.ts)加载并冻结本次启动的玩家内容与机械时间配置。
+- [AI 玩家运行架构](../../../packages/llm/AIPlayerPlan.md)列出现行源码、状态和契约。
+- [共享内容包](../../../packages/content/README.md)说明完整规则、Wiki、角色打法和人设的数据入口。
+- [离线质量评测](../../../packages/llm/test/player-quality/README.md)说明两条请求消息、当前回合输出与五席轨迹的采集。
+- [手动部署](../../guides/operations/Runtime.md#手动部署)说明发布排空与整版本回退。
 
-本轮只读审计还发现依赖环境异常：仓库要求 pnpm@10.8.1，本机入口探测到 12.4.1；包管理器探测触发了依赖验证，随后 node_modules/.pnpm 不可用，包级 junction 悬空。相关探测进程已停止，原因未确认，安装/恢复尚未执行。测试入口已从 package.json 核对，但测试通过与否必须在环境恢复后重新验证。
-
-- [x] 记录当前 git status、目标目录文件清单和已有改动；为本次改造建立可恢复的工作基线，包含未跟踪迁移文件。
-- [x] 确认实际使用的包管理器是仓库锁定的 10.8.1；不要用机器上另一主版本自动修复依赖。
-- [x] 在执行环境允许网络或完整离线缓存后，用锁文件安装恢复依赖；不更新依赖版本或重写锁文件。核对关键模块可加载，再运行基线测试。
-- [ ] 后续每个任务的提交只暂存本次明确修改的文件，避免把已有目录迁移和用户其他改动顺带提交。
-
-基线检查：
-
-~~~powershell
-git status --short --untracked-files=normal
-node --version
-node -e "for (const p of ['packages/llm/node_modules/vitest/vitest.mjs','apps/server/node_modules/typescript/bin/tsc','packages/characters/node_modules/tsx/dist/cli.mjs']) console.log(p, require('fs').existsSync(p))"
-~~~
-
-只有依赖恢复后执行下文 pnpm 命令。此处没有“已通过”的预设。
-
-执行记录（2026-11-24）：已在 `codex/ai-player-refactor` 分支保存包含未跟踪文件的工作基线，使用本地 pnpm 10.8.1 离线恢复 153 个依赖，锁文件摘要未变。LLM 基线 371 项、服务端 AI/说书人基线 267 项通过。修复网页测试引用迁移前 view-mapper 路径的问题后，各包类型检查及该文件 3 项测试通过。后续代码改造仍需各任务重新验证。
-
-## 1. 任务依赖与工作分配
+## 1. 历史实施顺序与任务清单
 
 ~~~text
 任务1 协议/示例统一
@@ -300,7 +287,7 @@ interface FullRuleKnowledge {
 - [x] 固定答案路径仍先于上下文/资料读取，保持零无谓加载；异步读取在模型调用之前完成，并服从取消和 deadline。
 - [x] 首次请求固定授权工作快照，同题并发读取共享 Promise；失败可重试但仍沿用首次快照，不悄悄换现场事实。
 - [x] 更新 ruleKnowledge 白名单为完整章节与来源元数据；没有有效章节时明确缺资料，整体超过容量时明确报错，不回退 brief 或重建摘要包。
-- [ ] 清除全仓生产/工具对 brief 的 import 与读取。旧玩家仍在开发中的调用需随任务 5/9 同批删除，最终验收为零，不能为中间编译临时留下转发 API。
+- [x] 清除全仓生产/工具对 brief 的 import 与读取。旧玩家仍在开发中的调用需随任务 5/9 同批删除，最终验收为零，不能为中间编译临时留下转发 API。
 - [x] 移除简卡相关版本、计数和指纹，重建 full 清单；保留原始知识与历史审查记录。
 - [x] 定向说书人、资料与既有规则测试通过后提交。
 
@@ -377,10 +364,10 @@ declare function buildPlayerMessages(
 - [x] 公开能力描述引用 @ticktale/content/roles 与迁入 full 的资料版本，不另复制 ability.md；打法卡只读取 @ticktale/content/role-strategies，不建立运行时抓取或声明补卡。
 - [x] 人设文件只含管理用 id/name 和 habit/example 文案，加载时拒绝 mood、intensity 等运行时参数；构造状态时显式取 habit/example，不把整张内容卡展开进 persona。timing 只有数值时间和额度，没有正文条件或策略权重。
 - [x] 增加未知身份的公共中性前缀；不得默认为真实阵营或凭系统内部状态补身份。
-- [ ] prompts.ts、chat.ts、decision.ts、provider.ts 和宿主任务生产器不再内嵌玩家提示自然语言；枚举、结构字段与正式游戏投递原文不做文案复制。
+- [x] prompts.ts、chat.ts、decision.ts、provider.ts 和宿主任务生产器不再内嵌玩家提示自然语言；枚举、结构字段与正式游戏投递原文不做文案复制。
 - [x] content:check 调用两个包的正式加载器，content:preview 用合成席位/任务打印实际 system/user 和各摘要，不调用模型、不加载密钥；不另造演示拼装器。
 - [x] 各包通过模块 URL 加载，不依赖 cwd 或跨包相对源码路径；测试切换工作目录仍可加载，验证发布产物内必需 Markdown/JSON 文件齐全。
-- [ ] 启动加载后冻结内容，每局绑定同一快照；不加文件热监听，不用磁盘变化覆盖进行中席位的状态或提示。
+- [x] 启动加载后冻结内容，每局绑定同一快照；不加文件热监听，不用磁盘变化覆盖进行中席位的状态或提示。
 - [x] 两包 README 记录各自编辑入口、角色 ID、版本、检查/预览命令及生效时机；不把文案再复制到服务器、代码字符串或 prompt.md 作为备用源。
 - [x] 执行提示与内容测试；审查卡片规则依据并提交。
 
@@ -474,7 +461,7 @@ commit 对相同 requestId 幂等；版本不符拒绝，不能覆盖。协调�
 - [x] 用操作 ID、席位、频道和目标关联回执；删除正文相等匹配。接收重复回执、先回调后 Promise、推送失败但写入成功的场景。
 - [x] 写入成功后只提交一次 update；操作结果未知时先查已接受状态，不能立即再选默认目标。
 - [x] 新状态按 gameId/seat 隔离；game dispose 取消所有请求、清状态和提交记录，旧局晚事件不得污染新局。
-- [ ] 运行并发/回执/房间集成测试；审查后提交。
+- [x] 运行并发/回执/房间集成测试并通过独立审查；本轮保留工作区，不新增暂存或提交。
 
 任务 6 执行记录：房间全套 325 项、协调器/状态/上下文 17 项通过，房间和通信包类型检查通过；独立复审通过。真实 WebSocket 聊天集成测试暂被待退出的旧预设导入阻断，任务 9/11 切换后必须重跑。按本次工作树保留约束未创建提交。
 
@@ -499,8 +486,8 @@ pnpm --filter @ticktale/room test test/chat.test.ts
 - delivery 只把单条 say 原文交给 chat.send，并把 TurnReceipt 交给协调器。
 - budget 只使用任务类别、额度、时钟、账号和请求用量，不读取正文或推断战术。
 
-- [ ] 迁移延迟、冷却、输入暂停、私聊隔离、过期、阶段变化、机会 ID 去重和 dispose 测试。
-- [ ] 写参数化对照：相同元数据配不同正文，调度请求的席位、trigger、截止和数量完全相同。
+- [x] 迁移延迟、冷却、输入暂停、私聊隔离、过期、阶段变化、机会 ID 去重和 dispose 测试。
+- [x] 写参数化对照：相同元数据配不同正文，调度请求的席位、trigger、截止和数量完全相同。
 
 ~~~ts
 it.each(['你好。', '3号你是不是恶魔？', '我退水，我刚才说错了。'])(
@@ -514,12 +501,12 @@ it.each(['你好。', '3号你是不是恶魔？', '我退水，我刚才说错�
 
 scheduleTrace 是本任务测试内的夹具：注入固定时钟/随机源，只返回被安排任务的 seat、trigger、deadline，不调用模型、不返回正文。
 
-- [ ] 删除 questionOrRequest、echoOnly、acknowledgement、normalizeContribution、directedQuestion、seenQuestions、openQuestions、waitingHumans、pendingQuestion 及正文点名分支。
-- [ ] 删除重复发言拦截、multi-bubble group、followUps 和按字数计算阅读窗口；保留固定间隔/真人输入暂停。
-- [ ] 移除 tacticalWhisper 的战术选择；合法私聊对象按机械规则轮转，模型决定 say/silent，额度不增加。
-- [ ] 结构化提名事件仍产生辩护机会；私聊由收件人触发回复；无结构化 @ 时不再识别文本点名。
-- [ ] queue 保存完整草稿并交协调器提交；不直接调用 memory.rememberResult。
-- [ ] 定向测试通过并提交，删除原 LLM 调度文件而不是留 re-export。
+- [x] 删除 questionOrRequest、echoOnly、acknowledgement、normalizeContribution、directedQuestion、seenQuestions、openQuestions、waitingHumans、pendingQuestion 及正文点名分支。
+- [x] 删除重复发言拦截、multi-bubble group、followUps 和按字数计算阅读窗口；保留固定间隔/真人输入暂停。
+- [x] 移除 tacticalWhisper 的战术选择；合法私聊对象按机械规则轮转，模型决定 say/silent，额度不增加。
+- [x] 结构化提名事件仍产生辩护机会；私聊由收件人触发回复；无结构化 @ 时不再识别文本点名。
+- [x] queue 保存完整草稿并交协调器提交；不直接调用 memory.rememberResult。
+- [x] 定向测试与独立审查通过，删除原 LLM 调度文件而不是留 re-export。
 
 ~~~powershell
 pnpm --filter @ticktale/server exec vitest run --fileParallelism=false test/ai-player/room-ai-speech-queue.test.ts test/ai-player/room-ai-delivery.test.ts test/ai-player/room-ai-turns.test.ts
@@ -550,15 +537,15 @@ declare function executePlayerAction(
 
 接口内部沿用 application.request 的 actor 授权。accepted 与 completed 分开：技能可能先接受、后完成结算，不应一直占用本席模型回合。
 
-- [ ] 三种选择均调用真正 decision.answer；测试候选、重复目标、min/max、空数组和可空角色，不能仅断言模型 JSON。
-- [ ] 提名经过当前窗口、资格与候选检查，最终调用 game.command；全桌实际写入按现有房间串行机制执行。
-- [ ] 投票保留 cursor、期限、管家资格、死亡票显式消费、写入暂停和恢复；先前接受票在失败重试中保持。
-- [ ] 删除基于退水、旁证、圣徒字样和 focusEvidenceIds 的复投；若在资格变化或新公开事件游标到来后重新考虑，使用固定最多一次的复议额度，所有同类事件一视同仁，不检查正文。
-- [ ] 猎手和月之子均保留真实 publicClaim 命令、目标、时间与次数；聊天“我开枪”不能触发技能。
-- [ ] 魔典仍按 grant open/viewing/finish；无授权拒绝，内容只进入本席 information。
-- [ ] confirm 保留类型/解析测试但不代答说书人；没有玩家授权生产者时不制造调用。
-- [ ] 失败默认值用当前正式候选的稳定顺序；删除旧根据 imp/存活偏好排序的策略。默认操作不生成假的模型 update。
-- [ ] 测试实际引擎继续推进，而不是把本地任务标 completed 就算成功；类型检查后提交。
+- [x] 三种选择均调用真正 decision.answer；测试候选、重复目标、min/max、空数组和可空角色，不能仅断言模型 JSON。
+- [x] 提名经过当前窗口、资格与候选检查，最终调用 game.command；全桌实际写入按现有房间串行机制执行。
+- [x] 投票保留 cursor、期限、管家资格、死亡票显式消费、写入暂停和恢复；先前接受票在失败重试中保持。
+- [x] 删除基于退水、旁证、圣徒字样和 focusEvidenceIds 的复投；若在资格变化或新公开事件游标到来后重新考虑，使用固定最多一次的复议额度，所有同类事件一视同仁，不检查正文。
+- [x] 猎手和月之子均保留真实 publicClaim 命令、目标、时间与次数；聊天“我开枪”不能触发技能。
+- [x] 魔典仍按 grant open/viewing/finish；无授权拒绝，内容只进入本席 information。
+- [x] confirm 保留类型/解析测试但不代答说书人；没有玩家授权生产者时不制造调用。
+- [x] 失败默认值用当前正式候选的稳定顺序；删除旧根据 imp/存活偏好排序的策略。默认操作不生成假的模型 update。
+- [x] 测试实际引擎继续推进，而不是把本地任务标 completed 就算成功；类型检查与独立审查通过。
 
 ~~~powershell
 pnpm --filter @ticktale/server exec vitest run --fileParallelism=false test/ai-player/room-ai-actions.test.ts test/ai-player/room-ai-players.test.ts test/ai-player/room-ai-matrix.test.ts
@@ -583,14 +570,14 @@ pnpm --filter @ticktale/core test
 - 发布清单只接受 playerBundleSha256 和当前唯一协议标识；旧 presetsSha256 不作为可选 fallback。
 - AI 用量记录从新 bundle/task 取元数据；不读取旧 presets 切片或旧 promptVersion 2。
 
-- [ ] 先写组合根测试：创建一局只生成一组所有者；每席绑定正确账号模型、隔离状态；停局取消和清理。
-- [ ] 从 server.ts 删除 createWikiKnowledge 注入、异常清理与 close dispose；保留 playerFetch 和账户模型工厂能力。
-- [ ] 替换 playerBundleSha256 来源为提示摘要、共享内容摘要、规则源摘要和机械 timing；knowledgeSha256 改读 packages/content/knowledge/manifest.json。将旧目录查找 fallback 与旧清单字段一起删除。
-- [ ] 把 packages/llm/content/player 和 packages/content 资产明确加入服务端、房间实验室、网页与回放所需发布文件；从发布产物实际目录运行 content:check，避免只在源码树查到文件。
-- [ ] 用假文件树测试新发布可验、旧清单明确拒绝、产物缺少提示/卡片时明确失败。
-- [ ] 保留共享账户的 /api/ai-presets、/api/admin/ai-presets；它们配置模型地址和凭据，不是旧玩家策略预设。
-- [ ] 更新用量标签和样本输出版本；取消正文问答识别指标，保留机会/请求/接受/失败/取消计数。
-- [ ] 跑运行时与发布测试，审查并提交；该提交仍不直接部署。
+- [x] 先写组合根测试：创建一局只生成一组所有者；每席绑定正确账号模型、隔离状态；停局取消和清理。
+- [x] 从 server.ts 删除 createWikiKnowledge 注入、异常清理与 close dispose；保留 playerFetch 和账户模型工厂能力。
+- [x] 替换 playerBundleSha256 来源为提示摘要、共享内容摘要、规则源摘要和机械 timing；knowledgeSha256 改读 packages/content/knowledge/manifest.json。将旧目录查找 fallback 与旧清单字段一起删除。
+- [x] 把 packages/llm/content/player 和 packages/content 资产明确加入服务端、房间实验室、网页与回放所需发布文件；从发布产物实际目录运行 content:check，避免只在源码树查到文件。
+- [x] 用假文件树测试新发布可验、旧清单明确拒绝、产物缺少提示/卡片时明确失败。
+- [x] 保留共享账户的 /api/ai-presets、/api/admin/ai-presets；它们配置模型地址和凭据，不是旧玩家策略预设。
+- [x] 更新用量标签和样本输出版本；取消正文问答识别指标，保留机会/请求/接受/失败/取消计数。
+- [x] 运行时与发布测试、独立审查通过；实际部署未执行。
 
 ~~~powershell
 pnpm --filter @ticktale/server exec vitest run --fileParallelism=false test/ai-player/room-ai-runtime.test.ts test/infrastructure/release-drain.test.ts
@@ -608,7 +595,7 @@ Linux/CI 另运行 bash scripts/ai-release-remote.test.sh，不能在没有 bash
 - 删除仅覆盖旧机制的 player-disclosure.test.ts、player-mechanics.test.ts、player-knowledge.test.ts、player-task-context.test.ts；保密/结构测试迁到新文件后再删。
 - 删除服务端旧 player-presets、player-wiki-knowledge、server-ai-wiki-knowledge 测试；迁移必要资料覆盖断言到 player-config.test.ts。
 - 重写 test/support/room-ai-quality-fixture.ts、test/ai-player/saint-counterclaim.test.ts、packages/llm/test/player-quality/ 与 player-quality.test.ts、scripts/validate-five-seat.mjs。
-- 更新 README.md、apps/server/README.md、packages/llm/README.md、AIPlayerPlan.md、docs/README.md、docs/design/README.md、docs/design/platform/ProjectStructure.md、docs/guides/gameplay/ai-seats.md、docs/reference/ai/。
+- 更新 README.md、apps/server/README.md、packages/llm/README.md、packages/llm/AIPlayerPlan.md、docs/README.md、docs/design/README.md、docs/design/platform/ProjectStructure.md、docs/guides/gameplay/ai-seats.md、docs/reference/ai/。
 
 **Interfaces**
 
@@ -616,15 +603,15 @@ Linux/CI 另运行 bash scripts/ai-release-remote.test.sh，不能在没有 bash
 - 活动文档只链接新规范和真实存在的源码路径。
 - 历史报告不参与执行，不转换成新版训练/评分契约。
 
-- [ ] 先逐文件查询 import/export 和工具调用，迁移纯 ID 工具后删除整套正文模块；禁止留下空壳 re-export。
-- [ ] 删除 publicRoleMechanic 这类仅供旧玩家语义校验的跨包映射；同步其生成/验证脚本，保留 UI/规则仍需的公开角色资料。
-- [ ] 确认 full、公开角色数据、Wiki 链接和导入核验工具已迁入 packages/content，所有消费者使用新包；删除 characters 的知识旧目录与导出，不留下转发模块。
-- [ ] brief 全量删除，包括 rules/play/bluff 数据、选择器、生成与审核分支；说书人只接完整章节，新 ruleKnowledge 不接受 packets。完整 Wiki 的 play/bluff 原文继续供页面阅读，独立说书人质量评测继续保留并更新资料结构。
-- [ ] 评测脚本删除三代源码路径探测、旧结果解析和旧字段自动补齐，只加载当前实际路径；统一使用 llm 提示加载器与新 content 包接口，不各自保存硬提示或卡片。
-- [ ] 将“模型说错被代码拦住”的断言改为“合法文本透传”；将内容质量判断放在离线评测，不接回生产链。
-- [ ] 清理旧设计索引；历史文档留在 records/old 并明确历史用途。冻结基准不要求零旧词命中。
-- [ ] 对下节旧符号扫描逐项归零或记录真实共享用途；不通过改名、注释掉调用或放进 legacy/ 达标。
-- [ ] 定向质量/资料/发布测试通过后提交。
+- [x] 先逐文件查询 import/export 和工具调用，迁移纯 ID 工具后删除整套正文模块；禁止留下空壳 re-export。
+- [x] 删除 publicRoleMechanic 这类仅供旧玩家语义校验的跨包映射；同步其生成/验证脚本，保留 UI/规则仍需的公开角色资料。
+- [x] 确认 full、公开角色数据、Wiki 链接和导入核验工具已迁入 packages/content，所有消费者使用新包；删除 characters 的知识旧目录与导出，不留下转发模块。
+- [x] brief 全量删除，包括 rules/play/bluff 数据、选择器、生成与审核分支；说书人只接完整章节，新 ruleKnowledge 不接受 packets。完整 Wiki 的 play/bluff 原文继续供页面阅读，独立说书人质量评测继续保留并更新资料结构。
+- [x] 评测脚本删除三代源码路径探测、旧结果解析和旧字段自动补齐，只加载当前实际路径；统一使用 llm 提示加载器与新 content 包接口，不各自保存硬提示或卡片。
+- [x] 将“模型说错被代码拦住”的断言改为“合法文本透传”；将内容质量判断放在离线评测，不接回生产链。
+- [x] 清理旧设计索引；历史文档留在 records/old 并明确历史用途。冻结基准不要求零旧词命中。
+- [x] 对下节旧符号扫描逐项归零或记录真实共享用途；不通过改名、注释掉调用或放进 legacy/ 达标。
+- [x] 定向质量/资料/发布测试及独立审查通过；改动保留在当前工作区。
 
 ## 任务 11：全链验收与发布退出
 
@@ -648,12 +635,12 @@ Linux/CI 另运行 bash scripts/ai-release-remote.test.sh，不能在没有 bash
 | 新局/换角/停局 | 初始化、缓存失效和旧请求取消正确 |
 | 旧模型输出/配置/发布清单 | 明确拒绝，无转换和 fallback |
 
-- [ ] 定向验证上述矩阵后运行包级、跨包和全仓检查。
-- [ ] 使用脚本模型跑完一个涵盖夜间选择、聊天、提名、投票、死亡票与终局的房间流程；额外夹具覆盖猎手、月之子、魔典与换角。
-- [ ] 真实模型样本单独记录模型配置、协议/卡片版本、token、延迟、原始两消息和输出；未经明确授权不消耗外部付费模型。没有真实采样时写“未执行”，不影响离线事实的报告。
-- [ ] 执行零残留扫描，并人工审查剩余命中是否属于共享组件或历史证据。
-- [ ] 发布前停止新局进入旧实例、排空既有局和请求；部署只含新实现的产物。
-- [ ] 验证新局使用新 bundle 指纹，生产不加载旧路径；回退只能整版本且先排空，不能在线切换旧玩家实现。
+- [x] 定向验证上述矩阵后运行包级、跨包和全仓检查。
+- [x] 使用脚本模型跑完一个涵盖夜间选择、聊天、提名、投票、死亡票与终局的房间流程；额外夹具覆盖猎手、月之子、魔典与换角。
+- [x] 真实模型样本：未执行。采样工具已用本地合成传输验证延迟、合法分支、失败记录与产物保护；未消耗外部付费模型。
+- [x] 执行零残留扫描，并人工审查剩余命中是否属于共享组件或历史证据。
+- [ ] 后续生产操作：发布前停止新局进入旧实例、证明既有局及实际请求排空，并按首次切换或当前版本流程部署。本轮仅完成严格门禁及离线演练，未执行生产发布。
+- [x] 离线验证新局使用当前 bundle 指纹，执行入口不加载旧路径；整版本回退先排空，不能在线切换旧玩家实现。首次冷切换、失败恢复及开放后配对回退夹具均通过。
 
 ### 验证命令
 

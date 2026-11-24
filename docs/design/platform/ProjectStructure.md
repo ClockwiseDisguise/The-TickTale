@@ -10,9 +10,9 @@ HTTP / WS 联机链路、人类与 AI 说书人接入的分阶段开发说明见
 
 ## AI 玩家在仓库中的位置
 
-服务器的玩家源码在 `apps/server/src/application/ai-player/runtime/`。普通房间按正式成员绑定模型、认知和取消信号，独立主持沿用房间的说书人接口。玩家控制器提交夜间、提名与投票命令，投递模块处理公私聊机会、打字暂停和逐条送达，记忆模块按正式收件人登记披露。运行清单及节奏、策略、口吻 JSON 位于同级 `presets/`。每个口吻可附零至两句例句。
+[服务端玩家运行时](../../../apps/server/src/application/ai-player/runtime/)按本局成员绑定资料、模型、完整授权事实和唯一座位协调器。发言队列使用机械元数据、时钟、冷却、输入暂停和额度。正式选择、提名、投票、公开能力和魔典遵守房间与引擎权限。时间配置在 [timing.json](../../../apps/server/src/application/ai-player/config/timing.json)。
 
-`packages/llm/src/player/` 包含提示词、可见信息投影和输出契约。角色资料从 `packages/characters/src/knowledge/` 发布，网页按需加载全版，玩家与主持读取短卡。单人和多人共用普通房间入口、局级时钟和账本，拟想对决保留自己的模拟器。实现和退役清单见 [AI 系统重构执行手册](../../records/plans/AISystemRefactorRunbook.md)。
+[LLM 玩家模块](../../../packages/llm/src/player/)包含回合契约、状态合并和请求客户端。[提示文案](../../../packages/llm/content/player/)归 LLM 包。[共享内容](../../../packages/content/)拥有策略卡、人设、公开能力和完整 Wiki 资料。网页与说书人按需读取完整章节。单人和多人共用普通房间运行时，拟想对决沿用独立模拟器入口。详见 [AI 运行架构](../ai/player-refactor-architecture.md)。
 
 ## 1. 设计原则
 
@@ -28,7 +28,7 @@ HTTP / WS 联机链路、人类与 AI 说书人接入的分阶段开发说明见
 
 ## 2. 顶层结构
 
-当前实际运行链路为 `apps/web → protocol → server application → RoomManager → GameSession → core`（网络经 communication 注入端口）。组合根 `server.ts` 共用一个账号容器、HTTP 路由和 WS 网关；`main.ts` 是唯一产品入口。当前包为 accounts、characters、communication、core、llm、persistence、protocol、room 与 web/server 应用。下图是目标结构，不是当前文件清单。
+当前实际运行链路为 `apps/web → protocol → server application → RoomManager → GameSession → core`（网络经 communication 注入端口）。组合根 `server.ts` 共用一个账号容器、HTTP 路由和 WS 网关，`main.ts` 是产品入口。当前工作区含 accounts、characters、communication、content、core、llm、persistence、protocol、room 等包及 web/server 应用。下图记录长期规划。
 
 ```text
 The-TickTale/

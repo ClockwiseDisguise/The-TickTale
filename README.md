@@ -34,7 +34,7 @@ pnpm test
 pnpm build
 ```
 
-部署采用 GitHub Actions 手动触发，不创建或依赖版本 tag。操作步骤见 [手动部署](docs/guides/operations/Runtime.md#手动部署)。
+部署采用 GitHub Actions 手动触发。发布流程先暂停新局，等普通房间、模拟器及其在途模型请求排空，再核验新产物的协议和玩家资料指纹。操作步骤见 [手动部署](docs/guides/operations/Runtime.md#手动部署)。
 
 ## 项目文档
 

@@ -1,6 +1,6 @@
-# AI 玩家重构架构
+# AI 玩家运行架构
 
-日期：2026-11-24。状态：待实施的目标架构，不表示现有代码已经完成改造。
+2026-11-24。本文描述当前工作树的运行边界，发布状态以[部署记录](../../guides/operations/Runtime.md#手动部署)为准。
 
 本方案说明运行时边界。[回合协议](prompt.md)、[玩家状态](player-state.md) 与 [策略与表达](strategy-model.md) 共同定义当前唯一玩家协议。[执行计划](player-refactor-plan.md) 给出实施顺序、文件清单和退出验收。
 
@@ -16,7 +16,7 @@
 
 代码可以用消息 ID、序号、发件人、收件人、频道、日期、阶段、操作 ID 和回执做机械处理。不能把正文转换成“他已经退水”“这是新证据”等派生判断。正文原样进入模型和消息存储。
 
-## 2. 目标调用链
+## 2. 当前调用链
 
 ~~~mermaid
 flowchart TD
@@ -268,10 +268,10 @@ packages/
 │  ├─ scripts/                   # 资料导入、校验与本机快照工具
 │  └─ test/
 └─ characters/                   # 角色能力实现、注册和规则执行
-   └─ src/                       # 不再保留 knowledge/full 或 brief 副本
+   └─ src/                       # 角色实现与注册
 ~~~
 
-role-strategies 必须覆盖实际支持的角色集合；目录树只列示例。unknown 卡只处理真实存在的“认知未知”输入，不充当其他角色文件缺失时的兜底。brief/、brief.ts 和 selectBrief 不迁入新包。
+角色策略卡覆盖实际注册的角色集合。目录树列出其中几张，`unknown` 卡专用于本席认知角色未知。
 
 人设卡示例：
 
@@ -319,15 +319,15 @@ common、阵营片段、output、公开角色表和本角色打法卡按固定�
 - 初版不做文件热监听。启动时加载一个不可变内容快照，每局绑定其摘要；编辑文案后经校验、预览和正常发布/服务重新加载生效，不在进行中的局里换文本。
 - 通用提示调优修改 packages/llm/content/player，卡片调优修改 packages/content/role-strategies 或 personas；修改字段、操作能力或合并规则才修改 TypeScript 和协议文档。prompt.md 负责定义协议，生产文案以相应包内资产为唯一来源；不能靠旧路径副本、re-export 或源码默认值维持兼容。
 
-### 8.4 full 迁移与 brief 退出
+### 8.4 完整规则资料
 
-full 迁移同时包含 catalog/类型/静态懒加载表、manifest、provenance、来源引用、导入和核验工具，以及对应测试。网页 Wiki、独立 Wiki 预览、本机快照 Vite 插件、发布 hash 与验证脚本全部改用 @ticktale/content/knowledge/full 或新包的显式资产入口；不能只改 React 组件导入。
+网页 Wiki、独立 Wiki 预览、本机快照插件及发布验证使用共享内容包的完整知识和显式资产入口。共享资料保留懒加载清单、授权溯源及来源引用，支持导入和本地校验。
 
 说书人改为按任务里的 roleId 与 registrationQuery.abilityRole 确定性读取完整 ability、rules，以及存在时的运作方式章节；不扫描聊天选资料，不生成另一套精简包。某角色的 rules 节可能只写角色互动，不能单独把它当完整能力依据。使用圣徒、调查员、主谋和较长规则章节覆盖这一点。
 
 完整资料为异步读取。说书人 provider 的 context 接口改为可等待，并保持固定答案先行、同一问题快照固定、取消与期限生效；同一问题并发请求共享 Promise，失败后移除失败 Promise，以允许基于首次固定快照重试，不重新抓取现场事实。删除原 600 字 brief 裁剪规则，按完整章节和实际模型上下文预算处理；容量不足明确报错，不截断规则、回退 brief 或丢掉关键条件。
 
-所有消费者切换后删除 characters 的 knowledge 旧目录、./knowledge/full 和 ./knowledge/brief 导出、selectBrief、BriefSelection、AssertionPacket/ReviewedPacket 等仅 brief 使用的类型、简卡数据/审核哈希/生成分支与旧测试。新包不提供同名 brief 入口，也不从旧路径 re-export。完整知识正文与授权溯源材料保留。
+说书人接收的规则形状是 `ruleKnowledge: { version, sections }`，章节保留来源修订和段落 ID。Wiki 仍可读取角色文章原有的打法与伪装部分。
 
 ### 8.5 缓存与全量日志
 
@@ -339,7 +339,7 @@ log 不再按关键词选证据，不提炼 position，不做来源归并，不�
 
 启动时补全已有的本席可见历史后再启动模型，订阅与历史读取用游标去重。不能只收启动后的聊天，也不能依据正文、跨频道 seq 或客户端时间猜顺序。新局一开始就采用新发布位置；不为旧局提供旧日志推序兼容路径。
 
-删除旧 16K 字符上下文裁剪及按任务 96/256/640 的小输出上限。新默认输出预算为 4096 tokens，所有任务都预留 update 空间；预算可配置但不会改变协议。完整输入超出所选模型容量时显式报告容量错误并走上述失败策略，不静默裁日志或退回旧摘要。长局容量是发布验收项，不假定日志永远只有 2500 字。
+默认输出预算为 4096 tokens，各任务共用输出预算。服务端可设置 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS` 限制两条消息内容总 UTF-16 长度。请求超限在发送前报告容量错误，保留完整日志供后续处理。
 
 ## 9. 代码组织
 
@@ -377,7 +377,7 @@ log 不再按关键词选证据，不提炼 position，不做来源归并，不�
 | speech-types.ts、speech-timing.ts | 接收服务端自有调度类型与时序配置 |
 | room-ai-player-reference.ts | 仅留公开角色/正式事件的确定性映射 |
 | room-player-model.ts | 唯一新 provider 装配；无旧 Wiki 适配 |
-| 内容装配 | room-player-model.ts 组合 llm 文案与 @ticktale/content 的资料快照，不再新增服务端文件加载器 |
+| player-content.ts | 组合 llm 文案与 @ticktale/content 资料和生成运行指纹 |
 | room-ai-memory.ts、room-ai-vote-evidence.ts | 删除 |
 | player-presets.ts、旧 presets/ | 删除；提示文案归 llm，卡片与 full 归新 content 包，机械参数仅留 config/timing.json |
 | player-wiki-knowledge.ts | 删除玩家动态检索桥及初始化/dispose 接线 |
