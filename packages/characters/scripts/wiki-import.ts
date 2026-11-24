@@ -8,7 +8,7 @@ import { extractArticle, extractSection, hash, sourceText } from './wiki-source.
 import { buildManifest } from './wiki-verify.js';
 
 const root = fileURLToPath(new URL('../src/knowledge/', import.meta.url));
-const receiptsPath = new URL('../../../docs/validation/wiki-guides-20261118.json', import.meta.url);
+const receiptsPath = new URL('../../../docs/records/validation/role-knowledge/wiki-guides-20261118.json', import.meta.url);
 const readJson = async (path: string | URL) => JSON.parse(await readFile(path, 'utf8'));
 interface Receipt { id: string; revisionId: number; anchor: string; sha256: string }
 interface Grant { origin: string; scope: string; evidence: string; evidenceSha256: string; releaseVersion: string; revisions: Record<string, number> }

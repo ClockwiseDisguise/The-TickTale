@@ -1,0 +1,25 @@
+# The TickTale 文档
+
+第一次运行项目，从[安装、创建账号和启动](guides/operations/Runtime.md#首次启动)开始。已经进入大厅，可以查[创建房间、加入房间与转交说书人](guides/gameplay/room-entry.md)。
+
+## 按用途查找
+
+| 你要回答的问题 | 文档入口 | 例子 |
+| --- | --- | --- |
+| 这件事怎么做？ | [操作指南 · guides](guides/README.md) | 配置模型、给普通房间补 AI 席、修改固定文案 |
+| 这项功能打算怎样设计？ | [需求与设计 · design](design/README.md) | 房间准备页的交互、AI 玩家的披露策略、规则引擎的分层 |
+| 当前实现在哪里，遵循什么契约？ | [实现参考 · reference](reference/README.md) | 提示词原文的出处、角色行动顺序、对局日志的可见范围 |
+| 当时提出、实施或验证了什么？ | [项目记录 · records](records/README.md) | AI 问题清单、逐日开发日志、五人局评测与原始数据 |
+
+本地工作区另有 `learning/`，收录后端课程、练习和讲义 PDF。该目录由本机维护。
+
+## 按主题跨目录查找
+
+| 主题 | 操作或设计 | 实现或记录 |
+| --- | --- | --- |
+| 房间与说书人 | [开房与转交主持](guides/gameplay/room-entry.md) · [准备阶段交互需求](design/ui/requirements/03-房间准备阶段.md) | [服务端通信与主持接入](reference/platform/CommunicationAndStorytellerDevelopment.md) |
+| AI 玩家 | [在普通房间添加 AI](guides/gameplay/ai-seats.md) · [玩家重构目标](design/ai/player-refactor-architecture.md) · [历史提示词设计](design/ai/old/AICognitionArchitecture.md) | [何时请求模型、如何投递](reference/ai/README.md) · [提示词文本出处](reference/ai/AIPromptTextSources.md) · [请求字段的生成与取舍](reference/ai/AIPromptKeyGeneration.md) · [五人局实测](records/validation/ai-players/ai-five-seat-deepseek-20261121.md) |
+| 角色与规则 | [规则引擎设计](design/engine/Architecture.md) | [行动顺序表](reference/rules/CharacterSkills.md) · [开局配比](reference/rules/SetupRules.md) · [准备期角色选择](reference/rules/SetupRequirements.md) |
+| 前端交互 | [按游戏阶段查需求](design/ui/requirements/00-索引.md) · [角色交互设计](design/ui/implemented-role-interactions.md) | [前端实现入口](reference/ui/README.md) · [角色交互验收](records/validation/ui/role-interactions-validation.md) |
+
+新增文档时按它主要回答的问题选择一级目录。同一功能可以有多份用途不同的文档，例如 AI 提示词的设计目标、当前源码出处和真实调用样本分别归入设计、参考和记录，通过链接互查。

@@ -2,7 +2,7 @@ import { assertCharacterContract, type CharacterPlugin, type RoleId, } from '@ti
 /**
 * 角色插件声明入口：除 id 与中文名外的字段与 `CharacterPlugin` 一致，
 * 行动值（order / firstNightOrder）由插件自己声明。声明值与
-* docs/CharacterSkills.md「行动顺序」表对应行的镜像一致性由本包测试
+* docs/reference/rules/CharacterSkills.md「行动顺序」表对应行的镜像一致性由本包测试
 * （test/character-doc.test.ts）强制；带夜钩却缺行动值的情况由契约
 * `unscheduled-hook` 在声明处立即失败。
 */

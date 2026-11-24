@@ -78,7 +78,7 @@ describe('versioned role knowledge', () => {
   });
 
   it('accounts for each published packet in the independent AI review', async () => {
-    const report = JSON.parse(await readFile(new URL('../../../docs/validation/ai-semantic-cards-20261121.json', import.meta.url), 'utf8'));
+    const report = JSON.parse(await readFile(new URL('../../../docs/records/validation/role-knowledge/ai-semantic-cards-20261121.json', import.meta.url), 'utf8'));
     // A historical report attests to the exact release named in it.
     expect(report.knowledgeVersion).toBe(KNOWLEDGE_VERSION);
     expect(report.roles.map((r: { roleId: string }) => r.roleId).sort()).toEqual(publicRoleDescriptions.map(r => r.id).sort());

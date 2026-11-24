@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 /**
-* docs/CharacterSkills.md「行动顺序」表的镜像校验助手（仅测试使用）：
+* docs/reference/rules/CharacterSkills.md「行动顺序」表的镜像校验助手（仅测试使用）：
 * 解析表本身并对照已实现插件。行动顺序数值的事实来源是插件声明，
 * 文档表是跨角色的全局参照；两侧一致性由本助手的消费测试强制。
 */
@@ -116,9 +116,9 @@ export function parseActionOrderTable(markdown: string): ReadonlyMap<string, Doc
   }
   return entries;
 }
-/** docs/CharacterSkills.md 中「行动顺序」表的当前内容。 */
+/** docs/reference/rules/CharacterSkills.md 中「行动顺序」表的当前内容。 */
 export function loadActionOrderTable(): ReadonlyMap<string, DocOrderEntry> {
-  const docPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'docs', 'CharacterSkills.md');
+  const docPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'docs', 'reference', 'rules', 'CharacterSkills.md');
   return parseActionOrderTable(readFileSync(docPath, 'utf8'));
 }
 /** 参与镜像比对的已实现角色快照：插件行动值 + 经目录换算的表中原文中文名。 */

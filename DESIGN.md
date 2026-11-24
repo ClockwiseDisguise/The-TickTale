@@ -98,7 +98,7 @@ components:
 
 墨蓝工作台承托玩家座位、角色图标和阶段操作；旧金突出身份、选择与重点，暗红用于主要动作及危险语境。用户确认的钟楼主题以现有角色图、钟楼版画和 Dumbledor 品牌字体呈现。
 
-这是已实现界面的记录，依据 `apps/web/src/styles/{base,account,atmosphere,fonts}.css`、`apps/web/src/features/game/game.css`、共享组件及最终桌面/手机截图；具体页面方向见 `docs/ui/frontend.md`。文档记录可复用事实，不把当前样式中的每个特例变成新规范。图像来源清单见 `.impeccable/asset-provenance.json`。
+这是已实现界面的记录，依据 `apps/web/src/styles/{base,account,atmosphere,fonts}.css`、`apps/web/src/features/game/game.css`、共享组件及最终桌面/手机截图；具体页面方向见 `docs/reference/ui/frontend.md`。文档记录可复用事实，不把当前样式中的每个特例变成新规范。图像来源清单见 `.impeccable/asset-provenance.json`。
 
 **Key Characteristics:**
 - 深色分层表面与细描边。
@@ -248,7 +248,7 @@ rem 换算基准保留 16px，正文基准改为 15px；现有文字相较上一
 
 ## 2026-11-08 好友页面
 
-本节仅记录 `#friends` 的已实现界面。该页面沿用当前 `apps/web/src/styles/base.css` 的令牌与 `atmosphere.css` 的组件覆盖；本文件较早的字号、配色与圆角描述不替代这两份样式的当前值。行为与接口边界见 [好友前端说明](docs/ui/friends.md)。
+本节仅记录 `#friends` 的已实现界面。该页面沿用当前 `apps/web/src/styles/base.css` 的令牌与 `atmosphere.css` 的组件覆盖；本文件较早的字号、配色与圆角描述不替代这两份样式的当前值。行为与接口边界见 [好友前端说明](docs/reference/ui/friends.md)。
 
 好友功能是账号区的操作页面。共享象牙色顶栏提供「好友」入口与待处理申请数；悬停仍保持深墨色文字。正文以深蓝青表面、暖白正文、旧金标题及选中页签承接现有大厅。页内主要动作沿用砖红色，原生弹窗沿用现有独立的蓝灰表面和金色确认按钮。中文正文与标题继续使用本地 TickTale Text / TickTale Display，品牌保留 Dumbledor；本次没有新增位图。
 

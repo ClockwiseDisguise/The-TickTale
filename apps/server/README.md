@@ -1,6 +1,6 @@
 # The TickTale 服务端
 
-进程从 [main.ts](src/main.ts) 读取配置并监听端口。包入口 [server.ts](src/server.ts) 导出 `createServer`，负责把存储、应用、HTTP 和 WebSocket 接到同一个实例，并在关闭时释放资源。启动命令、模型配置和存储选项见[运行指南](../../docs/Runtime.md)。
+进程从 [main.ts](src/main.ts) 读取配置并监听端口。包入口 [server.ts](src/server.ts) 导出 `createServer`，负责把存储、应用、HTTP 和 WebSocket 接到同一个实例，并在关闭时释放资源。启动命令、模型配置和存储选项见[运行指南](../../docs/guides/operations/Runtime.md)。
 
 | 源码目录 | 职责 | 常用入口 |
 | --- | --- | --- |

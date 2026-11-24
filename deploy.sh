@@ -138,6 +138,8 @@ rsync -a --delete \
   --exclude='examples/' \
   --exclude='docs/superpowers/' \
   --exclude='docs/core-map/' \
+  --exclude='docs/learning/core-map/' \
+  --exclude='docs/records/plans/local/' \
   --exclude='.deploy-backups/' \
   --exclude='*.log' \
   "$ROOT"/ "$REPO_DIR"/

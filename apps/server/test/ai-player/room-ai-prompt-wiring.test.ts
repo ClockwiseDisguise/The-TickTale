@@ -8,7 +8,7 @@ import { owner, qualityServer } from '../support/room-ai-quality-fixture.js';
 vi.mock(import('../../src/application/create-application.js'), { spy: true });
 const styles: { styleHints: string[]; cases: { id: string; channel: string; questions: string[];
   samples: { code: string; condition: number; responses: string[] }[] }[] } =
-  JSON.parse(readFileSync(new URL('../../../../docs/validation/ai-player-scripted-style-20261121.json', import.meta.url), 'utf8'));
+  JSON.parse(readFileSync(new URL('../../../../docs/records/validation/ai-players/ai-player-scripted-style-20261121.json', import.meta.url), 'utf8'));
 const now = () => 1000;
 const publicTask = { id: 's', kind: 'public', reason: '回应当前听众。' } as const;
 const voteTask = { id: 'v', kind: 'vote', prompt: '是否举手？', nominator: 1, nominee: 2, isDead: false, canRaise: true, deadVoteAvailable: false } as const;

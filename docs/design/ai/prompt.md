@@ -1,0 +1,151 @@
+# AI 玩家提示与回合协议
+
+每次发言或游戏操作使用同一份协议。模型收到且只收到两条消息，一条 `system`，一条 `user`。
+
+~~~text
+system = 共用提示 + 认知阵营指引 + 输出说明 + 公开剧本角色表 + 认知角色打法卡
+user   = self + information + actions + log + memory + strategy + persona + task + contract
+~~~
+
+本页定义消息与操作契约。[玩家状态](player-state.md) 定义三个可回写状态块及其更新规则，[策略与表达](strategy-model.md) 说明模型如何使用它们。
+
+## system
+
+模型以本席认知中的阵营为目标，用中文参与血染钟楼。白天讨论、提名、投票与处决，夜晚依能力顺序行动。说书人与引擎负责结算。醉酒、中毒或身份登记会干扰读数，正式送达的信息也要结合其他线索判断。
+
+- 阵营指引随 `self.alignment` 选善良、邪恶或未知版。善良通常在完整报告与部分透露之间权衡，也能假跳挡刀、钓话、掩护或拖延。邪恶通常用假话或只评价别人维持掩护，也能说真话争取信任。认知未知时保留不确定性，从已知线索出发。
+- 剧本角色表包含公开清单中的所有允许角色，每项提供注册 ID、名称与公开能力简介。模型看到的是可能出现的角色集合。正式操作的允许选项来自本次任务。
+- 只注入本席认知角色的一张短打法卡。卡片用白话说明局势、真话与假跳的取舍、收场和转折。认知角色未知时使用未知卡。
+
+下表展示能力简介的粒度。角色 ID 采用 `packages/characters/src/registry.ts` 注册插件使用的精确拼写。
+
+| 角色 | 注册 ID | 公开能力摘要 |
+| --- | --- | --- |
+| 洗衣妇 | `washerwoman` | 首夜收到两名玩家和一个镇民角色，得知其中一人登记为该角色。本人不选人。 |
+| 调查员 | `investigator` | 首夜收到两名玩家和一个爪牙角色，得知其中一人登记为该角色，或得知没有爪牙。 |
+| 共情者 | `empath` | 每夜得知左右最近的两名存活邻居中有几名邪恶玩家。 |
+| 占卜师 | `fortuneteller` | 每夜选择两名玩家，得知其中是否有恶魔。一名善良干扰项始终被其视为恶魔。 |
+| 士兵 | `soldier` | 免疫恶魔的杀害。 |
+| 圣徒 | `saint` | 能力有效时，死于处决会使自己的阵营落败。 |
+| 小恶魔 | `imp` | 除首夜外每夜选一名玩家杀害。用此能力自杀时，一名存活爪牙可能接任小恶魔。 |
+
+通用硬提示、阵营指引、任务说明、输出说明和格式重试文案来自 `packages/llm/content/player/`。角色策略卡、人设卡与完整知识资料由 `packages/content`（`@ticktale/content`）提供。完整资料供编写卡片、生成公开角色表及说书人和 Wiki 读取。`brief` 的资料、查询、裁剪及所有用途一并退出。本文用于设计和示例，生产提示从所属包加载。
+
+### 固定前缀与容量
+
+固定前缀按协议版本、提示摘要 `promptDigest`、共享内容摘要 `contentDigest`、公开剧本角色清单、规则资料版本、本席认知角色和认知阵营复用。任一项改变都需要新前缀。正式送达的认知角色或阵营变化使依赖旧认知的未提交请求失效，使用本局绑定的内容快照重建。任务切换和聊天增长只改变 `user`。实际缓存命中与计费以模型供应商回报为准。
+
+## user
+
+`PlayerContext` 包含以下七块。`task` 单独传给 `speak` 或 `decide`，拼装成同一份 `user` JSON。`contract` 是按任务和当前结构资格生成的输出 JSON Schema。对应任务文案放在 `task.instruction`，正式送达的任务原文放在 `task.prompt`。
+
+| 字段 | 来源与含义 |
+| --- | --- |
+| `self` | 本席的 `seat`、`name`、认知 `role`、认知 `alignment`、`alive`，以及下列当前授权桌面信息。`role` 是注册 ID 或 `null`，`alignment` 为 `good`、`evil` 或 `null`。 |
+| `information` | 正式送达的信息和当前席位凭 grant 获准看到的魔典信息，按送达顺序保留 `{ id, day, phase, text }`。 |
+| `actions` | 本席已获接受的操作及随后送达的执行状态，按各自送达顺序记为 `{ id, day, phase, text }`。待发送草稿不会进入。 |
+| `log` | 本局全部本席可见聊天、公开事件与公开死亡记录。每条带 `id`、`day`、`phase`、`kind`、`text`。`kind` 为 `chat`、`public` 或 `death`。聊天还带 `from`，私聊带 `to`，表示原发送者与收件人。坐席玩家用座位号，未坐席成员用 `{ kind: "storyteller" 或 "spectator", id, name }`。 |
+| `memory` | 模型跨轮保留的读数可信度、对席位的怀疑与身份假设，以及关系判断。 |
+| `strategy` | 模型跨轮保留的假跳、姿态、披露程度、当前关注对象与策略笔记。 |
+| `persona` | 模型跨轮保留的措辞习惯、例句与此刻情绪。 |
+
+`self` 还包含从本席授权快照读取的 `day`、`phase`、可用时的 `dayStage`，以及公开 `table` 名册，每项仅含 `{ seat, name, alive }`。有公开提名或表决时，投影 `pendingNomination?: { nominator, nominee }` 和 `voting?: { nominator, nominee, threshold?, ballots? }`。`ballots` 原样投影本席已可见的当前 `{ seat, raised, counted? }`，保留尚未结算的公开举手状态。本席自己的 `deadVoteAvailable?: boolean`、当前剩余技能次数 `remaining?: 0 | 1` 和 `butlerVote?: { master: number | null, unlocked: boolean }` 仅在授权快照提供时投影。`dayStage` 沿用正式快照值。所有字段采用明确的白名单，实际操作仍以当前任务资格为准。
+
+`phase` 为 `setup`、`night` 或 `day`。输入字段的正文原样保留。`log` 先按本席受众授权过滤，再按正式送达顺序排列。公开聊天没有 `to`，本席能看到自己发送和收到的私聊。`id` 用来指回原条目，内部排序计数不对模型暴露。模型可以自己引用、比较和解释原文。代码处理授权、标识和顺序，不依据正文归并、去重、挑选证据或校对玩家说法。历史读取在首次请求前补齐，重放以记录标识去重。
+
+房间现有聊天允许说书人和观战者参与。上述身份标识来自正式成员与消息元数据；不能因发送者没有座位而丢弃本席可见消息，也不能伪造座位号。历史中的离席成员仍保留其发送时身份。
+
+完整输入超过所选模型容量时明确报错，按本页失败规则处理。输出预算默认 4096 tokens，各任务都为 `update` 预留空间。宿主保留完整日志，容量估算无法容纳整份输入时结束该请求。
+
+## task 与 answer
+
+`task` 指明这轮唯一可答的操作或发言机会。候选、资格和期限来自宿主的正式接口或机械机会。调用的游戏、玩家、请求标识、版本和操作回执由宿主维护。授权、截止和状态版本会在提交前复核。
+
+调用选项必须带宿主专用 `requestTask` 用量类别，不进入模型消息。公聊使用 `public-chat`；私聊由真实参与者元数据区分 `human-private-chat` 和 `ai-private-chat`，不能从 `reply` 触发词推断。提名、投票分别使用 `nomination`、`vote`，其他操作使用 `ability`。provider 校验类别与正式任务匹配，不接受缺省猜测或 `storyteller` 类别。
+
+每轮模型只输出一个 JSON 对象，先写 `update` 再写 `answer`，两者都必填。`update` 是 [PlayerStatePatch](player-state.md)，没有变化时写 `{}`。`answer` 严格使用下面的任务形状，不能添加其他键。
+
+~~~ts
+type TurnOutput<A> = { update: PlayerStatePatch; answer: A };
+type SpeechAnswer = { say: string } | { silent: true };
+~~~
+
+`speak` 接收 `PlayerContext` 和 `PlayerSpeechTask`，生成 `TurnOutput<SpeechAnswer>`。`decide` 接收同一 `PlayerContext` 和 `PlayerActionTask`，生成 `TurnOutput<PlayerActionAnswer>`。二者共享同一席位状态和提交顺序。
+
+### 发言
+
+`{ kind: "speech", channel: "public", trigger: "defense" }` 是公开辩护机会。`{ kind: "speech", channel: "direct", to: 4, trigger: "reply" }` 是给 4 号的私聊回复机会。`trigger` 由开场、普通轮转、提名辩护或私聊回复等机械条件给出，取 `opening`、`proactive`、`defense` 或 `reply`。主动私聊用 `proactive`，按合法对象公平轮转。公开机会没有 `to`，每个私聊机会只有一个预先绑定的合法收件人。
+
+`answer` 二选一。`{"say":"…"}` 带一条聊天原文，`{"silent":true}` 表示沉默，允许同时回写状态。8–60 字是尽量说清楚一件事的表达目标。硬边界使用房间聊天的可见文本格式与长度约束，当前为一行、最长 300 码点。有效正文原样发送一次。`update.strategy.disclose`、假跳阶段和当下语气应由模型与发言一并考虑。
+
+私聊 `task.to` 使用与日志相同的参与者标识，支持回复仍在房间中的说书人或观战者。宿主在调用前绑定唯一收件账号并检查当前权限；模型答案不携带或改变收件人。座位认知与游戏操作的候选范围仍只使用真实座位号。
+
+下面是一轮善良调查员在公开辩护机会中的完整输出。其正式信息为“2 号和 5 号中，一人登记为投毒者”，桌上已有 4 号催报，模型将正式读数与对 4 号的看法分开表达。
+
+~~~json
+{
+  "update": {
+    "memory": {
+      "suspicion": { "4": "有些怀疑" },
+      "realRole": { "4": { "note": "追问我前还没有说明自己的读数。" } }
+    },
+    "strategy": { "stance": "defend", "disclose": "full", "push": { "target": 4 } },
+    "persona": { "mood": { "kind": "pressed", "intensity": 2 } }
+  },
+  "answer": { "say": "我是调查员，2 和 5 里有一个登记为投毒者。4 号，你自己拿到了什么？" }
+}
+~~~
+
+沉默同样返回两块，例如 `{"update":{},"answer":{"silent":true}}`。
+
+### 游戏操作
+
+下表列出每类任务的专有输入与唯一答案。`kind` 必须匹配任务，获准跳过时使用表中的独立形状。
+
+| `task.kind` | 任务给出的参数 | `answer` 与正式执行 |
+| --- | --- | --- |
+| `choosePlayers` | `candidates` 座位、`min`、`max` | `{"kind":"choosePlayers","seats":[2,5]}`。列表内座位须唯一、属于候选且数量合法。`min` 为 0 时，`seats: []` 是有效选择，实际调用 `decision.answer` 提交空数组。 |
+| `chooseRole` | `candidates` 注册 ID、`allowSkip` 可空资格 | `{"kind":"chooseRole","roleId":"empath"}`。ID 必须在候选中。仅当原能力明确允许为空且任务带 `allowSkip: true` 时，接受 `{"kind":"chooseRole","roleId":null}` 并用 `decision.answer` 提交 `null`。该资格从引擎贯穿授权 DTO。 |
+| `chooseAlignment` | `candidates` 阵营 | `{"kind":"chooseAlignment","alignment":"good"}`。从候选的 `good`、`evil` 中选择，用 `decision.answer` 提交。 |
+| `nominate` | `candidates` 座位 | `{"kind":"nominate","targetSeat":4}`，按当前窗口和资格执行 `game.command / nominate`。可用 `{"kind":"skip"}` 放弃本次机会。 |
+| `vote` | `nominator`、`nominee`、`canRaise`、`isDead`、`deadVoteAvailable` | `{"kind":"vote","raised":true,"useDeadVote":false}` 为存活且有资格的举手。执行 `vote.set`。资格限制和死亡票见下文。 |
+| `ability` | `options` 数组，每项为 `{ id, description }`，以及 `allowSkip` | `{"kind":"ability","optionId":"slayer-4"}`。只能选列出的 ID，执行 `game.command / publicClaim`。获准放弃时答 `{"kind":"skip"}`。 |
+| `confirm` | 正式向本席授权且可答的确认 | `{"kind":"confirm"}`。当前普通玩家宿主没有该任务的生产入口，保留结构契约与授权校验。说书人的确认由其本人路径处理。 |
+
+投票受时限、游标、写入暂停与当前资格限制，包括管家解锁。举手要求 `canRaise: true`。亡者举手还要求 `isDead: true`、`deadVoteAvailable: true`，并显式答 `useDeadVote: true`。存活玩家举手和任何不举手都用 `useDeadVote: false`。例如当前任务为
+
+~~~json
+{
+  "kind": "vote",
+  "nominator": 2,
+  "nominee": 4,
+  "canRaise": true,
+  "isDead": true,
+  "deadVoteAvailable": true
+}
+~~~
+
+可提交以下完整输出。
+
+~~~json
+{
+  "update": {},
+  "answer": { "kind": "vote", "raised": true, "useDeadVote": true }
+}
+~~~
+
+公开技能保留猎手射击和月之子死后公开选择的窗口、次数、目标检查与结算。发言里的宣称不会产生游戏操作。实际目标资格始终以 `task` 和引擎为准，可以包含引擎明确给出的死亡座位。除提名和允许放弃的公开技能外，选择按其正式值提交，必答任务拒绝 `skip`。
+
+魔典由宿主沿用同一 grant 的 `open → viewing → finish` 流程。它每次行使权限前复查当前授权，只把本席获准的 `viewing` 内容加入 `information`。模型没有读取全局魔典的能力，魔典也不是额外的模型任务。
+
+## 提交、取消与失败
+
+同席公聊、私聊和操作共用一条提交序列。强制选择和投票优先于可选发言，辩护优先于普通发言。阶段、事实版本、资格或期限改变时，尚未提交的草稿按生命周期取消、过期或在额度内重生成。消息收件人、优先级、间隔与冷却按事件元数据和时钟决定。
+
+- 发言以原文写入成功为提交点。已写入但事件推送失败仍视为接受。`silent` 在调度正式采纳时提交，并且不占发言冷却。
+- 操作以正式接受回执为提交点。耗时结算可以随后完成，送达的新事实进入下一轮输入。获准 `skip` 由协调器采纳后提交，空角色与空座位选择须等待引擎真正接受。
+- 模型完成时只得到草稿。取消、超时、结构失败、无效操作和明确拒绝时丢弃整份草稿。进入提交后先完成本次操作接收和状态提交，再处理下一同席回合。
+- 关联使用局、执行者、操作 ID、频道、收件人与稳定记录 ID 或序号。同一 AI 操作重试使用相同操作 ID，返回同一接受回执，回写至多一次。接受结果不明时先按操作 ID 查回执或刷新正式结构化状态，再决定是否做默认操作。
+- 网络或格式失败在期限和额度内最多按同一协议再尝试一次。可选聊天、提名和技能失败则放弃机会。投票失败保留已获接受的票，尚未投票时使用不举手、不消耗死亡票。强制选择优先正式默认值，再按当前合法候选的稳定顺序取满足最小数量的值。允许空答的选择提交对应正式空值。机械默认操作没有模型 `update`。
+
+运行时使用结构与游戏资格检查、[状态数值规则](player-state.md) 和回执处理。它将原始聊天交给模型，模型自行判断话的可信度、战术意义与连续性。

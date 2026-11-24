@@ -9,7 +9,7 @@ related_targets: []
 
 ## 依据与范围
 
-以 `docs/DemandDesign` 为功能依据，以 `07-UI设计核心规范.md` 为冲突裁决优先级。正式应用位于 `apps/web`，现有 `codex/frontend-ui-visual` 分支继续承载本次重建。
+以 `docs/design/ui/requirements` 为功能依据，以 `07-UI设计核心规范.md` 为冲突裁决优先级。正式应用位于 `apps/web`，现有 `codex/frontend-ui-visual` 分支继续承载本次重建。
 
 用户确认了墨蓝、旧金、暗红的深色钟楼主题。首页面向中文玩家和说书人；房间是需要反复操作的双面板工作台，视觉表达服务于信息权限、阶段状态与选择反馈。
 

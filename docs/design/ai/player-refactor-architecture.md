@@ -1,0 +1,414 @@
+# AI 玩家重构架构
+
+日期：2026-11-24。状态：待实施的目标架构，不表示现有代码已经完成改造。
+
+本方案说明运行时边界。[回合协议](prompt.md)、[玩家状态](player-state.md) 与 [策略与表达](strategy-model.md) 共同定义当前唯一玩家协议。[执行计划](player-refactor-plan.md) 给出实施顺序、文件清单和退出验收。
+
+## 1. 已确认的边界
+
+1. AI 玩家自己阅读原始可见记录，自己维护 memory、strategy、persona。
+2. 代码不分析聊天正文，不识别角色声明、假跳、退水、读数、引用、旁证、矛盾、附和、重复、问句或点名；不据此筛选上下文、修改状态、过滤发言、触发复投或选择说话者。
+3. 保留现有操作能力和房间/引擎接口：选玩家、角色、阵营，提名，投票与死亡票，公开能力，公私聊，授权魔典查看。
+4. 保留机械调度：机会排队、优先级、冷却、输入暂停、截止、取消、并发额度、权限和执行回执。
+5. 游戏规则的合法性仍由引擎裁决。玩家记忆里的怀疑与假设，不是引擎事实。
+6. 只有一套玩家协议、一条生产调用链、一份座位状态。删除旧实现、旧字段、旧配置和旧入口，不设 feature flag、双读双写、旧字段转换、旧提示回退或旧模型结果解析器。
+7. 此次重构 AI 玩家，并迁移共享资料包及说书人/Wiki 的资料读取，以完整退出 brief。说书人其他裁决逻辑、游戏引擎规则、账户模型配置和百科页面的独立能力保留。
+
+代码可以用消息 ID、序号、发件人、收件人、频道、日期、阶段、操作 ID 和回执做机械处理。不能把正文转换成“他已经退水”“这是新证据”等派生判断。正文原样进入模型和消息存储。
+
+## 2. 目标调用链
+
+~~~mermaid
+flowchart TD
+  A[本席授权快照与已送达事件] --> B[原始事实投影]
+  B --> C[本席任务协调器]
+  D[机械机会队列] --> C
+  E[本席 memory / strategy / persona] --> C
+  C --> F[固定 system + 动态 user]
+  F --> G[一次模型调用]
+  G --> H[结构解析与操作资格检查]
+  H --> I[结果草稿 update + answer]
+  I --> J[有效沉默或跳过]
+  I --> K[现有聊天或游戏操作接口]
+  K --> L[操作接受回执]
+  J --> M[提交本席状态一次]
+  L --> M
+  K --> A
+  M --> E
+~~~
+
+“先生成 update，再生成 answer”是模型输出协议；“何时保存 update”是运行时事务边界。代码不检查两者语义是否一致。模型可以撒谎、改变策略、说错话；只要输出结构与操作资格合法，就不会因聊天内容被程序否决。
+
+## 3. 数据所有权
+
+| 数据 | 唯一来源 | 代码职责 |
+| --- | --- | --- |
+| self | 本席授权快照里的认知身份、阵营、生死、当前桌面与本席可见资源 | 白名单投影当前日期、阶段、公开名册和提名、投票摘要，以及本席死亡票和剩余技能次数 |
+| information | 正式送达本席的信息及合法魔典授权快照 | 按收件范围接收，原文保留 |
+| actions | 该席已获接受的操作及执行状态 | 根据回执记账；草稿不进入 |
+| log | 全部本席可见聊天、公开事件、公开死亡 | 保留正文、ID、时序和受众 |
+| memory | 模型 update.memory | 结构检查、数值规范化、局部合并 |
+| strategy | 模型 update.strategy | 局部合并；不推断、强制或校验打法 |
+| persona | 人设文案提供 habit/example，运行时初始化 mood，之后由模型 update.persona 更新 | 局部合并；不按压力规则计算情绪 |
+| task | 当前授权操作或机械发言机会 | 给出频道、对象、候选、数量、资格和期限 |
+| revision / requestId / receipt | 宿主 | 取消、串行化、幂等；不成为认知事实 |
+
+认知可以继续包含死者。memory.realRole、suspicion、links 和 strategy.push 只检查座位存在，不统一禁止死亡座位。实际操作能否选死者，完全服从该次 task 的候选范围。
+
+公开角色表来自剧本允许角色清单，不来自实际分配的隐藏身份。禁止用真实阵营、醉毒状态、隐藏恶魔位置或主持权限筛选模型材料、假跳候选和发言机会。
+
+## 4. 唯一输入与输出协议
+
+每次发言或操作请求都只有两条消息：
+
+~~~text
+system = 共用提示 + 认知阵营指引 + 输出说明 + 公开剧本角色表 + 认知角色打法卡
+user   = self + information + actions + log
+       + memory + strategy + persona + task + contract
+~~~
+
+log 提供本席可见历史，task 提供当前操作资格和候选，contract 提供该任务的输出 JSON Schema。
+
+模型唯一输出：
+
+~~~ts
+interface TurnOutput<A> {
+  update: PlayerStatePatch; // 必填；没有变化时 {}
+  answer: A;               // 必填；由 task 决定结构
+}
+~~~
+
+宿主在模型输出之外携带 gameId、playerId、requestId、事实版本与状态版本。调用选项还必须提供 requestTask 用量类别；私聊的人类或 AI 类别依据正式参与者元数据确定，不能用 reply 触发词代替。provider 校验类别与任务匹配，模型不能修改这些标识或用量类别。移除旧 intent/memo 外壳、平铺输出、followUps、披露标签以及多套答案解析。
+
+### 4.1 发言
+
+~~~json
+{
+  "task": {
+    "kind": "speech",
+    "channel": "direct",
+    "to": 4,
+    "trigger": "reply"
+  }
+}
+~~~
+
+答案只能为 {"say":"原文"} 或 {"silent":true}，互斥。公开机会不带 to，私聊机会在模型调用前已经绑定唯一合法收件人。新生产接口不再接受旧 direct.peerIds 多目标机会；需要联系不同座位时，宿主分别形成明确对象的机会，模型可以沉默。
+
+聊天参与者可以是坐席玩家，也可以是房间内的说书人或观战者。日志 from/to 与私聊 task.to 统一使用座位号或 `{kind: "storyteller" | "spectator", id, name}`；身份来自发送时成员元数据。完整保留获准看到的非坐席聊天及其私聊回复，不伪造座位、不让模型更改绑定收件人。
+
+每次只发送一条消息。8–60 字作为提示中的表达目标；硬长度与文本格式服从现有聊天传输约束，代码不截字、不润色、不分句、不补尾句、不替换重复话。移除“多气泡组”及其追问识别。
+
+### 4.2 游戏操作
+
+| task.kind | answer | 现有执行接口 |
+| --- | --- | --- |
+| choosePlayers | { kind, seats } | decision.answer；重复、数量与候选违反资格时拒绝 |
+| chooseRole | { kind, roleId } | decision.answer；仅获准时 roleId 可以是 null |
+| chooseAlignment | { kind, alignment } | decision.answer |
+| nominate | { kind, targetSeat } 或 { kind: "skip" } | game.command / nominate；skip 不提交提名 |
+| vote | { kind, raised, useDeadVote } | vote.set |
+| ability | { kind, optionId } 或获准的 skip | game.command / publicClaim；保留猎手和月之子完整执行路径 |
+| confirm | { kind: "confirm" } | 仅在正式送达该玩家、且可答的确认请求存在时执行 |
+
+confirm 目前在 LLM 类型中存在，但普通玩家宿主没有生产该任务的调用链。它不等于说书人确认框；不得借用主持权限自动确认。保留该结构契约与拒绝越权测试，不凭空新增玩家能力。
+
+选人允许零目标时，提交 seats: []，不能只在本地标成完成。角色选择若原始能力允许不选，应把可空资格传到 task 并提交 null；必须同时贯通授权 DTO、解析与 decision.answer，不能靠未定义的 skip 适配。不允许跳过的任务不得接受 skip。
+
+魔典沿用 grant 授权的 open → viewing → finish 宿主流程。获准内容进入 information；不开放读取全局魔典的模型工具。
+
+LlmPlayer 的 speak / decide 两个职责入口可以保留，二者使用同一输入事实、状态和 TurnOutput。这是新协议的两个任务入口，不是旧接口适配器。所有调用者在同次改造中迁移，不提供旧签名重载。
+
+## 5. 状态及局部更新
+
+### 5.1 唯一状态
+
+memory 使用 ownInfoTrust、suspicion、realRole、links；strategy 使用 bluff、stance、disclose、push、note；persona 使用 habit、example、mood。删除 trustClaim、considerRoleId、reconsiderOn、preferences、disclosedToAudience、marks、viewpoint、position、heat、iClaimed、iSharedInfo 等旧字段。
+
+运行时状态按本席授权的其他座位初始化。ownInfoTrust 为 0.5，其他座位 suspicion 为中立、realRole 的候选与笔记为空，links 为空，bluff/push 为 null，stance 为 watch，disclose 为 others-only，note 为空。persona.habit/example 从人设文案卡读取，persona.mood 由 state.ts 的状态初始化函数设为 calm/1，随后由模型更新。人设卡只含 id、name、habit、example。
+
+### 5.2 合并规则
+
+- update、answer 必须存在。省略某一状态块或字段表示保留；{} 是合法空更新。
+- suspicion、realRole 按座位键合并，不覆盖未提及的座位。
+- 某个 realRole[seat] 的 candidates 数组整体替换，note 省略则保留。
+- links 数组整体替换；[] 清空。未知对象键拒绝，不接受任意 JSON 深合并。
+- strategy.push 和 bluff 可显式设 null 清空；其他字段不以 null 表示省略。
+- 同一 roleId 下的 bluff 可局部更新；roleId 改变时必须提交完整新 bluff，不能继承旧 reading、exit、claimedAt。
+- persona 各字段可更新；habit 稳定是模型提示，不是程序依据情绪限制它的条件规则。
+- 不自动生成 note、sinceDay、退水理由或情绪。sinceDay 从本版状态协议移除。
+
+### 5.3 允许的数值处理
+
+ownInfoTrust、links.strength 与候选 sure 使用 [玩家状态](player-state.md) 定义的有限数值与 0–1 范围。候选权重之和不超过 1，相邻回合单个候选 sure 变化不超过 0.15。suspicion 在输入、回写和存储中统一使用高度怀疑、有些怀疑、中立、比较信任、高度信任标签。
+
+为避免“归一后再次突破变化上限”，对候选同时处理两个约束：前值为 p、请求值为 r，先令 L=max(0,p−0.15)、U=min(1,p+0.15)、x=clamp(r,L,U)。若 sum(x)>1，令
+
+~~~text
+y[i] = L[i] + (x[i] - L[i]) * (1 - sum(L)) / sum(x - L)
+~~~
+
+否则 y=x。最后移除零权重候选、按权重降序稳定排列。候选集合为新旧并集，新增候选前值为 0，遗漏旧候选请求值为 0，因此删除较高权重假设也会逐轮衰减。这些处理必须有边界测试。
+
+bluff.stage 的推进、换身份次数、disclose 与发言一致性都只写入模型提示，代码只检查字段类型和枚举。同轮被顶并退水可直接输出最终 dropped。claimedAt 可省略，模型可以在下一轮从原始 log 补充当时尚未送达的消息 ID。
+
+## 6. 发言调度与同席协调
+
+### 6.1 保留与退出
+
+| 保留的机械行为 | 退出的正文驱动行为 |
+| --- | --- |
+| 开场、按时间产生的普通机会、席位公平轮转 | 识别问句、关键词点名、附和并决定谁说 |
+| 根据提名状态给予辩护优先级 | 根据“退水/旁证/矛盾”触发复投 |
+| 私聊按明确收件人产生回复机会 | 从 AI 发言中抽取问题并安排下一位回答 |
+| 公聊间隔、同席冷却、私聊冷却、输入暂停 | 相同文本/归一化文本去重与复述过滤 |
+| 阶段/资格/期限变化取消，操作 ID 去重 | 按聊天内容分配 style、假跳角色或资料 |
+| 预算、并发限制、强制行动预留 | 根据正文长短延长阅读等待 |
+
+公聊新消息可触发普通席位轮转，但正文内容不改变候选、优先级或额度。现有协议没有结构化 @ 元数据时，不保留正文点名的抢答效果，也不在本次额外开发 @ 功能。
+
+AI 主动私聊保留当前额度限制，但不保留替模型选择战术的 tacticalWhisper。在获准私聊窗口内按固定公平轮转选定合法对象，模型通过 say/silent 决定是否开展交流。避免把“可以发私聊”变成宿主替玩家制定战术。
+
+### 6.2 每席只有一个可写回合
+
+引入按 gameId + playerId 管理的任务协调器。同一席位的公聊、私聊和操作共用状态版本；不同席位可并行。强制选择和投票优先于可选聊天，辩护优先于普通发言。强制任务可以取消正在生成或等待发送的可选草稿。
+
+一个回合依次经历 queued → generating → ready → committing → committed；还可以结束为 cancelled、expired、failed。进入 committing 后，先完成该次操作接受与本地状态提交，再处理后续同席任务。不能在外部操作已接受后因状态版本变化丢掉对应 update。
+
+机械默认操作和获准魔典 open/finish 使用同一协调器的宿主执行入口，沿用优先级、合法性复核、回执和独占提交规则。该入口不调用模型、不伪造 update，也不递增模型状态版本；不能在结果未知的原操作之外抢先写入默认值。
+
+事实版本来自已授权事件序号、快照版本和本席状态版本，不对正文做哈希或语义比较。聊天替换正文而保持事件元数据时，调度轨迹必须一致。同一席的新可见事实在提交前使草稿过期；重生成只在剩余期限和固定调用额度内进行。
+
+可选操作的未写入草稿因宿主取消而失效时，同一机会最多允许一次新生成：必须有新的授权事实版本或合法阶段，沿用该机会首次捕获的截止时间，并使用新请求 ID。有效 skip、真实模型/契约失败以及结果未知的外部写入不走这条重生成路径。
+
+发言队列必须保存完整 TurnOutput，不能像现有队列只保留 intent。有效 silent 也返回明确完成事件，从而提交其 update；沉默不占发言冷却。被取消或超时的草稿整份丢弃。
+
+## 7. 提交、回执与失败
+
+发言原文写入成功后提交对应 update；有效 silent 在调度正式采纳时提交。操作以引擎“已接受”为提交点，不等待长时间的技能结算；结算后产生的新信息由后续事件进入 information/log。获准 skip 作为无外部操作的完成回合提交。
+
+取消、解析失败、无效操作和明确拒绝不提交 update。模型调用完成不是提交点。此规则完全依据任务生命周期，不读取 answer.say 的含义。
+
+当前 chatSend 写入后只推事件，重复 operationId 不重发事件。实施时为内部调用补充稳定接受回执，重复同一 operationId 返回原回执。关联只用 game、actor、operationId、channel、recipient、entryId/seq；删除正文等值匹配及“没有 operationId 就比正文”的分支。AI 投递必须提供 operationId。真人现有聊天入口仍可按自己的身份和请求机制发送，不是旧 AI 协议通道。
+
+同一回执最多合并一次状态。回执可早于 Promise 完成到达；推送失败但存储已写入仍算接受。不要在“已接受/结果未收到”时直接换一条默认行动。先按操作标识查回执或重取当前结构化决策状态。
+
+失败策略只有新协议：
+
+- 可选发言、主动提名、可选技能失败：放弃本机会，不造一句默认台词，不提交模型状态。
+- 投票请求失败：已有接受票保持；尚未投票则采用不举手、不消耗死亡票的机械默认值。
+- 强制选择失败：优先使用正式接口提供的默认值；没有默认值时，从当前合法候选按稳定顺序取满足最小数量的值。不得根据角色、聊天、怀疑度或生死偏好排序。
+- 可选选择按正式接口的空答案提交；不能只清本地队列而使引擎永远等待。
+- 网络/格式失败允许在期限内最多再尝试一次同一新协议。保留共享客户端既有传输能力，不回退旧提示、旧答案格式或旧认知模型；默认操作不伪装成模型 update。
+
+## 8. 资料、缓存和全量日志
+
+固定提示由显式版本的基础协议、公开角色简介和短打法卡组成。通用硬提示、阵营协议、任务指引与格式重试文案统一放 packages/llm/content/player/。角色策略卡、人设卡和完整知识资料统一归新包 packages/content（@ticktale/content）。不再设仓库根内容目录，也不在服务端保存策略文案副本。
+
+打法卡依据完整公开资料编写；不根据模型说了什么临时补卡，不执行旧 brief 的 play/bluff 查询，不因资料不足改写发言。brief 整体退出，包括其 rules 用途；说书人先迁到完整资料读取，不能保留 brief 的共享例外。
+
+### 8.1 两类内容的目录
+
+以下是本次重构的目标目录，尚未创建生产内容文件：
+
+~~~text
+packages/
+├─ llm/
+│  ├─ content/player/
+│  │  ├─ README.md
+│  │  ├─ manifest.json            # 提示文案清单、协议与文案版本
+│  │  ├─ common.md                # 共用硬提示
+│  │  ├─ output.md                # update/answer 与状态字段说明
+│  │  ├─ repair.md                # 仅格式错误重试
+│  │  ├─ alignments/
+│  │  │  ├─ good.md
+│  │  │  ├─ evil.md
+│  │  │  └─ unknown.md
+│  │  └─ tasks/
+│  │     ├─ speech.md
+│  │     ├─ choose-players.md
+│  │     ├─ choose-role.md
+│  │     ├─ choose-alignment.md
+│  │     ├─ nominate.md
+│  │     ├─ vote.md
+│  │     ├─ ability.md
+│  │     └─ confirm.md
+│  └─ src/player/
+│     ├─ content.ts               # 本包提示文案加载与校验
+│     └─ prompts.ts               # 纯拼装，不内嵌提示文案
+├─ content/                      # 新工作区包 @ticktale/content
+│  ├─ package.json
+│  ├─ README.md
+│  ├─ manifest.json              # 卡片清单与内容版本
+│  ├─ role-strategies/
+│  │  ├─ washerwoman.md
+│  │  ├─ empath.md
+│  │  ├─ soldier.md
+│  │  ├─ imp.md
+│  │  └─ unknown.md
+│  ├─ personas/
+│  │  ├─ plain-spoken.json        # habit、example；不含 mood
+│  │  ├─ check-wording.json
+│  │  └─ neutral.json
+│  ├─ knowledge/
+│  │  ├─ full/                   # 从 characters 迁入，保留原文和来源
+│  │  │  ├─ roles/
+│  │  │  └─ articles/
+│  │  ├─ manifest.json
+│  │  └─ provenance.json
+│  ├─ src/
+│  │  ├─ role-strategies.ts
+│  │  ├─ personas.ts
+│  │  ├─ role-catalogue.ts        # 共享公开角色名称、能力描述
+│  │  ├─ wiki-reference.ts
+│  │  └─ knowledge/
+│  │     ├─ full.ts              # 完整资料读取与浏览器安全导出
+│  │     ├─ loaders.ts           # 各角色静态 import 路径，支持懒加载
+│  │     └─ types.ts
+│  ├─ scripts/                   # 资料导入、校验与本机快照工具
+│  └─ test/
+└─ characters/                   # 角色能力实现、注册和规则执行
+   └─ src/                       # 不再保留 knowledge/full 或 brief 副本
+~~~
+
+role-strategies 必须覆盖实际支持的角色集合；目录树只列示例。unknown 卡只处理真实存在的“认知未知”输入，不充当其他角色文件缺失时的兜底。brief/、brief.ts 和 selectBrief 不迁入新包。
+
+人设卡示例：
+
+~~~json
+{
+  "id": "plain-spoken",
+  "name": "直白简短",
+  "habit": "句子短，先表态再说理由。",
+  "example": "先说你昨晚拿到了什么。"
+}
+~~~
+
+id/name 是内容管理元数据，只有 habit/example 文案用于初始化本席 persona。mood.kind/intensity 等运行时参数不放在人设卡里，由状态初始化与模型回写维护。模型之后改变 persona，不写回内容文件，也不影响其他席或下一局的人设文案。
+
+### 8.2 内容、代码和规则的边界
+
+| 放置位置 | 内容 |
+| --- | --- |
+| packages/llm/content/player/ | 共用硬提示、阵营协议、输出说明、任务指引、格式重试文案 |
+| packages/content/role-strategies/、personas/ | 角色打法卡和人设文案 |
+| packages/content/knowledge/full/ | 迁入的完整公开知识资料，供 Wiki、玩家与说书人读取 |
+| packages/llm/src/player/content.ts | 提示文案加载、结构检查与摘要；通过独立 Node 子路径导出 |
+| packages/content/src/ | 卡片与完整资料的正式读取接口；浏览器读取与 Node 文件加载分开 |
+| apps/server/src/application/ai-player/config/timing.json | 间隔、冷却、期限和额度等机械参数 |
+| packages/llm/src/player/ | TypeScript 契约、结构解析、纯拼装、模型传输；不内嵌自然语言提示兜底 |
+| packages/characters/ | 角色能力实现与注册；公开资料从新包读取，游戏规则仍由引擎执行 |
+| docs/design/ai/ | 设计与示例说明；不作为生产提示加载目录 |
+
+公开能力描述不是另一份自由调参文案。现有 public-role-descriptions 与 full 所需的 Wiki 链接元数据同步迁到新包，full 不反向依赖 characters 的运行代码。characters 的实际信息渲染可依赖 @ticktale/content/roles，但新包不依赖 characters 或 llm，避免循环；旧模块只为转发而存在的导出删除，消费者直接改用新包。
+
+manifest 引用新包完整资料和公开角色表的版本，加载后生成剧本角色表，不另外复制 ability.md。打法卡写处境和打法，不能成为引擎裁决规则。原始聊天、系统正式投递和动作结果仍来自对局，不存入内容包。
+
+content/player/tasks 中的文字放入动态 user.task.instruction。正式任务原有 prompt 原样保留。这样同席切换发言、投票或选人时复用固定 system 前缀。输出 JSON Schema、枚举、候选和实际参数由代码按类型生成，解释文案集中在 output.md 和任务文件。
+
+common、阵营片段、output、公开角色表和本角色打法卡按固定顺序拼接。内容文件是纯文本/数据，不执行模板脚本，不允许它们定义工具路由、调用代码、放宽操作权限或加入条件式策略规则。
+
+### 8.3 加载、校验、预览和生效
+
+- 每个包通过自己的模块 URL 定位资产，不依赖 cwd 或跨包 ../../ 路径。@ticktale/llm/player-content 负责提示文案；@ticktale/content/role-strategies、/personas、/knowledge/full 分别提供共享资料。@ticktale/llm/player 聚合当前状态、契约和纯提示拼装接口，接收已加载快照，不引入 provider 或 Node 文件读取。卡片快照携带同次读取校验的 rulesSource，组合根核对卡片摘要及规则来源一致后冻结。
+- llm 提示清单与共享内容清单各自声明所属文件和版本；组合根检查二者与唯一协议的适配。只接受当前清单结构，验证路径属于各包根、必需文件非空、ID 唯一、角色覆盖、人设字段结构与版本一致。
+- 内容文件的检查不等于聊天语义校验。检查器不判断玩家说得是否正确；不把卡片内容编译为聊天过滤规则。
+- 缺文件、未知角色卡、版本错误或格式错误直接阻止该内容包启用，报告具体路径；不尝试旧 presets、代码内默认提示、旧文档或通用角色兜底。
+- promptDigest 覆盖 llm 提示清单与文案；contentDigest 覆盖共享包清单、卡片与知识摘要。均按固定路径顺序和 LF 换行计算，README 不参与运行时摘要；只改版本字符串不能代替内容摘要。
+- 增加 content:check 和 content:preview 命令。preview 使用合成席位/任务，输出实际两条消息和摘要，不发模型请求，不使用真实私聊或密钥。结构化输出契约也一并展示。
+- 初版不做文件热监听。启动时加载一个不可变内容快照，每局绑定其摘要；编辑文案后经校验、预览和正常发布/服务重新加载生效，不在进行中的局里换文本。
+- 通用提示调优修改 packages/llm/content/player，卡片调优修改 packages/content/role-strategies 或 personas；修改字段、操作能力或合并规则才修改 TypeScript 和协议文档。prompt.md 负责定义协议，生产文案以相应包内资产为唯一来源；不能靠旧路径副本、re-export 或源码默认值维持兼容。
+
+### 8.4 full 迁移与 brief 退出
+
+full 迁移同时包含 catalog/类型/静态懒加载表、manifest、provenance、来源引用、导入和核验工具，以及对应测试。网页 Wiki、独立 Wiki 预览、本机快照 Vite 插件、发布 hash 与验证脚本全部改用 @ticktale/content/knowledge/full 或新包的显式资产入口；不能只改 React 组件导入。
+
+说书人改为按任务里的 roleId 与 registrationQuery.abilityRole 确定性读取完整 ability、rules，以及存在时的运作方式章节；不扫描聊天选资料，不生成另一套精简包。某角色的 rules 节可能只写角色互动，不能单独把它当完整能力依据。使用圣徒、调查员、主谋和较长规则章节覆盖这一点。
+
+完整资料为异步读取。说书人 provider 的 context 接口改为可等待，并保持固定答案先行、同一问题快照固定、取消与期限生效；同一问题并发请求共享 Promise，失败后移除失败 Promise，以允许基于首次固定快照重试，不重新抓取现场事实。删除原 600 字 brief 裁剪规则，按完整章节和实际模型上下文预算处理；容量不足明确报错，不截断规则、回退 brief 或丢掉关键条件。
+
+所有消费者切换后删除 characters 的 knowledge 旧目录、./knowledge/full 和 ./knowledge/brief 导出、selectBrief、BriefSelection、AssertionPacket/ReviewedPacket 等仅 brief 使用的类型、简卡数据/审核哈希/生成分支与旧测试。新包不提供同名 brief 入口，也不从旧路径 re-export。完整知识正文与授权溯源材料保留。
+
+### 8.5 缓存与全量日志
+
+缓存键包含协议版本、promptDigest、contentDigest、剧本角色清单与规则资料版本、本席认知角色和认知阵营。只有这组输入不变时复用。角色/阵营被正式通知改变时使旧请求失效并重建 system，仍使用本局绑定的内容快照；不能承诺“整局永远不变”。prefix 复用不等于已经获得供应商缓存命中，计费按实际回报。
+
+log 不再按关键词选证据，不提炼 position，不做来源归并，不截成最近若干条。现有 chat seq 是频道内序号，publicJournalHead 只能定位公开日志前缀，无法确定同一公开前缀下跨公私聊的精确顺序。因此在 game-session 正式发布聊天或日志时分配局内单调 publishOrder，并把它作为内部元数据保留到历史读取。它表示“正式送达顺序”，不取隐藏引擎事件的执行顺序。
+
+本席历史读取先按受众过滤，再按 publishOrder 排序；模型只得到稳定记录 ID、日期、阶段和原文，不得到全局计数，避免从序号缺口推断别席私聊。该内部排序字段不加入面向用户的公共聊天 DTO；为服务端授权事实读取提供同一正式内部视图。information/actions 可继续独立分区，保留各自的真实送达顺序。
+
+启动时补全已有的本席可见历史后再启动模型，订阅与历史读取用游标去重。不能只收启动后的聊天，也不能依据正文、跨频道 seq 或客户端时间猜顺序。新局一开始就采用新发布位置；不为旧局提供旧日志推序兼容路径。
+
+删除旧 16K 字符上下文裁剪及按任务 96/256/640 的小输出上限。新默认输出预算为 4096 tokens，所有任务都预留 update 空间；预算可配置但不会改变协议。完整输入超出所选模型容量时显式报告容量错误并走上述失败策略，不静默裁日志或退回旧摘要。长局容量是发布验收项，不假定日志永远只有 2500 字。
+
+## 9. 代码组织
+
+### LLM 包
+
+| 文件 | 处理 |
+| --- | --- |
+| player/types.ts | 重写：唯一任务、状态、patch、输出类型 |
+| player/prompts.ts | 重写：接收 PlayerContent，纯两消息拼装与 task 契约；无内嵌自然语言提示 |
+| player/content.ts、content/player/ | 新增：本包提示文案、独立 Node 加载入口和摘要 |
+| player/context.ts | 重写：新字段白名单和不可变快照，不做证据选择 |
+| player/chat.ts | 重写：say/silent 结构与传输格式，不解析角色和内容 |
+| player/decision.ts | 重写：保留操作候选/数量/资格解析，去 focusEvidenceIds |
+| player/provider.ts | 重写：统一 TurnOutput，保留鉴权、请求、取消、用量外壳 |
+| player/state.ts、player/contract.ts | 新增：状态合并/数值约束、统一输出解析 |
+| player/validation.ts | 保留纯结构工具；删除不再使用的导出 |
+| evidence.ts、disclosure.ts、speech-text.ts、role-mechanics.ts | 删除 |
+| task-context.ts、role-selection.ts、role-advice.ts | 删除 |
+| speech-scheduler-types.ts、speech-timing.ts | 机械实现迁到服务端后删除原文件和包出口 |
+| src/index.ts | 清除旧玩家类型与辅助函数出口；共享 client/storyteller 出口保留 |
+
+### 服务端
+
+| 文件/目录 | 处理 |
+| --- | --- |
+| room-ai-runtime.ts | 保留按局生命周期、账号/模型绑定、用量；换唯一 store |
+| room-ai-players.ts | 收缩为装配和 tick 协调，不再兼任证据推断与所有行动实现 |
+| room-ai-context.ts | 新增：本席原始事实、历史恢复、ID 与顺序投影 |
+| room-ai-state.ts | 新增：局/席状态、版本、提交记录和 dispose |
+| room-ai-turns.ts | 新增：同席串行、优先级抢占、完整草稿及提交状态机 |
+| room-ai-actions.ts | 新增：任务资格、正式操作执行、机械失败默认值 |
+| room-ai-speech-queue.ts | 重写：纯排队、时序和完整结果，不直接写认知 |
+| room-ai-delivery.ts | 收缩：单条投递、稳定回执、输入通知 |
+| room-ai-budget.ts | 从旧 delivery 抽取额度与强制请求预留 |
+| speech-types.ts、speech-timing.ts | 接收服务端自有调度类型与时序配置 |
+| room-ai-player-reference.ts | 仅留公开角色/正式事件的确定性映射 |
+| room-player-model.ts | 唯一新 provider 装配；无旧 Wiki 适配 |
+| 内容装配 | room-player-model.ts 组合 llm 文案与 @ticktale/content 的资料快照，不再新增服务端文件加载器 |
+| room-ai-memory.ts、room-ai-vote-evidence.ts | 删除 |
+| player-presets.ts、旧 presets/ | 删除；提示文案归 llm，卡片与 full 归新 content 包，机械参数仅留 config/timing.json |
+| player-wiki-knowledge.ts | 删除玩家动态检索桥及初始化/dispose 接线 |
+
+config 只有机械时序和额度；硬提示在 llm/content/player，人设文案与打法卡在新 content 包。mood 等席位状态参数由 state.ts 初始化并由模型维护，不混入文案卡。禁止把旧 shareEarly/verifyFirst、条件 style 或聊天规则换个名字搬进去。
+
+## 10. 旧代码退出与发布
+
+一次完整切换包含 provider、调用者、类型出口、fixture、评测工具、配置加载器、发布清单和活动文档。开发分支可以分任务提交，但中间版本不部署；最终生产只装配新路径。
+
+发布清单用新的 playerBundleSha256 覆盖 promptDigest、contentDigest、所引用规则资料摘要和时间配置；knowledgeSha256 改取新包的知识清单。同步改 release-gate、ai-release.mjs、远端脚本 fixture 与测试，移除 presetsSha256 和迁移前目录 fallback。显式将 llm/content/player 与新共享包资产纳入服务器、房间实验室、网页和回放所需产物；使用产物目录运行内容检查，防止本地可用而上线缺 Markdown/JSON 文件。模型账户里的 ai-presets 是地址/模型/凭据配置，不属于旧玩家策略配置，保留。
+
+新运行时不读取旧 memory，不迁移旧 memo，不支持旧 promptVersion。发布前停止新 AI 局进入旧进程、等待既有局结束并排空请求，再部署新版本。新局从新状态初始化；不把进行中的内存局切换为新状态机。失败回退只能整版本回退并遵循同样的排空规则，不能在新进程里切回旧代码。
+
+历史开发记录和冻结评测结果可以保留在 records，标明历史用途。活动设计文档保留 [回合协议](prompt.md)、[玩家状态](player-state.md) 与 [策略与表达](strategy-model.md) 三个入口，分别说明消息与操作契约、状态与更新规则、模型打法指引。
+
+## 11. 协议实施检查
+
+- 统一 update 必填、局部更新深度、null/数组语义和同轮退水最终状态。
+- roleId 使用仓库注册表的唯一 ID，不并存 PascalCase/小写别名适配。
+- 洗衣妇读具体镇民，调查员读具体爪牙。共情者 empath 读存活邻居中的邪恶人数，占卜师 fortuneteller 读所选两人中是否有恶魔。
+- realRole 的不同候选作为互斥假设，可以跨阵营，也可以包括不同恶魔角色。
+- memory 不禁止死者；操作候选由 task 定义。
+- 删除代码从聊天计算 mood/heat/声明/压力的叙述和旧平铺输出。
+- 删除固定日志长度和整局 system 永不改变的绝对承诺。
+- 补齐操作契约、可选操作空答案、魔典授权流程、失败/取消/提交时机和发布退出规则。
+
+## 12. 验收边界
+
+确定性测试验证数据隔离、结构约束、操作能力、生命周期、日志原文和机械调度。使用相同元数据、不同正文的对照测试证明宿主不解读聊天；使用内容错误、重复、自相矛盾但结构合法的答案证明不会被语义过滤。
+
+真实模型评测只观察读日志能力、跨轮策略连续、角色表现和成本，不在生产增加语义判分器。旧证词归并/角色读数拦截测试删除；隐私、死亡票、暂停恢复、选择范围、技能和魔典路径测试迁移。
+
+最终退出条件：当前构建及其依赖中没有旧玩家入口、旧字段读取、旧配置路径、正文判定模块或旧协议回退；所有真实操作路径仍有集成测试。完整检查命令和逐任务交付见执行计划。

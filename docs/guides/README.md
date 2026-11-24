@@ -1,0 +1,9 @@
+# 操作指南
+
+| 要完成的操作 | 步骤 |
+| --- | --- |
+| 启动服务、管理账号、配置模型或部署 | [运行指南](operations/Runtime.md) |
+| 创建或加入房间，变更说书人 | [大厅与房间入口](gameplay/room-entry.md) |
+| 一个人游玩，由 AI 操控其他玩家席 | [普通房间的 AI 席位](gameplay/ai-seats.md) |
+| 在一台设备上切换身份、手动演练 | [拟想对决](gameplay/simulator.md) |
+| 修改页面上的固定文案 | [前端文案修改步骤](development/frontend-copy.md) |

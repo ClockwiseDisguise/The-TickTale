@@ -72,7 +72,7 @@
 
 Saint/Mayor条件预览只下发给说书人；executedToday不同于完成白天的executionResolved。本人猎手/贞洁者剩余次数表示已知公开事件，不读真实隐藏技能状态。平票、无效票、猎手结果与终局原因按服务端结果展示，客户端不推算实际死亡或胜负。
 
-行为证据：day-declarations-ui、remote-adapter、typed-decision-ui及room/day-role-effects、day-acceptance、day-declarations、session-runtime、butler-voting。二十三角色矩阵见 docs/ui/implemented-role-interactions.md 第9节。全量测试/类型/构建结果记录在本任务报告；真实浏览器视觉验收由控制线程统一完成。
+行为证据：day-declarations-ui、remote-adapter、typed-decision-ui及room/day-role-effects、day-acceptance、day-declarations、session-runtime、butler-voting。二十三角色矩阵见 docs/design/ui/implemented-role-interactions.md 第9节。全量测试/类型/构建结果记录在本任务报告；真实浏览器视觉验收由控制线程统一完成。
 
 
 2026-11-13 最终联动修正：投票快照仅向本人携带服务器保存的死亡票同意，不从死亡与举手状态推断；猎手击杀未定票玩家后须明确同意才可计入死亡票。已定生者票、管家历史解锁与开票门槛保持原规则。间谍展示结束保留仅本人可见的本夜完成标记（不含魔典内容、答案或授权令牌），按局、夜晚、角色实例及账号座位生命周期清除；技能区显示等待黎明，既有私密展示事件使用可读文案。所有时钟区分联机声明暂停和断线等待同步。
