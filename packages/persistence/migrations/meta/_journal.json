@@ -148,6 +148,13 @@
       "when": 1795539707698,
       "tag": "0020_game_archive_ai_debug",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795540515980,
+      "tag": "0021_game_archive_event_views",
+      "breakpoints": true
     }
   ]
 }

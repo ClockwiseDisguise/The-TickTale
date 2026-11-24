@@ -1,7 +1,7 @@
 import type { GameArchiveEventPayload, GameArchiveRoster, GameArchiveSource, GameArchiveStatus, GameArchiveStoryteller } from '@ticktale/accounts';
 import type { AccountId, Alignment, GameId, JournalEntry, RoleId, RoomId } from '@ticktale/core';
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, unique } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, unique } from 'drizzle-orm/pg-core';
 
 /** 正式开始的独立档案，账号窗口和收藏引用不决定其保留。 */
 export const gameRecords = pgTable('game_records', {
@@ -68,6 +68,24 @@ export const gameArchiveEvents = pgTable('game_archive_events', {
   check('game_archive_events_order_safe', sql`${table.order} between 1 and 9007199254740991`),
   check('game_archive_events_payload_object', sql`jsonb_typeof(${table.payload}) = 'object'`),
   check('game_archive_events_deliveries_object', sql`jsonb_typeof(${table.deliveries}) = 'object'`),
+]);
+
+/** 每个参与账号只为首次看到的事件分配连续位置。投影正文仍由事件表共享。 */
+export const gameArchiveEventViews = pgTable('game_archive_event_views', {
+  gameId: text('game_id').$type<GameId>().notNull(),
+  accountId: text('account_id').$type<AccountId>().notNull(),
+  order: bigint('view_order', { mode: 'number' }).notNull(),
+  eventId: text('event_id').notNull(),
+  isPublic: boolean('is_public').notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.gameId, table.accountId, table.order] }),
+  unique('game_archive_event_views_seen_unique').on(table.gameId, table.accountId, table.eventId),
+  foreignKey({
+    name: 'game_archive_event_views_event_fk',
+    columns: [table.gameId, table.eventId],
+    foreignColumns: [gameArchiveEvents.gameId, gameArchiveEvents.id],
+  }).onDelete('cascade'),
+  check('game_archive_event_views_order_safe', sql`${table.order} between 1 and 9007199254740991`),
 ]);
 
 /**

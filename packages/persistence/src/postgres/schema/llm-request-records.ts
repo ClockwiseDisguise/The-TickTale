@@ -24,11 +24,16 @@ const archiveText = customType<{ data: string; driverData: string | ArchivedText
   dataType: () => 'jsonb', toDriver: writeArchivedText, fromDriver: readArchivedText,
 });
 
-const archiveJson = customType<{ data: unknown; driverData: string | ArchivedText }>({
-  dataType: () => 'jsonb',
-  toDriver: value => writeArchivedText(JSON.stringify(value)),
-  fromDriver: value => JSON.parse(readArchivedText(value)) as unknown,
-});
+function archivedJson<T>() {
+  return customType<{ data: T; driverData: string | ArchivedText }>({
+    dataType: () => 'jsonb',
+    toDriver: value => writeArchivedText(JSON.stringify(value)),
+    fromDriver: value => JSON.parse(readArchivedText(value)) as T,
+  });
+}
+
+const archiveJson = archivedJson<unknown>();
+const archiveError = archivedJson<LlmRequestError>();
 
 export const llmRequestRecords = pgTable('llm_request_records', {
   attemptId: text('attempt_id').primaryKey(),
@@ -58,7 +63,7 @@ export const llmRequestRecords = pgTable('llm_request_records', {
   responseText: archiveText('response_text'),
   parsedResult: archiveJson('parsed_result'),
   executionResult: archiveJson('execution_result'),
-  error: jsonb('error').$type<LlmRequestError>(),
+  error: archiveError('error'),
 }, (table) => [
   index('llm_request_records_started_idx').on(table.startedAt.desc(), sql`${table.attemptId} collate "C" desc`),
   index('llm_request_records_game_started_idx').on(table.gameId, table.startedAt.desc(), sql`${table.attemptId} collate "C" desc`),

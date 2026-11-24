@@ -1,27 +1,28 @@
 import type {
-  GameArchiveEvent, GameArchiveEventPayload, GameArchiveParticipant, GameArchiveRepository, GameArchiveSummary,
+  GameArchiveEvent, GameArchiveParticipant, GameArchiveRepository, GameArchiveSummary,
   GameArchiveViewer,
 } from '@ticktale/accounts';
-import type { GameId } from '@ticktale/core';
+import type { AccountId, GameId } from '@ticktale/core';
 import {
-  archiveCursor, archiveDeliveryMap, archiveParticipant, archiveParticipantUpdate, archiveUpdate,
-  projectArchiveParticipant, projectArchiveSummary,
+  archiveCursor, archiveEventGrants, archiveParticipant, archiveParticipantUpdate, archiveUpdate,
+  projectArchiveParticipant, projectArchiveSummary, visibleArchiveEvent,
 } from '../game-archive.js';
 import { compareRecordIds, recordPageSize, recordsPage } from '../records-page.js';
 
-interface StoredEvent extends GameArchiveEvent {
-  readonly publicPayload?: GameArchiveEventPayload;
-  readonly deliveries: Record<string, GameArchiveEventPayload>;
+interface VisibleStream {
+  readonly seen: Set<string>;
+  readonly events: GameArchiveEvent[];
 }
 
 interface StoredArchive {
   summary: GameArchiveSummary;
   readonly participants: Map<string, GameArchiveParticipant>;
-  events: Map<string, StoredEvent>;
+  events: Map<string, GameArchiveEvent>;
+  readonly streams: Map<AccountId, VisibleStream>;
 }
 
 function canView(game: StoredArchive, viewer: GameArchiveViewer): boolean {
-  return viewer.kind === 'admin' || [...game.participants.values()].some(participant => participant.accountId === viewer.accountId);
+  return viewer.kind === 'admin' || game.streams.has(viewer.accountId);
 }
 
 export function createInMemoryGameArchiveRepository(): GameArchiveRepository {
@@ -42,6 +43,8 @@ export function createInMemoryGameArchiveRepository(): GameArchiveRepository {
         summary: { ...game, status: 'running', endedAt: null, winner: null, revealed: false, incomplete: false },
         participants: actors,
         events: new Map(),
+        streams: new Map(participants.flatMap(actor => actor.accountId === null ? []
+          : [[actor.accountId, { seen: new Set(), events: [] }]])),
       });
     },
     async update(gameId, changes) {
@@ -49,6 +52,7 @@ export function createInMemoryGameArchiveRepository(): GameArchiveRepository {
       if (!game) throw new Error('game archive does not exist');
       const finished = game.summary.status === 'finished';
       game.summary = { ...game.summary, ...archiveUpdate(game.summary, changes) };
+      if (finished && changes.status === 'interrupted') return;
       for (const update of changes.participants ?? []) {
         const actor = game.participants.get(update.actorId);
         if (actor) game.participants.set(update.actorId, { ...actor, ...archiveParticipantUpdate(actor, update, finished) });
@@ -60,18 +64,22 @@ export function createInMemoryGameArchiveRepository(): GameArchiveRepository {
       if (!game) throw new Error('game archive does not exist');
       const orders = new Set([...game.events.values()].map(event => event.order));
       const updated = new Map(game.events);
-      for (const event of structuredClone(events)) {
+      const inputs = structuredClone(events);
+      for (const event of inputs) {
         if (!Number.isSafeInteger(event.order) || event.order < 1) throw new Error('invalid archive event order');
         const first = updated.get(event.id);
         if (!first && orders.has(event.order)) throw new Error('archive event order must be unique');
-        const deliveries = { ...archiveDeliveryMap(event.deliveries), ...first?.deliveries };
-        updated.set(event.id, {
-          id: event.id, order: first?.order ?? event.order, payload: first?.payload ?? event.payload,
-          publicPayload: first?.publicPayload ?? event.publicPayload, deliveries,
-        });
+        if (!first) updated.set(event.id, { id: event.id, order: event.order, payload: event.payload });
         orders.add(first?.order ?? event.order);
       }
       game.events = updated;
+      const grants = archiveEventGrants(inputs, new Set(game.streams.keys()));
+      for (const grant of grants) {
+        const stream = game.streams.get(grant.accountId)!;
+        if (stream.seen.has(grant.eventId)) continue;
+        stream.events.push(visibleArchiveEvent(stream.events.length + 1, grant.payload));
+        stream.seen.add(grant.eventId);
+      }
     },
     async list(viewer, query) {
       const rows = [...games.values()].filter(game => canView(game, viewer)).map(game => game.summary)
@@ -99,18 +107,17 @@ export function createInMemoryGameArchiveRepository(): GameArchiveRepository {
     async events(viewer, gameId, query) {
       const game = games.get(gameId);
       if (!game || !canView(game, viewer)) return undefined;
-      const candidates = [...game.events.values()].filter(event => event.order > (query.after ?? 0))
-        .sort((left, right) => left.order - right.order);
-      const rows: GameArchiveEvent[] = [];
       const limit = recordPageSize(query.limit, 200);
-      for (const event of candidates) {
-        const payload = viewer.kind === 'admin' || game.summary.revealed
-          ? event.payload
-          : (Object.hasOwn(event.deliveries, viewer.accountId) ? event.deliveries[viewer.accountId] : undefined) ?? event.publicPayload;
-        if (payload) rows.push({ id: event.id, order: event.order, payload });
-        if (rows.length > limit) break;
+      if (viewer.kind === 'participant' && !game.summary.revealed) {
+        const scope = 'visible';
+        const after = query.after?.scope === scope ? query.after.order : 0;
+        const rows = game.streams.get(viewer.accountId)!.events.slice(after, after + limit + 1);
+        return structuredClone({ scope, ...recordsPage(rows, limit, ({ order }) => ({ scope, order })) });
       }
-      return structuredClone(recordsPage(rows, limit, event => event.order));
+      const scope = 'full';
+      const after = query.after?.scope === scope ? query.after.order : 0;
+      const rows = [...game.events.values()].filter(event => event.order > after).sort((left, right) => left.order - right.order);
+      return structuredClone({ scope, ...recordsPage(rows, limit, ({ order }) => ({ scope, order })) });
     },
     async interruptRunning(endedAt) {
       let count = 0;

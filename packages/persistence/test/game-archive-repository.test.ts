@@ -68,7 +68,8 @@ function archiveContract(repository: () => GameArchiveRepository) {
       { actorId: 'human-st', role: null, alignment: null, won: null, alive: null },
     ] });
     expect(await archive.events(viewer(human), gameId, query)).toEqual({
-      items: [{ id: 'private', order: 1, payload: privateEvent.deliveries![0]!.payload }], nextCursor: null,
+      scope: 'visible',
+      items: [{ id: 'visible:1', order: 1, payload: privateEvent.deliveries![0]!.payload }], nextCursor: null,
     });
     expect((await archive.events(viewer(storyteller), gameId, query))?.items).toEqual([]);
     expect((await archive.events(asAdmin, gameId, query))?.items.map(row => row.payload)).toEqual([
@@ -78,7 +79,7 @@ function archiveContract(repository: () => GameArchiveRepository) {
 
     await archive.update(gameId, { status: 'interrupted', endedAt: 1_500, revealed: true });
     expect(await archive.detail(viewer(human), gameId)).toMatchObject({ status: 'interrupted', revealed: false });
-    expect((await archive.events(viewer(human), gameId, query))?.items.map(row => row.id)).toEqual(['private']);
+    expect((await archive.events(viewer(human), gameId, query))?.items.map(row => row.id)).toEqual(['visible:1']);
     await archive.update(gameId, { status: 'finished', winner: 'good', endedAt: 1_900, revealed: true });
     expect(await archive.detail(viewer(human), gameId)).toMatchObject({ status: 'finished', winner: 'good', revealed: true });
     expect((await archive.events(viewer(human), gameId, query))?.items.map(row => row.payload)).toEqual([
@@ -101,7 +102,7 @@ function archiveContract(repository: () => GameArchiveRepository) {
       privateEvent.payload, chat,
     ]);
     expect((await archive.events(viewer(storyteller), gameId, { limit: 10 }))?.items.map(row => row.id)).toEqual([
-      'private', 'public-chat',
+      'visible:1', 'visible:2',
     ]);
     await archive.update(gameId, { status: 'finished', winner: 'good', endedAt: 1_900, revealed: true, incomplete: true });
     await archive.update(gameId, { status: 'interrupted', endedAt: 9_999, winner: 'evil', revealed: false, incomplete: false });
@@ -117,10 +118,10 @@ function archiveContract(repository: () => GameArchiveRepository) {
     await archive.start(mixed);
     await archive.upsertEvents(gameId, [privateEvent, truthEvent, { id: 'chat', order: 3, payload: chat, publicPayload: chat }]);
     const first = await archive.events(viewer(human), gameId, { limit: 1 });
-    expect(first?.items.map(row => row.id)).toEqual(['private']);
-    expect(first?.nextCursor).toBe(1);
-    expect(await archive.events(viewer(human), gameId, { limit: 1, after: 1 })).toMatchObject({
-      items: [{ id: 'chat' }], nextCursor: null,
+    expect(first?.items.map(row => row.id)).toEqual(['visible:1']);
+    expect(first?.nextCursor).toEqual({ scope: 'visible', order: 1 });
+    expect(await archive.events(viewer(human), gameId, { limit: 1, after: first!.nextCursor! })).toMatchObject({
+      scope: 'visible', items: [{ id: 'visible:2', order: 2, payload: chat }], nextCursor: null,
     });
 
     for (const id of ['ai-A', 'ai-Z']) {
@@ -141,6 +142,62 @@ function archiveContract(repository: () => GameArchiveRepository) {
     expect(nextList.items).toMatchObject([{ gameId: 'ai-A', status: 'interrupted', endedAt: 3_000, revealed: false }]);
     expect(nextList.nextCursor).toBeNull();
   });
+
+  it('keeps existing viewer-local positions stable when an earlier raw event is delivered later', async () => {
+    const archive = repository();
+    await archive.start(mixed);
+    const delayed = { ...truthEvent, id: 'raw-secret-1', order: 1 };
+    await archive.upsertEvents(gameId, [
+      delayed,
+      { ...privateEvent, id: 'raw-secret-8', order: 8 },
+      { id: 'chat-100', order: 100, payload: chat, publicPayload: chat },
+    ]);
+    const first = await archive.events(viewer(human), gameId, { limit: 1 });
+    expect(first).toMatchObject({
+      scope: 'visible', items: [{ id: 'visible:1', order: 1 }], nextCursor: { scope: 'visible', order: 1 },
+    });
+    expect(await archive.events(viewer(human), gameId, { limit: 1, after: { scope: 'full', order: 99 } })).toEqual(first);
+    await archive.upsertEvents(gameId, [{
+      ...delayed,
+      deliveries: [{ accountId: human, payload: privateEvent.deliveries![0]!.payload }],
+    }]);
+    const rest = await archive.events(viewer(human), gameId, { limit: 3, after: first!.nextCursor! });
+    expect(rest).toMatchObject({
+      scope: 'visible',
+      items: [
+        { id: 'visible:2', order: 2, payload: chat },
+        { id: 'visible:3', order: 3, payload: privateEvent.deliveries![0]!.payload },
+      ],
+      nextCursor: null,
+    });
+    expect(await archive.events(viewer(human), gameId, { limit: 1 })).toEqual(first);
+
+    await archive.update(gameId, { status: 'finished', revealed: true });
+    expect(await archive.events(viewer(human), gameId, { limit: 1, after: first!.nextCursor! })).toMatchObject({
+      scope: 'full', items: [{ id: 'raw-secret-1', order: 1 }], nextCursor: { scope: 'full', order: 1 },
+    });
+  });
+
+  it('keeps finished time open until a genuine terminal update supplies it', async () => {
+    const archive = repository();
+    await archive.start(mixed);
+    await archive.update(gameId, { status: 'interrupted', endedAt: 5_000 });
+    await archive.update(gameId, { status: 'finished' });
+    expect(await archive.detail(asAdmin, gameId)).toMatchObject({ status: 'finished', endedAt: null, winner: null });
+    await archive.update(gameId, {
+      status: 'interrupted', endedAt: 5_100, winner: 'evil',
+      participants: [{ actorId: 'human-1', role: 'imp' }],
+    });
+    expect(await archive.detail(asAdmin, gameId)).toMatchObject({
+      status: 'finished', endedAt: null, winner: null, participants: [{ role: null }, {}, {}],
+    });
+    await archive.update(gameId, {
+      endedAt: 4_900, winner: 'good', participants: [{ actorId: 'human-1', role: 'washerwoman' }],
+    });
+    expect(await archive.detail(asAdmin, gameId)).toMatchObject({
+      status: 'finished', endedAt: 4_900, winner: 'good', participants: [{ role: 'washerwoman' }, {}, {}],
+    });
+  });
 }
 
 const prompt: LlmRequestStart = {
@@ -157,7 +214,8 @@ function llmContract(repository: () => LlmRequestRepository, archive: () => Game
     await requests.start({ ...prompt, requestBody: 'duplicate' });
     await requests.complete(prompt.attemptId, {
       status: 'failed', completedAt: 1_012, durationMs: 12, responseBody: 'upstream plain text\u0000\n',
-      responseText: 'returned value', usage: { inputTokens: 3, outputTokens: 1 }, error: { code: 'http' },
+      responseText: 'returned value', usage: { inputTokens: 3, outputTokens: 1 },
+      error: { code: 'http', message: 'diagnostic\u0000\ud800' },
     });
     await requests.setOutcome(prompt.attemptId, {
       parseStatus: 'failed', executionStatus: 'rejected', parsedResult: { reason: 'invalid' },
@@ -175,7 +233,7 @@ function llmContract(repository: () => LlmRequestRepository, archive: () => Game
     }
     expect(await requests.detail(prompt.attemptId)).toMatchObject({
       requestBody: prompt.requestBody, responseBody: 'upstream plain text\u0000\n', responseText: 'returned value',
-      parsedResult: { reason: 'invalid' }, executionResult: { rejection: 'stale' }, error: { code: 'http' },
+      parsedResult: { reason: 'invalid' }, executionResult: { rejection: 'stale' }, error: { code: 'http', message: 'diagnostic\u0000\ud800' },
     });
   });
 

@@ -1,17 +1,19 @@
 import type { GameArchiveEventInput, GameArchiveEventPayload, GameArchiveRepository, GameArchiveViewer } from '@ticktale/accounts';
 import type { GameId } from '@ticktale/core';
-import { and, asc, eq, exists, gt, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, gt, isNotNull, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
-  archiveCursor, archiveDeliveryMap, archiveParticipantUpdate, archiveUpdate, projectArchiveParticipant, projectArchiveSummary,
+  archiveCursor, archiveDeliveryMap, archiveEventGrants, archiveParticipantUpdate, archiveUpdate,
+  projectArchiveParticipant, projectArchiveSummary, visibleArchiveEvent,
 } from '../../game-archive.js';
 import { recordPageSize, recordsPage } from '../../records-page.js';
 import * as schema from '../schema/index.js';
 
-const { gameRecords, gameArchiveParticipants: participants, gameArchiveEvents: events } = schema;
+const { gameRecords, gameArchiveParticipants: participants, gameArchiveEvents: events, gameArchiveEventViews: views } = schema;
 const byArchiveTime = sql`coalesce(${gameRecords.startedAt}, ${gameRecords.endedAt}, 0)`;
 const byArchiveId = sql`${gameRecords.gameId} collate "C"`;
 const EVENT_INSERT_BATCH = 250;
+const VIEW_INSERT_BATCH = 1_000;
 
 export function createPostgresGameArchiveRepository<TResult extends PgQueryResultHKT>(
   database: PgDatabase<TResult, typeof schema>,
@@ -41,6 +43,7 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
         const [game] = await tx.select().from(gameRecords).where(eq(gameRecords.gameId, gameId)).for('update');
         if (!game) throw new Error('game archive does not exist');
         await tx.update(gameRecords).set(archiveUpdate(game, changes)).where(eq(gameRecords.gameId, gameId));
+        if (game.status === 'finished' && changes.status === 'interrupted') return;
         if (!changes.participants?.length) return;
         const actors = new Map((await tx.select().from(participants).where(eq(participants.gameId, gameId)))
           .map(actor => [actor.actorId, actor]));
@@ -67,6 +70,10 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
         ...event, gameId, deliveries: archiveDeliveryMap(deliveries),
       })).sort((left, right) => left.order - right.order);
       await database.transaction(async tx => {
+        // 一个对局的公开和私人交付共用该行锁，保证并发重试不重分配已见位置。
+        const [game] = await tx.select({ gameId: gameRecords.gameId }).from(gameRecords)
+          .where(eq(gameRecords.gameId, gameId)).for('update');
+        if (!game) throw new Error('game archive does not exist');
         for (let index = 0; index < rows.length; index += EVENT_INSERT_BATCH) {
           await tx.insert(events).values(rows.slice(index, index + EVENT_INSERT_BATCH)).onConflictDoUpdate({
             target: [events.gameId, events.id],
@@ -75,6 +82,40 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
               deliveries: sql`excluded.deliveries || ${events.deliveries}`,
             },
           });
+        }
+        if (!inputs.some(input => input.publicPayload || input.deliveries?.length)) return;
+        const actors = await tx.select({ accountId: participants.accountId }).from(participants)
+          .where(and(eq(participants.gameId, gameId), isNotNull(participants.accountId)));
+        const accounts = new Set(actors.flatMap(actor => actor.accountId === null ? [] : [actor.accountId]));
+        const grants = archiveEventGrants(inputs, accounts);
+        for (let index = 0; index < grants.length; index += VIEW_INSERT_BATCH) {
+          const batch = grants.slice(index, index + VIEW_INSERT_BATCH).map((grant, position) => ({
+            account_id: grant.accountId, event_id: grant.eventId, is_public: grant.isPublic, position,
+          }));
+          await tx.execute(sql`
+            with incoming as (
+              select * from jsonb_to_recordset(${JSON.stringify(batch)}::jsonb)
+                as grant_row(account_id text, event_id text, is_public boolean, position integer)
+            ), unseen as (
+              select incoming.* from incoming
+              where not exists (
+                select 1 from ${views}
+                where ${views.gameId} = ${gameId} and ${views.accountId} = incoming.account_id
+                  and ${views.eventId} = incoming.event_id
+              )
+            ), viewer_heads as (
+              select viewer.account_id, coalesce((
+                select max(${views.order}) from ${views}
+                where ${views.gameId} = ${gameId} and ${views.accountId} = viewer.account_id
+              ), 0) as head
+              from (select distinct account_id from unseen) viewer
+            )
+            insert into ${views} (game_id, account_id, view_order, event_id, is_public)
+            select ${gameId}, unseen.account_id,
+              viewer_heads.head + row_number() over (partition by unseen.account_id order by unseen.position),
+              unseen.event_id, unseen.is_public
+            from unseen join viewer_heads using (account_id)
+          `);
         }
       });
     },
@@ -104,17 +145,24 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
     async events(viewer, gameId, query) {
       const game = await find(viewer, gameId);
       if (!game) return undefined;
-      const ordinary = viewer.kind === 'participant' && !game.revealed;
-      const payload = ordinary
-        ? sql<GameArchiveEventPayload>`coalesce(${events.deliveries} -> ${viewer.accountId}::text, ${events.publicPayload})`
-        : events.payload;
       const limit = recordPageSize(query.limit, 200);
-      const rows = await database.select({ id: events.id, order: events.order, payload }).from(events).where(and(
-        eq(events.gameId, gameId),
-        gt(events.order, query.after ?? 0),
-        ordinary ? sql`${payload} is not null` : undefined,
-      )).orderBy(asc(events.order)).limit(limit + 1);
-      return recordsPage(rows, limit, event => event.order);
+      if (viewer.kind === 'participant' && !game.revealed) {
+        const scope = 'visible';
+        const after = query.after?.scope === scope ? query.after.order : 0;
+        const payload = sql<GameArchiveEventPayload>`case when ${views.isPublic} then ${events.publicPayload}
+          else ${events.deliveries} -> ${viewer.accountId}::text end`;
+        const rows = await database.select({ order: views.order, payload }).from(views)
+          .innerJoin(events, and(eq(views.gameId, events.gameId), eq(views.eventId, events.id)))
+          .where(and(eq(views.gameId, gameId), eq(views.accountId, viewer.accountId), gt(views.order, after)))
+          .orderBy(asc(views.order)).limit(limit + 1);
+        return { scope, ...recordsPage(rows.map(row => visibleArchiveEvent(row.order, row.payload)),
+          limit, ({ order }) => ({ scope, order })) };
+      }
+      const scope = 'full';
+      const after = query.after?.scope === scope ? query.after.order : 0;
+      const rows = await database.select({ id: events.id, order: events.order, payload: events.payload }).from(events)
+        .where(and(eq(events.gameId, gameId), gt(events.order, after))).orderBy(asc(events.order)).limit(limit + 1);
+      return { scope, ...recordsPage(rows, limit, ({ order }) => ({ scope, order })) };
     },
     async interruptRunning(endedAt) {
       const updated = database.$with('interrupted').as(

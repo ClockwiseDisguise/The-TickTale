@@ -2,6 +2,7 @@ import type {
   GameArchiveActor, GameArchiveEvent, GameArchiveEventInput, GameArchiveEventPayload, GameArchiveParticipant,
   GameArchiveParticipantUpdate, GameArchiveStart, GameArchiveSummary, GameArchiveUpdate, GameArchiveViewer, GameResult,
 } from '@ticktale/accounts';
+import type { AccountId } from '@ticktale/core';
 
 export function archiveCursor(game: GameArchiveSummary) {
   return { at: game.startedAt ?? game.endedAt ?? 0, gameId: game.gameId };
@@ -9,14 +10,19 @@ export function archiveCursor(game: GameArchiveSummary) {
 
 export function archiveUpdate(game: GameArchiveSummary, changes: GameArchiveUpdate) {
   const status = game.status === 'finished' ? 'finished' : changes.status ?? game.status;
-  const transitioned = status !== game.status;
+  const incomplete = game.incomplete || changes.incomplete === true;
+  if (game.status === 'finished' && changes.status === 'interrupted') {
+    return { status, endedAt: game.endedAt, winner: game.winner, revealed: game.revealed, incomplete };
+  }
+  const endedAt = status === game.status
+    ? game.endedAt ?? (status === 'running' ? null : changes.endedAt ?? null)
+    : changes.endedAt ?? (status === 'finished' && game.status === 'running' ? game.endedAt : null);
   return {
     status,
-    endedAt: (transitioned ? changes.endedAt : game.endedAt)
-      ?? (status === 'running' ? null : (transitioned ? game.endedAt : changes.endedAt) ?? null),
+    endedAt,
     winner: game.winner ?? (status === 'finished' ? changes.winner ?? null : null),
-    revealed: game.revealed || (status === 'finished' && changes.status !== 'interrupted' && changes.revealed === true),
-    incomplete: game.incomplete || changes.incomplete === true,
+    revealed: game.revealed || (status === 'finished' && changes.revealed === true),
+    incomplete,
   };
 }
 
@@ -49,6 +55,29 @@ export function projectArchiveParticipant(
 
 export function archiveDeliveryMap(deliveries: GameArchiveEventInput['deliveries']): Record<string, GameArchiveEventPayload> {
   return Object.fromEntries((deliveries ?? []).map(delivery => [delivery.accountId, delivery.payload]));
+}
+
+/** 一批内同一账号只保留事件的首次可见投影。 */
+export function archiveEventGrants(inputs: readonly GameArchiveEventInput[], accounts: ReadonlySet<AccountId>) {
+  const byAccount = new Map([...accounts].map(accountId => [accountId, new Set<string>()]));
+  const grants: { accountId: AccountId; eventId: string; isPublic: boolean; payload: GameArchiveEventPayload }[] = [];
+  for (const input of inputs) {
+    const deliveries = new Map((input.deliveries ?? []).map(delivery => [delivery.accountId, delivery.payload]));
+    for (const accountId of input.publicPayload ? accounts : deliveries.keys()) {
+      const seen = byAccount.get(accountId);
+      if (!seen || seen.has(input.id)) continue;
+      const own = deliveries.get(accountId);
+      const payload = own ?? input.publicPayload;
+      if (!payload) continue;
+      grants.push({ accountId, eventId: input.id, isPublic: own === undefined, payload });
+      seen.add(input.id);
+    }
+  }
+  return grants;
+}
+
+export function visibleArchiveEvent(order: number, payload: GameArchiveEventPayload): GameArchiveEvent {
+  return { id: `visible:${order}`, order, payload };
 }
 
 export function legacyArchive(result: GameResult): GameArchiveStart {

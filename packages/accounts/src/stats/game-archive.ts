@@ -92,6 +92,13 @@ export interface GameArchiveEventInput extends GameArchiveEvent {
   }[];
 }
 
+export type GameArchiveEventScope = 'visible' | 'full';
+
+export interface GameArchiveEventCursor {
+  readonly scope: GameArchiveEventScope;
+  readonly order: number;
+}
+
 export interface GameArchiveCursor {
   readonly at: number;
   readonly gameId: GameId;
@@ -108,7 +115,7 @@ export interface GameArchiveListQuery {
 
 export interface GameArchiveEventQuery {
   readonly limit: number;
-  readonly after?: number;
+  readonly after?: GameArchiveEventCursor;
 }
 
 export interface RecordsPage<T, Cursor> {
@@ -116,12 +123,18 @@ export interface RecordsPage<T, Cursor> {
   readonly nextCursor: Cursor | null;
 }
 
+export interface GameArchiveEventsPage extends RecordsPage<GameArchiveEvent, GameArchiveEventCursor> {
+  readonly scope: GameArchiveEventScope;
+}
+
 export interface GameArchiveRepository {
   start(game: GameArchiveStart): Promise<void>;
   update(gameId: GameId, changes: GameArchiveUpdate): Promise<void>;
+  /** 以观察到的送达顺序提交。仅首次可见的事件占用该查看者的新位置。 */
   upsertEvents(gameId: GameId, events: readonly GameArchiveEventInput[]): Promise<void>;
   list(viewer: GameArchiveViewer, query: GameArchiveListQuery): Promise<RecordsPage<GameArchiveSummary, GameArchiveCursor>>;
   detail(viewer: GameArchiveViewer, gameId: GameId): Promise<GameArchiveDetail | undefined>;
-  events(viewer: GameArchiveViewer, gameId: GameId, query: GameArchiveEventQuery): Promise<RecordsPage<GameArchiveEvent, number> | undefined>;
+  /** 揭示后的全量流使用独立游标。游标的 scope 与当前授权视图不同时从头开始。 */
+  events(viewer: GameArchiveViewer, gameId: GameId, query: GameArchiveEventQuery): Promise<GameArchiveEventsPage | undefined>;
   interruptRunning(endedAt: number): Promise<number>;
 }
