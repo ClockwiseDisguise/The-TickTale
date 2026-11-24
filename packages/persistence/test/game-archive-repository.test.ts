@@ -192,7 +192,7 @@ function archiveContract(repository: () => GameArchiveRepository, statsRepositor
       status: 'finished', endedAt: null, winner: null, participants: [{ role: null }, {}, {}],
     });
     await archive.update(gameId, {
-      endedAt: 4_900, winner: 'good', participants: [{ actorId: 'human-1', role: 'washerwoman' }],
+      status: 'finished', endedAt: 4_900, winner: 'good', participants: [{ actorId: 'human-1', role: 'washerwoman' }],
     });
     expect(await archive.detail(asAdmin, gameId)).toMatchObject({
       status: 'finished', endedAt: 4_900, winner: 'good', participants: [{ role: 'washerwoman' }, {}, {}],
@@ -233,6 +233,54 @@ function archiveContract(repository: () => GameArchiveRepository, statsRepositor
       status: 'finished', endedAt: 4_900, winner: 'good', revealed: true,
     });
     expect((await stats.summary(human)).total).toEqual({ games: 1, wins: 1 });
+  });
+
+  it('confirms participant fields independently when statistics omit a player', async () => {
+    const archive = repository();
+    const stats = statsRepository();
+    await archive.start({
+      ...mixed, roster: 'human',
+      participants: [
+        mixed.participants[0]!,
+        { actorId: 'player-b', kind: 'player', actorType: 'human', accountId: stranger, seat: 2, displayName: 'B' },
+      ],
+    });
+    await archive.update(gameId, { participants: [
+      { actorId: 'player-b', role: 'drunk', alignment: 'good', won: true, alive: true },
+    ] });
+    await archive.update(gameId, { status: 'interrupted', endedAt: 5_000 });
+    await stats.record({
+      gameId, endedAt: 4_900, winner: 'good', journal: [],
+      players: [{ accountId: human, seat: 1, displayName: '玩家', role: 'washerwoman', alignment: 'good', won: true, alive: true }],
+    });
+    await archive.update(gameId, { status: 'finished', revealed: true, participants: [
+      { actorId: 'human-1', role: 'imp', alignment: 'evil', won: false, alive: false },
+      { actorId: 'player-b', role: 'imp', won: false },
+    ] });
+    expect(await archive.detail(viewer(human), gameId)).toMatchObject({
+      endedAt: 4_900, revealed: true, participants: [
+        { role: 'washerwoman', alignment: 'good', won: true, alive: true },
+        { role: 'imp', alignment: null, won: false, alive: null },
+      ],
+    });
+
+    await archive.update(gameId, { participants: [{ actorId: 'player-b', alignment: 'evil', alive: false }] });
+    expect((await archive.detail(asAdmin, gameId))?.participants[1]).toMatchObject({
+      role: 'imp', alignment: 'good', won: false, alive: true,
+    });
+    expect((await archive.detail(viewer(human), gameId))?.participants[1]).toMatchObject({
+      role: 'imp', alignment: null, won: false, alive: null,
+    });
+
+    await archive.update(gameId, { status: 'finished', participants: [
+      { actorId: 'player-b', role: 'poisoner', alignment: 'evil', won: true, alive: false },
+    ] });
+    const resolved = {
+      actorId: 'player-b', kind: 'player', actorType: 'human', accountId: stranger, seat: 2, displayName: 'B',
+      role: 'imp', alignment: 'evil', won: false, alive: false,
+    };
+    expect((await archive.detail(viewer(human), gameId))?.participants[1]).toEqual(resolved);
+    expect((await archive.detail(asAdmin, gameId))?.participants[1]).toEqual(resolved);
   });
 }
 

@@ -43,6 +43,7 @@ export const gameArchiveParticipants = pgTable('game_archive_participants', {
   alignment: text('alignment').$type<Alignment>(),
   won: boolean('won'),
   alive: boolean('alive'),
+  confirmedFields: integer('confirmed_fields').notNull().default(0),
 }, (table) => [
   primaryKey({ columns: [table.gameId, table.actorId] }),
   unique('game_archive_participants_game_seat_unique').on(table.gameId, table.seat),
@@ -52,6 +53,7 @@ export const gameArchiveParticipants = pgTable('game_archive_participants', {
     or (${table.actorType} = 'human' and ${table.accountId} is not null)`),
   check('game_archive_participants_seat_valid', sql`${table.seat} is null or (${table.kind} = 'player' and ${table.seat} > 0)`),
   check('game_archive_participants_alignment_valid', sql`${table.alignment} in ('good', 'evil')`),
+  check('game_archive_participants_confirmed_fields_valid', sql`${table.confirmedFields} between 0 and 15`),
 ]);
 
 /** 完整事件与实际公开/送达的投影；普通读取只选择对其可见的一份。 */

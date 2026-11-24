@@ -27,19 +27,32 @@ export function archiveUpdate(game: GameArchiveSummary, changes: GameArchiveUpda
 }
 
 const unknownResults = { role: null, alignment: null, won: null, alive: null } as const;
+const resultField = { role: 1, alignment: 2, won: 4, alive: 8 } as const;
+export const ALL_CONFIRMED_PARTICIPANT_FIELDS = resultField.role | resultField.alignment | resultField.won | resultField.alive;
 
-export function archiveParticipant(actor: GameArchiveActor): GameArchiveParticipant {
-  return { ...actor, ...unknownResults };
+export interface StoredArchiveParticipant extends GameArchiveParticipant {
+  readonly confirmedFields: number;
+}
+
+export function archiveParticipant(actor: GameArchiveActor): StoredArchiveParticipant {
+  return { ...actor, ...unknownResults, confirmedFields: 0 };
 }
 
 export function archiveParticipantUpdate(
-  participant: GameArchiveParticipant, changes: GameArchiveParticipantUpdate, finished: boolean,
+  participant: StoredArchiveParticipant, changes: GameArchiveParticipantUpdate, confirm: boolean,
 ) {
+  let confirmedFields = participant.confirmedFields;
+  const update = <T>(field: number, previous: T, incoming: T | undefined): T => {
+    if (incoming === undefined || (confirmedFields & field) !== 0) return previous;
+    if (confirm) confirmedFields |= field;
+    return incoming;
+  };
   return {
-    role: (finished ? participant.role ?? changes.role : changes.role ?? participant.role) ?? null,
-    alignment: (finished ? participant.alignment ?? changes.alignment : changes.alignment ?? participant.alignment) ?? null,
-    won: (finished ? participant.won ?? changes.won : changes.won ?? participant.won) ?? null,
-    alive: (finished ? participant.alive ?? changes.alive : changes.alive ?? participant.alive) ?? null,
+    role: update(resultField.role, participant.role, changes.role),
+    alignment: update(resultField.alignment, participant.alignment, changes.alignment),
+    won: update(resultField.won, participant.won, changes.won),
+    alive: update(resultField.alive, participant.alive, changes.alive),
+    confirmedFields,
   };
 }
 
@@ -48,9 +61,18 @@ export function projectArchiveSummary(game: GameArchiveSummary, viewer: GameArch
 }
 
 export function projectArchiveParticipant(
-  participant: GameArchiveParticipant, game: GameArchiveSummary, viewer: GameArchiveViewer,
+  participant: StoredArchiveParticipant, game: GameArchiveSummary, viewer: GameArchiveViewer,
 ): GameArchiveParticipant {
-  return viewer.kind === 'admin' || game.revealed ? participant : { ...participant, ...unknownResults };
+  const { confirmedFields, ...snapshot } = participant;
+  if (viewer.kind === 'admin') return snapshot;
+  if (!game.revealed) return { ...snapshot, ...unknownResults };
+  return {
+    ...snapshot,
+    role: (confirmedFields & resultField.role) ? snapshot.role : null,
+    alignment: (confirmedFields & resultField.alignment) ? snapshot.alignment : null,
+    won: (confirmedFields & resultField.won) ? snapshot.won : null,
+    alive: (confirmedFields & resultField.alive) ? snapshot.alive : null,
+  };
 }
 
 export function archiveDeliveryMap(deliveries: GameArchiveEventInput['deliveries']): Record<string, GameArchiveEventPayload> {

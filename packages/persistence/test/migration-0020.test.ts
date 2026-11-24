@@ -27,7 +27,7 @@ it('upgrades the whole migration chain and preserves old results and truth journ
     `);
     const archiveMigration = journal.entries.find(entry => entry.idx === 20);
     expect(archiveMigration).toBeDefined();
-    await client.exec(await migration(archiveMigration!.tag));
+    for (const { tag } of journal.entries.filter(entry => entry.idx >= 20)) await client.exec(await migration(tag));
     const archive = persistence.createPostgresGameArchiveRepository(db);
     const viewer = { kind: 'participant', accountId: 'a1' as AccountId } as const;
     const oldGameId = 'old-game' as GameId;

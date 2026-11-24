@@ -155,6 +155,13 @@
       "when": 1795540515980,
       "tag": "0021_game_archive_event_views",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795541254119,
+      "tag": "0022_game_archive_participant_confirmation",
+      "breakpoints": true
     }
   ]
 }

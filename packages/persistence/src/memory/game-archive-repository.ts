@@ -1,11 +1,11 @@
 import type {
-  GameArchiveEvent, GameArchiveParticipant, GameArchiveRepository, GameArchiveSummary,
+  GameArchiveEvent, GameArchiveRepository, GameArchiveSummary,
   GameArchiveViewer,
 } from '@ticktale/accounts';
 import type { AccountId, GameId } from '@ticktale/core';
 import {
   archiveCursor, archiveEventGrants, archiveParticipant, archiveParticipantUpdate, archiveUpdate,
-  projectArchiveParticipant, projectArchiveSummary, visibleArchiveEvent,
+  projectArchiveParticipant, projectArchiveSummary, visibleArchiveEvent, type StoredArchiveParticipant,
 } from '../game-archive.js';
 import { compareRecordIds, recordPageSize, recordsPage } from '../records-page.js';
 
@@ -16,7 +16,7 @@ interface VisibleStream {
 
 interface StoredArchive {
   summary: GameArchiveSummary;
-  readonly participants: Map<string, GameArchiveParticipant>;
+  readonly participants: Map<string, StoredArchiveParticipant>;
   events: Map<string, GameArchiveEvent>;
   readonly streams: Map<AccountId, VisibleStream>;
 }
@@ -52,10 +52,11 @@ export function createInMemoryGameArchiveRepository(): GameArchiveRepository {
       if (!game) throw new Error('game archive does not exist');
       const finished = game.summary.status === 'finished';
       game.summary = { ...game.summary, ...archiveUpdate(game.summary, changes) };
-      if (finished && changes.status === 'interrupted') return;
+      const confirm = changes.status === 'finished';
+      if (finished && !confirm) return;
       for (const update of changes.participants ?? []) {
         const actor = game.participants.get(update.actorId);
-        if (actor) game.participants.set(update.actorId, { ...actor, ...archiveParticipantUpdate(actor, update, finished) });
+        if (actor) game.participants.set(update.actorId, { ...actor, ...archiveParticipantUpdate(actor, update, confirm) });
       }
     },
     async upsertEvents(gameId, events) {

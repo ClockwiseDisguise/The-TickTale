@@ -50,6 +50,7 @@ export interface GameArchiveUpdate {
   readonly winner?: Alignment;
   readonly revealed?: boolean;
   readonly incomplete?: boolean;
+  /** 只有显式 status: 'finished' 才确认传入的终局字段。终局后忽略迟到的过程快照。 */
   readonly participants?: readonly GameArchiveParticipantUpdate[];
 }
 

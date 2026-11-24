@@ -6,7 +6,9 @@ import type {
 import { MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from '@ticktale/accounts';
 import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { archiveOutcome, archiveParticipantUpdate, archiveUpdate, legacyArchive, legacyArchiveEvents } from '../../game-archive.js';
+import {
+  ALL_CONFIRMED_PARTICIPANT_FIELDS, archiveOutcome, archiveParticipantUpdate, archiveUpdate, legacyArchive, legacyArchiveEvents,
+} from '../../game-archive.js';
 import { journalPage, journalPageSize } from '../../journal-page.js';
 import * as schema from '../schema/index.js';
 
@@ -124,7 +126,7 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
           const results = new Map(result.players.map(player => [player.accountId, player]));
           await tx.insert(schema.gameArchiveParticipants).values(legacy.participants.map(actor => {
             const { role, alignment, won, alive } = results.get(actor.accountId!)!;
-            return { ...actor, gameId: result.gameId, role, alignment, won, alive };
+            return { ...actor, gameId: result.gameId, role, alignment, won, alive, confirmedFields: ALL_CONFIRMED_PARTICIPANT_FIELDS };
           }));
           const entries = legacyArchiveEvents(result).map(event => ({ ...event, gameId: result.gameId }));
           for (let index = 0; index < entries.length; index += JOURNAL_INSERT_BATCH) {
@@ -134,7 +136,7 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
           const actorById = new Map(archiveActors.map(actor => [actor.actorId, actor]));
           for (const update of outcome.participants) {
             const actor = actorById.get(update.actorId)!;
-            await tx.update(schema.gameArchiveParticipants).set(archiveParticipantUpdate(actor, update, game.status === 'finished'))
+            await tx.update(schema.gameArchiveParticipants).set(archiveParticipantUpdate(actor, update, true))
               .where(and(eq(schema.gameArchiveParticipants.gameId, result.gameId),
                 eq(schema.gameArchiveParticipants.actorId, update.actorId)));
           }

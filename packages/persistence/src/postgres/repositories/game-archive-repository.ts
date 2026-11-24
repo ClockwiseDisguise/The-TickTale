@@ -43,14 +43,15 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
         const [game] = await tx.select().from(gameRecords).where(eq(gameRecords.gameId, gameId)).for('update');
         if (!game) throw new Error('game archive does not exist');
         await tx.update(gameRecords).set(archiveUpdate(game, changes)).where(eq(gameRecords.gameId, gameId));
-        if (game.status === 'finished' && changes.status === 'interrupted') return;
+        const confirm = changes.status === 'finished';
+        if (game.status === 'finished' && !confirm) return;
         if (!changes.participants?.length) return;
         const actors = new Map((await tx.select().from(participants).where(eq(participants.gameId, gameId)))
           .map(actor => [actor.actorId, actor]));
         for (const update of changes.participants) {
           const actor = actors.get(update.actorId);
           if (!actor) continue;
-          const next = archiveParticipantUpdate(actor, update, game.status === 'finished');
+          const next = archiveParticipantUpdate(actor, update, confirm);
           await tx.update(participants).set(next).where(and(eq(participants.gameId, gameId), eq(participants.actorId, update.actorId)));
           actors.set(update.actorId, { ...actor, ...next });
         }
