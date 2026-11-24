@@ -36,7 +36,7 @@
 .bubble-theme-slice-line { position: absolute; z-index: 1; pointer-events: none; }
 .bubble-theme-slice-line--v { top: 0; bottom: 0; border-left: 1px dashed var(--gold-bright); }
 .bubble-theme-slice-line--h { left: 0; right: 0; border-top: 1px dashed var(--gold-bright); }
-.bubble-theme-bubble { display: inline-block; max-width: 100%; border-image-repeat: stretch; background: transparent; font-size: 16px; line-height: 1.62; white-space: pre-wrap; overflow-wrap: anywhere; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .28)); }
+.bubble-theme-bubble { display: inline-flex; align-items: center; max-width: 100%; border-image-repeat: stretch; background: transparent; font-size: 16px; line-height: 1.62; white-space: pre-wrap; overflow-wrap: anywhere; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .28)); }
 .bubble-theme-metrics { margin: 0; color: var(--subtle); font-size: .8125rem; line-height: 1.7; font-variant-numeric: tabular-nums; }
 .invitation-toolbar, .invitation-created-heading, .invitation-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .invitation-toolbar h2, .invitation-list-heading h3 { margin: 0; }

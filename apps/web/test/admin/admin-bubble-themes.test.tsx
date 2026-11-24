@@ -81,14 +81,14 @@ it('creates a theme from uploaded material and shows the real dimensions returne
   await open(request);
   fireEvent.click(await screen.findByRole('button', { name: '新增气泡主题' }));
   expect(await screen.findByText('还没有气泡主题')).toBeTruthy();
-  expect((screen.getByLabelText(/^缩放/) as HTMLInputElement).value).toBe('0.62');
+  expect((screen.getByLabelText(/^缩放/) as HTMLInputElement).value).toBe('1');
   fireEvent.change(screen.getByLabelText(/^主题名称/), { target: { value: '  新气泡  ' } });
   fireEvent.change(screen.getByLabelText('素材图片'), { target: { files: [pngFile()] } });
   expect(await screen.findByText(/源图尺寸 325 × 150px/)).toBeTruthy();
   fillLayout();
   expect(await screen.findByText('极短消息')).toBeTruthy();
-  expect(screen.getByText(/左装饰 38\.9px · 右装饰 21\.5px · 可拉伸区 93\.6px/)).toBeTruthy();
-  expect(screen.getByText(/最小气泡 61 × 57px/)).toBeTruthy();
+  expect(screen.getByText(/左装饰 34\.7px · 右装饰 19\.2px · 可拉伸区 93\.6px/)).toBeTruthy();
+  expect(screen.getByText(/最小气泡 60 × 54px/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '创建气泡主题' }));
   await screen.findByText('新气泡');
   const post = request.mock.calls.find(([, init]) => init?.method === 'POST');

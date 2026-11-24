@@ -29,13 +29,15 @@ interface FormState {
 
 const MAX_MEGABYTES = BUBBLE_THEME_MAX_BYTES / 1024 / 1024;
 /**
- * 预览排版对齐 artifacts/bubble-demo 的实际实现：布局 border-width 约为 15px（与切片无关），
- * border-image-width 约为切片的 0.56 倍；两者与内边距都随缩放变化。
+ * 预览排版：布局边框与内边距按固定像素，不随主题缩放变化（正文始终是 16px）；
+ * 只有图案宽（border-image-width）按切片的 0.5 倍 × 缩放。
+ * 左侧留白更宽，给左侧尾巴图案让出正文位置。
  */
-const PREVIEW_LAYOUT_BORDER_PX = 15;
-const PREVIEW_VISUAL_WIDTH_RATIO = 0.56;
-const PREVIEW_PADDING_X_PX = 14;
-const PREVIEW_PADDING_Y_PX = 10;
+const PREVIEW_LAYOUT_BORDER_PX = 8;
+const PREVIEW_VISUAL_WIDTH_RATIO = 0.5;
+const PREVIEW_PADDING_LEFT_PX = 16;
+const PREVIEW_PADDING_RIGHT_PX = 12;
+const PREVIEW_PADDING_Y_PX = 6;
 /** 与聊天正文一致，避免预览行盒偏矮、把下边距显得过宽。 */
 const PREVIEW_FONT_SIZE = 16;
 const PREVIEW_LINE_HEIGHT_RATIO = 1.62;
@@ -62,7 +64,7 @@ function emptyForm(theme: AdminBubbleThemeDto | null): FormState {
     return {
       name: '', image: '', imageDims: null,
       slice: { top: '', right: '', bottom: '', left: '' },
-      scale: '0.62', textColor: '#000000',
+      scale: '1', textColor: '#000000',
     };
   }
   return {
@@ -131,17 +133,19 @@ function geometryOf(dims: Dims, slice: SliceValues, scaleBp: number) {
     bottom: slice.bottom * PREVIEW_VISUAL_WIDTH_RATIO * scale,
     left: slice.left * PREVIEW_VISUAL_WIDTH_RATIO * scale,
   };
-  const layoutBorder = PREVIEW_LAYOUT_BORDER_PX * scale;
-  const paddingX = PREVIEW_PADDING_X_PX * scale;
-  const paddingY = PREVIEW_PADDING_Y_PX * scale;
+  const layoutBorder = PREVIEW_LAYOUT_BORDER_PX;
+  const paddingLeft = PREVIEW_PADDING_LEFT_PX;
+  const paddingRight = PREVIEW_PADDING_RIGHT_PX;
+  const paddingY = PREVIEW_PADDING_Y_PX;
   return {
     visual,
     layoutBorder,
-    paddingX,
+    paddingLeft,
+    paddingRight,
     paddingY,
     stretchWidth: (dims.width - slice.left - slice.right) * scale,
     /** 九宫格自身不能被压扁的下限；正文放不下时由内容自然撑开。 */
-    minWidth: Math.ceil(Math.max(visual.left + visual.right, (layoutBorder + paddingX) * 2 + PREVIEW_MIN_TEXT_WIDTH)),
+    minWidth: Math.ceil(Math.max(visual.left + visual.right, layoutBorder * 2 + paddingLeft + paddingRight + PREVIEW_MIN_TEXT_WIDTH)),
     minHeight: Math.ceil(Math.max(visual.top + visual.bottom, (layoutBorder + paddingY) * 2 + PREVIEW_LINE_HEIGHT)),
   };
 }
@@ -203,7 +207,7 @@ function BubbleSample({ label, text, source, slice, scaleBp, textColor, dims }: 
     color: textColor,
     minWidth: `${geometry.minWidth}px`,
     minHeight: `${geometry.minHeight}px`,
-    padding: `${geometry.paddingY}px ${geometry.paddingX}px`,
+    padding: `${geometry.paddingY}px ${geometry.paddingRight}px ${geometry.paddingY}px ${geometry.paddingLeft}px`,
   };
   return <div className="bubble-theme-preview__sample">
     <small>{label}</small>
@@ -507,7 +511,7 @@ export function BubbleThemes() {
         </div>
         {sliceError && <p className="form-error" role="alert">{sliceError}</p>}
         {!sliceError && geometryError && <p className="form-error" role="alert">{geometryError}</p>}
-        <Field label="缩放" error={scaleError} hint="demo 使用 0.62；1 表示按素材原始像素渲染，装饰会更宽。">
+        <Field label="缩放" error={scaleError} hint="按素材原始像素的缩放倍率渲染。数字越大，装饰越宽。">
           <input type="number" min="0.001" step="0.001" inputMode="decimal" disabled={busy} value={form.scale}
             onChange={event => { patchForm({ scale: event.target.value }); setScaleError(''); setSaveError(''); }} />
         </Field>
@@ -527,7 +531,7 @@ export function BubbleThemes() {
                 </div>
                 <p className="bubble-theme-metrics">
                   左装饰 {roundOne(geometry.visual.left)}px · 右装饰 {roundOne(geometry.visual.right)}px · 可拉伸区 {roundOne(geometry.stretchWidth)}px
-                  <br />缩放后最小气泡 {geometry.minWidth} × {geometry.minHeight}px（极短消息也不会塌陷）
+                  <br />最小气泡 {geometry.minWidth} × {geometry.minHeight}px（极短消息也不会塌陷）
                 </p>
               </>
               : <p className="bubble-theme-preview__empty">填好四条切片、缩放与文字色后，这里会按 border-image 渲染长短消息。</p>}
