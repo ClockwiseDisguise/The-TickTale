@@ -167,6 +167,7 @@ export interface GameSession {
   setTime(key: TimeKey, value: number): void;
   readonly roomId: RoomId;
   readonly gameId: GameId;
+  readonly initialized: boolean;
   readonly state: GameState;
   readonly pending: readonly PendingDecision[];
   readonly closed: boolean;
@@ -894,6 +895,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (lifecycle === 'running' && day && key === 'chat' && dayStage === 'chat') phaseDeadline = now() + value * 1000;
       changed();
     },
+    get initialized() { return engine.initialized; },
     get state() { return engine.state; },
     get pending() { return gateway.pending(); },
     get closed() {

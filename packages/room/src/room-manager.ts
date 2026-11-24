@@ -1232,6 +1232,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       const { room, member, chat } = await loadChatContext(id, actorId);
       const session = sessions.get(id);
       if (disposed || expected !== session) throw new RoomError('game-not-started', 'session changed during chat lookup');
+      if (session && !session.initialized) throw new RoomError('game-busy', '正在开局，请稍后发送');
       if (session) session.syncMembers(room.members);
       if (operation && !session) throw new RoomError('game-not-started', 'no game session is attached to this room');
       const record = operation && session && chatOperationRecord(id, actorId, channel, operation, { room, member, session });

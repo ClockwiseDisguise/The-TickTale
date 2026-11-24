@@ -1,5 +1,5 @@
 import type {
-  GameArchiveActor, GameArchiveEventInput, GameArchiveEventPayload, GameArchiveParticipantUpdate, GameArchiveRepository, GameArchiveUpdate,
+  GameArchiveActor, GameArchiveEventInput, GameArchiveEventPayload, GameArchiveParticipantUpdate, GameArchiveRepository, GameArchiveStart, GameArchiveUpdate,
 } from '@ticktale/accounts';
 import type { AccountId, GameId, JournalEntry } from '@ticktale/core';
 import type { FinishedGame, RoomArchiveObserver, RoomChatEvent, RoomView } from '@ticktale/room';
@@ -54,6 +54,24 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, now
       }
     }
   }
+  async function register(input: GameArchiveStart) {
+    const { gameId } = input;
+    try { await retry(() => repository.start(input)); } catch {
+      active.delete(gameId);
+      const endedAt = now();
+      // A rejected write may already have committed. Roll back only a row that exists.
+      const reconcile = async () => {
+        const row = await repository.detail({ kind: 'admin' }, gameId);
+        if (row?.status === 'running') await repository.update(gameId, { status: 'interrupted', endedAt });
+        terminalRepairs.delete(reconcile);
+      };
+      terminalRepairs.set(reconcile, gameId);
+      try { await retry(reconcile); } catch { /* A later flush will retry reconciliation. */ }
+      logger.error('game archive registration failed (game ' + gameId + ')');
+      throw new Error('game archive registration failed');
+    }
+  }
+
   function enqueue(gameId: GameId, write: () => Promise<void>) {
     const previous = tails.get(gameId) ?? Promise.resolve();
     return track(gameId, previous.then(async () => {
@@ -112,7 +130,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, now
     },
   };
   async function flush(gameId?: GameId) {
-    if (gameId) { while (tails.has(gameId)) await tails.get(gameId); }
+    if (gameId) { while (tails.has(gameId)) await Promise.allSettled([tails.get(gameId)!]); }
     else { while (tails.size) await Promise.allSettled(tails.values()); }
     const failures: unknown[] = [];
     for (const [save, id] of [...terminalRepairs]) {
@@ -145,15 +163,9 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, now
       const ai = players.filter(actor => actor.actorType === 'ai').length;
       const accounts = new Set(participants.flatMap(actor => actor.accountId === null ? [] : [actor.accountId]));
       active.set(gameId, { actors: participants, accounts, orders: new Map(), players: new Map(), finished: false });
-      try {
-        await track(gameId, repository.start({ gameId, roomId: room.id, title: room.title, startedAt: room.updatedAt,
-          source: simulator ? 'simulation' : 'room', roster: !ai ? 'human' : ai === players.length ? 'ai' : 'mixed',
-          storytellerType: room.storyteller.kind, participants }));
-      } catch {
-        active.delete(gameId);
-        logger.error('game archive registration failed (game ' + gameId + ')');
-        throw new Error('game archive registration failed');
-      }
+      await track(gameId, register({ gameId, roomId: room.id, title: room.title, startedAt: room.updatedAt,
+        source: simulator ? 'simulation' : 'room', roster: !ai ? 'human' : ai === players.length ? 'ai' : 'mixed',
+        storytellerType: room.storyteller.kind, participants }));
     },
     chat(event: RoomChatEvent) {
       if (!event.gameId || event.channel !== 'public' || !event.publication) return;

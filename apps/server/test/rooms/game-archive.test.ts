@@ -94,3 +94,72 @@ it('retries a known terminal result at shutdown after an extended storage outage
     status: 'finished', endedAt: 12, revealed: true, winner: 'good', participants: expect.arrayContaining([expect.objectContaining({ role: 'soldier' })]),
   });
 });
+
+const registrationRoom: RoomView = {
+  id: '111111' as RoomId, title: '', status: 'playing', hostId: 'host' as AccountId, storyteller: { kind: 'ai' },
+  seatCount: 5, memberLimit: 6, spectatorVisibility: 'public',
+  members: [{ accountId: 'host' as AccountId, seat: 1, displayName: 'Host', joinedAt: 0 }],
+  version: 1, createdAt: 1, updatedAt: 10,
+};
+
+it('retries the identical registration after a lost commit acknowledgement', async () => {
+  const archive = createInMemoryGameArchiveRepository();
+  const gameId = 'registration' as GameId;
+  const recorder = createGameArchiveRecorder(archive, () => 20, { info() {}, warn() {}, error() {} });
+  const persist = archive.start.bind(archive);
+  const start = vi.spyOn(archive, 'start').mockImplementationOnce(async input => {
+    await persist(input);
+    throw Error('lost acknowledgement');
+  });
+  await recorder.start(registrationRoom, gameId);
+  expect(start).toHaveBeenCalledTimes(2);
+  expect(start.mock.calls[1]).toEqual(start.mock.calls[0]);
+  expect(await archive.detail({ kind: 'admin' }, gameId)).toMatchObject({ status: 'running' });
+  await recorder.dispose();
+  expect(await archive.detail({ kind: 'admin' }, gameId)).toMatchObject({ status: 'interrupted', revealed: false });
+});
+
+it.each([true, false])('reconciles an uncertain registration during shutdown (committed=%s)', async committed => {
+  const archive = createInMemoryGameArchiveRepository();
+  const gameId = 'uncertain-registration' as GameId;
+  const logger = { info() {}, warn() {}, error: vi.fn() };
+  const recorder = createGameArchiveRecorder(archive, () => 20, logger);
+  const persist = archive.start.bind(archive);
+  const detail = archive.detail.bind(archive);
+  const failure = Error('sensitive bind parameters');
+  vi.spyOn(archive, 'start').mockImplementation(async input => {
+    if (committed) await persist(input);
+    throw failure;
+  });
+  const lookup = vi.spyOn(archive, 'detail').mockRejectedValue(failure);
+  await expect(recorder.start(registrationRoom, gameId)).rejects.toThrow('game archive registration failed');
+  recorder.interrupt(gameId);
+  await expect(recorder.flush(gameId)).rejects.toThrow('game archive flush failed');
+  await expect(recorder.dispose()).rejects.toThrow('game archive flush failed');
+  lookup.mockImplementation(detail);
+  await recorder.dispose();
+  const row = await detail({ kind: 'admin' }, gameId);
+  if (committed) expect(row).toMatchObject({ status: 'interrupted', endedAt: 20, revealed: false });
+  else expect(row).toBeUndefined();
+  expect(JSON.stringify(logger.error.mock.calls)).not.toContain(failure.message);
+});
+
+it('drains an in-flight registration that committed but never returned confirmation', async () => {
+  const archive = createInMemoryGameArchiveRepository();
+  const gameId = 'registration-in-flight' as GameId;
+  const recorder = createGameArchiveRecorder(archive, () => 20, { info() {}, warn() {}, error() {} });
+  const persist = archive.start.bind(archive);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  vi.spyOn(archive, 'start').mockImplementation(async input => {
+    await persist(input);
+    await gate;
+    throw Error('lost acknowledgement');
+  });
+  const registration = recorder.start(registrationRoom, gameId);
+  const drain = recorder.flush(gameId);
+  release();
+  await expect(registration).rejects.toThrow('game archive registration failed');
+  expect(await archive.detail({ kind: 'admin' }, gameId)).toMatchObject({ status: 'interrupted', endedAt: 20, revealed: false });
+  await drain;
+});
