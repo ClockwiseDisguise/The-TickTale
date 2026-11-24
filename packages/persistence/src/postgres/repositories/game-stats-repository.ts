@@ -4,8 +4,9 @@ import type {
   GameStatsSummary, SetFavoriteResult,
 } from '@ticktale/accounts';
 import { MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from '@ticktale/accounts';
-import { and, asc, desc, eq, gt, inArray, notExists, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import { legacyArchive, legacyArchiveEvents } from '../../game-archive.js';
 import { journalPage, journalPageSize } from '../../journal-page.js';
 import * as schema from '../schema/index.js';
 
@@ -17,8 +18,8 @@ const JOURNAL_INSERT_BATCH = 500;
 
 /**
  * 共享对局记录 + 账号引用：game_records 每局一份，account_game_results 是
- * 账号指针并携带本人结果。写入时按最近 20 条裁剪非收藏引用，引用归零后
- * 同一事务删除共享记录；累计统计另存，不随窗口回退。
+ * 账号指针并携带本人结果。写入时按最近 20 条裁剪非收藏引用，
+ * 共享档案与累计统计均不随窗口裁剪。
  */
 export function createPostgresGameStatsRepository<TResult extends PgQueryResultHKT>(
   database: Database<TResult>,
@@ -31,23 +32,16 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
   const roleTable = schema.accountRoleStats;
 
   const entryOf = (row: {
-    gameId: GameId; role: string; alignment: 'good' | 'evil'; won: boolean; favorited: boolean; endedAt: number;
+    gameId: GameId; role: string; alignment: 'good' | 'evil'; won: boolean; favorited: boolean; endedAt: number | null;
   }): GameHistoryEntry => ({
     gameId: row.gameId,
     role: row.role as GameHistoryEntry['role'],
     alignment: row.alignment,
     won: row.won,
-    endedAt: row.endedAt,
+    // 同一事务在插入账号引用前写入结束时间。
+    endedAt: row.endedAt!,
     favorited: row.favorited,
   });
-
-  const deleteOrphans = async (tx: Tx<TResult>, gameIds: readonly GameId[]): Promise<void> => {
-    if (gameIds.length === 0) return;
-    await tx.delete(gameRecords).where(and(
-      inArray(gameRecords.gameId, [...gameIds]),
-      notExists(tx.select({ one: sql`1` }).from(records).where(eq(records.gameId, gameRecords.gameId))),
-    ));
-  };
 
   /** 只裁非收藏引用：收藏可以落在最近窗口之外，这种情况不占最近 20 条的位置。 */
   const prune = async (tx: Tx<TResult>, accountId: AccountId): Promise<void> => {
@@ -68,7 +62,6 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
       inArray(records.gameId, evicted),
       eq(records.favorited, false),
     ));
-    await deleteOrphans(tx, evicted);
   };
 
   const incrementCounters = async (tx: Tx<TResult>, player: GameResult['players'][number]): Promise<void> => {
@@ -111,11 +104,35 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
     async record(result) {
       if (result.players.length === 0) return;
       await database.transaction(async (tx) => {
-        await tx.insert(gameRecords).values({
+        const [newArchive] = await tx.insert(gameRecords).values({
           gameId: result.gameId,
           winner: result.winner,
           endedAt: result.endedAt,
-        }).onConflictDoNothing();
+          revealed: true,
+          incomplete: true,
+        }).onConflictDoNothing().returning({ gameId: gameRecords.gameId });
+        // 即使最近窗口已经裁掉账号引用，重试也只记录一次累计统计。
+        const [claimed] = await tx.update(gameRecords).set({
+          statsRecorded: true,
+          winner: sql`coalesce(${gameRecords.winner}, ${result.winner})`,
+          endedAt: sql`case when ${gameRecords.status} = 'finished' then coalesce(${gameRecords.endedAt}, ${result.endedAt})
+            else ${result.endedAt} end`,
+        }).where(and(
+          eq(gameRecords.gameId, result.gameId), eq(gameRecords.roster, 'human'), eq(gameRecords.statsRecorded, false),
+        )).returning({ gameId: gameRecords.gameId });
+        if (!claimed) return;
+        if (newArchive) {
+          const legacy = legacyArchive(result);
+          const results = new Map(result.players.map(player => [player.accountId, player]));
+          await tx.insert(schema.gameArchiveParticipants).values(legacy.participants.map(actor => {
+            const { role, alignment, won, alive } = results.get(actor.accountId!)!;
+            return { ...actor, gameId: result.gameId, role, alignment, won, alive };
+          }));
+          const entries = legacyArchiveEvents(result).map(event => ({ ...event, gameId: result.gameId }));
+          for (let index = 0; index < entries.length; index += JOURNAL_INSERT_BATCH) {
+            await tx.insert(schema.gameArchiveEvents).values(entries.slice(index, index + JOURNAL_INSERT_BATCH));
+          }
+        }
         // 快照与账号引用分开写：账号引用会被窗口裁剪，详情名单不能跟着缺人。
         await tx.insert(participants).values(result.players.map(player => ({
           gameId: result.gameId,
@@ -127,18 +144,9 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
           won: player.won,
           alive: player.alive,
         }))).onConflictDoNothing();
-        // 日志先于账号引用写入：重试时即便引用已存在，也能补上首次失败的日志；
-        // 整局保留首次写入的日志，已有任意条目时不再追加。
-        if (result.journal.length > 0) {
-          const [storedJournal] = await tx.select({ one: sql`1` }).from(journalEntries)
-            .where(eq(journalEntries.gameId, result.gameId)).limit(1);
-          if (!storedJournal) {
-            const rows = result.journal.map(entry => ({ gameId: result.gameId, seq: entry.seq, entry }));
-            for (let index = 0; index < rows.length; index += JOURNAL_INSERT_BATCH) {
-              await tx.insert(journalEntries).values(rows.slice(index, index + JOURNAL_INSERT_BATCH))
-                .onConflictDoNothing();
-            }
-          }
+        const rows = result.journal.map(entry => ({ gameId: result.gameId, seq: entry.seq, entry }));
+        for (let index = 0; index < rows.length; index += JOURNAL_INSERT_BATCH) {
+          await tx.insert(journalEntries).values(rows.slice(index, index + JOURNAL_INSERT_BATCH)).onConflictDoNothing();
         }
         const inserted = await tx.insert(records).values(result.players.map(player => ({
           accountId: player.accountId,
@@ -150,7 +158,7 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
         }))).onConflictDoNothing().returning({ accountId: records.accountId });
         if (inserted.length === 0) return;
         const players = new Map(result.players.map(player => [player.accountId, player] as const));
-        for (const { accountId } of inserted) {
+        for (const { accountId } of inserted.sort((left, right) => left.accountId.localeCompare(right.accountId))) {
           const player = players.get(accountId);
           if (!player) continue;
           await incrementCounters(tx, player);
@@ -212,7 +220,7 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
           .where(eq(participants.gameId, gameId))
           .orderBy(asc(participants.seat)),
       ]);
-      if (!game) return undefined;
+      if (!game?.winner || game.endedAt === null) return undefined;
       return { gameId, winner: game.winner, endedAt: game.endedAt, players };
     },
     async journal(viewerId, ownerId, gameId, afterSeq, limit): Promise<GameJournalRead> {

@@ -2,6 +2,7 @@ import { AccountError, createGameStatsService } from '@ticktale/accounts';
 import type { GamePlayerResult, GameResult, GameStatsRepository } from '@ticktale/accounts';
 import type { AccountId, Alignment, GameId, JournalEntry, RoleId } from '@ticktale/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import * as persistence from '../src/index.js';
 import { createInMemoryGameStatsRepository, createPostgresGameStatsRepository } from '../src/index.js';
 import { createPgliteTestDatabase } from '../src/testing/index.js';
 
@@ -94,6 +95,8 @@ async function expectWindow(repository: GameStatsRepository) {
   expect(history.favorites).toEqual([]);
   const stats = createGameStatsService(repository);
   expect((await stats.getStats(alice)).total).toEqual({ games: 21, wins: 11 });
+  await repository.record(game('recent-1', 2_001, [player(alice, 'washerwoman', 'good', true)]));
+  expect((await stats.getStats(alice)).total).toEqual({ games: 21, wins: 11 });
   // 引用滑出窗口后详情不可读，仍在窗口内的对局保留完整快照。
   expect(await repository.detail(alice, 'recent-1' as GameId)).toBeUndefined();
   expect(await repository.detail(alice, 'recent-21' as GameId)).toMatchObject({
@@ -184,7 +187,10 @@ describe('in-memory game stats repository', () => {
   });
 
   it('keeps the latest 20 references while cumulative stats keep growing', async () => {
-    await expectWindow(createInMemoryGameStatsRepository());
+    const archive = persistence.createInMemoryGameArchiveRepository();
+    await expectWindow(createInMemoryGameStatsRepository(archive));
+    expect(await archive.detail({ kind: 'participant', accountId: alice }, 'recent-1' as GameId))
+      .toMatchObject({ status: 'finished', source: 'legacy' });
   });
 
   it('pages the truth journal for participants only', async () => {
@@ -204,7 +210,7 @@ describe('PostgreSQL game stats repository', () => {
   let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
   beforeAll(async () => { database = await createPgliteTestDatabase(); }, 30_000);
   beforeEach(async () => {
-    await database.client.exec('TRUNCATE TABLE game_journal_entries, game_participants, account_game_results, game_records, account_stats, account_role_stats');
+    await database.client.exec('TRUNCATE TABLE game_records, account_stats, account_role_stats CASCADE');
   });
   afterAll(async () => { await database?.client.close(); });
 
@@ -261,7 +267,7 @@ describe('PostgreSQL game stats repository', () => {
     expect((await repository.history(alice)).favorites).toHaveLength(20);
   });
 
-  it('deletes a shared game record only after its last reference is pruned', async () => {
+  it('keeps the shared archive after its last reference leaves the recent window', async () => {
     const repository = createPostgresGameStatsRepository(database.db);
     await repository.record(first);
     expect(await countRecords('game-1')).toBe(1);
@@ -283,19 +289,22 @@ describe('PostgreSQL game stats repository', () => {
     });
     expect(await repository.detail(alice, 'game-1' as GameId)).toBeUndefined();
 
-    // Bob 的引用也被挤出后，共享记录与参与者快照一起删除。
+    // Bob 的引用也被挤出后，独立档案和日志保留。
     for (let index = 1; index <= 20; index += 1) {
       await repository.record(game(`bob-${index}`, 3_000 + index, [
         player(bob, 'washerwoman', 'good', true),
       ]));
     }
-    expect(await countRecords('game-1')).toBe(0);
-    expect(await countJournals('game-1')).toBe(0);
+    expect(await countRecords('game-1')).toBe(1);
+    expect(await countJournals('game-1')).toBe(1);
+    const archive = persistence.createPostgresGameArchiveRepository(database.db);
+    expect(await archive.detail({ kind: 'participant', accountId: bob }, 'game-1' as GameId))
+      .toMatchObject({ status: 'finished', source: 'legacy' });
     expect(await repository.detail(bob, 'game-1' as GameId)).toBeUndefined();
     expect(await repository.journal(bob, bob, 'game-1' as GameId, 0, 10)).toBe('not-found');
   });
 
-  it('keeps a shared game record while any account still favorites it', async () => {
+  it('keeps the shared archive when an old favorite is removed', async () => {
     const repository = createPostgresGameStatsRepository(database.db);
     await repository.record(first);
     expect(await repository.setFavorite(alice, 'game-1' as GameId, true)).toBe('updated');
@@ -305,6 +314,6 @@ describe('PostgreSQL game stats repository', () => {
     }
     expect(await countRecords('game-1')).toBe(1);
     expect(await repository.setFavorite(alice, 'game-1' as GameId, false)).toBe('updated');
-    expect(await countRecords('game-1')).toBe(0);
+    expect(await countRecords('game-1')).toBe(1);
   });
 });

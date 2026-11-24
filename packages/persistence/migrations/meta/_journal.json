@@ -141,6 +141,13 @@
       "when": 1795444723770,
       "tag": "0019_neat_joshua_kane",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795539707698,
+      "tag": "0020_game_archive_ai_debug",
+      "breakpoints": true
     }
   ]
 }

@@ -1,10 +1,12 @@
 import type { AccountId, Alignment, GameId, JournalEntry, RoleId } from '@ticktale/core';
 import type {
-  GameDetail, GameDetailPlayer, GameHistory, GameHistoryEntry, GameJournalRead, GameResult, GameStatsCount,
+  GameArchiveRepository, GameDetail, GameDetailPlayer, GameHistory, GameHistoryEntry, GameJournalRead, GameResult, GameStatsCount,
   GameStatsRepository, GameStatsSummary, SetFavoriteResult,
 } from '@ticktale/accounts';
 import { MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from '@ticktale/accounts';
+import { legacyArchive, legacyArchiveEvents, legacyArchiveOutcome } from '../game-archive.js';
 import { journalPage } from '../journal-page.js';
+import { createInMemoryGameArchiveRepository } from './game-archive-repository.js';
 
 interface StoredResult {
   role: RoleId;
@@ -16,8 +18,7 @@ interface StoredResult {
 interface StoredGame {
   winner: Alignment;
   endedAt: number;
-  refs: Set<AccountId>;
-  /** 终局参与者快照；不随账号引用裁剪，只在对局记录整体回收时丢弃。 */
+  /** 终局参与者快照独立于账号窗口。 */
   players: readonly GameDetailPlayer[];
   participants: ReadonlySet<AccountId>;
   journal: readonly JournalEntry[];
@@ -34,13 +35,16 @@ interface Totals {
 }
 
 /**
- * 单进程内存账本，只用于开发和测试；共享记录、引用计数与累计计数的语义
+ * 单进程内存账本，只用于开发和测试；共享档案、窗口引用与累计计数的语义
  * 与 PostgreSQL 实现一致。
  */
-export function createInMemoryGameStatsRepository(): GameStatsRepository {
+export function createInMemoryGameStatsRepository(
+  archive: GameArchiveRepository = createInMemoryGameArchiveRepository(),
+): GameStatsRepository {
   const byAccount = new Map<AccountId, Map<GameId, StoredResult>>();
   const byGame = new Map<GameId, StoredGame>();
   const totals = new Map<AccountId, Totals>();
+  const pending = new Map<GameId, Promise<void>>();
 
   const entryOf = (gameId: GameId, result: StoredResult): GameHistoryEntry => ({
     gameId,
@@ -64,10 +68,6 @@ export function createInMemoryGameStatsRepository(): GameStatsRepository {
     if (!account) return;
     account.delete(gameId);
     if (account.size === 0) byAccount.delete(accountId);
-    const game = byGame.get(gameId);
-    if (!game) return;
-    game.refs.delete(accountId);
-    if (game.refs.size === 0) byGame.delete(gameId);
   };
 
   /** 只裁非收藏引用；收藏可以落在最近窗口之外。 */
@@ -97,37 +97,52 @@ export function createInMemoryGameStatsRepository(): GameStatsRepository {
     account.roles.set(player.role, { games: role.games + 1, wins: role.wins + win });
   };
 
+  const record = async (result: GameResult): Promise<void> => {
+    const existing = await archive.detail({ kind: 'admin' }, result.gameId);
+    if (existing && existing.roster !== 'human') return;
+    if (!existing || existing.source === 'legacy') {
+      await archive.start(legacyArchive(result));
+      await archive.upsertEvents(result.gameId, legacyArchiveEvents(result));
+      await archive.update(result.gameId, legacyArchiveOutcome(result));
+    }
+    byGame.set(result.gameId, {
+      winner: existing?.winner ?? result.winner,
+      endedAt: existing?.status === 'finished' ? existing.endedAt ?? result.endedAt : result.endedAt,
+      players: result.players.map(({ seat, displayName, role, alignment, won, alive }) => (
+        { seat, displayName, role, alignment, won, alive }
+      )).sort((left, right) => left.seat - right.seat),
+      participants: new Set(result.players.map(player => player.accountId)),
+      journal: [...result.journal],
+    });
+    const changed = new Set<AccountId>();
+    for (const player of result.players) {
+      let account = byAccount.get(player.accountId);
+      if (!account) {
+        account = new Map();
+        byAccount.set(player.accountId, account);
+      }
+      if (account.has(result.gameId)) continue;
+      account.set(result.gameId, {
+        role: player.role, alignment: player.alignment, won: player.won, favorited: false,
+      });
+      increment(player);
+      changed.add(player.accountId);
+    }
+    for (const accountId of changed) prune(accountId);
+  };
+
   return {
     async record(result) {
-      if (result.players.length === 0) return;
-      if (!byGame.has(result.gameId)) {
-        byGame.set(result.gameId, {
-          winner: result.winner,
-          endedAt: result.endedAt,
-          refs: new Set(),
-          players: result.players.map(({ seat, displayName, role, alignment, won, alive }) => (
-            { seat, displayName, role, alignment, won, alive }
-          )).sort((left, right) => left.seat - right.seat),
-          participants: new Set(result.players.map(player => player.accountId)),
-          journal: [...result.journal],
-        });
+      if (result.players.length === 0 || byGame.has(result.gameId)) return;
+      const inFlight = pending.get(result.gameId);
+      if (inFlight) return inFlight;
+      const work = record(result);
+      pending.set(result.gameId, work);
+      try {
+        await work;
+      } finally {
+        pending.delete(result.gameId);
       }
-      const changed = new Set<AccountId>();
-      for (const player of result.players) {
-        let account = byAccount.get(player.accountId);
-        if (!account) {
-          account = new Map();
-          byAccount.set(player.accountId, account);
-        }
-        if (account.has(result.gameId)) continue;
-        account.set(result.gameId, {
-          role: player.role, alignment: player.alignment, won: player.won, favorited: false,
-        });
-        byGame.get(result.gameId)!.refs.add(player.accountId);
-        increment(player);
-        changed.add(player.accountId);
-      }
-      for (const accountId of changed) prune(accountId);
     },
     async summary(accountId): Promise<GameStatsSummary> {
       const account = totals.get(accountId);
