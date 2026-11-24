@@ -5,16 +5,16 @@ import { publicError, type AccountEvent, type Application, type ChatEvent, type 
 import type { AccountId, CharacterRegistry, DecisionGateway, DecisionId, GameId, RandomSource, RoleId, RoomId, Storyteller } from '@ticktale/core';
 import { accountProfileSchema, activeRoomResponseSchema, CHAT_PAGE_SIZE, JOURNAL_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type SnapshotDto } from '@ticktale/protocol';
 import { RoomError, createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type ChatChannelInput, type RoomGameCommand, type RoomView } from '@ticktale/room';
-import { createRoomAiRuntime, type RoomAiRuntimeOptions } from '../ai-player/runtime/room-ai-runtime.js';
-import { readCookie } from '../http/cookies.js';
-import { mapChatEntry, mapChatPage, mapGameSnapshot, mapJournalPage } from './view-mapper.js';
-import { roleCatalogue } from './roles.js';
-import { createRandomSource } from './random.js';
-import { createStorytellerBridge } from './services/storyteller-bridge.js';
-import { createRoomLlmStoryteller } from './services/room-llm-storyteller.js';
-import { createFriendInvitationService } from './services/friend-invitations.js';
-import type { AccountServices } from '../composition/services.js';
-import { consoleLogger, type Logger } from '../logger.js';
+import { createRoomAiRuntime, type RoomAiRuntimeOptions } from './ai-player/runtime/room-ai-runtime.js';
+import { readCookie } from '../interfaces/http/cookies.js';
+import { mapChatEntry, mapChatPage, mapGameSnapshot, mapJournalPage } from './rooms/view-mapper.js';
+import { roleCatalogue } from './rooms/roles.js';
+import { createRandomSource } from '../infrastructure/random.js';
+import { createStorytellerBridge } from './storyteller/storyteller-bridge.js';
+import { createRoomLlmStoryteller } from './storyteller/room-llm-storyteller.js';
+import { createFriendInvitationService } from './friends/friend-invitations.js';
+import type { AccountServices } from './accounts/services.js';
+import { consoleLogger, type Logger } from '../infrastructure/logger.js';
 
 export interface ApplicationOptions {
   readonly now?: () => number;
@@ -27,7 +27,7 @@ export interface ApplicationOptions {
   readonly manualClock?: boolean;
   readonly manualProgression?: boolean;
   readonly recordGame?: boolean;
-  readonly releaseBuild?: NonNullable<import('./services/room-game-usage.js').RoomGameUsageSummary['build']>;
+  readonly releaseBuild?: NonNullable<import('./rooms/room-game-usage.js').RoomGameUsageSummary['build']>;
   readonly releaseGames?: { start(gameId: string): void; stop(gameId: string): void };
   readonly createRoomPlayer?: RoomAiRuntimeOptions['createPlayer'];
   readonly onRoomUsage?: RoomAiRuntimeOptions['onUsage'];

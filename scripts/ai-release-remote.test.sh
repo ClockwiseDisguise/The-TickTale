@@ -13,11 +13,11 @@ drain="$root/.data/.release-drain"
 old=$(printf a%.0s {1..40})
 candidate=$(printf b%.0s {1..40})
 mkdir -p "$root/.data/ticktale" "$web" "$root/apps/web/dist" "$root/scripts" \
-  "$root/apps/server/src/ai-player/presets" "$root/packages/characters/src/knowledge" \
+  "$root/apps/server/src/application/ai-player/presets" "$root/packages/characters/src/knowledge" \
   "$root/packages/persistence/src" "$root/packages/persistence/migrations"
 printf '%s\n' original > "$root/.data/ticktale/record"
 for file in package.json apps/server/package.json packages/{characters,persistence}/package.json \
-  packages/characters/src/knowledge/manifest.json apps/server/src/ai-player/presets/manifest.json; do
+  packages/characters/src/knowledge/manifest.json apps/server/src/application/ai-player/presets/manifest.json; do
   echo '{}' > "$root/$file"
 done
 echo pinned > "$root/pnpm-lock.yaml"

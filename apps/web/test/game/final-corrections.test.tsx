@@ -7,7 +7,7 @@ import { createGameSession } from '../../../../packages/room/src/game-session';
 import { createTestRandom, createTestRegistry } from '../../../../packages/room/test/test-kit';
 import { nominateForTest } from '../../../../packages/room/test/day-test-helpers';
 import { slayer, virgin, scarletWoman } from '../../../../packages/characters/src/index';
-import { mapGameSnapshot } from '../../../server/src/application/view-mapper';
+import { mapGameSnapshot } from '../../../server/src/application/rooms/view-mapper';
 import { createRemoteAdapter } from '../../src/features/game/adapter/createRemoteAdapter';
 import { VotingPanel } from '../../src/features/game/day/VotingPanel';
 import { SeatRing } from '../../src/features/game/seats/SeatRing';

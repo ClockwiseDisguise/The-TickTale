@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { importWeb, labDir, rootDir, webDir } from '../deps.mjs';
-import { sessionCookie } from '../../apps/server/src/http/cookies.ts';
+import { sessionCookie } from '../../apps/server/src/interfaces/http/cookies.ts';
 
 const fsUrl = file => `/@fs/${file.replaceAll('\\', '/')}`;
 const document = (body, script) => `<!doctype html><html lang="zh-CN"><head>

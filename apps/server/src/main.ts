@@ -1,6 +1,6 @@
 import { createServer } from './server.js';
-import { readServerConfig } from './config/env.js';
-import { consoleLogger } from './logger.js';
+import { readServerConfig } from './infrastructure/env.js';
+import { consoleLogger } from './infrastructure/logger.js';
 async function main(): Promise<void> {
   const config = readServerConfig();
   const server = await createServer({ config });

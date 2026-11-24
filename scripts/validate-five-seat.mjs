@@ -221,10 +221,14 @@ const logger = {
 };
 let close;
 async function main() {
-  const { createAccountContainer } = await loadSource('apps/server/src/composition/container');
+  const baseline = variant === 'old';
+  const { createAccountContainer } = await loadSource(baseline
+    ? 'apps/server/src/composition/container' : 'apps/server/src/infrastructure/account-container');
   const { createApplication } = await loadSource('apps/server/src/application/create-application');
-  const { readServerConfig } = await loadSource('apps/server/src/config/env');
-  const { createPlayerWikiKnowledge } = await loadSource('apps/server/src/application/services/player-wiki-knowledge');
+  const { readServerConfig } = await loadSource(baseline
+    ? 'apps/server/src/config/env' : 'apps/server/src/infrastructure/env');
+  const { createPlayerWikiKnowledge } = await loadSource(baseline
+    ? 'apps/server/src/application/services/player-wiki-knowledge' : 'apps/server/src/application/ai-player/player-wiki-knowledge');
   const { clientRequestSchema, PROTOCOL_VERSION } = await loadSource('packages/protocol/src/index');
   const { createLlmPlayer } = await loadSource('packages/llm/src/index');
   const { troubleBrewingCatalogue } = await loadSource('packages/characters/src/index');
@@ -272,7 +276,7 @@ async function main() {
     read = async () => (await instance.mine(owner)).state.snapshot;
   }
   else {
-    const { createRoomPlayerModel } = await loadSource('apps/server/src/ai-player/runtime/room-player-model');
+    const { createRoomPlayerModel } = await loadSource('apps/server/src/application/ai-player/runtime/room-player-model');
     instance = createApplication(container, config.cookieName, {
       now, manualClock: true, logger, random: gameRandom, playerRandom: playerRandom.next, onRoomUsage: s => {
         report.ledger = s;

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { access, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -43,9 +43,12 @@ async function describe(root, revision, web) {
     const path = 'packages/' + pkg + '/src';
     sources.push([path, await digestTree(join(root, path))]);
   }
+  // A restored release may still use the previous server layout.
+  const playerDir = existsSync(join(root, 'apps/server/src/application/ai-player'))
+    ? 'apps/server/src/application/ai-player' : 'apps/server/src/ai-player';
   return { revision, serverSha256: sha(JSON.stringify(sources)), webSha256: await digestTree(web, 'release.json'),
     knowledgeSha256: await manifestHash(join(root, 'packages/characters/src/knowledge/manifest.json')),
-    presetsSha256: await manifestHash(join(root, 'apps/server/src/ai-player/presets/manifest.json')) };
+    presetsSha256: await manifestHash(join(root, playerDir, 'presets/manifest.json')) };
 }
 export async function stampRelease(root, revision) {
   const web = join(root, 'apps/web/dist'), result = await describe(root, revision, web);

@@ -28,17 +28,21 @@ function provenance(root: string) {
   return { sourceRevision: git(root, ['rev-parse', 'HEAD']).trim(), sourceDigest: digest(files.map(path => `${path}\0${existsSync(resolve(root, path)) ? digest(readFileSync(resolve(root, path), 'utf8')) : 'deleted'}`).join('\n')) };
 }
 async function modules(root: string) {
-  const current = resolve(root, 'apps/server/src/ai-player/runtime/room-ai-players.ts');
+  // Prompt comparisons can load either side of the server directory reorganization.
+  const playerDir = 'apps/server/src/application/ai-player';
+  const grouped = existsSync(resolve(root, playerDir));
+  const runtime = (grouped ? playerDir : 'apps/server/src/ai-player') + '/runtime/';
+  const knowledgeModule = grouped ? playerDir + '/player-wiki-knowledge.ts' : 'apps/server/src/application/services/player-wiki-knowledge.ts';
   const source = (path: string) => import(pathToFileURL(resolve(root, path)).href);
-  if (!existsSync(current)) {
+  if (!existsSync(resolve(root, runtime, 'room-ai-players.ts'))) {
     const controller = await source('apps/server/src/application/services/room-ai-players.ts');
     const provider = await source('packages/llm/src/player/provider.ts');
     return { controller: controller.createRoomAiPlayers as ControllerFactory, provider: provider.createLlmPlayer as ProviderFactory };
   }
   const [players, presets, memory, model, knowledge] = await Promise.all([
-    source('apps/server/src/ai-player/runtime/room-ai-players.ts'), source('apps/server/src/ai-player/runtime/player-presets.ts'),
-    source('apps/server/src/ai-player/runtime/room-ai-memory.ts'), source('apps/server/src/ai-player/runtime/room-player-model.ts'),
-    source('apps/server/src/application/services/player-wiki-knowledge.ts'),
+    source(runtime + 'room-ai-players.ts'), source(runtime + 'player-presets.ts'),
+    source(runtime + 'room-ai-memory.ts'), source(runtime + 'room-player-model.ts'),
+    source(knowledgeModule),
   ]);
   const wiki = knowledge.createPlayerWikiKnowledge();
   const release = presets.loadPlayerPresets();

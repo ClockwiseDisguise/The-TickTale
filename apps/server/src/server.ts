@@ -1,18 +1,18 @@
 import { createServer as createNodeServer, type Server } from 'node:http';
 import { mountWebSocket } from '@ticktale/communication';
 import { createApplication, type ApplicationOptions } from './application/create-application.js';
-import { createCaptchaService, type CaptchaService } from './captcha/captcha-service.js';
-import { createAccountContainer, type AccountContainer } from './composition/container.js';
-import { readServerConfig, type ServerConfig } from './config/env.js';
-import { createHttpHandler } from './http/handler.js';
-import { consoleLogger, type Logger } from './logger.js';
-import { createSinglePlayerService } from './application/services/single-player.js';
+import { createCaptchaService, type CaptchaService } from './application/accounts/captcha/captcha-service.js';
+import { createAccountContainer, type AccountContainer } from './infrastructure/account-container.js';
+import { readServerConfig, type ServerConfig } from './infrastructure/env.js';
+import { createHttpHandler } from './interfaces/http/handler.js';
+import { consoleLogger, type Logger } from './infrastructure/logger.js';
+import { createSinglePlayerService } from './application/simulator/single-player.js';
 import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import type { ChatFetch } from '@ticktale/llm';
-import { createRoomPlayerModel } from './ai-player/runtime/room-player-model.js';
+import { createRoomPlayerModel } from './application/ai-player/runtime/room-player-model.js';
 import type { AccountId } from '@ticktale/core';
-import { createReleaseGate } from './release/gate.js';
-import { createPlayerWikiKnowledge } from './application/services/player-wiki-knowledge.js';
+import { createReleaseGate } from './infrastructure/release-gate.js';
+import { createPlayerWikiKnowledge } from './application/ai-player/player-wiki-knowledge.js';
 
 export interface ServerOptions extends ApplicationOptions {
   readonly config?: ServerConfig;

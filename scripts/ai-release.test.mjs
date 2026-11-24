@@ -17,7 +17,7 @@ test('detects split frontend/backend releases and verifies a paired restore on d
   set('apps/web/dist/index.html', '<script src="/assets/game.js"></script>');
   set('apps/web/dist/assets/game.js', 'let edition = 1;');
   set('apps/server/src/server.ts', 'export const edition = 1;');
-  set('apps/server/src/ai-player/presets/manifest.json', '{"version":"v1"}');
+  set('apps/server/src/application/ai-player/presets/manifest.json', '{"version":"v1"}');
   set('packages/characters/src/knowledge/manifest.json', '{"version":"wiki1"}');
   const old = await stampRelease(live, 'a'.repeat(40));
   assert.deepEqual(Object.keys(old).sort(), ['revision','serverSha256','webSha256','knowledgeSha256','presetsSha256'].sort());
