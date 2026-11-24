@@ -1,4 +1,6 @@
 export type { AccountId, Brand, DecisionId, GameId, RoomId } from './domain/ids.js';
+export { AVATAR_FRAME_ID_PATTERN, MAX_AVATAR_FRAME_NAME_LENGTH } from './domain/avatar-frame.js';
+export { BUBBLE_THEME_ID_PATTERN, BUBBLE_THEME_INT4_MAX, MAX_BUBBLE_THEME_NAME_LENGTH } from './domain/bubble-theme.js';
 export {
   AI_ENTRY_ID_PATTERN,
   AI_PRESET_ID_PATTERN,

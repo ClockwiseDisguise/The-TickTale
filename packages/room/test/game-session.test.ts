@@ -65,7 +65,7 @@ describe('game session', () => {
       const received = history().find(event => event.kind === 'role-action');
       expect(received).toMatchObject({ state: 'received', id: 'role-action:1:1:received', roleId: 'washerwoman' });
       const beforeChat = game.seatHistoryHead(1, accountId);
-      const chat = game.chatSend(spectator, { kind: 'direct', peer: { accountId, displayName: '玩家' } }, '原话');
+      const chat = game.recordChat({ seq: 1, at: 0, sender: spectator, recipient: { accountId, displayName: '玩家' }, body: '原话' });
       expect(chat.publishOrder).toBeGreaterThan(received!.publishOrder);
       game.syncMembers([{ accountId, seat: 1 }]);
       expect(game.seatHistoryHead(1, accountId)).toBe(beforeChat + 1);

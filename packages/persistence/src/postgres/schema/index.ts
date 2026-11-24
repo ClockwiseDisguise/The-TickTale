@@ -1,5 +1,7 @@
 export { accounts } from './accounts.js';
 export { aiPresets } from './ai-presets.js';
+export { avatarFrames } from './avatar-frames.js';
+export { bubbleThemes } from './bubble-themes.js';
 export { accountAiSettings } from './ai-settings.js';
 export { invitationCodes } from './invitation-codes.js';
 export { friendRequests, friendships } from './friends.js';

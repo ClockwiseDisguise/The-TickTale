@@ -16,9 +16,7 @@ import { RoomError } from './errors.js';
 import { assertTime, DEFAULT_TIMES, type GameTimes, type TimeKey } from './timing.js';
 import { toEngineCommand, type RoomCommandResult, type RoomGameCommand } from './game-command.js';
 import { createStorytellerControl, type StorytellerControlView, type StorytellerMode } from './storyteller-control.js';
-import {
-  chatEntryId, createChatLog, type ChatChannel, type ChatEntry, type ChatPage, type ChatPageOptions, type ChatParticipant,
-} from './chat-log.js';
+import { chatEntryId, type ChatEntry, type ChatParticipant } from './chat-log.js';
 
 export type SessionDayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
 export type SessionLifecycle = 'starting' | 'ready' | 'running' | 'ended' | 'failed';
@@ -190,9 +188,8 @@ export interface GameSession {
   project(viewer: GameViewer, options?: GameProjectionOptions): GameView;
   rememberIdentity(seat: number, identity: PlayerKnownIdentity): void;
   knownIdentity(seat: number): PlayerKnownIdentity | undefined;
-  /** 本局聊天：append 不触发 onChange，也不进入快照投影。 */
-  chatSend(sender: ChatParticipant, channel: ChatChannel, body: string): PublishedChat;
-  chatHistory(viewerId: AccountId, channel: ChatChannel, options: ChatPageOptions): ChatPage;
+  /** 将房间已提交的消息登记到本局授权历史，不触发 onChange。 */
+  recordChat(entry: ChatEntry): PublishedChat;
   close(): void;
 }
 
@@ -202,11 +199,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   let members = [...(deps.members ?? [])];
   const publicStatements: NonNullable<StorytellerContextSnapshot['publicStatements']>[number][] = [];
   let scriptRoles: StorytellerContextSnapshot['scriptRoles'] = [];
-  const chat = createChatLog({ gameId: deps.gameId, now });
   const seatNames = members.flatMap(({ seat, displayName }) => seat !== null && displayName !== undefined ? [{ seat, name: displayName }] : []);
   let publishOrder = 0;
   const journalPublications = new Map<number, number>();
-  const chatPublications = new Map<string, Omit<PublishedChat, 'entry'>>();
+  const publicChats: PublishedChat[] = [];
+  const directChats = new Map<AccountId, PublishedChat[]>();
   const votePublications = new Map<number, PublishedVote[]>();
   const roleActionPublications = new Map<number, PublishedRoleAction[]>();
   const grimoireDisplays = new Map<number, { readonly owner: AccountId; readonly players: readonly GrimoireSeat[] }>();
@@ -1082,7 +1079,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     seatNames,
     seatHistoryHead(seat, actorId) {
       captureDeliveries();
-      return (seatStreams.get(seat)?.length ?? 0) + chat.authorizedCount(actorId)
+      return (seatStreams.get(seat)?.length ?? 0) + publicChats.length + (directChats.get(actorId)?.length ?? 0)
         + (votePublications.get(seat)?.length ?? 0) + (roleActionPublications.get(seat)?.length ?? 0);
     },
     seatHistory(seat, actorId) {
@@ -1094,9 +1091,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         return { kind: 'journal', entry: copyJournalEntry(entry), publishOrder: journalPublications.get(seq)!,
           ...(display?.owner === actorId ? { grimoire: structuredClone(display.players) } : {}) };
       });
-      for (const entry of chat.authorizedEntries(actorId)) {
-        events.push({ ...structuredClone(chatPublications.get(chatEntryId(deps.gameId, entry))!), entry });
-      }
+      for (const publication of [...publicChats, ...(directChats.get(actorId) ?? [])]) events.push(structuredClone(publication));
       for (const record of votePublications.get(seat) ?? []) events.push({ ...record });
       for (const record of roleActionPublications.get(seat) ?? []) events.push({ ...record });
       return events.sort((a, b) => a.publishOrder - b.publishOrder);
@@ -1108,9 +1103,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     },
     rememberIdentity(seat, identity) { rememberIdentity(seat, identity); },
     knownIdentity: seat => knowledge.get(seat),
-    chatSend: (sender, channel, body) => {
+    recordChat(entry) {
       captureDeliveries();
-      const entry = chat.send(sender, channel, body);
       const speaker = (participant: ChatParticipant): ChatSpeaker => {
         const nonplayer = { id: participant.accountId, name: participant.displayName };
         if (participant.accountId === deps.storytellerAccountId) return { kind: 'storyteller', ...nonplayer };
@@ -1119,19 +1113,24 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         return { kind: 'spectator', ...nonplayer };
       };
       const day = baseline?.dayNumber ?? 0, phase = baseline?.phase ?? 'night';
-      const publication: Omit<PublishedChat, 'entry'> = { kind: 'chat', id: chatEntryId(deps.gameId, entry), publishOrder: ++publishOrder,
-        day, phase, from: speaker(entry.sender), ...(entry.recipient ? { to: speaker(entry.recipient) } : {}) };
-      chatPublications.set(publication.id, publication);
-      if (channel.kind === 'public') {
-        const seat = members.find(member => member.accountId === sender.accountId)?.seat ?? null;
+      const publication: PublishedChat = { kind: 'chat', id: chatEntryId(deps.gameId, entry), publishOrder: ++publishOrder,
+        day, phase, from: speaker(entry.sender), ...(entry.recipient ? { to: speaker(entry.recipient) } : {}), entry: structuredClone(entry) };
+      if (entry.recipient) {
+        for (const { accountId } of [entry.sender, entry.recipient]) {
+          const publications = directChats.get(accountId) ?? [];
+          publications.push(publication);
+          directChats.set(accountId, publications);
+        }
+      } else {
+        publicChats.push(publication);
+        const seat = members.find(member => member.accountId === entry.sender.accountId)?.seat ?? null;
         publicStatements.push({ seq: entry.seq, journalSeq: engine.state.journal.entries.at(-1)?.seq ?? 0,
           day: engine.state.dayNumber, phase: engine.state.phase, seat,
-          speaker: seat !== null ? 'player' : sender.accountId === deps.storytellerAccountId ? 'storyteller' : 'spectator',
+          speaker: seat !== null ? 'player' : entry.sender.accountId === deps.storytellerAccountId ? 'storyteller' : 'spectator',
           body: entry.body });
       }
-      return { ...structuredClone(publication), entry };
+      return structuredClone(publication);
     },
-    chatHistory: (viewerId, channel, options) => chat.history(viewerId, channel, options),
-    close() { disposed = true; pendingInformation.clear(); publicStatements.length = 0; settleDeclarationReview?.(false); chat.clear(); chatPublications.clear(); grimoireDisplays.clear(); votePublications.clear(); roleActionPublications.clear(); control.dispose(); delivery.close(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
+    close() { disposed = true; pendingInformation.clear(); publicStatements.length = 0; settleDeclarationReview?.(false); publicChats.length = 0; directChats.clear(); grimoireDisplays.clear(); votePublications.clear(); roleActionPublications.clear(); control.dispose(); delivery.close(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
   };
 }

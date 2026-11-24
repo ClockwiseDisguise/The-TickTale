@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
   createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
@@ -50,7 +51,7 @@ async function startServer(
     createInMemoryGameStatsRepository(),
     createInMemoryInvitationCodeRepository(),
     createInMemorySessionStore(),
-    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository() },
+    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository() },
   );
   const captcha = createCaptchaService(captchaOptions);
   const server = createServer(createHttpHandler({
@@ -413,7 +414,7 @@ describe('account HTTP API', () => {
     expect(await read<{ visible: boolean; recordsHidden?: boolean; profile?: unknown }>(visible)).toEqual({
       visible: true,
       recordsHidden: false,
-      profile: { id: alice.id, username: 'alice', displayName: '爱丽丝', avatar: null, createdAt: expect.any(Number) },
+      profile: { id: alice.id, username: 'alice', displayName: '爱丽丝', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: expect.any(Number) },
     });
 
     const friendsOnly = await setVisibility('friends');

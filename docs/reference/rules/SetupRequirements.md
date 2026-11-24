@@ -1,6 +1,6 @@
 # 准备期角色选择契约
 
-当前实现（2026-11-16）与协议 v7 使用统一房间身份和一次完整开局提交。运行方式见 [Runtime.md](../../guides/operations/Runtime.md#账号与房间)，源码入口见[工程导览](../platform/README.md)。
+当前实现（2026-11-16）与协议 v8 使用统一房间身份和一次完整开局提交。运行方式见 [Runtime.md](../../guides/operations/Runtime.md#账号与房间)，源码入口见[工程导览](../platform/README.md)。
 
 ## 两类角色声明
 
@@ -12,7 +12,7 @@ setup.requirements 描述角色需要预先提供的值，例如酒鬼的 disgui
 
 ## 房间身份与配置归属
 
-房间统一使用必填的 storyteller：pending、human + accountId 或 ai，所有建房入口都先进入 pending，再由当前房主选择主持类型。
+房间使用必填的 storyteller：human + accountId 或 ai。创建房间即由建房者担任未入座的真人说书人；需要 AI 主持时再由当前房主切换。
 
 - 真人房：说书人在浏览器 preparation 草稿中编辑角色与 choices，只有该账号可提交最终配置。
 - AI 房：房主管理公开剧本、人数和时间，可以自行入座或在场外管理。服务器在开局时生成完整随机角色与 choices。

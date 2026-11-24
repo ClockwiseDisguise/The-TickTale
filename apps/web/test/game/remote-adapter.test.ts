@@ -209,7 +209,7 @@ it('opens settlement after 30 seconds despite repeated snapshots for the same ga
   }
 });
 
-it.each(['human', 'ai'] as const)('keeps the room workspace hidden until the first snapshot and a confirmed %s storyteller choice', async kind => {
+it('keeps the room workspace hidden until the first snapshot, then shows the human-hosted lobby', () => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   const adapter = createRemoteAdapter({ ...room, viewer: 'spectator' });
   render(createElement(GameRoom, { room: { ...room, viewer: 'spectator' }, adapterFactory: () => adapter, onLeave() {}, onProfile() {} }));
@@ -217,24 +217,10 @@ it.each(['human', 'ai'] as const)('keeps the room workspace hidden until the fir
   expect(screen.getByRole('status').textContent).toContain('正在同步房间状态');
   act(() => transport.status('connected'));
   expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
-  const pending = live();
-  pending.game = null;
-  pending.room.status = 'lobby';
-  pending.room.storyteller = { kind: 'pending' };
-  pending.configuration = undefined;
-  act(() => transport.receive(pending));
-  expect(screen.getByRole('heading', { name: '选择本局说书人' })).toBeTruthy();
-  expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: kind === 'ai' ? '使用 AI 说书人' : '我来说书' })); });
-  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.chooseStoryteller', payload: { roomId: room.id, kind } });
-  expect(screen.getByRole('heading', { name: '选择本局说书人' })).toBeTruthy();
-  expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
-  const chosen = structuredClone(pending);
-  chosen.room.storyteller = kind === 'ai' ? { kind: 'ai' } : { kind: 'human', accountId: 'host' };
-  if (kind === 'ai') chosen.room.members[0]!.seat = 1;
-  else chosen.configuration = { ...chosen.setup, rolePresets: [], pendingChoices: [] };
-  act(() => transport.receive(chosen));
-  expect(screen.queryByRole('heading', { name: '选择本局说书人' })).toBeNull();
+  const snapshot = live();
+  snapshot.game = null;
+  snapshot.room.status = 'lobby';
+  act(() => transport.receive(snapshot));
   expect(screen.getByRole('region', { name: '对局静态展示' })).toBeTruthy();
 });
 
@@ -252,13 +238,11 @@ it('lets the host choose AI hosting and start as a player without submitting a r
   const pending = live();
   pending.game = null;
   pending.room.status = 'lobby';
-  pending.room.storyteller = { kind: 'pending' };
-  pending.configuration = undefined;
   transport.receive(pending);
-  expect(adapter.getSnapshot()).toMatchObject({ storytellerKind: 'pending', isRoomHost: true });
+  expect(adapter.getSnapshot()).toMatchObject({ storytellerKind: 'human', isRoomHost: true });
   await adapter.dispatch({ type: 'chooseStoryteller', key: 'ai' });
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.chooseStoryteller', payload: { roomId: room.id, kind: 'ai' } });
-  const chosen = { ...pending, room: { ...pending.room, storyteller: { kind: 'ai' as const }, members: [{ accountId: 'host', displayName: '房主', seat: 1, joinedAt: 1 }] } };
+  const chosen = { ...pending, configuration: undefined, room: { ...pending.room, storyteller: { kind: 'ai' as const }, members: [{ accountId: 'host', displayName: '房主', seat: 1, joinedAt: 1 }] } };
   transport.receive(chosen);
   expect(adapter.getSnapshot()).toMatchObject({ viewer: 'player', selfSeatId: '1', storytellerKind: 'ai' });
   expect(adapter.getSnapshot()).not.toHaveProperty('secretSeats');
@@ -682,14 +666,14 @@ it('renders successive setup decisions from the server and keeps the active bluf
 it('projects all room members to every viewer and lets the storyteller seat one before the game starts', async()=>{
   const adapter=start();const snapshot=live();snapshot.game=null;snapshot.room.status='lobby';
   snapshot.room.members=snapshot.room.members.map(member=>member.accountId==='p2'
-    ?{...member,seat:null,avatar:'/api/avatars/p2/0123456789abcdef.png'}
+    ?{...member,seat:null,avatar:'/api/avatars/p2/0123456789abcdef.png',bubbleThemeId:'theme-p2'}
     :member.accountId==='p3'?{...member,avatar:'/api/avatars/p3/fedcba9876543210.webp'}:member);
   snapshot.room.members.push({accountId:'late',displayName:'迟到玩家',seat:null,joinedAt:1});
   transport.receive(snapshot);
   expect(adapter.getSnapshot().roomMembers).toEqual([
     {id:'host',name:'说书人',seat:null,host:true,storyteller:true,self:true},
     {id:'p1',name:'玩家1',seat:1,host:false,storyteller:false,self:false},
-    {id:'p2',name:'玩家2',avatar:'/api/avatars/p2/0123456789abcdef.png',seat:null,host:false,storyteller:false,self:false},
+    {id:'p2',name:'玩家2',avatar:'/api/avatars/p2/0123456789abcdef.png',bubbleThemeId:'theme-p2',seat:null,host:false,storyteller:false,self:false},
     {id:'p3',name:'玩家3',avatar:'/api/avatars/p3/fedcba9876543210.webp',seat:3,host:false,storyteller:false,self:false},
     {id:'p4',name:'玩家4',seat:4,host:false,storyteller:false,self:false},
     {id:'p5',name:'玩家5',seat:5,host:false,storyteller:false,self:false},

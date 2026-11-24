@@ -20,13 +20,9 @@ it('upgrades an existing 0011 database while preserving accounts and invitation 
     await Promise.all(journal.entries.map((entry: { tag: string }) => cp(join(source, `${entry.tag}.sql`), join(directory, `${entry.tag}.sql`))));
     await migrate(database.db, { migrationsFolder: directory });
     const accounts = createPostgresAccountRepository(database.db);
-    await accounts.insert({
-      id: 'legacy-admin' as AccountId, username: 'legacyadmin', email: 'legacyadmin@qq.com', displayName: '管理员',
-      avatar: null, avatarVersion: null, recordsVisibility: 'public', passwordHash: 'fixture',
-      status: 'active', role: 'admin', createdAt: 1000,
-    });
-    const codes = createPostgresInvitationCodeRepository(database.db);
     // 升级前按当时的列写入，不能用已包含后续迁移列的当前仓库。
+    await database.client.exec("INSERT INTO accounts (id,username,email,display_name,avatar,avatar_version,records_visibility,password_hash,status,role,created_at) VALUES ('legacy-admin','legacyadmin','legacyadmin@qq.com','管理员',NULL,NULL,'public','fixture','active','admin',1000)");
+    const codes = createPostgresInvitationCodeRepository(database.db);
     await database.client.exec("INSERT INTO invitation_codes (id,code,kind,max_uses,used_count,created_by,created_at) VALUES ('legacy-code','ABCDEFGHJK','usage',3,1,'legacy-admin',1000)");
     await migratePgliteDatabase(database.db);
     expect(await accounts.findById('legacy-admin' as AccountId)).toMatchObject({ username: 'legacyadmin', role: 'admin' });

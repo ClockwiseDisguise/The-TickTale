@@ -1,12 +1,16 @@
 import type { AccountId } from '@ticktale/core';
 import type { Account } from '../src/account.js';
 import { createAccountService } from '../src/account-service.js';
+import { createAvatarFrameService } from '../src/avatar-frames.js';
 import { createPasswordHasher } from '../src/auth/password.js';
 import { createSessionTokens } from '../src/auth/token.js';
+import { createBubbleThemeService } from '../src/bubble-themes.js';
 import { createInvitationCodeService } from '../src/invitations/invitation-code-service.js';
 import type { InvitationCode } from '../src/invitations/invitation-code.js';
 import type { InvitationCodeRepository } from '../src/invitations/ports.js';
-import type { AccountRepository, SessionStore } from '../src/ports.js';
+import type {
+  AccountRepository, AvatarFrameRecord, AvatarFrameRepository, BubbleThemeRecord, BubbleThemeRepository, SessionStore,
+} from '../src/ports.js';
 import { createSessionService } from '../src/session/session-service.js';
 import type { SessionRecord } from '../src/session/session.js';
 
@@ -74,6 +78,30 @@ export function createAccountTestKit() {
       const updated = { ...record, avatar, avatarVersion };
       accountRows.set(id, updated);
       return { ...updated };
+    },
+    async updateAvatarFrame(id, avatarFrameId) {
+      const record = accountRows.get(id);
+      if (!record || record.status !== 'active') return undefined;
+      const updated = { ...record, avatarFrameId };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
+    async clearAvatarFrameReferences(avatarFrameId) {
+      for (const [id, record] of accountRows) {
+        if (record.avatarFrameId === avatarFrameId) accountRows.set(id, { ...record, avatarFrameId: null });
+      }
+    },
+    async updateBubbleTheme(id, bubbleThemeId) {
+      const record = accountRows.get(id);
+      if (!record || record.status !== 'active') return undefined;
+      const updated = { ...record, bubbleThemeId };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
+    async clearBubbleThemeReferences(bubbleThemeId) {
+      for (const [id, record] of accountRows) {
+        if (record.bubbleThemeId === bubbleThemeId) accountRows.set(id, { ...record, bubbleThemeId: null });
+      }
     },
     async updateRecordsVisibility(id, visibility) {
       const record = accountRows.get(id);
@@ -190,11 +218,71 @@ export function createAccountTestKit() {
   });
   const sessionDeps = { accounts: repository, store, tokens, now: () => clock.time, lifetimeMs: 5000 };
   const sessions = createSessionService(sessionDeps);
+  const frameRows = new Map<string, AvatarFrameRecord>();
+  const avatarFrameRepository: AvatarFrameRepository = {
+    async list(includeDisabled) {
+      return [...frameRows.values()]
+        .filter((record) => includeDisabled || record.disabledAt === null)
+        .map((record) => ({ ...record }));
+    },
+    async find(id) {
+      const record = frameRows.get(id);
+      return record && { ...record };
+    },
+    async insert(frame) {
+      if (frameRows.has(frame.id)) throw new Error('avatar frame already exists');
+      frameRows.set(frame.id, { ...frame });
+    },
+    async update(frame) {
+      if (!frameRows.has(frame.id)) throw new Error('avatar frame does not exist');
+      frameRows.set(frame.id, { ...frame });
+    },
+    async delete(id) {
+      frameRows.delete(id);
+    },
+  };
+  const avatarFrames = createAvatarFrameService({
+    repository: avatarFrameRepository,
+    accounts: repository,
+    now: () => clock.time,
+    frameId: () => `frame-${++sequence}`,
+  });
+  const themeRows = new Map<string, BubbleThemeRecord>();
+  const bubbleThemeRepository: BubbleThemeRepository = {
+    async list(includeDisabled) {
+      return [...themeRows.values()]
+        .filter((record) => includeDisabled || record.disabledAt === null)
+        .map((record) => ({ ...record }));
+    },
+    async find(id) {
+      const record = themeRows.get(id);
+      return record && { ...record };
+    },
+    async insert(theme) {
+      if (themeRows.has(theme.id)) throw new Error('bubble theme already exists');
+      themeRows.set(theme.id, { ...theme });
+    },
+    async update(theme) {
+      if (!themeRows.has(theme.id)) throw new Error('bubble theme does not exist');
+      themeRows.set(theme.id, { ...theme });
+    },
+    async delete(id) {
+      themeRows.delete(id);
+    },
+  };
+  const bubbleThemes = createBubbleThemeService({
+    repository: bubbleThemeRepository,
+    accounts: repository,
+    now: () => clock.time,
+    themeId: () => `theme-${++sequence}`,
+  });
   const accountDeps = {
     repository,
     passwords,
     sessions,
     invitationCodes,
+    frames: avatarFrames,
+    themes: bubbleThemes,
     now: () => clock.time,
     accountId: () => `account-${++sequence}` as AccountId,
   };
@@ -203,6 +291,8 @@ export function createAccountTestKit() {
   return {
     accounts, sessions, repository, store, passwords, tokens, clock,
     invitationCodes, invitationRepository, invitationRows,
+    avatarFrames, avatarFrameRepository, frameRows,
+    bubbleThemes, bubbleThemeRepository, themeRows,
     accountRows, sessionRows, accountDeps, sessionDeps,
     /** 会话测试不验证密码；认证测试经真实 register 建号，不用此桩摘要。 */
     seedAccount(overrides: Partial<Account> = {}) {
@@ -213,6 +303,8 @@ export function createAccountTestKit() {
         displayName: '爱丽丝',
         avatar: null,
         avatarVersion: null,
+        avatarFrameId: null,
+        bubbleThemeId: null,
         recordsVisibility: 'public',
         passwordHash: 'unused-by-session-tests',
         status: 'active',

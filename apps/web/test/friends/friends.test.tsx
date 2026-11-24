@@ -334,3 +334,14 @@ it('clears a resolved incoming relation from retained search results', async () 
   expect(screen.getByRole('button', { name: '添加夜行客为好友' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '处理申请' })).toBeNull();
 });
+
+it('renders the equipped avatar frame from the catalog in the friend list', async () => {
+  const frameUrl = '/api/avatar-frames/gold/0123456789abcdef.png';
+  const framed = { ...other, id: 'p2', username: 'framed', displayName: '戴框者', avatarFrameId: 'gold' };
+  friends = [{ profile: framed, friendsSince: 2 }];
+  routes = path => path === '/api/avatar-frames' ? response({ frames: [{ id: 'gold', name: '鎏金边框', url: frameUrl, disabled: false }] }) : undefined;
+  open();
+  const name = await screen.findByText('@framed');
+  const row = name.closest('.friend-person');
+  await waitFor(() => expect(row?.querySelector('.framed-avatar__frame')?.getAttribute('src')).toBe(frameUrl));
+});

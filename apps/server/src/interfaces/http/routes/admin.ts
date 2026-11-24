@@ -1,23 +1,28 @@
 import type {
-  AccountAdministrationService, AccountService, AiPresetService, InvitationCodeService,
+  AccountAdministrationService, AccountService, AiPresetService, AvatarFrameService, BubbleThemeService,
+  InvitationCodeService,
 } from '@ticktale/accounts';
 import type { AccountId, RoomId } from '@ticktale/core';
 import type { RoomAdministration } from '@ticktale/room';
 import {
   adminAccountListRequestSchema, adminAccountListResponseSchema, adminAccountResponseSchema,
-  adminAiPresetListResponseSchema, adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
+  adminAiPresetListResponseSchema, adminAvatarFrameListResponseSchema, adminBubbleThemeListResponseSchema,
+  adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
   adminServerStatusResponseSchema,
-  aiPresetResponseSchema,
-  createAiPresetRequestSchema, createInvitationCodeRequestSchema, deleteAiPresetResponseSchema,
+  aiPresetResponseSchema, avatarFrameResponseSchema, bubbleThemeResponseSchema,
+  createAiPresetRequestSchema, createAvatarFrameRequestSchema, createBubbleThemeRequestSchema,
+  createInvitationCodeRequestSchema,
+  deleteAiPresetResponseSchema, deleteAvatarFrameResponseSchema, deleteBubbleThemeResponseSchema,
   invitationCodeListRequestSchema, invitationCodeListResponseSchema,
-  invitationCodeResponseSchema,
+  invitationCodeResponseSchema, replaceAvatarFrameImageRequestSchema, replaceBubbleThemeImageRequestSchema,
   resetAccountPasswordRequestSchema, updateAccountEmailRequestSchema, updateAccountStatusRequestSchema,
-  updateAiPresetRequestSchema,
+  updateAiPresetRequestSchema, updateAvatarFrameRequestSchema, updateBubbleThemeRequestSchema,
 } from '@ticktale/protocol';
 import type {
-  AdminAccountListRequest, AdminRoomListRequest, CreateAiPresetRequest, CreateInvitationCodeRequest,
-  InvitationCodeListRequest, ResetAccountPasswordRequest, UpdateAccountEmailRequest, UpdateAccountStatusRequest,
-  UpdateAiPresetRequest,
+  AdminAccountListRequest, AdminRoomListRequest, CreateAiPresetRequest, CreateAvatarFrameRequest,
+  CreateBubbleThemeRequest, CreateInvitationCodeRequest, InvitationCodeListRequest, ReplaceAvatarFrameImageRequest,
+  ReplaceBubbleThemeImageRequest, ResetAccountPasswordRequest, UpdateAccountEmailRequest, UpdateAccountStatusRequest,
+  UpdateAiPresetRequest, UpdateAvatarFrameRequest, UpdateBubbleThemeRequest,
 } from '@ticktale/protocol';
 import { consoleLogger, type Logger } from '../../../infrastructure/logger.js';
 import { readJsonBody } from '../body.js';
@@ -33,8 +38,11 @@ export interface AdminHttpDeps extends SessionAuthDeps {
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
   readonly aiPresets: AiPresetService;
+  readonly avatarFrames: AvatarFrameService;
+  readonly bubbleThemes: BubbleThemeService;
   readonly roomAdministration?: RoomAdministration;
   readonly bodyLimitBytes: number;
+  readonly avatarBodyLimitBytes: number;
   readonly logger?: Logger;
 }
 
@@ -47,6 +55,10 @@ const AI_PRESET_ACTIONS = /^\/api\/admin\/ai-presets\/([^/]+)$/;
 const AI_PRESET_DISABLE = /^\/api\/admin\/ai-presets\/([^/]+)\/disable$/;
 const AI_PRESET_ENABLE = /^\/api\/admin\/ai-presets\/([^/]+)\/enable$/;
 const AI_PRESET_CLEANUP = /^\/api\/admin\/ai-presets\/([^/]+)\/cleanup$/;
+const AVATAR_FRAME_IMAGE = /^\/api\/admin\/avatar-frames\/([^/]+)\/image$/;
+const AVATAR_FRAME_ACTION = /^\/api\/admin\/avatar-frames\/([^/]+)$/;
+const BUBBLE_THEME_IMAGE = /^\/api\/admin\/bubble-themes\/([^/]+)\/image$/;
+const BUBBLE_THEME_ACTION = /^\/api\/admin\/bubble-themes\/([^/]+)$/;
 
 /** 返回 true 表示已处理；false 交给宿主继续匹配并最终 404。 */
 export async function handleAdminRoutes(
@@ -210,6 +222,120 @@ export async function handleAdminRoutes(
     const preset = await deps.aiPresets.delete(pathIdentifier(aiPresetMatch[1]!));
     logAction(deps.logger, actor.id, 'ai-preset.delete', preset.id);
     sendJson(res, 200, deleteAiPresetResponseSchema.parse({ ok: true }));
+    return true;
+  }
+
+  if (method === 'GET' && path === '/api/admin/avatar-frames') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    sendJson(res, 200, adminAvatarFrameListResponseSchema.parse({ frames: await deps.avatarFrames.listAdmin() }));
+    return true;
+  }
+
+  if (method === 'POST' && path === '/api/admin/avatar-frames') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const input = parseBody<CreateAvatarFrameRequest>(
+      createAvatarFrameRequestSchema,
+      await readJsonBody(req, deps.avatarBodyLimitBytes),
+    );
+    const frame = await deps.avatarFrames.create(input);
+    logAction(deps.logger, actor.id, 'avatar-frame.create', frame.id);
+    sendJson(res, 201, avatarFrameResponseSchema.parse({ frame }));
+    return true;
+  }
+
+  const avatarFrameImageMatch = AVATAR_FRAME_IMAGE.exec(path);
+  if (avatarFrameImageMatch && method === 'PUT') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const input = parseBody<ReplaceAvatarFrameImageRequest>(
+      replaceAvatarFrameImageRequestSchema,
+      await readJsonBody(req, deps.avatarBodyLimitBytes),
+    );
+    const frame = await deps.avatarFrames.replaceImage(pathIdentifier(avatarFrameImageMatch[1]!), input.image);
+    logAction(deps.logger, actor.id, 'avatar-frame.image', frame.id);
+    sendJson(res, 200, avatarFrameResponseSchema.parse({ frame }));
+    return true;
+  }
+
+  const avatarFrameMatch = AVATAR_FRAME_ACTION.exec(path);
+  if (avatarFrameMatch && method === 'PATCH') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const input = parseBody<UpdateAvatarFrameRequest>(
+      updateAvatarFrameRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    const frame = await deps.avatarFrames.update(pathIdentifier(avatarFrameMatch[1]!), input);
+    logAction(deps.logger, actor.id, 'avatar-frame.update', frame.id);
+    sendJson(res, 200, avatarFrameResponseSchema.parse({ frame }));
+    return true;
+  }
+
+  if (avatarFrameMatch && method === 'DELETE') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const frame = await deps.avatarFrames.delete(pathIdentifier(avatarFrameMatch[1]!));
+    logAction(deps.logger, actor.id, 'avatar-frame.delete', frame.id);
+    sendJson(res, 200, deleteAvatarFrameResponseSchema.parse({ ok: true }));
+    return true;
+  }
+
+  if (method === 'GET' && path === '/api/admin/bubble-themes') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    sendJson(res, 200, adminBubbleThemeListResponseSchema.parse({ themes: await deps.bubbleThemes.listAdmin() }));
+    return true;
+  }
+
+  if (method === 'POST' && path === '/api/admin/bubble-themes') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const input = parseBody<CreateBubbleThemeRequest>(
+      createBubbleThemeRequestSchema,
+      await readJsonBody(req, deps.avatarBodyLimitBytes),
+    );
+    const theme = await deps.bubbleThemes.create(input);
+    logAction(deps.logger, actor.id, 'bubble-theme.create', theme.id);
+    sendJson(res, 201, bubbleThemeResponseSchema.parse({ theme }));
+    return true;
+  }
+
+  const bubbleThemeImageMatch = BUBBLE_THEME_IMAGE.exec(path);
+  if (bubbleThemeImageMatch && method === 'PUT') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const input = parseBody<ReplaceBubbleThemeImageRequest>(
+      replaceBubbleThemeImageRequestSchema,
+      await readJsonBody(req, deps.avatarBodyLimitBytes),
+    );
+    const theme = await deps.bubbleThemes.replaceImage(pathIdentifier(bubbleThemeImageMatch[1]!), input);
+    logAction(deps.logger, actor.id, 'bubble-theme.image', theme.id);
+    sendJson(res, 200, bubbleThemeResponseSchema.parse({ theme }));
+    return true;
+  }
+
+  const bubbleThemeMatch = BUBBLE_THEME_ACTION.exec(path);
+  if (bubbleThemeMatch && method === 'PATCH') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const input = parseBody<UpdateBubbleThemeRequest>(
+      updateBubbleThemeRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    const theme = await deps.bubbleThemes.update(pathIdentifier(bubbleThemeMatch[1]!), input);
+    logAction(deps.logger, actor.id, 'bubble-theme.update', theme.id);
+    sendJson(res, 200, bubbleThemeResponseSchema.parse({ theme }));
+    return true;
+  }
+
+  if (bubbleThemeMatch && method === 'DELETE') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const theme = await deps.bubbleThemes.delete(pathIdentifier(bubbleThemeMatch[1]!));
+    logAction(deps.logger, actor.id, 'bubble-theme.delete', theme.id);
+    sendJson(res, 200, deleteBubbleThemeResponseSchema.parse({ ok: true }));
     return true;
   }
 

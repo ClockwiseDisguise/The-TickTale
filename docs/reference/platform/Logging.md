@@ -107,7 +107,7 @@ core 权威条目的 seq/id，以及 truth/revealed 元数据保留内部追加�
 
 网络遵循实际送达顺序：同一行动中较新的私密回执可先送达，较旧的公开事实稍后提交。普通网络流用 seq=offset+1、id=j 加 seq，并在每条流内保留可见行动映射。truth 流保留原 seq/id，但同样按送达顺序分页，因此页内原 seq 可以倒序；揭示后改为完整权威时间顺序。界面按接收顺序追加，不对揭示前的流擅自排序。
 
-协议仅支持 v7：
+协议仅支持 v8：
 
 ```ts
 // session.get / session.updated 中的 game
@@ -126,7 +126,7 @@ epoch 为 gameId 加 scope（public、seatN、truth、revealed），不含角色
 
 临时魔典生命周期按 recipientSeat 校验 seat audience；提交时不重复已送达的生命周期事实。授权结束或终局揭示只留下这些无秘密载荷的事实。Web 的个人日志同样按实际收件座位筛选。
 
-聊天通过独立的 chat.send/chat.history 契约传输，不混入对局 JournalEntry。协议保持 v7，session.get、session.journal、chat.history 和 grimoire 操作每次重验权限，不重放缓存中的秘密快照。
+聊天通过独立的 chat.send/chat.history 契约传输，不混入对局 JournalEntry。协议保持 v8，session.get、session.journal、chat.history 和 grimoire 操作每次重验权限，不重放缓存中的秘密快照。
 
 ## 前端摘要与完整记录
 

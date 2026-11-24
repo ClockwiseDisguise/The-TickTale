@@ -1,5 +1,5 @@
-import { adminAccountListResponseSchema, adminAccountResponseSchema, adminAiPresetListResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema, adminServerStatusResponseSchema, aiPresetResponseSchema, deleteAiPresetResponseSchema, invitationCodeListResponseSchema, invitationCodeResponseSchema } from '@ticktale/protocol';
-import type { AdminAccountListRequest, AdminRoomListRequest, InvitationCodeListRequest, CreateAiPresetRequest, CreateInvitationCodeRequest, UpdateAiPresetRequest } from '@ticktale/protocol';
+import { adminAccountListResponseSchema, adminAccountResponseSchema, adminAiPresetListResponseSchema, adminAvatarFrameListResponseSchema, adminBubbleThemeListResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema, adminServerStatusResponseSchema, aiPresetResponseSchema, avatarFrameResponseSchema, bubbleThemeResponseSchema, deleteAiPresetResponseSchema, deleteAvatarFrameResponseSchema, deleteBubbleThemeResponseSchema, invitationCodeListResponseSchema, invitationCodeResponseSchema } from '@ticktale/protocol';
+import type { AdminAccountListRequest, AdminRoomListRequest, InvitationCodeListRequest, CreateAiPresetRequest, CreateAvatarFrameRequest, CreateBubbleThemeRequest, CreateInvitationCodeRequest, ReplaceBubbleThemeImageRequest, UpdateAiPresetRequest, UpdateAvatarFrameRequest, UpdateBubbleThemeRequest } from '@ticktale/protocol';
 import { http } from '../../shared/network';
 
 function query(input: AdminAccountListRequest | AdminRoomListRequest | InvitationCodeListRequest) {
@@ -21,3 +21,13 @@ export const enableAiPreset = async (id: string) => aiPresetResponseSchema.parse
 export const listInvitationCodes = async (input: InvitationCodeListRequest) => invitationCodeListResponseSchema.parse(await http(`/admin/invitations?${query(input)}`));
 export const createInvitationCode = async (input: CreateInvitationCodeRequest) => invitationCodeResponseSchema.parse(await http('/admin/invitations', input));
 export const revokeInvitationCode = async (id: string) => invitationCodeResponseSchema.parse(await http(`/admin/invitations/${encodeURIComponent(id)}/revoke`, {}));
+export const listAvatarFrames = async () => adminAvatarFrameListResponseSchema.parse(await http('/admin/avatar-frames'));
+export const createAvatarFrame = async (input: CreateAvatarFrameRequest) => avatarFrameResponseSchema.parse(await http('/admin/avatar-frames', input));
+export const updateAvatarFrame = async (id: string, input: UpdateAvatarFrameRequest) => avatarFrameResponseSchema.parse(await http(`/admin/avatar-frames/${encodeURIComponent(id)}`, input, 'PATCH'));
+export const replaceAvatarFrameImage = async (id: string, image: string) => avatarFrameResponseSchema.parse(await http(`/admin/avatar-frames/${encodeURIComponent(id)}/image`, { image }, 'PUT'));
+export const deleteAvatarFrame = async (id: string) => deleteAvatarFrameResponseSchema.parse(await http(`/admin/avatar-frames/${encodeURIComponent(id)}`, undefined, 'DELETE'));
+export const listBubbleThemes = async () => adminBubbleThemeListResponseSchema.parse(await http('/admin/bubble-themes'));
+export const createBubbleTheme = async (input: CreateBubbleThemeRequest) => bubbleThemeResponseSchema.parse(await http('/admin/bubble-themes', input));
+export const updateBubbleTheme = async (id: string, input: UpdateBubbleThemeRequest) => bubbleThemeResponseSchema.parse(await http(`/admin/bubble-themes/${encodeURIComponent(id)}`, input, 'PATCH'));
+export const replaceBubbleThemeImage = async (id: string, input: ReplaceBubbleThemeImageRequest) => bubbleThemeResponseSchema.parse(await http(`/admin/bubble-themes/${encodeURIComponent(id)}/image`, input, 'PUT'));
+export const deleteBubbleTheme = async (id: string) => deleteBubbleThemeResponseSchema.parse(await http(`/admin/bubble-themes/${encodeURIComponent(id)}`, undefined, 'DELETE'));

@@ -323,7 +323,7 @@ packages/protocol/
 
 大厅契约覆盖创建、列表、读取、加入/离开、入座/离座、分配/移出座位、房主/说书人转让、踢出/拉黑/解封、旁观可见性与关闭。创建请求必须携带 4–16 位可见 ASCII `roomKey`；加入请求携带六位 `roomId`，`roomKey` 可选——非成员缺钥由房间域拒绝，已是成员的重连只凭房号恢复。密钥只存在于请求体，响应、事件和房间快照都不含摘要。房号在协议层统一为 `^\d{6}$`，服务端生成值限定 100000–999999。座位容量 1–20、总成员上限 2–64；房间状态为 `lobby | playing | finished | closed`；已解散房间不保留记录，`closed` 只作为关闭/离开/强制解散响应的投影状态（允许已清空成员）。公开快照校验成员与座位唯一、座位范围、容量、时间顺序，以及仓库中房间的房主/说书人必须在场且说书人未入座。成员可携带可选的 Data URL 头像 `avatar`，沿用账号头像格式与 2.8M 字符上限。`packages/room` 领域已覆盖 `lobby | playing | finished | closed`，配置、开局与对局会话已落地（见 §6）。
 
-消息信封版本为 PROTOCOL_VERSION = 7，使用统一账号、房间、准备和游戏契约。session.get/session.updated 发布已授权状态及 journalHead/journalEpoch；session.journal 请求 {roomId,afterOffset,epoch}，返回共享 JournalEntry 页面，固定最多 500 条、262144 字节。epoch 不同时返回当前权限第一页；客户端清空旧流，不跨权限代次合并。decision.answer/decision.abandon 按 decisionId 旁路处理。协议细节见 [通信指南](../../reference/platform/CommunicationAndStorytellerDevelopment.md)，完整日志规则见 [Logging.md](../../reference/platform/Logging.md)。
+消息信封版本为 PROTOCOL_VERSION = 8，使用统一账号、房间、准备和游戏契约。session.get/session.updated 发布已授权状态及 journalHead/journalEpoch；session.journal 请求 {roomId,afterOffset,epoch}，返回共享 JournalEntry 页面，固定最多 500 条、262144 字节。epoch 不同时返回当前权限第一页；客户端清空旧流，不跨权限代次合并。decision.answer/decision.abandon 按 decisionId 旁路处理。协议细节见 [通信指南](../../reference/platform/CommunicationAndStorytellerDevelopment.md)，完整日志规则见 [Logging.md](../../reference/platform/Logging.md)。
 
 ## 6. `packages/room`：房间管理器
 
@@ -357,7 +357,7 @@ packages/room/
    └─ test-kit.ts
 ```
 
-房主负责房间管理，真人说书人负责裁决，玩家由成员的座位表示。所有建房入口先进入 storyteller.pending，再由房主选择真人或 AI 主持；AI 主持时房主可自行入座，也可留在场外管理房间。AI 由服务端代表房间主持，不创建账号或占用座位。
+房主负责房间管理，真人说书人负责裁决，玩家由成员的座位表示。创建房间即由建房者担任未入座的真人说书人；需要 AI 主持时由房主在房间内切换，切换后可自行入座，也可留在场外管理房间。AI 由服务端代表房间主持，不创建账号或占用座位。
 
 开局前的大厅阶段：玩家可自主离座、在空座位坐下；说书人可给未坐下的成员分配座位、强制玩家离座；房主可将玩家踢出房间并拉黑（拉黑在该房间内生效，阻止其再次加入）。旁观者可见性由说书人在开局前设置：仅公开信息（公聊；白天公开声明、说书人宣布的夜晚死亡、白天的死亡；提名与投票同为白天公共信息）或全部真相（即说书人视图）。该设置随开局进入 `game-options`，由 `core/view` 投影层执行。
 
@@ -368,7 +368,7 @@ packages/room/
 `@ticktale/room` 只复用 core 的身份类型；运行时不依赖 protocol，测试通过 protocol schema 核对公开投影。房间状态已覆盖 `lobby | playing | finished | closed`，其中 `closed` 只作为解散响应的投影、不落仓库；`GameSession`、剧本/座位/角色预设、随机分发与开局校验已落地，宿主 HTTP/WS 接线已落地；待决策持久化与断线宽限仍属于后续阶段（终局房间的按时间回收已在房间层落地）。
 
 - **状态机**：`room-state.ts` 固化 `lobby → playing → finished → closed`，外加首夜失败时的 `playing → lobby` 回滚与会话丢失时的 `playing → closed` 回收；`start` / `finish` / `close` / `rollback` / `reclaim` 的每次迁移写入都经 `transitionRoom`，并在存储边界校验 `status`。读、大厅写与对局命令先过 `assertRoomAction`；关闭入口由 `closableTransition` 同源给出 `close` / `reclaim`，非进行中房间复用 `assertRoomAction('close')`。非法迁移沿用房号域已有错误码（`room-started` / `game-ended` / `game-not-started`，脏状态为 `invalid-configuration`；`room-closed` 只保留给纯状态机对已关闭草稿的防御性拒绝，管理器入口已不可达）。**`closed` 是解散响应的投影状态，不进入仓库**：`close`、最后一人 `leave` 与后台 `forceClose` 先在草稿上迁移到 `closed`、清空成员，再以同版本 CAS 删除记录；`finished` 房间到期回收直接以同版本 CAS 删除记录并丢弃会话；解散后任何读取、加入与对局命令都返回 `room-not-found`。`playing` 不能直接关闭，唯一例外是对局无法继续的房间（本地会话缺失，或会话网关已封——首夜回滚或终局落库失败），由房主 `reclaim` 关闭，避免房间卡死无法回收。`finish` 只能从 `playing` 发起，重复 `finish` 由状态机以 `game-ended` 拒绝。
-- **准备视图**：getSetup 返回公共剧本、人数与入座就绪状态，不含逐座角色。getConfiguration 仅真人说书人可读。真人角色草稿保存在前端，正式开局前服务器不保存分步预设；AI 房就绪状态只检查公开剧本、人数与入座。RoomView 的 storyteller 为必填的 pending / human + accountId / ai 联合，账号头像可选，私有模型配置归属不进入网络投影。
+- **准备视图**：getSetup 返回公共剧本、人数与入座就绪状态，不含逐座角色。getConfiguration 仅真人说书人可读。真人角色草稿保存在前端，正式开局前服务器不保存分步预设；AI 房就绪状态只检查公开剧本、人数与入座。RoomView 的 storyteller 为必填的 human + accountId / ai 联合，账号头像可选，私有模型配置归属不进入网络投影。
 - **剧本与预设**：真人在 features/game/preparation 本地草稿编辑剧本、角色和 choices，复用 core 的纯规则校验；开局一次提交完整 configuration。服务器只在最终开局时验证并提交角色预设，分步预设、清空、准备期选择和随机分配管理器方法均已删除。AI 房公开剧本由当前房主管理。
 - **座位增减**：addSeat / removeSeat / setSeatCount 由真人说书人或 AI 房主管理。移除中间座位会把其后成员前移一位，被移除座位的成员退回旁观；setSeatCount 缩小时不得裁掉已入座成员。稳定 seatIds 同步到真人本地草稿，由草稿重新计算预设和 choices，服务器不维护第二份编辑状态。
 - **随机分发**：AI 房 startGame 内调用纯函数 randomRolePresets，按 core 配比和角色声明生成并验证完整角色及 choices；真人的随机预设在本地草稿完成。两者最终复用 startSeats 校验，旅行者与传奇不进开局座位，不产出不可开局的预设。
@@ -906,7 +906,7 @@ main 推送（合并后）：
 - **live 模式不落战绩**：`recordDemoMatch` 只被本地 `GameRoom` 调用，联机对局无论正常结束还是解散都不会写入比赛记录；胜负仅存在于本局投影与日志，房间关闭后随进程内状态丢弃。（2026-11-08 起终局战绩已落账号存储，见文末「2026-11-08 终局战绩与胜率统计」；解散与异常失败局仍不记录。）
 - **`room.removed` 不带原因**：被踢、主动离开与房间解散无法区分，前端统一静默回到大厅。
 - **服务端新行为缺测试**：`application.ts` 的终局后解散分支、`ws.ts` 的 `room.removed` 广播均无用例；协议层也缺 `removalEventSchema` 的往返测试。现有测试只覆盖前端消费与 `not-member` 恢复。
-- **`PROTOCOL_VERSION` 为 7**：旧缓存前端无法解析新增事件，会提示“消息格式不兼容”；联机前后端必须同版本发布。
+- **`PROTOCOL_VERSION` 当时为 7**：旧缓存前端无法解析新增事件，会提示“消息格式不兼容”；联机前后端必须同版本发布。
 - **`onLobby` 闭包**：`LiveRoom` 的连接效应捕获了 `onLobby` 但未列入依赖；当前父组件回调只修改 `location.hash`，暂不构成缺陷，后续若回调依赖渲染态需改用 ref。
 - **房主转让无前端入口**：服务端 `room.transferHost` 已实现，但前端未提供；房主在有其他成员时无法直接离开，只能先转让（无入口）或解散房间。
 

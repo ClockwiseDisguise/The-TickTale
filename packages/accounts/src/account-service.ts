@@ -1,7 +1,9 @@
 import type { AccountId } from '@ticktale/core';
 import type { Account, RecordsVisibility } from './account.js';
+import type { AvatarFrameService } from './avatar-frames.js';
 import { avatarImage, avatarVersion } from './avatar-url.js';
 import type { AvatarImage } from './avatar-url.js';
+import type { BubbleThemeService } from './bubble-themes.js';
 import { AccountError } from './errors.js';
 import type { InvitationCodeService } from './invitations/invitation-code-service.js';
 import type { AccountRepository, PasswordHasher } from './ports.js';
@@ -36,6 +38,8 @@ export interface AccountServiceDeps {
   readonly passwords: PasswordHasher;
   readonly sessions: SessionService;
   readonly invitationCodes: InvitationCodeService;
+  readonly frames: AvatarFrameService;
+  readonly themes: BubbleThemeService;
   readonly now: () => number;
   /** 账号 id 在 accounts 边界诞生；宿主可接 randomUUID，不走 core 的游戏 id 端口。 */
   readonly accountId: () => AccountId;
@@ -60,6 +64,16 @@ export interface AccountService {
   updateDisplayName(id: AccountId, displayName: string): Promise<AccountProfile>;
   /** 头像以规范化 Data URL 保存；校验失败抛 invalid-avatar。 */
   updateAvatar(id: AccountId, avatar: string): Promise<AccountProfile>;
+  /**
+   * 只接受启用中的素材 id，null 表示清除。素材删除后引用已由删除流程清空；
+   * 这里仍按不存在处理，避免留下悬空引用。
+   */
+  updateAvatarFrame(id: AccountId, avatarFrameId: string | null): Promise<AccountProfile>;
+  /**
+   * 只接受启用中的主题 id，null 表示回到原生气泡。素材删除后引用已由删除流程清空；
+   * 这里仍按不存在处理，避免留下悬空引用。
+   */
+  updateBubbleTheme(id: AccountId, bubbleThemeId: string | null): Promise<AccountProfile>;
   /** 可见范围只影响他人查看主页，不影响房间内的昵称与头像投影。 */
   updateRecordsVisibility(id: AccountId, visibility: RecordsVisibility): Promise<AccountProfile>;
 }
@@ -87,6 +101,8 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         displayName,
         avatar: null,
         avatarVersion: null,
+        avatarFrameId: null,
+        bubbleThemeId: null,
         recordsVisibility: 'public',
         passwordHash,
         status: 'active',
@@ -166,6 +182,40 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       // 版本只在写入时摘要一次；此后投影与图片读取都直接复用。
       const account = await deps.repository.updateAvatar(id, normalized, avatarVersion(normalized));
       if (!account) throw new AccountError('account-unavailable', 'account is unavailable');
+      return accountProfile(account);
+    },
+
+    async updateAvatarFrame(id, avatarFrameId) {
+      if (avatarFrameId !== null) {
+        const frame = await deps.frames.find(avatarFrameId);
+        if (!frame) throw new AccountError('avatar-frame-not-found', 'avatar frame not found');
+        if (frame.disabled) throw new AccountError('avatar-frame-disabled', 'avatar frame is disabled');
+      }
+      const account = await deps.repository.updateAvatarFrame(id, avatarFrameId);
+      if (!account) {
+        // 账号停用与素材被并发删除在存储层同形（都返回 undefined）；回查区分。
+        if (avatarFrameId !== null && !(await deps.frames.find(avatarFrameId))) {
+          throw new AccountError('avatar-frame-not-found', 'avatar frame not found');
+        }
+        throw new AccountError('account-unavailable', 'account is unavailable');
+      }
+      return accountProfile(account);
+    },
+
+    async updateBubbleTheme(id, bubbleThemeId) {
+      if (bubbleThemeId !== null) {
+        const theme = await deps.themes.find(bubbleThemeId);
+        if (!theme) throw new AccountError('bubble-theme-not-found', 'bubble theme not found');
+        if (theme.disabled) throw new AccountError('bubble-theme-disabled', 'bubble theme is disabled');
+      }
+      const account = await deps.repository.updateBubbleTheme(id, bubbleThemeId);
+      if (!account) {
+        // 账号停用与素材被并发删除在存储层同形（都返回 undefined）；回查区分。
+        if (bubbleThemeId !== null && !(await deps.themes.find(bubbleThemeId))) {
+          throw new AccountError('bubble-theme-not-found', 'bubble theme not found');
+        }
+        throw new AccountError('account-unavailable', 'account is unavailable');
+      }
       return accountProfile(account);
     },
 

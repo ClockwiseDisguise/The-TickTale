@@ -40,6 +40,12 @@ const messages: Partial<Record<ApiErrorCode, string>> = {
   'invalid-ai-preset': 'AI 预设配置无效，请检查名称与地址',
   'ai-preset-not-found': 'AI 预设不存在',
   'ai-preset-limit-reached': 'AI 预设数量已达上限',
+  'invalid-avatar-frame': '头像框素材格式或大小无效',
+  'avatar-frame-not-found': '头像框素材不存在或已删除',
+  'avatar-frame-disabled': '该头像框已停用，请选择其他头像框',
+  'invalid-bubble-theme': '聊天气泡主题格式或尺寸无效',
+  'bubble-theme-not-found': '聊天气泡主题不存在或已删除',
+  'bubble-theme-disabled': '该聊天气泡主题已停用，请选择其他主题',
 };
 
 /** Never forward domain messages, database failures, stack traces or submitted input. */

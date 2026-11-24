@@ -25,6 +25,7 @@
   .profile-tabs > button svg { width: 16px; height: 16px; }
   .profile-avatar-card { padding: 16px; }
   .profile-avatar-card .avatar { max-width: 72px; max-height: 72px; }
+  .profile-avatar-card .framed-avatar { max-width: 72px; max-height: 72px; }
   .profile-info-layout { gap: 14px; }
   .profile-details { padding: 16px; }
   .profile-data > div { padding-block: 14px; }

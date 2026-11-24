@@ -87,10 +87,9 @@ export const TEST_SCRIPT: RoomScript = {
   maxPlayers: 15,
 };
 
-/** Exercise the explicit hosting selection used by human-room test fixtures. */
+/** 建房即由创建者担任真人说书人。 */
 export async function createHumanRoom(manager: RoomManager, actor: RoomActor, input: CreateRoomInput) {
-  const room = await manager.create(actor, input);
-  return manager.chooseStoryteller(room.id, actor.accountId, 'human');
+  return manager.create(actor, input);
 }
 
 const testDrafts = new WeakMap<RoomManager, Map<RoomId, RoomRolePreset[]>>();

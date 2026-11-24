@@ -6,7 +6,7 @@ import WebSocket from 'ws';
 import { mountWebSocket, type ChatEvent } from '@ticktale/communication';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, type AccountProfileDto, type ClientRequest, type ServerMessage, type ServerResponse } from '@ticktale/protocol';
@@ -19,10 +19,10 @@ const request = (type: ClientRequest['type'], roomId: string, payload = {}, requ
   ({ version: PROTOCOL_VERSION, kind: 'request', requestId, type, payload: { roomId, ...payload } } as ClientRequest);
 
 async function fixture() {
-  const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository() });
+  const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository() });
   const runtime = createApplication(services, 'session');
   cleanup.push(() => runtime.dispose());
-  const host: AccountProfileDto = { id: 'host', username: 'host', displayName: 'Host', email: 'host@test.invalid', avatar: null, createdAt: 1, recordsVisibility: 'public', role: 'user' };
+  const host: AccountProfileDto = { id: 'host', username: 'host', displayName: 'Host', email: 'host@test.invalid', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1, recordsVisibility: 'public', role: 'user' };
   const player = { ...host, id: 'player', username: 'player', displayName: 'Player' };
   const room = await runtime.application.request(host, {
     version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type: 'room.create', payload: { title: 'Room', roomKey: 'Night-26', seatCount: 5 },
@@ -176,7 +176,7 @@ it('re-executes chat.history requests instead of replaying a cached response', a
   vi.spyOn(application, 'request').mockImplementation(async (_actor, command) => {
     if (command.type !== 'chat.history') throw new Error(`unexpected ${command.type}`);
     head += 1;
-    return { channel: 'public', gameId: 'game-1', entries: [], head, hasMore: false };
+    return { channel: 'public', entries: [], head, hasMore: false };
   });
   const responses = () => messages.filter(message => message.kind === 'response' && message.requestId === 'chat-poll');
   socket.send(JSON.stringify(request('chat.history', roomId, { channel: 'public', afterOffset: 0 }, 'chat-poll')));
@@ -310,8 +310,8 @@ it('requires a fresh chat.history after a removed member rejoins on the same con
   const { application, host, player, roomId, messages, send, drain, emitChat } = await fixture();
   const realRequest = application.request.bind(application);
   vi.spyOn(application, 'request').mockImplementation(async (actor, command) => {
-    // 真实聊天需要开局会话；这里只投影传输层关心的成功历史页。
-    if (command.type === 'chat.history') return { channel: 'public', gameId: 'game-1', entries: [], head: 0, hasMore: false };
+    // 这里只投影传输层关心的成功历史页，不验证聊天内容本身。
+    if (command.type === 'chat.history') return { channel: 'public', entries: [], head: 0, hasMore: false };
     return realRequest(actor, command);
   });
   const chatEntry = (seq: number, body: string) => ({

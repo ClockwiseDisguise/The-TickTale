@@ -5,7 +5,7 @@ const VERSION = protocol.PROTOCOL_VERSION;
 
 const profile = {
   id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, createdAt: 1000, recordsVisibility: 'public', role: 'user',
+  avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1000, recordsVisibility: 'public', role: 'user',
 };
 const room = {
   id: '123456', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storyteller: { kind: 'human', accountId: 'account-1' },
@@ -82,7 +82,7 @@ describe('account contracts', () => {
   });
 
   it('projects other players without email or privacy settings and keeps records visibility explicit', () => {
-    const publicProfile = { id: 'account-1', username: 'alice', displayName: '爱丽丝', avatar: null, createdAt: 1000 };
+    const publicProfile = { id: 'account-1', username: 'alice', displayName: '爱丽丝', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1000 };
     const visible = { visible: true as const, profile: publicProfile, recordsHidden: false };
     expect(protocol.publicAccountProfileSchema.parse(publicProfile)).toEqual(publicProfile);
     expect(protocol.publicAccountProfileResponseSchema.parse(visible)).toEqual(visible);
@@ -440,5 +440,104 @@ describe('admin contracts', () => {
     expect(protocol.createInvitationCodeRequestSchema.safeParse({ kind: 'usage', maxUses: 0 }).success).toBe(false);
     expect(protocol.createInvitationCodeRequestSchema.safeParse({ kind: 'permanent', admin: true }).success).toBe(false);
     expect(protocol.invitationCodeListRequestSchema.safeParse({ limit: 101 }).success).toBe(false);
+  });
+});
+
+describe('avatar frame contracts', () => {
+  const frame = {
+    id: 'frame-1', name: '金边', url: '/api/avatar-frames/frame-1/0123456789abcdef.png', disabled: false,
+  };
+
+  it('round-trips catalog entries and room member snapshots', () => {
+    expect(protocol.avatarFrameSchema.parse(frame)).toEqual(frame);
+    expect(protocol.avatarFrameListResponseSchema.parse({ frames: [frame, { ...frame, id: 'frame-2', disabled: true }] }))
+      .toMatchObject({ frames: [{ disabled: false }, { disabled: true }] });
+    expect(protocol.avatarFrameSchema.safeParse({ ...frame, extra: true }).success).toBe(false);
+    expect(protocol.avatarFrameSchema.safeParse({ ...frame, url: '/api/avatar-frames/frame-1/not-a-version.png' }).success).toBe(false);
+    expect(protocol.roomMemberSchema.parse({
+      accountId: 'account-1', displayName: '爱丽丝', seat: null, joinedAt: 1000, avatarFrameId: 'frame-1', bubbleThemeId: 'theme-1',
+    })).toMatchObject({ avatarFrameId: 'frame-1', bubbleThemeId: 'theme-1' });
+  });
+
+  it('accepts the account selection only with a known id or null', () => {
+    expect(protocol.updateMyAvatarFrameRequestSchema.parse({ avatarFrameId: 'frame-1' })).toEqual({ avatarFrameId: 'frame-1' });
+    expect(protocol.updateMyAvatarFrameRequestSchema.parse({ avatarFrameId: null })).toEqual({ avatarFrameId: null });
+    expect(protocol.updateMyAvatarFrameRequestSchema.safeParse({}).success).toBe(false);
+    expect(protocol.updateMyAvatarFrameRequestSchema.safeParse({ avatarFrameId: 'bad id!' }).success).toBe(false);
+    expect(protocol.accountProfileSchema.parse({ ...profile, avatarFrameId: 'frame-1' }))
+      .toMatchObject({ avatarFrameId: 'frame-1' });
+    expect(protocol.accountProfileSchema.parse({ ...profile, avatarFrameId: null })).toMatchObject({ avatarFrameId: null });
+  });
+
+  it('projects admin frames with timestamps and caps upload names', () => {
+    const adminFrame = { ...frame, createdAt: 1000, updatedAt: 2000, disabledAt: null };
+    expect(protocol.adminAvatarFrameSchema.parse(adminFrame)).toEqual(adminFrame);
+    expect(protocol.adminAvatarFrameListResponseSchema.parse({ frames: [adminFrame] })).toMatchObject({ frames: [{ id: 'frame-1' }] });
+    expect(protocol.createAvatarFrameRequestSchema.safeParse({ name: '金边', image: 'data:image/png;base64,AAAA' }).success).toBe(true);
+    expect(protocol.updateAvatarFrameRequestSchema.parse({ disabled: true })).toEqual({ disabled: true });
+    expect(protocol.updateAvatarFrameRequestSchema.safeParse({}).success).toBe(false);
+    expect(protocol.createAvatarFrameRequestSchema.safeParse({ name: 'x'.repeat(49), image: 'data:image/png;base64,AAAA' }).success).toBe(false);
+  });
+
+  it.each(['invalid-avatar-frame', 'avatar-frame-not-found', 'avatar-frame-disabled'])('accepts %s as a stable error code', (code) => {
+    expect(protocol.apiErrorCodeSchema.parse(code)).toBe(code);
+  });
+});
+
+describe('bubble theme contracts', () => {
+  const theme = {
+    id: 'theme-1', name: '暖白', url: '/api/bubble-themes/theme-1/0123456789abcdef.png',
+    width: 325, height: 150, slice: { top: 50, right: 62, bottom: 40, left: 112 },
+    scaleBp: 620, textColor: '#1f2933', disabled: false,
+  };
+
+  it('round-trips catalog entries and keeps geometry mandatory', () => {
+    expect(protocol.bubbleThemeSchema.parse(theme)).toEqual(theme);
+    expect(protocol.bubbleThemeListResponseSchema.parse({ themes: [theme, { ...theme, id: 'theme-2', disabled: true }] }))
+      .toMatchObject({ themes: [{ disabled: false }, { disabled: true }] });
+    expect(protocol.bubbleThemeSchema.safeParse({ ...theme, extra: true }).success).toBe(false);
+    expect(protocol.bubbleThemeSchema.safeParse({ ...theme, url: '/api/bubble-themes/theme-1/0123456789abcdef.jpg' }).success).toBe(false);
+    expect(protocol.bubbleThemeSchema.safeParse({ ...theme, textColor: '#FFFFFF' }).success).toBe(false);
+    const { slice: _slice, ...withoutSlice } = theme;
+    expect(protocol.bubbleThemeSchema.safeParse(withoutSlice).success).toBe(false);
+  });
+
+  it('accepts the account selection and projects it onto profiles', () => {
+    const publicProfile = { id: 'account-1', username: 'alice', displayName: '爱丽丝', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1000 };
+    expect(protocol.updateMyBubbleThemeRequestSchema.parse({ bubbleThemeId: 'theme-1' })).toEqual({ bubbleThemeId: 'theme-1' });
+    expect(protocol.updateMyBubbleThemeRequestSchema.parse({ bubbleThemeId: null })).toEqual({ bubbleThemeId: null });
+    expect(protocol.updateMyBubbleThemeRequestSchema.safeParse({}).success).toBe(false);
+    expect(protocol.updateMyBubbleThemeRequestSchema.safeParse({ bubbleThemeId: 'bad id!' }).success).toBe(false);
+    expect(protocol.accountProfileSchema.parse({ ...profile, bubbleThemeId: 'theme-1' }))
+      .toMatchObject({ bubbleThemeId: 'theme-1' });
+    const { bubbleThemeId: _theme, ...withoutTheme } = profile;
+    expect(protocol.accountProfileSchema.parse(withoutTheme)).toMatchObject({ bubbleThemeId: null });
+    expect(protocol.publicAccountProfileSchema.parse({ ...publicProfile, bubbleThemeId: 'theme-1' }))
+      .toMatchObject({ bubbleThemeId: 'theme-1' });
+  });
+
+  it('projects admin themes and bounds upload inputs', () => {
+    const adminTheme = { ...theme, createdAt: 1000, updatedAt: 2000, disabledAt: null };
+    expect(protocol.adminBubbleThemeSchema.parse(adminTheme)).toEqual(adminTheme);
+    expect(protocol.adminBubbleThemeListResponseSchema.parse({ themes: [adminTheme] }))
+      .toMatchObject({ themes: [{ id: 'theme-1' }] });
+    const create = { name: '暖白', image: 'data:image/webp;base64,AAAA', slice: theme.slice, scaleBp: 620, textColor: '#1F2933' };
+    expect(protocol.createBubbleThemeRequestSchema.parse(create)).toEqual(create);
+    expect(protocol.createBubbleThemeRequestSchema.safeParse({ ...create, image: 'data:image/gif;base64,AAAA' }).success).toBe(false);
+    expect(protocol.createBubbleThemeRequestSchema.safeParse({ ...create, scaleBp: 0 }).success).toBe(false);
+    expect(protocol.createBubbleThemeRequestSchema.safeParse({ ...create, scaleBp: 2_147_483_648 }).success).toBe(false);
+    expect(protocol.createBubbleThemeRequestSchema.parse({ ...create, scaleBp: 2_147_483_647 }))
+      .toMatchObject({ scaleBp: 2_147_483_647 });
+    expect(protocol.createBubbleThemeRequestSchema.safeParse({ ...create, slice: { ...theme.slice, left: 2_147_483_648 } }).success).toBe(false);
+    expect(protocol.bubbleThemeSchema.safeParse({ ...theme, width: 2_147_483_648 }).success).toBe(false);
+    expect(protocol.createBubbleThemeRequestSchema.safeParse({ ...create, textColor: '#fff' }).success).toBe(false);
+    expect(protocol.createBubbleThemeRequestSchema.safeParse({ ...create, name: 'x'.repeat(49) }).success).toBe(false);
+    expect(protocol.updateBubbleThemeRequestSchema.parse({ disabled: true })).toEqual({ disabled: true });
+    expect(protocol.updateBubbleThemeRequestSchema.safeParse({}).success).toBe(false);
+    expect(protocol.replaceBubbleThemeImageRequestSchema.parse({ image: create.image })).toEqual({ image: create.image });
+  });
+
+  it.each(['invalid-bubble-theme', 'bubble-theme-not-found', 'bubble-theme-disabled'])('accepts %s as a stable error code', (code) => {
+    expect(protocol.apiErrorCodeSchema.parse(code)).toBe(code);
   });
 });

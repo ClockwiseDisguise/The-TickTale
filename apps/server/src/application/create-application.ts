@@ -105,8 +105,9 @@ export function createApplication(services: AccountServices, cookieName: string,
     onChat: event => {
       if (disposed) return;
       for (const listener of seatChatEvents) { try { void Promise.resolve(listener(event)).catch(() => {}); } catch {} }
-      publishChat({ roomId: event.roomId, gameId: event.gameId, channel: event.channel, recipients: event.recipients,
-        position: event.position, entry: mapChatEntry(event.entry), ...(event.receipt ? { operationId: event.receipt.operationId, receipt: event.receipt } : {}) });
+      publishChat({ roomId: event.roomId, ...(event.gameId ? { gameId: event.gameId } : {}), channel: event.channel, recipients: event.recipients,
+        ...(event.position ? { position: event.position } : {}), entry: mapChatEntry(event.entry),
+        ...(event.receipt ? { operationId: event.receipt.operationId, receipt: event.receipt } : {}) });
     },
     aiAvailable: async ownerId => (await services.aiSettings.credentials(ownerId)).length > 0,
     decideStoryteller: (id, ownerId, getSnapshot, gameId) => {
@@ -203,7 +204,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         subscribe(listener) {
           const onChange = (id: string) => { if (id === roomId) listener(); };
           const onChat = (event: RoomChatEvent) => {
-            if (event.roomId === roomId && event.gameId === gameId
+            if (event.roomId === roomId && event.gameId === gameId && event.publication
               && event.seatRecipients.some(recipient => recipient.accountId === actorId && recipient.seat === seat)) {
               return listener(mapPublishedChat(event.publication));
             }
@@ -222,7 +223,13 @@ export function createApplication(services: AccountServices, cookieName: string,
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       const id = ('roomId' in request.payload ? request.payload.roomId : undefined) as RoomId;
       const aid = actor.id as AccountId;
-      const roomActor = { accountId: aid, displayName: actor.displayName, ...(actor.avatar ? { avatar: actor.avatar } : {}) };
+      const roomActor = {
+        accountId: aid,
+        displayName: actor.displayName,
+        ...(actor.avatar ? { avatar: actor.avatar } : {}),
+        ...(actor.avatarFrameId ? { avatarFrameId: actor.avatarFrameId } : {}),
+        ...(actor.bubbleThemeId ? { bubbleThemeId: actor.bubbleThemeId } : {}),
+      };
       let result: RoomView;
       switch (request.type) {
         case 'room.chooseStoryteller': return manager.chooseStoryteller(id, aid, request.payload.kind);

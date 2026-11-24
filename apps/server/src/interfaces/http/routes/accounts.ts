@@ -1,10 +1,13 @@
-import { avatarExtension, type FriendsService, type PublicProfileView } from '@ticktale/accounts';
+import { avatarExtension, type AvatarImage, type FriendsService, type PublicProfileView } from '@ticktale/accounts';
 import type { AccountId, GameId } from '@ticktale/core';
 import {
-  accountGamesResponseSchema, accountProfileSchema, accountStatsSchema, gameDetailSchema, gameFavoriteResponseSchema,
+  accountGamesResponseSchema, accountProfileSchema, accountStatsSchema, avatarFrameListResponseSchema,
+  bubbleThemeListResponseSchema,
+  gameDetailSchema, gameFavoriteResponseSchema,
   gameJournalPageSchema, publicAccountProfileResponseSchema, updateAvatarRequestSchema, updateDisplayNameRequestSchema,
-  updateRecordsVisibilityRequestSchema, type UpdateAvatarRequest, type UpdateDisplayNameRequest,
-  type UpdateRecordsVisibilityRequest,
+  updateMyAvatarFrameRequestSchema, updateMyBubbleThemeRequestSchema, updateRecordsVisibilityRequestSchema,
+  type UpdateAvatarRequest, type UpdateDisplayNameRequest, type UpdateMyAvatarFrameRequest,
+  type UpdateMyBubbleThemeRequest, type UpdateRecordsVisibilityRequest,
 } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
 import {
@@ -27,21 +30,36 @@ export async function handleAccountsRoutes(
     await authenticate(req, deps);
     const accountId = pathIdentifier(avatarMatch[1]!) as AccountId;
     const image = await deps.accounts.getAvatarImage(accountId);
-    if (!image) throw new HttpError(404, 'account-not-found', 'avatar not found');
-    const current = image.version === avatarMatch[2] && avatarExtension(image.mime) === avatarMatch[3];
-    const etag = `"${image.version}"`;
-    const headers = {
-      'Content-Type': image.mime,
-      'Cache-Control': current ? 'private, max-age=31536000, immutable' : 'no-store',
-      ETag: etag,
-    };
-    if (matchesEtag(req.headers['if-none-match'], etag)) {
-      res.writeHead(304, headers);
-      res.end();
-      return true;
-    }
-    res.writeHead(200, { ...headers, 'Content-Length': image.bytes.length });
-    res.end(image.bytes);
+    sendVersionedImage(req, res, image, avatarMatch[2]!, avatarMatch[3]!, new HttpError(404, 'account-not-found', 'avatar not found'));
+    return true;
+  }
+
+  const frameMatch = /^\/api\/avatar-frames\/([^/]+)\/([0-9a-f]{16})\.(png|jpg|gif|webp)$/.exec(path);
+  if (method === 'GET' && frameMatch) {
+    await authenticate(req, deps);
+    const image = await deps.avatarFrames.getImage(pathIdentifier(frameMatch[1]!));
+    sendVersionedImage(req, res, image, frameMatch[2]!, frameMatch[3]!, new HttpError(404, 'avatar-frame-not-found', 'avatar frame not found'));
+    return true;
+  }
+
+  if (method === 'GET' && path === '/api/avatar-frames') {
+    await authenticate(req, deps);
+    sendJson(res, 200, avatarFrameListResponseSchema.parse({ frames: await deps.avatarFrames.list() }));
+    return true;
+  }
+
+  const bubbleThemeImageMatch = /^\/api\/bubble-themes\/([^/]+)\/([0-9a-f]{16})\.(png|webp)$/.exec(path);
+  if (method === 'GET' && bubbleThemeImageMatch) {
+    await authenticate(req, deps);
+    const image = await deps.bubbleThemes.getImage(pathIdentifier(bubbleThemeImageMatch[1]!));
+    sendVersionedImage(req, res, image, bubbleThemeImageMatch[2]!, bubbleThemeImageMatch[3]!,
+      new HttpError(404, 'bubble-theme-not-found', 'bubble theme not found'));
+    return true;
+  }
+
+  if (method === 'GET' && path === '/api/bubble-themes') {
+    await authenticate(req, deps);
+    sendJson(res, 200, bubbleThemeListResponseSchema.parse({ themes: await deps.bubbleThemes.list() }));
     return true;
   }
 
@@ -141,6 +159,30 @@ export async function handleAccountsRoutes(
     return true;
   }
 
+  if (method === 'PATCH' && path === '/api/accounts/me/avatar-frame') {
+    const profile = await authenticate(req, deps);
+    guardRateLimit(limiter, req, path);
+    const input = parseBody<UpdateMyAvatarFrameRequest>(
+      updateMyAvatarFrameRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    const updated = await deps.accounts.updateAvatarFrame(profile.id, input.avatarFrameId);
+    sendJson(res, 200, accountProfileSchema.parse(updated));
+    return true;
+  }
+
+  if (method === 'PATCH' && path === '/api/accounts/me/bubble-theme') {
+    const profile = await authenticate(req, deps);
+    guardRateLimit(limiter, req, path);
+    const input = parseBody<UpdateMyBubbleThemeRequest>(
+      updateMyBubbleThemeRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    const updated = await deps.accounts.updateBubbleTheme(profile.id, input.bubbleThemeId);
+    sendJson(res, 200, accountProfileSchema.parse(updated));
+    return true;
+  }
+
   if (method === 'PATCH' && path === '/api/accounts/me/records-visibility') {
     const profile = await authenticate(req, deps);
     const input = parseBody<UpdateRecordsVisibilityRequest>(
@@ -192,7 +234,33 @@ function journalCursor(url: URL): number {
   return value;
 }
 
-/** If-None-Match 是逗号分隔列表，可带 W/ 弱前缀；头像只按内容版本做弱比较。 */
+/** 头像与头像框共用：版本命中即可长期缓存；旧版本 URL 仍输出当前图但不缓存。 */
+function sendVersionedImage(
+  req: RouteRequest['req'],
+  res: RouteRequest['res'],
+  image: AvatarImage | undefined,
+  requestedVersion: string,
+  requestedExtension: string,
+  missing: HttpError,
+): void {
+  if (!image) throw missing;
+  const current = image.version === requestedVersion && avatarExtension(image.mime) === requestedExtension;
+  const etag = `"${image.version}"`;
+  const headers = {
+    'Content-Type': image.mime,
+    'Cache-Control': current ? 'private, max-age=31536000, immutable' : 'no-store',
+    ETag: etag,
+  };
+  if (matchesEtag(req.headers['if-none-match'], etag)) {
+    res.writeHead(304, headers);
+    res.end();
+    return;
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': image.bytes.length });
+  res.end(image.bytes);
+}
+
+/** If-None-Match 是逗号分隔列表，可带 W/ 弱前缀；头像与头像框都只按内容版本做弱比较。 */
 function matchesEtag(header: string | undefined, etag: string): boolean {
   if (!header) return false;
   return header.split(',').some((candidate) => {

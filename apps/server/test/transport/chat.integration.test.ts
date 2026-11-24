@@ -77,7 +77,14 @@ async function connect(origin: string, cookie: string) {
   return peer;
 }
 
-async function boot() {
+const CONFIGURATION = {
+  seatCount: 5,
+  script: { ...standardScript(createOfficialRegistry()), id: 'chat-integration' },
+  times: { night: 30, chat: 120, nomination: 20, debate: 45, vote: 5 },
+  rolePresets: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, index) => ({ seat: index + 1, role })),
+};
+
+async function boot({ start = true } = {}) {
   const server = await createTestServer();
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -115,18 +122,26 @@ async function boot() {
       expect((await peer.request('room.sit', { roomId, seat: Number(username.slice(-1)) })).ok).toBe(true);
     }
   }
-  const configuration = {
-    seatCount: 5,
-    script: { ...standardScript(createOfficialRegistry()), id: 'chat-integration' },
-    times: { night: 30, chat: 120, nomination: 20, debate: 45, vote: 5 },
-    rolePresets: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, index) => ({ seat: index + 1, role })),
-  };
-  const started = await peers.get('traveler')!.peer.request('game.start', { roomId, configuration });
+  if (!start) return { origin, roomId, peers };
+  const started = await peers.get('traveler')!.peer.request('game.start', { roomId, configuration: CONFIGURATION });
   expect(started.ok, `start game: ${JSON.stringify(started)}`).toBe(true);
   return { origin, roomId, peers };
 }
 
-describe('in-game chat over WebSocket', () => {
+describe('chat over WebSocket', () => {
+  it('allows lobby chat and keeps the history across game start', async () => {
+    const { roomId, peers } = await boot({ start: false });
+    const host = peers.get('traveler')!;
+    const player1 = peers.get('player1')!;
+    expect((await player1.peer.history(roomId, { channel: 'public' })).head).toBe(0);
+    expect((await player1.peer.request('chat.send', { roomId, channel: 'public', body: 'lobby hello' })).ok).toBe(true);
+    await player1.peer.waitForChat(event => event.payload.entry.body === 'lobby hello');
+    expect((await host.peer.request('game.start', { roomId, configuration: CONFIGURATION })).ok).toBe(true);
+
+    expect((await player1.peer.request('chat.send', { roomId, channel: 'public', body: 'after start' })).ok).toBe(true);
+    const page = await host.peer.history(roomId, { channel: 'public' });
+    expect(page.entries.map(entry => entry.body)).toEqual(['lobby hello', 'after start']);
+  });
   it('delivers public chat to opted-in members and keeps direct chat between its pair', async () => {
     const { roomId, peers } = await boot();
     const host = peers.get('traveler')!;

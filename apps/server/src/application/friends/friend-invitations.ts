@@ -234,6 +234,8 @@ export function createFriendInvitationService(deps: FriendInvitationServiceDeps)
         accountId: invitee.id,
         displayName: invitee.displayName,
         ...(invitee.avatar ? { avatar: invitee.avatar } : {}),
+        ...(invitee.avatarFrameId ? { avatarFrameId: invitee.avatarFrameId } : {}),
+        ...(invitee.bubbleThemeId ? { bubbleThemeId: invitee.bubbleThemeId } : {}),
       }).catch((error: unknown) => {
         if (TERMINAL_JOIN_CODES.has(errorCode(error) ?? '')) remove(record);
         throw error;

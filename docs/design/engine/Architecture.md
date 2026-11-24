@@ -1,6 +1,6 @@
 # The TickTale · 架构设计草案
 
-> 当前运行边界（2026-11-13）：以 [Runtime.md](../../guides/operations/Runtime.md) 与 [通信指南](../../reference/platform/CommunicationAndStorytellerDevelopment.md) 为准。只有一个服务端、RoomManager / GameSession 与协议 v7。本文保留规则设计及演进过程；涉及事件持久化、待决策重放和进程重启恢复的段落是目标约束，当前尚未实现。按座位保存插件状态仅指本局内存归属，不表示已写入持久存储。
+> 当前运行边界（2026-11-13）：以 [Runtime.md](../../guides/operations/Runtime.md) 与 [通信指南](../../reference/platform/CommunicationAndStorytellerDevelopment.md) 为准。只有一个服务端、RoomManager / GameSession 与协议 v8。本文保留规则设计及演进过程；涉及事件持久化、待决策重放和进程重启恢复的段落是目标约束，当前尚未实现。按座位保存插件状态仅指本局内存归属，不表示已写入持久存储。
 
 > 当前插件契约（2026-11-13）：已完成可信插件架构清理，不提供旧查询、旧病层或直接写状态的兼容入口。取舍、具体用例及保留机制见 [TrustedPluginArchitecture.md](../../reference/platform/TrustedPluginArchitecture.md)。TaskLog 是历史记录，不能作为当前 API 指南。
 
@@ -723,7 +723,7 @@ await ctx.action.run('information', async () => {
 
 所有固定字段按白名单构造，投影与权威数据分离；日志复用 core/journal 的严格事件 schema 与不可变历史。projectGameView 支持 withJournal:false，并接受已提交 publicAlive 表。core afterSeq 针对授权序号过滤；网络使用送达 afterOffset。终局揭示切换 epoch，客户端清空旧流从零重拉，不跨 epoch 合并 ID。权限、元数据重编号与提交白名单详见 [Logging.md](../../reference/platform/Logging.md)。
 
-当前 protocol 使用统一 v7 游戏、房间与准备契约。唯一 RoomManager 管理 GameSession、配置和生命周期，server 统一 HTTP/Cookie/WS。快照只有 journalHead/journalEpoch；内容经 session.journal 分页读取，最多 500 条及 262144 字节页面 JSON，直接复用 JournalEntry。授权选择与实际信息允许临时送达，工作中的公开事实与机制真相等待提交。对局和待决策持久化及重启恢复仍未实现。
+当前 protocol 使用统一 v8 游戏、房间与准备契约。唯一 RoomManager 管理 GameSession、配置和生命周期，server 统一 HTTP/Cookie/WS。快照只有 journalHead/journalEpoch；内容经 session.journal 分页读取，最多 500 条及 262144 字节页面 JSON，直接复用 JournalEntry。授权选择与实际信息允许临时送达，工作中的公开事实与机制真相等待提交。对局和待决策持久化及重启恢复仍未实现。
 
 ---
 

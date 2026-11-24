@@ -6,7 +6,7 @@ import { createPgliteTestDatabase, migratePgliteTestDatabase } from '../src/test
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, avatarVersion: null, recordsVisibility: 'public', passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
+  avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, recordsVisibility: 'public', passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
 };
 const avatar = 'data:image/png;base64,iVBORw0KGgo=';
 const person = (id: string, username: string, displayName: string, status: Account['status'] = 'active'): Account => ({
@@ -16,7 +16,10 @@ const person = (id: string, username: string, displayName: string, status: Accou
 describe('PostgreSQL account repository', () => {
   let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
   beforeAll(async () => { database = await createPgliteTestDatabase(); }, 30000);
-  beforeEach(async () => { await database.client.exec('TRUNCATE TABLE account_ai_settings, accounts'); });
+  beforeEach(async () => {
+    await database.client.exec('TRUNCATE TABLE account_ai_settings, accounts');
+    await database.client.exec('DELETE FROM bubble_themes');
+  });
   afterAll(async () => { await database?.client.close(); });
 
   it('round-trips a persisted account and returns detached snapshots', async () => {
@@ -266,6 +269,24 @@ describe('PostgreSQL account repository', () => {
   ])('enforces storage constraints: %j', async (change) => {
     const repository = createPostgresAccountRepository(database.db);
     await expect(repository.insert({ ...alice, ...change } as Account)).rejects.toThrow();
+  });
+
+  it('updates the bubble theme reference only for active accounts and clears it on delete', async () => {
+    const repository = createPostgresAccountRepository(database.db);
+    await database.client.exec(`
+      INSERT INTO bubble_themes (id, name, image, version, width, height, slice_top, slice_right, slice_bottom, slice_left,
+        scale_bp, text_color, created_at, updated_at, disabled_at)
+        VALUES ('warm', '暖白', '${avatar}', '0123456789abcdef', 325, 150, 50, 62, 40, 112, 620, '#1f2933', 1000, 1000, NULL);
+    `);
+    await repository.insert(alice);
+
+    expect((await repository.updateBubbleTheme(alice.id, 'warm'))?.bubbleThemeId).toBe('warm');
+    expect(await repository.updateBubbleTheme(alice.id, 'missing')).toBeUndefined();
+    await repository.disable(alice.id);
+    expect(await repository.updateBubbleTheme(alice.id, null)).toBeUndefined();
+
+    await repository.clearBubbleThemeReferences('warm');
+    expect((await repository.findById(alice.id))?.bubbleThemeId).toBeNull();
   });
 
   it('propagates a closed database instead of returning a missing account', async () => {

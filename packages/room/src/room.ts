@@ -5,7 +5,6 @@ import type { DeliveryDelay } from './delivery-clock.js';
 export type SpectatorVisibility = 'public' | 'storyteller';
 export type RoomState = 'lobby' | 'playing' | 'finished' | 'closed';
 export type RoomStoryteller =
-  | { readonly kind: 'pending' }
   | { readonly kind: 'human'; readonly accountId: AccountId }
   | { readonly kind: 'ai' };
 
@@ -97,10 +96,14 @@ export interface RoomActor {
   readonly displayName: string;
   /** 账号头像的独立资源 URL；缺席表示使用占位头像。 */
   readonly avatar?: string;
+  /** 入房时冻结的头像框素材 id；素材本身由账号侧目录换算，未设置时不出现。 */
+  readonly avatarFrameId?: string;
+  /** 入房时冻结的聊天气泡主题 id；素材本身由账号侧目录换算，未设置时不出现。 */
+  readonly bubbleThemeId?: string;
 }
 
 export interface RoomMember extends RoomActor {
-  /** Server-created player identity. Older members without the marker are human. */
+  /** 服务端补位的 AI 座位：仅补位接口新增；clearAiSeats、kick、removeSeat、缩座与最后真人离开时删除。 */
   readonly ai?: true;
   /** null 表示未占玩家座位；说书人必须保持 null。 */
   seat: number | null;
@@ -196,6 +199,8 @@ export function roomView(room: Room): RoomView {
     members: room.members.map((member) => ({
       accountId: member.accountId, displayName: member.displayName, seat: member.seat, joinedAt: member.joinedAt,
       ...(member.avatar ? { avatar: member.avatar } : {}),
+      ...(member.avatarFrameId ? { avatarFrameId: member.avatarFrameId } : {}),
+      ...(member.bubbleThemeId ? { bubbleThemeId: member.bubbleThemeId } : {}),
       ...(member.ai === true ? { ai: true as const } : {}),
     })),
     version: room.version, createdAt: room.createdAt, updatedAt: room.updatedAt,

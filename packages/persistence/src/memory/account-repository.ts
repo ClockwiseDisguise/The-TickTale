@@ -70,6 +70,31 @@ export function createInMemoryAccountRepository(): AccountRepository {
       byId.set(id, updated);
       return { ...updated };
     },
+    async updateAvatarFrame(id, avatarFrameId) {
+      const account = byId.get(id);
+      if (!account || account.status !== 'active') return undefined;
+      const updated: Account = { ...account, avatarFrameId };
+      byId.set(id, updated);
+      return { ...updated };
+    },
+    async clearAvatarFrameReferences(avatarFrameId) {
+      // 删除素材时清空所有账号引用；停用账号也一并清理，避免残留悬空 id。
+      for (const [id, account] of byId) {
+        if (account.avatarFrameId === avatarFrameId) byId.set(id, { ...account, avatarFrameId: null });
+      }
+    },
+    async updateBubbleTheme(id, bubbleThemeId) {
+      const account = byId.get(id);
+      if (!account || account.status !== 'active') return undefined;
+      const updated: Account = { ...account, bubbleThemeId };
+      byId.set(id, updated);
+      return { ...updated };
+    },
+    async clearBubbleThemeReferences(bubbleThemeId) {
+      for (const [id, account] of byId) {
+        if (account.bubbleThemeId === bubbleThemeId) byId.set(id, { ...account, bubbleThemeId: null });
+      }
+    },
     async updateRecordsVisibility(id, recordsVisibility) {
       const account = byId.get(id);
       if (!account || account.status !== 'active') return undefined;

@@ -233,3 +233,18 @@ it('disables AI seat creation in isolated managers and rejects generated identit
   await expect(collisions.fillAiSeats(id, owner.accountId)).rejects.toMatchObject({ code: 'invalid-configuration' });
   expect((await collisions.peek(id)).members).toHaveLength(1);
 });
+
+it('clears loaded AI seats in a runtime without an identity generator', async () => {
+  const repository = createInMemoryRoomRepository();
+  const source = await lobby({ deps: { repository } });
+  await source.fillAiSeats(id, owner.accountId);
+  const isolated = createRoomManager({
+    repository, roomId: () => id, gameId: createTestGameIds(), now: () => 10,
+    keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle(),
+    registry: createTestRegistry(), random: createTestRandom(), aiAvailable: async () => true,
+  });
+  managers.push(isolated);
+  const cleared = await isolated.clearAiSeats(id, owner.accountId);
+  expect(cleared.members.some(member => member.ai)).toBe(false);
+  expect(cleared.members.map(member => member.accountId)).toEqual([owner.accountId]);
+});

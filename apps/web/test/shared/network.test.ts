@@ -89,12 +89,24 @@ it('acknowledges chat events without advancing the snapshot sequence', () => {
   const onChat = vi.fn(), onSnapshot = vi.fn();
   const connection = new Connection('731204', onSnapshot, vi.fn(), vi.fn(), undefined, onChat);
   const socket = FakeSocket.instances[0]!;
-  const payload = { channel: 'public', gameId: 'game', entry: { seq: 1, at: 1000, sender: { accountId: 'p1', displayName: '玩家' }, body: '大家好' } };
+  const payload = { channel: 'public', entry: { seq: 1, at: 1000, sender: { accountId: 'p1', displayName: '玩家' }, body: '大家好' } };
   socket.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'chat.message', roomId: '731204', sequence: 5, payload });
   expect(onChat).toHaveBeenCalledWith(payload);
   expect(socket.sent.map(value => JSON.parse(value))).toContainEqual({ version: PROTOCOL_VERSION, kind: 'ack', roomId: '731204', sequence: 5 });
   socket.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'session.updated', roomId: '731204', sequence: 4, payload: snapshot });
   expect(onSnapshot).toHaveBeenCalledWith(snapshot);
+  connection.dispose();
+});
+
+it('ignores chat events addressed to another room', () => {
+  FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
+  const onChat = vi.fn();
+  const connection = new Connection('731204', vi.fn(), vi.fn(), vi.fn(), undefined, onChat);
+  const socket = FakeSocket.instances[0]!;
+  const payload = { channel: 'public', entry: { seq: 1, at: 1000, sender: { accountId: 'p1', displayName: '玩家' }, body: '大家好' } };
+  socket.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'chat.message', roomId: '999999', sequence: 5, payload });
+  expect(onChat).not.toHaveBeenCalled();
+  expect(socket.sent.map(value => JSON.parse(value)).filter(value => value.kind === 'ack')).toEqual([]);
   connection.dispose();
 });
 

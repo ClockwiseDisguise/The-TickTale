@@ -62,12 +62,12 @@ describe('room lobby', () => {
     expect(after.seatIds).toEqual(room.seatIds!.filter((_, i) => i !== 2));
   });
 
-  it('creates a pending lobby and requires explicit hosting selection', async () => {
+  it('creates a lobby hosted by the creator as human storyteller', async () => {
     const { manager } = kit();
     const room = await manager.create(host, { title: ' 今晚的钟楼 ', roomKey: KEY });
     expect(room).toEqual({
       id: '100001', title: '今晚的钟楼', status: 'lobby', hostId: 'host',
-      storyteller: { kind: 'pending' },
+      storyteller: { kind: 'human', accountId: 'host' },
       seatCount: 5, memberLimit: 32, spectatorVisibility: 'public', createdAt: 1000, updatedAt: 1000, version: 0,
       seatIds: ['seat-1', 'seat-2', 'seat-3', 'seat-4', 'seat-5'],
       members: [{ ...host, seat: null, joinedAt: 1000 }],
@@ -83,6 +83,31 @@ describe('room lobby', () => {
     clock.time = 2000;
     const joined = await manager.join(room.id, { ...bob, avatar: '/api/avatars/bob/fedcba9876543210.webp' }, KEY);
     expect(joined.members[1]).toMatchObject({ accountId: 'bob', avatar: '/api/avatars/bob/fedcba9876543210.webp' });
+    expect(roomViewSchema.parse(joined)).toEqual(joined);
+  });
+
+  it('freezes the avatar frame id at join and keeps it on rejoin', async () => {
+    const { manager } = kit();
+    const room = await createHumanRoom(manager, { ...host, avatarFrameId: 'frame-host' }, { title: '头像框房间', roomKey: KEY });
+    expect(room.members[0]).toMatchObject({ accountId: 'host', avatarFrameId: 'frame-host' });
+    expect(room.members[0]).not.toHaveProperty('avatar');
+    const joined = await manager.join(room.id, { ...bob, avatarFrameId: 'frame-bob' }, KEY);
+    expect(joined.members[1]).toMatchObject({ accountId: 'bob', avatarFrameId: 'frame-bob' });
+    // 重连/改选不覆盖已冻结的成员快照。
+    expect(await manager.join(room.id, { ...bob, avatarFrameId: 'frame-other' }, KEY))
+      .toMatchObject({ members: [expect.objectContaining({ avatarFrameId: 'frame-host' }), expect.objectContaining({ avatarFrameId: 'frame-bob' })] });
+    expect(roomViewSchema.parse(joined)).toEqual(joined);
+  });
+
+  it('freezes the bubble theme id at join and keeps it on rejoin', async () => {
+    const { manager } = kit();
+    const room = await createHumanRoom(manager, { ...host, bubbleThemeId: 'theme-host' }, { title: '气泡主题房间', roomKey: KEY });
+    expect(room.members[0]).toMatchObject({ accountId: 'host', bubbleThemeId: 'theme-host' });
+    const joined = await manager.join(room.id, { ...bob, bubbleThemeId: 'theme-bob' }, KEY);
+    expect(joined.members[1]).toMatchObject({ accountId: 'bob', bubbleThemeId: 'theme-bob' });
+    // 重连/改选不覆盖已冻结的成员快照。
+    expect(await manager.join(room.id, { ...bob, bubbleThemeId: 'theme-other' }, KEY))
+      .toMatchObject({ members: [expect.objectContaining({ bubbleThemeId: 'theme-host' }), expect.objectContaining({ bubbleThemeId: 'theme-bob' })] });
     expect(roomViewSchema.parse(joined)).toEqual(joined);
   });
 
@@ -105,7 +130,7 @@ describe('room lobby', () => {
     clock.time = 2000;
     const joined = await manager.join(room.id, bob, KEY);
     expect(joined.members[1]).toEqual({ ...bob, seat: null, joinedAt: 2000 });
-    expect(joined.version).toBe(2);
+    expect(joined.version).toBe(1);
     expect(await manager.join(room.id, bob, KEY)).toEqual(joined);
     expect(await manager.get(room.id, bob.accountId)).toEqual(joined);
   });
@@ -162,7 +187,7 @@ describe('room lobby', () => {
     await manager.join(room.id, bob, KEY);
     await expect(manager.close(room.id, bob.accountId)).rejects.toMatchObject({ code: 'forbidden' });
     const closed = await manager.close(room.id, host.accountId);
-    expect(closed).toMatchObject({ status: 'closed', members: [], version: 2 });
+    expect(closed).toMatchObject({ status: 'closed', members: [], version: 1 });
     expect(await manager.list(host.accountId)).toEqual([]);
   });
 });
@@ -612,7 +637,7 @@ describe('moderation and storage boundaries', () => {
     await expect(manager.join(room.id, bob, KEY)).rejects.toBe(failure);
     repository.save = save;
     expect(await manager.get(room.id, host.accountId)).toEqual(room);
-    expect((await manager.join(room.id, bob, KEY)).version).toBe(2);
+    expect((await manager.join(room.id, bob, KEY)).version).toBe(1);
   });
 
   it('keeps snapshot times monotonic if the wall clock goes backwards', async () => {

@@ -18,7 +18,7 @@ function directEntry(seq: number) {
   return { ...entry(seq), recipient: bob };
 }
 function page(entries: readonly unknown[]) {
-  return { channel: 'public', gameId: 'game-1', entries, head: entries.length, hasMore: false };
+  return { channel: 'public', entries, head: entries.length, hasMore: false };
 }
 
 describe('chat request contracts', () => {
@@ -56,18 +56,16 @@ describe('chat request contracts', () => {
 });
 
 describe('chat payload contracts', () => {
-  it('round-trips optional participant avatar resources and rejects arbitrary URLs', () => {
-    const sender = { ...alice, avatar: '/api/avatars/alice/0123456789abcdef.png' };
-    const withAvatar = page([{ ...entry(1), sender }]);
-    expect(chatViewSchema.parse(withAvatar)).toEqual(withAvatar);
-    expect(chatViewSchema.safeParse(page([{ ...entry(1), sender: { ...sender, avatar: 'https://example.com/avatar.png' } }])).success).toBe(false);
+  it('keeps chat participants identity-only and rejects avatar resources', () => {
     expect(chatViewSchema.parse(page([entry(1)]))).toEqual(page([entry(1)]));
+    expect(chatViewSchema.safeParse(page([{ ...entry(1), sender: { ...alice, avatar: '/api/avatars/alice/0123456789abcdef.png' } }])).success).toBe(false);
+    expect(chatViewSchema.safeParse(page([{ ...entry(1), sender: { ...alice, avatarFrameId: 'gold' } }])).success).toBe(false);
   });
 
   it('separates public and direct pages and keeps direct peers explicit', () => {
     expect(chatViewSchema.parse(page([entry(1), entry(2)]))).toEqual(page([entry(1), entry(2)]));
     const direct = {
-      channel: 'direct', peerAccountId: 'bob', gameId: 'game-1',
+      channel: 'direct', peerAccountId: 'bob',
       entries: [directEntry(1)], head: 1, hasMore: true,
     };
     expect(chatViewSchema.parse(direct)).toEqual(direct);
@@ -92,12 +90,12 @@ describe('chat payload contracts', () => {
     const event = {
       version: PROTOCOL_VERSION, kind: 'event', type: 'chat.message',
       roomId: '123456', sequence: 4,
-      payload: { gameId: 'game-1', channel: 'direct', entry: directEntry(2) },
+      payload: { channel: 'direct', entry: directEntry(2) },
     };
     expect(serverMessageSchema.parse(event)).toEqual(event);
     expect(serverMessageSchema.safeParse({ ...event, payload: { ...event.payload, peerAccountId: 'bob' } }).success).toBe(false);
     expect(serverMessageSchema.safeParse({ ...event, payload: { ...event.payload, entry: { ...directEntry(2), recipient: alice } } }).success).toBe(false);
-    expect(serverMessageSchema.safeParse({ ...event, payload: { gameId: 'game-1', channel: 'public' } }).success).toBe(false);
+    expect(serverMessageSchema.safeParse({ ...event, payload: { channel: 'public' } }).success).toBe(false);
   });
 
   it('keeps existing events parseable', () => {

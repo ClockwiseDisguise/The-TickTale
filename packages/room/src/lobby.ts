@@ -43,7 +43,6 @@ export function requirePreparationController(room: Room, actorId: AccountId): vo
 /** 入座/移动共用规则：空座位才能去，说书人永远不占玩家位。 */
 export function takeSeat(room: Room, id: AccountId, seat: number): boolean {
   const member = requireHumanMember(room, id);
-  if (room.storyteller.kind === 'pending') throw new RoomError('role-conflict', 'choose a storyteller before taking seats');
   if (!Number.isInteger(seat) || seat < 1 || seat > room.seatCount) throw new RoomError('invalid-seat', 'seat is outside this room');
   if (isHumanStoryteller(room, id)) throw new RoomError('role-conflict', 'storyteller cannot take a player seat');
   if (member.seat === seat) return false;
@@ -147,7 +146,15 @@ export function actorSnapshot(actor: RoomActor): RoomActor {
     || [...name].length > 24 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(name)) {
     throw new RoomError('invalid-room', 'actor must contain a valid account display name');
   }
-  return { accountId: actor.accountId, displayName: name, ...(actor.avatar ? { avatar: actor.avatar } : {}) };
+  if (actor.avatarFrameId !== undefined) assertIdentifier(actor.avatarFrameId);
+  if (actor.bubbleThemeId !== undefined) assertIdentifier(actor.bubbleThemeId);
+  return {
+    accountId: actor.accountId,
+    displayName: name,
+    ...(actor.avatar ? { avatar: actor.avatar } : {}),
+    ...(actor.avatarFrameId ? { avatarFrameId: actor.avatarFrameId } : {}),
+    ...(actor.bubbleThemeId ? { bubbleThemeId: actor.bubbleThemeId } : {}),
+  };
 }
 
 export function readRoomTime(now: () => number): number {

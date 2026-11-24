@@ -36,6 +36,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstub
 it('opens the manual simulator from the lobby, restores its route on refresh and returns to the lobby', async () => {
   history.replaceState({}, '', '#lobby');
   const first = render(<App />);
+  await act(async () => { await vi.dynamicImportSettled(); });
   fireEvent.click(await screen.findByRole('button', { name: /单人模拟/ }));
   fireEvent.click(screen.getByRole('button', { name: '自由模拟' }));
   await screen.findByRole('button', { name: '切换到说书人' });

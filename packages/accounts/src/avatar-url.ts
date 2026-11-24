@@ -35,6 +35,16 @@ export function avatarUrl(id: AccountId, dataUrl: string, version: string): stri
   return `/api/avatars/${id}/${version}.${avatarExtension(readMime(dataUrl))}`;
 }
 
+/** 头像框素材与头像同构：版本化 URL，换图换 URL。 */
+export function avatarFrameUrl(id: string, dataUrl: string, version: string): string {
+  return `/api/avatar-frames/${id}/${version}.${avatarExtension(readMime(dataUrl))}`;
+}
+
+/** 气泡主题素材同理：目录只引用版本化图片，换图即换地址。 */
+export function bubbleThemeUrl(id: string, dataUrl: string, version: string): string {
+  return `/api/bubble-themes/${id}/${version}.${avatarExtension(readMime(dataUrl))}`;
+}
+
 /** 读取图片本体：版本直接取存储值，只有 MIME 与字节需要从 Data URL 解出。 */
 export function avatarImage(dataUrl: string, version: string): AvatarImage {
   return {

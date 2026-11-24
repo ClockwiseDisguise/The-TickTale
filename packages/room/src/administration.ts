@@ -49,7 +49,7 @@ export function roomAdminSummary(room: Room, hasActiveGame: boolean): RoomAdminS
     hostId: room.hostId,
     hostDisplayName: displayName(room.hostId),
     storyteller: { ...room.storyteller },
-    storytellerDisplayName: room.storyteller.kind === 'ai' ? 'AI 说书人' : room.storyteller.kind === 'human' ? displayName(room.storyteller.accountId) : null,
+    storytellerDisplayName: room.storyteller.kind === 'ai' ? 'AI 说书人' : displayName(room.storyteller.accountId),
     seatCount: room.seatCount,
     memberLimit: room.memberLimit,
     spectatorVisibility: room.spectatorVisibility,

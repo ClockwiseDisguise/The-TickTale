@@ -12,6 +12,7 @@ import { loadRoomPlayerContent, roomPlayerBundle } from '../../src/application/a
 import type { AccountId } from '@ticktale/core';
 
 import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
   createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore } from '@ticktale/persistence';
 import { clientRequestSchema, PROTOCOL_VERSION, type AccountProfileDto, type ClientRequest, type RoomViewDto } from '@ticktale/protocol';
@@ -19,7 +20,7 @@ import { createApplication } from '../../src/application/create-application.js';
 import { createAccountServices } from '../../src/application/accounts/services.js';
 
 const host: AccountProfileDto = { id: 'host', username: 'host', email: 'host@example.com', displayName: '房主',
-  role: 'user', avatar: null, recordsVisibility: 'private', createdAt: 0 };
+  role: 'user', avatar: null, avatarFrameId: null, bubbleThemeId: null, recordsVisibility: 'private', createdAt: 0 };
 const content = await loadRoomPlayerContent(createOfficialRegistry().all().map(role => role.id));
 let cleanup: (() => void | Promise<void>) | undefined;
 afterEach(async () => { await cleanup?.(); cleanup = undefined; });
@@ -37,7 +38,8 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(),
     createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     { sessionTtlMs: 60000, aiSettingsRepository: createInMemoryAiSettingsRepository(),
-      aiPresetRepository: createInMemoryAiPresetRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 2)) });
+      aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(),
+      bubbleThemeRepository: createInMemoryBubbleThemeRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 2)) });
   const preset = await services.aiPresets.create({ name: 'fixture', baseUrl: 'https://unused.invalid' });
   await services.aiSettings.update(host.id as AccountId, [{ id: 'test', presetId: preset.id, model: 'test', apiKey: 'test' }]);
   const createRoomPlayer = vi.fn(() => ({ speak: vi.fn(), decide: vi.fn() }));
