@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { KNOWLEDGE_VERSION, readFull, readRoleArticle, sourceMetadata, type FullSection, type Purpose, type ReadingSection, type SourceNode } from '@ticktale/characters/knowledge/full';
+import { KNOWLEDGE_VERSION, readFull, readRoleArticle, sourceMetadata, type FullSection, type Purpose, type ReadingSection, type SourceNode } from '@ticktale/content/knowledge/full';
 import { ROLES, type Role } from '../../shared/roles/catalog';
-import { wikiRoleHash, wikiTitle, WIKI_ORIGIN } from './wikiLinks';
+import { wikiTitle, WIKI_ORIGIN } from '@ticktale/content/wiki-reference';
+import { wikiRoleHash } from './wikiLinks';
 import { WikiText } from './WikiText';
 
 function readingLink(href: string): string {

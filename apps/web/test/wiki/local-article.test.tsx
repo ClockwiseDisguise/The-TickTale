@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import * as knowledge from '@ticktale/characters/knowledge/full';
+import * as knowledge from '@ticktale/content/knowledge/full';
 import { FullRoleArticle } from '../../src/features/wiki/OfficialWikiAdvice';
 import { ROLES } from '../../src/shared/roles/catalog';
 

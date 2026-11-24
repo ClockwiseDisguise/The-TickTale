@@ -1,0 +1,28 @@
+{
+  "name": "@ticktale/content",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./assets": "./src/assets.mjs",
+    "./knowledge/full": "./src/knowledge/full.ts",
+    "./personas": "./src/personas.ts",
+    "./role-strategies": "./src/role-strategies.ts",
+    "./roles": "./src/role-catalogue.ts",
+    "./wiki-reference": "./src/wiki-reference.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "wiki:import": "tsx scripts/wiki-import.ts",
+    "wiki:local": "tsx scripts/wiki-local.ts",
+    "wiki:verify": "tsx scripts/wiki-verify.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.7.2",
+    "parse5": "8.0.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  }
+}

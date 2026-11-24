@@ -2,8 +2,9 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ROLES, roleById } from '../../src/shared/roles/catalog';
-import { KNOWLEDGE_VERSION, readFull } from '@ticktale/characters/knowledge/full';
-import { WIKI_ORIGIN, WIKI_TITLE_ALIASES, wikiRoleHash, wikiRoleIdFromHash, wikiSectionUrl, wikiTabFromHash, wikiTabHash, wikiTitle, wikiSourceUrl, wikiUrl } from '../../src/features/wiki/wikiLinks';
+import { KNOWLEDGE_VERSION, readFull } from '@ticktale/content/knowledge/full';
+import { WIKI_ORIGIN, WIKI_TITLE_ALIASES, wikiSectionUrl, wikiTitle, wikiUrl as wikiSourceUrl } from '@ticktale/content/wiki-reference';
+import { wikiRoleHash, wikiRoleIdFromHash, wikiTabFromHash, wikiTabHash, wikiUrl } from '../../src/features/wiki/wikiLinks';
 
 const avatarDir = fileURLToPath(new URL('../../../../public/char-avatar/', import.meta.url));
 

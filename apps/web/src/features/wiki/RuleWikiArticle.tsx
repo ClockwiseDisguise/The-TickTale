@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
-import type { RuleArticle, RuleBlock } from './ruleWikiContent';
-import { WIKI_ORIGIN } from './wikiLinks';
+import type { RuleArticle, RuleBlock } from '@ticktale/content/knowledge/full';
+import { WIKI_ORIGIN } from '@ticktale/content/wiki-reference';
 import { WikiText } from './WikiText';
 
 function RuleList({ block }: { block: Extract<RuleBlock, { kind: 'list' }> }) {

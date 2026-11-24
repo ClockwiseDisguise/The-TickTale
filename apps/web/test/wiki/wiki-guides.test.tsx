@@ -2,9 +2,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { WikiPage } from '../../src/features/wiki/WikiPage';
-import { ROLE_WIKI_SOURCES } from '../../src/features/wiki/roleWikiDetails';
+import { sourceMetadata as ROLE_WIKI_SOURCES } from '@ticktale/content/knowledge/full';
+import { wikiSectionUrl } from '@ticktale/content/wiki-reference';
 import { ROLES } from '../../src/shared/roles/catalog';
-import { wikiRoleHash, wikiRoleSectionFromHash, wikiSectionUrl } from '../../src/features/wiki/wikiLinks';
+import { wikiRoleHash, wikiRoleSectionFromHash } from '../../src/features/wiki/wikiLinks';
 
 beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});

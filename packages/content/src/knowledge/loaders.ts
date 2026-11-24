@@ -1,0 +1,88 @@
+import type { RoleWikiDetail, RuleArticle } from './types.js';
+
+// Literal module names keep each role/edition separately loadable in both Node and the web build.
+export const roleLoaders: Record<string, () => Promise<{default: unknown}>> = {
+  Washerwoman: () => import('../../knowledge/full/roles/Washerwoman.json', { with: { type: 'json' } }),
+  Librarian: () => import('../../knowledge/full/roles/Librarian.json', { with: { type: 'json' } }),
+  Investigator: () => import('../../knowledge/full/roles/Investigator.json', { with: { type: 'json' } }),
+  Chef: () => import('../../knowledge/full/roles/Chef.json', { with: { type: 'json' } }),
+  Empath: () => import('../../knowledge/full/roles/Empath.json', { with: { type: 'json' } }),
+  Fortuneteller: () => import('../../knowledge/full/roles/Fortuneteller.json', { with: { type: 'json' } }),
+  Undertaker: () => import('../../knowledge/full/roles/Undertaker.json', { with: { type: 'json' } }),
+  Monk: () => import('../../knowledge/full/roles/Monk.json', { with: { type: 'json' } }),
+  Ravenkeeper: () => import('../../knowledge/full/roles/Ravenkeeper.json', { with: { type: 'json' } }),
+  Virgin: () => import('../../knowledge/full/roles/Virgin.json', { with: { type: 'json' } }),
+  Slayer: () => import('../../knowledge/full/roles/Slayer.json', { with: { type: 'json' } }),
+  Soldier: () => import('../../knowledge/full/roles/Soldier.json', { with: { type: 'json' } }),
+  Mayor: () => import('../../knowledge/full/roles/Mayor.json', { with: { type: 'json' } }),
+  Butler: () => import('../../knowledge/full/roles/Butler.json', { with: { type: 'json' } }),
+  Drunk: () => import('../../knowledge/full/roles/Drunk.json', { with: { type: 'json' } }),
+  Recluse: () => import('../../knowledge/full/roles/Recluse.json', { with: { type: 'json' } }),
+  Saint: () => import('../../knowledge/full/roles/Saint.json', { with: { type: 'json' } }),
+  Poisoner: () => import('../../knowledge/full/roles/Poisoner.json', { with: { type: 'json' } }),
+  Spy: () => import('../../knowledge/full/roles/Spy.json', { with: { type: 'json' } }),
+  Scarletwoman: () => import('../../knowledge/full/roles/Scarletwoman.json', { with: { type: 'json' } }),
+  Baron: () => import('../../knowledge/full/roles/Baron.json', { with: { type: 'json' } }),
+  Imp: () => import('../../knowledge/full/roles/Imp.json', { with: { type: 'json' } }),
+  Grandmother: () => import('../../knowledge/full/roles/Grandmother.json', { with: { type: 'json' } }),
+  Sailor: () => import('../../knowledge/full/roles/Sailor.json', { with: { type: 'json' } }),
+  Chambermaid: () => import('../../knowledge/full/roles/Chambermaid.json', { with: { type: 'json' } }),
+  Exorcist: () => import('../../knowledge/full/roles/Exorcist.json', { with: { type: 'json' } }),
+  Innkeeper: () => import('../../knowledge/full/roles/Innkeeper.json', { with: { type: 'json' } }),
+  Gambler: () => import('../../knowledge/full/roles/Gambler.json', { with: { type: 'json' } }),
+  Gossip: () => import('../../knowledge/full/roles/Gossip.json', { with: { type: 'json' } }),
+  Courtier: () => import('../../knowledge/full/roles/Courtier.json', { with: { type: 'json' } }),
+  Professor: () => import('../../knowledge/full/roles/Professor.json', { with: { type: 'json' } }),
+  Minstrel: () => import('../../knowledge/full/roles/Minstrel.json', { with: { type: 'json' } }),
+  Tealady: () => import('../../knowledge/full/roles/Tealady.json', { with: { type: 'json' } }),
+  Pacifist: () => import('../../knowledge/full/roles/Pacifist.json', { with: { type: 'json' } }),
+  Fool: () => import('../../knowledge/full/roles/Fool.json', { with: { type: 'json' } }),
+  Tinker: () => import('../../knowledge/full/roles/Tinker.json', { with: { type: 'json' } }),
+  Moonchild: () => import('../../knowledge/full/roles/Moonchild.json', { with: { type: 'json' } }),
+  Goon: () => import('../../knowledge/full/roles/Goon.json', { with: { type: 'json' } }),
+  Lunatic: () => import('../../knowledge/full/roles/Lunatic.json', { with: { type: 'json' } }),
+  Godfather: () => import('../../knowledge/full/roles/Godfather.json', { with: { type: 'json' } }),
+  Devilsadvocate: () => import('../../knowledge/full/roles/Devilsadvocate.json', { with: { type: 'json' } }),
+  Assassin: () => import('../../knowledge/full/roles/Assassin.json', { with: { type: 'json' } }),
+  Mastermind: () => import('../../knowledge/full/roles/Mastermind.json', { with: { type: 'json' } }),
+  Zombuul: () => import('../../knowledge/full/roles/Zombuul.json', { with: { type: 'json' } }),
+  Pukka: () => import('../../knowledge/full/roles/Pukka.json', { with: { type: 'json' } }),
+  Shabaloth: () => import('../../knowledge/full/roles/Shabaloth.json', { with: { type: 'json' } }),
+  Po: () => import('../../knowledge/full/roles/Po.json', { with: { type: 'json' } }),
+  Clockmaker: () => import('../../knowledge/full/roles/Clockmaker.json', { with: { type: 'json' } }),
+  Dreamer: () => import('../../knowledge/full/roles/Dreamer.json', { with: { type: 'json' } }),
+  SnakeCharmer: () => import('../../knowledge/full/roles/SnakeCharmer.json', { with: { type: 'json' } }),
+  Philosopher: () => import('../../knowledge/full/roles/Philosopher.json', { with: { type: 'json' } }),
+  Savant: () => import('../../knowledge/full/roles/Savant.json', { with: { type: 'json' } }),
+  Artist: () => import('../../knowledge/full/roles/Artist.json', { with: { type: 'json' } }),
+  Juggler: () => import('../../knowledge/full/roles/Juggler.json', { with: { type: 'json' } }),
+  Flowergirl: () => import('../../knowledge/full/roles/Flowergirl.json', { with: { type: 'json' } }),
+  Sage: () => import('../../knowledge/full/roles/Sage.json', { with: { type: 'json' } }),
+  Mathematician: () => import('../../knowledge/full/roles/Mathematician.json', { with: { type: 'json' } }),
+  Towncrier: () => import('../../knowledge/full/roles/Towncrier.json', { with: { type: 'json' } }),
+  Oracle: () => import('../../knowledge/full/roles/Oracle.json', { with: { type: 'json' } }),
+  Seamstress: () => import('../../knowledge/full/roles/Seamstress.json', { with: { type: 'json' } }),
+  Sweetheart: () => import('../../knowledge/full/roles/Sweetheart.json', { with: { type: 'json' } }),
+  Barber: () => import('../../knowledge/full/roles/Barber.json', { with: { type: 'json' } }),
+  Klutz: () => import('../../knowledge/full/roles/Klutz.json', { with: { type: 'json' } }),
+  Mutant: () => import('../../knowledge/full/roles/Mutant.json', { with: { type: 'json' } }),
+  Witch: () => import('../../knowledge/full/roles/Witch.json', { with: { type: 'json' } }),
+  Cerenovus: () => import('../../knowledge/full/roles/Cerenovus.json', { with: { type: 'json' } }),
+  Pithag: () => import('../../knowledge/full/roles/Pithag.json', { with: { type: 'json' } }),
+  Eviltwin: () => import('../../knowledge/full/roles/Eviltwin.json', { with: { type: 'json' } }),
+  Fanggu: () => import('../../knowledge/full/roles/Fanggu.json', { with: { type: 'json' } }),
+  Vigormortis: () => import('../../knowledge/full/roles/Vigormortis.json', { with: { type: 'json' } }),
+  Nodashii: () => import('../../knowledge/full/roles/Nodashii.json', { with: { type: 'json' } }),
+  Vortox: () => import('../../knowledge/full/roles/Vortox.json', { with: { type: 'json' } }),
+};
+
+export async function roleDocument(id: string): Promise<RoleWikiDetail> {
+  const load = roleLoaders[id];
+  if (!load) throw Error('Unknown role: ' + id);
+  return (await load()).default as RoleWikiDetail;
+}
+
+export async function articleDocument(id: 'rules' | 'details'): Promise<RuleArticle> {
+  const file = id === 'rules' ? await import('../../knowledge/full/articles/rules.json', { with: { type: 'json' } }) : await import('../../knowledge/full/articles/details.json', { with: { type: 'json' } });
+  return file.default as RuleArticle;
+}

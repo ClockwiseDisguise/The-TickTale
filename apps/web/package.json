@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ticktale/content": "workspace:*",
     "@ticktale/core": "workspace:*",
     "@ticktale/characters": "workspace:*",
     "@ticktale/protocol": "workspace:*",

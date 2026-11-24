@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "version": "content-2026-11-24.1",
+  "knowledge": {
+    "version": "wiki-2026-11-21.3",
+    "digest": "65119c1d61fe00ce5d3be4d9c3f963b26fa2c2cd4564c91edb50bbb65ac15d0c"
+  },
+  "roleCatalogueVersion": "roles-2026-11-21.3",
+  "roleStrategies": [
+    "baron",
+    "butler",
+    "chef",
+    "clockmaker",
+    "drunk",
+    "empath",
+    "fortuneteller",
+    "grandmother",
+    "imp",
+    "investigator",
+    "librarian",
+    "mayor",
+    "monk",
+    "moonchild",
+    "oracle",
+    "poisoner",
+    "pukka",
+    "ravenkeeper",
+    "recluse",
+    "saint",
+    "scarlet-woman",
+    "slayer",
+    "soldier",
+    "spy",
+    "tinker",
+    "undertaker",
+    "unknown",
+    "virgin",
+    "washerwoman"
+  ],
+  "personas": ["check-wording", "neutral", "plain-spoken"]
+}

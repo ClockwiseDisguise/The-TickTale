@@ -7,7 +7,7 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { MotionTabs } from '../../shared/motion';
 import { RoleWikiPage } from './RoleWikiPage';
 import { RuleWikiArticle } from './RuleWikiArticle';
-import { KNOWLEDGE_VERSION, readFull, type RuleArticle } from '@ticktale/characters/knowledge/full';
+import { KNOWLEDGE_VERSION, readFull, type RuleArticle } from '@ticktale/content/knowledge/full';
 import { wikiRoleHash, wikiRoleIdFromHash, wikiRoleSectionFromHash, wikiTabFromHash, wikiTabHash } from './wikiLinks';
 import type { WikiTab } from './wikiLinks';
 import './wiki.css';

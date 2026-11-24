@@ -1,5 +1,4 @@
 import type { Role } from '../../shared/roles/catalog';
-export { WIKI_ORIGIN, WIKI_TITLE_ALIASES, wikiTitle, wikiUrl as wikiSourceUrl, wikiSectionUrl } from '@ticktale/characters/wiki-reference';
 
 export type WikiTab = 'roles' | 'rules' | 'details';
 export type WikiRoleSection = 'rules' | 'play' | 'bluff' | 'counter';

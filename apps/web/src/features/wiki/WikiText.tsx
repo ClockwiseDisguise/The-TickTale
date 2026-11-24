@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ROLES, type Role } from '../../shared/roles/catalog';
-import { wikiTitle, wikiUrl } from './wikiLinks';
+import { wikiTitle } from '@ticktale/content/wiki-reference';
+import { wikiUrl } from './wikiLinks';
 
 const rolesByName = new Map<string, Role>();
 for (const role of ROLES) {

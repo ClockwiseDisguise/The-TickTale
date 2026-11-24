@@ -1,7 +1,7 @@
-import { editionRoles, publicRoleDescriptions, type Category } from '@ticktale/characters/reference';
+import { editionRoles, publicRoleDescriptions, type Category } from '@ticktale/content/roles';
 
 export type { Category };
-export { roleCategoryNames as CATEGORY_NAMES } from '@ticktale/characters/reference';
+export { roleCategoryNames as CATEGORY_NAMES } from '@ticktale/content/roles';
 export interface Role {
   id: string; name: string; category: Category; text: string; icon: string;
 }

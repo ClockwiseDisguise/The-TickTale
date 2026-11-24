@@ -4,8 +4,9 @@ import { ArrowLeft, ExternalLink, Home } from 'lucide-react';
 import { CATEGORY_NAMES, SCRIPTS } from '../../shared/roles/catalog';
 import type { Role } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
-import { ROLE_WIKI_SOURCES } from './roleWikiDetails';
-import { wikiRoleHash, wikiSectionUrl, wikiSourceUrl } from './wikiLinks';
+import { sourceMetadata as ROLE_WIKI_SOURCES } from '@ticktale/content/knowledge/full';
+import { wikiSectionUrl, wikiUrl as wikiSourceUrl } from '@ticktale/content/wiki-reference';
+import { wikiRoleHash } from './wikiLinks';
 import type { WikiRoleSection } from './wikiLinks';
 import { WikiText } from './WikiText';
 

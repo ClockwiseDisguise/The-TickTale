@@ -2,17 +2,19 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { normalizePath, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
-import manifest from '../../packages/characters/src/knowledge/manifest.json';
-import type { ReadingSection, RoleWikiDetail } from '../../packages/characters/src/knowledge/types';
+import { contentAssetPaths } from '@ticktale/content/assets';
+import type { ReadingSection, RoleWikiDetail } from '@ticktale/content/knowledge/full';
 
 // Only the standalone reader may preview a separate snapshot of this edition.
 function localWiki(): Plugin | undefined {
-  const file = fileURLToPath(new URL('../../.data/wiki-reading/' + manifest.version + '.json', import.meta.url));
+  const { knowledgeManifest, fullRoleDirectory, localWikiDirectory } = contentAssetPaths();
+  const manifest: { version: string } = JSON.parse(readFileSync(knowledgeManifest, 'utf8'));
+  const file = new URL(manifest.version + '.json', localWikiDirectory);
   if (!existsSync(file)) return;
   const bundle: { version: string; roles: Record<string, { revisionId: number; sections: ReadingSection[] }> } =
     JSON.parse(readFileSync(file, 'utf8'));
   if (bundle.version !== manifest.version) throw Error('Local Wiki version mismatch');
-  const prefix = normalizePath(fileURLToPath(new URL('../../packages/characters/src/knowledge/full/roles/', import.meta.url)));
+  const prefix = normalizePath(fileURLToPath(fullRoleDirectory));
   return {
     name: 'ticktale-local-wiki', enforce: 'pre',
     load(id) {

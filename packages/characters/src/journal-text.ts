@@ -1,5 +1,6 @@
+import { publicRoleDescription } from '@ticktale/content/roles';
 import type { JournalEntry, JournalEvent } from '@ticktale/core';
-import { publicRoleDescription, renderInformation } from './reference.js';
+import { renderInformation } from './reference.js';
 
 const abilityNames: Record<string, string> = {
   information: '获取信息', divination: '占卜', executionInformation: '获知处决角色', protection: '保护',
