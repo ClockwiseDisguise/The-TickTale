@@ -29,7 +29,18 @@ export function normalizeAvatarFrameImage(value: string): string {
   return normalizeImage(value, invalidAvatarFrame);
 }
 
-function normalizeImage(value: string, invalid: () => AccountError): string {
+export interface DecodedImage {
+  readonly mime: AvatarMime;
+  /** 已通过往返编码校验的 base64 载荷。 */
+  readonly encoded: string;
+  readonly bytes: Buffer;
+}
+
+/**
+ * 头像类素材的公共解码入口：标准 base64 Data URL、体积上限、声明类型与文件头一致。
+ * 调用方自行决定接受的 MIME 与错误码；返回规范形式所需的原始片段。
+ */
+export function decodeImageDataUrl(value: string, invalid: () => AccountError): DecodedImage {
   const match = dataUrlPattern.exec(value);
   if (!match) throw invalid();
   const mime = match[1] as AvatarMime;
@@ -41,6 +52,11 @@ function normalizeImage(value: string, invalid: () => AccountError): string {
     || bytes.toString('base64') !== encoded) {
     throw invalid();
   }
+  return { mime, encoded, bytes };
+}
+
+function normalizeImage(value: string, invalid: () => AccountError): string {
+  const { mime, encoded } = decodeImageDataUrl(value, invalid);
   return `data:${mime};base64,${encoded}`;
 }
 

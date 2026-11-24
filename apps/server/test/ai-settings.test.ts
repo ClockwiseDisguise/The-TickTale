@@ -6,7 +6,7 @@ import { createCredentialCipher } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryAvatarFrameRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
   createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
@@ -93,7 +93,7 @@ function httpServices(options: {
       sessionTtlMs: 60_000,
       aiSettingsRepository: options.aiSettingsRepository ?? createInMemoryAiSettingsRepository(),
       aiPresetRepository: options.aiPresetRepository ?? createInMemoryAiPresetRepository(),
-      avatarFrameRepository: createInMemoryAvatarFrameRepository(),
+      avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(),
       ...(options.aiSettingsCipher ? { aiSettingsCipher: options.aiSettingsCipher } : {}),
     },
   );

@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { AccountId } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryAvatarFrameRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryFriendRepository, createInMemoryGameStatsRepository,
   createInMemoryInvitationCodeRepository, createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -38,7 +38,7 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
       sessionTtlMs: 30 * 86_400_000,
       aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(),
-      avatarFrameRepository: createInMemoryAvatarFrameRepository(),
+      avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(),
       now,
     },
   );

@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import {
   createAccountAdministrationService, createAccountService, createAiPresetService, createAiSettingsService,
-  createAvatarFrameService, createFriendsService, createGameStatsService, createInvitationCodeService,
-  createPasswordHasher, createSessionService, createSessionTokens,
+  createAvatarFrameService, createBubbleThemeService, createFriendsService, createGameStatsService,
+  createInvitationCodeService, createPasswordHasher, createSessionService, createSessionTokens,
 } from '@ticktale/accounts';
 import type {
   AccountAdministrationService, AccountRepository, AccountService, AiPresetRepository, AiPresetService,
-  AiSettingsRepository, AiSettingsService, AvatarFrameRepository, AvatarFrameService, CredentialCipher,
-  FriendRepository, FriendsService, GameStatsRepository, GameStatsService, InvitationCodeRepository,
-  InvitationCodeService, SessionService, SessionStore,
+  AiSettingsRepository, AiSettingsService, AvatarFrameRepository, AvatarFrameService, BubbleThemeRepository,
+  BubbleThemeService, CredentialCipher, FriendRepository, FriendsService, GameStatsRepository, GameStatsService,
+  InvitationCodeRepository, InvitationCodeService, SessionService, SessionStore,
 } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 
@@ -22,6 +22,7 @@ export interface AccountServices {
   readonly aiPresets: AiPresetService;
   readonly aiSettings: AiSettingsService;
   readonly avatarFrames: AvatarFrameService;
+  readonly bubbleThemes: BubbleThemeService;
 }
 
 export interface AccountServiceOptions {
@@ -29,6 +30,7 @@ export interface AccountServiceOptions {
   readonly aiSettingsRepository: AiSettingsRepository;
   readonly aiPresetRepository: AiPresetRepository;
   readonly avatarFrameRepository: AvatarFrameRepository;
+  readonly bubbleThemeRepository: BubbleThemeRepository;
   /** 缺少主密钥时配置服务仍存在，但读写会以 ai-settings-unavailable 拒绝。 */
   readonly aiSettingsCipher?: CredentialCipher;
   readonly now?: () => number;
@@ -38,6 +40,7 @@ export interface AccountServiceOptions {
   readonly invitationCode?: () => string;
   readonly aiPresetId?: () => string;
   readonly avatarFrameId?: () => string;
+  readonly bubbleThemeId?: () => string;
 }
 
 /** 账号、会话与好友服务共用同一账号仓库；令牌、摘要与申请 id 策略固定在包内。 */
@@ -70,12 +73,19 @@ export function createAccountServices(
     now,
     ...(options.avatarFrameId ? { frameId: options.avatarFrameId } : {}),
   });
+  const bubbleThemes = createBubbleThemeService({
+    repository: options.bubbleThemeRepository,
+    accounts: repository,
+    now,
+    ...(options.bubbleThemeId ? { themeId: options.bubbleThemeId } : {}),
+  });
   const accounts = createAccountService({
     repository,
     sessions,
     passwords,
     invitationCodes,
     frames: avatarFrames,
+    themes: bubbleThemes,
     now,
     accountId: options.accountId ?? (() => randomUUID() as AccountId),
   });
@@ -101,6 +111,6 @@ export function createAccountServices(
     now,
   });
   return {
-    accounts, sessions, friends, gameStats, administration, invitationCodes, aiPresets, aiSettings, avatarFrames,
+    accounts, sessions, friends, gameStats, administration, invitationCodes, aiPresets, aiSettings, avatarFrames, bubbleThemes,
   };
 }

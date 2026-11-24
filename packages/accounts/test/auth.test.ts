@@ -10,7 +10,7 @@ describe('account service', () => {
     const kit = createAccountTestKit();
     const profile = await kit.accounts.register(registration);
     expect(profile).toEqual({
-      id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', avatar: null, avatarFrameId: null, createdAt: 1000,
+      id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1000,
       recordsVisibility: 'public', role: 'user',
     });
     const stored = kit.accountRows.get(profile.id)!;
@@ -145,7 +145,7 @@ describe('account service', () => {
     const kit = createAccountTestKit();
     const profile = await kit.accounts.register(registration);
     const publicView = {
-      profile: { id: profile.id, username: 'alice', displayName: '爱丽丝', avatar: null, avatarFrameId: null, createdAt: 1000 },
+      profile: { id: profile.id, username: 'alice', displayName: '爱丽丝', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1000 },
       recordsVisibility: 'public',
     };
     expect(await kit.accounts.getPublicProfile(profile.id)).toEqual(publicView);

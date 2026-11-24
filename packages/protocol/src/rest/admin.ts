@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { storytellerSchema } from '../dto/room.js';
 import {
   accountProfileSchema, accountStatusSchema, aiPresetSchema, avatarDataUrlSchema, avatarFrameSchema,
-  MAX_AI_BASE_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AVATAR_FRAME_NAME_LENGTH,
+  bubbleThemeDataUrlSchema, bubbleThemeSchema, bubbleThemeSliceSchema,
+  BUBBLE_THEME_INT4_MAX, MAX_AI_BASE_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AVATAR_FRAME_NAME_LENGTH,
+  MAX_BUBBLE_THEME_NAME_LENGTH,
   publicAccountProfileSchema,
 } from '../dto/account.js';
 import {
@@ -116,6 +118,51 @@ export const replaceAvatarFrameImageRequestSchema = z.strictObject({ image: avat
 export const avatarFrameResponseSchema = z.strictObject({ frame: adminAvatarFrameSchema });
 
 export const deleteAvatarFrameResponseSchema = z.strictObject({ ok: z.literal(true) });
+
+/** 管理端气泡主题投影：几何参数与停用状态都在目录基础上补齐。 */
+export const adminBubbleThemeSchema = bubbleThemeSchema.extend({
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  /** 非空表示停用：不再可新选，已入房冻结的 id 仍可渲染。 */
+  disabledAt: timestampSchema.nullable(),
+});
+
+export const adminBubbleThemeListResponseSchema = z.strictObject({
+  themes: z.array(adminBubbleThemeSchema),
+});
+
+const bubbleThemeNameInput = z.string().min(1).max(MAX_BUBBLE_THEME_NAME_LENGTH * 2);
+const bubbleThemeScaleInput = z.number().int().min(1).max(BUBBLE_THEME_INT4_MAX);
+const bubbleThemeColorInput = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+export const createBubbleThemeRequestSchema = z.strictObject({
+  name: bubbleThemeNameInput,
+  image: bubbleThemeDataUrlSchema,
+  slice: bubbleThemeSliceSchema,
+  scaleBp: bubbleThemeScaleInput,
+  textColor: bubbleThemeColorInput,
+});
+
+export const updateBubbleThemeRequestSchema = z.strictObject({
+  name: bubbleThemeNameInput.optional(),
+  slice: bubbleThemeSliceSchema.optional(),
+  scaleBp: bubbleThemeScaleInput.optional(),
+  textColor: bubbleThemeColorInput.optional(),
+  disabled: z.boolean().optional(),
+}).refine((input) => input.name !== undefined || input.slice !== undefined || input.scaleBp !== undefined
+  || input.textColor !== undefined || input.disabled !== undefined, 'at least one field is required');
+
+/** 换图可同时提交布局；不提交时按新尺寸校验旧布局。 */
+export const replaceBubbleThemeImageRequestSchema = z.strictObject({
+  image: bubbleThemeDataUrlSchema,
+  slice: bubbleThemeSliceSchema.optional(),
+  scaleBp: bubbleThemeScaleInput.optional(),
+  textColor: bubbleThemeColorInput.optional(),
+});
+
+export const bubbleThemeResponseSchema = z.strictObject({ theme: adminBubbleThemeSchema });
+
+export const deleteBubbleThemeResponseSchema = z.strictObject({ ok: z.literal(true) });
 
 const invitationAccountSchema = publicAccountProfileSchema.pick({ username: true, displayName: true });
 
@@ -279,3 +326,9 @@ export type CreateAvatarFrameRequest = z.infer<typeof createAvatarFrameRequestSc
 export type UpdateAvatarFrameRequest = z.infer<typeof updateAvatarFrameRequestSchema>;
 export type ReplaceAvatarFrameImageRequest = z.infer<typeof replaceAvatarFrameImageRequestSchema>;
 export type AvatarFrameResponse = z.infer<typeof avatarFrameResponseSchema>;
+export type AdminBubbleThemeDto = z.infer<typeof adminBubbleThemeSchema>;
+export type AdminBubbleThemeListResponse = z.infer<typeof adminBubbleThemeListResponseSchema>;
+export type CreateBubbleThemeRequest = z.infer<typeof createBubbleThemeRequestSchema>;
+export type UpdateBubbleThemeRequest = z.infer<typeof updateBubbleThemeRequestSchema>;
+export type ReplaceBubbleThemeImageRequest = z.infer<typeof replaceBubbleThemeImageRequestSchema>;
+export type BubbleThemeResponse = z.infer<typeof bubbleThemeResponseSchema>;

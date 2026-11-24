@@ -12,6 +12,8 @@ export interface AccountProfile {
   readonly avatar: string | null;
   /** 选中的头像框素材 id；素材详情由目录接口提供。 */
   readonly avatarFrameId: string | null;
+  /** 选中的聊天气泡主题 id；null 表示保留原生气泡。 */
+  readonly bubbleThemeId: string | null;
   readonly createdAt: number;
   readonly recordsVisibility: RecordsVisibility;
   readonly role: AccountRole;
@@ -31,6 +33,8 @@ export interface PublicAccountProfile {
   readonly avatar: string | null;
   /** 选中的头像框素材 id；null 表示无框。 */
   readonly avatarFrameId: string | null;
+  /** 选中的聊天气泡主题 id；null 表示原生气泡。 */
+  readonly bubbleThemeId: string | null;
   readonly createdAt: number;
 }
 
@@ -56,6 +60,7 @@ export function accountProfile(account: Account): AccountProfile {
     displayName: account.displayName,
     avatar: avatarPath(account),
     avatarFrameId: account.avatarFrameId,
+    bubbleThemeId: account.bubbleThemeId,
     createdAt: account.createdAt,
     recordsVisibility: account.recordsVisibility,
     role: account.role,
@@ -69,7 +74,7 @@ export function adminAccountProfile(account: Account): AdminAccountProfile {
 
 /** 事件与响应共用公开投影：邮箱和隐私设置不离开账号域。 */
 export function publicAccountProfile(
-  account: Pick<Account, 'id' | 'username' | 'displayName' | 'avatar' | 'avatarVersion' | 'avatarFrameId' | 'createdAt'>,
+  account: Pick<Account, 'id' | 'username' | 'displayName' | 'avatar' | 'avatarVersion' | 'avatarFrameId' | 'bubbleThemeId' | 'createdAt'>,
 ): PublicAccountProfile {
   return {
     id: account.id,
@@ -77,6 +82,7 @@ export function publicAccountProfile(
     displayName: account.displayName,
     avatar: avatarPath(account),
     avatarFrameId: account.avatarFrameId,
+    bubbleThemeId: account.bubbleThemeId,
     createdAt: account.createdAt,
   };
 }
@@ -86,7 +92,7 @@ export function publicAccountProfile(
  * 这里只做字段白名单，不能再把 URL 当成 Data URL 二次派生。
  */
 export function projectedPublicProfile(
-  profile: Pick<AccountProfile, 'id' | 'username' | 'displayName' | 'avatar' | 'avatarFrameId' | 'createdAt'>,
+  profile: Pick<AccountProfile, 'id' | 'username' | 'displayName' | 'avatar' | 'avatarFrameId' | 'bubbleThemeId' | 'createdAt'>,
 ): PublicAccountProfile {
   return {
     id: profile.id,
@@ -94,6 +100,7 @@ export function projectedPublicProfile(
     displayName: profile.displayName,
     avatar: profile.avatar,
     avatarFrameId: profile.avatarFrameId,
+    bubbleThemeId: profile.bubbleThemeId,
     createdAt: profile.createdAt,
   };
 }

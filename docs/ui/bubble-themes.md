@@ -1,13 +1,13 @@
 # 房间聊天气泡主题（实施要点）
 
-更新于 2026-11-23。状态：**存储层已实施（迁移 0019），服务与渲染未开始**。参考实现见 [artifacts/bubble-demo](../../artifacts/bubble-demo/index.html)。
+更新于 2026-11-24。状态：**存储层、账户服务与 HTTP 路由已实施（迁移 0019）；管理端页面与客户端渲染未开始**。参考实现见 [artifacts/bubble-demo](../../artifacts/bubble-demo/index.html)。
 
 ## 已拍板
 
 - 用户可选主题，**所有人看到发送者的气泡主题**，基础设施对齐头像框。
 - 未选择主题时保留现有原生气泡；两种渲染路径并存。
 - 素材的 `width/height` 元数据用于保证**极短消息（如“.”）也能正常显示**：据此计算气泡最小宽高，避免装饰互相覆盖或气泡塌陷；同时用于切片越界校验。
-- 素材格式 **PNG 与 WebP 均可**（为控制体积），两者都需带透明。
+- 素材格式 **PNG 与 WebP 均可**（为控制体积），两者都需建议带透明。
 - “裁剪位置”就是 `border-image-slice` 的**四条切线**，不是裁掉透明边。
 - 尺寸范围、缩放、渲染边框宽上限等**具体数值需实测定**（桌面/手机真实视口 + 长短消息）。
 
@@ -29,10 +29,12 @@
 
 存储层已落地：`bubble_themes` 表与 CHECK、`accounts.bubble_theme_id`、`BubbleThemeRecord` / `BubbleThemeRepository` 端口、内存与 PostgreSQL 双仓库。存储约束只固定格式与切片几何（PNG/WebP、`#rrggbb` 小写、`scaleBp > 0`、`left + right < width`、`top + bottom < height`）；尺寸范围与缩放上下限留待实测，不在 CHECK 里预埋。
 
+账户服务与路由已落地：PNG IHDR / WebP（VP8、VP8L、VP8X，拒绝动图）文件头解析；切片、缩放、文字色校验；`GET /api/bubble-themes` 目录、`GET /api/bubble-themes/:id/:version.(png|webp)` 版本化图片（ETag/304）、`PATCH /api/accounts/me/bubble-theme` 选择，以及管理端增删改查与换图；协议 DTO、错误码、账户内存测试与真实 HTTP 测试同步补齐。
+
 ## 校验
 
 - 气泡素材收 **PNG 或 WebP**，两者都支持透明；动图（GIF、动态 WebP）不收，`border-image` 不会播放动画。
-- 宽高在服务端解析文件头获取（PNG IHDR / WebP VP8、VP8L、VP8X）；具体尺寸范围与体积上限沿用头像框的图片规范化入口，数值实测后定。
+- 宽高在服务端解析文件头获取（PNG IHDR / WebP VP8、VP8L、VP8X）；具体尺寸范围与体积上限沿用头像框的图片规范化入口，数值实测后定。当前先用存储列的 int4 上限（2147483647）兜底：PNG 头声明的宽高与输入的 `scaleBp` 超过即拒绝，避免内存仓库接受而 PostgreSQL 报数值越界。
 - 切片非负，`left + right < width`、`top + bottom < height`；缩放后的渲染边框宽设硬上限（防止发送者的素材挤爆接收者手机端），上限实测后定。
 - 换图时同时重算宽高；若新尺寸导致切片非法则拒绝，或要求换图与元数据一次提交。
 - 错误码沿用头像框风格：`bubble-theme-not-found`、`bubble-theme-disabled`、`invalid-bubble-theme`。

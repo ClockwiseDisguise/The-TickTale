@@ -23,6 +23,8 @@ export const updateDisplayNameRequestSchema = z.strictObject({ displayName: disp
 export const updateAvatarRequestSchema = z.strictObject({ avatar: avatarDataUrlSchema });
 /** 头像框只引用管理员素材；存在性与启用状态由 accounts 裁定。 */
 export const updateMyAvatarFrameRequestSchema = z.strictObject({ avatarFrameId: identifierSchema.nullable() });
+/** 气泡主题同理；null 表示回到原生气泡。 */
+export const updateMyBubbleThemeRequestSchema = z.strictObject({ bubbleThemeId: identifierSchema.nullable() });
 export const updateRecordsVisibilityRequestSchema = z.strictObject({ recordsVisibility: recordsVisibilitySchema });
 
 /** 控制符与格式符（零宽、方向标记等）会导致出站请求头或模型名不可见地变形。 */
@@ -91,6 +93,7 @@ export type CaptchaChallenge = z.infer<typeof captchaChallengeSchema>;
 export type UpdateDisplayNameRequest = z.infer<typeof updateDisplayNameRequestSchema>;
 export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>;
 export type UpdateMyAvatarFrameRequest = z.infer<typeof updateMyAvatarFrameRequestSchema>;
+export type UpdateMyBubbleThemeRequest = z.infer<typeof updateMyBubbleThemeRequestSchema>;
 export type UpdateRecordsVisibilityRequest = z.infer<typeof updateRecordsVisibilityRequestSchema>;
 export type UpdateAiSettingsRequest = z.infer<typeof updateAiSettingsRequestSchema>;
 export type TestAiSettingsRequest = z.infer<typeof testAiSettingsRequestSchema>;

@@ -2,10 +2,12 @@ import { avatarExtension, type AvatarImage, type FriendsService, type PublicProf
 import type { AccountId, GameId } from '@ticktale/core';
 import {
   accountGamesResponseSchema, accountProfileSchema, accountStatsSchema, avatarFrameListResponseSchema,
+  bubbleThemeListResponseSchema,
   gameDetailSchema, gameFavoriteResponseSchema,
   gameJournalPageSchema, publicAccountProfileResponseSchema, updateAvatarRequestSchema, updateDisplayNameRequestSchema,
-  updateMyAvatarFrameRequestSchema, updateRecordsVisibilityRequestSchema, type UpdateAvatarRequest,
-  type UpdateDisplayNameRequest, type UpdateMyAvatarFrameRequest, type UpdateRecordsVisibilityRequest,
+  updateMyAvatarFrameRequestSchema, updateMyBubbleThemeRequestSchema, updateRecordsVisibilityRequestSchema,
+  type UpdateAvatarRequest, type UpdateDisplayNameRequest, type UpdateMyAvatarFrameRequest,
+  type UpdateMyBubbleThemeRequest, type UpdateRecordsVisibilityRequest,
 } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
 import {
@@ -43,6 +45,21 @@ export async function handleAccountsRoutes(
   if (method === 'GET' && path === '/api/avatar-frames') {
     await authenticate(req, deps);
     sendJson(res, 200, avatarFrameListResponseSchema.parse({ frames: await deps.avatarFrames.list() }));
+    return true;
+  }
+
+  const bubbleThemeImageMatch = /^\/api\/bubble-themes\/([^/]+)\/([0-9a-f]{16})\.(png|webp)$/.exec(path);
+  if (method === 'GET' && bubbleThemeImageMatch) {
+    await authenticate(req, deps);
+    const image = await deps.bubbleThemes.getImage(pathIdentifier(bubbleThemeImageMatch[1]!));
+    sendVersionedImage(req, res, image, bubbleThemeImageMatch[2]!, bubbleThemeImageMatch[3]!,
+      new HttpError(404, 'bubble-theme-not-found', 'bubble theme not found'));
+    return true;
+  }
+
+  if (method === 'GET' && path === '/api/bubble-themes') {
+    await authenticate(req, deps);
+    sendJson(res, 200, bubbleThemeListResponseSchema.parse({ themes: await deps.bubbleThemes.list() }));
     return true;
   }
 
@@ -150,6 +167,18 @@ export async function handleAccountsRoutes(
       await readJsonBody(req, deps.bodyLimitBytes),
     );
     const updated = await deps.accounts.updateAvatarFrame(profile.id, input.avatarFrameId);
+    sendJson(res, 200, accountProfileSchema.parse(updated));
+    return true;
+  }
+
+  if (method === 'PATCH' && path === '/api/accounts/me/bubble-theme') {
+    const profile = await authenticate(req, deps);
+    guardRateLimit(limiter, req, path);
+    const input = parseBody<UpdateMyBubbleThemeRequest>(
+      updateMyBubbleThemeRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    const updated = await deps.accounts.updateBubbleTheme(profile.id, input.bubbleThemeId);
     sendJson(res, 200, accountProfileSchema.parse(updated));
     return true;
   }

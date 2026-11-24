@@ -5,7 +5,7 @@ import {
 } from '@ticktale/protocol';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryAvatarFrameRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
   createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
@@ -16,7 +16,7 @@ import { createAccountServices } from '../src/composition/services.js';
 import { createSinglePlayerService } from '../src/application/services/single-player.js';
 
 const owner: AccountProfileDto = {
-  id: 'owner', username: 'owner', displayName: 'Owner', email: 'owner@test.invalid', avatar: null, avatarFrameId: null,
+  id: 'owner', username: 'owner', displayName: 'Owner', email: 'owner@test.invalid', avatar: null, avatarFrameId: null, bubbleThemeId: null,
   createdAt: 1, recordsVisibility: 'private', role: 'user',
 };
 const other: AccountProfileDto = { ...owner, id: 'other', username: 'other' };
@@ -27,7 +27,7 @@ function fixture(options: ApplicationOptions = {}, liveNow?: () => number) {
   const services = createAccountServices(
     createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
-    { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository() },
+    { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository() },
   );
   const service = createSinglePlayerService({ now: liveNow, createRuntime: (now, progression) => createApplication(services, 'session', { ...options, ...progression, now, manualClock: !liveNow, recordGame: false }) });
   cleanup.push(() => service.dispose());
@@ -334,7 +334,7 @@ describe('single player runtime', () => {
     const services = createAccountServices(
       createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
       createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
-      { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository() },
+      { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository() },
     );
     const service = createSinglePlayerService({ createRuntime(now) {
       const runtime = createApplication(services, 'session', { now, manualClock: true, recordGame: false });

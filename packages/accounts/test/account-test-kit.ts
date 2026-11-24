@@ -4,10 +4,13 @@ import { createAccountService } from '../src/account-service.js';
 import { createAvatarFrameService } from '../src/avatar-frames.js';
 import { createPasswordHasher } from '../src/auth/password.js';
 import { createSessionTokens } from '../src/auth/token.js';
+import { createBubbleThemeService } from '../src/bubble-themes.js';
 import { createInvitationCodeService } from '../src/invitations/invitation-code-service.js';
 import type { InvitationCode } from '../src/invitations/invitation-code.js';
 import type { InvitationCodeRepository } from '../src/invitations/ports.js';
-import type { AccountRepository, AvatarFrameRecord, AvatarFrameRepository, SessionStore } from '../src/ports.js';
+import type {
+  AccountRepository, AvatarFrameRecord, AvatarFrameRepository, BubbleThemeRecord, BubbleThemeRepository, SessionStore,
+} from '../src/ports.js';
 import { createSessionService } from '../src/session/session-service.js';
 import type { SessionRecord } from '../src/session/session.js';
 
@@ -244,12 +247,42 @@ export function createAccountTestKit() {
     now: () => clock.time,
     frameId: () => `frame-${++sequence}`,
   });
+  const themeRows = new Map<string, BubbleThemeRecord>();
+  const bubbleThemeRepository: BubbleThemeRepository = {
+    async list(includeDisabled) {
+      return [...themeRows.values()]
+        .filter((record) => includeDisabled || record.disabledAt === null)
+        .map((record) => ({ ...record }));
+    },
+    async find(id) {
+      const record = themeRows.get(id);
+      return record && { ...record };
+    },
+    async insert(theme) {
+      if (themeRows.has(theme.id)) throw new Error('bubble theme already exists');
+      themeRows.set(theme.id, { ...theme });
+    },
+    async update(theme) {
+      if (!themeRows.has(theme.id)) throw new Error('bubble theme does not exist');
+      themeRows.set(theme.id, { ...theme });
+    },
+    async delete(id) {
+      themeRows.delete(id);
+    },
+  };
+  const bubbleThemes = createBubbleThemeService({
+    repository: bubbleThemeRepository,
+    accounts: repository,
+    now: () => clock.time,
+    themeId: () => `theme-${++sequence}`,
+  });
   const accountDeps = {
     repository,
     passwords,
     sessions,
     invitationCodes,
     frames: avatarFrames,
+    themes: bubbleThemes,
     now: () => clock.time,
     accountId: () => `account-${++sequence}` as AccountId,
   };
@@ -259,6 +292,7 @@ export function createAccountTestKit() {
     accounts, sessions, repository, store, passwords, tokens, clock,
     invitationCodes, invitationRepository, invitationRows,
     avatarFrames, avatarFrameRepository, frameRows,
+    bubbleThemes, bubbleThemeRepository, themeRows,
     accountRows, sessionRows, accountDeps, sessionDeps,
     /** 会话测试不验证密码；认证测试经真实 register 建号，不用此桩摘要。 */
     seedAccount(overrides: Partial<Account> = {}) {

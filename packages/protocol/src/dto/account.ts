@@ -1,6 +1,7 @@
 import {
-  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES,
-  MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS, MAX_AVATAR_FRAME_NAME_LENGTH,
+  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, BUBBLE_THEME_INT4_MAX, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH,
+  MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS, MAX_AVATAR_FRAME_NAME_LENGTH,
+  MAX_BUBBLE_THEME_NAME_LENGTH,
 } from '@ticktale/core';
 import { z } from 'zod';
 import { identifierSchema, identifierSource, timestampSchema, visibleTextSchema } from '../schemas/common.js';
@@ -9,6 +10,10 @@ import { identifierSchema, identifierSource, timestampSchema, visibleTextSchema 
 export const AVATAR_DATA_URL_MAX_LENGTH = 2_800_000;
 export const avatarDataUrlSchema = z.string().max(AVATAR_DATA_URL_MAX_LENGTH)
   .regex(/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/);
+
+/** 气泡主题只收带透明的 PNG / WebP；动画素材不会播放，由 accounts 拒绝。 */
+export const bubbleThemeDataUrlSchema = z.string().max(AVATAR_DATA_URL_MAX_LENGTH)
+  .regex(/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+={0,2}$/);
 
 /**
  * 头像只以独立 HTTP 资源出现：路径带内容版本，客户端可长期缓存；
@@ -33,6 +38,37 @@ export const avatarFrameListResponseSchema = z.strictObject({
   frames: z.array(avatarFrameSchema),
 });
 
+/** 气泡主题素材：目录只引用版本化图片，几何参数随条目下发。 */
+export const bubbleThemeUrlSchema = z.string().max(192)
+  .regex(new RegExp(`^/api/bubble-themes/${identifierSource}/[0-9a-f]{16}\\.(?:png|webp)$`));
+
+/** `border-image-slice` 四条切线，源图坐标；受存储列 int4 约束。 */
+export const bubbleThemeSliceSchema = z.strictObject({
+  top: z.number().int().nonnegative().max(BUBBLE_THEME_INT4_MAX),
+  right: z.number().int().nonnegative().max(BUBBLE_THEME_INT4_MAX),
+  bottom: z.number().int().nonnegative().max(BUBBLE_THEME_INT4_MAX),
+  left: z.number().int().nonnegative().max(BUBBLE_THEME_INT4_MAX),
+});
+
+export const bubbleThemeSchema = z.strictObject({
+  id: identifierSchema,
+  name: visibleTextSchema(MAX_BUBBLE_THEME_NAME_LENGTH),
+  url: bubbleThemeUrlSchema,
+  /** 源图像素尺寸；渲染端据此保证极短消息也不会塌陷。 */
+  width: z.number().int().positive().max(BUBBLE_THEME_INT4_MAX),
+  height: z.number().int().positive().max(BUBBLE_THEME_INT4_MAX),
+  slice: bubbleThemeSliceSchema,
+  /** 渲染缩放，整数千分比（620 = 0.62）；受存储列 int4 约束。 */
+  scaleBp: z.number().int().positive().max(BUBBLE_THEME_INT4_MAX),
+  /** 文字色，规范化为小写 #rrggbb。 */
+  textColor: z.string().regex(/^#[0-9a-f]{6}$/),
+  disabled: z.boolean(),
+});
+
+export const bubbleThemeListResponseSchema = z.strictObject({
+  themes: z.array(bubbleThemeSchema),
+});
+
 /** 严格白名单：误把 Account 直接交给网络层时，密码摘要等额外字段会使校验失败。 */
 export const accountRoleSchema = z.enum(['user', 'admin']);
 export const accountStatusSchema = z.enum(['active', 'disabled']);
@@ -46,6 +82,8 @@ export const accountProfileSchema = z.strictObject({
   avatar: avatarUrlSchema.nullable(),
   /** 选中的头像框素材 id；null 表示无框。服务端总是输出该键。 */
   avatarFrameId: identifierSchema.nullable().default(null),
+  /** 选中的聊天气泡主题 id；null 表示原生气泡。服务端总是输出该键。 */
+  bubbleThemeId: identifierSchema.nullable().default(null),
   createdAt: timestampSchema,
   recordsVisibility: recordsVisibilitySchema,
   role: accountRoleSchema,
@@ -59,6 +97,8 @@ export const publicAccountProfileSchema = z.strictObject({
   avatar: avatarUrlSchema.nullable(),
   /** 选中的头像框素材 id；null 表示无框。 */
   avatarFrameId: identifierSchema.nullable().default(null),
+  /** 选中的聊天气泡主题 id；null 表示原生气泡。 */
+  bubbleThemeId: identifierSchema.nullable().default(null),
   createdAt: timestampSchema,
 });
 
@@ -75,8 +115,9 @@ export const publicAccountProfileResponseSchema = z.discriminatedUnion('visible'
 
 /** 上限常量与领域层共用，从 core 转出以保持 protocol 的公开面不变。 */
 export {
-  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES,
-  MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS, MAX_AVATAR_FRAME_NAME_LENGTH,
+  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, BUBBLE_THEME_INT4_MAX, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH,
+  MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS, MAX_AVATAR_FRAME_NAME_LENGTH,
+  MAX_BUBBLE_THEME_NAME_LENGTH,
 };
 
 /** 管理员预设的公开投影；不含任何凭据。 */
@@ -118,3 +159,6 @@ export type PublicAccountProfileDto = z.infer<typeof publicAccountProfileSchema>
 export type PublicAccountProfileResponseDto = z.infer<typeof publicAccountProfileResponseSchema>;
 export type AvatarFrameDto = z.infer<typeof avatarFrameSchema>;
 export type AvatarFrameListResponseDto = z.infer<typeof avatarFrameListResponseSchema>;
+export type BubbleThemeDto = z.infer<typeof bubbleThemeSchema>;
+export type BubbleThemeListResponseDto = z.infer<typeof bubbleThemeListResponseSchema>;
+export type BubbleThemeSliceDto = z.infer<typeof bubbleThemeSliceSchema>;

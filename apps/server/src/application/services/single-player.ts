@@ -76,7 +76,7 @@ export function createSinglePlayerService(options: {
     const id = randomUUID();
     const actor: AccountProfileDto = {
       id, username: `sim_${id.replaceAll('-', '').slice(0, 24)}`, displayName: name,
-      email: `${id}@simulation.invalid`, avatar: null, avatarFrameId: null, createdAt: clock(sim), recordsVisibility: 'private', role: 'user',
+      email: `${id}@simulation.invalid`, avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: clock(sim), recordsVisibility: 'private', role: 'user',
     };
     sim.profiles.set(id, actor);
     return actor;

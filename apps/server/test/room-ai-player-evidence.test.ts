@@ -6,7 +6,7 @@ import type { AccountProfileDto, SnapshotDto } from '@ticktale/protocol';
 import { createRoomAiPlayers } from '../src/ai-player/runtime/room-ai-players.js';
 
 const bot: AccountProfileDto = { id: 'bot', username: 'bot', displayName: '青', email: 'bot@test.invalid', avatar: null,
-  avatarFrameId: null, createdAt: 1, recordsVisibility: 'private', role: 'user' };
+  avatarFrameId: null, bubbleThemeId: null, createdAt: 1, recordsVisibility: 'private', role: 'user' };
 
 function entry(seq: number, event: JournalEvent, audience: JournalAudience): JournalEntry {
   return { id: `event-${seq}`, seq, day: 0, phase: 'night', category: journalCategory(event), audience, event };

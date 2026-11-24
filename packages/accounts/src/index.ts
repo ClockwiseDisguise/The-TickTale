@@ -41,6 +41,12 @@ export type {
   AdminAvatarFrame, AvatarFrame, AvatarFrameInput, AvatarFrameService, AvatarFrameServiceDeps,
   AvatarFrameUpdateInput,
 } from './avatar-frames.js';
+export { createBubbleThemeService } from './bubble-themes.js';
+export type {
+  AdminBubbleTheme, BubbleTheme, BubbleThemeImageInput, BubbleThemeInput, BubbleThemeService,
+  BubbleThemeServiceDeps, BubbleThemeUpdateInput,
+} from './bubble-themes.js';
+export type { BubbleThemeSlice } from './policies/bubble-theme.js';
 export { createAiSettingsService, MAX_AI_MODEL_ENTRIES } from './ai-settings.js';
 export type {
   AiModelEntry, AiModelEntryInput, AiModelEntrySummary, AiSettingsService, AiSettingsServiceDeps, AiSettingsView,
