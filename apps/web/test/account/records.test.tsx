@@ -273,6 +273,7 @@ it('shows a retryable history error and recovers', async () => {
   let fail = true;
   const fetcher = vi.fn(async (path: string) => {
     if (path === '/api/avatar-frames') return Response.json({ frames: [] });
+    if (path === '/api/bubble-themes') return Response.json({ themes: [] });
     if (fail) { fail = false; return Response.json({ error: { message: '网络暂不可用' } }, { status: 503 }); }
     return Response.json({ recent: [], favorites: [] });
   });

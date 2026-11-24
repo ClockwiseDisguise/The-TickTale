@@ -7,7 +7,7 @@ import type { RoomEntry } from '../../src/shared/types';
 
 afterEach(() => vi.unstubAllGlobals());
 const profile = { id: 'demo-traveler', username: 'traveler', email: 'traveler@demo.invalid', displayName: '旅人', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1, recordsVisibility: 'public' as const, role: 'user' as const };
-const localProfile = { ...profile, avatar: undefined, avatarFrameId: undefined };
+const localProfile = { ...profile, avatar: undefined, avatarFrameId: undefined, bubbleThemeId: undefined };
 const room = { id: '123456', title: '今夜', status: 'lobby', hostId: profile.id, storyteller: { kind: 'human', accountId: profile.id }, seatCount: 5, memberLimit: 12,
   spectatorVisibility: 'public', version: 0, createdAt: 1, updatedAt: 1, members: [{ accountId: profile.id, displayName: profile.displayName, seat: null, joinedAt: 1 }] };
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -52,6 +52,8 @@ it('carries the role through profile mapping and still accepts legacy caches wit
   expect(validProfile({ ...legacy, role: 'owner' })).toBe(false);
   expect(validProfile({ ...legacy, avatarFrameId: 'frame_one' })).toBe(true);
   expect(validProfile({ ...legacy, avatarFrameId: 7 })).toBe(false);
+  expect(validProfile({ ...legacy, bubbleThemeId: 'bubble_one' })).toBe(true);
+  expect(validProfile({ ...legacy, bubbleThemeId: 7 })).toBe(false);
 });
 
 it('refuses a saved room when the Cookie belongs to another account', async () => {
@@ -60,7 +62,7 @@ it('refuses a saved room when the Cookie belongs to another account', async () =
   await expect(checkRemoteRoom(cached)).rejects.toMatchObject({ status: 401 });
 });
 
-it('writes nickname, avatar and avatar frame through the authenticated account endpoints', async () => {
+it('writes nickname, avatar, avatar frame and bubble theme through the authenticated account endpoints', async () => {
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/accounts/me') {
       expect(init?.method).toBe('PATCH');
@@ -77,12 +79,19 @@ it('writes nickname, avatar and avatar frame through the authenticated account e
       expect(JSON.parse(String(init?.body))).toEqual({ avatarFrameId: 'frame_one' });
       return new Response(JSON.stringify({ ...profile, avatarFrameId: 'frame_one' }));
     }
+    if (path === '/api/accounts/me/bubble-theme') {
+      expect(init?.method).toBe('PATCH');
+      const body = JSON.parse(String(init?.body)) as { bubbleThemeId: string | null };
+      return new Response(JSON.stringify({ ...profile, bubbleThemeId: body.bubbleThemeId }));
+    }
     throw new Error(`Unexpected endpoint ${path}`);
   });
   vi.stubGlobal('fetch', fetcher);
   expect(await remoteUpdateProfile(localProfile, { displayName: '新名字' })).toMatchObject({ displayName: '新名字', email: 'traveler@demo.invalid' });
   expect(await remoteUpdateProfile(localProfile, { avatar: png })).toMatchObject({ avatar: avatarUrl });
   expect(await remoteUpdateProfile(localProfile, { avatarFrameId: 'frame_one' })).toMatchObject({ avatarFrameId: 'frame_one' });
+  expect(await remoteUpdateProfile(localProfile, { bubbleThemeId: 'bubble_one' })).toMatchObject({ bubbleThemeId: 'bubble_one' });
+  expect((await remoteUpdateProfile(localProfile, { bubbleThemeId: null })).bubbleThemeId).toBeUndefined();
 });
 
 it('loads another player profile and toggles the visibility of your own', async () => {

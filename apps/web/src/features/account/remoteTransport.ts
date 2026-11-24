@@ -1,10 +1,10 @@
 import {
   accountProfileSchema, aiPresetListResponseSchema, aiSettingsResponseSchema, aiSettingsTestResponseSchema,
-  avatarFrameListResponseSchema,
+  avatarFrameListResponseSchema, bubbleThemeListResponseSchema,
   deleteAiSettingsResponseSchema, loginResponseSchema, publicAccountProfileResponseSchema,
   type PublicAccountProfileDto, type RegistrationMode, type TestAiSettingsRequest, type UpdateAiSettingsRequest,
 } from '@ticktale/protocol';
-import type { PublicPlayerProfile, PublicUserProfile, RecordsVisibility, UserProfile } from '../../shared/types';
+import type { ProfilePatch, PublicPlayerProfile, PublicUserProfile, UserProfile } from '../../shared/types';
 import { http, HttpFailure } from '../../shared/network';
 import { remoteProfile } from '../../shared/sessionApi';
 
@@ -28,6 +28,7 @@ function publicProfile(profile: PublicAccountProfileDto): PublicUserProfile {
   return {
     id: profile.id, username: profile.username, displayName: profile.displayName,
     avatar: profile.avatar ?? undefined, avatarFrameId: profile.avatarFrameId ?? undefined,
+    bubbleThemeId: profile.bubbleThemeId ?? undefined,
     createdAt: profile.createdAt,
   };
 }
@@ -38,19 +39,22 @@ export async function remotePlayerProfile(accountId: string): Promise<PublicPlay
   );
   return result.visible ? { profile: publicProfile(result.profile), recordsHidden: result.recordsHidden } : null;
 }
-export async function remoteUpdateProfile(profile: UserProfile, patch: { displayName?: string; avatar?: string; avatarFrameId?: string | null; recordsVisibility?: RecordsVisibility }): Promise<UserProfile> {
+export async function remoteUpdateProfile(profile: UserProfile, patch: ProfilePatch): Promise<UserProfile> {
   const updated = patch.avatar !== undefined
     ? await http('/accounts/me/avatar', { avatar: patch.avatar })
     : patch.displayName !== undefined
       ? await http('/accounts/me', { displayName: patch.displayName }, 'PATCH')
       : patch.avatarFrameId !== undefined
         ? await http('/accounts/me/avatar-frame', { avatarFrameId: patch.avatarFrameId }, 'PATCH')
-        : await http('/accounts/me/records-visibility', { recordsVisibility: patch.recordsVisibility }, 'PATCH');
+        : patch.bubbleThemeId !== undefined
+          ? await http('/accounts/me/bubble-theme', { bubbleThemeId: patch.bubbleThemeId }, 'PATCH')
+          : await http('/accounts/me/records-visibility', { recordsVisibility: patch.recordsVisibility }, 'PATCH');
   const next = remoteProfile(accountProfileSchema.parse(updated));
   if (next.id !== profile.id) throw new HttpFailure('登录账号已变化，请重新登录', 401);
   return next;
 }
 export const listAvatarFrames = async () => avatarFrameListResponseSchema.parse(await http('/avatar-frames'));
+export const listBubbleThemes = async () => bubbleThemeListResponseSchema.parse(await http('/bubble-themes'));
 export const listAvailableAiPresets = async () => aiPresetListResponseSchema.parse(await http('/ai-presets'));
 export const getAiSettings = async () => aiSettingsResponseSchema.parse(await http('/accounts/me/ai-settings'));
 export const updateAiSettings = async (input: UpdateAiSettingsRequest) => aiSettingsResponseSchema.parse(await http('/accounts/me/ai-settings', input, 'PUT'));

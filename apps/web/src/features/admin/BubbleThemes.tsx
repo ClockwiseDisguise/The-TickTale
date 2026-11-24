@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
 import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
 import { BUBBLE_THEME_INT4_MAX, MAX_BUBBLE_THEME_NAME_LENGTH } from '@ticktale/protocol';
 import type { AdminBubbleThemeDto } from '@ticktale/protocol';
+import { bubbleThemeGeometry, bubbleThemePreviewStyle } from '../../shared/bubbleThemeStyle';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
@@ -28,22 +28,6 @@ interface FormState {
 }
 
 const MAX_MEGABYTES = BUBBLE_THEME_MAX_BYTES / 1024 / 1024;
-/**
- * 预览排版：布局边框与内边距按固定像素，不随主题缩放变化（正文始终是 16px）；
- * 只有图案宽（border-image-width）按切片的 0.5 倍 × 缩放。
- * 左侧留白更宽，给左侧尾巴图案让出正文位置。
- */
-const PREVIEW_LAYOUT_BORDER_PX = 8;
-const PREVIEW_VISUAL_WIDTH_RATIO = 0.5;
-const PREVIEW_PADDING_LEFT_PX = 16;
-const PREVIEW_PADDING_RIGHT_PX = 12;
-const PREVIEW_PADDING_Y_PX = 6;
-/** 与聊天正文一致，避免预览行盒偏矮、把下边距显得过宽。 */
-const PREVIEW_FONT_SIZE = 16;
-const PREVIEW_LINE_HEIGHT_RATIO = 1.62;
-const PREVIEW_LINE_HEIGHT = PREVIEW_FONT_SIZE * PREVIEW_LINE_HEIGHT_RATIO;
-/** 至少留一个字符的正文宽；demo 的 66px 余量是它自己素材手工调出来的，不通用。 */
-const PREVIEW_MIN_TEXT_WIDTH = PREVIEW_FONT_SIZE;
 const PREVIEW_SAMPLES = [
   { id: 'short', label: '极短消息', text: '.' },
   { id: 'medium', label: '常见长度', text: '今晚的月亮真好看，我们去广场走走吧。' },
@@ -125,31 +109,6 @@ function normalizeColor(value: string): string | undefined {
   return /^#[0-9a-f]{6}$/.test(color) ? color : undefined;
 }
 
-function geometryOf(dims: Dims, slice: SliceValues, scaleBp: number) {
-  const scale = scaleBp / 1000;
-  const visual = {
-    top: slice.top * PREVIEW_VISUAL_WIDTH_RATIO * scale,
-    right: slice.right * PREVIEW_VISUAL_WIDTH_RATIO * scale,
-    bottom: slice.bottom * PREVIEW_VISUAL_WIDTH_RATIO * scale,
-    left: slice.left * PREVIEW_VISUAL_WIDTH_RATIO * scale,
-  };
-  const layoutBorder = PREVIEW_LAYOUT_BORDER_PX;
-  const paddingLeft = PREVIEW_PADDING_LEFT_PX;
-  const paddingRight = PREVIEW_PADDING_RIGHT_PX;
-  const paddingY = PREVIEW_PADDING_Y_PX;
-  return {
-    visual,
-    layoutBorder,
-    paddingLeft,
-    paddingRight,
-    paddingY,
-    stretchWidth: (dims.width - slice.left - slice.right) * scale,
-    /** 九宫格自身不能被压扁的下限；正文放不下时由内容自然撑开。 */
-    minWidth: Math.ceil(Math.max(visual.left + visual.right, layoutBorder * 2 + paddingLeft + paddingRight + PREVIEW_MIN_TEXT_WIDTH)),
-    minHeight: Math.ceil(Math.max(visual.top + visual.bottom, (layoutBorder + paddingY) * 2 + PREVIEW_LINE_HEIGHT)),
-  };
-}
-
 function roundOne(value: number) {
   return Math.round(value * 10) / 10;
 }
@@ -194,21 +153,9 @@ function SliceMap({ source, dims, slice }: { source: string; dims: Dims; slice: 
 function BubbleSample({ label, text, source, slice, scaleBp, textColor, dims }: {
   label: string; text: string; source: string; slice: SliceValues; scaleBp: number; textColor: string; dims: Dims;
 }) {
-  const geometry = geometryOf(dims, slice, scaleBp);
-  const visualWidths = `${geometry.visual.top}px ${geometry.visual.right}px ${geometry.visual.bottom}px ${geometry.visual.left}px`;
-  const style: CSSProperties = {
-    borderStyle: 'solid',
-    borderWidth: `${geometry.layoutBorder}px`,
-    borderImageSource: `url("${source}")`,
-    borderImageSlice: `${slice.top} ${slice.right} ${slice.bottom} ${slice.left} fill`,
-    borderImageWidth: visualWidths,
-    borderImageRepeat: 'stretch',
-    borderColor: 'transparent',
-    color: textColor,
-    minWidth: `${geometry.minWidth}px`,
-    minHeight: `${geometry.minHeight}px`,
-    padding: `${geometry.paddingY}px ${geometry.paddingRight}px ${geometry.paddingY}px ${geometry.paddingLeft}px`,
-  };
+  const style = bubbleThemePreviewStyle({
+    url: source, width: dims.width, height: dims.height, slice, scaleBp, textColor,
+  });
   return <div className="bubble-theme-preview__sample">
     <small>{label}</small>
     <span className="bubble-theme-bubble" style={style}>{text}</span>
@@ -444,7 +391,7 @@ export function BubbleThemes() {
   const scaleBp = parseScaleBp(form.scale);
   const textColor = normalizeColor(form.textColor);
   const geometryError = slice && dims ? sliceGeometryError(slice, dims) : undefined;
-  const geometry = slice && dims && scaleBp !== undefined && !geometryError ? geometryOf(dims, slice, scaleBp) : null;
+  const geometry = slice && dims && scaleBp !== undefined && !geometryError ? bubbleThemeGeometry(dims, slice, scaleBp) : null;
   const showPreview = !!source && !!dims;
   const actionsDisabled = busy || loading || !!loadError;
   const modalTitle = !editor ? '' : editor.kind === 'create' ? '新增气泡主题'

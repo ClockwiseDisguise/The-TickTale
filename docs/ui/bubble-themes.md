@@ -1,6 +1,6 @@
 # 房间聊天气泡主题（实施要点）
 
-更新于 2026-11-24。状态：**存储层、账户服务、HTTP 路由与管理端页面已实施（迁移 0019）；客户端选择器与渲染未开始**。参考实现见 [artifacts/bubble-demo](../../artifacts/bubble-demo/index.html)。
+更新于 2026-11-24。状态：**存储层、账户服务、HTTP 路由、管理端页面与个人主页选择器已实施（迁移 0019）；聊天渲染未开始**。参考实现见 [artifacts/bubble-demo](../../artifacts/bubble-demo/index.html)。
 
 ## 已拍板
 
@@ -30,6 +30,8 @@
 存储层已落地：`bubble_themes` 表与 CHECK、`accounts.bubble_theme_id`、`BubbleThemeRecord` / `BubbleThemeRepository` 端口、内存与 PostgreSQL 双仓库。存储约束只固定格式与切片几何（PNG/WebP、`#rrggbb` 小写、`scaleBp > 0`、`left + right < width`、`top + bottom < height`）；尺寸范围与缩放上下限留待实测，不在 CHECK 里预埋。
 
 账户服务与路由已落地：PNG IHDR / WebP（VP8、VP8L、VP8X，拒绝动图）文件头解析；切片、缩放、文字色校验；`GET /api/bubble-themes` 目录、`GET /api/bubble-themes/:id/:version.(png|webp)` 版本化图片（ETag/304）、`PATCH /api/accounts/me/bubble-theme` 选择，以及管理端增删改查与换图；协议 DTO、错误码、账户内存测试与真实 HTTP 测试同步补齐。
+
+个人主页选择器已落地：「换气泡主题」弹窗读取目录，停用主题禁止选择，选中项经 `PATCH /api/accounts/me/bubble-theme` 保存（`null` 恢复原生气泡）；`UserProfile.bubbleThemeId` 随会话缓存与房间入口一起持久化。选项预览与后续聊天渲染共用 [bubbleThemeStyle.ts](../../apps/web/src/shared/bubbleThemeStyle.ts) 的九宫格几何，避免预览参数与真实渲染各写一份。
 
 ## 校验
 

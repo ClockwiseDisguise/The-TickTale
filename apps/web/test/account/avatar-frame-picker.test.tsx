@@ -20,6 +20,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function stubFrames() {
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
     if (path === '/api/avatar-frames') return Response.json({ frames });
+    if (path === '/api/bubble-themes') return Response.json({ themes: [] });
     throw new Error(`Unexpected request: ${path}`);
   }));
 }
