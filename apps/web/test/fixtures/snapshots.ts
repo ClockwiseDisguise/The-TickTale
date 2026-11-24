@@ -16,15 +16,17 @@ export const roles: RoleDto[] = [
 ];
 export const setup = { deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, script: { id: 'tb', name: '暗流涌动', roles: roles.map(role => role.id), minPlayers: 5, maxPlayers: 15 }, seatCount: 7, readiness: { scriptSelected: true, seatCountInRange: true, allSeatsOccupied: true, allSeatsPreset: true, assignmentValid: true, canStart: true } };
 export function networkSnapshot(): SnapshotDto { return { room: { id: room.id, title: room.title, status: 'lobby', hostId: 'host', storyteller: { kind: 'human', accountId: 'host' }, seatCount: 7, memberLimit: 20, version: 1, createdAt: 1, updatedAt: 1, spectatorVisibility: 'public', members: [{ accountId: 'host', displayName: profile.displayName, seat: null, joinedAt: 1 }, ...Array.from({ length: 7 }, (_, i) => ({ accountId: `p${i+1}`, displayName: `玩家${i+1}`, seat: i+1, joinedAt: 1 }))] }, roles, serverTime: 1000, game: null, setup, configuration: { ...setup, rolePresets: [], pendingChoices: [] } }; }
+const seats: StorytellerSnapshot['seats'] = Array.from({ length: 7 }, (_, i) => ({ id: `s${i+1}`, number: i+1, playerId: `p${i+1}`, name: `玩家${i+1}`, online: true, alive: true, deadVoteUsed: false }));
 export function hostSnapshot(patch: Partial<StorytellerSnapshot> = {}): StorytellerSnapshot {
  return { storytellerKind: 'human', deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, viewer: 'storyteller', phase: 'night', dayStage: 'chat', round: 1, scriptId: 'tb', script: { ...setup.script, roles: roles.map(role => role.icon) }, roles, setupChoices: [],
- seats: Array.from({ length: 7 }, (_, i) => ({ id: `s${i+1}`, number: i+1, playerId: `p${i+1}`, name: `玩家${i+1}`, online: true, alive: true, deadVoteUsed: false })),
+ seats,
+ roomMembers: seats.map(seat => ({ id: seat.playerId!, name: seat.name ?? '', seat: seat.number, host: false, storyteller: false, self: false })),
  secretSeats: ['Washerwoman','Librarian','Investigator','Empath','Butler','Poisoner','Imp'].map((role, i) => ({ id: `s${i+1}`, trueRole: role, perceivedRole: role, trueFaction: i<5?'good':'evil', drunk: false, poisoned: false })),
  times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 3 }, paused: false, startedAt: 1, checklist: [{ text: '服务器已允许开场', done: true }],
  journal: [],  voteResults: [], nominated: [], nominators: [], candidateId: null,  queue: [],
  network: { connection: 'connected', busy: false, enabledRoleIds: roles.map(role => role.icon) }, ...patch };
 }
-export function playerSnapshot(patch: Partial<RoomSnapshot> = {}): RoomSnapshot { const { secretSeats: _, queue: __, ...base } = hostSnapshot(); return { ...base, viewer: 'player', selfSeatId: 's1', myRole: { roleId: 'Washerwoman', faction: 'good' }, ...patch } as RoomSnapshot; }
+export function playerSnapshot(patch: Partial<RoomSnapshot> = {}): RoomSnapshot { const { secretSeats: _, queue: __, ...base } = hostSnapshot(); return { ...base, viewer: 'player', selfSeatId: 's1', roomMembers: base.roomMembers.map(member => ({ ...member, self: member.seat === 1 })), myRole: { roleId: 'Washerwoman', faction: 'good' }, ...patch } as RoomSnapshot; }
 export function snapshotStore(initial: RoomSnapshot) {
  let snapshot = initial; const listeners = new Set<() => void>(); const commands: Parameters<GameAdapter['dispatch']>[0][] = [];
  const adapter: GameAdapter = { getSnapshot: () => snapshot, subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }, dispatch(command) { commands.push(command); }, clear() {}, dispose() { listeners.clear(); } };

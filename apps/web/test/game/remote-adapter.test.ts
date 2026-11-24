@@ -666,14 +666,14 @@ it('renders successive setup decisions from the server and keeps the active bluf
 it('projects all room members to every viewer and lets the storyteller seat one before the game starts', async()=>{
   const adapter=start();const snapshot=live();snapshot.game=null;snapshot.room.status='lobby';
   snapshot.room.members=snapshot.room.members.map(member=>member.accountId==='p2'
-    ?{...member,seat:null,avatar:'/api/avatars/p2/0123456789abcdef.png'}
+    ?{...member,seat:null,avatar:'/api/avatars/p2/0123456789abcdef.png',bubbleThemeId:'theme-p2'}
     :member.accountId==='p3'?{...member,avatar:'/api/avatars/p3/fedcba9876543210.webp'}:member);
   snapshot.room.members.push({accountId:'late',displayName:'迟到玩家',seat:null,joinedAt:1});
   transport.receive(snapshot);
   expect(adapter.getSnapshot().roomMembers).toEqual([
     {id:'host',name:'说书人',seat:null,host:true,storyteller:true,self:true},
     {id:'p1',name:'玩家1',seat:1,host:false,storyteller:false,self:false},
-    {id:'p2',name:'玩家2',avatar:'/api/avatars/p2/0123456789abcdef.png',seat:null,host:false,storyteller:false,self:false},
+    {id:'p2',name:'玩家2',avatar:'/api/avatars/p2/0123456789abcdef.png',bubbleThemeId:'theme-p2',seat:null,host:false,storyteller:false,self:false},
     {id:'p3',name:'玩家3',avatar:'/api/avatars/p3/fedcba9876543210.webp',seat:3,host:false,storyteller:false,self:false},
     {id:'p4',name:'玩家4',seat:4,host:false,storyteller:false,self:false},
     {id:'p5',name:'玩家5',seat:5,host:false,storyteller:false,self:false},

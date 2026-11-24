@@ -1,6 +1,5 @@
 import { UserPlus, UserRound } from 'lucide-react';
 import type { RoomMember, RoomSnapshot } from '../model';
-import { roomMembersOf } from './roomMembers';
 
 export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller }: {
   aiSeats?: { pick(): void; fill(): void; clear(): void };
@@ -10,7 +9,7 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
   canTransferStoryteller?: boolean; canTakeStoryteller?: boolean; canUseAiStoryteller?: boolean;
   onTransferStoryteller?(member: RoomMember): void; onTakeStoryteller?(): void; onUseAiStoryteller?(): void;
 }) {
-  const members = [...roomMembersOf(snapshot)].sort((a, b) => a.seat === null ? b.seat === null ? 0 : -1 : b.seat === null ? 1 : a.seat - b.seat);
+  const members = [...snapshot.roomMembers].sort((a, b) => a.seat === null ? b.seat === null ? 0 : -1 : b.seat === null ? 1 : a.seat - b.seat);
   const emptySeats = snapshot.seats.filter(seat => !seat.playerId).length;
   const available = snapshot.memberLimit === undefined ? emptySeats : Math.max(0, snapshot.memberLimit - members.length);
   const aiCount = members.filter(member => member.aiControlled).length;

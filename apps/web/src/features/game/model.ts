@@ -14,7 +14,7 @@ export interface NightAction { draftNotice?: string; round?: number; decision?: 
 export interface Nomination { actorId: string; targetId: string; order: string[]; cursor: number; votes: Record<string, boolean>; hands?: Record<string, { raised: boolean; useDeadVote: boolean }> }
 export interface VoteResult { actorId?: string; targetId: string; votes: number; ballots?: Record<string, boolean> }
 export interface SelfRole { roleId: string; abilityRoleId?: string; faction: Faction; remaining?: number; evilInfo?: string[] }
-export interface RoomMember { id: string; name: string; avatar?: string; avatarFrameId?: string; aiControlled?: boolean; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
+export interface RoomMember { id: string; name: string; avatar?: string; avatarFrameId?: string; bubbleThemeId?: string; aiControlled?: boolean; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
 export interface GameSnapshot {
   manualProgression?: true;
   deliveryDelay: { minSeconds: number; maxSeconds: number };
@@ -42,7 +42,7 @@ export interface GameSnapshot {
   nightInformation?: NightInformation[];
   actionHistory?: NightAction[];
   viewer: RoomEntry['viewer']; phase: Phase; dayStage: DayStage; round: number; scriptId: string; seats: Seat[]; selfSeatId?: string;
-  roomMembers?: RoomMember[];
+  roomMembers: RoomMember[];
   memberLimit?: number;
   times: Record<'night' | 'chat' | 'nomination' | 'debate' | 'vote', number>; deadline?: number; paused: boolean; startedAt: number;
   checklist: { text: string; done: boolean }[];

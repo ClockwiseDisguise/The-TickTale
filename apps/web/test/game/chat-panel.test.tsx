@@ -191,7 +191,7 @@ it('shows current player avatars beside public and direct messages, including th
   chat.history.mockImplementation(async peer => ({ ...(peer ? { channel: 'direct' as const, peerAccountId: peer } : { channel: 'public' as const }),
     entries: peer ? messages.map(message => ({ ...message, recipient: message.sender.accountId === room.profile.id ? sender : { accountId: room.profile.id, displayName: room.profile.displayName } })) : messages,
     head: 2, hasMore: false }));
-  const withAvatars = hostSnapshot({ gameId, seats: snapshot.seats.map(seat => ({ ...seat, ...(seat.playerId === 'p1' ? { avatar: playerAvatar } : {}) })) });
+  const withAvatars = hostSnapshot({ gameId, roomMembers: snapshot.roomMembers.map(member => member.id === 'p1' ? { ...member, avatar: playerAvatar } : member) });
   render(<ChatPanel room={{ ...room, profile: { ...room.profile, avatar: selfAvatar } }} snapshot={withAvatars} chat={chat} now={1000} />);
   const playerMessage = await screen.findByText('来自玩家的消息');
   expect(playerMessage.closest('.chat-message')?.querySelector('img')?.getAttribute('src')).toBe(playerAvatar);

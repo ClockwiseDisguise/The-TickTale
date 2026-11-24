@@ -37,7 +37,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute }: Pa
   const selectedScriptId = scriptById(snapshot.scriptId)?.id;
   const seatMin = snapshot.script?.minPlayers ?? 5;
   const seatMax = snapshot.script?.maxPlayers ?? 15;
-  const aiIds = new Set(snapshot.roomMembers?.filter(member => member.aiControlled).map(member => member.id));
+  const aiIds = new Set(snapshot.roomMembers.filter(member => member.aiControlled).map(member => member.id));
   const humanSeats = snapshot.seats.flatMap(seat => seat.playerId && !aiIds.has(seat.playerId) ? [seat.number] : []);
   const seatFloor = Math.max(seatMin, ...humanSeats);
   const changeScript = (id: string) => { const action = () => send({ type: 'script', id }); if (hasPresets) confirm('更换剧本', '更换剧本将清空所有已预设角色，是否继续？', action); else action(); };

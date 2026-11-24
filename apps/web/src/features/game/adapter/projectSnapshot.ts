@@ -30,7 +30,7 @@ export function projectSnapshot({
   latest, room, local, isStoryteller, selfSeat, uiRole, drafts, submitted, journal, connectionState, busy, error, now,
 }: ProjectionInput): RoomSnapshot {
   const roomMembers: RoomMember[] = (latest?.room.members ?? []).map(member => ({
-    id: member.accountId, name: member.displayName, avatar: member.avatar, avatarFrameId: member.avatarFrameId, seat: member.seat,
+    id: member.accountId, name: member.displayName, avatar: member.avatar, avatarFrameId: member.avatarFrameId, bubbleThemeId: member.bubbleThemeId, seat: member.seat,
     ...(member.ai ? { aiControlled: true } : {}),
     host: member.accountId === latest!.room.hostId,
     storyteller: isHumanStoryteller(latest!.room, member.accountId),

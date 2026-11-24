@@ -147,11 +147,13 @@ export function actorSnapshot(actor: RoomActor): RoomActor {
     throw new RoomError('invalid-room', 'actor must contain a valid account display name');
   }
   if (actor.avatarFrameId !== undefined) assertIdentifier(actor.avatarFrameId);
+  if (actor.bubbleThemeId !== undefined) assertIdentifier(actor.bubbleThemeId);
   return {
     accountId: actor.accountId,
     displayName: name,
     ...(actor.avatar ? { avatar: actor.avatar } : {}),
     ...(actor.avatarFrameId ? { avatarFrameId: actor.avatarFrameId } : {}),
+    ...(actor.bubbleThemeId ? { bubbleThemeId: actor.bubbleThemeId } : {}),
   };
 }
 

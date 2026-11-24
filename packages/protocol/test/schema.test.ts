@@ -455,8 +455,8 @@ describe('avatar frame contracts', () => {
     expect(protocol.avatarFrameSchema.safeParse({ ...frame, extra: true }).success).toBe(false);
     expect(protocol.avatarFrameSchema.safeParse({ ...frame, url: '/api/avatar-frames/frame-1/not-a-version.png' }).success).toBe(false);
     expect(protocol.roomMemberSchema.parse({
-      accountId: 'account-1', displayName: '爱丽丝', seat: null, joinedAt: 1000, avatarFrameId: 'frame-1',
-    })).toMatchObject({ avatarFrameId: 'frame-1' });
+      accountId: 'account-1', displayName: '爱丽丝', seat: null, joinedAt: 1000, avatarFrameId: 'frame-1', bubbleThemeId: 'theme-1',
+    })).toMatchObject({ avatarFrameId: 'frame-1', bubbleThemeId: 'theme-1' });
   });
 
   it('accepts the account selection only with a known id or null', () => {

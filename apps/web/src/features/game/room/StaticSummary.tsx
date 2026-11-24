@@ -1,9 +1,8 @@
 import type { RoomSnapshot } from '../model';
-import { roomMembersOf } from './roomMembers';
 
 export function StaticSummary({ snapshot, tab }: { snapshot: RoomSnapshot; tab: 'status' | 'script' | 'members' }) {
   if (tab === 'script' && !snapshot.script) return null;
-  const members = roomMembersOf(snapshot);
+  const members = snapshot.roomMembers;
   const occupied = members.filter(member => member.seat !== null).length;
   const metrics: { label: string; title?: string; value: number }[] = tab === 'script'
     ? [{ label: '座位', value: snapshot.seats.length }, { label: '可用角色', value: snapshot.roles.filter(role => role.enabled).length }]

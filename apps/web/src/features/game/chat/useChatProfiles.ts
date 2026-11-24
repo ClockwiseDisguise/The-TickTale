@@ -4,6 +4,7 @@ import { remotePlayerProfile } from '../../account/remoteTransport';
 export interface ChatProfile {
   readonly avatar?: string;
   readonly avatarFrameId?: string;
+  readonly bubbleThemeId?: string;
 }
 
 /** 已离开房间的发言人按账号缓存公开资料；聊天记录本身不再携带头像资源。 */
@@ -16,7 +17,7 @@ function load(accountId: string): void {
   pending.add(accountId);
   void remotePlayerProfile(accountId).then(result => {
     cache.set(accountId, result
-      ? { avatar: result.profile.avatar, avatarFrameId: result.profile.avatarFrameId }
+      ? { avatar: result.profile.avatar, avatarFrameId: result.profile.avatarFrameId, bubbleThemeId: result.profile.bubbleThemeId }
       : null);
   }, () => { /* 失败不缓存，下次挂载重试 */ }).finally(() => {
     pending.delete(accountId);

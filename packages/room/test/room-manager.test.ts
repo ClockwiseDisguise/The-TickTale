@@ -99,6 +99,18 @@ describe('room lobby', () => {
     expect(roomViewSchema.parse(joined)).toEqual(joined);
   });
 
+  it('freezes the bubble theme id at join and keeps it on rejoin', async () => {
+    const { manager } = kit();
+    const room = await createHumanRoom(manager, { ...host, bubbleThemeId: 'theme-host' }, { title: '气泡主题房间', roomKey: KEY });
+    expect(room.members[0]).toMatchObject({ accountId: 'host', bubbleThemeId: 'theme-host' });
+    const joined = await manager.join(room.id, { ...bob, bubbleThemeId: 'theme-bob' }, KEY);
+    expect(joined.members[1]).toMatchObject({ accountId: 'bob', bubbleThemeId: 'theme-bob' });
+    // 重连/改选不覆盖已冻结的成员快照。
+    expect(await manager.join(room.id, { ...bob, bubbleThemeId: 'theme-other' }, KEY))
+      .toMatchObject({ members: [expect.objectContaining({ bubbleThemeId: 'theme-host' }), expect.objectContaining({ bubbleThemeId: 'theme-bob' })] });
+    expect(roomViewSchema.parse(joined)).toEqual(joined);
+  });
+
   it.each([
     { title: '  ', roomKey: KEY }, { title: 'x\n', roomKey: KEY }, { title: '铃'.repeat(65), roomKey: KEY },
     { title: '房间', seatCount: 0, roomKey: KEY }, { title: '房间', seatCount: 21, roomKey: KEY },

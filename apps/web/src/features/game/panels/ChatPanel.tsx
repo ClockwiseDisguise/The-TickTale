@@ -7,7 +7,6 @@ import { EmptyState } from '../../../shared/ui/EmptyState';
 import { chatPeer, type RoomChat } from '../chat/transport';
 import { useChatHistory } from '../chat/useChatHistory';
 import { useChatProfiles } from '../chat/useChatProfiles';
-import { roomMembersOf } from '../room/roomMembers';
 import type { PanelProps } from './types';
 import { Clock } from './Clock';
 import '../chat/chat.css';
@@ -31,7 +30,7 @@ function RoomConversations(props: LiveProps) {
   const [drafts, setDrafts] = useState(new Map<string | null, string>());
   const [known, setKnown] = useState(new Map<string, string>());
   const [unread, setUnread] = useState(new Set<string | null>());
-  const members = roomMembersOf(snapshot).filter(member => member.id !== room.profile.id);
+  const members = snapshot.roomMembers.filter(member => member.id !== room.profile.id);
   const frames = useAvatarFrames();
   const member = members.find(candidate => candidate.id === peer);
   const title = peer === null ? '大群聊' : member?.name ?? known.get(peer) ?? '已离开的成员';
@@ -80,7 +79,7 @@ function Conversation({ room, snapshot, chat, now, peer, title, departed, draft,
   frames?: Map<string, AvatarFrameDto>;
 }) {
   const connected = snapshot.network.connection === 'connected';
-  const members = roomMembersOf(snapshot);
+  const members = snapshot.roomMembers;
   const history = useChatHistory(chat, room.profile.id, peer, connected);
   const archived = useChatProfiles([...new Set(history.entries
     .map(entry => entry.sender.accountId)

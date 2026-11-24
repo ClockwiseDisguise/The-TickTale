@@ -156,6 +156,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         displayName: actor.displayName,
         ...(actor.avatar ? { avatar: actor.avatar } : {}),
         ...(actor.avatarFrameId ? { avatarFrameId: actor.avatarFrameId } : {}),
+        ...(actor.bubbleThemeId ? { bubbleThemeId: actor.bubbleThemeId } : {}),
       };
       let result: RoomView;
       switch (request.type) {
