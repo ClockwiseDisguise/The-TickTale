@@ -1,5 +1,5 @@
 import type {
-  GameArchiveEventInput, GameArchiveRepository, GameArchiveStart, GameArchiveViewer,
+  GameArchiveEventInput, GameArchiveRepository, GameArchiveStart, GameArchiveViewer, GameResult, GameStatsRepository,
   LlmRequestRepository, LlmRequestStart,
 } from '@ticktale/accounts';
 import type { AccountId, GameId, RoomId } from '@ticktale/core';
@@ -47,7 +47,7 @@ const chat = {
   kind: 'chat', entry: { seq: 1, at: 1_250, sender: { accountId: human, displayName: '玩家' }, body: '公开消息' },
 } as const;
 
-function archiveContract(repository: () => GameArchiveRepository) {
+function archiveContract(repository: () => GameArchiveRepository, statsRepository: () => GameStatsRepository) {
   it('uses participation and the exact delivered projection until the truth is revealed', async () => {
     const archive = repository();
     await archive.start(mixed);
@@ -198,6 +198,42 @@ function archiveContract(repository: () => GameArchiveRepository) {
       status: 'finished', endedAt: 4_900, winner: 'good', participants: [{ role: 'washerwoman' }, {}, {}],
     });
   });
+
+  it('keeps the verified statistics outcome when a partial archive finish follows an interruption', async () => {
+    const archive = repository();
+    const stats = statsRepository();
+    const humanGame = 'stats-archive' as GameId;
+    const result: GameResult = {
+      gameId: humanGame, endedAt: 4_900, winner: 'good', journal: [],
+      players: [{ accountId: human, seat: 1, displayName: '玩家', role: 'washerwoman', alignment: 'good', alive: false, won: true }],
+    };
+    await archive.start({
+      ...mixed, gameId: humanGame, roster: 'human',
+      participants: mixed.participants.filter(actor => actor.actorType === 'human'),
+    });
+    await archive.update(humanGame, { participants: [{ actorId: 'human-1', role: 'drunk', alive: true }] });
+    await archive.upsertEvents(humanGame, [truthEvent]);
+    await archive.update(humanGame, { status: 'interrupted', endedAt: 5_000 });
+    await stats.record(result);
+    expect((await stats.history(human)).recent).toMatchObject([{ gameId: humanGame, endedAt: 4_900 }]);
+    expect(await stats.detail(human, humanGame)).toMatchObject({ winner: 'good', endedAt: 4_900 });
+
+    await archive.update(humanGame, { status: 'finished', winner: 'good' });
+    expect((await stats.history(human)).recent).toMatchObject([{ gameId: humanGame, endedAt: 4_900 }]);
+    expect(await stats.detail(human, humanGame)).toMatchObject({ winner: 'good', endedAt: 4_900 });
+    expect(await archive.detail(asAdmin, humanGame)).toMatchObject({
+      source: 'room', status: 'finished', endedAt: 4_900, winner: 'good', revealed: false,
+      participants: [{ role: 'washerwoman', alive: false, won: true }, {}],
+    });
+    expect(await archive.events(viewer(human), humanGame, { limit: 10 })).toMatchObject({ scope: 'visible', items: [] });
+
+    await stats.record({ ...result, endedAt: 6_000, winner: 'evil' });
+    await archive.update(humanGame, { status: 'finished', endedAt: 6_000, winner: 'evil', revealed: true });
+    expect(await archive.detail(viewer(human), humanGame)).toMatchObject({
+      status: 'finished', endedAt: 4_900, winner: 'good', revealed: true,
+    });
+    expect((await stats.summary(human)).total).toEqual({ games: 1, wins: 1 });
+  });
 }
 
 const prompt: LlmRequestStart = {
@@ -262,13 +298,15 @@ function llmContract(repository: () => LlmRequestRepository, archive: () => Game
 describe('in-memory game archives and requests', () => {
   let archive: GameArchiveRepository;
   let requests: LlmRequestRepository;
+  let stats: GameStatsRepository;
   beforeEach(() => {
     expect(persistence.createInMemoryGameArchiveRepository, 'archive factory is available').toBeTypeOf('function');
     expect(persistence.createInMemoryLlmRequestRepository, 'trace factory is available').toBeTypeOf('function');
     archive = persistence.createInMemoryGameArchiveRepository();
     requests = persistence.createInMemoryLlmRequestRepository(archive);
+    stats = persistence.createInMemoryGameStatsRepository(archive);
   });
-  archiveContract(() => archive);
+  archiveContract(() => archive, () => stats);
   llmContract(() => requests, () => archive);
 });
 
@@ -276,15 +314,17 @@ describe('PostgreSQL game archives and requests', () => {
   let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
   let archive: GameArchiveRepository;
   let requests: LlmRequestRepository;
+  let stats: GameStatsRepository;
   beforeAll(async () => { database = await createPgliteTestDatabase(); }, 30_000);
   beforeEach(async () => {
     expect(persistence.createPostgresGameArchiveRepository, 'archive factory is available').toBeTypeOf('function');
     expect(persistence.createPostgresLlmRequestRepository, 'trace factory is available').toBeTypeOf('function');
-    await database.client.exec('TRUNCATE game_records CASCADE');
+    await database.client.exec('TRUNCATE game_records, account_stats, account_role_stats CASCADE');
     archive = persistence.createPostgresGameArchiveRepository(database.db);
     requests = persistence.createPostgresLlmRequestRepository(database.db);
+    stats = persistence.createPostgresGameStatsRepository(database.db);
   });
   afterAll(async () => { await database?.client.close(); });
-  archiveContract(() => archive);
+  archiveContract(() => archive, () => stats);
   llmContract(() => requests, () => archive);
 });

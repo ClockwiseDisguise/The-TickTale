@@ -4,7 +4,7 @@ import type {
   GameStatsRepository, GameStatsSummary, SetFavoriteResult,
 } from '@ticktale/accounts';
 import { MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from '@ticktale/accounts';
-import { legacyArchive, legacyArchiveEvents, legacyArchiveOutcome } from '../game-archive.js';
+import { archiveOutcome, legacyArchive, legacyArchiveEvents } from '../game-archive.js';
 import { journalPage } from '../journal-page.js';
 import { createInMemoryGameArchiveRepository } from './game-archive-repository.js';
 
@@ -101,13 +101,17 @@ export function createInMemoryGameStatsRepository(
     const existing = await archive.detail({ kind: 'admin' }, result.gameId);
     if (existing && existing.roster !== 'human') return;
     if (!existing || existing.source === 'legacy') {
-      await archive.start(legacyArchive(result));
+      const archived = legacyArchive(result);
+      await archive.start(archived);
       await archive.upsertEvents(result.gameId, legacyArchiveEvents(result));
-      await archive.update(result.gameId, legacyArchiveOutcome(result));
+      await archive.update(result.gameId, { ...archiveOutcome(result, archived.participants), revealed: true, incomplete: true });
+    } else {
+      await archive.update(result.gameId, archiveOutcome(result, existing.participants));
     }
+    const confirmed = await archive.detail({ kind: 'admin' }, result.gameId);
     byGame.set(result.gameId, {
-      winner: existing?.winner ?? result.winner,
-      endedAt: existing?.status === 'finished' ? existing.endedAt ?? result.endedAt : result.endedAt,
+      winner: confirmed?.winner ?? result.winner,
+      endedAt: confirmed?.endedAt ?? result.endedAt,
       players: result.players.map(({ seat, displayName, role, alignment, won, alive }) => (
         { seat, displayName, role, alignment, won, alive }
       )).sort((left, right) => left.seat - right.seat),

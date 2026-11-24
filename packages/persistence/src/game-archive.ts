@@ -90,12 +90,18 @@ export function legacyArchive(result: GameResult): GameArchiveStart {
   };
 }
 
-export function legacyArchiveOutcome(result: GameResult): GameArchiveUpdate {
+export function archiveOutcome(result: GameResult, actors: readonly GameArchiveActor[]) {
+  const bySeat = new Map(result.players.map(player => [player.seat, player]));
   return {
-    status: 'finished', endedAt: result.endedAt, winner: result.winner, revealed: true, incomplete: true,
-    participants: result.players.map(({ accountId, role, alignment, won, alive }) => ({
-      actorId: accountId, role, alignment, won, alive,
-    })),
+    status: 'finished' as const,
+    endedAt: result.endedAt,
+    winner: result.winner,
+    participants: actors.flatMap(actor => {
+      const player = actor.seat === null ? undefined : bySeat.get(actor.seat);
+      if (!player || actor.kind !== 'player' || actor.accountId !== player.accountId) return [];
+      const { role, alignment, won, alive } = player;
+      return [{ actorId: actor.actorId, role, alignment, won, alive }];
+    }),
   };
 }
 

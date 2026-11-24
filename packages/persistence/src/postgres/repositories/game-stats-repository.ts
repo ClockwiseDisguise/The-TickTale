@@ -6,7 +6,7 @@ import type {
 import { MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from '@ticktale/accounts';
 import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { legacyArchive, legacyArchiveEvents } from '../../game-archive.js';
+import { archiveOutcome, archiveParticipantUpdate, archiveUpdate, legacyArchive, legacyArchiveEvents } from '../../game-archive.js';
 import { journalPage, journalPageSize } from '../../journal-page.js';
 import * as schema from '../schema/index.js';
 
@@ -111,16 +111,14 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
           revealed: true,
           incomplete: true,
         }).onConflictDoNothing().returning({ gameId: gameRecords.gameId });
-        // 即使最近窗口已经裁掉账号引用，重试也只记录一次累计统计。
-        const [claimed] = await tx.update(gameRecords).set({
-          statsRecorded: true,
-          winner: sql`coalesce(${gameRecords.winner}, ${result.winner})`,
-          endedAt: sql`case when ${gameRecords.status} = 'finished' then coalesce(${gameRecords.endedAt}, ${result.endedAt})
-            else ${result.endedAt} end`,
-        }).where(and(
-          eq(gameRecords.gameId, result.gameId), eq(gameRecords.roster, 'human'), eq(gameRecords.statsRecorded, false),
-        )).returning({ gameId: gameRecords.gameId });
-        if (!claimed) return;
+        // 终局和统计确认共享同一行锁。记录真实结束结果，同时保留独立的揭示状态。
+        const [game] = await tx.select().from(gameRecords).where(eq(gameRecords.gameId, result.gameId)).for('update');
+        if (!game || game.roster !== 'human' || game.statsRecorded) return;
+        const archiveActors = newArchive ? [] : await tx.select().from(schema.gameArchiveParticipants)
+          .where(eq(schema.gameArchiveParticipants.gameId, result.gameId));
+        const outcome = archiveOutcome(result, archiveActors);
+        await tx.update(gameRecords).set({ ...archiveUpdate(game, outcome), statsRecorded: true })
+          .where(eq(gameRecords.gameId, result.gameId));
         if (newArchive) {
           const legacy = legacyArchive(result);
           const results = new Map(result.players.map(player => [player.accountId, player]));
@@ -131,6 +129,14 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
           const entries = legacyArchiveEvents(result).map(event => ({ ...event, gameId: result.gameId }));
           for (let index = 0; index < entries.length; index += JOURNAL_INSERT_BATCH) {
             await tx.insert(schema.gameArchiveEvents).values(entries.slice(index, index + JOURNAL_INSERT_BATCH));
+          }
+        } else {
+          const actorById = new Map(archiveActors.map(actor => [actor.actorId, actor]));
+          for (const update of outcome.participants) {
+            const actor = actorById.get(update.actorId)!;
+            await tx.update(schema.gameArchiveParticipants).set(archiveParticipantUpdate(actor, update, game.status === 'finished'))
+              .where(and(eq(schema.gameArchiveParticipants.gameId, result.gameId),
+                eq(schema.gameArchiveParticipants.actorId, update.actorId)));
           }
         }
         // 快照与账号引用分开写：账号引用会被窗口裁剪，详情名单不能跟着缺人。
