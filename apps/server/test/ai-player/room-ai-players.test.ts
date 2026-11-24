@@ -14,7 +14,7 @@ function fixture(decide: LlmPlayer['decide'], speech?: { bindSeatChat: Applicati
     voting: { id: 'v', order: [2, 1], cursor: 0, deadline: 1000, ballots: [], nominator: 2, nominee: 1 } } as unknown as GameDto;
   const snapshot = () => ({ game, setup: { times: { vote: 5 } }, room: { status: 'playing', members: speech ? [{ ai: true, seat: 1, accountId: 'a' }] : [], storyteller: { kind: 'ai' } } }) as unknown as SnapshotDto;
   const turns = createSeatTurns({ gameId: 'g', playerId: 'a', now: () => clock, scope: { seats: [1, 2], roleIds: ['butler'] },
-    initialState: createInitialPlayerState([2], { habit: 'h', example: 'e' }) });
+    initialState: createInitialPlayerState([2], { cardId: 'pink-elf' }) });
   const log: PlayerLogEntry[] = [];
   const commands: SeatActionCommand[] = [];
   const bound: BoundSeatActions = { execute(operationId, command, valid) {

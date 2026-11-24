@@ -87,9 +87,7 @@ function patchSchema(state: PlayerState, scope: StateScope) {
     bluff: alternatives(nullSchema, sameRole, replacement), stance: choice(strategyStances),
     disclose: choice(disclosureModes), push: alternatives(nullSchema, shape({ target: seat }, ['target'])), note: stringSchema,
   });
-  const persona = shape({
-    habit: stringSchema, example: stringSchema, mood: shape({ kind: choice(moodKinds), intensity: choice(moodIntensities) }),
-  });
+  const persona = shape({ mood: shape({ kind: choice(moodKinds), intensity: choice(moodIntensities) }) });
   return shape({ memory, strategy, persona });
 }
 

@@ -29,7 +29,7 @@ it('projects the same accepted choice and delivery statuses for real and simulat
   const viewer = { kind: 'player', seat: 1 } as const;
   const gameId = 'same-visible-game' as GameId;
   const reading = { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 6 }], yes: true } as const;
-  const modelState = createInitialPlayerState([2, 3, 4, 5, 6], { habit: '保留原话。', example: '怎么说的？' });
+  const modelState = createInitialPlayerState([2, 3, 4, 5, 6], { cardId: 'pink-elf' });
 
   async function played(simulated: boolean) {
     const game = createGameSession({ gameId, roomId: '100001' as RoomId, registry, random: createTestRandom() });
@@ -156,7 +156,7 @@ it('recovers pre-startup chat and pushes only current-seat deliveries through th
     const unsubscribe = binding.subscribe(event => { if (event) live.push(event); });
     const store = createSeatFactsStore(binding);
     await store.initialize();
-    const state = createInitialPlayerState([2, 3, 4, 5], { habit: '保留原话。', example: '怎么说的？' });
+    const state = createInitialPlayerState([2, 3, 4, 5], { cardId: 'pink-elf' });
     const input = () => JSON.stringify(snapshotPlayerContext({ ...store.read(), ...state }));
     const before = input();
     const revision = store.read().revision;

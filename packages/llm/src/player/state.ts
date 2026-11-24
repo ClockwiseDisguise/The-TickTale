@@ -1,13 +1,13 @@
 import {
   bluffExitMethods, bluffReasons, bluffStages, disclosureModes, linkKinds, moodIntensities, moodKinds,
-  type PersonaText, type PlayerBluff, type PlayerLink, type PlayerRoleCandidate, type PlayerRoleHypothesis,
+  type PersonaSelection, type PlayerBluff, type PlayerLink, type PlayerRoleCandidate, type PlayerRoleHypothesis,
   type PlayerState, type PlayerStatePatch, type StateScope, strategyStances, suspicionLabels,
 } from './types.js';
 import { array, finite, integer, keys, member, object, optional, text, unique } from './validation.js';
 
 type BluffPatch = NonNullable<NonNullable<PlayerStatePatch['strategy']>['bluff']>;
 
-export function createInitialPlayerState(otherSeats: readonly number[], persona: PersonaText): PlayerState {
+export function createInitialPlayerState(otherSeats: readonly number[], persona: PersonaSelection): PlayerState {
   return {
     memory: {
       ownInfoTrust: 0.5,
@@ -16,7 +16,7 @@ export function createInitialPlayerState(otherSeats: readonly number[], persona:
       links: [],
     },
     strategy: { bluff: null, stance: 'watch', disclose: 'others-only', push: null, note: '' },
-    persona: { habit: persona.habit, example: persona.example, mood: { kind: 'calm', intensity: 1 } },
+    persona: { cardId: persona.cardId, mood: { kind: 'calm', intensity: 1 } },
   };
 }
 
@@ -128,10 +128,8 @@ function parseStrategy(value: unknown, before: PlayerState, scope: StateScope): 
 
 function parsePersona(value: unknown): NonNullable<PlayerStatePatch['persona']> {
   const row = object(value);
-  keys(row, ['habit', 'example', 'mood']);
+  keys(row, ['mood']);
   return {
-    ...optional(row, 'habit', text),
-    ...optional(row, 'example', text),
     ...optional(row, 'mood', value => {
       const mood = object(value);
       keys(mood, ['kind', 'intensity']);

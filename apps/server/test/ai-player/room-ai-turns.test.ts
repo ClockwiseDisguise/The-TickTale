@@ -8,7 +8,7 @@ function defer<T>() {
   return { promise, resolve };
 }
 const scope = { seats: [1, 2], roleIds: ['imp'] };
-const initialState = createInitialPlayerState([2], { habit: 'h', example: 'e' });
+const initialState = createInitialPlayerState([2], { cardId: 'pink-elf' });
 const seat = (playerId = 'me') => createSeatTurns({ gameId: 'g', playerId, scope, initialState });
 const receipt = (id: string): TurnReceipt => ({ gameId: 'g', playerId: 'me', operationId: id, accepted: true,
   channel: 'public', entryId: 'message', seq: 1 });

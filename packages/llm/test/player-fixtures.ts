@@ -7,6 +7,14 @@ export const scriptRoles: readonly PublicRoleCard[] = [
   { id: 'imp', name: '小恶魔', ability: '每夜选择一名玩家死亡。' },
 ];
 export const scriptRoleIds = [...scriptRoles.map(role => role.id), 'custom-role'];
+export const personaCard = Object.freeze({
+  id: 'pink-elf', name: '粉色妖精小姐',
+  who: '爱着「人」本身，连人的矛盾也一起爱。',
+  voice: '轻快，句尾常带「呀」「呢」「～」。',
+  lines: Object.freeze([Object.freeze({ when: '开场', say: '嗨，我又来啦。' }),
+    Object.freeze({ when: '收口', say: '今天就到这里～' })]),
+  avoid: '不为玩笑漏信息。',
+});
 
 export function context(): PlayerContext {
   return {
@@ -20,7 +28,7 @@ export function context(): PlayerContext {
       { id: 'dawn-1', day: 1, phase: 'day', kind: 'public', text: '首夜无人死亡' },
       { id: 'chat-1', day: 1, phase: 'day', kind: 'chat', from: 3, text: '  我是小恶魔。\n' },
     ],
-    ...createInitialPlayerState([1, 3, 4, 5], { habit: '句子短', example: '我再听一轮。' }),
+    ...createInitialPlayerState([1, 3, 4, 5], { cardId: 'pink-elf' }),
   };
 }
 

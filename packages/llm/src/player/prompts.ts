@@ -31,6 +31,7 @@ export interface FixedPrompt {
 export function buildFixedPrompt(content: PlayerContent, input: {
   readonly perceivedRole: string | null;
   readonly perceivedAlignment: PlayerAlignment | null;
+  readonly bluffRoleId: string | null;
   readonly scriptRoleIds: readonly string[];
   readonly scriptRoles: readonly PublicRoleCard[];
 }): FixedPrompt {
@@ -46,13 +47,23 @@ export function buildFixedPrompt(content: PlayerContent, input: {
   const cardIds = new Set(scriptRoles.map(role => role.id));
   if (scriptIds.size !== scriptRoleIds.length || cardIds.size !== scriptRoles.length) throw Error('Duplicate public script role ID');
   for (const id of cardIds) if (!scriptIds.has(id)) throw Error('Public role card is outside the script: ' + id);
+  const bluffRoleId = input.bluffRoleId === perceivedRole ? null : input.bluffRoleId;
+  let bluff: { roleId: string; text: string } | null = null;
+  if (bluffRoleId !== null) {
+    if (!scriptIds.has(bluffRoleId)) throw Error('Invalid bluff role outside public script: ' + bluffRoleId);
+    if (!Object.hasOwn(strategies.cards, bluffRoleId)) {
+      throw Error('Missing bluff role strategy: role-strategies/' + bluffRoleId + '.md');
+    }
+    bluff = { roleId: bluffRoleId, text: strategies.cards[bluffRoleId]! };
+  }
+  const roleStrategies = { own: { roleId: perceivedRole, text: strategies.cards[strategyId]! }, bluff };
   const version = prompts.protocolVersion;
   const key = JSON.stringify([
     version, prompts.contentVersion, prompts.digest, strategies.version, strategies.digest, personas.version, personas.digest,
-    rulesSource.version, rulesSource.digest, perceivedRole, perceivedAlignment, scriptRoleIds, scriptRoles,
+    rulesSource.version, rulesSource.digest, perceivedRole, perceivedAlignment, bluffRoleId, scriptRoleIds, scriptRoles,
   ]);
   const system = [prompts.common, prompts.alignments[perceivedAlignment ?? 'unknown'], prompts.output,
-    JSON.stringify({ scriptRoleIds, scriptRoles, roleStrategy: strategies.cards[strategyId] }),
+    JSON.stringify({ scriptRoleIds, scriptRoles, roleStrategies }),
   ].join('\n\n');
   return Object.freeze({ version, key, system, scriptRoleIds: Object.freeze(scriptRoleIds) });
 }
@@ -61,11 +72,15 @@ export function buildPlayerMessages(
   content: PlayerContent, fixed: FixedPrompt, context: PlayerContext, task: PlayerTask, options?: { readonly repair?: boolean },
 ): readonly [{ role: 'system'; content: string }, { role: 'user'; content: string }] {
   const { self, information, actions, log, memory, strategy, persona } = context;
+  const card = content.personas.cards[persona.cardId];
+  if (!card) throw Error('Missing persona card: personas/' + persona.cardId + '.json');
   const instruction = content.prompts.tasks[task.kind];
   const contract = buildTurnContract(task, context, { seats: self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds });
   return [
     { role: 'system', content: fixed.system },
-    { role: 'user', content: JSON.stringify({ self, information, actions, log, memory, strategy, persona,
+    { role: 'user', content: JSON.stringify({ self, information, actions, log, memory, strategy,
+      persona: { cardId: persona.cardId, who: card.who, voice: card.voice, lines: card.lines,
+        ...(card.avoid === undefined ? {} : { avoid: card.avoid }), mood: persona.mood },
       task: { ...task, instruction, ...(options?.repair ? { repair: content.prompts.repair } : {}) }, contract }) },
   ];
 }

@@ -7,7 +7,7 @@
 | 通用规则、阵营、输出和任务说明 | [玩家提示清单](../../../packages/llm/content/player/manifest.json) · [通用](../../../packages/llm/content/player/common.md) · [阵营](../../../packages/llm/content/player/alignments/) · [输出](../../../packages/llm/content/player/output.md) · [任务](../../../packages/llm/content/player/tasks/) |
 | 格式重试说明 | [格式重试文案](../../../packages/llm/content/player/repair.md) |
 | 公开剧本的角色名和能力 | [公开角色目录](../../../packages/content/src/role-catalogue.ts) · [剧本投影](../../../apps/server/src/application/ai-player/runtime/player-content.ts) |
-| 本席认知角色的打法卡 | [角色策略卡](../../../packages/content/role-strategies/) |
+| 本席认知角色和当前伪装角色的打法卡，最多两张 | [角色策略卡](../../../packages/content/role-strategies/)；统一进入 system 末尾的只读 `roleStrategies.own`、`roleStrategies.bluff` |
 | 本席初始说话习惯与例句 | [人设卡](../../../packages/content/personas/) · [状态初始化](../../../packages/llm/src/player/state.ts) |
 | 运行中的原始记录与正式任务文字 | [本席事实](../../../apps/server/src/application/ai-player/runtime/room-ai-context.ts) · [操作任务](../../../apps/server/src/application/ai-player/runtime/room-ai-actions.ts) |
 | 局部更新与答案的结构规则 | [动态 JSON Schema](../../../packages/llm/src/player/contract.ts) |

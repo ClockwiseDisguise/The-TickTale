@@ -108,12 +108,15 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
     const finish = onRequest(info, origin);
     return receipt => notifySafely(() => finish(receipt));
   });
-  let cached: { role: PlayerContext['self']['role']; alignment: PlayerContext['self']['alignment']; fixed: FixedPrompt } | undefined;
+  let cached: { role: PlayerContext['self']['role']; alignment: PlayerContext['self']['alignment'];
+    bluffRoleId: string | null; fixed: FixedPrompt } | undefined;
 
-  function fixedPrompt({ role, alignment }: PlayerContext['self']): FixedPrompt {
-    if (cached && cached.role === role && cached.alignment === alignment) return cached.fixed;
-    const fixed = buildFixedPrompt(content, { ...script, perceivedRole: role, perceivedAlignment: alignment });
-    cached = { role, alignment, fixed };
+  function fixedPrompt({ self: { role, alignment }, strategy }: PlayerContext): FixedPrompt {
+    const selected = strategy.bluff?.roleId ?? null;
+    const bluffRoleId = selected === role ? null : selected;
+    if (cached && cached.role === role && cached.alignment === alignment && cached.bluffRoleId === bluffRoleId) return cached.fixed;
+    const fixed = buildFixedPrompt(content, { ...script, perceivedRole: role, perceivedAlignment: alignment, bluffRoleId });
+    cached = { role, alignment, bluffRoleId, fixed };
     return fixed;
   }
 
@@ -190,7 +193,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         if ((callType === 'speak') !== (task.kind === 'speech') || !matchesRequestTask(task, requestTask)) {
           throw new Error('玩家任务与调用类型不匹配');
         }
-        fixed = fixedPrompt(context.self);
+        fixed = fixedPrompt(context);
         initialMessages = buildPlayerMessages(content, fixed, context, task);
       } catch { throw error('invalid-request'); }
       ensureActive(deadline);

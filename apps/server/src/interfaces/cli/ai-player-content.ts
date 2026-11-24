@@ -46,13 +46,13 @@ async function main() {
 
   const perceivedRole = role === 'unknown' ? null : role;
   const perceivedAlignment = alignment === 'unknown' ? null : alignment;
-  const { habit, example } = content.personas.cards[persona]!;
+  const card = content.personas.cards[persona]!;
   const table = [{ seat: 1, name: '一号', alive: true }, { seat: 2, name: '二号', alive: true }];
   const context: PlayerContext = {
     self: { ...table[0]!, role: perceivedRole, alignment: perceivedAlignment, day: 1, phase: 'day', table },
-    information: [], actions: [], log: [], ...createInitialPlayerState([2], { habit, example }),
+    information: [], actions: [], log: [], ...createInitialPlayerState([2], { cardId: card.id }),
   };
-  const fixed = buildFixedPrompt(content, { perceivedRole, perceivedAlignment, scriptRoleIds,
+  const fixed = buildFixedPrompt(content, { perceivedRole, perceivedAlignment, bluffRoleId: null, scriptRoleIds,
     scriptRoles: playerPublicRoleCards(scriptRoleIds) });
   const messages = buildPlayerMessages(content, fixed, context, previewTasks[task as keyof typeof previewTasks]);
   console.log(JSON.stringify({ ...metadata, messages }, null, 2));

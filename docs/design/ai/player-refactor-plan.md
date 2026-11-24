@@ -102,12 +102,11 @@ type StateScope = {
   seats: readonly number[];
   roleIds: readonly string[];
 };
-interface PersonaText {
-  habit: string;
-  example: string;
+interface PersonaSelection {
+  cardId: string;
 }
 declare function createInitialPlayerState(
-  otherSeats: readonly number[], persona: PersonaText
+  otherSeats: readonly number[], persona: PersonaSelection
 ): PlayerState;
 declare function applyStatePatch(
   before: PlayerState, patch: PlayerStatePatch, scope: StateScope
@@ -137,7 +136,7 @@ it('拒绝旧发言协议', () => {
 
 - [x] 写按席位局部合并、空更新、数组清空、显式 null、换身份不继承旧字段测试。
 - [x] 验证 suspicion 使用高度怀疑、有些怀疑、中立、比较信任、高度信任五档。初始化时为每个其他座位写入中立，回写时接受任意有效档位，拒绝数字与未知标签。
-- [x] 状态初始化只从人设卡取 habit/example；mood 在 state.ts 初始化为 calm/1。测试模型回写的 mood 留在本席状态，不写入人设文案卡。
+- [x] 状态初始化只写入人设卡的 ID 与 calm/1 的 mood；卡面文本在组装提示时按 ID 读取，模型只回写 mood。
 - [x] 写数值边界：0/1、NaN、Infinity，以及候选 sure 的 ±0.15、新旧并集、归一后上下限仍成立、排序稳定。两个相邻回合前后结果分别比较，避免只验证某个工具函数。
 - [x] 写行动非法目标、重复目标、数量、死亡票与不可跳过的拒绝测试；内容不参与。
 - [x] 实现这些纯函数；不导入 evidence、speech-text、role-mechanics 或原始 chat。
@@ -205,7 +204,7 @@ pnpm --filter @ticktale/protocol test test/chat.test.ts
 - 迁移 packages/characters/src/knowledge/full/ 到 packages/content/knowledge/full/；迁移知识 manifest、provenance 和说明文件，保留原文及来源凭证。
 - 原 catalog.ts、types.ts、full/loaders.ts 迁为 packages/content/src/knowledge/{full,types,loaders}.ts。
 - 公开角色描述与 Wiki 链接元数据迁为 packages/content/src/role-catalogue.ts、wiki-reference.ts；characters 中实际信息渲染直接 import 新包，旧转发导出删除。
-- 新建 packages/content/role-strategies/{注册表角色ID}.md、unknown.md，personas/{plain-spoken,check-wording,neutral}.json；新增 src/role-strategies.ts、personas.ts 及独立 Node 资产入口。
+- 新建 packages/content/role-strategies/{注册表角色ID}.md、unknown.md，personas/{soft-hearted,pink-elf 等人设卡}.json；新增 src/role-strategies.ts、personas.ts 及独立 Node 资产入口。
 - 迁移 wiki-source.ts、wiki-import.ts、wiki-local.ts、wiki-verify.ts 到 packages/content/scripts/，迁移完整知识与本机快照测试；parse5 等工具依赖随所有权迁移。
 - 更新 apps/web/package.json、apps/server/package.json、packages/characters/package.json、packages/llm/package.json 的正式子路径/依赖声明及 workspace 锁文件；不升级既有依赖版本。
 - 更新 apps/web/src/features/wiki/ 下全部 full/Wiki 引用与 Wiki 测试、apps/web/vite.config.ts 的清单/类型/资产目录解析。
@@ -217,8 +216,10 @@ pnpm --filter @ticktale/protocol test test/chat.test.ts
 interface PersonaCard {
   id: string;
   name: string;
-  habit: string;
-  example: string;
+  who: string;
+  voice: string;
+  lines: { when: string; say: string }[];
+  avoid?: string;
 }
 interface CardSnapshot<T> {
   version: string;
@@ -362,7 +363,7 @@ declare function buildPlayerMessages(
 - [x] 写测试：聊天变化不改变 system；认知角色、阵营、剧本、规则版本、提示摘要或共享卡片摘要变化必须改变缓存键。
 - [x] 固定角色表覆盖当前公开剧本；每个支持的认知角色有一张短打法卡，验证覆盖集合，不硬写“72”作为永久事实。
 - [x] 公开能力描述引用 @ticktale/content/roles 与迁入 full 的资料版本，不另复制 ability.md；打法卡只读取 @ticktale/content/role-strategies，不建立运行时抓取或声明补卡。
-- [x] 人设文件只含管理用 id/name 和 habit/example 文案，加载时拒绝 mood、intensity 等运行时参数；构造状态时显式取 habit/example，不把整张内容卡展开进 persona。timing 只有数值时间和额度，没有正文条件或策略权重。
+- [x] 人设文件只含管理用 id/name 与 who/voice/lines/avoid 文案，加载时校验字段长度与条数上限、拒绝 mood、intensity 等运行时参数；构造状态时只取卡片 ID，不把整张内容卡展开进 persona。timing 只有数值时间和额度，没有正文条件或策略权重。
 - [x] 增加未知身份的公共中性前缀；不得默认为真实阵营或凭系统内部状态补身份。
 - [x] prompts.ts、chat.ts、decision.ts、provider.ts 和宿主任务生产器不再内嵌玩家提示自然语言；枚举、结构字段与正式游戏投递原文不做文案复制。
 - [x] content:check 调用两个包的正式加载器，content:preview 用合成席位/任务打印实际 system/user 和各摘要，不调用模型、不加载密钥；不另造演示拼装器。
@@ -375,7 +376,7 @@ declare function buildPlayerMessages(
 pnpm --filter @ticktale/llm exec vitest run test/player-prompts.test.ts
 pnpm --filter @ticktale/server exec vitest run --fileParallelism=false test/ai-player/player-content.test.ts test/ai-player/player-config.test.ts
 pnpm --filter @ticktale/server content:check
-pnpm --filter @ticktale/server content:preview --role soldier --alignment good --persona plain-spoken --task speech
+pnpm --filter @ticktale/server content:preview --role soldier --alignment good --persona soft-hearted --task speech
 ~~~
 
 后两条是本任务新建的命令，当前尚未实现，不能在实施前宣称已经可运行。

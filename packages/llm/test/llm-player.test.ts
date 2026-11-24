@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { createLlmPlayer, type ChatFetch, type ChatHttpResponse, type LlmPlayerCallMetrics, type LlmPlayerOptions,
   type PlayerActionTask, type PlayerContent, type PlayerSpeechTask, type RequestReceipt } from '../src/index.js';
 import { loadPlayerPromptText } from '../src/player/content.js';
-import { completion, context, credentials, model, scriptRoleIds, scriptRoles } from './player-fixtures.js';
+import { completion, context, credentials, model, personaCard, scriptRoleIds, scriptRoles } from './player-fixtures.js';
 
 const speech = { kind: 'speech', channel: 'public', trigger: 'opening', prompt: ' 开场原文 ' } as const satisfies PlayerSpeechTask;
 const vote = { kind: 'vote', nominator: 1, nominee: 3, canRaise: true, isDead: false, deadVoteAvailable: false } as const satisfies PlayerActionTask;
@@ -20,7 +20,7 @@ beforeAll(async () => {
     prompts: await loadPlayerPromptText(),
     strategies: { version: 'cards-v1', digest: 'cards-digest', rulesSource,
       cards: { empath: '共情者打法', imp: '小恶魔打法', unknown: '未知打法' } },
-    personas: { version: 'cards-v1', digest: 'cards-digest', rulesSource, cards: {} },
+    personas: { version: 'cards-v1', digest: 'cards-digest', rulesSource, cards: { 'pink-elf': personaCard } },
     rulesSource,
   };
 });
@@ -62,8 +62,11 @@ it('sends two messages with the complete log and task contract, then binds retur
   expect(messages.map(message => message.role)).toEqual(['system', 'user']);
   expect(messages[1]!.content.length).toBeGreaterThan(16_000);
   expect(messages[1]!.content).not.toContain(binding.requestId);
-  const { task, contract, ...blocks } = JSON.parse(messages[1]!.content);
-  expect(blocks).toEqual(input);
+  const { task, contract, persona: personaBlock, ...blocks } = JSON.parse(messages[1]!.content);
+  const { persona: _statePersona, ...stateBlocks } = input;
+  expect(blocks).toEqual(stateBlocks);
+  expect(personaBlock).toEqual({ cardId: 'pink-elf', who: personaCard.who, voice: personaCard.voice,
+    lines: personaCard.lines, avoid: personaCard.avoid, mood: input.persona.mood });
   expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
   expect(contract.required).toEqual(['update', 'answer']);
   expect(contract.properties.answer.oneOf[0].required).toEqual(['say']);
@@ -82,7 +85,7 @@ it('accepts repeated and contradictory speech and preserves requested patch weig
 });
 
 it('gives speech, votes and confirmations the 4096-token update and answer budget', async () => {
-  const voting = { update: { persona: { habit: '先听' } }, answer: { kind: 'vote', raised: true, useDeadVote: false } };
+  const voting = { update: { persona: { mood: { kind: 'uneasy' } } }, answer: { kind: 'vote', raised: true, useDeadVote: false } };
   const fake = model(silent, voting, confirm);
   const provider = player({ fetch: fake.fetch });
   await provider.speak(context(), speech, speechCall);
@@ -190,6 +193,39 @@ it('keeps the system fixed across history changes and uses new perceived identit
   expect(changedIdentity).toContain('小恶魔打法');
   expect(changedIdentity).toContain(content.prompts.alignments.evil);
   expect(changedIdentity).not.toBe(initial);
+});
+
+it('sends only the perceived-role and current bluff cards as the host changes its accepted strategy', async () => {
+  const fake = model(silent);
+  const provider = player({ fetch: fake.fetch, scriptRoleIds: [...scriptRoleIds, 'soldier'],
+    content: { ...content, strategies: { ...content.strategies,
+      cards: { ...content.strategies.cards, soldier: '士兵打法', chef: '厨师打法' } } } });
+  const input = context();
+  for (const [index, roleId] of [null, 'imp', 'imp', 'soldier', 'empath', null].entries()) {
+    await provider.speak({ ...input, log: [...input.log, { ...input.log[0]!, id: 'extra-' + index }],
+      persona: { ...input.persona, mood: { kind: index % 2 ? 'calm' : 'pressed', intensity: 1 } },
+      strategy: { ...input.strategy, note: '本轮笔记 ' + index, bluff: roleId === null ? null : {
+        roleId, why: 'cover', stage: index % 2 ? 'planned' : 'claimed', exit: { when: '需要退水时', line: '我重新说明。' },
+      } } }, speech, speechCall);
+  }
+  const systems = fake.calls.map(call => call.messages[0]!.content);
+  expect(systems.every(system => system.includes('共情者打法'))).toBe(true);
+  expect(systems[0]).not.toBe(systems[1]);
+  expect(systems[1]).toBe(systems[2]);
+  expect(systems[2]).not.toBe(systems[3]);
+  expect(systems[3]).not.toBe(systems[4]);
+  expect(systems[4]).toBe(systems[0]);
+  expect(systems[5]).toBe(systems[0]);
+  const groups = systems.map(system => JSON.parse(system.split('\n\n').at(-1)!).roleStrategies);
+  expect(groups.every(group => group.own.roleId === 'empath' && group.own.text === '共情者打法')).toBe(true);
+  expect(groups.map(group => group.bluff)).toEqual([
+    null, { roleId: 'imp', text: '小恶魔打法' }, { roleId: 'imp', text: '小恶魔打法' },
+    { roleId: 'soldier', text: '士兵打法' }, null, null,
+  ]);
+  const users = fake.calls.map(call => JSON.parse(call.messages[1]!.content));
+  expect(users.every(user => !Object.hasOwn(user, 'bluffStrategy') && !Object.hasOwn(user, 'roleStrategies'))).toBe(true);
+  expect(JSON.stringify(users)).not.toContain('打法');
+  expect(JSON.stringify(fake.calls)).not.toContain('厨师打法');
 });
 
 it('counts and releases each physical request and blocks quota denial before HTTP', async () => {

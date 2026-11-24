@@ -40,10 +40,10 @@ it('loads one frozen snapshot with exactly the registered role strategies and th
   expect(content).toEqual(reordered);
   expect(content!.strategies.digest).toBe(content!.personas.digest);
   expect(content!.rulesSource).toEqual(content!.strategies.rulesSource);
-  expect(content!.personas.cards['plain-spoken']).toHaveProperty('habit');
-  expect(Object.keys(content!.personas.cards['plain-spoken']!).sort()).toEqual(['example', 'habit', 'id', 'name']);
+  expect(content!.personas.cards['pink-elf']).toHaveProperty('lines');
+  expect(Object.keys(content!.personas.cards['pink-elf']!).sort()).toEqual(['avoid', 'id', 'lines', 'name', 'voice', 'who']);
   for (const item of [content, content!.rulesSource, content!.strategies, content!.strategies.cards, content!.personas,
-    content!.personas.cards, content!.personas.cards['plain-spoken']]) expect(Object.isFrozen(item)).toBe(true);
+    content!.personas.cards, content!.personas.cards['pink-elf']]) expect(Object.isFrozen(item)).toBe(true);
 });
 
 it('refuses inconsistent shared bundle versions or digests', async () => {

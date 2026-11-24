@@ -6,7 +6,7 @@
 
 `createLlmPlayer(options)` 接收本局已加载的 `PlayerContent`、公开剧本角色 ID 和角色卡，从其绑定的账号加载模型凭据。普通房间使用 [createRoomPlayerModel](../../apps/server/src/application/ai-player/runtime/room-player-model.ts) 创建每席 provider。请求由 `speak(context, task, call)` 或 `decide(context, task, call)` 发出，返回带 `gameId`、`playerId`、`requestId` 的 `PlayerTurnResult`。
 
-- 每次请求两条消息。固定 `system` 包含共用提示、认知阵营说明、输出约束、公开剧本角色表及当前认知角色打法卡。动态 `user` 包含 `self`、`information`、`actions`、`log`、`memory`、`strategy`、`persona`、`task` 和 `contract`。本席可见的原始记录完整发送。
+- 每次请求两条消息。固定 `system` 包含共用提示、认知阵营说明、输出约束、公开剧本角色表，末尾为只读 `roleStrategies: { own, bluff }`，统一提供本席认知角色和当前不同伪装角色的打法卡。最多两张，无不同伪装时 `bluff` 为 `null`。认知角色、阵营或不同伪装角色变化时重建前缀；聊天、笔记和情绪变化不重建。动态 `user` 包含 `self`、`information`、`actions`、`log`、`memory`、`strategy`、`persona`、`task` 和 `contract`。本席可见的原始记录完整发送。
 - 当前协议 `player-turn-v1` 要求模型返回 `{ update, answer }`。发言是单条 `{ say: string }` 或 `{ silent: true }`。操作值在正式候选和资格内解析。宿主在 [座位协调器](../../apps/server/src/application/ai-player/runtime/room-ai-turns.ts)内统一处理回执和状态提交。
 - 模型维护三个状态块。怀疑从高度怀疑、有些怀疑、中立、比较信任、高度信任中选择。状态解析校验结构、有限数值及注册范围，应用约定的数值规范化与局部合并。
 - 结构合法的聊天正文按单行可见传输格式原样交付。机械调度由服务端使用正式事件元数据、时钟、冷却和额度完成。

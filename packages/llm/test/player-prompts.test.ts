@@ -5,6 +5,7 @@ import { loadPlayerPromptText } from '../src/player/content.js';
 import { buildFixedPrompt, buildPlayerMessages, type PlayerContent } from '../src/player/prompts.js';
 import { createInitialPlayerState } from '../src/player/state.js';
 import type { PlayerContext, PlayerTask, PublicRoleCard } from '../src/player/types.js';
+import { personaCard } from './player-fixtures.js';
 
 const files = vi.hoisted(() => ({
   edit: new Map<string, (text: string) => string>(),
@@ -72,7 +73,7 @@ const scriptRoles: readonly PublicRoleCard[] = [
   { id: 'soldier', name: '士兵', ability: '公开士兵能力' },
   { id: 'imp', name: '小恶魔', ability: '公开小恶魔能力' },
 ];
-const seat = { perceivedRole: 'soldier', perceivedAlignment: 'good', scriptRoles, scriptRoleIds: ['soldier', 'imp'] } as const;
+const seat = { perceivedRole: 'soldier', perceivedAlignment: 'good', bluffRoleId: null, scriptRoles, scriptRoleIds: ['soldier', 'imp'] } as const;
 const speech: PlayerTask = { kind: 'speech', channel: 'public', trigger: 'opening' };
 const vote: PlayerTask = { kind: 'vote', nominator: 1, nominee: 2, canRaise: true, isDead: false,
   deadVoteAvailable: false, prompt: '请就本次提名投票。\n原文仍保留。' };
@@ -82,7 +83,7 @@ const context: PlayerContext = {
   information: [{ id: 'info-1', day: 1, phase: 'night', text: '正式送达的信息' }],
   actions: [{ id: 'op-1', day: 1, phase: 'night', text: '实际已接受的操作' }],
   log: [{ id: 'log-1', day: 1, phase: 'day', kind: 'chat', from: 2, text: ' 聊天\n原文 ' }],
-  ...createInitialPlayerState([2], { habit: '说话简短', example: '等下，说具体一点。' }),
+  ...createInitialPlayerState([2], { cardId: 'pink-elf' }),
 };
 
 async function playerContent(): Promise<PlayerContent> {
@@ -91,10 +92,69 @@ async function playerContent(): Promise<PlayerContent> {
     prompts: await loadPlayerPromptText(),
     strategies: { version: 'content-1', digest: 'cards-1', rulesSource,
       cards: { soldier: '本席士兵打法', imp: '小恶魔打法', unknown: '未知打法' } },
-    personas: { version: 'content-1', digest: 'cards-1', rulesSource, cards: {} },
+    personas: { version: 'content-1', digest: 'cards-1', rulesSource, cards: { 'pink-elf': personaCard } },
     rulesSource,
   };
 }
+
+function withBluff(roleId: string | null): PlayerContext {
+  return { ...context, strategy: { ...context.strategy, bluff: roleId === null ? null : {
+    roleId, why: 'cover', stage: 'planned', exit: { when: '身份被质疑时', line: '重新说明情况。' },
+  } } };
+}
+
+it('groups only the perceived and current bluff strategies at the end of the system', async () => {
+  const source = await playerContent();
+  const content: PlayerContent = { ...source, strategies: { ...source.strategies,
+    cards: { ...source.strategies.cards, empath: '共情者打法', chef: '厨师打法' } } };
+  const inputSeat = { ...seat, scriptRoleIds: [...seat.scriptRoleIds, 'empath'] };
+  const base = buildFixedPrompt(content, inputSeat);
+  for (const roleId of ['imp', 'empath', 'soldier', null]) {
+    const input = withBluff(roleId);
+    const fixed = buildFixedPrompt(content, { ...inputSeat, bluffRoleId: roleId });
+    const messages = buildPlayerMessages(content, fixed, input, speech);
+    const system = JSON.parse(messages[0].content.split('\n\n').at(-1)!);
+    const user = JSON.parse(messages[1].content);
+    expect(messages[0].content).toBe(fixed.system);
+    expect(messages[0].content).toContain('本席士兵打法');
+    expect(Object.keys(system)).toEqual(['scriptRoleIds', 'scriptRoles', 'roleStrategies']);
+    expect(system.roleStrategies.own).toEqual({ roleId: 'soldier', text: '本席士兵打法' });
+    expect(user.strategy).toEqual(input.strategy);
+    if (roleId !== null && roleId !== 'soldier') {
+      expect(system.roleStrategies.bluff).toEqual({ roleId, text: content.strategies.cards[roleId] });
+      expect(fixed.key).not.toBe(base.key);
+    } else {
+      expect(system.roleStrategies.bluff).toBeNull();
+      expect(fixed.key).toBe(base.key);
+    }
+    expect(Object.keys(user)).toEqual(['self', 'information', 'actions', 'log', 'memory', 'strategy', 'persona', 'task', 'contract']);
+    expect(messages.map(message => message.content).join('\n')).not.toContain('厨师打法');
+    if (roleId !== 'imp') expect(messages[0].content).not.toContain('小恶魔打法');
+    if (roleId !== 'empath') expect(messages[0].content).not.toContain('共情者打法');
+    expect(messages[1].content).not.toContain('小恶魔打法');
+    expect(messages[1].content).not.toContain('共情者打法');
+    expect(messages[1].content).not.toContain('本席士兵打法');
+  }
+});
+
+it('rejects a bluff outside the public script or without its own strategy card', async () => {
+  const source = await playerContent();
+  const content: PlayerContent = { ...source, strategies: { ...source.strategies, cards: { ...source.strategies.cards, chef: '厨师打法' } } };
+  const inputSeat = { ...seat, scriptRoleIds: [...seat.scriptRoleIds, 'custom-role'] };
+  expect(() => buildFixedPrompt(content, { ...inputSeat, bluffRoleId: 'chef' })).toThrow(/bluff.*chef/);
+  expect(() => buildFixedPrompt(content, { ...inputSeat, bluffRoleId: 'custom-role' })).toThrow(/role-strategies\/custom-role\.md/);
+});
+
+it('keeps the same bluff reference on format repair without adding any other strategy', async () => {
+  const content = await playerContent();
+  const fixed = buildFixedPrompt(content, { ...seat, bluffRoleId: 'imp' });
+  const input = withBluff('imp');
+  const initial = buildPlayerMessages(content, fixed, input, speech);
+  const repaired = buildPlayerMessages(content, fixed, input, speech, { repair: true });
+  expect(JSON.parse(initial[0].content.split('\n\n').at(-1)!).roleStrategies.bluff).toEqual({ roleId: 'imp', text: '小恶魔打法' });
+  expect(Object.keys(JSON.parse(repaired[1].content))).toEqual(Object.keys(JSON.parse(initial[1].content)));
+  expect(repaired[0]).toEqual(initial[0]);
+});
 
 it('renders exactly the fixed system and the ordered user blocks with a per-task instruction and contract', async () => {
   const content = await playerContent();
@@ -114,10 +174,14 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
   const voteUser = JSON.parse(voteMessages[1].content);
   expect(Object.keys(user)).toEqual(['self', 'information', 'actions', 'log', 'memory', 'strategy', 'persona', 'task', 'contract']);
   expect(Object.keys(voteUser)).toEqual(Object.keys(user));
-  const { task, contract, ...blocks } = user;
-  const { task: voteTask, contract: voteContract, ...voteBlocks } = voteUser;
-  expect(blocks).toEqual(context);
+  const { task, contract, persona: personaBlock, ...blocks } = user;
+  const { task: voteTask, contract: voteContract, persona: votePersonaBlock, ...voteBlocks } = voteUser;
+  const { persona: _statePersona, ...stateBlocks } = context;
+  expect(blocks).toEqual(stateBlocks);
   expect(voteBlocks).toEqual(blocks);
+  expect(personaBlock).toEqual({ cardId: 'pink-elf', who: personaCard.who, voice: personaCard.voice,
+    lines: personaCard.lines, avoid: personaCard.avoid, mood: { kind: 'calm', intensity: 1 } });
+  expect(votePersonaBlock).toEqual(personaBlock);
   expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
   expect(voteTask).toEqual({ ...vote, instruction: content.prompts.tasks.vote });
   expect(contract.required).toEqual(['update', 'answer']);
@@ -134,6 +198,7 @@ it('keeps chat out of the fixed system and changes keys for every fixed input', 
   expect(buildPlayerMessages(content, fixed, changedLog, speech)[1].content).not.toBe(buildPlayerMessages(content, fixed, context, speech)[1].content);
   for (const input of [
     { ...seat, perceivedRole: 'imp' }, { ...seat, perceivedAlignment: 'evil' as const },
+    { ...seat, bluffRoleId: 'imp' },
     { ...seat, scriptRoles: scriptRoles.slice(0, 1) }, { ...seat, scriptRoleIds: [...seat.scriptRoleIds, 'custom-role'] },
   ]) expect(buildFixedPrompt(content, input).key).not.toBe(fixed.key);
   for (const source of [
@@ -162,6 +227,7 @@ it('uses the neutral prefix only for formally unknown recognition and diagnoses 
   const content = await playerContent();
   const fixed = buildFixedPrompt(content, { ...seat, perceivedRole: null, perceivedAlignment: null });
   expect(fixed.system).toContain('未知打法');
+  expect(JSON.parse(fixed.system.split('\n\n').at(-1)!).roleStrategies.own).toEqual({ roleId: null, text: '未知打法' });
   expect(fixed.system).toContain(content.prompts.alignments.unknown);
   expect(fixed.system).not.toContain(content.prompts.alignments.good);
   expect(() => buildFixedPrompt(content, { ...seat, perceivedRole: 'washerwoman' })).toThrow(/role-strategies\/washerwoman\.md/);

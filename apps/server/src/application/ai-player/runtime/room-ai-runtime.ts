@@ -92,7 +92,7 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
         const actor = { id: member.accountId, displayName: member.displayName };
         const persona = personas[randomIndex(personas.length, options.random ?? Math.random)]!;
         const turns = createSeatTurns({ gameId, playerId: actor.id, now: options.now, scope: { seats: table, roleIds: scriptRoleIds },
-          initialState: createInitialPlayerState(table.filter(number => number !== seat), persona) });
+          initialState: createInitialPlayerState(table.filter(number => number !== seat), { cardId: persona.id }) });
         room.cleanup.push(turns.dispose);
         const facts = createSeatFactsStore(options.application.bindSeatHistory(actor, view.id, gameId, seat));
         room.cleanup.push(facts.dispose);

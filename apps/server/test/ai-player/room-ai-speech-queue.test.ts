@@ -5,11 +5,11 @@ import { createSeatTurns, type TurnReceipt } from '../../src/application/ai-play
 import type { SpeechCompletion, SpeechRequest } from '../../src/application/ai-player/runtime/speech-types.js';
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
-const initialState = createInitialPlayerState([2, 3], { habit: 'h', example: 'e' });
+const initialState = createInitialPlayerState([2, 3], { cardId: 'pink-elf' });
 const scope = { seats: [1, 2, 3], roleIds: ['imp'] };
 function output(call: PlayerCallOptions, answer: SpeechAnswer = { say: '线索。' }) {
   return { gameId: call.gameId, playerId: call.playerId, requestId: call.requestId, answer,
-    update: { strategy: { note: call.requestId }, persona: { habit: '新习惯' } } };
+    update: { strategy: { note: call.requestId }, persona: { mood: { kind: 'eager' as const } } } };
 }
 function fixture() {
   let now = 0, revision = 'first', eligible = true;
@@ -51,8 +51,8 @@ it('prepares a full detached draft early and commits it once after the opening d
   expect(f.sends).toEqual([]);
   await f.at(3000);
   expect(f.sends).toEqual([{ id: 'open', at: 3000, say: '线索。' }]);
-  expect(f.completed).toMatchObject([{ kind: 'speech-ready', requestId: 'open', result: { update: { strategy: { note: 'open' }, persona: { habit: '新习惯' } } } }]);
-  expect(f.turns.get('a')!.read()).toMatchObject({ revision: 1, state: { strategy: { note: 'open' }, persona: { habit: '新习惯' } } });
+  expect(f.completed).toMatchObject([{ kind: 'speech-ready', requestId: 'open', result: { update: { strategy: { note: 'open' }, persona: { mood: { kind: 'eager' } } } } }]);
+  expect(f.turns.get('a')!.read()).toMatchObject({ revision: 1, state: { strategy: { note: 'open' }, persona: { mood: { kind: 'eager' } } } });
 });
 
 it('enforces public spacing and same-seat cooldown while allowing a silent update without cooldown', async () => {
