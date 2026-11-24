@@ -1,212 +1,402 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createLlmPlayer, type ChatFetch, type PlayerContext } from '../src/index.js';
-import { completion, context, credentials, model } from './player-fixtures.js';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { createLlmPlayer, type ChatFetch, type ChatHttpResponse, type LlmPlayerCallMetrics, type LlmPlayerOptions,
+  type PlayerActionTask, type PlayerContent, type PlayerSpeechTask, type RequestReceipt } from '../src/index.js';
+import { loadPlayerPromptText } from '../src/player/content.js';
+import { completion, context, credentials, model, scriptRoleIds, scriptRoles } from './player-fixtures.js';
 
+const speech = { kind: 'speech', channel: 'public', trigger: 'opening', prompt: ' 开场原文 ' } as const satisfies PlayerSpeechTask;
+const vote = { kind: 'vote', nominator: 1, nominee: 3, canRaise: true, isDead: false, deadVoteAvailable: false } as const satisfies PlayerActionTask;
+const binding = { gameId: 'game-one', playerId: 'p2', requestId: 'host-1' };
+const speechCall = { ...binding, requestTask: 'public-chat' } as const;
+const voteCall = { ...binding, requestTask: 'vote' } as const;
+const abilityCall = { ...binding, requestTask: 'ability' } as const;
+const silent = { update: {}, answer: { silent: true } };
+const confirm = { update: {}, answer: { kind: 'confirm' } };
+let content: PlayerContent;
+
+beforeAll(async () => {
+  const rulesSource = { version: 'rules-v1', digest: 'rules-digest' };
+  content = {
+    prompts: await loadPlayerPromptText(),
+    strategies: { version: 'cards-v1', digest: 'cards-digest', rulesSource,
+      cards: { empath: '共情者打法', imp: '小恶魔打法', unknown: '未知打法' } },
+    personas: { version: 'cards-v1', digest: 'cards-digest', rulesSource, cards: {} },
+    rulesSource,
+  };
+});
 afterEach(() => vi.useRealTimers());
-const opportunity = { id: 's', kind: 'public', reason: '白天开场' } as const;
 
-it('retains the original accusation, the latest defense and their source anchors before filling a long vote history', async () => {
-  const message = (seq: number, senderId: string, body: string) => ({ gameId: 'game-one', day: 1, phase: 'day' as const, seq, senderId, body });
-  const first = '我是调查员，我查到4号是坏人。', last = '我退水，我是圣徒。';
-  const chat = [message(1, 'p3', first), ...Array.from({ length: 160 }, (_, i) =>
-    message(i + 2, 'p1', '我在听，稍后再说。'.repeat(9))), message(162, 'p3', last)];
-  const known = { ...context(), chat, scriptRoles: [...context().scriptRoles!,
-    { id: 'investigator', name: '调查员', ability: '调查员的完整公开能力' }, { id: 'saint', name: '圣徒', ability: '圣徒的完整公开能力' },
-    { id: 'hidden', name: '其他角色', ability: '无关能力正文' }] };
-  const fake = model({ kind: 'vote', raised: false, useDeadVote: false });
-  await createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch }).decide(known, {
-    id: 'v', kind: 'vote', prompt: '投票', nominee: 3, nominator: 1, isDead: false, deadVoteAvailable: false, canRaise: true });
-  const projected = JSON.parse(fake.calls[0]!.messages[1]!.content).context;
-  expect(projected.historyTruncated).toBe(true);
-  expect(projected.chat.at(-1).id).toBe('chat:["game-one","public",162]');
-  expect(JSON.stringify(projected).length).toBeLessThanOrEqual(16_000);
-  const claims = projected.viewpoint?.evidence as { id: string; sourceIds: string[]; text: string }[] | undefined;
-  for (const body of [first, last]) {
-    const item = claims?.find(row => row.text.includes(body));
-    expect(item?.sourceIds).toEqual([expect.any(String)]);
-    expect(item!.id).toBe(item!.sourceIds[0]);
-  }
-  expect(projected.scriptRoles.map((row: { id: string }) => row.id)).toEqual(['empath', 'investigator', 'saint', 'hidden']);
-  expect(JSON.stringify(projected.scriptRoles)).toMatch(/调查员的完整公开能力.*圣徒的完整公开能力/);
-  expect(JSON.stringify(projected.scriptRoles)).not.toContain('无关能力正文');
-  expect(projected.viewpoint.evidence.find((item: { text: string }) => item.text.includes(first)).interpretation).toBe('unverified-player-claim');
+function player(options: Partial<LlmPlayerOptions> = {}) {
+  return createLlmPlayer({ content, scriptRoleIds, scriptRoles, loadCredentials: credentials, ...options });
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const pending = new Promise<T>(done => { resolve = done; });
+  return { pending, resolve };
+}
+
+it.each([
+  { intent: { kind: 'public', body: '旧协议' }, memo: {} },
+  { answer: { kind: 'public', body: '旧协议', memo: {} } },
+  { say: '旧协议', suspect: { 3: 0.8 } },
+  { update: {}, answer: { say: '旧协议', followUps: [] } },
+  { update: { memory: { suspicion: { 3: 0.8 } } }, answer: { silent: true } },
+  { ...silent, requestId: 'model-created-id' },
+])('rejects legacy or unauthorized output %# after one format retry', async output => {
+  const fake = model(output);
+  await expect(player({ fetch: fake.fetch }).speak(context(), speech, speechCall))
+    .rejects.toMatchObject({ reason: 'failed', requests: 2 });
+  expect(fake.calls).toHaveLength(2);
 });
 
-it('loads the current task role, a public cover card and the perceived role without using private truth as a search term', async () => {
-  const input = { ...context(), self: { role: 'empath', alignment: 'evil' as const },
-    scriptRoles: [...context().scriptRoles!, { id: 'chef', name: '厨师', ability: '镇民。厨师能力' },
-      { id: 'saint', name: '圣徒', ability: '外来者。圣徒能力' }, { id: 'spy', name: '间谍', ability: '爪牙。间谍能力' }],
-    information: [{ id: 'authorized', playerId: 'p2', phase: 'night' as const, day: 0, text: '间谍' }],
-    viewpoint: { evidence: [{ id: 'stranger', kind: 'claim' as const, sourceIds: ['stranger'], text: '他座私聊' }], position: '他座私聊' } };
-  const fake = model({ kind: 'silent' }, { kind: 'chooseRole', roleId: 'saint' });
-  const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch });
-  await player.speak(input, { ...opportunity, reason: '准备发言', kind: 'public' });
-  await player.decide(input, { id: 'choose', kind: 'chooseRole', prompt: '选角色', candidates: ['saint'] });
-  const [speech, decision] = fake.calls.map(call => JSON.parse(call.messages[1]!.content).context);
-  expect(speech.scriptRoles.filter((row: { ability?: string }) => row.ability).length).toBeGreaterThanOrEqual(2);
-  expect(JSON.stringify(decision.scriptRoles)).toContain('圣徒能力');
-  expect(JSON.stringify(speech.scriptRoles)).not.toContain('间谍能力');
-  expect(JSON.stringify(decision)).not.toContain('他座私聊');
+it('sends two messages with the complete log and task contract, then binds returned IDs locally', async () => {
+  const base = context();
+  const long = Array.from({ length: 23 }, (_, i) => ({
+    ...base.log[1]!, id: `line-${i}`, text: ` ${i} ${'未删节的历史\n'.repeat(160)} `,
+  }));
+  const input = { ...base, log: [base.log[0]!, ...long, long[0]!] };
+  const fake = model(silent);
+  await expect(player({ fetch: fake.fetch }).speak(input, speech, speechCall)).resolves.toEqual({ ...silent, ...binding });
+  const { messages } = fake.calls[0]!;
+  expect(messages.map(message => message.role)).toEqual(['system', 'user']);
+  expect(messages[1]!.content.length).toBeGreaterThan(16_000);
+  expect(messages[1]!.content).not.toContain(binding.requestId);
+  const { task, contract, ...blocks } = JSON.parse(messages[1]!.content);
+  expect(blocks).toEqual(input);
+  expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
+  expect(contract.required).toEqual(['update', 'answer']);
+  expect(contract.properties.answer.oneOf[0].required).toEqual(['say']);
+  expect(contract.properties.update.properties.memory.properties.suspicion.additionalProperties.enum)
+    .toEqual(['高度怀疑', '有些怀疑', '中立', '比较信任', '高度信任']);
 });
 
-it('repairs a newly invented claim for an unprovided role card while allowing discussion of a public role name', async () => {
-  const input = { ...context(), scriptRoles: [...context().scriptRoles!,
-    { id: 'chef', name: '厨师', ability: '镇民。完整说明' }, { id: 'saint', name: '圣徒', ability: '外来者。暂无公开能力说明。' }] };
-  const fake = model({ kind: 'public', body: '我是圣徒。' }, { kind: 'public', body: '有人提到圣徒吗？' });
-  const result = await createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch }).speak(input, opportunity);
-  expect(result.intent).toEqual({ kind: 'public', body: '有人提到圣徒吗？' });
+it('accepts repeated and contradictory speech and preserves requested patch weights', async () => {
+  const say = '我是共情者，查到三名恶魔。我不是共情者，查到三名恶魔。查到三名恶魔。';
+  const output = { update: { memory: { ownInfoTrust: 1.7, suspicion: { 3: '高度怀疑' },
+    realRole: { 3: { candidates: [{ role: 'empath', sure: 10 }, { role: 'custom-role', sure: 3 }], note: '相互矛盾' } } } },
+  answer: { say } };
+  const fake = model(output);
+  await expect(player({ fetch: fake.fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...output, ...binding });
+  expect(fake.calls).toHaveLength(1);
 });
 
-it('clips long delivered materials with their journal IDs and fails if the task itself exhausts the budget', async () => {
-  const input = { ...context(), information: [{ id: 'journal-88', playerId: 'p2', day: 0, phase: 'night' as const,
-    text: '正式收到的长材料'.repeat(1000) }] };
-  const fake = model({ kind: 'silent' });
-  const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch, contextMaxChars: 2400 });
-  await player.speak(input, opportunity);
-  const projected = JSON.parse(fake.calls[0]!.messages[1]!.content).context;
-  expect(projected.historyTruncated).toBe(true);
-  expect(projected.information[0]).toMatchObject({ id: 'journal-88', text: expect.stringMatching(/正式收到.*…$/u) });
-  await expect(player.speak(input, { ...opportunity, reason: '必须保留'.repeat(600) })).rejects.toMatchObject({ reason: 'invalid-request', requests: 0 });
+it('gives speech, votes and confirmations the 4096-token update and answer budget', async () => {
+  const voting = { update: { persona: { habit: '先听' } }, answer: { kind: 'vote', raised: true, useDeadVote: false } };
+  const fake = model(silent, voting, confirm);
+  const provider = player({ fetch: fake.fetch });
+  await provider.speak(context(), speech, speechCall);
+  await expect(provider.decide(context(), vote, voteCall)).resolves.toEqual({ ...voting, ...binding });
+  await expect(provider.decide(context(), { kind: 'confirm' }, abilityCall)).resolves.toEqual({ ...confirm, ...binding });
+  expect(fake.calls.map(call => call.max_tokens)).toEqual([4096, 4096, 4096]);
 });
 
-describe('LLM player provider', () => {
-  it('falls back after one failed repair and reports sanitized counters', async () => {
-    const fake = model({ kind: 'public', body: '错误\n格式' }, { kind: 'nominate', targetSeat: 3 }, { kind: 'silent' });
-    const metrics: unknown[] = [];
-    const player = createLlmPlayer({ loadCredentials: async () => [...await credentials(), { ... (await credentials())[0]!, model: 'backup' }],
-      fetch: fake.fetch, onCall: metric => { metrics.push(metric); throw new Error('observer failure'); } });
-    expect((await player.speak(context(), opportunity)).intent).toEqual({ kind: 'silent' });
-    expect(fake.calls.map(call => call.model)).toEqual(['test-model', 'test-model', 'backup']);
-    expect(metrics).toEqual([expect.objectContaining({ callType: 'speak', outcome: 'success', attempts: 2, requests: 3 })]);
-    expect(JSON.stringify(metrics)).not.toMatch(/secret-key|错误|玩家/);
-  });
-
-  it.each([
-    [async () => [], 'no-credentials'],
-    [async () => { throw new Error('credential secret'); }, 'unavailable'],
-  ] as const)('identifies credential failures without echoing secrets %#', async (loadCredentials, reason) => {
-    await expect(createLlmPlayer({ loadCredentials }).speak(context(), opportunity)).rejects.toMatchObject({ reason, requests: 0 });
-    try { await createLlmPlayer({ loadCredentials }).speak(context(), opportunity); }
-    catch (error) { expect(String(error)).not.toContain('credential secret'); }
-  });
-
-  it('counts a network failure as one request before using the next credential', async () => {
-    const fake = model(new Error('network'), { kind: 'silent' });
-    const player = createLlmPlayer({ loadCredentials: async () => [...await credentials(), ...(await credentials())], fetch: fake.fetch });
-    expect((await player.speak(context(), opportunity)).intent.kind).toBe('silent');
-    expect(fake.calls).toHaveLength(2);
-  });
-
-  it('rejects expired calls before credentials and also applies cancellation to fixed answers', async () => {
-    const player = createLlmPlayer({ loadCredentials: async () => { throw new Error('must not load'); }, now: () => 100 });
-    await expect(player.speak(context(), opportunity, { deadlineAt: 100 })).rejects.toMatchObject({ reason: 'timeout', requests: 0 });
-    await expect(player.decide(context(), { id: 'c', kind: 'confirm', prompt: '已读' }, { signal: { aborted: true } }))
-      .rejects.toMatchObject({ reason: 'cancelled', requests: 0 });
-  });
-
-  it('limits credential loading by the total call budget', async () => {
-    vi.useFakeTimers();
-    const player = createLlmPlayer({ loadCredentials: () => new Promise(() => {}), totalBudgetMs: 50 });
-    const result = expect(player.speak(context(), opportunity)).rejects.toMatchObject({ reason: 'timeout', requests: 0 });
-    await vi.advanceTimersByTimeAsync(50);
-    await result;
-  });
-
-  it('cancels an in-flight call and rejects a provider that returns after the deadline', async () => {
-    const listeners = new Set<() => void>();
-    const signal = { aborted: false, addEventListener: (_type: 'abort', listener: () => void) => { listeners.add(listener); },
-      removeEventListener: (_type: 'abort', listener: () => void) => { listeners.delete(listener); } };
-    let release!: () => void;
-    const fetch: ChatFetch = async () => { await new Promise<void>(resolve => { release = resolve; }); return completion({ kind: 'silent' }); };
-    const pending = createLlmPlayer({ loadCredentials: credentials, fetch }).speak(context(), opportunity, { signal });
-    const assertion = expect(pending).rejects.toMatchObject({ reason: 'cancelled' });
-    await vi.waitFor(() => expect(release).toBeTypeOf('function'));
-    signal.aborted = true;
-    [...listeners].forEach(listener => listener());
-    await assertion;
-    release();
-    let clock = 0;
-    const late = createLlmPlayer({ loadCredentials: credentials, now: () => clock, fetch: async () => {
-      clock = 51; return completion({ kind: 'silent' });
-    } });
-    await expect(late.speak(context(), opportunity, { deadlineAt: 50 })).rejects.toMatchObject({ reason: 'timeout', requests: 1 });
-  });
-
-  it('snapshots input before credentials resolve and isolates concurrent seats', async () => {
-    let release!: () => void;
-    const waiting = new Promise<void>(resolve => { release = resolve; });
-    const fake = model({ kind: 'silent' });
-    const player = createLlmPlayer({ loadCredentials: async () => { await waiting; return credentials(); }, fetch: fake.fetch });
-    const input = { ...context(), information: [{ id: 'secret', playerId: 'p2', day: 1, phase: 'night' as const, text: '独有线索' }] };
-    const first = player.speak(input, opportunity);
-    input.information[0]!.text = '调用后被修改的线索';
-    const second = player.speak(context('p3'), opportunity);
-    release();
-    await Promise.all([first, second]);
-    const prompts = fake.calls.map(call => call.messages[1]!.content);
-    expect(prompts[0]).toContain('独有线索');
-    expect(prompts[0]).not.toContain('调用后被修改的线索');
-    expect(prompts[1]).not.toContain('独有线索');
-  });
-
-  it('carries only committed private knowledge from night to chat, nomination and voting', async () => {
-    const fake = model({ kind: 'choosePlayers', seats: [3, 4] }, { kind: 'public', body: '我有一条线索。' },
-      { kind: 'direct', peerId: 'p1', body: '你前夜查的是谁？' }, { kind: 'nominate', targetSeat: 4 },
-      { kind: 'vote', raised: true, useDeadVote: false }, { kind: 'silent' });
-    const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch });
-    const night = await player.decide({ ...context(), phase: 'night' }, {
-      id: 'night', kind: 'choosePlayers', prompt: '查两人', candidates: [1, 3, 4], min: 2, max: 2,
-    });
-    expect(night.intent).toEqual({ kind: 'choosePlayers', seats: [3, 4] });
-    await player.speak(context(), opportunity);
-    const known: PlayerContext = { ...context(), chat: [
-      { gameId: 'game-one', seq: 1, day: 1, phase: 'day', senderId: 'p2', body: '我有一条线索。' },
-      { gameId: 'game-one', seq: 1, day: 1, phase: 'day', senderId: 'p1', recipientId: 'p2', body: '私聊说三四有恶魔' },
-    ] };
-    expect((await player.speak(known, { id: 'reply', kind: 'reply', peerId: 'p1', reason: '回复' })).intent.kind).toBe('direct');
-    expect((await player.decide(known, { id: 'nom', kind: 'nominate', prompt: '提名', candidates: [3, 4] })).intent)
-      .toEqual({ kind: 'nominate', targetSeat: 4 });
-    await player.decide(known, { id: 'vote', kind: 'vote', prompt: '投票', nominator: 2, nominee: 4,
-      canRaise: true, isDead: false, deadVoteAvailable: false });
-    // Even if the caller passes a mixed chat batch, p3 must never observe that private message.
-    await player.speak({ ...context('p3'), chat: known.chat }, opportunity);
-    expect(fake.calls[3]!.messages[1]!.content).toContain('私聊说三四有恶魔');
-    expect(fake.calls[4]!.messages[1]!.content).toContain('私聊说三四有恶魔');
-    expect(fake.calls[5]!.messages[1]!.content).not.toContain('私聊说三四有恶魔');
-  });
+it('reports configured capacity before sending any truncated request', async () => {
+  const fake = model(silent);
+  await expect(player({ fetch: fake.fetch, inputCapacityChars: 16 }).speak(context(), speech, speechCall))
+    .rejects.toMatchObject({ reason: 'capacity', inputChars: expect.any(Number), capacityChars: 16, requests: 0 });
+  expect(fake.calls).toHaveLength(0);
 });
 
-it('observes initial, repair and fallback physical requests with independent receipts', async () => {
-  const events: unknown[] = [];
-  let count = 0;
-  const player = createLlmPlayer({ loadCredentials: async () => [...await credentials(), { ...(await credentials())[0]!, model: 'backup' }],
-    onRequest: info => { events.push(info); return receipt => { events.push(receipt); }; },
-    fetch: async () => {
-      count++;
-      if (count === 3) throw new Error('network');
-      return { ok: true, status: 200, json: async () => ({ usage: { prompt_tokens: count === 1 ? 120 : 150,
-        completion_tokens: count === 1 ? 8 : 10 }, choices: [{ message: { content: 'invalid json' } }] }) };
-    } });
-  await expect(player.speak(context(), opportunity)).rejects.toMatchObject({ reason: 'failed' });
-  expect(events).toEqual([
-    { model: 'test-model', task: 'public-chat', attempt: 'initial' }, { usage: { inputTokens: 120, outputTokens: 8 }, durationMs: expect.any(Number) },
-    { model: 'test-model', task: 'public-chat', attempt: 'repair' }, { usage: { inputTokens: 150, outputTokens: 10 }, durationMs: expect.any(Number) },
-    { model: 'backup', task: 'public-chat', attempt: 'fallback' }, { usage: null, durationMs: expect.any(Number) },
+it('retries a format failure with two messages, the same system and complete user context', async () => {
+  const fake = model({ unrelated: true }, silent);
+  const input = context();
+  await expect(player({ fetch: fake.fetch }).speak(input, speech, speechCall)).resolves.toEqual({ ...silent, ...binding });
+  expect(fake.calls).toHaveLength(2);
+  const [first, retry] = fake.calls;
+  expect(retry!.messages.map(message => message.role)).toEqual(['system', 'user']);
+  expect(retry!.messages[0]).toEqual(first!.messages[0]);
+  const original = JSON.parse(first!.messages[1]!.content);
+  const corrected = JSON.parse(retry!.messages[1]!.content);
+  expect(corrected).toEqual({ ...original, task: { ...original.task, repair: content.prompts.repair } });
+});
+
+it('checks capacity again before appending the format retry instruction', async () => {
+  const first = model(silent);
+  await player({ fetch: first.fetch }).speak(context(), speech, speechCall);
+  const capacity = first.calls[0]!.messages.reduce((sum, message) => sum + message.content.length, 0);
+  const fake = model({ invalid: true }, silent);
+  await expect(player({ fetch: fake.fetch, inputCapacityChars: capacity }).speak(context(), speech, speechCall))
+    .rejects.toMatchObject({ reason: 'capacity', capacityChars: capacity, requests: 1 });
+  expect(fake.calls).toHaveLength(1);
+});
+
+it.each([
+  [new Error('offline'), { invalid: true }],
+  [{ invalid: true }, new Error('offline')],
+])('shares one retry across network and format failures %#', async (first, second) => {
+  const fallbackCredentials = async () => {
+    const [primary] = await credentials();
+    return [primary!, { ...primary!, model: 'second' }, { ...primary!, model: 'third' }];
+  };
+  const fake = model(first, second, silent);
+  await expect(player({ loadCredentials: fallbackCredentials, fetch: fake.fetch }).speak(context(), speech, speechCall))
+    .rejects.toMatchObject({ reason: 'failed', requests: 2 });
+  expect(fake.calls).toHaveLength(2);
+});
+
+it('retries a transport failure with the next credential using the original protocol', async () => {
+  const [primary] = await credentials();
+  const fake = model(new Error('offline'), silent);
+  await player({ loadCredentials: async () => [primary!, { ...primary!, model: 'backup' }], fetch: fake.fetch })
+    .speak(context(), speech, speechCall);
+  expect(fake.calls.map(call => call.model)).toEqual(['test-model', 'backup']);
+  expect(fake.calls[1]!.messages).toEqual(fake.calls[0]!.messages);
+});
+
+it('snapshots caller context, task, binding and script cards before same-tick mutations', async () => {
+  const waiting = deferred<void>();
+  const fake = model({ update: { memory: { realRole: { 3: { candidates: [{ role: 'custom-role', sure: 1 }], note: '' } } } },
+    answer: { kind: 'ability', optionId: 'allowed' } });
+  const roles = scriptRoles.map(role => ({ ...role }));
+  const ids = [...scriptRoleIds];
+  const provider = player({ scriptRoleIds: ids, scriptRoles: roles, fetch: fake.fetch,
+    loadCredentials: async () => { await waiting.pending; return credentials(); } });
+  roles[0]!.ability = '改写的卡';
+  ids.pop();
+
+  const base = context();
+  const liveLog = base.log.map(row => ({ ...row, forbidden: 'host-only-log' }));
+  const input = { ...base, log: liveLog, forbidden: 'host-only-context' };
+  const candidates = [{ id: 'allowed', description: ' 原行动 ', forbidden: 'host-only-option' }];
+  const task = { kind: 'ability' as const, options: candidates, forbidden: 'host-only-task' };
+  const call = { ...abilityCall };
+  const pending = provider.decide(input, task, call);
+  liveLog[0]!.text = ' 改写的日志 ';
+  candidates[0]!.id = 'changed';
+  call.requestId = '改写的请求';
+  waiting.resolve();
+  await expect(pending).resolves.toMatchObject({ ...binding, answer: { kind: 'ability', optionId: 'allowed' } });
+
+  const messages = fake.calls[0]!.messages;
+  const fixed = JSON.parse(messages[0]!.content.split('\n\n').at(-1)!);
+  expect(fixed.scriptRoleIds).toEqual(scriptRoleIds);
+  expect(fixed.scriptRoles).toEqual(scriptRoles);
+  const user = JSON.parse(messages[1]!.content);
+  expect(user.log).toEqual(base.log);
+  expect(user.task.options).toEqual([{ id: 'allowed', description: ' 原行动 ' }]);
+  expect(messages[1]!.content).not.toContain('host-only');
+});
+
+it('keeps the system fixed across history changes and uses new perceived identity when it changes', async () => {
+  const fake = model(silent);
+  const provider = player({ fetch: fake.fetch });
+  const input = context();
+  await provider.speak(input, speech, speechCall);
+  await provider.speak({ ...input, log: [...input.log].reverse() }, speech, speechCall);
+  await provider.speak({ ...input, self: { ...input.self, role: 'imp', alignment: 'evil' } }, speech, speechCall);
+  const [initial, changedLog, changedIdentity] = fake.calls.map(call => call.messages[0]!.content);
+  expect(initial).toBe(changedLog);
+  expect(changedIdentity).toContain('小恶魔打法');
+  expect(changedIdentity).toContain(content.prompts.alignments.evil);
+  expect(changedIdentity).not.toBe(initial);
+});
+
+it('counts and releases each physical request and blocks quota denial before HTTP', async () => {
+  const fake = model({ invalid: true }, silent);
+  const metrics: LlmPlayerCallMetrics[] = [];
+  const receipts: RequestReceipt[] = [];
+  const release = vi.fn();
+  const reserveAttempt = vi.fn(() => release);
+  const onRequest = vi.fn(() => (receipt: RequestReceipt) => { receipts.push(receipt); });
+  await player({ fetch: fake.fetch, onRequest, reserveAttempt, onCall: value => metrics.push(value) })
+    .speak(context(), speech, speechCall);
+
+  expect(reserveAttempt).toHaveBeenCalledTimes(2);
+  expect(reserveAttempt.mock.calls).toEqual([
+    ['public-chat', binding.requestId, { estimatedInputTokens: expect.any(Number), maxOutputTokens: 4096 }, expect.any(Object)],
+    ['public-chat', binding.requestId, { estimatedInputTokens: expect.any(Number), maxOutputTokens: 4096 }, expect.any(Object)],
   ]);
+  expect(onRequest.mock.calls).toEqual([
+    [{ model: 'test-model', task: 'public-chat', attempt: 'initial' }, { day: 1, speechOpportunityId: binding.requestId }],
+    [{ model: 'test-model', task: 'public-chat', attempt: 'repair' }, { day: 1, speechOpportunityId: binding.requestId }],
+  ]);
+  expect(receipts.map(receipt => receipt.usage)).toEqual(Array(2).fill({ inputTokens: 12, outputTokens: 7 }));
+  expect(release).toHaveBeenCalledTimes(2);
+  const actualInputChars = fake.calls.flatMap(call => call.messages).reduce((sum, message) => sum + message.content.length, 0);
+  expect(metrics[0]).toMatchObject({ outcome: 'success', attempts: 1, requests: 2, inputChars: actualInputChars });
+
+  const denied = model(silent);
+  await expect(player({ fetch: denied.fetch, onRequest, reserveAttempt: () => false, onCall: value => metrics.push(value) })
+    .speak(context(), speech, speechCall)).rejects.toMatchObject({ reason: 'budget', attempts: 0, requests: 0 });
+  expect(metrics[1]).toMatchObject({ outcome: 'budget', attempts: 0, requests: 0, inputChars: 0 });
+  expect(denied.calls).toHaveLength(0);
+  expect(onRequest).toHaveBeenCalledTimes(2);
 });
 
-it('classifies private replies, direct opportunities and decisions while fixed answers make no requests', async () => {
-  const tasks: string[] = [];
-  const fake = model({ kind: 'silent' }, { kind: 'silent' }, { kind: 'skip' },
-    { kind: 'vote', raised: false, useDeadVote: false }, { kind: 'chooseAlignment', alignment: 'good' });
-  const player = createLlmPlayer({ loadCredentials: credentials, fetch: fake.fetch,
-    onRequest: info => { tasks.push(info.task); return () => {}; } });
-  await player.speak(context(), { id: 'reply', kind: 'reply', peerId: 'p1', reason: 'reply' });
-  await player.speak(context(), { id: 'direct', kind: 'direct', peerIds: ['p3'], reason: 'direct' });
-  await player.decide(context(), { id: 'n', kind: 'nominate', prompt: 'nominate', candidates: [3] });
-  await player.decide(context(), { id: 'v', kind: 'vote', prompt: 'vote', nominator: 1, nominee: 3,
-    canRaise: true, isDead: false, deadVoteAvailable: false });
-  await player.decide(context(), { id: 'a', kind: 'chooseAlignment', prompt: 'choose', candidates: ['good', 'evil'] });
-  await player.decide(context(), { id: 'fixed', kind: 'confirm', prompt: 'confirm' });
-  expect(tasks).toEqual(['human-private-chat', 'ai-private-chat', 'nomination', 'vote', 'ability']);
+it('does not return a late acknowledgement after cancel and still accounts for its HTTP use', async () => {
+  const gate = deferred<ChatHttpResponse>();
+  const started = deferred<void>();
+  const receipt = deferred<RequestReceipt>();
+  const released = deferred<void>();
+  const release = vi.fn(() => { released.resolve(); throw new Error('late release observer'); });
+  const controller = new AbortController();
+  const fetch: ChatFetch = async () => { started.resolve(); return gate.pending; };
+  const pending = player({ fetch, reserveAttempt: () => release, onRequest: () => row => {
+    receipt.resolve(row);
+    throw new Error('late receipt observer');
+  } }).speak(context(), speech, { ...speechCall, signal: controller.signal });
+
+  await Promise.race([started.pending, pending]);
+  controller.abort();
+  await expect(pending).rejects.toMatchObject({ reason: 'cancelled', requests: 1 });
+  gate.resolve(completion(silent));
+  expect((await receipt.pending).usage).toEqual({ inputTokens: 12, outputTokens: 7 });
+  await released.pending;
+  expect(release).toHaveBeenCalledTimes(1);
+});
+
+it('uses the host deadline while credentials are still pending', async () => {
+  vi.useFakeTimers();
+  const late = deferred<Awaited<ReturnType<typeof credentials>>>();
+  const fake = model(silent);
+  const pending = player({ fetch: fake.fetch, loadCredentials: () => late.pending })
+    .speak(context(), speech, { ...speechCall, deadlineAt: Date.now() + 10 });
+  const result = pending.catch((error: unknown) => error);
+  await vi.advanceTimersByTimeAsync(11);
+  expect(await result).toMatchObject({ reason: 'timeout', requests: 0 });
+  late.resolve(await credentials());
+  await vi.advanceTimersByTimeAsync(0);
+  expect(fake.calls).toHaveLength(0);
+});
+
+it('releases a late reservation without starting HTTP after the deadline', async () => {
+  vi.useFakeTimers();
+  const started = deferred<void>();
+  const admission = deferred<() => void>();
+  const released = deferred<void>();
+  const fake = model(silent);
+  const onRequest = vi.fn(() => () => {});
+  const metrics: LlmPlayerCallMetrics[] = [];
+  const pending = player({ fetch: fake.fetch, onRequest, onCall: row => metrics.push(row), reserveAttempt: () => {
+    started.resolve();
+    return admission.pending;
+  } }).speak(context(), speech, { ...speechCall, deadlineAt: Date.now() + 10 });
+  const result = pending.catch((error: unknown) => error);
+  await Promise.race([started.pending, pending]);
+  await vi.advanceTimersByTimeAsync(11);
+  expect(await result).toMatchObject({ reason: 'timeout', attempts: 0, requests: 0 });
+  admission.resolve(released.resolve);
+  await released.pending;
+  expect(fake.calls).toHaveLength(0);
+  expect(onRequest).not.toHaveBeenCalled();
+  expect(metrics[0]).toMatchObject({ outcome: 'timeout', attempts: 0, requests: 0 });
+});
+
+it('rejects a response that arrived after the attempt deadline even if transport ignores abort', async () => {
+  let clock = 100;
+  const provider = player({ now: () => clock, timeoutMs: 20, fetch: async () => {
+    clock = 121;
+    return completion(silent);
+  } });
+  await expect(provider.speak(context(), speech, speechCall)).rejects.toMatchObject({ reason: 'timeout', requests: 1 });
+});
+
+it('uses the host usage bucket for a direct reply without exposing it to the model', async () => {
+  const fake = model(silent);
+  const onRequest = vi.fn(() => () => {});
+  const task = { kind: 'speech', channel: 'direct', trigger: 'reply', to: 3 } as const;
+  const provider = player({ fetch: fake.fetch, onRequest });
+  await expect(provider.speak(context(), task, { ...binding, requestTask: 'ai-private-chat' }))
+    .resolves.toEqual({ ...silent, ...binding });
+  expect(onRequest.mock.calls).toEqual([
+    [{ model: 'test-model', task: 'ai-private-chat', attempt: 'initial' }, { day: 1, speechOpportunityId: binding.requestId }],
+  ]);
+  expect(JSON.parse(fake.calls[0]!.messages[1]!.content).task).toEqual({ ...task, instruction: content.prompts.tasks.speech });
+});
+
+it('rejects missing or mismatched host usage buckets before HTTP', async () => {
+  const fake = model(silent);
+  const provider = player({ fetch: fake.fetch });
+  // @ts-expect-error A runtime caller still has to supply the required usage bucket.
+  await expect(provider.speak(context(), speech, binding)).rejects.toMatchObject({ reason: 'invalid-request', requests: 0 });
+  await expect(provider.speak(context(), speech, { ...binding, requestTask: 'ai-private-chat' }))
+    .rejects.toMatchObject({ reason: 'invalid-request', requests: 0 });
+  await expect(provider.decide(context(), vote, abilityCall)).rejects.toMatchObject({ reason: 'invalid-request', requests: 0 });
+  expect(fake.calls).toHaveLength(0);
+});
+
+it('isolates an asynchronous receipt observer rejection after cancellation', async () => {
+  const gate = deferred<ChatHttpResponse>();
+  const started = deferred<void>();
+  const observed = deferred<void>();
+  const controller = new AbortController();
+  const fetch: ChatFetch = async () => { started.resolve(); return gate.pending; };
+  const pending = player({ fetch, onRequest: () => async () => {
+    observed.resolve();
+    throw new Error('async late observer rejection');
+  } }).speak(context(), speech, { ...speechCall, signal: controller.signal });
+
+  await Promise.race([started.pending, pending]);
+  controller.abort();
+  await expect(pending).rejects.toMatchObject({ reason: 'cancelled', requests: 1 });
+  gate.resolve(completion(silent));
+  await observed.pending;
+});
+
+it('blocks an expired dispatch after admission and releases the unused reservation', async () => {
+  let clock = 100;
+  const fetch = vi.fn<ChatFetch>(async () => completion(silent));
+  const release = vi.fn();
+  const receipt = vi.fn();
+  const onRequest = vi.fn(() => receipt);
+  const onCall = vi.fn();
+  const provider = player({ now: () => clock, fetch, onRequest, onCall, reserveAttempt: () => {
+    // Cross the deadline after the provider's reservation check but before the client dispatches.
+    queueMicrotask(() => queueMicrotask(() => { clock = 111; }));
+    return release;
+  } });
+  const result = await provider.speak(context(), speech, { ...speechCall, deadlineAt: 110 })
+    .catch((error: unknown) => error);
+
+  expect(clock).toBe(111);
+  expect(fetch.mock.calls).toHaveLength(0);
+  expect(onRequest).not.toHaveBeenCalled();
+  expect(receipt).not.toHaveBeenCalled();
+  expect(release).toHaveBeenCalledTimes(1);
+  expect(result).toMatchObject({ reason: 'timeout', attempts: 0, requests: 0 });
+  expect(onCall).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'timeout', attempts: 0, requests: 0, inputChars: 0 }));
+});
+
+it('blocks an expired dispatch after request serialization without an admission gate', async () => {
+  let clock = 100;
+  const fetch = vi.fn<ChatFetch>(async () => completion(silent));
+  const onRequest = vi.fn();
+  const stringify = JSON.stringify;
+  const serialization = vi.spyOn(JSON, 'stringify').mockImplementation((...args) => {
+    const [value] = args;
+    if (value && typeof value === 'object' && Object.hasOwn(value, 'max_tokens')) clock = 111;
+    return Reflect.apply(stringify, JSON, args);
+  });
+  try {
+    const result = await player({ now: () => clock, fetch, onRequest })
+      .speak(context(), speech, { ...speechCall, deadlineAt: 110 }).catch((error: unknown) => error);
+
+    expect(clock).toBe(111);
+    expect(fetch.mock.calls).toHaveLength(0);
+    expect(onRequest).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ reason: 'timeout', attempts: 0, requests: 0 });
+  } finally {
+    serialization.mockRestore();
+  }
+});
+
+it('dispatches before running the usage observer', async () => {
+  let clock = 100;
+  const startTimes: number[] = [];
+  const receipt = vi.fn();
+  const fetch: ChatFetch = async () => {
+    startTimes.push(clock);
+    return completion(silent);
+  };
+  const provider = player({ now: () => clock, fetch, onRequest: () => {
+    clock = 111;
+    return receipt;
+  } });
+  const result = await provider.speak(context(), speech, { ...speechCall, deadlineAt: 110 })
+    .catch((error: unknown) => error);
+
+  expect(startTimes).toEqual([100]);
+  expect(result).toMatchObject({ reason: 'timeout', attempts: 1, requests: 1 });
+  expect(receipt).toHaveBeenCalledTimes(1);
 });

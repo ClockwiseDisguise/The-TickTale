@@ -51,7 +51,8 @@ export const decisionSchema = z.strictObject({
   allowNone: z.boolean(), noneType: z.string().max(40).optional(), reference: z.json().optional(),
 }).refine(decision => decision.min <= decision.max
   && (decision.kind === 'storyteller' ? decision.ownerSeat === undefined : decision.ownerSeat !== undefined), 'inconsistent decision owner or bounds').superRefine((decision, ctx) => {
-  if ((decision.type === 'information') !== !!decision.information || (decision.type === 'registerPlayer') !== !!decision.registration || (decision.type === 'grimoire') !== !!decision.grimoire
+  if ((decision.kind === 'choose' && decision.allowNone && decision.type !== 'chooseRole')
+    || (decision.type === 'information') !== !!decision.information || (decision.type === 'registerPlayer') !== !!decision.registration || (decision.type === 'grimoire') !== !!decision.grimoire
     || (decision.kind !== 'storyteller' && (decision.reference !== undefined || decision.information || decision.grimoire || decision.registration || decision.type === 'confirmation'))
     || (decision.information?.shape === 'number' && decision.information.min > decision.information.max)) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent typed storyteller form' });

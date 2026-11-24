@@ -1,162 +1,213 @@
-import type { AbortSignalLike } from '../client/chat-completion.js';
-
-export const playerRoleMechanics = ['first-night-pair-townsfolk', 'first-night-pair-outsider', 'first-night-pair-minion',
-  'first-night-count', 'first-night-single-role', 'living-neighbor-count', 'two-player-demon', 'executed-role',
-  'night-death-role', 'execution-loss'] as const;
-export type PlayerRoleMechanic = typeof playerRoleMechanics[number];
-
-export interface PlayerRoleAdviceQuery { readonly roleId: string; readonly kind: 'play' | 'bluff' }
-export interface PlayerRulePacket {
-  readonly id: string;
-  readonly version: string;
-  readonly sourceRevision: number;
-  readonly text: string;
-}
-export interface PlayerRoleAdvice extends PlayerRoleAdviceQuery {
-  readonly paragraphs: readonly string[];
-  /** Each reviewed paragraph carries its own conditions and must fit intact. */
-  readonly format?: 'assertion-packages';
-  readonly source?: { readonly url: string; readonly revisionId: number };
-}
-export type PlayerRoleAdviceLoader = (queries: readonly PlayerRoleAdviceQuery[], call: { signal: AbortSignalLike; deadlineAt: number }) =>
-  Promise<readonly PlayerRoleAdvice[]>;
+import type { AbortSignalLike, RequestTask } from '../client/chat-completion.js';
 
 export type PlayerPhase = 'setup' | 'night' | 'day';
-export interface PlayerFact {
+export type PlayerDayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
+export type PlayerAlignment = 'good' | 'evil';
+export const PLAYER_TURN_PROTOCOL_VERSION = 'player-turn-v1';
+
+export interface PublicRoleCard {
   readonly id: string;
-  readonly day: number;
-  readonly phase: PlayerPhase;
-  readonly text: string;
-  /** Only for a delivered formal player declaration. */
-  readonly claimantSeat?: number;
-  /** Delivered body, before journal rendering. Used to attribute a statement, omitted from the prompt. */
-  readonly statementBody?: string;
-  /** Number of distinct seat-visible chat rows already delivered at receipt of this journal statement. */
-  readonly observedChatCount?: number;
-  readonly speakerId?: string;
-  readonly interpretation?: 'unverified-player-claim';
-}
-export interface PlayerObservation extends PlayerFact {
-  readonly playerId: string;
-  /** Only the seated recipient's structured demonBluffs reading. */
-  readonly bluffRoleIds?: readonly string[];
-}
-export interface PlayerChatMessage {
-  readonly gameId: string;
-  readonly seq: number;
-  readonly day: number;
-  readonly phase: PlayerPhase;
-  readonly senderId: string;
-  /** Omit for public chat. Private chat must include the current player. */
-  readonly recipientId?: string;
-  readonly body: string;
+  readonly name: string;
+  readonly ability: string;
 }
 
-export interface EvidenceItem {
-  readonly id: string;
-  readonly kind: 'reading' | 'public-event' | 'claim' | 'action';
-  /** Original source IDs. An unresolved attributed quotation has no verified original. */
-  readonly sourceIds: readonly string[];
-  readonly text: string;
-  readonly speakerId?: string;
-  readonly interpretation?: 'unverified-player-claim';
-}
-export interface SeatViewpoint {
-  readonly evidence: readonly EvidenceItem[];
-  readonly position?: string;
-  readonly claimedRoleId?: string;
-}
-
-export const disclosureKinds = ['roleClaim', 'readingClaim', 'retraction', 'inference', 'commitment'] as const;
-export type PlayerDisclosureKind = typeof disclosureKinds[number];
-export type PlayerReconsiderOn = 'nominated' | 'newEvidence';
-export interface PlayerStrategy {
-  readonly considerRoleId?: string | null;
-  readonly reconsiderOn?: PlayerReconsiderOn;
-  readonly preferences?: { readonly shareEarly?: number; readonly verifyFirst?: number };
-}
-export interface PlayerSpeechMemo {
-  readonly considerRoleId?: string | null;
-  readonly reconsiderOn?: PlayerReconsiderOn;
-  readonly marks?: readonly { readonly bubble: number; readonly kind: PlayerDisclosureKind }[];
-}
-export interface PlayerDisclosure {
-  readonly sourceId: string;
-  readonly kind: PlayerDisclosureKind;
-}
-
-/** The host supplies already-authorized observations, including perceived identity. */
-export interface PlayerContext {
-  readonly gameId: string;
-  readonly playerId: string;
+export interface PlayerSelf {
   readonly seat: number;
+  readonly name: string;
+  readonly role: string | null;
+  readonly alignment: PlayerAlignment | null;
+  readonly alive: boolean;
   readonly day: number;
   readonly phase: PlayerPhase;
-  readonly stage?: string;
-  readonly self: { readonly role: string | null; readonly alignment: 'good' | 'evil' | null };
-  readonly players: readonly { readonly id: string; readonly seat: number; readonly name: string; readonly alive: boolean }[];
-  readonly scriptRoles?: readonly { readonly id: string; readonly name: string; readonly ability: string; readonly mechanics?: PlayerRoleMechanic; readonly missingPublicAbility?: boolean }[];
-  readonly publicFacts?: readonly PlayerFact[];
-  readonly information?: readonly PlayerObservation[];
-  /** Only committed actions, never unsent drafts. */
-  readonly actions?: readonly PlayerObservation[];
-  readonly chat?: readonly PlayerChatMessage[];
-  /** Derived from delivered history. The provider independently reconstructs it from authorized rows. */
-  readonly viewpoint?: SeatViewpoint;
-  readonly speechStyle?: string;
-  readonly strategy?: PlayerStrategy;
-  /** Hints tied to delivered own speech. Text and audience are reconstructed from the source. */
-  readonly disclosedToAudience?: readonly PlayerDisclosure[];
+  readonly dayStage?: PlayerDayStage;
+  readonly table: readonly { readonly seat: number; readonly name: string; readonly alive: boolean }[];
+  readonly pendingNomination?: { readonly nominator: number; readonly nominee: number };
+  readonly voting?: { readonly nominator: number; readonly nominee: number; readonly threshold?: number;
+    readonly ballots?: readonly { readonly seat: number; readonly raised: boolean; readonly counted?: boolean }[] };
+  readonly butlerVote?: { readonly master: number | null; readonly unlocked: boolean };
+  readonly deadVoteAvailable?: boolean;
+  readonly remaining?: 0 | 1;
 }
 
-interface OpportunityBase { readonly id: string; readonly reason: string }
-export type PlayerSpeechOpportunity = OpportunityBase & (
-  | { readonly kind: 'public'; readonly sourceSeq?: number }
-  | { readonly kind: 'reply'; readonly peerId: string }
-  | { readonly kind: 'direct'; readonly peerIds: readonly string[] }
-);
-export type PlayerSpeechIntent =
-  | { readonly kind: 'silent' }
-  | { readonly kind: 'public'; readonly body: string; readonly followUps?: readonly string[] }
-  | { readonly kind: 'direct'; readonly peerId: string; readonly body: string; readonly followUps?: readonly string[] };
+interface PlayerDeliveredText {
+  readonly id: string;
+  readonly day: number;
+  readonly phase: PlayerPhase;
+  readonly text: string;
+}
 
-interface QuestionBase { readonly id: string; readonly prompt: string }
-interface OptionalChoice { readonly allowSkip?: boolean }
-export type PlayerQuestion = QuestionBase & (
-  | (OptionalChoice & { readonly kind: 'choosePlayers'; readonly candidates: readonly number[]; readonly min: number; readonly max: number })
-  | (OptionalChoice & { readonly kind: 'chooseRole'; readonly candidates: readonly string[] })
-  | (OptionalChoice & { readonly kind: 'chooseAlignment'; readonly candidates: readonly ('good' | 'evil')[] })
+export type PlayerInformation = PlayerDeliveredText;
+export type PlayerActionRecord = PlayerDeliveredText;
+export type PlayerChatSpeaker = number | {
+  readonly kind: 'storyteller' | 'spectator';
+  readonly id: string;
+  readonly name: string;
+};
+export type PlayerLogEntry = PlayerDeliveredText & (
+  | { readonly kind: 'chat'; readonly from: PlayerChatSpeaker; readonly to?: PlayerChatSpeaker }
+  | { readonly kind: 'public' | 'death' }
+);
+
+export const suspicionLabels = ['高度怀疑', '有些怀疑', '中立', '比较信任', '高度信任'] as const;
+export const linkKinds = ['ally', 'opposed'] as const;
+export const bluffReasons = ['magnet', 'bait', 'cover', 'stall', 'blend', 'pollute', 'frame'] as const;
+export const bluffStages = ['planned', 'claimed', 'covering', 'dropped'] as const;
+export const bluffExitMethods = ['jam', 'counter', 'pass'] as const;
+export const strategyStances = ['push', 'watch', 'defend'] as const;
+export const disclosureModes = ['full', 'half', 'fake', 'others-only'] as const;
+export const moodKinds = ['calm', 'pressed', 'angry', 'eager', 'uneasy'] as const;
+export const moodIntensities = [1, 2, 3] as const;
+
+export type PlayerSuspicion = typeof suspicionLabels[number];
+
+export interface PlayerRoleCandidate {
+  readonly role: string;
+  readonly sure: number;
+}
+
+export interface PlayerRoleHypothesis {
+  readonly candidates: readonly PlayerRoleCandidate[];
+  readonly note: string;
+}
+
+export interface PlayerLink {
+  readonly a: number;
+  readonly b: number;
+  readonly kind: typeof linkKinds[number];
+  readonly strength: number;
+}
+
+export interface PlayerMemory {
+  readonly ownInfoTrust: number;
+  readonly suspicion: Readonly<Partial<Record<number, PlayerSuspicion>>>;
+  readonly realRole: Readonly<Partial<Record<number, PlayerRoleHypothesis>>>;
+  readonly links: readonly PlayerLink[];
+}
+
+export interface PlayerBluff {
+  readonly roleId: string;
+  readonly why: typeof bluffReasons[number];
+  readonly stage: typeof bluffStages[number];
+  readonly reading?: string;
+  readonly claimedAt?: { readonly day: number; readonly msgId: string };
+  readonly exit: {
+    readonly when: string;
+    readonly line: string;
+    readonly how?: typeof bluffExitMethods[number];
+  };
+}
+
+export interface PlayerStrategy {
+  readonly bluff: PlayerBluff | null;
+  readonly stance: typeof strategyStances[number];
+  readonly disclose: typeof disclosureModes[number];
+  readonly push: { readonly target: number } | null;
+  readonly note: string;
+}
+
+export interface PersonaText {
+  readonly habit: string;
+  readonly example: string;
+}
+
+export interface PlayerPersona extends PersonaText {
+  readonly mood: {
+    readonly kind: typeof moodKinds[number];
+    readonly intensity: typeof moodIntensities[number];
+  };
+}
+
+export interface PlayerState {
+  readonly memory: PlayerMemory;
+  readonly strategy: PlayerStrategy;
+  readonly persona: PlayerPersona;
+}
+
+export interface PlayerContext extends PlayerState {
+  readonly self: PlayerSelf;
+  readonly information: readonly PlayerInformation[];
+  readonly actions: readonly PlayerActionRecord[];
+  readonly log: readonly PlayerLogEntry[];
+}
+
+type PlayerBluffPatch = Partial<Omit<PlayerBluff, 'exit'>> & {
+  readonly exit?: Partial<PlayerBluff['exit']>;
+};
+
+export interface PlayerStatePatch {
+  readonly memory?: Partial<Omit<PlayerMemory, 'realRole'>> & {
+    readonly realRole?: Readonly<Partial<Record<number, Partial<PlayerRoleHypothesis>>>>;
+  };
+  readonly strategy?: Partial<Omit<PlayerStrategy, 'bluff'>> & {
+    readonly bluff?: PlayerBluffPatch | null;
+  };
+  readonly persona?: Partial<PersonaText> & { readonly mood?: Partial<PlayerPersona['mood']> };
+}
+
+export type StateScope = {
+  readonly seats: readonly number[];
+  readonly roleIds: readonly string[];
+};
+
+interface TaskInstruction {
+  readonly prompt?: string;
+}
+
+export type PlayerSpeechTrigger = 'opening' | 'proactive' | 'defense' | 'reply';
+export type PlayerSpeechTask = TaskInstruction & {
+  readonly kind: 'speech';
+  readonly trigger: PlayerSpeechTrigger;
+} & (
+  | { readonly channel: 'public'; readonly to?: never }
+  | { readonly channel: 'direct'; readonly to: PlayerChatSpeaker }
+);
+
+export type PlayerActionTask = TaskInstruction & (
+  | { readonly kind: 'choosePlayers'; readonly candidates: readonly number[]; readonly min: number; readonly max: number }
+  | { readonly kind: 'chooseRole'; readonly candidates: readonly string[]; readonly allowSkip?: boolean }
+  | { readonly kind: 'chooseAlignment'; readonly candidates: readonly PlayerAlignment[] }
   | { readonly kind: 'nominate'; readonly candidates: readonly number[] }
   | { readonly kind: 'vote'; readonly nominator: number; readonly nominee: number; readonly canRaise: boolean;
-      readonly isDead: boolean; readonly deadVoteAvailable: boolean; readonly focusEvidenceIds?: readonly string[] }
-  | (OptionalChoice & { readonly kind: 'ability'; readonly options: readonly { readonly id: string; readonly description: string }[] })
+      readonly isDead: boolean; readonly deadVoteAvailable: boolean }
+  | { readonly kind: 'ability'; readonly options: readonly { readonly id: string; readonly description: string }[];
+      readonly allowSkip?: boolean }
   | { readonly kind: 'confirm' }
 );
-export type PlayerDecisionIntent =
+
+export type PlayerTask = PlayerSpeechTask | PlayerActionTask;
+export type SpeechAnswer = { readonly say: string } | { readonly silent: true };
+
+export type PlayerActionAnswer =
   | { readonly kind: 'choosePlayers'; readonly seats: readonly number[] }
-  | { readonly kind: 'chooseRole'; readonly roleId: string }
-  | { readonly kind: 'chooseAlignment'; readonly alignment: 'good' | 'evil' }
+  | { readonly kind: 'chooseRole'; readonly roleId: string | null }
+  | { readonly kind: 'chooseAlignment'; readonly alignment: PlayerAlignment }
   | { readonly kind: 'nominate'; readonly targetSeat: number }
   | { readonly kind: 'vote'; readonly raised: boolean; readonly useDeadVote: boolean }
   | { readonly kind: 'ability'; readonly optionId: string }
   | { readonly kind: 'confirm' }
   | { readonly kind: 'skip' };
 
-export type PlayerTask = PlayerQuestion | PlayerSpeechOpportunity;
+export type TurnOutput<A> = { readonly update: PlayerStatePatch; readonly answer: A };
 
-export interface PlayerResult<T> {
+interface PlayerTurnBinding {
   readonly gameId: string;
   readonly playerId: string;
   readonly requestId: string;
-  readonly intent: T;
-  readonly memo?: PlayerSpeechMemo;
 }
-export interface PlayerCallOptions {
+
+export interface PlayerTurnResult<A> extends TurnOutput<A>, PlayerTurnBinding {}
+
+export type PlayerRequestTask = Exclude<RequestTask, 'storyteller'>;
+
+export interface PlayerCallOptions extends PlayerTurnBinding {
+  /** Host usage category, including who participates in a direct conversation. */
+  readonly requestTask: PlayerRequestTask;
   readonly signal?: AbortSignalLike;
   /** Absolute milliseconds in the same clock as the provider's now(). */
   readonly deadlineAt?: number;
 }
+
 export interface LlmPlayer {
-  speak(context: PlayerContext, opportunity: PlayerSpeechOpportunity, options?: PlayerCallOptions): Promise<PlayerResult<PlayerSpeechIntent>>;
-  decide(context: PlayerContext, question: PlayerQuestion, options?: PlayerCallOptions): Promise<PlayerResult<PlayerDecisionIntent>>;
+  speak(context: PlayerContext, task: PlayerSpeechTask, call: PlayerCallOptions): Promise<PlayerTurnResult<SpeechAnswer>>;
+  decide(context: PlayerContext, task: PlayerActionTask, call: PlayerCallOptions): Promise<PlayerTurnResult<PlayerActionAnswer>>;
 }

@@ -1,0 +1,16 @@
+{
+  "publicGapMs": [2000, 4000],
+  "publicCooldownMs": [10000, 20000],
+  "directCooldownMs": [2000, 6000],
+  "ambientGapMs": [25000, 45000],
+  "humanPauseMs": 2000,
+  "typingPauseMs": 5000,
+  "optionalTurnDeadlineMs": 20000,
+  "ambientTurnsPerDay": 5,
+  "directConversationsPerDay": 1,
+  "directRequestsPerConversation": 2,
+  "maxConcurrentRequests": 6,
+  "optionalConcurrentRequests": 2,
+  "optionalRequestsPerDay": 30,
+  "optionalTokensPerDay": 180000
+}

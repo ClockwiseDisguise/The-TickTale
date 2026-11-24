@@ -102,7 +102,7 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     const pair = record(value); return { first: pair.first, second: pair.second, roles: roles(pair.roles) };
   }) : [];
   return decisionSchema.parse({
-    id: decision.id, kind: decision.kind, type, prompt: typeof question.prompt === 'string' ? question.prompt : '请作出选择', canAnswer,
+    id: decision.id, kind: decision.kind, type, prompt: decision.kind === 'choose' || typeof question.prompt === 'string' ? question.prompt : '请作出选择', canAnswer,
     ...(deadline !== undefined ? { deadline, delegated } : {}),
     ...(decision.ownerSeat !== undefined ? { ownerSeat: decision.ownerSeat } : {}),
     ...(typeof question.actorSeat === 'number' ? { actorSeat: question.actorSeat } : {}),
@@ -113,7 +113,7 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     ...(type === 'information' ? { information: form } : {}),
     ...(type === 'grimoire' ? { grimoire: form } : {}),
     ...(type === 'registerPlayer' ? { registration: { player: record(question.player).seat, allowed: question.allowed } } : {}),
-    allowNone: form.allowNone === true, ...(typeof form.noneType === 'string' ? { noneType: form.noneType } : {}),
+    allowNone: type === 'chooseRole' ? question.optional === true : form.allowNone === true, ...(typeof form.noneType === 'string' ? { noneType: form.noneType } : {}),
     ...(storyteller && question.reference !== undefined ? { reference: question.reference } : {}),
     ...(type === 'recognition' ? { reference: { audience: form.audience, demon: form.demon, minions: form.minions } } : {}),
   });

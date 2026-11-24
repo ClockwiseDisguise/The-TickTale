@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager,
 } from '../src/index.js';
+import * as gameSessions from '../src/game-session.js';
 import type { RoomChatEvent } from '../src/index.js';
 import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher } from './test-kit.js';
 
@@ -14,15 +15,20 @@ const CHAT_PAGE = 100;
 
 const player = (seat: number) => `p${seat}` as AccountId;
 
-async function setup(options: { finishedRoomTtlMs?: number; playerAvatar?: string } = {}) {
+async function setup(options: { finishedRoomTtlMs?: number; playerAvatar?: string; failPush?: boolean; asyncPushFailure?: boolean } = {}) {
   const clock = { value: 1000 };
   const events: RoomChatEvent[] = [];
   const onChange = vi.fn();
+  const repository = createInMemoryRoomRepository();
   const manager = createRoomManager({
-    repository: createInMemoryRoomRepository(), registry: createTestRegistry(), random: createTestRandom(),
+    repository, registry: createTestRegistry(), random: createTestRandom(),
     roomId: () => '100001' as RoomId, gameId: createTestGameIds(), now: () => clock.value,
     keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle(),
-    onChange, onChat: event => events.push(event),
+    onChange, onChat: event => {
+      events.push(event);
+      if (options.failPush) throw new Error('push failed');
+      if (options.asyncPushFailure) return Promise.reject(new Error('async push failed'));
+    },
     ...(options.finishedRoomTtlMs === undefined ? {} : { finishedRoomTtlMs: options.finishedRoomTtlMs }),
   });
   let room = await createHumanRoom(manager, { accountId: HOST, displayName: '主持' }, {
@@ -36,7 +42,7 @@ async function setup(options: { finishedRoomTtlMs?: number; playerAvatar?: strin
   }
   await manager.setScript(room.id, HOST, { id: 'custom', name: 'Custom', roles: [...ROLES], minPlayers: 5, maxPlayers: 5 });
   for (const [index, role] of ROLES.entries()) await setTestPreset(manager, room.id, index + 1, role);
-  return { manager, roomId: room.id, events, onChange, clock };
+  return { manager, repository, roomId: room.id, events, onChange, clock };
 }
 
 async function start(fixture: Awaited<ReturnType<typeof setup>>) {
@@ -46,6 +52,92 @@ async function start(fixture: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('room manager chat', () => {
+  it('returns zero history rows on idle five-seat polls after 20,000 public messages', async () => {
+    const f = await setup();
+    const makeSession = gameSessions.createGameSession;
+    const builds = vi.fn();
+    const factory = vi.spyOn(gameSessions, 'createGameSession').mockImplementation(deps => {
+      const session = makeSession(deps);
+      const history = session.seatHistory.bind(session);
+      vi.spyOn(session, 'seatHistory').mockImplementation((seat, account) => {
+        const rows = history(seat, account);
+        builds(rows.length);
+        return rows;
+      });
+      return session;
+    });
+    try {
+      await start(f);
+      const game = (await f.manager.getGameSnapshot(f.roomId, player(1))).gameId;
+      for (let i = 0; i < 20_000; i++) {
+        if (i % 30 === 0) f.clock.value += 60_001;
+        await f.manager.chatSend(f.roomId, HOST, { kind: 'public' }, '原话' + i);
+      }
+      const heads = [];
+      for (let seat = 1; seat <= 5; seat++) {
+        const initial = await f.manager.getSeatHistory(f.roomId, player(seat), game, seat);
+        expect(initial.events.filter(row => row.kind === 'chat')).toHaveLength(20_000);
+        heads.push(initial.head);
+      }
+      expect(builds.mock.calls.map(([count]) => count)).toEqual(heads);
+      builds.mockClear();
+      for (let pass = 0; pass < 4; pass++) {
+        for (let seat = 1; seat <= 5; seat++) {
+          const quiet = await f.manager.getSeatHistory(f.roomId, player(seat), game, seat, heads[seat - 1]);
+          expect(quiet.events).toHaveLength(0);
+        }
+      }
+      expect(builds).not.toHaveBeenCalled();
+      const next = await f.manager.getSeatHistory(f.roomId, player(1), game, 1);
+      expect(next.events.filter(row => row.kind === 'chat').map(row => row.entry.body))
+        .toEqual(Array.from({ length: 20_000 }, (_, i) => '原话' + i));
+      expect(builds.mock.calls).toEqual([[heads[0]]]);
+    } finally { factory.mockRestore(); f.manager.dispose(); }
+  }, 30_000);
+
+  it('recovers seat-authorized chat and journal in publication order with send-time identity', async () => {
+    const f = await setup();
+    const { manager, roomId } = f;
+    try {
+      await start(f);
+      const game = (await manager.getGameSnapshot(roomId, player(1))).gameId;
+      const read = () => manager.getSeatHistory(roomId, player(1), game, 1);
+      await manager.chatSend(roomId, SPECTATOR, { kind: 'direct', peerAccountId: player(1) }, '同一句：“我是圣徒。”');
+      await manager.chatSend(roomId, HOST, { kind: 'public' }, '同一句：“我是圣徒。”');
+      await manager.chatSend(roomId, player(3), { kind: 'direct', peerAccountId: player(2) }, '无关私聊');
+      await manager.dispatch(roomId, HOST, { type: 'enterNight' }).completed;
+      await manager.dispatch(roomId, HOST, { type: 'enterDay' }).completed;
+      await manager.chatSend(roomId, player(1), { kind: 'direct', peerAccountId: SPECTATOR }, '原来的收件人。');
+      const history = await read();
+      expect(history.head).toBe(history.events.length);
+      await expect(manager.getSeatHistory(roomId, player(1), game, 1, history.head)).resolves.toMatchObject({ events: [] });
+      const chats = history.events.filter(event => event.kind === 'chat');
+      expect(chats.map(event => [event.entry.seq, event.entry.at, event.entry.body, event.from, event.to])).toEqual([
+        [1, 1000, '同一句：“我是圣徒。”', { kind: 'spectator', id: SPECTATOR, name: '观众' }, 1],
+        [1, 1000, '同一句：“我是圣徒。”', { kind: 'storyteller', id: HOST, name: '主持' }, undefined],
+        [2, 1000, '原来的收件人。', 1, { kind: 'spectator', id: SPECTATOR, name: '观众' }],
+      ]);
+      expect(chats.map(event => event.publishOrder)).toEqual([f.events[0]?.publication.publishOrder, f.events[1]?.publication.publishOrder, f.events[3]?.publication.publishOrder]);
+      const dawn = history.events.find(event => event.kind === 'journal' && event.entry.event.type === 'phase.changed' && event.entry.event.stage === 'dawn');
+      expect(dawn?.publishOrder).toBeGreaterThan(chats[1]!.publishOrder);
+      expect(dawn?.publishOrder).toBeLessThan(chats[2]!.publishOrder);
+      const authorizedJournal = history.events.flatMap(event => event.kind === 'journal' ? [event.entry] : []);
+      const ordinaryPage = await manager.getGameJournal(roomId, player(1), 0, history.snapshot.journalEpoch, 100);
+      expect(authorizedJournal).toEqual(ordinaryPage.entries);
+      expect(JSON.stringify(history.events)).not.toContain('无关私聊');
+      await expect(manager.getSeatHistory(roomId, player(1), game, 2)).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(manager.getSeatHistory(roomId, HOST, game, 1)).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(manager.getSeatHistory(roomId, player(1), 'wrong-game' as typeof game, 1)).rejects.toMatchObject({ code: 'game-not-started' });
+      const publicPage = await manager.getChatHistory(roomId, player(1), { kind: 'public' }, 0, CHAT_PAGE);
+      expect(publicPage.entries).toEqual([f.events[1]?.entry]);
+      expect(publicPage.entries[0]).not.toHaveProperty('publishOrder');
+      await manager.dispatch(roomId, HOST, { type: 'forceEnd', winner: 'good', reason: '结束' }).completed;
+      const afterReveal = await read();
+      expect(afterReveal.events.slice(0, history.events.length)).toEqual(history.events);
+      expect(afterReveal.events.some(event => event.kind === 'journal' && event.entry.audience.kind === 'truth')).toBe(false);
+    } finally { manager.dispose(); }
+  });
+
   it('anchors delivery to the publicly delivered journal without exposing the anchor in chat history', async () => {
     const f = await setup();
     try {
@@ -68,16 +160,62 @@ describe('room manager chat', () => {
     } finally { f.manager.dispose(); }
   });
   it('commits one operation per sender exactly once and keeps independent identical messages', async () => {
-    const f = await setup(); await start(f);
-    const send = (id: string, body: string) => f.manager.chatSend(f.roomId, player(1), { kind: 'public' }, body, id);
+    const f = await setup({ failPush: true }); await start(f);
+    const actor = player(1);
+    const gameId = (await f.manager.getGameSnapshot(f.roomId, actor)).gameId;
+    const operation = { gameId, seat: 1, operationId: 'line' };
+    const channel = { kind: 'public' } as const;
+    const send = (body: string) => f.manager.chatSend(f.roomId, actor, channel, body, operation);
     try {
-      await Promise.all([send('group-1-0', '我先不报'), send('group-1-0', '我先不报')]);
-      await expect(send('group-1-0', '我是圣徒')).rejects.toBeDefined();
-      await send('group-2-0', '我先不报');
-      expect(f.events.map(event => event.entry.body)).toEqual(['我先不报', '我先不报']);
-      expect(f.events.map(event => event.operationId)).toEqual(['group-1-0', 'group-2-0']);
+      const [receipt, replay] = await Promise.all([send('first'), send('changed draft')]);
+      expect(receipt).toEqual({ gameId, playerId: actor, operationId: 'line', accepted: true,
+        channel: 'public', entryId: f.events[0]!.publication.id, seq: 1 });
+      expect(replay).toEqual(receipt);
+      expect(f.events[0]?.receipt).toEqual(receipt);
+      expect(await f.manager.readChatReceipt(f.roomId, actor, channel, operation)).toEqual(receipt);
+      await expect(f.manager.chatSend(f.roomId, actor, { kind: 'direct', peerAccountId: player(2) }, 'first', operation))
+        .rejects.toMatchObject({ code: 'invalid-request' });
+      await expect(f.manager.chatSend(f.roomId, actor, channel, 'first', { ...operation, seat: 2 }))
+        .rejects.toMatchObject({ code: 'forbidden' });
+      await expect(f.manager.chatSend(f.roomId, actor, channel, 'first', { ...operation, gameId: 'expired' }))
+        .rejects.toMatchObject({ code: 'game-not-started' });
+      await f.manager.chatSend(f.roomId, actor, channel, 'first', { ...operation, operationId: 'new' });
+      expect(f.events.map(event => event.entry.body)).toEqual(['first', 'first']);
     } finally { f.manager.dispose(); }
   });
+  it('retains the receipt after an asynchronous push failure', async () => {
+    const f = await setup({ asyncPushFailure: true });
+    try {
+      await start(f);
+      const actor = player(1);
+      const operation = { gameId: (await f.manager.getGameSnapshot(f.roomId, actor)).gameId, seat: 1, operationId: 'async' };
+      const receipt = await f.manager.chatSend(f.roomId, actor, { kind: 'public' }, 'original', operation);
+      await new Promise<void>(resolve => setImmediate(resolve));
+      expect(await f.manager.readChatReceipt(f.roomId, actor, { kind: 'public' }, operation)).toEqual(receipt);
+      expect(f.events).toHaveLength(1);
+    } finally { f.manager.dispose(); }
+  });
+
+  it('recovers an accepted private operation when the original recipient is no longer a member', async () => {
+    const f = await setup();
+    try {
+      await start(f);
+      const actor = player(1), route = { kind: 'direct', peerAccountId: SPECTATOR } as const;
+      const gameId = (await f.manager.getGameSnapshot(f.roomId, actor)).gameId;
+      const operation = { gameId, seat: 1, operationId: 'private' };
+      const receipt = await f.manager.chatSend(f.roomId, actor, route, 'original', operation);
+      const room = (await f.repository.find(f.roomId))!;
+      expect(await f.repository.save({ ...room, version: room.version + 1,
+        members: room.members.filter(member => member.accountId !== SPECTATOR) }, room.version)).toBe(true);
+      expect(await f.manager.readChatReceipt(f.roomId, actor, route, operation)).toEqual(receipt);
+      expect(await f.manager.chatSend(f.roomId, actor, route, 'retry', operation)).toEqual(receipt);
+      await expect(f.manager.chatSend(f.roomId, actor, route, 'new message', { ...operation, operationId: 'new' }))
+        .rejects.toMatchObject({ code: 'forbidden' });
+      expect(receipt?.peerAccountId).toBe(SPECTATOR);
+      expect(f.events.map(event => event.entry.body)).toEqual(['original']);
+    } finally { f.manager.dispose(); }
+  });
+
   it('records the authenticated member avatar in chat history and push events', async () => {
     const avatar = '/api/avatars/p1/0123456789abcdef.png';
     const fixture = await setup({ playerAvatar: avatar });
@@ -228,8 +366,9 @@ describe('room manager chat', () => {
     const fixture = await setup();
     try {
       await start(fixture);
+      const gameId = (await fixture.manager.getGameSnapshot(fixture.roomId, player(1))).gameId;
       let active = true;
-      const write = fixture.manager.chatSend(fixture.roomId, player(1), {kind:'public'}, '过期尾句', 'tail', () => active);
+      const write = fixture.manager.chatSend(fixture.roomId, player(1), {kind:'public'}, '过期尾句', { gameId, seat: 1, operationId: 'tail' }, () => active);
       active = false;
       await expect(write).rejects.toMatchObject({code:'game-busy'});
       expect(fixture.events).toHaveLength(0);

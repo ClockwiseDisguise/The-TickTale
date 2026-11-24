@@ -1,256 +1,301 @@
-import { observeModelRequest, type ModelAttemptReservation, type ModelAttemptWeight, type ModelRequestObserver, type RequestTask, requestChatCompletion, DEFAULT_CHAT_MAX_TOKENS, DEFAULT_CHAT_TIMEOUT_MS,
-  type AbortSignalLike, type ChatFetch, type ChatThinkingMode, type LlmModelCredential, type PromptMessage } from '../client/chat-completion.js';
-import { snapshotPlayerContext } from './context.js';
-import { PlayerContextBudgetError, prepareTaskKnowledge, projectTaskContext } from './task-context.js';
-import { loadSpeechAdvice } from './role-advice.js';
-import { optionalMemoContract, parseSpeechMemo } from './disclosure.js';
-import { buildSeatViewpoint } from './evidence.js';
-import { MissingSpeechCardError, parseSpeech, prepareSpeech, speechContract } from './chat.js';
-import { decisionContract, parseDecision, prepareQuestion } from './decision.js';
-import { buildPlayerPrompt, buildPlayerRepairPrompt, type PlayerAnswerContract } from './prompts.js';
-import { keys, object } from './validation.js';
-import type { LlmPlayer, PlayerCallOptions, PlayerContext, PlayerRoleAdvice, PlayerRoleAdviceLoader, PlayerRulePacket, PlayerResult, PlayerTask } from './types.js';
+import {
+  ChatCompletionError, DEFAULT_CHAT_TIMEOUT_MS, observeModelRequest, requestChatCompletion,
+  type AbortSignalLike, type ChatFetch, type ChatThinkingMode, type LlmModelCredential, type ModelAttemptGate,
+  type ModelAttemptReservation, type ModelAttemptWeight, type ModelRequestObserver, type PromptMessage, type RequestAttempt,
+} from '../client/chat-completion.js';
+import { snapshotPlayerContext, snapshotPlayerTask } from './context.js';
+import { parseTurnOutput } from './contract.js';
+import { buildFixedPrompt, buildPlayerMessages, type FixedPrompt, type PlayerContent } from './prompts.js';
+import type {
+  LlmPlayer, PlayerActionAnswer, PlayerActionTask, PlayerCallOptions, PlayerContext, PlayerRequestTask,
+  PlayerSpeechTask, PlayerTask, PlayerTurnResult, PublicRoleCard, SpeechAnswer,
+} from './types.js';
 
-export type LlmPlayerFailure = 'invalid-request' | 'cancelled' | 'timeout' | 'no-credentials' | 'unavailable' | 'failed';
+export const DEFAULT_PLAYER_MAX_TOKENS = 4096;
+
+export type LlmPlayerFailure = 'invalid-request' | 'cancelled' | 'timeout' | 'capacity'
+  | 'no-credentials' | 'unavailable' | 'budget' | 'failed';
+
 export interface LlmPlayerCallMetrics {
   readonly callType: 'speak' | 'decide';
-  readonly route: 'model' | 'fixed';
+  readonly route: 'model';
   readonly outcome: 'success' | LlmPlayerFailure;
+  /** Credential entries that started an HTTP request. */
   readonly attempts: number;
+  /** Physical HTTP requests, including a retry on the same credential. */
   readonly requests: number;
   readonly durationMs: number;
   readonly inputChars: number;
 }
+
 export interface LlmPlayerOptions {
-  readonly onRequest?: ModelRequestObserver;
-  readonly reserveAttempt?: (task: RequestTask, requestId: string, weight: ModelAttemptWeight, signal: AbortSignalLike) => ModelAttemptReservation | Promise<ModelAttemptReservation>;
-  readonly loadRoleAdvice?: PlayerRoleAdviceLoader;
-  readonly loadRoleRules?: (roleId: string) => PlayerRulePacket | undefined;
+  readonly content: PlayerContent;
+  readonly scriptRoleIds: readonly string[];
+  readonly scriptRoles: readonly PublicRoleCard[];
   readonly loadCredentials: () => Promise<readonly LlmModelCredential[]>;
+  readonly onRequest?: ModelRequestObserver;
+  readonly reserveAttempt?: (task: PlayerRequestTask, requestId: string, weight: ModelAttemptWeight,
+    signal: AbortSignalLike) => ModelAttemptReservation | Promise<ModelAttemptReservation>;
   readonly timeoutMs?: number;
   readonly totalBudgetMs?: number;
   readonly maxTokens?: number;
   readonly temperature?: number;
   readonly thinking?: ChatThinkingMode;
-  readonly contextMaxChars?: number;
+  /** Local UTF-16 character limit for combined message contents, including any format-retry instruction. */
+  readonly inputCapacityChars?: number;
   readonly fetch?: ChatFetch;
   readonly now?: () => number;
   readonly onCall?: (metrics: LlmPlayerCallMetrics) => void;
 }
+
 export class LlmPlayerError extends Error {
-  constructor(readonly reason: LlmPlayerFailure, readonly attempts: number, readonly requests: number) {
-    super(`AI 玩家调用失败 (${reason})`);
+  constructor(readonly reason: LlmPlayerFailure, readonly attempts: number, readonly requests: number,
+    message = `AI 玩家调用失败 (${reason})`) {
+    super(message);
     this.name = 'LlmPlayerError';
   }
 }
 
-interface Prepared<T> {
-  readonly task: PlayerTask;
-  readonly contract: PlayerAnswerContract;
-  readonly parse: (answer: unknown, context: ReturnType<typeof projectTaskContext>, snapshot: ReturnType<typeof snapshotPlayerContext>,
-    contract: PlayerAnswerContract) => Pick<PlayerResult<T>, 'intent' | 'memo'>;
-  readonly fixed?: T;
+export class LlmPlayerCapacityError extends LlmPlayerError {
+  constructor(readonly inputChars: number, readonly capacityChars: number, attempts: number, requests: number) {
+    super('capacity', attempts, requests, `AI 玩家完整输入为 ${inputChars} 字符，超过 ${capacityChars} 字符容量`);
+    this.name = 'LlmPlayerCapacityError';
+  }
 }
+
 interface Controller { readonly signal: AbortSignalLike; abort(): void }
 const runtime = globalThis as unknown as {
+  fetch?: ChatFetch;
   setTimeout(handler: () => void, ms: number): unknown;
   clearTimeout(timer: unknown): void;
   AbortController: new () => Controller;
 };
 
-/** Stateless provider. A caller owns memory and commits intents through its own authorized APIs. */
+function assertPositiveInteger(name: string, value: number) {
+  if (!Number.isSafeInteger(value) || value < 1) throw new RangeError(`${name} 必须是正整数`);
+}
+
+function matchesRequestTask(task: PlayerTask, requestTask: PlayerRequestTask): boolean {
+  if (task.kind === 'speech') return task.channel === 'public' ? requestTask === 'public-chat'
+    : requestTask === 'ai-private-chat' || requestTask === 'human-private-chat';
+  if (task.kind === 'nominate') return requestTask === 'nomination';
+  if (task.kind === 'vote') return requestTask === 'vote';
+  return requestTask === 'ability';
+}
+
+function notifySafely(callback: () => void) {
+  try { void Promise.resolve(callback()).catch(() => {}); }
+  catch { /* Accounting callbacks cannot change the turn result. */ }
+}
+
+/** The host owns accepted state and supplies the authorized context for every turn. */
 export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
-  const now = options.now ?? Date.now;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS;
-  const totalBudgetMs = options.totalBudgetMs ?? 30_000;
-  const maxTokens = options.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS;
-  const contextMaxChars = options.contextMaxChars ?? 16_000;
-  for (const value of [timeoutMs, totalBudgetMs, maxTokens, contextMaxChars]) {
-    if (!Number.isSafeInteger(value) || value < 1) throw new RangeError('调用预算必须是正整数');
-  }
-  if (options.temperature !== undefined && (!Number.isFinite(options.temperature) || options.temperature < 0 || options.temperature > 2)) {
+  const { content, inputCapacityChars, loadCredentials, reserveAttempt, onRequest, onCall, fetch, thinking, temperature,
+    timeoutMs = DEFAULT_CHAT_TIMEOUT_MS, totalBudgetMs = 30_000, maxTokens = DEFAULT_PLAYER_MAX_TOKENS, now = Date.now } = options;
+  assertPositiveInteger('timeoutMs', timeoutMs);
+  assertPositiveInteger('totalBudgetMs', totalBudgetMs);
+  assertPositiveInteger('maxTokens', maxTokens);
+  if (inputCapacityChars !== undefined) assertPositiveInteger('inputCapacityChars', inputCapacityChars);
+  if (temperature !== undefined && (!Number.isFinite(temperature) || temperature < 0 || temperature > 2)) {
     throw new RangeError('temperature 必须在 0–2 之间');
   }
 
-  async function invoke<T>(callType: 'speak' | 'decide', requestTask: RequestTask, input: PlayerContext, call: PlayerCallOptions,
-    prepare: () => Prepared<T>): Promise<PlayerResult<T>> {
-    const started = now();
-    let attempts = 0, requests = 0, inputChars = 0;
-    let outcome: LlmPlayerCallMetrics['outcome'] = 'success';
-    let route: LlmPlayerCallMetrics['route'] = 'model';
-    const error = (reason: LlmPlayerFailure) => new LlmPlayerError(reason, attempts, requests);
-    try {
-      if (call.signal?.aborted) throw error('cancelled');
-      if (call.deadlineAt !== undefined && !Number.isFinite(call.deadlineAt)) throw error('invalid-request');
-      const deadline = Math.min(started + totalBudgetMs, call.deadlineAt ?? Infinity);
-      if (now() >= deadline) throw error('timeout');
-      let snapshot: ReturnType<typeof snapshotPlayerContext>, knowledge: ReturnType<typeof prepareTaskKnowledge>, prepared: Prepared<T>;
-      let advice: PlayerRoleAdvice[] = [], forcedRoleId: string | undefined;
-      let rules: Map<string, PlayerRulePacket | undefined> | undefined;
-      const project = () => projectTaskContext(snapshot, prepared.task, Math.min(16_000, contextMaxChars), knowledge, advice, forcedRoleId, rules);
-      let context: ReturnType<typeof project>;
-      try {
-        prepared = prepare();
-        snapshot = snapshotPlayerContext(input, prepared.task);
-        knowledge = prepareTaskKnowledge(snapshot, prepared.task);
-        context = project();
-      } catch { throw error('invalid-request'); }
-      const active = (signal?: AbortSignalLike) => {
-        if (call.signal?.aborted) throw error('cancelled');
-        if (now() >= deadline || signal?.aborted) throw error('timeout');
-      };
-      const result = (intent: T): PlayerResult<T> => ({ gameId: context.gameId, playerId: context.playerId, requestId: prepared.task.id, intent });
-      active();
-      if (prepared.fixed !== undefined) { route = 'fixed'; return result(prepared.fixed); }
-      const contractForContext = (): PlayerAnswerContract => {
-        if (callType !== 'speak') return prepared.contract;
-        const roleIds = [ ...(context.coverCandidateIds ?? []), context.strategy?.considerRoleId, context.viewpoint.claimedRoleId, forcedRoleId ]
-          .filter((id): id is string => typeof id === 'string' && context.scriptRoles.some(card => card.id === id && card.ruleStatus === 'full'));
-        return { ...prepared.contract, optionalMemo: optionalMemoContract(roleIds) };
-      };
-      const buildPrompt = () => buildPlayerPrompt(context, prepared.task, contractForContext());
+  const script = {
+    scriptRoleIds: [...options.scriptRoleIds],
+    scriptRoles: options.scriptRoles.map(({ id, name, ability }) => ({ id, name, ability })),
+  };
+  const requestObserver: ModelRequestObserver | undefined = onRequest && ((info, origin) => {
+    const finish = onRequest(info, origin);
+    return receipt => notifySafely(() => finish(receipt));
+  });
+  let cached: { role: PlayerContext['self']['role']; alignment: PlayerContext['self']['alignment']; fixed: FixedPrompt } | undefined;
 
-      // Guard the entire operation, including credential loading and injected fetches.
-      // Cancellation also aborts the active request; late credentials cannot start work.
+  function fixedPrompt({ role, alignment }: PlayerContext['self']): FixedPrompt {
+    if (cached && cached.role === role && cached.alignment === alignment) return cached.fixed;
+    const fixed = buildFixedPrompt(content, { ...script, perceivedRole: role, perceivedAlignment: alignment });
+    cached = { role, alignment, fixed };
+    return fixed;
+  }
+
+  function invoke(callType: 'speak', input: PlayerContext, task: PlayerSpeechTask, call: PlayerCallOptions): Promise<PlayerTurnResult<SpeechAnswer>>;
+  function invoke(callType: 'decide', input: PlayerContext, task: PlayerActionTask, call: PlayerCallOptions): Promise<PlayerTurnResult<PlayerActionAnswer>>;
+  async function invoke(callType: 'speak' | 'decide', input: PlayerContext, inputTask: PlayerTask,
+    call: PlayerCallOptions): Promise<PlayerTurnResult<SpeechAnswer | PlayerActionAnswer>> {
+    const started = now();
+    let attempts = 0;
+    let requests = 0;
+    let inputChars = 0;
+    let outcome: LlmPlayerCallMetrics['outcome'] = 'success';
+    const error = (reason: LlmPlayerFailure) => new LlmPlayerError(reason, attempts, requests);
+    const signal = call?.signal;
+    const ensureActive = (until: number, activeSignal?: AbortSignalLike) => {
+      const expired = now() >= until;
+      if (signal?.aborted) throw error('cancelled');
+      if (expired || activeSignal?.aborted) throw error('timeout');
+    };
+
+    // A transport can keep settling independently after the turn stopped waiting for it.
+    async function waitUntil<T>(until: number, work: (activeSignal: AbortSignalLike) => Promise<T>): Promise<T> {
+      ensureActive(until);
       const controller = new runtime.AbortController();
       let timer: unknown;
-      let abort: () => void = () => {};
+      let abort: (() => void) | undefined;
       try {
-        return await new Promise<PlayerResult<T>>((resolve, reject) => {
-          abort = () => { reject(error('cancelled')); controller.abort(); };
-          call.signal?.addEventListener?.('abort', abort, { once: true });
-          timer = runtime.setTimeout(() => { reject(error('timeout')); controller.abort(); }, Math.max(1, deadline - now()));
-          if (call.signal?.aborted) { abort(); return; }
-          const work = async () => {
-            let credentials: readonly LlmModelCredential[];
-            try {
-              credentials = (await options.loadCredentials()).map(row => ({ baseUrl: row.baseUrl.trim(), apiKey: row.apiKey.trim(), model: row.model.trim() }))
-                .filter(row => row.baseUrl && row.apiKey && row.model);
-            } catch { active(controller.signal); throw error('unavailable'); }
-            active(controller.signal);
-            if (!credentials.length) throw error('no-credentials');
-            const loadRules = options.loadRoleRules;
-            const remember = (id: string | undefined | null) => {
-              if (!id || !loadRules || !rules || rules.has(id) || !snapshot.scriptRoles.some(r => r.id === id)) return;
-              try {
-                const packet = loadRules(id);
-                rules.set(id, packet ? {id:packet.id, version:packet.version, sourceRevision:packet.sourceRevision, text:packet.text} : undefined);
-              } catch { rules.set(id, undefined); }
-            };
-            if (loadRules && (knowledge.speech || !['vote','nominate'].includes(prepared.task.kind))) {
-              rules = new Map();
-              remember(snapshot.self.role);
-              if (knowledge.speech) {
-                remember(knowledge.memory.claimedRoleId);
-                remember(knowledge.askedRole);
-                for (const id of context.coverCandidateIds ?? []) remember(id);
-              }
-              context = project();
-            }
-            if (knowledge.speech && options.loadRoleAdvice) {
-              const queries = knowledge.speech.queries.filter(q => q.kind === 'play' || q.roleId === knowledge.memory.claimedRoleId || context.coverCandidateIds?.includes(q.roleId));
-              advice = await loadSpeechAdvice(options.loadRoleAdvice, queries, controller.signal, deadline, now);
-              active(controller.signal);
-              if (advice.length) context = project();
-            }
-            let prompt = buildPrompt();
-            for (const credential of credentials) {
-              active(controller.signal);
-              attempts++;
-              let messages: readonly PromptMessage[] = prompt;
-              for (let turn = 0; turn < 2; turn++) {
-                active(controller.signal);
-                let raw: string;
-                try {
-                  const observer = observeModelRequest(options.onRequest, { model: credential.model, task: requestTask,
-                    attempt: turn > 0 ? 'repair' : attempts > 1 ? 'fallback' : 'initial' },
-                    { day: snapshot.day, ...(callType === 'speak' && { speechOpportunityId: prepared.task.id }) });
-                  raw = await requestChatCompletion({ ...credential, messages,
-                    reserveAttempt: options.reserveAttempt && ((weight, signal) => options.reserveAttempt!(requestTask, prepared.task.id, weight, signal)),
-                    onRequestStarted() {
-                      requests++;
-                      inputChars += messages.reduce((sum, message) => sum + message.content.length, 0);
-                      observer.onRequestStarted();
-                    },
-                    onRequestFinished: observer.onRequestFinished,
-                    maxTokens: Math.min(maxTokens, requestTask === 'vote' || requestTask === 'nomination' ? 96 : callType === 'decide' ? 256 : 640),
-                    temperature: options.temperature,
-                    thinking: options.thinking, timeoutMs: Math.max(1, Math.min(timeoutMs, deadline - now())),
-                    signal: controller.signal, fetch: options.fetch });
-                } catch { active(controller.signal); break; }
-                active(controller.signal);
-                try {
-                  const envelope = object(JSON.parse(raw.trim().replace(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/i, '$1')));
-                  keys(envelope, ['answer']);
-                  if (!Object.hasOwn(envelope, 'answer')) throw new Error('缺少 answer');
-                  const parsed = prepared.parse(envelope.answer, context, snapshot, contractForContext());
-                  active(controller.signal);
-                  return { ...result(parsed.intent), ...(parsed.memo === undefined ? {} : { memo: parsed.memo }) };
-                } catch (failure) {
-                  if (failure instanceof LlmPlayerError) throw failure;
-                  // Use only the existing repair turn. A card that cannot fit does not block an unrelated response.
-                  let message = failure instanceof SyntaxError ? '需要合法 JSON 对象' : failure instanceof Error ? failure.message : '答案不符合契约';
-                  if (turn === 0 && failure instanceof MissingSpeechCardError && forcedRoleId === undefined) {
-                    forcedRoleId = failure.roleId;
-                    try {
-                      remember(forcedRoleId);
-                      context = project();
-                      if (options.loadRoleAdvice) {
-                        const extra = await loadSpeechAdvice(options.loadRoleAdvice, [{ roleId: forcedRoleId, kind: 'bluff' }], controller.signal, deadline, now);
-                        active(controller.signal);
-                        advice = [...extra, ...advice];
-                        if (extra.length) context = project();
-                      }
-                      prompt = buildPrompt();
-                    } catch (projectionError) {
-                      if (!(projectionError instanceof PlayerContextBudgetError)) throw projectionError;
-                      message = '这张能力卡无法装入本次预算。可以沉默，或改用不依赖这张卡的说法';
-                    }
-                  }
-                  messages = buildPlayerRepairPrompt(prompt, raw, message);
-                }
-              }
-            }
-            active(controller.signal);
-            throw error('failed');
+        const stopped = new Promise<never>((_resolve, reject) => {
+          const stop = (reason: 'cancelled' | 'timeout') => {
+            reject(error(reason));
+            controller.abort();
           };
-          void work().then(resolve, reject);
+          abort = () => stop('cancelled');
+          signal?.addEventListener?.('abort', abort, { once: true });
+          timer = runtime.setTimeout(() => stop('timeout'), Math.max(1, until - now()));
         });
+        const pending = (async () => {
+          ensureActive(until);
+          return work(controller.signal);
+        })();
+        const value = await Promise.race([stopped, pending]);
+        ensureActive(until);
+        return value;
+      } catch (failure) {
+        ensureActive(until);
+        throw failure;
       } finally {
         runtime.clearTimeout(timer);
-        call.signal?.removeEventListener?.('abort', abort);
+        if (abort) signal?.removeEventListener?.('abort', abort);
       }
+    }
+
+    const checkCapacity = (messages: readonly PromptMessage[]) => {
+      const size = messages.reduce((sum, message) => sum + message.content.length, 0);
+      if (inputCapacityChars !== undefined && size > inputCapacityChars) {
+        throw new LlmPlayerCapacityError(size, inputCapacityChars, attempts, requests);
+      }
+      return size;
+    };
+
+    try {
+      if (signal?.aborted) throw error('cancelled');
+      if (!call) throw error('invalid-request');
+      const { gameId, playerId, requestId, requestTask, deadlineAt } = call;
+      if ([gameId, playerId, requestId].some(id => typeof id !== 'string' || !id.length)
+        || (deadlineAt !== undefined && !Number.isFinite(deadlineAt))) throw error('invalid-request');
+      const deadline = Math.min(started + totalBudgetMs, deadlineAt ?? Infinity);
+      ensureActive(deadline);
+
+      let context: PlayerContext, task: PlayerTask, fixed: FixedPrompt, initialMessages: readonly PromptMessage[];
+      try {
+        context = snapshotPlayerContext(input);
+        task = snapshotPlayerTask(inputTask);
+        if ((callType === 'speak') !== (task.kind === 'speech') || !matchesRequestTask(task, requestTask)) {
+          throw new Error('玩家任务与调用类型不匹配');
+        }
+        fixed = fixedPrompt(context.self);
+        initialMessages = buildPlayerMessages(content, fixed, context, task);
+      } catch { throw error('invalid-request'); }
+      ensureActive(deadline);
+      const initialSize = checkCapacity(initialMessages);
+      const scope = { seats: context.self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds };
+      const origin = { day: context.self.day, ...(task.kind === 'speech' && { speechOpportunityId: requestId }) };
+
+      let credentials: readonly LlmModelCredential[];
+      try {
+        credentials = (await waitUntil(deadline, loadCredentials)).map(row => ({
+          baseUrl: row.baseUrl.trim(), apiKey: row.apiKey.trim(), model: row.model.trim(),
+        })).filter(row => row.baseUrl && row.apiKey && row.model);
+      } catch (failure) {
+        if (failure instanceof LlmPlayerError) throw failure;
+        throw error('unavailable');
+      }
+      ensureActive(deadline);
+      if (!credentials.length) throw error('no-credentials');
+
+      let attempt: RequestAttempt = 'initial';
+      let credential = credentials[0]!;
+      let lastStartedCredential: LlmModelCredential | undefined;
+      for (let turn = 0; turn < 2; turn++) {
+        ensureActive(deadline);
+        const isRepair = attempt === 'repair';
+        const messages = isRepair ? buildPlayerMessages(content, fixed, context, task, { repair: true }) : initialMessages;
+        ensureActive(deadline);
+        const size = isRepair ? checkCapacity(messages) : initialSize;
+        const attemptDeadline = Math.min(now() + timeoutMs, deadline);
+        const reserve: ModelAttemptGate | undefined = reserveAttempt && (async (weight, attemptSignal) => {
+          const reservation = await reserveAttempt(requestTask, requestId, weight, attemptSignal);
+          try {
+            ensureActive(attemptDeadline);
+          } catch (failure) {
+            if (reservation) notifySafely(reservation);
+            throw failure;
+          }
+          return reservation && (() => notifySafely(reservation));
+        });
+        const observer = observeModelRequest(requestObserver, { model: credential.model, task: requestTask, attempt }, origin);
+        const transport = fetch ?? runtime.fetch;
+        const guardedFetch: ChatFetch | undefined = transport && ((url, init) => {
+          // Serialization and async admission have finished. No host callback runs between this check and dispatch.
+          ensureActive(attemptDeadline, init.signal);
+          if (lastStartedCredential !== credential) {
+            lastStartedCredential = credential;
+            attempts++;
+          }
+          requests++;
+          inputChars += size;
+          try {
+            return transport(url, init);
+          } finally {
+            notifySafely(observer.onRequestStarted);
+          }
+        });
+
+        let raw: string;
+        try {
+          raw = await waitUntil(attemptDeadline, activeSignal => requestChatCompletion({
+            ...credential, messages, maxTokens, temperature, thinking, fetch: guardedFetch, reserveAttempt: reserve,
+            timeoutMs: Math.max(1, attemptDeadline - now()), signal: activeSignal,
+            onRequestFinished: observer.onRequestFinished,
+          }));
+        } catch (failure) {
+          if (failure instanceof LlmPlayerError) throw failure;
+          if (!(failure instanceof ChatCompletionError)) throw error('failed');
+          if (failure.reason === 'budget') throw error('budget');
+          if (failure.reason === 'timeout') throw error('timeout');
+          if (failure.reason === 'invalid-response') {
+            attempt = 'repair';
+          } else if (failure.reason === 'network' || failure.reason === 'http') {
+            attempt = 'fallback';
+            credential = credentials[1] ?? credential;
+          } else {
+            throw error('failed');
+          }
+          continue;
+        }
+
+        let output: ReturnType<typeof parseTurnOutput>;
+        try {
+          output = parseTurnOutput(JSON.parse(raw), task, context, scope);
+        } catch {
+          ensureActive(attemptDeadline);
+          attempt = 'repair';
+          continue;
+        }
+        ensureActive(attemptDeadline);
+        return { ...output, gameId, playerId, requestId };
+      }
+      ensureActive(deadline);
+      throw error('failed');
     } catch (failure) {
       const reported = failure instanceof LlmPlayerError ? failure : error('failed');
       outcome = reported.reason;
       throw reported;
     } finally {
-      try { options.onCall?.({ callType, route, outcome, attempts, requests, inputChars, durationMs: Math.max(0, now() - started) }); }
-      catch { /* Observers cannot change the answer or mask a failure. */ }
+      if (onCall) notifySafely(() => onCall({ callType, route: 'model', outcome, attempts, requests, inputChars,
+        durationMs: Math.max(0, now() - started) }));
     }
   }
 
   return {
-    speak: (context, opportunity, call = {}) => invoke('speak', opportunity.kind === 'reply' ? 'human-private-chat' : opportunity.kind === 'direct' ? 'ai-private-chat' : 'public-chat', context, call, () => {
-      const task = prepareSpeech(context, opportunity);
-      return { task, contract: speechContract(task), parse: (answer, projected, snapshot, contract) => {
-        const cards = projected.scriptRoles.map((card, i) => ({ ...card, mechanics: snapshot.scriptRoles[i]!.mechanics,
-          category: /^(镇民|外来者|爪牙|恶魔)。/u.exec(snapshot.scriptRoles[i]!.ability)?.[1] }));
-        const row = object(answer);
-        const { memo, ...speech } = row;
-        const claimedRoleId = task.kind === 'direct' && task.peerIds.length > 1 &&
-          typeof row.peerId === 'string' && task.peerIds.includes(row.peerId)
-          ? buildSeatViewpoint(snapshot, row.peerId).claimedRoleId : projected.viewpoint.claimedRoleId;
-        const intent = parseSpeech(speech, task, cards, projected.self.role, claimedRoleId, projected.players.map(player => player.name));
-        if (!contract.optionalMemo || !Object.hasOwn(row, 'memo')) return { intent };
-        const bubbleCount = intent.kind === 'silent' ? 0 : 1 + (intent.followUps?.length ?? 0);
-        return { intent, memo: parseSpeechMemo(memo, contract.optionalMemo.considerRoleId, bubbleCount) };
-      } };
-    }),
-    decide: (context, question, call = {}) => invoke('decide', question.kind === 'nominate' ? 'nomination' : question.kind === 'vote' ? 'vote' : 'ability', context, call, () => {
-      const task = prepareQuestion(question);
-      return { task, contract: decisionContract(task),
-        parse: answer => ({ intent: parseDecision(answer, task) }), ...(task.kind === 'confirm' ? { fixed: { kind: 'confirm' as const } } : {}) };
-    }),
+    speak: (context, task, call) => invoke('speak', context, task, call),
+    decide: (context, task, call) => invoke('decide', context, task, call),
   };
 }

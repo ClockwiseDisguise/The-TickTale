@@ -627,6 +627,7 @@ describe('context factory choose wiring', () => {
     await expect(chosen).resolves.toEqual(candidates[1]);
 
     const maybe = context.choose.role({ prompt: 'maybe role', candidates, optional: true });
+    expect(gateway.pending()[0]!.question).toMatchObject({ optional: true });
     gateway.answer(gateway.pending()[0]!.id, null);
     await expect(maybe).resolves.toBeUndefined();
   });

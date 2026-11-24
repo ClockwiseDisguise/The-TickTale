@@ -142,7 +142,8 @@ it('closes the lobby when the final human leaves a table of AI players', async (
 
 it('rechecks the start owner and locks the game generation through finish and disposal', async () => {
   let available: AccountId = owner.accountId;
-  const started = vi.fn(), ended = vi.fn(), disposed = vi.fn();
+  const started = vi.fn<NonNullable<RoomManagerDeps['onGameStarted']>>();
+  const ended = vi.fn(), disposed = vi.fn();
   const outcomes: FinishedGame[] = [];
   const manager = await lobby({ deps: {
     aiAvailable: async account => available === account,
@@ -157,7 +158,10 @@ it('rechecks the start owner and locks the game generation through finish and di
   available = guest.accountId;
   const { gameId } = await manager.startGame(id, owner.accountId, configuration).completed;
   await manager.transferHost(id, guest.accountId, owner.accountId);
-  expect(started).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 'playing', hostId: guest.accountId }), gameId);
+  expect(started).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ status: 'playing', hostId: guest.accountId }), gameId, TEST_SCRIPT.roles,
+  );
+  expect(Object.isFrozen(started.mock.calls[0]![2])).toBe(true);
   for (const action of [
     () => manager.fillAiSeats(id, owner.accountId), () => manager.clearAiSeats(id, owner.accountId),
     () => manager.addAiAtSeat(id, owner.accountId, 1),
@@ -199,14 +203,15 @@ it('rejects a snapshot that began in the lobby and completed after a new game at
 });
 
 it('disposes a failed start binding before retrying with a new game id and the current owner', async () => {
-  const started = vi.fn().mockImplementationOnce(() => { throw new Error('preset unavailable'); });
+  const started = vi.fn<NonNullable<RoomManagerDeps['onGameStarted']>>()
+    .mockImplementationOnce(() => { throw new Error('startup binding failed'); });
   const disposed = vi.fn(), ended = vi.fn();
   const manager = await lobby({ deps: { onGameStarted: started, onRoomDisposed: disposed, onRoomEnded: ended } });
   await manager.joinByInvitation(id, guest);
   await manager.fillAiSeats(id, owner.accountId);
   const attempt = manager.startGame(id, owner.accountId, configuration);
-  await expect(attempt.accepted).rejects.toThrow('preset unavailable');
-  await expect(attempt.completed).rejects.toThrow('preset unavailable');
+  await expect(attempt.accepted).rejects.toThrow('startup binding failed');
+  await expect(attempt.completed).rejects.toThrow('startup binding failed');
   const failedGame = started.mock.calls[0]![1];
   expect(disposed).toHaveBeenCalledExactlyOnceWith(id, failedGame);
   expect(ended).not.toHaveBeenCalled();
@@ -214,7 +219,10 @@ it('disposes a failed start binding before retrying with a new game id and the c
   await manager.transferHost(id, owner.accountId, guest.accountId);
   const current = await manager.startGame(id, owner.accountId, configuration).completed;
   expect(current.gameId).not.toBe(failedGame);
-  expect(started).toHaveBeenLastCalledWith(expect.objectContaining({ hostId: guest.accountId }), current.gameId);
+  expect(started).toHaveBeenLastCalledWith(
+    expect.objectContaining({ hostId: guest.accountId }), current.gameId, TEST_SCRIPT.roles,
+  );
+  expect(Object.isFrozen(started.mock.lastCall![2])).toBe(true);
   expect(disposed).toHaveBeenCalledTimes(1);
 });
 

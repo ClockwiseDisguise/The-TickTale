@@ -138,7 +138,8 @@ describe('in-game chat over WebSocket', () => {
       expect((await member.peer.history(roomId, { channel: 'public' })).head).toBe(0);
     }
 
-    expect((await player1.peer.request('chat.send', { roomId, channel: 'public', body: 'hello table' })).ok).toBe(true);
+    const sent = await player1.peer.request('chat.send', { roomId, channel: 'public', body: 'hello table' });
+    expect(sent.ok && sent.result).toEqual({ accepted: true });
     await player2.peer.waitForChat(event => event.payload.channel === 'public' && event.payload.entry.body === 'hello table');
     await host.peer.waitForChat(event => event.payload.channel === 'public' && event.payload.entry.body === 'hello table');
     await observer.peer.request('session.get', { roomId });

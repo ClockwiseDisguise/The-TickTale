@@ -1,0 +1,149 @@
+import type { AccountId, DecisionId, RoomId } from '@ticktale/core';
+import type { BoundSeatActions, SeatActionCommand, SeatActionReceipt } from '@ticktale/communication';
+import type { PlayerActionTask, PlayerActionAnswer } from '@ticktale/llm/player';
+import type { SnapshotDto } from '@ticktale/protocol';
+import type { GameSessionSnapshot, RoomManager } from '@ticktale/room';
+import { mapGameSnapshot } from '../../rooms/view-mapper.js';
+import { optionalWindow, running } from './room-ai-player-reference.js';
+
+export function createSeatActionBindings(manager: RoomManager) {
+  const games = new Map<string, Map<string, BoundSeatActions>>();
+  return {
+    bind(playerId: AccountId, roomId: RoomId, gameId: string, seat: number) {
+      let bindings = games.get(gameId);
+      if (!bindings) { bindings = new Map(); games.set(gameId, bindings); }
+      const key = JSON.stringify([roomId, playerId, seat]);
+      let bound = bindings.get(key);
+      if (!bound) { bound = bindSeatActions(manager, playerId, roomId, gameId, seat); bindings.set(key, bound); }
+      return bound;
+    },
+    retire(gameId: string) { games.delete(gameId); },
+  };
+}
+
+/** The binding lives for exactly one seat of one game. Reconciliation never sends. */
+function bindSeatActions(manager: RoomManager, playerId: AccountId, roomId: RoomId, gameId: string, seat: number): BoundSeatActions {
+  const executions = new Map<string, ReturnType<BoundSeatActions['execute']>>();
+  const outcomes = new Map<string, SeatActionReceipt | 'rejected'>();
+  return {
+    execute(operationId, command, valid) {
+      const previous = executions.get(operationId);
+      if (previous) return previous;
+      const guard = {
+        operationId, gameId, seat,
+        valid(snapshot: GameSessionSnapshot) {
+          const game = mapGameSnapshot(snapshot);
+          return game !== null && valid(game);
+        },
+      };
+      let admission: Promise<unknown>, settlement: Promise<unknown>;
+      switch (command.type) {
+        case 'publicClaim':
+        case 'nominate': {
+          const job = manager.dispatch(roomId, playerId, command, guard);
+          admission = job.accepted;
+          settlement = job.completed;
+          break;
+        }
+        case 'decision.answer':
+          admission = settlement = manager.answerDecision(roomId, playerId, command.decisionId as DecisionId, command.answer, guard);
+          break;
+        case 'vote.set':
+          admission = settlement = manager.setVote(roomId, playerId, command.voteId, command.raised, command.useDeadVote, guard);
+          break;
+        case 'grimoire.open':
+        case 'grimoire.finish':
+          admission = settlement = manager.grimoireOperation(roomId, playerId, command.type === 'grimoire.open' ? 'open' : 'finish', command.grantId, guard);
+          break;
+      }
+      const receipt = { accepted: true as const, gameId, playerId, operationId };
+      const accepted = admission.then(() => { outcomes.set(operationId, receipt); return receipt; },
+        error => { outcomes.set(operationId, 'rejected'); throw error; });
+      const completed = settlement.then(() => {});
+      void accepted.catch(() => {});
+      void completed.catch(() => {});
+      const execution = { accepted, completed };
+      executions.set(operationId, execution);
+      return execution;
+    },
+    lookup: async id => outcomes.get(id) ?? 'unknown',
+  };
+}
+
+export interface ActionPlan {
+  key: string;
+  task: PlayerActionTask;
+  decisionId?: string;
+  voteId?: string;
+  ability?: 'moonchild' | 'slayer';
+  deadlineAt?: number;
+}
+
+export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathToday: boolean, now: number): ActionPlan[] {
+  if (!running(snapshot)) return [];
+  const { game } = snapshot;
+  const { self } = game;
+  const plans: ActionPlan[] = [];
+  for (const decision of game.decisions) {
+    if (decision.kind !== 'choose' || decision.ownerSeat !== self.seat || !decision.canAnswer || decision.delegated) continue;
+    const { prompt, candidates, min, max } = decision;
+    let task: PlayerActionTask;
+    switch (decision.type) {
+      case 'chooseRole': task = { kind: 'chooseRole', prompt, candidates: decision.roles, allowSkip: decision.allowNone }; break;
+      case 'choosePlayer': task = { kind: 'choosePlayers', prompt, candidates, min, max }; break;
+      case 'chooseAlignment': task = { kind: 'chooseAlignment', prompt, candidates: ['good', 'evil'] }; break;
+      default: continue;
+    }
+    plans.push({ key: 'choice-' + decision.id, decisionId: decision.id, task, deadlineAt: decision.deadline });
+  }
+  const own = game.players.find(player => player.seat === self.seat);
+  if (!own) return plans;
+  const vote = game.voting;
+  if (vote && game.dayStage === 'vote' && game.phase === 'day' && !vote.writePaused && !game.pendingDeclaration && !game.pendingDeclarationReview) {
+    const index = vote.order.indexOf(self.seat);
+    const deadlineAt = vote.deadline + (index - vote.cursor) * (snapshot.setup.times?.vote ?? 5) * 1000;
+    if (index >= vote.cursor && deadlineAt > now) {
+      const deadVoteAvailable = own.deadVoteAvailable === true;
+      plans.push({ key: 'vote-' + vote.id, voteId: vote.id, deadlineAt,
+        task: { kind: 'vote', nominator: vote.nominator, nominee: vote.nominee, isDead: !own.alive, deadVoteAvailable,
+          canRaise: (own.alive || deadVoteAvailable) && game.butlerVote?.unlocked !== false } });
+    }
+  }
+  if (!optionalWindow(game)) return plans;
+  const role = self.role;
+  const slayer = role === 'slayer' && own.alive && self.remaining === 1 && ['chat', 'nominations'].includes(game.dayStage ?? '');
+  const moonchild = role === 'moonchild' && !own.alive && (ownDeathToday || (game.dawn?.day === game.dayNumber && game.dawn.deaths.includes(self.seat)))
+    && ['chat', 'nominations', 'execution', 'complete'].includes(game.dayStage ?? '');
+  if ((slayer || moonchild) && !self.usedDeclarationsToday?.includes(role)) {
+    const options = game.players.filter(p => p.alive && p.seat !== self.seat).map(p => ({ id: String(p.seat), description: (slayer ? '猎手' : '月之子') + ' · ' + p.seat + '号' }));
+    if (options.length) plans.push({ key: role + '-' + game.dayNumber, ability: role, deadlineAt: game.phaseDeadline,
+      task: { kind: 'ability', options, allowSkip: true } });
+  }
+  if (game.dayStage === 'nominations' && !game.executionResolved && !game.executedToday && own.alive && !game.nominations.some(n => n.nominator === self.seat)) {
+    const candidates = game.players.filter(p => !game.nominations.some(n => n.nominee === p.seat)).map(p => p.seat);
+    if (candidates.length) plans.push({ key: 'nominate-' + game.dayNumber + '-' + game.nominations.length, deadlineAt: game.phaseDeadline,
+      task: { kind: 'nominate', candidates } });
+  }
+  return plans;
+}
+
+export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, operationId: string): SeatActionCommand {
+  switch (answer.kind) {
+    case 'choosePlayers': return { type: 'decision.answer', decisionId: plan.decisionId!, answer: [...answer.seats] };
+    case 'chooseRole': return { type: 'decision.answer', decisionId: plan.decisionId!, answer: answer.roleId };
+    case 'chooseAlignment': return { type: 'decision.answer', decisionId: plan.decisionId!, answer: answer.alignment };
+    case 'nominate': return { type: 'nominate', nominee: answer.targetSeat };
+    case 'vote': return { type: 'vote.set', voteId: plan.voteId!, raised: answer.raised, useDeadVote: answer.useDeadVote };
+    case 'ability': return { type: 'publicClaim', claim: { type: plan.ability!, target: Number(answer.optionId), intentId: operationId } };
+    default: throw new Error('No player operation for this answer');
+  }
+}
+
+export function defaultAnswer(task: PlayerActionTask): PlayerActionAnswer | undefined {
+  switch (task.kind) {
+    case 'vote': return { kind: 'vote', raised: false, useDeadVote: false };
+    case 'choosePlayers': return task.candidates.length >= task.min ? { kind: 'choosePlayers', seats: task.candidates.slice(0, task.min) } : undefined;
+    case 'chooseRole': return task.allowSkip ? { kind: 'chooseRole', roleId: null } : task.candidates.length ? { kind: 'chooseRole', roleId: task.candidates[0]! } : undefined;
+    case 'chooseAlignment': return task.candidates.length ? { kind: 'chooseAlignment', alignment: task.candidates[0]! } : undefined;
+  }
+}

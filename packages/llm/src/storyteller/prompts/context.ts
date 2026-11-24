@@ -6,14 +6,24 @@ export type { StorytellerContextSnapshot } from '@ticktale/core';
 
 export type PromptScriptRole = StorytellerContextSnapshot['scriptRoles'][number];
 
+export interface FullRuleKnowledge {
+  readonly version: string;
+  readonly sections: readonly {
+    readonly roleId: string;
+    readonly section: 'ability' | 'operation' | 'rules';
+    readonly title: string;
+    readonly text: string;
+    readonly sourceRevision?: number;
+    readonly paragraphIds: readonly string[];
+  }[];
+}
+
 /**
  * 可选的对局上下文。当前由调用方决定是否提供；server 接线不在提示词层内完成。
  * 所有字段都会经过白名单投影，不能直接传入引擎对象。
  */
 export interface StorytellerPromptContext {
-  readonly ruleKnowledge?: { readonly version: string; readonly packets: readonly {
-    readonly id: string; readonly text: string; readonly sourceRevision: number;
-  }[] };
+  readonly ruleKnowledge?: FullRuleKnowledge;
   readonly gameId?: string;
   readonly phase?: 'setup' | 'night' | 'day';
   readonly night?: number;
@@ -81,14 +91,33 @@ function projectHistoryEntry(entry: PromptHistoryEntry): Record<string, unknown>
     event: journalEventSchema.parse(entry.event) };
 }
 
+function projectRuleKnowledge(knowledge: FullRuleKnowledge): FullRuleKnowledge {
+  if (knowledge === null || typeof knowledge !== 'object' || 'packets' in knowledge
+    || typeof knowledge.version !== 'string' || !knowledge.version.trim()
+    || !Array.isArray(knowledge.sections) || !knowledge.sections.length) {
+    throw new Error('缺少完整主持规则资料');
+  }
+  const sections = knowledge.sections.map((entry: FullRuleKnowledge['sections'][number]) => {
+    if (entry === null || typeof entry !== 'object') throw new Error('主持规则章节无效');
+    const { roleId, section, title, text, sourceRevision, paragraphIds } = entry;
+    if (typeof roleId !== 'string' || !roleId.trim()
+      || (section !== 'ability' && section !== 'operation' && section !== 'rules')
+      || typeof title !== 'string' || !title.trim() || typeof text !== 'string' || !text.trim()
+      || (sourceRevision !== undefined && !Number.isFinite(sourceRevision))
+      || !Array.isArray(paragraphIds) || paragraphIds.length === 0 || !paragraphIds.every(id => typeof id === 'string' && id.trim())) {
+      throw new Error('主持规则章节无效');
+    }
+    return { roleId, section, title, text, paragraphIds: [...paragraphIds],
+      ...(sourceRevision === undefined ? {} : { sourceRevision }) };
+  });
+  return { version: knowledge.version, sections };
+}
+
 /** Whitelist at the final prompt boundary, including nested history metadata. */
 export function projectPromptContext(context?: StorytellerPromptContext): Record<string, unknown> | undefined {
   if (!context) return undefined;
   const data: Record<string, unknown> = {};
-  if (context.ruleKnowledge) data.ruleKnowledge = {
-    version: context.ruleKnowledge.version,
-    packets: context.ruleKnowledge.packets.map(({ id, text, sourceRevision }) => ({ id, text, sourceRevision })),
-  };
+  if (context.ruleKnowledge !== undefined) data.ruleKnowledge = projectRuleKnowledge(context.ruleKnowledge);
   for (const key of ['gameId', 'phase', 'night', 'day', 'pendingExecution'] as const) {
     if (context[key] !== undefined) data[key] = context[key];
   }

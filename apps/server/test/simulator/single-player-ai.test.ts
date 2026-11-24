@@ -9,11 +9,12 @@ import {
 import { PROTOCOL_VERSION, clientRequestSchema, type AccountProfileDto, type ClientRequest } from '@ticktale/protocol';
 import { createAccountServices } from '../../src/application/accounts/services.js';
 import { createApplication } from '../../src/application/create-application.js';
+import { createReleaseGate } from '../../src/infrastructure/release-gate.js';
 import { createSinglePlayerService } from '../../src/application/simulator/single-player.js';
 
 const owner: AccountProfileDto = { id: 'owner', username: 'owner', displayName: '用户', email: 'owner@example.com', avatar: null, createdAt: 0, recordsVisibility: 'private', role: 'user' };
-const cleanup: (() => void)[] = [];
-afterEach(() => { cleanup.splice(0).forEach(dispose => dispose()); vi.unstubAllGlobals(); });
+const cleanup: (() => void | Promise<void>)[] = [];
+afterEach(async () => { await Promise.all(cleanup.splice(0).map(dispose => dispose())); vi.unstubAllGlobals(); });
 const random: RandomSource = { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => [...items] };
 async function fixture(configured = true) {
   const services = createAccountServices(
@@ -25,9 +26,10 @@ async function fixture(configured = true) {
     const preset = await services.aiPresets.create({ name: '测试模型', baseUrl: 'https://model.example.com/chat/completions' });
     await services.aiSettings.update(owner.id as AccountId, [{ id: 'main', presetId: preset.id, model: 'test', apiKey: 'test-key' }]);
   }
-  const service = createSinglePlayerService({ createRuntime: (now, progression) => createApplication(services, 'session', { ...progression, now, random, manualClock: true, recordGame: false }) });
+  const release = createReleaseGate({ now: () => 0 });
+  const service = createSinglePlayerService({ createRuntime: (now, progression) => createApplication(services, 'session', { ...progression, releaseGames: release.games('simulator'), now, random, manualClock: true, recordGame: false }) });
   cleanup.push(() => service.dispose());
-  return { service, services };
+  return { service, services, release };
 }
 function command(type: ClientRequest['type'], payload: unknown) {
   return clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type, payload });
@@ -60,6 +62,34 @@ it('rejects AI mode without a configured model and preserves the manual simulati
   await expect(service.create(owner, { mode: 'ai-storyteller' })).rejects.toMatchObject({ code: 'ai-model-unavailable' });
   expect((await service.mine(owner, 'ai-storyteller')).state).toBeNull();
   expect((await service.mine(owner)).state?.id).toBe(manual.id);
+});
+
+it('awaits an old simulator storyteller HTTP receipt across a restart', async () => {
+  const { service, release } = await fixture();
+  let finish!: () => void;
+  const response = new Promise<void>(resolve => { finish = resolve; });
+  const fetch = vi.fn(async () => { await response; return { ok: false, status: 500 }; });
+  vi.stubGlobal('fetch', fetch);
+  try {
+    let sim = (await service.create(owner, { mode: 'ai-storyteller' })).state!;
+    const run = (type: ClientRequest['type'], payload: Record<string, unknown> = {}) => service.operate(owner, sim.id, {
+      type: 'request', actorId: sim.hostId, request: command(type, { roomId: sim.snapshot.room.id, ...payload }),
+    });
+    await run('room.setScript', { script: { id: 'test', name: '测试',
+      roles: ['soldier', 'mayor', 'slayer', 'chef', 'empath', 'washerwoman', 'poisoner', 'imp'], minPlayers: 5, maxPlayers: 15 } });
+    sim = (await run('game.start')).state!;
+    const next = sim.tasks.find(task => task.action === 'progress')!;
+    await service.operate(owner, sim.id, { type: 'progress', taskId: next.id });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    let replaced = false;
+    const restart = service.operate(owner, sim.id, { type: 'restart' }).then(result => { replaced = true; return result; });
+    await new Promise(resolve => setTimeout(resolve, 1050));
+    expect(replaced).toBe(false);
+    expect(release.status().active.simulator).toBe(1);
+    finish();
+    expect((await restart).state!.id).not.toBe(sim.id);
+    expect(release.status().active.simulator).toBe(0);
+  } finally { finish(); }
 });
 
 it('lets the saved model host while collecting player actions without exposing storyteller truth', async () => {

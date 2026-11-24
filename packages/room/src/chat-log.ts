@@ -47,6 +47,9 @@ export interface ChatLog {
   readonly size: number;
   send(sender: ChatParticipant, channel: ChatChannel, body: string): ChatEntry;
   history(viewerId: AccountId, channel: ChatChannel, options: ChatPageOptions): ChatPage;
+  /** Internal only. Includes all public chat and this account's direct threads. */
+  authorizedCount(viewerId: AccountId): number;
+  authorizedEntries(viewerId: AccountId): readonly ChatEntry[];
   clear(): void;
 }
 
@@ -64,6 +67,11 @@ function directKey(left: AccountId, right: AccountId): string {
 
 function channelKey(viewerId: AccountId, channel: ChatChannel): string {
   return channel.kind === 'public' ? PUBLIC_KEY : directKey(viewerId, channel.peer.accountId);
+}
+
+export function chatEntryId(gameId: GameId, entry: ChatEntry): string {
+  const channel = entry.recipient ? [entry.sender.accountId, entry.recipient.accountId].sort() : PUBLIC_KEY;
+  return `chat:${JSON.stringify([gameId, channel, entry.seq])}`;
 }
 
 function validateBody(value: string): string {
@@ -92,6 +100,7 @@ export function createChatLog(deps: ChatLogDeps): ChatLog {
     throw new RoomError('invalid-configuration', 'invalid chat budget');
   }
   const channels = new Map<string, ChatEntry[]>();
+  const directEntries = new Map<AccountId, ChatEntry[]>();
   const rates = new Map<AccountId, number[]>();
   let total = 0;
 
@@ -135,6 +144,13 @@ export function createChatLog(deps: ChatLogDeps): ChatLog {
         body: text,
       };
       entries.push(entry);
+      if (entry.recipient) {
+        for (const { accountId } of [entry.sender, entry.recipient]) {
+          let direct = directEntries.get(accountId);
+          if (!direct) { direct = []; directEntries.set(accountId, direct); }
+          direct.push(entry);
+        }
+      }
       total += 1;
       return copyEntry(entry);
     },
@@ -157,8 +173,15 @@ export function createChatLog(deps: ChatLogDeps): ChatLog {
         hasMore: options.afterOffset + page.length < entries.length,
       };
     },
+    authorizedCount(viewerId) {
+      return (channels.get(PUBLIC_KEY)?.length ?? 0) + (directEntries.get(viewerId)?.length ?? 0);
+    },
+    authorizedEntries(viewerId) {
+      return [...(channels.get(PUBLIC_KEY) ?? []), ...(directEntries.get(viewerId) ?? [])].map(copyEntry);
+    },
     clear() {
       channels.clear();
+      directEntries.clear();
       rates.clear();
       total = 0;
     },

@@ -15,7 +15,7 @@ import type { RoomGameCommand, RoomCommandResult } from './game-command.js';
 import type { FinishedGame, FinishedGamePlayer } from './game-outcome.js';
 import { createGameSession } from './game-session.js';
 import { assertDeliveryDelay, DEFAULT_DELIVERY_DELAY, type DeliveryDelay } from './delivery-clock.js';
-import type { GameJournalPage, GameSession, GameSessionSnapshot } from './game-session.js';
+import type { GameJournalPage, GameSession, GameSessionSnapshot, PublishedChat, SeatHistoryEvent } from './game-session.js';
 import type { ChatChannel, ChatEntry, ChatPage } from './chat-log.js';
 import {
   actorSnapshot, assertGeneratedGameId, assertGeneratedRoomCode, assertIdentifier, assertRoomCode, isRoomKey, leaveSeat,
@@ -86,15 +86,46 @@ export type ChatChannelInput =
   | { readonly kind: 'public' }
   | { readonly kind: 'direct'; readonly peerAccountId: AccountId };
 
+export interface ChatOperation {
+  readonly gameId: string;
+  readonly seat: number;
+  readonly operationId: string;
+}
+
+interface SeatActionGuard extends ChatOperation {
+  valid(snapshot: GameSessionSnapshot): boolean;
+}
+
+export interface ChatReceipt {
+  readonly gameId: string;
+  readonly playerId: string;
+  readonly operationId: string;
+  readonly accepted: true;
+  readonly channel: 'public' | 'direct';
+  readonly peerAccountId?: string;
+  readonly entryId: string;
+  readonly seq: number;
+}
+
 /** 房间层发布的聊天事件；recipients 由当前成员表计算，宿主只负责按账号投递。 */
 export interface RoomChatEvent {
+  readonly receipt?: ChatReceipt;
   readonly operationId?: string;
   readonly position: GameSession['chatPosition'];
+  readonly publication: PublishedChat;
+  readonly seatRecipients: readonly { readonly accountId: AccountId; readonly seat: number }[];
   readonly roomId: RoomId;
   readonly gameId: GameId;
   readonly channel: 'public' | 'direct';
   readonly recipients: readonly AccountId[];
   readonly entry: ChatEntry;
+}
+
+export interface RoomSeatHistory {
+  readonly head: number;
+  readonly snapshot: GameSessionSnapshot;
+  readonly names: GameSession['seatNames'];
+  readonly events: readonly SeatHistoryEvent[];
 }
 
 export interface RoomManagerDeps {
@@ -124,7 +155,7 @@ export interface RoomManagerDeps {
   readonly onChat?: (event: RoomChatEvent) => void;
   /** Supplies a globally unique virtual identity without creating an account. */
   readonly aiMemberId?: () => AccountId;
-  readonly onGameStarted?: (room: RoomView, gameId: GameId) => void;
+  readonly onGameStarted?: (room: RoomView, gameId: GameId, scriptRoleIds: readonly string[]) => void;
   readonly onRoomEnded?: (roomId: RoomId, gameId: GameId) => void;
   readonly onRoomDisposed?: (roomId: RoomId, gameId: GameId) => void;
   readonly aiAvailable?: (ownerId: AccountId) => Promise<boolean>;
@@ -138,7 +169,7 @@ export interface RoomManagerDeps {
 }
 
 export interface RoomManager {
-  grimoireOperation(roomId: RoomId, actorId: AccountId, operation: GrimoireOperation, grantId: string): Promise<void>;
+  grimoireOperation(roomId: RoomId, actorId: AccountId, operation: GrimoireOperation, grantId: string, guard?: SeatActionGuard): Promise<void>;
   chooseStoryteller(roomId: RoomId, actorId: AccountId, kind: 'human' | 'ai'): Promise<RoomView>;
   retryStoryteller(roomId: RoomId, actorId: AccountId): Promise<void>;
   create(actor: RoomActor, input: CreateRoomInput): Promise<RoomView>;
@@ -189,18 +220,21 @@ export interface RoomManager {
   /** accepted 在配置校验与 playing CAS 后兑现；completed 等首夜及终局持久化完成。 */
   startGame(roomId: RoomId, actorId: AccountId, configuration?: RoomStartConfiguration): RoomOperation<StartGameResult>;
   /** 房间层完成账号→座位映射后转发 core 命令；写操作仍走同一串行队列。 */
-  dispatch(roomId: RoomId, actorId: AccountId, command: RoomGameCommand): RoomOperation<RoomCommandResult>;
+  dispatch(roomId: RoomId, actorId: AccountId, command: RoomGameCommand, guard?: SeatActionGuard): RoomOperation<RoomCommandResult>;
   getGameSnapshot(roomId: RoomId, actorId: AccountId): Promise<GameSessionSnapshot>;
   /**
    * 按查看者权限拉取一页对局日志。`afterOffset` 是送达顺序里的位置下标，
    * 不是 seq；`limit` 由宿主固定，客户端不能传。鉴权与成员校验同快照。
    */
   getGameJournal(roomId: RoomId, actorId: AccountId, afterOffset: number, epoch: string, limit: number): Promise<GameJournalPage>;
+  /** Internal actor-authorized facts for a particular seat and game. */
+  getSeatHistory(roomId: RoomId, actorId: AccountId, gameId: GameId, seat: number, knownHead?: number): Promise<RoomSeatHistory>;
   /** 向公聊或与某位成员的私聊追加一条消息；鉴权与成员校验同快照。 */
-  chatSend(roomId: RoomId, actorId: AccountId, channel: ChatChannelInput, body: string, operationId?: string, canDeliver?: (snapshot: GameSessionSnapshot) => boolean): Promise<void>;
+  chatSend(roomId: RoomId, actorId: AccountId, channel: ChatChannelInput, body: string, operation?: ChatOperation, canDeliver?: (snapshot: GameSessionSnapshot) => boolean): Promise<ChatReceipt | undefined>;
+  readChatReceipt(roomId: RoomId, actorId: AccountId, channel: ChatChannelInput, operation: ChatOperation): Promise<ChatReceipt | undefined>;
   /** 按频道游标拉取聊天页；私聊只允许查看自己参与的线程。 */
   getChatHistory(roomId: RoomId, actorId: AccountId, channel: ChatChannelInput, afterOffset: number, limit: number): Promise<ChatPage>;
-  setVote(roomId: RoomId, actorId: AccountId, voteId: string, raised: boolean, useDeadVote: boolean): Promise<void>;
+  setVote(roomId: RoomId, actorId: AccountId, voteId: string, raised: boolean, useDeadVote: boolean, guard?: SeatActionGuard): Promise<void>;
   advanceVote(roomId: RoomId, actorId: AccountId, voteId: string): Promise<void>;
   setStorytellerMode(roomId: RoomId, actorId: AccountId, mode: StorytellerMode): Promise<void>;
   /** 对局时钟与自动决策；宿主按交互需要高频调用（当前 250ms）。 */
@@ -216,7 +250,7 @@ export interface RoomManager {
   getGameView(roomId: RoomId, actorId: AccountId, options?: GameProjectionOptions): Promise<GameView>;
   /** 说书人看全部待决策，玩家只看自己的，未入座成员看不到。 */
   pendingDecisions(roomId: RoomId, actorId: AccountId): Promise<readonly PendingDecision[]>;
-  answerDecision(roomId: RoomId, actorId: AccountId, decisionId: DecisionId, answer: unknown): Promise<void>;
+  answerDecision(roomId: RoomId, actorId: AccountId, decisionId: DecisionId, answer: unknown, guard?: SeatActionGuard): Promise<void>;
   abandonDecision(roomId: RoomId, actorId: AccountId, decisionId: DecisionId): Promise<void>;
 }
 
@@ -234,7 +268,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
   const accountQueue = createRoomCommandQueue();
   const accountKey = (accountId: AccountId): RoomId => `account:${accountId}` as RoomId;
   const sessions = new Map<RoomId, GameSession>();
-  const deliveredOperations = new WeakMap<GameSession, Map<string, string>>();
+  const deliveredOperations = new WeakMap<GameSession, Map<string, ChatReceipt>>();
   const writers = new Set<RoomId>();
   let disposed = false;
   const finishedRoomTtlMs = deps.finishedRoomTtlMs ?? DEFAULT_FINISHED_ROOM_TTL_MS;
@@ -414,6 +448,20 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       peer: { accountId: input.peerAccountId, displayName: peer?.displayName ?? '', ...(peer?.avatar ? { avatar: peer.avatar } : {}) },
     };
   };
+  function chatOperationRecord(id: RoomId, actorId: AccountId, channel: ChatChannelInput, operation: ChatOperation,
+    { room, member, session }: Awaited<ReturnType<typeof loadSession>>) {
+    if (disposed || sessions.get(id) !== session || session.gameId !== operation.gameId)
+      throw new RoomError('game-not-started', 'chat operation game changed');
+    if (member.seat === null || member.seat !== operation.seat || isHumanStoryteller(room, actorId))
+      throw new RoomError('forbidden', 'chat operation seat changed');
+    if (!operation.operationId) throw new RoomError('invalid-request', 'missing chat operation ID');
+    const key = JSON.stringify([actorId, operation.seat, operation.operationId]);
+    const previous = deliveredOperations.get(session)?.get(key);
+    const peer = channel.kind === 'direct' ? channel.peerAccountId : undefined;
+    if (previous && (previous.channel !== channel.kind || previous.peerAccountId !== peer))
+      throw new RoomError('invalid-request', 'chat operation recipient changed');
+    return { key, previous };
+  }
   const findDecision = (session: GameSession, decisionId: DecisionId): PendingDecision | undefined =>
     session.pending.find((candidate) => candidate.id === decisionId);
   /**
@@ -580,7 +628,18 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     },
   };
 
-  const dispatchOwned = (id: RoomId, actorId: AccountId, command: RoomGameCommand): RoomOperation<RoomCommandResult> => {
+  function guardAction(id: RoomId, room: Room, session: GameSession, actorId: AccountId, guard?: SeatActionGuard) {
+    if (!guard) return;
+    if (disposed || session !== sessions.get(id) || session.gameId !== guard.gameId)
+      throw new RoomError('game-not-started', 'seat operation belongs to another game');
+    const member = requireMember(room, actorId);
+    if (!guard.operationId || member.seat !== guard.seat || member.seat === null || isHumanStoryteller(room, actorId))
+      throw new RoomError('forbidden', 'seat operation binding is invalid');
+    if (!guard.valid(session.snapshot({ kind: 'player', seat: member.seat }, actorId)))
+      throw new RoomError('command-not-allowed', 'seat operation window closed');
+  }
+
+  const dispatchOwned = (id: RoomId, actorId: AccountId, command: RoomGameCommand, guard?: SeatActionGuard): RoomOperation<RoomCommandResult> => {
       return operate(id, async accept => {
         const room = await find(id);
         assertRoomAction(room, 'game');
@@ -589,6 +648,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         const actor = gameActor(room, actorId, command.type);
         let result: RoomCommandResult;
         try {
+          guardAction(id, room, session, actorId, guard);
           session.validate(command, actor);
           accept(session.gameId);
           result = await session.dispatch(command, actor, actorId);
@@ -1016,7 +1076,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         sessions.set(id, session);
         try {
           // Attach player controllers before the engine can suspend on a first-night choice.
-          deps.onGameStarted?.(roomView(playing), gameId);
+          deps.onGameStarted?.(roomView(playing), gameId, Object.freeze([...script.roles]));
           accept(gameId);
           notify(id);
           await session.start({
@@ -1040,8 +1100,8 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         return { room: roomView(playing), gameId };
       });
     },
-    dispatch(id, actorId, command) {
-      if (command.type !== 'publicClaim' && command.type !== 'reviewDeclaration') return dispatchOwned(id, actorId, command);
+    dispatch(id, actorId, command, guard) {
+      if (command.type !== 'publicClaim' && command.type !== 'reviewDeclaration') return dispatchOwned(id, actorId, command, guard);
       // Authentication and mailbox admission do not acquire a second engine writer.
       // The active ballot operation owns execution, persistence and terminal cleanup.
       let accept!: (value: { gameId: GameId }) => void;
@@ -1052,6 +1112,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         const actor = gameActor(room, actorId, command.type);
         const session = sessions.get(id);
         if (!session || disposed) throw new RoomError('invalid-game', 'session unavailable');
+        guardAction(id, room, session, actorId, guard);
         if (command.type === 'reviewDeclaration') {
           assertRoomAction(room, 'game');
           // Review settles a suspended declaration without acquiring its engine writer.
@@ -1068,7 +1129,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           accept({ gameId: session.gameId });
           return result;
         }
-        const owned = dispatchOwned(id, actorId, command);
+        const owned = dispatchOwned(id, actorId, command, guard);
         accept(await owned.accepted);
         return owned.completed;
       })();
@@ -1076,8 +1137,9 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       void completed.catch(reject);
       return { accepted, completed };
     },
-    async grimoireOperation(id, actorId, operation, grantId) {
+    async grimoireOperation(id, actorId, operation, grantId, guard) {
       const { room, member, session } = await loadSession(id, actorId);
+      guardAction(id, room, session, actorId, guard);
       session.grimoireOperation(operation, grantId, gameViewer(room, member, actorId), actorId);
     },
     async getGameSnapshot(id, actorId) {
@@ -1089,43 +1151,68 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       const { room, member, session } = await loadSession(id, actorId);
       return session.journalPage(gameViewer(room, member, actorId), { afterOffset, epoch, limit });
     },
-    async chatSend(id, actorId, channel, body, operationId, canDeliver) {
+    async getSeatHistory(id, actorId, gameId, seat, knownHead) {
       const { room, member, session } = await loadSession(id, actorId);
-      const resolved = chatChannel(room, member, channel, true);
-      const key = operationId === undefined ? undefined : JSON.stringify([actorId, operationId]);
-      const fingerprint = JSON.stringify([resolved.kind === 'direct' ? resolved.peer.accountId : null, body]);
-      const previous = key && deliveredOperations.get(session)?.get(key);
-      if (previous !== undefined) {
-        if (previous !== fingerprint) throw new RoomError('invalid-request', '同一消息操作的内容发生变化');
-        return;
+      if (disposed || sessions.get(id) !== session || session.gameId !== gameId) {
+        throw new RoomError('game-not-started', 'game changed during seat history lookup');
       }
+      const viewer = gameViewer(room, member, actorId);
+      if (viewer.kind !== 'player' || viewer.seat !== seat) throw new RoomError('forbidden', 'seat history requires its current player');
+      const snapshot = session.snapshot(viewer, actorId);
+      const names = new Map(session.seatNames.map(({ seat, name }) => [seat, name]));
+      for (const member of room.members) if (member.seat !== null) names.set(member.seat, member.displayName);
+      const head = session.seatHistoryHead(seat, actorId);
+      return { snapshot: { ...snapshot, busy: writers.has(id) || snapshot.busy }, head,
+        names: [...names].map(([seat, name]) => ({ seat, name })), events: knownHead === head ? [] : session.seatHistory(seat, actorId) };
+    },
+    async readChatReceipt(id, actorId, channel, operation) {
+      const current = await loadSession(id, actorId);
+      return chatOperationRecord(id, actorId, channel, operation, current).previous;
+    },
+    async chatSend(id, actorId, channel, body, operation, canDeliver) {
+      const current = await loadSession(id, actorId);
+      const { room, member, session } = current;
+      const record = operation && chatOperationRecord(id, actorId, channel, operation, current);
+      if (record?.previous) return record.previous;
+      const resolved = chatChannel(room, member, channel, true);
       if (canDeliver && !canDeliver(session.snapshot(gameViewer(room, member, actorId), actorId)))
         throw new RoomError('game-busy', '发言窗口已改变');
-      const entry = session.chatSend(
+      const publication = session.chatSend(
         { accountId: member.accountId, displayName: member.displayName, ...(member.avatar ? { avatar: member.avatar } : {}) },
         resolved,
         body,
       );
-      if (key !== undefined) {
-        const committed = deliveredOperations.get(session) ?? new Map<string, string>();
-        committed.set(key, fingerprint); deliveredOperations.set(session, committed);
+      const receipt = operation && Object.freeze({
+        gameId: session.gameId, playerId: actorId, operationId: operation.operationId, accepted: true as const,
+        channel: resolved.kind, ...(resolved.kind === 'direct' ? { peerAccountId: resolved.peer.accountId } : {}),
+        entryId: publication.id, seq: publication.entry.seq,
+      });
+      if (record && receipt) {
+        const committed = deliveredOperations.get(session) ?? new Map<string, ChatReceipt>();
+        committed.set(record.key, receipt);
+        deliveredOperations.set(session, committed);
       }
       const recipients = resolved.kind === 'public'
         ? room.members.map(candidate => candidate.accountId)
         : [member.accountId, resolved.peer.accountId];
+      const seatRecipients = room.members.flatMap(candidate => candidate.seat !== null && recipients.includes(candidate.accountId)
+        && !isHumanStoryteller(room, candidate.accountId) ? [{ accountId: candidate.accountId, seat: candidate.seat }] : []);
       try {
-        deps.onChat?.({ roomId: id, gameId: session.gameId, channel: resolved.kind, recipients, entry,
-          position: session.chatPosition, ...(operationId ? { operationId } : {}) });
+        const pushed = deps.onChat?.({ roomId: id, gameId: session.gameId, channel: resolved.kind, recipients, entry: publication.entry, publication, seatRecipients,
+          position: session.chatPosition, ...(receipt ? { operationId: receipt.operationId, receipt } : {}) });
+        void Promise.resolve(pushed).catch(() => {});
       } catch { /* 推送失败不能回滚已写入的内存消息 */ }
+      return receipt;
     },
     async getChatHistory(id, actorId, channel, afterOffset, limit) {
       const { room, member, session } = await loadSession(id, actorId);
       const resolved = chatChannel(room, member, channel, false);
       return session.chatHistory(member.accountId, resolved, { afterOffset, limit });
     },
-    async setVote(id, actorId, voteId, raised, useDeadVote) {
+    async setVote(id, actorId, voteId, raised, useDeadVote, guard) {
       const { room, member, session } = await loadSession(id, actorId);
       if (member.seat === null || isHumanStoryteller(room, actorId)) throw new RoomError('forbidden', 'only seated players can vote');
+      guardAction(id, room, session, actorId, guard);
       session.setVote(member.seat, voteId, raised, useDeadVote);
     },
     async advanceVote(id, actorId, voteId) {
@@ -1195,13 +1282,14 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       if (member.seat === null) return [];
       return session.pending.filter((decision) => decision.ownerSeat === member.seat);
     },
-    async answerDecision(id, actorId, decisionId, answer) {
+    async answerDecision(id, actorId, decisionId, answer, guard) {
       const { room, member, session } = await loadSession(id, actorId);
       const decision = findDecision(session, decisionId);
       if (!decision) {
         if (session.closed) throw new RoomError('decision-closed', 'the decision gateway is closed');
         throw new RoomError('decision-not-found', `no pending decision ${String(decisionId)}`);
       }
+      guardAction(id, room, session, actorId, guard);
       assertDecisionOwner(room, member, decision, actorId);
       try {
         session.answer(decisionId, answer, isHumanStoryteller(room, actorId));

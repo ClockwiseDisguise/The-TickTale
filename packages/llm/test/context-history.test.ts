@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { journalCategory, type JournalEntry, type JournalEvent, type StorytellerQuestion } from '@ticktale/core';
-import { buildStorytellerContext, projectPromptContext } from '../src/storyteller/prompts/context.js';
+import { buildStorytellerContext, projectPromptContext, type StorytellerPromptContext } from '../src/storyteller/prompts/context.js';
+import { buildStorytellerPrompt, MAX_STORYTELLER_PROMPT_CHARS } from '../src/storyteller/prompts/prompt.js';
 
 function entry(seq: number, day: number, event: JournalEvent, actionId?: string): JournalEntry {
   return { id: `g:j${seq}`, seq, day, phase: day === 1 ? 'day' : 'night', category: journalCategory(event),
@@ -22,6 +23,33 @@ const snapshot = () => ({ gameId: 'g', phase: 'night' as const, day: 2,
   ] });
 
 describe('storyteller decision context', () => {
+  it('projects only full section text and its provenance fields', () => {
+    const section = { roleId: 'empath', section: 'rules' as const, title: '规则细节',
+      text: '夜'.repeat(900), sourceRevision: 15, paragraphIds: ['Empath.rules.one'] };
+    const input = { ruleKnowledge: { version: 'full-source-version', internalDigest: 'omit',
+      sections: [{ ...section, internalSource: 'omit' }] } };
+    expect(projectPromptContext(input)?.ruleKnowledge).toEqual({ version: 'full-source-version', sections: [section] });
+  });
+
+  it.each([{ ids: [] }, { ids: [' '] }])('rejects missing provenance $ids', ({ ids }) => {
+    expect(() => projectPromptContext({ ruleKnowledge: { version: 'v', sections: [{ roleId: 'empath',
+      section: 'rules', title: '规则', text: '完整正文', paragraphIds: ids }] } })).toThrow('主持规则章节无效');
+  });
+
+  it('reports missing sections and rejects the legacy packet structure', () => {
+    expect(() => projectPromptContext({ ruleKnowledge: { version: 'full-source-version', sections: [] } }))
+      .toThrow('缺少完整主持规则资料');
+    const retired = { ruleKnowledge: { version: 'old', packets: [{ id: 'old', text: 'old', sourceRevision: 1 }] } };
+    expect(() => projectPromptContext(retired as unknown as StorytellerPromptContext)).toThrow('缺少完整主持规则资料');
+  });
+
+  it('rejects an oversized rule section without clipping its text', () => {
+    expect(() => buildStorytellerPrompt(question, { ruleKnowledge: { version: 'full-source-version',
+      sections: [{ roleId: 'empath', section: 'rules', title: '规则细节',
+        text: '夜'.repeat(MAX_STORYTELLER_PROMPT_CHARS), paragraphIds: ['Empath.rules.one'] }] } }))
+      .toThrow('超出提示词预算');
+  });
+
   it('includes script, known identity, released public facts and public speech with provenance', () => {
     const input = { ...snapshot(), releasedJournalSeqs: [2,3,4], script: {id: 'trouble-brewing', name: '暗流涌动', minPlayers: 5, maxPlayers: 15},
       knownIdentities: [{seat: 2, role: 'empath', alignment: 'good' as const}],

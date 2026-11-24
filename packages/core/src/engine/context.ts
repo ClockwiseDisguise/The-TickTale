@@ -613,6 +613,7 @@ function createChooseContext(
     const question: ChooseRoleQuestion = {
       actorSeat: self.seat, roleId: self.role,
       type: 'chooseRole',
+      optional: options.optional === true,
       prompt: options.prompt,
       candidates: options.candidates,
     };

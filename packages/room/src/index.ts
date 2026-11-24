@@ -16,13 +16,13 @@ export type { DeliveryDelay } from './delivery-clock.js';
 export type { StorytellerContextSnapshot } from '@ticktale/core';
 export type {
   GameJournalPageOptions, GameJournalPage, GameSession, GameSessionDeps, GameSessionSnapshot,
-  SessionLifecycle, SessionDayStage, SessionVotingView,
+  PublishedChat, SessionLifecycle, SessionDayStage, SessionVotingView,
 } from './game-session.js';
 export { isStorytellerCommand, toEngineCommand } from './game-command.js';
 export type { RoomGameCommand, RoomCommandResult } from './game-command.js';
 export { createRoomManager } from './room-manager.js';
 export type {
-  ChatChannelInput, CreateRoomInput, ListRoomsInput, RoomChatEvent, RoomManager, RoomManagerDeps, StartGameResult, RoomOperation,
+  ChatChannelInput, ChatOperation, ChatReceipt, CreateRoomInput, ListRoomsInput, RoomChatEvent, RoomManager, RoomManagerDeps, RoomSeatHistory, StartGameResult, RoomOperation,
 } from './room-manager.js';
 export {
   CHAT_ACCOUNT_BURST, CHAT_DEFAULT_PAGE_SIZE, CHAT_GAME_ENTRY_BUDGET, CHAT_MESSAGE_MAX_CODE_POINTS, CHAT_RATE_WINDOW_MS,

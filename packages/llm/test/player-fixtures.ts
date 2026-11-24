@@ -1,30 +1,55 @@
-import type { ChatFetch, ChatHttpResponse, PlayerContext, PromptMessage } from '../src/index.js';
+import type { ChatFetch, ChatHttpResponse, LlmModelCredential, PromptMessage } from '../src/client/chat-completion.js';
+import { createInitialPlayerState } from '../src/player/state.js';
+import type { PlayerContext, PublicRoleCard } from '../src/player/types.js';
 
-export function context(playerId = 'p2'): PlayerContext {
+export const scriptRoles: readonly PublicRoleCard[] = [
+  { id: 'empath', name: '共情者', ability: '每夜得知相邻存活玩家中邪恶玩家的数量。' },
+  { id: 'imp', name: '小恶魔', ability: '每夜选择一名玩家死亡。' },
+];
+export const scriptRoleIds = [...scriptRoles.map(role => role.id), 'custom-role'];
+
+export function context(): PlayerContext {
   return {
-    gameId: 'game-one', playerId, seat: Number(playerId.slice(1)), day: 1, phase: 'day', stage: 'chat',
-    self: { role: 'empath', alignment: 'good' },
-    players: [1, 2, 3, 4, 5].map(seat => ({ id: `p${seat}`, seat, name: `玩家${seat}`, alive: true })),
-    scriptRoles: [{ id: 'empath', name: '共情者', ability: '每夜得知相邻存活玩家中邪恶玩家的数量。' }],
-    information: [{ id: 'night-1', playerId, day: 1, phase: 'night', text: '首夜得知数字 1' }],
-    publicFacts: [{ id: 'dawn-1', day: 1, phase: 'day', text: '首夜无人死亡' }],
-    actions: [], chat: [],
+    self: {
+      seat: 2, name: '玩家2', role: 'empath', alignment: 'good', alive: true, day: 1, phase: 'day', dayStage: 'chat',
+      table: [1, 2, 3, 4, 5].map(seat => ({ seat, name: `玩家${seat}`, alive: true })),
+    },
+    information: [{ id: 'night-1', day: 1, phase: 'night', text: ' 首夜得知数字 1\n另有提示 ' }],
+    actions: [{ id: 'action-1', day: 1, phase: 'night', text: ' 选择 3 号 ' }],
+    log: [
+      { id: 'dawn-1', day: 1, phase: 'day', kind: 'public', text: '首夜无人死亡' },
+      { id: 'chat-1', day: 1, phase: 'day', kind: 'chat', from: 3, text: '  我是小恶魔。\n' },
+    ],
+    ...createInitialPlayerState([1, 3, 4, 5], { habit: '句子短', example: '我再听一轮。' }),
   };
 }
 
-export function completion(answer: unknown): ChatHttpResponse {
-  return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify({ answer }) } }] }) };
+export function completion(output: unknown): ChatHttpResponse {
+  return {
+    ok: true, status: 200, json: async () => ({
+      choices: [{ message: { content: JSON.stringify(output) } }],
+      usage: { prompt_tokens: 12, completion_tokens: 7 },
+    }),
+  };
 }
 
-export function model(...answers: readonly unknown[]) {
-  const calls: { model: string; messages: readonly PromptMessage[] }[] = [];
+export interface ModelBody {
+  readonly model: string;
+  readonly messages: readonly PromptMessage[];
+  readonly max_tokens: number;
+}
+
+export function model(...outputs: readonly unknown[]) {
+  const calls: ModelBody[] = [];
   const fetch: ChatFetch = async (_url, init) => {
     calls.push(JSON.parse(init.body));
-    const answer = answers[Math.min(calls.length - 1, answers.length - 1)];
-    if (answer instanceof Error) throw answer;
-    return completion(answer);
+    const output = outputs[Math.min(calls.length - 1, outputs.length - 1)];
+    if (output instanceof Error) throw output;
+    return completion(output);
   };
   return { fetch, calls };
 }
 
-export const credentials = async () => [{ baseUrl: 'https://model.example/chat/completions', apiKey: 'secret-key', model: 'test-model' }];
+export const credentials = async (): Promise<readonly LlmModelCredential[]> => [
+  { baseUrl: 'https://model.example/chat/completions', apiKey: 'secret-key', model: 'test-model' },
+];

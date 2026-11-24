@@ -1,5 +1,5 @@
 import { nominateForTest } from './day-test-helpers.js';
-import type { GameId, RoomId } from '@ticktale/core';
+import type { AccountId, GameId, RoomId } from '@ticktale/core';
 import { createDecisionGateway } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
 import { createGameSession } from '../src/index.js';
@@ -38,6 +38,49 @@ function session(gateway = createDecisionGateway()) {
 }
 
 describe('game session', () => {
+  it('retains a provisional publication order through commit and a departed speaker in chat history', async () => {
+    const registry = createTestRegistry();
+    registry.register({ id: 'washerwoman', team: 'townsfolk', firstNightOrder: 1, hooks: {
+      onFirstNight: async ctx => {
+        await ctx.action.run('firstNight', async () => {
+          await ctx.choose.player({ prompt: 'choose', candidates: ctx.players });
+          await ctx.inform({ type: 'evilNeighborPairs', count: 1 });
+        });
+        await ctx.storyteller.decide({ type: 'freeform', prompt: 'confirm', schema: { parse: value => value } });
+      },
+    } });
+    const accountId = 'p1' as AccountId;
+    const spectator = { accountId: 'watcher' as AccountId, displayName: '离席前', seat: null };
+    const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom(),
+      members: [{ accountId, seat: 1 }, spectator] });
+    await game.start(request());
+    const night = game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+    try {
+      await expect.poll(() => game.pending[0]?.ownerSeat).toBe(1);
+      game.answer(game.pending[0]!.id, [3]);
+      await expect.poll(() => game.pending[0]?.kind).toBe('storyteller');
+      const history = () => game.seatHistory(1, accountId);
+      const choice = history().find(event => event.kind === 'journal' && event.entry.event.type === 'choice.made');
+      expect(choice).toBeDefined();
+      const received = history().find(event => event.kind === 'role-action');
+      expect(received).toMatchObject({ state: 'received', id: 'role-action:1:1:received', roleId: 'washerwoman' });
+      const beforeChat = game.seatHistoryHead(1, accountId);
+      const chat = game.chatSend(spectator, { kind: 'direct', peer: { accountId, displayName: '玩家' } }, '原话');
+      expect(chat.publishOrder).toBeGreaterThan(received!.publishOrder);
+      game.syncMembers([{ accountId, seat: 1 }]);
+      expect(game.seatHistoryHead(1, accountId)).toBe(beforeChat + 1);
+      expect(game.seatHistoryHead(1, accountId)).toBe(history().length);
+      game.answer(game.pending[0]!.id, true, true); await night;
+      const recovered = history().filter(event => event.kind === 'chat' || event.kind === 'journal' && event.entry.event.type === 'choice.made');
+      expect(recovered).toEqual([choice, { ...chat, from: { kind: 'spectator', id: spectator.accountId, name: '离席前' }, to: 1 }]);
+      const statuses = history().filter(event => event.kind === 'role-action');
+      expect(statuses).toEqual([received, expect.objectContaining({ state: 'completed', id: 'role-action:1:1:completed' })]);
+      expect(statuses[1]!.publishOrder).toBeGreaterThan(chat.publishOrder);
+      expect(history().filter(event => event.kind === 'role-action')).toEqual(statuses);
+      expect(game.seatHistory(2, 'p2' as AccountId).some(event => event.kind === 'chat' || event.kind === 'role-action')).toBe(false);
+    } finally { game.close(); await night.catch(() => {}); }
+  });
+
   it('publishes applied poison to the storyteller before the next night action finishes without exposing private state to players', async () => {
     const registry = createTestRegistry();
     registry.register({ id: 'poisoner', team: 'minion', firstNightOrder: 1, hooks: { onFirstNight: async ctx => {
@@ -49,6 +92,7 @@ describe('game session', () => {
     } } });
     const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom() });
     await game.start(request());
+    const visibleBefore = game.seatHistory(2, 'p2' as AccountId);
     const night = game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
     try {
       await expect.poll(() => game.pending[0]?.ownerSeat).toBe(4);
@@ -59,6 +103,7 @@ describe('game session', () => {
       expect(host.view?.kind === 'storyteller' && host.view.players[1]!.status.poisoned).toBe(true);
       const player = game.snapshot({ kind: 'player', seat: 2 });
       expect(player.view!.players[1]).not.toHaveProperty('status');
+      expect(game.seatHistory(2, 'p2' as AccountId)).toEqual(visibleBefore);
       expect(game.snapshot({ kind: 'spectator' }).view!.players[1]).not.toHaveProperty('status');
       game.answer(game.pending[0]!.id, [3]);
       await night;

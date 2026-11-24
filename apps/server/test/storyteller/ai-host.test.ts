@@ -7,12 +7,13 @@ import {
 } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, clientRequestSchema, snapshotSchema, type ClientRequest, type AccountProfileDto, type RoomViewDto } from '@ticktale/protocol';
 import { createAccountServices } from '../../src/application/accounts/services.js';
+import { createReleaseGate } from '../../src/infrastructure/release-gate.js';
 import { createApplication } from '../../src/application/create-application.js';
 import { createOfficialRegistry } from '@ticktale/characters';
 import { standardScript } from '../../src/application/rooms/roles.js';
 
-let dispose: (() => void) | undefined;
-afterEach(() => { dispose?.(); dispose = undefined; vi.unstubAllGlobals(); });
+let dispose: (() => Promise<void>) | undefined;
+afterEach(async () => { await dispose?.(); dispose = undefined; vi.unstubAllGlobals(); });
 
 it('connects an AI room to the saved model through the LLM package while the owner remains a player', async () => {
   const services = createAccountServices(
@@ -27,16 +28,20 @@ it('connects an AI room to the saved model through the LLM package while the own
   const owner: AccountProfileDto = { id: 'owner', username: 'owner', displayName: '房主', email: 'owner@example.com', avatar: null, role: 'user', recordsVisibility: 'private', createdAt: 0 };
   await services.aiSettings.update(owner.id as AccountId, [{ id: 'main', presetId: preset.id, model: 'test', apiKey: 'test-key' }]);
   const calls: string[] = [];
+  const release = createReleaseGate({ now: () => 0 });
+  let finishFetch!: () => void;
+  const responseReady = new Promise<void>(resolve => { finishFetch = resolve; });
   vi.stubGlobal('fetch', async (_url: string, input: { body: string }) => {
     const { messages } = JSON.parse(input.body) as { messages: { content: string }[] };
     const prompt = messages[1]!.content;
     calls.push(prompt);
+    await responseReady;
     const answer = prompt.split('示例信封：\n')[1]!.split('\n')[0]!;
     return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: answer } }] }) };
   });
   let now = 1_000;
-  const runtime = createApplication(services, 'session', { manualClock: true, recordGame: false, now: () => now });
-  dispose = runtime.dispose;
+  const runtime = createApplication(services, 'session', { releaseGames: release.games('ordinary'), manualClock: true, recordGame: false, now: () => now });
+  dispose = async () => { finishFetch(); await runtime.dispose(); };
   const request = async (actor: AccountProfileDto, type: ClientRequest['type'], payload: unknown) => runtime.application.request(actor, clientRequestSchema.parse({
     version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type, payload,
   }));
@@ -67,5 +72,11 @@ it('connects an AI room to the saved model through the LLM package while the own
   expect(snapshot.game?.players.every(player => player.role === undefined)).toBe(true);
   expect(snapshot.game?.decisions.every(decision => decision.ownerSeat === 1)).toBe(true);
   expect(calls.some(prompt => prompt.includes('【游戏上下文】'))).toBe(true);
+  const shutdown = runtime.dispose();
+  await new Promise(resolve => setTimeout(resolve, 1050));
+  expect(release.status().active.ordinary).toBe(1);
+  finishFetch();
+  await shutdown;
+  expect(release.status().active.ordinary).toBe(0);
 
 });

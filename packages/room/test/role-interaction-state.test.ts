@@ -9,9 +9,13 @@ function delivery(seq: number, event: JournalEntry['event'], overrides: Partial<
   return { id: `entry-${seq}`, seq, day: 1, phase: 'night', category: 'ability',
     audience: { kind: 'seat', seat: 1 }, actionId: 'death-action', event, ...overrides };
 }
-const acceptedChoice = delivery(1, { type: 'choice.made', chooserSeat: 1, displayRole: 'ravenkeeper', choiceKind: 'player', selection: { seats: [2] } });
-const receipt = delivery(2, { type: 'information.received', recipientSeat: 1, channel: 'ability', displayRole: 'ravenkeeper',
-  actualMessage: { type: 'playerRole', player: { seat: 2 }, role: 'empath' } });
+const acceptedChoiceEvent: Extract<JournalEntry['event'], { type: 'choice.made' }> =
+  { type: 'choice.made', chooserSeat: 1, displayRole: 'ravenkeeper', choiceKind: 'player', selection: { seats: [2] } };
+const acceptedChoice = delivery(1, acceptedChoiceEvent);
+const receiptEvent: Extract<JournalEntry['event'], { type: 'information.received' }> =
+  { type: 'information.received', recipientSeat: 1, channel: 'ability', displayRole: 'ravenkeeper',
+    actualMessage: { type: 'playerRole', player: { seat: 2 }, role: 'empath' } };
+const receipt = delivery(2, receiptEvent);
 function submitted() {
   const ledger = createRoleInteractionState(() => 'ravenkeeper');
   ledger.opened(choice(), 2);
@@ -75,6 +79,25 @@ it('does not complete an old identity instance from a delayed own ability receip
   expect(ledger.project(false, 1)[0]!.state).toBe('submitted');
 });
 
+it('does not bind a delayed accepted choice to an identity that has already changed', () => {
+  const ledger = createRoleInteractionState(() => 'ravenkeeper');
+  ledger.opened(choice(), 2);
+  ledger.answered(choice(), [2]);
+  ledger.identityChanged(1);
+  ledger.delivered(acceptedChoice);
+  expect(ledger.complete(2)).toEqual([]);
+});
+
+it('correlates the offered ability role and exposes the stored perceived role in status records', () => {
+  const ledger = createRoleInteractionState(() => 'monk');
+  ledger.progress({ id: 'internal:9', night: 2, actorSeat: 1, roleId: 'washerwoman', state: 'running', order: 100 });
+  ledger.opened(choice(), 2);
+  ledger.answered(choice(), [2]);
+  ledger.delivered(acceptedChoice);
+  expect(ledger.delivered(receipt)).toMatchObject({ roleId: 'monk', state: 'received' });
+  expect(ledger.complete(2)).toMatchObject([{ roleId: 'monk', state: 'completed' }]);
+});
+
 it('keeps received actions separate and ignores replayed earlier choice and receipt entries', () => {
   const ledger = submitted();
   ledger.delivered(receipt);
@@ -85,11 +108,24 @@ it('keeps received actions separate and ignores replayed earlier choice and rece
   expect(ledger.project(false, 1)).toMatchObject([
     { state: 'received', targets: [2] }, { state: 'submitted', targets: [3] },
   ]);
-  ledger.delivered({ ...acceptedChoice, seq: 3, actionId: 'second-action' });
-  ledger.delivered({ ...receipt, seq: 4 });
+  ledger.delivered(delivery(3, { ...acceptedChoiceEvent, selection: { seats: [3] } }, { actionId: 'second-action' }));
+  ledger.delivered(delivery(4, receipt.event));
   expect(ledger.project(false, 1)[1]!.state).toBe('submitted');
-  ledger.delivered({ ...receipt, seq: 5, actionId: 'second-action' });
+  ledger.delivered(delivery(5, { ...receiptEvent, actualMessage: { type: 'playerRole', player: { seat: 3 }, role: 'empath' } },
+    { actionId: 'second-action' }));
   expect(ledger.project(false, 1)[1]!.state).toBe('received');
+});
+
+it('accepts distinct receipts with the same content after a higher raw sequence was delivered', () => {
+  const ledger = submitted();
+  expect(ledger.delivered(receipt)).toMatchObject({ id: 'role-action:1:1:received' });
+  ledger.opened(choice('second'), 2);
+  ledger.answered(choice('second'), [2]);
+  ledger.delivered(delivery(20, { ...acceptedChoiceEvent, chooserSeat: 3 }, { audience: { kind: 'seat', seat: 3 } }));
+  const secondAction = { actionId: 'second-action' };
+  ledger.delivered(delivery(3, acceptedChoice.event, secondAction));
+  expect(ledger.delivered(delivery(4, receipt.event, secondAction))).toMatchObject({ id: 'role-action:1:2:received' });
+  expect(ledger.project(false, 1).map(action => action.state)).toEqual(['received', 'received']);
 });
 
 it('does not bind a later choice to an earlier optional choice that was passed', () => {
@@ -100,8 +136,8 @@ it('does not bind a later choice to an earlier optional choice that was passed',
   ledger.complete(2);
   ledger.opened(choice('second'), 2);
   ledger.answered(choice('second'), [2]);
-  ledger.delivered({ ...acceptedChoice, seq: 2, actionId: 'second-action' });
-  ledger.delivered({ ...receipt, seq: 3, actionId: 'second-action' });
+  ledger.delivered(delivery(2, acceptedChoice.event, { actionId: 'second-action' }));
+  ledger.delivered(delivery(3, receipt.event, { actionId: 'second-action' }));
   expect(ledger.project(false, 1)).toMatchObject([
     { state: 'completed', targets: [] }, { state: 'received', targets: [2] },
   ]);

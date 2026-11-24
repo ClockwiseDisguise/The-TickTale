@@ -2,12 +2,15 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createOfficialRegistry } from '@ticktale/characters';
 import { standardScript } from '../../src/application/rooms/roles.js';
 import { createCredentialCipher } from '@ticktale/accounts';
-import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
+import { readServerConfig } from '../../src/infrastructure/env.js';
+import { createReleaseGate } from '../../src/infrastructure/release-gate.js';
 import type { RoomView } from '@ticktale/room';
 import { createRoomAiRuntime, type RoomPlayerBinding } from '../../src/application/ai-player/runtime/room-ai-runtime.js';
-import { loadPlayerPresets } from '../../src/application/ai-player/runtime/player-presets.js';
+import { loadRoomPlayerContent, roomPlayerBundle } from '../../src/application/ai-player/runtime/player-content.js';
 import type { AccountId } from '@ticktale/core';
-import { createLlmPlayer } from '@ticktale/llm';
+
 import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore } from '@ticktale/persistence';
@@ -17,8 +20,18 @@ import { createAccountServices } from '../../src/application/accounts/services.j
 
 const host: AccountProfileDto = { id: 'host', username: 'host', email: 'host@example.com', displayName: '房主',
   role: 'user', avatar: null, recordsVisibility: 'private', createdAt: 0 };
-let cleanup: (() => void) | undefined;
-afterEach(() => { cleanup?.(); cleanup = undefined; });
+const content = await loadRoomPlayerContent(createOfficialRegistry().all().map(role => role.id));
+let cleanup: (() => void | Promise<void>) | undefined;
+afterEach(async () => { await cleanup?.(); cleanup = undefined; });
+
+it('produces the same bundle fingerprint from loaded content and the release artifact', async () => {
+  const root = new URL('../../../../', import.meta.url);
+  const { describePlayerBundle } = await import(new URL('scripts/ai-release.mjs', root).href);
+  expect(roomPlayerBundle(content, playerTiming)).toMatchObject(await describePlayerBundle(fileURLToPath(root)));
+  expect(readServerConfig({ TICKTALE_PLAYER_INPUT_CAPACITY_CHARS: '65000' }).inputCapacityChars).toBe(65000);
+  expect(readServerConfig({}).inputCapacityChars).toBeUndefined();
+  expect(() => readServerConfig({ TICKTALE_PLAYER_INPUT_CAPACITY_CHARS: '0' })).toThrow();
+});
 
 it('drives only explicitly bound ordinary room seats with the starting host, and closes each room once', async () => {
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(),
@@ -27,9 +40,9 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
       aiPresetRepository: createInMemoryAiPresetRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 2)) });
   const preset = await services.aiPresets.create({ name: 'fixture', baseUrl: 'https://unused.invalid' });
   await services.aiSettings.update(host.id as AccountId, [{ id: 'test', presetId: preset.id, model: 'test', apiKey: 'test' }]);
-  const createRoomPlayer = vi.fn(() => createLlmPlayer({ loadCredentials: async () => [] }));
+  const createRoomPlayer = vi.fn(() => ({ speak: vi.fn(), decide: vi.fn() }));
   const onRoomUsage = vi.fn();
-  const runtime = createApplication(services, 'session', { manualClock: true, createRoomPlayer, onRoomUsage });
+  const runtime = createApplication(services, 'session', { manualClock: true, playerContent: content, createRoomPlayer, onRoomUsage });
   cleanup = runtime.dispose;
   const send = (type: ClientRequest['type'], payload: unknown) => runtime.application.request(host,
     clientRequestSchema.parse({ kind: 'request', version: PROTOCOL_VERSION, requestId: crypto.randomUUID(), type, payload }));
@@ -49,47 +62,48 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
   for (const bot of bots) expect(createRoomPlayer).toHaveBeenCalledWith(expect.objectContaining({ ownerId: host.id, memberId: bot.accountId, roomId }));
   await runtime.tick();
   expect(createRoomPlayer).toHaveBeenCalledTimes(4);
-  runtime.dispose(); runtime.dispose();
+  await Promise.all([runtime.dispose(), runtime.dispose()]);
   expect(onRoomUsage).toHaveBeenCalledTimes(1);
   expect(onRoomUsage).toHaveBeenCalledWith(expect.objectContaining({ roomId, reason: 'shutdown', requests: 0 }));
 });
 
-it('pins each live game, isolates delayed receipts and recovers a bad configuration without duplicating seats', () => {
+it.each(['ordinary', 'simulator'] as const)('keeps %s release ownership until both player and storyteller physical receipts settle', async scope => {
+  const gate = createReleaseGate({ now: () => 0 });
+  const lane = gate.games(scope);
   const bindings: RoomPlayerBinding[] = [];
   const summaries: import('../../src/application/rooms/room-game-usage.js').RoomGameUsageSummary[] = [];
-  let release = 'one';
   const unsubscribe = vi.fn();
-  const runtime = createRoomAiRuntime({ now: () => 0, onFailure: vi.fn(), onUsage: value => summaries.push(value),
-    application: { snapshot: vi.fn(), request: vi.fn(), subscribeChatEvents: () => unsubscribe },
-    createPlayer: binding => { bindings.push(binding); return createLlmPlayer({loadCredentials: async () => []}); },
-    readPresets: () => loadPlayerPresets({ read: url => {
-      const raw = readFileSync(url, 'utf8');
-      if (!url.pathname.endsWith('/manifest.json')) return raw;
-      if (release === 'broken') return '{';
-      return JSON.stringify({...JSON.parse(raw), version: release});
-    } }),
+  const runtime = createRoomAiRuntime({ now: () => 0, content, onFailure: vi.fn(), onUsage: value => summaries.push(value),
+    application: { snapshot: vi.fn(), bindSeatActions: vi.fn(), bindSeatChat: vi.fn(), bindSeatHistory: vi.fn(),
+      subscribeChatEvents: () => unsubscribe },
+    createPlayer: binding => { bindings.push(binding); return { speak: vi.fn(), decide: vi.fn() }; },
   });
   cleanup = runtime.dispose;
-  const view = (id: string, owner: string): RoomView => ({ id: id as RoomView['id'], hostId: owner as AccountId, storyteller: {kind:'human', accountId:owner as AccountId},
-    title:'test', status:'playing', seatCount:5, memberLimit:8, spectatorVisibility:'public', version:1, createdAt:0, updatedAt:0,
-    members: [{accountId: (id + '-bot') as AccountId, joinedAt:0, displayName:'小钟', ai:true, seat:3}] });
-  const a = view('room-a', 'owner-a'), b = view('room-b', 'owner-b');
-  runtime.start(a, 'a1'); runtime.start(a, 'a1');
-  const receipt = bindings[0]!.onRequest({model:'m', task:'vote', attempt:'initial'});
-  release = 'two';
-  runtime.start(b, 'b1');
-  release = 'broken';
-  runtime.start(a, 'a2');
-  runtime.start(a, 'a1'); runtime.stop(a.id, 'a1', 'finished');
-  expect(runtime.storytellerBinding(a.id, 'a1')).toBeUndefined();
-  expect(runtime.storytellerBinding(a.id, 'a2')).toBeDefined();
-  expect(bindings.map(row => [row.gameId,row.ownerId,row.signal.aborted])).toEqual([
-    ['a1','owner-a',true], ['b1','owner-b',false], ['a2','owner-a',false],
-  ]);
-  receipt({usage:{inputTokens:17,outputTokens:3}, durationMs:2});
-  runtime.dispose(); runtime.dispose();
-  expect(unsubscribe).toHaveBeenCalledTimes(3);
-  expect(summaries.map(row => [row.gameId,row.presets?.version,row.requests,row.inputTokens])).toEqual([
-    ['a1','one',1,17], ['b1','two',0,0], ['a2','two',0,0],
-  ]);
+  const view: RoomView = { id: 'room' as RoomView['id'], hostId: 'owner' as AccountId,
+    storyteller: {kind:'ai'}, title:'test', status:'playing', seatCount:5, memberLimit:8,
+    spectatorVisibility:'public', version:1, createdAt:0, updatedAt:0,
+    members: [{accountId: 'bot' as AccountId, joinedAt:0, displayName:'小钟', ai:true, seat:3}] };
+  const ids = ['imp', 'unknown-public-id'];
+  lane.start('g1');
+  runtime.start(view, 'g1', ids);
+  runtime.start(view, 'g1', ids);
+  expect(bindings).toHaveLength(1);
+  expect(bindings[0]).toMatchObject({ ownerId: 'owner', gameId: 'g1', scriptRoleIds: ids, scriptRoles: [{ id: 'imp' }] });
+  const player = bindings[0]!.onRequest({ model:'m', task:'vote', attempt:'initial' });
+  const host = runtime.storytellerBinding(view.id, 'g1')!.observe('storyteller', 1)({ model:'m', task:'storyteller', attempt:'initial' });
+  const retiring = runtime.stop(view.id, 'g1', 'finished').then(() => lane.stop('g1'));
+  runtime.start(view, 'g2', ids);
+  expect(bindings[0]!.signal.aborted).toBe(true);
+  expect(bindings[1]!.signal.aborted).toBe(false);
+  player({usage:{ inputTokens:17, outputTokens:3 }, durationMs:10});
+  vi.useFakeTimers();
+  try { await vi.advanceTimersByTimeAsync(2000); } finally { vi.useRealTimers(); }
+  expect(gate.status().active[scope]).toBe(1);
+  expect(summaries).toEqual([]);
+  host({ usage:null, durationMs:2100 });
+  await retiring;
+  expect(gate.status().active[scope]).toBe(0);
+  await runtime.dispose();
+  expect(unsubscribe).toHaveBeenCalledTimes(2);
+  expect(summaries.map(row => [row.gameId,row.requests,row.inputTokens])).toEqual([['g1',2,17],['g2',0,0]]);
 });

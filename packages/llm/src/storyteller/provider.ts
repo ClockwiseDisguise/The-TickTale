@@ -32,7 +32,8 @@ export interface LlmStorytellerOptions {
   /** 默认 0.7；说书人裁决需要一定变化，可按模型表现调整。 */
   readonly temperature?: number;
   /** 可选的对局上下文；传函数时每次裁决重新求值，便于跟随阶段变化。 */
-  readonly context?: StorytellerPromptContext | ((question: StorytellerQuestion) => StorytellerPromptContext | undefined);
+  readonly context?: StorytellerPromptContext | ((question: StorytellerQuestion) =>
+    StorytellerPromptContext | undefined | Promise<StorytellerPromptContext | undefined>);
   /** 供应商扩展字段；省略时不发送，避免端点拒绝未知参数。 */
   readonly thinking?: ChatThinkingMode;
   readonly signal?: AbortSignalLike;
@@ -84,6 +85,11 @@ const REGISTRATION_TEAMS = new Set<string>([
   'townsfolk', 'outsider', 'minion', 'demon', 'traveler', 'fabled',
 ]);
 
+const runtime = globalThis as unknown as {
+  setTimeout(callback: () => void, ms: number): unknown;
+  clearTimeout(timer: unknown): void;
+};
+
 /**
  * OpenAI 兼容的说书人 provider：按配置顺序回退；同一条目解析或形状不符时
  * 只纠错一次，仍失败就换下一条。返回前把答案收敛到 `Storyteller` 端口承诺的
@@ -121,13 +127,49 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
       return fixed.answer;
     }
 
+    const deadline = started + totalBudgetMs;
+    const timeout = () => new LlmStorytellerError('timeout', 'AI 裁决超时', attempts, requests);
+    const ensureActive = () => {
+      if (options.signal?.aborted) throw cancelled();
+      if (now() >= deadline) throw timeout();
+    };
+    const prepare = async <T>(load: () => T | Promise<T>): Promise<T> => {
+      ensureActive();
+      let timer: unknown;
+      let abort: (() => void) | undefined;
+      try {
+        const stopped = new Promise<never>((_resolve, reject) => {
+          abort = () => reject(cancelled());
+          options.signal?.addEventListener?.('abort', abort, { once: true });
+          timer = runtime.setTimeout(() => reject(timeout()), Math.max(1, deadline - now()));
+        });
+        // A cancelled decision can stop waiting while the shared read settles independently.
+        const result = await Promise.race([stopped, (async () => load())()]);
+        ensureActive();
+        return result;
+      } catch (error) {
+        ensureActive();
+        throw error;
+      } finally {
+        runtime.clearTimeout(timer);
+        if (abort) options.signal?.removeEventListener?.('abort', abort);
+      }
+    };
+
     let context: StorytellerPromptContext | undefined;
     let prompt: ReturnType<typeof buildStorytellerPrompt>;
     try {
-      const liveContext = typeof options.context === 'function' ? options.context(question) : options.context;
-      context = liveContext === undefined ? undefined : freezeContext(structuredClone(liveContext));
+      context = await prepare(() => {
+        const liveContext = typeof options.context === 'function' ? options.context(question) : options.context;
+        const capture = (value: StorytellerPromptContext | undefined) => {
+          ensureActive();
+          return value === undefined ? undefined : freezeContext(structuredClone(value));
+        };
+        return liveContext && 'then' in liveContext ? liveContext.then(capture) : capture(liveContext);
+      });
       prompt = buildStorytellerPrompt(question, context);
     } catch (error) {
+      if (error instanceof LlmStorytellerError) throw error;
       throw new LlmStorytellerError(
         'failed', `AI 裁决问题准备失败：${describe(error)}`, attempts, requests, error,
       );
@@ -135,7 +177,7 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
 
     let credentials: readonly LlmModelCredential[];
     try {
-      credentials = (await options.loadCredentials())
+      credentials = (await prepare(() => options.loadCredentials()))
         .map((credential) => ({
           baseUrl: credential.baseUrl.trim(),
           model: credential.model.trim(),
@@ -144,16 +186,15 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
         .filter((credential) => credential.baseUrl.length > 0
           && credential.model.length > 0 && credential.apiKey.length > 0);
     } catch (error) {
+      if (error instanceof LlmStorytellerError) throw error;
       throw new LlmStorytellerError(
         'unavailable', `AI 模型配置读取失败：${describe(error)}`, attempts, requests, error,
       );
     }
+    ensureActive();
     if (credentials.length === 0) {
       throw new LlmStorytellerError('no-credentials', '没有可用的 AI 模型配置', attempts, requests);
     }
-    if (options.signal?.aborted) throw cancelled();
-
-    const deadline = now() + totalBudgetMs;
     let lastError = '模型未返回结果';
 
     for (const credential of credentials) {
@@ -220,7 +261,7 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
     }
 
     if (now() >= deadline) {
-      throw new LlmStorytellerError('timeout', 'AI 裁决超时', attempts, requests);
+      throw timeout();
     }
     throw new LlmStorytellerError('failed', `AI 裁决失败：${lastError}`, attempts, requests);
     } catch (error) {

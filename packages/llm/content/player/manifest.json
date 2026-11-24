@@ -1,0 +1,22 @@
+{
+  "protocolVersion": "player-turn-v1",
+  "contentVersion": "player-2026-11-24.1",
+  "common": "common.md",
+  "output": "output.md",
+  "repair": "repair.md",
+  "alignments": {
+    "good": "alignments/good.md",
+    "evil": "alignments/evil.md",
+    "unknown": "alignments/unknown.md"
+  },
+  "tasks": {
+    "speech": "tasks/speech.md",
+    "choosePlayers": "tasks/choose-players.md",
+    "chooseRole": "tasks/choose-role.md",
+    "chooseAlignment": "tasks/choose-alignment.md",
+    "nominate": "tasks/nominate.md",
+    "vote": "tasks/vote.md",
+    "ability": "tasks/ability.md",
+    "confirm": "tasks/confirm.md"
+  }
+}

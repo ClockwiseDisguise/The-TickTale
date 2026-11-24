@@ -37,6 +37,7 @@ export interface ChooseAlignmentQuestion extends QuestionSource { // 让说书�
 
 export interface ChooseRoleQuestion extends QuestionSource { // 让说书人从候选角色里挑一个，返回 Role
   readonly type: 'chooseRole';
+  readonly optional?: boolean;
   readonly prompt: string;
   readonly candidates: readonly Role[];
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { StorytellerQuestion } from '@ticktale/core';
 import {
   createLlmStoryteller,
@@ -96,6 +96,78 @@ describe('LLM storyteller provider', () => {
     expect(calls[0]!.thinking).toEqual({ type: 'disabled' });
   });
 
+  it('awaits prompt context before loading credentials or requesting the model', async () => {
+    let release!: (context: { day: number }) => void;
+    const context = new Promise<{ day: number }>(resolve => { release = resolve; });
+    const loadCredentials = vi.fn(async () => credentials);
+    const { fetch, calls } = recorder(completion('{"answer":"good"}'));
+    const provider = createLlmStoryteller({ context: () => context, loadCredentials, fetch });
+
+    const pending = provider.decide(alignment);
+    expect(loadCredentials).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
+    release({ day: 2 });
+    await expect(pending).resolves.toBe('good');
+    expect(calls[0]!.messages[1]!.content).toContain('"day": 2');
+  });
+
+  it('cancels even if the asynchronous context loader is still pending', async () => {
+    const controller = new AbortController();
+    let release!: (context: { day: number }) => void;
+    const context = vi.fn(() => new Promise<{ day: number }>(resolve => { release = resolve; }));
+    const loadCredentials = vi.fn(async () => credentials);
+    const { fetch, calls } = recorder(completion('{"answer":"good"}'));
+    const provider = createLlmStoryteller({ context, signal: controller.signal, loadCredentials, fetch });
+    const pending = provider.decide(alignment);
+    const cancelled = expect(pending).rejects.toMatchObject({ reason: 'cancelled', requests: 0 });
+
+    expect(context).toHaveBeenCalledOnce();
+    controller.abort();
+    await cancelled;
+    release({ day: 2 });
+    await Promise.resolve();
+    expect(loadCredentials).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('includes a pending context load in the total decision deadline', async () => {
+    vi.useFakeTimers();
+    try {
+      const loadCredentials = vi.fn(async () => credentials);
+      const { fetch, calls } = recorder(completion('{"answer":"good"}'));
+      const provider = createLlmStoryteller({ context: () => new Promise(() => {}),
+        loadCredentials, fetch, totalBudgetMs: 10 });
+      const pending = provider.decide(alignment).catch((error: unknown) => error);
+
+      await vi.advanceTimersByTimeAsync(10);
+      expect(await pending).toMatchObject({ reason: 'timeout', requests: 0 });
+      expect(loadCredentials).not.toHaveBeenCalled();
+      expect(calls).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('spends one deadline across context and credential loading', async () => {
+    vi.useFakeTimers();
+    try {
+      const loadCredentials = vi.fn(() => new Promise<readonly LlmModelCredential[]>(resolve =>
+        setTimeout(() => resolve(credentials), 6)));
+      const { fetch, calls } = recorder(completion('{"answer":"good"}'));
+      const provider = createLlmStoryteller({ context: () => new Promise<{ day: number }>(resolve =>
+        setTimeout(() => resolve({ day: 1 }), 6)), loadCredentials, fetch, totalBudgetMs: 10 });
+      const pending = provider.decide(alignment).catch((error: unknown) => error);
+
+      await vi.advanceTimersByTimeAsync(10);
+      expect(await pending).toMatchObject({ reason: 'timeout', requests: 0 });
+      expect(loadCredentials).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(2);
+      expect(calls).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('captures per-question context before credential waits and reuses it after external mutation', async () => {
     const context = { day: 1, publicFacts: ['before'] };
     const calls: Call[] = [];
@@ -111,6 +183,17 @@ describe('LLM storyteller provider', () => {
     await expect(provider.decide(alignment)).resolves.toBe('good');
     expect(calls[0]!.messages[1]!.content).toContain('"day": 1');
     expect(calls[1]!.messages[1]!.content).toBe(calls[0]!.messages[1]!.content);
+  });
+
+  it('captures synchronous context before returning control to the caller', async () => {
+    const context = { day: 1 };
+    const { fetch, calls } = recorder(completion('{"answer":"good"}'));
+    const provider = createLlmStoryteller({ context: () => context, loadCredentials: async () => credentials, fetch });
+    const pending = provider.decide(alignment);
+    context.day = 2;
+
+    await expect(pending).resolves.toBe('good');
+    expect(calls[0]!.messages[1]!.content).toContain('"day": 1');
   });
 
   it('reports only sanitized numeric call metrics for repair success and credential failure', async () => {

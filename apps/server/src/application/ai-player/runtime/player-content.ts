@@ -1,0 +1,46 @@
+import { createHash } from 'node:crypto';
+import type { PlayerTiming } from './player-timing.js';
+import { characterName } from '@ticktale/characters';
+import { loadPersonas } from '@ticktale/content/personas';
+import { loadRoleStrategies } from '@ticktale/content/role-strategies';
+import { publicRoleDescription } from '@ticktale/content/roles';
+import type { PlayerContent, PublicRoleCard } from '@ticktale/llm/player';
+import { loadPlayerPromptText } from '@ticktale/llm/player-content';
+
+export async function loadRoomPlayerContent(registeredRoleIds: readonly string[]): Promise<PlayerContent> {
+  const [prompts, strategies, personas] = await Promise.all([
+    loadPlayerPromptText(), loadRoleStrategies(registeredRoleIds), loadPersonas(),
+  ]);
+  const rulesSource = strategies.rulesSource;
+  if (strategies.version !== personas.version || strategies.digest !== personas.digest ||
+      rulesSource.version !== personas.rulesSource.version || rulesSource.digest !== personas.rulesSource.digest) {
+    throw Error('@ticktale/content/manifest.json produced inconsistent card snapshots');
+  }
+  const registeredIds = new Set(registeredRoleIds);
+  for (const id of Object.keys(strategies.cards)) {
+    if (id === 'unknown') continue;
+    if (!registeredIds.has(id)) throw Error('Unregistered role strategy: role-strategies/' + id + '.md');
+    const role = publicRoleDescription(id);
+    if (!role || role.name !== characterName(id)) throw Error('@ticktale/content/roles has a missing or mismatched role name for ' + id);
+  }
+  return Object.freeze({ prompts, strategies, personas, rulesSource });
+}
+
+export function roomPlayerBundle(content: PlayerContent, timing: PlayerTiming) {
+  const playerProtocol = content.prompts.protocolVersion;
+  const promptDigest = content.prompts.digest;
+  const contentDigest = content.strategies.digest;
+  const rulesDigest = content.rulesSource.digest;
+  const timings = Object.entries(timing).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  const playerBundleSha256 = createHash('sha256')
+    .update(JSON.stringify([playerProtocol, promptDigest, contentDigest, rulesDigest, timings])).digest('hex');
+  return { playerProtocol, promptDigest, contentDigest, rulesDigest, playerBundleSha256 };
+}
+
+/** Project known ability text while the caller retains the complete public script IDs. */
+export function playerPublicRoleCards(scriptRoleIds: readonly string[]): readonly PublicRoleCard[] {
+  return scriptRoleIds.flatMap(id => {
+    const role = publicRoleDescription(id);
+    return role ? [{ id, name: role.name, ability: role.text }] : [];
+  });
+}

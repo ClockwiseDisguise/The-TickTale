@@ -17,7 +17,8 @@ export function createGrimoireAccess(deps: {
   pending(id: DecisionId): boolean;
   waitForPublication?(id: DecisionId): Promise<void> | undefined;
   perceivedRole(seat: number): string | undefined;
-  log(seat: number, event: 'authorized' | 'opened' | 'collapsed' | 'ended'): void;
+  log(seat: number, event: 'authorized' | 'opened' | 'collapsed' | 'ended',
+    display?: { readonly owner: AccountId; readonly players: readonly GrimoireSeat[] }): void;
 }) {
   let members: readonly Member[] = [];
   let active: { decisionId: DecisionId; gameId: string; night: number; role: string; incarnation: number | undefined;
@@ -100,7 +101,11 @@ export function createGrimoireAccess(deps: {
         if (!storyteller) throw new RoomError('forbidden', '请等待说书人处理');
         active.deadline = deps.now() + deps.duration();
       } else if (operation === 'finish') { end(); return; }
-      else { active.viewing = operation === 'open'; deps.log(active.seat, active.viewing ? 'opened' : 'collapsed'); }
+      else {
+        active.viewing = operation === 'open';
+        const display = active.viewing ? { owner: active.owner, players: active.mode === 'prepared' ? active.prepared! : truthfulPlayers() } : undefined;
+        deps.log(active.seat, active.viewing ? 'opened' : 'collapsed', display);
+      }
       deps.changed();
     },
     view(viewer: GameViewer, account?: AccountId): GrimoireView | undefined {

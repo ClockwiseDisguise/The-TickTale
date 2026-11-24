@@ -1,13 +1,18 @@
 import type { Application } from '@ticktale/communication';
-import type { LlmPlayer, LlmPlayerOptions, ModelRequestObserver, PlayerSpeechTiming } from '@ticktale/llm';
+import type { LlmPlayerOptions, ModelRequestObserver } from '@ticktale/llm';
+import { createInitialPlayerState, type LlmPlayer, type PlayerContent } from '@ticktale/llm/player';
+import type { SnapshotDto } from '@ticktale/protocol';
 import type { RoomView } from '@ticktale/room';
 import { createRoomGameUsage, type RoomGameUsage, type RoomGameUsageSummary } from '../../rooms/room-game-usage.js';
-import { loadPlayerPresets } from './player-presets.js';
-import { createRoomAiMemory } from './room-ai-memory.js';
-import { createRoomAiBudget } from './room-ai-delivery.js';
-import { createRoomAiPlayers } from './room-ai-players.js';
+import { playerPublicRoleCards, roomPlayerBundle } from './player-content.js';
+import { parsePlayerTiming, playerTiming, type PlayerTiming } from './player-timing.js';
+import { createRoomAiBudget } from './room-ai-budget.js';
+import { createSeatFactsStore } from './room-ai-context.js';
+import { createRoomAiPlayers, type RoomActionSeat } from './room-ai-players.js';
+import { createSeatTurns } from './room-ai-turns.js';
+import { randomIndex } from './speech-timing.js';
 
-export interface RoomPlayerBinding {
+export interface RoomPlayerBinding extends Pick<LlmPlayerOptions, 'scriptRoleIds' | 'scriptRoles'> {
   readonly roomId: string;
   readonly gameId: string;
   readonly memberId: string;
@@ -22,78 +27,111 @@ interface ActiveRoom {
   usage: RoomGameUsage;
   player?: ReturnType<typeof createRoomAiPlayers>;
   typing: Map<string, number>;
+  cleanup: (() => void)[];
 }
-
 export interface RoomAiRuntimeOptions {
-  application: Pick<Application, 'request' | 'snapshot' | 'subscribeChatEvents'>;
-  readPresets?: typeof loadPlayerPresets;
+  application: Pick<Application, 'snapshot' | 'bindSeatHistory' | 'bindSeatActions' | 'bindSeatChat' | 'subscribeChatEvents'>;
+  content?: PlayerContent;
   createPlayer?: (binding: RoomPlayerBinding) => LlmPlayer;
   onUsage?: (summary: RoomGameUsageSummary) => void;
   now: () => number;
   onFailure: (message: string) => void;
   random?: () => number;
-  timing?: PlayerSpeechTiming;
+  timing?: Partial<PlayerTiming>;
 }
 
-/** The host drives this registry on the same clock as the room engine. */
 export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
   const active = new Map<string, ActiveRoom>();
+  const draining = new Map<string, { room: ActiveRoom; done: Promise<void> }>();
   const retired = new Set<string>();
+  const timing = parsePlayerTiming({ ...playerTiming, ...options.timing });
+  const bundle = options.content && roomPlayerBundle(options.content, timing);
   let disposed = false;
-  let verifiedPresets: ReturnType<typeof loadPlayerPresets> | undefined;
-  function bindPresets(gameId: string, members: readonly string[]) {
-    try { verifiedPresets = (options.readPresets ?? loadPlayerPresets)(); }
-    catch (error) {
-      if (!verifiedPresets) throw error;
-      options.onFailure('新预设校验失败，本局沿用上一次已验证的预设');
-    }
-    return verifiedPresets.forGame(gameId, members);
-  }
-  function stop(roomId: string, gameId: string, reason: RoomGameUsageSummary['reason']) {
+  function stop(roomId: string, gameId: string, reason: RoomGameUsageSummary['reason']): Promise<void> {
     const room = active.get(roomId);
-    if (!room || room.gameId !== gameId) return;
+    if (!room || room.gameId !== gameId) return draining.get(gameId)?.done ?? Promise.resolve();
     active.delete(roomId);
     retired.add(gameId);
     if (retired.size > 1024) retired.delete(retired.values().next().value!);
-    try { room.player?.dispose(); } finally { room.usage.finish(reason); }
+    room.usage.abort();
+    const done = (async () => {
+      const errors: unknown[] = [];
+      try { await room.player?.dispose(); } catch (error) { errors.push(error); }
+      for (const cleanup of room.cleanup) {
+        try { cleanup(); } catch (error) { errors.push(error); }
+      }
+      await room.usage.finish(reason);
+      if (errors.length) throw new AggregateError(errors, 'AI seat cleanup failed');
+      draining.delete(gameId);
+    })();
+    draining.set(gameId, { room, done });
+    void done.catch(() => options.onFailure('AI 对局回收失败'));
+    return done;
   }
-  function start(view: RoomView, gameId: string) {
+  function start(view: RoomView, gameId: string, scriptRoles: readonly string[]) {
     if (disposed || retired.has(gameId) || active.get(view.id)?.gameId === gameId) return;
     const previous = active.get(view.id);
-    if (previous) stop(view.id, previous.gameId, 'restart');
+    if (previous) void stop(view.id, previous.gameId, 'restart');
     const bots = view.members.filter(member => member.ai && member.seat !== null);
     if (!bots.length && view.storyteller.kind !== 'ai') return;
-    const memberIds = bots.map(member => member.accountId);
-    const presets = bots.length ? bindPresets(gameId, memberIds) : undefined;
-    const budget = createRoomAiBudget();
-    const usage = createRoomGameUsage(view.id, gameId, options.onUsage, presets && {
-      version: presets.version, hash: presets.hash, knowledgeVersion: presets.knowledgeVersion,
-    }, presets ? budget.statistics : undefined);
-    const room: ActiveRoom = { gameId, usage, typing: new Map() };
+    const content = options.content;
+    const budget = createRoomAiBudget(timing);
+    const usage = createRoomGameUsage(view.id, gameId, options.onUsage, bots.length ? bundle : undefined, bots.length ? budget.statistics : undefined);
+    const room: ActiveRoom = { gameId, usage, typing: new Map(), cleanup: [] };
     active.set(view.id, room);
-    const createPlayer = options.createPlayer;
-    if (!presets) return;
-    const days = new Map<string, number>();
+    if (!bots.length) return;
     try {
-      if (!createPlayer) throw new Error('AI player factory unavailable');
-      const providers = new Map(bots.map(member => [member.accountId as string, createPlayer({
-        roomId: view.id, gameId, memberId: member.accountId, ownerId: view.hostId, signal: usage.signal,
-        reserveAttempt: (task, id, weight, signal) => budget.admit(member.accountId, days.get(member.accountId) ?? 0, task, id, weight, signal),
-        onRequest: (info, origin) => usage.observe(member.accountId, origin?.day ?? days.get(member.accountId) ?? 0)(info, origin),
-      })]));
-      room.player = createRoomAiPlayers({
-        application: options.application, roomId: view.id, budget, presets, memory: createRoomAiMemory(gameId, memberIds),
-        players: bots.map(member => ({ id: member.accountId, displayName: member.displayName })),
-        player: id => { const player = providers.get(id); if (!player) throw new Error('Unknown AI seat'); return player; },
-        onSeatDay: (id, day) => { days.set(id, day); },
-        now: options.now, random: options.random, timing: { ...presets.timing, ...options.timing },
-        onHumanQuestion: usage.noteHumanQuestion, onHumanResponse: usage.noteHumanResponse,
-        onSpeech: usage.noteSpeech, onSpeechOutcome: usage.noteSpeechOutcome, onFailure: options.onFailure,
-      });
-    } catch (error) { stop(view.id, gameId, 'shutdown'); throw error; }
+      if (!options.createPlayer || !content) throw new Error('AI player factory and startup content required');
+      const scriptRoleIds = Object.freeze([...scriptRoles]);
+      const cards = Object.freeze(playerPublicRoleCards(scriptRoleIds).map(card => Object.freeze(card)));
+      const table = view.members.flatMap(member => member.seat === null ? [] : [member.seat]);
+      const personas = Object.values(content.personas.cards);
+      const seats = new Map<string, RoomActionSeat>();
+      for (const member of bots) {
+        const seat = member.seat!;
+        const actor = { id: member.accountId, displayName: member.displayName };
+        const persona = personas[randomIndex(personas.length, options.random ?? Math.random)]!;
+        const turns = createSeatTurns({ gameId, playerId: actor.id, now: options.now, scope: { seats: table, roleIds: scriptRoleIds },
+          initialState: createInitialPlayerState(table.filter(number => number !== seat), persona) });
+        room.cleanup.push(turns.dispose);
+        const facts = createSeatFactsStore(options.application.bindSeatHistory(actor, view.id, gameId, seat));
+        room.cleanup.push(facts.dispose);
+        let snapshot: SnapshotDto | undefined;
+        let refreshing: { full: boolean; done: Promise<void> } | undefined;
+        function refresh(full: boolean): Promise<void> {
+          if (refreshing) {
+            // A conditional poll cannot satisfy the model generation or write fence.
+            return full && !refreshing.full ? refreshing.done.then(() => refresh(true)) : refreshing.done;
+          }
+          const done = Promise.all([options.application.snapshot(actor, view.id), full ? facts.refresh() : facts.poll()])
+            .then(([current]) => { snapshot = current.game?.id === gameId && current.game.self?.seat === seat ? current : undefined; })
+            .catch(error => { snapshot = undefined; throw error; })
+            .finally(() => { refreshing = undefined; });
+          refreshing = { full, done };
+          return done;
+        }
+        const day = () => snapshot?.game?.dayNumber ?? 0;
+        const provider = options.createPlayer({ roomId: view.id, gameId, memberId: actor.id, ownerId: view.hostId,
+          signal: usage.signal, scriptRoleIds, scriptRoles: cards,
+          reserveAttempt: (task, id, weight, signal) => budget.admit(actor.id, day(), task, id, weight, signal),
+          onRequest: (info, origin) => usage.observe(actor.id, origin?.day ?? day())(info, origin),
+        });
+        seats.set(actor.id, { actor, seat, turns, snapshot: () => snapshot, facts: facts.read,
+          refresh: () => refresh(true), poll: () => refresh(false),
+          revision: facts.revision, publicCursor: facts.publicCursor,
+          diedToday: facts.diedToday, speak: provider.speak, decide: provider.decide });
+      }
+      room.player = createRoomAiPlayers({ roomId: view.id, gameId, application: options.application, seats,
+        budget, now: options.now, random: options.random, timing, onSchedule: usage.onSchedule, onComplete: usage.onComplete,
+        onFailure: options.onFailure });
+    } catch (error) { void stop(view.id, gameId, 'shutdown'); throw error; }
   }
   return {
     start, stop,
+    reconcile(roomId: string, gameId: string, requestId: string) {
+      const room = active.get(roomId);
+      return (room?.gameId === gameId ? room : draining.get(gameId)?.room)?.player?.reconcile(requestId);
+    },
     storytellerBinding(roomId: string, gameId: string) {
       const room = active.get(roomId);
       return room?.gameId === gameId ? room.usage : undefined;
@@ -112,10 +150,12 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
         try { await room.player?.tick(); } catch { if (!disposed) options.onFailure('AI 玩家将在下次时钟重试'); }
       }));
     },
-    dispose() {
-      if (disposed) return;
+    async dispose() {
       disposed = true;
-      for (const [id, room] of active) stop(id, room.gameId, 'shutdown');
+      for (const [id, room] of active) void stop(id, room.gameId, 'shutdown');
+      const results = await Promise.allSettled([...draining.values()].map(row => row.done));
+      const errors = results.flatMap(row => row.status === 'rejected' ? [row.reason] : []);
+      if (errors.length) throw new AggregateError(errors, 'AI game cleanup failed');
     },
   };
 }

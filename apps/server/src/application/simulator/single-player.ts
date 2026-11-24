@@ -8,8 +8,8 @@ import {
 
 export interface SinglePlayerRuntime {
   application: Application;
-  tick(): void;
-  dispose(): void;
+  tick(): void | Promise<void>;
+  dispose(): void | Promise<void>;
 }
 export class SinglePlayerError extends Error {
   constructor(readonly status: number, readonly code: ApiErrorCode) {
@@ -50,6 +50,8 @@ export function createSinglePlayerService(options: {
   const owners = new Map<string, OwnerSlot>();
   const runtimes = new Set<SinglePlayerRuntime>();
   let disposed = false;
+  let closing: Promise<void> | undefined;
+  const retiring = new Map<SinglePlayerRuntime, Promise<void>>();
   function clock(sim: Simulation) {
     return sim.clockNow + (options.now ? options.now() - sim.startedAt : 0);
   }
@@ -86,13 +88,27 @@ export function createSinglePlayerService(options: {
     const command = clientRequestSchema.parse({
       version: PROTOCOL_VERSION, kind: 'request', requestId: randomUUID(), type, payload,
     });
-    const result = await sim.runtime.application.request(actor, command);
+    const result = await sim.runtime.application.request(actor, command).catch(error => {
+      assertOpen();
+      throw error;
+    });
     assertOpen();
     return result;
   }
+  function release(runtime: SinglePlayerRuntime) {
+    const existing = retiring.get(runtime);
+    if (existing) return existing;
+    if (!runtimes.has(runtime)) return Promise.resolve();
+    const done = Promise.resolve().then(() => runtime.dispose()).then(() => {
+      runtimes.delete(runtime);
+      retiring.delete(runtime);
+    });
+    retiring.set(runtime, done);
+    return done;
+  }
   function destroy(sim: Simulation) {
     sim.unsubscribeFailure();
-    if (runtimes.delete(sim.runtime)) sim.runtime.dispose();
+    return release(sim.runtime);
   }
   function checkFailure(sim: Simulation) {
     if (!sim.failure) return;
@@ -252,7 +268,7 @@ export function createSinglePlayerService(options: {
       await fillNewSeats(sim);
       return sim;
     } catch (error) {
-      destroy(sim);
+      await destroy(sim);
       throw error;
     }
   }
@@ -285,7 +301,7 @@ export function createSinglePlayerService(options: {
       if (operation.type === 'restart') {
         const replacement = await initialize(owner, sim.mode);
         slot.simulations.set(sim.mode, replacement);
-        destroy(sim);
+        await destroy(sim);
         return { state: await snapshot(replacement) };
       }
       if (operation.type === 'snapshot') return { state: await snapshot(sim, operation.actorId) };
@@ -301,7 +317,7 @@ export function createSinglePlayerService(options: {
         for (let second = 0; second < operation.seconds; second++) {
           assertOpen();
           sim.clockNow += 1000;
-          sim.runtime.tick();
+          await sim.runtime.tick();
           await settle(sim);
         }
         return { state: await snapshot(sim, operation.actorId) };
@@ -322,16 +338,14 @@ export function createSinglePlayerService(options: {
       return { state: await snapshot(sim, operation.actorId), result };
     }); },
     dispose() {
-      if (disposed) return;
       disposed = true;
-      const errors: unknown[] = [];
-      for (const runtime of runtimes) {
-        try { runtime.dispose(); }
-        catch (error) { errors.push(error); }
-      }
-      runtimes.clear();
-      owners.clear();
-      if (errors.length) throw new AggregateError(errors, 'single player cleanup failed');
+      return closing ??= (async () => {
+        const results = await Promise.allSettled([...runtimes].map(release));
+        await Promise.all([...owners.values()].map(slot => slot.tail));
+        owners.clear();
+        const errors = results.flatMap(row => row.status === 'rejected' ? [row.reason] : []);
+        if (errors.length) throw new AggregateError(errors, 'single player cleanup failed');
+      })();
     },
   };
 }

@@ -1,84 +1,133 @@
-import type { PlayerContext, PlayerFact, PlayerObservation, PlayerPhase, PlayerTask } from './types.js';
-import { playerRoleMechanics } from './types.js';
-import { distinctSpeechRoles } from './role-selection.js';
-import { playerChatId } from './evidence.js';
-import { snapshotSpeechSettings } from './disclosure.js';
-import { projectTaskContext } from './task-context.js';
-import { boolean, integer, member, text, unique } from './validation.js';
+import {
+  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, linkKinds, moodIntensities, moodKinds, strategyStances, suspicionLabels,
+  type PlayerBluff, type PlayerChatSpeaker, type PlayerContext, type PlayerInformation, type PlayerLogEntry, type PlayerSelf, type PlayerState,
+  type PlayerTask,
+} from './types.js';
+import { array, boolean, finite, integer, member, text, unique } from './validation.js';
 
-const phases: readonly PlayerPhase[] = ['setup', 'night', 'day'];
-function fact(row: PlayerFact, taskAware: boolean): PlayerFact {
-  return { id: text(row.id, 200), day: integer(row.day, 0), phase: member(row.phase, phases), text: text(row.text, taskAware ? Infinity : 4000),
-    ...(taskAware && row.claimantSeat !== undefined ? { claimantSeat: integer(row.claimantSeat) } : {}) };
-}
-function observations(rows: readonly PlayerObservation[], owner: string, taskAware: boolean, includeBluffs = false) {
-  return [...new Map(rows.filter(row => row.playerId === owner).map(row => [row.id, { ...fact(row, taskAware), playerId: owner,
-    ...(includeBluffs && row.bluffRoleIds ? { bluffRoleIds: unique(row.bluffRoleIds.map(id => text(id, 100))) } : {}) }])).values()];
-}
+const phases = ['setup', 'night', 'day'] as const;
+const dayStages = ['chat', 'nominations', 'accepting', 'debate', 'vote', 'execution', 'complete'] as const;
 
-/** Projection deliberately reconstructs every field, including nested rows. */
-export function snapshotPlayerContext(input: PlayerContext, task?: PlayerTask) {
-  const taskAware = task !== undefined;
-  const gameId = text(input.gameId, 200), playerId = text(input.playerId, 200);
-  const players = input.players.map(row => ({ id: text(row.id, 200), seat: integer(row.seat), name: text(row.name, 100), alive: boolean(row.alive) }));
-  unique(players.map(row => row.id));
-  unique(players.map(row => row.seat));
-  if (!players.some(row => row.id === playerId && row.seat === input.seat)) throw new Error('玩家和座位不匹配');
-  const messages = new Map<string, { gameId: string; seq: number; day: number; phase: PlayerPhase;
-    senderId: string; recipientId?: string; body: string; interpretation: string }>();
-  for (const row of input.chat ?? []) {
-    if (row.gameId !== gameId || (row.recipientId !== undefined && row.senderId !== playerId && row.recipientId !== playerId)) continue;
-    const senderId = text(row.senderId, 200);
-    if (row.recipientId !== undefined) {
-      if (row.recipientId === senderId) throw new Error('私聊双方不能相同');
-      text(row.recipientId, 200);
-    }
-    const id = playerChatId(row);
-    messages.set(id, { ...(taskAware ? { id } : {}), gameId, seq: integer(row.seq), day: integer(row.day, 0), phase: member(row.phase, phases), senderId,
-      ...(row.recipientId === undefined ? {} : { recipientId: row.recipientId }), body: text(row.body, 600), interpretation: 'unverified-player-claim' });
-  }
-  const context = {
-    gameId, playerId, seat: integer(input.seat), day: integer(input.day, 0), phase: member(input.phase, phases),
-    ...(input.stage === undefined ? {} : { stage: text(input.stage, 100) }),
-    self: { role: input.self.role === null ? null : text(input.self.role, 100), alignment: member(input.self.alignment, ['good', 'evil', null] as const) },
-    players,
-    scriptRoles: (input.scriptRoles ?? []).map(row => ({ id: text(row.id, 100), name: text(row.name, 100), ability: text(row.ability),
-      ...(taskAware && row.mechanics !== undefined ? { mechanics: member(row.mechanics, playerRoleMechanics) } : {}),
-      ...(taskAware && row.missingPublicAbility === true ? { missingPublicAbility: true } : {}) })),
-    information: observations(input.information ?? [], playerId, taskAware, task !== undefined && 'reason' in task),
-    publicFacts: [...new Map((input.publicFacts ?? []).map(row => {
-      const projected = fact(row, taskAware);
-      if (projected.claimantSeat === undefined) return [row.id, projected] as const;
-      const speaker = players.find(player => player.seat === projected.claimantSeat);
-      const statement = row.statementBody;
-      if (statement !== undefined && (typeof statement !== 'string' || !row.text.includes(statement))) throw new Error('声明正文与公开日志不一致');
-      return [row.id, { ...projected, ...(statement === undefined ? {} : { statementBody: statement }),
-        ...(statement !== undefined && row.observedChatCount !== undefined ? { observedChatCount: integer(row.observedChatCount, 0) } : {}),
-        ...(speaker ? { speakerId: speaker.id } : {}), interpretation: 'unverified-player-claim' as const }] as const;
-    })).values()],
-    actions: observations(input.actions ?? [], playerId, taskAware), chat: [...messages.values()], historyTruncated: false,
+function snapshotSelf(self: PlayerSelf): PlayerSelf {
+  const { pendingNomination, voting, butlerVote } = self;
+  const seat = integer(self.seat);
+  const table = self.table.map(row => ({ seat: integer(row.seat), name: text(row.name), alive: boolean(row.alive) }));
+  unique(table.map(row => row.seat));
+  if (!table.some(row => row.seat === seat)) throw new Error('玩家和座位不匹配');
+  return {
+    seat, name: text(self.name), role: self.role === null ? null : text(self.role),
+    alignment: member(self.alignment, ['good', 'evil', null] as const), alive: boolean(self.alive),
+    day: integer(self.day, 0), phase: member(self.phase, phases),
+    ...(self.dayStage === undefined ? {} : { dayStage: member(self.dayStage, dayStages) }),
+    table,
+    ...(pendingNomination === undefined ? {} : { pendingNomination: {
+      nominator: integer(pendingNomination.nominator), nominee: integer(pendingNomination.nominee),
+    } }),
+    ...(voting === undefined ? {} : { voting: {
+      nominator: integer(voting.nominator), nominee: integer(voting.nominee),
+      ...(voting.threshold === undefined ? {} : { threshold: integer(voting.threshold, 0) }),
+      ...(voting.ballots === undefined ? {} : { ballots: voting.ballots.map(ballot => ({
+        seat: integer(ballot.seat), raised: boolean(ballot.raised),
+        ...(ballot.counted === undefined ? {} : { counted: boolean(ballot.counted) }),
+      })) }),
+    } }),
+    ...(butlerVote === undefined ? {} : { butlerVote: {
+      master: butlerVote.master === null ? null : integer(butlerVote.master), unlocked: boolean(butlerVote.unlocked),
+    } }),
+    ...(self.deadVoteAvailable === undefined ? {} : { deadVoteAvailable: boolean(self.deadVoteAvailable) }),
+    ...(self.remaining === undefined ? {} : { remaining: member(self.remaining, [0, 1] as const) }),
   };
-  if (task && 'reason' in task) context.scriptRoles = distinctSpeechRoles(context.scriptRoles, context.self.role);
-  return { ...context, ...(task && 'reason' in task ? snapshotSpeechSettings(input, context.scriptRoles) : {}) };
 }
 
-export function projectPlayerContext(input: PlayerContext, maxChars: number, task?: PlayerTask) {
-  const context = snapshotPlayerContext(input, task);
-  if (task) return projectTaskContext(context, task, maxChars);
-  // Preserve identity and rules, then private information, before older conversation.
-  let chars = JSON.stringify(context).length;
-  for (const section of [context.chat, context.actions, context.publicFacts, context.information]) {
-    let removed = 0;
-    while (removed < section.length && chars > maxChars) {
-      if (!context.historyTruncated) {
-        context.historyTruncated = true;
-        chars--; // JSON true is one character shorter than false.
-      }
-      chars -= JSON.stringify(section[removed]).length + (removed + 1 < section.length ? 1 : 0);
-      removed++;
-    }
-    section.splice(0, removed);
+function snapshotRecord(row: PlayerInformation): PlayerInformation {
+  return { id: text(row.id), day: integer(row.day, 0), phase: member(row.phase, phases), text: text(row.text) };
+}
+
+function snapshotSpeaker(speaker: PlayerChatSpeaker): PlayerChatSpeaker {
+  if (typeof speaker === 'number') return integer(speaker);
+  return { kind: member(speaker.kind, ['storyteller', 'spectator'] as const), id: text(speaker.id), name: text(speaker.name) };
+}
+
+function snapshotLog(row: PlayerLogEntry): PlayerLogEntry {
+  const record = snapshotRecord(row);
+  if (row.kind === 'chat') {
+    return { ...record, kind: 'chat', from: snapshotSpeaker(row.from),
+      ...(row.to === undefined ? {} : { to: snapshotSpeaker(row.to) }) };
   }
-  if (chars > maxChars) throw new Error('必要玩家信息超出上下文预算');
-  return context;
+  return { ...record, kind: member(row.kind, ['public', 'death'] as const) };
+}
+
+function snapshotBluff(bluff: PlayerBluff): PlayerBluff {
+  const { claimedAt, exit } = bluff;
+  return {
+    roleId: text(bluff.roleId), why: member(bluff.why, bluffReasons), stage: member(bluff.stage, bluffStages),
+    ...(bluff.reading === undefined ? {} : { reading: text(bluff.reading) }),
+    ...(claimedAt === undefined ? {} : { claimedAt: { day: integer(claimedAt.day, 0), msgId: text(claimedAt.msgId) } }),
+    exit: { when: text(exit.when), line: text(exit.line), ...(exit.how === undefined ? {} : { how: member(exit.how, bluffExitMethods) }) },
+  };
+}
+
+function snapshotState({ memory, strategy, persona }: PlayerState): PlayerState {
+  return {
+    memory: {
+      ownInfoTrust: finite(memory.ownInfoTrust),
+      suspicion: Object.fromEntries(Object.entries(memory.suspicion).map(([seat, label]) => [integer(Number(seat)), member(label, suspicionLabels)])),
+      realRole: Object.fromEntries(Object.entries(memory.realRole).map(([seat, hypothesis]) => [integer(Number(seat)), {
+        candidates: hypothesis!.candidates.map(candidate => ({ role: text(candidate.role), sure: finite(candidate.sure) })), note: text(hypothesis!.note),
+      }])),
+      links: memory.links.map(link => ({ a: integer(link.a), b: integer(link.b), kind: member(link.kind, linkKinds), strength: finite(link.strength) })),
+    },
+    strategy: {
+      bluff: strategy.bluff === null ? null : snapshotBluff(strategy.bluff),
+      stance: member(strategy.stance, strategyStances), disclose: member(strategy.disclose, disclosureModes),
+      push: strategy.push === null ? null : { target: integer(strategy.push.target) }, note: text(strategy.note),
+    },
+    persona: { habit: text(persona.habit), example: text(persona.example), mood: {
+      kind: member(persona.mood.kind, moodKinds), intensity: member(persona.mood.intensity, moodIntensities),
+    } },
+  };
+}
+
+/** Copy the seven authorized blocks without modifying accepted state, text, or history order. */
+export function snapshotPlayerContext(input: PlayerContext): PlayerContext {
+  return {
+    self: snapshotSelf(input.self),
+    information: input.information.map(snapshotRecord),
+    actions: input.actions.map(snapshotRecord),
+    log: input.log.map(snapshotLog),
+    ...snapshotState(input),
+  };
+}
+
+/** Detach the formal task from host metadata and caller-owned references. */
+export function snapshotPlayerTask(task: PlayerTask): PlayerTask {
+  const instruction = task.prompt === undefined ? {} : { prompt: text(task.prompt) };
+  switch (task.kind) {
+    case 'speech': {
+      const trigger = member(task.trigger, ['opening', 'proactive', 'defense', 'reply'] as const);
+      if (task.channel === 'direct') return { ...instruction, kind: task.kind, channel: 'direct', trigger, to: snapshotSpeaker(task.to) };
+      return { ...instruction, kind: task.kind, channel: member(task.channel, ['public'] as const), trigger };
+    }
+    case 'choosePlayers': {
+      const min = integer(task.min, 0);
+      const max = integer(task.max, min);
+      return { ...instruction, kind: task.kind, candidates: array(task.candidates, seat => integer(seat)), min, max };
+    }
+    case 'chooseRole':
+      return { ...instruction, kind: task.kind, candidates: array(task.candidates, text),
+        ...(task.allowSkip === undefined ? {} : { allowSkip: boolean(task.allowSkip) }) };
+    case 'chooseAlignment':
+      return { ...instruction, kind: task.kind, candidates: array(task.candidates, alignment => member(alignment, ['good', 'evil'] as const)) };
+    case 'nominate':
+      return { ...instruction, kind: task.kind, candidates: array(task.candidates, seat => integer(seat)) };
+    case 'vote':
+      return { ...instruction, kind: task.kind, nominator: integer(task.nominator), nominee: integer(task.nominee),
+        canRaise: boolean(task.canRaise), isDead: boolean(task.isDead), deadVoteAvailable: boolean(task.deadVoteAvailable) };
+    case 'ability':
+      return { ...instruction, kind: task.kind, options: task.options.map(option => ({ id: text(option.id), description: text(option.description) })),
+        ...(task.allowSkip === undefined ? {} : { allowSkip: boolean(task.allowSkip) }) };
+    case 'confirm':
+      return { ...instruction, kind: task.kind };
+  }
+  throw new Error('未知玩家任务');
 }

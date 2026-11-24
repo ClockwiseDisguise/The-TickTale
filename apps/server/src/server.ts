@@ -12,16 +12,16 @@ import type { ChatFetch } from '@ticktale/llm';
 import { createRoomPlayerModel } from './application/ai-player/runtime/room-player-model.js';
 import type { AccountId } from '@ticktale/core';
 import { createReleaseGate } from './infrastructure/release-gate.js';
-import { createPlayerWikiKnowledge } from './application/ai-player/player-wiki-knowledge.js';
+import { createOfficialRegistry } from '@ticktale/characters';
+import { parsePlayerTiming, playerTiming } from './application/ai-player/runtime/player-timing.js';
+import { loadRoomPlayerContent, roomPlayerBundle } from './application/ai-player/runtime/player-content.js';
 
-export interface ServerOptions extends ApplicationOptions {
+export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent'> {
   readonly config?: ServerConfig;
   /** Ownership transfers to the server, including shutdown. */
   readonly container?: AccountContainer;
   readonly captcha?: CaptchaService;
   readonly logger?: Logger;
-  /** Trusted host override. The server owns the Wiki cache and disposes it with the server. */
-  readonly createWikiKnowledge?: typeof createPlayerWikiKnowledge;
   /** Trusted host transport for player model requests. */
   readonly playerFetch?: ChatFetch;
   readonly releaseDrainFile?: string | URL;
@@ -40,19 +40,23 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   let unmount: (() => void) | undefined;
   let server: ApplicationServer | undefined;
   let singlePlayer: ReturnType<typeof createSinglePlayerService> | undefined;
-  let wikiKnowledge: ReturnType<typeof createPlayerWikiKnowledge> | undefined;
   try {
     const release = createReleaseGate({ now, marker: options.releaseDrainFile, stamp: options.releaseStampFile, verification: options.releaseVerificationFile });
-    const wiki = (options.createWikiKnowledge ?? createPlayerWikiKnowledge)({ now });
-    wikiKnowledge = wiki;
+    const registry = options.registry ?? createOfficialRegistry();
+    const playerContent = await loadRoomPlayerContent(registry.all().map(role => role.id));
+    const effectiveTiming = parsePlayerTiming({ ...playerTiming, ...options.playerTiming });
     const build = release.status().build;
-    const appOptions = { ...options, now, logger, ...(build && { releaseBuild: {
-      ...build, protocolVersion: PROTOCOL_VERSION, playerPromptVersion: 2,
+    if (build && build.playerBundleSha256 !== roomPlayerBundle(playerContent, effectiveTiming).playerBundleSha256) {
+      throw new Error('已加载的玩家资料与发布指纹不一致');
+    }
+    const appOptions = { ...options, registry, playerContent, playerTiming: effectiveTiming, now, logger, ...(build && { releaseBuild: {
+      ...build, protocolVersion: PROTOCOL_VERSION,
     } }) };
     const createRoomPlayer: NonNullable<ApplicationOptions['createRoomPlayer']> = options.createRoomPlayer ?? (binding => createRoomPlayerModel({
       loadCredentials: () => container.aiSettings.credentials(binding.ownerId as AccountId),
+      scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles, inputCapacityChars: config.inputCapacityChars,
       fetch: options.playerFetch, now, onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
-    }, wiki));
+    }, playerContent));
     runtime = createApplication(container, config.cookieName, { ...appOptions, createRoomPlayer, releaseGames: release.games('ordinary') });
     singlePlayer = createSinglePlayerService({
       now,
@@ -75,7 +79,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     unmount = mountWebSocket(server, socketApp, { allowedOrigins: config.corsOrigins, now });
   } catch (error) {
     const errors: unknown[] = [error];
-    for (const cleanup of [() => unmount?.(), () => wikiKnowledge?.dispose(),
+    for (const cleanup of [() => unmount?.(),
       () => singlePlayer?.dispose(), () => runtime?.dispose(), () => container.close()]) {
       try { await cleanup(); } catch (failure) { errors.push(failure); }
     }
@@ -86,15 +90,15 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   let closing: Promise<void> | undefined;
   active.shutdown = () => closing ??= (async () => {
     const errors: unknown[] = [];
-    // Detach transport first so no cleanup-triggered room notification sends new work.
-    for (const cleanup of [() => unmount?.(), () => wikiKnowledge?.dispose(),
-      () => singlePlayer?.dispose(), () => runtime?.dispose(),
-      () => new Promise<void>((resolve, reject) => {
-        active.closeAllConnections();
-        nodeClose(error => error && (!('code' in error) || error.code !== 'ERR_SERVER_NOT_RUNNING') ? reject(error) : resolve());
-      }), () => container.close()]) {
-      try { await cleanup(); } catch (error) { errors.push(error); }
-    }
+    try { unmount?.(); } catch (error) { errors.push(error); }
+    const httpClosed = new Promise<void>((resolve, reject) => {
+      nodeClose(error => error && (!('code' in error) || error.code !== 'ERR_SERVER_NOT_RUNNING') ? reject(error) : resolve());
+      active.closeAllConnections();
+    });
+    // Close both admission lanes immediately while their internal receipt sources drain.
+    const results = await Promise.allSettled([httpClosed, singlePlayer?.dispose(), runtime?.dispose()]);
+    for (const row of results) if (row.status === 'rejected') errors.push(row.reason);
+    try { await container.close(); } catch (error) { errors.push(error); }
     if (errors.length) throw errors.length === 1 ? errors[0] : new AggregateError(errors, 'Server shutdown failed');
   })();
   active.close = callback => {

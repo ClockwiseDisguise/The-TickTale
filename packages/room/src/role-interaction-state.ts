@@ -10,6 +10,13 @@ export interface RoleActionSummary {
   readonly roleTargets: readonly string[];
   readonly results?: readonly unknown[];
 }
+export interface AcceptedRoleActionStatus {
+  readonly id: string;
+  readonly night: number;
+  readonly actorSeat: number;
+  readonly roleId: string;
+  readonly state: 'received' | 'completed';
+}
 interface Action extends Omit<RoleActionSummary, 'state' | 'targets' | 'roleTargets' | 'results'> {
   state: RoleActionSummary['state']; targets: number[]; roleTargets: string[]; results: unknown[];
   perceivedRole: string; visible: boolean; decisionIds: string[];
@@ -17,17 +24,26 @@ interface Action extends Omit<RoleActionSummary, 'state' | 'targets' | 'roleTarg
   identityRevision: number;
   playerId?: string;
   playerState?: RoleActionSummary['state'];
+  acceptedChoice?: true;
+}
+interface ChoiceReceipt {
+  readonly action: Action;
+  readonly displayRole: string;
 }
 
 /** Session-local, observational ledger. Choices never assert effect success. */
 export function createRoleInteractionState(perceived: (seat: number) => string | undefined) {
   const actions = new Map<string, Action>();
   const identityRevisions = new Map<number, number>();
-  const pendingChoices: { action: Action; kind: 'player' | 'role' }[] = [];
-  const journalActions = new Map<string, Action>();
+  const pendingChoices: (ChoiceReceipt & { kind: 'player' | 'role' })[] = [];
+  const journalActions = new Map<string, ChoiceReceipt>();
+  const seenReceipts = new Set<string>();
   const playerActionSeq = new Map<number, number>();
-  let deliveredSeq = 0;
   let next = 0;
+  function status(action: Action, state: AcceptedRoleActionStatus['state']): AcceptedRoleActionStatus | undefined {
+    if (!action.playerId || !action.acceptedChoice) return undefined;
+    return { id: `${action.playerId}:${state}`, night: action.night, actorSeat: action.actorSeat, roleId: action.perceivedRole, state };
+  }
   function progress(event: NightProgress) {
     const previous = actions.get(event.id);
     if (previous) { previous.state = event.state; return; }
@@ -62,13 +78,15 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
     const action = [...actions.values()].find(action => action.decisionIds.includes(decision.id));
     if (!action) return;
     if (decision.kind === 'choose') {
-      const question = decision.question as { type?: string };
+      const question = decision.question as { type?: string; roleId?: string };
+      const displayRole = question.roleId;
+      if (!displayRole) return;
       if (question.type === 'choosePlayer' && Array.isArray(answer)) {
         action.targets = answer.map(value => typeof value === 'number' ? value : (value as { seat: number }).seat);
-        pendingChoices.push({ action, kind: 'player' });
+        pendingChoices.push({ action, displayRole, kind: 'player' });
       } else if (question.type === 'chooseRole') {
         action.roleTargets = typeof answer === 'string' ? [answer] : [];
-        pendingChoices.push({ action, kind: 'role' });
+        pendingChoices.push({ action, displayRole, kind: 'role' });
       }
       action.state = 'submitted';
       action.playerState = 'submitted';
@@ -81,32 +99,45 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
     }
   }
   /** Bind only accepted own choices, then recognize delivery from that same ability action. */
-  function delivered(entry: JournalEntry) {
-    if (entry.seq <= deliveredSeq) return;
-    deliveredSeq = entry.seq;
+  function delivered(entry: JournalEntry): AcceptedRoleActionStatus | undefined {
     if (entry.phase !== 'night' || entry.audience.kind !== 'seat') return;
     const event = entry.event;
+    if (event.type !== 'choice.made' && event.type !== 'choice.passed' && event.type !== 'information.received') return;
+    if (seenReceipts.has(entry.id)) return;
+    seenReceipts.add(entry.id);
     if (event.type === 'choice.made' || event.type === 'choice.passed') {
+      // The offered ability role matches the authorized receipt even for simulated actions.
       const index = pendingChoices.findIndex(choice => choice.action.actorSeat === event.chooserSeat
-        && choice.action.roleId === event.displayRole && choice.kind === event.choiceKind
-        && choice.action.night === entry.day + 1);
+        && choice.displayRole === event.displayRole && choice.kind === event.choiceKind
+        && choice.action.night === entry.day + 1
+        && choice.action.identityRevision === (identityRevisions.get(event.chooserSeat) ?? 0));
       if (index < 0) return;
-      const { action } = pendingChoices.splice(index, 1)[0]!;
-      if (event.type === 'choice.made' && entry.actionId) journalActions.set(`${entry.actionId}:${event.chooserSeat}`, action);
+      const { action, displayRole } = pendingChoices.splice(index, 1)[0]!;
+      action.acceptedChoice = true;
+      if (event.type === 'choice.made' && entry.actionId) journalActions.set(`${entry.actionId}:${event.chooserSeat}`, { action, displayRole });
     } else if (event.type === 'information.received' && event.channel === 'ability' && entry.actionId) {
-      const action = journalActions.get(`${entry.actionId}:${event.recipientSeat}`);
-      if (action && action.playerState === 'submitted' && action.roleId === event.displayRole
+      const receipt = journalActions.get(`${entry.actionId}:${event.recipientSeat}`);
+      if (!receipt || receipt.displayRole !== event.displayRole) return;
+      const { action } = receipt;
+      if (action.playerState === 'submitted'
         && action.night === entry.day + 1 && entry.audience.seat === action.actorSeat
         && action.identityRevision === (identityRevisions.get(action.actorSeat) ?? 0)) {
         action.state = 'received'; action.playerState = 'received';
+        return status(action, 'received');
       }
     }
   }
-  function complete(night: number) {
+  function complete(night: number): readonly AcceptedRoleActionStatus[] {
+    const completed: AcceptedRoleActionStatus[] = [];
     for (const action of actions.values()) if (action.night === night) {
       if (!['skipped', 'queued'].includes(action.state)) action.state = 'completed';
-      if (action.visible) action.playerState = 'completed';
+      if (action.visible && action.playerState !== 'completed') {
+        action.playerState = 'completed';
+        const record = status(action, 'completed');
+        if (record) completed.push(record);
+      }
     }
+    return completed;
   }
   function project(storyteller: boolean, seat: number | null): RoleActionSummary[] {
     return [...actions.values()].filter(action => storyteller || (action.actorSeat === seat && action.visible))

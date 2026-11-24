@@ -42,6 +42,10 @@ describe('temporary Spy authorization',()=>{
    expect(game.snapshot({kind:'player',seat:1},owner).grimoire?.players).toBeUndefined();
    game.grimoireOperation('finish',id,{kind:'player',seat:1},owner);await night;
    expect(game.snapshot({kind:'player',seat:1},owner).grimoire).toBeUndefined();
+   const history = (account: AccountId) => game.seatHistory(1, account).filter(event => event.kind === 'journal' && event.grimoire);
+   expect(history(owner)).toEqual([expect.objectContaining({ grimoire: rows })]);
+   expect(history(owner)).toEqual(history(owner));
+   expect(history('other' as AccountId)).toEqual([]);
   }finally{game.close();}
  });
  it('discards the active projection when the session closes',async()=>{

@@ -6,18 +6,18 @@ import {
   type GameLoopResult, type GameProjectionOptions, type GameState, type GameView, type GameViewer,
   type Team, type PendingDecision, type PlayerKnownIdentity, type PublicClaim, type RandomSource, type RoomId, type StartGameRequest,
 } from '@ticktale/core';
-import type { GrimoireForm, PendingStorytellerInformation } from '@ticktale/core';
+import type { GrimoireForm, GrimoireSeat, PendingStorytellerInformation } from '@ticktale/core';
 import { createDeliveryClock, DEFAULT_DELIVERY_DELAY, type DeliveryDelay } from './delivery-clock.js';
 import type { StorytellerContextSnapshot } from '@ticktale/core';
 import { createGrimoireAccess, type GrimoireView, type GrimoireOperation } from './grimoire-access.js';
-import { createRoleInteractionState, type RoleActionSummary } from './role-interaction-state.js';
+import { createRoleInteractionState, type AcceptedRoleActionStatus, type RoleActionSummary } from './role-interaction-state.js';
 import { nextAutomaticCommand, type AutomaticCommand } from './automated-host.js';
 import { RoomError } from './errors.js';
 import { assertTime, DEFAULT_TIMES, type GameTimes, type TimeKey } from './timing.js';
 import { toEngineCommand, type RoomCommandResult, type RoomGameCommand } from './game-command.js';
 import { createStorytellerControl, type StorytellerControlView, type StorytellerMode } from './storyteller-control.js';
 import {
-  createChatLog, type ChatChannel, type ChatEntry, type ChatPage, type ChatPageOptions, type ChatParticipant,
+  chatEntryId, createChatLog, type ChatChannel, type ChatEntry, type ChatPage, type ChatPageOptions, type ChatParticipant,
 } from './chat-log.js';
 
 export type SessionDayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
@@ -90,6 +90,41 @@ export interface GameJournalPage {
   readonly hasMore: boolean;
 }
 
+export type ChatSpeaker = number | { readonly kind: 'storyteller' | 'spectator'; readonly id: AccountId; readonly name: string };
+
+export interface PublishedChat {
+  readonly kind: 'chat';
+  readonly id: string;
+  readonly publishOrder: number;
+  readonly day: number;
+  readonly phase: GameState['phase'];
+  readonly from: ChatSpeaker;
+  readonly to?: ChatSpeaker;
+  readonly entry: ChatEntry;
+}
+
+type PublishedVote = {
+  readonly kind: 'vote';
+  readonly id: string;
+  readonly publishOrder: number;
+  readonly day: number;
+  readonly nominator: number;
+  readonly nominee: number;
+  readonly raised: boolean;
+  readonly useDeadVote: boolean;
+};
+type PublishedRoleAction = Omit<AcceptedRoleActionStatus, 'actorSeat'> & {
+  readonly kind: 'role-action';
+  readonly publishOrder: number;
+};
+
+export type SeatHistoryEvent = PublishedChat | PublishedVote | PublishedRoleAction | {
+  readonly kind: 'journal';
+  readonly publishOrder: number;
+  readonly entry: JournalEntry;
+  readonly grimoire?: readonly GrimoireSeat[];
+};
+
 export interface GameSessionDeps {
   /** Simulations keep choices and phase changes under explicit user control. */
   readonly manualProgression?: boolean;
@@ -99,7 +134,7 @@ export interface GameSessionDeps {
   readonly storytellerAccountId?: AccountId;
   readonly deliveryRandom?: () => number;
   readonly automatedHost?: boolean;
-  readonly members?: readonly { readonly accountId: AccountId; readonly seat: number | null }[];
+  readonly members?: readonly { readonly accountId: AccountId; readonly seat: number | null; readonly displayName?: string }[];
   readonly times?: GameTimes;
   readonly roomId: RoomId;
   readonly gameId: GameId;
@@ -148,11 +183,15 @@ export interface GameSession {
   readonly chatPosition: { readonly publicJournalHead: number; readonly day: number; readonly phase: GameState['phase'] };
   /** Delivery offsets are append-only. Ordinary metadata is local; truth retains chronological seq. */
   journalPage(viewer: GameViewer, options: GameJournalPageOptions): GameJournalPage;
+  /** A seat's ordinary delivery stream, including after the public truth reveal. */
+  seatHistoryHead(seat: number, actorId: AccountId): number;
+  seatHistory(seat: number, actorId: AccountId): readonly SeatHistoryEvent[];
+  readonly seatNames: readonly { readonly seat: number; readonly name: string }[];
   project(viewer: GameViewer, options?: GameProjectionOptions): GameView;
   rememberIdentity(seat: number, identity: PlayerKnownIdentity): void;
   knownIdentity(seat: number): PlayerKnownIdentity | undefined;
   /** 本局聊天：append 不触发 onChange，也不进入快照投影。 */
-  chatSend(sender: ChatParticipant, channel: ChatChannel, body: string): ChatEntry;
+  chatSend(sender: ChatParticipant, channel: ChatChannel, body: string): PublishedChat;
   chatHistory(viewerId: AccountId, channel: ChatChannel, options: ChatPageOptions): ChatPage;
   close(): void;
 }
@@ -164,6 +203,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const publicStatements: NonNullable<StorytellerContextSnapshot['publicStatements']>[number][] = [];
   let scriptRoles: StorytellerContextSnapshot['scriptRoles'] = [];
   const chat = createChatLog({ gameId: deps.gameId, now });
+  const seatNames = members.flatMap(({ seat, displayName }) => seat !== null && displayName !== undefined ? [{ seat, name: displayName }] : []);
+  let publishOrder = 0;
+  const journalPublications = new Map<number, number>();
+  const chatPublications = new Map<string, Omit<PublishedChat, 'entry'>>();
+  const votePublications = new Map<number, PublishedVote[]>();
+  const roleActionPublications = new Map<number, PublishedRoleAction[]>();
+  const grimoireDisplays = new Map<number, { readonly owner: AccountId; readonly players: readonly GrimoireSeat[] }>();
   const times = { ...DEFAULT_TIMES, ...deps.times };
   const duration = () => deps.voteDurationMs ?? times.vote * 1000;
   if (!Number.isSafeInteger(duration()) || duration() < 100) throw new RoomError('invalid-configuration', 'invalid vote duration');
@@ -248,6 +294,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   }
 
   function appendCommitted(entry: JournalEntry) {
+    journalPublications.set(entry.seq, ++publishOrder);
     fullStream.push(entry.seq);
     if (entry.audience.kind === 'public') {
       publicStream.push(entry.seq);
@@ -267,11 +314,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     const entries = baseline.journal.entries;
     for (let index = committedCount; index < entries.length; index += 1) {
       const entry = entries[index]!;
-      if (!provisionalSeqs.delete(entry.seq)) appendCommitted(entry);
+      if (!provisionalSeqs.delete(entry.seq)) {
+        appendCommitted(entry);
+        rememberReceipt(entry);
+      }
       if (entry.audience.kind === 'public' && entry.event.type === 'life.announced') {
         publicAlive.set(entry.event.seat, entry.event.alive);
       }
-      rememberReceipt(entry);
     }
     if (baseline.journal.revealed) revealedStream = entries.map(entry => entry.seq);
     provisionalSeqs.clear();
@@ -292,10 +341,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (entry.audience.kind !== 'seat' || !['information.received', 'choice.made', 'choice.passed', 'grimoire.display'].includes(entry.event.type)) continue;
       if (provisionalDeliveries.has(entry.seq)) continue;
       provisionalDeliveries.set(entry.seq, copyJournalEntry(entry));
-      rememberReceipt(entry);
       provisionalSeqs.add(entry.seq);
+      journalPublications.set(entry.seq, ++publishOrder);
       fullStream.push(entry.seq);
       seatStream(entry.audience.seat).push(entry.seq);
+      rememberReceipt(entry);
     }
     if (entries.length > scannedCount) scannedCount = entries.length;
   }
@@ -318,11 +368,18 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   }
 
   function rememberReceipt(entry: JournalEntry) {
-    actionState.delivered(entry);
+    const status = actionState.delivered(entry);
+    if (status) publishRoleAction(status);
     if (entry.event.type === 'information.received' && entry.event.channel === 'setup' && entry.event.actualMessage.type === 'identity') {
       const { role, alignment } = entry.event.actualMessage;
       rememberIdentity(entry.event.recipientSeat, { role, alignment });
     }
+  }
+
+  function publishRoleAction({ actorSeat, ...status }: AcceptedRoleActionStatus): void {
+    let records = roleActionPublications.get(actorSeat);
+    if (!records) { records = []; roleActionPublications.set(actorSeat, records); }
+    records.push({ kind: 'role-action', publishOrder: ++publishOrder, ...status });
   }
 
   function scopeOf(viewer: GameViewer): string {
@@ -333,9 +390,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   }
   function epochOf(viewer: GameViewer): string { return `${deps.gameId}:${scopeOf(viewer)}`; }
   const projections = new WeakMap<readonly number[], { entries: JournalEntry[]; actions: Map<string, string> }>();
-  function ordinaryEntries(viewer: GameViewer, stream: readonly number[]): readonly JournalEntry[] | undefined {
-    const scope = scopeOf(viewer);
-    if (scope === 'truth' || scope === 'revealed') return undefined;
+  function ordinaryEntries(stream: readonly number[]): readonly JournalEntry[] {
     let cache = projections.get(stream);
     if (!cache) { cache = { entries: [], actions: new Map() }; projections.set(stream, cache); }
     for (let index = cache.entries.length; index < stream.length; index++) {
@@ -383,7 +438,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       return (deps.deliveryDelay?.maxSeconds ?? 0) > 0 ? released : undefined;
     },
     perceivedRole: seat => knowledge.get(seat)?.role,
-    log: (seat, state) => recordGameEvent(engine.state, { audience: { kind: 'seat', seat }, event: { type: 'grimoire.display', recipientSeat: seat, state } }),
+    log: (seat, state, display) => {
+      const entry = recordGameEvent(engine.state, { audience: { kind: 'seat', seat }, event: { type: 'grimoire.display', recipientSeat: seat, state } });
+      if (display) grimoireDisplays.set(entry.seq, structuredClone(display));
+    },
   });
   grimoire.syncMembers(deps.members ?? []);
   const observeOpened = () => {
@@ -499,8 +557,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         if (announcement) dawn = { day: engine.state.dayNumber, deaths: [...new Set(engine.state.journal.entries.flatMap(entry =>
           entry.seq > announcement.seq && entry.event.type === 'life.announced' && !entry.event.alive ? [entry.event.seat] : []))] };
       }
-      if (name === 'enterNight') actionState.complete(engine.state.dayNumber + 1);
       checkpoint();
+      if (name === 'enterNight') for (const status of actionState.complete(engine.state.dayNumber + 1)) publishRoleAction(status);
       const interrupted = name === 'startVote' && !!result && typeof result === 'object'
         && 'nomination' in result
         && (result as { nomination?: { interrupted?: boolean } }).nomination?.interrupted === true;
@@ -871,7 +929,12 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (raised && !player.alive && (!useDeadVote || player.votes < 1)) throw new RoomError('invalid-game', '请确认使用尚未消耗的死亡票');
       if (raised && butlerVote(seat)?.unlocked === false) throw new RoomError('invalid-game', '请等待宿主在本轮首次有效举手');
       if (raised) firstRaises.get(current.id)!.add(seat);
-      hands.set(seat, { raised, useDeadVote }); changed();
+      hands.set(seat, { raised, useDeadVote });
+      let records = votePublications.get(seat);
+      if (!records) { records = []; votePublications.set(seat, records); }
+      records.push({ kind: 'vote', id: `vote:${records.length + 1}`, publishOrder: ++publishOrder, day: engine.state.dayNumber,
+        nominator: current.nominator, nominee: current.nominee, raised, useDeadVote });
+      changed();
     },
     advanceVote: settleCurrent,
     setStorytellerMode(mode) {
@@ -1003,7 +1066,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const head = stream.length;
       // Reserve the longer boolean spelling so a final page also fits.
       let bytes = new TextEncoder().encode(JSON.stringify({ entries: [], head, epoch, hasMore: false })).byteLength;
-      const projected = ordinaryEntries(viewer, stream);
+      const scope = scopeOf(viewer);
+      const projected = scope === 'truth' || scope === 'revealed' ? undefined : ordinaryEntries(stream);
       for (let index = offset; index < Math.min(head, offset + options.limit, offset + 500); index++) {
         const raw = entryAt(stream[index]!);
         if (!raw) throw new Error(`journal stream references missing seq ${stream[index]}`);
@@ -1015,6 +1079,28 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
       return { entries, head, epoch, hasMore: offset + entries.length < head };
     },
+    seatNames,
+    seatHistoryHead(seat, actorId) {
+      captureDeliveries();
+      return (seatStreams.get(seat)?.length ?? 0) + chat.authorizedCount(actorId)
+        + (votePublications.get(seat)?.length ?? 0) + (roleActionPublications.get(seat)?.length ?? 0);
+    },
+    seatHistory(seat, actorId) {
+      captureDeliveries();
+      const stream = seatStreams.get(seat) ?? [];
+      const events: SeatHistoryEvent[] = ordinaryEntries(stream).map((entry, index) => {
+        const seq = stream[index]!;
+        const display = grimoireDisplays.get(seq);
+        return { kind: 'journal', entry: copyJournalEntry(entry), publishOrder: journalPublications.get(seq)!,
+          ...(display?.owner === actorId ? { grimoire: structuredClone(display.players) } : {}) };
+      });
+      for (const entry of chat.authorizedEntries(actorId)) {
+        events.push({ ...structuredClone(chatPublications.get(chatEntryId(deps.gameId, entry))!), entry });
+      }
+      for (const record of votePublications.get(seat) ?? []) events.push({ ...record });
+      for (const record of roleActionPublications.get(seat) ?? []) events.push({ ...record });
+      return events.sort((a, b) => a.publishOrder - b.publishOrder);
+    },
     project(viewer, options = {}) {
       const state = projectedState();
       if (!state) throw new RoomError('game-not-started', 'identities have not been dealt');
@@ -1023,7 +1109,19 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     rememberIdentity(seat, identity) { rememberIdentity(seat, identity); },
     knownIdentity: seat => knowledge.get(seat),
     chatSend: (sender, channel, body) => {
+      captureDeliveries();
       const entry = chat.send(sender, channel, body);
+      const speaker = (participant: ChatParticipant): ChatSpeaker => {
+        const nonplayer = { id: participant.accountId, name: participant.displayName };
+        if (participant.accountId === deps.storytellerAccountId) return { kind: 'storyteller', ...nonplayer };
+        const seat = members.find(member => member.accountId === participant.accountId)?.seat;
+        if (seat !== undefined && seat !== null) return seat;
+        return { kind: 'spectator', ...nonplayer };
+      };
+      const day = baseline?.dayNumber ?? 0, phase = baseline?.phase ?? 'night';
+      const publication: Omit<PublishedChat, 'entry'> = { kind: 'chat', id: chatEntryId(deps.gameId, entry), publishOrder: ++publishOrder,
+        day, phase, from: speaker(entry.sender), ...(entry.recipient ? { to: speaker(entry.recipient) } : {}) };
+      chatPublications.set(publication.id, publication);
       if (channel.kind === 'public') {
         const seat = members.find(member => member.accountId === sender.accountId)?.seat ?? null;
         publicStatements.push({ seq: entry.seq, journalSeq: engine.state.journal.entries.at(-1)?.seq ?? 0,
@@ -1031,9 +1129,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
           speaker: seat !== null ? 'player' : sender.accountId === deps.storytellerAccountId ? 'storyteller' : 'spectator',
           body: entry.body });
       }
-      return entry;
+      return { ...structuredClone(publication), entry };
     },
     chatHistory: (viewerId, channel, options) => chat.history(viewerId, channel, options),
-    close() { disposed = true; pendingInformation.clear(); publicStatements.length = 0; settleDeclarationReview?.(false); chat.clear(); control.dispose(); delivery.close(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
+    close() { disposed = true; pendingInformation.clear(); publicStatements.length = 0; settleDeclarationReview?.(false); chat.clear(); chatPublications.clear(); grimoireDisplays.clear(); votePublications.clear(); roleActionPublications.clear(); control.dispose(); delivery.close(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
   };
 }

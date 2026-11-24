@@ -1,61 +1,48 @@
-import { journalRoleName } from '@ticktale/characters/journal-text';
-import { publicRoleDescription, publicRoleMechanic, roleCategoryNames } from '@ticktale/characters/reference';
-import type { GameDto, SnapshotDto } from '@ticktale/protocol';
+import { journalRoleName, renderJournalEntry } from '@ticktale/characters/journal-text';
+import { publicRoleDescription } from '@ticktale/content/roles';
+import type { GameDto, JournalPageDto, SnapshotDto } from '@ticktale/protocol';
+import type { AuthorizedSeatEvent } from '@ticktale/communication';
 
-const seats = (values: readonly number[]) => values.map(value => `${value}号`).join('、') || '无';
+type JournalEntry = JournalPageDto['entries'][number];
 
-/** Script membership is public. Presets and the storyteller's assigned characters are not consulted. */
-export function playerScriptRoles(snapshot: SnapshotDto, perceivedRole: string | null) {
-  const ids = new Set(snapshot.setup.script?.roles ?? []);
-  if (perceivedRole) ids.add(perceivedRole);
-  return [...ids].map(id => {
+/** Use exact registry IDs from the public script, including IDs without a catalogue entry. */
+export function playerScriptRoleIds(snapshot: Pick<SnapshotDto, 'setup'>): readonly string[] {
+  return [...(snapshot.setup.script?.roles ?? [])];
+}
+
+export function playerScriptRoles(snapshot: Pick<SnapshotDto, 'setup'>) {
+  return playerScriptRoleIds(snapshot).flatMap(id => {
     const role = publicRoleDescription(id);
-    if (role) {
-      const mechanics = publicRoleMechanic(id);
-      return { id, name: role.name, ...(mechanics && { mechanics }), ability: `${roleCategoryNames[role.category]}。${role.text.replaceAll('夜晚*', '夜晚（首夜除外）')}` };
-    }
-    const custom = snapshot.roles.find(role => role.id === id);
-    return { id, name: custom?.name ?? id, ability: `${custom ? roleCategoryNames[custom.team] + '。' : ''}暂无公开能力说明。`, missingPublicAbility: true };
+    return role ? [{ id, name: role.name, ability: role.text }] : [];
   });
 }
 
-export function publicDaySummary(game: GameDto): string {
-  const living = game.players.filter(player => player.alive).length;
-  const threshold = game.voting?.threshold ?? Math.ceil(living / 2);
-  const lines = [`${living}人存活，门槛${threshold}票。`];
-  if (game.nominations.length) {
-    const records = game.nominations.map(n => `${n.nominator}号提${n.nominee}号得${n.votes}票`);
-    lines.push(`今日已结算：${records.join('，')}。`);
-  }
-  lines.push(game.pendingExecution === null ? '目前无人待处决。' : `目前待处决的是${game.pendingExecution}号。`);
-  if (game.executedToday || game.executionResolved) return lines.join('') + '今日处决已结算。';
-  const nomination = game.voting ?? game.pendingNomination;
-  if (nomination) lines.push(`${nomination.nominator}号提名${nomination.nominee}号。`);
-  const best = Math.max(...game.nominations.map(record => record.votes));
-  lines.push(`新提名至少${Math.max(threshold, best + 1)}票才能成为待处决项。`);
-  if (game.voting) {
-    const counted = game.voting.ballots.filter(ballot => ballot.counted === true).map(ballot => ballot.seat);
-    const raised = game.voting.ballots.filter(ballot => ballot.raised && ballot.counted === undefined).map(ballot => ballot.seat);
-    lines.push(`已计入的赞成票：${seats(counted)}。已举手尚未计入：${seats(raised)}。`);
-  }
-  return lines.join('');
+export function publicJournalKind({ event }: JournalEntry): 'public' | 'death' {
+  if ((event.type === 'life.announced' && !event.alive)
+    || ((event.type === 'execution.resolved' || event.type === 'declaration.resolved') && event.died)) return 'death';
+  return 'public';
 }
 
-export function knownSeatResources(game: GameDto, self: NonNullable<GameDto['self']>): string {
-  const own = game.players.find(player => player.seat === self.seat);
-  const lines: string[] = [];
-  if (own && !own.alive && own.deadVoteAvailable !== undefined) lines.push(`你的亡者票${own.deadVoteAvailable ? '仍可用' : '已用完'}。`);
-  if (self.remaining !== undefined && self.role) lines.push(`你的${journalRoleName(self.role)}能力剩余${self.remaining}次。`);
-  if (game.butlerVote) {
-    const { master, unlocked } = game.butlerVote;
-    lines.push(`你的管家主人是${master === null ? '未选定' : seats([master])}，当前${unlocked ? '可以' : '不能'}举手。`);
+export function ownPublicAction(entry: JournalEntry, seat: number): string | undefined {
+  const { event } = entry;
+  switch (event.type) {
+    case 'nomination.made': return event.nominator === seat ? renderJournalEntry(entry) : undefined;
+    case 'public.claim': return event.seat === seat ? renderJournalEntry(entry) : undefined;
+    case 'declaration.resolved': return event.actor === seat ? renderJournalEntry(entry) : undefined;
+    case 'vote.cast': {
+      const casts = event.casts.filter(cast => cast.voter === seat);
+      return casts.length ? renderJournalEntry({ ...entry, event: { ...event, casts } }) : undefined;
+    }
+    default: return undefined;
   }
-  return lines.join('');
 }
 
-export function committedAction(action: GameDto['actions'][number]): string {
-  const targets = [...action.targets.map(seat => `${seat}号`), ...action.roleTargets.map(journalRoleName)];
-  return `第${action.night}夜，${journalRoleName(action.roleId)}已提交选择：${targets.join('、')}。`;
+export function acceptedVoteText({ nominator, nominee, raised, useDeadVote }: Extract<AuthorizedSeatEvent, { kind: 'vote' }>): string {
+  return `${nominator}号提名${nominee}号：${raised ? '举手' : '未举手'}${useDeadVote ? '，确认使用死亡票' : ''}。`;
+}
+
+export function acceptedRoleActionText({ roleId, state }: Extract<AuthorizedSeatEvent, { kind: 'role-action' }>): string {
+  return `${journalRoleName(roleId)}：${state === 'received' ? '已收到本次操作的信息' : '本次操作已结束'}。`;
 }
 
 export const phaseKey = (game: GameDto) => JSON.stringify([game.id, game.lifecycle, game.dayNumber, game.phase, game.dayStage ?? null]);

@@ -3,7 +3,7 @@ import type { AccountId, RandomSource } from '@ticktale/core';
 import { randomSetupPresets } from '@ticktale/core';
 import { createOfficialRegistry, troubleBrewingCatalogue } from '@ticktale/characters';
 import { createCredentialCipher } from '@ticktale/accounts';
-import { createLlmPlayer, type PlayerContext, type PlayerQuestion, type PlayerSpeechOpportunity } from '@ticktale/llm';
+import { createLlmPlayer, type PlayerContext, type PlayerTask } from '@ticktale/llm';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
@@ -11,8 +11,9 @@ import {
 import { clientRequestSchema, PROTOCOL_VERSION, type AccountProfileDto, type ClientRequest, type DecisionDto, type GameDto, type RoomViewDto } from '@ticktale/protocol';
 import { createAccountServices } from '../../src/application/accounts/services.js';
 import { createApplication } from '../../src/application/create-application.js';
-import { createPlayerWikiKnowledge } from '../../src/application/ai-player/player-wiki-knowledge.js';
+import { loadRoomPlayerContent } from '../../src/application/ai-player/runtime/player-content.js';
 import type { RoomGameUsageSummary } from '../../src/application/rooms/room-game-usage.js';
+import { createQualityTable, scriptPlayerTurn } from '../support/room-ai-quality-fixture.js';
 
 const registry = createOfficialRegistry();
 const random: RandomSource = { next: () => 0, int: min => min, pick: rows => rows[0]!, shuffle: rows => [...rows] };
@@ -79,14 +80,14 @@ function humanAnswer(decision: DecisionDto): unknown {
   }
 }
 
-function modelAnswer(context: PlayerContext, task: PlayerQuestion | PlayerSpeechOpportunity) {
+function modelAnswer(context: PlayerContext, task: PlayerTask) {
   switch (task.kind) {
-    case 'public': case 'reply': case 'direct': return { kind: 'silent' };
+    case 'speech': return { silent: true };
     case 'choosePlayers': return { kind: task.kind, seats: task.candidates.slice(0, task.min) };
     case 'chooseRole': return { kind: task.kind, roleId: task.candidates[0] };
     case 'chooseAlignment': return { kind: task.kind, alignment: task.candidates[0] };
     case 'nominate': {
-      const targetSeat = Math.max(...context.players.filter(player => player.alive).map(player => player.seat));
+      const targetSeat = Math.max(...context.self.table.filter(player => player.alive).map(player => player.seat));
       return task.candidates.includes(targetSeat) ? { kind: 'nominate', targetSeat } : { kind: 'skip' };
     }
     case 'vote': return { kind: 'vote', raised: task.canRaise, useDeadVote: task.canRaise && task.isDead };
@@ -103,7 +104,8 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
   const now = () => at;
   const services = await createServices(a > 0 || !humanHost);
   if (transferBilling) await attachModel(services, payer, 'player-only');
-  const wiki = createPlayerWikiKnowledge({ now });
+  const content = await loadRoomPlayerContent(registry.all().map(role => role.id));
+  const seatOwners = new Map<number, string>();
   const summaries: RoomGameUsageSummary[] = [];
   const signals: AbortSignal[] = [], aiIds = new Set<string>(), seenPlayers = new Set<string>();
   const offered = new Set<string>(), spySeats = new Set<number>();
@@ -111,10 +113,9 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
   const invalid: string[] = [];
   function observe(context: PlayerContext, bindingId: string) {
     offered.add(bindingId);
-    observedRoles.set(context.seat, context.self.role);
-    if (bindingId !== context.playerId || context.players.some(row => 'role' in row)
-      || context.information?.some(row => row.playerId !== bindingId) || context.actions?.some(row => row.playerId !== bindingId)) invalid.push('Cross-seat provider context');
-    if (context.information?.some(row => row.id.startsWith('grimoire:'))) spySeats.add(context.seat);
+    observedRoles.set(context.self.seat, context.self.role);
+    if (seatOwners.get(context.self.seat) !== bindingId || context.self.table.some(row => 'role' in row)) invalid.push('Cross-seat provider context');
+    if (context.information.some(row => row.text.startsWith('{"type":"grimoire.displayed",'))) spySeats.add(context.self.seat);
   }
   let playerPosts = 0, storytellerPosts = 0, postsAfterTransfer = 0;
   let transferredBack = false;
@@ -124,13 +125,13 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
     const prompt = body.messages[1].content as string;
     let answer: unknown;
     if (prompt.startsWith('{')) {
-      const packet = JSON.parse(prompt) as { context: PlayerContext; task: PlayerQuestion | PlayerSpeechOpportunity };
-      const { context, task } = packet;
-      if (!aiIds.has(context.playerId) || context.players.some(player => 'role' in player)
-        || context.information?.some(row => row.playerId !== context.playerId)) invalid.push('Cross-seat wire projection');
+      const context = JSON.parse(prompt) as PlayerContext & { task: PlayerTask };
+      const { task } = context;
+      const id = seatOwners.get(context.self.seat);
+      if (!id || !aiIds.has(id) || context.self.table.some(player => 'role' in player)) invalid.push('Cross-seat wire projection');
       if (body.model !== (transferBilling ? 'player-only' : 'matrix')) invalid.push('Player billed to the wrong owner');
       if (transferredBack) postsAfterTransfer++;
-      seenPlayers.add(context.playerId); playerPosts++;
+      if (id) seenPlayers.add(id); playerPosts++;
       answer = modelAnswer(context, task);
     } else {
       if (body.model !== 'matrix') invalid.push('Storyteller billed to the wrong owner');
@@ -139,16 +140,17 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
       answer = JSON.parse(prompt.split('示例信封：\n')[1]!.split('\n')[0]!).answer;
     }
     return { ok: true, status: 200, json: async () => ({ usage: { prompt_tokens: 3, completion_tokens: 1 },
-      choices: [{ message: { content: JSON.stringify({ answer }) } }] }) };
+      choices: [{ message: { content: JSON.stringify(prompt.startsWith('{') ? { update: {}, answer } : { answer }) } }] }) };
   });
   const warnings: string[] = [];
-  const runtime = createApplication(services, 'session', { now, random, manualClock: true, playerRandom: () => 0, registry,
+  const runtime = createApplication(services, 'session', { now, random, manualClock: true, playerContent: content, playerRandom: () => 0, registry,
     logger: { info: () => {}, warn: message => warnings.push(message), error: message => warnings.push(message) },
     onRoomUsage: summary => summaries.push(summary),
     createRoomPlayer: binding => {
       signals.push(binding.signal); aiIds.add(binding.memberId);
       const player = createLlmPlayer({ now, loadCredentials: () => services.aiSettings.credentials(binding.ownerId as AccountId),
-        onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt, loadRoleAdvice: wiki.load });
+        content, scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles,
+        onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt });
       return {
         decide(ctx, task, opts) { observe(ctx, binding.memberId); return player.decide(ctx, task, opts); },
         speak(ctx, task, opts) { observe(ctx, binding.memberId); return player.speak(ctx, task, opts); },
@@ -179,6 +181,7 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
     expect(filled.room.members.find(member => member.accountId === owner.id)?.seat).toBeNull();
     await send(controller, 'room.setScript', { script });
     await send(controller, 'room.setDeliveryDelay', { minSeconds: 0, maxSeconds: 0 });
+    for (const member of (await read(owner)).room.members) if (member.ai && member.seat !== null) seatOwners.set(member.seat, member.accountId);
     if (humanHost) {
       const rolePresets = randomSetupPresets(script, n, registry, random)!;
       await send(controller, 'game.start', { configuration: { seatCount: n, script, times, rolePresets } });
@@ -270,7 +273,7 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
       expect(ledger.filter(row => row.actorId === 'storyteller').reduce((sum, row) => sum + row.requests, 0)).toBe(storytellerPosts);
       expect(new Set(ledger.filter(row => row.actorId !== 'storyteller').map(row => row.actorId))).toEqual(aiIds);
     } else expect(summaries).toHaveLength(0);
-  } finally { runtime.dispose(); wiki.dispose(); }
+  } finally { await runtime.dispose(); }
 }
 
 it.each(cases)('naturally settles N=$n A=$a under $hosting hosting through ordinary room requests', runTrajectory, 45_000);
@@ -278,6 +281,56 @@ it.each(cases)('naturally settles N=$n A=$a under $hosting hosting through ordin
 it('uses independent storyteller and player payers across host transfers before and after start', async () => {
   await runTrajectory({ n: 10, a: 4, hosting: 'ai', transferBilling: true });
 }, 45_000);
+
+it('opens the Spy grimoire on the authorized seat and rebuilds its prompt after a native Imp succession', async () => {
+  const table = await createQualityTable({
+    roles: ['soldier', 'slayer', 'monk', 'spy', 'imp'],
+    humanSeats: [1, 2, 3],
+    answer(input) {
+      if (input.self.seat === 5 && input.task.kind === 'choosePlayers') {
+        return { update: {}, answer: { kind: 'choosePlayers', seats: [5] } };
+      }
+      return scriptPlayerTurn(input);
+    },
+  });
+  try {
+    await table.until(view => view.lifecycle === 'ready' && !view.busy, 'setup');
+    const human = table.humans.get(1)!;
+    for (const day of [1, 2]) {
+      await table.command('enterNight');
+      const night = await table.until(view => view.phase === 'night' && !view.busy, 'night ' + day);
+      if (day === 2) {
+        expect(night.players.find(player => player.seat === 4)).toMatchObject({ role: 'imp' });
+      }
+      await table.command('enterDay');
+      await table.until(view => view.dayStage === 'chat' && !view.busy, 'day ' + day);
+      await table.pump();
+      await table.send(human, 'chat.send', { channel: 'direct', peerAccountId: table.seatIds.get(4), body: '只给四号' });
+      await table.pump(10);
+      if (day === 1) {
+        await table.command('nominations');
+        await table.pump();
+        await table.command('endNominations');
+        await table.pump();
+        await table.command('execute');
+        await table.until(view => view.dayStage === 'complete' && !view.busy, 'first day without an execution target');
+      }
+    }
+    const fromSpy = table.calls.filter(call => call.input.self.seat === 4 && call.input.task.kind === 'speech'
+      && call.input.task.channel === 'direct' && call.input.task.trigger === 'reply');
+    expect(fromSpy.map(call => call.input.self.role)).toEqual(['spy', 'imp']);
+    expect(fromSpy[0]!.binding.playerId).toBe(fromSpy[1]!.binding.playerId);
+    expect(fromSpy[0]!.messages[0]!.content).not.toBe(fromSpy[1]!.messages[0]!.content);
+    const seenGrimoire = (call: typeof fromSpy[number]) => call.input.information
+      .some(entry => entry.text.startsWith('{"type":"grimoire.displayed",'));
+    expect(fromSpy.every(seenGrimoire)).toBe(true);
+    const otherSeat = table.calls.filter(call => call.input.self.seat === 5);
+    expect(otherSeat.length).toBeGreaterThan(0);
+    expect(otherSeat.some(seenGrimoire)).toBe(false);
+    expect(otherSeat.every(call => call.input.log.every(entry => entry.text !== '只给四号'))).toBe(true);
+    expect(table.failures).toEqual([]);
+  } finally { await table.close(); }
+}, 30_000);
 
 const otherSizes = [6, 8, 9, 11, 12, 13, 14].flatMap(n => ['human', 'ai'].map(hosting => ({ n, hosting })));
 
@@ -309,5 +362,5 @@ it.each(otherSizes)('admits every mix at N=$n under $hosting hosting at exact ca
       bots.add(seat);
     }
     await send(owner, 'room.close');
-  } finally { runtime.dispose(); }
+  } finally { await runtime.dispose(); }
 });

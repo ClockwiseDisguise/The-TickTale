@@ -1,0 +1,33 @@
+import type { SeatChatRoute } from '@ticktale/communication';
+import type { PlayerCallOptions, PlayerRequestTask, PlayerSpeechTask, PlayerTurnResult, SpeechAnswer } from '@ticktale/llm/player';
+import type { SeatStateSnapshot } from './room-ai-state.js';
+import type { createSeatTurns, SeatTurn, TurnReceipt } from './room-ai-turns.js';
+
+export interface SpeechRequest {
+  readonly opportunityId: string;
+  readonly requestId: string;
+  readonly playerId: string;
+  readonly requestTask: Extract<PlayerRequestTask, 'public-chat' | 'human-private-chat' | 'ai-private-chat'>;
+  readonly task: PlayerSpeechTask;
+  readonly route: SeatChatRoute;
+  readonly deadlineAt: number;
+  readonly turns: ReturnType<typeof createSeatTurns>;
+  refresh(): Promise<void>;
+  valid(): boolean;
+  revision(): string;
+  generate(snapshot: SeatStateSnapshot, call: PlayerCallOptions): Promise<PlayerTurnResult<SpeechAnswer>>;
+  write(say: string, canPublish: () => boolean): ReturnType<SeatTurn['write']>;
+  lookup(): ReturnType<SeatTurn['lookup']>;
+}
+
+type SpeechIdentity = Pick<SpeechRequest, 'opportunityId' | 'requestId' | 'playerId' | 'requestTask' | 'task' | 'deadlineAt'>;
+
+export interface SpeechScheduled extends SpeechIdentity {
+  readonly seat: number;
+}
+
+export type SpeechCompletion = SpeechIdentity & (
+  | { readonly kind: 'speech-ready'; readonly result: PlayerTurnResult<Extract<SpeechAnswer, { say: string }>>; readonly receipt: TurnReceipt }
+  | { readonly kind: 'silent'; readonly result: PlayerTurnResult<Extract<SpeechAnswer, { silent: true }>> }
+  | { readonly kind: 'cancelled' | 'expired' | 'failed' }
+);

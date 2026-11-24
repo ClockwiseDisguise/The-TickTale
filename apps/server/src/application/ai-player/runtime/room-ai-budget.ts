@@ -1,0 +1,121 @@
+import type { AbortSignalLike, ModelAttemptReservation, ModelAttemptWeight } from '@ticktale/llm';
+import type { PlayerRequestTask } from '@ticktale/llm/player';
+import { playerTiming, type PlayerTiming } from './player-timing.js';
+
+interface Conversation {
+  readonly from: string;
+  readonly to: string;
+  readonly first: string;
+  reply?: string;
+  attempts: number;
+}
+
+/** One reservation per physical attempt, shared by the providers of one game. */
+export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
+  const conversations = new Map<number, Conversation[]>();
+  const optionalByDay = new Map<number, { requests: number; tokens: number }>();
+  const requiredPublic = new Map<string, number>();
+  const waiting = new Set<() => void>();
+  const stats = { admitted: 0, denied: 0, queuedRequired: 0, cancelledWaiting: 0, estimatedInputTokens: 0, maxOutputTokens: 0 };
+  let inFlight = 0;
+  let optionalInFlight = 0;
+
+  const publicKey = (actor: string, requestId: string) => JSON.stringify([actor, requestId]);
+  function isOptional(actor: string, day: number, task: PlayerRequestTask, requestId: string) {
+    return task === 'ai-private-chat' || (task === 'public-chat' && requiredPublic.get(publicKey(actor, requestId)) !== day);
+  }
+  function reject(): false {
+    stats.denied++;
+    return false;
+  }
+  function reserve(actor: string, day: number, task: PlayerRequestTask, requestId: string, weight: ModelAttemptWeight): ModelAttemptReservation {
+    const optional = isOptional(actor, day, task, requestId);
+    const spent = optionalByDay.get(day) ?? { requests: 0, tokens: 0 };
+    const estimate = weight.estimatedInputTokens + weight.maxOutputTokens;
+    if (optional && (optionalInFlight >= timing.optionalConcurrentRequests || spent.requests >= timing.optionalRequestsPerDay
+      || spent.tokens + estimate > timing.optionalTokensPerDay)) return reject();
+    if (inFlight >= timing.maxConcurrentRequests) return reject();
+
+    if (task === 'ai-private-chat') {
+      const conversation = conversations.get(day)?.find(row =>
+        (row.from === actor && row.first === requestId) || (row.to === actor && row.reply === requestId));
+      if (!conversation || conversation.attempts >= timing.directRequestsPerConversation) return reject();
+      conversation.attempts++;
+    }
+
+    inFlight++;
+    stats.admitted++;
+    stats.estimatedInputTokens += weight.estimatedInputTokens;
+    stats.maxOutputTokens += weight.maxOutputTokens;
+    if (optional) {
+      optionalInFlight++;
+      spent.requests++;
+      spent.tokens += estimate;
+      optionalByDay.set(day, spent);
+    }
+
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      inFlight--;
+      if (optional) optionalInFlight--;
+      waiting.values().next().value?.();
+    };
+  }
+
+  function canOpenWhisper(day: number) {
+    return (conversations.get(day)?.length ?? 0) < timing.directConversationsPerDay;
+  }
+
+  return {
+    reserve,
+    canOpenWhisper,
+    registerRequiredPublic(actor: string, day: number, requestId: string) {
+      requiredPublic.set(publicKey(actor, requestId), day);
+    },
+    openWhisper(day: number, from: string, to: string, requestId: string) {
+      if (from === to || !canOpenWhisper(day)) return false;
+      const rows = conversations.get(day) ?? [];
+      rows.push({ from, to, first: requestId, attempts: 0 });
+      conversations.set(day, rows);
+      return true;
+    },
+    replyWhisper(day: number, from: string, to: string, requestId: string) {
+      const conversation = conversations.get(day)?.find(row => row.from === to && row.to === from &&
+        !row.reply && row.attempts < timing.directRequestsPerConversation);
+      if (!conversation) return false;
+      conversation.reply = requestId;
+      return true;
+    },
+    admit(actor: string, day: number, task: PlayerRequestTask, requestId: string, weight: ModelAttemptWeight, signal: AbortSignalLike) {
+      if (signal.aborted) return false;
+      if (inFlight < timing.maxConcurrentRequests || isOptional(actor, day, task, requestId)) return reserve(actor, day, task, requestId, weight);
+
+      stats.queuedRequired++;
+      return new Promise<ModelAttemptReservation>(resolve => {
+        function remove() {
+          waiting.delete(ready);
+          signal.removeEventListener?.('abort', cancel);
+        }
+        function cancel() {
+          remove();
+          stats.cancelledWaiting++;
+          resolve(false);
+        }
+        function ready() {
+          remove();
+          resolve(signal.aborted ? false : reserve(actor, day, task, requestId, weight));
+        }
+        waiting.add(ready);
+        signal.addEventListener?.('abort', cancel, { once: true });
+      });
+    },
+    statistics() {
+      const rows = [...conversations.values()].flat();
+      return { ...stats, aiWhisperDays: conversations.size, aiWhisperAttempts: rows.reduce((sum, row) => sum + row.attempts, 0) };
+    },
+  };
+}
+
+export type RoomAiBudget = ReturnType<typeof createRoomAiBudget>;

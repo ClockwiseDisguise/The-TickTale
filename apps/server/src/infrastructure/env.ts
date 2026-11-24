@@ -19,6 +19,7 @@ interface BaseServerConfig {
   readonly recordsRateLimit: { readonly max: number; readonly windowMs: number };
   /** 32 字节主密钥的 base64；缺失时 AI 模型配置接口不可用。 */
   readonly aiCredentialKey?: string;
+  readonly inputCapacityChars?: number;
   readonly bodyLimitBytes: number;
   /** 头像 Data URL 比普通 JSON 大，单独放开；解码后的图片上限由 accounts 裁定。 */
   readonly avatarBodyLimitBytes: number;
@@ -60,6 +61,9 @@ export function readServerConfig(env: Env = process.env): ServerConfig {
   const aiCredentialKey = readAiCredentialKey(env);
   const base: BaseServerConfig = {
     registrationMode: readRegistrationMode(env),
+    ...(readText(env, 'TICKTALE_PLAYER_INPUT_CAPACITY_CHARS') && {
+      inputCapacityChars: readInteger(env, 'TICKTALE_PLAYER_INPUT_CAPACITY_CHARS', 1, 1, Number.MAX_SAFE_INTEGER),
+    }),
     host: readText(env, 'HOST') ?? '127.0.0.1',
     port: readInteger(env, 'PORT', 8787, 1, 65535),
     sessionTtlMs: readInteger(env, 'TICKTALE_SESSION_TTL_MS', DEFAULT_SESSION_TTL_MS, 1, MAX_SESSION_TTL_MS),

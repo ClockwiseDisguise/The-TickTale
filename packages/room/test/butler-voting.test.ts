@@ -1,6 +1,6 @@
 import { nominateForTest, reviewDeclarationForTest } from './day-test-helpers.js';
 import { expect, it } from 'vitest';
-import { statusOf, type GameId, type RoomId } from '@ticktale/core';
+import { statusOf, type AccountId, type GameId, type RoomId } from '@ticktale/core';
 import { butler } from '../../characters/src/index.js';
 import { createGameSession } from '../src/index.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
@@ -62,6 +62,25 @@ it('latches the first accepted raise, counts Butler after master lowers, and res
   expect(() => game.setVote(2, first.id, true, false)).toThrow();
   expect(game.snapshot(owner).butlerVote!.unlocked).toBe(false);
   finish(second.id); await second.operation; game.close();
+});
+
+it('retains each accepted own vote write through settlement and excludes other seats and rejected writes', async () => {
+  const { game, vote, finish } = await setup();
+  const current = await vote();
+  const history = () => game.seatHistory(1, 'p1' as AccountId).filter(event => event.kind === 'vote');
+  try {
+    expect(() => game.setVote(1, current.id, true, false)).toThrow();
+    game.setVote(2, current.id, true, false);
+    game.setVote(1, current.id, true, false);
+    game.setVote(1, current.id, false, false);
+    game.setVote(1, current.id, false, false);
+    const records = history();
+    expect(records.map(({ id, raised }) => [id, raised])).toEqual([['vote:1', true], ['vote:2', false], ['vote:3', false]]);
+    expect(records[0]!.publishOrder).toBeLessThan(records[1]!.publishOrder);
+    expect(records[1]!.publishOrder).toBeLessThan(records[2]!.publishOrder);
+    finish(current.id); await current.operation;
+    expect(history()).toEqual(records);
+  } finally { game.close(); await current.operation.catch(() => {}); }
 });
 
 it('projects the private gate only to the living owner, never to master, other players, or spectators', async () => {

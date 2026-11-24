@@ -1,10 +1,11 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { createPasswordHasher } from '@ticktale/accounts';
 import { createOfficialRegistry } from '@ticktale/characters';
-import { publicError, type AccountEvent, type Application, type ChatEvent, type OperationFailure } from '@ticktale/communication';
+import { publicError, type AccountEvent, type Application, type AuthorizedSeatEvent, type AuthorizedSeatHistory, type ChatEvent, type OperationFailure } from '@ticktale/communication';
 import type { AccountId, CharacterRegistry, DecisionGateway, DecisionId, GameId, RandomSource, RoleId, RoomId, Storyteller } from '@ticktale/core';
-import { accountProfileSchema, activeRoomResponseSchema, CHAT_PAGE_SIZE, JOURNAL_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type SnapshotDto } from '@ticktale/protocol';
-import { RoomError, createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type ChatChannelInput, type RoomGameCommand, type RoomView } from '@ticktale/room';
+import { accountProfileSchema, activeRoomResponseSchema, CHAT_PAGE_SIZE, JOURNAL_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type GameDto, type SnapshotDto } from '@ticktale/protocol';
+import { RoomError, createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type ChatChannelInput, type PublishedChat, type RoomChatEvent, type RoomGameCommand, type RoomView } from '@ticktale/room';
+import { createSeatActionBindings } from './ai-player/runtime/room-ai-actions.js';
 import { createRoomAiRuntime, type RoomAiRuntimeOptions } from './ai-player/runtime/room-ai-runtime.js';
 import { readCookie } from '../interfaces/http/cookies.js';
 import { mapChatEntry, mapChatPage, mapGameSnapshot, mapJournalPage } from './rooms/view-mapper.js';
@@ -29,11 +30,27 @@ export interface ApplicationOptions {
   readonly recordGame?: boolean;
   readonly releaseBuild?: NonNullable<import('./rooms/room-game-usage.js').RoomGameUsageSummary['build']>;
   readonly releaseGames?: { start(gameId: string): void; stop(gameId: string): void };
+  readonly playerContent?: RoomAiRuntimeOptions['content'];
   readonly createRoomPlayer?: RoomAiRuntimeOptions['createPlayer'];
   readonly onRoomUsage?: RoomAiRuntimeOptions['onUsage'];
   readonly playerTiming?: RoomAiRuntimeOptions['timing'];
   readonly playerRandom?: () => number;
 }
+
+function mapPublishedChat(publication: PublishedChat): AuthorizedSeatEvent {
+  return { ...publication, entry: mapChatEntry(publication.entry) };
+}
+
+function mapSeatSnapshot(game: GameDto | null): AuthorizedSeatHistory['game'] {
+  if (!game?.self) return null;
+  const { seat, role, alignment, remaining } = game.self;
+  const { dayNumber, phase, dayStage, pendingNomination, butlerVote, voting } = game;
+  return { dayNumber, phase, dayStage, pendingNomination, butlerVote,
+    self: { seat, role, alignment, remaining }, players: game.players.map(({ seat, alive, deadVoteAvailable }) => ({ seat, alive, deadVoteAvailable })),
+    voting: voting ? { nominator: voting.nominator, nominee: voting.nominee, threshold: voting.threshold,
+      ballots: voting.ballots.map(({ seat, raised, counted }) => ({ seat, raised, counted })) } : null };
+}
+
 export function createApplication(services: AccountServices, cookieName: string, options: ApplicationOptions = {}) {
   const now = options.now ?? Date.now;
   const registry = options.registry ?? createOfficialRegistry();
@@ -42,7 +59,20 @@ export function createApplication(services: AccountServices, cookieName: string,
   const failures = new Set<(failure: OperationFailure) => void>();
   const accountEvents = new Set<(event: AccountEvent) => void>();
   const chatEvents = new Set<(event: ChatEvent) => void>();
+  const seatChatEvents = new Set<(event: RoomChatEvent) => void>();
   let disposed = false;
+  let closing: Promise<void> | undefined;
+  const retirements = new Map<string, Promise<void>>();
+  function retire(roomId: string, gameId: string, reason: 'finished' | 'shutdown') {
+    if (retirements.has(gameId)) return;
+    const done = roomAi.stop(roomId, gameId, reason).then(() => {
+      seatActions.retire(gameId);
+      options.releaseGames?.stop(gameId);
+      retirements.delete(gameId);
+    });
+    retirements.set(gameId, done);
+    void done.catch(error => logger.error('AI game retirement failed', error));
+  }
   const notify = (id: string) => { if (!disposed) for (const listener of listeners) { try { listener(id); } catch {} } };
   const publishAccountEvent = (event: AccountEvent): void => {
     if (disposed) return;
@@ -50,7 +80,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   };
   const publishChat = (event: ChatEvent): void => {
     if (disposed) return;
-    for (const listener of chatEvents) { try { listener(event); } catch {} }
+    for (const listener of chatEvents) { try { void Promise.resolve(listener(event)).catch(() => {}); } catch {} }
   };
   const catalogue = new Map(roleCatalogue(registry).map(role => [role.id, { name: role.name, team: role.team }]));
   const manager = createRoomManager({ repository: createInMemoryRoomRepository(),
@@ -60,25 +90,24 @@ export function createApplication(services: AccountServices, cookieName: string,
     random: options.random ?? createRandomSource(), gameId: () => randomUUID() as GameId,
     onChange: notify, createGateway: options.createGateway,
     aiMemberId: options.createRoomPlayer ? () => randomUUID() as AccountId : undefined,
-    onGameStarted: (room, gameId) => {
+    onGameStarted: (room, gameId, scriptRoleIds) => {
+      if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       options.releaseGames?.start(gameId);
-      roomAi.start(room, gameId);
+      roomAi.start(room, gameId, scriptRoleIds);
     },
     onRoomEnded: (id, gameId) => {
-      try { roomAi.stop(id, gameId, 'finished'); } finally { options.releaseGames?.stop(gameId); }
+      retire(id, gameId, 'finished');
     },
     onRoomDisposed: (id, gameId) => {
-      try { roomAi.stop(id, gameId, 'shutdown'); } finally { options.releaseGames?.stop(gameId); }
+      retire(id, gameId, 'shutdown');
     },
     deliveryRandom: () => randomInt(0x100000000) / 0x100000000,
-    onChat: event => publishChat({
-      roomId: event.roomId,
-      gameId: event.gameId,
-      channel: event.channel,
-      recipients: event.recipients,
-      position: event.position,
-      entry: mapChatEntry(event.entry), ...(event.operationId ? { operationId: event.operationId } : {}),
-    }),
+    onChat: event => {
+      if (disposed) return;
+      for (const listener of seatChatEvents) { try { void Promise.resolve(listener(event)).catch(() => {}); } catch {} }
+      publishChat({ roomId: event.roomId, gameId: event.gameId, channel: event.channel, recipients: event.recipients,
+        position: event.position, entry: mapChatEntry(event.entry), ...(event.receipt ? { operationId: event.receipt.operationId, receipt: event.receipt } : {}) });
+    },
     aiAvailable: async ownerId => (await services.aiSettings.credentials(ownerId)).length > 0,
     decideStoryteller: (id, ownerId, getSnapshot, gameId) => {
       const custom = options.storyteller?.(id);
@@ -124,6 +153,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     now,
     invitationId: () => randomUUID(),
   });
+  const seatActions = createSeatActionBindings(manager);
   const application: Application = {
     async resolveSession(cookieHeader) {
       const token = readCookie(cookieHeader, cookieName);
@@ -144,11 +174,52 @@ export function createApplication(services: AccountServices, cookieName: string,
       }
       return snapshotSchema.parse({ room, roles: roleCatalogue(registry), game, setup, ...(configuration ? { configuration } : {}), serverTime: now() });
     },
+    bindSeatActions(actor, roomId, gameId, seat) {
+      return seatActions.bind(actor.id as AccountId, roomId as RoomId, gameId, seat);
+    },
+    bindSeatChat(actor, roomId, operation, route) {
+      const id = roomId as RoomId, aid = actor.id as AccountId;
+      const bound = { ...operation };
+      const channel: ChatChannelInput = route.channel === 'public' ? { kind: 'public' }
+        : { kind: 'direct', peerAccountId: route.peerAccountId as AccountId };
+      return {
+        async send(body, canDeliver) {
+          const receipt = await manager.chatSend(id, aid, channel, body, bound, snapshot => canDeliver(mapGameSnapshot(snapshot)));
+          if (!receipt) throw new Error('Missing internal chat receipt');
+          return receipt;
+        },
+        lookup: () => manager.readChatReceipt(id, aid, channel, bound),
+      };
+    },
+    bindSeatHistory(actor, roomId, gameId, seat) {
+      const actorId = actor.id as AccountId;
+      return {
+        seat,
+        async read(knownHead) {
+          const result = await manager.getSeatHistory(roomId as RoomId, actorId, gameId as GameId, seat, knownHead);
+          return { game: mapSeatSnapshot(mapGameSnapshot(result.snapshot)), names: result.names, head: result.head,
+            events: result.events.map(event => event.kind === 'chat' ? mapPublishedChat(event) : event) };
+        },
+        subscribe(listener) {
+          const onChange = (id: string) => { if (id === roomId) listener(); };
+          const onChat = (event: RoomChatEvent) => {
+            if (event.roomId === roomId && event.gameId === gameId
+              && event.seatRecipients.some(recipient => recipient.accountId === actorId && recipient.seat === seat)) {
+              return listener(mapPublishedChat(event.publication));
+            }
+          };
+          listeners.add(onChange);
+          seatChatEvents.add(onChat);
+          return () => { listeners.delete(onChange); seatChatEvents.delete(onChat); };
+        },
+      };
+    },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     subscribeFailures(listener) { failures.add(listener); return () => { failures.delete(listener); }; },
     subscribeAccountEvents(listener) { accountEvents.add(listener); return () => { accountEvents.delete(listener); }; },
     subscribeChatEvents(listener) { chatEvents.add(listener); return () => { chatEvents.delete(listener); }; },
-    async request(actor, request: ClientRequest, internal) {
+    async request(actor, request: ClientRequest) {
+      if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       const id = ('roomId' in request.payload ? request.payload.roomId : undefined) as RoomId;
       const aid = actor.id as AccountId;
       const roomActor = { accountId: aid, displayName: actor.displayName, ...(actor.avatar ? { avatar: actor.avatar } : {}) };
@@ -219,8 +290,7 @@ export function createApplication(services: AccountServices, cookieName: string,
           const channel: ChatChannelInput = payload.channel === 'public'
             ? { kind: 'public' }
             : { kind: 'direct', peerAccountId: payload.peerAccountId as AccountId };
-          await manager.chatSend(id, aid, channel, payload.body, internal?.chatOperationId,
-            internal?.canDeliverChat && (snapshot => internal.canDeliverChat!(mapGameSnapshot(snapshot))));
+          await manager.chatSend(id, aid, channel, payload.body);
           return { accepted: true };
         }
         case 'chat.history': {
@@ -240,7 +310,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     },
   };
   const publishUsage = options.onRoomUsage ?? (summary => logger.info(`room game usage ${JSON.stringify(summary)}`));
-  const roomAi = createRoomAiRuntime({ application, now, createPlayer: options.createRoomPlayer,
+  const roomAi = createRoomAiRuntime({ application, now, content: options.playerContent, createPlayer: options.createRoomPlayer,
     random: options.playerRandom, timing: options.playerTiming,
     onUsage: summary => publishUsage(options.releaseBuild ? { ...summary, build: options.releaseBuild } : summary),
     onFailure: message => logger.warn(message) });
@@ -251,7 +321,17 @@ export function createApplication(services: AccountServices, cookieName: string,
   timer?.unref();
   reclaimTimer?.unref();
   return { application, invitations, publishAccountEvent, roomAdministration: manager.administration, tick, dispose() {
-    if (disposed) return;
-    disposed = true; roomAi.dispose(); clearInterval(timer); clearInterval(reclaimTimer); listeners.clear(); failures.clear(); accountEvents.clear(); chatEvents.clear(); manager.dispose();
+    return closing ??= (async () => {
+      clearInterval(timer);
+      clearInterval(reclaimTimer);
+      const errors: unknown[] = [];
+      try { await roomAi.dispose(); } catch (error) { errors.push(error); }
+      try { manager.dispose(); } catch (error) { errors.push(error); }
+      const results = await Promise.allSettled(retirements.values());
+      for (const row of results) if (row.status === 'rejected') errors.push(row.reason);
+      disposed = true;
+      listeners.clear(); failures.clear(); accountEvents.clear(); chatEvents.clear(); seatChatEvents.clear();
+      if (errors.length) throw errors.length === 1 ? errors[0] : new AggregateError(errors, 'application cleanup failed');
+    })();
   } };
 }

@@ -1,187 +1,247 @@
-import { parseSpeech, prepareSpeech, speechTiming, sampleSpeechTime, playerInteger as integer, playerText as text,
-  type PlayerSpeechIntent, type PlayerSpeechOpportunity, type PlayerSpeechFailure, type PlayerSpeechScheduler,
-  type PlayerSpeechSchedulerOptions, type PlayerSpeechState, type PlayerSpeechTrigger, type ScheduledPlayerSpeech,
-  type SpeechTimeRange } from '@ticktale/llm';
+import type { PlayerCallOptions, PlayerTurnResult, SpeechAnswer } from '@ticktale/llm/player';
+import { playerTiming, type PlayerTiming } from './player-timing.js';
+import type { TurnReceipt } from './room-ai-turns.js';
+import { sampleSpeechTime, speechDelaysMs, speechOrder } from './speech-timing.js';
+import type { SpeechCompletion, SpeechRequest } from './speech-types.js';
 
-interface Job {
-  readonly id: string;
-  readonly playerId: string;
-  readonly opportunity: PlayerSpeechOpportunity;
-  readonly trigger: PlayerSpeechTrigger;
-  readonly expiresAt: number;
-  readonly phaseKey: string;
-  readonly slot: string;
-  readonly order: number;
+type Failure = 'cancelled' | 'expired' | 'failed';
+type Job = {
+  request: SpeechRequest;
+  channel: string;
   notBefore: number;
+  controller: AbortController;
+  phase: 'waiting' | 'running' | 'committing';
   revision?: string;
-  controller?: AbortController;
-  intent?: PlayerSpeechIntent;
-}
+  signal?: PlayerCallOptions['signal'];
+  unblock?: () => void;
+  draft?: PlayerTurnResult<SpeechAnswer>;
+  failure?: Failure;
+};
 
 const publicChannel = 'public';
-const directChannel = (left: string, right: string) => JSON.stringify(['direct', ...[left, right].sort()]);
-const phaseKey = (state: PlayerSpeechState) => JSON.stringify([state.context.day, state.context.phase, state.context.stage ?? null]);
+const directChannel = (left: string, right: string) => JSON.stringify([left, right].sort());
 
-/** One scheduler per game. The host supplies authorized state and drives tick(). */
-export function createRoomSpeechQueue(options: PlayerSpeechSchedulerOptions): PlayerSpeechScheduler {
-  const gameId = text(options.gameId, 200);
-  const now = options.now ?? Date.now;
-  const random = options.random ?? Math.random;
-  const timing = speechTiming(options.timing ?? {});
-  const sample = (range: SpeechTimeRange) => sampleSpeechTime(range, random);
+export function createRoomSpeechQueue(options: {
+  now?: () => number;
+  random?: () => number;
+  timing?: PlayerTiming;
+  onComplete?: (event: SpeechCompletion) => void;
+} = {}) {
+  const { now = Date.now, random = Math.random, timing = playerTiming, onComplete } = options;
   const jobs = new Map<string, Job>();
-  const seen = new Map<string, string>();
-  const quietUntil = new Map<string, number>();
-  const publicCooldown = new Map<string, number>();
-  const directCooldown = new Map<string, number>();
+  const seenOpportunities = new Set<string>();
+  const seenRequests = new Set<string>();
+  const channelQuiet = new Map<string, number>();
+  const typingQuiet = new Map<string, number>();
+  const cooldown = new Map<string, number>();
+  const publishing = new Map<string, Job>();
   let publicReadyAt = 0;
-  let typingQuietUntil = 0;
-  let sequence = 0;
   let disposed = false;
+  let resolveDrain!: () => void;
+  const drained = new Promise<void>(resolve => { resolveDrain = resolve; });
 
-  function readState(playerId: string, opportunity: PlayerSpeechOpportunity): PlayerSpeechState | undefined {
-    const state = options.getState(playerId, opportunity);
-    if (!state) return;
-    if (state.context.gameId !== gameId || state.context.playerId !== playerId) throw new Error('发言状态与对局或玩家不匹配');
-    text(state.revision, 200);
-    return state;
+  function finishDrain() {
+    if (!disposed || jobs.size) return;
+    seenOpportunities.clear();
+    seenRequests.clear();
+    channelQuiet.clear();
+    typingQuiet.clear();
+    cooldown.clear();
+    resolveDrain();
   }
-  function reset(job: Job, discardDraft = false) {
-    if (discardDraft && (job.controller || job.intent)) { try { options.onDiscard?.(); } catch { /* Observers cannot alter the queue. */ } }
-    const controller = job.controller;
-    job.controller = undefined;
-    job.intent = undefined;
-    job.revision = undefined;
-    controller?.abort();
+
+  function complete(job: Job, kind: Failure | 'accepted', receipt?: TurnReceipt) {
+    const { playerId, opportunityId, requestId, task, requestTask, deadlineAt } = job.request;
+    if (!jobs.delete(requestId)) return;
+    if (publishing.get(job.channel) === job) publishing.delete(job.channel);
+    job.unblock?.();
+    const identity = { playerId, opportunityId, requestId, task, requestTask, deadlineAt };
+    const draft = job.draft;
+    let event: SpeechCompletion;
+    if (kind !== 'accepted') event = { ...identity, kind };
+    else if (draft && 'silent' in draft.answer) {
+      event = { ...identity, kind: 'silent', result: { ...draft, answer: draft.answer } };
+    } else if (draft && 'say' in draft.answer && receipt) {
+      if (job.channel === publicChannel) {
+        publicReadyAt = now() + sampleSpeechTime(timing.publicGapMs, random);
+        cooldown.set(playerId, now() + sampleSpeechTime(timing.publicCooldownMs, random));
+      } else cooldown.set(job.channel, now() + sampleSpeechTime(timing.directCooldownMs, random));
+      event = { ...identity, kind: 'speech-ready', result: { ...draft, answer: draft.answer }, receipt };
+    } else event = { ...identity, kind: 'failed' };
+    try { onComplete?.(structuredClone(event)); } catch { /* Observers cannot change scheduling. */ }
+    finishDrain();
   }
-  function remove(job: Job, discarded = false) {
-    jobs.delete(job.id); reset(job);
-    if (discarded) { try { options.onDiscard?.(); } catch { /* Observers cannot alter the queue. */ } }
+
+  function stop(job: Job, kind: Failure) {
+    job.failure ??= kind;
+    job.controller.abort();
+    // An active coordinator can already have adopted a silent result before its promise settles.
+    if (job.phase === 'waiting') complete(job, job.failure);
   }
-  function fail(job: Job, reason: PlayerSpeechFailure['reason']) {
-    remove(job);
-    try { options.onFailure?.({ id: job.id, playerId: job.playerId, reason }); }
-    catch { /* Failure observers cannot interrupt the remaining queue. */ }
+
+  function valid(job: Job) {
+    if (job.controller.signal.aborted) return false;
+    if (now() >= job.request.deadlineAt) {
+      job.failure ??= 'expired';
+      return false;
+    }
+    if (!job.request.valid() || (job.revision !== undefined && job.revision !== job.request.revision())) {
+      job.failure ??= 'cancelled';
+      return false;
+    }
+    return true;
   }
-  function channels(job: Job): readonly string[] {
-    const opportunity = job.opportunity;
-    if (opportunity.kind === 'public') return [publicChannel];
-    const peers = opportunity.kind === 'reply' ? [opportunity.peerId] : opportunity.peerIds;
-    return peers.map(peer => directChannel(job.playerId, peer));
+
+  function paused(job: Job, at: number) {
+    const bypassTyping = job.channel === publicChannel && job.request.task.trigger === 'defense';
+    return at < (channelQuiet.get(job.channel) ?? 0) || (!bypassTyping && at < (typingQuiet.get(job.channel) ?? 0));
   }
-  function start(job: Job, state: PlayerSpeechState) {
-    const controller = new AbortController();
-    job.controller = controller;
-    job.revision = state.revision;
-    const current = () => !disposed && jobs.get(job.id) === job && job.controller === controller && !controller.signal.aborted;
-    try {
-      const pending = options.player.speak(state.context, job.opportunity, { signal: controller.signal, deadlineAt: job.expiresAt });
-      void Promise.resolve(pending).then(result => {
-        if (!current()) return;
-        try {
-          if (result.gameId !== gameId || result.playerId !== job.playerId || result.requestId !== job.opportunity.id) throw new Error('调用身份不匹配');
-          const intent = parseSpeech(result.intent, job.opportunity);
-          job.controller = undefined;
-          job.intent = intent;
-        } catch { fail(job, 'invalid-result'); }
-      }, () => { if (current()) fail(job, 'model-failed'); });
-    } catch { if (current()) fail(job, 'model-failed'); }
+
+  function canSend(job: Job) {
+    const at = now();
+    if (at < job.notBefore || paused(job, at)) return false;
+    return job.channel === publicChannel
+      ? at >= publicReadyAt && at >= (cooldown.get(job.request.playerId) ?? 0)
+      : at >= (cooldown.get(job.channel) ?? 0);
+  }
+
+  function release(job: Job) {
+    if (!job.unblock || publishing.has(job.channel) || !canSend(job)) return;
+    publishing.set(job.channel, job);
+    job.unblock();
+  }
+
+  function prepare(job: Job, signal: AbortSignal): Promise<void> {
+    return new Promise(resolve => {
+      const wake = () => {
+        signal.removeEventListener('abort', wake);
+        job.unblock = undefined;
+        resolve();
+      };
+      job.unblock = wake;
+      if (signal.aborted) wake();
+      else {
+        signal.addEventListener('abort', wake, { once: true });
+        release(job);
+      }
+    });
+  }
+
+  function settle(job: Job, outcome: 'accepted' | 'discarded' | 'unknown') {
+    if (jobs.get(job.request.requestId) !== job || outcome === 'unknown') return;
+    if (outcome === 'accepted') complete(job, 'accepted');
+    else complete(job, job.failure ?? (now() >= job.request.deadlineAt ? 'expired' : job.signal?.aborted ? 'cancelled' : 'failed'));
+  }
+
+  function observe(job: Job, receipt: TurnReceipt) {
+    if (jobs.get(receipt.operationId) !== job || !job.request.turns.observe(receipt)) return false;
+    complete(job, 'accepted', receipt);
+    return true;
+  }
+
+  function start(job: Job) {
+    const { request } = job;
+    job.phase = 'running';
+    void request.turns.run({
+      requestId: request.requestId,
+      requestTask: request.requestTask,
+      priority: request.task.trigger === 'defense' ? 'defense' : 'optional',
+      task: request.task,
+      chat: request.route,
+      deadlineAt: request.deadlineAt,
+      signal: job.controller.signal,
+      refresh: () => request.refresh(),
+      valid: () => valid(job),
+      async generate(snapshot, call) {
+        job.signal = call.signal;
+        job.revision = request.revision();
+        const draft = structuredClone(await request.generate(snapshot, call));
+        if (!job.controller.signal.aborted && !call.signal?.aborted) job.draft = draft;
+        return draft;
+      },
+      async prepare(answer, signal) {
+        if ('say' in answer) await prepare(job, signal);
+      },
+      async write(answer, canPublish) {
+        if (!('say' in answer)) return 'rejected';
+        job.phase = 'committing';
+        const effect = await request.write(answer.say, () => canPublish() && canSend(job));
+        if (typeof effect !== 'string') observe(job, effect);
+        return effect;
+      },
+      async lookup() {
+        const effect = await request.lookup();
+        if (typeof effect !== 'string') observe(job, effect);
+        return effect;
+      },
+    }).then(outcome => settle(job, outcome));
+  }
+
+  function pause(channel: string, forMs: number, windows: Map<string, number>) {
+    if (!disposed) windows.set(channel, now() + forMs);
   }
 
   return {
-    schedule(request) {
-      if (disposed) throw new Error('发言调度器已关闭');
-      const playerId = text(request.playerId, 200);
-      const eventKey = JSON.stringify([playerId, text(request.opportunity.id, 200)]);
-      const previous = seen.get(eventKey);
-      if (previous) return previous;
-      const at = integer(now(), 0);
-      const expiresAt = integer(request.expiresAt, 0);
-      if (expiresAt <= at) throw new RangeError('发言机会已经过期');
-      if (!Object.hasOwn(timing.delaysMs, request.trigger)) throw new RangeError('未知发言触发类型');
-      const state = readState(playerId, request.opportunity);
-      if (!state) throw new Error('玩家当前不可发言');
-      const opportunity = prepareSpeech(state.context, request.opportunity);
-      if (request.trigger === 'reply' && opportunity.kind !== 'reply') throw new Error('私聊回复触发需要指定原会话');
-      const conversation = opportunity.kind === 'public' ? publicChannel
-        : opportunity.kind === 'reply' ? [opportunity.peerId] : [...opportunity.peerIds].sort();
-      const slot = JSON.stringify([playerId, conversation]);
-      const notBefore = at + sample(timing.delaysMs[request.trigger]);
-      // A newer opportunity replaces an unsent message in the same conversation.
-      for (const old of jobs.values()) if (old.slot === slot) remove(old, true);
-      const order = ++sequence;
-      const id = `speech-${order}`;
-      jobs.set(id, { id, playerId, opportunity, trigger: request.trigger, expiresAt, phaseKey: phaseKey(state), slot, order, notBefore });
-      seen.set(eventKey, id);
-      return id;
-    },
-    noteHumanTyping(pair) {
-      if (disposed) return;
-      if (pair) quietUntil.set(directChannel(pair.senderId, pair.recipientId), now() + 5000);
-      else typingQuietUntil = now() + 5000;
-    },
-    noteHumanMessage(message) {
-      if (disposed) return;
-      const sender = text(message.senderId, 200);
-      let channel = publicChannel;
-      if (message.recipientId !== undefined) {
-        const recipient = text(message.recipientId, 200);
-        if (recipient === sender) throw new Error('私聊双方不能相同');
-        channel = directChannel(sender, recipient);
-      }
-      quietUntil.set(channel, integer(now(), 0) + timing.humanPauseMs);
-      for (const job of jobs.values()) if (channels(job).includes(channel)) reset(job, true);
-    },
-    tick() {
-      if (disposed) return [];
-      const ready: ScheduledPlayerSpeech[] = [];
-      const ordered = [...jobs.values()].sort((left, right) => timing.priority[left.trigger] - timing.priority[right.trigger] || left.order - right.order);
-      for (const job of ordered) {
-        if (jobs.get(job.id) !== job) continue;
-        let at = integer(now(), 0);
-        if (at >= job.expiresAt) { remove(job, true); continue; }
-        let state: PlayerSpeechState | undefined;
-        try { state = readState(job.playerId, job.opportunity); }
-        catch { fail(job, 'state-unavailable'); continue; }
-        at = integer(now(), 0);
-        if (at >= job.expiresAt) { remove(job, true); continue; }
-        if (!state || phaseKey(state) !== job.phaseKey) { remove(job, true); continue; }
-        if (job.opportunity.kind === 'public' && job.trigger !== 'defense' && at < typingQuietUntil) continue;
-        if (job.revision !== undefined && job.revision !== state.revision) {
-          reset(job, true);
-          job.notBefore = Math.max(job.notBefore, at + sample(timing.delaysMs[job.trigger]));
-        }
-        if (channels(job).some(channel => at < (quietUntil.get(channel) ?? 0))) continue;
-        if (!job.controller && !job.intent) { start(job, state); continue; }
-        const intent = job.intent;
-        if (!intent || at < job.notBefore) continue;
-        if (intent.kind === 'silent') { remove(job); continue; }
-        if (intent.kind === 'public') {
-          if (at < publicReadyAt || at < (publicCooldown.get(job.playerId) ?? 0)) continue;
-          const gap = sample(timing.publicGapMs), cooldown = sample(timing.publicCooldownMs);
-          publicReadyAt = at + gap;
-          publicCooldown.set(job.playerId, at + cooldown);
-        } else {
-          const channel = directChannel(job.playerId, intent.peerId);
-          if (at < (directCooldown.get(channel) ?? 0)) continue;
-          directCooldown.set(channel, at + sample(timing.directCooldownMs));
-        }
-        ready.push({ id: job.id, trigger: job.trigger, revision: state.revision,
-          result: { gameId, playerId: job.playerId, requestId: job.opportunity.id, intent } });
-        remove(job);
-      }
-      return ready;
-    },
-    cancel(id) {
-      const job = jobs.get(id);
-      if (!job) return false;
-      remove(job, true);
+    schedule(input: SpeechRequest) {
+      if (disposed || input.deadlineAt <= now() || input.task.channel !== input.route.channel) return false;
+      const eventKey = JSON.stringify([input.playerId, input.opportunityId]);
+      if (seenOpportunities.has(eventKey) || seenRequests.has(input.requestId)) return false;
+      const request = { ...input, task: structuredClone(input.task), route: structuredClone(input.route) };
+      const channel = request.route.channel === 'public' ? publicChannel : directChannel(input.playerId, request.route.peerAccountId);
+      const notBefore = now() + sampleSpeechTime(speechDelaysMs[request.task.trigger], random);
+      seenOpportunities.add(eventKey);
+      seenRequests.add(request.requestId);
+      jobs.set(request.requestId, { request, channel, notBefore, phase: 'waiting', controller: new AbortController() });
       return true;
     },
+    tick() {
+      if (disposed) return;
+      const ordered = [...jobs.values()].sort((left, right) => speechOrder[left.request.task.trigger] - speechOrder[right.request.task.trigger]);
+      for (const job of ordered) {
+        if (!jobs.has(job.request.requestId) || job.phase === 'committing') continue;
+        try {
+          if (!valid(job)) stop(job, job.failure ?? 'cancelled');
+          else if (job.phase === 'waiting' && !paused(job, now())) start(job);
+          else release(job);
+        } catch { stop(job, 'failed'); }
+      }
+    },
+    publicTyping: () => now() < (typingQuiet.get(publicChannel) ?? 0),
+    cancel(requestId: string) {
+      const job = jobs.get(requestId);
+      if (!job) return false;
+      stop(job, 'cancelled');
+      return true;
+    },
+    noteHumanMessage(sender?: string, peer?: string) {
+      pause(sender && peer ? directChannel(sender, peer) : publicChannel, timing.humanPauseMs, channelQuiet);
+    },
+    noteHumanTyping(sender?: string, peer?: string) {
+      pause(sender && peer ? directChannel(sender, peer) : publicChannel, timing.typingPauseMs, typingQuiet);
+    },
+    observe(receipt: TurnReceipt) {
+      const job = jobs.get(receipt.operationId);
+      return job ? observe(job, receipt) : false;
+    },
+    pendingReceipts() {
+      return [...jobs.values()].flatMap(job => job.phase === 'committing' ? [job.request.requestId] : []);
+    },
+    async reconcile(requestId: string) {
+      const job = jobs.get(requestId);
+      if (!job || job.phase !== 'committing') return undefined;
+      const outcome = await job.request.turns.reconcile(requestId);
+      settle(job, outcome);
+      return outcome;
+    },
     dispose() {
+      if (disposed) return drained;
       disposed = true;
-      for (const job of jobs.values()) remove(job, true);
-      seen.clear(); quietUntil.clear(); publicCooldown.clear(); directCooldown.clear();
+      for (const job of jobs.values()) {
+        // A started write may have appended; leave its receipt path alive until settlement.
+        if (job.phase !== 'committing') stop(job, 'cancelled');
+      }
+      finishDrain();
+      return drained;
     },
   };
 }

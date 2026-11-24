@@ -10,12 +10,15 @@
     "test": "vitest run --fileParallelism=false",
     "account:create": "tsx src/interfaces/cli/account-create.ts",
     "account:disable": "tsx src/interfaces/cli/account-disable.ts",
-    "account:role": "tsx src/interfaces/cli/account-role.ts"
+    "account:role": "tsx src/interfaces/cli/account-role.ts",
+    "content:check": "tsx src/interfaces/cli/ai-player-content.ts check",
+    "content:preview": "tsx src/interfaces/cli/ai-player-content.ts preview"
   },
   "dependencies": {
     "@ticktale/accounts": "workspace:*",
     "@ticktale/characters": "workspace:*",
     "@ticktale/communication": "workspace:*",
+    "@ticktale/content": "workspace:*",
     "@ticktale/core": "workspace:*",
     "@ticktale/llm": "workspace:*",
     "@ticktale/persistence": "workspace:*",
