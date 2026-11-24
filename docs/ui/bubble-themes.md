@@ -1,6 +1,6 @@
 # 房间聊天气泡主题（实施要点）
 
-更新于 2026-11-24。状态：**存储层、账户服务与 HTTP 路由已实施（迁移 0019）；管理端页面与客户端渲染未开始**。参考实现见 [artifacts/bubble-demo](../../artifacts/bubble-demo/index.html)。
+更新于 2026-11-24。状态：**存储层、账户服务、HTTP 路由与管理端页面已实施（迁移 0019）；客户端选择器与渲染未开始**。参考实现见 [artifacts/bubble-demo](../../artifacts/bubble-demo/index.html)。
 
 ## 已拍板
 
@@ -52,7 +52,7 @@
 
 - 主题存在时给消息 `<p>`（[ChatPanel.tsx:147](../../apps/web/src/features/game/panels/ChatPanel.tsx#L147)）加 `chat-bubble` 类与 inline CSS 变量：`--bs-src`、`--bs-slice`、`--bs-width`、`--bs-color`、`--bs-fit`。inline 变量天然压过 [game.css:1169](../../apps/web/src/features/game/game.css#L1169)、[atmosphere.css:338](../../apps/web/src/styles/atmosphere.css#L338)、[game-sky.css:81](../../apps/web/src/features/game/room/game-sky.css#L81) 的旧气泡规则。
 - **未选主题、素材已删除或目录里找不到时，保留现有方块气泡**。两条路径并存，不要删除旧样式。
-- 最小尺寸：`min-width = 左/右渲染装饰宽 + 内边距 + 最小正文宽`，`min-height = 上/下渲染装饰宽 + 行高`；这是宽高元数据的直接用途。
+- 最小尺寸：`min-width = max(左/右渲染装饰宽之和, 2 × (布局边框宽 + 内边距) + 最小正文宽)`，`min-height = max(上/下渲染装饰宽之和, 2 × (布局边框宽 + 内边距) + 行高)`；正文更长时由内容自然撑开。九宫格左右/上下装饰不被压扁是硬下限，不再额外叠加正文留白。
 - 窄屏保护：`border-image-width` 乘以 `--bs-fit`，`@media (max-width: 600px)` 下调，避免大装饰在手机上挤掉正文。
 - 素材目录在 GameRoom 层预取（仿 `useAvatarFrames` 的会话缓存），避免聊天首开「先方块、后变高」的滚动跳动。
 - `border-image` 无法用 CSS 变量染色：夜间 `data-sky` 下白色气泡不随主题变化，只能靠素材变体，或接受现状。
@@ -65,6 +65,10 @@
 2. 四条切片、缩放、文字色输入。
 3. 实时九宫格预览：用 `border-image` 渲染几档长短文本，并画出切线位置。这是管理员自检「裁剪是否填对」的唯一手段。
 4. 派生值提示：左装饰宽 / 右装饰宽 / 可拉伸区宽，以及缩放后的最小气泡尺寸。
+
+管理端预览按 [bubble-demo 的实际实现](../../artifacts/bubble-demo/index.html) 映射：布局 `border-width` 约 15px（与切片无关），`border-image-width` 约为切片的 0.56 倍，内边距 14px × 10px，三者都随缩放变化；正文 16px / 1.62 行高。最小宽高取「左右/上下渲染装饰宽之和」与「一行正文所需尺寸」的较大值，最小正文宽按 1em（16px）估算。新建主题默认缩放 `0.62`（与 demo 一致），`1` 即按素材原始像素渲染。demo 自身 `min-width` 里的 66px 余量是给那套素材手工调的，不随素材通用。客户端渲染落地后应与「待实测」回填的数值统一。
+
+上下留白由素材墨迹分布决定：切线与内边距上下对称时，若素材头部贴近上缘、脚部离下缘较远，压缩后仍会显得下边距更宽，这不是预览的边距计算错误。
 
 ## demo 遗留问题（移植前处理）
 

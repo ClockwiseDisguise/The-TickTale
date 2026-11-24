@@ -13,15 +13,16 @@ import { closeRoom, listAccounts, listRooms, resetAccountPassword, updateAccount
 import { InvitationCodes } from './InvitationCodes';
 import { AiPresets } from './AiPresets';
 import { AvatarFrames } from './AvatarFrames';
+import { BubbleThemes } from './BubbleThemes';
 import { ServerStatus } from './ServerStatus';
 import './admin.css';
 
 const PAGE_SIZE = 20;
 const roomStatus: Record<AdminRoomDto['status'], string> = { lobby: '准备中', playing: '进行中', finished: '已结束', closed: '已关闭' };
-const ADMIN_TABS = ['accounts', 'rooms', 'invitations', 'avatarFrames', 'aiPresets', 'status'] as const;
+const ADMIN_TABS = ['accounts', 'rooms', 'invitations', 'avatarFrames', 'bubbleThemes', 'aiPresets', 'status'] as const;
 type AdminTab = typeof ADMIN_TABS[number];
 const ADMIN_TAB_LABELS: Record<AdminTab, string> = {
-  accounts: '账号管理', rooms: '房间管理', invitations: '邀请注册', avatarFrames: '头像框', aiPresets: 'AI 预设', status: '服务器状态',
+  accounts: '账号管理', rooms: '房间管理', invitations: '邀请注册', avatarFrames: '头像框', bubbleThemes: '气泡主题', aiPresets: 'AI 预设', status: '服务器状态',
 };
 type Action =
   | { kind: 'account'; account: AdminAccountDto }
@@ -150,10 +151,10 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   const busyText = action?.kind === 'email' ? '正在保存…' : action?.kind === 'password' ? '正在重置…' : '正在处理…';
   return <main className="account-main admin-page">
     <button className="back-link" type="button" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>
-    <div className="profile-heading"><div><h1>后台管理</h1><p className="muted">管理账号、房间、注册邀请、头像框、AI 服务与服务器状态。</p></div><span className="admin-identity"><Shield size={16} />{profile.displayName}</span></div>
+    <div className="profile-heading"><div><h1>后台管理</h1><p className="muted">管理账号、房间、注册邀请、头像框、气泡主题、AI 服务与服务器状态。</p></div><span className="admin-identity"><Shield size={16} />{profile.displayName}</span></div>
     <MotionTabs className="profile-tabs admin-tabs" activeKey={tab} label="后台管理模块">{ADMIN_TABS.map(id => <button key={id} type="button" id={`admin-tab-${id}`} role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => changeTab(id)}>{ADMIN_TAB_LABELS[id]}</button>)}</MotionTabs>
     <section ref={panel} className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`} aria-busy={tab === 'accounts' || tab === 'rooms' ? loading : undefined}>
-      {tab === 'invitations' ? <InvitationCodes /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'status' ? <ServerStatus /> : <>
+      {tab === 'invitations' ? <InvitationCodes /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'status' ? <ServerStatus /> : <>
       <form className="admin-filters" onSubmit={event => {
         event.preventDefault();
         const nextQuery = search.trim();
