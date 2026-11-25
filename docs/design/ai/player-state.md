@@ -6,10 +6,10 @@
 
 | 路径 | 结构与含义 |
 | --- | --- |
-| `memory.ownInfoTrust` | 0–1 的有限数值，表示对自己收到的读数有多大把握。 |
+| `memory.ownInfoTrust` | 五档标签 `极低`、`较低`、`中等`、`较高`、`极高`，表示对自己收到的读数有多大把握。 |
 | `memory.suspicion` | 座位号到五档标签的映射，取 `高度怀疑`、`有些怀疑`、`中立`、`比较信任`、`高度信任`，表示对该席站在邪恶一方的判断。输入、回写和存储均使用标签。 |
-| `memory.realRole` | 座位号到 `{ candidates, note }` 的映射。`candidates` 是由 `{ role, sure }` 组成的数组。`role` 是公开剧本中的注册角色 ID，`sure` 是该角色假设的权重。`note` 是模型对该席的一句简短判断。各候选互斥，可以横跨阵营或包含多个不同的恶魔角色。合计未满 1 的余量代表未确定的部分，空数组表示暂时没有候选。 |
-| `memory.links` | `{ a, b, kind, strength }` 数组。`a`、`b` 是座位，`kind` 为 `ally` 或 `opposed`，分别表示可能同伙或对跳、互斥。`strength` 是 0–1 的有限数值。 |
+| `memory.realRole` | 座位号到 `{ candidates, note }` 的映射。`candidates` 是由 `{ role, sure }` 组成的数组。`role` 是公开剧本中的注册角色 ID，`sure` 是该角色假设的把握档位，使用上述五档标签。`note` 是模型对该席的一句简短判断。各候选互斥，可以横跨阵营或包含多个不同的恶魔角色。各候选的档位独立，不解释为概率分布，空数组表示暂时没有候选。 |
+| `memory.links` | `{ a, b, kind, strength }` 数组。`a`、`b` 是座位，`kind` 为 `ally` 或 `opposed`，分别表示可能同伙或对跳、互斥。`strength` 使用上述五档标签。 |
 | `strategy.bluff` | `null` 或下节定义的假跳对象，记录当前计划或最近一次假跳的进展。 |
 | `strategy.stance` | `push` 主动施压、`watch` 继续观察、`defend` 应对压力。 |
 | `strategy.disclose` | `full` 完整透露身份及已有读数、`half` 部分透露、`fake` 投放假内容、`others-only` 只评别人。 |
@@ -37,7 +37,7 @@ interface PlayerBluff {
 
 ### 初始化
 
-- `memory.ownInfoTrust` 为 `0.5`。每个其他座位的 `suspicion` 为 `中立`，`realRole` 为 `{ candidates: [], note: "" }`。`links` 为 `[]`。
+- `memory.ownInfoTrust` 为 `中等`。每个其他座位的 `suspicion` 为 `中立`，`realRole` 为 `{ candidates: [], note: "" }`。`links` 为 `[]`。
 - `strategy` 为 `{ bluff: null, stance: "watch", disclose: "others-only", push: null, note: "" }`。
 - 初始 `persona.cardId` 取所选人设卡的 `id`。人设卡含 `id`、`name`、`who`、`voice`、`lines` 和可选 `avoid`，前两项用于内容管理；`lines` 是 2–4 条 `{ when, say }`，只写处境不写座位。加载时校验字段长度上限，超限或字段不符即拒绝整份内容包。`state.ts` 初始化 `mood` 为 `{ kind: "calm", intensity: 1 }`。
 
@@ -51,7 +51,7 @@ interface PlayerBluff {
 | --- | --- |
 | `memory.ownInfoTrust` | 给出时单值替换。 |
 | `memory.suspicion` | 按座位合并，只更新给出的标签。 |
-| `memory.realRole` | 按座位合并。该席的 `note` 与 `candidates` 各自可选。此前不存在的席位以空候选、空笔记起步。给出 `candidates` 时，整个数组作为该席的新请求，按下节计算保存结果。`[]` 表示将所有旧候选的请求权重设为零。 |
+| `memory.realRole` | 按座位合并。该席的 `note` 与 `candidates` 各自可选。此前不存在的席位以空候选、空笔记起步。给出 `candidates` 时，整个数组原样替换该席候选，保留模型给出的顺序。`[]` 立即清空。 |
 | `memory.links` | 整个数组替换，`[]` 清空。 |
 | `strategy.stance`、`disclose`、`note` | 给出哪个就替换哪个。 |
 | `strategy.push` | 给出完整 `{ target }` 替换。显式 `null` 清空。 |
@@ -61,17 +61,15 @@ interface PlayerBluff {
 
 `null` 在 patch 中仅用于清空 `strategy.bluff` 或 `strategy.push`。换假跳角色时如果省略 `reading`、`claimedAt` 或 `exit.how`，新对象就没有这些可选字段。旧身份与换牌理由可由模型自己记在 `strategy.note`。
 
-### 数值顺序
+### 标签与结构校验
 
-1. 先检查结构。拒绝非有限数值、未知座位或角色、同一候选数组中的重复角色 ID 和无效情绪档。`ownInfoTrust`、`links[].strength` 的有限请求值钳制到 0–1。`suspicion` 只验证标签。
-2. 对提交了 `candidates` 的席位，取新旧角色 ID 的并集。某角色旧权重为 `p`、新请求为 `r`。新增角色的 `p` 取 0，遗漏旧角色的 `r` 取 0。先算 `L=max(0,p−0.15)`、`U=min(1,p+0.15)`，再算 `x=clamp(r,L,U)`。
-3. 若 `sum(x)≤1`，取 `y=x`。若 `sum(x)>1`，只压缩各项高于下限的部分，使用 `y[i] = L[i] + (x[i] - L[i]) * (1 - sum(L)) / sum(x - L)`。因此最终总和不超过 1，各候选与旧值也最多相差 0.15。最后去除零权重候选，按权重降序稳定排列。
+`ownInfoTrust`、`sure`、`strength` 在输入、回写和保存中统一使用 `极低`、`较低`、`中等`、`较高`、`极高`。拒绝数字、数字字符串和未知标签，不映射回数值，不钳制、归一化、排序或限制相邻回合的标签变化。各候选的档位独立，由模型按证据更新。
 
-数组整体替换作用于模型的新候选请求，宿主依上述数值顺序生成保存结果。比如旧候选 `poisoner` 权重 0.40，单轮写 `candidates: []` 后还会留下 0.25，下轮可继续要求衰减。整项 `candidates` 省略时权重保持原值。宿主不从正文、读数可信度或情绪推断数值。
+代码继续拒绝未知座位或角色、同一候选数组中的重复角色 ID 和无效情绪档。省略 `candidates` 时保留旧候选；显式提交时整体替换，包括清空。宿主不从正文、读数可信度或情绪推断标签。
 
 ### 局部更新示例
 
-原状态有 2、4、5 号的判断，4 号的 `poisoner` 候选权重为 0.40。当轮没有值得发给其他人的话，但模型想重新标记 4 号并记录理由。
+原状态有 2、4、5 号的判断，4 号的 `poisoner` 候选把握为 `较高`。当轮没有值得发给其他人的话，但模型想重新标记 4 号并记录理由。
 
 ~~~json
 {
@@ -87,4 +85,4 @@ interface PlayerBluff {
 }
 ~~~
 
-4 号的候选权重和其他两席的状态照旧，只有 4 号的怀疑标签、笔记、当前关注对象和情绪类型发生变化。情绪强度保留。调度接受沉默之后，协调器才把这一份更新写入下一轮读取的本席状态。提交、失败和回执以 [回合协议](prompt.md) 为准。
+4 号的候选标签和其他两席的状态照旧，只有 4 号的怀疑标签、笔记、当前关注对象和情绪类型发生变化。情绪强度保留。调度接受沉默之后，协调器才把这一份更新写入下一轮读取的本席状态。提交、失败和回执以 [回合协议](prompt.md) 为准。

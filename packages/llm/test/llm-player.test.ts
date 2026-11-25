@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { createLlmPlayer, type ChatFetch, type ChatHttpResponse, type LlmPlayerCallMetrics, type LlmPlayerOptions,
   type PlayerActionTask, type PlayerContent, type PlayerSpeechTask, type RequestReceipt } from '../src/index.js';
 import { loadPlayerPromptText } from '../src/player/content.js';
-import { completion, context, credentials, model, personaCard, scriptRoleIds, scriptRoles } from './player-fixtures.js';
+import { completion, context, credentials, expandHistory, model, personaCard, scriptRoleIds, scriptRoles } from './player-fixtures.js';
 
 const speech = { kind: 'speech', channel: 'public', trigger: 'opening', prompt: ' 开场原文 ' } as const satisfies PlayerSpeechTask;
 const vote = { kind: 'vote', nominator: 1, nominee: 3, canRaise: true, isDead: false, deadVoteAvailable: false } as const satisfies PlayerActionTask;
@@ -64,7 +64,8 @@ it('sends two messages with the complete log and task contract, then binds retur
   expect(messages[1]!.content).not.toContain(binding.requestId);
   const { task, contract, persona: personaBlock, ...blocks } = JSON.parse(messages[1]!.content);
   const { persona: _statePersona, ...stateBlocks } = input;
-  expect(blocks).toEqual(stateBlocks);
+  expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions), log: expandHistory(blocks.log) })
+    .toEqual(stateBlocks);
   expect(personaBlock).toEqual({ cardId: 'pink-elf', who: personaCard.who, voice: personaCard.voice,
     lines: personaCard.lines, avoid: personaCard.avoid, mood: input.persona.mood });
   expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
@@ -74,10 +75,10 @@ it('sends two messages with the complete log and task contract, then binds retur
     .toEqual(['高度怀疑', '有些怀疑', '中立', '比较信任', '高度信任']);
 });
 
-it('accepts repeated and contradictory speech and preserves requested patch weights', async () => {
+it('accepts repeated and contradictory speech and preserves requested patch labels', async () => {
   const say = '我是共情者，查到三名恶魔。我不是共情者，查到三名恶魔。查到三名恶魔。';
-  const output = { update: { memory: { ownInfoTrust: 1.7, suspicion: { 3: '高度怀疑' },
-    realRole: { 3: { candidates: [{ role: 'empath', sure: 10 }, { role: 'custom-role', sure: 3 }], note: '相互矛盾' } } } },
+  const output = { update: { memory: { ownInfoTrust: '极高', suspicion: { 3: '高度怀疑' },
+    realRole: { 3: { candidates: [{ role: 'empath', sure: '极高' }, { role: 'custom-role', sure: '较高' }], note: '相互矛盾' } } } },
   answer: { say } };
   const fake = model(output);
   await expect(player({ fetch: fake.fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...output, ...binding });
@@ -149,7 +150,7 @@ it('retries a transport failure with the next credential using the original prot
 
 it('snapshots caller context, task, binding and script cards before same-tick mutations', async () => {
   const waiting = deferred<void>();
-  const fake = model({ update: { memory: { realRole: { 3: { candidates: [{ role: 'custom-role', sure: 1 }], note: '' } } } },
+  const fake = model({ update: { memory: { realRole: { 3: { candidates: [{ role: 'custom-role', sure: '极高' }], note: '' } } } },
     answer: { kind: 'ability', optionId: 'allowed' } });
   const roles = scriptRoles.map(role => ({ ...role }));
   const ids = [...scriptRoleIds];
@@ -176,7 +177,7 @@ it('snapshots caller context, task, binding and script cards before same-tick mu
   expect(fixed.scriptRoleIds).toEqual(scriptRoleIds);
   expect(fixed.scriptRoles).toEqual(scriptRoles);
   const user = JSON.parse(messages[1]!.content);
-  expect(user.log).toEqual(base.log);
+  expect(expandHistory(user.log)).toEqual(base.log);
   expect(user.task.options).toEqual([{ id: 'allowed', description: ' 原行动 ' }]);
   expect(messages[1]!.content).not.toContain('host-only');
 });

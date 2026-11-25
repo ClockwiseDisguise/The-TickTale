@@ -1,6 +1,6 @@
 # AI 玩家提示与回合协议
 
-每次发言或游戏操作使用 `player-turn-v1`。模型收到两条消息，一条 `system`，一条 `user`。
+每次发言或游戏操作使用 `player-turn-v2`。模型收到两条消息，一条 `system`，一条 `user`。
 
 ~~~text
 system = 共用提示 + 认知阵营指引 + 输出说明 + 公开剧本角色表 + roleStrategies（本角色与当前伪装角色）
@@ -46,9 +46,9 @@ user   = self + information + actions + log + memory + strategy + persona + task
 | 字段 | 来源与含义 |
 | --- | --- |
 | `self` | 本席的 `seat`、`name`、认知 `role`、认知 `alignment`、`alive`，以及下列当前授权桌面信息。`role` 是注册 ID 或 `null`，`alignment` 为 `good`、`evil` 或 `null`。 |
-| `information` | 正式送达的信息和当前席位凭 grant 获准看到的魔典信息，按送达顺序保留 `{ id, day, phase, text }`。 |
-| `actions` | 本席已获接受的操作及随后送达的执行状态，按各自送达顺序记为 `{ id, day, phase, text }`。待发送草稿不会进入。 |
-| `log` | 本局全部本席可见聊天、公开事件与公开死亡记录。每条带 `id`、`day`、`phase`、`kind`、`text`。`kind` 为 `chat`、`public` 或 `death`。聊天还带 `from`，私聊带 `to`，表示原发送者与收件人。坐席玩家用座位号，未坐席成员用 `{ kind: "storyteller" 或 "spectator", id, name }`。 |
+| `information` | 正式送达的信息和当前席位凭 grant 获准看到的魔典信息，按送达顺序分组为 `{ day, phase, entries: [{ id, text }] }`。 |
+| `actions` | 本席已获接受的操作及随后送达的执行状态，采用相同分组。待发送草稿不会进入。 |
+| `log` | 本局全部本席可见聊天、公开事件与公开死亡记录，采用相同分组。组内每条带 `id`、`kind`、`text`，不重复 `day`、`phase`。`kind` 为 `chat`、`public` 或 `death`。聊天还带 `from`，私聊带 `to`，表示原发送者与收件人。坐席玩家用座位号，未坐席成员用 `{ kind: "storyteller" 或 "spectator", id, name }`。 |
 | `memory` | 模型跨轮保留的读数可信度、对席位的怀疑与身份假设，以及关系判断。 |
 | `strategy` | 模型跨轮保留的假跳、姿态、披露程度、当前关注对象与策略笔记。 |
 | `persona` | 模型跨轮保留的措辞习惯、例句与此刻情绪。 |
@@ -56,6 +56,19 @@ user   = self + information + actions + log + memory + strategy + persona + task
 `self` 还包含从本席授权快照读取的 `day`、`phase`、可用时的 `dayStage`，以及公开 `table` 名册，每项仅含 `{ seat, name, alive }`。有公开提名或表决时，投影 `pendingNomination?: { nominator, nominee }` 和 `voting?: { nominator, nominee, threshold?, ballots? }`。`ballots` 原样投影本席已可见的当前 `{ seat, raised, counted? }`，保留尚未结算的公开举手状态。本席自己的 `deadVoteAvailable?: boolean`、当前剩余技能次数 `remaining?: 0 | 1` 和 `butlerVote?: { master: number | null, unlocked: boolean }` 仅在授权快照提供时投影。`dayStage` 沿用正式快照值。所有字段采用明确的白名单，实际操作仍以当前任务资格为准。
 
 `phase` 为 `setup`、`night` 或 `day`。输入字段的正文原样保留。`log` 先按本席受众授权过滤，再按正式送达顺序排列。公开聊天没有 `to`，本席能看到自己发送和收到的私聊。`id` 用来指回原条目，内部排序计数不对模型暴露。模型可以自己引用、比较和解释原文。代码处理授权、标识和顺序，不依据正文归并、去重、挑选证据或校对玩家说法。历史读取在首次请求前补齐，重放以记录标识去重。
+
+宿主内部记录仍逐条保留日期与阶段，出站组装时只把连续同日期、同阶段的记录放在一组。按组再按 `entries` 顺序读取，不对日期重新排序。迟到记录可以形成重复的日期组；原消息 ID、正文、说话者与收件人保持不变，不合并或概括原话。空记录块仍为 `[]`。
+
+~~~json
+"log": [
+  { "day": 1, "phase": "day", "entries": [
+    { "id": "chat-1", "kind": "chat", "from": 2, "text": "我是共情者。" },
+    { "id": "chat-2", "kind": "chat", "from": 3, "text": "昨晚的数字是多少？" }
+  ] }
+]
+~~~
+
+`memory.ownInfoTrust`、`realRole[].candidates[].sure`、`links[].strength` 均使用 `极低`、`较低`、`中等`、`较高`、`极高`，输入与回写不接受数字，也不映射回数值。`contract.$defs.confidence` 只声明一次五档枚举，三个字段引用同一定义。技能剩余次数、候选数量和情绪 1–3 档保留各自的计数或档位含义。
 
 房间现有聊天允许说书人和观战者参与。上述身份标识来自正式成员与消息元数据；不能因发送者没有座位而丢弃本席可见消息，也不能伪造座位号。历史中的离席成员仍保留其发送时身份。
 
@@ -152,4 +165,4 @@ type SpeechAnswer = { say: string } | { silent: true };
 - 关联使用局、执行者、操作 ID、频道、收件人与稳定记录 ID 或序号。同一 AI 操作重试使用相同操作 ID，返回同一接受回执，回写至多一次。接受结果不明时先按操作 ID 查回执或刷新正式结构化状态，再决定是否做默认操作。
 - 网络或格式失败在期限和额度内最多按同一协议再尝试一次。可选聊天、提名和技能失败则放弃机会。投票失败保留已获接受的票，尚未投票时使用不举手、不消耗死亡票。强制选择优先正式默认值，再按当前合法候选的稳定顺序取满足最小数量的值。允许空答的选择提交对应正式空值。机械默认操作没有模型 `update`。
 
-运行时使用结构与游戏资格检查、[状态数值规则](player-state.md) 和回执处理。它将原始聊天交给模型，模型自行判断话的可信度、战术意义与连续性。
+运行时使用结构与游戏资格检查、[状态标签与更新规则](player-state.md) 和回执处理。它将原始聊天交给模型，模型自行判断话的可信度、战术意义与连续性。

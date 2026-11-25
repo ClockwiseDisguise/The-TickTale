@@ -47,7 +47,7 @@ flowchart TD
 | information | 正式送达本席的信息及合法魔典授权快照 | 按收件范围接收，原文保留 |
 | actions | 该席已获接受的操作及执行状态 | 根据回执记账；草稿不进入 |
 | log | 全部本席可见聊天、公开事件、公开死亡 | 保留正文、ID、时序和受众 |
-| memory | 模型 update.memory | 结构检查、数值规范化、局部合并 |
+| memory | 模型 update.memory | 结构与标签检查、局部合并 |
 | strategy | 模型 update.strategy | 局部合并；不推断、强制或校验打法 |
 | persona | 人设文案提供 who/voice/lines/avoid，运行时初始化 mood，之后由模型 update.persona.mood 更新 | 卡面只读、按 cardId 注入；mood 局部合并，不按压力规则计算情绪 |
 | task | 当前授权操作或机械发言机会 | 给出频道、对象、候选、数量、资格和期限 |
@@ -127,7 +127,7 @@ LlmPlayer 的 speak / decide 两个职责入口可以保留，二者使用同一
 
 memory 使用 ownInfoTrust、suspicion、realRole、links；strategy 使用 bluff、stance、disclose、push、note；persona 使用 cardId、mood。删除 trustClaim、considerRoleId、reconsiderOn、preferences、disclosedToAudience、marks、viewpoint、position、heat、iClaimed、iSharedInfo 等旧字段。
 
-运行时状态按本席授权的其他座位初始化。ownInfoTrust 为 0.5，其他座位 suspicion 为中立、realRole 的候选与笔记为空，links 为空，bluff/push 为 null，stance 为 watch，disclose 为 others-only，note 为空。persona.cardId 记录所选人设卡的 ID，卡面文本在组装提示时按 ID 从内容包读取；persona.mood 由 state.ts 的状态初始化函数设为 calm/1，随后由模型更新。人设卡含 id、name、who、voice、lines 和可选 avoid。
+运行时状态按本席授权的其他座位初始化。ownInfoTrust 为中等，其他座位 suspicion 为中立、realRole 的候选与笔记为空，links 为空，bluff/push 为 null，stance 为 watch，disclose 为 others-only，note 为空。persona.cardId 记录所选人设卡的 ID，卡面文本在组装提示时按 ID 从内容包读取；persona.mood 由 state.ts 的状态初始化函数设为 calm/1，随后由模型更新。人设卡含 id、name、who、voice、lines 和可选 avoid。
 
 ### 5.2 合并规则
 
@@ -140,17 +140,9 @@ memory 使用 ownInfoTrust、suspicion、realRole、links；strategy 使用 bluf
 - persona 只接受 mood；卡面文本只读，回写 who、voice、lines、avoid 或 cardId 时整份结果被拒绝。
 - 不自动生成 note、sinceDay、退水理由或情绪。sinceDay 从本版状态协议移除。
 
-### 5.3 允许的数值处理
+### 5.3 标签与结构校验
 
-ownInfoTrust、links.strength 与候选 sure 使用 [玩家状态](player-state.md) 定义的有限数值与 0–1 范围。候选权重之和不超过 1，相邻回合单个候选 sure 变化不超过 0.15。suspicion 在输入、回写和存储中统一使用高度怀疑、有些怀疑、中立、比较信任、高度信任标签。
-
-为避免“归一后再次突破变化上限”，对候选同时处理两个约束：前值为 p、请求值为 r，先令 L=max(0,p−0.15)、U=min(1,p+0.15)、x=clamp(r,L,U)。若 sum(x)>1，令
-
-~~~text
-y[i] = L[i] + (x[i] - L[i]) * (1 - sum(L)) / sum(x - L)
-~~~
-
-否则 y=x。最后移除零权重候选、按权重降序稳定排列。候选集合为新旧并集，新增候选前值为 0，遗漏旧候选请求值为 0，因此删除较高权重假设也会逐轮衰减。这些处理必须有边界测试。
+ownInfoTrust、links.strength 与候选 sure 在输入、回写和保存中统一采用极低、较低、中等、较高、极高五档，拒绝数字和未知标签。没有隐藏数值映射、权重归一化、排序或每轮变化上限。候选列表按模型给出的顺序整体替换，空数组立即清空。suspicion 沿用高度怀疑、有些怀疑、中立、比较信任、高度信任。具体字段见 [玩家状态](player-state.md)。
 
 bluff.stage 的推进、换身份次数、disclose 与发言一致性都只写入模型提示，代码只检查字段类型和枚举。同轮被顶并退水可直接输出最终 dropped。claimedAt 可省略，模型可以在下一轮从原始 log 补充当时尚未送达的消息 ID。
 

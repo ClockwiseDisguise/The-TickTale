@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyStatePatch, createInitialPlayerState } from '../src/player/state.js';
-import type { PlayerState, PlayerStatePatch } from '../src/player/types.js';
+import type { PlayerStatePatch } from '../src/player/types.js';
 
 const persona = { cardId: 'pink-elf' } as const;
 const scope = { seats: [1, 2, 4, 5], roleIds: ['empath', 'imp', 'poisoner', 'monk', 'chef', 'saint'] };
@@ -15,7 +15,7 @@ describe('player state', () => {
     const before = createInitialPlayerState([2, 4], persona);
     expect(before).toEqual({
       memory: {
-        ownInfoTrust: 0.5, suspicion: { 2: '中立', 4: '中立' },
+        ownInfoTrust: '中等', suspicion: { 2: '中立', 4: '中立' },
         realRole: { 2: { candidates: [], note: '' }, 4: { candidates: [], note: '' } }, links: [],
       },
       strategy: { bluff: null, stance: 'watch', disclose: 'others-only', push: null, note: '' },
@@ -38,7 +38,7 @@ describe('player state', () => {
 
   it('merges per-seat maps and applies partial role and mood updates', () => {
     const before = applyStatePatch(initial(), {
-      memory: { realRole: { 4: { candidates: [{ role: 'imp', sure: 0.1 }], note: '原笔记' } } },
+      memory: { realRole: { 4: { candidates: [{ role: 'imp', sure: '极低' }], note: '原笔记' } } },
       persona: { mood: { intensity: 3 } },
     }, scope);
     const after = applyStatePatch(before, {
@@ -47,7 +47,7 @@ describe('player state', () => {
     }, scope);
     expect(after.memory.suspicion).toEqual({ 2: '高度怀疑', 4: '高度信任', 5: '比较信任' });
     expect(after.memory.realRole).toEqual({
-      2: { candidates: [], note: '' }, 4: { candidates: [{ role: 'imp', sure: 0.1 }], note: '新笔记' },
+      2: { candidates: [], note: '' }, 4: { candidates: [{ role: 'imp', sure: '极低' }], note: '新笔记' },
       5: { candidates: [], note: '' },
     });
     expect(after.persona).toEqual({ ...persona, mood: { kind: 'eager', intensity: 3 } });
@@ -63,18 +63,28 @@ describe('player state', () => {
     },
   );
 
-  it('clamps trust and link weights to inclusive bounds', () => {
-    const before = applyStatePatch(initial(), {
-      memory: { ownInfoTrust: -1, links: [{ a: 2, b: 4, kind: 'ally', strength: 42 }, { a: 4, b: 5, kind: 'opposed', strength: -2 }] },
-    }, scope);
-    expect(before.memory.ownInfoTrust).toBe(0);
-    expect(before.memory.links.map(link => link.strength)).toEqual([1, 0]);
-    expect(applyStatePatch(before, { memory: { ownInfoTrust: 2 } }, scope).memory.ownInfoTrust).toBe(1);
+  it.each(['极低', '较低', '中等', '较高', '极高'] as const)('keeps the exact confidence label %s across all state fields', label => {
+    const after = applyStatePatch(initial(), { memory: {
+      ownInfoTrust: label,
+      links: [{ a: 2, b: 4, kind: 'ally', strength: label }],
+      realRole: { 4: { candidates: [{ role: 'imp', sure: label }] } },
+    } }, scope);
+    expect(after.memory.ownInfoTrust).toBe(label);
+    expect(after.memory.links[0]?.strength).toBe(label);
+    expect(after.memory.realRole[4]?.candidates).toEqual([{ role: 'imp', sure: label }]);
+  });
+
+  it.each([0, 0.5, 1, '0.5', '高', null])('rejects numeric or unknown confidence values %s', value => {
+    for (const memory of [
+      { ownInfoTrust: value },
+      { links: [{ a: 2, b: 4, kind: 'ally', strength: value }] },
+      { realRole: { 4: { candidates: [{ role: 'imp', sure: value }] } } },
+    ]) expect(() => applyStatePatch(initial(), { memory } as PlayerStatePatch, scope)).toThrow();
   });
 
   it('clears links, bluff and push using their explicit empty values', () => {
     const before = applyStatePatch(initial(), {
-      memory: { links: [{ a: 2, b: 4, kind: 'ally', strength: 0.5 }] },
+      memory: { links: [{ a: 2, b: 4, kind: 'ally', strength: '中等' }] },
       strategy: { bluff: claimed, push: { target: 5 } },
     }, scope);
     const after = applyStatePatch(before, { memory: { links: [] }, strategy: { bluff: null, push: null } }, scope);
@@ -99,54 +109,28 @@ describe('player state', () => {
     expect(applyStatePatch(before, { strategy: { bluff: replacement } }, scope).strategy.bluff).toEqual(replacement);
   });
 
-  it('decays an omitted old candidate over consecutive replacement rounds', () => {
-    const before: PlayerState = {
-      ...initial(),
-      memory: { ownInfoTrust: 0.5, suspicion: { 4: '中立' }, links: [], realRole: { 4: { note: '原笔记', candidates: [
-        { role: 'poisoner', sure: 0.4 }, { role: 'empath', sure: 0.15 },
-      ] } } },
-    };
+  it('clears candidates immediately without changing the retained note or prior state', () => {
+    const before = applyStatePatch(initial(), { memory: { realRole: { 4: {
+      note: '原笔记', candidates: [{ role: 'poisoner', sure: '较高' }, { role: 'empath', sure: '较低' }],
+    } } } }, scope);
     const patch = { memory: { realRole: { 4: { candidates: [] } } } };
     const first = applyStatePatch(before, patch, scope);
-    const second = applyStatePatch(first, patch, scope);
-    expect(first.memory.realRole[4]).toEqual({ note: '原笔记', candidates: [{ role: 'poisoner', sure: 0.25 }] });
-    expect(second.memory.realRole[4]).toEqual({ note: '原笔记', candidates: [{ role: 'poisoner', sure: 0.1 }] });
-    expect(before.memory.realRole[4]?.candidates[0]?.sure).toBe(0.4);
+    expect(first.memory.realRole[4]).toEqual({ note: '原笔记', candidates: [] });
+    expect(applyStatePatch(first, patch, scope)).toEqual(first);
+    expect(before.memory.realRole[4]?.candidates[0]?.sure).toBe('较高');
   });
 
-  it('scales only mass above each lower bound while increasing established and new candidates', () => {
-    const before: PlayerState = {
-      ...initial(),
-      memory: { ownInfoTrust: 0.5, suspicion: {}, links: [], realRole: { 4: { note: '', candidates: [
-        { role: 'imp', sure: 0.6 }, { role: 'empath', sure: 0.3 },
-      ] } } },
-    };
+  it('replaces only the specified seat candidates and preserves model order and independent labels', () => {
+    const before = applyStatePatch(initial(), { memory: { realRole: { 4: {
+      candidates: [{ role: 'imp', sure: '较高' }, { role: 'empath', sure: '中等' }],
+    } } } }, scope);
     const patch = { memory: { realRole: { 4: { candidates: [
-      { role: 'empath', sure: 1 }, { role: 'poisoner', sure: 1 }, { role: 'chef', sure: 1 },
-    ] } } } };
+      { role: 'empath', sure: '极高' }, { role: 'poisoner', sure: '极低' }, { role: 'chef', sure: '极高' },
+    ] } } } } as const;
     const first = applyStatePatch(before, patch, scope);
-    const candidates = first.memory.realRole[4]?.candidates ?? [];
-    expect(candidates.map(entry => entry.role)).toEqual(['imp', 'empath', 'poisoner', 'chef']);
-    expect(candidates[0]?.sure).toBeCloseTo(0.45, 15);
-    expect(candidates[1]?.sure).toBeCloseTo(0.35, 15);
-    expect(candidates[2]?.sure).toBeCloseTo(0.1, 15);
-    expect(candidates[3]?.sure).toBeCloseTo(0.1, 15);
-    expect(candidates.reduce((sum, candidate) => sum + candidate.sure, 0)).toBeLessThanOrEqual(1);
-    const second = applyStatePatch(first, patch, scope);
-    const next = second.memory.realRole[4]?.candidates ?? [];
-    expect(next.map(entry => entry.role)).toEqual(['empath', 'imp', 'poisoner', 'chef']);
-    expect(next[0]?.sure).toBeCloseTo(0.3875, 15);
-    expect(next[1]?.sure).toBeCloseTo(0.3, 15);
-    expect(next[2]?.sure).toBeCloseTo(0.15625, 15);
-    expect(next[3]?.sure).toBeCloseTo(0.15625, 15);
-    expect(next.reduce((sum, candidate) => sum + candidate.sure, 0)).toBeLessThanOrEqual(1);
-  });
-
-  it('caps additions at 0.15 and preserves input order for ties', () => {
-    const after = applyStatePatch(initial(), { memory: { realRole: { 4: { candidates: [
-      { role: 'saint', sure: 10 }, { role: 'monk', sure: 1 }, { role: 'chef', sure: -1 },
-    ] } } } }, scope);
-    expect(after.memory.realRole[4]?.candidates).toEqual([{ role: 'saint', sure: 0.15 }, { role: 'monk', sure: 0.15 }]);
+    expect(first.memory.realRole[4]?.candidates).toEqual(patch.memory.realRole[4].candidates);
+    expect(first.memory.realRole[2]).toEqual(before.memory.realRole[2]);
+    expect(applyStatePatch(first, patch, scope)).toEqual(first);
   });
 
   it.each([
@@ -154,14 +138,14 @@ describe('player state', () => {
     { memory: { ownInfoTrust: Infinity } },
     { memory: { links: [{ a: 2, b: 4, kind: 'ally', strength: -Infinity }] } },
     { memory: { realRole: { 4: { candidates: [{ role: 'imp', sure: NaN }] } } } },
-    { memory: { realRole: { 4: { candidates: [{ role: 'imp', sure: 0 }, { role: 'imp', sure: 1 }] } } } },
-    { memory: { realRole: { 4: { candidates: [{ role: 'EMPATH', sure: 1 }] } } } },
+    { memory: { realRole: { 4: { candidates: [{ role: 'imp', sure: '极低' }, { role: 'imp', sure: '极高' }] } } } },
+    { memory: { realRole: { 4: { candidates: [{ role: 'EMPATH', sure: '极高' }] } } } },
     { memory: { realRole: { 3: {} } } },
     { memory: { suspicion: { 2: 0.5 } } },
     { memory: { suspicion: { 2: '怀疑' } } },
     { memory: { suspicion: { '02': '中立' } } },
     { memory: { suspicion: { 3: '中立' } } },
-    { memory: { links: [{ a: 2, b: 3, kind: 'ally', strength: 0 }] } },
+    { memory: { links: [{ a: 2, b: 3, kind: 'ally', strength: '极低' }] } },
     { memory: { links: null } },
     { strategy: { push: { target: 3 } } },
     { strategy: { push: { target: 2, note: '' } } },

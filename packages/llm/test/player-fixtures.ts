@@ -1,6 +1,10 @@
 import type { ChatFetch, ChatHttpResponse, LlmModelCredential, PromptMessage } from '../src/client/chat-completion.js';
 import { createInitialPlayerState } from '../src/player/state.js';
-import type { PlayerContext, PublicRoleCard } from '../src/player/types.js';
+import type { PlayerContext, PlayerPhase, PublicRoleCard } from '../src/player/types.js';
+
+export function expandHistory<T>(groups: readonly { day: number; phase: PlayerPhase; entries: readonly T[] }[]) {
+  return groups.flatMap(({ day, phase, entries }) => entries.map(entry => ({ ...entry, day, phase })));
+}
 
 export const scriptRoles: readonly PublicRoleCard[] = [
   { id: 'empath', name: '共情者', ability: '每夜得知相邻存活玩家中邪恶玩家的数量。' },

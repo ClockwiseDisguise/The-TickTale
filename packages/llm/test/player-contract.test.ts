@@ -12,18 +12,18 @@ describe('parseTurnOutput', () => {
   it('returns a detached draft without advancing any state', () => {
     const before = initial();
     const raw = {
-      update: { memory: { suspicion: { 4: '高度怀疑' }, realRole: { 4: { candidates: [{ role: 'imp', sure: 0.8 }] } } } },
+      update: { memory: { suspicion: { 4: '高度怀疑' }, realRole: { 4: { candidates: [{ role: 'imp', sure: '较高' }] } } } },
       answer: { silent: true },
     };
     const draft = parseTurnOutput(raw, speech, before, scope);
     expect(draft).toEqual(raw);
-    raw.update.memory.realRole[4].candidates[0]!.sure = 0;
+    raw.update.memory.realRole[4].candidates[0]!.sure = '极低';
     raw.update.memory.suspicion[4] = '高度信任';
     expect(before).toEqual(initial());
     const committed = applyStatePatch(before, draft.update, scope);
     expect(committed.memory.suspicion[4]).toBe('高度怀疑');
-    expect(committed.memory.realRole[4]?.candidates).toEqual([{ role: 'imp', sure: 0.15 }]);
-    expect(draft.update.memory?.realRole?.[4]?.candidates).toEqual([{ role: 'imp', sure: 0.8 }]);
+    expect(committed.memory.realRole[4]?.candidates).toEqual([{ role: 'imp', sure: '较高' }]);
+    expect(draft.update.memory?.realRole?.[4]?.candidates).toEqual([{ role: 'imp', sure: '较高' }]);
   });
 
   it('accepts the full wrapper for a qualified action', () => {
@@ -62,8 +62,11 @@ describe('buildTurnContract', () => {
     const schema = buildTurnContract(speech, initial(), scope);
     expect(JSON.parse(JSON.stringify(schema))).toMatchObject({
       type: 'object', additionalProperties: false, required: ['update', 'answer'],
+      $defs: { confidence: { enum: ['极低', '较低', '中等', '较高', '极高'] } },
       properties: {
-        update: { properties: { memory: { properties: { suspicion: {
+        update: { properties: { memory: { properties: { ownInfoTrust: { $ref: '#/$defs/confidence' },
+          realRole: { additionalProperties: { properties: { candidates: { items: { properties: { sure: { $ref: '#/$defs/confidence' } } } } } } },
+          links: { items: { properties: { strength: { $ref: '#/$defs/confidence' } } } }, suspicion: {
           propertyNames: { enum: ['1', '2', '4'] },
           additionalProperties: { enum: ['高度怀疑', '有些怀疑', '中立', '比较信任', '高度信任'] },
         } } } } },

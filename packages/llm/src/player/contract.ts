@@ -2,7 +2,7 @@ import { maxSpeechCodePoints, parseSpeechAnswer, visibleSpeechPattern } from './
 import { allowsDecisionSkip, canRaiseVote, parseDecisionAnswer, roleChoices } from './decision.js';
 import { parseStatePatch } from './state.js';
 import {
-  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, linkKinds, moodIntensities, moodKinds,
+  bluffExitMethods, bluffReasons, bluffStages, confidenceLabels, disclosureModes, linkKinds, moodIntensities, moodKinds,
   type PlayerActionAnswer, type PlayerActionTask, type PlayerState, type PlayerTask, type SpeechAnswer,
   type StateScope, strategyStances, suspicionLabels, type TurnOutput,
 } from './types.js';
@@ -41,7 +41,7 @@ function alternatives(...variants: readonly JsonSchema[]): JsonSchema {
 }
 
 const stringSchema = { type: 'string' } as const;
-const numberSchema = { type: 'number' } as const;
+const confidenceSchema = { $ref: '#/$defs/confidence' } as const;
 const nullSchema = { type: 'null' } as const;
 
 function patchSchema(state: PlayerState, scope: StateScope) {
@@ -50,7 +50,7 @@ function patchSchema(state: PlayerState, scope: StateScope) {
   const seatMap = (entry: JsonSchema) => ({
     type: 'object', propertyNames: choice(scope.seats.map(String)), additionalProperties: entry,
   });
-  const candidate = shape({ role: choice(roleIds), sure: numberSchema }, ['role', 'sure']);
+  const candidate = shape({ role: choice(roleIds), sure: confidenceSchema }, ['role', 'sure']);
   const candidates = {
     type: 'array',
     items: candidate,
@@ -62,9 +62,9 @@ function patchSchema(state: PlayerState, scope: StateScope) {
     } : {}),
   };
   const hypothesis = shape({ candidates, note: stringSchema });
-  const link = shape({ a: seat, b: seat, kind: choice(linkKinds), strength: numberSchema }, ['a', 'b', 'kind', 'strength']);
+  const link = shape({ a: seat, b: seat, kind: choice(linkKinds), strength: confidenceSchema }, ['a', 'b', 'kind', 'strength']);
   const memory = shape({
-    ownInfoTrust: numberSchema, suspicion: seatMap(choice(suspicionLabels)),
+    ownInfoTrust: confidenceSchema, suspicion: seatMap(choice(suspicionLabels)),
     realRole: seatMap(hypothesis), links: { type: 'array', items: link },
   });
 
@@ -137,6 +137,7 @@ export function buildTurnContract(task: PlayerTask, state: PlayerState, scope: S
   ) : actionSchema(task);
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
+    $defs: { confidence: choice(confidenceLabels) },
     ...shape({ update: patchSchema(state, scope), answer }, ['update', 'answer']),
   };
 }

@@ -338,12 +338,12 @@ it('opens the Spy grimoire on the authorized seat and rebuilds its prompt after 
     expect(fromSpy[0]!.binding.playerId).toBe(fromSpy[1]!.binding.playerId);
     expect(fromSpy[0]!.messages[0]!.content).not.toBe(fromSpy[1]!.messages[0]!.content);
     const seenGrimoire = (call: typeof fromSpy[number]) => call.input.information
-      .some(entry => entry.text.startsWith('{"type":"grimoire.displayed",'));
+      .some(group => group.entries.some(entry => entry.text.startsWith('{"type":"grimoire.displayed",')));
     expect(fromSpy.every(seenGrimoire)).toBe(true);
     const otherSeat = table.calls.filter(call => call.input.self.seat === 5);
     expect(otherSeat.length).toBeGreaterThan(0);
     expect(otherSeat.some(seenGrimoire)).toBe(false);
-    expect(otherSeat.every(call => call.input.log.every(entry => entry.text !== '只给四号'))).toBe(true);
+    expect(otherSeat.every(call => call.input.log.every(group => group.entries.every(entry => entry.text !== '只给四号')))).toBe(true);
     expect(table.failures).toEqual([]);
   } finally { await table.close(); }
 }, 30_000);

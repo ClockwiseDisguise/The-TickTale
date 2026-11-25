@@ -177,7 +177,7 @@ it('preserves an ordinary lobby, simulator and account history through an admiss
 });
 it('accepts a revision and four artifact hashes and rejects any missing or malformed hash', () => {
   const stamp = stage(), revision = 'f'.repeat(40), digest = 'a'.repeat(64);
-  const build = { revision, serverSha256: digest, webSha256: digest, knowledgeSha256: digest, playerProtocol: 'player-turn-v1', playerBundleSha256: digest };
+  const build = { revision, serverSha256: digest, webSha256: digest, knowledgeSha256: digest, playerProtocol: 'player-turn-v2', playerBundleSha256: digest };
   const boot = () => createReleaseGate({ now: () => 1000, stamp });
   writeFileSync(stamp, JSON.stringify(build));
   expect(boot().status().build).toEqual(build);

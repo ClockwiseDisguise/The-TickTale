@@ -1,16 +1,16 @@
 import {
-  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, linkKinds, moodIntensities, moodKinds,
-  type PersonaSelection, type PlayerBluff, type PlayerLink, type PlayerRoleCandidate, type PlayerRoleHypothesis,
+  bluffExitMethods, bluffReasons, bluffStages, confidenceLabels, disclosureModes, linkKinds, moodIntensities, moodKinds,
+  type PersonaSelection, type PlayerBluff, type PlayerLink, type PlayerRoleHypothesis,
   type PlayerState, type PlayerStatePatch, type StateScope, strategyStances, suspicionLabels,
 } from './types.js';
-import { array, finite, integer, keys, member, object, optional, text, unique } from './validation.js';
+import { array, integer, keys, member, object, optional, text, unique } from './validation.js';
 
 type BluffPatch = NonNullable<NonNullable<PlayerStatePatch['strategy']>['bluff']>;
 
 export function createInitialPlayerState(otherSeats: readonly number[], persona: PersonaSelection): PlayerState {
   return {
     memory: {
-      ownInfoTrust: 0.5,
+      ownInfoTrust: '中等',
       suspicion: Object.fromEntries(otherSeats.map(seat => [seat, '中立'])),
       realRole: Object.fromEntries(otherSeats.map(seat => [seat, { candidates: [], note: '' }])),
       links: [],
@@ -40,7 +40,7 @@ function parseHypothesis(value: unknown, scope: StateScope): Partial<PlayerRoleH
       const entries = array(value, item => {
         const candidate = object(item);
         keys(candidate, ['role', 'sure']);
-        return { role: member(candidate.role, scope.roleIds), sure: finite(candidate.sure) };
+        return { role: member(candidate.role, scope.roleIds), sure: member(candidate.sure, confidenceLabels) };
       });
       unique(entries.map(candidate => candidate.role));
       return entries;
@@ -55,7 +55,7 @@ function parseLink(value: unknown, scope: StateScope): PlayerLink {
     a: member(row.a, scope.seats),
     b: member(row.b, scope.seats),
     kind: member(row.kind, linkKinds),
-    strength: finite(row.strength),
+    strength: member(row.strength, confidenceLabels),
   };
 }
 
@@ -63,7 +63,7 @@ function parseMemory(value: unknown, scope: StateScope): NonNullable<PlayerState
   const row = object(value);
   keys(row, ['ownInfoTrust', 'suspicion', 'realRole', 'links']);
   return {
-    ...optional(row, 'ownInfoTrust', finite),
+    ...optional(row, 'ownInfoTrust', value => member(value, confidenceLabels)),
     ...optional(row, 'suspicion', value => seatMap(value, scope, label => member(label, suspicionLabels))),
     ...optional(row, 'realRole', value => seatMap(value, scope, entry => parseHypothesis(entry, scope))),
     ...optional(row, 'links', value => array(value, link => parseLink(link, scope))),
@@ -141,7 +141,7 @@ function parsePersona(value: unknown): NonNullable<PlayerStatePatch['persona']> 
   };
 }
 
-/** Validate and copy the model's requests. Weight limits are applied when the host commits the draft. */
+/** Validate and copy the model's requested labels without interpreting their meaning. */
 export function parseStatePatch(value: unknown, before: PlayerState, scope: StateScope): PlayerStatePatch {
   const row = object(value);
   keys(row, ['memory', 'strategy', 'persona']);
@@ -150,50 +150,6 @@ export function parseStatePatch(value: unknown, before: PlayerState, scope: Stat
     ...optional(row, 'strategy', value => parseStrategy(value, before, scope)),
     ...optional(row, 'persona', parsePersona),
   };
-}
-
-function clamp(value: number, lower = 0, upper = 1): number {
-  return Math.min(upper, Math.max(lower, value));
-}
-
-const sureStep = 0.15;
-
-function normalizeCandidates(
-  before: readonly PlayerRoleCandidate[], requested: readonly PlayerRoleCandidate[],
-): readonly PlayerRoleCandidate[] {
-  const previous = new Map(before.map(candidate => [candidate.role, candidate.sure]));
-  const requests = new Map(requested.map(candidate => [candidate.role, candidate.sure]));
-  const roles = new Set([...previous.keys(), ...requests.keys()]);
-  const weights = Array.from(roles, role => {
-    const prior = previous.get(role) ?? 0;
-    const lower = Math.max(0, prior - sureStep);
-    const upper = Math.min(1, prior + sureStep);
-    return { role, lower, sure: clamp(requests.get(role) ?? 0, lower, upper) };
-  });
-
-  const total = weights.reduce((sum, weight) => sum + weight.sure, 0);
-  if (total > 1) {
-    const lowerTotal = weights.reduce((sum, weight) => sum + weight.lower, 0);
-    const adjustableTotal = weights.reduce((sum, weight) => sum + (weight.sure - weight.lower), 0);
-    const scale = (1 - lowerTotal) / adjustableTotal;
-    for (const weight of weights) {
-      weight.sure = Math.min(weight.sure, weight.lower + (weight.sure - weight.lower) * scale);
-    }
-  }
-
-  weights.sort((a, b) => b.sure - a.sure);
-  // Floating-point addition after sorting can round the sum above 1.
-  // Correct only adjustable mass so each candidate still meets its lower bound.
-  let sortedTotal = weights.reduce((sum, weight) => sum + weight.sure, 0);
-  while (sortedTotal > 1) {
-    const adjustable = weights.findLast(weight => weight.sure > weight.lower);
-    if (!adjustable) break;
-    adjustable.sure = Math.max(adjustable.lower, adjustable.sure - (sortedTotal - 1) - Number.EPSILON);
-    weights.sort((a, b) => b.sure - a.sure);
-    sortedTotal = weights.reduce((sum, weight) => sum + weight.sure, 0);
-  }
-
-  return weights.filter(weight => weight.sure > 0).map(({ role, sure }) => ({ role, sure }));
 }
 
 function mergeMemory(before: PlayerState['memory'], patch: NonNullable<PlayerStatePatch['memory']>): PlayerState['memory'] {
@@ -205,15 +161,15 @@ function mergeMemory(before: PlayerState['memory'], patch: NonNullable<PlayerSta
     const candidates = prior?.candidates ?? [];
     realRole[seatNumber] = {
       note: hypothesis.note ?? prior?.note ?? '',
-      candidates: hypothesis.candidates === undefined ? candidates : normalizeCandidates(candidates, hypothesis.candidates),
+      candidates: hypothesis.candidates ?? candidates,
     };
   }
 
   return {
-    ownInfoTrust: patch.ownInfoTrust === undefined ? before.ownInfoTrust : clamp(patch.ownInfoTrust),
+    ownInfoTrust: patch.ownInfoTrust ?? before.ownInfoTrust,
     suspicion: { ...before.suspicion, ...patch.suspicion },
     realRole,
-    links: patch.links?.map(link => ({ ...link, strength: clamp(link.strength) })) ?? before.links,
+    links: patch.links ?? before.links,
   };
 }
 

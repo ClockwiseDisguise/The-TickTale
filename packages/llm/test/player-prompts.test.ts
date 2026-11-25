@@ -5,7 +5,7 @@ import { loadPlayerPromptText } from '../src/player/content.js';
 import { buildFixedPrompt, buildPlayerMessages, type PlayerContent } from '../src/player/prompts.js';
 import { createInitialPlayerState } from '../src/player/state.js';
 import type { PlayerContext, PlayerTask, PublicRoleCard } from '../src/player/types.js';
-import { personaCard } from './player-fixtures.js';
+import { expandHistory, personaCard } from './player-fixtures.js';
 
 const files = vi.hoisted(() => ({
   edit: new Map<string, (text: string) => string>(),
@@ -177,7 +177,8 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
   const { task, contract, persona: personaBlock, ...blocks } = user;
   const { task: voteTask, contract: voteContract, persona: votePersonaBlock, ...voteBlocks } = voteUser;
   const { persona: _statePersona, ...stateBlocks } = context;
-  expect(blocks).toEqual(stateBlocks);
+  expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions), log: expandHistory(blocks.log) })
+    .toEqual(stateBlocks);
   expect(voteBlocks).toEqual(blocks);
   expect(personaBlock).toEqual({ cardId: 'pink-elf', who: personaCard.who, voice: personaCard.voice,
     lines: personaCard.lines, avoid: personaCard.avoid, mood: { kind: 'calm', intensity: 1 } });
@@ -208,6 +209,38 @@ it('keeps chat out of the fixed system and changes keys for every fixed input', 
     { ...content, strategies: { ...content.strategies, digest: 'cards-2' } },
     { ...content, personas: { ...content.personas, digest: 'cards-2' } },
   ]) expect(buildFixedPrompt(source, seat).key).not.toBe(fixed.key);
+});
+
+it('groups consecutive history by day and phase without changing delivery order, IDs or text', async () => {
+  const content = await playerContent();
+  const log: PlayerContext['log'] = [
+    { id: 'c1', day: 2, phase: 'day', kind: 'chat', from: 2, text: ' 原话\n' },
+    { id: 'c2', day: 2, phase: 'day', kind: 'chat', from: 1, to: 2, text: '私聊' },
+    { id: 'late', day: 1, phase: 'night', kind: 'public', text: '迟到的夜间记录' },
+    { id: 'c1', day: 2, phase: 'day', kind: 'death', text: '再次出现的 ID 也不删' },
+  ];
+  const input = { ...context, log };
+  const before = structuredClone(input);
+  const user = JSON.parse(buildPlayerMessages(content, buildFixedPrompt(content, seat), input, speech)[1].content);
+  expect(user.log).toEqual([
+    { day: 2, phase: 'day', entries: [
+      { id: 'c1', kind: 'chat', from: 2, text: ' 原话\n' },
+      { id: 'c2', kind: 'chat', from: 1, to: 2, text: '私聊' },
+    ] },
+    { day: 1, phase: 'night', entries: [{ id: 'late', kind: 'public', text: '迟到的夜间记录' }] },
+    { day: 2, phase: 'day', entries: [{ id: 'c1', kind: 'death', text: '再次出现的 ID 也不删' }] },
+  ]);
+  expect(user.information).toEqual([{ day: 1, phase: 'night', entries: [{ id: 'info-1', text: '正式送达的信息' }] }]);
+  expect(user.actions).toEqual([{ day: 1, phase: 'night', entries: [{ id: 'op-1', text: '实际已接受的操作' }] }]);
+  expect(input).toEqual(before);
+  const empty = JSON.parse(buildPlayerMessages(content, buildFixedPrompt(content, seat), { ...context, log: [] }, speech)[1].content);
+  expect(empty.log).toEqual([]);
+  const repeated = Array.from({ length: 100 }, (_, index) => ({
+    id: `chat-${index}`, day: 2, phase: 'day' as const, kind: 'chat' as const, from: 2, text: '一条完整原话',
+  }));
+  const compact = JSON.parse(buildPlayerMessages(content, buildFixedPrompt(content, seat), { ...context, log: repeated }, speech)[1].content).log;
+  expect(expandHistory(compact)).toEqual(repeated);
+  expect(JSON.stringify(compact).length).toBeLessThan(JSON.stringify(repeated).length * 0.8);
 });
 
 it('includes every authorized script ID in the state contract when a public ability card is unavailable', async () => {

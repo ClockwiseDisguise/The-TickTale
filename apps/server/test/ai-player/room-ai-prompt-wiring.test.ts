@@ -38,7 +38,7 @@ it('copies only authorized model fields when an upstream row has hidden data', (
 
 it('copies all original history and leaves accepted model state and candidate weights intact', () => {
   const base = modelInput();
-  const candidates = [{ role: 'imp', sure: 0.87 }] as const;
+  const candidates = [{ role: 'imp', sure: '较高' }] as const;
   const state = { ...base.memory, realRole: { 2: { candidates, note: '保留\n原文' } } };
   const body = '「他说：“我是圣徒。”」'.repeat(38);
   const log = Array.from({ length: 80 }, (_, offset) => ({ id: `chat${offset}`, kind: 'chat' as const, day: 1,

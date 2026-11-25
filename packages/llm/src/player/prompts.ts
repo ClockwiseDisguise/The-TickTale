@@ -1,6 +1,7 @@
 import type { PersonaCard } from '@ticktale/content/personas';
 import type { CardSnapshot } from '@ticktale/content/role-strategies';
 import { buildTurnContract } from './contract.js';
+import { groupPlayerHistory } from './history.js';
 import type { PlayerAlignment, PlayerContext, PlayerTask, PublicRoleCard } from './types.js';
 
 export interface PlayerPromptText {
@@ -78,7 +79,8 @@ export function buildPlayerMessages(
   const contract = buildTurnContract(task, context, { seats: self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds });
   return [
     { role: 'system', content: fixed.system },
-    { role: 'user', content: JSON.stringify({ self, information, actions, log, memory, strategy,
+    { role: 'user', content: JSON.stringify({ self,
+      information: groupPlayerHistory(information), actions: groupPlayerHistory(actions), log: groupPlayerHistory(log), memory, strategy,
       persona: { cardId: persona.cardId, who: card.who, voice: card.voice, lines: card.lines,
         ...(card.avoid === undefined ? {} : { avoid: card.avoid }), mood: persona.mood },
       task: { ...task, instruction, ...(options?.repair ? { repair: content.prompts.repair } : {}) }, contract }) },
