@@ -46,6 +46,7 @@ import { PublicSetupPanel } from './preparation/PublicSetupPanel';
 import { SettlementNotice, SettlementPanel } from './panels/SettlementPanel';
 import { VotingPanel } from './day/VotingPanel';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
+import { prefetchBubbleThemes } from '../account/useBubbleThemes';
 import { AllocationCounts, SetupIssues, readyToDistribute } from './preparation/SetupFeedback';
 
 type Props = {
@@ -107,6 +108,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     return () => { lease.active = false; queueMicrotask(() => { if (!lease.active) adapter.dispose?.(); }); };
   }, [adapter]);
   const snapshot = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot);
+  // 进房即预取气泡素材目录，聊天首开时主题已就绪，不会先渲染方块再跳动。
+  useEffect(() => { prefetchBubbleThemes(); }, []);
   const { notice: publicDeclaration, acknowledge: continueDeclaration } = usePublicDeclaration(snapshot, `${room.id}:${room.profile.id}`);
   const declarationReview = useDeclarationReview(snapshot, `${room.id}:${room.profile.id}`);
   const publicDeclarationOpen = !!publicDeclaration || !!declarationReview.review || !!declarationReview.outcome;

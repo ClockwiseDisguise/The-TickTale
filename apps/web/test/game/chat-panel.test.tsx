@@ -167,7 +167,7 @@ it('keeps multiplayer public editing local without an optional typing callback',
   store.adapter.chat = chat;
   const traffic: unknown[] = [];
   vi.stubGlobal('fetch', (...args: unknown[]) => {
-    if (args[0] === '/api/avatar-frames') return Promise.reject(new Error('frames not needed'));
+    if (args[0] === '/api/avatar-frames' || args[0] === '/api/bubble-themes') return Promise.reject(new Error('catalogs not needed'));
     traffic.push(args);
     return Promise.reject(new Error('unexpected traffic'));
   });
@@ -255,5 +255,45 @@ it('renders avatar frames from the shared catalog on messages and contacts', asy
     const message = await screen.findByText('戴框消息');
     await waitFor(() => expect(message.closest('.chat-message')?.querySelector('.framed-avatar__frame')?.getAttribute('src')).toBe(frameUrl));
     expect(screen.getByRole('button', { name: /玩家1/ }).querySelector('.framed-avatar__frame')?.getAttribute('src')).toBe(frameUrl);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('renders bubble themes from the room projection, own profile, and departed profile', async () => {
+  const { chat } = fixture();
+  const bubbleUrl = '/api/bubble-themes/bubble_gold/0123456789abcdef.png';
+  const bubbleTheme = { id: 'bubble_gold', name: '花边信纸', url: bubbleUrl, width: 325, height: 150,
+    slice: { top: 50, right: 62, bottom: 40, left: 112 }, scaleBp: 620, textColor: '#294643', disabled: true };
+  const members = [
+    { id: 'p1', name: '玩家1', bubbleThemeId: 'bubble_gold', seat: 1, aiControlled: false, host: false, storyteller: false, self: false },
+    { id: 'p2', name: '玩家2', bubbleThemeId: 'retired', seat: 2, aiControlled: false, host: false, storyteller: false, self: false },
+  ];
+  chat.history.mockResolvedValue({ channel: 'public', entries: [
+    { ...entry(1, '房间成员气泡'), sender: { accountId: 'p1', displayName: '玩家1' } },
+    { ...entry(2, '未知主题'), sender: { accountId: 'p2', displayName: '玩家2' } },
+    { ...entry(3, '我的气泡'), sender: { accountId: room.profile.id, displayName: room.profile.displayName } },
+    { ...entry(4, '离开者的气泡'), sender: { accountId: 'gone_bubble', displayName: '旧友' } },
+  ], head: 4, hasMore: false });
+  vi.stubGlobal('fetch', (path: string) => {
+    if (path === '/api/bubble-themes') return Promise.resolve(new Response(JSON.stringify({ themes: [bubbleTheme] })));
+    if (path === '/api/avatar-frames') return Promise.resolve(new Response(JSON.stringify({ frames: [] })));
+    if (path === '/api/accounts/gone_bubble/profile') return Promise.resolve(new Response(JSON.stringify({
+      visible: true, recordsHidden: false,
+      profile: { id: 'gone_bubble', username: 'gone', displayName: '旧友', avatar: null, avatarFrameId: null, bubbleThemeId: 'bubble_gold', createdAt: 1 },
+    })));
+    return Promise.reject(new Error('unexpected traffic: ' + path));
+  });
+  try {
+    render(<ChatPanel room={{ ...room, profile: { ...room.profile, bubbleThemeId: 'bubble_gold' } }}
+      snapshot={hostSnapshot({ gameId, roomMembers: members })} chat={chat} now={1000} />);
+    const themedText = await screen.findByText('房间成员气泡', { selector: '.bubble-art__text' });
+    const themed = themedText.closest('p')!;
+    expect(themed.className).toBe('chat-bubble bubble-art');
+    expect(themed.style.minWidth).not.toBe('');
+    expect(themed.style.getPropertyValue('--bt-src')).toBe(`url("${bubbleUrl}")`);
+    expect(themed.style.getPropertyValue('--bt-slice')).toBe('50 62 40 112 fill');
+    expect(themed.style.getPropertyValue('--bt-width')).toContain('var(--bs-fit)');
+    expect(screen.getByText('未知主题').className).toBe('');
+    await waitFor(() => expect(screen.getByText('我的气泡', { selector: '.bubble-art__text' }).closest('p')?.className).toBe('chat-bubble bubble-art'));
+    await waitFor(() => expect(screen.getByText('离开者的气泡', { selector: '.bubble-art__text' }).closest('p')?.className).toBe('chat-bubble bubble-art'));
   } finally { vi.unstubAllGlobals(); }
 });

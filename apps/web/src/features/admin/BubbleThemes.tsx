@@ -158,7 +158,9 @@ function BubbleSample({ label, text, source, slice, scaleBp, textColor, dims }: 
   });
   return <div className="bubble-theme-preview__sample">
     <small>{label}</small>
-    <span className="bubble-theme-bubble" style={style}>{text}</span>
+    <span className="bubble-theme-bubble bubble-art" style={style}>
+      <span className="bubble-art__text">{text}</span>
+    </span>
   </div>;
 }
 

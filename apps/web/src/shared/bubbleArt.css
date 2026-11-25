@@ -1,0 +1,29 @@
+/*
+ * 气泡九宫格的统一绘制。几何与素材由 bubbleThemeStyle.ts 写成 CSS 变量，
+ * 元素本体和 ::before 各画一遍：::before 整体内缩 .5px，用一份错位的同款图案
+ * 盖住相邻切片之间漏出的 1 设备像素（小数 DPR 下 border-image 各切片分别栅格化，
+ * 交界处抗锯齿会让背景透出来）。正文必须包在 .bubble-art__text 里，否则会被盖住。
+ */
+.bubble-art {
+  border-style: solid;
+  border-color: transparent;
+  border-image-source: var(--bt-src);
+  border-image-slice: var(--bt-slice);
+  border-image-width: var(--bt-width);
+  border-image-repeat: stretch;
+}
+.bubble-art::before {
+  content: '';
+  position: absolute;
+  inset: calc(.5px - var(--bt-border, 8px));
+  box-sizing: border-box;
+  pointer-events: none;
+  border-style: solid;
+  border-color: transparent;
+  border-width: var(--bt-border, 8px);
+  border-image-source: var(--bt-src);
+  border-image-slice: var(--bt-slice);
+  border-image-width: var(--bt-width);
+  border-image-repeat: stretch;
+}
+.bubble-art > .bubble-art__text { position: relative; }
