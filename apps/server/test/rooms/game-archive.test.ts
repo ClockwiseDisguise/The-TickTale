@@ -22,6 +22,13 @@ it('archives the exact seat stream, public chat and fixed storyteller while inte
     await table.send(seat, 'chat.send', { channel: 'public', body: 'public body' });
     await table.send(seat, 'chat.send', { channel: 'direct', peerAccountId: table.seatIds.get(2), body: 'private' });
     await table.close();
+    const traces = await table.container.llmRequests.list({ gameId: id, limit: 100 });
+    expect(traces.items).toContainEqual(expect.objectContaining({ actorKind: 'player', executionStatus: 'accepted',
+      parseStatus: 'succeeded', status: 'succeeded', roleId: expect.any(String) }));
+    const accepted = traces.items.find(trace => trace.executionStatus === 'accepted')!;
+    const detail = await table.container.llmRequests.detail(accepted.attemptId);
+    expect(detail?.executionResult).toMatchObject({ accepted: true, operationId: accepted.requestId });
+    expect(JSON.parse(detail!.requestBody!)).toMatchObject({ model: 'scripted' });
     expect(await archive.detail(viewer, id)).toMatchObject({ status: 'interrupted', revealed: false });
     const visible = await archive.events(viewer, id, { limit: 200 });
     const journals = visible!.items.flatMap(({ payload }) => payload.kind === 'journal' ? [payload.entry] : []);
@@ -162,4 +169,21 @@ it('drains an in-flight registration that committed but never returned confirmat
   await expect(registration).rejects.toThrow('game archive registration failed');
   expect(await archive.detail({ kind: 'admin' }, gameId)).toMatchObject({ status: 'interrupted', endedAt: 20, revealed: false });
   await drain;
+});
+
+it('keeps a trace collection gap pending until the archive marker can be persisted', async () => {
+  const repository = createInMemoryGameArchiveRepository();
+  const gameId = 'trace-write-gap' as GameId;
+  const archive = createGameArchiveRecorder(repository, () => 20, { info() {}, warn() {}, error() {} });
+  await archive.start(registrationRoom, gameId);
+  const save = repository.update.bind(repository);
+  let unavailable = true;
+  vi.spyOn(repository, 'update').mockImplementation(async (id, changes) => {
+    if (unavailable && changes.incomplete) throw Error('transient');
+    await save(id, changes);
+  });
+  await archive.markIncomplete(gameId);
+  unavailable = false;
+  await archive.dispose();
+  expect(await repository.detail({ kind: 'admin' }, gameId)).toMatchObject({ incomplete: true });
 });

@@ -434,3 +434,33 @@ it('observes storyteller repairs and fallback without changing adjudication', as
   ]);
   expect(receipts).toEqual(Array.from({ length: 3 }, () => ({ usage: null, durationMs: expect.any(Number) })));
 });
+
+it('keeps concurrent logical decisions isolated through parse failure, repair and fallback', async () => {
+  let next = 0;
+  const events: { id: string; attempt: string; role?: string | null; status?: string; result?: unknown }[] = [];
+  const counts = new Map<string, number>();
+  const provider = createLlmStoryteller({ loadCredentials: async () => credentials,
+    traceRequestId: () => 'decision-' + ++next, context: { day: 4 },
+    onTrace(info) {
+      const row = { id: info.requestId, role: info.roleId, attempt: info.attempt };
+      events.push(row);
+      return { complete() {}, parsed(outcome) { Object.assign(row, outcome); } };
+    }, fetch: async (_url, init) => {
+      const second = init.body.includes('second-question');
+      const key = second ? 'second' : 'first';
+      const count = (counts.get(key) ?? 0) + 1;
+      counts.set(key, count);
+      return completion(second ? '{"answer":"good"}' : count < 3 ? '{"answer":"invalid"}' : '{"answer":"evil"}');
+    } });
+  const values = await Promise.all([provider.decide({ ...alignment, prompt: 'first-question', roleId: 'imp' }),
+    provider.decide({ ...alignment, prompt: 'second-question', roleId: 'empath' })]);
+  expect(values).toEqual(['evil', 'good']);
+  expect(events.filter(row => row.id === 'decision-1')).toEqual([
+    { id: 'decision-1', role: 'imp', attempt: 'initial', status: 'failed' },
+    { id: 'decision-1', role: 'imp', attempt: 'repair', status: 'failed' },
+    { id: 'decision-1', role: 'imp', attempt: 'fallback', status: 'succeeded', result: 'evil' },
+  ]);
+  expect(events.filter(row => row.id === 'decision-2')).toEqual([
+    { id: 'decision-2', role: 'empath', attempt: 'initial', status: 'succeeded', result: 'good' },
+  ]);
+});

@@ -1,6 +1,6 @@
 import { DEFAULT_LLM_BODY_RETENTION_MS } from '@ticktale/accounts';
 import type { GameArchiveRepository, LlmRequestDetail, LlmRequestRepository } from '@ticktale/accounts';
-import { emptyLlmBodies, llmRequestCompletion, llmRequestMetadata, llmRequestOutcome, llmRequestStart } from '../llm-request-records.js';
+import { emptyLlmBodies, llmLateReceipt, llmRequestCompletion, llmRequestMetadata, llmRequestOutcome, llmRequestStart } from '../llm-request-records.js';
 import { compareRecordIds, recordPageSize, recordsPage } from '../records-page.js';
 
 export function createInMemoryLlmRequestRepository(archive: GameArchiveRepository): LlmRequestRepository {
@@ -41,6 +41,21 @@ export function createInMemoryLlmRequestRepository(archive: GameArchiveRepositor
     },
     async detail(attemptId) {
       return structuredClone(requests.get(attemptId));
+    },
+    async attachLateReceipt(id, receipt) {
+      const row = requests.get(id);
+      const changes = row && llmLateReceipt(row, receipt);
+      if (row && changes) requests.set(id, { ...row, ...structuredClone(changes) });
+    },
+    async interruptPending(now) {
+      let count = 0;
+      for (const [id, request] of requests) {
+        if (request.status !== 'pending') continue;
+        requests.set(id, { ...request, status: 'cancelled', completedAt: now, parseStatus: request.parseStatus === 'pending' ? 'skipped' : request.parseStatus,
+          error: request.expired ? null : { code: 'process-interrupted' } });
+        count++;
+      }
+      return count;
     },
     async expireBodies(now, retentionMs = DEFAULT_LLM_BODY_RETENTION_MS) {
       let count = 0;

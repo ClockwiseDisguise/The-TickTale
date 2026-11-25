@@ -1,3 +1,4 @@
+import type { AutomatedDecision } from './storyteller-control.js';
 import {
   statusOf, recordGameEvent, assertCanNominate, assertCommand, copyJournalEntry, createDecisionGateway, createGameEngine, projectGameView, projectJournalEntry, MAX_JOURNAL_ENTRY_BYTES,
   resolveJournalViewer,
@@ -155,7 +156,7 @@ export interface GameSessionDeps {
   readonly knowledge?: ReadonlyMap<number, PlayerKnownIdentity>;
   readonly now?: () => number;
   readonly onChange?: () => void;
-  readonly decideStoryteller?: (decision: PendingDecision) => Promise<unknown>;
+  readonly decideStoryteller?: AutomatedDecision;
   readonly voteDurationMs?: number;
 }
 /** Internal session: the manager owns admission, authentication, queue and persistence. */

@@ -130,7 +130,7 @@ export async function createQualityTable(options: {
         const provider = createRoomPlayerModel({ now, fetch,
           loadCredentials: () => container.aiSettings.credentials(binding.ownerId as AccountId),
           scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles, inputCapacityChars: config.inputCapacityChars,
-          onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
+          onTrace: binding.onTrace, onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
           onCall(metrics) {
             const call = bindingContext.getStore();
             if (call) output.metrics.push({ seat: binding.memberId, requestId: call.requestId,

@@ -268,7 +268,11 @@ it('does not return a late acknowledgement after cancel and still accounts for i
   const release = vi.fn(() => { released.resolve(); throw new Error('late release observer'); });
   const controller = new AbortController();
   const fetch: ChatFetch = async () => { started.resolve(); return gate.pending; };
-  const pending = player({ fetch, reserveAttempt: () => release, onRequest: () => row => {
+  const interrupted = vi.fn();
+  const completed = vi.fn();
+  const parsed = vi.fn();
+  const pending = player({ fetch, onTrace: () => ({ interrupted, complete: completed, parsed }),
+    reserveAttempt: () => release, onRequest: () => row => {
     receipt.resolve(row);
     throw new Error('late receipt observer');
   } }).speak(context(), speech, { ...speechCall, signal: controller.signal });
@@ -276,9 +280,12 @@ it('does not return a late acknowledgement after cancel and still accounts for i
   await Promise.race([started.pending, pending]);
   controller.abort();
   await expect(pending).rejects.toMatchObject({ reason: 'cancelled', requests: 1 });
+  expect(interrupted).toHaveBeenCalledWith('aborted');
   gate.resolve(completion(silent));
   expect((await receipt.pending).usage).toEqual({ inputTokens: 12, outputTokens: 7 });
   await released.pending;
+  expect(completed).toHaveBeenCalledWith(expect.objectContaining({ reason: 'aborted', responseText: JSON.stringify(silent) }));
+  expect(parsed.mock.calls).toEqual([[{ status: 'skipped' }]]);
   expect(release).toHaveBeenCalledTimes(1);
 });
 
@@ -377,7 +384,8 @@ it('blocks an expired dispatch after admission and releases the unused reservati
   const receipt = vi.fn();
   const onRequest = vi.fn(() => receipt);
   const onCall = vi.fn();
-  const provider = player({ now: () => clock, fetch, onRequest, onCall, reserveAttempt: () => {
+  const onTrace = vi.fn();
+  const provider = player({ now: () => clock, fetch, onRequest, onTrace, onCall, reserveAttempt: () => {
     // Cross the deadline after the provider's reservation check but before the client dispatches.
     queueMicrotask(() => queueMicrotask(() => { clock = 111; }));
     return release;
@@ -385,6 +393,7 @@ it('blocks an expired dispatch after admission and releases the unused reservati
   const result = await provider.speak(context(), speech, { ...speechCall, deadlineAt: 110 })
     .catch((error: unknown) => error);
 
+  expect(onTrace).not.toHaveBeenCalled();
   expect(clock).toBe(111);
   expect(fetch.mock.calls).toHaveLength(0);
   expect(onRequest).not.toHaveBeenCalled();
@@ -398,6 +407,7 @@ it('blocks an expired dispatch after request serialization without an admission 
   let clock = 100;
   const fetch = vi.fn<ChatFetch>(async () => completion(silent));
   const onRequest = vi.fn();
+  const onTrace = vi.fn();
   const stringify = JSON.stringify;
   const serialization = vi.spyOn(JSON, 'stringify').mockImplementation((...args) => {
     const [value] = args;
@@ -405,9 +415,10 @@ it('blocks an expired dispatch after request serialization without an admission 
     return Reflect.apply(stringify, JSON, args);
   });
   try {
-    const result = await player({ now: () => clock, fetch, onRequest })
+    const result = await player({ now: () => clock, fetch, onRequest, onTrace })
       .speak(context(), speech, { ...speechCall, deadlineAt: 110 }).catch((error: unknown) => error);
 
+    expect(onTrace).not.toHaveBeenCalled();
     expect(clock).toBe(111);
     expect(fetch.mock.calls).toHaveLength(0);
     expect(onRequest).not.toHaveBeenCalled();
@@ -435,4 +446,46 @@ it('dispatches before running the usage observer', async () => {
   expect(startTimes).toEqual([100]);
   expect(result).toMatchObject({ reason: 'timeout', attempts: 1, requests: 1 });
   expect(receipt).toHaveBeenCalledTimes(1);
+});
+
+it.each([200, 502])('traces exact dispatched bodies, credential echoes and independent retry parsing for HTTP %s', async status => {
+  const raw = status === 200 ? '  {bad invalid JSON with primary-secret}' : 'upstream primary-secret\n';
+  const finalText = JSON.stringify({ update: {}, answer: { say: 'backup-secret' } });
+  const finalBody = '  ' + JSON.stringify({ choices: [{ message: { content: finalText } }] }) + '\n';
+  const sent: string[] = [];
+  const events: unknown[] = [];
+  const provider = player({ loadCredentials: async () => [
+    { model: 'primary', apiKey: 'primary-secret', baseUrl: 'https://model.test' },
+    { model: 'backup', apiKey: 'backup-secret', baseUrl: 'https://model.test' },
+  ], onTrace(info) {
+    events.push(info);
+    return { complete(result) { events.push(result); throw Error('observer'); },
+      parsed(result) { events.push(result); throw Error('observer'); } };
+  }, fetch: async (_url, init) => {
+    sent.push(init.body);
+    return new Response(sent.length === 1 ? raw : finalBody, { status: sent.length === 1 ? status : 200 });
+  } });
+  expect((await provider.speak(context(), speech, speechCall)).answer).toEqual({ say: 'backup-secret' });
+  const kind = status === 200 ? 'repair' : 'fallback';
+  expect(events).toEqual([
+    expect.objectContaining({ requestId: binding.requestId, requestBody: sent[0], attempt: 'initial', roleId: 'empath' }),
+    expect.objectContaining({ responseBody: raw.replace('primary-secret', '[REDACTED]'), reason: status === 200 ? 'invalid-response' : 'http' }),
+    expect.objectContaining({ requestId: binding.requestId, requestBody: sent[1], attempt: kind }),
+    expect.objectContaining({ responseBody: finalBody.replace('backup-secret', '[REDACTED]'), responseText: finalText.replace('backup-secret', '[REDACTED]') }),
+    { status: 'succeeded', result: { update: {}, answer: { say: '[REDACTED]' } } },
+  ]);
+});
+
+it('scrubs credentials nested inside serialized model text without changing the returned answer', async () => {
+  const key = 'ordinary"quoted\\token';
+  const text = JSON.stringify({ update: {}, answer: { say: key } });
+  const wire = JSON.stringify({ choices: [{ message: { content: text } }] });
+  let body = '';
+  const output = await player({
+    loadCredentials: async () => [{ baseUrl: 'https://model.test', apiKey: key, model: 'model' }],
+    fetch: async () => new Response(wire),
+    onTrace: () => ({ parsed() {}, complete(receipt) { body = receipt.responseBody!; } }),
+  }).speak(context(), speech, speechCall);
+  expect(output.answer).toEqual({ say: key });
+  expect(JSON.parse(JSON.parse(body).choices[0].message.content).answer.say).toBe('[REDACTED]');
 });

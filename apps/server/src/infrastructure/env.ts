@@ -7,6 +7,7 @@ interface BaseServerConfig {
   readonly registrationMode: RegistrationMode;
   readonly host: string;
   readonly port: number;
+  readonly llmTraceRetentionDays: number;
   readonly sessionTtlMs: number;
   readonly sessionKeyPrefix: string;
   readonly cookieName: string;
@@ -61,6 +62,7 @@ export function readServerConfig(env: Env = process.env): ServerConfig {
   const aiCredentialKey = readAiCredentialKey(env);
   const base: BaseServerConfig = {
     registrationMode: readRegistrationMode(env),
+    llmTraceRetentionDays: readInteger(env, 'TICKTALE_LLM_TRACE_RETENTION_DAYS', 7, 1, Math.floor(Number.MAX_SAFE_INTEGER / 86_400_000)),
     ...(readText(env, 'TICKTALE_PLAYER_INPUT_CAPACITY_CHARS') && {
       inputCapacityChars: readInteger(env, 'TICKTALE_PLAYER_INPUT_CAPACITY_CHARS', 1, 1, Number.MAX_SAFE_INTEGER),
     }),

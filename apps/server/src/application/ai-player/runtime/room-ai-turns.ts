@@ -5,6 +5,7 @@
  * an operation can publish its own fact before its acceptance promise settles.
  * Unknown writes keep ownership until a receipt or definitive rejection arrives.
  */
+import type { LlmExecutionStatus } from '@ticktale/accounts';
 import type { SeatChatRoute } from '@ticktale/communication';
 import {
   parseTurnOutput, type PlayerActionAnswer, type PlayerCallOptions, type PlayerRequestTask,
@@ -63,6 +64,7 @@ interface Job {
 
 export function createSeatTurns(options: {
   gameId: string; playerId: string; scope: StateScope; initialState: PlayerState; now?: () => number;
+  onSettlement?: (requestId: string, status: LlmExecutionStatus, evidence?: unknown) => void;
 }) {
   const { gameId, playerId, now = Date.now } = options;
   const scope = structuredClone(options.scope);
@@ -82,9 +84,13 @@ export function createSeatTurns(options: {
     owner = queue.shift();
     if (owner) void execute(owner);
   }
-  function finish(job: Job, outcome: Settlement) {
+  function finish(job: Job, outcome: Settlement, status?: LlmExecutionStatus, evidence?: unknown) {
     if (job.phase === 'done') return;
     if (outcome === 'accepted' && 'generate' in job.turn) store.commit(job.turn.requestId, job.revision, job.patch!);
+    const execution = status ?? (outcome === 'cancelled'
+      ? job.turn.deadlineAt !== undefined && now() >= job.turn.deadlineAt ? 'expired' : 'cancelled'
+      : 'unknown');
+    try { options.onSettlement?.(job.turn.requestId, execution, evidence); } catch { /* Observation cannot affect settlement. */ }
     job.phase = 'done';
     job.cleanup();
     if (owner === job) owner = undefined;
@@ -111,12 +117,12 @@ export function createSeatTurns(options: {
     if (receipt.channel !== route?.channel
       || receipt.peerAccountId !== (route?.channel === 'direct' ? route.peerAccountId : undefined)) return false;
     if (route && (!receipt.entryId || !Number.isSafeInteger(receipt.seq) || receipt.seq! < 1)) return false;
-    finish(job, 'accepted');
+    finish(job, 'accepted', 'accepted', receipt);
     return true;
   }
   function applyEffect(job: Job, effect: Effect) {
     if (owner !== job) return;
-    if (effect === 'rejected') finish(job, 'discarded');
+    if (effect === 'rejected') finish(job, 'discarded', 'rejected');
     else if (effect !== 'unknown') observe(effect);
   }
   async function lookup(job: Job): Promise<Outcome> {
@@ -155,7 +161,7 @@ export function createSeatTurns(options: {
       await turn.refresh();
       if (!eligible(job) || store.read().revision !== before.revision) return finish(job, 'cancelled');
       if ('silent' in parsed.answer || ('kind' in parsed.answer && parsed.answer.kind === 'skip'))
-        return finish(job, 'accepted');
+        return finish(job, 'accepted', 'silent', { kind: 'silent' in parsed.answer ? 'silent' : 'skip' });
       if (turn.task.kind === 'speech' && turn.chat?.channel !== turn.task.channel) return finish(job, 'discarded');
       job.phase = 'committing';
       let effect: Effect = 'unknown';

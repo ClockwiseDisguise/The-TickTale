@@ -1,5 +1,9 @@
 import type { DecisionGateway, PendingDecision } from '@ticktale/core';
 
+type AutomationStatus = 'accepted' | 'rejected' | 'cancelled' | 'unknown';
+export type AutomatedDecision = (decision: PendingDecision,
+  observeSettlement?: (listener: (status: AutomationStatus) => void) => void) => Promise<unknown>;
+
 export type StorytellerMode = 'human' | 'automated';
 export interface StorytellerControlView {
   readonly mode: StorytellerMode;
@@ -10,7 +14,7 @@ export interface StorytellerControlView {
 
 /** Control-plane work never queues behind the engine command awaiting its answer. */
 export function createStorytellerControl(gateway: DecisionGateway,
-  decide: ((decision: PendingDecision) => Promise<unknown>) | undefined, changed: () => void) {
+  decide: AutomatedDecision | undefined, changed: () => void) {
   let mode: StorytellerMode = 'human';
   let version = 0;
   let disposed = false;
@@ -46,8 +50,20 @@ export function createStorytellerControl(gateway: DecisionGateway,
           && gateway.pending().some(pending => pending.id === decision.id && eligible(pending));
         void Promise.resolve().then(async () => {
           if (!current()) return;
-          const answer = await decide(decision);
-          if (current()) gateway.answer(decision.id, answer);
+          let observer: ((status: AutomationStatus) => void) | undefined;
+          let status: AutomationStatus = 'unknown';
+          try {
+            const answer = await decide(decision, listener => { observer = listener; });
+            if (!current()) { status = 'cancelled'; return; }
+            try { gateway.answer(decision.id, answer); status = 'accepted'; }
+            catch (error) {
+              // An onSettled observer can throw after the gateway consumed the answer.
+              if (current()) status = 'rejected';
+              throw error;
+            }
+          } finally {
+            try { observer?.(status); } catch { /* Observation cannot change gateway outcomes. */ }
+          }
         }).catch(() => { if (current()) failed = true; }).finally(() => {
           if (!disposed && generation === version) { active.delete(decision.id); changed(); }
         });

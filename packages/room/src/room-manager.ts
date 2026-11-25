@@ -1,3 +1,4 @@
+import type { AutomatedDecision } from './storyteller-control.js';
 import type {
   AccountId, CharacterRegistry, CommandActor, DecisionGateway, DecisionId,
   GameId, GameProjectionOptions, GameView, GameViewer, PendingDecision, RandomSource,
@@ -164,7 +165,7 @@ export interface RoomManagerDeps {
   readonly onRoomDisposed?: (roomId: RoomId, gameId: GameId) => void;
   readonly aiAvailable?: (ownerId: AccountId) => Promise<boolean>;
   readonly deliveryRandom?: () => number;
-  readonly decideStoryteller?: (roomId: RoomId, ownerId: AccountId | undefined, snapshot: () => StorytellerContextSnapshot, gameId: GameId) => ((decision: PendingDecision) => Promise<unknown>) | undefined;
+  readonly decideStoryteller?: (roomId: RoomId, ownerId: AccountId | undefined, snapshot: () => StorytellerContextSnapshot, gameId: GameId) => AutomatedDecision | undefined;
   /**
    * 终局战绩落库。房间状态已经提交为 finished 后才调用；重复结束同一局
    * 由宿主按 gameId 幂等处理。回调失败会作为本次操作失败上报。

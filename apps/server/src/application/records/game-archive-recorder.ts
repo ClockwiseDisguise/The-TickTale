@@ -157,6 +157,9 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, now
   }
   return {
     observer, flush, interrupt,
+    markIncomplete(gameId: GameId) {
+      return enqueue(gameId, async () => { missing.add(gameId); });
+    },
     async start(room: RoomView, gameId: GameId) {
       const participants = actors(room, simulator);
       const players = participants.filter(actor => actor.kind === 'player');

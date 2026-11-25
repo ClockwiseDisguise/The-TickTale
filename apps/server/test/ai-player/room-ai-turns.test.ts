@@ -236,3 +236,22 @@ it('preempts optional generation for a forced effect and reconciles its late rec
   expect(write).toHaveBeenCalledTimes(1);
   stopped.resolve();
 });
+
+it('reports only confirmed execution evidence and distinguishes silent, rejection and expiry', async () => {
+  let clock = 100;
+  const onSettlement = vi.fn();
+  const turns = createSeatTurns({ gameId: 'g', playerId: 'me', scope, initialState, now: () => clock, onSettlement });
+  await turns.run(speech('silent'));
+  await turns.run({ ...vote('rejected'), write: async () => 'rejected' });
+  await turns.run({ ...vote('expired'), deadlineAt: 105, generate: async (state, call) => {
+    clock = 106;
+    return vote('expired').generate(state, call);
+  } });
+  await turns.run({ ...vote('uncertain'), write: async () => 'unknown' });
+  expect(onSettlement.mock.calls).toEqual([['silent', 'silent', { kind: 'silent' }],
+    ['rejected', 'rejected', undefined], ['expired', 'expired', undefined]]);
+  turns.observe({ gameId: 'g', playerId: 'me', operationId: 'uncertain', accepted: true });
+  expect(onSettlement).toHaveBeenLastCalledWith('uncertain', 'accepted', {
+    gameId: 'g', playerId: 'me', operationId: 'uncertain', accepted: true });
+  turns.dispose();
+});

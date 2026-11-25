@@ -13,6 +13,7 @@ import { CAPTCHA_TTL_MS, createCaptchaService } from '../../src/application/acco
 import type { CaptchaService, CaptchaServiceOptions } from '../../src/application/accounts/captcha/captcha-service.js';
 import { createAccountServices } from '../../src/application/accounts/services.js';
 import type { AccountServices } from '../../src/application/accounts/services.js';
+import type { LlmRequestListDto } from '@ticktale/protocol';
 import type { AccountId, GameId, JournalEntry, RoleId } from '@ticktale/core';
 import type { Logger } from '../../src/infrastructure/logger.js';
 
@@ -712,6 +713,43 @@ describe('account HTTP API cross-origin access', () => {
     for (const suffix of ['', '/live-archive', '/live-archive/events']) {
       expect((await get('/api/admin/games' + suffix)).status).toBe(403);
     }
+  });
+
+  it('limits model trace bodies and exports to current administrators during a participating game', async () => {
+    const server = await startServer();
+    const alice = await read<AccountBody>(await register(server));
+    await register(server, 'bob');
+    const cookie = sessionCookie(await submitLogin(server, 'alice', PASSWORD));
+    const outsider = sessionCookie(await submitLogin(server, 'bob', PASSWORD));
+    const gameId = 'live-trace' as GameId;
+    const roomId = '123456' as import('@ticktale/core').RoomId;
+    await server.services.gameArchive.start({ gameId, roomId, title: 'live', startedAt: 1, source: 'room', roster: 'mixed',
+      storytellerType: 'ai', participants: [{ actorId: alice.id, kind: 'player', actorType: 'human', accountId: alice.id as AccountId, seat: 1, displayName: 'Alice' }] });
+    const at = Date.now();
+    await server.services.llmRequests.start({ attemptId: 'trial', requestId: 'logic', kind: 'initial', gameId, roomId, actorId: 'bot',
+      actorKind: 'player', seat: 2, day: 1, task: 'vote', model: 'model-a', startedAt: at, requestBody: 'private' });
+    await server.services.llmRequests.complete('trial', { status: 'failed', completedAt: at, responseBody: 'upstream error' });
+    const get = (suffix: string, session?: string) => fetch(server.base + '/api/admin/llm-requests' + suffix, { headers: session ? { cookie: session } : {} });
+    for (const suffix of ['', '/trial', '/trial/export']) {
+      expect((await get(suffix)).status).toBe(401);
+      expect((await get(suffix, outsider)).status).toBe(403);
+      expect((await get(suffix, cookie)).status).toBe(403);
+    }
+    await server.services.administration.setRoleByUsername('alice', 'admin');
+    const page = await read<LlmRequestListDto>(await get('?gameId=live-trace&actorId=bot&seat=2&task=vote&model=model-a&status=failed', cookie));
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]).not.toHaveProperty('requestBody');
+    expect((await read<LlmRequestListDto>(await get('?seat=3', cookie))).items).toHaveLength(0);
+    expect((await get('?limit=101', cookie)).status).toBe(400);
+    expect((await get('?startedFrom=20&startedTo=10', cookie)).status).toBe(400);
+    expect((await get('?afterStartedAt=1', cookie)).status).toBe(400);
+    expect(await (await get('/trial', cookie)).json()).toMatchObject({ requestBody: 'private', responseBody: 'upstream error' });
+    const exported = await get('/trial/export', cookie);
+    expect(exported.headers.get('content-disposition')).toMatch(/^attachment/);
+    expect(exported.headers.get('cache-control')).toBe('no-store');
+    expect(await exported.json()).toMatchObject({ attemptId: 'trial', responseBody: 'upstream error' });
+    await server.services.llmRequests.expireBodies(at + 7 * 86400000);
+    expect(await (await get('/trial', cookie)).json()).toMatchObject({ expired: true, requestBody: null, responseBody: null });
   });
 
   it('serves revealed journal pages only to participants and validates scoped cursors', async () => {

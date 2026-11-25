@@ -1,3 +1,4 @@
+import { createModelTrace, type ModelTraceObserver } from '../client/model-trace.js';
 import type {
   RegistrationOption,
   Storyteller,
@@ -23,6 +24,9 @@ import { resolveFixedStorytellerAnswer } from './fixed-answer.js';
 
 export interface LlmStorytellerOptions {
   readonly onRequest?: ModelRequestObserver;
+  readonly onTrace?: ModelTraceObserver;
+  /** Host correlation scoped to this invocation, including simultaneous gateway decisions. */
+  readonly traceRequestId?: () => string | undefined;
   /** 每次裁决重新读取，账号改完 key/模型后无需重开对局。 */
   readonly loadCredentials: () => Promise<readonly LlmModelCredential[]>;
   readonly timeoutMs?: number;
@@ -115,6 +119,9 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
     let requests = 0;
     let inputChars = 0;
     const started = now();
+    let requestId: string | undefined;
+    try { requestId = options.traceRequestId?.(); } catch { /* A diagnostic correlation failure cannot abort a decision. */ }
+    const roleId = question.roleId;
     let outcome: LlmStorytellerCallMetrics['outcome'] = 'success';
     let route: LlmStorytellerCallMetrics['route'] = 'model';
     try {
@@ -197,73 +204,49 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
     }
     let lastError = '模型未返回结果';
 
+    let previousText = '';
     for (const credential of credentials) {
       if (options.signal?.aborted) throw cancelled();
       const remaining = deadline - now();
       if (remaining <= 0) break;
       attempts += 1;
-      const attemptTimeout = Math.max(1, Math.min(timeoutMs, remaining));
-
-      let text: string;
-      try {
-        requests += 1;
-        inputChars += prompt.messages.reduce((sum, message) => sum + message.content.length, 0);
-        text = await requestChatCompletion({
-          ...observeModelRequest(options.onRequest, { model: credential.model, task: 'storyteller', attempt: attempts > 1 ? 'fallback' : 'initial' }),
-          baseUrl: credential.baseUrl,
-          apiKey: credential.apiKey,
-          model: credential.model,
-          messages: prompt.messages,
-          maxTokens,
-          temperature: options.temperature,
-          ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
-          timeoutMs: attemptTimeout,
-          ...(options.signal ? { signal: options.signal } : {}),
-          ...(options.fetch ? { fetch: options.fetch } : {}),
-        });
-      } catch (error) {
-        if (isCancelled(error)) throw cancelled();
-        lastError = describe(error);
-        continue;
-      }
-
-      try {
-        return parseAndValidate(question, text);
-      } catch (error) {
-        lastError = describe(error);
-      }
-
-      if (options.signal?.aborted) throw cancelled();
-      const repairRemaining = deadline - now();
-      if (repairRemaining <= 0) break;
-      try {
-        requests += 1;
-        const repairPrompt = buildStorytellerRepairPrompt(question, { previous: text, error: lastError }, context);
-        inputChars += repairPrompt.messages.reduce((sum, message) => sum + message.content.length, 0);
-        const repaired = await requestChatCompletion({
-          ...observeModelRequest(options.onRequest, { model: credential.model, task: 'storyteller', attempt: 'repair' }),
-          baseUrl: credential.baseUrl,
-          apiKey: credential.apiKey,
-          model: credential.model,
-          messages: repairPrompt.messages,
-          maxTokens,
-          temperature: options.temperature,
-          ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
-          timeoutMs: Math.max(1, Math.min(timeoutMs, repairRemaining)),
-          ...(options.signal ? { signal: options.signal } : {}),
-          ...(options.fetch ? { fetch: options.fetch } : {}),
-        });
-        return parseAndValidate(question, repaired);
-      } catch (error) {
-        if (isCancelled(error)) throw cancelled();
-        lastError = describe(error);
+      for (const repair of [false, true]) {
+        const available = repair ? deadline - now() : remaining;
+        if (available <= 0) break;
+        if (options.signal?.aborted) throw cancelled();
+        const attempt = repair ? 'repair' : attempts > 1 ? 'fallback' : 'initial';
+        const trace = requestId && options.onTrace ? createModelTrace(options.onTrace, { model: credential.model,
+          task: 'storyteller', attempt, requestId, day: context?.day ?? 0, roleId,
+          promptDigest: String(prompt.version), contentDigest: context?.ruleKnowledge?.version }, credentials.map(row => row.apiKey)) : undefined;
+        try {
+          const current = repair ? buildStorytellerRepairPrompt(question, { previous: previousText, error: lastError }, context) : prompt;
+          requests++;
+          inputChars += current.messages.reduce((sum, message) => sum + message.content.length, 0);
+          previousText = await requestChatCompletion({ ...credential, trace,
+            ...observeModelRequest(options.onRequest, { model: credential.model, task: 'storyteller', attempt }, context?.day === undefined ? undefined : { day: context.day }),
+            messages: current.messages, maxTokens, temperature: options.temperature, thinking: options.thinking,
+            timeoutMs: Math.max(1, Math.min(timeoutMs, available)), signal: options.signal, fetch: options.fetch });
+        } catch (error) {
+          if (isCancelled(error)) throw cancelled();
+          lastError = describe(error);
+          break;
+        }
+        try { ensureActive(); } catch (error) { trace?.parsed('skipped'); throw error; }
+        try {
+          const answer = parseAndValidate(question, previousText);
+          trace?.parsed('succeeded', answer);
+          return answer;
+        } catch (error) {
+          trace?.parsed('failed');
+          lastError = describe(error);
+        }
       }
     }
 
     if (now() >= deadline) {
       throw timeout();
     }
-    throw new LlmStorytellerError('failed', `AI 裁决失败：${lastError}`, attempts, requests);
+    throw new LlmStorytellerError('failed', 'AI 裁决失败', attempts, requests);
     } catch (error) {
       outcome = error instanceof LlmStorytellerError ? error.reason : 'failed';
       throw error;

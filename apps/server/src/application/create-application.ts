@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { createLlmRequestRecorder } from './records/llm-request-recorder.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import { createPasswordHasher } from '@ticktale/accounts';
 import { createOfficialRegistry } from '@ticktale/characters';
@@ -20,6 +22,7 @@ import { consoleLogger, type Logger } from '../infrastructure/logger.js';
 
 export interface ApplicationOptions {
   readonly now?: () => number;
+  readonly traceNow?: () => number;
   readonly random?: RandomSource;
   readonly storyteller?: (roomId: string) => Storyteller;
   readonly registry?: CharacterRegistry;
@@ -58,6 +61,11 @@ export function createApplication(services: AccountServices, cookieName: string,
   const registry = options.registry ?? createOfficialRegistry();
   const logger = options.logger ?? consoleLogger;
   const archive = createGameArchiveRecorder(services.gameArchive, now, logger, options.simulationOwner);
+  const traces = createLlmRequestRecorder(services.llmRequests, options.traceNow ?? now, async gameId => {
+    logger.error('model request write failed (game ' + gameId + ')');
+    await archive.markIncomplete(gameId);
+  });
+  const storytellerOrigin = new AsyncLocalStorage<{ requestId: string; trace: ReturnType<typeof traces.bind> }>();
   const listeners = new Set<(roomId: string) => void>();
   const failures = new Set<(failure: OperationFailure) => void>();
   const accountEvents = new Set<(event: AccountEvent) => void>();
@@ -68,7 +76,8 @@ export function createApplication(services: AccountServices, cookieName: string,
   const retirements = new Map<string, Promise<void>>();
   function retire(roomId: string, gameId: string, reason: 'finished' | 'shutdown') {
     if (retirements.has(gameId)) return;
-    const done = roomAi.stop(roomId, gameId, reason).then(() => {
+    const done = roomAi.stop(roomId, gameId, reason).then(async () => {
+      await traces.flush(gameId);
       seatActions.retire(gameId);
       options.releaseGames?.stop(gameId);
       retirements.delete(gameId);
@@ -124,19 +133,27 @@ export function createApplication(services: AccountServices, cookieName: string,
       const custom = options.storyteller?.(id);
       if (custom) return createStorytellerBridge(custom);
       if (!ownerId) return undefined;
+      const actor = { roomId: id, gameId, actorId: 'storyteller', actorKind: 'storyteller' as const, seat: null };
       let bridge: ReturnType<typeof createStorytellerBridge> | undefined;
-      return decision => {
+      return (decision, observeSettlement) => {
         if (!bridge) {
           const binding = roomAi.storytellerBinding(id, gameId);
           if (!binding) throw new Error('主持请求所属对局已结束');
-          let day = 0;
-          bridge = createStorytellerBridge(createRoomLlmStoryteller({ services, ownerId,
-            getSnapshot: () => { const snapshot = getSnapshot(); day = snapshot.day; return snapshot; },
-            onRequest: info => binding.observe('storyteller', day)(info),
-            signal: binding.signal,
+          bridge = createStorytellerBridge(createRoomLlmStoryteller({ services, ownerId, getSnapshot,
+            traceRequestId: () => storytellerOrigin.getStore()?.requestId, onTrace: info => storytellerOrigin.getStore()!.trace.observe(info),
+            onRequest: (info, source) => binding.observe('storyteller', source?.day ?? 0)(info), signal: binding.signal,
           }));
         }
-        return bridge(decision);
+        const requestId = decision.id;
+        const trace = traces.bind(actor);
+        if (observeSettlement) {
+          // A transport receipt can precede the gateway decision by several microtasks.
+          traces.track(gameId, new Promise<void>(resolve => observeSettlement(status => {
+            try { trace.settle(requestId, status, { decisionId: decision.id, status }); }
+            finally { resolve(); }
+          })));
+        }
+        return storytellerOrigin.run({ requestId, trace }, bridge, decision);
       };
     },
     // 战绩是终局提交后的副作用：写入失败只留日志，不能让已结束的对局命令报错。
@@ -328,7 +345,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     },
   };
   const publishUsage = options.onRoomUsage ?? (summary => logger.info(`room game usage ${JSON.stringify(summary)}`));
-  const roomAi = createRoomAiRuntime({ application, now, content: options.playerContent, createPlayer: options.createRoomPlayer,
+  const roomAi = createRoomAiRuntime({ application, now, traces, content: options.playerContent, createPlayer: options.createRoomPlayer,
     random: options.playerRandom, timing: options.playerTiming,
     onUsage: summary => publishUsage(options.releaseBuild ? { ...summary, build: options.releaseBuild } : summary),
     onFailure: message => logger.warn(message) });
@@ -346,9 +363,11 @@ export function createApplication(services: AccountServices, cookieName: string,
       try { await roomAi.dispose(); } catch (error) { errors.push(error); }
       try { manager.dispose(); } catch (error) { errors.push(error); }
       await manager.drain();
-      try { await archive.dispose(); } catch (error) { errors.push(error); }
       const results = await Promise.allSettled(retirements.values());
       for (const row of results) if (row.status === 'rejected') errors.push(row.reason);
+      await traces.flush();
+      try { await archive.dispose(); } catch (error) { errors.push(error); }
+      storytellerOrigin.disable();
       disposed = true;
       listeners.clear(); failures.clear(); accountEvents.clear(); chatEvents.clear(); seatChatEvents.clear();
       if (errors.length) throw errors.length === 1 ? errors[0] : new AggregateError(errors, 'application cleanup failed');

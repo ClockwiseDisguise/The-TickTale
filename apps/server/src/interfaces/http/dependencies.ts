@@ -15,6 +15,8 @@ export type HttpConfig = Pick<ServerConfig,
 >;
 
 export interface HttpDependencies extends HttpConfig, AccountServices {
+  readonly llmTraceRetentionDays?: number;
+  readonly now?: () => number;
   readonly application?: Application;
   readonly release?: ReleaseGate;
   readonly singlePlayer?: ReturnType<typeof createSinglePlayerService>;

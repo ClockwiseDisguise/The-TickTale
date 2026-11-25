@@ -50,14 +50,19 @@ describe('account HTTP API with the in-process PGlite database', () => {
           entry, publication: { kind: 'chat', entry, id: 'chat:1', publishOrder: 1, day: 1, phase: 'day', from: 1 } });
         await recorder.flush();
         expect((await first.gameArchive.events({ kind: 'participant', accountId }, id, { limit: 1 }))?.items[0]?.payload).toEqual({ kind: 'chat', entry });
+        await first.llmRequests.start({ attemptId: 'interrupted-attempt', requestId: 'op', gameId: id, roomId, kind: 'initial',
+          actorKind: 'storyteller', actorId: 'storyteller', seat: null, startedAt: 2, day: 0, task: 'storyteller', model: 'test', requestBody: 'sent' });
         // Simulate abrupt process loss after a successful event flush, before orderly recorder disposal.
       } finally { await first.close(); }
       const next = await createAccountContainer(cfg, silentLogger, { now: () => 1000 });
       try {
         // Account maintenance opens the same container without owning any running rooms.
         expect(await next.gameArchive.detail({ kind: 'admin' }, id)).toMatchObject({ status: 'running' });
+        expect(await next.llmRequests.detail('interrupted-attempt')).toMatchObject({ status: 'pending' });
         const runtime = await createApplicationServer({ config: cfg, container: next, now: () => 1000, logger: silentLogger });
         try {
+          expect(await next.llmRequests.detail('interrupted-attempt')).toMatchObject({ status: 'cancelled', parseStatus: 'skipped',
+            executionStatus: 'unknown', responseBody: null, error: { code: 'process-interrupted' } });
           expect(await next.gameArchive.detail({ kind: 'admin' }, id)).toMatchObject({ status: 'interrupted', endedAt: 1000, revealed: false });
         } finally { await runtime.shutdown(); }
       } finally { await next.close(); }

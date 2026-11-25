@@ -109,5 +109,8 @@ export interface LlmRequestRepository {
   setOutcome(attemptId: string, outcome: LlmRequestOutcome): Promise<void>;
   list(query: LlmRequestListQuery): Promise<RecordsPage<LlmRequestMetadata, LlmRequestCursor>>;
   detail(attemptId: string): Promise<LlmRequestDetail | undefined>;
+  /** Preserve the earlier abort/timeout when a transport ignores cancellation and later returns a receipt. */
+  attachLateReceipt(attemptId: string, receipt: Pick<LlmRequestComplete, 'usage' | 'responseBody' | 'responseText'>): Promise<void>;
+  interruptPending(now: number): Promise<number>;
   expireBodies(now: number, retentionMs?: number): Promise<number>;
 }

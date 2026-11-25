@@ -98,6 +98,8 @@ it('awaits an old simulator storyteller HTTP receipt across a restart', async ()
     const restart = service.operate(owner, sim.id, { type: 'restart' }).then(result => { replaced = true; return result; });
     await new Promise(resolve => setTimeout(resolve, 1050));
     expect(replaced).toBe(false);
+    const old = await services.llmRequests.list({ gameId: archiveId, limit: 100 });
+    expect(old.items).toContainEqual(expect.objectContaining({ status: 'cancelled', parseStatus: 'skipped', executionStatus: 'unknown' }));
     expect(release.status().active.simulator).toBe(1);
     finish();
     expect((await restart).state!.id).not.toBe(sim.id);
@@ -107,13 +109,13 @@ it('awaits an old simulator storyteller HTTP receipt across a restart', async ()
 });
 
 it('lets the saved model host while collecting player actions without exposing storyteller truth', async () => {
-  const { service } = await fixture();
+  const { service, services } = await fixture();
   let modelCalls = 0;
   vi.stubGlobal('fetch', async (_url: string, input: { body: string }) => {
     modelCalls++;
     const prompt = JSON.parse(input.body).messages[1].content as string;
     const answer = prompt.split('示例信封：\n')[1]!.split('\n')[0]!;
-    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: answer } }] }) };
+    return Response.json({ choices: [{ message: { content: modelCalls === 1 ? 'invalid envelope' : answer } }] });
   });
   let sim = (await service.create(owner, { mode: 'ai-storyteller' })).state!;
   const run = (actorId: string, type: ClientRequest['type'], payload: Record<string, unknown> = {}) => service.operate(owner, sim.id, {
@@ -130,6 +132,17 @@ it('lets the saved model host while collecting player actions without exposing s
     expect(sim.tasks.some(task => task.actorId !== sim.hostId)).toBe(true);
   });
   expect(modelCalls).toBeGreaterThan(0);
+  await vi.waitFor(async () => {
+    const page = await services.llmRequests.list({ gameId: sim.snapshot.game!.id as GameId, actorKind: 'storyteller', limit: 100 });
+    const done = page.items.find(item => item.kind === 'repair' && item.executionStatus === 'accepted');
+    const first = page.items.find(item => item.kind === 'initial' && item.requestId === done?.requestId);
+    expect(first).toMatchObject({ parseStatus: 'failed', executionStatus: 'unknown' });
+    expect(first!.attemptId).not.toBe(done!.attemptId);
+    expect(done).toMatchObject({ parseStatus: 'succeeded', actorId: 'storyteller', seat: null });
+    const detail = await services.llmRequests.detail(done!.attemptId);
+    expect(detail?.executionResult).toEqual({ status: 'accepted', decisionId: done!.requestId });
+    expect(JSON.parse(detail!.responseBody!)).toHaveProperty('choices');
+  });
   expect(sim.tasks.every(task => task.actorId !== sim.hostId)).toBe(true);
   expect(sim.snapshot.game?.players.every(player => player.role === undefined)).toBe(true);
   const task = sim.tasks.find(task => task.panel === 'role')!;

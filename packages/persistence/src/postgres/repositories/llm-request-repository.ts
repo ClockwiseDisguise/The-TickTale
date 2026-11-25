@@ -2,7 +2,7 @@ import { DEFAULT_LLM_BODY_RETENTION_MS } from '@ticktale/accounts';
 import type { LlmRequestRepository } from '@ticktale/accounts';
 import { and, desc, eq, getTableColumns, gte, lte, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { emptyLlmBodies, llmRequestCompletion, llmRequestOutcome, llmRequestStart } from '../../llm-request-records.js';
+import { emptyLlmBodies, llmLateReceipt, llmRequestCompletion, llmRequestOutcome, llmRequestStart } from '../../llm-request-records.js';
 import { recordPageSize, recordsPage } from '../../records-page.js';
 import * as schema from '../schema/index.js';
 
@@ -59,6 +59,28 @@ export function createPostgresLlmRequestRepository<TResult extends PgQueryResult
     async detail(attemptId) {
       const [request] = await database.select().from(requests).where(eq(requests.attemptId, attemptId)).limit(1);
       return request;
+    },
+    async attachLateReceipt(id, receipt) {
+      await database.transaction(async tx => {
+        const [row] = await tx.select({ expired: requests.expired, status: requests.status, error: requests.error,
+          responseText: requests.responseText, responseBody: requests.responseBody, usage: requests.usage })
+          .from(requests).where(eq(requests.attemptId, id)).for('update');
+        const changes = row && llmLateReceipt(row, receipt);
+        if (changes) await tx.update(requests).set(changes).where(eq(requests.attemptId, id));
+      });
+    },
+    async interruptPending(now) {
+      return database.transaction(async tx => {
+        let count = 0;
+        for (const expired of [false, true]) {
+          const changed = tx.$with('interrupted_attempts').as(tx.update(requests)
+            .set({ status: 'cancelled', completedAt: now, parseStatus: sql`case when ${requests.parseStatus} = 'pending' then 'skipped' else ${requests.parseStatus} end`, error: expired ? null : { code: 'process-interrupted' } })
+            .where(and(eq(requests.status, 'pending'), eq(requests.expired, expired))).returning({ id: requests.attemptId }));
+          const [row] = await tx.with(changed).select({ n: sql<number>`count(*)::int` }).from(changed);
+          count += row?.n ?? 0;
+        }
+        return count;
+      });
     },
     async expireBodies(now, retentionMs = DEFAULT_LLM_BODY_RETENTION_MS) {
       const expired = database.$with('expired_attempts').as(

@@ -318,6 +318,28 @@ const prompt: LlmRequestStart = {
 };
 
 function llmContract(repository: () => LlmRequestRepository, archive: () => GameArchiveRepository) {
+  it('settles abandoned physical sends without fabricating a response or execution', async () => {
+    const requests = repository();
+    await archive().start(mixed);
+    await requests.start(prompt);
+    expect(await requests.interruptPending(4_000)).toBe(1);
+    expect(await requests.interruptPending(4_001)).toBe(0);
+    expect(await requests.detail(prompt.attemptId)).toMatchObject({ status: 'cancelled', parseStatus: 'skipped',
+      executionStatus: 'unknown', responseBody: null, error: { code: 'process-interrupted' }, completedAt: 4000 });
+  });
+  it('attaches late physical receipts only to interrupted traces, respecting retention and preserving terminal results', async () => {
+    const requests = repository();
+    await archive().start(mixed);
+    await requests.start(prompt);
+    await requests.complete(prompt.attemptId, { status: 'cancelled', completedAt: 1010, error: { code: 'aborted' } });
+    await requests.setOutcome(prompt.attemptId, { executionStatus: 'expired' });
+    const late = { responseBody: 'late response', responseText: 'late answer', usage: { inputTokens: 7, outputTokens: 1 } };
+    await requests.attachLateReceipt(prompt.attemptId, late);
+    expect(await requests.detail(prompt.attemptId)).toMatchObject({ ...late, status: 'cancelled', completedAt: 1010, executionStatus: 'expired' });
+    await requests.expireBodies(9_000, 100);
+    await requests.attachLateReceipt(prompt.attemptId, late);
+    expect(await requests.detail(prompt.attemptId)).toMatchObject({ responseBody: null, responseText: null, usage: late.usage });
+  });
   it('lists independent attempt metadata and preserves exact bodies only in detail', async () => {
     const requests = repository();
     await archive().start(mixed);

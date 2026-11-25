@@ -6,6 +6,7 @@ import type { HttpDependencies } from './dependencies.js';
 import { HttpError } from './errors.js';
 import { createRateLimiter } from './rate-limit.js';
 import { handleGameRecordsRoutes } from './routes/game-records.js';
+import { handleAdminLlmRequests } from './routes/admin-llm-requests.js';
 import { handleAdminGameRecordsRoutes } from './routes/admin-game-records.js';
 import { handleAccountsRoutes } from './routes/accounts.js';
 import { handleAdminRoutes } from './routes/admin.js';
@@ -42,6 +43,7 @@ export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage
     if (await handleSinglePlayerRoutes(route, deps)) return;
     if (await handleAuthRoutes(route, deps, authLimiter)) return;
     if (await handleGameRecordsRoutes(route, deps, recordsLimiter)) return;
+    if (await handleAdminLlmRequests(route, deps, adminLimiter)) return;
     if (await handleAdminGameRecordsRoutes(route, deps, adminLimiter)) return;
     if (await handleAccountsRoutes(route, deps, authLimiter, recordsLimiter)) return;
     if (await handleAiSettingsRoutes(route, deps, aiSettingsLimiter)) return;
