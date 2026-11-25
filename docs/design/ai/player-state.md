@@ -15,7 +15,7 @@
 | `strategy.disclose` | `full` 完整透露身份及已有读数、`half` 部分透露、`fake` 投放假内容、`others-only` 只评别人。 |
 | `strategy.push` | `null` 或 `{ target: 座位号 }`，表示想把注意力引向谁。 |
 | `strategy.note` | 给下轮自己的简短策略笔记。 |
-| `persona.habit`、`persona.example` | 两段字符串，分别是表达习惯与一句口吻示例。 |
+| `persona.cardId` | 所选人设卡的 ID。卡面文本不在运行时状态里，组装提示时按 ID 从内容包读取。 |
 | `persona.mood` | `{ kind, intensity }`。`kind` 为 `calm`、`pressed`、`angry`、`eager`、`uneasy`，`intensity` 为整数 `1`、`2` 或 `3`。 |
 
 记忆和策略里的座位只要求真实存在于本席授权的桌面范围，死者仍可被讨论和怀疑。角色 ID 按注册表与公开剧本校验。实际操作另用每次 `task` 的候选和资格。模型可以根据自己读数的可靠程度重估怀疑，也可以依据独立证词维持怀疑。程序只读取结构，怀疑标签没有对应分值或跨轮调幅。
@@ -39,7 +39,7 @@ interface PlayerBluff {
 
 - `memory.ownInfoTrust` 为 `0.5`。每个其他座位的 `suspicion` 为 `中立`，`realRole` 为 `{ candidates: [], note: "" }`。`links` 为 `[]`。
 - `strategy` 为 `{ bluff: null, stance: "watch", disclose: "others-only", push: null, note: "" }`。
-- 初始 `persona.habit` 和 `example` 从所选人设卡读取。人设卡只含 `id`、`name`、`habit`、`example`，前两项用于内容管理。`state.ts` 初始化 `mood` 为 `{ kind: "calm", intensity: 1 }`。
+- 初始 `persona.cardId` 取所选人设卡的 `id`。人设卡含 `id`、`name`、`who`、`voice`、`lines` 和可选 `avoid`，前两项用于内容管理；`lines` 是 2–4 条 `{ when, say }`，只写处境不写座位。加载时校验字段长度上限，超限或字段不符即拒绝整份内容包。`state.ts` 初始化 `mood` 为 `{ kind: "calm", intensity: 1 }`。
 
 初始化函数接收其他授权座位号。后续更新按完整授权座位范围校验，允许模型在需要时补入当前还没有记录的桌面座位。内容包保存通用卡片，局内回写只进入本席运行时状态。
 
@@ -57,7 +57,7 @@ interface PlayerBluff {
 | `strategy.push` | 给出完整 `{ target }` 替换。显式 `null` 清空。 |
 | `strategy.bluff` | 显式 `null` 清空。已有同一角色时可省略 `roleId` 或写同一 ID，并局部更新已定义字段。新建或换 `roleId` 时提交完整新对象，包含 `roleId`、`why`、`stage` 和带 `when`、`line` 的 `exit`，旧对象所有字段一起替换。 |
 | `strategy.bluff.exit`、`claimedAt` | 同一角色的 `exit` 可按 `when`、`line`、`how` 局部更新。给出 `claimedAt` 时须同时给 `day` 和 `msgId`，整体替换。 |
-| `persona` | `habit`、`example` 可单独替换，`mood` 的 `kind`、`intensity` 可分别更新。 |
+| `persona` | 只接受 `mood` 的 `kind`、`intensity`。卡面文本只读，出现 `who`、`voice`、`lines`、`avoid` 或 `cardId` 时整份结果被拒绝。 |
 
 `null` 在 patch 中仅用于清空 `strategy.bluff` 或 `strategy.push`。换假跳角色时如果省略 `reading`、`claimedAt` 或 `exit.how`，新对象就没有这些可选字段。旧身份与换牌理由可由模型自己记在 `strategy.note`。
 

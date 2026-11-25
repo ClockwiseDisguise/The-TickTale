@@ -8,7 +8,7 @@ import { poisoner } from '../../characters/src/minions/poisoner.js';
 import {
   createGameSession, createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager,
 } from '../src/index.js';
-import type { GameSession } from '../src/index.js';
+import type { GameSession, RoomArchiveObserver, RoomJournalObservation } from '../src/index.js';
 import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher, TEST_SCRIPT } from './test-kit.js';
 
 const ROOM = '100001' as RoomId;
@@ -33,10 +33,11 @@ function request() {
   };
 }
 
-async function startWithImp(impHook: (ctx: NightContext, game: GameSession) => Promise<void>) {
+async function startWithImp(impHook: (ctx: NightContext, game: GameSession) => Promise<void>, archive?: RoomArchiveObserver) {
   const registry = createTestRegistry();
   registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: { onFirstNight: ctx => impHook(ctx, game) } });
-  const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom() });
+  const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom(), archive,
+    members: [{ accountId: 'seat1' as AccountId, seat: 1 }, { accountId: 'seat2' as AccountId, seat: 2 }] });
   await game.start(request());
   const night = game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
   await expect.poll(() => game.pending.length).toBe(1);
@@ -78,14 +79,20 @@ describe('canonical journal delivery', () => {
   });
 
   it('delivers actual other-recipient information before withheld public and truth facts commit', async () => {
+    const capture: RoomJournalObservation[] = [];
     const { game, night } = await startWithImp(async (ctx, session) => {
       recordGameEvent(session.state, { audience: { kind: 'public' }, event: { type: 'public.claim', seat: 5, claim: { type: 'statement', text: 'committed' } } });
       await ctx.informPlayer({ seat: 1, alive: true }, { type: 'evilNeighborCount', count: 0 });
       await ctx.storyteller.decide({ type: 'freeform', prompt: 'Continue?', schema: { parse: String } });
-    });
+    }, { journal: (_id, batch) => capture.push(...batch), players() {}, interrupted() {} });
+    const withheld = capture.filter(row => row.entry.event.type === 'public.claim');
+    expect(withheld).toHaveLength(1);
+    expect(withheld[0]!.publicEntry).toBeUndefined();
     const player = { kind: 'player', seat: 1 } as const;
     const before = allEntries(game, player);
     expect(before.entries.at(-1)?.event).toEqual({ type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'evilNeighborCount', count: 0 } });
+    const actual = capture.flatMap(row => row.deliveries ?? []).filter(d => d.accountId === 'seat1').map(d => d.entry);
+    expect(actual).toEqual(before.entries);
     expect(JSON.stringify(allEntries(game, { kind: 'player', seat: 2 }))).not.toContain('evilNeighborCount');
     expect(JSON.stringify(allEntries(game, { kind: 'storyteller' }))).not.toContain('committed');
     expect(allEntries(game, { kind: 'storyteller' }).entries.at(-1)?.event.type).toBe('information.received');
@@ -93,6 +100,8 @@ describe('canonical journal delivery', () => {
     const page = game.journalPage(player, { afterOffset: before.head, epoch: before.epoch, limit: 1 });
     expect(page.entries[0]?.event.type).toBe('public.claim');
     const complete = allEntries(game, player);
+    expect(capture.flatMap(row => row.deliveries ?? []).filter(d => d.accountId === 'seat1').map(d => d.entry)).toEqual(complete.entries);
+    expect(capture.find(row => row.publicEntry?.event.type === 'public.claim')).toBeDefined();
     expect(complete.entries.filter(e => e.event.type === 'information.received' && e.event.actualMessage.type === 'evilNeighborCount')).toHaveLength(1);
     expect(complete.entries.map(e => e.seq)).toEqual(complete.entries.map((_, i) => i + 1));
     expect(complete.entries.at(-1)?.event.type).toBe('public.claim');
@@ -111,6 +120,20 @@ describe('canonical journal delivery', () => {
     }
     expect(collected).toEqual(truth.entries);
     game.close();
+  });
+
+  it('reports an interrupted first night after a mutated action fails without a truth reveal', async () => {
+    const registry = createTestRegistry();
+    const stopped: GameId[] = [];
+    registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: { onFirstNight: async () => { throw new Error('night failed'); } } });
+    const game = createGameSession({ roomId: ROOM, gameId: GAME, registry, random: createTestRandom(),
+      archive: { journal() {}, players() {}, interrupted: id => stopped.push(id) } });
+    try {
+      await game.start(request());
+      await expect(game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' })).rejects.toThrow();
+      expect(stopped).toEqual([GAME]);
+      expect(game.state.journal.revealed).toBe(false);
+    } finally { game.close(); }
   });
 
   it('resets stale epoch offsets after reveal and across permission scopes', async () => {

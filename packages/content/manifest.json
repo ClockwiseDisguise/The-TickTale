@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-11-24.1",
+  "version": "content-2026-11-25.3",
   "knowledge": {
     "version": "wiki-2026-11-21.3",
     "digest": "65119c1d61fe00ce5d3be4d9c3f963b26fa2c2cd4564c91edb50bbb65ac15d0c"
@@ -37,5 +37,5 @@
     "virgin",
     "washerwoman"
   ],
-  "personas": ["check-wording", "neutral", "plain-spoken"]
+  "personas": ["old-letter", "pink-elf", "schemer", "sharp-tongued", "soft-hearted", "stubborn"]
 }

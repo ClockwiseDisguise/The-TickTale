@@ -1,23 +1,111 @@
-import type { AccountId, Alignment, GameId, JournalEntry, RoleId } from '@ticktale/core';
+import type { GameArchiveEventPayload, GameArchiveRoster, GameArchiveSource, GameArchiveStatus, GameArchiveStoryteller } from '@ticktale/accounts';
+import type { AccountId, Alignment, GameId, JournalEntry, RoleId, RoomId } from '@ticktale/core';
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, unique } from 'drizzle-orm/pg-core';
 
-/**
- * 每局共享一份的终局记录。账号战绩只保存指向这里的引用，引用全部消失后
- * 由仓库删除本行；胜方与结束时间因此不需要按玩家重复存储。
- */
+/** 正式开始的独立档案，账号窗口和收藏引用不决定其保留。 */
 export const gameRecords = pgTable('game_records', {
   gameId: text('game_id').$type<GameId>().primaryKey(),
-  winner: text('winner', { enum: ['good', 'evil'] }).$type<Alignment>().notNull(),
-  endedAt: bigint('ended_at', { mode: 'number' }).notNull(),
+  winner: text('winner', { enum: ['good', 'evil'] }).$type<Alignment>(),
+  endedAt: bigint('ended_at', { mode: 'number' }),
+  roomId: text('room_id').$type<RoomId>(),
+  title: text('title'),
+  source: text('source').$type<GameArchiveSource>().notNull().default('legacy'),
+  startedAt: bigint('started_at', { mode: 'number' }),
+  status: text('status').$type<GameArchiveStatus>().notNull().default('finished'),
+  roster: text('roster').$type<GameArchiveRoster>().notNull().default('human'),
+  storytellerType: text('storyteller_type').$type<GameArchiveStoryteller>().notNull().default('unknown'),
+  revealed: boolean('revealed').notNull().default(false),
+  incomplete: boolean('incomplete').notNull().default(false),
+  statsRecorded: boolean('stats_recorded').notNull().default(false),
 }, (table) => [
   check('game_records_winner_valid', sql`${table.winner} in ('good', 'evil')`),
   check('game_records_ended_at_safe', sql`${table.endedAt} between 0 and 9007199254740991`),
+  check('game_records_started_at_safe', sql`${table.startedAt} between 0 and 9007199254740991`),
+  check('game_records_source_valid', sql`${table.source} in ('room', 'simulation', 'legacy')`),
+  check('game_records_status_valid', sql`${table.status} in ('running', 'finished', 'interrupted')`),
+  check('game_records_roster_valid', sql`${table.roster} in ('human', 'mixed', 'ai')`),
+  check('game_records_storyteller_type_valid', sql`${table.storytellerType} in ('human', 'ai', 'unknown')`),
+  check('game_records_revealed_finished', sql`not ${table.revealed} or ${table.status} = 'finished'`),
+  index('game_records_archive_order_idx').on(sql`coalesce(${table.startedAt}, ${table.endedAt}, 0) desc`, sql`${table.gameId} collate "C" desc`),
+]);
+
+/** 人类玩家、说书人与虚拟 AI 的固定参与关系。 */
+export const gameArchiveParticipants = pgTable('game_archive_participants', {
+  gameId: text('game_id').$type<GameId>().notNull().references(() => gameRecords.gameId, { onDelete: 'cascade' }),
+  actorId: text('actor_id').notNull(),
+  kind: text('kind', { enum: ['player', 'storyteller', 'controller'] }).notNull(),
+  actorType: text('actor_type', { enum: ['human', 'ai', 'simulated'] }).notNull(),
+  accountId: text('account_id').$type<AccountId>(),
+  seat: integer('seat'),
+  displayName: text('display_name'),
+  role: text('role').$type<RoleId>(),
+  alignment: text('alignment').$type<Alignment>(),
+  won: boolean('won'),
+  alive: boolean('alive'),
+  confirmedFields: integer('confirmed_fields').notNull().default(0),
+}, (table) => [
+  primaryKey({ columns: [table.gameId, table.actorId] }),
+  unique('game_archive_participants_game_seat_unique').on(table.gameId, table.seat),
+  index('game_archive_participants_account_game_idx').on(table.accountId, table.gameId),
+  check('game_archive_participants_kind_valid', sql`${table.kind} in ('player', 'storyteller', 'controller')`),
+  check('game_archive_participants_account_valid', sql`(${table.actorType} = 'ai' and ${table.accountId} is null)
+    or (${table.actorType} = 'human' and ${table.accountId} is not null)
+    or (${table.actorType} = 'simulated' and ${table.accountId} is null and ${table.kind} = 'player' and ${table.seat} is not null)`),
+  check('game_archive_participants_seat_valid', sql`${table.seat} is null or (${table.kind} = 'player' and ${table.seat} > 0)`),
+  check('game_archive_participants_alignment_valid', sql`${table.alignment} in ('good', 'evil')`),
+  check('game_archive_participants_confirmed_fields_valid', sql`${table.confirmedFields} between 0 and 15`),
+]);
+
+/** 保留旧 JSON 对象；含 PostgreSQL JSONB 无法表示的字符时保存一层可逆 JSON 文本。 */
+export type StoredEventPayload = GameArchiveEventPayload | { archiveJson: string };
+
+export function storeEventPayload(payload: GameArchiveEventPayload): StoredEventPayload {
+  const serialized = JSON.stringify(payload);
+  return /\\u(?:0000|d[89a-f][0-9a-f]{2})/i.test(serialized) ? { archiveJson: serialized } : payload;
+}
+
+export function readEventPayload(payload: StoredEventPayload): GameArchiveEventPayload {
+  return 'archiveJson' in payload ? JSON.parse(payload.archiveJson) as GameArchiveEventPayload : payload;
+}
+
+/** 完整事件与实际公开/送达的投影；普通读取只选择对其可见的一份。 */
+export const gameArchiveEvents = pgTable('game_archive_events', {
+  gameId: text('game_id').$type<GameId>().notNull().references(() => gameRecords.gameId, { onDelete: 'cascade' }),
+  id: text('id').notNull(),
+  order: bigint('event_order', { mode: 'number' }).notNull(),
+  payload: jsonb('payload').$type<StoredEventPayload>().notNull(),
+  publicPayload: jsonb('public_payload').$type<StoredEventPayload>(),
+  deliveries: jsonb('deliveries').$type<Record<string, StoredEventPayload>>().notNull().default({}),
+}, (table) => [
+  primaryKey({ columns: [table.gameId, table.id] }),
+  unique('game_archive_events_game_order_unique').on(table.gameId, table.order),
+  check('game_archive_events_order_safe', sql`${table.order} between 1 and 9007199254740991`),
+  check('game_archive_events_payload_object', sql`jsonb_typeof(${table.payload}) = 'object'`),
+  check('game_archive_events_deliveries_object', sql`jsonb_typeof(${table.deliveries}) = 'object'`),
+]);
+
+/** 每个参与账号只为首次看到的事件分配连续位置。投影正文仍由事件表共享。 */
+export const gameArchiveEventViews = pgTable('game_archive_event_views', {
+  gameId: text('game_id').$type<GameId>().notNull(),
+  accountId: text('account_id').$type<AccountId>().notNull(),
+  order: bigint('view_order', { mode: 'number' }).notNull(),
+  eventId: text('event_id').notNull(),
+  isPublic: boolean('is_public').notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.gameId, table.accountId, table.order] }),
+  unique('game_archive_event_views_seen_unique').on(table.gameId, table.accountId, table.eventId),
+  foreignKey({
+    name: 'game_archive_event_views_event_fk',
+    columns: [table.gameId, table.eventId],
+    foreignColumns: [gameArchiveEvents.gameId, gameArchiveEvents.id],
+  }).onDelete('cascade'),
+  check('game_archive_event_views_order_safe', sql`${table.order} between 1 and 9007199254740991`),
 ]);
 
 /**
  * 终局参与者快照。账号引用会被最近窗口裁剪，但详情仍要给出完整名单，
- * 所以在共享对局记录上再存一份；随 game_records 一起回收。
+ * 所以在共享对局记录上再存一份。
  */
 export const gameParticipants = pgTable('game_participants', {
   gameId: text('game_id').$type<GameId>().notNull()
@@ -39,7 +127,7 @@ export const gameParticipants = pgTable('game_participants', {
 
 /**
  * 终局封卷后的完整真相日志，每局每条一行。主键 (game_id, seq) 让回放按游标
- * 直接做范围查询，不再把整局日志读入内存；行随共享对局记录一起回收。
+ * 直接做范围查询，不再把整局日志读入内存。
  * 条目保存的是引擎原始事件（含 audience），读取侧按查看者权限决定暴露。
  */
 export const gameJournalEntries = pgTable('game_journal_entries', {

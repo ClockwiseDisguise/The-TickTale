@@ -1,3 +1,4 @@
+import { createModelTrace, type ModelTraceObserver } from '../client/model-trace.js';
 import {
   ChatCompletionError, DEFAULT_CHAT_TIMEOUT_MS, observeModelRequest, requestChatCompletion,
   type AbortSignalLike, type ChatFetch, type ChatThinkingMode, type LlmModelCredential, type ModelAttemptGate,
@@ -34,6 +35,7 @@ export interface LlmPlayerOptions {
   readonly scriptRoles: readonly PublicRoleCard[];
   readonly loadCredentials: () => Promise<readonly LlmModelCredential[]>;
   readonly onRequest?: ModelRequestObserver;
+  readonly onTrace?: ModelTraceObserver;
   readonly reserveAttempt?: (task: PlayerRequestTask, requestId: string, weight: ModelAttemptWeight,
     signal: AbortSignalLike) => ModelAttemptReservation | Promise<ModelAttemptReservation>;
   readonly timeoutMs?: number;
@@ -63,7 +65,7 @@ export class LlmPlayerCapacityError extends LlmPlayerError {
   }
 }
 
-interface Controller { readonly signal: AbortSignalLike; abort(): void }
+interface Controller { readonly signal: AbortSignalLike; abort(reason?: string): void }
 const runtime = globalThis as unknown as {
   fetch?: ChatFetch;
   setTimeout(handler: () => void, ms: number): unknown;
@@ -108,12 +110,15 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
     const finish = onRequest(info, origin);
     return receipt => notifySafely(() => finish(receipt));
   });
-  let cached: { role: PlayerContext['self']['role']; alignment: PlayerContext['self']['alignment']; fixed: FixedPrompt } | undefined;
+  let cached: { role: PlayerContext['self']['role']; alignment: PlayerContext['self']['alignment'];
+    bluffRoleId: string | null; fixed: FixedPrompt } | undefined;
 
-  function fixedPrompt({ role, alignment }: PlayerContext['self']): FixedPrompt {
-    if (cached && cached.role === role && cached.alignment === alignment) return cached.fixed;
-    const fixed = buildFixedPrompt(content, { ...script, perceivedRole: role, perceivedAlignment: alignment });
-    cached = { role, alignment, fixed };
+  function fixedPrompt({ self: { role, alignment }, strategy }: PlayerContext): FixedPrompt {
+    const selected = strategy.bluff?.roleId ?? null;
+    const bluffRoleId = selected === role ? null : selected;
+    if (cached && cached.role === role && cached.alignment === alignment && cached.bluffRoleId === bluffRoleId) return cached.fixed;
+    const fixed = buildFixedPrompt(content, { ...script, perceivedRole: role, perceivedAlignment: alignment, bluffRoleId });
+    cached = { role, alignment, bluffRoleId, fixed };
     return fixed;
   }
 
@@ -144,7 +149,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         const stopped = new Promise<never>((_resolve, reject) => {
           const stop = (reason: 'cancelled' | 'timeout') => {
             reject(error(reason));
-            controller.abort();
+            controller.abort(reason);
           };
           abort = () => stop('cancelled');
           signal?.addEventListener?.('abort', abort, { once: true });
@@ -190,7 +195,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         if ((callType === 'speak') !== (task.kind === 'speech') || !matchesRequestTask(task, requestTask)) {
           throw new Error('玩家任务与调用类型不匹配');
         }
-        fixed = fixedPrompt(context.self);
+        fixed = fixedPrompt(context);
         initialMessages = buildPlayerMessages(content, fixed, context, task);
       } catch { throw error('invalid-request'); }
       ensureActive(deadline);
@@ -198,6 +203,8 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       const scope = { seats: context.self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds };
       const origin = { day: context.self.day, ...(task.kind === 'speech' && { speechOpportunityId: requestId }) };
 
+      const traceOrigin = { task: requestTask, requestId, day: context.self.day, roleId: context.self.role,
+        promptDigest: content.prompts.digest, contentDigest: content.strategies.digest };
       let credentials: readonly LlmModelCredential[];
       try {
         credentials = (await waitUntil(deadline, loadCredentials)).map(row => ({
@@ -231,10 +238,10 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
           return reservation && (() => notifySafely(reservation));
         });
         const observer = observeModelRequest(requestObserver, { model: credential.model, task: requestTask, attempt }, origin);
+        const trace = createModelTrace(options.onTrace, { ...traceOrigin, model: credential.model, attempt },
+          credentials.map(row => row.apiKey));
         const transport = fetch ?? runtime.fetch;
         const guardedFetch: ChatFetch | undefined = transport && ((url, init) => {
-          // Serialization and async admission have finished. No host callback runs between this check and dispatch.
-          ensureActive(attemptDeadline, init.signal);
           if (lastStartedCredential !== credential) {
             lastStartedCredential = credential;
             attempts++;
@@ -251,12 +258,16 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         let raw: string;
         try {
           raw = await waitUntil(attemptDeadline, activeSignal => requestChatCompletion({
+            trace, beforeDispatch: signal => ensureActive(attemptDeadline, signal),
             ...credential, messages, maxTokens, temperature, thinking, fetch: guardedFetch, reserveAttempt: reserve,
             timeoutMs: Math.max(1, attemptDeadline - now()), signal: activeSignal,
             onRequestFinished: observer.onRequestFinished,
           }));
         } catch (failure) {
-          if (failure instanceof LlmPlayerError) throw failure;
+          if (failure instanceof LlmPlayerError) {
+            trace?.parsed('skipped');
+            throw failure;
+          }
           if (!(failure instanceof ChatCompletionError)) throw error('failed');
           if (failure.reason === 'budget') throw error('budget');
           if (failure.reason === 'timeout') throw error('timeout');
@@ -275,10 +286,12 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         try {
           output = parseTurnOutput(JSON.parse(raw), task, context, scope);
         } catch {
+          trace?.parsed('failed');
           ensureActive(attemptDeadline);
           attempt = 'repair';
           continue;
         }
+        trace?.parsed('succeeded', output);
         ensureActive(attemptDeadline);
         return { ...output, gameId, playerId, requestId };
       }

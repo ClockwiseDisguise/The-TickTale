@@ -6,7 +6,7 @@ export interface ProfilePatch {
 }
 /** 他人可见的主页资料；不包含邮箱与隐私设置。 */
 export interface PublicUserProfile { id: string; username: string; displayName: string; avatar?: string; avatarFrameId?: string; bubbleThemeId?: string; createdAt: number }
-/** 他人主页：基本信息始终可见；recordsHidden 只影响对局记录与统计。 */
+/** 他人主页：基本信息始终可见；recordsHidden 只影响汇总统计。 */
 export interface PublicPlayerProfile { profile: PublicUserProfile; recordsHidden: boolean }
 export interface RoomEntry { id: string; title: string; viewer: 'player' | 'storyteller' | 'spectator'; profile: UserProfile; mode: 'created' | 'joined' }
 export const ACTIVE_ROOM_KEY = 'ticktale.active-room.v3';

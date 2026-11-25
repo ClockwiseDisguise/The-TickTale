@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { createLlmRequestRecorder } from './records/llm-request-recorder.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import { createPasswordHasher } from '@ticktale/accounts';
 import { createOfficialRegistry } from '@ticktale/characters';
@@ -5,6 +7,7 @@ import { publicError, type AccountEvent, type Application, type AuthorizedSeatEv
 import type { AccountId, CharacterRegistry, DecisionGateway, DecisionId, GameId, RandomSource, RoleId, RoomId, Storyteller } from '@ticktale/core';
 import { accountProfileSchema, activeRoomResponseSchema, CHAT_PAGE_SIZE, JOURNAL_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type GameDto, type SnapshotDto } from '@ticktale/protocol';
 import { RoomError, createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type ChatChannelInput, type PublishedChat, type RoomChatEvent, type RoomGameCommand, type RoomView } from '@ticktale/room';
+import { createGameArchiveRecorder } from './records/game-archive-recorder.js';
 import { createSeatActionBindings } from './ai-player/runtime/room-ai-actions.js';
 import { createRoomAiRuntime, type RoomAiRuntimeOptions } from './ai-player/runtime/room-ai-runtime.js';
 import { readCookie } from '../interfaces/http/cookies.js';
@@ -19,6 +22,8 @@ import { consoleLogger, type Logger } from '../infrastructure/logger.js';
 
 export interface ApplicationOptions {
   readonly now?: () => number;
+  /** Host time for archive lifecycle and model receipts when gameplay uses a simulated clock. */
+  readonly recordingNow?: () => number;
   readonly random?: RandomSource;
   readonly storyteller?: (roomId: string) => Storyteller;
   readonly registry?: CharacterRegistry;
@@ -28,6 +33,7 @@ export interface ApplicationOptions {
   readonly manualClock?: boolean;
   readonly manualProgression?: boolean;
   readonly recordGame?: boolean;
+  readonly simulationOwner?: { readonly id: string; readonly displayName: string };
   readonly releaseBuild?: NonNullable<import('./rooms/room-game-usage.js').RoomGameUsageSummary['build']>;
   readonly releaseGames?: { start(gameId: string): void; stop(gameId: string): void };
   readonly playerContent?: RoomAiRuntimeOptions['content'];
@@ -55,6 +61,13 @@ export function createApplication(services: AccountServices, cookieName: string,
   const now = options.now ?? Date.now;
   const registry = options.registry ?? createOfficialRegistry();
   const logger = options.logger ?? consoleLogger;
+  const recordingNow = options.recordingNow ?? now;
+  const archive = createGameArchiveRecorder(services.gameArchive, recordingNow, logger, options.simulationOwner);
+  const traces = createLlmRequestRecorder(services.llmRequests, recordingNow, async gameId => {
+    logger.error('model request write failed (game ' + gameId + ')');
+    await archive.markIncomplete(gameId);
+  });
+  const storytellerOrigin = new AsyncLocalStorage<{ requestId: string; trace: ReturnType<typeof traces.bind> }>();
   const listeners = new Set<(roomId: string) => void>();
   const failures = new Set<(failure: OperationFailure) => void>();
   const accountEvents = new Set<(event: AccountEvent) => void>();
@@ -65,7 +78,8 @@ export function createApplication(services: AccountServices, cookieName: string,
   const retirements = new Map<string, Promise<void>>();
   function retire(roomId: string, gameId: string, reason: 'finished' | 'shutdown') {
     if (retirements.has(gameId)) return;
-    const done = roomAi.stop(roomId, gameId, reason).then(() => {
+    const done = roomAi.stop(roomId, gameId, reason).then(async () => {
+      await traces.flush(gameId);
       seatActions.retire(gameId);
       options.releaseGames?.stop(gameId);
       retirements.delete(gameId);
@@ -90,20 +104,27 @@ export function createApplication(services: AccountServices, cookieName: string,
     random: options.random ?? createRandomSource(), gameId: () => randomUUID() as GameId,
     onChange: notify, createGateway: options.createGateway,
     aiMemberId: options.createRoomPlayer ? () => randomUUID() as AccountId : undefined,
-    onGameStarted: (room, gameId, scriptRoleIds) => {
+    archive: archive.observer, flushArchive: archive.flush,
+    beforeGameStarted: async (room, gameId) => {
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       options.releaseGames?.start(gameId);
+      await archive.start(room, gameId);
+    },
+    onGameStarted: (room, gameId, scriptRoleIds) => {
+      if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       roomAi.start(room, gameId, scriptRoleIds);
     },
     onRoomEnded: (id, gameId) => {
       retire(id, gameId, 'finished');
     },
     onRoomDisposed: (id, gameId) => {
+      archive.interrupt(gameId);
       retire(id, gameId, 'shutdown');
     },
     deliveryRandom: () => randomInt(0x100000000) / 0x100000000,
     onChat: event => {
       if (disposed) return;
+      archive.chat(event);
       for (const listener of seatChatEvents) { try { void Promise.resolve(listener(event)).catch(() => {}); } catch {} }
       publishChat({ roomId: event.roomId, ...(event.gameId ? { gameId: event.gameId } : {}), channel: event.channel, recipients: event.recipients,
         ...(event.position ? { position: event.position } : {}), entry: mapChatEntry(event.entry),
@@ -114,24 +135,33 @@ export function createApplication(services: AccountServices, cookieName: string,
       const custom = options.storyteller?.(id);
       if (custom) return createStorytellerBridge(custom);
       if (!ownerId) return undefined;
+      const actor = { roomId: id, gameId, actorId: 'storyteller', actorKind: 'storyteller' as const, seat: null };
       let bridge: ReturnType<typeof createStorytellerBridge> | undefined;
-      return decision => {
+      return (decision, observeSettlement) => {
         if (!bridge) {
           const binding = roomAi.storytellerBinding(id, gameId);
           if (!binding) throw new Error('主持请求所属对局已结束');
-          let day = 0;
-          bridge = createStorytellerBridge(createRoomLlmStoryteller({ services, ownerId,
-            getSnapshot: () => { const snapshot = getSnapshot(); day = snapshot.day; return snapshot; },
-            onRequest: info => binding.observe('storyteller', day)(info),
-            signal: binding.signal,
+          bridge = createStorytellerBridge(createRoomLlmStoryteller({ services, ownerId, getSnapshot,
+            traceRequestId: () => storytellerOrigin.getStore()?.requestId, onTrace: info => storytellerOrigin.getStore()!.trace.observe(info),
+            onRequest: (info, source) => binding.observe('storyteller', source?.day ?? 0)(info), signal: binding.signal,
           }));
         }
-        return bridge(decision);
+        const requestId = decision.id;
+        const trace = traces.bind(actor);
+        if (observeSettlement) {
+          // A transport receipt can precede the gateway decision by several microtasks.
+          traces.track(gameId, new Promise<void>(resolve => observeSettlement(status => {
+            try { trace.settle(requestId, status, { decisionId: decision.id, status }); }
+            finally { resolve(); }
+          })));
+        }
+        return storytellerOrigin.run({ requestId, trace }, bridge, decision);
       };
     },
     // 战绩是终局提交后的副作用：写入失败只留日志，不能让已结束的对局命令报错。
-    onGameFinished: options.recordGame === false ? undefined : async result => {
-      if (result.players.some(member => member.ai)) return;
+    onGameFinished: async result => {
+      await archive.finish(result);
+      if (options.recordGame === false || options.simulationOwner || result.players.some(member => member.ai)) return;
       try {
         await services.gameStats.recordGame({
           gameId: result.gameId,
@@ -142,8 +172,8 @@ export function createApplication(services: AccountServices, cookieName: string,
           )),
           journal: result.journal,
         });
-      } catch (error) {
-        logger.error(`game stats write failed (game ${result.gameId})`, error);
+      } catch {
+        logger.error(`game stats write failed (game ${result.gameId})`);
       }
     },
   });
@@ -317,7 +347,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     },
   };
   const publishUsage = options.onRoomUsage ?? (summary => logger.info(`room game usage ${JSON.stringify(summary)}`));
-  const roomAi = createRoomAiRuntime({ application, now, content: options.playerContent, createPlayer: options.createRoomPlayer,
+  const roomAi = createRoomAiRuntime({ application, now, traces, content: options.playerContent, createPlayer: options.createRoomPlayer,
     random: options.playerRandom, timing: options.playerTiming,
     onUsage: summary => publishUsage(options.releaseBuild ? { ...summary, build: options.releaseBuild } : summary),
     onFailure: message => logger.warn(message) });
@@ -327,15 +357,19 @@ export function createApplication(services: AccountServices, cookieName: string,
   const reclaimTimer = options.manualClock ? undefined : setInterval(() => { void manager.reclaimFinishedRooms(); }, 900_000);
   timer?.unref();
   reclaimTimer?.unref();
-  return { application, invitations, publishAccountEvent, roomAdministration: manager.administration, tick, dispose() {
+  return { application, invitations, publishAccountEvent, archive, roomAdministration: manager.administration, tick, dispose() {
     return closing ??= (async () => {
       clearInterval(timer);
       clearInterval(reclaimTimer);
       const errors: unknown[] = [];
       try { await roomAi.dispose(); } catch (error) { errors.push(error); }
       try { manager.dispose(); } catch (error) { errors.push(error); }
+      await manager.drain();
       const results = await Promise.allSettled(retirements.values());
       for (const row of results) if (row.status === 'rejected') errors.push(row.reason);
+      await traces.flush();
+      try { await archive.dispose(); } catch (error) { errors.push(error); }
+      storytellerOrigin.disable();
       disposed = true;
       listeners.clear(); failures.clear(); accountEvents.clear(); chatEvents.clear(); seatChatEvents.clear();
       if (errors.length) throw errors.length === 1 ? errors[0] : new AggregateError(errors, 'application cleanup failed');

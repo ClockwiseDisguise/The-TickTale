@@ -1,8 +1,9 @@
+import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { createServer } from 'node:http';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
-  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
+  createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,6 +13,7 @@ import { CAPTCHA_TTL_MS, createCaptchaService } from '../../src/application/acco
 import type { CaptchaService, CaptchaServiceOptions } from '../../src/application/accounts/captcha/captcha-service.js';
 import { createAccountServices } from '../../src/application/accounts/services.js';
 import type { AccountServices } from '../../src/application/accounts/services.js';
+import type { LlmRequestListDto } from '@ticktale/protocol';
 import type { AccountId, GameId, JournalEntry, RoleId } from '@ticktale/core';
 import type { Logger } from '../../src/infrastructure/logger.js';
 
@@ -48,7 +50,7 @@ async function startServer(
   const services = createAccountServices(
     createInMemoryAccountRepository(),
     createInMemoryFriendRepository(),
-    createInMemoryGameStatsRepository(),
+    createMemoryRecordRepositories(),
     createInMemoryInvitationCodeRepository(),
     createInMemorySessionStore(),
     { sessionTtlMs: 7 * 24 * 60 * 60 * 1000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository() },
@@ -578,7 +580,7 @@ describe('account HTTP API cross-origin access', () => {
     expect((await read<ErrorBody>(malformed)).error.code).toBe('invalid-request');
   });
 
-  it('serves recent games and favorites with the same visibility gate', async () => {
+  it('serves only participant archives and restricts favorites to their retained references', async () => {
     const server = await startServer();
     await register(server);
     await register(server, 'bob');
@@ -598,36 +600,24 @@ describe('account HTTP API cross-origin access', () => {
       }],
     });
 
-    const list = await fetch(`${server.base}/api/accounts/${profile.id}/games`, { headers: { cookie } });
-    expect(list.status).toBe(200);
-    expect(await read(list)).toEqual({
-      recent: [{ gameId: 'game-1', role: 'imp', alignment: 'evil', won: false, endedAt: 1_000, favorited: false }],
-      favorites: [],
-    });
-
-    const favorite = (method: string, gameId: string) => fetch(
-      `${server.base}/api/accounts/me/games/${gameId}/favorite`, { method, headers: { cookie } },
+    const games = (suffix = '', session = cookie) => fetch(server.base + '/api/games' + suffix, { headers: { cookie: session } });
+    expect(await read(await games())).toMatchObject({ items: [{ gameId: 'game-1', canFavorite: true, favorited: false }] });
+    expect(await read(await games('', bobCookie))).toMatchObject({ items: [] });
+    expect((await games('/game-1', bobCookie)).status).toBe(404);
+    const favorite = (method: string, gameId: string, session = cookie) => fetch(
+      server.base + '/api/accounts/me/games/' + gameId + '/favorite', { method, headers: { cookie: session } },
     );
+    expect((await favorite('PUT', 'game-1', bobCookie)).status).toBe(404);
     expect((await favorite('PUT', 'game-1')).status).toBe(200);
-    const favorited = await read<{ recent: { favorited: boolean }[]; favorites: { gameId: string }[] }>(
-      await fetch(`${server.base}/api/accounts/${profile.id}/games`, { headers: { cookie } }),
-    );
-    expect(favorited.recent[0]!.favorited).toBe(true);
-    expect(favorited.favorites.map(entry => entry.gameId)).toEqual(['game-1']);
+    expect(await read(await games('?favorites=true'))).toMatchObject({ items: [{ gameId: 'game-1', favorited: true }] });
     expect((await favorite('DELETE', 'game-1')).status).toBe(200);
-    expect((await read<{ favorites: unknown[] }>(await fetch(`${server.base}/api/accounts/${profile.id}/games`, { headers: { cookie } }))).favorites).toEqual([]);
+    expect(await read(await games('?favorites=true'))).toMatchObject({ items: [] });
     expect((await favorite('PUT', 'missing')).status).toBe(404);
-
-    const peer = await fetch(`${server.base}/api/accounts/${profile.id}/games`, { headers: { cookie: bobCookie } });
-    expect(peer.status).toBe(200);
-    await fetch(`${server.base}/api/accounts/me/records-visibility`, {
-      method: 'PATCH',
-      headers: { cookie, 'content-type': 'application/json' },
-      body: JSON.stringify({ recordsVisibility: 'private' }),
-    });
-    expect((await fetch(`${server.base}/api/accounts/${profile.id}/games`, { headers: { cookie: bobCookie } })).status).toBe(403);
-    expect((await fetch(`${server.base}/api/accounts/${profile.id}/games`, { headers: { cookie } })).status).toBe(200);
-    expect((await fetch(`${server.base}/api/accounts/${profile.id}/games`)).status).toBe(401);
+    for (const suffix of ['', '/game-1', '/game-1/journal']) {
+      expect((await fetch(server.base + '/api/accounts/' + profile.id + '/games' + suffix, { headers: { cookie } })).status).toBe(404);
+    }
+    expect((await fetch(server.base + '/api/games')).status).toBe(401);
+    expect((await fetch(server.base + '/api/admin/games', { headers: { cookie: bobCookie } })).status).toBe(403);
 
     for (let index = 1; index <= 20; index += 1) {
       await server.services.gameStats.recordGame({
@@ -657,7 +647,7 @@ describe('account HTTP API cross-origin access', () => {
     expect((await read<ErrorBody>(overflow)).error.code).toBe('favorite-limit-reached');
   });
 
-  it('serves a game detail to viewers allowed to see the target records', async () => {
+  it('serves game detail according to fixed participation', async () => {
     const server = await startServer();
     await register(server);
     const bob = await read<AccountBody>(await register(server, 'bob'));
@@ -693,37 +683,76 @@ describe('account HTTP API cross-origin access', () => {
       }],
     });
 
-    const detailUrl = (accountId: string, gameId: string) => `${server.base}/api/accounts/${accountId}/games/${gameId}`;
-    const detail = await fetch(detailUrl(profile.id, 'game-1'), { headers: { cookie: bobCookie } });
-    expect(detail.status).toBe(200);
-    expect(await read(detail)).toEqual({
-      gameId: 'game-1',
-      winner: 'good',
-      endedAt: 1_000,
-      players: [
-        { seat: 1, displayName: 'Bob', role: 'washerwoman', alignment: 'good', won: true, alive: true },
-        { seat: 2, displayName: 'Alice', role: 'imp', alignment: 'evil', won: false, alive: false },
-      ],
-    });
-
-    // 目标账号没有被该局引用时不能借公开主页读取；未知对局同样是 404。
-    expect((await fetch(detailUrl(bob.id, 'game-2'), { headers: { cookie: bobCookie } })).status).toBe(404);
-    expect((await fetch(detailUrl(profile.id, 'missing'), { headers: { cookie } })).status).toBe(404);
-    expect((await fetch(detailUrl(profile.id, 'game-1'))).status).toBe(401);
-    const malformed = await fetch(`${server.base}/api/accounts/${profile.id}/games/%E0%A4%A`, { headers: { cookie } });
-    expect(malformed.status).toBe(400);
-    expect((await read<ErrorBody>(malformed)).error.code).toBe('invalid-request');
-
-    await fetch(`${server.base}/api/accounts/me/records-visibility`, {
-      method: 'PATCH',
-      headers: { cookie, 'content-type': 'application/json' },
-      body: JSON.stringify({ recordsVisibility: 'private' }),
-    });
-    expect((await fetch(detailUrl(profile.id, 'game-1'), { headers: { cookie: bobCookie } })).status).toBe(403);
-    expect((await fetch(detailUrl(profile.id, 'game-1'), { headers: { cookie } })).status).toBe(200);
+    const detail = (id: string, session = cookie) => fetch(server.base + '/api/games/' + id, { headers: { cookie: session } });
+    expect(await read(await detail('game-1', bobCookie))).toMatchObject({ participants: [
+      { seat: 1, displayName: 'Bob', role: 'washerwoman' }, { seat: 2, displayName: 'Alice', role: 'imp' },
+    ] });
+    expect((await detail('game-2', bobCookie)).status).toBe(404);
+    expect((await detail('missing')).status).toBe(404);
+    expect((await detail('%E0%A4%A')).status).toBe(400);
+    expect(await read(await detail('game-2'))).toMatchObject({ canFavorite: true, favorited: false });
   });
 
-  it('serves the truth journal only to participants and pages by seq cursor', async () => {
+  it('checks the current admin role for running truth even when the administrator is also a player', async () => {
+    const server = await startServer();
+    const alice = await read<AccountBody>(await register(server));
+    await server.services.administration.setRoleByUsername('alice', 'admin');
+    const cookie = sessionCookie(await submitLogin(server, 'alice', PASSWORD));
+    const get = (path: string) => fetch(server.base + path, { headers: { cookie } });
+    const gameId = 'live-archive' as GameId;
+    await server.services.gameArchive.start({ gameId, roomId: null, title: 'live', startedAt: 1, source: 'room', roster: 'mixed',
+      storytellerType: 'ai', participants: [{ actorId: alice.id, kind: 'player', actorType: 'human', accountId: alice.id as AccountId, seat: 1, displayName: 'Alice' }] });
+    await server.services.gameArchive.update(gameId, { participants: [{ actorId: alice.id, role: 'imp' }] });
+    await server.services.gameArchive.upsertEvents(gameId, [{ id: 'private', order: 1, payload: { kind: 'journal', entry: journalEntry(gameId, 1) } }]);
+    expect(await read(await get('/api/games/live-archive'))).toMatchObject({ canFavorite: false, participants: [{ role: null }] });
+    expect(await read(await get('/api/games/live-archive/events'))).toMatchObject({ scope: 'visible', items: [] });
+    expect(await read(await get('/api/admin/games?source=room&roster=mixed&storytellerType=ai&status=running'))).toMatchObject({ items: [{ gameId }] });
+    expect(await read(await get('/api/admin/games/live-archive'))).toMatchObject({ participants: [{ role: 'imp' }] });
+    expect(await read(await get('/api/admin/games/live-archive/events'))).toMatchObject({ scope: 'full', items: [{ id: 'private' }] });
+    await server.services.administration.setRoleByUsername('alice', 'user');
+    for (const suffix of ['', '/live-archive', '/live-archive/events']) {
+      expect((await get('/api/admin/games' + suffix)).status).toBe(403);
+    }
+  });
+
+  it('limits model trace bodies and exports to current administrators during a participating game', async () => {
+    const server = await startServer();
+    const alice = await read<AccountBody>(await register(server));
+    await register(server, 'bob');
+    const cookie = sessionCookie(await submitLogin(server, 'alice', PASSWORD));
+    const outsider = sessionCookie(await submitLogin(server, 'bob', PASSWORD));
+    const gameId = 'live-trace' as GameId;
+    const roomId = '123456' as import('@ticktale/core').RoomId;
+    await server.services.gameArchive.start({ gameId, roomId, title: 'live', startedAt: 1, source: 'room', roster: 'mixed',
+      storytellerType: 'ai', participants: [{ actorId: alice.id, kind: 'player', actorType: 'human', accountId: alice.id as AccountId, seat: 1, displayName: 'Alice' }] });
+    const at = Date.now();
+    await server.services.llmRequests.start({ attemptId: 'trial', requestId: 'logic', kind: 'initial', gameId, roomId, actorId: 'bot',
+      actorKind: 'player', seat: 2, day: 1, task: 'vote', model: 'model-a', startedAt: at, requestBody: 'private' });
+    await server.services.llmRequests.complete('trial', { status: 'failed', completedAt: at, responseBody: 'upstream error' });
+    const get = (suffix: string, session?: string) => fetch(server.base + '/api/admin/llm-requests' + suffix, { headers: session ? { cookie: session } : {} });
+    for (const suffix of ['', '/trial', '/trial/export']) {
+      expect((await get(suffix)).status).toBe(401);
+      expect((await get(suffix, outsider)).status).toBe(403);
+      expect((await get(suffix, cookie)).status).toBe(403);
+    }
+    await server.services.administration.setRoleByUsername('alice', 'admin');
+    const page = await read<LlmRequestListDto>(await get('?gameId=live-trace&actorId=bot&seat=2&task=vote&model=model-a&status=failed', cookie));
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]).not.toHaveProperty('requestBody');
+    expect((await read<LlmRequestListDto>(await get('?seat=3', cookie))).items).toHaveLength(0);
+    expect((await get('?limit=101', cookie)).status).toBe(400);
+    expect((await get('?startedFrom=20&startedTo=10', cookie)).status).toBe(400);
+    expect((await get('?afterStartedAt=1', cookie)).status).toBe(400);
+    expect(await (await get('/trial', cookie)).json()).toMatchObject({ requestBody: 'private', responseBody: 'upstream error' });
+    const exported = await get('/trial/export', cookie);
+    expect(exported.headers.get('content-disposition')).toMatch(/^attachment/);
+    expect(exported.headers.get('cache-control')).toBe('no-store');
+    expect(await exported.json()).toMatchObject({ attemptId: 'trial', responseBody: 'upstream error' });
+    await server.services.llmRequests.expireBodies(at + 7 * 86400000);
+    expect(await (await get('/trial', cookie)).json()).toMatchObject({ expired: true, requestBody: null, responseBody: null });
+  });
+
+  it('serves revealed journal pages only to participants and validates scoped cursors', async () => {
     const server = await startServer();
     await register(server);
     const bob = await read<AccountBody>(await register(server, 'bob'));
@@ -751,41 +780,15 @@ describe('account HTTP API cross-origin access', () => {
       ],
     });
 
-    const journalUrl = (accountId: string, gameId: string, query = '') =>
-      `${server.base}/api/accounts/${accountId}/games/${gameId}/journal${query}`;
-    const page = await fetch(journalUrl(profile.id, 'game-journal', '?afterSeq=0'), { headers: { cookie: bobCookie } });
-    expect(page.status).toBe(200);
-    expect(await read(page)).toMatchObject({
-      gameId: 'game-journal',
-      entries: [{ seq: 1 }, { seq: 2 }, { seq: 3 }],
-      hasMore: false,
-    });
-    const tail = await fetch(journalUrl(profile.id, 'game-journal', '?afterSeq=2'), { headers: { cookie: bobCookie } });
-    expect((await read<{ entries: { seq: number }[] }>(tail)).entries.map(entry => entry.seq)).toEqual([3]);
-
-    // 游标只接受非负安全整数；缺省从 0 开始。
-    for (const cursor of ['abc', '-1', '1.5']) {
-      const invalid = await fetch(journalUrl(profile.id, 'game-journal', `?afterSeq=${cursor}`), { headers: { cookie: bobCookie } });
-      expect(invalid.status).toBe(400);
-      expect((await read<ErrorBody>(invalid)).error.code).toBe('invalid-request');
+    const events = (suffix: string, session = bobCookie) => fetch(server.base + '/api/games/game-journal/events' + suffix, { headers: { cookie: session } });
+    const page = await read<{ nextCursor: { scope: string; order: number } }>(await events('?limit=2'));
+    expect(page).toMatchObject({ scope: 'full', items: [{ order: 1 }, { order: 2 }], nextCursor: { scope: 'full', order: 2 } });
+    expect(await read(await events('?afterOrder=2&scope=full'))).toMatchObject({ items: [{ order: 3 }], nextCursor: null });
+    for (const suffix of ['?afterOrder=-1&scope=visible', '?scope=full', '?afterOrder=0', '?limit=201', '?scope=x&afterOrder=1']) {
+      expect((await events(suffix)).status).toBe(400);
     }
-
-    // 非参与者被拒；本人即使不校验参与者也可读。
-    const outsider = await fetch(journalUrl(profile.id, 'game-journal'), { headers: { cookie: carolCookie } });
-    expect(outsider.status).toBe(403);
-    expect((await read<ErrorBody>(outsider)).error.code).toBe('game-record-forbidden');
-    expect((await fetch(journalUrl(profile.id, 'game-journal'), { headers: { cookie } })).status).toBe(200);
-    expect((await fetch(journalUrl(profile.id, 'missing'), { headers: { cookie } })).status).toBe(404);
-    expect((await fetch(journalUrl(profile.id, 'game-journal'))).status).toBe(401);
-
-    // 可见性门禁先于参与者校验：private 时连入座玩家也被挡住。
-    await fetch(`${server.base}/api/accounts/me/records-visibility`, {
-      method: 'PATCH',
-      headers: { cookie, 'content-type': 'application/json' },
-      body: JSON.stringify({ recordsVisibility: 'private' }),
-    });
-    expect((await fetch(journalUrl(profile.id, 'game-journal'), { headers: { cookie: bobCookie } })).status).toBe(403);
-    expect((await fetch(journalUrl(profile.id, 'game-journal'), { headers: { cookie } })).status).toBe(200);
+    expect((await events('', carolCookie)).status).toBe(404);
+    expect((await events('', cookie)).status).toBe(200);
   });
 
   it('rate-limits record reads per viewer instead of per URL', async () => {
@@ -805,10 +808,10 @@ describe('account HTTP API cross-origin access', () => {
       }],
     });
 
-    const journalUrl = (gameId: string) => `${server.base}/api/accounts/${profile.id}/games/${gameId}/journal`;
-    const statsUrl = `${server.base}/api/accounts/${profile.id}/stats`;
-    const gamesUrl = `${server.base}/api/accounts/${profile.id}/games`;
-    const detailUrl = `${server.base}/api/accounts/${profile.id}/games/game-limited`;
+    const journalUrl = (gameId: string) => server.base + '/api/games/' + gameId + '/events';
+    const statsUrl = server.base + '/api/accounts/' + profile.id + '/stats';
+    const gamesUrl = server.base + '/api/games';
+    const detailUrl = gamesUrl + '/game-limited';
     expect((await fetch(journalUrl('game-limited'), { headers: { cookie } })).status).toBe(200);
     // 换对局 id 或换端点都落在同一查看者的桶里，不能靠改路径绕过。
     for (const url of [journalUrl('another-game'), statsUrl, gamesUrl, detailUrl]) {

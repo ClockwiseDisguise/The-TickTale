@@ -12,12 +12,22 @@ export interface CardSnapshot<T> {
   readonly cards: Readonly<Record<string, T>>;
 }
 
+export interface PersonaLine {
+  readonly when: string;
+  readonly say: string;
+}
+
 export interface PersonaCard {
   readonly id: string;
   readonly name: string;
-  readonly habit: string;
-  readonly example: string;
+  readonly who: string;
+  readonly voice: string;
+  readonly lines: readonly PersonaLine[];
+  readonly avoid?: string;
 }
+
+const personaLimits = { who: 60, voice: 70, avoid: 30, when: 6, say: 35 } as const;
+const personaFields = ['id', 'name', 'who', 'voice', 'lines', 'avoid'] as const;
 
 const sha256 = /^[a-f0-9]{64}$/;
 const isText = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
@@ -51,12 +61,37 @@ function readIds(value: unknown, path: string) {
   return value;
 }
 
+function sized(value: unknown, field: keyof typeof personaLimits, path: string): string {
+  if (!isText(value) || [...value].length > personaLimits[field]) throw Error('Invalid persona ' + field + ': ' + path);
+  return value;
+}
+
+function readPersonaLines(value: unknown, path: string): readonly PersonaLine[] {
+  if (!Array.isArray(value) || value.length < 2 || value.length > 4) throw Error('Invalid persona lines: ' + path);
+  return Object.freeze(value.map(line => {
+    const row = record(line, path);
+    if (Object.keys(row).length !== 2 || !Object.hasOwn(row, 'when') || !Object.hasOwn(row, 'say')) {
+      throw Error('Unexpected JSON fields: ' + path);
+    }
+    return Object.freeze({ when: sized(row.when, 'when', path), say: sized(row.say, 'say', path) });
+  }));
+}
+
 function readPersona(text: string, id: string, path: string): PersonaCard {
   const value = record(parseJSON(text, path), path);
-  requireFields(value, ['id', 'name', 'habit', 'example'], path);
-  const { id: actual, name, habit, example } = value;
-  if (actual !== id || !isText(name) || !isText(habit) || !isText(example)) throw Error('Invalid persona card: ' + path);
-  return Object.freeze({ id, name, habit, example });
+  const { id: actual, name } = value;
+  if (!Object.keys(value).every(key => (personaFields as readonly string[]).includes(key)) ||
+      personaFields.some(field => field !== 'avoid' && !Object.hasOwn(value, field))) {
+    throw Error('Unexpected JSON fields: ' + path);
+  }
+  if (actual !== id || !isText(name)) throw Error('Invalid persona card: ' + path);
+  return Object.freeze({
+    id, name,
+    who: sized(value.who, 'who', path),
+    voice: sized(value.voice, 'voice', path),
+    lines: readPersonaLines(value.lines, path),
+    ...(Object.hasOwn(value, 'avoid') ? { avoid: sized(value.avoid, 'avoid', path) } : {}),
+  });
 }
 
 export async function loadContentCards(root = contentAssetPaths().root) {
@@ -104,9 +139,6 @@ export async function loadContentCards(root = contentAssetPaths().root) {
   const strategyIds = readIds(manifest.roleStrategies, path + '/roleStrategies');
   if (!strategyIds.includes('unknown')) throw Error('Missing role strategy: role-strategies/unknown.md');
   const personaIds = readIds(manifest.personas, path + '/personas');
-  for (const id of ['check-wording', 'neutral', 'plain-spoken']) {
-    if (!personaIds.includes(id)) throw Error('Missing persona: personas/' + id + '.json');
-  }
 
   const strategies: Record<string, string> = Object.create(null);
   const personas: Record<string, PersonaCard> = Object.create(null);

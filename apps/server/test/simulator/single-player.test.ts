@@ -1,3 +1,4 @@
+import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   PROTOCOL_VERSION, clientRequestSchema, simulationResponseSchema,
@@ -6,12 +7,12 @@ import {
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
-  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
+  createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { createApplication, type ApplicationOptions } from '../../src/application/create-application.js';
 import { createOfficialRegistry } from '@ticktale/characters';
-import type { AccountId, RoleId } from '@ticktale/core';
+import type { AccountId, GameId, RoleId, RoomId } from '@ticktale/core';
 import { createAccountServices } from '../../src/application/accounts/services.js';
 import { createSinglePlayerService } from '../../src/application/simulator/single-player.js';
 
@@ -25,13 +26,13 @@ afterEach(() => { for (const dispose of cleanup.splice(0)) dispose(); vi.useReal
 
 function fixture(options: ApplicationOptions = {}, liveNow?: () => number) {
   const services = createAccountServices(
-    createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
+    createInMemoryAccountRepository(), createInMemoryFriendRepository(), createMemoryRecordRepositories(),
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository() },
   );
   const service = createSinglePlayerService({ now: liveNow, createRuntime: (now, progression) => createApplication(services, 'session', { ...options, ...progression, now, manualClock: !liveNow, recordGame: false }) });
   cleanup.push(() => service.dispose());
-  return Object.assign(service, { stats: services.gameStats });
+  return Object.assign(service, { stats: services.gameStats, archive: services.gameArchive });
 }
 
 function state(response: SimulationResponse) {
@@ -57,6 +58,28 @@ async function prepare(service: ReturnType<typeof fixture>, assignment = roles) 
 }
 
 describe('single player runtime', () => {
+  it('orders a fast-forwarded simulation by host time and preserves the chat clock through finish', async () => {
+    let wallNow = 1_000_000;
+    const service = fixture({}, () => wallNow);
+    const lobby = state(await service.create(owner));
+    await service.operate(owner, lobby.id, { type: 'advance', seconds: 10 });
+    const { sim, run } = await prepare(service);
+    const id = sim.snapshot.game!.id as GameId;
+    const admin = { kind: 'admin' } as const;
+    wallNow += 100;
+    await run(sim.hostId, 'chat.send', { channel: 'public', body: 'simulation time' });
+    // A later formal game starts while the simulator is ten game seconds ahead.
+    const formalId = 'later-room-game' as GameId;
+    await service.archive.start({ gameId: formalId, roomId: '123456' as RoomId, title: 'Formal', source: 'room',
+      roster: 'human', storytellerType: 'human', startedAt: wallNow, participants: [] });
+    wallNow += 100;
+    await run(sim.hostId, 'game.command', { command: { type: 'forceEnd', winner: 'good', reason: 'Simulation finished' } });
+    await expect.poll(async () => (await service.archive.detail(admin, id))?.status).toBe('finished');
+    expect(await service.archive.detail(admin, id)).toMatchObject({ startedAt: 1_000_000, endedAt: 1_000_200 });
+    expect((await service.archive.list(admin, { limit: 2 })).items.map(game => game.gameId)).toEqual([formalId, id]);
+    expect((await service.archive.events(admin, id, { limit: 200 }))?.items.map(row => row.payload)).toContainEqual(
+      expect.objectContaining({ kind: 'chat', entry: expect.objectContaining({ at: 1_010_100, body: 'simulation time' }) }));
+  });
   it('resumes one isolated room with five occupied virtual seats under concurrent creation', async () => {
     const service = fixture();
     expect(await service.mine(owner)).toEqual({ state: null });
@@ -66,7 +89,8 @@ describe('single player runtime', () => {
     expect(sim.actors).toHaveLength(6);
     expect(sim.actors.filter(actor => actor.seat !== null).map(actor => actor.seat)).toEqual([1, 2, 3, 4, 5]);
     expect(sim.actors.find(actor => actor.id === sim.hostId)).toMatchObject({ storyteller: true, seat: null });
-    expect(sim.actors.every(actor => actor.id !== owner.id)).toBe(true);
+    expect(sim.hostId).toBe(owner.id);
+    expect(sim.actors.filter(actor => actor.seat !== null).every(actor => actor.id !== owner.id)).toBe(true);
     expect(sim.snapshot.room.members).toHaveLength(6);
     expect(sim.snapshot.setup.script).toBeNull();
     expect(state(await service.mine(owner)).id).toBe(sim.id);
@@ -144,7 +168,8 @@ describe('single player runtime', () => {
     await expect(service.operate(owner, sim.id, { type: 'advance', seconds: 601 })).rejects.toBeTruthy();
     const replacement = state(await service.operate(owner, sim.id, { type: 'restart' }));
     expect(replacement.id).not.toBe(sim.id);
-    expect(replacement.hostId).not.toBe(sim.hostId);
+    expect(replacement.hostId).toBe(owner.id);
+    expect(replacement.actors.filter(actor => actor.seat !== null).every(actor => !sim.actors.some(old => old.id === actor.id))).toBe(true);
     await expect(service.operate(owner, sim.id, { type: 'snapshot' })).rejects.toMatchObject({ status: 404 });
     expect(state(await service.mine(owner)).id).toBe(replacement.id);
     service.dispose();
@@ -332,7 +357,7 @@ describe('single player runtime', () => {
     const gate = new Promise<void>(resolve => { release = resolve; });
     let runtimeDisposals = 0;
     const services = createAccountServices(
-      createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
+      createInMemoryAccountRepository(), createInMemoryFriendRepository(), createMemoryRecordRepositories(),
       createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
       { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository() },
     );

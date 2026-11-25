@@ -100,6 +100,7 @@ export interface GameEngineDeps {
  * （ProjectStructure.md §15-3）；`start()` 也应作为房间队列的首个操作。
  */
 export interface GameEngine {
+  readonly initialized: boolean;
   readonly state: GameState;
   /**
    * 开局入口：只在第一次调用时有效，负责初始化、发牌，按配置等待或跑首夜。
@@ -319,6 +320,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
   };
 
   return {
+    get initialized() { return current !== null; },
     get state() {
       return requireStarted().state;
     },

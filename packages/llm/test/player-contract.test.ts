@@ -4,7 +4,7 @@ import { applyStatePatch, createInitialPlayerState } from '../src/player/state.j
 import type { PlayerActionTask, PlayerSpeechTask } from '../src/player/types.js';
 
 const scope = { seats: [1, 2, 4], roleIds: ['empath', 'imp'] };
-const initial = () => createInitialPlayerState([2, 4], { habit: '先表态。', example: '先说你的读数。' });
+const initial = () => createInitialPlayerState([2, 4], { cardId: 'pink-elf' });
 const speech: PlayerSpeechTask = { kind: 'speech', channel: 'direct', to: 4, trigger: 'reply' };
 const vote: PlayerActionTask = { kind: 'vote', nominator: 2, nominee: 4, canRaise: true, isDead: true, deadVoteAvailable: true };
 

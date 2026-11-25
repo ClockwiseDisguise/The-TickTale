@@ -760,11 +760,15 @@ describe('room preparation and game start', () => {
 
   it('reports each seated account with its true role, alignment and result when the game ends', async () => {
     const finished: FinishedGame[] = [];
+    const repository = createInMemoryRoomRepository();
     const { manager, roomId } = await prepare({
       presets: START_ROLES,
-      deps: { onGameFinished: result => { finished.push(result); } },
+      deps: { repository, onGameFinished: result => { finished.push(result); } },
     });
     const started = await startTestGame(manager, roomId, host.accountId).completed;
+    // Emulate a repository membership change after admission; the fixed seat remains in the result.
+    const room = (await repository.find(roomId))!;
+    expect(await repository.save({ ...room, members: room.members.filter(m => m.accountId !== frank.accountId), version: room.version + 1 }, room.version)).toBe(true);
     await manager.dispatch(roomId, host.accountId, {
       type: 'forceEnd', winner: 'good', reason: '测试终局',
     }).completed;
@@ -773,6 +777,7 @@ describe('room preparation and game start', () => {
     const { journal, ...reported } = finished[0]!;
     expect(reported).toEqual({
       gameId: started.gameId,
+      revealed: true,
       winner: 'good',
       reason: '测试终局',
       endedAt: 1000,

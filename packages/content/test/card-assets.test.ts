@@ -89,12 +89,30 @@ it('rejects missing or empty files, including the perceived-unknown strategy', (
 }));
 
 it('rejects undeclared persona fields and verifies the ID matches its file', () => fixture(async root => {
-  const path = new URL('personas/neutral.json', root);
+  const path = new URL('personas/soft-hearted.json', root);
   const persona = JSON.parse(await readFile(path, 'utf8'));
   await writeFile(path, JSON.stringify({ ...persona, mood: 'calm' }));
-  await expect(loadContentCards(root)).rejects.toThrow(/fields.*personas\/neutral\.json/);
-  await writeFile(path, JSON.stringify({ ...persona, id: 'plain-spoken' }));
-  await expect(loadContentCards(root)).rejects.toThrow(/Invalid persona card.*personas\/neutral\.json/);
+  await expect(loadContentCards(root)).rejects.toThrow(/fields.*personas\/soft-hearted\.json/);
+  await writeFile(path, JSON.stringify({ ...persona, id: 'pink-elf' }));
+  await expect(loadContentCards(root)).rejects.toThrow(/Invalid persona card.*personas\/soft-hearted\.json/);
+}));
+
+it('enforces persona length caps and 2-4 situational lines', () => fixture(async root => {
+  const path = new URL('personas/pink-elf.json', root);
+  const card = JSON.parse(await readFile(path, 'utf8'));
+  const rejects = async (patch: Record<string, unknown>, error: RegExp) => {
+    await writeFile(path, JSON.stringify({ ...card, ...patch }));
+    await expect(loadContentCards(root)).rejects.toThrow(error);
+  };
+  await rejects({ who: '啊'.repeat(61) }, /persona who/);
+  await rejects({ voice: '啊'.repeat(71) }, /persona voice/);
+  await rejects({ avoid: '啊'.repeat(31) }, /persona avoid/);
+  await rejects({ lines: card.lines.slice(0, 1) }, /persona lines/);
+  await rejects({ lines: [...card.lines, card.lines[0]] }, /persona lines/);
+  await rejects({ lines: [{ when: '开场', say: '啊'.repeat(36) }, card.lines[1]] }, /persona say/);
+  await rejects({ lines: [{ when: '开场' }, card.lines[1]] }, /fields/);
+  await writeFile(path, JSON.stringify(card));
+  await expect(loadContentCards(root)).resolves.toMatchObject({ personas: { 'pink-elf': card } });
 }));
 
 it('checks the manifest schema, unique IDs and matching metadata versions', () => fixture(async root => {

@@ -1,3 +1,4 @@
+import type { LlmRequestRecorder } from '../../records/llm-request-recorder.js';
 import type { Application } from '@ticktale/communication';
 import type { LlmPlayerOptions, ModelRequestObserver } from '@ticktale/llm';
 import { createInitialPlayerState, type LlmPlayer, type PlayerContent } from '@ticktale/llm/player';
@@ -12,7 +13,7 @@ import { createRoomAiPlayers, type RoomActionSeat } from './room-ai-players.js';
 import { createSeatTurns } from './room-ai-turns.js';
 import { randomIndex } from './speech-timing.js';
 
-export interface RoomPlayerBinding extends Pick<LlmPlayerOptions, 'scriptRoleIds' | 'scriptRoles'> {
+export interface RoomPlayerBinding extends Pick<LlmPlayerOptions, 'scriptRoleIds' | 'scriptRoles' | 'onTrace'> {
   readonly roomId: string;
   readonly gameId: string;
   readonly memberId: string;
@@ -32,6 +33,7 @@ interface ActiveRoom {
 export interface RoomAiRuntimeOptions {
   application: Pick<Application, 'snapshot' | 'bindSeatHistory' | 'bindSeatActions' | 'bindSeatChat' | 'subscribeChatEvents'>;
   content?: PlayerContent;
+  traces?: LlmRequestRecorder;
   createPlayer?: (binding: RoomPlayerBinding) => LlmPlayer;
   onUsage?: (summary: RoomGameUsageSummary) => void;
   now: () => number;
@@ -91,8 +93,9 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
         const seat = member.seat!;
         const actor = { id: member.accountId, displayName: member.displayName };
         const persona = personas[randomIndex(personas.length, options.random ?? Math.random)]!;
-        const turns = createSeatTurns({ gameId, playerId: actor.id, now: options.now, scope: { seats: table, roleIds: scriptRoleIds },
-          initialState: createInitialPlayerState(table.filter(number => number !== seat), persona) });
+        const trace = options.traces?.bind({ gameId, roomId: view.id, actorId: actor.id, actorKind: 'player', seat });
+        const turns = createSeatTurns({ gameId, onSettlement: trace?.settle, playerId: actor.id, now: options.now, scope: { seats: table, roleIds: scriptRoleIds },
+          initialState: createInitialPlayerState(table.filter(number => number !== seat), { cardId: persona.id }) });
         room.cleanup.push(turns.dispose);
         const facts = createSeatFactsStore(options.application.bindSeatHistory(actor, view.id, gameId, seat));
         room.cleanup.push(facts.dispose);
@@ -112,7 +115,7 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
         }
         const day = () => snapshot?.game?.dayNumber ?? 0;
         const provider = options.createPlayer({ roomId: view.id, gameId, memberId: actor.id, ownerId: view.hostId,
-          signal: usage.signal, scriptRoleIds, scriptRoles: cards,
+          onTrace: trace?.observe, signal: usage.signal, scriptRoleIds, scriptRoles: cards,
           reserveAttempt: (task, id, weight, signal) => budget.admit(actor.id, day(), task, id, weight, signal),
           onRequest: (info, origin) => usage.observe(actor.id, origin?.day ?? day())(info, origin),
         });

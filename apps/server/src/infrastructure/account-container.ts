@@ -2,13 +2,14 @@ import { createCredentialCipher, type CredentialCipher } from '@ticktale/account
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryFriendRepository,
-  createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
+  createInMemoryInvitationCodeRepository, createInMemorySessionStore,
   createPostgresAccountRepository, createPostgresAiPresetRepository, createPostgresAiSettingsRepository,
   createPostgresAvatarFrameRepository, createPostgresBubbleThemeRepository, createPostgresDatabase,
-  createPostgresFriendRepository, createPostgresGameStatsRepository, createPostgresInvitationCodeRepository,
+  createPostgresFriendRepository, createPostgresInvitationCodeRepository,
   createRedisClient, createRedisSessionStore, migratePostgresDatabase, PostgresPool,
 } from '@ticktale/persistence';
 import type { ServerConfig, StorageKind } from './env.js';
+import { createDatabaseRecordRepositories, createMemoryRecordRepositories } from './record-repositories.js';
 import type { Logger } from './logger.js';
 import { createAccountServices } from '../application/accounts/services.js';
 import type { AccountServices } from '../application/accounts/services.js';
@@ -35,11 +36,12 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
   const aiSettingsCipher = readAiSettingsCipher(config, logger);
   if (config.storage === 'memory') {
     logger.warn('TICKTALE_STORAGE=memory: accounts and sessions are lost on restart; use database for deployments');
+    const records = createMemoryRecordRepositories();
     return {
       ...createAccountServices(
         createInMemoryAccountRepository(),
         createInMemoryFriendRepository(),
-        createInMemoryGameStatsRepository(),
+        records,
         createInMemoryInvitationCodeRepository(),
         createInMemorySessionStore(),
         {
@@ -60,6 +62,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
   if (config.storage === 'pglite') {
     const { createPgliteDatabase, migratePgliteDatabase } = await import('@ticktale/persistence/pglite');
     const { client, db } = createPgliteDatabase({ dataDir: config.dataDir });
+    const records = createDatabaseRecordRepositories(db);
     try {
       await migratePgliteDatabase(db);
     } catch (error) {
@@ -74,7 +77,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
       ...createAccountServices(
         createPostgresAccountRepository(db),
         createPostgresFriendRepository(db),
-        createPostgresGameStatsRepository(db),
+        records,
         createPostgresInvitationCodeRepository(db),
         createInMemorySessionStore(),
         {
@@ -99,6 +102,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
   const pool = new PostgresPool({ connectionString: config.databaseUrl });
   pool.on('error', (error) => logger.error('postgres pool error', error));
   const database = createPostgresDatabase(pool);
+  const records = createDatabaseRecordRepositories(database);
   try {
     if (config.migrateOnStart) await migratePostgresDatabase(database);
   } catch (error) {
@@ -120,7 +124,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
     ...createAccountServices(
       createPostgresAccountRepository(database),
       createPostgresFriendRepository(database),
-      createPostgresGameStatsRepository(database),
+      records,
       createPostgresInvitationCodeRepository(database),
       createRedisSessionStore(redis, { keyPrefix: config.sessionKeyPrefix }),
       {

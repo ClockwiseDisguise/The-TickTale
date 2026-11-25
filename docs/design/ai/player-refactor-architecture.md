@@ -49,7 +49,7 @@ flowchart TD
 | log | 全部本席可见聊天、公开事件、公开死亡 | 保留正文、ID、时序和受众 |
 | memory | 模型 update.memory | 结构检查、数值规范化、局部合并 |
 | strategy | 模型 update.strategy | 局部合并；不推断、强制或校验打法 |
-| persona | 人设文案提供 habit/example，运行时初始化 mood，之后由模型 update.persona 更新 | 局部合并；不按压力规则计算情绪 |
+| persona | 人设文案提供 who/voice/lines/avoid，运行时初始化 mood，之后由模型 update.persona.mood 更新 | 卡面只读、按 cardId 注入；mood 局部合并，不按压力规则计算情绪 |
 | task | 当前授权操作或机械发言机会 | 给出频道、对象、候选、数量、资格和期限 |
 | revision / requestId / receipt | 宿主 | 取消、串行化、幂等；不成为认知事实 |
 
@@ -62,12 +62,14 @@ flowchart TD
 每次发言或操作请求都只有两条消息：
 
 ~~~text
-system = 共用提示 + 认知阵营指引 + 输出说明 + 公开剧本角色表 + 认知角色打法卡
+system = 共用提示 + 认知阵营指引 + 输出说明 + 公开剧本角色表 + roleStrategies（本角色与当前伪装角色）
 user   = self + information + actions + log
        + memory + strategy + persona + task + contract
 ~~~
 
 log 提供本席可见历史，task 提供当前操作资格和候选，contract 提供该任务的输出 JSON Schema。
+
+策略卡只提供本席认知角色和当前已选伪装角色，统一放在 system 末尾的只读 roleStrategies 中。own 为本角色的 {roleId, text}；bluff 仅在已接受的 strategy.bluff.roleId 与本角色不同时提供另一张 {roleId, text}，否则为 null。认知角色未知时 own.roleId 为 null，使用未知卡。两张卡都不属于可回写状态，不从聊天正文选卡。切换或清空伪装同步更新 system，缓存键包含不同伪装角色 ID；聊天、笔记、姿态、情绪和任务变化继续复用相同前缀。
 
 模型唯一输出：
 
@@ -123,9 +125,9 @@ LlmPlayer 的 speak / decide 两个职责入口可以保留，二者使用同一
 
 ### 5.1 唯一状态
 
-memory 使用 ownInfoTrust、suspicion、realRole、links；strategy 使用 bluff、stance、disclose、push、note；persona 使用 habit、example、mood。删除 trustClaim、considerRoleId、reconsiderOn、preferences、disclosedToAudience、marks、viewpoint、position、heat、iClaimed、iSharedInfo 等旧字段。
+memory 使用 ownInfoTrust、suspicion、realRole、links；strategy 使用 bluff、stance、disclose、push、note；persona 使用 cardId、mood。删除 trustClaim、considerRoleId、reconsiderOn、preferences、disclosedToAudience、marks、viewpoint、position、heat、iClaimed、iSharedInfo 等旧字段。
 
-运行时状态按本席授权的其他座位初始化。ownInfoTrust 为 0.5，其他座位 suspicion 为中立、realRole 的候选与笔记为空，links 为空，bluff/push 为 null，stance 为 watch，disclose 为 others-only，note 为空。persona.habit/example 从人设文案卡读取，persona.mood 由 state.ts 的状态初始化函数设为 calm/1，随后由模型更新。人设卡只含 id、name、habit、example。
+运行时状态按本席授权的其他座位初始化。ownInfoTrust 为 0.5，其他座位 suspicion 为中立、realRole 的候选与笔记为空，links 为空，bluff/push 为 null，stance 为 watch，disclose 为 others-only，note 为空。persona.cardId 记录所选人设卡的 ID，卡面文本在组装提示时按 ID 从内容包读取；persona.mood 由 state.ts 的状态初始化函数设为 calm/1，随后由模型更新。人设卡含 id、name、who、voice、lines 和可选 avoid。
 
 ### 5.2 合并规则
 
@@ -135,7 +137,7 @@ memory 使用 ownInfoTrust、suspicion、realRole、links；strategy 使用 bluf
 - links 数组整体替换；[] 清空。未知对象键拒绝，不接受任意 JSON 深合并。
 - strategy.push 和 bluff 可显式设 null 清空；其他字段不以 null 表示省略。
 - 同一 roleId 下的 bluff 可局部更新；roleId 改变时必须提交完整新 bluff，不能继承旧 reading、exit、claimedAt。
-- persona 各字段可更新；habit 稳定是模型提示，不是程序依据情绪限制它的条件规则。
+- persona 只接受 mood；卡面文本只读，回写 who、voice、lines、avoid 或 cardId 时整份结果被拒绝。
 - 不自动生成 note、sinceDay、退水理由或情绪。sinceDay 从本版状态协议移除。
 
 ### 5.3 允许的数值处理
@@ -247,9 +249,9 @@ packages/
 │  │  ├─ imp.md
 │  │  └─ unknown.md
 │  ├─ personas/
-│  │  ├─ plain-spoken.json        # habit、example；不含 mood
-│  │  ├─ check-wording.json
-│  │  └─ neutral.json
+│  │  ├─ soft-hearted.json        # who、voice、lines、可选 avoid；不含 mood
+│  │  ├─ pink-elf.json
+│  │  └─ schemer.json
 │  ├─ knowledge/
 │  │  ├─ full/                   # 从 characters 迁入，保留原文和来源
 │  │  │  ├─ roles/
@@ -277,14 +279,20 @@ packages/
 
 ~~~json
 {
-  "id": "plain-spoken",
-  "name": "直白简短",
-  "habit": "句子短，先表态再说理由。",
-  "example": "先说你昨晚拿到了什么。"
+  "id": "soft-hearted",
+  "name": "心软的人",
+  "who": "怕伤到人，也怕被讨厌。宁可自己吃亏，也不肯把谁逼到墙角。",
+  "voice": "句子长，说着说着就自我修正，断言都拐成问句，爱用省略号。",
+  "lines": [
+    { "when": "开场", "say": "我可能想多了……不过先说说我看到的吧？" },
+    { "when": "被质疑", "say": "是我记错了吗……那你能不能再说一遍？" },
+    { "when": "收口", "say": "要不先别急着定？再听一轮，也许就清楚了。" }
+  ],
+  "avoid": "不为和气含糊到底，该说的还是说。"
 }
 ~~~
 
-id/name 是内容管理元数据，只有 habit/example 文案用于初始化本席 persona。mood.kind/intensity 等运行时参数不放在人设卡里，由状态初始化与模型回写维护。模型之后改变 persona，不写回内容文件，也不影响其他席或下一局的人设文案。
+id/name 是内容管理元数据。who 是性格内核，压力下的反应由它长出；voice 是句子骨架，写长短、断法、起头和收尾；lines 是按压境给出的 2–4 条可借鉴台词；avoid 是这张卡独有的失败模式。加载时校验字段长度与条数上限。运行时状态只保存 cardId 与 mood。模型之后改变情绪，不写回内容文件，也不影响其他席或下一局的人设文案。
 
 ### 8.2 内容、代码和规则的边界
 
@@ -306,7 +314,7 @@ manifest 引用新包完整资料和公开角色表的版本，加载后生成�
 
 content/player/tasks 中的文字放入动态 user.task.instruction。正式任务原有 prompt 原样保留。这样同席切换发言、投票或选人时复用固定 system 前缀。输出 JSON Schema、枚举、候选和实际参数由代码按类型生成，解释文案集中在 output.md 和任务文件。
 
-common、阵营片段、output、公开角色表和本角色打法卡按固定顺序拼接。内容文件是纯文本/数据，不执行模板脚本，不允许它们定义工具路由、调用代码、放宽操作权限或加入条件式策略规则。
+common、阵营片段、output、公开角色表和 roleStrategies 按固定顺序拼接。own、bluff 从同一冻结内容快照精确读取，不遍历注入其他角色；无不同伪装时 bluff 为 null。内容文件是纯文本/数据，不执行模板脚本，不允许它们定义工具路由、调用代码、放宽操作权限或加入条件式策略规则。
 
 ### 8.3 加载、校验、预览和生效
 

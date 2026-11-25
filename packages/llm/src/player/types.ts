@@ -105,12 +105,12 @@ export interface PlayerStrategy {
   readonly note: string;
 }
 
-export interface PersonaText {
-  readonly habit: string;
-  readonly example: string;
+export interface PersonaSelection {
+  readonly cardId: string;
 }
 
-export interface PlayerPersona extends PersonaText {
+export interface PlayerPersona {
+  readonly cardId: string;
   readonly mood: {
     readonly kind: typeof moodKinds[number];
     readonly intensity: typeof moodIntensities[number];
@@ -141,7 +141,7 @@ export interface PlayerStatePatch {
   readonly strategy?: Partial<Omit<PlayerStrategy, 'bluff'>> & {
     readonly bluff?: PlayerBluffPatch | null;
   };
-  readonly persona?: Partial<PersonaText> & { readonly mood?: Partial<PlayerPersona['mood']> };
+  readonly persona?: { readonly mood?: Partial<PlayerPersona['mood']> };
 }
 
 export type StateScope = {

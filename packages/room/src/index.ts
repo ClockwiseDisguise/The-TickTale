@@ -16,7 +16,7 @@ export type { DeliveryDelay } from './delivery-clock.js';
 export type { StorytellerContextSnapshot } from '@ticktale/core';
 export type {
   GameJournalPageOptions, GameJournalPage, GameSession, GameSessionDeps, GameSessionSnapshot,
-  PublishedChat, SessionLifecycle, SessionDayStage, SessionVotingView,
+  RoomArchiveObserver, RoomJournalObservation, PublishedChat, SessionLifecycle, SessionDayStage, SessionVotingView,
 } from './game-session.js';
 export { isStorytellerCommand, toEngineCommand } from './game-command.js';
 export type { RoomGameCommand, RoomCommandResult } from './game-command.js';

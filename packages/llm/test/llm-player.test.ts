@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { createLlmPlayer, type ChatFetch, type ChatHttpResponse, type LlmPlayerCallMetrics, type LlmPlayerOptions,
   type PlayerActionTask, type PlayerContent, type PlayerSpeechTask, type RequestReceipt } from '../src/index.js';
 import { loadPlayerPromptText } from '../src/player/content.js';
-import { completion, context, credentials, model, scriptRoleIds, scriptRoles } from './player-fixtures.js';
+import { completion, context, credentials, model, personaCard, scriptRoleIds, scriptRoles } from './player-fixtures.js';
 
 const speech = { kind: 'speech', channel: 'public', trigger: 'opening', prompt: ' 开场原文 ' } as const satisfies PlayerSpeechTask;
 const vote = { kind: 'vote', nominator: 1, nominee: 3, canRaise: true, isDead: false, deadVoteAvailable: false } as const satisfies PlayerActionTask;
@@ -20,7 +20,7 @@ beforeAll(async () => {
     prompts: await loadPlayerPromptText(),
     strategies: { version: 'cards-v1', digest: 'cards-digest', rulesSource,
       cards: { empath: '共情者打法', imp: '小恶魔打法', unknown: '未知打法' } },
-    personas: { version: 'cards-v1', digest: 'cards-digest', rulesSource, cards: {} },
+    personas: { version: 'cards-v1', digest: 'cards-digest', rulesSource, cards: { 'pink-elf': personaCard } },
     rulesSource,
   };
 });
@@ -62,8 +62,11 @@ it('sends two messages with the complete log and task contract, then binds retur
   expect(messages.map(message => message.role)).toEqual(['system', 'user']);
   expect(messages[1]!.content.length).toBeGreaterThan(16_000);
   expect(messages[1]!.content).not.toContain(binding.requestId);
-  const { task, contract, ...blocks } = JSON.parse(messages[1]!.content);
-  expect(blocks).toEqual(input);
+  const { task, contract, persona: personaBlock, ...blocks } = JSON.parse(messages[1]!.content);
+  const { persona: _statePersona, ...stateBlocks } = input;
+  expect(blocks).toEqual(stateBlocks);
+  expect(personaBlock).toEqual({ cardId: 'pink-elf', who: personaCard.who, voice: personaCard.voice,
+    lines: personaCard.lines, avoid: personaCard.avoid, mood: input.persona.mood });
   expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
   expect(contract.required).toEqual(['update', 'answer']);
   expect(contract.properties.answer.oneOf[0].required).toEqual(['say']);
@@ -82,7 +85,7 @@ it('accepts repeated and contradictory speech and preserves requested patch weig
 });
 
 it('gives speech, votes and confirmations the 4096-token update and answer budget', async () => {
-  const voting = { update: { persona: { habit: '先听' } }, answer: { kind: 'vote', raised: true, useDeadVote: false } };
+  const voting = { update: { persona: { mood: { kind: 'uneasy' } } }, answer: { kind: 'vote', raised: true, useDeadVote: false } };
   const fake = model(silent, voting, confirm);
   const provider = player({ fetch: fake.fetch });
   await provider.speak(context(), speech, speechCall);
@@ -192,6 +195,39 @@ it('keeps the system fixed across history changes and uses new perceived identit
   expect(changedIdentity).not.toBe(initial);
 });
 
+it('sends only the perceived-role and current bluff cards as the host changes its accepted strategy', async () => {
+  const fake = model(silent);
+  const provider = player({ fetch: fake.fetch, scriptRoleIds: [...scriptRoleIds, 'soldier'],
+    content: { ...content, strategies: { ...content.strategies,
+      cards: { ...content.strategies.cards, soldier: '士兵打法', chef: '厨师打法' } } } });
+  const input = context();
+  for (const [index, roleId] of [null, 'imp', 'imp', 'soldier', 'empath', null].entries()) {
+    await provider.speak({ ...input, log: [...input.log, { ...input.log[0]!, id: 'extra-' + index }],
+      persona: { ...input.persona, mood: { kind: index % 2 ? 'calm' : 'pressed', intensity: 1 } },
+      strategy: { ...input.strategy, note: '本轮笔记 ' + index, bluff: roleId === null ? null : {
+        roleId, why: 'cover', stage: index % 2 ? 'planned' : 'claimed', exit: { when: '需要退水时', line: '我重新说明。' },
+      } } }, speech, speechCall);
+  }
+  const systems = fake.calls.map(call => call.messages[0]!.content);
+  expect(systems.every(system => system.includes('共情者打法'))).toBe(true);
+  expect(systems[0]).not.toBe(systems[1]);
+  expect(systems[1]).toBe(systems[2]);
+  expect(systems[2]).not.toBe(systems[3]);
+  expect(systems[3]).not.toBe(systems[4]);
+  expect(systems[4]).toBe(systems[0]);
+  expect(systems[5]).toBe(systems[0]);
+  const groups = systems.map(system => JSON.parse(system.split('\n\n').at(-1)!).roleStrategies);
+  expect(groups.every(group => group.own.roleId === 'empath' && group.own.text === '共情者打法')).toBe(true);
+  expect(groups.map(group => group.bluff)).toEqual([
+    null, { roleId: 'imp', text: '小恶魔打法' }, { roleId: 'imp', text: '小恶魔打法' },
+    { roleId: 'soldier', text: '士兵打法' }, null, null,
+  ]);
+  const users = fake.calls.map(call => JSON.parse(call.messages[1]!.content));
+  expect(users.every(user => !Object.hasOwn(user, 'bluffStrategy') && !Object.hasOwn(user, 'roleStrategies'))).toBe(true);
+  expect(JSON.stringify(users)).not.toContain('打法');
+  expect(JSON.stringify(fake.calls)).not.toContain('厨师打法');
+});
+
 it('counts and releases each physical request and blocks quota denial before HTTP', async () => {
   const fake = model({ invalid: true }, silent);
   const metrics: LlmPlayerCallMetrics[] = [];
@@ -232,7 +268,11 @@ it('does not return a late acknowledgement after cancel and still accounts for i
   const release = vi.fn(() => { released.resolve(); throw new Error('late release observer'); });
   const controller = new AbortController();
   const fetch: ChatFetch = async () => { started.resolve(); return gate.pending; };
-  const pending = player({ fetch, reserveAttempt: () => release, onRequest: () => row => {
+  const interrupted = vi.fn();
+  const completed = vi.fn();
+  const parsed = vi.fn();
+  const pending = player({ fetch, onTrace: () => ({ interrupted, complete: completed, parsed }),
+    reserveAttempt: () => release, onRequest: () => row => {
     receipt.resolve(row);
     throw new Error('late receipt observer');
   } }).speak(context(), speech, { ...speechCall, signal: controller.signal });
@@ -240,9 +280,12 @@ it('does not return a late acknowledgement after cancel and still accounts for i
   await Promise.race([started.pending, pending]);
   controller.abort();
   await expect(pending).rejects.toMatchObject({ reason: 'cancelled', requests: 1 });
+  expect(interrupted).toHaveBeenCalledWith('aborted');
   gate.resolve(completion(silent));
   expect((await receipt.pending).usage).toEqual({ inputTokens: 12, outputTokens: 7 });
   await released.pending;
+  expect(completed).toHaveBeenCalledWith(expect.objectContaining({ reason: 'aborted', responseText: JSON.stringify(silent) }));
+  expect(parsed.mock.calls).toEqual([[{ status: 'skipped' }]]);
   expect(release).toHaveBeenCalledTimes(1);
 });
 
@@ -341,7 +384,8 @@ it('blocks an expired dispatch after admission and releases the unused reservati
   const receipt = vi.fn();
   const onRequest = vi.fn(() => receipt);
   const onCall = vi.fn();
-  const provider = player({ now: () => clock, fetch, onRequest, onCall, reserveAttempt: () => {
+  const onTrace = vi.fn();
+  const provider = player({ now: () => clock, fetch, onRequest, onTrace, onCall, reserveAttempt: () => {
     // Cross the deadline after the provider's reservation check but before the client dispatches.
     queueMicrotask(() => queueMicrotask(() => { clock = 111; }));
     return release;
@@ -349,6 +393,7 @@ it('blocks an expired dispatch after admission and releases the unused reservati
   const result = await provider.speak(context(), speech, { ...speechCall, deadlineAt: 110 })
     .catch((error: unknown) => error);
 
+  expect(onTrace).not.toHaveBeenCalled();
   expect(clock).toBe(111);
   expect(fetch.mock.calls).toHaveLength(0);
   expect(onRequest).not.toHaveBeenCalled();
@@ -362,6 +407,7 @@ it('blocks an expired dispatch after request serialization without an admission 
   let clock = 100;
   const fetch = vi.fn<ChatFetch>(async () => completion(silent));
   const onRequest = vi.fn();
+  const onTrace = vi.fn();
   const stringify = JSON.stringify;
   const serialization = vi.spyOn(JSON, 'stringify').mockImplementation((...args) => {
     const [value] = args;
@@ -369,9 +415,10 @@ it('blocks an expired dispatch after request serialization without an admission 
     return Reflect.apply(stringify, JSON, args);
   });
   try {
-    const result = await player({ now: () => clock, fetch, onRequest })
+    const result = await player({ now: () => clock, fetch, onRequest, onTrace })
       .speak(context(), speech, { ...speechCall, deadlineAt: 110 }).catch((error: unknown) => error);
 
+    expect(onTrace).not.toHaveBeenCalled();
     expect(clock).toBe(111);
     expect(fetch.mock.calls).toHaveLength(0);
     expect(onRequest).not.toHaveBeenCalled();
@@ -399,4 +446,89 @@ it('dispatches before running the usage observer', async () => {
   expect(startTimes).toEqual([100]);
   expect(result).toMatchObject({ reason: 'timeout', attempts: 1, requests: 1 });
   expect(receipt).toHaveBeenCalledTimes(1);
+});
+
+it.each([200, 502])('traces exact dispatched bodies, credential echoes and independent retry parsing for HTTP %s', async status => {
+  const raw = status === 200 ? '  {bad invalid JSON with primary-secret}' : 'upstream primary-secret\n';
+  const finalText = JSON.stringify({ update: {}, answer: { say: 'backup-secret' } });
+  const finalBody = '  ' + JSON.stringify({ choices: [{ message: { content: finalText } }] }) + '\n';
+  const sent: string[] = [];
+  const events: unknown[] = [];
+  let pendingBody: Promise<string | undefined> | undefined;
+  const provider = player({ loadCredentials: async () => [
+    { model: 'primary', apiKey: 'primary-secret', baseUrl: 'https://model.test' },
+    { model: 'backup', apiKey: 'backup-secret', baseUrl: 'https://model.test' },
+  ], onTrace(info) {
+    events.push(info);
+    return { complete(result) { if (result.pendingResponseBody) pendingBody = result.pendingResponseBody; events.push(result); throw Error('observer'); },
+      parsed(result) { events.push(result); throw Error('observer'); } };
+  }, fetch: async (_url, init) => {
+    sent.push(init.body);
+    return new Response(sent.length === 1 ? raw : finalBody, { status: sent.length === 1 ? status : 200 });
+  } });
+  expect((await provider.speak(context(), speech, speechCall)).answer).toEqual({ say: 'backup-secret' });
+  const kind = status === 200 ? 'repair' : 'fallback';
+  if (status !== 200) expect(await pendingBody).toBe(raw.replace('primary-secret', '[REDACTED]'));
+  expect(events).toEqual([
+    expect.objectContaining({ requestId: binding.requestId, requestBody: sent[0], attempt: 'initial', roleId: 'empath' }),
+    expect.objectContaining({ responseBody: status === 200 ? raw.replace('primary-secret', '[REDACTED]') : undefined, reason: status === 200 ? 'invalid-response' : 'http' }),
+    expect.objectContaining({ requestId: binding.requestId, requestBody: sent[1], attempt: kind }),
+    expect.objectContaining({ responseBody: finalBody.replace('backup-secret', '[REDACTED]'), responseText: finalText.replace('backup-secret', '[REDACTED]') }),
+    { status: 'succeeded', result: { update: {}, answer: { say: '[REDACTED]' } } },
+  ]);
+});
+
+it('scrubs credentials nested inside serialized model text without changing the returned answer', async () => {
+  const key = 'ordinary"quoted\\token';
+  const text = JSON.stringify({ update: {}, answer: { say: key } });
+  const wire = JSON.stringify({ choices: [{ message: { content: text } }] });
+  let body = '';
+  const output = await player({
+    loadCredentials: async () => [{ baseUrl: 'https://model.test', apiKey: key, model: 'model' }],
+    fetch: async () => new Response(wire),
+    onTrace: () => ({ parsed() {}, complete(receipt) { body = receipt.responseBody!; } }),
+  }).speak(context(), speech, speechCall);
+  expect(output.answer).toEqual({ say: key });
+  expect(JSON.parse(JSON.parse(body).choices[0].message.content).answer.say).toBe('[REDACTED]');
+});
+
+it('scrubs recoverable nested escapes from truncated text while preserving unrelated wire bytes', async () => {
+  const key = 'ordinary"quoted\\token';
+  let echoed = JSON.stringify({ echo: key });
+  let safe = JSON.stringify({ echo: '[REDACTED]' });
+  for (let depth = 0; depth < 4; depth++) {
+    echoed = JSON.stringify({ message: echoed });
+    safe = JSON.stringify({ message: safe });
+  }
+  const before = 'not-json \\u0042  ' + '\n';
+  const after = ' malformed \\u12XY';
+  const received = before + echoed.slice(0, -2) + after;
+  let captured: string | undefined;
+  await player({ loadCredentials: async () => [{ baseUrl: 'https://model.test', model: 'm', apiKey: key }],
+    onTrace: () => ({ parsed() {}, complete(info) { captured = info.responseBody; } }),
+    fetch: async () => new Response(received),
+  }).speak(context(), speech, speechCall).catch(() => {});
+  expect(captured).toBe(before + safe.slice(0, -2) + after);
+});
+
+it('dispatches fallback and releases reservations while a diagnostic HTTP error body remains unread', async () => {
+  const body = deferred<string>();
+  const events: string[] = [];
+  let errorBody: Promise<string | undefined> | undefined;
+  const pending = player({ onTrace: () => ({ parsed() {}, complete(info) {
+    if (info.reason === 'http') errorBody = info.pendingResponseBody;
+  } }), reserveAttempt: () => { events.push('reserve'); return () => { events.push('release'); }; },
+    fetch: async () => {
+      const count = events.filter(event => event === 'send').length;
+      events.push('send');
+      if (count === 0) return { ok: false, status: 503, text: () => body.pending, json: async () => null };
+      return completion(silent);
+    },
+  }).speak(context(), speech, speechCall);
+  try {
+    await new Promise<void>(resolve => setImmediate(resolve));
+    expect(events).toEqual(['reserve', 'send', 'release', 'reserve', 'send', 'release']);
+    await expect(pending).resolves.toMatchObject(silent);
+  } finally { body.resolve('late diagnostic'); await pending; }
+  expect(await errorBody).toBe('late diagnostic');
 });

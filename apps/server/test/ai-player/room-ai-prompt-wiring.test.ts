@@ -13,7 +13,7 @@ function modelInput(): PlayerContext {
     information: [{ id: 'j1', day: 0, phase: 'night', text: '正式信息。' }],
     actions: [{ id: 'j2', day: 0, phase: 'night', text: '选择2号。' }],
     log: [{ id: 'chat1', day: 1, phase: 'day', kind: 'chat', from: 2, to: 1, text: '原话：“我不是恶魔。”' }],
-    ...createInitialPlayerState([2], { habit: '直接。', example: '你有证据吗？' }),
+    ...createInitialPlayerState([2], { cardId: 'pink-elf' }),
   };
 }
 

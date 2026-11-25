@@ -131,7 +131,7 @@ it('preserves an ordinary lobby, simulator and account history through an admiss
   try {
     const login = await fetch(origin + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: 'traveler', password: PASSWORD, ...captchaInput(server) }) });
-    const owner = (await json<{ profile: {id: string} }>(login)).profile;
+    expect((await json<{ profile: {id: string} }>(login)).profile.id).toBeTruthy();
     const headers = { Cookie: login.headers.get('set-cookie')!.split(';')[0]!, 'Content-Type': 'application/json' };
     const read = (path: string) => fetch(origin + path, { headers });
     const post = (path: string, body: unknown) => fetch(origin + path, { method: 'POST', headers, body: JSON.stringify(body) });
@@ -151,7 +151,8 @@ it('preserves an ordinary lobby, simulator and account history through an admiss
       rolePresets: roles.map((role, i) => ({ seat: i + 1, role })) } });
     await json(start());
     expect((await releaseStatus(origin)).active.simulator).toBe(1);
-    const historyPath = '/api/accounts/' + owner.id + '/games';
+    expect(await json(read('/api/games?source=simulation'))).toMatchObject({ items: [{ gameId: expect.any(String), status: 'running' }] });
+    const historyPath = '/api/games?source=room';
     const history = await json(read(historyPath));
     writeFileSync(marker, 'operator');
     expect((await ownedRoom()).activeRoom.id).toBe(room.id);
@@ -163,6 +164,7 @@ it('preserves an ordinary lobby, simulator and account history through an admiss
     session = simulationResponseSchema.parse(await json(post('/api/single-player/' + sim, { type: 'restart' }))).state!;
     const blocked = await start();
     expect(blocked.ok).toBe(false);
+    expect((await json<{ items: unknown[] }>(read('/api/games?source=simulation'))).items).toHaveLength(1);
     expect(await blocked.json()).toMatchObject({ error: { code: 'game-busy' } });
     expect(await releaseStatus(origin)).toMatchObject({ drained: true, active: { ordinary: 0, simulator: 0 } });
     rmSync(marker);

@@ -3,7 +3,7 @@
 每次发言或游戏操作使用 `player-turn-v1`。模型收到两条消息，一条 `system`，一条 `user`。
 
 ~~~text
-system = 共用提示 + 认知阵营指引 + 输出说明 + 公开剧本角色表 + 认知角色打法卡
+system = 共用提示 + 认知阵营指引 + 输出说明 + 公开剧本角色表 + roleStrategies（本角色与当前伪装角色）
 user   = self + information + actions + log + memory + strategy + persona + task + contract
 ~~~
 
@@ -15,7 +15,9 @@ user   = self + information + actions + log + memory + strategy + persona + task
 
 - 阵营指引随 `self.alignment` 选善良、邪恶或未知版。善良通常在完整报告与部分透露之间权衡，也能假跳挡刀、钓话、掩护或拖延。邪恶通常用假话或只评价别人维持掩护，也能说真话争取信任。认知未知时保留不确定性，从已知线索出发。
 - 剧本角色表包含公开清单中的所有允许角色，每项提供注册 ID、名称与公开能力简介。模型看到的是可能出现的角色集合。正式操作的允许选项来自本次任务。
-- 只注入本席认知角色的一张短打法卡。卡片用白话说明局势、真话与假跳的取舍、收场和转折。认知角色未知时使用未知卡。
+- system 末尾的只读 `roleStrategies` 统一提供 `own` 和 `bluff`。`own` 为 `{ roleId, text }`，对应本席认知角色；认知未知时 `roleId` 为 `null`，使用未知卡。`bluff` 按当前已接受状态的 `strategy.bluff.roleId` 提供另一张 `{ roleId, text }`；没有伪装或与本角色相同时为 `null`。最多两张卡，不提供其他角色的打法卡。卡片用白话说明局势、真话与假跳的取舍、收场和转折。
+
+伪装角色须在公开剧本中且有对应策略卡，缺卡明确报错；不依据聊天中的声明选卡。切换或清空伪装时替换或移除旧卡。`roleStrategies` 不属于 `PlayerContext` 或可回写的 `update`，实际能力与操作资格仍由 `self`、`task` 给出。
 
 下表展示能力简介的粒度。角色 ID 采用 `packages/characters/src/registry.ts` 注册插件使用的精确拼写。
 
@@ -29,11 +31,11 @@ user   = self + information + actions + log + memory + strategy + persona + task
 | 圣徒 | `saint` | 能力有效时，死于处决会使自己的阵营落败。 |
 | 小恶魔 | `imp` | 除首夜外每夜选一名玩家杀害。用此能力自杀时，一名存活爪牙可能接任小恶魔。 |
 
-通用硬提示、阵营指引、任务说明、输出说明和格式重试文案来自 [玩家提示目录](../../../packages/llm/content/player/)。角色策略卡、人设卡、公开能力和完整知识资料由 [共享内容包](../../../packages/content/README.md)提供。说书人与 Wiki 按需读取完整资料，玩家用公开能力与本席打法卡。
+通用硬提示、阵营指引、任务说明、输出说明和格式重试文案来自 [玩家提示目录](../../../packages/llm/content/player/)。角色策略卡、人设卡、公开能力和完整知识资料由 [共享内容包](../../../packages/content/README.md)提供。说书人与 Wiki 按需读取完整资料，玩家用公开能力、本席及当前伪装角色的打法卡。
 
 ### 固定前缀与容量
 
-固定前缀按协议版本、提示摘要 `promptDigest`、共享内容摘要 `contentDigest`、公开剧本角色清单、规则资料版本、本席认知角色和认知阵营复用。任一项改变都需要新前缀。正式送达的认知角色或阵营变化使依赖旧认知的未提交请求失效，使用本局绑定的内容快照重建。任务切换和聊天增长只改变 `user`。实际缓存命中与计费以模型供应商回报为准。
+固定前缀按协议版本、提示摘要 `promptDigest`、共享内容摘要 `contentDigest`、公开剧本角色清单、规则资料版本、本席认知角色、认知阵营和不同伪装角色 ID 复用。任一项改变都需要新前缀。正式送达的认知角色或阵营变化使依赖旧认知的未提交请求失效，使用本局绑定的内容快照重建。已接受的伪装角色切换或清空时，下一请求重建 system。无伪装与伪装为本角色都按 `bluff: null` 复用相同前缀。任务切换、聊天增长、笔记、姿态和情绪变化只改变 `user`。实际缓存命中与计费以模型供应商回报为准。
 
 服务端可配置 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS`。两条消息的内容总 UTF-16 长度超限时，provider 在出站前报告容量错误。默认发送本席完整可见日志，输出预算为 4096 tokens。
 

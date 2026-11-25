@@ -1,10 +1,11 @@
+import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createCredentialCipher } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
-  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
+  createInMemoryFriendRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, clientRequestSchema, snapshotSchema, type ClientRequest, type AccountProfileDto, type RoomViewDto } from '@ticktale/protocol';
 import { createAccountServices } from '../../src/application/accounts/services.js';
@@ -18,7 +19,7 @@ afterEach(async () => { await dispose?.(); dispose = undefined; vi.unstubAllGlob
 
 it('connects an AI room to the saved model through the LLM package while the owner remains a player', async () => {
   const services = createAccountServices(
-    createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
+    createInMemoryAccountRepository(), createInMemoryFriendRepository(), createMemoryRecordRepositories(),
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     {
       sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(),

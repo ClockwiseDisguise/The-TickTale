@@ -76,3 +76,5 @@ export type {
   AccountStats, GameDetail, GameDetailPlayer, GameHistory, GameHistoryEntry, GameJournalPage, GameJournalRead,
   GamePlayerResult, GameResult, GameStatsCount, GameStatsRepository, GameStatsService, GameStatsSummary, SetFavoriteResult,
 } from './stats/game-stats.js';
+export * from './stats/game-archive.js';
+export * from './stats/llm-request-records.js';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyStatePatch, createInitialPlayerState } from '../src/player/state.js';
 import type { PlayerState, PlayerStatePatch } from '../src/player/types.js';
 
-const persona = { habit: '先表态。', example: '先说你的读数。' };
+const persona = { cardId: 'pink-elf' } as const;
 const scope = { seats: [1, 2, 4, 5], roleIds: ['empath', 'imp', 'poisoner', 'monk', 'chef', 'saint'] };
 const initial = () => createInitialPlayerState([2, 4], persona);
 const claimed = {
@@ -11,21 +11,24 @@ const claimed = {
 } as const;
 
 describe('player state', () => {
-  it('initializes other seats and uses only persona card text', () => {
-    const card = { id: 'plain', name: '直白', ...persona, mood: { kind: 'angry', intensity: 3 } };
-    const before = createInitialPlayerState([2, 4], card);
+  it('initializes other seats and keeps persona text out of runtime state', () => {
+    const before = createInitialPlayerState([2, 4], persona);
     expect(before).toEqual({
       memory: {
         ownInfoTrust: 0.5, suspicion: { 2: '中立', 4: '中立' },
         realRole: { 2: { candidates: [], note: '' }, 4: { candidates: [], note: '' } }, links: [],
       },
       strategy: { bluff: null, stance: 'watch', disclose: 'others-only', push: null, note: '' },
-      persona: { ...persona, mood: { kind: 'calm', intensity: 1 } },
+      persona: { cardId: 'pink-elf', mood: { kind: 'calm', intensity: 1 } },
     });
     const after = applyStatePatch(before, { persona: { mood: { kind: 'uneasy', intensity: 2 } } }, scope);
     expect(after.persona.mood).toEqual({ kind: 'uneasy', intensity: 2 });
+    expect(after.persona.cardId).toBe('pink-elf');
     expect(before.persona.mood).toEqual({ kind: 'calm', intensity: 1 });
-    expect(card.mood).toEqual({ kind: 'angry', intensity: 3 });
+  });
+
+  it('rejects persona text written back into state', () => {
+    expect(() => applyStatePatch(initial(), { persona: { who: '改写' } } as PlayerStatePatch, scope)).toThrow();
   });
 
   it('preserves all values for an empty update', () => {
@@ -171,7 +174,7 @@ describe('player state', () => {
     { persona: { mood: { intensity: 0 } } },
     { persona: { mood: { intensity: 1.5 } } },
     { persona: { mood: { kind: 'sad' } } },
-    { persona: { habit: null } },
+    { persona: { who: null } },
     { persona: { id: 'card' } },
   ])('rejects an invalid patch %# without changing state', patch => {
     const before = initial();

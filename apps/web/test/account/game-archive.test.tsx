@@ -1,0 +1,297 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ProfilePage } from '../../src/features/account/ProfilePage';
+import { AdminPage } from '../../src/features/admin/AdminPage';
+import { profile } from '../fixtures/snapshots';
+import { journalEntry } from '../fixtures/journal';
+
+const game = { gameId: 'g1', roomId: 'r1', title: '月下小镇', source: 'room', roster: 'mixed', storytellerType: 'ai',
+  startedAt: 100, endedAt: null, status: 'running', winner: null, revealed: false, incomplete: false };
+const mine = { ...game, canFavorite: false, favorited: false };
+const trace = { attemptId: 'try1', requestId: 'req1', kind: 'initial', gameId: 'g1', roomId: 'r1', actorId: 'actor1',
+  actorKind: 'player', roleId: null, seat: 1, day: 1, task: 'speak', model: 'test-model', startedAt: 100,
+  completedAt: 102, durationMs: 2, promptDigest: null, contentDigest: null, status: 'failed', usage: null,
+  parseStatus: 'skipped', executionStatus: 'unknown', expired: false };
+const body = { ...trace, requestBody: '{"prompt":"私有提示"}', responseBody: null, responseText: null, parsedResult: null,
+  executionResult: null, error: { code: 'http-error' } };
+const page = (items: unknown[], nextCursor: unknown = null) => ({ items, nextCursor });
+const chat = (order: number, text: string) => ({ id: 'chat-' + order, order, payload: { kind: 'chat', entry: {
+  seq: order, at: 120, body: text, sender: { accountId: 'other', displayName: '村民' } } } });
+beforeEach(() => {
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+function own() {
+  render(<ProfilePage profile={profile} transport={{ updateProfile: vi.fn() }} activeRoom={null} onResume={vi.fn()}
+    onUpdate={vi.fn()} onHome={vi.fn()} notify={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: '我的对局' }));
+}
+it('pages and filters own independent archives and renders the permitted event stream', async () => {
+  const fetcher = vi.fn(async (path: string) => {
+    const url = new URL(path, 'http://local');
+    if (url.pathname === '/api/games/g1/events') return Response.json({ scope: 'visible', ...page([
+      chat(1, '公开聊天'), { id: 'event2', order: 2, payload: { kind: 'journal', entry: journalEntry(24, { type: 'choice.passed', chooserSeat: 1, displayRole: 'monk', choiceKind: 'player' }) } },
+    ]) });
+    if (url.pathname === '/api/games/g1') return Response.json({ ...mine, participants: [] });
+    if (url.pathname !== '/api/games') throw Error(path);
+    return Response.json(page([mine], { at: 100, gameId: 'g1' }));
+  });
+  vi.stubGlobal('fetch', fetcher); own();
+  const opened = () => screen.findByRole('button', { name: /查看对局.*月下小镇/ });
+  await opened();
+  for (const value of ['human', 'ai', 'mixed']) {
+    fireEvent.change(screen.getByLabelText('玩家阵容'), { target: { value } });
+    await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).toContain('roster=' + value));
+    await opened();
+  }
+  for (const value of ['interrupted', 'running']) {
+    fireEvent.change(screen.getByLabelText('对局状态'), { target: { value } });
+    await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).toContain('status=' + value));
+    await opened();
+  }
+  fireEvent.click(screen.getByRole('button', { name: '下一页' }));
+  await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).toContain('afterGameId=g1'));
+  expect(fetcher.mock.calls.at(-1)?.[0]).toContain('roster=mixed');
+  fireEvent.click(await opened());
+  await screen.findByText('公开聊天');
+  expect(document.querySelector('.journal-summary')?.textContent).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /AI 调试/ })).toBeNull();
+  expect(fetcher.mock.calls.some(([path]) => path.includes('/admin/'))).toBe(false);
+});
+it('replaces the visible stream after reveal, even when its page previously had no next cursor', async () => {
+  let revealed = false;
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path.startsWith('/api/games/g1/events')) return Response.json({ scope: revealed ? 'full' : 'visible',
+      ...page(path.includes('scope=full') ? [] : [chat(1, revealed ? '完整流中的发言' : '局内投影')]) });
+    if (path === '/api/games/g1') return Response.json({ ...mine, status: revealed ? 'finished' : 'running', revealed, participants: [] });
+    return Response.json(page([mine]));
+  }));
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }); own();
+  fireEvent.click(await screen.findByRole('button', { name: /查看对局.*月下小镇/ }));
+  await screen.findByText('局内投影'); revealed = true;
+  await act(async () => { vi.advanceTimersByTime(3000); });
+  await screen.findByText('完整事件');
+  expect(screen.queryByText('局内投影')).toBeNull();
+  expect(vi.mocked(fetch).mock.calls.some(([p]) => String(p).includes('scope=visible') && String(p).includes('afterOrder=1'))).toBe(true);
+});
+it('moves from a game to its attempts, reads only the selected body, refreshes late HTTP text and clears access on denied export', async () => {
+  let visits = 0;
+  let late!: (response: Response) => void;
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    if (path.startsWith('/api/admin/games/g1/events')) return Response.json({ scope: 'full', ...page([]) });
+    if (path === '/api/admin/games/g1') return Response.json({ ...game, participants: [] });
+    if (path.startsWith('/api/admin/games')) return Response.json(page([game]));
+    if (path.endsWith('/export')) return Response.json({}, { status: 403 });
+    if (path === '/api/admin/llm-requests/try1') {
+      visits++;
+      if (visits === 3) return new Promise<Response>(done => { late = done; });
+      return Response.json({ ...body, responseBody: visits === 2 ? '<script>late</script>' : null });
+    }
+    if (path.startsWith('/api/admin/llm-requests?gameId=g1')) return Response.json(page([trace, { ...trace, attemptId: 'try2' }]));
+    throw Error(path);
+  });
+  vi.stubGlobal('fetch', fetcher); vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: '对局记录' }));
+  fireEvent.click(await screen.findByRole('button', { name: /查看对局.*月下小镇/ }));
+  fireEvent.click(await screen.findByRole('button', { name: '查看本局 AI 调试' }));
+  fireEvent.click(await screen.findByRole('button', { name: /查看请求 try1/ }));
+  await screen.findByText(/私有提示/);
+  await act(async () => { vi.advanceTimersByTime(3000); });
+  await screen.findByText('<script>late</script>');
+  expect(fetcher.mock.calls.some(([p]) => p.endsWith('/try2'))).toBe(false);
+  await act(async () => { vi.advanceTimersByTime(3000); });
+  fireEvent.click(screen.getByRole('button', { name: '下载 JSON' }));
+  await screen.findByText(/管理权限已失效/);
+  await act(async () => { late(Response.json(body)); });
+  expect(screen.queryByText(/私有提示/)).toBeNull();
+  const calls = fetcher.mock.calls.length;
+  await act(async () => { vi.advanceTimersByTime(9000); });
+  expect(fetcher.mock.calls.length).toBe(calls);
+});
+it('writes favorites only on eligible references and retains independent archives after leaving the window', async () => {
+  let saved = false;
+  const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path.endsWith('/favorite')) { saved = init?.method === 'PUT'; return Response.json({ ok: true }); }
+    if (path.startsWith('/api/games/g1/events')) return Response.json({ scope: 'visible', ...page([]) });
+    if (path === '/api/games/g1') return Response.json({ ...mine, participants: [] });
+    const eligible = { ...mine, gameId: 'g2', title: '已结算的对局', status: 'finished', roster: 'human', canFavorite: true, favorited: saved };
+    return Response.json(page(path.includes('favorites=true') ? (saved ? [eligible] : []) : [eligible, mine]));
+  });
+  vi.stubGlobal('fetch', fetcher); own();
+  fireEvent.click(await screen.findByRole('button', { name: '收藏对局 g2' }));
+  await screen.findByRole('button', { name: '取消收藏对局 g2' });
+  expect(screen.queryByRole('button', { name: '收藏对局 g1' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '收藏对局' }));
+  fireEvent.click(await screen.findByRole('button', { name: '取消收藏对局 g2' }));
+  await screen.findByText('没有符合条件的对局');
+  expect(fetcher.mock.calls.filter(([p]) => p.endsWith('/favorite')).map(([, init]) => init?.method)).toEqual(['PUT', 'DELETE']);
+  fireEvent.click(screen.getByRole('button', { name: '全部对局' }));
+  fireEvent.click(await screen.findByRole('button', { name: /查看对局.*月下小镇/ }));
+  await screen.findByText(/本局不在可收藏范围内/);
+});
+it('sends attempt filters and cursor, distinguishes unknown usage and execution expiry, and exports the authenticated DTO', async () => {
+  const current = { ...trace, executionStatus: 'expired' };
+  const exported = { ...body, ...current, responseText: '附件专用内容', parsedResult: { full: ['保留完整结果'] } };
+  const create = vi.fn(() => 'blob:test');
+  vi.stubGlobal('URL', class extends URL { static override createObjectURL = create; });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    if (path.endsWith('/export')) return Response.json(exported);
+    if (path.endsWith('/try1')) return Response.json({ ...body, ...current });
+    return Response.json(page([current], { startedAt: 100, attemptId: 'try1' }));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'AI 调试' }));
+    for (const [label, value] of [['模型', 'test-model'], ['任务', 'speak'], ['操作者 ID', 'actor1'], ['请求开始时间（从）', '2026-11-10T11:00'], ['请求开始时间（至）', '2026-11-12T11:00']] as const) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.change(screen.getByLabelText('传输状态'), { target: { value: 'failed' } });
+    fireEvent.click(screen.getByRole('button', { name: '筛选请求' }));
+    await screen.findByRole('button', { name: '查看请求 try1' });
+    fireEvent.click(screen.getByRole('button', { name: '下一页' }));
+    await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).toContain('afterAttemptId=try1'));
+    const search = new URL(fetcher.mock.calls.at(-1)![0], 'http://local').searchParams;
+    expect(Object.fromEntries(search)).toMatchObject({ actorId: 'actor1', model: 'test-model', task: 'speak', status: 'failed',
+      startedFrom: String(new Date('2026-11-10T11:00').getTime()), startedTo: String(new Date('2026-11-12T11:00').getTime()), afterStartedAt: '100' });
+    fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
+    await screen.findByText('执行已超时'); expect(screen.getByText('未报告')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '下载 JSON' }));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    const blob = (create.mock.calls as unknown as [[Blob]])[0][0];
+    const contents = await new Promise<string>(done => { const reader = new FileReader(); reader.onload = () => done(String(reader.result)); reader.readAsText(blob); });
+    expect(JSON.parse(contents)).toEqual(exported);
+    expect(click).toHaveBeenCalledOnce();
+  } finally { click.mockRestore(); }
+});
+it('hides the displayed body immediately when list metadata expires before a pending detail read', async () => {
+  let expired = false;
+  const recovered = { ...trace, parseStatus: 'interrupted' };
+  let finish!: (response: Response) => void;
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    if (path === '/api/admin/llm-requests/try1') {
+      if (!expired) return Response.json({ ...body, ...recovered });
+      return new Promise<Response>(done => { finish = done; });
+    }
+    return Response.json(page([{ ...recovered, expired }]));
+  });
+  vi.stubGlobal('fetch', fetcher); vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 调试' }));
+  fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
+  await screen.findByText(/私有提示/);
+  expect(screen.getByText('进程中断，解析结果未确认')).toBeTruthy();
+  expired = true;
+  await act(async () => { vi.advanceTimersByTime(3000); });
+  expect(screen.queryByText(/私有提示/)).toBeNull();
+  expect(screen.getByText(/调试正文已到期/)).toBeTruthy();
+  await act(async () => { finish(Response.json(body)); });
+  expect(screen.queryByText(/私有提示/)).toBeNull();
+});
+
+async function pollArchive() {
+  await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+}
+
+it.each(['pending filter', 'full first page'])('keeps validating an open attempt after it leaves the %s', async reason => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  let leftPage = false;
+  let executionStatus = 'unknown';
+  let expired = false;
+  let forbidden = false;
+  const replacement = Array.from({ length: 25 }, (_, i) => ({ ...trace, attemptId: 'new-' + i }));
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    const current = { ...trace, status: reason === 'pending filter' && !leftPage ? 'pending' : 'succeeded', executionStatus, expired };
+    if (path === '/api/admin/llm-requests/try1') {
+      if (forbidden) return Response.json({}, { status: 403 });
+      return Response.json({ ...body, ...current, requestBody: expired ? null : body.requestBody });
+    }
+    const url = new URL(path, 'http://local');
+    if (url.pathname !== '/api/admin/llm-requests') throw Error(path);
+    if (!leftPage) return Response.json(page([current]));
+    if (url.searchParams.get('status') === 'pending') return Response.json(page([]));
+    return Response.json(page(replacement, { startedAt: 100, attemptId: 'new-24' }));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 调试' }));
+  if (reason === 'pending filter') {
+    fireEvent.change(screen.getByLabelText('传输状态'), { target: { value: 'pending' } });
+    fireEvent.click(screen.getByRole('button', { name: '筛选请求' }));
+  }
+  fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
+  await screen.findByText(/私有提示/);
+  leftPage = true;
+  for (let i = 0; i < 12; i++) await pollArchive();
+  executionStatus = 'accepted';
+  await pollArchive();
+  expect(screen.getByText('已采纳')).toBeTruthy();
+
+  if (reason === 'pending filter') expired = true;
+  else forbidden = true;
+  await pollArchive();
+  expect(screen.queryByText(/私有提示/)).toBeNull();
+  expect(screen.getByText(expired ? /调试正文已到期/ : /管理权限已失效/)).toBeTruthy();
+  const details = () => fetcher.mock.calls.filter(([path]) => path === '/api/admin/llm-requests/try1').length;
+  const reads = details();
+  await pollArchive();
+  expect(details()).toBe(reads);
+  expect(fetcher.mock.calls.some(([path]) => path.includes('/llm-requests/new-'))).toBe(false);
+});
+
+it.each(['', 'running'])('discovers newly started games from an empty admin first page with status "%s"', async status => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  let items: (typeof game)[] = [];
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    return Response.json(page(items));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: '对局记录' }));
+  if (status) fireEvent.change(screen.getByLabelText('对局状态'), { target: { value: status } });
+  await screen.findByText(status ? '没有符合条件的对局' : '还没有对局记录');
+  items = [game];
+  await pollArchive();
+  expect(screen.getByRole('button', { name: /查看对局.*月下小镇/ })).toBeTruthy();
+  items = [];
+  await pollArchive();
+  expect(screen.queryByText('月下小镇')).toBeNull();
+  items = [{ ...game, gameId: 'g2', title: '次日的小镇' }];
+  await pollArchive();
+  expect(screen.getByText('次日的小镇')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: '账号管理' }));
+  const reads = () => fetcher.mock.calls.filter(([path]) => path.startsWith('/api/admin/games')).length;
+  const previous = reads();
+  await pollArchive();
+  expect(reads()).toBe(previous);
+});
+
+it('receives a very late raw response for a selected cancelled attempt with unchanged metadata', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  const cancelled = { ...trace, status: 'cancelled', executionStatus: 'cancelled' };
+  let raw: string | null = null;
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    if (path.endsWith('/try1')) return Response.json({ ...body, ...cancelled, responseBody: raw });
+    return Response.json(page([cancelled, { ...cancelled, attemptId: 'try2' }]));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 调试' }));
+  fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
+  await screen.findByText(/私有提示/);
+  for (let i = 0; i < 12; i++) await pollArchive();
+  raw = '迟到的原始响应';
+  await pollArchive();
+  expect(screen.getByText(raw)).toBeTruthy();
+  expect(fetcher.mock.calls.some(([path]) => path.endsWith('/try2'))).toBe(false);
+});

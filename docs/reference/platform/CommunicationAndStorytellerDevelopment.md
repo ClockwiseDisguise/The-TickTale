@@ -101,7 +101,7 @@ const request: ClientRequest = {
 
 ## 战绩与胜率接口
 
-`GET /api/accounts/:accountId/stats` 返回该账号已结束联机对局的计数；身份只从 Cookie 推导，未登录返回 `401`。路径段按账号 id 校验（百分号解码后须为 1–128 位字母/数字/下划线/连字符），格式非法返回 `400 invalid-request`，查无有效账号返回 `404 account-not-found`。响应按 `@ticktale/protocol` 的 `accountStatsSchema` 校验：
+`GET /api/accounts/:accountId/stats` 返回该账号已结算的全真人玩家正式对局计数，AI 主持沿用同一口径；身份只从 Cookie 推导，未登录返回 `401`。路径段按账号 id 校验（百分号解码后须为 1–128 位字母/数字/下划线/连字符），格式非法返回 `400 invalid-request`，查无有效账号返回 `404 account-not-found`。响应按 `@ticktale/protocol` 的 `accountStatsSchema` 校验：
 
 ```json
 {
@@ -116,18 +116,25 @@ const request: ClientRequest = {
 
 接口只返回原始计数，胜率由前端按 `wins / games` 换算（`games` 为 0 时如何显示由前端约定）；`byAlignment` 两个阵营恒在，`byRole` 只列出实际玩过的角色，按对局数降序、角色 id 升序。每局每名入座玩家只记一条，键为 `(accountId, gameId)`，重复结束同一局不会重复计数；记录的是终局真实角色与阵营（酒鬼的伪装身份不进入统计），胜负按终局阵营判定。累计统计独立保存，不会因为对局引用被保留窗口裁剪而回退。战绩可见性为三档：`public` 对所有登录玩家可见，`friends` 仅好友可见，`private` 仅本人可见。查看者无权读取时返回 `403 forbidden`；本人始终可查看自己的统计。设置接口为 `PATCH /api/accounts/me/records-visibility`，请求体 `{ recordsVisibility }`。
 
-`GET /api/accounts/:accountId/games` 返回账号视角的最近对局与收藏，身份、路径校验与可见性规则同上：
+### 对局档案与收藏
 
-```json
-{
-  "recent": [
-    { "gameId": "8b1c...", "role": "washerwoman", "alignment": "good", "won": true, "endedAt": 1760000000000, "favorited": false }
-  ],
-  "favorites": []
-}
-```
+`GET /api/games` 读取本人实际参与的档案。列表支持 `source`（room/simulation/legacy）、`roster`（human/mixed/ai）、`storytellerType`（human/ai/unknown）、`status`（running/finished/interrupted），以及普通账号的 `favorites=true`。响应包含 `items` 和可空的 `nextCursor`。默认每页 25 项，上限 100。后续页沿用筛选并同时传 `afterAt`、`afterGameId`。
 
-`recent` 是最近 20 条引用（含已收藏的局），按 `endedAt` 降序；`favorites` 只含 `favorited=true` 的引用，最多 20 条，可以落在 `recent` 窗口之外。账号只保留最近 20 条引用，引用全部消失的共享对局记录会被删除。收藏切换为 `PUT /api/accounts/me/games/:gameId/favorite` 与 `DELETE` 同一路径；满 20 条后继续收藏返回 `409 favorite-limit-reached`，引用不在保留范围内返回 `404 game-record-not-found`。单局详情由 `GET /api/accounts/:accountId/games/:gameId` 返回 `{ gameId, winner, endedAt, players }`，`players` 按座位升序，含入房时的昵称快照（终局写入）、角色、阵营、胜负与存活；沿用同一可见性门禁，目标账号已不保留该局引用时返回 `404 game-record-not-found`。详情不含局内私密能力日志；公开事件时间线尚未落库，完整历史分页与复盘仍不提供。
+`GET /api/games/:gameId` 返回摘要和参与者快照，`GET /api/games/:gameId/events` 返回正式事件与开局后公开聊天。进行中和中断时按已公开或实际送达查看者的内容投影，真实终局揭示后才开放全流。事件支持 `limit`（默认 100，上限 200）。续读传 `scope`、`afterOrder`。读到当前末尾后可用最后一个可见序号增量刷新。服务返回的 scope 从 visible 变为 full 时，客户端替换事件列表。普通账号缺少参与关系时返回 404。账号统计可见性、好友关系和退出房间都不改变开局时登记的参与关系。
+
+收藏使用 `PUT` 或 `DELETE /api/accounts/me/games/:gameId/favorite`，每次校验参与关系及账号引用。列表返回 `favorited` 与 `canFavorite`。可收藏最近 20 场战绩引用，收藏最多 20 场，超出返回 `409 favorite-limit-reached`。引用滑出窗口后独立档案仍可读取。
+
+### 管理员对局记录与 AI 调试
+
+`/api/admin/games` 提供同形的列表、详情与事件 GET，按管理员身份读取全部对局和完整时间线。管理员在普通路径上仍按本人参与关系读取。调试接口每次重新鉴权，返回 `Cache-Control: no-store`。未登录返回 401，非管理员返回 403。
+
+| GET 路径 | 内容 |
+| --- | --- |
+| `/api/admin/llm-requests` | 物理调用元数据，含逻辑 requestId、attemptId、初次/修复/备用类型、用量及三类状态 |
+| `/api/admin/llm-requests/:attemptId` | 完整请求、原始响应、回复文本、解析与执行结果、错误分类 |
+| `/api/admin/llm-requests/:attemptId/export` | 重新鉴权的单次调用 JSON 附件 |
+
+调试列表支持 `gameId`、`actorId`、`actorKind`、`roleId`、`seat`、`task`、`model`、`status`，以及毫秒时间戳 `startedFrom` 和 `startedTo`。单页默认 25 条，最大 100 条，用 `afterStartedAt` 和 `afterAttemptId` 继续。用量为空表示尚无实际回执。执行超时使用 `executionStatus=expired`，正文清理后使用独立的 `expired=true` 标记。仅选中详情读取正文，迟到的 HTTP 错误正文可在传输失败之后补入。
 
 ## 说书人适配器
 

@@ -1,3 +1,5 @@
+import type { createModelTrace } from './model-trace.js';
+
 export interface RequestUsage { readonly inputTokens: number; readonly outputTokens: number }
 export interface RequestReceipt { readonly usage: RequestUsage | null; readonly durationMs: number }
 export type RequestTask = 'public-chat' | 'human-private-chat' | 'ai-private-chat' | 'ability' | 'nomination' | 'vote' | 'storyteller';
@@ -30,6 +32,7 @@ export const DEFAULT_CHAT_TEMPERATURE = 0.7;
 /** 本包不依赖 Node 类型；这里只声明 fetch 与取消信号用到的结构。 */
 export interface AbortSignalLike {
   readonly aborted: boolean;
+  readonly reason?: unknown;
   addEventListener?(type: 'abort', listener: () => void, options?: { readonly once?: boolean }): void;
   removeEventListener?(type: 'abort', listener: () => void): void;
 }
@@ -37,6 +40,7 @@ export interface AbortSignalLike {
 export interface ChatHttpResponse {
   readonly ok: boolean;
   readonly status: number;
+  text?(): Promise<string>;
   json(): Promise<unknown>;
 }
 
@@ -87,6 +91,8 @@ export type ModelAttemptGate = (weight: ModelAttemptWeight, signal: AbortSignalL
 export interface ChatCompletionRequest extends LlmModelCredential {
   /** Synchronous reservation immediately before a physical request. Denial never emits usage. */
   readonly reserveAttempt?: ModelAttemptGate;
+  readonly beforeDispatch?: (signal: AbortSignalLike) => void;
+  readonly trace?: ReturnType<typeof createModelTrace>;
   readonly onRequestStarted?: () => void;
   readonly onRequestFinished?: (receipt: RequestReceipt) => void;
   readonly messages: readonly PromptMessage[];
@@ -154,15 +160,23 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
 
   const controller = new Controller();
   let timedOut = false;
+  const deadline = Date.now() + timeoutMs;
   const timer = runtime.setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
   const external = request.signal;
-  const abort = () => controller.abort();
+  const abort = () => { if (external?.reason === 'timeout') timedOut = true; controller.abort(); };
+  const interruptTrace = () => request.trace?.interrupt(timedOut ? 'timeout' : 'aborted');
   if (external?.aborted) abort();
   else external?.addEventListener?.('abort', abort, { once: true });
 
   let started: number | undefined;
   let release: (() => void) | undefined;
   let usage: RequestUsage | null = null;
+  let receivedBody = false;
+  let responseBody: string | undefined;
+  let responseText: string | undefined;
+  let pendingResponseBody: Promise<string | undefined> | undefined;
+  let reason: ChatCompletionFailure | undefined;
+  let httpStatus: number | undefined;
   try {
     let response: ChatHttpResponse;
     try {
@@ -195,22 +209,43 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
       }
       started = Date.now();
       try { request.onRequestStarted?.(); } catch { /* Telemetry cannot change requests. */ }
-      response = await fetchImpl(url, init);
+      request.beforeDispatch?.(init.signal);
+      let dispatched: Promise<ChatHttpResponse>;
+      try { dispatched = fetchImpl(url, init); }
+      finally {
+        request.trace?.start(init.body);
+        if (request.trace) {
+          if (controller.signal.aborted) interruptTrace();
+          else controller.signal.addEventListener?.('abort', interruptTrace, { once: true });
+        }
+      }
+      response = await dispatched;
+      httpStatus = response.status;
     } catch (error) {
       if (error instanceof ChatCompletionError && error.reason === 'budget') throw error;
       if (timedOut) throw new ChatCompletionError('timeout', '模型服务请求超时');
       if (external?.aborted) throw new ChatCompletionError('aborted', '模型服务请求已取消');
-      throw new ChatCompletionError('network', '模型服务请求失败', undefined, error);
+      throw new ChatCompletionError('network', '模型服务请求失败');
     }
 
     if (!response.ok) {
-      // 不读取或回显上游正文，避免把服务商返回的敏感内容带进日志或错误。
+      if (request.trace && response.text) {
+        pendingResponseBody = readDiagnosticBody(response.text.bind(response), controller,
+          Math.max(0, Math.min(DEFAULT_CHAT_TIMEOUT_MS, deadline - Date.now())));
+      }
       throw new ChatCompletionError('http', `模型服务返回 HTTP ${response.status}`, response.status);
     }
 
     let payload: unknown;
     try {
-      payload = await response.json();
+      if (request.trace && response.text) {
+        responseBody = await response.text();
+        receivedBody = true;
+        payload = JSON.parse(responseBody);
+      } else {
+        payload = await response.json();
+        receivedBody = true;
+      }
     } catch {
       // 读 body 阶段也可能因超时或外部取消而中断，不能一律归类为响应格式错误。
       if (timedOut) throw new ChatCompletionError('timeout', '模型服务请求超时');
@@ -218,16 +253,36 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
       throw new ChatCompletionError('invalid-response', '模型服务返回的不是合法 JSON');
     }
     usage = readUsage(payload);
-    return readContent(payload);
+    responseText = readContent(payload);
+    if (timedOut) throw new ChatCompletionError('timeout', '模型服务请求超时');
+    if (external?.aborted) throw new ChatCompletionError('aborted', '模型服务请求已取消');
+    return responseText;
+  } catch (error) {
+    reason = error instanceof ChatCompletionError ? error.reason : 'network';
+    throw error;
   } finally {
     if (started !== undefined) {
-      try { request.onRequestFinished?.({ usage, durationMs: Math.max(0, Date.now() - started) }); }
+      const receipt = { usage, durationMs: Math.max(0, Date.now() - started) };
+      const failure = timedOut ? 'timeout' : external?.aborted ? 'aborted' : reason;
+      const transportStatus = failure === 'aborted' ? 'cancelled' : receivedBody && failure !== 'timeout' ? 'succeeded' : 'failed';
+      request.trace?.complete({ ...receipt, responseBody, pendingResponseBody, responseText, httpStatus, transportStatus,
+        reason: failure === 'invalid-response' && !receivedBody ? 'network' : failure });
+      try { request.onRequestFinished?.(receipt); }
       catch { /* Telemetry cannot mask the result or original error. */ }
     }
     release?.();
+    controller.signal.removeEventListener?.('abort', interruptTrace);
     runtime.clearTimeout(timer);
     external?.removeEventListener?.('abort', abort);
   }
+}
+
+/** HTTP rejection already settled the game-facing request. Give the optional diagnostic its own bounded lifetime. */
+function readDiagnosticBody(read: () => Promise<string>, controller: AbortControllerLike, timeoutMs: number): Promise<string | undefined> {
+  return new Promise(resolve => {
+    const timer = runtime.setTimeout(() => { resolve(undefined); controller.abort(); }, timeoutMs);
+    void Promise.resolve().then(read).then(resolve, () => resolve(undefined)).finally(() => runtime.clearTimeout(timer));
+  });
 }
 
 function completionsUrl(baseUrl: string): string {

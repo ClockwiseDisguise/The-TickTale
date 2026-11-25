@@ -5,8 +5,7 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { Modal } from '../../shared/ui/Modal';
 import type { PublicUserProfile } from '../../shared/types';
 import { remotePlayerProfile } from './remoteTransport';
-import { MotionTabs } from '../../shared/motion';
-import { GameHistory, GameStats } from './Records';
+import { GameStats } from './Records';
 
 type LoadState =
   | { status: 'loading' }
@@ -22,7 +21,6 @@ export function PlayerProfileModal({ accountId, fallbackName, onClose }: {
   accountId: string; fallbackName: string; onClose(): void;
 }) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
-  const [tab, setTab] = useState<'history' | 'stats'>('history');
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
@@ -49,12 +47,8 @@ export function PlayerProfileModal({ accountId, fallbackName, onClose }: {
       <h3>{state.profile.displayName}</h3>
       <p className="muted">@{state.profile.username}</p>
       <p className="player-profile__joined">加入钟楼于 {formatJoined(state.profile.createdAt)}</p>
-      {state.recordsHidden && <p className="muted">该玩家未向你公开对局记录与统计</p>}
+      {state.recordsHidden && <p className="muted">该玩家未向你公开胜率统计</p>}
     </div>{!state.recordsHidden && <div className="player-records">
-      <MotionTabs activeKey={tab} className="profile-tabs" label="玩家战绩">
-        {(['history', 'stats'] as const).map(id => <button key={id} id={`player-tab-${id}`} type="button" role="tab" aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} aria-controls={`player-panel-${id}`} onClick={() => setTab(id)}>{id === 'history' ? '对局回顾' : '胜率统计'}</button>)}
-      </MotionTabs><section role="tabpanel" id={`player-panel-${tab}`} aria-labelledby={`player-tab-${tab}`}>
-        {tab === 'history' ? <GameHistory key={accountId} accountId={accountId} /> : <GameStats key={accountId} accountId={accountId} />}
-      </section></div>}</>}
+      <h3>胜率统计</h3><GameStats key={accountId} accountId={accountId} /></div>}</>}
   </Modal>;
 }

@@ -16,7 +16,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { parsePlayerTiming, playerTiming } from './application/ai-player/runtime/player-timing.js';
 import { loadRoomPlayerContent, roomPlayerBundle } from './application/ai-player/runtime/player-content.js';
 
-export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent'> {
+export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow'> {
   readonly config?: ServerConfig;
   /** Ownership transfers to the server, including shutdown. */
   readonly container?: AccountContainer;
@@ -37,6 +37,8 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   const now = options.now ?? Date.now;
   const container = options.container ?? await createAccountContainer(config, logger, { now });
   let runtime: ReturnType<typeof createApplication> | undefined;
+  let retentionTimer: ReturnType<typeof setInterval> | undefined;
+  let expiring: Promise<void> | undefined;
   let unmount: (() => void) | undefined;
   let server: ApplicationServer | undefined;
   let singlePlayer: ReturnType<typeof createSinglePlayerService> | undefined;
@@ -55,8 +57,18 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     const createRoomPlayer: NonNullable<ApplicationOptions['createRoomPlayer']> = options.createRoomPlayer ?? (binding => createRoomPlayerModel({
       loadCredentials: () => container.aiSettings.credentials(binding.ownerId as AccountId),
       scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles, inputCapacityChars: config.inputCapacityChars,
-      fetch: options.playerFetch, now, onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
+      fetch: options.playerFetch, now, onTrace: binding.onTrace, onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
     }, playerContent));
+    // Account-maintenance CLIs and simulator runtimes share storage; only the room server owns crash recovery.
+    const retentionMs = (config.llmTraceRetentionDays ?? 7) * 86_400_000;
+    await container.gameArchive.interruptRunning(now());
+    await container.llmRequests.interruptPending(now());
+    await container.llmRequests.expireBodies(now(), retentionMs);
+    retentionTimer = setInterval(() => {
+      expiring ??= container.llmRequests.expireBodies(now(), retentionMs).then(() => {},
+        () => logger.error('model request retention cleanup failed')).finally(() => { expiring = undefined; });
+    }, 60_000);
+    retentionTimer.unref();
     runtime = createApplication(container, config.cookieName, { ...appOptions, createRoomPlayer, releaseGames: release.games('ordinary') });
     singlePlayer = createSinglePlayerService({
       now,
@@ -64,7 +76,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
         ...appOptions, ...progression, now, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
       }),
     });
-    const handler = createHttpHandler({ ...config, ...container, release, application: runtime.application,
+    const handler = createHttpHandler({ ...config, ...container, now, release, application: runtime.application,
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
       captcha: options.captcha ?? createCaptchaService({ now }), logger, singlePlayer });
@@ -78,6 +90,8 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     } } : app;
     unmount = mountWebSocket(server, socketApp, { allowedOrigins: config.corsOrigins, now });
   } catch (error) {
+    clearInterval(retentionTimer);
+    await expiring;
     const errors: unknown[] = [error];
     for (const cleanup of [() => unmount?.(),
       () => singlePlayer?.dispose(), () => runtime?.dispose(), () => container.close()]) {
@@ -89,6 +103,8 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   const nodeClose = active.close.bind(active);
   let closing: Promise<void> | undefined;
   active.shutdown = () => closing ??= (async () => {
+    clearInterval(retentionTimer);
+    await expiring;
     const errors: unknown[] = [];
     try { unmount?.(); } catch (error) { errors.push(error); }
     const httpClosed = new Promise<void>((resolve, reject) => {

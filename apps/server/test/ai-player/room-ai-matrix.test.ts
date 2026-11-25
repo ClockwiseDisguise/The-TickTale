@@ -1,5 +1,6 @@
+import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { AccountId, RandomSource } from '@ticktale/core';
+import type { AccountId, GameId, RandomSource } from '@ticktale/core';
 import { randomSetupPresets } from '@ticktale/core';
 import { createOfficialRegistry, troubleBrewingCatalogue } from '@ticktale/characters';
 import { createCredentialCipher } from '@ticktale/accounts';
@@ -7,7 +8,7 @@ import { createLlmPlayer, type PlayerContext, type PlayerTask } from '@ticktale/
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
-  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
+  createInMemoryFriendRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { clientRequestSchema, PROTOCOL_VERSION, type AccountProfileDto, type ClientRequest, type DecisionDto, type GameDto, type RoomViewDto } from '@ticktale/protocol';
 import { createAccountServices } from '../../src/application/accounts/services.js';
@@ -36,7 +37,7 @@ async function attachModel(services: ReturnType<typeof createAccountServices>, a
 
 async function createServices(withOwnerModel = true) {
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(),
-    createInMemoryGameStatsRepository(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
+    createMemoryRecordRepositories(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 8)) });
   if (withOwnerModel) await attachModel(services, owner, 'matrix');
@@ -122,6 +123,10 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
   let transferredBack = false;
   vi.stubGlobal('fetch', async (url: string, input: { body: string }) => {
     if (!url.startsWith('https://matrix.invalid/')) { invalid.push('Unexpected destination'); throw new Error('Unexpected destination'); }
+    if (playerPosts + storytellerPosts === 0) {
+      const archived = await services.gameArchive.list({ kind: 'admin' }, { limit: 1, status: 'running' });
+      if (archived.items.length !== 1) invalid.push('No durable archive before first request');
+    }
     const body = JSON.parse(input.body);
     const prompt = body.messages[1].content as string;
     let answer: unknown;
@@ -194,6 +199,13 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
       }
       await send(transferBilling ? payer : controller, 'game.start');
     }
+    const id = (await read(owner)).game!.id as GameId;
+    expect(await services.gameArchive.detail({ kind: 'admin' }, id)).toMatchObject({
+      roomId, source: 'room', status: 'running', storytellerType: hosting, roster: !a ? 'human' : a === n ? 'ai' : 'mixed',
+    });
+    expect(await services.gameArchive.detail({ kind: 'participant', accountId: owner.id as AccountId }, id)).toBeUndefined();
+    if (humanHost) expect(await services.gameArchive.detail({ kind: 'participant', accountId: storyteller.id as AccountId }, id))
+      .toMatchObject({ status: 'running', revealed: false });
     for (let tick = 0; tick < 420; tick++) {
       await runtime.tick();
       await new Promise<void>(resolve => setImmediate(resolve));
@@ -263,6 +275,9 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
       expect(history.recent.map(entry => entry.gameId)).toEqual(expected);
       expect((await services.gameStats.getStats(actorId as AccountId)).total.games).toBe(expected.length);
     }
+    expect(await services.gameArchive.detail({ kind: 'admin' }, id)).toMatchObject({
+      status: 'finished', revealed: true, winner: latest!.verdict!.winner, incomplete: false,
+    });
     await send(owner, 'room.close');
     await expect(read(owner)).rejects.toMatchObject({ code: 'room-not-found' });
     expect(signals.every(signal => signal.aborted)).toBe(true);

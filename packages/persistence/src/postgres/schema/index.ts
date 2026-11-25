@@ -6,5 +6,7 @@ export { accountAiSettings } from './ai-settings.js';
 export { invitationCodes } from './invitation-codes.js';
 export { friendRequests, friendships } from './friends.js';
 export {
-  accountGameResults, accountRoleStats, accountStats, gameJournalEntries, gameParticipants, gameRecords,
+  accountGameResults, accountRoleStats, accountStats, gameArchiveEvents, gameArchiveEventViews, gameArchiveParticipants, gameJournalEntries,
+  gameParticipants, gameRecords,
 } from './game-results.js';
+export { llmRequestRecords } from './llm-request-records.js';

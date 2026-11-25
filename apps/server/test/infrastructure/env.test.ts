@@ -12,6 +12,7 @@ describe('server configuration', () => {
   });
   it('defaults to persistent local storage and disabled registration', () => {
     expect(readServerConfig({})).toEqual({
+      llmTraceRetentionDays: 7,
       storage: 'pglite',
       dataDir: fileURLToPath(new URL('../../../../.data/ticktale', import.meta.url)),
       registrationMode: 'disabled',
@@ -104,4 +105,9 @@ describe('server configuration', () => {
   ])('rejects invalid configuration: %j', (env) => {
     expect(() => readServerConfig(env)).toThrow();
   });
+});
+
+it('accepts positive whole trace retention days', () => {
+  expect(readServerConfig({ TICKTALE_LLM_TRACE_RETENTION_DAYS: '3' }).llmTraceRetentionDays).toBe(3);
+  for (const value of ['0', '1.5', '-5']) expect(() => readServerConfig({ TICKTALE_LLM_TRACE_RETENTION_DAYS: value })).toThrow();
 });

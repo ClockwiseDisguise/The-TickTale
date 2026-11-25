@@ -8,7 +8,7 @@ function defer<T>() {
   return { promise, resolve };
 }
 const scope = { seats: [1, 2], roleIds: ['imp'] };
-const initialState = createInitialPlayerState([2], { habit: 'h', example: 'e' });
+const initialState = createInitialPlayerState([2], { cardId: 'pink-elf' });
 const seat = (playerId = 'me') => createSeatTurns({ gameId: 'g', playerId, scope, initialState });
 const receipt = (id: string): TurnReceipt => ({ gameId: 'g', playerId: 'me', operationId: id, accepted: true,
   channel: 'public', entryId: 'message', seq: 1 });
@@ -235,4 +235,37 @@ it('preempts optional generation for a forced effect and reconciles its late rec
   expect(turns.read().revision).toBe(1);
   expect(write).toHaveBeenCalledTimes(1);
   stopped.resolve();
+});
+
+it('reports only confirmed execution evidence and distinguishes silent, rejection and expiry', async () => {
+  let clock = 100;
+  const onSettlement = vi.fn();
+  const turns = createSeatTurns({ gameId: 'g', playerId: 'me', scope, initialState, now: () => clock, onSettlement });
+  await turns.run(speech('silent'));
+  await turns.run({ ...vote('rejected'), write: async () => 'rejected' });
+  await turns.run({ ...vote('expired'), deadlineAt: 105, generate: async (state, call) => {
+    clock = 106;
+    return vote('expired').generate(state, call);
+  } });
+  await turns.run({ ...vote('uncertain'), write: async () => 'unknown' });
+  expect(onSettlement.mock.calls).toEqual([['silent', 'silent', { kind: 'silent' }],
+    ['rejected', 'rejected', undefined], ['expired', 'expired', undefined]]);
+  turns.observe({ gameId: 'g', playerId: 'me', operationId: 'uncertain', accepted: true });
+  expect(onSettlement).toHaveBeenLastCalledWith('uncertain', 'accepted', {
+    gameId: 'g', playerId: 'me', operationId: 'uncertain', accepted: true });
+  turns.dispose();
+});
+
+it('reports expiry when generation throws after the host deadline before the host timer runs', async () => {
+  let clock = 100;
+  const onSettlement = vi.fn(), write = vi.fn();
+  const turns = createSeatTurns({ gameId: 'g', playerId: 'me', scope, initialState, now: () => clock, onSettlement });
+  const result = await turns.run({ ...vote('delayed'), deadlineAt: 105, write, generate: async () => {
+    clock = 106;
+    throw Error('generation deadline');
+  } });
+  expect(result).toBe('discarded');
+  expect(write).not.toHaveBeenCalled();
+  expect(onSettlement.mock.calls).toEqual([['delayed', 'expired', undefined]]);
+  turns.dispose();
 });

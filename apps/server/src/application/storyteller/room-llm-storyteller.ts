@@ -6,7 +6,7 @@ import { buildStorytellerContext, createLlmStoryteller,
 import type { StorytellerContextSnapshot } from '@ticktale/room';
 import type { AccountServices } from '../accounts/services.js';
 
-export interface RoomLlmStorytellerOptions extends Pick<LlmStorytellerOptions, 'fetch' | 'onCall' | 'onRequest' | 'signal' | 'now'> {
+export interface RoomLlmStorytellerOptions extends Pick<LlmStorytellerOptions, 'fetch' | 'onCall' | 'onRequest' | 'signal' | 'now' | 'onTrace' | 'traceRequestId'> {
   readonly services: AccountServices;
   readonly ownerId: AccountId;
   readonly knowledgeVersion?: string;
@@ -20,7 +20,7 @@ export function createRoomLlmStoryteller(options: RoomLlmStorytellerOptions): St
   const version = options.knowledgeVersion ?? KNOWLEDGE_VERSION;
   return createLlmStoryteller({
     fetch: options.fetch,
-    onCall: options.onCall,
+    onCall: options.onCall, onTrace: options.onTrace, traceRequestId: options.traceRequestId,
     onRequest: options.onRequest,
     signal: options.signal,
     now: options.now,

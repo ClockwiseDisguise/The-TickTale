@@ -130,7 +130,7 @@ export async function createQualityTable(options: {
         const provider = createRoomPlayerModel({ now, fetch,
           loadCredentials: () => container.aiSettings.credentials(binding.ownerId as AccountId),
           scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles, inputCapacityChars: config.inputCapacityChars,
-          onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
+          onTrace: binding.onTrace, onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
           onCall(metrics) {
             const call = bindingContext.getStore();
             if (call) output.metrics.push({ seat: binding.memberId, requestId: call.requestId,
@@ -216,7 +216,7 @@ export async function createQualityTable(options: {
     async function close() {
       try { await active.dispose(); } finally { await container.close(); }
     }
-    return { ...output, elapsed, owner, humans, seatIds, roomId, game, snapshot, send, command, pump, until, settleDecisions, close };
+    return { ...output, container, elapsed, owner, humans, seatIds, roomId, game, snapshot, send, command, pump, until, settleDecisions, close };
   } catch (failure) {
     try { await runtime?.dispose(); } finally { await container.close(); }
     throw failure;

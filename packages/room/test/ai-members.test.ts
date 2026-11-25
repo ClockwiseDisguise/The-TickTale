@@ -202,6 +202,55 @@ it('rejects a snapshot that began in the lobby and completed after a new game at
   expect((await manager.getGameSnapshot(id, owner.accountId)).gameId).toBe(current.gameId);
 });
 
+it.each([true, false])('rejects chat without storing or delivering it until registration settles (admitted=%s)', async admitted => {
+  let arrived!: () => void, release!: () => void;
+  const entering = new Promise<void>(resolve => { arrived = resolve; });
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const onChat = vi.fn<NonNullable<RoomManagerDeps['onChat']>>();
+  const manager = await lobby({ deps: {
+    beforeGameStarted: async () => { arrived(); await gate; if (!admitted) throw Error('registration failed'); },
+    onChat,
+  } });
+  await manager.fillAiSeats(id, owner.accountId);
+  const attempt = manager.startGame(id, owner.accountId, configuration);
+  const channel = { kind: 'public' } as const;
+  const send = () => manager.chatSend(id, owner.accountId, channel, 'test');
+  const history = () => manager.getChatHistory(id, owner.accountId, channel, 0, 10);
+  await entering;
+  try {
+    await expect(send()).rejects.toMatchObject({ code: 'game-busy' });
+    expect(await history()).toMatchObject({ head: 0, entries: [] });
+    expect(onChat).not.toHaveBeenCalled();
+  } finally { release(); }
+  if (admitted) await attempt.completed;
+  else await expect(attempt.completed).rejects.toThrow('registration failed');
+  await send();
+  expect(await history()).toMatchObject({ head: 1, entries: [{ body: 'test', seq: 1 }] });
+  expect(onChat).toHaveBeenCalledTimes(1);
+  const event = onChat.mock.calls[0]![0];
+  if (admitted) {
+    expect(event.gameId).toBe((await attempt.completed).gameId);
+    expect(event.publication?.entry).toEqual(event.entry);
+  } else {
+    expect(event.gameId).toBeUndefined();
+    expect(event.publication).toBeUndefined();
+  }
+});
+
+it('waits for durable registration before binding any model and rolls back an asynchronous failure', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const started = vi.fn();
+  const manager = await lobby({ deps: { beforeGameStarted: async () => { await gate; throw new Error('archive unavailable'); }, onGameStarted: started } });
+  await manager.fillAiSeats(id, owner.accountId);
+  const attempt = manager.startGame(id, owner.accountId, configuration);
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
+  expect(started).not.toHaveBeenCalled();
+  release();
+  await expect(attempt.accepted).rejects.toThrow('archive unavailable');
+  expect(await manager.peek(id)).toMatchObject({ status: 'lobby' });
+});
+
 it('disposes a failed start binding before retrying with a new game id and the current owner', async () => {
   const started = vi.fn<NonNullable<RoomManagerDeps['onGameStarted']>>()
     .mockImplementationOnce(() => { throw new Error('startup binding failed'); });

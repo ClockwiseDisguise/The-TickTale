@@ -7,7 +7,7 @@ import {
 import type {
   AccountAdministrationService, AccountRepository, AccountService, AiPresetRepository, AiPresetService,
   AiSettingsRepository, AiSettingsService, AvatarFrameRepository, AvatarFrameService, BubbleThemeRepository,
-  BubbleThemeService, CredentialCipher, FriendRepository, FriendsService, GameStatsRepository, GameStatsService,
+  BubbleThemeService, CredentialCipher, FriendRepository, FriendsService, GameStatsRepository, GameStatsService, GameArchiveRepository, LlmRequestRepository,
   InvitationCodeRepository, InvitationCodeService, SessionService, SessionStore,
 } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
@@ -17,6 +17,8 @@ export interface AccountServices {
   readonly sessions: SessionService;
   readonly friends: FriendsService;
   readonly gameStats: GameStatsService;
+  readonly gameArchive: GameArchiveRepository;
+  readonly llmRequests: LlmRequestRepository;
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
   readonly aiPresets: AiPresetService;
@@ -47,7 +49,7 @@ export interface AccountServiceOptions {
 export function createAccountServices(
   repository: AccountRepository,
   friendRepository: FriendRepository,
-  gameStatsRepository: GameStatsRepository,
+  records: { stats: GameStatsRepository; gameArchive: GameArchiveRepository; llmRequests: LlmRequestRepository },
   invitationCodeRepository: InvitationCodeRepository,
   store: SessionStore,
   options: AccountServiceOptions,
@@ -95,7 +97,7 @@ export function createAccountServices(
     now,
     requestId: options.friendRequestId ?? (() => randomUUID()),
   });
-  const gameStats = createGameStatsService(gameStatsRepository);
+  const gameStats = createGameStatsService(records.stats);
   const administration = createAccountAdministrationService({
     accounts: repository, friends: friendRepository, passwords, sessions,
   });
@@ -111,6 +113,7 @@ export function createAccountServices(
     now,
   });
   return {
+    gameArchive: records.gameArchive, llmRequests: records.llmRequests,
     accounts, sessions, friends, gameStats, administration, invitationCodes, aiPresets, aiSettings, avatarFrames, bubbleThemes,
   };
 }

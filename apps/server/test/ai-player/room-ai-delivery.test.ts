@@ -69,7 +69,7 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...playerTiming, 
       facts: () => ({ revision: 'facts', self, information: [], actions: [], log: [] }),
       refresh: async () => {}, speak: spoke,
       turns: createSeatTurns({ gameId: 'g', playerId: row.accountId, scope: { seats: [1, 2, 3], roleIds: ['imp'] },
-        now: () => clock, initialState: createInitialPlayerState([1, seat === 2 ? 3 : 2], { habit: 'h', example: 'e' }) }) });
+        now: () => clock, initialState: createInitialPlayerState([1, seat === 2 ? 3 : 2], { cardId: 'pink-elf' }) }) });
   }
   const delivery = createRoomAiDelivery({ application, roomId: 'room', gameId: 'g', seats, budget,
     now: () => clock, random: () => 0, onSchedule: item => scheduled.push(item), onComplete: item => completed.push(item) });

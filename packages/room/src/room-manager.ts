@@ -1,3 +1,4 @@
+import type { AutomatedDecision } from './storyteller-control.js';
 import type {
   AccountId, CharacterRegistry, CommandActor, DecisionGateway, DecisionId,
   GameId, GameProjectionOptions, GameView, GameViewer, PendingDecision, RandomSource,
@@ -156,12 +157,15 @@ export interface RoomManagerDeps {
   readonly onChat?: (event: RoomChatEvent) => void;
   /** Supplies a globally unique virtual identity without creating an account. */
   readonly aiMemberId?: () => AccountId;
+  readonly archive?: import('./game-session.js').RoomArchiveObserver;
+  readonly beforeGameStarted?: (room: RoomView, gameId: GameId) => Promise<void>;
+  readonly flushArchive?: (gameId: GameId) => Promise<void>;
   readonly onGameStarted?: (room: RoomView, gameId: GameId, scriptRoleIds: readonly string[]) => void;
   readonly onRoomEnded?: (roomId: RoomId, gameId: GameId) => void;
   readonly onRoomDisposed?: (roomId: RoomId, gameId: GameId) => void;
   readonly aiAvailable?: (ownerId: AccountId) => Promise<boolean>;
   readonly deliveryRandom?: () => number;
-  readonly decideStoryteller?: (roomId: RoomId, ownerId: AccountId | undefined, snapshot: () => StorytellerContextSnapshot, gameId: GameId) => ((decision: PendingDecision) => Promise<unknown>) | undefined;
+  readonly decideStoryteller?: (roomId: RoomId, ownerId: AccountId | undefined, snapshot: () => StorytellerContextSnapshot, gameId: GameId) => AutomatedDecision | undefined;
   /**
    * 终局战绩落库。房间状态已经提交为 finished 后才调用；重复结束同一局
    * 由宿主按 gameId 幂等处理。回调失败会作为本次操作失败上报。
@@ -246,6 +250,7 @@ export interface RoomManager {
    * 仓库故障只跳过本轮并退避重试，不会以 rejection 结束。
    */
   reclaimFinishedRooms(): Promise<void>;
+  drain(): Promise<void>;
   dispose(): void;
   /** 按查看者权限裁剪后的对局投影。 */
   getGameView(roomId: RoomId, actorId: AccountId, options?: GameProjectionOptions): Promise<GameView>;
@@ -269,10 +274,12 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
   const accountQueue = createRoomCommandQueue();
   const accountKey = (accountId: AccountId): RoomId => `account:${accountId}` as RoomId;
   const sessions = new Map<RoomId, GameSession>();
+  const initialMembers = new WeakMap<GameSession, Room['members']>();
   /** 聊天记录按房间保存：房间存在即可聊，不依赖对局会话。 */
   const chats = new Map<RoomId, ChatLog>();
   const deliveredOperations = new WeakMap<GameSession, Map<string, ChatReceipt>>();
   const writers = new Set<RoomId>();
+  const operations = new Set<Promise<unknown>>();
   let disposed = false;
   const finishedRoomTtlMs = deps.finishedRoomTtlMs ?? DEFAULT_FINISHED_ROOM_TTL_MS;
   if (!Number.isSafeInteger(finishedRoomTtlMs) || finishedRoomTtlMs <= 0) {
@@ -306,7 +313,8 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       }).finally(() => { writers.delete(id); notify(id); });
     }
     void accepted.catch(() => undefined);
-    void completed.catch(reject);
+    operations.add(completed);
+    void completed.then(() => operations.delete(completed), error => { operations.delete(completed); reject(error); });
     return { accepted, completed };
   };
 
@@ -569,7 +577,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     runHook(() => deps.onRoomEnded?.(id, session.gameId));
     if (deps.onGameFinished && verdict) {
       const players = session.state.players.flatMap<FinishedGamePlayer>(player => {
-        const member = latest.members.find(candidate => candidate.seat === player.seat);
+        const member = initialMembers.get(session)?.find(candidate => candidate.seat === player.seat);
         return member ? [{
           accountId: member.accountId,
           ...(member.ai ? { ai: true as const } : {}),
@@ -585,6 +593,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         gameId: session.state.gameId,
         winner: verdict.winner,
         reason: verdict.reason,
+        revealed: session.state.journal.revealed,
         endedAt,
         players,
         journal: [...session.state.journal.entries],
@@ -646,6 +655,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     },
     async forceClose(id) {
       let latest = await find(id);
+      const gameId = sessions.get(id)?.gameId;
       // 先封会话：未决决策被拒绝、挂起命令失败退出。关闭不等写入器释放，
       // 直接靠版本 CAS 删除；写入器后续保存会因记录已消失而失败。
       reclaimSession(id);
@@ -657,6 +667,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           notify(id);
           reclaimSession(id);
           releaseChat(id);
+          if (gameId) await deps.flushArchive?.(gameId);
           return roomAdminSummary(draft, false);
         }
         latest = await find(id);
@@ -683,6 +694,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         const session = sessions.get(id);
         if (!session) throw new RoomError('game-not-started', 'no game session is attached to this room');
         const actor = gameActor(room, actorId, command.type);
+        session.syncMembers(room.members);
         let result: RoomCommandResult;
         try {
           guardAction(id, room, session, actorId, guard);
@@ -936,6 +948,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       return true;
     }),
     async close(id, actorId) {
+      const gameId = sessions.get(id)?.gameId;
       const view = await changeIn(loadClosable, id, (room) => {
         requireHost(room, actorId);
         transitionRoom(room, closableTransition(room, id));
@@ -943,6 +956,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         return 'discard';
       });
       reclaimSession(id);
+      if (gameId) await deps.flushArchive?.(gameId);
       return view;
     },
 
@@ -1082,7 +1096,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         assertGeneratedGameId(gameId);
 
         const session = createGameSession({
-          members: prepared.members,
+          members: prepared.members, archive: deps.archive,
           storytellerAccountId: current.storyteller.kind === 'human' ? current.storyteller.accountId : undefined,
           times: { ...DEFAULT_TIMES, ...prepared.times },
           roomId: id,
@@ -1116,7 +1130,10 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         }
 
         sessions.set(id, session);
+        initialMembers.set(session, prepared.members);
         try {
+          if (deps.beforeGameStarted) await deps.beforeGameStarted(roomView(playing), gameId);
+          if (disposed || sessions.get(id) !== session) throw new RoomError('invalid-game', 'session closed during registration');
           // Attach player controllers before the engine can suspend on a first-night choice.
           deps.onGameStarted?.(roomView(playing), gameId, Object.freeze([...script.roles]));
           accept(gameId);
@@ -1216,6 +1233,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       const { room, member, chat } = await loadChatContext(id, actorId);
       const session = sessions.get(id);
       if (disposed || expected !== session) throw new RoomError('game-not-started', 'session changed during chat lookup');
+      if (session && !session.initialized) throw new RoomError('game-busy', '正在开局，请稍后发送');
       if (session) session.syncMembers(room.members);
       if (operation && !session) throw new RoomError('game-not-started', 'no game session is attached to this room');
       const record = operation && session && chatOperationRecord(id, actorId, channel, operation, { room, member, session });
@@ -1310,6 +1328,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       try { await sweepFinishedRooms(at); }
       catch { nextReclaimAt = Math.min(nextReclaimAt, at + FINISHED_SWEEP_RETRY_MS); }
     },
+    async drain() { await Promise.allSettled(operations); },
     dispose() {
       disposed = true;
       const owned = [...sessions.keys()];

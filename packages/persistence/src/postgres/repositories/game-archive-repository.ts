@@ -1,0 +1,181 @@
+import type { GameArchiveEventInput, GameArchiveRepository, GameArchiveViewer } from '@ticktale/accounts';
+import type { GameId } from '@ticktale/core';
+import { and, asc, eq, exists, gt, isNotNull, sql } from 'drizzle-orm';
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import {
+  validateSimulationActors, archiveCursor, archiveDeliveryMap, archiveEventGrants, archiveParticipantUpdate, archiveUpdate,
+  projectArchiveParticipant, projectArchiveSummary, visibleArchiveEvent,
+} from '../../game-archive.js';
+import { storeEventPayload, readEventPayload, type StoredEventPayload } from '../schema/game-results.js';
+import { recordPageSize, recordsPage } from '../../records-page.js';
+import * as schema from '../schema/index.js';
+
+const { gameRecords, gameArchiveParticipants: participants, gameArchiveEvents: events, gameArchiveEventViews: views } = schema;
+const byArchiveTime = sql`coalesce(${gameRecords.startedAt}, ${gameRecords.endedAt}, 0)`;
+const byArchiveId = sql`${gameRecords.gameId} collate "C"`;
+const EVENT_INSERT_BATCH = 250;
+const VIEW_INSERT_BATCH = 1_000;
+
+export function createPostgresGameArchiveRepository<TResult extends PgQueryResultHKT>(
+  database: PgDatabase<TResult, typeof schema>,
+): GameArchiveRepository {
+  const scope = (viewer: GameArchiveViewer) => viewer.kind === 'admin' ? undefined : exists(
+    database.select({ one: sql`1` }).from(participants)
+      .where(and(eq(participants.gameId, gameRecords.gameId), eq(participants.accountId, viewer.accountId))),
+  );
+  const find = async (viewer: GameArchiveViewer, gameId: GameId) => {
+    const [game] = await database.select().from(gameRecords).where(and(eq(gameRecords.gameId, gameId), scope(viewer))).limit(1);
+    return game;
+  };
+
+  return {
+    async start(input) {
+      validateSimulationActors(input);
+      const { participants: actors, ...game } = input;
+      await database.transaction(async tx => {
+        const [inserted] = await tx.insert(gameRecords).values({ ...game, status: 'running' })
+          .onConflictDoNothing({ target: gameRecords.gameId }).returning({ gameId: gameRecords.gameId });
+        if (inserted && actors.length > 0) {
+          await tx.insert(participants).values(actors.map(actor => ({ ...actor, gameId: game.gameId })));
+        }
+      });
+    },
+    async update(gameId, changes) {
+      await database.transaction(async tx => {
+        const [game] = await tx.select().from(gameRecords).where(eq(gameRecords.gameId, gameId)).for('update');
+        if (!game) throw new Error('game archive does not exist');
+        await tx.update(gameRecords).set(archiveUpdate(game, changes)).where(eq(gameRecords.gameId, gameId));
+        const confirm = changes.status === 'finished';
+        if (game.status === 'finished' && !confirm) return;
+        if (!changes.participants?.length) return;
+        const actors = new Map((await tx.select().from(participants).where(eq(participants.gameId, gameId)))
+          .map(actor => [actor.actorId, actor]));
+        for (const update of changes.participants) {
+          const actor = actors.get(update.actorId);
+          if (!actor) continue;
+          const next = archiveParticipantUpdate(actor, update, confirm);
+          await tx.update(participants).set(next).where(and(eq(participants.gameId, gameId), eq(participants.actorId, update.actorId)));
+          actors.set(update.actorId, { ...actor, ...next });
+        }
+      });
+    },
+    async upsertEvents(gameId, inputs) {
+      if (inputs.length === 0) return;
+      const byId = new Map<string, GameArchiveEventInput>();
+      for (const input of inputs) {
+        const first = byId.get(input.id);
+        byId.set(input.id, first ? {
+          ...first, publicPayload: first.publicPayload ?? input.publicPayload,
+          deliveries: [...input.deliveries ?? [], ...first.deliveries ?? []],
+        } : input);
+      }
+      const rows = [...byId.values()].map(({ deliveries, ...event }) => ({
+        ...event, gameId, payload: storeEventPayload(event.payload),
+        publicPayload: event.publicPayload && storeEventPayload(event.publicPayload),
+        deliveries: Object.fromEntries(Object.entries(archiveDeliveryMap(deliveries)).map(([id, value]) => [id, storeEventPayload(value)])),
+      })).sort((left, right) => left.order - right.order);
+      await database.transaction(async tx => {
+        // 一个对局的公开和私人交付共用该行锁，保证并发重试不重分配已见位置。
+        const [game] = await tx.select({ gameId: gameRecords.gameId }).from(gameRecords)
+          .where(eq(gameRecords.gameId, gameId)).for('update');
+        if (!game) throw new Error('game archive does not exist');
+        for (let index = 0; index < rows.length; index += EVENT_INSERT_BATCH) {
+          await tx.insert(events).values(rows.slice(index, index + EVENT_INSERT_BATCH)).onConflictDoUpdate({
+            target: [events.gameId, events.id],
+            set: {
+              publicPayload: sql`coalesce(${events.publicPayload}, excluded.public_payload)`,
+              deliveries: sql`excluded.deliveries || ${events.deliveries}`,
+            },
+          });
+        }
+        if (!inputs.some(input => input.publicPayload || input.deliveries?.length)) return;
+        const actors = await tx.select({ accountId: participants.accountId }).from(participants)
+          .where(and(eq(participants.gameId, gameId), isNotNull(participants.accountId)));
+        const accounts = new Set(actors.flatMap(actor => actor.accountId === null ? [] : [actor.accountId]));
+        const grants = archiveEventGrants(inputs, accounts);
+        for (let index = 0; index < grants.length; index += VIEW_INSERT_BATCH) {
+          const batch = grants.slice(index, index + VIEW_INSERT_BATCH).map((grant, position) => ({
+            account_id: grant.accountId, event_id: grant.eventId, is_public: grant.isPublic, position,
+          }));
+          await tx.execute(sql`
+            with incoming as (
+              select * from jsonb_to_recordset(${JSON.stringify(batch)}::jsonb)
+                as grant_row(account_id text, event_id text, is_public boolean, position integer)
+            ), unseen as (
+              select incoming.* from incoming
+              where not exists (
+                select 1 from ${views}
+                where ${views.gameId} = ${gameId} and ${views.accountId} = incoming.account_id
+                  and ${views.eventId} = incoming.event_id
+              )
+            ), viewer_heads as (
+              select viewer.account_id, coalesce((
+                select max(${views.order}) from ${views}
+                where ${views.gameId} = ${gameId} and ${views.accountId} = viewer.account_id
+              ), 0) as head
+              from (select distinct account_id from unseen) viewer
+            )
+            insert into ${views} (game_id, account_id, view_order, event_id, is_public)
+            select ${gameId}, unseen.account_id,
+              viewer_heads.head + row_number() over (partition by unseen.account_id order by unseen.position),
+              unseen.event_id, unseen.is_public
+            from unseen join viewer_heads using (account_id)
+          `);
+        }
+      });
+    },
+    async list(viewer, query) {
+      const limit = recordPageSize(query.limit, 100);
+      const rows = await database.select().from(gameRecords).where(and(
+        scope(viewer),
+        query.source && eq(gameRecords.source, query.source),
+        query.roster && eq(gameRecords.roster, query.roster),
+        query.storytellerType && eq(gameRecords.storytellerType, query.storytellerType),
+        query.status && eq(gameRecords.status, query.status),
+        query.after && sql`(${byArchiveTime}, ${byArchiveId}) < (${query.after.at}, ${query.after.gameId})`,
+      )).orderBy(sql`${byArchiveTime} desc`, sql`${byArchiveId} desc`).limit(limit + 1);
+      return recordsPage(rows.map(({ statsRecorded: _stats, ...game }) => projectArchiveSummary(game, viewer)), limit, archiveCursor);
+    },
+    async detail(viewer, gameId) {
+      const stored = await find(viewer, gameId);
+      if (!stored) return undefined;
+      const { statsRecorded: _stats, ...game } = stored;
+      const actors = await database.select().from(participants).where(eq(participants.gameId, gameId))
+        .orderBy(asc(participants.seat), sql`${participants.actorId} collate "C"`);
+      return {
+        ...projectArchiveSummary(game, viewer),
+        participants: actors.map(({ gameId: _gameId, ...actor }) => projectArchiveParticipant(actor, game, viewer)),
+      };
+    },
+    async events(viewer, gameId, query) {
+      const game = await find(viewer, gameId);
+      if (!game) return undefined;
+      const limit = recordPageSize(query.limit, 200);
+      if (viewer.kind === 'participant' && !game.revealed) {
+        const scope = 'visible';
+        const after = query.after?.scope === scope ? query.after.order : 0;
+        const payload = sql<StoredEventPayload>`case when ${views.isPublic} then ${events.publicPayload}
+          else ${events.deliveries} -> ${viewer.accountId}::text end`;
+        const rows = await database.select({ order: views.order, payload }).from(views)
+          .innerJoin(events, and(eq(views.gameId, events.gameId), eq(views.eventId, events.id)))
+          .where(and(eq(views.gameId, gameId), eq(views.accountId, viewer.accountId), gt(views.order, after)))
+          .orderBy(asc(views.order)).limit(limit + 1);
+        return { scope, ...recordsPage(rows.map(row => visibleArchiveEvent(row.order, readEventPayload(row.payload))),
+          limit, ({ order }) => ({ scope, order })) };
+      }
+      const scope = 'full';
+      const after = query.after?.scope === scope ? query.after.order : 0;
+      const rows = await database.select({ id: events.id, order: events.order, payload: events.payload }).from(events)
+        .where(and(eq(events.gameId, gameId), gt(events.order, after))).orderBy(asc(events.order)).limit(limit + 1);
+      return { scope, ...recordsPage(rows.map(row => ({ ...row, payload: readEventPayload(row.payload) })), limit, ({ order }) => ({ scope, order })) };
+    },
+    async interruptRunning(endedAt) {
+      const updated = database.$with('interrupted').as(
+        database.update(gameRecords).set({ status: 'interrupted', endedAt })
+          .where(eq(gameRecords.status, 'running')).returning({ gameId: gameRecords.gameId }),
+      );
+      const [result] = await database.with(updated).select({ count: sql<number>`count(*)::int` }).from(updated);
+      return result?.count ?? 0;
+    },
+  };
+}

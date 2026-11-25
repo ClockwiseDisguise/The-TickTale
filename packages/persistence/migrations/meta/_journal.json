@@ -141,6 +141,34 @@
       "when": 1795444723770,
       "tag": "0019_neat_joshua_kane",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795539707698,
+      "tag": "0020_game_archive_ai_debug",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795540515980,
+      "tag": "0021_game_archive_event_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795541254119,
+      "tag": "0022_game_archive_participant_confirmation",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795541819085,
+      "tag": "0023_simulation_archive_controller",
+      "breakpoints": true
     }
   ]
 }

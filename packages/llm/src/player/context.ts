@@ -82,7 +82,7 @@ function snapshotState({ memory, strategy, persona }: PlayerState): PlayerState 
       stance: member(strategy.stance, strategyStances), disclose: member(strategy.disclose, disclosureModes),
       push: strategy.push === null ? null : { target: integer(strategy.push.target) }, note: text(strategy.note),
     },
-    persona: { habit: text(persona.habit), example: text(persona.example), mood: {
+    persona: { cardId: text(persona.cardId), mood: {
       kind: member(persona.mood.kind, moodKinds), intensity: member(persona.mood.intensity, moodIntensities),
     } },
   };

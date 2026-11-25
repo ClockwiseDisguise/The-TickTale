@@ -1,0 +1,26 @@
+import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+
+export function ReadState({ loading, error, retry }: { loading: boolean; error?: string; retry(): void }) {
+  if (error) return <div className="records-message" role="alert">{error}<button type="button" className="text-button" onClick={retry}>重新加载</button></div>;
+  if (loading) return <p className="records-message" role="status"><LoaderCircle size={18} className="spin" />正在读取…</p>;
+  return null;
+}
+export function Pager({ index, more, busy, previous, next }: { index: number; more: boolean; busy: boolean; previous(): void; next(): void }) {
+  if (index === 0 && !more) return null;
+  return <nav className="archive-pager" aria-label="结果分页">
+    <button type="button" className="button button--secondary" disabled={busy || !index} onClick={previous}><ChevronLeft size={16} />上一页</button>
+    <span>第 {index + 1} 页</span>
+    <button type="button" className="button button--secondary" disabled={busy || !more} onClick={next}>下一页<ChevronRight size={16} /></button>
+  </nav>;
+}
+export function SelectFilter({ label, value, options, change }: { label: string; value: string; options: Record<string, string>; change(value: string): void }) {
+  return <label className="field"><span className="field__label">{label}</span><select value={value} onChange={event => change(event.target.value)}>
+    <option value="">全部</option>{Object.entries(options).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+  </select></label>;
+}
+export const roster = { human: '全真人', mixed: '人机混合', ai: '全 AI' };
+export const storyteller = { human: '真人', ai: 'AI', unknown: '未知' };
+export const status = { running: '进行中', finished: '已结束', interrupted: '已中断' };
+export const source = { room: '正式房间', simulation: '单人模拟', legacy: '历史迁移' };
+const formatter = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+export const time = (at: number | null) => at === null ? '未知' : formatter.format(at);

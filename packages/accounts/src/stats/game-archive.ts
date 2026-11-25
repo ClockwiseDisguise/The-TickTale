@@ -1,0 +1,141 @@
+import type { AccountId, Alignment, GameId, JournalEntry, RoleId, RoomId } from '@ticktale/core';
+
+export type GameArchiveSource = 'room' | 'simulation' | 'legacy';
+export type GameArchiveStatus = 'running' | 'finished' | 'interrupted';
+export type GameArchiveRoster = 'human' | 'mixed' | 'ai';
+export type GameArchiveStoryteller = 'human' | 'ai' | 'unknown';
+export type GameArchiveViewer = { readonly kind: 'admin' } | {
+  readonly kind: 'participant';
+  readonly accountId: AccountId;
+};
+
+export interface GameArchiveActor {
+  readonly actorId: string;
+  readonly kind: 'player' | 'storyteller' | 'controller';
+  readonly actorType: 'human' | 'ai' | 'simulated';
+  readonly accountId: AccountId | null;
+  readonly seat: number | null;
+  readonly displayName: string | null;
+}
+
+export interface GameArchiveParticipant extends GameArchiveActor {
+  readonly role: RoleId | null;
+  readonly alignment: Alignment | null;
+  readonly won: boolean | null;
+  readonly alive: boolean | null;
+}
+
+export interface GameArchiveStart {
+  readonly gameId: GameId;
+  readonly roomId: RoomId | null;
+  readonly title: string | null;
+  readonly source: GameArchiveSource;
+  readonly startedAt: number | null;
+  readonly roster: GameArchiveRoster;
+  readonly storytellerType: GameArchiveStoryteller;
+  readonly participants: readonly GameArchiveActor[];
+}
+
+export interface GameArchiveParticipantUpdate {
+  readonly actorId: string;
+  readonly role?: RoleId;
+  readonly alignment?: Alignment;
+  readonly won?: boolean;
+  readonly alive?: boolean;
+}
+
+export interface GameArchiveUpdate {
+  readonly status?: Exclude<GameArchiveStatus, 'running'>;
+  readonly endedAt?: number;
+  readonly winner?: Alignment;
+  readonly revealed?: boolean;
+  readonly incomplete?: boolean;
+  /** 只有显式 status: 'finished' 才确认传入的终局字段。终局后忽略迟到的过程快照。 */
+  readonly participants?: readonly GameArchiveParticipantUpdate[];
+}
+
+export interface GameArchiveSummary extends Omit<GameArchiveStart, 'participants'> {
+  readonly status: GameArchiveStatus;
+  readonly endedAt: number | null;
+  readonly winner: Alignment | null;
+  readonly revealed: boolean;
+  readonly incomplete: boolean;
+}
+
+export interface GameArchiveDetail extends GameArchiveSummary {
+  readonly participants: readonly GameArchiveParticipant[];
+}
+
+export interface GameArchiveChat {
+  readonly seq: number;
+  readonly at: number;
+  readonly sender: { readonly accountId: AccountId; readonly displayName: string };
+  readonly body: string;
+}
+
+export type GameArchiveEventPayload =
+  | { readonly kind: 'journal'; readonly entry: JournalEntry }
+  | { readonly kind: 'chat'; readonly entry: GameArchiveChat };
+
+export interface GameArchiveEvent {
+  readonly id: string;
+  readonly order: number;
+  readonly payload: GameArchiveEventPayload;
+}
+
+export interface GameArchiveEventInput extends GameArchiveEvent {
+  /** 已公开的实际投影。缺省表示本次写入没有新增公开送达。 */
+  readonly publicPayload?: GameArchiveEventPayload;
+  /** 已实际送达该账号的投影，允许后续补充其他账号。 */
+  readonly deliveries?: readonly {
+    readonly accountId: AccountId;
+    readonly payload: GameArchiveEventPayload;
+  }[];
+}
+
+export type GameArchiveEventScope = 'visible' | 'full';
+
+export interface GameArchiveEventCursor {
+  readonly scope: GameArchiveEventScope;
+  readonly order: number;
+}
+
+export interface GameArchiveCursor {
+  readonly at: number;
+  readonly gameId: GameId;
+}
+
+export interface GameArchiveListQuery {
+  readonly limit: number;
+  readonly after?: GameArchiveCursor;
+  readonly source?: GameArchiveSource;
+  readonly roster?: GameArchiveRoster;
+  readonly storytellerType?: GameArchiveStoryteller;
+  readonly status?: GameArchiveStatus;
+}
+
+export interface GameArchiveEventQuery {
+  readonly limit: number;
+  readonly after?: GameArchiveEventCursor;
+}
+
+export interface RecordsPage<T, Cursor> {
+  readonly items: readonly T[];
+  readonly nextCursor: Cursor | null;
+}
+
+export interface GameArchiveEventsPage extends RecordsPage<GameArchiveEvent, GameArchiveEventCursor> {
+  readonly scope: GameArchiveEventScope;
+}
+
+export interface GameArchiveRepository {
+  start(game: GameArchiveStart): Promise<void>;
+  update(gameId: GameId, changes: GameArchiveUpdate): Promise<void>;
+  /** 以观察到的送达顺序提交。仅首次可见的事件占用该查看者的新位置。 */
+  upsertEvents(gameId: GameId, events: readonly GameArchiveEventInput[]): Promise<void>;
+  list(viewer: GameArchiveViewer, query: GameArchiveListQuery): Promise<RecordsPage<GameArchiveSummary, GameArchiveCursor>>;
+  detail(viewer: GameArchiveViewer, gameId: GameId): Promise<GameArchiveDetail | undefined>;
+  /** 揭示后的全量流使用独立游标。游标的 scope 与当前授权视图不同时从头开始。 */
+  events(viewer: GameArchiveViewer, gameId: GameId, query: GameArchiveEventQuery): Promise<GameArchiveEventsPage | undefined>;
+  interruptRunning(endedAt: number): Promise<number>;
+}

@@ -1,10 +1,11 @@
+import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createCredentialCipher } from '@ticktale/accounts';
-import type { AccountId, RandomSource } from '@ticktale/core';
+import type { AccountId, GameId, RandomSource } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
-  createInMemoryFriendRepository, createInMemoryGameStatsRepository, createInMemoryInvitationCodeRepository,
+  createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, clientRequestSchema, type AccountProfileDto, type ClientRequest } from '@ticktale/protocol';
@@ -17,9 +18,9 @@ const owner: AccountProfileDto = { id: 'owner', username: 'owner', displayName: 
 const cleanup: (() => void | Promise<void>)[] = [];
 afterEach(async () => { await Promise.all(cleanup.splice(0).map(dispose => dispose())); vi.unstubAllGlobals(); });
 const random: RandomSource = { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => [...items] };
-async function fixture(configured = true) {
+async function fixture(configured = true, wallNow?: () => number) {
   const services = createAccountServices(
-    createInMemoryAccountRepository(), createInMemoryFriendRepository(), createInMemoryGameStatsRepository(),
+    createInMemoryAccountRepository(), createInMemoryFriendRepository(), createMemoryRecordRepositories(),
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)) },
   );
@@ -28,7 +29,7 @@ async function fixture(configured = true) {
     await services.aiSettings.update(owner.id as AccountId, [{ id: 'main', presetId: preset.id, model: 'test', apiKey: 'test-key' }]);
   }
   const release = createReleaseGate({ now: () => 0 });
-  const service = createSinglePlayerService({ createRuntime: (now, progression) => createApplication(services, 'session', { ...progression, releaseGames: release.games('simulator'), now, random, manualClock: true, recordGame: false }) });
+  const service = createSinglePlayerService({ now: wallNow, createRuntime: (now, progression) => createApplication(services, 'session', { ...progression, releaseGames: release.games('simulator'), now, random, manualClock: true, recordGame: false }) });
   cleanup.push(() => service.dispose());
   return { service, services, release };
 }
@@ -36,7 +37,7 @@ function command(type: ClientRequest['type'], payload: unknown) {
   return clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type, payload });
 }
 
-it('resumes and restarts each mode independently, using the real owner only for AI room management', async () => {
+it('resumes and restarts each mode independently, binding the real owner independently in both rooms', async () => {
   const { service } = await fixture();
   const manual = (await service.create(owner)).state!;
   const ai = (await service.create(owner, { mode: 'ai-storyteller' })).state!;
@@ -66,41 +67,59 @@ it('rejects AI mode without a configured model and preserves the manual simulati
 });
 
 it('awaits an old simulator storyteller HTTP receipt across a restart', async () => {
-  const { service, release } = await fixture();
+  let wallNow = 1_000_000;
+  const { service, services, release } = await fixture(true, () => wallNow);
   let finish!: () => void;
   const response = new Promise<void>(resolve => { finish = resolve; });
   const fetch = vi.fn(async () => { await response; return { ok: false, status: 500 }; });
   vi.stubGlobal('fetch', fetch);
   try {
     let sim = (await service.create(owner, { mode: 'ai-storyteller' })).state!;
+    await service.operate(owner, sim.id, { type: 'advance', seconds: 10 });
     const run = (type: ClientRequest['type'], payload: Record<string, unknown> = {}) => service.operate(owner, sim.id, {
       type: 'request', actorId: sim.hostId, request: command(type, { roomId: sim.snapshot.room.id, ...payload }),
     });
     await run('room.setScript', { script: { id: 'test', name: '测试',
       roles: ['soldier', 'mayor', 'slayer', 'chef', 'empath', 'washerwoman', 'poisoner', 'imp'], minPlayers: 5, maxPlayers: 15 } });
     sim = (await run('game.start')).state!;
+    const archiveId = sim.snapshot.game!.id as GameId;
+    const viewer = { kind: 'participant', accountId: owner.id as AccountId } as const;
+    expect(await services.gameArchive.detail(viewer, archiveId)).toMatchObject({
+      source: 'simulation', status: 'running', participants: expect.arrayContaining([{ actorId: owner.id, accountId: owner.id,
+        kind: 'controller', actorType: 'human', seat: null, displayName: owner.displayName, role: null, alignment: null, alive: null, won: null }]),
+    });
+    const players = (await services.gameArchive.detail(viewer, archiveId))!.participants.filter(actor => actor.kind === 'player');
+    expect(players).toHaveLength(5);
+    expect(players.every(actor => actor.actorType === 'simulated' && actor.accountId === null)).toBe(true);
+    expect((await services.gameArchive.events(viewer, archiveId, { limit: 200 }))!.items.every(row =>
+      row.payload.kind !== 'journal' || row.payload.entry.audience.kind === 'public')).toBe(true);
     const next = sim.tasks.find(task => task.action === 'progress')!;
+    wallNow += 10;
     await service.operate(owner, sim.id, { type: 'progress', taskId: next.id });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    wallNow += 20;
     let replaced = false;
     const restart = service.operate(owner, sim.id, { type: 'restart' }).then(result => { replaced = true; return result; });
     await new Promise(resolve => setTimeout(resolve, 1050));
     expect(replaced).toBe(false);
+    const old = await services.llmRequests.list({ gameId: archiveId, limit: 100 });
     expect(release.status().active.simulator).toBe(1);
     finish();
     expect((await restart).state!.id).not.toBe(sim.id);
+    expect(old.items).toContainEqual(expect.objectContaining({ status: 'cancelled', parseStatus: 'skipped', executionStatus: 'unknown', startedAt: 1_000_010, completedAt: 1_000_030 }));
+    expect(await services.gameArchive.detail(viewer, archiveId)).toMatchObject({ status: 'interrupted', revealed: false, startedAt: 1_000_000, endedAt: 1_000_030 });
     expect(release.status().active.simulator).toBe(0);
   } finally { finish(); }
 });
 
 it('lets the saved model host while collecting player actions without exposing storyteller truth', async () => {
-  const { service } = await fixture();
+  const { service, services } = await fixture();
   let modelCalls = 0;
   vi.stubGlobal('fetch', async (_url: string, input: { body: string }) => {
     modelCalls++;
     const prompt = JSON.parse(input.body).messages[1].content as string;
     const answer = prompt.split('示例信封：\n')[1]!.split('\n')[0]!;
-    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: answer } }] }) };
+    return Response.json({ choices: [{ message: { content: modelCalls === 1 ? 'invalid envelope' : answer } }] });
   });
   let sim = (await service.create(owner, { mode: 'ai-storyteller' })).state!;
   const run = (actorId: string, type: ClientRequest['type'], payload: Record<string, unknown> = {}) => service.operate(owner, sim.id, {
@@ -117,6 +136,17 @@ it('lets the saved model host while collecting player actions without exposing s
     expect(sim.tasks.some(task => task.actorId !== sim.hostId)).toBe(true);
   });
   expect(modelCalls).toBeGreaterThan(0);
+  await vi.waitFor(async () => {
+    const page = await services.llmRequests.list({ gameId: sim.snapshot.game!.id as GameId, actorKind: 'storyteller', limit: 100 });
+    const done = page.items.find(item => item.kind === 'repair' && item.executionStatus === 'accepted');
+    const first = page.items.find(item => item.kind === 'initial' && item.requestId === done?.requestId);
+    expect(first).toMatchObject({ parseStatus: 'failed', executionStatus: 'unknown' });
+    expect(first!.attemptId).not.toBe(done!.attemptId);
+    expect(done).toMatchObject({ parseStatus: 'succeeded', actorId: 'storyteller', seat: null });
+    const detail = await services.llmRequests.detail(done!.attemptId);
+    expect(detail?.executionResult).toEqual({ status: 'accepted', decisionId: done!.requestId });
+    expect(JSON.parse(detail!.responseBody!)).toHaveProperty('choices');
+  });
   expect(sim.tasks.every(task => task.actorId !== sim.hostId)).toBe(true);
   expect(sim.snapshot.game?.players.every(player => player.role === undefined)).toBe(true);
   const task = sim.tasks.find(task => task.panel === 'role')!;
