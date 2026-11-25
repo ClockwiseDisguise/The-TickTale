@@ -79,7 +79,12 @@ reject() { if "$@"; then echo "Unexpected success: $*" >&2; exit 1; fi; }
 candidate_files() {
   echo candidate > "$root/apps/web/dist/index.html"
   node "$root/scripts/ai-release.mjs" stamp "$candidate" >/dev/null
-  rsync -a --delete "$root/apps/web/dist/" "$web/"
+  # Different manifests can have identical sizes and mtimes after a fast copy.
+  # Exercise this deterministically so quick-check copying cannot pass by timing.
+  if [ -f "$web/release.json" ]; then
+    touch -r "$root/apps/web/dist/release.json" "$web/release.json"
+  fi
+  rsync -ac --delete "$root/apps/web/dist/" "$web/"
 }
 check_old() {
   [ "$(cat "$web/index.html")" = old ]
@@ -101,7 +106,7 @@ echo legacy > "$tmp/capability"
 reject run prepare 11-1
 [ ! -e "$tmp/stops" ]
 node "$root/scripts/ai-release.mjs" stamp "$old" >/dev/null
-rsync -a --delete "$root/apps/web/dist/" "$web/"
+rsync -ac --delete "$root/apps/web/dist/" "$web/"
 cp "$web/release.json" "$tmp/running-build"
 run prepare 12-1
 reject run prepare 13-1
@@ -115,7 +120,7 @@ node "$root/scripts/ai-release.mjs" verify "$candidate" "$web" >/dev/null
 run prepare 13-1
 echo old > "$root/apps/web/dist/index.html"
 node "$root/scripts/ai-release.mjs" stamp "$old" >/dev/null
-rsync -a --delete "$root/apps/web/dist/" "$web/"
+rsync -ac --delete "$root/apps/web/dist/" "$web/"
 run apply 13-1 "$old"
 check_old
 echo monitored > "$tmp/capability"
@@ -165,7 +170,7 @@ mv "$root" "$tmp/candidate-root"
 mkdir "$root"
 find "$web" -mindepth 1 -delete
 run prepare 19-1
-rsync -a --exclude '.data/' "$tmp/candidate-root/" "$root/"
+rsync -ac --exclude '.data/' "$tmp/candidate-root/" "$root/"
 candidate_files
 mkdir -p "$root/.data/ticktale"
 echo initialized > "$root/.data/ticktale/record"
@@ -180,16 +185,16 @@ unpacked="$tmp/restored-old"
 envfile="$tmp/service.env"
 artifact="$tmp/current-artifact"
 mkdir -m 700 "$cold" "$unpacked" "$artifact"
-rsync -a --exclude '.data/' "$tmp/candidate-root/" "$artifact/"
+rsync -ac --exclude '.data/' "$tmp/candidate-root/" "$artifact/"
 echo candidate > "$artifact/apps/web/dist/index.html"
 node "$artifact/scripts/ai-release.mjs" stamp "$candidate" >/dev/null
 node "$artifact/scripts/ai-release.mjs" verify "$candidate" >/dev/null
-rsync -a "$tmp/candidate-root/" "$root/"
+rsync -ac "$tmp/candidate-root/" "$root/"
 echo original > "$root/.data/ticktale/record"
 echo legacy-code > "$root/legacy-version"
 node "$root/scripts/ai-release.mjs" stamp "$old" >/dev/null
 node -e 'const fs=require("node:fs"),p=process.argv[1],s=require(p);s.presetsSha256=s.playerBundleSha256;delete s.playerBundleSha256;fs.writeFileSync(p,JSON.stringify(s))' "$root/apps/server/release.json"
-rsync -a "$root/apps/web/dist/" "$web/"
+rsync -ac "$root/apps/web/dist/" "$web/"
 cp "$root/apps/server/release.json" "$web/release.json"
 printf 'TICKTALE_AI_CREDENTIAL_KEY=%s\n' "$(printf '%032d' 0 | base64)" > "$envfile"
 chmod 600 "$envfile"
@@ -227,9 +232,9 @@ blank_target() {
   find "$web" -mindepth 1 -maxdepth 1 -exec mv -t "$tmp/parked-web-$1" -- {} +
   mkdir "$root"
   run prepare "$1"
-  rsync -a --delete --exclude '.data/' "$artifact/" "$root/"
-  rsync -a --delete "$artifact/apps/web/dist/" "$web/"
-  rsync -a "$unpacked/server/.data/ticktale/" "$root/.data/ticktale/"
+  rsync -ac --delete --exclude '.data/' "$artifact/" "$root/"
+  rsync -ac --delete "$artifact/apps/web/dist/" "$web/"
+  rsync -ac "$unpacked/server/.data/ticktale/" "$root/.data/ticktale/"
   install -m 600 "$cold/service.env" "$envfile"
   compare_tree "$unpacked/server/.data/ticktale" "$root/.data/ticktale"
   cmp "$envfile" "$cold/service.env"
@@ -240,8 +245,8 @@ restore_original() {
   test "$(cat "$tmp/service")" = inactive
   test -f "$tmp/external-admission-closed"
   (cd "$cold" && sha256sum -c SHA256SUMS)
-  rsync -a --delete "$unpacked/server/" "$root/"
-  rsync -a --delete "$unpacked/web/" "$web/"
+  rsync -ac --delete "$unpacked/server/" "$root/"
+  rsync -ac --delete "$unpacked/web/" "$web/"
   install -m 600 "$cold/service.env" "$envfile"
   compare_tree "$unpacked/server" "$root"
   compare_tree "$unpacked/web" "$web"
