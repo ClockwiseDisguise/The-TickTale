@@ -10,12 +10,15 @@ type Job = {
   channel: string;
   notBefore: number;
   controller: AbortController;
-  phase: 'waiting' | 'running' | 'committing';
+  phase: 'waiting' | 'running' | 'committing' | 'tail';
   revision?: string;
   signal?: PlayerCallOptions['signal'];
   unblock?: () => void;
   draft?: PlayerTurnResult<SpeechAnswer>;
   failure?: Failure;
+  first?: TurnReceipt;
+  bubble: number;
+  timer?: ReturnType<typeof setTimeout>;
 };
 
 const publicChannel = 'public';
@@ -29,6 +32,7 @@ export function createRoomSpeechQueue(options: {
 } = {}) {
   const { now = Date.now, random = Math.random, timing = playerTiming, onComplete } = options;
   const jobs = new Map<string, Job>();
+  const receipts = new Map<string, Job>();
   const seenOpportunities = new Set<string>();
   const seenRequests = new Set<string>();
   const channelQuiet = new Map<string, number>();
@@ -53,6 +57,8 @@ export function createRoomSpeechQueue(options: {
   function complete(job: Job, kind: Failure | 'accepted', receipt?: TurnReceipt) {
     const { playerId, opportunityId, requestId, task, requestTask, deadlineAt } = job.request;
     if (!jobs.delete(requestId)) return;
+    clearTimeout(job.timer);
+    receipts.delete(operation(job));
     if (publishing.get(job.channel) === job) publishing.delete(job.channel);
     job.unblock?.();
     const identity = { playerId, opportunityId, requestId, task, requestTask, deadlineAt };
@@ -73,6 +79,7 @@ export function createRoomSpeechQueue(options: {
   }
 
   function stop(job: Job, kind: Failure) {
+    if (job.first) return;
     job.failure ??= kind;
     job.controller.abort();
     // An active coordinator can already have adopted a silent result before its promise settles.
@@ -93,7 +100,8 @@ export function createRoomSpeechQueue(options: {
   }
 
   function paused(job: Job, at: number) {
-    const bypassTyping = job.channel === publicChannel && job.request.task.trigger === 'defense';
+    if (job.request.debouncedHumanWake) return false;
+    const bypassTyping = job.channel === publicChannel && (job.request.task.trigger === 'defense' || job.request.task.trigger === 'prosecute');
     return at < (channelQuiet.get(job.channel) ?? 0) || (!bypassTyping && at < (typingQuiet.get(job.channel) ?? 0));
   }
 
@@ -101,7 +109,7 @@ export function createRoomSpeechQueue(options: {
     const at = now();
     if (at < job.notBefore || paused(job, at)) return false;
     return job.channel === publicChannel
-      ? at >= publicReadyAt && at >= (cooldown.get(job.request.playerId) ?? 0)
+      ? at >= publicReadyAt && (job.request.bypassCooldown || at >= (cooldown.get(job.request.playerId) ?? 0))
       : at >= (cooldown.get(job.channel) ?? 0);
   }
 
@@ -128,15 +136,89 @@ export function createRoomSpeechQueue(options: {
   }
 
   function settle(job: Job, outcome: 'accepted' | 'discarded' | 'unknown') {
-    if (jobs.get(job.request.requestId) !== job || outcome === 'unknown') return;
+    if (jobs.get(job.request.requestId) !== job || job.first || outcome === 'unknown') return;
     if (outcome === 'accepted') complete(job, 'accepted');
     else complete(job, job.failure ?? (now() >= job.request.deadlineAt ? 'expired' : job.signal?.aborted ? 'cancelled' : 'failed'));
   }
 
+  function operation(job: Job) {
+    return job.bubble === 0 ? job.request.requestId : `${job.request.requestId}.${job.bubble + 1}`;
+  }
+
+  function endBurst(job: Job) {
+    complete(job, 'accepted', job.first);
+  }
+
+  function advance(job: Job) {
+    job.bubble++;
+    if (disposed || !job.draft || !('say' in job.draft.answer) || job.bubble >= job.draft.answer.say.length) {
+      endBurst(job);
+      return;
+    }
+    waitForTail(job);
+  }
+
+  function waitForTail(job: Job) {
+    if (disposed) return endBurst(job);
+    job.phase = 'tail';
+    const delay = sampleSpeechTime([500, 900], random);
+    job.notBefore = now() + delay;
+    job.timer = setTimeout(() => sendTail(job), delay);
+    job.timer.unref();
+  }
+
   function observe(job: Job, receipt: TurnReceipt) {
-    if (jobs.get(receipt.operationId) !== job || !job.request.turns.observe(receipt)) return false;
-    complete(job, 'accepted', receipt);
+    if (receipts.get(receipt.operationId) !== job) return false;
+    if (!job.first) {
+      if (!job.request.turns.observe(receipt)) return false;
+      job.first = receipt;
+    } else {
+      const first = job.first;
+      if (receipt.accepted !== true || receipt.gameId !== first.gameId || receipt.playerId !== first.playerId
+        || receipt.channel !== first.channel || receipt.peerAccountId !== first.peerAccountId
+        || !receipt.entryId || !Number.isSafeInteger(receipt.seq) || receipt.seq! < 1) return false;
+    }
+    receipts.delete(receipt.operationId);
+    advance(job);
     return true;
+  }
+
+  async function lookupTail(job: Job, id: string) {
+    try {
+      const effect = await job.request.lookup(id);
+      if (receipts.get(id) !== job) return 'accepted' as const;
+      if (effect === 'rejected') { endBurst(job); return 'discarded' as const; }
+      if (typeof effect !== 'string' && observe(job, effect)) return 'accepted' as const;
+    } catch { /* Keep the operation available for a later receipt. */ }
+    return 'unknown' as const;
+  }
+
+  async function sendTail(job: Job) {
+    if (job.phase !== 'tail' || jobs.get(job.request.requestId) !== job || now() < job.notBefore) return;
+    clearTimeout(job.timer);
+    const answer = job.draft!.answer;
+    if (!('say' in answer)) return;
+    let preflightUnavailable = false;
+    function allowed() {
+      if (disposed) return false;
+      try { return job.request.tailValid(); }
+      catch { preflightUnavailable = true; return false; }
+    }
+    if (!allowed()) return preflightUnavailable ? waitForTail(job) : endBurst(job);
+    const id = operation(job);
+    job.phase = 'committing';
+    receipts.set(id, job);
+    try {
+      const effect = await job.request.write(answer.say[job.bubble]!, allowed, id);
+      if (receipts.get(id) !== job) return;
+      if (effect === 'retry' || (effect === 'rejected' && preflightUnavailable)) {
+        receipts.delete(id);
+        return waitForTail(job);
+      }
+      if (effect === 'rejected') return endBurst(job);
+      if (typeof effect !== 'string' && observe(job, effect)) return;
+    } catch { /* A write may have succeeded before its acknowledgement failed. */ }
+    await lookupTail(job, id);
   }
 
   function start(job: Job) {
@@ -145,7 +227,7 @@ export function createRoomSpeechQueue(options: {
     void request.turns.run({
       requestId: request.requestId,
       requestTask: request.requestTask,
-      priority: request.task.trigger === 'defense' ? 'defense' : 'optional',
+      priority: ['prosecute', 'defense'].includes(request.task.trigger) ? 'defense' : 'optional',
       task: request.task,
       chat: request.route,
       deadlineAt: request.deadlineAt,
@@ -165,12 +247,13 @@ export function createRoomSpeechQueue(options: {
       async write(answer, canPublish) {
         if (!('say' in answer)) return 'rejected';
         job.phase = 'committing';
-        const effect = await request.write(answer.say, () => canPublish() && canSend(job));
+        receipts.set(request.requestId, job);
+        const effect = await request.write(answer.say[0]!, () => canPublish() && canSend(job), request.requestId);
         if (typeof effect !== 'string') observe(job, effect);
-        return effect;
+        return effect === 'retry' ? 'rejected' : effect;
       },
       async lookup() {
-        const effect = await request.lookup();
+        const effect = await request.lookup(request.requestId);
         if (typeof effect !== 'string') observe(job, effect);
         return effect;
       },
@@ -191,7 +274,7 @@ export function createRoomSpeechQueue(options: {
       const notBefore = now() + sampleSpeechTime(speechDelaysMs[request.task.trigger], random);
       seenOpportunities.add(eventKey);
       seenRequests.add(request.requestId);
-      jobs.set(request.requestId, { request, channel, notBefore, phase: 'waiting', controller: new AbortController() });
+      jobs.set(request.requestId, { request, channel, notBefore, phase: 'waiting', bubble: 0, controller: new AbortController() });
       return true;
     },
     tick() {
@@ -200,6 +283,7 @@ export function createRoomSpeechQueue(options: {
       for (const job of ordered) {
         if (!jobs.has(job.request.requestId) || job.phase === 'committing') continue;
         try {
+          if (job.phase === 'tail') { void sendTail(job); continue; }
           if (!valid(job)) stop(job, job.failure ?? 'cancelled');
           else if (job.phase === 'waiting' && !paused(job, now())) start(job);
           else release(job);
@@ -220,15 +304,16 @@ export function createRoomSpeechQueue(options: {
       pause(sender && peer ? directChannel(sender, peer) : publicChannel, timing.typingPauseMs, typingQuiet);
     },
     observe(receipt: TurnReceipt) {
-      const job = jobs.get(receipt.operationId);
+      const job = receipts.get(receipt.operationId);
       return job ? observe(job, receipt) : false;
     },
     pendingReceipts() {
-      return [...jobs.values()].flatMap(job => job.phase === 'committing' ? [job.request.requestId] : []);
+      return [...receipts.keys()];
     },
     async reconcile(requestId: string) {
-      const job = jobs.get(requestId);
-      if (!job || job.phase !== 'committing') return undefined;
+      const job = receipts.get(requestId);
+      if (!job) return undefined;
+      if (job.first) return lookupTail(job, requestId);
       const outcome = await job.request.turns.reconcile(requestId);
       settle(job, outcome);
       return outcome;
@@ -238,7 +323,8 @@ export function createRoomSpeechQueue(options: {
       disposed = true;
       for (const job of jobs.values()) {
         // A started write may have appended; leave its receipt path alive until settlement.
-        if (job.phase !== 'committing') stop(job, 'cancelled');
+        if (job.phase === 'tail') endBurst(job);
+        else if (job.phase !== 'committing') stop(job, 'cancelled');
       }
       finishDrain();
       return drained;

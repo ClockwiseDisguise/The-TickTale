@@ -16,12 +16,14 @@ export const scriptRoles: readonly PublicRoleCard[] = [
 ];
 export const scriptRoleIds = [...scriptRoles.map(role => role.id), 'custom-role'];
 export const personaCard = Object.freeze({
-  id: 'pink-elf', name: '粉色妖精小姐',
-  who: '爱着「人」本身，连人的矛盾也一起爱。',
-  voice: '轻快，句尾常带「呀」「呢」「～」。',
-  lines: Object.freeze([Object.freeze({ when: '开场', say: '嗨，我又来啦。' }),
-    Object.freeze({ when: '收口', say: '今天就到这里～' })]),
-  avoid: '不为玩笑漏信息。',
+  id: 'pink-elf', name: '粉色妖精小姐', maxBubbles: 2,
+  summary: '爱着「人」本身，连人的矛盾也一起爱。',
+  traits: Object.freeze(['好奇', '热情']),
+  style: Object.freeze(['轻快，句尾常带「呀」「呢」「～」。']),
+  stress: '先回应对方提出的疑点。',
+  rewrites: Object.freeze([Object.freeze({ plain: '大家好。', say: Object.freeze(['嗨，我又来啦。']) }),
+    Object.freeze({ plain: '就这些。', say: Object.freeze(['今天就到这里～']) })]),
+  avoid: Object.freeze(['不为玩笑漏信息。']),
 });
 
 export function context(): PlayerContext {

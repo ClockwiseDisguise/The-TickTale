@@ -94,7 +94,7 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
         const actor = { id: member.accountId, displayName: member.displayName };
         const persona = personas[randomIndex(personas.length, options.random ?? Math.random)]!;
         const trace = options.traces?.bind({ gameId, roomId: view.id, actorId: actor.id, actorKind: 'player', seat });
-        const turns = createSeatTurns({ gameId, onSettlement: trace?.settle, playerId: actor.id, now: options.now, scope: { seats: table, roleIds: scriptRoleIds },
+        const turns = createSeatTurns({ gameId, onSettlement: trace?.settle, playerId: actor.id, now: options.now, scope: { seats: table, roleIds: scriptRoleIds, maxBubbles: persona.maxBubbles },
           initialState: createInitialPlayerState(table.filter(number => number !== seat), { cardId: persona.id }) });
         room.cleanup.push(turns.dispose);
         const facts = createSeatFactsStore(options.application.bindSeatHistory(actor, view.id, gameId, seat));

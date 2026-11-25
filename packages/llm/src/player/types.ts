@@ -1,10 +1,11 @@
+import type { PersonaCard } from '@ticktale/content/personas';
 import type { Category } from '@ticktale/content/roles';
 import type { AbortSignalLike, RequestTask } from '../client/chat-completion.js';
 
 export type PlayerPhase = 'setup' | 'night' | 'day';
 export type PlayerDayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
 export type PlayerAlignment = 'good' | 'evil';
-export const PLAYER_TURN_PROTOCOL_VERSION = 'player-turn-v3';
+export const PLAYER_TURN_PROTOCOL_VERSION = 'player-turn-v4';
 
 export interface PublicRoleCard {
   readonly id: string;
@@ -150,13 +151,14 @@ export interface PlayerStatePatch {
 export type StateScope = {
   readonly seats: readonly number[];
   readonly roleIds: readonly string[];
+  readonly maxBubbles?: PersonaCard['maxBubbles'];
 };
 
 interface TaskInstruction {
   readonly prompt?: string;
 }
 
-export type PlayerSpeechTrigger = 'opening' | 'proactive' | 'defense' | 'reply';
+export type PlayerSpeechTrigger = 'opening' | 'proactive' | 'prosecute' | 'defense' | 'reply';
 export type PlayerSpeechTask = TaskInstruction & {
   readonly kind: 'speech';
   readonly trigger: PlayerSpeechTrigger;
@@ -178,7 +180,7 @@ export type PlayerActionTask = TaskInstruction & (
 );
 
 export type PlayerTask = PlayerSpeechTask | PlayerActionTask;
-export type SpeechAnswer = { readonly say: string } | { readonly silent: true };
+export type SpeechAnswer = { readonly say: readonly string[]; readonly mentions?: readonly number[] } | { readonly silent: true };
 
 export type PlayerActionAnswer =
   | { readonly kind: 'choosePlayers'; readonly seats: readonly number[] }

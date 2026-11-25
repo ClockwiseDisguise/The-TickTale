@@ -91,7 +91,7 @@ it('recovers a live speech receipt before the next same-seat mandatory choice', 
     ...call, update: {}, answer: { kind: 'choosePlayers', seats: [2] },
   }));
   const f = fixture(decide, {
-    speak: async (_, __, call) => ({ ...call, update: { strategy: { note: '发言已提交' } }, answer: { say: '原文' } }),
+    speak: async (_, __, call) => ({ ...call, update: { strategy: { note: '发言已提交' } }, answer: { say: ['原文'] } }),
     bindSeatChat: (actor, _, operation) => ({
       async send(_, guard) {
         expect(guard(f.game)).toBe(true);

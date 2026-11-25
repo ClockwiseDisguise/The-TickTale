@@ -41,7 +41,7 @@ async function loadContentAssetPaths(root) {
   return contentAssetPaths();
 }
 
-const currentProtocol = 'player-turn-v3';
+const currentProtocol = 'player-turn-v4';
 const compareKeys = ([a], [b]) => a < b ? -1 : a > b ? 1 : 0;
 const fingerprint = value => sha(JSON.stringify(value));
 async function assetText(root, path) {

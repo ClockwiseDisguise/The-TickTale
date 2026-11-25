@@ -12,22 +12,25 @@ export interface CardSnapshot<T> {
   readonly cards: Readonly<Record<string, T>>;
 }
 
-export interface PersonaLine {
-  readonly when: string;
-  readonly say: string;
+export interface PersonaRewrite {
+  readonly plain: string;
+  readonly say: readonly string[];
 }
 
 export interface PersonaCard {
   readonly id: string;
   readonly name: string;
-  readonly who: string;
-  readonly voice: string;
-  readonly lines: readonly PersonaLine[];
-  readonly avoid?: string;
+  readonly maxBubbles: 1 | 2 | 3;
+  readonly summary: string;
+  readonly traits: readonly string[];
+  readonly style: readonly string[];
+  readonly stress: string;
+  readonly rewrites: readonly PersonaRewrite[];
+  readonly avoid: readonly string[];
 }
 
-const personaLimits = { who: 60, voice: 70, avoid: 30, when: 6, say: 35 } as const;
-const personaFields = ['id', 'name', 'who', 'voice', 'lines', 'avoid'] as const;
+const personaFields = ['id', 'name', 'maxBubbles', 'summary', 'traits', 'style', 'stress', 'rewrites', 'avoid'] as const;
+const visibleLine = /^(?!\s)(?![\s\S]*\s$)[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+$/u;
 
 const sha256 = /^[a-f0-9]{64}$/;
 const isText = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
@@ -61,39 +64,52 @@ function readIds(value: unknown, path: string) {
   return value;
 }
 
-function sized(value: unknown, field: keyof typeof personaLimits, path: string): string {
-  if (!isText(value) || [...value].length > personaLimits[field]) throw Error('Invalid persona ' + field + ': ' + path);
+function personaText(value: unknown, field: string, path: string): string {
+  if (!isText(value)) throw Error('Invalid persona ' + field + ': ' + path);
   return value;
 }
 
-function readPersonaLines(value: unknown, path: string): readonly PersonaLine[] {
-  if (!Array.isArray(value) || value.length < 2 || value.length > 4) throw Error('Invalid persona lines: ' + path);
-  return Object.freeze(value.map(line => {
-    const row = record(line, path);
-    if (Object.keys(row).length !== 2 || !Object.hasOwn(row, 'when') || !Object.hasOwn(row, 'say')) {
-      throw Error('Unexpected JSON fields: ' + path);
+function personaTextList(value: unknown, field: string, path: string): readonly string[] {
+  if (!Array.isArray(value) || !value.length || !value.every(isText)) throw Error('Invalid persona ' + field + ': ' + path);
+  return Object.freeze(value);
+}
+
+function readPersonaRewrites(value: unknown, maxBubbles: PersonaCard['maxBubbles'], path: string): readonly PersonaRewrite[] {
+  if (!Array.isArray(value)) throw Error('Invalid persona rewrites: ' + path);
+  return Object.freeze(value.map((rewrite, index) => {
+    const location = `${path}/rewrites/${index}`;
+    const row = record(rewrite, location);
+    requireFields(row, ['plain', 'say'], location);
+    const plain = personaText(row.plain, 'plain', location);
+    if (!Array.isArray(row.say) || row.say.length < 1 || row.say.length > maxBubbles) {
+      throw Error('Invalid persona say: ' + location);
     }
-    const when = sized(row.when, 'when', path);
-    const say = sized(row.say, 'say', path);
-    if (/\d+\s*号/.test(say)) throw Error('Hard-coded numeric seat in persona say: ' + path);
-    return Object.freeze({ when, say });
+    const say = row.say.map(bubble => {
+      const line = personaText(bubble, 'say', location);
+      if (/\d+\s*号/.test(line)) throw Error('Hard-coded numeric seat in persona say: ' + location);
+      if (line !== line.normalize('NFC') || !visibleLine.test(line) || [...line].length > 300) {
+        throw Error('Invalid persona say: ' + location);
+      }
+      return line;
+    });
+    return Object.freeze({ plain, say: Object.freeze(say) });
   }));
 }
 
 function readPersona(text: string, id: string, path: string): PersonaCard {
   const value = record(parseJSON(text, path), path);
-  const { id: actual, name } = value;
-  if (!Object.keys(value).every(key => (personaFields as readonly string[]).includes(key)) ||
-      personaFields.some(field => field !== 'avoid' && !Object.hasOwn(value, field))) {
-    throw Error('Unexpected JSON fields: ' + path);
-  }
+  requireFields(value, personaFields, path);
+  const { id: actual, name, maxBubbles } = value;
   if (actual !== id || !isText(name)) throw Error('Invalid persona card: ' + path);
+  if (maxBubbles !== 1 && maxBubbles !== 2 && maxBubbles !== 3) throw Error('Invalid persona maxBubbles: ' + path);
   return Object.freeze({
-    id, name,
-    who: sized(value.who, 'who', path),
-    voice: sized(value.voice, 'voice', path),
-    lines: readPersonaLines(value.lines, path),
-    ...(Object.hasOwn(value, 'avoid') ? { avoid: sized(value.avoid, 'avoid', path) } : {}),
+    id, name, maxBubbles,
+    summary: personaText(value.summary, 'summary', path),
+    traits: personaTextList(value.traits, 'traits', path),
+    style: personaTextList(value.style, 'style', path),
+    stress: personaText(value.stress, 'stress', path),
+    rewrites: readPersonaRewrites(value.rewrites, maxBubbles, path),
+    avoid: personaTextList(value.avoid, 'avoid', path),
   });
 }
 

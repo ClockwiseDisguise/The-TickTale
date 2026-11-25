@@ -103,7 +103,7 @@ export function snapshotPlayerTask(task: PlayerTask): PlayerTask {
   const instruction = task.prompt === undefined ? {} : { prompt: text(task.prompt) };
   switch (task.kind) {
     case 'speech': {
-      const trigger = member(task.trigger, ['opening', 'proactive', 'defense', 'reply'] as const);
+      const trigger = member(task.trigger, ['opening', 'proactive', 'prosecute', 'defense', 'reply'] as const);
       if (task.channel === 'direct') return { ...instruction, kind: task.kind, channel: 'direct', trigger, to: snapshotSpeaker(task.to) };
       return { ...instruction, kind: task.kind, channel: member(task.channel, ['public'] as const), trigger };
     }

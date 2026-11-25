@@ -56,7 +56,7 @@ test('detects split frontend/backend releases and verifies a paired restore on d
   set(rolePath, roleBytes);
   assert.deepEqual(await verifyRelease(live, old.revision), old);
   for (const path of ['packages/llm/content/player/common.md', 'packages/content/role-strategies/imp.md',
-    'packages/content/personas/soft-hearted.json', 'apps/server/src/application/ai-player/config/timing.json']) {
+    'packages/content/personas/cold-recorder.json', 'apps/server/src/application/ai-player/config/timing.json']) {
     const original = readFileSync(join(live, path), 'utf8');
     rmSync(join(live, path));
     await assert.rejects(stampRelease(live, old.revision));

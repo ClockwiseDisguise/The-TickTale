@@ -7,7 +7,7 @@ import type { SpeechCompletion, SpeechRequest } from '../../src/application/ai-p
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const initialState = createInitialPlayerState([2, 3], { cardId: 'pink-elf' });
 const scope = { seats: [1, 2, 3], roleIds: ['imp'] };
-function output(call: PlayerCallOptions, answer: SpeechAnswer = { say: '线索。' }) {
+function output(call: PlayerCallOptions, answer: SpeechAnswer = { say: ['线索。'] }) {
   return { gameId: call.gameId, playerId: call.playerId, requestId: call.requestId, answer,
     update: { strategy: { note: call.requestId }, persona: { mood: { kind: 'eager' as const } } } };
 }
@@ -22,13 +22,13 @@ function fixture() {
   const request = (id: string, playerId = 'a', overrides: Partial<SpeechRequest> = {}): SpeechRequest => ({
     opportunityId: id, requestId: id, playerId, deadlineAt: 30_000, requestTask: 'public-chat', turns: turns.get(playerId)!,
     task: { kind: 'speech', trigger: 'opening', channel: 'public' }, route: { channel: 'public' },
-    refresh: async () => {}, valid: () => eligible, revision: () => revision,
+    refresh: async () => {}, valid: () => eligible, tailValid: () => eligible, revision: () => revision,
     generate: async (_, call) => output(call),
-    write: async (say, canPublish) => {
+    write: async (say, canPublish, operationId) => {
       if (!canPublish()) return 'rejected';
       sends.push({ id, at: now, say });
       const route = overrides.route;
-      return { gameId: 'g', playerId, operationId: id, accepted: true, channel: route?.channel ?? 'public',
+      return { gameId: 'g', playerId, operationId, accepted: true, channel: route?.channel ?? 'public',
         ...(route?.channel === 'direct' ? { peerAccountId: route.peerAccountId } : {}), entryId: 'entry', seq: 1 };
     },
     lookup: async () => 'unknown', ...overrides,
@@ -47,10 +47,10 @@ it('prepares a full detached draft early and commits it once after the opening d
   expect(draft).toBeDefined();
   expect(f.completed).toEqual([]);
   draft!.update.strategy.note = 'mutation';
-  await f.at(2999);
+  await f.at(799);
   expect(f.sends).toEqual([]);
-  await f.at(3000);
-  expect(f.sends).toEqual([{ id: 'open', at: 3000, say: '线索。' }]);
+  await f.at(800);
+  expect(f.sends).toEqual([{ id: 'open', at: 800, say: '线索。' }]);
   expect(f.completed).toMatchObject([{ kind: 'speech-ready', requestId: 'open', result: { update: { strategy: { note: 'open' }, persona: { mood: { kind: 'eager' } } } } }]);
   expect(f.turns.get('a')!.read()).toMatchObject({ revision: 1, state: { strategy: { note: 'open' }, persona: { mood: { kind: 'eager' } } } });
 });
@@ -69,14 +69,14 @@ it('enforces public spacing and same-seat cooldown while allowing a silent updat
   expect(f.sends.map(row => [row.id, row.at])).toEqual([['first', 3000]]);
   f.queue.schedule(f.request('again'));
   await f.at(3000);
-  await f.at(4999);
+  await f.at(4199);
   expect(f.sends).toHaveLength(1);
-  await f.at(5000);
-  expect(f.sends.map(row => [row.id, row.at])).toEqual([['first', 3000], ['other', 5000]]);
-  await f.at(12_999);
+  await f.at(4200);
+  expect(f.sends.map(row => [row.id, row.at])).toEqual([['first', 3000], ['other', 4200]]);
+  await f.at(8_999);
   expect(f.sends).toHaveLength(2);
-  await f.at(13_000);
-  expect(f.sends.at(-1)).toMatchObject({ id: 'again', at: 13_000 });
+  await f.at(9_000);
+  expect(f.sends.at(-1)).toMatchObject({ id: 'again', at: 9_000 });
 });
 
 it('pauses only the human typing pair and enforces its own private cooldown', async () => {
@@ -220,4 +220,99 @@ it('keeps an unknown write open during disposal until read-only reconciliation i
   expect(drained).toBe(true);
   expect(f.completed).toMatchObject([{ kind: 'failed', requestId: 'unknown' }]);
   expect(write).toHaveBeenCalledTimes(1);
+});
+
+it('commits the first bubble immediately and keeps the whole public channel until every tail has arrived', async () => {
+  const f = fixture();
+  f.queue.schedule(f.request('burst', 'a', { deadlineAt: 1000,
+    generate: async (_, call) => output(call, { say: ['第一句', '第二句', '第三句'] }) }));
+  f.queue.schedule(f.request('other', 'b'));
+  await f.at(0); await f.at(800);
+  expect(f.turns.get('a')!.read().revision).toBe(1);
+  expect(f.sends.map(s => s.say)).toEqual(['第一句']);
+  expect(f.completed).toEqual([]);
+  f.changeFacts();
+  f.queue.noteHumanTyping();
+  f.queue.noteHumanMessage();
+  await f.at(1299);
+  expect(f.sends).toHaveLength(1);
+  await f.at(1300); await f.at(1800);
+  expect(f.sends.map(s => s.say)).toEqual(['第一句', '第二句', '第三句']);
+  expect(f.completed.filter(e => e.requestId === 'burst')).toMatchObject([{ kind: 'speech-ready' }]);
+  expect(f.turns.get('a')!.read().revision).toBe(1);
+  await f.queue.dispose();
+});
+
+it.each(['phase', 'dispose'])('ends a pending tail on %s and keeps the accepted revision', async reason => {
+  const f = fixture();
+  f.queue.schedule(f.request('burst', 'a', { generate: async (_, call) => output(call, { say: ['一', '二'] }) }));
+  await f.at(0); await f.at(800);
+  if (reason === 'phase') f.changePhase();
+  else await f.queue.dispose();
+  await f.at(1300);
+  expect(f.sends.map(s => s.say)).toEqual(['一']);
+  expect(f.turns.get('a')!.read().revision).toBe(1);
+  expect(f.completed).toMatchObject([{ kind: 'speech-ready' }]);
+  await f.queue.dispose();
+});
+
+it('reconciles an unknown tail by its own operation without re-appending or recommitting', async () => {
+  const f = fixture();
+  const ids: string[] = [];
+  const evidence = (id: string): TurnReceipt => ({ gameId: 'g', playerId: 'a', operationId: id, accepted: true,
+    channel: 'public', entryId: id, seq: 1 });
+  let found = false;
+  f.queue.schedule(f.request('burst', 'a', { generate: async (_, call) => output(call, { say: ['一', '二'] }),
+    write: async (_, __, id) => { ids.push(id); return ids.length === 1 ? evidence(id) : 'unknown'; },
+    lookup: async id => found && id === ids[1] ? evidence(id) : 'unknown' }));
+  await f.at(0); await f.at(800); await f.at(1300);
+  expect(ids).toHaveLength(2);
+  expect(new Set(ids).size).toBe(2);
+  expect(f.queue.pendingReceipts()).toEqual([ids[1]]);
+  expect(f.queue.observe(evidence(ids[0]!))).toBe(false);
+  const drain = f.queue.dispose();
+  found = true;
+  expect(await f.queue.reconcile(ids[1]!)).toBe('accepted');
+  await drain;
+  expect(ids).toHaveLength(2);
+  expect(f.turns.get('a')!.read().revision).toBe(1);
+  expect(f.completed).toMatchObject([{ kind: 'speech-ready' }]);
+});
+
+it('allows the next mandatory seat action to use the accepted patch while a tail is still pending', async () => {
+  const f = fixture();
+  const seat = f.turns.get('a')!;
+  f.queue.schedule(f.request('burst', 'a', { generate: async (_, call) => output(call, { say: ['一', '二'] }) }));
+  await f.at(0); await f.at(800);
+  const answer = await seat.run({
+    task: { kind: 'vote', nominator: 1, nominee: 2, isDead: false, canRaise: true, deadVoteAvailable: false },
+    requestId: 'vote', requestTask: 'vote', priority: 'mandatory', refresh: async () => {}, valid: () => true,
+    generate: async (snapshot, call) => {
+      expect(snapshot.state.strategy.note).toBe('burst');
+      return { ...call, update: { strategy: { note: 'ballot' } }, answer: { kind: 'vote', raised: false, useDeadVote: false } };
+    },
+    write: async () => ({ gameId: 'g', playerId: 'a', operationId: 'vote', accepted: true }), lookup: async () => 'unknown',
+  });
+  expect(answer).toBe('accepted');
+  await f.at(1300);
+  expect(f.sends.map(row => row.say)).toEqual(['一', '二']);
+  expect(seat.read()).toMatchObject({ revision: 2, state: { strategy: { note: 'ballot' } } });
+  await f.queue.dispose();
+});
+
+it.each(['recover', 'dispose'])('retries a throwing tail preflight before any write and can %s', async action => {
+  const f = fixture();
+  let readable = false;
+  f.queue.schedule(f.request('burst', 'a', { generate: async (_, call) => output(call, { say: ['一', '二'] }),
+    tailValid: () => { if (!readable) throw Error('temporary snapshot failure'); return true; } }));
+  await f.at(0); await f.at(800); await f.at(1300);
+  expect(f.queue.pendingReceipts()).toEqual([]);
+  expect(f.sends.map(row => row.say)).toEqual(['一']);
+  if (action === 'dispose') await f.queue.dispose();
+  readable = true;
+  await f.at(1800); await f.at(2300);
+  expect(f.sends.map(row => row.say)).toEqual(action === 'recover' ? ['一', '二'] : ['一']);
+  expect(f.completed).toMatchObject([{ kind: 'speech-ready' }]);
+  expect(f.turns.get('a')!.read().revision).toBe(1);
+  await f.queue.dispose();
 });

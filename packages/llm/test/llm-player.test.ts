@@ -40,6 +40,7 @@ it.each([
   { intent: { kind: 'public', body: '旧协议' }, memo: {} },
   { answer: { kind: 'public', body: '旧协议', memo: {} } },
   { say: '旧协议', suspect: { 3: 0.8 } },
+  { update: {}, answer: { say: '旧协议' } },
   { update: {}, answer: { say: '旧协议', followUps: [] } },
   { update: { memory: { suspicion: { 3: 0.8 } } }, answer: { silent: true } },
   { ...silent, requestId: 'model-created-id' },
@@ -67,8 +68,8 @@ it('sends two messages with the complete log and task contract, then binds retur
   expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions), log: expandHistory(blocks.log) })
     .toEqual({ ...stateBlocks, self: { ...input.self, standardSetup: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 } },
       information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions), log: withoutRecordIds(input.log) });
-  expect(personaBlock).toEqual({ who: personaCard.who, voice: personaCard.voice,
-    lines: personaCard.lines, avoid: personaCard.avoid, mood: input.persona.mood });
+  const { id: _cardId, name: _cardName, ...cardProjection } = personaCard;
+  expect(personaBlock).toEqual({ ...cardProjection, mood: input.persona.mood });
   expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
   expect(contract.required).toEqual(['update', 'answer']);
   expect(contract.properties.answer.oneOf[0].required).toEqual(['say']);
@@ -77,13 +78,33 @@ it('sends two messages with the complete log and task contract, then binds retur
 });
 
 it('accepts repeated and contradictory speech and preserves requested patch labels', async () => {
-  const say = '我是共情者，查到三名恶魔。我不是共情者，查到三名恶魔。查到三名恶魔。';
+  const say = ['我是共情者，查到三名恶魔。', '我不是共情者，查到三名恶魔。查到三名恶魔。'];
   const output = { update: { memory: { ownInfoTrust: '极高', suspicion: { 3: '高度怀疑' },
     realRole: { 3: { candidates: [{ role: 'empath', sure: '极高' }, { role: 'custom-role', sure: '较高' }], note: '相互矛盾' } } } },
   answer: { say } };
   const fake = model(output);
   await expect(player({ fetch: fake.fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...output, ...binding });
   expect(fake.calls).toHaveLength(1);
+});
+
+it('uses the selected persona limit for both the model contract and format repair', async () => {
+  const accepted = { update: {}, answer: { say: ['先听我说。', '有一处矛盾。'] } };
+  const fake = model({ update: {}, answer: { say: [...accepted.answer.say, '第三泡。'] } }, accepted);
+  const provider = player({ fetch: fake.fetch });
+  await expect(provider.speak(context(), speech, speechCall)).resolves.toEqual({ ...accepted, ...binding });
+  expect(fake.calls).toHaveLength(2);
+  for (const { messages } of fake.calls) {
+    expect(JSON.parse(messages[1]!.content).contract.properties.answer.oneOf[0].properties.say.maxItems).toBe(2);
+  }
+});
+
+it('carries a prosecution task to the model without changing the fixed system', async () => {
+  const fake = model(silent);
+  const provider = player({ fetch: fake.fetch });
+  await provider.speak(context(), speech, speechCall);
+  await provider.speak(context(), { ...speech, trigger: 'prosecute' }, speechCall);
+  expect(fake.calls[1]!.messages[0]).toEqual(fake.calls[0]!.messages[0]);
+  expect(JSON.parse(fake.calls[1]!.messages[1]!.content).task.trigger).toBe('prosecute');
 });
 
 it('omits internal record, account and persona IDs from every physical request while retaining game identifiers', async () => {
@@ -514,7 +535,7 @@ it('dispatches before running the usage observer', async () => {
 
 it.each([200, 502])('traces exact dispatched bodies, credential echoes and independent retry parsing for HTTP %s', async status => {
   const raw = status === 200 ? '  {bad invalid JSON with primary-secret}' : 'upstream primary-secret\n';
-  const finalText = JSON.stringify({ update: {}, answer: { say: 'backup-secret' } });
+  const finalText = JSON.stringify({ update: {}, answer: { say: ['backup-secret'] } });
   const finalBody = '  ' + JSON.stringify({ choices: [{ message: { content: finalText } }] }) + '\n';
   const sent: string[] = [];
   const events: unknown[] = [];
@@ -530,7 +551,7 @@ it.each([200, 502])('traces exact dispatched bodies, credential echoes and indep
     sent.push(init.body);
     return new Response(sent.length === 1 ? raw : finalBody, { status: sent.length === 1 ? status : 200 });
   } });
-  expect((await provider.speak(context(), speech, speechCall)).answer).toEqual({ say: 'backup-secret' });
+  expect((await provider.speak(context(), speech, speechCall)).answer).toEqual({ say: ['backup-secret'] });
   const kind = status === 200 ? 'repair' : 'fallback';
   if (status === 200) expect(JSON.parse(JSON.parse(sent[1]!).messages[1].content).task.repair).toBe(content.prompts.repair);
   if (status !== 200) expect(await pendingBody).toBe(raw.replace('primary-secret', '[REDACTED]'));
@@ -539,13 +560,13 @@ it.each([200, 502])('traces exact dispatched bodies, credential echoes and indep
     expect.objectContaining({ responseBody: status === 200 ? raw.replace('primary-secret', '[REDACTED]') : undefined, reason: status === 200 ? 'invalid-response' : 'http' }),
     expect.objectContaining({ requestId: binding.requestId, requestBody: sent[1], attempt: kind }),
     expect.objectContaining({ responseBody: finalBody.replace('backup-secret', '[REDACTED]'), responseText: finalText.replace('backup-secret', '[REDACTED]') }),
-    { status: 'succeeded', result: { update: {}, answer: { say: '[REDACTED]' } } },
+    { status: 'succeeded', result: { update: {}, answer: { say: ['[REDACTED]'] } } },
   ]);
 });
 
 it('scrubs credentials nested inside serialized model text without changing the returned answer', async () => {
   const key = 'ordinary"quoted\\token';
-  const text = JSON.stringify({ update: {}, answer: { say: key } });
+  const text = JSON.stringify({ update: {}, answer: { say: [key] } });
   const wire = JSON.stringify({ choices: [{ message: { content: text } }] });
   let body = '';
   const output = await player({
@@ -553,8 +574,8 @@ it('scrubs credentials nested inside serialized model text without changing the 
     fetch: async () => new Response(wire),
     onTrace: () => ({ parsed() {}, complete(receipt) { body = receipt.responseBody!; } }),
   }).speak(context(), speech, speechCall);
-  expect(output.answer).toEqual({ say: key });
-  expect(JSON.parse(JSON.parse(body).choices[0].message.content).answer.say).toBe('[REDACTED]');
+  expect(output.answer).toEqual({ say: [key] });
+  expect(JSON.parse(JSON.parse(body).choices[0].message.content).answer.say).toEqual(['[REDACTED]']);
 });
 
 it('scrubs recoverable nested escapes from truncated text while preserving unrelated wire bytes', async () => {

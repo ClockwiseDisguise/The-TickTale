@@ -257,7 +257,7 @@ export async function runFiveSeat() {
     answer(input) {
       const { self, task } = input;
       if (task.kind === 'speech' && self.seat === 3 && self.day === 1 && self.dayStage === 'chat') {
-        return { update: {}, answer: { say: '我先记下今天的发言，再看提名。' } };
+        return { update: {}, answer: { say: ['我先记下今天的发言，再看提名。'] } };
       }
       if (task.kind === 'nominate' && self.seat === 3 && !self.pendingNomination) {
         const targetSeat = self.day === 1 ? 2 : 5;

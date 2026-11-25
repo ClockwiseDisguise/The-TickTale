@@ -6,6 +6,7 @@ import type { PlayerActionTask, PlayerSpeechTask } from '../src/player/types.js'
 const scope = { seats: [1, 2, 4], roleIds: ['empath', 'imp'] };
 const initial = () => createInitialPlayerState([2, 4], { cardId: 'pink-elf' });
 const speech: PlayerSpeechTask = { kind: 'speech', channel: 'direct', to: 4, trigger: 'reply' };
+const publicSpeech: PlayerSpeechTask = { kind: 'speech', channel: 'public', trigger: 'opening' };
 const vote: PlayerActionTask = { kind: 'vote', nominator: 2, nominee: 4, canRaise: true, isDead: true, deadVoteAvailable: true };
 
 describe('parseTurnOutput', () => {
@@ -29,6 +30,30 @@ describe('parseTurnOutput', () => {
   it('accepts the full wrapper for a qualified action', () => {
     const answer = { kind: 'vote', raised: true, useDeadVote: true };
     expect(parseTurnOutput({ update: {}, answer }, vote, initial(), scope)).toEqual({ update: {}, answer });
+  });
+
+  it('copies each bubble and public seat mention into the validated draft', () => {
+    const raw = { update: {}, answer: { say: ['请听这一点。', '还有一个问题。'], mentions: [4, 2] } };
+    const validated = parseTurnOutput(raw, publicSpeech, initial(), { ...scope, maxBubbles: 2 });
+    raw.answer.say[0] = '已改写';
+    raw.answer.mentions[0] = 99;
+    expect(validated.answer).toEqual({ say: ['请听这一点。', '还有一个问题。'], mentions: [4, 2] });
+  });
+
+  it('enforces the supplied card limit and defaults to an absolute cap of three bubbles', () => {
+    const raw = { update: {}, answer: { say: ['甲', '乙', '丙'] } };
+    expect(parseTurnOutput(raw, speech, initial(), scope)).toEqual(raw);
+    expect(() => parseTurnOutput(raw, speech, initial(), { ...scope, maxBubbles: 2 })).toThrow();
+  });
+
+  it.each([[], [2, 2], [3], [1.5], ['2'], [1, 2, 4]].map(mentions => ({ mentions })))(
+    'rejects invalid public mentions $mentions', ({ mentions }) => {
+      expect(() => parseTurnOutput({ update: {}, answer: { say: ['甲'], mentions } }, publicSpeech, initial(), scope)).toThrow();
+    },
+  );
+
+  it('rejects mentions in direct speech even for otherwise authorized seats', () => {
+    expect(() => parseTurnOutput({ update: {}, answer: { say: ['甲'], mentions: [4] } }, speech, initial(), scope)).toThrow();
   });
 
   it.each([
@@ -89,11 +114,27 @@ describe('buildTurnContract', () => {
           } },
         } },
         answer: { oneOf: [
-          { type: 'object', additionalProperties: false, required: ['say'], properties: { say: { type: 'string', minLength: 1, maxLength: 300 } } },
+          { type: 'object', additionalProperties: false, required: ['say'], properties: {
+            say: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', minLength: 1, maxLength: 300 } },
+          } },
           { type: 'object', additionalProperties: false, required: ['silent'], properties: { silent: { const: true } } },
         ] },
       },
     });
+  });
+
+  it('advertises the persona limit in both channels and optional unique table-seat mentions only in public', () => {
+    const limitedScope = { ...scope, maxBubbles: 1 } as const;
+    const direct = buildTurnContract(speech, initial(), limitedScope).properties.answer;
+    const publicAnswer = buildTurnContract(publicSpeech, initial(), limitedScope).properties.answer;
+    expect(direct).toHaveProperty('oneOf.0.properties.say.maxItems', 1);
+    expect(direct).not.toHaveProperty('oneOf.0.properties.mentions');
+    expect(publicAnswer).toMatchObject({ oneOf: [
+      { required: ['say'], properties: { say: { maxItems: 1 }, mentions: {
+        type: 'array', minItems: 1, maxItems: 2, uniqueItems: true, items: { $ref: '#/$defs/seat' },
+      } } },
+      { required: ['silent'] },
+    ] });
   });
 
   it('advertises a bounded candidate list with shared role and confidence definitions', () => {

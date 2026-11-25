@@ -75,6 +75,21 @@ const scriptRoles: readonly PublicRoleCard[] = [
 ];
 const seat = { perceivedRole: 'soldier', perceivedAlignment: 'good', bluffRoleId: null, scriptRoles, scriptRoleIds: ['soldier', 'imp'] } as const;
 const speech: PlayerTask = { kind: 'speech', channel: 'public', trigger: 'opening' };
+
+it('expands night asterisks only in copied prompt ability text and reuses the normalized prefix', async () => {
+  const content = await playerContent();
+  const ability = '每个夜晚*，选择一名玩家。在夜晚*可以发动一次。每个夜晚的其他说明与标记*保留。';
+  const expanded = '在每个除了首夜的其他夜晚，选择一名玩家。在除了首夜的其他夜晚可以发动一次。每个夜晚的其他说明与标记*保留。';
+  const cards = [{ ...scriptRoles[0]!, ability }, scriptRoles[1]!];
+  const before = structuredClone(cards);
+  const fixed = buildFixedPrompt(content, { ...seat, scriptRoles: cards });
+  const reference = JSON.parse(fixed.system.split('\n\n').at(-1)!);
+  expect(reference.scriptRoles[0].ability).toBe(expanded);
+  expect(cards).toEqual(before);
+  const normalized = buildFixedPrompt(content, { ...seat, scriptRoles: [{ ...cards[0]!, ability: expanded }, cards[1]!] });
+  expect(normalized.system).toBe(fixed.system);
+  expect(normalized.key).toBe(fixed.key);
+});
 const vote: PlayerTask = { kind: 'vote', nominator: 1, nominee: 2, canRaise: true, isDead: false,
   deadVoteAvailable: false, prompt: '请就本次提名投票。\n原文仍保留。' };
 const context: PlayerContext = {
@@ -215,12 +230,14 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
     .toEqual({ ...stateBlocks, self: { ...context.self, standardSetup: null }, information: withoutRecordIds(context.information),
       actions: withoutRecordIds(context.actions), log: withoutRecordIds(context.log) });
   expect(voteBlocks).toEqual(blocks);
-  expect(personaBlock).toEqual({ who: personaCard.who, voice: personaCard.voice,
-    lines: personaCard.lines, avoid: personaCard.avoid, mood: { kind: 'calm', intensity: 1 } });
+  const { id: _cardId, name: _cardName, ...cardProjection } = personaCard;
+  expect(personaBlock).toEqual({ ...cardProjection, mood: { kind: 'calm', intensity: 1 } });
   expect(votePersonaBlock).toEqual(personaBlock);
   expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
   expect(voteTask).toEqual({ ...vote, instruction: content.prompts.tasks.vote });
+  expect(fixed.version).toBe('player-turn-v4');
   expect(contract.required).toEqual(['update', 'answer']);
+  expect(contract.properties.answer.oneOf[0].properties.say.maxItems).toBe(2);
   expect(voteContract.properties.update).toEqual(contract.properties.update);
   expect(voteContract.properties.answer.oneOf[0].properties.kind.const).toBe('vote');
   expect(voteContract.properties.answer).not.toEqual(contract.properties.answer);

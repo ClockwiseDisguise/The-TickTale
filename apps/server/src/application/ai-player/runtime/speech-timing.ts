@@ -3,11 +3,11 @@ import type { PlayerSpeechTrigger } from '@ticktale/llm/player';
 type TimeRange = readonly [number, number];
 
 export const speechDelaysMs: Readonly<Record<PlayerSpeechTrigger, TimeRange>> = {
-  opening: [3000, 8000], proactive: [3000, 8000], reply: [2000, 6000], defense: [2000, 6000],
+  opening: [800, 2200], proactive: [800, 2200], reply: [500, 1500], prosecute: [500, 1500], defense: [500, 1500],
 };
 
 export const speechOrder: Readonly<Record<PlayerSpeechTrigger, number>> = {
-  defense: 0, reply: 1, opening: 2, proactive: 3,
+  prosecute: 0, defense: 0, reply: 1, opening: 2, proactive: 3,
 };
 
 export function randomIndex(length: number, random: () => number): number {

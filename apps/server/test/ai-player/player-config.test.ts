@@ -7,7 +7,7 @@ import { parsePlayerTiming, playerTiming } from '../../src/application/ai-player
 
 it('validates and freezes current numeric time and quota settings', () => {
   expect(playerTiming).toEqual(timing);
-  expect(playerTiming.publicGapMs).toEqual([2000, 4000]);
+  expect(playerTiming.publicGapMs).toEqual([1200, 2500]);
   expect(playerTiming.optionalRequestsPerDay).toBe(30);
   expect(playerTiming.directRequestsPerConversation).toBe(2);
   expect(Object.isFrozen(playerTiming)).toBe(true);

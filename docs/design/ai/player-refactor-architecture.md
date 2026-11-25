@@ -1,13 +1,13 @@
 # AI 玩家运行架构
 
-2026-11-24。本文描述当前工作树的运行边界，发布状态以[部署记录](../../guides/operations/Runtime.md#手动部署)为准。
+2026-11-26。本文描述当前工作树的运行边界，发布状态以[部署记录](../../guides/operations/Runtime.md#手动部署)为准。
 
-本方案说明运行时边界。[回合协议](prompt.md)、[玩家状态](player-state.md) 与 [策略与表达](strategy-model.md) 共同定义当前唯一玩家协议。[执行计划](player-refactor-plan.md) 给出实施顺序、文件清单和退出验收。
+本方案说明运行时边界。[回合协议](prompt.md)、[玩家状态](player-state.md) 与 [策略与表达](strategy-model.md) 共同定义当前唯一玩家协议。[二期执行计划](../../ai-player-optimize-261125/plan2.md) 给出多气泡与唤醒路由的实施范围；[一期执行记录](player-refactor-plan.md) 保留早期重构过程。
 
 ## 1. 已确认的边界
 
 1. AI 玩家自己阅读原始可见记录，自己维护 memory、strategy、persona。
-2. 代码不分析聊天正文，不识别角色声明、假跳、退水、读数、引用、旁证、矛盾、附和、重复、问句或点名；不据此筛选上下文、修改状态、过滤发言、触发复投或选择说话者。
+2. 代码只提取公开座号、在座昵称、静态角色词及 AI 的 mentions 作为唤醒硬锚点，依据候选席自身授权的角色与状态排队。语义、真假、声明和战术由模型判断；路由不改写上下文、记忆或发言，模型可以选择沉默。
 3. 保留现有操作能力和房间/引擎接口：选玩家、角色、阵营，提名，投票与死亡票，公开能力，公私聊，授权魔典查看。
 4. 保留机械调度：机会排队、优先级、冷却、输入暂停、截止、取消、并发额度、权限和执行回执。
 5. 游戏规则的合法性仍由引擎裁决。玩家记忆里的怀疑与假设，不是引擎事实。
@@ -49,7 +49,7 @@ flowchart TD
 | log | 全部本席可见聊天、公开事件、公开死亡 | 宿主保留 ID；模型保留正文、时序、身份称呼和受众，不携带追踪 ID |
 | memory | 模型 update.memory | 结构与标签检查、局部合并 |
 | strategy | 模型 update.strategy | 局部合并；不推断、强制或校验打法 |
-| persona | 人设文案提供 who/voice/lines/avoid，运行时初始化 mood，之后由模型 update.persona.mood 更新 | 卡面只读、按 cardId 注入；mood 局部合并，不按压力规则计算情绪 |
+| persona | 人设文案提供 maxBubbles/summary/traits/style/stress/rewrites/avoid，运行时初始化 mood，之后由模型 update.persona.mood 更新 | 卡面只读、按 cardId 注入；mood 局部合并，不按压力规则计算情绪 |
 | task | 当前授权操作或机械发言机会 | 给出频道、对象、候选、数量、资格和期限 |
 | revision / requestId / receipt | 宿主 | 取消、串行化、幂等；不成为认知事实 |
 
@@ -127,7 +127,7 @@ LlmPlayer 的 speak / decide 两个职责入口可以保留，二者使用同一
 
 memory 使用 ownInfoTrust、suspicion、realRole、links；strategy 使用 bluff、stance、disclose、push、note；persona 使用 cardId、mood。删除 trustClaim、considerRoleId、reconsiderOn、preferences、disclosedToAudience、marks、viewpoint、position、heat、iClaimed、iSharedInfo 等旧字段。
 
-运行时状态按本席授权的其他座位初始化。ownInfoTrust 为中等，其他座位 suspicion 为中立、realRole 的候选与笔记为空，links 为空，bluff/push 为 null，stance 为 watch，disclose 为 others-only，note 为空。persona.cardId 记录所选人设卡的 ID，卡面文本在组装提示时按 ID 从内容包读取；persona.mood 由 state.ts 的状态初始化函数设为 calm/1，随后由模型更新。人设卡含 id、name、who、voice、lines 和可选 avoid。
+运行时状态按本席授权的其他座位初始化。ownInfoTrust 为中等，其他座位 suspicion 为中立、realRole 的候选与笔记为空，links 为空，bluff/push 为 null，stance 为 watch，disclose 为 others-only，note 为空。persona.cardId 记录所选人设卡的 ID，卡面文本在组装提示时按 ID 从内容包读取；persona.mood 由 state.ts 的状态初始化函数设为 calm/1，随后由模型更新。人设卡含 id、name、maxBubbles、summary、traits、style、stress、rewrites、avoid 九字段。
 
 ### 5.2 合并规则
 
@@ -137,7 +137,7 @@ memory 使用 ownInfoTrust、suspicion、realRole、links；strategy 使用 bluf
 - links 数组整体替换；[] 清空。未知对象键拒绝，不接受任意 JSON 深合并。
 - strategy.push 和 bluff 可显式设 null 清空；其他字段不以 null 表示省略。
 - 同一 roleId 下的 bluff 可局部更新；roleId 改变时必须提交完整新 bluff，不能继承旧 reading、exit。
-- persona 只接受 mood；卡面文本只读，回写 who、voice、lines、avoid 或 cardId 时整份结果被拒绝。
+- persona 只接受 mood；卡面文本只读，回写卡面字段或 cardId 时整份结果被拒绝。
 - 不自动生成 note、sinceDay、退水理由或情绪。sinceDay 从本版状态协议移除。
 
 ### 5.3 标签与结构校验
@@ -152,14 +152,14 @@ bluff.stage 的推进、换身份次数、disclose 与发言一致性都只写�
 
 | 保留的机械行为 | 退出的正文驱动行为 |
 | --- | --- |
-| 开场、按时间产生的普通机会、席位公平轮转 | 识别问句、关键词点名、附和并决定谁说 |
-| 根据提名状态给予辩护优先级 | 根据“退水/旁证/矛盾”触发复投 |
+| 开场、按时间产生的普通机会、席位公平轮转 | 语义识别问句、附和或代词并裁定应答对象 |
+| 根据正式提名状态安排控诉与辩护双拍 | 根据“退水/旁证/矛盾”触发复投 |
 | 私聊按明确收件人产生回复机会 | 从 AI 发言中抽取问题并安排下一位回答 |
 | 公聊间隔、同席冷却、私聊冷却、输入暂停 | 相同文本/归一化文本去重与复述过滤 |
 | 阶段/资格/期限变化取消，操作 ID 去重 | 按聊天内容分配 style、假跳角色或资料 |
 | 预算、并发限制、强制行动预留 | 根据正文长短延长阅读等待 |
 
-公聊新消息可触发普通席位轮转，但正文内容不改变候选、优先级或额度。现有协议没有结构化 @ 元数据时，不保留正文点名的抢答效果，也不在本次额外开发 @ 功能。
+真人公聊先按同一发言者防抖聚合，客观点名、角色词与各席自身关系状态按 P0/P1/P2 路由并豁免命中席冷却；无锚点时并发唤醒最近活跃席与最久未发言席。AI 公聊读取 mentions，一连三组后进入呼吸窗。静默不占发言次数和冷却，物理请求仍按真实用量计费。
 
 AI 主动私聊保留当前额度限制，但不保留替模型选择战术的 tacticalWhisper。在获准私聊窗口内按固定公平轮转选定合法对象，模型通过 say/silent 决定是否开展交流。避免把“可以发私聊”变成宿主替玩家制定战术。
 
@@ -171,7 +171,7 @@ AI 主动私聊保留当前额度限制，但不保留替模型选择战术的 t
 
 机械默认操作和获准魔典 open/finish 使用同一协调器的宿主执行入口，沿用优先级、合法性复核、回执和独占提交规则。该入口不调用模型、不伪造 update，也不递增模型状态版本；不能在结果未知的原操作之外抢先写入默认值。
 
-事实版本来自已授权事件序号、快照版本和本席状态版本，不对正文做哈希或语义比较。聊天替换正文而保持事件元数据时，调度轨迹必须一致。同一席的新可见事实在提交前使草稿过期；重生成只在剩余期限和固定调用额度内进行。
+事实版本来自已授权事件序号、快照版本和本席状态版本，不对正文做哈希或语义比较。保持事件元数据、客观硬锚点及候选席自身状态相同时，正文其他措辞不改变唤醒轨迹。同一席的新可见事实在提交前使草稿过期；重生成只在剩余期限和固定调用额度内进行。
 
 可选操作的未写入草稿因宿主取消而失效时，同一机会最多允许一次新生成：必须有新的授权事实版本或合法阶段，沿用该机会首次捕获的截止时间，并使用新请求 ID。有效 skip、真实模型/契约失败以及结果未知的外部写入不走这条重生成路径。
 
@@ -179,7 +179,7 @@ AI 主动私聊保留当前额度限制，但不保留替模型选择战术的 t
 
 ## 7. 提交、回执与失败
 
-发言原文写入成功后提交对应 update；有效 silent 在调度正式采纳时提交。操作以引擎“已接受”为提交点，不等待长时间的技能结算；结算后产生的新信息由后续事件进入 information/log。获准 skip 作为无外部操作的完成回合提交。
+发言首泡获接受即提交一次对应 update，尾泡以各自稳定操作 ID 在合法频道窗口内完整投递；有效 silent 在调度正式采纳时提交。操作以引擎“已接受”为提交点，不等待长时间的技能结算；结算后产生的新信息由后续事件进入 information/log。获准 skip 作为无外部操作的完成回合提交。
 
 取消、解析失败、无效操作和明确拒绝不提交 update。模型调用完成不是提交点。此规则完全依据任务生命周期，不读取 answer.say 的含义。
 
@@ -241,9 +241,9 @@ packages/
 │  │  ├─ imp.md
 │  │  └─ unknown.md
 │  ├─ personas/
-│  │  ├─ soft-hearted.json        # who、voice、lines、可选 avoid；不含 mood
+│  │  ├─ cold-recorder.json       # 九字段卡面；不含 mood
 │  │  ├─ pink-elf.json
-│  │  └─ schemer.json
+│  │  └─ smiling-fox.json
 │  ├─ knowledge/
 │  │  ├─ full/                   # 从 characters 迁入，保留原文和来源
 │  │  │  ├─ roles/
@@ -271,20 +271,32 @@ packages/
 
 ~~~json
 {
-  "id": "soft-hearted",
-  "name": "心软的人",
-  "who": "怕伤到人，也怕被讨厌。宁可自己吃亏，也不肯把谁逼到墙角。",
-  "voice": "句子长，说着说着就自我修正，断言都拐成问句，爱用省略号。",
-  "lines": [
-    { "when": "开场", "say": "我可能想多了……不过先说说我看到的吧？" },
-    { "when": "被质疑", "say": "是我记错了吗……那你能不能再说一遍？" },
-    { "when": "收口", "say": "要不先别急着定？再听一轮，也许就清楚了。" }
+  "id": "cold-recorder",
+  "name": "冷面解剖官",
+  "maxBubbles": 1,
+  "summary": "用简明结论和依据交流。",
+  "traits": [
+    "独立判断，发现新事实及时修正。"
   ],
-  "avoid": "不为和气含糊到底，该说的还是说。"
+  "style": [
+    "先给结论，再补依据。"
+  ],
+  "stress": "受质疑时按事实解释。",
+  "rewrites": [
+    {
+      "plain": "请说明前后说法的矛盾。",
+      "say": [
+        "前后互斥：先把发生顺序报清。"
+      ]
+    }
+  ],
+  "avoid": [
+    "保留关键座号与依据，不照抄示范。"
+  ]
 }
 ~~~
 
-id/name 是内容管理元数据。who 是性格内核，压力下的反应由它长出；voice 是句子骨架，写长短、断法、起头和收尾；lines 是按压境给出的 2–4 条可借鉴台词；avoid 是这张卡独有的失败模式。加载时校验字段长度与条数上限。运行时状态只保存 cardId 与 mood。模型之后改变情绪，不写回内容文件，也不影响其他席或下一局的人设文案。
+id/name 是内容管理元数据。summary、traits、style、stress 和 avoid 描述性格、句法与压力反应，rewrites 提供受 maxBubbles 限制的分泡示范。加载器校验结构和逐泡传输边界并深度冻结内容。运行时状态只保存 cardId 与 mood，模型只更新局内情绪。
 
 ### 8.2 内容、代码和规则的边界
 

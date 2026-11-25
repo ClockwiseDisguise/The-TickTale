@@ -207,7 +207,8 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       } catch { throw error('invalid-request'); }
       ensureActive(deadline);
       const initialSize = checkCapacity(initialMessages);
-      const scope = { seats: context.self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds };
+      const scope = { seats: context.self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds,
+        maxBubbles: content.personas.cards[context.persona.cardId]!.maxBubbles };
       const origin = { day: context.self.day, ...(task.kind === 'speech' && { speechOpportunityId: requestId }) };
 
       const traceOrigin = { task: requestTask, requestId, day: context.self.day, roleId: context.self.role,

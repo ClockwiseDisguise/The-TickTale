@@ -43,7 +43,11 @@ export function buildFixedPrompt(content: PlayerContent, input: {
   if (perceivedRole === 'unknown' || !Object.hasOwn(strategies.cards, strategyId)) {
     throw Error('Invalid perceived role strategy: role-strategies/' + strategyId + '.md');
   }
-  const scriptRoles = input.scriptRoles.map(({ id, name, ability, category }) => ({ id, name, ability, category }));
+  const scriptRoles = input.scriptRoles.map(({ id, name, ability, category }) => ({
+    id, name, category,
+    ability: ability.replaceAll('每个夜晚*', '在每个除了首夜的其他夜晚')
+      .replaceAll('在夜晚*', '在除了首夜的其他夜晚'),
+  }));
   const scriptRoleIds = [...input.scriptRoleIds];
   const scriptIds = new Set(scriptRoleIds);
   const cardIds = new Set(scriptRoles.map(role => role.id));
@@ -83,15 +87,17 @@ export function buildPlayerMessages(
   if (!card) throw Error('Missing persona card: personas/' + persona.cardId + '.json');
   const instruction = content.prompts.tasks[task.kind];
   const promptTask = task.kind === 'speech' && task.channel === 'direct' ? { ...task, to: promptSpeaker(task.to) } : task;
-  const contract = buildTurnContract(task, context, { seats: self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds });
+  const contract = buildTurnContract(task, context, {
+    seats: self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds, maxBubbles: card.maxBubbles,
+  });
   const repairReason = options?.repair && options.repairReason?.replace(/[\s\u0085]+/gu, ' ').trim();
   const repair = repairReason ? `${content.prompts.repair}\n校验错误：${[...repairReason].slice(0, 160).join('')}` : content.prompts.repair;
   return [
     { role: 'system', content: fixed.system },
     { role: 'user', content: JSON.stringify({ self: { ...self, standardSetup: baseSetupComposition(self.table.length) },
       information: groupPlayerHistory(information), actions: groupPlayerHistory(actions), log: groupPlayerLog(log), memory, strategy,
-      persona: { who: card.who, voice: card.voice, lines: card.lines,
-        ...(card.avoid === undefined ? {} : { avoid: card.avoid }), mood: persona.mood },
+      persona: { maxBubbles: card.maxBubbles, summary: card.summary, traits: card.traits, style: card.style,
+        stress: card.stress, rewrites: card.rewrites, avoid: card.avoid, mood: persona.mood },
       task: { ...promptTask, instruction, ...(options?.repair ? { repair } : {}) }, contract }) },
   ];
 }

@@ -41,7 +41,7 @@ it('preempts uncooperative generation and serializes vote then whisper', async (
 it('keeps committing ownership and accepts a matching callback once', async () => {
   const turns = seat(), entered = defer<void>(), write = defer<TurnReceipt>();
   const update = { strategy: { note: 'original' } };
-  const first = turns.run({ ...speech('line'), generate: async (_, call) => ({ ...draft(call), update, answer: { say: 'hello' } }),
+  const first = turns.run({ ...speech('line'), generate: async (_, call) => ({ ...draft(call), update, answer: { say: ['hello'] } }),
     write: async () => { entered.resolve(); return write.promise; } });
   await entered.promise;
   update.strategy.note = 'mutated';
@@ -59,7 +59,7 @@ it('keeps committing ownership and accepts a matching callback once', async () =
 it('reconciles unknown outcomes before advancing the queue', async () => {
   const turns = seat();
   const lookup = vi.fn<SeatTurn['lookup']>().mockResolvedValueOnce('unknown').mockResolvedValue(receipt('say'));
-  const job = { ...speech('say'), generate: async (_: unknown, call: PlayerCallOptions) => ({ ...draft(call), answer: { say: 'x' } }),
+  const job = { ...speech('say'), generate: async (_: unknown, call: PlayerCallOptions) => ({ ...draft(call), answer: { say: ['x'] } }),
     write: vi.fn(async () => { throw Error('unknown delivery'); }), lookup };
   expect(await turns.run(job)).toBe('unknown');
   const next = turns.run(vote('vote'));
@@ -72,7 +72,7 @@ it.each(['accepted', 'rejected', 'unknown'] as const)('reconciles %s evidence wh
   const turns = seat(), started = defer<void>(), ack = defer<TurnReceipt>();
   const lookup = vi.fn<SeatTurn['lookup']>().mockResolvedValue(evidence === 'accepted' ? receipt('line') : evidence);
   const write = vi.fn(async () => { started.resolve(); return ack.promise; });
-  const first = turns.run({ ...speech('line'), generate: async (_, call) => ({ ...draft(call), answer: { say: 'line' } }), write, lookup });
+  const first = turns.run({ ...speech('line'), generate: async (_, call) => ({ ...draft(call), answer: { say: ['line'] } }), write, lookup });
   await started.promise;
   const next = turns.run(vote('vote'));
   const recovered = turns.reconcile('line');
@@ -97,7 +97,7 @@ it('allows fresh evidence to supersede a pending reconciliation lookup', async (
   const lookup = vi.fn<SeatTurn['lookup']>()
     .mockImplementationOnce(() => { started.resolve(); return originalLookup.promise; })
     .mockResolvedValueOnce(receipt('line'));
-  const first = turns.run({ ...speech('line'), generate: async (_, call) => ({ ...draft(call), answer: { say: 'line' } }),
+  const first = turns.run({ ...speech('line'), generate: async (_, call) => ({ ...draft(call), answer: { say: ['line'] } }),
     write: async () => 'unknown', lookup });
   await started.promise;
   const recovered = turns.reconcile('line');
@@ -139,7 +139,7 @@ it('preempts a prepared optional message before write, including a delay ignorin
   const turns = seat(), prepared = defer<void>(), later = defer<void>();
   const write = vi.fn<SeatTurn['write']>();
   const first = turns.run({ ...speech('line'), write,
-    generate: async (_, call) => ({ ...draft(call), answer: { say: 'line' } }),
+    generate: async (_, call) => ({ ...draft(call), answer: { say: ['line'] } }),
     prepare: async () => { prepared.resolve(); await later.promise; } });
   await prepared.promise;
   expect(await turns.run(vote('urgent'))).toBe('accepted');
@@ -184,7 +184,7 @@ it('ignores reentrant old-game receipts emitted while disposing a committing job
   let observed: boolean | undefined;
   const job = turns.run({ ...speech('old'), generate: async (_, call) => {
     call.signal?.addEventListener?.('abort', () => { observed = turns.observe(receipt('old')); });
-    return { ...draft(call), answer: { say: 'old' } };
+    return { ...draft(call), answer: { say: ['old'] } };
   }, write: async () => { entered.resolve(); return later.promise; } });
   await entered.promise;
   turns.dispose();

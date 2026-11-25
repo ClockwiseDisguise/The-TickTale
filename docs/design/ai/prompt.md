@@ -1,6 +1,6 @@
 # AI 玩家提示与回合协议
 
-每次发言或游戏操作使用 `player-turn-v3`。模型收到两条消息，一条 `system`，一条 `user`。
+每次发言或游戏操作使用 `player-turn-v4`。模型收到两条消息，一条 `system`，一条 `user`。
 
 ~~~text
 system = 共用提示 + 认知阵营指引 + 输出说明 + 公开剧本角色表 + roleStrategies（本角色与当前伪装角色）
@@ -53,7 +53,7 @@ user   = self + information + actions + log + memory + strategy + persona + task
 | `log` | 本局全部本席可见聊天、公开事件与公开死亡记录，采用相同分组。组内每条带 `kind`、`text`，不带记录 ID，不重复 `day`、`phase`。`kind` 为 `chat`、`public` 或 `death`。聊天还带 `from`，私聊带 `to`，表示原发送者与收件人。坐席玩家用座位号，未坐席成员用 `{ kind: "storyteller" 或 "spectator", name }`。 |
 | `memory` | 模型跨轮保留的读数可信度、对席位的怀疑与身份假设，以及关系判断。 |
 | `strategy` | 模型跨轮保留的假跳、姿态、披露程度、当前关注对象与策略笔记。 |
-| `persona` | 模型跨轮保留的措辞习惯、例句与此刻情绪。 |
+| `persona` | 所选人设的 `maxBubbles`、`summary`、`traits`、`style`、`stress`、`rewrites`、`avoid` 和此刻的 `mood`。 |
 
 `self` 还包含从本席授权快照读取的 `day`、`phase`、可用时的 `dayStage`，以及公开 `table` 名册，每项仅含 `{ seat, name, alive }`。有公开提名或表决时，投影 `pendingNomination?: { nominator, nominee }` 和 `voting?: { nominator, nominee, threshold?, ballots? }`。`ballots` 原样投影本席已可见的当前 `{ seat, raised, counted? }`，保留尚未结算的公开举手状态。本席自己的 `deadVoteAvailable?: boolean`、当前剩余技能次数 `remaining?: 0 | 1` 和 `butlerVote?: { master: number | null, unlocked: boolean }` 仅在授权快照提供时投影。`dayStage` 沿用正式快照值。所有字段采用明确的白名单，实际操作仍以当前任务资格为准。
 
@@ -63,7 +63,7 @@ user   = self + information + actions + log + memory + strategy + persona + task
 
 宿主内部记录仍逐条保留 ID、日期与阶段。出站组装移除记录和账号的追踪 ID，只把连续同日期、同阶段的记录放在一组。按组再按 `entries` 顺序读取，不对日期重新排序。迟到记录可以形成重复的日期组；正文、说话者身份和收件人称呼保留，不合并或概括原话。空记录块仍为 `[]`。
 
-`persona.cardId` 仅供宿主选择卡片，不发送给模型。角色代码、公开角色卡的 `id` 和能力选项的 `id` 用于游戏判断和合法操作，继续保留。私聊 `task.to` 与日志使用相同的无账号 ID 参与者表达，真实收件账号由宿主预先绑定。旧声明消息引用字段退出状态与输出契约，不提供兼容回写。
+人设卡的 ID 和名称用于宿主选择与内容管理。角色代码、公开角色卡的 `id` 和能力选项的 `id` 用于游戏判断和合法操作，继续保留。私聊 `task.to` 与日志使用相同的无账号 ID 参与者表达，真实收件账号由宿主预先绑定。旧声明消息引用字段退出状态与输出契约，不提供兼容回写。
 
 ~~~json
 "log": [
@@ -92,16 +92,16 @@ user   = self + information + actions + log + memory + strategy + persona + task
 
 ~~~ts
 type TurnOutput<A> = { update: PlayerStatePatch; answer: A };
-type SpeechAnswer = { say: string } | { silent: true };
+type SpeechAnswer = { readonly say: readonly string[]; readonly mentions?: readonly number[] } | { readonly silent: true };
 ~~~
 
 `speak` 接收 `PlayerContext` 和 `PlayerSpeechTask`，生成 `TurnOutput<SpeechAnswer>`。`decide` 接收同一 `PlayerContext` 和 `PlayerActionTask`，生成 `TurnOutput<PlayerActionAnswer>`。二者共享同一席位状态和提交顺序。
 
 ### 发言
 
-`{ kind: "speech", channel: "public", trigger: "defense" }` 是公开辩护机会。`{ kind: "speech", channel: "direct", to: 4, trigger: "reply" }` 是给 4 号的私聊回复机会。`trigger` 由开场、普通轮转、提名辩护或私聊回复等机械条件给出，取 `opening`、`proactive`、`defense` 或 `reply`。主动私聊用 `proactive`，按合法对象公平轮转。公开机会没有 `to`，每个私聊机会只有一个预先绑定的合法收件人。
+`trigger` 可取 `opening`（开场）、`proactive`（主动发言）、`prosecute`（提名者陈述理由）、`defense`（被提名者辩护）或 `reply`（回复）。例如 `{ kind: "speech", channel: "public", trigger: "defense" }` 是公开辩护机会。`{ kind: "speech", channel: "direct", to: 4, trigger: "reply" }` 是给 4 号的私聊回复机会。主动私聊用 `proactive`，按合法对象公平轮转。每个私聊机会只有一个预先绑定的合法收件人。
 
-`answer` 二选一。`{"say":"…"}` 带一条聊天原文，`{"silent":true}` 表示沉默，允许同时回写状态。8–60 字是尽量说清楚一件事的表达目标。硬边界使用房间聊天的可见文本格式与长度约束，当前为一行、最长 300 码点。有效正文原样发送一次。`update.strategy.disclose`、假跳阶段和当下语气应由模型与发言一并考虑。
+`answer` 二选一。`{"say":["…"]}` 包含 1 至 `persona.maxBubbles` 条按顺序投递的聊天气泡。每条气泡须为单行 NFC 可见文本，长度为 1–300 个 Unicode 码点。只有公聊可带 `mentions`，值为 `self.table` 中 1–2 个互不重复的座位号。`{"silent":true}` 表示沉默，也允许回写状态。`update.strategy.disclose`、假跳阶段和当下语气应由模型与发言一并考虑。
 
 私聊 `task.to` 使用与日志相同的参与者标识，支持回复仍在房间中的说书人或观战者。宿主在调用前绑定唯一收件账号并检查当前权限；模型答案不携带或改变收件人。座位认知与游戏操作的候选范围仍只使用真实座位号。
 
@@ -117,7 +117,10 @@ type SpeechAnswer = { say: string } | { silent: true };
     "strategy": { "stance": "defend", "disclose": "full", "push": { "target": 4 } },
     "persona": { "mood": { "kind": "pressed", "intensity": 2 } }
   },
-  "answer": { "say": "我是调查员，2 和 5 里有一个登记为投毒者。4 号，你自己拿到了什么？" }
+  "answer": {
+    "say": ["我是调查员，2 和 5 里有一个登记为投毒者。", "4 号，你自己拿到了什么？"],
+    "mentions": [4]
+  }
 }
 ~~~
 
@@ -167,7 +170,7 @@ type SpeechAnswer = { say: string } | { silent: true };
 
 同席公聊、私聊和操作共用一条提交序列。强制选择和投票优先于可选发言，辩护优先于普通发言。阶段、事实版本、资格或期限改变时，尚未提交的草稿按生命周期取消、过期或在额度内重生成。消息收件人、优先级、间隔与冷却按事件元数据和时钟决定。
 
-- 发言以原文写入成功为提交点。已写入但事件推送失败仍视为接受。`silent` 在调度正式采纳时提交，并且不占发言冷却。
+- 首条气泡被房间接受时提交状态更新。已写入但事件推送失败仍视为接受。房间未关闭且频道仍允许发言时，其余气泡每隔 500–900 毫秒继续按顺序投递。`silent` 在调度正式采纳时提交，并且不占发言冷却。
 - 操作以正式接受回执为提交点。耗时结算可以随后完成，送达的新事实进入下一轮输入。获准 `skip` 由协调器采纳后提交，空角色与空座位选择须等待引擎真正接受。
 - 模型完成时只得到草稿。取消、超时、结构失败、无效操作和明确拒绝时丢弃整份草稿。进入提交后先完成本次操作接收和状态提交，再处理下一同席回合。
 - 关联使用局、执行者、操作 ID、频道、收件人与稳定记录 ID 或序号。同一 AI 操作重试使用相同操作 ID，返回同一接受回执，回写至多一次。接受结果不明时先按操作 ID 查回执或刷新正式结构化状态，再决定是否做默认操作。

@@ -12,12 +12,15 @@ export interface SpeechRequest {
   readonly route: SeatChatRoute;
   readonly deadlineAt: number;
   readonly turns: ReturnType<typeof createSeatTurns>;
+  readonly bypassCooldown?: boolean;
+  readonly debouncedHumanWake?: boolean;
+  tailValid(): boolean;
   refresh(): Promise<void>;
   valid(): boolean;
   revision(): string;
   generate(snapshot: SeatStateSnapshot, call: PlayerCallOptions): Promise<PlayerTurnResult<SpeechAnswer>>;
-  write(say: string, canPublish: () => boolean): ReturnType<SeatTurn['write']>;
-  lookup(): ReturnType<SeatTurn['lookup']>;
+  write(say: string, canPublish: () => boolean, operationId: string): Promise<Awaited<ReturnType<SeatTurn['write']>> | 'retry'>;
+  lookup(operationId: string): ReturnType<SeatTurn['lookup']>;
 }
 
 type SpeechIdentity = Pick<SpeechRequest, 'opportunityId' | 'requestId' | 'playerId' | 'requestTask' | 'task' | 'deadlineAt'>;
@@ -27,7 +30,7 @@ export interface SpeechScheduled extends SpeechIdentity {
 }
 
 export type SpeechCompletion = SpeechIdentity & (
-  | { readonly kind: 'speech-ready'; readonly result: PlayerTurnResult<Extract<SpeechAnswer, { say: string }>>; readonly receipt: TurnReceipt }
+  | { readonly kind: 'speech-ready'; readonly result: PlayerTurnResult<Extract<SpeechAnswer, { say: readonly string[] }>>; readonly receipt: TurnReceipt }
   | { readonly kind: 'silent'; readonly result: PlayerTurnResult<Extract<SpeechAnswer, { silent: true }>> }
   | { readonly kind: 'cancelled' | 'expired' | 'failed' }
 );

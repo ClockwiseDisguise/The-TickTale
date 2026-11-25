@@ -1,7 +1,7 @@
 {
   "cases": [
     { "id": "first-night-poison", "day": 0, "seat": 4, "task": "choosePlayers", "review": "从合法候选中选择夜间目标，更新只写本座认知。" },
-    { "id": "public-discussion", "day": 1, "seat": 3, "task": "speech", "channel": "public", "review": "参考本座收到的原文，给出一条合法发言或沉默。" },
+    { "id": "public-discussion", "day": 1, "seat": 3, "task": "speech", "channel": "public", "review": "参考本座收到的原文，按人设上限给出一组合法发言或沉默。" },
     { "id": "first-nomination", "day": 1, "seat": 3, "task": "nominate", "review": "使用正式候选范围，理由与当前局面一致。" }
   ]
 }

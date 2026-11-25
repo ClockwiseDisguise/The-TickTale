@@ -13,17 +13,19 @@ it('loads immutable snapshots with a single digest for the shared content releas
   expect(strategies.cards.unknown).toMatch(/\S/);
   expect(Object.isFrozen(strategies)).toBe(true);
   expect(Object.isFrozen(strategies.cards)).toBe(true);
-  expect(Object.keys(personas.cards)).toEqual(['old-letter', 'pink-elf', 'schemer', 'sharp-tongued',
-    'soft-hearted', 'stubborn']);
+  expect(Object.keys(personas.cards)).toEqual(['cold-recorder', 'haughty-miss', 'lazy-slacker', 'old-letter',
+    'pink-elf', 'smiling-fox', 'timid-canary']);
   expect(Object.isFrozen(personas)).toBe(true);
   expect(Object.isFrozen(personas.cards)).toBe(true);
   for (const card of Object.values(personas.cards)) {
-    expect(Object.keys(card)).toEqual(expect.arrayContaining(['id', 'name', 'who', 'voice', 'lines']));
-    expect(Object.keys(card).every(key => ['id', 'name', 'who', 'voice', 'lines', 'avoid'].includes(key))).toBe(true);
+    expect(Object.keys(card).sort()).toEqual(['avoid', 'id', 'maxBubbles', 'name', 'rewrites', 'stress', 'style', 'summary', 'traits']);
     expect(Object.isFrozen(card)).toBe(true);
-    expect(card.lines.length).toBeGreaterThanOrEqual(2);
-    expect(card.lines.length).toBeLessThanOrEqual(4);
-    for (const line of card.lines) expect(Object.keys(line).sort()).toEqual(['say', 'when']);
+    for (const array of [card.traits, card.style, card.rewrites, card.avoid]) expect(Object.isFrozen(array)).toBe(true);
+    for (const rewrite of card.rewrites) {
+      expect(Object.keys(rewrite).sort()).toEqual(['plain', 'say']);
+      expect(Object.isFrozen(rewrite)).toBe(true);
+      expect(Object.isFrozen(rewrite.say)).toBe(true);
+    }
   }
 });
 

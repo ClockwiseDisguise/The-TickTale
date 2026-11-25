@@ -1,4 +1,4 @@
-import { maxSpeechCodePoints, parseSpeechAnswer, visibleSpeechPattern } from './chat.js';
+import { maxSpeechBubbles, maxSpeechCodePoints, parseSpeechAnswer, visibleSpeechPattern } from './chat.js';
 import { allowsDecisionSkip, canRaiseVote, parseDecisionAnswer, roleChoices } from './decision.js';
 import { parseStatePatch } from './state.js';
 import {
@@ -15,7 +15,9 @@ export function parseTurnOutput(
   keys(row, ['update', 'answer']);
   return {
     update: parseStatePatch(row.update, state, scope),
-    answer: task.kind === 'speech' ? parseSpeechAnswer(row.answer) : parseDecisionAnswer(row.answer, task),
+    answer: task.kind === 'speech' ? parseSpeechAnswer(row.answer, {
+      maxBubbles: scope.maxBubbles, mentionSeats: task.channel === 'public' ? scope.seats : undefined,
+    }) : parseDecisionAnswer(row.answer, task),
   };
 }
 
@@ -128,7 +130,13 @@ export function buildTurnContract(task: PlayerTask, state: PlayerState, scope: S
   const roleIds = [...new Set(scope.roleIds)];
   const answer = task.kind === 'speech' ? alternatives(
     shape({
-      say: { ...stringSchema, minLength: 1, maxLength: maxSpeechCodePoints, pattern: visibleSpeechPattern.source },
+      say: {
+        type: 'array', minItems: 1, maxItems: scope.maxBubbles ?? maxSpeechBubbles,
+        items: { ...stringSchema, minLength: 1, maxLength: maxSpeechCodePoints, pattern: visibleSpeechPattern.source },
+      },
+      ...(task.channel === 'public' && {
+        mentions: { type: 'array', minItems: 1, maxItems: 2, uniqueItems: true, items: seatSchema },
+      }),
     }, ['say']),
     shape({ silent: { const: true } }, ['silent']),
   ) : actionSchema(task);
