@@ -60,6 +60,32 @@ it('offers a compact mobile list for a crowded table and preserves seat actions 
   expect(screen.getByRole('button', { name: /^15号，/ })).toBeTruthy();
 });
 
+it('keeps the circular canvas height after switching through the mobile list grid', () => {
+  viewport = { width: 390, height: 780 };
+  const observers: { callback: ResizeObserverCallback; target?: Element }[] = [];
+  vi.stubGlobal('ResizeObserver', class {
+    target?: Element;
+    constructor(readonly callback: ResizeObserverCallback) { observers.push(this); }
+    observe(target: Element) { this.target = target; this.callback([{ target, contentRect: viewport } as ResizeObserverEntry], this as unknown as ResizeObserver); }
+    disconnect() {}
+  });
+  const snapshot = hostSnapshot();
+  const props = { snapshot, selection: null, seatView: 'circle' as const, onChoose() {}, onSeat() {}, onManage() {}, now: 0 };
+  const view = render(<SeatRing {...props} />);
+  const ring = () => view.container.querySelector<HTMLElement>('.seat-ring')!;
+  const resize = (height: number) => observers.forEach(observer => observer.callback(
+    [{ target: observer.target, contentRect: { width: 390, height } } as ResizeObserverEntry], {} as ResizeObserver,
+  ));
+  expect(ring().style.height).toBe('780px');
+  view.rerender(<SeatRing {...props} seatView="list" />);
+  ring().style.display = 'grid'; // 等价于窄屏列表样式
+  resize(280);
+  expect(ring().style.height).toBe('780px');
+  ring().style.display = '';
+  view.rerender(<SeatRing {...props} />);
+  expect(ring().style.height).toBe('780px');
+});
+
 it.each(['night', 'day', 'finished'] as const)('keeps the actual drunk perception visible and read-only during %s', phase => {
   const snapshot = { ...drunkGame(), phase }; if (!isStoryteller(snapshot)) throw new Error('Expected storyteller');
   // Running-game DTOs need not retain the setup draft.

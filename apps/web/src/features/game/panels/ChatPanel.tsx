@@ -96,6 +96,8 @@ function Conversation({ room, snapshot, chat, now, peer, title, departed, draft,
   const body = draft.trim().normalize('NFC');
   const length = [...body].length;
   const valid = chatSendRequestSchema.safeParse({ roomId: room.id, ...(peer === null ? { channel: 'public' } : { channel: 'direct', peerAccountId: peer }), body }).success;
+  const feedback = sendError || (!connected ? '连接已断开，重连后可发送'
+    : length > CHAT_MESSAGE_MAX_CODE_POINTS ? '消息超过字数上限' : length && !valid ? '消息含有不支持的字符' : '');
 
   const blocked = !connected || departed || sending || !valid || !!history.error || history.initialLoading;
   const destination = peer === null ? '大群聊' : title;
@@ -120,10 +122,13 @@ function Conversation({ room, snapshot, chat, now, peer, title, departed, draft,
     } finally { sendingRef.current = false; setSending(false); }
   }
   return <section className="chat-content" aria-label={destination + '聊天记录'}>
-    <header className="chat-heading"><div>
+    <header className="chat-heading">
       <h3>{peer === null ? <MessagesSquare size={17} /> : <LockKeyhole size={16} />}{title}</h3>
-      <small>{peer === null ? '全体房间成员可见' : departed ? '对方已离开房间，可回看记录' : '仅你与对方可见'}</small>
-    </div>{snapshot.phase === 'day' && snapshot.dayStage === 'chat' && !snapshot.manualProgression && <Clock label={'公聊剩余'} deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={!connected} />}</header>
+      <div className="chat-heading-meta">
+        <small>{peer === null ? '全体房间成员可见' : departed ? '对方已离开房间，可回看记录' : '仅你与对方可见'}</small>
+        {snapshot.phase === 'day' && snapshot.dayStage === 'chat' && !snapshot.manualProgression && <Clock label={'公聊剩余'} deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={!connected} />}
+      </div>
+    </header>
     <div ref={list} className="chat-messages" aria-busy={history.loading} onScroll={event => {
       const el = event.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 36;
     }}>
@@ -168,10 +173,11 @@ function Conversation({ room, snapshot, chat, now, peer, title, departed, draft,
           event.preventDefault();
           void submit();
         }} />
-        <button type="submit" className="button button--primary" disabled={blocked}><SendHorizontal size={16} />{sending ? '发送中' : '发送'}</button></div>
-      <div className="chat-compose__feedback"><span role={sendError ? 'alert' : 'status'}>{sendError || (!connected ? '连接已断开，重连后可发送' :
-        length > CHAT_MESSAGE_MAX_CODE_POINTS ? '消息超过字数上限' : length && !valid ? '消息含有不支持的字符' : '')}</span>
-        <small>{length} / {CHAT_MESSAGE_MAX_CODE_POINTS}</small></div>
+        <div className="chat-compose__action">
+          <button type="submit" className="button button--primary" disabled={blocked}><SendHorizontal size={14} />{sending ? '发送中' : '发送'}</button>
+          <small>{length} / {CHAT_MESSAGE_MAX_CODE_POINTS}</small>
+        </div></div>
+      {feedback && <div className="chat-compose__feedback"><span role={sendError ? 'alert' : 'status'}>{feedback}</span></div>}
     </form>
   </section>;
 }

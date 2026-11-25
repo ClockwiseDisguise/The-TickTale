@@ -26,8 +26,12 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
     if (!viewport) return;
     const observer = new ResizeObserver(entries => {
       const bounds = entries[0]?.contentRect;
-      if (bounds && bounds.width > 0) setAvailableSize(current => {
-        const height = bounds.height > 0 ? bounds.height : current.height;
+      if (!bounds || bounds.width <= 0) return;
+      // 列表网格由内容撑高，该高度不是圆桌画布，切换回圆桌时沿用此前的圆桌高度。
+      const ring = viewport.firstElementChild;
+      const listGrid = ring instanceof HTMLElement && getComputedStyle(ring).display === 'grid';
+      setAvailableSize(current => {
+        const height = !listGrid && bounds.height > 0 ? bounds.height : current.height;
         return current.width === bounds.width && current.height === height ? current : { width: bounds.width, height };
       });
     });
