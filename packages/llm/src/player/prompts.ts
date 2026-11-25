@@ -1,5 +1,6 @@
 import type { PersonaCard } from '@ticktale/content/personas';
 import type { CardSnapshot } from '@ticktale/content/role-strategies';
+import { baseSetupComposition } from '@ticktale/core';
 import { buildTurnContract } from './contract.js';
 import { groupPlayerHistory, groupPlayerLog, promptSpeaker } from './history.js';
 import type { PlayerAlignment, PlayerContext, PlayerTask, PublicRoleCard } from './types.js';
@@ -42,7 +43,7 @@ export function buildFixedPrompt(content: PlayerContent, input: {
   if (perceivedRole === 'unknown' || !Object.hasOwn(strategies.cards, strategyId)) {
     throw Error('Invalid perceived role strategy: role-strategies/' + strategyId + '.md');
   }
-  const scriptRoles = input.scriptRoles.map(({ id, name, ability }) => ({ id, name, ability }));
+  const scriptRoles = input.scriptRoles.map(({ id, name, ability, category }) => ({ id, name, ability, category }));
   const scriptRoleIds = [...input.scriptRoleIds];
   const scriptIds = new Set(scriptRoleIds);
   const cardIds = new Set(scriptRoles.map(role => role.id));
@@ -63,14 +64,19 @@ export function buildFixedPrompt(content: PlayerContent, input: {
     version, prompts.contentVersion, prompts.digest, strategies.version, strategies.digest, personas.version, personas.digest,
     rulesSource.version, rulesSource.digest, perceivedRole, perceivedAlignment, bluffRoleId, scriptRoleIds, scriptRoles,
   ]);
-  const system = [prompts.common, prompts.alignments[perceivedAlignment ?? 'unknown'], prompts.output,
+  const system = [
+    '## 规则与认知边界', prompts.common,
+    '## 阵营目标与策略', prompts.alignments[perceivedAlignment ?? 'unknown'],
+    '## 状态与输出契约', prompts.output,
+    '## 本局剧本与角色打法参考',
     JSON.stringify({ scriptRoleIds, scriptRoles, roleStrategies }),
   ].join('\n\n');
   return Object.freeze({ version, key, system, scriptRoleIds: Object.freeze(scriptRoleIds) });
 }
 
 export function buildPlayerMessages(
-  content: PlayerContent, fixed: FixedPrompt, context: PlayerContext, task: PlayerTask, options?: { readonly repair?: boolean },
+  content: PlayerContent, fixed: FixedPrompt, context: PlayerContext, task: PlayerTask,
+  options?: { readonly repair?: boolean; readonly repairReason?: string },
 ): readonly [{ role: 'system'; content: string }, { role: 'user'; content: string }] {
   const { self, information, actions, log, memory, strategy, persona } = context;
   const card = content.personas.cards[persona.cardId];
@@ -78,12 +84,14 @@ export function buildPlayerMessages(
   const instruction = content.prompts.tasks[task.kind];
   const promptTask = task.kind === 'speech' && task.channel === 'direct' ? { ...task, to: promptSpeaker(task.to) } : task;
   const contract = buildTurnContract(task, context, { seats: self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds });
+  const repairReason = options?.repair && options.repairReason?.replace(/[\s\u0085]+/gu, ' ').trim();
+  const repair = repairReason ? `${content.prompts.repair}\n校验错误：${[...repairReason].slice(0, 160).join('')}` : content.prompts.repair;
   return [
     { role: 'system', content: fixed.system },
-    { role: 'user', content: JSON.stringify({ self,
+    { role: 'user', content: JSON.stringify({ self: { ...self, standardSetup: baseSetupComposition(self.table.length) },
       information: groupPlayerHistory(information), actions: groupPlayerHistory(actions), log: groupPlayerLog(log), memory, strategy,
       persona: { who: card.who, voice: card.voice, lines: card.lines,
         ...(card.avoid === undefined ? {} : { avoid: card.avoid }), mood: persona.mood },
-      task: { ...promptTask, instruction, ...(options?.repair ? { repair: content.prompts.repair } : {}) }, contract }) },
+      task: { ...promptTask, instruction, ...(options?.repair ? { repair } : {}) }, contract }) },
   ];
 }

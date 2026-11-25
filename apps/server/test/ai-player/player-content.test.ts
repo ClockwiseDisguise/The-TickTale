@@ -64,10 +64,10 @@ it('rejects a declared strategy card whose role is absent from the registry', as
   await expect(loadRoomPlayerContent(registeredWithoutImp)).rejects.toThrow(/role-strategies\/imp\.md/);
 });
 
-it('uses the catalogue’s public descriptions in the public script order without inventing missing ability text', () => {
-  const scriptIds = ['washerwoman', 'scarlet-woman', 'soldier'];
+it('uses the catalogue’s public ability and category in script order and omits unknown cards', () => {
+  const scriptIds = ['washerwoman', 'saint', 'scarlet-woman', 'imp'];
   expect(playerPublicRoleCards([...scriptIds, 'custom-role'])).toEqual(scriptIds.map(id => {
-    const { name, text } = publicRoleDescription(id)!;
-    return { id, name, ability: text };
+    const { name, text, category } = publicRoleDescription(id)!;
+    return { id, name, ability: text, category };
   }));
 });

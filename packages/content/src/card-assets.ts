@@ -73,7 +73,10 @@ function readPersonaLines(value: unknown, path: string): readonly PersonaLine[] 
     if (Object.keys(row).length !== 2 || !Object.hasOwn(row, 'when') || !Object.hasOwn(row, 'say')) {
       throw Error('Unexpected JSON fields: ' + path);
     }
-    return Object.freeze({ when: sized(row.when, 'when', path), say: sized(row.say, 'say', path) });
+    const when = sized(row.when, 'when', path);
+    const say = sized(row.say, 'say', path);
+    if (/\d+\s*号/.test(say)) throw Error('Hard-coded numeric seat in persona say: ' + path);
+    return Object.freeze({ when, say });
   }));
 }
 

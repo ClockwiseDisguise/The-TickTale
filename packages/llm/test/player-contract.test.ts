@@ -38,6 +38,10 @@ describe('parseTurnOutput', () => {
     { update: [], answer: { silent: true } },
     { update: { memory: { focusEvidenceIds: [] } }, answer: { silent: true } },
     { update: { memory: { suspicion: { 3: '高度怀疑' } } }, answer: { silent: true } },
+    {
+      update: { memory: { realRole: { 4: { candidates: [{ role: 'imp', sure: '极低' }, { role: 'imp', sure: '极高' }] } } } },
+      answer: { silent: true },
+    },
     { update: { strategy: { bluff: { roleId: 'empath', stage: 'planned' } } }, answer: { silent: true } },
     { update: {}, answer: { silent: true }, requestId: 'host-only' },
     { update: {}, answer: { say: '甲', followUps: ['乙'] } },
@@ -62,20 +66,61 @@ describe('buildTurnContract', () => {
     const schema = buildTurnContract(speech, initial(), scope);
     expect(JSON.parse(JSON.stringify(schema))).toMatchObject({
       type: 'object', additionalProperties: false, required: ['update', 'answer'],
-      $defs: { confidence: { enum: ['极低', '较低', '中等', '较高', '极高'] } },
+      $defs: {
+        confidence: { enum: ['极低', '较低', '中等', '较高', '极高'] },
+        seat: { enum: [1, 2, 4] }, seatKey: { enum: ['1', '2', '4'] }, roleId: { enum: ['empath', 'imp'] },
+      },
       properties: {
-        update: { properties: { memory: { properties: { ownInfoTrust: { $ref: '#/$defs/confidence' },
-          realRole: { additionalProperties: { properties: { candidates: { items: { properties: { sure: { $ref: '#/$defs/confidence' } } } } } } },
-          links: { items: { properties: { strength: { $ref: '#/$defs/confidence' } } } }, suspicion: {
-          propertyNames: { enum: ['1', '2', '4'] },
-          additionalProperties: { enum: ['高度怀疑', '有些怀疑', '中立', '比较信任', '高度信任'] },
-        } } } } },
+        update: { properties: {
+          memory: { properties: {
+            ownInfoTrust: { $ref: '#/$defs/confidence' },
+            realRole: { propertyNames: { $ref: '#/$defs/seatKey' } },
+            links: { items: { properties: {
+              a: { $ref: '#/$defs/seat' }, b: { $ref: '#/$defs/seat' }, strength: { $ref: '#/$defs/confidence' },
+            } } },
+            suspicion: {
+              propertyNames: { $ref: '#/$defs/seatKey' },
+              additionalProperties: { enum: ['高度怀疑', '有些怀疑', '中立', '比较信任', '高度信任'] },
+            },
+          } },
+          strategy: { properties: {
+            bluff: { oneOf: [{ type: 'null' }, { properties: { roleId: { $ref: '#/$defs/roleId' } } }] },
+            push: { oneOf: [{ type: 'null' }, { properties: { target: { $ref: '#/$defs/seat' } } }] },
+          } },
+        } },
         answer: { oneOf: [
           { type: 'object', additionalProperties: false, required: ['say'], properties: { say: { type: 'string', minLength: 1, maxLength: 300 } } },
           { type: 'object', additionalProperties: false, required: ['silent'], properties: { silent: { const: true } } },
         ] },
       },
     });
+  });
+
+  it('advertises a bounded candidate list with shared role and confidence definitions', () => {
+    const schema = buildTurnContract(speech, initial(), scope);
+    const { realRole } = schema.properties.update.properties.memory.properties;
+    expect(realRole.additionalProperties).toHaveProperty('properties.candidates', {
+      type: 'array', maxItems: 2,
+      items: {
+        type: 'object', additionalProperties: false, required: ['role', 'sure'],
+        properties: { role: { $ref: '#/$defs/roleId' }, sure: { $ref: '#/$defs/confidence' } },
+      },
+    });
+  });
+
+  it('keeps the current bluff role separate from replacements in the contract', () => {
+    const previous = applyStatePatch(initial(), { strategy: { bluff: {
+      roleId: 'empath', why: 'cover', stage: 'planned', exit: { when: '明天', line: '说明' },
+    } } }, scope);
+    const { bluff } = buildTurnContract(speech, previous, scope).properties.update.properties.strategy.properties;
+    expect(bluff).toMatchObject({ oneOf: [
+      { type: 'null' },
+      { properties: { roleId: { const: 'empath' } } },
+      {
+        required: ['roleId', 'why', 'stage', 'exit'],
+        properties: { roleId: { $ref: '#/$defs/roleId', not: { const: 'empath' } } },
+      },
+    ] });
   });
 
   it('advertises only lawful shapes for dead votes, skips and empty selections', () => {

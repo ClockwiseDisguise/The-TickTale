@@ -37,10 +37,10 @@ export function roomPlayerBundle(content: PlayerContent, timing: PlayerTiming) {
   return { playerProtocol, promptDigest, contentDigest, rulesDigest, playerBundleSha256 };
 }
 
-/** Project known ability text while the caller retains the complete public script IDs. */
+/** Project public role cards while the caller retains the complete public script IDs. */
 export function playerPublicRoleCards(scriptRoleIds: readonly string[]): readonly PublicRoleCard[] {
   return scriptRoleIds.flatMap(id => {
     const role = publicRoleDescription(id);
-    return role ? [{ id, name: role.name, ability: role.text }] : [];
+    return role ? [{ id, name: role.name, ability: role.text, category: role.category }] : [];
   });
 }

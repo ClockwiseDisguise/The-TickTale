@@ -11,10 +11,12 @@ user   = self + information + actions + log + memory + strategy + persona + task
 
 ## system
 
+固定内容按四个二级标题组织，依次为「规则与认知边界」「阵营目标与策略」「状态与输出契约」「本局剧本与角色打法参考」。最后一节以独立的 JSON 块提供 `scriptRoleIds`、`scriptRoles` 和 `roleStrategies`。
+
 模型以本席认知中的阵营为目标，用中文参与血染钟楼。白天讨论、提名、投票与处决，夜晚依能力顺序行动。说书人与引擎负责结算。醉酒、中毒或身份登记会干扰读数，正式送达的信息也要结合其他线索判断。
 
 - 阵营指引随 `self.alignment` 选善良、邪恶或未知版。善良通常在完整报告与部分透露之间权衡，也能假跳挡刀、钓话、掩护或拖延。邪恶通常用假话或只评价别人维持掩护，也能说真话争取信任。认知未知时保留不确定性，从已知线索出发。
-- 剧本角色表包含公开清单中的所有允许角色，每项提供注册 ID、名称与公开能力简介。模型看到的是可能出现的角色集合。正式操作的允许选项来自本次任务。
+- `scriptRoleIds` 保留全部公开允许角色的注册 ID。`scriptRoles` 列出有公开资料的角色，每张卡提供注册 ID、名称、公开能力简介和 `category`。`townsfolk`、`outsider`、`minion`、`demon` 分别对应镇民、外来者、爪牙、恶魔。正式操作的允许选项来自本次任务。
 - system 末尾的只读 `roleStrategies` 统一提供 `own` 和 `bluff`。`own` 为 `{ roleId, text }`，对应本席认知角色；认知未知时 `roleId` 为 `null`，使用未知卡。`bluff` 按当前已接受状态的 `strategy.bluff.roleId` 提供另一张 `{ roleId, text }`；没有伪装或与本角色相同时为 `null`。最多两张卡，不提供其他角色的打法卡。卡片用白话说明局势、真话与假跳的取舍、收场和转折。
 
 伪装角色须在公开剧本中且有对应策略卡，缺卡明确报错；不依据聊天中的声明选卡。切换或清空伪装时替换或移除旧卡。`roleStrategies` 不属于 `PlayerContext` 或可回写的 `update`，实际能力与操作资格仍由 `self`、`task` 给出。
@@ -35,7 +37,7 @@ user   = self + information + actions + log + memory + strategy + persona + task
 
 ### 固定前缀与容量
 
-固定前缀按协议版本、提示摘要 `promptDigest`、共享内容摘要 `contentDigest`、公开剧本角色清单、规则资料版本、本席认知角色、认知阵营和不同伪装角色 ID 复用。任一项改变都需要新前缀。正式送达的认知角色或阵营变化使依赖旧认知的未提交请求失效，使用本局绑定的内容快照重建。已接受的伪装角色切换或清空时，下一请求重建 system。无伪装与伪装为本角色都按 `bluff: null` 复用相同前缀。任务切换、聊天增长、笔记、姿态和情绪变化只改变 `user`。实际缓存命中与计费以模型供应商回报为准。
+固定前缀按协议版本、提示摘要 `promptDigest`、共享内容摘要 `contentDigest`、公开剧本角色 ID 与卡片内容（含 `category`）、规则资料版本、本席认知角色、认知阵营和不同伪装角色 ID 复用。任一项改变都需要新前缀。正式送达的认知角色或阵营变化使依赖旧认知的未提交请求失效，使用本局绑定的内容快照重建。已接受的伪装角色切换或清空时，下一请求重建 system。无伪装与伪装为本角色都按 `bluff: null` 复用相同前缀。任务切换、聊天增长、笔记、姿态和情绪变化只改变 `user`。实际缓存命中与计费以模型供应商回报为准。
 
 服务端可配置 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS`。两条消息的内容总 UTF-16 长度超限时，provider 在出站前报告容量错误。默认发送本席完整可见日志，输出预算为 4096 tokens。
 
@@ -55,6 +57,8 @@ user   = self + information + actions + log + memory + strategy + persona + task
 
 `self` 还包含从本席授权快照读取的 `day`、`phase`、可用时的 `dayStage`，以及公开 `table` 名册，每项仅含 `{ seat, name, alive }`。有公开提名或表决时，投影 `pendingNomination?: { nominator, nominee }` 和 `voting?: { nominator, nominee, threshold?, ballots? }`。`ballots` 原样投影本席已可见的当前 `{ seat, raised, counted? }`，保留尚未结算的公开举手状态。本席自己的 `deadVoteAvailable?: boolean`、当前剩余技能次数 `remaining?: 0 | 1` 和 `butlerVote?: { master: number | null, unlocked: boolean }` 仅在授权快照提供时投影。`dayStage` 沿用正式快照值。所有字段采用明确的白名单，实际操作仍以当前任务资格为准。
 
+出站 `self.standardSetup` 按公开 `table` 的总席位数（含死亡席位）查标准初始配比。5–15 席返回 `{ townsfolk, outsider, minion, demon }`，其他人数返回 `null`。配比是按人数固定的公开规则基准，角色能力导致的配比变化仍须结合公开信息推理。
+
 `phase` 为 `setup`、`night` 或 `day`。输入字段的正文原样保留。`log` 先按本席受众授权过滤，再按正式送达顺序排列。公开聊天没有 `to`，本席能看到自己发送和收到的私聊。记录 ID 和内部排序计数仅由宿主管理。模型可以自己引用、比较和解释原文。代码处理授权、标识和顺序，不依据正文归并、去重、挑选证据或校对玩家说法。历史读取在首次请求前补齐，重放以记录标识去重。
 
 宿主内部记录仍逐条保留 ID、日期与阶段。出站组装移除记录和账号的追踪 ID，只把连续同日期、同阶段的记录放在一组。按组再按 `entries` 顺序读取，不对日期重新排序。迟到记录可以形成重复的日期组；正文、说话者身份和收件人称呼保留，不合并或概括原话。空记录块仍为 `[]`。
@@ -71,6 +75,8 @@ user   = self + information + actions + log + memory + strategy + persona + task
 ~~~
 
 `memory.ownInfoTrust`、`realRole[].candidates[].sure`、`links[].strength` 均使用 `极低`、`较低`、`中等`、`较高`、`极高`，输入与回写不接受数字，也不映射回数值。`contract.$defs.confidence` 只声明一次五档枚举，三个字段引用同一定义。技能剩余次数、候选数量和情绪 1–3 档保留各自的计数或档位含义。
+
+`contract.$defs` 还统一声明 `seat`、`seatKey` 和 `roleId`，状态补丁通过 `$ref` 引用公开座位及角色范围。身份候选数组保留角色数上限；候选角色去重由运行时解析器校验。
 
 房间现有聊天允许说书人和观战者参与。上述身份标识来自正式成员与消息元数据；不能因发送者没有座位而丢弃本席可见消息，也不能伪造座位号。历史中的离席成员仍保留其发送时身份。
 
@@ -166,5 +172,6 @@ type SpeechAnswer = { say: string } | { silent: true };
 - 模型完成时只得到草稿。取消、超时、结构失败、无效操作和明确拒绝时丢弃整份草稿。进入提交后先完成本次操作接收和状态提交，再处理下一同席回合。
 - 关联使用局、执行者、操作 ID、频道、收件人与稳定记录 ID 或序号。同一 AI 操作重试使用相同操作 ID，返回同一接受回执，回写至多一次。接受结果不明时先按操作 ID 查回执或刷新正式结构化状态，再决定是否做默认操作。
 - 网络或格式失败在期限和额度内最多按同一协议再尝试一次。可选聊天、提名和技能失败则放弃机会。投票失败保留已获接受的票，尚未投票时使用不举手、不消耗死亡票。强制选择优先正式默认值，再按当前合法候选的稳定顺序取满足最小数量的值。允许空答的选择提交对应正式空值。机械默认操作没有模型 `update`。
+- 格式重试沿用原 `system` 与授权上下文，在 `task.repair` 加入重答指令。模型答复解析失败时，指令附上脱敏的 JSON 语法说明或本地契约校验诊断。诊断规整为单行，最多 160 个 Unicode 码点。
 
 运行时使用结构与游戏资格检查、[状态标签与更新规则](player-state.md) 和回执处理。它将原始聊天交给模型，模型自行判断话的可信度、战术意义与连续性。

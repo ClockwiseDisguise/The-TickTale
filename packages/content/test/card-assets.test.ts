@@ -115,6 +115,27 @@ it('enforces persona length caps and 2-4 situational lines', () => fixture(async
   await expect(loadContentCards(root)).resolves.toMatchObject({ personas: { 'pink-elf': card } });
 }));
 
+it.each(['我先听听3号。', '我先听听12号。', '我先听听12 \t号。'])(
+  'rejects hard-coded numeric seat references in persona speech %j',
+  say => fixture(async root => {
+    const path = new URL('personas/pink-elf.json', root);
+    const card = JSON.parse(await readFile(path, 'utf8'));
+    await writeFile(path, JSON.stringify({ ...card, lines: [{ when: '开场', say }, card.lines[1]] }));
+    await expect(loadContentCards(root)).rejects.toThrow(/numeric seat.*personas\/pink-elf\.json/);
+  }),
+);
+
+it('accepts ordinary numbers and relational seat placeholders in persona speech', () => fixture(async root => {
+  const path = new URL('personas/pink-elf.json', root);
+  const card = JSON.parse(await readFile(path, 'utf8'));
+  const lines = [
+    { when: '开场', say: '我有2条线索。' },
+    { when: '追问', say: '我想听听【左邻】怎么说。' },
+  ];
+  await writeFile(path, JSON.stringify({ ...card, lines }));
+  await expect(loadContentCards(root)).resolves.toMatchObject({ personas: { 'pink-elf': { lines } } });
+}));
+
 it('checks the manifest schema, unique IDs and matching metadata versions', () => fixture(async root => {
   const path = new URL('manifest.json', root);
   const manifest = JSON.parse(await readFile(path, 'utf8'));

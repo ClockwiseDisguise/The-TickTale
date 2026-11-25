@@ -42,27 +42,25 @@ function alternatives(...variants: readonly JsonSchema[]): JsonSchema {
 
 const stringSchema = { type: 'string' } as const;
 const confidenceSchema = { $ref: '#/$defs/confidence' } as const;
+const seatSchema = { $ref: '#/$defs/seat' } as const;
+const seatKeySchema = { $ref: '#/$defs/seatKey' } as const;
+const roleIdSchema = { $ref: '#/$defs/roleId' } as const;
 const nullSchema = { type: 'null' } as const;
 
-function patchSchema(state: PlayerState, scope: StateScope) {
-  const seat = choice(scope.seats);
-  const roleIds = [...new Set(scope.roleIds)];
+function patchSchema(state: PlayerState, roleIds: readonly string[]) {
   const seatMap = (entry: JsonSchema) => ({
-    type: 'object', propertyNames: choice(scope.seats.map(String)), additionalProperties: entry,
+    type: 'object', propertyNames: seatKeySchema, additionalProperties: entry,
   });
-  const candidate = shape({ role: choice(roleIds), sure: confidenceSchema }, ['role', 'sure']);
+  const candidate = shape({ role: roleIdSchema, sure: confidenceSchema }, ['role', 'sure']);
   const candidates = {
     type: 'array',
     items: candidate,
     maxItems: roleIds.length,
-    ...(roleIds.length > 0 ? {
-      allOf: roleIds.map(role => ({
-        contains: { properties: { role: { const: role } } }, minContains: 0, maxContains: 1,
-      })),
-    } : {}),
   };
   const hypothesis = shape({ candidates, note: stringSchema });
-  const link = shape({ a: seat, b: seat, kind: choice(linkKinds), strength: confidenceSchema }, ['a', 'b', 'kind', 'strength']);
+  const link = shape({
+    a: seatSchema, b: seatSchema, kind: choice(linkKinds), strength: confidenceSchema,
+  }, ['a', 'b', 'kind', 'strength']);
   const memory = shape({
     ownInfoTrust: confidenceSchema, suspicion: seatMap(choice(suspicionLabels)),
     realRole: seatMap(hypothesis), links: { type: 'array', items: link },
@@ -73,9 +71,9 @@ function patchSchema(state: PlayerState, scope: StateScope) {
   const bluffFields = {
     why: choice(bluffReasons), stage: choice(bluffStages), reading: stringSchema,
   };
-  const replacementRoles = roleIds.filter(role => role !== priorRole);
-  const replacement = replacementRoles.length > 0 ? shape({
-    roleId: choice(replacementRoles), ...bluffFields, exit: shape(exit, ['when', 'line']),
+  const replacementRole = priorRole === undefined ? roleIdSchema : { ...roleIdSchema, not: { const: priorRole } };
+  const replacement = roleIds.some(role => role !== priorRole) ? shape({
+    roleId: replacementRole, ...bluffFields, exit: shape(exit, ['when', 'line']),
   }, ['roleId', 'why', 'stage', 'exit']) : false;
   const sameRole = priorRole === undefined ? false : shape({
     roleId: roleIds.includes(priorRole) ? { const: priorRole } : false, ...bluffFields, exit: shape(exit),
@@ -83,7 +81,7 @@ function patchSchema(state: PlayerState, scope: StateScope) {
 
   const strategy = shape({
     bluff: alternatives(nullSchema, sameRole, replacement), stance: choice(strategyStances),
-    disclose: choice(disclosureModes), push: alternatives(nullSchema, shape({ target: seat }, ['target'])), note: stringSchema,
+    disclose: choice(disclosureModes), push: alternatives(nullSchema, shape({ target: seatSchema }, ['target'])), note: stringSchema,
   });
   const persona = shape({ mood: shape({ kind: choice(moodKinds), intensity: choice(moodIntensities) }) });
   return shape({ memory, strategy, persona });
@@ -127,6 +125,7 @@ function actionSchema(task: PlayerActionTask): JsonSchema {
 }
 
 export function buildTurnContract(task: PlayerTask, state: PlayerState, scope: StateScope) {
+  const roleIds = [...new Set(scope.roleIds)];
   const answer = task.kind === 'speech' ? alternatives(
     shape({
       say: { ...stringSchema, minLength: 1, maxLength: maxSpeechCodePoints, pattern: visibleSpeechPattern.source },
@@ -135,7 +134,10 @@ export function buildTurnContract(task: PlayerTask, state: PlayerState, scope: S
   ) : actionSchema(task);
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    $defs: { confidence: choice(confidenceLabels) },
-    ...shape({ update: patchSchema(state, scope), answer }, ['update', 'answer']),
+    $defs: {
+      confidence: choice(confidenceLabels), seat: choice(scope.seats),
+      seatKey: choice(scope.seats.map(String)), roleId: choice(roleIds),
+    },
+    ...shape({ update: patchSchema(state, roleIds), answer }, ['update', 'answer']),
   };
 }

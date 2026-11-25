@@ -90,6 +90,13 @@ function notifySafely(callback: () => void) {
   catch { /* Accounting callbacks cannot change the turn result. */ }
 }
 
+function jsonSyntaxRepairReason(message: string): string {
+  // The native diagnostic can include model output. Keep only its location or a fixed description.
+  if (message === 'Unexpected end of JSON input') return 'JSON 语法错误，答复提前结束';
+  const location = / at position \d+ \(line (\d+) column (\d+)\)$/u.exec(message);
+  return location ? `JSON 语法错误，第 ${location[1]} 行第 ${location[2]} 列` : 'JSON 语法错误，请检查引号、逗号和括号';
+}
+
 /** The host owns accepted state and supplies the authorized context for every turn. */
 export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
   const { content, inputCapacityChars, loadCredentials, reserveAttempt, onRequest, onCall, fetch, thinking, temperature,
@@ -104,7 +111,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
 
   const script = {
     scriptRoleIds: [...options.scriptRoleIds],
-    scriptRoles: options.scriptRoles.map(({ id, name, ability }) => ({ id, name, ability })),
+    scriptRoles: options.scriptRoles.map(({ id, name, ability, category }) => ({ id, name, ability, category })),
   };
   const requestObserver: ModelRequestObserver | undefined = onRequest && ((info, origin) => {
     const finish = onRequest(info, origin);
@@ -218,12 +225,13 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       if (!credentials.length) throw error('no-credentials');
 
       let attempt: RequestAttempt = 'initial';
+      let repairReason: string | undefined;
       let credential = credentials[0]!;
       let lastStartedCredential: LlmModelCredential | undefined;
       for (let turn = 0; turn < 2; turn++) {
         ensureActive(deadline);
         const isRepair = attempt === 'repair';
-        const messages = isRepair ? buildPlayerMessages(content, fixed, context, task, { repair: true }) : initialMessages;
+        const messages = isRepair ? buildPlayerMessages(content, fixed, context, task, { repair: true, repairReason }) : initialMessages;
         ensureActive(deadline);
         const size = isRepair ? checkCapacity(messages) : initialSize;
         const attemptDeadline = Math.min(now() + timeoutMs, deadline);
@@ -283,9 +291,15 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         }
 
         let output: ReturnType<typeof parseTurnOutput>;
+        let parsedJson = false;
         try {
-          output = parseTurnOutput(JSON.parse(raw), task, context, scope);
-        } catch {
+          const value: unknown = JSON.parse(raw);
+          parsedJson = true;
+          output = parseTurnOutput(value, task, context, scope);
+        } catch (cause) {
+          const reason = cause instanceof Error ? cause.message : undefined;
+          // Contract validators use fixed diagnostics that do not quote rejected values.
+          repairReason = reason === undefined || parsedJson ? reason : jsonSyntaxRepairReason(reason);
           trace?.parsed('failed');
           ensureActive(attemptDeadline);
           attempt = 'repair';

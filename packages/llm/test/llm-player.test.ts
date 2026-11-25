@@ -65,7 +65,8 @@ it('sends two messages with the complete log and task contract, then binds retur
   const { task, contract, persona: personaBlock, ...blocks } = JSON.parse(messages[1]!.content);
   const { persona: _statePersona, ...stateBlocks } = input;
   expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions), log: expandHistory(blocks.log) })
-    .toEqual({ ...stateBlocks, information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions), log: withoutRecordIds(input.log) });
+    .toEqual({ ...stateBlocks, self: { ...input.self, standardSetup: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 } },
+      information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions), log: withoutRecordIds(input.log) });
   expect(personaBlock).toEqual({ who: personaCard.who, voice: personaCard.voice,
     lines: personaCard.lines, avoid: personaCard.avoid, mood: input.persona.mood });
   expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
@@ -134,8 +135,11 @@ it('reports configured capacity before sending any truncated request', async () 
   expect(fake.calls).toHaveLength(0);
 });
 
-it('retries a format failure with two messages, the same system and complete user context', async () => {
-  const fake = model({ unrelated: true }, silent);
+it('retries a contract failure with the missing bluff field diagnostic and the original prompt', async () => {
+  const secret = 'storyteller-private-secret';
+  const fake = model({ ...silent, update: { strategy: { bluff: {
+    roleId: 'imp', why: 'cover', stage: 'planned', exit: { when: secret },
+  } } } }, silent);
   const input = context();
   await expect(player({ fetch: fake.fetch }).speak(input, speech, speechCall)).resolves.toEqual({ ...silent, ...binding });
   expect(fake.calls).toHaveLength(2);
@@ -144,7 +148,27 @@ it('retries a format failure with two messages, the same system and complete use
   expect(retry!.messages[0]).toEqual(first!.messages[0]);
   const original = JSON.parse(first!.messages[1]!.content);
   const corrected = JSON.parse(retry!.messages[1]!.content);
-  expect(corrected).toEqual({ ...original, task: { ...original.task, repair: content.prompts.repair } });
+  expect(corrected).toEqual({ ...original, task: { ...original.task,
+    repair: `${content.prompts.repair}\n校验错误：新假跳需提供 roleId、why、stage、exit.when 和 exit.line` } });
+  expect(retry!.messages[1]!.content).not.toContain(secret);
+});
+
+it.each([
+  ['sk-local-raw', 'JSON 语法错误，请检查引号、逗号和括号'],
+  ['{"update":', 'JSON 语法错误，答复提前结束'],
+  ['{\ninvalid}', 'JSON 语法错误，第 2 行第 1 列'],
+])('retries invalid JSON with a sanitized diagnostic %#', async (raw, reason) => {
+  const messages: string[] = [];
+  const fetch: ChatFetch = async (_url, init) => {
+    messages.push(init.body);
+    return messages.length === 1 ? new Response(JSON.stringify({ choices: [{ message: { content: raw } }] })) : completion(silent);
+  };
+  await expect(player({ fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...silent, ...binding });
+  expect(messages).toHaveLength(2);
+  const [first, retry] = messages.map(body => JSON.parse(body).messages);
+  expect(retry[0]).toEqual(first[0]);
+  expect(JSON.parse(retry[1].content).task.repair).toBe(`${content.prompts.repair}\n校验错误：${reason}`);
+  expect(messages[1]).not.toContain(raw);
 });
 
 it('checks capacity again before appending the format retry instruction', async () => {
@@ -173,7 +197,7 @@ it.each([
 
 it('retries a transport failure with the next credential using the original protocol', async () => {
   const [primary] = await credentials();
-  const fake = model(new Error('offline'), silent);
+  const fake = model(new Error(`offline, key=${primary!.apiKey}`), silent);
   await player({ loadCredentials: async () => [primary!, { ...primary!, model: 'backup' }], fetch: fake.fetch })
     .speak(context(), speech, speechCall);
   expect(fake.calls.map(call => call.model)).toEqual(['test-model', 'backup']);
@@ -184,11 +208,13 @@ it('snapshots caller context, task, binding and script cards before same-tick mu
   const waiting = deferred<void>();
   const fake = model({ update: { memory: { realRole: { 3: { candidates: [{ role: 'custom-role', sure: '极高' }], note: '' } } } },
     answer: { kind: 'ability', optionId: 'allowed' } });
-  const roles = scriptRoles.map(role => ({ ...role }));
+  const roles = scriptRoles.map(role => ({ ...role, category: role.id === 'imp' ? 'demon' as const : 'townsfolk' as const }));
+  const expectedRoles = structuredClone(roles);
   const ids = [...scriptRoleIds];
   const provider = player({ scriptRoleIds: ids, scriptRoles: roles, fetch: fake.fetch,
     loadCredentials: async () => { await waiting.pending; return credentials(); } });
   roles[0]!.ability = '改写的卡';
+  roles[0]!.category = 'demon';
   ids.pop();
 
   const base = context();
@@ -207,22 +233,27 @@ it('snapshots caller context, task, binding and script cards before same-tick mu
   const messages = fake.calls[0]!.messages;
   const fixed = JSON.parse(messages[0]!.content.split('\n\n').at(-1)!);
   expect(fixed.scriptRoleIds).toEqual(scriptRoleIds);
-  expect(fixed.scriptRoles).toEqual(scriptRoles);
+  expect(fixed.scriptRoles).toEqual(expectedRoles);
   const user = JSON.parse(messages[1]!.content);
   expect(expandHistory(user.log)).toEqual(withoutRecordIds(base.log));
   expect(user.task.options).toEqual([{ id: 'allowed', description: ' 原行动 ' }]);
   expect(messages[1]!.content).not.toContain('host-only');
 });
 
-it('keeps the system fixed across history changes and uses new perceived identity when it changes', async () => {
-  const fake = model(silent);
-  const provider = player({ fetch: fake.fetch });
+it('reuses the fixed system across task and history changes and rebuilds it for a new perceived identity', async () => {
+  const fake = model(silent, confirm, silent);
+  const cards = { ...content.strategies.cards, get empath() { return '共情者打法'; } };
+  const currentStrategy = vi.spyOn(cards, 'empath', 'get');
+  const provider = player({ fetch: fake.fetch, content: { ...content, strategies: { ...content.strategies, cards } } });
   const input = context();
   await provider.speak(input, speech, speechCall);
-  await provider.speak({ ...input, log: [...input.log].reverse() }, speech, speechCall);
+  await provider.decide(input, { kind: 'confirm' }, abilityCall);
+  await provider.speak({ ...input, log: [...input.log, { ...input.log[1]!, id: 'chat-extra' }] }, speech, speechCall);
   await provider.speak({ ...input, self: { ...input.self, role: 'imp', alignment: 'evil' } }, speech, speechCall);
-  const [initial, changedLog, changedIdentity] = fake.calls.map(call => call.messages[0]!.content);
-  expect(initial).toBe(changedLog);
+  const [initial, changedTask, changedLog, changedIdentity] = fake.calls.map(call => call.messages[0]!.content);
+  expect(changedTask).toBe(initial);
+  expect(changedLog).toBe(initial);
+  expect(currentStrategy).toHaveBeenCalledTimes(1);
   expect(changedIdentity).toContain('小恶魔打法');
   expect(changedIdentity).toContain(content.prompts.alignments.evil);
   expect(changedIdentity).not.toBe(initial);
@@ -501,6 +532,7 @@ it.each([200, 502])('traces exact dispatched bodies, credential echoes and indep
   } });
   expect((await provider.speak(context(), speech, speechCall)).answer).toEqual({ say: 'backup-secret' });
   const kind = status === 200 ? 'repair' : 'fallback';
+  if (status === 200) expect(JSON.parse(JSON.parse(sent[1]!).messages[1].content).task.repair).toBe(content.prompts.repair);
   if (status !== 200) expect(await pendingBody).toBe(raw.replace('primary-secret', '[REDACTED]'));
   expect(events).toEqual([
     expect.objectContaining({ requestId: binding.requestId, requestBody: sent[0], attempt: 'initial', roleId: 'empath' }),

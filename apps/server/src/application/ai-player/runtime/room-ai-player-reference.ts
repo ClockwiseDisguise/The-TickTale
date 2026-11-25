@@ -1,7 +1,7 @@
 import { journalRoleName, renderJournalEntry } from '@ticktale/characters/journal-text';
-import { publicRoleDescription } from '@ticktale/content/roles';
 import type { GameDto, JournalPageDto, SnapshotDto } from '@ticktale/protocol';
 import type { AuthorizedSeatEvent } from '@ticktale/communication';
+import { playerPublicRoleCards } from './player-content.js';
 
 type JournalEntry = JournalPageDto['entries'][number];
 
@@ -11,10 +11,7 @@ export function playerScriptRoleIds(snapshot: Pick<SnapshotDto, 'setup'>): reado
 }
 
 export function playerScriptRoles(snapshot: Pick<SnapshotDto, 'setup'>) {
-  return playerScriptRoleIds(snapshot).flatMap(id => {
-    const role = publicRoleDescription(id);
-    return role ? [{ id, name: role.name, ability: role.text }] : [];
-  });
+  return playerPublicRoleCards(playerScriptRoleIds(snapshot));
 }
 
 export function publicJournalKind({ event }: JournalEntry): 'public' | 'death' {

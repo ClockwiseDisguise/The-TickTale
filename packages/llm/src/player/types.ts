@@ -1,3 +1,4 @@
+import type { Category } from '@ticktale/content/roles';
 import type { AbortSignalLike, RequestTask } from '../client/chat-completion.js';
 
 export type PlayerPhase = 'setup' | 'night' | 'day';
@@ -9,6 +10,7 @@ export interface PublicRoleCard {
   readonly id: string;
   readonly name: string;
   readonly ability: string;
+  readonly category?: Category;
 }
 
 export interface PlayerSelf {

@@ -47,10 +47,10 @@ async function main() {
   const perceivedRole = role === 'unknown' ? null : role;
   const perceivedAlignment = alignment === 'unknown' ? null : alignment;
   const card = content.personas.cards[persona]!;
-  const table = [{ seat: 1, name: '一号', alive: true }, { seat: 2, name: '二号', alive: true }];
+  const table = ['一号', '二号', '三号', '四号', '五号'].map((name, index) => ({ seat: index + 1, name, alive: true }));
   const context: PlayerContext = {
     self: { ...table[0]!, role: perceivedRole, alignment: perceivedAlignment, day: 1, phase: 'day', table },
-    information: [], actions: [], log: [], ...createInitialPlayerState([2], { cardId: card.id }),
+    information: [], actions: [], log: [], ...createInitialPlayerState(table.slice(1).map(row => row.seat), { cardId: card.id }),
   };
   const fixed = buildFixedPrompt(content, { perceivedRole, perceivedAlignment, bluffRoleId: null, scriptRoleIds,
     scriptRoles: playerPublicRoleCards(scriptRoleIds) });

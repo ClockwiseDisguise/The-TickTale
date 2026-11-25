@@ -169,10 +169,12 @@ it('recovers pre-startup chat and pushes only current-seat deliveries through th
     expect(original[0]?.id).not.toBe(original[1]?.id);
     expect(original[1]).not.toHaveProperty('to');
     expect(playerScriptRoleIds(snapshot)).toEqual(roles);
-    expect(playerScriptRoles(snapshot).map(role => role.id)).toEqual(roles);
+    const expectedCategories = ['townsfolk', 'townsfolk', 'townsfolk', 'minion', 'demon'];
+    const expectedReferences = roles.map((id, index) => [id, expectedCategories[index]]);
+    expect(playerScriptRoles(snapshot).map(({ id, category }) => [id, category])).toEqual(expectedReferences);
     const scriptWithCustomId = { setup: { ...snapshot.setup, script: { ...snapshot.setup.script!, roles: [...roles, 'ExactCustomId'] } } };
     expect(playerScriptRoleIds(scriptWithCustomId)).toEqual([...roles, 'ExactCustomId']);
-    expect(playerScriptRoles(scriptWithCustomId).map(role => role.id)).toEqual(roles);
+    expect(playerScriptRoles(scriptWithCustomId).map(({ id, category }) => [id, category])).toEqual(expectedReferences);
 
     // A disconnected subscriber still polls the actual room under the original account binding.
     const disconnected = createSeatFactsStore({ ...binding, subscribe: () => () => {} });
