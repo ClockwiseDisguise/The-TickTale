@@ -454,12 +454,13 @@ it.each([200, 502])('traces exact dispatched bodies, credential echoes and indep
   const finalBody = '  ' + JSON.stringify({ choices: [{ message: { content: finalText } }] }) + '\n';
   const sent: string[] = [];
   const events: unknown[] = [];
+  let pendingBody: Promise<string | undefined> | undefined;
   const provider = player({ loadCredentials: async () => [
     { model: 'primary', apiKey: 'primary-secret', baseUrl: 'https://model.test' },
     { model: 'backup', apiKey: 'backup-secret', baseUrl: 'https://model.test' },
   ], onTrace(info) {
     events.push(info);
-    return { complete(result) { events.push(result); throw Error('observer'); },
+    return { complete(result) { if (result.pendingResponseBody) pendingBody = result.pendingResponseBody; events.push(result); throw Error('observer'); },
       parsed(result) { events.push(result); throw Error('observer'); } };
   }, fetch: async (_url, init) => {
     sent.push(init.body);
@@ -467,9 +468,10 @@ it.each([200, 502])('traces exact dispatched bodies, credential echoes and indep
   } });
   expect((await provider.speak(context(), speech, speechCall)).answer).toEqual({ say: 'backup-secret' });
   const kind = status === 200 ? 'repair' : 'fallback';
+  if (status !== 200) expect(await pendingBody).toBe(raw.replace('primary-secret', '[REDACTED]'));
   expect(events).toEqual([
     expect.objectContaining({ requestId: binding.requestId, requestBody: sent[0], attempt: 'initial', roleId: 'empath' }),
-    expect.objectContaining({ responseBody: raw.replace('primary-secret', '[REDACTED]'), reason: status === 200 ? 'invalid-response' : 'http' }),
+    expect.objectContaining({ responseBody: status === 200 ? raw.replace('primary-secret', '[REDACTED]') : undefined, reason: status === 200 ? 'invalid-response' : 'http' }),
     expect.objectContaining({ requestId: binding.requestId, requestBody: sent[1], attempt: kind }),
     expect.objectContaining({ responseBody: finalBody.replace('backup-secret', '[REDACTED]'), responseText: finalText.replace('backup-secret', '[REDACTED]') }),
     { status: 'succeeded', result: { update: {}, answer: { say: '[REDACTED]' } } },
@@ -488,4 +490,45 @@ it('scrubs credentials nested inside serialized model text without changing the 
   }).speak(context(), speech, speechCall);
   expect(output.answer).toEqual({ say: key });
   expect(JSON.parse(JSON.parse(body).choices[0].message.content).answer.say).toBe('[REDACTED]');
+});
+
+it('scrubs recoverable nested escapes from truncated text while preserving unrelated wire bytes', async () => {
+  const key = 'ordinary"quoted\\token';
+  let echoed = JSON.stringify({ echo: key });
+  let safe = JSON.stringify({ echo: '[REDACTED]' });
+  for (let depth = 0; depth < 4; depth++) {
+    echoed = JSON.stringify({ message: echoed });
+    safe = JSON.stringify({ message: safe });
+  }
+  const before = 'not-json \\u0042  ' + '\n';
+  const after = ' malformed \\u12XY';
+  const received = before + echoed.slice(0, -2) + after;
+  let captured: string | undefined;
+  await player({ loadCredentials: async () => [{ baseUrl: 'https://model.test', model: 'm', apiKey: key }],
+    onTrace: () => ({ parsed() {}, complete(info) { captured = info.responseBody; } }),
+    fetch: async () => new Response(received),
+  }).speak(context(), speech, speechCall).catch(() => {});
+  expect(captured).toBe(before + safe.slice(0, -2) + after);
+});
+
+it('dispatches fallback and releases reservations while a diagnostic HTTP error body remains unread', async () => {
+  const body = deferred<string>();
+  const events: string[] = [];
+  let errorBody: Promise<string | undefined> | undefined;
+  const pending = player({ onTrace: () => ({ parsed() {}, complete(info) {
+    if (info.reason === 'http') errorBody = info.pendingResponseBody;
+  } }), reserveAttempt: () => { events.push('reserve'); return () => { events.push('release'); }; },
+    fetch: async () => {
+      const count = events.filter(event => event === 'send').length;
+      events.push('send');
+      if (count === 0) return { ok: false, status: 503, text: () => body.pending, json: async () => null };
+      return completion(silent);
+    },
+  }).speak(context(), speech, speechCall);
+  try {
+    await new Promise<void>(resolve => setImmediate(resolve));
+    expect(events).toEqual(['reserve', 'send', 'release', 'reserve', 'send', 'release']);
+    await expect(pending).resolves.toMatchObject(silent);
+  } finally { body.resolve('late diagnostic'); await pending; }
+  expect(await errorBody).toBe('late diagnostic');
 });

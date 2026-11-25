@@ -255,3 +255,17 @@ it('reports only confirmed execution evidence and distinguishes silent, rejectio
     gameId: 'g', playerId: 'me', operationId: 'uncertain', accepted: true });
   turns.dispose();
 });
+
+it('reports expiry when generation throws after the host deadline before the host timer runs', async () => {
+  let clock = 100;
+  const onSettlement = vi.fn(), write = vi.fn();
+  const turns = createSeatTurns({ gameId: 'g', playerId: 'me', scope, initialState, now: () => clock, onSettlement });
+  const result = await turns.run({ ...vote('delayed'), deadlineAt: 105, write, generate: async () => {
+    clock = 106;
+    throw Error('generation deadline');
+  } });
+  expect(result).toBe('discarded');
+  expect(write).not.toHaveBeenCalled();
+  expect(onSettlement.mock.calls).toEqual([['delayed', 'expired', undefined]]);
+  turns.dispose();
+});

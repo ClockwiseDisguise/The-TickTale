@@ -160,6 +160,7 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
 
   const controller = new Controller();
   let timedOut = false;
+  const deadline = Date.now() + timeoutMs;
   const timer = runtime.setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
   const external = request.signal;
   const abort = () => { if (external?.reason === 'timeout') timedOut = true; controller.abort(); };
@@ -170,8 +171,10 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
   let started: number | undefined;
   let release: (() => void) | undefined;
   let usage: RequestUsage | null = null;
+  let receivedBody = false;
   let responseBody: string | undefined;
   let responseText: string | undefined;
+  let pendingResponseBody: Promise<string | undefined> | undefined;
   let reason: ChatCompletionFailure | undefined;
   let httpStatus: number | undefined;
   try {
@@ -227,7 +230,8 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
 
     if (!response.ok) {
       if (request.trace && response.text) {
-        try { responseBody = await response.text(); } catch { /* HTTP status is still definitive. */ }
+        pendingResponseBody = readDiagnosticBody(response.text.bind(response), controller,
+          Math.max(0, Math.min(DEFAULT_CHAT_TIMEOUT_MS, deadline - Date.now())));
       }
       throw new ChatCompletionError('http', `模型服务返回 HTTP ${response.status}`, response.status);
     }
@@ -236,8 +240,12 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
     try {
       if (request.trace && response.text) {
         responseBody = await response.text();
+        receivedBody = true;
         payload = JSON.parse(responseBody);
-      } else payload = await response.json();
+      } else {
+        payload = await response.json();
+        receivedBody = true;
+      }
     } catch {
       // 读 body 阶段也可能因超时或外部取消而中断，不能一律归类为响应格式错误。
       if (timedOut) throw new ChatCompletionError('timeout', '模型服务请求超时');
@@ -255,8 +263,10 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
   } finally {
     if (started !== undefined) {
       const receipt = { usage, durationMs: Math.max(0, Date.now() - started) };
-      request.trace?.complete({ ...receipt, responseBody, responseText, httpStatus,
-        reason: timedOut ? 'timeout' : external?.aborted ? 'aborted' : reason });
+      const failure = timedOut ? 'timeout' : external?.aborted ? 'aborted' : reason;
+      const transportStatus = failure === 'aborted' ? 'cancelled' : receivedBody && failure !== 'timeout' ? 'succeeded' : 'failed';
+      request.trace?.complete({ ...receipt, responseBody, pendingResponseBody, responseText, httpStatus, transportStatus,
+        reason: failure === 'invalid-response' && !receivedBody ? 'network' : failure });
       try { request.onRequestFinished?.(receipt); }
       catch { /* Telemetry cannot mask the result or original error. */ }
     }
@@ -265,6 +275,14 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
     runtime.clearTimeout(timer);
     external?.removeEventListener?.('abort', abort);
   }
+}
+
+/** HTTP rejection already settled the game-facing request. Give the optional diagnostic its own bounded lifetime. */
+function readDiagnosticBody(read: () => Promise<string>, controller: AbortControllerLike, timeoutMs: number): Promise<string | undefined> {
+  return new Promise(resolve => {
+    const timer = runtime.setTimeout(() => { resolve(undefined); controller.abort(); }, timeoutMs);
+    void Promise.resolve().then(read).then(resolve, () => resolve(undefined)).finally(() => runtime.clearTimeout(timer));
+  });
 }
 
 function completionsUrl(baseUrl: string): string {

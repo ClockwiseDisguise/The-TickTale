@@ -54,7 +54,7 @@ export function llmRequestMetadata(request: LlmRequestDetail): LlmRequestMetadat
 export function llmLateReceipt(request: Pick<LlmRequestDetail, 'status' | 'expired' | 'error' | 'responseText' | 'responseBody' | 'usage'>,
   receipt: Pick<LlmRequestComplete, 'usage' | 'responseBody' | 'responseText'>) {
   if (request.status !== 'cancelled' && request.status !== 'failed') return;
-  if (!request.expired && request.error?.code !== 'aborted' && request.error?.code !== 'timeout') return;
+  if (!request.expired && !['aborted', 'timeout', 'http'].includes(request.error?.code ?? '')) return;
   return { usage: request.usage ?? receipt.usage ?? null,
     responseBody: request.expired ? null : request.responseBody ?? receipt.responseBody ?? null,
     responseText: request.expired ? null : request.responseText ?? receipt.responseText ?? null };

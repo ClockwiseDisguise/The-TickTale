@@ -169,8 +169,10 @@ export function createSeatTurns(options: {
       applyEffect(job, effect);
       if (owner === job) await lookup(job);
     } catch {
-      if (job.phase === 'draft') finish(job, 'discarded');
-      else if (owner === job) await lookup(job);
+      if (job.phase === 'draft') {
+        const expired = turn.deadlineAt !== undefined && now() >= turn.deadlineAt;
+        finish(job, 'discarded', expired ? 'expired' : undefined);
+      } else if (owner === job) await lookup(job);
     }
   }
 

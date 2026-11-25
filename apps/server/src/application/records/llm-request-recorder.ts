@@ -56,18 +56,23 @@ export function createLlmRequestRecorder(repository: LlmRequestRepository, now: 
         },
         complete(receipt) {
           const completedAt = now();
-          if (interrupted) {
-            enqueue(id, () => repository.attachLateReceipt(id, receipt));
-            return;
-          }
           const reason = receipt.reason;
           enqueue(id, async () => {
-            await repository.complete(id, { status: reason === 'aborted' ? 'cancelled' : reason ? 'failed' : 'succeeded',
+            if (interrupted) {
+              await repository.attachLateReceipt(id, receipt);
+              return;
+            }
+            await repository.complete(id, { status: receipt.transportStatus,
               completedAt, durationMs: receipt.durationMs, usage: receipt.usage,
               responseBody: receipt.responseBody, responseText: receipt.responseText,
               error: reason ? { code: reason, ...(receipt.httpStatus && { message: 'HTTP ' + receipt.httpStatus }) } : null });
             if (reason) await repository.setOutcome(id, { parseStatus: reason === 'invalid-response' ? 'failed' : 'skipped' });
           });
+          if (receipt.pendingResponseBody) {
+            track(gameId, receipt.pendingResponseBody.then(body => {
+              if (body !== undefined) enqueue(id, () => repository.attachLateReceipt(id, { responseBody: body }));
+            }));
+          }
         },
         parsed({ status, result }) {
           attempt.parsed = status === 'succeeded';
