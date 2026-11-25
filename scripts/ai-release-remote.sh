@@ -51,11 +51,27 @@ wait_for_drain() {
 }
 verify_running_pair() {
   local digest file
-  digest=$(node -p 'require(process.argv[1]).webSha256' "$web/release.json")
   for file in release.json index.html; do
+    if [ "$file" = release.json ] && [ ! -f "$web/$file" ]; then continue; fi
+    digest=$(node -e 'console.log(require("node:crypto").createHash("sha256").update(require("node:fs").readFileSync(process.argv[1])).digest("hex"))' "$web/$file")
     curl -fsSL --compressed --max-time 15 -H 'Cache-Control: no-cache' "${public_url%/}/$file?ticktale=$id-$digest" | cmp - "$web/$file"
   done
-  release_status | node -e 'const fs=require("node:fs"), r=JSON.parse(fs.readFileSync(0,"utf8")).release, expected=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if(r?.draining!==true || r.verifying!==JSON.parse(process.argv[2]) || !require("node:util").isDeepStrictEqual(r.build,expected)) process.exit(1)' "$root/apps/server/release.json" "$1"
+  release_status | node -e 'const fs=require("node:fs"), r=JSON.parse(fs.readFileSync(0,"utf8")).release, file=process.argv[1], expected=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,"utf8")):null; if(r?.schema!==1 || r.draining!==true || r.verifying!==JSON.parse(process.argv[2]) || !require("node:util").isDeepStrictEqual(r.build,expected)) process.exit(1)' "$root/apps/server/release.json" "$1"
+}
+verify_previous_release() {
+  # The previous tree owns its format. Never convert it into a candidate stamp.
+  if [ -e "$root/apps/server/release.json" ] || [ -e "$web/release.json" ]; then
+    cmp "$root/apps/server/release.json" "$web/release.json"
+    local revision
+    revision=$(node -p 'require(process.argv[1]).revision' "$root/apps/server/release.json")
+    node "$root/scripts/ai-release.mjs" verify "$revision" "$web"
+  fi
+}
+same_tree() {
+  local source=$1 target=$2 differences
+  shift 2
+  differences=$(rsync -rcnil --delete "$@" "$source/" "$target/") || return 1
+  test -z "$differences"
 }
 recover() {
   # Hold ownership across SSH commands, including the gap during both syncs.
@@ -77,11 +93,12 @@ recover() {
     rm -rf -- "$root/.data"
     tar xzf "$backup" -C "$root"
     if [ -f "$state/had-database" ]; then test -d "$root/.data/ticktale"; fi
+    same_tree "$before" "$root" --exclude '.data/'
+    same_tree "$web_before" "$web"
+    verify_previous_release
   fi
   if [ -f "$state/was-running" ]; then
     if [ -f "$state/prepared" ]; then
-      previous=$(node -p 'require(process.argv[1]).revision' "$root/apps/server/release.json")
-      node "$root/scripts/ai-release.mjs" verify "$previous" "$web"
       begin_verification
     fi
     sudo systemctl start ticktale
@@ -103,21 +120,8 @@ case "$1" in
     if [ -e "$owner" ]; then echo "另一次部署尚未结束：$(cat "$owner")" >&2; exit 1; fi
     service_state=$(sudo -n systemctl show --property=ActiveState --value ticktale)
     case "$service_state" in active|inactive) ;; *) echo '服务状态异常' >&2; exit 1 ;; esac
-    if [ "$service_state" = inactive ] && [ -d "$root" ] && [ -d "$web" ] &&
-        [ -z "$(ls -A "$root")" ] && [ -z "$(ls -A "$web")" ]; then
-      echo EMPTY_STOPPED_BOOTSTRAP
-    else
-      # Validate the previous stamp with the new helper, even if the old verifier accepts obsolete fields.
-      previous=$(node -e '
-        const s=require(process.argv[1]);
-        const fields=["revision","serverSha256","webSha256","knowledgeSha256","playerBundleSha256","playerProtocol"];
-        if(Object.keys(s).length!==fields.length || s.playerProtocol!=="player-turn-v3" || !/^[a-f0-9]{40}$/.test(s.revision)
-          || fields.slice(1,-1).some(key=>typeof s[key]!=="string" || !/^[a-f0-9]{64}$/.test(s[key]))) process.exit(1);
-        console.log(s.revision);
-      ' "$root/apps/server/release.json")
-      cmp "$root/apps/server/release.json" "$web/release.json"
-      node "$root/scripts/ai-release.mjs" verify "$previous" "$web"
-    fi
+    test -d "$root" && test -d "$web"
+    verify_previous_release
     test ! -e "$state"
     test ! -e "$backup"
     test ! -e "$verification"
@@ -158,6 +162,14 @@ case "$1" in
   apply)
     owns_transaction
     test -f "$state/prepared"
+    # Only the candidate must use the current contract; never upgrade its stamp in place.
+    node -e '
+      const s=require(process.argv[1]);
+      const fields=["revision","serverSha256","webSha256","knowledgeSha256","playerBundleSha256","playerProtocol"];
+      if(Object.keys(s).length!==fields.length || s.playerProtocol!=="player-turn-v3"
+        || s.revision!==process.argv[2] || !/^[a-f0-9]{40}$/.test(s.revision)
+        || fields.slice(1,-1).some(key=>typeof s[key]!=="string" || !/^[a-f0-9]{64}$/.test(s[key]))) process.exit(1);
+    ' "$root/apps/server/release.json" "$3"
     node "$root/scripts/ai-release.mjs" verify "$3" "$web"
     begin_verification
     sudo systemctl start ticktale

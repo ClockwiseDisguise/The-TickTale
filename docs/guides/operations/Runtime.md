@@ -162,91 +162,26 @@ PGlite 启动时自动迁移，外部 PostgreSQL 部署应用迁移 0020–0023�
 
 ## 手动部署
 
-### 首次从旧玩家协议切换（维护窗口）
+### 从旧实例直接升级
 
-适用于本机 PGlite 位于 `.data/ticktale`、账号凭据密钥由服务环境提供的生产实例。先确认实际数据目录、服务账号、systemd 环境文件、发布根及 Web 根。自定义存储、外部数据库或密钥管理器需要能提供相同的停写备份、恢复及验证证据。旧实例即使已停机，只要目录有内容，就不能作为空目标运行 `prepare`。保留旧清单原件。
+首次升级与后续发布使用同一个 deploy 工作流，无需清空部署目录或手工搬运账号库。适用于本机 PGlite 位于 `.data/ticktale` 的现有部署；自定义存储或外部数据库仍需对应的停写备份和恢复流程。
 
-1. 从一个干净提交按 deploy 工作流的「校验实际发布目录并生成配对指纹」步骤在独立机器构建。记录完整 revision；在同一 artifact 内运行 `pnpm build`、`pnpm content:check`、`node scripts/ai-release.mjs stamp "$revision"`、`node scripts/ai-release.mjs verify "$revision"` 和工作流中的 Node、Bash 离线测试。把完整已校验产物（含依赖）暂存到目标机部署目录之外。预留旧服务、Web、数据、解包验证及 helper 自身备份所需空间。
-2. 在旧版可控制的入口禁止普通房间和拟想对决开新局，覆盖已有连接和内部启动入口，同时保留进行中对局的操作通路。记录拒绝新局的实测结果。等待已有局、已接纳写入结算，并用**旧版本自身的权威观测**核对普通局、模拟局均为零，所有玩家及说书人的实际在途模型请求均为零（含逻辑取消、等待最终回执的请求）。保存同一准入关闭区间内的计数、范围和时间。旧服务缺少任一计数或准入控制时，**停止切换，保留旧服务运行**。`/api/health` 的存活响应、房间列表或一秒用量汇总无法证明物理请求结束。
-3. 排空成立后，在入口保持独立维护隔离，阻止用户和自动化写入，允许 helper 从实际公开静态 URL 验证文件。停止服务并确认所有账号库写入者停止。保留旧代码、旧公开 Web、**冷态完整账号目录**和有效环境密钥作为一个不可变恢复点，存放在 helper 轮换的 backup 目录之外，并记录服务单元、文件属主及权限。以下 Bash 示例在运行前填好变量；`envfile` 是包含实际 `TICKTALE_AI_CREDENTIAL_KEY` 的受限服务环境文件，`cold` 是本次独占的新备份目录。密钥全程通过受限文件处理，避免输出其内容。
+- **旧实例校验。** 已有发布清单时，检查服务端与公开 Web 清单一致，并调用旧目录自带的校验器验证原版本；缺损、错配或损坏的清单仍会阻止发布。两侧均无清单时，保留原始文件作为本次事务的恢复快照，不伪造新清单，也不转换旧协议。
+- **排空。** 运行中的实例先停收新局，等待普通房间、模拟器及在途请求排空。健康接口须报告 `schema: 1`、`draining: true`、`drained: true`，且两类 active 均为零。只有基本存活接口、无法报告排空的旧版本须先停止服务，再运行 workflow；脚本不会用一次健康响应代替排空证明。已停机的非空旧实例可以直接升级，失败后保持原停机状态。
+- **配套快照。** 代码和 Web 分别保存到 `/home/admin/backup/ticktale-previous-release/{server,web}`，停写后的账号库保存为 `data-deploy-<deployment_id>.tgz`。环境配置继续保留原位；部署不改写账号密钥。快照由本次事务独占，后续发布会轮换代码/Web 快照。
+- **新版本验收。** 新产物始终按当前协议、完整资料与玩家 bundle 指纹校验。新进程验收期间拒绝业务流量，公开 Web 与运行版本一致后才开放新局。旧协议不进入新进程，也没有运行时兼容开关。
 
-```bash
-set -euo pipefail
-umask 077
-root=/home/admin/ticktale
-web=/srv/ticktale/apps/web/dist
-: "${cold:?本次专用备份目录}" "${envfile:?服务实际环境文件}" "${artifact:?已校验完整产物的绝对路径}"
-: "${id:?全新数字-数字部署号}" "${revision:?待部署完整提交号}"
-sudo systemctl stop ticktale
-test "$(systemctl show --property=ActiveState --value ticktale)" = inactive
-test -d "$root/.data/ticktale"
-test -s "$envfile"
-mkdir -m 700 "$cold"
-tar czf "$cold/server.tgz" -C "$root" .
-tar czf "$cold/web.tgz" -C "$web" .
-cp -p "$envfile" "$cold/service.env"
-(cd "$cold" && sha256sum server.tgz web.tgz service.env > SHA256SUMS && chmod 400 ./* && sha256sum -c SHA256SUMS)
-restore=$(mktemp -d)
-mkdir "$restore/server" "$restore/web"
-tar xzf "$cold/server.tgz" -C "$restore/server"
-tar xzf "$cold/web.tgz" -C "$restore/web"
-same_tree() {
-  local differences
-  differences=$(rsync -rcnil --delete "$1/" "$2/") || return 1
-  test -z "$differences"
-}
-same_tree "$root" "$restore/server"
-same_tree "$web" "$restore/web"
-cmp "$envfile" "$cold/service.env"
-```
-
-4. 将备份及校验清单另存为受控的只读快照或不可变离线副本，确认恢复操作可用后再腾空目标。示例将已核验的旧树移到新建的保留位置；部署目录、公开 Web 以及暂存/备份位置必须互相独立。保留 Web 根本身以适配仅有其内容的写权限。并发部署在整个维护窗口内关闭。
+准备、同步、启动或验收失败时，工作流调用同一 helper 恢复本次代码、Web 和数据库。恢复后逐文件比较代码和 Web；原版本有清单时再用恢复出的原校验器验证。原先运行中的服务恢复启动并验证公开页面及运行配对；原先停机的实例维持停机。必要时可重试本次未提交事务：
 
 ```bash
-test ! -e "$root.before-$id"
-mv -- "$root" "$root.before-$id"
-mkdir "$root"
-parked=$(mktemp -d)
-find "$web" -mindepth 1 -maxdepth 1 -exec mv -t "$parked" -- {} +
-test -z "$(ls -A "$root")" && test -z "$(ls -A "$web")"
-helper="$artifact/scripts/ai-release-remote.sh"
-bash "$helper" prepare "$id"
-rsync -ac --delete --exclude '.data/' --exclude '.env' --exclude '.env.*' "$artifact/" "$root/"
-rsync -ac --delete "$artifact/apps/web/dist/" "$web/"
-rsync -ac "$restore/server/.data/ticktale/" "$root/.data/ticktale/"
-cp -p "$cold/service.env" "$envfile"
-same_tree "$restore/server/.data/ticktale" "$root/.data/ticktale"
-cmp "$envfile" "$cold/service.env"
-test "$(cat "$root/.data/.release-drain")" = "$id"
-node "$root/scripts/ai-release.mjs" verify "$revision" "$web"
-bash "$helper" apply "$id" "$revision"
+bash /home/admin/.ticktale-deploy.sh rollback <deployment_id>
 ```
 
-5. 数据仅从冷备份的 `.data/ticktale/` 恢复。保留 helper 管理的 `.release-drain` 与 `.release-verify` 生命周期；`apply` 在启动前建立验证标记、检查运行配对和公开 Web，再开放内部准入。外部维护隔离继续保持。检查健康响应的 build 与当前清单、两个标记已按事务清除、账号库实际路径、既有账号及凭据解密读取（不打印明文，也无需请求模型）。验收成功后恢复外部准入。
+成功提交后，重复的 rollback 不会撤销已开放的新版本，避免 SSH 成功确认丢失导致误回退。之后如需人工整版本回退，应重新排空并停写，先保存当前整组恢复点，再按相同 deployment_id 的代码、Web 和数据库成套恢复、验收后开放；数据库会回到对应快照时刻。
 
-**首次切换失败。** 保持外部隔离。未成功提交的事务运行 `bash "$helper" rollback "$id"`。该事务的自动快照来自已停空目标，回退只能恢复空目标。若 apply 的成功确认丢失，先查运行清单和事务状态；已提交的版本按下段重新排空。需要恢复旧站时，确认服务停写，由独立冷备份重新校验并恢复完整旧配对。切换中任一校验失败即保持隔离。
+直接升级、故障回退、停机初始化与排空拒绝由 `scripts/ai-release-remote.test.sh` 在 Linux 临时目录中演练；文件复制、锁、归档和发布校验使用真实工具，服务与 HTTP 使用夹具替身。
 
-**开放后整对回退。** 再次关普通与模拟新局，在当前版设置排空标记（人工标记使用独立值，避免覆盖已有事务）。确认 `/api/health?release=1` 对应当前运行清单，`draining`、`drained` 为 true 且两类 active 均为零。当前版按真实物理回执和已接纳操作结算后才释放局所有权。确认后关闭外部写入口、停止服务，并单独保存当前整对冷备份。恢复首次备份会回到切换前的账号状态，须确认该恢复点。以下命令延续上面的路径和函数，仅在停写、外部隔离和恢复点确认后执行。
-
-```bash
-test "$(systemctl show --property=ActiveState --value ticktale)" = inactive
-(cd "$cold" && sha256sum -c SHA256SUMS)
-restore=$(mktemp -d)
-mkdir "$restore/server" "$restore/web"
-tar xzf "$cold/server.tgz" -C "$restore/server"
-tar xzf "$cold/web.tgz" -C "$restore/web"
-rsync -ac --delete "$restore/server/" "$root/"
-rsync -ac --delete "$restore/web/" "$web/"
-cp -p "$cold/service.env" "$envfile"
-same_tree "$restore/server" "$root"
-same_tree "$restore/web" "$web"
-cmp "$envfile" "$cold/service.env"
-sudo systemctl start ticktale
-```
-
-在隔离下确认旧代码和公开静态文件配对、运行旧进程的账号库及环境正确、样本账号可读、原有加密设置可读取，确认旧版开局门禁仍生效，再恢复入口。空目标初始化及上述失败、成功、开放后回退路径由 Linux 临时目录测试 `scripts/ai-release-remote.test.sh` 演练，服务、准入和在途计数由夹具模拟。
-
-### 已使用当前配对清单的手动部署
+### 运行 deploy 工作流
 
 本仓库部署不创建或依赖版本 tag。生产部署工作流 [deploy](../../../.github/workflows/deploy.yml) 仅通过 `workflow_dispatch` 手动触发，推送分支或 tag 均不会自动部署。
 

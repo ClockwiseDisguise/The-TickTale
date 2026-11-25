@@ -568,7 +568,7 @@ pnpm --filter @ticktale/core test
 **Interfaces**
 
 - 唯一组合根先通过 @ticktale/llm/player-content 与 @ticktale/content 正式子路径加载提示和资料快照，再创建 facts、state、turns、actions、speech、provider；不接受 mode/legacy/v1/v2 开关。
-- 发布清单只接受 playerBundleSha256 和当前唯一协议标识；旧 presetsSha256 不作为可选 fallback。
+- 新候选发布清单只接受 playerBundleSha256 和当前唯一协议标识；旧 presetsSha256 不作为可选 fallback。被替换版本按自身清单校验，无清单实例仅作为原始恢复快照；不把旧字段转换进新进程。
 - AI 用量记录从新 bundle/task 取元数据；不读取旧 presets 切片或旧 promptVersion 2。
 
 - [x] 先写组合根测试：创建一局只生成一组所有者；每席绑定正确账号模型、隔离状态；停局取消和清理。
@@ -640,8 +640,8 @@ Linux/CI 另运行 bash scripts/ai-release-remote.test.sh，不能在没有 bash
 - [x] 使用脚本模型跑完一个涵盖夜间选择、聊天、提名、投票、死亡票与终局的房间流程；额外夹具覆盖猎手、月之子、魔典与换角。
 - [x] 真实模型样本：未执行。采样工具已用本地合成传输验证延迟、合法分支、失败记录与产物保护；未消耗外部付费模型。
 - [x] 执行零残留扫描，并人工审查剩余命中是否属于共享组件或历史证据。
-- [ ] 后续生产操作：发布前停止新局进入旧实例、证明既有局及实际请求排空，并按首次切换或当前版本流程部署。本轮仅完成严格门禁及离线演练，未执行生产发布。
-- [x] 离线验证新局使用当前 bundle 指纹，执行入口不加载旧路径；整版本回退先排空，不能在线切换旧玩家实现。首次冷切换、失败恢复及开放后配对回退夹具均通过。
+- [ ] 后续生产操作：旧实例与当前版本均通过 deploy 工作流部署；运行中的实例须先停收新局并证明既有局及实际请求排空，无法观测排空的旧版本须先停机。仅完成离线演练，未执行生产发布。
+- [x] 离线验证新局使用当前 bundle 指纹，执行入口不加载旧路径；旧清单与无清单实例可在同一部署事务直接升级，失败按原样恢复。当前候选校验、排空拒绝、停机初始化及事务所有权夹具均通过，已提交版本不因重复 rollback 误回退。
 
 ### 验证命令
 
@@ -673,7 +673,7 @@ rg -n '@ticktale/characters/knowledge|@ticktale/characters/wiki-reference|charac
 rg --files apps/server/src/application/ai-player packages/llm/src/player
 ~~~
 
-第一组生产和执行工具命中应为零；如果 shared client/storyteller 使用相似概念，按真实作用域核对，不能机械删共享 API。测试可含明确拒绝旧协议的字符串；历史 docs/records 和 docs/design/ai/old 不属于生产零残留范围。
+第一组生产和执行工具命中应为零；如果 shared client/storyteller 使用相似概念，按真实作用域核对，不能机械删共享 API。测试可含明确拒绝旧协议的字符串；scripts/fixtures 中冻结的上一版本校验器仅装入临时旧实例，用于升级与原样恢复测试，不参与新候选校验；历史 docs/records 和 docs/design/ai/old 不属于生产零残留范围。
 
 另做人工依赖审查：当前组件调用图中不允许存在 legacy/、v1/v2 双实现、tryNewThenOld、旧字段默认补齐、旧目录搜索、旧稿生成器或以旧提示重试。全文 grep 不能代替这一步。
 
