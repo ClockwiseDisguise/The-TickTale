@@ -64,7 +64,9 @@ export function BubbleThemePicker({ profile, themes, loading, loadError, onRetry
             {themes.map(theme => <button key={theme.id} type="button" role="radio" aria-checked={selected === theme.id}
               disabled={busy || theme.disabled} className="bubble-theme-option" onClick={() => void choose(theme.id)}>
               <span className="bubble-theme-option__preview" aria-hidden="true">
-                <span className="bubble-theme-option__bubble" style={bubbleThemePreviewStyle(theme)}>{SAMPLE_TEXT}</span>
+                <span className="bubble-theme-option__bubble bubble-art" style={bubbleThemePreviewStyle(theme)}>
+                  <span className="bubble-art__text">{SAMPLE_TEXT}</span>
+                </span>
               </span>
               <span>{theme.name}</span>
               {theme.disabled

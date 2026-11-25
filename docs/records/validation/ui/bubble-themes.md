@@ -1,6 +1,6 @@
 # 房间聊天气泡主题（实施要点）
 
-更新于 2026-11-24。状态：**存储层、账户服务、HTTP 路由、管理端页面与个人主页选择器已实施（迁移 0019）；聊天渲染未开始**。历史演示位于 `artifacts/bubble-demo/index.html`（未随仓库发布）；几何实现见 [bubbleThemeStyle.ts](../../../../apps/web/src/shared/bubbleThemeStyle.ts)。
+更新于 2026-11-25。状态：**存储层、账户服务、HTTP 路由、管理端页面、个人主页选择器与房间聊天渲染已实施（迁移 0019）**。历史演示位于 `artifacts/bubble-demo/index.html`（未随仓库发布）；几何实现见 [bubbleThemeStyle.ts](../../../../apps/web/src/shared/bubbleThemeStyle.ts)。
 
 ## 已拍板
 
@@ -52,11 +52,12 @@
 
 ## 渲染契约
 
-- 主题存在时给消息 `<p>`（[ChatPanel.tsx](../../../../apps/web/src/features/game/panels/ChatPanel.tsx)）加 `chat-bubble` 类与 inline CSS 变量：`--bs-src`、`--bs-slice`、`--bs-width`、`--bs-color`、`--bs-fit`。inline 变量天然压过 [game.css](../../../../apps/web/src/features/game/game.css)、[atmosphere.css](../../../../apps/web/src/styles/atmosphere.css)、[game-sky.css](../../../../apps/web/src/features/game/room/game-sky.css) 的旧气泡规则。
+- 主题存在时给消息 `<p>`（[ChatPanel.tsx](../../../../apps/web/src/features/game/panels/ChatPanel.tsx)）加 `chat-bubble bubble-art` 类，正文包进 `<span class="bubble-art__text">`，几何走 [bubbleThemeChatStyle](../../../../apps/web/src/shared/bubbleThemeStyle.ts) 生成的 inline 样式，图案由 [bubbleArt.css](../../../../apps/web/src/shared/bubbleArt.css) 画。几何、底色透明与圆角清零都走 inline，天然压过 [game.css](../../../../apps/web/src/features/game/game.css)、[atmosphere.css](../../../../apps/web/src/styles/atmosphere.css)、[game-sky.css](../../../../apps/web/src/features/game/room/game-sky.css) 的旧气泡规则。
+- 图案只在 CSS 里写一份：`bubbleThemeStyle` 把素材地址、`border-image-slice`、四边图案宽与布局边框宽写成 `--bt-src` / `--bt-slice` / `--bt-width` / `--bt-border`，`.bubble-art` 与它的 `::before` 各用这组变量画一遍。`::before` 整体内缩 `.5px`，用一份错位的同款图案盖住切片交界：小数 DPR（Windows 125%/150%）下 `border-image` 各切片分别栅格化，交界处抗锯齿会漏出 1 设备像素的背景，表现为气泡中央的十字切线。预览与聊天共用这一套，使用方必须同时挂 `bubble-art` 并包正文（否则定位层会盖住文字）。
 - **未选主题、素材已删除或目录里找不到时，保留现有方块气泡**。两条路径并存，不要删除旧样式。
-- 最小尺寸：`min-width = max(左/右渲染装饰宽之和, 2 × 布局边框宽 + 左内边距 + 右内边距 + 最小正文宽)`，`min-height = max(上/下渲染装饰宽之和, 2 × (布局边框宽 + 上下内边距) + 行高)`；正文更长时由内容自然撑开。九宫格左右/上下装饰不被压扁是硬下限，不再额外叠加正文留白。
-- 窄屏保护：`border-image-width` 乘以 `--bs-fit`，`@media (max-width: 600px)` 下调，避免大装饰在手机上挤掉正文。
-- 素材目录在 GameRoom 层预取（仿 `useAvatarFrames` 的会话缓存），避免聊天首开「先方块、后变高」的滚动跳动。
+- 最小尺寸：`min-width = max(左/右渲染装饰宽之和, 2 × 布局边框宽 + 左内边距 + 右内边距 + 最小正文宽)`，`min-height = max(上/下渲染装饰宽之和, 2 × (布局边框宽 + 上下内边距) + 行高)`；正文更长时由内容自然撑开。九宫格左右/上下装饰不被压扁是硬下限，不再额外叠加正文留白。预览与聊天共用 `bubbleThemeGeometry`。
+- 窄屏保护：`border-image-width` 写成 `calc(…px * var(--bs-fit))`，`.chat-bubble` 默认 `--bs-fit: 1`，`@media (max-width: 600px)` 下调到 `0.8`，避免大装饰在手机上挤掉正文。断点与比例是初值，待实测回填。
+- 素材目录经 [useBubbleThemes](../../../../apps/web/src/features/account/useBubbleThemes.ts) 在会话内缓存，并在 GameRoom 挂载时预取，避免聊天首开「先方块、后变高」的滚动跳动。已离开成员的主题 id 经 `useChatProfiles` 的公开资料读取。
 - `border-image` 无法用 CSS 变量染色：夜间 `data-sky` 下白色气泡不随主题变化，只能靠素材变体，或接受现状。
 
 ## 管理端

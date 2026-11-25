@@ -60,16 +60,23 @@ export function bubbleThemeGeometry({ width }: Pick<BubbleThemeLayout, 'width'>,
   };
 }
 
-export function bubbleThemePreviewStyle(theme: BubbleThemePreview): CSSProperties {
+type StyleVars = CSSProperties & Record<`--bt-${string}`, string>;
+
+/**
+ * 图案本身交给 `bubbleArt.css` 的 `.bubble-art`（元素 + 错位伪元素各画一遍，盖住切片缝），
+ * 这里只把素材与切片宽写成 CSS 变量，其余是布局几何。使用方必须同时挂 `.bubble-art`。
+ */
+function bubbleThemeStyle(theme: BubbleThemePreview, width: (px: number) => string): StyleVars {
   const geometry = bubbleThemeGeometry(theme, theme.slice, theme.scaleBp);
   return {
+    '--bt-src': `url("${theme.url}")`,
+    '--bt-slice': `${theme.slice.top} ${theme.slice.right} ${theme.slice.bottom} ${theme.slice.left} fill`,
+    '--bt-width': `${width(geometry.visual.top)} ${width(geometry.visual.right)} ${width(geometry.visual.bottom)} ${width(geometry.visual.left)}`,
+    '--bt-border': `${geometry.layoutBorder}px`,
     borderStyle: 'solid',
     borderWidth: `${geometry.layoutBorder}px`,
-    borderImageSource: `url("${theme.url}")`,
-    borderImageSlice: `${theme.slice.top} ${theme.slice.right} ${theme.slice.bottom} ${theme.slice.left} fill`,
-    borderImageWidth: `${geometry.visual.top}px ${geometry.visual.right}px ${geometry.visual.bottom}px ${geometry.visual.left}px`,
-    borderImageRepeat: 'stretch',
     borderColor: 'transparent',
+    position: 'relative',
     color: theme.textColor,
     minWidth: `${geometry.minWidth}px`,
     minHeight: `${geometry.minHeight}px`,
@@ -81,5 +88,22 @@ export function bubbleThemePreviewStyle(theme: BubbleThemePreview): CSSPropertie
     maxWidth: '100%',
     whiteSpace: 'pre-wrap',
     overflowWrap: 'anywhere',
+  };
+}
+
+export function bubbleThemePreviewStyle(theme: BubbleThemePreview): CSSProperties {
+  return bubbleThemeStyle(theme, px => `${px}px`);
+}
+
+/**
+ * 聊天渲染：图案宽随 `.chat-bubble` 的 `--bs-fit` 在窄屏下调，
+ * 最小尺寸仍是全尺寸装饰的硬下限，避免九宫格被压扁。
+ */
+export function bubbleThemeChatStyle(theme: BubbleThemePreview): CSSProperties {
+  return {
+    ...bubbleThemeStyle(theme, px => `calc(${px}px * var(--bs-fit, 1))`),
+    // 盖掉原生气泡的底色与圆角；九宫格中心由素材 fill 绘制。
+    background: 'transparent',
+    borderRadius: 0,
   };
 }

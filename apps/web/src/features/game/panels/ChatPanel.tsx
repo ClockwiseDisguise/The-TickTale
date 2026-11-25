@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronUp, LoaderCircle, LockKeyhole, MessageCircle, MessagesSquare, SendHorizontal } from 'lucide-react';
-import { CHAT_MESSAGE_MAX_CODE_POINTS, chatSendRequestSchema, type AvatarFrameDto } from '@ticktale/protocol';
+import { CHAT_MESSAGE_MAX_CODE_POINTS, chatSendRequestSchema, type AvatarFrameDto, type BubbleThemeDto } from '@ticktale/protocol';
 import { ChatAvatar } from '../chat/ChatAvatar';
 import { useAvatarFrames } from '../../account/useAvatarFrames';
+import { useBubbleThemes } from '../../account/useBubbleThemes';
+import { bubbleThemeChatStyle } from '../../../shared/bubbleThemeStyle';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { chatPeer, type RoomChat } from '../chat/transport';
 import { useChatHistory } from '../chat/useChatHistory';
@@ -32,6 +34,7 @@ function RoomConversations(props: LiveProps) {
   const [unread, setUnread] = useState(new Set<string | null>());
   const members = snapshot.roomMembers.filter(member => member.id !== room.profile.id);
   const frames = useAvatarFrames();
+  const themes = useBubbleThemes();
   const member = members.find(candidate => candidate.id === peer);
   const title = peer === null ? '大群聊' : member?.name ?? known.get(peer) ?? '已离开的成员';
   useEffect(() => chat.subscribe(event => {
@@ -64,7 +67,7 @@ function RoomConversations(props: LiveProps) {
           <LockKeyhole size={16} /><span className="chat-contact"><span>{name}</span><small>已离开</small></span>{marker(id)}
         </button>)}
     </nav>
-    <Conversation key={peer === null ? 'public' : 'direct:' + peer} {...props} peer={peer} title={title} frames={frames}
+    <Conversation key={peer === null ? 'public' : 'direct:' + peer} {...props} peer={peer} title={title} frames={frames} themes={themes}
       departed={peer !== null && !member} draft={drafts.get(peer) ?? ''}
       edit={value => setDrafts(previous => new Map(previous).set(peer, value))}
       sent={original => setDrafts(previous => {
@@ -74,9 +77,9 @@ function RoomConversations(props: LiveProps) {
   </div>;
 }
 
-function Conversation({ room, snapshot, chat, now, peer, title, departed, draft, edit, sent, frames }: LiveProps & {
+function Conversation({ room, snapshot, chat, now, peer, title, departed, draft, edit, sent, frames, themes }: LiveProps & {
   peer: string | null; title: string; departed: boolean; draft: string; edit(value: string): void; sent(original: string): void;
-  frames?: Map<string, AvatarFrameDto>;
+  frames?: Map<string, AvatarFrameDto>; themes?: Map<string, BubbleThemeDto>;
 }) {
   const connected = snapshot.network.connection === 'connected';
   const members = snapshot.roomMembers;
@@ -136,6 +139,8 @@ function Conversation({ room, snapshot, chat, now, peer, title, departed, draft,
         const member = members.find(person => person.id === entry.sender.accountId);
         const sender = member ? undefined : archived.get(entry.sender.accountId);
         const frameId = member?.avatarFrameId ?? (mine ? room.profile.avatarFrameId : undefined) ?? sender?.avatarFrameId;
+        const themeId = member?.bubbleThemeId ?? (mine ? room.profile.bubbleThemeId : undefined) ?? sender?.bubbleThemeId;
+        const theme = themeId ? themes?.get(themeId) : undefined;
         const date = new Date(entry.at);
         return <div key={entry.seq} className={'chat-message' + (mine ? ' chat-message--mine' : '')}>
           <ChatAvatar name={entry.sender.displayName} seat={member?.seat} aiControlled={member?.aiControlled}
@@ -143,7 +148,9 @@ function Conversation({ room, snapshot, chat, now, peer, title, departed, draft,
             avatar={member?.avatar ?? (mine ? room.profile.avatar : undefined) ?? sender?.avatar} />
           <div className="chat-message__body">
             <small>{entry.sender.displayName}{mine && '（我）'} <time dateTime={date.toISOString()} title={date.toLocaleString('zh-CN')}>{timeFormat.format(date)}</time></small>
-            <p>{entry.body}</p>
+            <p className={theme ? 'chat-bubble bubble-art' : undefined} style={theme ? bubbleThemeChatStyle(theme) : undefined}>
+              {theme ? <span className="bubble-art__text">{entry.body}</span> : entry.body}
+            </p>
           </div>
         </div>;
       })}</div>

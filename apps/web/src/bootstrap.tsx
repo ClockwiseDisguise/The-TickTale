@@ -10,6 +10,7 @@ import './styles/fonts-text-500.css';
 import './styles/atmosphere.css';
 import './features/game/night/night-actions.css';
 import './styles/room-entry.css';
+import './shared/bubbleArt.css';
 import './features/friends/friends.css';
 import './styles/mobile.css';
 import './styles/layouts/index.css';

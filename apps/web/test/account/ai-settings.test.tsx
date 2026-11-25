@@ -97,7 +97,7 @@ it('requires a new key after changing presets but allows a blank key for the ori
   expect(request.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
 
   fireEvent.change(screen.getByLabelText(/^baseUrl 预设/), { target: { value: 'preset_one' } });
-  expect(screen.getByText('API Key 已保存')).toBeTruthy();
+  expect(screen.getByText('已保存')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
   await screen.findByText('AI 设置已保存，API Key 输入已清空。');
   const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');

@@ -288,7 +288,7 @@ export function AiSettings() {
           return <li key={entry.localKey} className="ai-model-entry" aria-label={`模型 ${index + 1}`}>
             <div className="ai-model-entry__heading">
               <strong>模型 {index + 1}</strong>
-              <span className={requiresKey(entry) ? 'ai-key-status ai-key-status--missing' : 'ai-key-status'}>{requiresKey(entry) ? '需要 API Key' : 'API Key 已保存'}</span>
+              <span className={requiresKey(entry) ? 'ai-key-status ai-key-status--missing' : 'ai-key-status'}>{requiresKey(entry) ? '需要 API Key' : '已保存'}</span>
               <div className="ai-model-entry__actions">
                 <button type="button" className="icon-button" aria-label={`上移模型 ${index + 1}`} disabled={busy || index === 0} onClick={() => moveEntry(index, -1)}><ArrowUp size={16} /></button>
                 <button type="button" className="icon-button" aria-label={`下移模型 ${index + 1}`} disabled={busy || index === entries.length - 1} onClick={() => moveEntry(index, 1)}><ArrowDown size={16} /></button>
